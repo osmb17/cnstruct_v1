@@ -60,6 +60,13 @@ BEND_REDUCTION: dict[str, dict[str, float]] = {
         "#6":  1.75, "#7":  2.0,  "#8":  2.5,  "#9":  2.75,
         "#10": 2.75, "#11": 3.5,  "#14": 4.0,
     },
+    # truss: deduction for truss bars (diagonal / sloped bends)
+    # Source: Vista Steel shop standard (scan_20260131.pdf), rightmost column.
+    "truss": {
+        "#2":  0.0,  "#3":  0.0,  "#4":  0.25, "#5":  0.25,
+        "#6":  0.375,"#7":  0.5,  "#8":  0.5,  "#9":  0.625,
+        "#10": 0.75, "#11": 0.75, "#14": 1.0,  "#18": 1.0,
+    },
 }
 
 

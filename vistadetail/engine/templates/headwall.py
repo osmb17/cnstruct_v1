@@ -20,10 +20,10 @@ class HeadwallTemplate(BaseTemplate):
 
         self.inputs = [
             InputField(
-                "wall_width_ft", float, label="Wall Length (ft)",
+                "wall_width_ft", float, label="Wall Length L (ft)",
                 min=4.0, max=30.0, default=8.0,
                 group="Geometry",
-                hint="Total wall length (parallel to pipe axis)",
+                hint="Total wall length L (parallel to pipe axis)",
             ),
             InputField(
                 "wall_height_ft", float, label="Wall Height H (ft)",

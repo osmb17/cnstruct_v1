@@ -534,11 +534,13 @@ def rule_hw_c_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     log.result("CB", f"{c_size} × {qty} @ {fmt_inches(stock)}  @{c_spc}\" oc",
                source="HeadwallRules")
 
-    # Column mapping: A=None, B=top leg, C=bottom leg, D=body, G=R
+    # Type 11: A, B, C, D, R, J, O — no G column.
+    # B=inner leg (T+3), C=outer leg (T+5), D=body/span.
+    # R=9" bend radius stored in notes only (no G column for type 11).
     return [BarRow(
         mark="CB", size=c_size, qty=qty, length_in=stock, shape="C", bend_type="11",
-        leg_a_in=None, leg_b_in=B_leg, leg_c_in=C_leg, leg_d_in=body, leg_g_in=R,
-        notes=notes,
+        leg_a_in=None, leg_b_in=B_leg, leg_c_in=C_leg, leg_d_in=body, leg_g_in=None,
+        notes=f"{notes}  R=9\"",
         source_rule="rule_hw_c_bars",
     )]
 
@@ -717,15 +719,16 @@ def rule_hw_standees(p: Params, log: ReasoningLogger) -> list[BarRow]:
         log.result("ST", f"#4 × {qty} @ {fmt_inches(stock)}", source="HeadwallRules")
         return [BarRow(
             mark="ST", size="#4", qty=qty, length_in=stock, shape="S", bend_type="27",
-            leg_a_in=None, leg_b_in=B_leg, leg_c_in=C_leg, leg_d_in=D_span, leg_g_in=C_leg,
-            notes="Mat standee mk400",
+            # Type 27: B, C, D, E, F — symmetric so E=C, F=B. G not used.
+            leg_a_in=None, leg_b_in=B_leg, leg_c_in=C_leg, leg_d_in=D_span, leg_g_in=None,
+            notes=f"Mat standee mk400  B=F={fmt_inches(B_leg)}  C=E={fmt_inches(C_leg)}  D={fmt_inches(D_span)}",
             source_rule="rule_hw_standees",
         )]
     else:
         qty    = int(p.wall_width_ft)
         size   = "#4"
         B_leg  = D_in / 6 - 0.5
-        C_leg  = B_leg           # symmetric riser
+        C_leg  = B_leg           # symmetric riser (E=C, F=B)
         D_span = 12.0
         deduct = bend_reduce("shape_4", "#4")
         stock  = B_leg + C_leg + D_span + C_leg + B_leg - deduct
@@ -736,9 +739,10 @@ def rule_hw_standees(p: Params, log: ReasoningLogger) -> list[BarRow]:
         )
         log.result("ST", f"#4 × {qty} @ {fmt_inches(stock)}", source="HeadwallRules")
         return [BarRow(
-            mark="ST", size="#4", qty=qty, length_in=stock, shape="S",
-            leg_a_in=None, leg_b_in=B_leg, leg_c_in=C_leg, leg_d_in=D_span, leg_g_in=C_leg,
-            notes="Mat standee mk400",
+            mark="ST", size="#4", qty=qty, length_in=stock, shape="S", bend_type="27",
+            # Type 27: B, C, D, E, F — symmetric so E=C, F=B. G not used.
+            leg_a_in=None, leg_b_in=B_leg, leg_c_in=C_leg, leg_d_in=D_span, leg_g_in=None,
+            notes=f"Mat standee mk400  B=F={fmt_inches(B_leg)}  C=E={fmt_inches(C_leg)}  D={fmt_inches(D_span)}",
             source_rule="rule_hw_standees",
         )]
 

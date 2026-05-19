@@ -1309,7 +1309,7 @@ class TestHeadwallD89A:
         assert bars[0].leg_b_in == pytest.approx(13.0)    # B = T+3 = 10+3
         assert bars[0].leg_c_in == pytest.approx(15.0)    # C = T+5 = 10+5
         assert bars[0].leg_d_in == pytest.approx(80.0)    # D = body span
-        assert bars[0].leg_g_in == pytest.approx(9.0)     # R = bend radius
+        assert bars[0].leg_g_in is None                   # G not valid for type 11 — R=9" in notes
 
     def test_ws_gold(self, log):
         """WS Type 2 — Dane confirmed 2025-05-10: A=G=6\", B=T-2-dia_c-dia_vert.
@@ -1410,8 +1410,8 @@ class TestHeadwallTableCoverage:
             f"T={T}\" → CB B expected T+3={expected_B}\" (got {bars[0].leg_b_in})"
         assert bars[0].leg_c_in == pytest.approx(expected_C), \
             f"T={T}\" → CB C expected T+5={expected_C}\" (got {bars[0].leg_c_in})"
-        assert bars[0].leg_g_in == pytest.approx(9.0), \
-            "CB radius (R) expected 9.0\""
+        assert bars[0].leg_g_in is None, \
+            "CB type 11: G column not valid — R=9\" stored in notes"
 
     def test_cb_pipe_symmetric(self, log):
         """CB pipe case (symmetric hairpin): B=C=T+3, D=body, R=9\".
@@ -1424,7 +1424,7 @@ class TestHeadwallTableCoverage:
         assert bars[0].leg_b_in == pytest.approx(13.0)    # B = T+3 = 10+3
         assert bars[0].leg_c_in == pytest.approx(13.0)    # C = T+3 = equal to B
         assert bars[0].leg_d_in == pytest.approx(80.0)    # D = body
-        assert bars[0].leg_g_in == pytest.approx(9.0)     # R
+        assert bars[0].leg_g_in is None                   # G not valid for type 11 — R=9" in notes
         assert bars[0].length_in == pytest.approx(103.0)  # 80+26-3
 
 
