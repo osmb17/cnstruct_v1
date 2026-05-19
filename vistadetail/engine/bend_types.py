@@ -37,7 +37,7 @@ OFFICIAL CHART NOTES (Dane Rios, 2026-05-19)
 from __future__ import annotations
 
 # ---------------------------------------------------------------------------
-# Dane's hand-drawn charts — types 1–14, 27 (2026-05-19)
+# VistaSteel bend type chart — types 1–14, 27 (2026-05-19)
 # ---------------------------------------------------------------------------
 BEND_TYPE_DIMS: dict[str, list[str]] = {
     # ── Types 1–6 (chart 1, 2026-05-19) ────────────────────────────────────

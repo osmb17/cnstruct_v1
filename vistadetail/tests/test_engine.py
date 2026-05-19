@@ -2215,11 +2215,13 @@ class TestG2ExpInletHoops:
     """
     Hoop bars for X=Y=5'-8\" T=9  (grate_type=Type 24):
       HP1 (S6): gut=30\", stock=2*30+11.5=71.5\" (5'-11 4/8\"), qty=CEIL(96/5)=20
-      HP2 (T14 notched): E=25\", C=23\", stock=3*25+3=78\" (6'-6\"), qty=CEIL(68/5*2)=28
-        T14 fixed dims: B=4\"(step), D=8\"(side), G=5\"(end)
-        Leg mapping: leg_a=4\", leg_b=23\", leg_c=8\", leg_d=25\", leg_g=5\"
+      HP2 (T14 notched): E=25\", C=E-2=23\"
+        T14 fixed dims: B=4\"(fixed) C=E-2=23\"(var) D=8\"(fixed) E=25\"(notes) F=6\"(notes) G=5\"(fixed)
+        Leg mapping (corrected per Dane): leg_a=None leg_b=4\" leg_c=23\" leg_d=8\" leg_g=5\"
+        Stock = B+C+D+E+F+G - 6×per_90(#5) = 4+23+8+25+6+5 - 7.5 = 71-7.5 = 63.5\"
+        qty=CEIL(68/5*2)=28
 
-    Reference: Dane Rios confirmed T14 formula and leg mapping.
+    Reference: Dane Rios confirmed T14 dims (B=4, D=8, F=6, G=5 fixed; A not shown).
     """
 
     @pytest.fixture
@@ -2253,10 +2255,12 @@ class TestG2ExpInletHoops:
         assert hp2.shape == "T14"
 
     def test_hp2_stock(self, p, log):
-        """HP2 stock = 3*E + 3\" = 3*25 + 3 = 78\" (6'-6\"). Dane confirmed."""
+        """HP2 stock = B+C+D+E+F+G - 6×per_90(#5) = 71 - 7.5 = 63.5\" (5'-3 4/8\").
+        Corrected per confirmed T14 dims (B=4 C=E-2 D=8 E=25 F=6 G=5).
+        NOTE: flagged for verification vs Dane gold barlist."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.length_in == pytest.approx(78.0)
+        assert hp2.length_in == pytest.approx(63.5)
 
     def test_hp2_qty(self, p, log):
         """HP2 qty = CEIL(x_ext / 5 * 2) = CEIL(68/5*2) = 28."""
@@ -2264,41 +2268,41 @@ class TestG2ExpInletHoops:
         hp2 = next(b for b in bars if b.mark == "HP2")
         assert hp2.qty == 28
 
-    def test_hp2_leg_a_fixed_step(self, p, log):
-        """HP2 leg_a (T14 B) = 4\" fixed bottom step."""
+    def test_hp2_leg_a_not_shown(self, p, log):
+        """HP2 leg_a = None — T14 outputs B,C,D,E,F,G only (A not shown per Dane)."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_a_in == pytest.approx(4.0)
+        assert hp2.leg_a_in is None
 
-    def test_hp2_leg_b_notch_top(self, p, log):
-        """HP2 leg_b (T14 C) = E-2\" = 25-2 = 23\"."""
+    def test_hp2_leg_b_fixed(self, p, log):
+        """HP2 leg_b = T14 B = 4\" (fixed per Dane Rios)."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_b_in == pytest.approx(23.0)
+        assert hp2.leg_b_in == pytest.approx(4.0)
 
-    def test_hp2_leg_c_fixed_side(self, p, log):
-        """HP2 leg_c (T14 D) = 8\" fixed side."""
+    def test_hp2_leg_c_notch_top(self, p, log):
+        """HP2 leg_c = T14 C = E-2\" = 25-2 = 23\" (variable top-of-notch span)."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_c_in == pytest.approx(8.0)
+        assert hp2.leg_c_in == pytest.approx(23.0)
 
-    def test_hp2_leg_d_notch_depth(self, p, log):
-        """HP2 leg_d (T14 E) = notch_dim = 25\" = 2'-1\"."""
+    def test_hp2_leg_d_fixed(self, p, log):
+        """HP2 leg_d = T14 D = 8\" (fixed per Dane Rios)."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_d_in == pytest.approx(25.0)
+        assert hp2.leg_d_in == pytest.approx(8.0)
 
     def test_hp2_leg_g_fixed_end(self, p, log):
-        """HP2 leg_g (T14 G) = 5\" fixed end."""
+        """HP2 leg_g = T14 G = 5\" (fixed per Dane Rios)."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
         assert hp2.leg_g_in == pytest.approx(5.0)
 
-    def test_hp2_e_varies_with_y_exp(self, p, log):
-        """E = y_exp_ext/2 - 18\" - 5\" = 48-18-5 = 25\" for standard grate."""
+    def test_hp2_c_varies_with_e(self, p, log):
+        """leg_c (C=E-2) varies with notch_dim — E=25\" → C=23\"."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_d_in == pytest.approx(25.0)
+        assert hp2.leg_c_in == pytest.approx(p.notch_dim - 2.0)
 
 
 # ---------------------------------------------------------------------------
@@ -2352,11 +2356,11 @@ class TestG2ExpInletTopVerticals:
         assert v2.leg_b_in == pytest.approx(12.0)
 
     def test_top_shares_hp2_formula(self, p, log):
-        """HP2 T14 stock = 3*E+3 same formula regardless of top vs full unit."""
+        """HP2 T14 stock = 2*E+13.5 same formula regardless of top vs full unit."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
         E = p.notch_dim
-        assert hp2.length_in == pytest.approx(3 * E + 3)
+        assert hp2.length_in == pytest.approx(2 * E + 13.5)
 
     def test_top_y_input_propagates(self, p):
         """y_dim_ft input is read by geometry (not hardcoded)."""

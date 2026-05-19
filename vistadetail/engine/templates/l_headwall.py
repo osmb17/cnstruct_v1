@@ -42,6 +42,18 @@ class LHeadwallTemplate(BaseTemplate):
                 ),
             ),
             InputField(
+                "l1_ft", float, label="Footing Arm L1 (ft)",
+                min=1.0, max=30.0, default=8.0,
+                group="Geometry",
+                hint="L1 — length of the footing heel arm (used in LI bar formula: L1-3\" + B-3\")",
+            ),
+            InputField(
+                "l2_ft", float, label="Footing Arm L2 (ft)",
+                min=1.0, max=30.0, default=4.0,
+                group="Geometry",
+                hint="L2 — length of the other footing arm (for future bar calculations)",
+            ),
+            InputField(
                 "pipe_qty", int, label="Number of Pipes",
                 min=0, max=4, default=0,
                 group="Pipe",
@@ -57,16 +69,16 @@ class LHeadwallTemplate(BaseTemplate):
             ),
         ]
 
-        # Reuses the same D89A/D89B rule functions as the straight headwall.
-        #
-        # ASSUMPTION: all bar lengths and quantities are identical to the
-        # straight headwall because the existing formulas do not reference the
-        # C (toe) dimension.  The CB (C-bar) toe leg and whether it becomes an
-        # L-bar on this structure should be verified against a gold barlist.
+        # Mostly reuses D89A/D89B rule functions from the straight headwall.
+        # Differences:
+        #   LI — uses rule_lhw_long_invert: length = (L1-3") + (B_table-3") L-bar
+        #   Other bars (TF, VW, CB, LW, etc.) use wall_width_ft same as straight HW.
+        # ASSUMPTION: CB leg formula and other bar qtys match straight headwall —
+        # verify against a gold L Headwall barlist from Dane when available.
         self.rules = [
             "rule_hw_trans_footing",   # TF  — transverse footing    (B+F, same as straight)
             "rule_hw_d_bars",          # D1  — top invert D-bars      (B+F)
-            "rule_hw_long_invert",     # LI  — longitudinal footing   (L-6)
+            "rule_lhw_long_invert",    # LI  — longitudinal footing   (L1-3" + B-3") L-bar
             "rule_hw_pipe_hoops",      # PH  — pipe hoops mk600       (pipe only)
             "rule_hw_pipe_opening",    # PO  — pipe opening bars      (pipe only)
             "rule_hw_vert_wall",       # VW  — vertical wall bars
