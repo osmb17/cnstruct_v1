@@ -1823,11 +1823,11 @@ with inp_col:
         st.session_state[_ye_key] = _format_ft_in(_y_ext_in / 12.0)
         c3, c4 = st.columns(2)
         with c3:
-            st.text_input("Y Interior", key=_yi_key,
-                          help="Caltrans D73A minimum 2'-11 3/8\" — rounded up to 3'-0\" for barlist")
-        with c4:
             st.text_input("Y Exterior", key=_ye_key,
                           help=f"Y Interior + 2 \u00d7 {int(_tv)}\" — updates with wall thickness")
+        with c4:
+            st.text_input("Y Interior", key=_yi_key,
+                          help="Caltrans D73A minimum 2'-11 3/8\" — rounded up to 3'-0\" for barlist")
 
         # Remaining template fields (wall_height, grate_type, num_structures)
         for f in template.inputs:
@@ -1890,13 +1890,13 @@ with inp_col:
             st.session_state[_ye_wk] = _format_ft_in(_y_def)
         c3, c4 = st.columns(2)
         with c3:
-            st.text_input("Y Interior", key=_yi_wk,
-                          help=f"Y Exterior \u2212 2\u00d7{_cur_t}\" \u2014 updates with wall thickness")
-        with c4:
             _yv = st.text_input("Y Exterior", key=_ye_wk,
                                 help="Exterior depth (same as inlet below)",
                                 placeholder='e.g. 5\'-0"')
             params_raw["y_dim_ft"] = _yv
+        with c4:
+            st.text_input("Y Interior", key=_yi_wk,
+                          help=f"Y Exterior \u2212 2\u00d7{_cur_t}\" \u2014 updates with wall thickness")
 
         # Row 4: Height
         _hname, _hval = _widget(_h_field, key_prefix=f"primary_{_tname}", container=st)
@@ -1914,9 +1914,11 @@ with inp_col:
     # Y is fixed (5'-0" main / 8'-0" expanded) — no Y user input
     # ======================================================================
     elif template_name == "G2 Expanded Inlet Top":
-        _x_field = next(f for f in template.inputs if f.name == "x_dim_ft")
-        _t_field = next(f for f in template.inputs if f.name == "wall_thick_in")
-        _h_field = next(f for f in template.inputs if f.name == "wall_height_ft")
+        _x_field   = next(f for f in template.inputs if f.name == "x_dim_ft")
+        _t_field   = next(f for f in template.inputs if f.name == "wall_thick_in")
+        _h_field   = next(f for f in template.inputs if f.name == "wall_height_ft")
+        _y_field   = next(f for f in template.inputs if f.name == "y_dim_ft")
+        _yexp_field = next(f for f in template.inputs if f.name == "y_expanded_ft")
 
         _t_wk  = f"primary_{_tname}__wall_thick_in"
         _cur_t = int(st.session_state.get(_t_wk, 9))
@@ -1948,13 +1950,60 @@ with inp_col:
         _, _tv = _widget(_t_field, key_prefix=f"primary_{_tname}", container=st)
         params_raw["wall_thick_in"] = _tv
 
-        # Row 3: Height (wall_height_ft)
+        # Row 3: Y Main Exterior | Y Main Interior (interior = exterior - 2T)
+        _yext_wk = f"primary_{_tname}__y_dim_ft"
+        _yint_wk = f"_g2exptop_yi_{_tname}"
+        _y_def   = float(_y_field.default) if _y_field.default is not None else 5.667
+
+        _cur_ye = st.session_state.get(_yext_wk)
+        _yef    = _parse_ft_in(str(_cur_ye)) if _cur_ye is not None else _y_def
+        if _yef is None:
+            _yef = _y_def
+        st.session_state[_yint_wk] = _format_ft_in(max(0, _yef - 2 * _cur_t / 12.0))
+
+        if _yext_wk not in st.session_state:
+            st.session_state[_yext_wk] = _format_ft_in(_y_def)
+        c3, c4 = st.columns(2)
+        with c3:
+            _yv = st.text_input("Y Main Exterior", key=_yext_wk,
+                                help="Main box exterior depth (face-to-face)",
+                                placeholder='e.g. 5\'-8"')
+            params_raw["y_dim_ft"] = _yv
+        with c4:
+            st.text_input("Y Main Interior", key=_yint_wk,
+                          help="Interior clear depth = Y Main − 2×T")
+
+        # Row 4: Y Expanded Exterior | Y Expanded Interior
+        _yexpext_wk = f"primary_{_tname}__y_expanded_ft"
+        _yexpint_wk = f"_g2exptop_yexpi_{_tname}"
+        _yexp_def   = float(_yexp_field.default) if _yexp_field.default is not None else 8.0
+
+        _cur_yexp = st.session_state.get(_yexpext_wk)
+        _yexpf    = _parse_ft_in(str(_cur_yexp)) if _cur_yexp is not None else _yexp_def
+        if _yexpf is None:
+            _yexpf = _yexp_def
+        st.session_state[_yexpint_wk] = _format_ft_in(max(0, _yexpf - 2 * _cur_t / 12.0))
+
+        if _yexpext_wk not in st.session_state:
+            st.session_state[_yexpext_wk] = _format_ft_in(_yexp_def)
+        c5, c6 = st.columns(2)
+        with c5:
+            _yexpv = st.text_input("Y Expanded Exterior", key=_yexpext_wk,
+                                   help="Expanded section exterior depth (default 8'-0\" per D73A)",
+                                   placeholder='e.g. 8\'-0"')
+            params_raw["y_expanded_ft"] = _yexpv
+        with c6:
+            st.text_input("Y Expanded Interior", key=_yexpint_wk,
+                          help="Interior clear depth = Y Expanded − 2×T")
+
+        # Row 5: Height (wall_height_ft)
         _hname, _hval = _widget(_h_field, key_prefix=f"primary_{_tname}", container=st)
         params_raw[_hname] = _hval
 
         # Remaining (grate_type, num_structures)
         for f in template.inputs:
-            if f.name in ("x_dim_ft", "wall_thick_in", "wall_height_ft"):
+            if f.name in ("x_dim_ft", "wall_thick_in", "wall_height_ft",
+                          "y_dim_ft", "y_expanded_ft"):
                 continue
             name, val = _widget(f, key_prefix=f"primary_{_tname}", container=st)
             params_raw[name] = val

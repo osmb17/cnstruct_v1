@@ -593,16 +593,21 @@ def _s6_total(gut: float) -> float:
 
 
 def _t14_total(e: float) -> float:
-    """Stock length for T14 notched hoop (confirmed formula — Dane Rios).
+    """Stock length for T14 notched hoop (Dane Rios confirmed dims).
 
-    T14 bar path: A(5.5\" tail) → B(=E) → C(=E-2\") → D(=E) → G(5.5\" tail)
-    Legs sum = 5.5 + E + (E-2) + E + 5.5 = 3E + 9
-    Minus shape_4 bend deduction for #5 (6.0\") = 3E + 3
+    T14 outputs: B=4\" C=E-2\" D=8\" E=notch_dim F=6\" G=5\"  (A not shown)
+    Leg path: B(4) + C(E-2) + D(8) + E + F(6) + G(5) = 2E + 21\"
+    T14 has 6 bends (closed stepped hoop); per_90 for #5 = 1.25\" → 7.5\" total
+    Stock = 2E + 21 - 7.5 = 2E + 13.5\"
+    NOTE: flagged for verification vs Dane gold barlist — A dim not yet confirmed.
     """
     from vistadetail.engine.hooks import bend_reduce
     c_dim    = e - 2.0
-    legs_sum = _HP_TAIL_HOOK + e + c_dim + e + _HP_TAIL_HOOK
-    return legs_sum - bend_reduce("shape_4", _HP_BAR_SIZE)
+    # Sum of confirmed legs: B + C + D + E + F + G
+    legs_sum = 4.0 + c_dim + 8.0 + e + 6.0 + 5.0   # = 2E + 21
+    # 6 bends × per_90(#5) = 6 × 1.25 = 7.5"
+    deduct   = 6 * bend_reduce("per_90", _HP_BAR_SIZE)
+    return legs_sum - deduct
 
 
 def rule_g2_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
@@ -867,12 +872,12 @@ def rule_g2exp_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
         bars.append(BarRow(
             mark="HP2", size="#5", qty=qty_notch, length_in=hp2_total,
             shape="T14",
-            leg_a_in=4.0,   # T14 B = 4" (fixed bottom step)
-            leg_b_in=c,     # T14 C = E-2" (top notch span)
-            leg_c_in=8.0,   # T14 D = 8" (fixed side)
-            leg_d_in=e,     # T14 E = notch depth (variable)
-            leg_g_in=5.0,   # T14 G = 5" (fixed end)
-            notes="Notched hoops @5\" oc (T14)",
+            leg_a_in=None,  # A not shown (per Dane — T14 outputs B,C,D,E,F,G)
+            leg_b_in=4.0,   # B = 4\" (fixed — per Dane Rios)
+            leg_c_in=c,     # C = E-2\" (variable top-of-notch span)
+            leg_d_in=8.0,   # D = 8\" (fixed — per Dane Rios)
+            leg_g_in=5.0,   # G = 5\" (fixed — per Dane Rios)
+            notes=(f"E(={fmt_inches(e)})  F(=0'-6\")  Notched hoops @5\" oc (T14)"),
             source_rule="rule_g2exp_hoops",
         ))
 
@@ -1042,9 +1047,8 @@ def rule_g2exptop_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     t = float(getattr(p, "wall_thick_in", 9.0))
     log.step(f"T = {t:.0f}\"")
 
-    y_ext     = getattr(p, "y_dim_ft", 5.0) * 12.0   # user input, default 5'-0"
-    y_exp_ext = 8.0 * 12.0                           # 96" — fixed per D73A
-    setattr(p, "y_expanded_ft", y_exp_ext / 12.0)
+    y_ext     = getattr(p, "y_dim_ft", 5.0) * 12.0         # user input, default 5'-0"
+    y_exp_ext = getattr(p, "y_expanded_ft", 8.0) * 12.0   # user input, default 8'-0" per D73A
 
     x_inside      = x_ext - 2 * t
     y_inside      = y_ext - 2 * t

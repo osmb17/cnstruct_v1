@@ -39,9 +39,15 @@ class G2ExpandedInletTopTemplate(BaseTemplate):
             ),
             InputField(
                 "y_dim_ft", float,
-                label="Y -- Exterior Width (ft)",
+                label="Y -- Main Box Exterior (ft)",
                 min=5.666, max=15.0, default=5.667,
                 hint="Main box exterior Y dimension (minimum 5'-8\")",
+            ),
+            InputField(
+                "y_expanded_ft", float,
+                label="Y Expanded -- Exterior (ft)",
+                min=5.666, max=20.0, default=8.0,
+                hint="Expanded section exterior Y dimension (default 8'-0\" per D73A)",
             ),
             InputField(
                 "wall_thick_in", int,

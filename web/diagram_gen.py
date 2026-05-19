@@ -561,11 +561,12 @@ def _diag_expanded_inlet_top() -> bytes:
     grate_cy = grate_y + grate_h / 2
     L1 = IX - grate_w
 
-    # Live H value
-    H      = float(_LIVE_PARAMS.get("wall_height_ft", 5.917))
-    Y_dim  = float(_LIVE_PARAMS.get("y_dim_ft", OY))
-    scale  = OY / max(Y_dim, 0.1)
-    H_rep  = max(1.5, min(H * scale, OY + 1.5))
+    # Live parameter values
+    H        = float(_LIVE_PARAMS.get("wall_height_ft", 5.917))
+    Y_dim    = float(_LIVE_PARAMS.get("y_dim_ft", OY))
+    Y_exp    = float(_LIVE_PARAMS.get("y_expanded_ft", 8.0))
+    scale    = OY / max(Y_dim, 0.1)
+    H_rep    = max(1.5, min(H * scale, OY + 1.5))
 
     fig, ax = _fig(10.5, 9.5)
     ax.set_xlim(-3.5, OX + 5.5)
@@ -613,8 +614,16 @@ def _diag_expanded_inlet_top() -> bytes:
     # ── X exterior dimension (top of box) ───────────────────────────────────────
     _ext_dim_h(ax, 0, OX, OY, OY + 1.5, "X", fontsize=9)
 
-    # ── Y exterior dimension (right side, inboard of H arrow) ─────────────
+    # ── Y exterior dimension (main box, right side inboard of H arrow) ────
     _ext_dim_v(ax, 0, OY, OX, OX + 2.0, "Y", fontsize=9)
+
+    # ── Y_exp note (expanded section Y — user input) ─────────────────────
+    y_exp_label = _fmt_dim_value("y_expanded_ft", Y_exp)
+    ax.text(OX / 2, OY + 2.55,
+            f"Yₑₓₚ = {y_exp_label}  (expanded section exterior Y)",
+            ha="center", va="top", fontsize=7.5, color=_LABEL,
+            style="italic")
+
     # ── Clearance annotations ─────────────────────────────────────────────
     _ext_dim_v(ax, T, OY - T, 0, -2.1, "")
     ax.text(-2.7, OY / 2,
@@ -2208,7 +2217,7 @@ _FIELD_LABELS: dict[str, dict[str, str]] = {
     "G2 Inlet Top":          {"x_dim_ft": "X", "y_dim_ft": "Y",
                               "wall_height_ft": "H"},
     "G2 Expanded Inlet Top": {"x_dim_ft": "X", "y_dim_ft": "Y",
-                              "wall_height_ft": "H"},
+                              "y_expanded_ft": "Y_exp", "wall_height_ft": "H"},
     "Straight Headwall":     {"wall_width_ft": "L", "wall_height_ft": "H", "h1_ft": "H1"},
     "Wing Wall":             {"wing_length_ft": "L",
                               "hw_height_ft": "H\u2081",
