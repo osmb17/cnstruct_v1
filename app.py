@@ -551,12 +551,10 @@ def _section_label(text: str) -> None:
 
 def _readonly_field(label: str, value: str, help: str = "", key: str = "") -> None:
     """Show a computed (derived) dimension as a small caption label — no input box."""
-    tooltip = f" — {help}" if help else ""
     st.markdown(
-        f'<div style="margin-bottom:6px">'
-        f'<span style="font-size:0.78rem;color:#888;font-weight:600">{label}</span><br>'
-        f'<span style="font-size:0.92rem;color:#444;padding-left:2px">{value}</span>'
-        f'<span style="font-size:0.72rem;color:#aaa">{tooltip}</span>'
+        f'<div style="margin-bottom:10px;padding-top:4px">'
+        f'<span style="font-size:0.78rem;color:#888;font-weight:600;text-transform:uppercase;letter-spacing:0.03em">{label}</span><br>'
+        f'<span style="font-size:1.0rem;color:#444;font-weight:500">{value}</span>'
         f'</div>',
         unsafe_allow_html=True
     )
