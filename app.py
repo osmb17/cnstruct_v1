@@ -550,14 +550,11 @@ def _section_label(text: str) -> None:
 
 
 def _readonly_field(label: str, value: str, help: str = "", key: str = "") -> None:
-    """Show a computed (derived) dimension as a small caption label — no input box."""
-    st.markdown(
-        f'<div style="margin-bottom:10px;padding-top:4px">'
-        f'<span style="font-size:0.78rem;color:#888;font-weight:600;text-transform:uppercase;letter-spacing:0.03em">{label}</span><br>'
-        f'<span style="font-size:1.0rem;color:#444;font-weight:500">{value}</span>'
-        f'</div>',
-        unsafe_allow_html=True
-    )
+    """Editable field pre-filled with a computed default. User can override."""
+    _key = key or f"_ro_{label.replace(' ', '_').replace('/', '_')}"
+    if _key not in st.session_state:
+        st.session_state[_key] = value
+    st.text_input(label, key=_key, help=help)
 
 
 # ── Export helpers ────────────────────────────────────────────────────────────
@@ -1148,27 +1145,42 @@ def _make_pdf(bars, template_name, job_info=None,          # noqa: C901
     # ── Barlist table with shape sketches ────────────────────────────────
     ROW_H   = 0.60 * inch
     bar_hdr = [
-        Paragraph("<b>Mark</b>",      b8w),
-        Paragraph("<b>Qty / Size</b>", b8w),
-        Paragraph("<b>Shape</b>",     b8w),
-        Paragraph("<b>Length</b>",    b8w),
-        Paragraph("<b>Notes</b>",     b8w),
+        Paragraph("<b>Mark</b>",    b8w),
+        Paragraph("<b>Qty</b>",     b8w),
+        Paragraph("<b>Size</b>",    b8w),
+        Paragraph("<b>Shape</b>",   b8w),
+        Paragraph("<b>Length</b>",  b8w),
+        Paragraph("<b>Bend#</b>",   b8w),
+        Paragraph("<b>A</b>",       b8w),
+        Paragraph("<b>B</b>",       b8w),
+        Paragraph("<b>C</b>",       b8w),
+        Paragraph("<b>D</b>",       b8w),
+        Paragraph("<b>G</b>",       b8w),
+        Paragraph("<b>Notes</b>",   b8w),
     ]
     bar_rows    = [bar_hdr]
     row_heights = [None]
 
     for bar in bars:
         bar_rows.append([
-            Paragraph(bar.mark, n8),
-            Paragraph(f"<b>{bar.qty} {bar.size}</b>", n8),
+            Paragraph(bar.mark or "", n8),
+            Paragraph(f"<b>{bar.qty}</b>",  n8),
+            Paragraph(f"<b>{bar.size}</b>", n8),
             _sketch(bar),
             Paragraph(bar.length_ft_in, n8),
+            Paragraph(bar.bend_type or "", n8),
+            Paragraph(_cdim(bar.leg_a_in) if bar.leg_a_in else "", n8),
+            Paragraph(_cdim(bar.leg_b_in) if bar.leg_b_in else "", n8),
+            Paragraph(_cdim(bar.leg_c_in) if bar.leg_c_in else "", n8),
+            Paragraph(_cdim(bar.leg_d_in) if bar.leg_d_in else "", n8),
+            Paragraph(_cdim(bar.leg_g_in) if bar.leg_g_in else "", n8),
             Paragraph(bar.notes or "", n8),
         ])
         row_heights.append(ROW_H)
 
-    # mark | qty+size | sketch | length | notes  (total = 10.0")
-    col_w = [0.55*inch, 0.75*inch, 2.0*inch, 0.9*inch, 5.8*inch]
+    # mark | qty | size | sketch | length | bend# | A | B | C | D | G | notes  (total = 10.0")
+    col_w = [0.45*inch, 0.35*inch, 0.35*inch, 1.5*inch, 0.65*inch,
+             0.35*inch, 0.4*inch, 0.4*inch, 0.4*inch, 0.4*inch, 0.4*inch, 4.35*inch]
 
     bar_tbl = Table(bar_rows, colWidths=col_w,
                     rowHeights=row_heights, repeatRows=1)
@@ -1857,7 +1869,7 @@ with inp_col:
             params_raw["x_dim_ft"] = _ev
         with c2:
             _readonly_field("X Interior", st.session_state.get(_int_wk, ""),
-                            key=f"_ro_xi_{_tname}")
+                            key=_int_wk)
 
         # Store for next-run change detection
         st.session_state[_prev_e_k] = st.session_state.get(_ext_wk)
@@ -1914,7 +1926,7 @@ with inp_col:
         _xef    = _parse_ft_in(str(_cur_xe)) if _cur_xe is not None else _x_def
         if _xef is None:
             _xef = _x_def
-        st.session_state[_int_wk] = _format_ft_in(max(0, _xef - 2 * _cur_t / 12.0))
+        _xi_computed = _format_ft_in(max(0, _xef - 2 * _cur_t / 12.0))
         if _ext_wk not in st.session_state:
             st.session_state[_ext_wk] = _format_ft_in(_x_def)
 
@@ -1926,7 +1938,7 @@ with inp_col:
                                 placeholder='e\'s 5\'-8\"')
             params_raw["x_dim_ft"] = _ev
         with c2:
-            _readonly_field("X Interior", st.session_state.get(_int_wk, ""),
+            _readonly_field("X Interior", _xi_computed,
                             help="Interior clear width = Exterior \u2212 2\u00d7T",
                             key=f"_ro_xi_{_tname}")
 
@@ -1944,7 +1956,7 @@ with inp_col:
         _yef    = _parse_ft_in(str(_cur_ye)) if _cur_ye is not None else _y_def
         if _yef is None:
             _yef = _y_def
-        st.session_state[_yi_wk] = _format_ft_in(max(0, _yef - 2 * _cur_t / 12.0))
+        _yi_computed = _format_ft_in(max(0, _yef - 2 * _cur_t / 12.0))
         if _ye_wk not in st.session_state:
             st.session_state[_ye_wk] = _format_ft_in(_y_def)
 
@@ -1956,7 +1968,7 @@ with inp_col:
                                 placeholder='e.g. 5\'-0\"')
             params_raw["y_dim_ft"] = _yv
         with c4:
-            _readonly_field("Y Interior", st.session_state.get(_yi_wk, ""),
+            _readonly_field("Y Interior", _yi_computed,
                             help=f"Y Exterior \u2212 2\u00d7{_cur_t}\" \u2014 updates with wall thickness",
                             key=f"_ro_yi_{_tname}")
 
@@ -1996,7 +2008,7 @@ with inp_col:
         _xef    = _parse_ft_in(str(_cur_xe)) if _cur_xe is not None else _x_def
         if _xef is None:
             _xef = _x_def
-        st.session_state[_int_wk] = _format_ft_in(max(0, _xef - 2 * _cur_t / 12.0))
+        _xi_computed = _format_ft_in(max(0, _xef - 2 * _cur_t / 12.0))
         if _ext_wk not in st.session_state:
             st.session_state[_ext_wk] = _format_ft_in(_x_def)
 
@@ -2008,7 +2020,7 @@ with inp_col:
                                 placeholder='e.g. 5\'-8\"')
             params_raw["x_dim_ft"] = _ev
         with c2:
-            _readonly_field("X Interior", st.session_state.get(_int_wk, ""),
+            _readonly_field("X Interior", _xi_computed,
                             help="Interior clear width = Exterior \u2212 2\u00d7T",
                             key=f"_ro_exptop_xi_{_tname}")
 
@@ -2025,7 +2037,7 @@ with inp_col:
         _yemf    = _parse_ft_in(str(_cur_yem)) if _cur_yem is not None else _y_def
         if _yemf is None:
             _yemf = _y_def
-        st.session_state[_yint_wk] = _format_ft_in(max(0, _yemf - 2 * _cur_t / 12.0))
+        _yi_computed = _format_ft_in(max(0, _yemf - 2 * _cur_t / 12.0))
         if _yext_wk not in st.session_state:
             st.session_state[_yext_wk] = _format_ft_in(_y_def)
 
@@ -2037,7 +2049,7 @@ with inp_col:
         _yexpf      = _parse_ft_in(str(_cur_yexp)) if _cur_yexp is not None else _yexp_def
         if _yexpf is None:
             _yexpf = _yexp_def
-        st.session_state[_yexpint_wk] = _format_ft_in(max(0, _yexpf - 2 * _cur_t / 12.0))
+        _yexpi_computed = _format_ft_in(max(0, _yexpf - 2 * _cur_t / 12.0))
         if _yexpext_wk not in st.session_state:
             st.session_state[_yexpext_wk] = _format_ft_in(_yexp_def)
 
@@ -2049,7 +2061,7 @@ with inp_col:
                                 placeholder='e.g. 5\'-8\"')
             params_raw["y_dim_ft"] = _yv
         with c4:
-            _readonly_field("Y Main Interior", st.session_state.get(_yint_wk, ""),
+            _readonly_field("Y Main Interior", _yi_computed,
                             help="Interior clear depth = Y Main \u2212 2\u00d7T",
                             key=f"_ro_exptop_yi_{_tname}")
         c5, c6 = st.columns(2)
@@ -2059,7 +2071,7 @@ with inp_col:
                                    placeholder='e.g. 8\'-0\"')
             params_raw["y_expanded_ft"] = _yexpv
         with c6:
-            _readonly_field("Y Expanded Interior", st.session_state.get(_yexpint_wk, ""),
+            _readonly_field("Y Expanded Interior", _yexpi_computed,
                             help="Interior clear depth = Y Expanded \u2212 2\u00d7T",
                             key=f"_ro_exptop_yexpi_{_tname}")
 
