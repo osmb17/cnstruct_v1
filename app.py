@@ -694,19 +694,16 @@ def _make_xlsx(bars, template_name, job_info=None) -> bytes:
     return buf.getvalue()
 
 
-def _make_pdf(bars, template_name, job_info=None,          # noqa: C901
+def _make_pdf(bars, template_name, job_info=None,
               params_raw=None, template=None) -> bytes:
-    """
-    Render a Vista Steel–style barlist PDF (black and white).
+    """Delegate to web.pdf_gen.make_pdf (standalone, no Streamlit dep)."""
+    from web.pdf_gen import make_pdf
+    return make_pdf(bars, template_name, job_info, params_raw, template)
 
-    Parameters
-    ----------
-    bars          : list[BarRow]
-    template_name : str
-    job_info      : dict  — Project, Job #, Detailer, Date
-    params_raw    : dict  — template input values (displayed as Dimensions Used)
-    template      : BaseTemplate — needed to get human-readable field labels
-    """
+
+def _make_pdf_OLD(bars, template_name, job_info=None,          # noqa: C901
+              params_raw=None, template=None) -> bytes:
+    """(kept for reference — replaced by web/pdf_gen.py)"""
     from reportlab.lib import colors as rc
     from reportlab.lib.pagesizes import landscape, letter
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -1142,57 +1139,86 @@ def _make_pdf(bars, template_name, job_info=None,          # noqa: C901
 
             elems.append(Spacer(1, 0.1 * inch))
 
-    # ── Barlist table with shape sketches ────────────────────────────────
-    ROW_H   = 0.60 * inch
+    # ── Paragraph styles for barlist cells ───────────────────────────────
+    # Centre-aligned (mark, qty, size, bend#, A–G)
+    ctr8 = ParagraphStyle("ctr8", parent=_S["Normal"],
+                           fontName="Helvetica", fontSize=8,
+                           textColor=_BLACK, alignment=1, leading=10)
+    ctr8b = ParagraphStyle("ctr8b", parent=_S["Normal"],
+                            fontName="Helvetica-Bold", fontSize=8,
+                            textColor=_BLACK, alignment=1, leading=10)
+    ctr8bw = ParagraphStyle("ctr8bw", parent=_S["Normal"],
+                             fontName="Helvetica-Bold", fontSize=7.5,
+                             textColor=_WHITE, alignment=1, leading=10)
+    left8 = ParagraphStyle("left8", parent=_S["Normal"],
+                            fontName="Helvetica", fontSize=7.5,
+                            textColor=_BLACK, leading=10)
+
+    # ── Barlist table ────────────────────────────────────────────────────
+    # Columns: Mark | Qty | Size | Shape-sketch | Length | Bend# | A | B | C | D | G | Notes
+    # Widths sum to 10.0"
+    # mark(0.45) qty(0.35) size(0.35) sketch(1.55) len(0.65) bend#(0.35)
+    # A(0.4) B(0.4) C(0.4) D(0.4) G(0.4) notes(4.3)  → 10.0"
+    ROW_H = 0.55 * inch
+    HDR_H = 0.28 * inch
+
+    col_w = [0.45*inch, 0.35*inch, 0.35*inch, 1.55*inch, 0.65*inch,
+             0.35*inch, 0.40*inch, 0.40*inch, 0.40*inch, 0.40*inch, 0.40*inch, 4.30*inch]
+
     bar_hdr = [
-        Paragraph("<b>Mark</b>",    b8w),
-        Paragraph("<b>Qty</b>",     b8w),
-        Paragraph("<b>Size</b>",    b8w),
-        Paragraph("<b>Shape</b>",   b8w),
-        Paragraph("<b>Length</b>",  b8w),
-        Paragraph("<b>Bend#</b>",   b8w),
-        Paragraph("<b>A</b>",       b8w),
-        Paragraph("<b>B</b>",       b8w),
-        Paragraph("<b>C</b>",       b8w),
-        Paragraph("<b>D</b>",       b8w),
-        Paragraph("<b>G</b>",       b8w),
-        Paragraph("<b>Notes</b>",   b8w),
+        Paragraph("MARK",   ctr8bw),
+        Paragraph("QTY",    ctr8bw),
+        Paragraph("SIZE",   ctr8bw),
+        Paragraph("SHAPE",  ctr8bw),
+        Paragraph("LENGTH", ctr8bw),
+        Paragraph("BEND#",  ctr8bw),
+        Paragraph("A",      ctr8bw),
+        Paragraph("B",      ctr8bw),
+        Paragraph("C",      ctr8bw),
+        Paragraph("D",      ctr8bw),
+        Paragraph("G",      ctr8bw),
+        Paragraph("NOTES",  ctr8bw),
     ]
     bar_rows    = [bar_hdr]
-    row_heights = [None]
+    row_heights = [HDR_H]
 
     for bar in bars:
         bar_rows.append([
-            Paragraph(bar.mark or "", n8),
-            Paragraph(f"<b>{bar.qty}</b>",  n8),
-            Paragraph(f"<b>{bar.size}</b>", n8),
+            Paragraph(bar.mark or "",                ctr8b),
+            Paragraph(str(bar.qty),                  ctr8b),
+            Paragraph(bar.size,                      ctr8b),
             _sketch(bar),
-            Paragraph(bar.length_ft_in, n8),
-            Paragraph(bar.bend_type or "", n8),
-            Paragraph(_cdim(bar.leg_a_in) if bar.leg_a_in else "", n8),
-            Paragraph(_cdim(bar.leg_b_in) if bar.leg_b_in else "", n8),
-            Paragraph(_cdim(bar.leg_c_in) if bar.leg_c_in else "", n8),
-            Paragraph(_cdim(bar.leg_d_in) if bar.leg_d_in else "", n8),
-            Paragraph(_cdim(bar.leg_g_in) if bar.leg_g_in else "", n8),
-            Paragraph(bar.notes or "", n8),
+            Paragraph(bar.length_ft_in,              ctr8),
+            Paragraph(bar.bend_type or "",           ctr8),
+            Paragraph(_cdim(bar.leg_a_in) or "",     ctr8),
+            Paragraph(_cdim(bar.leg_b_in) or "",     ctr8),
+            Paragraph(_cdim(bar.leg_c_in) or "",     ctr8),
+            Paragraph(_cdim(bar.leg_d_in) or "",     ctr8),
+            Paragraph(_cdim(bar.leg_g_in) or "",     ctr8),
+            Paragraph(bar.notes or "",               left8),
         ])
         row_heights.append(ROW_H)
-
-    # mark | qty | size | sketch | length | bend# | A | B | C | D | G | notes  (total = 10.0")
-    col_w = [0.45*inch, 0.35*inch, 0.35*inch, 1.5*inch, 0.65*inch,
-             0.35*inch, 0.4*inch, 0.4*inch, 0.4*inch, 0.4*inch, 0.4*inch, 4.35*inch]
 
     bar_tbl = Table(bar_rows, colWidths=col_w,
                     rowHeights=row_heights, repeatRows=1)
     bar_style = [
-        ("BACKGROUND",    (0, 0), (-1,  0), _BLACK),
-        ("TEXTCOLOR",     (0, 0), (-1,  0), _WHITE),
-        ("FONTSIZE",      (0, 0), (-1, -1), 8),
-        ("GRID",          (0, 0), (-1, -1), 0.4, _MID),
-        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING",    (0, 0), (-1, -1), 3),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-        ("LEFTPADDING",   (0, 0), (-1, -1), 4),
+        # Header row
+        ("BACKGROUND",    (0,  0), (-1,  0), _BLACK),
+        ("TEXTCOLOR",     (0,  0), (-1,  0), _WHITE),
+        ("TOPPADDING",    (0,  0), (-1,  0), 4),
+        ("BOTTOMPADDING", (0,  0), (-1,  0), 4),
+        # All rows
+        ("FONTSIZE",      (0,  0), (-1, -1), 8),
+        ("GRID",          (0,  0), (-1, -1), 0.4, _MID),
+        ("VALIGN",        (0,  0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING",    (0,  1), (-1, -1), 3),
+        ("BOTTOMPADDING", (0,  1), (-1, -1), 3),
+        ("LEFTPADDING",   (0,  0), (-1, -1), 3),
+        ("RIGHTPADDING",  (0,  0), (-1, -1), 3),
+        # Heavier border on right side of G col (col 10) — separates dims from notes
+        ("LINEAFTER",     (10, 0), (10, -1), 1.0, _BLACK),
+        # Heavier border on right side of Bend# col (col 5) — separates from dims
+        ("LINEAFTER",     (5,  0), (5,  -1), 0.8, rc.HexColor("#888888")),
     ]
     for i in range(1, len(bars) + 1):
         if bars[i - 1].review_flag:
@@ -1201,7 +1227,7 @@ def _make_pdf(bars, template_name, job_info=None,          # noqa: C901
             bar_style.append(("BACKGROUND", (0, i), (-1, i), _STRIPE))
     bar_tbl.setStyle(TableStyle(bar_style))
     elems.append(bar_tbl)
-    elems.append(Spacer(1, 0.15 * inch))
+    elems.append(Spacer(1, 0.12 * inch))
 
     # ── Material Takeoff (bottom) ─────────────────────────────────────────
     weight_lb = barlist_total_weight_lb(bars)
