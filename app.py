@@ -1607,7 +1607,7 @@ _PREFERRED_ORDER = [
     "G2 Inlet", "G2 Inlet Top", "G2 Expanded Inlet", "G2 Expanded Inlet Top",
     "G1 Inlet", "G3 Inlet", "G4 Inlet", "G5 Inlet", "G6 Inlet",
     "Straight Headwall", "L Headwall",
-    "Box Culvert", "Junction Structure",
+    "Box Culvert", "Double Box Culvert", "Junction Structure",
     "Wing Wall", "D84 Wingwall", "D85 Wingwall",
 ]
 _ORDERED_TEMPLATES = _PREFERRED_ORDER + [

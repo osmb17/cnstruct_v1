@@ -200,6 +200,13 @@ _REF_MAP: dict[str, str] = {
     "rule_horizontal_bars_EF":  "Inlet wall — horizontal bars EF",
     "rule_vertical_bars_EF":    "Inlet wall — vertical bars EF",
     "rule_corner_L_bars":       "Inlet wall — corner L-bars",
+    # ── Double Box Culvert (D81) ──────────────────────────────────────────
+    "rule_dbc_a_bars":          "Caltrans D81 — a-bars (C-bars, invert DA1 / roof DA2)",
+    "rule_dbc_b_bars":          "Caltrans D81 — b-bars (L-bars, outer DB1 / center DB2)",
+    "rule_dbc_e_bars":          "Caltrans D81 — e-bars (straight vertical)",
+    "rule_dbc_f_bars":          "Caltrans D81 — f-bars (transverse, long)",
+    "rule_dbc_h_bars":          "Caltrans D81 — h-bars (horizontal longitudinal)",
+    "rule_dbc_i_bars":          "Caltrans D81 — i-bars (longitudinal, roof)",
     # ── Box Culvert ──────────────────────────────────────────────────────
     "rule_top_slab_top":        "Caltrans D80 — top slab top mat",
     "rule_top_slab_bottom":     "Caltrans D80 — top slab bottom mat",

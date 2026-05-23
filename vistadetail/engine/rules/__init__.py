@@ -202,6 +202,16 @@ from vistadetail.engine.rules.d85_wingwall_rules import (
     rule_d85_top_bars,
     rule_d85_footing_mat,
 )
+from vistadetail.engine.rules.double_box_culvert_rules import (
+    rule_dbc_validate,
+    rule_dbc_geometry,
+    rule_dbc_a_bars,
+    rule_dbc_b_bars,
+    rule_dbc_e_bars,
+    rule_dbc_f_bars,
+    rule_dbc_h_bars,
+    rule_dbc_i_bars,
+)
 from vistadetail.engine.rules.g_type_inlet_rules import (
     # G1
     rule_g1_geometry, rule_g1_wall_bars, rule_g1_top_slab,
@@ -273,6 +283,15 @@ RULE_REGISTRY: dict = {
     "rule_wing_vert":                rule_wing_vert,
     "rule_wing_corner":              rule_wing_corner,
     "rule_validate_wing":            rule_validate_wing,
+    # Double Box Culvert (D81)
+    "rule_dbc_validate":             rule_dbc_validate,
+    "rule_dbc_geometry":             rule_dbc_geometry,
+    "rule_dbc_a_bars":               rule_dbc_a_bars,
+    "rule_dbc_b_bars":               rule_dbc_b_bars,
+    "rule_dbc_e_bars":               rule_dbc_e_bars,
+    "rule_dbc_f_bars":               rule_dbc_f_bars,
+    "rule_dbc_h_bars":               rule_dbc_h_bars,
+    "rule_dbc_i_bars":               rule_dbc_i_bars,
     # Box Culvert (D80)
     "rule_bc_a_bars":                rule_bc_a_bars,
     "rule_bc_b_bars":                rule_bc_b_bars,

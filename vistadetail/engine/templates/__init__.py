@@ -10,6 +10,7 @@ from vistadetail.engine.templates.headwall import TEMPLATE as HEADWALL
 from vistadetail.engine.templates.l_headwall import TEMPLATE as L_HEADWALL
 from vistadetail.engine.templates.wing_wall import TEMPLATE as WING_WALL
 from vistadetail.engine.templates.box_culvert import TEMPLATE as BOX_CULVERT
+from vistadetail.engine.templates.double_box_culvert import TEMPLATE as DOUBLE_BOX_CULVERT
 from vistadetail.engine.templates.retaining_wall import TEMPLATE as RETAINING_WALL
 from vistadetail.engine.templates.flat_slab import TEMPLATE as FLAT_SLAB
 from vistadetail.engine.templates.cage import TEMPLATE as CAGE
@@ -57,6 +58,7 @@ TEMPLATE_REGISTRY: dict = {
     PIPE_ENCASEMENT.name:        PIPE_ENCASEMENT,
     # ── Culverts & Walls ──────────────────────────────────────────────────────
     BOX_CULVERT.name:            BOX_CULVERT,
+    DOUBLE_BOX_CULVERT.name:     DOUBLE_BOX_CULVERT,
     RETAINING_WALL.name:         RETAINING_WALL,
     CALTRANS_RET_WALL.name:      CALTRANS_RET_WALL,
     SOUND_WALL.name:             SOUND_WALL,
