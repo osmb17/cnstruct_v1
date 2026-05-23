@@ -59,7 +59,7 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
                               "bot_bar_size", "bot_spacing_in",
                               "dowel_qty", "dowel_bar_size"],
     "Box Culvert":           ["span_ft", "height_ft", "max_earth_cover_ft",
-                              "barrel_length_ft"],
+                              "barrel_length_ft", "notch_ends", "notch_depth_in"],
     "Double Box Culvert":    ["span_ft", "height_ft", "max_earth_cover_ft",
                               "barrel_length_ft"],
     "Retaining Wall":        ["wall_length_ft", "stem_height_ft",

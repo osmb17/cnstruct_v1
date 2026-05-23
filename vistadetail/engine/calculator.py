@@ -185,7 +185,7 @@ _REF_MAP: dict[str, str] = {
     "rule_hw_top_wall":         "Caltrans D89A — top of wall bars",
     "rule_hw_vert_wall":        "Caltrans D89A — vertical wall bars",
     "rule_hw_c_bars":           "Caltrans D89A — C-bar (Type 11)",
-    "rule_hw_spreaders":        "Caltrans D89A — wall spreaders (Type 27)",
+    "rule_hw_spreaders":        "Caltrans D89A — wall spreaders",
     "rule_hw_standees":         "Caltrans D89A — mat standees",
     "rule_validate_headwall":   "Caltrans D89A — height validation",
     # ── Wing Wall ────────────────────────────────────────────────────────

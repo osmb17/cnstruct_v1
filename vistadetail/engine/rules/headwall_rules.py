@@ -228,7 +228,7 @@ def rule_hw_trans_footing(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     return [BarRow(
         mark="TF", size="#4", qty=qty, length_in=length, shape="Str",
-        notes=f"Trans footing @12\" oc  B+F={fmt_inches(length)}",
+        notes="Trans footing @12\" oc",
         source_rule="rule_hw_trans_footing",
     )]
 
@@ -267,7 +267,7 @@ def rule_hw_d_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     return [BarRow(
         mark="D1", size=d_size, qty=qty, length_in=length, shape="Str",
-        notes=f"D bars @8\" oc{'  no-pipe+1' if no_pipe else ''}  B+F={fmt_inches(length)}",
+        notes=f"D bars @8\" oc{'  no-pipe+1' if no_pipe else ''}",
         source_rule="rule_hw_d_bars",
     )]
 
@@ -319,10 +319,9 @@ def rule_hw_long_invert(p: Params, log: ReasoningLogger) -> list[BarRow]:
     log.result("LI", f"#4 × {qty} @ {fmt_inches(length)}", source="HeadwallRules")
 
     if no_pipe:
-        li_notes = "Long footing  TABLE (no-pipe)"
+        li_notes = "Long footing (no-pipe)"
     else:
-        H1_str = fmt_inches(float(int(H) + 12))
-        li_notes = f'Long footing @6" oc  H1={H1_str}'
+        li_notes = 'Long footing @6" oc'
     return [BarRow(
         mark="LI", size="#4", qty=qty, length_in=length, shape="Str",
         notes=li_notes,
@@ -365,7 +364,7 @@ def rule_hw_pipe_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     return [BarRow(
         mark="PH", size="#6", qty=qty, length_in=length, shape="Rng",
-        notes=f"Pipe hoop mk600  OD={fmt_inches(float(OD_in))}  lap=3'-0\"",
+        notes="Pipe hoop mk600",
         source_rule="rule_hw_pipe_hoops",
     )]
 
@@ -449,13 +448,9 @@ def rule_hw_vert_wall(p: Params, log: ReasoningLogger) -> list[BarRow]:
     log.result("VW", f"#4 × {qty} @ {fmt_inches(length)}", source="HeadwallRules")
 
     if no_pipe:
-        vw_notes = (
-            f"H(={H:.0f}\") + F(={row['F']}\") + 7\"(hook) = {fmt_inches(length)}"
-        )
+        vw_notes = "Vert wall bar (no-pipe)"
     else:
-        vw_notes = (
-            f"ceil((H(={H:.0f}\")+18)/6)×6 = {fmt_inches(length)}"
-        )
+        vw_notes = "Vert wall bar"
     return [BarRow(
         mark="VW", size="#4", qty=qty, length_in=length, shape="Str",
         notes=vw_notes,
@@ -540,7 +535,7 @@ def rule_hw_c_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="CB", size=c_size, qty=qty, length_in=stock, shape="C", bend_type="11",
         leg_a_in=None, leg_b_in=B_leg, leg_c_in=C_leg, leg_d_in=body, leg_g_in=None,
-        notes=f"{notes}  R=9\"",
+        notes=notes,
         source_rule="rule_hw_c_bars",
     )]
 
@@ -579,7 +574,7 @@ def rule_hw_long_wall(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     return [BarRow(
         mark="LW", size="#4", qty=qty, length_in=length, shape="Str",
-        notes=f"Long wall  TABLE  len=L-{'4' if no_pipe else '6'}={fmt_inches(length)}",
+        notes="Long wall",
         source_rule="rule_hw_long_wall",
     )]
 
@@ -611,7 +606,7 @@ def rule_hw_top_wall(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     return [BarRow(
         mark="TW", size="#5", qty=qty, length_in=length, shape="Str",
-        notes=f"Top of wall #5 Tot 3  L-{'4' if no_pipe else '6'}={fmt_inches(length)}",
+        notes="Top of wall #5 Tot 3",
         source_rule="rule_hw_top_wall",
     )]
 
@@ -721,7 +716,7 @@ def rule_hw_standees(p: Params, log: ReasoningLogger) -> list[BarRow]:
             mark="ST", size="#4", qty=qty, length_in=stock, shape="S", bend_type="27",
             # Type 27: B, C, D, E, F — symmetric so E=C, F=B. G not used.
             leg_a_in=None, leg_b_in=B_leg, leg_c_in=C_leg, leg_d_in=D_span, leg_g_in=None,
-            notes=f"Mat standee mk400  B=F={fmt_inches(B_leg)}  C=E={fmt_inches(C_leg)}  D={fmt_inches(D_span)}",
+            notes="Mat standee mk400",
             source_rule="rule_hw_standees",
         )]
     else:
@@ -742,7 +737,7 @@ def rule_hw_standees(p: Params, log: ReasoningLogger) -> list[BarRow]:
             mark="ST", size="#4", qty=qty, length_in=stock, shape="S", bend_type="27",
             # Type 27: B, C, D, E, F — symmetric so E=C, F=B. G not used.
             leg_a_in=None, leg_b_in=B_leg, leg_c_in=C_leg, leg_d_in=D_span, leg_g_in=None,
-            notes=f"Mat standee mk400  B=F={fmt_inches(B_leg)}  C=E={fmt_inches(C_leg)}  D={fmt_inches(D_span)}",
+            notes="Mat standee mk400",
             source_rule="rule_hw_standees",
         )]
 

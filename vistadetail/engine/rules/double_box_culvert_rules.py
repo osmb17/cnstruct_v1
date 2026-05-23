@@ -513,19 +513,13 @@ def rule_dbc_a_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     # DA1 — invert C-bars
     inv_leg = _J_INV + _A_LEG
     len_inv = 2.0 * inv_leg + B_flat - deduct
-    note_inv = (
-        f"2×(J_inv={_J_INV:.0f}\"+leg={_A_LEG:.0f}\") + B_flat({S_in:.0f}+2×{T2:.0f}-6)"
-        f"={B_flat:.1f}\" − deduct={deduct:.1f}\"  ×2 barrels"
-    )
+    note_inv = f"A-bars invert @{a_sp}\" oc  ×2 barrels"
     log.result("DA1", f"qty={qty_total}  len={len_inv:.1f}\"")
 
     # DA2 — roof C-bars
     roof_leg = _J_ROOF + _A_LEG
     len_roof = 2.0 * roof_leg + B_flat - deduct
-    note_roof = (
-        f"2×(J_roof={_J_ROOF:.0f}\"+leg={_A_LEG:.0f}\") + B_flat({S_in:.0f}+2×{T2:.0f}-6)"
-        f"={B_flat:.1f}\" − deduct={deduct:.1f}\"  ×2 barrels"
-    )
+    note_roof = f"A-bars roof @{a_sp}\" oc  ×2 barrels"
     log.result("DA2", f"qty={qty_total}  len={len_roof:.1f}\"")
 
     # C-bar dimensions:
@@ -569,19 +563,13 @@ def rule_dbc_b_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     # DB1 — outer walls (2 outer walls, one per side)
     qty_db1  = 2 * qty_per_wall
     len_db1  = long_leg + B_in - deduct
-    note_db1 = (
-        f"long(H={H_in:.0f}\"+12\")={long_leg:.0f}\" + B={B_in:.0f}\" "
-        f"− deduct={deduct:.1f}\"  ×2 outer walls"
-    )
+    note_db1 = f"Outer wall b-bars @{b_sp}\" oc"
     log.result("DB1", f"qty={qty_db1}  len={len_db1:.1f}\"")
 
     # DB2 — center wall (both faces, lapping into each barrel)
     qty_db2  = 2 * qty_per_wall
     len_db2  = long_leg + Bm_in - deduct
-    note_db2 = (
-        f"long(H={H_in:.0f}\"+12\")={long_leg:.0f}\" + Bm={Bm_in:.0f}\" "
-        f"− deduct={deduct:.1f}\"  ×2 center wall faces"
-    )
+    note_db2 = f"Center wall b-bars @{b_sp}\" oc"
     log.result("DB2", f"qty={qty_db2}  len={len_db2:.1f}\"")
 
     return [
@@ -621,10 +609,7 @@ def rule_dbc_e_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     qty_per_face = math.floor(L_in / e_sp) + 1
     qty = 6 * qty_per_face
 
-    note = (
-        f"T1({T1:.0f}\")+H({H_in:.0f}\")+T3({T3:.0f}\")-6\"={bar_len:.1f}\"  "
-        f"6 faces(3 walls×2) × ({qty_per_face}@{e_sp}\" spacing)"
-    )
+    note = f"Vert e-bars @{e_sp}\" oc  6 faces"
     log.result("DE1", f"qty={qty}  len={bar_len:.1f}\"")
 
     return [
@@ -656,11 +641,7 @@ def rule_dbc_f_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     qty_per_group = math.floor(L_in / f_sp) + 2
     qty = 4 * qty_per_group
 
-    note = (
-        f"S({S_in:.0f}\")+2×T2({T2:.0f}\")-6\"={bar_len:.1f}\"  "
-        f"4 groups(2 barrels×roof+inv) × {qty_per_group}  "
-        f"[LONG bars only — SHORT f-bar per Note 5 not yet impl; confirm w/ Dane]"
-    )
+    note = f"Trans f-bars @{f_sp}\" oc  4 groups"
     log.result("DF1", f"qty={qty}  len={bar_len:.1f}\"")
 
     return [
@@ -689,10 +670,7 @@ def rule_dbc_h_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     bars_per_face = math.floor(H_total / h_sp) + 1
     qty = 6 * bars_per_face   # 3 walls × 2 faces
 
-    note = (
-        f"L({L_in:.0f}\")-6\"={bar_len:.1f}\"  "
-        f"@{h_sp}\" spacing: {bars_per_face}/face × 6 faces(3 walls×2)"
-    )
+    note = f"Horiz long h-bars @{h_sp}\" oc  6 faces"
     log.result("DH1", f"qty={qty}  len={bar_len:.1f}\"")
 
     return [
@@ -720,20 +698,12 @@ def rule_dbc_i_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     if cover_ft <= 10:
         count_per_barrel = _D81_I_COUNT.get(span_ft, math.floor((S_in - 4.0) / 4.0) + 1)
         qty = count_per_barrel * 2   # 2 barrels
-        note = (
-            f"Count table: {count_per_barrel}/barrel × 2 barrels = {qty}  "
-            f"L({L_in:.0f}\")-6\"={bar_len:.1f}\"  "
-            f"[REVIEW: roof slab location assumed (S/4). Confirm invert placement with Dane]"
-        )
+        note = "Roof i-bars (count table)  ×2 barrels"
         log.result("DI1", f"qty={qty} (count table, cover≤10')")
     else:
         count_per_barrel = math.floor((S_in - 4.0) / 12.0) + 1
         qty = count_per_barrel * 2   # 2 barrels
-        note = (
-            f"#4@12\" max (cover>10'): ({S_in:.0f}-4)/12+1={count_per_barrel}/barrel "
-            f"× 2 barrels = {qty}  L({L_in:.0f}\")-6\"={bar_len:.1f}\"  "
-            f"[REVIEW: roof slab only; confirm invert placement with Dane]"
-        )
+        note = "Roof i-bars @12\" max  ×2 barrels"
         log.result("DI1", f"qty={qty} (@12\" formula, cover>10')")
 
     return [

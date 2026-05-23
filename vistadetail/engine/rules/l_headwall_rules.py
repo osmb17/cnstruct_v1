@@ -85,7 +85,6 @@ def rule_lhw_long_invert(p: Params, log: ReasoningLogger) -> list[BarRow]:
         shape="L",
         leg_a_in=leg_a,   # A = L1 - 3"
         leg_b_in=leg_b,   # B = B_table - 3"
-        notes=(f"Long footing L-bar  L1-3\"={fmt_inches(leg_a)} + B-3\"={fmt_inches(leg_b)}"
-               + ("  TABLE (no-pipe)" if no_pipe else f"  @6\" oc  H1={fmt_inches(float(int(H)+12))}")),
+        notes="Long footing L-bar (no-pipe)" if no_pipe else "Long footing L-bar @6\" oc",
         source_rule="rule_lhw_long_invert",
     )]

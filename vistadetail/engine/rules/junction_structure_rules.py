@@ -417,7 +417,7 @@ def rule_junc_add_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="JX1", size="#4", qty=qty, length_in=bar_len,
         shape="Str",
-        notes=f"Additional 'a' bars at side pipe opening D={fmt_inches(D_in)} (Note 12)",
+        notes="Side pipe additional bars (Note 12)",
         source_rule="rule_junc_add_bars",
     )]
 

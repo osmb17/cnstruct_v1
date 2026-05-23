@@ -872,12 +872,15 @@ def rule_g2exp_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
         bars.append(BarRow(
             mark="HP2", size="#5", qty=qty_notch, length_in=hp2_total,
             shape="T14",
-            leg_a_in=None,  # A not shown (per Dane — T14 outputs B,C,D,E,F,G)
-            leg_b_in=4.0,   # B = 4\" (fixed — per Dane Rios)
-            leg_c_in=c,     # C = E-2\" (variable top-of-notch span)
-            leg_d_in=8.0,   # D = 8\" (fixed — per Dane Rios)
-            leg_g_in=5.0,   # G = 5\" (fixed — per Dane Rios)
-            notes=(f"E(={fmt_inches(e)})  F(=0'-6\")  Notched hoops @5\" oc (T14)"),
+            # T14 dims: B=4" C=E-2" D=8" E=notch_dim F=6" G=5" — confirmed by Dane Rios sketches
+            # Display mapping → barlist columns (A | B | C | D | G):
+            leg_a_in=4.0,   # A col → T14 B = 4\" (tab width, fixed)
+            leg_b_in=c,     # B col → T14 C = E-2\" (variable top-of-notch span)
+            leg_c_in=8.0,   # C col → T14 D = 8\" (full height, fixed)
+            leg_d_in=e,     # D col → T14 E = notch depth (variable)
+            leg_g_in=5.0,   # G col → T14 G = 5\" (notch horizontal extent, fixed)
+            # T14 F = 6\" (shorter right leg) — fixed, no barlist column slot
+            notes="Notched hoops @5\" oc (T14)  F=6\"",
             source_rule="rule_g2exp_hoops",
         ))
 

@@ -477,7 +477,7 @@ def rule_bc_h_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
 
     notes = "h-bars #4 @12\" vert  4 faces"
     if n_notch:
-        notes += f"  (2'-0\" ext. per D84, {n_notch} wingwall end(s))"
+        notes += "  (2'-0\" D84 ext.)"
 
     return [BarRow(
         mark="H1", size="#4", qty=qty, length_in=bar_len,
@@ -568,9 +568,7 @@ def rule_bc_i_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="I1", size="#4", qty=qty, length_in=bar_len,
         shape="Str",
-        notes="Invert long. bars  cover={}'  {}".format(
-            cover, "#4 @~4\" OC" if cover <= 10 else "#4@12\" max"
-        ),
+        notes="Invert long. bars @~4\" oc" if cover <= 10 else "Invert long. bars @12\" max",
         source_rule="rule_bc_i_bars",
     )]
 
@@ -614,9 +612,7 @@ def rule_bc_roof_long_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="RL1", size="#4", qty=qty, length_in=bar_len,
         shape="Str",
-        notes="Roof long. bars  cover={}'  {}".format(
-            cover, "#4 @~4\" OC" if cover <= 10 else "#4@12\" max"
-        ),
+        notes="Roof long. bars @~4\" oc" if cover <= 10 else "Roof long. bars @12\" max",
         source_rule="rule_bc_roof_long_bars",
     )]
 
@@ -702,7 +698,7 @@ def rule_bc_hoops(p: Params, logger: ReasoningLogger) -> list[BarRow]:
         shape="Rect",
         leg_a_in=S_in + 2 * T2,
         leg_b_in=H_in + T1 + T3,
-        notes=f"Hoops @12\" oc  (not in default template)",
+        notes="Hoops @12\" oc",
         source_rule="rule_bc_hoops",
     )]
 
@@ -752,7 +748,7 @@ def rule_bc_haunch_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
         mark="HC1", size="#5", qty=qty, length_in=length,
         shape="Rect",
         leg_a_in=leg, leg_b_in=leg,
-        notes="Haunch corner bars @12\" oc  leg=9\" (est.)",
+        notes="Haunch corner bars @12\" oc",
         review_flag="HC1 leg dim 9\" is ESTIMATE — verify per D80 Note 6 haunch detail with PE",
         source_rule="rule_bc_haunch_bars",
     )]
@@ -808,7 +804,7 @@ def rule_bc_notch_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
         mark="G1", size="#4", qty=qty, length_in=bar_len,
         shape="U",
         leg_a_in=legs, leg_b_in=body,
-        notes=f"Barrel-end notch bars  {notch}  #4 U-bar per D82",
+        notes="Barrel-end notch bars #4 U-bar",
         review_flag="Verify leg dimension and bar count per D82 CAST-IN-PLACE END ELEVATION",
         source_rule="rule_bc_notch_bars",
     )]

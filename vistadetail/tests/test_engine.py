@@ -2268,41 +2268,41 @@ class TestG2ExpInletHoops:
         hp2 = next(b for b in bars if b.mark == "HP2")
         assert hp2.qty == 28
 
-    def test_hp2_leg_a_not_shown(self, p, log):
-        """HP2 leg_a = None — T14 outputs B,C,D,E,F,G only (A not shown per Dane)."""
+    def test_hp2_leg_a_t14_b(self, p, log):
+        """HP2 A col → T14 B = 4\" (tab width, fixed — Dane Rios sketches 2026-05)."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_a_in is None
+        assert hp2.leg_a_in == pytest.approx(4.0)
 
-    def test_hp2_leg_b_fixed(self, p, log):
-        """HP2 leg_b = T14 B = 4\" (fixed per Dane Rios)."""
+    def test_hp2_leg_b_t14_c(self, p, log):
+        """HP2 B col → T14 C = E-2\" = 25-2 = 23\" (variable top-of-notch span)."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_b_in == pytest.approx(4.0)
+        assert hp2.leg_b_in == pytest.approx(23.0)
 
-    def test_hp2_leg_c_notch_top(self, p, log):
-        """HP2 leg_c = T14 C = E-2\" = 25-2 = 23\" (variable top-of-notch span)."""
+    def test_hp2_leg_c_t14_d(self, p, log):
+        """HP2 C col → T14 D = 8\" (full height, fixed — Dane Rios)."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_c_in == pytest.approx(23.0)
+        assert hp2.leg_c_in == pytest.approx(8.0)
 
-    def test_hp2_leg_d_fixed(self, p, log):
-        """HP2 leg_d = T14 D = 8\" (fixed per Dane Rios)."""
+    def test_hp2_leg_d_t14_e(self, p, log):
+        """HP2 D col → T14 E = notch_dim = 25\" (variable notch depth)."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_d_in == pytest.approx(8.0)
+        assert hp2.leg_d_in == pytest.approx(25.0)
 
-    def test_hp2_leg_g_fixed_end(self, p, log):
-        """HP2 leg_g = T14 G = 5\" (fixed per Dane Rios)."""
+    def test_hp2_leg_g_fixed(self, p, log):
+        """HP2 G col → T14 G = 5\" (notch horizontal extent, fixed — Dane Rios)."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
         assert hp2.leg_g_in == pytest.approx(5.0)
 
-    def test_hp2_c_varies_with_e(self, p, log):
-        """leg_c (C=E-2) varies with notch_dim — E=25\" → C=23\"."""
+    def test_hp2_b_varies_with_e(self, p, log):
+        """leg_b (T14 C = E-2) varies with notch_dim — E=25\" → C=23\"."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_c_in == pytest.approx(p.notch_dim - 2.0)
+        assert hp2.leg_b_in == pytest.approx(p.notch_dim - 2.0)
 
 
 # ---------------------------------------------------------------------------

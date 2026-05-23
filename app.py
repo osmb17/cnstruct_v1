@@ -506,7 +506,10 @@ def _widget(f, key_prefix="", container=None):
         v = target.checkbox(label, value=bool(f.default), key=key, help=hint)
         return f.name, 1.0 if v else 0.0
 
-    if f.choices:
+    if f.choices and f.dtype == str:
+        # Only string-typed fields keep a selectbox (bar size, grate type, plan type …).
+        # Numeric fields with choices (span_ft, cover_ft, pipe dia …) fall through to
+        # number_input so detailers can enter any custom dimension.
         choices = list(f.choices)
         idx = choices.index(f.default) if f.default in choices else 0
         return f.name, target.selectbox(label, choices, index=idx, key=key, help=hint)
@@ -1610,7 +1613,9 @@ _PREFERRED_ORDER = [
     "Box Culvert", "Double Box Culvert", "Junction Structure",
     "Wing Wall", "D84 Wingwall", "D85 Wingwall",
 ]
-_ORDERED_TEMPLATES = _PREFERRED_ORDER + [
+# Only show templates that are actually registered — names in _PREFERRED_ORDER
+# that haven't been deployed yet are silently skipped rather than crashing.
+_ORDERED_TEMPLATES = [t for t in _PREFERRED_ORDER if t in TEMPLATE_REGISTRY] + [
     t for t in TEMPLATE_NAMES if t not in _PREFERRED_ORDER
 ]
 
@@ -1648,7 +1653,10 @@ if template_name != st.session_state.get("_last_template"):
     for _k in ("bars", "log_lines", "warnings", "error", "_pdf_bytes"):
         st.session_state.pop(_k, None)
 
-template = TEMPLATE_REGISTRY[template_name]
+template = TEMPLATE_REGISTRY.get(template_name)
+if template is None:
+    st.error(f"Template '{template_name}' is not available in this deployment. Please select another structure type.")
+    st.stop()
 
 st.markdown("---")
 
