@@ -550,9 +550,16 @@ def _section_label(text: str) -> None:
 
 
 def _readonly_field(label: str, value: str, help: str = "", key: str = "") -> None:
-    """Render a visually distinct read-only computed field (grayed out, not editable)."""
-    _key = key or f"_ro_{label.replace(' ', '_')}"
-    st.text_input(label, value=value, disabled=True, help=help, key=_key)
+    """Show a computed (derived) dimension as a small caption label — no input box."""
+    tooltip = f" — {help}" if help else ""
+    st.markdown(
+        f'<div style="margin-bottom:6px">'
+        f'<span style="font-size:0.78rem;color:#888;font-weight:600">{label}</span><br>'
+        f'<span style="font-size:0.92rem;color:#444;padding-left:2px">{value}</span>'
+        f'<span style="font-size:0.72rem;color:#aaa">{tooltip}</span>'
+        f'</div>',
+        unsafe_allow_html=True
+    )
 
 
 # ── Export helpers ────────────────────────────────────────────────────────────
