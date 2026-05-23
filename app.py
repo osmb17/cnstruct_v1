@@ -1856,10 +1856,8 @@ with inp_col:
                                 placeholder="e.g. 5'-6\"")
             params_raw["x_dim_ft"] = _ev
         with c2:
-            # G2 Inlet X Interior is bidirectional — stays editable
-            st.text_input("X Interior", key=_int_wk,
-                          help="Interior clear width = Exterior - 2T",
-                          placeholder="e.g. 4'-0\"")
+            _readonly_field("X Interior", st.session_state.get(_int_wk, ""),
+                            key=f"_ro_xi_{_tname}")
 
         # Store for next-run change detection
         st.session_state[_prev_e_k] = st.session_state.get(_ext_wk)
