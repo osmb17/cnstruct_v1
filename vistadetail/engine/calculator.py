@@ -262,10 +262,30 @@ _REF_MAP: dict[str, str] = {
     "rule_dual_slab_A_short":       "Dual slab A — transverse bars",
     "rule_dual_slab_B_long":        "Dual slab B — longitudinal bars",
     "rule_dual_slab_B_short":       "Dual slab B — transverse bars",
+    # ── G2 Inlet (standard) ───────────────────────────────────────────────────
+    "rule_g2_geometry":             "Caltrans D73A — G2 inlet geometry",
+    "rule_g2_bottom_mat":           "Caltrans D73A — G2 inlet bottom mat",
+    "rule_g2_horizontals":          "Caltrans D73A — G2 inlet horizontal wall bars",
+    "rule_g2_verticals":            "Caltrans D73A — G2 inlet vertical bars",
+    "rule_g2_ab_bars":              "Caltrans D73A — G2 inlet A/B bars",
+    "rule_g2_right_angle":          "Caltrans D73A — G2 inlet right-angle bars",
+    "rule_g2_hoops":                "Caltrans D73A — G2 inlet hoops (S6)",
+    "rule_validate_g2":             "Caltrans D73A — G2 inlet validation",
+    # ── G2 Expanded Inlet ────────────────────────────────────────────────────
+    "rule_g2exp_geometry":          "Caltrans D73A — G2 expanded inlet geometry",
+    "rule_g2exp_verticals":         "Caltrans D73A — G2 expanded inlet vertical bars",
+    "rule_g2exp_ab_bars":           "Caltrans D73A — G2 expanded inlet A/B bars",
+    "rule_g2exp_hoops":             "Caltrans D73A — G2 expanded inlet hoops (S6/T14)",
+    # ── G2 Expanded Inlet Top ─────────────────────────────────────────────────
+    "rule_g2exptop_geometry":       "Caltrans D73A — G2 expanded inlet top geometry",
+    "rule_g2exptop_verticals":      "Caltrans D73A — G2 expanded inlet top vertical bars",
+    "rule_g2top_right_angle":       "Caltrans D73A — G2 expanded inlet top right-angle bars",
     # ── G2 Inlet Top / G2 Expanded Inlet Top ─────────────────────────────────
     "rule_inlet_top_long_bars":     "Caltrans G2 — inlet top slab long bars",
     "rule_inlet_top_short_bars":    "Caltrans G2 — inlet top slab short bars",
     "rule_validate_inlet_top":      "Caltrans G2 — inlet top slab validation",
+    # ── L Headwall ───────────────────────────────────────────────────────────
+    "rule_lhw_long_invert":         "Caltrans D89B — L headwall longitudinal footing bar",
     # ── Junction Structure ────────────────────────────────────────────────────
     "rule_junction_long_wall_horiz":  "Caltrans D91 — long wall horizontal bars EF",
     "rule_junction_long_wall_vert":   "Caltrans D91 — long wall vertical bars EF",

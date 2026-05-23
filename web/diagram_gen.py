@@ -839,6 +839,7 @@ def _diag_l_headwall() -> bytes:
     L    = float(_LIVE_PARAMS.get("wall_width_ft", 8.0))
     H    = float(_LIVE_PARAMS.get("wall_height_ft", 5.0))
     H_in = H * 12.0
+    L1_ft = float(_LIVE_PARAMS.get("l1_ft", 4.0))   # user heel arm input
 
     # D89A/D89B table lookup (same table as straight headwall)
     try:
@@ -993,6 +994,11 @@ def _diag_l_headwall() -> bytes:
     _dim_h(ax, wx, wx + T*s,   ty - F*s - 0.20, f"T={T_in:.0f}\"", gap=0.12, fontsize=7)
     _dim_h(ax, wx + T*s, wx + W*s, ty - F*s - 0.20, f"B={B_in:.0f}\"", gap=0.12, fontsize=7)
     _ext_dim_h(ax, wx, wx + W*s, ty - F*s, ty - F*s - 0.55, "W", fontsize=8)
+
+    # L1 — user heel arm input shown above footing on heel side
+    l1_label = _fmt_dim_value("l1_ft", L1_ft)
+    _ext_dim_h(ax, wx + T*s, wx + T*s + L1_ft * s,
+               ty - F*s, ty - F*s - 0.95, f"L₁={l1_label}", fontsize=7.5)
 
     ax.text(wx + T*s / 2, ty + H*s + 0.22, 'SECTION — "L" HEADWALL',
             ha="center", va="bottom", fontsize=8, color=_LABEL, fontweight="bold")
