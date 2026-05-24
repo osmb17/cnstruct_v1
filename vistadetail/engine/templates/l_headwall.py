@@ -60,12 +60,10 @@ class LHeadwallTemplate(BaseTemplate):
                 hint="Number of existing pipes through the headwall (0 = none)",
             ),
             InputField(
-                "pipe_dia_in", str, label="Pipe Diameter",
-                choices=["12\"", "15\"", "18\"", "21\"", "24\"", "27\"",
-                         "30\"", "33\"", "36\"", "42\"", "48\"", "54\"",
-                         "60\"", "66\"", "72\""],
+                "pipe_dia_in", str, label="Pipe OD",
+                choices=["18\"", "24\"", "30\"", "36\"", "42\"", "48\""],
                 default="24\"",
-                hint="Nominal RCP pipe diameter",
+                hint="RCP pipe outside diameter — standard sizes only",
             ),
         ]
 
