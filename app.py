@@ -2410,12 +2410,22 @@ if bars is not None:
         _label = " — ".join(_label_parts[:2])
         if len(_label_parts) > 2:
             _label += f" {_label_parts[2]}"
+        _proj_ji = {"Project": job_name, "Job #": job_number,
+                    "Detailer": detailer, "Date": str(run_date)}
+        _proj_params = st.session_state.get("_last_params", {})
+        try:
+            _proj_pdf = _make_pdf(bars, template_name, _proj_ji,
+                                  params_raw=_proj_params, template=template)
+        except Exception:
+            _proj_pdf = st.session_state.get("_pdf_bytes")
         st.session_state.project_items.append({
             "label":         _label,
             "template_name": template_name,
             "bars":          bars,
-            "pdf_bytes":     st.session_state.get("_pdf_bytes"),
-            "params_raw":    st.session_state.get("_last_params", {}),
+            "template":      template,
+            "pdf_bytes":     _proj_pdf,
+            "params_raw":    _proj_params,
+            "job_info":      _proj_ji,
             "weight_lb":     barlist_total_weight_lb(bars),
             "total_bars":    sum(b.qty for b in bars),
             "marks":         len({b.mark for b in bars}),
@@ -2450,13 +2460,26 @@ if _proj_items:
         unsafe_allow_html=True,
     )
 
-    # Build ZIP in memory
+    # Build ZIP in memory — regenerate each PDF fresh so it matches current make_pdf
     _zip_buf = io.BytesIO()
     with zipfile.ZipFile(_zip_buf, "w", zipfile.ZIP_DEFLATED) as _zf:
         for _pi, _pitem in enumerate(_proj_items):
-            if _pitem.get("pdf_bytes"):
-                _pfn = f"{_pi+1:02d}_{_pitem['template_name'].replace(' ', '_')}.pdf"
-                _zf.writestr(_pfn, _pitem["pdf_bytes"])
+            _zip_label = st.session_state.get(f"proj_name_{_pi}", _pitem["label"])
+            _zip_label_safe = _zip_label.replace(" ", "_").replace("/", "_")
+            _pfn = f"{_pi+1:02d}_{_zip_label_safe}.pdf"
+            # Always regenerate from stored bars so PDF matches current app output
+            try:
+                _zip_pdf = _make_pdf(
+                    _pitem["bars"],
+                    _pitem["template_name"],
+                    _pitem.get("job_info", {"Date": str(date.today())}),
+                    params_raw=_pitem.get("params_raw", {}),
+                    template=_pitem.get("template"),
+                )
+            except Exception:
+                _zip_pdf = _pitem.get("pdf_bytes") or b""
+            if _zip_pdf:
+                _zf.writestr(_pfn, _zip_pdf)
     _zip_buf.seek(0)
 
     _pact2.download_button(
@@ -2474,20 +2497,34 @@ if _proj_items:
 
     # Per-structure rows
     for _pi, _pitem in enumerate(_proj_items):
+        # Sync editable name back into session state
+        _name_key = f"proj_name_{_pi}"
+        if _name_key not in st.session_state:
+            st.session_state[_name_key] = _pitem["label"]
+        # Update stored label if user edited it
+        if st.session_state[_name_key] != _pitem["label"]:
+            st.session_state.project_items[_pi]["label"] = st.session_state[_name_key]
+
         _row_a, _row_b, _row_c, _row_d = st.columns([3, 1, 1, 1])
+        _row_a.text_input(
+            f"Structure {_pi+1}",
+            key=_name_key,
+            help="Edit structure name — used in PDF filename and ZIP",
+            label_visibility="collapsed",
+        )
         _row_a.markdown(
-            f"<div style='padding:6px 0'>"
-            f"<span style='font-weight:600;color:#1a1d23'>{_pi+1}. {_pitem['label']}</span> "
-            f"<span style='color:#6c737a;font-size:0.82rem'>"
-            f"· {_pitem['marks']} marks · {_pitem['total_bars']:,} bars"
-            f" · {_pitem['weight_lb']:,.1f} lb</span></div>",
+            f"<span style='color:#6c737a;font-size:0.81rem;padding-left:2px'>"
+            f"{_pitem['marks']} marks · {_pitem['total_bars']:,} bars"
+            f" · {_pitem['weight_lb']:,.1f} lb</span>",
             unsafe_allow_html=True,
         )
+        _current_label = st.session_state.get(_name_key, _pitem["label"])
+        _pdf_fn = f"{_current_label.replace(' ', '_').replace('/', '_')}_barlist.pdf"
         if _pitem.get("pdf_bytes"):
             _row_b.download_button(
                 "PDF",
                 data=_pitem["pdf_bytes"],
-                file_name=f"{_pitem['template_name'].replace(' ', '_')}_barlist.pdf",
+                file_name=_pdf_fn,
                 mime="application/pdf",
                 use_container_width=True,
                 key=f"proj_pdf_{_pi}",
