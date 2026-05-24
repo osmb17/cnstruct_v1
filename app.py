@@ -638,8 +638,8 @@ def _make_xlsx(bars, template_name, job_info=None) -> bytes:
 
     # ── Column headers (row 4) ───────────────────────────────────────────────
     COLS = ["Mark", "Size", "Qty", "Length", "Shape", "Bend #",
-            "A", "B", "C", "D", "G", "Notes"]
-    COL_WIDTHS = [8, 7, 6, 10, 8, 8, 8, 8, 8, 8, 8, 40]
+            "A", "B", "C", "D", "E", "F", "G", "O", "R", "Notes"]
+    COL_WIDTHS = [8, 7, 6, 10, 8, 8, 7, 7, 7, 7, 7, 7, 7, 7, 7, 35]
 
     col_font  = Font(bold=True, color=WHITE, size=10)
     col_fill  = PatternFill("solid", fgColor=BLUE)
@@ -673,7 +673,11 @@ def _make_xlsx(bars, template_name, job_info=None) -> bytes:
             _opt_in(b.leg_b_in),
             _opt_in(b.leg_c_in),
             _opt_in(b.leg_d_in),
+            _opt_in(b.leg_e_in),
+            _opt_in(b.leg_f_in),
             _opt_in(b.leg_g_in),
+            _opt_in(b.leg_o_in),
+            _opt_in(b.leg_r_in),
             b.notes or "",
         ]
         for ci, val in enumerate(row_data, start=1):
@@ -2335,7 +2339,8 @@ if bars is not None:
         "Type":   _bar_shape_svg(b.shape),
         "Bend #": _bend_num(b),
         "A":  b.leg_a_ft_in, "B":  b.leg_b_ft_in, "C":  b.leg_c_ft_in,
-        "D":  b.leg_d_ft_in, "G":  b.leg_g_ft_in,
+        "D":  b.leg_d_ft_in, "E":  b.leg_e_ft_in, "F":  b.leg_f_ft_in,
+        "G":  b.leg_g_ft_in, "O":  b.leg_o_ft_in, "R":  b.leg_r_ft_in,
         "Notes":  b.notes, "Ref":    b.ref,    "Review": b.review_flag,
     } for b in bars])
 

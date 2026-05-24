@@ -29,7 +29,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         Image as RLImage, KeepTogether, Paragraph,
         SimpleDocTemplate, Spacer, Table, TableStyle,
     )
-    from reportlab.graphics.shapes import Drawing, Line, Rect, Circle, String as GStr
+    from reportlab.graphics.shapes import Drawing, Line, Rect, Circle
     from collections import defaultdict as _dd
     from vistadetail.engine.hooks import BAR_WEIGHT_LB_FT as _WLBFT
     from vistadetail.engine.calculator import barlist_total_weight_lb
@@ -66,102 +66,118 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         return f"{ft}'-{ins}\""
 
     # ── Bar shape sketch ──────────────────────────────────────────────────────
-    def _sketch(bar):
-        SW, SH = 1.55 * inch, 0.55 * inch
-        d  = Drawing(SW, SH)
-        lw = 2.0
-        m  = 7.0
-        fs = 5.5
+    # Mirror the SVG shapes from _bar_shape_svg() in app.py exactly.
+    # SVG canvas: W=92, H=54.  ReportLab canvas: SW×SH (y-up, origin bottom-left).
+    import math as _math
+    from pathlib import Path as _Path
 
-        a  = _cdim(bar.leg_a_in)  if bar.leg_a_in  else None
-        b  = _cdim(bar.leg_b_in)  if bar.leg_b_in  else None
-        c  = _cdim(bar.leg_c_in)  if bar.leg_c_in  else None
-        dd = _cdim(bar.leg_d_in)  if bar.leg_d_in  else None
-        g  = _cdim(bar.leg_g_in)  if bar.leg_g_in  else None
+    _SHAPES_DIR = _Path(__file__).parent.parent / "static" / "shapes"
+
+    def _sketch(bar):
+        SW, SH = 1.50 * inch, 0.52 * inch
         shape = (bar.shape or "Str").strip()
 
-        def _lbl(x, y, txt, anchor="middle"):
-            d.add(GStr(x, y, txt, fontSize=fs, textAnchor=anchor, fillColor=_BLACK))
+        # ── S6 / T14: use hand-drawn PNGs from static/shapes/ ────────────────
+        if shape in ("S6", "T14"):
+            png_file = _SHAPES_DIR / ("s6.png" if shape == "S6" else "t14.png")
+            if png_file.exists():
+                return RLImage(str(png_file), width=SW, height=SH)
+
+        # ── All other shapes: ReportLab Drawing mirroring app SVG ────────────
+        SVG_W, SVG_H = 92.0, 54.0
+        lw = 2.0
+        m  = 9.0
+
+        # Coordinate transforms: SVG → ReportLab (flip Y)
+        def tx(x):  return x * (SW / SVG_W)
+        def ty(y):  return SH - y * (SH / SVG_H)
+
+        def _ln(d, x1, y1, x2, y2):
+            d.add(Line(tx(x1), ty(y1), tx(x2), ty(y2),
+                       strokeWidth=lw, strokeColor=_BLACK,
+                       strokeLineCap=1, strokeLineJoin=1))
+
+        def _arc_polyline(d, cx, cy, r, a0_deg, a1_deg, n=10):
+            """Approximate SVG arc as polyline (handles coord flip)."""
+            pts = []
+            for i in range(n + 1):
+                a = _math.radians(a0_deg + i * (a1_deg - a0_deg) / n)
+                pts.append((tx(cx + r * _math.cos(a)),
+                            ty(cy + r * _math.sin(a))))
+            from reportlab.graphics.shapes import PolyLine as _PL
+            d.add(_PL([c for p in pts for c in p],
+                      strokeWidth=lw, strokeColor=_BLACK,
+                      strokeLineCap=1, strokeLineJoin=1))
+
+        d = Drawing(SW, SH)
 
         if shape == "Str":
-            y = SH * 0.60
-            d.add(Line(m, y, SW - m, y, strokeWidth=lw, strokeColor=_BLACK))
-            if a: _lbl(SW / 2, 2, a)
+            y = SVG_H * 0.44
+            _ln(d, m, y, SVG_W - m, y)
 
         elif shape in ("L", "Hook"):
-            hy = SH - m - fs - 2;  x1 = m;  x2 = SW - m;  yd = 2
-            d.add(Line(x1, hy, x2, hy, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(x1, hy, x1, yd, strokeWidth=lw, strokeColor=_BLACK))
-            if b: _lbl((x1+x2)/2, hy+2, b)
-            if a: _lbl(x1+4, (hy+yd)/2, a, "start")
+            yt = SVG_H * 0.35
+            _ln(d, m, yt, SVG_W - m, yt)
+            _ln(d, m, yt, m, SVG_H - m)
 
         elif shape == "U":
-            xl = m+10;  xr = SW-m-10;  yt = SH-4;  yb = fs+4
-            d.add(Line(xl, yt, xr, yt, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xl, yt, xl, yb, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xr, yt, xr, yb, strokeWidth=lw, strokeColor=_BLACK))
-            if a: _lbl(xl-3, (yt+yb)/2, a, "end")
-            if b: _lbl((xl+xr)/2, 2, b)
-
-        elif shape == "Hoop":
-            xl = m+6;  xr = SW*0.60;  yt = SH-5;  yb = fs+3;  xe = SW-m-8
-            d.add(Line(xl, yb, xr, yb, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xl, yb, xl, yt, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xr, yb, xr, yt, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xl, yt, xe, yt, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xe, yt, xe, yt-12, strokeWidth=lw, strokeColor=_BLACK))
-            if b: _lbl(xl-2, (yt+yb)/2, b, "end")
-            if c: _lbl((xl+xr)/2, 1, c)
-
-        elif shape == "Rect":
-            lx=m+4; rx=SW-m-4; by=fs+4; ty=SH-4
-            d.add(Rect(lx, by, rx-lx, ty-by,
-                       strokeWidth=lw, strokeColor=_BLACK, fillColor=_WHITE))
-            if a: _lbl((lx+rx)/2, 2, a)
-            if b: _lbl(rx+3, (by+ty)/2, b, "start")
-
-        elif shape == "Rng":
-            cx=SW/2; cy=SH/2+fs/2; r=min(SW,SH)/2-m
-            d.add(Circle(cx, cy, r,
-                         strokeWidth=lw, strokeColor=_BLACK, fillColor=_WHITE))
-            if a: _lbl(cx, cy-fs/2, a)
+            xl, xr = m + 6, SVG_W - m - 6
+            yt, yb = m + 4, SVG_H - m
+            _ln(d, xl, yt, xr, yt)
+            _ln(d, xl, yt, xl, yb)
+            _ln(d, xr, yt, xr, yb)
 
         elif shape == "C":
-            xl=m+4; xr=SW-m-10; yt=SH-4; yb=fs+2; R=7.0
-            d.add(Line(xl, yt, xr-R, yt, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xr-R, yt, xr, yt-R, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xr, yt-R, xr, yb, strokeWidth=lw, strokeColor=_BLACK))
-            if b: _lbl((xl+xr)/2, yt+2, b)
-            if a: _lbl(xr+2, (yt+yb)/2, a, "start")
-            if g: _lbl(xr-R-1, yt-R-1, f"R={g}", "end")
+            R  = 16.0
+            xl = m + 3
+            xr = SVG_W - m - 4
+            yt = m + 2
+            yb = SVG_H - m - 3
+            _ln(d, xl, yt, xr - R, yt)
+            _arc_polyline(d, xr - R, yt + R, R, 270, 360)
+            _ln(d, xr, yt + R, xr, yb)
 
         elif shape == "S":
-            xl_s=m+12; xr_s=SW-m-12; ytop=SH-5
-            yk=ytop-13; yb=yk-9; lx=xl_s-9; rx=xr_s+9
-            d.add(Line(xl_s, ytop, xr_s, ytop, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xr_s, ytop, xr_s, yk,   strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xr_s, yk,   rx,   yb,   strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xl_s, ytop, xl_s, yk,   strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xl_s, yk,   lx,   yb,   strokeWidth=lw, strokeColor=_BLACK))
-            if b: _lbl((xl_s+xr_s)/2, ytop+2, b)
-            if a: _lbl(xl_s-2, (ytop+yk)/2, a, "end")
-            if dd: _lbl(xr_s+2, (yk+yb)/2, dd, "start")
+            xl  = m + 19;  xr  = SVG_W - m - 19
+            yt  = m + 5;   yk  = yt + 19
+            lx  = xl + 12; rx  = xr + 12
+            yb  = yk + 12
+            _ln(d, xl, yt, xr, yt)
+            _ln(d, xr, yt, xr, yk)
+            _ln(d, xr, yk, rx, yb)
+            _ln(d, xl, yt, xl, yk)
+            _ln(d, xl, yk, lx, yb)
 
-        elif shape in ("S6", "T14"):
-            # Inlet hoops — same sketch as Hoop
-            xl=m+6; xr=SW*0.55; yt=SH-5; yb=fs+3; xe=SW-m-8
-            d.add(Line(xl, yb, xr, yb, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xl, yb, xl, yt, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xr, yb, xr, yt, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xl, yt, xe, yt, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xe, yt, xe, yt-12, strokeWidth=lw, strokeColor=_BLACK))
-            if b: _lbl(xl-2, (yt+yb)/2, b, "end")
-            if c: _lbl((xl+xr)/2, 1, c)
+        elif shape == "Hoop":
+            xl    = m + 6
+            xr    = SVG_W * 0.60
+            yt    = m + 5
+            yb    = SVG_H - m - 5
+            x_ext = xr + 16
+            gap   = 7
+            _ln(d, xl, yt, x_ext, yt)
+            _ln(d, xl, yt, xl, yb)
+            _ln(d, xl, yb, xr, yb)
+            _ln(d, xr, yb, xr, yt + gap)
+            _ln(d, x_ext, yt, x_ext, yt + 12)
+
+        elif shape == "Rect":
+            xl, xr = m + 4, SVG_W - m - 4
+            yt, yb = m + 6, SVG_H - m - 6
+            _ln(d, xl, yt, xr, yt)
+            _ln(d, xr, yt, xr, yb)
+            _ln(d, xr, yb, xl, yb)
+            _ln(d, xl, yb, xl, yt)
+
+        elif shape == "Rng":
+            cx = SVG_W / 2;  cy = SVG_H / 2
+            r  = min(SVG_W, SVG_H) / 2 - m
+            d.add(Circle(tx(cx), ty(cy), r * (SW / SVG_W),
+                         strokeWidth=lw, strokeColor=_BLACK, fillColor=_WHITE))
 
         else:  # fallback straight
-            y = SH * 0.60
-            d.add(Line(m, y, SW-m, y, strokeWidth=lw, strokeColor=_BLACK))
-            if a: _lbl(SW/2, 2, a)
+            y = SVG_H * 0.44
+            _ln(d, m, y, SVG_W - m, y)
 
         return d
 
@@ -187,10 +203,10 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     b8w = _ps("b8w", bold=True, size=8, color=_WHITE)
 
     # Barlist cell styles
-    hdr_c  = _ps("hdr_c",  bold=True, size=7.5, color=_WHITE, align=1)   # col header centred
-    cell_c = _ps("cell_c", size=8,    align=1, leading=10)                # centred data
-    cell_b = _ps("cell_b", bold=True, size=8, align=1, leading=10)        # bold centred (mark/qty/size)
-    cell_l = _ps("cell_l", size=7.5,  leading=10)                         # left-aligned notes
+    hdr_c  = _ps("hdr_c",  bold=True, size=7.0, color=_WHITE, align=1)   # col header centred
+    cell_c = _ps("cell_c", size=7.5,  align=1, leading=10)                # centred data
+    cell_b = _ps("cell_b", bold=True, size=7.5, align=1, leading=10)      # bold centred (mark/qty/size)
+    cell_l = _ps("cell_l", size=7.0,  leading=9)                          # left-aligned notes
 
     # ── Document ─────────────────────────────────────────────────────────────
     buf = io.BytesIO()
@@ -359,14 +375,15 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
             elems.append(Spacer(1, 0.1*inch))
 
     # ── Barlist table ─────────────────────────────────────────────────────────
-    # Columns (10.0" total):
-    #  Mark  Qty  Size  Shape  Length  Bend#  A     B     C     D     G     Notes
-    #  0.45  0.35 0.35  1.55   0.65   0.35  0.40  0.40  0.40  0.40  0.40  4.30
-    ROW_H = 0.55 * inch
-    HDR_H = 0.28 * inch
+    # 16 columns (10.0" total):
+    #  Mark  Qty  Size  Shape  Length Bend#  A     B     C     D     E     F     G     O     R     Notes
+    #  0.42  0.33 0.38  1.50   0.58  0.44  0.38  0.38  0.38  0.38  0.38  0.38  0.38  0.38  0.38  2.93
+    ROW_H = 0.52 * inch
+    HDR_H = 0.33 * inch
     col_w = [
-        0.45*inch, 0.35*inch, 0.35*inch, 1.55*inch, 0.65*inch,
-        0.35*inch, 0.40*inch, 0.40*inch, 0.40*inch, 0.40*inch, 0.40*inch, 4.30*inch,
+        0.42*inch, 0.33*inch, 0.38*inch, 1.50*inch, 0.58*inch, 0.44*inch,
+        0.38*inch, 0.38*inch, 0.38*inch, 0.38*inch, 0.38*inch, 0.38*inch,
+        0.38*inch, 0.38*inch, 0.38*inch, 2.93*inch,
     ]
 
     bar_hdr = [
@@ -375,12 +392,16 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         Paragraph("SIZE",   hdr_c),
         Paragraph("SHAPE",  hdr_c),
         Paragraph("LENGTH", hdr_c),
-        Paragraph("BEND#",  hdr_c),
+        Paragraph("BND#",   hdr_c),
         Paragraph("A",      hdr_c),
         Paragraph("B",      hdr_c),
         Paragraph("C",      hdr_c),
         Paragraph("D",      hdr_c),
+        Paragraph("E",      hdr_c),
+        Paragraph("F",      hdr_c),
         Paragraph("G",      hdr_c),
+        Paragraph("O",      hdr_c),
+        Paragraph("R",      hdr_c),
         Paragraph("NOTES",  hdr_c),
     ]
     bar_rows    = [bar_hdr]
@@ -398,7 +419,11 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
             Paragraph(_fdim(bar.leg_b_in),              cell_c),
             Paragraph(_fdim(bar.leg_c_in),              cell_c),
             Paragraph(_fdim(bar.leg_d_in),              cell_c),
+            Paragraph(_fdim(bar.leg_e_in),              cell_c),
+            Paragraph(_fdim(bar.leg_f_in),              cell_c),
             Paragraph(_fdim(bar.leg_g_in),              cell_c),
+            Paragraph(_fdim(bar.leg_o_in),              cell_c),
+            Paragraph(_fdim(bar.leg_r_in),              cell_c),
             Paragraph(bar.notes or "",                  cell_l),
         ])
         row_heights.append(ROW_H)
@@ -420,10 +445,10 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         ("LEFTPADDING",   (0,0), (-1,-1), 3),
         ("RIGHTPADDING",  (0,0), (-1,-1), 3),
         # Accent vertical dividers
-        ("LINEAFTER",     (2, 0), (2, -1), 0.8, rc.HexColor("#555555")),  # after Size
-        ("LINEAFTER",     (4, 0), (4, -1), 0.8, rc.HexColor("#555555")),  # after Length
-        ("LINEAFTER",     (5, 0), (5, -1), 0.8, rc.HexColor("#555555")),  # after Bend#
-        ("LINEAFTER",    (10, 0),(10, -1), 1.2, _BLACK),                  # after G → notes
+        ("LINEAFTER",     (2,  0), (2,  -1), 0.8, rc.HexColor("#555555")),  # after Size
+        ("LINEAFTER",     (4,  0), (4,  -1), 0.8, rc.HexColor("#555555")),  # after Length
+        ("LINEAFTER",     (5,  0), (5,  -1), 0.8, rc.HexColor("#555555")),  # after BND#
+        ("LINEAFTER",     (14, 0), (14, -1), 1.2, _BLACK),                  # after R → Notes
         # Outer box
         ("BOX",           (0,0), (-1,-1), 1.0, _BLACK),
     ]

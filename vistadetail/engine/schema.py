@@ -95,11 +95,15 @@ class BarRow:
     length_in: float                    # always stored in inches internally
     shape: str = "Str"                  # "Str", "L", "U", "Hook"
     bend_type: str = ""                 # Caltrans/CRSI bend type number, e.g. "2", "11"
-    leg_a_in: float | None = None       # for shaped bars
-    leg_b_in: float | None = None
-    leg_c_in: float | None = None
-    leg_d_in: float | None = None       # bend chart D dimension (e.g. S6 hoops)
-    leg_g_in: float | None = None       # bend chart G dimension (e.g. S6 hoops)
+    leg_a_in: float | None = None       # bend chart A dimension
+    leg_b_in: float | None = None       # bend chart B dimension
+    leg_c_in: float | None = None       # bend chart C dimension
+    leg_d_in: float | None = None       # bend chart D dimension
+    leg_e_in: float | None = None       # bend chart E dimension (UI/PDF only)
+    leg_f_in: float | None = None       # bend chart F dimension (UI/PDF only)
+    leg_g_in: float | None = None       # bend chart G dimension
+    leg_o_in: float | None = None       # bend chart O dimension (UI/PDF only)
+    leg_r_in: float | None = None       # bend chart R dimension / inside radius (UI/PDF only)
     notes: str = ""
     ref: str = ""                       # Feature F: shop drawing reference pin (e.g. "Sht 3, Det 4/S3")
     source_rule: str = ""               # which rule produced this row
@@ -129,8 +133,24 @@ class BarRow:
         return fmt_inches(self.leg_d_in) if self.leg_d_in is not None else ""
 
     @property
+    def leg_e_ft_in(self) -> str:
+        return fmt_inches(self.leg_e_in) if self.leg_e_in is not None else ""
+
+    @property
+    def leg_f_ft_in(self) -> str:
+        return fmt_inches(self.leg_f_in) if self.leg_f_in is not None else ""
+
+    @property
     def leg_g_ft_in(self) -> str:
         return fmt_inches(self.leg_g_in) if self.leg_g_in is not None else ""
+
+    @property
+    def leg_o_ft_in(self) -> str:
+        return fmt_inches(self.leg_o_in) if self.leg_o_in is not None else ""
+
+    @property
+    def leg_r_ft_in(self) -> str:
+        return fmt_inches(self.leg_r_in) if self.leg_r_in is not None else ""
 
     def to_row(self) -> list[Any]:
         """Flat list for writing to Excel / CSV."""
