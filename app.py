@@ -2315,8 +2315,9 @@ with inp_col:
             params_raw["_inside_x_ft"] = max(0.0, float(_di_x) - 2 * _di_t / 12.0)
         if _di_t and _di_y is not None:
             params_raw["_inside_y_ft"] = max(0.0, float(_di_y) - 2 * _di_t / 12.0)
-        if template_name == "G2 Inlet" and _di_t:
-            params_raw["_y_ext_ft"] = (35.375 + 2 * _di_t) / 12.0
+        # G2 Inlet: _y_ext_ft is already set from session state in the input
+        # section above; do NOT overwrite it here or the diagram won't track
+        # user edits to Y Exterior.
     except (TypeError, ValueError):
         pass
 
