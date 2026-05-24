@@ -1910,21 +1910,55 @@ with inp_col:
         _, _tv = _widget(_t_field, key_prefix=f"primary_{_tname}", container=st)
         params_raw["wall_thick_in"] = _tv
 
-        # Y display (interior fixed per Caltrans D73A, exterior derived)
-        _y_ext_in = _Y_INT_IN + 2 * int(_tv)
-        params_raw["_y_ext_ft"] = _y_ext_in / 12.0   # injected for live diagram Y label
-        _yi_val = "3'-0\""
-        _ye_val = _format_ft_in(_y_ext_in / 12.0)
-        _section_label("Y Dimensions  (computed from T)")
+        # Y bidirectional sync (default: Y_int=3'-0" per D73A, Y_ext=Y_int+2T)
+        _yext_wk   = f"_g2_ye_{_tname}"
+        _yint_wk   = f"_g2_yi_{_tname}"
+        _prev_ye_k = f"_prev_g2_ye_{_tname}"
+        _prev_yi_k = f"_prev_g2_yi_{_tname}"
+
+        _cur_ye = st.session_state.get(_yext_wk)
+        _cur_yi = st.session_state.get(_yint_wk)
+        _prev_ye = st.session_state.get(_prev_ye_k)
+        _prev_yi = st.session_state.get(_prev_yi_k)
+        _ye_chg = (_cur_ye is not None and _cur_ye != _prev_ye)
+        _yi_chg = (_cur_yi is not None and _cur_yi != _prev_yi)
+
+        if _ye_chg and not _yi_chg:
+            _yef = _parse_ft_in(str(_cur_ye))
+            if _yef is not None:
+                st.session_state[_yint_wk] = _format_ft_in(max(0, _yef - 2 * _cur_t / 12.0))
+        elif _yi_chg and not _ye_chg:
+            _yif = _parse_ft_in(str(_cur_yi))
+            if _yif is not None:
+                st.session_state[_yext_wk] = _format_ft_in(_yif + 2 * _cur_t / 12.0)
+        elif _t_chg and not _ye_chg and not _yi_chg:
+            _yif = _parse_ft_in(str(st.session_state.get(_yint_wk, "")))
+            if _yif is not None:
+                st.session_state[_yext_wk] = _format_ft_in(_yif + 2 * _cur_t / 12.0)
+
+        _y_int_def = _format_ft_in(_Y_INT_IN / 12.0)
+        _y_ext_def = _format_ft_in((_Y_INT_IN + 2 * _cur_t) / 12.0)
+        if _yext_wk not in st.session_state:
+            st.session_state[_yext_wk] = _y_ext_def
+        if _yint_wk not in st.session_state:
+            st.session_state[_yint_wk] = _y_int_def
+
+        _cur_ye_ft = _parse_ft_in(str(st.session_state.get(_yext_wk, _y_ext_def)))
+        params_raw["_y_ext_ft"] = _cur_ye_ft if _cur_ye_ft else (_Y_INT_IN + 2 * _cur_t) / 12.0
+
+        st.session_state[_prev_ye_k] = st.session_state.get(_yext_wk)
+        st.session_state[_prev_yi_k] = st.session_state.get(_yint_wk)
+
+        _section_label("Y Dimensions")
         c3, c4 = st.columns(2)
         with c3:
-            _readonly_field("Y Exterior", _ye_val,
-                            help=f"Y Interior + 2 \u00d7 {int(_tv)}\" \u2014 updates with wall thickness",
-                            key=f"_g2_ye_{_tname}")
+            st.text_input("Y Exterior", key=_yext_wk,
+                          help=f"Exterior face-to-face depth (D73A default: {_y_ext_def})",
+                          placeholder='e.g. 4\'-6"')
         with c4:
-            _readonly_field("Y Interior", _yi_val,
-                            help="Caltrans D73A minimum 2'-11 3/8\" \u2014 rounded up to 3'-0\" for barlist",
-                            key=f"_g2_yi_{_tname}")
+            _readonly_field("Y Interior", st.session_state.get(_yint_wk, _y_int_def),
+                            help='Y Exterior \u2212 2\u00d7T   (D73A default: 3\'-0")',
+                            key=_yint_wk)
 
         # Remaining template fields (wall_height, grate_type, num_structures)
         _section_label("Options")
