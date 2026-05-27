@@ -2256,6 +2256,48 @@ with inp_col:
                 st.caption(f"Standard plan max for this loading case: {_hw_max_str}")
 
     # ======================================================================
+    # Junction Structure — hide custom structural params behind toggle
+    # ======================================================================
+    elif template_name == "Junction Structure":
+        _junc_fields = {f.name: f for f in template.inputs}
+
+        # ── Standard fields ────────────────────────────────────────────────
+        _junc_last_grp: str | None = ""
+        for _fname in ("d1_in", "d2_in", "span_ft", "length_ft", "hb_ft",
+                       "max_earth_cover_ft", "has_manhole", "side_pipe_dia_in",
+                       "num_structures"):
+            if _fname in _junc_fields:
+                _f = _junc_fields[_fname]
+                _grp = getattr(_f, "group", None)
+                if _grp and _grp != _junc_last_grp:
+                    _section_label(_grp)
+                    _junc_last_grp = _grp
+                _n, _v = _widget(_f, key_prefix=f"primary_{_tname}", container=st)
+                params_raw[_n] = _v
+
+        # ── Custom mode toggle ─────────────────────────────────────────────
+        _section_label("Custom Structural Parameters")
+        _n, _v = _widget(_junc_fields["use_custom_params"],
+                         key_prefix=f"primary_{_tname}", container=st)
+        params_raw[_n] = _v
+
+        # ── Custom fields — only shown when toggle is yes ──────────────────
+        _use_custom = str(_v).lower() == "yes"
+        if _use_custom:
+            for _fname in ("custom_ts_in", "custom_t_in", "custom_bs_in",
+                           "custom_a_s", "custom_a_sp",
+                           "custom_e_s", "custom_e_sp",
+                           "custom_b_s", "custom_b_sp",
+                           "custom_B_in",
+                           "standee_qty", "standee_s",
+                           "spreader_qty", "spreader_s"):
+                if _fname in _junc_fields:
+                    _n, _v = _widget(_junc_fields[_fname],
+                                     key_prefix=f"primary_{_tname}", container=st)
+                    params_raw[_n] = _v
+        # When custom mode is off, parse_and_validate uses InputField defaults.
+
+    # ======================================================================
     # All other templates — standard primary / advanced layout
     # ======================================================================
     else:
