@@ -371,7 +371,7 @@ def rule_g2_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     x_bar = x_ext - 6.0   # horizontal bar spanning X direction
 
     # ── Gut dimension (Excel: X_inside + T - grate_ded - 5) ──────────
-    gut_dim = x_inside + t - (grate_ded + 5.0)
+    gut_dim = round(x_inside + t - (grate_ded + 5.0), 4)  # round to eliminate FP noise
 
     # ── A & B bar length: U-bars span Y direction, total = y_ext - 4.5 + 2×tail ──
     ab_bar_len = y_ext - 4.5 + 2.0 * _AB_TAIL_IN   # = y_ext + 11.5"
@@ -390,6 +390,11 @@ def rule_g2_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     setattr(p, "n_struct", n)
 
     # ── Validation ────────────────────────────────────────────────────
+    if x_ext > 90.0:   # 7'-6" = 90" — code maximum per Dane Rios
+        log.warn(
+            f"⚠️ X exterior = {fmt_inches(x_ext)} exceeds 7'-6\" (90\") code maximum — "
+            "output generated but verify with project engineer before fabrication"
+        )
     if x_inside <= 0:
         log.warn(f"Interior X = {fmt_inches(x_inside)} ≤ 0 — X exterior too small for T={t:.0f}\"")
     if gut_dim <= 0:
@@ -444,6 +449,9 @@ def rule_g2_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     qty_below = math.ceil((p.wall_height_ft * 12.0 - 14.0) / below_spacing) * 2 * n
 
     # Bar length = straight span + 2 hooks
+    # NOTE: no bend deduction applied — formula matches Vista Excel spreadsheet
+    # (sum-of-legs convention; fab shop applies deductions). Verify against gold
+    # barlist before changing.
     h1_len = p.y_bar + 2 * hook_in
     h2_len = p.x_bar + 2 * hook_in
     h3_len = p.y_bar + 2 * hook_in
@@ -453,61 +461,95 @@ def rule_g2_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     log.step(f"H3/H4 below: CEIL((H×12−14)/{below_spacing})×2×{n} = "
              f"CEIL(({p.wall_height_ft * 12.0:.0f}−14)/{below_spacing})×2×{n} = {qty_below} pcs, #5, 12\" hook EE")
 
-    return [
-        BarRow(mark="H1", size="#6", qty=qty_top, length_in=h1_len,
-               shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_c_in=hook_in,
-               notes="Y Horz Top 2ft @4oc, 1ft hook EE",
-               source_rule="rule_g2_horizontals"),
-        BarRow(mark="H2", size="#6", qty=qty_top, length_in=h2_len,
-               shape="U", leg_a_in=hook_in, leg_b_in=p.x_bar, leg_c_in=hook_in,
-               notes="X Horz Top 2ft @4oc, 1ft hook EE",
-               source_rule="rule_g2_horizontals"),
-        BarRow(mark="H3", size="#5", qty=qty_below, length_in=h3_len,
-               shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_c_in=hook_in,
-               notes="Y Horz Below 2ft @5oc, 1ft hook EE",
-               source_rule="rule_g2_horizontals"),
-        BarRow(mark="H4", size="#5", qty=qty_below, length_in=h4_len,
-               shape="U", leg_a_in=hook_in, leg_b_in=p.x_bar, leg_c_in=hook_in,
-               notes="X Horz Below 2ft @5oc, 1ft hook EE",
-               source_rule="rule_g2_horizontals"),
-    ]
+    # ── Mark deduplication: if X and Y lengths match, merge into one mark ─
+    rows: list[BarRow] = []
+    if abs(h1_len - h2_len) < 0.01:
+        # H1 and H2 identical — one mark, doubled qty
+        rows.append(BarRow(mark="H1", size="#6", qty=qty_top * 2, length_in=h1_len,
+                           shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_c_in=hook_in,
+                           notes="XY Horz Top 2ft @4oc, 1ft hook EE",
+                           source_rule="rule_g2_horizontals"))
+        log.step(f"H1/H2 identical (x_bar=y_bar) → merged to H1 qty={qty_top * 2}")
+    else:
+        rows.append(BarRow(mark="H1", size="#6", qty=qty_top, length_in=h1_len,
+                           shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_c_in=hook_in,
+                           notes="Y Horz Top 2ft @4oc, 1ft hook EE",
+                           source_rule="rule_g2_horizontals"))
+        rows.append(BarRow(mark="H2", size="#6", qty=qty_top, length_in=h2_len,
+                           shape="U", leg_a_in=hook_in, leg_b_in=p.x_bar, leg_c_in=hook_in,
+                           notes="X Horz Top 2ft @4oc, 1ft hook EE",
+                           source_rule="rule_g2_horizontals"))
+
+    if abs(h3_len - h4_len) < 0.01:
+        # H3 and H4 identical — one mark, doubled qty
+        rows.append(BarRow(mark="H3", size="#5", qty=qty_below * 2, length_in=h3_len,
+                           shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_c_in=hook_in,
+                           notes="XY Horz Below 2ft @5oc, 1ft hook EE",
+                           source_rule="rule_g2_horizontals"))
+        log.step(f"H3/H4 identical (x_bar=y_bar) → merged to H3 qty={qty_below * 2}")
+    else:
+        rows.append(BarRow(mark="H3", size="#5", qty=qty_below, length_in=h3_len,
+                           shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_c_in=hook_in,
+                           notes="Y Horz Below 2ft @5oc, 1ft hook EE",
+                           source_rule="rule_g2_horizontals"))
+        rows.append(BarRow(mark="H4", size="#5", qty=qty_below, length_in=h4_len,
+                           shape="U", leg_a_in=hook_in, leg_b_in=p.x_bar, leg_c_in=hook_in,
+                           notes="X Horz Below 2ft @5oc, 1ft hook EE",
+                           source_rule="rule_g2_horizontals"))
+    return rows
 
 
 def rule_g2_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """Vertical bars — non-grate walls + grate-side wall.
 
-    Excel formulas (Type 24 grate):
+    Dane Rios confirmed formula (2026):
+      V1 (non-grate): A = 12\" into bottom slab, B = H_in − 4\" (wall height − 4\" clr)
+      V2 (grate side): A = 12\" into bottom slab, B = H_in − T − 4\" (subtracts wall T)
+      Both are L-bars; the 10\" top of V1 is field-bent by iron workers after first pour
+      to support hoops — this bend is NOT pre-formed, so V1 is ordered as a straight bar
+      that gets field-bent.
+
+    Excel qty formulas (Type 24 grate):
       V1: CEIL((X_bar×2 − 2×grate_ded + Y_bar + 6) / 5)
       V2: CEIL((Y_bar + 2×grate_ded + 4) / 5)
-
-    V1 gets a 12" (1 ft) L-bend at the top: after the first pour the bar is
-    bent horizontally to support the hoops and top deck.  Total = h_adj + 12".
-    V2 (grate side) is a straight bar — no top extension.  Total = h_adj.
     """
-    spacing = 5.0
-    gd2 = 2 * p.grate_ded   # 48 for Type 24, 36 for Type 18
-    v1_ext = 12.0            # 1 ft top extension on V1 for bending over hoops
+    from vistadetail.engine.hooks import bend_reduce as _br
 
-    qty_v1 = math.ceil((p.x_bar * 2 - gd2 + p.y_bar + 6) / spacing)
-    qty_v2 = math.ceil((p.y_bar + gd2 + 4) / spacing)
+    spacing  = 5.0
+    gd2      = 2 * p.grate_ded                    # 48 for Type 24, 36 for Type 18
+    h_in     = p.wall_height_ft * 12.0
+    t        = float(getattr(p, "wall_thick_in", 9.0))
+    slab_in  = 12.0                                # 1 ft tail into bottom slab
+    deduct   = _br("shape_1", "#5")               # 1.5" for single 90° bend
 
-    # V1 is shape_1 (L-bar) #5: apply 2.0" bend deduction per Vista bend chart
-    v1_len = p.h_adj + v1_ext - 2.0
-    v2_len = p.h_adj
+    qty_v1   = math.ceil((p.x_bar * 2 - gd2 + p.y_bar + 6) / spacing)
+    qty_v2   = math.ceil((p.y_bar + gd2 + 4) / spacing)
 
-    log.step(f"V1: CEIL(({fmt_inches(p.x_bar)}×2 − {gd2:.0f} + {fmt_inches(p.y_bar)} + 6)/{spacing}) = {qty_v1}, "
-             f"len={fmt_inches(v1_len)} (h_adj + 12\" top bend − 2\" shape_1 deduct)")
-    log.step(f"V2: CEIL(({fmt_inches(p.y_bar)} + {gd2:.0f} + 4)/{spacing}) = {qty_v2}, "
-             f"len={fmt_inches(v2_len)} (h_adj, straight)")
+    # V1: A = 12" (slab), B = H − 4" (wall leg)
+    v1_b     = h_in - 4.0
+    v1_len   = slab_in + v1_b - deduct
+
+    # V2: A = 12" (slab), B = H − T − 4" (grate-side wall leg, shorter by T)
+    v2_b     = h_in - t - 4.0
+    v2_len   = slab_in + v2_b - deduct
+
+    log.step(
+        f"V1: CEIL(({fmt_inches(p.x_bar)}×2 − {gd2:.0f} + {fmt_inches(p.y_bar)} + 6)/{spacing}) = {qty_v1}, "
+        f"A=12\"(slab)  B=H−4={v1_b:.1f}\"  len={fmt_inches(v1_len)}"
+    )
+    log.step(
+        f"V2: CEIL(({fmt_inches(p.y_bar)} + {gd2:.0f} + 4)/{spacing}) = {qty_v2}, "
+        f"A=12\"(slab)  B=H−T−4={v2_b:.1f}\"  len={fmt_inches(v2_len)}"
+    )
 
     return [
         BarRow(mark="V1", size="#5", qty=qty_v1, length_in=v1_len,
-               shape="L", leg_a_in=p.h_adj, leg_b_in=v1_ext - 2.0,
-               notes="Verticals @5oc, 1ft top bend for hoops",
+               shape="L", leg_a_in=slab_in, leg_b_in=v1_b,
+               notes="Verticals @5oc, 12\" slab tail (top 10\" field-bent for hoops)",
                source_rule="rule_g2_verticals"),
         BarRow(mark="V2", size="#5", qty=qty_v2, length_in=v2_len,
-               shape="Str",
-               notes="Verticals Grate Side @5oc",
+               shape="L", leg_a_in=slab_in, leg_b_in=v2_b,
+               notes="Verticals Grate Side @5oc, 12\" slab tail",
                source_rule="rule_g2_verticals"),
     ]
 
@@ -521,8 +563,8 @@ def rule_g2_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         log.step("A/B bars: skipped (gut_dim ≤ 0)")
         return []
 
-    qty_a = math.ceil(p.gut_dim / 5.0)
-    qty_b = math.ceil(p.gut_dim / 6.0)
+    qty_a = math.ceil(p.gut_dim / 5.0 - 1e-9)
+    qty_b = math.ceil(p.gut_dim / 6.0 - 1e-9)
 
     # Total bar = 8" tail + span + 8" tail; span = ab_bar_len - 2 × 8"
     a_span = max(0.0, p.ab_bar_len - 2 * _AB_TAIL_IN)
@@ -537,7 +579,7 @@ def rule_g2_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
                shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=a_span, leg_c_in=_AB_TAIL_IN,
                notes="A Bars @5oc, 8\" U-tails",
                source_rule="rule_g2_ab_bars"),
-        BarRow(mark="B1", size="#5", qty=qty_b, length_in=p.ab_bar_len,
+        BarRow(mark="B1", size="#4", qty=qty_b, length_in=p.ab_bar_len,
                shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=a_span, leg_c_in=_AB_TAIL_IN,
                notes="B Bars @6oc, 8\" U-tails",
                source_rule="rule_g2_ab_bars"),
@@ -684,7 +726,7 @@ def rule_g2exp_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     x_bar = x_ext - 6.0
 
     # ── Gut / notch dimensions ────────────────────────────────────────────
-    gut_dim   = x_inside + t - (grate_ded + 5.0)
+    gut_dim   = round(x_inside + t - (grate_ded + 5.0), 4)  # round to eliminate FP noise
     # E = Y_exp_ext/2 − grate_half_width(18") − clearance(5") per Dane Rios
     notch_dim   = y_exp_ext / 2.0 - _NOTCH_GRATE_HALF_WIDTH - _NOTCH_CLEARANCE_IN
     notch_c_dim = notch_dim - 2.0   # C = E − 2" (top of T14 notched hoop)
@@ -926,13 +968,13 @@ def rule_g2top_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     h_adj = p.wall_height_ft * 12.0 + 4.0   # for horizontals
 
     vert_ext = float(getattr(p, "vert_extension_in", 20.0))
-    vert_height = vert_ext + 10.0            # Excel: =D6*12+E6+10
-    ra_vert_leg = vert_ext - 2.0             # Excel: =D6*12+E6-2
+    vert_height = vert_ext + 10.0              # Excel: =D6*12+E6+10
 
     y_bar = y_ext - 6.0
     x_bar = x_ext - 6.0
 
-    gut_dim = x_inside + t - (grate_ded + 5.0)
+    gut_dim = round(x_inside + t - (grate_ded + 5.0), 4)  # round to eliminate FP noise
+    ra_vert_leg = round(gut_dim * 1.5, 4)      # Dane confirmed: 505 B = gut_dim × 1.5
     # A/B bars: total stock = A-tail(8") + body(y_bar+1.5") + G-tail(8")
     # Dane confirmed (2025-05-10): B = Y-horizontal gut dimension + 1.5"
     ab_bar_len = y_bar + 1.5 + 2 * _AB_TAIL_IN
@@ -952,6 +994,11 @@ def rule_g2top_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     setattr(p, "vert_height", vert_height)
     setattr(p, "ra_vert_leg", ra_vert_leg)
 
+    if x_ext > 90.0:   # 7'-6" = 90" — code maximum per Dane Rios
+        log.warn(
+            f"⚠️ X exterior = {fmt_inches(x_ext)} exceeds 7'-6\" (90\") code maximum — "
+            "output generated but verify with project engineer before fabrication"
+        )
     if gut_dim <= 0:
         log.warn(f"Gut dimension = {fmt_inches(gut_dim)} <= 0")
     if 0 < gut_dim < 8.0:
@@ -965,51 +1012,59 @@ def rule_g2top_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 def rule_g2top_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G2 Inlet Top verticals — Dane Rios confirmed (2025-05-10).
+    """G2 Inlet Top verticals — Dane Rios confirmed formula (2026).
 
-    V1 (inside walls): type 2 L-bar.
-      A = 10" top tail (bent over hoops after first pour).
-      B = H + 1'-0" (embedment into existing box).
-      Length = A + B − 2.0" (1-bend deduct, #5).
+    Same slab-tail pattern as standard G2 Inlet:
+      V1 (non-grate): A = 12\" into bottom slab, B = H_in − 4\"
+      V2 (grate side): A = 12\" into bottom slab, B = H_in − T − 4\"
+    Both are L-bars; V1 top 10\" gets field-bent after first pour (not pre-formed).
 
-    V2 (grate side): straight bar, length = H + 1'-0" (same body as V1).
-
-    Qty formulas unchanged from Excel (grate_ded parameterized).
+    Qty formulas unchanged from Excel.
     """
-    gd2 = 2 * p.grate_ded
+    from vistadetail.engine.hooks import bend_reduce as _br
+
+    gd2     = 2 * p.grate_ded
+    h_in    = p.wall_height_ft * 12.0
+    t       = float(getattr(p, "wall_thick_in", 9.0))
+    slab_in = 12.0
+    deduct  = _br("shape_1", "#5")   # 1.5" for single 90° bend
 
     qty_v1 = math.ceil((p.x_bar * 2 - gd2 + p.y_bar + 6) / 5.0)
     qty_v2 = math.ceil((p.y_bar + gd2 + 4) / 5.0)
 
-    h_in     = p.wall_height_ft * 12.0
-    v1_tail  = 10.0           # A = 10" top tail
-    v1_body  = h_in + 12.0   # B = H + 1ft embedment
-    v1_len   = v1_tail + v1_body - 2.0   # 1-bend deduct, #5
-    v2_len   = h_in + 12.0               # straight, H + 1ft
+    v1_b   = h_in - 4.0
+    v1_len = slab_in + v1_b - deduct
 
-    log.step(f"V1: CEIL(({fmt_inches(p.x_bar)}*2 - {gd2:.0f} + {fmt_inches(p.y_bar)} + 6)/5) = {qty_v1}, "
-             f"A=10\" tail, B={fmt_inches(v1_body)} (H+1ft), len={fmt_inches(v1_len)}")
-    log.step(f"V2: CEIL(({fmt_inches(p.y_bar)} + {gd2:.0f} + 4)/5) = {qty_v2}, "
-             f"straight {fmt_inches(v2_len)} (H+1ft)")
+    v2_b   = h_in - t - 4.0
+    v2_len = slab_in + v2_b - deduct
+
+    log.step(
+        f"V1: CEIL(({fmt_inches(p.x_bar)}*2 - {gd2:.0f} + {fmt_inches(p.y_bar)} + 6)/5) = {qty_v1}, "
+        f"A=12\"(slab)  B=H−4={v1_b:.1f}\"  len={fmt_inches(v1_len)}"
+    )
+    log.step(
+        f"V2: CEIL(({fmt_inches(p.y_bar)} + {gd2:.0f} + 4)/5) = {qty_v2}, "
+        f"A=12\"(slab)  B=H−T−4={v2_b:.1f}\"  len={fmt_inches(v2_len)}"
+    )
 
     return [
         BarRow(mark="V1", size="#5", qty=qty_v1, length_in=v1_len,
-               shape="L", bend_type="2", leg_a_in=v1_tail, leg_b_in=v1_body,
-               notes="Verticals @5oc, 10\" top tail",
+               shape="L", leg_a_in=slab_in, leg_b_in=v1_b,
+               notes="Verticals @5oc, 12\" slab tail (top 10\" field-bent for hoops)",
                source_rule="rule_g2top_verticals"),
         BarRow(mark="V2", size="#5", qty=qty_v2, length_in=v2_len,
-               shape="Str", notes="Verticals Grate Side @5oc",
+               shape="L", leg_a_in=slab_in, leg_b_in=v2_b,
+               notes="Verticals Grate Side @5oc, 12\" slab tail",
                source_rule="rule_g2top_verticals"),
     ]
 
 
 def rule_g2top_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G2 Inlet Top right angle -- different vert leg and qty formula.
+    """G2 Inlet Top right angle (mk505) — Dane Rios confirmed (2026).
 
-    Excel formulas:
-      Deck leg  = gut_dim  (same as standard)
-      Vert leg  = vert_extension_in - 2  (NOT gut*1.5)
-      Qty       = ROUNDUP((Y_ext + 7) / 6 * n, 0)  (has +7 offset)
+    Deck leg  = gut_dim  (same as standard G2 Inlet)
+    Vert leg  = gut_dim × 1.5  (Dane: "take gut dim and multiply by 1.5")
+    Qty       = ROUNDUP((Y_ext + 7) / 6 × n, 0)  (has +7 offset, same formula)
     """
     if p.gut_dim <= 0:
         log.step("Right angle bars: skipped (gut_dim <= 0)")
@@ -1069,7 +1124,7 @@ def rule_g2exptop_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     y_bar = y_ext - 6.0
     x_bar = x_ext - 6.0
 
-    gut_dim          = x_inside + t - (grate_ded + 5.0)
+    gut_dim          = round(x_inside + t - (grate_ded + 5.0), 4)  # round to eliminate FP noise
     # E = Y_exp_ext/2 − grate_half_width(18") − clearance(5") per Dane Rios
     notch_dim        = y_exp_ext / 2.0 - _NOTCH_GRATE_HALF_WIDTH - _NOTCH_CLEARANCE_IN
     notch_c_dim      = notch_dim - 2.0   # C = E − 2"

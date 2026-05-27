@@ -1312,18 +1312,17 @@ class TestHeadwallD89A:
         assert bars[0].leg_g_in is None                   # G not valid for type 11 — R=9" in notes
 
     def test_ws_gold(self, log):
-        """WS Type 2 — Dane confirmed 2025-05-10: A=G=6\", B=T-2-dia_c-dia_vert.
-        H=71 → T=10, c_s=#5: dia_c=0.625\", dia_vert=0.5\",
-        B=10-2-0.625-0.5=6.875\", stock=6+6.875+6-shape_2(#4)=18.875-2=16.875\",
-        qty=L//12+1=96//12+1=9."""
+        """WS Type 2 — Dane confirmed 2026: A=G=6\", B=T-5.
+        H=71 → T=10: B=10-5=5\", stock=6+5+6-shape_2(#4)=17-2=15\",
+        qty=⌊96/18⌋+1=6  (confirmed D89B H=2'-11" & D89A H=6'-11" gold May-2026)."""
         p = _hw_params(wall_width_ft=8.0, wall_height_ft=5 + 11/12)
         bars = rule_hw_spreaders(p, log)
         assert bars[0].mark == "WS"
-        assert bars[0].qty == 9
+        assert bars[0].qty == 6
         assert bars[0].leg_a_in == pytest.approx(6.0)      # A = 6" always
-        assert bars[0].leg_b_in == pytest.approx(6.875)    # B = T-2-0.625-0.5
+        assert bars[0].leg_b_in == pytest.approx(5.0)      # B = T-5 = 10-5 — Dane 2026
         assert bars[0].leg_g_in == pytest.approx(6.0)      # G = 6" always
-        assert bars[0].length_in == pytest.approx(16.875)  # 6+6.875+6-2
+        assert bars[0].length_in == pytest.approx(15.0)    # 6+5+6-2
 
     def test_st_gold(self, log):
         """ST Type 27 — Dane confirmed 2025-05-10: B=F=18\" always, D=5\" always.
@@ -1362,7 +1361,7 @@ class TestHeadwallTableCoverage:
     CB body/inner across every D89A table row at exact matching heights.
     """
 
-    # (wall_height_in, W, T, F, B)  — B+F = D1/TF transverse length
+    # (wall_height_in, W, T, F, B)  — W-4 = D1/TF transverse length
     _TABLE_ROWS = [
         (47,  58, 10, 12, 46),   # 3'-11"
         (50,  58, 10, 12, 46),   # 4'-2"
@@ -1381,11 +1380,13 @@ class TestHeadwallTableCoverage:
 
     @pytest.mark.parametrize("H_in,W,T,F,B", _TABLE_ROWS)
     def test_d1_length_all_rows(self, log, H_in, W, T, F, B):
-        """D1 length = B+F across every table row."""
+        """D1 length = W-4 across every table row (footing width minus 2\" cover each side).
+        Previously B+F which accidentally equalled W-4 only for H≥56\".
+        Fixed after D89B gold barlist May-2026 confirmed W-4=23\" vs wrong B+F=33\"."""
         p = _hw_params(wall_width_ft=8.0, wall_height_ft=H_in / 12.0)
         bars = rule_hw_d_bars(p, log)
-        assert bars[0].length_in == pytest.approx(B + F), \
-            f"H={H_in}\" → expected B+F={B+F}\" (B={B}, F={F})"
+        assert bars[0].length_in == pytest.approx(W - 4), \
+            f"H={H_in}\" → expected W-4={W-4}\" (W={W})"
 
     @pytest.mark.parametrize("H_in,W,T,F,B", _TABLE_ROWS)
     def test_vw_length_all_rows(self, log, H_in, W, T, F, B):
@@ -1397,35 +1398,35 @@ class TestHeadwallTableCoverage:
 
     @pytest.mark.parametrize("H_in,W,T,F,B", _TABLE_ROWS)
     def test_cb_body_inner_all_rows(self, log, H_in, W, T, F, B):
-        """CB no-pipe J-bar (Type 11) — Dane confirmed 2025-05-10.
-        D (leg_d_in) = ceil((H+9)/2)*2; B (leg_b_in) = T+3; C (leg_c_in) = T+5."""
+        """CB no-pipe (Type 11) — confirmed D89A H=6'-11" gold May-2026.
+        D (leg_d_in) = ceil((H+9)/2)*2; B (leg_b_in) = T+3; C (leg_c_in) = 15\" fixed."""
         p = _hw_params(wall_width_ft=8.0, wall_height_ft=H_in / 12.0)
         bars = rule_hw_c_bars(p, log)
         expected_body = math.ceil((H_in + 9) / 2) * 2
         expected_B    = float(T) + 3.0
-        expected_C    = float(T) + 5.0
+        expected_C    = 15.0   # 1'-3" always — Dane confirmed D89A H=6'-11" (May-2026)
         assert bars[0].leg_d_in == pytest.approx(expected_body), \
             f"H={H_in}\" → CB body (D) expected ceil(({H_in}+9)/2)*2={expected_body}\""
         assert bars[0].leg_b_in == pytest.approx(expected_B), \
             f"T={T}\" → CB B expected T+3={expected_B}\" (got {bars[0].leg_b_in})"
         assert bars[0].leg_c_in == pytest.approx(expected_C), \
-            f"T={T}\" → CB C expected T+5={expected_C}\" (got {bars[0].leg_c_in})"
+            f"T={T}\" → CB C expected 15\" fixed (got {bars[0].leg_c_in})"
         assert bars[0].leg_g_in is None, \
             "CB type 11: G column not valid — R=9\" stored in notes"
 
     def test_cb_pipe_symmetric(self, log):
-        """CB pipe case (symmetric hairpin): B=C=T+3, D=body, R=9\".
-        Pipe case H=71 D=36: c_s=#5, T=10, body=80\", B=C=13\", stock=80+26-3=103\"."""
+        """CB pipe case (type 11): B=T+3, C=15\" always (Dane 2026), D=body, R=9\".
+        Pipe case H=71 D=36: c_s=#5, T=10, body=80\", B=13\", C=15\", stock=80+13+15-3=105\"."""
         p = _hw_params(wall_width_ft=8.0, wall_height_ft=5 + 11/12,
                        pipe_qty=1, pipe_dia_in='36"')
         bars = rule_hw_c_bars(p, log)
         assert bars[0].mark == "CB"
         assert bars[0].size == "#5"
         assert bars[0].leg_b_in == pytest.approx(13.0)    # B = T+3 = 10+3
-        assert bars[0].leg_c_in == pytest.approx(13.0)    # C = T+3 = equal to B
+        assert bars[0].leg_c_in == pytest.approx(15.0)    # C = 1'-3" = 15" always — Dane 2026
         assert bars[0].leg_d_in == pytest.approx(80.0)    # D = body
         assert bars[0].leg_g_in is None                   # G not valid for type 11 — R=9" in notes
-        assert bars[0].length_in == pytest.approx(103.0)  # 80+26-3
+        assert bars[0].length_in == pytest.approx(105.0)  # 80+13+15-3
 
 
 # ---------------------------------------------------------------------------
@@ -1449,15 +1450,15 @@ class TestHeadwallHeightRounding:
         6 + 4/12,    # 6'-4"  → row H=77"  (76<77)
     ])
     def test_rounding_d1_and_vw(self, log, h_ft):
-        """D1 = B+F and VW = H_input+F+7 after rounding up to the next table row."""
+        """D1 = W-4 and VW = H_input+F+7 after rounding up to the next table row."""
         row = _d89_by_height(h_ft * 12, "D89A")
         p   = _hw_params(wall_width_ft=8.0, wall_height_ft=h_ft)
         d1  = rule_hw_d_bars(p, log)
         vw  = rule_hw_vert_wall(p, log)
-        expected_d1 = row["B"] + row["F"]
+        expected_d1 = row["W"] - 4
         expected_vw = h_ft * 12 + row["F"] + 7.0
         assert d1[0].length_in == pytest.approx(expected_d1), \
-            f"h_ft={h_ft:.3f} → D1 expected B+F={expected_d1}\""
+            f"h_ft={h_ft:.3f} → D1 expected W-4={expected_d1}\" (W={row['W']})"
         assert vw[0].length_in == pytest.approx(expected_vw), \
             f"h_ft={h_ft:.3f} → VW expected h_in+F+7={expected_vw}\""
 
@@ -1473,14 +1474,14 @@ class TestHeadwallWidthVariants:
     """
 
     # (wall_width_ft, L_in,  D1_qty, TF_qty, LI_qty, LW_len, VW_qty, WS_qty,        ST_qty)
-    # WS no-pipe D89A qty = L//12+1 (same interval as TF / VW)
-    # ST no-pipe qty = floor(L/18)+1 (@18" oc)
+    # WS no-pipe qty = floor(L/18)+1 (@18" oc — confirmed D89B H=2'-11" & D89A H=6'-11")
+    # ST no-pipe qty = floor(L/18)+1 (@18" oc — confirmed D89B H=2'-11"; D89A tall-wall TBD)
     _WIDTHS = [
-        (4.0,   48, 7,  5,  16, 44,  5,  5,  3),   # WS=48//12+1=5  ST=⌊48/18⌋+1=3
-        (8.0,   96, 13, 9,  16, 92,  9,  9,  6),   # WS=96//12+1=9  ST=⌊96/18⌋+1=6
-        (12.0, 144, 19, 13, 16, 140, 13, 13, 9),   # WS=144//12+1=13 ST=⌊144/18⌋+1=9
-        (16.0, 192, 25, 17, 16, 188, 17, 17, 11),  # WS=192//12+1=17 ST=⌊192/18⌋+1=11
-        (20.0, 240, 31, 21, 16, 236, 21, 21, 14),  # WS=240//12+1=21 ST=⌊240/18⌋+1=14
+        (4.0,   48, 7,  5,  16, 44,  5,  3,  3),   # WS=⌊48/18⌋+1=3   ST=⌊48/18⌋+1=3
+        (8.0,   96, 13, 9,  16, 92,  9,  6,  6),   # WS=⌊96/18⌋+1=6   ST=⌊96/18⌋+1=6
+        (12.0, 144, 19, 13, 16, 140, 13, 9,  9),   # WS=⌊144/18⌋+1=9  ST=⌊144/18⌋+1=9
+        (16.0, 192, 25, 17, 16, 188, 17, 11, 11),  # WS=⌊192/18⌋+1=11 ST=⌊192/18⌋+1=11
+        (20.0, 240, 31, 21, 16, 236, 21, 14, 14),  # WS=⌊240/18⌋+1=14 ST=⌊240/18⌋+1=14
     ]
 
     @pytest.mark.parametrize(
@@ -1615,6 +1616,166 @@ class TestHeadwallPipeGold:
             f"H={H_in}\", D={D_in}\" → VW expected {expected_len}\""
 
 
+# ---------------------------------------------------------------------------
+# 21. Headwall D89A — no-pipe gold barlist (H=6'-11", L=8'-0", gold May-2026)
+# ---------------------------------------------------------------------------
+
+class TestHeadwallD89ANoPipeH83:
+    """
+    Gold tests for D89A straight headwall, no pipe.
+    H=6'-11"=83", L=8'-0"=96", T=1'-0"=12", W=6'-0"=72"
+    C=1'-6"=18", B=4'-6"=54", F=1'-2"=14"
+    D89A table row: c_s=#5@9, d_s=#6@6
+
+    Key fixes confirmed by this barlist (May-2026):
+      CB no-pipe qty = ceil(L/c_spc)+1 = ceil(96/9)+1 = 12  (not floor=11)
+      CB no-pipe C_leg = 1'-3" = 15" fixed  (not T+5=17" for T=12)
+      LI qty = TABLE(D=0, H=83) = 15  (new count-table entry)
+      LW qty = TABLE(D=0, H=83) = 18  (new count-table entry)
+      WS no-pipe qty = floor(L/18)+1 = 6  (not floor(L/12)+1=9)
+
+    Open questions (flagged for Dane):
+      D1 qty: formula L//d_p+1=96//6+1=17, gold=18 (off by 1 for d_p=6 no-pipe)
+      ST qty: formula floor(L/18)+1=6, gold=9 (D89A tall-wall spacing may differ)
+    """
+
+    @pytest.fixture()
+    def p(self):
+        return _hw_params(
+            wall_width_ft=8.0, wall_height_ft=83/12,
+            loading_case="D89A",
+            pipe_qty=0, pipe_dia_in='24"',
+        )
+
+    def test_tf_qty_and_length(self, p, log):
+        """TF: 9 #4 @ W-4 = 72-4 = 68\" = 5'-8\" ✓"""
+        bars = rule_hw_trans_footing(p, log)
+        assert bars[0].qty == 9
+        assert bars[0].length_in == pytest.approx(68.0)
+
+    def test_vw_no_pipe(self, p, log):
+        """VW: 9 #4 @ H+F+7 = 83+14+7 = 104\" = 8'-8\" ✓"""
+        bars = rule_hw_vert_wall(p, log)
+        assert bars[0].qty == 9
+        assert bars[0].length_in == pytest.approx(104.0)
+
+    def test_li_count_table_d89a_h83(self, p, log):
+        """LI: TABLE(D=0, H=83) = 15 × #4 @ L-6 = 90\" = 7'-6\" ✓"""
+        from vistadetail.engine.rules.headwall_rules import rule_hw_long_invert
+        bars = rule_hw_long_invert(p, log)
+        assert bars[0].qty == 15
+        assert bars[0].length_in == pytest.approx(90.0)
+
+    def test_lw_count_table_d89a_h83(self, p, log):
+        """LW: TABLE(D=0, H=83) = 18 × #4 @ L-4 = 92\" = 7'-8\" ✓"""
+        from vistadetail.engine.rules.headwall_rules import rule_hw_long_wall
+        bars = rule_hw_long_wall(p, log)
+        assert bars[0].qty == 18
+        assert bars[0].length_in == pytest.approx(92.0)
+
+    def test_tw_qty_and_length(self, p, log):
+        """TW: 3 × #5 @ L-4 = 92\" = 7'-8\" ✓"""
+        from vistadetail.engine.rules.headwall_rules import rule_hw_top_wall
+        bars = rule_hw_top_wall(p, log)
+        assert bars[0].qty == 3
+        assert bars[0].length_in == pytest.approx(92.0)
+
+    def test_cb_qty_ceil_formula(self, p, log):
+        """CB: ceil(96/9)+1 = 12 × #5  (floor=11 was wrong) ✓"""
+        bars = rule_hw_c_bars(p, log)
+        assert bars[0].qty == 12
+        assert bars[0].size == "#5"
+
+    def test_cb_legs(self, p, log):
+        """CB: B=T+3=15\", C=1'-3\"=15\" (C fixed, not T+5=17\") ✓"""
+        bars = rule_hw_c_bars(p, log)
+        assert bars[0].leg_b_in == pytest.approx(15.0)   # B = T+3 = 12+3
+        assert bars[0].leg_c_in == pytest.approx(15.0)   # C = 15" fixed
+
+    def test_cb_body(self, p, log):
+        """CB body = ceil((83+9)/2)*2 = 92\" = 7'-8\" ✓"""
+        bars = rule_hw_c_bars(p, log)
+        assert bars[0].leg_d_in == pytest.approx(92.0)
+
+    def test_ws_qty_at_18in(self, p, log):
+        """WS: floor(96/18)+1 = 6 × #4  (floor(96/12)+1=9 was wrong) ✓"""
+        from vistadetail.engine.rules.headwall_rules import rule_hw_spreaders
+        bars = rule_hw_spreaders(p, log)
+        assert bars[0].qty == 6
+
+
+# ---------------------------------------------------------------------------
+# 22. Headwall D89B — no-pipe gold barlist (H=2'-11", L=8'-0", gold May-2026)
+# ---------------------------------------------------------------------------
+
+class TestHeadwallD89BGold:
+    """
+    Gold tests for D89B straight headwall, no pipe.
+    H=2'-11"=35", L=8'-0"=96", T=10", W=2'-3"=27", C=6", B=1'-9"=21", F=1'-0"=12"
+    D89B table: c_s=#4@12, d_s=#4@12
+
+    Key fixes confirmed by this barlist (May-2026):
+      TF/D1 length = W-4 = 23"  (not B+F = 33")
+      D1 qty = L//d_p+1 = 9    (not hardcoded @8: 96//8+1=13)
+      LI qty = TABLE(D=0,H=35) = 7  (not nearest-neighbour 16)
+      LW qty = TABLE(D=0,H=35) = 12 (not nearest-neighbour 14)
+    """
+
+    @pytest.fixture()
+    def p(self):
+        return _hw_params(
+            wall_width_ft=8.0, wall_height_ft=35/12,
+            loading_case="D89B",
+            pipe_qty=0, pipe_dia_in='24"',
+        )
+
+    def test_tf_length_and_qty(self, p, log):
+        """TF: 9 #4 @ W-4 = 27-4 = 23\" = 1'-11\" ✓"""
+        bars = rule_hw_trans_footing(p, log)
+        assert bars[0].qty == 9           # floor(96/12)+1 = 9
+        assert bars[0].length_in == pytest.approx(23.0)  # W-4=27-4
+
+    def test_d1_qty_uses_d_p(self, p, log):
+        """D1 qty = L//d_p+1 = 96//12+1 = 9 (d_p=12 from D89B table) ✓"""
+        bars = rule_hw_d_bars(p, log)
+        assert bars[0].qty == 9           # 96//12+1=9 ✓ (was wrong: 96//8+1=13)
+        assert bars[0].size == "#4"       # d_s=#4 from D89B row H=35
+        assert bars[0].length_in == pytest.approx(23.0)  # W-4=23
+
+    def test_vw_no_pipe(self, p, log):
+        """VW: 9 #4 @ H+F+7 = 35+12+7 = 54\" = 4'-6\" ✓"""
+        bars = rule_hw_vert_wall(p, log)
+        assert bars[0].qty == 9           # L//12+1 = 96//12+1 = 9
+        assert bars[0].length_in == pytest.approx(54.0)  # H+F+7=54
+
+    def test_cb_qty_no_pipe(self, p, log):
+        """CB: 9 #4 @ floor(L/c_p)+1 = floor(96/12)+1 = 9 ✓"""
+        bars = rule_hw_c_bars(p, log)
+        assert bars[0].qty == 9           # floor(96/12)+1=9
+        assert bars[0].size == "#4"
+
+    def test_li_count_table_d89b(self, p, log):
+        """LI: TABLE(D=0, H=35) = 7 (not formula 8, not neighbour 16) ✓"""
+        from vistadetail.engine.rules.headwall_rules import rule_hw_long_invert
+        bars = rule_hw_long_invert(p, log)
+        assert bars[0].qty == 7
+        assert bars[0].length_in == pytest.approx(90.0)  # L-6=96-6=90
+
+    def test_lw_count_table_d89b(self, p, log):
+        """LW: TABLE(D=0, H=35) = 12 (not neighbour 14) ✓"""
+        from vistadetail.engine.rules.headwall_rules import rule_hw_long_wall
+        bars = rule_hw_long_wall(p, log)
+        assert bars[0].qty == 12
+        assert bars[0].length_in == pytest.approx(92.0)  # L-4=96-4=92
+
+    def test_tw_qty_and_length(self, p, log):
+        """TW: 3 #5 @ L-4 = 7'-8\" ✓"""
+        from vistadetail.engine.rules.headwall_rules import rule_hw_top_wall
+        bars = rule_hw_top_wall(p, log)
+        assert bars[0].qty == 3
+        assert bars[0].length_in == pytest.approx(92.0)  # L-4=92
+
+
 # ===========================================================================
 # 16. G2 Inlet — DS400 gold barlist tests
 # ===========================================================================
@@ -1684,9 +1845,9 @@ class TestG2InletGoldEx1:
         h1 = next(b for b in bars if b.mark == "H1")
         h2 = next(b for b in bars if b.mark == "H2")
         assert h1.qty == 12     # 24/4 × 2 = 12
-        assert h1.length_in == pytest.approx(72.0)   # 48 + 2×12 = 72
+        assert h1.length_in == pytest.approx(72.0)   # 48 + 2×12 = 72 (no deduct — Excel convention)
         assert h2.qty == 12
-        assert h2.length_in == pytest.approx(96.0)   # 72 + 2×12 = 96
+        assert h2.length_in == pytest.approx(96.0)   # 72 + 2×12 = 96 (no deduct — Excel convention)
 
     def test_horizontals_below(self, p, log):
         # CEIL((72-14)/5)*2 = CEIL(58/5)*2 = 12*2 = 24
@@ -1694,22 +1855,22 @@ class TestG2InletGoldEx1:
         h3 = next(b for b in bars if b.mark == "H3")
         h4 = next(b for b in bars if b.mark == "H4")
         assert h3.qty == 24
-        assert h3.length_in == pytest.approx(72.0)
+        assert h3.length_in == pytest.approx(72.0)   # 48 + 2×12 = 72 (no deduct — Excel convention)
         assert h4.qty == 24
-        assert h4.length_in == pytest.approx(96.0)
+        assert h4.length_in == pytest.approx(96.0)   # 72 + 2×12 = 96 (no deduct — Excel convention)
 
     def test_verticals(self, p, log):
         # V1: CEIL((72*2 - 48 + 48 + 6)/5) = CEIL(150/5) = 30
-        # V1 len = h_adj + 12 - 2 = 77 + 10 = 87"
+        # V1 len = 12(slab) + (H-4) - 1.5(bend) = 12 + 68 - 1.5 = 78.5"
         # V2: CEIL((48 + 48 + 4)/5) = CEIL(100/5) = 20
-        # V2 len = h_adj = 77"
+        # V2 len = 12(slab) + (H-T-4) - 1.5 = 12 + 59 - 1.5 = 69.5"
         bars = rule_g2_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
         v2 = next(b for b in bars if b.mark == "V2")
         assert v1.qty == 30
-        assert v1.length_in == pytest.approx(87.0)
+        assert v1.length_in == pytest.approx(78.5)   # 12+68-1.5 — Dane 2026
         assert v2.qty == 20
-        assert v2.length_in == pytest.approx(77.0)
+        assert v2.length_in == pytest.approx(69.5)   # 12+59-1.5 — Dane 2026
 
     def test_ab_bars(self, p, log):
         # A1: CEIL(40/5)=8, #5, len=65.5"
@@ -1721,7 +1882,7 @@ class TestG2InletGoldEx1:
         assert a1.size == "#5"
         assert a1.length_in == pytest.approx(65.5)
         assert b1.qty == 7
-        assert b1.size == "#5"
+        assert b1.size == "#4"   # always #4 — Dane confirmed 2026
         assert b1.length_in == pytest.approx(65.5)
 
     def test_right_angle(self, p, log):
@@ -1764,12 +1925,13 @@ class TestG2InletGoldEx2:
         assert h3.qty == 20
 
     def test_verticals_h5(self, p, log):
-        # V1 len = 65 + 12 - 2 = 75"  V2 len = 65"
+        # V1 len = 12(slab) + (H-4) - 1.5 = 12+56-1.5 = 66.5"
+        # V2 len = 12(slab) + (H-T-4) - 1.5 = 12+47-1.5 = 57.5"
         bars = rule_g2_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
         v2 = next(b for b in bars if b.mark == "V2")
-        assert v1.length_in == pytest.approx(75.0)
-        assert v2.length_in == pytest.approx(65.0)
+        assert v1.length_in == pytest.approx(66.5)   # 12+(60-4)-1.5 — Dane 2026
+        assert v2.length_in == pytest.approx(57.5)   # 12+(60-9-4)-1.5 — Dane 2026
 
     def test_ab_bars_unchanged(self, p, log):
         # A/B bars are geometry-only, same as ex1
@@ -2384,6 +2546,8 @@ from vistadetail.engine.rules.junction_structure_rules import (
     rule_junc_wall_horiz,
     rule_junc_hoops,
     rule_junc_add_bars,
+    rule_junc_standees,
+    rule_junc_spreaders,
 )
 from vistadetail.engine.templates.junction_structure import TEMPLATE as _JS_TMPL
 
@@ -2436,14 +2600,14 @@ class TestJuncABars:
         for b in bars:
             assert b.qty == 14
 
-    def test_qty_with_manhole_extends(self, log):
-        """Top slab qty increases when has_manhole=yes (MH seat extension)."""
+    def test_qty_with_manhole_same_as_no_manhole(self, log):
+        """Top and bottom slab qty identical regardless of manhole — Dane gold 3rd 2026."""
         p_mh = _js_params({"has_manhole": "yes"})
         bars = rule_junc_a_bars(p_mh, log)
         straights = [b for b in bars if b.shape == "Str"]
         qty_bot = straights[0].qty  # bottom slab
-        qty_top = straights[1].qty  # top slab (extended by MH seat)
-        assert qty_top > qty_bot
+        qty_top = straights[1].qty  # top slab
+        assert qty_top == qty_bot
 
 
 class TestJuncEBars:
@@ -2458,15 +2622,15 @@ class TestJuncEBars:
         assert bars[0].length_in == pytest.approx(76.0)
 
     def test_qty_two_wall_pairs(self, p, log):
-        """qty = floor(76/6)+floor(88/6) = 12+14 = 26 (Dane gold)."""
+        """qty = floor(outer_S/e_sp)+floor(outer_L/e_sp) = floor(76/6)+floor(88/6) = 12+14 = 26
+        (Dane gold May-2026 confirmed: 26 #4 e-bars, Span=5', L=6', t=8", e_sp=6")."""
         bars = rule_junc_e_bars(p, log)
         assert bars[0].qty == 26
 
     def test_qty_square_plan(self, log):
-        """Square plan (L=S): qty = 2×floor((S+2t)/e_sp)."""
+        """Square plan (L=S=5'): qty = 2×floor(outer_S/e_sp) = 2×floor(76/6) = 2×12 = 24."""
         p = _js_params({"span_ft": "5.0", "length_ft": "5.0"})
         bars = rule_junc_e_bars(p, log)
-        # floor(76/6)×2 = 12×2 = 24
         assert bars[0].qty == 24
 
 
@@ -2488,7 +2652,8 @@ class TestJuncBBars:
         assert bars[0].leg_g_in == pytest.approx(31.0)
 
     def test_qty_two_wall_pairs(self, p, log):
-        """qty = floor(76/6)+floor(88/6) = 26 (Dane gold)."""
+        """qty = floor(outer_S/b_sp)+floor(outer_L/b_sp) = floor(76/6)+floor(88/6) = 12+14 = 26
+        (Dane gold May-2026 confirmed: 26 #4 b-bars, Span=5', L=6', t=8", b_sp=6")."""
         bars = rule_junc_b_bars(p, log)
         assert bars[0].qty == 26
 
@@ -2512,16 +2677,16 @@ class TestJuncSlabLongs:
         assert jd1.qty == 16
 
     def test_jl1_qty(self, p, log):
-        """JL1 inner qty = floor((S+2t)/6) = floor(76/6) = 12."""
+        """JL1 inner qty = floor((S+2t)/9) = floor(76/9) = 8 — @9oc Dane gold Piru Canyon 2025."""
         bars = rule_junc_slab_longs(p, log)
         jl1 = next(b for b in bars if "inner" in (b.notes or ""))
-        assert jl1.qty == 12
+        assert jl1.qty == 8
 
     def test_jl2_qty(self, p, log):
-        """JL2 outer qty = floor(S_in/6) = floor(60/6) = 10."""
+        """JL2 outer qty = floor(S_in/12) = floor(60/12) = 5 — @12oc Dane gold Piru Canyon 2025."""
         bars = rule_junc_slab_longs(p, log)
         jl2 = next(b for b in bars if "outer" in (b.notes or ""))
-        assert jl2.qty == 10
+        assert jl2.qty == 5
 
 
 class TestJuncWallHoriz:
@@ -2536,26 +2701,52 @@ class TestJuncWallHoriz:
         assert bars[0].length_in == pytest.approx(66.0)
 
     def test_qty_rectangular(self, p, log):
-        """qty = (floor(88/12)+1)×2 + (floor(76/12)+1)×2 = 16+14 = 30."""
+        """qty = height-based dbl-curtain: H=8+66+8=82, rows=floor(82/12)+2=8, 8×4×2=64."""
         bars = rule_junc_wall_horiz(p, log)
-        assert bars[0].qty == 30
+        assert bars[0].qty == 64
 
     def test_qty_square_plan(self, log):
-        """Square plan (L=S=5'): both wall pairs use same outer dimension."""
+        """Square plan (L=S=5'): same height-based formula → H=82, rows=8, qty=8×4×2=64."""
         p = _js_params({"span_ft": "5.0", "length_ft": "5.0"})
         bars = rule_junc_wall_horiz(p, log)
-        # (floor(76/12)+1)×2 + (floor(76/12)+1)×2 = 7×2+7×2 = 28
-        assert bars[0].qty == 28
+        assert bars[0].qty == 64
 
 
 class TestJuncHoops:
     """JMH/JPH/JME — conditional on has_manhole and side_pipe_dia_in."""
 
-    def test_no_manhole_no_pipe_returns_empty(self, log):
-        """No hoops when has_manhole=no and no side pipe."""
+    def test_no_manhole_no_pipe_returns_only_d_pipe_hoops(self, log):
+        """No JMH/JPH/JME when has_manhole=no and no side pipe — only JDPH (D1=D2=48")."""
         p = _js_params({"has_manhole": "no", "side_pipe_dia_in": "None"})
         bars = rule_junc_hoops(p, log)
-        assert bars == []
+        marks = [b.mark for b in bars]
+        assert "JDPH" in marks
+        assert "JMH" not in marks
+        assert "JPH" not in marks
+        assert "JME" not in marks
+
+    def test_jdph_stock_d1_eq_d2(self, log):
+        """JDPH stock = π×(D+6)+36 when D1=D2 (combined mark qty=2)."""
+        import math as _math
+        p = _js_params({"d1_in": "72", "d2_in": "72", "has_manhole": "no", "side_pipe_dia_in": "None"})
+        bars = rule_junc_hoops(p, log)
+        jdph = next(b for b in bars if b.mark == "JDPH")
+        assert jdph.qty == 2
+        assert jdph.length_in == pytest.approx(_math.pi * 78.0 + 36.0)  # OD=72+6=78", gold 3rd ✓
+
+    def test_jdph_separate_marks_d1_ne_d2(self, log):
+        """JD1H and JD2H separate when D1 != D2, each qty=2."""
+        p = _js_params({"d1_in": "48", "d2_in": "72", "has_manhole": "no", "side_pipe_dia_in": "None"})
+        bars = rule_junc_hoops(p, log)
+        marks = [b.mark for b in bars]
+        assert "JD1H" in marks
+        assert "JD2H" in marks
+        assert "JDPH" not in marks
+        # Each hoop qty=2 (one at each face of the wall)
+        jd1h = next(b for b in bars if b.mark == "JD1H")
+        jd2h = next(b for b in bars if b.mark == "JD2H")
+        assert jd1h.qty == 2
+        assert jd2h.qty == 2
 
     def test_manhole_generates_jmh_and_jme(self, log):
         """has_manhole=yes produces JMH and JME."""
@@ -2565,6 +2756,32 @@ class TestJuncHoops:
         assert "JMH" in marks
         assert "JME" in marks
         assert "JPH" not in marks
+
+    def test_jme_size_matches_a_bars(self, log):
+        """JME size = a_s (same as structure A-bars), not #6."""
+        p   = _js_params({"has_manhole": "yes", "side_pipe_dia_in": "None"})
+        bars = rule_junc_hoops(p, log)
+        jme = next(b for b in bars if b.mark == "JME")
+        assert jme.size == "#4"   # a_s for Span=5' Cover=10' from D91B table
+
+    def test_jme_qty_note12_formula(self, log):
+        """JME qty = floor(MH_clear/a_sp/2) × 4 sides = floor(36/5/2)×4 = 12."""
+        p   = _js_params({"has_manhole": "yes", "side_pipe_dia_in": "None"})
+        bars = rule_junc_hoops(p, log)
+        jme = next(b for b in bars if b.mark == "JME")
+        assert jme.qty == 12   # floor(36/5/2)=3 × 4 sides = 12 ✓
+
+    def test_jme_length_outer_s(self, log):
+        """JME length = outer_S − 6 (spans full outer width, like A-bars)."""
+        # Span=7', t=8": outer_S=100", JME len=94"=7'-10" ✓ Dane gold
+        p   = _js_params({"span_ft": "7.0", "length_ft": "8.0", "hb_ft": "7.0",
+                           "d1_in": "48", "d2_in": "48",
+                           "has_manhole": "yes", "side_pipe_dia_in": "None"})
+        bars = rule_junc_hoops(p, log)
+        jme = next(b for b in bars if b.mark == "JME")
+        # outer_S = 84 + 2×8 = 100"; outer_S − 6 = 94" = 7'-10"
+        assert jme.length_in == pytest.approx(94.0)
+        assert jme.qty == 12   # floor(36/5/2)×4 = 12 ✓ Dane gold
 
     def test_side_pipe_generates_jph(self, log):
         """side_pipe_dia_in=48 produces JPH."""
@@ -2612,6 +2829,208 @@ class TestJuncAddBars:
         p = _js_params({"side_pipe_dia_in": "48"})
         bars = rule_junc_add_bars(p, log)
         assert bars[0].length_in == pytest.approx(70.0)
+
+
+# ===========================================================================
+# Junction Structure — custom structural parameters mode (Piru Canyon gold)
+#
+# Piru Canyon (Bid Item 18, revised 10-1-25):
+#   span_ft=15, length_ft=10, hb_ft=5.5 (min height)
+#   t=18"  ts=18"  bs=18"   #8@5oc  B=4'-6"=54"
+#   D1=15ft=180"  D2=7ft=84"
+# ===========================================================================
+
+def _js_custom_params(overrides: dict | None = None):
+    """Parse validated Params for Piru Canyon custom mode."""
+    raw = {
+        "d1_in":               "180",
+        "d2_in":               "84",
+        "span_ft":             "15.0",
+        "length_ft":           "10.0",
+        "hb_ft":               "5.5",
+        "max_earth_cover_ft":  "10",
+        "has_manhole":         "no",
+        "side_pipe_dia_in":    "None",
+        "use_custom_params":   "yes",
+        "custom_ts_in":        "18",
+        "custom_t_in":         "18",
+        "custom_bs_in":        "18",
+        "custom_a_s":          "#8",
+        "custom_a_sp":         "5",
+        "custom_e_s":          "#8",
+        "custom_e_sp":         "5",
+        "custom_b_s":          "#8",
+        "custom_b_sp":         "5",
+        "custom_B_in":         "54",
+        "standee_qty":         "16",
+        "standee_s":           "#4",
+        "spreader_qty":        "26",
+        "spreader_s":          "#4",
+        "num_structures":      "1",
+    }
+    if overrides:
+        raw.update(overrides)
+    return _JS_TMPL.parse_and_validate(raw)
+
+
+class TestJuncCustomMode:
+    """Custom structural params mode — verified against Piru Canyon barlist (10-1-25)."""
+
+    # ── E-bars ──────────────────────────────────────────────────────────────
+
+    def test_e_bar_length_custom(self, log):
+        """Custom E-bar: ts+Hb-6 = 18+66-6 = 78\" (Piru Canyon gold)."""
+        p   = _js_custom_params()
+        e   = rule_junc_e_bars(p, log)
+        assert e[0].length_in == pytest.approx(78.0)
+
+    # ── B-bars ──────────────────────────────────────────────────────────────
+
+    def test_b_bar_body_custom(self, log):
+        """Custom B-bar body: Hb-6 = 66-6 = 60\"; qty = floor(120/5)×4 = 96 (Piru Canyon gold)."""
+        from vistadetail.engine.hooks import bend_reduce
+        p    = _js_custom_params()
+        bars = rule_junc_b_bars(p, log)
+        # stock = body + 2×B - deduct = 60 + 108 - bend_reduce(shape_2, #8)
+        body   = 60.0
+        B      = 54.0
+        deduct = bend_reduce("shape_2", "#8")
+        expected = body + 2 * B - deduct
+        assert bars[0].length_in == pytest.approx(expected)
+        assert bars[0].qty == 96   # floor(120/5)×4walls = 24×4 = 96 ✓ Piru Canyon
+
+    def test_b_bar_leg_a_is_B(self, log):
+        """B-bar leg_a = B = 54\"."""
+        p    = _js_custom_params()
+        bars = rule_junc_b_bars(p, log)
+        assert bars[0].leg_a_in == pytest.approx(54.0)
+
+    def test_e_bar_qty_custom(self, log):
+        """Custom E-bar qty: floor(120/5)×2 = 48 (2 interior walls, Piru Canyon gold)."""
+        p    = _js_custom_params()
+        bars = rule_junc_e_bars(p, log)
+        assert bars[0].qty == 48   # floor(L_in/e_sp)×2 = floor(120/5)×2 = 24×2 = 48 ✓
+
+    # ── Slab longs ──────────────────────────────────────────────────────────
+
+    def test_jd1_qty_custom(self, log):
+        """Custom JD1 qty: floor(120/12)×2 = 20 (EF, 2 faces, Piru Canyon gold)."""
+        p    = _js_custom_params()
+        rows = rule_junc_slab_longs(p, log)
+        jd1  = next(r for r in rows if r.mark == "JD1")
+        assert jd1.qty == 20   # floor(L_in/12)×2 = floor(120/12)×2 = 10×2 = 20 ✓
+
+    def test_jd1_length_custom(self, log):
+        """JD1 length = L_in - 6 = 120 - 6 = 114\" = 9'-6\" (Piru Canyon gold — inside bottom slab)."""
+        p    = _js_custom_params()
+        rows = rule_junc_slab_longs(p, log)
+        jd1  = next(r for r in rows if r.mark == "JD1")
+        assert jd1.length_in == pytest.approx(114.0)   # L_in - 6 = 114" = 9'-6" ✓
+
+    def test_jl1_length_custom(self, log):
+        """JL1/JL2 length = outer_L - 24 = 156 - 24 = 132\" = 11'-0\" (Piru Canyon gold — top deck)."""
+        p    = _js_custom_params()
+        rows = rule_junc_slab_longs(p, log)
+        jl1  = next(r for r in rows if r.mark == "JL1")
+        jl2  = next(r for r in rows if r.mark == "JL2")
+        assert jl1.length_in == pytest.approx(132.0)   # outer_L - 24 = 132" = 11'-0" ✓
+        assert jl2.length_in == pytest.approx(132.0)
+
+    # ── Hoops — D1≠D2 → separate marks ─────────────────────────────────────
+
+    def test_custom_hoop_d1_ne_d2_marks(self, log):
+        """D1≠D2 in custom mode → JD1H and JD2H."""
+        p    = _js_custom_params()          # D1=180, D2=84
+        rows = rule_junc_hoops(p, log)
+        marks = [r.mark for r in rows]
+        assert "JD1H" in marks
+        assert "JD2H" in marks
+
+    def test_custom_hoop_od_d1(self, log):
+        """Custom D1 hoop: OD = 180 + 2×18 = 216\" (wall thickness clearance), qty=2."""
+        from vistadetail.engine.hooks import bend_reduce
+        import math
+        p    = _js_custom_params()
+        rows = rule_junc_hoops(p, log)
+        jd1h = next(r for r in rows if r.mark == "JD1H")
+        od_expected = 180.0 + 2 * 18.0   # D1 + 2T = 216"
+        stock_expected = math.pi * od_expected + 36.0
+        assert jd1h.length_in == pytest.approx(stock_expected, rel=1e-4)
+        assert jd1h.qty == 2
+
+    # ── Wall horiz — custom single-curtain formula ───────────────────────────
+
+    def test_wall_horiz_qty_custom(self, log):
+        """Custom wall horiz: (floor(66/12)+2)×4 = 28."""
+        p    = _js_custom_params()
+        bars = rule_junc_wall_horiz(p, log)
+        assert bars[0].qty == 28
+
+    # ── Standees ────────────────────────────────────────────────────────────
+
+    def test_standees_generated_in_custom_mode(self, log):
+        """Standees generated when use_custom_params=yes."""
+        p    = _js_custom_params()
+        bars = rule_junc_standees(p, log)
+        assert len(bars) == 1
+        assert bars[0].mark == "JST"
+
+    def test_standees_omitted_in_standard_mode(self, log):
+        """Standees NOT generated in standard mode."""
+        p    = _js_params()
+        bars = rule_junc_standees(p, log)
+        assert bars == []
+
+    def test_standees_qty(self, log):
+        """JST qty = 16 (Piru Canyon gold)."""
+        p    = _js_custom_params()
+        bars = rule_junc_standees(p, log)
+        assert bars[0].qty == 16
+
+    def test_standees_stock(self, log):
+        """JST stock = 66 - bend_reduce(shape_4, #4)."""
+        from vistadetail.engine.hooks import bend_reduce
+        p      = _js_custom_params()
+        bars   = rule_junc_standees(p, log)
+        gross  = 6.0 + 2 * 12.0 + 2 * 18.0   # 66"
+        deduct = bend_reduce("shape_4", "#4")
+        assert bars[0].length_in == pytest.approx(gross - deduct)
+
+    # ── Spreaders ───────────────────────────────────────────────────────────
+
+    def test_spreaders_generated_in_custom_mode(self, log):
+        """Spreaders generated when use_custom_params=yes."""
+        p    = _js_custom_params()
+        bars = rule_junc_spreaders(p, log)
+        assert len(bars) == 1
+        assert bars[0].mark == "JSP"
+
+    def test_spreaders_omitted_in_standard_mode(self, log):
+        """Spreaders NOT generated in standard mode."""
+        p    = _js_params()
+        bars = rule_junc_spreaders(p, log)
+        assert bars == []
+
+    def test_spreaders_qty(self, log):
+        """JSP qty = 26 (Piru Canyon gold)."""
+        p    = _js_custom_params()
+        bars = rule_junc_spreaders(p, log)
+        assert bars[0].qty == 26
+
+    def test_spreaders_stock(self, log):
+        """JSP stock = body+2×leg - bend_reduce(shape_2, #4) = 24 - deduct."""
+        from vistadetail.engine.hooks import bend_reduce
+        p      = _js_custom_params()
+        bars   = rule_junc_spreaders(p, log)
+        gross  = 12.0 + 2 * 6.0              # 24"
+        deduct = bend_reduce("shape_2", "#4")
+        assert bars[0].length_in == pytest.approx(gross - deduct)
+
+    def test_spreaders_shape_u(self, log):
+        """JSP is U-bar shape."""
+        p    = _js_custom_params()
+        bars = rule_junc_spreaders(p, log)
+        assert bars[0].shape == "U"
 
 
 # ===========================================================================

@@ -52,7 +52,7 @@ from __future__ import annotations
 
 import math
 
-from vistadetail.engine.hooks import bar_diameter, bend_reduce
+from vistadetail.engine.hooks import bend_reduce
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.schema import BarRow, Params, fmt_inches
 
@@ -125,11 +125,12 @@ _D89A_COUNT_TABLE: dict[tuple[int, int], dict[str, int]] = {
     # (D_in, H_in): {"vert": …, "c_bar": …, "wall_horz": …, "li": …}
     # "li" is the longitudinal footing bar count (only needed when formula fails,
     # i.e. the no-pipe case; for pipe cases li = (H+12)//6+1 which agrees ✓).
-    (36, 71): {"vert": 12, "c_bar": 12, "wall_horz": 22, "li": 14},   # ✓ confirmed
-    (48, 90): {"vert": 10, "c_bar": 14, "wall_horz": 28, "li": 18},   # ✓ confirmed (non-std H)
-    # No-pipe entry: D=0 key used when pipe_qty=0.  All counts from gold barlist
-    # (straight headwall 8ft / H=5'-0" / no pipe).
-    (0,  60): {"vert":  9, "c_bar":  9, "wall_horz": 14, "li": 16},   # ✓ confirmed no-pipe
+    (36, 71): {"vert": 12, "c_bar": 12, "wall_horz": 22, "li": 14},   # ✓ confirmed D89A pipe
+    (48, 90): {"vert": 10, "c_bar": 14, "wall_horz": 28, "li": 18},   # ✓ confirmed D89A pipe (non-std H)
+    # No-pipe entries: D=0 key used when pipe_qty=0.
+    (0,  60): {"vert":  9, "c_bar":  9, "wall_horz": 14, "li": 16},   # ✓ confirmed no-pipe D89A H=5'-0"
+    (0,  83): {"vert":  9, "c_bar": 12, "wall_horz": 18, "li": 15},   # ✓ confirmed no-pipe D89A H=6'-11" (gold May-2026)
+    (0,  35): {"vert":  9, "c_bar":  9, "wall_horz": 12, "li":  7},   # ✓ confirmed no-pipe D89B H=2'-11" (gold May-2026)
 }
 
 # Pipe opening bar size table (grows with pipe diameter)
@@ -213,16 +214,22 @@ def rule_hw_trans_footing(p: Params, log: ReasoningLogger) -> list[BarRow]:
     TF — Transverse footing bars.
 
     qty    = floor(L / 12) + 1   ✓ confirmed (both gold barlists)
-    length = B + F               ✓ confirmed (= W - 4 for confirmed cases)
+    length = W - 4               (footing width minus 2" cover each side)
+             Previously coded as B+F, which equals W-4 only when C=F+4 (D89A H≥56").
+             Fixed after D89B gold barlist confirmed W-4=23" vs wrong B+F=33". ✓
     size   = #4 (constant)
+
+    Confirmed:
+      D89A H=71: W=64", W-4=60"=5'-0" ✓
+      D89B H=35: W=27", W-4=23"=1'-11" ✓ (gold barlist May-2026)
     """
     L   = p.wall_width_ft * 12
     H   = p.wall_height_ft * 12
     row = _d89_by_height(H, getattr(p, "loading_case", "D89A"))
     qty    = math.floor(L / 12) + 1
-    length = row["B"] + row["F"]
+    length = row["W"] - 4.0
 
-    log.step(f"TF: ⌊{L}/12⌋+1={qty} × #4 @ {fmt_inches(length)} (B+F={row['B']}+{row['F']})",
+    log.step(f"TF: ⌊{L}/12⌋+1={qty} × #4 @ {fmt_inches(length)} (W-4={row['W']}-4)",
              source="HeadwallRules")
     log.result("TF", f"#4 × {qty} @ {fmt_inches(length)}", source="HeadwallRules")
 
@@ -234,21 +241,25 @@ def rule_hw_trans_footing(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 # ---------------------------------------------------------------------------
-# D1 — top invert D-bars, transverse (#6 @8" oc along L — @8oc always)
+# D1 — top invert D-bars, transverse (spacing from d_p in D89A/D89B table)
 # ---------------------------------------------------------------------------
 
 def rule_hw_d_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """
     D1 — Top invert D-bars, transverse.
 
-    qty    = L // 8         [pipe case, @8" oc, exclusive count]              ✓
-             L // 8 + 1     [no-pipe case, @8" oc, inclusive — no pipe gap]   ✓
-    length = B + F          (same span as TF)                                  ✓
+    qty    = L // d_p         [pipe case, exclusive count]                    ✓
+             L // d_p + 1     [no-pipe case, inclusive — no pipe gap]         ✓
+             d_p comes from D89A/D89B table (varies with H: 12, 8, or 6)
+    length = W - 4            (footing width minus 2" cover each side)        ✓
     size   = d_s from D89A/D89B table
 
+    Previously qty used hardcoded @8" — wrong for D89B (d_p=12) and D89A
+    high-H rows (d_p=6).  Fixed after D89B gold barlist May-2026. ✓
+
     Confirmed:
-      Pipe   L=96" / D=36 / H=71: qty=96//8=12 ✓
-      No-pipe L=96" / H=60:       qty=96//8+1=13 ✓
+      Pipe   L=96" / D=36 / H=71: d_p=8, qty=96//8=12 ✓
+      No-pipe D89B L=96" / H=35:  d_p=12, qty=96//12+1=9 ✓ (gold May-2026)
     """
     L      = p.wall_width_ft * 12
     H      = p.wall_height_ft * 12
@@ -257,17 +268,18 @@ def rule_hw_d_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     row    = _d89_by_height(H, case)
     tbl    = "D89B" if case == "D89B" else "D89A"
     d_size = row["d_s"]
-    qty    = int(L) // 8 + (1 if no_pipe else 0)
-    length = row["B"] + row["F"]
+    d_sp   = int(row["d_p"])
+    qty    = int(L) // d_sp + (1 if no_pipe else 0)
+    length = row["W"] - 4.0
 
     suffix = "+1 (no-pipe, inclusive)" if no_pipe else ""
-    log.step(f"{tbl} H={H:.0f}\" → d_size={d_size}  D1: {L:.0f}//8{'='+str(qty) if not no_pipe else '+1='+str(qty)} @ {fmt_inches(length)}{suffix}",
+    log.step(f"{tbl} H={H:.0f}\" → d_size={d_size} @{d_sp}\"oc  D1: {L:.0f}//{d_sp}{'='+str(qty) if not no_pipe else '+1='+str(qty)} @ {fmt_inches(length)}{suffix}",
              source="HeadwallRules")
     log.result("D1", f"{d_size} × {qty} @ {fmt_inches(length)}", source="HeadwallRules")
 
     return [BarRow(
         mark="D1", size=d_size, qty=qty, length_in=length, shape="Str",
-        notes=f"D bars @8\" oc{'  no-pipe+1' if no_pipe else ''}",
+        notes=f"D bars @{d_sp}\" oc{'  no-pipe+1' if no_pipe else ''}",
         source_rule="rule_hw_d_bars",
     )]
 
@@ -363,8 +375,10 @@ def rule_hw_pipe_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
                source="HeadwallRules")
 
     return [BarRow(
-        mark="PH", size="#6", qty=qty, length_in=length, shape="Rng",
-        notes="Pipe hoop mk600",
+        mark="PH", size="#6", qty=qty, length_in=length, shape="Rng", bend_type="T3",
+        leg_a_in=float(OD_in),   # O = outside diameter of hoop
+        leg_b_in=lap_in,         # K = lap length (3'-0")
+        notes=f"Pipe hoop mk600  O={fmt_inches(float(OD_in))}  K=3'-0\"",
         source_rule="rule_hw_pipe_hoops",
     )]
 
@@ -392,7 +406,7 @@ def rule_hw_pipe_opening(p: Params, log: ReasoningLogger) -> list[BarRow]:
     H      = p.wall_height_ft * 12
     D_in   = _parse_dia(p)
     row    = _d89_by_height(H, getattr(p, "loading_case", "D89A"))
-    length = row["B"] + row["F"]
+    length = row["W"] - 4.0    # W - 4" (2" cover each side) — same formula as TF/D1
     size   = _pipe_open_size(D_in, int(H))
     qty    = L_ft
 
@@ -501,30 +515,30 @@ def rule_hw_c_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     deduct  = bend_reduce("shape_2", c_size)
 
     if no_pipe:
-        qty   = math.floor(L / c_spc) + 1
-        B_leg = float(T) + 3.0   # B = T + 3" — Dane confirmed 2025-05-10
-        C_leg = float(T) + 5.0   # C = T + 5" — Dane confirmed 2025-05-10
+        qty   = math.ceil(L / c_spc) + 1   # ceil so non-integer spacings get full coverage
+        B_leg = float(T) + 3.0   # B = T + 3" — Dane confirmed D89A H=6'-11" (May-2026)
+        C_leg = 15.0              # C = 1'-3" always — Dane confirmed D89A H=6'-11" (May-2026)
         stock = body + B_leg + C_leg - deduct
         log.step(
             f"{tbl} H={H:.0f}\" → c_size={c_size}  T={T}\"  @{c_spc}\" oc  "
-            f"CB no-pipe J-bar: D(body)={body}\"  B=T+3={B_leg}\"  C=T+5={C_leg}\"  "
-            f"R={R}\"  stock={fmt_inches(stock)}  qty=L//{c_spc}+1={qty}",
+            f"CB no-pipe: D(body)={body}\"  B=T+3={B_leg}\"  C=1'-3\"={C_leg}\"  "
+            f"R={R}\"  stock={fmt_inches(stock)}  qty=ceil({L:.0f}/{c_spc})+1={qty}",
             source="HeadwallRules",
         )
         notes = f"J-bar @{c_spc}\" oc"
     else:
         cnts  = _count_lookup(D_in, int(H))
         qty   = cnts["c_bar"]
-        B_leg = float(T) + 3.0   # 3" cover each face — symmetric
-        C_leg = float(T) + 3.0
-        stock = body + 2 * B_leg - deduct
+        B_leg = float(T) + 3.0   # B = T+3" (inner face cover) — Dane confirmed
+        C_leg = 15.0              # C = 1'-3" always when R=9" — Dane confirmed 2026
+        stock = body + B_leg + C_leg - deduct
         log.step(
             f"{tbl} H={H:.0f}\" → c_size={c_size}  T={T}\"  @{c_spc}\" oc  "
-            f"CB pipe hairpin: D(body)={body}\"  B=C=T+3={B_leg}\"  "
+            f"CB pipe type-11: D(body)={body}\"  B=T+3={B_leg}\"  C=1'-3\"={C_leg}\"  "
             f"R={R}\"  stock={fmt_inches(stock)}  qty=TABLE={qty}",
             source="HeadwallRules",
         )
-        notes = f"C-bar (hairpin) @{c_spc}\" oc"
+        notes = f"C-bar (type 11) @{c_spc}\" oc"
 
     log.result("CB", f"{c_size} × {qty} @ {fmt_inches(stock)}  @{c_spc}\" oc",
                source="HeadwallRules")
@@ -550,14 +564,13 @@ def rule_hw_long_wall(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     qty    = TABLE  (count table keyed by (D_in, H_in))               ✓
              For no-pipe use D=0 as the table key.
-    length = L - 6  [pipe case, 3\" cover each end]                    ✓
-             L - 4  [no-pipe case, 2\" cover each end]                  ✓
+    length = L - 4  (4\" total clearance, 2\" cover each end)           ✓
+             Dane confirmed 2026: always L-4, same for pipe and no-pipe.
     size   = #4 (constant)
 
     Confirmed:
-      Pipe   8ft/D=36/H=71: qty=22 len=7'-6\" ✓
-      Pipe  10ft/D=48/H=90: qty=28 len=9'-6\" ✓
       No-pipe 8ft/H=60:     qty=14 len=7'-8\" ✓
+      (Pipe cases: previously L-6, updated to L-4 per Dane 2026)
     """
     L       = p.wall_width_ft * 12
     H       = p.wall_height_ft * 12
@@ -565,10 +578,9 @@ def rule_hw_long_wall(p: Params, log: ReasoningLogger) -> list[BarRow]:
     D_in    = _effective_D(p)
     cnts    = _count_lookup(D_in, int(H))
     qty     = cnts["wall_horz"]
-    length  = L - 4.0 if no_pipe else L - 6.0
-    cover   = "2\"" if no_pipe else "3\""
+    length  = L - 4.0     # 4\" clearance (2\" cover each end) — Dane confirmed 2026
 
-    log.step(f"LW: (D={D_in}\", H={H:.0f}\") TABLE qty={qty}  len=L-{'4' if no_pipe else '6'}={fmt_inches(length)} ({cover} cover ea end)",
+    log.step(f"LW: (D={D_in}\", H={H:.0f}\") TABLE qty={qty}  len=L-4={fmt_inches(length)} (2\" cover ea end)",
              source="HeadwallRules")
     log.result("LW", f"#4 × {qty} @ {fmt_inches(length)}", source="HeadwallRules")
 
@@ -598,9 +610,9 @@ def rule_hw_top_wall(p: Params, log: ReasoningLogger) -> list[BarRow]:
     L       = p.wall_width_ft * 12
     no_pipe = int(getattr(p, "pipe_qty", 0)) < 1
     qty     = 3
-    length  = L - 4.0 if no_pipe else L - 6.0
+    length  = L - 4.0     # always 4\" clearance — Dane confirmed 2026
 
-    log.step(f"TW: 3 × #5 @ {fmt_inches(length)}  (L-{'4' if no_pipe else '6'}={fmt_inches(length)})",
+    log.step(f"TW: 3 × #5 @ {fmt_inches(length)}  (L-4={fmt_inches(length)})",
              source="HeadwallRules")
     log.result("TW", f"#5 × 3 @ {fmt_inches(length)}", source="HeadwallRules")
 
@@ -624,7 +636,7 @@ def rule_hw_spreaders(p: Params, log: ReasoningLogger) -> list[BarRow]:
       Vert bar is always #4.  C-bar size from D89A/D89B table.
       Example: T=10\", c_s=#4, vert=#4  →  B = 10-2-0.5-0.5 = 7\"  ✓
 
-    qty (no-pipe): floor(L / 12) + 1   (@12\" oc)
+    qty (no-pipe): floor(L / 18) + 1   (@18\" oc — confirmed D89B H=2'-11" & D89A H=6'-11")
     qty (pipe):    int(wall_width_ft)   (one per foot)
     size = #4 (both cases)
     """
@@ -635,19 +647,17 @@ def rule_hw_spreaders(p: Params, log: ReasoningLogger) -> list[BarRow]:
     T       = float(row["T"])
     c_size  = row["c_s"]
 
-    A_leg    = 6.0
-    G_leg    = 6.0
-    dia_c    = bar_diameter(c_size)      # from Caltrans table
-    dia_vert = bar_diameter("#4")        # VW bar is always #4
-    B_leg    = T - 2.0 - dia_c - dia_vert
-    deduct   = bend_reduce("shape_2", "#4")
-    stock    = A_leg + B_leg + G_leg - deduct
+    A_leg  = 6.0
+    G_leg  = 6.0
+    # B = T − 4" clr − 1" (bar diameters of 2×#4 = 0.5+0.5) = T − 5" — Dane confirmed 2026
+    B_leg  = T - 5.0
+    deduct = bend_reduce("shape_2", "#4")
+    stock  = A_leg + B_leg + G_leg - deduct
 
-    qty = math.floor(L / 12) + 1 if no_pipe else int(p.wall_width_ft)
+    qty = math.floor(L / 18) + 1 if no_pipe else int(p.wall_width_ft)
 
     log.step(
-        f"WS: T={T:.0f}\" c_s={c_size} dia_c={dia_c}\" dia_vert={dia_vert}\"  "
-        f"B=T-2-{dia_c}-{dia_vert}={B_leg:.4g}\"  A=G=6\"  "
+        f"WS: T={T:.0f}\"  B=T-5={B_leg:.4g}\"  A=G=6\"  "
         f"stock={fmt_inches(stock)}  qty={qty}",
         source="HeadwallRules",
     )
@@ -674,13 +684,14 @@ def rule_hw_standees(p: Params, log: ReasoningLogger) -> list[BarRow]:
       D      (body/base span)
     Column mapping: leg_a=None, leg_b=B, leg_c=C, leg_d=D, leg_g=C(=E)
 
-    PIPE case:
-      qty    = L_ft  (one per foot of wall width)             ✓
-      size   = #4                                             ✓
-      B = F  = D_in / 6 - 0.5  (riser legs)                  ✓
-      C = E  = same as B                                      ✓
-      D      = 12.0\" (bottom seat)                            ✓
-      Confirmed: D=36 → B=5.5\" ✓;  D=48 → B≈7.5\" ✓
+    PIPE case — Dane confirmed 2026:
+      qty    = L_ft  (one per foot of wall width)                        ✓
+      size   = #4                                                         ✓
+      B = F  = 18\" (1'-6\", always fixed)                                ✓
+      C = E  = footing_depth(F) − 6\" − 1.5\" (bar stack)                ✓
+      D      = 5\" (always fixed)                                         ✓
+      If C < 5\" → large combo dobie block (4.5\"×3.5\"), no bar generated ✓
+      Example: F=12\" → C=4.5\" < 5\" → dobie; F=14\" → C=6.5\" → standee bar
 
     NO-PIPE case — Dane confirmed (2025-05-10) Type 27:
       B = F  = 18\"  (outer legs, always 1'-6\")              ✓
@@ -720,15 +731,31 @@ def rule_hw_standees(p: Params, log: ReasoningLogger) -> list[BarRow]:
             source_rule="rule_hw_standees",
         )]
     else:
+        # PIPE case — Dane confirmed 2026:
+        #   B = F = 18" (1'-6", always fixed)
+        #   D = 5"  (always fixed)
+        #   C = E = footing_depth − 6" − 1.5" (bar stack: #4 trans + #5 D-bar rounded up)
+        #   If C < 5" → use large combo dobie block (4.5"×3.5") — do NOT generate bar
         qty    = int(p.wall_width_ft)
         size   = "#4"
-        B_leg  = D_in / 6 - 0.5
-        C_leg  = B_leg           # symmetric riser (E=C, F=B)
-        D_span = 12.0
+        F_in   = float(row["F"])
+        B_leg  = 18.0              # always 1'-6"
+        D_span = 5.0               # always 5"
+        C_leg  = F_in - 6.0 - 1.5  # footing_depth − 6" − 1.5" bar stack
         deduct = bend_reduce("shape_4", "#4")
-        stock  = B_leg + C_leg + D_span + C_leg + B_leg - deduct
+
+        if C_leg < 5.0:
+            log.warn(
+                f"ST pipe: C = {C_leg:.3g}\" < 5\" for F={F_in:.0f}\" footing — "
+                "use large combo dobie block (4.5\"×3.5\") instead of standee bar; "
+                "no ST bar generated",
+                source="HeadwallRules",
+            )
+            return []
+
+        stock = 2 * B_leg + 2 * C_leg + D_span - deduct
         log.step(
-            f"ST: D={D_in}\"  B=F=D/6-0.5={B_leg:.1f}\"  C=E=B={C_leg:.1f}\"  D=12\"  "
+            f"ST pipe: F={F_in:.0f}\"  B=F=18\"  C=E=F-7.5={C_leg:.1f}\"  D=5\"  "
             f"stock={fmt_inches(stock)}  qty=L_ft={qty}",
             source="HeadwallRules",
         )
@@ -737,7 +764,7 @@ def rule_hw_standees(p: Params, log: ReasoningLogger) -> list[BarRow]:
             mark="ST", size="#4", qty=qty, length_in=stock, shape="S", bend_type="27",
             # Type 27: B, C, D, E, F — symmetric so E=C, F=B. G not used.
             leg_a_in=None, leg_b_in=B_leg, leg_c_in=C_leg, leg_d_in=D_span, leg_g_in=None,
-            notes="Mat standee mk400",
+            notes="Mat standee mk402",
             source_rule="rule_hw_standees",
         )]
 

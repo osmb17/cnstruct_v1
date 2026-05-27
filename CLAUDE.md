@@ -9,7 +9,7 @@
 
 - **Live app**: Streamlit Community Cloud. After every push to `main`, reboot the app from the Streamlit dashboard.
 - **Rebar expert / reviewer**: Dane Rios (emails shared in conversation threads). His feedback takes priority over any formula assumptions.
-- **Test suite**: `python3 -m pytest vistadetail/tests/test_engine.py -x -q` — must stay at 243 passed before any commit.
+- **Test suite**: `python3 -m pytest vistadetail/tests/test_engine.py -x -q` — must stay at 415 passed before any commit.
 
 ---
 
@@ -32,7 +32,7 @@ vistadetail/engine/
   rules/                        One .py per structure type (calculation rules)
     __init__.py                 RULE_REGISTRY dict — maps rule name → function
 vistadetail/tests/
-  test_engine.py                243 unit tests — run before every push
+  test_engine.py                392 unit tests — run before every push
 static/shapes/                  Bar shape PNG thumbnails
 ```
 
@@ -133,12 +133,12 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 
 ---
 
-## Template Accuracy Status (as of 2026-05-03)
+## Template Accuracy Status (as of 2026-05-25)
 
 | Template | Standard Plan | Status |
 |---|---|---|
 | Caltrans Headwall | D89A / D89B | Confirmed vs 3 gold barlists |
-| Junction Structure | D91A / D91B | Table corrected, A-bars U-shape |
+| Junction Structure | D91A / D91B | Confirmed vs 3 gold barlists; custom mode for engineered structures (Piru Canyon) |
 | Box Culvert | D80 | Confirmed |
 | D84 Wingwall | D84 (2025) | Rewritten from plan sections v3.0 |
 | D85 Wingwall | D85 (2025) | Current |

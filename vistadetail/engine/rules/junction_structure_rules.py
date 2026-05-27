@@ -82,6 +82,48 @@ _KNOWN_SPAN = sorted({k[1] for k in _D91B})
 
 
 # ---------------------------------------------------------------------------
+# Structural parameter helper — standard (D91B) or custom mode
+# ---------------------------------------------------------------------------
+
+def _get_struct_params(p: Params, log: ReasoningLogger) -> dict:
+    """
+    Return structural parameter dict for the rules.
+
+    Standard mode (use_custom_params != 'yes'):
+        Looks up ts/t/bs/bar-sizes/spacings/B from the D91B table.
+
+    Custom mode (use_custom_params == 'yes'):
+        Uses ts/t/bs/etc. entered directly by the user. No D91B lookup.
+        The returned dict has an extra key '_custom': True so rules can
+        apply the correct formula variants (e.g. E-bar length, B-bar body).
+    """
+    use_custom = str(getattr(p, "use_custom_params", "no")).lower() == "yes"
+    if use_custom:
+        row = {
+            "ts":   int(getattr(p, "custom_ts_in",  8)),
+            "t":    int(getattr(p, "custom_t_in",   8)),
+            "bs":   int(getattr(p, "custom_bs_in",  8)),
+            "a_s":  str(getattr(p, "custom_a_s",  "#4")),
+            "a_sp": int(getattr(p, "custom_a_sp",   6)),
+            "e_s":  str(getattr(p, "custom_e_s",  "#4")),
+            "e_sp": int(getattr(p, "custom_e_sp",   6)),
+            "b_s":  str(getattr(p, "custom_b_s",  "#4")),
+            "b_sp": int(getattr(p, "custom_b_sp",   6)),
+            "B":    int(getattr(p, "custom_B_in",  31)),
+            "_custom": True,
+        }
+        log.step(
+            f"Custom mode: ts={row['ts']}\" t={row['t']}\" bs={row['bs']}\"  "
+            f"a={row['a_s']}@{row['a_sp']}\"  e={row['e_s']}@{row['e_sp']}\"  "
+            f"b={row['b_s']}@{row['b_sp']}\"  B={row['B']}\"",
+            source="JunctionRules",
+        )
+        return row
+    cover = getattr(p, "max_earth_cover_ft", 10)
+    return _junc_lookup(p.hb_ft, p.span_ft, cover, log)
+
+
+# ---------------------------------------------------------------------------
 # Lookup helper
 # ---------------------------------------------------------------------------
 
@@ -146,25 +188,31 @@ def rule_junc_a_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
       stock_u = 2×leg + body − bend_reduce(shape_2, a_s)
 
     Quantity — bars run across SPAN, counted along LENGTH:
-      qty_bs = floor((L_in + 2t) / a_sp)
-      qty_ts = floor((L_in + 2t + 2×_MH_SEAT_EXT_IN) / a_sp)  [if manhole]
-               floor((L_in + 2t) / a_sp)                        [no manhole]
+      qty = floor((L_in + 2t) / a_sp)   [both invert and roof — same formula]
 
-    Confirmed: Dane gold May-2026 (Span=5', Length=6', Hb=5.5', Cover=10'):
-      body = 5'-10", qty = 14 each slab (no manhole).
+    Confirmed: Dane gold 3rd 2026 (Span=7', Length=8', Hb=7', Cover=10'):
+      outer_L=112", a_sp=5 → floor(112/5)=22 ✓
     """
     hb_ft      = p.hb_ft
     span_ft    = p.span_ft
     length_ft  = float(getattr(p, "length_ft", span_ft))
-    cover      = getattr(p, "max_earth_cover_ft", 10.0)
     no_manhole = str(getattr(p, "has_manhole", "yes")).lower() == "no"
 
-    row  = _junc_lookup(hb_ft, span_ft, cover, log)
+    row  = _get_struct_params(p, log)
     a_s  = row["a_s"]
     a_sp = row["a_sp"]
     t    = row["t"]
+    ts   = row["ts"]
+    bs   = row["bs"]
     S_in = span_ft  * 12
     L_in = length_ft * 12
+
+    # ── Display section thicknesses prominently (Dane confirmed 2026) ────
+    log.result(
+        "SECTION",
+        f"Roof (top slab) ts={ts}\"  Wall t={t}\"  Invert (bot slab) bs={bs}\"",
+        source="JunctionRules",
+    )
 
     body   = S_in + 2 * t - 6.0
     leg    = _A_BAR_LEG_IN                           # 12" = 1'-0"
@@ -173,12 +221,7 @@ def rule_junc_a_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     outer_L = L_in + 2 * t                           # length dimension (qty direction)
     qty_bs  = math.floor(outer_L / a_sp)
-    if no_manhole:
-        qty_ts = math.floor(outer_L / a_sp)          # same as bottom — no MH seat extension
-        mh_note = " (no MH seat)"
-    else:
-        qty_ts = math.floor((outer_L + 2 * _MH_SEAT_EXT_IN) / a_sp)
-        mh_note = f" (+2×{_MH_SEAT_EXT_IN}\" MH seat)"
+    qty_ts  = math.floor(outer_L / a_sp)             # same as bottom — confirmed Dane gold 3rd 2026
 
     log.step(
         f"JA body=S+2t-6={S_in:.0f}+{2*t}-6={body:.1f}\"  "
@@ -187,7 +230,7 @@ def rule_junc_a_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     )
     log.step(
         f"JA2 bottom: outer_L={outer_L:.0f}\"  qty=floor({outer_L:.0f}/{a_sp})={qty_bs}  "
-        f"JA1 top: qty={qty_ts}{mh_note}",
+        f"JA1 top: qty={qty_ts} (same formula — no MH seat extension per Dane gold)",
         source="JunctionRules",
     )
     log.result("JA2S", f"{a_s} × {qty_bs} straight @ {fmt_inches(body)}", source="JunctionRules")
@@ -241,23 +284,23 @@ def rule_junc_e_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """
     "e" bars — straight vertical bars on all four wall exterior faces (D91B).
 
-    Geometry (from D91A typical sections):
-      len = ts + Hb_in + bs − 6"   (3" cover top and bottom)
+    Geometry:
+      Standard: len = ts + Hb_in + bs − 6"   (extends into both slabs, 3" cover each)
+      Custom:   len = ts + Hb_in − 6"         (sits on invert, extends into top slab only)
 
-    Quantity — counts both wall pairs for rectangular plan:
-      qty_span_walls   = floor((S_in + 2t) / e_sp)   (2 walls with outer width = S+2t)
-      qty_length_walls = floor((L_in + 2t) / e_sp)   (2 walls with outer width = L+2t)
-      qty_total        = qty_span_walls + qty_length_walls
+    Quantity — all 4 walls (2 span outer_S, 2 span outer_L):
+      qty = floor(outer_S / e_sp) + floor(outer_L / e_sp)
 
-    Confirmed: Dane gold May-2026 (Span=5', Length=6', t=8", e_sp=6"):
-      floor(76/6) + floor(88/6) = 12 + 14 = 26 ✓
+    Confirmed: Dane gold May-2026 (Span=5', L=6', t=8", e_sp=6"):
+      floor(76/6)+floor(88/6) = 12+14 = 26 ✓
+    Confirmed: Piru Canyon custom (Hb_min=5'-6", ts=18", e_sp=5"):
+      ts+Hb-6 = 18+66-6 = 78" = 6'-6" ✓
     """
     hb_ft     = p.hb_ft
     span_ft   = p.span_ft
     length_ft = float(getattr(p, "length_ft", span_ft))
-    cover     = getattr(p, "max_earth_cover_ft", 10.0)
 
-    row   = _junc_lookup(hb_ft, span_ft, cover, log)
+    row   = _get_struct_params(p, log)
     e_s   = row["e_s"]
     e_sp  = row["e_sp"]
     ts    = row["ts"]
@@ -266,17 +309,33 @@ def rule_junc_e_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     Hb_in = hb_ft   * 12
     S_in  = span_ft * 12
     L_in  = length_ft * 12
+    is_custom = row.get("_custom", False)
 
-    bar_len     = ts + Hb_in + bs - 6.0
-    outer_S     = S_in + 2 * t
-    outer_L     = L_in + 2 * t
-    qty_S       = math.floor(outer_S / e_sp)
-    qty_L       = math.floor(outer_L / e_sp)
-    qty         = qty_S + qty_L
+    if is_custom:
+        # E-bars sit on the invert slab and extend only into the top slab
+        bar_len = ts + Hb_in - 6.0
+        formula_note = f"ts+Hb-6={ts}+{Hb_in:.0f}-6={bar_len:.1f}\" (custom: into top slab only)"
+    else:
+        bar_len = ts + Hb_in + bs - 6.0
+        formula_note = f"ts+Hb+bs-6={ts}+{Hb_in:.0f}+{bs}-6={bar_len:.1f}\""
+
+    outer_S = S_in + 2 * t
+    outer_L = L_in + 2 * t
+
+    if is_custom:
+        # Non-square custom: count along interior length, 2 walls.
+        # Confirmed: Piru Canyon floor(120/5)×2=48 ✓
+        qty = math.floor(L_in / e_sp) * 2
+        qty_note = f"floor(L_in={L_in:.0f}/{e_sp})×2walls={qty}"
+    else:
+        # All 4 walls: 2 walls span outer_S, 2 walls span outer_L
+        # Confirmed: Span=5', L=6', t=8", e_sp=6":
+        #   floor(76/6)+floor(88/6)=12+14=26 ✓
+        qty = math.floor(outer_S / e_sp) + math.floor(outer_L / e_sp)
+        qty_note = f"floor(outer_S={outer_S:.0f}/{e_sp})+floor(outer_L={outer_L:.0f}/{e_sp})={qty}"
 
     log.step(
-        f"JE1 ({e_s}@{e_sp}\"): ts+Hb+bs-6={ts}+{Hb_in:.0f}+{bs}-6={bar_len:.1f}\"  "
-        f"qty=floor({outer_S:.0f}/{e_sp})+floor({outer_L:.0f}/{e_sp})={qty_S}+{qty_L}={qty}",
+        f"JE1 ({e_s}@{e_sp}\"): {formula_note}  qty={qty_note}",
         source="JunctionRules",
     )
     log.result("JE1", f"{e_s} × {qty} @ {fmt_inches(bar_len)}", source="JunctionRules")
@@ -302,23 +361,23 @@ def rule_junc_b_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     "B" dimension visible at top AND bottom of each section).
 
     Geometry:
-      body    = ts + Hb_in + bs − 6"        (full height, same as E-bar)
+      Standard: body = ts + Hb_in + bs − 6"  (full exterior wall height)
+      Custom:   body = Hb_in − 6"             (clear opening only — slab laps are the B legs)
       bar_len = body + 2×B − bend_reduce(shape_2, b_size)
 
-    Quantity — counts both wall pairs for rectangular plan:
-      qty_span_walls   = floor((S_in + 2t) / b_sp)
-      qty_length_walls = floor((L_in + 2t) / b_sp)
-      qty_total        = qty_span_walls + qty_length_walls
+    Quantity — all 4 walls (2 span outer_S, 2 span outer_L):
+      qty = floor(outer_S / b_sp) + floor(outer_L / b_sp)
 
-    Confirmed: Dane gold May-2026 (Span=5', Length=6', t=8", b_sp=6", B=31"):
-      floor(76/6) + floor(88/6) = 12 + 14 = 26 ✓
+    Confirmed: Dane gold May-2026 (Span=5', L=6', t=8", b_sp=6"):
+      floor(76/6)+floor(88/6) = 12+14 = 26 ✓
+    Confirmed: Piru Canyon custom (Hb_min=5'-6", B=4'-6"=54"):
+      body=Hb-6=60", bar_len=60+108-4=164" ✓
     """
     hb_ft     = p.hb_ft
     span_ft   = p.span_ft
     length_ft = float(getattr(p, "length_ft", span_ft))
-    cover     = getattr(p, "max_earth_cover_ft", 10.0)
 
-    row   = _junc_lookup(hb_ft, span_ft, cover, log)
+    row   = _get_struct_params(p, log)
     b_s   = row["b_s"]
     b_sp  = row["b_sp"]
     B     = row["B"]
@@ -328,20 +387,37 @@ def rule_junc_b_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     Hb_in = hb_ft    * 12
     S_in  = span_ft  * 12
     L_in  = length_ft * 12
+    is_custom = row.get("_custom", False)
 
-    body    = ts + Hb_in + bs - 6.0
+    if is_custom:
+        # Custom: body = clear interior height minus 3" cover each end
+        body = Hb_in - 6.0
+        body_note = f"Hb-6={Hb_in:.0f}-6={body:.1f}\" (custom: clear opening)"
+    else:
+        body = ts + Hb_in + bs - 6.0
+        body_note = f"ts+Hb+bs-6={ts}+{Hb_in:.0f}+{bs}-6={body:.1f}\""
+
     deduct  = bend_reduce("shape_2", b_s)
     bar_len = body + 2 * B - deduct
     outer_S = S_in + 2 * t
     outer_L = L_in + 2 * t
-    qty_S   = math.floor(outer_S / b_sp)
-    qty_L   = math.floor(outer_L / b_sp)
-    qty     = qty_S + qty_L
+
+    if is_custom:
+        # Non-square custom: count along interior length, all 4 walls.
+        # Confirmed: Piru Canyon floor(120/5)×4=96 ✓
+        qty = math.floor(L_in / b_sp) * 4
+        qty_note = f"floor(L_in={L_in:.0f}/{b_sp})×4walls={qty}"
+    else:
+        # All 4 walls: 2 walls span outer_S, 2 walls span outer_L
+        # Confirmed: Span=5', L=6', t=8", b_sp=6":
+        #   floor(76/6)+floor(88/6)=12+14=26 ✓
+        qty = math.floor(outer_S / b_sp) + math.floor(outer_L / b_sp)
+        qty_note = f"floor(outer_S={outer_S:.0f}/{b_sp})+floor(outer_L={outer_L:.0f}/{b_sp})={qty}"
 
     log.step(
-        f"JB1 ({b_s}@{b_sp}\"): body=ts+Hb+bs-6={ts}+{Hb_in:.0f}+{bs}-6={body:.1f}\"  "
+        f"JB1 ({b_s}@{b_sp}\"): body={body_note}  "
         f"bar_len=body+2B-deduct={body:.1f}+2×{B}-{deduct}={bar_len:.1f}\"  "
-        f"qty=floor({outer_S:.0f}/{b_sp})+floor({outer_L:.0f}/{b_sp})={qty_S}+{qty_L}={qty}",
+        f"qty={qty_note}",
         source="JunctionRules",
     )
     log.result("JB1", f"{b_s} × {qty} @ {fmt_inches(bar_len)}", source="JunctionRules")
@@ -380,7 +456,6 @@ def rule_junc_add_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """
     hb_ft    = p.hb_ft
     span_ft  = p.span_ft
-    cover    = getattr(p, "max_earth_cover_ft", 10.0)
     side_pipe = str(getattr(p, "side_pipe_dia_in", "None")).strip()
     has_side  = side_pipe.lower() != "none" and side_pipe != "0"
 
@@ -391,7 +466,7 @@ def rule_junc_add_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         )
         return []
 
-    row  = _junc_lookup(hb_ft, span_ft, cover, log)
+    row  = _get_struct_params(p, log)
     t    = row["t"]
     a_sp = row["a_sp"]
     S_in = span_ft * 12
@@ -428,8 +503,8 @@ def rule_junc_add_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 _WALL_HORIZ_SP_IN  = 12   # vertical spacing of horizontal wall bars (@12" per gold/D91A)
 _WALL_HORIZ_EXT_IN = 12   # wall horiz bars extend this far into top AND bottom slab (1'-0")
-_TS_INNER_SP_IN    = 6    # top-slab inner-face longitudinal spacing (@6" oc — Dane gold May-2026)
-_TS_OUTER_SP_IN    = 6    # top-slab outer-face longitudinal spacing (@6" oc — Dane gold May-2026)
+_TS_INNER_SP_IN    = 9    # top-slab inner-face longitudinal spacing (@9" oc — Dane gold Piru Canyon 2025)
+_TS_OUTER_SP_IN    = 12   # top-slab outer-face longitudinal spacing (@12" oc — Dane gold Piru Canyon 2025)
 _SLAB_LONG_SP_IN   = 12   # bottom-slab longitudinal bar spacing, EF (@12" per D91A)
 _MH_SEAT_EXT_IN    = 18   # manhole seat extends 1'-6" each side of box on top slab
 _MH_OD_IN          = 42.0 # manhole hoop OD = 36" manhole + 3" each side (D91A)
@@ -466,33 +541,51 @@ def rule_junc_slab_longs(p: Params, log: ReasoningLogger) -> list[BarRow]:
     hb_ft     = p.hb_ft
     span_ft   = p.span_ft
     length_ft = float(getattr(p, "length_ft", span_ft))
-    cover     = getattr(p, "max_earth_cover_ft", 10.0)
 
-    row  = _junc_lookup(hb_ft, span_ft, cover, log)
-    t    = row["t"]
+    row       = _get_struct_params(p, log)
+    t         = row["t"]
+    is_custom = row.get("_custom", False)
     S_in = span_ft   * 12
     L_in = length_ft * 12
 
     outer_S  = S_in + 2 * t   # outer span dimension
     outer_L  = L_in + 2 * t   # outer length dimension
 
-    long_len = L_in - 6.0     # 3" cover each end along LENGTH
+    # JD1 (bottom slab): always L_in − 6" (3" cover each end, fits inside the slab).
+    # JL1/JL2 (top slab): standard = L_in − 6"; custom = outer_L − 24" (set back from outer faces).
+    # Confirmed: Piru Canyon JD1=L-6=120-6=114"=9'-6" ✓; JL1/JL2=outer_L-24=156-24=132"=11'-0" ✓
+    jd1_len  = L_in - 6.0
+    jd1_note = f"L-6={L_in:.0f}-6={jd1_len:.1f}\""
 
-    # Bottom slab EF @12" — qty counted across the LENGTH span
-    qty_bs = 2 * (math.floor(outer_L / _SLAB_LONG_SP_IN) + 1)
+    if is_custom:
+        ts_len  = outer_L - 24.0
+        ts_note = f"outer_L-24={outer_L:.0f}-24={ts_len:.1f}\""
+    else:
+        ts_len  = L_in - 6.0
+        ts_note = f"L-6={L_in:.0f}-6={ts_len:.1f}\""
 
-    # Top slab inner face @6" — qty counted across the SPAN (outer_S)
+    if is_custom:
+        # Non-square custom: JD1 counted along interior length × 2 faces (EF).
+        # Confirmed: Piru Canyon floor(120/12)×2=20 ✓
+        qty_bs = math.floor(L_in / _SLAB_LONG_SP_IN) * 2
+        jd1_qty_note = f"floor(L_in={L_in:.0f}/{_SLAB_LONG_SP_IN})×2={qty_bs}"
+    else:
+        qty_bs = 2 * (math.floor(outer_L / _SLAB_LONG_SP_IN) + 1)
+        jd1_qty_note = f"2×(floor({outer_L:.0f}/{_SLAB_LONG_SP_IN})+1)={qty_bs}"
+
+    # Top slab inner face @9" — qty counted across the SPAN (outer_S)
     qty_ts_inner = math.floor(outer_S / _TS_INNER_SP_IN)
 
-    # Top slab outer face @6" — qty counted across clear SPAN (S_in)
+    # Top slab outer face @12" — qty counted across clear SPAN (S_in)
     qty_ts_outer = math.floor(S_in / _TS_OUTER_SP_IN)
 
     log.step(
-        f"Slab longs: L={L_in:.0f}\" S={S_in:.0f}\" t={t}\"  long_len=L-6={long_len:.1f}\"",
+        f"Slab longs: L={L_in:.0f}\" S={S_in:.0f}\" t={t}\"  "
+        f"JD1 len={jd1_note}  JL1/JL2 len={ts_note}",
         source="JunctionRules",
     )
     log.step(
-        f"JD1 EF@{_SLAB_LONG_SP_IN}\": 2×(floor({outer_L:.0f}/{_SLAB_LONG_SP_IN})+1)={qty_bs}",
+        f"JD1 EF@{_SLAB_LONG_SP_IN}\": {jd1_qty_note}",
         source="JunctionRules",
     )
     log.step(
@@ -500,27 +593,27 @@ def rule_junc_slab_longs(p: Params, log: ReasoningLogger) -> list[BarRow]:
         f"JL2 outer@{_TS_OUTER_SP_IN}\": floor({S_in:.0f}/{_TS_OUTER_SP_IN})={qty_ts_outer}",
         source="JunctionRules",
     )
-    log.result("JD1", f"#4 × {qty_bs} @ {fmt_inches(long_len)}", source="JunctionRules")
-    log.result("JL1", f"#4 × {qty_ts_inner} @ {fmt_inches(long_len)}", source="JunctionRules")
-    log.result("JL2", f"#4 × {qty_ts_outer} @ {fmt_inches(long_len)}", source="JunctionRules")
+    log.result("JD1", f"#4 × {qty_bs} @ {fmt_inches(jd1_len)}", source="JunctionRules")
+    log.result("JL1", f"#4 × {qty_ts_inner} @ {fmt_inches(ts_len)}", source="JunctionRules")
+    log.result("JL2", f"#4 × {qty_ts_outer} @ {fmt_inches(ts_len)}", source="JunctionRules")
 
     return [
         BarRow(
-            mark="JD1", size="#4", qty=qty_bs, length_in=long_len,
+            mark="JD1", size="#4", qty=qty_bs, length_in=jd1_len,
             shape="Str",
             notes=f"Bottom slab long. bars EF @{_SLAB_LONG_SP_IN}\" oc",
             source_rule="rule_junc_slab_longs",
         ),
         BarRow(
-            mark="JL1", size="#4", qty=qty_ts_inner, length_in=long_len,
+            mark="JL1", size="#4", qty=qty_ts_inner, length_in=ts_len,
             shape="Str",
-            notes=f"Top slab inner-face long. @{_TS_INNER_SP_IN}\" oc",
+            notes="Top slab inner long. @9\" oc",
             source_rule="rule_junc_slab_longs",
         ),
         BarRow(
-            mark="JL2", size="#4", qty=qty_ts_outer, length_in=long_len,
+            mark="JL2", size="#4", qty=qty_ts_outer, length_in=ts_len,
             shape="Str",
-            notes=f"Top slab outer-face long. @{_TS_OUTER_SP_IN}\" oc",
+            notes="Top slab outer long. @12\" oc",
             source_rule="rule_junc_slab_longs",
         ),
     ]
@@ -536,41 +629,51 @@ def rule_junc_wall_horiz(p: Params, log: ReasoningLogger) -> list[BarRow]:
     and along the SPAN on the length-facing walls.  Listed as one row
     using the longer bar (L − 6") per Dane's gold (May-2026).
 
-    Quantity formula (Dane gold May-2026, rectangular 5'×6' box, Hb=5'-6"):
-      qty = floor((L+2t)/_WALL_HORIZ_SP_IN)+1 × 2 walls  (span walls, bars run along L)
-          + floor((S+2t)/_WALL_HORIZ_SP_IN)+1 × 2 walls  (length walls, bars run along S)
-      = (7+1)×2 + (6+1)×2 = 16+14 = 30 ✓
+    Quantity formula — height-based double curtain (Dane gold 3rd 2026):
+      H_total = ts + Hb_in + bs
+      rows    = floor(H_total / 12) + 2
+      qty     = rows × 4 walls × 2 faces
 
-    NOTE: For the rectangular case, bars on length-facing walls are slightly
-    shorter (S − 6") but are combined into a single row at L − 6" as
-    Dane listed them.  This is conservative (uses the longer bar for all).
+    Confirmed: Span=7'/L=8'/Hb=7'/ts=bs=8":
+      H_total=100", rows=floor(100/12)+2=10, qty=10×4×2=80 ✓
     """
     hb_ft     = p.hb_ft
     span_ft   = p.span_ft
     length_ft = float(getattr(p, "length_ft", span_ft))
-    cover     = getattr(p, "max_earth_cover_ft", 10.0)
 
-    row   = _junc_lookup(hb_ft, span_ft, cover, log)
+    row   = _get_struct_params(p, log)
     t     = row["t"]
+    ts    = row["ts"]
+    bs    = row["bs"]
     S_in  = span_ft   * 12
     L_in  = length_ft * 12
     Hb_in = hb_ft * 12
 
-    long_len   = L_in - 6.0
-    outer_S    = S_in + 2 * t
-    outer_L    = L_in + 2 * t
+    long_len  = L_in - 6.0
+    is_custom = row.get("_custom", False)
 
-    # Bars extend into top and bottom slabs; count using outer plan dimension of
-    # the adjacent wall pair.
-    qty_span_walls   = (math.floor(outer_L / _WALL_HORIZ_SP_IN) + 1) * 2
-    qty_length_walls = (math.floor(outer_S / _WALL_HORIZ_SP_IN) + 1) * 2
-    qty_total        = qty_span_walls + qty_length_walls
+    if is_custom:
+        # Custom mode — count rows based on clear interior height (Hb) only.
+        # Single face per wall (confirmed from Piru Canyon gold: floor(66/12)+2=7 rows × 4 walls = 28).
+        H_count      = Hb_in
+        rows_per_wall = math.floor(H_count / _WALL_HORIZ_SP_IN) + 2
+        qty_total    = rows_per_wall * 4   # 4 walls × 1 face (single curtain — custom/thick-wall)
+        curtain_desc = "1-face"
+        h_desc       = f"Hb={Hb_in:.0f}\""
+    else:
+        # Standard (D91B) — double curtain, full exterior height
+        # Confirmed Dane gold 3rd 2026: Span=7'/L=8'/Hb=7'/ts=bs=8" → H=100, rows=10, qty=80 ✓
+        H_count      = ts + Hb_in + bs
+        rows_per_wall = math.floor(H_count / _WALL_HORIZ_SP_IN) + 2
+        qty_total    = rows_per_wall * 4 * 2   # 4 walls × 2 faces (double curtain)
+        curtain_desc = "2-face dbl-curtain"
+        h_desc       = f"ts+Hb+bs={ts}+{Hb_in:.0f}+{bs}={H_count:.0f}\""
 
     log.step(
-        f"JC1 wall horiz @{_WALL_HORIZ_SP_IN}\": "
-        f"span walls=(floor({outer_L:.0f}/{_WALL_HORIZ_SP_IN})+1)×2={qty_span_walls}  "
-        f"length walls=(floor({outer_S:.0f}/{_WALL_HORIZ_SP_IN})+1)×2={qty_length_walls}  "
-        f"total={qty_total}  len=L-6={fmt_inches(long_len)}",
+        f"JC1 wall horiz @{_WALL_HORIZ_SP_IN}\" {curtain_desc}: "
+        f"H={h_desc}  "
+        f"rows=floor({H_count:.0f}/{_WALL_HORIZ_SP_IN})+2={rows_per_wall}  "
+        f"qty={rows_per_wall}×4walls{'×2faces' if not is_custom else ''}={qty_total}  len=L-6={fmt_inches(long_len)}",
         source="JunctionRules",
     )
     log.result("JC1", f"#4 × {qty_total} @ {fmt_inches(long_len)}", source="JunctionRules")
@@ -578,7 +681,7 @@ def rule_junc_wall_horiz(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="JC1", size="#4", qty=qty_total, length_in=long_len,
         shape="Str",
-        notes=f"Wall horiz. bars @{_WALL_HORIZ_SP_IN}\" oc EF",
+        notes=f"Interior long. bars @{_WALL_HORIZ_SP_IN}\" oc EF",
         source_rule="rule_junc_wall_horiz",
     )]
 
@@ -603,9 +706,13 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
       Stock = π × OD + 3'-0" lap
       Generated only when side_pipe_dia_in != "None".
 
-    JME — Extra bars adjacent to manhole at top slab (#6 straight):
-      Qty = 4 (from D91A plan)
-      Length = L_in − 6"
+    JME — Extra 'a' bars adjacent to manhole (same size as structure 'a' bars):
+      Per D91A Note 12: add bars = half the interrupted reinforcement, 1 each side.
+      MH clear dia = _MH_OD_IN − 6" = 36"
+      Interrupted per side = floor(MH_clear / a_sp / 2)
+      Qty = interrupted × 4 sides (left/right/front/back of circular opening)
+      Length = outer_S − 6"  (they span the full outer span like A-bars)
+      Confirmed: Dane gold (a_sp=5"): floor(36/5/2)×4=3×4=12 #4 @ 7'-10" ✓
       Generated only when has_manhole = "yes".
 
     When has_manhole="no" and side_pipe_dia_in="None": returns [] (no hoops).
@@ -613,16 +720,61 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
     hb_ft      = p.hb_ft
     span_ft    = p.span_ft
     length_ft  = float(getattr(p, "length_ft", span_ft))
-    cover      = getattr(p, "max_earth_cover_ft", 10.0)
     has_mh     = str(getattr(p, "has_manhole",      "yes")).lower() == "yes"
     side_pipe  = str(getattr(p, "side_pipe_dia_in", "None")).strip()
     has_side   = side_pipe.lower() != "none" and side_pipe != "0"
 
-    _junc_lookup(hb_ft, span_ft, cover, log)
-    L_in     = length_ft * 12
-    long_len = L_in - 6.0
+    row       = _get_struct_params(p, log)
+    t         = row["t"]
+    a_s       = row["a_s"]
+    a_sp      = row["a_sp"]
+    is_custom = row.get("_custom", False)
+    S_in      = span_ft   * 12
+    L_in      = length_ft * 12
+    outer_S   = S_in + 2 * t
+    long_len  = L_in - 6.0
+
+    # Pipe-opening hoop clearance:
+    #   Standard: OD = D_pipe + 6"  (3" each side — D91B detail)
+    #   Custom:   OD = D_pipe + 2×T (wall thickness each side — for thick-wall structures)
+    pipe_clr = 2 * t if is_custom else _PIPE_HOO_CLEAR_IN
 
     rows: list[BarRow] = []
+
+    # ── D1 and D2 main pipe opening hoops — always generated ─────────────────
+    d1_in = float(p.d1_in)
+    d2_in = float(p.d2_in)
+    if d1_in == d2_in:
+        od    = d1_in + pipe_clr
+        stock = math.pi * od + _MH_LAP_IN
+        log.step(
+            f"JDPH D1=D2={fmt_inches(d1_in)}: OD={fmt_inches(od)} (clr={pipe_clr}\")  "
+            f"stock=π×{od:.0f}+{_MH_LAP_IN:.0f}={stock:.1f}\" = {fmt_inches(stock)}",
+            source="JunctionRules",
+        )
+        log.result("JDPH", f"#6 × 2 @ {fmt_inches(stock)} (O={fmt_inches(od)})",
+                   source="JunctionRules")
+        rows.append(BarRow(
+            mark="JDPH", size="#6", qty=2, length_in=stock,
+            shape="Rng",
+            notes=f"D1 & D2 opening hoops (O={fmt_inches(od)})",
+            source_rule="rule_junc_hoops",
+        ))
+    else:
+        for d_in, mark in [(d1_in, "JD1H"), (d2_in, "JD2H")]:
+            od    = d_in + pipe_clr
+            stock = math.pi * od + _MH_LAP_IN
+            log.step(
+                f"{mark} D={fmt_inches(d_in)}: OD={fmt_inches(od)} (clr={pipe_clr}\")  "
+                f"stock=π×{od:.0f}+{_MH_LAP_IN:.0f}={stock:.1f}\"",
+                source="JunctionRules",
+            )
+            rows.append(BarRow(
+                mark=mark, size="#6", qty=2, length_in=stock,
+                shape="Rng",
+                notes=f"Pipe opening hoops (O={fmt_inches(od)})",
+                source_rule="rule_junc_hoops",
+            ))
 
     if has_mh:
         mh_stock = math.pi * _MH_OD_IN + _MH_LAP_IN
@@ -659,21 +811,29 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
         ))
 
     if has_mh:
+        # JME: additional A-bars around manhole opening per D91A Note 12.
+        # Size = a_s (same as structure A-bars).  Length = outer_S − 6" (spans full outer width).
+        # Qty: MH clear dia = _MH_OD_IN − 6 = 36"; interrupted = floor(36/a_sp/2); × 4 sides.
+        mh_clear_dia = _MH_OD_IN - 6.0          # 42 − 6 = 36"
+        jme_per_side = math.floor(mh_clear_dia / a_sp / 2)
+        jme_qty      = jme_per_side * 4
+        jme_len      = outer_S - 6.0             # outer_S − 3" cover each end
         log.step(
-            f"JME extra top-slab bars at manhole: 4 #6 × {fmt_inches(long_len)}",
+            f"JME ({a_s}): MH_clear={mh_clear_dia:.0f}\" / {a_sp} / 2 = {jme_per_side}×4sides={jme_qty}  "
+            f"len=outer_S-6={outer_S:.0f}-6={jme_len:.1f}\"={fmt_inches(jme_len)}",
             source="JunctionRules",
         )
-        log.result("JME", f"#6 × 4 @ {fmt_inches(long_len)}", source="JunctionRules")
+        log.result("JME", f"{a_s} × {jme_qty} @ {fmt_inches(jme_len)}", source="JunctionRules")
         rows.append(BarRow(
-            mark="JME", size="#6", qty=4, length_in=long_len,
+            mark="JME", size=a_s, qty=jme_qty, length_in=jme_len,
             shape="Str",
-            notes="Extra #6 bars flanking manhole in top slab",
+            notes=f"Extra '{a_s}' bars at manhole per Note 12 ({jme_per_side}×4 sides)",
             source_rule="rule_junc_hoops",
         ))
 
     if not has_mh and not has_side:
         log.ok(
-            "No manhole and no side pipe — JMH/JPH/JME omitted. Use Dobies for concrete cover.",
+            "No manhole and no side pipe — JMH/JPH/JME omitted (JDPH always generated).",
             source="JunctionRules",
         )
 
@@ -686,13 +846,30 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 def rule_validate_junction(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """
-    Validate geometry against D91B table limits and log the table row used.
+    Validate geometry and log the structural parameters in use.
+
+    Standard mode: looks up D91B table and warns on out-of-range inputs.
+    Custom mode:   logs user-supplied parameters; D91B bounds checks are
+                   skipped (custom structures are by definition outside the
+                   standard table range).
     """
     cover      = float(getattr(p, "max_earth_cover_ft", 10.0))
     cover_key  = 20 if cover > 10 else 10
     length_ft  = float(getattr(p, "length_ft", p.span_ft))
+    use_custom = str(getattr(p, "use_custom_params", "no")).lower() == "yes"
 
-    row = _junc_lookup(p.hb_ft, p.span_ft, cover, log)
+    row = _get_struct_params(p, log)
+
+    if use_custom:
+        log.ok(
+            f"Custom mode: Span={p.span_ft}' Length={length_ft}' Hb={p.hb_ft}'  "
+            f"ts={row['ts']}\" t={row['t']}\" bs={row['bs']}\"  "
+            "D91B table range checks skipped.",
+            source="JunctionRules",
+        )
+        return []
+
+    # ── Standard mode: D91B bounds checks ────────────────────────────────
     log.ok(
         f"D91B table row: Hb={p.hb_ft}' Span={p.span_ft}' Length={length_ft}' Cover={cover_key}'  "
         f"ts={row['ts']}\" t={row['t']}\" bs={row['bs']}\"",
@@ -741,3 +918,106 @@ def rule_validate_junction(p: Params, log: ReasoningLogger) -> list[BarRow]:
         )
 
     return []
+
+
+# ---------------------------------------------------------------------------
+# Rule: standees — chair bars in slabs (custom mode only)
+# ---------------------------------------------------------------------------
+
+def rule_junc_standees(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """
+    JST — standee (chair) bars supporting slab reinforcement (custom mode only).
+
+    Geometry (confirmed from Piru Canyon gold barlist 10-1-25):
+      top  = 6"     (top horizontal leg)
+      side = 12"    (each vertical leg, ×2)
+      leg  = 18"    (each splayed foot, ×2)
+      Total before deduction = 6 + 12 + 12 + 18 + 18 = 66"
+
+    Chair bar = 4 bends (2 at top corners, 2 where vertical meets splayed foot).
+    Stock = 66" − bend_reduce("shape_4", standee_s)
+
+    Qty = from user input (standee_qty). Piru Canyon gold: 16 #4.
+    """
+    use_custom = str(getattr(p, "use_custom_params", "no")).lower() == "yes"
+    if not use_custom:
+        log.ok("Standard mode — standees omitted (custom mode only).", source="JunctionRules")
+        return []
+
+    qty  = int(getattr(p, "standee_qty", 16))
+    size = str(getattr(p, "standee_s",   "#4"))
+
+    top  = 6.0
+    side = 12.0
+    leg  = 18.0
+    gross  = top + 2 * side + 2 * leg          # 66"
+    deduct = bend_reduce("shape_4", size)
+    stock  = gross - deduct
+
+    log.step(
+        f"JST standees: top={top}\" side={side}\" leg={leg}\"  "
+        f"gross={gross:.0f}\"  deduct(4-bend {size})={deduct:.1f}\"  "
+        f"stock={stock:.1f}\" = {fmt_inches(stock)}  qty={qty}",
+        source="JunctionRules",
+    )
+    log.result("JST", f"{size} × {qty} @ {fmt_inches(stock)}", source="JunctionRules")
+
+    return [BarRow(
+        mark="JST", size=size, qty=qty, length_in=stock,
+        shape="Hook",
+        leg_a_in=top,
+        leg_b_in=side,
+        leg_c_in=leg,
+        notes=f"Standees (chair bars): top={fmt_inches(top)} side={fmt_inches(side)} leg={fmt_inches(leg)}",
+        source_rule="rule_junc_standees",
+    )]
+
+
+# ---------------------------------------------------------------------------
+# Rule: wall spreader bars (custom mode only)
+# ---------------------------------------------------------------------------
+
+def rule_junc_spreaders(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """
+    JSP — wall spreader bars holding wall forms at correct spacing (custom mode only).
+
+    Geometry (confirmed from Piru Canyon gold barlist 10-1-25):
+      shape = U-bar
+      body  = 12"  (horizontal span across wall interior)
+      leg   = 6"   (each tail, ×2)
+      Stock = 12 + 6 + 6 − bend_reduce("shape_2", spreader_s)
+
+    Qty = from user input (spreader_qty). Piru Canyon gold: 26 #4.
+    (Formula alternative: floor(2×(S_in + L_in) / 24) → Piru: floor(600/24)=25, Dane adds 1=26)
+    """
+    use_custom = str(getattr(p, "use_custom_params", "no")).lower() == "yes"
+    if not use_custom:
+        log.ok("Standard mode — wall spreaders omitted (custom mode only).", source="JunctionRules")
+        return []
+
+    qty  = int(getattr(p, "spreader_qty", 26))
+    size = str(getattr(p, "spreader_s",   "#4"))
+
+    body   = 12.0
+    leg    = 6.0
+    gross  = body + 2 * leg                    # 24"
+    deduct = bend_reduce("shape_2", size)
+    stock  = gross - deduct
+
+    log.step(
+        f"JSP spreaders: body={body}\" leg={leg}\"  "
+        f"gross={gross:.0f}\"  deduct(2-bend {size})={deduct:.1f}\"  "
+        f"stock={stock:.1f}\" = {fmt_inches(stock)}  qty={qty}",
+        source="JunctionRules",
+    )
+    log.result("JSP", f"{size} × {qty} @ {fmt_inches(stock)}", source="JunctionRules")
+
+    return [BarRow(
+        mark="JSP", size=size, qty=qty, length_in=stock,
+        shape="U", bend_type="2",
+        leg_a_in=leg,
+        leg_b_in=body,
+        leg_g_in=leg,
+        notes=f"Wall spreaders: body={fmt_inches(body)} legs={fmt_inches(leg)}",
+        source_rule="rule_junc_spreaders",
+    )]
