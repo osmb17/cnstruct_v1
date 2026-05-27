@@ -2701,15 +2701,16 @@ class TestJuncWallHoriz:
         assert bars[0].length_in == pytest.approx(66.0)
 
     def test_qty_rectangular(self, p, log):
-        """qty = height-based dbl-curtain: H=8+66+8=82, rows=floor(82/12)+2=8, 8×4×2=64."""
+        """qty = ×4 curtains (2walls×2faces): H=8+66+8=82, rows=floor(82/12)+2=8, 8×4=32.
+        Dane confirmed May-2026: ×4 = 4 curtains, not ×8 (previous formula was double)."""
         bars = rule_junc_wall_horiz(p, log)
-        assert bars[0].qty == 64
+        assert bars[0].qty == 32
 
     def test_qty_square_plan(self, log):
-        """Square plan (L=S=5'): same height-based formula → H=82, rows=8, qty=8×4×2=64."""
+        """Square plan (L=S=5'): same formula → H=82, rows=8, qty=8×4=32."""
         p = _js_params({"span_ft": "5.0", "length_ft": "5.0"})
         bars = rule_junc_wall_horiz(p, log)
-        assert bars[0].qty == 64
+        assert bars[0].qty == 32
 
 
 class TestJuncHoops:

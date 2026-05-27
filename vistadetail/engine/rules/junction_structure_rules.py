@@ -661,19 +661,20 @@ def rule_junc_wall_horiz(p: Params, log: ReasoningLogger) -> list[BarRow]:
         curtain_desc = "1-face"
         h_desc       = f"Hb={Hb_in:.0f}\""
     else:
-        # Standard (D91B) — double curtain, full exterior height
-        # Confirmed Dane gold 3rd 2026: Span=7'/L=8'/Hb=7'/ts=bs=8" → H=100, rows=10, qty=80 ✓
+        # Standard (D91B) — double curtain, full exterior height.
+        # ×4 = 4 curtains = 2 walls × 2 faces per wall (Dane confirmed May-2026).
+        # Previous formula used ×4×2=×8 which was double — fixed.
         H_count      = ts + Hb_in + bs
         rows_per_wall = math.floor(H_count / _WALL_HORIZ_SP_IN) + 2
-        qty_total    = rows_per_wall * 4 * 2   # 4 walls × 2 faces (double curtain)
-        curtain_desc = "2-face dbl-curtain"
+        qty_total    = rows_per_wall * 4   # 4 curtains (2 walls × 2 faces) — Dane confirmed
+        curtain_desc = "dbl-curtain 4-curtains"
         h_desc       = f"ts+Hb+bs={ts}+{Hb_in:.0f}+{bs}={H_count:.0f}\""
 
     log.step(
         f"JC1 wall horiz @{_WALL_HORIZ_SP_IN}\" {curtain_desc}: "
         f"H={h_desc}  "
         f"rows=floor({H_count:.0f}/{_WALL_HORIZ_SP_IN})+2={rows_per_wall}  "
-        f"qty={rows_per_wall}×4walls{'×2faces' if not is_custom else ''}={qty_total}  len=L-6={fmt_inches(long_len)}",
+        f"qty={rows_per_wall}×4curtains={qty_total}  len=L-6={fmt_inches(long_len)}",
         source="JunctionRules",
     )
     log.result("JC1", f"#4 × {qty_total} @ {fmt_inches(long_len)}", source="JunctionRules")
