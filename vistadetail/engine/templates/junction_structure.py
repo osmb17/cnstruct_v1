@@ -68,7 +68,7 @@ class JunctionStructureTemplate(BaseTemplate):
             InputField("hb_ft", float, label="Height HB (ft)",
                        min=4.0, max=20.0, default=5.5,
                        group="Box Geometry",
-                       hint="Inside height from floor to top slab soffit. D91B range 5'-6\" to 12'. "
+                       hint="Inside height from floor to top slab soffit. D91B standard range 5'-6\" to 12'. "
                             "For tapered structures, enter the minimum height."),
 
             # ── Loading ────────────────────────────────────────────────────────
@@ -158,15 +158,17 @@ class JunctionStructureTemplate(BaseTemplate):
 
         self.rules = [
             "rule_validate_junction",
-            "rule_junc_a_bars",         # JA1/JA2 — slab transverse U-bars
-            "rule_junc_e_bars",         # JE1 — wall exterior vertical bars
-            "rule_junc_b_bars",         # JB1 — wall interior U-bars
-            "rule_junc_slab_longs",     # JD1/JL1/JL2 — longitudinal slab bars
-            "rule_junc_wall_horiz",     # JC1 — horizontal wall bars (double curtain)
-            "rule_junc_hoops",          # JMH/JPH/JME/JDPH — hoops + extra bars
-            "rule_junc_add_bars",       # JX1 — additional bars at pipe openings
-            "rule_junc_standees",       # JST — standees (custom mode only)
-            "rule_junc_spreaders",      # JSP — wall spreaders (custom mode only)
+            "rule_junc_a_bars",            # JA1/JA2 — slab transverse U-bars
+            "rule_junc_e_bars",            # JE1 — wall exterior vertical bars
+            "rule_junc_b_bars",            # JB1 — wall interior U-bars
+            "rule_junc_slab_longs",        # JD1/JL1/JL2 — longitudinal slab bars
+            "rule_junc_wall_horiz",        # JC1 — horizontal wall bars (double curtain)
+            "rule_junc_hoops",             # JMH/JPH/JME/JDPH — hoops + extra bars
+            "rule_junc_add_bars",          # JX1 — additional bars at side pipe openings
+            "rule_junc_main_pipe_bars",    # JD1B/JD2B — bars above+below D1/D2 if D>12"
+            "rule_junc_right_angle_bars",  # JD1R/JD2R — right-angle bars if D≥5'-0"
+            "rule_junc_standees",          # JST — standees (custom mode only)
+            "rule_junc_spreaders",         # JSP — wall spreaders (custom mode only)
         ]
 
     def evaluate_triggers(self, params: Params) -> list[str]:

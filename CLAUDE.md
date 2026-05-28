@@ -9,7 +9,7 @@
 
 - **Live app**: Streamlit Community Cloud. After every push to `main`, reboot the app from the Streamlit dashboard.
 - **Rebar expert / reviewer**: Dane Rios (emails shared in conversation threads). His feedback takes priority over any formula assumptions.
-- **Test suite**: `python3 -m pytest vistadetail/tests/test_engine.py -x -q` — must stay at 415 passed before any commit.
+- **Test suite**: `python3 -m pytest vistadetail/tests/test_engine.py -x -q` — must stay at 462 passed before any commit.
 
 ---
 

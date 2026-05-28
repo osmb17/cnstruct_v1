@@ -1022,3 +1022,175 @@ def rule_junc_spreaders(p: Params, log: ReasoningLogger) -> list[BarRow]:
         notes=f"Wall spreaders: body={fmt_inches(body)} legs={fmt_inches(leg)}",
         source_rule="rule_junc_spreaders",
     )]
+
+
+# ---------------------------------------------------------------------------
+# Rule: additional bars above AND below main pipe openings (JD1B / JD2B)
+# ---------------------------------------------------------------------------
+
+def rule_junc_main_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """
+    Additional bars above AND below the D1/D2 main pipe openings.
+
+    Per Dane Rios (2026-05): "We go above and below the D1 if it's more than
+    a foot."  When D1 or D2 > 12" (1'-0"), extra bars are required both above
+    the opening AND below it, using the same Note 12 half-interrupted logic as
+    side-pipe bars (JX1).
+
+    Formula (Note 12):
+      interrupted  = floor(D_in / a_sp) + 1
+      add_per_loc  = ceil(interrupted / 2)
+      qty          = add_per_loc × 2 locations  (above + below)
+
+    Length: D1/D2 pipes are in the span-direction walls, so the extra bars run
+    along the LENGTH face of those walls.
+      bar_len = L_in + 2×t − 6"
+
+    Bar size = a_s (same as structure reinforcement).
+
+    ASSUMPTION: bar direction (L + 2t − 6") assumed from wall orientation.
+    Verify with D91A detail or Dane before production use.
+    """
+    d1_in     = float(p.d1_in)
+    d2_in     = float(p.d2_in)
+
+    row   = _get_struct_params(p, log)
+    t     = row["t"]
+    a_s   = row["a_s"]
+    a_sp  = row["a_sp"]
+
+    span_ft   = p.span_ft
+    length_ft = float(getattr(p, "length_ft", span_ft))
+    L_in      = length_ft * 12
+
+    # Bars run along the length wall (D1/D2 openings are in the span wall)
+    bar_len = L_in + 2 * t - 6.0
+
+    rows: list[BarRow] = []
+
+    for d_in, label, mark in [
+        (d1_in, "D1", "JD1B"),
+        (d2_in, "D2", "JD2B"),
+    ]:
+        if d_in <= 12.0:
+            log.ok(
+                f"{mark}: {label}={fmt_inches(d_in)} ≤ 12\" — above/below bars not required.",
+                source="JunctionRules",
+            )
+            continue
+
+        interrupted = math.floor(d_in / a_sp) + 1
+        add_per_loc = math.ceil(interrupted / 2)
+        qty         = add_per_loc * 2   # above + below
+
+        log.step(
+            f"{mark} above+below {label}={fmt_inches(d_in)}: "
+            f"floor({d_in:.0f}/{a_sp})+1={interrupted} interrupted  "
+            f"ceil({interrupted}/2)={add_per_loc}/loc × 2 = {qty}  "
+            f"len=L+2t-6={L_in:.0f}+{2*t}-6={bar_len:.1f}\"  ASSUMPTION",
+            source="JunctionRules",
+        )
+        log.result(
+            mark,
+            f"{a_s} × {qty} @ {fmt_inches(bar_len)} (above+below {label})",
+            source="JunctionRules",
+        )
+
+        rows.append(BarRow(
+            mark=mark, size=a_s, qty=qty, length_in=bar_len,
+            shape="Str",
+            notes=(
+                f"Extra '{a_s}' bars above+below {label} opening "
+                f"(Note 12, D>{fmt_inches(12.0)}) — ASSUMPTION: verify direction"
+            ),
+            review_flag=True,
+            source_rule="rule_junc_main_pipe_bars",
+        ))
+
+    if not rows:
+        log.ok(
+            "JD1B/JD2B: both D1 and D2 ≤ 12\" — above/below bars not required.",
+            source="JunctionRules",
+        )
+
+    return rows
+
+
+# ---------------------------------------------------------------------------
+# Rule: right-angle corner bars at large pipe openings (JD1R / JD2R)
+# ---------------------------------------------------------------------------
+
+def rule_junc_right_angle_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """
+    Right-angle (L-shaped) corner bars at D1/D2 pipe openings when D ≥ 5'-0" (60").
+
+    Per Dane Rios (2026-05): "if d1 or d2 is 5 foot, we gotta put right angles."
+
+    When D1 or D2 ≥ 60":
+      - 4 right-angle bars per opening (one at each corner of the opening)
+      - Shape = L-bar
+      - Bar size = a_s
+      - leg_a = t  (extends along wall face = wall thickness)
+      - leg_b = max(D_in / 4, 12.0)  (extends into slab or along wall — assumed)
+      - stock = leg_a + leg_b  (no bend deduction applied — ASSUMPTION)
+
+    ASSUMPTION: All dimensions are assumed.  Verify exact geometry with D91A
+    detail or Dane before production use.
+    """
+    d1_in = float(p.d1_in)
+    d2_in = float(p.d2_in)
+
+    row  = _get_struct_params(p, log)
+    t    = row["t"]
+    a_s  = row["a_s"]
+
+    rows: list[BarRow] = []
+
+    for d_in, label, mark in [
+        (d1_in, "D1", "JD1R"),
+        (d2_in, "D2", "JD2R"),
+    ]:
+        if d_in < 60.0:
+            log.ok(
+                f"{mark}: {label}={fmt_inches(d_in)} < 5'-0\" — right-angle bars not required.",
+                source="JunctionRules",
+            )
+            continue
+
+        leg_a   = float(t)                    # along wall face = wall thickness
+        leg_b   = max(d_in / 4.0, 12.0)      # into slab / along wall — assumed
+        bar_len = leg_a + leg_b               # L-bar stock (no deduction — ASSUMPTION)
+        qty     = 4                           # 4 corners per opening
+
+        log.step(
+            f"{mark} right-angle bars at {label}={fmt_inches(d_in)}: "
+            f"leg_a=t={leg_a}\"  leg_b=max(D/4,12)={leg_b:.1f}\"  "
+            f"stock={bar_len:.1f}\"  qty={qty} corners  ASSUMPTION",
+            source="JunctionRules",
+        )
+        log.result(
+            mark,
+            f"{a_s} × {qty} @ {fmt_inches(bar_len)} L-bar (ASSUMPTION)",
+            source="JunctionRules",
+        )
+
+        rows.append(BarRow(
+            mark=mark, size=a_s, qty=qty, length_in=bar_len,
+            shape="L",
+            leg_a_in=leg_a,
+            leg_b_in=leg_b,
+            notes=(
+                f"Right-angle bars at {label} opening (D≥5'-0\") — "
+                "ASSUMPTION: verify geometry with Dane/D91A"
+            ),
+            review_flag=True,
+            source_rule="rule_junc_right_angle_bars",
+        ))
+
+    if not rows:
+        log.ok(
+            "JD1R/JD2R: D1 and D2 both < 5'-0\" — right-angle bars not required.",
+            source="JunctionRules",
+        )
+
+    return rows

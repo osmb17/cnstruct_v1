@@ -164,6 +164,8 @@ from vistadetail.engine.rules.junction_structure_rules import (
     rule_junc_standees,
     rule_junc_spreaders,
     rule_validate_junction,
+    rule_junc_main_pipe_bars,
+    rule_junc_right_angle_bars,
 )
 from vistadetail.engine.rules.sound_wall_rules import (
     rule_sw_wall_verticals,
@@ -383,6 +385,8 @@ RULE_REGISTRY: dict = {
     "rule_junc_standees":            rule_junc_standees,
     "rule_junc_spreaders":           rule_junc_spreaders,
     "rule_validate_junction":        rule_validate_junction,
+    "rule_junc_main_pipe_bars":      rule_junc_main_pipe_bars,
+    "rule_junc_right_angle_bars":    rule_junc_right_angle_bars,
     # Sound Wall
     "rule_sw_wall_verticals":        rule_sw_wall_verticals,
     "rule_sw_wall_horizontals":      rule_sw_wall_horizontals,

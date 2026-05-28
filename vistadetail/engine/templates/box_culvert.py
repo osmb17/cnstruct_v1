@@ -67,7 +67,8 @@ class BoxCulvertTemplate(BaseTemplate):
             "rule_bc_i_bars",
             "rule_bc_roof_long_bars",
             "rule_bc_well_spreaders",
-            "rule_bc_haunch_bars",
+            # rule_bc_haunch_bars removed 2026-05 — Dane confirmed A-bars (A1/A2)
+            # are the corner hairpins; haunch bar rows were duplicates / wrong
             "rule_bc_notch_bars",
             "rule_bc_validate",
         ]

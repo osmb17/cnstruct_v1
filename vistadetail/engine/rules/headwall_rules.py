@@ -516,8 +516,12 @@ def rule_hw_c_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     if no_pipe:
         qty   = math.ceil(L / c_spc) + 1   # ceil so non-integer spacings get full coverage
-        B_leg = float(T) + 3.0   # B = T + 3" — Dane confirmed D89A H=6'-11" (May-2026)
-        C_leg = 15.0              # C = 1'-3" always — Dane confirmed D89A H=6'-11" (May-2026)
+        B_leg = float(T) + 3.0   # B = T + 3" — inner leg
+        C_leg = 15.0              # C = 1'-3" always — confirmed T=10 and T=12 gold barlists (May-2026)
+        # Dane 2026-05 explains the derivation via two paths that both resolve to 15":
+        #   T=10 walls (H ≤ 5'-11"): 18" base − 3" = 15"
+        #   T=12 walls (H 6'-2" to 6'-11"): 16" sub-base + 1" − 2" = 15"
+        # Result is identical for both wall thicknesses — keep as fixed 15".
         stock = body + B_leg + C_leg - deduct
         log.step(
             f"{tbl} H={H:.0f}\" → c_size={c_size}  T={T}\"  @{c_spc}\" oc  "
@@ -529,8 +533,8 @@ def rule_hw_c_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     else:
         cnts  = _count_lookup(D_in, int(H))
         qty   = cnts["c_bar"]
-        B_leg = float(T) + 3.0   # B = T+3" (inner face cover) — Dane confirmed
-        C_leg = 15.0              # C = 1'-3" always when R=9" — Dane confirmed 2026
+        B_leg = float(T) + 3.0   # B = T+3" — inner leg
+        C_leg = 15.0              # C = 1'-3" always — confirmed T=10 and T=12 gold barlists (May-2026)
         stock = body + B_leg + C_leg - deduct
         log.step(
             f"{tbl} H={H:.0f}\" → c_size={c_size}  T={T}\"  @{c_spc}\" oc  "
