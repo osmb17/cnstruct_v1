@@ -4,6 +4,9 @@ Caltrans D72 CIP Drainage Inlet Type G4.
 Concrete curb type -- #5 all around. Standard W = 2'-11¾".
 Can accommodate pipe penetration (2'-11¾" min or 15° max diameter).
 """
+
+# Rules: vistadetail/engine/rules/g_type_inlet_rules.py
+
 from __future__ import annotations
 from vistadetail.engine.schema import InputField
 from vistadetail.engine.templates.base import BaseTemplate

@@ -4,6 +4,9 @@ Caltrans D72 CIP Drainage Inlet Type G1.
 Simple box inlet -- no curb extension, #4 all around.
 Standard width W = 2'-11¾" (fixed). Variable L1 and H.
 """
+
+# Rules: vistadetail/engine/rules/g_type_inlet_rules.py
+
 from __future__ import annotations
 from vistadetail.engine.schema import InputField
 from vistadetail.engine.templates.base import BaseTemplate

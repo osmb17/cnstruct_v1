@@ -4,6 +4,9 @@ Caltrans D72 CIP Drainage Inlet Type G3.
 Extended wall variant -- #4 all around + 2ft wall extension bars.
 Variable gutter flowline depression. Standard W = 2'-11¾".
 """
+
+# Rules: vistadetail/engine/rules/g_type_inlet_rules.py
+
 from __future__ import annotations
 from vistadetail.engine.schema import InputField
 from vistadetail.engine.templates.base import BaseTemplate

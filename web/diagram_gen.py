@@ -108,8 +108,9 @@ def _rect(ax, x, y, w, h, fc=_CONCRETE, ec=_OUTLINE, lw=1.5, zorder=2, hatch=Non
     ax.add_patch(mpatches.Rectangle((x, y), w, h, **kw))
 
 
-def _dim_h(ax, x1, x2, y, label, gap=0.22, fontsize=9, ext_len=0.12):
-    """Horizontal dimension with extension lines and double-headed arrow."""
+def _dim_h(ax, x1, x2, y, label, gap=0.22, fontsize=9, ext_len=0.12, below=False):
+    """Horizontal dimension with extension lines and double-headed arrow.
+    below=True places the label below the arrow line instead of above."""
     label = _aug_label(label)
     # Extension lines
     ax.plot([x1, x1], [y - ext_len, y + ext_len], color=_DIM, lw=0.5, zorder=6)
@@ -119,9 +120,14 @@ def _dim_h(ax, x1, x2, y, label, gap=0.22, fontsize=9, ext_len=0.12):
                 arrowprops=dict(arrowstyle="<->", color=_DIM, lw=1.0,
                                 mutation_scale=10, shrinkA=0, shrinkB=0))
     mid = (x1 + x2) / 2
-    ax.text(mid, y + gap, label, ha="center", va="bottom", fontsize=fontsize,
-            color=_LABEL, fontweight="bold",
-            bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.92))
+    if below:
+        ax.text(mid, y - gap, label, ha="center", va="top", fontsize=fontsize,
+                color=_LABEL, fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.92))
+    else:
+        ax.text(mid, y + gap, label, ha="center", va="bottom", fontsize=fontsize,
+                color=_LABEL, fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.92))
 
 
 def _dim_v(ax, y1, y2, x, label, gap=0.22, fontsize=9, ext_len=0.12):
@@ -772,15 +778,22 @@ def _diag_headwall() -> bytes:
     ax.plot([wx, wx + T*s], [ty + H*s, ty + H*s],
             color=_OUTLINE, lw=0.9, ls="--", zorder=5)
 
-    # Bar dots both faces — full H1 height
+    # Bar dots both faces — stop before the top level (TW bars handled separately below)
     for i in range(n_lw + 1):
         yy = ty + i * s
-        if yy > ty + H1*s: break
+        if yy >= ty + H1*s: break
         ax.plot(wx + cov*s,         yy, "o", color=_REBAR, ms=4, zorder=5)
         ax.plot(wx + T*s - cov*s,   yy, "o", color=_REBAR, ms=4, zorder=5)
 
-    # TW top center dot at H1
-    ax.plot(wx + T*s / 2, ty + H1*s - cov*s, "o", color=_REBAR, ms=6, zorder=5)
+    # TW bars at top — 1 dot on left (front) face, bundled pair on right (back) face
+    _tw_y = ty + H1*s - cov*s          # 2" from top
+    _bk_x = wx + T*s - cov*s          # back/right face
+    _br   = max(0.09, T*s * 0.32)     # bundle circle radius
+    ax.plot(wx + cov*s, _tw_y, "o", color=_REBAR, ms=4, zorder=7)   # left face — 1 bar
+    ax.add_patch(mpatches.Circle((_bk_x, _tw_y), _br,
+                 fill=False, ec=_REBAR, lw=0.9, zorder=6))
+    ax.plot(_bk_x, _tw_y + _br * 0.48, "o", color=_REBAR, ms=3, zorder=7)
+    ax.plot(_bk_x, _tw_y - _br * 0.48, "o", color=_REBAR, ms=3, zorder=7)
 
     # TF dots across footing
     n_tf = math.floor(W) + 1
@@ -807,11 +820,12 @@ def _diag_headwall() -> bytes:
     # Section dimensions — H (design) on left, H1 on right
     _ext_dim_v(ax, ty, ty + H*s,  wx,          wx - 0.55, "H")
     _ext_dim_v(ax, ty, ty + H1*s, tx + W*s,    tx + W*s + 0.55, "H1")
-    _dim_v(ax, ty - F*s, ty, tx - 0.1, f"F={fmt_inches(F_in)}", gap=0.22, fontsize=7)
-    # C and B dimension lines at same level, W below them (matches Caltrans D89A layout)
-    _dim_h(ax, tx, wx,        ty - F*s - 0.20, f"C={fmt_inches(C_in)}", gap=0.12, fontsize=7)
-    _dim_h(ax, wx, tx + W*s,  ty - F*s - 0.20, f"B={fmt_inches(B_in)}", gap=0.12, fontsize=7)
-    _ext_dim_h(ax, tx, tx + W*s, ty - F*s, ty - F*s - 0.55, "W", fontsize=8)
+    _ext_dim_v(ax, ty - F*s, ty, tx, tx - 0.80, f"F={fmt_inches(F_in)}", fontsize=7)
+    # C and B: arrows right under footing bottom, labels below the arrows
+    _dim_h(ax, tx, wx,       ty - F*s - 0.14, "C", gap=0.16, fontsize=7, below=True)
+    _dim_h(ax, wx, tx + W*s, ty - F*s - 0.14, "B", gap=0.16, fontsize=7, below=True)
+    # W: completely below everything, label below its own arrow
+    _dim_h(ax, tx, tx + W*s, ty - F*s - 0.70, "W", gap=0.18, fontsize=8, below=True)
     ax.annotate(f"T={T_in:.0f}\"", xy=(wx + T*s/2, ty + H1*s*0.35),
                 xytext=(wx + T*s + 0.75, ty + H1*s*0.5),
                 fontsize=7.5, color=_LABEL, fontweight="bold",
@@ -824,7 +838,7 @@ def _diag_headwall() -> bytes:
 
     # ── Bounds ───────────────────────────────────────────────────────────
     ax.set_xlim(ex - 1.6, tx + W*s + 1.7)
-    ax.set_ylim(ty - F*s - 1.00, ty + H1*s + 1.0)
+    ax.set_ylim(ty - F*s - 1.50, ty + H1*s + 1.0)
     _title(ax, "STRAIGHT HEADWALL  (D89A)")
 
     return _to_png(fig)

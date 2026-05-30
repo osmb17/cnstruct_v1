@@ -14,6 +14,9 @@ Formulas (ACI 318-19 / ACI 360R-10):
   qty        = floor(perpendicular_dim_in / 12.0 (spacing))
 """
 
+# Rules: vistadetail/engine/rules/equipment_pad_rules.py
+
+
 from __future__ import annotations
 
 from vistadetail.engine.schema import InputField, Params

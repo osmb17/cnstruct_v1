@@ -208,12 +208,6 @@ _REF_MAP: dict[str, str] = {
     "rule_dbc_h_bars":          "Caltrans D81 — h-bars (horizontal longitudinal)",
     "rule_dbc_i_bars":          "Caltrans D81 — i-bars (longitudinal, roof)",
     # ── Box Culvert (D80) ────────────────────────────────────────────────
-    "rule_top_slab_top":        "Caltrans D80 — top slab top mat",
-    "rule_top_slab_bottom":     "Caltrans D80 — top slab bottom mat",
-    "rule_wall_vertical":       "Caltrans D80 — wall vertical bars",
-    "rule_bottom_slab_top":     "Caltrans D80 — bottom slab top mat",
-    "rule_bottom_slab_bottom":  "Caltrans D80 — bottom slab bottom mat",
-    "rule_haunch_bars":         "Caltrans D80 — haunch corner bars",
     "rule_bc_a_bars":           "Caltrans D80 — a-bars (C-bars, invert/roof)",
     "rule_bc_b_bars":           "Caltrans D80 — b-bars (wall L-bars)",
     "rule_bc_e_bars":           "Caltrans D80 — e-bars (vertical wall)",
@@ -383,7 +377,6 @@ _REF_MAP: dict[str, str] = {
     "rule_g2_ab_bars":              "Caltrans D73A — G2 inlet A/B bars",
     "rule_g2_right_angle":          "Caltrans D73A — G2 inlet right-angle bars",
     "rule_g2_hoops":                "Caltrans D73A — G2 inlet hoops (S6)",
-    "rule_validate_g2":             "Caltrans D73A — G2 inlet validation",
     # ── G2 Expanded Inlet ────────────────────────────────────────────────────
     "rule_g2exp_geometry":          "Caltrans D73A — G2 expanded inlet geometry",
     "rule_g2exp_verticals":         "Caltrans D73A — G2 expanded inlet vertical bars",
@@ -400,14 +393,15 @@ _REF_MAP: dict[str, str] = {
     # ── L Headwall ───────────────────────────────────────────────────────────
     "rule_lhw_long_invert":         "Caltrans D89B — L headwall longitudinal footing bar",
     # ── Junction Structure ────────────────────────────────────────────────────
-    "rule_junction_long_wall_horiz":  "Caltrans D91 — long wall horizontal bars EF",
-    "rule_junction_long_wall_vert":   "Caltrans D91 — long wall vertical bars EF",
-    "rule_junction_short_wall_horiz": "Caltrans D91 — short wall horizontal bars EF",
-    "rule_junction_short_wall_vert":  "Caltrans D91 — short wall vertical bars EF",
-    "rule_junction_floor_long":       "Caltrans D91 — floor longitudinal bars",
-    "rule_junction_floor_short":      "Caltrans D91 — floor transverse bars",
     "rule_validate_junction":         "Caltrans D91 — junction structure validation",
 }
+
+# Catch stale _REF_MAP keys at import time so they can't silently reappear.
+_stale = [k for k in _REF_MAP if k not in RULE_REGISTRY and not k.startswith("rule_validate")]
+if _stale:
+    raise RuntimeError(
+        f"_REF_MAP contains keys missing from RULE_REGISTRY — remove them: {_stale}"
+    )
 
 
 def _apply_numeric_marks(bars: list[BarRow]) -> None:

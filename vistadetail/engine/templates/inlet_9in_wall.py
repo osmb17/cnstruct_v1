@@ -15,6 +15,9 @@ If a non-standard Y interior is needed use the G2 Expanded Inlet template instea
 Bar sizes and spacings per Vista Steel G2 Inlet spreadsheet (D73A).
 """
 
+# Rules: vistadetail/engine/rules/inlet_wall_rules.py
+
+
 from __future__ import annotations
 
 from vistadetail.engine.schema import InputField, Params

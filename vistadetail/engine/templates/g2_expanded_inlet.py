@@ -8,6 +8,9 @@ Bar sizes/spacings per Vista Steel spreadsheet
 ("expanded G2 inlet 9in walls.xlsx").
 """
 
+# Rules: vistadetail/engine/rules/inlet_wall_rules.py
+
+
 from __future__ import annotations
 
 from vistadetail.engine.schema import InputField, Params

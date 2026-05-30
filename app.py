@@ -32,6 +32,7 @@ def _api_key_available() -> bool:
     return bool(os.environ.get("ANTHROPIC_API_KEY"))
 from web import diagram_gen
 from web import history as hist
+from vistadetail.engine.schema import fmt_ft
 from vistadetail.engine.calculator import barlist_to_rows, barlist_total_weight_lb, generate_barlist
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.templates import TEMPLATE_NAMES, TEMPLATE_REGISTRY
@@ -454,28 +455,6 @@ def _parse_ft_in(s: str) -> float | None:
     return None
 
 
-def _format_ft_in(ft_val: float) -> str:
-    """Format decimal feet to  ft'-in\"  with 1/8-inch precision."""
-    if ft_val < 0:
-        return f"-{_format_ft_in(-ft_val)}"
-    total_in = ft_val * 12.0
-    feet = int(total_in // 12)
-    eighths = round((total_in - feet * 12) * 8)
-    if eighths >= 96:          # rolled over 12"
-        feet += 1
-        eighths = 0
-    whole_in = eighths // 8
-    frac = eighths % 8
-    if frac == 0:
-        return f"{feet}'-{whole_in}\""
-    num, den = frac, 8
-    while num % 2 == 0:
-        num //= 2
-        den //= 2
-    if whole_in:
-        return f"{feet}'-{whole_in} {num}/{den}\""
-    return f"{feet}'-{num}/{den}\""
-
 
 def _parse_ft_params(template, params_raw: dict) -> list[str]:
     """Parse ft-in text values in *params_raw* **in-place** to decimal floats.
@@ -525,7 +504,7 @@ def _widget(f, key_prefix="", container=None):
         # Feet-dimension fields → text input with ft-in format
         if f.name.endswith("_ft"):
             dv = float(f.default) if f.default is not None else 0.0
-            dv_str = _format_ft_in(dv)
+            dv_str = fmt_ft(dv)
             # Seed session state ONLY on first render — never overwrite user input
             if key not in st.session_state:
                 st.session_state[key] = dv_str
@@ -705,803 +684,17 @@ def _make_pdf(bars, template_name, job_info=None,
     return make_pdf(bars, template_name, job_info, params_raw, template)
 
 
-def _make_pdf_OLD(bars, template_name, job_info=None,          # noqa: C901
-              params_raw=None, template=None) -> bytes:
-    """(kept for reference — replaced by web/pdf_gen.py)"""
-    from reportlab.lib import colors as rc
-    from reportlab.lib.pagesizes import landscape, letter
-    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-    from reportlab.lib.units import inch
-    from reportlab.platypus import (
-        Image as RLImage, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
-    )
-    from reportlab.graphics.shapes import (
-        Drawing, Line, Rect, Circle, String as GStr,
-    )
-    from collections import defaultdict as _dd
-    from vistadetail.engine.hooks import BAR_WEIGHT_LB_FT as _WLBFT
-
-    # ── Black-and-white palette ───────────────────────────────────────────
-    _BLACK  = rc.black
-    _WHITE  = rc.white
-    _STRIPE = rc.HexColor("#f2f2f2")   # very light gray alternating rows
-    _MID    = rc.HexColor("#dddddd")   # grid lines / borders
-    _WARN   = rc.HexColor("#fff3cd")   # yellow flag — keep for review rows
-
-    PAGE_W = 10.0 * inch   # usable width (11" − 2 × 0.5" margin)
-
-    # ── Compact dimension label ("ft-in" compact, e.g. 81 → '6-9') ──────
-    def _cdim(in_val):
-        if not in_val:
-            return ""
-        ft  = int(in_val // 12)
-        ins = round(in_val % 12)
-        if ins >= 12:
-            ft += 1; ins = 0
-        return f"{ft}-{ins}"
-
-    # ── Bar shape sketch (reportlab Drawing) ─────────────────────────────
-    def _sketch(bar):
-        SW, SH = 2.0 * inch, 0.55 * inch
-        d  = Drawing(SW, SH)
-        lw = 1.8
-        m  = 8.0
-        fs = 6.0
-
-        a = _cdim(bar.leg_a_in) if bar.leg_a_in else None
-        b = _cdim(bar.leg_b_in) if bar.leg_b_in else None
-        c = _cdim(bar.leg_c_in) if bar.leg_c_in else None
-        dd = _cdim(bar.leg_d_in) if bar.leg_d_in else None
-        g = _cdim(bar.leg_g_in) if bar.leg_g_in else None
-        shape = (bar.shape or "Str").strip()
-
-        if shape == "Str":
-            y = SH * 0.65
-            d.add(Line(m, y, SW - m, y, strokeWidth=lw, strokeColor=_BLACK))
-            if a:
-                d.add(GStr(SW / 2, 2, a, fontSize=fs,
-                           textAnchor="middle", fillColor=_BLACK))
-
-        elif shape in ("L", "Hook"):
-            hy = SH - m - fs - 2
-            x1 = m; x2 = SW - m
-            yd = 2
-            d.add(Line(x1, hy, x2, hy, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(x1, hy, x1, yd, strokeWidth=lw, strokeColor=_BLACK))
-            if b:
-                d.add(GStr((x1 + x2) / 2, hy + 2, b,
-                           fontSize=fs, textAnchor="middle", fillColor=_BLACK))
-            if a:
-                d.add(GStr(x1 + 4, (hy + yd) / 2, a,
-                           fontSize=fs, textAnchor="start", fillColor=_BLACK))
-
-        elif shape == "U":
-            xl = m + 12; xr = SW - m - 12
-            yt = SH - 4; yb = fs + 4
-            d.add(Line(xl, yt, xr, yt, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xl, yt, xl, yb, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xr, yt, xr, yb, strokeWidth=lw, strokeColor=_BLACK))
-            if a:
-                d.add(GStr(xl - 3, (yt + yb) / 2, a,
-                           fontSize=fs, textAnchor="end", fillColor=_BLACK))
-            if b:
-                d.add(GStr((xl + xr) / 2, 2, b,
-                           fontSize=fs, textAnchor="middle", fillColor=_BLACK))
-
-        elif shape == "Hoop":
-            # S6 hoop — sketch style: rectangle body, top bar overshoots
-            # the right side and curves down, suggesting a closed loop.
-            # Bottom stays straight (matches field hand-draw convention).
-            xl    = m + 8          # left edge of rectangle
-            xr    = SW * 0.60      # right edge of rectangle body
-            yt    = SH - 5         # top y
-            yb    = fs + 3         # bottom y
-            x_ext = SW - m - 10    # top bar extends this far right (past xr)
-
-            # Rectangle: bottom, left side, right side
-            d.add(Line(xl, yb, xr, yb, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xl, yb, xl, yt, strokeWidth=lw, strokeColor=_BLACK))
-            d.add(Line(xr, yb, xr, yt, strokeWidth=lw, strokeColor=_BLACK))
-            # Top bar overshooting past right side
-            d.add(Line(xl, yt, x_ext, yt, strokeWidth=lw, strokeColor=_BLACK))
-            # Straight vertical drop from overshoot end (matches SVG thumbnail style)
-            d.add(Line(x_ext, yt, x_ext, yt - 14, strokeWidth=lw, strokeColor=_BLACK))
-
-            # Key dimension labels only (B = side height, C = bottom span)
-            rect_cx = (xl + xr) / 2
-            if b:
-                d.add(GStr(xl - 2, (yt + yb) / 2, b,
-                           fontSize=fs - 0.5, textAnchor="end", fillColor=_BLACK))
-            if c:
-                d.add(GStr(rect_cx, 1, c,
-                           fontSize=fs - 0.5, textAnchor="middle", fillColor=_BLACK))
-
-        elif shape == "Rect":
-            lx = m + 4; rx = SW - m - 4
-            by = fs + 4; ty = SH - 4
-            d.add(Rect(lx, by, rx - lx, ty - by,
-                       strokeWidth=lw, strokeColor=_BLACK,
-                       fillColor=_WHITE))
-            if a:
-                d.add(GStr((lx + rx) / 2, 2, a,
-                           fontSize=fs, textAnchor="middle", fillColor=_BLACK))
-            if b:
-                d.add(GStr(rx + 3, (by + ty) / 2, b,
-                           fontSize=fs, textAnchor="start", fillColor=_BLACK))
-
-        elif shape == "Rng":
-            cx = SW / 2; cy = SH / 2 + fs / 2
-            r  = min(SW, SH) / 2 - m
-            d.add(Circle(cx, cy, r,
-                         strokeWidth=lw, strokeColor=_BLACK,
-                         fillColor=_WHITE))
-            if a:
-                d.add(GStr(cx, cy - fs / 2, a,
-                           fontSize=fs, textAnchor="middle", fillColor=_BLACK))
-
-        elif shape == "C":
-            # C-bar: horizontal bar with large chamfered corner (approximating
-            # the radius bend), then vertical leg going down. L-shape.
-            xl    = m + 4
-            xr    = SW - m - 10
-            yt    = SH - 4      # top of bar
-            yb    = fs + 2      # bottom of vertical leg
-            R_pts = 7.0         # chamfer size (approximates the large radius)
-            # horizontal bar
-            d.add(Line(xl, yt, xr - R_pts, yt, strokeWidth=lw, strokeColor=_BLACK))
-            # chamfer (diagonal approximating the large-radius curve)
-            d.add(Line(xr - R_pts, yt, xr, yt - R_pts, strokeWidth=lw, strokeColor=_BLACK))
-            # vertical leg
-            d.add(Line(xr, yt - R_pts, xr, yb, strokeWidth=lw, strokeColor=_BLACK))
-            # label horizontal bar
-            if b:
-                d.add(GStr((xl + xr) / 2, yt + 2, b,
-                           fontSize=fs - 0.5, textAnchor="middle", fillColor=_BLACK))
-            # label vertical leg
-            if a:
-                d.add(GStr(xr + 2, (yt + yb) / 2, a,
-                           fontSize=fs, textAnchor="start", fillColor=_BLACK))
-            # label radius
-            if g:
-                d.add(GStr(xr - R_pts - 1, yt - R_pts - 1, f"R={g}",
-                           fontSize=fs - 1.5, textAnchor="end", fillColor=_BLACK))
-
-        elif shape == "S":
-            # Standee: top horizontal bar spanning full width, two straight vertical
-            # legs going down, then a sharp kink with diagonal extensions spreading
-            # outward-downward. Matches user-drawn SVG reference.
-            xl_s  = m + 14; xr_s = SW - m - 14
-            ytop  = SH - 5
-            yk    = ytop - 14    # kink point (ReportLab y-up: subtract = going down)
-            yb    = yk - 10      # bottom of diagonals
-            lx    = xl_s + 10    # left diagonal end x (inward, toward center)
-            rx    = xr_s + 10    # right diagonal end x (outward)
-            # top span
-            d.add(Line(xl_s, ytop, xr_s, ytop, strokeWidth=lw, strokeColor=_BLACK))
-            # right leg (straight down to kink)
-            d.add(Line(xr_s, ytop, xr_s, yk, strokeWidth=lw, strokeColor=_BLACK))
-            # right diagonal (outward-downward)
-            d.add(Line(xr_s, yk, rx, yb, strokeWidth=lw, strokeColor=_BLACK))
-            # left leg (straight down to kink)
-            d.add(Line(xl_s, ytop, xl_s, yk, strokeWidth=lw, strokeColor=_BLACK))
-            # left diagonal (outward-downward)
-            d.add(Line(xl_s, yk, lx, yb, strokeWidth=lw, strokeColor=_BLACK))
-            # Labels
-            if b:
-                d.add(GStr((xl_s + xr_s) / 2, ytop + 2, b,
-                           fontSize=fs - 0.5, textAnchor="middle", fillColor=_BLACK))
-            if a:
-                d.add(GStr(xl_s - 2, (ytop + yk) / 2, a,
-                           fontSize=fs - 0.5, textAnchor="end", fillColor=_BLACK))
-            if dd:
-                d.add(GStr(xr_s + 2, (yk + yb) / 2, dd,
-                           fontSize=fs - 1.0, textAnchor="start", fillColor=_BLACK))
-
-        else:
-            y = SH * 0.65
-            d.add(Line(m, y, SW - m, y, strokeWidth=lw, strokeColor=_BLACK))
-            if a:
-                d.add(GStr(SW / 2, 2, a, fontSize=fs,
-                           textAnchor="middle", fillColor=_BLACK))
-
-        return d
-
-    # ── Paragraph styles ─────────────────────────────────────────────────
-    _S  = getSampleStyleSheet()
-    # Black-text styles
-    b8  = ParagraphStyle("b8",  parent=_S["Normal"],
-                          fontName="Helvetica-Bold", fontSize=8,
-                          textColor=_BLACK)
-    n8  = ParagraphStyle("n8",  parent=_S["Normal"],
-                          fontName="Helvetica",      fontSize=8,
-                          textColor=_BLACK, leading=11)
-    # White-text styles for black header rows
-    b8w = ParagraphStyle("b8w", parent=_S["Normal"],
-                          fontName="Helvetica-Bold", fontSize=8,
-                          textColor=_WHITE)
-    # Header title style: two-line, enough leading for 16pt first line
-    hdr_title = ParagraphStyle("hdr_title", parent=_S["Normal"],
-                                fontName="Helvetica", fontSize=8,
-                                leading=22, textColor=_BLACK)
-
-    # ── Document ─────────────────────────────────────────────────────────
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=landscape(letter),
-                            leftMargin=0.5 * inch, rightMargin=0.5 * inch,
-                            topMargin=0.5 * inch, bottomMargin=0.5 * inch)
-    elems = []
-
-    # ── Header ───────────────────────────────────────────────────────────
-    ji      = job_info or {}
-    project = ji.get("Project") or ""
-    job_num = ji.get("Job #")   or ""
-    dtlr    = ji.get("Detailer") or ""
-    today   = str(ji.get("Date") or date.today())
-
-    # Styles for header cells
-    co_name_style = ParagraphStyle("co_name", parent=_S["Normal"],
-                                    fontName="Helvetica-Bold", fontSize=13,
-                                    textColor=_BLACK, leading=16)
-    co_info_style = ParagraphStyle("co_info", parent=_S["Normal"],
-                                    fontName="Helvetica", fontSize=7,
-                                    textColor=_BLACK, leading=10)
-    title_style   = ParagraphStyle("bl_title", parent=_S["Normal"],
-                                    fontName="Helvetica-Bold", fontSize=11,
-                                    textColor=_WHITE, leading=14,
-                                    alignment=1)  # centred
-    field_lbl     = ParagraphStyle("field_lbl", parent=_S["Normal"],
-                                    fontName="Helvetica-Bold", fontSize=6.5,
-                                    textColor=rc.HexColor("#555555"), leading=8)
-    field_val     = ParagraphStyle("field_val", parent=_S["Normal"],
-                                    fontName="Helvetica", fontSize=8.5,
-                                    textColor=_BLACK, leading=11)
-
-    # ── Col 1: Company logo placeholder + contact info ────────────────────
-    logo_box = Table(
-        [[Paragraph("COMPANY<br/>LOGO", ParagraphStyle(
-            "logo", parent=_S["Normal"], fontName="Helvetica-Bold",
-            fontSize=8, textColor=_MID, alignment=1))]],
-        colWidths=[1.1 * inch], rowHeights=[0.55 * inch],
-    )
-    logo_box.setStyle(TableStyle([
-        ("BOX",        (0, 0), (-1, -1), 1.0, _MID),
-        ("VALIGN",     (0, 0), (-1, -1), "MIDDLE"),
-        ("ALIGN",      (0, 0), (-1, -1), "CENTRE"),
-        ("BACKGROUND", (0, 0), (-1, -1), rc.HexColor("#f8f8f8")),
-    ]))
-
-    co_info_para = Paragraph(
-        "<b>[Company Name]</b><br/>"
-        "[Street Address]<br/>"
-        "[City, State ZIP]<br/>"
-        "Ph: [Phone]  |  [Email]",
-        co_info_style,
-    )
-    col1_inner = Table(
-        [[logo_box, co_info_para]],
-        colWidths=[1.15 * inch, 1.85 * inch],
-    )
-    col1_inner.setStyle(TableStyle([
-        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
-        ("LEFTPADDING",   (0, 0), (-1, -1), 0),
-        ("RIGHTPADDING",  (0, 0), (-1, -1), 4),
-        ("TOPPADDING",    (0, 0), (-1, -1), 0),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
-    ]))
-
-    # ── Col 2: Centre title block ─────────────────────────────────────────
-    title_tbl = Table(
-        [[Paragraph("REINFORCING STEEL BAR LIST", title_style)],
-         [Paragraph(template_name.upper(), ParagraphStyle(
-             "tname", parent=_S["Normal"], fontName="Helvetica-Bold",
-             fontSize=8, textColor=rc.HexColor("#cccccc"), alignment=1))]],
-        colWidths=[4.5 * inch],
-        rowHeights=[0.38 * inch, 0.22 * inch],
-    )
-    title_tbl.setStyle(TableStyle([
-        ("BACKGROUND",    (0, 0), (-1, -1), _BLACK),
-        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
-        ("LEFTPADDING",   (0, 0), (-1, -1), 6),
-        ("RIGHTPADDING",  (0, 0), (-1, -1), 6),
-        ("TOPPADDING",    (0, 0), (0, 0),   6),
-        ("BOTTOMPADDING", (0, 0), (0, 0),   2),
-        ("TOPPADDING",    (0, 1), (0, 1),   0),
-        ("BOTTOMPADDING", (0, 1), (0, 1),   6),
-    ]))
-
-    # ── Col 3: Job info grid (Project / Job # / Detailer / Date / Sheet) ──
-    def _field(label, value):
-        return [Paragraph(label, field_lbl),
-                Paragraph(value or "—", field_val)]
-
-    info_rows = [
-        _field("PROJECT",  project),
-        _field("JOB #",    job_num),
-        _field("DETAILER", dtlr),
-        _field("DATE",     today),
-        _field("SHEET",    "__ of __"),
-    ]
-    info_tbl = Table(
-        info_rows,
-        colWidths=[0.65 * inch, 2.9 * inch],
-    )
-    info_tbl.setStyle(TableStyle([
-        ("GRID",          (0, 0), (-1, -1), 0.4, _MID),
-        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING",    (0, 0), (-1, -1), 2),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-        ("LEFTPADDING",   (0, 0), (-1, -1), 4),
-        ("RIGHTPADDING",  (0, 0), (-1, -1), 4),
-        ("BACKGROUND",    (0, 0), (0, -1),  rc.HexColor("#f0f0f0")),
-    ]))
-
-    # ── Assemble full header ──────────────────────────────────────────────
-    hdr = Table(
-        [[col1_inner, title_tbl, info_tbl]],
-        colWidths=[3.0 * inch, 4.5 * inch, 3.55 * inch],
-        rowHeights=[0.72 * inch],
-    )
-    hdr.setStyle(TableStyle([
-        ("BOX",           (0, 0), (-1, -1), 1.2, _BLACK),
-        ("LINEBEFORE",    (1, 0), (1, -1),  0.8, _BLACK),
-        ("LINEBEFORE",    (2, 0), (2, -1),  0.8, _BLACK),
-        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
-        ("LEFTPADDING",   (0, 0), (0, -1),  6),
-        ("RIGHTPADDING",  (0, 0), (0, -1),  4),
-        ("LEFTPADDING",   (1, 0), (2, -1),  0),
-        ("RIGHTPADDING",  (1, 0), (1, -1),  0),
-        ("TOPPADDING",    (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-    ]))
-    elems.append(hdr)
-    elems.append(Spacer(1, 0.1 * inch))
-
-    # ── Dimensions Used ──────────────────────────────────────────────────
-    if params_raw and template:
-        entries = []
-        for f in template.inputs:
-            val = params_raw.get(f.name)
-            if val is None:
-                continue
-            lbl = f.label or f.name.replace("_", " ").title()
-            fv  = f"{val:g}" if isinstance(val, float) else str(val)
-            entries.append((lbl, fv))
-
-        if entries:
-            half  = (len(entries) + 1) // 2
-            col_a = entries[:half]
-            col_b = entries[half:]
-            while len(col_b) < len(col_a):
-                col_b.append(("", ""))
-
-            # Single flat table: section header row + data rows
-            dim_rows = [[
-                Paragraph("DIMENSIONS USED", b8w), "", "", "",
-            ]]
-            for (la, va), (lb, vb) in zip(col_a, col_b):
-                dim_rows.append([
-                    Paragraph(la, b8), Paragraph(va, n8),
-                    Paragraph(lb, b8), Paragraph(vb, n8),
-                ])
-
-            n_data = len(dim_rows) - 1  # rows after header
-
-            # Try to get a live diagram annotated with the current values
-            _diag_png = diagram_gen.get_diagram_live(template_name, params_raw or {})
-
-            if _diag_png:
-                # Side-by-side layout: dim table (5") | diagram (5")
-                dim_tbl = Table(
-                    dim_rows,
-                    colWidths=[1.6*inch, 0.9*inch, 1.6*inch, 0.9*inch],
-                )
-            else:
-                # Full-width dim table
-                dim_tbl = Table(
-                    dim_rows,
-                    colWidths=[3.0*inch, 2.0*inch, 3.0*inch, 2.0*inch],
-                )
-
-            style_cmds = [
-                # Header row: black bg, white text, spans all 4 cols
-                ("SPAN",          (0, 0), (-1, 0)),
-                ("BACKGROUND",    (0, 0), (-1, 0), _BLACK),
-                ("TEXTCOLOR",     (0, 0), (-1, 0), _WHITE),
-                ("TOPPADDING",    (0, 0), (-1, 0), 4),
-                ("BOTTOMPADDING", (0, 0), (-1, 0), 4),
-                ("LEFTPADDING",   (0, 0), (-1, 0), 8),
-                # Data rows
-                ("GRID",          (0, 1), (-1, -1), 0.4, _MID),
-                ("TOPPADDING",    (0, 1), (-1, -1), 2),
-                ("BOTTOMPADDING", (0, 1), (-1, -1), 2),
-                ("LEFTPADDING",   (0, 1), (-1, -1), 6),
-                ("FONTSIZE",      (0, 0), (-1, -1), 8),
-                ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
-            ]
-            # Alternating stripes on data rows
-            for i in range(1, n_data + 1):
-                if i % 2 == 0:
-                    style_cmds.append(("BACKGROUND", (0, i), (-1, i), _STRIPE))
-            dim_tbl.setStyle(TableStyle(style_cmds))
-
-            if _diag_png:
-                rl_img = RLImage(io.BytesIO(_diag_png), width=4.8*inch, height=3.2*inch)
-                side_tbl = Table(
-                    [[dim_tbl, rl_img]],
-                    colWidths=[5.0*inch, 5.0*inch],
-                )
-                side_tbl.setStyle(TableStyle([
-                    ("VALIGN",        (0, 0), (-1, -1), "TOP"),
-                    ("LEFTPADDING",   (0, 0), (-1, -1), 0),
-                    ("RIGHTPADDING",  (0, 0), (-1, -1), 0),
-                    ("TOPPADDING",    (0, 0), (-1, -1), 0),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
-                ]))
-                elems.append(side_tbl)
-            else:
-                elems.append(dim_tbl)
-
-            elems.append(Spacer(1, 0.1 * inch))
-
-    # ── Paragraph styles for barlist cells ───────────────────────────────
-    # Centre-aligned (mark, qty, size, bend#, A–G)
-    ctr8 = ParagraphStyle("ctr8", parent=_S["Normal"],
-                           fontName="Helvetica", fontSize=8,
-                           textColor=_BLACK, alignment=1, leading=10)
-    ctr8b = ParagraphStyle("ctr8b", parent=_S["Normal"],
-                            fontName="Helvetica-Bold", fontSize=8,
-                            textColor=_BLACK, alignment=1, leading=10)
-    ctr8bw = ParagraphStyle("ctr8bw", parent=_S["Normal"],
-                             fontName="Helvetica-Bold", fontSize=7.5,
-                             textColor=_WHITE, alignment=1, leading=10)
-    left8 = ParagraphStyle("left8", parent=_S["Normal"],
-                            fontName="Helvetica", fontSize=7.5,
-                            textColor=_BLACK, leading=10)
-
-    # ── Barlist table ────────────────────────────────────────────────────
-    # Columns: Mark | Qty | Size | Shape-sketch | Length | Bend# | A | B | C | D | G | Notes
-    # Widths sum to 10.0"
-    # mark(0.45) qty(0.35) size(0.35) sketch(1.55) len(0.65) bend#(0.35)
-    # A(0.4) B(0.4) C(0.4) D(0.4) G(0.4) notes(4.3)  → 10.0"
-    ROW_H = 0.55 * inch
-    HDR_H = 0.28 * inch
-
-    col_w = [0.45*inch, 0.35*inch, 0.35*inch, 1.55*inch, 0.65*inch,
-             0.35*inch, 0.40*inch, 0.40*inch, 0.40*inch, 0.40*inch, 0.40*inch, 4.30*inch]
-
-    bar_hdr = [
-        Paragraph("MARK",   ctr8bw),
-        Paragraph("QTY",    ctr8bw),
-        Paragraph("SIZE",   ctr8bw),
-        Paragraph("SHAPE",  ctr8bw),
-        Paragraph("LENGTH", ctr8bw),
-        Paragraph("BEND#",  ctr8bw),
-        Paragraph("A",      ctr8bw),
-        Paragraph("B",      ctr8bw),
-        Paragraph("C",      ctr8bw),
-        Paragraph("D",      ctr8bw),
-        Paragraph("G",      ctr8bw),
-        Paragraph("NOTES",  ctr8bw),
-    ]
-    bar_rows    = [bar_hdr]
-    row_heights = [HDR_H]
-
-    for bar in bars:
-        bar_rows.append([
-            Paragraph(bar.mark or "",                ctr8b),
-            Paragraph(str(bar.qty),                  ctr8b),
-            Paragraph(bar.size,                      ctr8b),
-            _sketch(bar),
-            Paragraph(bar.length_ft_in,              ctr8),
-            Paragraph(bar.bend_type or "",           ctr8),
-            Paragraph(_cdim(bar.leg_a_in) or "",     ctr8),
-            Paragraph(_cdim(bar.leg_b_in) or "",     ctr8),
-            Paragraph(_cdim(bar.leg_c_in) or "",     ctr8),
-            Paragraph(_cdim(bar.leg_d_in) or "",     ctr8),
-            Paragraph(_cdim(bar.leg_g_in) or "",     ctr8),
-            Paragraph(bar.notes or "",               left8),
-        ])
-        row_heights.append(ROW_H)
-
-    bar_tbl = Table(bar_rows, colWidths=col_w,
-                    rowHeights=row_heights, repeatRows=1)
-    bar_style = [
-        # Header row
-        ("BACKGROUND",    (0,  0), (-1,  0), _BLACK),
-        ("TEXTCOLOR",     (0,  0), (-1,  0), _WHITE),
-        ("TOPPADDING",    (0,  0), (-1,  0), 4),
-        ("BOTTOMPADDING", (0,  0), (-1,  0), 4),
-        # All rows
-        ("FONTSIZE",      (0,  0), (-1, -1), 8),
-        ("GRID",          (0,  0), (-1, -1), 0.4, _MID),
-        ("VALIGN",        (0,  0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING",    (0,  1), (-1, -1), 3),
-        ("BOTTOMPADDING", (0,  1), (-1, -1), 3),
-        ("LEFTPADDING",   (0,  0), (-1, -1), 3),
-        ("RIGHTPADDING",  (0,  0), (-1, -1), 3),
-        # Heavier border on right side of G col (col 10) — separates dims from notes
-        ("LINEAFTER",     (10, 0), (10, -1), 1.0, _BLACK),
-        # Heavier border on right side of Bend# col (col 5) — separates from dims
-        ("LINEAFTER",     (5,  0), (5,  -1), 0.8, rc.HexColor("#888888")),
-    ]
-    for i in range(1, len(bars) + 1):
-        if bars[i - 1].review_flag:
-            bar_style.append(("BACKGROUND", (0, i), (-1, i), _WARN))
-        elif i % 2 == 0:
-            bar_style.append(("BACKGROUND", (0, i), (-1, i), _STRIPE))
-    bar_tbl.setStyle(TableStyle(bar_style))
-    elems.append(bar_tbl)
-    elems.append(Spacer(1, 0.12 * inch))
-
-    # ── Material Takeoff (bottom) ─────────────────────────────────────────
-    weight_lb = barlist_total_weight_lb(bars)
-    _sz_qty: dict = _dd(int)
-    _sz_lf:  dict = _dd(float)
-    _sz_wt:  dict = _dd(float)
-    for _b in bars:
-        _sz_qty[_b.size] += _b.qty
-        _sz_lf[_b.size]  += (_b.length_in / 12.0) * _b.qty
-        _sz_wt[_b.size]  += _WLBFT.get(_b.size, 0.0) * (_b.length_in / 12.0) * _b.qty
-    _sorted_sz   = sorted(_sz_wt.keys(), key=lambda s: int(s.lstrip("#")))
-    _total_qty   = sum(_sz_qty.values())
-    _total_lf    = sum(_sz_lf.values())
-
-    wt_rows = [
-        # Section heading row (spans all 5 cols)
-        [Paragraph("MATERIAL TAKEOFF", b8w), "", "", "", ""],
-        # Column headers
-        [
-            Paragraph("<b>Size</b>",        b8w),
-            Paragraph("<b>Qty (bars)</b>",  b8w),
-            Paragraph("<b>Lin. Ft</b>",     b8w),
-            Paragraph("<b>Weight (lb)</b>", b8w),
-            Paragraph("<b>Tons</b>",        b8w),
-        ],
-    ]
-    for _s in _sorted_sz:
-        wt_rows.append([
-            Paragraph(_s, n8),
-            Paragraph(f"{_sz_qty[_s]:,}", n8),
-            Paragraph(f"{_sz_lf[_s]:,.1f}", n8),
-            Paragraph(f"{_sz_wt[_s]:,.1f}", n8),
-            Paragraph(f"{_sz_wt[_s] / 2000:,.4f}", n8),
-        ])
-    wt_rows.append([
-        Paragraph("<b>TOTAL</b>",                      b8),
-        Paragraph(f"<b>{_total_qty:,}</b>",            b8),
-        Paragraph(f"<b>{_total_lf:,.1f}</b>",          b8),
-        Paragraph(f"<b>{weight_lb:,.1f}</b>",          b8),
-        Paragraph(f"<b>{weight_lb / 2000:,.4f}</b>",   b8),
-    ])
-
-    wt_tbl = Table(wt_rows, colWidths=[0.75*inch, 1.0*inch, 1.0*inch, 1.2*inch, 0.9*inch])
-    n_data = len(wt_rows) - 2   # exclude section header + col header rows
-    wt_style = [
-        # Section title row (row 0) — spans all cols
-        ("SPAN",          (0,  0), (-1,  0)),
-        ("BACKGROUND",    (0,  0), (-1,  0), rc.HexColor("#333333")),
-        ("TEXTCOLOR",     (0,  0), (-1,  0), _WHITE),
-        ("TOPPADDING",    (0,  0), (-1,  0), 4),
-        ("BOTTOMPADDING", (0,  0), (-1,  0), 4),
-        ("LEFTPADDING",   (0,  0), (-1,  0), 8),
-        # Column header row (row 1)
-        ("BACKGROUND",    (0,  1), (-1,  1), _BLACK),
-        ("TEXTCOLOR",     (0,  1), (-1,  1), _WHITE),
-        # All rows
-        ("FONTSIZE",      (0,  0), (-1, -1), 8),
-        ("GRID",          (0,  1), (-1, -1), 0.4, _MID),
-        ("VALIGN",        (0,  0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING",    (0,  1), (-1, -1), 2),
-        ("BOTTOMPADDING", (0,  1), (-1, -1), 2),
-        ("LEFTPADDING",   (0,  1), (-1, -1), 4),
-        ("RIGHTPADDING",  (0,  0), (-1, -1), 4),
-        ("BOX",           (0, -1), (-1, -1), 1.0, _BLACK),
-        ("ALIGN",         (1,  2), (-1, -1), "RIGHT"),
-    ]
-    # Alternating stripes on data rows (start at row 2)
-    for i in range(2, 2 + n_data):
-        if i % 2 == 0:
-            wt_style.append(("BACKGROUND", (0, i), (-1, i), _STRIPE))
-    wt_tbl.setStyle(TableStyle(wt_style))
-    elems.append(KeepTogether(wt_tbl))
-
-    doc.build(elems)
-    return buf.getvalue()
-
-
-# ── Cut optimizer ─────────────────────────────────────────────────────────────
-
-from collections import defaultdict
-from vistadetail.engine.schema import fmt_inches as _fmt_in
-
-# ── Bar shape symbols (drawn from Vista Steel barlist convention) ──────────────
-# Unicode characters that visually represent each bend type.
-SHAPE_SYMBOLS: dict[str, str] = {
-    "Str":  "━━━",     # straight bar
-    "Rng":  "○",       # circular ring / hoop
-    "L":    "└━━",     # L-bar — 90 deg hook one end
-    "U":    "⊓",       # U-bar — hooks both ends (stirrup profile)
-    "C":    "⊏",       # C-bar — open on one side
-    "S":    "⟳",       # spiral
-    "Rect": "▭",       # rectangular tie / hoop
-    "Hoop": "⊐",       # inlet hoop — C-shape, closed left, open right
-    "Hook": "└",       # single 90-deg hook
-}
-
-# ── Shape → SCS bend-type number (Steel Computer Services "Typical Bar Bends") ─
-# Source: SCS bar-bend reference chart.
-# Used as default Bend # when a BarRow does not have an explicit bend_type set.
-_SHAPE_BEND_DEFAULT: dict[str, str] = {
-    "Str":    "1",    # Type 1  — straight bar (standard hooks)
-    "L":      "8",    # Type 8  — L-bar, 90° hook one end
-    "Hook":   "8",    # Type 8  — same as L-bar
-    "U":      "2",    # Type 2  — U-bar / stirrup
-    "C":      "11",   # Type 11 — C-bar / hairpin
-    "S":      "14",   # Type 14 — S-standee
-    "Rng":    "10",   # Type 10 — full circular ring
-    "Hoop":   "10",   # Type 10 — also a ring form
-    "Rect":   "T1",   # Type T1 — closed rectangular hoop
-    "S6":     "S6",   # Type S6 — rectangular hoop variant (special series)
-    "T14":    "T14",  # Type T14— notched rectangular hoop (G2 expanded inlet)
-    "Spiral": "SP1",  # SP1     — spiral / coil
-}
+# ── Bar shape rendering — see web/shapes.py ─────────────────────────────────
+from web.shapes import bar_shape_uri as _bar_shape_svg_impl, bend_num as _bend_num_impl
 
 
 def _bend_num(bar) -> str:
-    """Return the Bend # to display for a bar.
-    Explicit bend_type on the BarRow takes priority; otherwise fall back to
-    the shape-based default from the SCS Typical Bar Bends chart."""
-    explicit = (bar.bend_type or "").strip()
-    if explicit:
-        return explicit
-    return _SHAPE_BEND_DEFAULT.get((bar.shape or "").strip(), "")
+    return _bend_num_impl(bar)
 
 
 def _bar_shape_svg(shape: str) -> str:
-    """
-    Return a base64 SVG data URI thumbnail for the given rebar bend shape.
-    Displayed in the barlist table Type column as a small engineering sketch.
-    """
-    import base64
-    import math
+    return _bar_shape_svg_impl(shape)
 
-    W, H = 92, 54
-    lw   = 2.2
-    m    = 9   # margin
-
-    def ln(x1, y1, x2, y2):
-        return (
-            f'<line x1="{x1:.1f}" y1="{y1:.1f}" '
-            f'x2="{x2:.1f}" y2="{y2:.1f}"/>'
-        )
-
-    def arc(cx, cy, r, a0_deg, a1_deg):
-        """SVG arc from angle a0 to a1 (degrees, 0=right, clockwise in SVG)."""
-        a0 = math.radians(a0_deg)
-        a1 = math.radians(a1_deg)
-        sx = cx + r * math.cos(a0)
-        sy = cy + r * math.sin(a0)
-        ex = cx + r * math.cos(a1)
-        ey = cy + r * math.sin(a1)
-        # large-arc-flag: 0 for arcs <= 180
-        laf = 1 if abs(a1_deg - a0_deg) > 180 else 0
-        # sweep: 1 = clockwise
-        return f'<path d="M {sx:.1f},{sy:.1f} A {r},{r} 0 {laf},1 {ex:.1f},{ey:.1f}"/>'
-
-    lines: list[str] = []
-
-    if shape == "Str":
-        y = H * 0.44
-        lines.append(ln(m, y, W - m, y))
-
-    elif shape in ("L", "Hook"):
-        yt = H * 0.35
-        lines.append(ln(m, yt, W - m, yt))   # horizontal
-        lines.append(ln(m, yt, m, H - m))    # vertical drop left
-
-    elif shape == "U":
-        xl, xr = m + 6, W - m - 6
-        yt = m + 4
-        yb = H - m
-        lines.append(ln(xl, yt, xr, yt))     # top bar
-        lines.append(ln(xl, yt, xl, yb))     # left leg down
-        lines.append(ln(xr, yt, xr, yb))     # right leg down
-
-    elif shape == "C":
-        # C-bar: horizontal bar going right with a large smooth-radius curve
-        # at the right end, then straight vertical leg going down. L-shape.
-        R   = 16.0
-        xl  = m + 3
-        xr  = W - m - 4
-        yt  = m + 2
-        yb  = H - m - 3
-        # horizontal bar (left end to curve start)
-        lines.append(ln(xl, yt, xr - R, yt))
-        # large-radius curve: center=(xr-R, yt+R), 270°→360° CW
-        lines.append(arc(xr - R, yt + R, R, 270, 360))
-        # vertical leg (curve end down to open bottom)
-        lines.append(ln(xr, yt + R, xr, yb))
-
-    elif shape == "S":
-        # Standee: top horizontal bar, two straight vertical legs going down,
-        # then a sharp kink at the bottom of each leg with diagonal extensions
-        # spreading outward-downward. No curves, no horizontal feet.
-        xl  = m + 19
-        xr  = W - m - 19
-        yt  = m + 5
-        yk  = yt + 19     # kink y (where vertical leg transitions to diagonal)
-        lx  = xl + 12     # left diagonal end x (inward, toward center)
-        rx  = xr + 12     # right diagonal end x (outward)
-        yb  = yk + 12     # bottom of diagonals
-        # top span
-        lines.append(ln(xl, yt, xr, yt))
-        # right leg (straight down to kink)
-        lines.append(ln(xr, yt, xr, yk))
-        # right diagonal (outward-downward)
-        lines.append(ln(xr, yk, rx, yb))
-        # left leg (straight down to kink)
-        lines.append(ln(xl, yt, xl, yk))
-        # left diagonal (outward-downward)
-        lines.append(ln(xl, yk, lx, yb))
-
-    elif shape == "Hoop":
-        # Rectangle body with top bar overhanging right side and curling down
-        xl    = m + 6
-        xr    = W * 0.60
-        yt    = m + 5
-        yb    = H - m - 5
-        x_ext = xr + 16
-        gap   = 7   # open gap: right side stops short of top bar (T-junction illusion)
-        lines.append(ln(xl, yt, x_ext, yt))            # top bar (full overshoot)
-        lines.append(ln(xl, yt, xl, yb))               # left side
-        lines.append(ln(xl, yb, xr, yb))               # bottom (full)
-        lines.append(ln(xr, yb, xr, yt + gap))         # right side (stops short of top)
-        # small hook curl from overshoot end downward
-        lines.append(ln(x_ext, yt, x_ext, yt + 12))
-
-    elif shape == "S6":
-        # S6: hand-drawn sketch (user-provided, already bolded)
-        s6_png_uri = "data:image/png;base64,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gAABAgQIECBAYBMCgq5NjNGTIECAAAECBAgQIECAAAECBAgQEHR5DRAgQIAAAQIECBAgQIAAAQIECGxCQNC1iTF6EgQIECBAgAABAgQIECBAgAABAoIurwECBAgQIECAAAECBAgQIECAAIFNCAi6NjFGT4IAAQIECBAgQIAAAQIECBAgQEDQ5TVAgAABAgQIECBAgAABAgQIECCwCQFB1ybG6EkQIECAAAECBAgQIECAAAECBAgIurwGCBAgQIAAAQIECBAgQIAAAQIENiEg6NrEGD0JAgQIECBAgAABAgQIECBAgAABQZfXAAECBAgQIECAAAECBAgQIECAwCYEBF2bGKMnQYAAAQIECBAgQIAAAQIECBAgIOjyGiBAgAABAgQIECBAgAABAgQIENiEgKBrE2P0JAgQIECAAAECBAgQIECAAAECBARdXgMECBAgQIAAAQIECBAgQIAAAQKbEBB0bWKMngQBAgQIECBAgAABAgQIECBAgICgy2uAAAECBAgQIECAAAECBAgQIEBgEwKCrk2M0ZMgQIAAAQIECBAgQIAAAQIECBAQdHkNECBAgAABAgQIECBAgAABAgQIbEJA0LWJMXoSBAgQIECAAAECBAgQIECAAAECgi6vAQIECBAgQIAAAQIECBAgQIAAgU0ICLo2MUZPggABAgQIECBAgAABAgQIECBAQNDlNUCAAAECBAgQIECAAAECBAgQILAJAUHXJsboSRAgQIAAAQIECBAgQIAAAQIECAi6vAYIECBAgAABAgQIECBAgAABAgQ2ISDo2sQYPQkCBAgQIECAAAECBAgQIECAAAFBl9cAAQIECBAgQIAAAQIECBAgQIDAJgQEXZsYoydBgAABAgQIECBAgAABAgQIECAg6PIaIECAAAECBAgQIECAAAECBAgQ2ISAoGsTY/QkCBAgQIAAAQIECBAgQIAAAQIEBF1eAwQIECBAgAABAgQIECBAgAABApsQEHRtYoyeBAECBAgQIECAAAECBAgQIECAgKDLa4AAAQIECBAgQIAAAQIECBAgQGATAoKuTYzRkyBAgAABAgQIECBAgAABAgQIEBB0eQ0QIECAAAECBAgQIECAAAECBAhsQkDQtYkxehIECBAgQIAAAQIECBAgQIAAAQKCLq8BAgQIECBAgAABAgQIECBAgACBTQgIujYxRk+CAAECBAgQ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YWC7J0CAAAECBAgQIECAAAECBAgQWEdA0LWOs0chQIAAAQIECBAgQIAAAQIECBBYWEDQtTCw3RMgQIAAAQIECBAgQIAAAQIECKwjIOhax9mjECBAgAABAgQIECBAgAABAgQILCwg6FoY2O4JECBAgAABAgQIECBAgAABAgTWERB0rePsUQgQIECAAAECBAgQIECAAAECBBYWEHQtDGz3BAgQIECAAAECBAgQIECAAAEC6wgIutZx9igECBAgQIAAAQIECBAgQIAAAQILCwi6Fga2ewIECBAgQIAAAQIECBAgQIAAgXUEBF3rOHsUAgQIECBAgAABAgQIECBAgACBhQUEXQsD2z0BAgQIECBAgAABAgQIECBAgMA6AoKudZw9CgECBAgQIECAAAECBAgQIECAwMICgq6Fge2eAAECBAgQIECAAAECBAgQIEBgHQFB1zrOHoUAAQIECBAgQIAAAQIECBAgQGBhAUHXwsB2T4AAAQIECBAgQIAAAQIECBAgsI6AoGsdZ49CgAABAgQIECBAgAABAgQIECCwsICga2FguydAgAABAgQIECBAgAABAgQIEFhHQNC1jrNHIUCAAAECBAgQIECAAAECBAgQWFhA0LUwsN0TIECAAAECBAgQIECAAAECBAisIyDoWsfZoxAgQIAAAQIECBAgQIAAAQIECCwsIOhaGNjuCRAgQIAAAQIECBAgQIAAAQIE1hEQdK3j7FEIECBAgAABAgQIECBAgAABAgQWFhB0LQxs9wQIECBAgAABAgQIECBAgAABAusICLrWcfYoBAgQIECAAAECBAgQIECAAAECCwsIuhYGtnsCBAgQIECAAAECBAgQIECAAIF1BARd6zh7FAIECBAgQIAAAQIECBAgQIAAgYUFBF0LA9s9AQIECBAgQIAAAQIECBAgQIDAOgKCrnWcPQoBAgQIECBAgAABAgQIECBAgMDCAoKuhYHtngABAgQIECBAgAABAgQIECBAYB0BQdc6zh6FAAECBAgQIECAAAECBAgQIEBgYQFB18LAdk+AAAECBAgQIECAAAECBAgQILCOgKBrHWePQoAAAQIECBAgQIAAAQIECBAgsLCAoGthYLsnQIAAAQIECBAgQIAAAQIECBBYR0DQtY6zRyFAgAABAgQIECBAgAABAgQIEFhYQNC1MLDdEyBAgAABAgQIECBAgAABAgQIrCMg6FrH2aMQIECAAAECBAgQIECAAAECBAgsLCDoWhjY7gkQIECAAAECBAgQIECAAAECBNYREHSt4+xRCBAgQIAAAQIECBAgQIAAAQIEFhYQdC0MbPcECBAgQIAAAQIECBAgQIAAAQLrCAi61nH2KAQIECBAgAABAgQIECBAgAABAgsLCLoWBrZ7AgQIECBAgAABAgQIECBAgACBdQQEXes4exQCBAgQIECAAAECBAgQIECAAIGFBQRdCwPbPQECBAgQIECAAAECBAgQIECAwDoCgq51nD0KAQIECBAgQIAAAQIECBAgQIDAwgKCroWB7Z4AAQIECBAgQIAAAQIECBAgQGAdAUHXOs4ehQABAgQIECBAgAABAgQIECBAYGEBQdfCwHZPgAABAgQIECBAgAABAgQIECCwjoCgax1nj0KAAAECBAgQIECAAAECBAgQILCwgKBrYWC7J0CAAAECBAgQIECAAAECBAgQWEdA0LWOs0chQIAAAQIECBAgQIAAAQIECBBYWEDQtTCw3RMgQIAAAQIECBAgQIAAAQIECKwjIOhax9mjECBAgAABAgQIECBAgAABAgQILCwg6FoY2O4JECBAgAABAgQIECBAgAABAgTWERB0rePsUQgQIECAAAECBAgQIECAAAECBBYWEHQtDGz3BAgQIECAAAECBAgQIECAAAEC6wgIutZx9igECBAgQIAAAQIECBAgQIAAAQILCwi6Fga2ewIECBAgQIAAAQIECBAgQIAAgXUEBF3rOHsUAgQIECBAgAABAgQIECBAgACBhQUEXQsD2z0BAgQIECBAgAABAgQIECBAgMA6AoKudZw9CgECBAgQIECAAAECBAgQIECAwMICgq6Fge2eAAECBAgQIECAAAECBAgQIEBgHQFB1zrOHoUAAQIECBAgQIAAAQIECBAgQGBhAUHXwsB2T4AAAQIECBAgQIAAAQIECBAgsI6AoGsdZ49CgAABAgQIECBAgAABAgQIECCwsICga2FguydAgAABAgQIECBAgAABAgQIEFhHQNC1jrNHIUCAAAECBAgQIECAAAECBAgQWFhA0LUwsN0TIECAAAECBAgQIECAAAECBAisIyDoWsfZoxAgQIAAAQIECBAgQIAAAQIECCwsIOhaGNjuCRAgQIAAAQIECBAgQIAAAQIE1hEQdK3j7FEIECBAgAABAgQIECBAgAABAgQWFhB0LQxs9wQIECBAgAABAgQIECBAgAABAusICLrWcfYoBAgQIECAAAECBAgQIECAAAECCwsIuhYGtnsCBAgQIECAAAECBAgQIECAAIF1BARd6zh7FAIECBAgQIAAAQIECBAgQIAAgYUFBF0LA9s9AQIECBAgQIAAAQIECBAgQIDAOgKCrnWcPQoBAgQIECBAgAABAgQIECBAgMDCAoKuhYHtngABAgQIECBAgAABAgQIECBAYB0BQdc6zh6FAAECBAgQIECAAAECBAgQIEBgYQFB18LAdk+AAAECBAgQIECAAAECBAgQILCOgKBrHWePQoAAAQIECBAgQIAAAQIECBAgsLDA+YX3b/cECBAgQIAAAQIECBAgsHGBT58+Tdk+fvz4+Tpfj238/CiGM2fOTNnOnj37P9v4Wa5dCBAgcBwBQddxlNyHAAECBAgQIECAAAECBI4UGAHXb7/9NmV7//799O7du89bvs/tud9Rl4RY58+fn7777rvp4sWL85avs+X2c+fOzQGYsOsoPbcRIHBYQNB1WMT3BAgQIECAAAECBAgQIHBsgQRYCbLevn07/fLLL9ObN2+m169fT69evZpevnw5f5/gK/c56pIwKwHXlStXpps3b07Xrl2bt8uXL0+XLl2aLly4MK/4EnQdpec2AgQOCwi6Dov4ngABAgQIECBAgAABAgSOLZDTExNiJeR6/vz59OzZs+nx48fTo0ePpocPH87fJ/TKyq6jLgmyEm7duXNnevDgwXT//v3561u3bs13zymNWdXlQoAAgeMICLqOo+Q+BAgQIECAAAECBAgQIHCkwO6Krqzkevr06Rxw/etf/5r+8Y9/zF+/ePFi+vXXX4+sz6qthFoJuRKYZeVWgq0EYONUxi+d9njkDt1IgMCpFhB0nerxe/IECBAgQIAAAQIECBDYTyAhVFZ1ZcVWVnVl9VZWdR0cHEw//fTTvCX8+lLQlVMUU5P9ZGXX9evXpxs3bsynQib4yr4FXfvNSDWB0yQg6DpN0/ZcCRAgQIAAAQIECBAgsIBAwqgPHz7812d1ZXVXTmVMyJUtIdhRlwRdOT0xAVdqEoiNz/QSch0l5jYCBL4mIOj6mo6fESBAgAABAgQIECBAgMCxBRJMjS3B19iy2utLn9GVv66YlVvjvqM+q7is5Do2vTsSIPD/AoIuLwUCBAgQIECAAAECBAgQ+N0CI5AaoVSuR1iV6xFg5fqoy+7PR93uPsfXR9W6jQABAocFBF2HRXxPgAABAgQIECBAgAABAr9LYIRSh8OuEXgdtdMEXV8KuI66v9sIECDwNQFB19d0/IwAAQIECBAgQIAAAQIEygK7gdfu10ftaPz8qJ+5jQABAlWBs9UC9ydAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAt9mNlEAACFiSURBVAQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHAUFXx6noiQABAgQIECBAgAABAgQIECBAoCwg6CqTKSBAgAABAgQIECBAgAABAgQIEOgoIOjqOBU9ESBAgAABAgQIECBAgAABAgQIlAUEXWUyBQQIECBAgAABAgQIECBAgAABAh0FBF0dp6InAgQIECBAgAABAgQIECBAgACBsoCgq0ymgAABAgQIECBAgAABAgQIECBAoKOAoKvjVPREgAABAgQIECBAgAABAgQIECBQFhB0lckUECBAgAABAgQIECBAgAABAgQIdBQQdHWcip4IECBAgAABAgQIECBAgAABAgTKAoKuMpkCAgQIECBAgAABAgQIECBAgACBjgKCro5T0RMBAgQIECBAgAABAgQIECBAgEBZQNBVJlNAgAABAgQIECBAgAABAgQIECDQUUDQ1XEqeiJAgAABAgQIECBAgAABAgQIECgLCLrKZAoIECBAgAABAgQIECBAgAABAgQ6Cgi6Ok5FTwQIECBAgAABAgQIECBAgAABAmUBQVeZTAEBAgQIECBAgAABAgQIECBAgEBHgfMdm9LTugKfPn2aPn78OH348GF6//799Pbt2+mXX36ZXr9+Pb169Wq6cOHC3FBudyFAgAABAgQIECBAgMCuwLt376aXL1/Oxw45hsixRI4dcmyRY4wca+SYw4UAAQJrCAi61lBu/hj5pfPbb7/Nv4zevHkzvXjxYnry5MkccJ05c2b69ddfp6tXr34OvJo/He0RIECAAAECBAgQILCiQIKuBFzPnj2bDg4O5mOJHFPk2CKBV441BF0rDsRDETjlAoKuU/4CyNPP/7Dkl0/+5yW/nC5evDir5JdSfkFdv359unz58vTdd9/RIkCAAAECBAgQIECAwH8JZOVWjiWyquvp06fT48ePp4cPH87HFrk9xxo55nAhQIDAGgKCrjWUmz9GfumM5cbnz5+flxgn4Pr555+na9eufQ65zp071/yZaI8AAQIECBAgQIAAgbUFxkegJNTKR58k8MrxRP4TPV/nWEPQtfZUPB6B0ysg6Dq9s//8zLOMePwvTE5VHKHXpUuX5tVdWcmVACw/cyFAgAABAgQIECBAgMCuwPgolPF5v/nok4ReOXUx17ndqYu7Yr4mQGBJAUHXkronZN/j1MX8Qhqru3KOfcKtbFnJdfbsWUHXCZmnNgkQIECAAAECBAisKZAQK8cRWdmV0xSzJdzKf6Bnc+rimtPwWAQICLq8BmaBEXaN/41JsDW2rOTK1y4ECBAgQIAAAQIECBA4SiDHEyPwytcj+Bp/dfGoGrcRIEBgCQFB1xKqJ2yfYxlxfhnlku8Tbo2Aa5yyOK5P2NPTLgECBAgQIECAAAECCwqM44kRdOV6fD0CsHGfBduwawIECMwCgq4NvBB2Q6mcapjP1MpfTsxfSrx69er8gfI5LTGrssb/rozr8UtoXI9fRGEZ+x1fb4DKUyBAgAABAgQIECBAYAGBEWSN44o8xO7X49gixyT5epw9kutxzHLlypVp93OCdz9CJTUuXxcYrnEbx4QxzR8Yu3HjxvyRNEftIceO169fn++X++c4MrdlH7szOKrWbQQ6Cgi6Ok7ld/SUXxAJuS5cuDDlzSlvVLdv354ePHgwnxOfN6nxF09ynnzOmR/bOGc+IVcu45dUvvYLJQouBAgQIECAAAECBAgcR2D3WCL3z/cjgBmfAZxjkxy3jC3HLn/5y1+m+/fvz8cw+X6ELSNoOc5jn9b7DN/dgCvh4c2bN6d79+7NfxQg5vnjAEddMoeY37lzZ75/jiPHDPKz7Ndx4VFybusqIOjqOplCX3nTyZtP3oQScuUNLWFWzofPJbflzSp/3jd/7jcfNJ8tb3TjzS6hVy5H/WKaf+AfAgQIECBAgAABAgQI/A6BHK8k5BpnneT4JEHMWMl169atOej6/vvvpx9++GG6e/fuvAIpYZeg5dvgI+gaCx/iGtMseshfvYx7QsSc5XPUJSHYOI6MfULHbDmuzAyyX0HXUXJu6yog6Oo6mUJfYzVXlvkmqMr3+YWQN7gEXPll8fjx43k7ODiYr588eTI9ffp0fpSs5MqqLhcCBAgQIECAAAECBAj80QLjeCWhScKTHKNk9dBuqJKvs+X2hDQ51S6n3OUYJ0FL9uHyZYFhHK9xpk4WQyTAyvFgFjqMxQ2H95L7JQzLfbOSa2yZQY4pc2zJ/7Ca7zsLCLo6T+eYvY0VXXlz2v16BF1J4xNsPXz4cE7kk9jnflnx9fbt23nLCrDxhnjMh3U3AgQIECBAgAABAgQIfFNgnH2SEGacIpfVRn/961+nv/3tb/Nqo4RcCcFyDJNALFuOb6zo+ibvfGw3gq4c541jwtglLMyqrhz3jTN+Du9x1Ob+Mc+cdjdB42Ex33cXEHR1n9Ax+xtvTnlTyxvRSOSTwueXSdL53J4UP6FWlq0m1c/nduUNLbcdPm3xmA/tbgQIECBAgAABAgQIEPiiwPhMroRXCbJyjJKVWzmdLquNcspivk8ok2OT3D/HLtkSkllN9EXazz8Y4dbhoCvHgTl7JyHXlxY2pCbGsR7uu9e5PfdxIXBSBARdJ2VSX+lzvOmMN6DxBpVfEnkzyy+KXCfcyumK+QWSN7z8oklSn1AsQZcLAQIECBAgQIAAAQIE/miB3ZVCOQ5J2JVjkgReOU0xpzJmy89G4JLrEcDkehzz/NG9bWF/w2Y4DcMcB+ZYLwsavhRyjee/W3vYfnw/7uuaQHcBQVf3CR2zv7wxjc/nGiuzclvelJLGj/8ZyfX4RZM3vbFlpVfu70KAAAECBAgQIECAAIE/UuCo449xHDKOT3KdYGYcw+Ta8cnxpxCrHAcOsxFOjduzp3GceNRej6rL/cbtR9W4jUBXAUFX18n8jr7Gm1iu88aWS97MEnSNNH8sF87pjDkHPqu8cp/8orGq63egKyFAgAABAgQIECBA4KsCORYZnx+cY5Cs5BpnmYwzTMapctnRCFfG9Vd37oefBXaPB3e/zh2+FnKNHQzvw9fj564JnBQBQddJmdQx+xxvSuPu+T6nMuaXS0KuBFxZFjw+kyu/UPJL5mt/hWPsyzUBAgQIECBAgAABAgSqAjkWyWmJCbjyh7Lu3bs3fybX+CzhrObKccn4z/qx/8PHNuN2118WOGx2+PsvV/7vT/ap/d+9uYXAegKCrvWsV32k3TelBF355ZFfLgm5cn52fpGM/1V59erVvLIrH1LoQoAAAQIECBAgQIAAgT9SIMceWbmV44+s6Nr9XK7clmOV8XnDf+TjnvZ97R4TnnYLz/90CQi6TsG88z8j+eWRlVu55JdMfrnkz8yOPzWbz+j61gcUngIqT5EAAQIECBAgQIAAgT9YIMcjCbvycSk5yyT/AZ8txyfZcqxyeDXXH9yC3REgcIoEzvznXN1Pp+j5nsqnmgArf042K7ZyymK2BFvZclu23MdL4VS+PDxpAgQIECBAgAABAosKZGXRCLsSeOVUxmwJuLLltqzoEnYtOgY7J3BqBARdp2DUCbDGlkBrbLltBFxCrlPwQvAUCRAgQIAAAQIECPxJAgm7RuA1rhNsZRs/y7ULAQIE9hUQdO0rqJ4AAQIECBAgQIAAAQIECBAgQKCFwNkWXWiCAAECBAgQIECAAAECBAgQIECAwJ4Cgq49AZUTIECAAAECBAgQIECAAAECBAj0EBB09ZiDLggQIECAAAECBAgQIECAAAECBPYUEHTtCaicAAECBAgQIECAAAECBAgQIECgh4Cgq8ccdEGAAAECBAgQIECAAAECBAgQILCngKBrT0DlBAgQIECAAAECBAgQIECAAAECPQQEXT3moAsCBAgQIECAAAECBAgQIECAAIE9BQRdewIqJ0CAAAECBAgQIECAAAECBAgQ6CEg6OoxB10QIECAAAECBAgQIECAAAECBAjsKSDo2hNQOQECBAgQIECAAAECBAgQIECAQA8BQVePOeiCAAECBAgQIECAAAECBAgQIEBgTwFB156AygkQIECAAAECBAgQIECAAAECBHoICLp6zEEXBAgQIECAAAECBAgQIECAAAECewoIuvYEVE6AAAECBAgQIECAAAECBAgQINBDQNDVYw66IECAAAECBAgQIECAAAECBAgQ2FNA0LUnoHICBAgQIECAAAECBAgQIECAAIEeAoKuHnPQBQECBAgQIECAAAECBAgQIECAwJ4Cgq49AZUTIECAAAECBAgQIECAAAECBAj0EBB09ZiDLggQIECAAAECBAgQIECAAAECBPYUEHTtCaicAAECBAgQIECAAAECBAgQIECgh4Cgq8ccdEGAAAECBAgQIECAAAECBAgQILCngKBrT0DlBAgQIECAAAECBAgQIECAAAECPQQEXT3moAsCBAgQIECAAAECBAgQIECAAIE9BQRdewIqJ0CAAAECBAgQIECAAAECBAgQ6CEg6OoxB10QIECAAAECBAgQIECAAAECBAjsKSDo2hNQOQECBAgQIECAAAECBAgQIECAQA8BQVePOeiCAAECBAgQIECAAAECBAgQIEBgTwFB156AygkQIECAAAECBAgQIECAAAECBHoICLp6zEEXBAgQIECAAAECBAgQIECAAAECewoIuvYEVE6AAAECBAgQIECAAAECBAgQINBDQNDVYw66IECAAAECBAgQIECAAAECBAgQ2FNA0LUnoHICBAgQIECAAAECBAgQIECAAIEeAoKuHnPQBQECBAgQIECAAAECBAgQIECAwJ4Cgq49AZUTIECAAAECBAgQIECAAAECBAj0EBB09ZiDLggQIECAAAECBAgQIECAAAECBPYUEHTtCaicAAECBAgQIECAAAECBAgQIECgh4Cgq8ccdEGAAAECBAgQIECAAAECBAgQILCngKBrT0DlBAgQIECAAAECBAgQIECAAAECPQQEXT3moAsCBAgQIECAAAECBAgQIECAAIE9BQRdewIqJ0CAAAECBAgQIECAAAECBAgQ6CEg6OoxB10QIECAAAECBAgQIECAAAECBAjsKSDo2hNQOQECBAgQIECAAAECBAgQIECAQA8BQVePOeiCAAECBAgQIECAAAECBAgQIEBgTwFB156AygkQIECAAAECBAgQIECAAAECBHoICLp6zEEXBAgQIECAAAECBAgQIECAAAECewoIuvYEVE6AAAECBAj8Xzt2TAMAAIAwzL9rRPDsqAASUj4IECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCji6TkBxAgQIECBAgAABAgQIECBAgACBhoCjq7GDFgQIECBAgAABAgQIECBAgAABAqeAo+sEFCdAgAABAgQIECBAgAABAgQIEGgIOLoaO2hBgAABAgQIECBAgAABAgQIECBwCgy2PyVtI6iUqAAAAABJRU5ErkJggg=="
-        return s6_png_uri
-
-    elif shape == "T14":
-        # T14: hand-drawn sketch (user-provided, already bolded)
-        t14_png_uri = "data:image/png;base64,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d+68+g98RIAAgcEE9uzZMwtt8615+fuYBwECBEYQEHyMMAV7IECAAAEC3wrkHxRywHHz5s10/fr12e0tf/3rX9Pm5ubs8zkE8SBAgMDIAvfu3UtfffVV+uyzz1K+7SXfspff79+/P+3duzfl1wDxIECAwFYLLH37m6V/XVO71StbjwABAgQIEHhFIIcdOej485//nH7/+9/Pgo9bt27NfnDIP0w8fvz4la/3AQECBEYTyC9mmkOOHHa89dZb6fjx4+nXv/51+uUvf5nef//9dODAgdG2bD8ECExAwBUfExiyFgkQIEBgMQTyFR/5BUz//ve/pz/96U+z35iWO19aWkrbtm1Ly8vLKR/nNw8CBAj0FChvz3v+/PksoM0hbr5y7dKlSymHtzkE+clPfpJ+9rOf9dyqtQkQmLCA4GPCw9c6AQIECCyWQA49du7cObtUfGVlZRaALFYHdkuAQDSB/Doez549m92ql69Ky8f5czkQye+fPn36yuei9a8fAgQWQ0DwsRhzsksCBAgQIJB2796djh49mt5+++3ZpeT5knIPAgQI9BTIrz2UX3j5m2++mf0Vqvw6RfOrQPK+5iGIu+t7TsnaBAgIPpwDBAgQIEBgQQTy5eK/+c1v0kcffZTee++92eXjC7J12yRAIKhAvqXliy++SGfPnp39NZccfHgQIEBgNAHBx2gTsR8CBAgQIPADArt27UpHjhxJH374YTp58mQ6ePDgD3ylTxMgQGBrBL7++uvZ7Xf5io/8PcqDAAECIwosj7gpeyJAgAABAgQIECBAgAABAgQI1BAQfNRQVIMAAQIECBAgQIAAAQIECBAYUkDwMeRYbIoAAQIECBAgQIAAAQIECBCoISD4qKGoBgECBAgQIECAAAECBAgQIDCkgOBjyLHYFAECBAgQIECAAAECBAgQIFBDQPBRQ1ENAgQIECBAgAABAgQIECBAYEgBwceQY7EpAgQIECBAgAABAgQIECBAoIaA4KOGohoECBAgQIAAAQIECBAgQIDAkAKCjyHHYlMECBAgQIAAAQIECBAgQIBADQHBRw1FNQgQIECAAAECBAgQIECAAIEhBQQfQ47FpggQIECAAAECBAgQIECAAIEaAoKPGopqECBAgAABAgQIECBAgAABAkMKCD6GHItNESBAgAABAgQIECBAgAABAjUEBB81FNUgQIAAAQIECBAgQIAAAQIEhhQQfAw5FpsiQIAAAQIECBAgQIAAAQIEaggIPmooqkGAAAECBAgQIECAAAECBAgMKSD4GHIsNkWAAAECBAgQIECAAAECBAjUEBB81FBUgwABAgQIECBAgAABAgQIEBhSQPAx5FhsigABAgQIECBAgAABAgQIEKghIPiooagGAQIECBAgQIAAAQIECBAgMKSA4GPIsdgUAQIECBAgQIAAAQIECBAgUENA8FFDUQ0CBAgQIECAAAECBAgQIEBgSAHBx5BjsSkCBAgQIECAAAECBAgQIECghoDgo4aiGgQIECBAgAABAgQIECBAgMCQAoKPIcdiUwQIECBAgAABAgQIECBAgEANAcFHDUU1CBAgQIAAAQIECBAgQIAAgSEFBB9DjsWmCBAgQIAAAQIECBAgQIAAgRoCgo8aimoQIECAAAECBAgQIECAAAECQwoIPoYci00RIECAAAECBAgQIECAAAECNQQEHzUU1SBAgAABAgQIECBAgAABAgSGFBB8DDkWmyJAgAABAgQIECBAgAABAgRqCAg+aiiqQYAAAQIECBAgQIAAAQIECAwpIPgYciw2RYAAAQIECBAgQIAAAQIECNQQEHzUUFSDAAECBAgQIECAAAECBAgQGFJA8DHkWGyKAAECBAgQIECAAAECBAgQqCEg+KihqAYBAgQIECBAgAABAgQIECAwpIDgY8ix2BQBAgQIECBAgAABAgQIECBQQ0DwUUNRDQIECBAgQIAAAQIECBAgQGBIAcHHkGOxKQIECBAgQIAAAQIECBAgQKCGgOCjhqIaBAgQIECAAAECBAgQIECAwJACgo8hx2JTBAgQIECAAAECBAgQIECAQA0BwUcNRTUIECBAgAABAgQIECBAgACBIQUEH0OOxaYIECBAgAABAgQIECBAgACBGgKCjxqKahAgQIAAAQIECBAgQIAAAQJDCgg+hhyLTREgQIAAAQIECBAgQIAAAQI1BAQfNRTVIECAAAECBAgQIECAAAECBIYUEHwMORabIkCAAAECBAgQIECAAAECBGoICD5qKKpBgAABAgQIECBAgAABAgQIDCkg+BhyLDZFgAABAgQIECBAgAABAgQI1BAQfNRQVIMAAQIECBAgQIAAAQIECBAYUkDwMeRYbIoAAQIECBAgQIAAAQIECBCoISD4qKGoBgECBAgQIECAAAECBAgQIDCkgOBjyLHYFAECBAgQIECAAAECBAgQIFBDQPBRQ1ENAgQIECBAgAABAgQIECBAYEgBwceQY7EpAgQIECBAgAABAgQIECBAoIaA4KOGohoECBAgQIAAAQIECBAgQIDAkAKCjyHHYlMECBAgQIAAAQIECBAgQIBADQHBRw1FNQgQIECAAAECBAgQIECAAIEhBQQfQ47FpggQIECAAAECBAgQIECAAIEaAoKPGopqECBAgAABAgQIECBAgAABAkMKCD6GHItNESBAgAABAgQIECBAgAABAjUEBB81FNUgQIAAAQIECBAgQIAAAQIEhhQQfAw5FpsiQIAAAQIECBAgQIAAAQIEaggIPmooqkGAAAECBAgQIECAAAECBAgMKSD4GHIsNkWAAAECBAgQIECAAAECBAjUEBB81FBUgwABAgQIECBAgAABAgQIEBhSQPAx5FhsigABAgQIECBAgAABAgQIEKghIPiooagGAQIECBAgQIAAAQIECBAgMKSA4GPIsdgUAQIECBAgQIAAAQIECBAgUENA8FFDUQ0CBAgQIECAAAECBAgQIEBgSAHBx5BjsSkCBAgQIECAAAECBAgQIECghoDgo4aiGgQIECBAgAABAgQIECBAgMCQAoKPIcdiUwQIECBAgAABAgQIECBAgEANAcFHDUU1CBAgQIAAAQIECBAgQIAAgSEFBB9DjsWmCBAgQIAAAQIECBAgQIAAgRoCgo8aimoQIECAAAECBAgQIECAAAECQwoIPoYci00RIECAAAECBAgQIECAAAECNQQEHzUU1SBAgAABAgQIECBAgAABAgSGFBB8DDkWmyJAgAABAgQIECBAgAABAgRqCAg+aiiqQYAAAQIECBAgQIAAAQIECAwpIPgYciw2RYAAAQIECBAgQIAAAQIECNQQEHzUUFSDAAECBAgQIECAAAECBAgQGFJA8DHkWGyKAAECBAgQIECAAAECBAgQqCEg+KihqAYBAgQIECBAgAABAgQIECAwpIDgY8ix2BQBAgQIECBAgAABAgQIECBQQ0DwUUNRDQIECBAgQIAAAQIECBAgQGBIAcHHkGOxKQIECBAgQIAAAQIECBAgQKCGgOCjhqIaBAgQIECAAAECBAgQIECAwJACgo8hx2JTBAgQIECAAAECBAgQIECAQA0BwUcNRTUIECBAgAABAgQIECBAgACBIQUEH0OOxaYIECBAgAABAgQIECBAgACBGgKCjxqKahAgQIAAAQIECBAgQIAAAQJDCgg+hhyLTREgQIAAAQIECBAgQIAAAQI1BAQfNRTVIECAAAECBAgQIECAAAECBIYUEHwMORabIkCAAAECBAgQIECAAAECBGoICD5qKKpBgAABAgQIECBAgAABAgQIDCkg+BhyLDZFgAABAgQIECBAgAABAgQI1BAQfNRQVIMAAQIECBAgQIAAAQIECBAYUkDwMeRYbIoAAQIECBAgQIAAAQIECBCoISD4qKGoBgECBAgQIECAAAECBAgQIDCkgOBjyLHYFAECBAgQIECAAAECBAgQIFBDQPBRQ1ENAgQIECBAgAABAgQIECBAYEgBwceQY7EpAgQIECBAgAABAgQIECBAoIaA4KOGohoECBAgQIAAAQIECBAgQIDAkAKCjyHHYlMECBAgQIAAAQIECBAgQIBADQHBRw1FNQgQIECAAAECBAgQIECAAIEhBQQfQ47FpggQIECAAAECBAgQIECAAIEaAoKPGopqECBAgAABAgQIECBAgAABAkMKCD6GHItNESBAgAABAgQIECBAgAABAjUEBB81FNUgQIAAAQIECBAgQIAAAQIEhhQQfAw5FpsiQIAAAQIECBAgQIAAAQIEaggIPmooqkGAAAECBAgQIECAAAECBAgMKSD4GHIsNkWAAAECBAgQIECAAAECBAjUEBB81FBUgwABAgQIECBAgAABAgQIEBhSQPAx5FhsigABAgQIECBAgAABAgQIEKghIPiooagGAQIECBAgQIAAAQIECBAgMKSA4GPIsdgUAQIECBAgQIAAAQIECBAgUENA8FFDUQ0CBAgQIECAAAECBAgQIEBgSAHBx5BjsSkCBAgQIECAAAECBAgQIECghoDgo4aiGgQIECBAgAABAgQIECBAgMCQAoKPIcdiUwQIECBAgAABAgQIECBAgEANAcFHDUU1CBAgQIAAAQIECBAgQIAAgSEFBB9DjsWmCBAgQIAAAQIECBAgQIAAgRoCgo8aimoQIECAAAECBAgQIECAAAECQwoIPoYci00RIECAAAECBAgQIECAAAECNQQEHzUU1SBAgAABAgQIECBAgAABAgSGFBB8DDkWmyJAgAABAgQIECBAgAABAgRqCAg+aiiqQYAAAQIECBAgQIAAAQIECAwpIPgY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QIBATwHBR099axMgQIAAAQIECBAgQIAAAQJNBQQfTXkVJ0CAAAECBAgQIECAAAECBHoKCD566lubAAECBAgQIECAAAECBAgQaCog+GjKqzgBAgQIECBAgAABAgQIECDQU0Dw0VPf2gQIECBAgAABAgQIECBAgEBTAcFHU17FCRAgQIAAAQIECBAgQIAAgZ4Cgo+e+tYmQIAAAQIECBAgQIAAAQIEmgoIPpryKk6AAAECBAgQIECAAAECBAj0FBB89NS3NgECBAgQIECAAAECBAgQINBUQPDRlFdxAgQIECBAgAABAgQIECBAoKeA4KOnvrUJECBAgAABAgQIECBAgACBpgKCj6a8ihMgQIAAAQIECBAgQIAAAQI9BQQfPfWtTYAAAQIECBAgQIAAAQIECDQVEHw05VWcAAECBAgQIECAAAECBAgQ6Ckg+Oipb20CBAgQIECAAAECBAgQIECgqYDgoymv4gQIECBAgAABAgQIECBAgEBPAcFHT31rEyBAgAABAgQIECBAgAABAk0FBB9NeRUnQIAAAQIECBAgQIAAAQIEegoIPnrqW5sAAQIECBAgQIAAAQIECBBoKiD4aMqrOAECBAgQIECAAAECBAgQINBTQPDRU9/aBAgQIECAAAECBAgQIECAQFMBwUdTXsUJECBAgAABAgQIECBAgACBngKCj5761iZAgAABAgQIECBAgAABAgSaCgg+mvIqToAAAQIECBAgQIAAAQIECPQUEHz01Lc2AQIECBAgQIAAAQIECBAg0FRA8NGUV3ECBAgQIECAAAECBAgQIECgp4Dgo6e+tQkQIECAAAECBAgQIECAAIGmAoKPpryKEyBAgAABAgQIECBAgAABAj0FBB899a1NgAABAgQIECBAgAABAgQINBUQfDTlVZwAAQIECBAgQIAAAQIECBDoKSD46KlvbQIECBAgQIAAAQIECBAgQKCpgOCjKa/iBAgQIECAAAECBAgQIECAQE8BwUdPfWsTIECAAAECBAgQIECAAAECTQUEH015FSdAgAABAgQIECBAgAABAgR6Cgg+eupbmwABAgQIECBAgAABAgQIEGgqIPhoyqs4AQIECBAgQIAAAQIECBAg0FNA8NFT39oECBAgQIAAAQIECBAgQIBAUwHBR1NexQkQIECAAAECBAgQIECAAIGeAoKPnvrWJkCAAAECBAgQIECAAAECBJoKCD6a8ipOgAABAgQIECBAgAABAgQI9BQQfPTUtzYBAgQIECBAgAABAgQIECDQVEDw0ZRXcQIECBAgQIAAAQIECBAgQKCngOCjp761CRAgQIAAAQIECBAgQIAAgaYCgo+mvIoTIECAAAECBAgQIECAAAECPQUEHz31rU2AAAECBAgQIECAAAECBAg0FRB8NOVVnAABAgQIECBAgAABAgQIEOgpIPjoqW9tAgQIECBAgAABAgQIECBAoKmA4KMpr+IECBAgQIAAAQIECBAgQIBATwHBR099axMgQIAAAQIECBAgQIAAAQJNBQQfTXkVJ0CAAAECBAgQIECAAAECBHoKCD566lubAAECBAgQIECAAAECBAgQaCog+GjKqzgBAgQIECBAgAABAgQIECDQU0Dw0VPf2gQIECBAgAABAgQIECBAgEBTAcFHU17FCRAgQIAAAQIECBAgQIAAgZ4Cgo+e+tYmQIAAAQIECBAgQIAAAQIEmgoIPpryKk6AAAECBAgQIECAAAECBAj0FBB89NS3NgECBAgQIECAAAECBAgQINBUQPDRlFdxAgQIECBAgAABAgQIECBAoKeA4KOnvrUJECBAgAABAgQIECBAgACBpgKCj6a8ihMgQIAAAQIECBAgQIAAAQI9BQQfPfWtTYAAAQIECBAgQIAAAQIECDQVEHw05VWcAAECBAgQIECAAAECBAgQ6Ckg+Oipb20CBAgQIECAAAECBAgQIECgqYDgoymv4gQIECBAgAABAgQIECBAgEBPAcFHT31rEyBAgAABAgQIECBAgAABAk0FBB9NeRUnQIAAAQIECBAgQIAAAQIEegoIPnrqW5sAAQIECBAgQIAAAQIECBBoKiD4aMqrOAECBAgQIECAAAECBAgQINBTQPDRU9/aBAgQIECAAAECBAgQIECAQFMBwUdTXsUJECBAgAABAgQIECBAgACBngKCj5761iZAgAABAgQIECBAgAABAgSaCgg+mvIqToAAAQIECBAgQIAAAQIECPQUEHz01Lc2AQIECBAgQIAAAQIECBAg0FRA8NGUV3ECBAgQIECAAAECBAgQIECgp4Dgo6e+tQkQIECAAAECBAgQIECAAIGmAoKPpryKEyBAgAABAgQIECBAgAABAj0FBB899a1NgAABAgQIECBAgAABAgQINBUQfDTlVZwAAQIECBAgQIAAAQIECBDoKSD46KlvbQIECBAgQIAAAQIECBAgQKCpgOCjKa/iBAgQIECAAAECBAgQIECAQE8BwUdPfWsTIECAAAECBAgQIECAAAECTQUEH015FSdAgAABAgQIECBAgAABAgR6Cgg+eupbmwABAgQIECBAgAABAgQIEGgqIPhoyqs4AQIECBAgQIAAAQIECBAg0FNA8NFT39oECBAgQIAAAQIECBAgQIBAUwHBR1NexQkQIECAAAECBAgQIECAAIGeAoKPnvrWJkCAAAECBAgQIECAAAECBJoKCD6a8ipOgAABAgQIECBAgAABAgQI9BQQfPTUtzYBAgQIECBAgAABAgQIECDQVEDw0ZRXcQIECBAgQIAAAQIECBAgQKCngOCjp761CRAgQIAAAQIECBAgQIAAgaYCgo+mvIoTIECAAAECBAgQIECAAAECPQUEHz31rU2AAAECBAgQIECAAAECBAg0FRB8NOVVnAABAgQIECBAgAABAgQIEOgpIPjoqW9tAgQIECBAgAABAgQIECBAoKmA4KMpr+IECBAgQIAAAQIECBAgQIBATwHBR099axMgQIAAAQIECBAgQIAAAQJNBQQfTXkVJ0CAAAECBAgQIECAAAECBHoKCD566lubAAECBAgQIECAAAECBAgQaCog+GjKqzgBAgQIECBAgAABAgQIECDQU0Dw0VPf2gQIECBAgAABAgQIECBAgEBTAcFHU17FCRAgQIAAAQIECBAgQIAAgZ4Cgo+e+tYmQIAAAQIECBAgQIAAAQIEmgoIPpryKk6AAAECBAgQIECAAAECBAj0FBB89NS3NgECBAgQIECAAAECBAgQINBUQPDRlFdxAgQIECBAgAABAgQIECBAoKeA4KOnvrUJECBAgAABAgQIECBAgACBpgKCj6a8ihMgQIAAAQIECBAgQIAAAQI9BQQfPfWtTYAAAQIECBAgQIAAAQIECDQVEHw05VWcAAECBAgQIECAAAECBAgQ6Ckg+Oipb20CBAgQIECAAAECBAgQIECgqYDgoymv4gQIECBAgAABAgQIECBAgEBPAcFHT31rEyBAgAABAgQIECBAgAABAk0FBB9NeRUnQIAAAQIECBAgQIAAAQIEegoIPnrqW5sAAQIECBAgQIAAAQIECBBoKiD4aMqrOAECBAgQIECAAAECBAgQINBTQPDRU9/aBAgQIECAAAECBAgQIECAQFMBwUdTXsUJECBAgAABAgQIECBAgACBngKCj5761iZAgAABAgQIECBAgAABAgSaCgg+mvIqToAAAQIECBAgQIAAAQIECPQUEHz01Lc2AQIECBAgQIAAAQIECBAg0FRA8NGUV3ECBAgQIECAAAECBAgQIECgp4Dgo6e+tQkQIECAAAECBAgQIECAAIGmAoKPpryKEyBAgAABAgQIECBAgAABAj0FBB899a1NgAABAgQIECBAgAABAgQINBUQfDTlVZwAAQIECBAgQIAAAQIECBDoKSD46KlvbQIECBAgQIAAAQIECBAgQKCpgOCjKa/iBAgQIECAAAECBAgQIECAQE8BwUdPfWsTIECAAAECBAgQIECAAAECTQUEH015FSdAgAABAgQIECBAgAABAgR6Cgg+eupbmwABAgQIECBAgAABAgQIEGgqIPhoyqs4AQIECBAgQIAAAQIECBAg0FNA8NFT39oECBAgQIAAAQIECBAgQIBAUwHBR1NexQkQIECAAAECBAgQIECAAIGeAoKPnvrWJkCAAAECBAgQIECAAAECBJoKCD6a8ipOgAABAgQIECBAgAABAgQI9BQQfPTUtzYBAgQIECBAgAABAgQIECDQVEDw0ZRXcQIECBAgQIAAAQIECBAgQKCngOCjp761CRAgQIAAAQIECBAgQIAAgaYCgo+mvIoTIECAAAECBAgQIECAAAECPQUEHz31rU2AAAECBAgQIECAAAECBAg0FRB8NOVVnAABAgQIECBAgAABAgQIEOgpIPjoqW9tAgQIECBAgAABAgQIECBAoKmA4KMpr+IECBAgQIAAAQIECBAgQIBATwHBR099axMgQIAAAQIECBAgQIAAAQJNBQQfTXkVJ0CAAAECBAgQIECAAAECBHoKCD566lubAAECBAgQIECAAAECBAgQaCog+GjKqzgBAgQIECBAgAABAgQIECDQU0Dw0VPf2gQIECBAgAABAgQIECBAgEBTAcFHU17FCRAgQIAAAQIECBAgQIAAgZ4Cgo+e+tYmQIAAAQIECBAgQIAAAQIEmgoIPpryKk6AAAECBAgQIECAAAECBAj0FBB89NS3NgECBAgQIECAAAECBAgQINBUQPDRlFdxAgQIECBAgAABAgQIECBAoKeA4KOnvrUJECBAgAABAgQIECBAgACBpgKCj6a8ihMgQIAAAQIECBAgQIAAAQI9BQQfPfWtTYAAAQIECBAgQIAAAQIECDQVEHw05VWcAAECBAgQIECAAAECBAgQ6Ckg+Oipb20CBAgQIECAAAECBAgQIECgqYDgoymv4gQIECBAgAABAgQIECBAgEBPAcFHT31rEyBAgAABAgQIECBAgAABAk0FBB9NeRUnQIAAAQIECBAgQIAAAQIEegoIPnrqW5sAAQIECBAgQIAAAQIECBBoKiD4aMqrOAECBAgQIECAAAECBAgQINBTQPDRU9/aBAgQIECAAAECBAgQIECAQFMBwUdTXsUJECBAgAABAgQIECBAgACBngKCj5761iZAgAABAgQIECBAgAABAgSaCgg+mvIqToAAAQIECBAgQIAAAQIECPQUWOm5uLUJTFHg4cOH6cqVK+nChQvpyZMnaWNjY4oMeiZAgACBIAIvX75ML168SOX7IK0tRBtLS0spvy0vL8/e8vFWPm7evJm++OKL2XOb/BzHgwABAiMKCD5GnIo9hRbITxBOnz6dLl26lNbX19POnTtD96s5AgQIEIgtkEOPZ8+epadPn84C/fyxx9YJ5MBjZWUlbd++ffa2bdu2rVv825UeP36cbt++na5du5bycxwPAgQIjCgg+BhxKvYUWuDBgwfp8uXLaXNzc/ZEZaufoITG1RwBAgQIbLnA8+fP/x185PAjf+yxdQJl8LFjx4601c8ryvnnEMSDAAECIwoIPkacij2FFshPEPITg3ybS36ystWXpIbG1RwBAgQIbLlAeYvL/JaXLd/EhBec++erbvLzi61+XjFfP78Xek34RNQ6gcEFBB+DD8j2Fk8g/7blwIED6d13302/+tWv0v79+9OtW7dml4Heu3dv9qQkPznxIECAAAECBAi8qUAOHPJjlNAhPw/au3fv7PlPfh2z999/P73zzjuz50b5v3kQIECgh8DSt98s//Xdssfq1iQQUCD/tuXu3buz+1yvX7+eLl68mM6cOZPOnTs3e0HT/DkPAgQIECBAgEBEgfzLnw8++CCdPHly9gugHHy8/fbbsxdzz78MWl1djdi2nggQGFzAFR+DD8j2Fk9gfsVH/i1HvuojPwH45z//OXvRry+//DLdv39/8ZqyYwIECBAg8AMC+Xdo81tc5u9/4Et9uoFAvrUlv/X6qy6vt7Rv3750+PDh9POf/zz99re/TceOHZu97sh8f69/vY8JECCwFQKCj61QtsakBOb31s6fiOQgJP92Y21tLeUnAzkE8SBAgAABAlEEyhe39OKmWz/V3i9u+nrH+blOfs6ze/fu2fOf/Ndm5s+J5s+RXv83PiZAgEBrAcFHa2H1Jykw/x97fp//x3/06NF04sSJlEOQGzduTNJE0wQIECAQUyBf5eHP2fabbRl85JBhq/+qy+ud5yte81UeP/3pT2cBSO/9vL4/HxMgME0Br/ExzbnregsFHj16NHth0/y6H/k2l/zXXDwIECBAgEAUAbe69J3k/GqK+a0k81++9NpV/iXP/CrX9fV1r+nRaxDWJUDgFQHBxyscPiBAgAABAgQIECBAgAABAgQiCSxHakYvBAgQIECAAAECBAgQIECAAIFSQPBRajgmQIAAAQIECBAgQIAAAQIEQgkIPkKNUzMECBAgQIAAAQIECBAgQIBAKSD4KDUcEyBAgAABAgQIECBAgAABAqEEBB+hxqkZAgQIECBAgAABAgQIECBAoBQQfJQajgkQIECAAAECBAgQIECAAIFQAoKPUOPUDAECBAgQIECAAAECBAgQIFAKCD5KDccECBAgQIAAAQIECBAgQIBAKAHBR6hxaoYAAQIECBAgQIAAAQIECBAoBQQfpYZjAgQIECBAgAABAgQIECBAIJSA4CPUODVDgAABAgQIECBAgAABAgQIlAKCj1LDMQECBAgQIECAAAECBAgQIBBKQPARapyaIUCAAAECBAgQIECAAAECBEoBwUep4ZgAAQIECBAgQIAAAQIECBAIJSD4CDVOzRAgQIAAAQIECBAgQIAAAQKlgOCj1HBMgAABAgQIECBAgAABAgQIhBIQfIQap2YIECBAgAABAgQIECBAgACBUkDwUWo4JkCAAAECBAgQIECAAAECBEIJCD5CjVMzBAgQIECAAAECBAgQIECAQCkg+Cg1HBMgQIAAAQIECBAgQIAAAQKhBAQfocapGQIECBAgQIAAAQIECBAgQKAUEHyUGo4JECBAgAABAgQIECBAgACBUAKCj1Dj1AwBAgQIECBAgAABAgQIECBQCgg+Sg3HBAgQIECAAAECBAgQIECAQCgBwUeocWqGAAECBAgQIECAAAECBAgQKAUEH6WGYwIECBAgQIAAAQIECBAgQCCUgOAj1Dg1Q4AAAQIECBAgQIAAAQIECJQCgo9SwzEBAgQIECBAgAABAgQIECAQSkDwEWqcmiFAgAABAgQIECBAgAABAgRKAcFHqeGYAAECBAgQIECAAAECBAgQCCUg+Ag1Ts0QIECAAAECBAgQIECAAAECpYDgo9RwTIAAAQIECBAgQIAAAQIECIQSEHyEGqdmCBAgQIAAAQIECBAgQIAAgVJA8FFqOCZAgAABAgQIECBAgAABAgRCCQg+Qo1TMwQIECBAgAABAgQIECBAgEApIPgoNRwTIECAAAECBAgQIECAAAECoQQEH6HGqRkCBAgQIECAAAECBAgQIECgFBB8lBqOCRAgQIAAAQIECBAgQIAAgVACgo9Q49QMAQIECBAgQIAAAQIECBAgUAoIPkoNxwQIECBAgAABAgQIECBAgEAoAcFHqHFqhgABAgQIECBAgAABAgQIECgFBB+lhmMCBAgQIECAAAECBAgQIEAglIDgI9Q4NUOAAAECBAgQIECAAAECBAiUAoKPUsMxAQIECBAgQIAAAQIECBAgEEpA8BFqnJohQIAAAQIECBAgQIAAAQIESgHBR6nhmAABAgQIECBAgAABAgQIEAglIPgINU7NECBAgAABAgQIECBAgAABAqWA4KPUcEyAAAECBAgQIECAAAECBAiEEhB8hBqnZggQIECAAAECBAgQIECAAIFSQPBRajgmQIAAAQIECBAgQIAAAQIEQgkIPkKNUzMECBAgQIAAAQIECBAgQIBAKSD4KDUcEyBAgAABAgQIECBAgKiTKYsAAAiOSURBVAABAqEEBB+hxqkZAgQIECBAgAABAgQIECBAoBQQfJQajgkQIECAAAECBAgQIECAAIFQAoKPUOPUDAECBAgQIECAAAECBAgQIFAKCD5KDccECBAgQIAAAQIECBAgQIBAKAHBR6hxaoYAAQIECBAgQIAAAQIECBAoBQQfpYZjAgQIECBAgAABAgQIECBAIJSA4CPUODVDgAABAgQIECBAgAABAgQIlAKCj1LDMQECBAgQIECAAAECBAgQIBBKQPARapyaIUCAAAECBAgQIECAAAECBEoBwUep4ZgAAQIECBAgQIAAAQIECBAIJSD4CDVOzRAgQIAAAQIECBAgQIAAAQKlgOCj1HBMgAABAgQIECBAgAABAgQIhBIQfIQap2YIECBAgAABAgQIECBAgACBUkDwUWo4JkCAAAECBAgQIECAAAECBEIJCD5CjVMzBAgQIECAAAECBAgQIECAQCkg+Cg1HBMgQIAAAQIECBAgQIAAAQKhBAQfocapGQIECBAgQIAAAQIECBAgQKAUEHyUGo4JECBAgAABAgQIECBAgACBUAKCj1Dj1AwBAgQIECBAgAABAgQIECBQCgg+Sg3HBAgQIECAAAECBAgQIECAQCgBwUeocWqGAAECBAgQIECAAAECBAgQKAUEH6WGYwIECBAgQIAAAQIECBAgQCCUgOAj1Dg1Q4AAAQIECBAgQIAAAQIECJQCgo9SwzEBAgQIECBAgAABAgQIECAQSkDwEWqcmiFAgAABAgQIECBAgAABAgRKAcFHqeGYAAECBAgQIECAAAECBAgQCCUg+Ag1Ts0QIECAAAECBAgQIECAAAECpYDgo9RwTIAAAQIECBAgQIAAAQIECIQSEHyEGqdmCBAgQIAAAQIECBAgQIAAgVJA8FFqOCZAgAABAgQIECBAgAABAgRCCQg+Qo1TMwQIECBAgAABAgQIECBAgEApIPgoNRwTIECAAAECBAgQIECAAAECoQQEH6HGqRkCBAgQIECAAAECBAgQIECgFBB8lBqOCRAgQIAAAQIECBAgQIAAgVACgo9Q49QMAQIECBAgQIAAAQIECBAgUAoIPkoNxwQIECBAgAABAgQIECBAgEAoAcFHqHFqhgABAgQIECBAgAABAgQIECgFBB+lhmMCBAgQIECAAAECBAgQIEAglIDgI9Q4NUOAAAECBAgQIECAAAECBAiUAoKPUsMxAQIECBAgQIAAAQIECBAgEEpA8BFqnJohQIAAAQIECBAgQIAAAQIESgHBR6nhmAABAgQIECBAgAABAgQIEAglIPgINU7NECBAgAABAgQIECBAgAABAqWA4KPUcEyAAAECBAgQIECAAAECBAiEEhB8hBqnZggQIECAAAECBAgQIECAAIFSQPBRajgmQIAAAQIECBAgQIAAAQIEQgkIPkKNUzMECBAgQIAAAQIECBAgQIBAKSD4KDUcEyBAgAABAgQIECBAgAABAqEEBB+hxqkZAgQIECBAgAABAgQIECBAoBQQfJQajgkQIECAAAECBAgQIECAAIFQAoKPUOPUDAECBAgQIECAAAECBAgQIFAKCD5KDccECBAgQIAAAQIECBAgQIBAKAHBR6hxaoYAAQIECBAgQIAAAQIECBAoBQQfpYZjAgQIECBAgAABAgQIECBAIJSA4CPUODVDgAABAgQIECBAgAABAgQIlAKCj1LDMQECBAgQIECAAAECBAgQIBBKQPARapyaIUCAAAECBAgQIECAAAECBEoBwUep4ZgAAQIECBAgQIAAAQIECBAIJSD4CDVOzRAgQIAAAQIECBAgQIAAAQKlgOCj1HBMgAABAgQIECBAgAABAgQIhBIQfIQap2YIECBAgAABAgQIECBAgACBUkDwUWo4JkCAAAECBAgQIECAAAECBEIJCD5CjVMzBAgQIECAAAECBAgQIECAQCkg+Cg1HBMgQIAAAQIECBAgQIAAAQKhBAQfocapGQIECBAgQIAAAQIECBAgQKAUEHyUGo4JECBAgAABAgQIECBAgACBUAKCj1Dj1AwBAgQIECBAgAABAgQIECBQCgg+Sg3HBAgQIECAAAECBAgQIECAQCgBwUeocWqGAAECBAgQIECAAAECBAgQKAUEH6WGYwIECBAgQIAAAQIECBAgQCCUgOAj1Dg1Q4AAAQIECBAgQIAAAQIECJQCgo9SwzEBAgQIECBAgAABAgQIECAQSkDwEWqcmiFAgAABAgQIECBAgAABAgRKAcFHqeGYAAECBAgQIECAAAECBAgQCCUg+Ag1Ts0QIECAAAECBAgQIECAAAECpYDgo9RwTIAAAQIECBAgQIAAAQIECIQSEHyEGqdmCBAgQIAAAQIECBAgQIAAgVJA8FFqOCZAgAABAgQIECBAgAABAgRCCQg+Qo1TMwQIECBAgAABAgQIECBAgEApIPgoNRwTIECAAAECBAgQIECAAAECoQQEH6HGqRkCBAgQIECAAAECBAgQIECgFBB8lBqOCRAgQIAAAQIECBAgQIAAgVACgo9Q49QMAQIECBAgQIAAAQIECBAgUAoIPkoNxwQIECBAgAABAgQIECBAgEAoAcFHqHFqhgABAgQIECBAgAABAgQIECgFBB+lhmMCBAgQIECAAAECBAgQIEAglIDgI9Q4NUOAAAECBAgQIECAAAECBAiUAoKPUsMxAQIECBAgQIAAAQIECBAgEEpA8BFqnJohQIAAAQIECBAgQIAAAQIESgHBR6nhmAABAgQIECBAgAABAgQIEAglIPgINU7NECBAgAABAgQIECBAgAABAqWA4KPUcEyAAAECBAgQIECAAAECBAiEEhB8hBqnZggQIECAAAECBAgQIECAAIFSQPBRajgmQIAAAQIECBAgQIAAAQIEQgkIPkKNUzMECBAgQIAAAQIECBAgQIBAKfA/BD4/WgrlR7gAAAAASUVORK5CYII="
-        return t14_png_uri
-
-    elif shape == "Rect":
-        xl, xr = m + 4, W - m - 4
-        yt, yb = m + 6, H - m - 6
-        lines.append(ln(xl, yt, xr, yt))
-        lines.append(ln(xr, yt, xr, yb))
-        lines.append(ln(xr, yb, xl, yb))
-        lines.append(ln(xl, yb, xl, yt))
-
-    elif shape == "Rng":
-        cx = W / 2
-        cy = H / 2
-        r  = min(W, H) / 2 - m
-        lines.append(
-            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}"/>'
-        )
-
-    else:
-        # Unknown — draw as straight
-        y = H * 0.44
-        lines.append(ln(m, y, W - m, y))
-
-    inner = "".join(lines)
-    svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" '
-        f'width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
-        f'<rect width="{W}" height="{H}" fill="white" rx="3"/>'
-        f'<g stroke="#1a1d23" stroke-width="{lw}" fill="none" '
-        f'stroke-linecap="round" stroke-linejoin="round">'
-        f'{inner}'
-        f'</g></svg>'
-    )
-    b64 = base64.b64encode(svg.encode()).decode()
-    return f"data:image/svg+xml;base64,{b64}"
 
 # ── Smart field predictions ───────────────────────────────────────────────────
 # Maps template → [(trigger_field, target_field, fn(trigger_val) → suggested_val)]
@@ -1512,7 +705,7 @@ def _ft_predict(v, fn=lambda x: x):
     parsed = _parse_ft_in(str(v)) if isinstance(v, str) else v
     if parsed is None:
         return v
-    return _format_ft_in(fn(float(parsed)))
+    return fmt_ft(fn(float(parsed)))
 
 
 _FIELD_PREDICTIONS: dict[str, list] = {
@@ -1872,11 +1065,11 @@ with inp_col:
         if _src == "ext" and _cur_ext is not None and (_ext_chg or _t_chg):
             _xef = _parse_ft_in(str(_cur_ext))
             if _xef is not None:
-                st.session_state[_int_wk] = _format_ft_in(max(0, _xef - 2 * _cur_t / 12.0))
+                st.session_state[_int_wk] = fmt_ft(max(0, _xef - 2 * _cur_t / 12.0))
         elif _src == "int" and _cur_int is not None and (_int_chg or _t_chg):
             _xif = _parse_ft_in(str(_cur_int))
             if _xif is not None:
-                st.session_state[_ext_wk] = _format_ft_in(_xif + 2 * _cur_t / 12.0)
+                st.session_state[_ext_wk] = fmt_ft(_xif + 2 * _cur_t / 12.0)
 
         st.session_state[_prev_t_k] = _cur_t
 
@@ -1886,9 +1079,9 @@ with inp_col:
         _x_def   = float(_x_field.default) if _x_field.default is not None else 5.5
         _int_def = max(0, _x_def - 2 * 9 / 12.0)
         if _ext_wk not in st.session_state:
-            st.session_state[_ext_wk] = _format_ft_in(_x_def)
+            st.session_state[_ext_wk] = fmt_ft(_x_def)
         if _int_wk not in st.session_state:
-            st.session_state[_int_wk] = _format_ft_in(_int_def)
+            st.session_state[_int_wk] = fmt_ft(_int_def)
 
         _section_label("Dimensions")
         c1, c2 = st.columns(2)
@@ -1926,18 +1119,18 @@ with inp_col:
         if _ye_chg and not _yi_chg:
             _yef = _parse_ft_in(str(_cur_ye))
             if _yef is not None:
-                st.session_state[_yint_wk] = _format_ft_in(max(0, _yef - 2 * _cur_t / 12.0))
+                st.session_state[_yint_wk] = fmt_ft(max(0, _yef - 2 * _cur_t / 12.0))
         elif _yi_chg and not _ye_chg:
             _yif = _parse_ft_in(str(_cur_yi))
             if _yif is not None:
-                st.session_state[_yext_wk] = _format_ft_in(_yif + 2 * _cur_t / 12.0)
+                st.session_state[_yext_wk] = fmt_ft(_yif + 2 * _cur_t / 12.0)
         elif _t_chg and not _ye_chg and not _yi_chg:
             _yif = _parse_ft_in(str(st.session_state.get(_yint_wk, "")))
             if _yif is not None:
-                st.session_state[_yext_wk] = _format_ft_in(_yif + 2 * _cur_t / 12.0)
+                st.session_state[_yext_wk] = fmt_ft(_yif + 2 * _cur_t / 12.0)
 
-        _y_int_def = _format_ft_in(_Y_INT_IN / 12.0)
-        _y_ext_def = _format_ft_in((_Y_INT_IN + 2 * _cur_t) / 12.0)
+        _y_int_def = fmt_ft(_Y_INT_IN / 12.0)
+        _y_ext_def = fmt_ft((_Y_INT_IN + 2 * _cur_t) / 12.0)
         if _yext_wk not in st.session_state:
             st.session_state[_yext_wk] = _y_ext_def
         if _yint_wk not in st.session_state:
@@ -1990,9 +1183,9 @@ with inp_col:
         _xef    = _parse_ft_in(str(_cur_xe)) if _cur_xe is not None else _x_def
         if _xef is None:
             _xef = _x_def
-        _xi_computed = _format_ft_in(max(0, _xef - 2 * _cur_t / 12.0))
+        _xi_computed = fmt_ft(max(0, _xef - 2 * _cur_t / 12.0))
         if _ext_wk not in st.session_state:
-            st.session_state[_ext_wk] = _format_ft_in(_x_def)
+            st.session_state[_ext_wk] = fmt_ft(_x_def)
 
         _section_label("Dimensions")
         c1, c2 = st.columns(2)
@@ -2020,9 +1213,9 @@ with inp_col:
         _yef    = _parse_ft_in(str(_cur_ye)) if _cur_ye is not None else _y_def
         if _yef is None:
             _yef = _y_def
-        _yi_computed = _format_ft_in(max(0, _yef - 2 * _cur_t / 12.0))
+        _yi_computed = fmt_ft(max(0, _yef - 2 * _cur_t / 12.0))
         if _ye_wk not in st.session_state:
-            st.session_state[_ye_wk] = _format_ft_in(_y_def)
+            st.session_state[_ye_wk] = fmt_ft(_y_def)
 
         _section_label("Y Dimensions")
         c3, c4 = st.columns(2)
@@ -2072,9 +1265,9 @@ with inp_col:
         _xef    = _parse_ft_in(str(_cur_xe)) if _cur_xe is not None else _x_def
         if _xef is None:
             _xef = _x_def
-        _xi_computed = _format_ft_in(max(0, _xef - 2 * _cur_t / 12.0))
+        _xi_computed = fmt_ft(max(0, _xef - 2 * _cur_t / 12.0))
         if _ext_wk not in st.session_state:
-            st.session_state[_ext_wk] = _format_ft_in(_x_def)
+            st.session_state[_ext_wk] = fmt_ft(_x_def)
 
         _section_label("Dimensions")
         c1, c2 = st.columns(2)
@@ -2101,9 +1294,9 @@ with inp_col:
         _yemf    = _parse_ft_in(str(_cur_yem)) if _cur_yem is not None else _y_def
         if _yemf is None:
             _yemf = _y_def
-        _yi_computed = _format_ft_in(max(0, _yemf - 2 * _cur_t / 12.0))
+        _yi_computed = fmt_ft(max(0, _yemf - 2 * _cur_t / 12.0))
         if _yext_wk not in st.session_state:
-            st.session_state[_yext_wk] = _format_ft_in(_y_def)
+            st.session_state[_yext_wk] = fmt_ft(_y_def)
 
         # ── Y Expanded row
         _yexpext_wk = f"primary_{_tname}__y_expanded_ft"
@@ -2113,9 +1306,9 @@ with inp_col:
         _yexpf      = _parse_ft_in(str(_cur_yexp)) if _cur_yexp is not None else _yexp_def
         if _yexpf is None:
             _yexpf = _yexp_def
-        _yexpi_computed = _format_ft_in(max(0, _yexpf - 2 * _cur_t / 12.0))
+        _yexpi_computed = fmt_ft(max(0, _yexpf - 2 * _cur_t / 12.0))
         if _yexpext_wk not in st.session_state:
-            st.session_state[_yexpext_wk] = _format_ft_in(_yexp_def)
+            st.session_state[_yexpext_wk] = fmt_ft(_yexp_def)
 
         _section_label("Y Dimensions")
         c3, c4 = st.columns(2)
@@ -2187,7 +1380,7 @@ with inp_col:
             except Exception:
                 _h_ft = float(_hw_h_field.default or 5.0)
             _h1_floor     = _h_ft + 1.0
-            _h1_floor_str = _format_ft_in(_h1_floor)
+            _h1_floor_str = fmt_ft(_h1_floor)
 
             # Always ensure H1 ≥ floor: seed on first visit, bump up if H increased
             _cur_h1 = st.session_state.get(_h1_key)
@@ -2247,7 +1440,7 @@ with inp_col:
                 _hw_max_in  = 83
             if _hw_h_in > _hw_max_in:
                 st.warning(
-                    f"⚠ H = {_format_ft_in(_h_ft)} exceeds the standard Caltrans plan max "
+                    f"⚠ H = {fmt_ft(_h_ft)} exceeds the standard Caltrans plan max "
                     f"of {_hw_max_str}. "
                     "Walls taller than this limit require a retaining wall detail "
                     "(B3-1A / B3-1B / B3-1C)."

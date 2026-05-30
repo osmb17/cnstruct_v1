@@ -191,7 +191,11 @@ def fmt_inches(total_in: float) -> str:
     else:
         whole = int(frac)
         num = round((frac - whole) * 8)
-        inch_str = f'{whole} {num}/8"'
+        # reduce fraction: 4/8 → 1/2, 2/8 → 1/4, 6/8 → 3/4, etc.
+        from math import gcd
+        g = gcd(num, 8)
+        num, den = num // g, 8 // g
+        inch_str = f'{whole} {num}/{den}"' if whole else f'{num}/{den}"'
     if feet == 0:
         return f'0\'-{inch_str}'
     return f"{feet}'-{inch_str}"

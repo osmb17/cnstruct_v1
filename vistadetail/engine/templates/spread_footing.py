@@ -5,6 +5,9 @@ Rectangular spread footing with bottom mat (transverse + longitudinal)
 and vertical column/wall dowels. #5@12oc bottom mat, #5 dowels, 3\" cover.
 """
 
+# Rules: vistadetail/engine/rules/footing_rules.py
+
+
 from __future__ import annotations
 
 from vistadetail.engine.schema import InputField, Params
