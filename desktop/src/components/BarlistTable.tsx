@@ -19,7 +19,7 @@ export default function BarlistTable({ bars }: Props) {
             <th>Size</th>
             <th>Qty</th>
             <th>Length</th>
-            <th>Shape</th>
+            <th>Type</th>
             <th>Bend #</th>
             {LEG_KEYS.map((k) => <th key={k}>{k.toUpperCase()}</th>)}
             <th className="col-notes">Notes</th>
@@ -32,8 +32,14 @@ export default function BarlistTable({ bars }: Props) {
               <td>{b.size}</td>
               <td className="num">{b.qty}</td>
               <td className="mono">{b.length}</td>
-              <td>{b.shape}</td>
-              <td>{b.bend_type}</td>
+              <td className="col-shape">
+                {b.shape_uri ? (
+                  <img className="shape-img" src={b.shape_uri} alt={b.shape} title={b.shape} />
+                ) : (
+                  b.shape
+                )}
+              </td>
+              <td>{b.bend_num || b.bend_type}</td>
               {LEG_KEYS.map((k) => (
                 <td key={k} className="mono dim">{b.legs[k]?.fmt || ''}</td>
               ))}

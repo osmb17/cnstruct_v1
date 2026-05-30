@@ -9,6 +9,10 @@ from typing import Any
 
 from vistadetail.engine.schema import BarRow, InputField
 
+# web/shapes.py is Streamlit-free (base64 / math / pathlib only), so the API can
+# reuse the exact same shape thumbnails the Streamlit Type column renders.
+from web.shapes import bar_shape_uri, bend_num
+
 # Map Python types used by InputField.dtype to JSON-friendly names.
 _DTYPE_NAMES = {float: "float", int: "int", str: "str", bool: "bool"}
 
@@ -45,6 +49,9 @@ def bar_row_to_dict(b: BarRow) -> dict[str, Any]:
         "length": b.length_ft_in,
         "shape": b.shape,
         "bend_type": b.bend_type,
+        # Same data URI (PNG thumbnail or inline SVG fallback) used by Streamlit.
+        "shape_uri": bar_shape_uri(b.shape),
+        "bend_num": bend_num(b),
         "legs": {
             "a": {"in": b.leg_a_in, "fmt": b.leg_a_ft_in},
             "b": {"in": b.leg_b_in, "fmt": b.leg_b_ft_in},

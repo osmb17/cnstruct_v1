@@ -196,6 +196,16 @@ table.barlist .num { font-weight: 600; }
 table.barlist .dim { color: var(--muted); font-size: 0.76rem; }
 table.barlist .col-notes { text-align: left; max-width: 320px; }
 table.barlist tr.row-review td { background: #fff7ed; }
+table.barlist .col-shape { width: 96px; padding: 4px; }
+table.barlist .shape-img {
+  display: block;
+  margin: 0 auto;
+  width: 72px;
+  height: auto;
+  border: 1px solid #eceef2;
+  border-radius: 4px;
+  background: #fff;
+}
 
 /* ── Alerts ──────────────────────────────────────────────── */
 .alert {

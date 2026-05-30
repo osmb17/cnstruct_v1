@@ -34,6 +34,8 @@ export interface Bar {
   length: string
   shape: string
   bend_type: string
+  shape_uri: string
+  bend_num: string
   legs: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'o' | 'r', LegValue>
   notes: string
   ref: string
