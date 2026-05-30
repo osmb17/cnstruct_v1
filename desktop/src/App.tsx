@@ -1,0 +1,151 @@
+import { useEffect, useMemo, useState } from 'react'
+import { fetchTemplates, fetchTemplateSchema, generateBarlist } from './api'
+import type { FormState, FormValue, GenerateResult, TemplateSchema } from './types'
+import DynamicForm from './components/DynamicForm'
+import BarlistTable from './components/BarlistTable'
+import ReasoningLog from './components/ReasoningLog'
+import './App.css'
+
+export default function App() {
+  const [templates, setTemplates] = useState<string[]>([])
+  const [selected, setSelected] = useState<string>('')
+  const [schema, setSchema] = useState<TemplateSchema | null>(null)
+  const [values, setValues] = useState<FormState>({})
+  const [result, setResult] = useState<GenerateResult | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  // Job info (cosmetic header fields, not sent to the engine yet)
+  const [job, setJob] = useState({ detailer: '', project: '', jobNo: '' })
+
+  // Load template list once.
+  useEffect(() => {
+    fetchTemplates()
+      .then((t) => {
+        setTemplates(t)
+        if (t.length) setSelected(t[0])
+      })
+      .catch((e) => setError(`Cannot reach API: ${e.message}. Is the sidecar running on :8000?`))
+  }, [])
+
+  // Load schema + seed defaults whenever the template changes.
+  useEffect(() => {
+    if (!selected) return
+    setResult(null)
+    setError(null)
+    fetchTemplateSchema(selected)
+      .then((s) => {
+        setSchema(s)
+        const seeded: FormState = {}
+        for (const f of s.inputs) {
+          const isBool = f.dtype === 'bool' || (f.dtype === 'float' && f.min === 0 && f.max === 1)
+          seeded[f.name] = isBool ? Boolean(f.default) : ((f.default ?? '') as FormValue)
+        }
+        setValues(seeded)
+      })
+      .catch((e) => setError(e.message))
+  }, [selected])
+
+  function onFieldChange(name: string, value: FormValue) {
+    setValues((v) => ({ ...v, [name]: value }))
+  }
+
+  async function onGenerate() {
+    if (!selected) return
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await generateBarlist(selected, values)
+      setResult(res)
+    } catch (e) {
+      setError((e as Error).message)
+      setResult(null)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const summary = useMemo(() => {
+    if (!result) return null
+    return [
+      { label: 'Mark Types', value: result.mark_count },
+      { label: 'Total Bars', value: result.total_bars },
+      { label: 'Weight', value: `${result.total_weight_lb.toLocaleString()} lb` },
+    ]
+  }, [result])
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <span className="logo">CNSTRUCT</span>
+        <span className="title">Rebar Detail Generator</span>
+        <span className="badge">Vista Steel · desktop preview</span>
+      </header>
+
+      <div className="layout">
+        {/* ── Left: inputs ─────────────────────────────────────── */}
+        <aside className="panel inputs">
+          <label className="control-label">Structure Type</label>
+          <select
+            className="template-select"
+            value={selected}
+            onChange={(e) => setSelected(e.target.value)}
+          >
+            {templates.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+
+          <div className="job-row">
+            <input placeholder="Detailer" value={job.detailer}
+              onChange={(e) => setJob({ ...job, detailer: e.target.value })} />
+            <input placeholder="Project" value={job.project}
+              onChange={(e) => setJob({ ...job, project: e.target.value })} />
+            <input placeholder="Job #" value={job.jobNo}
+              onChange={(e) => setJob({ ...job, jobNo: e.target.value })} />
+          </div>
+
+          {schema && (
+            <DynamicForm fields={schema.inputs} values={values} onChange={onFieldChange} />
+          )}
+
+          <button className="btn-generate" onClick={onGenerate} disabled={loading || !schema}>
+            {loading ? 'Generating…' : 'Generate Barlist'}
+          </button>
+        </aside>
+
+        {/* ── Right: results ───────────────────────────────────── */}
+        <main className="panel results">
+          {error && <div className="alert error">{error}</div>}
+
+          {result && summary && (
+            <>
+              <div className="summary-cards">
+                {summary.map((s) => (
+                  <div key={s.label} className="card">
+                    <div className="card-label">{s.label}</div>
+                    <div className="card-value">{s.value}</div>
+                  </div>
+                ))}
+              </div>
+
+              {result.warnings.length > 0 && (
+                <div className="alert warn">
+                  {result.warnings.map((w, i) => <div key={i}>⚠ {w}</div>)}
+                </div>
+              )}
+
+              <BarlistTable bars={result.bars} />
+              <ReasoningLog log={result.log} />
+            </>
+          )}
+
+          {!result && !error && (
+            <div className="placeholder">
+              <div className="placeholder-icon">▦</div>
+              <p>Pick a structure, enter dimensions, and generate a barlist.</p>
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  )
+}

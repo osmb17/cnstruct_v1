@@ -1,0 +1,28 @@
+:root {
+  --navy: #1c3461;
+  --navy-dark: #16295a;
+  --ink: #1a1d23;
+  --muted: #6c737a;
+  --line: #e8eaed;
+  --bg: #f5f6fa;
+  --panel: #ffffff;
+  --sans: system-ui, 'Segoe UI', Roboto, -apple-system, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  font-family: var(--sans);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+}
