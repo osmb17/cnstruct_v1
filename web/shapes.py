@@ -24,17 +24,30 @@ _SHAPES_DIR = Path(__file__).parent.parent / "static" / "shapes"
 
 _PNG_CACHE: dict[str, str] = {}   # shape name → data URI (populated on demand)
 
+# Shape names that don't follow the default <shape.lower()>.png naming convention.
+# Add entries here when a PNG file has a different name than the shape code.
+_PNG_ALIAS: dict[str, str] = {
+    "C": "Cbar",       # static/shapes/Cbar.png  (C-bar / hairpin)
+    "S": "Standees",   # static/shapes/Standees.png  (S-standee)
+}
+
 
 def _load_png_uri(shape: str) -> str | None:
-    """Return a base64 PNG data URI for *shape* if a matching file exists."""
-    name = shape.lower()
-    if name in _PNG_CACHE:
-        return _PNG_CACHE[name]
-    candidate = _SHAPES_DIR / f"{name}.png"
+    """Return a base64 PNG data URI for *shape* if a matching file exists.
+
+    Checks _PNG_ALIAS first so shapes like "C" and "S" can map to
+    Cbar.png and Standees.png instead of c.png / s.png.
+    """
+    cache_key = shape.lower()
+    if cache_key in _PNG_CACHE:
+        return _PNG_CACHE[cache_key]
+    # Resolve filename: use alias if defined, otherwise shape.lower()
+    filename = _PNG_ALIAS.get(shape, shape.lower())
+    candidate = _SHAPES_DIR / f"{filename}.png"
     if candidate.exists():
         b64 = base64.b64encode(candidate.read_bytes()).decode()
         uri = f"data:image/png;base64,{b64}"
-        _PNG_CACHE[name] = uri
+        _PNG_CACHE[cache_key] = uri
         return uri
     return None
 
