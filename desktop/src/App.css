@@ -207,6 +207,29 @@ table.barlist .shape-img {
   background: #fff;
 }
 
+/* ── Structure diagram ───────────────────────────────────── */
+.diagram-wrap {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  text-align: center;
+}
+.diagram-img {
+  max-width: 100%;
+  max-height: 460px;
+  height: auto;
+  display: inline-block;
+}
+.diagram-hint {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin-top: 4px;
+}
+
 /* ── Alerts ──────────────────────────────────────────────── */
 .alert {
   border-radius: 8px;

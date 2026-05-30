@@ -1,73 +1,55 @@
-# React + TypeScript + Vite
+# CNSTRUCT Desktop App
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A native desktop version of the CNSTRUCT rebar barlist generator, built with
+**Tauri** (native shell) + **React** (UI) on top of the existing Python rebar
+engine (served by a small **FastAPI** sidecar).
 
-Currently, two official plugins are available:
+This is the desktop build. The Streamlit web app is unaffected and still lives
+at the repo root (`app.py`).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## How to start it (development)
 
-## React Compiler
+From the repo root:
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+cd desktop
+./run-dev.sh
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+That single script:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+1. Frees ports 8000 and 5180 if something is already using them.
+2. Starts the Python API sidecar on `http://127.0.0.1:8000`.
+3. Waits until the API is healthy.
+4. Opens the native CNSTRUCT window (Tauri also starts the Vite UI on 5180).
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+To stop everything: press **Ctrl-C** in that terminal. Both the window and the
+API sidecar shut down together.
+
+### First run is slow, later runs are fast
+
+The very first launch compiles the Rust shell, which can take a couple of
+minutes. After that the compiled binary is cached, so later launches open in a
+few seconds.
+
+## What's running under the hood
+
+| Piece         | Port | Command                                       |
+|---------------|------|-----------------------------------------------|
+| API sidecar   | 8000 | `python3 -m uvicorn api.main:app --port 8000` |
+| Vite (UI dev) | 5180 | started automatically by Tauri                |
+| Native window | —    | `npx tauri dev`                               |
+
+You normally never run these by hand — `./run-dev.sh` does it all.
+
+## Requirements
+
+- **Node.js** (for the React/Vite UI and the Tauri CLI)
+- **Rust / cargo** (installed via `rustup`; lives in `~/.cargo/bin`)
+- **Python 3** with the API deps installed: `pip install -r api/requirements.txt`
+
+## Roadmap
+
+- Bundle the Python sidecar with PyInstaller so end users don't need Python.
+- Produce signed installers (`.dmg` for macOS, `.msi` for Windows).
+- Auto-update from the Vista Steel domain.

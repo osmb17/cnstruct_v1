@@ -40,3 +40,19 @@ export async function generateBarlist(
   if (!res.ok) throw new Error(await errorText(res))
   return res.json() as Promise<GenerateResult>
 }
+
+// Returns a base64 PNG data URI for the structure plan diagram, or null if the
+// template has no diagram renderer.
+export async function fetchDiagram(
+  template: string,
+  inputs: FormState,
+): Promise<string | null> {
+  const res = await fetch(`${BASE}/api/diagram`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ template, inputs, call_ai: false }),
+  })
+  if (!res.ok) throw new Error(await errorText(res))
+  const data = (await res.json()) as { image: string | null }
+  return data.image
+}

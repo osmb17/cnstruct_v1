@@ -13,7 +13,14 @@ Run locally:
 
 from __future__ import annotations
 
+import base64
+import threading
 from typing import Any
+
+# Use a non-interactive matplotlib backend before web.diagram_gen imports pyplot,
+# so diagram rendering works in this headless sidecar process.
+import matplotlib
+matplotlib.use("Agg")
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,12 +30,18 @@ from vistadetail.engine.calculator import barlist_total_weight_lb, generate_barl
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.templates import TEMPLATE_NAMES, TEMPLATE_REGISTRY
 from vistadetail.engine.units import parse_ft_in
+from web import diagram_gen
 
 from api.serializers import (
     bar_row_to_dict,
     input_field_to_dict,
     log_lines_to_list,
 )
+
+# get_diagram_live() mutates module-level globals in web/diagram_gen, so it is
+# not thread-safe. Serialize diagram rendering with a lock (cheap — this is a
+# single-user local sidecar).
+_DIAGRAM_LOCK = threading.Lock()
 
 # Preferred display order (mirrors app.py). Unknown/extra templates are
 # appended in registry order so nothing silently disappears.
@@ -97,19 +110,17 @@ def get_template(name: str) -> dict[str, Any]:
     }
 
 
-@app.post("/api/generate")
-def generate(req: GenerateRequest) -> dict[str, Any]:
-    """Run the engine for one template invocation and return the barlist."""
-    template = TEMPLATE_REGISTRY.get(req.template)
-    if template is None:
-        raise HTTPException(status_code=404, detail=f"Unknown template: {req.template!r}")
+def _build_params(template, inputs: dict[str, Any]) -> dict[str, Any]:
+    """Build params_raw from request inputs.
 
-    # Build params_raw: take provided inputs, parse feet-inches strings for
-    # *_ft float fields, and fall back to each field's default when missing.
+    Takes provided inputs, parses feet-inches strings for *_ft float fields, and
+    falls back to each field's default when missing. Raises HTTPException(422)
+    on an unparseable dimension.
+    """
     params_raw: dict[str, Any] = {}
     for f in template.inputs:
-        if f.name in req.inputs:
-            val = req.inputs[f.name]
+        if f.name in inputs:
+            val = inputs[f.name]
             if f.dtype == float and f.name.endswith("_ft") and isinstance(val, str):
                 parsed = parse_ft_in(val)
                 if parsed is None:
@@ -121,6 +132,41 @@ def generate(req: GenerateRequest) -> dict[str, Any]:
             params_raw[f.name] = val
         else:
             params_raw[f.name] = f.default
+    return params_raw
+
+
+def _add_diagram_annotations(params_raw: dict[str, Any]) -> dict[str, Any]:
+    """Add the synthetic _ft keys the live diagram uses for dimension labels.
+
+    Mirrors app.py: any template with x_dim_ft / y_dim_ft + wall_thick_in gets
+    computed interior dimensions, and G2 Inlet gets its derived Y exterior
+    (fixed 35.375" interior + 2T). Diagram-only — never fed to the engine.
+    """
+    p = dict(params_raw)
+    try:
+        t_in = float(p.get("wall_thick_in", 0) or 0)
+        x_ft = p.get("x_dim_ft")
+        y_ft = p.get("y_dim_ft")
+        if t_in and x_ft is not None:
+            p["_inside_x_ft"] = max(0.0, float(x_ft) - 2 * t_in / 12.0)
+        if t_in and y_ft is not None:
+            p["_inside_y_ft"] = max(0.0, float(y_ft) - 2 * t_in / 12.0)
+        # G2 Inlet: Y interior is fixed at 35.375" per D73A; Y ext = int + 2T.
+        if t_in and "_y_ext_ft" not in p and y_ft is None and x_ft is not None:
+            p["_y_ext_ft"] = (35.375 + 2 * t_in) / 12.0
+    except (TypeError, ValueError):
+        pass
+    return p
+
+
+@app.post("/api/generate")
+def generate(req: GenerateRequest) -> dict[str, Any]:
+    """Run the engine for one template invocation and return the barlist."""
+    template = TEMPLATE_REGISTRY.get(req.template)
+    if template is None:
+        raise HTTPException(status_code=404, detail=f"Unknown template: {req.template!r}")
+
+    params_raw = _build_params(template, req.inputs)
 
     log = ReasoningLogger(None)
     try:
@@ -139,3 +185,25 @@ def generate(req: GenerateRequest) -> dict[str, Any]:
         "warnings": [m for (_, tag, m, _, _) in lines if tag.strip() == "WARN"],
         "log": log_lines_to_list(lines),
     }
+
+
+@app.post("/api/diagram")
+def diagram(req: GenerateRequest) -> dict[str, Any]:
+    """Render the structure plan diagram for a template + inputs.
+
+    Returns a base64 PNG data URI (or image: null if the template has no
+    diagram). Reuses web/diagram_gen.py — the same renderer Streamlit uses.
+    """
+    template = TEMPLATE_REGISTRY.get(req.template)
+    if template is None:
+        raise HTTPException(status_code=404, detail=f"Unknown template: {req.template!r}")
+
+    params_raw = _add_diagram_annotations(_build_params(template, req.inputs))
+
+    with _DIAGRAM_LOCK:
+        png = diagram_gen.get_diagram_live(template.name, params_raw)
+
+    if not png:
+        return {"template": template.name, "image": None}
+    uri = "data:image/png;base64," + base64.b64encode(png).decode()
+    return {"template": template.name, "image": uri}

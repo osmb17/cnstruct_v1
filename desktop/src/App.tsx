@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchTemplates, fetchTemplateSchema, generateBarlist } from './api'
+import { fetchTemplates, fetchTemplateSchema, generateBarlist, fetchDiagram } from './api'
 import type { FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
 import BarlistTable from './components/BarlistTable'
@@ -14,6 +14,7 @@ export default function App() {
   const [result, setResult] = useState<GenerateResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [diagram, setDiagram] = useState<string | null>(null)
 
   // Job info (cosmetic header fields, not sent to the engine yet)
   const [job, setJob] = useState({ detailer: '', project: '', jobNo: '' })
@@ -45,6 +46,18 @@ export default function App() {
       })
       .catch((e) => setError(e.message))
   }, [selected])
+
+  // Live structure diagram: re-render shortly after the template or any input
+  // changes (debounced so we don't hit the API on every keystroke).
+  useEffect(() => {
+    if (!selected || !schema) return
+    const handle = setTimeout(() => {
+      fetchDiagram(selected, values)
+        .then(setDiagram)
+        .catch(() => setDiagram(null))
+    }, 350)
+    return () => clearTimeout(handle)
+  }, [selected, schema, values])
 
   function onFieldChange(name: string, value: FormValue) {
     setValues((v) => ({ ...v, [name]: value }))
@@ -116,6 +129,12 @@ export default function App() {
         <main className="panel results">
           {error && <div className="alert error">{error}</div>}
 
+          {diagram && (
+            <div className="diagram-wrap">
+              <img className="diagram-img" src={diagram} alt={`${selected} diagram`} />
+            </div>
+          )}
+
           {result && summary && (
             <>
               <div className="summary-cards">
@@ -138,11 +157,15 @@ export default function App() {
             </>
           )}
 
-          {!result && !error && (
+          {!result && !error && !diagram && (
             <div className="placeholder">
               <div className="placeholder-icon">▦</div>
               <p>Pick a structure, enter dimensions, and generate a barlist.</p>
             </div>
+          )}
+
+          {!result && !error && diagram && (
+            <p className="diagram-hint">Adjust dimensions above, then generate the barlist.</p>
           )}
         </main>
       </div>
