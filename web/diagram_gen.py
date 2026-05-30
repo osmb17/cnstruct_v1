@@ -1185,8 +1185,8 @@ def _diag_box_culvert() -> bytes:
     if show_notch:
         ax.text(total_w / 2, -1.62,
                 f"Notch: {notch_ends}  ({notch_depth:.0f}\" deep)",
-                ha="center", va="center", fontsize=7.0, color="#c04000", fontweight="bold",
-                bbox=dict(boxstyle="round,pad=0.2", fc="#fff3ec", ec="#c04000", lw=0.7))
+                ha="center", va="center", fontsize=7.0, color=_LABEL, fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=_OUTLINE, lw=0.7))
 
     _axes_compass(ax, -1.2, -1.4)
     _title(ax, "CROSS SECTION" if show_notch else "BOX CULVERT -- CROSS SECTION")
@@ -1249,10 +1249,10 @@ def _diag_box_culvert() -> bytes:
 
         # ---- earth fill above roof ----
         earth_h = t1 * 0.55
-        _rect(ax_ls, x0, y_rt, bL, earth_h, fc=_SOIL, ec="#c4b498", lw=0.5,
+        _rect(ax_ls, x0, y_rt, bL, earth_h, fc=_SOIL, ec=_SOIL, lw=0.5,
               hatch="....", zorder=1)
         ax_ls.text(x0 + bL * 0.5, y_rt + earth_h * 0.5, "EARTH",
-                   ha="center", va="center", fontsize=6, color="#8b7355", style="italic")
+                   ha="center", va="center", fontsize=6, color=_DIM, style="italic")
 
         # ---- G-bar dots at each notch ----
         for is_left in [True, False]:
@@ -1303,10 +1303,10 @@ def _diag_box_culvert() -> bytes:
         # End labels
         if notch_left:
             ax_ls.text(x0, y_ib - 0.18, "INLET",
-                       ha="center", va="top", fontsize=6.5, color="#c04000", fontweight="bold")
+                       ha="center", va="top", fontsize=6.5, color=_LABEL, fontweight="bold")
         if notch_right:
             ax_ls.text(x1, y_ib - 0.18, "OUTLET",
-                       ha="center", va="top", fontsize=6.5, color="#c04000", fontweight="bold")
+                       ha="center", va="top", fontsize=6.5, color=_LABEL, fontweight="bold")
 
         ax_ls.text((x0 + x1) / 2, y_rt + 0.60,
                    "LONGITUDINAL SECTION  (BARREL END DETAIL)",
@@ -1334,9 +1334,9 @@ def _diag_retaining_wall() -> bytes:
 
     # Soil fill (behind stem)
     _rect(ax, stem_x + T, D, L - stem_x - T - 0.05, H * 0.7,
-          fc=_SOIL, ec="#c4b498", lw=0.6, hatch="....", zorder=1)
+          fc=_SOIL, ec=_SOIL, lw=0.6, hatch="....", zorder=1)
     ax.text(stem_x + T + (L - stem_x - T) * 0.5, D + H * 0.35, "soil",
-            ha="center", fontsize=7, color="#8b7355", style="italic")
+            ha="center", fontsize=7, color=_DIM, style="italic")
 
     # Rebar (vertical in stem)
     for xi in [stem_x + 0.08, stem_x + T - 0.08]:
@@ -1388,9 +1388,9 @@ def _diag_caltrans_retaining_wall() -> bytes:
 
     # Soil
     _rect(ax, stem_x + T_base, D, L_foot - stem_x - T_base - 0.05, H * 0.65,
-          fc=_SOIL, ec="#c4b498", lw=0.6, hatch="....", zorder=1)
+          fc=_SOIL, ec=_SOIL, lw=0.6, hatch="....", zorder=1)
     ax.text(stem_x + T_base + (L_foot - stem_x - T_base) * 0.5, D + H * 0.3,
-            "soil", ha="center", fontsize=7, color="#8b7355", style="italic")
+            "soil", ha="center", fontsize=7, color=_DIM, style="italic")
 
     # Rebar
     for xi in [stem_x + 0.08, stem_x + T_stem - 0.08]:
@@ -1606,7 +1606,7 @@ def _diag_pipe_encasement() -> bytes:
     cx, cy = W / 2, H / 2
     pipe = mpatches.Circle((cx, cy), pipe_r, fc="white", ec=_OUTLINE, lw=2.0, zorder=3)
     pipe_void = mpatches.Circle((cx, cy), pipe_r * 0.8,
-                                 fc="#dde8f0", ec="#889aaa", lw=0.8, zorder=4)
+                                 fc=_FOOTING, ec=_OUTLINE, lw=0.8, zorder=4)
     ax.add_patch(pipe)
     ax.add_patch(pipe_void)
     ax.text(cx, cy, "pipe", ha="center", va="center", fontsize=7, color="#555", zorder=5)
@@ -1830,7 +1830,7 @@ def _diag_dual_slab() -> bytes:
 
     # Slab B
     bx = La + gap
-    _rect(ax, bx, 0, Lb, Wb, fc="#bfc8d0", ec=_OUTLINE, lw=2.0)
+    _rect(ax, bx, 0, Lb, Wb, fc=_CONCRETE, ec=_OUTLINE, lw=2.0)
     _rebar_grid(ax, bx, 0, Lb, Wb, nx=4, ny=3, margin=0.2)
     ax.text(bx + Lb / 2, Wb / 2, "Slab B", ha="center", va="center",
             fontsize=9, color=_LABEL, fontweight="bold", zorder=5)
@@ -2057,7 +2057,7 @@ def _diag_g_type_inlet(title: str, bar_note: str, has_extension: bool = False,
     # Extension indicator for G3
     if has_extension:
         ext_w = 0.4
-        _rect(ax, L, 0, ext_w, W, fc="#c8d4dc", ec=_OUTLINE, lw=1.2, zorder=2)
+        _rect(ax, L, 0, ext_w, W, fc=_CONCRETE, ec=_OUTLINE, lw=1.2, zorder=2)
         ax.text(L + ext_w / 2, W / 2, "EXT\n2ft", ha="center", va="center",
                 fontsize=7, color="#555", zorder=4)
 
