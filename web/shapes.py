@@ -33,7 +33,7 @@ _PNG_ALIAS: dict[str, str] = {
 
 # Shapes that always use the clean SVG fallback — even if a PNG file exists.
 # The labeled reference PNGs (str.png, u.png, etc.) look bad at small size.
-_SVG_ONLY: set[str] = {"Str", "U", "L", "Hook", "Hoop", "Rect", "Rng", "Jbar"}
+_SVG_ONLY: set[str] = {"Str", "U", "L", "Hook", "Hoop", "Rect", "Rng", "Jbar", "S6", "T14"}
 
 
 def _load_png_uri(shape: str) -> str | None:
@@ -173,6 +173,28 @@ def _svg_fallback(shape: str) -> str:
         cx, cy = W / 2, H / 2
         r = min(W, H) / 2 - m
         segs.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}"/>')
+
+    elif shape == "S6":
+        # Rectangular hoop with a lap leg on the right (G2 inlet HP1).
+        xl, xr = m + 2, W - m - 2
+        yt, yb = m + 3, H - m - 3
+        segs.append(_ln(xl, yt, xr, yt))
+        segs.append(_ln(xr, yt, xr, yb))
+        segs.append(_ln(xr, yb, xl, yb))
+        segs.append(_ln(xl, yb, xl, yt))
+        lap_x = xr - 9
+        segs.append(_ln(lap_x, yt + 4, lap_x, yb + 6))
+
+    elif shape == "T14":
+        # Notched (stepped) rectangular hoop (G2 expanded inlet HP2).
+        segs.append(_ln(44, 10, 83, 10))   # top of upper box
+        segs.append(_ln(83, 10, 83, 44))   # right edge
+        segs.append(_ln(83, 44,  9, 44))   # bottom edge
+        segs.append(_ln( 9, 44,  9, 23))   # left edge
+        segs.append(_ln( 9, 23, 55, 23))   # top of lower box
+        segs.append(_ln(55, 23, 55, 29))   # notch tongue, right side
+        segs.append(_ln(55, 29, 44, 29))   # notch tongue, bottom
+        segs.append(_ln(44, 29, 44, 10))   # step riser
 
     else:
         # Unknown — render as straight bar
