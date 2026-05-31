@@ -16,8 +16,14 @@ Adding a new shape icon:
 from __future__ import annotations
 
 import base64
+import io
 import math
 from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
 
 # ── Static PNG loader ─────────────────────────────────────────────────────────
 _SHAPES_DIR = Path(__file__).parent.parent / "static" / "shapes"
@@ -33,7 +39,7 @@ _PNG_ALIAS: dict[str, str] = {
 
 # Shapes that always use the clean SVG fallback — even if a PNG file exists.
 # The labeled reference PNGs (str.png, u.png, etc.) look bad at small size.
-_SVG_ONLY: set[str] = {"Str", "U", "L", "Hook", "Hoop", "Rect", "Rng", "Jbar", "S6", "T14"}
+_SVG_ONLY: set[str] = {"Str", "U", "L", "Hook", "Hoop", "Rect", "Rng", "Jbar"}
 
 
 def _load_png_uri(shape: str) -> str | None:
@@ -201,18 +207,48 @@ def _svg_fallback(shape: str) -> str:
         y = H * 0.44
         segs.append(_ln(m, y, W - m, y))
 
-    inner = "".join(segs)
-    svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" '
-        f'width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
-        f'<rect width="{W}" height="{H}" fill="white" rx="3"/>'
-        f'<g stroke="#1a1d23" stroke-width="{lw}" fill="none" '
-        f'stroke-linecap="round" stroke-linejoin="round">'
-        f'{inner}'
-        f'</g></svg>'
-    )
-    b64 = base64.b64encode(svg.encode()).decode()
-    return f"data:image/svg+xml;base64,{b64}"
+    # Render as PNG via matplotlib so Streamlit ImageColumn can display it
+    fig, ax = plt.subplots(figsize=(W / 72, H / 72), dpi=144)
+    fig.patch.set_facecolor("white")
+    ax.set_facecolor("white")
+    ax.set_xlim(0, W); ax.set_ylim(H, 0)
+    ax.set_aspect("equal"); ax.axis("off")
+
+    for seg in segs:
+        if seg.startswith("<line"):
+            import re
+            v = {k: float(v) for k, v in re.findall(r'(\w\d?)="([\d.]+)"', seg)}
+            ax.plot([v["x1"], v["x2"]], [v["y1"], v["y2"]],
+                    color="#1a1d23", lw=lw * 0.8,
+                    solid_capstyle="round", solid_joinstyle="round")
+        elif seg.startswith("<circle"):
+            import re
+            v = {k: float(v) for k, v in re.findall(r'(\w+)="([\d.]+)"', seg)}
+            circ = plt.Circle((v["cx"], v["cy"]), v["r"],
+                              color="#1a1d23", fill=False, lw=lw * 0.8)
+            ax.add_patch(circ)
+        elif seg.startswith("<path"):
+            # Quadratic bezier: M x0,y0 Q cx,cy x1,y1
+            import re
+            nums = list(map(float, re.findall(r"[-\d.]+", seg.split('d="')[1])))
+            if len(nums) >= 6:
+                x0, y0, cx, cy, x1, y1 = nums[:6]
+                t = [i / 20 for i in range(21)]
+                xs = [(1-ti)**2*x0 + 2*(1-ti)*ti*cx + ti**2*x1 for ti in t]
+                ys = [(1-ti)**2*y0 + 2*(1-ti)*ti*cy + ti**2*y1 for ti in t]
+                ax.plot(xs, ys, color="#1a1d23", lw=lw * 0.8,
+                        solid_capstyle="round")
+        elif "A " in seg:
+            # Arc — already rendered via line approximation in segs
+            pass
+
+    buf = io.BytesIO()
+    plt.savefig(buf, format="png", bbox_inches="tight", pad_inches=0,
+                facecolor="white", dpi=144)
+    plt.close(fig)
+    buf.seek(0)
+    b64 = base64.b64encode(buf.read()).decode()
+    return f"data:image/png;base64,{b64}"
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
