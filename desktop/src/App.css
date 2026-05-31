@@ -162,6 +162,26 @@
   margin-top: 2px;
 }
 
+/* ── Export buttons ──────────────────────────────────────── */
+.export-bar {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.btn-export {
+  padding: 8px 18px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  font-weight: 600;
+  font-size: 0.84rem;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.btn-export:hover:not(:disabled) { background: var(--accent); color: #fff; }
+.btn-export:disabled { opacity: 0.5; cursor: default; }
+
 /* ── Barlist table ───────────────────────────────────────── */
 .table-wrap {
   background: var(--panel);

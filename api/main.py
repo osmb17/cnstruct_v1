@@ -14,6 +14,8 @@ Run locally:
 from __future__ import annotations
 
 import base64
+import csv
+import io
 import threading
 from typing import Any
 
@@ -22,11 +24,15 @@ from typing import Any
 import matplotlib
 matplotlib.use("Agg")
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from vistadetail.engine.calculator import barlist_total_weight_lb, generate_barlist
+from vistadetail.engine.calculator import (
+    barlist_to_rows,
+    barlist_total_weight_lb,
+    generate_barlist,
+)
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.templates import TEMPLATE_NAMES, TEMPLATE_REGISTRY
 from vistadetail.engine.units import parse_ft_in
@@ -82,6 +88,8 @@ class GenerateRequest(BaseModel):
     template: str
     inputs: dict[str, Any] = {}
     call_ai: bool = False
+    # Optional job header (Project, Job #, Detailer) — used by PDF export.
+    job_info: dict[str, str] = {}
 
 
 # ── Routes ─────────────────────────────────────────────────────────────────
@@ -159,22 +167,34 @@ def _add_diagram_annotations(params_raw: dict[str, Any]) -> dict[str, Any]:
     return p
 
 
-@app.post("/api/generate")
-def generate(req: GenerateRequest) -> dict[str, Any]:
-    """Run the engine for one template invocation and return the barlist."""
-    template = TEMPLATE_REGISTRY.get(req.template)
+def _resolve_template(name: str):
+    template = TEMPLATE_REGISTRY.get(name)
     if template is None:
-        raise HTTPException(status_code=404, detail=f"Unknown template: {req.template!r}")
+        raise HTTPException(status_code=404, detail=f"Unknown template: {name!r}")
+    return template
 
-    params_raw = _build_params(template, req.inputs)
 
+def _generate_bars(template, inputs: dict[str, Any], call_ai: bool = False):
+    """Build params and run the engine. Returns (bars, params_raw, log)."""
+    params_raw = _build_params(template, inputs)
     log = ReasoningLogger(None)
     try:
-        bars = generate_barlist(template, params_raw, log, call_ai=req.call_ai)
+        bars = generate_barlist(template, params_raw, log, call_ai=call_ai)
     except ValueError as exc:
         # Input validation / out-of-bounds — a client error, not a server bug.
         raise HTTPException(status_code=422, detail=str(exc))
+    return bars, params_raw, log
 
+
+def _safe_filename(template_name: str, ext: str) -> str:
+    return f"{template_name.replace(' ', '_')}_barlist.{ext}"
+
+
+@app.post("/api/generate")
+def generate(req: GenerateRequest) -> dict[str, Any]:
+    """Run the engine for one template invocation and return the barlist."""
+    template = _resolve_template(req.template)
+    bars, _params_raw, log = _generate_bars(template, req.inputs, req.call_ai)
     lines = log.get_lines()
     return {
         "template": template.name,
@@ -194,10 +214,7 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
     Returns a base64 PNG data URI (or image: null if the template has no
     diagram). Reuses web/diagram_gen.py — the same renderer Streamlit uses.
     """
-    template = TEMPLATE_REGISTRY.get(req.template)
-    if template is None:
-        raise HTTPException(status_code=404, detail=f"Unknown template: {req.template!r}")
-
+    template = _resolve_template(req.template)
     params_raw = _add_diagram_annotations(_build_params(template, req.inputs))
 
     with _DIAGRAM_LOCK:
@@ -207,3 +224,44 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
         return {"template": template.name, "image": None}
     uri = "data:image/png;base64," + base64.b64encode(png).decode()
     return {"template": template.name, "image": uri}
+
+
+@app.post("/api/export/csv")
+def export_csv(req: GenerateRequest) -> Response:
+    """Generate the barlist and return it as a CSV download.
+
+    Same column format as the Streamlit app (engine's barlist_to_rows).
+    """
+    template = _resolve_template(req.template)
+    bars, _params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
+
+    buf = io.StringIO()
+    csv.writer(buf).writerows(barlist_to_rows(bars))
+    filename = _safe_filename(template.name, "csv")
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.post("/api/export/pdf")
+def export_pdf(req: GenerateRequest) -> Response:
+    """Generate the barlist and return a Vista Steel-style PDF download.
+
+    Reuses web/pdf_gen.make_pdf — the same renderer the Streamlit app uses.
+    """
+    template = _resolve_template(req.template)
+    bars, params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
+
+    from web.pdf_gen import make_pdf
+
+    job_info = {k: v for k, v in (req.job_info or {}).items() if v}
+    pdf_bytes = make_pdf(bars, template.name, job_info or None, params_raw, template)
+
+    filename = _safe_filename(template.name, "pdf")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

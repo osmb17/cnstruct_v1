@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchTemplates, fetchTemplateSchema, generateBarlist, fetchDiagram } from './api'
+import { fetchTemplates, fetchTemplateSchema, generateBarlist, fetchDiagram, downloadExport } from './api'
+import type { ExportFormat } from './api'
 import type { FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
 import BarlistTable from './components/BarlistTable'
@@ -15,6 +16,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [diagram, setDiagram] = useState<string | null>(null)
+  const [exporting, setExporting] = useState<ExportFormat | null>(null)
 
   // Job info (cosmetic header fields, not sent to the engine yet)
   const [job, setJob] = useState({ detailer: '', project: '', jobNo: '' })
@@ -75,6 +77,24 @@ export default function App() {
       setResult(null)
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function onExport(format: ExportFormat) {
+    if (!selected) return
+    setExporting(format)
+    setError(null)
+    try {
+      const jobInfo: Record<string, string> = {
+        Project: job.project,
+        'Job #': job.jobNo,
+        Detailer: job.detailer,
+      }
+      await downloadExport(format, selected, values, jobInfo)
+    } catch (e) {
+      setError(`Export failed: ${(e as Error).message}`)
+    } finally {
+      setExporting(null)
     }
   }
 
@@ -144,6 +164,23 @@ export default function App() {
                     <div className="card-value">{s.value}</div>
                   </div>
                 ))}
+              </div>
+
+              <div className="export-bar">
+                <button
+                  className="btn-export"
+                  onClick={() => onExport('csv')}
+                  disabled={exporting !== null}
+                >
+                  {exporting === 'csv' ? 'Exporting…' : 'Export CSV'}
+                </button>
+                <button
+                  className="btn-export"
+                  onClick={() => onExport('pdf')}
+                  disabled={exporting !== null}
+                >
+                  {exporting === 'pdf' ? 'Exporting…' : 'Export PDF'}
+                </button>
               </div>
 
               {result.warnings.length > 0 && (

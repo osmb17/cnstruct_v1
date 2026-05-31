@@ -41,6 +41,43 @@ export async function generateBarlist(
   return res.json() as Promise<GenerateResult>
 }
 
+export type ExportFormat = 'csv' | 'pdf'
+
+// Download a generated barlist as CSV or PDF. Fetches the file from the sidecar
+// and triggers a browser/Tauri-webview download via a temporary object URL.
+export async function downloadExport(
+  format: ExportFormat,
+  template: string,
+  inputs: FormState,
+  jobInfo: Record<string, string> = {},
+): Promise<void> {
+  const res = await fetch(`${BASE}/api/export/${format}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ template, inputs, job_info: jobInfo, call_ai: false }),
+  })
+  if (!res.ok) throw new Error(await errorText(res))
+
+  const blob = await res.blob()
+  const filename = filenameFromDisposition(res.headers.get('Content-Disposition'))
+    ?? `${template.replace(/\s+/g, '_')}_barlist.${format}`
+
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
+function filenameFromDisposition(header: string | null): string | null {
+  if (!header) return null
+  const m = /filename="?([^"]+)"?/.exec(header)
+  return m ? m[1] : null
+}
+
 // Returns a base64 PNG data URI for the structure plan diagram, or null if the
 // template has no diagram renderer.
 export async function fetchDiagram(
