@@ -115,6 +115,11 @@
   grid-column: 1 / -1;
 }
 .field-checkbox { width: auto; }
+.field-readonly {
+  background: #f4f4f4;
+  color: var(--muted);
+  cursor: default;
+}
 
 /* ── Generate button ─────────────────────────────────────── */
 .btn-generate {

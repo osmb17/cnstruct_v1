@@ -1,9 +1,23 @@
 import type { FormState, FormValue, InputField } from '../types'
+import type { DerivedField, TemplateLayout } from '../templateLayouts'
 
 interface Props {
   fields: InputField[]
   values: FormState
   onChange: (name: string, value: FormValue) => void
+  layout?: TemplateLayout
+}
+
+// Read-only computed field (e.g. X Interior). Mirrors a normal field's markup
+// so it lines up in the grid, but the value comes from a compute() function.
+function DerivedFieldView({ field, values }: { field: DerivedField; values: FormState }) {
+  return (
+    <div className="field">
+      <label title={field.hint || undefined}>{field.label}</label>
+      <input className="field-input field-readonly" type="text" readOnly
+        value={field.compute(values)} tabIndex={-1} />
+    </div>
+  )
 }
 
 // Render the right control for each field type. Values are kept as strings
@@ -75,8 +89,36 @@ function Field({ field, value, onChange }: {
   )
 }
 
-export default function DynamicForm({ fields, values, onChange }: Props) {
-  // Preserve declaration order while grouping by the `group` attribute.
+export default function DynamicForm({ fields, values, onChange, layout }: Props) {
+  const byName = new Map(fields.map((f) => [f.name, f]))
+
+  // Layout-driven rendering (per-template grouping + derived fields).
+  if (layout) {
+    return (
+      <div className="dynamic-form">
+        {layout.map((g) => (
+          <div key={g.name || '_'} className="form-group">
+            {g.name && <div className="form-group-label">{g.name}</div>}
+            <div className="form-grid">
+              {g.items.map((item, i) => {
+                if (typeof item === 'string') {
+                  const f = byName.get(item)
+                  if (!f) return null
+                  return (
+                    <Field key={item} field={f} value={values[item] ?? ''}
+                      onChange={(v) => onChange(item, v)} />
+                  )
+                }
+                return <DerivedFieldView key={`d${i}`} field={item} values={values} />
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  // Default: preserve declaration order while grouping by the `group` attribute.
   const groups: { name: string; fields: InputField[] }[] = []
   for (const f of fields) {
     const g = f.group || ''

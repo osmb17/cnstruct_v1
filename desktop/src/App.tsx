@@ -3,6 +3,7 @@ import { fetchTemplatesReady, fetchTemplateSchema, generateBarlist, fetchDiagram
 import type { ExportFormat } from './api'
 import type { FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
+import { TEMPLATE_LAYOUTS } from './templateLayouts'
 import BarlistTable from './components/BarlistTable'
 import ReasoningLog from './components/ReasoningLog'
 import './App.css'
@@ -139,7 +140,8 @@ export default function App() {
           </div>
 
           {schema && (
-            <DynamicForm fields={schema.inputs} values={values} onChange={onFieldChange} />
+            <DynamicForm fields={schema.inputs} values={values} onChange={onFieldChange}
+              layout={selected ? TEMPLATE_LAYOUTS[selected] : undefined} />
           )}
 
           <button className="btn-generate" onClick={onGenerate} disabled={loading || !schema}>
