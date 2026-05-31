@@ -31,13 +31,20 @@ _PNG_ALIAS: dict[str, str] = {
     "S": "Standees",   # static/shapes/Standees.png  (S-standee)
 }
 
+# Shapes that always use the clean SVG fallback — even if a PNG file exists.
+# The labeled reference PNGs (str.png, u.png, etc.) look bad at small size.
+_SVG_ONLY: set[str] = {"Str", "U", "L", "Hook", "Hoop", "Rect", "Rng", "Jbar"}
+
 
 def _load_png_uri(shape: str) -> str | None:
     """Return a base64 PNG data URI for *shape* if a matching file exists.
 
     Checks _PNG_ALIAS first so shapes like "C" and "S" can map to
     Cbar.png and Standees.png instead of c.png / s.png.
+    Shapes in _SVG_ONLY always return None so the SVG fallback is used.
     """
+    if shape in _SVG_ONLY:
+        return None
     cache_key = shape.lower()
     if cache_key in _PNG_CACHE:
         return _PNG_CACHE[cache_key]
