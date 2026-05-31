@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchTemplates, fetchTemplateSchema, generateBarlist, fetchDiagram, downloadExport } from './api'
+import { fetchTemplatesReady, fetchTemplateSchema, generateBarlist, fetchDiagram, downloadExport } from './api'
 import type { ExportFormat } from './api'
 import type { FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
@@ -21,14 +21,14 @@ export default function App() {
   // Job info (cosmetic header fields, not sent to the engine yet)
   const [job, setJob] = useState({ detailer: '', project: '', jobNo: '' })
 
-  // Load template list once.
+  // Load template list once (retries while the sidecar boots).
   useEffect(() => {
-    fetchTemplates()
+    fetchTemplatesReady()
       .then((t) => {
         setTemplates(t)
         if (t.length) setSelected(t[0])
       })
-      .catch((e) => setError(`Cannot reach API: ${e.message}. Is the sidecar running on :8000?`))
+      .catch((e) => setError(`Cannot reach the calculation engine: ${e.message}`))
   }, [])
 
   // Load schema + seed defaults whenever the template changes.

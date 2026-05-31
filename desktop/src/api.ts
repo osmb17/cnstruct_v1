@@ -24,6 +24,24 @@ export async function fetchTemplates(): Promise<string[]> {
   return data.templates
 }
 
+// The bundled sidecar takes a moment to boot on first launch (onefile extract).
+// Retry the template load so the UI waits gracefully instead of erroring.
+export async function fetchTemplatesReady(
+  attempts = 30,
+  delayMs = 500,
+): Promise<string[]> {
+  let lastErr: unknown
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fetchTemplates()
+    } catch (e) {
+      lastErr = e
+      await new Promise((r) => setTimeout(r, delayMs))
+    }
+  }
+  throw lastErr
+}
+
 export async function fetchTemplateSchema(name: string): Promise<TemplateSchema> {
   return getJSON<TemplateSchema>(`/api/templates/${encodeURIComponent(name)}`)
 }
