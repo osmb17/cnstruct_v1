@@ -1,0 +1,69 @@
+# PyInstaller spec for the CNSTRUCT API sidecar.
+#
+# Builds a standalone executable (onefile) from api/sidecar.py that the Tauri
+# desktop app spawns. Bundles the engine, web renderers (shapes/diagram/pdf),
+# matplotlib, and reportlab — no Python install needed on the target machine.
+#
+# Build:  .venv/bin/pyinstaller packaging/cnstruct-server.spec --clean --noconfirm
+# Output: dist/cnstruct-server
+
+from pathlib import Path
+
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+
+ROOT = Path(SPECPATH).parent  # packaging/ -> repo root  # noqa: F821
+
+# ── Data files ───────────────────────────────────────────────────────────────
+# Preserve the repo-relative static/ layout. web/shapes.py and web/diagram_gen.py
+# resolve assets via Path(__file__).parent.parent / "static", so static/ must sit
+# one level above web/ inside the bundle (i.e. at the bundle root).
+datas = [(str(ROOT / "static"), "static")]
+datas += collect_data_files("matplotlib")
+datas += collect_data_files("reportlab")
+
+# ── Hidden imports ───────────────────────────────────────────────────────────
+# uvicorn / vistadetail are imported dynamically (workers, rule registry), and
+# web.pdf_gen is imported lazily inside a route, so static analysis misses it.
+hiddenimports = []
+hiddenimports += collect_submodules("uvicorn")
+hiddenimports += collect_submodules("vistadetail")
+hiddenimports += collect_submodules("reportlab")
+# Only the Streamlit-free web modules the sidecar actually uses. Listing them
+# explicitly (instead of collect_submodules("web")) keeps Streamlit out.
+hiddenimports += ["web.shapes", "web.diagram_gen", "web.pdf_gen"]
+hiddenimports += ["anyio", "click", "h11", "websockets"]
+
+a = Analysis(  # noqa: F821
+    [str(ROOT / "api" / "sidecar.py")],
+    pathex=[str(ROOT)],
+    binaries=[],
+    datas=datas,
+    hiddenimports=hiddenimports,
+    hookspath=[],
+    runtime_hooks=[],
+    # Keep the bundle lean and avoid pulling Streamlit/GUI toolkits via the
+    # broader web package.
+    excludes=["streamlit", "tkinter", "PyQt5", "PyQt6", "PySide2", "PySide6",
+              "IPython", "pytest", "web.assistant", "web.history"],
+    noarchive=False,
+)
+
+pyz = PYZ(a.pure)  # noqa: F821
+
+exe = EXE(  # noqa: F821
+    pyz,
+    a.scripts,
+    a.binaries,
+    a.datas,
+    [],
+    name="cnstruct-server",
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=False,
+    console=True,
+    disable_windowed_traceback=False,
+    target_arch=None,
+    codesign_identity=None,
+    entitlements_file=None,
+)
