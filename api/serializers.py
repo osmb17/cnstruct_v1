@@ -5,29 +5,47 @@ dicts.  Kept separate from the FastAPI routes so they are easy to unit-test.
 
 from __future__ import annotations
 
+import base64
+from pathlib import Path
 from typing import Any
 
 from vistadetail.engine.schema import BarRow, InputField
 
-# web/shapes.py is Streamlit-free (base64 / math / pathlib only). We use its
-# programmatic inline-SVG renderer (_svg_fallback) rather than bar_shape_uri so
-# the desktop Type column shows crisp vector line-art (the look of the diagrams
-# and the "S" standee) instead of the raster PNG thumbnails.
+# web/shapes.py is Streamlit-free. We use its programmatic inline-SVG renderer
+# (_svg_fallback) for most shapes so the desktop Type column shows crisp vector
+# line-art (the diagrams / "S" standee look) instead of the old PNG thumbnails.
 from web.shapes import _svg_fallback, bend_num
 
 # Coil/hoop variants without a dedicated drawing reuse the closest one.
 _SVG_SHAPE_ALIAS = {"Hoop": "Rect", "Spiral": "Rng"}
 
+# Hand-drawn PNGs supplied by the user for a few shapes. J-bars share engine
+# shape "C" with C-bars and use the same drawing (Caltrans bend type 11).
+# Missing file -> falls back to the SVG drawing.
+_DESKTOP_SHAPES_DIR = Path(__file__).parent.parent / "static" / "shapes" / "desktop"
+_PNG_OVERRIDE = {"C": "cbar.png", "S6": "s6.png", "T14": "t14.png"}
+_PNG_CACHE: dict[str, str] = {}
+
+
+def _override_png_uri(shape: str) -> str | None:
+    if shape in _PNG_CACHE:
+        return _PNG_CACHE[shape]
+    fn = _PNG_OVERRIDE.get(shape)
+    if fn:
+        path = _DESKTOP_SHAPES_DIR / fn
+        if path.exists():
+            uri = "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode()
+            _PNG_CACHE[shape] = uri
+            return uri
+    return None
+
 
 def bar_shape_svg_uri(shape: str, notes: str = "") -> str:
-    """Inline-SVG data URI for a rebar shape (never a PNG).
-
-    J-bars share the "C" shape code with C-bars but bend differently, so they
-    are routed to the dedicated J-bar drawing by their notes.
-    """
+    """Data URI for a shape thumbnail: user PNG if present, else SVG drawing."""
     s = (shape or "Str").strip()
-    if s == "C" and "j-bar" in (notes or "").lower():
-        s = "Jbar"
+    png = _override_png_uri(s)
+    if png:
+        return png
     return _svg_fallback(_SVG_SHAPE_ALIAS.get(s, s))
 
 # Map Python types used by InputField.dtype to JSON-friendly names.
