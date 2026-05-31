@@ -1,0 +1,116 @@
+import type { FormState, GenerateResult, TemplateSchema } from './types'
+
+// Empty base = same-origin (dev proxy). In the packaged Tauri app this is set
+// to the local sidecar, e.g. VITE_API_BASE=http://127.0.0.1:8000.
+const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? ''
+
+async function getJSON<T>(path: string): Promise<T> {
+  const res = await fetch(`${BASE}${path}`)
+  if (!res.ok) throw new Error(await errorText(res))
+  return res.json() as Promise<T>
+}
+
+async function errorText(res: Response): Promise<string> {
+  try {
+    const body = await res.json()
+    return body.detail ?? `${res.status} ${res.statusText}`
+  } catch {
+    return `${res.status} ${res.statusText}`
+  }
+}
+
+export async function fetchTemplates(): Promise<string[]> {
+  const data = await getJSON<{ templates: string[] }>('/api/templates')
+  return data.templates
+}
+
+// The bundled sidecar can take 20-30s to boot on first launch (Gatekeeper scan
+// + PyInstaller onefile extraction), so retry generously (~90s) instead of
+// erroring early. onTry fires before each attempt so the UI can show progress.
+export async function fetchTemplatesReady(
+  attempts = 90,
+  delayMs = 1000,
+  onTry?: (attempt: number) => void,
+): Promise<string[]> {
+  let lastErr: unknown
+  for (let i = 0; i < attempts; i++) {
+    onTry?.(i + 1)
+    try {
+      return await fetchTemplates()
+    } catch (e) {
+      lastErr = e
+      await new Promise((r) => setTimeout(r, delayMs))
+    }
+  }
+  throw lastErr
+}
+
+export async function fetchTemplateSchema(name: string): Promise<TemplateSchema> {
+  return getJSON<TemplateSchema>(`/api/templates/${encodeURIComponent(name)}`)
+}
+
+export async function generateBarlist(
+  template: string,
+  inputs: FormState,
+): Promise<GenerateResult> {
+  const res = await fetch(`${BASE}/api/generate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ template, inputs, call_ai: false }),
+  })
+  if (!res.ok) throw new Error(await errorText(res))
+  return res.json() as Promise<GenerateResult>
+}
+
+export type ExportFormat = 'csv' | 'pdf'
+
+// Download a generated barlist as CSV or PDF. Fetches the file from the sidecar
+// and triggers a browser/Tauri-webview download via a temporary object URL.
+export async function downloadExport(
+  format: ExportFormat,
+  template: string,
+  inputs: FormState,
+  jobInfo: Record<string, string> = {},
+): Promise<void> {
+  const res = await fetch(`${BASE}/api/export/${format}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ template, inputs, job_info: jobInfo, call_ai: false }),
+  })
+  if (!res.ok) throw new Error(await errorText(res))
+
+  const blob = await res.blob()
+  const filename = filenameFromDisposition(res.headers.get('Content-Disposition'))
+    ?? `${template.replace(/\s+/g, '_')}_barlist.${format}`
+
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
+function filenameFromDisposition(header: string | null): string | null {
+  if (!header) return null
+  const m = /filename="?([^"]+)"?/.exec(header)
+  return m ? m[1] : null
+}
+
+// Returns a base64 PNG data URI for the structure plan diagram, or null if the
+// template has no diagram renderer.
+export async function fetchDiagram(
+  template: string,
+  inputs: FormState,
+): Promise<string | null> {
+  const res = await fetch(`${BASE}/api/diagram`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ template, inputs, call_ai: false }),
+  })
+  if (!res.ok) throw new Error(await errorText(res))
+  const data = (await res.json()) as { image: string | null }
+  return data.image
+}

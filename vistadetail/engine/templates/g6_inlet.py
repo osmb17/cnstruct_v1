@@ -4,6 +4,9 @@ Caltrans D72 CIP Drainage Inlet Type G6.
 Same-slope gutter type (no depression) -- #4 all around. Standard W = 2'-11¾".
 Grate flush with gutter grade, no flowline depression.
 """
+
+# Rules: vistadetail/engine/rules/g_type_inlet_rules.py
+
 from __future__ import annotations
 from vistadetail.engine.schema import InputField
 from vistadetail.engine.templates.base import BaseTemplate

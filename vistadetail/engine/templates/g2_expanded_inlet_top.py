@@ -12,6 +12,9 @@ Bar marks produced:
   HP1/HP2       — hoops (shared rule_g2exp_hoops)
 """
 
+# Rules: vistadetail/engine/rules/inlet_top_rules.py
+
+
 from __future__ import annotations
 
 from vistadetail.engine.schema import InputField, Params

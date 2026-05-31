@@ -3,6 +3,9 @@ Caltrans D72 CIP Drainage Inlet Type G5.
 
 Detail A profile -- #5 all around. Standard W = 2'-11¾".
 """
+
+# Rules: vistadetail/engine/rules/g_type_inlet_rules.py
+
 from __future__ import annotations
 from vistadetail.engine.schema import InputField
 from vistadetail.engine.templates.base import BaseTemplate

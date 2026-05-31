@@ -23,6 +23,9 @@ Formulas (ACI 318-19 / ACI 360R-10):
   dowel_qty   = floor(L/12) × floor(W/12)
 """
 
+# Rules: vistadetail/engine/rules/equipment_pad_rules.py
+
+
 from __future__ import annotations
 
 from vistadetail.engine.schema import InputField, Params

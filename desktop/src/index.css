@@ -1,0 +1,31 @@
+:root {
+  /* Grayscale palette matched to the structure diagrams (web/diagram_gen.py):
+     near-black outlines, dark-gray rebar, light-gray concrete, white ground. */
+  --accent: #1a1a1a;        /* near-black — diagram outline/labels (_OUTLINE) */
+  --accent-dark: #000000;   /* hover / pressed */
+  --ink: #1a1a1a;           /* primary text (_LABEL) */
+  --muted: #777777;         /* secondary text (_AXIS_CLR) */
+  --line: #d4d4d4;          /* borders — diagram concrete gray (_CONCRETE) */
+  --line-soft: #e6e6e6;     /* hairline row dividers */
+  --bg: #f4f4f4;            /* page background — light gray */
+  --panel: #ffffff;         /* surfaces — diagram background (_BG) */
+  --sans: system-ui, 'Segoe UI', Roboto, -apple-system, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  font-family: var(--sans);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+}

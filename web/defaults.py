@@ -130,8 +130,6 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
                               "cover_in", "num_structures"],
 }
 
-# Legacy -- no longer used
-OVERRIDEABLE: dict[str, str] = {}
 
 # -- Diagram axis labels -------------------------------------------------------
 DIAGRAM_LABELS: dict[str, dict[str, str]] = {
@@ -182,7 +180,3 @@ def get_secondary_inputs(template) -> list:
     primary_names = set(PRIMARY_INPUTS.get(template.name, []))
     return [f for f in template.inputs if f.name not in primary_names]
 
-
-def get_overrideable_field(template):
-    """Legacy -- returns None."""
-    return None
