@@ -17,6 +17,7 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [diagram, setDiagram] = useState<string | null>(null)
   const [exporting, setExporting] = useState<ExportFormat | null>(null)
+  const [booting, setBooting] = useState(true)
 
   // Job info (cosmetic header fields, not sent to the engine yet)
   const [job, setJob] = useState({ detailer: '', project: '', jobNo: '' })
@@ -29,6 +30,7 @@ export default function App() {
         if (t.length) setSelected(t[0])
       })
       .catch((e) => setError(`Cannot reach the calculation engine: ${e.message}`))
+      .finally(() => setBooting(false))
   }, [])
 
   // Load schema + seed defaults whenever the template changes.
@@ -147,6 +149,14 @@ export default function App() {
 
         {/* ── Right: results ───────────────────────────────────── */}
         <main className="panel results">
+          {booting && !error && (
+            <div className="placeholder">
+              <div className="placeholder-icon">▦</div>
+              <p>Starting the calculation engine…</p>
+              <p className="diagram-hint">First launch can take up to a minute.</p>
+            </div>
+          )}
+
           {error && <div className="alert error">{error}</div>}
 
           {diagram && (
@@ -194,7 +204,7 @@ export default function App() {
             </>
           )}
 
-          {!result && !error && !diagram && (
+          {!result && !error && !diagram && !booting && (
             <div className="placeholder">
               <div className="placeholder-icon">▦</div>
               <p>Pick a structure, enter dimensions, and generate a barlist.</p>

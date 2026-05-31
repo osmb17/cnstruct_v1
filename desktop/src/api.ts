@@ -24,14 +24,17 @@ export async function fetchTemplates(): Promise<string[]> {
   return data.templates
 }
 
-// The bundled sidecar takes a moment to boot on first launch (onefile extract).
-// Retry the template load so the UI waits gracefully instead of erroring.
+// The bundled sidecar can take 20-30s to boot on first launch (Gatekeeper scan
+// + PyInstaller onefile extraction), so retry generously (~90s) instead of
+// erroring early. onTry fires before each attempt so the UI can show progress.
 export async function fetchTemplatesReady(
-  attempts = 30,
-  delayMs = 500,
+  attempts = 90,
+  delayMs = 1000,
+  onTry?: (attempt: number) => void,
 ): Promise<string[]> {
   let lastErr: unknown
   for (let i = 0; i < attempts; i++) {
+    onTry?.(i + 1)
     try {
       return await fetchTemplates()
     } catch (e) {
