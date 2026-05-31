@@ -111,10 +111,25 @@ def get_template(name: str) -> dict[str, Any]:
     template = TEMPLATE_REGISTRY.get(name)
     if template is None:
         raise HTTPException(status_code=404, detail=f"Unknown template: {name!r}")
+
+    # Mark "advanced" (secondary) fields the same way Streamlit does, so the
+    # desktop UI can tuck them into an Advanced expander.
+    try:
+        from web import defaults as _defaults
+        secondary = {f.name for f in _defaults.get_secondary_inputs(template)}
+    except Exception:
+        secondary = set()
+
+    inputs = []
+    for f in template.inputs:
+        d = input_field_to_dict(f)
+        d["advanced"] = f.name in secondary
+        inputs.append(d)
+
     return {
         "name": template.name,
         "version": getattr(template, "version", ""),
-        "inputs": [input_field_to_dict(f) for f in template.inputs],
+        "inputs": inputs,
     }
 
 

@@ -119,34 +119,43 @@ export default function DynamicForm({ fields, values, onChange, layout }: Props)
   }
 
   // Default: preserve declaration order while grouping by the `group` attribute.
-  const groups: { name: string; fields: InputField[] }[] = []
-  for (const f of fields) {
-    const g = f.group || ''
-    let bucket = groups.find((x) => x.name === g)
-    if (!bucket) {
-      bucket = { name: g, fields: [] }
-      groups.push(bucket)
+  // Primary fields render inline; advanced (secondary) fields go in an expander.
+  const primary = fields.filter((f) => !f.advanced)
+  const advanced = fields.filter((f) => f.advanced)
+
+  const renderGroups = (fs: InputField[]) => {
+    const groups: { name: string; fields: InputField[] }[] = []
+    for (const f of fs) {
+      const g = f.group || ''
+      let bucket = groups.find((x) => x.name === g)
+      if (!bucket) {
+        bucket = { name: g, fields: [] }
+        groups.push(bucket)
+      }
+      bucket.fields.push(f)
     }
-    bucket.fields.push(f)
+    return groups.map((g) => (
+      <div key={g.name || '_'} className="form-group">
+        {g.name && <div className="form-group-label">{g.name}</div>}
+        <div className="form-grid">
+          {g.fields.map((f) => (
+            <Field key={f.name} field={f} value={values[f.name] ?? ''}
+              onChange={(v) => onChange(f.name, v)} />
+          ))}
+        </div>
+      </div>
+    ))
   }
 
   return (
     <div className="dynamic-form">
-      {groups.map((g) => (
-        <div key={g.name || '_'} className="form-group">
-          {g.name && <div className="form-group-label">{g.name}</div>}
-          <div className="form-grid">
-            {g.fields.map((f) => (
-              <Field
-                key={f.name}
-                field={f}
-                value={values[f.name] ?? ''}
-                onChange={(v) => onChange(f.name, v)}
-              />
-            ))}
-          </div>
-        </div>
-      ))}
+      {renderGroups(primary)}
+      {advanced.length > 0 && (
+        <details className="advanced-section">
+          <summary>Advanced</summary>
+          {renderGroups(advanced)}
+        </details>
+      )}
     </div>
   )
 }

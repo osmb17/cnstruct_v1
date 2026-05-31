@@ -13,6 +13,7 @@ export interface InputField {
   hint: string
   group: string
   is_feet_inches: boolean
+  advanced?: boolean
 }
 
 export interface TemplateSchema {
