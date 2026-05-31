@@ -15,14 +15,19 @@ from vistadetail.engine.schema import BarRow, InputField
 # and the "S" standee) instead of the raster PNG thumbnails.
 from web.shapes import _svg_fallback, bend_num
 
-# Hoop/coil variants have no dedicated SVG drawing; reuse the closest one so they
-# still read as a hoop rather than falling back to a plain straight bar.
-_SVG_SHAPE_ALIAS = {"S6": "Rect", "T14": "Rect", "Hoop": "Rect", "Spiral": "Rng"}
+# Coil/hoop variants without a dedicated drawing reuse the closest one.
+_SVG_SHAPE_ALIAS = {"Hoop": "Rect", "Spiral": "Rng"}
 
 
-def bar_shape_svg_uri(shape: str) -> str:
-    """Inline-SVG data URI for a rebar shape (never a PNG)."""
+def bar_shape_svg_uri(shape: str, notes: str = "") -> str:
+    """Inline-SVG data URI for a rebar shape (never a PNG).
+
+    J-bars share the "C" shape code with C-bars but bend differently, so they
+    are routed to the dedicated J-bar drawing by their notes.
+    """
     s = (shape or "Str").strip()
+    if s == "C" and "j-bar" in (notes or "").lower():
+        s = "Jbar"
     return _svg_fallback(_SVG_SHAPE_ALIAS.get(s, s))
 
 # Map Python types used by InputField.dtype to JSON-friendly names.
@@ -62,7 +67,7 @@ def bar_row_to_dict(b: BarRow) -> dict[str, Any]:
         "shape": b.shape,
         "bend_type": b.bend_type,
         # Crisp inline-SVG line-art (not the PNG thumbnails).
-        "shape_uri": bar_shape_svg_uri(b.shape),
+        "shape_uri": bar_shape_svg_uri(b.shape, b.notes),
         "bend_num": bend_num(b),
         "legs": {
             "a": {"in": b.leg_a_in, "fmt": b.leg_a_ft_in},

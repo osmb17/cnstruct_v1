@@ -125,12 +125,45 @@ def _svg_fallback(shape: str) -> str:
         segs.append(_ln(xr, yt, xr, yb))
 
     elif shape == "C":
-        R  = 16.0
-        xl = m + 3;  xr = W - m - 4
-        yt = m + 2;  yb = H - m - 3
-        segs.append(_ln(xl, yt, xr - R, yt))
-        segs.append(_arc(xr - R, yt + R, R, 270, 360))
-        segs.append(_ln(xr, yt + R, xr, yb))
+        # C-bar / a-bar: a long, shallow bar that curves down ~90° at the right.
+        segs.append('<path d="M 9,15 Q 74,16 80,44"/>')
+
+    elif shape == "Jbar":
+        # J-bar (asymmetric hook bar): top leg (O), left leg (B) with a 180°
+        # return hook at the top, rounded bottom-left corner (R), bottom leg (D).
+        xl = m + 8           # 17  left leg
+        yt = m + 4           # 13
+        yb = H - m - 4       # 41
+        xr = W - m           # 83
+        R = 8
+        segs.append(_ln(xl, yt, xr, yt))                 # top leg (O)
+        segs.append(_ln(xl, yt + 6, xl, yb - R))         # left leg (B)
+        segs.append(_arc(xl + R, yb - R, R, 180, 90))    # bottom-left bend (R)
+        segs.append(_ln(xl + R, yb, xr, yb))             # bottom leg (D)
+        # 180° return hook at the top of the left leg
+        segs.append(_arc(xl + 4, yt + 6, 4, 270, 90))
+
+    elif shape == "S6":
+        # Rectangular hoop with a lap leg on the right (G2 inlet HP1).
+        xl, xr = m + 2, W - m - 2       # 11, 81
+        yt, yb = m + 3, H - m - 3       # 12, 42
+        segs.append(_ln(xl, yt, xr, yt))
+        segs.append(_ln(xr, yt, xr, yb))
+        segs.append(_ln(xr, yb, xl, yb))
+        segs.append(_ln(xl, yb, xl, yt))
+        lap_x = xr - 9                  # 72  lap leg, extends past the bottom
+        segs.append(_ln(lap_x, yt + 4, lap_x, yb + 6))
+
+    elif shape == "T14":
+        # Notched (stepped) rectangular hoop (G2 expanded inlet HP2).
+        segs.append(_ln(44, 10, 83, 10))   # top of upper box
+        segs.append(_ln(83, 10, 83, 44))   # right edge
+        segs.append(_ln(83, 44, 9, 44))    # bottom edge
+        segs.append(_ln(9, 44, 9, 23))     # left edge
+        segs.append(_ln(9, 23, 55, 23))    # top of lower box (extends right)
+        segs.append(_ln(55, 23, 55, 29))   # notch tongue, right side
+        segs.append(_ln(55, 29, 44, 29))   # notch tongue, bottom
+        segs.append(_ln(44, 29, 44, 10))   # step riser up to upper box
 
     elif shape == "S":
         xl  = m + 19;  xr = W - m - 19
