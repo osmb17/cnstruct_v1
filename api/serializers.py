@@ -9,9 +9,21 @@ from typing import Any
 
 from vistadetail.engine.schema import BarRow, InputField
 
-# web/shapes.py is Streamlit-free (base64 / math / pathlib only), so the API can
-# reuse the exact same shape thumbnails the Streamlit Type column renders.
-from web.shapes import bar_shape_uri, bend_num
+# web/shapes.py is Streamlit-free (base64 / math / pathlib only). We use its
+# programmatic inline-SVG renderer (_svg_fallback) rather than bar_shape_uri so
+# the desktop Type column shows crisp vector line-art (the look of the diagrams
+# and the "S" standee) instead of the raster PNG thumbnails.
+from web.shapes import _svg_fallback, bend_num
+
+# Hoop/coil variants have no dedicated SVG drawing; reuse the closest one so they
+# still read as a hoop rather than falling back to a plain straight bar.
+_SVG_SHAPE_ALIAS = {"S6": "Rect", "T14": "Rect", "Hoop": "Rect", "Spiral": "Rng"}
+
+
+def bar_shape_svg_uri(shape: str) -> str:
+    """Inline-SVG data URI for a rebar shape (never a PNG)."""
+    s = (shape or "Str").strip()
+    return _svg_fallback(_SVG_SHAPE_ALIAS.get(s, s))
 
 # Map Python types used by InputField.dtype to JSON-friendly names.
 _DTYPE_NAMES = {float: "float", int: "int", str: "str", bool: "bool"}
@@ -49,8 +61,8 @@ def bar_row_to_dict(b: BarRow) -> dict[str, Any]:
         "length": b.length_ft_in,
         "shape": b.shape,
         "bend_type": b.bend_type,
-        # Same data URI (PNG thumbnail or inline SVG fallback) used by Streamlit.
-        "shape_uri": bar_shape_uri(b.shape),
+        # Crisp inline-SVG line-art (not the PNG thumbnails).
+        "shape_uri": bar_shape_svg_uri(b.shape),
         "bend_num": bend_num(b),
         "legs": {
             "a": {"in": b.leg_a_in, "fmt": b.leg_a_ft_in},
