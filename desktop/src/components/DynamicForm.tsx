@@ -96,7 +96,7 @@ export default function DynamicForm({ fields, values, onChange, layout }: Props)
   if (layout) {
     return (
       <div className="dynamic-form">
-        {layout.map((g) => (
+        {layout.filter((g) => !g.visibleWhen || g.visibleWhen(values)).map((g) => (
           <div key={g.name || '_'} className="form-group">
             {g.name && <div className="form-group-label">{g.name}</div>}
             <div className="form-grid">
