@@ -1629,8 +1629,13 @@ def _diag_pipe_encasement() -> bytes:
 
 def _diag_junction() -> bytes:
     """D91A/D91B Junction Structure — Plan View.
-    Traced line-by-line from Caltrans D91A reference.
+    Uses static reference image if present; falls back to programmatic diagram.
     """
+    from pathlib import Path as _Path
+    _static = _Path(__file__).parent.parent / "static" / "diagrams" / "junction_structure_plan.png"
+    if _static.exists():
+        return _static.read_bytes()
+
     import numpy as np
 
     # ── Live params ────────────────────────────────────────────────────────
