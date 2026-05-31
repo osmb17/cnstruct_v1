@@ -1294,7 +1294,7 @@ class TestHeadwallD89A:
         assert bars[0].length_in == pytest.approx(90.0)
 
     def test_cb_gold(self, log):
-        """CB no-pipe J-bar (Type 11) — Dane confirmed 2025-05-10.
+        """CB no-pipe C-bar (Type 11) — Dane confirmed 2025-05-10.
         H=71 → c_s="#5", T=10, qty=9, body=ceil((71+9)/2)*2=80",
         B=T+3=13\", C=T+5=15\", stock=80+13+15-3=105\".
         Pipe case (symmetric) tested separately in test_cb_pipe_symmetric."""

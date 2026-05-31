@@ -494,7 +494,7 @@ def rule_hw_c_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
       B = C = T + 3   (3" cover each face)                                     ✓
       stock = body + 2*(T+3) - deduct
 
-    NO-PIPE case (asymmetric J-bar) — Dane D89B confirmed:
+    NO-PIPE case (asymmetric C-bar) — Dane D89B confirmed:
       B = 3"          (fixed top hook)                                          ✓
       C = F + 3"      (footing development leg — F from D89A/D89B table)       ✓
       stock = body + B + C - deduct
@@ -529,7 +529,7 @@ def rule_hw_c_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
             f"R={R}\"  stock={fmt_inches(stock)}  qty=ceil({L:.0f}/{c_spc})+1={qty}",
             source="HeadwallRules",
         )
-        notes = f"J-bar @{c_spc}\" oc"
+        notes = f"C-bar @{c_spc}\" oc"
     else:
         cnts  = _count_lookup(D_in, int(H))
         qty   = cnts["c_bar"]
