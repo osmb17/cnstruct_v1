@@ -243,7 +243,7 @@ def rule_junc_a_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         BarRow(
             mark="JA2S", size=a_s, qty=qty_bs, length_in=body,
             shape="Str",
-            notes=f"Bottom slab 'a' bars @{a_sp}\" oc (straight)",
+            notes=f"Bottom invert 'a' bars @{a_sp}\" oc (straight)",
             source_rule="rule_junc_a_bars",
         ),
         # --- Bottom slab U-bars ---
@@ -253,14 +253,14 @@ def rule_junc_a_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
             leg_a_in=leg,
             leg_b_in=body,
             leg_g_in=leg,
-            notes=f"Bottom slab 'a' bars @{a_sp}\" oc (U-bar, 1'-0\" tails)",
+            notes=f"Bottom invert 'a' bars @{a_sp}\" oc (U-bar, 1'-0\" tails)",
             source_rule="rule_junc_a_bars",
         ),
         # --- Top slab straight bars ---
         BarRow(
             mark="JA1S", size=a_s, qty=qty_ts, length_in=body,
             shape="Str",
-            notes=f"Top slab 'a' bars @{a_sp}\" oc (straight)",
+            notes=f"Top roof 'a' bars @{a_sp}\" oc (straight)",
             source_rule="rule_junc_a_bars",
         ),
         # --- Top slab U-bars ---
@@ -270,7 +270,7 @@ def rule_junc_a_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
             leg_a_in=leg,
             leg_b_in=body,
             leg_g_in=leg,
-            notes=f"Top slab 'a' bars @{a_sp}\" oc (U-bar, 1'-0\" tails)",
+            notes=f"Top roof 'a' bars @{a_sp}\" oc (U-bar, 1'-0\" tails)",
             source_rule="rule_junc_a_bars",
         ),
     ]
@@ -343,7 +343,7 @@ def rule_junc_e_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="JE1", size=e_s, qty=qty, length_in=bar_len,
         shape="Str",
-        notes=f"Wall exterior 'e' bars @{e_sp}\" oc",
+        notes=f"Wall interior 'e' bars @{e_sp}\" oc",
         source_rule="rule_junc_e_bars",
     )]
 
@@ -601,19 +601,19 @@ def rule_junc_slab_longs(p: Params, log: ReasoningLogger) -> list[BarRow]:
         BarRow(
             mark="JD1", size="#4", qty=qty_bs, length_in=jd1_len,
             shape="Str",
-            notes=f"Bottom slab long. bars EF @{_SLAB_LONG_SP_IN}\" oc",
+            notes=f"Bottom invert long. bars EF @{_SLAB_LONG_SP_IN}\" oc",
             source_rule="rule_junc_slab_longs",
         ),
         BarRow(
             mark="JL1", size="#4", qty=qty_ts_inner, length_in=ts_len,
             shape="Str",
-            notes="Top slab inner long. @9\" oc",
+            notes="Top roof inner long. @9\" oc",
             source_rule="rule_junc_slab_longs",
         ),
         BarRow(
             mark="JL2", size="#4", qty=qty_ts_outer, length_in=ts_len,
             shape="Str",
-            notes="Top slab outer long. @12\" oc",
+            notes="Top roof outer long. @12\" oc",
             source_rule="rule_junc_slab_longs",
         ),
     ]
@@ -682,7 +682,7 @@ def rule_junc_wall_horiz(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="JC1", size="#4", qty=qty_total, length_in=long_len,
         shape="Str",
-        notes=f"Interior long. bars @{_WALL_HORIZ_SP_IN}\" oc EF",
+        notes=f"Wall longitudinals @{_WALL_HORIZ_SP_IN}\" oc EF",
         source_rule="rule_junc_wall_horiz",
     )]
 
@@ -758,7 +758,7 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
         rows.append(BarRow(
             mark="JDPH", size="#6", qty=2, length_in=stock,
             shape="Rng",
-            notes=f"D1 & D2 opening hoops (O={fmt_inches(od)})",
+            notes=f"D1 & D2 opening hoops (O={fmt_inches(od)}  K={fmt_inches(_MH_LAP_IN)})",
             source_rule="rule_junc_hoops",
         ))
     else:
@@ -773,7 +773,7 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
             rows.append(BarRow(
                 mark=mark, size="#6", qty=2, length_in=stock,
                 shape="Rng",
-                notes=f"Pipe opening hoops (O={fmt_inches(od)})",
+                notes=f"Pipe opening hoops (O={fmt_inches(od)}  K={fmt_inches(_MH_LAP_IN)})",
                 source_rule="rule_junc_hoops",
             ))
 
@@ -789,7 +789,7 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
         rows.append(BarRow(
             mark="JMH", size="#6", qty=2, length_in=mh_stock,
             shape="Rng",
-            notes="Manhole hoops",
+            notes=f"Manhole hoops (O={fmt_inches(_MH_OD_IN)}  K={fmt_inches(_MH_LAP_IN)})",
             source_rule="rule_junc_hoops",
         ))
 
@@ -807,7 +807,7 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
         rows.append(BarRow(
             mark="JPH", size="#6", qty=2, length_in=pipe_stock,
             shape="Rng",
-            notes=f"Side pipe-opening hoops (D={fmt_inches(pipe_d)})",
+            notes=f"Side pipe-opening hoops (O={fmt_inches(pipe_od)}  K={fmt_inches(_MH_LAP_IN)})",
             source_rule="rule_junc_hoops",
         ))
 
@@ -1100,8 +1100,8 @@ def rule_junc_main_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
             mark=mark, size=a_s, qty=qty, length_in=bar_len,
             shape="Str",
             notes=(
-                f"Extra '{a_s}' bars above+below {label} opening "
-                f"(Note 12, D>{fmt_inches(12.0)}) — ASSUMPTION: verify direction"
+                f"'a' bars above+below {label} opening — {a_s}@{a_sp}\" oc  "
+                f"len=L+2t-6={L_in:.0f}+{2*t}-6={fmt_inches(bar_len)}"
             ),
             review_flag=True,
             source_rule="rule_junc_main_pipe_bars",
