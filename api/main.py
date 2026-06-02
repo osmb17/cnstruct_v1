@@ -379,6 +379,23 @@ def history_delete(run_id: int) -> dict[str, Any]:
 
 # ── Rebar Detailing Assistant ────────────────────────────────────────────────
 
+@app.get("/api/mascot")
+def mascot() -> dict[str, Any]:
+    """Return a user-supplied mascot image (static/mascot/ray.*) as a data URI,
+    or {image: null} so the frontend falls back to the built-in drawing."""
+    import base64 as _b64
+    from pathlib import Path as _Path
+    mdir = _Path(__file__).parent.parent / "static" / "mascot"
+    types = {".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
+             ".jpeg": "image/jpeg", ".webp": "image/webp"}
+    for ext, mime in types.items():
+        f = mdir / f"ray{ext}"
+        if f.exists():
+            uri = f"data:{mime};base64," + _b64.b64encode(f.read_bytes()).decode()
+            return {"image": uri}
+    return {"image": None}
+
+
 @app.get("/api/assistant/status")
 def assistant_status() -> dict[str, Any]:
     """Whether an Anthropic API key is configured (assistant enabled)."""

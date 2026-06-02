@@ -7,9 +7,10 @@ import MascotIcon from './MascotIcon'
 interface Props {
   template: string
   inputs: FormState
+  mascot?: string | null
 }
 
-export default function AssistantChat({ template, inputs }: Props) {
+export default function AssistantChat({ template, inputs, mascot }: Props) {
   const [open, setOpen] = useState(false)
   const [enabled, setEnabled] = useState<boolean | null>(null)
   const [keyInput, setKeyInput] = useState('')
@@ -70,7 +71,7 @@ export default function AssistantChat({ template, inputs }: Props) {
   if (!open) {
     return (
       <button className="assistant-fab" onClick={() => setOpen(true)} title="Ask Ray, the rebar detailing assistant">
-        <MascotIcon size={26} />
+        <MascotIcon size={26} src={mascot} />
         <span>Ask Ray</span>
       </button>
     )
@@ -79,7 +80,7 @@ export default function AssistantChat({ template, inputs }: Props) {
   return (
     <div className="assistant-panel">
       <div className="assistant-head">
-        <MascotIcon size={26} />
+        <MascotIcon size={26} src={mascot} />
         <span className="assistant-title">Ray<small>Rebar Detailing Assistant</small></span>
         <button className="assistant-close" onClick={() => setOpen(false)} aria-label="Close">×</button>
       </div>
@@ -102,7 +103,7 @@ export default function AssistantChat({ template, inputs }: Props) {
           <div className="assistant-body" ref={bodyRef}>
             {messages.length === 0 && (
               <div className="assistant-empty">
-                <div className="assistant-greet"><MascotIcon size={44} /></div>
+                <div className="assistant-greet"><MascotIcon size={44} src={mascot} /></div>
                 <p><strong>Hey, I'm Ray.</strong> Ask me about this barlist, a bar mark,
                 ACI 318, or Caltrans standards.</p>
                 <p className="assistant-eg">e.g. "Why are the CB bars #5?" · "Explain the hook lengths."</p>

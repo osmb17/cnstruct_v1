@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   fetchTemplatesReady, fetchTemplateSchema, generateBarlist, fetchDiagram, downloadExport,
-  saveRun, listHistory, loadHistory, deleteHistory,
+  saveRun, listHistory, loadHistory, deleteHistory, fetchMascot,
 } from './api'
 import type { ExportFormat, HistoryEntry } from './api'
 import type { FormState, FormValue, GenerateResult, TemplateSchema } from './types'
@@ -36,6 +36,7 @@ export default function App() {
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([])
   const [saveMsg, setSaveMsg] = useState<string | null>(null)
   const pendingRestore = useRef<PendingRestore | null>(null)
+  const [mascot, setMascot] = useState<string | null>(null)
 
   // Load template list once (retries while the sidecar boots).
   useEffect(() => {
@@ -46,6 +47,7 @@ export default function App() {
       })
       .catch((e) => setError(`Cannot reach the calculation engine: ${e.message}`))
       .finally(() => setBooting(false))
+    fetchMascot().then(setMascot).catch(() => setMascot(null))
   }, [])
 
   // Load schema whenever the template changes. Seeds defaults, OR restores a
@@ -334,7 +336,7 @@ export default function App() {
         />
       )}
 
-      <AssistantChat template={selected} inputs={values} />
+      <AssistantChat template={selected} inputs={values} mascot={mascot} />
     </div>
   )
 }

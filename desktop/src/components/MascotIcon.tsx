@@ -3,7 +3,20 @@
 // self-contained avatar badge (white disc + grayscale art) so it reads on both
 // the dark Ask-Ray button and light backgrounds.
 
-export default function MascotIcon({ size = 28 }: { size?: number }) {
+export default function MascotIcon({ size = 28, src }: { size?: number; src?: string | null }) {
+  // User-supplied avatar (static/mascot/ray.*) takes precedence; rendered as a
+  // round avatar. Falls back to the built-in rebar drawing below.
+  if (src) {
+    return (
+      <img
+        src={src}
+        width={size}
+        height={size}
+        alt="Ray"
+        style={{ display: 'block', width: size, height: size, borderRadius: '50%', objectFit: 'cover' }}
+      />
+    )
+  }
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
       {/* avatar disc */}

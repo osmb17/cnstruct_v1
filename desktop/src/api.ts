@@ -153,6 +153,17 @@ export async function deleteHistory(id: number): Promise<void> {
   if (!res.ok) throw new Error(await errorText(res))
 }
 
+// Custom mascot image (static/mascot/ray.*) as a data URI, or null to use the
+// built-in drawing.
+export async function fetchMascot(): Promise<string | null> {
+  try {
+    const data = await getJSON<{ image: string | null }>('/api/mascot')
+    return data.image
+  } catch {
+    return null
+  }
+}
+
 // ── Rebar Detailing Assistant ─────────────────────────────────────────────────
 
 export interface ChatMessage {
