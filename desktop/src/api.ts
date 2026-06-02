@@ -62,7 +62,7 @@ export async function generateBarlist(
   return res.json() as Promise<GenerateResult>
 }
 
-export type ExportFormat = 'csv' | 'pdf'
+export type ExportFormat = 'csv' | 'pdf' | 'xml' | 'xlsx'
 
 // Download a generated barlist as CSV or PDF. Fetches the file from the sidecar
 // and triggers a browser/Tauri-webview download via a temporary object URL.

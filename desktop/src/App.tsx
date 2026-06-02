@@ -188,6 +188,20 @@ export default function App() {
                 </button>
                 <button
                   className="btn-export"
+                  onClick={() => onExport('xlsx')}
+                  disabled={exporting !== null}
+                >
+                  {exporting === 'xlsx' ? 'Exporting…' : 'Export Excel'}
+                </button>
+                <button
+                  className="btn-export"
+                  onClick={() => onExport('xml')}
+                  disabled={exporting !== null}
+                >
+                  {exporting === 'xml' ? 'Exporting…' : 'Export XML'}
+                </button>
+                <button
+                  className="btn-export"
                   onClick={() => onExport('pdf')}
                   disabled={exporting !== null}
                 >

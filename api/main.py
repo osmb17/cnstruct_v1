@@ -280,3 +280,41 @@ def export_pdf(req: GenerateRequest) -> Response:
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@app.post("/api/export/xml")
+def export_xml(req: GenerateRequest) -> Response:
+    """Generate the barlist and return it as an XML download."""
+    template = _resolve_template(req.template)
+    bars, _params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
+
+    from web.exporters import make_xml
+
+    job_info = {k: v for k, v in (req.job_info or {}).items() if v}
+    xml = make_xml(bars, template.name, job_info or None)
+
+    filename = _safe_filename(template.name, "xml")
+    return Response(
+        content=xml,
+        media_type="application/xml",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.post("/api/export/xlsx")
+def export_xlsx(req: GenerateRequest) -> Response:
+    """Generate the barlist and return a formatted Excel (.xlsx) download."""
+    template = _resolve_template(req.template)
+    bars, _params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
+
+    from web.exporters import make_xlsx
+
+    job_info = {k: v for k, v in (req.job_info or {}).items() if v}
+    xlsx_bytes = make_xlsx(bars, template.name, job_info or None)
+
+    filename = _safe_filename(template.name, "xlsx")
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

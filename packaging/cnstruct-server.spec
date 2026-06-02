@@ -28,9 +28,11 @@ hiddenimports = []
 hiddenimports += collect_submodules("uvicorn")
 hiddenimports += collect_submodules("vistadetail")
 hiddenimports += collect_submodules("reportlab")
+hiddenimports += collect_submodules("openpyxl")
 # Only the Streamlit-free web modules the sidecar actually uses. Listing them
 # explicitly (instead of collect_submodules("web")) keeps Streamlit out.
-hiddenimports += ["web.shapes", "web.diagram_gen", "web.pdf_gen"]
+hiddenimports += ["web.shapes", "web.diagram_gen", "web.pdf_gen", "web.exporters"]
+hiddenimports += ["et_xmlfile"]
 hiddenimports += ["anyio", "click", "h11", "websockets"]
 
 a = Analysis(  # noqa: F821
