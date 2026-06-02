@@ -44,10 +44,12 @@ export default function App() {
       .then((t) => {
         setTemplates(t)
         if (t.length) setSelected(t[0])
+        // Fetch the mascot only once the sidecar is up (templates loaded), so a
+        // cold start doesn't leave us on the built-in fallback.
+        fetchMascot().then(setMascot).catch(() => setMascot(null))
       })
       .catch((e) => setError(`Cannot reach the calculation engine: ${e.message}`))
       .finally(() => setBooting(false))
-    fetchMascot().then(setMascot).catch(() => setMascot(null))
   }, [])
 
   // Load schema whenever the template changes. Seeds defaults, OR restores a
