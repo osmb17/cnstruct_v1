@@ -22,10 +22,11 @@ function DerivedFieldView({ field, values }: { field: DerivedField; values: Form
 
 // Render the right control for each field type. Values are kept as strings
 // (or booleans for checkboxes); the API + engine handle casting/validation.
-function Field({ field, value, onChange }: {
+function Field({ field, value, onChange, label }: {
   field: InputField
   value: FormValue
   onChange: (v: FormValue) => void
+  label?: string
 }) {
   const id = `f_${field.name}`
   const common = { id, className: 'field-input' }
@@ -83,7 +84,7 @@ function Field({ field, value, onChange }: {
 
   return (
     <div className={`field ${isBool ? 'field-inline' : ''}`}>
-      <label htmlFor={id} title={field.hint || undefined}>{field.label}</label>
+      <label htmlFor={id} title={field.hint || undefined}>{label ?? field.label}</label>
       {control}
     </div>
   )
@@ -109,7 +110,16 @@ export default function DynamicForm({ fields, values, onChange, layout }: Props)
                       onChange={(v) => onChange(item, v)} />
                   )
                 }
-                return <DerivedFieldView key={`d${i}`} field={item} values={values} />
+                if ('kind' in item) {
+                  return <DerivedFieldView key={`d${i}`} field={item} values={values} />
+                }
+                // FieldRef: real field with a label override
+                const f = byName.get(item.field)
+                if (!f) return null
+                return (
+                  <Field key={item.field} field={f} label={item.label}
+                    value={values[item.field] ?? ''} onChange={(v) => onChange(item.field, v)} />
+                )
               })}
             </div>
           </div>

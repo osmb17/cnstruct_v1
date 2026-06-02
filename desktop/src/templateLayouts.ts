@@ -12,8 +12,18 @@ export interface DerivedField {
   compute: (values: FormState) => string
 }
 
-// A layout item is either a real input field name or a derived display field.
-export type LayoutItem = string | DerivedField
+// A real input field, optionally with a label that overrides the template's.
+export interface FieldRef {
+  field: string
+  label?: string
+}
+
+// A layout item is a field name, a field-with-label-override, or a derived field.
+export type LayoutItem = string | FieldRef | DerivedField
+
+// Shorthand for a relabeled real field.
+const fld = (field: string, label: string): FieldRef => ({ field, label })
+
 export interface LayoutGroup {
   name: string
   items: LayoutItem[]
@@ -47,17 +57,8 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
     {
       name: 'Dimensions',
       items: [
-        'x_dim_ft',
-        {
-          kind: 'derived',
-          label: 'X Interior',
-          hint: 'Interior clear width = X Exterior − 2×T',
-          compute: (v) => {
-            const xFt = parseFtInFeet(v.x_dim_ft as string)
-            if (xFt == null) return ''
-            return fmtInches(Math.max(0, xFt * 12 - 2 * wallThickIn(v)))
-          },
-        },
+        fld('x_dim_ft', 'X Exterior'),
+        interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T'),
       ],
     },
     { name: 'Wall', items: ['wall_thick_in'] },
@@ -84,44 +85,31 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
   'G2 Inlet Top': [
     {
       name: 'Dimensions',
-      items: ['x_dim_ft', interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T')],
+      items: [fld('x_dim_ft', 'X Exterior'), interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T')],
     },
     { name: 'Wall', items: ['wall_thick_in'] },
     {
       name: 'Y Dimensions',
-      items: ['y_dim_ft', interiorOf('y_dim_ft', 'Y Interior', 'Interior clear depth = Y Exterior − 2×T')],
+      items: [fld('y_dim_ft', 'Y Exterior'), interiorOf('y_dim_ft', 'Y Interior', 'Interior clear depth = Y Exterior − 2×T')],
     },
     { name: 'Height', items: ['wall_height_ft'] },
     { name: 'Options', items: ['grate_type', 'num_structures'] },
   ],
 
-  'G2 Expanded Inlet': [
-    {
-      name: 'Dimensions',
-      items: ['x_dim_ft', interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T')],
-    },
-    { name: 'Wall', items: ['wall_thick_in'] },
-    {
-      name: 'Y Dimensions',
-      items: [
-        'y_dim_ft', interiorOf('y_dim_ft', 'Y Main Interior', 'Main box interior = Y Main − 2×T'),
-        'y_expanded_ft', interiorOf('y_expanded_ft', 'Y Expanded Interior', 'Expanded interior = Y Expanded − 2×T'),
-      ],
-    },
-    { name: 'Options', items: ['wall_height_ft', 'grate_type', 'num_structures'] },
-  ],
+  // G2 Expanded Inlet uses the plain (generic) form in Streamlit — a flat list
+  // of exterior inputs, no interior fields — so it has no custom layout here.
 
   'G2 Expanded Inlet Top': [
     {
       name: 'Dimensions',
-      items: ['x_dim_ft', interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T')],
+      items: [fld('x_dim_ft', 'X Exterior'), interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T')],
     },
     { name: 'Wall', items: ['wall_thick_in'] },
     {
       name: 'Y Dimensions',
       items: [
-        'y_dim_ft', interiorOf('y_dim_ft', 'Y Main Interior', 'Main box interior = Y Main − 2×T'),
-        'y_expanded_ft', interiorOf('y_expanded_ft', 'Y Expanded Interior', 'Expanded interior = Y Expanded − 2×T'),
+        fld('y_dim_ft', 'Y Main Exterior'), interiorOf('y_dim_ft', 'Y Main Interior', 'Main box interior = Y Main − 2×T'),
+        fld('y_expanded_ft', 'Y Expanded Exterior'), interiorOf('y_expanded_ft', 'Y Expanded Interior', 'Expanded interior = Y Expanded − 2×T'),
       ],
     },
     { name: 'Height', items: ['wall_height_ft'] },
