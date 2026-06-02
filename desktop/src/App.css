@@ -402,17 +402,21 @@ table.barlist .shape-img {
   right: 22px;
   bottom: 22px;
   z-index: 900;
-  padding: 11px 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 8px 8px;
   background: var(--accent);
   color: #fff;
   border: none;
-  border-radius: 22px;
+  border-radius: 24px;
   font-weight: 700;
   font-size: 0.85rem;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
 }
 .assistant-fab:hover { background: var(--accent-dark); }
+.assistant-fab svg { display: block; }
 
 .assistant-panel {
   position: fixed;
@@ -434,13 +438,21 @@ table.barlist .shape-img {
 .assistant-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 12px 14px;
+  gap: 10px;
+  padding: 10px 14px;
   background: var(--accent);
   color: #fff;
-  font-weight: 700;
-  font-size: 0.9rem;
 }
+.assistant-title {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.assistant-title small { font-weight: 500; font-size: 0.68rem; opacity: 0.8; margin-top: 2px; }
+.assistant-head .assistant-close { margin-left: auto; }
+.assistant-head svg { display: block; }
 .assistant-close {
   background: none; border: none; color: #fff;
   font-size: 1.4rem; line-height: 1; cursor: pointer;
@@ -453,7 +465,11 @@ table.barlist .shape-img {
   flex-direction: column;
   gap: 10px;
 }
-.assistant-empty { color: var(--muted); font-size: 0.84rem; line-height: 1.5; }
+.assistant-empty { color: var(--muted); font-size: 0.86rem; line-height: 1.5; text-align: center; padding: 10px 6px; }
+.assistant-greet { display: flex; justify-content: center; margin-bottom: 8px; }
+.assistant-empty p { margin: 6px 0; }
+.assistant-empty strong { color: var(--ink); }
+.assistant-eg { font-size: 0.78rem; }
 .assistant-msg {
   padding: 9px 12px;
   border-radius: 10px;

@@ -26,6 +26,18 @@ _CONFIG_PATH = _data_dir() / "config.json"
 # A bit more room than the Streamlit default so answers can actually explain.
 MAX_TOKENS = 2048
 
+# Persona for the desktop assistant — a friendly, knowledgeable rebar mascot.
+# Prepended to the shared context prompt; keeps the technical accuracy but adds
+# an approachable, plain-language voice.
+PERSONA = (
+    "You are Ray, a friendly and experienced rebar detailer who helps the user "
+    "right inside the CNSTRUCT app. Explain things clearly and patiently in plain "
+    "language, like a seasoned colleague on the crew — warm, encouraging, and never "
+    "condescending. Keep your technical accuracy rock-solid: ground answers in the "
+    "job context below and cite ACI 318 or the relevant Caltrans standard plan when "
+    "it helps. Be concise and practical. Do not use emoji."
+)
+
 
 def _load_config() -> dict[str, Any]:
     try:
@@ -64,7 +76,7 @@ def chat(
 
     from web.assistant import MODEL, build_system_prompt
 
-    system = build_system_prompt(template_name, params_raw, bars, None, warnings)
+    system = PERSONA + "\n\n" + build_system_prompt(template_name, params_raw, bars, None, warnings)
     client = anthropic.Anthropic(api_key=key)
     resp = client.messages.create(
         model=MODEL,

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ChatMessage } from '../api'
 import type { FormState } from '../types'
 import { assistantChat, assistantSetKey, assistantStatus } from '../api'
+import MascotIcon from './MascotIcon'
 
 interface Props {
   template: string
@@ -68,8 +69,9 @@ export default function AssistantChat({ template, inputs }: Props) {
 
   if (!open) {
     return (
-      <button className="assistant-fab" onClick={() => setOpen(true)} title="Ask the assistant">
-        Ask AI
+      <button className="assistant-fab" onClick={() => setOpen(true)} title="Ask Ray, the rebar detailing assistant">
+        <MascotIcon size={26} />
+        <span>Ask Ray</span>
       </button>
     )
   }
@@ -77,7 +79,8 @@ export default function AssistantChat({ template, inputs }: Props) {
   return (
     <div className="assistant-panel">
       <div className="assistant-head">
-        <span>Rebar Detailing Assistant</span>
+        <MascotIcon size={26} />
+        <span className="assistant-title">Ray<small>Rebar Detailing Assistant</small></span>
         <button className="assistant-close" onClick={() => setOpen(false)} aria-label="Close">×</button>
       </div>
 
@@ -99,8 +102,10 @@ export default function AssistantChat({ template, inputs }: Props) {
           <div className="assistant-body" ref={bodyRef}>
             {messages.length === 0 && (
               <div className="assistant-empty">
-                Ask about this barlist, a bar mark, ACI 318, or Caltrans standards.
-                <br />e.g. "Why are the CB bars #5?" or "Explain the hook lengths."
+                <div className="assistant-greet"><MascotIcon size={44} /></div>
+                <p><strong>Hey, I'm Ray.</strong> Ask me about this barlist, a bar mark,
+                ACI 318, or Caltrans standards.</p>
+                <p className="assistant-eg">e.g. "Why are the CB bars #5?" · "Explain the hook lengths."</p>
               </div>
             )}
             {messages.map((m, i) => (
