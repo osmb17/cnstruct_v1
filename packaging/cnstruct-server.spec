@@ -47,8 +47,10 @@ a = Analysis(  # noqa: F821
     runtime_hooks=[],
     # Keep the bundle lean and avoid pulling Streamlit/GUI toolkits via the
     # broader web package.
+    # web.assistant is needed (assistant context prompt); it lazily imports
+    # streamlit inside a try/except, so excluding streamlit alone is enough.
     excludes=["streamlit", "tkinter", "PyQt5", "PyQt6", "PySide2", "PySide6",
-              "IPython", "pytest", "web.assistant", "web.history"],
+              "IPython", "pytest", "web.history"],
     noarchive=False,
 )
 
