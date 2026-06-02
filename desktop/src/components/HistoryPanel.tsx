@@ -1,0 +1,55 @@
+import type { HistoryEntry } from '../api'
+
+interface Props {
+  entries: HistoryEntry[]
+  onOpen: (id: number) => void
+  onDelete: (id: number) => void
+  onClose: () => void
+}
+
+export default function HistoryPanel({ entries, onOpen, onDelete, onClose }: Props) {
+  return (
+    <div className="history-overlay" onClick={onClose}>
+      <div className="history-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="history-head">
+          <h2>Saved Jobs</h2>
+          <button className="history-close" onClick={onClose} aria-label="Close">×</button>
+        </div>
+
+        {entries.length === 0 ? (
+          <p className="empty-hint">No saved jobs yet. Generate a barlist and click "Save Job".</p>
+        ) : (
+          <table className="history-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Structure</th>
+                <th>Project</th>
+                <th>Job #</th>
+                <th>Bars</th>
+                <th>Weight</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((e) => (
+                <tr key={e.id}>
+                  <td className="dim">{e.created_at}</td>
+                  <td>{e.template}</td>
+                  <td>{e.project || '—'}</td>
+                  <td>{e.job_number || '—'}</td>
+                  <td className="num">{e.total_bars}</td>
+                  <td className="mono">{e.total_weight_lb.toLocaleString()} lb</td>
+                  <td className="history-actions">
+                    <button className="btn-open" onClick={() => onOpen(e.id)}>Open</button>
+                    <button className="btn-del" onClick={() => onDelete(e.id)} title="Delete">Delete</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  )
+}

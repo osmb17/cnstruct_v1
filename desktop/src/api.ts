@@ -99,6 +99,60 @@ function filenameFromDisposition(header: string | null): string | null {
   return m ? m[1] : null
 }
 
+// ── Job history ──────────────────────────────────────────────────────────────
+
+export interface HistoryEntry {
+  id: number
+  created_at: string
+  template: string
+  project: string
+  job_number: string
+  detailer: string
+  mark_count: number
+  total_bars: number
+  total_weight_lb: number
+}
+
+export interface HistoryRun {
+  id: number
+  created_at: string
+  template: string
+  job_info: Record<string, string>
+  inputs: FormState
+  mark_count: number
+  total_bars: number
+  total_weight_lb: number
+}
+
+export async function saveRun(
+  template: string,
+  inputs: FormState,
+  jobInfo: Record<string, string>,
+  summary: { mark_count: number; total_bars: number; total_weight_lb: number },
+): Promise<number> {
+  const res = await fetch(`${BASE}/api/history`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ template, inputs, job_info: jobInfo, ...summary }),
+  })
+  if (!res.ok) throw new Error(await errorText(res))
+  return (await res.json()).id as number
+}
+
+export async function listHistory(): Promise<HistoryEntry[]> {
+  const data = await getJSON<{ runs: HistoryEntry[] }>('/api/history')
+  return data.runs
+}
+
+export async function loadHistory(id: number): Promise<HistoryRun> {
+  return getJSON<HistoryRun>(`/api/history/${id}`)
+}
+
+export async function deleteHistory(id: number): Promise<void> {
+  const res = await fetch(`${BASE}/api/history/${id}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error(await errorText(res))
+}
+
 // Returns a base64 PNG data URI for the structure plan diagram, or null if the
 // template has no diagram renderer.
 export async function fetchDiagram(

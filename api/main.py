@@ -92,6 +92,15 @@ class GenerateRequest(BaseModel):
     job_info: dict[str, str] = {}
 
 
+class SaveRunRequest(BaseModel):
+    template: str
+    inputs: dict[str, Any] = {}
+    job_info: dict[str, str] = {}
+    mark_count: int = 0
+    total_bars: int = 0
+    total_weight_lb: float = 0.0
+
+
 # ── Routes ─────────────────────────────────────────────────────────────────
 
 @app.get("/api/health")
@@ -318,3 +327,41 @@ def export_xlsx(req: GenerateRequest) -> Response:
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+# ── Job history ──────────────────────────────────────────────────────────────
+
+@app.post("/api/history")
+def history_save(req: SaveRunRequest) -> dict[str, Any]:
+    """Save a generated barlist to local history. Returns the new row id."""
+    from api import history
+    run_id = history.save_run(
+        req.template, req.inputs, req.job_info,
+        req.mark_count, req.total_bars, req.total_weight_lb,
+    )
+    return {"id": run_id}
+
+
+@app.get("/api/history")
+def history_list() -> dict[str, Any]:
+    """List saved runs, newest first."""
+    from api import history
+    return {"runs": history.list_runs()}
+
+
+@app.get("/api/history/{run_id}")
+def history_get(run_id: int) -> dict[str, Any]:
+    """Load one saved run (template + inputs + job info) so it can be reopened."""
+    from api import history
+    run = history.load_run(run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail=f"No run with id {run_id}")
+    return run
+
+
+@app.delete("/api/history/{run_id}")
+def history_delete(run_id: int) -> dict[str, Any]:
+    """Delete a saved run."""
+    from api import history
+    history.delete_run(run_id)
+    return {"ok": True}

@@ -26,11 +26,89 @@
   font-size: 1.25rem;
   font-weight: 700;
 }
+.btn-history {
+  margin-left: auto;
+  padding: 6px 14px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  font-weight: 600;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.btn-history:hover { background: var(--accent); color: #fff; }
 .topbar .badge {
   font-size: 0.72rem;
   color: var(--muted);
-  margin-left: auto;
+  margin-left: 14px;
 }
+
+/* ── Save button ─────────────────────────────────────────── */
+.btn-save { border-color: var(--accent); font-weight: 700; }
+
+/* ── History modal ───────────────────────────────────────── */
+.history-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 80px;
+  z-index: 1000;
+}
+.history-modal {
+  background: var(--panel);
+  border-radius: 12px;
+  width: min(900px, 92vw);
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  padding: 20px 24px;
+}
+.history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.history-head h2 { margin: 0; font-size: 1.15rem; }
+.history-close {
+  background: none;
+  border: none;
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--muted);
+}
+.history-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.history-table th {
+  text-align: left;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  padding: 6px 8px;
+}
+.history-table td { padding: 8px; border-bottom: 1px solid var(--line-soft); }
+.history-table .num { font-weight: 600; }
+.history-actions { display: flex; gap: 6px; }
+.history-actions .btn-open,
+.history-actions .btn-del {
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--accent);
+  background: var(--panel);
+  color: var(--ink);
+}
+.history-actions .btn-open:hover { background: var(--accent); color: #fff; }
+.history-actions .btn-del { border-color: #d9d9d9; color: var(--muted); }
+.history-actions .btn-del:hover { border-color: #dc2626; color: #dc2626; }
 
 /* ── Layout ──────────────────────────────────────────────── */
 .layout {
