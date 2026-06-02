@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ChatMessage, FormState } from '../api'
+import type { ChatMessage } from '../api'
+import type { FormState } from '../types'
 import { assistantChat, assistantSetKey, assistantStatus } from '../api'
 
 interface Props {
