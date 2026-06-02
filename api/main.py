@@ -101,6 +101,16 @@ class SaveRunRequest(BaseModel):
     total_weight_lb: float = 0.0
 
 
+class AssistantKeyRequest(BaseModel):
+    key: str
+
+
+class AssistantChatRequest(BaseModel):
+    template: str
+    inputs: dict[str, Any] = {}
+    messages: list[dict[str, str]] = []
+
+
 # ── Routes ─────────────────────────────────────────────────────────────────
 
 @app.get("/api/health")
@@ -365,3 +375,48 @@ def history_delete(run_id: int) -> dict[str, Any]:
     from api import history
     history.delete_run(run_id)
     return {"ok": True}
+
+
+# ── Rebar Detailing Assistant ────────────────────────────────────────────────
+
+@app.get("/api/assistant/status")
+def assistant_status() -> dict[str, Any]:
+    """Whether an Anthropic API key is configured (assistant enabled)."""
+    from api import assistant
+    return {"enabled": assistant.is_enabled()}
+
+
+@app.post("/api/assistant/key")
+def assistant_set_key(req: AssistantKeyRequest) -> dict[str, Any]:
+    """Save the user's Anthropic API key locally."""
+    from api import assistant
+    if not req.key.strip():
+        raise HTTPException(status_code=422, detail="Empty API key")
+    assistant.set_api_key(req.key)
+    return {"enabled": True}
+
+
+@app.post("/api/assistant/chat")
+def assistant_chat(req: AssistantChatRequest) -> dict[str, Any]:
+    """Answer a question about the current barlist (or rebar/Caltrans in general)."""
+    from api import assistant
+    if not assistant.is_enabled():
+        raise HTTPException(status_code=400, detail="Assistant not enabled — add an API key.")
+
+    template = TEMPLATE_REGISTRY.get(req.template)
+    bars, params_raw, warnings = None, None, None
+    if template is not None:
+        # Regenerate for context (deterministic) so the assistant sees the barlist.
+        try:
+            bars, params_raw, log = _generate_bars(template, req.inputs)
+            lines = log.get_lines()
+            warnings = [m for (_, tag, m, _, _) in lines if tag.strip() == "WARN"]
+        except HTTPException:
+            bars, params_raw, warnings = None, None, None
+
+    template_name = template.name if template is not None else req.template
+    try:
+        reply = assistant.chat(template_name, params_raw, bars, warnings, req.messages)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Assistant error: {exc}")
+    return {"reply": reply}

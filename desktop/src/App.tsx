@@ -10,6 +10,7 @@ import { TEMPLATE_LAYOUTS } from './templateLayouts'
 import BarlistTable from './components/BarlistTable'
 import ReasoningLog from './components/ReasoningLog'
 import HistoryPanel from './components/HistoryPanel'
+import AssistantChat from './components/AssistantChat'
 import './App.css'
 
 type Job = { detailer: string; project: string; jobNo: string }
@@ -332,6 +333,8 @@ export default function App() {
           onClose={() => setShowHistory(false)}
         />
       )}
+
+      <AssistantChat template={selected} inputs={values} />
     </div>
   )
 }

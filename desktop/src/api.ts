@@ -153,6 +153,45 @@ export async function deleteHistory(id: number): Promise<void> {
   if (!res.ok) throw new Error(await errorText(res))
 }
 
+// ── Rebar Detailing Assistant ─────────────────────────────────────────────────
+
+export interface ChatMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export async function assistantStatus(): Promise<boolean> {
+  try {
+    const data = await getJSON<{ enabled: boolean }>('/api/assistant/status')
+    return data.enabled
+  } catch {
+    return false
+  }
+}
+
+export async function assistantSetKey(key: string): Promise<void> {
+  const res = await fetch(`${BASE}/api/assistant/key`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key }),
+  })
+  if (!res.ok) throw new Error(await errorText(res))
+}
+
+export async function assistantChat(
+  template: string,
+  inputs: FormState,
+  messages: ChatMessage[],
+): Promise<string> {
+  const res = await fetch(`${BASE}/api/assistant/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ template, inputs, messages }),
+  })
+  if (!res.ok) throw new Error(await errorText(res))
+  return (await res.json()).reply as string
+}
+
 // Returns a base64 PNG data URI for the structure plan diagram, or null if the
 // template has no diagram renderer.
 export async function fetchDiagram(
