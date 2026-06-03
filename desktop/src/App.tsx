@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   fetchTemplatesReady, fetchTemplateSchema, generateBarlist, fetchDiagram, downloadExport,
   saveRun, listHistory, loadHistory, deleteHistory, fetchMascot,
+  fetchStandardTable,
 } from './api'
-import type { ExportFormat, HistoryEntry } from './api'
+import type { ExportFormat, HistoryEntry, StandardTable, TableColumn } from './api'
 import type { FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
 import { TEMPLATE_LAYOUTS } from './templateLayouts'
@@ -11,6 +12,7 @@ import BarlistTable from './components/BarlistTable'
 import ReasoningLog from './components/ReasoningLog'
 import HistoryPanel from './components/HistoryPanel'
 import AssistantChat from './components/AssistantChat'
+import StandardTablePicker from './components/StandardTablePicker'
 import './App.css'
 
 type Job = { detailer: string; project: string; jobNo: string }
@@ -37,6 +39,10 @@ export default function App() {
   const [saveMsg, setSaveMsg] = useState<string | null>(null)
   const pendingRestore = useRef<PendingRestore | null>(null)
   const [mascot, setMascot] = useState<string | null>(null)
+
+  // Caltrans standard-plan picker
+  const [stdTable, setStdTable] = useState<StandardTable | null>(null)
+  const [showTable, setShowTable] = useState(false)
 
   // Load template list once (retries while the sidecar boots).
   useEffect(() => {
@@ -80,6 +86,27 @@ export default function App() {
       })
       .catch((e) => setError(e.message))
   }, [selected])
+
+  // Load the Caltrans standard-plan picker table for this template (if any).
+  useEffect(() => {
+    setStdTable(null)
+    setShowTable(false)
+    if (!selected) return
+    fetchStandardTable(selected).then(setStdTable).catch(() => setStdTable(null))
+  }, [selected])
+
+  function onPickStandard(col: TableColumn) {
+    if (!stdTable) return
+    setValues((v) => {
+      const next = { ...v }
+      for (const [axis, field] of Object.entries(stdTable.inputMap)) {
+        const val = (col as unknown as Record<string, number>)[axis]
+        if (val != null) next[field] = String(val)
+      }
+      return next
+    })
+    setShowTable(false)
+  }
 
   // Live structure diagram: re-render shortly after the template or any input
   // changes (debounced so we don't hit the API on every keystroke).
@@ -232,6 +259,12 @@ export default function App() {
               onChange={(e) => setJob({ ...job, jobNo: e.target.value })} />
           </div>
 
+          {stdTable && (
+            <button className="btn-stdtable" onClick={() => setShowTable(true)}>
+              ▦ Select from {stdTable.title.split('—')[0].trim()} table
+            </button>
+          )}
+
           {schema && (
             <DynamicForm fields={schema.inputs} values={values} onChange={onFieldChange}
               layout={selected ? TEMPLATE_LAYOUTS[selected] : undefined} />
@@ -336,6 +369,10 @@ export default function App() {
           onDelete={onDeleteRun}
           onClose={() => setShowHistory(false)}
         />
+      )}
+
+      {showTable && stdTable && (
+        <StandardTablePicker table={stdTable} onPick={onPickStandard} onClose={() => setShowTable(false)} />
       )}
 
       <AssistantChat template={selected} inputs={values} mascot={mascot} />

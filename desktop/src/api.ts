@@ -153,6 +153,37 @@ export async function deleteHistory(id: number): Promise<void> {
   if (!res.ok) throw new Error(await errorText(res))
 }
 
+// ── Caltrans standard-plan picker table ──────────────────────────────────────
+
+export interface TableAxis { key: string; label: string }
+export interface TableRowDef { key: string; label: string }
+export interface TableColumn {
+  height: number
+  span: number
+  cover: number
+  values: Record<string, string>
+}
+export interface StandardTable {
+  template: string
+  title: string
+  note: string
+  inputMap: Record<string, string>
+  axes: TableAxis[]
+  rows: TableRowDef[]
+  columns: TableColumn[]
+}
+
+export async function fetchStandardTable(template: string): Promise<StandardTable | null> {
+  try {
+    const data = await getJSON<{ table: StandardTable | null }>(
+      `/api/standard-table/${encodeURIComponent(template)}`,
+    )
+    return data.table
+  } catch {
+    return null
+  }
+}
+
 // Custom mascot image (static/mascot/ray.*) as a data URI, or null to use the
 // built-in drawing.
 export async function fetchMascot(): Promise<string | null> {

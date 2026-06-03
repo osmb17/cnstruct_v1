@@ -379,6 +379,14 @@ def history_delete(run_id: int) -> dict[str, Any]:
 
 # ── Rebar Detailing Assistant ────────────────────────────────────────────────
 
+@app.get("/api/standard-table/{name}")
+def standard_table(name: str) -> dict[str, Any]:
+    """Return the Caltrans standard-plan picker table for a template, or
+    {table: null} if it has none."""
+    from api import standard_tables
+    return {"table": standard_tables.get_standard_table(name)}
+
+
 @app.get("/api/mascot")
 def mascot() -> dict[str, Any]:
     """Return a user-supplied mascot image (static/mascot/ray.*) as a data URI,

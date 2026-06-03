@@ -210,6 +210,58 @@
   border-top: 1px solid var(--line);
 }
 
+/* ── Standard-table picker ───────────────────────────────── */
+.btn-stdtable {
+  width: 100%;
+  margin: 10px 0 4px;
+  padding: 9px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px dashed var(--accent);
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.btn-stdtable:hover { background: #f4f4f4; }
+
+.table-pick {
+  background: var(--panel);
+  border-radius: 12px;
+  width: min(1500px, 96vw);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  padding: 18px 20px;
+}
+.table-pick-note { color: var(--muted); font-size: 0.84rem; margin: 0 0 12px; }
+.table-pick-hint { color: var(--muted); font-size: 0.8rem; margin: 10px 0 0; }
+.table-pick-scroll { overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+
+.pick-table { border-collapse: collapse; font-size: 0.78rem; white-space: nowrap; }
+.pick-table th, .pick-table td {
+  border: 1px solid var(--line);
+  padding: 5px 9px;
+  text-align: center;
+}
+.pick-axis, .pick-rowlabel {
+  position: sticky;
+  left: 0;
+  background: #f4f4f4;
+  text-align: left;
+  font-weight: 700;
+  z-index: 1;
+}
+.pick-rowlabel { font-weight: 500; color: var(--ink); }
+.pick-cell { cursor: pointer; font-weight: 700; user-select: none; }
+.pick-cell:hover { background: #ececec; }
+.pick-h { background: #fafafa; }
+.pick-cell.inpath, .pick-val.inpath { background: #fff3cd; }   /* highlighted path */
+.pick-cell.sel { background: var(--accent); color: #fff; }
+.pick-c:hover { background: var(--accent); color: #fff; }
+.pick-val { color: #333; }
+
 /* ── Generate button ─────────────────────────────────────── */
 .btn-generate {
   width: 100%;
