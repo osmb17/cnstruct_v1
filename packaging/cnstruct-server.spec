@@ -56,12 +56,14 @@ a = Analysis(  # noqa: F821
 
 pyz = PYZ(a.pure)  # noqa: F821
 
+# One-dir build (exclude_binaries=True + COLLECT): the executable and its
+# libraries/data sit unpacked in a folder, so there's no slow extraction to a
+# temp dir on every launch (unlike one-file).
 exe = EXE(  # noqa: F821
     pyz,
     a.scripts,
-    a.binaries,
-    a.datas,
     [],
+    exclude_binaries=True,
     name="cnstruct-server",
     debug=False,
     bootloader_ignore_signals=False,
@@ -72,4 +74,14 @@ exe = EXE(  # noqa: F821
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+)
+
+coll = COLLECT(  # noqa: F821
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=False,
+    upx_exclude=[],
+    name="cnstruct-server",
 )
