@@ -33,7 +33,6 @@ export default function StandardTablePicker({ table, onPick, onClose }: Props) {
 
   const heightGroups = groups(cols, 'height')
   const spanGroups = groups(cols, 'span')
-  const covers = [...new Set(cols.map((c) => c.cover))].sort((a, b) => a - b)
 
   // The exact standard column for the current combo (if one exists).
   const matchCol = cols.find((c) => c.height === selH && c.span === selS && c.cover === selC)
