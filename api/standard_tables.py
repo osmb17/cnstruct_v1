@@ -72,6 +72,51 @@ def _box_culvert() -> dict[str, Any]:
     }
 
 
+def _double_box_culvert() -> dict[str, Any]:
+    from vistadetail.engine.rules.double_box_culvert_rules import _D81_TABLE
+
+    columns = []
+    for (span, height, cover), d in sorted(_D81_TABLE.items(), key=lambda kv: (kv[0][1], kv[0][0], kv[0][2])):
+        columns.append({
+            "height": height,
+            "span": span,
+            "cover": cover,
+            "values": {
+                "T1": _in(d["T1"]), "T2": _in(d["T2"]), "T3": _in(d["T3"]),
+                "a": _bars(d["a_size"], d["a_sp"]),
+                "b": _bars(d["b_size"], d["b_sp"]),
+                "e": _bars(d["e_size"], d["e_sp"]),
+                "f": _bars(d["f_size"], d["f_sp"]),
+                "h": _bars(d["h_size"], d["h_sp"]),
+                "B": _in(d["B_in"]),
+                "Bm": _in(d["Bm_in"]),
+            },
+        })
+    return {
+        "title": "Caltrans D81 — Double Box Culvert",
+        "note": "Pick Height, then Span, then Max Earth Cover. The selection fills the inputs; bar sizes shown are the standard-plan reference.",
+        "inputMap": {"height": "height_ft", "span": "span_ft", "cover": "max_earth_cover_ft"},
+        "axes": [
+            {"key": "height", "label": "Height (ft)"},
+            {"key": "span", "label": "Span (ft)"},
+            {"key": "cover", "label": "Max Earth Cover (ft)"},
+        ],
+        "rows": [
+            {"key": "T1", "label": "Roof Slab"},
+            {"key": "T2", "label": "Wall"},
+            {"key": "T3", "label": "Invert Slab"},
+            {"key": "a", "label": "a bars (slabs)"},
+            {"key": "b", "label": "b bars (ext walls)"},
+            {"key": "e", "label": "e bars (walls vert)"},
+            {"key": "f", "label": "f bars (center wall)"},
+            {"key": "h", "label": "h bars (center horiz)"},
+            {"key": "B", "label": "Dim B"},
+            {"key": "Bm", "label": "Dim Bm (center wall)"},
+        ],
+        "columns": columns,
+    }
+
+
 def _junction() -> dict[str, Any]:
     from web.caltrans_tables import TABLE_D91B
 
@@ -112,6 +157,7 @@ def _junction() -> dict[str, Any]:
 
 _BUILDERS = {
     "Box Culvert": _box_culvert,
+    "Double Box Culvert": _double_box_culvert,
     "Junction Structure": _junction,
 }
 
