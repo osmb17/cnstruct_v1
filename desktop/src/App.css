@@ -257,10 +257,31 @@
 .pick-cell { cursor: pointer; font-weight: 700; user-select: none; }
 .pick-cell:hover { background: #ececec; }
 .pick-h { background: #fafafa; }
-.pick-cell.inpath, .pick-val.inpath { background: #fff3cd; }   /* highlighted path */
-.pick-cell.sel { background: var(--accent); color: #fff; }
+.pick-cell.sel { background: var(--accent); color: #fff; }   /* chosen value */
+.pick-cell.match, .pick-val.match { background: #fff3cd; }   /* exact standard combo */
 .pick-c:hover { background: var(--accent); color: #fff; }
 .pick-val { color: #333; }
+
+.table-pick-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 12px;
+}
+.table-pick-sel { font-size: 0.85rem; color: var(--ink); }
+.table-pick-custom { color: #92400e; }
+.btn-usedims {
+  padding: 9px 18px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.btn-usedims:disabled { opacity: 0.45; cursor: default; }
 
 /* ── Generate button ─────────────────────────────────────── */
 .btn-generate {
