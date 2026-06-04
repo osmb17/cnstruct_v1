@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import type { FormState, FormValue, InputField } from '../types'
 import type { DerivedField, TemplateLayout } from '../templateLayouts'
 
@@ -8,14 +9,54 @@ interface Props {
   layout?: TemplateLayout
 }
 
-// Read-only computed field (e.g. X Interior). Mirrors a normal field's markup
-// so it lines up in the grid, but the value comes from a compute() function.
-function DerivedFieldView({ field, values }: { field: DerivedField; values: FormState }) {
+// Computed field (e.g. X Interior, H1). Read-only when it has no backing input;
+// editable when `field`/`toField` are set — then the typed value is mapped back
+// to a real input on blur, so the edit drives the barlist.
+function DerivedFieldView({ field, values, onChange }: {
+  field: DerivedField
+  values: FormState
+  onChange: (name: string, value: FormValue) => void
+}) {
+  if (!field.field || !field.toField) {
+    return (
+      <div className="field">
+        <label title={field.hint || undefined}>{field.label}</label>
+        <input className="field-input field-readonly" type="text" readOnly
+          value={field.compute(values)} tabIndex={-1} />
+      </div>
+    )
+  }
+  return <EditableDerivedField field={field} values={values} onChange={onChange} />
+}
+
+// Editable derived field: free-typing buffer committed on blur. Stays in sync
+// with the computed value when other inputs change (and the user isn't editing).
+function EditableDerivedField({ field, values, onChange }: {
+  field: DerivedField
+  values: FormState
+  onChange: (name: string, value: FormValue) => void
+}) {
+  const auto = field.compute(values)
+  const [buf, setBuf] = useState(auto)
+  const focused = useRef(false)
+  useEffect(() => {
+    if (!focused.current) setBuf(auto)
+  }, [auto])
   return (
     <div className="field">
       <label title={field.hint || undefined}>{field.label}</label>
-      <input className="field-input field-readonly" type="text" readOnly
-        value={field.compute(values)} tabIndex={-1} />
+      <input
+        className="field-input"
+        type="text"
+        placeholder={`e.g. 5'-6"`}
+        value={buf}
+        onFocus={() => { focused.current = true }}
+        onChange={(e) => setBuf(e.target.value)}
+        onBlur={(e) => {
+          focused.current = false
+          onChange(field.field!, field.toField!(e.target.value, values))
+        }}
+      />
     </div>
   )
 }
@@ -111,7 +152,7 @@ export default function DynamicForm({ fields, values, onChange, layout }: Props)
                   )
                 }
                 if ('kind' in item) {
-                  return <DerivedFieldView key={`d${i}`} field={item} values={values} />
+                  return <DerivedFieldView key={`d${i}`} field={item} values={values} onChange={onChange} />
                 }
                 // FieldRef: real field with a label override
                 const f = byName.get(item.field)

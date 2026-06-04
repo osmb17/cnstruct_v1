@@ -2,14 +2,20 @@
 // read-only "derived" fields (computed from the real inputs for the detailer's
 // reference — they don't change the barlist; the engine derives them itself).
 
-import type { FormState } from './types'
+import type { FormState, FormValue } from './types'
 import { fmtInches, parseFtInFeet } from './lib/fmt'
 
 export interface DerivedField {
   kind: 'derived'
   label: string
   hint?: string
+  // The value shown in the box (computed from the real inputs).
   compute: (values: FormState) => string
+  // If set, the field is EDITABLE: the typed value is mapped back to a real
+  // input via toField (e.g. interior -> exterior), so the edit drives the
+  // barlist. Left undefined → read-only display.
+  field?: string
+  toField?: (typed: string, values: FormState) => FormValue
 }
 
 // A real input field, optionally with a label that overrides the template's.
@@ -45,10 +51,17 @@ const interiorOf = (extField: string, label: string, hint: string): DerivedField
   kind: 'derived',
   label,
   hint,
+  field: extField,
   compute: (v) => {
     const ext = parseFtInFeet(v[extField] as string)
     if (ext == null) return ''
     return fmtInches(Math.max(0, ext * 12 - 2 * wallThickIn(v)))
+  },
+  // Editing the interior writes back the exterior: ext = interior + 2×T.
+  toField: (typed, v) => {
+    const interiorFt = parseFtInFeet(typed)
+    if (interiorFt == null) return v[extField] ?? ''
+    return String(interiorFt + (2 * wallThickIn(v)) / 12)
   },
 })
 
