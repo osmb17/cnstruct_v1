@@ -81,14 +81,33 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
         {
           kind: 'derived',
           label: 'Y Exterior',
-          hint: 'Y Interior + 2×T (Y interior fixed at 3\'-0" per D73A)',
-          compute: (v) => fmtInches(G2_Y_INTERIOR_IN + 2 * wallThickIn(v)),
+          hint: 'Exterior Y. Blank = D73A standard (3\'-0" interior + 2×T); type to override.',
+          field: 'y_dim_ft',
+          compute: (v) => {
+            const y = parseFtInFeet(v.y_dim_ft as string)
+            return y != null ? fmtInches(y * 12) : fmtInches(G2_Y_INTERIOR_IN + 2 * wallThickIn(v))
+          },
+          toField: (typed) => {
+            const y = parseFtInFeet(typed)
+            return y == null ? '' : String(y)
+          },
         },
         {
           kind: 'derived',
           label: 'Y Interior',
-          hint: 'Fixed 2\'-11 3/8" (3\'-0" nominal) per Caltrans D73A',
-          compute: () => fmtInches(G2_Y_INTERIOR_IN),
+          hint: 'Interior Y = Y Exterior − 2×T. Blank = D73A standard 3\'-0".',
+          field: 'y_dim_ft',
+          compute: (v) => {
+            const y = parseFtInFeet(v.y_dim_ft as string)
+            return y != null
+              ? fmtInches(Math.max(0, y * 12 - 2 * wallThickIn(v)))
+              : fmtInches(G2_Y_INTERIOR_IN)
+          },
+          // Editing interior writes back exterior: Y = interior + 2×T.
+          toField: (typed, v) => {
+            const yi = parseFtInFeet(typed)
+            return yi == null ? '' : String(yi + (2 * wallThickIn(v)) / 12)
+          },
         },
       ],
     },

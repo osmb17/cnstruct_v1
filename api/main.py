@@ -163,6 +163,10 @@ def _build_params(template, inputs: dict[str, Any]) -> dict[str, Any]:
     for f in template.inputs:
         if f.name in inputs:
             val = inputs[f.name]
+            if isinstance(val, str) and val.strip() == "":
+                # Blank input → fall back to the default (None for optional fields).
+                params_raw[f.name] = f.default
+                continue
             if f.dtype == float and f.name.endswith("_ft") and isinstance(val, str):
                 parsed = parse_ft_in(val)
                 if parsed is None:

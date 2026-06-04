@@ -37,6 +37,7 @@ class InputField:
     default: Any = None
     hint: str = ""                       # shown as tooltip in Excel
     group: str = ""                      # optional section header (shown when group changes)
+    optional: bool = False               # if True, a blank/missing value is allowed (→ None)
 
     def validate(self, value: Any) -> Any:
         """Cast and validate a raw value. Raises ValueError on failure."""

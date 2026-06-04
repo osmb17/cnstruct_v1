@@ -1805,6 +1805,20 @@ def _g2_params(**overrides):
     return p
 
 
+class TestG2InletYOverride:
+    """Optional y_dim_ft: blank → fixed D73A Y (3'-0"); set → drives Y geometry."""
+
+    def test_blank_y_is_fixed_d73a(self):
+        p = _g2_params(x_dim_ft=78 / 12, wall_thick_in=9)
+        assert p.y_inside_in == pytest.approx(36.0)   # 3'-0" fixed
+        assert p.y_ext_in == pytest.approx(54.0)      # 36 + 2×9
+
+    def test_override_y_drives_geometry(self):
+        p = _g2_params(x_dim_ft=78 / 12, wall_thick_in=9, y_dim_ft=6.0)
+        assert p.y_ext_in == pytest.approx(72.0)      # 6'-0" exterior
+        assert p.y_inside_in == pytest.approx(54.0)   # 72 − 2×9
+
+
 class TestG2InletGoldEx1:
     """
     DS400 ex1 gold barlist: T=9", H=6', X_int=60", Y_int=36" (fixed).
