@@ -564,7 +564,7 @@ def rule_bc_i_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
         qty = _i_bar_qty(int(p.span_ft))
         notch_note = f"  notch adj: -{n_notch}×{notch_d}\"" if n_notch else ""
         logger.step(
-            f"I1 (cover={cover}'<=10'): floor(({S_in}-4)/4)+1={qty}  "
+            f"I1 (cover={cover}'<=10'): D80 count table span={int(p.span_ft)}' -> {qty}  "
             f"len=L-6{notch_note}={fmt_inches(bar_len)}",
             source="BoxCulvertRules",
         )
@@ -582,7 +582,7 @@ def rule_bc_i_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="I1", size="#4", qty=qty, length_in=bar_len,
         shape="Str",
-        notes="Invert long. bars @~4\" oc" if cover <= 10 else "Invert long. bars @12\" max",
+        notes="Invert long. bars (D80 count)" if cover <= 10 else "Invert long. bars @12\" max",
         source_rule="rule_bc_i_bars",
     )]
 
@@ -610,7 +610,7 @@ def rule_bc_roof_long_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     if cover <= 10:
         qty = _i_bar_qty(int(p.span_ft))
         logger.step(
-            f"RL1 (cover={cover}'<=10'): floor(({S_in}-4)/4)+1={qty}  "
+            f"RL1 (cover={cover}'<=10'): D80 count table span={int(p.span_ft)}' -> {qty}  "
             f"len=L-6={fmt_inches(bar_len)}",
             source="BoxCulvertRules",
         )
@@ -626,7 +626,7 @@ def rule_bc_roof_long_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="RL1", size="#4", qty=qty, length_in=bar_len,
         shape="Str",
-        notes="Roof long. bars @~4\" oc" if cover <= 10 else "Roof long. bars @12\" max",
+        notes="Roof long. bars (D80 count)" if cover <= 10 else "Roof long. bars @12\" max",
         source_rule="rule_bc_roof_long_bars",
     )]
 
