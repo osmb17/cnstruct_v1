@@ -13,6 +13,7 @@ import ReasoningLog from './components/ReasoningLog'
 import HistoryPanel from './components/HistoryPanel'
 import AssistantChat from './components/AssistantChat'
 import StandardTablePicker from './components/StandardTablePicker'
+import StandardRefSlice from './components/StandardRefSlice'
 import './App.css'
 
 type Job = { detailer: string; project: string; jobNo: string }
@@ -43,6 +44,9 @@ export default function App() {
   // Caltrans standard-plan picker
   const [stdTable, setStdTable] = useState<StandardTable | null>(null)
   const [showTable, setShowTable] = useState(false)
+  // Axis values from the last standard-table pick → drives the reference slice
+  // shown beside the diagram.
+  const [pickedSel, setPickedSel] = useState<Record<string, number | string> | null>(null)
 
   // Load template list once (retries while the sidecar boots).
   useEffect(() => {
@@ -91,12 +95,14 @@ export default function App() {
   useEffect(() => {
     setStdTable(null)
     setShowTable(false)
+    setPickedSel(null)
     if (!selected) return
     fetchStandardTable(selected).then(setStdTable).catch(() => setStdTable(null))
   }, [selected])
 
-  function onPickStandard(fills: Record<string, string>) {
+  function onPickStandard(fills: Record<string, string>, selection: Record<string, number | string>) {
     setValues((v) => ({ ...v, ...fills }))
+    setPickedSel(selection)
     setShowTable(false)
   }
 
@@ -279,9 +285,16 @@ export default function App() {
 
           {error && <div className="alert error">{error}</div>}
 
-          {diagram && (
-            <div className="diagram-wrap">
-              <img className="diagram-img" src={diagram} alt={`${selected} diagram`} />
+          {(diagram || (pickedSel && stdTable)) && (
+            <div className="diagram-row">
+              {diagram && (
+                <div className="diagram-wrap">
+                  <img className="diagram-img" src={diagram} alt={`${selected} diagram`} />
+                </div>
+              )}
+              {pickedSel && stdTable && (
+                <StandardRefSlice table={stdTable} selection={pickedSel} />
+              )}
             </div>
           )}
 

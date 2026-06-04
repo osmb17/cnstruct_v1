@@ -257,8 +257,8 @@
 .pick-cell { cursor: pointer; font-weight: 700; user-select: none; }
 .pick-cell:hover { background: #ececec; }
 .pick-h { background: #fafafa; }
-.pick-cell.sel { background: var(--accent); color: #fff; }   /* chosen value */
-.pick-cell.match, .pick-val.match { background: #fff3cd; }   /* exact standard combo */
+.pick-cell.sel { background: #fde68a; color: var(--ink); }   /* chosen value */
+.pick-cell.match, .pick-val.match { background: #fef3c7; }   /* exact standard combo */
 .pick-c:hover { background: var(--accent); color: #fff; }
 .pick-val { color: #333; }
 
@@ -395,6 +395,14 @@ table.barlist .shape-img {
 }
 
 /* ── Structure diagram ───────────────────────────────────── */
+.diagram-row {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.diagram-row .diagram-wrap { flex: 1 1 320px; margin-bottom: 0; }
 .diagram-wrap {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -404,6 +412,27 @@ table.barlist .shape-img {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
   text-align: center;
 }
+
+/* Standard-plan reference slice (beside the diagram) */
+.ref-slice-wrap {
+  flex: 0 0 auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+.ref-slice-title { font-size: 0.8rem; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+.ref-slice { border-collapse: collapse; font-size: 0.78rem; white-space: nowrap; }
+.ref-slice th, .ref-slice td {
+  border: 1px solid var(--line);
+  padding: 4px 12px;
+  text-align: center;
+}
+.ref-slice-axis, .ref-slice-rowlabel { text-align: left; background: #f4f4f4; font-weight: 600; }
+.ref-slice-rowlabel { font-weight: 500; }
+.ref-slice-lead, .ref-slice-leaf { font-weight: 700; }
+.ref-slice .sel { background: #fde68a; }
 .diagram-img {
   max-width: 100%;
   max-height: 460px;

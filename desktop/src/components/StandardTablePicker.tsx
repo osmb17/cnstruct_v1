@@ -2,13 +2,14 @@ import { useState } from 'react'
 import type { StandardTable, TableAxis, TableColumn } from '../api'
 import { formatAxisValue, fillAxisValue } from '../lib/fmt'
 
+type AxisVal = number | string
+
 interface Props {
   table: StandardTable
-  onPick: (fills: Record<string, string>) => void
+  onPick: (fills: Record<string, string>, selection: Record<string, AxisVal>) => void
   onClose: () => void
 }
 
-type AxisVal = number | string
 const axval = (c: TableColumn, key: string) => c[key] as AxisVal
 
 // Group columns for axis level i: consecutive columns sharing the same
@@ -26,20 +27,27 @@ function levelGroups(cols: TableColumn[], axes: TableAxis[], i: number) {
 
 export default function StandardTablePicker({ table, onPick, onClose }: Props) {
   const { axes, columns: cols, rows } = table
-  const [sel, setSel] = useState<Record<string, AxisVal | null>>(
+  // Selection stores the *clicked group* per axis (its prefix id + value), so a
+  // repeated value (e.g. cover "20") highlights only the one cell that was
+  // clicked — not every "20" in the row.
+  const [sel, setSel] = useState<Record<string, { prefix: string; value: AxisVal } | null>>(
     Object.fromEntries(axes.map((a) => [a.key, null])),
   )
 
   const ready = axes.every((a) => sel[a.key] != null)
   const matchCol = ready
-    ? cols.find((c) => axes.every((a) => axval(c, a.key) === sel[a.key]))
+    ? cols.find((c) => axes.every((a) => axval(c, a.key) === sel[a.key]!.value))
     : undefined
 
   function commit() {
     if (!ready) return
     const fills: Record<string, string> = {}
-    for (const a of axes) fills[a.field] = fillAxisValue(sel[a.key]!, a.fmt)
-    onPick(fills)
+    const selection: Record<string, AxisVal> = {}
+    for (const a of axes) {
+      fills[a.field] = fillAxisValue(sel[a.key]!.value, a.fmt)
+      selection[a.key] = sel[a.key]!.value
+    }
+    onPick(fills, selection)
   }
 
   return (
@@ -62,8 +70,8 @@ export default function StandardTablePicker({ table, onPick, onClose }: Props) {
                   <th className="pick-axis">{a.label}</th>
                   {levelGroups(cols, axes, i).map((g) => (
                     <th key={`${a.key}-${g.start}`} colSpan={g.count}
-                      className={`pick-cell ${sel[a.key] === g.value ? 'sel' : ''}`}
-                      onClick={() => setSel((s) => ({ ...s, [a.key]: g.value }))}>
+                      className={`pick-cell ${sel[a.key]?.prefix === g.prefix ? 'sel' : ''}`}
+                      onClick={() => setSel((s) => ({ ...s, [a.key]: { prefix: g.prefix, value: g.value } }))}>
                       {formatAxisValue(g.value, a.fmt)}
                     </th>
                   ))}
@@ -87,7 +95,7 @@ export default function StandardTablePicker({ table, onPick, onClose }: Props) {
           <div className="table-pick-sel">
             {axes.map((a) => (
               <span key={a.key}>
-                {a.label}: <b>{sel[a.key] != null ? formatAxisValue(sel[a.key]!, a.fmt) : '—'}</b>
+                {a.label}: <b>{sel[a.key] != null ? formatAxisValue(sel[a.key]!.value, a.fmt) : '—'}</b>
                 {a !== axes[axes.length - 1] ? ' · ' : ''}
               </span>
             ))}
