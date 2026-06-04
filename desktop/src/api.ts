@@ -155,19 +155,16 @@ export async function deleteHistory(id: number): Promise<void> {
 
 // ── Caltrans standard-plan picker table ──────────────────────────────────────
 
-export interface TableAxis { key: string; label: string }
+export interface TableAxis { key: string; label: string; field: string; fmt: 'ft' | 'ftin' | 'str' }
 export interface TableRowDef { key: string; label: string }
 export interface TableColumn {
-  height: number
-  span: number
-  cover: number
   values: Record<string, string>
+  [axisKey: string]: number | string | Record<string, string>
 }
 export interface StandardTable {
   template: string
   title: string
   note: string
-  inputMap: Record<string, string>
   axes: TableAxis[]
   rows: TableRowDef[]
   columns: TableColumn[]

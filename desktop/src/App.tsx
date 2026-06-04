@@ -5,7 +5,6 @@ import {
   fetchStandardTable,
 } from './api'
 import type { ExportFormat, HistoryEntry, StandardTable } from './api'
-import type { PickedDims } from './components/StandardTablePicker'
 import type { FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
 import { TEMPLATE_LAYOUTS } from './templateLayouts'
@@ -96,16 +95,8 @@ export default function App() {
     fetchStandardTable(selected).then(setStdTable).catch(() => setStdTable(null))
   }, [selected])
 
-  function onPickStandard(dims: PickedDims) {
-    if (!stdTable) return
-    setValues((v) => {
-      const next = { ...v }
-      for (const [axis, field] of Object.entries(stdTable.inputMap)) {
-        const val = (dims as unknown as Record<string, number>)[axis]
-        if (val != null) next[field] = String(val)
-      }
-      return next
-    })
+  function onPickStandard(fills: Record<string, string>) {
+    setValues((v) => ({ ...v, ...fills }))
     setShowTable(false)
   }
 

@@ -33,6 +33,29 @@ export function parseFtInFeet(s: string | number | null | undefined): number | n
   return feet + inches / 12
 }
 
+// Format a standard-table axis value for display AND for filling an input.
+//   "str"  -> as-is (e.g. "D89A")
+//   "ftin" -> value is inches -> ft-in (e.g. 47 -> 3'-11")
+//   "ft"   -> value is feet; whole -> "6'", fractional -> ft-in (5.5 -> 5'-6")
+export function formatAxisValue(value: number | string, fmt: string): string {
+  if (typeof value === 'string') return value
+  if (fmt === 'ftin') return fmtInches(value)
+  if (fmt === 'ft') return Number.isInteger(value) ? `${value}'` : fmtInches(value * 12)
+  return String(value)
+}
+
+// Value used to FILL an input field (not for display). Choice-select fields
+// store plain option strings like "10"/"7", so a whole-feet axis must fill the
+// bare number — "10'" would match no <option> and blank the select. A text
+// feet-inches field accepts the bare number too (parseFtInFeet("10") -> 10), so
+// this is safe for both. Fractional feet still need the ft-in string.
+export function fillAxisValue(value: number | string, fmt: string): string {
+  if (typeof value === 'string') return value
+  if (fmt === 'ftin') return fmtInches(value)
+  if (fmt === 'ft') return Number.isInteger(value) ? String(value) : fmtInches(value * 12)
+  return String(value)
+}
+
 const EIGHTHS = ['', '1/8', '1/4', '3/8', '1/2', '5/8', '3/4', '7/8']
 
 // Format inches as feet-inches to the nearest 1/8" (e.g. 53.375 -> 4'-5 3/8").
