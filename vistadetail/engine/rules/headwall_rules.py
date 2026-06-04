@@ -376,9 +376,9 @@ def rule_hw_pipe_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     return [BarRow(
         mark="PH", size="#6", qty=qty, length_in=length, shape="Rng", bend_type="T3",
-        leg_a_in=float(OD_in),   # O = outside diameter of hoop
-        leg_b_in=lap_in,         # K = lap length (3'-0")
-        notes=f"Pipe hoop mk600  O={fmt_inches(float(OD_in))}  K=3'-0\"",
+        leg_o_in=float(OD_in),   # O = outside diameter of hoop
+        leg_k_in=lap_in,         # K = lap length (3'-0")
+        notes="Pipe hoop mk600",
         source_rule="rule_hw_pipe_hoops",
     )]
 
