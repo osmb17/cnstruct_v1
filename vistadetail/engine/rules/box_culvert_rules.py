@@ -544,10 +544,8 @@ def rule_bc_i_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     """
     I1 — Longitudinal i-bars (straight, invert slab).
 
-    For earth cover <= 10': qty = floor((S − 4) / 4) + 1  (bars at ~4\" OC).
-    For earth cover >  10': qty = floor((S − 4) / 12) + 1 (#4 @ 12\" max).
-
-    Gold confirmed (8'×6'×20', cover=10'): 24 #4 @ 19'-6\".
+    For earth cover <= 10': qty from D80 table (span=8 → 11 bars).
+    For earth cover >  10': qty = floor((S − 4) / 12) + 1 (#4 @ 12\" max per D80 note).
 
     Size is always #4.
     bar_len = L − 6   (3\" cover each end)
@@ -593,10 +591,8 @@ def rule_bc_roof_long_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
 
     Symmetric to I1 (invert longitudinal bars).  Same formula and bar size.
 
-    For earth cover <= 10': qty = floor((S − 4) / 4) + 1  (bars at ~4\" OC).
-    For earth cover >  10': qty = floor((S − 4) / 12) + 1 (#4 @ 12\" max).
-
-    Gold confirmed (8'×6'×20', cover=10'): 24 #4 @ 19'-6\".
+    For earth cover <= 10': qty from D80 table (span=8 → 11 bars).
+    For earth cover >  10': qty = floor((S − 4) / 12) + 1 (#4 @ 12\" max per D80 note).
 
     bar_len = L − 6   (3\" cover each end)
     """
@@ -653,15 +649,14 @@ def rule_bc_well_spreaders(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     leg    = 6.0   # side leg into wall
     top    = 4.0   # short top tab
 
-    # Straight bar stock = body (interior span) + 2×leg + 2×top - bend_reduce
-    # Using same bend_reduce logic as similar C-bars; approximate deduction here.
-    deduct  = bend_reduce("shape_2", "#4")   # 2-bend shape approximation
+    # Shape: [4"top]→bend→[6"leg]→bend→[S"body]→bend→[6"leg]→bend→[4"top] = 4 bends
+    deduct  = bend_reduce("shape_4", "#4")
     bar_len = S_in + 2 * leg + 2 * top - deduct
 
     logger.step(
         f"WS1 (#4 spreader): qty=floor({L_in:.0f}/7)+2={qty}  "
         f"body={S_in}\"  legs=2×{leg}\"  top=2×{top}\"  "
-        f"deduct(shape_2,#4)={deduct}\"  stock={bar_len:.1f}\"",
+        f"deduct(shape_4,#4)={deduct}\"  stock={bar_len:.1f}\"",
         source="BoxCulvertRules",
     )
     logger.result("WS1", f"#4 x {qty} @ {fmt_inches(bar_len)}", source="BoxCulvertRules")
@@ -734,13 +729,15 @@ def rule_bc_haunch_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     qty_per_corner = math.floor(L_in / 12) + 1
     qty = 4 * qty_per_corner
 
-    leg_a  = 12.0   # into slab (1'-0")
-    leg_b  = 12.0   # into wall (1'-0")
-    deduct = bend_reduce("shape_2", "#5")
+    # Closed square stirrup at 1'-0"×1'-0" haunch corner (4 bends, shape_4).
+    # 2*(a+b) = perimeter formula for closed rectangle.
+    leg_a  = 12.0   # slab leg (1'-0")
+    leg_b  = 12.0   # wall leg (1'-0")
+    deduct = bend_reduce("shape_4", "#5")
     length = 2 * (leg_a + leg_b) - deduct
 
     logger.step(
-        f"HC1 (#5 type-16 C@12\"): qty/corner=floor({L_in:.0f}/12)+1={qty_per_corner}  "
+        f"HC1 (#5 type-16 @12\"): qty/corner=floor({L_in:.0f}/12)+1={qty_per_corner}  "
         f"total=4×{qty_per_corner}={qty}  "
         f"legs=12\"×12\"  stock=2×(12+12)-{deduct}={length:.1f}\"",
         source="BoxCulvertRules",
