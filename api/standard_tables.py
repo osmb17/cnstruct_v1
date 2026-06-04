@@ -35,7 +35,7 @@ def _axis(key: str, label: str, field: str, fmt: str = "ft") -> dict[str, str]:
     return {"key": key, "label": label, "field": field, "fmt": fmt}
 
 
-def _box_culvert() -> dict[str, Any]:
+def _box_culvert(_name: str = "") -> dict[str, Any]:
     from vistadetail.engine.rules.box_culvert_rules import _D80
 
     columns = []
@@ -67,7 +67,7 @@ def _box_culvert() -> dict[str, Any]:
     }
 
 
-def _double_box_culvert() -> dict[str, Any]:
+def _double_box_culvert(_name: str = "") -> dict[str, Any]:
     from vistadetail.engine.rules.double_box_culvert_rules import _D81_TABLE
 
     columns = []
@@ -100,7 +100,7 @@ def _double_box_culvert() -> dict[str, Any]:
     }
 
 
-def _junction() -> dict[str, Any]:
+def _junction(_name: str = "") -> dict[str, Any]:
     from web.caltrans_tables import TABLE_D91B
 
     columns = []
@@ -132,7 +132,7 @@ def _junction() -> dict[str, Any]:
     }
 
 
-def _straight_headwall() -> dict[str, Any]:
+def _straight_headwall(_name: str = "") -> dict[str, Any]:
     from vistadetail.engine.rules.headwall_rules import _D89A_ROWS, _D89B_ROWS
 
     def col(case: str, r: dict) -> dict:
@@ -171,11 +171,59 @@ def _straight_headwall() -> dict[str, Any]:
     }
 
 
+def _table_c_ref(template_name: str) -> dict[str, Any]:
+    """Caltrans Table C — inlet wall reinforcement.
+
+    Unlike the dimension grids above, this is a reinforcement-spec table keyed
+    by inlet *type* and a Low/High loading band (band switches at H = 8'). The
+    desktop UI shows the whole sheet, highlights this template's type and the
+    band matching the current wall height, and clicking a band fills the wall
+    thickness input. Bar sizes are reference only (the engine reads them from
+    Table C internally).
+    """
+    from web.caltrans_tables import TABLE_C, _TEMPLATE_TO_C_TYPE, _LOW, _HIGH
+
+    def band(bands: dict, key: str) -> dict | None:
+        r = bands.get(key)
+        if r is None:
+            return None
+        return {
+            "T": int(r["T_in"]),
+            "horiz": _bars(*r["horiz"]),
+            "vert": _bars(*r["vert"]),
+            "maxH": r.get("max_H_ft"),
+        }
+
+    types = [
+        {"type": tkey, "low": band(bands, _LOW), "high": band(bands, _HIGH)}
+        for tkey, bands in TABLE_C.items()
+    ]
+
+    return {
+        "kind": "ref",
+        "title": "Caltrans Table C — Inlet Wall Reinforcement",
+        "note": "Bands switch at H = 8' (Low ≤ 8', High > 8'). This template's type and the band matching your wall height are highlighted. Click any band to fill the wall thickness; bar sizes shown are the standard-plan reference.",
+        "fillField": "wall_thick_in",
+        "heightField": "wall_height_ft",
+        "cutoffFt": 8.0,
+        "highlightType": _TEMPLATE_TO_C_TYPE.get(template_name),
+        "bandLabels": {"low": "Low (H ≤ 8')", "high": "High (H > 8')"},
+        "subCols": [
+            {"key": "T", "label": "T (in)"},
+            {"key": "horiz", "label": "Horiz"},
+            {"key": "vert", "label": "Vert"},
+        ],
+        "types": types,
+    }
+
+
 _BUILDERS = {
     "Box Culvert": _box_culvert,
     "Double Box Culvert": _double_box_culvert,
     "Junction Structure": _junction,
     "Straight Headwall": _straight_headwall,
+    "G2 Inlet": _table_c_ref,
+    "G2 Expanded Inlet": _table_c_ref,
 }
 
 
@@ -187,6 +235,7 @@ def get_standard_table(template_name: str) -> dict[str, Any] | None:
     builder = _BUILDERS.get(template_name)
     if builder is None:
         return None
-    table = builder()
+    table = builder(template_name)
     table["template"] = template_name
+    table.setdefault("kind", "grid")
     return table

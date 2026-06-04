@@ -161,13 +161,28 @@ export interface TableColumn {
   values: Record<string, string>
   [axisKey: string]: number | string | Record<string, string>
 }
+
+// Reference-table (kind:'ref') shapes — Caltrans Table C inlet reinforcement.
+export interface TableCBand { T: number; horiz: string; vert: string; maxH: number | null }
+export interface TableCType { type: string; low: TableCBand | null; high: TableCBand | null }
+
 export interface StandardTable {
   template: string
   title: string
   note: string
-  axes: TableAxis[]
-  rows: TableRowDef[]
-  columns: TableColumn[]
+  kind: 'grid' | 'ref'
+  // kind === 'grid'
+  axes?: TableAxis[]
+  rows?: TableRowDef[]
+  columns?: TableColumn[]
+  // kind === 'ref'
+  fillField?: string
+  heightField?: string
+  cutoffFt?: number
+  highlightType?: string | null
+  bandLabels?: { low: string; high: string }
+  subCols?: { key: string; label: string }[]
+  types?: TableCType[]
 }
 
 export async function fetchStandardTable(template: string): Promise<StandardTable | null> {

@@ -364,7 +364,7 @@ export default function App() {
       )}
 
       {showTable && stdTable && (
-        <StandardTablePicker table={stdTable} onPick={onPickStandard} onClose={() => setShowTable(false)} />
+        <StandardTablePicker table={stdTable} values={values} onPick={onPickStandard} onClose={() => setShowTable(false)} />
       )}
 
       <AssistantChat template={selected} inputs={values} mascot={mascot} />
