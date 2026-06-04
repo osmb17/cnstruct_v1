@@ -253,7 +253,7 @@ def rule_junc_a_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
             leg_a_in=leg,
             leg_b_in=body,
             leg_g_in=leg,
-            notes=f"Bottom invert 'a' bars @{a_sp}\" oc (U-bar, 1'-0\" tails)",
+            notes=f"Bottom invert 'a' bars @{a_sp}\" oc (U-bar)",
             source_rule="rule_junc_a_bars",
         ),
         # --- Top slab straight bars ---
@@ -270,7 +270,7 @@ def rule_junc_a_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
             leg_a_in=leg,
             leg_b_in=body,
             leg_g_in=leg,
-            notes=f"Top roof 'a' bars @{a_sp}\" oc (U-bar, 1'-0\" tails)",
+            notes=f"Top roof 'a' bars @{a_sp}\" oc (U-bar)",
             source_rule="rule_junc_a_bars",
         ),
     ]
@@ -832,7 +832,7 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
         rows.append(BarRow(
             mark="JME", size=a_s, qty=jme_qty, length_in=jme_len,
             shape="Str",
-            notes=f"Extra '{a_s}' bars at manhole per Note 12 ({jme_per_side}×4 sides)",
+            notes=f"Extra '{a_s}' bars at manhole per Note 12",
             source_rule="rule_junc_hoops",
         ))
 
@@ -973,7 +973,7 @@ def rule_junc_standees(p: Params, log: ReasoningLogger) -> list[BarRow]:
         leg_a_in=top,
         leg_b_in=side,
         leg_c_in=leg,
-        notes=f"Standees (chair bars): top={fmt_inches(top)} side={fmt_inches(side)} leg={fmt_inches(leg)}",
+        notes="Standees (chair bars)",
         source_rule="rule_junc_standees",
     )]
 
@@ -1023,7 +1023,7 @@ def rule_junc_spreaders(p: Params, log: ReasoningLogger) -> list[BarRow]:
         leg_a_in=leg,
         leg_b_in=body,
         leg_g_in=leg,
-        notes=f"Wall spreaders: body={fmt_inches(body)} legs={fmt_inches(leg)}",
+        notes="Wall spreaders",
         source_rule="rule_junc_spreaders",
     )]
 
@@ -1103,10 +1103,7 @@ def rule_junc_main_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         rows.append(BarRow(
             mark=mark, size=a_s, qty=qty, length_in=bar_len,
             shape="Str",
-            notes=(
-                f"'a' bars above+below {label} opening — {a_s}@{a_sp}\" oc  "
-                f"len=L+2t-6={L_in:.0f}+{2*t}-6={fmt_inches(bar_len)}"
-            ),
+            notes=f"'a' bars above+below {label} opening @{a_sp}\" oc",
             review_flag=True,
             source_rule="rule_junc_main_pipe_bars",
         ))
@@ -1183,10 +1180,7 @@ def rule_junc_right_angle_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
             shape="L",
             leg_a_in=leg_a,
             leg_b_in=leg_b,
-            notes=(
-                f"Right-angle bars at {label} opening (D≥5'-0\") — "
-                "ASSUMPTION: verify geometry with Dane/D91A"
-            ),
+            notes=f"Right-angle bars at {label} opening (D≥5'-0\")",
             review_flag=True,
             source_rule="rule_junc_right_angle_bars",
         ))
