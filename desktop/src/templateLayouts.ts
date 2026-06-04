@@ -137,11 +137,17 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
         'wall_height_ft',
         {
           kind: 'derived',
-          label: 'H1 (min = H + 1\'-0")',
-          hint: 'Physical wall height used for bar lengths — Caltrans D89A min = H + 1\'-0"',
+          label: 'H1 (= H + 1\'-0")',
+          hint: 'Physical wall height (H + 1\'-0"). Editing it sets design height H = H1 − 1\'-0".',
+          field: 'wall_height_ft',
           compute: (v) => {
             const h = parseFtInFeet(v.wall_height_ft as string)
             return h == null ? '' : fmtInches(h * 12 + 12)
+          },
+          // H1 = H + 1'-0"  ⟹  H = H1 − 1'-0"
+          toField: (typed, _v) => {
+            const h1 = parseFtInFeet(typed)
+            return h1 == null ? (_v.wall_height_ft ?? '') : String(h1 - 1)
           },
         },
       ],
