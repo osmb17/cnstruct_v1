@@ -2810,6 +2810,14 @@ class TestJuncHoops:
         jph = next(b for b in bars if b.mark == "JPH")
         assert jph.length_in == pytest.approx(_math.pi * 42.0 + 36.0)  # OD=36+6=42
 
+    def test_jph_o_k_dims_on_legs(self, log):
+        """Hoop O (diameter) and K (lap) are exposed as bend-chart leg dims."""
+        p = _js_params({"has_manhole": "no", "side_pipe_dia_in": "36"})
+        jph = next(b for b in rule_junc_hoops(p, log) if b.mark == "JPH")
+        assert jph.leg_o_in == pytest.approx(42.0)   # OD = 36 + 6
+        assert jph.leg_k_in == pytest.approx(36.0)   # lap = 3'-0"
+        assert "O=" not in jph.notes and "K=" not in jph.notes
+
 
 class TestJuncAddBars:
     """JX1 — additional a-bars at side pipe opening."""

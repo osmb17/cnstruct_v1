@@ -5,11 +5,15 @@ interface Props {
 }
 
 const LEG_KEYS = ['a', 'b', 'c', 'd', 'g'] as const
+// Extra bend-chart dimensions shown only when at least one bar uses them
+// (e.g. ring/hoop bars carry O = diameter, K = lap).
+const OPT_KEYS = ['o', 'k'] as const
 
 export default function BarlistTable({ bars }: Props) {
   if (bars.length === 0) {
     return <div className="empty-hint">No bars generated.</div>
   }
+  const optKeys = OPT_KEYS.filter((k) => bars.some((b) => b.legs[k]?.fmt))
   return (
     <div className="table-wrap">
       <table className="barlist">
@@ -22,6 +26,7 @@ export default function BarlistTable({ bars }: Props) {
             <th>Type</th>
             <th>Bend #</th>
             {LEG_KEYS.map((k) => <th key={k}>{k.toUpperCase()}</th>)}
+            {optKeys.map((k) => <th key={k}>{k.toUpperCase()}</th>)}
             <th className="col-notes">Notes</th>
           </tr>
         </thead>
@@ -41,6 +46,9 @@ export default function BarlistTable({ bars }: Props) {
               </td>
               <td>{b.bend_num || b.bend_type}</td>
               {LEG_KEYS.map((k) => (
+                <td key={k} className="mono dim">{b.legs[k]?.fmt || ''}</td>
+              ))}
+              {optKeys.map((k) => (
                 <td key={k} className="mono dim">{b.legs[k]?.fmt || ''}</td>
               ))}
               <td className="col-notes">{b.notes}</td>

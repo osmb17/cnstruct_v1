@@ -758,7 +758,8 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
         rows.append(BarRow(
             mark="JDPH", size="#6", qty=2, length_in=stock,
             shape="Rng",
-            notes=f"D1 & D2 opening hoops (O={fmt_inches(od)}  K={fmt_inches(_MH_LAP_IN)})",
+            leg_o_in=od, leg_k_in=_MH_LAP_IN,
+            notes="D1 & D2 opening hoops",
             source_rule="rule_junc_hoops",
         ))
     else:
@@ -773,7 +774,8 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
             rows.append(BarRow(
                 mark=mark, size="#6", qty=2, length_in=stock,
                 shape="Rng",
-                notes=f"Pipe opening hoops (O={fmt_inches(od)}  K={fmt_inches(_MH_LAP_IN)})",
+                leg_o_in=od, leg_k_in=_MH_LAP_IN,
+                notes="Pipe opening hoops",
                 source_rule="rule_junc_hoops",
             ))
 
@@ -789,7 +791,8 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
         rows.append(BarRow(
             mark="JMH", size="#6", qty=2, length_in=mh_stock,
             shape="Rng",
-            notes=f"Manhole hoops (O={fmt_inches(_MH_OD_IN)}  K={fmt_inches(_MH_LAP_IN)})",
+            leg_o_in=_MH_OD_IN, leg_k_in=_MH_LAP_IN,
+            notes="Manhole hoops",
             source_rule="rule_junc_hoops",
         ))
 
@@ -807,7 +810,8 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
         rows.append(BarRow(
             mark="JPH", size="#6", qty=2, length_in=pipe_stock,
             shape="Rng",
-            notes=f"Side pipe-opening hoops (O={fmt_inches(pipe_od)}  K={fmt_inches(_MH_LAP_IN)})",
+            leg_o_in=pipe_od, leg_k_in=_MH_LAP_IN,
+            notes="Side pipe-opening hoops",
             source_rule="rule_junc_hoops",
         ))
 
