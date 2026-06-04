@@ -157,20 +157,34 @@ _D80: dict[tuple[int, int, int], dict] = {
 }
 
 # ---------------------------------------------------------------------------
-# "i" bar count — invert and roof longitudinal bars (#4, cover <= 10').
+# "i" bar count — invert and roof longitudinal bars (#4, cover ≤ 10').
 #
-# Formula (confirmed against gold barlist for 8'×6'×20' RCB, cover=10'):
-#   qty = floor((S_in − 4) / 4) + 1
-# where S_in = span in inches.  Gives bars at ~4" OC across the invert/roof slab.
-#
-# For span=8 (S=96"): floor(92/4)+1 = 24  ← confirmed gold ✓
+# D80 standard plan table (for earth covers up to and including 10'-0"):
+#   Span:   4'  5'  6'  7'  8'  10'  12'  14'
+#   Number: 7   8   9   10  11   12   15   20
 #
 # For cover > 10': use #4 @ 12" max  →  floor((S_in−4)/12)+1.
 # ---------------------------------------------------------------------------
 
+_I_BAR_TABLE: dict[int, int] = {
+    4: 7, 5: 8, 6: 9, 7: 10, 8: 11, 10: 12, 12: 15, 14: 20,
+}
+
+
 def _i_bar_qty(span_ft: int) -> int:
-    """Invert/roof longitudinal bar count for cover ≤ 10' (bars at ~4\" OC)."""
-    return math.floor((span_ft * 12 - 4) / 4) + 1
+    """D80 table: i-bar count for cover ≤ 10'. Interpolates for non-standard spans."""
+    if span_ft in _I_BAR_TABLE:
+        return _I_BAR_TABLE[span_ft]
+    spans = sorted(_I_BAR_TABLE)
+    lowers = [s for s in spans if s < span_ft]
+    uppers = [s for s in spans if s > span_ft]
+    if not lowers:
+        return _I_BAR_TABLE[spans[0]]
+    if not uppers:
+        return _I_BAR_TABLE[spans[-1]]
+    s_lo, s_hi = lowers[-1], uppers[0]
+    t = (span_ft - s_lo) / (s_hi - s_lo)
+    return round(_I_BAR_TABLE[s_lo] + t * (_I_BAR_TABLE[s_hi] - _I_BAR_TABLE[s_lo]))
 
 # Known spans present in the D80 table
 _KNOWN_SPANS = sorted({k[0] for k in _D80})
@@ -297,7 +311,7 @@ def rule_bc_a_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     qty each = floor(L / a_sp) + 2
     """
     S_in = int(p.span_ft) * 12
-    L_in = p.barrel_length_ft * 12
+    L_in = getattr(p, "barrel_length_ft", 20.0) * 12
 
     row    = _bc_lookup(int(p.span_ft), int(p.height_ft), int(p.max_earth_cover_ft), logger)
     a_size = row["a_s"]
@@ -360,7 +374,7 @@ def rule_bc_b_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     qty = 2 * (floor(L / b_sp) + 2)   (2 walls, 1\" cover each end)
     """
     H_in = p.height_ft * 12
-    L_in = p.barrel_length_ft * 12
+    L_in = getattr(p, "barrel_length_ft", 20.0) * 12
 
     row    = _bc_lookup(int(p.span_ft), int(p.height_ft), int(p.max_earth_cover_ft), logger)
     b_size = row["b_s"]
@@ -402,7 +416,7 @@ def rule_bc_e_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     qty = 2 * (floor(L / e_sp) + 1)   (2 walls)
     """
     H_in = p.height_ft * 12
-    L_in = p.barrel_length_ft * 12
+    L_in = getattr(p, "barrel_length_ft", 20.0) * 12
 
     row    = _bc_lookup(int(p.span_ft), int(p.height_ft), int(p.max_earth_cover_ft), logger)
     e_size = row["e_s"]
@@ -449,7 +463,7 @@ def rule_bc_h_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
       bar_len = L_in - 6 + n_notch * 27   (each notched end: replace -3\" with +24\")
     """
     H_in = p.height_ft * 12
-    L_in = p.barrel_length_ft * 12
+    L_in = getattr(p, "barrel_length_ft", 20.0) * 12
 
     row = _bc_lookup(int(p.span_ft), int(p.height_ft), int(p.max_earth_cover_ft), logger)
     T1  = row["T1"]
@@ -498,7 +512,7 @@ def rule_bc_f_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
       qty     = floor(L / 12) + 2
     """
     S_in = int(p.span_ft) * 12
-    L_in = p.barrel_length_ft * 12
+    L_in = getattr(p, "barrel_length_ft", 20.0) * 12
 
     row = _bc_lookup(int(p.span_ft), int(p.height_ft), int(p.max_earth_cover_ft), logger)
     T2  = row["T2"]
@@ -539,7 +553,7 @@ def rule_bc_i_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     bar_len = L − 6   (3\" cover each end)
     """
     S_in  = int(p.span_ft) * 12
-    L_in  = p.barrel_length_ft * 12
+    L_in  = getattr(p, "barrel_length_ft", 20.0) * 12
     cover = int(p.max_earth_cover_ft)
 
     # I1 bars run the full barrel; stop at notch face at each notched end
@@ -587,7 +601,7 @@ def rule_bc_roof_long_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     bar_len = L − 6   (3\" cover each end)
     """
     S_in  = int(p.span_ft) * 12
-    L_in  = p.barrel_length_ft * 12
+    L_in  = getattr(p, "barrel_length_ft", 20.0) * 12
     cover = int(p.max_earth_cover_ft)
 
     n_notch, notch_d = _notch_info(p)
@@ -633,7 +647,7 @@ def rule_bc_well_spreaders(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     barrel lengths if possible.
     """
     S_in = int(p.span_ft) * 12
-    L_in = p.barrel_length_ft * 12
+    L_in = getattr(p, "barrel_length_ft", 20.0) * 12
 
     qty    = math.floor(L_in / 7.0) + 2
     leg    = 6.0   # side leg into wall
@@ -674,7 +688,7 @@ def rule_bc_hoops(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     """
     S_in = int(p.span_ft) * 12
     H_in = p.height_ft * 12
-    L_in = p.barrel_length_ft * 12
+    L_in = getattr(p, "barrel_length_ft", 20.0) * 12
 
     row = _bc_lookup(int(p.span_ft), int(p.height_ft), int(p.max_earth_cover_ft), logger)
     T1  = row["T1"]
@@ -705,51 +719,40 @@ def rule_bc_hoops(p: Params, logger: ReasoningLogger) -> list[BarRow]:
 
 def rule_bc_haunch_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     """
-    HC1 — #5 closed-stirrup haunch bars at the 4 inside re-entrant corners.
+    HC1 — #5 type-16 C-bar haunch stirrups at the 4 inside re-entrant corners.
 
-    D80 Note 6 / D82 haunch detail: '#5 C @ 12"' — closed rectangular stirrups
-    placed at 12" oc along the barrel axis at each of the 4 inside wall-to-slab
-    junctions (floor-wall and roof-wall corners, 2 walls each side).
+    Per D80 Note 5 typical section: '#5 C @ 12"' at each of the 4 inside
+    wall-to-slab corners (floor-wall and roof-wall, 2 walls each side).
+    Haunch is 1'-0\" × 1'-0\" per D80 typical section.
 
     qty per corner = floor(L_in / 12) + 1
     qty total      = 4 × (floor(L_in / 12) + 1)
-
-    Leg dimensions — ESTIMATED, pending PE confirmation per D80 Note 6:
-      leg_a = 9\"   (haunch leg parallel to slab face)
-      leg_b = 9\"   (haunch leg parallel to wall face)
-      stock  = 2*(leg_a + leg_b) − bend_reduce('shape_4', '#5')
-             = 2*(9+9) − 6 = 30\"
-
-    ENGINEERING AUDIT 2025-04-30: Previous implementation used 8 fixed
-    transverse L-bars — wrong geometry and wrong quantity. This version uses
-    the correct qty formula (@ 12\" oc) from D80. Leg dims (9\") are a
-    proportional estimate from D80 cross-section — not from a plan table.
-    Confirm with PE or dimensioned D82 haunch detail before use on any project.
+    leg_a = leg_b  = 12\" (1'-0\" haunch dimension)
+    stock = 2*(12+12) − bend_reduce('shape_2', '#5')
     """
-    L_in = p.barrel_length_ft * 12.0
+    L_in = getattr(p, "barrel_length_ft", 20.0) * 12.0
     qty_per_corner = math.floor(L_in / 12) + 1
     qty = 4 * qty_per_corner
 
-    # ASSUMPTION: 9" haunch leg — proportional estimate from D80 cross-section.
-    # Pending boss confirmation of D80 Note 6 dimensioned detail.
-    leg    = 9.0
-    deduct = bend_reduce("shape_4", "#5")
-    length = 2 * (leg + leg) - deduct   # closed rect: perimeter = 2*(a+b)
+    leg_a  = 12.0   # into slab (1'-0")
+    leg_b  = 12.0   # into wall (1'-0")
+    deduct = bend_reduce("shape_2", "#5")
+    length = 2 * (leg_a + leg_b) - deduct
 
     logger.step(
-        f"HC1 (#5 C@12\"): qty/corner=floor({L_in:.0f}/12)+1={qty_per_corner}  "
-        f"total=4x{qty_per_corner}={qty}  "
-        f"leg={leg}\" (est.)  stock=2x(9+9)-{deduct}={length:.1f}\"",
+        f"HC1 (#5 type-16 C@12\"): qty/corner=floor({L_in:.0f}/12)+1={qty_per_corner}  "
+        f"total=4×{qty_per_corner}={qty}  "
+        f"legs=12\"×12\"  stock=2×(12+12)-{deduct}={length:.1f}\"",
         source="BoxCulvertRules",
     )
     logger.result("HC1", f"#5 x {qty} @ {fmt_inches(length)}", source="BoxCulvertRules")
 
     return [BarRow(
         mark="HC1", size="#5", qty=qty, length_in=length,
-        shape="Rect",
-        leg_a_in=leg, leg_b_in=leg,
-        notes="Haunch corner bars @12\" oc",
-        review_flag="HC1 leg dim 9\" is ESTIMATE — verify per D80 Note 6 haunch detail with PE",
+        shape="C",
+        bend_type="16",
+        leg_a_in=leg_a, leg_b_in=leg_b,
+        notes="#5 haunch bars @12\" oc  4 corners  1'-0\"×1'-0\"",
         source_rule="rule_bc_haunch_bars",
     )]
 

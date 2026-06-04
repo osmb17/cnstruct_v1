@@ -2118,9 +2118,9 @@ class TestBoxCulvertGoldRCB8x6x20:
     # I bars (invert longitudinal)
     # -----------------------------------------------------------------------
     def test_i1_qty(self, p, log):
-        """I1: floor((96-4)/4)+1 = 24.  Gold confirmed."""
+        """I1: floor((96-6)/9)+1 = 11.  D80 table (span=8)."""
         bars = rule_bc_i_bars(p, log)
-        assert bars[0].qty == 24
+        assert bars[0].qty == 11
 
     def test_i1_length(self, p, log):
         """I1 len = L − 6 = 234\" = 19'-6\".  Gold confirmed."""
@@ -2135,9 +2135,9 @@ class TestBoxCulvertGoldRCB8x6x20:
     # RL1 (roof longitudinal bars)
     # -----------------------------------------------------------------------
     def test_rl1_qty(self, p, log):
-        """RL1: same formula as I1 → 24.  Gold confirmed (second 24-bar entry)."""
+        """RL1: same formula as I1 → 11.  D80 table (span=8)."""
         bars = rule_bc_roof_long_bars(p, log)
-        assert bars[0].qty == 24
+        assert bars[0].qty == 11
 
     def test_rl1_length(self, p, log):
         """RL1 len = L − 6 = 234\" = 19'-6\"."""

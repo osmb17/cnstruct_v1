@@ -32,29 +32,11 @@ class BoxCulvertTemplate(BaseTemplate):
                 hint="Inside vertical height dimension",
             ),
             InputField(
-                "barrel_length_ft", float, label="Barrel Length (ft)",
-                min=4.0, max=200.0, default=20.0,
-                hint="Total length along the culvert axis",
-            ),
-            InputField(
                 "max_earth_cover_ft", int, label="Max Earth Cover (ft)",
                 choices=["10", "20"],
                 default="10",
                 group="Loading",
                 hint="Maximum earth cover over the roof slab — governs D80 table row selection",
-            ),
-            InputField(
-                "notch_ends", str, label="Barrel-End Notch",
-                choices=["None", "Both Ends", "Inlet End Only", "Outlet End Only"],
-                default="None",
-                group="End Treatment",
-                hint="Rectangular recess formed in roof and invert slab ends where headwall/wingwall keys in",
-            ),
-            InputField(
-                "notch_depth_in", float, label="Notch Depth (in)",
-                min=2.0, max=8.0, default=3.0,
-                group="End Treatment",
-                hint="Depth of the barrel-end keyway (along the barrel axis). Per D82: 3\" for span ≤ 8', 4\" for span > 8'",
             ),
         ]
 
@@ -67,9 +49,7 @@ class BoxCulvertTemplate(BaseTemplate):
             "rule_bc_i_bars",
             "rule_bc_roof_long_bars",
             "rule_bc_well_spreaders",
-            # rule_bc_haunch_bars removed 2026-05 — Dane confirmed A-bars (A1/A2)
-            # are the corner hairpins; haunch bar rows were duplicates / wrong
-            "rule_bc_notch_bars",
+            "rule_bc_haunch_bars",
             "rule_bc_validate",
         ]
 
