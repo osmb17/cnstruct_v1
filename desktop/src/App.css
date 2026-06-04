@@ -262,17 +262,6 @@
 .pick-c:hover { background: var(--accent); color: #fff; }
 .pick-val { color: #333; }
 
-/* Reference table (Caltrans Table C — inlet wall reinforcement) */
-.ref-table .pick-subhead { background: #fafafa; font-weight: 600; color: var(--muted); }
-.ref-table .ref-bandhead { background: #f4f4f4; font-weight: 700; }
-.ref-table .ref-thisrow { background: #fffaf0; }            /* this template's type row */
-.ref-table .ref-thisrow .pick-rowlabel { background: #fdebc8; }
-.ref-band { cursor: pointer; user-select: none; }
-.ref-band:hover { background: #ececec; }
-.ref-band.std { background: #fff3cd; }                       /* height-implied standard band */
-.ref-band.sel { background: var(--accent); color: #fff; }    /* chosen band */
-.ref-empty { color: #bbb; }
-
 .table-pick-foot {
   display: flex;
   align-items: center;
