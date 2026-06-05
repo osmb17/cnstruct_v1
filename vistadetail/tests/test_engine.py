@@ -3506,23 +3506,29 @@ class TestCaltransRetWallH10L50:
 # L Headwall tests
 # ===========================================================================
 
-from vistadetail.engine.rules.l_headwall_rules import rule_lhw_long_invert
-from vistadetail.engine.templates.l_headwall import TEMPLATE as LHW_TEMPLATE
-from vistadetail.engine.rules.headwall_rules import (
-    rule_hw_trans_footing,
-    rule_hw_vert_wall,
-    rule_hw_long_wall,
+from vistadetail.engine.rules.l_headwall_rules import (
+    rule_lhw_long_invert,
+    rule_lhw_tf_bars,
+    rule_lhw_d_bars,
+    rule_lhw_vw_bars,
+    rule_lhw_cb_bars,
+    rule_lhw_lw_bars,
+    rule_lhw_tw_bars,
+    rule_lhw_ws_bars,
+    rule_lhw_st_bars,
 )
+from vistadetail.engine.templates.l_headwall import TEMPLATE as LHW_TEMPLATE
 
 
 def _lhw_params(**overrides):
-    """Build Params for L Headwall template."""
+    """Build Params for L Headwall template (v2.0).
+    Base case: D89A, L1=8', L2=4', H=5', no pipe.
+    """
     defaults = {
         "loading_case":  "D89A",
-        "wall_width_ft": "8.0",
+        "wall_width_ft": "8.0",   # L1 front face
+        "l2_ft":         "4.0",   # L2 side wing
         "wall_height_ft": "5.0",
-        "l1_ft":         "8.0",
-        "l2_ft":         "4.0",
         "pipe_qty":      "0",
         "pipe_dia_in":   '24"',
     }
@@ -3532,16 +3538,18 @@ def _lhw_params(**overrides):
 
 class TestLHeadwallLIBar:
     """
-    LI — longitudinal footing L-bar, the rule unique to the L Headwall.
+    LI — longitudinal footing L-bar.
 
-    Formula (Dane Rios, 2026-05-04):
-        leg_a = L1×12 − 3"   (footing arm, 3" end cover)
-        leg_b = B_table − 3"  (D89 table heel projection, 3" cover)
+    Corrected formula (v2.0 — D89 standard plan):
+        leg_a = L1×12 − 3"   (along L1 footing, 3\" cover)
+        leg_b = L2×12 − 3"   (along L2 footing, 3\" cover)
         total = leg_a + leg_b
 
-    Base case: D89A, H=5'0" → table row H=62: B=48, F=12
-        L1=8' → leg_a=93"  leg_b=45"  total=138"=11'-6"
-        qty (no-pipe, D=0, H=60): count table exact match → li=16
+    Base case: L1=8', L2=4', H=5':
+        leg_a = 96−3 = 93"
+        leg_b = 48−3 = 45"
+        total = 138" = 11'-6"
+        qty (no-pipe, D=0, H=60): count table → li=16
     """
 
     @pytest.fixture
@@ -3554,17 +3562,17 @@ class TestLHeadwallLIBar:
         assert bars[0].leg_a_in == pytest.approx(93.0)
 
     def test_li_leg_b(self, p, log):
-        """leg_b = B_table − 3 = 48−3 = 45\" (D89A row H=62, B=48)."""
+        """leg_b = L2×12 − 3 = 48−3 = 45\" (L2=4')."""
         bars = rule_lhw_long_invert(p, log)
         assert bars[0].leg_b_in == pytest.approx(45.0)
 
     def test_li_total_length(self, p, log):
-        """total = leg_a + leg_b = 93+45 = 138\" = 11'-6\"."""
+        """total = 93+45 = 138\" = 11'-6\"."""
         bars = rule_lhw_long_invert(p, log)
         assert bars[0].length_in == pytest.approx(138.0)
 
     def test_li_qty_no_pipe(self, p, log):
-        """qty no-pipe: (D=0, H=60) exact count table match → li=16."""
+        """qty no-pipe (D=0, H=60): count table → li=16."""
         bars = rule_lhw_long_invert(p, log)
         assert bars[0].qty == 16
 
@@ -3579,27 +3587,26 @@ class TestLHeadwallLIBar:
         assert bars[0].shape == "L"
 
     def test_li_qty_pipe(self, log):
-        """qty pipe: H=5.9'=70.8\" → int(H)=70 → (70+12)//6+1 = 82//6+1 = 14."""
+        """qty pipe: H=5.9' → int(70) → (70+12)//6+1 = 14."""
         p = _lhw_params(wall_height_ft="5.9", pipe_qty="1", pipe_dia_in='36"')
         bars = rule_lhw_long_invert(p, log)
         assert bars[0].qty == 14
 
-    def test_li_leg_b_tracks_d89_table(self, log):
-        """leg_b changes with table B: D89A H=6.9'=82.8\" → row H=83, B=54 → leg_b=51\"."""
-        p = _lhw_params(wall_height_ft="6.9")
+    def test_li_leg_b_tracks_l2(self, log):
+        """leg_b tracks L2 input (not D89 table B): L2=6' → leg_b = 72−3 = 69\"."""
+        p = _lhw_params(l2_ft="6.0")
         bars = rule_lhw_long_invert(p, log)
-        assert bars[0].leg_b_in == pytest.approx(51.0)
+        assert bars[0].leg_b_in == pytest.approx(69.0)
 
-    def test_li_d89b_case(self, log):
-        """D89B H=2.9'=34.8\" → row H=35, B=21 → leg_b=18\", qty=li=7 (count table)."""
+    def test_li_d89b_qty(self, log):
+        """D89B H=2.9': qty=li=7 (count table)."""
         p = _lhw_params(loading_case="D89B", wall_height_ft="2.9")
         bars = rule_lhw_long_invert(p, log)
-        assert bars[0].leg_b_in == pytest.approx(18.0)
         assert bars[0].qty == 7
 
     def test_li_l1_varies(self, log):
-        """leg_a tracks L1 input: L1=10' → leg_a = 120−3 = 117\"."""
-        p = _lhw_params(l1_ft="10.0")
+        """leg_a tracks L1 (wall_width_ft): L1=10' → leg_a = 120−3 = 117\"."""
+        p = _lhw_params(wall_width_ft="10.0")
         bars = rule_lhw_long_invert(p, log)
         assert bars[0].leg_a_in == pytest.approx(117.0)
 
@@ -3609,106 +3616,161 @@ class TestLHeadwallLIBar:
         assert len(bars) == 1
 
 
+class TestLHeadwallBothFaces:
+    """
+    Smoke tests for rules that cover both L1 and L2 faces.
+    Base case: L1=8', L2=4', H=5', no pipe.
+
+    Expected corner adjustments (−1 for shared corner bar):
+      TF: floor(96/12)+1=9  + floor(48/12)+1=5  −1 = 13
+      VW: floor(96/12)+1=9  + floor(48/12)+1=5  −1 = 13
+    """
+
+    @pytest.fixture
+    def p(self):
+        return _lhw_params()
+
+    # TF
+    def test_tf_qty_both_faces(self, p, log):
+        """TF: L1→9 + L2→5 − corner = 13."""
+        bars = rule_lhw_tf_bars(p, log)
+        assert bars[0].qty == 13
+
+    def test_tf_length(self, p, log):
+        """TF len = W−4 (D89A H=5' row W=64 → 60\")."""
+        bars = rule_lhw_tf_bars(p, log)
+        assert bars[0].length_in == pytest.approx(60.0)
+
+    # D1
+    def test_d1_both_faces(self, p, log):
+        """D1: no-pipe so +1 per face; verify returns one row with qty > L1 only."""
+        bars = rule_lhw_d_bars(p, log)
+        assert len(bars) == 1
+        # no-pipe: L1//d_sp+1 + L2//d_sp+1 −1 > L1-only count
+        from vistadetail.engine.rules.headwall_rules import _d89_by_height
+        row = _d89_by_height(60.0, "D89A")
+        d_sp = int(row["d_p"])
+        qty_L1_only = int(96) // d_sp + 1
+        assert bars[0].qty > qty_L1_only
+
+    # VW
+    def test_vw_qty_both_faces(self, p, log):
+        """VW no-pipe: L1→9 + L2→5 − corner = 13."""
+        bars = rule_lhw_vw_bars(p, log)
+        assert bars[0].qty == 13
+
+    # LW — two rows
+    def test_lw_two_rows(self, p, log):
+        """LW returns 2 rows (LW1 for L1, LW2 for L2)."""
+        bars = rule_lhw_lw_bars(p, log)
+        assert len(bars) == 2
+        assert bars[0].mark == "LW1"
+        assert bars[1].mark == "LW2"
+
+    def test_lw1_length(self, p, log):
+        """LW1 len = L1−4 = 96−4 = 92\"."""
+        bars = rule_lhw_lw_bars(p, log)
+        assert bars[0].length_in == pytest.approx(92.0)
+
+    def test_lw2_length(self, p, log):
+        """LW2 len = L2−4 = 48−4 = 44\"."""
+        bars = rule_lhw_lw_bars(p, log)
+        assert bars[1].length_in == pytest.approx(44.0)
+
+    # TW — two rows
+    def test_tw_two_rows(self, p, log):
+        """TW returns 2 rows (TW1 for L1, TW2 for L2), qty=3 each."""
+        bars = rule_lhw_tw_bars(p, log)
+        assert len(bars) == 2
+        assert bars[0].qty == 3
+        assert bars[1].qty == 3
+        assert bars[0].mark == "TW1"
+        assert bars[1].mark == "TW2"
+
+    def test_tw1_length(self, p, log):
+        """TW1 len = L1−4 = 92\"."""
+        bars = rule_lhw_tw_bars(p, log)
+        assert bars[0].length_in == pytest.approx(92.0)
+
+    def test_tw2_length(self, p, log):
+        """TW2 len = L2−4 = 44\"."""
+        bars = rule_lhw_tw_bars(p, log)
+        assert bars[1].length_in == pytest.approx(44.0)
+
+    # WS
+    def test_ws_both_faces(self, p, log):
+        """WS: L1→floor(96/18)+1=6, L2→floor(48/18)+1=3, corner → 8."""
+        bars = rule_lhw_ws_bars(p, log)
+        assert bars[0].qty == 8
+
+    # ST
+    def test_st_both_faces(self, p, log):
+        """ST: same spacing as WS → qty=8."""
+        bars = rule_lhw_st_bars(p, log)
+        assert len(bars) == 1
+        assert bars[0].qty == 8
+
+
 class TestLHeadwallSmoke:
-    """Full generate_barlist smoke tests — all expected marks present."""
+    """Full generate_barlist smoke tests — all expected source_rules present."""
 
     @pytest.fixture
     def bars_no_pipe(self):
-        raw = {"loading_case": "D89A", "wall_width_ft": "8.0", "wall_height_ft": "5.0",
-               "l1_ft": "8.0", "l2_ft": "4.0", "pipe_qty": "0", "pipe_dia_in": '24"'}
+        raw = {"loading_case": "D89A", "wall_width_ft": "8.0", "l2_ft": "4.0",
+               "wall_height_ft": "5.0", "pipe_qty": "0", "pipe_dia_in": '24"'}
         return generate_barlist(LHW_TEMPLATE, raw, ReasoningLogger(sheet=None))
 
     @pytest.fixture
     def bars_pipe(self):
-        raw = {"loading_case": "D89A", "wall_width_ft": "8.0", "wall_height_ft": "5.9",
-               "l1_ft": "8.0", "l2_ft": "4.0", "pipe_qty": "1", "pipe_dia_in": '36"'}
+        raw = {"loading_case": "D89A", "wall_width_ft": "8.0", "l2_ft": "4.0",
+               "wall_height_ft": "5.9", "pipe_qty": "1", "pipe_dia_in": '36"'}
         return generate_barlist(LHW_TEMPLATE, raw, ReasoningLogger(sheet=None))
 
-    # Marks are reassigned by _apply_numeric_marks after generation, so we
-    # check by source_rule instead of mark name.
     def test_no_pipe_has_li(self, bars_no_pipe):
-        rules = [b.source_rule for b in bars_no_pipe]
-        assert "rule_lhw_long_invert" in rules
+        assert "rule_lhw_long_invert" in [b.source_rule for b in bars_no_pipe]
 
     def test_no_pipe_has_tf(self, bars_no_pipe):
-        rules = [b.source_rule for b in bars_no_pipe]
-        assert "rule_hw_trans_footing" in rules
+        assert "rule_lhw_tf_bars" in [b.source_rule for b in bars_no_pipe]
 
     def test_no_pipe_has_d1(self, bars_no_pipe):
-        rules = [b.source_rule for b in bars_no_pipe]
-        assert "rule_hw_d_bars" in rules
+        assert "rule_lhw_d_bars" in [b.source_rule for b in bars_no_pipe]
 
     def test_no_pipe_has_vw(self, bars_no_pipe):
-        rules = [b.source_rule for b in bars_no_pipe]
-        assert "rule_hw_vert_wall" in rules
+        assert "rule_lhw_vw_bars" in [b.source_rule for b in bars_no_pipe]
 
     def test_no_pipe_has_cb(self, bars_no_pipe):
-        rules = [b.source_rule for b in bars_no_pipe]
-        assert "rule_hw_c_bars" in rules
+        assert "rule_lhw_cb_bars" in [b.source_rule for b in bars_no_pipe]
 
     def test_no_pipe_has_lw(self, bars_no_pipe):
-        rules = [b.source_rule for b in bars_no_pipe]
-        assert "rule_hw_long_wall" in rules
+        assert "rule_lhw_lw_bars" in [b.source_rule for b in bars_no_pipe]
 
     def test_no_pipe_has_tw(self, bars_no_pipe):
-        rules = [b.source_rule for b in bars_no_pipe]
-        assert "rule_hw_top_wall" in rules
+        assert "rule_lhw_tw_bars" in [b.source_rule for b in bars_no_pipe]
+
+    def test_no_pipe_has_two_lw_rows(self, bars_no_pipe):
+        """LW produces LW1 and LW2."""
+        lw = [b for b in bars_no_pipe if b.source_rule == "rule_lhw_lw_bars"]
+        assert len(lw) == 2
+
+    def test_no_pipe_has_two_tw_rows(self, bars_no_pipe):
+        """TW produces TW1 and TW2."""
+        tw = [b for b in bars_no_pipe if b.source_rule == "rule_lhw_tw_bars"]
+        assert len(tw) == 2
 
     def test_no_pipe_no_ph(self, bars_no_pipe):
         """No pipe hoops when pipe_qty=0."""
-        rules = [b.source_rule for b in bars_no_pipe]
-        assert "rule_hw_pipe_hoops" not in rules
+        assert "rule_hw_pipe_hoops" not in [b.source_rule for b in bars_no_pipe]
 
     def test_pipe_has_ph(self, bars_pipe):
-        rules = [b.source_rule for b in bars_pipe]
-        assert "rule_hw_pipe_hoops" in rules
+        assert "rule_hw_pipe_hoops" in [b.source_rule for b in bars_pipe]
 
     def test_pipe_has_po(self, bars_pipe):
-        rules = [b.source_rule for b in bars_pipe]
-        assert "rule_hw_pipe_opening" in rules
+        assert "rule_hw_pipe_opening" in [b.source_rule for b in bars_pipe]
 
-    def test_pipe_li_uses_formula_not_table(self, bars_pipe):
-        """Pipe LI qty = (int(H)+12)//6+1. H=5.9'→int(70.8)=70→(70+12)//6+1=14."""
+    def test_pipe_li_qty(self, bars_pipe):
+        """Pipe LI qty = (int(H)+12)//6+1. H=5.9'→70→(82//6+1)=14."""
         li = next(b for b in bars_pipe if b.source_rule == "rule_lhw_long_invert")
         assert li.qty == 14
-
-
-class TestLHeadwallSharedRules:
-    """Key shared headwall rules — sanity check they work with L Headwall params."""
-
-    @pytest.fixture
-    def p(self):
-        return _lhw_params()  # D89A, H=5', L=8', no pipe
-
-    def test_tf_qty(self, p, log):
-        """TF: ⌊96/12⌋+1 = 9 (D89A H=62, W=64)."""
-        bars = rule_hw_trans_footing(p, log)
-        assert bars[0].qty == 9
-
-    def test_tf_length(self, p, log):
-        """TF length = W−4 = 64−4 = 60\" (D89A H=62 row, W=64)."""
-        bars = rule_hw_trans_footing(p, log)
-        assert bars[0].length_in == pytest.approx(60.0)
-
-    def test_vw_qty_no_pipe(self, p, log):
-        """VW qty no-pipe (D=0, H=60): count table → vert=9."""
-        bars = rule_hw_vert_wall(p, log)
-        assert bars[0].qty == 9
-
-    def test_vw_length_no_pipe(self, p, log):
-        """VW length = H+F+7 = 60+12+7 = 79\" (F=12 from D89A H=62 row)."""
-        bars = rule_hw_vert_wall(p, log)
-        assert bars[0].length_in == pytest.approx(79.0)
-
-    def test_lw_qty_no_pipe(self, p, log):
-        """LW qty (D=0, H=60): count table → wall_horz=14."""
-        bars = rule_hw_long_wall(p, log)
-        assert bars[0].qty == 14
-
-    def test_lw_length_no_pipe(self, p, log):
-        """LW length no-pipe = L−4 = 96−4 = 92\"."""
-        bars = rule_hw_long_wall(p, log)
-        assert bars[0].length_in == pytest.approx(92.0)
 
 
 # ===========================================================================
