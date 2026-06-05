@@ -30,10 +30,14 @@ _PNG_OVERRIDE = {"C": "cbar.png", "S6": "s6.png", "T14": "t14.png"}
 # shape ("C") show a template-specific drawing — e.g. box-culvert 'a' bars use a
 # single-hook image, double-box 'a' bars a two-hook image. Takes priority over
 # the shape-based override below.
+# NOTE: the PNG filenames don't match their drawings — mapped here by content:
+#   singleboxculverthaunchbar.png = single-hook  -> single box 'a' bars
+#   singleboxculvertabar.png      = U / stirrup   -> single box haunch (type 16)
+#   doubleboxculverthaunchbar.png = two C-hooks   -> double box 'a' bars
 _RULE_PNG_OVERRIDE = {
-    "rule_bc_a_bars":       "singleboxculvertabar.png",
+    "rule_bc_a_bars":       "singleboxculverthaunchbar.png",
     "rule_dbc_a_bars":      "doubleboxculverthaunchbar.png",
-    "rule_bc_haunch_bars":  "singleboxculverthaunchbar.png",
+    "rule_bc_haunch_bars":  "singleboxculvertabar.png",
 }
 _PNG_CACHE: dict[str, str] = {}
 
