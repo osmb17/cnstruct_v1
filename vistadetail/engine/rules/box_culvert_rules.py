@@ -27,7 +27,7 @@ from __future__ import annotations
 import logging
 import math
 
-from vistadetail.engine.hooks import bend_reduce
+from vistadetail.engine.hooks import bend_reduce, crsi_hook_ag
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.schema import BarRow, Params, fmt_inches
 
@@ -304,7 +304,7 @@ def rule_bc_a_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     per D80 bar schedule.
 
     B_flat = S + 2*T2 - 6   (3\" cover at each outside wall face)
-    A_leg  = 6\" (standard)
+    A_leg  = CRSI 180° end-hook A/G by bar size (per Dane; #5=7\", #6=8\")
     J_inv  = 4\", J_roof = 5\"
     Stock  = 2*(J + A_leg) + B_flat − bend_reduce(\"shape_2\", size)
 
@@ -326,8 +326,11 @@ def rule_bc_a_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     eff_L = L_in - n_notch * notch_d
     qty   = math.floor(eff_L / a_sp) + 2
 
-    len_inv  = 2 * (_J_INV  + _A_LEG) + B_flat - deduct
-    len_roof = 2 * (_J_ROOF + _A_LEG) + B_flat - deduct
+    # A leg = CRSI 180° end-hook A/G by bar size (per Dane). Supersedes the old
+    # fixed 6" (which was the ACI 4db extension); e.g. #6 hook A = 8".
+    a_hook = crsi_hook_ag(a_size, 180)
+    len_inv  = 2 * (_J_INV  + a_hook) + B_flat - deduct
+    len_roof = 2 * (_J_ROOF + a_hook) + B_flat - deduct
 
     notch_note = (f"  eff_L={L_in}-{n_notch}×{notch_d}={eff_L:.1f}\"" if n_notch else "")
     logger.step(
@@ -336,8 +339,9 @@ def rule_bc_a_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
         source="BoxCulvertRules",
     )
     logger.step(
-        f"A1 invert: 2*(J={_J_INV}+A={_A_LEG})+{B_flat:.1f}-{deduct}={len_inv:.1f}\"  "
-        f"A2 roof:   2*(J={_J_ROOF}+A={_A_LEG})+{B_flat:.1f}-{deduct}={len_roof:.1f}\"",
+        f"A1 invert: 2*(J={_J_INV}+A={a_hook})+{B_flat:.1f}-{deduct}={len_inv:.1f}\"  "
+        f"A2 roof:   2*(J={_J_ROOF}+A={a_hook})+{B_flat:.1f}-{deduct}={len_roof:.1f}\"  "
+        f"(A=CRSI 180° hook {a_size})",
         source="BoxCulvertRules",
     )
     logger.result("A1", f"{a_size} x {qty} @ {fmt_inches(len_inv)}", source="BoxCulvertRules")
@@ -347,14 +351,14 @@ def rule_bc_a_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
         BarRow(
             mark="A1", size=a_size, qty=qty, length_in=len_inv,
             shape="C",
-            leg_a_in=_J_INV, leg_b_in=_A_LEG, leg_c_in=B_flat,
+            leg_a_in=_J_INV, leg_b_in=a_hook, leg_c_in=B_flat,
             notes=f"Invert a-bars @{a_sp}\" oc",
             source_rule="rule_bc_a_bars",
         ),
         BarRow(
             mark="A2", size=a_size, qty=qty, length_in=len_roof,
             shape="C",
-            leg_a_in=_J_ROOF, leg_b_in=_A_LEG, leg_c_in=B_flat,
+            leg_a_in=_J_ROOF, leg_b_in=a_hook, leg_c_in=B_flat,
             notes=f"Roof a-bars @{a_sp}\" oc",
             source_rule="rule_bc_a_bars",
         ),

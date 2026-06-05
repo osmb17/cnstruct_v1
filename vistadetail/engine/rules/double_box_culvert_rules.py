@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import math
 
-from vistadetail.engine.hooks import bend_reduce
+from vistadetail.engine.hooks import bend_reduce, crsi_hook_ag
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.schema import BarRow, Params
 
@@ -510,14 +510,18 @@ def rule_dbc_a_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     qty_per_barrel = math.floor(L_in / a_sp) + 2
     qty_total      = 2 * qty_per_barrel  # 2 barrels
 
+    # A leg = CRSI 180° end-hook A/G by bar size (per Dane) — same J-hook detail
+    # as the single box; supersedes the old fixed 6".
+    a_hook = crsi_hook_ag(a_size, 180)
+
     # DA1 — invert C-bars
-    inv_leg = _J_INV + _A_LEG
+    inv_leg = _J_INV + a_hook
     len_inv = 2.0 * inv_leg + B_flat - deduct
     note_inv = f"A-bars invert @{a_sp}\" oc  ×2 barrels"
     log.result("DA1", f"qty={qty_total}  len={len_inv:.1f}\"")
 
     # DA2 — roof C-bars
-    roof_leg = _J_ROOF + _A_LEG
+    roof_leg = _J_ROOF + a_hook
     len_roof = 2.0 * roof_leg + B_flat - deduct
     note_roof = f"A-bars roof @{a_sp}\" oc  ×2 barrels"
     log.result("DA2", f"qty={qty_total}  len={len_roof:.1f}\"")
@@ -526,13 +530,13 @@ def rule_dbc_a_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         BarRow(
             mark="DA1", size=a_size, qty=qty_total, length_in=len_inv,
             shape="C", bend_type="11",
-            leg_a_in=_J_INV, leg_b_in=_A_LEG, leg_c_in=B_flat,
+            leg_a_in=_J_INV, leg_b_in=a_hook, leg_c_in=B_flat,
             notes=note_inv, source_rule="rule_dbc_a_bars",
         ),
         BarRow(
             mark="DA2", size=a_size, qty=qty_total, length_in=len_roof,
             shape="C", bend_type="11",
-            leg_a_in=_J_ROOF, leg_b_in=_A_LEG, leg_c_in=B_flat,
+            leg_a_in=_J_ROOF, leg_b_in=a_hook, leg_c_in=B_flat,
             notes=note_roof, source_rule="rule_dbc_a_bars",
         ),
     ]

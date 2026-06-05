@@ -2015,6 +2015,10 @@ class TestBoxCulvertGoldRCB8x6x20:
       B1 (wall   L-bar): 110 #6  long=7'-0"  short=3'-7"
       E1 (wall vertical): 66 #4  7'-0"
 
+    NOTE: the a-bar A hook leg now uses CRSI 180° A/G (#6 = 8") per Dane Rios,
+    superseding the gold's 6" (ACI extension). Tests below pin qty / B_flat / J,
+    not the A leg or total length, so they remain valid.
+
     Potential discrepancies pending user verification:
       H1 (wall horiz):   code=32 #4 @ 19'-6"  gold note unclear (38?)
       F1 (roof transv):  code=22 #4 @ 8'-11"  gold note unclear (24?)
