@@ -23,26 +23,48 @@ _SVG_SHAPE_ALIAS = {"Hoop": "Rect", "Spiral": "Rng"}
 # shape "C" with C-bars and use the same drawing (Caltrans bend type 11).
 # Missing file -> falls back to the SVG drawing.
 _DESKTOP_SHAPES_DIR = Path(__file__).parent.parent / "static" / "shapes" / "desktop"
+_SHAPES_DIR = Path(__file__).parent.parent / "static" / "shapes"
 _PNG_OVERRIDE = {"C": "cbar.png", "S6": "s6.png", "T14": "t14.png"}
+
+# Per-rule PNG overrides (files live in static/shapes/). Lets the same engine
+# shape ("C") show a template-specific drawing — e.g. box-culvert 'a' bars use a
+# single-hook image, double-box 'a' bars a two-hook image. Takes priority over
+# the shape-based override below.
+_RULE_PNG_OVERRIDE = {
+    "rule_bc_a_bars":       "singleboxculvertabar.png",
+    "rule_dbc_a_bars":      "doubleboxculverthaunchbar.png",
+    "rule_bc_haunch_bars":  "singleboxculverthaunchbar.png",
+}
 _PNG_CACHE: dict[str, str] = {}
 
 
-def _override_png_uri(shape: str) -> str | None:
-    if shape in _PNG_CACHE:
-        return _PNG_CACHE[shape]
-    fn = _PNG_OVERRIDE.get(shape)
-    if fn:
-        path = _DESKTOP_SHAPES_DIR / fn
-        if path.exists():
-            uri = "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode()
-            _PNG_CACHE[shape] = uri
-            return uri
+def _png_uri_from(dir_path: Path, fn: str, cache_key: str) -> str | None:
+    if cache_key in _PNG_CACHE:
+        return _PNG_CACHE[cache_key]
+    path = dir_path / fn
+    if path.exists():
+        uri = "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode()
+        _PNG_CACHE[cache_key] = uri
+        return uri
     return None
 
 
-def bar_shape_svg_uri(shape: str, notes: str = "") -> str:
-    """Data URI for a shape thumbnail: user PNG if present, else SVG drawing."""
+def _override_png_uri(shape: str) -> str | None:
+    fn = _PNG_OVERRIDE.get(shape)
+    return _png_uri_from(_DESKTOP_SHAPES_DIR, fn, f"shape:{shape}") if fn else None
+
+
+def _rule_png_uri(source_rule: str) -> str | None:
+    fn = _RULE_PNG_OVERRIDE.get(source_rule)
+    return _png_uri_from(_SHAPES_DIR, fn, f"rule:{source_rule}") if fn else None
+
+
+def bar_shape_svg_uri(shape: str, notes: str = "", source_rule: str = "") -> str:
+    """Data URI for a shape thumbnail: per-rule PNG, else shape PNG, else SVG."""
     s = (shape or "Str").strip()
+    rule_png = _rule_png_uri(source_rule)
+    if rule_png:
+        return rule_png
     png = _override_png_uri(s)
     if png:
         return png
@@ -85,7 +107,7 @@ def bar_row_to_dict(b: BarRow) -> dict[str, Any]:
         "shape": b.shape,
         "bend_type": b.bend_type,
         # Crisp inline-SVG line-art (not the PNG thumbnails).
-        "shape_uri": bar_shape_svg_uri(b.shape, b.notes),
+        "shape_uri": bar_shape_svg_uri(b.shape, b.notes, b.source_rule),
         "bend_num": bend_num(b),
         "legs": {
             "a": {"in": b.leg_a_in, "fmt": b.leg_a_ft_in},
