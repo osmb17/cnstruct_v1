@@ -3797,12 +3797,12 @@ class TestJuncMainPipeBars:
         for b in bars:
             assert b.source_rule == "rule_junc_main_pipe_bars"
 
-    def test_review_flag_set(self, log):
-        """review_flag=True (ASSUMPTION — awaiting Dane confirmation)."""
+    def test_no_review_flag(self, log):
+        """No review flag — length matches the 'a'/'b' bars (confirmed)."""
         p    = _junc_params()
         bars = rule_junc_main_pipe_bars(p, log)
         for b in bars:
-            assert b.review_flag is True
+            assert not b.review_flag
 
 
 class TestJuncRightAngleBars:

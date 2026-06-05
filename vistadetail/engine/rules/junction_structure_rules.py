@@ -1047,13 +1047,11 @@ def rule_junc_main_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
       qty          = add_per_loc × 2 locations  (above + below)
 
     Length: D1/D2 pipes are in the span-direction walls, so the extra bars run
-    along the LENGTH face of those walls.
+    along the LENGTH face of those walls — same length as the 'a'/'b' bars on
+    that face (shown in the barlist), so no review flag is needed.
       bar_len = L_in + 2×t − 6"
 
     Bar size = a_s (same as structure reinforcement).
-
-    ASSUMPTION: bar direction (L + 2t − 6") assumed from wall orientation.
-    Verify with D91A detail or Dane before production use.
     """
     d1_in     = float(p.d1_in)
     d2_in     = float(p.d2_in)
@@ -1091,7 +1089,7 @@ def rule_junc_main_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
             f"{mark} above+below {label}={fmt_inches(d_in)}: "
             f"floor({d_in:.0f}/{a_sp})+1={interrupted} interrupted  "
             f"ceil({interrupted}/2)={add_per_loc}/loc × 2 = {qty}  "
-            f"len=L+2t-6={L_in:.0f}+{2*t}-6={bar_len:.1f}\"  ASSUMPTION",
+            f"len=L+2t-6={L_in:.0f}+{2*t}-6={bar_len:.1f}\"",
             source="JunctionRules",
         )
         log.result(
@@ -1104,7 +1102,6 @@ def rule_junc_main_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
             mark=mark, size=a_s, qty=qty, length_in=bar_len,
             shape="Str",
             notes=f"'a' bars above+below {label} opening @{a_sp}\" oc",
-            review_flag=True,
             source_rule="rule_junc_main_pipe_bars",
         ))
 
