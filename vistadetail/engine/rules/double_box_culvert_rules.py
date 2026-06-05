@@ -522,20 +522,17 @@ def rule_dbc_a_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     note_roof = f"A-bars roof @{a_sp}\" oc  ×2 barrels"
     log.result("DA2", f"qty={qty_total}  len={len_roof:.1f}\"")
 
-    # C-bar dimensions:
-    # leg_a = leg_g = J+A_LEG, B_flat = bottom span, bend_type 11
-    # B dimension (horizontal flat) = B_flat; legs = J+A_LEG each side
     return [
         BarRow(
             mark="DA1", size=a_size, qty=qty_total, length_in=len_inv,
             shape="C", bend_type="11",
-            leg_a_in=inv_leg, leg_b_in=B_flat, leg_g_in=inv_leg,
+            leg_a_in=_J_INV, leg_b_in=_A_LEG, leg_c_in=B_flat,
             notes=note_inv, source_rule="rule_dbc_a_bars",
         ),
         BarRow(
             mark="DA2", size=a_size, qty=qty_total, length_in=len_roof,
             shape="C", bend_type="11",
-            leg_a_in=roof_leg, leg_b_in=B_flat, leg_g_in=roof_leg,
+            leg_a_in=_J_ROOF, leg_b_in=_A_LEG, leg_c_in=B_flat,
             notes=note_roof, source_rule="rule_dbc_a_bars",
         ),
     ]

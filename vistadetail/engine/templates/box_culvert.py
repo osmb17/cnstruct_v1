@@ -49,7 +49,8 @@ class BoxCulvertTemplate(BaseTemplate):
             "rule_bc_i_bars",
             "rule_bc_roof_long_bars",
             "rule_bc_well_spreaders",
-            "rule_bc_haunch_bars",
+            # rule_bc_haunch_bars: D80 Note 5 — only for paving notch condition.
+            # Re-enable when paving_notch input is added to the template.
             "rule_bc_validate",
         ]
 

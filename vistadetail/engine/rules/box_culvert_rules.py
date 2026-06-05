@@ -729,27 +729,28 @@ def rule_bc_haunch_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     qty_per_corner = math.floor(L_in / 12) + 1
     qty = 4 * qty_per_corner
 
-    # Closed square stirrup at 1'-0"×1'-0" haunch corner (4 bends, shape_4).
-    # 2*(a+b) = perimeter formula for closed rectangle.
-    leg_a  = 12.0   # slab leg (1'-0")
-    leg_b  = 12.0   # wall leg (1'-0")
-    deduct = bend_reduce("shape_4", "#5")
-    length = 2 * (leg_a + leg_b) - deduct
+    # L-bar (one bend) — hook end into slab, straight leg into wall.
+    # "Half haunch bar" per D80 typical section: one piece per corner, type 16.
+    # Leg dims confirmed at 1'-0" × 1'-0" haunch; verify exact hook tail per D82.
+    leg_a  = 12.0   # hook leg into slab (1'-0")
+    leg_b  = 12.0   # straight leg into wall (1'-0")
+    deduct = bend_reduce("shape_1", "#5")
+    length = leg_a + leg_b - deduct
 
     logger.step(
         f"HC1 (#5 type-16 @12\"): qty/corner=floor({L_in:.0f}/12)+1={qty_per_corner}  "
         f"total=4×{qty_per_corner}={qty}  "
-        f"legs=12\"×12\"  stock=2×(12+12)-{deduct}={length:.1f}\"",
+        f"legs=12\"+12\"  stock=12+12-{deduct}={length:.1f}\"",
         source="BoxCulvertRules",
     )
     logger.result("HC1", f"#5 x {qty} @ {fmt_inches(length)}", source="BoxCulvertRules")
 
     return [BarRow(
         mark="HC1", size="#5", qty=qty, length_in=length,
-        shape="C",
+        shape="L",
         bend_type="16",
         leg_a_in=leg_a, leg_b_in=leg_b,
-        notes="#5 haunch bars @12\" oc  4 corners  1'-0\"×1'-0\"",
+        notes="#5 haunch bars @12\" oc  4 corners  type 16",
         source_rule="rule_bc_haunch_bars",
     )]
 

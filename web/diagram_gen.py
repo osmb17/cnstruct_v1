@@ -1099,222 +1099,108 @@ def _diag_footing() -> bytes:
 
 
 def _diag_box_culvert() -> bytes:
-    """
-    Box culvert diagram.
-    No notch: single cross-section panel (barrel end view).
-    Notch enabled: cross-section left + longitudinal section right.
-    The longitudinal section shows the barrel profile with slab thicknesses
-    from the D80 table, notch cutouts, G-bar locations, and the I1 bar.
-    """
-    # --- Live inputs ---
-    span_ft     = float(_LIVE_PARAMS.get("span_ft",   8.0))
-    height_ft   = float(_LIVE_PARAMS.get("height_ft", 6.0))
-    barrel_ft   = float(_LIVE_PARAMS.get("barrel_length_ft", 20.0))
-    cover_ft    = int(_LIVE_PARAMS.get("max_earth_cover_ft", 10))
-    notch_ends  = str(_LIVE_PARAMS.get("notch_ends", "None"))
-    notch_depth = float(_LIVE_PARAMS.get("notch_depth_in", 3.0))
-    show_notch  = notch_ends != "None"
-    notch_left  = notch_ends in ("Both Ends", "Inlet End Only")
-    notch_right = notch_ends in ("Both Ends", "Outlet End Only")
+    """D80 single box culvert — proportional cross-section, S / H / cover only."""
+    span_ft   = float(_LIVE_PARAMS.get("span_ft",   8.0))
+    height_ft = float(_LIVE_PARAMS.get("height_ft", 6.0))
+    cover_ft  = int(_LIVE_PARAMS.get("max_earth_cover_ft", 10))
 
-    # D80 table lookup for actual slab thicknesses (used in longitudinal section)
-    T1_in = T3_in = 9.5
+    T1_in, T2_in, T3_in = 9.5, 8.5, 8.5
     try:
         from vistadetail.engine.rules.box_culvert_rules import _D80
-        cover_key = 20 if cover_ft > 10 else 10
-        row = _D80.get((int(span_ft), int(height_ft), cover_key))
+        ck = 20 if cover_ft > 10 else 10
+        row = _D80.get((int(span_ft), int(height_ft), ck))
         if row:
-            T1_in = float(row["T1"])
-            T3_in = float(row["T3"])
+            T1_in, T2_in, T3_in = row["T1"], row["T2"], row["T3"]
     except Exception:
         pass
 
-    # --- Cross-section scale (max inner dim → 5 plot units) ---
-    max_dim = max(span_ft, height_ft, 1.0)
-    sc_cs   = 5.0 / max_dim
-    S       = span_ft   * sc_cs
-    H       = height_ft * sc_cs
-    T       = max(0.35, min(0.65, sc_cs * 0.75))
-    total_w = S + 2 * T
-    total_h = H + 2 * T
+    T1, T2, T3 = T1_in/12, T2_in/12, T3_in/12
+    S, H = span_ft, height_ft
 
-    # --- Figure layout ---
-    if show_notch:
-        fig   = plt.figure(figsize=(13.5, 6.5), facecolor=_BG)
-        ax    = fig.add_axes([0.02, 0.08, 0.34, 0.88])
-        ax_ls = fig.add_axes([0.42, 0.10, 0.56, 0.82])
-        for a in [ax, ax_ls]:
-            a.set_aspect("equal"); a.axis("off"); a.set_facecolor(_BG)
-    else:
-        fig, ax = _fig(7.5, 6.5)
+    max_dim = max(S + 2*T2, H + T1 + T3, 1.0)
+    sc = 5.5 / max_dim
+    Sp, Hp = S*sc, H*sc
+    T1p, T2p, T3p = T1*sc, T2*sc, T3*sc
+    total_w, total_h = Sp + 2*T2p, Hp + T1p + T3p
 
-    # =========================================================
-    # CROSS-SECTION panel (existing view)
-    # =========================================================
-    ax.set_xlim(-1.5, total_w + 2.2)
-    ax.set_ylim(-1.8, total_h + 1.5)
+    fig, ax = _fig(8.5, 7.0)
+    ox, oy = 1.5, 1.5
+    ax.set_xlim(ox - 1.8, ox + total_w + 2.2)
+    ax.set_ylim(oy - 1.8, oy + total_h + 1.8)
 
-    _rect(ax, 0, 0, total_w, total_h, fc=_CONCRETE, ec=_OUTLINE, lw=2.0)
-    _rect(ax, T, T, S, H, fc="white", ec=_OUTLINE, lw=1.2)
+    _rect(ax, ox, oy, total_w, total_h, fc=_CONCRETE, ec=_OUTLINE, lw=2.5)
+    _rect(ax, ox+T2p, oy+T3p, Sp, Hp, fc="white", ec=_OUTLINE, lw=1.5)
 
-    for offset in [0.10, 0.25]:
-        ax.plot([offset, offset], [T + 0.12, T + H - 0.12],
-                color=_REBAR, lw=1.0, zorder=4)
-        ax.plot([total_w - offset, total_w - offset], [T + 0.12, T + H - 0.12],
-                color=_REBAR, lw=1.0, zorder=4)
-    for offset in [0.10, 0.25]:
-        ax.plot([T + 0.08, T + S - 0.08], [offset, offset],
-                color=_REBAR, lw=0.8, zorder=4)
-        ax.plot([T + 0.08, T + S - 0.08], [total_h - offset, total_h - offset],
-                color=_REBAR, lw=0.8, zorder=4)
+    _dim_h(ax, ox+T2p, ox+T2p+Sp, oy+T3p+Hp*0.5,
+           f"S = {_fmt_dim_value('span_ft', span_ft)}", gap=-0.28, fontsize=10, below=True)
+    _dim_v(ax, oy+T3p, oy+T3p+Hp, ox+T2p+Sp+T2p+0.32,
+           f"H = {_fmt_dim_value('height_ft', height_ft)}", fontsize=10)
 
-    s_label = _fmt_dim_value("span_ft",   span_ft)
-    h_label = _fmt_dim_value("height_ft", height_ft)
-    b_label = _fmt_dim_value("barrel_length_ft", barrel_ft)
+    ax.text(ox+total_w*0.5, oy+total_h+1.2,
+            f"Max Earth Cover = {cover_ft}'-0\"",
+            ha="center", fontsize=9.5, color=_LABEL, fontweight="bold")
 
-    _dim_h(ax, T, T + S, T + H * 0.28, f"S = {s_label}", gap=-0.30, fontsize=9)
-    _dim_v(ax, T, T + H, T + S * 0.82, f"H = {h_label}", gap=0.18, fontsize=9)
+    _axes_compass(ax, ox-1.5, oy-1.4)
+    _title(ax, "SINGLE BOX CULVERT  (D80)")
+    return _to_png(fig)
 
-    ax.text(total_w / 2, T + H * 0.68,
-            f"L = {b_label}\n(Barrel Length)",
-            ha="center", va="center", fontsize=7.5, color="#555",
-            bbox=dict(boxstyle="round", fc="white", ec="#ccc", alpha=0.88), zorder=5)
-    ax.text(total_w / 2, -1.35,
-            f"Max Earth Cover = {cover_ft}'",
-            ha="center", va="center", fontsize=8.0, color=_LABEL, fontweight="bold")
-    if show_notch:
-        ax.text(total_w / 2, -1.62,
-                f"Notch: {notch_ends}  ({notch_depth:.0f}\" deep)",
-                ha="center", va="center", fontsize=7.0, color=_LABEL, fontweight="bold",
-                bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=_OUTLINE, lw=0.7))
 
-    _axes_compass(ax, -1.2, -1.4)
-    _title(ax, "CROSS SECTION" if show_notch else "BOX CULVERT -- CROSS SECTION")
+def _diag_double_box_culvert() -> bytes:
+    """D81 double box culvert — proportional cross-section, S / H / cover only."""
+    span_ft   = float(_LIVE_PARAMS.get("span_ft",   8.0))
+    height_ft = float(_LIVE_PARAMS.get("height_ft", 6.0))
+    cover_ft  = int(_LIVE_PARAMS.get("max_earth_cover_ft", 10))
 
-    # =========================================================
-    # LONGITUDINAL SECTION panel (when notch is active)
-    # =========================================================
-    if show_notch:
-        T1_ft    = T1_in / 12.0
-        T3_ft    = T3_in / 12.0
-        tot_h_ft = T1_ft + height_ft + T3_ft
+    T1_in, T2_in, T3_in = 9.5, 8.5, 10.5
+    try:
+        from vistadetail.engine.rules.double_box_culvert_rules import _D81_TABLE
+        ck = 20 if cover_ft > 10 else 10
+        row = _D81_TABLE.get((int(span_ft), int(height_ft), ck))
+        if row:
+            T1_in, T2_in, T3_in = row["T1"], row["T2"], row["T3"]
+    except Exception:
+        pass
 
-        # Scale: barrel length → 7.0 plot units, height proportional
-        sc_ls = min(7.0 / barrel_ft, 3.5 / max(tot_h_ft, 1.0))
-        bL  = barrel_ft * sc_ls
-        bH  = height_ft * sc_ls
-        t1  = T1_ft * sc_ls
-        t3  = T3_ft * sc_ls
-        # Notch length in plot units — cap at 15 % of barrel length for readability
-        nd  = min((notch_depth / 12.0) * sc_ls, bL * 0.15)
-        nh_r = t1 * 0.45   # notch void height in roof slab
-        nh_i = t3 * 0.45   # notch void height in invert slab
+    T1, T2, T3 = T1_in/12, T2_in/12, T3_in/12
+    S, H = span_ft, height_ft
 
-        # Coordinate origin (bottom-left of invert)
-        ox = 0.8
-        oy = 0.6
-        x0 = ox;       x1 = ox + bL
-        y_ib = oy;     y_it = oy + t3          # invert bottom / top
-        y_rb = oy + t3 + bH                    # roof slab bottom
-        y_rt = y_rb + t1                        # roof slab top
+    max_dim = max(2*S + 3*T2, H + T1 + T3, 1.0)
+    sc = 7.5 / max_dim
+    Sp, Hp = S*sc, H*sc
+    T1p, T2p, T3p = T1*sc, T2*sc, T3*sc
+    total_w = 2*Sp + 3*T2p
+    total_h = Hp + T1p + T3p
 
-        # ---- invert slab polygon ----
-        inv_pts = [(x0, y_ib)]
-        if notch_left:
-            inv_pts += [(x0, y_it - nh_i), (x0 + nd, y_it - nh_i), (x0 + nd, y_it)]
-        else:
-            inv_pts.append((x0, y_it))
-        if notch_right:
-            inv_pts += [(x1 - nd, y_it), (x1 - nd, y_it - nh_i), (x1, y_it - nh_i)]
-        else:
-            inv_pts.append((x1, y_it))
-        inv_pts.append((x1, y_ib))
-        ax_ls.add_patch(plt.Polygon(inv_pts, closed=True,
-                                    fc=_CONCRETE, ec=_OUTLINE, lw=1.5, zorder=2))
+    fig, ax = _fig(11.0, 7.0)
+    ox, oy = 1.5, 1.5
+    ax.set_xlim(ox - 1.8, ox + total_w + 2.8)
+    ax.set_ylim(oy - 1.8, oy + total_h + 1.8)
 
-        # ---- roof slab polygon ----
-        roof_pts = []
-        if notch_left:
-            roof_pts += [(x0 + nd, y_rb), (x0 + nd, y_rb + nh_r), (x0, y_rb + nh_r)]
-        else:
-            roof_pts.append((x0, y_rb))
-        roof_pts.append((x0, y_rt))
-        roof_pts.append((x1, y_rt))
-        if notch_right:
-            roof_pts += [(x1, y_rb + nh_r), (x1 - nd, y_rb + nh_r), (x1 - nd, y_rb)]
-        else:
-            roof_pts.append((x1, y_rb))
-        ax_ls.add_patch(plt.Polygon(roof_pts, closed=True,
-                                    fc=_CONCRETE, ec=_OUTLINE, lw=1.5, zorder=2))
+    # Left barrel
+    _rect(ax, ox,          oy, Sp+2*T2p, total_h, fc=_CONCRETE, ec=_OUTLINE, lw=2.5)
+    _rect(ax, ox+T2p,      oy+T3p, Sp, Hp, fc="white", ec=_OUTLINE, lw=1.5)
+    # Right barrel
+    _rect(ax, ox+Sp+T2p,   oy, Sp+2*T2p, total_h, fc=_CONCRETE, ec=_OUTLINE, lw=2.5)
+    _rect(ax, ox+Sp+2*T2p, oy+T3p, Sp, Hp, fc="white", ec=_OUTLINE, lw=1.5)
+    # Center wall
+    _rect(ax, ox+Sp+T2p, oy, T2p, total_h, fc="#c2c2c2", ec=_OUTLINE, lw=2.0)
 
-        # ---- earth fill above roof ----
-        earth_h = t1 * 0.55
-        _rect(ax_ls, x0, y_rt, bL, earth_h, fc=_SOIL, ec=_SOIL, lw=0.5,
-              hatch="....", zorder=1)
-        ax_ls.text(x0 + bL * 0.5, y_rt + earth_h * 0.5, "EARTH",
-                   ha="center", va="center", fontsize=6, color=_DIM, style="italic")
+    # Centerline tick
+    cx_ctr = ox + Sp + 1.5*T2p
+    ax.plot([cx_ctr, cx_ctr], [oy+total_h, oy+total_h+0.45], "--", color="#555", lw=0.8)
+    ax.text(cx_ctr, oy+total_h+0.55, "¢ RCB", ha="center", fontsize=7, color="#555")
 
-        # ---- G-bar dots at each notch ----
-        for is_left in [True, False]:
-            if (is_left and notch_left) or (not is_left and notch_right):
-                gx = x0 if is_left else x1
-                # G-bar in roof notch — dot (bar runs into page in longitudinal section)
-                gy_r = y_rb + nh_r * 0.5
-                # G-bar in invert notch
-                gy_i = y_it - nh_i * 0.5
-                ax_ls.plot(gx, gy_r, "o", color=_REBAR, ms=5, zorder=6)
-                ax_ls.plot(gx, gy_i, "o", color=_REBAR, ms=5, zorder=6)
-                lx = gx - 0.22 if is_left else gx + 0.22
-                ha = "right" if is_left else "left"
-                ax_ls.text(lx, (gy_r + gy_i) / 2, "G1",
-                           ha=ha, va="center", fontsize=6.5,
-                           color=_REBAR, fontweight="bold")
+    _dim_h(ax, ox+T2p, ox+T2p+Sp, oy+T3p+Hp*0.5,
+           f"S = {_fmt_dim_value('span_ft', span_ft)}", gap=-0.28, fontsize=10, below=True)
+    _dim_v(ax, oy+T3p, oy+T3p+Hp, ox+total_w+0.38,
+           f"H = {_fmt_dim_value('height_ft', height_ft)}", fontsize=10)
 
-        # ---- I1 bar (longitudinal invert slab bar) ----
-        i1_y  = y_ib + t3 * 0.32
-        i1_x0 = x0 + nd + 0.03 if notch_left  else x0 + 0.06
-        i1_x1 = x1 - nd - 0.03 if notch_right else x1 - 0.06
-        ax_ls.plot([i1_x0, i1_x1], [i1_y, i1_y], color=_REBAR, lw=1.2, zorder=5)
-        ax_ls.text((i1_x0 + i1_x1) / 2, i1_y - 0.10, "I1",
-                   ha="center", va="top", fontsize=6, color=_REBAR)
+    ax.text(ox+total_w*0.5, oy+total_h+1.2,
+            f"Max Earth Cover = {cover_ft}'-0\"",
+            ha="center", fontsize=9.5, color=_LABEL, fontweight="bold")
 
-        # ---- Dimension labels ----
-        _ext_dim_h(ax_ls, x0, x1, y_ib, y_ib - 0.42, "L", fontsize=8)
-        _ext_dim_v(ax_ls, y_it, y_rb, x1, x1 + 0.42, "H", fontsize=8)
-        # T1 and T3 callouts on the left
-        ax_ls.annotate(f"T1={T1_in:.1f}\"",
-                       xy=(x0, (y_rb + y_rt) / 2),
-                       xytext=(x0 - 0.55, (y_rb + y_rt) / 2),
-                       fontsize=6.5, color=_LABEL, fontweight="bold", ha="right", va="center",
-                       arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.5))
-        ax_ls.annotate(f"T3={T3_in:.1f}\"",
-                       xy=(x0, (y_ib + y_it) / 2),
-                       xytext=(x0 - 0.55, (y_ib + y_it) / 2),
-                       fontsize=6.5, color=_LABEL, fontweight="bold", ha="right", va="center",
-                       arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.5))
-        # Notch depth callout at right end (if right end has notch)
-        if notch_right:
-            _dim_h(ax_ls, x1 - nd, x1, y_rt + 0.18,
-                   f"{notch_depth:.0f}\"", gap=0.10, fontsize=6)
-        elif notch_left:
-            _dim_h(ax_ls, x0, x0 + nd, y_rt + 0.18,
-                   f"{notch_depth:.0f}\"", gap=0.10, fontsize=6)
-
-        # End labels
-        if notch_left:
-            ax_ls.text(x0, y_ib - 0.18, "INLET",
-                       ha="center", va="top", fontsize=6.5, color=_LABEL, fontweight="bold")
-        if notch_right:
-            ax_ls.text(x1, y_ib - 0.18, "OUTLET",
-                       ha="center", va="top", fontsize=6.5, color=_LABEL, fontweight="bold")
-
-        ax_ls.text((x0 + x1) / 2, y_rt + 0.60,
-                   "LONGITUDINAL SECTION  (BARREL END DETAIL)",
-                   ha="center", va="bottom", fontsize=8, color=_LABEL, fontweight="bold")
-
-        ax_ls.set_xlim(x0 - 1.1, x1 + 1.1)
-        ax_ls.set_ylim(y_ib - 0.75, y_rt + 0.85)
-
+    _axes_compass(ax, ox-1.5, oy-1.4)
+    _title(ax, "DOUBLE BOX CULVERT  (D81)")
     return _to_png(fig)
 
 
@@ -2461,6 +2347,7 @@ _DIAGRAM_FN: dict[str, callable] = {
     "Wing Wall":               _diag_wing_wall,
     "Spread Footing":          _diag_footing,
     "Box Culvert":             _diag_box_culvert,
+    "Double Box Culvert":      _diag_double_box_culvert,
     "Retaining Wall":          _diag_retaining_wall,
     "Caltrans Retaining Wall": _diag_caltrans_retaining_wall,
     "Sound Wall":              _diag_sound_wall,
