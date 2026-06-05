@@ -695,18 +695,28 @@ def rule_dbc_i_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     if cover_ft <= 10:
         count_per_barrel = _D81_I_COUNT.get(span_ft, math.floor((S_in - 4.0) / 4.0) + 1)
         qty = count_per_barrel * 2   # 2 barrels
-        note = "Roof i-bars (count table)  ×2 barrels"
-        log.result("DI1", f"qty={qty} (count table, cover≤10')")
+        roof_note = "Roof i-bars (count table)  ×2 barrels"
+        inv_note  = "Invert i-bars (count table)  ×2 barrels"
+        log.result("DI1/DI2", f"qty={qty} each (count table, cover≤10')")
     else:
         count_per_barrel = math.floor((S_in - 4.0) / 12.0) + 1
         qty = count_per_barrel * 2   # 2 barrels
-        note = "Roof i-bars @12\" max  ×2 barrels"
-        log.result("DI1", f"qty={qty} (@12\" formula, cover>10')")
+        roof_note = "Roof i-bars @12\" max  ×2 barrels"
+        inv_note  = "Invert i-bars @12\" max  ×2 barrels"
+        log.result("DI1/DI2", f"qty={qty} each (@12\" formula, cover>10')")
 
     return [
         BarRow(
             mark="DI1", size=i_size, qty=qty, length_in=bar_len,
             shape="Str", bend_type="",
-            notes=note, source_rule="rule_dbc_i_bars",
+            notes=roof_note, source_rule="rule_dbc_i_bars",
+        ),
+        # Invert i-bars mirror the roof — i-bars are slab distribution steel in
+        # both slabs (per D80). Flagged for Dane to confirm the D81 invert count.
+        BarRow(
+            mark="DI2", size=i_size, qty=qty, length_in=bar_len,
+            shape="Str", bend_type="",
+            notes=inv_note, source_rule="rule_dbc_i_bars",
+            review_flag=True,
         ),
     ]
