@@ -220,10 +220,10 @@ export default function App() {
 
   const summary = useMemo(() => {
     if (!result) return null
+    // Weight card removed per Dane's review (not needed in the results summary).
     return [
       { label: 'Mark Types', value: result.mark_count },
       { label: 'Total Bars', value: result.total_bars },
-      { label: 'Weight', value: `${result.total_weight_lb.toLocaleString()} lb` },
     ]
   }, [result])
 
