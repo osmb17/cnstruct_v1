@@ -181,16 +181,8 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
     { name: 'Loading', items: ['max_earth_cover_ft'] },
     { name: 'Openings', items: ['has_manhole', 'side_pipe_dia_in'] },
     { name: 'Quantity', items: ['num_structures'] },
-    { name: 'Custom Structural Parameters', items: ['use_custom_params'] },
-    {
-      name: '',
-      visibleWhen: (v) => String(v.use_custom_params).toLowerCase() === 'yes',
-      items: [
-        'custom_ts_in', 'custom_t_in', 'custom_bs_in',
-        'custom_a_s', 'custom_a_sp', 'custom_e_s', 'custom_e_sp',
-        'custom_b_s', 'custom_b_sp', 'custom_B_in',
-        'standee_qty', 'standee_s', 'spreader_qty', 'spreader_s',
-      ],
-    },
+    // Custom Structural Parameters intentionally omitted from the form — the
+    // standard-table picker covers customization. The engine still supports
+    // custom mode (use_custom_params defaults to "no"); it's just not exposed.
   ],
 }
