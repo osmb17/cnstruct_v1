@@ -164,7 +164,8 @@ class BarRow:
         return fmt_inches(self.leg_r_in) if self.leg_r_in is not None else ""
 
     def to_row(self) -> list[Any]:
-        """Flat list for writing to Excel / CSV."""
+        """Flat list for writing to Excel / CSV. Dimension columns match the
+        on-screen barlist: A, B, C, D, G, J, K, O."""
         return [
             self.mark,
             self.size,
@@ -175,6 +176,11 @@ class BarRow:
             self.leg_a_ft_in,
             self.leg_b_ft_in,
             self.leg_c_ft_in,
+            self.leg_d_ft_in,
+            self.leg_g_ft_in,
+            self.leg_j_ft_in,
+            self.leg_k_ft_in,
+            self.leg_o_ft_in,
             self.notes,
             self.ref,            # Feature F: shop drawing reference pin
             self.review_flag,

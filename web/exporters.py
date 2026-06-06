@@ -37,12 +37,16 @@ def make_xml(bars, template_name: str, job_info: dict | None = None) -> str:
         bar_el.set("length_in", f"{b.length_in:.2f}")
         bar_el.set("length", b.length_ft_in)
         bar_el.set("shape", b.shape)
-        if b.leg_a_in:
-            bar_el.set("leg_a_in", f"{b.leg_a_in:.2f}")
-        if b.leg_b_in:
-            bar_el.set("leg_b_in", f"{b.leg_b_in:.2f}")
-        if b.leg_c_in:
-            bar_el.set("leg_c_in", f"{b.leg_c_in:.2f}")
+        if b.bend_type:
+            bar_el.set("bend_type", b.bend_type)
+        # Bend-chart dimensions (match the on-screen barlist: A B C D G J K O)
+        for attr, val in (
+            ("leg_a_in", b.leg_a_in), ("leg_b_in", b.leg_b_in), ("leg_c_in", b.leg_c_in),
+            ("leg_d_in", b.leg_d_in), ("leg_g_in", b.leg_g_in), ("leg_j_in", b.leg_j_in),
+            ("leg_k_in", b.leg_k_in), ("leg_o_in", b.leg_o_in),
+        ):
+            if val:
+                bar_el.set(attr, f"{val:.2f}")
         if b.notes:
             bar_el.set("notes", b.notes)
     return parseString(tostring(root, encoding="unicode")).toprettyxml(indent="  ")
@@ -87,8 +91,8 @@ def make_xlsx(bars, template_name: str, job_info: dict | None = None) -> bytes:
         vc.font = Font(size=10)
 
     COLS = ["Mark", "Size", "Qty", "Length", "Shape", "Bend #",
-            "A", "B", "C", "D", "E", "F", "G", "O", "R", "Notes"]
-    COL_WIDTHS = [8, 7, 6, 10, 8, 8, 7, 7, 7, 7, 7, 7, 7, 7, 7, 35]
+            "A", "B", "C", "D", "G", "J", "K", "O", "Notes"]
+    COL_WIDTHS = [8, 7, 6, 10, 8, 8, 7, 7, 7, 7, 7, 7, 7, 7, 35]
 
     col_font = Font(bold=True, color=WHITE, size=10)
     col_fill = PatternFill("solid", fgColor=BLUE)
@@ -113,8 +117,8 @@ def make_xlsx(bars, template_name: str, job_info: dict | None = None) -> bytes:
         row_data = [
             b.mark, b.size, b.qty, b.length_ft_in, b.shape or "", bend_num(b),
             _opt_in(b.leg_a_in), _opt_in(b.leg_b_in), _opt_in(b.leg_c_in),
-            _opt_in(b.leg_d_in), _opt_in(b.leg_e_in), _opt_in(b.leg_f_in),
-            _opt_in(b.leg_g_in), _opt_in(b.leg_o_in), _opt_in(b.leg_r_in),
+            _opt_in(b.leg_d_in), _opt_in(b.leg_g_in), _opt_in(b.leg_j_in),
+            _opt_in(b.leg_k_in), _opt_in(b.leg_o_in),
             b.notes or "",
         ]
         for ci, val in enumerate(row_data, start=1):
