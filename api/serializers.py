@@ -123,6 +123,7 @@ def bar_row_to_dict(b: BarRow) -> dict[str, Any]:
             "g": {"in": b.leg_g_in, "fmt": b.leg_g_ft_in},
             "o": {"in": b.leg_o_in, "fmt": b.leg_o_ft_in},
             "k": {"in": b.leg_k_in, "fmt": b.leg_k_ft_in},
+            "j": {"in": b.leg_j_in, "fmt": b.leg_j_ft_in},
             "r": {"in": b.leg_r_in, "fmt": b.leg_r_ft_in},
         },
         "notes": b.notes,

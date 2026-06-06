@@ -37,7 +37,7 @@ export interface Bar {
   bend_type: string
   shape_uri: string
   bend_num: string
-  legs: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'o' | 'k' | 'r', LegValue>
+  legs: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'o' | 'k' | 'j' | 'r', LegValue>
   notes: string
   ref: string
   review_flag: string

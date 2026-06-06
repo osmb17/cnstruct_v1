@@ -2049,23 +2049,25 @@ class TestBoxCulvertGoldRCB8x6x20:
         a2 = next(b for b in bars if b.mark == "A2")
         assert a2.qty == 50
 
-    def test_a1_b_flat(self, p, log):
-        """A1 B leg (flat span) = S + 2×T2 − 6 = 96 + 17 − 6 = 107\" = 8'-11\"."""
+    def test_a1_b_dim(self, p, log):
+        """A1 B (length, col B / leg_b) = S + 2×T2 − 6 = 107\" = 8'-11\"."""
         bars = rule_bc_a_bars(p, log)
         a1 = next(b for b in bars if b.mark == "A1")
-        assert a1.leg_c_in == pytest.approx(107.0)
+        assert a1.leg_b_in == pytest.approx(107.0)
 
-    def test_a1_j_hook(self, p, log):
-        """A1 invert hook tail J = 6\" (Dane; was 4\")."""
+    def test_a1_hook_and_j(self, p, log):
+        """A1: col A = CRSI hook (#6=8\"), col J = tail 6\" (Dane)."""
         bars = rule_bc_a_bars(p, log)
         a1 = next(b for b in bars if b.mark == "A1")
-        assert a1.leg_a_in == pytest.approx(6.0)
+        assert a1.leg_a_in == pytest.approx(8.0)   # A = hook
+        assert a1.leg_j_in == pytest.approx(6.0)   # J = tail
 
-    def test_a2_j_hook(self, p, log):
-        """A2 roof hook tail J = 6\" (Dane; was 5\")."""
+    def test_a2_hook_and_j(self, p, log):
+        """A2: col A = CRSI hook (#6=8\"), col J = tail 6\" (Dane)."""
         bars = rule_bc_a_bars(p, log)
         a2 = next(b for b in bars if b.mark == "A2")
-        assert a2.leg_a_in == pytest.approx(6.0)
+        assert a2.leg_a_in == pytest.approx(8.0)
+        assert a2.leg_j_in == pytest.approx(6.0)
 
     # -----------------------------------------------------------------------
     # B bars
@@ -2079,15 +2081,21 @@ class TestBoxCulvertGoldRCB8x6x20:
         bars = rule_bc_b_bars(p, log)
         assert bars[0].qty == 110
 
-    def test_b1_long_leg(self, p, log):
-        """B1 long leg = H + 12 = 72 + 12 = 84\" = 7'-0\"."""
+    def test_b1_is_ubar(self, p, log):
+        """B1 is a Type-2 U-bar (Dane)."""
         bars = rule_bc_b_bars(p, log)
-        assert bars[0].leg_a_in == pytest.approx(84.0)
+        assert bars[0].shape == "U"
 
-    def test_b1_short_leg(self, p, log):
-        """B1 short leg = table B = 43\" = 3'-7\"."""
+    def test_b1_gut(self, p, log):
+        """B1 gut (col B) = T1+H+T3−6 = 9.5+72+8.5−6 = 84\" (= E-bar length)."""
         bars = rule_bc_b_bars(p, log)
-        assert bars[0].leg_b_in == pytest.approx(43.0)
+        assert bars[0].leg_b_in == pytest.approx(84.0)
+
+    def test_b1_legs(self, p, log):
+        """B1 legs A=G (cols A & G) = D80 table B = 43\" = 3'-7\"."""
+        bars = rule_bc_b_bars(p, log)
+        assert bars[0].leg_a_in == pytest.approx(43.0)
+        assert bars[0].leg_g_in == pytest.approx(43.0)
 
     # -----------------------------------------------------------------------
     # E bars

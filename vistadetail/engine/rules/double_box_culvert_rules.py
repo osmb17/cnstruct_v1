@@ -527,21 +527,20 @@ def rule_dbc_a_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     note_roof = f"A-bars roof @{a_sp}\" oc  ×2 barrels"
     log.result("DA2", f"qty={qty_total}  len={len_roof:.1f}\"")
 
-    # Per Dane: Type-1 bend; double-box a-bars hook at BOTH ends → G (second
-    # hook) = same CRSI A. B dim / cut length pending Dane's barlist formula.
-    b_review = "Type-1; B dim & cut length pending Dane barlist (ex: B=12'-1\")"
+    # Per Dane: Type-1 bend, columns A=hook, B=length, J=tail, and G=2nd hook
+    # (double-box a-bars hook at BOTH ends). A = G = CRSI 180° hook.
     return [
         BarRow(
             mark="DA1", size=a_size, qty=qty_total, length_in=len_inv,
             shape="C", bend_type="1",
-            leg_a_in=_J_INV, leg_b_in=a_hook, leg_c_in=B_flat, leg_g_in=a_hook,
-            notes=note_inv, review_flag=b_review, source_rule="rule_dbc_a_bars",
+            leg_a_in=a_hook, leg_b_in=B_flat, leg_j_in=_J_INV, leg_g_in=a_hook,
+            notes=note_inv, source_rule="rule_dbc_a_bars",
         ),
         BarRow(
             mark="DA2", size=a_size, qty=qty_total, length_in=len_roof,
             shape="C", bend_type="1",
-            leg_a_in=_J_ROOF, leg_b_in=a_hook, leg_c_in=B_flat, leg_g_in=a_hook,
-            notes=note_roof, review_flag=b_review, source_rule="rule_dbc_a_bars",
+            leg_a_in=a_hook, leg_b_in=B_flat, leg_j_in=_J_ROOF, leg_g_in=a_hook,
+            notes=note_roof, source_rule="rule_dbc_a_bars",
         ),
     ]
 

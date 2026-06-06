@@ -349,25 +349,22 @@ def rule_bc_a_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     logger.result("A1", f"{a_size} x {qty} @ {fmt_inches(len_inv)}", source="BoxCulvertRules")
     logger.result("A2", f"{a_size} x {qty} @ {fmt_inches(len_roof)}", source="BoxCulvertRules")
 
-    # Per Dane: a-bars are Type-1 bends (A hook + B + J tail). The B leg below is
-    # the current C-bar flat (S+2T2-6); Dane's example B = 12'-1" doesn't match
-    # that, so the B dimension / cut length are PENDING his barlist formula.
-    b_review = "B dim & cut length pending Dane barlist (ex: span8 B=12'-1\")"
+    # Per Dane: a-bars are Type-1 bends with bend-chart columns
+    #   A = hook (CRSI 180° A/G),  B = length (S+2T2-6),  J = hook tail.
+    # Single box = 1 hook; the double-box rule adds G (2nd hook).
     return [
         BarRow(
             mark="A1", size=a_size, qty=qty, length_in=len_inv,
             shape="C", bend_type="1",
-            leg_a_in=_J_INV, leg_b_in=a_hook, leg_c_in=B_flat,
+            leg_a_in=a_hook, leg_b_in=B_flat, leg_j_in=_J_INV,
             notes=f"Invert a-bars @{a_sp}\" oc",
-            review_flag=b_review,
             source_rule="rule_bc_a_bars",
         ),
         BarRow(
             mark="A2", size=a_size, qty=qty, length_in=len_roof,
             shape="C", bend_type="1",
-            leg_a_in=_J_ROOF, leg_b_in=a_hook, leg_c_in=B_flat,
+            leg_a_in=a_hook, leg_b_in=B_flat, leg_j_in=_J_ROOF,
             notes=f"Roof a-bars @{a_sp}\" oc",
-            review_flag=b_review,
             source_rule="rule_bc_a_bars",
         ),
     ]
@@ -375,13 +372,14 @@ def rule_bc_a_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
 
 def rule_bc_b_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     """
-    B1 — Transverse b-bars (L-shaped, both side walls).
+    B1 — Vertical b-bars (Type-2 U-bar, both side walls).
 
-    Per D80 typical section the b-bar is an L-bar with:
-      long_leg  = H + 12\"   (wall height plus 1'-0\" into slab)
-      short_leg = table B    (horizontal arm; read directly from D80 table)
-
-    Stock = long_leg + short_leg − bend_reduce(\"shape_1\", size)
+    Per Dane Rios: the b-bar is a U-bar, not an L-bar.
+      gut (body) = T1 + H + T3 − 6   (full vertical, = the E-bar length)
+      legs A = G  = D80 table "B"     (horizontal arms into the slabs)
+      stock = gut + 2*legs − bend_reduce("shape_2", size)
+    (Confirmed span10/H9/cover20: gut = 15+108+16−6 = 133\" = 11'-1\",
+     legs = 59\" = 4'-11\".)
 
     qty = 2 * (floor(L / b_sp) + 2)   (2 walls, 1\" cover each end)
     """
@@ -392,30 +390,28 @@ def rule_bc_b_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     b_size = row["b_s"]
     b_sp   = row["b_sp"]
     B_dim  = row["B"]
+    T1     = row["T1"]
+    T3     = row["T3"]
 
-    long_leg  = H_in + 12.0
-    short_leg = float(B_dim)
-    deduct    = bend_reduce("shape_1", b_size)
-    bar_len   = long_leg + short_leg - deduct
+    gut       = T1 + H_in + T3 - 6.0     # = E-bar vertical length
+    leg       = float(B_dim)             # D80 "B" — both legs (A and G)
+    deduct    = bend_reduce("shape_2", b_size)
+    bar_len   = gut + 2 * leg - deduct
     qty       = 2 * (math.floor(L_in / b_sp) + 2)
 
     logger.step(
-        f"B1 ({b_size}@{b_sp}\"): long=H+12={H_in:.0f}+12={long_leg:.0f}\"  "
-        f"short=B={short_leg:.0f}\"  deduct(shape_1)={deduct}\"  "
+        f"B1 U-bar ({b_size}@{b_sp}\"): gut=T1+H+T3-6={T1:.0f}+{H_in:.0f}+{T3:.0f}-6={gut:.0f}\"  "
+        f"legs A=G=B={leg:.0f}\"  deduct(shape_2)={deduct}\"  "
         f"stock={bar_len:.1f}\"  qty=2*(floor({L_in}/{b_sp})+2)={qty}",
         source="BoxCulvertRules",
     )
     logger.result("B1", f"{b_size} x {qty} @ {fmt_inches(bar_len)}", source="BoxCulvertRules")
 
-    # Per Dane: the vertical b-bar should be a Type-2 U-bar (gut + two legs),
-    # not the current L-bar — example span8: gut=11'-1", legs A=G=4'-11". The
-    # U-bar geometry/formula is PENDING his barlist; left as L-bar + flagged.
     return [BarRow(
         mark="B1", size=b_size, qty=qty, length_in=bar_len,
-        shape="L",
-        leg_a_in=long_leg, leg_b_in=short_leg,
+        shape="U", bend_type="2",
+        leg_a_in=leg, leg_b_in=gut, leg_g_in=leg,
         notes=f"Wall b-bars @{b_sp}\" oc",
-        review_flag="Reclassify to Type-2 U-bar (gut/legs) — pending Dane barlist (ex: gut=11'-1\", legs=4'-11\")",
         source_rule="rule_bc_b_bars",
     )]
 
