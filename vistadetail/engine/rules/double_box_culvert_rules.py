@@ -406,7 +406,6 @@ _D81_I_COUNT: dict[int, int] = {
 # J = 6" per Dane (was 4"/5"); double-box a-bars get a hook at BOTH ends (A + G).
 _J_INV  = 6.0   # invert a-bar hook tail J (in) — Dane
 _J_ROOF = 6.0   # roof   a-bar hook tail J (in) — Dane
-_A_LEG  = 6.0   # legacy fixed A leg — superseded by crsi_hook_ag()
 
 
 # ---------------------------------------------------------------------------

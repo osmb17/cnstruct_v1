@@ -393,19 +393,26 @@ def standard_table(name: str) -> dict[str, Any]:
 
 @app.get("/api/mascot")
 def mascot() -> dict[str, Any]:
-    """Return a user-supplied mascot image (static/mascot/ray.*) as a data URI,
-    or {image: null} so the frontend falls back to the built-in drawing."""
+    """Return a user-supplied mascot image from static/mascot/ as a data URI, or
+    {image: null} so the frontend falls back to the built-in drawing. Any image
+    file works (prefers one named 'ray.*', else the first image found) — so a
+    dropped-in file is picked up regardless of its name."""
     import base64 as _b64
     from pathlib import Path as _Path
     mdir = _Path(__file__).parent.parent / "static" / "mascot"
     types = {".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
              ".jpeg": "image/jpeg", ".webp": "image/webp"}
-    for ext, mime in types.items():
-        f = mdir / f"ray{ext}"
-        if f.exists():
-            uri = f"data:{mime};base64," + _b64.b64encode(f.read_bytes()).decode()
-            return {"image": uri}
-    return {"image": None}
+    if not mdir.is_dir():
+        return {"image": None}
+    images = sorted(p for p in mdir.iterdir()
+                    if p.is_file() and p.suffix.lower() in types)
+    if not images:
+        return {"image": None}
+    # Prefer a file named ray.* if present, otherwise the first image.
+    chosen = next((p for p in images if p.stem.lower() == "ray"), images[0])
+    mime = types[chosen.suffix.lower()]
+    uri = f"data:{mime};base64," + _b64.b64encode(chosen.read_bytes()).decode()
+    return {"image": uri}
 
 
 @app.get("/api/assistant/status")

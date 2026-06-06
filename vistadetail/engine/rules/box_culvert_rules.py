@@ -294,7 +294,6 @@ def _bc_lookup(span_ft: int, height_ft: int, cover_ft: int,
 # confirm whether invert/roof differ once the barlist is available).
 _J_INV  = 6.0   # invert a-bar hook tail J (in) — Dane
 _J_ROOF = 6.0   # roof   a-bar hook tail J (in) — Dane
-_A_LEG  = 6.0   # legacy fixed A leg — superseded by crsi_hook_ag() (kept for ref)
 
 
 def rule_bc_a_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
