@@ -32,6 +32,12 @@ class BoxCulvertTemplate(BaseTemplate):
                 hint="Inside vertical height dimension",
             ),
             InputField(
+                "barrel_length_ft", float, label="Length (ft)",
+                min=4.0, max=200.0, default=20.0,
+                group="Geometry",
+                hint="Barrel length along the culvert axis — drives longitudinal bar quantities",
+            ),
+            InputField(
                 "max_earth_cover_ft", int, label="Max Earth Cover (ft)",
                 choices=["10", "20"],
                 default="10",
