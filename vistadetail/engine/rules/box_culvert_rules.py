@@ -289,10 +289,12 @@ def _bc_lookup(span_ft: int, height_ft: int, cover_ft: int,
 # Rule functions
 # ---------------------------------------------------------------------------
 
-# D80 a-bar hook dimensions (from D80 plan bar descriptions)
-_J_INV  = 4.0   # invert a-bar hook tail (in)
-_J_ROOF = 5.0   # roof a-bar hook tail (in)
-_A_LEG  = 6.0   # a-bar short vertical leg (in)
+# D80 a-bar hook dimensions.
+# J hook tail = 6" per Dane Rios (was 4" invert / 5" roof from the plan schedule;
+# confirm whether invert/roof differ once the barlist is available).
+_J_INV  = 6.0   # invert a-bar hook tail J (in) — Dane
+_J_ROOF = 6.0   # roof   a-bar hook tail J (in) — Dane
+_A_LEG  = 6.0   # legacy fixed A leg — superseded by crsi_hook_ag() (kept for ref)
 
 
 def rule_bc_a_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
@@ -347,19 +349,25 @@ def rule_bc_a_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     logger.result("A1", f"{a_size} x {qty} @ {fmt_inches(len_inv)}", source="BoxCulvertRules")
     logger.result("A2", f"{a_size} x {qty} @ {fmt_inches(len_roof)}", source="BoxCulvertRules")
 
+    # Per Dane: a-bars are Type-1 bends (A hook + B + J tail). The B leg below is
+    # the current C-bar flat (S+2T2-6); Dane's example B = 12'-1" doesn't match
+    # that, so the B dimension / cut length are PENDING his barlist formula.
+    b_review = "B dim & cut length pending Dane barlist (ex: span8 B=12'-1\")"
     return [
         BarRow(
             mark="A1", size=a_size, qty=qty, length_in=len_inv,
-            shape="C",
+            shape="C", bend_type="1",
             leg_a_in=_J_INV, leg_b_in=a_hook, leg_c_in=B_flat,
             notes=f"Invert a-bars @{a_sp}\" oc",
+            review_flag=b_review,
             source_rule="rule_bc_a_bars",
         ),
         BarRow(
             mark="A2", size=a_size, qty=qty, length_in=len_roof,
-            shape="C",
+            shape="C", bend_type="1",
             leg_a_in=_J_ROOF, leg_b_in=a_hook, leg_c_in=B_flat,
             notes=f"Roof a-bars @{a_sp}\" oc",
+            review_flag=b_review,
             source_rule="rule_bc_a_bars",
         ),
     ]
@@ -399,11 +407,15 @@ def rule_bc_b_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     )
     logger.result("B1", f"{b_size} x {qty} @ {fmt_inches(bar_len)}", source="BoxCulvertRules")
 
+    # Per Dane: the vertical b-bar should be a Type-2 U-bar (gut + two legs),
+    # not the current L-bar — example span8: gut=11'-1", legs A=G=4'-11". The
+    # U-bar geometry/formula is PENDING his barlist; left as L-bar + flagged.
     return [BarRow(
         mark="B1", size=b_size, qty=qty, length_in=bar_len,
         shape="L",
         leg_a_in=long_leg, leg_b_in=short_leg,
         notes=f"Wall b-bars @{b_sp}\" oc",
+        review_flag="Reclassify to Type-2 U-bar (gut/legs) — pending Dane barlist (ex: gut=11'-1\", legs=4'-11\")",
         source_rule="rule_bc_b_bars",
     )]
 
@@ -633,44 +645,39 @@ def rule_bc_roof_long_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
 
 def rule_bc_well_spreaders(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     """
-    WS1 — Wall spreader bars (#4, straight form-tie bars across interior width).
+    WS1 — Wall spreader U-bars (#4).
 
-    Spreader bars span the interior clear width and key into each wall with
-    bent legs.  Per gold barlist (8'×6'×20' RCB):
-      qty     = floor(L / 7) + 2 = 36   (@ ≈7\" OC along barrel axis)
-      legs    = 6\" each side (right and left)
-      top tab = 4\" (short hook at top of each leg)
-      body    = S_in = interior clear span (96\" for span=8')
-
-    Gold confirmed (8'×6'×20'): 36 #4 with 0'-6\" right/left and 0'-4\" on top.
-    The 7\" OC spacing derived from gold: 240\"/(36−2) ≈ 7\". Verify for other
-    barrel lengths if possible.
+    Per Dane Rios: Type-2 bend (U-bar) with 6\" tails and an 8\" gut (body),
+    placed @≈7\" OC along the barrel axis.
+      qty  = floor(L / 7) + 2
+      gut  = 8\" (body)   tails = 6\" (each leg)
+      stock = gut + 2*tail − bend_reduce(shape_2)
+    NOTE: gut=8\" / tails=6\" are Dane's stated values; confirm whether gut is
+    fixed or tied to wall thickness once the barlist is available.
     """
-    S_in = int(p.span_ft) * 12
     L_in = getattr(p, "barrel_length_ft", 20.0) * 12
 
-    qty    = math.floor(L_in / 7.0) + 2
-    leg    = 6.0   # side leg into wall
-    top    = 4.0   # short top tab
+    qty  = math.floor(L_in / 7.0) + 2
+    gut  = 8.0    # body / gut (Dane)
+    tail = 6.0    # tails / legs (Dane)
 
-    # Shape: [4"top]→bend→[6"leg]→bend→[S"body]→bend→[6"leg]→bend→[4"top] = 4 bends
-    deduct  = bend_reduce("shape_4", "#4")
-    bar_len = S_in + 2 * leg + 2 * top - deduct
+    deduct  = bend_reduce("shape_2", "#4")   # 2-bend U-bar
+    bar_len = gut + 2 * tail - deduct
 
     logger.step(
-        f"WS1 (#4 spreader): qty=floor({L_in:.0f}/7)+2={qty}  "
-        f"body={S_in}\"  legs=2×{leg}\"  top=2×{top}\"  "
-        f"deduct(shape_4,#4)={deduct}\"  stock={bar_len:.1f}\"",
+        f"WS1 (#4 U-bar spreader): qty=floor({L_in:.0f}/7)+2={qty}  "
+        f"gut={gut}\"  tails=2×{tail}\"  deduct(shape_2,#4)={deduct}\"  "
+        f"stock={bar_len:.1f}\"",
         source="BoxCulvertRules",
     )
     logger.result("WS1", f"#4 x {qty} @ {fmt_inches(bar_len)}", source="BoxCulvertRules")
 
     return [BarRow(
         mark="WS1", size="#4", qty=qty, length_in=bar_len,
-        shape="C",
-        leg_a_in=top, leg_b_in=leg, leg_c_in=float(S_in),
-        notes="Wall spreader bars @≈7\" oc",
-        review_flag="WS1 spacing (~7\" OC) derived from gold for L=20' only — verify for other lengths",
+        shape="U", bend_type="2",
+        leg_a_in=tail, leg_b_in=gut, leg_g_in=tail,
+        notes="Wall spreader U-bars @≈7\" oc  (6\" tails, 8\" gut)",
+        review_flag="WS1 spacing (~7\" OC) for L=20' — verify other lengths",
         source_rule="rule_bc_well_spreaders",
     )]
 

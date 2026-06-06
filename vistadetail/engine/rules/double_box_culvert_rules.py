@@ -402,10 +402,11 @@ _D81_I_COUNT: dict[int, int] = {
     4: 5, 5: 6, 6: 8, 7: 10, 8: 13, 10: 14, 12: 16, 14: 19,
 }
 
-# a-bar haunch legs (same convention as D80)
-_J_INV  = 4.0   # haunch depth at invert (in)
-_J_ROOF = 5.0   # haunch depth at roof (in)
-_A_LEG  = 6.0   # leg past haunch (in)
+# a-bar hook dimensions (same convention as D80).
+# J = 6" per Dane (was 4"/5"); double-box a-bars get a hook at BOTH ends (A + G).
+_J_INV  = 6.0   # invert a-bar hook tail J (in) — Dane
+_J_ROOF = 6.0   # roof   a-bar hook tail J (in) — Dane
+_A_LEG  = 6.0   # legacy fixed A leg — superseded by crsi_hook_ag()
 
 
 # ---------------------------------------------------------------------------
@@ -526,18 +527,21 @@ def rule_dbc_a_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     note_roof = f"A-bars roof @{a_sp}\" oc  ×2 barrels"
     log.result("DA2", f"qty={qty_total}  len={len_roof:.1f}\"")
 
+    # Per Dane: Type-1 bend; double-box a-bars hook at BOTH ends → G (second
+    # hook) = same CRSI A. B dim / cut length pending Dane's barlist formula.
+    b_review = "Type-1; B dim & cut length pending Dane barlist (ex: B=12'-1\")"
     return [
         BarRow(
             mark="DA1", size=a_size, qty=qty_total, length_in=len_inv,
-            shape="C", bend_type="11",
-            leg_a_in=_J_INV, leg_b_in=a_hook, leg_c_in=B_flat,
-            notes=note_inv, source_rule="rule_dbc_a_bars",
+            shape="C", bend_type="1",
+            leg_a_in=_J_INV, leg_b_in=a_hook, leg_c_in=B_flat, leg_g_in=a_hook,
+            notes=note_inv, review_flag=b_review, source_rule="rule_dbc_a_bars",
         ),
         BarRow(
             mark="DA2", size=a_size, qty=qty_total, length_in=len_roof,
-            shape="C", bend_type="11",
-            leg_a_in=_J_ROOF, leg_b_in=a_hook, leg_c_in=B_flat,
-            notes=note_roof, source_rule="rule_dbc_a_bars",
+            shape="C", bend_type="1",
+            leg_a_in=_J_ROOF, leg_b_in=a_hook, leg_c_in=B_flat, leg_g_in=a_hook,
+            notes=note_roof, review_flag=b_review, source_rule="rule_dbc_a_bars",
         ),
     ]
 

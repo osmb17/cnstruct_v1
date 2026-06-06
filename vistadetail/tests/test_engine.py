@@ -2056,16 +2056,16 @@ class TestBoxCulvertGoldRCB8x6x20:
         assert a1.leg_c_in == pytest.approx(107.0)
 
     def test_a1_j_hook(self, p, log):
-        """A1 invert hook tail J = 4\"."""
+        """A1 invert hook tail J = 6\" (Dane; was 4\")."""
         bars = rule_bc_a_bars(p, log)
         a1 = next(b for b in bars if b.mark == "A1")
-        assert a1.leg_a_in == pytest.approx(4.0)
+        assert a1.leg_a_in == pytest.approx(6.0)
 
     def test_a2_j_hook(self, p, log):
-        """A2 roof hook tail J = 5\"."""
+        """A2 roof hook tail J = 6\" (Dane; was 5\")."""
         bars = rule_bc_a_bars(p, log)
         a2 = next(b for b in bars if b.mark == "A2")
-        assert a2.leg_a_in == pytest.approx(5.0)
+        assert a2.leg_a_in == pytest.approx(6.0)
 
     # -----------------------------------------------------------------------
     # B bars
@@ -2174,15 +2174,17 @@ class TestBoxCulvertGoldRCB8x6x20:
         bars = rule_bc_well_spreaders(p, log)
         assert bars[0].qty == 36
 
-    def test_ws1_leg(self, p, log):
-        """WS1 side leg = 6\" (0'-6\" right and left)."""
+    def test_ws1_tails(self, p, log):
+        """WS1 U-bar tails = 6\" each (Dane; leg_a/leg_g)."""
         bars = rule_bc_well_spreaders(p, log)
-        assert bars[0].leg_b_in == pytest.approx(6.0)
+        assert bars[0].leg_a_in == pytest.approx(6.0)
+        assert bars[0].leg_g_in == pytest.approx(6.0)
 
-    def test_ws1_top(self, p, log):
-        """WS1 top tab = 4\" (0'-4\" on top)."""
+    def test_ws1_gut(self, p, log):
+        """WS1 U-bar gut (body) = 8\" (Dane; type-2 U-bar)."""
         bars = rule_bc_well_spreaders(p, log)
-        assert bars[0].leg_a_in == pytest.approx(4.0)
+        assert bars[0].shape == "U"
+        assert bars[0].leg_b_in == pytest.approx(8.0)
 
 
 # ===========================================================================
