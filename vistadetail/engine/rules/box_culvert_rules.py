@@ -321,7 +321,8 @@ def rule_bc_a_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     T2     = row["T2"]
 
     B_flat  = S_in + 2 * T2 - 6
-    deduct  = bend_reduce("shape_2", a_size)
+    # Single box a-bar = ONE hook (per Dane); deduction for a single bend.
+    deduct  = bend_reduce("shape_1", a_size)
 
     # A-bars do not extend into the notch zone at each notched end
     n_notch, notch_d = _notch_info(p)
@@ -330,20 +331,21 @@ def rule_bc_a_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
 
     # A leg = CRSI 180° end-hook A/G by bar size (per Dane). Supersedes the old
     # fixed 6" (which was the ACI 4db extension); e.g. #6 hook A = 8".
+    # Single box: one hook, so cut length = (J + A) + B − deduct.
     a_hook = crsi_hook_ag(a_size, 180)
-    len_inv  = 2 * (_J_INV  + a_hook) + B_flat - deduct
-    len_roof = 2 * (_J_ROOF + a_hook) + B_flat - deduct
+    len_inv  = (_J_INV  + a_hook) + B_flat - deduct
+    len_roof = (_J_ROOF + a_hook) + B_flat - deduct
 
     notch_note = (f"  eff_L={L_in}-{n_notch}×{notch_d}={eff_L:.1f}\"" if n_notch else "")
     logger.step(
         f"A-bars ({a_size}@{a_sp}\"): B_flat=S+2T2-6={S_in}+{2*T2:.1f}-6={B_flat:.1f}\"  "
-        f"deduct(shape_2)={deduct}\"  qty=floor({eff_L:.1f}/{a_sp})+2={qty}{notch_note}",
+        f"deduct(shape_1)={deduct}\"  qty=floor({eff_L:.1f}/{a_sp})+2={qty}{notch_note}",
         source="BoxCulvertRules",
     )
     logger.step(
-        f"A1 invert: 2*(J={_J_INV}+A={a_hook})+{B_flat:.1f}-{deduct}={len_inv:.1f}\"  "
-        f"A2 roof:   2*(J={_J_ROOF}+A={a_hook})+{B_flat:.1f}-{deduct}={len_roof:.1f}\"  "
-        f"(A=CRSI 180° hook {a_size})",
+        f"A1 invert: (J={_J_INV}+A={a_hook})+{B_flat:.1f}-{deduct}={len_inv:.1f}\"  "
+        f"A2 roof:   (J={_J_ROOF}+A={a_hook})+{B_flat:.1f}-{deduct}={len_roof:.1f}\"  "
+        f"(1 hook; A=CRSI 180° hook {a_size})",
         source="BoxCulvertRules",
     )
     logger.result("A1", f"{a_size} x {qty} @ {fmt_inches(len_inv)}", source="BoxCulvertRules")
