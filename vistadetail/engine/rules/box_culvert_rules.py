@@ -501,7 +501,7 @@ def rule_bc_h_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     )
     logger.result("H1", f"#4 x {qty} @ {fmt_inches(bar_len)}", source="BoxCulvertRules")
 
-    notes = "h-bars #4 @12\" vert  4 faces"
+    notes = "Longitudinal bars #4 @12\"  4 faces"
     if n_notch:
         notes += "  (2'-0\" D84 ext.)"
 
@@ -547,7 +547,7 @@ def rule_bc_f_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="F1", size="#4", qty=qty, length_in=bar_len,
         shape="Str",
-        notes="Roof f-bars #4 @12\" oc",
+        notes="Roof horizontal bars #4 @12\" oc",
         source_rule="rule_bc_f_bars",
     )]
 

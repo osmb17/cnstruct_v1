@@ -69,7 +69,7 @@ def _load_png_uri(shape: str) -> str | None:
 # Fallback when a BarRow has no explicit bend_type set.
 # Based on SCS Typical Bar Bends chart / Caltrans bend type numbers.
 _SHAPE_BEND_DEFAULT: dict[str, str] = {
-    "Str":    "1",    # Type 1   — straight bar (standard hooks)
+    "Str":    "",     # straight bar — no bend type (per Dane: leave blank)
     "L":      "8",    # Type 8   — L-bar, 90° hook one end
     "Hook":   "8",    # Type 8   — same as L-bar
     "U":      "2",    # Type 2   — U-bar / stirrup

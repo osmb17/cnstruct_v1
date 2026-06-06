@@ -504,27 +504,27 @@ def rule_dbc_a_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     a_size = row["a_size"]
     a_sp   = row["a_sp"]
 
-    # Flat portion of C-bar (same per-barrel formula as D80)
-    B_flat  = S_in + 2.0 * T2 - 6.0
-    deduct  = bend_reduce("shape_2", a_size)  # 2-bend C-bar
+    # Per Dane: the a-bar spans the WHOLE unit (both barrels), Type-1 with a hook
+    # on BOTH ends. B (length) = span + span + 3×wall − 6 (3 walls: 2 outer + 1
+    # center). One bar per spacing position across the unit (no ×2).
+    B_flat  = 2.0 * S_in + 3.0 * T2 - 6.0
+    deduct  = bend_reduce("shape_2", a_size)  # 2 hooks
 
-    qty_per_barrel = math.floor(L_in / a_sp) + 2
-    qty_total      = 2 * qty_per_barrel  # 2 barrels
+    qty_total = math.floor(L_in / a_sp) + 2
 
-    # A leg = CRSI 180° end-hook A/G by bar size (per Dane) — same J-hook detail
-    # as the single box; supersedes the old fixed 6".
+    # A = G hook leg = CRSI 180° end-hook A/G by bar size (per Dane).
     a_hook = crsi_hook_ag(a_size, 180)
 
-    # DA1 — invert C-bars
+    # DA1 — invert bars (full unit width, hooks both ends)
     inv_leg = _J_INV + a_hook
     len_inv = 2.0 * inv_leg + B_flat - deduct
-    note_inv = f"A-bars invert @{a_sp}\" oc  ×2 barrels"
+    note_inv = f"A-bars invert (full unit) @{a_sp}\" oc"
     log.result("DA1", f"qty={qty_total}  len={len_inv:.1f}\"")
 
-    # DA2 — roof C-bars
+    # DA2 — roof bars (full unit width, hooks both ends)
     roof_leg = _J_ROOF + a_hook
     len_roof = 2.0 * roof_leg + B_flat - deduct
-    note_roof = f"A-bars roof @{a_sp}\" oc  ×2 barrels"
+    note_roof = f"A-bars roof (full unit) @{a_sp}\" oc"
     log.result("DA2", f"qty={qty_total}  len={len_roof:.1f}\"")
 
     # Per Dane: Type-1 bend, columns A=hook, B=length, J=tail, and G=2nd hook
@@ -556,37 +556,42 @@ def rule_dbc_b_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     b_size = row["b_size"]
     b_sp   = row["b_sp"]
-    B_in   = row["B_in"]   # outer-wall horizontal leg
-    Bm_in  = row["Bm_in"]  # center-wall horizontal leg
+    B_in   = row["B_in"]   # outer-wall horizontal leg / tail
+    Bm_in  = row["Bm_in"]  # center-wall horizontal leg / tail
+    T1     = row["T1"]
+    T3     = row["T3"]
 
-    long_leg   = H_in + 12.0          # vertical leg (H + 12" lap)
-    deduct     = bend_reduce("shape_1", b_size)  # 1-bend L-bar
+    # Per Dane: b-bars are Type-2 U-bars with tails on both ends.
+    #   gut (vertical, col B) = T1 + H + T3 − 6   (= the E-bar vertical length)
+    #   tails A = G = chart B (outer) / Bm (center wall)
+    gut        = T1 + H_in + T3 - 6.0
+    deduct     = bend_reduce("shape_2", b_size)  # 2-bend U-bar
 
     qty_per_wall = math.floor(L_in / b_sp) + 2
 
     # DB1 — outer walls (2 outer walls, one per side)
     qty_db1  = 2 * qty_per_wall
-    len_db1  = long_leg + B_in - deduct
+    len_db1  = gut + 2 * B_in - deduct
     note_db1 = f"Outer wall b-bars @{b_sp}\" oc"
     log.result("DB1", f"qty={qty_db1}  len={len_db1:.1f}\"")
 
     # DB2 — center wall (both faces, lapping into each barrel)
     qty_db2  = 2 * qty_per_wall
-    len_db2  = long_leg + Bm_in - deduct
+    len_db2  = gut + 2 * Bm_in - deduct
     note_db2 = f"Center wall b-bars @{b_sp}\" oc"
     log.result("DB2", f"qty={qty_db2}  len={len_db2:.1f}\"")
 
     return [
         BarRow(
             mark="DB1", size=b_size, qty=qty_db1, length_in=len_db1,
-            shape="L", bend_type="1",
-            leg_a_in=long_leg, leg_b_in=B_in,
+            shape="U", bend_type="2",
+            leg_a_in=B_in, leg_b_in=gut, leg_g_in=B_in,
             notes=note_db1, source_rule="rule_dbc_b_bars",
         ),
         BarRow(
             mark="DB2", size=b_size, qty=qty_db2, length_in=len_db2,
-            shape="L", bend_type="1",
-            leg_a_in=long_leg, leg_b_in=Bm_in,
+            shape="U", bend_type="2",
+            leg_a_in=Bm_in, leg_b_in=gut, leg_g_in=Bm_in,
             notes=note_db2, source_rule="rule_dbc_b_bars",
         ),
     ]
@@ -645,7 +650,7 @@ def rule_dbc_f_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     qty_per_group = math.floor(L_in / f_sp) + 2
     qty = 4 * qty_per_group
 
-    note = f"Trans f-bars @{f_sp}\" oc  4 groups"
+    note = f"Horizontal bars @{f_sp}\" oc  4 groups"
     log.result("DF1", f"qty={qty}  len={bar_len:.1f}\"")
 
     return [
@@ -674,7 +679,7 @@ def rule_dbc_h_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     bars_per_face = math.floor(H_total / h_sp) + 1
     qty = 6 * bars_per_face   # 3 walls × 2 faces
 
-    note = f"Horiz long h-bars @{h_sp}\" oc  6 faces"
+    note = f"Longitudinal bars @{h_sp}\" oc  6 faces"
     log.result("DH1", f"qty={qty}  len={bar_len:.1f}\"")
 
     return [

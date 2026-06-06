@@ -1064,9 +1064,11 @@ def rule_junc_main_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     span_ft   = p.span_ft
     length_ft = float(getattr(p, "length_ft", span_ft))
     L_in      = length_ft * 12
+    S_in      = span_ft * 12
 
-    # Bars run along the length wall (D1/D2 openings are in the span wall)
-    bar_len = L_in + 2 * t - 6.0
+    # Per Dane: these extra above/below bars match the main 'a' bars, so use the
+    # a-bar body dimension S + 2t − 6 (was L + 2t − 6).
+    bar_len = S_in + 2 * t - 6.0
 
     rows: list[BarRow] = []
 
