@@ -490,12 +490,14 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     ROW_H = 0.65 * inch   # generous row height — shapes breathe, data is scannable
     HDR_H = 0.36 * inch
 
+    # Column order matches the on-screen barlist exactly:
+    #  Mark  Size  Qty  Length  Shape  Bend#  A  B  C  D  G  J  K  O  Notes
     col_w = [
         0.44*inch,   # Mark
-        0.36*inch,   # Qty
         0.40*inch,   # Size
-        1.52*inch,   # Shape
+        0.36*inch,   # Qty
         0.60*inch,   # Length
+        1.52*inch,   # Shape
         0.46*inch,   # BND#
         0.40*inch,   # A
         0.40*inch,   # B
@@ -507,14 +509,14 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         0.40*inch,   # O
         3.22*inch,   # Notes
     ]
-    # Total: 0.44+0.36+0.40+1.52+0.60+0.46 + 0.40×8 + 3.22 = 10.20 → fits 11.0"
+    # Total: 0.44+0.40+0.36+0.60+1.52+0.46 + 0.40×8 + 3.22 = 10.20 → fits 11.0"
 
     bar_hdr = [
         Paragraph("MARK",   hdr_c),
-        Paragraph("QTY",    hdr_c),
         Paragraph("SIZE",   hdr_c),
-        Paragraph("SHAPE",  hdr_c),
+        Paragraph("QTY",    hdr_c),
         Paragraph("LENGTH", hdr_c),
+        Paragraph("SHAPE",  hdr_c),
         Paragraph("BND#",   hdr_c),
         Paragraph("A",      hdr_c),
         Paragraph("B",      hdr_c),
@@ -532,10 +534,10 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     for bar in bars:
         bar_rows.append([
             Paragraph(bar.mark or "",                   cell_b),
-            Paragraph(str(bar.qty),                     cell_b),
             Paragraph(bar.size,                         cell_b),
-            _sketch(bar),
+            Paragraph(str(bar.qty),                     cell_b),
             Paragraph(bar.length_ft_in,                 cell_c),
+            _sketch(bar),
             Paragraph(bar.bend_type or "",              cell_c),
             Paragraph(_fdim(bar.leg_a_in),              cell_c),
             Paragraph(_fdim(bar.leg_b_in),              cell_c),
@@ -570,8 +572,8 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         # Notes column (index 14): extra left padding, left-aligned
         ("LEFTPADDING",   (14,1),(14,-1), 8),
         # Accent vertical dividers — group: identity | shape+length | dims | notes
-        ("LINEAFTER",     (2,  0), (2,  -1), 1.0, _RULE),   # after Size
-        ("LINEAFTER",     (4,  0), (4,  -1), 0.7, _RULE),   # after Length
+        ("LINEAFTER",     (2,  0), (2,  -1), 1.0, _RULE),   # after Qty (identity group)
+        ("LINEAFTER",     (4,  0), (4,  -1), 0.7, _RULE),   # after Shape
         ("LINEAFTER",     (5,  0), (5,  -1), 1.0, _RULE),   # after BND#
         ("LINEAFTER",     (13, 0), (13, -1), 1.2, _DARK),   # after O → Notes
         # Outer box
