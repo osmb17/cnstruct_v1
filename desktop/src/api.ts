@@ -62,7 +62,7 @@ export async function generateBarlist(
   return res.json() as Promise<GenerateResult>
 }
 
-export type ExportFormat = 'csv' | 'pdf'
+export type ExportFormat = 'csv' | 'pdf' | 'xml' | 'xlsx'
 
 // Download a generated barlist as CSV or PDF. Fetches the file from the sidecar
 // and triggers a browser/Tauri-webview download via a temporary object URL.
@@ -97,6 +97,138 @@ function filenameFromDisposition(header: string | null): string | null {
   if (!header) return null
   const m = /filename="?([^"]+)"?/.exec(header)
   return m ? m[1] : null
+}
+
+// ── Job history ──────────────────────────────────────────────────────────────
+
+export interface HistoryEntry {
+  id: number
+  created_at: string
+  template: string
+  project: string
+  job_number: string
+  detailer: string
+  mark_count: number
+  total_bars: number
+  total_weight_lb: number
+}
+
+export interface HistoryRun {
+  id: number
+  created_at: string
+  template: string
+  job_info: Record<string, string>
+  inputs: FormState
+  mark_count: number
+  total_bars: number
+  total_weight_lb: number
+}
+
+export async function saveRun(
+  template: string,
+  inputs: FormState,
+  jobInfo: Record<string, string>,
+  summary: { mark_count: number; total_bars: number; total_weight_lb: number },
+): Promise<number> {
+  const res = await fetch(`${BASE}/api/history`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ template, inputs, job_info: jobInfo, ...summary }),
+  })
+  if (!res.ok) throw new Error(await errorText(res))
+  return (await res.json()).id as number
+}
+
+export async function listHistory(): Promise<HistoryEntry[]> {
+  const data = await getJSON<{ runs: HistoryEntry[] }>('/api/history')
+  return data.runs
+}
+
+export async function loadHistory(id: number): Promise<HistoryRun> {
+  return getJSON<HistoryRun>(`/api/history/${id}`)
+}
+
+export async function deleteHistory(id: number): Promise<void> {
+  const res = await fetch(`${BASE}/api/history/${id}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error(await errorText(res))
+}
+
+// ── Caltrans standard-plan picker table ──────────────────────────────────────
+
+export interface TableAxis { key: string; label: string; field: string; fmt: 'ft' | 'ftin' | 'str' }
+export interface TableRowDef { key: string; label: string }
+export interface TableColumn {
+  values: Record<string, string>
+  [axisKey: string]: number | string | Record<string, string>
+}
+export interface StandardTable {
+  template: string
+  title: string
+  note: string
+  axes: TableAxis[]
+  rows: TableRowDef[]
+  columns: TableColumn[]
+}
+
+export async function fetchStandardTable(template: string): Promise<StandardTable | null> {
+  try {
+    const data = await getJSON<{ table: StandardTable | null }>(
+      `/api/standard-table/${encodeURIComponent(template)}`,
+    )
+    return data.table
+  } catch {
+    return null
+  }
+}
+
+// Custom mascot image (static/mascot/ray.*) as a data URI, or null to use the
+// built-in drawing.
+export async function fetchMascot(): Promise<string | null> {
+  try {
+    const data = await getJSON<{ image: string | null }>('/api/mascot')
+    return data.image
+  } catch {
+    return null
+  }
+}
+
+// ── Rebar Detailing Assistant ─────────────────────────────────────────────────
+
+export interface ChatMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export async function assistantStatus(): Promise<boolean> {
+  try {
+    const data = await getJSON<{ enabled: boolean }>('/api/assistant/status')
+    return data.enabled
+  } catch {
+    return false
+  }
+}
+
+export async function assistantSetKey(key: string): Promise<void> {
+  const res = await fetch(`${BASE}/api/assistant/key`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key }),
+  })
+  if (!res.ok) throw new Error(await errorText(res))
+}
+
+export async function assistantChat(
+  template: string,
+  inputs: FormState,
+  messages: ChatMessage[],
+): Promise<string> {
+  const res = await fetch(`${BASE}/api/assistant/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ template, inputs, messages }),
+  })
+  if (!res.ok) throw new Error(await errorText(res))
+  return (await res.json()).reply as string
 }
 
 // Returns a base64 PNG data URI for the structure plan diagram, or null if the

@@ -1,8 +1,7 @@
+use std::process::{Child, Command};
 use std::sync::Mutex;
 
 use tauri::Manager;
-use tauri_plugin_shell::process::{CommandChild, CommandEvent};
-use tauri_plugin_shell::ShellExt;
 
 /// Fixed port the bundled sidecar listens on in production. The frontend build
 /// targets this via VITE_API_BASE (see desktop/.env.production). Kept distinct
@@ -10,49 +9,45 @@ use tauri_plugin_shell::ShellExt;
 const SIDECAR_PORT: &str = "8765";
 
 /// Holds the spawned sidecar so we can terminate it when the app exits.
-struct SidecarProcess(Mutex<Option<CommandChild>>);
+struct SidecarProcess(Mutex<Option<Child>>);
 
 fn spawn_sidecar(app: &tauri::AppHandle) {
-    let sidecar = match app.shell().sidecar("cnstruct-server") {
-        // Pass our own PID so the sidecar can self-terminate if this app dies
-        // (its watchdog polls CNSTRUCT_PARENT_PID), preventing an orphaned
-        // process from holding the port.
-        Ok(cmd) => cmd
-            .args([SIDECAR_PORT])
-            .env("CNSTRUCT_PARENT_PID", std::process::id().to_string()),
+    // The sidecar ships as a PyInstaller one-dir under Resources/cnstruct-server/
+    // (bundled via tauri.conf bundle.resources). One-dir avoids the slow
+    // per-launch extraction of a one-file binary.
+    let resource_dir = match app.path().resource_dir() {
+        Ok(d) => d,
         Err(e) => {
-            log::error!("could not locate sidecar binary: {e}");
+            log::error!("could not resolve resource dir: {e}");
             return;
         }
     };
+    // Glob-bundled resources preserve their path relative to src-tauri, so the
+    // one-dir lands under Resources/sidecar/cnstruct-server/.
+    let exe = resource_dir
+        .join("sidecar")
+        .join("cnstruct-server")
+        .join("cnstruct-server");
 
-    match sidecar.spawn() {
-        Ok((mut rx, child)) => {
+    // Pass our own PID so the sidecar can self-terminate if this app dies (its
+    // watchdog polls CNSTRUCT_PARENT_PID), preventing an orphaned process from
+    // holding the port.
+    match Command::new(&exe)
+        .arg(SIDECAR_PORT)
+        .env("CNSTRUCT_PARENT_PID", std::process::id().to_string())
+        .spawn()
+    {
+        Ok(child) => {
             app.manage(SidecarProcess(Mutex::new(Some(child))));
-            // Drain the sidecar's output so its pipe never fills and blocks.
-            tauri::async_runtime::spawn(async move {
-                while let Some(event) = rx.recv().await {
-                    match event {
-                        CommandEvent::Stderr(bytes) | CommandEvent::Stdout(bytes) => {
-                            log::info!("[sidecar] {}", String::from_utf8_lossy(&bytes));
-                        }
-                        CommandEvent::Terminated(payload) => {
-                            log::warn!("[sidecar] terminated: {:?}", payload);
-                            break;
-                        }
-                        _ => {}
-                    }
-                }
-            });
         }
-        Err(e) => log::error!("failed to spawn sidecar: {e}"),
+        Err(e) => log::error!("failed to spawn sidecar at {exe:?}: {e}"),
     }
 }
 
 fn kill_sidecar(app: &tauri::AppHandle) {
     if let Some(state) = app.try_state::<SidecarProcess>() {
         if let Ok(mut guard) = state.0.lock() {
-            if let Some(child) = guard.take() {
+            if let Some(mut child) = guard.take() {
                 let _ = child.kill();
             }
         }
@@ -62,7 +57,6 @@ fn kill_sidecar(app: &tauri::AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_shell::init())
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(

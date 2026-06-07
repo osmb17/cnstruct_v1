@@ -55,6 +55,14 @@ from vistadetail.engine.rules.headwall_rules import (
 )
 from vistadetail.engine.rules.l_headwall_rules import (
     rule_lhw_long_invert,
+    rule_lhw_tf_bars,
+    rule_lhw_d_bars,
+    rule_lhw_vw_bars,
+    rule_lhw_cb_bars,
+    rule_lhw_lw_bars,
+    rule_lhw_tw_bars,
+    rule_lhw_ws_bars,
+    rule_lhw_st_bars,
 )
 from vistadetail.engine.rules.wing_wall_rules import (
     rule_wing_horiz,
@@ -280,8 +288,16 @@ RULE_REGISTRY: dict = {
     "rule_hw_spreaders":             rule_hw_spreaders,
     "rule_hw_standees":              rule_hw_standees,
     "rule_validate_headwall":        rule_validate_headwall,
-    # L Headwall overrides
+    # L Headwall (both-face rules)
     "rule_lhw_long_invert":          rule_lhw_long_invert,
+    "rule_lhw_tf_bars":              rule_lhw_tf_bars,
+    "rule_lhw_d_bars":               rule_lhw_d_bars,
+    "rule_lhw_vw_bars":              rule_lhw_vw_bars,
+    "rule_lhw_cb_bars":              rule_lhw_cb_bars,
+    "rule_lhw_lw_bars":              rule_lhw_lw_bars,
+    "rule_lhw_tw_bars":              rule_lhw_tw_bars,
+    "rule_lhw_ws_bars":              rule_lhw_ws_bars,
+    "rule_lhw_st_bars":              rule_lhw_st_bars,
     # Wing Wall
     "rule_wing_horiz":               rule_wing_horiz,
     "rule_wing_vert":                rule_wing_vert,

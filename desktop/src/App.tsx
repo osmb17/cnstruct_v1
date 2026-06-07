@@ -1,11 +1,23 @@
-import { useEffect, useMemo, useState } from 'react'
-import { fetchTemplatesReady, fetchTemplateSchema, generateBarlist, fetchDiagram, downloadExport } from './api'
-import type { ExportFormat } from './api'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  fetchTemplatesReady, fetchTemplateSchema, generateBarlist, fetchDiagram, downloadExport,
+  saveRun, listHistory, loadHistory, deleteHistory, fetchMascot,
+  fetchStandardTable,
+} from './api'
+import type { ExportFormat, HistoryEntry, StandardTable } from './api'
 import type { FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
+import { TEMPLATE_LAYOUTS } from './templateLayouts'
 import BarlistTable from './components/BarlistTable'
 import ReasoningLog from './components/ReasoningLog'
+import HistoryPanel from './components/HistoryPanel'
+import AssistantChat from './components/AssistantChat'
+import StandardTablePicker from './components/StandardTablePicker'
+import StandardRefSlice from './components/StandardRefSlice'
 import './App.css'
+
+type Job = { detailer: string; project: string; jobNo: string }
+type PendingRestore = { template: string; inputs: FormState; job: Job }
 
 export default function App() {
   const [templates, setTemplates] = useState<string[]>([])
@@ -19,8 +31,22 @@ export default function App() {
   const [exporting, setExporting] = useState<ExportFormat | null>(null)
   const [booting, setBooting] = useState(true)
 
-  // Job info (cosmetic header fields, not sent to the engine yet)
-  const [job, setJob] = useState({ detailer: '', project: '', jobNo: '' })
+  // Job info (header fields; passed to PDF/Excel/XML export and history)
+  const [job, setJob] = useState<Job>({ detailer: '', project: '', jobNo: '' })
+
+  // Job history
+  const [showHistory, setShowHistory] = useState(false)
+  const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([])
+  const [saveMsg, setSaveMsg] = useState<string | null>(null)
+  const pendingRestore = useRef<PendingRestore | null>(null)
+  const [mascot, setMascot] = useState<string | null>(null)
+
+  // Caltrans standard-plan picker
+  const [stdTable, setStdTable] = useState<StandardTable | null>(null)
+  const [showTable, setShowTable] = useState(false)
+  // Axis values from the last standard-table pick → drives the reference slice
+  // shown beside the diagram.
+  const [pickedSel, setPickedSel] = useState<Record<string, number | string> | null>(null)
 
   // Load template list once (retries while the sidecar boots).
   useEffect(() => {
@@ -28,12 +54,16 @@ export default function App() {
       .then((t) => {
         setTemplates(t)
         if (t.length) setSelected(t[0])
+        // Fetch the mascot only once the sidecar is up (templates loaded), so a
+        // cold start doesn't leave us on the built-in fallback.
+        fetchMascot().then(setMascot).catch(() => setMascot(null))
       })
       .catch((e) => setError(`Cannot reach the calculation engine: ${e.message}`))
       .finally(() => setBooting(false))
   }, [])
 
-  // Load schema + seed defaults whenever the template changes.
+  // Load schema whenever the template changes. Seeds defaults, OR restores a
+  // saved job's inputs (and regenerates) when one is being reopened.
   useEffect(() => {
     if (!selected) return
     setResult(null)
@@ -41,6 +71,16 @@ export default function App() {
     fetchTemplateSchema(selected)
       .then((s) => {
         setSchema(s)
+        const pr = pendingRestore.current
+        if (pr && pr.template === selected) {
+          pendingRestore.current = null
+          setValues(pr.inputs)
+          setJob(pr.job)
+          generateBarlist(selected, pr.inputs)
+            .then(setResult)
+            .catch((e) => setError((e as Error).message))
+          return
+        }
         const seeded: FormState = {}
         for (const f of s.inputs) {
           const isBool = f.dtype === 'bool' || (f.dtype === 'float' && f.min === 0 && f.max === 1)
@@ -50,6 +90,21 @@ export default function App() {
       })
       .catch((e) => setError(e.message))
   }, [selected])
+
+  // Load the Caltrans standard-plan picker table for this template (if any).
+  useEffect(() => {
+    setStdTable(null)
+    setShowTable(false)
+    setPickedSel(null)
+    if (!selected) return
+    fetchStandardTable(selected).then(setStdTable).catch(() => setStdTable(null))
+  }, [selected])
+
+  function onPickStandard(fills: Record<string, string>, selection: Record<string, number | string>) {
+    setValues((v) => ({ ...v, ...fills }))
+    setPickedSel(selection)
+    setShowTable(false)
+  }
 
   // Live structure diagram: re-render shortly after the template or any input
   // changes (debounced so we don't hit the API on every keystroke).
@@ -100,12 +155,75 @@ export default function App() {
     }
   }
 
+  const jobInfo = (): Record<string, string> => ({
+    Project: job.project, 'Job #': job.jobNo, Detailer: job.detailer,
+  })
+
+  async function onSaveJob() {
+    if (!selected || !result) return
+    try {
+      await saveRun(selected, values, jobInfo(), {
+        mark_count: result.mark_count,
+        total_bars: result.total_bars,
+        total_weight_lb: result.total_weight_lb,
+      })
+      setSaveMsg('Saved')
+      setTimeout(() => setSaveMsg(null), 2000)
+    } catch (e) {
+      setError(`Save failed: ${(e as Error).message}`)
+    }
+  }
+
+  async function openHistory() {
+    try {
+      setHistoryEntries(await listHistory())
+      setShowHistory(true)
+    } catch (e) {
+      setError(`Could not load history: ${(e as Error).message}`)
+    }
+  }
+
+  async function onOpenRun(id: number) {
+    try {
+      const run = await loadHistory(id)
+      const restoredJob: Job = {
+        detailer: run.job_info.Detailer || '',
+        project: run.job_info.Project || '',
+        jobNo: run.job_info['Job #'] || '',
+      }
+      setShowHistory(false)
+      if (run.template === selected && schema) {
+        // Same template already loaded — apply inputs and regenerate directly.
+        setValues(run.inputs)
+        setJob(restoredJob)
+        setError(null)
+        const res = await generateBarlist(run.template, run.inputs)
+        setResult(res)
+      } else {
+        // Different template — let the schema effect apply the restore.
+        pendingRestore.current = { template: run.template, inputs: run.inputs, job: restoredJob }
+        setSelected(run.template)
+      }
+    } catch (e) {
+      setError(`Could not open job: ${(e as Error).message}`)
+    }
+  }
+
+  async function onDeleteRun(id: number) {
+    try {
+      await deleteHistory(id)
+      setHistoryEntries(await listHistory())
+    } catch (e) {
+      setError(`Could not delete: ${(e as Error).message}`)
+    }
+  }
+
   const summary = useMemo(() => {
     if (!result) return null
+    // Weight card removed per Dane's review (not needed in the results summary).
     return [
       { label: 'Mark Types', value: result.mark_count },
       { label: 'Total Bars', value: result.total_bars },
-      { label: 'Weight', value: `${result.total_weight_lb.toLocaleString()} lb` },
     ]
   }, [result])
 
@@ -114,6 +232,7 @@ export default function App() {
       <header className="topbar">
         <span className="logo">CNSTRUCT</span>
         <span className="title">Rebar Detail Generator</span>
+        <button className="btn-history" onClick={openHistory}>Saved Jobs</button>
         <span className="badge">Vista Steel · desktop preview</span>
       </header>
 
@@ -138,8 +257,15 @@ export default function App() {
               onChange={(e) => setJob({ ...job, jobNo: e.target.value })} />
           </div>
 
+          {stdTable && (
+            <button className="btn-stdtable" onClick={() => setShowTable(true)}>
+              ▦ Select from {stdTable.title.split('—')[0].trim()} table
+            </button>
+          )}
+
           {schema && (
-            <DynamicForm fields={schema.inputs} values={values} onChange={onFieldChange} />
+            <DynamicForm fields={schema.inputs} values={values} onChange={onFieldChange}
+              layout={selected ? TEMPLATE_LAYOUTS[selected] : undefined} />
           )}
 
           <button className="btn-generate" onClick={onGenerate} disabled={loading || !schema}>
@@ -159,9 +285,16 @@ export default function App() {
 
           {error && <div className="alert error">{error}</div>}
 
-          {diagram && (
-            <div className="diagram-wrap">
-              <img className="diagram-img" src={diagram} alt={`${selected} diagram`} />
+          {(diagram || (pickedSel && stdTable)) && (
+            <div className="diagram-row">
+              {diagram && (
+                <div className="diagram-wrap">
+                  <img className="diagram-img" src={diagram} alt={`${selected} diagram`} />
+                </div>
+              )}
+              {pickedSel && stdTable && (
+                <StandardRefSlice table={stdTable} selection={pickedSel} />
+              )}
             </div>
           )}
 
@@ -186,10 +319,27 @@ export default function App() {
                 </button>
                 <button
                   className="btn-export"
+                  onClick={() => onExport('xlsx')}
+                  disabled={exporting !== null}
+                >
+                  {exporting === 'xlsx' ? 'Exporting…' : 'Export Excel'}
+                </button>
+                <button
+                  className="btn-export"
+                  onClick={() => onExport('xml')}
+                  disabled={exporting !== null}
+                >
+                  {exporting === 'xml' ? 'Exporting…' : 'Export XML'}
+                </button>
+                <button
+                  className="btn-export"
                   onClick={() => onExport('pdf')}
                   disabled={exporting !== null}
                 >
                   {exporting === 'pdf' ? 'Exporting…' : 'Export PDF'}
+                </button>
+                <button className="btn-export btn-save" onClick={onSaveJob}>
+                  {saveMsg ?? 'Save Job'}
                 </button>
               </div>
 
@@ -216,6 +366,21 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {showHistory && (
+        <HistoryPanel
+          entries={historyEntries}
+          onOpen={onOpenRun}
+          onDelete={onDeleteRun}
+          onClose={() => setShowHistory(false)}
+        />
+      )}
+
+      {showTable && stdTable && (
+        <StandardTablePicker table={stdTable} onPick={onPickStandard} onClose={() => setShowTable(false)} />
+      )}
+
+      <AssistantChat template={selected} inputs={values} mascot={mascot} />
     </div>
   )
 }

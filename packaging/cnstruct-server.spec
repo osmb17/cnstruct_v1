@@ -28,9 +28,13 @@ hiddenimports = []
 hiddenimports += collect_submodules("uvicorn")
 hiddenimports += collect_submodules("vistadetail")
 hiddenimports += collect_submodules("reportlab")
+hiddenimports += collect_submodules("openpyxl")
 # Only the Streamlit-free web modules the sidecar actually uses. Listing them
 # explicitly (instead of collect_submodules("web")) keeps Streamlit out.
-hiddenimports += ["web.shapes", "web.diagram_gen", "web.pdf_gen"]
+hiddenimports += ["web.shapes", "web.diagram_gen", "web.pdf_gen", "web.exporters", "web.assistant"]
+hiddenimports += ["api.serializers", "api.history", "api.assistant"]
+hiddenimports += collect_submodules("anthropic")
+hiddenimports += ["et_xmlfile"]
 hiddenimports += ["anyio", "click", "h11", "websockets"]
 
 a = Analysis(  # noqa: F821
@@ -43,19 +47,23 @@ a = Analysis(  # noqa: F821
     runtime_hooks=[],
     # Keep the bundle lean and avoid pulling Streamlit/GUI toolkits via the
     # broader web package.
+    # web.assistant is needed (assistant context prompt); it lazily imports
+    # streamlit inside a try/except, so excluding streamlit alone is enough.
     excludes=["streamlit", "tkinter", "PyQt5", "PyQt6", "PySide2", "PySide6",
-              "IPython", "pytest", "web.assistant", "web.history"],
+              "IPython", "pytest", "web.history"],
     noarchive=False,
 )
 
 pyz = PYZ(a.pure)  # noqa: F821
 
+# One-dir build (exclude_binaries=True + COLLECT): the executable and its
+# libraries/data sit unpacked in a folder, so there's no slow extraction to a
+# temp dir on every launch (unlike one-file).
 exe = EXE(  # noqa: F821
     pyz,
     a.scripts,
-    a.binaries,
-    a.datas,
     [],
+    exclude_binaries=True,
     name="cnstruct-server",
     debug=False,
     bootloader_ignore_signals=False,
@@ -66,4 +74,14 @@ exe = EXE(  # noqa: F821
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+)
+
+coll = COLLECT(  # noqa: F821
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=False,
+    upx_exclude=[],
+    name="cnstruct-server",
 )

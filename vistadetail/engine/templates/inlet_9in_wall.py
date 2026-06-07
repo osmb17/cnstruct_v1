@@ -51,6 +51,14 @@ class InletWallTemplate(BaseTemplate):
                 hint="Bottom of footing to top of wall",
             ),
             InputField(
+                "y_dim_ft", float,
+                label="Y -- Exterior Depth (ft)",
+                min=2.5, max=20.0, default=None, optional=True,
+                hint="Exterior Y (front-to-back). Leave blank for the D73A "
+                     "standard 3'-0\" interior; set it to override. "
+                     "Interior Y = Y − 2×T.",
+            ),
+            InputField(
                 "wall_thick_in", int,
                 label="Wall Thickness (in)",
                 min=9, max=12, default=9,

@@ -37,6 +37,7 @@ class InputField:
     default: Any = None
     hint: str = ""                       # shown as tooltip in Excel
     group: str = ""                      # optional section header (shown when group changes)
+    optional: bool = False               # if True, a blank/missing value is allowed (→ None)
 
     def validate(self, value: Any) -> Any:
         """Cast and validate a raw value. Raises ValueError on failure."""
@@ -103,6 +104,8 @@ class BarRow:
     leg_f_in: float | None = None       # bend chart F dimension (UI/PDF only)
     leg_g_in: float | None = None       # bend chart G dimension
     leg_o_in: float | None = None       # bend chart O dimension (UI/PDF only)
+    leg_k_in: float | None = None       # bend chart K dimension (UI/PDF only)
+    leg_j_in: float | None = None       # bend chart J dimension (UI/PDF only)
     leg_r_in: float | None = None       # bend chart R dimension / inside radius (UI/PDF only)
     notes: str = ""
     ref: str = ""                       # Feature F: shop drawing reference pin (e.g. "Sht 3, Det 4/S3")
@@ -149,11 +152,20 @@ class BarRow:
         return fmt_inches(self.leg_o_in) if self.leg_o_in is not None else ""
 
     @property
+    def leg_k_ft_in(self) -> str:
+        return fmt_inches(self.leg_k_in) if self.leg_k_in is not None else ""
+
+    @property
+    def leg_j_ft_in(self) -> str:
+        return fmt_inches(self.leg_j_in) if self.leg_j_in is not None else ""
+
+    @property
     def leg_r_ft_in(self) -> str:
         return fmt_inches(self.leg_r_in) if self.leg_r_in is not None else ""
 
     def to_row(self) -> list[Any]:
-        """Flat list for writing to Excel / CSV."""
+        """Flat list for writing to Excel / CSV. Dimension columns match the
+        on-screen barlist: A, B, C, D, G, J, K, O."""
         return [
             self.mark,
             self.size,
@@ -164,6 +176,11 @@ class BarRow:
             self.leg_a_ft_in,
             self.leg_b_ft_in,
             self.leg_c_ft_in,
+            self.leg_d_ft_in,
+            self.leg_g_ft_in,
+            self.leg_j_ft_in,
+            self.leg_k_ft_in,
+            self.leg_o_ft_in,
             self.notes,
             self.ref,            # Feature F: shop drawing reference pin
             self.review_flag,

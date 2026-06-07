@@ -1,0 +1,54 @@
+CNSTRUCT — Rebar Detail Generator
+Installation (macOS)
+====================================
+
+Requirements
+------------
+- A Mac with Apple Silicon (M1, M2, M3, or M4).
+  To check: Apple menu () -> About This Mac -> look for "Chip: Apple M..."
+  (If it says "Intel", contact the sender for an Intel build.)
+- macOS 12 or newer.
+
+
+Install steps
+-------------
+1. Open CNSTRUCT_0.1.0_aarch64.dmg (double-click it).
+
+2. In the window that appears, drag the CNSTRUCT icon into the
+   Applications folder.
+
+3. Open Applications and double-click CNSTRUCT.
+
+
+First launch — you'll see a security warning. This is normal.
+-------------------------------------------------------------
+The app is not yet code-signed, so macOS shows a warning the first
+time. The app is safe — this just means Apple hasn't been paid to
+"notarize" it yet. To open it:
+
+  Option A (menus):
+    1. Apple menu () -> System Settings -> Privacy & Security
+    2. Scroll down. You'll see a line about "CNSTRUCT" being blocked.
+    3. Click "Open Anyway", then confirm.
+    4. Launch CNSTRUCT again.
+
+  Option B (if Option A doesn't show, or you prefer Terminal):
+    1. Open the Terminal app (Applications -> Utilities -> Terminal).
+    2. Paste this line and press Return:
+
+         xattr -dr com.apple.quarantine /Applications/CNSTRUCT.app
+
+    3. Double-click CNSTRUCT.
+
+
+Note on the first launch
+------------------------
+The very first time you open it, it takes about 25-30 seconds to start
+(macOS scans it and the calculation engine unpacks). You'll see
+"Starting the calculation engine..." — just wait. Every launch after
+that opens in a few seconds.
+
+The app runs completely offline — no internet, no Python, no setup.
+
+
+Questions? Contact the sender.

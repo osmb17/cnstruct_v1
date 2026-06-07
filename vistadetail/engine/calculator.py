@@ -464,7 +464,8 @@ def barlist_to_rows(bars: list[BarRow]) -> list[list]:
     Convert BarRow list to flat list-of-lists for writing to Excel.
     Header row is index 0.
     """
-    header = ["Mark", "Size", "Qty", "Length", "Shape", "Leg A", "Leg B", "Leg C", "Notes", "Ref", "Review Flag"]
+    header = ["Mark", "Size", "Qty", "Length", "Shape", "Bend #",
+              "A", "B", "C", "D", "G", "J", "K", "O", "Notes", "Ref", "Review Flag"]
     rows = [header] + [b.to_row() for b in bars]
     return rows
 

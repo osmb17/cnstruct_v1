@@ -146,6 +146,32 @@ HOOK_SEISMIC_ADD_IN: dict[str, float] = {
 }
 
 # ---------------------------------------------------------------------------
+# CRSI "Recommended End Hooks" — A or G (total straight hook extension), inches.
+# This is the FABRICATION hook dimension (bend arc + extension) used on bar
+# schedules — larger than the ACI HOOK_*_ADD_IN tables above. Per Dane Rios
+# (CRSI chart), used for box-culvert J-hook (a-bar) hook legs.
+# ---------------------------------------------------------------------------
+
+CRSI_HOOK_AG_180: dict[str, float] = {
+    "#3": 5.0, "#4": 6.0, "#5": 7.0, "#6": 8.0, "#7": 10.0, "#8": 11.0,
+    "#9": 15.0, "#10": 17.0, "#11": 19.0, "#14": 27.0, "#18": 36.0,
+}
+CRSI_HOOK_AG_90: dict[str, float] = {
+    "#3": 6.0, "#4": 8.0, "#5": 10.0, "#6": 12.0, "#7": 14.0, "#8": 16.0,
+    "#9": 19.0, "#10": 22.0, "#11": 24.0, "#14": 31.0, "#18": 41.0,
+}
+
+
+def crsi_hook_ag(bar_size: str, angle: int = 180) -> float:
+    """CRSI recommended end-hook A/G extension (in) for a bar size and angle."""
+    tbl = CRSI_HOOK_AG_90 if angle == 90 else CRSI_HOOK_AG_180
+    v = tbl.get(bar_size)
+    if v is None:
+        raise ValueError(f"No CRSI hook A/G for bar size {bar_size!r}")
+    return v
+
+
+# ---------------------------------------------------------------------------
 # Nominal bar diameter (inches)
 # ---------------------------------------------------------------------------
 

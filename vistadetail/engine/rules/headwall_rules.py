@@ -376,9 +376,9 @@ def rule_hw_pipe_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     return [BarRow(
         mark="PH", size="#6", qty=qty, length_in=length, shape="Rng", bend_type="T3",
-        leg_a_in=float(OD_in),   # O = outside diameter of hoop
-        leg_b_in=lap_in,         # K = lap length (3'-0")
-        notes=f"Pipe hoop mk600  O={fmt_inches(float(OD_in))}  K=3'-0\"",
+        leg_o_in=float(OD_in),   # O = outside diameter of hoop
+        leg_k_in=lap_in,         # K = lap length (3'-0")
+        notes="Pipe hoop mk600",
         source_rule="rule_hw_pipe_hoops",
     )]
 
@@ -494,7 +494,7 @@ def rule_hw_c_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
       B = C = T + 3   (3" cover each face)                                     ✓
       stock = body + 2*(T+3) - deduct
 
-    NO-PIPE case (asymmetric J-bar) — Dane D89B confirmed:
+    NO-PIPE case (asymmetric C-bar) — Dane D89B confirmed:
       B = 3"          (fixed top hook)                                          ✓
       C = F + 3"      (footing development leg — F from D89A/D89B table)       ✓
       stock = body + B + C - deduct
@@ -529,7 +529,7 @@ def rule_hw_c_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
             f"R={R}\"  stock={fmt_inches(stock)}  qty=ceil({L:.0f}/{c_spc})+1={qty}",
             source="HeadwallRules",
         )
-        notes = f"J-bar @{c_spc}\" oc"
+        notes = f"C-bar @{c_spc}\" oc"
     else:
         cnts  = _count_lookup(D_in, int(H))
         qty   = cnts["c_bar"]

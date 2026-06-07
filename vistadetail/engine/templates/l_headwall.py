@@ -11,12 +11,12 @@ class LHeadwallTemplate(BaseTemplate):
     def __init__(self):
         super().__init__()
         self.name = "L Headwall"
-        self.version = "1.0"
+        self.version = "2.0"
         self.description = (
-            "Caltrans D89A/D89B 'L' headwall — same wall geometry and table as the "
-            "straight headwall but with a one-sided footing (heel only, no toe "
-            "projection C).  Case I uses the D89A table (higher loading); "
-            "Cases II/III use the D89B table (lighter loading)."
+            "Caltrans D89A/D89B 'L' headwall — two wall faces at 90°. "
+            "L1 = front face width (pipe opening); L2 = side wing width. "
+            "All bar quantities cover both faces. "
+            "D89A = higher loading (Case I); D89B = lighter (Cases II/III)."
         )
 
         self.inputs = [
@@ -28,36 +28,27 @@ class LHeadwallTemplate(BaseTemplate):
                 hint="D89A = higher loading (Case I); D89B = lighter loading (Cases II/III)",
             ),
             InputField(
-                "wall_width_ft", float, label="Wall Length L (ft)",
+                "wall_width_ft", float, label="L1 — Front Face Width (ft)",
                 min=4.0, max=30.0, default=8.0,
                 group="Geometry",
-                hint="Total wall length L (parallel to pipe axis)",
+                hint="L1: width of the main front face (pipe opening side)",
+            ),
+            InputField(
+                "l2_ft", float, label="L2 — Side Wing Width (ft)",
+                min=2.0, max=30.0, default=4.0,
+                group="Geometry",
+                hint="L2: width of the perpendicular side wing (min 1.5H per D89 plan)",
             ),
             InputField(
                 "wall_height_ft", float, label="Wall Height H (ft)",
                 min=2.0, max=12.0, default=5.0,
-                hint=(
-                    "Wall height H above footing top. "
-                    "Caltrans D89A/D89B table rounds up to the nearest standard row."
-                ),
-            ),
-            InputField(
-                "l1_ft", float, label="Footing Arm L1 (ft)",
-                min=1.0, max=30.0, default=8.0,
-                group="Geometry",
-                hint="L1 — length of the footing heel arm (used in LI bar formula: L1-3\" + B-3\")",
-            ),
-            InputField(
-                "l2_ft", float, label="Footing Arm L2 (ft)",
-                min=1.0, max=30.0, default=4.0,
-                group="Geometry",
-                hint="L2 — length of the other footing arm (for future bar calculations)",
+                hint="H: wall height above footing top (D89A/D89B table rounds up)",
             ),
             InputField(
                 "pipe_qty", int, label="Number of Pipes",
                 min=0, max=4, default=0,
                 group="Pipe",
-                hint="Number of existing pipes through the headwall (0 = none)",
+                hint="Number of pipes through the L1 front face (0 = no pipe)",
             ),
             InputField(
                 "pipe_dia_in", str, label="Pipe OD",
@@ -67,24 +58,18 @@ class LHeadwallTemplate(BaseTemplate):
             ),
         ]
 
-        # Mostly reuses D89A/D89B rule functions from the straight headwall.
-        # Differences:
-        #   LI — uses rule_lhw_long_invert: length = (L1-3") + (B_table-3") L-bar
-        #   Other bars (TF, VW, CB, LW, etc.) use wall_width_ft same as straight HW.
-        # ASSUMPTION: CB leg formula and other bar qtys match straight headwall —
-        # verify against a gold L Headwall barlist from Dane when available.
         self.rules = [
-            "rule_hw_trans_footing",   # TF  — transverse footing    (B+F, same as straight)
-            "rule_hw_d_bars",          # D1  — top invert D-bars      (B+F)
-            "rule_lhw_long_invert",    # LI  — longitudinal footing   (L1-3" + B-3") L-bar
-            "rule_hw_pipe_hoops",      # PH  — pipe hoops mk600       (pipe only)
-            "rule_hw_pipe_opening",    # PO  — pipe opening bars      (pipe only)
-            "rule_hw_vert_wall",       # VW  — vertical wall bars
-            "rule_hw_c_bars",          # CB  — C-bar hairpin  ← ASSUMPTION: same leg formula
-            "rule_hw_long_wall",       # LW  — longitudinal wall bars
-            "rule_hw_top_wall",        # TW  — top-of-wall bars
-            "rule_hw_spreaders",       # WS  — wall spreaders mk401
-            "rule_hw_standees",        # ST  — mat standees mk400
+            "rule_lhw_tf_bars",        # TF        transverse footing  (both faces)
+            "rule_lhw_d_bars",         # D1        top invert D-bars   (both faces)
+            "rule_lhw_long_invert",    # LI        footing L-bar       (turns corner)
+            "rule_hw_pipe_hoops",      # PH        pipe hoops mk600    (L1 face, pipe only)
+            "rule_hw_pipe_opening",    # PO        pipe opening bars   (L1 face, pipe only)
+            "rule_lhw_vw_bars",        # VW        vertical wall       (both faces)
+            "rule_lhw_cb_bars",        # CB        C-bar hairpin       (both faces)
+            "rule_lhw_lw_bars",        # LW1/LW2   long wall           (one row per face)
+            "rule_lhw_tw_bars",        # TW1/TW2   top wall            (one row per face)
+            "rule_lhw_ws_bars",        # WS        wall spreaders      (both faces)
+            "rule_lhw_st_bars",        # ST        mat standees        (both faces)
             "rule_validate_headwall",  # validation / warnings
         ]
 

@@ -1,0 +1,188 @@
+// Per-template form layouts that match the Streamlit UI: grouped sections plus
+// read-only "derived" fields (computed from the real inputs for the detailer's
+// reference — they don't change the barlist; the engine derives them itself).
+
+import type { FormState, FormValue } from './types'
+import { fmtInches, parseFtInFeet } from './lib/fmt'
+
+export interface DerivedField {
+  kind: 'derived'
+  label: string
+  hint?: string
+  // The value shown in the box (computed from the real inputs).
+  compute: (values: FormState) => string
+  // If set, the field is EDITABLE: the typed value is mapped back to a real
+  // input via toField (e.g. interior -> exterior), so the edit drives the
+  // barlist. Left undefined → read-only display.
+  field?: string
+  toField?: (typed: string, values: FormState) => FormValue
+}
+
+// A real input field, optionally with a label that overrides the template's.
+export interface FieldRef {
+  field: string
+  label?: string
+}
+
+// A layout item is a field name, a field-with-label-override, or a derived field.
+export type LayoutItem = string | FieldRef | DerivedField
+
+// Shorthand for a relabeled real field.
+const fld = (field: string, label: string): FieldRef => ({ field, label })
+
+export interface LayoutGroup {
+  name: string
+  items: LayoutItem[]
+  // If set, the group is only shown when this returns true (e.g. custom-params
+  // fields that appear after a toggle).
+  visibleWhen?: (values: FormState) => boolean
+}
+export type TemplateLayout = LayoutGroup[]
+
+const G2_Y_INTERIOR_IN = 35.375 // fixed 2'-11 3/8" per Caltrans D73A
+
+const wallThickIn = (v: FormState): number => {
+  const t = parseFloat(String(v.wall_thick_in ?? ''))
+  return Number.isNaN(t) ? 9 : t
+}
+
+// Read-only "interior = exterior − 2×T" derived field for a given *_ft input.
+const interiorOf = (extField: string, label: string, hint: string): DerivedField => ({
+  kind: 'derived',
+  label,
+  hint,
+  field: extField,
+  compute: (v) => {
+    const ext = parseFtInFeet(v[extField] as string)
+    if (ext == null) return ''
+    return fmtInches(Math.max(0, ext * 12 - 2 * wallThickIn(v)))
+  },
+  // Editing the interior writes back the exterior: ext = interior + 2×T.
+  toField: (typed, v) => {
+    const interiorFt = parseFtInFeet(typed)
+    if (interiorFt == null) return v[extField] ?? ''
+    return String(interiorFt + (2 * wallThickIn(v)) / 12)
+  },
+})
+
+export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
+  'G2 Inlet': [
+    {
+      name: 'Dimensions',
+      items: [
+        fld('x_dim_ft', 'X Exterior'),
+        interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T'),
+      ],
+    },
+    { name: 'Wall', items: ['wall_thick_in'] },
+    {
+      name: 'Y Dimensions',
+      items: [
+        {
+          kind: 'derived',
+          label: 'Y Exterior',
+          hint: 'Exterior Y. Blank = D73A standard (3\'-0" interior + 2×T); type to override.',
+          field: 'y_dim_ft',
+          compute: (v) => {
+            const y = parseFtInFeet(v.y_dim_ft as string)
+            return y != null ? fmtInches(y * 12) : fmtInches(G2_Y_INTERIOR_IN + 2 * wallThickIn(v))
+          },
+          toField: (typed) => {
+            const y = parseFtInFeet(typed)
+            return y == null ? '' : String(y)
+          },
+        },
+        {
+          kind: 'derived',
+          label: 'Y Interior',
+          hint: 'Interior Y = Y Exterior − 2×T. Blank = D73A standard 3\'-0".',
+          field: 'y_dim_ft',
+          compute: (v) => {
+            const y = parseFtInFeet(v.y_dim_ft as string)
+            return y != null
+              ? fmtInches(Math.max(0, y * 12 - 2 * wallThickIn(v)))
+              : fmtInches(G2_Y_INTERIOR_IN)
+          },
+          // Editing interior writes back exterior: Y = interior + 2×T.
+          toField: (typed, v) => {
+            const yi = parseFtInFeet(typed)
+            return yi == null ? '' : String(yi + (2 * wallThickIn(v)) / 12)
+          },
+        },
+      ],
+    },
+    { name: 'Options', items: ['wall_height_ft', 'grate_type', 'num_structures'] },
+  ],
+
+  'G2 Inlet Top': [
+    {
+      name: 'Dimensions',
+      items: [fld('x_dim_ft', 'X Exterior'), interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T')],
+    },
+    { name: 'Wall', items: ['wall_thick_in'] },
+    {
+      name: 'Y Dimensions',
+      items: [fld('y_dim_ft', 'Y Exterior'), interiorOf('y_dim_ft', 'Y Interior', 'Interior clear depth = Y Exterior − 2×T')],
+    },
+    { name: 'Height', items: ['wall_height_ft'] },
+    { name: 'Options', items: ['grate_type', 'num_structures'] },
+  ],
+
+  // G2 Expanded Inlet uses the plain (generic) form in Streamlit — a flat list
+  // of exterior inputs, no interior fields — so it has no custom layout here.
+
+  'G2 Expanded Inlet Top': [
+    {
+      name: 'Dimensions',
+      items: [fld('x_dim_ft', 'X Exterior'), interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T')],
+    },
+    { name: 'Wall', items: ['wall_thick_in'] },
+    {
+      name: 'Y Dimensions',
+      items: [
+        fld('y_dim_ft', 'Y Main Exterior'), interiorOf('y_dim_ft', 'Y Main Interior', 'Main box interior = Y Main − 2×T'),
+        fld('y_expanded_ft', 'Y Expanded Exterior'), interiorOf('y_expanded_ft', 'Y Expanded Interior', 'Expanded interior = Y Expanded − 2×T'),
+      ],
+    },
+    { name: 'Height', items: ['wall_height_ft'] },
+    { name: 'Options', items: ['grate_type', 'num_structures'] },
+  ],
+
+  'Straight Headwall': [
+    { name: 'Geometry', items: ['wall_width_ft'] },
+    {
+      name: 'Height',
+      items: [
+        'wall_height_ft',
+        {
+          kind: 'derived',
+          label: 'H1 (= H + 1\'-0")',
+          hint: 'Physical wall height (H + 1\'-0"). Editing it sets design height H = H1 − 1\'-0".',
+          field: 'wall_height_ft',
+          compute: (v) => {
+            const h = parseFtInFeet(v.wall_height_ft as string)
+            return h == null ? '' : fmtInches(h * 12 + 12)
+          },
+          // H1 = H + 1'-0"  ⟹  H = H1 − 1'-0"
+          toField: (typed, _v) => {
+            const h1 = parseFtInFeet(typed)
+            return h1 == null ? (_v.wall_height_ft ?? '') : String(h1 - 1)
+          },
+        },
+      ],
+    },
+    { name: 'Pipe', items: ['pipe_qty', 'pipe_dia_in'] },
+    { name: 'Design', items: ['loading_case'] },
+  ],
+
+  'Junction Structure': [
+    { name: 'Pipe Geometry', items: ['d1_in', 'd2_in'] },
+    { name: 'Box Geometry', items: ['span_ft', 'length_ft', 'hb_ft'] },
+    { name: 'Loading', items: ['max_earth_cover_ft'] },
+    { name: 'Openings', items: ['has_manhole', 'side_pipe_dia_in'] },
+    { name: 'Quantity', items: ['num_structures'] },
+    // Custom Structural Parameters intentionally omitted from the form — the
+    // standard-table picker covers customization. The engine still supports
+    // custom mode (use_custom_params defaults to "no"); it's just not exposed.
+  ],
+}

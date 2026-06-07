@@ -92,6 +92,25 @@ class GenerateRequest(BaseModel):
     job_info: dict[str, str] = {}
 
 
+class SaveRunRequest(BaseModel):
+    template: str
+    inputs: dict[str, Any] = {}
+    job_info: dict[str, str] = {}
+    mark_count: int = 0
+    total_bars: int = 0
+    total_weight_lb: float = 0.0
+
+
+class AssistantKeyRequest(BaseModel):
+    key: str
+
+
+class AssistantChatRequest(BaseModel):
+    template: str
+    inputs: dict[str, Any] = {}
+    messages: list[dict[str, str]] = []
+
+
 # ── Routes ─────────────────────────────────────────────────────────────────
 
 @app.get("/api/health")
@@ -111,10 +130,25 @@ def get_template(name: str) -> dict[str, Any]:
     template = TEMPLATE_REGISTRY.get(name)
     if template is None:
         raise HTTPException(status_code=404, detail=f"Unknown template: {name!r}")
+
+    # Mark "advanced" (secondary) fields the same way Streamlit does, so the
+    # desktop UI can tuck them into an Advanced expander.
+    try:
+        from web import defaults as _defaults
+        secondary = {f.name for f in _defaults.get_secondary_inputs(template)}
+    except Exception:
+        secondary = set()
+
+    inputs = []
+    for f in template.inputs:
+        d = input_field_to_dict(f)
+        d["advanced"] = f.name in secondary
+        inputs.append(d)
+
     return {
         "name": template.name,
         "version": getattr(template, "version", ""),
-        "inputs": [input_field_to_dict(f) for f in template.inputs],
+        "inputs": inputs,
     }
 
 
@@ -129,6 +163,10 @@ def _build_params(template, inputs: dict[str, Any]) -> dict[str, Any]:
     for f in template.inputs:
         if f.name in inputs:
             val = inputs[f.name]
+            if isinstance(val, str) and val.strip() == "":
+                # Blank input → fall back to the default (None for optional fields).
+                params_raw[f.name] = f.default
+                continue
             if f.dtype == float and f.name.endswith("_ft") and isinstance(val, str):
                 parsed = parse_ft_in(val)
                 if parsed is None:
@@ -265,3 +303,156 @@ def export_pdf(req: GenerateRequest) -> Response:
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@app.post("/api/export/xml")
+def export_xml(req: GenerateRequest) -> Response:
+    """Generate the barlist and return it as an XML download."""
+    template = _resolve_template(req.template)
+    bars, _params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
+
+    from web.exporters import make_xml
+
+    job_info = {k: v for k, v in (req.job_info or {}).items() if v}
+    xml = make_xml(bars, template.name, job_info or None)
+
+    filename = _safe_filename(template.name, "xml")
+    return Response(
+        content=xml,
+        media_type="application/xml",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.post("/api/export/xlsx")
+def export_xlsx(req: GenerateRequest) -> Response:
+    """Generate the barlist and return a formatted Excel (.xlsx) download."""
+    template = _resolve_template(req.template)
+    bars, _params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
+
+    from web.exporters import make_xlsx
+
+    job_info = {k: v for k, v in (req.job_info or {}).items() if v}
+    xlsx_bytes = make_xlsx(bars, template.name, job_info or None)
+
+    filename = _safe_filename(template.name, "xlsx")
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+# ── Job history ──────────────────────────────────────────────────────────────
+
+@app.post("/api/history")
+def history_save(req: SaveRunRequest) -> dict[str, Any]:
+    """Save a generated barlist to local history. Returns the new row id."""
+    from api import history
+    run_id = history.save_run(
+        req.template, req.inputs, req.job_info,
+        req.mark_count, req.total_bars, req.total_weight_lb,
+    )
+    return {"id": run_id}
+
+
+@app.get("/api/history")
+def history_list() -> dict[str, Any]:
+    """List saved runs, newest first."""
+    from api import history
+    return {"runs": history.list_runs()}
+
+
+@app.get("/api/history/{run_id}")
+def history_get(run_id: int) -> dict[str, Any]:
+    """Load one saved run (template + inputs + job info) so it can be reopened."""
+    from api import history
+    run = history.load_run(run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail=f"No run with id {run_id}")
+    return run
+
+
+@app.delete("/api/history/{run_id}")
+def history_delete(run_id: int) -> dict[str, Any]:
+    """Delete a saved run."""
+    from api import history
+    history.delete_run(run_id)
+    return {"ok": True}
+
+
+# ── Rebar Detailing Assistant ────────────────────────────────────────────────
+
+@app.get("/api/standard-table/{name}")
+def standard_table(name: str) -> dict[str, Any]:
+    """Return the Caltrans standard-plan picker table for a template, or
+    {table: null} if it has none."""
+    from api import standard_tables
+    return {"table": standard_tables.get_standard_table(name)}
+
+
+@app.get("/api/mascot")
+def mascot() -> dict[str, Any]:
+    """Return a user-supplied mascot image from static/mascot/ as a data URI, or
+    {image: null} so the frontend falls back to the built-in drawing. Any image
+    file works (prefers one named 'ray.*', else the first image found) — so a
+    dropped-in file is picked up regardless of its name."""
+    import base64 as _b64
+    from pathlib import Path as _Path
+    mdir = _Path(__file__).parent.parent / "static" / "mascot"
+    types = {".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
+             ".jpeg": "image/jpeg", ".webp": "image/webp"}
+    if not mdir.is_dir():
+        return {"image": None}
+    images = sorted(p for p in mdir.iterdir()
+                    if p.is_file() and p.suffix.lower() in types)
+    if not images:
+        return {"image": None}
+    # Prefer a file named ray.* if present, otherwise the first image.
+    chosen = next((p for p in images if p.stem.lower() == "ray"), images[0])
+    mime = types[chosen.suffix.lower()]
+    uri = f"data:{mime};base64," + _b64.b64encode(chosen.read_bytes()).decode()
+    return {"image": uri}
+
+
+@app.get("/api/assistant/status")
+def assistant_status() -> dict[str, Any]:
+    """Whether an Anthropic API key is configured (assistant enabled)."""
+    from api import assistant
+    return {"enabled": assistant.is_enabled()}
+
+
+@app.post("/api/assistant/key")
+def assistant_set_key(req: AssistantKeyRequest) -> dict[str, Any]:
+    """Save the user's Anthropic API key locally."""
+    from api import assistant
+    if not req.key.strip():
+        raise HTTPException(status_code=422, detail="Empty API key")
+    assistant.set_api_key(req.key)
+    return {"enabled": True}
+
+
+@app.post("/api/assistant/chat")
+def assistant_chat(req: AssistantChatRequest) -> dict[str, Any]:
+    """Answer a question about the current barlist (or rebar/Caltrans in general)."""
+    from api import assistant
+    if not assistant.is_enabled():
+        raise HTTPException(status_code=400, detail="Assistant not enabled — add an API key.")
+
+    template = TEMPLATE_REGISTRY.get(req.template)
+    bars, params_raw, warnings = None, None, None
+    if template is not None:
+        # Regenerate for context (deterministic) so the assistant sees the barlist.
+        try:
+            bars, params_raw, log = _generate_bars(template, req.inputs)
+            lines = log.get_lines()
+            warnings = [m for (_, tag, m, _, _) in lines if tag.strip() == "WARN"]
+        except HTTPException:
+            bars, params_raw, warnings = None, None, None
+
+    template_name = template.name if template is not None else req.template
+    try:
+        reply = assistant.chat(template_name, params_raw, bars, warnings, req.messages)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Assistant error: {exc}")
+    return {"reply": reply}

@@ -870,168 +870,113 @@ def _diag_headwall() -> bytes:
 
 
 def _diag_l_headwall() -> bytes:
-    """Elevation + Section for D89B 'L' headwall — Caltrans D89A/D89B standard layout.
+    """Plan view of D89B 'L' headwall — nested L-shape showing wall thickness.
 
-    ELEVATION: front face with pipe opening, chamfer notches, H1/L1/W/F/8\" dims,
-               3/4D Min and 1.5H Min sub-span annotations.
-    SECTION:   side profile — L-shape (wall stem + heel footing), L2/W/F dims,
-               pipe shown from side.
+    Outer L + inner L outline. Horizontal bar at top (L1 span, W thick),
+    vertical bar dropping from right (L2 deep, W thick).
+    W = B + C in both directions.
     """
-    L    = float(_LIVE_PARAMS.get("wall_width_ft", 8.0))
-    H    = float(_LIVE_PARAMS.get("wall_height_ft", 5.0))
-    H_in = H * 12.0
-    H1   = float(_LIVE_PARAMS.get("h1_ft", H + 1.0))
-
-    try:
-        pipe_d = float(str(_LIVE_PARAMS.get("pipe_dia_in", "24")).replace('"', ''))
-    except Exception:
-        pipe_d = 24.0
+    # Live params
+    L1   = float(_LIVE_PARAMS.get("wall_width_ft",  8.0))
+    L2   = float(_LIVE_PARAMS.get("h1_ft",          5.0))
 
     try:
         from vistadetail.engine.rules.headwall_rules import _D89A_ROWS
+        H_in = float(_LIVE_PARAMS.get("wall_height_ft", 5.0)) * 12
         row = _D89A_ROWS[-1]
         for r in _D89A_ROWS:
             if r["H"] >= H_in - 0.1:
-                row = r
-                break
+                row = r; break
     except Exception:
-        row = {"T": 10, "W": 64, "C": 0, "B": 48, "F": 12,
-               "c_s": "#4", "c_p": 12, "d_s": "#5", "d_p": 8}
+        row = {"T": 10, "B": 48, "F": 12}
 
-    T_in = row["T"];  B_in = row["B"];  F_in = row["F"]
-    W_in = T_in + B_in   # L headwall: no toe, W = T + B
-    T = T_in / 12.0
-    F = F_in / 12.0
-    W = W_in / 12.0
+    B_in = row["B"] / 12.0        # heel (larger portion of W)
+    C_in = row["T"] / 12.0        # toe  (smaller portion of W)
+    W_in = B_in + C_in            # total bar width W = B + C
 
-    # Pipe: invert 8" above footing top (Caltrans minimum)
-    pipe_inv_ft = 8.0 / 12.0
-    pipe_ctr_ft = pipe_inv_ft + pipe_d / 24.0
-
-    # Scale — elevation drives height; keep both panels on the same vertical scale
-    s = min(5.0 / max(L, 1.0), 3.2 / max(H1 + F, 1.0))
+    # Scale
+    s = min(5.0 / max(L1, 1.0), 3.5 / max(W_in + L2, 1.0), 1.2)
     s = max(s, 0.25)
 
-    fig, ax = _fig(w=14.0, h=7.0)
+    fig, ax = _fig(w=10.0, h=8.0)
 
-    # ── ELEVATION ──────────────────────────────────────────────────────────
-    ex = 0.8
-    ey = 1.2 + F * s           # y at footing top = wall base
+    # ── Coordinates ────────────────────────────────────────────────────────
+    ox, oy  = 1.5, 1.2
+    x0  = ox
+    x1  = ox + L1 * s
+    y0  = oy
+    yW  = oy + (W_in + L2) * s
 
-    # Footing
-    _rect(ax, ex, ey - F*s, L*s, F*s, fc=_FOOTING, ec=_OUTLINE, lw=1.5)
+    # Inner corner
+    xi  = x1 - W_in * s
+    yi  = yW - W_in * s
 
-    # Wall body — polygon with 3/4" chamfer cuts at top corners
-    chf = max(0.09, 2.5 / 12.0 * s)
-    wall_pts = [
-        (ex,                ey),
-        (ex,                ey + H1*s - chf),
-        (ex + chf,          ey + H1*s),
-        (ex + L*s - chf,    ey + H1*s),
-        (ex + L*s,          ey + H1*s - chf),
-        (ex + L*s,          ey),
+    # ── Draw outer L (solid polygon, hatched) ─────────────────────────────
+    outer_pts = [
+        (x0, yW), (x1, yW),           # top edge →
+        (x1, y0), (xi, y0),            # right edge ↓, bottom edge ←
+        (xi, yi), (x0, yi),            # inner step, inner horiz edge ←
     ]
-    ax.add_patch(plt.Polygon(wall_pts, closed=True,
-                 fc=_CONCRETE, ec=_OUTLINE, lw=1.5, zorder=2))
+    ax.add_patch(plt.Polygon(outer_pts, closed=True,
+                 fc=_CONCRETE, ec=_OUTLINE, lw=2.0, hatch="////", zorder=2))
 
-    # 3/4" CHAMFER callout (top-left corner)
-    ax.annotate('3/4" CHAMFER', xy=(ex + chf * 0.5, ey + H1*s - chf * 0.5),
-                xytext=(ex - 0.55, ey + H1*s + 0.22),
-                fontsize=6, color=_DIM,
-                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.6), zorder=7)
+    # Dashed L outline — same shape and size as the solid L, drawn on top
+    ax.add_patch(plt.Polygon(outer_pts, closed=True,
+                 fill=False, ec=_OUTLINE, lw=1.2, ls="--", zorder=5))
 
-    # Pipe circle (solid, per Caltrans)
-    pr  = pipe_d / 24.0 * s
-    pcx = ex + L*s / 2
-    pcy = ey + pipe_ctr_ft * s
+    # ── Draw inner L outline (the concave corner) ─────────────────────────
+    inner_pts = [
+        (x0, yi),                      # inner bottom-left of horiz bar
+        (xi, yi),                      # inner corner horizontal
+        (xi, y0),                      # inner corner vertical
+        (x1, y0),                      # not drawn — just show the corner
+    ]
+    # Just draw the two inner corner lines (not a full outline — matches sketch)
+    ax.plot([x0, xi], [yi, yi], color=_OUTLINE, lw=1.5, zorder=3)
+    ax.plot([xi, xi], [yi, y0], color=_OUTLINE, lw=1.5, zorder=3)
 
-    if pr > 0.05 and pcy + pr < ey + H1*s - chf:
-        ax.add_patch(mpatches.Circle((pcx, pcy), pr,
-                     fill=False, ec=_OUTLINE, lw=1.5, zorder=5))
-        # D diameter arrow inside circle
-        ax.annotate("", xy=(pcx + pr*0.88, pcy), xytext=(pcx - pr*0.88, pcy),
-                    arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.8,
-                                   mutation_scale=8, shrinkA=0, shrinkB=0))
-        ax.text(pcx, pcy + pr*0.18, "D", ha="center", va="center",
-                fontsize=7.5, color=_LABEL, fontweight="bold", zorder=6)
-        # PIPE Inv callout below
-        ax.annotate("PIPE Inv", xy=(pcx, pcy - pr),
-                    xytext=(pcx + pr + 0.38, pcy - pr - 0.30),
-                    fontsize=6.5, color=_LABEL, zorder=6,
-                    arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.6))
+    # ── Dimensions ─────────────────────────────────────────────────────────
+    # L1 — starts at left edge, spans 3/4 of total width
+    _ext_dim_h(ax, x0, x0 + (x1 - x0) * 0.75, yW, yW + 0.60, "L1")
 
-    # ─ Elevation dimensions ─
-    # H1 on left (footing bottom → wall top)
-    _ext_dim_v(ax, ey - F*s, ey + H1*s, ex, ex - 0.62, "H1")
+    # L2 — starts at bottom right, spans 3/4 of total height
+    _ext_dim_v(ax, y0, y0 + (yi - y0) * 0.75, x1, x1 + 0.55, "L2")
 
-    # F and 8" stacked on right
-    rx = ex + L*s
-    _ext_dim_v(ax, ey - F*s, ey,                 rx, rx + 0.55, "F",   fontsize=7)
-    if pr > 0:
-        _ext_dim_v(ax, ey, ey + pipe_inv_ft * s, rx, rx + 0.55, "8\"", fontsize=7)
+    # W — label on the LEFT of its shaft, shaft on the far left
+    xw  = x0 - 0.80   # W shaft
+    xbc = x0 - 0.60   # B/C shaft
+    quarter = (yW - yi) / 4.0
+    mid_W = (yi + yW) / 2
+    # Draw W arrow
+    ax.annotate("", xy=(xw, yW), xytext=(xw, yi),
+                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=1.0,
+                                mutation_scale=10, shrinkA=0, shrinkB=0))
+    ax.plot([xw - 0.10, xw + 0.10], [yW, yW], color=_DIM, lw=0.6)
+    ax.plot([xw - 0.10, xw + 0.10], [yi, yi], color=_DIM, lw=0.6)
+    # W label to the LEFT of the shaft
+    ax.text(xw - 0.15, mid_W, "W", ha="right", va="center",
+            fontsize=9, color=_LABEL, fontweight="bold",
+            bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.9))
 
-    # L1 at top + sub-spans
-    _ext_dim_h(ax, ex, ex + L*s, ey + H1*s, ey + H1*s + 0.88, "L1")
-    sub_y = ey + H1*s + 0.48
-    _dim_h(ax, ex,  pcx,        sub_y, "3/4D\nMin", gap=0.12, fontsize=6.5)
-    _dim_h(ax, pcx, ex + L*s,   sub_y, "1.5H\nMin", gap=0.12, fontsize=6.5)
+    # B and C — extension lines from structure (x0) to B/C shaft
+    _ext_dim_v(ax, yi + quarter, yW,          x0, xbc, "B")
+    _ext_dim_v(ax, yi,           yi + quarter, x0, xbc, "C")
 
-    # W at bottom
-    _dim_h(ax, ex, ex + L*s, ey - F*s - 0.28, "W", gap=0.16, fontsize=8, below=True)
+    # C = 1/4 of W, B = 3/4 of W at bottom
+    x_quarter = xi + (x1 - xi) / 4.0
+    _ext_dim_h(ax, xi,        x_quarter, y0, y0 - 0.50, "C")
+    _ext_dim_h(ax, x_quarter, x1,        y0, y0 - 0.50, "B")
+    _dim_h(ax, xi, x1, y0 - 0.72, "W", gap=0.14, fontsize=8, below=True)
 
-    # Panel titles below
-    ax.text(ex + L*s/2, ey - F*s - 0.68, 'ELEVATION', ha="center", va="top",
-            fontsize=8.5, color=_LABEL, fontweight="bold")
-    ax.text(ex + L*s/2, ey - F*s - 0.90, '"L" HEADWALL', ha="center", va="top",
-            fontsize=8, color=_LABEL, fontweight="bold")
+    # ── Title ──────────────────────────────────────────────────────────────
+    ax.text((x0 + x1) / 2, yW + 1.05,
+            'PLAN VIEW — "L" HEADWALL  (D89A/D89B)',
+            ha="center", va="bottom", fontsize=10,
+            color=_LABEL, fontweight="bold")
 
-    # ── SECTION ────────────────────────────────────────────────────────────
-    gap_btwn = 1.8
-    sx = ex + L*s + gap_btwn
-    sy = ey
-
-    # Footing (W wide × F tall)
-    _rect(ax, sx, sy - F*s, W*s, F*s, fc=_FOOTING, ec=_OUTLINE, lw=1.5)
-    # Wall stem (T wide × H1 tall, at left/front face)
-    _rect(ax, sx, sy, T*s, H1*s)
-
-    # Earth hatching — heel (right) side
-    for i in range(8):
-        yhe = sy - F*s * 0.3 + i * (H1*s + F*s * 0.3) / 7
-        ax.plot([sx + W*s + 0.04, sx + W*s + 0.20],
-                [yhe, yhe - 0.13], color=_SOIL, lw=0.8, alpha=0.7, zorder=1)
-
-    # Pipe from side — dashed circle at back face of wall at pipe height
-    p2r  = pipe_d / 24.0 * s
-    p2cx = sx + T*s + p2r * 0.9
-    p2cy = sy + pipe_ctr_ft * s
-    if p2r > 0.04 and p2cy > sy:
-        ax.add_patch(mpatches.Circle((p2cx, p2cy), p2r,
-                     fill=False, ec=_OUTLINE, lw=1.2, ls="--", zorder=5))
-        ax.add_patch(mpatches.Circle((p2cx, p2cy), p2r * 1.22,
-                     fill=False, ec=_OUTLINE, lw=0.7, ls="--", zorder=4))
-
-    # ─ Section dimensions ─
-    # L2 at top with 1.5H Min note
-    _ext_dim_h(ax, sx, sx + W*s, sy + H1*s, sy + H1*s + 0.55, "L2")
-    ax.text(sx + W*s / 2, sy + H1*s + 0.42, "1.5H Min",
-            ha="center", va="bottom", fontsize=6.5, color=_DIM)
-
-    # W at bottom
-    _dim_h(ax, sx, sx + W*s, sy - F*s - 0.28, "W", gap=0.16, fontsize=8, below=True)
-
-    # F on right
-    _ext_dim_v(ax, sy - F*s, sy, sx + W*s, sx + W*s + 0.50, "F", fontsize=7)
-
-    # Panel titles below
-    ax.text(sx + W*s/2, sy - F*s - 0.68, 'SECTION', ha="center", va="top",
-            fontsize=8.5, color=_LABEL, fontweight="bold")
-    ax.text(sx + W*s/2, sy - F*s - 0.90, '"L" HEADWALL', ha="center", va="top",
-            fontsize=8, color=_LABEL, fontweight="bold")
-
-    ax.set_xlim(ex - 1.5, sx + W*s + 1.2)
-    ax.set_ylim(ey - F*s - 1.6, ey + H1*s + 1.6)
-    _title(ax, 'CIRCULAR PIPE CULVERT "L" HEADWALL  (D89A/D89B)')
+    ax.set_xlim(x0 - 3.0, x1 + 1.2)
+    ax.set_ylim(y0 - 1.4, yW + 1.5)
+    ax.set_aspect("equal")
 
     return _to_png(fig)
 
@@ -1099,222 +1044,108 @@ def _diag_footing() -> bytes:
 
 
 def _diag_box_culvert() -> bytes:
-    """
-    Box culvert diagram.
-    No notch: single cross-section panel (barrel end view).
-    Notch enabled: cross-section left + longitudinal section right.
-    The longitudinal section shows the barrel profile with slab thicknesses
-    from the D80 table, notch cutouts, G-bar locations, and the I1 bar.
-    """
-    # --- Live inputs ---
-    span_ft     = float(_LIVE_PARAMS.get("span_ft",   8.0))
-    height_ft   = float(_LIVE_PARAMS.get("height_ft", 6.0))
-    barrel_ft   = float(_LIVE_PARAMS.get("barrel_length_ft", 20.0))
-    cover_ft    = int(_LIVE_PARAMS.get("max_earth_cover_ft", 10))
-    notch_ends  = str(_LIVE_PARAMS.get("notch_ends", "None"))
-    notch_depth = float(_LIVE_PARAMS.get("notch_depth_in", 3.0))
-    show_notch  = notch_ends != "None"
-    notch_left  = notch_ends in ("Both Ends", "Inlet End Only")
-    notch_right = notch_ends in ("Both Ends", "Outlet End Only")
+    """D80 single box culvert — proportional cross-section, S / H / cover only."""
+    span_ft   = float(_LIVE_PARAMS.get("span_ft",   8.0))
+    height_ft = float(_LIVE_PARAMS.get("height_ft", 6.0))
+    cover_ft  = int(_LIVE_PARAMS.get("max_earth_cover_ft", 10))
 
-    # D80 table lookup for actual slab thicknesses (used in longitudinal section)
-    T1_in = T3_in = 9.5
+    T1_in, T2_in, T3_in = 9.5, 8.5, 8.5
     try:
         from vistadetail.engine.rules.box_culvert_rules import _D80
-        cover_key = 20 if cover_ft > 10 else 10
-        row = _D80.get((int(span_ft), int(height_ft), cover_key))
+        ck = 20 if cover_ft > 10 else 10
+        row = _D80.get((int(span_ft), int(height_ft), ck))
         if row:
-            T1_in = float(row["T1"])
-            T3_in = float(row["T3"])
+            T1_in, T2_in, T3_in = row["T1"], row["T2"], row["T3"]
     except Exception:
         pass
 
-    # --- Cross-section scale (max inner dim → 5 plot units) ---
-    max_dim = max(span_ft, height_ft, 1.0)
-    sc_cs   = 5.0 / max_dim
-    S       = span_ft   * sc_cs
-    H       = height_ft * sc_cs
-    T       = max(0.35, min(0.65, sc_cs * 0.75))
-    total_w = S + 2 * T
-    total_h = H + 2 * T
+    T1, T2, T3 = T1_in/12, T2_in/12, T3_in/12
+    S, H = span_ft, height_ft
 
-    # --- Figure layout ---
-    if show_notch:
-        fig   = plt.figure(figsize=(13.5, 6.5), facecolor=_BG)
-        ax    = fig.add_axes([0.02, 0.08, 0.34, 0.88])
-        ax_ls = fig.add_axes([0.42, 0.10, 0.56, 0.82])
-        for a in [ax, ax_ls]:
-            a.set_aspect("equal"); a.axis("off"); a.set_facecolor(_BG)
-    else:
-        fig, ax = _fig(7.5, 6.5)
+    max_dim = max(S + 2*T2, H + T1 + T3, 1.0)
+    sc = 5.5 / max_dim
+    Sp, Hp = S*sc, H*sc
+    T1p, T2p, T3p = T1*sc, T2*sc, T3*sc
+    total_w, total_h = Sp + 2*T2p, Hp + T1p + T3p
 
-    # =========================================================
-    # CROSS-SECTION panel (existing view)
-    # =========================================================
-    ax.set_xlim(-1.5, total_w + 2.2)
-    ax.set_ylim(-1.8, total_h + 1.5)
+    fig, ax = _fig(8.5, 7.0)
+    ox, oy = 1.5, 1.5
+    ax.set_xlim(ox - 1.8, ox + total_w + 2.2)
+    ax.set_ylim(oy - 1.8, oy + total_h + 1.8)
 
-    _rect(ax, 0, 0, total_w, total_h, fc=_CONCRETE, ec=_OUTLINE, lw=2.0)
-    _rect(ax, T, T, S, H, fc="white", ec=_OUTLINE, lw=1.2)
+    _rect(ax, ox, oy, total_w, total_h, fc=_CONCRETE, ec=_OUTLINE, lw=2.5)
+    _rect(ax, ox+T2p, oy+T3p, Sp, Hp, fc="white", ec=_OUTLINE, lw=1.5)
 
-    for offset in [0.10, 0.25]:
-        ax.plot([offset, offset], [T + 0.12, T + H - 0.12],
-                color=_REBAR, lw=1.0, zorder=4)
-        ax.plot([total_w - offset, total_w - offset], [T + 0.12, T + H - 0.12],
-                color=_REBAR, lw=1.0, zorder=4)
-    for offset in [0.10, 0.25]:
-        ax.plot([T + 0.08, T + S - 0.08], [offset, offset],
-                color=_REBAR, lw=0.8, zorder=4)
-        ax.plot([T + 0.08, T + S - 0.08], [total_h - offset, total_h - offset],
-                color=_REBAR, lw=0.8, zorder=4)
+    _dim_h(ax, ox+T2p, ox+T2p+Sp, oy+T3p+Hp*0.5,
+           f"S = {_fmt_dim_value('span_ft', span_ft)}", gap=-0.28, fontsize=10, below=True)
+    _dim_v(ax, oy+T3p, oy+T3p+Hp, ox+T2p+Sp+T2p+0.32,
+           f"H = {_fmt_dim_value('height_ft', height_ft)}", fontsize=10)
 
-    s_label = _fmt_dim_value("span_ft",   span_ft)
-    h_label = _fmt_dim_value("height_ft", height_ft)
-    b_label = _fmt_dim_value("barrel_length_ft", barrel_ft)
+    ax.text(ox+total_w*0.5, oy+total_h+1.2,
+            f"Max Earth Cover = {cover_ft}'-0\"",
+            ha="center", fontsize=9.5, color=_LABEL, fontweight="bold")
 
-    _dim_h(ax, T, T + S, T + H * 0.28, f"S = {s_label}", gap=-0.30, fontsize=9)
-    _dim_v(ax, T, T + H, T + S * 0.82, f"H = {h_label}", gap=0.18, fontsize=9)
+    _axes_compass(ax, ox-1.5, oy-1.4)
+    _title(ax, "SINGLE BOX CULVERT  (D80)")
+    return _to_png(fig)
 
-    ax.text(total_w / 2, T + H * 0.68,
-            f"L = {b_label}\n(Barrel Length)",
-            ha="center", va="center", fontsize=7.5, color="#555",
-            bbox=dict(boxstyle="round", fc="white", ec="#ccc", alpha=0.88), zorder=5)
-    ax.text(total_w / 2, -1.35,
-            f"Max Earth Cover = {cover_ft}'",
-            ha="center", va="center", fontsize=8.0, color=_LABEL, fontweight="bold")
-    if show_notch:
-        ax.text(total_w / 2, -1.62,
-                f"Notch: {notch_ends}  ({notch_depth:.0f}\" deep)",
-                ha="center", va="center", fontsize=7.0, color=_LABEL, fontweight="bold",
-                bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=_OUTLINE, lw=0.7))
 
-    _axes_compass(ax, -1.2, -1.4)
-    _title(ax, "CROSS SECTION" if show_notch else "BOX CULVERT -- CROSS SECTION")
+def _diag_double_box_culvert() -> bytes:
+    """D81 double box culvert — proportional cross-section, S / H / cover only."""
+    span_ft   = float(_LIVE_PARAMS.get("span_ft",   8.0))
+    height_ft = float(_LIVE_PARAMS.get("height_ft", 6.0))
+    cover_ft  = int(_LIVE_PARAMS.get("max_earth_cover_ft", 10))
 
-    # =========================================================
-    # LONGITUDINAL SECTION panel (when notch is active)
-    # =========================================================
-    if show_notch:
-        T1_ft    = T1_in / 12.0
-        T3_ft    = T3_in / 12.0
-        tot_h_ft = T1_ft + height_ft + T3_ft
+    T1_in, T2_in, T3_in = 9.5, 8.5, 10.5
+    try:
+        from vistadetail.engine.rules.double_box_culvert_rules import _D81_TABLE
+        ck = 20 if cover_ft > 10 else 10
+        row = _D81_TABLE.get((int(span_ft), int(height_ft), ck))
+        if row:
+            T1_in, T2_in, T3_in = row["T1"], row["T2"], row["T3"]
+    except Exception:
+        pass
 
-        # Scale: barrel length → 7.0 plot units, height proportional
-        sc_ls = min(7.0 / barrel_ft, 3.5 / max(tot_h_ft, 1.0))
-        bL  = barrel_ft * sc_ls
-        bH  = height_ft * sc_ls
-        t1  = T1_ft * sc_ls
-        t3  = T3_ft * sc_ls
-        # Notch length in plot units — cap at 15 % of barrel length for readability
-        nd  = min((notch_depth / 12.0) * sc_ls, bL * 0.15)
-        nh_r = t1 * 0.45   # notch void height in roof slab
-        nh_i = t3 * 0.45   # notch void height in invert slab
+    T1, T2, T3 = T1_in/12, T2_in/12, T3_in/12
+    S, H = span_ft, height_ft
 
-        # Coordinate origin (bottom-left of invert)
-        ox = 0.8
-        oy = 0.6
-        x0 = ox;       x1 = ox + bL
-        y_ib = oy;     y_it = oy + t3          # invert bottom / top
-        y_rb = oy + t3 + bH                    # roof slab bottom
-        y_rt = y_rb + t1                        # roof slab top
+    max_dim = max(2*S + 3*T2, H + T1 + T3, 1.0)
+    sc = 7.5 / max_dim
+    Sp, Hp = S*sc, H*sc
+    T1p, T2p, T3p = T1*sc, T2*sc, T3*sc
+    total_w = 2*Sp + 3*T2p
+    total_h = Hp + T1p + T3p
 
-        # ---- invert slab polygon ----
-        inv_pts = [(x0, y_ib)]
-        if notch_left:
-            inv_pts += [(x0, y_it - nh_i), (x0 + nd, y_it - nh_i), (x0 + nd, y_it)]
-        else:
-            inv_pts.append((x0, y_it))
-        if notch_right:
-            inv_pts += [(x1 - nd, y_it), (x1 - nd, y_it - nh_i), (x1, y_it - nh_i)]
-        else:
-            inv_pts.append((x1, y_it))
-        inv_pts.append((x1, y_ib))
-        ax_ls.add_patch(plt.Polygon(inv_pts, closed=True,
-                                    fc=_CONCRETE, ec=_OUTLINE, lw=1.5, zorder=2))
+    fig, ax = _fig(11.0, 7.0)
+    ox, oy = 1.5, 1.5
+    ax.set_xlim(ox - 1.8, ox + total_w + 2.8)
+    ax.set_ylim(oy - 1.8, oy + total_h + 1.8)
 
-        # ---- roof slab polygon ----
-        roof_pts = []
-        if notch_left:
-            roof_pts += [(x0 + nd, y_rb), (x0 + nd, y_rb + nh_r), (x0, y_rb + nh_r)]
-        else:
-            roof_pts.append((x0, y_rb))
-        roof_pts.append((x0, y_rt))
-        roof_pts.append((x1, y_rt))
-        if notch_right:
-            roof_pts += [(x1, y_rb + nh_r), (x1 - nd, y_rb + nh_r), (x1 - nd, y_rb)]
-        else:
-            roof_pts.append((x1, y_rb))
-        ax_ls.add_patch(plt.Polygon(roof_pts, closed=True,
-                                    fc=_CONCRETE, ec=_OUTLINE, lw=1.5, zorder=2))
+    # Left barrel
+    _rect(ax, ox,          oy, Sp+2*T2p, total_h, fc=_CONCRETE, ec=_OUTLINE, lw=2.5)
+    _rect(ax, ox+T2p,      oy+T3p, Sp, Hp, fc="white", ec=_OUTLINE, lw=1.5)
+    # Right barrel
+    _rect(ax, ox+Sp+T2p,   oy, Sp+2*T2p, total_h, fc=_CONCRETE, ec=_OUTLINE, lw=2.5)
+    _rect(ax, ox+Sp+2*T2p, oy+T3p, Sp, Hp, fc="white", ec=_OUTLINE, lw=1.5)
+    # Center wall
+    _rect(ax, ox+Sp+T2p, oy, T2p, total_h, fc="#c2c2c2", ec=_OUTLINE, lw=2.0)
 
-        # ---- earth fill above roof ----
-        earth_h = t1 * 0.55
-        _rect(ax_ls, x0, y_rt, bL, earth_h, fc=_SOIL, ec=_SOIL, lw=0.5,
-              hatch="....", zorder=1)
-        ax_ls.text(x0 + bL * 0.5, y_rt + earth_h * 0.5, "EARTH",
-                   ha="center", va="center", fontsize=6, color=_DIM, style="italic")
+    # Centerline tick
+    cx_ctr = ox + Sp + 1.5*T2p
+    ax.plot([cx_ctr, cx_ctr], [oy+total_h, oy+total_h+0.45], "--", color="#555", lw=0.8)
+    ax.text(cx_ctr, oy+total_h+0.55, "¢ RCB", ha="center", fontsize=7, color="#555")
 
-        # ---- G-bar dots at each notch ----
-        for is_left in [True, False]:
-            if (is_left and notch_left) or (not is_left and notch_right):
-                gx = x0 if is_left else x1
-                # G-bar in roof notch — dot (bar runs into page in longitudinal section)
-                gy_r = y_rb + nh_r * 0.5
-                # G-bar in invert notch
-                gy_i = y_it - nh_i * 0.5
-                ax_ls.plot(gx, gy_r, "o", color=_REBAR, ms=5, zorder=6)
-                ax_ls.plot(gx, gy_i, "o", color=_REBAR, ms=5, zorder=6)
-                lx = gx - 0.22 if is_left else gx + 0.22
-                ha = "right" if is_left else "left"
-                ax_ls.text(lx, (gy_r + gy_i) / 2, "G1",
-                           ha=ha, va="center", fontsize=6.5,
-                           color=_REBAR, fontweight="bold")
+    _dim_h(ax, ox+T2p, ox+T2p+Sp, oy+T3p+Hp*0.5,
+           f"S = {_fmt_dim_value('span_ft', span_ft)}", gap=-0.28, fontsize=10, below=True)
+    _dim_v(ax, oy+T3p, oy+T3p+Hp, ox+total_w+0.38,
+           f"H = {_fmt_dim_value('height_ft', height_ft)}", fontsize=10)
 
-        # ---- I1 bar (longitudinal invert slab bar) ----
-        i1_y  = y_ib + t3 * 0.32
-        i1_x0 = x0 + nd + 0.03 if notch_left  else x0 + 0.06
-        i1_x1 = x1 - nd - 0.03 if notch_right else x1 - 0.06
-        ax_ls.plot([i1_x0, i1_x1], [i1_y, i1_y], color=_REBAR, lw=1.2, zorder=5)
-        ax_ls.text((i1_x0 + i1_x1) / 2, i1_y - 0.10, "I1",
-                   ha="center", va="top", fontsize=6, color=_REBAR)
+    ax.text(ox+total_w*0.5, oy+total_h+1.2,
+            f"Max Earth Cover = {cover_ft}'-0\"",
+            ha="center", fontsize=9.5, color=_LABEL, fontweight="bold")
 
-        # ---- Dimension labels ----
-        _ext_dim_h(ax_ls, x0, x1, y_ib, y_ib - 0.42, "L", fontsize=8)
-        _ext_dim_v(ax_ls, y_it, y_rb, x1, x1 + 0.42, "H", fontsize=8)
-        # T1 and T3 callouts on the left
-        ax_ls.annotate(f"T1={T1_in:.1f}\"",
-                       xy=(x0, (y_rb + y_rt) / 2),
-                       xytext=(x0 - 0.55, (y_rb + y_rt) / 2),
-                       fontsize=6.5, color=_LABEL, fontweight="bold", ha="right", va="center",
-                       arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.5))
-        ax_ls.annotate(f"T3={T3_in:.1f}\"",
-                       xy=(x0, (y_ib + y_it) / 2),
-                       xytext=(x0 - 0.55, (y_ib + y_it) / 2),
-                       fontsize=6.5, color=_LABEL, fontweight="bold", ha="right", va="center",
-                       arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.5))
-        # Notch depth callout at right end (if right end has notch)
-        if notch_right:
-            _dim_h(ax_ls, x1 - nd, x1, y_rt + 0.18,
-                   f"{notch_depth:.0f}\"", gap=0.10, fontsize=6)
-        elif notch_left:
-            _dim_h(ax_ls, x0, x0 + nd, y_rt + 0.18,
-                   f"{notch_depth:.0f}\"", gap=0.10, fontsize=6)
-
-        # End labels
-        if notch_left:
-            ax_ls.text(x0, y_ib - 0.18, "INLET",
-                       ha="center", va="top", fontsize=6.5, color=_LABEL, fontweight="bold")
-        if notch_right:
-            ax_ls.text(x1, y_ib - 0.18, "OUTLET",
-                       ha="center", va="top", fontsize=6.5, color=_LABEL, fontweight="bold")
-
-        ax_ls.text((x0 + x1) / 2, y_rt + 0.60,
-                   "LONGITUDINAL SECTION  (BARREL END DETAIL)",
-                   ha="center", va="bottom", fontsize=8, color=_LABEL, fontweight="bold")
-
-        ax_ls.set_xlim(x0 - 1.1, x1 + 1.1)
-        ax_ls.set_ylim(y_ib - 0.75, y_rt + 0.85)
-
+    _axes_compass(ax, ox-1.5, oy-1.4)
+    _title(ax, "DOUBLE BOX CULVERT  (D81)")
     return _to_png(fig)
 
 
@@ -2461,6 +2292,7 @@ _DIAGRAM_FN: dict[str, callable] = {
     "Wing Wall":               _diag_wing_wall,
     "Spread Footing":          _diag_footing,
     "Box Culvert":             _diag_box_culvert,
+    "Double Box Culvert":      _diag_double_box_culvert,
     "Retaining Wall":          _diag_retaining_wall,
     "Caltrans Retaining Wall": _diag_caltrans_retaining_wall,
     "Sound Wall":              _diag_sound_wall,

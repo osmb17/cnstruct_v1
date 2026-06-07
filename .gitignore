@@ -41,5 +41,6 @@ out/
 /dist/
 /build/pyi/
 desktop/src-tauri/binaries/
+desktop/src-tauri/sidecar/
 desktop/src-tauri/target/
 desktop/src-tauri/gen/schemas/

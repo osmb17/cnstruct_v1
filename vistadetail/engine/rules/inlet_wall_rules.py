@@ -349,13 +349,21 @@ def rule_g2_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     # ── X: interior derived from exterior and T ─────────────────────────
     x_inside = x_ext - 2.0 * t
 
-    # ── Y: interior is FIXED per Caltrans D73A ──────────────────────────
-    y_inside = _MIN_INTERIOR_Y_IN   # always 35.375" = 2'-11 3/8"
-    y_ext = y_inside + 2.0 * t
+    # ── Y: interior FIXED per Caltrans D73A, unless the user overrides Y ──
+    y_dim_override = getattr(p, "y_dim_ft", None)
+    if y_dim_override:
+        y_ext = float(y_dim_override) * 12.0
+        y_inside = y_ext - 2.0 * t
+    else:
+        y_inside = _MIN_INTERIOR_Y_IN   # fixed 3'-0"
+        y_ext = y_inside + 2.0 * t
 
     log.step(f"T = {t:.0f}\"  (user input)")
     log.step(f"X exterior = {fmt_inches(x_ext)}  →  X interior = {fmt_inches(x_ext)} − 2×{t:.0f}\" = {fmt_inches(x_inside)}")
-    log.step(f"Y interior = {fmt_inches(y_inside)} (fixed 3'-0\", Caltrans D73A)  →  Y exterior = {fmt_inches(y_inside)} + 2×{t:.0f}\" = {fmt_inches(y_ext)}")
+    if y_dim_override:
+        log.step(f"Y exterior = {fmt_inches(y_ext)} (override)  →  Y interior = {fmt_inches(y_ext)} − 2×{t:.0f}\" = {fmt_inches(y_inside)}")
+    else:
+        log.step(f"Y interior = {fmt_inches(y_inside)} (fixed 3'-0\", Caltrans D73A)  →  Y exterior = {fmt_inches(y_inside)} + 2×{t:.0f}\" = {fmt_inches(y_ext)}")
 
     n = int(getattr(p, "num_structures", 1)) or 1
 
