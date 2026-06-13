@@ -2115,16 +2115,13 @@ def _diag_wingwall_type_d() -> bytes:
     H_wall = float(_LIVE_PARAMS.get("wall_height_ft", 8.0))   # full height at box
     LOW    = float(_LIVE_PARAMS.get("wall_length_ft", 12.0))  # each wing length
 
-    # Box clear span / height (Type D applies to boxes up to 5'-0"). Use live
-    # values when present, else the plan's "5'-0" Max" placeholders.
-    sv = _LIVE_PARAMS.get("box_span_ft")
-    hv = _LIVE_PARAMS.get("box_height_ft")
-    S  = float(sv) if sv not in (None, "") else 5.0
-    Hb = float(hv) if hv not in (None, "") else min(5.0, H_wall * 0.62)
-    Hb = min(Hb, H_wall - 0.5)                                 # box shorter than wall
-    # Plan shows nominal "5'-0" Max" placeholders unless a live value is given.
-    s_lbl  = "5'-0\"\nMax" if sv in (None, "") else fmt_inches(S * 12.0)
-    hb_lbl = "5'-0\"\nMax" if hv in (None, "") else fmt_inches(Hb * 12.0)
+    # Type D applies only to boxes up to 5'-0", so the plan fixes both the box
+    # clear span S and clear height "H" at the nominal "5'-0" Max" (the Type-E
+    # box span/height inputs do not apply here).
+    S  = 5.0
+    Hb = min(5.0, H_wall - 0.5)                                # box shorter than wall
+    s_lbl  = "5'-0\"\nMax"
+    hb_lbl = "5'-0\"\nMax"
 
     Wtot = 2.0 * LOW + S          # overall elevation width (ft, used as data units)
 
