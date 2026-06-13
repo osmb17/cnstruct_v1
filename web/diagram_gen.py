@@ -2556,8 +2556,9 @@ def _d84_plan_panel(ax, ox, oy, t, M):
 
 def _diag_d84_typed() -> bytes:
     """
-    D84 STRAIGHT WINGWALL — selected type only, PLAN (left) + END ELEVATION
-    (right). Type A/C flare (DETAIL Y); Type B straight (DETAIL X, R=T3).
+    D84 STRAIGHT WINGWALL — selected type only. Types A/B show the END
+    ELEVATION; Type C shows the PLAN. Type A/C flare (DETAIL Y); Type B
+    straight (DETAIL X, R=T3).
     """
     t = str(_LIVE_PARAMS.get("wingwall_type", "A")).upper()
     if t not in ("A", "B", "C"):
@@ -2566,31 +2567,33 @@ def _diag_d84_typed() -> bytes:
     L = float(_LIVE_PARAMS.get("wall_length_ft", 12.0))
     M = min(L, 1.5 * H)                     # plan length of the wingwall
     box_w = max(3.0, 0.45 * H)
-    LA = M * 0.85
 
-    fr = math.radians(_D84_FLARE[t])
-    plan_deep = math.sin(fr) * M            # how far the plan flares down
-    plan_tip = math.cos(fr) * M             # how far it flares left
+    # ── Type C: PLAN only ───────────────────────────────────────────────────
+    if t == "C":
+        fr = math.radians(_D84_FLARE[t])
+        plan_deep = math.sin(fr) * M
+        plan_tip = math.cos(fr) * M
+        fig, ax = _fig(w=9.0, h=9.0)
+        _d84_plan_panel(ax, 0.0, 0.0, t, M)
+        ax.text(-plan_tip * 0.45, -plan_deep - 2.4, "PLAN", ha="center",
+                va="top", fontsize=10, color=_TITLE_CLR, fontweight="bold")
+        ax.set_xlim(-plan_tip - 4.0, 6.0)
+        ax.set_ylim(-plan_deep - 3.2, 4.5)
+        _title(ax, f"WINGWALL — TYPE {t}  (D84 PLAN)")
+        return _to_png(fig)
 
-    fig, ax = _fig(w=15.0, h=8.6)
-
-    # ── PLAN panel (left) ───────────────────────────────────────────────────
-    plan_ox = 0.0
-    _d84_plan_panel(ax, plan_ox, 0.0, t, M)
-    ax.text(plan_ox - plan_tip * 0.45, -plan_deep - 2.4, "PLAN", ha="center",
-            va="top", fontsize=10, color=_TITLE_CLR, fontweight="bold")
-
-    # ── END ELEVATION panel (right) ─────────────────────────────────────────
-    elev_ox = M + 9.0
-    _d84_elev_panel(ax, elev_ox, t, H, L)
+    # ── Types A / B: END ELEVATION only ─────────────────────────────────────
+    fig, ax = _fig(w=(12.0 if t == "B" else 11.0), h=8.6)
+    _d84_elev_panel(ax, 0.0, t, H, L)
 
     if t == "B":
-        x_right = elev_ox + box_w + L + 4.5
-    else:
-        x_right = elev_ox + box_w + 3.0
-    ax.set_xlim(-plan_tip - 4.0, x_right)
-    ax.set_ylim(min(-plan_deep - 3.2, -6.2), H + 4.0)
-    _title(ax, f"WINGWALL — TYPE {t}  (D84 PLAN & END ELEVATION)")
+        ax.set_xlim(-1.5, box_w + L + 5.0)
+        ax.set_ylim(-6.4, H + 4.0)
+    else:                                   # Type A (flared, wingwall to the left)
+        LA = M * 0.85
+        ax.set_xlim(-LA - 4.0, box_w + 3.5)
+        ax.set_ylim(-4.8, H + 4.0)
+    _title(ax, f"WINGWALL — TYPE {t}  (D84 END ELEVATION)")
     return _to_png(fig)
 
 
