@@ -851,7 +851,7 @@ _PREFERRED_ORDER = [
     "G1 Inlet", "G3 Inlet", "G4 Inlet", "G5 Inlet", "G6 Inlet",
     "Straight Headwall", "L Headwall",
     "Box Culvert", "Double Box Culvert", "Junction Structure",
-    "Wingwall", "Wing Wall",
+    "Wingwall",
 ]
 # Only show templates that are actually registered — names in _PREFERRED_ORDER
 # that haven't been deployed yet are silently skipped rather than crashing.

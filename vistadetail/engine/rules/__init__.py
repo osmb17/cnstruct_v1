@@ -64,12 +64,6 @@ from vistadetail.engine.rules.l_headwall_rules import (
     rule_lhw_ws_bars,
     rule_lhw_st_bars,
 )
-from vistadetail.engine.rules.wing_wall_rules import (
-    rule_wing_horiz,
-    rule_wing_vert,
-    rule_wing_corner,
-    rule_validate_wing,
-)
 from vistadetail.engine.rules.box_culvert_rules import (
     rule_bc_a_bars,
     rule_bc_b_bars,
@@ -291,11 +285,6 @@ RULE_REGISTRY: dict = {
     "rule_lhw_tw_bars":              rule_lhw_tw_bars,
     "rule_lhw_ws_bars":              rule_lhw_ws_bars,
     "rule_lhw_st_bars":              rule_lhw_st_bars,
-    # Wing Wall
-    "rule_wing_horiz":               rule_wing_horiz,
-    "rule_wing_vert":                rule_wing_vert,
-    "rule_wing_corner":              rule_wing_corner,
-    "rule_validate_wing":            rule_validate_wing,
     # Double Box Culvert (D81)
     "rule_dbc_validate":             rule_dbc_validate,
     "rule_dbc_geometry":             rule_dbc_geometry,

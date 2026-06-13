@@ -22,8 +22,8 @@ Usage:
     comp = Composer()
     comp.add("Inlet – 9in Wall", "I", inlet_params)
     comp.add("Headwall",          "HW", hw_params)
-    comp.add("Wing Wall",         "WL", wing_params_left)
-    comp.add("Wing Wall",         "WR", wing_params_right)
+    comp.add("Wingwall",          "WL", wing_params_left)
+    comp.add("Wingwall",          "WR", wing_params_right)
     comp.add("Spread Footing",    "FT", footing_params)
 
     combined, breakdown = comp.generate(log)

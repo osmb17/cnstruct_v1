@@ -1086,7 +1086,6 @@ _DRAW_MAP: dict[str, Any] = {
     "G2 Expanded Inlet Top":  _draw_g2_inlet_top,
     "Straight Headwall":      _draw_headwall,
     "Junction Structure":     _draw_junction_box,
-    "Wing Wall":              _draw_wall_elevation,
     "Box Culvert":            _draw_box_culvert,
     "Retaining Wall":         _draw_retaining_wall,
     "Flat Slab":              _draw_slab_plan,

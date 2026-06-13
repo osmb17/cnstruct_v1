@@ -188,10 +188,6 @@ _REF_MAP: dict[str, str] = {
     "rule_hw_spreaders":        "Caltrans D89A — wall spreaders",
     "rule_hw_standees":         "Caltrans D89A — mat standees",
     "rule_validate_headwall":   "Caltrans D89A — height validation",
-    # ── Wing Wall ────────────────────────────────────────────────────────
-    "rule_wing_horiz":          "Wing wall — horizontal bars EF",
-    "rule_wing_vert":           "Wing wall — vertical bars EF",
-    "rule_wing_corner":         "Wing wall — corner bars",
     # ── Spread Footing ───────────────────────────────────────────────────
     "rule_bottom_transverse":   "Spread footing — transverse bottom bars",
     "rule_bottom_longitudinal": "Spread footing — longitudinal bottom bars",
@@ -274,7 +270,6 @@ _REF_MAP: dict[str, str] = {
     "rule_validate_seatwall":         "Seatwall — validation",
     "rule_validate_sog":              "Slab on grade — validation",
     "rule_validate_sound_wall":       "Sound wall — validation",
-    "rule_validate_wing":             "Wing wall — validation",
     # ── Junction Structure (D91A/D91B) ────────────────────────────────────
     "rule_junc_a_bars":         "Caltrans D91 — junction A-bars (slab transverse)",
     "rule_junc_b_bars":         "Caltrans D91 — junction B-bars (wall vertical)",

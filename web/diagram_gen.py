@@ -981,40 +981,6 @@ def _diag_l_headwall() -> bytes:
     return _to_png(fig)
 
 
-def _diag_wing_wall() -> bytes:
-    """Elevation of tapered wing wall -- L length, H1 (hw), H2 (tip)."""
-    L, H1, H2 = 6.0, 3.5, 0.6
-
-    fig, ax = _fig(7.5, 5.5)
-    ax.set_xlim(-1.2, L + 1.8)
-    ax.set_ylim(-1.2, H1 + 1.2)
-
-    pts = [(0, 0), (L, 0), (L, H2), (0, H1)]
-    poly = plt.Polygon(pts, closed=True, fc=_CONCRETE, ec=_OUTLINE, lw=2.0, zorder=2)
-    ax.add_patch(poly)
-
-    # Rebar hints (vertical bars following taper)
-    for xi in [0.3, 0.8, 1.5, 3.0, 4.5, 5.5]:
-        if xi < L:
-            h_here = H1 + (H2 - H1) * xi / L
-            ax.plot([xi, xi], [0.1, h_here - 0.1], color=_REBAR, lw=1.0, zorder=4)
-
-    # Horizontal rebar
-    for frac in [0.15, 0.45, 0.75]:
-        yi = H1 * frac
-        x_end = L * min(1.0, yi / H2) if H2 > 0 else L
-        ax.plot([0.1, L - 0.1], [yi, yi], color=_REBAR, lw=0.8, zorder=4)
-
-    _ext_dim_h(ax, 0, L, 0, -0.7, "L")
-    _ext_dim_v(ax, 0, H1, 0, -0.8, "H\u2081", fontsize=10)
-    _ext_dim_v(ax, 0, H2, L, L + 0.7, "H\u2082", fontsize=10)
-
-    _axes_compass(ax, -0.9, -1.0)
-    _title(ax, "WING WALL -- ELEVATION")
-
-    return _to_png(fig)
-
-
 def _diag_footing() -> bytes:
     """Plan view of spread footing -- L x W, with D depth callout."""
     L, W = 6.0, 4.5
@@ -2105,6 +2071,381 @@ def _diag_d85_wingwall() -> bytes:
     return _to_png(fig)
 
 
+def _section_bubble(ax, x, y, letter, *, side, size=0.20, fontsize=9):
+    """Caltrans section-cut bubble: a circle with the section letter, a short
+    stub, and a solid wedge arrow showing the cut/view direction.
+      side = 'top' | 'bottom' | 'left' | 'right'  (which way the arrow points)
+    """
+    ax.add_patch(mpatches.Circle((x, y), size, fc="white", ec=_OUTLINE,
+                                 lw=1.4, zorder=8))
+    ax.text(x, y, letter, ha="center", va="center", fontsize=fontsize,
+            color=_LABEL, fontweight="bold", zorder=9)
+    # Stub + filled arrow wedge pointing toward the cut
+    d = size * 1.9
+    if side in ("top", "bottom"):
+        sgn = 1.0 if side == "top" else -1.0
+        ax.plot([x, x], [y + sgn * size, y + sgn * (size + d * 0.45)],
+                color=_OUTLINE, lw=1.4, zorder=8)
+        tip = y + sgn * (size + d)
+        base = y + sgn * (size + d * 0.45)
+        ax.add_patch(plt.Polygon(
+            [(x - size * 0.7, base), (x + size * 0.7, base), (x, tip)],
+            closed=True, fc=_OUTLINE, ec=_OUTLINE, zorder=8))
+    else:
+        sgn = -1.0 if side == "left" else 1.0
+        ax.plot([x + sgn * size, x + sgn * (size + d * 0.45)], [y, y],
+                color=_OUTLINE, lw=1.4, zorder=8)
+        tip = x + sgn * (size + d)
+        base = x + sgn * (size + d * 0.45)
+        ax.add_patch(plt.Polygon(
+            [(base, y - size * 0.7), (base, y + size * 0.7), (tip, y)],
+            closed=True, fc=_OUTLINE, ec=_OUTLINE, zorder=8))
+
+
+def _diag_wingwall_type_d() -> bytes:
+    """
+    D85 TYPE D STRAIGHT WINGWALL — ELEVATION.
+
+    Box-culvert face flanked by two straight wingwalls. #4 @ 9± both faces
+    both ways fills the wall; the top of each wingwall slopes down from the
+    full height at the box to the toe (diagonals). #5 base bars run along the
+    bottom. Section cuts B-B (vertical, through the box) and C-C (horizontal,
+    through a wingwall). Box clear span S and clear height "H" (5'-0" Max each).
+    """
+    H_wall = float(_LIVE_PARAMS.get("wall_height_ft", 8.0))   # full height at box
+    LOW    = float(_LIVE_PARAMS.get("wall_length_ft", 12.0))  # each wing length
+
+    # Box clear span / height (Type D applies to boxes up to 5'-0"). Use live
+    # values when present, else the plan's "5'-0" Max" placeholders.
+    sv = _LIVE_PARAMS.get("box_span_ft")
+    hv = _LIVE_PARAMS.get("box_height_ft")
+    S  = float(sv) if sv not in (None, "") else 5.0
+    Hb = float(hv) if hv not in (None, "") else min(5.0, H_wall * 0.62)
+    Hb = min(Hb, H_wall - 0.5)                                 # box shorter than wall
+    # Plan shows nominal "5'-0" Max" placeholders unless a live value is given.
+    s_lbl  = "5'-0\"\nMax" if sv in (None, "") else fmt_inches(S * 12.0)
+    hb_lbl = "5'-0\"\nMax" if hv in (None, "") else fmt_inches(Hb * 12.0)
+
+    Wtot = 2.0 * LOW + S          # overall elevation width (ft, used as data units)
+
+    fig, ax = _fig(w=12.0, h=12.0 * (H_wall + 4.0) / (Wtot + 3.4))
+
+    # ── Wall envelope (the reinforced elevation) ────────────────────────────
+    _rect(ax, 0.0, 0.0, Wtot, H_wall, fc=_CONCRETE, ec=_OUTLINE, lw=2.0, zorder=2)
+
+    # Box opening (centered, sitting on a thin base strip) — double line = walls
+    base_strip = min(0.6, H_wall * 0.10)
+    bx = (Wtot - S) / 2.0
+    by = base_strip
+    ax.add_patch(mpatches.Rectangle((bx, by), S, Hb, fc="white", ec=_OUTLINE,
+                                    lw=2.0, zorder=5))
+    inset = min(S, Hb) * 0.045
+    ax.add_patch(mpatches.Rectangle((bx + inset, by + inset), S - 2 * inset,
+                                    Hb - 2 * inset, fc="white", ec=_OUTLINE,
+                                    lw=1.0, zorder=5))
+
+    # ── #4 @ 9± mat (both ways) — clipped to the wall, hidden behind the box ─
+    sp_ft = 9.0 / 12.0
+    nx = max(2, int(round(Wtot / sp_ft)))
+    ny = max(2, int(round(H_wall / sp_ft)))
+    box_l, box_r, box_t = bx, bx + S, by + Hb
+    for i in range(nx + 1):
+        xi = i * Wtot / nx
+        if box_l < xi < box_r:
+            # split around the opening
+            ax.plot([xi, xi], [0, by],        color=_REBAR, lw=0.6, zorder=3)
+            ax.plot([xi, xi], [box_t, H_wall], color=_REBAR, lw=0.6, zorder=3)
+        else:
+            ax.plot([xi, xi], [0, H_wall], color=_REBAR, lw=0.6, zorder=3)
+    for j in range(ny + 1):
+        yj = j * H_wall / ny
+        if by < yj < box_t:
+            ax.plot([0, box_l],     [yj, yj], color=_REBAR, lw=0.6, zorder=3)
+            ax.plot([box_r, Wtot],  [yj, yj], color=_REBAR, lw=0.6, zorder=3)
+        else:
+            ax.plot([0, Wtot], [yj, yj], color=_REBAR, lw=0.6, zorder=3)
+
+    # ── Top-of-wingwall slope diagonals (full height at box → toe at ends) ───
+    for (xo, xb) in [(0.0, box_l), (Wtot, box_r)]:
+        ax.plot([xo, xb], [H_wall, by], color=_OUTLINE, lw=2.2, zorder=6)
+        # short hatch ticks along the slope (earth side)
+        for t in range(1, 7):
+            f = t / 7.0
+            hx = xo + (xb - xo) * f
+            hy = H_wall + (by - H_wall) * f
+            nx_ = (by - H_wall); ny_ = -(xb - xo)
+            L = math.hypot(nx_, ny_) or 1.0
+            sgn = 1.0 if xo == 0.0 else -1.0
+            ax.plot([hx, hx + sgn * 0.12 * nx_ / L],
+                    [hy, hy + sgn * 0.12 * ny_ / L],
+                    color=_OUTLINE, lw=0.7, zorder=6)
+
+    # #5 base bars strip
+    ax.plot([0.25, Wtot - 0.25], [by * 0.5, by * 0.5],
+            color=_REBAR, lw=2.4, zorder=6)
+
+    # ── Box dimension labels: S (horizontal, upper) and "H" (vertical) ──────
+    box_cx = (box_l + box_r) / 2.0
+    box_cy = (by + box_t) / 2.0
+    # S — horizontal arrow in the upper third, label block above it
+    yS = by + Hb * 0.72
+    ax.annotate("", xy=(box_r - inset * 2, yS), xytext=(box_l + inset * 2, yS),
+                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=1.0,
+                                mutation_scale=10, shrinkA=0, shrinkB=0), zorder=7)
+    ax.text(box_cx, yS + 0.10, "S\n" + s_lbl, ha="center", va="bottom",
+            fontsize=8.5, color=_LABEL, fontweight="bold", zorder=8,
+            linespacing=1.1)
+    # "H" — vertical arrow through the box, label to its right at mid-height
+    ax.annotate("", xy=(box_cx, box_t - inset * 2), xytext=(box_cx, by + inset * 2),
+                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=1.0,
+                                mutation_scale=10, shrinkA=0, shrinkB=0), zorder=7)
+    ax.text(box_cx + 0.14, box_cy, "\"H\"  " + hb_lbl.replace("\n", " "),
+            ha="left", va="center", fontsize=8.5, color=_LABEL,
+            fontweight="bold", rotation=90, zorder=8)
+
+    # ── Section bubbles: B-B (vertical, thru box) top & bottom ──────────────
+    cx = Wtot / 2.0
+    _section_bubble(ax, cx, H_wall + 0.55, "B", side="bottom")
+    _section_bubble(ax, cx, -0.55,         "B", side="top")
+    # C-C (horizontal, thru a wingwall) left & right
+    cy = H_wall * 0.55
+    _section_bubble(ax, -0.70,        cy, "C", side="right")
+    _section_bubble(ax, Wtot + 0.70,  cy, "C", side="left")
+
+    # ── Callouts ────────────────────────────────────────────────────────────
+    ax.annotate("#4 @ 9± BOTH\nFACES BOTH WAYS",
+                xy=(box_l * 0.45, H_wall * 0.72),
+                xytext=(0.3, H_wall + 1.55),
+                fontsize=8, color=_LABEL, fontweight="bold", ha="left", va="bottom",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.9,
+                                connectionstyle="arc3,rad=-0.25"), zorder=9)
+    ax.annotate("#5", xy=(Wtot * 0.80, by * 0.5),
+                xytext=(Wtot * 0.84, -0.85),
+                fontsize=9, color=_LABEL, fontweight="bold", ha="center", va="top",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.9,
+                                connectionstyle="arc3,rad=0.2"), zorder=9)
+    ax.text(-1.15, H_wall * 0.5, "SEE NOTE 1", rotation=90, ha="center",
+            va="center", fontsize=7.5, color=_DIM, fontweight="bold")
+
+    ax.text(cx, H_wall * 0.45, "ELEVATION", ha="center", va="center",
+            fontsize=9, color=_LABEL, fontweight="bold", alpha=0.16, zorder=1)
+
+    ax.set_xlim(-1.7, Wtot + 1.7)
+    ax.set_ylim(-1.9, H_wall + 2.7)
+    _title(ax, "WINGWALL — TYPE D STRAIGHT (D85)")
+    _subtitle(ax, "Elevation.  Details similar for multiple span boxes (Note 3).")
+    return _to_png(fig)
+
+
+def _e_step_profile(H: float, LOW: float):
+    """Stepped (1.5:1) top profile for a Type E wingwall, full height H at the
+    box face dropping to the toe over length LOW.
+
+    Returns (shelves, top, riser, tread) where:
+      shelves = [(x0, x1, level), ...]  the horizontal treads (box -> toe)
+      top     = [(x, y), ...]           polygon top edge (box -> toe)
+    Risers are kept in the plan's 1'-0"-1'-6" band; tread = 1.5 x riser.
+    """
+    n = max(1, math.ceil(H / 1.5))     # risers <= 1'-6"
+    riser = H / n
+    tread = 1.5 * riser                 # 1.5:1 slope
+    shelves = []
+    x, y = 0.0, H
+    while y > 1e-6 and x < LOW - 1e-6:
+        x1 = min(x + tread, LOW)
+        shelves.append((x, x1, y))
+        x = x1
+        y = y - riser
+    if x < LOW - 1e-6:                  # flat toe remainder
+        shelves.append((x, LOW, max(0.0, y)))
+    top = []
+    for (x0, x1, lvl) in shelves:
+        top.append((x0, lvl))
+        top.append((x1, lvl))
+    return shelves, top, riser, tread
+
+
+def _e_env_h(x: float, shelves) -> float:
+    """Wall height at horizontal position x (the tread level containing x)."""
+    for (x0, x1, lvl) in shelves:
+        if x0 - 1e-9 <= x <= x1 + 1e-9:
+            return lvl
+    return shelves[-1][2] if shelves else 0.0
+
+
+def _e_env_x(y: float, shelves) -> float:
+    """Right-most x where the wall is at least y tall."""
+    xr = 0.0
+    for (x0, x1, lvl) in shelves:
+        if lvl >= y - 1e-9:
+            xr = x1
+    return xr
+
+
+def _e_panel(ax, ox: float, H: float, LOW: float, shelves, top, riser, face: str):
+    """Draw one Type E longitudinal section at x-offset ox. face in
+    {'outside', 'inside'} selects which reinforcement + callouts to show."""
+    cov = 0.18                                  # display cover
+    X = lambda v: v + ox
+
+    # ── Stepped concrete profile (founds on RCB slab at y=0) ────────────────
+    poly = [(X(0.0), 0.0)] + [(X(px), py) for (px, py) in top] + [(X(LOW), 0.0)]
+    ax.add_patch(plt.Polygon(poly, closed=True, fc=_CONCRETE, ec=_OUTLINE,
+                             lw=2.0, zorder=2))
+
+    # Footing / cutoff wall block at the box face (bottom-left)
+    fw, fh = 1.4, 1.0
+    _rect(ax, X(-fw + 0.4), -fh, fw, fh, fc=_FOOTING, ec=_OUTLINE, lw=1.6, zorder=3)
+    ax.add_patch(mpatches.Rectangle((X(-fw + 0.6), -fh + 0.18), 0.32, fh - 0.36,
+                                    fill=False, ec=_REBAR, lw=1.2, zorder=5))
+    for yy in (-fh + 0.22, -0.22):
+        ax.plot([X(-fw + 0.5), X(0.9)], [yy, yy], color=_REBAR, lw=1.0, zorder=5)
+
+    # ── 1.5:1 slope diagonal + "L" bars (both faces) ────────────────────────
+    x_toe = _e_env_x(0.05, shelves)
+    ax.plot([X(0.15), X(x_toe - 0.15)], [H - cov, 0.2],
+            color=_REBAR, lw=1.6, zorder=6)
+    ax.plot([X(0.30), X(x_toe - 0.05)], [H - cov - 0.22, 0.05],
+            color=_REBAR, lw=1.6, zorder=6)
+
+    # ── Vertical bars: #4 @12 (outside) / 'n' bars (inside), step-cut ───────
+    nv = max(3, int(round(LOW / 1.2)))
+    for i in range(1, nv):
+        xv = i * LOW / nv
+        hv = _e_env_h(xv, shelves)
+        if hv > cov + 0.1:
+            ax.plot([X(xv), X(xv)], [-0.6, hv - cov], color=_REBAR,
+                    lw=0.9, zorder=4)
+
+    # ── Horizontal step-following bars: 'k' (outside) / 'b'+'e' (inside) ────
+    nh = max(3, int(round(H / 0.9)))
+    for j in range(1, nh):
+        yh = j * H / nh
+        xr = _e_env_x(yh, shelves)
+        if xr > cov + 0.1:
+            ax.plot([X(cov), X(xr - cov)], [yh, yh], color=_REBAR,
+                    lw=0.9, ls="--" if face == "inside" else "-", zorder=4)
+
+    # ── #5 along top, Tot 2 (outside face only) ─────────────────────────────
+    if face == "outside":
+        for off in (cov + 0.06, cov + 0.20):
+            tp = [(X(px), py - off) for (px, py) in top]
+            xs, ys = zip(*tp)
+            ax.plot(xs, ys, color=_REBAR, lw=2.2, zorder=7)
+
+    # ── Section "A-A" markers (view direction) ──────────────────────────────
+    _section_bubble(ax, X(LOW * 0.30), H + 0.55, "A", side="bottom", size=0.18)
+    _section_bubble(ax, X(LOW * 0.30), -fh - 0.45, "A", side="top", size=0.18)
+
+    # ── Caption ─────────────────────────────────────────────────────────────
+    cap_face = "Outside face reinforcement shown" if face == "outside" \
+        else "Inside face reinforcement shown"
+    ax.text(X(LOW / 2), -fh - 2.05, "LONGITUDINAL SECTION", ha="center",
+            va="top", fontsize=8.5, color=_LABEL, fontweight="bold")
+    ax.text(X(LOW / 2), -fh - 2.40, cap_face, ha="center", va="top",
+            fontsize=7, color="#555", style="italic")
+
+
+def _diag_wingwall_type_e() -> bytes:
+    """
+    D85 TYPE E STEPPED WINGWALL (single box culvert) — two longitudinal
+    sections (outside-face and inside-face reinforcement), per the standard
+    plan. 1.5:1 stepped top, founds on the RCB bottom slab.
+    """
+    H   = float(_LIVE_PARAMS.get("wall_height_ft", 8.0))
+    LOW = float(_LIVE_PARAMS.get("wall_length_ft", 12.0))
+    LOW = max(LOW, 2.0)
+    shelves, top, riser, tread = _e_step_profile(H, LOW)
+
+    gap = 7.0
+    ox_in = LOW + gap                       # inside-face panel offset
+    Wfig = (2 * LOW + gap)
+
+    fig, ax = _fig(w=15.0, h=15.0 * (H + 7.0) / (Wfig + 8.0))
+
+    _e_panel(ax, 0.0,   H, LOW, shelves, top, riser, face="outside")
+    _e_panel(ax, ox_in, H, LOW, shelves, top, riser, face="inside")
+
+    # ── Outside-panel callouts ──────────────────────────────────────────────
+    ax.annotate("#4\n@ 12±", xy=(0.6, H - 0.3), xytext=(-0.3, H + 1.30),
+                fontsize=7, color=_LABEL, fontweight="bold", ha="center", va="bottom",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    ax.text(LOW * 0.55, H + 1.30, "\"k\" BARS\nTO CUTOFF WALL",
+            ha="center", va="bottom", fontsize=7, color=_LABEL, fontweight="bold")
+    ax.annotate("#5 ALONG TOP\nOF WALL, Tot 2", xy=(0.5, H - 0.15),
+                xytext=(-3.0, H * 0.66), fontsize=7, color=_LABEL, fontweight="bold",
+                ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    ax.annotate("#4 @ 12 FOR 4'-8'\nSPANS; EXTEND FROM\nRCB FOR 10'-14'.",
+                xy=(LOW * 0.85, _e_env_h(LOW * 0.85, shelves) * 0.5),
+                xytext=(LOW + 0.3, H * 0.55), fontsize=6.3, color=_LABEL,
+                ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    ax.annotate("#4 @ 12 Max", xy=(LOW * 0.30, -0.6),
+                xytext=(LOW * 0.40, -1.7), fontsize=6.5, color=_LABEL,
+                ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    ax.annotate("#4 hoop Typ", xy=(-0.5, -0.6), xytext=(-2.8, -1.7),
+                fontsize=6.5, color=_LABEL, ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    _dim_v(ax, H - riser, H, -0.9, "1'-6\"", fontsize=6.5)
+
+    # ── Inside-panel callouts ───────────────────────────────────────────────
+    ax.text(ox_in + LOW * 0.30, H + 1.30, "\"b\" BARS and\n\"e\" BARS\n@ 12 Max",
+            ha="center", va="bottom", fontsize=6.6, color=_LABEL, fontweight="bold")
+    ax.text(ox_in + LOW * 0.92, H + 2.35,
+            "IN FIRST TWO STEPS, \"b\" BARS and \"e\" BARS\n"
+            "CONTINUED FROM BOX AT SAME SPACING",
+            ha="center", va="bottom", fontsize=6.2, color=_LABEL)
+    ax.annotate("SLOPE 1½:1 OR AS\nDIRECTED BY ENGINEER.\n"
+                "STEPS VARIABLE 1'-0\"\nTO 1'-6\".",
+                xy=(ox_in + 0.22 * LOW, H * 0.74),
+                xytext=(ox_in - 5.0, H * 0.90), fontsize=6.2, color=_LABEL,
+                ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    ax.annotate("\"L\" BARS", xy=(ox_in + LOW * 0.34, H * 0.42),
+                xytext=(ox_in - 5.0, H * 0.40), fontsize=7, color=_LABEL,
+                fontweight="bold", ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    ax.annotate("\"e\" BARS;\nEXTEND #4 @ 12\nFROM RCB",
+                xy=(ox_in + LOW * 0.82, _e_env_h(LOW * 0.82, shelves) * 0.6),
+                xytext=(ox_in + LOW + 0.3, H * 0.70), fontsize=6.3, color=_LABEL,
+                ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    ax.annotate("EXTEND #4 @ 12\nFROM RCB INVERT",
+                xy=(ox_in + LOW * 0.72, 0.2), xytext=(ox_in + LOW + 0.3, H * 0.34),
+                fontsize=6.3, color=_LABEL, ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    ax.annotate("\"n\" BARS = RCB \"a\" BARS\n(½ spacing for 10'-14' spans)",
+                xy=(ox_in + LOW * 0.55, -0.55),
+                xytext=(ox_in + LOW + 0.3, H * 0.04), fontsize=6.3, color=_LABEL,
+                ha="left", va="top",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    ax.annotate("EXTEND CUTOFF\nBACK 2 STEPS,\nSEE NOTE 1", xy=(ox_in + 0.2, -0.9),
+                xytext=(ox_in - 2.0, -2.0), fontsize=6.3, color=_LABEL,
+                ha="left", va="top",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    ax.text(ox_in + LOW + 0.3, H + 1.0, "SEE NOTE 3", ha="left", va="center",
+            fontsize=6.5, color=_LABEL)
+    _dim_v(ax, 0.0, H, ox_in + LOW + 4.0, "H", fontsize=10)
+    _dim_v(ax, H - riser, H, ox_in - 0.9, "1'-6\"", fontsize=6.5)
+
+    ax.set_xlim(-3.8, ox_in + LOW + 5.2)
+    ax.set_ylim(-4.2, H + 3.6)
+    _title(ax, "WINGWALL — TYPE E STEPPED (D85, SINGLE BOX CULVERT)")
+    return _to_png(fig)
+
+
+def _diag_wingwall() -> bytes:
+    """Dispatch the wingwall diagram by the selected wingwall_type (A-E)."""
+    t = str(_LIVE_PARAMS.get("wingwall_type", "A")).upper()
+    if t == "D":
+        return _diag_wingwall_type_d()
+    if t == "E":
+        return _diag_wingwall_type_e()
+    return _diag_d84_wingwall()   # A / B / C straight (D84)
+
+
 def _diag_g_type_inlet(title: str, bar_note: str, has_extension: bool = False,
                         same_slope: bool = False) -> bytes:
     """
@@ -2289,7 +2630,6 @@ _DIAGRAM_FN: dict[str, callable] = {
     "G2 Expanded Inlet Top":   _diag_expanded_inlet_top,
     "Straight Headwall":       _diag_headwall,
     "L Headwall":              _diag_l_headwall,
-    "Wing Wall":               _diag_wing_wall,
     "Spread Footing":          _diag_footing,
     "Box Culvert":             _diag_box_culvert,
     "Double Box Culvert":      _diag_double_box_culvert,
@@ -2308,7 +2648,7 @@ _DIAGRAM_FN: dict[str, callable] = {
     "Fuel Foundation":         lambda: _diag_rect_plan_with_T("FUEL FOUNDATION -- PLAN VIEW"),
     "Dual Slab":               _diag_dual_slab,
     "Junction Structure":      _diag_junction,
-    "Wingwall":                _diag_d84_wingwall,
+    "Wingwall":                _diag_wingwall,
 }
 
 
@@ -2336,9 +2676,6 @@ _FIELD_LABELS: dict[str, dict[str, str]] = {
     "G2 Expanded Inlet Top": {"x_dim_ft": "X", "y_dim_ft": "Y",
                               "y_expanded_ft": "Y_exp", "wall_height_ft": "H"},
     "Straight Headwall":     {"wall_width_ft": "L", "wall_height_ft": "H", "h1_ft": "H1"},
-    "Wing Wall":             {"wing_length_ft": "L",
-                              "hw_height_ft": "H\u2081",
-                              "tip_height_ft": "H\u2082"},
     "Spread Footing":        {"footing_length_ft": "L", "footing_width_ft": "W",
                               "footing_depth_in": "D"},
     "Box Culvert":           {"span_ft": "S", "height_ft": "H",
