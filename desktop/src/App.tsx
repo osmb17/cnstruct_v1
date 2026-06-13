@@ -239,7 +239,7 @@ export default function App() {
       <div className="layout">
         {/* ── Left: inputs ─────────────────────────────────────── */}
         <aside className="panel inputs">
-          <label className="control-label">Structure Type</label>
+          <label className="control-label control-label-hero">Structure Type</label>
           <select
             className="template-select"
             value={selected}

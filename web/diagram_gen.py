@@ -2448,6 +2448,236 @@ def _b31_bubbles(ax, x, y, *, r=0.34):
                 color=_LABEL, zorder=9)
 
 
+_D84_FLARE = {"A": 30.0, "B": 0.0, "C": 50.0}   # nominal angle of flare per type
+
+
+def _rot_rect(x0, y0, ux, uy, length, width):
+    """4 corners of a rectangle: centerline (x0,y0)->+length along unit (ux,uy),
+    `width` total perpendicular thickness."""
+    px, py = -uy, ux
+    hw = width / 2.0
+    return [
+        (x0 + px * hw,               y0 + py * hw),
+        (x0 + ux * length + px * hw, y0 + uy * length + py * hw),
+        (x0 + ux * length - px * hw, y0 + uy * length - py * hw),
+        (x0 - px * hw,               y0 - py * hw),
+    ]
+
+
+def _d84_plan_panel(ax, ox, oy, t, M):
+    """PLAN of one straight wingwall flaring off the box (Types A/B/C)."""
+    T = 0.7
+    Lb = 3.8                                   # box-wall stub length (display)
+    flare = _D84_FLARE[t]
+    fr = math.radians(flare)
+    ux, uy = -math.cos(fr), -math.sin(fr)      # wingwall direction (left & down)
+
+    # Box-culvert wall band to the right of the junction (with a break at end)
+    _rect(ax, ox, oy - T / 2, Lb, T, fc=_CONCRETE, ec=_OUTLINE, lw=1.8, zorder=3)
+    ax.plot([ox + Lb, ox + Lb], [oy - T / 2, oy + T / 2], color="white", lw=3, zorder=4)
+    for k in (-1, 1):                          # break zig-zag
+        ax.plot([ox + Lb - 0.18, ox + Lb + 0.18],
+                [oy + k * 0.12, oy - k * 0.12], color=_OUTLINE, lw=1.2, zorder=5)
+
+    # Wingwall band (rotated), founded at the junction (ox, oy)
+    wpts = _rot_rect(ox, oy, ux, uy, M, T)
+    ax.add_patch(plt.Polygon(wpts, closed=True, fc=_CONCRETE, ec=_OUTLINE,
+                             lw=1.8, zorder=3))
+
+    # Longitudinal bars: dashed centreline along box, 2'-0" into the wingwall
+    ax.plot([ox + Lb - 0.3, ox], [oy, oy], color=_REBAR, lw=0.8, ls="--", zorder=5)
+    ax.plot([ox, ox + ux * 2.0], [oy, oy + uy * 2.0], color=_REBAR, lw=0.8,
+            ls="--", zorder=5)
+
+    # Junction detail bubble (dashed circle) + DETAIL X/Y label
+    det = "DETAIL X" if t == "B" else "DETAIL Y"
+    ax.add_patch(mpatches.Circle((ox, oy), 0.95, fill=False, ec=_OUTLINE,
+                                 lw=0.9, ls="--", zorder=4))
+    ax.annotate(det, xy=(ox - 0.4, oy + 0.7), xytext=(ox - 1.0, oy + 2.4),
+                fontsize=7, color=_LABEL, ha="center", va="bottom",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8,
+                                connectionstyle="arc3,rad=0.2"))
+
+    midx, midy = ox + ux * M * 0.5, oy + uy * M * 0.5
+    if t == "B":
+        ax.text(midx, midy + 0.55, "WALL LOL", ha="center", va="bottom",
+                fontsize=7, color=_LABEL, fontweight="bold")
+        ax.annotate("R=T₃ (OMIT IF ANGLE OF\nFLARE < 30°)", xy=(ox - 0.3, oy - 0.4),
+                    xytext=(ox - 3.2, oy - 2.0), fontsize=6.3, color=_LABEL,
+                    ha="left", va="top",
+                    arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    else:
+        # "M" dim along the wingwall, offset to the lower-outside
+        px, py = -uy, ux
+        d = 1.0
+        x1, y1 = ox + px * d, oy + py * d
+        x2, y2 = ox + ux * M + px * d, oy + uy * M + py * d
+        ax.annotate("", xy=(x2, y2), xytext=(x1, y1),
+                    arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.9,
+                                    mutation_scale=9, shrinkA=0, shrinkB=0))
+        ax.text((x1 + x2) / 2, (y1 + y2) / 2, "\"M\"", ha="center", va="center",
+                fontsize=8, color=_LABEL, fontweight="bold", rotation=flare,
+                bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none"))
+        # Angle of flare arc at the junction
+        ax.add_patch(mpatches.Arc((ox, oy), 2.4, 2.4, angle=0,
+                                  theta1=180 + flare, theta2=180, lw=0.9,
+                                  color=_DIM, zorder=5))
+        ax.annotate("ANGLE OF FLARE", xy=(ox - 1.3, oy - 0.45),
+                    xytext=(ox + 0.6, oy - 2.2), fontsize=6.8, color=_LABEL,
+                    ha="left", va="center",
+                    arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+        # "N" horizontal-projection dim (Type C only)
+        if t == "C":
+            xn0, xn1 = ox + ux * M, ox
+            yn = oy + 1.7
+            ax.annotate("", xy=(xn1, yn), xytext=(xn0, yn),
+                        arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.9,
+                                        mutation_scale=9, shrinkA=0, shrinkB=0))
+            for xp in (xn0, xn1):
+                ax.plot([xp, xp], [yn, yn - 0.3], color=_DIM, lw=0.4)
+            ax.text((xn0 + xn1) / 2, yn + 0.08, "\"N\"", ha="center", va="bottom",
+                    fontsize=8, color=_LABEL, fontweight="bold")
+        # Toe of slope + Elev "a" at the far end
+        tx, ty = ox + ux * M, oy + uy * M
+        for i in range(9):
+            hx = tx - 0.9 + i * 0.22
+            ax.plot([hx, hx + 0.12], [ty - 0.35, ty - 0.85],
+                    color=_SOIL, lw=0.7)
+        ax.annotate("TOE OF SLOPE", xy=(tx, ty - 0.4), xytext=(tx - 0.4, ty - 1.7),
+                    fontsize=6.8, color=_LABEL, ha="center", va="top",
+                    arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+        ax.annotate("Elev \"a\"", xy=(tx + 0.2, ty + 0.2), xytext=(tx + 1.6, ty + 1.1),
+                    fontsize=6.8, color=_LABEL, ha="left", va="center",
+                    arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+
+    ax.text(midx, (oy + uy * M) - 1.0, f"TYPE {t}", ha="center", va="top",
+            fontsize=10, color=_LABEL, fontweight="bold")
+
+
+def _diag_d84_typed() -> bytes:
+    """
+    D84 STRAIGHT WINGWALL — selected type only, PLAN (left) + END ELEVATION
+    (right). Type A/C flare (DETAIL Y); Type B straight (DETAIL X, R=T3).
+    """
+    t = str(_LIVE_PARAMS.get("wingwall_type", "A")).upper()
+    if t not in ("A", "B", "C"):
+        t = "A"
+    H = float(_LIVE_PARAMS.get("wall_height_ft", 8.0))
+    L = float(_LIVE_PARAMS.get("wall_length_ft", 12.0))
+    M = min(L, 1.5 * H)                     # plan length of the wingwall
+    box_w = max(3.0, 0.45 * H)
+    LA = M * 0.85
+
+    fr = math.radians(_D84_FLARE[t])
+    plan_deep = math.sin(fr) * M            # how far the plan flares down
+    plan_tip = math.cos(fr) * M             # how far it flares left
+
+    fig, ax = _fig(w=15.0, h=8.6)
+
+    # ── PLAN panel (left) ───────────────────────────────────────────────────
+    plan_ox = 0.0
+    _d84_plan_panel(ax, plan_ox, 0.0, t, M)
+    ax.text(plan_ox - plan_tip * 0.45, -plan_deep - 2.4, "PLAN", ha="center",
+            va="top", fontsize=10, color=_TITLE_CLR, fontweight="bold")
+
+    # ── END ELEVATION panel (right) ─────────────────────────────────────────
+    elev_ox = M + 9.0
+    _d84_elev_panel(ax, elev_ox, t, H, L)
+
+    if t == "B":
+        x_right = elev_ox + box_w + L + 4.5
+    else:
+        x_right = elev_ox + box_w + 3.0
+    ax.set_xlim(-plan_tip - 4.0, x_right)
+    ax.set_ylim(min(-plan_deep - 3.2, -6.2), H + 4.0)
+    _title(ax, f"WINGWALL — TYPE {t}  (D84 PLAN & END ELEVATION)")
+    return _to_png(fig)
+
+
+def _d84_elev_panel(ax, ox, t, H, L):
+    """END ELEVATION of one wingwall: flared (A/C) or straight-stepped (B)."""
+    box_w = max(3.0, 0.45 * H)
+    ftg_h = min(1.2, 0.16 * H)
+    LA = min(L, 1.5 * H) * 0.85
+    drop = L / 1.5
+    topB = max(H - drop, 0.30 * H)
+
+    # central box end
+    _rect(ax, ox, 0.0, box_w, H, fc=_CONCRETE, ec=_OUTLINE, lw=2.0, zorder=3)
+    op = box_w * 0.22
+    ax.add_patch(mpatches.Rectangle((ox + op, op), box_w - 2 * op, H * 0.5,
+                                    fc="white", ec=_OUTLINE, lw=1.5, zorder=4))
+    _rect(ax, ox - 0.6, -ftg_h, box_w + 1.2, ftg_h, fc=_FOOTING, ec=_OUTLINE,
+          lw=1.6, zorder=3)
+    xWH = ox + op * 0.5
+    ax.annotate("", xy=(xWH, H), xytext=(xWH, 0.0),
+                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=1.0,
+                                mutation_scale=10, shrinkA=0, shrinkB=0), zorder=7)
+    ax.text(xWH - 0.10, H * 0.5, "WINGWALL \"H\"", ha="center", va="center",
+            fontsize=7.0, color=_LABEL, fontweight="bold", rotation=90, zorder=8)
+
+    if t in ("A", "C"):
+        topA = 0.5 * H
+        A_poly = [(ox - LA, 0.0), (ox, 0.0), (ox, H), (ox - LA, topA)]
+        ax.add_patch(plt.Polygon(A_poly, closed=True, fc=_CONCRETE, ec=_OUTLINE,
+                                 lw=2.0, zorder=2))
+        ax.plot([ox - LA, ox], [topA, H], color=_OUTLINE, lw=1.0, ls="--", zorder=3)
+        ax.plot([ox, ox], [0.0, H], color=_REBAR, lw=2.0, zorder=5)   # neoprene
+        _rect(ax, ox - 0.9, -ftg_h * 1.9, 1.3, ftg_h * 1.9, fc=_FOOTING,
+              ec=_OUTLINE, lw=1.5, zorder=3)
+        ax.text(ox - LA * 0.5, topA * 0.55, "BO-1\n1-4", ha="center", va="center",
+                fontsize=6.5, color=_LABEL, zorder=6,
+                bbox=dict(boxstyle="circle,pad=0.28", fc="white", ec=_OUTLINE, lw=1.2))
+        ax.annotate("NEOPRENE\nSTRIP", xy=(ox, H * 0.62),
+                    xytext=(ox - LA * 0.85, H * 0.78), fontsize=6.5, color=_LABEL,
+                    ha="left", va="center",
+                    arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+        ax.annotate("#4 Tot 3", xy=(ox - LA * 0.9, topA * 0.8),
+                    xytext=(ox - LA - 1.6, H * 0.5), fontsize=7, color=_LABEL,
+                    ha="left", va="center",
+                    arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+        ax.annotate("CUTOFF WALL 4'-0\" MAY BE VARIED\nBY ENGINEER TO SUIT FIELD",
+                    xy=(ox - 0.3, -ftg_h * 1.7), xytext=(ox - LA - 0.3, -2.4),
+                    fontsize=6.3, color=_LABEL, ha="left", va="top",
+                    arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+        _section_bubble(ax, ox - LA * 0.30, H + 0.55, "A", side="bottom", size=0.20)
+    else:  # Type B — sloping top, parapet, stepped footing
+        xB = ox + box_w
+        B_poly = [(xB, 0.0), (xB + L, 0.0), (xB + L, topB), (xB, H)]
+        ax.add_patch(plt.Polygon(B_poly, closed=True, fc=_CONCRETE, ec=_OUTLINE,
+                                 lw=2.0, zorder=2))
+        _rect(ax, xB - 0.05, H, 0.30, 0.55, fc=_CONCRETE, ec=_OUTLINE, lw=1.5, zorder=4)
+        step_x = xB + L * 0.55
+        _rect(ax, xB, -ftg_h, step_x - xB, ftg_h, fc=_FOOTING, ec=_OUTLINE, lw=1.5, zorder=2)
+        _rect(ax, step_x, -ftg_h - H * 0.45, xB + L - step_x, ftg_h,
+              fc=_FOOTING, ec=_OUTLINE, lw=1.5, zorder=2)
+        ax.plot([step_x, step_x], [-ftg_h, -ftg_h - H * 0.45], color=_OUTLINE,
+                lw=1.5, zorder=2)
+        ang = math.degrees(math.atan2(topB - H, L))
+        ax.text(xB + L * 0.5, (H + topB) / 2 + 0.4, "SLOPE VARIES 1½:1 OR FLATTER",
+                ha="center", va="bottom", fontsize=6.3, color=_LABEL,
+                rotation=ang, rotation_mode="anchor")
+        _ext_dim_h(ax, xB, xB + L, H + 0.8, H + 2.4, "L")
+        ax.annotate("PARAPET", xy=(xB + 0.1, H + 0.5), xytext=(xB - 0.5, H + 1.4),
+                    fontsize=6.5, color=_LABEL, ha="center", va="bottom",
+                    arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+        ax.text(xB + L + 0.15, topB + 0.1, "MATCH FG", ha="left", va="bottom",
+                fontsize=6.5, color=_LABEL)
+        _dim_v(ax, topB, topB + 0.9, xB + L * 0.92, "HP\n3'-0\"\nMin", fontsize=6.0)
+        _dim_v(ax, -ftg_h - H * 0.45, -ftg_h, xB + L + 0.5, "5'-0\"\nMax", fontsize=6.0)
+        ax.text(step_x + 0.12, -ftg_h - H * 0.22, "2'-0\"\nMin", ha="left",
+                va="center", fontsize=6.0, color=_DIM)
+        ax.text(xB + L, -ftg_h - H * 0.45 - 0.35,
+                "FOR FOOTING STEP DIMENSIONS &\nREINF, SEE STD PLAN B3-5.",
+                ha="right", va="top", fontsize=6.0, color=_LABEL)
+        _section_bubble(ax, xB + L * 0.40, H + 0.55, "C", side="bottom", size=0.20)
+
+    ax.text(ox + box_w * 0.5, -2.6, "END ELEVATION", ha="center", va="top",
+            fontsize=10, color=_TITLE_CLR, fontweight="bold")
+    ax.text(ox + box_w * 0.5, -3.6, "SEE B3-1A / B3-1B / B3-1C", ha="center",
+            va="top", fontsize=7, color=_LABEL)
+
+
 def _diag_d84_end_elevation() -> bytes:
     """
     D84 END ELEVATION — Type A (flared, left) and Type B (sloping-top parapet
@@ -2590,7 +2820,7 @@ def _diag_wingwall() -> bytes:
         return _diag_wingwall_type_d()
     if t == "E":
         return _diag_wingwall_type_e()
-    return _diag_d84_end_elevation()   # A / B / C straight (D84)
+    return _diag_d84_typed()   # A / B / C straight (D84) — selected type only
 
 
 def _diag_g_type_inlet(title: str, bar_note: str, has_extension: bool = False,

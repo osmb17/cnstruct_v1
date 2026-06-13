@@ -156,7 +156,23 @@
   background: #fff;
   color: var(--ink);
 }
-.template-select { font-weight: 600; }
+
+/* Structure-type picker — the primary choice, made prominent. */
+.control-label-hero {
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+.template-select {
+  font-weight: 700;
+  font-size: 1.1rem;
+  padding: 13px 14px;
+  border: 2px solid var(--accent);
+  border-radius: 9px;
+  background: var(--panel);
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+.template-select:hover { background: #fff; }
 
 .template-select:focus,
 .field-input:focus,
