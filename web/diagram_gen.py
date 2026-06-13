@@ -2436,6 +2436,153 @@ def _diag_wingwall_type_e() -> bytes:
     return _to_png(fig)
 
 
+def _b31_bubbles(ax, x, y, *, r=0.34):
+    """Draw  SEE (B3-1A)(B3-1B)(B3-1C)  load-case reference bubbles."""
+    ax.text(x - r * 1.4, y, "SEE", ha="right", va="center", fontsize=7,
+            color=_LABEL, fontweight="bold")
+    for i, tag in enumerate(("B3-1A", "B3-1B", "B3-1C")):
+        cxb = x + i * 2.15 * r
+        ax.add_patch(mpatches.Circle((cxb, y), r, fc="white", ec=_OUTLINE,
+                                     lw=1.2, zorder=8))
+        ax.text(cxb, y, tag, ha="center", va="center", fontsize=5.0,
+                color=_LABEL, zorder=9)
+
+
+def _diag_d84_end_elevation() -> bytes:
+    """
+    D84 END ELEVATION — Type A (flared, left) and Type B (sloping-top parapet
+    with stepped footing, right) wingwalls flanking the box-culvert end.
+    Driven by WINGWALL "H" (wall_height_ft) and length "L" (wall_length_ft).
+    """
+    H = float(_LIVE_PARAMS.get("wall_height_ft", 8.0))
+    L = float(_LIVE_PARAMS.get("wall_length_ft", 12.0))
+
+    box_w = max(3.0, 0.45 * H)        # central box face width (display)
+    LA = min(L, 1.5 * H) * 0.85       # Type A flare extent (left)
+    drop = L / 1.5                    # Type B 1.5:1 top slope drop
+    topB = max(H - drop, 0.30 * H)    # Type B top height at far right
+    ftg_h = min(1.2, 0.16 * H)
+
+    fig, ax = _fig(w=14.0, h=14.0 * (H + 12.0) / (LA + box_w + L + 7.0))
+
+    # ── Central box-culvert end ─────────────────────────────────────────────
+    _rect(ax, 0.0, 0.0, box_w, H, fc=_CONCRETE, ec=_OUTLINE, lw=2.0, zorder=3)
+    op = box_w * 0.22                                  # opening inset
+    ax.add_patch(mpatches.Rectangle((op, op), box_w - 2 * op, H * 0.5,
+                                    fc="white", ec=_OUTLINE, lw=1.5, zorder=4))
+    # box footing
+    _rect(ax, -0.6, -ftg_h, box_w + 1.2, ftg_h, fc=_FOOTING, ec=_OUTLINE,
+          lw=1.6, zorder=3)
+    # WINGWALL "H" — vertical dim just left of the opening, label reads up
+    xWH = op * 0.5
+    ax.annotate("", xy=(xWH, H), xytext=(xWH, 0.0),
+                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=1.0,
+                                mutation_scale=10, shrinkA=0, shrinkB=0), zorder=7)
+    ax.text(xWH - 0.10, H * 0.5, "WINGWALL \"H\"", ha="center", va="center",
+            fontsize=7.5, color=_LABEL, fontweight="bold", rotation=90, zorder=8)
+    ax.annotate("#4 Tot 2", xy=(box_w * 0.62, 0.25), xytext=(box_w * 0.5, -1.9),
+                fontsize=7, color=_LABEL, ha="center", va="top",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    # box opening height ("1'-0" min top cover band) + section A/B on the opening
+    _dim_v(ax, op, op + H * 0.5, box_w - op + 0.18, "1'-0\"", fontsize=6.0)
+    _section_bubble(ax, op + 0.30, H * 0.62, "A", side="right", size=0.17)
+    _section_bubble(ax, box_w - op - 0.30, H * 0.62, "B", side="right", size=0.17)
+    _section_bubble(ax, box_w * 0.5, -ftg_h - 0.55, "B", side="top", size=0.20)
+
+    # ── Type A wingwall (left): flared, sloped top ──────────────────────────
+    topA = 0.5 * H
+    A_poly = [(-LA, 0.0), (0.0, 0.0), (0.0, H), (-LA, topA)]
+    ax.add_patch(plt.Polygon(A_poly, closed=True, fc=_CONCRETE, ec=_OUTLINE,
+                             lw=2.0, zorder=2))
+    # back-face diagonal (foreshortened) + footing line inside
+    ax.plot([-LA, 0.0], [topA, H], color=_OUTLINE, lw=1.0, ls="--", zorder=3)
+    # neoprene strip / expansion joint at the box-wall junction
+    ax.plot([0.0, 0.0], [0.0, H], color=_REBAR, lw=2.0, zorder=5)
+    # cutoff wall under the junction
+    _rect(ax, -0.9, -ftg_h * 1.9, 1.3, ftg_h * 1.9, fc=_FOOTING, ec=_OUTLINE,
+          lw=1.5, zorder=3)
+    ax.text(-LA * 0.5, topA * 0.55, "BO-1\n1-4", ha="center", va="center",
+            fontsize=6.5, color=_LABEL, zorder=6,
+            bbox=dict(boxstyle="circle,pad=0.28", fc="white", ec=_OUTLINE, lw=1.2))
+    ax.annotate("NEOPRENE\nSTRIP", xy=(0.0, H * 0.62), xytext=(-LA * 0.85, H * 0.74),
+                fontsize=6.5, color=_LABEL, ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    ax.annotate("#4 Tot 3", xy=(-LA * 0.9, topA * 0.8),
+                xytext=(-LA - 1.8, H * 0.5), fontsize=7, color=_LABEL,
+                ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    ax.annotate("WHERE DESIGN \"H\" EXCEEDS 9'-0\" OR\n"
+                "LENGTH OF WINGWALL EXCEEDS 1.5 \"H\",\n"
+                "PLACE ½\" Exp JOINT FILLER AT\n"
+                "JUNCTION OF BOX AND WALL",
+                xy=(0.0, H * 0.95), xytext=(-LA - 0.5, H + 2.0),
+                fontsize=6.3, color=_LABEL, ha="left", va="bottom",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    ax.annotate("CUTOFF WALL 4'-0\" MAY BE\nVARIED BY ENGINEER TO SUIT\n"
+                "CONDITIONS IN THE FIELD",
+                xy=(-0.3, -ftg_h * 1.7), xytext=(-LA - 0.3, -2.4),
+                fontsize=6.3, color=_LABEL, ha="left", va="top",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    _section_bubble(ax, -LA * 0.30, H + 0.55, "A", side="bottom", size=0.20)
+    _section_bubble(ax, -LA * 0.30, -ftg_h * 1.9 - 0.55, "A", side="top", size=0.20)
+    ax.text(-LA * 0.5, -3.2, "TYPE A", ha="center", va="top", fontsize=10,
+            color=_LABEL, fontweight="bold")
+    _b31_bubbles(ax, -LA * 0.5, -4.1)
+
+    # ── Type B wingwall (right): sloping top, parapet, stepped footing ──────
+    xB = box_w
+    B_poly = [(xB, 0.0), (xB + L, 0.0), (xB + L, topB), (xB, H)]
+    ax.add_patch(plt.Polygon(B_poly, closed=True, fc=_CONCRETE, ec=_OUTLINE,
+                             lw=2.0, zorder=2))
+    # parapet (thin wall rising above the top at the box end)
+    _rect(ax, xB - 0.05, H, 0.30, 0.55, fc=_CONCRETE, ec=_OUTLINE, lw=1.5, zorder=4)
+    # stepped footing descending to the right (one big step, 5'-0" max)
+    step_x = xB + L * 0.55
+    _rect(ax, xB, -ftg_h, step_x - xB, ftg_h, fc=_FOOTING, ec=_OUTLINE, lw=1.5, zorder=2)
+    _rect(ax, step_x, -ftg_h - H * 0.45, xB + L - step_x, ftg_h,
+          fc=_FOOTING, ec=_OUTLINE, lw=1.5, zorder=2)
+    ax.plot([step_x, step_x], [-ftg_h, -ftg_h - H * 0.45], color=_OUTLINE,
+            lw=1.5, zorder=2)
+    # slope label along the diagonal top
+    midx, midy = xB + L * 0.5, (H + topB) / 2 + 0.15
+    ang = math.degrees(math.atan2(topB - H, L))
+    ax.text(midx, midy + 0.25, "SLOPE VARIES 1½:1 OR FLATTER", ha="center",
+            va="bottom", fontsize=6.3, color=_LABEL, rotation=ang, rotation_mode="anchor")
+    # dims + callouts
+    _ext_dim_h(ax, xB, xB + L, H + 0.8, H + 2.9, "L")
+    ax.annotate("PARAPET", xy=(xB + 0.1, H + 0.5), xytext=(xB - 0.5, H + 1.5),
+                fontsize=6.5, color=_LABEL, ha="center", va="bottom",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    ax.text(xB + L + 0.15, topB + 0.1, "MATCH FG", ha="left", va="bottom",
+            fontsize=6.5, color=_LABEL)
+    ax.annotate("FG", xy=(xB + L * 0.22, H * 0.98), xytext=(xB - 1.9, H + 0.6),
+                fontsize=6.5, color=_LABEL, ha="center", va="center",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    _dim_v(ax, topB, topB + 0.9, xB + L * 0.92, "HP\n3'-0\"\nMin", fontsize=6.0)
+    _dim_v(ax, -ftg_h - H * 0.45, -ftg_h, xB + L + 0.5, "5'-0\"\nMax", fontsize=6.0)
+    ax.text(step_x + 0.12, -ftg_h - H * 0.22, "2'-0\"\nMin", ha="left", va="center",
+            fontsize=6.0, color=_DIM)
+    _dim_h(ax, xB, xB + L * 0.18, -ftg_h - 0.5, "1'-6\"", fontsize=6.0, below=True)
+    ax.text(xB + L + 3.4, -ftg_h - H * 0.45 - 0.35,
+            "FOR FOOTING STEP DIMENSIONS\nAND REINFORCEMENT, SEE FOOTING\n"
+            "STEP ON STANDARD PLAN B3-5.", ha="right", va="top",
+            fontsize=6.0, color=_LABEL)
+    _section_bubble(ax, xB + L * 0.40, H + 0.55, "C", side="bottom", size=0.20)
+    _section_bubble(ax, xB + L * 0.18, H * 0.66, "C", side="right", size=0.18)
+    _section_bubble(ax, xB + 0.4, -ftg_h - 0.55, "B", side="top", size=0.18)
+    ax.text(xB + L * 0.5, -3.2, "TYPE B", ha="center", va="top", fontsize=10,
+            color=_LABEL, fontweight="bold")
+    _b31_bubbles(ax, xB + L * 0.5, -4.1)
+
+    ax.text(box_w / 2, -3.2, "END ELEVATION", ha="center", va="top",
+            fontsize=11, color=_TITLE_CLR, fontweight="bold")
+
+    ax.set_xlim(-LA - 3.4, xB + L + 3.6)
+    ax.set_ylim(-ftg_h - H * 0.45 - 2.4, H + 5.0)
+    _title(ax, "WINGWALL — TYPES A & B (D84 END ELEVATION)")
+    return _to_png(fig)
+
+
 def _diag_wingwall() -> bytes:
     """Dispatch the wingwall diagram by the selected wingwall_type (A-E)."""
     t = str(_LIVE_PARAMS.get("wingwall_type", "A")).upper()
@@ -2443,7 +2590,7 @@ def _diag_wingwall() -> bytes:
         return _diag_wingwall_type_d()
     if t == "E":
         return _diag_wingwall_type_e()
-    return _diag_d84_wingwall()   # A / B / C straight (D84)
+    return _diag_d84_end_elevation()   # A / B / C straight (D84)
 
 
 def _diag_g_type_inlet(title: str, bar_note: str, has_extension: bool = False,

@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import math
 
-from vistadetail.engine.hooks import bar_diameter
+from vistadetail.engine.hooks import bar_diameter, bend_reduce, crsi_hook_ag
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.schema import BarRow, Params, fmt_inches
 from vistadetail.engine.wingwall_tables import (
@@ -132,35 +132,49 @@ def rule_ww_stem_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     # Stem bars run from the construction joint (top of footing) up to their
     # cutoff height; the footing dowels carry the lap/anchorage below the joint.
+    # The back-face bar that reaches the TOP of the wall turns a 90deg hook into
+    # the top (R=9", B3-1 / D84 detail) — that hooked bar is a Type 13 bend.
+    # Bars that cut off below the top terminate straight.
+
+    def _vert(mark, size, top, *, full, note, flag=""):
+        """Build a stem vertical: hooked Type 13 if it reaches the top, else Str."""
+        if full:
+            hook = crsi_hook_ag(size, 90)                       # top 90deg hook leg
+            stock = top + hook - bend_reduce("shape_1", size)
+            log.result(mark, f"{size} x {qty} @ {fmt_inches(stock)}",
+                       f"{mark} hooked at top (vert {fmt_inches(top)} + hook "
+                       f"{fmt_inches(hook)})", source="WingwallStem")
+            return BarRow(mark=mark, size=size, qty=qty, length_in=stock,
+                          shape="L", bend_type="13", leg_a_in=top, leg_b_in=hook,
+                          notes=note + f"; 90° hook into top of wall (R=9\")",
+                          source_rule="rule_ww_stem_verticals", review_flag=flag)
+        log.result(mark, f"{size} x {qty} @ {fmt_inches(top)}",
+                   f"{mark} (cut off at {fmt_inches(top)})", source="WingwallStem")
+        return BarRow(mark=mark, size=size, qty=qty, length_in=top, shape="Str",
+                      notes=note, source_rule="rule_ww_stem_verticals", review_flag=flag)
 
     # c-bars — primary back-face, cut off at h2 (full height where h2 blank)
-    c_top = row["h2"] if row["h2"] is not None else stem_ht
-    log.result("WV1", f"{row['c']} x {qty} @ {fmt_inches(c_top)}",
-               f"c-bars (back face) to {fmt_inches(c_top)}", source="WingwallStem")
-    bars.append(BarRow(mark="WV1", size=row["c"], qty=qty, length_in=c_top, shape="Str",
-                       notes=f"c-bars primary back-face vert @{S}\" oc, joint to "
-                             f"{'h2='+fmt_inches(row['h2']) if row['h2'] else 'full H'}",
-                       source_rule="rule_ww_stem_verticals"))
+    c_full = row["h2"] is None
+    c_top = stem_ht if c_full else row["h2"]
+    bars.append(_vert("WV1", row["c"], c_top, full=c_full,
+                      note=f"c-bars primary back-face vert @{S}\" oc, joint to "
+                           f"{'full H' if c_full else 'h2='+fmt_inches(row['h2'])}"))
 
-    # short-c bars — supplemental at base, to h1
+    # short-c bars — supplemental at base, to h1 (never reaches top -> straight)
     if row["h1"] is not None:
-        log.result("WV2", f"{row['c']} x {qty} @ {fmt_inches(row['h1'])}",
-                   f"short-c (to h1={fmt_inches(row['h1'])})", source="WingwallStem")
-        bars.append(BarRow(mark="WV2", size=row["c"], qty=qty, length_in=row["h1"], shape="Str",
-                           notes=f"short-c supplemental back-face vert @{S}\" oc, joint to "
-                                 f"h1={fmt_inches(row['h1'])}",
-                           source_rule="rule_ww_stem_verticals"))
+        bars.append(_vert("WV2", row["c"], row["h1"], full=False,
+                          note=f"short-c supplemental back-face vert @{S}\" oc, joint to "
+                               f"h1={fmt_inches(row['h1'])}"))
 
     # b-bars — to h3, or full height where b is listed but h3 is blank
     if row["b"] is not None:
-        b_top = row["h3"] if row["h3"] is not None else stem_ht
-        flag = "" if row["h3"] is not None else "b is full-height bar (h3 blank for this H) — verify"
-        log.result("WV3", f"{row['b']} x {qty} @ {fmt_inches(b_top)}",
-                   f"b-bars to {fmt_inches(b_top)}", source="WingwallStem")
-        bars.append(BarRow(mark="WV3", size=row["b"], qty=qty, length_in=b_top, shape="Str",
-                           notes=f"b-bars back-face vert @{S}\" oc, joint to "
-                                 f"{'h3='+fmt_inches(row['h3']) if row['h3'] else 'full H'}",
-                           source_rule="rule_ww_stem_verticals", review_flag=flag))
+        b_full = row["h3"] is None
+        b_top = stem_ht if b_full else row["h3"]
+        flag = "b is full-height bar (h3 blank for this H) — verify" if b_full else ""
+        bars.append(_vert("WV3", row["b"], b_top, full=b_full,
+                          note=f"b-bars back-face vert @{S}\" oc, joint to "
+                               f"{'full H' if b_full else 'h3='+fmt_inches(row['h3'])}",
+                          flag=flag))
 
     # a-bars — front (exposed) face, upper Zone 1, tall walls only
     if row["a"] is not None:
@@ -266,12 +280,19 @@ def rule_ww_dowels(p: Params, log: ReasoningLogger) -> list[BarRow]:
     embed = max((row["F"] or 12.0) - _FTG_COVER, 6.0)
     lap_db = _stem_lap_db(p.wall_height_ft)
     lap_in = math.ceil(lap_db * bar_diameter(row["c"]))
-    dowel_len = embed + lap_in
+    # Dowel is an L-bar (Type 13): vertical leg = footing embed + lap above the
+    # construction joint; 90deg hook foot along the footing bottom mat (R=9").
+    vert_leg = embed + lap_in
+    hook = crsi_hook_ag(row["c"], 90)
+    dowel_len = vert_leg + hook - bend_reduce("shape_1", row["c"])
 
     log.result("WD1", f"{row['c']} x {qty} @ {fmt_inches(dowel_len)}",
-               f"Footing dowels (embed {fmt_inches(embed)} + {lap_db}db lap)", source="WingwallDowels")
-    return [BarRow(mark="WD1", size=row["c"], qty=qty, length_in=dowel_len, shape="Str",
-                   notes=f"footing dowels @{S}\" oc, embed {fmt_inches(embed)} + {lap_db}db lap to c-bars",
+               f"Footing dowels (vert {fmt_inches(vert_leg)} + hook {fmt_inches(hook)})",
+               source="WingwallDowels")
+    return [BarRow(mark="WD1", size=row["c"], qty=qty, length_in=dowel_len,
+                   shape="L", bend_type="13", leg_a_in=vert_leg, leg_b_in=hook,
+                   notes=f"footing dowels @{S}\" oc, embed {fmt_inches(embed)} + "
+                         f"{lap_db}db lap to c-bars; 90° hook into footing (R=9\")",
                    source_rule="rule_ww_dowels")]
 
 
