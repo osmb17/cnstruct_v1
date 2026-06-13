@@ -222,25 +222,6 @@ _REF_MAP: dict[str, str] = {
     "rule_bc_validate":         "Caltrans D80 — box culvert validation",
     "rule_dbc_geometry":        "Caltrans D81 — double box geometry",
     "rule_dbc_validate":        "Caltrans D81 — double box validation",
-    # ── D84 Wingwall ─────────────────────────────────────────────────────
-    "rule_d84_geometry":        "Caltrans D84 — wingwall geometry",
-    "rule_d84_face_horiz":      "Caltrans D84 — face horizontal bars",
-    "rule_d84_lower_face":      "Caltrans D84 — lower face bars",
-    "rule_d84_parapet_face":    "Caltrans D84 — parapet face bars",
-    "rule_d84_longitudinals":   "Caltrans D84 — longitudinal bars",
-    "rule_d84_top_bars":        "Caltrans D84 — top bars",
-    "rule_d84_footing_mat":     "Caltrans D84 — footing mat",
-    "rule_d84_box_ties":        "Caltrans D84 — box ties",
-    "rule_d84_cutoff_wall":     "Caltrans D84 — cutoff wall bars",
-    "rule_d84_validate":        "Caltrans D84 — wingwall validation",
-    # ── D85 Wingwall ─────────────────────────────────────────────────────
-    "rule_d85_geometry":        "Caltrans D85 — wingwall geometry",
-    "rule_d85_hoops":           "Caltrans D85 — hoops",
-    "rule_d85_k_bars":          "Caltrans D85 — K-bars",
-    "rule_d85_l_bars":          "Caltrans D85 — L-bars",
-    "rule_d85_top_bars":        "Caltrans D85 — top bars",
-    "rule_d85_footing_mat":     "Caltrans D85 — footing mat",
-    "rule_d85_validate":        "Caltrans D85 — wingwall validation",
     # ── G-type Inlets (G1–G6, D74/D75) ──────────────────────────────────
     "rule_g1_geometry":         "Caltrans D74 — G1 inlet geometry",
     "rule_g1_bottom_mat":       "Caltrans D74 — G1 inlet bottom mat",
@@ -394,6 +375,19 @@ _REF_MAP: dict[str, str] = {
     "rule_lhw_long_invert":         "Caltrans D89B — L headwall longitudinal footing bar",
     # ── Junction Structure ────────────────────────────────────────────────────
     "rule_validate_junction":         "Caltrans D91 — junction structure validation",
+    # ── Unified Wingwall (Types A-E) ──────────────────────────────────────────
+    "rule_ww_validate":          "Caltrans D84/D85 — wingwall validation",
+    "rule_ww_geometry":          "Caltrans D84/D85 — wingwall geometry",
+    "rule_ww_stem_verticals":    "Caltrans B3-1A/B/C — stem vertical bars (a/b/c)",
+    "rule_ww_stem_horizontals":  "Caltrans B3-1A/B/C — stem horizontal S bars (Zone 1/2)",
+    "rule_ww_footing":           "Caltrans B3-1A/B/C — footing d bars + stirrups",
+    "rule_ww_dowels":            "Caltrans B3-1A/B/C — stem-footing dowels",
+    "rule_ww_parapet":           "Caltrans D84 — parapet zone bars (Section A-A)",
+    "rule_ww_longitudinals":     "Caltrans D84 — continuous longitudinal bars",
+    "rule_ww_ties_cutoff":       "Caltrans D84 — box ties (Detail X) + cutoff wall",
+    "rule_ww_type_d":            "Caltrans D85 — Type D straight wingwall bars",
+    "rule_ww_type_e":            "Caltrans D85 — Type E stepped wingwall (k/L table)",
+    "rule_ww_de_common":         "Caltrans D85 — Type D/E hoops, footing mat, cutoff",
 }
 
 # Catch stale _REF_MAP keys at import time so they can't silently reappear.

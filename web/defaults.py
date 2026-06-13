@@ -121,12 +121,9 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
                               "wall_type", "loading_case"],
     "L Headwall":            ["loading_case", "wall_width_ft", "l2_ft",
                               "wall_height_ft", "pipe_qty", "pipe_dia_in"],
-    "D84 Wingwall":          ["wall_height_ft", "wall_length_ft",
-                              "wall_thick_in", "footing_width_ft",
-                              "cover_in", "num_structures"],
-    "D85 Wingwall":          ["wall_height_ft", "wall_length_ft",
-                              "wall_thick_in", "footing_width_ft",
-                              "cover_in", "num_structures"],
+    "Wingwall":              ["wingwall_type", "load_case", "wall_height_ft",
+                              "wall_length_ft", "box_config", "box_span_ft", "box_height_ft",
+                              "max_earth_cover_ft", "num_structures"],
 }
 
 
@@ -163,8 +160,7 @@ DIAGRAM_LABELS: dict[str, dict[str, str]] = {
     "Caltrans Retaining Wall": {"design_h_ft": "H", "wall_length_ft": "L"},
     "Caltrans Headwall":     {"pipe_dia_in": "D", "wall_width_ft": "W"},
     "L Headwall":            {"wall_width_ft": "W", "wall_height_ft": "H"},
-    "D84 Wingwall":          {"wall_height_ft": "H", "wall_length_ft": "LOL"},
-    "D85 Wingwall":          {"wall_height_ft": "H", "wall_length_ft": "LOL"},
+    "Wingwall":              {"wall_height_ft": "H", "wall_length_ft": "LOW"},
 }
 
 

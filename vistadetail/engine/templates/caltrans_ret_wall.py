@@ -22,21 +22,25 @@ class CaltransRetWallTemplate(BaseTemplate):
         self.name = "Caltrans Retaining Wall"
         self.version = "1.0"
         self.description = (
-            "Caltrans Type 1 cantilever retaining wall (B3-1A/B/C). "
-            "Bar sizes and footing dims from standard plan tables by Design H."
+            "Caltrans Type 1 cantilever retaining wall — STANDARD PLAN B3-1 "
+            "walls only (verified B3-1A/B/C tables, same data as the D84 "
+            "wingwalls). Project-engineered walls should use the Retaining "
+            "Wall template with custom inputs."
         )
 
         self.inputs = [
             InputField("design_h_ft", float, label="Design H (ft)",
-                       min=4.0, max=26.0, default=10.0,
-                       hint="Design height per B3-1 table: 4 to 26 ft (even increments)"),
+                       min=4.0, max=36.0, default=10.0,
+                       hint="Design height per B3-1 table: 4 to 36 ft "
+                            "(may exceed a tabulated H by up to 6\")"),
             InputField("wall_length_ft", float, label="Wall Length (ft)",
                        min=4.0, max=500.0, default=50.0,
                        hint="Total wall length for qty calculations"),
             InputField("wall_case", str, label="Loading Case",
                        choices=["case_1", "case_2", "case_3"],
                        default="case_1",
-                       hint="Case 1: level backfill. Case 2: sloped at top. Case 3: sloped backfill"),
+                       hint="Case 1: level + LL surcharge (B3-1A). "
+                            "Case 2: 2:1 slope (B3-1B). Case 3: 1.5:1 slope (B3-1C)"),
             InputField("shear_key", str, label="Shear Key",
                        choices=["yes", "no"], default="no"),
         ]

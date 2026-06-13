@@ -39,30 +39,26 @@ The calculation engine implements the governing formulas from the Caltrans stand
 
 ## Repository Layout
 
-```
-RebarGenerator/
-├── app.py                      Streamlit entry point (deployed)
-├── web/                        Web-app helpers (only used by app.py)
-│   ├── assistant.py              AI assistant integration
-│   ├── caltrans_tables.py        Caltrans D-sheet lookup tables
-│   ├── defaults.py               Field visibility — inline vs. Advanced expander
-│   ├── diagram_gen.py            Live diagram rendering for the web UI
-│   └── history.py                Run history (SQLite)
-├── vistadetail/
-│   └── engine/                   Shared rebar calculation engine
-│       ├── calculator.py           generate_barlist() — runs templates + rules
-│       ├── schema.py               BarRow, InputField, Params, fmt_inches
-│       ├── hooks.py                Bend deductions and hook extension tables
-│       ├── templates/              One .py per structure type
-│       └── rules/                  One .py per structure type
-│           └── __init__.py         RULE_REGISTRY — maps rule name → function
-├── vistadetail/tests/
-│   └── test_engine.py            474 unit tests
-├── static/shapes/              Bar shape PNG thumbnails
-├── requirements.txt            Web app + engine dependencies (Streamlit Cloud)
-├── runtime.txt                 Pinned Python version for Streamlit Cloud
-├── setup.sh / setup.bat        Local venv installer
-└── .streamlit/                 Streamlit config
+app.py                          Streamlit entry point (deployed)
+web/
+  assistant.py                  AI assistant integration
+  caltrans_tables.py            Caltrans lookup tables (D-sheet)
+  defaults.py                   Field visibility — inline vs. Advanced expander
+  diagram_gen.py                Live diagram rendering for the web UI
+  history.py                    SQLite run history
+vistadetail/engine/
+  calculator.py                 generate_barlist() — runs templates + rules
+  schema.py                     BarRow, InputField, Params, fmt_inches
+  hooks.py                      Bend deductions and hook extension tables
+  templates/                    One .py per structure type
+  rules/                        One .py per structure type
+    __init__.py                 RULE_REGISTRY — maps rule name → function
+vistadetail/tests/
+  test_engine.py                474 unit tests
+static/shapes/                  Bar shape PNG thumbnails
+requirements.txt
+runtime.txt                     Pinned Python version for Streamlit Cloud
+setup.sh / setup.bat            Local venv installer
 ```
 
 ---

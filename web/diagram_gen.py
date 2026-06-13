@@ -2000,7 +2000,7 @@ def _diag_d84_wingwall() -> bytes:
           fc=_CONCRETE, ec=_OUTLINE, lw=2.0)
 
     # "WALL LOL" label on left
-    ax.text(px - 0.15, py_top - B_disp / 2, "WALL LOL",
+    ax.text(px - 0.15, py_top - B_disp / 2, "WALL LOW",
             ha="right", va="center", fontsize=7, color=_LABEL, fontweight="bold")
 
     # L dimension at top of plan
@@ -2090,7 +2090,7 @@ def _diag_d85_wingwall() -> bytes:
             color=_REBAR, lw=2.5, zorder=5)
 
     # Dims
-    _ext_dim_h(ax, 0, LOL, -ftg_h * 2.2, -ftg_h * 2.2 - 0.6, "LOL")
+    _ext_dim_h(ax, 0, LOL, -ftg_h * 2.2, -ftg_h * 2.2 - 0.6, "LOW")
     _ext_dim_v(ax, -ftg_h, H, 0, -0.9, "H", fontsize=10)
     _ext_dim_v(ax, -ftg_h, H_step, step_x + 0.1, step_x + 0.85, "H\u2082", fontsize=9)
 
@@ -2308,8 +2308,7 @@ _DIAGRAM_FN: dict[str, callable] = {
     "Fuel Foundation":         lambda: _diag_rect_plan_with_T("FUEL FOUNDATION -- PLAN VIEW"),
     "Dual Slab":               _diag_dual_slab,
     "Junction Structure":      _diag_junction,
-    "D84 Wingwall":            _diag_d84_wingwall,
-    "D85 Wingwall":            _diag_d85_wingwall,
+    "Wingwall":                _diag_d84_wingwall,
 }
 
 
@@ -2370,8 +2369,7 @@ _FIELD_LABELS: dict[str, dict[str, str]] = {
                               "slab_b_length_ft": "B-L", "slab_b_width_ft": "B-W"},
     "Junction Structure":    {"span_ft": "Span", "length_ft": "Length", "hb_ft": "HB",
                               "d1_in": "D1", "d2_in": "D2"},
-    "D84 Wingwall":          {"wall_length_ft": "LOL", "wall_height_ft": "H"},
-    "D85 Wingwall":          {"wall_length_ft": "LOL", "wall_height_ft": "H"},
+    "Wingwall":              {"wall_length_ft": "LOL", "wall_height_ft": "H"},
 }
 
 
