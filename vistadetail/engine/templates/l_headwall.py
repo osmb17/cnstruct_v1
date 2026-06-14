@@ -35,9 +35,10 @@ class LHeadwallTemplate(BaseTemplate):
             ),
             InputField(
                 "l2_ft", float, label="L2 — Side Wing Width (ft)",
-                min=2.0, max=30.0, default=4.0,
+                min=0.0, max=30.0, default=0.0,
                 group="Geometry",
-                hint="L2: width of the perpendicular side wing (min 1.5H per D89 plan)",
+                hint="L2: width of the perpendicular side wing. 0 = straight "
+                     "headwall (no corner); >0 = L-in-plan (min 1.5H per D89).",
             ),
             InputField(
                 "wall_height_ft", float, label="Wall Height H (ft)",
@@ -70,6 +71,9 @@ class LHeadwallTemplate(BaseTemplate):
             "rule_lhw_tw_bars",        # TW1/TW2   top wall            (one row per face)
             "rule_lhw_ws_bars",        # WS        wall spreaders      (both faces)
             "rule_lhw_st_bars",        # ST        mat standees        (both faces)
+            "rule_lhw_addl_verts",     # AVB/AVF   addl verts BNDL     (pipe, Note 4)
+            "rule_lhw_addl_horiz",     # AHB       addl horiz BNDL T&B (pipe, Note 4)
+            "rule_lhw_diags",          # DG        diagonal corner bars(pipe, Reinf Mod)
             "rule_validate_headwall",  # validation / warnings
         ]
 

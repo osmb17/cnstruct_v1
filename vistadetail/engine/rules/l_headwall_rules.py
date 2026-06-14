@@ -38,6 +38,7 @@ from vistadetail.engine.rules.headwall_rules import (
     _d89_by_height,
     _effective_D,
     _count_lookup,
+    _parse_dia,
 )
 
 
@@ -64,8 +65,8 @@ def rule_lhw_tf_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     length = row["W"] - 4.0
 
     qty_L1 = math.floor(L1 / 12) + 1
-    qty_L2 = math.floor(L2 / 12) + 1
-    qty = qty_L1 + qty_L2 - 1  # corner bar shared
+    qty_L2 = 0 if L2 <= 1 else math.floor(L2 / 12) + 1
+    qty = qty_L1 if L2 <= 1 else qty_L1 + qty_L2 - 1  # corner bar shared
 
     log.step(
         f"TF: L1={fmt_inches(L1)} → {qty_L1}  "
@@ -76,7 +77,7 @@ def rule_lhw_tf_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     log.result("TF", f"#4 × {qty} @ {fmt_inches(length)}", source="LHeadwallRules")
     return [BarRow(
         mark="TF", size="#4", qty=qty, length_in=length, shape="Str",
-        notes="Trans footing @12\" oc  (L1+L2 faces)",
+        notes="#4@12 BOTT TRANSV",
         source_rule="rule_lhw_tf_bars",
     )]
 
@@ -105,8 +106,8 @@ def rule_lhw_d_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     extra  = 1 if no_pipe else 0
     qty_L1 = int(L1) // d_sp + extra
-    qty_L2 = int(L2) // d_sp + extra
-    qty    = qty_L1 + qty_L2 - 1  # corner shared
+    qty_L2 = 0 if L2 <= 1 else int(L2) // d_sp + extra
+    qty    = qty_L1 if L2 <= 1 else qty_L1 + qty_L2 - 1  # corner shared
 
     log.step(
         f"D1 @{d_sp}\" oc: L1={fmt_inches(L1)} → {qty_L1}  "
@@ -116,7 +117,7 @@ def rule_lhw_d_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     log.result("D1", f"{d_size} × {qty} @ {fmt_inches(length)}", source="LHeadwallRules")
     return [BarRow(
         mark="D1", size=d_size, qty=qty, length_in=length, shape="Str",
-        notes=f"D bars @{d_sp}\" oc  (L1+L2 faces)",
+        notes=f"{d_size}@{d_sp}\" TOP TRANSV",
         source_rule="rule_lhw_d_bars",
     )]
 
@@ -142,6 +143,7 @@ def rule_lhw_long_invert(p: Params, log: ReasoningLogger) -> list[BarRow]:
     L2_in = _l2_in(p)
     H     = p.wall_height_ft * 12
     no_pipe = int(getattr(p, "pipe_qty", 0)) < 1
+    straight = L2_in <= 1.0   # no side wing -> straight footing longitudinal
 
     leg_a  = L1_in - 3.0
     leg_b  = L2_in - 3.0
@@ -166,13 +168,22 @@ def rule_lhw_long_invert(p: Params, log: ReasoningLogger) -> list[BarRow]:
             source="LHeadwallRules",
         )
 
+    if straight:
+        # No side wing: straight footing longitudinal (gold "FTG LONGL").
+        log.result("LI", f"#4 × {qty} @ {fmt_inches(leg_a)}  (straight)", source="LHeadwallRules")
+        return [BarRow(
+            mark="LI", size="#4", qty=qty, length_in=leg_a, shape="Str",
+            notes="FTG LONGL",
+            source_rule="rule_lhw_long_invert",
+        )]
+
     log.result("LI", f"#4 × {qty} @ {fmt_inches(length)}  (L-bar)", source="LHeadwallRules")
     return [BarRow(
         mark="LI", size="#4", qty=qty, length_in=length,
         shape="L",
         leg_a_in=leg_a,
         leg_b_in=leg_b,
-        notes="Long footing L-bar  (turns corner)",
+        notes="FTG LONGL  (turns corner)",
         source_rule="rule_lhw_long_invert",
     )]
 
@@ -208,8 +219,8 @@ def rule_lhw_vw_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         qty_L1 = cnts["vert"]
         length = math.ceil((H + 18) / 6) * 6
 
-    qty_L2 = math.floor(L2 / 12) + 1   # L2 face always spacing formula
-    qty    = qty_L1 + qty_L2 - 1       # bundled corner
+    qty_L2 = 0 if L2 <= 1 else math.floor(L2 / 12) + 1   # L2 face spacing formula
+    qty    = qty_L1 if L2 <= 1 else qty_L1 + qty_L2 - 1   # bundled corner
 
     log.step(
         f"VW: L1→{qty_L1}  L2→{qty_L2}  bundled corner → total {qty}  "
@@ -219,7 +230,7 @@ def rule_lhw_vw_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     log.result("VW", f"#4 × {qty} @ {fmt_inches(length)}", source="LHeadwallRules")
     return [BarRow(
         mark="VW", size="#4", qty=qty, length_in=length, shape="Str",
-        notes="Vert wall bars  (L1+L2 faces, bundled corner)",
+        notes="#4@12 FF VERTS  (front face)",
         source_rule="rule_lhw_vw_bars",
     )]
 
@@ -261,8 +272,8 @@ def rule_lhw_cb_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         cnts   = _count_lookup(D_in, int(H))
         qty_L1 = cnts["c_bar"]
 
-    qty_L2 = math.ceil(L2 / c_spc) + 1   # L2 always spacing formula
-    qty    = qty_L1 + qty_L2 - 1          # corner shared
+    qty_L2 = 0 if L2 <= 1 else math.ceil(L2 / c_spc) + 1   # L2 spacing formula
+    qty    = qty_L1 if L2 <= 1 else qty_L1 + qty_L2 - 1     # corner shared
 
     log.step(
         f"CB @{c_spc}\" oc: L1→{qty_L1}  L2→{qty_L2}  corner→total {qty}  "
@@ -274,7 +285,7 @@ def rule_lhw_cb_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         mark="CB", size=c_size, qty=qty, length_in=stock,
         shape="C", bend_type="11",
         leg_a_in=None, leg_b_in=B_leg, leg_c_in=C_leg, leg_d_in=body, leg_g_in=None,
-        notes=f"C-bar @{c_spc}\" oc  (L1+L2 faces)",
+        notes=f"{c_size}@{c_spc}\" BF VERTS  (back face)",
         source_rule="rule_lhw_cb_bars",
     )]
 
@@ -303,15 +314,15 @@ def rule_lhw_lw_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     len_L2 = L2 - 4.0
 
     log.result("LW1", f"#4 × {qty} @ {fmt_inches(len_L1)}  (L1 face)", source="LHeadwallRules")
-    log.result("LW2", f"#4 × {qty} @ {fmt_inches(len_L2)}  (L2 face)", source="LHeadwallRules")
-    return [
-        BarRow(mark="LW1", size="#4", qty=qty, length_in=len_L1, shape="Str",
-               notes="Long wall — L1 face",
-               source_rule="rule_lhw_lw_bars"),
-        BarRow(mark="LW2", size="#4", qty=qty, length_in=len_L2, shape="Str",
-               notes="Long wall — L2 face",
-               source_rule="rule_lhw_lw_bars"),
-    ]
+    bars = [BarRow(mark="LW1", size="#4", qty=qty, length_in=len_L1, shape="Str",
+                   notes="#4@12 EF HORIZ" + ("" if L2 <= 1 else " — L1 face"),
+                   source_rule="rule_lhw_lw_bars")]
+    if L2 > 1:
+        log.result("LW2", f"#4 × {qty} @ {fmt_inches(len_L2)}  (L2 face)", source="LHeadwallRules")
+        bars.append(BarRow(mark="LW2", size="#4", qty=qty, length_in=len_L2, shape="Str",
+                           notes="#4@12 EF HORIZ — L2 face",
+                           source_rule="rule_lhw_lw_bars"))
+    return bars
 
 
 # ---------------------------------------------------------------------------
@@ -333,15 +344,15 @@ def rule_lhw_tw_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     len_L2 = L2 - 4.0
 
     log.result("TW1", f"#5 × 3 @ {fmt_inches(len_L1)}  (L1 face)", source="LHeadwallRules")
-    log.result("TW2", f"#5 × 3 @ {fmt_inches(len_L2)}  (L2 face)", source="LHeadwallRules")
-    return [
-        BarRow(mark="TW1", size="#5", qty=3, length_in=len_L1, shape="Str",
-               notes="Top wall #5 Tot 3 — L1 face",
-               source_rule="rule_lhw_tw_bars"),
-        BarRow(mark="TW2", size="#5", qty=3, length_in=len_L2, shape="Str",
-               notes="Top wall #5 Tot 3 — L2 face",
-               source_rule="rule_lhw_tw_bars"),
-    ]
+    bars = [BarRow(mark="TW1", size="#5", qty=3, length_in=len_L1, shape="Str",
+                   notes="3#5 AT TOW" + ("" if L2 <= 1 else " — L1 face"),
+                   source_rule="rule_lhw_tw_bars")]
+    if L2 > 1:
+        log.result("TW2", f"#5 × 3 @ {fmt_inches(len_L2)}  (L2 face)", source="LHeadwallRules")
+        bars.append(BarRow(mark="TW2", size="#5", qty=3, length_in=len_L2, shape="Str",
+                           notes="3#5 AT TOW — L2 face",
+                           source_rule="rule_lhw_tw_bars"))
+    return bars
 
 
 # ---------------------------------------------------------------------------
@@ -376,7 +387,7 @@ def rule_lhw_ws_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         qty_L1 = int(p.wall_width_ft)
         qty_L2 = int(getattr(p, "l2_ft", p.wall_width_ft))
 
-    qty = qty_L1 + qty_L2 - 1  # corner shared
+    qty = qty_L1 if L2 <= 1 else qty_L1 + qty_L2 - 1  # corner shared
 
     log.step(
         f"WS: T={T:.0f}\"  B=T-5={B_leg:.0f}\"  "
@@ -388,7 +399,7 @@ def rule_lhw_ws_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         mark="WS", size="#4", qty=qty, length_in=stock,
         shape="U", bend_type="2",
         leg_a_in=A_leg, leg_b_in=B_leg, leg_g_in=G_leg,
-        notes="Wall spreader  (L1+L2 faces)",
+        notes="WALL SPREADERS",
         source_rule="rule_lhw_ws_bars",
     )]
 
@@ -434,7 +445,7 @@ def rule_lhw_st_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     deduct = bend_reduce("shape_4", "#4")
     stock  = 2 * B_leg + 2 * C_leg + D_span - deduct
-    qty    = qty_L1 + qty_L2 - 1  # corner shared
+    qty    = qty_L1 if L2 <= 1 else qty_L1 + qty_L2 - 1  # corner shared
 
     log.step(
         f"ST: B={B_leg:.0f}\"  C={C_leg:.0f}\"  D={D_span:.0f}\"  "
@@ -446,6 +457,110 @@ def rule_lhw_st_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         mark="ST", size="#4", qty=qty, length_in=stock,
         shape="S", bend_type="27",
         leg_a_in=None, leg_b_in=B_leg, leg_c_in=C_leg, leg_d_in=D_span, leg_g_in=None,
-        notes="Mat standee mk400  (L1+L2 faces)",
+        notes="Mat standee mk400",
         source_rule="rule_lhw_st_bars",
+    )]
+
+
+# ===========================================================================
+# Pipe-opening reinforcement package  (D89 Note 4 + Reinforcement Modification)
+#
+# Note 4: "Adjacent to each side of the opening, place additional reinforcement
+#          equivalent to half the interrupted main reinforcement."
+# The opening also gets diagonal corner bars (the X), per the Reinforcement
+# Modification detail.  All three rules fire only when a pipe is present.
+# ===========================================================================
+
+_PIPE_VERT_SP = 12.0   # main wall vertical spacing (#4/#5 @12 typ, D89)
+_ADDL_MIN_BUNDLE = 2   # standard plan bundles two bars ("∞") at each side
+
+
+def _addl_per_side(opening_in: float, spacing: float) -> int:
+    """Note 4: half the interrupted main bars, each side; min one bundle of 2."""
+    interrupted = math.ceil(opening_in / spacing)
+    return max(_ADDL_MIN_BUNDLE, math.ceil(interrupted / 2))
+
+
+def rule_lhw_addl_verts(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """
+    ADDL VERTS BNDL BF / FF — extra vertical bars bundled at each side of the
+    pipe opening (D89 Note 4).  Same size/length as the main BF and FF verts;
+    quantity = (half interrupted) x 2 sides x num pipes.
+
+    Confirmed pattern (gold sections): 2 bundled each side for 24"-48" pipe.
+    """
+    if int(getattr(p, "pipe_qty", 0)) < 1:
+        return []
+
+    H    = p.wall_height_ft * 12
+    D_in = _parse_dia(p)
+    npipe = int(p.pipe_qty)
+    row  = _d89_by_height(H, getattr(p, "loading_case", "D89A"))
+    c_size = row["c_s"]
+
+    per_side = _addl_per_side(float(D_in), _PIPE_VERT_SP)
+    qty = per_side * 2 * npipe   # both sides of each opening
+
+    # Lengths mirror the main verts: BF ~ ceil((H+18)/6)*6, FF ~ H + F + 7
+    bf_len = math.ceil((H + 18) / 6) * 6
+    ff_len = H + row["F"] + 7.0
+
+    log.step(f"ADDL VERTS (Note 4): D={D_in}\" → {per_side}/side  ×2 ×{npipe} pipe = {qty}",
+             source="LHeadwallRules")
+    log.result("ADDL VERTS", f"BF {c_size}×{qty}  FF #4×{qty}", source="LHeadwallRules")
+    flag = "count per Note 4 (½ interrupted); confirm vs barlist for D≥54\""
+    return [
+        BarRow(mark="AVB", size=c_size, qty=qty, length_in=bf_len, shape="Str",
+               notes="ADDL VERTS - BNDL BF  (Note 4, each side of opening)",
+               source_rule="rule_lhw_addl_verts", review_flag=flag),
+        BarRow(mark="AVF", size="#4", qty=qty, length_in=ff_len, shape="Str",
+               notes="ADDL VERTS - BNDL FF  (Note 4, each side of opening)",
+               source_rule="rule_lhw_addl_verts", review_flag=flag),
+    ]
+
+
+def rule_lhw_addl_horiz(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """
+    ADDL HORIZ - BNDL T&B — extra horizontal bars bundled top & bottom of the
+    pipe opening (D89 Note 4).  #4, length = D + 5'-0" (2'-6" development each
+    side, confirmed: 18"→6'-6", 36"→8'-0", 48"→9'-0", 54"→9'-6").
+    """
+    if int(getattr(p, "pipe_qty", 0)) < 1:
+        return []
+
+    D_in  = _parse_dia(p)
+    npipe = int(p.pipe_qty)
+    length = float(D_in) + 60.0          # D + 2'-6" each side
+    qty = 8 * npipe                      # gold: 8 per single-pipe opening (T&B, EF)
+
+    log.result("ADDL HORIZ", f"#4 × {qty} @ {fmt_inches(length)}", source="LHeadwallRules")
+    return [BarRow(
+        mark="AHB", size="#4", qty=qty, length_in=length, shape="Str",
+        notes="ADDL HORIZ - BNDL T&B  (Note 4, top & bottom of opening)",
+        source_rule="rule_lhw_addl_horiz",
+        review_flag="qty=8/pipe from gold DS18; confirm scaling for larger pipe",
+    )]
+
+
+def rule_lhw_diags(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """
+    DIAGS — diagonal corner bars at the pipe opening (D89 Reinforcement
+    Modification, the "X").  #4, qty 8 per opening (4 corners × 2 faces),
+    length ≈ D×√2 + 22" (confirmed: 18"→4'-0", 36"→6'-0").
+    """
+    if int(getattr(p, "pipe_qty", 0)) < 1:
+        return []
+
+    D_in  = _parse_dia(p)
+    npipe = int(p.pipe_qty)
+    length = round(D_in * math.sqrt(2) + 22.0)
+    qty = 8 * npipe
+
+    log.result("DIAGS", f"#4 × {qty} @ {fmt_inches(length)}", source="LHeadwallRules")
+    return [BarRow(
+        mark="DG", size="#4", qty=qty, length_in=float(length), shape="L", bend_type="1",
+        leg_a_in=length, leg_b_in=12.0,
+        notes="DIAGS - diagonal corner bars  (D89 Reinf Modification)",
+        source_rule="rule_lhw_diags",
+        review_flag="diag length D×√2+22\" + qty 8/pipe estimated; confirm vs bend schedule",
     )]
