@@ -74,6 +74,7 @@ class LHeadwallTemplate(BaseTemplate):
             "rule_lhw_addl_verts",     # AVB/AVF   addl verts BNDL     (pipe, Note 4)
             "rule_lhw_addl_horiz",     # AHB       addl horiz BNDL T&B (pipe, Note 4)
             "rule_lhw_diags",          # DG        diagonal corner bars(pipe, Reinf Mod)
+            "rule_lhw_corners",        # CN1/CN2   L-plan corner bars + saddle/orient warns
             "rule_validate_headwall",  # validation / warnings
         ]
 

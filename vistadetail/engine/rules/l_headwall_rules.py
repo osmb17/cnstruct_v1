@@ -564,3 +564,67 @@ def rule_lhw_diags(p: Params, log: ReasoningLogger) -> list[BarRow]:
         source_rule="rule_lhw_diags",
         review_flag="diag length D×√2+22\" + qty 8/pipe estimated; confirm vs bend schedule",
     )]
+
+
+# ===========================================================================
+# Phase 3 — true L-in-plan (corner bars) + multi-barrel (saddle) handling
+# ===========================================================================
+
+def rule_lhw_corners(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """
+    CORNERS — 90° L-bars tying the wall reinforcement around the inside corner
+    of an L-in-plan headwall (D89 "L HEADWALL" plan view).  Only when L2 > 0.
+
+    Two corner bars (gold DS31, the only L-plan structure in the submittal):
+      mk 446: one per EF-HORIZ course, equal legs 2'-3"  (turns the horiz wall steel)
+      mk 547: Tot 3, equal legs 3'-0"                    (turns the 3#5 AT TOW)
+
+    Also emits the plan-view warnings the detailer flagged:
+      - orientation ("PLEASE CONFIRM ORIENTATION" on DS31)
+      - multi-barrel saddle bar (mk 6B56) for 3+ pipes (structure-specific geom)
+    """
+    npipe = int(getattr(p, "pipe_qty", 0))
+    if npipe >= 3:
+        log.warn(
+            f"{npipe}-barrel headwall: a saddle bar (mk 6B56) draping over the "
+            "pipe row is required per the multi-barrel detail. Its geometry "
+            "depends on pipe count/spacing/skew and is not auto-generated — "
+            "confirm with the detailer.",
+            source="LHeadwallRules",
+        )
+
+    L2 = _l2_in(p)
+    if L2 <= 1:
+        return []   # straight headwall — no plan corner
+
+    log.warn(
+        "L-in-plan headwall: confirm wall orientation/handedness "
+        "(D89 plan view 'PLEASE CONFIRM ORIENTATION').",
+        source="LHeadwallRules",
+    )
+
+    H    = p.wall_height_ft * 12
+    D_in = _effective_D(p)
+    cnts = _count_lookup(D_in, int(H))
+    horiz_courses = cnts["wall_horz"]
+
+    leg_h = 27.0   # 2'-3"  (gold mk 446)
+    leg_t = 36.0   # 3'-0"  (gold mk 547)
+
+    log.step(f"CORNERS: {horiz_courses} horiz corner bars (legs {fmt_inches(leg_h)}) "
+             f"+ 3 top corner bars (legs {fmt_inches(leg_t)})", source="LHeadwallRules")
+    log.result("CORNERS", f"#4 × {horiz_courses} @ {fmt_inches(2*leg_h)}  "
+               f"+ #4 × 3 @ {fmt_inches(2*leg_t)}", source="LHeadwallRules")
+
+    return [
+        BarRow(mark="CN1", size="#4", qty=horiz_courses, length_in=2 * leg_h,
+               shape="L", bend_type="1", leg_a_in=leg_h, leg_b_in=leg_h,
+               notes="CORNERS - wall horiz corner bars (D89 L headwall plan)",
+               source_rule="rule_lhw_corners",
+               review_flag="corner leg 2'-3\", qty = EF-HORIZ courses; confirm vs DS31"),
+        BarRow(mark="CN2", size="#4", qty=3, length_in=2 * leg_t,
+               shape="L", bend_type="1", leg_a_in=leg_t, leg_b_in=leg_t,
+               notes="CORNERS - top-of-wall corner bars, Tot 3 (D89 L headwall plan)",
+               source_rule="rule_lhw_corners",
+               review_flag="corner leg 3'-0\" Tot 3; confirm vs DS31"),
+    ]
