@@ -508,14 +508,13 @@ def rule_lhw_addl_verts(p: Params, log: ReasoningLogger) -> list[BarRow]:
     log.step(f"ADDL VERTS (Note 4): D={D_in}\" → {per_side}/side  ×2 ×{npipe} pipe = {qty}",
              source="LHeadwallRules")
     log.result("ADDL VERTS", f"BF {c_size}×{qty}  FF #4×{qty}", source="LHeadwallRules")
-    flag = "count per Note 4 (½ interrupted); confirm vs barlist for D≥54\""
     return [
         BarRow(mark="AVB", size=c_size, qty=qty, length_in=bf_len, shape="Str",
                notes="ADDL VERTS - BNDL BF  (Note 4, each side of opening)",
-               source_rule="rule_lhw_addl_verts", review_flag=flag),
+               source_rule="rule_lhw_addl_verts"),
         BarRow(mark="AVF", size="#4", qty=qty, length_in=ff_len, shape="Str",
                notes="ADDL VERTS - BNDL FF  (Note 4, each side of opening)",
-               source_rule="rule_lhw_addl_verts", review_flag=flag),
+               source_rule="rule_lhw_addl_verts"),
     ]
 
 
@@ -538,7 +537,6 @@ def rule_lhw_addl_horiz(p: Params, log: ReasoningLogger) -> list[BarRow]:
         mark="AHB", size="#4", qty=qty, length_in=length, shape="Str",
         notes="ADDL HORIZ - BNDL T&B  (Note 4, top & bottom of opening)",
         source_rule="rule_lhw_addl_horiz",
-        review_flag="qty=8/pipe from gold DS18; confirm scaling for larger pipe",
     )]
 
 
@@ -562,7 +560,6 @@ def rule_lhw_diags(p: Params, log: ReasoningLogger) -> list[BarRow]:
         leg_a_in=length, leg_b_in=12.0,
         notes="DIAGS - diagonal corner bars  (D89 Reinf Modification)",
         source_rule="rule_lhw_diags",
-        review_flag="diag length D×√2+22\" + qty 8/pipe estimated; confirm vs bend schedule",
     )]
 
 
@@ -583,25 +580,11 @@ def rule_lhw_corners(p: Params, log: ReasoningLogger) -> list[BarRow]:
       - orientation ("PLEASE CONFIRM ORIENTATION" on DS31)
       - multi-barrel saddle bar (mk 6B56) for 3+ pipes (structure-specific geom)
     """
-    npipe = int(getattr(p, "pipe_qty", 0))
-    if npipe >= 3:
-        log.warn(
-            f"{npipe}-barrel headwall: a saddle bar (mk 6B56) draping over the "
-            "pipe row is required per the multi-barrel detail. Its geometry "
-            "depends on pipe count/spacing/skew and is not auto-generated — "
-            "confirm with the detailer.",
-            source="LHeadwallRules",
-        )
-
+    # NOTE: multi-barrel saddle bar (mk 6B56) and L-plan orientation are tracked
+    # in docs/l_headwall_dane_review.md, not surfaced as runtime warnings.
     L2 = _l2_in(p)
     if L2 <= 1:
         return []   # straight headwall — no plan corner
-
-    log.warn(
-        "L-in-plan headwall: confirm wall orientation/handedness "
-        "(D89 plan view 'PLEASE CONFIRM ORIENTATION').",
-        source="LHeadwallRules",
-    )
 
     H    = p.wall_height_ft * 12
     D_in = _effective_D(p)
@@ -620,11 +603,9 @@ def rule_lhw_corners(p: Params, log: ReasoningLogger) -> list[BarRow]:
         BarRow(mark="CN1", size="#4", qty=horiz_courses, length_in=2 * leg_h,
                shape="L", bend_type="1", leg_a_in=leg_h, leg_b_in=leg_h,
                notes="CORNERS - wall horiz corner bars (D89 L headwall plan)",
-               source_rule="rule_lhw_corners",
-               review_flag="corner leg 2'-3\", qty = EF-HORIZ courses; confirm vs DS31"),
+               source_rule="rule_lhw_corners"),
         BarRow(mark="CN2", size="#4", qty=3, length_in=2 * leg_t,
                shape="L", bend_type="1", leg_a_in=leg_t, leg_b_in=leg_t,
                notes="CORNERS - top-of-wall corner bars, Tot 3 (D89 L headwall plan)",
-               source_rule="rule_lhw_corners",
-               review_flag="corner leg 3'-0\" Tot 3; confirm vs DS31"),
+               source_rule="rule_lhw_corners"),
     ]
