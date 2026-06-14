@@ -869,115 +869,187 @@ def _diag_headwall() -> bytes:
     return _to_png(fig)
 
 
-def _diag_l_headwall() -> bytes:
-    """Plan view of D89B 'L' headwall — nested L-shape showing wall thickness.
+def _skew_pipe_plan(ax, xc, y_bot, y_cl, od, length, sk_deg=25.0):
+    """Draw one pipe passing through the L1 face on skew, in PLAN: solid barrel
+    walls running down from the wall's lower edge, a slanted dash-dot centreline
+    rising to the wall centreline, and a rounded (angled) end cap."""
+    r = od / 2.0
+    rad = math.radians(sk_deg)
+    dx, dy = math.sin(rad), -math.cos(rad)        # barrel axis (down & right)
+    px, py = math.cos(rad), math.sin(rad)         # perpendicular (across barrel)
+    # barrel walls from the wall's lower edge
+    ends = []
+    for sgn in (-1, 1):
+        sx, sy = xc + sgn * r * px, y_bot + sgn * r * py
+        ex, ey = sx + dx * length, sy + dy * length
+        ax.plot([sx, ex], [sy, ey], color=_OUTLINE, lw=1.1, zorder=3)
+        ends.append((ex, ey))
+    # slanted centreline — from just above the wall centreline down to the end
+    u_top = (y_cl + 0.30 - y_bot) / dy            # dy < 0 → above the wall
+    ax.plot([xc + dx * u_top, xc + dx * length],
+            [y_cl + 0.30, y_bot + dy * length],
+            color=_DIM, lw=0.7, ls="-.", zorder=2)
+    # rounded end cap (pipe end seen on skew)
+    midx = (ends[0][0] + ends[1][0]) / 2.0
+    midy = (ends[0][1] + ends[1][1]) / 2.0
+    ax.add_patch(mpatches.Ellipse((midx, midy), od, od * 0.42, angle=sk_deg,
+                                  fill=False, ec=_OUTLINE, lw=1.1, zorder=3))
 
-    Outer L + inner L outline. Horizontal bar at top (L1 span, W thick),
-    vertical bar dropping from right (L2 deep, W thick).
-    W = B + C in both directions.
+
+def _diag_l_headwall() -> bytes:
+    """D89 'L' headwall — ELEVATION (L1 front face: pipe openings + bars) over
+    a PLAN of the L-shaped footprint (pipes on skew, corner dims, orientation
+    note). Driven by L1 (wall_width_ft), L2 (l2_ft), H, pipe_qty, pipe_dia_in.
     """
-    # Live params
-    L1   = float(_LIVE_PARAMS.get("wall_width_ft",  8.0))
-    L2   = float(_LIVE_PARAMS.get("h1_ft",          5.0))
+    L1   = float(_LIVE_PARAMS.get("wall_width_ft", 22.0))
+    L2   = float(_LIVE_PARAMS.get("l2_ft", 4.0)) or 4.0
+    H    = float(_LIVE_PARAMS.get("wall_height_ft", 5.0))
+    H1   = H + 1.0                                     # full physical height
+    nP   = int(_LIVE_PARAMS.get("pipe_qty", 3) or 0)
+    case = str(_LIVE_PARAMS.get("loading_case", "D89A"))
+    try:
+        od_in = float("".join(c for c in str(_LIVE_PARAMS.get("pipe_dia_in", "48\""))
+                              if c.isdigit() or c == "."))
+    except Exception:
+        od_in = 48.0
+    od = od_in / 12.0
 
     try:
         from vistadetail.engine.rules.headwall_rules import _D89A_ROWS
-        H_in = float(_LIVE_PARAMS.get("wall_height_ft", 5.0)) * 12
+        H_in = H * 12.0
         row = _D89A_ROWS[-1]
         for r in _D89A_ROWS:
             if r["H"] >= H_in - 0.1:
                 row = r; break
     except Exception:
-        row = {"T": 10, "B": 48, "F": 12}
+        row = {"T": 10, "F": 12, "W": 64, "B": 48, "C": 16}
+    T = row["T"] / 12.0                                # wall thickness
+    F = row["F"] / 12.0                                # footing thickness
+    cov = 2.0 / 12.0
 
-    B_in = row["B"] / 12.0        # heel (larger portion of W)
-    C_in = row["T"] / 12.0        # toe  (smaller portion of W)
-    W_in = B_in + C_in            # total bar width W = B + C
+    # Pipe centres along L1
+    if nP > 0:
+        xcs = [L1 * (i + 1) / (nP + 1) for i in range(nP)]
+        od_e = min(od, H * 0.78, (L1 / (nP + 1)) * 0.85)   # drawn pipe size
+    else:
+        xcs, od_e = [], 0.0
 
-    # Scale
-    s = min(5.0 / max(L1, 1.0), 3.5 / max(W_in + L2, 1.0), 1.2)
-    s = max(s, 0.25)
+    fig, ax = _fig(w=12.0, h=11.0)
 
-    fig, ax = _fig(w=10.0, h=8.0)
+    # ════════════════════════ ELEVATION (top) ═══════════════════════════════
+    ey = 0.0                                           # footing top / wall base
+    _rect(ax, -0.3, ey - F, L1 + 0.6, F, fc=_FOOTING, ec=_OUTLINE, lw=1.4, zorder=2)
+    _rect(ax, 0.0, ey, L1, H1, fc=_CONCRETE, ec=_OUTLINE, lw=2.0, zorder=2)
 
-    # ── Coordinates ────────────────────────────────────────────────────────
-    ox, oy  = 1.5, 1.2
-    x0  = ox
-    x1  = ox + L1 * s
-    y0  = oy
-    yW  = oy + (W_in + L2) * s
+    # pipe openings + hoops + diagonals
+    pcy = ey + H1 * 0.46
+    for xc in xcs:
+        ax.add_patch(mpatches.Circle((xc, pcy), od_e / 2, fc="white",
+                                     ec=_OUTLINE, lw=1.6, zorder=4))
+        ax.add_patch(mpatches.Circle((xc, pcy), od_e / 2 + 0.10, fill=False,
+                                     ec=_REBAR, lw=1.0, zorder=5))     # hoop
+    # diagonal X bars in each bay between/around pipes
+    edges = [0.0] + xcs + [L1]
+    for a, b in zip(edges[:-1], edges[1:]):
+        if b - a < 0.4:
+            continue
+        ax.plot([a + cov, b - cov], [ey + cov, ey + H1 - cov],
+                color=_REBAR, lw=0.7, zorder=3)
+        ax.plot([a + cov, b - cov], [ey + H1 - cov, ey + cov],
+                color=_REBAR, lw=0.7, zorder=3)
 
-    # Inner corner
-    xi  = x1 - W_in * s
-    yi  = yW - W_in * s
+    # top longitudinal bundle (2 bars) + bottom longitudinal
+    for off in (0.16, 0.30):
+        ax.plot([cov, L1 - cov], [ey + H1 - off, ey + H1 - off],
+                color=_REBAR, lw=1.4, zorder=5)
+    ax.plot([cov, L1 - cov], [ey + cov, ey + cov], color=_REBAR, lw=1.4, zorder=5)
+    # vertical bars at ~12" oc
+    nv = int(L1) + 1
+    for i in range(nv + 1):
+        xx = cov + i * 1.0
+        if xx > L1 - cov:
+            break
+        ax.plot([xx, xx], [ey + cov, ey + H1 - cov], color=_REBAR, lw=0.6, zorder=3)
 
-    # ── Draw outer L (solid polygon, hatched) ─────────────────────────────
-    outer_pts = [
-        (x0, yW), (x1, yW),           # top edge →
-        (x1, y0), (xi, y0),            # right edge ↓, bottom edge ←
-        (xi, yi), (x0, yi),            # inner step, inner horiz edge ←
-    ]
-    ax.add_patch(plt.Polygon(outer_pts, closed=True,
-                 fc=_CONCRETE, ec=_OUTLINE, lw=2.0, hatch="////", zorder=2))
+    # elevation dims: overall L1 (top) + segment spacing between pipe centres
+    _ext_dim_h(ax, 0.0, L1, ey + H1 + 1.0, ey + H1 + 1.55, "L1")
+    if xcs:
+        seg = [0.0] + xcs + [L1]
+        for a, b in zip(seg[:-1], seg[1:]):
+            _dim_h(ax, a, b, ey + H1 + 0.35, fmt_inches((b - a) * 12.0),
+                   gap=0.10, fontsize=6.0)
+    _ext_dim_v(ax, ey, ey + H1, L1 + 0.3, L1 + 0.85, "H1")
+    _ext_dim_v(ax, ey - F, ey, -0.3, -0.85, f"F={fmt_inches(row['F'])}", fontsize=6.5)
 
-    # Dashed L outline — same shape and size as the solid L, drawn on top
-    ax.add_patch(plt.Polygon(outer_pts, closed=True,
-                 fill=False, ec=_OUTLINE, lw=1.2, ls="--", zorder=5))
+    # elevation callouts
+    ax.text(L1 * 0.5, ey + H1 + 2.05, "ELEVATION", ha="center", va="bottom",
+            fontsize=9, color=_LABEL, fontweight="bold")
+    ax.annotate("VW #4 @ 12 EF", xy=(cov + 2.0, ey + H1 * 0.7),
+                xytext=(-0.2, ey + H1 * 0.85), fontsize=6.3, color=_LABEL,
+                ha="left", va="bottom",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7))
+    ax.annotate("TOP BARS — 2 BNDL EF", xy=(L1 * 0.6, ey + H1 - 0.23),
+                xytext=(L1 * 0.45, ey + H1 + 0.75), fontsize=6.3, color=_LABEL,
+                ha="left", va="bottom",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7))
+    if xcs:
+        ax.annotate("PIPE HOOP EF", xy=(xcs[0], pcy + od_e / 2 + 0.10),
+                    xytext=(-0.2, ey + H1 * 0.20), fontsize=6.3,
+                    color=_LABEL, ha="left", va="top",
+                    arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7))
+    # diagonal-bar callout
+    if len(edges) >= 2:
+        bx0, bx1 = edges[0], edges[1]
+        ax.annotate("DIAG", xy=((bx0 + bx1) / 2, ey + H1 * 0.5),
+                    xytext=(bx1 + 0.2, ey + H1 + 0.55), fontsize=6.3,
+                    color=_LABEL, ha="left", va="bottom",
+                    arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7))
 
-    # ── Draw inner L outline (the concave corner) ─────────────────────────
-    inner_pts = [
-        (x0, yi),                      # inner bottom-left of horiz bar
-        (xi, yi),                      # inner corner horizontal
-        (xi, y0),                      # inner corner vertical
-        (x1, y0),                      # not drawn — just show the corner
-    ]
-    # Just draw the two inner corner lines (not a full outline — matches sketch)
-    ax.plot([x0, xi], [yi, yi], color=_OUTLINE, lw=1.5, zorder=3)
-    ax.plot([xi, xi], [yi, y0], color=_OUTLINE, lw=1.5, zorder=3)
+    # ════════════════════════ PLAN (bottom) ═════════════════════════════════
+    # generous gap so the elevation and plan read as two separate views
+    wing_top = ey - F - max(4.5, H * 0.9)             # top of L2 wing
+    pf_top   = wing_top - L2                           # L1 face band top edge
+    pf_bot   = pf_top - T                              # L1 face band bottom edge
 
-    # ── Dimensions ─────────────────────────────────────────────────────────
-    # L1 — starts at left edge, spans 3/4 of total width
-    _ext_dim_h(ax, x0, x0 + (x1 - x0) * 0.75, yW, yW + 0.60, "L1")
+    ymid = (pf_top + pf_bot) / 2.0
+    # L1 front-face wall band + L2 wing — OUTLINE only (no fill), like the plan
+    _rect(ax, 0.0, pf_bot, L1, T, fc="none", ec=_OUTLINE, lw=1.6, zorder=4)
+    if L2 > 0.05:
+        _rect(ax, 0.0, pf_top, T, L2, fc="none", ec=_OUTLINE, lw=1.6, zorder=4)
+    # horizontal centreline through the wall, extending past both ends
+    ax.plot([-1.6, L1 + 1.6], [ymid, ymid], color=_DIM, lw=0.7, ls="-.", zorder=2)
 
-    # L2 — starts at bottom right, spans 3/4 of total height
-    _ext_dim_v(ax, y0, y0 + (yi - y0) * 0.75, x1, x1 + 0.55, "L2")
+    # pipes through the face, on skew (downstream side, below the band)
+    barrel = max(od_e * 2.0, 1.7)
+    for xc in xcs:
+        _skew_pipe_plan(ax, xc, pf_bot, ymid, od_e, length=barrel, sk_deg=25.0)
+    if xcs:
+        rad = math.radians(25.0)
+        ex = xcs[-1] + math.sin(rad) * barrel
+        ey_p = pf_bot + (-math.cos(rad)) * barrel
+        ax.annotate(f'{od_in:.0f}" PIPE ON SKEW', xy=(ex, ey_p),
+                    xytext=(ex + 0.6, ey_p + 0.3), fontsize=6.3, color=_LABEL,
+                    ha="left", va="center",
+                    arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7))
 
-    # W — label on the LEFT of its shaft, shaft on the far left
-    xw  = x0 - 0.80   # W shaft
-    xbc = x0 - 0.60   # B/C shaft
-    quarter = (yW - yi) / 4.0
-    mid_W = (yi + yW) / 2
-    # Draw W arrow
-    ax.annotate("", xy=(xw, yW), xytext=(xw, yi),
-                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=1.0,
-                                mutation_scale=10, shrinkA=0, shrinkB=0))
-    ax.plot([xw - 0.10, xw + 0.10], [yW, yW], color=_DIM, lw=0.6)
-    ax.plot([xw - 0.10, xw + 0.10], [yi, yi], color=_DIM, lw=0.6)
-    # W label to the LEFT of the shaft
-    ax.text(xw - 0.15, mid_W, "W", ha="right", va="center",
-            fontsize=9, color=_LABEL, fontweight="bold",
-            bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.9))
+    # corner dims at the top-left: wall thickness ("1'-0") + wing return ("3'-2")
+    wing_t = pf_top + L2 if L2 > 0.05 else pf_top
+    _ext_dim_h(ax, 0.0, T, wing_t + 0.25, wing_t + 0.80, fmt_inches(row["T"]),
+               fontsize=6.0)
+    if L2 > 0.05:
+        _ext_dim_v(ax, pf_top, pf_top + L2, T + 0.30, T + 0.85,
+                   fmt_inches(L2 * 12), fontsize=6.0)
+    _ext_dim_h(ax, 0.0, L1, pf_bot - barrel - 0.6, pf_bot - barrel - 1.15, "L1")
 
-    # B and C — extension lines from structure (x0) to B/C shaft
-    _ext_dim_v(ax, yi + quarter, yW,          x0, xbc, "B")
-    _ext_dim_v(ax, yi,           yi + quarter, x0, xbc, "C")
+    ax.text(L1 * 0.5, pf_bot - barrel - 1.7, "PLAN", ha="center", va="top",
+            fontsize=10, color=_TITLE_CLR, fontweight="bold")
+    ax.text(T + 2.3, pf_top + min(L2, 2.6) * 0.6, '"PLEASE CONFIRM\nORIENTATION"',
+            ha="left", va="center", fontsize=6.5, color=_LABEL, style="italic")
 
-    # C = 1/4 of W, B = 3/4 of W at bottom
-    x_quarter = xi + (x1 - xi) / 4.0
-    _ext_dim_h(ax, xi,        x_quarter, y0, y0 - 0.50, "C")
-    _ext_dim_h(ax, x_quarter, x1,        y0, y0 - 0.50, "B")
-    _dim_h(ax, xi, x1, y0 - 0.72, "W", gap=0.14, fontsize=8, below=True)
-
-    # ── Title ──────────────────────────────────────────────────────────────
-    ax.text((x0 + x1) / 2, yW + 1.05,
-            'PLAN VIEW — "L" HEADWALL  (D89A/D89B)',
-            ha="center", va="bottom", fontsize=10,
-            color=_LABEL, fontweight="bold")
-
-    ax.set_xlim(x0 - 3.0, x1 + 1.2)
-    ax.set_ylim(y0 - 1.4, yW + 1.5)
+    ax.set_xlim(-2.6, L1 + 3.2)
+    ax.set_ylim(pf_bot - barrel - 2.6, ey + H1 + 3.4)
     ax.set_aspect("equal")
-
+    _title(ax, f'"L" HEADWALL  ({case})', y=0.99)
     return _to_png(fig)
 
 
