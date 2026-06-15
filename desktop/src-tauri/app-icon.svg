@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect x="32" y="32" width="960" height="960" rx="206" fill="#c2c7cc" stroke="#a9afb6" stroke-width="4"/>
+  <text x="512" y="512" text-anchor="middle" dominant-baseline="central"
+        font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="bold"
+        font-size="138" letter-spacing="4" fill="#141414">CNSTRUCT</text>
+</svg>

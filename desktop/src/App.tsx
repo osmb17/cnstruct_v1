@@ -39,6 +39,9 @@ export default function App() {
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([])
   const [saveMsg, setSaveMsg] = useState<string | null>(null)
   const pendingRestore = useRef<PendingRestore | null>(null)
+  // One-shot: skip the standard-table auto-open for the next template switch
+  // (set when reopening a saved job, so the picker doesn't pop over restored inputs).
+  const suppressAutoOpen = useRef(false)
   const [mascot, setMascot] = useState<string | null>(null)
 
   // Caltrans standard-plan picker
@@ -92,12 +95,23 @@ export default function App() {
   }, [selected])
 
   // Load the Caltrans standard-plan picker table for this template (if any).
+  // When a template has a table, auto-open the picker — the table IS the primary
+  // way to fill these templates. Closing it does not re-pop (this effect only
+  // re-runs on a template switch); the ▦ button reopens it on demand.
   useEffect(() => {
     setStdTable(null)
     setShowTable(false)
     setPickedSel(null)
     if (!selected) return
-    fetchStandardTable(selected).then(setStdTable).catch(() => setStdTable(null))
+    const target = selected
+    const suppress = suppressAutoOpen.current
+    suppressAutoOpen.current = false
+    fetchStandardTable(target)
+      .then((tbl) => {
+        setStdTable(tbl)
+        if (tbl && !suppress) setShowTable(true)
+      })
+      .catch(() => setStdTable(null))
   }, [selected])
 
   function onPickStandard(fills: Record<string, string>, selection: Record<string, number | string>) {
@@ -201,7 +215,10 @@ export default function App() {
         setResult(res)
       } else {
         // Different template — let the schema effect apply the restore.
+        // Suppress the standard-table auto-open: we're restoring saved inputs,
+        // not starting a fresh pick.
         pendingRestore.current = { template: run.template, inputs: run.inputs, job: restoredJob }
+        suppressAutoOpen.current = true
         setSelected(run.template)
       }
     } catch (e) {

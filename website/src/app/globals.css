@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+/*
+  CNSTRUCT brand palette — an engineering grayscale matched to the structure
+  diagrams in the app (near-black outlines, gray concrete, white panels).
+  Kept intentionally monochrome: precise, technical, confident.
+*/
+@theme {
+  /*
+    Silver / steel + black — the brand's material palette (rebar is steel).
+    Light sections are brushed-steel greys with black text and white panels;
+    the nav, investor band, download card, and footer are dark graphite/black
+    anchors so the page reads steel → white panels → dark, not one slab of grey.
+  */
+  --color-ink: #141414;
+  --color-ink-soft: #1f1f1f;
+  --color-muted: #565a5e;
+  --color-faint: #797d82;
+  --color-line: #cfd3d7;
+  --color-line-soft: #dde0e3;
+  --color-line-strong: #b9bdc2;
+  --color-bg: #e8eaec; /* page + default light sections (light steel) */
+  --color-bg-alt: #dfe2e5; /* hero + alternating sections (deeper steel) */
+  --color-panel: #ffffff; /* cards / surfaces */
+
+  /* Dark end of the scale — nav, investor band, download card, footer. */
+  --color-black: #0e0f10;
+  --color-charcoal: #1b1d1f;
+  --color-graphite: #2a2d31;
+  --color-steel: #8a8f95; /* muted text on dark */
+
+  --font-sans: var(--font-geist-sans), system-ui, "Segoe UI", Roboto,
+    -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas,
+    monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Faint engineering grid — used as a section/hero backdrop. */
+.bg-grid {
+  background-image: linear-gradient(
+      to right,
+      rgba(17, 17, 17, 0.045) 1px,
+      transparent 1px
+    ),
+    linear-gradient(to bottom, rgba(17, 17, 17, 0.045) 1px, transparent 1px);
+  background-size: 34px 34px;
+}
+
+.bg-grid-fade {
+  -webkit-mask-image: radial-gradient(
+    ellipse 75% 55% at 50% 0%,
+    #000 35%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 75% 55% at 50% 0%,
+    #000 35%,
+    transparent 100%
+  );
+}
+
+/* Light-on-dark version of the engineering grid (for dark sections). */
+.bg-grid-dark {
+  background-image: linear-gradient(
+      to right,
+      rgba(255, 255, 255, 0.05) 1px,
+      transparent 1px
+    ),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 34px 34px;
+}
+
+/* Soft spotlight behind the hero headline on the charcoal background. */
+.hero-glow {
+  background: radial-gradient(
+    ellipse 60% 50% at 50% 30%,
+    rgba(255, 255, 255, 0.08),
+    transparent 70%
+  );
+}
+
+/* CSS-only reveal — no JS dependency. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rise {
+  animation: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
