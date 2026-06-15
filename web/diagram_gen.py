@@ -699,7 +699,8 @@ def _diag_headwall() -> bytes:
     H1   = float(_LIVE_PARAMS.get("h1_ft", H + 1.0))   # total physical height; default H + 1'-0"
     H1_in = H1 * 12.0
 
-    # D89A table lookup
+    # D89A table lookup — H rounds UP to the nearest tabulated row
+    # (e.g. H=5'-0" uses the 5'-2" row).
     try:
         from vistadetail.engine.rules.headwall_rules import _D89A_ROWS
         row = _D89A_ROWS[-1]
@@ -708,8 +709,15 @@ def _diag_headwall() -> bytes:
                 row = r
                 break
     except Exception:
-        row = {"T": 10, "W": 64, "C": 16, "B": 48, "F": 12,
+        row = {"T": 10, "W": 64, "C": 16, "B": 48, "F": 12, "H": H_in,
                "c_s": "#4", "c_p": 12, "d_s": "#5", "d_p": 8}
+
+    # Display/draw the tabulated design height actually used, not the raw input.
+    ext_in = H1_in - H_in                        # H1 extension above H (default 12")
+    H_in   = float(row.get("H", H_in))
+    H      = H_in / 12.0
+    H1_in  = H_in + (ext_in if ext_in > 0 else 12.0)
+    H1     = H1_in / 12.0
 
     T_in = row["T"];  W_in = row["W"];  C_in = row["C"]
     B_in = row["B"];  F_in = row["F"]
@@ -720,6 +728,19 @@ def _diag_headwall() -> bytes:
     B = B_in / 12.0;  F = F_in / 12.0
     cov  = 2.0 / 12.0
     fcov = 3.0 / 12.0
+
+    # Show the live table value next to every lettered dimension (C/B/W/T/F are
+    # derived from the D89 table, so inject them; H1 falls back to H+1'-0").
+    # Snapshot/restore so table values never leak into another diagram's labels.
+    _saved_dims = dict(_DIM_VALUES)
+    _DIM_VALUES["C"] = fmt_inches(C_in)
+    _DIM_VALUES["B"] = fmt_inches(B_in)
+    _DIM_VALUES["W"] = fmt_inches(W_in)
+    _DIM_VALUES.setdefault("T", fmt_inches(T_in))
+    _DIM_VALUES.setdefault("F", fmt_inches(F_in))
+    _DIM_VALUES["H"]  = fmt_inches(H_in)         # tabulated (rounded-up) height
+    _DIM_VALUES["H1"] = fmt_inches(H1_in)
+    _DIM_VALUES.setdefault("L", fmt_inches(L * 12.0))
 
     # Scale to H1 so the 1'-0" extension fits
     s = min(4.5 / max(L, 1.0), 3.0 / max(H1 + F, 1.0))
@@ -851,7 +872,7 @@ def _diag_headwall() -> bytes:
     _dim_h(ax, wx, tx + W*s, ty - F*s - 0.14, "B", gap=0.16, fontsize=7, below=True)
     # W: completely below everything, label below its own arrow
     _dim_h(ax, tx, tx + W*s, ty - F*s - 0.70, "W", gap=0.18, fontsize=8, below=True)
-    ax.annotate(f"T={T_in:.0f}\"", xy=(wx + T*s/2, ty + H1*s*0.35),
+    ax.annotate(f"T={fmt_inches(T_in)}", xy=(wx + T*s/2, ty + H1*s*0.35),
                 xytext=(wx + T*s + 0.75, ty + H1*s*0.5),
                 fontsize=7.5, color=_LABEL, fontweight="bold",
                 arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7),
@@ -866,6 +887,8 @@ def _diag_headwall() -> bytes:
     ax.set_ylim(ty - F*s - 1.50, ty + H1*s + 1.0)
     _title(ax, "STRAIGHT HEADWALL  (D89A)")
 
+    _DIM_VALUES.clear()
+    _DIM_VALUES.update(_saved_dims)
     return _to_png(fig)
 
 
@@ -926,6 +949,13 @@ def _diag_l_headwall() -> bytes:
     T = row["T"] / 12.0                                # wall thickness
     F = row["F"] / 12.0                                # footing thickness
     cov = 2.0 / 12.0
+
+    # Use the tabulated (rounded-up) design height, and show live values on
+    # every lettered dimension (L1, H1).
+    H  = float(row.get("H", H * 12.0)) / 12.0
+    H1 = H + 1.0
+    _DIM_VALUES.setdefault("L1", fmt_inches(L1 * 12.0))
+    _DIM_VALUES.setdefault("H1", fmt_inches(H1 * 12.0))
 
     # Pipe centres along L1
     if nP > 0:
@@ -2668,6 +2698,7 @@ def _diag_d84_typed() -> bytes:
 
 def _d84_elev_panel(ax, ox, t, H, L):
     """END ELEVATION of one wingwall: flared (A/C) or straight-stepped (B)."""
+    _DIM_VALUES.setdefault("L", fmt_inches(L * 12.0))   # show the live value on "L"
     box_w = max(3.0, 0.45 * H)
     ftg_h = min(1.2, 0.16 * H)
     LA = min(L, 1.5 * H) * 0.85
@@ -2905,6 +2936,7 @@ def _diag_g_type_inlet(title: str, bar_note: str, has_extension: bool = False,
     """
     L   = 4.0   # representative inlet length (ft)
     W   = 2.98  # 2'-11¾" = 35.75" ÷ 12 ≈ 2.98ft
+    _DIM_VALUES.setdefault("W", fmt_inches(35.75))   # fixed std width on "W"
     T   = 0.75  # 9" wall thickness in ft
     grate_w = 2.0   # grate opening width (Type 24 = 2ft clear)
     grate_l = L - 2 * T - 0.4  # grate opening length
@@ -2943,9 +2975,7 @@ def _diag_g_type_inlet(title: str, bar_note: str, has_extension: bool = False,
         ax.text(L / 2, W + 0.35, "SAME SLOPE AS GUTTER -- no depression",
                 ha="center", va="bottom", fontsize=7, style="italic", color="#555")
 
-    # Standard width label
-    ax.text(L + 0.15, W / 2, f"W=2'-11¾\"\n(std)", ha="left", va="center",
-            fontsize=7, color="#333")
+    # (standard width is shown on the "W" dimension itself)
 
     # Bar note
     ax.text(L / 2, -0.55, bar_note, ha="center", va="center",
@@ -3103,8 +3133,17 @@ _DIAGRAM_FN: dict[str, callable] = {
 
 def get_diagram(template_name: str) -> bytes | None:
     """Return PNG bytes for the given template, or None if not found."""
+    global _DIM_VALUES, _LIVE_PARAMS
     fn = _DIAGRAM_FN.get(template_name)
-    return fn() if fn else None
+    if not fn:
+        return None
+    # Snapshot/restore so any table-derived values a diagram injects into
+    # _DIM_VALUES never leak into the next diagram's labels.
+    saved_d, saved_p = dict(_DIM_VALUES), dict(_LIVE_PARAMS)
+    try:
+        return fn()
+    finally:
+        _DIM_VALUES, _LIVE_PARAMS = saved_d, saved_p
 
 
 # -- Field-to-label mappings for live annotation -------------------------------

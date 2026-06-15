@@ -46,11 +46,12 @@ class HeadwallTemplate(BaseTemplate):
                 hint="RCP pipe outside diameter — standard sizes only",
             ),
             InputField(
-                "loading_case", str, label="Loading Case",
+                "loading_case", str, label="Standard Plan (D89A / D89B)",
                 choices=["D89A", "D89B"],
                 default="D89A",
-                group="Design",
-                hint="D89A = higher loading (Case I); D89B = lighter loading (Cases II/III)",
+                group="Standard Plan",
+                hint="Pick the headwall standard plan: D89A = higher loading (Case I); "
+                     "D89B = lighter loading (Cases II/III). Drives all bar sizes/dims.",
             ),
         ]
 

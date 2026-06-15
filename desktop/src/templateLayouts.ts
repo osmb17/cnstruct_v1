@@ -149,6 +149,7 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
   ],
 
   'Straight Headwall': [
+    { name: 'Standard Plan (D89A / D89B)', items: ['loading_case'] },
     { name: 'Geometry', items: ['wall_width_ft'] },
     {
       name: 'Height',
@@ -172,7 +173,6 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
       ],
     },
     { name: 'Pipe', items: ['pipe_qty', 'pipe_dia_in'] },
-    { name: 'Design', items: ['loading_case'] },
   ],
 
   'Junction Structure': [
