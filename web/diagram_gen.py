@@ -1548,6 +1548,13 @@ def _diag_junction() -> bytes:
         length = _fmt_dim_value("length_ft", float(_LIVE_PARAMS.get("length_ft", 5.0)))
         Bv = _LIVE_PARAMS.get("custom_B_in")
         Bval = _fmt_dim_value('custom_B_in', float(Bv)) if Bv else ""
+        span = _fmt_dim_value("span_ft", float(_LIVE_PARAMS.get("span_ft", 4.0)))
+        hb   = _fmt_dim_value("hb_ft",   float(_LIVE_PARAMS.get("hb_ft", 5.0)))
+        try:
+            cover = _fmt_dim_value("max_earth_cover_ft",
+                                   float(_LIVE_PARAMS.get("max_earth_cover_ft", 10)))
+        except (ValueError, TypeError):
+            cover = str(_LIVE_PARAMS.get("max_earth_cover_ft", "10"))
 
         def _lab(x, y, txt, *, rot=0, fs=11, ha="center", va="center",
                  weight="bold", color=_LABEL, box=False):
@@ -1565,6 +1572,20 @@ def _diag_junction() -> bytes:
         _lab(0.150, 0.762, f"B\n{Bval}" if Bval else "B", fs=12)   # B (skew pipe)
         _lab(0.225, 0.225, "C", fs=12, box=True)               # C (lower-left)
         _lab(0.690, 0.648, "2'-0\" Typ", fs=8, ha="left", weight="normal", box=True)
+
+        # ── Span dimension across the box (stacked above D1) ─────────────────
+        ax.annotate("", xy=(0.655, 0.892), xytext=(0.375, 0.892),
+                    xycoords="axes fraction", textcoords="axes fraction",
+                    arrowprops=dict(arrowstyle="<->", color=_DIM, lw=1.2,
+                                    mutation_scale=12, shrinkA=0, shrinkB=0), zorder=6)
+        for xx in (0.375, 0.655):
+            ax.plot([xx, xx], [0.705, 0.892], transform=ax.transAxes,
+                    color=_DIM, lw=0.7, zorder=6)
+        _lab(0.515, 0.930, f"Span\n{span}", fs=11)
+
+        # ── Hb + Max Earth Cover notes (top-left corner) ─────────────────────
+        _lab(0.035, 0.945, f"Hb = {hb}\nMax Cover = {cover}", fs=9,
+             ha="left", weight="normal")
         return _to_png(fig)
 
     import numpy as np
