@@ -1527,13 +1527,45 @@ def _diag_pipe_encasement() -> bytes:
 
 
 def _diag_junction() -> bytes:
-    """D91A/D91B Junction Structure — Plan View.
-    Uses static reference image if present; falls back to programmatic diagram.
+    """D91A/D91B Junction Structure — PLAN VIEW.
+
+    Uses the CNSTRUCT base drawing and overlays live dimension values at the
+    Caltrans-standard label positions (D1, D2, LENGTH, B, SKEW, C, plus the
+    standard bar callouts / notes). Picture is fixed; only the numbers update.
     """
     from pathlib import Path as _Path
-    _static = _Path(__file__).parent.parent / "static" / "diagrams" / "junction_structure_plan.png"
-    if _static.exists():
-        return _static.read_bytes()
+    import matplotlib.image as _mpimg
+    base = _Path(__file__).parent.parent / "static" / "diagrams" / "junctionstructurediagramdraw.png"
+    if base.exists():
+        img = _mpimg.imread(str(base))
+        ih, iw = img.shape[0], img.shape[1]
+        fig, ax = plt.subplots(figsize=(11.0, 11.0 * ih / iw))
+        ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
+        ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+
+        d1 = _fmt_dim_value("d1_in", float(_LIVE_PARAMS.get("d1_in", 36)))
+        d2 = _fmt_dim_value("d2_in", float(_LIVE_PARAMS.get("d2_in", 24)))
+        length = _fmt_dim_value("length_ft", float(_LIVE_PARAMS.get("length_ft", 5.0)))
+        Bv = _LIVE_PARAMS.get("custom_B_in")
+        Bval = _fmt_dim_value('custom_B_in', float(Bv)) if Bv else ""
+
+        def _lab(x, y, txt, *, rot=0, fs=11, ha="center", va="center",
+                 weight="bold", color=_LABEL, box=False):
+            ax.text(x, y, txt, transform=ax.transAxes, ha=ha, va=va, rotation=rot,
+                    fontsize=fs, color=color, fontweight=weight, zorder=7,
+                    rotation_mode="anchor",
+                    bbox=(dict(boxstyle="round,pad=0.15", fc="white", ec="none",
+                               alpha=0.9) if box else None))
+
+        # ── Letters only — arrows are in the base image. Each label is the
+        #    symbol stacked over its LIVE value, centred on its dimension line.
+        _lab(0.525, 0.832, f"D1\n{d1}", fs=12)                  # D1 (top)
+        _lab(0.525, 0.098, f"D2\n{d2}", fs=12)                  # D2 (bottom)
+        _lab(0.840, 0.527, f"L\n{length}", fs=12)              # L (right, centred on arrow)
+        _lab(0.150, 0.762, f"B\n{Bval}" if Bval else "B", fs=12)   # B (skew pipe)
+        _lab(0.225, 0.225, "C", fs=12, box=True)               # C (lower-left)
+        _lab(0.690, 0.648, "2'-0\" Typ", fs=8, ha="left", weight="normal", box=True)
+        return _to_png(fig)
 
     import numpy as np
 
@@ -1753,6 +1785,130 @@ def _diag_junction() -> bytes:
     ax.set_xlim(far_cx - 1.5, BX1 + 3.2)
     ax.set_ylim(ty - 0.55, BY1 + arch_h + 2.2)
     _title(ax, "JUNCTION STRUCTURE  —  PLAN VIEW (D91A/D91B)")
+    return _to_png(fig)
+
+
+def _cyl_break(ax, cx, cy, px, py, ux, uy, od, depth, n=80, lw=2.0):
+    """Scalloped 'broken-cylinder' end cap. (cx,cy)=cap centre; (px,py)=unit
+    across the diameter; (ux,uy)=unit along the axis toward the body. The
+    scallops bulge in the -(ux,uy) direction (away from the body)."""
+    xs, ys = [], []
+    for i in range(n + 1):
+        tt = -0.5 + i / n
+        bx = cx + tt * od * px
+        by = cy + tt * od * py
+        h = depth * abs(math.sin(2 * math.pi * (tt + 0.5)))
+        xs.append(bx - ux * h)
+        ys.append(by - uy * h)
+    ax.plot(xs, ys, color=_OUTLINE, lw=lw, zorder=4, solid_capstyle="round")
+
+
+def _pipe_cyl(ax, cx, cy, ang_deg, length, od, *, lw=2.0, zorder=3):
+    """A pipe in plan: broken cap at (cx,cy); axis at ang_deg pointing toward the
+    body for `length`. Two side walls + scalloped cap + dash-dot centreline."""
+    a = math.radians(ang_deg)
+    ux, uy = math.cos(a), math.sin(a)
+    px, py = -uy, ux
+    r = od / 2.0
+    for sgn in (-1, 1):
+        sx, sy = cx + sgn * r * px, cy + sgn * r * py
+        ax.plot([sx, sx + ux * length], [sy, sy + uy * length],
+                color=_OUTLINE, lw=lw, zorder=zorder)
+    _cyl_break(ax, cx, cy, px, py, ux, uy, od, od * 0.16, lw=lw)
+    ax.plot([cx - ux * 0.4, cx + ux * length], [cy - uy * 0.4, cy + uy * length],
+            color=_DIM, lw=0.7, ls="-.", zorder=zorder - 1)
+
+
+def _diag_junction_PROG() -> bytes:
+    """(inactive) Programmatic junction plan — kept for reference; the active
+    diagram uses the static drawing in static/diagrams/.
+
+    Main line barrel (vertical) running through a top-slab junction box, a
+    skewed inlet pipe, an optional manhole riser, top-slab rebar mat + diagonal
+    corner bars, and centrelines. Driven by Span / Length / D1 / D2 / manhole.
+    """
+    S   = float(_LIVE_PARAMS.get("span_ft",   5.0))      # inside span (box clear)
+    Ln  = float(_LIVE_PARAMS.get("length_ft", 5.0))      # box length
+    D1  = float(_LIVE_PARAMS.get("d1_in", 36.0)) / 12.0  # inlet (skew) diameter
+    D2  = float(_LIVE_PARAMS.get("d2_in", 24.0)) / 12.0  # outlet (barrel) diameter
+    manhole = str(_LIVE_PARAMS.get("has_manhole", "No")).strip().lower() \
+        in ("yes", "true", "1", "y")
+
+    t = 0.83                                  # display wall thickness (~10")
+    W = S + 2 * t                             # outside box width
+    H = Ln + 2 * t                            # outside box length
+    bx0, bx1 = -W / 2, W / 2
+    by0, by1 = -H / 2, H / 2
+
+    fig, ax = _fig(w=10.0, h=10.0)
+
+    # ── Main line barrel (vertical), shown running through the box ───────────
+    Db  = max(D2, S * 0.55)
+    ext = 0.34 * H
+    for sgn in (-1, 1):
+        ax.plot([sgn * Db / 2, sgn * Db / 2], [by0 - ext, by1 + ext],
+                color=_OUTLINE, lw=2.0, zorder=2)
+    _cyl_break(ax, 0.0, by1 + ext, 1, 0, 0, -1, Db, Db * 0.16)   # top (bulge up)
+    _cyl_break(ax, 0.0, by0 - ext, 1, 0, 0,  1, Db, Db * 0.16)   # bottom (bulge down)
+
+    # ── Junction box (top slab footprint) + rebar mat + diagonals ───────────
+    _rect(ax, bx0, by0, W, H, fc="none", ec=_OUTLINE, lw=2.2, zorder=4)
+    m = 0.35
+    _rebar_grid(ax, bx0 + m, by0 + m, W - 2 * m, H - 2 * m,
+                nx=max(6, int(W * 1.6)), ny=max(6, int(H * 1.6)), margin=0.0)
+    ax.plot([bx0 + m, bx1 - m], [by0 + m, by1 - m], color=_REBAR, lw=0.9, zorder=5)
+    ax.plot([bx0 + m, bx1 - m], [by1 - m, by0 + m], color=_REBAR, lw=0.9, zorder=5)
+
+    # ── Skewed inlet pipe entering the upper-left of the box ────────────────
+    bodyang = -45.0                                   # axis points down-right (into box)
+    a = math.radians(bodyang)
+    ux, uy = math.cos(a), math.sin(a)
+    conn_x, conn_y = bx0 + W * 0.22, by1 - H * 0.22   # where it meets the box
+    inlet_len = 0.5 * W
+    cap_x, cap_y = conn_x - ux * inlet_len, conn_y - uy * inlet_len
+    _pipe_cyl(ax, cap_x, cap_y, bodyang, inlet_len + 0.5, D1)
+
+    # ── Manhole riser (offset right of centre) ──────────────────────────────
+    if manhole:
+        mr = min(W, H) * 0.20
+        mcx, mcy = W * 0.13, 0.0
+        ax.add_patch(mpatches.Circle((mcx, mcy), mr, fc="#cccccc", ec=_OUTLINE,
+                                     lw=1.6, zorder=6))
+        for k in (1, 2):
+            ax.add_patch(mpatches.Circle((mcx, mcy), mr + 0.07 * k, fill=False,
+                                         ec=_OUTLINE, lw=1.0, zorder=6))
+        ax.plot([mcx - 0.13, mcx + 0.13], [mcy, mcy], color=_OUTLINE, lw=1.0, zorder=7)
+        ax.plot([mcx, mcx], [mcy - 0.13, mcy + 0.13], color=_OUTLINE, lw=1.0, zorder=7)
+        ax.annotate("MANHOLE", xy=(mcx + mr * 0.7, mcy + mr * 0.7),
+                    xytext=(bx1 + 0.6, by1 * 0.45), fontsize=7, color=_LABEL,
+                    ha="left", va="center",
+                    arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7))
+
+    # ── Centrelines ─────────────────────────────────────────────────────────
+    ax.plot([0, 0], [by0 - ext - 0.7, by1 + ext + 0.7], color=_DIM, lw=0.7,
+            ls="-.", zorder=1)
+    ax.plot([bx0 - 0.7, bx1 + 0.7], [0, 0], color=_DIM, lw=0.7, ls="-.", zorder=1)
+
+    # ── Dimensions + labels (live values via the field map) ─────────────────
+    _ext_dim_h(ax, bx0, bx1, by1 + ext + 0.5, by1 + ext + 1.1, "Span")
+    _ext_dim_v(ax, by0, by1, bx1, bx1 + 1.4, "Length")
+    _dim_h(ax, -Db / 2, Db / 2, by0 - ext - 0.5, "D2", gap=0.16, fontsize=8, below=True)
+    # D1 across the skewed pipe (perpendicular to its axis, near the cap)
+    pxa, pya = -uy, ux
+    d1a = (cap_x - pxa * D1 / 2, cap_y - pya * D1 / 2)
+    d1b = (cap_x + pxa * D1 / 2, cap_y + pya * D1 / 2)
+    ax.annotate("", xy=d1b, xytext=d1a,
+                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.9,
+                                mutation_scale=8, shrinkA=0, shrinkB=0))
+    ax.text(cap_x - ux * 0.5, cap_y - uy * 0.5, _aug_label("D1"), ha="center",
+            va="center", fontsize=8, color=_LABEL, fontweight="bold",
+            bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.9))
+    ax.text(bx0 - 0.2, by0 - ext - 0.5, _aug_label("HB"), ha="right", va="center",
+            fontsize=7.5, color=_LABEL, fontweight="bold")
+
+    ax.set_xlim(bx0 - 3.0, bx1 + 3.2)
+    ax.set_ylim(by0 - ext - 2.2, by1 + ext + 3.4)
+    _title(ax, "JUNCTION STRUCTURE — PLAN VIEW (D91A/D91B)", y=0.99)
     return _to_png(fig)
 
 

@@ -10,7 +10,7 @@ const ROADMAP = [
 export default function Market() {
   return (
     <section id="investors" className="bg-black text-white">
-      <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
+      <div className="reveal mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
         <div className="max-w-3xl">
           <span className="font-mono text-xs uppercase tracking-widest text-white/40">
             For investors & partners

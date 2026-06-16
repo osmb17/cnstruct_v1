@@ -1,32 +1,68 @@
 import { Wordmark } from "./icons";
-import { NAV_LINKS, SITE } from "@/lib/site";
+import { SITE } from "@/lib/site";
+
+const COLUMNS: { heading: string; links: { href: string; label: string }[] }[] = [
+  {
+    heading: "Product",
+    links: [
+      { href: "#product", label: "Overview" },
+      { href: "#how", label: "How it works" },
+      { href: "#structures", label: "Structures" },
+      { href: "#why", label: "Why CNSTRUCT" },
+    ],
+  },
+  {
+    heading: "Company",
+    links: [
+      { href: "#investors", label: "For investors" },
+      { href: `mailto:${SITE.contactEmail}`, label: "Contact" },
+    ],
+  },
+  {
+    heading: "Get started",
+    links: [
+      { href: "#download", label: "Download" },
+      {
+        href: `mailto:${SITE.contactEmail}?subject=Early%20access%20%E2%80%94%20CNSTRUCT`,
+        label: "Request early access",
+      },
+    ],
+  },
+];
 
 export default function Footer() {
   return (
     <footer className="bg-black text-white">
-      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-12 sm:px-8 md:flex-row md:items-center md:justify-between">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-12 px-5 py-16 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <Wordmark dark />
-          <p className="mt-3 max-w-xs text-sm text-white/50">{SITE.tagline}</p>
+          <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/55">
+            {SITE.tagline}
+          </p>
+          <p className="mt-4 font-mono text-xs text-white/40">
+            Built by {SITE.company}
+          </p>
         </div>
 
-        <nav className="flex flex-wrap gap-x-7 gap-y-2">
-          {NAV_LINKS.map((l) => (
-            <a
-              key={l.href}
-              href={l.href}
-              className="text-sm text-steel transition-colors hover:text-white"
-            >
-              {l.label}
-            </a>
-          ))}
-          <a
-            href={`mailto:${SITE.contactEmail}`}
-            className="text-sm text-steel transition-colors hover:text-white"
-          >
-            Contact
-          </a>
-        </nav>
+        {COLUMNS.map((col) => (
+          <div key={col.heading}>
+            <h3 className="font-mono text-xs uppercase tracking-widest text-white/40">
+              {col.heading}
+            </h3>
+            <ul className="mt-4 space-y-3">
+              {col.links.map((l) => (
+                <li key={l.label}>
+                  <a
+                    href={l.href}
+                    className="text-sm text-steel transition-colors hover:text-white"
+                  >
+                    {l.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </div>
 
       <div className="border-t border-white/10">

@@ -3,7 +3,7 @@ import { STRUCTURES } from "@/lib/site";
 export default function Structures() {
   return (
     <section id="structures" className="border-t border-line">
-      <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-24">
+      <div className="reveal mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-24">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div className="max-w-2xl">
             <span className="font-mono text-xs uppercase tracking-widest text-faint">
