@@ -3093,6 +3093,186 @@ def _diag_d84_end_elevation() -> bytes:
     return _to_png(fig)
 
 
+def _diag_wingwall_section() -> bytes:
+    """
+    Types A/B/C — TYPICAL SECTION of the cantilever (Retaining Wall Type 1)
+    stem on its toe/heel footing, the governing detail per D84 Note 1. Fully
+    live off the B3-1A/B/C table: design H, batter, T, toe C, heel B, footing
+    F, zones, and bar sizes all come from the selected load case + height.
+    """
+    from vistadetail.engine import wingwall_tables as wt
+    case = int(_LIVE_PARAMS.get("load_case", 1) or 1)
+    H_in = float(_LIVE_PARAMS.get("wall_height_ft", 8.0))
+    design_h = float(wt.select_design_h(H_in))
+    row = wt.lookup_case_row(case, H_in)
+
+    T = row["T"] / 12.0
+    C = row["C"] / 12.0
+    B = row["B"] / 12.0
+    F = row["F"] / 12.0
+    W = row["W"] / 12.0
+    H = design_h
+    bn, bd = str(row.get("batter", "0.5:12")).split(":")
+    ratio = float(bn) / float(bd)
+    T_base = T + H * ratio                         # battered back face → thicker base
+    cov = 2.0 / 12.0
+
+    a_sz = row.get("a") or "#5"
+    c_sz = row.get("c") or a_sz
+    d_sz = row.get("d") or "#5"
+    z1 = row.get("zone1_S") or ""
+    z2 = row.get("zone2_S") or ""
+
+    sx = C                                         # stem front (vertical, exposed) face
+    top = F + H
+    fig, ax = _fig(w=10.0, h=10.0 * (H + F + 3.4) / (W + 6.5))
+
+    # ── Footing + battered stem + fillet + key ──────────────────────────────
+    _rect(ax, 0.0, 0.0, W, F, fc=_CONCRETE, ec=_OUTLINE, lw=2.0, zorder=3)
+    stem = [(sx, F), (sx + T_base, F), (sx + T, top), (sx, top)]
+    ax.add_patch(plt.Polygon(stem, closed=True, fc=_CONCRETE, ec=_OUTLINE,
+                             lw=2.0, zorder=3))
+    # optional key below the footing (W/3 from heel; depth per H)
+    key_d = (8.0 if H <= 14 else 12.0) / 12.0
+    key_w = T_base * 0.7
+    key_cx = W - W / 3.0
+    _rect(ax, key_cx - key_w / 2, -key_d, key_w, key_d, fc=_CONCRETE,
+          ec=_OUTLINE, lw=1.5, zorder=3)
+
+    # ── Soil + variable live-load surcharge (heel/back side) ────────────────
+    soil_x0 = sx + T_base
+    ax.add_patch(mpatches.Rectangle((soil_x0, F), W - soil_x0, H,
+                                    fc=_SOIL, ec="none", hatch="....",
+                                    alpha=0.40, zorder=1))
+    sur_y = top
+    ax.add_patch(mpatches.Rectangle((sx + T, sur_y), W - (sx + T), 0.7,
+                                    fc="none", ec=_OUTLINE, lw=1.2,
+                                    hatch="xxxx", zorder=2))
+    ax.annotate("VARIABLE LIVE\nLOAD SURCHARGE", xy=(sx + T + 0.8, sur_y + 0.35),
+                xytext=(soil_x0 + 0.2, sur_y + 0.9), fontsize=6.3, color=_LABEL,
+                ha="left", va="bottom",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7))
+    ax.annotate("FG", xy=(sx - 0.8, F), xytext=(sx - 1.9, F + 0.7),
+                fontsize=7, color=_LABEL, ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7))
+    ax.plot([sx - 1.4, sx], [F, F], color=_OUTLINE, lw=0.9, zorder=2)
+
+    # ── Reinforcement (headwall-style: in-section bars = lines, longitudinal
+    #    bars = dots). The main soil-face bar is the hooked Type 13 bar. ──────
+    R9 = 9.0 / 12.0
+    bxf = lambda y: (sx + T_base - cov) + ((y - F) / H) * \
+        ((sx + T - cov) - (sx + T_base - cov))           # back-face bar x at height y
+    xv = sx + T_base - cov
+    # Type 13 bar: top hook across the stem → down battered back face → R=9"
+    # bend into the footing → run along the footing bottom toward the toe.
+    ax.plot([sx + cov + 0.05, sx + T - cov, xv, xv],
+            [top - cov, top - cov, F, cov + R9],
+            color=_REBAR, lw=2.4, zorder=7, solid_capstyle="round")
+    ax.add_patch(mpatches.Arc((xv - R9, cov + R9), 2 * R9, 2 * R9, angle=0,
+                              theta1=270, theta2=360, color=_REBAR, lw=2.4, zorder=7))
+    ax.plot([cov, xv - R9], [cov, cov], color=_REBAR, lw=2.4, zorder=7,
+            solid_capstyle="round")
+    # footing top transverse bar (the bottom one is the Type 13 run)
+    ax.plot([cov, W - cov], [F - cov, F - cov], color=_REBAR, lw=1.3, zorder=5)
+    # "@" bars: column of dots on the exposed front face, set in at the 2" clear
+    nseg = max(4, int(H / 1.8))
+    for i in range(1, nseg):
+        yy = F + i * H / nseg
+        ax.plot(sx + cov, yy, "o", color=_REBAR, ms=3.4, zorder=8)
+    # footing longitudinal bars (top & bottom), set in at cover
+    for fx in (W * 0.3, W * 0.55, W * 0.8):
+        ax.plot(fx, F - cov, "o", color=_REBAR, ms=3, zorder=8)
+        ax.plot(fx, cov, "o", color=_REBAR, ms=3, zorder=8)
+    # ── Cuts & splices on the soil-face stem bars ───────────────────────────
+    import re as _re
+    lap_db = 35 if H <= 18 else 45
+    _m = _re.search(r"\d+", c_sz or "#5")
+    lap = lap_db * ((int(_m.group()) if _m else 5) / 8.0) / 12.0      # lap length (ft)
+    # lap splice at the stem-footing construction joint (stem bar laps the dowel)
+    ax.plot([bxf(F) - 0.11, bxf(F + lap) - 0.11], [F, F + lap],
+            color=_REBAR, lw=1.7, zorder=6)
+    _dim_v(ax, F, F + lap, sx + T_base + 0.5, f"LAP {lap_db}db", gap=0.10, fontsize=5.6)
+    # staggered bar cut-offs at the tabulated heights (h2 = c bar, h3 = b bar)
+    for hv, off in ((row.get("h2"), 0.13), (row.get("h3"), 0.26)):
+        if hv:
+            hcut = F + float(hv) / 12.0
+            if F + lap < hcut < top - 0.3:
+                ax.plot([bxf(F) - off, bxf(hcut) - off], [F, hcut],
+                        color=_REBAR, lw=1.5, zorder=6)
+                ax.plot([bxf(hcut) - off - 0.13, bxf(hcut) - off + 0.13],
+                        [hcut, hcut], color=_REBAR, lw=1.7, zorder=6)     # cut tick
+                ax.annotate("CUT", xy=(bxf(hcut) - off, hcut),
+                            xytext=(bxf(hcut) - off - 1.5, hcut + 0.3), fontsize=5.6,
+                            color=_LABEL, ha="left", va="bottom",
+                            arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7))
+    # construction-joint dowels into the footing
+    for xx in (sx + cov, xv):
+        ax.plot([xx, xx], [cov, F + 0.5], color=_REBAR, lw=0.9, ls=(0, (4, 2)), zorder=5)
+
+    # ── Zones (top/bottom half of stem) ─────────────────────────────────────
+    mid = F + H / 2.0
+    ax.plot([sx - 0.05, sx - 0.05], [F, top], color="none")
+    ax.text(sx - 0.95, F + 3 * H / 4, "ZONE 1", rotation=90, ha="center",
+            va="center", fontsize=6.5, color=_DIM, fontweight="bold")
+    ax.text(sx - 0.95, F + H / 4, "ZONE 2", rotation=90, ha="center",
+            va="center", fontsize=6.5, color=_DIM, fontweight="bold")
+    ax.plot([sx, sx + (T + T_base) / 2], [mid, mid], color=_DIM, lw=0.5,
+            ls="--", zorder=4)
+
+    # ── Dimensions (live) ───────────────────────────────────────────────────
+    _ext_dim_v(ax, F, top, -0.2, -1.0, f"DESIGN H\n{fmt_inches(H*12)}", fontsize=7)
+    _dim_h(ax, sx, sx + T, top + 0.35, f"T={fmt_inches(T*12)}", gap=0.12, fontsize=6.5)
+    _dim_h(ax, 0.0, C, -0.35, f"C={fmt_inches(C*12)}", gap=0.12, fontsize=6.5, below=True)
+    _dim_h(ax, C, W, -0.35, f"B={fmt_inches(B*12)}", gap=0.12, fontsize=6.5, below=True)
+    _dim_h(ax, 0.0, W, -1.05, f"W={fmt_inches(W*12)}", gap=0.14, fontsize=7, below=True)
+    _ext_dim_v(ax, 0.0, F, W + 0.2, W + 0.9, f"F={fmt_inches(F*12)}", fontsize=6.5)
+
+    # ── Detail callouts (no bar marks — show the Type 13 bar + sizes/covers) ─
+    ax.annotate("TYPE 13 BAR", xy=(sx + (T - 2 * cov) * 0.5, top - cov),
+                xytext=(sx - 2.6, top - 0.9), fontsize=6.8, color=_LABEL,
+                fontweight="bold", ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7))
+    ax.annotate(c_sz, xy=(bxf(mid), mid), xytext=(sx + T_base + 0.6, mid + 0.8),
+                fontsize=7.5, color=_LABEL, fontweight="bold", ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7))
+    ax.annotate("Const Jt", xy=(sx + (T_base) * 0.5, F),
+                xytext=(sx - 2.6, F + 1.0), fontsize=6.3, color=_LABEL,
+                ha="left", va="center", arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7))
+    ax.text(xv + 0.12, cov + R9 + 0.05, "R=9\"", fontsize=6, color=_LABEL)
+    ax.text(sx + cov + 0.05, top - 0.9, "2\"\nClr", fontsize=5.6, color=_DIM, ha="left", va="top")
+    ax.text(cov + 0.1, cov + 0.18, "3\"\nClr", fontsize=5.6, color=_DIM, ha="left", va="bottom")
+    # ── Top-of-wall detail (LOL line, top cover zone, stem-haunch bubble) ───
+    lolx = sx + T
+    ax.plot([lolx, lolx], [top, top + 1.4], color=_OUTLINE, lw=0.9,
+            ls=(0, (6, 3)), zorder=4)
+    ax.text(lolx, top + 1.48, "LOL", fontsize=6.5, color=_LABEL, ha="center",
+            va="bottom", fontweight="bold")
+    _dim_v(ax, top - 1.0, top, sx - 0.5, "1'-0\"", gap=0.10, fontsize=6.0)
+    ax.text(sx + cov + 0.05, top - cov, "2\" Clr", fontsize=5.4, color=_DIM,
+            ha="left", va="top", rotation=90)
+    ax.plot(sx + cov, top - cov, "o", color=_REBAR, ms=4, zorder=8)          # two top bars
+    ax.plot(sx + cov + 0.16, top - cov, "o", color=_REBAR, ms=4, zorder=8)
+    ax.add_patch(mpatches.Circle((lolx, top), 0.85, fill=False, ec=_OUTLINE,
+                                 lw=1.3, ls=(0, (6, 3)), zorder=6))            # haunch bubble
+    ax.annotate("SEE STEM HAUNCH DETAIL —\ntop-of-wall details shown\nelsewhere (barrier, etc.)",
+                xy=(lolx + 0.55, top - 0.55), xytext=(lolx + 1.4, top - 2.4),
+                fontsize=5.8, color=_LABEL, ha="left", va="top",
+                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7),
+                bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.85))
+    ax.text(soil_x0 + 0.1, F + 0.25, "BATTERED\nBACK FACE", fontsize=6.0,
+            color="#777", ha="left", va="bottom", style="italic")
+    ax.text(sx - 0.06, F + 0.4, "VERT\nExt FACE", fontsize=6.0, color="#777",
+            ha="right", va="bottom", style="italic")
+    ax.text(key_cx, -key_d - 0.18, "OPTIONAL KEY", fontsize=5.6, color=_LABEL,
+            ha="center", va="top")
+
+    ax.set_xlim(-3.2, W + 2.2)
+    ax.set_ylim(-key_d - 2.6, top + 3.3)
+    _title(ax, f"WINGWALL TYPE {str(_LIVE_PARAMS.get('wingwall_type','A')).upper()}"
+               f"  —  TYPICAL SECTION (B3-1{chr(64+case)}, Case {case})", y=0.99)
+    return _to_png(fig)
+
+
 def _diag_wingwall() -> bytes:
     """Dispatch the wingwall diagram by the selected wingwall_type (A-E)."""
     t = str(_LIVE_PARAMS.get("wingwall_type", "A")).upper()
@@ -3100,7 +3280,7 @@ def _diag_wingwall() -> bytes:
         return _diag_wingwall_type_d()
     if t == "E":
         return _diag_wingwall_type_e()
-    return _diag_d84_typed()   # A / B / C straight (D84) — selected type only
+    return _diag_wingwall_section()   # A / B / C — cantilever stem typical section
 
 
 def _diag_g_type_inlet(title: str, bar_note: str, has_extension: bool = False,
