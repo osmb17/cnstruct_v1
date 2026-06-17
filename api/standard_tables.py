@@ -101,22 +101,24 @@ def _double_box_culvert(_name: str = "") -> dict[str, Any]:
 
 
 def _junction(_name: str = "") -> dict[str, Any]:
-    from web.caltrans_tables import TABLE_D91B
+    # Source of truth = the engine's verified D91B table (square plans, Span=Hb;
+    # Dane-confirmed against gold barlists). Building the picker from the same
+    # table guarantees what the user picks is exactly what the engine generates.
+    from vistadetail.engine.rules.junction_structure_rules import _D91B
 
     columns = []
-    for (hb, span), covers in sorted(TABLE_D91B.items()):
-        for cover, d in sorted(covers.items()):
-            columns.append({
-                "height": hb, "span": span, "cover": cover,
-                "values": {
-                    "ts": _in(d["ts"]), "t": _in(d["t"]), "bs": _in(d["bs"]),
-                    "a": _bars(*d["a"]), "e": _bars(*d["e"]), "b": _bars(*d["b"]),
-                    "B": _in(d["B_in"]),
-                },
-            })
+    for (hb, span, cover), d in sorted(_D91B.items()):
+        columns.append({
+            "height": hb, "span": span, "cover": cover,
+            "values": {
+                "ts": _in(d["ts"]), "t": _in(d["t"]), "bs": _in(d["bs"]),
+                "a": _bars(d["a_s"], d["a_sp"]), "e": _bars(d["e_s"], d["e_sp"]),
+                "b": _bars(d["b_s"], d["b_sp"]), "B": _in(d["B"]),
+            },
+        })
     return {
         "title": "Caltrans D91 — CIP Junction Structure",
-        "note": "Pick Height (Hb), Span, and Max Earth Cover. The selection fills the inputs; thicknesses and bars shown are the standard-plan reference.",
+        "note": "Pick Height (Hb), Span, and Max Earth Cover. D91B tabulates square plans (Span = Hb); the thicknesses and bars shown are the exact values used to generate the barlist.",
         "axes": [
             _axis("height", "Height Hb (ft)", "hb_ft"),
             _axis("span", "Span (ft)", "span_ft"),
