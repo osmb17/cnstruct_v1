@@ -327,27 +327,50 @@ def _lookup_table_d89b(params_raw: dict) -> dict:
 
 # (Hb_ft, span_ft): {10: {...}, 20: {...}}
 #
-# Derived from the engine's verified D91B table (vistadetail/engine/rules/
-# junction_structure_rules._D91B) so the Streamlit lookup, the desktop picker,
-# and the generation engine all share ONE source of truth. The engine table is
-# square (Span = Hb, Dane-confirmed against gold barlists); an earlier hardcoded
-# copy here used stale non-square pairings (Hb=9->Span=8) and disagreed with the
-# engine — that divergence is now eliminated.
-def _build_table_d91b() -> dict[tuple, dict]:
-    from vistadetail.engine.rules.junction_structure_rules import _D91B
-    out: dict[tuple, dict] = {}
-    for (hb, span, cover), d in _D91B.items():
-        out.setdefault((hb, span), {})[cover] = {
-            "ts": d["ts"], "t": d["t"], "bs": d["bs"],
-            "a": (d["a_s"], float(d["a_sp"])),
-            "e": (d["e_s"], float(d["e_sp"])),
-            "b": (d["b_s"], float(d["b_sp"])),
-            "B_in": d["B"],
-        }
-    return out
-
-
-TABLE_D91B: dict[tuple, dict] = _build_table_d91b()
+# Hand-encoded from the D91B standard plan. These are the SAME verified values as
+# the engine's _D91B (square, Span = Hb, Dane-confirmed against 3 gold barlists) —
+# kept here as the readable Caltrans reference that feeds the Streamlit auto-fill.
+# Parity with the engine table is enforced by test_engine.py
+# (TestD91BParity::test_web_table_matches_engine), so the two can never silently
+# drift the way an earlier non-square copy here once did.
+TABLE_D91B: dict[tuple, dict] = {
+    (5.5, 4): {
+        10: {"ts": 8,  "t": 8,  "bs": 8,  "a": ("#4", 10.0), "e": ("#4", 10.0), "b": ("#4", 10.0), "B_in": 28},
+        20: {"ts": 8,  "t": 8,  "bs": 8,  "a": ("#4", 6.0),  "e": ("#4", 6.0),  "b": ("#4", 6.0),  "B_in": 28},
+    },
+    (5.5, 5): {
+        10: {"ts": 8,  "t": 8,  "bs": 8,  "a": ("#4", 6.0),  "e": ("#4", 6.0),  "b": ("#4", 6.0),  "B_in": 31},
+        20: {"ts": 8,  "t": 8,  "bs": 8,  "a": ("#4", 5.0),  "e": ("#4", 5.0),  "b": ("#4", 6.0),  "B_in": 27},
+    },
+    (6.0, 6): {
+        10: {"ts": 8,  "t": 8,  "bs": 8,  "a": ("#4", 5.0),  "e": ("#4", 5.0),  "b": ("#4", 5.0),  "B_in": 31},
+        20: {"ts": 9,  "t": 9,  "bs": 9,  "a": ("#5", 6.0),  "e": ("#4", 6.0),  "b": ("#4", 6.0),  "B_in": 29},
+    },
+    (7.0, 7): {
+        10: {"ts": 8,  "t": 8,  "bs": 8,  "a": ("#4", 5.0),  "e": ("#4", 5.0),  "b": ("#4", 5.0),  "B_in": 36},
+        20: {"ts": 10, "t": 10, "bs": 10, "a": ("#5", 5.0),  "e": ("#4", 5.0),  "b": ("#4", 5.0),  "B_in": 33},
+    },
+    (8.0, 8): {
+        10: {"ts": 8,  "t": 8,  "bs": 8,  "a": ("#5", 6.0),  "e": ("#4", 6.0),  "b": ("#4", 6.0),  "B_in": 35},
+        20: {"ts": 11, "t": 12, "bs": 12, "a": ("#5", 6.0),  "e": ("#4", 6.0),  "b": ("#4", 6.0),  "B_in": 39},
+    },
+    (9.0, 9): {
+        10: {"ts": 9,  "t": 9,  "bs": 10, "a": ("#5", 5.0),  "e": ("#4", 5.0),  "b": ("#4", 5.0),  "B_in": 42},
+        20: {"ts": 12, "t": 13, "bs": 13, "a": ("#5", 5.0),  "e": ("#5", 5.0),  "b": ("#5", 5.0),  "B_in": 44},
+    },
+    (10.0, 10): {
+        10: {"ts": 11, "t": 12, "bs": 11, "a": ("#5", 5.0),  "e": ("#5", 5.0),  "b": ("#4", 5.0),  "B_in": 48},
+        20: {"ts": 13, "t": 14, "bs": 14, "a": ("#6", 6.0),  "e": ("#6", 6.0),  "b": ("#5", 6.0),  "B_in": 49},
+    },
+    (11.0, 11): {
+        10: {"ts": 11, "t": 13, "bs": 12, "a": ("#5", 5.0),  "e": ("#4", 5.0),  "b": ("#4", 5.0),  "B_in": 52},
+        20: {"ts": 14, "t": 18, "bs": 15, "a": ("#6", 6.0),  "e": ("#6", 6.0),  "b": ("#6", 6.0),  "B_in": 53},
+    },
+    (12.0, 12): {
+        10: {"ts": 12, "t": 14, "bs": 13, "a": ("#6", 6.0),  "e": ("#5", 6.0),  "b": ("#5", 6.0),  "B_in": 58},
+        20: {"ts": 16, "t": 20, "bs": 17, "a": ("#7", 6.0),  "e": ("#5", 6.0),  "b": ("#5", 6.0),  "B_in": 60},
+    },
+}
 
 
 def _lookup_table_d91b(params_raw: dict) -> dict:

@@ -3894,3 +3894,39 @@ class TestWingwallTypeESteps:
         ms = [b for b in bars if "'m' bars" in b.notes]
         assert ms and "half spacing" in ms[0].notes
         assert any("extra #4" in b.notes and b.qty == 3 for b in bars)
+
+
+class TestD91BParity:
+    """Guard: the readable Caltrans reference in web.caltrans_tables.TABLE_D91B
+    must stay byte-for-byte consistent with the engine's generating table
+    (junction_structure_rules._D91B). The engine is the single source of truth
+    for generation; this table is the plan-faithful reference that feeds the
+    Streamlit auto-fill. If either is edited without the other, fail loudly here
+    rather than silently serving divergent junction values in the live app."""
+
+    def test_web_table_matches_engine(self):
+        from vistadetail.engine.rules.junction_structure_rules import _D91B
+        from web.caltrans_tables import TABLE_D91B
+
+        # Reshape the engine table into the (Hb, Span) -> {cover: {...}} form
+        # the web reference uses.
+        expected: dict[tuple, dict] = {}
+        for (hb, span, cover), d in _D91B.items():
+            expected.setdefault((hb, span), {})[cover] = {
+                "ts": d["ts"], "t": d["t"], "bs": d["bs"],
+                "a": (d["a_s"], float(d["a_sp"])),
+                "e": (d["e_s"], float(d["e_sp"])),
+                "b": (d["b_s"], float(d["b_sp"])),
+                "B_in": d["B"],
+            }
+
+        assert set(TABLE_D91B) == set(expected), (
+            "D91B (Hb, Span) keys diverge between web reference and engine: "
+            f"web-only={set(TABLE_D91B) - set(expected)}, "
+            f"engine-only={set(expected) - set(TABLE_D91B)}"
+        )
+        for key in expected:
+            assert TABLE_D91B[key] == expected[key], (
+                f"D91B values diverge at {key}: "
+                f"web={TABLE_D91B[key]} engine={expected[key]}"
+            )
