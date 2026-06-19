@@ -196,7 +196,7 @@ def rule_lhw_vw_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """
     VW — Vertical wall bars, both faces.
 
-    L1 face:  count table (pipe) or floor(L1/12)+1 (no-pipe)
+    L1 face:  floor(L1/12)+1  (plan spacing, both pipe and no-pipe)
     L2 face:  floor(L2/12)+1  (no pipe on L2 face)
     Corner:   BARS BUNDLED → subtract 1
     total = qty_L1 + qty_L2 − 1
@@ -208,16 +208,16 @@ def rule_lhw_vw_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     L2 = _l2_in(p)
     H  = p.wall_height_ft * 12
     no_pipe = int(getattr(p, "pipe_qty", 0)) < 1
-    D_in = _effective_D(p)
     row  = _d89_by_height(H, getattr(p, "loading_case", "D89A"))
 
-    if no_pipe:
-        qty_L1 = math.floor(L1 / 12) + 1
-        length = H + row["F"] + 7.0
-    else:
-        cnts   = _count_lookup(D_in, int(H))
-        qty_L1 = cnts["vert"]
-        length = math.ceil((H + 18) / 6) * 6
+    # FF verts are spaced @12" along the wall whether or not a pipe interrupts
+    # them — the opening is handled separately by the Note-4 addl verts.  So the
+    # main count is plan spacing, NOT the fixed _D89A_COUNT_TABLE, which is
+    # D89A-only and does not scale with wall length.  (SM3273 DS31 exposed the
+    # count-table path under-counting long D89B walls ~2-4x; the table is also
+    # the wrong loading case for a D89B structure.)
+    qty_L1 = math.floor(L1 / 12) + 1
+    length = (H + row["F"] + 7.0) if no_pipe else math.ceil((H + 18) / 6) * 6
 
     qty_L2 = 0 if L2 <= 1 else math.floor(L2 / 12) + 1   # L2 face spacing formula
     qty    = qty_L1 if L2 <= 1 else qty_L1 + qty_L2 - 1   # bundled corner
@@ -243,8 +243,8 @@ def rule_lhw_cb_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """
     CB — C-bar hairpin (type 11), both faces.
 
-    L1 face:  count table (pipe) or ceil(L1/c_spc)+1 (no-pipe)
-    L2 face:  ceil(L2/c_spc)+1  (always no-pipe formula for L2)
+    L1 face:  ceil(L1/c_spc)+1  (plan spacing, both pipe and no-pipe)
+    L2 face:  ceil(L2/c_spc)+1
     Corner:   shared → subtract 1
 
     Body, B_leg, C_leg identical to straight headwall formula.
@@ -252,8 +252,6 @@ def rule_lhw_cb_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     L1 = p.wall_width_ft * 12
     L2 = _l2_in(p)
     H  = p.wall_height_ft * 12
-    no_pipe = int(getattr(p, "pipe_qty", 0)) < 1
-    D_in = _effective_D(p)
     case = getattr(p, "loading_case", "D89A")
     row  = _d89_by_height(H, case)
     c_size = row["c_s"]
@@ -266,11 +264,10 @@ def rule_lhw_cb_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     C_leg  = 15.0
     stock  = body + B_leg + C_leg - deduct
 
-    if no_pipe:
-        qty_L1 = math.ceil(L1 / c_spc) + 1
-    else:
-        cnts   = _count_lookup(D_in, int(H))
-        qty_L1 = cnts["c_bar"]
+    # BF verts spaced @ c_spc along the wall in both cases — the opening is
+    # covered by the Note-4 addl verts, so the main count is plan spacing, not
+    # the D89A count table.  (SM3273 DS31 fix: table under-counted long walls.)
+    qty_L1 = math.ceil(L1 / c_spc) + 1
 
     qty_L2 = 0 if L2 <= 1 else math.ceil(L2 / c_spc) + 1   # L2 spacing formula
     qty    = qty_L1 if L2 <= 1 else qty_L1 + qty_L2 - 1     # corner shared
@@ -573,8 +570,8 @@ def rule_lhw_corners(p: Params, log: ReasoningLogger) -> list[BarRow]:
     of an L-in-plan headwall (D89 "L HEADWALL" plan view).  Only when L2 > 0.
 
     Two corner bars (gold DS31, the only L-plan structure in the submittal):
-      mk 446: one per EF-HORIZ course, equal legs 2'-3"  (turns the horiz wall steel)
-      mk 547: Tot 3, equal legs 3'-0"                    (turns the 3#5 AT TOW)
+      mk 446: #4, one per EF-HORIZ course, equal legs 2'-3" (turns the horiz wall steel)
+      mk 547: #5, Tot 3, equal legs 3'-0"                   (turns the 3#5 AT TOW)
 
     Also emits the plan-view warnings the detailer flagged:
       - orientation ("PLEASE CONFIRM ORIENTATION" on DS31)
@@ -597,15 +594,15 @@ def rule_lhw_corners(p: Params, log: ReasoningLogger) -> list[BarRow]:
     log.step(f"CORNERS: {horiz_courses} horiz corner bars (legs {fmt_inches(leg_h)}) "
              f"+ 3 top corner bars (legs {fmt_inches(leg_t)})", source="LHeadwallRules")
     log.result("CORNERS", f"#4 × {horiz_courses} @ {fmt_inches(2*leg_h)}  "
-               f"+ #4 × 3 @ {fmt_inches(2*leg_t)}", source="LHeadwallRules")
+               f"+ #5 × 3 @ {fmt_inches(2*leg_t)}", source="LHeadwallRules")
 
     return [
         BarRow(mark="CN1", size="#4", qty=horiz_courses, length_in=2 * leg_h,
                shape="L", bend_type="1", leg_a_in=leg_h, leg_b_in=leg_h,
                notes="CORNERS - wall horiz corner bars (D89 L headwall plan)",
                source_rule="rule_lhw_corners"),
-        BarRow(mark="CN2", size="#4", qty=3, length_in=2 * leg_t,
+        BarRow(mark="CN2", size="#5", qty=3, length_in=2 * leg_t,
                shape="L", bend_type="1", leg_a_in=leg_t, leg_b_in=leg_t,
-               notes="CORNERS - top-of-wall corner bars, Tot 3 (D89 L headwall plan)",
+               notes="CORNERS - top-of-wall corner bars, Tot 3 #5 (turns 3#5 AT TOW)",
                source_rule="rule_lhw_corners"),
     ]

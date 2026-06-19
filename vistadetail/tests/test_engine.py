@@ -3238,6 +3238,7 @@ from vistadetail.engine.rules.l_headwall_rules import (
     rule_lhw_tw_bars,
     rule_lhw_ws_bars,
     rule_lhw_st_bars,
+    rule_lhw_corners,
 )
 from vistadetail.engine.templates.l_headwall import TEMPLATE as LHW_TEMPLATE
 
@@ -3493,6 +3494,57 @@ class TestLHeadwallSmoke:
         """Pipe LI qty = (int(H)+12)//6+1. H=5.9'→70→(82//6+1)=14."""
         li = next(b for b in bars_pipe if b.source_rule == "rule_lhw_long_invert")
         assert li.qty == 14
+
+
+class TestLHeadwallPipeCaseSpacing:
+    """Pipe-case wall vert counts are spacing-based (D89 plan), not the fixed
+    _D89A_COUNT_TABLE.
+
+    The table is D89A-only and does not scale with wall length, so for long /
+    D89B walls the pipe path under-counted ~2-4x (exposed by SM3273 DS31, a 31'
+    D89B wall: code gave 26 BF / 21 FF vs a plan @9"/@12" spacing of ~55/40).
+    The opening interruption is carried by the separate Note-4 addl verts, so
+    the main count is simply plan spacing in both pipe and no-pipe cases.
+    """
+
+    def test_vw_pipe_is_spacing(self, log):
+        """VW pipe qty = floor(L1/12)+1 = floor(240/12)+1 = 21 (L2=0)."""
+        p = _lhw_params(wall_width_ft="20.0", l2_ft="0.0", wall_height_ft="5.0",
+                        pipe_qty="1", pipe_dia_in='24"')
+        assert rule_lhw_vw_bars(p, log)[0].qty == 21
+
+    def test_cb_pipe_is_spacing(self, log):
+        """CB pipe qty = ceil(L1/c_spc)+1 = ceil(240/12)+1 = 21 (D89A H=5')."""
+        p = _lhw_params(wall_width_ft="20.0", l2_ft="0.0", wall_height_ft="5.0",
+                        pipe_qty="1", pipe_dia_in='24"')
+        assert rule_lhw_cb_bars(p, log)[0].qty == 21
+
+    def test_vw_pipe_matches_no_pipe(self, log):
+        """Pipe and no-pipe VW counts agree — both are spacing-driven now."""
+        common = dict(wall_width_ft="20.0", l2_ft="0.0", wall_height_ft="5.0")
+        q_pipe = rule_lhw_vw_bars(
+            _lhw_params(pipe_qty="1", pipe_dia_in='24"', **common), log)[0].qty
+        q_none = rule_lhw_vw_bars(_lhw_params(pipe_qty="0", **common), log)[0].qty
+        assert q_pipe == q_none
+
+    def test_cb_pipe_matches_no_pipe(self, log):
+        """Pipe and no-pipe CB counts agree — both are spacing-driven now."""
+        common = dict(wall_width_ft="20.0", l2_ft="0.0", wall_height_ft="5.0")
+        q_pipe = rule_lhw_cb_bars(
+            _lhw_params(pipe_qty="1", pipe_dia_in='24"', **common), log)[0].qty
+        q_none = rule_lhw_cb_bars(_lhw_params(pipe_qty="0", **common), log)[0].qty
+        assert q_pipe == q_none
+
+    def test_corner_tow_bar_is_5(self, log):
+        """CN2 (top-of-wall corner) is #5 — it turns the 3#5 AT TOW steel."""
+        bars = rule_lhw_corners(_lhw_params(l2_ft="6.0"), log)
+        cn2 = next(b for b in bars if b.mark == "CN2")
+        assert cn2.size == "#5"
+
+    def test_width_cap_allows_31ft(self):
+        """Template accepts a 31' front face (SM3273 DS31); old cap was 30'."""
+        p = _lhw_params(wall_width_ft="31.0")
+        assert p.wall_width_ft == pytest.approx(31.0)
 
 
 # ===========================================================================

@@ -3139,19 +3139,11 @@ def _diag_wingwall_section() -> bytes:
     _rect(ax, key_cx - key_w / 2, -key_d, key_w, key_d, fc=_CONCRETE,
           ec=_OUTLINE, lw=1.5, zorder=3)
 
-    # ── Soil + variable live-load surcharge (heel/back side) ────────────────
+    # ── Retained soil (heel/back side) ──────────────────────────────────────
     soil_x0 = sx + T_base
     ax.add_patch(mpatches.Rectangle((soil_x0, F), W - soil_x0, H,
                                     fc=_SOIL, ec="none", hatch="....",
                                     alpha=0.40, zorder=1))
-    sur_y = top
-    ax.add_patch(mpatches.Rectangle((sx + T, sur_y), W - (sx + T), 0.7,
-                                    fc="none", ec=_OUTLINE, lw=1.2,
-                                    hatch="xxxx", zorder=2))
-    ax.annotate("VARIABLE LIVE\nLOAD SURCHARGE", xy=(sx + T + 0.8, sur_y + 0.35),
-                xytext=(soil_x0 + 0.2, sur_y + 0.9), fontsize=6.3, color=_LABEL,
-                ha="left", va="bottom",
-                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7))
     ax.annotate("FG", xy=(sx - 0.8, F), xytext=(sx - 1.9, F + 0.7),
                 fontsize=7, color=_LABEL, ha="left", va="center",
                 arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7))
@@ -3163,48 +3155,45 @@ def _diag_wingwall_section() -> bytes:
     bxf = lambda y: (sx + T_base - cov) + ((y - F) / H) * \
         ((sx + T - cov) - (sx + T_base - cov))           # back-face bar x at height y
     xv = sx + T_base - cov
-    # Type 13 bar: top hook across the stem → down battered back face → R=9"
+    # Type 13 bar (soil-face main bar): top hook → battered back face → R=9"
     # bend into the footing → run along the footing bottom toward the toe.
     ax.plot([sx + cov + 0.05, sx + T - cov, xv, xv],
             [top - cov, top - cov, F, cov + R9],
-            color=_REBAR, lw=2.4, zorder=7, solid_capstyle="round")
+            color=_REBAR, lw=1.7, zorder=7, solid_capstyle="round")
     ax.add_patch(mpatches.Arc((xv - R9, cov + R9), 2 * R9, 2 * R9, angle=0,
-                              theta1=270, theta2=360, color=_REBAR, lw=2.4, zorder=7))
-    ax.plot([cov, xv - R9], [cov, cov], color=_REBAR, lw=2.4, zorder=7,
+                              theta1=270, theta2=360, color=_REBAR, lw=1.7, zorder=7))
+    ax.plot([cov, xv - R9], [cov, cov], color=_REBAR, lw=1.7, zorder=7,
             solid_capstyle="round")
-    # footing top transverse bar (the bottom one is the Type 13 run)
-    ax.plot([cov, W - cov], [F - cov, F - cov], color=_REBAR, lw=1.3, zorder=5)
-    # "@" bars: column of dots on the exposed front face, set in at the 2" clear
+    # footing top transverse bar
+    ax.plot([cov, W - cov], [F - cov, F - cov], color=_REBAR, lw=1.2, zorder=5)
+    # "@" bars: column of dots on the exposed front face, at the 2" clear cover
     nseg = max(4, int(H / 1.8))
     for i in range(1, nseg):
-        yy = F + i * H / nseg
-        ax.plot(sx + cov, yy, "o", color=_REBAR, ms=3.4, zorder=8)
-    # footing longitudinal bars (top & bottom), set in at cover
+        ax.plot(sx + cov, F + i * H / nseg, "o", color=_REBAR, ms=2.8, zorder=8)
     for fx in (W * 0.3, W * 0.55, W * 0.8):
-        ax.plot(fx, F - cov, "o", color=_REBAR, ms=3, zorder=8)
-        ax.plot(fx, cov, "o", color=_REBAR, ms=3, zorder=8)
-    # ── Cuts & splices on the soil-face stem bars ───────────────────────────
+        ax.plot(fx, F - cov, "o", color=_REBAR, ms=2.6, zorder=8)
+        ax.plot(fx, cov, "o", color=_REBAR, ms=2.6, zorder=8)
+    # ── Lap splice + cut-off, shown as ONE thin partner bar (offset) ────────
     import re as _re
     lap_db = 35 if H <= 18 else 45
     _m = _re.search(r"\d+", c_sz or "#5")
     lap = lap_db * ((int(_m.group()) if _m else 5) / 8.0) / 12.0      # lap length (ft)
-    # lap splice at the stem-footing construction joint (stem bar laps the dowel)
-    ax.plot([bxf(F) - 0.11, bxf(F + lap) - 0.11], [F, F + lap],
-            color=_REBAR, lw=1.7, zorder=6)
-    _dim_v(ax, F, F + lap, sx + T_base + 0.5, f"LAP {lap_db}db", gap=0.10, fontsize=5.6)
-    # staggered bar cut-offs at the tabulated heights (h2 = c bar, h3 = b bar)
-    for hv, off in ((row.get("h2"), 0.13), (row.get("h3"), 0.26)):
-        if hv:
-            hcut = F + float(hv) / 12.0
-            if F + lap < hcut < top - 0.3:
-                ax.plot([bxf(F) - off, bxf(hcut) - off], [F, hcut],
-                        color=_REBAR, lw=1.5, zorder=6)
-                ax.plot([bxf(hcut) - off - 0.13, bxf(hcut) - off + 0.13],
-                        [hcut, hcut], color=_REBAR, lw=1.7, zorder=6)     # cut tick
-                ax.annotate("CUT", xy=(bxf(hcut) - off, hcut),
-                            xytext=(bxf(hcut) - off - 1.5, hcut + 0.3), fontsize=5.6,
-                            color=_LABEL, ha="left", va="bottom",
-                            arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7))
+    xo = lambda y: bxf(y) - 0.17                                       # partner-bar offset
+    cut_h = None
+    for hv in (row.get("h2"), row.get("h3")):
+        if hv and F + lap < F + float(hv) / 12.0 < top - 0.3:
+            cut_h = F + float(hv) / 12.0
+            break
+    partner_top = cut_h if cut_h else F + lap + 0.7      # short wall: only the joint lap
+    ax.plot([xo(F), xo(partner_top)], [F, partner_top], color=_REBAR, lw=1.2, zorder=6)
+    _dim_v(ax, F, F + lap, sx + T_base + 0.55, f"LAP {lap_db}db", gap=0.10, fontsize=5.6)
+    if cut_h:
+        ax.plot([xo(cut_h) - 0.11, xo(cut_h) + 0.11], [cut_h, cut_h],
+                color=_REBAR, lw=1.4, zorder=6)                          # cut tick
+        ax.annotate("CUT", xy=(xo(cut_h), cut_h),
+                    xytext=(xo(cut_h) - 1.5, cut_h + 0.3), fontsize=5.8,
+                    color=_LABEL, ha="left", va="bottom",
+                    arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7))
     # construction-joint dowels into the footing
     for xx in (sx + cov, xv):
         ax.plot([xx, xx], [cov, F + 0.5], color=_REBAR, lw=0.9, ls=(0, (4, 2)), zorder=5)
@@ -3252,10 +3241,8 @@ def _diag_wingwall_section() -> bytes:
             ha="left", va="top", rotation=90)
     ax.plot(sx + cov, top - cov, "o", color=_REBAR, ms=4, zorder=8)          # two top bars
     ax.plot(sx + cov + 0.16, top - cov, "o", color=_REBAR, ms=4, zorder=8)
-    ax.add_patch(mpatches.Circle((lolx, top), 0.85, fill=False, ec=_OUTLINE,
-                                 lw=1.3, ls=(0, (6, 3)), zorder=6))            # haunch bubble
     ax.annotate("SEE STEM HAUNCH DETAIL —\ntop-of-wall details shown\nelsewhere (barrier, etc.)",
-                xy=(lolx + 0.55, top - 0.55), xytext=(lolx + 1.4, top - 2.4),
+                xy=(lolx, top - 0.1), xytext=(lolx + 1.4, top - 2.4),
                 fontsize=5.8, color=_LABEL, ha="left", va="top",
                 arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7),
                 bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.85))
