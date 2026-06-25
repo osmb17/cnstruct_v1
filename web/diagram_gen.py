@@ -3106,6 +3106,49 @@ def _diag_wingwall_section() -> bytes:
     design_h = float(wt.select_design_h(H_in))
     row = wt.lookup_case_row(case, H_in)
 
+    # ── Preferred: overlay live values onto the CNSTRUCT base drawing, covering
+    #    the H/T/C/B/W/F placeholder letters. (Falls back to the programmatic
+    #    section below if the base image is missing.) ─────────────────────────
+    from pathlib import Path as _Path
+    import matplotlib.image as _mpimg
+    _base = _Path(__file__).parent.parent / "static" / "diagrams" / \
+        "caltransstandardplans2025B3-1adiagramdrawing.png"
+    if _base.exists():
+        vals = {"H": fmt_inches(design_h * 12.0), "T": fmt_inches(row["T"]),
+                "C": fmt_inches(row["C"]), "B": fmt_inches(row["B"]),
+                "W": fmt_inches(row["W"]), "F": fmt_inches(row["F"])}
+        img = _mpimg.imread(str(_base))
+        ih, iw = img.shape[0], img.shape[1]
+        fig, ax = plt.subplots(figsize=(8.5, 8.5 * ih / iw))
+        ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
+        ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+
+        # light gray concrete "shadow" (under the line work so bars stay sharp)
+        _shade = dict(fc="#d9d9d9", ec="none", alpha=0.45, zorder=1)
+        ax.add_patch(mpatches.Rectangle((0.165, 0.340), 0.445, 0.045, **_shade))   # footing
+        ax.add_patch(plt.Polygon([(0.310, 0.385), (0.400, 0.385),
+                                  (0.355, 0.890), (0.310, 0.890)], closed=True, **_shade))  # stem
+
+        def _cover(x, y, key, fs, box=None):
+            # paint over the placeholder letter with a clean white patch, then
+            # write "key = value" centred on it
+            if box:
+                bw, bh = box
+                ax.add_patch(mpatches.Rectangle((x - bw / 2, y - bh / 2), bw, bh,
+                                                fc="white", ec="none", zorder=4))
+            ax.text(x, y, f"{key} = {vals[key]}", transform=ax.transAxes,
+                    ha="center", va="center", fontsize=fs, color=_LABEL,
+                    fontweight="bold", zorder=5,
+                    bbox=dict(boxstyle="round,pad=0.35", fc="white", ec="none"))
+
+        _cover(0.075, 0.640, "H", 12, box=(0.060, 0.055))
+        _cover(0.318, 0.912, "T", 7.0)
+        _cover(0.262, 0.226, "C", 9, box=(0.050, 0.034))
+        _cover(0.470, 0.226, "B", 9, box=(0.050, 0.034))
+        _cover(0.388, 0.186, "W", 12, box=(0.062, 0.055))
+        _cover(0.700, 0.357, "F", 11, box=(0.055, 0.050))
+        return _to_png(fig)
+
     T = row["T"] / 12.0
     C = row["C"] / 12.0
     B = row["B"] / 12.0
