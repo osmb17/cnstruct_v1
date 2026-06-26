@@ -1111,6 +1111,80 @@ def _diag_footing() -> bytes:
     return _to_png(fig)
 
 
+# -- Box-culvert detailing helpers ---------------------------------------------
+
+def _haunch_cell(ax, x, y, w, h, ch, fc="white", ec=_OUTLINE, lw=1.5, zorder=3):
+    """Draw a box-culvert cell opening with 45° haunches (chamfered corners).
+    ch = chamfer leg length. Returns the 8 octagon points."""
+    ch = max(0.0, min(ch, w / 2.0, h / 2.0))
+    pts = [
+        (x + ch, y),       (x + w - ch, y),
+        (x + w, y + ch),   (x + w, y + h - ch),
+        (x + w - ch, y + h), (x + ch, y + h),
+        (x, y + h - ch),   (x, y + ch),
+    ]
+    ax.add_patch(mpatches.Polygon(pts, closed=True, facecolor=fc,
+                                  edgecolor=ec, linewidth=lw, zorder=zorder))
+    return pts
+
+
+def _mat_rect(ax, x, y, w, h, color=_REBAR, lw=1.0, zorder=5):
+    """Closed square rebar loop (outer mat, just inside the outer face)."""
+    ax.add_patch(mpatches.Rectangle((x, y), w, h, facecolor="none",
+                                    edgecolor=color, linewidth=lw, zorder=zorder))
+
+
+def _mat_haunch_loop(ax, x, y, w, h, ch, off, color=_REBAR, lw=1.0, zorder=5):
+    """Octagon rebar loop offset `off` outward from a haunched cell — the inner
+    mat that wraps the cell opening and follows the haunches."""
+    x -= off; y -= off; w += 2 * off; h += 2 * off
+    c = max(0.0, min(ch + off, w / 2.0, h / 2.0))
+    pts = [
+        (x + c, y),       (x + w - c, y),
+        (x + w, y + c),   (x + w, y + h - c),
+        (x + w - c, y + h), (x + c, y + h),
+        (x, y + h - c),   (x, y + c), (x + c, y),
+    ]
+    xs, ys = zip(*pts)
+    ax.plot(xs, ys, color=color, lw=lw, zorder=zorder)
+
+
+def _wall_ticks(ax, x0, y0, x1, y1, n=4, size=0.07, color=_REBAR, lw=0.9, zorder=5):
+    """Short transverse rebar ticks along a face (bars running into the page)."""
+    if n < 1:
+        return
+    dx, dy = x1 - x0, y1 - y0
+    length = math.hypot(dx, dy) or 1.0
+    nx, ny = -dy / length, dx / length  # unit normal
+    for i in range(1, n + 1):
+        t = i / (n + 1)
+        cx, cy = x0 + dx * t, y0 + dy * t
+        ax.plot([cx - nx * size, cx + nx * size],
+                [cy - ny * size, cy + ny * size],
+                color=color, lw=lw, zorder=zorder)
+
+
+def _draw_box_cell(ax, ox, oy, T_left, T_bot, Sp, Hp, T1p, T2p, T3p):
+    """Render one detailed box-culvert cell: concrete walls (hatched), haunched
+    opening, hydraulics fill, and inner + outer rebar mats. Origin (ox,oy) is the
+    bottom-left of the surrounding concrete block for this cell."""
+    cell_x, cell_y = ox + T_left, oy + T_bot
+    ch = min(0.9 * min(T1p, T2p, T3p), 0.22 * Sp, 0.22 * Hp)
+    clr = max(min(T1p, T2p, T3p) * 0.30, 0.05)
+
+    # haunched opening (white) over the concrete block
+    _haunch_cell(ax, cell_x, cell_y, Sp, Hp, ch, fc="white", ec=_OUTLINE, lw=1.5)
+
+    # inner mat — wraps the cell, follows the haunches
+    _mat_haunch_loop(ax, cell_x, cell_y, Sp, Hp, ch, clr, lw=1.1)
+    # tick bars (distribution steel) in each wall/slab between the two mats
+    _wall_ticks(ax, cell_x - clr, cell_y, cell_x - clr, cell_y + Hp, n=4)          # L wall
+    _wall_ticks(ax, cell_x + Sp + clr, cell_y, cell_x + Sp + clr, cell_y + Hp, n=4)  # R wall
+    _wall_ticks(ax, cell_x, cell_y + Hp + clr, cell_x + Sp, cell_y + Hp + clr, n=5)  # top
+    _wall_ticks(ax, cell_x, cell_y - clr, cell_x + Sp, cell_y - clr, n=5)            # bottom
+    return ch, clr
+
+
 def _diag_box_culvert() -> bytes:
     """D80 single box culvert — proportional cross-section, S / H / cover only."""
     span_ft   = float(_LIVE_PARAMS.get("span_ft",   8.0))
@@ -1141,8 +1215,12 @@ def _diag_box_culvert() -> bytes:
     ax.set_xlim(ox - 1.8, ox + total_w + 2.2)
     ax.set_ylim(oy - 1.8, oy + total_h + 1.8)
 
-    _rect(ax, ox, oy, total_w, total_h, fc=_CONCRETE, ec=_OUTLINE, lw=2.5)
-    _rect(ax, ox+T2p, oy+T3p, Sp, Hp, fc="white", ec=_OUTLINE, lw=1.5)
+    # Concrete block (hatched) + detailed haunched cell with rebar mats
+    _rect(ax, ox, oy, total_w, total_h, fc=_CONCRETE, ec=_OUTLINE, lw=2.5,
+          hatch=_HATCH)
+    ch, clr = _draw_box_cell(ax, ox, oy, T2p, T3p, Sp, Hp, T1p, T2p, T3p)
+    # Outer mat — closed loop just inside the outer face
+    _mat_rect(ax, ox+clr, oy+clr, total_w-2*clr, total_h-2*clr, lw=1.1)
 
     _dim_h(ax, ox+T2p, ox+T2p+Sp, oy+T3p+Hp*0.5,
            f"S = {_fmt_dim_value('span_ft', span_ft)}", gap=-0.28, fontsize=10, below=True)
@@ -1189,14 +1267,14 @@ def _diag_double_box_culvert() -> bytes:
     ax.set_xlim(ox - 1.8, ox + total_w + 2.8)
     ax.set_ylim(oy - 1.8, oy + total_h + 1.8)
 
-    # Left barrel
-    _rect(ax, ox,          oy, Sp+2*T2p, total_h, fc=_CONCRETE, ec=_OUTLINE, lw=2.5)
-    _rect(ax, ox+T2p,      oy+T3p, Sp, Hp, fc="white", ec=_OUTLINE, lw=1.5)
-    # Right barrel
-    _rect(ax, ox+Sp+T2p,   oy, Sp+2*T2p, total_h, fc=_CONCRETE, ec=_OUTLINE, lw=2.5)
-    _rect(ax, ox+Sp+2*T2p, oy+T3p, Sp, Hp, fc="white", ec=_OUTLINE, lw=1.5)
-    # Center wall
-    _rect(ax, ox+Sp+T2p, oy, T2p, total_h, fc="#c2c2c2", ec=_OUTLINE, lw=2.0)
+    # Full concrete block (hatched) spanning both barrels + shared center wall
+    _rect(ax, ox, oy, total_w, total_h, fc=_CONCRETE, ec=_OUTLINE, lw=2.5,
+          hatch=_HATCH)
+    # Left + right haunched cells with rebar mats
+    ch, clr = _draw_box_cell(ax, ox, oy, T2p, T3p, Sp, Hp, T1p, T2p, T3p)
+    _draw_box_cell(ax, ox+Sp+T2p, oy, T2p, T3p, Sp, Hp, T1p, T2p, T3p)
+    # Outer mat — closed loop just inside the outer face of the whole block
+    _mat_rect(ax, ox+clr, oy+clr, total_w-2*clr, total_h-2*clr, lw=1.1)
 
     # Centerline tick
     cx_ctr = ox + Sp + 1.5*T2p
