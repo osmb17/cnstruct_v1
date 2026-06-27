@@ -455,6 +455,12 @@ table.barlist .shape-img {
   height: auto;
   display: inline-block;
 }
+/* 3D isometric, stacked under the 2D plan diagram */
+.diagram-iso {
+  margin-top: 10px;
+  border-top: 1px solid var(--border, #2a2a2a);
+  padding-top: 10px;
+}
 .diagram-hint {
   text-align: center;
   color: var(--muted);

@@ -245,23 +245,48 @@ def generate(req: GenerateRequest) -> dict[str, Any]:
     }
 
 
+def _render_iso(template_name: str, params_raw: dict[str, Any]) -> bytes | None:
+    """3D isometric PNG for the template + inputs, or None (no iso / render fail)."""
+    try:
+        from web import iso_dispatch
+        return iso_dispatch.get_iso_live(template_name, params_raw)
+    except Exception:
+        return None
+
+
 @app.post("/api/diagram")
 def diagram(req: GenerateRequest) -> dict[str, Any]:
-    """Render the structure plan diagram for a template + inputs.
+    """Render the structure plan diagram (+ 3D isometric) for a template + inputs.
 
-    Returns a base64 PNG data URI (or image: null if the template has no
-    diagram). Reuses web/diagram_gen.py — the same renderer Streamlit uses.
+    Returns base64 PNG data URIs: ``image`` is the 2D plan diagram, ``iso`` is the
+    3D isometric view (either may be null if the template has no such renderer).
+    Reuses web/diagram_gen.py and web/iso_dispatch.py.
     """
     template = _resolve_template(req.template)
     params_raw = _add_diagram_annotations(_build_params(template, req.inputs))
 
     with _DIAGRAM_LOCK:
         png = diagram_gen.get_diagram_live(template.name, params_raw)
+        iso_png = _render_iso(template.name, params_raw)
 
-    if not png:
-        return {"template": template.name, "image": None}
-    uri = "data:image/png;base64," + base64.b64encode(png).decode()
-    return {"template": template.name, "image": uri}
+    def _uri(b: bytes | None) -> str | None:
+        return ("data:image/png;base64," + base64.b64encode(b).decode()) if b else None
+
+    # Ordered gallery the desktop app pages through: live 2D detail, then the
+    # live isometric. image/iso are kept for back-compat.
+    label_2d = diagram_gen.GALLERY_2D_LABEL.get(template.name, "2D Detail")
+    views = []
+    if png:
+        views.append({"name": label_2d, "image": _uri(png)})
+    if iso_png:
+        views.append({"name": "Isometric View", "image": _uri(iso_png)})
+
+    return {
+        "template": template.name,
+        "image": _uri(png),
+        "iso": _uri(iso_png),
+        "views": views,
+    }
 
 
 @app.post("/api/export/csv")

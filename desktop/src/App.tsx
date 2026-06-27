@@ -28,6 +28,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [diagram, setDiagram] = useState<string | null>(null)
+  const [iso, setIso] = useState<string | null>(null)
   const [exporting, setExporting] = useState<ExportFormat | null>(null)
   const [booting, setBooting] = useState(true)
 
@@ -126,8 +127,8 @@ export default function App() {
     if (!selected || !schema) return
     const handle = setTimeout(() => {
       fetchDiagram(selected, values)
-        .then(setDiagram)
-        .catch(() => setDiagram(null))
+        .then(({ image, iso }) => { setDiagram(image); setIso(iso) })
+        .catch(() => { setDiagram(null); setIso(null) })
     }, 350)
     return () => clearTimeout(handle)
   }, [selected, schema, values])
@@ -302,11 +303,17 @@ export default function App() {
 
           {error && <div className="alert error">{error}</div>}
 
-          {(diagram || (pickedSel && stdTable)) && (
+          {(diagram || iso || (pickedSel && stdTable)) && (
             <div className="diagram-row">
-              {diagram && (
+              {(diagram || iso) && (
                 <div className="diagram-wrap">
-                  <img className="diagram-img" src={diagram} alt={`${selected} diagram`} />
+                  {diagram && (
+                    <img className="diagram-img" src={diagram} alt={`${selected} diagram`} />
+                  )}
+                  {iso && (
+                    <img className="diagram-img diagram-iso" src={iso}
+                         alt={`${selected} 3D isometric`} />
+                  )}
                 </div>
               )}
               {pickedSel && stdTable && (

@@ -231,18 +231,18 @@ export async function assistantChat(
   return (await res.json()).reply as string
 }
 
-// Returns a base64 PNG data URI for the structure plan diagram, or null if the
-// template has no diagram renderer.
+// Returns base64 PNG data URIs for the 2D plan diagram (`image`) and the 3D
+// isometric view (`iso`); either is null when the template has no such renderer.
 export async function fetchDiagram(
   template: string,
   inputs: FormState,
-): Promise<string | null> {
+): Promise<{ image: string | null; iso: string | null }> {
   const res = await fetch(`${BASE}/api/diagram`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ template, inputs, call_ai: false }),
   })
   if (!res.ok) throw new Error(await errorText(res))
-  const data = (await res.json()) as { image: string | null }
-  return data.image
+  const data = (await res.json()) as { image: string | null; iso?: string | null }
+  return { image: data.image, iso: data.iso ?? null }
 }
