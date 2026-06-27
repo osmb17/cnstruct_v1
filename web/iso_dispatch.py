@@ -91,7 +91,10 @@ def _junction(p):
     return iso_from_inputs(**base)
 
 
-def _g2_expanded_inlet(p):
+def _g2_inlet(p):
+    """G2 drainage inlet (catch basin) — regular OR expanded. One builder covers
+    both: an expanded inlet just supplies y_expanded_ft > y. Top-slab variants
+    render the same box (the top slab is the grate-bearing lid)."""
     from web.inlet_iso import g2_inlet_iso
     x = _num(p.get("x_dim_ft"), 5.667)
     y = _num(p.get("y_dim_ft"), x)
@@ -127,7 +130,10 @@ _DISPATCH = {
     "Box Culvert":         lambda p: _box(p, 1),
     "Double Box Culvert":  lambda p: _box(p, 2),
     "Junction Structure":  _junction,
-    "G2 Expanded Inlet":   _g2_expanded_inlet,
+    "G2 Inlet":            _g2_inlet,
+    "G2 Inlet Top":        _g2_inlet,
+    "G2 Expanded Inlet":   _g2_inlet,
+    "G2 Expanded Inlet Top": _g2_inlet,
     "Wingwall":            _wingwall,
 }
 

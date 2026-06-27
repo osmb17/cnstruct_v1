@@ -3683,5 +3683,8 @@ GALLERY_2D_LABEL: dict[str, str] = {
     "Junction Structure": "Plan & Section",
     "L Headwall":         "Elevation & Plan",
     "Straight Headwall":  "Elevation & Section",
-    "G2 Expanded Inlet":  "Plan & Section",
+    "G2 Inlet":              "Plan & Section",
+    "G2 Inlet Top":          "Top Slab Plan",
+    "G2 Expanded Inlet":     "Plan & Section",
+    "G2 Expanded Inlet Top": "Top Slab Plan",
 }

@@ -145,7 +145,7 @@ def rule_ww_stem_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
                        f"{mark} hooked at top (vert {fmt_inches(top)} + hook "
                        f"{fmt_inches(hook)})", source="WingwallStem")
             return BarRow(mark=mark, size=size, qty=qty, length_in=stock,
-                          shape="L", bend_type="13", leg_a_in=top, leg_b_in=hook,
+                          shape="L13", bend_type="13", leg_a_in=top, leg_b_in=hook,
                           notes=note + f"; 90° hook into top of wall (R=9\")",
                           source_rule="rule_ww_stem_verticals", review_flag=flag)
         log.result(mark, f"{size} x {qty} @ {fmt_inches(top)}",
@@ -290,7 +290,7 @@ def rule_ww_dowels(p: Params, log: ReasoningLogger) -> list[BarRow]:
                f"Footing dowels (vert {fmt_inches(vert_leg)} + hook {fmt_inches(hook)})",
                source="WingwallDowels")
     return [BarRow(mark="WD1", size=row["c"], qty=qty, length_in=dowel_len,
-                   shape="L", bend_type="13", leg_a_in=vert_leg, leg_b_in=hook,
+                   shape="L13", bend_type="13", leg_a_in=vert_leg, leg_b_in=hook,
                    notes=f"footing dowels @{S}\" oc, embed {fmt_inches(embed)} + "
                          f"{lap_db}db lap to c-bars; 90° hook into footing (R=9\")",
                    source_rule="rule_ww_dowels")]
