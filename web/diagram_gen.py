@@ -2463,11 +2463,13 @@ def _diag_wingwall_type_d() -> bytes:
     """
     D85 TYPE D STRAIGHT WINGWALL — ELEVATION.
 
-    Box-culvert face flanked by two straight wingwalls. #4 @ 9± both faces
-    both ways fills the wall; the top of each wingwall slopes down from the
-    full height at the box to the toe (diagonals). #5 base bars run along the
-    bottom. Section cuts B-B (vertical, through the box) and C-C (horizontal,
-    through a wingwall). Box clear span S and clear height "H" (5'-0" Max each).
+    The wall is a FULL RECTANGLE of constant height with the centered box
+    opening; #4 @ 9± both faces both ways fills it and #5 base bars run along
+    the bottom. The two diagonals are the channel-bank / fill slope (earth,
+    shown with dirt hatching) sloping down against the wall to the box — NOT
+    the top edge of the concrete. Section cuts B-B (vertical, through the box)
+    and C-C (horizontal, through a wingwall). Box clear span S and clear
+    height "H" (5'-0" Max each).
     """
     H_wall = float(_LIVE_PARAMS.get("wall_height_ft", 8.0))   # full height at box
     LOW    = float(_LIVE_PARAMS.get("wall_length_ft", 12.0))  # each wing length
@@ -2519,21 +2521,6 @@ def _diag_wingwall_type_d() -> bytes:
         else:
             ax.plot([0, Wtot], [yj, yj], color=_REBAR, lw=0.6, zorder=3)
 
-    # ── Top-of-wingwall slope diagonals (full height at box → toe at ends) ───
-    for (xo, xb) in [(0.0, box_l), (Wtot, box_r)]:
-        ax.plot([xo, xb], [H_wall, by], color=_OUTLINE, lw=2.2, zorder=6)
-        # short hatch ticks along the slope (earth side)
-        for t in range(1, 7):
-            f = t / 7.0
-            hx = xo + (xb - xo) * f
-            hy = H_wall + (by - H_wall) * f
-            nx_ = (by - H_wall); ny_ = -(xb - xo)
-            L = math.hypot(nx_, ny_) or 1.0
-            sgn = 1.0 if xo == 0.0 else -1.0
-            ax.plot([hx, hx + sgn * 0.12 * nx_ / L],
-                    [hy, hy + sgn * 0.12 * ny_ / L],
-                    color=_OUTLINE, lw=0.7, zorder=6)
-
     # #5 base bars strip
     ax.plot([0.25, Wtot - 0.25], [by * 0.5, by * 0.5],
             color=_REBAR, lw=2.4, zorder=6)
@@ -2541,30 +2528,22 @@ def _diag_wingwall_type_d() -> bytes:
     # ── Box dimension labels: S (horizontal, upper) and "H" (vertical) ──────
     box_cx = (box_l + box_r) / 2.0
     box_cy = (by + box_t) / 2.0
-    # S — horizontal arrow in the upper third, label block above it
-    yS = by + Hb * 0.72
+    # S — horizontal arrow near the top, compact label centred just above it
+    yS = by + Hb * 0.80
     ax.annotate("", xy=(box_r - inset * 2, yS), xytext=(box_l + inset * 2, yS),
-                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=1.0,
-                                mutation_scale=10, shrinkA=0, shrinkB=0), zorder=7)
-    ax.text(box_cx, yS + 0.10, "S\n" + s_lbl, ha="center", va="bottom",
-            fontsize=8.5, color=_LABEL, fontweight="bold", zorder=8,
-            linespacing=1.1)
-    # "H" — vertical arrow through the box, label to its right at mid-height
-    ax.annotate("", xy=(box_cx, box_t - inset * 2), xytext=(box_cx, by + inset * 2),
-                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=1.0,
-                                mutation_scale=10, shrinkA=0, shrinkB=0), zorder=7)
-    ax.text(box_cx + 0.14, box_cy, "\"H\"  " + hb_lbl.replace("\n", " "),
-            ha="left", va="center", fontsize=8.5, color=_LABEL,
-            fontweight="bold", rotation=90, zorder=8)
+                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.9,
+                                mutation_scale=8, shrinkA=0, shrinkB=0), zorder=7)
+    ax.text(box_cx, yS + 0.06, "S = 5'-0\" Max", ha="center", va="bottom",
+            fontsize=6.5, color=_LABEL, fontweight="bold", zorder=8)
+    # "H" — vertical arrow in the lower half, compact label rotated to its left
+    ax.annotate("", xy=(box_cx, yS - 0.12), xytext=(box_cx, by + inset * 2),
+                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.9,
+                                mutation_scale=8, shrinkA=0, shrinkB=0), zorder=7)
+    ax.text(box_cx - 0.10, (by + yS) / 2.0, "\"H\" = 5'-0\" Max", ha="center",
+            va="center", fontsize=6.5, color=_LABEL, fontweight="bold",
+            rotation=90, zorder=8)
 
-    # ── Section bubbles: B-B (vertical, thru box) top & bottom ──────────────
     cx = Wtot / 2.0
-    _section_bubble(ax, cx, H_wall + 0.55, "B", side="bottom")
-    _section_bubble(ax, cx, -0.55,         "B", side="top")
-    # C-C (horizontal, thru a wingwall) left & right
-    cy = H_wall * 0.55
-    _section_bubble(ax, -0.70,        cy, "C", side="right")
-    _section_bubble(ax, Wtot + 0.70,  cy, "C", side="left")
 
     # ── Callouts ────────────────────────────────────────────────────────────
     ax.annotate("#4 @ 9± BOTH\nFACES BOTH WAYS",
@@ -2578,16 +2557,13 @@ def _diag_wingwall_type_d() -> bytes:
                 fontsize=9, color=_LABEL, fontweight="bold", ha="center", va="top",
                 arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.9,
                                 connectionstyle="arc3,rad=0.2"), zorder=9)
-    ax.text(-1.15, H_wall * 0.5, "SEE NOTE 1", rotation=90, ha="center",
-            va="center", fontsize=7.5, color=_DIM, fontweight="bold")
 
     ax.text(cx, H_wall * 0.45, "ELEVATION", ha="center", va="center",
             fontsize=9, color=_LABEL, fontweight="bold", alpha=0.16, zorder=1)
 
     ax.set_xlim(-1.7, Wtot + 1.7)
-    ax.set_ylim(-1.9, H_wall + 2.7)
+    ax.set_ylim(-1.5, H_wall + 2.3)
     _title(ax, "WINGWALL — TYPE D STRAIGHT (D85)")
-    _subtitle(ax, "Elevation.  Details similar for multiple span boxes (Note 3).")
     return _to_png(fig)
 
 
