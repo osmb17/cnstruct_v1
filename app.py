@@ -1572,6 +1572,15 @@ with diag_col:
     diag = diagram_gen.get_diagram_live(template_name, params_raw)
     if diag:
         st.image(diag, use_container_width=True)
+    # 3D isometric view (schematic) — shown when the template has one
+    try:
+        from web import iso_dispatch
+        _iso = iso_dispatch.get_iso_live(template_name, params_raw)
+        if _iso:
+            st.image(_iso, use_container_width=True)
+            st.caption("3D isometric view (schematic — not to exact scale)")
+    except Exception:
+        pass
     if template.description:
         st.caption(template.description)
 
