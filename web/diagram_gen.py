@@ -3672,3 +3672,16 @@ def get_diagram_live(template_name: str, params_dict: dict | None) -> bytes | No
     finally:
         _DIM_VALUES  = {}
         _LIVE_PARAMS = {}
+
+
+# Friendly label for the live 2D diagram (view 1 of the gallery) per template;
+# the desktop app pairs this with the live isometric view from iso_dispatch.
+GALLERY_2D_LABEL: dict[str, str] = {
+    "Wingwall":           "Typical Section",
+    "Box Culvert":        "Cross Section",
+    "Double Box Culvert": "Cross Section",
+    "Junction Structure": "Plan & Section",
+    "L Headwall":         "Elevation & Plan",
+    "Straight Headwall":  "Elevation & Section",
+    "G2 Expanded Inlet":  "Plan & Section",
+}

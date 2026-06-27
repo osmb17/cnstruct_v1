@@ -4,7 +4,7 @@ import {
   saveRun, listHistory, loadHistory, deleteHistory, fetchMascot,
   fetchStandardTable,
 } from './api'
-import type { ExportFormat, HistoryEntry, StandardTable } from './api'
+import type { DiagramView, ExportFormat, HistoryEntry, StandardTable } from './api'
 import type { FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
 import { TEMPLATE_LAYOUTS } from './templateLayouts'
@@ -27,8 +27,10 @@ export default function App() {
   const [result, setResult] = useState<GenerateResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  const [diagram, setDiagram] = useState<string | null>(null)
-  const [iso, setIso] = useState<string | null>(null)
+  // Diagram gallery: ordered views (2D detail, isometric, ...) paged one at a
+  // time with a flag on the right. viewIdx tracks the visible view.
+  const [views, setViews] = useState<DiagramView[]>([])
+  const [viewIdx, setViewIdx] = useState(0)
   const [exporting, setExporting] = useState<ExportFormat | null>(null)
   const [booting, setBooting] = useState(true)
 
@@ -127,8 +129,8 @@ export default function App() {
     if (!selected || !schema) return
     const handle = setTimeout(() => {
       fetchDiagram(selected, values)
-        .then(({ image, iso }) => { setDiagram(image); setIso(iso) })
-        .catch(() => { setDiagram(null); setIso(null) })
+        .then((v) => { setViews(v); setViewIdx((i) => Math.min(i, Math.max(0, v.length - 1))) })
+        .catch(() => { setViews([]); setViewIdx(0) })
     }, 350)
     return () => clearTimeout(handle)
   }, [selected, schema, values])
@@ -303,19 +305,46 @@ export default function App() {
 
           {error && <div className="alert error">{error}</div>}
 
-          {(diagram || iso || (pickedSel && stdTable)) && (
+          {(views.length > 0 || (pickedSel && stdTable)) && (
             <div className="diagram-row">
-              {(diagram || iso) && (
-                <div className="diagram-wrap">
-                  {diagram && (
-                    <img className="diagram-img" src={diagram} alt={`${selected} diagram`} />
-                  )}
-                  {iso && (
-                    <img className="diagram-img diagram-iso" src={iso}
-                         alt={`${selected} 3D isometric`} />
-                  )}
-                </div>
-              )}
+              {views.length > 0 && (() => {
+                const idx = Math.min(viewIdx, views.length - 1)
+                const view = views[idx]
+                const multi = views.length > 1
+                const go = (d: number) =>
+                  setViewIdx((idx + d + views.length) % views.length)
+                return (
+                  <div className="diagram-wrap">
+                    <div className="diagram-stage">
+                      <img className="diagram-img" src={view.image}
+                           alt={`${selected} ${view.name}`} />
+                      {multi && (
+                        <>
+                          <button className="diagram-flag diagram-flag-prev"
+                                  onClick={() => go(-1)} aria-label="Previous view"
+                                  title="Previous view">‹</button>
+                          <button className="diagram-flag diagram-flag-next"
+                                  onClick={() => go(1)} aria-label="Next view"
+                                  title={`Next view${views[(idx + 1) % views.length] ? ' — ' + views[(idx + 1) % views.length].name : ''}`}>›</button>
+                        </>
+                      )}
+                    </div>
+                    <div className="diagram-caption">
+                      <span className="diagram-view-name">{view.name}</span>
+                      {multi && (
+                        <span className="diagram-dots">
+                          {views.map((v, i) => (
+                            <button key={v.name}
+                                    className={'diagram-dot' + (i === idx ? ' is-active' : '')}
+                                    onClick={() => setViewIdx(i)}
+                                    aria-label={v.name} title={v.name} />
+                          ))}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )
+              })()}
               {pickedSel && stdTable && (
                 <StandardRefSlice table={stdTable} selection={pickedSel} />
               )}
@@ -378,14 +407,14 @@ export default function App() {
             </>
           )}
 
-          {!result && !error && !diagram && !booting && (
+          {!result && !error && views.length === 0 && !booting && (
             <div className="placeholder">
               <div className="placeholder-icon">▦</div>
               <p>Pick a structure, enter dimensions, and generate a barlist.</p>
             </div>
           )}
 
-          {!result && !error && diagram && (
+          {!result && !error && views.length > 0 && (
             <p className="diagram-hint">Adjust dimensions above, then generate the barlist.</p>
           )}
         </main>
