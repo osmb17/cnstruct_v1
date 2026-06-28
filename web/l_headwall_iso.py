@@ -174,7 +174,7 @@ def l_headwall_iso(L1=8.0, L2=4.0, H=5.0, T=0.83, F=1.0,
 
     if title:
         kind = '"L" HEADWALL' if L2 > 0.05 else "STRAIGHT HEADWALL"
-        ax.text(0.5, 0.99, f"{kind} — ISOMETRIC  ({case})",
+        ax.text(0.5, 0.99, f"{kind}  ISOMETRIC  ({case})",
                 transform=ax.transAxes, ha="center", va="top",
                 fontsize=11, color="#111", fontweight="bold")
 
