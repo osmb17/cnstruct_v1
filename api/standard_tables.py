@@ -173,11 +173,65 @@ def _straight_headwall(_name: str = "") -> dict[str, Any]:
     }
 
 
+def _wingwall(_name: str = "") -> dict[str, Any]:
+    # Source of truth = the engine's verified B3-1A/B/C tables. Per D84 the
+    # wingwall TYPE selects the case (A->1 B3-1A level, B->2 B3-1B 2:1 slope,
+    # C->3 B3-1C 1.5:1 slope), so the axes are Type + Height.
+    from vistadetail.engine.wingwall_tables import DESIGN_H_FT, lookup_case_row
+    from vistadetail.engine.schema import fmt_inches
+
+    def zone(spec: str) -> str:
+        size, _, sp = (spec or "").partition("@")
+        return _bars(size, int(sp)) if sp else (size or "—")
+
+    type_for_case = {1: "A", 2: "B", 3: "C"}
+    columns = []
+    for case in (1, 2, 3):
+        for h in DESIGN_H_FT:
+            r = lookup_case_row(case, float(h))
+            toe = int(r.get("toe_stirrups", 0) or 0)
+            heel = int(r.get("heel_stirrups", 0) or 0)
+            columns.append({
+                "type": type_for_case[case],
+                "height": float(h),
+                "values": {
+                    "W": fmt_inches(r["W"]), "B": fmt_inches(r["B"]),
+                    "C": fmt_inches(r["C"]), "F": fmt_inches(r["F"]),
+                    "T": fmt_inches(r["T"]), "S": _in(r["S"]),
+                    "c": _bars(r["c"], r["S"]), "d": _bars(r["d"], r["S"]),
+                    "z1": zone(r["zone1_S"]), "z2": zone(r["zone2_S"]),
+                    "stir": (f"toe {toe} / heel {heel}" if (toe or heel) else "—"),
+                },
+            })
+    return {
+        "title": "Caltrans B3-1A/B/C — Wingwall Stem (Retaining Wall Type 1)",
+        "note": "Pick the Wingwall Type (A=B3-1A level, B=B3-1B 2:1 slope, "
+                "C=B3-1C 1.5:1 slope) and the wall Height H. The selection fills "
+                "the inputs; dimensions and bars shown are the standard-plan "
+                "reference (stem + footing).",
+        "axes": [
+            _axis("type", "Wingwall Type", "wingwall_type", fmt="str"),
+            _axis("height", "Height H", "wall_height_ft"),
+        ],
+        "rows": [
+            {"key": "W", "label": "Footing Width W"}, {"key": "B", "label": "Heel B"},
+            {"key": "C", "label": "Toe C"}, {"key": "F", "label": "Footing Thk F"},
+            {"key": "T", "label": "Stem Thk T (top)"}, {"key": "S", "label": "Spacing S"},
+            {"key": "c", "label": "c bars (back vert)"},
+            {"key": "d", "label": "d bars (ftg transv)"},
+            {"key": "z1", "label": "Zone 1 s-bars"}, {"key": "z2", "label": "Zone 2 s-bars"},
+            {"key": "stir", "label": "Ftg stirrups (toe/heel)"},
+        ],
+        "columns": columns,
+    }
+
+
 _BUILDERS = {
     "Box Culvert": _box_culvert,
     "Double Box Culvert": _double_box_culvert,
     "Junction Structure": _junction,
     "Straight Headwall": _straight_headwall,
+    "Wingwall": _wingwall,
 }
 
 
