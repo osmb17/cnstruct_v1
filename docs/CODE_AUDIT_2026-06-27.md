@@ -6,6 +6,30 @@
 
 ---
 
+## Resolution status (updated 2026-06-28, commit `8efa5e5`)
+
+Most findings were fixed and the changeset was adversarially reviewed before
+landing on `main`. Test suite: 471 passing (4 new `_merge_identical` tests).
+
+| Item | Status |
+|---|---|
+| 1.2 Gold CSV drops D/G/J/K/O | **Fixed** — CSV now round-trips Bend # + all 8 legs; old 3-leg CSVs still load |
+| 1.3 Sidecar wildcard CORS | **Fixed** — restricted to Tauri/localhost origins (regex), `CNSTRUCT_CORS_ORIGINS` override |
+| 2.1 Merge ignores bend geometry | **Fixed** — merge key now includes bend type + all displayed legs; direct unit tests added |
+| 2.2 Test-count doc drift | **Fixed** — CLAUDE.md + api docstring corrected (471) |
+| 2.4 Tracked journal / local settings | **Fixed** — untracked + gitignored; stray root DB removed |
+| 2.5 Tauri CSP disabled | **Fixed** — CSP set (locks connect-src, allows data: images + dev HMR). *Needs a rebuild smoke-test to confirm at runtime.* |
+| 2.7 Silent `except: pass` in pipeline | **Fixed** — now `log.warn` |
+| 1.1 Gold override input-blind | **Partial** — override rows now flagged in the Review column (loud surfacing); full input-scoping still open |
+| 2.6 Placeholder site copy | **Owner** — left as an intentional placeholder per Waldo |
+| 3.1 / 3.2 Duplicated splice / spacing helpers | **Deferred** — speculative refactor, skipped to avoid regression risk during consolidation |
+| 3.3 Hardcoded ASSUMPTION constants | **By design** — domain calls for Dane |
+| Build: two-app confusion | **Fixed** — `build-app.sh` auto-installs to /Applications, builds `.app` only |
+
+Items below are kept as the original point-in-time record.
+
+---
+
 ## 0. How to read this
 
 Findings are grouped by severity. Each one says whether it is **confirmed** (I read the code and reproduced the reasoning) or **flagged** (worth a look, lower confidence). Severity is about *this* product: a single-user, local-first desktop tool plus a public marketing site and a Streamlit deployment. None of this is a remote multi-tenant service, which keeps most security findings at moderate rather than critical.
