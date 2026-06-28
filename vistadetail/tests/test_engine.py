@@ -3837,21 +3837,23 @@ class TestWingwallGeneration:
                             wall_height_ft="20", wall_length_ft="14")
             assert len(bars) > 0
 
-    def test_abc_identical_for_same_case(self):
-        """A/B/C differ only by plan flare, not stem reinforcement."""
-        kw = dict(load_case="2", wall_height_ft="20", wall_length_ft="14")
-        a = _ww_bars(wingwall_type="A", **kw)
-        b = _ww_bars(wingwall_type="B", **kw)
-        assert [(x.size, x.qty, x.length_in) for x in a] == \
-               [(x.size, x.qty, x.length_in) for x in b]
+    def test_abc_type_selects_b3_1_case(self):
+        """Per D84 the wingwall TYPE selects the B3-1 case (A->1, B->2, C->3),
+        so A/B/C draw from different B3-1 tables and differ in reinforcement."""
+        kw = dict(wall_height_ft="20", wall_length_ft="14")
+        sig = lambda bars: [(x.size, x.qty, x.length_in) for x in bars]
+        a = sig(_ww_bars(wingwall_type="A", **kw))
+        b = sig(_ww_bars(wingwall_type="B", **kw))
+        c = sig(_ww_bars(wingwall_type="C", **kw))
+        assert a != b and b != c
 
-    def test_abc_stem_main_bar_size_from_table(self):
-        """H=20 Case 2 -> primary (c) stem bar is #10 per B3-1B."""
-        bars = _ww_bars(wingwall_type="A", load_case="2",
-                        wall_height_ft="20", wall_length_ft="14")
-        stem = [b for b in bars if b.source_rule == "rule_ww_stem_verticals"
-                and "primary back-face" in b.notes]
-        assert stem and stem[0].size == "#10"
+    def test_abc_cbar_size_from_table(self):
+        """The back-face c-bar (Type-13) size comes from the B3-1 case table
+        (Type A -> Case 1 / B3-1A)."""
+        from vistadetail.engine.wingwall_tables import lookup_case_row
+        bars = _ww_bars(wingwall_type="A", wall_height_ft="20", wall_length_ft="14")
+        cbar = next(b for b in bars if b.bend_type == "13")
+        assert cbar.size == lookup_case_row(1, 20.0)["c"]
 
     def test_de_no_spread_footing_mat(self):
         """Types D/E are RCB-slab founded — no 'footing mat' bars."""
@@ -3859,21 +3861,21 @@ class TestWingwallGeneration:
             bars = _ww_bars(wingwall_type=t, wall_height_ft="8", wall_length_ft="10")
             assert not any("footing mat" in b.notes.lower() for b in bars)
 
-    def test_abc_has_dowels(self):
-        bars = _ww_bars(wingwall_type="A", load_case="1",
-                        wall_height_ft="12", wall_length_ft="14")
-        assert any(b.source_rule == "rule_ww_dowels" for b in bars)
+    def test_abc_continuous_cbar_no_separate_dowel(self):
+        """A/B/C use ONE continuous Type-13 c-bar (the bend IS the footing
+        anchorage), not a separate footing dowel."""
+        bars = _ww_bars(wingwall_type="A", wall_height_ft="12", wall_length_ft="14")
+        assert not any("dowel" in (b.source_rule or "") for b in bars)
+        cbar = [b for b in bars if b.bend_type == "13"]
+        assert cbar and "no separate dowel" in cbar[0].notes
 
-    def test_c_bar_cut_off_at_h2_not_full_height(self):
-        """H=20 Case 1: c-bars stop at h2=14'-2"; b-bars carry full height.
-        So the c-bar must be shorter than the full-height b-bar."""
-        bars = _ww_bars(wingwall_type="A", load_case="1",
-                        wall_height_ft="20", wall_length_ft="20")
-        c = next(b for b in bars if "primary back-face" in b.notes)
-        bbar = next(b for b in bars if b.notes.startswith("b-bars"))
-        # c stops at h2=170" (+lap); stem is 240" — c must be well under full height
-        assert c.length_in < 20 * 12      # under full stem height
-        assert bbar.length_in > c.length_in  # b carries higher than c
+    def test_abc_cbar_length_O_equals_h_f_7(self):
+        """Continuous c-bar overall length O = H + F + 7 (gold formula)."""
+        from vistadetail.engine.wingwall_tables import lookup_case_row
+        bars = _ww_bars(wingwall_type="A", wall_height_ft="8", wall_length_ft="20")
+        cbar = next(b for b in bars if b.bend_type == "13")
+        F = lookup_case_row(1, 8.0)["F"]   # inches
+        assert cbar.length_in == 8 * 12 + F + 7
 
     def test_type_d_has_top6_and_hoops(self):
         bars = _ww_bars(wingwall_type="D", wall_height_ft="8", wall_length_ft="10")

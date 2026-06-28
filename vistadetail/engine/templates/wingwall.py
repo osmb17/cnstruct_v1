@@ -48,12 +48,14 @@ class WingwallTemplate(BaseTemplate):
             ),
             InputField(
                 "load_case", int,
-                label="Design Load Case (Types A/B/C)",
+                label="Design Load Case (auto from Type)",
                 choices=["1", "2", "3"],
                 default="1",
                 group="Type",
-                hint="1 = level/varied surcharge (B3-1A); 2 = 2:1 slope (B3-1B); "
-                     "3 = 1.5:1 slope (B3-1C). Ignored for Types D/E.",
+                optional=True,
+                hint="Derived from the wingwall Type per D84: A->1 (level/varied "
+                     "surcharge, B3-1A), B->2 (2:1 slope, B3-1B), C->3 (1.5:1 slope, "
+                     "B3-1C). Informational — the Type drives it. Ignored for D/E.",
             ),
             InputField(
                 "wall_height_ft", float,
@@ -117,14 +119,14 @@ class WingwallTemplate(BaseTemplate):
         self.rules = [
             "rule_ww_validate",
             "rule_ww_geometry",
-            # Types A / B / C (straight, D84 + B3-1 retaining-wall stem)
-            "rule_ww_stem_verticals",
-            "rule_ww_stem_horizontals",
-            "rule_ww_footing",
-            "rule_ww_dowels",
-            "rule_ww_parapet",
-            "rule_ww_longitudinals",
-            "rule_ww_ties_cutoff",
+            # Types A / B / C (straight, D84 — stem + footing only, gold-derived)
+            "rule_ww_abc_footing_transverse",
+            "rule_ww_abc_verticals",
+            "rule_ww_abc_footing_long",
+            "rule_ww_abc_distribution",
+            "rule_ww_abc_standees",
+            "rule_ww_abc_spreaders",
+            "rule_ww_abc_stirrups",
             # Type D (straight, D85)
             "rule_ww_type_d",
             # Type E (stepped, D85)
