@@ -60,8 +60,8 @@ def generate_barlist(
                 params_stub = template.parse_and_validate(params_raw)
                 store.log_run(template.name, template.version,
                               params_stub.to_dict(), gold_bars)
-            except Exception:
-                pass
+            except Exception as exc:
+                log.warn(f"CorrectionStore.log_run failed (gold override): {exc}")
         return gold_bars
 
     # ── 1. Validate ──────────────────────────────────────────────────────
@@ -115,8 +115,9 @@ def generate_barlist(
     if store is not None:
         try:
             store.log_run(template.name, template.version, params.to_dict(), all_bars)
-        except Exception:
-            pass   # never let logging errors break generation
+        except Exception as exc:
+            # Never let logging errors break generation, but surface them.
+            log.warn(f"CorrectionStore.log_run failed: {exc}")
 
     return all_bars
 
@@ -435,12 +436,26 @@ def _apply_refs(bars: list[BarRow]) -> None:
 
 def _merge_identical(bars: list[BarRow]) -> list[BarRow]:
     """
-    Merge rows with the same (mark, size, length_in, shape) into one row,
-    summing quantities.  Preserves first-seen row order.
+    Merge rows that are truly identical into one row, summing quantities.
+    Preserves first-seen row order.
+
+    Two rows are merged only when their mark, size, length, shape, bend type AND
+    every displayed leg dimension (A, B, C, D, G, J, K, O) match. Including the
+    bend geometry in the key prevents two differently-bent bars that happen to
+    share mark/size/length/shape from being silently folded together (which would
+    drop one bar's legs).
     """
+    def _leg(v: float | None) -> float | None:
+        return round(v, 3) if v is not None else None
+
     seen: dict[tuple, BarRow] = {}
     for bar in bars:
-        key = (bar.mark, bar.size, round(bar.length_in, 3), bar.shape)
+        key = (
+            bar.mark, bar.size, round(bar.length_in, 3), bar.shape, bar.bend_type,
+            _leg(bar.leg_a_in), _leg(bar.leg_b_in), _leg(bar.leg_c_in),
+            _leg(bar.leg_d_in), _leg(bar.leg_g_in),
+            _leg(bar.leg_j_in), _leg(bar.leg_k_in), _leg(bar.leg_o_in),
+        )
         if key in seen:
             seen[key].qty += bar.qty
         else:

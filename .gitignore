@@ -13,8 +13,13 @@ build/
 .env
 .streamlit/secrets.toml
 
-# SQLite databases
+# SQLite databases (and their journal / WAL sidecar files)
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
 
 # Excel files (not needed for web app)
 *.xlsm
@@ -32,6 +37,9 @@ out/
 # VS Code / JetBrains
 .vscode/
 .idea/
+
+# Machine-local Claude Code settings (per-user permissions — not shared)
+.claude/settings.local.json
 
 # pytest
 .pytest_cache/

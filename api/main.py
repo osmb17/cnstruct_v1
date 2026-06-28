@@ -2,7 +2,7 @@
 CNSTRUCT API sidecar.
 
 A thin FastAPI layer over the existing rebar engine.  It imports the engine
-(it does NOT modify it), so the 462-test suite stays authoritative.  This is
+(it does NOT modify it), so the engine test suite stays authoritative.  This is
 the shared backend for the future desktop app (runs as a local sidecar) and
 any web frontend (runs on the server).
 
@@ -72,14 +72,36 @@ app = FastAPI(
     description="Rebar barlist engine — shared backend for desktop and web.",
 )
 
-# Permissive CORS for local development. Tighten allow_origins before any
-# public web deploy (e.g. ["https://app.yourdomain.com"]).
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# CORS policy for the local sidecar.
+#
+# The sidecar binds to 127.0.0.1 only, but loopback is still reachable from any
+# web page open in the user's browser. A wildcard origin would let any site the
+# user visits drive this API (read job history, spend Anthropic credits, etc.).
+# So we only allow the Tauri app webview (tauri://localhost, http://tauri.localhost)
+# and localhost/127.0.0.1 dev origins. A public site like https://evil.example
+# does not match and is blocked.
+#
+# Override with CNSTRUCT_CORS_ORIGINS (comma-separated exact origins) for a
+# server/web deploy, e.g. CNSTRUCT_CORS_ORIGINS="https://app.yourdomain.com".
+import os as _os
+
+_explicit_origins = [
+    o.strip() for o in _os.environ.get("CNSTRUCT_CORS_ORIGINS", "").split(",") if o.strip()
+]
+if _explicit_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_explicit_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+else:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origin_regex=r"^(tauri://localhost|https?://(localhost|127\.0\.0\.1|tauri\.localhost)(:\d+)?)$",
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 
 # ── Request models ───────────────────────────────────────────────────────────
