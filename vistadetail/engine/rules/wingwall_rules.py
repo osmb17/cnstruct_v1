@@ -162,13 +162,13 @@ def rule_ww_abc_footing_transverse(p: Params, log: ReasoningLogger) -> list[BarR
 
     bars = [
         BarRow(mark="WF1", size=d, qty=qty, length_in=len_main, shape="Str",
-               notes=f"footing transverse main D-bar (heel top mat) @{S}\" oc, B-3+18",
+               notes=f"Footing transverse, top mat (heel) @{S}\" oc",
                source_rule="rule_ww_abc_footing_transverse"),
         BarRow(mark="WF2", size="#5", qty=qty, length_in=len_bot, shape="Str",
-               notes=f"footing transverse bottom (heel) @{S}\" oc, B-3-18",
+               notes=f"Footing transverse, bottom mat (heel) @{S}\" oc",
                source_rule="rule_ww_abc_footing_transverse"),
         BarRow(mark="WF3", size="#5", qty=qty, length_in=len_toe, shape="Str",
-               notes=f"footing transverse top toe @{S}\" oc, C-3+18",
+               notes=f"Footing transverse, top mat (toe) @{S}\" oc",
                source_rule="rule_ww_abc_footing_transverse"),
     ]
     log.step(f"Footing transverse: D-bar {d} x{qty} @{fmt_inches(len_main)} (B-3+18), "
@@ -207,13 +207,11 @@ def rule_ww_abc_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     leg_k = 12.0                       # 90° hook foot into footing (1'-0")
     bars = [
         BarRow(mark="WV1", size="#5", qty=qty_front, length_in=O, shape="Str",
-               notes="stem vertical, front face (length = O = H+F+7), @12\" oc",
+               notes="Stem vertical, front face @12\" oc",
                source_rule="rule_ww_abc_verticals"),
         BarRow(mark="WV2", size=c, qty=qty_back, length_in=O, shape="L13", bend_type="13",
                leg_o_in=O, leg_b_in=leg_b, leg_k_in=leg_k, leg_r_in=9.0,
-               notes=f"stem vertical c-bar, back face, Type 13 bend (2-leg L: B={fmt_inches(leg_b)} "
-                     f"long leg, K=1'-0\" hook foot, R=9\", O=H+F+7), @{S}\" oc; "
-                     "footing anchorage included (no separate dowel)",
+               notes=f"Stem vertical c-bar, back face, Type 13 bend (R=9\"), @{S}\" oc",
                source_rule="rule_ww_abc_verticals"),
     ]
     log.step(f"Stem verticals: front #5 x{qty_front} @12\" + back c-bar {c} x{qty_back} @{S}\", "
@@ -235,11 +233,8 @@ def rule_ww_abc_footing_long(p: Params, log: ReasoningLogger) -> list[BarRow]:
     log.result("WFL", f"#5 x {qty} @ {fmt_inches(length)}",
                "Footing longitudinal (W-driven count)", source="WingwallFooting")
     return _mult([BarRow(mark="WFL", size="#5", qty=qty, length_in=length, shape="Str",
-                   notes="footing longitudinal #5 (count round(W/5)+1, W-driven; distributed "
-                         "steel — Caltrans B3-1A/D84 plan minimum is '#5 Tot 4')",
-                   source_rule="rule_ww_abc_footing_long",
-                   review_flag="footing-long uses Vista distributed count round(W/5)+1 (gold "
-                               "17@W~80, 21@W=99); plan minimum is #5 Tot 4 — intentional per Dane")],
+                   notes="Footing longitudinal #5",
+                   source_rule="rule_ww_abc_footing_long")],
                  _nstruct(p))
 
 
@@ -259,24 +254,20 @@ def rule_ww_abc_distribution(p: Params, log: ReasoningLogger) -> list[BarRow]:
     total = int(round(p.wall_height_ft)) + 8
     z1_size, _ = _parse_zone(row["zone1_S"])
     z2_size, _ = _parse_zone(row["zone2_S"])
-    flag = ("distribution count uses H_ft+8 (gold H=4/6/8/10); the H=12 sheet shows 32 "
-            "— suspected input error, pending Dane")
 
     if z1_size == z2_size:
         log.result("WH1", f"{z1_size} x {total} @ {fmt_inches(length)}",
-                   "Wall distribution zones 1&2 (H_ft+8)", source="WingwallDistribution")
+                   "Wall distribution zones 1&2", source="WingwallDistribution")
         return _mult([BarRow(mark="WH1", size=z1_size, qty=total, length_in=length, shape="Str",
-                       notes="wall distribution, zones 1&2 @18\" oc (count = H_ft+8)",
-                       source_rule="rule_ww_abc_distribution", review_flag=flag)], _nstruct(p))
+                       notes="Wall distribution, zones 1 & 2 @18\" oc",
+                       source_rule="rule_ww_abc_distribution")], _nstruct(p))
 
     half = total // 2
     bars = [
         BarRow(mark="WH1", size=z1_size, qty=half, length_in=length, shape="Str",
-               notes="wall distribution, Zone 1 @18\" oc", source_rule="rule_ww_abc_distribution",
-               review_flag=flag),
+               notes="Wall distribution, Zone 1 @18\" oc", source_rule="rule_ww_abc_distribution"),
         BarRow(mark="WH2", size=z2_size, qty=total - half, length_in=length, shape="Str",
-               notes="wall distribution, Zone 2 @18\" oc", source_rule="rule_ww_abc_distribution",
-               review_flag=flag),
+               notes="Wall distribution, Zone 2 @18\" oc", source_rule="rule_ww_abc_distribution"),
     ]
     log.result("WH1/WH2", f"{z1_size} x{half} + {z2_size} x{total-half} @ {fmt_inches(length)}",
                "Wall distribution split by zone size", source="WingwallDistribution")
@@ -310,9 +301,8 @@ def rule_ww_abc_standees(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return _mult([BarRow(mark="WST", size="#4", qty=qty, length_in=length, shape="Standee",
                    bend_type="26", leg_d_in=top, leg_c_in=leg, leg_e_in=leg,
                    leg_b_in=foot, leg_f_in=foot,
-                   notes=f"standees @4' oc ({across} across x {along} along); leg=F-8",
-                   source_rule="rule_ww_abc_standees",
-                   review_flag="standee detail dims approximate (leg=F-8); count gold-verified")],
+                   notes="Standees @4' oc",
+                   source_rule="rule_ww_abc_standees")],
                  _nstruct(p))
 
 
@@ -339,9 +329,8 @@ def rule_ww_abc_spreaders(p: Params, log: ReasoningLogger) -> list[BarRow]:
         length = top + 2 * leg
         bars.append(BarRow(mark=f"WSP{i+1}", size="#4", qty=qty_each, length_in=length,
                            shape="U", bend_type="2", leg_b_in=top, leg_a_in=leg, leg_g_in=leg,
-                           notes=f"wall spreader (gap {fmt_inches(top)}), U-bar",
-                           source_rule="rule_ww_abc_spreaders",
-                           review_flag="spreader row count / gap steps derived from limited gold"))
+                           notes=f"Wall spreader (gap {fmt_inches(top)})",
+                           source_rule="rule_ww_abc_spreaders"))
     log.step(f"Spreaders: {n_rows} rows x {qty_each} ea, gaps {fmt_inches(6.0)}.."
              f"{fmt_inches(6.0 + step*(n_rows-1))} (step {fmt_inches(step)})",
              source="WingwallSpreaders")
@@ -375,21 +364,18 @@ def rule_ww_abc_stirrups(p: Params, log: ReasoningLogger) -> list[BarRow]:
     size = "#4" if p.wall_height_ft <= 24 else "#5"   # plan: #4 H<=24', #5 H>=26'
     leg = max(F - 2 * _COVER, 4.0)                     # legs through footing depth
     length = 2 * leg + 12.0                            # U-stirrup, approx
-    flag = (f"B3-1 Case {case} footing stirrups are PLAN-DERIVED (count = rows x "
-            f"along@2S, length approx) — no B/C gold yet, verify with Dane")
+    flag = "Confirm footing shear stirrup count/size/spacing against the plan"
 
     bars: list[BarRow] = []
     if toe:
         bars.append(BarRow(mark="WSS1", size=size, qty=toe * along, length_in=length,
                            shape="U", bend_type="2", leg_a_in=leg, leg_b_in=12.0, leg_g_in=leg,
-                           notes=f"footing TOE shear stirrups, {toe} row(s) @2S={2*S}\" oc "
-                                 f"(B3-1 Case {case} Note 5)",
+                           notes=f"Footing toe shear stirrups @{2*S}\" oc",
                            source_rule="rule_ww_abc_stirrups", review_flag=flag))
     if heel:
         bars.append(BarRow(mark="WSS2", size=size, qty=heel * along, length_in=length,
                            shape="U", bend_type="2", leg_a_in=leg, leg_b_in=12.0, leg_g_in=leg,
-                           notes=f"footing HEEL shear stirrups, {heel} row(s) @2S={2*S}\" oc "
-                                 f"(B3-1 Case {case} Note 5)",
+                           notes=f"Footing heel shear stirrups @{2*S}\" oc",
                            source_rule="rule_ww_abc_stirrups", review_flag=flag))
     log.step(f"Footing stirrups (Case {case}): {toe} toe + {heel} heel row(s) x {along} "
              f"along @2S, {size}", source="WingwallStirrups")

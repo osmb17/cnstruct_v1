@@ -3867,7 +3867,7 @@ class TestWingwallGeneration:
         bars = _ww_bars(wingwall_type="A", wall_height_ft="12", wall_length_ft="14")
         assert not any("dowel" in (b.source_rule or "") for b in bars)
         cbar = [b for b in bars if b.bend_type == "13"]
-        assert cbar and "no separate dowel" in cbar[0].notes
+        assert len(cbar) == 1   # exactly one continuous c-bar (no separate dowel row)
 
     def test_abc_cbar_length_O_equals_h_f_7(self):
         """Continuous c-bar overall length O = H + F + 7 (gold formula)."""
@@ -3984,3 +3984,49 @@ class TestD91BParity:
                 f"D91B values diverge at {key}: "
                 f"web={TABLE_D91B[key]} engine={expected[key]}"
             )
+
+
+class TestMergeIdentical:
+    """Direct coverage for calculator._merge_identical.
+
+    The merge key includes bend_type and every displayed leg dimension, so two
+    bars only collapse when they are physically identical. These guard against a
+    future change silently under-merging (duplicate rows) or over-merging
+    (dropping a distinct bar's legs).
+    """
+
+    @staticmethod
+    def _bar(**kw):
+        from vistadetail.engine.schema import BarRow
+        base = dict(mark="X1", size="#5", qty=1, length_in=100.0, shape="C",
+                    bend_type="11")
+        base.update(kw)
+        return BarRow(**base)
+
+    def test_identical_bars_merge_and_sum_qty(self):
+        from vistadetail.engine.calculator import _merge_identical
+        a = self._bar(qty=3, leg_a_in=80.0, leg_b_in=12.0)
+        b = self._bar(qty=5, leg_a_in=80.0, leg_b_in=12.0)
+        out = _merge_identical([a, b])
+        assert len(out) == 1
+        assert out[0].qty == 8
+
+    def test_different_bend_type_stays_split(self):
+        from vistadetail.engine.calculator import _merge_identical
+        a = self._bar(bend_type="11", leg_a_in=80.0)
+        b = self._bar(bend_type="2", leg_a_in=80.0)
+        assert len(_merge_identical([a, b])) == 2
+
+    def test_different_legs_stay_split(self):
+        from vistadetail.engine.calculator import _merge_identical
+        # Same mark/size/length/shape/bend but different D leg — must NOT merge,
+        # else one bar's geometry would be silently dropped.
+        a = self._bar(leg_a_in=80.0, leg_d_in=71.0)
+        b = self._bar(leg_a_in=80.0, leg_d_in=65.0)
+        assert len(_merge_identical([a, b])) == 2
+
+    def test_none_leg_vs_set_leg_stays_split(self):
+        from vistadetail.engine.calculator import _merge_identical
+        a = self._bar(leg_a_in=80.0, leg_g_in=None)
+        b = self._bar(leg_a_in=80.0, leg_g_in=9.0)
+        assert len(_merge_identical([a, b])) == 2
