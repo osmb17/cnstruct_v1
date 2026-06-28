@@ -209,7 +209,7 @@ def rule_ww_abc_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
         BarRow(mark="WV1", size="#5", qty=qty_front, length_in=O, shape="Str",
                notes="stem vertical, front face (length = O = H+F+7), @12\" oc",
                source_rule="rule_ww_abc_verticals"),
-        BarRow(mark="WV2", size=c, qty=qty_back, length_in=O, shape="L", bend_type="13",
+        BarRow(mark="WV2", size=c, qty=qty_back, length_in=O, shape="L13", bend_type="13",
                leg_o_in=O, leg_b_in=leg_b, leg_k_in=leg_k, leg_r_in=9.0,
                notes=f"stem vertical c-bar, back face, Type 13 bend (2-leg L: B={fmt_inches(leg_b)} "
                      f"long leg, K=1'-0\" hook foot, R=9\", O=H+F+7), @{S}\" oc; "

@@ -39,7 +39,7 @@ _PNG_ALIAS: dict[str, str] = {
 
 # Shapes that always use the clean SVG fallback — even if a PNG file exists.
 # The labeled reference PNGs (str.png, u.png, etc.) look bad at small size.
-_SVG_ONLY: set[str] = {"Str", "U", "L", "Hook", "Hoop", "Rect", "Rng", "Jbar"}
+_SVG_ONLY: set[str] = {"Str", "U", "L", "L13", "Hook", "Hoop", "Rect", "Rng", "Jbar"}
 
 
 def _load_png_uri(shape: str) -> str | None:
