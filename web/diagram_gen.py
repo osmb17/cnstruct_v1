@@ -778,9 +778,6 @@ def _diag_headwall() -> bytes:
     L    = float(_LIVE_PARAMS.get("wall_width_ft", 8.0))
     H    = float(_LIVE_PARAMS.get("wall_height_ft", 5.917))
     H_in = H * 12.0
-    H1   = float(_LIVE_PARAMS.get("h1_ft", H + 1.0))   # total physical height; default H + 1'-0"
-    H1_in = H1 * 12.0
-
     # D89A table lookup — H rounds UP to the nearest tabulated row
     # (e.g. H=5'-0" uses the 5'-2" row).
     try:
@@ -794,12 +791,9 @@ def _diag_headwall() -> bytes:
         row = {"T": 10, "W": 64, "C": 16, "B": 48, "F": 12, "H": H_in,
                "c_s": "#4", "c_p": 12, "d_s": "#5", "d_p": 8}
 
-    # Display/draw the tabulated design height actually used, not the raw input.
-    ext_in = H1_in - H_in                        # H1 extension above H (default 12")
-    H_in   = float(row.get("H", H_in))
-    H      = H_in / 12.0
-    H1_in  = H_in + (ext_in if ext_in > 0 else 12.0)
-    H1     = H1_in / 12.0
+    # Use the tabulated (rounded-up) design height.
+    H_in = float(row.get("H", H_in))
+    H    = H_in / 12.0
 
     T_in = row["T"];  W_in = row["W"];  C_in = row["C"]
     B_in = row["B"];  F_in = row["F"]
@@ -810,6 +804,10 @@ def _diag_headwall() -> bytes:
     B = B_in / 12.0;  F = F_in / 12.0
     cov  = 2.0 / 12.0
     fcov = 3.0 / 12.0
+
+    # H1 = overall height: bottom of footing to top of wall.
+    H1_in = H_in + F_in
+    H1    = H1_in / 12.0
 
     # Show the live table value next to every lettered dimension (C/B/W/T/F are
     # derived from the D89 table, so inject them; H1 falls back to H+1'-0").
@@ -824,8 +822,8 @@ def _diag_headwall() -> bytes:
     _DIM_VALUES["H1"] = fmt_inches(H1_in)
     _DIM_VALUES.setdefault("L", fmt_inches(L * 12.0))
 
-    # Scale to H1 so the 1'-0" extension fits
-    s = min(4.5 / max(L, 1.0), 3.0 / max(H1 + F, 1.0))
+    # Scale to fit the full height (footing + wall)
+    s = min(4.5 / max(L, 1.0), 3.0 / max(H + F, 1.0))
     s = max(s, 0.30)
 
     fig, ax = _fig(w=13.0, h=6.5)
@@ -836,18 +834,14 @@ def _diag_headwall() -> bytes:
 
     # Footing strip
     _rect(ax, ex, ey - F*s, L*s, F*s, fc=_FOOTING, ec=_OUTLINE, lw=1.0)
-    # Wall body drawn to full H1 height
-    _rect(ax, ex, ey, L*s, H1*s)
+    # Wall body (height H)
+    _rect(ax, ex, ey, L*s, H*s)
 
-    # Dashed line at design H (marks boundary between H and the 1'-0" extension)
-    ax.plot([ex, ex + L*s], [ey + H*s, ey + H*s],
-            color=_OUTLINE, lw=0.9, ls="--", zorder=5)
-
-    # LW horizontal bars at 12" oc — full H1 height
-    n_lw = int(H1) + 1
+    # LW horizontal bars at 12" oc
+    n_lw = int(H) + 1
     for i in range(n_lw + 1):
         yy = ey + i * s
-        if yy > ey + H1*s: break
+        if yy > ey + H*s: break
         ax.plot([ex + cov*s, ex + L*s - cov*s], [yy, yy],
                 color=_REBAR, lw=0.7, zorder=4)
 
@@ -856,12 +850,12 @@ def _diag_headwall() -> bytes:
     for i in range(n_vw + 1):
         xx = ex + cov*s + i * s
         if xx > ex + L*s - cov*s: break
-        ax.plot([xx, xx], [ey + cov*s, ey + H1*s - cov*s],
+        ax.plot([xx, xx], [ey + cov*s, ey + H*s - cov*s],
                 color=_REBAR, lw=0.7, zorder=4)
 
-    # TW dots — 3 at top of wall (H1)
+    # TW dots — 3 at top of wall
     for frac in [0.25, 0.5, 0.75]:
-        ax.plot(ex + L*s * frac, ey + H1*s - cov*s, "o",
+        ax.plot(ex + L*s * frac, ey + H*s - cov*s, "o",
                 color=_REBAR, ms=5, zorder=5)
 
     # D1 transverse dots at footing junction
@@ -871,102 +865,29 @@ def _diag_headwall() -> bytes:
         if xx > ex + L*s: break
         ax.plot(xx, ey, "o", color=_REBAR, ms=4, zorder=5)
 
-    # Dimensions — front elevation: L below (wall width), H1 on left
+    # Dimensions — L below (wall width); H1 = overall height (bottom of footing
+    # to top of wall) on the left.
     _ext_dim_h(ax, ex, ex + L*s, ey - F*s, ey - F*s - 0.32, "L")
-    _ext_dim_v(ax, ey, ey + H1*s, ex, ex - 0.55, "H1")
+    _ext_dim_v(ax, ey - F*s, ey + H*s, ex, ex - 0.55, "H1")
 
     # Callouts
-    ax.text(ex + L*s * 0.5, ey + H1*s + 0.22, "FRONT ELEVATION",
+    ax.text(ex + L*s * 0.5, ey + H*s + 0.22, "FRONT ELEVATION",
             ha="center", va="bottom", fontsize=8, color=_LABEL,
             fontweight="bold", zorder=6)
-    ax.text(ex + L*s * 0.5, ey + H1*s + 0.08,
+    ax.text(ex + L*s * 0.5, ey + H*s + 0.08,
             f"LW/VW #{c_sz[1]}@12\"  |  TW {d_sz} Tot 3  |  D1 {d_sz}@{d_sp}\"",
             ha="center", va="top", fontsize=6.5, color=_REBAR, zorder=6)
 
-    # ── TYPICAL SECTION ──────────────────────────────────────────────────
+    # ── TYPICAL SECTION (shared helper — identical to the L headwall) ────
     gap = 1.2
     tx  = ex + L*s + gap
     ty  = ey
-    wx  = tx + C * s
-
-    # Footing
-    _rect(ax, tx, ty - F*s, W*s, F*s, fc=_FOOTING, ec=_OUTLINE, lw=1.0)
-
-    # Earth hatching (heel side) — runs full H1 height
-    earth_x = wx + T*s
-    for i in range(9):
-        ye = ty - F*s * 0.4 + i * (H1*s + F*s * 0.4) / 8
-        ax.plot([earth_x + 0.04, earth_x + 0.22], [ye, ye - 0.15],
-                color=_SOIL, lw=0.8, alpha=0.7, zorder=1)
-
-    # Wall stem drawn to full H1 height
-    _rect(ax, wx, ty, T*s, H1*s)
-
-    # Dashed line at design H in section
-    ax.plot([wx, wx + T*s], [ty + H*s, ty + H*s],
-            color=_OUTLINE, lw=0.9, ls="--", zorder=5)
-
-    # Bar dots both faces — stop before the top level (TW bars handled separately below)
-    for i in range(n_lw + 1):
-        yy = ty + i * s
-        if yy >= ty + H1*s: break
-        ax.plot(wx + cov*s,         yy, "o", color=_REBAR, ms=4, zorder=5)
-        ax.plot(wx + T*s - cov*s,   yy, "o", color=_REBAR, ms=4, zorder=5)
-
-    # TW bars at top — 1 dot on left (front) face, bundled pair on right (back) face
-    _tw_y = ty + H1*s - cov*s          # 2" from top
-    _bk_x = wx + T*s - cov*s          # back/right face
-    _br   = max(0.09, T*s * 0.32)     # bundle circle radius
-    ax.plot(wx + cov*s, _tw_y, "o", color=_REBAR, ms=4, zorder=7)   # left face — 1 bar
-    ax.add_patch(mpatches.Circle((_bk_x, _tw_y), _br,
-                 fill=False, ec=_REBAR, lw=0.9, zorder=6))
-    ax.plot(_bk_x, _tw_y + _br * 0.48, "o", color=_REBAR, ms=3, zorder=7)
-    ax.plot(_bk_x, _tw_y - _br * 0.48, "o", color=_REBAR, ms=3, zorder=7)
-
-    # TF dots across footing
-    n_tf = math.floor(W) + 1
-    for i in range(n_tf + 1):
-        xx = tx + fcov*s + i * s
-        if xx > tx + W*s - fcov*s: break
-        ax.plot(xx, ty - F*s / 2, "o", color=_REBAR, ms=3.5, zorder=5)
-
-    # CB c-bar — U-shape, extends to H1 top
-    cb_leg  = 14.0 / 12.0 * s
-    cb_lx   = wx - cb_leg
-    cb_rx   = wx + T*s + cb_leg
-    cb_top  = ty + H1*s + 0.12
-    cb_base = ty + cov*s
-    ax.plot([cb_lx, cb_lx], [cb_top, cb_base], color=_REBAR, lw=1.5, zorder=4)
-    ax.plot([cb_lx, cb_rx], [cb_base, cb_base], color=_REBAR, lw=1.5, zorder=4)
-    ax.plot([cb_rx, cb_rx], [cb_base, cb_top], color=_REBAR, lw=1.5, zorder=4)
-    ax.text(cb_lx - 0.08, ty + H1*s * 0.75, f'"{c_sz}" C-BAR',
-            ha="right", va="center", fontsize=6.5, color=_REBAR, zorder=6,
-            bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.85))
-    ax.text(cb_rx + 0.08, cb_base + 0.04, "R=9\"",
-            ha="left", va="center", fontsize=6, color=_REBAR, zorder=6)
-
-    # Section dimensions — H (design) on left, H1 on right
-    _ext_dim_v(ax, ty, ty + H*s,  wx,          wx - 0.55, "H")
-    _ext_dim_v(ax, ty, ty + H1*s, tx + W*s,    tx + W*s + 0.55, "H1")
-    _ext_dim_v(ax, ty - F*s, ty, tx, tx - 0.80, f"F={fmt_inches(F_in)}", fontsize=7)
-    # C and B: arrows right under footing bottom, labels below the arrows
-    _dim_h(ax, tx, wx,       ty - F*s - 0.14, "C", gap=0.16, fontsize=7, below=True)
-    _dim_h(ax, wx, tx + W*s, ty - F*s - 0.14, "B", gap=0.16, fontsize=7, below=True)
-    # W: completely below everything, label below its own arrow
-    _dim_h(ax, tx, tx + W*s, ty - F*s - 0.70, "W", gap=0.18, fontsize=8, below=True)
-    ax.annotate(f"T={fmt_inches(T_in)}", xy=(wx + T*s/2, ty + H1*s*0.35),
-                xytext=(wx + T*s + 0.75, ty + H1*s*0.5),
-                fontsize=7.5, color=_LABEL, fontweight="bold",
-                arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7),
-                bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=_DIM, lw=0.5))
-
-    ax.text(wx + T*s / 2, ty + H1*s + 0.22, "TYPICAL SECTION",
-            ha="center", va="bottom", fontsize=8, color=_LABEL,
-            fontweight="bold", zorder=6)
+    _draw_hw_section(ax, tx, ty, s, T=T, W=W, C=C, B=B, F=F, H=H, H1=H1,
+                     F_in=F_in, T_in=T_in, c_sz=c_sz, cov=cov, fcov=fcov, n_lw=n_lw)
 
     # ── Bounds ───────────────────────────────────────────────────────────
     ax.set_xlim(ex - 1.6, tx + W*s + 1.7)
-    ax.set_ylim(ty - F*s - 1.50, ty + H1*s + 1.0)
+    ax.set_ylim(ty - F*s - 1.50, ty + H*s + 1.0)
     _title(ax, "STRAIGHT HEADWALL  (D89A)")
 
     _DIM_VALUES.clear()
