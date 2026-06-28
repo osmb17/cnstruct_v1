@@ -298,9 +298,10 @@ def rule_ww_abc_standees(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     log.result("WST", f"#4 x {qty}", f"Standees ({across} across x {along} along @4')",
                source="WingwallStandees")
-    return _mult([BarRow(mark="WST", size="#4", qty=qty, length_in=length, shape="Standee",
-                   bend_type="26", leg_d_in=top, leg_c_in=leg, leg_e_in=leg,
-                   leg_b_in=foot, leg_f_in=foot,
+    # Same standee shape the Straight Headwall uses (shape "S" / Type 27,
+    # symmetric: E=C, F=B) so it renders identically in the app.
+    return _mult([BarRow(mark="WST", size="#4", qty=qty, length_in=length, shape="S",
+                   bend_type="27", leg_d_in=top, leg_c_in=leg, leg_b_in=foot,
                    notes="Standees @4' oc",
                    source_rule="rule_ww_abc_standees")],
                  _nstruct(p))
