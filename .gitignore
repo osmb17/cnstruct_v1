@@ -44,3 +44,13 @@ desktop/src-tauri/binaries/
 desktop/src-tauri/sidecar/
 desktop/src-tauri/target/
 desktop/src-tauri/gen/schemas/
+
+# Reference photos dropped into the shapes folder (not bar-shape thumbnails,
+# which are .png) — kept local, never committed.
+static/shapes/*.jpg
+static/shapes/*.jpeg
+static/shapes/*.webp
+
+# Affinity Designer source files for diagram base drawings — the overlaid .png
+# is committed; the editable .af source stays local.
+static/diagrams/*.af
