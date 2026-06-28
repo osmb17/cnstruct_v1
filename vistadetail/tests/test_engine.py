@@ -1091,14 +1091,20 @@ import math as _m3
 
 class TestPipeEncasement:
     def test_hoop_length_formula(self, log):
-        """Hoop length = 2(W-2c) + 2(H-2c). E1→500 (first #5 bent bar)."""
+        """Closed rect hoop: 2(W-2c) + 2(H-2c) − bend_reduce(shape_4).
+        E1→500 (first #5 bent bar); carries A/B leg dims and bend type T1."""
+        from vistadetail.engine.hooks import bend_reduce
         params = PE_TEMPLATE.input_defaults()
         params.update({"encasement_width_in": 44.0, "encasement_height_in": 44.0,
                         "cover_in": 2.0})
         bars = generate_barlist(PE_TEMPLATE, params, log, call_ai=False)
         e1 = next(b for b in bars if b.mark == "500")   # E1 → 500 (#5 Rect)
-        expected = 2 * (44.0 - 4.0) + 2 * (44.0 - 4.0)   # = 160 in
+        expected = 2 * 40.0 + 2 * 40.0 - bend_reduce("shape_4", e1.size)  # = 160 − dev
         assert e1.length_in == pytest.approx(expected)
+        # closed hoop must carry fabrication dims (was blank before the fix)
+        assert e1.leg_a_in == pytest.approx(40.0)
+        assert e1.leg_b_in == pytest.approx(40.0)
+        assert e1.bend_type == "T1"
 
     def test_hoop_qty_formula(self, log):
         """Hoop qty = floor(length_in / spacing). E1→500."""
@@ -3073,335 +3079,6 @@ class TestJuncCustomMode:
         assert bars[0].shape == "U"
 
 
-# ===========================================================================
-# D84 Wingwall — gold formula tests (H=6', LOL=10')
-# ===========================================================================
-
-from vistadetail.engine.rules.d84_wingwall_rules import (
-    rule_d84_face_horiz,
-    rule_d84_parapet_face,
-    rule_d84_lower_face,
-    rule_d84_longitudinals,
-    rule_d84_top_bars,
-    rule_d84_footing_mat,
-    rule_d84_box_ties,
-    rule_d84_cutoff_wall,
-)
-from vistadetail.engine.templates.d84_wingwall import TEMPLATE as D84_TEMPLATE
-
-
-def _d84_params(**overrides):
-    raw = D84_TEMPLATE.input_defaults()
-    raw.update(overrides)
-    return D84_TEMPLATE.parse_and_validate(raw)
-
-
-class TestD84WingwallGoldH6LOL10:
-    """
-    Gold: H=6', LOL=10' (default inputs).
-    h_in=72", lol_in=120"
-    main zone = 72 - 36(par) - 30(lower) = 6"  [h_in=72 > 66 → lower zone present]
-    """
-
-    @pytest.fixture()
-    def p(self): return _d84_params(wall_height_ft=6.0, wall_length_ft=10.0)
-
-    # -- F-bars (main wall body, #4@12 EF) --
-
-    def test_f_bars_qty_per_face(self, p, log):
-        """Main zone=6\" → floor(6/12)+1=1 per face."""
-        bars = rule_d84_face_horiz(p, log)
-        assert bars[0].qty == 1   # F1
-        assert bars[1].qty == 1   # F2
-
-    def test_f_bars_length(self, p, log):
-        """F1/F2 length = LOL = 120\"."""
-        bars = rule_d84_face_horiz(p, log)
-        for b in bars:
-            assert b.length_in == pytest.approx(120.0)
-
-    def test_f_bars_size(self, p, log):
-        bars = rule_d84_face_horiz(p, log)
-        for b in bars:
-            assert b.size == "#4"
-
-    # -- P-bars (parapet #5@8 EF) --
-
-    def test_p1_total_qty(self, p, log):
-        """Parapet 36\" @8\": floor(36/8)+1=5/face → total=10."""
-        bars = rule_d84_parapet_face(p, log)
-        assert bars[0].qty == 10
-
-    def test_p1_length(self, p, log):
-        """P1 length = LOL = 120\"."""
-        bars = rule_d84_parapet_face(p, log)
-        assert bars[0].length_in == pytest.approx(120.0)
-
-    def test_p1_size(self, p, log):
-        bars = rule_d84_parapet_face(p, log)
-        assert bars[0].size == "#5"
-
-    # -- V-bars (lower zone #5@6 EF) --
-
-    def test_v1_present_at_h6(self, p, log):
-        """H=72\" > 66\" (par+lower) → V1 present."""
-        bars = rule_d84_lower_face(p, log)
-        assert len(bars) == 1
-        assert bars[0].mark == "V1"
-
-    def test_v1_total_qty(self, p, log):
-        """Lower zone 30\" @6\": floor(30/6)+1=6/face → total=12."""
-        bars = rule_d84_lower_face(p, log)
-        assert bars[0].qty == 12
-
-    def test_v1_length(self, p, log):
-        bars = rule_d84_lower_face(p, log)
-        assert bars[0].length_in == pytest.approx(120.0)
-
-    def test_v1_absent_short_wall(self, log):
-        """H=5' (60\") ≤ 66\" → no separate lower zone."""
-        p = _d84_params(wall_height_ft=5.0, wall_length_ft=10.0)
-        bars = rule_d84_lower_face(p, log)
-        assert bars == []
-
-    # -- L-bars (longitudinal #5 Cont Tot 4) --
-
-    def test_l_bars_qty(self, p, log):
-        """L1 qty=2, L2 qty=2 (2 per face)."""
-        bars = rule_d84_longitudinals(p, log)
-        l1 = next(b for b in bars if b.mark == "L1")
-        l2 = next(b for b in bars if b.mark == "L2")
-        assert l1.qty == 2
-        assert l2.qty == 2
-
-    def test_l_bars_length(self, p, log):
-        """L1/L2 length = LOL + 24\" = 144\"."""
-        bars = rule_d84_longitudinals(p, log)
-        for b in bars:
-            assert b.length_in == pytest.approx(144.0)
-
-    def test_l_bars_size(self, p, log):
-        bars = rule_d84_longitudinals(p, log)
-        for b in bars:
-            assert b.size == "#5"
-
-    # -- T-bars (top/parapet heavy) --
-
-    def test_t1_qty_and_size(self, p, log):
-        """T1: #4 Tot 2 (End Elevation)."""
-        bars = rule_d84_top_bars(p, log)
-        t1 = next(b for b in bars if b.mark == "T1")
-        assert t1.qty == 2
-        assert t1.size == "#4"
-
-    def test_t2_qty_and_size(self, p, log):
-        """T2: #8 Tot 7 (Section A-A)."""
-        bars = rule_d84_top_bars(p, log)
-        t2 = next(b for b in bars if b.mark == "T2")
-        assert t2.qty == 7
-        assert t2.size == "#8"
-
-    def test_top_bars_length(self, p, log):
-        """T1/T2 length = LOL = 120\"."""
-        bars = rule_d84_top_bars(p, log)
-        for b in bars:
-            assert b.length_in == pytest.approx(120.0)
-
-    # -- B-bars (footing mat #6@4.5) --
-
-    def test_b1_trans_qty(self, p, log):
-        """B1: floor(120/4.5)+1 = 26+1 = 27 transverse bars."""
-        bars = rule_d84_footing_mat(p, log)
-        b1 = next(b for b in bars if b.mark == "B1")
-        assert b1.qty == 27
-
-    def test_b1_length_is_footing_width(self, p, log):
-        """B1 len = T(9) + 2*B(36) = 81\"."""
-        bars = rule_d84_footing_mat(p, log)
-        b1 = next(b for b in bars if b.mark == "B1")
-        assert b1.length_in == pytest.approx(81.0)
-
-    def test_b2_long_qty(self, p, log):
-        """B2: floor(81/4.5)+1 = 18+1 = 19 longitudinal bars."""
-        bars = rule_d84_footing_mat(p, log)
-        b2 = next(b for b in bars if b.mark == "B2")
-        assert b2.qty == 19
-
-    def test_b2_length_is_lol(self, p, log):
-        bars = rule_d84_footing_mat(p, log)
-        b2 = next(b for b in bars if b.mark == "B2")
-        assert b2.length_in == pytest.approx(120.0)
-
-    # -- BO bars (box wall ties, Detail X) --
-
-    def test_bo_qty(self, p, log):
-        """BO: #4 Tot 3 (Detail X)."""
-        bars = rule_d84_box_ties(p, log)
-        assert bars[0].qty == 3
-        assert bars[0].size == "#4"
-
-    def test_bo_length(self, p, log):
-        """BO len = 9\" (wall t) + 12\" (hook) = 21\"."""
-        bars = rule_d84_box_ties(p, log)
-        assert bars[0].length_in == pytest.approx(21.0)
-
-    def test_bo_legs(self, p, log):
-        bars = rule_d84_box_ties(p, log)
-        assert bars[0].leg_a_in == pytest.approx(9.0)
-        assert bars[0].leg_b_in == pytest.approx(12.0)
-
-    # -- CW bars (cutoff wall) --
-
-    def test_cw_qty_and_size(self, p, log):
-        """CW: #4 Tot 3."""
-        bars = rule_d84_cutoff_wall(p, log)
-        assert bars[0].qty == 3
-        assert bars[0].size == "#4"
-
-    def test_cw_length(self, p, log):
-        """CW len = footing width = 81\"."""
-        bars = rule_d84_cutoff_wall(p, log)
-        assert bars[0].length_in == pytest.approx(81.0)
-
-
-# ===========================================================================
-# D85 Wingwall — gold formula tests (H=6', LOL=10')
-# ===========================================================================
-
-from vistadetail.engine.rules.d85_wingwall_rules import (
-    rule_d85_k_bars,
-    rule_d85_l_bars,
-    rule_d85_hoops,
-    rule_d85_top_bars,
-    rule_d85_footing_mat,
-)
-from vistadetail.engine.templates.d85_wingwall import TEMPLATE as D85_TEMPLATE
-
-
-def _d85_params(**overrides):
-    raw = D85_TEMPLATE.input_defaults()
-    raw.update(overrides)
-    return D85_TEMPLATE.parse_and_validate(raw)
-
-
-class TestD85WingwallGoldH6LOL10:
-    """
-    Gold: H=6', LOL=10'.
-    D85 table H=6: k-bars #5@10, L-bars #6×3.
-    h_in=72", lol_in=120", lap=24".
-    """
-
-    @pytest.fixture()
-    def p(self): return _d85_params(wall_height_ft=6.0, wall_length_ft=10.0)
-
-    # -- k-bars (primary outside face) --
-
-    def test_k1_size(self, p, log):
-        """H=6 → k-bar size = #5 per D85 table."""
-        bars = rule_d85_k_bars(p, log)
-        assert bars[0].size == "#5"
-
-    def test_k1_qty(self, p, log):
-        """H=6 → spacing=10\": qty = floor(72/10)+1 = 8."""
-        bars = rule_d85_k_bars(p, log)
-        assert bars[0].qty == 8
-
-    def test_k1_length(self, p, log):
-        """k1 len = LOL + 24\" = 144\"."""
-        bars = rule_d85_k_bars(p, log)
-        assert bars[0].length_in == pytest.approx(144.0)
-
-    @pytest.mark.parametrize("h_ft,expected_qty", [
-        (3,  math.floor(36 / 12) + 1),   # @12: floor(36/12)+1 = 4
-        (4,  math.floor(48 / 12) + 1),   # @12: floor(48/12)+1 = 5
-        (6,  math.floor(72 / 10) + 1),   # @10: floor(72/10)+1 = 8
-        (8,  math.floor(96 / 8)  + 1),   # @ 8: floor(96/8) +1 = 13
-        (10, math.floor(120 / 7) + 1),   # @ 7: floor(120/7)+1 = 18
-    ])
-    def test_k1_qty_parametric(self, log, h_ft, expected_qty):
-        """k-bar qty = floor(H_in/spacing)+1 for each table row."""
-        p = _d85_params(wall_height_ft=h_ft, wall_length_ft=10.0)
-        bars = rule_d85_k_bars(p, log)
-        assert bars[0].qty == expected_qty, f"H={h_ft}ft → k1 qty expected {expected_qty}"
-
-    # -- L-bars (concentrated) --
-
-    def test_l1_size(self, p, log):
-        """H=6 → L-bar size = #6 per D85 table."""
-        bars = rule_d85_l_bars(p, log)
-        assert bars[0].size == "#6"
-
-    def test_l1_qty(self, p, log):
-        """H=6 → L-bar count = 3/wall per D85 table."""
-        bars = rule_d85_l_bars(p, log)
-        assert bars[0].qty == 3
-
-    def test_l1_length(self, p, log):
-        """L1 len = LOL + 24\" = 144\"."""
-        bars = rule_d85_l_bars(p, log)
-        assert bars[0].length_in == pytest.approx(144.0)
-
-    @pytest.mark.parametrize("h_ft,expected_size,expected_cnt", [
-        (3,  "#5", 2),
-        (4,  "#5", 2),
-        (5,  "#6", 3),
-        (6,  "#6", 3),
-        (7,  "#7", 3),
-        (12, "#7", 3),
-    ])
-    def test_l1_table_lookup(self, log, h_ft, expected_size, expected_cnt):
-        p = _d85_params(wall_height_ft=h_ft, wall_length_ft=10.0)
-        bars = rule_d85_l_bars(p, log)
-        assert bars[0].size == expected_size, f"H={h_ft} → L-bar size"
-        assert bars[0].qty == expected_cnt, f"H={h_ft} → L-bar qty"
-
-    # -- H1 (hoops) --
-
-    def test_h1_qty(self, p, log):
-        """H1 hoops: qty = floor(120/12)+1 = 11."""
-        bars = rule_d85_hoops(p, log)
-        assert bars[0].qty == 11
-
-    def test_h1_hoop_length(self, p, log):
-        """H1 perimeter = 2*(h_in+t) = 2*(72+9) = 162\"."""
-        bars = rule_d85_hoops(p, log)
-        assert bars[0].length_in == pytest.approx(162.0)
-
-    def test_h1_shape_rect(self, p, log):
-        bars = rule_d85_hoops(p, log)
-        assert bars[0].shape == "Rect"
-
-    # -- T-bars (top bars #4@9 both faces) --
-
-    def test_top_bars_qty(self, p, log):
-        """T1/T2: qty = floor(120/9)+1 = 14."""
-        bars = rule_d85_top_bars(p, log)
-        for b in bars:
-            assert b.qty == 14
-
-    def test_top_bars_length(self, p, log):
-        bars = rule_d85_top_bars(p, log)
-        for b in bars:
-            assert b.length_in == pytest.approx(120.0)
-
-    def test_top_bars_size(self, p, log):
-        bars = rule_d85_top_bars(p, log)
-        for b in bars:
-            assert b.size == "#4"
-
-    # -- B-bars (footing mat #4@12) --
-
-    def test_b1_trans_qty(self, p, log):
-        """B1: ceil(lol/12)+1 = ceil(120/12)+1 = 11."""
-        bars = rule_d85_footing_mat(p, log)
-        b1 = next(b for b in bars if b.mark == "B1")
-        assert b1.qty == 11
-
-    def test_b1_size(self, p, log):
-        bars = rule_d85_footing_mat(p, log)
-        b1 = next(b for b in bars if b.mark == "B1")
-        assert b1.size == "#4"
-
 
 # ===========================================================================
 # Caltrans Retaining Wall (B3-1A) — gold formula tests (H=10', L=50')
@@ -3410,6 +3087,7 @@ class TestD85WingwallGoldH6LOL10:
 from vistadetail.engine.rules.caltrans_ret_wall_rules import (
     rule_ct_rw_stem_vert,
     rule_ct_rw_stem_horiz,
+    rule_ct_rw_toe_heel,
 )
 from vistadetail.engine.templates.caltrans_ret_wall import TEMPLATE as CRW_TEMPLATE
 
@@ -3422,9 +3100,9 @@ def _crw_params(**overrides):
 
 class TestCaltransRetWallH10L50:
     """
-    Gold: design_h_ft=10', wall_length_ft=50'.
-    B3-1A table row H=10: T=10, W=78, B=46, C=22, F=15, c=#6@10, d=#5@10.
-    wall_len_in=600", stem_thick=10", stem_cover=2", ftg_cover=3".
+    Verified B3-1A (Case 1) row H=10: S=11", c=#6, d=#6, W=7'-4"=88",
+    T=11.5", F=1'-4"=16", no h1/h2/h3, no a/b bars, zones #5@18.
+    wall_len_in=600", stem_cover=2", ftg_cover=3".
     """
 
     @pytest.fixture()
@@ -3433,88 +3111,117 @@ class TestCaltransRetWallH10L50:
     # -- CW1 (c-bars, primary vertical) --
 
     def test_cw1_size(self, p, log):
-        """B3-1A H=10: c-bar size = #6."""
+        """B3-1A H=10: c-bar size = #6 (verified table)."""
         bars = rule_ct_rw_stem_vert(p, log)
         cw1 = next(b for b in bars if b.mark == "CW1")
         assert cw1.size == "#6"
 
     def test_cw1_qty(self, p, log):
-        """qty = floor((600 - 2×2) / 10) + 1 = floor(596/10)+1 = 60."""
+        """qty = floor((600 - 2x2) / S=11) + 1 = 54 + 1 = 55."""
         bars = rule_ct_rw_stem_vert(p, log)
         cw1 = next(b for b in bars if b.mark == "CW1")
-        assert cw1.qty == 60
+        assert cw1.qty == 55
 
-    def test_cw1_length(self, p, log):
-        """bar_len = stem_ht + (ftg_depth - ftg_cover) = 120 + (15-3) = 132\"."""
+    def test_cw1_length_full_height(self, p, log):
+        """H=10 has no h2 cutoff -> c-bars run joint to full H = 120"
+        (dowels carry the footing anchorage)."""
         bars = rule_ct_rw_stem_vert(p, log)
         cw1 = next(b for b in bars if b.mark == "CW1")
-        assert cw1.length_in == pytest.approx(132.0)
+        assert cw1.length_in == pytest.approx(120.0)
 
     def test_cw1_shape_straight(self, p, log):
         bars = rule_ct_rw_stem_vert(p, log)
         cw1 = next(b for b in bars if b.mark == "CW1")
         assert cw1.shape == "Str"
 
-    # -- CW2/CW3 (horizontal distribution #5@12 both faces) --
+    # -- CW2/CW3 (zone horizontal distribution, #5@18 EF at H=10) --
 
-    def test_cw2_size(self, p, log):
-        """CW2 a-bars (back face): #5 per B3-1."""
+    def test_cw2_zone1_size_spacing(self, p, log):
+        """Zone 1 at H=10 is #5@18 per the verified table."""
         bars = rule_ct_rw_stem_horiz(p, log)
         cw2 = next(b for b in bars if b.mark == "CW2")
-        assert cw2.size == "#5"
+        assert cw2.size == "#5" and "@18" in cw2.notes
 
-    def test_cw2_qty_per_face(self, p, log):
-        """H=10': qty = floor((120-4)/12)+1 = floor(116/12)+1 = 9+1 = 10."""
+    def test_cw2_qty(self, p, log):
+        """per-face = floor((120/2)/18)+1 = 4 -> EF total 8."""
         bars = rule_ct_rw_stem_horiz(p, log)
         cw2 = next(b for b in bars if b.mark == "CW2")
-        assert cw2.qty == 10
-
-    def test_cw3_qty_matches_cw2(self, p, log):
-        """CW3 (front face) qty = CW2 qty (same spacing, same height)."""
-        bars = rule_ct_rw_stem_horiz(p, log)
-        cw2 = next(b for b in bars if b.mark == "CW2")
-        cw3 = next(b for b in bars if b.mark == "CW3")
-        assert cw3.qty == cw2.qty
+        assert cw2.qty == 8
 
     def test_cw2_length(self, p, log):
-        """CW2 len = wall_len - 2×stem_cover = 600 - 4 = 596\"."""
+        """CW2 len = wall_len - 2x stem cover = 600 - 4 = 596"."""
         bars = rule_ct_rw_stem_horiz(p, log)
         cw2 = next(b for b in bars if b.mark == "CW2")
         assert cw2.length_in == pytest.approx(596.0)
 
-    # -- Table lookup coverage --
+    # -- CW4/CW5 (footing d-bars) --
+
+    def test_d_bars_size_and_length(self, p, log):
+        """H=10: d=#6 (verified; the old embedded table wrongly said #5),
+        length = W - 2x3 = 88 - 6 = 82"."""
+        bars = rule_ct_rw_toe_heel(p, log)
+        cw4 = next(b for b in bars if b.mark == "CW4")
+        assert cw4.size == "#6"
+        assert cw4.length_in == pytest.approx(82.0)
+
+    # -- Table lookup coverage (verified B3-1A values) --
 
     @pytest.mark.parametrize("h_ft,expected_c_size,expected_c_sp", [
-        (4,  "#4", 12),
-        (6,  "#5", 12),
-        (8,  "#5", 10),
-        (10, "#6", 10),
-        (12, "#6",  8),
-        (14, "#7",  8),
+        (4,  "#6", 12),
+        (6,  "#6", 12),
+        (8,  "#6", 12),
+        (10, "#6", 11),
+        (12, "#6",  9),
+        (14, "#6",  8),
         (16, "#7",  6),
     ])
     def test_cw1_table_lookup_parametric(self, log, h_ft, expected_c_size, expected_c_sp):
-        """c-bar size and qty vary correctly with design height."""
+        """c-bar size and qty vary correctly with design height (B3-1A)."""
         p = _crw_params(design_h_ft=h_ft, wall_length_ft=20.0)
         bars = rule_ct_rw_stem_vert(p, log)
         cw1 = next(b for b in bars if b.mark == "CW1")
         wall_in = 20.0 * 12
         expected_qty = math.floor((wall_in - 2 * 2.0) / expected_c_sp) + 1
-        assert cw1.size == expected_c_size, f"H={h_ft} → c-bar size"
-        assert cw1.qty == expected_qty, f"H={h_ft} → c-bar qty"
+        assert cw1.size == expected_c_size, f"H={h_ft} -> c-bar size"
+        assert cw1.qty == expected_qty, f"H={h_ft} -> c-bar qty"
 
-    def test_no_zone2_for_short_wall(self, p, log):
-        """H=10' → no s-bars (Zone 2 only for H≥18')."""
+    def test_no_b_bars_for_short_wall(self, p, log):
+        """H=10: table lists no b-bars -> no CW1B."""
+        bars = rule_ct_rw_stem_vert(p, log)
+        assert "CW1B" not in [b.mark for b in bars]
+
+    def test_b_bars_present_for_tall_wall(self, log):
+        """H=20 Case 1: b=#7 listed -> CW1B present; c cut at h2=170"."""
+        p = _crw_params(design_h_ft=20.0, wall_length_ft=20.0)
         bars = rule_ct_rw_stem_vert(p, log)
         marks = [b.mark for b in bars]
-        assert "CW8" not in marks
+        assert "CW1B" in marks
+        cw1 = next(b for b in bars if b.mark == "CW1")
+        assert cw1.length_in == pytest.approx(170.0)   # h2 cutoff
 
-    def test_zone2_present_for_tall_wall(self, log):
-        """H=18' → s-bars (CW8) present."""
-        p = _crw_params(design_h_ft=18.0, wall_length_ft=20.0)
+    # -- Cases 2 and 3 now fully supported --
+
+    def test_case2_uses_b3_1b(self, log):
+        """Case 2 H=16 -> c=#8 @ 7" per verified B3-1B."""
+        p = _crw_params(design_h_ft=16.0, wall_length_ft=20.0, wall_case="case_2")
         bars = rule_ct_rw_stem_vert(p, log)
-        marks = [b.mark for b in bars]
-        assert "CW8" in marks
+        cw1 = next(b for b in bars if b.mark == "CW1")
+        assert cw1.size == "#8"
+        assert "@7\"" in cw1.notes
+
+    def test_case3_uses_b3_1c(self, log):
+        """Case 3 H=10 -> c=#5 @ 8" per verified B3-1C."""
+        p = _crw_params(design_h_ft=10.0, wall_length_ft=20.0, wall_case="case_3")
+        bars = rule_ct_rw_stem_vert(p, log)
+        cw1 = next(b for b in bars if b.mark == "CW1")
+        assert cw1.size == "#5"
+        assert "@8\"" in cw1.notes
+
+    def test_case2_has_heel_stirrups(self, log):
+        """Case 2 H=20 lists 3 heel stirrup rows -> CW6S present."""
+        p = _crw_params(design_h_ft=20.0, wall_length_ft=20.0, wall_case="case_2")
+        bars = rule_ct_rw_toe_heel(p, log)
+        assert "CW6S" in [b.mark for b in bars]
 
 
 # ===========================================================================
@@ -3531,6 +3238,7 @@ from vistadetail.engine.rules.l_headwall_rules import (
     rule_lhw_tw_bars,
     rule_lhw_ws_bars,
     rule_lhw_st_bars,
+    rule_lhw_corners,
 )
 from vistadetail.engine.templates.l_headwall import TEMPLATE as LHW_TEMPLATE
 
@@ -3788,6 +3496,57 @@ class TestLHeadwallSmoke:
         assert li.qty == 14
 
 
+class TestLHeadwallPipeCaseSpacing:
+    """Pipe-case wall vert counts are spacing-based (D89 plan), not the fixed
+    _D89A_COUNT_TABLE.
+
+    The table is D89A-only and does not scale with wall length, so for long /
+    D89B walls the pipe path under-counted ~2-4x (exposed by SM3273 DS31, a 31'
+    D89B wall: code gave 26 BF / 21 FF vs a plan @9"/@12" spacing of ~55/40).
+    The opening interruption is carried by the separate Note-4 addl verts, so
+    the main count is simply plan spacing in both pipe and no-pipe cases.
+    """
+
+    def test_vw_pipe_is_spacing(self, log):
+        """VW pipe qty = floor(L1/12)+1 = floor(240/12)+1 = 21 (L2=0)."""
+        p = _lhw_params(wall_width_ft="20.0", l2_ft="0.0", wall_height_ft="5.0",
+                        pipe_qty="1", pipe_dia_in='24"')
+        assert rule_lhw_vw_bars(p, log)[0].qty == 21
+
+    def test_cb_pipe_is_spacing(self, log):
+        """CB pipe qty = ceil(L1/c_spc)+1 = ceil(240/12)+1 = 21 (D89A H=5')."""
+        p = _lhw_params(wall_width_ft="20.0", l2_ft="0.0", wall_height_ft="5.0",
+                        pipe_qty="1", pipe_dia_in='24"')
+        assert rule_lhw_cb_bars(p, log)[0].qty == 21
+
+    def test_vw_pipe_matches_no_pipe(self, log):
+        """Pipe and no-pipe VW counts agree — both are spacing-driven now."""
+        common = dict(wall_width_ft="20.0", l2_ft="0.0", wall_height_ft="5.0")
+        q_pipe = rule_lhw_vw_bars(
+            _lhw_params(pipe_qty="1", pipe_dia_in='24"', **common), log)[0].qty
+        q_none = rule_lhw_vw_bars(_lhw_params(pipe_qty="0", **common), log)[0].qty
+        assert q_pipe == q_none
+
+    def test_cb_pipe_matches_no_pipe(self, log):
+        """Pipe and no-pipe CB counts agree — both are spacing-driven now."""
+        common = dict(wall_width_ft="20.0", l2_ft="0.0", wall_height_ft="5.0")
+        q_pipe = rule_lhw_cb_bars(
+            _lhw_params(pipe_qty="1", pipe_dia_in='24"', **common), log)[0].qty
+        q_none = rule_lhw_cb_bars(_lhw_params(pipe_qty="0", **common), log)[0].qty
+        assert q_pipe == q_none
+
+    def test_corner_tow_bar_is_5(self, log):
+        """CN2 (top-of-wall corner) is #5 — it turns the 3#5 AT TOW steel."""
+        bars = rule_lhw_corners(_lhw_params(l2_ft="6.0"), log)
+        cn2 = next(b for b in bars if b.mark == "CN2")
+        assert cn2.size == "#5"
+
+    def test_width_cap_allows_31ft(self):
+        """Template accepts a 31' front face (SM3273 DS31); old cap was 30'."""
+        p = _lhw_params(wall_width_ft="31.0")
+        assert p.wall_width_ft == pytest.approx(31.0)
+
+
 # ===========================================================================
 # Junction Structure — new Dane rules (2026-05)
 # ===========================================================================
@@ -3948,3 +3707,326 @@ class TestJuncRightAngleBars:
         bars = rule_junc_right_angle_bars(p, log)
         for b in bars:
             assert b.source_rule == "rule_junc_right_angle_bars"
+
+
+# ===========================================================================
+# Unified Wingwall template (Types A-E) — data tables + generation
+# ===========================================================================
+
+from vistadetail.engine import wingwall_tables as _wt
+from vistadetail.engine.templates.wingwall import TEMPLATE as WW_TEMPLATE
+from vistadetail.engine.calculator import generate_barlist as _gen
+
+
+def _ww(**overrides):
+    raw = WW_TEMPLATE.input_defaults()
+    raw.update(overrides)
+    return raw
+
+
+def _ww_bars(**overrides):
+    return _gen(WW_TEMPLATE, _ww(**overrides), ReasoningLogger(sheet=None), call_ai=False)
+
+
+class TestWingwallTablesIntegrity:
+    """Every B3-1 case row must align to the 17 tabulated Design H values."""
+
+    def test_all_rows_length_17(self):
+        for table in (_wt.B3_1A_CASE1, _wt.B3_1B_CASE2, _wt.B3_1C_CASE3):
+            for field, vals in table.items():
+                assert len(vals) == len(_wt.DESIGN_H_FT), f"{field} wrong length"
+
+    def test_design_h_count(self):
+        assert _wt.DESIGN_H_FT[0] == 4 and _wt.DESIGN_H_FT[-1] == 36
+        assert len(_wt.DESIGN_H_FT) == 17
+
+    def test_case1_has_no_stirrup_rows(self):
+        assert "toe_stirrups" not in _wt.B3_1A_CASE1
+        assert "toe_stirrups" in _wt.B3_1B_CASE2
+        assert "heel_stirrups" in _wt.B3_1C_CASE3
+
+
+class TestFtInParser:
+    def test_feet_inches(self):
+        assert _wt.ft_in("6'-9\"") == 81.0
+        assert _wt.ft_in("1'-1\"") == 13.0
+        assert _wt.ft_in("11.5\"") == 11.5
+        assert _wt.ft_in("8\"") == 8.0
+
+    def test_blank_and_dash(self):
+        assert _wt.ft_in(None) is None
+        assert _wt.ft_in("-") is None
+        assert _wt.ft_in("–") is None  # en-dash
+
+
+class TestSelectDesignH:
+    """'Design H may be exceeded by 6 inches before the next size.'"""
+
+    def test_exact(self):
+        assert _wt.select_design_h(10) == 10
+
+    def test_over_by_half_ft_stays(self):
+        assert _wt.select_design_h(6.5) == 6
+
+    def test_over_by_more_goes_next(self):
+        assert _wt.select_design_h(6.6) == 8
+
+    def test_above_table_clamps(self):
+        assert _wt.select_design_h(40) == 36
+
+
+class TestB3_1A_Case1_GoldValues:
+    """Verified against plan crop B3-1A."""
+
+    def test_h10(self):
+        r = _wt.lookup_case_row(1, 10)
+        assert r["c"] == "#6" and r["d"] == "#6" and r["S"] == 11
+        assert r["W"] == 88.0          # 7'-4"
+        assert r["zone1_S"] == "#5@18"
+
+    def test_h20_b_starts(self):
+        r = _wt.lookup_case_row(1, 20)
+        assert r["a"] is None and r["b"] == "#7" and r["c"] == "#8"
+
+    def test_h32_a_starts(self):
+        r = _wt.lookup_case_row(1, 32)
+        assert r["a"] == "#7" and r["b"] == "#9" and r["c"] == "#10" and r["d"] == "#10"
+
+
+class TestB3_1B_Case2_GoldValues:
+    def test_h16(self):
+        r = _wt.lookup_case_row(2, 16)
+        assert r["a"] is None and r["b"] == "#6" and r["c"] == "#8" and r["d"] == "#8"
+        assert r["S"] == 7 and r["toe_stirrups"] == 0 and r["heel_stirrups"] == 0
+
+    def test_h36(self):
+        r = _wt.lookup_case_row(2, 36)
+        assert r["a"] == "#5" and r["b"] == "#7" and r["c"] == "#11" and r["d"] == "#10"
+        assert r["toe_stirrups"] == 6 and r["heel_stirrups"] == 8
+
+
+class TestB3_1C_Case3_GoldValues:
+    def test_h10(self):
+        r = _wt.lookup_case_row(3, 10)
+        assert r["c"] == "#5" and r["d"] == "#6" and r["S"] == 8
+
+    def test_h36(self):
+        r = _wt.lookup_case_row(3, 36)
+        assert r["a"] == "#6" and r["b"] == "#9" and r["c"] == "#11" and r["d"] == "#11"
+        assert r["toe_stirrups"] == 6 and r["heel_stirrups"] == 5
+
+
+class TestD85TypeETable:
+    def test_h8(self):
+        e = _wt.lookup_type_e_row(8)
+        assert e["k_bar"] == "#5" and e["k_spacing_in"] == 8
+        assert e["L_bar"] == "#7" and e["L_num_each_wall"] == 3
+
+    def test_h3(self):
+        e = _wt.lookup_type_e_row(3)
+        assert e["k_bar"] == "#4" and e["k_spacing_in"] == 12
+        assert e["L_bar"] == "#5" and e["L_num_each_wall"] == 2
+
+
+class TestWingwallGeneration:
+    """End-to-end generation for each type produces a non-empty barlist."""
+
+    def test_abc_generate(self):
+        for t in ("A", "B", "C"):
+            bars = _ww_bars(wingwall_type=t, load_case="2",
+                            wall_height_ft="20", wall_length_ft="14")
+            assert len(bars) > 0
+
+    def test_abc_type_selects_b3_1_case(self):
+        """Per D84 the wingwall TYPE selects the B3-1 case (A->1, B->2, C->3),
+        so A/B/C draw from different B3-1 tables and differ in reinforcement."""
+        kw = dict(wall_height_ft="20", wall_length_ft="14")
+        sig = lambda bars: [(x.size, x.qty, x.length_in) for x in bars]
+        a = sig(_ww_bars(wingwall_type="A", **kw))
+        b = sig(_ww_bars(wingwall_type="B", **kw))
+        c = sig(_ww_bars(wingwall_type="C", **kw))
+        assert a != b and b != c
+
+    def test_abc_cbar_size_from_table(self):
+        """The back-face c-bar (Type-13) size comes from the B3-1 case table
+        (Type A -> Case 1 / B3-1A)."""
+        from vistadetail.engine.wingwall_tables import lookup_case_row
+        bars = _ww_bars(wingwall_type="A", wall_height_ft="20", wall_length_ft="14")
+        cbar = next(b for b in bars if b.bend_type == "13")
+        assert cbar.size == lookup_case_row(1, 20.0)["c"]
+
+    def test_de_no_spread_footing_mat(self):
+        """Types D/E are RCB-slab founded — no 'footing mat' bars."""
+        for t in ("D", "E"):
+            bars = _ww_bars(wingwall_type=t, wall_height_ft="8", wall_length_ft="10")
+            assert not any("footing mat" in b.notes.lower() for b in bars)
+
+    def test_abc_continuous_cbar_no_separate_dowel(self):
+        """A/B/C use ONE continuous Type-13 c-bar (the bend IS the footing
+        anchorage), not a separate footing dowel."""
+        bars = _ww_bars(wingwall_type="A", wall_height_ft="12", wall_length_ft="14")
+        assert not any("dowel" in (b.source_rule or "") for b in bars)
+        cbar = [b for b in bars if b.bend_type == "13"]
+        assert len(cbar) == 1   # exactly one continuous c-bar (no separate dowel row)
+
+    def test_abc_cbar_length_O_equals_h_f_7(self):
+        """Continuous c-bar overall length O = H + F + 7 (gold formula)."""
+        from vistadetail.engine.wingwall_tables import lookup_case_row
+        bars = _ww_bars(wingwall_type="A", wall_height_ft="8", wall_length_ft="20")
+        cbar = next(b for b in bars if b.bend_type == "13")
+        F = lookup_case_row(1, 8.0)["F"]   # inches
+        assert cbar.length_in == 8 * 12 + F + 7
+
+    def test_type_d_has_top6_and_hoops(self):
+        bars = _ww_bars(wingwall_type="D", wall_height_ft="8", wall_length_ft="10")
+        notes = " ".join(b.notes for b in bars)
+        assert "Tot 6" in notes and "hoops @9" in notes
+
+    def test_type_e_k_and_l_bars(self):
+        bars = _ww_bars(wingwall_type="E", wall_height_ft="8", wall_length_ft="10")
+        ks = [b for b in bars if "'k' bars" in b.notes]
+        ls = [b for b in bars if "'L' bars" in b.notes]
+        assert ks and ks[0].size == "#5"          # H=8 -> #5@8
+        assert ls and ls[0].size == "#7" and ls[0].qty == 3
+
+    def test_de_ignore_load_case(self):
+        """Types D/E must not crash regardless of load_case value."""
+        for t in ("D", "E"):
+            assert len(_ww_bars(wingwall_type=t, load_case="3",
+                                wall_height_ft="10", wall_length_ft="12")) > 0
+
+    def test_template_registered_rules_exist(self):
+        from vistadetail.engine.rules import RULE_REGISTRY
+        for name in WW_TEMPLATE.rules:
+            assert name in RULE_REGISTRY, f"{name} not registered"
+
+
+class TestWingwallTypeESteps:
+    """D85 Type E discrete-step model: risers <=18", tread = 1.5 x riser."""
+
+    def test_step_sizing(self):
+        from vistadetail.engine.rules.wingwall_rules import _e_steps
+        riser, tread = _e_steps(72.0)          # H=6' -> 4 steps
+        assert riser == 18.0 and tread == 27.0
+        riser, tread = _e_steps(60.0)          # H=5' -> 4 steps of 15"
+        assert riser == 15.0 and tread == 22.5
+
+    def test_envelope(self):
+        from vistadetail.engine.rules.wingwall_rules import _e_env_h, _e_env_x
+        # height at box face = full H; one tread out = one riser down
+        assert _e_env_h(0.0, 72.0) == 72.0
+        assert _e_env_h(30.0, 72.0) == 54.0      # within 2nd tread (27-54")
+        # bottom bar runs the full wall; top bar only the first tread
+        assert _e_env_x(0.0, 72.0, 120.0) == 120.0   # clamped to LOW
+        assert _e_env_x(70.0, 72.0, 120.0) == 27.0
+
+    def test_k_bars_step_down(self):
+        """k bars must come in multiple step-cut lengths, longest = LOW + lap."""
+        bars = _ww_bars(wingwall_type="E", wall_height_ft="6", wall_length_ft="10")
+        ks = [b for b in bars if "'k' bars" in b.notes and "cutoff" not in b.notes]
+        lengths = sorted({b.length_in for b in ks}, reverse=True)
+        assert len(lengths) >= 3                  # stepped, not one flat length
+        assert lengths[0] == 10 * 12 + 24         # bottom bar: LOW + 2'-0" box lap
+
+    def test_n_bars_match_rcb_a_bars_single_box(self):
+        """Single box: 'n' verticals = RCB a-bars (#6@5 for 8x6 cov10)."""
+        bars = _ww_bars(wingwall_type="E", wall_height_ft="6", wall_length_ft="10",
+                        box_span_ft="8", box_height_ft="6", max_earth_cover_ft="10")
+        ms = [b for b in bars if "'n' bars" in b.notes]
+        assert ms and all(b.size == "#6" for b in ms)
+        assert "@5\"" in ms[0].notes
+        # single box (default): NO extra #4 Tot 3; horizontals are 'b' and 'e'
+        assert not any("extra #4" in b.notes for b in bars)
+        assert any("'b' and 'e' bars" in b.notes for b in bars)
+
+    def test_m_bars_half_spacing_for_wide_span(self):
+        """Multiple box, span >= 10 -> 'm' bars at HALF a-bar spacing, plus the
+        extra #4 Tot 3 into the adjoining section (D85 Type E notes)."""
+        bars = _ww_bars(wingwall_type="E", wall_height_ft="6", wall_length_ft="10",
+                        box_config="Multiple", box_span_ft="10", box_height_ft="6",
+                        max_earth_cover_ft="10")
+        ms = [b for b in bars if "'m' bars" in b.notes]
+        assert ms and "half spacing" in ms[0].notes
+        assert any("extra #4" in b.notes and b.qty == 3 for b in bars)
+
+
+class TestD91BParity:
+    """Guard: the readable Caltrans reference in web.caltrans_tables.TABLE_D91B
+    must stay byte-for-byte consistent with the engine's generating table
+    (junction_structure_rules._D91B). The engine is the single source of truth
+    for generation; this table is the plan-faithful reference that feeds the
+    Streamlit auto-fill. If either is edited without the other, fail loudly here
+    rather than silently serving divergent junction values in the live app."""
+
+    def test_web_table_matches_engine(self):
+        from vistadetail.engine.rules.junction_structure_rules import _D91B
+        from web.caltrans_tables import TABLE_D91B
+
+        # Reshape the engine table into the (Hb, Span) -> {cover: {...}} form
+        # the web reference uses.
+        expected: dict[tuple, dict] = {}
+        for (hb, span, cover), d in _D91B.items():
+            expected.setdefault((hb, span), {})[cover] = {
+                "ts": d["ts"], "t": d["t"], "bs": d["bs"],
+                "a": (d["a_s"], float(d["a_sp"])),
+                "e": (d["e_s"], float(d["e_sp"])),
+                "b": (d["b_s"], float(d["b_sp"])),
+                "B_in": d["B"],
+            }
+
+        assert set(TABLE_D91B) == set(expected), (
+            "D91B (Hb, Span) keys diverge between web reference and engine: "
+            f"web-only={set(TABLE_D91B) - set(expected)}, "
+            f"engine-only={set(expected) - set(TABLE_D91B)}"
+        )
+        for key in expected:
+            assert TABLE_D91B[key] == expected[key], (
+                f"D91B values diverge at {key}: "
+                f"web={TABLE_D91B[key]} engine={expected[key]}"
+            )
+
+
+class TestMergeIdentical:
+    """Direct coverage for calculator._merge_identical.
+
+    The merge key includes bend_type and every displayed leg dimension, so two
+    bars only collapse when they are physically identical. These guard against a
+    future change silently under-merging (duplicate rows) or over-merging
+    (dropping a distinct bar's legs).
+    """
+
+    @staticmethod
+    def _bar(**kw):
+        from vistadetail.engine.schema import BarRow
+        base = dict(mark="X1", size="#5", qty=1, length_in=100.0, shape="C",
+                    bend_type="11")
+        base.update(kw)
+        return BarRow(**base)
+
+    def test_identical_bars_merge_and_sum_qty(self):
+        from vistadetail.engine.calculator import _merge_identical
+        a = self._bar(qty=3, leg_a_in=80.0, leg_b_in=12.0)
+        b = self._bar(qty=5, leg_a_in=80.0, leg_b_in=12.0)
+        out = _merge_identical([a, b])
+        assert len(out) == 1
+        assert out[0].qty == 8
+
+    def test_different_bend_type_stays_split(self):
+        from vistadetail.engine.calculator import _merge_identical
+        a = self._bar(bend_type="11", leg_a_in=80.0)
+        b = self._bar(bend_type="2", leg_a_in=80.0)
+        assert len(_merge_identical([a, b])) == 2
+
+    def test_different_legs_stay_split(self):
+        from vistadetail.engine.calculator import _merge_identical
+        # Same mark/size/length/shape/bend but different D leg — must NOT merge,
+        # else one bar's geometry would be silently dropped.
+        a = self._bar(leg_a_in=80.0, leg_d_in=71.0)
+        b = self._bar(leg_a_in=80.0, leg_d_in=65.0)
+        assert len(_merge_identical([a, b])) == 2
+
+    def test_none_leg_vs_set_leg_stays_split(self):
+        from vistadetail.engine.calculator import _merge_identical
+        a = self._bar(leg_a_in=80.0, leg_g_in=None)
+        b = self._bar(leg_a_in=80.0, leg_g_in=9.0)
+        assert len(_merge_identical([a, b])) == 2

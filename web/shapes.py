@@ -39,7 +39,7 @@ _PNG_ALIAS: dict[str, str] = {
 
 # Shapes that always use the clean SVG fallback — even if a PNG file exists.
 # The labeled reference PNGs (str.png, u.png, etc.) look bad at small size.
-_SVG_ONLY: set[str] = {"Str", "U", "L", "Hook", "Hoop", "Rect", "Rng", "Jbar"}
+_SVG_ONLY: set[str] = {"Str", "U", "L", "L13", "Hook", "Hoop", "Rect", "Rng", "Jbar"}
 
 
 def _load_png_uri(shape: str) -> str | None:
@@ -71,6 +71,7 @@ def _load_png_uri(shape: str) -> str | None:
 _SHAPE_BEND_DEFAULT: dict[str, str] = {
     "Str":    "",     # straight bar — no bend type (per Dane: leave blank)
     "L":      "8",    # Type 8   — L-bar, 90° hook one end
+    "L13":    "13",   # Type 13  — battered leg + radiused 90° hook (R=9")
     "Hook":   "8",    # Type 8   — same as L-bar
     "U":      "2",    # Type 2   — U-bar / stirrup
     "C":      "11",   # Type 11  — C-bar / hairpin
@@ -129,6 +130,19 @@ def _svg_fallback(shape: str) -> str:
         yt = H * 0.35
         segs.append(_ln(m, yt, W - m, yt))
         segs.append(_ln(m, yt, m, H - m))
+
+    elif shape == "L13":
+        # Type 13 — battered stem/dowel bar with a RADIUSED 90deg hook (R=9"),
+        # per the B3-1 / D84 wingwall detail. A long leaning leg, a filleted
+        # corner, and a perpendicular foot — NOT the sharp straight "L".
+        xt, yt = 34, m             # top of the long leg (leans right = battered)
+        xk, yk = 23, 37            # leg meets the fillet
+        xf     = 29                # fillet meets the foot
+        yb     = H - m             # foot runs along the bottom
+        xe     = W - m             # foot extends to the right
+        segs.append(_ln(xt, yt, xk, yk))                          # battered long leg
+        segs.append(f'<path d="M {xk},{yk} Q 20,{yb} {xf},{yb}"/>')  # radiused corner
+        segs.append(_ln(xf, yb, xe, yb))                          # horizontal foot
 
     elif shape == "U":
         xl, xr = m + 6, W - m - 6

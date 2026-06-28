@@ -8,7 +8,6 @@ from vistadetail.engine.templates.inlet_9in_wall import TEMPLATE as INLET_9IN_WA
 from vistadetail.engine.templates.spread_footing import TEMPLATE as SPREAD_FOOTING
 from vistadetail.engine.templates.headwall import TEMPLATE as HEADWALL
 from vistadetail.engine.templates.l_headwall import TEMPLATE as L_HEADWALL
-from vistadetail.engine.templates.wing_wall import TEMPLATE as WING_WALL
 from vistadetail.engine.templates.box_culvert import TEMPLATE as BOX_CULVERT
 from vistadetail.engine.templates.double_box_culvert import TEMPLATE as DOUBLE_BOX_CULVERT
 from vistadetail.engine.templates.retaining_wall import TEMPLATE as RETAINING_WALL
@@ -29,8 +28,7 @@ from vistadetail.engine.templates.g2_expanded_inlet_top import TEMPLATE as G2_EX
 from vistadetail.engine.templates.junction_structure import TEMPLATE as JUNCTION_STRUCTURE
 from vistadetail.engine.templates.sound_wall import TEMPLATE as SOUND_WALL
 from vistadetail.engine.templates.caltrans_ret_wall import TEMPLATE as CALTRANS_RET_WALL
-from vistadetail.engine.templates.d84_wingwall import TEMPLATE as D84_WINGWALL
-from vistadetail.engine.templates.d85_wingwall import TEMPLATE as D85_WINGWALL
+from vistadetail.engine.templates.wingwall import TEMPLATE as WINGWALL
 from vistadetail.engine.templates.g1_inlet import TEMPLATE as G1_INLET
 from vistadetail.engine.templates.g3_inlet import TEMPLATE as G3_INLET
 from vistadetail.engine.templates.g4_inlet import TEMPLATE as G4_INLET
@@ -51,7 +49,6 @@ TEMPLATE_REGISTRY: dict = {
     # ── Headwalls ─────────────────────────────────────────────────────────────
     HEADWALL.name:               HEADWALL,
     L_HEADWALL.name:             L_HEADWALL,
-    WING_WALL.name:              WING_WALL,
     # ── Junction & Pipe ───────────────────────────────────────────────────────
     JUNCTION_STRUCTURE.name:     JUNCTION_STRUCTURE,
     COLLAR.name:                 COLLAR,
@@ -62,9 +59,8 @@ TEMPLATE_REGISTRY: dict = {
     RETAINING_WALL.name:         RETAINING_WALL,
     CALTRANS_RET_WALL.name:      CALTRANS_RET_WALL,
     SOUND_WALL.name:             SOUND_WALL,
-    # ── Caltrans D84/D85 Wingwalls ────────────────────────────────────────
-    D84_WINGWALL.name:           D84_WINGWALL,
-    D85_WINGWALL.name:           D85_WINGWALL,
+    # ── Caltrans Wingwalls ────────────────────────────────────────────────
+    WINGWALL.name:               WINGWALL,
     # ── Slabs & Pads ──────────────────────────────────────────────────────────
     FLAT_SLAB.name:              FLAT_SLAB,
     DUAL_SLAB.name:              DUAL_SLAB,

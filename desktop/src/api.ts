@@ -231,18 +231,33 @@ export async function assistantChat(
   return (await res.json()).reply as string
 }
 
-// Returns a base64 PNG data URI for the structure plan diagram, or null if the
-// template has no diagram renderer.
+// One paged diagram view: a base64 PNG data URI plus its display name.
+export interface DiagramView {
+  name: string
+  image: string
+}
+
+// Returns the ordered gallery of diagram views for a template (live 2D detail,
+// then the 3D isometric). Empty array when the template has no renderer.
+// Falls back to the legacy image/iso fields for older sidecar builds.
 export async function fetchDiagram(
   template: string,
   inputs: FormState,
-): Promise<string | null> {
+): Promise<DiagramView[]> {
   const res = await fetch(`${BASE}/api/diagram`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ template, inputs, call_ai: false }),
   })
   if (!res.ok) throw new Error(await errorText(res))
-  const data = (await res.json()) as { image: string | null }
-  return data.image
+  const data = (await res.json()) as {
+    image?: string | null
+    iso?: string | null
+    views?: DiagramView[]
+  }
+  if (data.views && data.views.length) return data.views
+  const fallback: DiagramView[] = []
+  if (data.image) fallback.push({ name: '2D Detail', image: data.image })
+  if (data.iso) fallback.push({ name: 'Isometric View', image: data.iso })
+  return fallback
 }

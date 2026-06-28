@@ -1,58 +1,74 @@
-# Rebar Barlist Generator
+# CNSTRUCT
 
-Caltrans-standard rebar barlist generator for cast-in-place concrete structures.
+CNSTRUCT is a Caltrans-standard rebar barlist generator for cast-in-place concrete structures.
 
-## Two front-ends, one engine
+---
 
-This repo contains two separate front-ends that share a common rebar
-calculation engine:
+## Overview
 
-- **Web app (Streamlit)** — `app.py` at the repo root.
-  Deployed on Streamlit Community Cloud. This is the active product.
-- **Excel/xlwings tool** — `vistadetail/main.py` (CLI) drives the
-  `Rebar Barlist Generator.xlsm` workbook locally. Kept around for
-  spreadsheet workflows; not used by the web app.
+CNSTRUCT reads structure geometry - pipe diameter, wall height, span, cover, similar inputs, and produces a complete rebar barlist: bar mark, size, quantity, cut length, bend type, and leg dimensions. Output is fabrication ready and follows Caltrans standard plan conventions.
 
-Both front-ends import from `vistadetail/engine/`, which holds the
-templates, rules, schema, and calculator.
+The calculation engine implements the governing formulas from the Caltrans standard plan sheets (D80, D84, D85, D89A/B, D91A/B, D73A, D74/D75) as deterministic rules. No AI or probabilistic guessing is involved in the bar calculations — given the same inputs, the engine always produces the same barlist.
 
-## Layout
+---
 
+## Supported Structure Types
+
+| Structure | Standard Plan 2025 |
+|---|---|
+| Headwall | D89A / D89B |
+| Junction Structure | D91A / D91B |
+| Box Culvert | D80 |
+| Double Box Culvert | D81 |
+| G2 Expanded Inlet | D73A |
+| G-Type Inlets (G1–G6) | D74 / D75 |
+| L-Headwall | D89A / D89B|
+| Wing Wall | D84 / D85 |
+| Collar | — |
+| Concrete Header | — |
+| Pipe Encasement | — |
+| Retaining Wall | — |
+| Flat Slab / Dual Slab | — |
+| Spread Footing | — |
+| Equipment Pad | — |
+| Slab on Grade | — |
+| Sound Wall | — |
+| Seatwall | — |
+
+---
+
+## Repository Layout
+
+app.py                          Streamlit entry point (deployed)
+web/
+  assistant.py                  AI assistant integration
+  caltrans_tables.py            Caltrans lookup tables (D-sheet)
+  defaults.py                   Field visibility — inline vs. Advanced expander
+  diagram_gen.py                Live diagram rendering for the web UI
+  history.py                    SQLite run history
+vistadetail/engine/
+  calculator.py                 generate_barlist() — runs templates + rules
+  schema.py                     BarRow, InputField, Params, fmt_inches
+  hooks.py                      Bend deductions and hook extension tables
+  templates/                    One .py per structure type
+  rules/                        One .py per structure type
+    __init__.py                 RULE_REGISTRY — maps rule name → function
+vistadetail/tests/
+  test_engine.py                474 unit tests
+static/shapes/                  Bar shape PNG thumbnails
+requirements.txt
+runtime.txt                     Pinned Python version for Streamlit Cloud
+setup.sh / setup.bat            Local venv installer
 ```
-RebarGenerator/
-├── app.py                  Streamlit entry point (deployed)
-├── web/                    Web-app helpers (only used by app.py)
-│   ├── assistant.py          AI assistant integration
-│   ├── caltrans_tables.py    Caltrans D-sheet lookup tables
-│   ├── defaults.py           Default field values per template
-│   ├── diagram_gen.py        Live diagram rendering for the web UI
-│   └── history.py            Run history (SQLite)
-├── vistadetail/            Excel tool + shared engine
-│   ├── main.py / cli.py      Excel CLI entry points
-│   ├── excel_bridge.py       xlwings bridge to the workbook
-│   ├── workbook/             Workbook layout + diagram rendering for Excel
-│   └── engine/               Shared rebar engine
-│       ├── calculator.py
-│       ├── schema.py
-│       ├── rules/            Per-structure-type bar rules
-│       └── templates/        Template definitions (one per structure)
-├── static/shapes/          Bar shape thumbnails (PNG)
-├── requirements.txt        Web app + engine deps (Streamlit Cloud)
-├── runtime.txt             Pinned Python version for Streamlit Cloud
-├── setup.bat / setup.sh    Local Python venv installer
-└── .streamlit/             Streamlit config
-```
 
-## Run the web app locally
+---
 
-```bash
-python -m venv .venv
-source .venv/bin/activate     # or .venv\Scripts\activate on Windows
-pip install -r requirements.txt
-streamlit run app.py
-```
+## Authors
 
-## Deploy
+Vista Steel, OM
 
-The web app is hosted on Streamlit Community Cloud.
-After pushing to `main`, reboot the app from the Streamlit dashboard.
+---
+
+## License
+
+Proprietary. All rights reserved.

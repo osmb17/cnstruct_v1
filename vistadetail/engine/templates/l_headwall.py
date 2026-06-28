@@ -21,23 +21,25 @@ class LHeadwallTemplate(BaseTemplate):
 
         self.inputs = [
             InputField(
-                "loading_case", str, label="Loading Case",
+                "loading_case", str, label="Standard Plan (D89A / D89B)",
                 choices=["D89A", "D89B"],
                 default="D89A",
-                group="Design",
-                hint="D89A = higher loading (Case I); D89B = lighter loading (Cases II/III)",
+                group="Standard Plan",
+                hint="Pick the headwall standard plan: D89A = higher loading (Case I); "
+                     "D89B = lighter loading (Cases II/III). Drives all bar sizes/dims.",
             ),
             InputField(
                 "wall_width_ft", float, label="L1 — Front Face Width (ft)",
-                min=4.0, max=30.0, default=8.0,
+                min=4.0, max=40.0, default=8.0,
                 group="Geometry",
                 hint="L1: width of the main front face (pipe opening side)",
             ),
             InputField(
                 "l2_ft", float, label="L2 — Side Wing Width (ft)",
-                min=2.0, max=30.0, default=4.0,
+                min=0.0, max=40.0, default=0.0,
                 group="Geometry",
-                hint="L2: width of the perpendicular side wing (min 1.5H per D89 plan)",
+                hint="L2: width of the perpendicular side wing. 0 = straight "
+                     "headwall (no corner); >0 = L-in-plan (min 1.5H per D89).",
             ),
             InputField(
                 "wall_height_ft", float, label="Wall Height H (ft)",
@@ -70,6 +72,10 @@ class LHeadwallTemplate(BaseTemplate):
             "rule_lhw_tw_bars",        # TW1/TW2   top wall            (one row per face)
             "rule_lhw_ws_bars",        # WS        wall spreaders      (both faces)
             "rule_lhw_st_bars",        # ST        mat standees        (both faces)
+            "rule_lhw_addl_verts",     # AVB/AVF   addl verts BNDL     (pipe, Note 4)
+            "rule_lhw_addl_horiz",     # AHB       addl horiz BNDL T&B (pipe, Note 4)
+            "rule_lhw_diags",          # DG        diagonal corner bars(pipe, Reinf Mod)
+            "rule_lhw_corners",        # CN1/CN2   L-plan corner bars + saddle/orient warns
             "rule_validate_headwall",  # validation / warnings
         ]
 

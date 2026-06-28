@@ -4,7 +4,7 @@ import {
   saveRun, listHistory, loadHistory, deleteHistory, fetchMascot,
   fetchStandardTable,
 } from './api'
-import type { ExportFormat, HistoryEntry, StandardTable } from './api'
+import type { DiagramView, ExportFormat, HistoryEntry, StandardTable } from './api'
 import type { FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
 import { TEMPLATE_LAYOUTS } from './templateLayouts'
@@ -27,7 +27,10 @@ export default function App() {
   const [result, setResult] = useState<GenerateResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  const [diagram, setDiagram] = useState<string | null>(null)
+  // Diagram gallery: ordered views (2D detail, isometric, ...) paged one at a
+  // time with a flag on the right. viewIdx tracks the visible view.
+  const [views, setViews] = useState<DiagramView[]>([])
+  const [viewIdx, setViewIdx] = useState(0)
   const [exporting, setExporting] = useState<ExportFormat | null>(null)
   const [booting, setBooting] = useState(true)
 
@@ -39,6 +42,9 @@ export default function App() {
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([])
   const [saveMsg, setSaveMsg] = useState<string | null>(null)
   const pendingRestore = useRef<PendingRestore | null>(null)
+  // One-shot: skip the standard-table auto-open for the next template switch
+  // (set when reopening a saved job, so the picker doesn't pop over restored inputs).
+  const suppressAutoOpen = useRef(false)
   const [mascot, setMascot] = useState<string | null>(null)
 
   // Caltrans standard-plan picker
@@ -92,12 +98,23 @@ export default function App() {
   }, [selected])
 
   // Load the Caltrans standard-plan picker table for this template (if any).
+  // When a template has a table, auto-open the picker — the table IS the primary
+  // way to fill these templates. Closing it does not re-pop (this effect only
+  // re-runs on a template switch); the ▦ button reopens it on demand.
   useEffect(() => {
     setStdTable(null)
     setShowTable(false)
     setPickedSel(null)
     if (!selected) return
-    fetchStandardTable(selected).then(setStdTable).catch(() => setStdTable(null))
+    const target = selected
+    const suppress = suppressAutoOpen.current
+    suppressAutoOpen.current = false
+    fetchStandardTable(target)
+      .then((tbl) => {
+        setStdTable(tbl)
+        if (tbl && !suppress) setShowTable(true)
+      })
+      .catch(() => setStdTable(null))
   }, [selected])
 
   function onPickStandard(fills: Record<string, string>, selection: Record<string, number | string>) {
@@ -112,8 +129,8 @@ export default function App() {
     if (!selected || !schema) return
     const handle = setTimeout(() => {
       fetchDiagram(selected, values)
-        .then(setDiagram)
-        .catch(() => setDiagram(null))
+        .then((v) => { setViews(v); setViewIdx((i) => Math.min(i, Math.max(0, v.length - 1))) })
+        .catch(() => { setViews([]); setViewIdx(0) })
     }, 350)
     return () => clearTimeout(handle)
   }, [selected, schema, values])
@@ -201,7 +218,10 @@ export default function App() {
         setResult(res)
       } else {
         // Different template — let the schema effect apply the restore.
+        // Suppress the standard-table auto-open: we're restoring saved inputs,
+        // not starting a fresh pick.
         pendingRestore.current = { template: run.template, inputs: run.inputs, job: restoredJob }
+        suppressAutoOpen.current = true
         setSelected(run.template)
       }
     } catch (e) {
@@ -239,7 +259,7 @@ export default function App() {
       <div className="layout">
         {/* ── Left: inputs ─────────────────────────────────────── */}
         <aside className="panel inputs">
-          <label className="control-label">Structure Type</label>
+          <label className="control-label control-label-hero">Structure Type</label>
           <select
             className="template-select"
             value={selected}
@@ -285,13 +305,46 @@ export default function App() {
 
           {error && <div className="alert error">{error}</div>}
 
-          {(diagram || (pickedSel && stdTable)) && (
+          {(views.length > 0 || (pickedSel && stdTable)) && (
             <div className="diagram-row">
-              {diagram && (
-                <div className="diagram-wrap">
-                  <img className="diagram-img" src={diagram} alt={`${selected} diagram`} />
-                </div>
-              )}
+              {views.length > 0 && (() => {
+                const idx = Math.min(viewIdx, views.length - 1)
+                const view = views[idx]
+                const multi = views.length > 1
+                const go = (d: number) =>
+                  setViewIdx((idx + d + views.length) % views.length)
+                return (
+                  <div className="diagram-wrap">
+                    <div className="diagram-stage">
+                      <img className="diagram-img" src={view.image}
+                           alt={`${selected} ${view.name}`} />
+                      {multi && (
+                        <>
+                          <button className="diagram-flag diagram-flag-prev"
+                                  onClick={() => go(-1)} aria-label="Previous view"
+                                  title="Previous view">‹</button>
+                          <button className="diagram-flag diagram-flag-next"
+                                  onClick={() => go(1)} aria-label="Next view"
+                                  title={`Next view${views[(idx + 1) % views.length] ? ' — ' + views[(idx + 1) % views.length].name : ''}`}>›</button>
+                        </>
+                      )}
+                    </div>
+                    <div className="diagram-caption">
+                      <span className="diagram-view-name">{view.name}</span>
+                      {multi && (
+                        <span className="diagram-dots">
+                          {views.map((v, i) => (
+                            <button key={v.name}
+                                    className={'diagram-dot' + (i === idx ? ' is-active' : '')}
+                                    onClick={() => setViewIdx(i)}
+                                    aria-label={v.name} title={v.name} />
+                          ))}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )
+              })()}
               {pickedSel && stdTable && (
                 <StandardRefSlice table={stdTable} selection={pickedSel} />
               )}
@@ -354,14 +407,14 @@ export default function App() {
             </>
           )}
 
-          {!result && !error && !diagram && !booting && (
+          {!result && !error && views.length === 0 && !booting && (
             <div className="placeholder">
               <div className="placeholder-icon">▦</div>
               <p>Pick a structure, enter dimensions, and generate a barlist.</p>
             </div>
           )}
 
-          {!result && !error && diagram && (
+          {!result && !error && views.length > 0 && (
             <p className="diagram-hint">Adjust dimensions above, then generate the barlist.</p>
           )}
         </main>

@@ -60,8 +60,8 @@ def generate_barlist(
                 params_stub = template.parse_and_validate(params_raw)
                 store.log_run(template.name, template.version,
                               params_stub.to_dict(), gold_bars)
-            except Exception:
-                pass
+            except Exception as exc:
+                log.warn(f"CorrectionStore.log_run failed (gold override): {exc}")
         return gold_bars
 
     # ── 1. Validate ──────────────────────────────────────────────────────
@@ -115,8 +115,9 @@ def generate_barlist(
     if store is not None:
         try:
             store.log_run(template.name, template.version, params.to_dict(), all_bars)
-        except Exception:
-            pass   # never let logging errors break generation
+        except Exception as exc:
+            # Never let logging errors break generation, but surface them.
+            log.warn(f"CorrectionStore.log_run failed: {exc}")
 
     return all_bars
 
@@ -188,10 +189,6 @@ _REF_MAP: dict[str, str] = {
     "rule_hw_spreaders":        "Caltrans D89A — wall spreaders",
     "rule_hw_standees":         "Caltrans D89A — mat standees",
     "rule_validate_headwall":   "Caltrans D89A — height validation",
-    # ── Wing Wall ────────────────────────────────────────────────────────
-    "rule_wing_horiz":          "Wing wall — horizontal bars EF",
-    "rule_wing_vert":           "Wing wall — vertical bars EF",
-    "rule_wing_corner":         "Wing wall — corner bars",
     # ── Spread Footing ───────────────────────────────────────────────────
     "rule_bottom_transverse":   "Spread footing — transverse bottom bars",
     "rule_bottom_longitudinal": "Spread footing — longitudinal bottom bars",
@@ -222,25 +219,6 @@ _REF_MAP: dict[str, str] = {
     "rule_bc_validate":         "Caltrans D80 — box culvert validation",
     "rule_dbc_geometry":        "Caltrans D81 — double box geometry",
     "rule_dbc_validate":        "Caltrans D81 — double box validation",
-    # ── D84 Wingwall ─────────────────────────────────────────────────────
-    "rule_d84_geometry":        "Caltrans D84 — wingwall geometry",
-    "rule_d84_face_horiz":      "Caltrans D84 — face horizontal bars",
-    "rule_d84_lower_face":      "Caltrans D84 — lower face bars",
-    "rule_d84_parapet_face":    "Caltrans D84 — parapet face bars",
-    "rule_d84_longitudinals":   "Caltrans D84 — longitudinal bars",
-    "rule_d84_top_bars":        "Caltrans D84 — top bars",
-    "rule_d84_footing_mat":     "Caltrans D84 — footing mat",
-    "rule_d84_box_ties":        "Caltrans D84 — box ties",
-    "rule_d84_cutoff_wall":     "Caltrans D84 — cutoff wall bars",
-    "rule_d84_validate":        "Caltrans D84 — wingwall validation",
-    # ── D85 Wingwall ─────────────────────────────────────────────────────
-    "rule_d85_geometry":        "Caltrans D85 — wingwall geometry",
-    "rule_d85_hoops":           "Caltrans D85 — hoops",
-    "rule_d85_k_bars":          "Caltrans D85 — K-bars",
-    "rule_d85_l_bars":          "Caltrans D85 — L-bars",
-    "rule_d85_top_bars":        "Caltrans D85 — top bars",
-    "rule_d85_footing_mat":     "Caltrans D85 — footing mat",
-    "rule_d85_validate":        "Caltrans D85 — wingwall validation",
     # ── G-type Inlets (G1–G6, D74/D75) ──────────────────────────────────
     "rule_g1_geometry":         "Caltrans D74 — G1 inlet geometry",
     "rule_g1_bottom_mat":       "Caltrans D74 — G1 inlet bottom mat",
@@ -293,7 +271,6 @@ _REF_MAP: dict[str, str] = {
     "rule_validate_seatwall":         "Seatwall — validation",
     "rule_validate_sog":              "Slab on grade — validation",
     "rule_validate_sound_wall":       "Sound wall — validation",
-    "rule_validate_wing":             "Wing wall — validation",
     # ── Junction Structure (D91A/D91B) ────────────────────────────────────
     "rule_junc_a_bars":         "Caltrans D91 — junction A-bars (slab transverse)",
     "rule_junc_b_bars":         "Caltrans D91 — junction B-bars (wall vertical)",
@@ -394,6 +371,19 @@ _REF_MAP: dict[str, str] = {
     "rule_lhw_long_invert":         "Caltrans D89B — L headwall longitudinal footing bar",
     # ── Junction Structure ────────────────────────────────────────────────────
     "rule_validate_junction":         "Caltrans D91 — junction structure validation",
+    # ── Unified Wingwall (Types A-E) ──────────────────────────────────────────
+    "rule_ww_validate":          "Caltrans D84/D85 — wingwall validation",
+    "rule_ww_geometry":          "Caltrans D84/D85 — wingwall geometry",
+    "rule_ww_abc_footing_transverse": "Caltrans B3-1A/B/C — footing transverse mat (heel top/bot, toe)",
+    "rule_ww_abc_verticals":     "Caltrans B3-1A/B/C — stem verticals (front #5 + c-bar Type 13)",
+    "rule_ww_abc_footing_long":  "Caltrans B3-1A/B/C — footing longitudinal #5",
+    "rule_ww_abc_distribution":  "Caltrans B3-1A/B/C — wall horizontal distribution (Zone 1/2)",
+    "rule_ww_abc_standees":      "Caltrans B3-1A/B/C — footing standees (top-mat chairs)",
+    "rule_ww_abc_spreaders":     "Caltrans B3-1A/B/C — wall spreaders (U-bars)",
+    "rule_ww_abc_stirrups":      "Caltrans B3-1B/C — footing toe/heel shear stirrups",
+    "rule_ww_type_d":            "Caltrans D85 — Type D straight wingwall bars",
+    "rule_ww_type_e":            "Caltrans D85 — Type E stepped wingwall (k/L table)",
+    "rule_ww_de_common":         "Caltrans D85 — Type D/E hoops, footing mat, cutoff",
 }
 
 # Catch stale _REF_MAP keys at import time so they can't silently reappear.
@@ -446,12 +436,26 @@ def _apply_refs(bars: list[BarRow]) -> None:
 
 def _merge_identical(bars: list[BarRow]) -> list[BarRow]:
     """
-    Merge rows with the same (mark, size, length_in, shape) into one row,
-    summing quantities.  Preserves first-seen row order.
+    Merge rows that are truly identical into one row, summing quantities.
+    Preserves first-seen row order.
+
+    Two rows are merged only when their mark, size, length, shape, bend type AND
+    every displayed leg dimension (A, B, C, D, G, J, K, O) match. Including the
+    bend geometry in the key prevents two differently-bent bars that happen to
+    share mark/size/length/shape from being silently folded together (which would
+    drop one bar's legs).
     """
+    def _leg(v: float | None) -> float | None:
+        return round(v, 3) if v is not None else None
+
     seen: dict[tuple, BarRow] = {}
     for bar in bars:
-        key = (bar.mark, bar.size, round(bar.length_in, 3), bar.shape)
+        key = (
+            bar.mark, bar.size, round(bar.length_in, 3), bar.shape, bar.bend_type,
+            _leg(bar.leg_a_in), _leg(bar.leg_b_in), _leg(bar.leg_c_in),
+            _leg(bar.leg_d_in), _leg(bar.leg_g_in),
+            _leg(bar.leg_j_in), _leg(bar.leg_k_in), _leg(bar.leg_o_in),
+        )
         if key in seen:
             seen[key].qty += bar.qty
         else:

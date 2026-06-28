@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import math
 
+from vistadetail.engine.hooks import bend_reduce
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.schema import BarRow, Params, fmt_inches
 
@@ -44,15 +45,17 @@ def rule_encasement_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
     For simplicity, this template uses the net perimeter length (engineer to verify hook lap).
     """
     length_in  = p.encasement_length_ft * 12
-    hoop_len   = 2 * (p.encasement_width_in  - 2 * 2.0) \
-               + 2 * (p.encasement_height_in - 2 * 2.0)
+    # Closed rectangular hoop — inside leg dimensions (out-to-out minus cover).
+    hoop_w     = p.encasement_width_in  - 2 * 2.0       # A leg (horizontal)
+    hoop_h     = p.encasement_height_in - 2 * 2.0       # B leg (vertical)
+    deduct     = bend_reduce("shape_4", p.hoop_bar_size)  # 4-bend closed hoop
+    hoop_len   = 2 * hoop_w + 2 * hoop_h - deduct
     qty        = math.floor(length_in / 9.0)
 
     log.step(
-        f"Hoops (E1): 2×({p.encasement_width_in}-2×{2.0}) + "
-        f"2×({p.encasement_height_in}-2×{2.0}) = {hoop_len:.2f} in"
-        f" = {fmt_inches(hoop_len)}",
-        detail="2(W-2c) + 2(H-2c)",
+        f"Hoops (E1): 2×({hoop_w:.1f}) + 2×({hoop_h:.1f}) − "
+        f"{deduct}\"(4-bend) = {hoop_len:.2f} in = {fmt_inches(hoop_len)}",
+        detail="2A + 2B − bend_reduce(shape_4)",
         source="PipeEncasementRules",
     )
     log.step(
@@ -69,6 +72,9 @@ def rule_encasement_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
         qty=qty,
         length_in=hoop_len,
         shape="Rect",
+        bend_type="T1",            # closed rectangular hoop
+        leg_a_in=hoop_w,
+        leg_b_in=hoop_h,
         notes=f"@{int(9.0)}oc along pipe",
         source_rule="rule_encasement_hoops",
     )]

@@ -13,8 +13,13 @@ build/
 .env
 .streamlit/secrets.toml
 
-# SQLite databases
+# SQLite databases (and their journal / WAL sidecar files)
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
 
 # Excel files (not needed for web app)
 *.xlsm
@@ -33,6 +38,9 @@ out/
 .vscode/
 .idea/
 
+# Machine-local Claude Code settings (per-user permissions — not shared)
+.claude/settings.local.json
+
 # pytest
 .pytest_cache/
 .coverage
@@ -44,3 +52,13 @@ desktop/src-tauri/binaries/
 desktop/src-tauri/sidecar/
 desktop/src-tauri/target/
 desktop/src-tauri/gen/schemas/
+
+# Reference photos dropped into the shapes folder (not bar-shape thumbnails,
+# which are .png) — kept local, never committed.
+static/shapes/*.jpg
+static/shapes/*.jpeg
+static/shapes/*.webp
+
+# Affinity Designer source files for diagram base drawings — the overlaid .png
+# is committed; the editable .af source stays local.
+static/diagrams/*.af

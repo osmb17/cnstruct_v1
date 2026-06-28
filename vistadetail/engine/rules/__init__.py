@@ -63,12 +63,10 @@ from vistadetail.engine.rules.l_headwall_rules import (
     rule_lhw_tw_bars,
     rule_lhw_ws_bars,
     rule_lhw_st_bars,
-)
-from vistadetail.engine.rules.wing_wall_rules import (
-    rule_wing_horiz,
-    rule_wing_vert,
-    rule_wing_corner,
-    rule_validate_wing,
+    rule_lhw_addl_verts,
+    rule_lhw_addl_horiz,
+    rule_lhw_diags,
+    rule_lhw_corners,
 )
 from vistadetail.engine.rules.box_culvert_rules import (
     rule_bc_a_bars,
@@ -193,26 +191,19 @@ from vistadetail.engine.rules.caltrans_ret_wall_rules import (
     rule_ct_rw_e_bars,
     rule_validate_ct_rw,
 )
-from vistadetail.engine.rules.d84_wingwall_rules import (
-    rule_d84_validate,
-    rule_d84_geometry,
-    rule_d84_face_horiz,
-    rule_d84_parapet_face,
-    rule_d84_lower_face,
-    rule_d84_longitudinals,
-    rule_d84_top_bars,
-    rule_d84_footing_mat,
-    rule_d84_box_ties,
-    rule_d84_cutoff_wall,
-)
-from vistadetail.engine.rules.d85_wingwall_rules import (
-    rule_d85_validate,
-    rule_d85_geometry,
-    rule_d85_k_bars,
-    rule_d85_l_bars,
-    rule_d85_hoops,
-    rule_d85_top_bars,
-    rule_d85_footing_mat,
+from vistadetail.engine.rules.wingwall_rules import (
+    rule_ww_validate,
+    rule_ww_geometry,
+    rule_ww_abc_footing_transverse,
+    rule_ww_abc_verticals,
+    rule_ww_abc_footing_long,
+    rule_ww_abc_distribution,
+    rule_ww_abc_standees,
+    rule_ww_abc_spreaders,
+    rule_ww_abc_stirrups,
+    rule_ww_type_d,
+    rule_ww_type_e,
+    rule_ww_de_common,
 )
 from vistadetail.engine.rules.double_box_culvert_rules import (
     rule_dbc_validate,
@@ -298,11 +289,10 @@ RULE_REGISTRY: dict = {
     "rule_lhw_tw_bars":              rule_lhw_tw_bars,
     "rule_lhw_ws_bars":              rule_lhw_ws_bars,
     "rule_lhw_st_bars":              rule_lhw_st_bars,
-    # Wing Wall
-    "rule_wing_horiz":               rule_wing_horiz,
-    "rule_wing_vert":                rule_wing_vert,
-    "rule_wing_corner":              rule_wing_corner,
-    "rule_validate_wing":            rule_validate_wing,
+    "rule_lhw_addl_verts":           rule_lhw_addl_verts,
+    "rule_lhw_addl_horiz":           rule_lhw_addl_horiz,
+    "rule_lhw_diags":                rule_lhw_diags,
+    "rule_lhw_corners":              rule_lhw_corners,
     # Double Box Culvert (D81)
     "rule_dbc_validate":             rule_dbc_validate,
     "rule_dbc_geometry":             rule_dbc_geometry,
@@ -419,25 +409,20 @@ RULE_REGISTRY: dict = {
     "rule_ct_rw_shear_key":          rule_ct_rw_shear_key,
     "rule_ct_rw_e_bars":             rule_ct_rw_e_bars,
     "rule_validate_ct_rw":           rule_validate_ct_rw,
-    # D84 Wingwall (Types A/B/C)
-    "rule_d84_validate":             rule_d84_validate,
-    "rule_d84_geometry":             rule_d84_geometry,
-    "rule_d84_face_horiz":           rule_d84_face_horiz,
-    "rule_d84_parapet_face":         rule_d84_parapet_face,
-    "rule_d84_lower_face":           rule_d84_lower_face,
-    "rule_d84_longitudinals":        rule_d84_longitudinals,
-    "rule_d84_top_bars":             rule_d84_top_bars,
-    "rule_d84_footing_mat":          rule_d84_footing_mat,
-    "rule_d84_box_ties":             rule_d84_box_ties,
-    "rule_d84_cutoff_wall":          rule_d84_cutoff_wall,
-    # D85 Wingwall (Types D/E)
-    "rule_d85_validate":             rule_d85_validate,
-    "rule_d85_geometry":             rule_d85_geometry,
-    "rule_d85_k_bars":               rule_d85_k_bars,
-    "rule_d85_l_bars":               rule_d85_l_bars,
-    "rule_d85_hoops":                rule_d85_hoops,
-    "rule_d85_top_bars":             rule_d85_top_bars,
-    "rule_d85_footing_mat":          rule_d85_footing_mat,
+    # Unified Wingwall (Types A-E). A/B/C = stem + footing only (gold-derived);
+    # D/E = D85 slab-founded (unchanged).
+    "rule_ww_validate":              rule_ww_validate,
+    "rule_ww_geometry":              rule_ww_geometry,
+    "rule_ww_abc_footing_transverse": rule_ww_abc_footing_transverse,
+    "rule_ww_abc_verticals":         rule_ww_abc_verticals,
+    "rule_ww_abc_footing_long":      rule_ww_abc_footing_long,
+    "rule_ww_abc_distribution":      rule_ww_abc_distribution,
+    "rule_ww_abc_standees":          rule_ww_abc_standees,
+    "rule_ww_abc_spreaders":         rule_ww_abc_spreaders,
+    "rule_ww_abc_stirrups":          rule_ww_abc_stirrups,
+    "rule_ww_type_d":                rule_ww_type_d,
+    "rule_ww_type_e":                rule_ww_type_e,
+    "rule_ww_de_common":             rule_ww_de_common,
     # G1 Inlet (D72B)
     "rule_g1_validate":              rule_g1_validate,
     "rule_g1_geometry":              rule_g1_geometry,

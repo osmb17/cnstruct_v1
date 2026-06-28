@@ -149,6 +149,7 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
   ],
 
   'Straight Headwall': [
+    { name: 'Standard Plan (D89A / D89B)', items: ['loading_case'] },
     { name: 'Geometry', items: ['wall_width_ft'] },
     {
       name: 'Height',
@@ -172,7 +173,6 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
       ],
     },
     { name: 'Pipe', items: ['pipe_qty', 'pipe_dia_in'] },
-    { name: 'Design', items: ['loading_case'] },
   ],
 
   'Junction Structure': [
@@ -184,5 +184,27 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
     // Custom Structural Parameters intentionally omitted from the form — the
     // standard-table picker covers customization. The engine still supports
     // custom mode (use_custom_params defaults to "no"); it's just not exposed.
+  ],
+
+  'Wingwall': [
+    {
+      name: 'Wingwall Type',
+      items: ['wingwall_type'],
+    },
+    {
+      name: 'Design Load Case',
+      items: [fld('load_case', 'Design Load Case (1/2/3)')],
+      // Load case only governs the A/B/C stem (B3-1A/B/C); D/E ignore it.
+      visibleWhen: (v) => ['A', 'B', 'C'].includes(String(v.wingwall_type)),
+    },
+    { name: 'Geometry', items: ['wall_height_ft', 'wall_length_ft'] },
+    {
+      name: 'Adjacent Box (Type E)',
+      items: ['box_config', 'box_span_ft', 'box_height_ft', 'max_earth_cover_ft'],
+      // Only relevant when the wingwall sits against a box culvert (Type E);
+      // the n/m and e bars are pulled from the adjacent RCB's schedule.
+      visibleWhen: (v) => String(v.wingwall_type) === 'E',
+    },
+    { name: 'Quantity', items: ['num_structures'] },
   ],
 }

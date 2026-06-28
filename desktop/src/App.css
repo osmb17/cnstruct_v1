@@ -156,7 +156,23 @@
   background: #fff;
   color: var(--ink);
 }
-.template-select { font-weight: 600; }
+
+/* Structure-type picker — the primary choice, made prominent. */
+.control-label-hero {
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+.template-select {
+  font-weight: 700;
+  font-size: 1.1rem;
+  padding: 13px 14px;
+  border: 2px solid var(--accent);
+  border-radius: 9px;
+  background: var(--panel);
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+.template-select:hover { background: #fff; }
 
 .template-select:focus,
 .field-input:focus,
@@ -439,6 +455,73 @@ table.barlist .shape-img {
   height: auto;
   display: inline-block;
 }
+/* Gallery: one view at a time with a flag on each side to page through. */
+.diagram-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.diagram-flag {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  cursor: pointer;
+  opacity: 0.78;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+.diagram-flag:hover { opacity: 1; }
+.diagram-flag-prev {
+  left: -6px;
+  border-radius: 0 8px 8px 0;
+}
+.diagram-flag-next {
+  right: -6px;
+  border-radius: 8px 0 0 8px;
+  /* little pennant notch on the leading edge */
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 28% 50%);
+}
+.diagram-flag-prev {
+  clip-path: polygon(100% 0, 0 0, 0 100%, 100% 100%, 72% 50%);
+}
+.diagram-flag:active { transform: translateY(-50%) scale(0.94); }
+
+.diagram-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.diagram-view-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.diagram-dots { display: inline-flex; gap: 6px; }
+.diagram-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  background: transparent;
+  cursor: pointer;
+}
+.diagram-dot.is-active { background: var(--accent); }
 .diagram-hint {
   text-align: center;
   color: var(--muted);

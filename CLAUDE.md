@@ -9,7 +9,7 @@
 
 - **Live app**: Streamlit Community Cloud. After every push to `main`, reboot the app from the Streamlit dashboard.
 - **Rebar expert / reviewer**: Dane Rios (emails shared in conversation threads). His feedback takes priority over any formula assumptions.
-- **Test suite**: `python3 -m pytest vistadetail/tests/test_engine.py -x -q` — must stay at 462 passed before any commit.
+- **Test suite**: `python3 -m pytest vistadetail/tests/test_engine.py -x -q` — must stay at 471 passed before any commit.
 
 ---
 
@@ -32,7 +32,7 @@ vistadetail/engine/
   rules/                        One .py per structure type (calculation rules)
     __init__.py                 RULE_REGISTRY dict — maps rule name → function
 vistadetail/tests/
-  test_engine.py                392 unit tests — run before every push
+  test_engine.py                471 unit tests — run before every push
 static/shapes/                  Bar shape PNG thumbnails
 ```
 
@@ -181,7 +181,7 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 - No `Co-Authored-By` lines in commit messages
 - Never push without explicit user approval ("push")
 - Streamlit Cloud requires a **manual reboot** after every push (Streamlit dashboard)
-- Test suite must pass (243 tests) before any commit
+- Test suite must pass (471 tests) before any commit
 
 ---
 

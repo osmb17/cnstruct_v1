@@ -32,6 +32,11 @@ hiddenimports += collect_submodules("openpyxl")
 # Only the Streamlit-free web modules the sidecar actually uses. Listing them
 # explicitly (instead of collect_submodules("web")) keeps Streamlit out.
 hiddenimports += ["web.shapes", "web.diagram_gen", "web.pdf_gen", "web.exporters", "web.assistant"]
+# 3D isometric views — imported lazily via web.iso_dispatch inside the /api/diagram
+# route, so static analysis misses them. None of these import Streamlit.
+hiddenimports += ["web.iso_dispatch", "web.iso_common", "web.l_headwall_iso",
+                  "web.box_culvert_iso", "web.junction_iso", "web.inlet_iso",
+                  "web.wingwall_iso"]
 hiddenimports += ["api.serializers", "api.history", "api.assistant"]
 hiddenimports += collect_submodules("anthropic")
 hiddenimports += ["et_xmlfile"]

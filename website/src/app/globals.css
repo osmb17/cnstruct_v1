@@ -1,0 +1,197 @@
+@import "tailwindcss";
+
+/*
+  CNSTRUCT brand palette — an engineering grayscale matched to the structure
+  diagrams in the app (near-black outlines, gray concrete, white panels).
+  Kept intentionally monochrome: precise, technical, confident.
+*/
+@theme {
+  /*
+    Silver / steel + black — the brand's material palette (rebar is steel).
+    Light sections are brushed-steel greys with black text and white panels;
+    the nav, investor band, download card, and footer are dark graphite/black
+    anchors so the page reads steel → white panels → dark, not one slab of grey.
+  */
+  --color-ink: #141414;
+  --color-ink-soft: #1f1f1f;
+  --color-muted: #565a5e;
+  --color-faint: #5f6368; /* darkened to clear WCAG AA 4.5:1 on steel/white */
+  --color-line: #cfd3d7;
+  --color-line-soft: #dde0e3;
+  --color-line-strong: #b9bdc2;
+  --color-bg: #e8eaec; /* page + default light sections (light steel) */
+  --color-bg-alt: #dfe2e5; /* hero + alternating sections (deeper steel) */
+  --color-panel: #ffffff; /* cards / surfaces */
+
+  /* Dark end of the scale — nav, investor band, download card, footer. */
+  --color-black: #0e0f10;
+  --color-charcoal: #1b1d1f;
+  --color-graphite: #2a2d31;
+  --color-steel: #8a8f95; /* muted text on dark */
+
+  --font-sans: var(--font-geist-sans), system-ui, "Segoe UI", Roboto,
+    -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas,
+    monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Faint engineering grid — used as a section/hero backdrop. */
+.bg-grid {
+  background-image: linear-gradient(
+      to right,
+      rgba(17, 17, 17, 0.045) 1px,
+      transparent 1px
+    ),
+    linear-gradient(to bottom, rgba(17, 17, 17, 0.045) 1px, transparent 1px);
+  background-size: 34px 34px;
+}
+
+.bg-grid-fade {
+  -webkit-mask-image: radial-gradient(
+    ellipse 75% 55% at 50% 0%,
+    #000 35%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 75% 55% at 50% 0%,
+    #000 35%,
+    transparent 100%
+  );
+}
+
+/* Light-on-dark version of the engineering grid (for dark sections). */
+.bg-grid-dark {
+  background-image: linear-gradient(
+      to right,
+      rgba(255, 255, 255, 0.05) 1px,
+      transparent 1px
+    ),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 34px 34px;
+}
+
+/* Soft spotlight behind the hero headline on the charcoal background. */
+.hero-glow {
+  background: radial-gradient(
+    ellipse 60% 50% at 50% 30%,
+    rgba(255, 255, 255, 0.08),
+    transparent 70%
+  );
+}
+
+/* CSS-only reveal — no JS dependency. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rise {
+  animation: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Continuously scrolling logo/standards strip (Ferra-style marquee). */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee 32s linear infinite;
+  width: max-content;
+}
+
+.marquee-fade {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 12%,
+    #000 88%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 12%,
+    #000 88%,
+    transparent
+  );
+}
+
+/*
+  Scroll-driven reveal. Pure CSS via animation-timeline so there's no JS
+  dependency: browsers that don't support it simply show content normally.
+*/
+@keyframes reveal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: reveal-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 36%;
+    }
+  }
+}
+
+/* Pause the marquee on hover/focus (WCAG 2.2.2 — stop moving content). */
+.animate-marquee:hover,
+.animate-marquee:focus-within {
+  animation-play-state: paused;
+}
+
+/*
+  Visible keyboard focus indicator. A white + near-black double ring so it
+  reads against both the steel light sections and the dark graphite/black
+  sections (WCAG 2.4.7 focus visible, 1.4.11 non-text contrast).
+*/
+:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 0 4px #141414;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-marquee,
+  .animate-rise {
+    animation: none;
+  }
+}

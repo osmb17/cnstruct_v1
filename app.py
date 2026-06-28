@@ -851,7 +851,7 @@ _PREFERRED_ORDER = [
     "G1 Inlet", "G3 Inlet", "G4 Inlet", "G5 Inlet", "G6 Inlet",
     "Straight Headwall", "L Headwall",
     "Box Culvert", "Double Box Culvert", "Junction Structure",
-    "Wing Wall", "D84 Wingwall", "D85 Wingwall",
+    "Wingwall",
 ]
 # Only show templates that are actually registered — names in _PREFERRED_ORDER
 # that haven't been deployed yet are silently skipped rather than crashing.
@@ -1572,6 +1572,15 @@ with diag_col:
     diag = diagram_gen.get_diagram_live(template_name, params_raw)
     if diag:
         st.image(diag, use_container_width=True)
+    # 3D isometric view (schematic) — shown when the template has one
+    try:
+        from web import iso_dispatch
+        _iso = iso_dispatch.get_iso_live(template_name, params_raw)
+        if _iso:
+            st.image(_iso, use_container_width=True)
+            st.caption("3D isometric view (schematic — not to exact scale)")
+    except Exception:
+        pass
     if template.description:
         st.caption(template.description)
 

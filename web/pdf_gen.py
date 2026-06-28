@@ -75,110 +75,24 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     _SHAPES_DIR = _Path(__file__).parent.parent / "static" / "shapes"
 
     def _sketch(bar):
+        """Embed the SAME shape image the app barlist uses (the bar_shape_svg_uri
+        PNG, incl. per-rule PNG overrides), so the PDF matches the app exactly."""
         SW, SH = 1.52 * inch, 0.58 * inch
-        shape = (bar.shape or "Str").strip()
-
-        # ── S6 / T14: use hand-drawn PNGs from static/shapes/ ────────────────
-        if shape in ("S6", "T14"):
-            png_file = _SHAPES_DIR / ("s6.png" if shape == "S6" else "t14.png")
-            if png_file.exists():
-                return RLImage(str(png_file), width=SW, height=SH)
-
-        # ── All other shapes: ReportLab Drawing mirroring app SVG ────────────
-        SVG_W, SVG_H = 92.0, 54.0
-        lw = 2.2
-        m  = 9.0
-
-        def tx(x):  return x * (SW / SVG_W)
-        def ty(y):  return SH - y * (SH / SVG_H)
-
-        def _ln(d, x1, y1, x2, y2):
-            d.add(Line(tx(x1), ty(y1), tx(x2), ty(y2),
-                       strokeWidth=lw, strokeColor=_BLACK,
-                       strokeLineCap=1, strokeLineJoin=1))
-
-        def _arc_polyline(d, cx, cy, r, a0_deg, a1_deg, n=10):
-            pts = []
-            for i in range(n + 1):
-                a = _math.radians(a0_deg + i * (a1_deg - a0_deg) / n)
-                pts.append((tx(cx + r * _math.cos(a)),
-                            ty(cy + r * _math.sin(a))))
-            from reportlab.graphics.shapes import PolyLine as _PL
-            d.add(_PL([c for p in pts for c in p],
-                      strokeWidth=lw, strokeColor=_BLACK,
-                      strokeLineCap=1, strokeLineJoin=1))
-
-        d = Drawing(SW, SH)
-
-        if shape == "Str":
-            y = SVG_H * 0.44
-            _ln(d, m, y, SVG_W - m, y)
-
-        elif shape in ("L", "Hook"):
-            yt = SVG_H * 0.35
-            _ln(d, m, yt, SVG_W - m, yt)
-            _ln(d, m, yt, m, SVG_H - m)
-
-        elif shape == "U":
-            xl, xr = m + 6, SVG_W - m - 6
-            yt, yb = m + 4, SVG_H - m
-            _ln(d, xl, yt, xr, yt)
-            _ln(d, xl, yt, xl, yb)
-            _ln(d, xr, yt, xr, yb)
-
-        elif shape == "C":
-            R  = 16.0
-            xl = m + 3
-            xr = SVG_W - m - 4
-            yt = m + 2
-            yb = SVG_H - m - 3
-            _ln(d, xl, yt, xr - R, yt)
-            _arc_polyline(d, xr - R, yt + R, R, 270, 360)
-            _ln(d, xr, yt + R, xr, yb)
-
-        elif shape == "S":
-            xl  = m + 19;  xr  = SVG_W - m - 19
-            yt  = m + 5;   yk  = yt + 19
-            lx  = xl + 12; rx  = xr + 12
-            yb  = yk + 12
-            _ln(d, xl, yt, xr, yt)
-            _ln(d, xr, yt, xr, yk)
-            _ln(d, xr, yk, rx, yb)
-            _ln(d, xl, yt, xl, yk)
-            _ln(d, xl, yk, lx, yb)
-
-        elif shape == "Hoop":
-            xl    = m + 6
-            xr    = SVG_W * 0.60
-            yt    = m + 5
-            yb    = SVG_H - m - 5
-            x_ext = xr + 16
-            gap   = 7
-            _ln(d, xl, yt, x_ext, yt)
-            _ln(d, xl, yt, xl, yb)
-            _ln(d, xl, yb, xr, yb)
-            _ln(d, xr, yb, xr, yt + gap)
-            _ln(d, x_ext, yt, x_ext, yt + 12)
-
-        elif shape == "Rect":
-            xl, xr = m + 4, SVG_W - m - 4
-            yt, yb = m + 6, SVG_H - m - 6
-            _ln(d, xl, yt, xr, yt)
-            _ln(d, xr, yt, xr, yb)
-            _ln(d, xr, yb, xl, yb)
-            _ln(d, xl, yb, xl, yt)
-
-        elif shape == "Rng":
-            cx = SVG_W / 2;  cy = SVG_H / 2
-            r  = min(SVG_W, SVG_H) / 2 - m
-            d.add(Circle(tx(cx), ty(cy), r * (SW / SVG_W),
-                         strokeWidth=lw, strokeColor=_BLACK, fillColor=_WHITE))
-
-        else:
-            y = SVG_H * 0.44
-            _ln(d, m, y, SVG_W - m, y)
-
-        return d
+        from api.serializers import bar_shape_svg_uri  # lazy: avoids import cycle
+        uri = bar_shape_svg_uri(bar.shape or "Str", bar.notes or "",
+                                getattr(bar, "source_rule", "") or "")
+        if uri.startswith("data:image/png;base64,"):
+            import base64 as _b64
+            from reportlab.lib.utils import ImageReader as _IR
+            try:
+                raw = _b64.b64decode(uri.split("base64,", 1)[1])
+                iw, ih = _IR(io.BytesIO(raw)).getSize()
+                max_w, max_h = SW - 6, SH - 4
+                scale = min(max_w / iw, max_h / ih) if (iw and ih) else 1.0
+                return RLImage(io.BytesIO(raw), width=iw * scale, height=ih * scale)
+            except Exception:
+                pass
+        return Paragraph(bar.shape or "", _S["Normal"])
 
     # ── Paragraph styles ─────────────────────────────────────────────────────
     _S = getSampleStyleSheet()
@@ -490,12 +404,14 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     ROW_H = 0.65 * inch   # generous row height — shapes breathe, data is scannable
     HDR_H = 0.36 * inch
 
+    # Column order matches the on-screen barlist exactly:
+    #  Mark  Size  Qty  Length  Shape  Bend#  A  B  C  D  G  J  K  O  Notes
     col_w = [
         0.44*inch,   # Mark
-        0.36*inch,   # Qty
         0.40*inch,   # Size
-        1.52*inch,   # Shape
+        0.36*inch,   # Qty
         0.60*inch,   # Length
+        1.52*inch,   # Shape
         0.46*inch,   # BND#
         0.40*inch,   # A
         0.40*inch,   # B
@@ -507,14 +423,14 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         0.40*inch,   # O
         3.22*inch,   # Notes
     ]
-    # Total: 0.44+0.36+0.40+1.52+0.60+0.46 + 0.40×8 + 3.22 = 10.20 → fits 11.0"
+    # Total: 0.44+0.40+0.36+0.60+1.52+0.46 + 0.40×8 + 3.22 = 10.20 → fits 11.0"
 
     bar_hdr = [
         Paragraph("MARK",   hdr_c),
-        Paragraph("QTY",    hdr_c),
         Paragraph("SIZE",   hdr_c),
-        Paragraph("SHAPE",  hdr_c),
+        Paragraph("QTY",    hdr_c),
         Paragraph("LENGTH", hdr_c),
+        Paragraph("SHAPE",  hdr_c),
         Paragraph("BND#",   hdr_c),
         Paragraph("A",      hdr_c),
         Paragraph("B",      hdr_c),
@@ -532,10 +448,10 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     for bar in bars:
         bar_rows.append([
             Paragraph(bar.mark or "",                   cell_b),
-            Paragraph(str(bar.qty),                     cell_b),
             Paragraph(bar.size,                         cell_b),
-            _sketch(bar),
+            Paragraph(str(bar.qty),                     cell_b),
             Paragraph(bar.length_ft_in,                 cell_c),
+            _sketch(bar),
             Paragraph(bar.bend_type or "",              cell_c),
             Paragraph(_fdim(bar.leg_a_in),              cell_c),
             Paragraph(_fdim(bar.leg_b_in),              cell_c),
@@ -570,8 +486,8 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         # Notes column (index 14): extra left padding, left-aligned
         ("LEFTPADDING",   (14,1),(14,-1), 8),
         # Accent vertical dividers — group: identity | shape+length | dims | notes
-        ("LINEAFTER",     (2,  0), (2,  -1), 1.0, _RULE),   # after Size
-        ("LINEAFTER",     (4,  0), (4,  -1), 0.7, _RULE),   # after Length
+        ("LINEAFTER",     (2,  0), (2,  -1), 1.0, _RULE),   # after Qty (identity group)
+        ("LINEAFTER",     (4,  0), (4,  -1), 0.7, _RULE),   # after Shape
         ("LINEAFTER",     (5,  0), (5,  -1), 1.0, _RULE),   # after BND#
         ("LINEAFTER",     (13, 0), (13, -1), 1.2, _DARK),   # after O → Notes
         # Outer box

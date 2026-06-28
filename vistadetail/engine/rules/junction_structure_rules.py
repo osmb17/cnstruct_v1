@@ -97,6 +97,13 @@ def _get_struct_params(p: Params, log: ReasoningLogger) -> dict:
         The returned dict has an extra key '_custom': True so rules can
         apply the correct formula variants (e.g. E-bar length, B-bar body).
     """
+    # Memoize per generation: every rule (a/e/b/add-bars + validate) calls this,
+    # so without caching the table lookup — and its log message — would repeat
+    # once per rule. Cache on the Params object so it resolves (and logs) once.
+    cached = getattr(p, "_junc_struct_cache", None)
+    if cached is not None:
+        return cached
+
     use_custom = str(getattr(p, "use_custom_params", "no")).lower() == "yes"
     if use_custom:
         row = {
@@ -118,9 +125,12 @@ def _get_struct_params(p: Params, log: ReasoningLogger) -> dict:
             f"b={row['b_s']}@{row['b_sp']}\"  B={row['B']}\"",
             source="JunctionRules",
         )
-        return row
-    cover = getattr(p, "max_earth_cover_ft", 10)
-    return _junc_lookup(p.hb_ft, p.span_ft, cover, log)
+    else:
+        cover = getattr(p, "max_earth_cover_ft", 10)
+        row = _junc_lookup(p.hb_ft, p.span_ft, cover, log)
+
+    setattr(p, "_junc_struct_cache", row)
+    return row
 
 
 # ---------------------------------------------------------------------------
@@ -154,13 +164,21 @@ def _junc_lookup(hb_ft: float, span_ft: float, cover_ft,
 
     fallback_key = (nearest_hb, nearest_sp, cover_key)
     if fallback_key in _D91B:
-        log.warn(
-            f"D91B: no exact entry for Hb={hb_ft}' Span={span_ft}' Cover={cover_key}' — "
-            f"using nearest Hb={nearest_hb}' Span={nearest_sp}'. "
-            "Verify with D91B standard plan for non-standard geometry.",
+        row = _D91B[fallback_key]
+        # Not a tabulated (Hb, Span) combination — bring in the numbers from the
+        # nearest standard D91B column, exactly as a detailer reads them off the
+        # plan. Informational (not a warning): the thicknesses/bar sizes used are
+        # that column's published values.
+        log.ok(
+            f"Hb={hb_ft}' Span={span_ft}' Cover={cover_key}' is not a tabulated D91B "
+            f"combination — using the nearest standard column "
+            f"(Hb={nearest_hb}' Span={nearest_sp}' Cover={cover_key}'): "
+            f"ts={row['ts']}\" t={row['t']}\" bs={row['bs']}\", "
+            f"a={row['a_s']}@{row['a_sp']}\", e={row['e_s']}@{row['e_sp']}\", "
+            f"b={row['b_s']}@{row['b_sp']}\", B={row['B']}\".",
             source="JunctionRules",
         )
-        return _D91B[fallback_key]
+        return row
 
     raise ValueError(
         f"D91B lookup failed for Hb={hb_ft} Span={span_ft} Cover={cover_key} "

@@ -30,8 +30,11 @@ lsof -ti tcp:8000 2>/dev/null | xargs kill 2>/dev/null || true
 lsof -ti tcp:5180 2>/dev/null | xargs kill 2>/dev/null || true
 
 # --- start the API sidecar in the background ---------------------------------
-echo "Starting API sidecar on http://127.0.0.1:8000 ..."
-( cd "$REPO_ROOT" && "$PY" -m uvicorn api.main:app --host 127.0.0.1 --port 8000 ) &
+# --reload: auto-restart the engine on any edit under api/, vistadetail/, web/
+# so dev ALWAYS serves the code you're working on (never a stale process).
+echo "Starting API sidecar on http://127.0.0.1:8000 (auto-reload on) ..."
+( cd "$REPO_ROOT" && "$PY" -m uvicorn api.main:app --host 127.0.0.1 --port 8000 \
+    --reload --reload-dir api --reload-dir vistadetail --reload-dir web ) &
 SIDECAR_PID=$!
 
 # When this script exits (Ctrl-C), also kill the sidecar.

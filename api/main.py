@@ -2,7 +2,7 @@
 CNSTRUCT API sidecar.
 
 A thin FastAPI layer over the existing rebar engine.  It imports the engine
-(it does NOT modify it), so the 462-test suite stays authoritative.  This is
+(it does NOT modify it), so the engine test suite stays authoritative.  This is
 the shared backend for the future desktop app (runs as a local sidecar) and
 any web frontend (runs on the server).
 
@@ -56,7 +56,7 @@ _PREFERRED_ORDER = [
     "G1 Inlet", "G3 Inlet", "G4 Inlet", "G5 Inlet", "G6 Inlet",
     "Straight Headwall", "L Headwall",
     "Box Culvert", "Double Box Culvert", "Junction Structure",
-    "Wing Wall", "D84 Wingwall", "D85 Wingwall",
+    "Wingwall",
 ]
 
 
@@ -72,14 +72,36 @@ app = FastAPI(
     description="Rebar barlist engine — shared backend for desktop and web.",
 )
 
-# Permissive CORS for local development. Tighten allow_origins before any
-# public web deploy (e.g. ["https://app.yourdomain.com"]).
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# CORS policy for the local sidecar.
+#
+# The sidecar binds to 127.0.0.1 only, but loopback is still reachable from any
+# web page open in the user's browser. A wildcard origin would let any site the
+# user visits drive this API (read job history, spend Anthropic credits, etc.).
+# So we only allow the Tauri app webview (tauri://localhost, http://tauri.localhost)
+# and localhost/127.0.0.1 dev origins. A public site like https://evil.example
+# does not match and is blocked.
+#
+# Override with CNSTRUCT_CORS_ORIGINS (comma-separated exact origins) for a
+# server/web deploy, e.g. CNSTRUCT_CORS_ORIGINS="https://app.yourdomain.com".
+import os as _os
+
+_explicit_origins = [
+    o.strip() for o in _os.environ.get("CNSTRUCT_CORS_ORIGINS", "").split(",") if o.strip()
+]
+if _explicit_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_explicit_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+else:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origin_regex=r"^(tauri://localhost|https?://(localhost|127\.0\.0\.1|tauri\.localhost)(:\d+)?)$",
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 
 # ── Request models ───────────────────────────────────────────────────────────
@@ -245,23 +267,48 @@ def generate(req: GenerateRequest) -> dict[str, Any]:
     }
 
 
+def _render_iso(template_name: str, params_raw: dict[str, Any]) -> bytes | None:
+    """3D isometric PNG for the template + inputs, or None (no iso / render fail)."""
+    try:
+        from web import iso_dispatch
+        return iso_dispatch.get_iso_live(template_name, params_raw)
+    except Exception:
+        return None
+
+
 @app.post("/api/diagram")
 def diagram(req: GenerateRequest) -> dict[str, Any]:
-    """Render the structure plan diagram for a template + inputs.
+    """Render the structure plan diagram (+ 3D isometric) for a template + inputs.
 
-    Returns a base64 PNG data URI (or image: null if the template has no
-    diagram). Reuses web/diagram_gen.py — the same renderer Streamlit uses.
+    Returns base64 PNG data URIs: ``image`` is the 2D plan diagram, ``iso`` is the
+    3D isometric view (either may be null if the template has no such renderer).
+    Reuses web/diagram_gen.py and web/iso_dispatch.py.
     """
     template = _resolve_template(req.template)
     params_raw = _add_diagram_annotations(_build_params(template, req.inputs))
 
     with _DIAGRAM_LOCK:
         png = diagram_gen.get_diagram_live(template.name, params_raw)
+        iso_png = _render_iso(template.name, params_raw)
 
-    if not png:
-        return {"template": template.name, "image": None}
-    uri = "data:image/png;base64," + base64.b64encode(png).decode()
-    return {"template": template.name, "image": uri}
+    def _uri(b: bytes | None) -> str | None:
+        return ("data:image/png;base64," + base64.b64encode(b).decode()) if b else None
+
+    # Ordered gallery the desktop app pages through: live 2D detail, then the
+    # live isometric. image/iso are kept for back-compat.
+    label_2d = diagram_gen.GALLERY_2D_LABEL.get(template.name, "2D Detail")
+    views = []
+    if png:
+        views.append({"name": label_2d, "image": _uri(png)})
+    if iso_png:
+        views.append({"name": "Isometric View", "image": _uri(iso_png)})
+
+    return {
+        "template": template.name,
+        "image": _uri(png),
+        "iso": _uri(iso_png),
+        "views": views,
+    }
 
 
 @app.post("/api/export/csv")

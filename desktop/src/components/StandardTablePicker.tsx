@@ -33,11 +33,35 @@ export default function StandardTablePicker({ table, onPick, onClose }: Props) {
   const [sel, setSel] = useState<Record<string, { prefix: string; value: AxisVal } | null>>(
     Object.fromEntries(axes.map((a) => [a.key, null])),
   )
+  // Axis key of the most recently clicked header cell — anchors the fallback
+  // highlight when the picked combination isn't an exact standard column.
+  const [lastKey, setLastKey] = useState<string | null>(null)
 
   const ready = axes.every((a) => sel[a.key] != null)
   const matchCol = ready
     ? cols.find((c) => axes.every((a) => axval(c, a.key) === sel[a.key]!.value))
     : undefined
+
+  // Custom combination (no exact standard row): still "drill down" a column so
+  // the user sees applicable dimensions. Anchor on the latest-clicked axis and
+  // pick the column that matches it, breaking ties by most other axes matched.
+  const fallbackCol = ready && !matchCol
+    ? (() => {
+        const anchor = lastKey ?? axes[axes.length - 1].key
+        const cands = cols.filter((c) => axval(c, anchor) === sel[anchor]!.value)
+        if (!cands.length) return undefined
+        let best = cands[0]
+        let bestScore = -1
+        for (const c of cands) {
+          const score = axes.reduce(
+            (n, a) => n + (axval(c, a.key) === sel[a.key]!.value ? 1 : 0), 0)
+          if (score > bestScore) { bestScore = score; best = c }
+        }
+        return best
+      })()
+    : undefined
+
+  const highlightCol = matchCol ?? fallbackCol
 
   function commit() {
     if (!ready) return
@@ -71,7 +95,10 @@ export default function StandardTablePicker({ table, onPick, onClose }: Props) {
                   {levelGroups(cols, axes, i).map((g) => (
                     <th key={`${a.key}-${g.start}`} colSpan={g.count}
                       className={`pick-cell ${sel[a.key]?.prefix === g.prefix ? 'sel' : ''}`}
-                      onClick={() => setSel((s) => ({ ...s, [a.key]: { prefix: g.prefix, value: g.value } }))}>
+                      onClick={() => {
+                        setSel((s) => ({ ...s, [a.key]: { prefix: g.prefix, value: g.value } }))
+                        setLastKey(a.key)
+                      }}>
                       {formatAxisValue(g.value, a.fmt)}
                     </th>
                   ))}
@@ -81,7 +108,7 @@ export default function StandardTablePicker({ table, onPick, onClose }: Props) {
                 <tr key={r.key}>
                   <th className="pick-rowlabel">{r.label}</th>
                   {cols.map((c, i) => (
-                    <td key={i} className={`pick-val ${matchCol && c === matchCol ? 'match' : ''}`}>
+                    <td key={i} className={`pick-val ${highlightCol && c === highlightCol ? 'match' : ''}`}>
                       {c.values[r.key] ?? ''}
                     </td>
                   ))}
@@ -99,7 +126,7 @@ export default function StandardTablePicker({ table, onPick, onClose }: Props) {
                 {a !== axes[axes.length - 1] ? ' · ' : ''}
               </span>
             ))}
-            {ready && !matchCol && <span className="table-pick-custom"> (custom — no exact standard row)</span>}
+            {ready && !matchCol && <span className="table-pick-custom"> (custom — no exact row; highlighting closest column)</span>}
           </div>
           <button className="btn-usedims" disabled={!ready} onClick={commit}>
             Use these dimensions
