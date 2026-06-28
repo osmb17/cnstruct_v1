@@ -39,7 +39,7 @@ _PNG_ALIAS: dict[str, str] = {
 
 # Shapes that always use the clean SVG fallback — even if a PNG file exists.
 # The labeled reference PNGs (str.png, u.png, etc.) look bad at small size.
-_SVG_ONLY: set[str] = {"Str", "U", "L", "L13", "Hook", "Hoop", "Rect", "Rng", "Jbar"}
+_SVG_ONLY: set[str] = {"Str", "U", "L", "L13", "Standee", "Hook", "Hoop", "Rect", "Rng", "Jbar"}
 
 
 def _load_png_uri(shape: str) -> str | None:
@@ -215,6 +215,17 @@ def _svg_fallback(shape: str) -> str:
         segs.append(_ln(55, 23, 55, 29))   # notch tongue, right side
         segs.append(_ln(55, 29, 44, 29))   # notch tongue, bottom
         segs.append(_ln(44, 29, 44, 10))   # step riser
+
+    elif shape == "Standee":
+        # Bar standee / chair: narrow flat top, two legs splaying straight
+        # down-and-out to a wider base (Caltrans footing standee profile).
+        xt_l, xt_r = W * 0.33, W * 0.67     # narrow top span
+        yt = m + 4                          # top near the top edge
+        xb_l, xb_r = m + 3, W - m - 3       # wide base
+        yb = H - m - 3                      # legs reach near the bottom
+        segs.append(_ln(xt_l, yt, xt_r, yt))   # flat top
+        segs.append(_ln(xt_l, yt, xb_l, yb))   # left splayed leg
+        segs.append(_ln(xt_r, yt, xb_r, yb))   # right splayed leg
 
     else:
         # Unknown — render as straight bar
