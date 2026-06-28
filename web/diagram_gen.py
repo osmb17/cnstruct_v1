@@ -695,29 +695,25 @@ def _draw_hw_section(ax, tx, ty, s, *, T, W, C, B, F, H, H1,
     # Footing
     _rect(ax, tx, ty - F*s, W*s, F*s, fc=_FOOTING, ec=_OUTLINE, lw=1.0)
 
-    # Earth hatching (heel side) — runs full H1 height
+    # Earth hatching (heel side) — runs the full wall height
     earth_x = wx + T*s
     for i in range(9):
-        ye = ty - F*s * 0.4 + i * (H1*s + F*s * 0.4) / 8
+        ye = ty - F*s * 0.4 + i * (H*s + F*s * 0.4) / 8
         ax.plot([earth_x + 0.04, earth_x + 0.22], [ye, ye - 0.15],
                 color=_SOIL, lw=0.8, alpha=0.7, zorder=1)
 
-    # Wall stem drawn to full H1 height
-    _rect(ax, wx, ty, T*s, H1*s)
-
-    # Dashed line at design H in section
-    ax.plot([wx, wx + T*s], [ty + H*s, ty + H*s],
-            color=_OUTLINE, lw=0.9, ls="--", zorder=5)
+    # Wall stem (footing top to top of wall, height H)
+    _rect(ax, wx, ty, T*s, H*s)
 
     # Bar dots both faces
     for i in range(n_lw + 1):
         yy = ty + i * s
-        if yy >= ty + H1*s: break
+        if yy >= ty + H*s: break
         ax.plot(wx + cov*s,       yy, "o", color=_REBAR, ms=4, zorder=5)
         ax.plot(wx + T*s - cov*s, yy, "o", color=_REBAR, ms=4, zorder=5)
 
     # TW bars at top — 1 on front face, bundled pair on back face
-    _tw_y = ty + H1*s - cov*s
+    _tw_y = ty + H*s - cov*s
     _bk_x = wx + T*s - cov*s
     _br   = max(0.09, T*s * 0.32)
     ax.plot(wx + cov*s, _tw_y, "o", color=_REBAR, ms=4, zorder=7)
@@ -737,32 +733,33 @@ def _draw_hw_section(ax, tx, ty, s, *, T, W, C, B, F, H, H1,
     cb_leg  = 14.0 / 12.0 * s
     cb_lx   = wx - cb_leg
     cb_rx   = wx + T*s + cb_leg
-    cb_top  = ty + H1*s + 0.12
+    cb_top  = ty + H*s + 0.12
     cb_base = ty + cov*s
     ax.plot([cb_lx, cb_lx], [cb_top, cb_base], color=_REBAR, lw=1.5, zorder=4)
     ax.plot([cb_lx, cb_rx], [cb_base, cb_base], color=_REBAR, lw=1.5, zorder=4)
     ax.plot([cb_rx, cb_rx], [cb_base, cb_top], color=_REBAR, lw=1.5, zorder=4)
-    ax.text(cb_lx - 0.08, ty + H1*s * 0.75, f'"{c_sz}" C-BAR',
+    ax.text(cb_lx - 0.08, ty + H*s * 0.75, f'"{c_sz}" C-BAR',
             ha="right", va="center", fontsize=6.5, color=_REBAR, zorder=6,
             bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.85))
     ax.text(cb_rx + 0.08, cb_base + 0.04, "R=9\"",
             ha="left", va="center", fontsize=6, color=_REBAR, zorder=6)
 
-    # Section dimensions — H (design) left, H1 right, F lower-left, C/B/W below
-    _ext_dim_v(ax, ty, ty + H*s,  wx,       wx - 0.55, "H")
-    _ext_dim_v(ax, ty, ty + H1*s, tx + W*s, tx + W*s + 0.55, "H1")
+    # Section dimensions — H (footing top to top of wall) on the left;
+    # H1 = overall (bottom of footing to top of wall) on the right.
+    _ext_dim_v(ax, ty, ty + H*s,       wx,       wx - 0.55, "H")
+    _ext_dim_v(ax, ty - F*s, ty + H*s, tx + W*s, tx + W*s + 0.55, "H1")
     _ext_dim_v(ax, ty - F*s, ty,  tx,       tx - 0.80, f"F={fmt_inches(F_in)}", fontsize=7)
     _dim_h(ax, tx, wx,       ty - F*s - 0.14, "C", gap=0.16, fontsize=7, below=True)
     _dim_h(ax, wx, tx + W*s, ty - F*s - 0.14, "B", gap=0.16, fontsize=7, below=True)
     _dim_h(ax, tx, tx + W*s, ty - F*s - 0.70, "W", gap=0.18, fontsize=8, below=True)
-    ax.annotate(f"T={fmt_inches(T_in)}", xy=(wx + T*s/2, ty + H1*s*0.35),
-                xytext=(wx + T*s + 0.75, ty + H1*s*0.5),
+    ax.annotate(f"T={fmt_inches(T_in)}", xy=(wx + T*s/2, ty + H*s*0.35),
+                xytext=(wx + T*s + 0.75, ty + H*s*0.5),
                 fontsize=7.5, color=_LABEL, fontweight="bold",
                 arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.7),
                 bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=_DIM, lw=0.5))
 
     if label:
-        ax.text(wx + T*s / 2, ty + H1*s + 0.22, "TYPICAL SECTION",
+        ax.text(wx + T*s / 2, ty + H*s + 0.22, "TYPICAL SECTION",
                 ha="center", va="bottom", fontsize=8, color=_LABEL,
                 fontweight="bold", zorder=6)
     return tx + W*s
@@ -1109,10 +1106,10 @@ def _diag_l_headwall() -> bytes:
     T_in = row["T"]; W_in = row["W"]; C_in = row["C"]; B_in = row["B"]; F_in = row["F"]
     c_sz = row.get("c_s", "#4")
     H_in = float(row.get("H", H_in)); H = H_in / 12.0
-    H1_in = H_in + 12.0; H1 = H1_in / 12.0
+    H1_in = H_in + F_in; H1 = H1_in / 12.0   # overall: bottom of footing to top of wall
     T = T_in / 12.0; W = W_in / 12.0; C = C_in / 12.0; B = B_in / 12.0; F = F_in / 12.0
     cov = 2.0 / 12.0; fcov = 3.0 / 12.0
-    n_lw = int(H1) + 1
+    n_lw = int(H) + 1
 
     _saved = dict(_DIM_VALUES)
     _DIM_VALUES["C"] = fmt_inches(C_in)
@@ -1132,12 +1129,12 @@ def _diag_l_headwall() -> bytes:
 
     _draw_l_plan(axp, L1, L2, nP)
 
-    s = max(min(4.2 / max(W, 1.0), 3.0 / max(H1 + F, 1.0)), 0.30)
+    s = max(min(4.2 / max(W, 1.0), 3.0 / max(H + F, 1.0)), 0.30)
     tx, ty = 0.0, 0.0
     _draw_hw_section(axs, tx, ty, s, T=T, W=W, C=C, B=B, F=F, H=H, H1=H1,
                      F_in=F_in, T_in=T_in, c_sz=c_sz, cov=cov, fcov=fcov, n_lw=n_lw)
     axs.set_xlim(tx - 1.6, tx + W * s + 1.8)
-    axs.set_ylim(ty - F * s - 1.6, ty + H1 * s + 1.0)
+    axs.set_ylim(ty - F * s - 1.6, ty + H * s + 1.0)
 
     fig.suptitle('"L" HEADWALL  (D89A)', fontsize=12.5, fontweight="bold",
                  color=_TITLE_CLR, y=0.99)
