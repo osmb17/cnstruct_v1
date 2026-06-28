@@ -13,15 +13,15 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const title = `${SITE.name} — ${SITE.tagline}`;
+const title = `${SITE.name} · ${SITE.tagline}`;
 const description =
-  "CNSTRUCT turns structure geometry into a fabrication-ready, Caltrans-standard rebar barlist — bar marks, sizes, quantities, cut lengths, bend types, and leg dimensions. A deterministic desktop app for Mac and Windows.";
+  "CNSTRUCT turns structure geometry into a fabrication-ready, Caltrans-standard rebar barlist: bar marks, sizes, quantities, cut lengths, bend types, and leg dimensions. A deterministic engine for civil and structural detailing teams.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(`https://${SITE.domain}`),
   title: {
     default: title,
-    template: `%s — ${SITE.name}`,
+    template: `%s · ${SITE.name}`,
   },
   description,
   applicationName: SITE.name,

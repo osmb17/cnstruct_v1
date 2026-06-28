@@ -1,5 +1,5 @@
 /**
- * Central site configuration for the CNSTRUCT investor / download site.
+ * Central site configuration for the CNSTRUCT investor / early-access site.
  *
  * Everything an editor is likely to change lives here: download links, the
  * contact address, the version string, and the supported-structure catalog.
@@ -10,8 +10,8 @@ export const SITE = {
   name: "CNSTRUCT",
   domain: "cnstruct.io",
   tagline: "Caltrans-standard rebar barlists, generated in seconds.",
-  // Investor / early-access contact. Change to your real inbox.
-  contactEmail: "hello@cnstruct.io",
+  // Investor / early-access contact inbox.
+  contactEmail: "vistasteelkey@gmail.com",
   company: "Vista Steel",
   appVersion: "0.1.0",
 } as const;
@@ -65,7 +65,7 @@ export const NAV_LINKS = [
 
 /**
  * The structure catalog the engine supports, mirrored from the app README.
- * `plan` is the governing Caltrans standard-plan sheet (— where none applies).
+ * `plan` is the governing Caltrans standard-plan sheet (`General` where none applies).
  */
 export const STRUCTURES: { name: string; plan: string }[] = [
   { name: "Headwall", plan: "D89A / D89B" },
@@ -75,17 +75,17 @@ export const STRUCTURES: { name: string; plan: string }[] = [
   { name: "Double Box Culvert", plan: "D81" },
   { name: "Wing Wall", plan: "D84 / D85" },
   { name: "G2 Expanded Inlet", plan: "D73A" },
-  { name: "G-Type Inlets (G1–G6)", plan: "D74 / D75" },
-  { name: "Retaining Wall", plan: "—" },
-  { name: "Flat Slab / Dual Slab", plan: "—" },
-  { name: "Spread Footing", plan: "—" },
-  { name: "Pipe Encasement", plan: "—" },
-  { name: "Collar", plan: "—" },
-  { name: "Concrete Header", plan: "—" },
-  { name: "Equipment Pad", plan: "—" },
-  { name: "Slab on Grade", plan: "—" },
-  { name: "Sound Wall", plan: "—" },
-  { name: "Seatwall", plan: "—" },
+  { name: "G-Type Inlets (G1-G6)", plan: "D74 / D75" },
+  { name: "Retaining Wall", plan: "General" },
+  { name: "Flat Slab / Dual Slab", plan: "General" },
+  { name: "Spread Footing", plan: "General" },
+  { name: "Pipe Encasement", plan: "General" },
+  { name: "Collar", plan: "General" },
+  { name: "Concrete Header", plan: "General" },
+  { name: "Equipment Pad", plan: "General" },
+  { name: "Slab on Grade", plan: "General" },
+  { name: "Sound Wall", plan: "General" },
+  { name: "Seatwall", plan: "General" },
 ];
 
 export const EXPORT_FORMATS = ["CSV", "XML", "Excel", "PDF"] as const;

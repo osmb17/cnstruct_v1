@@ -4,7 +4,7 @@ const PAINS = [
   {
     Icon: Clock,
     title: "Hours, not minutes",
-    body: "A single structure's barlist is taken off by hand, bar by bar — repetitive, slow work that scales linearly with every job.",
+    body: "A single structure's barlist is taken off by hand, bar by bar: repetitive, slow work that scales linearly with every job.",
   },
   {
     Icon: AlertTriangle,

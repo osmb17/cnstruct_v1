@@ -1,8 +1,8 @@
-import DownloadButtons from "./DownloadButtons";
 import { Check } from "./icons";
+import { SITE } from "@/lib/site";
 
 const TRUST = [
-  "Deterministic engine — no AI guessing",
+  "Deterministic engine, no AI guessing",
   "Implements Caltrans Standard Plans",
   "Fabrication-ready output",
 ];
@@ -25,18 +25,23 @@ export default function Hero() {
               rebar barlist
               <span className="absolute -bottom-1 left-0 h-[3px] w-full bg-ink/15" />
             </span>{" "}
-            — in seconds.
+            in seconds.
           </h1>
 
           <p className="animate-rise mx-auto mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-muted">
             CNSTRUCT turns structure dimensions into a complete Caltrans-standard
             barlist: bar marks, sizes, quantities, cut lengths, bend types, and
-            leg dimensions. A deterministic engine — the same inputs always
+            leg dimensions. A deterministic engine: the same inputs always
             produce the same barlist.
           </p>
 
           <div className="animate-rise mt-9 flex flex-col items-center gap-4">
-            <DownloadButtons tone="light" />
+            <a
+              href={`mailto:${SITE.contactEmail}?subject=${encodeURIComponent("CNSTRUCT early access")}`}
+              className="inline-flex items-center justify-center rounded-xl bg-ink px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-black"
+            >
+              Get early access
+            </a>
             <a
               href="#how"
               className="text-sm font-medium text-muted underline-offset-4 transition-colors hover:text-ink hover:underline"

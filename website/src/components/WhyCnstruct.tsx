@@ -1,19 +1,19 @@
 const FEATURES = [
   {
-    title: "Deterministic, not a guess",
-    body: "The bar math is rules, not a model. The same inputs always produce the same barlist — so every number is auditable and repeatable, which is what fabrication demands.",
+    title: "Place holder",
+    body: "Need to think of something to say here",
   },
   {
     title: "Built on the standard plans",
-    body: "Each structure encodes its governing Caltrans standard-plan sheet — bend deductions, hook extensions, lap and spacing logic — as a tested rule set, not a spreadsheet someone forgot to update.",
+    body: "Each structure encodes its governing Caltrans standard-plan sheet (bend deductions, hook extensions, lap and spacing logic) as a tested rule set, not a spreadsheet someone forgot to update.",
   },
   {
     title: "Complete, fabrication-ready output",
-    body: "Every bar comes with its mark, size, quantity, cut length, bend type, and leg dimensions — and exports straight to CSV, XML, Excel, or PDF for the shop.",
+    body: "Every bar comes with its mark, size, quantity, cut length, bend type, and leg dimensions, and exports straight to CSV, XML, Excel, or PDF for the shop.",
   },
   {
-    title: "Runs on your desktop",
-    body: "A native Mac and Windows app. It works offline, launches fast, and keeps your project data on your machine — no upload, no account required to run a barlist.",
+    title: "Built by people who detail rebar",
+    body: "CNSTRUCT comes out of real Caltrans rebar detailing at Vista Steel. The rule sets encode how the work is actually done and are checked against real barlists, so the output reflects shop practice, not a generic estimate.",
   },
 ];
 

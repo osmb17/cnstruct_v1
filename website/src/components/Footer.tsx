@@ -21,9 +21,9 @@ const COLUMNS: { heading: string; links: { href: string; label: string }[] }[] =
   {
     heading: "Get started",
     links: [
-      { href: "#download", label: "Download" },
+      { href: "#get-started", label: "Get early access" },
       {
-        href: `mailto:${SITE.contactEmail}?subject=Early%20access%20%E2%80%94%20CNSTRUCT`,
+        href: `mailto:${SITE.contactEmail}?subject=CNSTRUCT%20early%20access`,
         label: "Request early access",
       },
     ],
@@ -39,14 +39,14 @@ export default function Footer() {
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/55">
             {SITE.tagline}
           </p>
-          <p className="mt-4 font-mono text-xs text-white/40">
+          <p className="mt-4 font-mono text-xs text-white/60">
             Built by {SITE.company}
           </p>
         </div>
 
         {COLUMNS.map((col) => (
           <div key={col.heading}>
-            <h3 className="font-mono text-xs uppercase tracking-widest text-white/40">
+            <h3 className="font-mono text-xs uppercase tracking-widest text-white/60">
               {col.heading}
             </h3>
             <ul className="mt-4 space-y-3">
@@ -67,10 +67,10 @@ export default function Footer() {
 
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p className="font-mono text-xs text-white/40">
+          <p className="font-mono text-xs text-white/60">
             © {SITE.company}. All rights reserved.
           </p>
-          <p className="font-mono text-xs text-white/40">{SITE.domain}</p>
+          <p className="font-mono text-xs text-white/60">{SITE.domain}</p>
         </div>
       </div>
     </footer>

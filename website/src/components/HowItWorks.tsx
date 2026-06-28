@@ -4,17 +4,17 @@ const STEPS = [
   {
     n: "01",
     title: "Enter the geometry",
-    body: "Pick a structure type and enter the dimensions you already have — pipe diameter, wall height, span, cover, slab thickness. Sensible defaults and live diagrams keep input fast.",
+    body: "Pick a structure type and enter the dimensions you already have: pipe diameter, wall height, span, cover, slab thickness. Sensible defaults and live diagrams keep input fast.",
   },
   {
     n: "02",
     title: "The engine applies the standard plan",
-    body: "CNSTRUCT runs the governing Caltrans standard-plan formulas as deterministic rules — bend deductions, hook extensions, lap and spacing logic — to size and count every bar.",
+    body: "CNSTRUCT runs the governing Caltrans standard-plan formulas as deterministic rules (bend deductions, hook extensions, lap and spacing logic) to size and count every bar.",
   },
   {
     n: "03",
     title: "Export a fabrication-ready barlist",
-    body: `Get a complete barlist with marks, sizes, quantities, cut lengths, bend types, and leg dimensions — ready to export to ${EXPORT_FORMATS.join(", ")}.`,
+    body: `Get a complete barlist with marks, sizes, quantities, cut lengths, bend types, and leg dimensions, ready to export to ${EXPORT_FORMATS.join(", ")}.`,
   },
 ];
 

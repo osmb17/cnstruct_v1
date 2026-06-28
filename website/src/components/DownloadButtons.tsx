@@ -43,7 +43,7 @@ function Button({
       primary: "bg-white text-ink hover:bg-white/90",
       secondary:
         "border border-white/20 bg-white/[0.06] text-white hover:border-white/40",
-      sub: primary ? "text-ink/55" : "text-white/55",
+      sub: primary ? "text-ink/70" : "text-white/55",
     },
   };
 

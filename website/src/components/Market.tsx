@@ -12,7 +12,7 @@ export default function Market() {
     <section id="investors" className="bg-black text-white">
       <div className="reveal mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
         <div className="max-w-3xl">
-          <span className="font-mono text-xs uppercase tracking-widest text-white/40">
+          <span className="font-mono text-xs uppercase tracking-widest text-white/60">
             For investors & partners
           </span>
           <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
@@ -22,7 +22,7 @@ export default function Market() {
             Every cast-in-place concrete structure on a public-works job needs a
             rebar barlist, and most are still produced by hand by a small number
             of specialists. CNSTRUCT turns that specialized, error-prone work
-            into software — starting with California&apos;s Caltrans standard
+            into software, starting with California&apos;s Caltrans standard
             plans as a deep, defensible beachhead, then expanding state by state.
           </p>
         </div>
@@ -33,7 +33,7 @@ export default function Market() {
               key={r.label}
               className="relative rounded-2xl border border-white/15 bg-white/[0.04] p-6"
             >
-              <span className="font-mono text-xs uppercase tracking-widest text-white/40">
+              <span className="font-mono text-xs uppercase tracking-widest text-white/60">
                 {r.phase}
               </span>
               <h3 className="mt-3 text-lg font-semibold">{r.label}</h3>
@@ -51,7 +51,7 @@ export default function Market() {
           </p>
           <a
             href={`mailto:${SITE.contactEmail}?subject=${encodeURIComponent(
-              "CNSTRUCT — investor / partnership inquiry",
+              "CNSTRUCT investor / partnership inquiry",
             )}`}
             className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-white/90"
           >

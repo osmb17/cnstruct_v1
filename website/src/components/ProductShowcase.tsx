@@ -2,12 +2,12 @@ import { EXPORT_FORMATS } from "@/lib/site";
 
 /** A representative barlist row (illustrative — mirrors the app's columns). */
 const ROWS = [
-  { mark: "VW", size: "#5", qty: 18, len: "6'-7\"", bend: "2", a: "60\"", b: "12\"", d: "—" },
+  { mark: "VW", size: "#5", qty: 18, len: "6'-7\"", bend: "2", a: "60\"", b: "12\"", d: "" },
   { mark: "CB", size: "#5", qty: 24, len: "8'-9\"", bend: "11", a: "80\"", b: "12\"", d: "14\"" },
-  { mark: "WH", size: "#5", qty: 14, len: "9'-4\"", bend: "Str", a: "—", b: "—", d: "—" },
-  { mark: "TF", size: "#4", qty: 12, len: "4'-2\"", bend: "2", a: "38\"", b: "9\"", d: "—" },
+  { mark: "WH", size: "#5", qty: 14, len: "9'-4\"", bend: "Str", a: "", b: "", d: "" },
+  { mark: "TF", size: "#4", qty: 12, len: "4'-2\"", bend: "2", a: "38\"", b: "9\"", d: "" },
   { mark: "LI", size: "#5", qty: 16, len: "5'-1\"", bend: "11", a: "44\"", b: "12\"", d: "14\"" },
-  { mark: "PV", size: "#5", qty: 8, len: "7'-0\"", bend: "2", a: "66\"", b: "12\"", d: "—" },
+  { mark: "PV", size: "#5", qty: 8, len: "7'-0\"", bend: "2", a: "66\"", b: "12\"", d: "" },
 ];
 
 function HeadwallDiagram() {
@@ -51,7 +51,7 @@ export default function ProductShowcase() {
           <span className="h-3 w-3 rounded-full bg-[#e1e1e1]" />
           <span className="h-3 w-3 rounded-full bg-[#e1e1e1]" />
           <span className="ml-3 font-mono text-xs text-muted">
-            CNSTRUCT — Rebar Detail Generator
+            CNSTRUCT · Rebar Detail Generator
           </span>
           <span className="ml-auto hidden items-center gap-1.5 sm:flex">
             {EXPORT_FORMATS.map((f) => (

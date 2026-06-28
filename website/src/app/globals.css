@@ -15,7 +15,7 @@
   --color-ink: #141414;
   --color-ink-soft: #1f1f1f;
   --color-muted: #565a5e;
-  --color-faint: #797d82;
+  --color-faint: #5f6368; /* darkened to clear WCAG AA 4.5:1 on steel/white */
   --color-line: #cfd3d7;
   --color-line-soft: #dde0e3;
   --color-line-strong: #b9bdc2;
@@ -168,8 +168,30 @@ body {
   }
 }
 
+/* Pause the marquee on hover/focus (WCAG 2.2.2 — stop moving content). */
+.animate-marquee:hover,
+.animate-marquee:focus-within {
+  animation-play-state: paused;
+}
+
+/*
+  Visible keyboard focus indicator. A white + near-black double ring so it
+  reads against both the steel light sections and the dark graphite/black
+  sections (WCAG 2.4.7 focus visible, 1.4.11 non-text contrast).
+*/
+:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 0 4px #141414;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-marquee {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-marquee,
+  .animate-rise {
     animation: none;
   }
 }

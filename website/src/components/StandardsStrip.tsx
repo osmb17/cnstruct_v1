@@ -21,7 +21,7 @@ export default function StandardsStrip() {
         <p className="text-center font-mono text-xs uppercase tracking-widest text-faint">
           Implements the Caltrans Standard Plans
         </p>
-        <div className="marquee-fade mt-6 overflow-hidden">
+        <div className="marquee-fade mt-6 overflow-hidden" aria-hidden="true">
           <div className="animate-marquee flex gap-3">
             {row.map((s, i) => (
               <span
