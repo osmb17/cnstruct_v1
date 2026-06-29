@@ -2,7 +2,7 @@ import { Check } from "./icons";
 import { SITE } from "@/lib/site";
 
 const TRUST = [
-  "Deterministic engine, no AI guessing",
+  "Deterministic engine, with AI reasoning",
   "Implements Caltrans Standard Plans",
   "Fabrication-ready output",
 ];
