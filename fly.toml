@@ -9,7 +9,11 @@ primary_region = 'sjc'
 [build]
 
 [env]
-  CNSTRUCT_CORS_ORIGINS = 'https://app.cnstruct.io'
+  # Turns on server-side auth: require_user now verifies Clerk RS256 tokens.
+  CLERK_DOMAIN = 'model-shark-51.clerk.accounts.dev'
+  # Browser origins allowed to call the API (the deployed app + local preview).
+  # Not a security boundary; auth is. Exact origins only, never '*'.
+  CNSTRUCT_CORS_ORIGINS = 'https://cnstruct-v1-cj3v.vercel.app,http://localhost:5180'
   MPLBACKEND = 'Agg'
   PORT = '8080'
 
