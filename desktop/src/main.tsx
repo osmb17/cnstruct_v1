@@ -25,7 +25,17 @@ if (!PUBLISHABLE_KEY) {
 } else {
   root.render(
     <StrictMode>
-      <ClerkProvider publishableKey={PUBLISHABLE_KEY} afterSignOutUrl="/">
+      <ClerkProvider
+        publishableKey={PUBLISHABLE_KEY}
+        afterSignOutUrl="/"
+        appearance={{
+          variables: {
+            colorPrimary: '#141414',
+            borderRadius: '0.5rem',
+            fontFamily: 'inherit',
+          },
+        }}
+      >
         {/* Signed in: the full app. Signed out: a centered sign-in card. */}
         <SignedIn>
           <App />
