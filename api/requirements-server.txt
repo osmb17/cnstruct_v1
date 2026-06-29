@@ -8,3 +8,4 @@
 openpyxl>=3.1.0,<4.0.0    # /api/export/xlsx (web.exporters.make_xlsx)
 anthropic>=0.40.0,<1.0.0  # /api/assistant/* (only used when an API key is set)
 gunicorn>=21.0.0,<24.0.0  # production process manager for the uvicorn workers
+PyJWT[crypto]>=2.8.0,<3.0.0  # verify Clerk session tokens (RS256 via JWKS)

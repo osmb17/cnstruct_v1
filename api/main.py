@@ -24,7 +24,7 @@ from typing import Any
 import matplotlib
 matplotlib.use("Agg")
 
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -43,6 +43,7 @@ from api.serializers import (
     input_field_to_dict,
     log_lines_to_list,
 )
+from api.auth import require_user
 
 # get_diagram_live() mutates module-level globals in web/diagram_gen, so it is
 # not thread-safe. Serialize diagram rendering with a lock (cheap — this is a
@@ -69,7 +70,10 @@ def ordered_template_names() -> list[str]:
 app = FastAPI(
     title="CNSTRUCT API",
     version="1.0.0",
-    description="Rebar barlist engine — shared backend for desktop and web.",
+    description="Rebar barlist engine: shared backend for desktop and web.",
+    # Require a valid Clerk session on every route (public paths self-exempt in
+    # require_user). No-op locally where CLERK_DOMAIN is unset.
+    dependencies=[Depends(require_user)],
 )
 
 # CORS policy for the local sidecar.

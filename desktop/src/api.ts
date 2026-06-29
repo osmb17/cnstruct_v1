@@ -4,8 +4,18 @@ import type { FormState, GenerateResult, TemplateSchema } from './types'
 // to the local sidecar, e.g. VITE_API_BASE=http://127.0.0.1:8000.
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? ''
 
+// Attach the Clerk session token so the API can verify the signed-in user.
+// @clerk/clerk-react exposes window.Clerk; no session (local sidecar) sends no
+// header, which the open desktop backend accepts.
+type ClerkWindow = { Clerk?: { session?: { getToken: () => Promise<string | null> } } }
+async function authHeaders(): Promise<Record<string, string>> {
+  const clerk = (window as unknown as ClerkWindow).Clerk
+  const token = clerk?.session ? await clerk.session.getToken() : null
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
 async function getJSON<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`)
+  const res = await fetch(`${BASE}${path}`, { headers: await authHeaders() })
   if (!res.ok) throw new Error(await errorText(res))
   return res.json() as Promise<T>
 }
@@ -55,7 +65,7 @@ export async function generateBarlist(
 ): Promise<GenerateResult> {
   const res = await fetch(`${BASE}/api/generate`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ template, inputs, call_ai: false }),
   })
   if (!res.ok) throw new Error(await errorText(res))
@@ -74,7 +84,7 @@ export async function downloadExport(
 ): Promise<void> {
   const res = await fetch(`${BASE}/api/export/${format}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ template, inputs, job_info: jobInfo, call_ai: false }),
   })
   if (!res.ok) throw new Error(await errorText(res))
@@ -132,7 +142,7 @@ export async function saveRun(
 ): Promise<number> {
   const res = await fetch(`${BASE}/api/history`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ template, inputs, job_info: jobInfo, ...summary }),
   })
   if (!res.ok) throw new Error(await errorText(res))
@@ -149,7 +159,7 @@ export async function loadHistory(id: number): Promise<HistoryRun> {
 }
 
 export async function deleteHistory(id: number): Promise<void> {
-  const res = await fetch(`${BASE}/api/history/${id}`, { method: 'DELETE' })
+  const res = await fetch(`${BASE}/api/history/${id}`, { method: 'DELETE', headers: await authHeaders() })
   if (!res.ok) throw new Error(await errorText(res))
 }
 
@@ -211,7 +221,7 @@ export async function assistantStatus(): Promise<boolean> {
 export async function assistantSetKey(key: string): Promise<void> {
   const res = await fetch(`${BASE}/api/assistant/key`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ key }),
   })
   if (!res.ok) throw new Error(await errorText(res))
@@ -224,7 +234,7 @@ export async function assistantChat(
 ): Promise<string> {
   const res = await fetch(`${BASE}/api/assistant/chat`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ template, inputs, messages }),
   })
   if (!res.ok) throw new Error(await errorText(res))
@@ -246,7 +256,7 @@ export async function fetchDiagram(
 ): Promise<DiagramView[]> {
   const res = await fetch(`${BASE}/api/diagram`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ template, inputs, call_ai: false }),
   })
   if (!res.ok) throw new Error(await errorText(res))
