@@ -1,0 +1,36 @@
+# Fly.io config for the CNSTRUCT API backend.
+# Deploy:  fly launch --no-deploy   (first time, to create the app)
+#          fly deploy
+app = "cnstruct-api"
+primary_region = "sjc"  # San Jose: close to California (Caltrans) users
+
+[build]
+
+[env]
+  PORT = "8080"
+  MPLBACKEND = "Agg"
+  # Frontend origin allowed to call the API (the logged-in web app).
+  # Update once app.cnstruct.io is live; add Vercel preview origins if needed.
+  CNSTRUCT_CORS_ORIGINS = "https://app.cnstruct.io"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Always-on: importing matplotlib/reportlab takes seconds, so we keep one
+  # warm machine instead of paying that cost on every cold start.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "15s"
+    method = "GET"
+    path = "/api/health"
+
+[[vm]]
+  memory = "1gb"  # headroom for matplotlib/numpy figures
+  cpu_kind = "shared"
+  cpus = 1

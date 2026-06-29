@@ -1,0 +1,23 @@
+# Keep the build context (and image) small: only api/, vistadetail/, web/,
+# static/ are copied by the Dockerfile. Everything below is excluded.
+.git
+.gitignore
+website/
+desktop/
+node_modules/
+**/node_modules/
+**/__pycache__/
+*.pyc
+.venv/
+venv/
+build/
+dist/
+*.dmg
+packaging/
+vistadetail/tests/
+.pytest_cache/
+**/.pytest_cache/
+docs/
+*.md
+.claude/
+scratchpad/

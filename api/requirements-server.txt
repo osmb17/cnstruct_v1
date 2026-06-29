@@ -1,0 +1,10 @@
+# Server (Fly.io) dependencies for the CNSTRUCT API.
+#
+# Superset of the desktop sidecar deps (api/requirements.txt) plus the pieces a
+# multi-user web server needs. The desktop PyInstaller build still uses the
+# leaner api/requirements.txt, so this file does not affect it.
+-r requirements.txt
+
+openpyxl>=3.1.0,<4.0.0    # /api/export/xlsx (web.exporters.make_xlsx)
+anthropic>=0.40.0,<1.0.0  # /api/assistant/* (only used when an API key is set)
+gunicorn>=21.0.0,<24.0.0  # production process manager for the uvicorn workers
