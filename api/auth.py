@@ -1,24 +1,49 @@
 """Clerk session-token verification for the CNSTRUCT API.
 
-Enabled only when CLERK_DOMAIN is set (the web server on Fly). When it is unset
-(the local desktop sidecar / dev), require_user is a no-op, so the desktop app
-keeps working without auth. This keeps the engine untouched and the security
-opt-in per environment.
+Enabled only when CLERK_DOMAIN is set (the web server on Fly). When unset (the
+local desktop sidecar / dev), require_user is a no-op so the desktop app keeps
+working without auth. The engine is untouched; security is opt-in per env.
+
+Fail-closed: a server deploy (Fly sets FLY_APP_NAME) refuses to boot if
+CLERK_DOMAIN is missing, so a forgotten env var can never silently ship an open
+API again.
 """
 from __future__ import annotations
 
+import logging
 import os
 from typing import Optional
 
 from fastapi import Header, HTTPException, Request
 
+log = logging.getLogger("cnstruct.auth")
+
 CLERK_DOMAIN = os.environ.get("CLERK_DOMAIN", "").strip()
 _ISSUER = f"https://{CLERK_DOMAIN}" if CLERK_DOMAIN else ""
 _JWKS_URL = f"https://{CLERK_DOMAIN}/.well-known/jwks.json" if CLERK_DOMAIN else ""
 
-# Reachable without a session: health, read-only metadata, and the API docs.
+# True on the hosted server (Fly sets FLY_APP_NAME) or when explicitly flagged.
+IS_SERVER = bool(os.environ.get("FLY_APP_NAME") or os.environ.get("CNSTRUCT_ENV") == "server")
+
+# Fail closed: never run a server with auth disabled.
+if IS_SERVER and not CLERK_DOMAIN:
+    raise RuntimeError(
+        "CLERK_DOMAIN is required in server mode (refusing to start an open API). "
+        "Set it as a Fly secret: fly secrets set CLERK_DOMAIN=<your>.clerk.accounts.dev"
+    )
+
+# Reachable without a session: health, read-only metadata, API docs. Matched by
+# exact path or a real path-segment boundary (p + '/'), so a future sensitive
+# route sharing one of these prefixes can never auto-exempt.
 _PUBLIC_PREFIXES = ("/api/health", "/api/templates", "/api/standard-table", "/api/mascot")
 _PUBLIC_EXACT = {"/", "/docs", "/redoc", "/openapi.json"}
+
+
+def _is_public(path: str) -> bool:
+    if path in _PUBLIC_EXACT:
+        return True
+    return any(path == p or path.startswith(p + "/") for p in _PUBLIC_PREFIXES)
+
 
 _jwks_client = None
 
@@ -35,17 +60,15 @@ def _get_jwks_client():
 def require_user(request: Request, authorization: Optional[str] = Header(default=None)) -> Optional[str]:
     """FastAPI dependency: require a valid Clerk session token.
 
-    Returns the Clerk user id (the token's 'sub'), or None when auth is disabled
-    or the path is public. Raises 401 when a token is required but missing or
-    invalid.
+    Returns the Clerk user id (the token's non-empty 'sub'), or None when auth is
+    disabled or the path is public. Raises 401 for a missing/invalid token, 503
+    if the signing keys can't be fetched.
     """
     if not CLERK_DOMAIN:
         return None  # auth disabled (local desktop sidecar)
-
     if request.method == "OPTIONS":
         return None
-    path = request.url.path
-    if path in _PUBLIC_EXACT or any(path.startswith(p) for p in _PUBLIC_PREFIXES):
+    if _is_public(request.url.path):
         return None
 
     if not authorization or not authorization.startswith("Bearer "):
@@ -55,14 +78,26 @@ def require_user(request: Request, authorization: Optional[str] = Header(default
     import jwt
     try:
         signing_key = _get_jwks_client().get_signing_key_from_jwt(token)
+    except Exception as exc:
+        # JWKS transport / key-resolution problem is a server issue, not a bad
+        # token. Log it; don't leak details to the caller.
+        log.warning("JWKS key resolution failed: %s", exc)
+        raise HTTPException(status_code=503, detail="Auth temporarily unavailable")
+
+    try:
         claims = jwt.decode(
             token,
             signing_key.key,
-            algorithms=["RS256"],
+            algorithms=["RS256"],  # pin RS256: rejects alg=none and HS256 confusion
             issuer=_ISSUER,
             leeway=10,
-            options={"verify_aud": False},
+            options={"verify_aud": False},  # Clerk session tokens carry no aud
         )
     except Exception as exc:
-        raise HTTPException(status_code=401, detail=f"Invalid session: {exc}")
-    return claims.get("sub")
+        log.info("Token rejected: %s", exc)
+        raise HTTPException(status_code=401, detail="Invalid session")
+
+    sub = claims.get("sub")
+    if not sub or not isinstance(sub, str):
+        raise HTTPException(status_code=401, detail="Invalid session")
+    return sub

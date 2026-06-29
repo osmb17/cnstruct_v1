@@ -19,6 +19,7 @@ import json
 import os
 from typing import Any
 
+from api.auth import IS_SERVER
 from api.history import _data_dir
 
 _CONFIG_PATH = _data_dir() / "config.json"
@@ -47,10 +48,16 @@ def _load_config() -> dict[str, Any]:
 
 
 def get_api_key() -> str | None:
+    # Server: a single owner-controlled key from the environment only, never a
+    # client-writable file. Desktop: env var or the local config the user fills in.
+    if IS_SERVER:
+        return os.environ.get("ANTHROPIC_API_KEY") or None
     return os.environ.get("ANTHROPIC_API_KEY") or _load_config().get("anthropic_api_key") or None
 
 
 def set_api_key(key: str) -> None:
+    if IS_SERVER:
+        raise RuntimeError("Setting the Anthropic key over HTTP is disabled on the server.")
     cfg = _load_config()
     cfg["anthropic_api_key"] = key.strip()
     _CONFIG_PATH.write_text(json.dumps(cfg, indent=2))

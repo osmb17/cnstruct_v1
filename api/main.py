@@ -43,7 +43,7 @@ from api.serializers import (
     input_field_to_dict,
     log_lines_to_list,
 )
-from api.auth import require_user
+from api.auth import IS_SERVER, require_user
 
 # get_diagram_live() mutates module-level globals in web/diagram_gen, so it is
 # not thread-safe. Serialize diagram rendering with a lock (cheap — this is a
@@ -475,7 +475,13 @@ def assistant_status() -> dict[str, Any]:
 
 @app.post("/api/assistant/key")
 def assistant_set_key(req: AssistantKeyRequest) -> dict[str, Any]:
-    """Save the user's Anthropic API key locally."""
+    """Save the user's Anthropic API key locally (desktop only).
+
+    Disabled on the server: the key there is a single owner-controlled Fly
+    secret, never settable over HTTP.
+    """
+    if IS_SERVER:
+        raise HTTPException(status_code=404, detail="Not found")
     from api import assistant
     if not req.key.strip():
         raise HTTPException(status_code=422, detail="Empty API key")
