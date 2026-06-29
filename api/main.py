@@ -17,7 +17,7 @@ import base64
 import csv
 import io
 import threading
-from typing import Any
+from typing import Any, Optional
 
 # Use a non-interactive matplotlib backend before web.diagram_gen imports pyplot,
 # so diagram rendering works in this headless sidecar process.
@@ -43,7 +43,7 @@ from api.serializers import (
     input_field_to_dict,
     log_lines_to_list,
 )
-from api.auth import IS_SERVER, require_user
+from api.auth import IS_SERVER, effective_plan, gate, is_admin, require_admin, require_user
 
 # get_diagram_live() mutates module-level globals in web/diagram_gen, so it is
 # not thread-safe. Serialize diagram rendering with a lock (cheap — this is a
@@ -71,9 +71,9 @@ app = FastAPI(
     title="CNSTRUCT API",
     version="1.0.0",
     description="Rebar barlist engine: shared backend for desktop and web.",
-    # Require a valid Clerk session on every route (public paths self-exempt in
-    # require_user). No-op locally where CLERK_DOMAIN is unset.
-    dependencies=[Depends(require_user)],
+    # App-level policy: authenticate every route, then require an active Pro plan
+    # on the real-work paths. gate handles public-path and local-mode exemptions.
+    dependencies=[Depends(gate)],
 )
 
 # CORS policy for the local sidecar.
@@ -137,6 +137,11 @@ class AssistantChatRequest(BaseModel):
     messages: list[dict[str, str]] = []
 
 
+class GrantRequest(BaseModel):
+    user_id: str
+    plan: str = "pro"
+
+
 # ── Routes ─────────────────────────────────────────────────────────────────
 
 @app.on_event("startup")
@@ -154,6 +159,14 @@ def _init_db_on_startup() -> None:
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     return {"status": "ok", "templates": len(TEMPLATE_REGISTRY)}
+
+
+@app.get("/api/me")
+def me(user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """The signed-in user's id and effective plan (unmetered owner locally)."""
+    if user is None:
+        return {"user_id": None, "plan": "pro", "is_admin": True}
+    return {"user_id": user, "plan": effective_plan(user), "is_admin": is_admin(user)}
 
 
 @app.get("/api/templates")
@@ -525,3 +538,25 @@ def assistant_chat(req: AssistantChatRequest) -> dict[str, Any]:
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Assistant error: {exc}")
     return {"reply": reply}
+
+
+# ── Admin: grant/revoke access (you + your boss, no Stripe needed) ─────────────
+
+@app.post("/api/admin/grant")
+def admin_grant(req: GrantRequest, admin: Optional[str] = Depends(require_admin)) -> dict[str, Any]:
+    """Admin-only: grant or change a user's plan (comp yourself / your boss)."""
+    from api import db
+    if not db.HAS_DB:
+        raise HTTPException(status_code=400, detail="No database configured")
+    db.set_plan(req.user_id, req.plan)
+    return {"user_id": req.user_id, "plan": req.plan}
+
+
+@app.post("/api/admin/revoke")
+def admin_revoke(req: GrantRequest, admin: Optional[str] = Depends(require_admin)) -> dict[str, Any]:
+    """Admin-only: revoke a user's plan (set to free)."""
+    from api import db
+    if not db.HAS_DB:
+        raise HTTPException(status_code=400, detail="No database configured")
+    db.set_plan(req.user_id, "free", status="canceled")
+    return {"user_id": req.user_id, "plan": "free"}

@@ -25,6 +25,10 @@ _JWKS_URL = f"https://{CLERK_DOMAIN}/.well-known/jwks.json" if CLERK_DOMAIN else
 # True on the hosted server (Fly sets FLY_APP_NAME) or when explicitly flagged.
 IS_SERVER = bool(os.environ.get("FLY_APP_NAME") or os.environ.get("CNSTRUCT_ENV") == "server")
 
+# Clerk user ids that are always treated as Pro and may grant access to others
+# (you + your boss). Comma-separated. Bootstrap admins without paying.
+ADMIN_IDS = {i.strip() for i in os.environ.get("CNSTRUCT_ADMIN_IDS", "").split(",") if i.strip()}
+
 # Fail closed: never run a server with auth disabled.
 if IS_SERVER and not CLERK_DOMAIN:
     raise RuntimeError(
@@ -124,3 +128,44 @@ def require_plan(plan: str = "pro"):
         return user
 
     return _dep
+
+
+def is_admin(user_id: Optional[str]) -> bool:
+    return bool(user_id) and user_id in ADMIN_IDS
+
+
+def effective_plan(user_id: Optional[str]) -> str:
+    """The user's plan, with admins always Pro. DB is the source of truth."""
+    if is_admin(user_id):
+        return "pro"
+    if not user_id:
+        return "free"
+    from api import db
+    return db.get_plan(user_id)
+
+
+def require_admin(user: Optional[str] = Depends(require_user)) -> Optional[str]:
+    if not is_admin(user):
+        raise HTTPException(status_code=403, detail="Admin only")
+    return user
+
+
+# Paths that require an active Pro plan (everything that does real work).
+_PRO_PREFIXES = ("/api/generate", "/api/diagram", "/api/export", "/api/assistant", "/api/history")
+
+
+def gate(request: Request, authorization: Optional[str] = Header(default=None)) -> Optional[str]:
+    """App-level policy: authenticate, then require Pro on the real-work paths.
+
+    Public/metadata paths stay open; authenticated-but-free paths (e.g. /api/me)
+    need only a valid session; the Pro paths need an active Pro plan (admins
+    always pass). No-op locally (desktop sidecar, no CLERK_DOMAIN).
+    """
+    user = require_user(request, authorization)
+    if user is None:
+        return None  # public path or local/desktop (unmetered)
+    path = request.url.path
+    if any(path == p or path.startswith(p) for p in _PRO_PREFIXES):
+        if effective_plan(user) != "pro":
+            raise HTTPException(status_code=402, detail="This feature requires the Pro plan.")
+    return user
