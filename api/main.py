@@ -139,6 +139,18 @@ class AssistantChatRequest(BaseModel):
 
 # ── Routes ─────────────────────────────────────────────────────────────────
 
+@app.on_event("startup")
+def _init_db_on_startup() -> None:
+    """Create DB tables on boot when a database is configured (server only)."""
+    from api import db
+    if db.HAS_DB:
+        try:
+            db.init_db()
+        except Exception as exc:  # don't take the API down on a migration hiccup
+            import logging
+            logging.getLogger("cnstruct").warning("DB init failed: %s", exc)
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     return {"status": "ok", "templates": len(TEMPLATE_REGISTRY)}

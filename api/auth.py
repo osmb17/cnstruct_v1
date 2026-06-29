@@ -14,7 +14,7 @@ import logging
 import os
 from typing import Optional
 
-from fastapi import Header, HTTPException, Request
+from fastapi import Depends, Header, HTTPException, Request
 
 log = logging.getLogger("cnstruct.auth")
 
@@ -101,3 +101,26 @@ def require_user(request: Request, authorization: Optional[str] = Header(default
     if not sub or not isinstance(sub, str):
         raise HTTPException(status_code=401, detail="Invalid session")
     return sub
+
+
+def require_plan(plan: str = "pro"):
+    """Dependency factory: require the caller's subscription plan, server-side.
+
+    The plan is read from the database (the source of truth, written by Stripe),
+    never from the client or a JWT claim the client could influence. This is the
+    gate that a browser/devtools cannot bypass.
+
+    Server (DB configured): raises 402 unless the verified user is on `plan`.
+    Local/no-DB (desktop): allows, since the desktop tool is unmetered.
+    """
+    def _dep(user: Optional[str] = Depends(require_user)) -> Optional[str]:
+        from api import db
+        if not db.HAS_DB:
+            return user  # desktop / local: no entitlement gating
+        if not user:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        if db.get_plan(user) != plan:
+            raise HTTPException(status_code=402, detail=f"This feature requires the {plan} plan.")
+        return user
+
+    return _dep
