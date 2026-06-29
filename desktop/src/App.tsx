@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { UserButton } from '@clerk/clerk-react'
 import {
   fetchTemplatesReady, fetchTemplateSchema, generateBarlist, fetchDiagram, downloadExport,
   saveRun, listHistory, loadHistory, deleteHistory, fetchMascot,
@@ -253,7 +254,8 @@ export default function App() {
         <span className="logo">CNSTRUCT</span>
         <span className="title">Rebar Detail Generator</span>
         <button className="btn-history" onClick={openHistory}>Saved Jobs</button>
-        <span className="badge">Vista Steel · desktop preview</span>
+        <span className="badge">Vista Steel</span>
+        <UserButton afterSignOutUrl="/" />
       </header>
 
       <div className="layout">
