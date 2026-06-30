@@ -19,9 +19,9 @@ const COLUMNS: { heading: string; links: { href: string; label: string }[] }[] =
     ],
   },
   {
-    heading: "Get started",
+    heading: "Early access",
     links: [
-      { href: SITE.appUrl, label: "Get started" },
+      { href: SITE.appUrl, label: "Get early access" },
       { href: SITE.appUrl, label: "Log in" },
     ],
   },

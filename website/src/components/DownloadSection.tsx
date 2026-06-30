@@ -9,11 +9,11 @@ export default function DownloadSection() {
           <div className="hero-glow pointer-events-none absolute inset-0" />
           <div className="relative mx-auto max-w-2xl">
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
-              Start generating barlists today.
+              Get early access to CNSTRUCT.
             </h2>
             <p className="mt-4 text-lg text-white/65">
-              Sign up, subscribe, and generate Caltrans-standard barlists right in
-              your browser. Nothing to install.
+              Be one of the first teams on CNSTRUCT. Sign up, subscribe, and
+              generate Caltrans-standard barlists right in your browser.
             </p>
 
             <div className="mt-9 flex justify-center">
@@ -21,7 +21,7 @@ export default function DownloadSection() {
                 href={SITE.appUrl}
                 className="inline-flex items-center justify-center rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-white/90"
               >
-                Get started
+                Get early access
               </a>
             </div>
 

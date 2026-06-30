@@ -40,7 +40,7 @@ export default function Hero() {
               href={SITE.appUrl}
               className="inline-flex items-center justify-center rounded-xl bg-ink px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-black"
             >
-              Get started
+              Get early access
             </a>
             <a
               href="#how"
