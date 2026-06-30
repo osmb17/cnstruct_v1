@@ -39,7 +39,8 @@ if IS_SERVER and not CLERK_DOMAIN:
 # Reachable without a session: health, read-only metadata, API docs. Matched by
 # exact path or a real path-segment boundary (p + '/'), so a future sensitive
 # route sharing one of these prefixes can never auto-exempt.
-_PUBLIC_PREFIXES = ("/api/health", "/api/templates", "/api/standard-table", "/api/mascot")
+_PUBLIC_PREFIXES = ("/api/health", "/api/templates", "/api/standard-table",
+                    "/api/mascot", "/api/stripe")  # stripe webhook is signature-verified, not Clerk-authed
 _PUBLIC_EXACT = {"/", "/docs", "/redoc", "/openapi.json"}
 
 

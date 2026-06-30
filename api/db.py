@@ -188,3 +188,34 @@ def load_run(user_id, run_id):
 def delete_run(user_id, run_id) -> None:
     with _conn() as c, c.cursor() as cur:
         cur.execute("DELETE FROM runs WHERE id = %s AND clerk_user_id = %s", (run_id, user_id))
+
+
+# ── Stripe subscription sync helpers ──────────────────────────────────────────
+
+def get_subscription(user_id):
+    """Return {plan, status, stripe_customer_id, stripe_subscription_id} or None."""
+    if not HAS_DB or not user_id:
+        return None
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            "SELECT plan, status, stripe_customer_id, stripe_subscription_id "
+            "FROM subscriptions WHERE clerk_user_id = %s",
+            (user_id,),
+        )
+        row = cur.fetchone()
+    if not row:
+        return None
+    return {"plan": row[0], "status": row[1],
+            "stripe_customer_id": row[2], "stripe_subscription_id": row[3]}
+
+
+def set_subscription_by_customer(customer_id, plan, status, current_period_end=None) -> None:
+    """Update a row's plan/status by Stripe customer id (used by subscription events)."""
+    if not HAS_DB or not customer_id:
+        return
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            "UPDATE subscriptions SET plan = %s, status = %s, current_period_end = %s, "
+            "updated_at = now() WHERE stripe_customer_id = %s",
+            (plan, status, current_period_end, customer_id),
+        )

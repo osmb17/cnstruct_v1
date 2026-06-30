@@ -24,7 +24,7 @@ from typing import Any, Optional
 import matplotlib
 matplotlib.use("Agg")
 
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -574,3 +574,43 @@ def admin_revoke(req: GrantRequest, admin: Optional[str] = Depends(require_admin
         raise HTTPException(status_code=400, detail="No database configured")
     db.set_plan(req.user_id, "free", status="canceled")
     return {"user_id": req.user_id, "plan": "free"}
+
+
+# ── Stripe billing (self-serve subscriptions) ─────────────────────────────────
+
+@app.post("/api/billing/checkout")
+def billing_checkout(user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Start a Stripe Checkout subscription for the signed-in user."""
+    from api import billing
+    if not billing.ENABLED:
+        raise HTTPException(status_code=503, detail="Billing is not configured yet")
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return {"url": billing.create_checkout_session(user)}
+
+
+@app.post("/api/billing/portal")
+def billing_portal(user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Open the Stripe billing portal so the user can manage or cancel."""
+    from api import billing
+    if not billing.ENABLED:
+        raise HTTPException(status_code=503, detail="Billing is not configured yet")
+    url = billing.create_portal_session(user)
+    if not url:
+        raise HTTPException(status_code=404, detail="No subscription to manage")
+    return {"url": url}
+
+
+@app.post("/api/stripe/webhook")
+async def stripe_webhook(request: Request) -> dict[str, Any]:
+    """Stripe webhook (public, signature-verified): syncs the subscriptions table."""
+    from api import billing
+    if not billing.ENABLED:
+        raise HTTPException(status_code=503, detail="Billing is not configured")
+    payload = await request.body()
+    sig = request.headers.get("stripe-signature", "")
+    try:
+        etype = billing.handle_event(payload, sig)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Webhook error: {exc}")
+    return {"received": True, "type": etype}

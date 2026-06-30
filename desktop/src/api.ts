@@ -39,6 +39,15 @@ export async function fetchMe(): Promise<Me> {
   return getJSON<Me>('/api/me')
 }
 
+export async function startCheckout(): Promise<string> {
+  const res = await fetch(`${BASE}/api/billing/checkout`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+  })
+  if (!res.ok) throw new Error(await errorText(res))
+  return (await res.json()).url as string
+}
+
 export async function fetchTemplates(): Promise<string[]> {
   const data = await getJSON<{ templates: string[] }>('/api/templates')
   return data.templates
