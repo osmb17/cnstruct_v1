@@ -422,38 +422,52 @@ def export_xlsx(req: GenerateRequest) -> Response:
 # ── Job history ──────────────────────────────────────────────────────────────
 
 @app.post("/api/history")
-def history_save(req: SaveRunRequest) -> dict[str, Any]:
-    """Save a generated barlist to local history. Returns the new row id."""
-    from api import history
-    run_id = history.save_run(
-        req.template, req.inputs, req.job_info,
-        req.mark_count, req.total_bars, req.total_weight_lb,
-    )
+def history_save(req: SaveRunRequest, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Save a generated barlist to history (scoped per user on the server)."""
+    from api import db
+    if db.HAS_DB:
+        run_id = db.save_run(user, req.template, req.inputs, req.job_info,
+                             req.mark_count, req.total_bars, req.total_weight_lb)
+    else:
+        from api import history
+        run_id = history.save_run(req.template, req.inputs, req.job_info,
+                                  req.mark_count, req.total_bars, req.total_weight_lb)
     return {"id": run_id}
 
 
 @app.get("/api/history")
-def history_list() -> dict[str, Any]:
-    """List saved runs, newest first."""
+def history_list(user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """List the caller's saved runs, newest first."""
+    from api import db
+    if db.HAS_DB:
+        return {"runs": db.list_runs(user)}
     from api import history
     return {"runs": history.list_runs()}
 
 
 @app.get("/api/history/{run_id}")
-def history_get(run_id: int) -> dict[str, Any]:
-    """Load one saved run (template + inputs + job info) so it can be reopened."""
-    from api import history
-    run = history.load_run(run_id)
+def history_get(run_id: int, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Load one of the caller's saved runs so it can be reopened."""
+    from api import db
+    if db.HAS_DB:
+        run = db.load_run(user, run_id)
+    else:
+        from api import history
+        run = history.load_run(run_id)
     if run is None:
         raise HTTPException(status_code=404, detail=f"No run with id {run_id}")
     return run
 
 
 @app.delete("/api/history/{run_id}")
-def history_delete(run_id: int) -> dict[str, Any]:
-    """Delete a saved run."""
-    from api import history
-    history.delete_run(run_id)
+def history_delete(run_id: int, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Delete one of the caller's saved runs."""
+    from api import db
+    if db.HAS_DB:
+        db.delete_run(user, run_id)
+    else:
+        from api import history
+        history.delete_run(run_id)
     return {"ok": True}
 
 

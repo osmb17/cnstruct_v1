@@ -10,6 +10,7 @@ from a JWT claim the client could influence) and read by require_plan().
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 from contextlib import contextmanager
@@ -55,6 +56,21 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   current_period_end     TIMESTAMPTZ,
   updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS runs (
+  id              BIGSERIAL PRIMARY KEY,
+  clerk_user_id   TEXT NOT NULL,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  template        TEXT NOT NULL,
+  project         TEXT,
+  job_number      TEXT,
+  detailer        TEXT,
+  inputs          JSONB NOT NULL DEFAULT '{}',
+  mark_count      INTEGER NOT NULL DEFAULT 0,
+  total_bars      INTEGER NOT NULL DEFAULT 0,
+  total_weight_lb DOUBLE PRECISION NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS runs_user_idx ON runs (clerk_user_id, id DESC);
 """
 
 
@@ -115,3 +131,60 @@ def set_plan(
             """,
             (user_id, stripe_customer_id, stripe_subscription_id, plan, status, current_period_end),
         )
+
+
+# ── Per-user job history (replaces the single-user SQLite store on the server) ─
+
+def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_weight_lb) -> int:
+    from psycopg2.extras import Json
+    ji = job_info or {}
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            """INSERT INTO runs (clerk_user_id, template, project, job_number, detailer,
+                   inputs, mark_count, total_bars, total_weight_lb)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+            (user_id, template, ji.get("Project", ""), ji.get("Job #", ""),
+             ji.get("Detailer", ""), Json(inputs or {}), int(mark_count),
+             int(total_bars), float(total_weight_lb)),
+        )
+        return int(cur.fetchone()[0])
+
+
+def list_runs(user_id, limit: int = 200):
+    cols = ["id", "created_at", "template", "project", "job_number",
+            "detailer", "mark_count", "total_bars", "total_weight_lb"]
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            """SELECT id, to_char(created_at, 'YYYY-MM-DD HH24:MI'), template, project,
+                      job_number, detailer, mark_count, total_bars, total_weight_lb
+               FROM runs WHERE clerk_user_id = %s ORDER BY id DESC LIMIT %s""",
+            (user_id, limit),
+        )
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+def load_run(user_id, run_id):
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            """SELECT id, to_char(created_at, 'YYYY-MM-DD HH24:MI'), template, project,
+                      job_number, detailer, inputs, mark_count, total_bars, total_weight_lb
+               FROM runs WHERE id = %s AND clerk_user_id = %s""",
+            (run_id, user_id),
+        )
+        row = cur.fetchone()
+    if row is None:
+        return None
+    inputs = row[6]
+    if isinstance(inputs, str):
+        inputs = json.loads(inputs or "{}")
+    return {
+        "id": row[0], "created_at": row[1], "template": row[2],
+        "job_info": {"Project": row[3], "Job #": row[4], "Detailer": row[5]},
+        "inputs": inputs or {},
+        "mark_count": row[7], "total_bars": row[8], "total_weight_lb": row[9],
+    }
+
+
+def delete_run(user_id, run_id) -> None:
+    with _conn() as c, c.cursor() as cur:
+        cur.execute("DELETE FROM runs WHERE id = %s AND clerk_user_id = %s", (run_id, user_id))
