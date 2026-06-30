@@ -21,11 +21,8 @@ const COLUMNS: { heading: string; links: { href: string; label: string }[] }[] =
   {
     heading: "Get started",
     links: [
-      { href: "#get-started", label: "Get early access" },
-      {
-        href: `mailto:${SITE.contactEmail}?subject=CNSTRUCT%20early%20access`,
-        label: "Request early access",
-      },
+      { href: SITE.appUrl, label: "Get started" },
+      { href: SITE.appUrl, label: "Log in" },
     ],
   },
 ];

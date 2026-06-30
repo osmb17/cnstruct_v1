@@ -21,12 +21,20 @@ export default function Nav() {
           ))}
         </nav>
 
-        <a
-          href={`mailto:${SITE.contactEmail}?subject=${encodeURIComponent("CNSTRUCT early access")}`}
-          className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-white/90"
-        >
-          Get early access
-        </a>
+        <div className="flex items-center gap-4">
+          <a
+            href={SITE.appUrl}
+            className="hidden text-sm font-medium text-steel transition-colors hover:text-white sm:inline"
+          >
+            Log in
+          </a>
+          <a
+            href={SITE.appUrl}
+            className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-white/90"
+          >
+            Get started
+          </a>
+        </div>
       </div>
     </header>
   );

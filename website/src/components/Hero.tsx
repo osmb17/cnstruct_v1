@@ -37,10 +37,10 @@ export default function Hero() {
 
           <div className="animate-rise mt-9 flex flex-col items-center gap-4">
             <a
-              href={`mailto:${SITE.contactEmail}?subject=${encodeURIComponent("CNSTRUCT early access")}`}
+              href={SITE.appUrl}
               className="inline-flex items-center justify-center rounded-xl bg-ink px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-black"
             >
-              Get early access
+              Get started
             </a>
             <a
               href="#how"
