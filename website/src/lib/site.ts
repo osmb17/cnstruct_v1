@@ -15,7 +15,7 @@ export const SITE = {
   company: "Vista Steel",
   appVersion: "0.1.0",
   // The logged-in web app (sign up, subscribe, generate). Becomes app.cnstruct.io later.
-  appUrl: "https://cnstruct-v1-cj3v.vercel.app",
+  appUrl: "https://app.cnstruct.io",
 } as const;
 
 /**

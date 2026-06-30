@@ -11,9 +11,11 @@ primary_region = 'sjc'
 [env]
   # Turns on server-side auth: require_user now verifies Clerk RS256 tokens.
   CLERK_DOMAIN = 'model-shark-51.clerk.accounts.dev'
-  # Browser origins allowed to call the API (the deployed app + local preview).
+  # Browser origins allowed to call the API (live app + vercel URL + local preview).
   # Not a security boundary; auth is. Exact origins only, never '*'.
-  CNSTRUCT_CORS_ORIGINS = 'https://cnstruct-v1-cj3v.vercel.app,http://localhost:5180'
+  CNSTRUCT_CORS_ORIGINS = 'https://app.cnstruct.io,https://cnstruct-v1-cj3v.vercel.app,http://localhost:5180'
+  # Stripe checkout/portal return URL (the live app).
+  APP_URL = 'https://app.cnstruct.io'
   MPLBACKEND = 'Agg'
   PORT = '8080'
 
