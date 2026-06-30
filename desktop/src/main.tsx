@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { ClerkProvider, SignedIn, SignedOut, SignIn } from '@clerk/clerk-react'
 import './index.css'
 import App from './App.tsx'
+import Gated from './Gated'
+import { IS_TAURI } from './lib/runtime'
 
 // Clerk publishable key (public — safe to ship in the client bundle).
 // Set in .env.local for dev and in the Vercel project env for production.
@@ -10,7 +12,17 @@ const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | u
 
 const root = createRoot(document.getElementById('root')!)
 
-if (!PUBLISHABLE_KEY) {
+if (IS_TAURI) {
+  // Desktop app: a local tool talking to an auth-free bundled sidecar. Clerk
+  // can't load in the Tauri webview (CSP allows only 'self' + the local
+  // sidecar), so skip the sign-in gate and render the app directly. The web
+  // build (below) keeps the Clerk wall.
+  root.render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+} else if (!PUBLISHABLE_KEY) {
   // Fail loud but soft, instead of a blank screen, if the key isn't configured.
   root.render(
     <StrictMode>
@@ -36,9 +48,9 @@ if (!PUBLISHABLE_KEY) {
           },
         }}
       >
-        {/* Signed in: the full app. Signed out: a centered sign-in card. */}
+        {/* Signed in: gate on the server-checked plan. Signed out: sign-in card. */}
         <SignedIn>
-          <App />
+          <Gated />
         </SignedIn>
         <SignedOut>
           <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24 }}>

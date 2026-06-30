@@ -29,6 +29,16 @@ async function errorText(res: Response): Promise<string> {
   }
 }
 
+export interface Me {
+  user_id: string | null
+  plan: string
+  is_admin: boolean
+}
+
+export async function fetchMe(): Promise<Me> {
+  return getJSON<Me>('/api/me')
+}
+
 export async function fetchTemplates(): Promise<string[]> {
   const data = await getJSON<{ templates: string[] }>('/api/templates')
   return data.templates
