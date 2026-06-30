@@ -21,7 +21,7 @@ export default function DownloadSection() {
                 href={SITE.appUrl}
                 className="inline-flex items-center justify-center rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-white/90"
               >
-                Get early access
+                Early access
               </a>
             </div>
 
