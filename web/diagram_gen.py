@@ -974,30 +974,13 @@ def _draw_l_plan(ax, L1_ft, L2_ft, nP):
 
     # dimensions (values come from _DIM_VALUES)
     _ext_dim_h(ax, 0, L1d, 0, -1.15, "L1")
-    _ext_dim_v(ax, 0, L2d, 0, -1.15, "L2")
+    # L2 runs from the wing end down to the bundled corner verts (the 4-dot
+    # row at y=wc), not all the way to the footing front.
+    _ext_dim_v(ax, wc + 0.1, L2d, 0, -1.15, "L2")
     _ext_dim_v(ax, 0, C, L1d, L1d + 0.7, "C", fontsize=8)
     _ext_dim_v(ax, C, W, L1d, L1d + 0.7, "B", fontsize=8)
     _ext_dim_v(ax, 0, W, L1d, L1d + 1.95, "W")
     _callout(ax, C + T, (C + L2d) / 2.0, "T", "", angle=12, dist=1.5)
-
-    # section cut A-A (vertical thru L1)
-    Ax = L1d * 0.70
-    ax.plot([Ax, Ax], [-0.7, W + 0.6], color=_OUTLINE, lw=1.4, zorder=8)
-    for yy, ly in [(W + 0.6, W + 1.0), (-0.7, -1.0)]:
-        ax.annotate("", xy=(Ax - 0.5, yy), xytext=(Ax, yy),
-                    arrowprops=dict(arrowstyle="-|>", color=_OUTLINE, lw=1.4,
-                                    mutation_scale=12))
-        ax.text(Ax, ly, "A", ha="center", va="center", fontsize=10,
-                fontweight="bold", color=_OUTLINE)
-    # section cut B-B (horizontal thru L2)
-    By = (W + L2d) / 2.0
-    ax.plot([-0.7, W + 0.6], [By, By], color=_OUTLINE, lw=1.4, zorder=8)
-    for xx, lx in [(-0.7, -0.95), (W + 0.6, W + 1.0)]:
-        ax.annotate("", xy=(xx, By - 0.5), xytext=(xx, By),
-                    arrowprops=dict(arrowstyle="-|>", color=_OUTLINE, lw=1.4,
-                                    mutation_scale=12))
-        ax.text(lx, By, "B", ha="center", va="center", fontsize=10,
-                fontweight="bold", color=_OUTLINE)
 
     ax.text(0.5, 1.0, "PLAN VIEW", transform=ax.transAxes, ha="center",
             va="top", fontsize=8, fontweight="bold", color=_LABEL)
@@ -1586,6 +1569,26 @@ def _diag_pipe_encasement() -> bytes:
     return _to_png(fig)
 
 
+def _load_base_image(path, max_px=1600):
+    """Load a base drawing as a downscaled RGB array.
+
+    The source PNGs are ~16 MP; matplotlib.imread would expand one to ~0.5 GB of
+    float RGBA and OOM a small server. PIL loads as uint8 and we thumbnail it down
+    before handing a small array to imshow. Overlays use normalized axes coords,
+    so the lower resolution does not move any labels. Falls back to imread where
+    Pillow is unavailable (e.g. a local desktop build with plenty of RAM).
+    """
+    try:
+        from PIL import Image
+        import numpy as _np
+        with Image.open(path) as im:
+            im.thumbnail((max_px, max_px))
+            return _np.asarray(im.convert("RGB"))
+    except Exception:
+        import matplotlib.image as _mpimg
+        return _mpimg.imread(str(path))
+
+
 def _diag_junction() -> bytes:
     """D91A/D91B Junction Structure — PLAN VIEW.
 
@@ -1597,7 +1600,7 @@ def _diag_junction() -> bytes:
     import matplotlib.image as _mpimg
     base = _Path(__file__).parent.parent / "static" / "diagrams" / "junctionstructurediagramdraw.png"
     if base.exists():
-        img = _mpimg.imread(str(base))
+        img = _load_base_image(base)
         ih, iw = img.shape[0], img.shape[1]
         fig, ax = plt.subplots(figsize=(11.0, 11.0 * ih / iw))
         ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
@@ -3153,7 +3156,7 @@ def _diag_wingwall_section() -> bytes:
         vals = {"H": fmt_inches(design_h * 12.0), "T": fmt_inches(row["T"]),
                 "C": fmt_inches(row["C"]), "B": fmt_inches(row["B"]),
                 "W": fmt_inches(row["W"]), "F": fmt_inches(row["F"])}
-        img = _mpimg.imread(str(_base))
+        img = _load_base_image(_base)
         ih, iw = img.shape[0], img.shape[1]
         fig, ax = plt.subplots(figsize=(8.5, 8.5 * ih / iw))
         ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
