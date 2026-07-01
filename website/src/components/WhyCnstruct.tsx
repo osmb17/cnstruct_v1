@@ -1,7 +1,7 @@
 const FEATURES = [
   {
-    title: "Place holder",
-    body: "Need to think of something to say here",
+    title: "Seconds, not hours",
+    body: "Enter a handful of structure dimensions and a full barlist comes back in seconds. The manual takeoff that used to eat an afternoon is done instantly, so your time goes to checking the numbers instead of grinding them out by hand.",
   },
   {
     title: "Built on the standard plans",
