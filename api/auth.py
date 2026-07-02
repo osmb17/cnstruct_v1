@@ -84,10 +84,20 @@ def require_user(request: Request, authorization: Optional[str] = Header(default
     try:
         signing_key = _get_jwks_client().get_signing_key_from_jwt(token)
     except Exception as exc:
-        # JWKS transport / key-resolution problem is a server issue, not a bad
-        # token. Log it; don't leak details to the caller.
-        log.warning("JWKS key resolution failed: %s", exc)
-        raise HTTPException(status_code=503, detail="Auth temporarily unavailable")
+        # Distinguish a real transport failure (can't reach the JWKS endpoint —
+        # our problem, 503) from a malformed token or an unresolvable key id
+        # (the caller's problem, 401). Only a network/connection error is a 503;
+        # everything else (bad JWT shape, missing/unknown kid) is a bad token.
+        from urllib.error import URLError
+        transport_errs = (URLError,)
+        conn_err = getattr(jwt.exceptions, "PyJWKClientConnectionError", None)
+        if conn_err is not None:
+            transport_errs = transport_errs + (conn_err,)
+        if isinstance(exc, transport_errs):
+            log.warning("JWKS transport failure: %s", exc)
+            raise HTTPException(status_code=503, detail="Auth temporarily unavailable")
+        log.info("Token rejected (key resolution): %s", exc)
+        raise HTTPException(status_code=401, detail="Invalid session")
 
     try:
         claims = jwt.decode(
