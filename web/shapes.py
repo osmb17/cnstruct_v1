@@ -81,6 +81,7 @@ _SHAPE_BEND_DEFAULT: dict[str, str] = {
     "Rect":   "T1",   # Type T1  — closed rectangular hoop
     "S6":     "S6",   # Type S6  — rectangular hoop variant
     "T14":    "T14",  # Type T14 — notched rectangular hoop (G2 expanded inlet)
+    "T9":     "T9",   # Type T9  — 45deg leg A + horizontal B + down leg G
     "Spiral": "SP1",  # SP1      — spiral / coil
 }
 
@@ -215,6 +216,12 @@ def _svg_fallback(shape: str) -> str:
         segs.append(_ln(55, 23, 55, 29))   # notch tongue, right side
         segs.append(_ln(55, 29, 44, 29))   # notch tongue, bottom
         segs.append(_ln(44, 29, 44, 10))   # step riser
+
+    elif shape == "T9":
+        # Angled leg A (45deg, folded inward) + horizontal B + down leg G.
+        segs.append(_ln(40, 36, 22, 18))   # A — 45deg leg tucked in under B
+        segs.append(_ln(22, 18, 74, 18))   # B — horizontal top
+        segs.append(_ln(74, 18, 74, 44))   # G — down leg at right
 
     else:
         # Unknown — render as straight bar
