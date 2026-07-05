@@ -12,9 +12,10 @@ primary_region = 'sjc'
   # Turns on server-side auth: require_user now verifies Clerk RS256 tokens.
   # Production Clerk instance (custom domain) — issuer + JWKS derive from this.
   CLERK_DOMAIN = 'clerk.cnstruct.io'
-  # Browser origins allowed to call the API (live app + vercel URL + local preview).
+  # Browser origins allowed to call the API. Only the live app; the throwaway
+  # Vercel preview URL and localhost are intentionally NOT trusted in prod.
   # Not a security boundary; auth is. Exact origins only, never '*'.
-  CNSTRUCT_CORS_ORIGINS = 'https://app.cnstruct.io,https://cnstruct-v1-cj3v.vercel.app,http://localhost:5180'
+  CNSTRUCT_CORS_ORIGINS = 'https://app.cnstruct.io'
   # Stripe checkout/portal return URL (the live app).
   APP_URL = 'https://app.cnstruct.io'
   MPLBACKEND = 'Agg'

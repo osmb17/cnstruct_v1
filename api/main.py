@@ -16,6 +16,7 @@ from __future__ import annotations
 import base64
 import csv
 import io
+import logging
 import threading
 from typing import Any, Optional
 
@@ -74,6 +75,10 @@ app = FastAPI(
     # App-level policy: authenticate every route, then require an active Pro plan
     # on the real-work paths. gate handles public-path and local-mode exemptions.
     dependencies=[Depends(gate)],
+    # On the hosted server, don't publish interactive docs / the OpenAPI schema —
+    # they enumerate the admin + billing routes to anonymous callers. Kept on
+    # locally so the desktop sidecar / dev still has Swagger.
+    **({"docs_url": None, "redoc_url": None, "openapi_url": None} if IS_SERVER else {}),
 )
 
 # CORS policy for the local sidecar.
@@ -106,6 +111,19 @@ else:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+
+# Baseline security headers on the hosted server. setdefault() so CORS headers
+# added by the middleware above are never clobbered. Local sidecar is left alone.
+if IS_SERVER:
+    @app.middleware("http")
+    async def _security_headers(request: Request, call_next):
+        resp = await call_next(request)
+        resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("Referrer-Policy", "no-referrer")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        return resp
 
 
 # ── Request models ───────────────────────────────────────────────────────────
@@ -158,15 +176,35 @@ def _init_db_on_startup() -> None:
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
+    """Cheap liveness check (used by Fly). Does not touch the database."""
     return {"status": "ok", "templates": len(TEMPLATE_REGISTRY)}
 
 
+@app.get("/api/ready")
+def ready() -> dict[str, Any]:
+    """Deep readiness check: verifies the database when one is configured.
+
+    Kept separate from /api/health so a transient Neon cold-start doesn't cause
+    Fly to restart the machine; external uptime monitors can watch this one.
+    """
+    from api import db
+    if db.HAS_DB and not db.ping():
+        raise HTTPException(status_code=503, detail="Database unavailable")
+    return {"status": "ready"}
+
+
 @app.get("/api/me")
-def me(user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+def me(request: Request, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
     """The signed-in user's id and effective plan (unmetered owner locally)."""
     if user is None:
-        return {"user_id": None, "plan": "pro", "is_admin": True}
-    return {"user_id": user, "plan": effective_plan(user), "is_admin": is_admin(user)}
+        return {"user_id": None, "email": None, "plan": "pro", "is_admin": True}
+    email = getattr(request.state, "clerk_email", None)
+    return {
+        "user_id": user,
+        "email": email,
+        "plan": effective_plan(user, email),
+        "is_admin": is_admin(user, email),
+    }
 
 
 @app.get("/api/templates")
@@ -550,7 +588,8 @@ def assistant_chat(req: AssistantChatRequest) -> dict[str, Any]:
     try:
         reply = assistant.chat(template_name, params_raw, bars, warnings, req.messages)
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Assistant error: {exc}")
+        logging.getLogger("cnstruct").warning("Assistant call failed: %s", exc)
+        raise HTTPException(status_code=502, detail="Assistant temporarily unavailable")
     return {"reply": reply}
 
 
@@ -612,5 +651,6 @@ async def stripe_webhook(request: Request) -> dict[str, Any]:
     try:
         etype = billing.handle_event(payload, sig)
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Webhook error: {exc}")
+        logging.getLogger("cnstruct").warning("Stripe webhook rejected: %s", exc)
+        raise HTTPException(status_code=400, detail="Invalid webhook signature or payload")
     return {"received": True, "type": etype}

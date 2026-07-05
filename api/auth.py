@@ -29,6 +29,13 @@ IS_SERVER = bool(os.environ.get("FLY_APP_NAME") or os.environ.get("CNSTRUCT_ENV"
 # (you + your boss). Comma-separated. Bootstrap admins without paying.
 ADMIN_IDS = {i.strip() for i in os.environ.get("CNSTRUCT_ADMIN_IDS", "").split(",") if i.strip()}
 
+# Admins may also be listed by email (case-insensitive) — the preferred path:
+# it survives Clerk instance rebuilds and needs no opaque user-id lookup, so
+# adding a teammate is just appending their email. Requires the Clerk session
+# token to carry an 'email' claim (Dashboard -> Sessions -> customize session
+# token). Falls back cleanly to id-based admin when the claim is absent.
+ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("CNSTRUCT_ADMIN_EMAILS", "").split(",") if e.strip()}
+
 # Fail closed: never run a server with auth disabled.
 if IS_SERVER and not CLERK_DOMAIN:
     raise RuntimeError(
@@ -39,7 +46,7 @@ if IS_SERVER and not CLERK_DOMAIN:
 # Reachable without a session: health, read-only metadata, API docs. Matched by
 # exact path or a real path-segment boundary (p + '/'), so a future sensitive
 # route sharing one of these prefixes can never auto-exempt.
-_PUBLIC_PREFIXES = ("/api/health", "/api/templates", "/api/standard-table",
+_PUBLIC_PREFIXES = ("/api/health", "/api/ready", "/api/templates", "/api/standard-table",
                     "/api/mascot", "/api/stripe")  # stripe webhook is signature-verified, not Clerk-authed
 _PUBLIC_EXACT = {"/", "/docs", "/redoc", "/openapi.json"}
 
@@ -48,6 +55,20 @@ def _is_public(path: str) -> bool:
     if path in _PUBLIC_EXACT:
         return True
     return any(path == p or path.startswith(p + "/") for p in _PUBLIC_PREFIXES)
+
+
+def _extract_email(claims: dict) -> Optional[str]:
+    """Pull a normalized email from Clerk session-token claims, if present.
+
+    Clerk's default session token does NOT include email; it appears only if the
+    instance is configured to add it. We check the common claim names and
+    normalize (lower/strip) so admin-by-email matching is stable.
+    """
+    for key in ("email", "email_address", "primary_email", "primary_email_address"):
+        val = claims.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip().lower()
+    return None
 
 
 _jwks_client = None
@@ -115,6 +136,11 @@ def require_user(request: Request, authorization: Optional[str] = Header(default
     sub = claims.get("sub")
     if not sub or not isinstance(sub, str):
         raise HTTPException(status_code=401, detail="Invalid session")
+    # Stash the verified identity so downstream admin checks (gate, require_admin,
+    # /api/me) can match on email without re-decoding. Email is present only when
+    # the Clerk session token includes it; id-based admin still works without it.
+    request.state.clerk_user_id = sub
+    request.state.clerk_email = _extract_email(claims)
     return sub
 
 
@@ -141,13 +167,18 @@ def require_plan(plan: str = "pro"):
     return _dep
 
 
-def is_admin(user_id: Optional[str]) -> bool:
-    return bool(user_id) and user_id in ADMIN_IDS
+def is_admin(user_id: Optional[str], email: Optional[str] = None) -> bool:
+    """Admin if the Clerk user id is allowlisted OR the (verified) email is."""
+    if user_id and user_id in ADMIN_IDS:
+        return True
+    if email and email.strip().lower() in ADMIN_EMAILS:
+        return True
+    return False
 
 
-def effective_plan(user_id: Optional[str]) -> str:
+def effective_plan(user_id: Optional[str], email: Optional[str] = None) -> str:
     """The user's plan, with admins always Pro. DB is the source of truth."""
-    if is_admin(user_id):
+    if is_admin(user_id, email):
         return "pro"
     if not user_id:
         return "free"
@@ -155,8 +186,9 @@ def effective_plan(user_id: Optional[str]) -> str:
     return db.get_plan(user_id)
 
 
-def require_admin(user: Optional[str] = Depends(require_user)) -> Optional[str]:
-    if not is_admin(user):
+def require_admin(request: Request, user: Optional[str] = Depends(require_user)) -> Optional[str]:
+    email = getattr(request.state, "clerk_email", None)
+    if not is_admin(user, email):
         raise HTTPException(status_code=403, detail="Admin only")
     return user
 
@@ -177,6 +209,7 @@ def gate(request: Request, authorization: Optional[str] = Header(default=None)) 
         return None  # public path or local/desktop (unmetered)
     path = request.url.path
     if any(path == p or path.startswith(p) for p in _PRO_PREFIXES):
-        if effective_plan(user) != "pro":
+        email = getattr(request.state, "clerk_email", None)
+        if effective_plan(user, email) != "pro":
             raise HTTPException(status_code=402, detail="This feature requires the Pro plan.")
     return user

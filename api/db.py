@@ -82,6 +82,24 @@ def init_db() -> None:
         cur.execute(_SCHEMA)
 
 
+def ping() -> bool:
+    """Lightweight DB reachability probe for the readiness check.
+
+    Returns True if a trivial query succeeds (or no DB is configured), False on
+    any connection/query error, so a dead Neon does not read as healthy.
+    """
+    if not HAS_DB:
+        return True
+    try:
+        with _conn() as c, c.cursor() as cur:
+            cur.execute("SELECT 1")
+            cur.fetchone()
+        return True
+    except Exception as exc:
+        log.warning("DB ping failed: %s", exc)
+        return False
+
+
 # Plans considered to grant access for their tier. Anything else => free.
 _ACTIVE_STATUSES = ("active", "trialing")
 
