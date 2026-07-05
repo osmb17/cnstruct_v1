@@ -3,18 +3,18 @@ import { Clock, AlertTriangle, Users } from "./icons";
 const PAINS = [
   {
     Icon: Clock,
-    title: "Hours, not minutes",
-    body: "A single structure's barlist is taken off by hand, bar by bar: repetitive, slow work that scales linearly with every job.",
+    title: "Minutes, not hours",
+    body: "Manually calculating bars, checking dimensions, and creating shop drawings can take hours. CNSTRUCT turns complex Caltrans structures into accurate barlists and shop drawings in minutes.",
   },
   {
     Icon: AlertTriangle,
-    title: "Unforgiving to get wrong",
-    body: "Bend deductions, hook extensions, and lap lengths leave no room for slips. One bad number changes a cut length and the steel is wrong.",
+    title: "Small Mistakes, Big Consequences",
+    body: "Every dimension matters in rebar detailing. A small error in a bend, length, or quantity can create fabrication issues before the steel ever reaches the jobsite.",
   },
   {
     Icon: Users,
-    title: "Locked in a few heads",
-    body: "The know-how lives with a handful of specialists, so detailing capacity is hard to add and even harder to replace.",
+    title: "Experience That's Hard to Replace",
+    body: "Decades of detailing knowledge lives with experienced detailers. CNSTRUCT helps turn that expertise into a repeatable process that can scale beyond one person.",
   },
 ];
 
@@ -27,7 +27,8 @@ export default function Problem() {
             The problem
           </span>
           <h2 className="mt-3 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-            Rebar detailing is slow, exacting, and hard to scale.
+            Rebar detailing is time-consuming, complex, and highly dependent
+            on manual calculations.
           </h2>
         </div>
 
