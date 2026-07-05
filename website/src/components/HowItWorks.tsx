@@ -1,20 +1,18 @@
-import { EXPORT_FORMATS } from "@/lib/site";
-
 const STEPS = [
   {
     n: "01",
-    title: "Enter the geometry",
-    body: "Pick a structure type and enter the dimensions you already have: pipe diameter, wall height, span, cover, slab thickness. Sensible defaults and live diagrams keep input fast.",
+    title: "Select Your Structure",
+    body: "Choose the Caltrans standard structure you need to build. CNSTRUCT follows the applicable standard plans, tables, and detailing requirements specific to that structure.",
   },
   {
     n: "02",
-    title: "The engine applies the standard plan",
-    body: "CNSTRUCT runs the governing Caltrans standard-plan formulas as deterministic rules (bend deductions, hook extensions, lap and spacing logic) to size and count every bar.",
+    title: "Enter Your Project Dimensions",
+    body: "Input the field conditions unique to your project: heights, spans, wall thicknesses, openings, clearances, and other required parameters. CNSTRUCT guides your inputs with built-in checks, notes, and standard requirements.",
   },
   {
     n: "03",
-    title: "Export a fabrication-ready barlist",
-    body: `Get a complete barlist with marks, sizes, quantities, cut lengths, bend types, and leg dimensions, ready to export to ${EXPORT_FORMATS.join(", ")}.`,
+    title: "Generate Your Barlist & Shop Drawing",
+    body: "CNSTRUCT applies Caltrans detailing rules to calculate bar sizes, quantities, cut lengths, bends, and dimensions. If a design condition falls outside standard requirements, CNSTRUCT identifies the issue, explains the conflict, and helps you continue with the correct information.",
   },
 ];
 
@@ -27,11 +25,14 @@ export default function HowItWorks() {
             How it works
           </span>
           <h2 className="mt-3 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-            Hours of manual takeoff, replaced by three steps.
+            Hours of manual detailing, simplified into three steps.
           </h2>
           <p className="mt-4 text-lg text-muted">
-            Rebar detailing is repetitive, formula-driven, and unforgiving of
-            arithmetic slips. CNSTRUCT does the bar math the same way every time.
+            Caltrans structures follow defined standards, tables, and formulas,
+            but every project has unique field conditions. CNSTRUCT combines
+            standard-plan requirements with your project dimensions to generate
+            accurate barlists and shop drawings while checking for compliance
+            along the way.
           </p>
         </div>
 

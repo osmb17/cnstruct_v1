@@ -1,19 +1,28 @@
-const FEATURES = [
+const FEATURES: { title: string; paragraphs: string[] }[] = [
   {
-    title: "Seconds, not hours",
-    body: "Enter a handful of structure dimensions and a full barlist comes back in seconds. The manual takeoff that used to eat an afternoon is done instantly, so your time goes to checking the numbers instead of grinding them out by hand.",
+    title: "Seconds, Not Hours",
+    paragraphs: [
+      "Enter your structure dimensions and generate a complete barlist and shop drawing in seconds. CNSTRUCT automates the manual calculations, allowing detailers to spend more time reviewing the final output instead of building every bar from scratch.",
+    ],
   },
   {
-    title: "Built on the standard plans",
-    body: "Each structure encodes its governing Caltrans standard-plan sheet (bend deductions, hook extensions, lap and spacing logic) as a tested rule set, not a spreadsheet someone forgot to update.",
+    title: "Built on Standard Plans",
+    paragraphs: [
+      "Each structure follows the applicable Caltrans standard plans, tables, and detailing requirements. CNSTRUCT applies the required calculations for bar dimensions, spacing, lap lengths, and bend requirements through a consistent standards-based engine.",
+    ],
   },
   {
-    title: "Complete, fabrication-ready output",
-    body: "Every bar comes with its mark, size, quantity, cut length, bend type, and leg dimensions, and exports straight to CSV, XML, Excel, or PDF for the shop.",
+    title: "Complete Fabrication-Ready Output",
+    paragraphs: [
+      "Generate detailed barlists and shop drawings with bar marks, sizes, quantities, cut lengths, bend types, and leg dimensions. Export your completed details into the formats your team needs for fabrication and review.",
+    ],
   },
   {
-    title: "Built by people who detail rebar",
-    body: "CNSTRUCT comes out of real Caltrans rebar detailing at Vista Steel. The rule sets encode how the work is actually done and are checked against real barlists, so the output reflects shop practice, not a generic estimate.",
+    title: "Built by People Who Detail, Fabricate, and Place Rebar",
+    paragraphs: [
+      "CNSTRUCT was developed from 57 years of real-world reinforcing steel experience at Vista Steel. Our standards-based engine is built from decades of detailing, fabrication, and field installation knowledge, ensuring the output is not only calculated correctly, but practical to fabricate and place.",
+      "Every barlist is created with an understanding of how reinforcing steel moves from the drawing, to the shop, to the jobsite. CNSTRUCT combines Caltrans standards with hands-on industry experience to generate rebar details that work in the real world.",
+    ],
   },
 ];
 
@@ -26,7 +35,7 @@ export default function WhyCnstruct() {
             Why CNSTRUCT
           </span>
           <h2 className="mt-3 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-            Detailing you can hand straight to the shop.
+            Caltrans rebar detailing, ready for fabrication.
           </h2>
         </div>
 
@@ -37,7 +46,11 @@ export default function WhyCnstruct() {
               className="rounded-2xl border border-line bg-white p-7"
             >
               <h3 className="text-xl font-semibold text-ink">{f.title}</h3>
-              <p className="mt-3 leading-relaxed text-muted">{f.body}</p>
+              {f.paragraphs.map((p) => (
+                <p key={p.slice(0, 24)} className="mt-3 leading-relaxed text-muted">
+                  {p}
+                </p>
+              ))}
             </div>
           ))}
         </div>
