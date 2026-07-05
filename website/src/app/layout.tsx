@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 const title = `${SITE.name} · ${SITE.tagline}`;
 const description =
-  "CNSTRUCT turns structure geometry into a fabrication-ready, Caltrans-standard rebar barlist: bar marks, sizes, quantities, cut lengths, bend types, and leg dimensions. A deterministic engine for civil and structural detailing teams.";
+  "CNSTRUCT transforms field dimensions into accurate Caltrans-standard rebar barlists and shop drawings for civil and structural detailing teams.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(`https://${SITE.domain}`),

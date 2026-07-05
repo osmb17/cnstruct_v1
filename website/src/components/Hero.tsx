@@ -29,10 +29,10 @@ export default function Hero() {
           </h1>
 
           <p className="animate-rise mx-auto mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-muted">
-            CNSTRUCT turns structure dimensions into a complete Caltrans-standard
-            barlist: bar marks, sizes, quantities, cut lengths, bend types, and
-            leg dimensions. A deterministic engine: the same inputs always
-            produce the same barlist.
+            CNSTRUCT transforms field dimensions into accurate Caltrans-standard
+            rebar barlists and shop drawings. Select the Caltrans structure you
+            need to build, enter your project dimensions, and instantly generate
+            a complete barlist with a shop drawing built to Caltrans standards.
           </p>
 
           <div className="animate-rise mt-9 flex flex-col items-center gap-4">
