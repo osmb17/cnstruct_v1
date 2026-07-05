@@ -1,62 +1,29 @@
 # CNSTRUCT — To-Do List
 
----
-
-## 🔴 Now (Active)
-
-- [ ] **D84 Wingwall** — review rules, confirm formulas against 2025 standard plan
-- [ ] **D85 Wingwall** — review rules, confirm formulas against 2025 standard plan
-- [ ] Run full test suite after wingwall changes (`pytest vistadetail/tests/test_engine.py -x -q`)
-- [ ] Add Caltrans page to the app
+Regenerated 2026-07-05. Shipped phases (Streamlit retirement, Tauri desktop app,
+website + Clerk/Stripe purchase flow, web app launch) removed; see git history.
 
 ---
 
-## 🟡 Phase 1 — Ship RebarGenerator v1
+## Now (Active)
 
-- [ ] Make GitHub repo private
-- [ ] Enable private contributions on GitHub profile
-- [ ] Final UX polish pass on current Streamlit app
-- [ ] Confirm all supported structure types are production-ready
-- [ ] Get domain access from Dane (cnstruct.io registrar login)
+- [ ] Send Dane the Retaining Wall Type 1 question list (docs/retaining_wall_dane_review.md, 14 questions)
+- [ ] Apply Dane's answers to caltrans_ret_wall_rules.py / wingwall_rules.py as they come in
+- [ ] L Headwall open items pending Dane (docs/l_headwall_dane_review.md: EF-HORIZ counts, FTG LONGL shape, Note 4 scaling, diag shape, 6B56 saddle)
+- [ ] Remove the dead IS_TAURI flag from desktop/src/lib/runtime.ts
 
----
+## Product
 
-## 🟠 Phase 2 — Website + Purchase Flow (cnstruct.io)
+- [ ] Add Caltrans standard-plans page to the app
+- [ ] Confirm remaining field-practice templates (slabs, pads, sound wall, seatwall, cage) with Dane
 
-- [ ] Build Next.js landing page (hero, features, pricing)
-- [ ] Set up Clerk for user authentication (signup, login, account dashboard)
-- [ ] Set up Stripe Checkout for subscriptions
-- [ ] Deploy to Vercel
-- [ ] Point cnstruct.io DNS to Vercel
-- [ ] Download button in account dashboard (post-subscription)
-- [ ] Confirmation email on signup
+## VistaProgram (Pro Tier / PDF Intake)
 
----
-
-## 🔵 Phase 3 — Desktop App
-
-- [ ] Replace Streamlit UI with React frontend
-- [ ] Wrap Python engine as a local API (FastAPI)
-- [ ] Package with Tauri → .dmg (Mac) + .exe (Windows)
-- [ ] License verification on app launch (calls hosted API)
-- [ ] Host license/auth API on Railway
-- [ ] End-to-end test: subscribe → download → launch → verified
-
----
-
-## 🟣 Phase 4 — VistaProgram (Pro Tier / PDF Intake)
-
-- [ ] Run headwall regression to validate caltrans_params fix
-- [ ] Push VistaProgram commits (resolve index.lock first)
-- [ ] Port D84/D85 wingwall solver to VistaProgram
-- [ ] Port D80 box culvert solver to VistaProgram
-- [ ] Port D91 junction structure solver to VistaProgram
 - [ ] Wire VistaProgram as PDF upload → parametric → barlist pipeline
+- [ ] Port D84/D85 wingwall, D80 box culvert, D91 junction solvers to VistaProgram
 - [ ] Position as Pro tier upgrade on cnstruct.io
 
----
-
-## 🌐 Phase 5 — Expansion
+## Expansion
 
 - [ ] WSDOT standard plans (Washington DOT)
 - [ ] ODOT standard plans (Oregon DOT)

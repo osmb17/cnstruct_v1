@@ -1,75 +1,74 @@
 # CNSTRUCT
 
-CNSTRUCT is a Caltrans-standard rebar barlist generator for cast-in-place concrete structures.
+CNSTRUCT is a Caltrans-standard rebar barlist generator for cast-in-place concrete structures, live at [app.cnstruct.io](https://app.cnstruct.io).
 
 ---
 
 ## Overview
 
-CNSTRUCT reads structure geometry - pipe diameter, wall height, span, cover, similar inputs, and produces a complete rebar barlist: bar mark, size, quantity, cut length, bend type, and leg dimensions. Output is fabrication ready and follows Caltrans standard plan conventions.
+CNSTRUCT reads structure geometry (pipe diameter, wall height, span, cover, and similar inputs) and produces a complete, fabrication-ready rebar barlist: bar mark, size, quantity, cut length, bend type, and leg dimensions, plus a live 2D/isometric diagram, a step-by-step reasoning log, and PDF / CSV / XML / XLSX export.
 
-The calculation engine implements the governing formulas from the Caltrans standard plan sheets (D80, D84, D85, D89A/B, D91A/B, D73A, D74/D75) as deterministic rules. No AI or probabilistic guessing is involved in the bar calculations — given the same inputs, the engine always produces the same barlist.
-
----
+The calculation engine implements the governing formulas from the Caltrans standard plan sheets as deterministic rules. No AI or probabilistic guessing is involved in the bar calculations: given the same inputs, the engine always produces the same barlist. Formulas are reviewed against gold barlists and by a rebar detailing expert; open review items are tracked in [docs/](docs/).
 
 ## Supported Structure Types
 
-| Structure | Standard Plan 2025 |
-|---|---|
-| Headwall | D89A / D89B |
-| Junction Structure | D91A / D91B |
-| Box Culvert | D80 |
-| Double Box Culvert | D81 |
-| G2 Expanded Inlet | D73A |
-| G-Type Inlets (G1–G6) | D74 / D75 |
-| L-Headwall | D89A / D89B|
-| Wing Wall | D84 / D85 |
-| Collar | — |
-| Concrete Header | — |
-| Pipe Encasement | — |
-| Retaining Wall | — |
-| Flat Slab / Dual Slab | — |
-| Spread Footing | — |
-| Equipment Pad | — |
-| Slab on Grade | — |
-| Sound Wall | — |
-| Seatwall | — |
+30 templates. Those tied to a Caltrans standard plan:
 
----
+| Structure | Standard Plan (2025) |
+|---|---|
+| Straight Headwall / L Headwall | D89A / D89B |
+| Junction Structure | D91A / D91B |
+| Box Culvert / Double Box Culvert | D80 / D81 |
+| Wingwall (Types A–E) | D84 / D85 |
+| Caltrans Retaining Wall (Type 1) | B3-1A / B3-1B / B3-1C |
+| G2 Expanded Inlet (+ tops) | D73A |
+| G-Type Inlets (G1–G6, 9" wall) | D72B / D74 / D75 |
+
+Plus general field-practice templates: Retaining Wall, Sound Wall, Seatwall, Concrete Pipe Collar, Pipe Encasement, Concrete Header, Flat Slab, Dual Slab, Slab on Grade, Equipment Pad, Switchboard Pad, Fuel Foundation, Spread Footing, Drilled Shaft Cage.
+
+## Architecture
+
+```
+desktop/  React + Vite SPA  ──HTTPS──▶  api/  FastAPI on Fly.io  ──imports──▶  vistadetail/engine/
+(Vercel, app.cnstruct.io)              (Clerk auth, Neon DB,                  (pure-Python rule engine)
+                                        Stripe billing)                        + web/ (diagrams, exports)
+```
 
 ## Repository Layout
 
 ```
-api/                            FastAPI backend (deployed to Fly.io via Dockerfile)
-  main.py                       All /api/* routes — generate, export, diagram, history, billing
-  auth.py  billing.py  db.py    Clerk JWT auth, Stripe billing, Neon plan store
-desktop/                        React + Vite web frontend (deployed to Vercel)
-  src/                          App.tsx, api.ts, components/ — the live UI
-web/                            Rendering + config helpers imported by api/main.py
-  assistant.py                  AI assistant integration
-  caltrans_tables.py            Caltrans lookup tables (D-sheet)
-  defaults.py                   Field visibility — inline vs. Advanced
-  diagram_gen.py                Live diagram rendering
-  pdf_gen.py  exporters.py      PDF / XML / XLSX export
-vistadetail/engine/
-  calculator.py                 generate_barlist() — runs templates + rules
-  schema.py                     BarRow, InputField, Params, fmt_inches
-  hooks.py                      Bend deductions and hook extension tables
-  templates/                    One .py per structure type
-  rules/                        One .py per structure type
-    __init__.py                 RULE_REGISTRY — maps rule name → function
-vistadetail/tests/
-  test_engine.py                482 unit tests
-static/shapes/                  Bar shape PNG thumbnails
+api/                 FastAPI backend: generate, diagram, export, history,
+                     assistant, billing (Clerk + Neon + Stripe)
+desktop/             React + Vite web frontend (see desktop/README.md)
+web/                 Diagram rendering, exports, Caltrans tables, form defaults
+vistadetail/engine/  Calculation engine: templates/ (inputs) + rules/ (formulas)
+vistadetail/tests/   test_engine.py: 494 unit tests
+website/             Next.js marketing site, cnstruct.io (see website/README.md)
+static/              Bar-shape thumbnails and reference diagrams
+docs/                Expert review trackers and code audit
 ```
 
----
+## Local Development
+
+```bash
+# Engine tests (run before every commit)
+python3 -m pytest vistadetail/tests/test_engine.py -x -q
+
+# API backend
+pip install -r api/requirements.txt
+python3 -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --reload
+
+# Frontend (proxies /api to the backend)
+cd desktop && npm install && npm run dev    # http://localhost:5180
+```
+
+## Deployment
+
+Pushing to `main` auto-deploys the API to Fly.io (`.github/workflows/fly-deploy.yml`, Dockerfile at repo root). Vercel auto-deploys `desktop/` (app.cnstruct.io) and `website/` (cnstruct.io).
 
 ## Authors
 
 Vista Steel, OM
-
----
 
 ## License
 
