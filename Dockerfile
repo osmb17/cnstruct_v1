@@ -1,8 +1,7 @@
 # CNSTRUCT API — production container (Fly.io).
 #
-# Serves the same FastAPI app (api.main:app) the desktop sidecar runs, but as a
-# proper multi-user web server: binds 0.0.0.0, no parent-PID watchdog, gunicorn
-# with uvicorn workers. The rebar engine is copied unmodified.
+# Serves the FastAPI app (api.main:app) as a multi-user web server: binds
+# 0.0.0.0, gunicorn with uvicorn workers. The rebar engine is copied unmodified.
 FROM python:3.12-slim
 
 # Runtime libs for numpy/matplotlib + fonts so diagram/PDF text renders.

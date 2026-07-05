@@ -5,24 +5,31 @@
 
 ## What This Is
 
-**CNSTRUCT** is a Streamlit web app that generates Caltrans-standard rebar barlists for cast-in-place concrete structures (headwalls, box culverts, inlet structures, junction structures, wingwalls, etc.).
+**CNSTRUCT** generates Caltrans-standard rebar barlists for cast-in-place concrete structures (headwalls, box culverts, inlet structures, junction structures, wingwalls, etc.).
 
-- **Live app**: Streamlit Community Cloud. After every push to `main`, reboot the app from the Streamlit dashboard.
+- **Live app**: React frontend (`desktop/src`) deployed to Vercel + FastAPI backend (`api/main.py`) on Fly.io, auto-deployed from `main` (see `.github/workflows/fly-deploy.yml`). Clerk auth, Neon DB, Stripe billing.
 - **Rebar expert / reviewer**: Dane Rios (emails shared in conversation threads). His feedback takes priority over any formula assumptions.
-- **Test suite**: `python3 -m pytest vistadetail/tests/test_engine.py -x -q` — must stay at 471 passed before any commit.
+- **Test suite**: `python3 -m pytest vistadetail/tests/test_engine.py -x -q` — must stay green (482 passed) before any commit.
+
+> The old Streamlit app (`app.py`) and the Tauri desktop wrapper (`desktop/src-tauri`) were retired 2026-07-04, along with the legacy Excel/xlwings toolchain (`vistadetail/cli.py`, `excel_bridge.py`, `workbook/`, `engine/{heatmap,composer,cost_estimate}.py`). Do not resurrect them. `desktop/` is now purely the shared React web frontend.
 
 ---
 
 ## Repo Layout
 
 ```
-app.py                          Streamlit entry point (deployed)
-web/
-  defaults.py                   PRIMARY_INPUTS dict — controls which fields appear inline vs. in Advanced expander
+api/                            FastAPI backend (deployed to Fly via Dockerfile)
+  main.py                       All /api/* routes — generate, export, diagram, history, billing, assistant
+  auth.py  billing.py  db.py    Clerk JWT auth, Stripe billing, Neon plan store
+desktop/                        Shared React frontend (Vercel web app; runtime IS_TAURI flag is now unused)
+  src/                          App.tsx, api.ts, components/ — the live UI
+web/                            Rendering + config helpers imported by api/main.py
+  defaults.py                   PRIMARY_INPUTS dict — controls which fields the form shows inline vs. Advanced
   assistant.py                  AI assistant integration
   caltrans_tables.py            Caltrans lookup tables (D-sheet)
-  diagram_gen.py                Live diagram rendering for web UI
-  history.py                    SQLite run history
+  diagram_gen.py                Live diagram rendering
+  pdf_gen.py  exporters.py      PDF / XML / XLSX export
+  iso_dispatch.py  *_iso.py     Isometric 3D-fold diagram renderers
 vistadetail/engine/
   schema.py                     BarRow, InputField, Params, fmt_inches
   calculator.py                 generate_barlist() — runs templates + rules
@@ -32,7 +39,7 @@ vistadetail/engine/
   rules/                        One .py per structure type (calculation rules)
     __init__.py                 RULE_REGISTRY dict — maps rule name → function
 vistadetail/tests/
-  test_engine.py                471 unit tests — run before every push
+  test_engine.py                482 unit tests — run before every push
 static/shapes/                  Bar shape PNG thumbnails
 ```
 
@@ -96,7 +103,7 @@ BarRow(
 )
 ```
 
-**Streamlit table columns**: Mark | Size | Qty | Length | Type(SVG) | Bend # | A | B | C | D | G | Notes | Ref | Review
+**Barlist table columns** (React UI): Mark | Size | Qty | Length | Type(SVG) | Bend # | A | B | C | D | G | Notes | Ref | Review
 
 **Notes format** (Dane's preferred style — show formula with actual values):
 ```
@@ -180,8 +187,8 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 
 - No `Co-Authored-By` lines in commit messages
 - Never push without explicit user approval ("push")
-- Streamlit Cloud requires a **manual reboot** after every push (Streamlit dashboard)
-- Test suite must pass (471 tests) before any commit
+- Pushing to `main` auto-deploys the Fly backend (`.github/workflows/fly-deploy.yml`); Vercel auto-deploys the `desktop/` frontend
+- Test suite must pass (482 tests) before any commit
 
 ---
 

@@ -1,55 +1,36 @@
-# CNSTRUCT Desktop App
+# CNSTRUCT Web Frontend
 
-A native desktop version of the CNSTRUCT rebar barlist generator, built with
-**Tauri** (native shell) + **React** (UI) on top of the existing Python rebar
-engine (served by a small **FastAPI** sidecar).
+The React + Vite single-page app for CNSTRUCT (`app.cnstruct.io`). It talks to
+the FastAPI backend (`api/main.py`) and is deployed to **Vercel**.
 
-This is the desktop build. The Streamlit web app is unaffected and still lives
-at the repo root (`app.py`).
+> Historically this bundle also shipped as a Tauri desktop app; that wrapper was
+> retired on 2026-07-04. The `IS_TAURI` runtime flag in `src/lib/runtime.ts` is
+> now always false and can be removed when convenient.
 
-## How to start it (development)
+## Develop locally
 
-From the repo root:
+Two processes: the API backend and the Vite dev server.
 
 ```bash
+# 1. API backend (repo root) — Vite proxies /api to it (see vite.config.ts)
+python3 -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --reload
+
+# 2. Frontend dev server (this directory)
 cd desktop
-./run-dev.sh
+npm install       # first time only
+npm run dev       # http://localhost:5180
 ```
 
-That single script:
+## Build
 
-1. Frees ports 8000 and 5180 if something is already using them.
-2. Starts the Python API sidecar on `http://127.0.0.1:8000`.
-3. Waits until the API is healthy.
-4. Opens the native CNSTRUCT window (Tauri also starts the Vite UI on 5180).
+```bash
+npm run build     # tsc -b && vite build → dist/
+```
 
-To stop everything: press **Ctrl-C** in that terminal. Both the window and the
-API sidecar shut down together.
-
-### First run is slow, later runs are fast
-
-The very first launch compiles the Rust shell, which can take a couple of
-minutes. After that the compiled binary is cached, so later launches open in a
-few seconds.
-
-## What's running under the hood
-
-| Piece         | Port | Command                                       |
-|---------------|------|-----------------------------------------------|
-| API sidecar   | 8000 | `python3 -m uvicorn api.main:app --port 8000` |
-| Vite (UI dev) | 5180 | started automatically by Tauri                |
-| Native window | —    | `npx tauri dev`                               |
-
-You normally never run these by hand — `./run-dev.sh` does it all.
+Vercel runs this build. Set `VITE_CLERK_PUBLISHABLE_KEY` and the API base
+(`VITE_API_BASE`, or leave empty for same-origin) in the Vercel project env.
 
 ## Requirements
 
-- **Node.js** (for the React/Vite UI and the Tauri CLI)
-- **Rust / cargo** (installed via `rustup`; lives in `~/.cargo/bin`)
-- **Python 3** with the API deps installed: `pip install -r api/requirements.txt`
-
-## Roadmap
-
-- Bundle the Python sidecar with PyInstaller so end users don't need Python.
-- Produce signed installers (`.dmg` for macOS, `.msi` for Windows).
-- Auto-update from the Vista Steel domain.
+- **Node.js** (React/Vite)
+- **Python 3** with API deps: `pip install -r api/requirements.txt`

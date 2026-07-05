@@ -39,13 +39,18 @@ The calculation engine implements the governing formulas from the Caltrans stand
 
 ## Repository Layout
 
-app.py                          Streamlit entry point (deployed)
-web/
+```
+api/                            FastAPI backend (deployed to Fly.io via Dockerfile)
+  main.py                       All /api/* routes — generate, export, diagram, history, billing
+  auth.py  billing.py  db.py    Clerk JWT auth, Stripe billing, Neon plan store
+desktop/                        React + Vite web frontend (deployed to Vercel)
+  src/                          App.tsx, api.ts, components/ — the live UI
+web/                            Rendering + config helpers imported by api/main.py
   assistant.py                  AI assistant integration
   caltrans_tables.py            Caltrans lookup tables (D-sheet)
-  defaults.py                   Field visibility — inline vs. Advanced expander
-  diagram_gen.py                Live diagram rendering for the web UI
-  history.py                    SQLite run history
+  defaults.py                   Field visibility — inline vs. Advanced
+  diagram_gen.py                Live diagram rendering
+  pdf_gen.py  exporters.py      PDF / XML / XLSX export
 vistadetail/engine/
   calculator.py                 generate_barlist() — runs templates + rules
   schema.py                     BarRow, InputField, Params, fmt_inches
@@ -54,11 +59,8 @@ vistadetail/engine/
   rules/                        One .py per structure type
     __init__.py                 RULE_REGISTRY — maps rule name → function
 vistadetail/tests/
-  test_engine.py                474 unit tests
+  test_engine.py                482 unit tests
 static/shapes/                  Bar shape PNG thumbnails
-requirements.txt
-runtime.txt                     Pinned Python version for Streamlit Cloud
-setup.sh / setup.bat            Local venv installer
 ```
 
 ---
