@@ -22,6 +22,15 @@ if (IS_TAURI) {
       <App />
     </StrictMode>,
   )
+} else if (import.meta.env.DEV && import.meta.env.VITE_LAYOUT_PREVIEW === '1') {
+  // Dev-server-only layout preview (never in production bundles): renders the
+  // shell without the Clerk wall so UI work can be checked in a plain browser.
+  // Enable with VITE_LAYOUT_PREVIEW=1 in desktop/.env.development.local.
+  root.render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
 } else if (!PUBLISHABLE_KEY) {
   // Fail loud but soft, instead of a blank screen, if the key isn't configured.
   root.render(

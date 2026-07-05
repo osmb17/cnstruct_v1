@@ -704,3 +704,62 @@ table.barlist .shape-img {
   padding: 9px; font-weight: 700; cursor: pointer;
 }
 .assistant-hint { color: var(--muted); font-size: 0.78rem; }
+
+/* ── Mobile / narrow screens (Dane feedback 2026-07-05) ──────────────
+   Under 860px the desktop two-pane grid can't fit: stack the panels and
+   let the page scroll as one document instead of two inner scrollers. */
+@media (max-width: 860px) {
+  .app { height: auto; min-height: 100dvh; }
+  .layout { display: block; }
+  .panel { overflow-y: visible; padding: 14px; }
+  .inputs { border-right: none; border-bottom: 1px solid var(--line); }
+
+  .topbar { flex-wrap: wrap; gap: 8px; padding: 10px 14px; }
+  .topbar .title { font-size: 1rem; }
+  .topbar .badge { display: none; }
+
+  /* iOS Safari auto-zooms any focused control under 16px — a big part of
+     the "rough on phone" feel. Keep every text control at 16px. */
+  .template-select,
+  .field-input,
+  .job-row input,
+  .assistant-input textarea,
+  .assistant-setup input {
+    font-size: 16px;
+  }
+
+  .job-row { grid-template-columns: 1fr; }
+
+  .summary-cards {
+    grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+    gap: 8px;
+  }
+  .card { padding: 10px 12px; }
+  .card-value { font-size: 1.2rem; }
+
+  .export-bar { flex-wrap: wrap; }
+  .btn-export { flex: 1 1 44%; padding: 10px 8px; }
+
+  /* Barlist: 14 columns can't compress into 375px — scroll sideways
+     inside the card instead of clipping (was overflow: hidden). */
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table.barlist { min-width: 860px; }
+
+  .ref-slice-wrap { max-width: 100%; overflow-x: auto; }
+  .diagram-img { max-height: 320px; }
+  .placeholder { margin-top: 40px; }
+
+  /* Icon-only chat FAB: the "Ask Ray" pill covered content on phones. */
+  .assistant-fab { right: 14px; bottom: 14px; padding: 11px; border-radius: 50%; }
+  .assistant-fab span { display: none; }
+  .assistant-panel {
+    right: 8px;
+    bottom: 8px;
+    width: calc(100vw - 16px);
+    height: 70dvh;
+  }
+
+  .history-overlay { padding-top: 24px; }
+  .history-modal { padding: 14px; }
+  .history-table { font-size: 0.8rem; }
+}

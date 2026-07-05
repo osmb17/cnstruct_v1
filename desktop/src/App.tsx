@@ -15,6 +15,7 @@ import HistoryPanel from './components/HistoryPanel'
 import AssistantChat from './components/AssistantChat'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
+import { IS_LAYOUT_PREVIEW, IS_TAURI } from './lib/runtime'
 import './App.css'
 
 type Job = { detailer: string; project: string; jobNo: string }
@@ -255,7 +256,9 @@ export default function App() {
         <span className="title">Rebar Detail Generator</span>
         <button className="btn-history" onClick={openHistory}>Saved Jobs</button>
         <span className="badge">Vista Steel</span>
-        <UserButton afterSignOutUrl="/" />
+        {/* UserButton needs ClerkProvider; the desktop build and the dev
+            layout preview render <App/> without one. */}
+        {!IS_TAURI && !IS_LAYOUT_PREVIEW && <UserButton afterSignOutUrl="/" />}
       </header>
 
       <div className="layout">
