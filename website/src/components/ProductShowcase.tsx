@@ -120,8 +120,8 @@ export default function ProductShowcase() {
               </tbody>
             </table>
             <p className="mt-3 font-mono text-[0.7rem] text-faint">
-              Representative output. Every leg dimension is computed from the
-              governing standard-plan formulas.
+              Representative output. Every bar is calculated to the governing
+              Caltrans standard plan, ready for fabrication and review.
             </p>
           </div>
         </div>

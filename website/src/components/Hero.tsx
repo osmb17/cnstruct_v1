@@ -20,9 +20,9 @@ export default function Hero() {
           </span>
 
           <h1 className="animate-rise mt-7 text-balance text-4xl font-bold leading-[1.05] tracking-tight text-ink sm:text-6xl">
-            From geometry to a fabrication-ready{" "}
+            From field dimensions to a fabrication-ready barlist and{" "}
             <span className="relative whitespace-nowrap">
-              rebar barlist
+              shop drawing
               <span className="absolute -bottom-1 left-0 h-[3px] w-full bg-ink/15" />
             </span>{" "}
             in seconds.

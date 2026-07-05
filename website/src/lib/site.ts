@@ -9,7 +9,7 @@
 export const SITE = {
   name: "CNSTRUCT",
   domain: "cnstruct.io",
-  tagline: "Caltrans-standard rebar barlists, generated in seconds.",
+  tagline: "Caltrans-standard rebar barlists and shop drawings, generated in seconds.",
   // Investor / early-access contact inbox.
   contactEmail: "vistasteelkey@gmail.com",
   company: "Vista Steel",

@@ -13,9 +13,9 @@ export default function Structures() {
               {STRUCTURES.length} structure types, and growing.
             </h2>
             <p className="mt-4 text-lg text-muted">
-              Each type implements its governing Caltrans standard-plan sheet as
-              a tested rule set. New structures and DOT standards are added the
-              same way.
+              Each structure follows its governing Caltrans standard plan, with
+              the tables and detailing requirements built in. New structures
+              are added the same way.
             </p>
           </div>
           <div className="shrink-0 rounded-xl border border-line bg-bg-alt px-5 py-4 font-mono text-xs text-muted">

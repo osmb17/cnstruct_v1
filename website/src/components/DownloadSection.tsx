@@ -12,8 +12,9 @@ export default function DownloadSection() {
               Get early access to CNSTRUCT.
             </h2>
             <p className="mt-4 text-lg text-white/65">
-              Be one of the first teams on CNSTRUCT. Sign up, subscribe, and
-              generate Caltrans-standard barlists right in your browser.
+              Be one of the first teams on CNSTRUCT. Sign up, enter your
+              project dimensions, and generate Caltrans-standard barlists and
+              shop drawings right in your browser.
             </p>
 
             <div className="mt-9 flex justify-center">
@@ -26,7 +27,7 @@ export default function DownloadSection() {
             </div>
 
             <p className="mt-8 font-mono text-xs text-white/60">
-              Caltrans-standard barlists · built by {SITE.company}
+              Caltrans-standard barlists & shop drawings · built by {SITE.company}
             </p>
           </div>
         </div>
