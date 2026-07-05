@@ -192,9 +192,10 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
       items: ['wingwall_type'],
     },
     {
-      name: 'Design Load Case',
-      items: [fld('load_case', 'Design Load Case (1/2/3)')],
-      // Load case only governs the A/B/C stem (B3-1A/B/C); D/E ignore it.
+      name: 'Stem Load Case',
+      items: [fld('load_case', 'Stem Load Case (B3-1A/B/C)')],
+      // Load case drives the A/B/C straight-wingwall stem steel (B3-1A/B/C);
+      // it is an axis independent of the A/B/C flare letter. D/E ignore it.
       visibleWhen: (v) => ['A', 'B', 'C'].includes(String(v.wingwall_type)),
     },
     { name: 'Geometry', items: ['wall_height_ft', 'wall_length_ft'] },

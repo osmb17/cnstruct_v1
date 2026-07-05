@@ -39,6 +39,8 @@ from vistadetail.engine.rules.headwall_rules import (
     _effective_D,
     _count_lookup,
     _parse_dia,
+    _eff_ftg_w,
+    _eff_ftg_thk,
 )
 
 
@@ -62,7 +64,7 @@ def rule_lhw_tf_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     L2 = _l2_in(p)
     H  = p.wall_height_ft * 12
     row = _d89_by_height(H, getattr(p, "loading_case", "D89A"))
-    length = row["W"] - 4.0
+    length = _eff_ftg_w(p, row) - 4.0
 
     qty_L1 = math.floor(L1 / 12) + 1
     qty_L2 = 0 if L2 <= 1 else math.floor(L2 / 12) + 1
@@ -102,7 +104,7 @@ def rule_lhw_d_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     row = _d89_by_height(H, getattr(p, "loading_case", "D89A"))
     d_size = row["d_s"]
     d_sp   = int(row["d_p"])
-    length = row["W"] - 4.0
+    length = _eff_ftg_w(p, row) - 4.0
 
     extra  = 1 if no_pipe else 0
     qty_L1 = int(L1) // d_sp + extra
@@ -217,7 +219,7 @@ def rule_lhw_vw_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     # count-table path under-counting long D89B walls ~2-4x; the table is also
     # the wrong loading case for a D89B structure.)
     qty_L1 = math.floor(L1 / 12) + 1
-    length = (H + row["F"] + 7.0) if no_pipe else math.ceil((H + 18) / 6) * 6
+    length = (H + _eff_ftg_thk(p, row) + 7.0) if no_pipe else math.ceil((H + 18) / 6) * 6
 
     qty_L2 = 0 if L2 <= 1 else math.floor(L2 / 12) + 1   # L2 face spacing formula
     qty    = qty_L1 if L2 <= 1 else qty_L1 + qty_L2 - 1   # bundled corner
@@ -420,7 +422,7 @@ def rule_lhw_st_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     no_pipe = int(getattr(p, "pipe_qty", 0)) < 1
     row  = _d89_by_height(H, getattr(p, "loading_case", "D89A"))
     T    = row["T"]
-    F_in = float(row["F"])
+    F_in = _eff_ftg_thk(p, row)
 
     B_leg  = 18.0
     D_span = 5.0
@@ -500,7 +502,7 @@ def rule_lhw_addl_verts(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     # Lengths mirror the main verts: BF ~ ceil((H+18)/6)*6, FF ~ H + F + 7
     bf_len = math.ceil((H + 18) / 6) * 6
-    ff_len = H + row["F"] + 7.0
+    ff_len = H + _eff_ftg_thk(p, row) + 7.0
 
     log.step(f"ADDL VERTS (Note 4): D={D_in}\" → {per_side}/side  ×2 ×{npipe} pipe = {qty}",
              source="LHeadwallRules")

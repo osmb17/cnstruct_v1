@@ -1266,6 +1266,24 @@ class TestHeadwallD89A:
         assert bars[0].qty == 9
         assert bars[0].length_in == pytest.approx(60.0)
 
+    def test_tf_actual_footing_width_override(self, log):
+        """Optional ftg_w (feet-inches) overrides table W: 3-3 → 39-4 = 35\".
+
+        Confirmed vs SM3273 D89B DS 9 (FTG W=3'-3\"→2'-11\").  Blank → table.
+        """
+        base = _hw_params(wall_width_ft=8.0, wall_height_ft=5 + 11/12)
+        assert rule_hw_trans_footing(base, log)[0].length_in == pytest.approx(60.0)
+        ovr = _hw_params(wall_width_ft=8.0, wall_height_ft=5 + 11/12, ftg_w="3-3")
+        assert rule_hw_trans_footing(ovr, log)[0].length_in == pytest.approx(35.0)
+        # pipe-opening bars share the same span
+        from vistadetail.engine.rules.headwall_rules import rule_hw_pipe_opening
+        ovr_pipe = _hw_params(wall_width_ft=8.0, wall_height_ft=5 + 11/12,
+                              pipe_qty=1, pipe_dia_in="36\"", ftg_w="3-3")
+        assert rule_hw_pipe_opening(ovr_pipe, log)[0].length_in == pytest.approx(35.0)
+        # blank falls back to table width
+        blank = _hw_params(wall_width_ft=8.0, wall_height_ft=5 + 11/12, ftg_w="")
+        assert rule_hw_trans_footing(blank, log)[0].length_in == pytest.approx(60.0)
+
     def test_li_gold(self, log):
         """LI: qty=2*floor(64/8)=16, len=96-6=90\"=7'-6\"."""
         p = _hw_params(wall_width_ft=8.0, wall_height_ft=5 + 11/12)
@@ -3088,6 +3106,8 @@ from vistadetail.engine.rules.caltrans_ret_wall_rules import (
     rule_ct_rw_stem_vert,
     rule_ct_rw_stem_horiz,
     rule_ct_rw_toe_heel,
+    rule_ct_rw_shear_key,
+    rule_ct_rw_e_bars,
 )
 from vistadetail.engine.templates.caltrans_ret_wall import TEMPLATE as CRW_TEMPLATE
 
@@ -3154,15 +3174,90 @@ class TestCaltransRetWallH10L50:
         cw2 = next(b for b in bars if b.mark == "CW2")
         assert cw2.length_in == pytest.approx(596.0)
 
-    # -- CW4/CW5 (footing d-bars) --
+    # -- footing mats (2025 section model) --
 
-    def test_d_bars_size_and_length(self, p, log):
-        """H=10: d=#6 (verified; the old embedded table wrongly said #5),
-        length = W - 2x3 = 88 - 6 = 82"."""
+    def test_footing_mats_2025_model(self, p, log):
+        """H=10 Case 1 footing per the 2025 section (W=88", B=60", C=28"):
+        CW4 bottom mat = #5 H-band @12" x (W-6+18)=100"; CW4T toe top =
+        #5 @12" x (C-3+18)=43"; D heel top = d=#6 @S=11" x (B-3+18)=75"."""
         bars = rule_ct_rw_toe_heel(p, log)
         cw4 = next(b for b in bars if b.mark == "CW4")
-        assert cw4.size == "#6"
-        assert cw4.length_in == pytest.approx(82.0)
+        assert cw4.size == "#5"                     # band: #5 for H<=24 Case 1
+        assert cw4.length_in == pytest.approx(100.0)
+        assert cw4.qty == math.floor((600 - 6) / 12.0) + 1   # @12" oc = 50
+        cw4t = next(b for b in bars if b.mark == "CW4T")
+        assert cw4t.size == "#5"
+        assert cw4t.length_in == pytest.approx(43.0)
+        d = next(b for b in bars if b.mark == "D")
+        assert d.size == "#6"                       # table d @ S
+        assert d.length_in == pytest.approx(75.0)
+        assert d.qty == math.floor((600 - 6) / 11.0) + 1     # @S=11" = 55
+
+    def test_footing_longitudinal_at_S(self, p, log):
+        """Case 1: longitudinal #5 @ "S" in both mats (2025 callout) plus the
+        #5 Tot 4 at the stem. qty = 2 x (floor((W-6)/S)+1) = 2 x 8 = 16."""
+        bars = rule_ct_rw_toe_heel(p, log)
+        cw6l = next(b for b in bars if b.mark == "CW6L")
+        assert cw6l.size == "#5"
+        assert cw6l.qty == 2 * (math.floor((88 - 6) / 11.0) + 1)
+        assert cw6l.length_in == pytest.approx(594.0)
+        cw6 = next(b for b in bars if b.mark == "CW6")
+        assert cw6.qty == 4                          # Tot 4 still present
+
+    def test_e_bars_short_wall_hooked(self, p, log):
+        """2025 Note 5: e-bars at ALL heights. H=10 <= 16' -> hooked into the
+        footing, body = H - 2 + F - 3 = 120 - 2 + 16 - 3 = 131" + 90-deg hook.
+        L=50' -> floor(50/30)=1 joint + 2 wall ends = 3 zones x 10 bars."""
+        from vistadetail.engine.hooks import hook_add
+        bars = rule_ct_rw_e_bars(p, log)
+        assert len(bars) == 1
+        e = bars[0]
+        assert e.qty == 3 * 10
+        assert e.shape == "Hook"
+        assert e.length_in == pytest.approx(131.0 + hook_add("std_90", "#6"))
+
+    def test_e_bars_tall_wall_straight(self, log):
+        """H=20 > 16' -> straight 18'-0" e-bars, same zone count."""
+        p = _crw_params(design_h_ft=20.0, wall_length_ft=50.0)
+        bars = rule_ct_rw_e_bars(p, log)
+        e = bars[0]
+        assert e.shape == "Str"
+        assert e.length_in == pytest.approx(216.0)
+        assert e.qty == 3 * 10
+
+    @pytest.mark.parametrize("case,h_ft,expected_depth", [
+        ("case_1", 10.0, 8.0),      # A: 8" H<=14'
+        ("case_1", 20.0, 12.0),     # A: 1'-0" H>=16'
+        ("case_2", 8.0, 12.0),      # B: 1'-0" H<=8'
+        ("case_2", 20.0, 15.0),     # B: 1'-3" H>=10'
+        ("case_3", 10.0, 8.0),      # C: 8" H<=10'
+        ("case_3", 20.0, 12.0),     # C: 1'-0" 12'-26'
+        ("case_3", 30.0, 15.0),     # C: 1'-3" H>=28'
+    ])
+    def test_key_depth_2025_bands(self, log, case, h_ft, expected_depth):
+        """Shear key depth follows the per-case 2025 section bands."""
+        p = _crw_params(design_h_ft=h_ft, wall_length_ft=20.0,
+                        wall_case=case, shear_key="yes")
+        bars = rule_ct_rw_shear_key(p, log)
+        leg = expected_depth - 3.0
+        assert bars[0].leg_a_in == pytest.approx(leg)
+
+    def test_front_face_verticals(self, p, log):
+        """Case 1 H=10 <= 18': CW1F = #5 @ 12", length = H + F + 7 = 143"
+        (same anchorage model as the wingwall WV1)."""
+        bars = rule_ct_rw_stem_vert(p, log)
+        cw1f = next(b for b in bars if b.mark == "CW1F")
+        assert cw1f.size == "#5"
+        assert cw1f.qty == math.floor((600 - 4) / 12.0) + 1
+        assert cw1f.length_in == pytest.approx(120.0 + 16.0 + 7.0)
+
+    def test_front_face_verticals_match_zone2_when_tall(self, log):
+        """Case 1 H=20 > 18': CW1F matches Zone 2 s bars (#5 @ 12 at H=20)."""
+        p = _crw_params(design_h_ft=20.0, wall_length_ft=20.0)
+        bars = rule_ct_rw_stem_vert(p, log)
+        cw1f = next(b for b in bars if b.mark == "CW1F")
+        assert cw1f.size == "#5"
+        assert "match Zone 2" in cw1f.notes
 
     # -- Table lookup coverage (verified B3-1A values) --
 
@@ -3191,13 +3286,32 @@ class TestCaltransRetWallH10L50:
         assert "CW1B" not in [b.mark for b in bars]
 
     def test_b_bars_present_for_tall_wall(self, log):
-        """H=20 Case 1: b=#7 listed -> CW1B present; c cut at h2=170"."""
+        """H=20 Case 1: b=#7 listed -> CW1B splice present; c cut at h2=170".
+        CW1B is the splice tier: (h3 or H) - h2 + 45db lap (Case 1 > 18')."""
+        from vistadetail.engine.hooks import bar_diameter
         p = _crw_params(design_h_ft=20.0, wall_length_ft=20.0)
         bars = rule_ct_rw_stem_vert(p, log)
         marks = [b.mark for b in bars]
         assert "CW1B" in marks
         cw1 = next(b for b in bars if b.mark == "CW1")
         assert cw1.length_in == pytest.approx(170.0)   # h2 cutoff
+        cw1b = next(b for b in bars if b.mark == "CW1B")
+        lap = math.ceil(45 * bar_diameter("#7"))       # b=#7 at H=20 Case 1
+        assert cw1b.length_in == pytest.approx(240.0 - 170.0 + lap)
+        assert "45db lap" in cw1b.notes
+
+    def test_cw1a_top_splice_tier(self, log):
+        """CW1A is the TOP back-face splice (Case 1 H=32: a=#7, laps at
+        h3=24'-10", runs to top of wall + 45db lap) — not a front-face bar."""
+        from vistadetail.engine.hooks import bar_diameter
+        p = _crw_params(design_h_ft=32.0, wall_length_ft=20.0)
+        bars = rule_ct_rw_stem_vert(p, log)
+        cw1a = next(b for b in bars if b.mark == "CW1A")
+        h3 = 24 * 12 + 10.0                            # 24'-10"
+        lap = math.ceil(45 * bar_diameter("#7"))       # a=#7 at H=32 Case 1
+        assert cw1a.size == "#7"
+        assert cw1a.length_in == pytest.approx(32 * 12 - h3 + lap)
+        assert "top of wall" in cw1a.notes
 
     # -- Cases 2 and 3 now fully supported --
 
@@ -3222,6 +3336,27 @@ class TestCaltransRetWallH10L50:
         p = _crw_params(design_h_ft=20.0, wall_length_ft=20.0, wall_case="case_2")
         bars = rule_ct_rw_toe_heel(p, log)
         assert "CW6S" in [b.mark for b in bars]
+
+    def test_cw6s_is_t9_support_pin(self, log):
+        """Dane 2026-06-28: Cases 2/3 footing support bars are Type T9 pins —
+        A = G = 5", B = F - 6" (Case 2 H=20: F = 3'-4" = 40")."""
+        p = _crw_params(design_h_ft=20.0, wall_length_ft=20.0, wall_case="case_2")
+        bars = rule_ct_rw_toe_heel(p, log)
+        cw6s = next(b for b in bars if b.mark == "CW6S")
+        assert cw6s.bend_type == "T9"
+        assert cw6s.leg_a_in == pytest.approx(5.0)
+        assert cw6s.leg_g_in == pytest.approx(5.0)
+        assert cw6s.leg_b_in == pytest.approx(40.0 - 6.0)
+        assert cw6s.length_in == pytest.approx(40.0 + 4.0)   # A + B + G
+        assert "T9 support pins" in cw6s.notes
+
+    def test_heel_top_mark_is_d(self, p, log):
+        """Dane ask: heel top-mat transverse carries mark "D" (was CW5)."""
+        bars = rule_ct_rw_toe_heel(p, log)
+        marks = [b.mark for b in bars]
+        assert "D" in marks and "CW5" not in marks
+        d = next(b for b in bars if b.mark == "D")
+        assert "D-bar" in d.notes
 
 
 # ===========================================================================
@@ -3714,6 +3849,11 @@ class TestJuncRightAngleBars:
 # ===========================================================================
 
 from vistadetail.engine import wingwall_tables as _wt
+from vistadetail.engine.rules.wingwall_rules import (
+    rule_ww_abc_footing_transverse,
+    rule_ww_abc_stirrups,
+    rule_ww_abc_verticals,
+)
 from vistadetail.engine.templates.wingwall import TEMPLATE as WW_TEMPLATE
 from vistadetail.engine.calculator import generate_barlist as _gen
 
@@ -3726,6 +3866,12 @@ def _ww(**overrides):
 
 def _ww_bars(**overrides):
     return _gen(WW_TEMPLATE, _ww(**overrides), ReasoningLogger(sheet=None), call_ai=False)
+
+
+def _wwp(**overrides):
+    """Validated Params for direct wingwall rule calls (marks survive — the
+    full pipeline renumbers bent-bar marks and blanks straight-bar marks)."""
+    return WW_TEMPLATE.parse_and_validate(_ww(**overrides))
 
 
 class TestWingwallTablesIntegrity:
@@ -3837,21 +3983,32 @@ class TestWingwallGeneration:
                             wall_height_ft="20", wall_length_ft="14")
             assert len(bars) > 0
 
-    def test_abc_type_selects_b3_1_case(self):
-        """Per D84 the wingwall TYPE selects the B3-1 case (A->1, B->2, C->3),
-        so A/B/C draw from different B3-1 tables and differ in reinforcement."""
-        kw = dict(wall_height_ft="20", wall_length_ft="14")
+    def test_abc_load_case_selects_b3_1_table(self):
+        """The stem LOAD CASE (not the flare letter) selects the B3-1 table, so
+        the same wingwall at different load cases differs in reinforcement."""
+        kw = dict(wingwall_type="A", wall_height_ft="20", wall_length_ft="14")
         sig = lambda bars: [(x.size, x.qty, x.length_in) for x in bars]
+        c1 = sig(_ww_bars(load_case="1", **kw))
+        c2 = sig(_ww_bars(load_case="2", **kw))
+        c3 = sig(_ww_bars(load_case="3", **kw))
+        assert c1 != c2 and c2 != c3
+
+    def test_abc_flare_letter_does_not_change_steel(self):
+        """Decoupled model: A/B/C are flare geometry only — at the same load
+        case they produce an identical barlist (the steel is from B3-1A/B/C)."""
+        kw = dict(load_case="2", wall_height_ft="20", wall_length_ft="14")
+        sig = lambda bars: [(x.mark, x.size, x.qty, x.length_in) for x in bars]
         a = sig(_ww_bars(wingwall_type="A", **kw))
         b = sig(_ww_bars(wingwall_type="B", **kw))
         c = sig(_ww_bars(wingwall_type="C", **kw))
-        assert a != b and b != c
+        assert a == b == c
 
-    def test_abc_cbar_size_from_table(self):
-        """The back-face c-bar (Type-13) size comes from the B3-1 case table
-        (Type A -> Case 1 / B3-1A)."""
+    def test_abc_cbar_size_from_chosen_case(self):
+        """The back-face c-bar (Type-13) size comes from the load-case table the
+        user picks (load case 1 -> B3-1A)."""
         from vistadetail.engine.wingwall_tables import lookup_case_row
-        bars = _ww_bars(wingwall_type="A", wall_height_ft="20", wall_length_ft="14")
+        bars = _ww_bars(wingwall_type="A", load_case="1",
+                        wall_height_ft="20", wall_length_ft="14")
         cbar = next(b for b in bars if b.bend_type == "13")
         assert cbar.size == lookup_case_row(1, 20.0)["c"]
 
@@ -3862,12 +4019,18 @@ class TestWingwallGeneration:
             assert not any("footing mat" in b.notes.lower() for b in bars)
 
     def test_abc_continuous_cbar_no_separate_dowel(self):
-        """A/B/C use ONE continuous Type-13 c-bar (the bend IS the footing
-        anchorage), not a separate footing dowel."""
+        """A/B/C anchor the c-bar with its own Type-13 bend (the bend IS the
+        footing anchorage) — never a separate footing dowel row. At H=12
+        Case 1 the B3-1A table lists no h1/b/a (h1 starts at 16'), so the
+        vertical family is exactly ONE continuous Type-13 c-bar; taller walls
+        add a short-c (also Type 13) but the main tier stays single."""
         bars = _ww_bars(wingwall_type="A", wall_height_ft="12", wall_length_ft="14")
         assert not any("dowel" in (b.source_rule or "") for b in bars)
-        cbar = [b for b in bars if b.bend_type == "13"]
-        assert len(cbar) == 1   # exactly one continuous c-bar (no separate dowel row)
+        t13 = [b for b in bars if b.bend_type == "13"]
+        assert len(t13) == 1    # B3-1A H=12: no h1 -> no short-c tier
+        # the main (longest) Type-13 bar is the single continuous c-bar tier
+        main = max(t13, key=lambda b: b.length_in)
+        assert "c-bar" in main.notes
 
     def test_abc_cbar_length_O_equals_h_f_7(self):
         """Continuous c-bar overall length O = H + F + 7 (gold formula)."""
@@ -3876,6 +4039,96 @@ class TestWingwallGeneration:
         cbar = next(b for b in bars if b.bend_type == "13")
         F = lookup_case_row(1, 8.0)["F"]   # inches
         assert cbar.length_in == 8 * 12 + F + 7
+
+    def test_wv2_type13_dane_geometry(self, log):
+        """Dane 2026-06-28: C = 1'-3" hook foot (R=9"), K = batter offset
+        scaling with the wall (batter x sloped-leg run, NOT fixed 1'-0").
+        Case 2 H=8: batter 0.5:12, sloped leg B = 96 + F - 3."""
+        from vistadetail.engine.wingwall_tables import lookup_case_row
+        p = _wwp(wingwall_type="A", load_case="2",
+                 wall_height_ft="8", wall_length_ft="14")
+        bars = rule_ww_abc_verticals(p, log)
+        wv2 = next(b for b in bars if b.mark == "WV2")
+        F = lookup_case_row(2, 8.0)["F"]
+        leg_b = 8 * 12 + F - 3.0
+        assert wv2.leg_c_in == pytest.approx(15.0)
+        assert wv2.leg_r_in == pytest.approx(9.0)
+        assert wv2.leg_b_in == pytest.approx(leg_b)
+        assert wv2.leg_k_in == pytest.approx(round(0.5 / 12.0 * leg_b))
+        assert wv2.review_flag   # K pending Dane's exact confirmation
+
+    def test_wv2s_short_c_where_h1_listed(self, log):
+        """Case 2 H=12 lists h1=10'-0" -> WV2S short-c (Type 13) doubles the
+        low-zone verticals; b starts at 16' so there is no WV2B splice yet."""
+        from vistadetail.engine.wingwall_tables import lookup_case_row
+        p = _wwp(wingwall_type="A", load_case="2",
+                 wall_height_ft="12", wall_length_ft="14")
+        bars = rule_ww_abc_verticals(p, log)
+        marks = [b.mark for b in bars]
+        assert "WV2S" in marks and "WV2B" not in marks
+        row = lookup_case_row(2, 12.0)
+        wv2s = next(b for b in bars if b.mark == "WV2S")
+        wv2 = next(b for b in bars if b.mark == "WV2")
+        assert wv2s.bend_type == "13"
+        assert wv2s.length_in == pytest.approx(row["h1"] + row["F"] + 7.0)
+        assert wv2s.qty == wv2.qty   # same @S count as the c-bar
+
+    def test_wv2b_splice_45db_lap(self, log):
+        """Case 2 H=20: b=#6 -> WV2B splice bar, straight, length =
+        (h3 or H) - h2 + 45db lap (Cases 2/3: 45db above 14').
+
+        B3-1B tabulates h2=20'-3" ABOVE the 20'-0" wall here (verified twice
+        against the 2025 sheet), so the c-bar clamps to H and the b splice
+        floors at its lap length."""
+        from vistadetail.engine.hooks import bar_diameter
+        from vistadetail.engine.wingwall_tables import lookup_case_row
+        row = lookup_case_row(2, 20.0)
+        assert row["h2"] == pytest.approx(243.0)      # the sheet's own oddity
+        p = _wwp(wingwall_type="A", load_case="2",
+                 wall_height_ft="20", wall_length_ft="14")
+        bars = rule_ww_abc_verticals(p, log)
+        wv2 = next(b for b in bars if b.mark == "WV2")
+        assert wv2.length_in == pytest.approx(240.0 + row["F"] + 7.0)  # rise clamped to H
+        wv2b = next(b for b in bars if b.mark == "WV2B")
+        lap = math.ceil(45 * bar_diameter(row["b"]))
+        assert wv2b.size == row["b"]
+        assert wv2b.shape == "Str"
+        assert wv2b.length_in == pytest.approx(lap)   # body clamps to 0, lap remains
+        assert "45db lap" in wv2b.notes
+
+    def test_t9_support_pins_case2(self, log):
+        """Dane 2026-06-28: Cases 2/3 footing support bars are Type T9 pins —
+        A = G = 5", B = footing F - 6" clearance (Case 2 H=20)."""
+        from vistadetail.engine.wingwall_tables import lookup_case_row
+        row = lookup_case_row(2, 20.0)
+        p = _wwp(wingwall_type="A", load_case="2",
+                 wall_height_ft="20", wall_length_ft="14")
+        pins = rule_ww_abc_stirrups(p, log)
+        assert pins   # H=20 Case 2 lists heel rows
+        assert {b.mark for b in pins} <= {"WSS1", "WSS2"}
+        for b in pins:
+            assert b.bend_type == "T9"
+            assert b.leg_a_in == pytest.approx(5.0)
+            assert b.leg_g_in == pytest.approx(5.0)
+            assert b.leg_b_in == pytest.approx(row["F"] - 6.0)
+            assert "T9 support pins" in b.notes
+
+    def test_footing_top_mat_is_d_bar(self, log):
+        """Dane ask: the footing heel top-mat transverse carries mark "D"."""
+        p = _wwp(wingwall_type="A", wall_height_ft="8", wall_length_ft="14")
+        bars = rule_ww_abc_footing_transverse(p, log)
+        d = next(b for b in bars if b.mark == "D")
+        assert "top mat (heel)" in d.notes
+
+    def test_bundle_notes_note4_and_elevation(self, log):
+        """Case 2 H=26: Note 4 bundles the D bars; the elevation bundles the
+        c bars where a is listed. Notes only — qty is NOT doubled."""
+        p = _wwp(wingwall_type="A", load_case="2",
+                 wall_height_ft="26", wall_length_ft="14")
+        d = next(b for b in rule_ww_abc_footing_transverse(p, log) if b.mark == "D")
+        wv2 = next(b for b in rule_ww_abc_verticals(p, log) if b.mark == "WV2")
+        assert "bundle d bars per Note 4" in d.notes
+        assert "(2) bundle c per elevation" in wv2.notes
 
     def test_type_d_has_top6_and_hoops(self):
         bars = _ww_bars(wingwall_type="D", wall_height_ft="8", wall_length_ft="10")

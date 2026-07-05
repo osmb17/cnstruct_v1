@@ -53,6 +53,15 @@ class HeadwallTemplate(BaseTemplate):
                 hint="Pick the headwall standard plan: D89A = higher loading (Case I); "
                      "D89B = lighter loading (Cases II/III). Drives all bar sizes/dims.",
             ),
+            InputField(
+                "ftg_w", str, label="Actual Footing Width (ft-in, optional)",
+                default=None, optional=True,
+                group="Geometry",
+                hint="Override: actual footing width as feet-inches from the drawing "
+                     "(e.g. 3-3 for 3'-3\"). Leave blank to use the D89A/D89B "
+                     "standard-plan table width. Drives transverse footing / D-bar / "
+                     "pipe-opening cut lengths (length = width − 4\").",
+            ),
         ]
 
         self.rules = [

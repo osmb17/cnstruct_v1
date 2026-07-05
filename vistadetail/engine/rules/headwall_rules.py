@@ -35,7 +35,7 @@ Marks produced:
                                        no-pipe:#4 4-seg, qty=⌊L/18⌋+1,
                                                B=T/2(+0.5 if T>10), C=E=6", D=18"  ✓)
   PH  — pipe hoops (mk600)           (#6, qty = 2 per pipe, OD = D+6, lap = 36")   ✓
-  PO  — pipe opening bars            (size = TABLE, qty = L_ft, length = B+F)       ✓
+  PO  — pipe opening bars            (size = TABLE, qty = L_ft, length = W-4)       ✓
 
 Count-table marks (VW, LW, CB, LI for no-pipe):
   Confirmed cases:
@@ -55,6 +55,7 @@ import math
 from vistadetail.engine.hooks import bend_reduce
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.schema import BarRow, Params, fmt_inches
+from vistadetail.engine.units import parse_ft_in
 
 
 # ---------------------------------------------------------------------------
@@ -205,6 +206,46 @@ def _pipe_open_size(D_in: int, H_in: int) -> str:
     return _PIPE_OPEN_SIZE[best]
 
 
+def _ft_in_to_inches(raw: Any) -> "float | None":
+    """Parse a feet-inches input ("3-3", "3'-3\"") to inches, or a numeric (already
+    inches) value.  Returns None when blank/unparseable."""
+    if raw is None:
+        return None
+    if isinstance(raw, (int, float)):
+        return float(raw)
+    s = str(raw).strip()
+    if s == "":
+        return None
+    ft = parse_ft_in(s)            # canonical parser → decimal feet
+    return ft * 12.0 if ft is not None else None
+
+
+def _eff_ftg_w(p: "Params", row: dict) -> float:
+    """
+    Effective footing width (in).  Uses the drawing's ACTUAL footing width when
+    supplied on Params — ``ftg_w`` as feet-inches ("3-3") or ``ftg_w_in`` as a
+    number — otherwise the standard D89A/D89B table W.
+
+    Standard-plan table W does not always match a real footing (e.g. narrower
+    non-standard footings).  When the actual width is known it drives the
+    transverse footing/D-bar/pipe-opening cut lengths (length = width − 4").
+    Falls back to table W so standard details are byte-for-byte unchanged.
+    """
+    w = _ft_in_to_inches(getattr(p, "ftg_w", None))
+    if w is None:
+        w = _ft_in_to_inches(getattr(p, "ftg_w_in", None))
+    return w if w is not None else float(row["W"])
+
+
+def _eff_ftg_thk(p: "Params", row: dict) -> float:
+    """Effective footing thickness/depth (in): actual ``ftg_thk`` (ft-in) /
+    ``ftg_thk_in`` (number) else table F."""
+    t = _ft_in_to_inches(getattr(p, "ftg_thk", None))
+    if t is None:
+        t = _ft_in_to_inches(getattr(p, "ftg_thk_in", None))
+    return t if t is not None else float(row["F"])
+
+
 # ---------------------------------------------------------------------------
 # TF — transverse footing bars (#4 @ 12" oc along L)
 # ---------------------------------------------------------------------------
@@ -227,9 +268,14 @@ def rule_hw_trans_footing(p: Params, log: ReasoningLogger) -> list[BarRow]:
     H   = p.wall_height_ft * 12
     row = _d89_by_height(H, getattr(p, "loading_case", "D89A"))
     qty    = math.floor(L / 12) + 1
-    length = row["W"] - 4.0
+    w_eff  = _eff_ftg_w(p, row)
+    length = w_eff - 4.0
+    w_src  = ("actual FTG W"
+              if (getattr(p, "ftg_w", None) or getattr(p, "ftg_w_in", None))
+              else "table W")
 
-    log.step(f"TF: ⌊{L}/12⌋+1={qty} × #4 @ {fmt_inches(length)} (W-4={row['W']}-4)",
+    log.step(f"TF: ⌊{L}/12⌋+1={qty} × #4 @ {fmt_inches(length)} "
+             f"({w_src}-4={w_eff:.0f}-4)",
              source="HeadwallRules")
     log.result("TF", f"#4 × {qty} @ {fmt_inches(length)}", source="HeadwallRules")
 
@@ -270,7 +316,7 @@ def rule_hw_d_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     d_size = row["d_s"]
     d_sp   = int(row["d_p"])
     qty    = int(L) // d_sp + (1 if no_pipe else 0)
-    length = row["W"] - 4.0
+    length = _eff_ftg_w(p, row) - 4.0
 
     suffix = "+1 (no-pipe, inclusive)" if no_pipe else ""
     log.step(f"{tbl} H={H:.0f}\" → d_size={d_size} @{d_sp}\"oc  D1: {L:.0f}//{d_sp}{'='+str(qty) if not no_pipe else '+1='+str(qty)} @ {fmt_inches(length)}{suffix}",
@@ -393,7 +439,7 @@ def rule_hw_pipe_opening(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     Only generated when pipe_qty > 0.
     qty    = L_ft  (one bar per foot of wall width)           ✓
-    length = B + F (same span as TF and D1)                   ✓
+    length = W - 4 (same span as TF and D1)                   ✓
     size   = from _PIPE_OPEN_SIZE table (varies with D and H) ✓
 
     Confirmed: D=36/H=71 → #4 × L_ft ✓;  D=48/H=90 → #5 × L_ft ✓
@@ -406,7 +452,7 @@ def rule_hw_pipe_opening(p: Params, log: ReasoningLogger) -> list[BarRow]:
     H      = p.wall_height_ft * 12
     D_in   = _parse_dia(p)
     row    = _d89_by_height(H, getattr(p, "loading_case", "D89A"))
-    length = row["W"] - 4.0    # W - 4" (2" cover each side) — same formula as TF/D1
+    length = _eff_ftg_w(p, row) - 4.0   # width − 4" (2" cover each side) — same as TF/D1
     size   = _pipe_open_size(D_in, int(H))
     qty    = L_ft
 
@@ -448,8 +494,9 @@ def rule_hw_vert_wall(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     if no_pipe:
         qty = math.floor(L / 12) + 1
-        length = H + row["F"] + 7.0
-        len_formula = f"H+F+7={H:.0f}+{row['F']}+7={length:.0f}\""
+        F_eff = _eff_ftg_thk(p, row)
+        length = H + F_eff + 7.0
+        len_formula = f"H+F+7={H:.0f}+{F_eff:.0f}+7={length:.0f}\""
     else:
         cnts = _count_lookup(D_in, int(H))
         qty  = cnts["vert"]
@@ -742,7 +789,7 @@ def rule_hw_standees(p: Params, log: ReasoningLogger) -> list[BarRow]:
         #   If C < 5" → use large combo dobie block (4.5"×3.5") — do NOT generate bar
         qty    = int(p.wall_width_ft)
         size   = "#4"
-        F_in   = float(row["F"])
+        F_in   = _eff_ftg_thk(p, row)
         B_leg  = 18.0              # always 1'-6"
         D_span = 5.0               # always 5"
         C_leg  = F_in - 6.0 - 1.5  # footing_depth − 6" − 1.5" bar stack

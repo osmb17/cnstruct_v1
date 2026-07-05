@@ -42,20 +42,35 @@ class WingwallTemplate(BaseTemplate):
                 "wingwall_type", str,
                 label="Wingwall Type",
                 choices=["A", "B", "C", "D", "E"],
+                choice_labels={
+                    "A": "Type A — Straight (D84)",
+                    "B": "Type B — Straight (D84)",
+                    "C": "Type C — Straight (D84)",
+                    "D": "Type D — Straight (D85)",
+                    "E": "Type E — Stepped (D85)",
+                },
                 default="A",
                 group="Type",
-                hint="A/B/C = straight (D84); D = straight (D85); E = stepped (D85).",
+                hint="A/B/C = straight wingwall, stem per Retaining Wall Type 1 "
+                     "(D84). D = straight (D85); E = stepped (D85). For A/B/C the "
+                     "stem steel is driven by the Load Case below, not the letter.",
             ),
             InputField(
                 "load_case", int,
-                label="Design Load Case (auto from Type)",
+                label="Stem Load Case (A/B/C only)",
                 choices=["1", "2", "3"],
+                choice_labels={
+                    "1": "Case 1 — Level / varied surcharge (B3-1A)",
+                    "2": "Case 2 — 2:1 slope surcharge (B3-1B)",
+                    "3": "Case 3 — 1.5:1 slope surcharge (B3-1C)",
+                },
                 default="1",
                 group="Type",
                 optional=True,
-                hint="Derived from the wingwall Type per D84: A->1 (level/varied "
-                     "surcharge, B3-1A), B->2 (2:1 slope, B3-1B), C->3 (1.5:1 slope, "
-                     "B3-1C). Informational — the Type drives it. Ignored for D/E.",
+                hint="Selects the Retaining Wall Type 1 stem schedule for the "
+                     "straight A/B/C wingwall: Case 1 level/varied (B3-1A), Case 2 "
+                     "2:1 slope (B3-1B), Case 3 1.5:1 slope (B3-1C). This drives all "
+                     "the A/B/C stem steel. Ignored for Types D/E.",
             ),
             InputField(
                 "wall_height_ft", float,

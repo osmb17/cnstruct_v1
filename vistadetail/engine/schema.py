@@ -34,6 +34,7 @@ class InputField:
     min: float | None = None
     max: float | None = None
     choices: list[str] | None = None     # for enum-style fields
+    choice_labels: dict[str, str] | None = None  # optional display text per choice value
     default: Any = None
     hint: str = ""                       # shown as tooltip in Excel
     group: str = ""                      # optional section header (shown when group changes)

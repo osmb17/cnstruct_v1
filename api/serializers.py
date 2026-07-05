@@ -91,6 +91,7 @@ def input_field_to_dict(f: InputField) -> dict[str, Any]:
         "min": f.min,
         "max": f.max,
         "choices": list(f.choices) if f.choices else None,
+        "choice_labels": dict(f.choice_labels) if f.choice_labels else None,
         "default": f.default,
         "hint": f.hint,
         "group": f.group,

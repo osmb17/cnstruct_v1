@@ -174,9 +174,11 @@ def _straight_headwall(_name: str = "") -> dict[str, Any]:
 
 
 def _wingwall(_name: str = "") -> dict[str, Any]:
-    # Source of truth = the engine's verified B3-1A/B/C tables. Per D84 the
-    # wingwall TYPE selects the case (A->1 B3-1A level, B->2 B3-1B 2:1 slope,
-    # C->3 B3-1C 1.5:1 slope), so the axes are Type + Height.
+    # Source of truth = the engine's verified B3-1A/B/C tables. The straight
+    # A/B/C wingwall stem is Retaining Wall Type 1; the design LOAD CASE picks
+    # the table (1->B3-1A level, 2->B3-1B 2:1 slope, 3->B3-1C 1.5:1 slope). The
+    # flare letter (A/B/C) is independent and does not change the steel, so the
+    # picker axes are Load Case + Height (it fills load_case, not wingwall_type).
     from vistadetail.engine.wingwall_tables import DESIGN_H_FT, lookup_case_row
     from vistadetail.engine.schema import fmt_inches
 
@@ -184,7 +186,6 @@ def _wingwall(_name: str = "") -> dict[str, Any]:
         size, _, sp = (spec or "").partition("@")
         return _bars(size, int(sp)) if sp else (size or "—")
 
-    type_for_case = {1: "A", 2: "B", 3: "C"}
     columns = []
     for case in (1, 2, 3):
         for h in DESIGN_H_FT:
@@ -192,7 +193,7 @@ def _wingwall(_name: str = "") -> dict[str, Any]:
             toe = int(r.get("toe_stirrups", 0) or 0)
             heel = int(r.get("heel_stirrups", 0) or 0)
             columns.append({
-                "type": type_for_case[case],
+                "case": str(case),
                 "height": float(h),
                 "values": {
                     "W": fmt_inches(r["W"]), "B": fmt_inches(r["B"]),
@@ -204,13 +205,13 @@ def _wingwall(_name: str = "") -> dict[str, Any]:
                 },
             })
     return {
-        "title": "Caltrans B3-1A/B/C — Wingwall Stem (Retaining Wall Type 1)",
-        "note": "Pick the Wingwall Type (A=B3-1A level, B=B3-1B 2:1 slope, "
-                "C=B3-1C 1.5:1 slope) and the wall Height H. The selection fills "
-                "the inputs; dimensions and bars shown are the standard-plan "
-                "reference (stem + footing).",
+        "title": "Caltrans B3-1A/B/C — Retaining Wall Type 1 Stem (Wingwall A/B/C)",
+        "note": "Straight wingwall (Types A/B/C) stem. Pick the Stem Load Case "
+                "(1=B3-1A level, 2=B3-1B 2:1 slope, 3=B3-1C 1.5:1 slope) and the "
+                "wall Height H. The selection fills the inputs; dimensions and bars "
+                "shown are the standard-plan reference (stem + footing).",
         "axes": [
-            _axis("type", "Wingwall Type", "wingwall_type", fmt="str"),
+            _axis("case", "Stem Load Case", "load_case", fmt="str"),
             _axis("height", "Height H", "wall_height_ft"),
         ],
         "rows": [

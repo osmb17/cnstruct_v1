@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import math
 
+from vistadetail.engine.hooks import bar_diameter
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.schema import BarRow, Params, fmt_inches
 from vistadetail.engine.wingwall_tables import (
@@ -43,20 +44,50 @@ _CUTOFF_LEG = 36.0          # "k" bars to cutoff wall, 3'-0" leg (D85; used by D
 _ABC = ("A", "B", "C")
 
 # D84: "For Design Notes on Type A/B/C wingwalls, see Standard Plans B3-1A/B/C."
-# The wingwall type selects the B3-1 load case (A->1 level/surcharge, B->2 2:1
-# slope, C->3 1.5:1 slope); the separate load_case input is a legacy override.
-_TYPE_CASE = {"A": 1, "B": 2, "C": 3}
+# Per the plan, the wingwall TYPE (A/B/C flare geometry) and the stem design
+# LOAD CASE (1/2/3 surcharge condition, B3-1A/B/C) are independent axes: a
+# straight wingwall of any flare can be designed for any load case. The flare
+# letter does not change the stem reinforcement — the load case does. So the
+# user picks the load case directly; it is no longer derived from the letter.
 
 
 def _case_for(p: Params) -> int:
-    """B3-1 design load case for an A/B/C wingwall (from the D84 type mapping)."""
-    return _TYPE_CASE.get(p.wingwall_type, getattr(p, "load_case", 1))
+    """B3-1 design load case (1/2/3) for an A/B/C wingwall, chosen by the user."""
+    try:
+        case = int(getattr(p, "load_case", 1) or 1)
+    except (TypeError, ValueError):
+        case = 1
+    return case if case in (1, 2, 3) else 1
 
 
 def _parse_zone(spec: str) -> tuple[str, int]:
     """'#5@18' -> ('#5', 18)."""
     size, _, sp = spec.partition("@")
     return size, int(sp)
+
+
+def _batter_ratio(spec: str | None) -> float:
+    """Numeric stem batter slope from the table string: '0.5:12' -> 0.5/12."""
+    try:
+        rise, _, run = str(spec or "").partition(":")
+        return float(rise) / float(run or 12.0)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return 0.0
+
+
+def _vert_lap_in(case: int, h_ft: float, size: str) -> tuple[int, int]:
+    """Stem vertical splice lap (2025 B3-1 sheets), per case height threshold:
+    Case 1: 35db (H<=18') else 45db.  Cases 2/3: 35db (H<=14') else 45db.
+    Returns (db multiplier, lap length in inches)."""
+    db = (35 if h_ft <= 18 else 45) if case == 1 else (35 if h_ft <= 14 else 45)
+    return db, math.ceil(db * bar_diameter(size))
+
+
+def _bundle_d(case: int, design_h_ft: float) -> bool:
+    """B3-1 Note 4 d-bar bundling range: A H>=22', B H>=26', C H=36' only."""
+    return ((case == 1 and design_h_ft >= 22)
+            or (case == 2 and design_h_ft >= 26)
+            or (case == 3 and design_h_ft >= 36))
 
 
 def _panels(lol_ft: float) -> int:
@@ -108,8 +139,9 @@ def rule_ww_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
         case = _case_for(p)
         row = lookup_case_row(case, p.wall_height_ft)
         log.step(
-            f"Wingwall Type {t} (straight, D84) — Case {case}/B3-1"
-            f"{'ABC'[case-1]}. H={p.wall_height_ft}ft -> design H={row['design_h_ft']}ft. "
+            f"Wingwall Type {t} (straight, D84) — stem = Retaining Wall Type 1 "
+            f"(B3-1{'ABC'[case-1]}), Case {case}. "
+            f"H={p.wall_height_ft}ft -> design H={row['design_h_ft']}ft. "
             f"c={row['c']}@{row['S']}\" d={row['d']} W={fmt_inches(row['W'])} "
             f"T={fmt_inches(row['T'])} F={fmt_inches(row['F'])}",
             source="WingwallGeometry",
@@ -147,11 +179,15 @@ def rule_ww_abc_footing_transverse(p: Params, log: ReasoningLogger) -> list[BarR
     The +18/-18 is the standard hook (top bars hook up, bottom bars hook down);
     heel bars key off B, the toe bar off C. Row-1 = B-3+18 is Dane's written
     formula on the H=10 sheet (2026-06-27), matching A3/H10/A4 exactly.
+    The heel top-mat bar carries mark "D" — it IS the plan's d-bar (Dane
+    2026-06-28). Note 4 bundles the d bars on the tallest walls (note only;
+    qty is NOT doubled — detailer to confirm).
     """
     if p.wingwall_type not in _ABC:
         return []
 
-    row = lookup_case_row(_case_for(p), p.wall_height_ft)
+    case = _case_for(p)
+    row = lookup_case_row(case, p.wall_height_ft)
     B, C, S, d = row["B"], row["C"], row["S"], row["d"]
     lol_in = p.wall_length_ft * 12.0
     qty = _along_count(lol_in, S, p.wall_length_ft)
@@ -159,10 +195,12 @@ def rule_ww_abc_footing_transverse(p: Params, log: ReasoningLogger) -> list[BarR
     len_main = (B or 0.0) - _COVER + _HOOK
     len_bot = (B or 0.0) - _COVER - _HOOK
     len_toe = (C or 0.0) - _COVER + _HOOK
+    bundle = ("  (2) bundle d bars per Note 4 — verify"
+              if _bundle_d(case, row["design_h_ft"]) else "")
 
     bars = [
-        BarRow(mark="WF1", size=d, qty=qty, length_in=len_main, shape="Str",
-               notes=f"Footing transverse, top mat (heel) @{S}\" oc",
+        BarRow(mark="D", size=d, qty=qty, length_in=len_main, shape="Str",
+               notes=f"D-bar: footing transverse, top mat (heel) @{S}\" oc{bundle}",
                source_rule="rule_ww_abc_footing_transverse"),
         BarRow(mark="WF2", size="#5", qty=qty, length_in=len_bot, shape="Str",
                notes=f"Footing transverse, bottom mat (heel) @{S}\" oc",
@@ -179,43 +217,104 @@ def rule_ww_abc_footing_transverse(p: Params, log: ReasoningLogger) -> list[BarR
 
 def rule_ww_abc_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """
-    Stem verticals, both faces. Overall bar length O = H + F + 7 (gold-verified).
+    Stem verticals, both faces (stem = Retaining Wall Type 1, B3-1A/B/C).
       * front face: #5 straight, spaced @12" oc (NOT table S)
-      * back face : c-bar (size = table c), Type 13 bend, spaced @S
-        The Type 13 bend IS the footing anchorage (continuous c-bar, no separate
-        dowel — Dane Rios 2026-06-26). 2-leg 90° L: B long leg up the stem,
-        K=1'-0" hook foot into the footing, R=9". Bar LENGTH (=O) is gold-firm.
+      * back face : full vertical family from the case table, spaced @S:
+          WV2   c-bar (size c), Type 13, footing hook to h2 (or full H)
+          WV2S  short-c (size c), Type 13, footing hook to h1 (where listed) —
+                interleaves with c, doubling the verticals in the low zone
+          WV2B  b splice bar (size b), STRAIGHT, laps c at h2, runs to h3/top
+          WV2A  a splice bar (size a), STRAIGHT, laps at h3, runs to top
+
+    Type 13 geometry (Dane Rios 2026-06-28):
+      C = 1'-3" hook foot into the footing (FIXED, for R=9")
+      K = batter offset at top of bar = batter x sloped-leg run (NOT fixed)
+      B = long sloped leg = rise + (F - cover)
+      O = rise + F + 7  (gold-confirmed developed length — DO NOT regress)
+    Splice laps: 35db/45db per case height threshold (2025 sheets).
     """
     if p.wingwall_type not in _ABC:
         return []
 
-    row = lookup_case_row(_case_for(p), p.wall_height_ft)
+    case = _case_for(p)
+    row = lookup_case_row(case, p.wall_height_ft)
     c, S, F = row["c"], row["S"], (row["F"] or 12.0)
     h_in = p.wall_height_ft * 12.0
     lol_in = p.wall_length_ft * 12.0
-    O = h_in + F + 7.0
+    slope = _batter_ratio(row["batter"])
 
     qty_front = _along_count(lol_in, 12.0, p.wall_length_ft)
     qty_back = _along_count(lol_in, S, p.wall_length_ft)
 
-    # Type 13 = 2-leg 90° L-bend (Dane Rios, 2026-06-26):
-    #   B = long sloped leg up the stem = H + F - cover
-    #   K = 90° hook foot into footing = 12" (1'-0", same as Dane's #6 dowel)
-    #   O = B + K - 2" bend deduction = H + F + 7   (gold-confirmed)
-    #   R = 9" inside radius
-    leg_b = h_in + F - _COVER          # long leg up the stem
-    leg_k = 12.0                       # 90° hook foot into footing (1'-0")
+    k_flag = "K per batter x height — Dane to confirm exact"
+    splice_flag = "splice tier length / lap position pending Dane's detailer"
+
+    def _type13(mark: str, rise: float, label: str) -> BarRow:
+        # rise = the bar's vertical extent above top of footing (h2/h1/full H)
+        O = rise + F + 7.0                    # gold: O = rise + F + 7
+        leg_b = rise + (F - _COVER)           # long sloped leg incl footing embed
+        leg_k = float(round(slope * leg_b))   # batter offset at top of bar
+        return BarRow(mark=mark, size=c, qty=qty_back, length_in=O,
+                      shape="L13", bend_type="13",
+                      leg_o_in=O, leg_b_in=leg_b, leg_c_in=15.0,
+                      leg_k_in=leg_k, leg_r_in=9.0,
+                      notes=f"{label}, back face, Type 13 (C=1'-3\" foot, "
+                            f"K={fmt_inches(leg_k)}, R=9\"), @{S}\" oc "
+                            f"(RW Type 1, B3-1{'ABC'[case-1]})",
+                      source_rule="rule_ww_abc_verticals", review_flag=k_flag)
+
+    # h2 can tabulate above top of wall (B3-1B H=20': h2=20'-3" vs H=20'-0");
+    # a bar cannot extend above the wall, so the rise clamps to H.
+    c_rise = min(row["h2"], h_in) if row["h2"] is not None else h_in
+    c_label = (f"Stem vertical c-bar to h2(={fmt_inches(row['h2'])})"
+               if row["h2"] is not None else "Stem vertical c-bar, full H")
+    wv2 = _type13("WV2", c_rise, c_label)
+    if row["a"] is not None:
+        # Elevation "BUNDLE c BARS" range (tallest walls, where a is listed).
+        # Note only — qty NOT doubled (anti-over-quantification; detailer to set).
+        wv2.notes += "  (2) bundle c per elevation — verify"
+
     bars = [
-        BarRow(mark="WV1", size="#5", qty=qty_front, length_in=O, shape="Str",
-               notes="Stem vertical, front face @12\" oc",
+        BarRow(mark="WV1", size="#5", qty=qty_front, length_in=h_in + F + 7.0,
+               shape="Str", notes="Stem vertical, front face @12\" oc",
                source_rule="rule_ww_abc_verticals"),
-        BarRow(mark="WV2", size=c, qty=qty_back, length_in=O, shape="L13", bend_type="13",
-               leg_o_in=O, leg_b_in=leg_b, leg_k_in=leg_k, leg_r_in=9.0,
-               notes=f"Stem vertical c-bar, back face, Type 13 bend (R=9\"), @{S}\" oc",
-               source_rule="rule_ww_abc_verticals"),
+        wv2,
     ]
-    log.step(f"Stem verticals: front #5 x{qty_front} @12\" + back c-bar {c} x{qty_back} @{S}\", "
-             f"O={fmt_inches(O)} (=H+F+7)", source="WingwallStem")
+
+    if row["h1"] is not None:
+        # Short-c doubles the verticals in the low zone (Dane ask 5).
+        bars.append(_type13("WV2S", row["h1"],
+                            f"Stem vertical short-c to h1(={fmt_inches(row['h1'])})"))
+
+    if row["b"] is not None and row["h2"] is not None:
+        db, lap = _vert_lap_in(case, p.wall_height_ft, row["b"])
+        b_top = row["h3"] if row["h3"] is not None else h_in
+        b_len = max(b_top - min(row["h2"], h_in), 0.0) + lap   # body >= 0, never < lap
+        bars.append(BarRow(
+            mark="WV2B", size=row["b"], qty=qty_back, length_in=b_len, shape="Str",
+            notes=f"b splice bar: laps c at h2(={fmt_inches(row['h2'])}), to "
+                  f"{'h3(='+fmt_inches(row['h3'])+')' if row['h3'] is not None else 'top of wall'} "
+                  f"+ {db}db lap(={fmt_inches(lap)}); no splice within H/4 of "
+                  f"footing (Note 3)",
+            source_rule="rule_ww_abc_verticals", review_flag=splice_flag))
+
+    if row["a"] is not None:
+        db, lap = _vert_lap_in(case, p.wall_height_ft, row["a"])
+        a_bot = row["h3"] if row["h3"] is not None else (row["h2"] or 0.0)
+        a_len = h_in - a_bot + lap
+        bars.append(BarRow(
+            mark="WV2A", size=row["a"], qty=qty_back, length_in=a_len, shape="Str",
+            notes=f"a splice bar: laps b/c at h3(={fmt_inches(a_bot)}), runs to "
+                  f"top of wall + {db}db lap(={fmt_inches(lap)}); no splice "
+                  f"within H/4 of footing (Note 3)",
+            source_rule="rule_ww_abc_verticals", review_flag=splice_flag))
+
+    log.step(f"Stem verticals (RW Type 1, B3-1{'ABC'[case-1]}): front #5 x{qty_front} "
+             f"@12\" + back family x{qty_back} @{S}\": c={c} to {fmt_inches(c_rise)}"
+             + (f", short-c to {fmt_inches(row['h1'])}" if row["h1"] is not None else "")
+             + (f", b={row['b']}" if row["b"] is not None else "")
+             + (f", a={row['a']}" if row["a"] is not None else ""),
+             source="WingwallStem")
     return _mult(bars, _nstruct(p))
 
 
@@ -340,13 +439,12 @@ def rule_ww_abc_spreaders(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 def rule_ww_abc_stirrups(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """
-    Footing toe/heel shear stirrups — B3-1B/C only (Cases 2 & 3). Type A / Case 1
-    has none. Per B3-1B/C Note 5: hook stirrups around the transverse bars and
-    space at 2 x S. The required number of toe and heel stirrup ROWS comes from
-    the case table; stirrup size is #4 for H<=24', #5 for H>=26' (plan callout).
-
-    NO B/C gold barlist exists yet, so the count formula and stirrup length are
-    PLAN-DERIVED and flagged — to be verified when Dane supplies B3-1B/C barlists.
+    Footing support pins — B3-1B/C only (Cases 2 & 3). Type A / Case 1 takes
+    none (0 rows in the table). Dane (2026-06-28): for RW Type 1 Cases 2/3
+    take Type T9 bend support bars in the footing — B = footing F minus 6"
+    clearance for the height, A = G = 5". Hooked around the transverse bars
+    and spaced at 2 x S (Note 5), first pin adjacent to the stem; the number
+    of toe and heel ROWS comes from the case table.
     """
     if p.wingwall_type not in _ABC:
         return []
@@ -356,30 +454,31 @@ def rule_ww_abc_stirrups(p: Params, log: ReasoningLogger) -> list[BarRow]:
     toe = int(row.get("toe_stirrups", 0) or 0)
     heel = int(row.get("heel_stirrups", 0) or 0)
     if toe + heel == 0:
-        return []   # Case 1 (Type A) and short B/C walls carry no footing stirrups
+        return []   # Case 1 (Type A) and short B/C walls carry no support pins
 
     S = row["S"]
     F = row["F"] or 12.0
     lol_in = p.wall_length_ft * 12.0
     along = math.floor(lol_in / (2 * S)) + 1          # @ 2 x S (Note 5)
-    size = "#4" if p.wall_height_ft <= 24 else "#5"   # plan: #4 H<=24', #5 H>=26'
-    leg = max(F - 2 * _COVER, 4.0)                     # legs through footing depth
-    length = 2 * leg + 12.0                            # U-stirrup, approx
-    flag = "Confirm footing shear stirrup count/size/spacing against the plan"
+    leg_b = F - 6.0                                    # B = F - 6" clearance (Dane)
+    length = leg_b + 10.0                              # A(5) + B + G(5), developed
+    flag = "T9 support pin size #5 assumed — confirm"
+
+    def _pin(mark: str, rows: int, where: str) -> BarRow:
+        return BarRow(mark=mark, size="#5", qty=rows * along, length_in=length,
+                      shape="T9", bend_type="T9",
+                      leg_a_in=5.0, leg_b_in=leg_b, leg_g_in=5.0,
+                      notes=f"T9 support pins, {where}: B = F(={fmt_inches(F)}) - 6\" "
+                            f"= {fmt_inches(leg_b)}, A=G=5\", @{2*S}\" oc (Note 5)",
+                      source_rule="rule_ww_abc_stirrups", review_flag=flag)
 
     bars: list[BarRow] = []
     if toe:
-        bars.append(BarRow(mark="WSS1", size=size, qty=toe * along, length_in=length,
-                           shape="U", bend_type="2", leg_a_in=leg, leg_b_in=12.0, leg_g_in=leg,
-                           notes=f"Footing toe shear stirrups @{2*S}\" oc",
-                           source_rule="rule_ww_abc_stirrups", review_flag=flag))
+        bars.append(_pin("WSS1", toe, "footing toe"))
     if heel:
-        bars.append(BarRow(mark="WSS2", size=size, qty=heel * along, length_in=length,
-                           shape="U", bend_type="2", leg_a_in=leg, leg_b_in=12.0, leg_g_in=leg,
-                           notes=f"Footing heel shear stirrups @{2*S}\" oc",
-                           source_rule="rule_ww_abc_stirrups", review_flag=flag))
-    log.step(f"Footing stirrups (Case {case}): {toe} toe + {heel} heel row(s) x {along} "
-             f"along @2S, {size}", source="WingwallStirrups")
+        bars.append(_pin("WSS2", heel, "footing heel"))
+    log.step(f"Footing T9 support pins (Case {case}): {toe} toe + {heel} heel row(s) "
+             f"x {along} along @2S, #5, B={fmt_inches(leg_b)}", source="WingwallStirrups")
     return _mult(bars, _nstruct(p))
 
 

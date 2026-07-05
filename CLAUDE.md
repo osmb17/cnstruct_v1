@@ -5,42 +5,61 @@
 
 ## What This Is
 
-**CNSTRUCT** generates Caltrans-standard rebar barlists for cast-in-place concrete structures (headwalls, box culverts, inlet structures, junction structures, wingwalls, etc.).
+**CNSTRUCT** generates Caltrans-standard rebar barlists for cast-in-place concrete structures (headwalls, box culverts, inlets, junction structures, wingwalls, retaining walls, slabs, and more; 30 templates registered).
 
-- **Live app**: React frontend (`desktop/src`) deployed to Vercel + FastAPI backend (`api/main.py`) on Fly.io, auto-deployed from `main` (see `.github/workflows/fly-deploy.yml`). Clerk auth, Neon DB, Stripe billing.
-- **Rebar expert / reviewer**: Dane Rios (emails shared in conversation threads). His feedback takes priority over any formula assumptions.
-- **Test suite**: `python3 -m pytest vistadetail/tests/test_engine.py -x -q` — must stay green (482 passed) before any commit.
+- **Live app**: React frontend (`desktop/src`) at app.cnstruct.io (Vercel) + FastAPI backend (`api/main.py`) at Fly.io, auto-deployed from `main` via `.github/workflows/fly-deploy.yml`. Clerk auth, Neon DB, Stripe billing.
+- **Marketing site**: `website/` (Next.js, cnstruct.io, Vercel). Has its own AGENTS.md; read it before touching website code.
+- **Rebar expert / reviewer**: Dane Rios (feedback arrives by email). His feedback takes priority over any formula assumptions. Open review items live in `docs/`, not as runtime warnings (deliberate: keep app output clean).
+- **Test suite**: `python3 -m pytest vistadetail/tests/test_engine.py -x -q` (494 passed, <1s). Must stay green before any commit.
 
-> The old Streamlit app (`app.py`) and the Tauri desktop wrapper (`desktop/src-tauri`) were retired 2026-07-04, along with the legacy Excel/xlwings toolchain (`vistadetail/cli.py`, `excel_bridge.py`, `workbook/`, `engine/{heatmap,composer,cost_estimate}.py`). Do not resurrect them. `desktop/` is now purely the shared React web frontend.
+> Retired 2026-07-04, do not resurrect: the Streamlit app (`app.py`), the Tauri desktop wrapper (`desktop/src-tauri`), and the Excel/xlwings toolchain (`vistadetail/cli.py`, `excel_bridge.py`, `workbook/`). `desktop/` is now purely the React web frontend; the `IS_TAURI` flag in `desktop/src/lib/runtime.ts` is always false.
 
 ---
 
 ## Repo Layout
 
 ```
-api/                            FastAPI backend (deployed to Fly via Dockerfile)
-  main.py                       All /api/* routes — generate, export, diagram, history, billing, assistant
-  auth.py  billing.py  db.py    Clerk JWT auth, Stripe billing, Neon plan store
-desktop/                        Shared React frontend (Vercel web app; runtime IS_TAURI flag is now unused)
-  src/                          App.tsx, api.ts, components/ — the live UI
-web/                            Rendering + config helpers imported by api/main.py
-  defaults.py                   PRIMARY_INPUTS dict — controls which fields the form shows inline vs. Advanced
-  assistant.py                  AI assistant integration
-  caltrans_tables.py            Caltrans lookup tables (D-sheet)
-  diagram_gen.py                Live diagram rendering
-  pdf_gen.py  exporters.py      PDF / XML / XLSX export
-  iso_dispatch.py  *_iso.py     Isometric 3D-fold diagram renderers
-vistadetail/engine/
-  schema.py                     BarRow, InputField, Params, fmt_inches
-  calculator.py                 generate_barlist() — runs templates + rules
-  hooks.py                      Bend deductions, hook extensions, bar weight tables
-  reasoning_logger.py           ReasoningLogger(sheet=None) for smoke tests
-  templates/                    One .py per structure type (template definition)
-  rules/                        One .py per structure type (calculation rules)
-    __init__.py                 RULE_REGISTRY dict — maps rule name → function
+api/                        FastAPI backend (Fly.io via Dockerfile, gunicorn+uvicorn)
+  main.py                   All /api/* routes: templates, generate, diagram,
+                            export (csv/pdf/xml/xlsx), history, standard-table,
+                            assistant, billing, stripe webhook, admin grant/revoke
+  auth.py                   Clerk RS256 JWT verification (CLERK_DOMAIN → JWKS)
+  billing.py                Stripe checkout / portal / webhook handlers
+  db.py                     Neon (Postgres) plan store + history persistence
+  history.py                Saved-run CRUD (parameterized SQL)
+  assistant.py              AI assistant (Ask Ray) backend
+  serializers.py            BarRow/params ↔ JSON for the API layer
+  standard_tables.py        Caltrans standard-table payloads for the UI
+desktop/                    React + Vite frontend (Vercel, app.cnstruct.io)
+  src/App.tsx               Main app shell
+  src/api.ts                Backend client
+  src/types.ts              Shared TS types (mirror api/serializers.py)
+  src/templateLayouts.ts    Per-template form layout hints
+  src/components/           DynamicForm, BarlistTable, ReasoningLog,
+                            HistoryPanel, AssistantChat, StandardTablePicker, ...
+web/                        Rendering + config helpers imported by api/main.py
+  defaults.py               PRIMARY_INPUTS dict: inline vs Advanced fields
+  caltrans_tables.py        Caltrans lookup tables (D-sheet)
+  diagram_gen.py            Live 2D diagram rendering (matplotlib)
+  iso_dispatch.py           Routes template → isometric 3D-fold renderer
+  *_iso.py, iso_common.py   Per-template isometric renderers
+  shapes.py                 Bar-shape drawings for the barlist Type column
+  pdf_gen.py exporters.py   PDF / CSV / XML / XLSX export
+  assistant.py              Assistant prompt/config
+vistadetail/engine/         The calculation engine (pure Python, no UI imports)
+  schema.py                 BarRow, InputField, Params, fmt_inches
+  calculator.py             generate_barlist(): runs template rules, merges rows
+  hooks.py                  Bend deductions, hook extensions, bar weights
+  bend_types.py             Caltrans/CRSI bend type leg definitions
+  wingwall_tables.py        B3-1A/B/C retaining-wall tables (cell-verified)
+  reasoning_logger.py       ReasoningLogger(sheet=None) for smoke tests
+  templates/                One .py per structure; __init__.py = TEMPLATE_REGISTRY
+  rules/                    One .py per structure; __init__.py = RULE_REGISTRY
 vistadetail/tests/
-  test_engine.py                482 unit tests — run before every push
-static/shapes/                  Bar shape PNG thumbnails
+  test_engine.py            494 unit tests; run before every commit
+website/                    Next.js marketing site (cnstruct.io), see website/AGENTS.md
+static/shapes/              Bar shape PNG thumbnails; static/diagrams/ reference PNGs
+docs/                       Dane review trackers + code audit (see Docs section)
 ```
 
 ---
@@ -52,7 +71,7 @@ User inputs → Template.parse_and_validate() → Params object
            → calculator.generate_barlist()
            → runs each rule_name from template.rules list
            → each rule returns list[BarRow]
-           → combined into full barlist
+           → merged (key includes bend type + legs) into full barlist
 ```
 
 ### Template file (e.g. `templates/headwall.py`)
@@ -61,25 +80,17 @@ User inputs → Template.parse_and_validate() → Params object
 - Must end with `TEMPLATE = MyTemplate()`
 
 ### Rule file (e.g. `rules/headwall_rules.py`)
-- Each function signature: `def rule_xxx(p: Params, log: ReasoningLogger) -> list[BarRow]`
+- Each function: `def rule_xxx(p: Params, log: ReasoningLogger) -> list[BarRow]`
 - `p.field_name` accesses validated input values
-- `log.step(...)`, `log.result(...)`, `log.warn(...)`, `log.ok(...)` for reasoning trace
-- Returns `[]` for geometry/validate rules (side effects via `setattr(p, ...)`)
+- `log.step(...)`, `log.result(...)`, `log.warn(...)`, `log.ok(...)` build the reasoning trace
+- Geometry/validate rules return `[]` and set derived values via `setattr(p, ...)`
 
-### RULE_REGISTRY (`rules/__init__.py`)
-Every rule function must be imported and registered:
-```python
-from vistadetail.engine.rules.headwall_rules import rule_hw_c_bars
-RULE_REGISTRY["rule_hw_c_bars"] = rule_hw_c_bars
-```
+### Registries (both required)
+- `rules/__init__.py`: import each rule function and add to `RULE_REGISTRY["rule_name"]`
+- `templates/__init__.py`: import the TEMPLATE and add to `TEMPLATE_REGISTRY` (display name comes from `.name`)
 
 ### PRIMARY_INPUTS (`web/defaults.py`)
-Controls which fields show inline vs. inside the "Advanced" expander.
-If a field is not in the template's `PRIMARY_INPUTS` list it goes into Advanced.
-To show all fields inline, list all field names:
-```python
-"Junction Structure": ["d1_in", "d2_in", "span_ft", "hb_ft", "max_earth_cover_ft", "num_structures"],
-```
+Fields listed under a template show inline; everything else goes into the "Advanced" expander. List all field names to remove the expander entirely.
 
 ---
 
@@ -90,22 +101,18 @@ BarRow(
     mark="CB",           # bar mark label, e.g. "TF", "JA1", "CB"
     size="#5",           # "#3" through "#11"
     qty=12,
-    length_in=105.0,     # always inches internally; fmt_inches() converts to 6'-9"
-    shape="C",           # "Str", "U", "C", "L", "Hook", "S", "Rng", "Rect", "S6", "T14"
-    bend_type="11",      # Caltrans/CRSI bend type number: "2"=U-bar, "11"=C-bar, etc.
-    leg_a_in=80.0,       # A dimension (shown in A column)
-    leg_b_in=12.0,       # B dimension
-    leg_c_in=14.0,       # C dimension
-    leg_d_in=71.0,       # D dimension (shown in D column)
-    leg_g_in=9.0,        # G dimension (shown in G column)
-    notes="...",         # shown in Notes column — use var(=value) format (see below)
+    length_in=105.0,     # always inches internally; fmt_inches() → 8'-9"
+    shape="C",           # "Str", "U", "C", "L", "Hook", "S", "Rng", "Rect", "S6", "T9", "T14", "L13", ...
+    bend_type="11",      # Caltrans/CRSI bend type number: "2"=U-bar, "11"=C-bar, "13", ...
+    leg_a_in=80.0, leg_b_in=12.0, leg_c_in=14.0, leg_d_in=71.0, leg_g_in=9.0,
+    notes="...",         # Notes column; use var(=value) format (below)
     source_rule="...",
 )
 ```
 
 **Barlist table columns** (React UI): Mark | Size | Qty | Length | Type(SVG) | Bend # | A | B | C | D | G | Notes | Ref | Review
 
-**Notes format** (Dane's preferred style — show formula with actual values):
+**Notes format** (Dane's preferred style: show the formula with actual values):
 ```
 "H(=60\") + F(=12\") + 7\"(hook) = 6'-7\""
 "A(=6'-8\") + B(=T+2=1'-0\") + C(=T+4=1'-2\") = 8'-9\""
@@ -116,8 +123,7 @@ BarRow(
 
 ## InputField — Choices Validation Rule
 
-`choices` must always be a `list[str]` even if the dtype is `int` or `float`.
-The validator does `str(value) in choices` then casts to dtype.
+`choices` must always be `list[str]` even when dtype is `int`/`float`; the validator does `str(value) in choices` then casts.
 ```python
 # Correct:
 InputField("max_earth_cover_ft", int, choices=["10", "20"], default="10")
@@ -140,46 +146,67 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 
 ---
 
-## Template Accuracy Status (as of 2026-05-25)
+## Template Accuracy Status (as of 2026-07-05)
 
 | Template | Standard Plan | Status |
 |---|---|---|
-| Caltrans Headwall | D89A / D89B | Confirmed vs 3 gold barlists |
-| Junction Structure | D91A / D91B | Confirmed vs 3 gold barlists; custom mode for engineered structures (Piru Canyon) |
-| Box Culvert | D80 | Confirmed |
-| D84 Wingwall | D84 (2025) | Rewritten from plan sections v3.0 |
-| D85 Wingwall | D85 (2025) | Current |
+| Straight Headwall | D89A / D89B | Confirmed vs 3 gold barlists |
+| L Headwall | D89A / D89B | Tracks SM3273 gold; open items in docs/l_headwall_dane_review.md |
+| Junction Structure | D91A / D91B | Confirmed vs 3 gold barlists; custom mode for engineered structures |
+| Box Culvert / Double | D80 / D81 | Confirmed |
+| Wingwall (Types A–E) | D84 / D85 (2025) | Audited across 453 configs; notes in docs/wingwall_review.md |
+| Caltrans Retaining Wall | B3-1A/B/C (2025) | Tables cell-verified vs plan PDFs; Dane questions in docs/retaining_wall_dane_review.md |
 | G2 Expanded Inlet | D73A | T14 notched hoop formula confirmed by Dane |
-| G-type Inlets (G1–G6) | D74/D75 | Current |
+| G-type Inlets (G1–G6) | D74 / D75 | Current |
+| Slabs, pads, footing, collar, encasement, header, seatwall, sound wall, cage | — | Field-practice ASSUMPTION constants, pending Dane |
 
 ---
 
 ## Key Rules to Know
 
 ### Headwall (D89A/D89B) — `headwall_rules.py`
-- **CB bar**: shape="C", bend_type="11", `leg_b = T+2` (B = inside face), `leg_c = T+4` (C = outside face). Stock uses 2×(T+4).
+- **CB bar**: shape="C", bend_type="11", `leg_b = T+2` (inside face), `leg_c = T+4` (outside face). Stock uses 2×(T+4).
 - **VW bar**: no-pipe length = `H + F + 7"(hook)`; pipe length = `ceil((H+18)/6)*6`
-- **Count table** `_D89A_COUNT_TABLE`: {(D_in, H_in): {vert, c_bar, wall_horz, li}}. Only 3 confirmed entries — all others use nearest-neighbour (ASSUMPTION).
+- **Count table** `_D89A_COUNT_TABLE`: {(D_in, H_in): {vert, c_bar, wall_horz, li}}. Only 3 confirmed entries; others use nearest-neighbour (ASSUMPTION). L-headwall pipe-case vert counts are plan-spacing-driven instead (see docs).
 
 ### Junction Structure (D91A/D91B) — `junction_structure_rules.py`
 - **JA1/JA2**: shape="U", bend_type="2", `leg_a = leg_g = slab_thick − 3"`, `leg_b = body`
 - **JB1**: shape="U", `leg_a = B` (slab lap), `leg_b = Hb`
-- **a-bar qty**: `2 × (floor(S_in / a_sp) + 2)` per slab (×2 because square plan, both directions)
-- **JX1 Note 12**: `ceil(floor(D_in/a_sp)+1) / 2) × 2 sides × 2 slabs` per pipe
+- **a-bar qty**: `2 × (floor(S_in / a_sp) + 2)` per slab (×2: square plan, both directions)
+- **JX1 Note 12**: `ceil((floor(D_in/a_sp)+1) / 2) × 2 sides × 2 slabs` per pipe
 
 ### G2 Expanded Inlet — `inlet_wall_rules.py`
 - **HP1**: shape="S6", regular hoop at grate level
 - **HP2**: shape="T14", notched hoop. `E = Y_exp_ext/2 − 18"(grate/2) − 5"(clr)`, `C = E − 2"`. Stock = `3E + 3` for #5.
 
+### Retaining Wall Type 1 (B3-1A/B/C) — `caltrans_ret_wall_rules.py`, `wingwall_rules.py`
+- Wingwall A/B/C stems ARE RW Type 1, driven by load case (the case is asked directly; it is independent of the A/B/C flare letter).
+- **c bar**: Type 13 bend (B/C/K/O/R in `bend_types.py`); C = 1'-3" foot at R = 9"; K = batter × sloped leg.
+- **T9 support pins** (Cases 2/3): #5, A = G = 5", B = F − 6", rows per table × @2S along wall.
+- Splice tiers: b laps c at h2, a laps at h3; lap = 35db/45db with per-case height switch.
+- Tables in `wingwall_tables.py` were verified cell-by-cell against the 2025 plan PDFs (20 cells corrected). Do not "fix" table values without re-checking the PDFs.
+
 ---
 
 ## Adding a New Template
 
-1. Create `vistadetail/engine/templates/new_thing.py` — subclass `BaseTemplate`, define `self.inputs` and `self.rules`, end with `TEMPLATE = NewThingTemplate()`
-2. Create `vistadetail/engine/rules/new_thing_rules.py` — write `def rule_xxx(p, log) → list[BarRow]`
-3. Register in `vistadetail/engine/rules/__init__.py` — import and add to `RULE_REGISTRY`
-4. Add to `web/defaults.py` `PRIMARY_INPUTS` dict with all field names
-5. Run tests: `python3 -m pytest vistadetail/tests/test_engine.py -x -q`
+1. `vistadetail/engine/templates/new_thing.py`: subclass `BaseTemplate`, define `self.inputs` and `self.rules`, end with `TEMPLATE = NewThingTemplate()`
+2. `vistadetail/engine/rules/new_thing_rules.py`: write `def rule_xxx(p, log) -> list[BarRow]`
+3. Register in BOTH `rules/__init__.py` (RULE_REGISTRY) and `templates/__init__.py` (TEMPLATE_REGISTRY)
+4. Add to `web/defaults.py` PRIMARY_INPUTS with all field names
+5. Optional: form layout in `desktop/src/templateLayouts.ts`, diagram in `web/diagram_gen.py` + iso renderer
+6. Run tests: `python3 -m pytest vistadetail/tests/test_engine.py -x -q`
+
+---
+
+## Docs (`docs/`)
+
+- `retaining_wall_dane_review.md` — RW Type 1 open questions for Dane + resolved items (ACTIVE)
+- `l_headwall_dane_review.md` — L-headwall open items; SM3273 gold is over-quantified, anchor to the D89 plan, not the detailer's counts (ACTIVE)
+- `wingwall_review.md` — D84/D85 modeling choices on record (settled)
+- `CODE_AUDIT_2026-06-27.md` — point-in-time audit with resolution status (historical)
+
+Convention: open accuracy questions are tracked in these files, NOT surfaced as runtime warnings or review flags in the app.
 
 ---
 
@@ -187,16 +214,19 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 
 - No `Co-Authored-By` lines in commit messages
 - Never push without explicit user approval ("push")
-- Pushing to `main` auto-deploys the Fly backend (`.github/workflows/fly-deploy.yml`); Vercel auto-deploys the `desktop/` frontend
-- Test suite must pass (482 tests) before any commit
+- Work directly on `main` (no feature branches)
+- Pushing `main` auto-deploys the Fly backend (`.github/workflows/fly-deploy.yml`); Vercel auto-deploys `desktop/` and `website/`
+- Test suite must pass (494 tests) before any commit
 
 ---
 
 ## Common Pitfalls
 
-- `ReasoningLogger()` requires `sheet=None` arg in smoke tests: `ReasoningLogger(sheet=None)`
-- `fmt_inches(None)` returns `""` — guard with `if x is not None` before calling
+- `ReasoningLogger()` requires the sheet arg in smoke tests: `ReasoningLogger(sheet=None)`
+- `fmt_inches(None)` returns `""`; guard with `if x is not None`
 - `choices` fields always validate as strings even for int/float dtypes
-- `leg_d_in` and `leg_g_in` do NOT appear in `to_row()` CSV export — they are UI/PDF only
-- The "Advanced" expander appears when any field is NOT in `PRIMARY_INPUTS`. To remove it, add all fields to `PRIMARY_INPUTS`.
-- After changing `to_row()` column count, update `TestBarRowToRow::test_to_row_length` in test_engine.py
+- `leg_d_in` and `leg_g_in` do NOT appear in `to_row()` CSV export (UI/PDF only)
+- After changing `to_row()` column count, update `TestBarRowToRow::test_to_row_length`
+- The "Advanced" expander appears when any field is missing from PRIMARY_INPUTS
+- New rule gives "unknown rule": you registered in one registry but not the other
+- Diagrams run headless: keep `MPLBACKEND=Agg` assumptions (no GUI matplotlib calls)

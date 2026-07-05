@@ -58,6 +58,15 @@ class LHeadwallTemplate(BaseTemplate):
                 default="24\"",
                 hint="RCP pipe outside diameter — standard sizes only",
             ),
+            InputField(
+                "ftg_w", str, label="Actual Footing Width (ft-in, optional)",
+                default=None, optional=True,
+                group="Geometry",
+                hint="Override: actual footing width as feet-inches from the drawing "
+                     "(e.g. 3-3 for 3'-3\"). Leave blank to use the D89A/D89B "
+                     "standard-plan table width. Drives transverse footing / D-bar / "
+                     "pipe-opening cut lengths (length = width − 4\").",
+            ),
         ]
 
         self.rules = [

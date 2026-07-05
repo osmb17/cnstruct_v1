@@ -87,11 +87,11 @@ function Field({ field, value, onChange, label }: {
         onChange={(e) => onChange(e.target.checked)}
       />
     )
-  } else if (field.choices && field.dtype === 'str') {
+  } else if (field.choices && (field.dtype === 'str' || field.dtype === 'int')) {
     control = (
       <select {...common} value={String(value)} onChange={(e) => onChange(e.target.value)}>
         {field.choices.map((c) => (
-          <option key={c} value={c}>{c}</option>
+          <option key={c} value={c}>{field.choice_labels?.[c] ?? c}</option>
         ))}
       </select>
     )

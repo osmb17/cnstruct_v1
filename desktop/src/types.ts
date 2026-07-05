@@ -9,6 +9,7 @@ export interface InputField {
   min: number | null
   max: number | null
   choices: string[] | null
+  choice_labels: Record<string, string> | null
   default: unknown
   hint: string
   group: string
