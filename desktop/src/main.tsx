@@ -62,8 +62,21 @@ if (IS_TAURI) {
           <Gated />
         </SignedIn>
         <SignedOut>
-          <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24 }}>
-            <SignIn />
+          <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, background: '#f4f4f4' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ background: '#1a1a1a', color: '#fff', borderRadius: 7, padding: '5px 11px', fontWeight: 800, fontSize: '0.95rem', letterSpacing: '0.5px' }}>
+                  CNSTRUCT
+                </span>
+                <span style={{ fontWeight: 700, fontSize: '1.05rem', color: '#1a1a1a' }}>
+                  Rebar Detail Generator
+                </span>
+              </div>
+              <p style={{ margin: 0, color: '#777777', fontSize: '0.85rem', textAlign: 'center', maxWidth: 340 }}>
+                Caltrans-standard barlists and shop drawings. Sign in to continue.
+              </p>
+              <SignIn />
+            </div>
           </div>
         </SignedOut>
       </ClerkProvider>
