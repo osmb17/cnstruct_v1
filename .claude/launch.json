@@ -2,12 +2,6 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "streamlit",
-      "runtimeExecutable": "/Users/osmb/VistaSteel/RebarGenerator/.venv/bin/streamlit",
-      "runtimeArgs": ["run", "app.py", "--server.headless", "true"],
-      "port": 8501
-    },
-    {
       "name": "desktop",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "desktop", "run", "dev"],
