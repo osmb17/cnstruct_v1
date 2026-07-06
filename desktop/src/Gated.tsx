@@ -5,9 +5,10 @@ import { fetchMe, startCheckout } from './api'
 
 type State = 'loading' | 'pro' | 'locked' | 'error'
 
-// The Fly backend suspends when idle and can take up to a minute to wake, so
-// the first /api/me after a quiet spell often fails or hangs. Retry with
-// backoff before declaring an error instead of walling the user immediately.
+// The very first /api/me after sign-in can lose a race: Clerk may still be
+// minting the session token (esp. for a brand-new OAuth user) and Neon may be
+// resuming from idle. Retry with backoff before declaring an error instead of
+// walling the user on a transient miss.
 const RETRY_DELAYS_MS = [0, 1500, 4000, 8000]
 
 const INK = '#1a1a1a'
@@ -132,7 +133,7 @@ function GateScreen({
             <>
               <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>Checking your access…</h1>
               <p style={{ color: MUTED, marginTop: 10, marginBottom: 0, lineHeight: 1.6, fontSize: '0.9rem' }}>
-                The engine can take up to a minute to wake after a quiet spell.
+                One moment while we confirm your account.
               </p>
             </>
           )}
@@ -162,8 +163,8 @@ function GateScreen({
             <>
               <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>Could not verify your access</h1>
               <p style={{ color: MUTED, marginTop: 10, lineHeight: 1.6, fontSize: '0.92rem' }}>
-                The engine may still be waking up (it can take up to a minute
-                after a quiet period).
+                We couldn&apos;t reach the CNSTRUCT service to confirm your
+                account. Check your connection and try again.
               </p>
               <button
                 onClick={onRetry}
@@ -172,7 +173,7 @@ function GateScreen({
                 Try again
               </button>
               <p style={{ color: MUTED, marginTop: 14, marginBottom: 0, fontSize: '0.82rem' }}>
-                Keeps happening? <a href={mailto} style={{ color: INK, fontWeight: 600 }}>Contact Vista Steel</a>.
+                Still having trouble? <a href={mailto} style={{ color: INK, fontWeight: 600 }}>Contact Vista Steel</a>.
               </p>
             </>
           )}
