@@ -16,7 +16,7 @@ async function authHeaders(): Promise<Record<string, string>> {
 
 async function getJSON<T>(path: string): Promise<T> {
   const res = await fetch(`${BASE}${path}`, { headers: await authHeaders() })
-  if (!res.ok) throw new Error(await errorText(res))
+  if (!res.ok) throw await apiError(res)
   return res.json() as Promise<T>
 }
 
@@ -29,8 +29,25 @@ async function errorText(res: Response): Promise<string> {
   }
 }
 
+// Error that carries the HTTP status, so callers can special-case 401
+// (re-authenticate) and 402 (plan required -> show upgrade) instead of dumping a
+// raw string. Use `err instanceof ApiError && err.status === 402`.
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+    this.name = 'ApiError'
+  }
+}
+
+async function apiError(res: Response): Promise<ApiError> {
+  return new ApiError(res.status, await errorText(res))
+}
+
 export interface Me {
   user_id: string | null
+  email?: string | null
   plan: string
   is_admin: boolean
 }
@@ -44,7 +61,18 @@ export async function startCheckout(): Promise<string> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
   })
-  if (!res.ok) throw new Error(await errorText(res))
+  if (!res.ok) throw await apiError(res)
+  return (await res.json()).url as string
+}
+
+// Open the Stripe billing portal so a subscriber can update their card, view
+// invoices, or cancel. Returns the portal URL to redirect to.
+export async function startPortal(): Promise<string> {
+  const res = await fetch(`${BASE}/api/billing/portal`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+  })
+  if (!res.ok) throw await apiError(res)
   return (await res.json()).url as string
 }
 
@@ -87,7 +115,7 @@ export async function generateBarlist(
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ template, inputs, call_ai: false }),
   })
-  if (!res.ok) throw new Error(await errorText(res))
+  if (!res.ok) throw await apiError(res)
   return res.json() as Promise<GenerateResult>
 }
 
@@ -106,7 +134,7 @@ export async function downloadExport(
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ template, inputs, job_info: jobInfo, call_ai: false }),
   })
-  if (!res.ok) throw new Error(await errorText(res))
+  if (!res.ok) throw await apiError(res)
 
   const blob = await res.blob()
   const filename = filenameFromDisposition(res.headers.get('Content-Disposition'))
@@ -164,7 +192,7 @@ export async function saveRun(
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ template, inputs, job_info: jobInfo, ...summary }),
   })
-  if (!res.ok) throw new Error(await errorText(res))
+  if (!res.ok) throw await apiError(res)
   return (await res.json()).id as number
 }
 
@@ -179,7 +207,7 @@ export async function loadHistory(id: number): Promise<HistoryRun> {
 
 export async function deleteHistory(id: number): Promise<void> {
   const res = await fetch(`${BASE}/api/history/${id}`, { method: 'DELETE', headers: await authHeaders() })
-  if (!res.ok) throw new Error(await errorText(res))
+  if (!res.ok) throw await apiError(res)
 }
 
 // ── Caltrans standard-plan picker table ──────────────────────────────────────
@@ -243,7 +271,7 @@ export async function assistantSetKey(key: string): Promise<void> {
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ key }),
   })
-  if (!res.ok) throw new Error(await errorText(res))
+  if (!res.ok) throw await apiError(res)
 }
 
 export async function assistantChat(
@@ -256,7 +284,7 @@ export async function assistantChat(
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ template, inputs, messages }),
   })
-  if (!res.ok) throw new Error(await errorText(res))
+  if (!res.ok) throw await apiError(res)
   return (await res.json()).reply as string
 }
 
@@ -278,7 +306,7 @@ export async function fetchDiagram(
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ template, inputs, call_ai: false }),
   })
-  if (!res.ok) throw new Error(await errorText(res))
+  if (!res.ok) throw await apiError(res)
   const data = (await res.json()) as {
     image?: string | null
     iso?: string | null

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { UserButton } from '@clerk/clerk-react'
 import App from './App'
-import { fetchMe, startCheckout } from './api'
+import { fetchMe, startCheckout, type Me } from './api'
 
-type State = 'loading' | 'pro' | 'locked' | 'error'
+type State = 'loading' | 'finalizing' | 'pro' | 'locked' | 'error'
 
 // The very first /api/me after sign-in can lose a race: Clerk may still be
 // minting the session token (esp. for a brand-new OAuth user) and Neon may be
@@ -13,6 +13,8 @@ const RETRY_DELAYS_MS = [0, 1500, 4000, 8000]
 
 const INK = '#1a1a1a'
 const MUTED = '#777777'
+
+const isPro = (me: Me) => me.plan === 'pro' || me.is_admin
 
 /**
  * Web-only gate shown after sign-in. Asks the server (the source of truth) for
@@ -25,18 +27,40 @@ export default function Gated() {
   const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  // Captured once on mount so URL rewrites below never re-trigger the effect.
+  const [justCheckedOut] = useState(
+    () => new URLSearchParams(window.location.search).get('checkout') === 'success',
+  )
 
   useEffect(() => {
     let cancelled = false
     ;(async () => {
+      // Returning from Stripe Checkout: the plan flips via an async webhook, so
+      // poll for ~30s instead of flashing "Upgrade" at someone who just paid.
+      if (justCheckedOut && attempt === 0) {
+        setState('finalizing')
+        for (let i = 0; i < 15 && !cancelled; i++) {
+          try {
+            const me = await fetchMe()
+            if (isPro(me)) {
+              stripCheckoutParam()
+              if (!cancelled) setState('pro')
+              return
+            }
+          } catch {
+            /* webhook may still be in flight — keep polling */
+          }
+          await new Promise((r) => setTimeout(r, 2000))
+        }
+      }
+      stripCheckoutParam()
+
       for (const delay of RETRY_DELAYS_MS) {
         if (delay) await new Promise((r) => setTimeout(r, delay))
         if (cancelled) return
         try {
           const me = await fetchMe()
-          if (!cancelled) {
-            setState(me.plan === 'pro' || me.is_admin ? 'pro' : 'locked')
-          }
+          if (!cancelled) setState(isPro(me) ? 'pro' : 'locked')
           return
         } catch {
           // engine still waking (or transient network) — keep trying
@@ -47,7 +71,7 @@ export default function Gated() {
     return () => {
       cancelled = true
     }
-  }, [attempt])
+  }, [attempt, justCheckedOut])
 
   async function onUpgrade() {
     setBusy(true)
@@ -80,7 +104,7 @@ export default function Gated() {
 }
 
 /** Dev-only visual preview of the gate states (see main.tsx layout preview). */
-export function GatePreview({ state }: { state: 'loading' | 'locked' | 'error' }) {
+export function GatePreview({ state }: { state: 'loading' | 'finalizing' | 'locked' | 'error' }) {
   return (
     <GateScreen
       state={state}
@@ -101,7 +125,7 @@ function GateScreen({
   onRetry,
   showUserButton,
 }: {
-  state: 'loading' | 'locked' | 'error'
+  state: 'loading' | 'finalizing' | 'locked' | 'error'
   busy: boolean
   err: string | null
   onUpgrade: () => void
@@ -114,7 +138,7 @@ function GateScreen({
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, background: '#f4f4f4', fontFamily: 'system-ui', color: INK }}>
       {showUserButton && (
         <div style={{ position: 'fixed', top: 16, right: 16 }}>
-          <UserButton afterSignOutUrl="/" />
+          <UserButton afterSignOutUrl="https://cnstruct.io" />
         </div>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, width: '100%', maxWidth: 440 }}>
@@ -134,6 +158,15 @@ function GateScreen({
               <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>Checking your access…</h1>
               <p style={{ color: MUTED, marginTop: 10, marginBottom: 0, lineHeight: 1.6, fontSize: '0.9rem' }}>
                 One moment while we confirm your account.
+              </p>
+            </>
+          )}
+
+          {state === 'finalizing' && (
+            <>
+              <h1 style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>Finalizing your subscription…</h1>
+              <p style={{ color: MUTED, marginTop: 10, marginBottom: 0, lineHeight: 1.6, fontSize: '0.9rem' }}>
+                Thanks for subscribing. This takes a few seconds while we confirm your payment.
               </p>
             </>
           )}
@@ -181,4 +214,13 @@ function GateScreen({
       </div>
     </div>
   )
+}
+
+// Remove ?checkout=... from the URL after handling it, without a reload.
+function stripCheckoutParam() {
+  const url = new URL(window.location.href)
+  if (url.searchParams.has('checkout')) {
+    url.searchParams.delete('checkout')
+    window.history.replaceState({}, '', url.pathname + url.search + url.hash)
+  }
 }

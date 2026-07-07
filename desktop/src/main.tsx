@@ -52,7 +52,7 @@ if (IS_TAURI) {
     <StrictMode>
       <ClerkProvider
         publishableKey={PUBLISHABLE_KEY}
-        afterSignOutUrl="/"
+        afterSignOutUrl="https://cnstruct.io"
         appearance={{
           variables: {
             colorPrimary: '#141414',
