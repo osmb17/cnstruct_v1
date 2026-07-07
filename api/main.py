@@ -199,11 +199,12 @@ def me(request: Request, user: Optional[str] = Depends(require_user)) -> dict[st
     if user is None:
         return {"user_id": None, "email": None, "plan": "pro", "is_admin": True}
     email = getattr(request.state, "clerk_email", None)
+    role_admin = getattr(request.state, "clerk_admin", False)
     return {
         "user_id": user,
         "email": email,
-        "plan": effective_plan(user, email),
-        "is_admin": is_admin(user, email),
+        "plan": effective_plan(user, email, role_admin),
+        "is_admin": is_admin(user, email, role_admin),
     }
 
 

@@ -71,6 +71,31 @@ def _extract_email(claims: dict) -> Optional[str]:
     return None
 
 
+_ADMIN_ROLES = {"admin", "owner"}
+
+
+def _extract_admin(claims: dict) -> bool:
+    """True if the Clerk session token marks this user as an admin.
+
+    Lets admins be managed entirely in the Clerk dashboard: set a user's Public
+    metadata to {"role": "admin"} and map it into the session token (Dashboard ->
+    Sessions -> customize session token), e.g. {"metadata": "{{user.public_metadata}}"}.
+    We accept several shapes so whichever mapping is used just works.
+    """
+    for container_key in ("public_metadata", "metadata", "unsafe_metadata"):
+        meta = claims.get(container_key)
+        if isinstance(meta, dict):
+            role = meta.get("role") or meta.get("Role")
+            if isinstance(role, str) and role.strip().lower() in _ADMIN_ROLES:
+                return True
+            if meta.get("admin") is True:
+                return True
+    role = claims.get("role")
+    if isinstance(role, str) and role.strip().lower() in _ADMIN_ROLES:
+        return True
+    return claims.get("admin") is True
+
+
 _jwks_client = None
 
 
@@ -137,10 +162,11 @@ def require_user(request: Request, authorization: Optional[str] = Header(default
     if not sub or not isinstance(sub, str):
         raise HTTPException(status_code=401, detail="Invalid session")
     # Stash the verified identity so downstream admin checks (gate, require_admin,
-    # /api/me) can match on email without re-decoding. Email is present only when
-    # the Clerk session token includes it; id-based admin still works without it.
+    # /api/me) can decide without re-decoding. Email / role appear only when the
+    # Clerk session token includes them; id-based admin still works without them.
     request.state.clerk_user_id = sub
     request.state.clerk_email = _extract_email(claims)
+    request.state.clerk_admin = _extract_admin(claims)
     return sub
 
 
@@ -167,8 +193,12 @@ def require_plan(plan: str = "pro"):
     return _dep
 
 
-def is_admin(user_id: Optional[str], email: Optional[str] = None) -> bool:
-    """Admin if the Clerk user id is allowlisted OR the (verified) email is."""
+def is_admin(user_id: Optional[str], email: Optional[str] = None,
+             role_admin: bool = False) -> bool:
+    """Admin if the Clerk token marks the user admin (managed in Clerk), OR the
+    user id / email is allowlisted via env (bootstrap fallbacks)."""
+    if role_admin:
+        return True
     if user_id and user_id in ADMIN_IDS:
         return True
     if email and email.strip().lower() in ADMIN_EMAILS:
@@ -176,9 +206,10 @@ def is_admin(user_id: Optional[str], email: Optional[str] = None) -> bool:
     return False
 
 
-def effective_plan(user_id: Optional[str], email: Optional[str] = None) -> str:
+def effective_plan(user_id: Optional[str], email: Optional[str] = None,
+                   role_admin: bool = False) -> str:
     """The user's plan, with admins always Pro. DB is the source of truth."""
-    if is_admin(user_id, email):
+    if is_admin(user_id, email, role_admin):
         return "pro"
     if not user_id:
         return "free"
@@ -188,7 +219,8 @@ def effective_plan(user_id: Optional[str], email: Optional[str] = None) -> str:
 
 def require_admin(request: Request, user: Optional[str] = Depends(require_user)) -> Optional[str]:
     email = getattr(request.state, "clerk_email", None)
-    if not is_admin(user, email):
+    role_admin = getattr(request.state, "clerk_admin", False)
+    if not is_admin(user, email, role_admin):
         raise HTTPException(status_code=403, detail="Admin only")
     return user
 
@@ -210,6 +242,7 @@ def gate(request: Request, authorization: Optional[str] = Header(default=None)) 
     path = request.url.path
     if any(path == p or path.startswith(p) for p in _PRO_PREFIXES):
         email = getattr(request.state, "clerk_email", None)
-        if effective_plan(user, email) != "pro":
+        role_admin = getattr(request.state, "clerk_admin", False)
+        if effective_plan(user, email, role_admin) != "pro":
             raise HTTPException(status_code=402, detail="This feature requires the Pro plan.")
     return user
