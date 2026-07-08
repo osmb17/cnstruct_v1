@@ -4,6 +4,7 @@ import { ClerkProvider, SignedIn, SignedOut, SignIn } from '@clerk/clerk-react'
 import './index.css'
 import App from './App.tsx'
 import Gated, { GatePreview } from './Gated'
+import ErrorBoundary from './ErrorBoundary'
 import { IS_TAURI } from './lib/runtime'
 
 // Clerk publishable key (public — safe to ship in the client bundle).
@@ -19,7 +20,9 @@ if (IS_TAURI) {
   // build (below) keeps the Clerk wall.
   root.render(
     <StrictMode>
-      <App />
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
     </StrictMode>,
   )
 } else if (import.meta.env.DEV && import.meta.env.VITE_LAYOUT_PREVIEW === '1') {
@@ -50,6 +53,7 @@ if (IS_TAURI) {
 } else {
   root.render(
     <StrictMode>
+      <ErrorBoundary>
       <ClerkProvider
         publishableKey={PUBLISHABLE_KEY}
         afterSignOutUrl="https://cnstruct.io"
@@ -84,6 +88,7 @@ if (IS_TAURI) {
           </div>
         </SignedOut>
       </ClerkProvider>
+      </ErrorBoundary>
     </StrictMode>,
   )
 }
