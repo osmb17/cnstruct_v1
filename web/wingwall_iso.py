@@ -49,15 +49,23 @@ def _b3_1_section(load_case, H):
     try:
         from vistadetail.engine.wingwall_tables import lookup_case_row
         r = lookup_case_row(int(load_case), H)
-        T = r["T"] / 12.0                       # stem thickness at top
-        F = r["F"] / 12.0                        # footing thickness
-        C = r["C"] / 12.0                        # toe
-        W = r["W"] / 12.0                        # total footing width
-        Tb = T + _parse_batter(r.get("batter")) * H   # base thick (batter over H)
-        heel = max(0.4, W - C - Tb)             # footing behind the stem
-        return dict(T=T, F=F, C=C, W=W, Tb=Tb, heel=heel, design_h=r["design_h_ft"])
     except Exception:
         return None
+    # Plan convention (B3-1): B runs from the stem FRONT face at the base to the
+    # heel end, so toe C + B = total footing width W exactly. Guard the drawing
+    # against a future table edit desyncing the printed dims.
+    assert round(r["C"]) + round(r["B"]) == round(r["W"]), (
+        f"B3-1 case {load_case} H={H}: C ({r['C']}\") + B ({r['B']}\") "
+        f"!= W ({r['W']}\") — table row desynced from C + B = W")
+    T = r["T"] / 12.0                       # stem thickness at top
+    F = r["F"] / 12.0                        # footing thickness
+    C = r["C"] / 12.0                        # toe
+    B = r["B"] / 12.0                        # stem front face (base) -> heel end
+    W = r["W"] / 12.0                        # total footing width (= C + B)
+    Tb = T + _parse_batter(r.get("batter")) * H   # base thick (batter over H)
+    heel = max(0.4, W - C - Tb)             # CLEAR footing behind the stem (geometry)
+    return dict(T=T, F=F, C=C, B=B, W=W, Tb=Tb, heel=heel,
+                design_h=r["design_h_ft"])
 
 
 def _straight_wingwall(H, low_ft, box_span, box_height, wtype, plan, title):
@@ -181,11 +189,12 @@ def wingwall_iso(H=8.0, low_ft=12.0, wtype="A", load_case=1, plan="D84",
     LOW = low_ft
     sec = _b3_1_section(load_case, H)            # real B3-1 table dims (or None)
     if sec:
-        T, F, C, W, Tb, B = sec["T"], sec["F"], sec["C"], sec["W"], sec["Tb"], sec["heel"]
-        design_h = sec["design_h"]
+        T, F, C, W, Tb = sec["T"], sec["F"], sec["C"], sec["W"], sec["Tb"]
+        heel, B, design_h = sec["heel"], sec["B"], sec["design_h"]
     else:                                        # representative fallback
         T = max(1.0, 0.09 * H); F = max(1.0, 0.10 * H); C = max(0.75, 0.15 * H)
-        Tb = T + 0.11 * H; B = max(1.0, 0.22 * H); W = C + Tb + B; design_h = H
+        Tb = T + 0.11 * H; heel = max(1.0, 0.22 * H); W = C + Tb + heel
+        B = W - C; design_h = H                  # keep C + B = W in fallback too
     h_toe = max(1.2, 0.15 * H)        # wall height at the toe end
 
     fig, ax = fig_ax(12.0, 8.0)
@@ -226,11 +235,15 @@ def wingwall_iso(H=8.0, low_ft=12.0, wtype="A", load_case=1, plan="D84",
                                   fill=False, ec=OUTLINE, lw=1.6, zorder=6))
 
     # ════════════════════════ DIMENSIONS ════════════════════════════════════
-    # Left ladder at the box-face end: F (footing) then H (wall above footing)
-    hx = P(0, 0, 0)[0] - 1.5
-    for (z0, z1, lbl, fs) in [(0, F, f"F = {inch_in(F * 12)}", 7.5),
-                              (F, F + H, f"H = {ft(H)}", 9)]:
-        p0, p1 = P(0, 0, z0), P(0, 0, z1)
+    # Left ladder at the box-face end: F (footing) then H (wall above footing).
+    # H is tied to the STEM FRONT FACE (y=C) so its ticks land exactly on the
+    # top of footing and top of wall (at y=0 the top tick floated below the
+    # visible wall top by C*sin(ISO)).
+    hx = min(P(0, 0, 0)[0], P(0, C, 0)[0]) - 1.5
+    for (yref, z0, z1, lbl, fs) in [
+            (0, 0, F, f"F = {inch_in(F * 12)}", 7.5),
+            (C, F, F + H, f"H = {ft(H)}", 9)]:
+        p0, p1 = P(0, yref, z0), P(0, yref, z1)
         ax.plot([p0[0], hx], [p0[1], p0[1]], color=DIM, lw=0.4, zorder=8)
         ax.plot([p1[0], hx], [p1[1], p1[1]], color=DIM, lw=0.4, zorder=8)
         dim_line(ax, (hx, p0[1]), (hx, p1[1]), lbl, off=(-0.62, 0), fs=fs)
@@ -256,10 +269,13 @@ def wingwall_iso(H=8.0, low_ft=12.0, wtype="A", load_case=1, plan="D84",
     ptoe = P(LOW * 0.3, C * 0.5, F)
     leader(ax, xy=ptoe, xytext=(ptoe[0] - 1.9, ptoe[1] - 1.0),
            text=f"toe C = {ft(C)}", ha="right")
-    # heel B — back footing, label up over the wall (clear of W)
-    ph = P(LOW * 0.55, C + Tb + B * 0.5, F)
-    leader(ax, xy=ph, xytext=(ph[0] + 0.2, ph[1] + 1.9),
-           text=f"heel B = {ft(B)}", ha="center")
+    # B — plan dimension: stem FRONT face at the base -> heel end (C + B = W).
+    # Drawn on the footing top at the toe end, offset out past the toe like W.
+    ba, bb = P(LOW, C, F), P(LOW, W, F)
+    ba2, bb2 = P(LOW + 1.6, C, F), P(LOW + 1.6, W, F)
+    for p, q in ((ba, ba2), (bb, bb2)):
+        ax.plot([p[0], q[0]], [p[1], q[1]], color=DIM, lw=0.4, zorder=8)
+    dim_line(ax, ba2, bb2, f"B = {ft(B)}", off=(0.62, 0.18), fs=8)
 
     b31 = {1: "B3-1A", 2: "B3-1B", 3: "B3-1C"}.get(load_case, "")
     dh = f", design H {ft(design_h)}" if abs(design_h - H) > 0.05 else ""
