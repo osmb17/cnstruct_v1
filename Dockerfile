@@ -32,4 +32,4 @@ EXPOSE 8080
 
 # Multiple workers so the per-process matplotlib/diagram lock is not a single
 # global bottleneck. Bump --workers and the Fly vm memory together if needed.
-CMD ["sh", "-c", "gunicorn api.main:app -k uvicorn.workers.UvicornWorker -b 0.0.0.0:${PORT} --workers 2 --timeout 120"]
+CMD ["sh", "-c", "gunicorn api.main:app -k uvicorn.workers.UvicornWorker -b 0.0.0.0:${PORT} --workers 2 --timeout 120 --access-logfile - --error-logfile - --log-level info"]
