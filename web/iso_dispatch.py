@@ -110,6 +110,18 @@ def _g2_inlet(p):
     )
 
 
+def _ret_wall(p):
+    from web.ret_wall_iso import ret_wall_iso
+    case_raw = str(p.get("wall_case", "case_1")).strip().lower()
+    case = int(case_raw.rsplit("_", 1)[-1]) if case_raw else 1
+    return ret_wall_iso(
+        design_h_ft=_num(p.get("design_h_ft"), 10.0),
+        wall_len_ft=_num(p.get("wall_length_ft"), 50.0),
+        case=case if case in (1, 2, 3) else 1,
+        shear_key=_yes(p.get("shear_key", "no")),
+    )
+
+
 def _wingwall(p):
     from web.wingwall_iso import wingwall_iso
     wt = str(p.get("wingwall_type", "A")).strip().upper() or "A"
@@ -135,6 +147,7 @@ _DISPATCH = {
     "G2 Expanded Inlet":   _g2_inlet,
     "G2 Expanded Inlet Top": _g2_inlet,
     "Wingwall":            _wingwall,
+    "Caltrans Retaining Wall": _ret_wall,
 }
 
 
