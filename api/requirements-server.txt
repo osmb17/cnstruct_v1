@@ -11,3 +11,4 @@ gunicorn>=21.0.0,<24.0.0  # production process manager for the uvicorn workers
 PyJWT[crypto]>=2.8.0,<3.0.0  # verify Clerk session tokens (RS256 via JWKS)
 psycopg2-binary>=2.9.0,<3.0.0  # Neon Postgres: entitlements + per-user data
 stripe>=9.0.0,<13.0.0  # self-serve subscriptions (checkout, portal, webhooks)
+sentry-sdk[fastapi]>=2.0.0,<3.0.0  # error tracking (only active when SENTRY_DSN is set)

@@ -17,7 +17,10 @@ import base64
 import csv
 import io
 import logging
+import os
 import threading
+import time
+from collections import deque
 from typing import Any, Optional
 
 # Use a non-interactive matplotlib backend before web.diagram_gen imports pyplot,
@@ -27,6 +30,7 @@ matplotlib.use("Agg")
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from vistadetail.engine.calculator import (
@@ -45,6 +49,16 @@ from api.serializers import (
     log_lines_to_list,
 )
 from api.auth import IS_SERVER, effective_plan, gate, is_admin, require_admin, require_user
+
+# Error tracking (opt-in): active only when SENTRY_DSN is set, so the desktop
+# sidecar / local dev stay untouched. Init at import time, before serving.
+_SENTRY_DSN = os.environ.get("SENTRY_DSN", "").strip()
+if _SENTRY_DSN:
+    try:
+        import sentry_sdk
+        sentry_sdk.init(dsn=_SENTRY_DSN, traces_sample_rate=0.0, send_default_pii=False)
+    except Exception as _exc:  # never let telemetry wiring take the API down
+        logging.getLogger("cnstruct").warning("Sentry init failed: %s", _exc)
 
 # get_diagram_live() mutates module-level globals in web/diagram_gen, so it is
 # not thread-safe. Serialize diagram rendering with a lock (cheap — this is a
@@ -124,6 +138,59 @@ if IS_SERVER:
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
         resp.headers.setdefault("X-Frame-Options", "DENY")
         return resp
+
+
+# ── Rate limiting (hosted server only) ────────────────────────────────────────
+# A lightweight per-IP fixed-window limiter to protect the single Fly machine
+# and cap runaway cost on the AI/compute routes. In-memory per worker (2 workers
+# => effective 2x); fine at this scale, no Redis. Not a substitute for auth.
+_RL_LOCK = threading.Lock()
+_RL_HITS: dict[str, deque] = {}
+# Heavier limit on compute/AI/export paths; a looser default everywhere else.
+_RL_HEAVY_PREFIXES = ("/api/generate", "/api/diagram", "/api/export", "/api/assistant")
+_RL_HEAVY = (40, 60)     # 40 requests / 60s per IP on heavy routes
+_RL_DEFAULT = (240, 60)  # 240 requests / 60s per IP otherwise
+
+
+def _rl_allow(key: str, limit: int, window: int) -> tuple[bool, int]:
+    """Fixed-window check. Returns (allowed, retry_after_seconds)."""
+    now = time.time()
+    cutoff = now - window
+    with _RL_LOCK:
+        dq = _RL_HITS.get(key)
+        if dq is None:
+            dq = _RL_HITS[key] = deque()
+        while dq and dq[0] < cutoff:
+            dq.popleft()
+        if len(dq) >= limit:
+            return False, int(dq[0] + window - now) + 1
+        dq.append(now)
+        # Opportunistic cleanup so one-off IPs don't accumulate forever.
+        if len(_RL_HITS) > 4096:
+            for k in [k for k, d in _RL_HITS.items() if not d or d[-1] < cutoff]:
+                del _RL_HITS[k]
+        return True, 0
+
+
+if IS_SERVER:
+    @app.middleware("http")
+    async def _rate_limit(request: Request, call_next):
+        if request.method != "OPTIONS":
+            path = request.url.path
+            heavy = any(path.startswith(p) for p in _RL_HEAVY_PREFIXES)
+            limit, window = _RL_HEAVY if heavy else _RL_DEFAULT
+            # Fly forwards the real client IP here; request.client is the proxy.
+            ip = request.headers.get("fly-client-ip") or (
+                request.client.host if request.client else "?"
+            )
+            allow, retry = _rl_allow(f"{int(heavy)}|{ip}", limit, window)
+            if not allow:
+                return JSONResponse(
+                    {"detail": "Rate limit exceeded. Please slow down."},
+                    status_code=429,
+                    headers={"Retry-After": str(retry)},
+                )
+        return await call_next(request)
 
 
 # ── Request models ───────────────────────────────────────────────────────────
