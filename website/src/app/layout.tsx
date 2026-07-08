@@ -16,9 +16,11 @@ const geistMono = Geist_Mono({
 const title = `${SITE.name} · ${SITE.tagline}`;
 const description =
   "CNSTRUCT transforms field dimensions into accurate Caltrans-standard rebar barlists and shop drawings for civil and structural detailing teams.";
+// Canonical host: the apex 308-redirects to www, so www is the URL of record.
+const canonicalUrl = `https://www.${SITE.domain}`;
 
 export const metadata: Metadata = {
-  metadataBase: new URL(`https://${SITE.domain}`),
+  metadataBase: new URL(canonicalUrl),
   title: {
     default: title,
     template: `%s · ${SITE.name}`,
@@ -36,10 +38,13 @@ export const metadata: Metadata = {
     "concrete structures",
   ],
   authors: [{ name: SITE.company }],
+  alternates: {
+    canonical: canonicalUrl,
+  },
   openGraph: {
     title,
     description,
-    url: `https://${SITE.domain}`,
+    url: canonicalUrl,
     siteName: SITE.name,
     type: "website",
   },
