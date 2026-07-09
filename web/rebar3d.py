@@ -190,32 +190,59 @@ def box_faces(x0, y0, z0, x1, y1, z1) -> list[Face]:
 
 
 def box_tunnel_faces(W, L, Htot, xl, xr, zb, zt) -> list[Face]:
+    """Closed solid: outer box with ONE rectangular tunnel through it."""
+    return box_tunnels_faces(W, L, Htot, [(xl, xr)], zb, zt)
+
+
+def box_tunnels_faces(W, L, Htot, spans_x: list[tuple[float, float]],
+                      zb, zt) -> list[Face]:
     """
-    Closed solid: outer box W x L x Htot with a rectangular tunnel
-    (x in [xl,xr], z in [zb,zt]) running the full y length.
-    All faces are rectangles: 4 outer + 4 tunnel walls + 2x4 frame rings.
+    Closed solid: outer box W x L x Htot with one or more rectangular tunnels
+    (each x in [xl,xr], shared z in [zb,zt]) running the full y length.
+    All faces stay rectangles: 4 outer + 4 per tunnel + front/back frames.
     """
+    spans = sorted(spans_x)
     faces = [
         _quad((0, 0, 0), (W, 0, 0), (W, L, 0), (0, L, 0)),              # bottom
         _quad((0, 0, Htot), (0, L, Htot), (W, L, Htot), (W, 0, Htot)),  # top
         _quad((0, 0, 0), (0, L, 0), (0, L, Htot), (0, 0, Htot)),        # left
         _quad((W, 0, 0), (W, 0, Htot), (W, L, Htot), (W, L, 0)),        # right
-        # tunnel interior (normals point INTO the tunnel = out of the solid)
-        _quad((xl, 0, zb), (xr, 0, zb), (xr, L, zb), (xl, L, zb)),      # floor
-        _quad((xl, 0, zt), (xl, L, zt), (xr, L, zt), (xr, 0, zt)),      # ceiling
-        _quad((xl, 0, zb), (xl, L, zb), (xl, L, zt), (xl, 0, zt)),      # t-left
-        _quad((xr, 0, zb), (xr, 0, zt), (xr, L, zt), (xr, L, zb)),      # t-right
     ]
+    for xl, xr in spans:
+        faces += [
+            _quad((xl, 0, zb), (xr, 0, zb), (xr, L, zb), (xl, L, zb)),      # floor
+            _quad((xl, 0, zt), (xl, L, zt), (xr, L, zt), (xr, 0, zt)),      # ceiling
+            _quad((xl, 0, zb), (xl, L, zb), (xl, L, zt), (xl, 0, zt)),      # t-left
+            _quad((xr, 0, zb), (xr, 0, zt), (xr, L, zt), (xr, L, zb)),      # t-right
+        ]
+    # vertical strips between/beside the tunnels on the front + back faces
+    strips = [(0.0, spans[0][0])]
+    for (xl_a, xr_a), (xl_b, _xr_b) in zip(spans, spans[1:]):
+        strips.append((xr_a, xl_b))
+    strips.append((spans[-1][1], W))
     for y, flip in ((0.0, False), (L, True)):
         ring = [
             _quad((0, y, 0), (W, y, 0), (W, y, zb), (0, y, zb)),          # below
             _quad((0, y, zt), (W, y, zt), (W, y, Htot), (0, y, Htot)),    # above
-            _quad((0, y, zb), (xl, y, zb), (xl, y, zt), (0, y, zt)),      # left of
-            _quad((xr, y, zb), (W, y, zb), (W, y, zt), (xr, y, zt)),      # right of
         ]
+        ring += [_quad((a, y, zb), (b, y, zb), (b, y, zt), (a, y, zt))
+                 for a, b in strips if b - a > 0.01]
         if flip:
             ring = [list(reversed(f)) for f in ring]
         faces += ring
+    return faces
+
+
+def prism_faces(profile_xz: list[tuple[float, float]], y0: float,
+                y1: float) -> list[Face]:
+    """Closed solid: an (x,z) polygon profile extruded along y from y0 to y1."""
+    near = [(x, y0, z) for x, z in profile_xz]
+    far = [(x, y1, z) for x, z in profile_xz]
+    faces: list[Face] = [list(reversed(near)), list(far)]
+    n = len(profile_xz)
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append([near[i], near[j], far[j], far[i]])
     return faces
 
 
@@ -564,11 +591,405 @@ def _junction_geometry(bars, params_raw) -> Geometry3D:
 
 
 # ---------------------------------------------------------------------------
+# Template layout: STRAIGHT HEADWALL (D89A/B)
+# ---------------------------------------------------------------------------
+def _headwall_geometry(bars, params_raw) -> Geometry3D:
+    from vistadetail.engine.rules.headwall_rules import _d89_by_height
+    from vistadetail.engine.units import parse_ft_in
+
+    def _len_in(raw_key, fallback):
+        v = str(params_raw.get(raw_key, "") or "").strip()
+        if not v:
+            return fallback
+        try:
+            return float(v)
+        except ValueError:
+            ft = parse_ft_in(v)
+            return ft * 12.0 if ft is not None else fallback
+
+    L = float(params_raw["wall_width_ft"]) * 12.0
+    H = float(params_raw["wall_height_ft"]) * 12.0
+    case = params_raw.get("loading_case", "D89A")
+    n_pipes = int(float(params_raw.get("pipe_qty", 0) or 0))
+    dia = float(str(params_raw.get("pipe_dia_in", '24"')).replace('"', "") or 24)
+    row = _d89_by_height(H, case)
+    T, C = float(row["T"]), float(row["C"])
+    W = _len_in("ftg_w", float(row["W"]))
+    F = _len_in("ftg_thk", float(row["F"]))
+    Htot = F + H
+    wx0, wx1 = C, C + T                  # wall footprint across the footing
+    pipe_zc = F + dia / 2.0 + 2.0
+    pipe_ys = _line(L / (2 * max(1, n_pipes)),
+                    L - L / (2 * max(1, n_pipes)), n_pipes) if n_pipes else []
+
+    by_rule: dict[str, list] = {}
+    for r in bars:
+        by_rule.setdefault(r.source_rule, []).append(r)
+    groups: list[BarGroup] = []
+
+    for r in by_rule.get("rule_hw_trans_footing", []):    # TF, bottom mat, run x
+        g = BarGroup("TF-ftg", r.mark, r.size, 1, r.qty)
+        for y in _line(3, L - 3, r.qty):
+            g.polylines.append([(2.0, y, 2.5), (2.0 + r.length_in, y, 2.5)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_hw_d_bars", []):           # D1, top mat, run x
+        g = BarGroup("D1-ftg", r.mark, r.size, 6, r.qty)
+        for y in _line(4, L - 4, r.qty):
+            g.polylines.append([(2.0, y, F - 2.5), (2.0 + r.length_in, y, F - 2.5)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_hw_long_invert", []):      # LI, run y, both mats
+        g = BarGroup("LI-ftg", r.mark, r.size, 5, r.qty)
+        n1 = r.qty // 2
+        for x in _line(3, W - 3, n1):
+            g.polylines.append([(x, 3.0, 3.5), (x, 3.0 + r.length_in, 3.5)])
+        for x in _line(3, W - 3, r.qty - n1):
+            g.polylines.append([(x, 3.0, F - 3.5), (x, 3.0 + r.length_in, F - 3.5)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_hw_vert_wall", []):        # VW, hook at top
+        g = BarGroup("VW-wall", r.mark, r.size, 4, r.qty)
+        bx = wx0 + 2.5
+        for y in _line(3, L - 3, r.qty):
+            g.polylines.append([(bx, y, 2.5), (bx, y, Htot - 2.5),
+                                (bx + min(7.0, T - 5.0), y, Htot - 2.5)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_hw_c_bars", []):           # CB type-11 hairpin
+        g = BarGroup("CB-wall", r.mark, r.size, 3, r.qty)
+        bx = wx1 - 2.5                                    # body at back face
+        body = min(r.leg_d_in or H, Htot - 6.0)
+        zb = max(2.5, Htot - 3.0 - body)
+        for y in _line(4, L - 4, r.qty):
+            g.polylines.append([
+                (bx - r.leg_b_in, y, zb + body), (bx, y, zb + body),
+                (bx, y, zb), (bx - r.leg_c_in, y, zb)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_hw_long_wall", []):        # LW, both wall faces
+        g = BarGroup("LW-wall", r.mark, r.size, 30, r.qty)
+        n1 = r.qty // 2
+        for fx, cnt in ((wx0 + 2.0, n1), (wx1 - 2.0, r.qty - n1)):
+            for z in _line(F + 5, Htot - 6, max(1, cnt)):
+                g.polylines.append([(fx, 2.0, z), (fx, 2.0 + r.length_in, z)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_hw_top_wall", []):         # TW, 3 across wall top
+        g = BarGroup("TW-wall", r.mark, r.size, 2, r.qty)
+        for x in _line(wx0 + 2.5, wx1 - 2.5, r.qty):
+            g.polylines.append([(x, 2.0, Htot - 2.5), (x, 2.0 + r.length_in, Htot - 2.5)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_hw_spreaders", []):        # WS across wall mats
+        g = BarGroup("WS-wall", r.mark, r.size, 2, r.qty)
+        zc = F + H * 0.55
+        for y in _line(6, L - 6, r.qty):
+            g.polylines.append([
+                (wx0 + 2.5, y, zc - r.leg_a_in), (wx0 + 2.5, y, zc),
+                (wx0 + 2.5 + r.leg_b_in, y, zc),
+                (wx0 + 2.5 + r.leg_b_in, y, zc - r.leg_g_in)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_hw_standees", []):         # ST type-27 in footing
+        g = BarGroup("ST-ftg", r.mark, r.size, 40, r.qty)
+        rise = max(1.0, r.leg_c_in)
+        x0 = W * 0.5 - (2 * r.leg_b_in + r.leg_d_in) / 2.0
+        for y in _line(9, L - 9, r.qty):
+            x = x0
+            p = [(x, y, 3.0), (x + r.leg_b_in, y, 3.0),
+                 (x + r.leg_b_in, y, 3.0 + rise),
+                 (x + r.leg_b_in + r.leg_d_in, y, 3.0 + rise),
+                 (x + r.leg_b_in + r.leg_d_in, y, 3.0),
+                 (x + 2 * r.leg_b_in + r.leg_d_in, y, 3.0)]
+            g.polylines.append(p)
+        groups.append(g)
+
+    for r in by_rule.get("rule_hw_pipe_hoops", []):       # PH mk600, 2 per pipe
+        g = BarGroup("PH-pipe", r.mark, r.size, 92, r.qty)
+        rad = (dia + 6.0) / 2.0
+        per_pipe = max(1, r.qty // max(1, n_pipes))
+        for yc in pipe_ys:
+            for bx in _line(wx0 + 2.5, wx1 - 2.5, per_pipe):
+                g.polylines.append(_circle((bx, yc, pipe_zc),
+                                           min(rad, (Htot - pipe_zc) - 3), "x"))
+        groups.append(g)
+
+    for r in by_rule.get("rule_hw_pipe_opening", []):     # PO, run x near pipes
+        g = BarGroup("PO-pipe", r.mark, r.size, 210, r.qty)
+        for i, y in enumerate(_line(6, L - 6, r.qty)):
+            z = F - 4.5 - (i % 2)
+            g.polylines.append([(2.0, y, z), (2.0 + r.length_in, y, z)])
+        groups.append(g)
+
+    faces = box_faces(0, 0, 0, W, L, F) + \
+        box_faces(wx0, 0, F, wx1, L, Htot)
+    return Geometry3D(
+        template="Straight Headwall",
+        title=(f"STRAIGHT HEADWALL ({case})  L={L/12:g}'  H={H/12:g}'"
+               + (f"  {n_pipes}x{dia:g}\" pipe" if n_pipes else "")),
+        groups=groups, concrete_faces=faces,
+        concrete_edges=faces_to_edges(faces),
+        dims={"W": W, "L": L, "H": Htot},
+    )
+
+
+# ---------------------------------------------------------------------------
+# Template layout: DOUBLE BOX CULVERT (D81)
+# ---------------------------------------------------------------------------
+def _double_box_geometry(bars, params_raw) -> Geometry3D:
+    from vistadetail.engine.rules.double_box_culvert_rules import _D81_TABLE
+
+    span = int(float(params_raw["span_ft"]))
+    height = float(params_raw["height_ft"])
+    length = float(params_raw.get("barrel_length_ft", 20.0))
+    cover = int(float(params_raw.get("max_earth_cover_ft", 10)))
+    ck = 20 if cover > 10 else 10
+    row = _D81_TABLE.get((span, int(height), ck))
+    S, H, L = span * 12.0, height * 12.0, length * 12.0
+    if row:
+        T1, T2, T3 = row["T1"], row["T2"], row["T3"]
+    else:
+        T1, T2, T3 = 9.5, 8.5, 8.5
+    W, Htot = 2 * S + 3 * T2, H + T1 + T3
+    clr = 2.0
+    cells = [(T2, T2 + S), (2 * T2 + S, 2 * T2 + 2 * S)]
+    cw0, cw1 = T2 + S, 2 * T2 + S               # center wall
+    zin_b, zin_t = T3, T3 + H
+
+    by_rule: dict[str, list] = {}
+    for r in bars:
+        by_rule.setdefault(r.source_rule, []).append(r)
+    groups: list[BarGroup] = []
+
+    for r in by_rule.get("rule_dbc_a_bars", []):          # DA1/DA2 full-unit
+        roof = "roof" in (r.notes or "").lower()
+        z = (zin_t + clr) if roof else (zin_b - clr)
+        hook = -(r.leg_a_in or 7.0) if roof else (r.leg_a_in or 7.0)
+        g = BarGroup("DA-roof" if roof else "DA-inv", r.mark, r.size, 1, r.qty)
+        for y in _line(3, L - 3, r.qty):
+            g.polylines.append([
+                (3.0, y, z + hook), (3.0, y, z),
+                (3.0 + r.leg_b_in, y, z), (3.0 + r.leg_b_in, y, z + hook)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_dbc_b_bars", []):          # DB1 outer / DB2 center
+        center = "center" in (r.notes or "").lower()
+        g = BarGroup("DB-center" if center else "DB-outer", r.mark, r.size,
+                     30 if center else 3, r.qty)
+        z0, z1 = clr + 1.0, clr + 1.0 + r.leg_b_in
+        per = max(1, r.qty // 2)
+        walls = ([(cw0 + clr, +1.0), (cw1 - clr, -1.0)] if center
+                 else [(clr, +1.0), (W - clr, -1.0)])
+        for (bx, sgn) in walls:
+            leg = r.leg_a_in * sgn
+            for y in _line(3, L - 3, per):
+                g.polylines.append([(bx + leg, y, z1), (bx, y, z1),
+                                    (bx, y, z0), (bx + leg, y, z0)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_dbc_e_bars", []):          # DE1, 6 faces
+        g = BarGroup("DE-wall", r.mark, r.size, 4, r.qty)
+        per = max(1, r.qty // 6)
+        faces_x = [T2 - 1.5, cw0 + 1.5, cw1 - 1.5, W - T2 + 1.5, 1.8, W - 1.8]
+        for fx in faces_x:
+            for y in _line(3, L - 3, per):
+                g.polylines.append([(fx, y, 3.0), (fx, y, 3.0 + r.length_in)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_dbc_f_bars", []):          # DF1, 4 groups
+        g = BarGroup("DF-slab", r.mark, r.size, 5, r.qty)
+        per = max(1, r.qty // 4)
+        for k, (xl, _xr) in enumerate(cells):
+            x0 = 3.0 if k == 0 else cw0 + 3.0
+            for z in (2.5, Htot - 2.5):
+                for y in _line(3, L - 3, per):
+                    g.polylines.append([(x0, y, z), (x0 + r.length_in, y, z)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_dbc_h_bars", []):          # DH1, 6 faces
+        g = BarGroup("DH-long", r.mark, r.size, 8, r.qty)
+        per = max(1, r.qty // 6)
+        faces_x = [1.5, T2 - 1.5, cw0 + 1.5, cw1 - 1.5, W - T2 + 1.5, W - 1.5]
+        for fx in faces_x:
+            for z in _line(zin_b, zin_t, per):
+                g.polylines.append([(fx, 3.0, z), (fx, 3.0 + r.length_in, z)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_dbc_i_bars", []):          # DI1 roof / DI2 invert
+        roof = "roof" in (r.notes or "").lower()
+        g = BarGroup("DI-roof" if roof else "DI-inv", r.mark, r.size,
+                     30 if roof else 6, r.qty)
+        z = (Htot - clr - 2.0) if roof else (clr + 1.0)
+        per = max(1, r.qty // 2)
+        for (xl, xr) in cells:
+            for x in _line(xl + 3, xr - 3, per):
+                g.polylines.append([(x, 3.0, z), (x, 3.0 + r.length_in, z)])
+        groups.append(g)
+
+    faces = box_tunnels_faces(W, L, Htot, cells, zin_b, zin_t)
+    return Geometry3D(
+        template="Double Box Culvert",
+        title=f"DOUBLE BOX CULVERT (D81)  2 @ {span}'x{height:g}'  L={length:g}'",
+        groups=groups, concrete_faces=faces,
+        concrete_edges=faces_to_edges(faces),
+        dims={"W": W, "L": L, "H": Htot},
+    )
+
+
+# ---------------------------------------------------------------------------
+# Template layout: WINGWALL A/B/C (D84/D85, stem = RW Type 1 B3-1)
+# ---------------------------------------------------------------------------
+def _wingwall_geometry(bars, params_raw) -> Geometry3D:
+    from vistadetail.engine.rules.wingwall_rules import _batter_ratio, _case_for
+    from vistadetail.engine.wingwall_tables import lookup_case_row
+
+    H = float(params_raw["wall_height_ft"]) * 12.0
+    L = float(params_raw["wall_length_ft"]) * 12.0
+
+    class _P:                                   # duck-typed shim for _case_for
+        pass
+    p = _P()
+    for k, v in params_raw.items():
+        setattr(p, k, v)
+    p.wall_height_ft = H / 12.0
+    try:
+        case = _case_for(p)
+    except Exception:
+        case = int(float(params_raw.get("load_case", 1) or 1))
+    row = lookup_case_row(case, H / 12.0)
+    W = float(row["W"])
+    C_toe = float(row["C"])
+    B_heel = float(row["B"])
+    F = float(row["F"])
+    T_top = float(row["T"])
+    slope = _batter_ratio(row["batter"])
+    T_base = T_top + slope * H
+    wx0 = C_toe                                  # stem front face (vertical)
+    Htot = F + H
+
+    def back_x(z):
+        """Battered back face x at height z above the footing top."""
+        return wx0 + T_base - slope * max(0.0, z - F)
+
+    by_rule: dict[str, list] = {}
+    for r in bars:
+        by_rule.setdefault(r.source_rule, []).append(r)
+    groups: list[BarGroup] = []
+
+    for r in by_rule.get("rule_ww_abc_footing_transverse", []):
+        note = (r.notes or "").lower()
+        if "toe" in note:
+            label, color, z, x0 = "WF-toe", 6, F - 2.5, 2.5
+        elif "bottom" in note:
+            label, color, z, x0 = "WF-heel-bot", 5, 2.5, W - 2.5 - r.length_in
+        else:
+            label, color, z, x0 = "D-heel-top", 1, F - 2.5, W - 2.5 - r.length_in
+        g = BarGroup(label, r.mark, r.size, color, r.qty)
+        for y in _line(3, L - 3, r.qty):
+            g.polylines.append([(x0, y, z), (x0 + r.length_in, y, z)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_ww_abc_verticals", []):
+        if r.bend_type == "13":                  # back-face battered c-bar
+            g = BarGroup("WV-c-back", r.mark, r.size, 3, r.qty)
+            leg_b = r.leg_b_in or H
+            foot = r.leg_c_in or 15.0
+            zb = 3.0
+            rise = min(leg_b, Htot - 6.0)
+            x_b = back_x(F) - 2.5                # back face at footing top, less cover
+            x_t = back_x(zb + rise) - 2.5        # follows the batter to the top
+            for y in _line(4, L - 4, r.qty):
+                g.polylines.append([
+                    (x_b - foot, y, zb), (x_b, y, zb), (x_t, y, zb + rise)])
+            groups.append(g)
+        else:                                    # front-face straight verticals
+            g = BarGroup("WV-front", r.mark, r.size, 4, r.qty)
+            bx = wx0 + 2.5
+            for y in _line(3, L - 3, r.qty):
+                g.polylines.append([(bx, y, 2.5),
+                                    (bx, y, min(2.5 + r.length_in, Htot - 2.5))])
+            groups.append(g)
+
+    for r in by_rule.get("rule_ww_abc_footing_long", []):
+        g = BarGroup("WL-ftg", r.mark, r.size, 30, r.qty)
+        n1 = r.qty // 2
+        for x in _line(3, W - 3, n1):
+            g.polylines.append([(x, 3.0, 3.5), (x, 3.0 + r.length_in, 3.5)])
+        for x in _line(3, W - 3, r.qty - n1):
+            g.polylines.append([(x, 3.0, F - 3.5), (x, 3.0 + r.length_in, F - 3.5)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_ww_abc_distribution", []):
+        g = BarGroup("WD-stem", r.mark, r.size, 8, r.qty)
+        n1 = r.qty // 2
+        for z, cnt, front in ((0, n1, True), (1, r.qty - n1, False)):
+            for zz in _line(F + 6, Htot - 6, max(1, cnt)):
+                fx = (wx0 + 2.0) if front else (back_x(zz) - 2.0)
+                g.polylines.append([(fx, 3.0, zz), (fx, 3.0 + r.length_in, zz)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_ww_abc_standees", []):     # type 27 in footing
+        g = BarGroup("WS-standee", r.mark, r.size, 40, r.qty)
+        rise = max(1.0, r.leg_c_in)
+        span_x = 2 * r.leg_b_in + r.leg_d_in
+        x0 = min(W - span_x - 3, wx0 + T_base + 6)
+        for y in _line(9, L - 9, r.qty):
+            g.polylines.append([
+                (x0, y, 3.0), (x0 + r.leg_b_in, y, 3.0),
+                (x0 + r.leg_b_in, y, 3.0 + rise),
+                (x0 + r.leg_b_in + r.leg_d_in, y, 3.0 + rise),
+                (x0 + r.leg_b_in + r.leg_d_in, y, 3.0),
+                (x0 + span_x, y, 3.0)])
+        groups.append(g)
+
+    spreaders = by_rule.get("rule_ww_abc_spreaders", [])
+    for i, r in enumerate(sorted(spreaders, key=lambda b: -(b.leg_b_in or 0))):
+        g = BarGroup(f"WSp-{r.mark or i}", r.mark, r.size, [2, 92, 210][i % 3], r.qty)
+        gap = r.leg_b_in
+        zc = None                                # solve: back_x(z)-wx0-5 == gap
+        if slope > 1e-9:
+            zc = F + (T_base - 5.0 - gap) / slope
+        if zc is None or not (F + 4 <= zc <= Htot - 4):
+            zc = F + H * (0.25 + 0.25 * (i % 3))
+        for y in _line(6, L - 6, r.qty):
+            g.polylines.append([
+                (wx0 + 2.5, y, zc - r.leg_a_in), (wx0 + 2.5, y, zc),
+                (wx0 + 2.5 + gap, y, zc),
+                (wx0 + 2.5 + gap, y, zc - r.leg_g_in)])
+        groups.append(g)
+
+    for r in by_rule.get("rule_ww_abc_support_stirrups", []):   # T9 pins
+        heel = "heel" in (r.notes or "").lower()
+        g = BarGroup("WSS-heel" if heel else "WSS-toe", r.mark, r.size, 141, r.qty)
+        x = (W - B_heel / 2.0) if heel else (C_toe / 2.0)
+        for y in _line(6, L - 6, r.qty):
+            g.polylines.append([(x - (r.leg_a_in or 5.0), y, 3.0), (x, y, 3.0),
+                                (x, y, 3.0 + (r.leg_b_in or F - 6)),
+                                (x + (r.leg_g_in or 5.0), y, 3.0 + (r.leg_b_in or F - 6))])
+        groups.append(g)
+
+    profile = [(wx0, F), (wx0 + T_base, F), (wx0 + T_top, Htot), (wx0, Htot)]
+    faces = box_faces(0, 0, 0, W, L, F) + prism_faces(profile, 0, L)
+    return Geometry3D(
+        template="Wingwall",
+        title=(f"WINGWALL TYPE {params_raw.get('wingwall_type', 'A')} "
+               f"(D84/B3-1 case {case})  H={H/12:g}'  L={L/12:g}'"),
+        groups=groups, concrete_faces=faces,
+        concrete_edges=faces_to_edges(faces),
+        dims={"W": W, "L": L, "H": Htot},
+    )
+
+
+# ---------------------------------------------------------------------------
 # Registry + entry point
 # ---------------------------------------------------------------------------
 LAYOUT_REGISTRY = {
     "Box Culvert": _box_culvert_geometry,
     "Junction Structure": _junction_geometry,
+    "Straight Headwall": _headwall_geometry,
+    "Double Box Culvert": _double_box_geometry,
+    "Wingwall": _wingwall_geometry,
 }
 
 

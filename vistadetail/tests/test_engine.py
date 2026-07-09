@@ -4312,16 +4312,26 @@ class TestRebar3D:
     BC_RAW = {"span_ft": "8", "height_ft": "6", "barrel_length_ft": "20",
               "max_earth_cover_ft": "10"}
 
-    def test_box_culvert_counts_and_bounds(self, capsys):
-        from web.rebar3d import check_geometry
-        geo, bars = self._geo("Box Culvert", self.BC_RAW)
-        assert check_geometry(geo, bars) == []
-        assert sum(len(g.polylines) for g in geo.groups) == sum(b.qty for b in bars)
+    def test_all_registered_layouts_counts_and_bounds(self, capsys):
+        """Every template in LAYOUT_REGISTRY must place exactly qty bars per
+        group, all inside the concrete envelope, using template defaults."""
+        import sys
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+        from web.rebar3d import LAYOUT_REGISTRY, check_geometry
+        for name in LAYOUT_REGISTRY:
+            geo, bars = self._geo(name, self.BC_RAW if name == "Box Culvert" else None)
+            probs = check_geometry(geo, bars)
+            assert probs == [], f"{name}: {probs}"
+            assert sum(len(g.polylines) for g in geo.groups) == sum(b.qty for b in bars), name
 
-    def test_junction_counts_and_bounds(self, capsys):
+    def test_headwall_pipe_variant(self, capsys):
         from web.rebar3d import check_geometry
-        geo, bars = self._geo("Junction Structure", None)
+        geo, bars = self._geo("Straight Headwall", {
+            "wall_width_ft": "8", "wall_height_ft": "5.92", "pipe_qty": "1",
+            "pipe_dia_in": '36"', "loading_case": "D89A", "ftg_w": ""})
         assert check_geometry(geo, bars) == []
+        labels = {g.label for g in geo.groups}
+        assert "PH-pipe" in labels and "PO-pipe" in labels
 
     def test_tube_mesh_open_and_closed(self):
         from web.rebar3d import tube_mesh
@@ -4337,7 +4347,7 @@ class TestRebar3D:
     def test_unsupported_template_raises(self):
         from web.rebar3d import Unsupported3DTemplate, build_geometry
         with pytest.raises(Unsupported3DTemplate):
-            build_geometry("Straight Headwall", [], {})
+            build_geometry("Sound Wall", [], {})
 
     def test_dxf_serializes_valid(self, capsys, tmp_path):
         ezdxf = pytest.importorskip("ezdxf")
