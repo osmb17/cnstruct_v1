@@ -3276,30 +3276,23 @@ def _b3_1_section_png(case: int, H_in: float) -> bytes | None:
     ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
     ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
 
-    # light gray concrete "shadow" (under the line work so bars stay sharp)
-    _shade = dict(fc="#d9d9d9", ec="none", alpha=0.45, zorder=1)
-    ax.add_patch(mpatches.Rectangle((0.165, 0.340), 0.445, 0.045, **_shade))   # footing
-    ax.add_patch(plt.Polygon([(0.310, 0.385), (0.400, 0.385),
-                              (0.355, 0.890), (0.310, 0.890)], closed=True, **_shade))  # stem
-
-    def _cover(x, y, key, fs, box=None):
-        # paint over the placeholder letter with a clean white patch, then
-        # write "key = value" centred on it
-        if box:
-            bw, bh = box
-            ax.add_patch(mpatches.Rectangle((x - bw / 2, y - bh / 2), bw, bh,
-                                            fc="white", ec="none", zorder=4))
+    def _cover(x, y, key, fs):
+        # write "key = value" on the drawing's dimension slot; a light white
+        # halo keeps it legible over any nearby line work.
         ax.text(x, y, f"{key} = {vals[key]}", transform=ax.transAxes,
                 ha="center", va="center", fontsize=fs, color=_LABEL,
                 fontweight="bold", zorder=5,
-                bbox=dict(boxstyle="round,pad=0.35", fc="white", ec="none"))
+                bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.9))
 
-    _cover(0.075, 0.640, "H", 12, box=(0.060, 0.055))
-    _cover(0.318, 0.912, "T", 7.0)
-    _cover(0.262, 0.226, "C", 9, box=(0.050, 0.034))
-    _cover(0.470, 0.226, "B", 9, box=(0.050, 0.034))
-    _cover(0.388, 0.186, "W", 12, box=(0.062, 0.055))
-    _cover(0.700, 0.357, "F", 11, box=(0.055, 0.050))
+    # Positions calibrated to the 2025 B3-1A drawing (static/diagrams/
+    # caltransstandardplans2025B3-1adiagramdrawing.png). Normalized axes,
+    # bottom-left origin.
+    _cover(0.130, 0.560, "H", 12)     # tall left height dimension
+    _cover(0.360, 0.905, "T", 8)      # stem top thickness (below LOL/T)
+    _cover(0.300, 0.095, "C", 9)      # toe, lower dimension row
+    _cover(0.560, 0.095, "B", 9)      # heel, lower dimension row
+    _cover(0.560, 0.045, "W", 11)     # total footing width, bottom row
+    _cover(0.945, 0.190, "F", 10)     # footing thickness, far right
     return _to_png(fig)
 
 
