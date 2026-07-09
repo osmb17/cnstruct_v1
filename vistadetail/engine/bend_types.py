@@ -36,6 +36,8 @@ OFFICIAL CHART NOTES (Dane Rios, 2026-05-19)
 
 from __future__ import annotations
 
+from typing import Any
+
 # ---------------------------------------------------------------------------
 # VistaSteel bend type chart — types 1–14, 27 (2026-05-19)
 # ---------------------------------------------------------------------------
@@ -353,5 +355,71 @@ def validate_bar_dims(bend_type: str, **leg_kwargs) -> list[str]:
         if val is not None and letter not in valid:
             warnings.append(
                 f"Type {bend_type}: column {letter}={val} not in valid dims {sorted(valid)}"
+            )
+    return warnings
+
+
+# ---------------------------------------------------------------------------
+# Bend-dimension gate (lives upstream in RebarGenerator; vendored copies inherit it)
+# ---------------------------------------------------------------------------
+# Full BarRow leg attribute → bend-chart letter mapping.
+# BarRow stores A,B,C,D,E,F,G,J,K,O,R as explicit columns; H is not a BarRow
+# column (per the module docstring, H lives in notes until BarRow gains it),
+# so H is never column-validated here.
+BARROW_LEG_LETTERS: dict[str, str] = {
+    "leg_a_in": "A",
+    "leg_b_in": "B",
+    "leg_c_in": "C",
+    "leg_d_in": "D",
+    "leg_e_in": "E",
+    "leg_f_in": "F",
+    "leg_g_in": "G",
+    "leg_o_in": "O",
+    "leg_k_in": "K",
+    "leg_j_in": "J",
+    "leg_r_in": "R",
+}
+
+
+def validate_bar_row_dims(bend_type: str, populated: dict[str, Any]) -> list[str]:
+    """
+    Validate that only dimension columns valid for ``bend_type`` carry a value.
+
+    This is the full-column counterpart to ``validate_bar_dims``: it accepts a
+    dict keyed by BarRow leg attribute names (``leg_a_in`` … ``leg_r_in``) and
+    flags any column that holds a value but is NOT in this bend type's chart.
+    A value in an invalid column means a dimension was written to the wrong slot
+    for the shape — a silent, high-cost error for the shop.
+
+    Args:
+        bend_type: Caltrans/CRSI bend type number or shop designation
+                   (e.g. "2", "11", "S1", "T14"). Matched case-insensitively.
+        populated: mapping of BarRow leg attribute name → value (None = empty).
+
+    Returns:
+        List of human-readable warning strings (empty list = clean).
+
+    Guardrails:
+    - Unknown / blank bend type (no chart entry) → returns ``[]``. The gate only
+      validates shapes it has a chart for; whether a blank type itself warrants
+      review is the caller's decision.
+    - H is never flagged (BarRow has no leg_h_in column).
+    """
+    bt = str(bend_type or "").strip()
+    if not bt:
+        return []
+    # Match digit types as-is; letter-prefixed shop types case-insensitively.
+    valid = set(dims_for(bt)) or set(dims_for(bt.upper()))
+    if not valid:
+        return []  # unknown type — cannot validate columns, do not block
+    warnings: list[str] = []
+    for attr, val in populated.items():
+        letter = BARROW_LEG_LETTERS.get(attr)
+        if letter is None or val is None:
+            continue
+        if letter not in valid:
+            warnings.append(
+                f"col {letter}={val} invalid for bend type {bt} "
+                f"(valid: {','.join(sorted(valid))})"
             )
     return warnings

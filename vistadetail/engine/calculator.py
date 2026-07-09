@@ -15,6 +15,7 @@ Flow:
 
 from __future__ import annotations
 
+from vistadetail.engine.bend_types import validate_bar_row_dims
 from vistadetail.engine.claude_assistant import call_claude_for_notes
 from vistadetail.engine.gold_overrides import load_gold_override
 from vistadetail.engine.reasoning_logger import ReasoningLogger
@@ -89,6 +90,12 @@ def generate_barlist(
 
     # ── 3c. Populate Ref column from source_rule lookup ──────────────────
     _apply_refs(all_bars)
+
+    # ── 3d. Bend-dimension gate (deterministic) ──────────────────────────
+    # Verify every populated leg column is valid for the bar's bend type per
+    # the gold chart in bend_types.py. A dimension in the wrong column is a
+    # silent, high-cost shop error — flag it for review rather than ship it.
+    _validate_bend_dims(all_bars, log)
 
     # ── 4. Apply learned adjustments (Feature A) ─────────────────────────
     if store is not None:
@@ -432,6 +439,57 @@ def _apply_refs(bars: list[BarRow]) -> None:
     for bar in bars:
         if not bar.ref and bar.source_rule:
             bar.ref = _REF_MAP.get(bar.source_rule, f"See {bar.source_rule}")
+
+
+def _validate_bend_dims(bars: list[BarRow], log: ReasoningLogger) -> None:
+    """
+    Deterministic bend-dimension gate.
+
+    For each bar that declares a bend type, verify that every populated leg
+    column (A,B,C,D,E,F,G,J,K,O,R) is valid for that bend type per the gold
+    chart in ``bend_types.py``.  A value in a column the shape does not have
+    means a dimension was written to the wrong slot — exactly the
+    "dimension in the wrong column" failure the bend chart exists to prevent.
+
+    Behavior (conservative, per project guardrails):
+    - On mismatch: append a review reason to ``bar.review_flag``.  We DO NOT
+      clear the offending value — a flagged value an estimator can see beats a
+      silently dropped one (a flagged row is better than a confident error).
+    - Unknown / blank bend types are not flagged here (the gate only validates
+      shapes it has a chart for).  Straight bars carry no bend type and are
+      skipped.  Existing review flags are preserved (reasons are appended).
+    """
+    flagged = 0
+    for bar in bars:
+        if not str(bar.bend_type or "").strip():
+            continue
+        populated = {
+            "leg_a_in": bar.leg_a_in,
+            "leg_b_in": bar.leg_b_in,
+            "leg_c_in": bar.leg_c_in,
+            "leg_d_in": bar.leg_d_in,
+            "leg_e_in": bar.leg_e_in,
+            "leg_f_in": bar.leg_f_in,
+            "leg_g_in": bar.leg_g_in,
+            "leg_o_in": bar.leg_o_in,
+            "leg_k_in": bar.leg_k_in,
+            "leg_j_in": bar.leg_j_in,
+            "leg_r_in": bar.leg_r_in,
+        }
+        warnings = validate_bar_row_dims(bar.bend_type, populated)
+        if not warnings:
+            continue
+        reason = "bend-dim mismatch: " + "; ".join(warnings)
+        bar.review_flag = (
+            f"{bar.review_flag} | {reason}" if bar.review_flag else reason
+        )
+        flagged += 1
+
+    if flagged:
+        log.warn(
+            f"Bend-dim gate flagged {flagged} bar(s) with column(s) "
+            f"invalid for their bend type"
+        )
 
 
 def _merge_identical(bars: list[BarRow]) -> list[BarRow]:
