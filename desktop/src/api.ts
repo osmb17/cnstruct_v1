@@ -128,6 +128,8 @@ export const CAD_3D_TEMPLATES = [
   'Junction Structure',
   'Straight Headwall',
   'Wingwall',
+  'G2 Inlet',
+  'G2 Expanded Inlet',
 ]
 
 // Download a generated barlist as CSV or PDF. Fetches the file from the sidecar

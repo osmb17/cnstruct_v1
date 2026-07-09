@@ -56,9 +56,11 @@ def make_dxf_bytes(geo: Geometry3D) -> bytes:
 
     # -- rebar: solid tubes + centerlines per group ---------------------------
     for g in geo.groups:
-        doc.layers.add(g.layer, color=g.color)
+        if g.layer not in doc.layers:               # two groups may share a mark
+            doc.layers.add(g.layer, color=g.color)
         cl_layer = f"{g.layer}-CL"
-        doc.layers.add(cl_layer, color=g.color)
+        if cl_layer not in doc.layers:
+            doc.layers.add(cl_layer, color=g.color)
         r = g.dia / 2.0
         for pl in g.polylines:
             verts, faces = tube_mesh(pl, r, sides=8)

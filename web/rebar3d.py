@@ -106,6 +106,18 @@ def _norm(a: Pt) -> Pt:
     return (a[0] / m, a[1] / m, a[2] / m) if m > 1e-12 else (0.0, 0.0, 1.0)
 
 
+def dedup_path(path: Poly, eps: float = 1e-6) -> Poly:
+    """Drop consecutive duplicate points (a zero-length segment breaks any sweep).
+    Preserves a closed loop's final == first point."""
+    if len(path) < 2:
+        return list(path)
+    out = [path[0]]
+    for p in path[1:]:
+        if math.dist(p, out[-1]) > eps:
+            out.append(p)
+    return out
+
+
 def tube_mesh(path: Poly, radius: float, sides: int = 8
               ) -> tuple[list[Pt], list[tuple[int, ...]]]:
     """
@@ -118,7 +130,7 @@ def tube_mesh(path: Poly, radius: float, sides: int = 8
     """
     closed = (len(path) > 3 and
               math.dist(path[0], path[-1]) < 1e-9)
-    pts = path[:-1] if closed else list(path)
+    pts = dedup_path(path[:-1]) if closed else dedup_path(path)
     n = len(pts)
     if n < 2:
         return [], []
@@ -264,6 +276,15 @@ def _line(a: float, b: float, n: int) -> list[float]:
         return [(a + b) / 2.0]
     step = (b - a) / (n - 1)
     return [a + i * step for i in range(n)]
+
+
+def _rect_loop_z(x0: float, y0: float, x1: float, y1: float, z: float) -> Poly:
+    """Closed rectangular hoop in the horizontal plane at height z, seam at the
+    MIDDLE of the bottom edge so the closure is a straight (continuous) joint --
+    a swept-disk solid can't close a loop whose seam sits on a 90 degree corner."""
+    mx = (x0 + x1) / 2.0
+    return [(mx, y0, z), (x1, y0, z), (x1, y1, z),
+            (x0, y1, z), (x0, y0, z), (mx, y0, z)]
 
 
 def _circle(center: Pt, r: float, axis: str, segs: int = 24) -> Poly:
@@ -982,6 +1003,169 @@ def _wingwall_geometry(bars, params_raw) -> Geometry3D:
 
 
 # ---------------------------------------------------------------------------
+# Template layout: G2 INLET + G2 EXPANDED INLET (D73A/D74)
+# Hollow catch basin: box X x Y (Y fixed 3'-0" interior unless overridden;
+# expanded = deeper body). Richer cage than the plain G-types: U horizontals in
+# top/below height zones, L verticals, top-slab AB U-bars, outside right-angle
+# corner bars, and S6/T14 closed hoops.
+# ---------------------------------------------------------------------------
+def _g2_inlet_geometry(bars, params_raw, template="G2 Inlet") -> Geometry3D:
+    X = float(params_raw["x_dim_ft"]) * 12.0
+    T = max(9.0, float(params_raw.get("wall_thick_in", 9) or 9))
+    H = float(params_raw["wall_height_ft"]) * 12.0
+    if params_raw.get("y_dim_ft"):
+        Y = float(params_raw["y_dim_ft"]) * 12.0
+    else:
+        Y = 36.0 + 2 * T                            # fixed 3'-0" interior (D73A)
+    yexp = params_raw.get("y_expanded_ft")
+    if yexp and float(yexp) > 0:
+        Y = max(Y, float(yexp) * 12.0)              # expanded body depth
+    clr = 2.0
+    xin0, xin1, yin0, yin1 = T, X - T, T, Y - T
+
+    by_rule: dict[str, list] = {}
+    for r in bars:
+        by_rule.setdefault(r.source_rule, []).append(r)
+
+    def bucket(suffix):
+        return [r for k, rows in by_rule.items() if k.endswith(suffix) for r in rows]
+
+    groups: list[BarGroup] = []
+
+    # bottom mat (2 directions)
+    for r in bucket("_bottom_mat"):
+        y_dir = (r.notes or "").lower().startswith("y")
+        g = BarGroup("BM-Y" if y_dir else "BM-X", r.mark, r.size,
+                     6 if y_dir else 30, r.qty)
+        z = 2.5 if y_dir else 3.4
+        if y_dir:                                    # spans Y, array along X
+            for x in _line(3, X - 3, r.qty):
+                g.polylines.append([(x, 3.0, z), (x, 3.0 + r.length_in, z)])
+        else:                                        # spans X, array along Y
+            for y in _line(3, Y - 3, r.qty):
+                g.polylines.append([(3.0, y, z), (3.0 + r.length_in, y, z)])
+        groups.append(g)
+
+    # horizontal U wall bars, top vs below height zone, X vs Y direction
+    for r in bucket("_horizontals"):
+        note = (r.notes or "").lower()
+        top = "top" in note
+        x_dir = note.startswith("x") or "x horz" in note
+        g = BarGroup(f"H-{'X' if x_dir else 'Y'}-{'top' if top else 'bel'}",
+                     r.mark, r.size, 1 if top else 92, r.qty)
+        zc = _line(H - 22, H - 4, max(1, r.qty // 2)) if top \
+            else _line(clr + 4, H - 26, max(1, r.qty // 2))
+        leg = r.leg_a_in or 12.0
+        if x_dir:                                    # side walls, span X
+            for by, sgn in ((yin0 - clr, +1.0), (yin1 + clr, -1.0)):
+                for z in zc:
+                    g.polylines.append([
+                        (3.0, by + sgn * leg, z), (3.0, by, z),
+                        (X - 3.0, by, z), (X - 3.0, by + sgn * leg, z)])
+        else:                                        # end walls, span Y
+            for bx, sgn in ((xin0 - clr, +1.0), (xin1 + clr, -1.0)):
+                for z in zc:
+                    g.polylines.append([
+                        (bx + sgn * leg, 3.0, z), (bx, 3.0, z),
+                        (bx, Y - 3.0, z), (bx + sgn * leg, Y - 3.0, z)])
+        groups.append(g)
+
+    # vertical L bars around the wall perimeter (grate-side = a 2nd inner row)
+    for r in bucket("_verticals"):
+        grate = "grate" in (r.notes or "").lower()
+        g = BarGroup("V-grate" if grate else "V-wall", r.mark, r.size,
+                     4 if grate else 3, r.qty)
+        body = min(max(r.leg_a_in or 0, r.leg_b_in or 0) or H, H - 4.0)
+        tail = min(r.leg_a_in or 12, r.leg_b_in or 12)
+        off = clr + (3.0 if grate else 0.0)
+        faces = [("y", yin0 - off, +1), ("y", yin1 + off, -1),
+                 ("x", xin0 - off, +1), ("x", xin1 + off, -1)]
+        per = max(1, r.qty // 4)
+        placed = 0
+        for axis, c, sgn in faces:
+            take = per if placed + per <= r.qty else r.qty - placed
+            span = (X if axis == "y" else Y)
+            for u in _line(4, span - 4, take):
+                base = (u, c) if axis == "y" else (c, u)
+                z1 = 3.0 + body
+                # slab tail turns INWARD: end wall (axis x) in x, side wall in y
+                tip = (base[0] + sgn * tail, base[1]) if axis == "x" \
+                    else (base[0], base[1] + sgn * tail)
+                g.polylines.append([(base[0], base[1], 3.0),
+                                    (base[0], base[1], z1),
+                                    (tip[0], tip[1], z1)])
+            placed += take
+        while placed < r.qty:                        # remainder on wall 1
+            u = 4 + (placed * 5) % max(1, int(X - 8))
+            g.polylines.append([(u, yin0 - off, 3.0), (u, yin0 - off, 3.0 + body),
+                                (u, yin0 - off + tail, 3.0 + body)])
+            placed += 1
+        groups.append(g)
+
+    # top-slab AB U-bars (grate frame steel); "notched" = expanded end
+    for r in bucket("_ab_bars"):
+        notch = "notch" in (r.notes or "").lower()
+        g = BarGroup("AB-notch" if notch else "AB-slab", r.mark, r.size,
+                     5 if notch else 210, r.qty)
+        z = H - 2.5
+        tail = r.leg_a_in or 8.0
+        y0 = 3.0
+        for x in _line(3, X - 3, r.qty):
+            g.polylines.append([(x, y0, z - tail), (x, y0, z),
+                                (x, y0 + r.leg_b_in, z),
+                                (x, y0 + r.leg_b_in, z - tail)])
+        groups.append(g)
+
+    # outside right-angle corner bars, stacked up the vertical outside corners
+    for r in bucket("_right_angle"):
+        g = BarGroup("RA-corner", r.mark, r.size, 40, r.qty)
+        la, lb = r.leg_a_in or 28.0, r.leg_b_in or 42.0
+        corners = [((0.0, 0.0), (+1, +1)), ((X, 0.0), (-1, +1)),
+                   ((0.0, Y), (+1, -1)), ((X, Y), (-1, -1))]
+        per = max(1, r.qty // 4)
+        placed = 0
+        for (cx, cy), (sx, sy) in corners:
+            take = per if placed + per <= r.qty else r.qty - placed
+            for z in _line(clr + 6, H - 6, take):
+                g.polylines.append([(cx + sx * la, cy + 1.5 * sy, z),
+                                    (cx + sx * 1.5, cy + 1.5 * sy, z),
+                                    (cx + sx * 1.5, cy + sy * lb, z)])
+            placed += take
+        while placed < r.qty:
+            z = clr + 6 + (placed * 5) % max(1, int(H - 12))
+            g.polylines.append([(la, 1.5, z), (1.5, 1.5, z), (1.5, lb, z)])
+            placed += 1
+        groups.append(g)
+
+    # S6 / T14 closed hoops near grate level (approx as a rectangle loop)
+    for r in bucket("_hoops"):
+        notch = "notch" in (r.notes or "").lower() or r.shape == "T14"
+        g = BarGroup("HP-notch" if notch else "HP-hoop", r.mark, r.size,
+                     210 if notch else 92, r.qty)
+        depth = min(r.leg_d_in or r.leg_b_in or (Y - 8), Y - 6)
+        wide = min(r.leg_b_in or 28.0, X - 6)
+        y0 = (Y - depth) / 2.0
+        z = H - 5.0
+        for x in _line(3, max(4, X - 3 - wide), r.qty):
+            g.polylines.append(_rect_loop_z(x, y0, x + wide, y0 + depth, z))
+        groups.append(g)
+
+    ft = T
+    faces = (box_faces(0, 0, 0, X, Y, ft)
+             + box_faces(0, 0, ft, X, T, H)
+             + box_faces(0, Y - T, ft, X, Y, H)
+             + box_faces(0, T, ft, T, Y - T, H)
+             + box_faces(X - T, T, ft, X, Y - T, H))
+    return Geometry3D(
+        template=template,
+        title=f"{template.upper()}  {X/12:g}'x{Y/12:g}' plan  H={H/12:g}'",
+        groups=groups, concrete_faces=faces,
+        concrete_edges=faces_to_edges(faces),
+        dims={"W": X, "L": Y, "H": H},
+    )
+
+
+# ---------------------------------------------------------------------------
 # Registry + entry point
 # ---------------------------------------------------------------------------
 LAYOUT_REGISTRY = {
@@ -990,6 +1174,8 @@ LAYOUT_REGISTRY = {
     "Straight Headwall": _headwall_geometry,
     "Double Box Culvert": _double_box_geometry,
     "Wingwall": _wingwall_geometry,
+    "G2 Inlet": lambda b, r: _g2_inlet_geometry(b, r, "G2 Inlet"),
+    "G2 Expanded Inlet": lambda b, r: _g2_inlet_geometry(b, r, "G2 Expanded Inlet"),
 }
 
 

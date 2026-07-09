@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import uuid
 
-from web.rebar3d import Geometry3D
+from web.rebar3d import Geometry3D, dedup_path
 
 _IFC_B64 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$"
 
@@ -122,8 +122,11 @@ def make_ifc_bytes(geo: Geometry3D, project_name: str = "CNSTRUCT") -> bytes:
         style = s.line(f"IFCSURFACESTYLE({_s(g.label)},.BOTH.,({shading}))")
         radius = g.dia / 2.0
         for i, pl in enumerate(g.polylines, start=1):
+            clean = dedup_path(pl)
+            if len(clean) < 2:
+                continue
             directrix = s.line(
-                "IFCPOLYLINE((" + ",".join(s.pt(p) for p in pl) + "))")
+                "IFCPOLYLINE((" + ",".join(s.pt(p) for p in clean) + "))")
             solid = s.line(
                 f"IFCSWEPTDISKSOLID({directrix},{_f(radius)},$,$,$)")
             s.line(f"IFCSTYLEDITEM({solid},({style}),$)")
