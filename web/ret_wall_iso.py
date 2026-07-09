@@ -119,37 +119,39 @@ def ret_wall_iso(design_h_ft=10.0, wall_len_ft=50.0, case=1, shear_key=False,
                text=f"key {inch_in(kd * 12)} deep (W/3)", ha="right")
 
     # ── Battered stem: front vertical at y=C, back leans from C+T (top) to
-    #    C+Tb (base). Prism of constant height H over the wall length. ───────
+    #    C+Tb (base). A constant-height prism reads as a SOLID block only if we
+    #    draw the three faces a front-left view actually sees — front, top, and
+    #    the near-end section. Drawing the far back face too makes the thin wall
+    #    look like a hollow open channel (Waldo 2026-07-06), so it is omitted;
+    #    the top cap's far edge carries the back outline. ─────────────────────
     prof = [(0, F), (LOW, F), (LOW, z_top), (0, z_top)]     # front elevation (y=C)
     front = [(x, C, z) for (x, z) in prof]
-    back_top = [(0, C + T, z_top), (LOW, C + T, z_top)]
-    back_face = back_top + [(LOW, C + Tb, F), (0, C + Tb, F)]
     top_strip = [(0, C, z_top), (LOW, C, z_top),
                  (LOW, C + T, z_top), (0, C + T, z_top)]
+    # near-end section (the "cut" face): a wedge showing the batter, drawn as a
+    # clearly-toned solid so the wall reads filled, not open.
     heel_end = [(0, C, F), (0, C + Tb, F), (0, C + T, z_top), (0, C, z_top)]
-    toe_end = [(LOW, C, F), (LOW, C + Tb, F), (LOW, C + T, z_top), (LOW, C, z_top)]
 
-    face(ax, back_face, FACE_R, lw=1.0, z=3)              # battered back (far)
-    face(ax, top_strip, FACE_TOP, lw=0.8, z=4)            # wall top (thin = T)
-    face(ax, heel_end, FACE_L, lw=1.0, z=4)               # near-end wedge section
-    face(ax, toe_end, FACE_R, lw=0.8, z=4)                # far-end section
-    face(ax, front, CONCRETE, lw=1.4, z=5)                # front (toe) face
-    ax.add_patch(mpatches.Polygon([P(*(x, C, z)) for (x, z) in prof], closed=True,
-                                  fill=False, ec=OUTLINE, lw=1.6, zorder=6))
+    face(ax, heel_end, FACE_R, lw=1.0, z=4)               # near-end cut section
+    face(ax, top_strip, FACE_L, lw=0.8, z=5)              # wall top (thin = T)
+    face(ax, front, CONCRETE, lw=1.4, z=6)                # front (toe) face
+    # closed silhouette: front elevation + the top cap's far (back-top) edge
+    sil = ([P(*(x, C, z)) for (x, z) in [(0, F), (LOW, F), (LOW, z_top)]]
+           + [P(LOW, C + T, z_top), P(0, C + T, z_top), P(0, C, z_top)])
+    ax.add_patch(mpatches.Polygon(sil, closed=True, fill=False, ec=OUTLINE,
+                                  lw=1.6, zorder=7))
+    # front-face top edge, drawn over the cap so the fold reads crisp
+    fa, fb = P(0, C, z_top), P(LOW, C, z_top)
+    ax.plot([fa[0], fb[0]], [fa[1], fb[1]], color=OUTLINE, lw=1.4, zorder=7)
 
-    # ── Subtle steel hint: c-bar plane (dashed verticals just inside the
-    #    battered back face) + D bars (dashed transverse over the heel). ─────
-    def _dash(a, b, lw=0.8):
-        ax.plot([a[0], b[0]], [a[1], b[1]], color="#777777", lw=lw,
-                ls=(0, (4, 3)), zorder=6)
-    ncb = 4
-    for i in range(1, ncb + 1):
-        xi = LOW * i / (ncb + 1)
-        yb = C + T + (Tb - T) * 0.5                       # mid the battered back
-        _dash(P(xi, yb, F + 0.3), P(xi, yb, z_top - 0.3))
-    for j in range(1, 4):                                 # D bars over the heel
+    # ── Subtle steel hint: D bars lying flat on the footing top over the heel
+    #    (dashed transverse). Stem verticals are intentionally NOT drawn — lines
+    #    inside the wall read as a hollow void (Waldo 2026-07-06). ────────────
+    for j in range(1, 4):
         yj = C + Tb + (W - (C + Tb)) * j / 4.0
-        _dash(P(0.6, yj, F + 0.02), P(LOW - 0.6, yj, F + 0.02), lw=0.7)
+        a, b = P(0.6, yj, F + 0.02), P(LOW - 0.6, yj, F + 0.02)
+        ax.plot([a[0], b[0]], [a[1], b[1]], color="#8f8f8f", lw=0.7,
+                ls=(0, (4, 3)), zorder=3)
 
     # ════════════════════════ DIMENSIONS ════════════════════════════════════
     # Left ladder at the near end: F (footing) then H (wall), tied to y=C so the
