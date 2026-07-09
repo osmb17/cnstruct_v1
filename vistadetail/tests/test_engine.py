@@ -4333,6 +4333,15 @@ class TestRebar3D:
         labels = {g.label for g in geo.groups}
         assert "PH-pipe" in labels and "PO-pipe" in labels
 
+    def test_l_headwall_return_wall(self, capsys):
+        from web.rebar3d import check_geometry
+        geo, bars = self._geo("L Headwall", {
+            "wall_width_ft": "8", "l2_ft": "4", "wall_height_ft": "5",
+            "loading_case": "D89A", "pipe_qty": "0"})
+        assert check_geometry(geo, bars) == []
+        labels = {g.label for g in geo.groups}
+        assert {"COR-horiz", "COR-tow", "LW-L2"} <= labels   # true L-shape bars
+
     def test_tube_mesh_open_and_closed(self):
         from web.rebar3d import tube_mesh
         # open 2-segment bar: 3 rings x 8 verts, 16 wall quads + 2 caps

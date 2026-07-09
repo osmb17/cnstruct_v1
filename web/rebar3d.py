@@ -1166,12 +1166,172 @@ def _g2_inlet_geometry(bars, params_raw, template="G2 Inlet") -> Geometry3D:
 
 
 # ---------------------------------------------------------------------------
+# Template layout: L HEADWALL (D89A/B, L-shaped in plan)
+# Main wall along +y (length L1) + a perpendicular return wall along +x
+# (length L2) sharing a corner, on an L-shaped footing. Degenerates to the
+# straight headwall when l2_ft = 0.
+# ---------------------------------------------------------------------------
+def _l_headwall_geometry(bars, params_raw) -> Geometry3D:
+    from vistadetail.engine.rules.headwall_rules import _d89_by_height
+
+    L1 = float(params_raw["wall_width_ft"]) * 12.0
+    L2 = float(params_raw.get("l2_ft", 0) or 0) * 12.0
+    H = float(params_raw["wall_height_ft"]) * 12.0
+    case = params_raw.get("loading_case", "D89A")
+    row = _d89_by_height(H, case)
+    T, C = float(row["T"]), float(row["C"])
+    W, F = float(row["W"]), float(row["F"])
+    Htot = F + H
+    xc = C + T / 2.0                      # main-wall centerline (x)
+    yc = C + T / 2.0                      # return-wall centerline (y)
+    ret = L2 > 6.0
+    clr = 2.0
+
+    by_rule: dict[str, list] = {}
+    for r in bars:
+        by_rule.setdefault(r.source_rule, []).append(r)
+    groups: list[BarGroup] = []
+
+    def split(qty):                       # main / return share by wall length
+        if not ret:
+            return qty, 0
+        m = max(1, round(qty * L1 / (L1 + L2)))
+        return m, qty - m
+
+    # footing transverse mats (across the main footing width, run x)
+    for r in by_rule.get("rule_lhw_tf_bars", []):
+        g = BarGroup("TF-ftg", r.mark, r.size, 1, r.qty)
+        for y in _line(3, L1 - 3, r.qty):
+            g.polylines.append([(2.0, y, 2.5), (2.0 + r.length_in, y, 2.5)])
+        groups.append(g)
+    for r in by_rule.get("rule_lhw_d_bars", []):
+        g = BarGroup("D-ftg", r.mark, r.size, 6, r.qty)
+        for y in _line(4, L1 - 4, r.qty):
+            g.polylines.append([(2.0, y, F - 2.5), (2.0 + r.length_in, y, F - 2.5)])
+        groups.append(g)
+
+    # footing longitudinal: L-bar (turns the corner) or straight when l2=0
+    for r in by_rule.get("rule_lhw_long_invert", []):
+        g = BarGroup("LI-ftg", r.mark, r.size, 5, r.qty)
+        a = r.leg_a_in if r.shape == "L" else r.length_in     # main-leg (y)
+        b = r.leg_b_in if r.shape == "L" else 0.0             # return-leg (x)
+        n1 = r.qty // 2
+        for zi, cnt in ((3.5, n1), (F - 3.5, r.qty - n1)):
+            for fx in _line(3, W - 3, max(1, cnt)):
+                if b:
+                    g.polylines.append([(min(fx + b, W - 2), yc, zi),
+                                        (fx, yc, zi), (fx, min(yc + a, L1 - 2), zi)])
+                else:
+                    g.polylines.append([(fx, 3.0, zi), (fx, 3.0 + a, zi)])
+        groups.append(g)
+
+    # front-face verticals (both walls)
+    for r in by_rule.get("rule_lhw_vw_bars", []):
+        g = BarGroup("VW-front", r.mark, r.size, 4, r.qty)
+        z1 = min(2.5 + r.length_in, Htot - 2.5)
+        nm, nr = split(r.qty)
+        for y in _line(3, L1 - 3, nm):
+            g.polylines.append([(C + 1.5, y, 2.5), (C + 1.5, y, z1),
+                                (C + 1.5 + min(6.0, T - 4), y, z1)])
+        for x in _line(3, L2 - 3, nr) if nr else []:
+            g.polylines.append([(x, C + 1.5, 2.5), (x, C + 1.5, z1),
+                                (x, C + 1.5 + min(6.0, T - 4), z1)])
+        groups.append(g)
+
+    # back-face C-bar hairpins (type 11, both walls)
+    for r in by_rule.get("rule_lhw_cb_bars", []):
+        g = BarGroup("CB-back", r.mark, r.size, 3, r.qty)
+        body = min(r.leg_d_in or H, Htot - 6.0)
+        zb = max(2.5, Htot - 3.0 - body)
+        bx = C + T - 2.0
+        nm, nr = split(r.qty)
+        for y in _line(4, L1 - 4, nm):
+            g.polylines.append([(bx - r.leg_b_in, y, zb + body), (bx, y, zb + body),
+                                (bx, y, zb), (bx - r.leg_c_in, y, zb)])
+        by = C + T - 2.0
+        for x in _line(4, L2 - 4, nr) if nr else []:
+            g.polylines.append([(x, by - r.leg_b_in, zb + body), (x, by, zb + body),
+                                (x, by, zb), (x, by - r.leg_c_in, zb)])
+        groups.append(g)
+
+    # wall horizontals + top-of-wall bars: split into L1-face / L2-face runs
+    for src, label_base, color, ztop in (
+            ("rule_lhw_lw_bars", "LW", 30, None),
+            ("rule_lhw_tw_bars", "TW", 2, Htot - 2.5)):
+        for r in by_rule.get(src, []):
+            l2face = "l2" in (r.notes or "").lower()
+            g = BarGroup(f"{label_base}-{'L2' if l2face else 'L1'}",
+                         r.mark, r.size, color, r.qty)
+            zlist = [ztop] * r.qty if ztop is not None \
+                else _line(F + 5, Htot - 6, r.qty)
+            run = r.length_in
+            for z in zlist:
+                if l2face:                  # return wall, bars run in x
+                    g.polylines.append([(3.0, yc, z), (3.0 + run, yc, z)])
+                else:                       # main wall, bars run in y
+                    g.polylines.append([(xc, 3.0, z), (xc, 3.0 + run, z)])
+            groups.append(g)
+
+    # spreaders (both walls) and standees (footing)
+    for r in by_rule.get("rule_lhw_ws_bars", []):
+        g = BarGroup("WS-wall", r.mark, r.size, 92, r.qty)
+        zw = F + H * 0.55
+        nm, nr = split(r.qty)
+        for y in _line(6, L1 - 6, nm):
+            g.polylines.append([(C + 1.5, y, zw - r.leg_a_in), (C + 1.5, y, zw),
+                                (C + 1.5 + r.leg_b_in, y, zw),
+                                (C + 1.5 + r.leg_b_in, y, zw - r.leg_g_in)])
+        for x in _line(6, L2 - 6, nr) if nr else []:
+            g.polylines.append([(x, C + 1.5, zw - r.leg_a_in), (x, C + 1.5, zw),
+                                (x, C + 1.5 + r.leg_b_in, zw),
+                                (x, C + 1.5 + r.leg_b_in, zw - r.leg_g_in)])
+        groups.append(g)
+    for r in by_rule.get("rule_lhw_st_bars", []):
+        g = BarGroup("ST-ftg", r.mark, r.size, 40, r.qty)
+        rise = max(1.0, r.leg_c_in)
+        x0 = W * 0.5 - (2 * r.leg_b_in + r.leg_d_in) / 2.0
+        for y in _line(9, L1 - 9, r.qty):
+            g.polylines.append([
+                (x0, y, 3.0), (x0 + r.leg_b_in, y, 3.0),
+                (x0 + r.leg_b_in, y, 3.0 + rise),
+                (x0 + r.leg_b_in + r.leg_d_in, y, 3.0 + rise),
+                (x0 + r.leg_b_in + r.leg_d_in, y, 3.0),
+                (x0 + 2 * r.leg_b_in + r.leg_d_in, y, 3.0)])
+        groups.append(g)
+
+    # corner bars (L-shaped) wrapping the inside corner, stacked in z
+    for r in by_rule.get("rule_lhw_corners", []):
+        tow = "top-of-wall" in (r.notes or "").lower() or "tow" in (r.notes or "").lower()
+        g = BarGroup("COR-tow" if tow else "COR-horiz", r.mark, r.size,
+                     210 if tow else 141, r.qty)
+        la, lb = r.leg_a_in or 27.0, r.leg_b_in or 27.0
+        zs = [Htot - 2.5] * r.qty if tow else _line(F + 5, Htot - 6, r.qty)
+        for z in zs:
+            g.polylines.append([(xc, min(3.0 + la, L1 - 2), z), (xc, yc, z),
+                                (min(xc + lb, L2 - 2), yc, z)])
+        groups.append(g)
+
+    faces = box_faces(0, 0, 0, W, L1, F) + box_faces(C, 0, F, C + T, L1, Htot)
+    if ret:
+        faces += box_faces(0, 0, 0, L2, W, F) + box_faces(0, C, F, L2, C + T, Htot)
+    return Geometry3D(
+        template="L Headwall",
+        title=(f"L HEADWALL ({case})  L1={L1/12:g}'"
+               + (f" L2={L2/12:g}'" if ret else "") + f"  H={H/12:g}'"),
+        groups=groups, concrete_faces=faces,
+        concrete_edges=faces_to_edges(faces),
+        dims={"W": max(W, L2), "L": L1, "H": Htot},
+    )
+
+
+# ---------------------------------------------------------------------------
 # Registry + entry point
 # ---------------------------------------------------------------------------
 LAYOUT_REGISTRY = {
     "Box Culvert": _box_culvert_geometry,
     "Junction Structure": _junction_geometry,
     "Straight Headwall": _headwall_geometry,
+    "L Headwall": _l_headwall_geometry,
     "Double Box Culvert": _double_box_geometry,
     "Wingwall": _wingwall_geometry,
     "G2 Inlet": lambda b, r: _g2_inlet_geometry(b, r, "G2 Inlet"),

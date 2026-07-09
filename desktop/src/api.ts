@@ -127,6 +127,7 @@ export const CAD_3D_TEMPLATES = [
   'Double Box Culvert',
   'Junction Structure',
   'Straight Headwall',
+  'L Headwall',
   'Wingwall',
   'G2 Inlet',
   'G2 Expanded Inlet',
