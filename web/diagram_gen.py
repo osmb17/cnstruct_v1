@@ -3276,23 +3276,24 @@ def _b3_1_section_png(case: int, H_in: float) -> bytes | None:
     ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
     ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
 
-    def _cover(x, y, key, fs):
-        # write "key = value" on the drawing's dimension slot; a light white
-        # halo keeps it legible over any nearby line work.
+    def _cover(x, y, key, fs, rot=0):
+        # The live value is what matters, so paint it on the drawing's own
+        # dimension slot with an opaque white background that hides the base
+        # placeholder text underneath (overlap is fine — Waldo 2026-07-08).
         ax.text(x, y, f"{key} = {vals[key]}", transform=ax.transAxes,
                 ha="center", va="center", fontsize=fs, color=_LABEL,
-                fontweight="bold", zorder=5,
-                bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.9))
+                fontweight="bold", zorder=5, rotation=rot,
+                bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="none"))
 
     # Positions calibrated to the 2025 B3-1A drawing (static/diagrams/
     # caltransstandardplans2025B3-1adiagramdrawing.png). Normalized axes,
-    # bottom-left origin.
-    _cover(0.130, 0.560, "H", 12)     # tall left height dimension
-    _cover(0.360, 0.905, "T", 8)      # stem top thickness (below LOL/T)
-    _cover(0.300, 0.095, "C", 9)      # toe, lower dimension row
-    _cover(0.560, 0.095, "B", 9)      # heel, lower dimension row
-    _cover(0.560, 0.045, "W", 11)     # total footing width, bottom row
-    _cover(0.945, 0.190, "F", 10)     # footing thickness, far right
+    # bottom-left origin. Sized to sit cleanly on each dimension slot.
+    _cover(0.150, 0.560, "H", 13)     # tall left height dimension
+    _cover(0.345, 0.870, "T", 9)      # stem top thickness (covers the 1'-0")
+    _cover(0.300, 0.095, "C", 10)     # toe, lower dimension row
+    _cover(0.560, 0.095, "B", 10)     # heel, lower dimension row
+    _cover(0.545, 0.040, "W", 12)     # total footing width, bottom row
+    _cover(0.930, 0.190, "F", 11)     # footing thickness, far right
     return _to_png(fig)
 
 
