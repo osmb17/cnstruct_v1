@@ -52,6 +52,13 @@ def _aug_label(label: str) -> str:
     return f"{label}\n{val}" if val else label
 
 
+def _ftin(val_ft: float) -> str:
+    """Feet value -> feet-inch string to nearest inch, e.g. 5.25 -> 5'-3\"."""
+    total = round(val_ft * 12)
+    ft, inch = divmod(total, 12)
+    return f"{ft}'-{inch}\"" if ft else f"{inch}\""
+
+
 def _fmt_dim_value(field_name: str, value: float) -> str:
     """Format a parameter value for display on the diagram."""
     if field_name.endswith("_ft"):
@@ -1297,58 +1304,154 @@ def _diag_retaining_wall() -> bytes:
 
 
 def _diag_caltrans_retaining_wall() -> bytes:
-    """Cross-section of Caltrans retaining wall -- design H, wall length L."""
-    H = 5.0
-    L_foot = 3.5
-    D = 0.6
-    T_stem = 0.5
-    T_toe = 1.0
-    stem_x = T_toe
+    """Reinforced TYPICAL SECTION of a Caltrans Retaining Wall Type 1
+    (B3-1A/B/C). Toe on the left, heel/backfill on the right; section dims and
+    the reinforcing steel are read live from the verified B3-1 table by load
+    case + design height, matching the engine (Type 13 c-bar, short-c, splice
+    tiers, footing D bar + mats, T9 support pins, front-face verticals)."""
+    p = _LIVE_PARAMS or {}
 
-    fig, ax = _fig(7.5, 7.0)
-    ax.set_xlim(-1.8, L_foot + 2.5)
-    ax.set_ylim(-1.5, H + D + 1.5)
+    def _num(v, d):
+        try:
+            return float(str(v).replace('"', "").split("'")[0]) if v not in (None, "") else d
+        except (ValueError, TypeError):
+            return d
 
-    # Footing
-    _rect(ax, 0, 0, L_foot, D, fc=_CONCRETE, ec=_OUTLINE, lw=2.0)
-    # Stem (tapered -- wider at base)
-    T_base = T_stem + 0.15
-    pts_stem = [
-        (stem_x, D),
-        (stem_x + T_base, D),
-        (stem_x + T_stem, D + H),
-        (stem_x, D + H),
-    ]
-    poly = plt.Polygon(pts_stem, closed=True, fc=_CONCRETE, ec=_OUTLINE, lw=2.0, zorder=2)
-    ax.add_patch(poly)
+    def _batter(s):
+        try:
+            a, b = str(s).split(":")
+            return float(a) / float(b)
+        except Exception:
+            return 0.5 / 12.0
 
-    # Key below footing
-    key_w = 0.3
-    key_d = 0.4
-    key_x = stem_x + T_base / 2 - key_w / 2
-    _rect(ax, key_x, -key_d, key_w, key_d, fc=_CONCRETE, ec=_OUTLINE, lw=1.2)
+    case_raw = str(p.get("wall_case", "case_1")).strip().lower()
+    case = int(case_raw.rsplit("_", 1)[-1]) if case_raw and case_raw[-1].isdigit() else 1
+    case = case if case in (1, 2, 3) else 1
+    H_ft = _num(p.get("design_h_ft"), 10.0)
+    shear_key = str(p.get("shear_key", "no")).strip().lower() in ("yes", "true", "1")
 
-    # Soil
-    _rect(ax, stem_x + T_base, D, L_foot - stem_x - T_base - 0.05, H * 0.65,
-          fc=_SOIL, ec=_SOIL, lw=0.6, hatch="....", zorder=1)
-    ax.text(stem_x + T_base + (L_foot - stem_x - T_base) * 0.5, D + H * 0.3,
-            "soil", ha="center", fontsize=7, color=_DIM, style="italic")
+    # Real section dims (ft) from the B3-1 table, or a representative fallback.
+    row = None
+    try:
+        from vistadetail.engine.wingwall_tables import lookup_case_row
+        row = lookup_case_row(case, H_ft)
+    except Exception:
+        row = None
+    if row:
+        T = row["T"] / 12.0; F = row["F"] / 12.0; C = row["C"] / 12.0
+        B = row["B"] / 12.0; W = row["W"] / 12.0
+        Tb = T + _batter(row.get("batter")) * H_ft
+        h1 = (row.get("h1") or 0) / 12.0
+        h2 = (row.get("h2") or 0) / 12.0
+        has_b = row.get("b") is not None
+        design_h = row["design_h_ft"]
+        c_size, d_size = row.get("c", "#6"), row.get("d", "#6")
+        batter_txt = str(row.get("batter", ""))
+    else:
+        T = 0.96; F = 1.4; C = max(0.9, 0.15 * H_ft); Tb = T + 0.5
+        W = C + Tb + max(1.2, 0.4 * H_ft); B = W - C
+        h1 = h2 = 0.0; has_b = H_ft >= 20; design_h = H_ft
+        c_size = d_size = "#6"; batter_txt = "0.5:12"
+    H = H_ft
+    key_d = {1: (8 if H_ft <= 14 else 12), 2: (12 if H_ft <= 8 else 15),
+             3: (8 if H_ft <= 10 else 12 if H_ft <= 26 else 15)}[case] / 12.0
 
-    # Rebar
-    for xi in [stem_x + 0.08, stem_x + T_stem - 0.08]:
-        ax.plot([xi, xi], [D + 0.1, D + H - 0.1], color=_REBAR, lw=1.2, zorder=4)
-    for yi in [D * 0.25, D * 0.75]:
-        ax.plot([0.1, L_foot - 0.1], [yi, yi], color=_REBAR, lw=1.0, zorder=4)
+    # Layout: toe face (front) at x=C, heel end at x=W. Vertical: footing 0..F,
+    # wall top at F+H. Scale tall walls down so the section stays legible; the
+    # batter's horizontal run scales with it so the stem never leans absurdly.
+    vscale = 1.0 if H <= 14 else 14.0 / H
+    zt = F + H * vscale
+    Tb_vis = T + (Tb - T) * vscale
+    cov = 0.18
 
-    # H dimension (design height)
-    _ext_dim_v(ax, 0, D + H, L_foot, L_foot + 0.9, "H\n(design)")
-    # L dimension (wall length -- into page indicator)
-    ax.text(L_foot / 2, D / 2, "L \u2192 wall length (into page)",
-            ha="center", va="center", fontsize=7, color="#666",
-            bbox=dict(boxstyle="round", fc="white", ec="#ccc", alpha=0.85), zorder=5)
+    fig, ax = _fig(7.6, 8.4)
+    ax.set_xlim(-2.2, W + 2.8)
+    ax.set_ylim(-1.7, zt + 2.1)
 
-    _axes_compass(ax, -1.5, -1.2)
-    _title(ax, "CALTRANS RETAINING WALL -- CROSS SECTION")
+    # \u2500\u2500 Concrete: footing + battered stem \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+    _rect(ax, 0, 0, W, F, fc=_CONCRETE, ec=_OUTLINE, lw=2.0)
+    stem = [(C, F), (C + Tb_vis, F), (C + T, zt), (C, zt)]
+    ax.add_patch(plt.Polygon(stem, closed=True, fc=_CONCRETE, ec=_OUTLINE,
+                             lw=2.0, zorder=2))
+    if shear_key:
+        kx = W * (2.0 / 3.0)
+        _rect(ax, kx - 0.18, -key_d, 0.36, key_d, fc=_CONCRETE, ec=_OUTLINE, lw=1.4)
+
+    # \u2500\u2500 Backfill hatch against the battered back face \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+    soil_x = C + Tb_vis
+    _rect(ax, soil_x + 0.02, F, W - soil_x - 0.04, H * vscale * 0.72,
+          fc=_SOIL, ec=_SOIL, lw=0.5, hatch="....", zorder=1)
+    ax.text((soil_x + W) / 2, F + H * vscale * 0.34, "backfill", ha="center",
+            fontsize=7, color="#555", style="italic", zorder=1)
+
+    # \u2500\u2500 Reinforcing steel (schematic, per the engine) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+    def bar(x0, y0, x1, y1, lw=1.6, dash=False):
+        ax.plot([x0, x1], [y0, y1], color=_REBAR, lw=lw, zorder=5,
+                ls=(0, (5, 3)) if dash else "-", solid_capstyle="round")
+
+    # c-bar: Type 13 along the battered back face with a 90 deg foot (R=9")
+    # into the footing bottom mat toward the toe.
+    cbx_top, cbx_bot = C + T - cov, C + Tb_vis - cov
+    c_top = zt if not (h2 and vscale == 1.0) else F + h2
+    c_top = min(c_top, zt)
+    bar(cbx_bot, F + cov, cbx_top, c_top, lw=1.8)          # up the stem
+    bar(cbx_bot, F + cov, C + 0.5, F + cov, lw=1.8)        # 90 deg foot -> toe
+    _callout(ax, cbx_bot, F + cov, "R", "9\"", angle=-60, dist=0.55)
+
+    # short-c: doubles the low-zone verticals up to h1 (where tabulated)
+    if h1:
+        h1_vis = F + min(h1, H) * vscale
+        sx = cbx_bot - 0.16
+        bar(sx, F + cov, C + T - cov - 0.16, h1_vis, lw=1.3)
+        bar(sx, F + cov, C + 0.55, F + cov, lw=1.3)
+
+    # b/a splice tier: straight bar lapping the c-bar near h2, running to top.
+    if has_b:
+        lap_y = F + (min(h2, H) if h2 else H * 0.5) * vscale
+        bar(cbx_top + 0.1, lap_y - 0.5, C + T - cov, zt - cov, lw=1.5, dash=True)
+
+    # front-face verticals (toe side), plumb
+    bar(C + cov, F + cov, C + cov, zt - cov, lw=1.5)
+
+    # footing: bottom mat (H-band) + top mat D bar over the heel + toe top bar
+    bar(cov, cov, W - cov, cov, lw=1.5)                    # bottom transverse
+    bar(C, F - cov, W - cov, F - cov, lw=1.6)             # heel TOP mat = D bar
+    bar(cov, F - cov, C, F - cov, lw=1.4)                # toe top transverse
+    _callout(ax, W - cov, F - cov, "D", f"{d_size} (top mat)",
+             angle=35, dist=0.8)
+    _callout(ax, cbx_top, F + (c_top - F) * 0.6, "c", f"{c_size} (Type 13)",
+             angle=25, dist=1.0)
+
+    # T9 support pins (Cases 2/3): short verticals tying the two footing mats
+    if case in (2, 3):
+        for xi in (C + Tb_vis + (W - C - Tb_vis) * f for f in (0.35, 0.7)):
+            bar(xi, cov, xi, F - cov, lw=1.2)
+            bar(xi - 0.08, cov, xi + 0.08, cov, lw=1.0)   # bottom hook
+        ax.text(W - cov, cov - 0.34, "T9 pins", ha="right", va="top",
+                fontsize=6.5, color="#555", style="italic")
+
+    # \u2500\u2500 Dimensions \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+    nts = "" if vscale == 1.0 else " (NTS)"
+    _ext_dim_v(ax, F, zt, -0.6, -1.35, f"H={_ftin(H_ft)}{nts}")       # design height
+    ax.annotate("", xy=(C + T, zt + 0.45), xytext=(C, zt + 0.45),
+                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.8, mutation_scale=8))
+    ax.text(C - 0.15, zt + 0.5, f"T={_ftin(T)}", ha="right", va="bottom",
+            fontsize=7.5, color=_LABEL, fontweight="bold")
+    _ext_dim_h(ax, 0, C, 0, -0.55, f"C={_ftin(C)}", fontsize=7.5)     # toe
+    _ext_dim_h(ax, C, W, 0, -1.15, f"B={_ftin(B)}", fontsize=7.5)     # heel side
+    _ext_dim_h(ax, 0, W, F, F + 0.5, f"W={_ftin(W)}", fontsize=8)     # footing width
+    _ext_dim_v(ax, 0, F, W, W + 0.55, f"F={_ftin(F)}", fontsize=7.5)  # footing thick
+    if shear_key:
+        ax.text(W * (2.0 / 3.0) + 0.5, -key_d - 0.05, f"key {_ftin(key_d)}",
+                ha="left", va="center", fontsize=6.8, color="#555")
+
+    dh = f", design H {_ftin(design_h)}" if abs(design_h - H_ft) > 0.05 else ""
+    _axes_compass(ax, -2.0, zt + 1.2)
+    b31 = {1: "B3-1A", 2: "B3-1B", 3: "B3-1C"}[case]
+    _title(ax, f"RETAINING WALL TYPE 1 -- TYPICAL SECTION ({b31})")
+    ax.text(0.5, 0.925, f"Case {case} - batter {batter_txt}{dh}",
+            transform=ax.transAxes, ha="center", va="top", fontsize=8,
+            color="#666", style="italic")
 
     return _to_png(fig)
 
