@@ -1304,11 +1304,11 @@ def _diag_retaining_wall() -> bytes:
 
 
 def _diag_caltrans_retaining_wall() -> bytes:
-    """Reinforced TYPICAL SECTION of a Caltrans Retaining Wall Type 1
-    (B3-1A/B/C). Toe on the left, heel/backfill on the right; section dims and
-    the reinforcing steel are read live from the verified B3-1 table by load
-    case + design height, matching the engine (Type 13 c-bar, short-c, splice
-    tiers, footing D bar + mats, T9 support pins, front-face verticals)."""
+    """TYPICAL SECTION of a Caltrans Retaining Wall Type 1 (B3-1A/B/C).
+
+    Preferred: overlay live H/T/C/B/W/F values onto the real B3-1A standard-plan
+    drawing (same source as the A/B/C wingwall stem). Falls back to a
+    programmatic reinforced section only if the base image is missing."""
     p = _LIVE_PARAMS or {}
 
     def _num(v, d):
@@ -1316,6 +1316,13 @@ def _diag_caltrans_retaining_wall() -> bytes:
             return float(str(v).replace('"', "").split("'")[0]) if v not in (None, "") else d
         except (ValueError, TypeError):
             return d
+
+    _case_raw = str(p.get("wall_case", "case_1")).strip().lower()
+    _case = int(_case_raw.rsplit("_", 1)[-1]) if _case_raw and _case_raw[-1].isdigit() else 1
+    _case = _case if _case in (1, 2, 3) else 1
+    png = _b3_1_section_png(_case, _num(p.get("design_h_ft"), 10.0))
+    if png is not None:
+        return png
 
     def _batter(s):
         try:
@@ -3235,6 +3242,67 @@ def _diag_d84_end_elevation() -> bytes:
     return _to_png(fig)
 
 
+def _b3_1_section_png(case: int, H_in: float) -> bytes | None:
+    """Retaining Wall Type 1 typical section: overlay live H/T/C/B/W/F values
+    onto the real Caltrans B3-1A standard-plan drawing (covering its placeholder
+    letters). Shared by the standalone Caltrans Retaining Wall template and the
+    A/B/C wingwall (whose stem IS Retaining Wall Type 1). Returns None if the
+    base image is missing so callers can fall back to a programmatic section."""
+    from pathlib import Path as _Path
+    from vistadetail.engine import wingwall_tables as wt
+    _base = _Path(__file__).parent.parent / "static" / "diagrams" / \
+        "caltransstandardplans2025B3-1adiagramdrawing.png"
+    if not _base.exists():
+        return None
+
+    img = _load_base_image(_base)
+    # The base export is sometimes a blank/white placeholder while the drawing
+    # is being (re)worked. Treat an essentially-blank image as "no base" so
+    # callers fall back to their programmatic section instead of showing an
+    # empty sheet with floating values.
+    try:
+        if int(img[..., :3].min()) >= 250:
+            return None
+    except Exception:
+        pass
+
+    design_h = float(wt.select_design_h(H_in))
+    row = wt.lookup_case_row(case, H_in)
+    vals = {"H": fmt_inches(design_h * 12.0), "T": fmt_inches(row["T"]),
+            "C": fmt_inches(row["C"]), "B": fmt_inches(row["B"]),
+            "W": fmt_inches(row["W"]), "F": fmt_inches(row["F"])}
+    ih, iw = img.shape[0], img.shape[1]
+    fig, ax = plt.subplots(figsize=(8.5, 8.5 * ih / iw))
+    ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
+    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+
+    # light gray concrete "shadow" (under the line work so bars stay sharp)
+    _shade = dict(fc="#d9d9d9", ec="none", alpha=0.45, zorder=1)
+    ax.add_patch(mpatches.Rectangle((0.165, 0.340), 0.445, 0.045, **_shade))   # footing
+    ax.add_patch(plt.Polygon([(0.310, 0.385), (0.400, 0.385),
+                              (0.355, 0.890), (0.310, 0.890)], closed=True, **_shade))  # stem
+
+    def _cover(x, y, key, fs, box=None):
+        # paint over the placeholder letter with a clean white patch, then
+        # write "key = value" centred on it
+        if box:
+            bw, bh = box
+            ax.add_patch(mpatches.Rectangle((x - bw / 2, y - bh / 2), bw, bh,
+                                            fc="white", ec="none", zorder=4))
+        ax.text(x, y, f"{key} = {vals[key]}", transform=ax.transAxes,
+                ha="center", va="center", fontsize=fs, color=_LABEL,
+                fontweight="bold", zorder=5,
+                bbox=dict(boxstyle="round,pad=0.35", fc="white", ec="none"))
+
+    _cover(0.075, 0.640, "H", 12, box=(0.060, 0.055))
+    _cover(0.318, 0.912, "T", 7.0)
+    _cover(0.262, 0.226, "C", 9, box=(0.050, 0.034))
+    _cover(0.470, 0.226, "B", 9, box=(0.050, 0.034))
+    _cover(0.388, 0.186, "W", 12, box=(0.062, 0.055))
+    _cover(0.700, 0.357, "F", 11, box=(0.055, 0.050))
+    return _to_png(fig)
+
+
 def _diag_wingwall_section() -> bytes:
     """
     Types A/B/C — TYPICAL SECTION of the cantilever (Retaining Wall Type 1)
@@ -3248,48 +3316,10 @@ def _diag_wingwall_section() -> bytes:
     design_h = float(wt.select_design_h(H_in))
     row = wt.lookup_case_row(case, H_in)
 
-    # ── Preferred: overlay live values onto the CNSTRUCT base drawing, covering
-    #    the H/T/C/B/W/F placeholder letters. (Falls back to the programmatic
-    #    section below if the base image is missing.) ─────────────────────────
-    from pathlib import Path as _Path
-    import matplotlib.image as _mpimg
-    _base = _Path(__file__).parent.parent / "static" / "diagrams" / \
-        "caltransstandardplans2025B3-1adiagramdrawing.png"
-    if _base.exists():
-        vals = {"H": fmt_inches(design_h * 12.0), "T": fmt_inches(row["T"]),
-                "C": fmt_inches(row["C"]), "B": fmt_inches(row["B"]),
-                "W": fmt_inches(row["W"]), "F": fmt_inches(row["F"])}
-        img = _load_base_image(_base)
-        ih, iw = img.shape[0], img.shape[1]
-        fig, ax = plt.subplots(figsize=(8.5, 8.5 * ih / iw))
-        ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
-        ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
-
-        # light gray concrete "shadow" (under the line work so bars stay sharp)
-        _shade = dict(fc="#d9d9d9", ec="none", alpha=0.45, zorder=1)
-        ax.add_patch(mpatches.Rectangle((0.165, 0.340), 0.445, 0.045, **_shade))   # footing
-        ax.add_patch(plt.Polygon([(0.310, 0.385), (0.400, 0.385),
-                                  (0.355, 0.890), (0.310, 0.890)], closed=True, **_shade))  # stem
-
-        def _cover(x, y, key, fs, box=None):
-            # paint over the placeholder letter with a clean white patch, then
-            # write "key = value" centred on it
-            if box:
-                bw, bh = box
-                ax.add_patch(mpatches.Rectangle((x - bw / 2, y - bh / 2), bw, bh,
-                                                fc="white", ec="none", zorder=4))
-            ax.text(x, y, f"{key} = {vals[key]}", transform=ax.transAxes,
-                    ha="center", va="center", fontsize=fs, color=_LABEL,
-                    fontweight="bold", zorder=5,
-                    bbox=dict(boxstyle="round,pad=0.35", fc="white", ec="none"))
-
-        _cover(0.075, 0.640, "H", 12, box=(0.060, 0.055))
-        _cover(0.318, 0.912, "T", 7.0)
-        _cover(0.262, 0.226, "C", 9, box=(0.050, 0.034))
-        _cover(0.470, 0.226, "B", 9, box=(0.050, 0.034))
-        _cover(0.388, 0.186, "W", 12, box=(0.062, 0.055))
-        _cover(0.700, 0.357, "F", 11, box=(0.055, 0.050))
-        return _to_png(fig)
+    # Preferred: overlay live values on the real B3-1A standard-plan drawing.
+    png = _b3_1_section_png(case, H_in)
+    if png is not None:
+        return png
 
     T = row["T"] / 12.0
     C = row["C"] / 12.0
