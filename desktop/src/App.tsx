@@ -3,7 +3,7 @@ import { UserButton } from '@clerk/clerk-react'
 import {
   fetchTemplatesReady, fetchTemplateSchema, generateBarlist, fetchDiagram, downloadExport,
   saveRun, listHistory, loadHistory, deleteHistory, fetchMascot,
-  fetchStandardTable,
+  fetchStandardTable, CAD_3D_TEMPLATES,
 } from './api'
 import type { DiagramView, ExportFormat, HistoryEntry, StandardTable } from './api'
 import type { FormState, FormValue, GenerateResult, TemplateSchema } from './types'
@@ -396,6 +396,26 @@ export default function App() {
                 >
                   {exporting === 'pdf' ? 'Exporting…' : 'Export PDF'}
                 </button>
+                {CAD_3D_TEMPLATES.includes(selected) && (
+                  <>
+                    <button
+                      className="btn-export"
+                      onClick={() => onExport('dxf')}
+                      disabled={exporting !== null}
+                      title="3D CAD model — solid rebar tubes; opens in AutoCAD and most CAD tools"
+                    >
+                      {exporting === 'dxf' ? 'Exporting…' : 'Export DXF (3D)'}
+                    </button>
+                    <button
+                      className="btn-export"
+                      onClick={() => onExport('ifc')}
+                      disabled={exporting !== null}
+                      title="3D BIM model — IfcReinforcingBar; opens in Revit, Tekla and IFC viewers"
+                    >
+                      {exporting === 'ifc' ? 'Exporting…' : 'Export IFC (BIM)'}
+                    </button>
+                  </>
+                )}
                 <button className="btn-export btn-save" onClick={onSaveJob}>
                   {saveMsg ?? 'Save Job'}
                 </button>

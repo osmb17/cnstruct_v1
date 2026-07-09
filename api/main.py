@@ -525,6 +525,61 @@ def export_xlsx(req: GenerateRequest) -> Response:
     )
 
 
+def _build_3d_geometry(req: GenerateRequest):
+    """Shared front half of the CAD exports: engine run + 3D placement."""
+    template = _resolve_template(req.template)
+    bars, params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
+
+    from web.rebar3d import Unsupported3DTemplate, build_geometry
+
+    try:
+        geo = build_geometry(template.name, bars, params_raw)
+    except Unsupported3DTemplate:
+        raise HTTPException(
+            status_code=400,
+            detail=f"3D CAD export is not available for {template.name} yet.",
+        )
+    return template, geo
+
+
+@app.post("/api/export/dxf")
+def export_dxf(req: GenerateRequest) -> Response:
+    """Generate the barlist and return a 3D CAD model as DXF (AutoCAD 2018+).
+
+    Solid rebar tubes at nominal diameters + concrete envelope, one layer per
+    bar mark. Opens natively in AutoCAD and every mainstream CAD tool.
+    """
+    template, geo = _build_3d_geometry(req)
+
+    from web.dxf_export import make_dxf_bytes
+
+    filename = _safe_filename(template.name, "dxf")
+    return Response(
+        content=make_dxf_bytes(geo),
+        media_type="image/vnd.dxf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.post("/api/export/ifc")
+def export_ifc(req: GenerateRequest) -> Response:
+    """Generate the barlist and return a 3D BIM model as IFC4 (Revit/Tekla).
+
+    Each bar is a proper IfcReinforcingBar (swept-disk solid along its bent
+    centerline); the concrete envelope is a faceted B-rep proxy.
+    """
+    template, geo = _build_3d_geometry(req)
+
+    from web.ifc_export import make_ifc_bytes
+
+    filename = _safe_filename(template.name, "ifc")
+    return Response(
+        content=make_ifc_bytes(geo),
+        media_type="application/x-step",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 # ── Job history ──────────────────────────────────────────────────────────────
 
 @app.post("/api/history")

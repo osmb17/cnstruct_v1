@@ -119,7 +119,10 @@ export async function generateBarlist(
   return res.json() as Promise<GenerateResult>
 }
 
-export type ExportFormat = 'csv' | 'pdf' | 'xml' | 'xlsx'
+export type ExportFormat = 'csv' | 'pdf' | 'xml' | 'xlsx' | 'dxf' | 'ifc'
+
+// Templates with a 3D layout in web/rebar3d.py (keep in sync with LAYOUT_REGISTRY).
+export const CAD_3D_TEMPLATES = ['Box Culvert', 'Junction Structure']
 
 // Download a generated barlist as CSV or PDF. Fetches the file from the sidecar
 // and triggers a browser/Tauri-webview download via a temporary object URL.

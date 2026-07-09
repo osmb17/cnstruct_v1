@@ -12,6 +12,19 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "website", "run", "dev", "--", "--port", "3000"],
       "port": 3000
+    },
+    {
+      "name": "api",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "uvicorn", "api.main:app", "--port", "8000"],
+      "port": 8000
+    },
+    {
+      "name": "web-app-local-api",
+      "cwd": "desktop",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "VITE_API_BASE=http://localhost:8000 npm run dev -- --port 5173 --strictPort"],
+      "port": 5173
     }
   ]
 }

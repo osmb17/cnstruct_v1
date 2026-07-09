@@ -4283,3 +4283,82 @@ class TestMergeIdentical:
         a = self._bar(leg_a_in=80.0, leg_g_in=None)
         b = self._bar(leg_a_in=80.0, leg_g_in=9.0)
         assert len(_merge_identical([a, b])) == 2
+
+
+# ---------------------------------------------------------------------------
+# 8. 3D CAD export pipeline (web/rebar3d.py + serializers)
+# ---------------------------------------------------------------------------
+class TestRebar3D:
+    """Placement + serializer regression: every placed group must match the
+    engine qty exactly, stay inside the concrete envelope, and serialize to
+    valid DXF / IFC. Uses the two templates registered in LAYOUT_REGISTRY."""
+
+    @staticmethod
+    def _geo(template_name: str, raw: dict | None):
+        import sys
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+        from vistadetail.engine.calculator import generate_barlist
+        from vistadetail.engine.templates import TEMPLATE_REGISTRY
+        from web.rebar3d import build_geometry
+
+        tpl = TEMPLATE_REGISTRY[template_name]
+        if raw is None:
+            raw = {f.name: str(f.default) if f.default is not None else ""
+                   for f in tpl.inputs}
+        bars = generate_barlist(tpl, raw, ReasoningLogger(sheet=None),
+                                call_ai=False)
+        return build_geometry(template_name, bars, raw), bars
+
+    BC_RAW = {"span_ft": "8", "height_ft": "6", "barrel_length_ft": "20",
+              "max_earth_cover_ft": "10"}
+
+    def test_box_culvert_counts_and_bounds(self, capsys):
+        from web.rebar3d import check_geometry
+        geo, bars = self._geo("Box Culvert", self.BC_RAW)
+        assert check_geometry(geo, bars) == []
+        assert sum(len(g.polylines) for g in geo.groups) == sum(b.qty for b in bars)
+
+    def test_junction_counts_and_bounds(self, capsys):
+        from web.rebar3d import check_geometry
+        geo, bars = self._geo("Junction Structure", None)
+        assert check_geometry(geo, bars) == []
+
+    def test_tube_mesh_open_and_closed(self):
+        from web.rebar3d import tube_mesh
+        # open 2-segment bar: 3 rings x 8 verts, 16 wall quads + 2 caps
+        v, f = tube_mesh([(0, 0, 0), (10, 0, 0), (10, 0, 8)], 0.5, sides=8)
+        assert len(v) == 24 and len(f) == 18
+        # closed hoop (first == last): no caps, faces wrap around
+        from web.rebar3d import _circle
+        loop = _circle((0, 0, 0), 5.0, "z", segs=12)
+        v, f = tube_mesh(loop, 0.5, sides=8)
+        assert len(v) == 12 * 8 and len(f) == 12 * 8
+
+    def test_unsupported_template_raises(self):
+        from web.rebar3d import Unsupported3DTemplate, build_geometry
+        with pytest.raises(Unsupported3DTemplate):
+            build_geometry("Straight Headwall", [], {})
+
+    def test_dxf_serializes_valid(self, capsys, tmp_path):
+        ezdxf = pytest.importorskip("ezdxf")
+        from web.dxf_export import make_dxf_bytes
+        geo, bars = self._geo("Box Culvert", self.BC_RAW)
+        data = make_dxf_bytes(geo)
+        p = tmp_path / "t.dxf"
+        p.write_bytes(data)
+        doc = ezdxf.readfile(p)
+        assert len(doc.audit().errors) == 0
+        meshes = [e for e in doc.modelspace() if e.dxftype() == "MESH"]
+        # one tube mesh per placed bar + one concrete mesh
+        assert len(meshes) == sum(b.qty for b in bars) + 1
+
+    def test_ifc_serializes_entities(self, capsys):
+        from web.ifc_export import make_ifc_bytes
+        geo, bars = self._geo("Junction Structure", None)
+        text = make_ifc_bytes(geo).decode()
+        assert text.startswith("ISO-10303-21;")
+        assert text.rstrip().endswith("END-ISO-10303-21;")
+        assert text.count("IFCREINFORCINGBAR(") == sum(b.qty for b in bars)
+        assert text.count("IFCSWEPTDISKSOLID(") == sum(b.qty for b in bars)
+        assert "IFCFACETEDBREP(" in text            # concrete envelope
+        assert "IFCCONVERSIONBASEDUNIT" in text     # inch units declared
