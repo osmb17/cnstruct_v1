@@ -71,13 +71,6 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
       name: 'Dimensions',
       items: [
         fld('x_dim_ft', 'X Exterior'),
-        interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T'),
-      ],
-    },
-    { name: 'Wall', items: ['wall_thick_in'] },
-    {
-      name: 'Y Dimensions',
-      items: [
         {
           kind: 'derived',
           label: 'Y Exterior',
@@ -92,6 +85,13 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
             return y == null ? '' : String(y)
           },
         },
+      ],
+    },
+    { name: 'Wall', items: ['wall_thick_in'] },
+    {
+      name: 'Interior (clear)',
+      items: [
+        interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T'),
         {
           kind: 'derived',
           label: 'Y Interior',
@@ -117,12 +117,15 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
   'G2 Inlet Top': [
     {
       name: 'Dimensions',
-      items: [fld('x_dim_ft', 'X Exterior'), interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T')],
+      items: [fld('x_dim_ft', 'X Exterior'), fld('y_dim_ft', 'Y Exterior')],
     },
     { name: 'Wall', items: ['wall_thick_in'] },
     {
-      name: 'Y Dimensions',
-      items: [fld('y_dim_ft', 'Y Exterior'), interiorOf('y_dim_ft', 'Y Interior', 'Interior clear depth = Y Exterior − 2×T')],
+      name: 'Interior (clear)',
+      items: [
+        interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T'),
+        interiorOf('y_dim_ft', 'Y Interior', 'Interior clear depth = Y Exterior − 2×T'),
+      ],
     },
     { name: 'Height', items: ['wall_height_ft'] },
     { name: 'Options', items: ['grate_type', 'num_structures'] },
@@ -131,17 +134,24 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
   // G2 Expanded Inlet uses the plain (generic) form in Streamlit — a flat list
   // of exterior inputs, no interior fields — so it has no custom layout here.
 
+  // Waldo 2026-07-09: exteriors first, then wall thickness, then the derived
+  // interiors together, then height — not exterior/interior interleaved.
   'G2 Expanded Inlet Top': [
     {
       name: 'Dimensions',
-      items: [fld('x_dim_ft', 'X Exterior'), interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T')],
+      items: [
+        fld('x_dim_ft', 'X Exterior'),
+        fld('y_dim_ft', 'Y Main Exterior'),
+        fld('y_expanded_ft', 'Y Expanded Exterior'),
+      ],
     },
     { name: 'Wall', items: ['wall_thick_in'] },
     {
-      name: 'Y Dimensions',
+      name: 'Interior (clear)',
       items: [
-        fld('y_dim_ft', 'Y Main Exterior'), interiorOf('y_dim_ft', 'Y Main Interior', 'Main box interior = Y Main − 2×T'),
-        fld('y_expanded_ft', 'Y Expanded Exterior'), interiorOf('y_expanded_ft', 'Y Expanded Interior', 'Expanded interior = Y Expanded − 2×T'),
+        interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T'),
+        interiorOf('y_dim_ft', 'Y Main Interior', 'Main box interior = Y Main − 2×T'),
+        interiorOf('y_expanded_ft', 'Y Expanded Interior', 'Expanded interior = Y Expanded − 2×T'),
       ],
     },
     { name: 'Height', items: ['wall_height_ft'] },
