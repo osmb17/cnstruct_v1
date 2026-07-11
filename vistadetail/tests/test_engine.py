@@ -4367,9 +4367,33 @@ class TestRebar3D:
         p.write_bytes(data)
         doc = ezdxf.readfile(p)
         assert len(doc.audit().errors) == 0
+        # modern flavor (default): R2018 + MESH for AutoCAD 2018+
+        assert doc.dxfversion == "AC1032"
         meshes = [e for e in doc.modelspace() if e.dxftype() == "MESH"]
         # one tube mesh per placed bar + one concrete mesh
         assert len(meshes) == sum(b.qty for b in bars) + 1
+
+    def test_dxf_legacy_flavor_is_r2000_polyface(self, capsys, tmp_path):
+        """Legacy flavor: R2000 + POLYFACE only, for DesignCAD/TurboCAD/older
+        viewers that reject modern DXF (Dane Rios, DesignCAD, 2026-07-09)."""
+        ezdxf = pytest.importorskip("ezdxf")
+        from web.dxf_export import make_dxf_bytes
+        geo, bars = self._geo("Box Culvert", self.BC_RAW)
+        p = tmp_path / "legacy.dxf"
+        p.write_bytes(make_dxf_bytes(geo, flavor="legacy"))
+        doc = ezdxf.readfile(p)
+        assert len(doc.audit().errors) == 0
+        assert doc.dxfversion == "AC1015"          # R2000
+        polyfaces = [e for e in doc.modelspace()
+                     if e.dxftype() == "POLYLINE" and e.is_poly_face_mesh]
+        assert len(polyfaces) == sum(b.qty for b in bars) + 1
+        assert not any(e.dxftype() == "MESH" for e in doc.modelspace())
+
+    def test_dxf_unknown_flavor_raises(self, capsys):
+        from web.dxf_export import make_dxf_bytes
+        geo, _bars = self._geo("Box Culvert", self.BC_RAW)
+        with pytest.raises(ValueError):
+            make_dxf_bytes(geo, flavor="dcd")
 
     def test_ifc_serializes_entities(self, capsys):
         from web.ifc_export import make_ifc_bytes
