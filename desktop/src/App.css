@@ -365,6 +365,23 @@
 .btn-export:hover:not(:disabled) { background: var(--accent); color: #fff; }
 .btn-export:disabled { opacity: 0.5; cursor: default; }
 
+/* 3D CAD export: target-program picker + export button as one unit */
+.export-cad { display: inline-flex; gap: 0; }
+.cad-target {
+  padding: 8px 10px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--accent);
+  border-right: none;
+  border-radius: 7px 0 0 7px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 190px;
+}
+.cad-target:disabled { opacity: 0.5; cursor: default; }
+.export-cad .btn-export { border-radius: 0 7px 7px 0; }
+
 /* ── Barlist table ───────────────────────────────────────── */
 .table-wrap {
   background: var(--panel);
@@ -739,6 +756,9 @@ table.barlist .shape-img {
 
   .export-bar { flex-wrap: wrap; }
   .btn-export { flex: 1 1 44%; padding: 10px 8px; }
+  .export-cad { flex: 1 1 100%; }
+  .export-cad .cad-target { flex: 1 1 55%; max-width: none; }
+  .export-cad .btn-export { flex: 1 1 45%; }
 
   /* Barlist: 14 columns can't compress into 375px — scroll sideways
      inside the card instead of clipping (was overflow: hidden). */

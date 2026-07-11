@@ -120,6 +120,29 @@ export async function generateBarlist(
 }
 
 export type ExportFormat = 'csv' | 'pdf' | 'xml' | 'xlsx' | 'dxf' | 'ifc'
+export type DxfFlavor = 'modern' | 'legacy'
+
+// Target CAD programs for the 3D export. Each maps to the file format + DXF
+// flavor that program actually opens: "modern" = R2018+MESH (AutoCAD 2018+),
+// "legacy" = R2000+POLYFACE (readable by every DXF viewer since ~2000,
+// incl. DesignCAD 3D Max), IFC = BIM tools.
+export interface CadTarget {
+  label: string
+  format: 'dxf' | 'ifc'
+  flavor?: DxfFlavor
+}
+export const CAD_TARGETS: CadTarget[] = [
+  { label: 'AutoCAD 2018+', format: 'dxf', flavor: 'modern' },
+  { label: 'AutoCAD 2000–2017', format: 'dxf', flavor: 'legacy' },
+  { label: 'DesignCAD', format: 'dxf', flavor: 'legacy' },
+  { label: 'TurboCAD', format: 'dxf', flavor: 'legacy' },
+  { label: 'BricsCAD / DraftSight', format: 'dxf', flavor: 'modern' },
+  { label: 'SketchUp', format: 'dxf', flavor: 'legacy' },
+  { label: 'Autodesk Viewer (web)', format: 'dxf', flavor: 'modern' },
+  { label: 'Revit (IFC)', format: 'ifc' },
+  { label: 'Tekla Structures (IFC)', format: 'ifc' },
+  { label: 'Other / universal DXF', format: 'dxf', flavor: 'legacy' },
+]
 
 // Templates with a 3D layout in web/rebar3d.py (keep in sync with LAYOUT_REGISTRY).
 export const CAD_3D_TEMPLATES = [
@@ -140,8 +163,10 @@ export async function downloadExport(
   template: string,
   inputs: FormState,
   jobInfo: Record<string, string> = {},
+  flavor?: DxfFlavor,
 ): Promise<void> {
-  const res = await fetch(`${BASE}/api/export/${format}`, {
+  const qs = format === 'dxf' && flavor ? `?flavor=${flavor}` : ''
+  const res = await fetch(`${BASE}/api/export/${format}${qs}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ template, inputs, job_info: jobInfo, call_ai: false }),

@@ -3,9 +3,9 @@ import { UserButton } from '@clerk/clerk-react'
 import {
   fetchTemplatesReady, fetchTemplateSchema, generateBarlist, fetchDiagram, downloadExport,
   saveRun, listHistory, loadHistory, deleteHistory, fetchMascot,
-  fetchStandardTable, CAD_3D_TEMPLATES,
+  fetchStandardTable, CAD_3D_TEMPLATES, CAD_TARGETS,
 } from './api'
-import type { DiagramView, ExportFormat, HistoryEntry, StandardTable } from './api'
+import type { DiagramView, DxfFlavor, ExportFormat, HistoryEntry, StandardTable } from './api'
 import type { FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
 import { TEMPLATE_LAYOUTS } from './templateLayouts'
@@ -34,6 +34,9 @@ export default function App() {
   const [views, setViews] = useState<DiagramView[]>([])
   const [viewIdx, setViewIdx] = useState(0)
   const [exporting, setExporting] = useState<ExportFormat | null>(null)
+  const [cadTarget, setCadTarget] = useState<string>(
+    () => localStorage.getItem('cnstruct.cadTarget') ?? CAD_TARGETS[0].label,
+  )
   const [booting, setBooting] = useState(true)
 
   // Job info (header fields; passed to PDF/Excel/XML export and history)
@@ -156,7 +159,7 @@ export default function App() {
     }
   }
 
-  async function onExport(format: ExportFormat) {
+  async function onExport(format: ExportFormat, flavor?: DxfFlavor) {
     if (!selected) return
     setExporting(format)
     setError(null)
@@ -166,7 +169,7 @@ export default function App() {
         'Job #': job.jobNo,
         Detailer: job.detailer,
       }
-      await downloadExport(format, selected, values, jobInfo)
+      await downloadExport(format, selected, values, jobInfo, flavor)
     } catch (e) {
       setError(`Export failed: ${(e as Error).message}`)
     } finally {
@@ -397,24 +400,33 @@ export default function App() {
                   {exporting === 'pdf' ? 'Exporting…' : 'Export PDF'}
                 </button>
                 {CAD_3D_TEMPLATES.includes(selected) && (
-                  <>
+                  <span className="export-cad">
+                    <select
+                      className="cad-target"
+                      value={cadTarget}
+                      onChange={(e) => {
+                        setCadTarget(e.target.value)
+                        localStorage.setItem('cnstruct.cadTarget', e.target.value)
+                      }}
+                      disabled={exporting !== null}
+                      title="Pick the program you'll open the 3D model in — we send the file format it understands"
+                    >
+                      {CAD_TARGETS.map((t) => (
+                        <option key={t.label} value={t.label}>{t.label}</option>
+                      ))}
+                    </select>
                     <button
                       className="btn-export"
-                      onClick={() => onExport('dxf')}
+                      onClick={() => {
+                        const t = CAD_TARGETS.find((c) => c.label === cadTarget) ?? CAD_TARGETS[0]
+                        onExport(t.format, t.flavor)
+                      }}
                       disabled={exporting !== null}
-                      title="3D CAD model — solid rebar tubes; opens in AutoCAD and most CAD tools"
+                      title="3D model — solid rebar tubes at real diameters, one layer per mark"
                     >
-                      {exporting === 'dxf' ? 'Exporting…' : 'Export DXF (3D)'}
+                      {exporting === 'dxf' || exporting === 'ifc' ? 'Exporting…' : 'Export 3D CAD'}
                     </button>
-                    <button
-                      className="btn-export"
-                      onClick={() => onExport('ifc')}
-                      disabled={exporting !== null}
-                      title="3D BIM model — IfcReinforcingBar; opens in Revit, Tekla and IFC viewers"
-                    >
-                      {exporting === 'ifc' ? 'Exporting…' : 'Export IFC (BIM)'}
-                    </button>
-                  </>
+                  </span>
                 )}
                 <button className="btn-export btn-save" onClick={onSaveJob}>
                   {saveMsg ?? 'Save Job'}

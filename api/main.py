@@ -543,19 +543,25 @@ def _build_3d_geometry(req: GenerateRequest):
 
 
 @app.post("/api/export/dxf")
-def export_dxf(req: GenerateRequest) -> Response:
-    """Generate the barlist and return a 3D CAD model as DXF (AutoCAD 2018+).
+def export_dxf(req: GenerateRequest, flavor: str = "modern") -> Response:
+    """Generate the barlist and return a 3D CAD model as DXF.
 
     Solid rebar tubes at nominal diameters + concrete envelope, one layer per
-    bar mark. Opens natively in AutoCAD and every mainstream CAD tool.
+    bar mark. ?flavor=modern (default) is R2018+MESH for AutoCAD 2018+;
+    ?flavor=legacy is R2000+POLYFACE for DesignCAD/TurboCAD/older viewers.
     """
-    template, geo = _build_3d_geometry(req)
+    from web.dxf_export import DXF_FLAVORS, make_dxf_bytes
 
-    from web.dxf_export import make_dxf_bytes
+    if flavor not in DXF_FLAVORS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unknown DXF flavor {flavor!r}; expected one of {DXF_FLAVORS}.",
+        )
+    template, geo = _build_3d_geometry(req)
 
     filename = _safe_filename(template.name, "dxf")
     return Response(
-        content=make_dxf_bytes(geo),
+        content=make_dxf_bytes(geo, flavor),
         media_type="image/vnd.dxf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
