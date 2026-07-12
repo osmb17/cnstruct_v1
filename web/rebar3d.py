@@ -272,10 +272,22 @@ def faces_to_edges(faces: list[Face]) -> list[tuple[Pt, Pt]]:
 
 
 def _line(a: float, b: float, n: int) -> list[float]:
-    if n <= 1:
+    if n <= 0:
+        return []
+    if n == 1:
         return [(a + b) / 2.0]
     step = (b - a) / (n - 1)
     return [a + i * step for i in range(n)]
+
+
+def _distribute(total: int, n: int) -> list[int]:
+    """Split `total` into `n` bucket counts that sum EXACTLY to total (spread
+    the remainder over the first buckets). Prevents integer-division rounding
+    from silently dropping bars when a qty doesn't divide evenly."""
+    if n <= 0:
+        return []
+    base, rem = divmod(total, n)
+    return [base + (1 if i < rem else 0) for i in range(n)]
 
 
 def _rect_loop_z(x0: float, y0: float, x1: float, y1: float, z: float) -> Poly:
@@ -285,6 +297,14 @@ def _rect_loop_z(x0: float, y0: float, x1: float, y1: float, z: float) -> Poly:
     mx = (x0 + x1) / 2.0
     return [(mx, y0, z), (x1, y0, z), (x1, y1, z),
             (x0, y1, z), (x0, y0, z), (mx, y0, z)]
+
+
+def _rect_loop_x(x0: float, z0: float, x1: float, z1: float, y: float) -> Poly:
+    """Closed rectangular hoop in the vertical x-z plane at depth y (seam at the
+    middle of the bottom edge, same rationale as _rect_loop_z)."""
+    mx = (x0 + x1) / 2.0
+    return [(mx, y, z0), (x1, y, z0), (x1, y, z1),
+            (x0, y, z1), (x0, y, z0), (mx, y, z0)]
 
 
 def _circle(center: Pt, r: float, axis: str, segs: int = 24) -> Poly:
@@ -478,12 +498,11 @@ def _junction_geometry(bars, params_raw) -> Geometry3D:
     # e-bars: verticals at the interior wall faces, 4 walls
     for r in by_rule.get("rule_junc_e_bars", []):
         g = BarGroup("E-wall", r.mark, r.size, 4, r.qty)
-        per = max(1, r.qty // 4)
         z0, z1 = 3.0, 3.0 + r.length_in
         ins = t - 2.5
         walls = [("y", ins), ("y", Dy - ins), ("x", ins), ("x", W - ins)]
-        for axis, c in walls:
-            for u in _line(t + 4, (W if axis == "y" else Dy) - t - 4, per):
+        for (axis, c), cnt in zip(walls, _distribute(r.qty, 4)):
+            for u in _line(t + 4, (W if axis == "y" else Dy) - t - 4, cnt):
                 if axis == "y":
                     g.polylines.append([(u, c, z0), (u, c, z1)])
                 else:
@@ -493,12 +512,11 @@ def _junction_geometry(bars, params_raw) -> Geometry3D:
     # b-bars: U verticals at the exterior faces, legs lapping into the slabs
     for r in by_rule.get("rule_junc_b_bars", []):
         g = BarGroup("B-wall-U", r.mark, r.size, 3, r.qty)
-        per = max(1, r.qty // 4)
         leg = r.leg_a_in
         z0, z1 = 3.0, 3.0 + r.leg_b_in
         walls = [("y", 2.5, +1), ("y", Dy - 2.5, -1), ("x", 2.5, +1), ("x", W - 2.5, -1)]
-        for axis, c, sgn in walls:
-            for u in _line(t + 4, (W if axis == "y" else Dy) - t - 4, per):
+        for (axis, c, sgn), cnt in zip(walls, _distribute(r.qty, 4)):
+            for u in _line(t + 4, (W if axis == "y" else Dy) - t - 4, cnt):
                 if axis == "y":
                     g.polylines.append([(u, c + sgn * leg, z1), (u, c, z1),
                                         (u, c, z0), (u, c + sgn * leg, z0)])
@@ -529,22 +547,20 @@ def _junction_geometry(bars, params_raw) -> Geometry3D:
                 g.polylines.append([(x, u0, Htot - 2.2), (x, u0 + run, Htot - 2.2)])
         groups.append(g)
 
-    # wall horizontal longitudinals: 4 walls x 2 faces x rows
+    # wall horizontal longitudinals: 4 walls x 2 faces = 8 slots, z-stacked
     for r in by_rule.get("rule_junc_wall_horiz", []):
         g = BarGroup("WH-wall", r.mark, r.size, 8, r.qty)
-        per_wall = max(1, r.qty // 4)
-        rows = max(1, per_wall // 2)
         run = r.length_in
         u0 = t + 3.0
         walls = [("y", (2.5, t - 2.5)), ("y", (Dy - t + 2.5, Dy - 2.5)),
                  ("x", (2.5, t - 2.5)), ("x", (W - t + 2.5, W - 2.5))]
-        for axis, cs in walls:
-            for c in cs:
-                for z in _line(bs + 6, bs + HB - 6, rows):
-                    if axis == "y":
-                        g.polylines.append([(u0, c, z), (u0 + run, c, z)])
-                    else:
-                        g.polylines.append([(c, u0, z), (c, u0 + run, z)])
+        slots = [(axis, c) for axis, cs in walls for c in cs]      # 8
+        for (axis, c), cnt in zip(slots, _distribute(r.qty, 8)):
+            for z in _line(bs + 6, bs + HB - 6, cnt):
+                if axis == "y":
+                    g.polylines.append([(u0, c, z), (u0 + run, c, z)])
+                else:
+                    g.polylines.append([(c, u0, z), (c, u0 + run, z)])
         groups.append(g)
 
     # hoops at pipe openings + manhole; extra roof bars at the manhole
@@ -594,12 +610,35 @@ def _junction_geometry(bars, params_raw) -> Geometry3D:
                                (n_below, zc - rad - 3.0, -2.6)):
             for i in range(n_bars):
                 c = 2.5 if i % 2 == 0 else t - 2.5    # alternate EF faces
-                z = z0 + dz * (i // 2)                # stack rows away from pipe
+                # stack rows away from the pipe, clamped inside the concrete
+                # (a pipe larger than the box would otherwise push bars out)
+                z = min(max(z0 + dz * (i // 2), 3.0), Htot - 3.0)
                 if d1_bar:
                     g.polylines.append([(c, u0, z), (c, u0 + r.length_in, z)])
                 else:
                     g.polylines.append([(u0, c, z), (u0 + r.length_in, c, z)])
         groups.append(g)
+
+    # catch-all: any junction rule not explicitly placed above (e.g. a newly
+    # added bar family) -> straight bars along the bottom slab so counts stay
+    # exact and nothing escapes the concrete. Representative; gate + Dane verify.
+    _JUNC_HANDLED = {
+        "rule_junc_a_bars", "rule_junc_e_bars", "rule_junc_b_bars",
+        "rule_junc_slab_longs", "rule_junc_wall_horiz", "rule_junc_hoops",
+        "rule_junc_main_pipe_bars",
+    }
+    for k, rows in by_rule.items():
+        if k in _JUNC_HANDLED:
+            continue
+        for j, r in enumerate(rows):
+            g = BarGroup(f"X-{r.mark or k.replace('rule_junc_', '')}",
+                         r.mark, r.size, 8, r.qty)
+            run = min(r.length_in, W - 6)
+            x0 = (W - run) / 2.0
+            z = 3.0 + 0.8 * j
+            for y in _line(t + 3, Dy - t - 3, r.qty):
+                g.polylines.append([(x0, y, z), (x0 + run, y, z)])
+            groups.append(g)
 
     faces = box_faces(0, 0, 0, W, Dy, Htot)
     return Geometry3D(
@@ -861,7 +900,105 @@ def _double_box_geometry(bars, params_raw) -> Geometry3D:
 # ---------------------------------------------------------------------------
 # Template layout: WINGWALL A/B/C (D84/D85, stem = RW Type 1 B3-1)
 # ---------------------------------------------------------------------------
+def _wingwall_de_geometry(bars, params_raw) -> Geometry3D:
+    """Representative layout for Wingwall Types D & E (D85) — NOT the battered
+    B3-1 stem of A/B/C. Type D is a plain rectangular wall; Type E is a
+    step-cut sloped wall. Both are straight bars + hoops on a wall, so we place
+    every mark on a wall envelope by orientation (from its notes), sizing the
+    envelope to contain the longest bar. Representative, gate + Dane verify.
+    """
+    wtype = str(params_raw.get("wingwall_type", "D"))
+    H = float(params_raw["wall_height_ft"]) * 12.0
+    L = float(params_raw["wall_length_ft"]) * 12.0
+    Tw = 18.0                                        # nominal wall thickness
+    F = 18.0                                         # nominal footing depth
+    max_len = max((r.length_in for r in bars), default=H)
+    Htot = max(H + F, max_len + 6.0)
+    clr = 2.5
+    xf0, xf1 = clr, Tw - clr                         # two wall faces
+
+    groups: list[BarGroup] = []
+
+    def centered(length, lo, hi):
+        length = min(length, hi - lo)
+        s = (lo + hi - length) / 2.0
+        return max(lo, s), min(hi, s + length)
+
+    for i, r in enumerate(bars):
+        note = (r.notes or "").lower()
+        color = _PALETTE[i % len(_PALETTE)]
+        label = (r.mark or f"E{i}") if r.mark else \
+            ("hoop" if r.shape == "Rect" else
+             "vert" if "vert" in note else
+             "horz" if "horiz" in note or "horz" in note else f"bar{i}")
+        g = BarGroup(f"WW{wtype}-{label}", r.mark, r.size, color, r.qty)
+
+        if r.shape == "Rect":                        # vertical stirrup ring (x-z)
+            a = min(r.leg_a_in or 9.0, Htot - 6.0)   # tall dim
+            b = min(r.leg_b_in or Tw, Tw - 1.0)      # thickness dim
+            z0, z1 = centered(a, clr, Htot - clr)
+            for y in _line(6, L - 6, r.qty):
+                g.polylines.append(_rect_loop_x(clr, z0, clr + b, z1, y))
+            groups.append(g)
+            continue
+
+        if r.shape == "L":                           # base L: up-leg + foot
+            va = min(r.leg_a_in or 36.0, Htot - clr - 3.0)
+            fb = min(r.leg_b_in or 12.0, L / 2.0)
+            for y in _line(6, L - 6, r.qty):
+                g.polylines.append([(xf1, y, clr + va), (xf1, y, clr),
+                                    (xf1 - fb, y, clr)])
+            groups.append(g)
+            continue
+
+        vertical = "vert" in note or "slope" in note or "'l' bars" in note \
+            or "n' bars" in note or " l " in note
+        both = "both face" in note
+        top = "top of wall" in note or "top zone" in note
+        base = "base of wall" in note or "'k'" in note or "cutoff" in note
+
+        if vertical:                                 # run up z, arrayed along y
+            faces = (xf0, xf1) if both else (xf1,)
+            per = max(1, r.qty // len(faces))
+            z0, z1 = centered(r.length_in, clr + (0 if base else 3), Htot - clr)
+            leftover = r.qty
+            for fi, fx in enumerate(faces):
+                cnt = per if fi < len(faces) - 1 else leftover
+                leftover -= cnt
+                for y in _line(4, L - 4, cnt):
+                    g.polylines.append([(fx, y, z0), (fx, y, z1)])
+        else:                                        # horizontal: run along y
+            faces = (xf0, xf1) if both else (xf0,)
+            per = max(1, r.qty // len(faces))
+            y0, y1 = centered(r.length_in, 3, L - 3)
+            z = (Htot - clr - 1.5 if top else clr + 1.5 if base
+                 else None)
+            leftover = r.qty
+            for fi, fx in enumerate(faces):
+                cnt = per if fi < len(faces) - 1 else leftover
+                leftover -= cnt
+                zs = ([z] * cnt if z is not None
+                      else _line(F + 4, Htot - 4, cnt))
+                for zz in zs:
+                    g.polylines.append([(fx, y0, zz), (fx, y1, zz)])
+        groups.append(g)
+
+    faces = box_faces(0, 0, 0, Tw, L, F) + box_faces(0, 0, F, Tw, L, Htot)
+    return Geometry3D(
+        template="Wingwall",
+        title=f"WINGWALL TYPE {wtype} (D85)  H={H/12:g}'  L={L/12:g}'",
+        groups=groups, concrete_faces=faces,
+        concrete_edges=faces_to_edges(faces),
+        dims={"W": Tw, "L": L, "H": Htot},
+    )
+
+
 def _wingwall_geometry(bars, params_raw) -> Geometry3D:
+    # Types D & E are a different structure (plain / step-cut wall, not the
+    # battered B3-1 stem) — route them to their own representative layout.
+    if str(params_raw.get("wingwall_type", "A")).upper() in ("D", "E"):
+        return _wingwall_de_geometry(bars, params_raw)
+
     from vistadetail.engine.rules.wingwall_rules import _batter_ratio, _case_for
     from vistadetail.engine.wingwall_tables import lookup_case_row
 
@@ -1310,6 +1447,27 @@ def _l_headwall_geometry(bars, params_raw) -> Geometry3D:
             g.polylines.append([(xc, min(3.0 + la, L1 - 2), z), (xc, yc, z),
                                 (min(xc + lb, L2 - 2), yc, z)])
         groups.append(g)
+
+    # catch-all: pipe-case bars (hoops, opening, addl verts/horiz, diags) and any
+    # rule not placed above -> straight bars in the main footing slab so counts
+    # stay exact and nothing escapes. Representative; gate + Dane verify.
+    _LHW_HANDLED = {
+        "rule_lhw_tf_bars", "rule_lhw_d_bars", "rule_lhw_long_invert",
+        "rule_lhw_vw_bars", "rule_lhw_cb_bars", "rule_lhw_lw_bars",
+        "rule_lhw_tw_bars", "rule_lhw_ws_bars", "rule_lhw_st_bars",
+        "rule_lhw_corners",
+    }
+    for k, rows in by_rule.items():
+        if k in _LHW_HANDLED:
+            continue
+        for j, r in enumerate(rows):
+            g = BarGroup(f"X-{r.mark or k.split('_')[-1]}", r.mark, r.size, 8, r.qty)
+            run = min(r.length_in, W - 6)
+            x0 = (W - run) / 2.0
+            z = 3.0 + 0.8 * (j % 4)
+            for y in _line(3, L1 - 3, r.qty):
+                g.polylines.append([(x0, y, z), (x0 + run, y, z)])
+            groups.append(g)
 
     faces = box_faces(0, 0, 0, W, L1, F) + box_faces(C, 0, F, C + T, L1, Htot)
     if ret:

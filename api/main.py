@@ -526,11 +526,21 @@ def export_xlsx(req: GenerateRequest) -> Response:
 
 
 def _build_3d_geometry(req: GenerateRequest):
-    """Shared front half of the CAD exports: engine run + 3D placement."""
+    """Shared front half of the CAD exports: engine run + 3D placement.
+
+    Correctness gate: the 3D placement is per-template and can lag the engine
+    for some input combinations (an unhandled bar family, or bars pushed past
+    the concrete at extreme dimensions). Rather than hand back a file that opens
+    but is silently wrong (missing bars / bars outside the concrete), we run the
+    same invariant check the test suite uses and refuse cleanly when it fails.
+    The barlist and every other export are unaffected.
+    """
     template = _resolve_template(req.template)
     bars, params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
 
-    from web.rebar3d import Unsupported3DTemplate, build_geometry
+    from web.rebar3d import (
+        Unsupported3DTemplate, build_geometry, check_geometry,
+    )
 
     try:
         geo = build_geometry(template.name, bars, params_raw)
@@ -538,6 +548,33 @@ def _build_3d_geometry(req: GenerateRequest):
         raise HTTPException(
             status_code=400,
             detail=f"3D CAD export is not available for {template.name} yet.",
+        )
+    except Exception as exc:                       # placement bug on odd inputs
+        logging.getLogger("cnstruct").exception(
+            "3D geometry build failed for %s", template.name)
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "3D CAD export could not be generated for this configuration "
+                "yet. Your barlist and the CSV/PDF/XML/Excel exports are "
+                f"unaffected. ({type(exc).__name__})"
+            ),
+        )
+
+    problems = check_geometry(geo, bars)
+    if problems:
+        logging.getLogger("cnstruct").warning(
+            "3D geometry check failed for %s (%s): %s",
+            template.name, req.inputs, "; ".join(problems))
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "3D CAD export isn't ready for this specific configuration yet, "
+                "so we're not sending a model we can't fully verify. Your "
+                "barlist and the CSV/PDF/XML/Excel exports are unaffected — and "
+                "the default configuration for this structure does export. "
+                "Try the standard sizes, or let us know this combo is needed."
+            ),
         )
     return template, geo
 
