@@ -2528,11 +2528,12 @@ class TestG2ExpInletHoops:
 
 class TestG2ExpInletTopVerticals:
     """
-    G2 Expanded Inlet Top, X=Y=5'-8\" T=9 H=5'-11\" (71\"):
-      vert_height = H_in - h_adj_full + h_adj_top  ... from geometry rule
-      Confirmed vert_height = 30\" (2'-6\")
-      V1: shape=L, leg_a=vert_height=30\", leg_b=12\", total=42\" (3'-6\")
-      V2: shape=L, leg_a=vert_height=30\", leg_b=12\", total=42\" (3'-6\")
+    G2 Expanded Inlet Top verticals per Dane's 7-9-26 redraft
+    (job 1679817 "Ds 13 A ex-g2 top"):
+      V1 inside verts: L, 10\" foot + (H+6\") vertical,
+        qty = (CEIL(X_ext/5)+CEIL(Y_exp_ext/5)) x 2
+      V2 grate verts:  STRAIGHT (H+6\"), qty = CEIL(Y_ext/5)+1
+    At X=Y=Y_exp=5'-8\", H=4': V1 = 56 x L(0-10, 4-6); V2 = 15 x Str 4'-6\".
     """
 
     @pytest.fixture
@@ -2541,36 +2542,42 @@ class TestG2ExpInletTopVerticals:
                                 wall_height_ft=71/12, wall_thick_in=9,
                                 grate_type="Type 24", num_structures=1)
 
+    @pytest.fixture
+    def p_dane(self):
+        """Dane's worked example: X=Y=Yexp=5'-8\", T=10\", H=4'."""
+        return _g2exptop_params(x_dim_ft=68/12, y_dim_ft=68/12,
+                                y_expanded_ft=68/12,
+                                wall_height_ft=4.0, wall_thick_in=10,
+                                grate_type="Type 24", num_structures=1)
+
     def test_vert_height(self, p):
-        """vert_height = 30\" (2'-6\") for H=71\"."""
+        """vert_height = 30\" (2'-6\") for H=71\" (geometry value, still set)."""
         assert p.vert_height == pytest.approx(30.0)
 
-    def test_v1_shape_and_length(self, p, log):
-        """V1: L-shape, total = vert_height(30\") + 12\"(bend) = 42\"."""
-        bars = rule_g2exptop_verticals(p, log)
+    def test_v1_dane_redraft(self, p_dane, log):
+        """V1 inside verts: 56 x L with 10\" foot + 4'-6\" (H+6\") = 5'-4\"."""
+        bars = rule_g2exptop_verticals(p_dane, log)
         v1 = next(b for b in bars if b.mark == "V1")
         assert v1.shape == "L"
-        assert v1.length_in == pytest.approx(42.0)   # 3'-6"
+        assert v1.qty == 56
+        assert v1.leg_a_in == pytest.approx(10.0)
+        assert v1.leg_b_in == pytest.approx(54.0)
+        assert v1.length_in == pytest.approx(64.0)   # 5'-4" sum of legs
 
-    def test_v1_legs(self, p, log):
-        """V1: leg_a = vert_height = 30\", leg_b = 12\"."""
+    def test_v2_dane_redraft(self, p_dane, log):
+        """V2 grate verts: 15 x STRAIGHT 4'-6\" (H + 6\")."""
+        bars = rule_g2exptop_verticals(p_dane, log)
+        v2 = next(b for b in bars if b.mark == "V2")
+        assert v2.shape == "Str"
+        assert v2.qty == 15
+        assert v2.length_in == pytest.approx(54.0)   # 4'-6"
+
+    def test_v1_length_tracks_height(self, p, log):
+        """V1 vertical leg = H+6\" for any H (H=71\" -> 77\" + 10\" foot)."""
         bars = rule_g2exptop_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
-        assert v1.leg_a_in == pytest.approx(30.0)
-        assert v1.leg_b_in == pytest.approx(12.0)
-
-    def test_v2_shape_and_length(self, p, log):
-        """V2: L-shape (1'-0\" tail), total = vert_height(30\") + 12\" = 42\"."""
-        bars = rule_g2exptop_verticals(p, log)
-        v2 = next(b for b in bars if b.mark == "V2")
-        assert v2.shape == "L"
-        assert v2.length_in == pytest.approx(42.0)   # 3'-6"
-
-    def test_v2_l_tail(self, p, log):
-        """V2 leg_b = 12\" (L-tail, not straight)."""
-        bars = rule_g2exptop_verticals(p, log)
-        v2 = next(b for b in bars if b.mark == "V2")
-        assert v2.leg_b_in == pytest.approx(12.0)
+        assert v1.leg_b_in == pytest.approx(77.0)
+        assert v1.length_in == pytest.approx(87.0)
 
     def test_top_shares_hp2_formula(self, p, log):
         """HP2 T14 stock = 2*E+13.5 same formula regardless of top vs full unit."""
@@ -2583,6 +2590,102 @@ class TestG2ExpInletTopVerticals:
         """y_dim_ft input is read by geometry (not hardcoded)."""
         assert p.y_ext_in == pytest.approx(68.0)   # from user input, not hardcoded
         assert p.y_exp_ext_in == pytest.approx(96.0)  # 8'-0\" remains fixed per D73A
+
+
+class TestG2ExpTopDaneRedraftGold:
+    """
+    End-to-end gold: Dane's 7-9-26 redraft (job 1679817 "Ds 13 A ex-g2 top"),
+    X = Y = Y_exp = 5'-8\", T = 10\", H = 4'-0\", grate Type 24, 1 structure.
+    Gut = 2'-5\", notch E = 0'-11\". All 10 merged rows must match the redraft.
+    Fencepost constants (+1/+2, B pairs A) are calibrated to this one example;
+    open verification items live in docs/g2_exp_top_dane_review.md.
+    """
+
+    @pytest.fixture(scope="class")
+    def bars(self):
+        from vistadetail.engine.templates import TEMPLATE_REGISTRY
+        t = TEMPLATE_REGISTRY["G2 Expanded Inlet Top"]
+        raw = t.input_defaults()
+        raw.update({"x_dim_ft": 68/12, "y_dim_ft": 68/12, "y_expanded_ft": 68/12,
+                    "wall_height_ft": 4.0, "wall_thick_in": 10,
+                    "grate_type": "Type 24", "num_structures": 1})
+        from vistadetail.engine.reasoning_logger import ReasoningLogger
+        return generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+
+    def _one(self, bars, src, **match):
+        found = [b for b in bars if b.source_rule == src
+                 and all(getattr(b, k) == v for k, v in match.items())]
+        assert len(found) == 1, f"{src} {match}: {len(found)} rows"
+        return found[0]
+
+    def test_row_count(self, bars):
+        assert len(bars) == 10
+
+    def test_horiz_top(self, bars):
+        """Top 2 ft: 24 x #6 U, 5'-2\" span + 1'-0\" hooks EE = 7'-2\"."""
+        b = self._one(bars, "rule_g2_horizontals", size="#6")
+        assert b.qty == 24
+        assert b.length_in == pytest.approx(86.0)
+
+    def test_horiz_below(self, bars):
+        """Below 2 ft: 24 x #5 U (levels = CEIL((48-24)/5)+1 = 6, x2 walls x2 dirs)."""
+        b = self._one(bars, "rule_g2_horizontals", size="#5")
+        assert b.qty == 24
+        assert b.length_in == pytest.approx(86.0)
+
+    def test_inside_verts(self, bars):
+        """56 x #5 L, 0'-10\" foot + 4'-6\" (H+6) = 5'-4\"."""
+        b = self._one(bars, "rule_g2exptop_verticals", shape="L")
+        assert b.qty == 56
+        assert (b.leg_a_in, b.leg_b_in) == (pytest.approx(10.0), pytest.approx(54.0))
+        assert b.length_in == pytest.approx(64.0)
+
+    def test_grate_verts_straight_unmarked(self, bars):
+        """15 x #5 straight 4'-6\"; straight bars carry no mark."""
+        b = self._one(bars, "rule_g2exptop_verticals", shape="Str")
+        assert b.qty == 15
+        assert b.length_in == pytest.approx(54.0)
+        assert b.mark == ""
+
+    def test_a_bars(self, bars):
+        """A: 9 x #5 U, span X_ext-4.5 = 5'-3 1/2\" + 8\" tails = 6'-7 1/2\"."""
+        b = self._one(bars, "rule_g2exp_ab_bars", size="#5")
+        assert b.qty == 9
+        assert b.leg_b_in == pytest.approx(63.5)
+        assert b.length_in == pytest.approx(79.5)
+
+    def test_b_bars_pair_a(self, bars):
+        """B: 9 x #4, same geometry as A (qty pairs A)."""
+        a = self._one(bars, "rule_g2exp_ab_bars", size="#5")
+        b = self._one(bars, "rule_g2exp_ab_bars", size="#4")
+        assert b.qty == a.qty == 9
+        assert b.length_in == pytest.approx(a.length_in)
+
+    def test_right_angle_l1(self, bars):
+        """RA1: 15 x #5 L, deck = gut 2'-5\", vert = CEIL(gut x 1.5) = 3'-8\"."""
+        b = self._one(bars, "rule_g2exptop_right_angle", leg_a_in=29.0)
+        assert b.qty == 15
+        assert b.leg_b_in == pytest.approx(44.0)
+        assert b.length_in == pytest.approx(73.0)
+
+    def test_right_angle_l2(self, bars):
+        """RA2: 30 x #5 L, deck = E 0'-11\", vert = E+6 = 1'-5\"."""
+        b = self._one(bars, "rule_g2exptop_right_angle", leg_a_in=11.0)
+        assert b.qty == 30
+        assert b.leg_b_in == pytest.approx(17.0)
+        assert b.length_in == pytest.approx(28.0)
+
+    def test_reg_hoops(self, bars):
+        """HP1: 15 x #5 S6, stock 2 x gut + 11.5 = 5'-9 1/2\"."""
+        b = self._one(bars, "rule_g2exp_hoops", shape="S6")
+        assert b.qty == 15
+        assert b.length_in == pytest.approx(69.5)
+
+    def test_notched_hoops(self, bars):
+        """HP2: 30 x #5 T14, stock 3E+3 = 2'-11 1/2\" (E=11\", C=9\")."""
+        b = self._one(bars, "rule_g2exp_hoops", shape="T14")
+        assert b.qty == 30
+        assert b.length_in == pytest.approx(35.5)
 
 
 # ===========================================================================

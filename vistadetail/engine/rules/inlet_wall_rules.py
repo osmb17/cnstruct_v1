@@ -453,8 +453,16 @@ def rule_g2_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     hook_in = 12.0       # 1 ft hook each end
 
     qty_top = math.ceil(top_zone / top_spacing) * 2   # 6 × 2 walls = 12
-    # Below zone: two wall faces, 5" oc, 14" base offset
-    qty_below = math.ceil((p.wall_height_ft * 12.0 - 14.0) / below_spacing) * 2 * n
+    if getattr(p, "is_exp_top", False):
+        # Expanded top (Dane 7-9-26 redraft): below-2ft zone runs from 24" down
+        # to H with a bar at each end — levels = CEIL((H−24)/5)+1, ×2 walls.
+        # H=4' -> (CEIL(24/5)+1)=6 levels ×2 = 12 per direction (24 merged).
+        below_zone = max(0.0, p.wall_height_ft * 12.0 - top_zone)
+        levels = (math.ceil(below_zone / below_spacing) + 1) if below_zone > 0 else 0
+        qty_below = levels * 2 * n
+    else:
+        # Box templates: two wall faces, 5" oc, 14" base offset (Excel match)
+        qty_below = math.ceil((p.wall_height_ft * 12.0 - 14.0) / below_spacing) * 2 * n
 
     # Bar length = straight span + 2 hooks
     # NOTE: no bend deduction applied — formula matches Vista Excel spreadsheet
@@ -466,8 +474,13 @@ def rule_g2_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     h4_len = p.x_bar + 2 * hook_in
 
     log.step(f"H1/H2 top 2ft: 24/{top_spacing}×2 = {qty_top} pcs, #6, 12\" hook EE")
-    log.step(f"H3/H4 below: CEIL((H×12−14)/{below_spacing})×2×{n} = "
-             f"CEIL(({p.wall_height_ft * 12.0:.0f}−14)/{below_spacing})×2×{n} = {qty_below} pcs, #5, 12\" hook EE")
+    if getattr(p, "is_exp_top", False):
+        log.step(f"H3/H4 below: (CEIL((H×12−24)/{below_spacing})+1)×2×{n} = "
+                 f"(CEIL(({p.wall_height_ft * 12.0:.0f}−24)/{below_spacing})+1)×2×{n}"
+                 f" = {qty_below} pcs, #5, 12\" hook EE")
+    else:
+        log.step(f"H3/H4 below: CEIL((H×12−14)/{below_spacing})×2×{n} = "
+                 f"CEIL(({p.wall_height_ft * 12.0:.0f}−14)/{below_spacing})×2×{n} = {qty_below} pcs, #5, 12\" hook EE")
 
     # ── Mark deduplication: if X and Y lengths match, merge into one mark ─
     rows: list[BarRow] = []
@@ -823,8 +836,37 @@ def rule_g2exp_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """Expanded G2 A&B bars — U-bars with 8\" tails, regular + notched variants.
 
     Regular bars span X (over grate), notched bars span expanded Y.
+
+    EXPANDED TOP (Dane 7-9-26 redraft): one A row + one B row, no reg/notched
+    split — span = X_ext − 4½\" (2¼\" end cover each side), 8\" U-tails;
+    A qty = CEIL(gut/5)+CEIL(notch/5); B qty pairs A (redraft: 9 and 9).
     """
     bars: list[BarRow] = []
+
+    if getattr(p, "is_exp_top", False):
+        if p.gut_dim <= 0:
+            log.step("A/B bars: skipped (gut_dim <= 0)")
+            return bars
+        span = p.x_ext_in - 4.5
+        total = span + 2 * _AB_TAIL_IN
+        qty_a = math.ceil(p.gut_dim / 5.0) + (math.ceil(p.notch_dim / 5.0) if p.notch_dim > 0 else 0)
+        qty_b = qty_a       # redraft pairs B with A (9 & 9) — not the /6 count
+        log.step(f"A bars: CEIL({fmt_inches(p.gut_dim)}/5)+CEIL({fmt_inches(max(p.notch_dim,0))}/5) "
+                 f"= {qty_a}, span X_ext−4.5\"={fmt_inches(span)} + 8\" tails")
+        log.step(f"B bars: qty pairs A = {qty_b} @6oc")
+        flag = "A/B single-row model + B-pairs-A qty per Dane 7-9-26 redraft — verify next size"
+        return [
+            BarRow(mark="A1", size="#5", qty=qty_a, length_in=total,
+                   shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span, leg_c_in=_AB_TAIL_IN,
+                   notes=f"A Bars @5oc: X_ext(={fmt_inches(p.x_ext_in)}) - 4 1/2\" "
+                         f"= {fmt_inches(span)}, 8\" U-tails",
+                   source_rule="rule_g2exp_ab_bars", review_flag=flag),
+            BarRow(mark="B1", size="#4", qty=qty_b, length_in=total,
+                   shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span, leg_c_in=_AB_TAIL_IN,
+                   notes=f"B Bars @6oc: X_ext(={fmt_inches(p.x_ext_in)}) - 4 1/2\" "
+                         f"= {fmt_inches(span)}, 8\" U-tails",
+                   source_rule="rule_g2exp_ab_bars", review_flag=flag),
+        ]
 
     if p.gut_dim > 0:
         qty_a_reg = math.ceil(p.gut_dim / 5.0)
@@ -890,8 +932,12 @@ def rule_g2exp_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
     bars: list[BarRow] = []
     n = p.n_struct
 
+    # Expanded top (Dane 7-9-26 redraft): fencepost +1 on both hoop counts
+    # (15 reg / 30 notched at 5'-8\" square vs 14 / 28 from the box formulas).
+    exp_top = getattr(p, "is_exp_top", False)
+
     if p.gut_dim > 0:
-        qty_reg = math.ceil(p.y_exp_ext_in / 5.0 * n)
+        qty_reg = math.ceil(p.y_exp_ext_in / 5.0 * n) + (n if exp_top else 0)
         hp1_total = _s6_total(p.gut_dim)
         log.step(f"HP1 reg: CEIL({fmt_inches(p.y_exp_ext_in)}/5*{n}) = {qty_reg}, "
                  f"gut={fmt_inches(p.gut_dim)}, S6 stock=2×gut+11.5\"={fmt_inches(hp1_total)}")
@@ -910,7 +956,10 @@ def rule_g2exp_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
     if p.notch_dim > 0:
         e   = p.notch_dim                              # E = notch depth (variable)
         c   = getattr(p, "notch_c_dim", e - 2.0)      # C = E − 2" (top notch span)
-        qty_notch = math.ceil(p.x_ext_in / 5.0 * 2 * n)
+        if exp_top:
+            qty_notch = (math.ceil(p.x_ext_in / 5.0) + 1) * 2 * n
+        else:
+            qty_notch = math.ceil(p.x_ext_in / 5.0 * 2 * n)
         hp2_total = _t14_total(e)
         # T14 fixed legs: B=4", D=8", F=6", G=5"
         # Display mapping (A,B,C,D,G columns): A=B=4, B=C=E-2, C=D=8, D=E, G=5
@@ -1160,6 +1209,10 @@ def rule_g2exptop_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     setattr(p, "t_in",             t)
     setattr(p, "vert_height",      vert_height)
     setattr(p, "ra_vert_leg",      ra_vert_leg)
+    # Marks the EXPANDED TOP context for the shared rules (horizontals, A/B,
+    # hoops): Dane's 7-9-26 redraft (job 1679817 "Ds 13 A ex-g2 top") revised
+    # these for the top; the box templates keep their Excel-matched formulas.
+    setattr(p, "is_exp_top",       True)
 
     if gut_dim <= 0:
         log.warn(f"Gut dimension = {fmt_inches(gut_dim)} <= 0")
@@ -1174,34 +1227,85 @@ def rule_g2exptop_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return []
 
 
-def rule_g2exptop_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G2 Expanded Inlet Top verticals.
+def rule_g2exptop_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """G2 Expanded Inlet Top outside right angles — TWO directions per Dane's
+    7-9-26 redraft (the old single family under-counted and under-sized):
 
-    Same T-based qty as rule_g2exp_verticals, but bar length uses
-    vert_height (30\") instead of h_adj (full wall height).
-    V1 gets a 12\" top bend; V2 gets a 12\" L-tail.
+    RA1 (L1, grate direction): deck = gut, vert = gut × 1.5 (rounded up to the
+      inch, same rule Dane confirmed for the plain top). Redraft: 2-5 + 3-8.
+      qty = CEIL((Y_exp_ext + 7)/6) + 2   (redraft: 15)
+    RA2 (L2, notch direction):  deck = notch E, vert = E + 6\". Redraft:
+      0-11 + 1-5.  qty = (CEIL((X_ext + 7)/6) + 2) × 2 walls  (redraft: 30)
     """
-    t      = p.t_in
-    v1_ext = 12.0
+    if p.gut_dim <= 0:
+        log.step("Right angle bars: skipped (gut_dim <= 0)")
+        return []
+    n = p.n_struct
+    flag = "RA fenceposts (+2) calibrated to Dane 7-9-26 redraft — verify next size"
 
-    qty_v1 = math.ceil((p.x_bar * 2 + p.y_bar + 6 * t) / 5.0)
-    qty_v2 = math.ceil((p.y_bar + 2 * t) / 5.0)
+    ra1_deck = p.gut_dim
+    ra1_vert = float(math.ceil(p.gut_dim * 1.5))
+    qty_ra1  = (math.ceil((p.y_exp_ext_in + 7.0) / 6.0) + 2) * n
 
-    v1_len = p.vert_height + v1_ext
-    v2_len = p.vert_height + 12.0
+    log.step(f"RA1 (L1): deck=gut={fmt_inches(ra1_deck)}, vert=gutx1.5={fmt_inches(ra1_vert)}, "
+             f"qty=CEIL(({fmt_inches(p.y_exp_ext_in)}+7)/6)+2={qty_ra1}")
+    bars = [BarRow(
+        mark="RA1", size="#5", qty=qty_ra1, length_in=ra1_deck + ra1_vert,
+        shape="L", leg_a_in=ra1_deck, leg_b_in=ra1_vert,
+        notes=f"Outside right angle L1 @6oc: gut(={fmt_inches(ra1_deck)}) "
+              f"+ gutx1.5(={fmt_inches(ra1_vert)})",
+        source_rule="rule_g2exptop_right_angle", review_flag=flag,
+    )]
 
-    log.step(f"V1: CEIL(({fmt_inches(p.x_bar)}*2 + {fmt_inches(p.y_bar)} + 6*{t:.0f})/5) = {qty_v1}, "
-             f"len={fmt_inches(v1_len)} (vert_height + 12\" top bend)")
-    log.step(f"V2: CEIL(({fmt_inches(p.y_bar)} + 2*{t:.0f})/5) = {qty_v2}, "
-             f"len={fmt_inches(v2_len)} (vert_height + 12\" L-tail)")
+    if p.notch_dim > 0:
+        e = p.notch_dim
+        ra2_deck, ra2_vert = e, e + 6.0
+        qty_ra2 = (math.ceil((p.x_ext_in + 7.0) / 6.0) + 2) * 2 * n
+        log.step(f"RA2 (L2): deck=E={fmt_inches(ra2_deck)}, vert=E+6\"={fmt_inches(ra2_vert)}, "
+                 f"qty=(CEIL(({fmt_inches(p.x_ext_in)}+7)/6)+2)x2={qty_ra2}")
+        bars.append(BarRow(
+            mark="RA2", size="#5", qty=qty_ra2, length_in=ra2_deck + ra2_vert,
+            shape="L", leg_a_in=ra2_deck, leg_b_in=ra2_vert,
+            notes=f"Outside right angle L2 @6oc: E(={fmt_inches(e)}) "
+                  f"+ E+6\"(={fmt_inches(ra2_vert)})",
+            source_rule="rule_g2exptop_right_angle", review_flag=flag,
+        ))
+    return bars
 
+
+def rule_g2exptop_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """G2 Expanded Inlet Top verticals — per Dane's 7-9-26 redraft
+    (job 1679817 "Ds 13 A ex-g2 top", X=Y=5'-8\", T=10\", H=4').
+
+    V1 inside verts: L-bar, 10\" foot + (H+6\") vertical, one per 5\" along
+      every wall exterior: qty = (CEIL(X_ext/5) + CEIL(Y_exp_ext/5)) × 2.
+      (Redraft: 56 = 4 walls × 14 for 5'-8\" square.)
+    V2 grate verts: STRAIGHT (H+6\"), qty = CEIL(Y_ext/5) + 1.
+      (Redraft: 15 straight 4'-6\" at H=4'.)
+    """
+    n     = p.n_struct
+    h_in  = p.wall_height_ft * 12.0
+    v_len = h_in + 6.0                       # redraft: 4-6 at H=4'
+
+    qty_v1 = (math.ceil(p.x_ext_in / 5.0) + math.ceil(p.y_exp_ext_in / 5.0)) * 2 * n
+    qty_v2 = (math.ceil(p.y_ext_in / 5.0) + 1) * n
+
+    foot = 10.0                              # redraft: 0-10 foot on inside verts
+    v1_len = v_len + foot                    # sum-of-legs (shop applies deductions)
+
+    log.step(f"V1 inside: (CEIL({fmt_inches(p.x_ext_in)}/5) + CEIL({fmt_inches(p.y_exp_ext_in)}/5))×2×{n} "
+             f"= {qty_v1}, L {fmt_inches(foot)} + H+6\"={fmt_inches(v_len)}")
+    log.step(f"V2 grate: (CEIL({fmt_inches(p.y_ext_in)}/5)+1)×{n} = {qty_v2}, "
+             f"straight H+6\"={fmt_inches(v_len)}")
+
+    flag = "vert qty fenceposts calibrated to Dane 7-9-26 redraft — verify next size"
     return [
         BarRow(mark="V1", size="#5", qty=qty_v1, length_in=v1_len,
-               shape="L", leg_a_in=p.vert_height, leg_b_in=v1_ext,
-               notes="Verticals @5oc, 1ft top bend for hoops",
-               source_rule="rule_g2exptop_verticals"),
-        BarRow(mark="V2", size="#5", qty=qty_v2, length_in=v2_len,
-               shape="L", leg_a_in=p.vert_height, leg_b_in=12.0,
-               notes="Verticals Grate Side @5oc, 1ft L-tail",
-               source_rule="rule_g2exptop_verticals"),
+               shape="L", leg_a_in=foot, leg_b_in=v_len,
+               notes=f"Inside verts @5oc: {fmt_inches(foot)} foot + H(={fmt_inches(h_in)})+6\"",
+               source_rule="rule_g2exptop_verticals", review_flag=flag),
+        BarRow(mark="V2", size="#5", qty=qty_v2, length_in=v_len,
+               shape="Str",
+               notes=f"Grate verts @5oc: H(={fmt_inches(h_in)}) + 6\" = {fmt_inches(v_len)}",
+               source_rule="rule_g2exptop_verticals", review_flag=flag),
     ]

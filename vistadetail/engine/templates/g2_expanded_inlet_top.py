@@ -8,7 +8,7 @@ Bar marks produced:
   H1/H2/H3/H4  — horizontal wall bars (shared rule_g2_horizontals)
   V1/V2         — vertical bars (rule_g2exptop_verticals)
   A1/B1/A2/B2   — A&B bars (shared rule_g2exp_ab_bars)
-  RA1           — right-angle bars (shared rule_g2top_right_angle)
+  RA1/RA2       — right-angle bars, both directions (rule_g2exptop_right_angle)
   HP1/HP2       — hoops (shared rule_g2exp_hoops)
 """
 
@@ -83,7 +83,7 @@ class G2ExpandedInletTopTemplate(BaseTemplate):
             "rule_g2_horizontals",
             "rule_g2exptop_verticals",
             "rule_g2exp_ab_bars",
-            "rule_g2top_right_angle",
+            "rule_g2exptop_right_angle",
             "rule_g2exp_hoops",
         ]
 

@@ -31,6 +31,7 @@ from vistadetail.engine.rules.inlet_wall_rules import (
     rule_g2top_right_angle,
     # Vista Excel-matched G2 Expanded Inlet Top rules
     rule_g2exptop_geometry,
+    rule_g2exptop_right_angle,
     rule_g2exptop_verticals,
 )
 from vistadetail.engine.rules.footing_rules import (
@@ -277,6 +278,7 @@ RULE_REGISTRY: dict = {
     "rule_g2top_right_angle":        rule_g2top_right_angle,
     # G2 Expanded Inlet Top — Vista Excel-matched
     "rule_g2exptop_geometry":        rule_g2exptop_geometry,
+    "rule_g2exptop_right_angle":     rule_g2exptop_right_angle,
     "rule_g2exptop_verticals":       rule_g2exptop_verticals,
     # Spread Footing
     "rule_bottom_transverse":        rule_bottom_transverse,
