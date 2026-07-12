@@ -15,6 +15,9 @@ import HistoryPanel from './components/HistoryPanel'
 import AssistantChat from './components/AssistantChat'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
+import ModeSwitch from './components/ModeSwitch'
+import type { AppMode } from './components/ModeSwitch'
+import CnstructPro from './components/CnstructPro'
 import { IS_LAYOUT_PREVIEW, IS_TAURI } from './lib/runtime'
 import './App.css'
 
@@ -22,6 +25,14 @@ type Job = { detailer: string; project: string; jobNo: string }
 type PendingRestore = { template: string; inputs: FormState; job: Job }
 
 export default function App() {
+  const [mode, setMode] = useState<AppMode>(
+    () => (localStorage.getItem('cnstruct.mode') as AppMode | null) ?? 'classic',
+  )
+  function changeMode(m: AppMode) {
+    setMode(m)
+    localStorage.setItem('cnstruct.mode', m)
+  }
+
   const [templates, setTemplates] = useState<string[]>([])
   const [selected, setSelected] = useState<string>('')
   const [schema, setSchema] = useState<TemplateSchema | null>(null)
@@ -256,14 +267,20 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <span className="logo">CNSTRUCT</span>
-        <span className="title">Rebar Detail Generator</span>
-        <button className="btn-history" onClick={openHistory}>Saved Jobs</button>
+        <span className="title">{mode === 'pro' ? 'PRO — Upload & Extract' : 'Rebar Detail Generator'}</span>
+        <ModeSwitch mode={mode} onChange={changeMode} />
+        {mode === 'classic' && (
+          <button className="btn-history" onClick={openHistory}>Saved Jobs</button>
+        )}
         <span className="badge">Vista Steel</span>
         {/* UserButton needs ClerkProvider; the desktop build and the dev
             layout preview render <App/> without one. */}
         {!IS_TAURI && !IS_LAYOUT_PREVIEW && <UserButton afterSignOutUrl="/" />}
       </header>
 
+      {mode === 'pro' && <CnstructPro />}
+
+      {mode === 'classic' && (
       <div className="layout">
         {/* ── Left: inputs ─────────────────────────────────────── */}
         <aside className="panel inputs">
@@ -456,8 +473,9 @@ export default function App() {
           )}
         </main>
       </div>
+      )}
 
-      {showHistory && (
+      {mode === 'classic' && showHistory && (
         <HistoryPanel
           entries={historyEntries}
           onOpen={onOpenRun}
@@ -466,11 +484,11 @@ export default function App() {
         />
       )}
 
-      {showTable && stdTable && (
+      {mode === 'classic' && showTable && stdTable && (
         <StandardTablePicker table={stdTable} onPick={onPickStandard} onClose={() => setShowTable(false)} />
       )}
 
-      <AssistantChat template={selected} inputs={values} mascot={mascot} />
+      {mode === 'classic' && <AssistantChat template={selected} inputs={values} mascot={mascot} />}
     </div>
   )
 }
