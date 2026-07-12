@@ -4144,21 +4144,24 @@ class TestWingwallGeneration:
         assert cbar.length_in == 8 * 12 + F + 7
 
     def test_wv2_type13_dane_geometry(self, log):
-        """Dane 2026-06-28: C = 1'-3" hook foot (R=9"), K = batter offset
-        scaling with the wall (batter x sloped-leg run, NOT fixed 1'-0").
-        Case 2 H=8: batter 0.5:12, sloped leg B = 96 + F - 3."""
+        """Type 13 c-bar legs per the B3-1A plan (Leslie/DesignCAD 2026-07-07,
+        correcting Dane's 6-28 note): C = 1'-3" hook foot (R=9"), sloped leg
+        B = rise + F - 4.5" (was -3"), and K = batter x STEM RISE only (the
+        footing embed is plumb, so it is excluded — previously K used the full
+        sloped leg and ran ~1" high).
+        Case 2 H=8 (no h2): rise = 96", batter 0.5:12."""
         from vistadetail.engine.wingwall_tables import lookup_case_row
         p = _wwp(wingwall_type="A", load_case="2",
                  wall_height_ft="8", wall_length_ft="14")
         bars = rule_ww_abc_verticals(p, log)
         wv2 = next(b for b in bars if b.mark == "WV2")
         F = lookup_case_row(2, 8.0)["F"]
-        leg_b = 8 * 12 + F - 3.0
+        rise = 8 * 12                        # H=8, Case 2 has no h2 -> full-H rise
         assert wv2.leg_c_in == pytest.approx(15.0)
         assert wv2.leg_r_in == pytest.approx(9.0)
-        assert wv2.leg_b_in == pytest.approx(leg_b)
-        assert wv2.leg_k_in == pytest.approx(round(0.5 / 12.0 * leg_b))
-        assert wv2.review_flag   # K pending Dane's exact confirmation
+        assert wv2.leg_b_in == pytest.approx(rise + F - 4.5)
+        assert wv2.leg_k_in == pytest.approx(round(0.5 / 12.0 * rise))
+        assert wv2.review_flag   # 8'/10', H>=12' cutoff, Cases 2/3 still pending
 
     def test_wv2s_short_c_where_h1_listed(self, log):
         """Case 2 H=12 lists h1=10'-0" -> WV2S short-c (Type 13) doubles the
@@ -4198,6 +4201,24 @@ class TestWingwallGeneration:
         assert wv2b.shape == "Str"
         assert wv2b.length_in == pytest.approx(lap)   # body clamps to 0, lap remains
         assert "45db lap" in wv2b.notes
+
+    @pytest.mark.parametrize("H,B_in,K_in", [
+        (4.0, 59.5, 2.0),    # plan: B=4'-11½"  K=2"    (drawing, Leslie 7-7-26)
+        (6.0, 83.5, 3.0),    # plan: B=6'-11½"  K=3"
+    ])
+    def test_wv2_cbar_b3_1a_plan_gold(self, log, H, B_in, K_in):
+        """B3-1A Case 1 c-bar B and K, verified cell-by-cell against Leslie's
+        DesignCAD drawings (2026-07-07). C stays 1'-3" (matches at all heights).
+        H=4' and H=6' reproduce the plan exactly; H=12' is intentionally omitted
+        here because the plan splices the c-bar there (B=12'-3¾", ~11" shorter
+        than our full-height value) and that cutoff is not yet modeled."""
+        p = _wwp(wingwall_type="A", load_case="1",
+                 wall_height_ft=str(H), wall_length_ft="14")
+        wv2 = next(b for b in rule_ww_abc_verticals(p, log)
+                   if b.mark == "WV2")
+        assert wv2.leg_b_in == pytest.approx(B_in)
+        assert wv2.leg_k_in == pytest.approx(K_in)
+        assert wv2.leg_c_in == pytest.approx(15.0)   # C = 1'-3" fixed
 
     def test_t9_support_pins_case2(self, log):
         """Dane 2026-06-28: Cases 2/3 footing support bars are Type T9 pins —

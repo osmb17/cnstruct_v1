@@ -38,6 +38,10 @@ from vistadetail.engine.wingwall_tables import (
 
 # ── Cover / lap constants ──────────────────────────────────────────────────
 _COVER = 3.0                # footing clear cover (in) used in the dim formulas
+# c-bar (Type 13) sloped-leg deduction: B = rise + F - _C_BAR_B_DED. Set from
+# the B3-1A plan (Leslie Wargo / DesignCAD, 2026-07-07) — B = 4'-11½"@H=4',
+# 6'-11½"@H=6' with F=1'-4" — superseding Dane's 6-28 note of a flat -3".
+_C_BAR_B_DED = 4.5
 _HOOK = 18.0                # standard hook/development leg (1'-6") in dim formulas
 _BOX_LAP = 24.0             # "extend longitudinal bars 2'-0" into box" (D85; used by D/E)
 _CUTOFF_LEG = 36.0          # "k" bars to cutoff wall, 3'-0" leg (D85; used by D/E)
@@ -226,10 +230,18 @@ def rule_ww_abc_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
           WV2B  b splice bar (size b), STRAIGHT, laps c at h2, runs to h3/top
           WV2A  a splice bar (size a), STRAIGHT, laps at h3, runs to top
 
-    Type 13 geometry (Dane Rios 2026-06-28):
+    Type 13 geometry (B3-1A plan via Leslie Wargo / DesignCAD 2026-07-07,
+    correcting Dane's 2026-06-28 note):
       C = 1'-3" hook foot into the footing (FIXED, for R=9")
-      K = batter offset at top of bar = batter x sloped-leg run (NOT fixed)
-      B = long sloped leg = rise + (F - cover)
+      K = batter offset at top of bar = batter x STEM RISE (not the full sloped
+          leg — the footing embed is straight, so it adds no batter). Plan: 2"@
+          H=4', 3"@6', 6¼"@12'.
+      B = long sloped leg = rise + (F - 4.5").  Plan: 4'-11½"@4', 6'-11½"@6'.
+          NOTE: at H>=12' the plan shortens/splices the c-bar (B=12'-3¾"@12',
+          ~11" below our full-height value); that cutoff is NOT yet modeled and
+          only Case 1 at 4'/6'/12' is plan-verified — see
+          docs/retaining_wall_dane_review.md for the open heights (8',10') and
+          Case 2/3.
       O = rise + F + 7  (gold-confirmed developed length — DO NOT regress)
     Splice laps: 35db/45db per case height threshold (2025 sheets).
     """
@@ -246,14 +258,18 @@ def rule_ww_abc_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     qty_front = _along_count(lol_in, 12.0, p.wall_length_ft)
     qty_back = _along_count(lol_in, S, p.wall_length_ft)
 
-    k_flag = "K per batter x height — Dane to confirm exact"
+    # Case 1 (B3-1A) is plan-verified at H=4'/6'/12'; the 8'/10' rows and the
+    # H>=12' c-bar cutoff, plus Cases 2/3, still await Dane's plan numbers.
+    k_flag = "B/K plan-verified Case 1 @4'/6'/12'; 8'/10', H>=12' cutoff, Cases 2/3 pending"
     splice_flag = "splice tier length / lap position pending Dane's detailer"
 
     def _type13(mark: str, rise: float, label: str) -> BarRow:
         # rise = the bar's vertical extent above top of footing (h2/h1/full H)
         O = rise + F + 7.0                    # gold: O = rise + F + 7
-        leg_b = rise + (F - _COVER)           # long sloped leg incl footing embed
-        leg_k = float(round(slope * leg_b))   # batter offset at top of bar
+        leg_b = rise + (F - _C_BAR_B_DED)     # long sloped leg incl footing embed
+        # K = batter over the STEM rise only; the footing embed is plumb, so it
+        # must NOT be included (using the full sloped leg over-counted K by ~1").
+        leg_k = float(round(slope * rise))    # batter offset at top of bar
         return BarRow(mark=mark, size=c, qty=qty_back, length_in=O,
                       shape="L13", bend_type="13",
                       leg_o_in=O, leg_b_in=leg_b, leg_c_in=15.0,

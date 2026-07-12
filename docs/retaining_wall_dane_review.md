@@ -16,12 +16,35 @@ Files:
 
 ---
 
+## RESOLVED / UPDATED by Leslie's B3-1A drawings (2026-07-07, via DesignCAD)
+
+Leslie Wargo sent dimensioned Type 13 c-bar details for B3-1A (Case 1) at
+H = 4', 6', 12' (8'/10' iso-only, no dims). Applied 2026-07-11
+(`wingwall_rules.py`), verified in `test_wv2_cbar_b3_1a_plan_gold`:
+
+- **Type 13 K** (was open item 1) — RESOLVED: K is measured over the STEM RISE
+  only, NOT the full sloped leg (the footing embed is plumb). Plan K = 2"@4',
+  3"@6', 6¼"@12'; our old "batter x full leg" ran ~1" high. Now `round(batter x
+  rise)`: 2"/3"/6" (12' within ¼").
+- **Type 13 B** (Dane's actual question to Leslie) — sloped leg B = rise +
+  (F − 4.5"), was −3". Now exact at H=4' (4'-11½") and H=6' (6'-11½").
+- **C** stays 1'-3" (matches the plan at every height — unchanged).
+
+### STILL OPEN on the c-bar (get from Dane, ~tomorrow)
+
+- **B at H=8' and H=10'** — iso-only in Leslie's set. We project 8'-11½" /
+  10'-11½" from the corrected formula; confirm against the plan.
+- **H>=12' cutoff** — the plan's 12' c-bar is B=12'-3¾", ~11" SHORTER than our
+  full-height value (13'-1½"). The plan clearly shortens/splices the c-bar at
+  that height; our B3-1A table has no h1/h2 until higher, so we run it full
+  height. Need: at what H does the c-bar first stop below top-of-wall, and the
+  splice-bar dims above it.
+- **Cases 2/3 (B3-1B/C)** — the B/K formula fix is shared across cases but only
+  Case 1 is plan-verified. Get the same c-bar dims for B3-1B/C.
+
 ## QUESTIONS FOR DANE (send list)
 
-1. **Type 13 K dimension** — is K measured over the full sloped leg (incl. the
-   footing embed) or only the run above top of footing? We used the full leg:
-   K = batter x leg, which gives your 5" at H=8'. (Above-footing-only would
-   give 4".)
+1. ~~**Type 13 K dimension**~~ — RESOLVED above (stem-rise, not full leg).
 2. **T9 support pins** — confirm #5 at ALL heights (we previously assumed #4
    up to 24'), rows at 12" across the footing starting adjacent to the stem,
    spaced 2 x "S" along the wall, B = F - 6", A = G = 5".
