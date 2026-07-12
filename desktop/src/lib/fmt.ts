@@ -1,36 +1,40 @@
 // Feet-inches parsing/formatting for derived display fields.
 // Mirrors vistadetail/engine/units.parse_ft_in and schema.fmt_inches.
 
-// Parse a feet-inches string to decimal FEET (matches the engine's *_ft fields).
-// Accepts: "5.5", "5'-6\"", "5'-11 3/8", "6\"", "3/8", "" (-> null).
+// Parse a feet-inches string to decimal FEET. Faithfully mirrors the engine's
+// vistadetail/engine/units.parse_ft_in so a derived field never disagrees with
+// the barlist the backend generates from the same raw string. The key rule: a
+// bare dash is a feet/inches separator, so "5-8" is 5'-8" (5.667 ft) — NOT 13
+// inches. Getting this wrong made the derived interior fields read 0'-0" when a
+// detailer typed the "5-8" shorthand.
+// Accepts: "5.5", "5'-6\"", "5'6", "5-8", "5'-11 3/8", "5-11 3/8", "5'", "5".
 export function parseFtInFeet(s: string | number | null | undefined): number | null {
   if (s == null) return null
-  const str = String(s).trim()
+  if (typeof s === 'number') return Number.isNaN(s) ? null : s
+  // Trim, then strip trailing inch/foot marks (engine does rstrip('"\'')).
+  const str = String(s).trim().replace(/['"′″]+$/, '').trim()
   if (str === '') return null
 
-  // Plain decimal number => already feet.
+  // Plain number => already decimal feet (engine passes these straight through).
   if (/^-?\d*\.?\d+$/.test(str)) return parseFloat(str)
 
-  let feet = 0
-  let inches = 0
-  const ftMatch = str.match(/(-?\d+(?:\.\d+)?)\s*'/)
-  if (ftMatch) feet = parseFloat(ftMatch[1])
+  // Separator between feet and inches, matching the engine's _SEP: a foot-tick
+  // (straight or unicode prime) optionally followed by a dash, OR a bare dash.
+  const SEP = "(?:['′]\\s*-?\\s*|-\\s*)"
 
-  // Remove the feet portion, then parse the remaining inches (+ fraction).
-  let rest = str.replace(/-?\d+(?:\.\d+)?\s*'/, '')
-  rest = rest.replace(/"/g, '').replace(/-/g, ' ').trim()
-  if (rest) {
-    for (const part of rest.split(/\s+/)) {
-      if (part.includes('/')) {
-        const [n, d] = part.split('/').map(Number)
-        if (d) inches += n / d
-      } else if (part) {
-        const v = parseFloat(part)
-        if (!Number.isNaN(v)) inches += v
-      }
-    }
-  }
-  return feet + inches / 12
+  // Feet-inches with a fractional inch:  5'-11 3/8   5-11 3/8
+  let m = str.match(new RegExp(`^(\\d+)\\s*${SEP}(\\d+)\\s+(\\d+)/(\\d+)`))
+  if (m) return parseInt(m[1], 10) + (parseInt(m[2], 10) + Number(m[3]) / Number(m[4])) / 12
+
+  // Feet-inches, whole or decimal inches:  5'-6   5'6   5-8
+  m = str.match(new RegExp(`^(\\d+)\\s*${SEP}(\\d+(?:\\.\\d+)?)\\s*$`))
+  if (m) return parseInt(m[1], 10) + parseFloat(m[2]) / 12
+
+  // Just feet, optional tick:  5'   5.5'
+  m = str.match(/^(\d+(?:\.\d+)?)\s*['′]?\s*$/)
+  if (m) return parseFloat(m[1])
+
+  return null
 }
 
 // Format a standard-table axis value for display AND for filling an input.
