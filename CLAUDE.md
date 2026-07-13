@@ -5,7 +5,7 @@
 
 ## What This Is
 
-**CNSTRUCT** generates Caltrans-standard rebar barlists for cast-in-place concrete structures (headwalls, box culverts, inlets, junction structures, wingwalls, retaining walls, slabs, and more; 30 templates registered).
+**CNSTRUCT** generates Caltrans-standard rebar barlists for cast-in-place concrete structures (headwalls, box culverts, inlets, junction structures, wingwalls, retaining walls, slabs, and more; 24 templates registered).
 
 - **Live app**: React frontend (`desktop/src`) at app.cnstruct.io (Vercel) + FastAPI backend (`api/main.py`) at Fly.io, auto-deployed from `main` via `.github/workflows/fly-deploy.yml`. Clerk auth, Neon DB, Stripe billing.
 - **Marketing site**: `website/` (Next.js, cnstruct.io, Vercel). Has its own AGENTS.md; read it before touching website code.
@@ -154,11 +154,11 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 | L Headwall | D89A / D89B | Tracks SM3273 gold; open items in docs/l_headwall_dane_review.md |
 | Junction Structure | D91A / D91B | Confirmed vs 3 gold barlists; custom mode for engineered structures |
 | Box Culvert / Double | D80 / D81 | Confirmed |
-| Wingwall (Types A–E) | D84 / D85 (2025) | Audited across 453 configs; notes in docs/wingwall_review.md |
-| Caltrans Retaining Wall | B3-1A/B/C (2025) | Tables cell-verified vs plan PDFs; Dane questions in docs/retaining_wall_dane_review.md |
+| Box Culvert Wingwall (Types A–E) | D84 / D85 (2025) | Audited across 453 configs; notes in docs/wingwall_review.md. A/B/C stem = Retaining Wall Type 1 by load case (D84 Note 1) |
+| Retaining Wall Type 1 | B3-1A/B/C (2025) | Standalone cantilever wall; tables cell-verified vs plan PDFs; Dane questions in docs/retaining_wall_dane_review.md |
 | G2 Expanded Inlet | D73A | T14 notched hoop formula confirmed by Dane |
 | G-type Inlets (G1–G6) | D74 / D75 | Current |
-| Slabs, pads, footing, collar, encasement, header, seatwall, sound wall, cage | — | Field-practice ASSUMPTION constants, pending Dane |
+| Slabs (flat, dual, on-grade), collar, encasement, fuel foundation, cage | — | Field-practice ASSUMPTION constants, pending Dane |
 
 ---
 

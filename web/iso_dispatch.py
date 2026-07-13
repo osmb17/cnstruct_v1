@@ -146,8 +146,8 @@ _DISPATCH = {
     "G2 Inlet Top":        _g2_inlet,
     "G2 Expanded Inlet":   _g2_inlet,
     "G2 Expanded Inlet Top": _g2_inlet,
-    "Wingwall":            _wingwall,
-    "Caltrans Retaining Wall": _ret_wall,
+    "Box Culvert Wingwall": _wingwall,
+    "Retaining Wall Type 1": _ret_wall,
 }
 
 

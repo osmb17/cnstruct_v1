@@ -34,12 +34,6 @@ from vistadetail.engine.rules.inlet_wall_rules import (
     rule_g2exptop_right_angle,
     rule_g2exptop_verticals,
 )
-from vistadetail.engine.rules.footing_rules import (
-    rule_bottom_transverse,
-    rule_bottom_longitudinal,
-    rule_dowels,
-    rule_validate_footing_cover,
-)
 from vistadetail.engine.rules.headwall_rules import (
     rule_hw_d_bars,
     rule_hw_trans_footing,
@@ -83,15 +77,6 @@ from vistadetail.engine.rules.box_culvert_rules import (
     rule_bc_well_spreaders,
     rule_bc_validate,
 )
-from vistadetail.engine.rules.retaining_wall_rules import (
-    rule_stem_horiz,
-    rule_stem_vert,
-    rule_toe_bars,
-    rule_heel_bars,
-    rule_stem_dowels,
-    rule_shear_key,
-    rule_validate_retaining_wall,
-)
 from vistadetail.engine.rules.flat_slab_rules import (
     rule_slab_long_bars,
     rule_slab_short_bars,
@@ -133,28 +118,6 @@ from vistadetail.engine.rules.dual_slab_rules import (
     rule_dual_slab_B_short,
     rule_validate_dual_slab,
 )
-from vistadetail.engine.rules.concrete_header_rules import (
-    rule_header_top_long,
-    rule_header_bot_long,
-    rule_header_transverse,
-    rule_validate_concrete_header,
-)
-from vistadetail.engine.rules.seatwall_rules import (
-    rule_seatwall_top_long,
-    rule_seatwall_bot_long,
-    rule_seatwall_transverse,
-    rule_validate_seatwall,
-)
-from vistadetail.engine.rules.equipment_pad_rules import (
-    rule_pad_bottom_long,
-    rule_pad_bottom_short,
-    rule_pad_top_long,
-    rule_pad_top_short,
-    rule_swbd_top_long,
-    rule_swbd_top_short,
-    rule_pad_vertical_dowels,
-    rule_validate_equipment_pad,
-)
 from vistadetail.engine.rules.inlet_top_rules import (
     rule_inlet_top_long_bars,
     rule_inlet_top_short_bars,
@@ -173,15 +136,6 @@ from vistadetail.engine.rules.junction_structure_rules import (
     rule_validate_junction,
     rule_junc_main_pipe_bars,
     rule_junc_right_angle_bars,
-)
-from vistadetail.engine.rules.sound_wall_rules import (
-    rule_sw_wall_verticals,
-    rule_sw_wall_horizontals,
-    rule_sw_footing_dowels,
-    rule_sw_footing_bars,
-    rule_sw_pile_cage,
-    rule_sw_pile_cap_bars,
-    rule_validate_sound_wall,
 )
 from vistadetail.engine.rules.caltrans_ret_wall_rules import (
     rule_ct_rw_stem_vert,
@@ -280,11 +234,6 @@ RULE_REGISTRY: dict = {
     "rule_g2exptop_geometry":        rule_g2exptop_geometry,
     "rule_g2exptop_right_angle":     rule_g2exptop_right_angle,
     "rule_g2exptop_verticals":       rule_g2exptop_verticals,
-    # Spread Footing
-    "rule_bottom_transverse":        rule_bottom_transverse,
-    "rule_bottom_longitudinal":      rule_bottom_longitudinal,
-    "rule_dowels":                   rule_dowels,
-    "rule_validate_footing_cover":   rule_validate_footing_cover,
     # Headwall (D89A / D89B)
     "rule_hw_trans_footing":         rule_hw_trans_footing,
     "rule_hw_d_bars":                rule_hw_d_bars,
@@ -368,33 +317,6 @@ RULE_REGISTRY: dict = {
     "rule_dual_slab_B_long":           rule_dual_slab_B_long,
     "rule_dual_slab_B_short":          rule_dual_slab_B_short,
     "rule_validate_dual_slab":         rule_validate_dual_slab,
-    # Concrete Header
-    "rule_header_top_long":          rule_header_top_long,
-    "rule_header_bot_long":          rule_header_bot_long,
-    "rule_header_transverse":        rule_header_transverse,
-    "rule_validate_concrete_header": rule_validate_concrete_header,
-    # Seatwall
-    "rule_seatwall_top_long":        rule_seatwall_top_long,
-    "rule_seatwall_bot_long":        rule_seatwall_bot_long,
-    "rule_seatwall_transverse":      rule_seatwall_transverse,
-    "rule_validate_seatwall":        rule_validate_seatwall,
-    # Equipment / Concrete Pad + Switchboard Pad
-    "rule_pad_bottom_long":          rule_pad_bottom_long,
-    "rule_pad_bottom_short":         rule_pad_bottom_short,
-    "rule_pad_top_long":             rule_pad_top_long,
-    "rule_pad_top_short":            rule_pad_top_short,
-    "rule_swbd_top_long":            rule_swbd_top_long,
-    "rule_swbd_top_short":           rule_swbd_top_short,
-    "rule_pad_vertical_dowels":      rule_pad_vertical_dowels,
-    "rule_validate_equipment_pad":   rule_validate_equipment_pad,
-    # Retaining Wall
-    "rule_stem_horiz":               rule_stem_horiz,
-    "rule_stem_vert":                rule_stem_vert,
-    "rule_toe_bars":                 rule_toe_bars,
-    "rule_heel_bars":                rule_heel_bars,
-    "rule_stem_dowels":              rule_stem_dowels,
-    "rule_shear_key":                rule_shear_key,
-    "rule_validate_retaining_wall":  rule_validate_retaining_wall,
     # G2 Inlet Top / G2 Expanded Inlet Top
     "rule_inlet_top_long_bars":      rule_inlet_top_long_bars,
     "rule_inlet_top_short_bars":     rule_inlet_top_short_bars,
@@ -412,14 +334,6 @@ RULE_REGISTRY: dict = {
     "rule_validate_junction":        rule_validate_junction,
     "rule_junc_main_pipe_bars":      rule_junc_main_pipe_bars,
     "rule_junc_right_angle_bars":    rule_junc_right_angle_bars,
-    # Sound Wall
-    "rule_sw_wall_verticals":        rule_sw_wall_verticals,
-    "rule_sw_wall_horizontals":      rule_sw_wall_horizontals,
-    "rule_sw_footing_dowels":        rule_sw_footing_dowels,
-    "rule_sw_footing_bars":          rule_sw_footing_bars,
-    "rule_sw_pile_cage":             rule_sw_pile_cage,
-    "rule_sw_pile_cap_bars":         rule_sw_pile_cap_bars,
-    "rule_validate_sound_wall":      rule_validate_sound_wall,
     # Caltrans Retaining Wall Type 1
     "rule_ct_rw_stem_vert":          rule_ct_rw_stem_vert,
     "rule_ct_rw_stem_horiz":         rule_ct_rw_stem_horiz,

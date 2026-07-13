@@ -445,7 +445,7 @@ def rule_validate_ct_rw(p: Params, log: ReasoningLogger) -> list[BarRow]:
     if h > 36.5:
         log.warn(f"Design H = {h}' exceeds the B3-1 table (36') — "
                  "special design required", source="CaltransRetWallRules")
-    log.step(f"Standard Plan B3-1{'ABC'[case-1]} (Case {case}) — table walls only; "
-             "project-engineered walls should use the Retaining Wall (custom "
-             "inputs) template.", source="CaltransRetWallRules")
+    log.step(f"Standard Plan B3-1{'ABC'[case-1]} (Case {case}) — B3-1 table walls only. "
+             "The same schedule drives the A/B/C Box Culvert Wingwalls by load case.",
+             source="CaltransRetWallRules")
     return []

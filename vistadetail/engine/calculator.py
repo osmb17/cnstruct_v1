@@ -196,10 +196,6 @@ _REF_MAP: dict[str, str] = {
     "rule_hw_spreaders":        "Caltrans D89A — wall spreaders",
     "rule_hw_standees":         "Caltrans D89A — mat standees",
     "rule_validate_headwall":   "Caltrans D89A — height validation",
-    # ── Spread Footing ───────────────────────────────────────────────────
-    "rule_bottom_transverse":   "Spread footing — transverse bottom bars",
-    "rule_bottom_longitudinal": "Spread footing — longitudinal bottom bars",
-    "rule_dowels":              "Spread footing — column base dowels",
     # ── Inlet – 9in Wall ─────────────────────────────────────────────────
     "rule_horizontal_bars_EF":  "Inlet wall — horizontal bars EF",
     "rule_vertical_bars_EF":    "Inlet wall — vertical bars EF",
@@ -264,20 +260,14 @@ _REF_MAP: dict[str, str] = {
     # ── Validation rules (produce no bars — ref not shown in barlist) ────
     "rule_validate_cage":             "Drilled shaft — cage validation",
     "rule_validate_collar":           "Pipe collar — validation",
-    "rule_validate_concrete_header":  "Concrete header — validation",
     "rule_validate_ct_rw":            "CT retaining wall — validation",
     "rule_validate_dual_slab":        "Dual slab — validation",
-    "rule_validate_equipment_pad":    "Equipment pad — validation",
     "rule_validate_flat_slab":        "Flat slab — validation",
-    "rule_validate_footing_cover":    "Footing — cover validation",
     "rule_validate_fuel_foundation":  "Fuel foundation — validation",
     "rule_validate_max_spacing_ACI":  "ACI max bar spacing validation",
     "rule_validate_min_cover":        "Min cover validation",
     "rule_validate_pipe_encasement":  "Pipe encasement — validation",
-    "rule_validate_retaining_wall":   "Retaining wall — validation",
-    "rule_validate_seatwall":         "Seatwall — validation",
     "rule_validate_sog":              "Slab on grade — validation",
-    "rule_validate_sound_wall":       "Sound wall — validation",
     # ── Junction Structure (D91A/D91B) ────────────────────────────────────
     "rule_junc_a_bars":         "Caltrans D91 — junction A-bars (slab transverse)",
     "rule_junc_b_bars":         "Caltrans D91 — junction B-bars (wall vertical)",
@@ -289,15 +279,6 @@ _REF_MAP: dict[str, str] = {
     # ── Headwall pipe bars ────────────────────────────────────────────────
     "rule_hw_pipe_hoops":       "Caltrans D89A — pipe collar hoops",
     "rule_hw_pipe_opening":     "Caltrans D89A — pipe opening reinforcement",
-    # ── Sound Wall ───────────────────────────────────────────────────────
-    "rule_sw_wall_horizontals": "Sound wall — horizontal bars EF",
-    "rule_sw_wall_verticals":   "Sound wall — vertical bars",
-    "rule_sw_footing_bars":     "Sound wall — footing bars",
-    "rule_sw_footing_dowels":   "Sound wall — footing dowels",
-    "rule_sw_pile_cage":        "Sound wall — pile cage",
-    "rule_sw_pile_cap_bars":    "Sound wall — pile cap bars",
-    "rule_swbd_top_long":       "Sound wall board — top longitudinal bars",
-    "rule_swbd_top_short":      "Sound wall board — top transverse bars",
     # ── CT Retaining Wall ─────────────────────────────────────────────────
     "rule_ct_rw_stem_horiz":    "CT retaining wall — stem horizontal bars",
     "rule_ct_rw_stem_vert":     "CT retaining wall — stem vertical bars",
@@ -305,13 +286,6 @@ _REF_MAP: dict[str, str] = {
     "rule_ct_rw_dowels":        "CT retaining wall — stem-footing dowels",
     "rule_ct_rw_e_bars":        "CT retaining wall — e-bars",
     "rule_ct_rw_shear_key":     "CT retaining wall — shear key bars",
-    # ── Retaining Wall ───────────────────────────────────────────────────
-    "rule_stem_horiz":          "Retaining wall — stem horizontal bars EF",
-    "rule_stem_vert":           "Retaining wall — stem vertical bars",
-    "rule_toe_bars":            "Retaining wall — toe footing bars",
-    "rule_heel_bars":           "Retaining wall — heel footing bars",
-    "rule_stem_dowels":         "Retaining wall — stem-footing dowels",
-    "rule_shear_key":           "Caltrans GS — shear key bars",
     # ── Flat Slab ────────────────────────────────────────────────────────
     "rule_slab_long_bars":      "Flat slab — longitudinal mat bars",
     "rule_slab_short_bars":     "Flat slab — transverse mat bars",
@@ -326,20 +300,6 @@ _REF_MAP: dict[str, str] = {
     "rule_sog_long_bars":       "Slab on grade — longitudinal mat bars",
     "rule_sog_short_bars":      "Slab on grade — transverse mat bars",
     "rule_sog_edge_bars":       "Slab on grade — thickened edge bars",
-    # ── Equipment / Concrete Pad ─────────────────────────────────────────────
-    "rule_pad_bottom_long":     "Equipment pad — bottom mat longitudinal",
-    "rule_pad_bottom_short":    "Equipment pad — bottom mat transverse",
-    "rule_pad_top_long":        "Equipment pad — top mat longitudinal",
-    "rule_pad_top_short":       "Equipment pad — top mat transverse",
-    "rule_pad_vertical_dowels": "Equipment pad — vertical anchor dowels",
-    # ── Seatwall ─────────────────────────────────────────────────────────────
-    "rule_seatwall_top_long":    "Seatwall — top longitudinal bars",
-    "rule_seatwall_bot_long":    "Seatwall — bottom longitudinal bars",
-    "rule_seatwall_transverse":  "Seatwall — transverse bars",
-    # ── Concrete Header ───────────────────────────────────────────────────────
-    "rule_header_top_long":      "Concrete header — top longitudinal bars",
-    "rule_header_bot_long":      "Concrete header — bottom longitudinal bars",
-    "rule_header_transverse":    "Concrete header — transverse bars",
     # ── Pipe Encasement ───────────────────────────────────────────────────────
     "rule_encasement_hoops":        "Pipe encasement — hoops",
     "rule_encasement_longitudinals": "Pipe encasement — longitudinal bars",

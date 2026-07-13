@@ -232,7 +232,7 @@ _BUILDERS = {
     "Double Box Culvert": _double_box_culvert,
     "Junction Structure": _junction,
     "Straight Headwall": _straight_headwall,
-    "Wingwall": _wingwall,
+    "Box Culvert Wingwall": _wingwall,
 }
 
 

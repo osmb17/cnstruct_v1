@@ -29,7 +29,7 @@ class WingwallTemplate(BaseTemplate):
 
     def __init__(self):
         super().__init__()
-        self.name = "Wingwall"
+        self.name = "Box Culvert Wingwall"
         self.version = "1.0"
         self.description = (
             "Caltrans Box Culvert Wingwall, Types A-E. "

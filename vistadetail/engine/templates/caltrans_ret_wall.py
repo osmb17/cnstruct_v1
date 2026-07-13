@@ -19,13 +19,13 @@ class CaltransRetWallTemplate(BaseTemplate):
 
     def __init__(self):
         super().__init__()
-        self.name = "Caltrans Retaining Wall"
+        self.name = "Retaining Wall Type 1"
         self.version = "1.0"
         self.description = (
-            "Caltrans Type 1 cantilever retaining wall — STANDARD PLAN B3-1 "
-            "walls only (verified B3-1A/B/C tables, same data as the D84 "
-            "wingwalls). Project-engineered walls should use the Retaining "
-            "Wall template with custom inputs."
+            "Caltrans Retaining Wall Type 1 — standalone cantilever wall per "
+            "STANDARD PLAN B3-1A/B/C (verified tables). The same B3-1 stem "
+            "schedule also drives the A/B/C straight Box Culvert Wingwalls "
+            "(D84 Note 1), selected there by load case."
         )
 
         self.inputs = [

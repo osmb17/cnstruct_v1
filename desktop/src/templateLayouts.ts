@@ -196,7 +196,7 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
     // custom mode (use_custom_params defaults to "no"); it's just not exposed.
   ],
 
-  'Wingwall': [
+  'Box Culvert Wingwall': [
     {
       name: 'Wingwall Type',
       items: ['wingwall_type'],

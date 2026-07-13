@@ -1014,7 +1014,7 @@ def _wingwall_de_geometry(bars, params_raw) -> Geometry3D:
 
     faces = box_faces(0, 0, 0, Tw, L, F) + box_faces(0, 0, F, Tw, L, Htot)
     return Geometry3D(
-        template="Wingwall",
+        template="Box Culvert Wingwall",
         title=f"WINGWALL TYPE {wtype} (D85)  H={H/12:g}'  L={L/12:g}'",
         groups=groups, concrete_faces=faces,
         concrete_edges=faces_to_edges(faces),
@@ -1159,7 +1159,7 @@ def _wingwall_geometry(bars, params_raw) -> Geometry3D:
     profile = [(wx0, F), (wx0 + T_base, F), (wx0 + T_top, Htot), (wx0, Htot)]
     faces = box_faces(0, 0, 0, W, L, F) + prism_faces(profile, 0, L)
     return Geometry3D(
-        template="Wingwall",
+        template="Box Culvert Wingwall",
         title=(f"WINGWALL TYPE {params_raw.get('wingwall_type', 'A')} "
                f"(D84/B3-1 case {case})  H={H/12:g}'  L={L/12:g}'"),
         groups=groups, concrete_faces=faces,
@@ -1537,10 +1537,7 @@ def _l_headwall_geometry(bars, params_raw) -> Geometry3D:
 _SLAB_DIMS = {
     "Flat Slab":       ("slab_length_ft", "slab_width_ft", None, 3.0),
     "Slab on Grade":   ("slab_length_ft", "slab_width_ft", "slab_thickness_in", 1.5),
-    "Equipment Pad":   ("pad_length_ft", "pad_width_ft", "pad_thickness_in", 3.0),
-    "Switchboard Pad": ("pad_length_ft", "pad_width_ft", "pad_thickness_in", 3.0),
     "Fuel Foundation": ("fdn_length_ft", "fdn_width_ft", "fdn_thickness_in", 3.0),
-    "Spread Footing":  ("footing_length_ft", "footing_width_ft", "footing_depth_in", 3.0),
 }
 
 
@@ -1684,7 +1681,7 @@ LAYOUT_REGISTRY = {
     "Straight Headwall": _headwall_geometry,
     "L Headwall": _l_headwall_geometry,
     "Double Box Culvert": _double_box_geometry,
-    "Wingwall": _wingwall_geometry,
+    "Box Culvert Wingwall": _wingwall_geometry,
     "G2 Inlet": lambda b, r: _g2_inlet_geometry(b, r, "G2 Inlet"),
     "G2 Expanded Inlet": lambda b, r: _g2_inlet_geometry(b, r, "G2 Expanded Inlet"),
     "G2 Inlet Top": lambda b, r: _g2_inlet_geometry(b, r, "G2 Inlet Top", has_floor=False),
@@ -1692,12 +1689,8 @@ LAYOUT_REGISTRY = {
         b, r, "G2 Expanded Inlet Top", has_floor=False),
     "Flat Slab": _slab_layout_for("Flat Slab"),
     "Slab on Grade": _slab_layout_for("Slab on Grade"),
-    "Equipment Pad": _slab_layout_for("Equipment Pad"),
-    "Switchboard Pad": _slab_layout_for("Switchboard Pad"),
     "Fuel Foundation": _slab_layout_for("Fuel Foundation"),
-    "Spread Footing": _slab_layout_for("Spread Footing"),
     "Dual Slab": _dual_slab_geometry,
-    "Concrete Header": _header_geometry,
 }
 
 

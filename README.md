@@ -12,19 +12,19 @@ The calculation engine implements the governing formulas from the Caltrans stand
 
 ## Supported Structure Types
 
-30 templates. Those tied to a Caltrans standard plan:
+24 templates. Those tied to a Caltrans standard plan:
 
 | Structure | Standard Plan (2025) |
 |---|---|
 | Straight Headwall / L Headwall | D89A / D89B |
 | Junction Structure | D91A / D91B |
 | Box Culvert / Double Box Culvert | D80 / D81 |
-| Wingwall (Types A–E) | D84 / D85 |
-| Caltrans Retaining Wall (Type 1) | B3-1A / B3-1B / B3-1C |
+| Box Culvert Wingwall (Types A–E) | D84 / D85 |
+| Retaining Wall Type 1 | B3-1A / B3-1B / B3-1C |
 | G2 Expanded Inlet (+ tops) | D73A |
 | G-Type Inlets (G1–G6, 9" wall) | D72B / D74 / D75 |
 
-Plus general field-practice templates: Retaining Wall, Sound Wall, Seatwall, Concrete Pipe Collar, Pipe Encasement, Concrete Header, Flat Slab, Dual Slab, Slab on Grade, Equipment Pad, Switchboard Pad, Fuel Foundation, Spread Footing, Drilled Shaft Cage.
+Plus general field-practice templates: Concrete Pipe Collar, Pipe Encasement, Flat Slab, Dual Slab, Slab on Grade, Fuel Foundation, Drilled Shaft Cage.
 
 ## Architecture
 
