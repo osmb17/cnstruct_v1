@@ -214,26 +214,24 @@ def _fmt_trace(log_lines: list) -> str:
     return "\n".join(lines)
 
 
-def explain_barlist_stream(
+def build_explain_prompt(
     template_name: str,
     params_raw: dict | None,
     bars: list,
     warnings: list | None = None,
     log_lines: list | None = None,
-) -> Generator[str, None, None]:
-    """
-    Stream an educational explanation of the generated barlist.
+) -> tuple[str, str]:
+    """Build the (system, user) messages for the educational barlist explanation.
 
-    Yields text chunks suitable for streaming into a Streamlit placeholder.
+    Shared by the sync (Streamlit) and async (web app) streamers so the prompt —
+    persona, per-template formula reference, and the computation trace — stays
+    identical across both.
     """
-    client = _get_client()
-
     barlist_text = _fmt_barlist(bars)
     params_text  = _fmt_params(params_raw or {})
     warn_text    = _fmt_warnings(warnings or [])
     trace_text   = _fmt_trace(log_lines or [])
 
-    # Build system prompt with formula reference for this template
     system = _EXPLAIN_SYSTEM
     formula_ref = _FORMULA_REFERENCE.get(template_name, "")
     if formula_ref:
@@ -255,8 +253,25 @@ def explain_barlist_stream(
         "with actual numbers from the computation trace, and note any important ACI or "
         "Caltrans rules that apply."
     )
-    user_msg = "".join(user_parts)
+    return system, "".join(user_parts)
 
+
+def explain_barlist_stream(
+    template_name: str,
+    params_raw: dict | None,
+    bars: list,
+    warnings: list | None = None,
+    log_lines: list | None = None,
+    client=None,
+) -> Generator[str, None, None]:
+    """
+    Stream an educational explanation of the generated barlist (sync — Streamlit).
+
+    Pass an explicit `client` (an anthropic.Anthropic) to use a caller-managed
+    API key; otherwise the module's lazy client is used.
+    """
+    client = client or _get_client()
+    system, user_msg = build_explain_prompt(template_name, params_raw, bars, warnings, log_lines)
     with client.messages.stream(
         model=MODEL,
         max_tokens=4096,
@@ -317,7 +332,7 @@ def build_system_prompt(
 
 # ── Chat (streaming) ──────────────────────────────────────────────────────────
 
-MODEL = "claude-opus-4-6"
+MODEL = "claude-sonnet-5"
 MAX_TOKENS = 1024
 
 

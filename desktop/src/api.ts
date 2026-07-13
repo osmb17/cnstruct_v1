@@ -151,7 +151,7 @@ export const CAD_3D_TEMPLATES = [
   'Junction Structure',
   'Straight Headwall',
   'L Headwall',
-  'Wingwall',
+  'Box Culvert Wingwall',
   'G2 Inlet',
   'G2 Expanded Inlet',
 ]
@@ -323,6 +323,22 @@ export async function assistantChat(
   })
   if (!res.ok) throw await apiError(res)
   return (await res.json()).reply as string
+}
+
+// Ray's plain-language, educational walkthrough of the current barlist. The
+// backend regenerates deterministically to feed Ray the exact bars + trace, so
+// this takes a few seconds. Rejects on an HTTP error (e.g. no key configured).
+export async function assistantExplain(
+  template: string,
+  inputs: FormState,
+): Promise<string> {
+  const res = await fetch(`${BASE}/api/assistant/explain`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ template, inputs }),
+  })
+  if (!res.ok) throw await apiError(res)
+  return (await res.json()).explanation as string
 }
 
 // One paged diagram view: a base64 PNG data URI plus its display name.

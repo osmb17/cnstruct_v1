@@ -1130,3 +1130,159 @@ table.barlist .shape-img {
   .history-modal { padding: 14px; }
   .history-table { font-size: 0.8rem; }
 }
+
+/* ── Mode link (replaces the Cnstruct/PRO tabs) ──────────────────── */
+.mode-link {
+  margin-left: 10px;
+  padding: 5px 10px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-weight: 600;
+  font-size: 0.74rem;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.mode-link:hover { color: var(--ink); border-color: var(--accent); }
+
+/* Softer, less boxy summary — reads as a stat row, not floating cards. */
+.summary-cards { gap: 10px; margin-bottom: 14px; }
+.card { box-shadow: none; }
+
+/* ── Ray — inline AI narrator (replaces the code-y reasoning log) ── */
+.ray {
+  margin: 18px 0;
+  padding: 18px 20px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 12px;
+}
+.ray-head { display: flex; align-items: center; gap: 12px; }
+.ray-head svg { display: block; flex: none; }
+.ray-titles { display: flex; flex-direction: column; line-height: 1.2; }
+.ray-name { font-weight: 800; font-size: 1.02rem; color: var(--ink); }
+.ray-sub { font-size: 0.78rem; color: var(--muted); }
+
+.ray-idle { margin: 12px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
+
+.ray-explain-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+  padding: 11px 20px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 9px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.ray-explain-btn:hover:not(:disabled) { background: var(--accent-dark); }
+.ray-explain-btn:disabled { opacity: 0.5; cursor: default; }
+.ray-explain-btn svg { display: block; }
+
+.ray-explanation {
+  margin-top: 14px;
+  font-size: 0.93rem;
+  line-height: 1.62;
+  color: var(--ink);
+}
+.ray-explanation .ray-p { margin: 0 0 10px; }
+.ray-explanation .ray-h {
+  margin: 16px 0 7px;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.ray-explanation .ray-ul { margin: 0 0 10px; padding-left: 20px; }
+.ray-explanation .ray-ul li { margin: 3px 0; }
+.ray-explanation strong { font-weight: 800; }
+.ray-explanation code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86em;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.ray-caret {
+  display: inline-block;
+  width: 8px;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: var(--accent);
+  animation: ray-blink 1s steps(2, start) infinite;
+}
+@keyframes ray-blink { 0%, 50% { opacity: 1; } 50.01%, 100% { opacity: 0; } }
+
+.ray-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 14px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.ray-msg {
+  max-width: 86%;
+  padding: 9px 13px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.ray-msg.ray-user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+.ray-msg.ray-assistant { align-self: flex-start; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.ray-msg.ray-assistant .ray-p:last-child, .ray-msg.ray-assistant .ray-ul:last-child { margin-bottom: 0; }
+.ray-msg.ray-thinking { color: var(--muted); font-style: italic; }
+
+.ray-ask { display: flex; gap: 8px; margin-top: 12px; align-items: flex-end; }
+.ray-ask textarea {
+  flex: 1;
+  resize: none;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  min-height: 40px;
+}
+.ray-ask textarea:focus { outline: none; border-color: var(--accent); }
+.ray-ask button {
+  padding: 10px 18px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 9px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.ray-ask button:disabled { opacity: 0.5; cursor: default; }
+
+.ray-setup { margin-top: 12px; font-size: 0.88rem; color: var(--muted); }
+.ray-setup-row { display: flex; gap: 8px; margin-top: 8px; }
+.ray-setup-row input {
+  flex: 1; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit;
+}
+.ray-setup-row button {
+  padding: 9px 16px; background: var(--accent); color: #fff; border: none;
+  border-radius: 8px; font-weight: 700; cursor: pointer;
+}
+.ray-error { margin-top: 10px; color: #b42318; font-size: 0.84rem; }
+
+.ray-thinking-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}

@@ -73,22 +73,72 @@ def chat(
     bars: list | None,
     warnings: list | None,
     messages: list[dict[str, str]],
+    log_lines: list | None = None,
 ) -> str:
-    """Return the assistant's reply for a conversation, grounded in the barlist."""
+    """Return the assistant's reply for a conversation, grounded in the barlist.
+
+    When `log_lines` (the ReasoningLogger trace) is supplied, the exact
+    step-by-step engine computation is appended so Ray can answer follow-ups
+    with the real numbers, not a paraphrase.
+    """
     key = get_api_key()
     if not key:
         raise RuntimeError("No Anthropic API key configured.")
 
     import anthropic
 
-    from web.assistant import MODEL, build_system_prompt
+    from web.assistant import MODEL, _fmt_trace, build_system_prompt
 
     system = PERSONA + "\n\n" + build_system_prompt(template_name, params_raw, bars, None, warnings)
-    client = anthropic.Anthropic(api_key=key)
+    trace = _fmt_trace(log_lines or [])
+    if trace:
+        system += (
+            "\n\n**Computation trace** (the exact engine steps for this barlist — "
+            "use these actual numbers):\n```\n" + trace + "\n```"
+        )
+    client = anthropic.Anthropic(api_key=key, timeout=60.0, max_retries=1)
     resp = client.messages.create(
         model=MODEL,
         max_tokens=MAX_TOKENS,
         system=system,
         messages=[{"role": m["role"], "content": m["content"]} for m in messages],
+    )
+    return "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
+
+
+def explain(
+    template_name: str,
+    params_raw: dict | None,
+    bars: list | None,
+    warnings: list | None,
+    log_lines: list | None,
+) -> str:
+    """Return Ray's plain-language, educational walkthrough of the barlist.
+
+    Non-streaming (`messages.create`) for reliability — the sync streaming
+    client stalls inside FastAPI's threadpool, while create works cleanly (same
+    path as chat). Grounded in the generated bars and the engine's computation
+    trace so the math is real, mark by mark. TODO: revisit streaming once the
+    async-stream-in-uvicorn issue is understood, for a live type-out.
+    """
+    key = get_api_key()
+    if not key:
+        raise RuntimeError("No Anthropic API key configured.")
+
+    import anthropic
+
+    from web.assistant import MODEL, build_explain_prompt
+
+    system, user_msg = build_explain_prompt(template_name, params_raw, bars, warnings, log_lines)
+    client = anthropic.Anthropic(api_key=key, timeout=120.0, max_retries=1)
+    resp = client.messages.create(
+        model=MODEL,
+        max_tokens=4096,
+        # Sonnet 5 defaults extended thinking ON; the complex "explain every
+        # mark" prompt burned the whole token budget thinking and emitted no
+        # text. We want a direct written walkthrough, so turn thinking off.
+        thinking={"type": "disabled"},
+        system=system,
+        messages=[{"role": "user", "content": user_msg}],
     )
     return "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")

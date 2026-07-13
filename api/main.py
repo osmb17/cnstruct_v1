@@ -30,7 +30,7 @@ matplotlib.use("Agg")
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from vistadetail.engine.calculator import (
@@ -39,7 +39,11 @@ from vistadetail.engine.calculator import (
     generate_barlist,
 )
 from vistadetail.engine.reasoning_logger import ReasoningLogger
-from vistadetail.engine.templates import TEMPLATE_NAMES, TEMPLATE_REGISTRY
+from vistadetail.engine.templates import (
+    TEMPLATE_NAMES,
+    TEMPLATE_REGISTRY,
+    resolve_template as _resolve_registry_name,
+)
 from vistadetail.engine.units import parse_ft_in
 from web import diagram_gen
 
@@ -72,7 +76,7 @@ _PREFERRED_ORDER = [
     "G1 Inlet", "G3 Inlet", "G4 Inlet", "G5 Inlet", "G6 Inlet",
     "Straight Headwall", "L Headwall",
     "Box Culvert", "Double Box Culvert", "Junction Structure",
-    "Wingwall",
+    "Box Culvert Wingwall",
 ]
 
 
@@ -222,6 +226,11 @@ class AssistantChatRequest(BaseModel):
     messages: list[dict[str, str]] = []
 
 
+class AssistantExplainRequest(BaseModel):
+    template: str
+    inputs: dict[str, Any] = {}
+
+
 class GrantRequest(BaseModel):
     user_id: str
     plan: str = "pro"
@@ -284,7 +293,7 @@ def list_templates() -> dict[str, Any]:
 @app.get("/api/templates/{name}")
 def get_template(name: str) -> dict[str, Any]:
     """Return one template's input schema so a frontend can render its form."""
-    template = TEMPLATE_REGISTRY.get(name)
+    template = _resolve_registry_name(name)
     if template is None:
         raise HTTPException(status_code=404, detail=f"Unknown template: {name!r}")
 
@@ -363,7 +372,9 @@ def _add_diagram_annotations(params_raw: dict[str, Any]) -> dict[str, Any]:
 
 
 def _resolve_template(name: str):
-    template = TEMPLATE_REGISTRY.get(name)
+    # resolve_template also honors retired display names (TEMPLATE_ALIASES) so
+    # saved-history runs keep opening after a template rename.
+    template = _resolve_registry_name(name)
     if template is None:
         raise HTTPException(status_code=404, detail=f"Unknown template: {name!r}")
     return template
@@ -751,12 +762,43 @@ def assistant_chat(req: AssistantChatRequest) -> dict[str, Any]:
             bars, params_raw, warnings = None, None, None
 
     template_name = template.name if template is not None else req.template
+    log_lines = lines if template is not None and bars is not None else None
     try:
-        reply = assistant.chat(template_name, params_raw, bars, warnings, req.messages)
+        reply = assistant.chat(template_name, params_raw, bars, warnings, req.messages, log_lines)
     except Exception as exc:
         logging.getLogger("cnstruct").warning("Assistant call failed: %s", exc)
         raise HTTPException(status_code=502, detail="Assistant temporarily unavailable")
     return {"reply": reply}
+
+
+@app.post("/api/assistant/explain")
+def assistant_explain(req: AssistantExplainRequest) -> dict[str, Any]:
+    """Return Ray's plain-language walkthrough of the current barlist.
+
+    On-demand (the user clicks "Explain this barlist"), so there is no LLM call
+    per generate. Regenerates deterministically to feed Ray the exact bars and
+    computation trace, then returns the educational explanation.
+    """
+    from api import assistant
+    if not assistant.is_enabled():
+        raise HTTPException(status_code=400, detail="Assistant not enabled — add an API key.")
+
+    template = TEMPLATE_REGISTRY.get(req.template)
+    if template is None:
+        raise HTTPException(status_code=404, detail=f"Unknown template: {req.template}")
+
+    # Regenerate for context (deterministic) — errors surface as real HTTP codes.
+    bars, params_raw, log = _generate_bars(template, req.inputs)
+    lines = log.get_lines()
+    warnings = [m for (_, tag, m, _, _) in lines if tag.strip() == "WARN"]
+
+    try:
+        explanation = assistant.explain(template.name, params_raw, bars, warnings, lines)
+    except Exception as exc:
+        logging.getLogger("cnstruct").warning("Assistant explain failed: %s", exc)
+        raise HTTPException(status_code=502,
+                            detail="Ray couldn't reach the model. Check the API key and try again.")
+    return {"explanation": explanation}
 
 
 # ── Admin: grant/revoke access (you + your boss, no Stripe needed) ─────────────

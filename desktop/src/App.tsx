@@ -10,12 +10,10 @@ import type { FormState, FormValue, GenerateResult, TemplateSchema } from './typ
 import DynamicForm from './components/DynamicForm'
 import { TEMPLATE_LAYOUTS } from './templateLayouts'
 import BarlistTable from './components/BarlistTable'
-import ReasoningLog from './components/ReasoningLog'
+import RayPanel from './components/RayPanel'
 import HistoryPanel from './components/HistoryPanel'
-import AssistantChat from './components/AssistantChat'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
-import ModeSwitch from './components/ModeSwitch'
 import type { AppMode } from './components/ModeSwitch'
 import CnstructPro from './components/CnstructPro'
 import { IS_LAYOUT_PREVIEW, IS_TAURI } from './lib/runtime'
@@ -38,6 +36,8 @@ export default function App() {
   const [schema, setSchema] = useState<TemplateSchema | null>(null)
   const [values, setValues] = useState<FormState>({})
   const [result, setResult] = useState<GenerateResult | null>(null)
+  // Bumped on every fresh barlist so Ray drops a stale walkthrough.
+  const [resultNonce, setResultNonce] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   // Diagram gallery: ordered views (2D detail, isometric, ...) paged one at a
@@ -150,6 +150,10 @@ export default function App() {
     }, 350)
     return () => clearTimeout(handle)
   }, [selected, schema, values])
+
+  // Any fresh result (generate, restore, reopen) advances the nonce so Ray
+  // resets for the new barlist.
+  useEffect(() => { if (result) setResultNonce((n) => n + 1) }, [result])
 
   function onFieldChange(name: string, value: FormValue) {
     setValues((v) => ({ ...v, [name]: value }))
@@ -268,10 +272,16 @@ export default function App() {
       <header className="topbar">
         <span className="logo">CNSTRUCT</span>
         <span className="title">{mode === 'pro' ? 'PRO — Upload & Extract' : 'Rebar Detail Generator'}</span>
-        <ModeSwitch mode={mode} onChange={changeMode} />
         {mode === 'classic' && (
           <button className="btn-history" onClick={openHistory}>Saved Jobs</button>
         )}
+        <button
+          className="mode-link"
+          onClick={() => changeMode(mode === 'classic' ? 'pro' : 'classic')}
+          title={mode === 'classic' ? 'Switch to PRO — upload & extract from a bid PDF' : 'Back to the manual generator'}
+        >
+          {mode === 'classic' ? 'PRO' : 'Classic'}
+        </button>
         <span className="badge">Vista Steel</span>
         {/* UserButton needs ClerkProvider; the desktop build and the dev
             layout preview render <App/> without one. */}
@@ -456,8 +466,15 @@ export default function App() {
                 </div>
               )}
 
+              <RayPanel
+                template={selected}
+                inputs={values}
+                resultNonce={resultNonce}
+                hasResult={!!result}
+                mascot={mascot}
+              />
+
               <BarlistTable bars={result.bars} />
-              <ReasoningLog log={result.log} />
             </>
           )}
 
@@ -487,8 +504,6 @@ export default function App() {
       {mode === 'classic' && showTable && stdTable && (
         <StandardTablePicker table={stdTable} onPick={onPickStandard} onClose={() => setShowTable(false)} />
       )}
-
-      {mode === 'classic' && <AssistantChat template={selected} inputs={values} mascot={mascot} />}
     </div>
   )
 }
