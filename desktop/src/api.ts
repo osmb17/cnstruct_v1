@@ -153,7 +153,13 @@ export const CAD_3D_TEMPLATES = [
   'L Headwall',
   'Box Culvert Wingwall',
   'G2 Inlet',
+  'G2 Inlet Top',
   'G2 Expanded Inlet',
+  'G2 Expanded Inlet Top',
+  'Flat Slab',
+  'Dual Slab',
+  'Slab on Grade',
+  'Fuel Foundation',
 ]
 
 // Download a generated barlist as CSV or PDF. Fetches the file from the sidecar
