@@ -32,18 +32,48 @@ def _get_pool():
     return _pool
 
 
+def _healthy_conn(pool):
+    """Borrow a live connection, discarding any that Neon has dropped.
+
+    Neon (serverless) closes idle connections, so a pooled handle can be dead.
+    Validate on borrow with a cheap SELECT 1 and recycle stale ones, rather than
+    handing a caller a connection that raises 'connection already closed'.
+    """
+    for _ in range(3):
+        c = pool.getconn()
+        if getattr(c, "closed", 0):
+            pool.putconn(c, close=True)  # discard; opens a fresh one next time
+            continue
+        try:
+            cur = c.cursor()
+            cur.execute("SELECT 1")
+            cur.fetchone()
+            cur.close()
+            return c
+        except Exception:
+            pool.putconn(c, close=True)  # dead server-side; replace it
+    return pool.getconn()  # last resort after recycling stale handles
+
+
 @contextmanager
 def _conn():
     pool = _get_pool()
-    c = pool.getconn()
+    c = _healthy_conn(pool)
+    broken = False
     try:
         yield c
         c.commit()
     except Exception:
-        c.rollback()
+        broken = bool(getattr(c, "closed", 0))
+        if not broken:
+            try:
+                c.rollback()
+            except Exception:
+                broken = True  # rollback failed => connection is unusable
         raise
     finally:
-        pool.putconn(c)
+        # Never return a broken connection to the pool (the root of the flapping).
+        pool.putconn(c, close=broken)
 
 
 _SCHEMA = """
