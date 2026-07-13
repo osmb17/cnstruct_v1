@@ -339,14 +339,25 @@ def _box_culvert_geometry(bars, params_raw) -> Geometry3D:
 
     S, H, L = span * 12.0, height * 12.0, length * 12.0
     T1, T2, T3 = trow["T1"], trow["T2"], trow["T3"]
-    W, Htot = S + 2 * T2, H + T1 + T3
-    clr = 2.0
-    xin_l, xin_r = T2, T2 + S
-    zin_b, zin_t = T3, T3 + H
 
     by_rule: dict[str, list] = {}
     for r in bars:
         by_rule.setdefault(r.source_rule, []).append(r)
+
+    # Recover true thicknesses from the bars so the concrete can't be sized
+    # smaller than the steel (the D80 table's nearest-height fallback can give
+    # different T's than the engine used). a-bar leg_b = S+2T2-6 (=> W-6);
+    # e-bar length = T1+H+T3-6 (=> Htot-6). Slab split evenly (~0.5" off).
+    _a = next((r for r in by_rule.get("rule_bc_a_bars", []) if r.leg_b_in), None)
+    _e = next((r for r in by_rule.get("rule_bc_e_bars", []) if r.length_in), None)
+    if _a:
+        T2 = max(4.0, (_a.leg_b_in + 6.0 - S) / 2.0)
+    if _e:
+        T3 = T1 = max(4.0, (_e.length_in + 6.0 - H) / 2.0)
+    W, Htot = S + 2 * T2, H + T1 + T3
+    clr = 2.0
+    xin_l, xin_r = T2, T2 + S
+    zin_b, zin_t = T3, T3 + H
 
     groups: list[BarGroup] = []
 
@@ -407,19 +418,19 @@ def _box_culvert_geometry(bars, params_raw) -> Geometry3D:
                 g.polylines.append([(fx, 3.0, z), (fx, 3.0 + r.length_in, z)])
         groups.append(g)
 
-    # WS1 wall spreaders: small U across the wall thickness, tying the two mats
+    # WS1 wall spreaders: small U across a wall thickness, tying the two mats.
+    # Span the actual wall faces so a spreader body wider than the recovered
+    # wall (thin-wall/small-span boxes) can't poke outside the concrete.
     for r in by_rule.get("rule_bc_well_spreaders", []):
         g = BarGroup("WS-spreader", r.mark, r.size, 2, r.qty)
-        gut, tail = r.leg_b_in, r.leg_a_in
+        tail = min(r.leg_a_in or 6.0, 5.0)
         zc = zin_b + H / 2.0
-        per_wall = max(1, r.qty // 2)
-        walls = [(T2 / 2 - gut / 2, +1.0), (W - T2 / 2 + gut / 2, -1.0)]
-        counts = [per_wall, r.qty - per_wall]
-        for (x0, sgn), cnt in zip(walls, counts):
-            for y in _line(6, L - 6, cnt):
+        walls = [(clr, T2 - clr), (W - T2 + clr, W - clr)]      # per wall faces
+        for (xa, xb), cnt in zip(walls, _distribute(r.qty, 2)):
+            for y in _line(tail + 3, L - 3, cnt):
                 g.polylines.append([
-                    (x0, y - tail, zc), (x0, y, zc),
-                    (x0 + sgn * gut, y, zc), (x0 + sgn * gut, y - tail, zc)])
+                    (xa, y - tail, zc), (xa, y, zc),
+                    (xb, y, zc), (xb, y - tail, zc)])
         groups.append(g)
 
     faces = box_tunnel_faces(W, L, Htot, xin_l, xin_r, zin_b, zin_t)
@@ -678,9 +689,12 @@ def _headwall_geometry(bars, params_raw) -> Geometry3D:
     F = _len_in("ftg_thk", float(row["F"]))
     Htot = F + H
     wx0, wx1 = C, C + T                  # wall footprint across the footing
-    pipe_zc = F + dia / 2.0 + 2.0
-    pipe_ys = _line(L / (2 * max(1, n_pipes)),
-                    L - L / (2 * max(1, n_pipes)), n_pipes) if n_pipes else []
+    # keep the pipe (and its D+6 hoop ring) fully inside the wall vertically
+    pipe_r = dia / 2.0 + 3.0
+    pipe_zc = min(max(F + dia / 2.0 + 2.0, F + pipe_r + 2), Htot - pipe_r - 2)
+    # space the pipes so their hoop rings stay within the wall ends [0, L]
+    pm = pipe_r + 2.0
+    pipe_ys = _line(min(pm, L / 2), max(L - pm, L / 2), n_pipes) if n_pipes else []
 
     by_rule: dict[str, list] = {}
     for r in bars:
@@ -811,7 +825,22 @@ def _double_box_geometry(bars, params_raw) -> Geometry3D:
         T1, T2, T3 = row["T1"], row["T2"], row["T3"]
     else:
         T1, T2, T3 = 9.5, 8.5, 8.5
-    W, Htot = 2 * S + 3 * T2, H + T1 + T3
+
+    # Recover the true wall/slab thicknesses from the bars themselves — a table
+    # lookup here can diverge from the thicknesses the engine actually used at
+    # non-tabulated (span, height) combos, which would size the concrete smaller
+    # than the bars and push them outside. a-bar leg_b = 2S+3T2-6 (=> W-6);
+    # e-bar length = T1+H+T3-6 (=> Htot-6). Split the slab evenly (~0.5" off the
+    # real invert/roof split, well within cover).
+    a_rows = [r for r in bars if r.source_rule == "rule_dbc_a_bars" and r.leg_b_in]
+    e_rows = [r for r in bars if r.source_rule == "rule_dbc_e_bars" and r.length_in]
+    if a_rows:
+        T2 = max(4.0, (a_rows[0].leg_b_in + 6.0 - 2 * S) / 3.0)
+    if e_rows:
+        Htot = e_rows[0].length_in + 6.0
+        T3 = T1 = max(4.0, (Htot - H) / 2.0)
+    W = 2 * S + 3 * T2
+    Htot = H + T1 + T3
     clr = 2.0
     cells = [(T2, T2 + S), (2 * T2 + S, 2 * T2 + 2 * S)]
     cw0, cw1 = T2 + S, 2 * T2 + S               # center wall
@@ -1190,8 +1219,13 @@ def _g2_inlet_geometry(bars, params_raw, template="G2 Inlet") -> Geometry3D:
         x_dir = note.startswith("x") or "x horz" in note
         g = BarGroup(f"H-{'X' if x_dir else 'Y'}-{'top' if top else 'bel'}",
                      r.mark, r.size, 1 if top else 92, r.qty)
-        zc = _line(H - 22, H - 4, max(1, r.qty // 2)) if top \
-            else _line(clr + 4, H - 26, max(1, r.qty // 2))
+        # height zones as fractions of H, clamped so short inlets don't push
+        # the "below" course below the floor (H can be as little as 24")
+        if top:
+            zlo, zhi = max(clr + 3, H * 0.55), H - 4
+        else:
+            zlo, zhi = clr + 3, max(clr + 4, H * 0.5)
+        zc = _line(min(zlo, zhi), max(zlo, zhi), max(1, r.qty // 2))
         leg = r.leg_a_in or 12.0
         if x_dir:                                    # side walls, span X
             for by, sgn in ((yin0 - clr, +1.0), (yin1 + clr, -1.0)):
@@ -1245,18 +1279,22 @@ def _g2_inlet_geometry(bars, params_raw, template="G2 Inlet") -> Geometry3D:
         g = BarGroup("AB-notch" if notch else "AB-slab", r.mark, r.size,
                      5 if notch else 210, r.qty)
         z = H - 2.5
-        tail = r.leg_a_in or 8.0
+        tail = min(r.leg_a_in or 8.0, H - 4.0)
         y0 = 3.0
+        db = min(r.leg_b_in or (Y - 6), Y - y0 - 3.0)     # clamp span to depth
         for x in _line(3, X - 3, r.qty):
             g.polylines.append([(x, y0, z - tail), (x, y0, z),
-                                (x, y0 + r.leg_b_in, z),
-                                (x, y0 + r.leg_b_in, z - tail)])
+                                (x, y0 + db, z),
+                                (x, y0 + db, z - tail)])
         groups.append(g)
 
     # outside right-angle corner bars, stacked up the vertical outside corners
     for r in bucket("_right_angle"):
         g = BarGroup("RA-corner", r.mark, r.size, 40, r.qty)
-        la, lb = r.leg_a_in or 28.0, r.leg_b_in or 42.0
+        # clamp the legs to the wall they run along so a long return leg (which
+        # scales with wall length on wide inlets) can't overrun the far face
+        la = min(r.leg_a_in or 28.0, X - 3.0)
+        lb = min(r.leg_b_in or 42.0, Y - 3.0)
         corners = [((0.0, 0.0), (+1, +1)), ((X, 0.0), (-1, +1)),
                    ((0.0, Y), (+1, -1)), ((X, Y), (-1, -1))]
         per = max(1, r.qty // 4)
