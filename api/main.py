@@ -750,7 +750,7 @@ def assistant_chat(req: AssistantChatRequest) -> dict[str, Any]:
     if not assistant.is_enabled():
         raise HTTPException(status_code=400, detail="Assistant not enabled — add an API key.")
 
-    template = TEMPLATE_REGISTRY.get(req.template)
+    template = _resolve_registry_name(req.template)  # honors retired display names
     bars, params_raw, warnings = None, None, None
     if template is not None:
         # Regenerate for context (deterministic) so the assistant sees the barlist.
@@ -783,7 +783,7 @@ def assistant_explain(req: AssistantExplainRequest) -> dict[str, Any]:
     if not assistant.is_enabled():
         raise HTTPException(status_code=400, detail="Assistant not enabled — add an API key.")
 
-    template = TEMPLATE_REGISTRY.get(req.template)
+    template = _resolve_registry_name(req.template)  # honors retired display names
     if template is None:
         raise HTTPException(status_code=404, detail=f"Unknown template: {req.template}")
 
