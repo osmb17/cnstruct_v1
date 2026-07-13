@@ -1175,7 +1175,8 @@ def _wingwall_geometry(bars, params_raw) -> Geometry3D:
 # top/below height zones, L verticals, top-slab AB U-bars, outside right-angle
 # corner bars, and S6/T14 closed hoops.
 # ---------------------------------------------------------------------------
-def _g2_inlet_geometry(bars, params_raw, template="G2 Inlet") -> Geometry3D:
+def _g2_inlet_geometry(bars, params_raw, template="G2 Inlet",
+                       has_floor=True) -> Geometry3D:
     X = float(params_raw["x_dim_ft"]) * 12.0
     T = max(9.0, float(params_raw.get("wall_thick_in", 9) or 9))
     H = float(params_raw["wall_height_ft"]) * 12.0
@@ -1225,20 +1226,22 @@ def _g2_inlet_geometry(bars, params_raw, template="G2 Inlet") -> Geometry3D:
             zlo, zhi = max(clr + 3, H * 0.55), H - 4
         else:
             zlo, zhi = clr + 3, max(clr + 4, H * 0.5)
-        zc = _line(min(zlo, zhi), max(zlo, zhi), max(1, r.qty // 2))
+        zlo, zhi = min(zlo, zhi), max(zlo, zhi)
         leg = r.leg_a_in or 12.0
-        if x_dir:                                    # side walls, span X
-            for by, sgn in ((yin0 - clr, +1.0), (yin1 + clr, -1.0)):
-                for z in zc:
+        # distribute the qty across the 2 wall faces exactly (no rounding drop,
+        # and no phantom course when qty is 0 on a very short inlet)
+        faces = ((yin0 - clr, +1.0), (yin1 + clr, -1.0)) if x_dir else \
+                ((xin0 - clr, +1.0), (xin1 + clr, -1.0))
+        for (c, sgn), cnt in zip(faces, _distribute(r.qty, 2)):
+            for z in _line(zlo, zhi, cnt):
+                if x_dir:                            # side walls, span X
                     g.polylines.append([
-                        (3.0, by + sgn * leg, z), (3.0, by, z),
-                        (X - 3.0, by, z), (X - 3.0, by + sgn * leg, z)])
-        else:                                        # end walls, span Y
-            for bx, sgn in ((xin0 - clr, +1.0), (xin1 + clr, -1.0)):
-                for z in zc:
+                        (3.0, c + sgn * leg, z), (3.0, c, z),
+                        (X - 3.0, c, z), (X - 3.0, c + sgn * leg, z)])
+                else:                                # end walls, span Y
                     g.polylines.append([
-                        (bx + sgn * leg, 3.0, z), (bx, 3.0, z),
-                        (bx, Y - 3.0, z), (bx + sgn * leg, Y - 3.0, z)])
+                        (c + sgn * leg, 3.0, z), (c, 3.0, z),
+                        (c, Y - 3.0, z), (c + sgn * leg, Y - 3.0, z)])
         groups.append(g)
 
     # vertical L bars around the wall perimeter (grate-side = a 2nd inner row)
@@ -1325,12 +1328,14 @@ def _g2_inlet_geometry(bars, params_raw, template="G2 Inlet") -> Geometry3D:
             g.polylines.append(_rect_loop_z(x, y0, x + wide, y0 + depth, z))
         groups.append(g)
 
-    ft = T
-    faces = (box_faces(0, 0, 0, X, Y, ft)
-             + box_faces(0, 0, ft, X, T, H)
-             + box_faces(0, Y - T, ft, X, Y, H)
-             + box_faces(0, T, ft, T, Y - T, H)
-             + box_faces(X - T, T, ft, X, Y - T, H))
+    # Top (lid) sections have no floor slab; regular inlets do.
+    ft = T if has_floor else 0.0
+    faces = box_faces(0, 0, ft, X, T, H) \
+        + box_faces(0, Y - T, ft, X, Y, H) \
+        + box_faces(0, T, ft, T, Y - T, H) \
+        + box_faces(X - T, T, ft, X, Y - T, H)
+    if has_floor:
+        faces = box_faces(0, 0, 0, X, Y, ft) + faces
     return Geometry3D(
         template=template,
         title=f"{template.upper()}  {X/12:g}'x{Y/12:g}' plan  H={H/12:g}'",
@@ -1521,8 +1526,158 @@ def _l_headwall_geometry(bars, params_raw) -> Geometry3D:
 
 
 # ---------------------------------------------------------------------------
+# Template layout: FLAT SLABS / PADS / FOOTINGS (shared mat helper)
+# A rectangular slab X(length) x Y(width) x T(thick): straight bar mats (long
+# bars span X at bottom/top cover, short bars span Y), plus optional vertical
+# dowel grids. Bar roles come from source_rule/notes/mark, per the standard-
+# plan-cited rules (flat_slab, slab_on_grade, equipment/switchboard pad, fuel
+# foundation, spread footing).
+# ---------------------------------------------------------------------------
+# per template: (length_field_ft, width_field_ft, thick_field_in|None, cover_in)
+_SLAB_DIMS = {
+    "Flat Slab":       ("slab_length_ft", "slab_width_ft", None, 3.0),
+    "Slab on Grade":   ("slab_length_ft", "slab_width_ft", "slab_thickness_in", 1.5),
+    "Equipment Pad":   ("pad_length_ft", "pad_width_ft", "pad_thickness_in", 3.0),
+    "Switchboard Pad": ("pad_length_ft", "pad_width_ft", "pad_thickness_in", 3.0),
+    "Fuel Foundation": ("fdn_length_ft", "fdn_width_ft", "fdn_thickness_in", 3.0),
+    "Spread Footing":  ("footing_length_ft", "footing_width_ft", "footing_depth_in", 3.0),
+}
+
+
+def _place_mat_bars(groups, bars, X, Y, T, cover, ci=0):
+    """Place slab mat + dowel bars into `groups` on an X*Y*T slab. Returns the
+    max z reached (dowels project above the slab). ci = starting color index."""
+    max_z = T
+    for r in bars:
+        rule = (r.source_rule or "").lower()
+        note = (r.notes or "").lower()
+        mark = (r.mark or "").upper()
+        color = _PALETTE[(ci + len(groups)) % len(_PALETTE)]
+        db = r.dia if hasattr(r, "dia") else SIZE_DIA.get(r.size, 0.5)
+
+        if "dowel" in rule or mark in ("D1", "DW1"):        # vertical grid
+            g = BarGroup("dowels", r.mark, r.size, 141, r.qty)
+            cols = max(1, round(math.sqrt(max(1, r.qty) * X / max(1.0, Y))))
+            rows = math.ceil(r.qty / cols)
+            xs = _line(cover + 3, X - cover - 3, cols)
+            ys = _line(cover + 3, Y - cover - 3, rows)
+            placed = 0
+            for yy in ys:
+                for xx in xs:
+                    if placed >= r.qty:
+                        break
+                    z1 = cover + r.length_in
+                    g.polylines.append([(xx, yy, cover), (xx, yy, z1)])
+                    max_z = max(max_z, z1)
+                    placed += 1
+            groups.append(g)
+            continue
+
+        top = "top" in rule or "top" in note
+        z = (T - cover - db / 2) if top else (cover + db / 2)
+        # long bars span X (length); short/transverse span Y (width)
+        short = "short" in rule or "transverse" in rule or mark in (
+            "S2", "G2", "P2", "F2", "F4", "A2", "B2", "BT1", "H3")
+        lbl = ("top-" if top else "bot-") + ("short" if short else "long")
+        g = BarGroup(lbl, r.mark, r.size, color, r.qty)
+        if short:                                           # run Y, array along X
+            for x in _line(cover + 2, X - cover - 2, r.qty):
+                g.polylines.append([(x, cover, z), (x, cover + r.length_in, z)])
+        else:                                               # run X, array along Y
+            for y in _line(cover + 2, Y - cover - 2, r.qty):
+                g.polylines.append([(cover, y, z), (cover + r.length_in, y, z)])
+        groups.append(g)
+    return max_z
+
+
+def _slab_pad_geometry(bars, params_raw, template) -> Geometry3D:
+    lf, wf, tf, cover = _SLAB_DIMS[template]
+    X = float(params_raw[lf]) * 12.0
+    Y = float(params_raw[wf]) * 12.0
+    T = float(params_raw[tf]) if tf and params_raw.get(tf) else 12.0
+    groups: list[BarGroup] = []
+    max_z = _place_mat_bars(groups, bars, X, Y, T, cover)
+    faces = box_faces(0, 0, 0, X, Y, T)
+    return Geometry3D(
+        template=template,
+        title=f"{template.upper()}  {X/12:g}'x{Y/12:g}'  {T:g}\" thick",
+        groups=groups, concrete_faces=faces,
+        concrete_edges=faces_to_edges(faces),
+        dims={"W": X, "L": Y, "H": max(T, max_z)},   # dowels project above slab
+    )
+
+
+def _dual_slab_geometry(bars, params_raw) -> Geometry3D:
+    """Two independent slabs (A, B) side by side along X, separated by a gap."""
+    aL = float(params_raw["slab_a_length_ft"]) * 12.0
+    aW = float(params_raw["slab_a_width_ft"]) * 12.0
+    bL = float(params_raw["slab_b_length_ft"]) * 12.0
+    bW = float(params_raw["slab_b_width_ft"]) * 12.0
+    T, cover, gap = 12.0, 3.0, 18.0
+    groups: list[BarGroup] = []
+    a_bars = [r for r in bars if "_a_" in (r.source_rule or "").lower()]
+    b_bars = [r for r in bars if "_b_" in (r.source_rule or "").lower()]
+    _place_mat_bars(groups, a_bars, aL, aW, T, cover)
+    # place slab B, then shift its polylines to sit beyond slab A (+ gap) in x
+    bgroups: list[BarGroup] = []
+    _place_mat_bars(bgroups, b_bars, bL, bW, T, cover, ci=6)
+    dx = aL + gap
+    for g in bgroups:
+        g.polylines = [[(x + dx, y, z) for (x, y, z) in pl] for pl in g.polylines]
+        g.label = "B-" + g.label
+        groups.append(g)
+    faces = box_faces(0, 0, 0, aL, aW, T) + box_faces(dx, 0, 0, dx + bL, bW, T)
+    W = dx + bL
+    return Geometry3D(
+        template="Dual Slab",
+        title=f"DUAL SLAB  A {aL/12:g}'x{aW/12:g}'  +  B {bL/12:g}'x{bW/12:g}'",
+        groups=groups, concrete_faces=faces,
+        concrete_edges=faces_to_edges(faces),
+        dims={"W": W, "L": max(aW, bW), "H": T},
+    )
+
+
+def _header_geometry(bars, params_raw) -> Geometry3D:
+    """Concrete header/beam: length X, cross-section width(Y) x height(Z).
+    Top/bottom longitudinal bars run the length; transverse bars span width."""
+    X = float(params_raw["header_length_ft"]) * 12.0
+    Yw = float(params_raw["header_width_in"])
+    Zh = float(params_raw["header_height_in"])
+    cover = 1.5
+    groups: list[BarGroup] = []
+    for r in bars:
+        rule = (r.source_rule or "").lower()
+        db = SIZE_DIA.get(r.size, 0.5)
+        if "transverse" in rule:                    # span width, array along length
+            g = BarGroup("H-trans", r.mark, r.size, 40, r.qty)
+            z = Zh / 2.0
+            for x in _line(cover + 2, X - cover - 2, r.qty):
+                g.polylines.append([(x, cover, z), (x, Yw - cover, z)])
+        else:                                        # top/bottom long, run length
+            top = "top" in rule
+            z = (Zh - cover - db / 2) if top else (cover + db / 2)
+            g = BarGroup("H-top" if top else "H-bot", r.mark, r.size,
+                         1 if top else 5, r.qty)
+            for y in _line(cover + 1, Yw - cover - 1, r.qty):
+                g.polylines.append([(cover, y, z), (X - cover, y, z)])
+        groups.append(g)
+    faces = box_faces(0, 0, 0, X, Yw, Zh)
+    return Geometry3D(
+        template="Concrete Header",
+        title=f"CONCRETE HEADER  L={X/12:g}'  {Yw:g}\"x{Zh:g}\" section",
+        groups=groups, concrete_faces=faces,
+        concrete_edges=faces_to_edges(faces),
+        dims={"W": X, "L": Yw, "H": Zh},
+    )
+
+
+# ---------------------------------------------------------------------------
 # Registry + entry point
 # ---------------------------------------------------------------------------
+def _slab_layout_for(name):
+    return lambda b, r: _slab_pad_geometry(b, r, name)
+
+
 LAYOUT_REGISTRY = {
     "Box Culvert": _box_culvert_geometry,
     "Junction Structure": _junction_geometry,
@@ -1532,6 +1687,17 @@ LAYOUT_REGISTRY = {
     "Wingwall": _wingwall_geometry,
     "G2 Inlet": lambda b, r: _g2_inlet_geometry(b, r, "G2 Inlet"),
     "G2 Expanded Inlet": lambda b, r: _g2_inlet_geometry(b, r, "G2 Expanded Inlet"),
+    "G2 Inlet Top": lambda b, r: _g2_inlet_geometry(b, r, "G2 Inlet Top", has_floor=False),
+    "G2 Expanded Inlet Top": lambda b, r: _g2_inlet_geometry(
+        b, r, "G2 Expanded Inlet Top", has_floor=False),
+    "Flat Slab": _slab_layout_for("Flat Slab"),
+    "Slab on Grade": _slab_layout_for("Slab on Grade"),
+    "Equipment Pad": _slab_layout_for("Equipment Pad"),
+    "Switchboard Pad": _slab_layout_for("Switchboard Pad"),
+    "Fuel Foundation": _slab_layout_for("Fuel Foundation"),
+    "Spread Footing": _slab_layout_for("Spread Footing"),
+    "Dual Slab": _dual_slab_geometry,
+    "Concrete Header": _header_geometry,
 }
 
 
