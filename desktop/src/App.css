@@ -472,8 +472,10 @@ table.barlist.pro-compact { width: 100%; }
   border-right: 1px solid var(--line);
   background: var(--panel);
 }
+/* One continuous surface with the inputs pane — no gray field between panels
+   (Waldo 7-13: "seamlessly all together, no gaps"). Hairline dividers only. */
 .results {
-  background: var(--bg);
+  background: var(--panel);
 }
 
 /* ── Controls ────────────────────────────────────────────── */
@@ -671,11 +673,12 @@ table.barlist.pro-compact { width: 100%; }
   margin-bottom: 16px;
 }
 .card {
-  background: var(--panel);
-  border: 1px solid var(--line);
+  /* Tonal well on the shared surface — no border, no floating-card look. */
+  background: var(--bg);
+  border: none;
   border-radius: 10px;
   padding: 14px 16px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  box-shadow: none;
 }
 .card-label {
   font-size: 0.7rem;
@@ -783,23 +786,24 @@ table.barlist .shape-img {
 }
 .diagram-row .diagram-wrap { flex: 1 1 320px; margin-bottom: 0; }
 .diagram-wrap {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 12px;
+  /* Flat on the shared surface — the drawing is part of the page, not a card. */
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 12px 12px 4px;
   margin-bottom: 16px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  box-shadow: none;
   text-align: center;
 }
 
 /* Standard-plan reference slice (beside the diagram) */
 .ref-slice-wrap {
   flex: 0 0 auto;
-  background: var(--panel);
-  border: 1px solid var(--line);
+  background: var(--bg);
+  border: none;
   border-radius: 10px;
   padding: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  box-shadow: none;
 }
 .ref-slice-title { font-size: 0.8rem; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
 .ref-slice { border-collapse: collapse; font-size: 0.78rem; white-space: nowrap; }
@@ -825,40 +829,32 @@ table.barlist .shape-img {
   align-items: center;
   justify-content: center;
 }
+/* Pager arrows: bare chevrons in ink, no ribbon shape (Waldo 7-13 — "just the
+   arrow contrasted with the background color"). Big hit area, quiet at rest. */
 .diagram-flag {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  width: 34px;
-  height: 52px;
+  width: 44px;
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.6rem;
+  font-size: 2.2rem;
+  font-weight: 600;
   line-height: 1;
-  color: #fff;
-  background: var(--accent);
+  color: var(--ink);
+  background: transparent;
   border: none;
   cursor: pointer;
-  opacity: 0.78;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  opacity: 0.55;
   transition: opacity 0.12s ease, transform 0.12s ease;
 }
 .diagram-flag:hover { opacity: 1; }
-.diagram-flag-prev {
-  left: -6px;
-  border-radius: 0 8px 8px 0;
-}
-.diagram-flag-next {
-  right: -6px;
-  border-radius: 8px 0 0 8px;
-  /* little pennant notch on the leading edge */
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 28% 50%);
-}
-.diagram-flag-prev {
-  clip-path: polygon(100% 0, 0 0, 0 100%, 100% 100%, 72% 50%);
-}
-.diagram-flag:active { transform: translateY(-50%) scale(0.94); }
+.diagram-flag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.diagram-flag-prev { left: 0; }
+.diagram-flag-next { right: 0; }
+.diagram-flag:active { transform: translateY(-50%) scale(0.9); }
 
 .diagram-caption {
   display: flex;
@@ -1155,8 +1151,8 @@ table.barlist .shape-img {
 .ray {
   margin: 18px 0;
   padding: 18px 20px;
-  background: var(--panel);
-  border: 1px solid var(--line);
+  background: var(--bg);
+  border: none;
   border-left: 3px solid var(--accent);
   border-radius: 12px;
 }
