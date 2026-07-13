@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   proHealthOk, uploadProJob, pollProJob, getProArtifacts, getProRows,
-  proArtifactUrl,
+  proArtifactUrl, proPageImageUrl, proXlsxUrl, overrideProRow, acceptProRows,
 } from '../proApi'
 import type { ProJob, ProArtifact, ProRow } from '../proApi'
 
@@ -10,11 +10,20 @@ const MODELS = [
   { value: 'claude-sonnet-4-6', label: 'Claude 4.6' },
 ]
 
-// Curated column subset from the full BAR_COLUMNS shape (src/export.py) —
-// mirrors what BarlistTable shows for the manual-input engine, adapted to
-// the extraction pipeline's row shape. Draft/unconfirmed rows still render;
-// NeedsReview is what estimators actually need to see first.
-const DISPLAY_COLS: { key: string; label: string }[] = [
+// Compact columns for the review list (the drawing pane carries the visual
+// context; full per-row detail lives in the evidence panel on selection).
+const COMPACT_COLS: { key: string; label: string; mono?: boolean; dim?: boolean }[] = [
+  { key: 'BarMark', label: 'Mark', mono: true },
+  { key: 'BarSize', label: 'Size', mono: true },
+  { key: 'Quantity', label: 'Qty', mono: true, dim: true },
+  { key: 'BendChartType', label: 'Type', mono: true },
+  { key: 'CutLengthFinal', label: 'Length', mono: true },
+]
+
+// Fields an estimator can correct in place. Each save PATCHes an override —
+// the underlying barlist.csv is never rewritten, so the original extraction
+// stays auditable and the correction is a recorded (predicted, corrected) pair.
+const EDIT_FIELDS: { key: string; label: string }[] = [
   { key: 'BarMark', label: 'Mark' },
   { key: 'BarSize', label: 'Size' },
   { key: 'Quantity', label: 'Qty' },
@@ -25,12 +34,29 @@ const DISPLAY_COLS: { key: string; label: string }[] = [
   { key: 'DimG', label: 'G' },
   { key: 'CutLengthFinal', label: 'Length' },
   { key: 'Location', label: 'Location' },
-  { key: 'StructureLabel', label: 'Structure' },
 ]
+
+// Best-effort parse of the LLM-returned row bbox (image pixels: x, y, w, h).
+// Often absent — the column exists but the model doesn't always return a box,
+// so the overlay is a bonus, not the primary evidence.
+function parseBBox(raw: unknown): { x: number; y: number; w: number; h: number } | null {
+  if (raw == null) return null
+  const s = String(raw).trim()
+  if (!s || s.toLowerCase() === 'nan') return null
+  const nums = s.match(/-?\d+(?:\.\d+)?/g)
+  if (!nums || nums.length < 4) return null
+  const [x, y, w, h] = nums.slice(0, 4).map(Number)
+  if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) return null
+  return { x, y, w, h }
+}
 
 const TRUTHY = new Set(['true', '1', 'yes'])
 function isTruthyFlag(v: unknown): boolean {
   return TRUTHY.has(String(v ?? '').trim().toLowerCase())
+}
+
+function flaggedReason(r: ProRow): string {
+  return isTruthyFlag(r.NeedsReview) ? String(r.NeedsReviewReason ?? 'flagged') : ''
 }
 
 function statusClass(status: string): string {
@@ -62,6 +88,13 @@ export default function CnstructPro() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<RowFilter>('all')
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
+  const [pageNum, setPageNum] = useState<number>(1)
+  const [imgNat, setImgNat] = useState<{ w: number; h: number } | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState<Record<string, string>>({})
+  const [feedGold, setFeedGold] = useState(true)
+  const [saving, setSaving] = useState(false)
   const pollAbort = useRef<AbortController | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -91,6 +124,78 @@ export default function CnstructPro() {
 
   const downloads = useMemo(() => artifacts.filter((a) => a.exists), [artifacts])
 
+  const docPages = useMemo(() => {
+    const seen = new Set<number>()
+    for (const r of rows ?? []) {
+      const p = Number(r.PageNumber)
+      if (Number.isFinite(p) && p > 0) seen.add(p)
+    }
+    return Array.from(seen).sort((a, b) => a - b)
+  }, [rows])
+  const activePage = docPages.includes(pageNum) ? pageNum : (docPages[0] ?? 1)
+
+  const selectedRow = useMemo(
+    () => (rows && selectedIdx != null ? rows.find((r) => Number(r._row_idx) === selectedIdx) ?? null : null),
+    [rows, selectedIdx],
+  )
+  const selBox = selectedRow ? parseBBox(selectedRow.BBox) : null
+
+  function selectRow(r: ProRow) {
+    setSelectedIdx(Number(r._row_idx))
+    setEditing(false)
+    const p = Number(r.PageNumber)
+    if (Number.isFinite(p) && p > 0) setPageNum(p)
+  }
+
+  function startEdit() {
+    if (!selectedRow) return
+    const d: Record<string, string> = {}
+    for (const f of EDIT_FIELDS) d[f.key] = String(selectedRow[f.key] ?? '')
+    setDraft(d)
+    setEditing(true)
+  }
+
+  async function refreshRows(jobId: string) {
+    const data = await getProRows(jobId)
+    setRows(data.rows)
+  }
+
+  async function saveEdit() {
+    if (!job || !selectedRow || selectedIdx == null) return
+    const changed = EDIT_FIELDS.filter(
+      (f) => (draft[f.key] ?? '') !== String(selectedRow[f.key] ?? ''),
+    )
+    if (changed.length === 0) { setEditing(false); return }
+    setSaving(true)
+    setError(null)
+    try {
+      for (const f of changed) {
+        await overrideProRow(job.job_id, selectedIdx, f.key, draft[f.key] ?? '', feedGold)
+      }
+      await refreshRows(job.job_id)
+      setEditing(false)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function acceptFlagged() {
+    if (!job) return
+    setSaving(true)
+    setError(null)
+    try {
+      await acceptProRows(job.job_id, true)
+      await refreshRows(job.job_id)
+      if (filter === 'review') setFilter('all')
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   useEffect(() => {
     let cancelled = false
     proHealthOk().then((ok) => { if (!cancelled) setBackendOk(ok) })
@@ -106,6 +211,7 @@ export default function CnstructPro() {
     setRows(null)
     setError(null)
     setFilter('all')
+    setSelectedIdx(null)
   }
 
   // "New upload" — clear the workspace back to the empty/upload state.
@@ -117,6 +223,7 @@ export default function CnstructPro() {
     setRows(null)
     setError(null)
     setFilter('all')
+    setSelectedIdx(null)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
@@ -139,6 +246,7 @@ export default function CnstructPro() {
       if (final.status === 'completed') {
         const data = await getProRows(final.job_id)
         setFilter('all')
+        setSelectedIdx(null)
         setRows(data.rows)
       } else if (final.status === 'failed') {
         setError(final.error || final.message || 'Extraction failed.')
@@ -299,42 +407,169 @@ export default function CnstructPro() {
                       </button>
                     ))}
                   </div>
-                  {downloads.length > 0 && (
-                    <div className="pro-downloads">
-                      {downloads.map((a) => (
-                        <a key={a.name} href={proArtifactUrl(a.download_url)} target="_blank" rel="noreferrer">
-                          {a.name}
-                        </a>
-                      ))}
-                    </div>
+                  {reviewCount > 0 && (
+                    <button className="btn-source" onClick={acceptFlagged} disabled={saving}>
+                      Accept flagged ({reviewCount})
+                    </button>
                   )}
+                  <div className="pro-downloads">
+                    <a href={proXlsxUrl(job.job_id)} target="_blank" rel="noreferrer">barlist.xlsx</a>
+                    {downloads.map((a) => (
+                      <a key={a.name} href={proArtifactUrl(a.download_url)} target="_blank" rel="noreferrer">
+                        {a.name}
+                      </a>
+                    ))}
+                  </div>
                 </div>
               )}
 
               {rows.length === 0 ? (
                 <div className="empty-hint">No bars extracted for this job.</div>
               ) : (
-                <div className="table-wrap">
-                  <table className="barlist">
-                    <thead>
-                      <tr>
-                        {DISPLAY_COLS.map((c) => <th key={c.key}>{c.label}</th>)}
-                        <th>Review</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredRows.map((r, i) => (
-                        <tr key={i} className={isTruthyFlag(r.NeedsReview) ? 'row-review' : ''}>
-                          {DISPLAY_COLS.map((c) => (
-                            <td key={c.key} className={['DimA', 'DimB', 'DimC', 'DimG', 'Quantity'].includes(c.key) ? 'mono dim' : ''}>
-                              {String(r[c.key] ?? '')}
-                            </td>
-                          ))}
-                          <td className="col-notes">{isTruthyFlag(r.NeedsReview) ? String(r.NeedsReviewReason ?? 'flagged') : ''}</td>
+                <div className="pro-review">
+                  <div className="pro-doc">
+                    {docPages.length > 1 && (
+                      <div className="pro-doc-tabs">
+                        {docPages.map((p) => (
+                          <button
+                            key={p}
+                            className={`pro-filter-btn${p === activePage ? ' is-active' : ''}`}
+                            onClick={() => setPageNum(p)}
+                          >
+                            Page {p}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="pro-doc-canvas">
+                      <img
+                        src={proPageImageUrl(job.job_id, activePage)}
+                        alt={`Sheet page ${activePage}`}
+                        onLoad={(e) => setImgNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+                      />
+                      {selBox && imgNat && Number(selectedRow?.PageNumber) === activePage && (
+                        <div
+                          className="pro-bbox"
+                          style={{
+                            left: `${(selBox.x / imgNat.w) * 100}%`,
+                            top: `${(selBox.y / imgNat.h) * 100}%`,
+                            width: `${(selBox.w / imgNat.w) * 100}%`,
+                            height: `${(selBox.h / imgNat.h) * 100}%`,
+                          }}
+                        />
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pro-list">
+                    <table className="barlist pro-compact">
+                      <thead>
+                        <tr>
+                          {COMPACT_COLS.map((c) => <th key={c.key}>{c.label}</th>)}
+                          <th aria-label="Review flag"></th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {filteredRows.map((r) => {
+                          const idx = Number(r._row_idx)
+                          const flagged = isTruthyFlag(r.NeedsReview)
+                          const isSel = idx === selectedIdx
+                          return (
+                            <tr
+                              key={idx}
+                              className={`pro-row${flagged ? ' row-review' : ''}${isSel ? ' is-selected' : ''}`}
+                              onClick={() => selectRow(r)}
+                            >
+                              {COMPACT_COLS.map((c) => (
+                                <td key={c.key} className={`${c.mono ? 'mono' : ''}${c.dim ? ' dim' : ''}`}>
+                                  {String(r[c.key] ?? '')}
+                                  {c.key === 'BarMark' && r._overridden === true && (
+                                    <span className="pro-edited-mark" title="Edited — original extraction preserved underneath">*</span>
+                                  )}
+                                </td>
+                              ))}
+                              <td className="pro-flag-cell">{flagged ? '⚠' : ''}</td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+
+                    {selectedRow ? (
+                      <div className="pro-evidence">
+                        <div className="pro-evidence-head">
+                          <span>
+                            Mark {String(selectedRow.BarMark ?? '—')} · {String(selectedRow.BarSize ?? '')} · {String(selectedRow.Quantity ?? '')}×
+                            {selectedRow._overridden === true && <span className="pro-edited-chip">edited</span>}
+                          </span>
+                          {!editing ? (
+                            <button className="btn-source" onClick={startEdit}>Edit</button>
+                          ) : (
+                            <span className="pro-edit-actions">
+                              <button className="btn-source" onClick={saveEdit} disabled={saving}>
+                                {saving ? 'Saving…' : 'Save'}
+                              </button>
+                              <button className="btn-source" onClick={() => setEditing(false)} disabled={saving}>
+                                Cancel
+                              </button>
+                            </span>
+                          )}
+                        </div>
+
+                        {editing ? (
+                          <>
+                            <div className="pro-edit-grid">
+                              {EDIT_FIELDS.map((f) => (
+                                <div key={f.key}>
+                                  <label htmlFor={`pro-edit-${f.key}`}>{f.label}</label>
+                                  <input
+                                    id={`pro-edit-${f.key}`}
+                                    type="text"
+                                    value={draft[f.key] ?? ''}
+                                    onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                            <label className="pro-feed-gold">
+                              <input
+                                type="checkbox"
+                                checked={feedGold}
+                                onChange={(e) => setFeedGold(e.target.checked)}
+                              />
+                              Use this correction to improve future extractions
+                            </label>
+                          </>
+                        ) : (
+                          <dl className="pro-evidence-dl">
+                            <dt>Location</dt>
+                            <dd>{String(selectedRow.Location || '—')}</dd>
+                            <dt>Dims</dt>
+                            <dd className="mono">
+                              A {String(selectedRow.DimA || '—')} · B {String(selectedRow.DimB || '—')} · C {String(selectedRow.DimC || '—')} · G {String(selectedRow.DimG || '—')} · L {String(selectedRow.CutLengthFinal || '—')}
+                            </dd>
+                            <dt>Detail</dt>
+                            <dd>{String(selectedRow.GoverningDetailRef || '—')} · {String(selectedRow.PlanViewRef || '—')}</dd>
+                            <dt>Evidence</dt>
+                            <dd>{String(selectedRow.EvidenceText || '—')}</dd>
+                          </dl>
+                        )}
+
+                        {flaggedReason(selectedRow) && (
+                          <div className="pro-evidence-flag">⚠ {flaggedReason(selectedRow)}</div>
+                        )}
+                        {!editing && !selBox && (
+                          <div className="pro-evidence-note">
+                            No pixel region captured for this bar — evidence shown from the extraction, not a box on the sheet.
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="pro-evidence pro-evidence-empty">
+                        Select a bar to see its drawing evidence.
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </>

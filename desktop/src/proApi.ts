@@ -113,6 +113,45 @@ export function proArtifactUrl(downloadUrl: string): string {
   return `${PRO_BASE}${downloadUrl}`
 }
 
+// Rendered page image (page is 1-based) — the source drawing for the
+// evidence-linked review view.
+export function proPageImageUrl(jobId: string, page: number): string {
+  return `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/pages/${page}`
+}
+
+// On-the-fly Excel export of the barlist (openpyxl server-side).
+export function proXlsxUrl(jobId: string): string {
+  return `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/export/xlsx`
+}
+
+// Override one field of one barlist row. Overrides persist in the job store
+// and are merged into GET /rows. `feedToGold` marks the correction as a
+// (predicted, corrected) training pair for the retrieval-memory flywheel.
+export async function overrideProRow(
+  jobId: string,
+  rowIdx: number,
+  field: string,
+  newValue: string,
+  feedToGold = false,
+): Promise<void> {
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows/${rowIdx}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ field, new_value: newValue, feed_to_gold: feedToGold }),
+  })
+  if (!res.ok) throw await proError(res)
+}
+
+// Clear NeedsReview flags — all rows, or only the currently-flagged ones.
+export async function acceptProRows(jobId: string, reviewedOnly: boolean): Promise<{ accepted: number }> {
+  const res = await fetch(
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/accept?reviewed_only=${reviewedOnly}`,
+    { method: 'POST' },
+  )
+  if (!res.ok) throw await proError(res)
+  return res.json() as Promise<{ accepted: number }>
+}
+
 // Poll a job until it reaches a terminal state, calling onUpdate after every
 // poll. Simple + robust beats SSE for a first cut — no EventSource
 // reconnect/CORS edge cases to chase. Returns the final job.
