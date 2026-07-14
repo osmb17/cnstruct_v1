@@ -290,6 +290,26 @@ def list_templates() -> dict[str, Any]:
     return {"templates": ordered_template_names()}
 
 
+# NOTE: declared before /api/templates/{name} so "index" isn't eaten as a name.
+@app.get("/api/templates/index")
+def template_index() -> dict[str, Any]:
+    """Search index: Caltrans plan sheets + detailer terms per template.
+
+    Powers the find-by-sheet box (Dane 7-14: type the Caltrans page number or
+    the unit name and the structure pops up).
+    """
+    from vistadetail.engine.templates import PLAN_INDEX
+    entries = [
+        {
+            "name": name,
+            "plans": PLAN_INDEX.get(name, {}).get("plans", []),
+            "terms": PLAN_INDEX.get(name, {}).get("terms", []),
+        }
+        for name in ordered_template_names()
+    ]
+    return {"entries": entries}
+
+
 @app.get("/api/templates/{name}")
 def get_template(name: str) -> dict[str, Any]:
     """Return one template's input schema so a frontend can render its form."""
@@ -531,6 +551,128 @@ def export_xlsx(req: GenerateRequest) -> Response:
     filename = _safe_filename(template.name, "xlsx")
     return Response(
         content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+# ── Bars-based exports (CnstructPRO bridge) ───────────────────────────────────
+# The exports above re-run the engine from (template, inputs). These accept an
+# explicit bar list instead — e.g. a reviewed CnstructPRO extraction — and feed
+# the exact same writers, so shop-output formatting stays single-sourced here.
+
+class ExportBarIn(BaseModel):
+    mark: str = ""
+    size: str = ""
+    qty: int = 0
+    length: str = ""          # feet-inches ("8-9", 5'-6") or decimal feet
+    shape: str = ""
+    bend_type: str = ""
+    leg_a: str = ""
+    leg_b: str = ""
+    leg_c: str = ""
+    leg_d: str = ""
+    leg_g: str = ""
+    notes: str = ""
+    ref: str = ""
+    review_flag: str = ""
+
+
+class ExportBarsRequest(BaseModel):
+    bars: list[ExportBarIn]
+    title: str = "CnstructPRO"
+    job_info: dict[str, str] = {}
+
+
+def _leg_in(raw: str) -> float | None:
+    ft = parse_ft_in(raw)
+    return round(ft * 12.0, 2) if ft is not None and ft > 0 else None
+
+
+def _bars_from_payload(items: list[ExportBarIn]):
+    """Build BarRows from client bars; collect per-row reasons for rejects.
+
+    Conservative on purpose: a row that can't make a valid shop line (no
+    size, qty < 1, unparseable length) rejects the request rather than being
+    silently dropped — a short shop list reads as complete when it isn't.
+    """
+    from vistadetail.engine.schema import BarRow
+
+    bars: list[BarRow] = []
+    problems: list[str] = []
+    for i, b in enumerate(items):
+        label = b.mark.strip() or f"row {i + 1}"
+        length_ft = parse_ft_in(b.length)
+        if not b.size.strip():
+            problems.append(f"{label}: missing bar size")
+        elif b.qty < 1:
+            problems.append(f"{label}: quantity must be >= 1 (got {b.qty})")
+        elif length_ft is None or length_ft <= 0:
+            problems.append(f"{label}: missing or unparseable length '{b.length}'")
+        else:
+            bars.append(BarRow(
+                mark=b.mark.strip(),
+                size=b.size.strip(),
+                qty=b.qty,
+                length_in=round(length_ft * 12.0, 2),
+                shape=b.shape.strip() or "Str",
+                bend_type=b.bend_type.strip(),
+                leg_a_in=_leg_in(b.leg_a),
+                leg_b_in=_leg_in(b.leg_b),
+                leg_c_in=_leg_in(b.leg_c),
+                leg_d_in=_leg_in(b.leg_d),
+                leg_g_in=_leg_in(b.leg_g),
+                notes=b.notes,
+                ref=b.ref,
+                review_flag=b.review_flag,
+                source_rule="imported_bars",
+            ))
+    return bars, problems
+
+
+@app.post("/api/export_bars/{format}")
+def export_bars(format: str, req: ExportBarsRequest) -> Response:
+    """Export an explicit bar list (no engine run) as csv, pdf, xml, or xlsx."""
+    if format not in {"csv", "pdf", "xml", "xlsx"}:
+        raise HTTPException(status_code=400, detail=f"Unsupported format '{format}'")
+    if not req.bars:
+        raise HTTPException(status_code=400, detail="No bars to export")
+    bars, problems = _bars_from_payload(req.bars)
+    if problems:
+        raise HTTPException(
+            status_code=400,
+            detail="Not exportable — fix these rows first: " + "; ".join(problems[:12]),
+        )
+
+    name = req.title.strip() or "CnstructPRO"
+    job_info = {k: v for k, v in (req.job_info or {}).items() if v}
+    filename = _safe_filename(name, format)
+
+    if format == "csv":
+        buf = io.StringIO()
+        csv.writer(buf).writerows(barlist_to_rows(bars))
+        return Response(
+            content=buf.getvalue(),
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    if format == "pdf":
+        from web.pdf_gen import make_pdf
+        return Response(
+            content=make_pdf(bars, name, job_info or None),
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    if format == "xml":
+        from web.exporters import make_xml
+        return Response(
+            content=make_xml(bars, name, job_info or None),
+            media_type="application/xml",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    from web.exporters import make_xlsx
+    return Response(
+        content=make_xlsx(bars, name, job_info or None),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

@@ -284,6 +284,24 @@ class TestRefMapCoverage:
                 )
 
 
+class TestPlanIndex:
+    """PLAN_INDEX (find-by-Caltrans-sheet search) must track the registry."""
+
+    def test_keys_match_registry_exactly(self):
+        from vistadetail.engine.templates import PLAN_INDEX
+        assert set(PLAN_INDEX) == set(TEMPLATE_REGISTRY), (
+            "PLAN_INDEX out of sync with TEMPLATE_REGISTRY — "
+            f"missing: {set(TEMPLATE_REGISTRY) - set(PLAN_INDEX)}, "
+            f"stale: {set(PLAN_INDEX) - set(TEMPLATE_REGISTRY)}"
+        )
+
+    def test_entries_are_string_lists(self):
+        from vistadetail.engine.templates import PLAN_INDEX
+        for name, e in PLAN_INDEX.items():
+            assert isinstance(e.get("plans"), list) and isinstance(e.get("terms"), list), name
+            assert all(isinstance(s, str) and s for s in e["plans"] + e["terms"]), name
+
+
 # ===========================================================================
 # 5. Cut optimizer tests
 # ===========================================================================

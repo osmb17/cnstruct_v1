@@ -106,6 +106,19 @@ export async function fetchTemplateSchema(name: string): Promise<TemplateSchema>
   return getJSON<TemplateSchema>(`/api/templates/${encodeURIComponent(name)}`)
 }
 
+// Search index for the find-by-sheet box: Caltrans plan sheets + detailer
+// terms per template (e.g. "D89A" or "wingwall" -> the right structure).
+export interface TemplateIndexEntry {
+  name: string
+  plans: string[]
+  terms: string[]
+}
+
+export async function fetchTemplateIndex(): Promise<TemplateIndexEntry[]> {
+  const data = await getJSON<{ entries: TemplateIndexEntry[] }>('/api/templates/index')
+  return data.entries
+}
+
 export async function generateBarlist(
   template: string,
   inputs: FormState,

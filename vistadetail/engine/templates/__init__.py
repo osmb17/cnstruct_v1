@@ -78,6 +78,40 @@ TEMPLATE_ALIASES: dict = {
 }
 
 
+# Search index: Caltrans standard-plan sheets + the unit names detailers use,
+# per template (Dane 2026-07-14: "input the page number in Caltrans and unit
+# name or number, then the structure will pop up"). Sheets come from the
+# template docstrings; terms are the words a detailer would actually type.
+# Keys MUST be current registry names (guarded by a unit test).
+PLAN_INDEX: dict[str, dict[str, list[str]]] = {
+    "G2 Inlet":               {"plans": ["D73A"], "terms": ["G2", "grate inlet", "storm drain"]},
+    "G2 Inlet Top":           {"plans": ["D73A"], "terms": ["G2 top", "inlet top"]},
+    "G2 Expanded Inlet":      {"plans": ["D73A"], "terms": ["G2E", "expanded inlet"]},
+    "G2 Expanded Inlet Top":  {"plans": ["D73A"], "terms": ["G2E top", "expanded top", "ex-g2"]},
+    "G1 Inlet":               {"plans": ["D72", "D72B"], "terms": ["G1", "grate inlet"]},
+    "G3 Inlet":               {"plans": ["D72", "D72B"], "terms": ["G3"]},
+    "G4 Inlet":               {"plans": ["D72", "D72B"], "terms": ["G4"]},
+    "G5 Inlet":               {"plans": ["D72", "D72B"], "terms": ["G5"]},
+    "G6 Inlet":               {"plans": ["D72", "D72B"], "terms": ["G6"]},
+    "Straight Headwall":      {"plans": ["D89A", "D89B"], "terms": ["headwall", "HW", "endwall"]},
+    "L Headwall":             {"plans": ["D89A", "D89B"], "terms": ["L headwall", "LHW"]},
+    "Box Culvert":            {"plans": ["D80", "D81"], "terms": ["RCB", "culvert", "single box"]},
+    "Double Box Culvert":     {"plans": ["D80", "D81"], "terms": ["RCB", "double box", "twin box"]},
+    "Junction Structure":     {"plans": ["D91A", "D91B"], "terms": ["junction", "JS", "manhole box"]},
+    "Box Culvert Wingwall":   {"plans": ["D84", "D85"], "terms": ["wingwall", "WW", "flared wall"]},
+    "Concrete Pipe Collar":   {"plans": [], "terms": ["collar", "pipe collar"]},
+    "Pipe Encasement":        {"plans": [], "terms": ["encasement", "concrete cap", "pipe cap"]},
+    "Retaining Wall Type 1":  {"plans": ["B3-1A", "B3-1B", "B3-1C"],
+                               "terms": ["retaining wall", "RW", "type 1", "cantilever wall"]},
+    "Flat Slab":              {"plans": [], "terms": ["slab", "top slab", "lid"]},
+    "Dual Slab":              {"plans": [], "terms": ["dual slab", "double slab"]},
+    "Slab on Grade":          {"plans": [], "terms": ["SOG", "grade slab", "paving slab"]},
+    "Fuel Foundation":        {"plans": [], "terms": ["fuel", "tank foundation", "generator pad"]},
+    "Drilled Shaft Cage":     {"plans": [], "terms": ["cage", "drilled shaft", "caisson", "CIDH", "pier"]},
+    "Catch Basin (Draft)":    {"plans": [], "terms": ["catch basin", "CB", "vault"]},
+}
+
+
 def resolve_template(name: str):
     """Look up a template by its current name or a retired alias.
 

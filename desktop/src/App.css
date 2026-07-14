@@ -1421,3 +1421,59 @@ table.barlist .shape-img {
 .btn-save-side:hover:not(:disabled) { border-color: var(--accent); }
 .btn-save-side:disabled { opacity: 0.45; cursor: default; }
 .side-jobs { margin-top: 18px; }
+
+/* ── Find-by-sheet search (Caltrans page number / unit name) ─────── */
+.tpl-search { position: relative; margin-bottom: 8px; }
+.tpl-search-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.84rem;
+  background: var(--bg);
+}
+.tpl-search-input:focus { outline: none; border-color: var(--accent); background: var(--panel); }
+.tpl-search-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  padding: 5px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+  max-height: 320px;
+  overflow-y: auto;
+}
+.tpl-search-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  background: none;
+  border: none;
+  border-radius: 7px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.tpl-search-item:hover { background: var(--bg); }
+.tpl-search-name { font-size: 0.85rem; font-weight: 600; color: var(--ink); }
+.tpl-search-plans { display: flex; gap: 4px; flex: none; }
+.tpl-plan-chip {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.66rem;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.tpl-plan-chip.is-hit { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tpl-search-empty { padding: 9px 10px; font-size: 0.8rem; color: var(--muted); }

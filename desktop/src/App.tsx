@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { UserButton } from '@clerk/clerk-react'
 import {
-  fetchTemplatesReady, fetchTemplateSchema, generateBarlist, fetchDiagram, downloadExport,
-  saveRun, listHistory, loadHistory, deleteHistory, fetchMascot,
+  fetchTemplatesReady, fetchTemplateSchema, fetchTemplateIndex, generateBarlist, fetchDiagram,
+  downloadExport, saveRun, listHistory, loadHistory, deleteHistory, fetchMascot,
   fetchStandardTable, CAD_3D_TEMPLATES, CAD_TARGETS,
 } from './api'
-import type { DiagramView, DxfFlavor, ExportFormat, HistoryEntry, StandardTable } from './api'
+import type {
+  DiagramView, DxfFlavor, ExportFormat, HistoryEntry, StandardTable, TemplateIndexEntry,
+} from './api'
 import type { FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
 import { TEMPLATE_LAYOUTS } from './templateLayouts'
@@ -33,6 +35,10 @@ export default function App() {
 
   const [templates, setTemplates] = useState<string[]>([])
   const [selected, setSelected] = useState<string>('')
+  // Find-by-sheet search (Dane 7-14): type a Caltrans page number or unit name
+  // and pick the structure without knowing our template names.
+  const [tplIndex, setTplIndex] = useState<TemplateIndexEntry[]>([])
+  const [query, setQuery] = useState('')
   const [schema, setSchema] = useState<TemplateSchema | null>(null)
   const [values, setValues] = useState<FormState>({})
   const [result, setResult] = useState<GenerateResult | null>(null)
@@ -85,6 +91,8 @@ export default function App() {
         // and the auth token are ready, so we don't race Clerk at first mount
         // and silently 401 into a forever-empty list. Quietly on failure.
         listHistory().then(setHistoryEntries).catch(() => {})
+        // Search index for the find-by-sheet box; quietly optional.
+        fetchTemplateIndex().then(setTplIndex).catch(() => {})
       })
       .catch((e) => setError(`Cannot reach the calculation engine: ${e.message}`))
       .finally(() => setBooting(false))
@@ -281,6 +289,30 @@ export default function App() {
     }
   }
 
+  // Find-by-sheet matches: case-insensitive, punctuation-insensitive substring
+  // over the template name, its Caltrans sheets, and detailer terms — so
+  // "b31a", "B3-1A", "d89", "wing", or "junction" all land on the structure.
+  const searchMatches = useMemo(() => {
+    const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+    const q = norm(query)
+    if (!q) return []
+    return tplIndex
+      .map((e) => {
+        const hitPlan = e.plans.find((p) => norm(p).includes(q) || q.includes(norm(p)))
+        const hitTerm = e.terms.find((t) => norm(t).includes(q))
+        const hitName = norm(e.name).includes(q)
+        if (!hitPlan && !hitTerm && !hitName) return null
+        return { entry: e, hitPlan: hitPlan ?? null }
+      })
+      .filter((m): m is { entry: TemplateIndexEntry; hitPlan: string | null } => m !== null)
+      .slice(0, 8)
+  }, [query, tplIndex])
+
+  function pickSearchMatch(name: string) {
+    setQuery('')
+    if (name !== selected) setSelected(name)
+  }
+
   const summary = useMemo(() => {
     if (!result) return null
     // Weight card removed per Dane's review (not needed in the results summary).
@@ -315,6 +347,46 @@ export default function App() {
         {/* ── Left: inputs ─────────────────────────────────────── */}
         <aside className="panel inputs">
           <label className="control-label control-label-hero">Structure Type</label>
+
+          <div className="tpl-search">
+            <input
+              className="tpl-search-input"
+              type="search"
+              placeholder='Find by Caltrans sheet or unit — "D89A", "B3-1", "G3"…'
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && searchMatches.length > 0) {
+                  e.preventDefault()
+                  pickSearchMatch(searchMatches[0].entry.name)
+                } else if (e.key === 'Escape') {
+                  setQuery('')
+                }
+              }}
+              aria-label="Find structure by Caltrans sheet or unit name"
+            />
+            {query.trim() !== '' && (
+              <div className="tpl-search-menu" role="listbox">
+                {searchMatches.length === 0 && (
+                  <div className="tpl-search-empty">No match — try a sheet like D89A or a word like wingwall.</div>
+                )}
+                {searchMatches.map((m) => (
+                  <button key={m.entry.name} className="tpl-search-item" role="option"
+                          onMouseDown={(e) => { e.preventDefault(); pickSearchMatch(m.entry.name) }}>
+                    <span className="tpl-search-name">{m.entry.name}</span>
+                    {m.entry.plans.length > 0 && (
+                      <span className="tpl-search-plans">
+                        {m.entry.plans.map((p) => (
+                          <span key={p} className={'tpl-plan-chip' + (p === m.hitPlan ? ' is-hit' : '')}>{p}</span>
+                        ))}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           <select
             className="template-select"
             value={selected}
