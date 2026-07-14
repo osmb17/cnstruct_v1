@@ -58,10 +58,11 @@ const interiorOf = (extField: string, label: string, hint: string): DerivedField
     return fmtInches(Math.max(0, ext * 12 - 2 * wallThickIn(v)))
   },
   // Editing the interior writes back the exterior: ext = interior + 2×T.
+  // Written as feet-inches so the exterior field keeps the plan look.
   toField: (typed, v) => {
     const interiorFt = parseFtInFeet(typed)
     if (interiorFt == null) return v[extField] ?? ''
-    return String(interiorFt + (2 * wallThickIn(v)) / 12)
+    return fmtInches(interiorFt * 12 + 2 * wallThickIn(v))
   },
 })
 
@@ -82,7 +83,7 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
           },
           toField: (typed) => {
             const y = parseFtInFeet(typed)
-            return y == null ? '' : String(y)
+            return y == null ? '' : fmtInches(y * 12)
           },
         },
       ],
@@ -106,7 +107,7 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
           // Editing interior writes back exterior: Y = interior + 2×T.
           toField: (typed, v) => {
             const yi = parseFtInFeet(typed)
-            return yi == null ? '' : String(yi + (2 * wallThickIn(v)) / 12)
+            return yi == null ? '' : fmtInches(yi * 12 + 2 * wallThickIn(v))
           },
         },
       ],
@@ -177,7 +178,7 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
           // H1 = H + 1'-0"  ⟹  H = H1 − 1'-0"
           toField: (typed, _v) => {
             const h1 = parseFtInFeet(typed)
-            return h1 == null ? (_v.wall_height_ft ?? '') : String(h1 - 1)
+            return h1 == null ? (_v.wall_height_ft ?? '') : fmtInches((h1 - 1) * 12)
           },
         },
       ],

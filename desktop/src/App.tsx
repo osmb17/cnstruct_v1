@@ -19,6 +19,7 @@ import StandardRefSlice from './components/StandardRefSlice'
 import type { AppMode } from './components/ModeSwitch'
 import CnstructPro from './components/CnstructPro'
 import { IS_LAYOUT_PREVIEW, IS_TAURI } from './lib/runtime'
+import { fmtInches } from './lib/fmt'
 import './App.css'
 
 type Job = { detailer: string; project: string; jobNo: string }
@@ -119,7 +120,15 @@ export default function App() {
         const seeded: FormState = {}
         for (const f of s.inputs) {
           const isBool = f.dtype === 'bool' || (f.dtype === 'float' && f.min === 0 && f.max === 1)
-          seeded[f.name] = isBool ? Boolean(f.default) : ((f.default ?? '') as FormValue)
+          if (isBool) {
+            seeded[f.name] = Boolean(f.default)
+          } else if (f.is_feet_inches && !f.choices && typeof f.default === 'number') {
+            // Dimension defaults read like a plan, not a spreadsheet: 5.667 ->
+            // 5'-8". Typing decimals still works (the API parses both).
+            seeded[f.name] = fmtInches(f.default * 12)
+          } else {
+            seeded[f.name] = (f.default ?? '') as FormValue
+          }
         }
         setValues(seeded)
       })
