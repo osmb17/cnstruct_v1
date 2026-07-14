@@ -671,6 +671,12 @@ def history_get(run_id: int, user: Optional[str] = Depends(require_user)) -> dic
         run = history.load_run(run_id)
     if run is None:
         raise HTTPException(status_code=404, detail=f"No run with id {run_id}")
+    # Saved runs can carry a retired template name (e.g. "Wingwall"). Return the
+    # canonical name so the frontend's template picker and layout lookups match;
+    # unknown names pass through untouched and fail cleanly on generate.
+    tpl = _resolve_registry_name(run.get("template", ""))
+    if tpl is not None:
+        run["template"] = tpl.name
     return run
 
 

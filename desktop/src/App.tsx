@@ -45,6 +45,8 @@ export default function App() {
   const [views, setViews] = useState<DiagramView[]>([])
   const [viewIdx, setViewIdx] = useState(0)
   const [exporting, setExporting] = useState<ExportFormat | null>(null)
+  const [exportOpen, setExportOpen] = useState(false)
+  const exportRef = useRef<HTMLDivElement>(null)
   const [cadTarget, setCadTarget] = useState<string>(
     () => localStorage.getItem('cnstruct.cadTarget') ?? CAD_TARGETS[0].label,
   )
@@ -155,6 +157,27 @@ export default function App() {
   // resets for the new barlist.
   useEffect(() => { if (result) setResultNonce((n) => n + 1) }, [result])
 
+  // Recent saved jobs live in the sidebar (Claude-style recents), so load the
+  // list up front. Quietly: an empty sidebar beats a boot-time error banner.
+  useEffect(() => {
+    listHistory().then(setHistoryEntries).catch(() => {})
+  }, [])
+
+  // Close the export menu on outside click or Escape.
+  useEffect(() => {
+    if (!exportOpen) return
+    const onDown = (ev: MouseEvent) => {
+      if (exportRef.current && !exportRef.current.contains(ev.target as Node)) setExportOpen(false)
+    }
+    const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') setExportOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [exportOpen])
+
   function onFieldChange(name: string, value: FormValue) {
     setValues((v) => ({ ...v, [name]: value }))
   }
@@ -206,6 +229,8 @@ export default function App() {
       })
       setSaveMsg('Saved')
       setTimeout(() => setSaveMsg(null), 2000)
+      // Refresh the sidebar recents so the new job shows up immediately.
+      listHistory().then(setHistoryEntries).catch(() => {})
     } catch (e) {
       setError(`Save failed: ${(e as Error).message}`)
     }
@@ -272,9 +297,6 @@ export default function App() {
       <header className="topbar">
         <span className="logo">CNSTRUCT</span>
         <span className="title">{mode === 'pro' ? 'PRO — Upload & Extract' : 'Rebar Detail Generator'}</span>
-        {mode === 'classic' && (
-          <button className="btn-history" onClick={openHistory}>Saved Jobs</button>
-        )}
         <button
           className="mode-link"
           onClick={() => changeMode(mode === 'classic' ? 'pro' : 'classic')}
@@ -302,6 +324,24 @@ export default function App() {
           >
             {templates.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
+
+          {historyEntries.length > 0 && (
+            <div className="side-jobs">
+              <label className="control-label">Saved Jobs</label>
+              {historyEntries.slice(0, 6).map((e) => (
+                <button key={e.id} className="side-job" onClick={() => onOpenRun(e.id)}
+                        title={`${e.project || 'No project'} · ${e.total_bars} bars · open this job`}>
+                  <span className="side-job-name">{e.template}</span>
+                  <span className="side-job-meta">
+                    {(e.job_number || e.project || 'no job #')} · {e.created_at.slice(0, 10)}
+                  </span>
+                </button>
+              ))}
+              <button className="side-jobs-all" onClick={openHistory}>
+                View all{historyEntries.length > 6 ? ` (${historyEntries.length})` : ''}
+              </button>
+            </div>
+          )}
 
           <div className="job-row">
             <input placeholder="Detailer" value={job.detailer}
@@ -398,63 +438,61 @@ export default function App() {
               </div>
 
               <div className="export-bar">
-                <button
-                  className="btn-export"
-                  onClick={() => onExport('csv')}
-                  disabled={exporting !== null}
-                >
-                  {exporting === 'csv' ? 'Exporting…' : 'Export CSV'}
-                </button>
-                <button
-                  className="btn-export"
-                  onClick={() => onExport('xlsx')}
-                  disabled={exporting !== null}
-                >
-                  {exporting === 'xlsx' ? 'Exporting…' : 'Export Excel'}
-                </button>
-                <button
-                  className="btn-export"
-                  onClick={() => onExport('xml')}
-                  disabled={exporting !== null}
-                >
-                  {exporting === 'xml' ? 'Exporting…' : 'Export XML'}
-                </button>
-                <button
-                  className="btn-export"
-                  onClick={() => onExport('pdf')}
-                  disabled={exporting !== null}
-                >
-                  {exporting === 'pdf' ? 'Exporting…' : 'Export PDF'}
-                </button>
-                {CAD_3D_TEMPLATES.includes(selected) && (
-                  <span className="export-cad">
-                    <select
-                      className="cad-target"
-                      value={cadTarget}
-                      onChange={(e) => {
-                        setCadTarget(e.target.value)
-                        localStorage.setItem('cnstruct.cadTarget', e.target.value)
-                      }}
-                      disabled={exporting !== null}
-                      title="Pick the program you'll open the 3D model in — we send the file format it understands"
-                    >
-                      {CAD_TARGETS.map((t) => (
-                        <option key={t.label} value={t.label}>{t.label}</option>
+                <div className="export-wrap" ref={exportRef}>
+                  <button
+                    className="btn-export-main"
+                    onClick={() => setExportOpen((o) => !o)}
+                    disabled={exporting !== null}
+                    aria-haspopup="menu"
+                    aria-expanded={exportOpen}
+                  >
+                    {exporting !== null ? 'Exporting…' : 'Export'}
+                    <span className="export-chev" aria-hidden>▾</span>
+                  </button>
+                  {exportOpen && (
+                    <div className="export-menu" role="menu">
+                      {([
+                        ['csv', 'CSV'],
+                        ['xlsx', 'Excel'],
+                        ['xml', 'XML'],
+                        ['pdf', 'PDF'],
+                      ] as [ExportFormat, string][]).map(([fmt, label]) => (
+                        <button key={fmt} className="export-item" role="menuitem"
+                          onClick={() => { setExportOpen(false); onExport(fmt) }}>
+                          {label}
+                        </button>
                       ))}
-                    </select>
-                    <button
-                      className="btn-export"
-                      onClick={() => {
-                        const t = CAD_TARGETS.find((c) => c.label === cadTarget) ?? CAD_TARGETS[0]
-                        onExport(t.format, t.flavor)
-                      }}
-                      disabled={exporting !== null}
-                      title="3D model — solid rebar tubes at real diameters, one layer per mark"
-                    >
-                      {exporting === 'dxf' || exporting === 'ifc' ? 'Exporting…' : 'Export 3D CAD'}
-                    </button>
-                  </span>
-                )}
+                      {CAD_3D_TEMPLATES.includes(selected) && (
+                        <>
+                          <div className="export-sep" />
+                          <div className="export-cad-block">
+                            <span className="export-cad-label">3D model for</span>
+                            <select
+                              className="cad-target"
+                              value={cadTarget}
+                              onChange={(e) => {
+                                setCadTarget(e.target.value)
+                                localStorage.setItem('cnstruct.cadTarget', e.target.value)
+                              }}
+                            >
+                              {CAD_TARGETS.map((t) => (
+                                <option key={t.label} value={t.label}>{t.label}</option>
+                              ))}
+                            </select>
+                            <button className="export-item export-cad-go"
+                              onClick={() => {
+                                const t = CAD_TARGETS.find((c) => c.label === cadTarget) ?? CAD_TARGETS[0]
+                                setExportOpen(false)
+                                onExport(t.format, t.flavor)
+                              }}>
+                              Download 3D model
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
                 <button className="btn-export btn-save" onClick={onSaveJob}>
                   {saveMsg ?? 'Save Job'}
                 </button>

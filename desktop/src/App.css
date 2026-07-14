@@ -1282,3 +1282,124 @@ table.barlist .shape-img {
   color: var(--muted);
   font-size: 0.9rem;
 }
+
+/* ── Sidebar saved jobs (Claude-style recents) ───────────────────── */
+.side-jobs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+.side-job {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  width: 100%;
+  padding: 7px 10px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: var(--ink);
+  transition: background 0.12s ease;
+}
+.side-job:hover { background: var(--bg); }
+.side-job:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.side-job-name {
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.side-job-meta {
+  font-size: 0.72rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.side-jobs-all {
+  align-self: flex-start;
+  margin: 2px 0 0 10px;
+  padding: 2px 0;
+  background: none;
+  border: none;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+.side-jobs-all:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── Export menu (one button, formats inside) ────────────────────── */
+.export-wrap { position: relative; display: inline-block; }
+.btn-export-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 20px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.btn-export-main:hover:not(:disabled) { background: var(--accent-dark); }
+.btn-export-main:disabled { opacity: 0.6; cursor: default; }
+.export-chev { font-size: 0.7rem; line-height: 1; }
+.export-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  min-width: 230px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+}
+.export-item {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  background: none;
+  border: none;
+  border-radius: 7px;
+  text-align: left;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+.export-item:hover { background: var(--bg); }
+.export-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.export-sep { height: 1px; background: var(--line); margin: 6px 4px; }
+.export-cad-block { display: flex; flex-direction: column; gap: 6px; padding: 4px 6px 2px; }
+.export-cad-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.export-cad-block .cad-target {
+  width: 100%;
+  font-size: 0.82rem;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  font-family: inherit;
+}
+.export-cad-go { font-weight: 700; }
