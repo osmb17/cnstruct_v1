@@ -17,7 +17,7 @@ export default function HistoryPanel({ entries, onOpen, onDelete, onClose }: Pro
         </div>
 
         {entries.length === 0 ? (
-          <p className="empty-hint">No saved jobs yet. Generate a barlist and click "Save Job".</p>
+          <p className="empty-hint">No saved jobs yet. Every barlist you generate is saved here automatically.</p>
         ) : (
           <table className="history-table">
             <thead>

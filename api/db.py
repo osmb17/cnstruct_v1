@@ -183,17 +183,42 @@ def set_plan(
 
 # ── Per-user job history (replaces the single-user SQLite store on the server) ─
 
-def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_weight_lb) -> int:
+def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_weight_lb,
+             match_templates=None) -> int:
+    """Upsert keyed on (user, template, project, job #) — see api/history.py.
+
+    Autosave fires on every Generate; same job updates its entry (and bumps
+    created_at so it floats to the top of recents), new job inserts.
+    `match_templates` adds retired display names so legacy rows are updated in
+    place (renamed to `template`) instead of duplicated.
+    """
     from psycopg2.extras import Json
     ji = job_info or {}
+    project, job_no, detailer = ji.get("Project", ""), ji.get("Job #", ""), ji.get("Detailer", "")
+    names = list(dict.fromkeys([template] + list(match_templates or [])))
     with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            """SELECT id FROM runs
+               WHERE clerk_user_id = %s AND template = ANY(%s) AND project = %s AND job_number = %s
+               ORDER BY id DESC LIMIT 1""",
+            (user_id, names, project, job_no),
+        )
+        row = cur.fetchone()
+        if row is not None:
+            cur.execute(
+                """UPDATE runs SET created_at = now(), template = %s, detailer = %s, inputs = %s,
+                       mark_count = %s, total_bars = %s, total_weight_lb = %s
+                   WHERE id = %s AND clerk_user_id = %s""",
+                (template, detailer, Json(inputs or {}), int(mark_count), int(total_bars),
+                 float(total_weight_lb), int(row[0]), user_id),
+            )
+            return int(row[0])
         cur.execute(
             """INSERT INTO runs (clerk_user_id, template, project, job_number, detailer,
                    inputs, mark_count, total_bars, total_weight_lb)
                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
-            (user_id, template, ji.get("Project", ""), ji.get("Job #", ""),
-             ji.get("Detailer", ""), Json(inputs or {}), int(mark_count),
-             int(total_bars), float(total_weight_lb)),
+            (user_id, template, project, job_no, detailer, Json(inputs or {}),
+             int(mark_count), int(total_bars), float(total_weight_lb)),
         )
         return int(cur.fetchone()[0])
 
@@ -203,9 +228,11 @@ def list_runs(user_id, limit: int = 200):
             "detailer", "mark_count", "total_bars", "total_weight_lb"]
     with _conn() as c, c.cursor() as cur:
         cur.execute(
+            # created_at first so an upserted old row floats to the top.
             """SELECT id, to_char(created_at, 'YYYY-MM-DD HH24:MI'), template, project,
                       job_number, detailer, mark_count, total_bars, total_weight_lb
-               FROM runs WHERE clerk_user_id = %s ORDER BY id DESC LIMIT %s""",
+               FROM runs WHERE clerk_user_id = %s
+               ORDER BY created_at DESC, id DESC LIMIT %s""",
             (user_id, limit),
         )
         return [dict(zip(cols, r)) for r in cur.fetchall()]

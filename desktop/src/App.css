@@ -218,6 +218,15 @@
 .pro-filter-btn:first-child { border-left: none; }
 .pro-filter-btn:hover:not(.is-active) { background: #f7f7f7; }
 .pro-filter-btn.is-active { background: var(--accent); color: #fff; }
+.pro-shop { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pro-shop-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-right: 2px;
+}
 .pro-downloads { display: flex; gap: 14px; flex-wrap: wrap; margin-left: auto; }
 .pro-downloads a {
   font-size: 0.8rem;
@@ -1404,22 +1413,6 @@ table.barlist .shape-img {
 }
 .export-cad-go { font-weight: 700; }
 
-/* Sidebar Save Job: quiet secondary under the primary Generate button. */
-.btn-save-side {
-  width: 100%;
-  margin-top: 10px;
-  padding: 11px;
-  background: var(--panel);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-weight: 700;
-  font-size: 0.9rem;
-  cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease;
-}
-.btn-save-side:hover:not(:disabled) { border-color: var(--accent); }
-.btn-save-side:disabled { opacity: 0.45; cursor: default; }
 .side-jobs { margin-top: 18px; }
 
 /* ── Find-by-sheet search (Caltrans page number / unit name) ─────── */

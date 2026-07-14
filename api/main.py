@@ -780,15 +780,27 @@ def export_ifc(req: GenerateRequest) -> Response:
 
 @app.post("/api/history")
 def history_save(req: SaveRunRequest, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
-    """Save a generated barlist to history (scoped per user on the server)."""
+    """Save a generated barlist to history (scoped per user on the server).
+
+    Saves under the CANONICAL template name, and the upsert also matches rows
+    stored under retired aliases (e.g. "Wingwall") so reopening a legacy-named
+    job updates it in place — renaming it — instead of leaving a duplicate.
+    """
+    from vistadetail.engine.templates import TEMPLATE_ALIASES
+    tpl = _resolve_registry_name(req.template)
+    canonical = tpl.name if tpl is not None else req.template
+    match_names = [canonical] + [old for old, new in TEMPLATE_ALIASES.items() if new == canonical]
+
     from api import db
     if db.HAS_DB:
-        run_id = db.save_run(user, req.template, req.inputs, req.job_info,
-                             req.mark_count, req.total_bars, req.total_weight_lb)
+        run_id = db.save_run(user, canonical, req.inputs, req.job_info,
+                             req.mark_count, req.total_bars, req.total_weight_lb,
+                             match_templates=match_names)
     else:
         from api import history
-        run_id = history.save_run(req.template, req.inputs, req.job_info,
-                                  req.mark_count, req.total_bars, req.total_weight_lb)
+        run_id = history.save_run(canonical, req.inputs, req.job_info,
+                                  req.mark_count, req.total_bars, req.total_weight_lb,
+                                  match_templates=match_names)
     return {"id": run_id}
 
 

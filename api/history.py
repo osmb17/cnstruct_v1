@@ -63,25 +63,45 @@ def save_run(
     mark_count: int,
     total_bars: int,
     total_weight_lb: float,
+    match_templates: list[str] | None = None,
 ) -> int:
+    """Upsert a run keyed on (template, project, job #).
+
+    Autosave fires on every Generate, so iterating on the same job must UPDATE
+    its entry (latest inputs win, timestamp bumps it to the top of recents)
+    rather than stack near-duplicates. A different template or job key starts
+    a new entry. `match_templates` may add retired display names so a
+    legacy-named row is updated in place (and renamed to `template`) instead
+    of duplicated.
+    """
     ji = job_info or {}
+    project, job_no, detailer = ji.get("Project", ""), ji.get("Job #", ""), ji.get("Detailer", "")
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    names = list(dict.fromkeys([template] + (match_templates or [])))
     with _connect() as conn:
+        row = conn.execute(
+            f"""SELECT id FROM runs
+                WHERE template IN ({', '.join('?' * len(names))})
+                  AND project = ? AND job_number = ?
+                ORDER BY id DESC LIMIT 1""",
+            (*names, project, job_no),
+        ).fetchone()
+        if row is not None:
+            conn.execute(
+                """UPDATE runs SET created_at = ?, template = ?, detailer = ?, inputs_json = ?,
+                       mark_count = ?, total_bars = ?, total_weight_lb = ?
+                   WHERE id = ?""",
+                (now, template, detailer, json.dumps(inputs or {}), int(mark_count),
+                 int(total_bars), float(total_weight_lb), int(row[0])),
+            )
+            return int(row[0])
         cur = conn.execute(
             """INSERT INTO runs
                (created_at, template, project, job_number, detailer,
                 inputs_json, mark_count, total_bars, total_weight_lb)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                datetime.now().strftime("%Y-%m-%d %H:%M"),
-                template,
-                ji.get("Project", ""),
-                ji.get("Job #", ""),
-                ji.get("Detailer", ""),
-                json.dumps(inputs or {}),
-                int(mark_count),
-                int(total_bars),
-                float(total_weight_lb),
-            ),
+            (now, template, project, job_no, detailer, json.dumps(inputs or {}),
+             int(mark_count), int(total_bars), float(total_weight_lb)),
         )
         return int(cur.lastrowid)
 
@@ -91,7 +111,9 @@ def list_runs(limit: int = 200) -> list[dict[str, Any]]:
             "detailer", "mark_count", "total_bars", "total_weight_lb"]
     with _connect() as conn:
         rows = conn.execute(
-            f"SELECT {', '.join(cols)} FROM runs ORDER BY id DESC LIMIT ?",
+            # created_at first: an upserted old row must float to the top of
+            # recents ("YYYY-MM-DD HH:MM" sorts lexicographically).
+            f"SELECT {', '.join(cols)} FROM runs ORDER BY created_at DESC, id DESC LIMIT ?",
             (limit,),
         ).fetchall()
     return [dict(zip(cols, row)) for row in rows]

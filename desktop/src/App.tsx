@@ -64,7 +64,6 @@ export default function App() {
   // Job history
   const [showHistory, setShowHistory] = useState(false)
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([])
-  const [saveMsg, setSaveMsg] = useState<string | null>(null)
   const pendingRestore = useRef<PendingRestore | null>(null)
   // One-shot: skip the standard-table auto-open for the next template switch
   // (set when reopening a saved job, so the picker doesn't pop over restored inputs).
@@ -195,6 +194,7 @@ export default function App() {
     try {
       const res = await generateBarlist(selected, values)
       setResult(res)
+      autoSave(selected, values, jobInfo(), res)
     } catch (e) {
       setError((e as Error).message)
       setResult(null)
@@ -225,21 +225,18 @@ export default function App() {
     Project: job.project, 'Job #': job.jobNo, Detailer: job.detailer,
   })
 
-  async function onSaveJob() {
-    if (!selected || !result) return
-    try {
-      await saveRun(selected, values, jobInfo(), {
-        mark_count: result.mark_count,
-        total_bars: result.total_bars,
-        total_weight_lb: result.total_weight_lb,
-      })
-      setSaveMsg('Saved')
-      setTimeout(() => setSaveMsg(null), 2000)
-      // Refresh the sidebar recents so the new job shows up immediately.
-      listHistory().then(setHistoryEntries).catch(() => {})
-    } catch (e) {
-      setError(`Save failed: ${(e as Error).message}`)
-    }
+  // Autosave: every successful Generate lands in Saved Jobs — no button.
+  // The backend upserts on (template, project, job #), so iterating on the
+  // same job updates one entry instead of stacking duplicates. Best-effort:
+  // a failed save never interrupts the barlist the user is looking at.
+  function autoSave(template: string, inputs: FormState, ji: Record<string, string>, res: GenerateResult) {
+    saveRun(template, inputs, ji, {
+      mark_count: res.mark_count,
+      total_bars: res.total_bars,
+      total_weight_lb: res.total_weight_lb,
+    })
+      .then(() => listHistory().then(setHistoryEntries).catch(() => {}))
+      .catch(() => {})
   }
 
   async function openHistory() {
@@ -417,11 +414,6 @@ export default function App() {
 
           <button className="btn-generate" onClick={onGenerate} disabled={loading || !schema}>
             {loading ? 'Generating…' : 'Generate Barlist'}
-          </button>
-
-          <button className="btn-save-side" onClick={onSaveJob} disabled={!result}
-                  title={result ? 'Save this run to your job history' : 'Generate a barlist first'}>
-            {saveMsg ?? 'Save Job'}
           </button>
 
           {historyEntries.length > 0 && (
