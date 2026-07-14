@@ -81,6 +81,10 @@ export default function App() {
         // Fetch the mascot only once the sidecar is up (templates loaded), so a
         // cold start doesn't leave us on the built-in fallback.
         fetchMascot().then(setMascot).catch(() => setMascot(null))
+        // Sidebar recents: fetch AFTER templates resolve — that proves the API
+        // and the auth token are ready, so we don't race Clerk at first mount
+        // and silently 401 into a forever-empty list. Quietly on failure.
+        listHistory().then(setHistoryEntries).catch(() => {})
       })
       .catch((e) => setError(`Cannot reach the calculation engine: ${e.message}`))
       .finally(() => setBooting(false))
@@ -156,12 +160,6 @@ export default function App() {
   // Any fresh result (generate, restore, reopen) advances the nonce so Ray
   // resets for the new barlist.
   useEffect(() => { if (result) setResultNonce((n) => n + 1) }, [result])
-
-  // Recent saved jobs live in the sidebar (Claude-style recents), so load the
-  // list up front. Quietly: an empty sidebar beats a boot-time error banner.
-  useEffect(() => {
-    listHistory().then(setHistoryEntries).catch(() => {})
-  }, [])
 
   // Close the export menu on outside click or Escape.
   useEffect(() => {
@@ -325,24 +323,6 @@ export default function App() {
             {templates.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
 
-          {historyEntries.length > 0 && (
-            <div className="side-jobs">
-              <label className="control-label">Saved Jobs</label>
-              {historyEntries.slice(0, 6).map((e) => (
-                <button key={e.id} className="side-job" onClick={() => onOpenRun(e.id)}
-                        title={`${e.project || 'No project'} · ${e.total_bars} bars · open this job`}>
-                  <span className="side-job-name">{e.template}</span>
-                  <span className="side-job-meta">
-                    {(e.job_number || e.project || 'no job #')} · {e.created_at.slice(0, 10)}
-                  </span>
-                </button>
-              ))}
-              <button className="side-jobs-all" onClick={openHistory}>
-                View all{historyEntries.length > 6 ? ` (${historyEntries.length})` : ''}
-              </button>
-            </div>
-          )}
-
           <div className="job-row">
             <input placeholder="Detailer" value={job.detailer}
               onChange={(e) => setJob({ ...job, detailer: e.target.value })} />
@@ -366,6 +346,29 @@ export default function App() {
           <button className="btn-generate" onClick={onGenerate} disabled={loading || !schema}>
             {loading ? 'Generating…' : 'Generate Barlist'}
           </button>
+
+          <button className="btn-save-side" onClick={onSaveJob} disabled={!result}
+                  title={result ? 'Save this run to your job history' : 'Generate a barlist first'}>
+            {saveMsg ?? 'Save Job'}
+          </button>
+
+          {historyEntries.length > 0 && (
+            <div className="side-jobs">
+              <label className="control-label">Saved Jobs</label>
+              {historyEntries.slice(0, 6).map((e) => (
+                <button key={e.id} className="side-job" onClick={() => onOpenRun(e.id)}
+                        title={`${e.project || 'No project'} · ${e.total_bars} bars · open this job`}>
+                  <span className="side-job-name">{e.template}</span>
+                  <span className="side-job-meta">
+                    {(e.job_number || e.project || 'no job #')} · {e.created_at.slice(0, 10)}
+                  </span>
+                </button>
+              ))}
+              <button className="side-jobs-all" onClick={openHistory}>
+                View all{historyEntries.length > 6 ? ` (${historyEntries.length})` : ''}
+              </button>
+            </div>
+          )}
         </aside>
 
         {/* ── Right: results ───────────────────────────────────── */}
@@ -493,9 +496,6 @@ export default function App() {
                     </div>
                   )}
                 </div>
-                <button className="btn-export btn-save" onClick={onSaveJob}>
-                  {saveMsg ?? 'Save Job'}
-                </button>
               </div>
 
               {result.warnings.length > 0 && (

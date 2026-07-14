@@ -78,11 +78,16 @@ export default function RayPanel({ template, inputs, resultNonce, hasResult, mas
   // Know whether a key is configured (server env or local config).
   useEffect(() => { assistantStatus().then(setEnabled) }, [])
 
-  // New barlist → clear the old walkthrough and conversation.
+  // New barlist → clear the old walkthrough and conversation. Also re-check
+  // the assistant status if the mount-time check said "disabled": at first
+  // mount the auth token can still be settling (hosted app), and a failed
+  // check must not lock the panel into the add-a-key setup screen forever.
   useEffect(() => {
     setExplanation('')
     setMessages([])
     setError(null)
+    if (enabled !== true) assistantStatus().then(setEnabled)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resultNonce])
 
   // Keep the newest follow-up in view.
