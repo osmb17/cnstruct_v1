@@ -11,12 +11,13 @@ Generates:
 Covers 24 PDFs in the clean_examples set:
   cage.5x3.*, cage.layout.6ft.tall.3ft.wide, ACI.cages, pacifictide.*.pdf, etc.
 
-Formulas (verified against gold barlists):
-  vert_length  = cage_depth_in + embed_in
-  ring_OD      = hole_diameter_in - 2 × cover_in
-  ring_length  = π × OD + lap_in
-  std_hoop_qty = floor(cage_depth_in / ring_spacing_in) + 1
-  conf_hoop_qty = floor(confinement_depth_in / conf_spacing_in) + 1  (when enabled)
+Formulas (re-verified 2026-07-14 against the gold barlist PDFs):
+  vert_length = hole_depth_in - 6"          (3" clear each end)
+  ring_OD     = hole_diameter_in - 2 × 3"
+  ring_length = π × OD + 36" lap
+  ring_qty    = floor(vert_len / spacing) + 1          (no confinement)
+  ring_qty    = 3 + floor((vert_len - 6) / spacing)    (confinement replaces top)
+  braces      = 2 × #4 U (top = OD - 1", legs = 12")
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ class CageTemplate(BaseTemplate):
     name: str = "Drilled Shaft Cage"
     version: str = "2.0"
     description: str = (
-        "Drilled shaft cage. #4 rings, 3ft lap, 3\" cover, 3\"oc confinement over 6\" zone."
+        "Drilled shaft cage. Verts = depth − 6\", rings π·OD + 3ft lap, rack braces. Gold-verified."
     )
 
     def __init__(self):
@@ -37,7 +38,7 @@ class CageTemplate(BaseTemplate):
         self.name        = "Drilled Shaft Cage"
         self.version     = "2.0"
         self.description = (
-            "Drilled shaft cage. #4 rings, 3ft lap, 3\" cover, 3\"oc confinement over 6\" zone."
+            "Drilled shaft cage. Verts = depth − 6\", rings π·OD + 3ft lap, rack braces. Gold-verified."
         )
 
         self.inputs = [
@@ -46,7 +47,7 @@ class CageTemplate(BaseTemplate):
                 "cage_depth_ft", float,
                 label="Cage Depth (ft)",
                 min=2.0, max=200.0, default=5.0,
-                hint="Total cage depth (length of vertical bars before embed add-on)",
+                hint="Depth of the drilled hole (verts run this − 6\")",
             ),
             InputField(
                 "hole_diameter_ft", float,
@@ -67,26 +68,32 @@ class CageTemplate(BaseTemplate):
                 min=4.0, max=40.0, default=4.0,
                 hint="Count of vertical bars around cage perimeter (must be ≥ 4)",
             ),
-            # ── Hoops ─────────────────────────────────────────────────────
+            # ── Rings ─────────────────────────────────────────────────────
+            InputField(
+                "ring_bar_size", str,
+                label="Ring Bar Size",
+                choices=["#3", "#4", "#5", "#6"], default="#5",
+                hint="Ring (hoop) size — gold barlists use #5 on 3ft holes",
+            ),
             InputField(
                 "ring_spacing_in", float,
-                label="Standard Hoop Spacing (in)",
+                label="Standard Ring Spacing (in)",
                 min=3.0, max=18.0, default=16.0,
-                hint="Center-to-center spacing of standard hoops (full cage depth)",
+                hint="Center-to-center ring spacing over the vertical-bar run",
             ),
-            # ── Seismic confinement zone (optional) ───────────────────────
+            # ── Confinement zone (optional) ───────────────────────────────
             InputField(
                 "has_confinement_zone", float,    # stored as float 0/1 for Excel compat
-                label="Seismic Confinement Zone? (0=No 1=Yes)",
+                label="Confinement Zone? (0=No 1=Yes)",
                 min=0.0, max=1.0, default=0.0,
-                hint="1 = add closely-spaced hoops at top of cage (seismic requirement)",
+                hint="1 = first 6\" of cage rings @3\" oc (replaces the top of the standard run)",
             ),
         ]
 
         self.rules = [
             "rule_cage_verticals",
             "rule_cage_hoops_standard",
-            "rule_cage_hoops_confinement",
+            "rule_cage_rack_braces",
             "rule_validate_cage",
         ]
 

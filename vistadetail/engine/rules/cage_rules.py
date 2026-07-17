@@ -1,36 +1,31 @@
 """
-Rule functions for Drilled Shaft Cage (Vertical Cylinder) template.
+Rule functions for Drilled Shaft Cage (circular) template.
 
-Geometry: circular cage for drilled pier / caisson.
-  - Vertical bars running full depth + bottom embedment
-  - Standard hoops at uniform spacing over full depth
-  - Optional seismic confinement zone at top (closer hoop spacing)
+Geometry: circular cage for a drilled pier / caisson.
+  - Vertical bars stopping 6" short of the hole depth (3" clear each end)
+  - Rings (hoops) over the vertical-bar run
+  - Optional confinement zone: first 6" of cage @ 3" oc, REPLACING the top of
+    the standard run (not added on top of it)
+  - Rack braces: two U-bars that stiffen the cage for shipping/handling
 
-Hardcoded constants — source notes:
-  EMBED_IN = 6.0"   ASSUMPTION — common field practice for cage bottom
-                    embedment; match project spec or Caltrans SDC requirement.
-  RING_BAR = "#4"   ASSUMPTION — standard hoop size for typical shaft diameters;
-                    larger shafts or seismic zones may require #5 or #6.
-                    Verify against Caltrans SDC §8.2 or AASHTO LRFD §5.13.4.
-  LAP_FT   = 3.0    ASSUMPTION — 3'-0" hoop lap is common practice; verify
-                    against ACI 318-19 §25.7.3 for actual bar size and f'c.
-  COVER_IN = 3.0"   CITED — ACI 318-19 Table 20.6.1.3.1: 3" min for concrete
-                    cast against earth.
-  CONF_SPC = 3.0"   ASSUMPTION — 3" confinement spacing is a seismic default;
-                    actual requirement depends on Caltrans SDC §8.6 plastic
-                    hinge zone criteria. Verify with project PE.
-  CONF_DEP = 6.0"   ASSUMPTION — 6" confinement zone depth is a placeholder;
-                    Caltrans SDC §8.6 requires confinement over the plastic
-                    hinge length (function of column height and diameter).
-                    Verify with project PE before use on a Caltrans project.
+GOLD — verified 2026-07-14 against VistaProgram/data/gold barlistexpected:
+  cage.example.barlist.5ft.tall.3ft.wide.rings16oc.pdf
+    verts 4 x #5 4'-6", rings 4 x #5 @16oc OD 2'-6" lap 3'-0", braces 2 x #4
+  cage.barlist.6ft.tall.3ft.wide.pdf
+    verts 5'-6", rings 8 (first 6" @3oc then @12oc), braces 2'-5" + 1'-0" legs
+  cage.barlist.hole.8ft.tall.3ft.wide.pdf
+    verts 7'-6", rings 10, same braces
 
-Verified formulas (from gold barlists):
-  vert_length  = cage_depth_in + EMBED_IN
-  ring_OD_in   = hole_diameter_in - 2 × COVER_IN
-  ring_circ_in = π × ring_OD_in
-  ring_len_in  = ring_circ_in + LAP_FT×12
-  std_qty      = floor(cage_depth_in / ring_spacing_in) + 1
-  conf_qty     = floor(CONF_DEP / CONF_SPC) + 1  (when enabled)
+Verified formulas:
+  vert_len   = hole_depth_in − 6"          (3" clear top and bottom)
+  ring_OD    = hole_diameter_in − 2 × 3" cover
+  ring_len   = π × OD + 36" lap
+  ring_qty   = floor(vert_len / spacing) + 1                 (no confinement)
+  ring_qty   = 3 + floor((vert_len − 6) / spacing)           (with confinement:
+               rings at 0/3/6, then standard spacing to the cage end)
+  braces     = 2 × #4 U: top = ring OD − 1", legs = 12"
+               ASSUMPTION — matches all 3'-0"-hole golds (2'-5" top, 1'-0"
+               legs); the OD−1/12" generalization is pending Dane.
 """
 
 from __future__ import annotations
@@ -40,16 +35,28 @@ import math
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.schema import BarRow, Params, fmt_inches
 
-
 _PI = math.pi
 
-# Hardcoded constants
-_EMBED_IN  = 6.0
-_RING_BAR  = "#4"
-_LAP_FT    = 3.0
-_COVER_IN  = 3.0
-_CONF_SPC  = 3.0
-_CONF_DEP  = 6.0
+# Constants (gold-grounded; see docstring)
+_END_CLEAR_IN = 6.0     # verts stop 6" short of hole depth (3" each end)
+_LAP_FT       = 3.0     # GOLD — 3'-0" ring lap on every example
+_COVER_IN     = 3.0     # GOLD — OD = hole − 6" on every example
+_CONF_SPC     = 3.0     # GOLD — "first 6in @3in OC"
+_CONF_DEP     = 6.0
+_BRACE_LEG_IN = 12.0    # ASSUMPTION — 1'-0" legs on all 3ft-hole golds
+_BRACE_BAR    = "#4"    # GOLD — braces are #4 on every example
+
+_BRACE_REVIEW = "rack brace top=OD-1\"/legs=12\" generalized from 3ft-hole golds — pending Dane"
+
+
+def _vert_len_in(p: Params) -> float:
+    return p.cage_depth_ft * 12 - _END_CLEAR_IN
+
+
+def _ring_dims(p: Params) -> tuple[float, float]:
+    OD_in = p.hole_diameter_ft * 12 - 2 * _COVER_IN
+    ring_len = _PI * OD_in + _LAP_FT * 12
+    return OD_in, ring_len
 
 
 # ---------------------------------------------------------------------------
@@ -57,21 +64,15 @@ _CONF_DEP  = 6.0
 # ---------------------------------------------------------------------------
 
 def rule_cage_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """
-    Longitudinal bars running the full cage depth + bottom embed.
-
-    Length = cage_depth_in + EMBED_IN (6")
-    Qty    = vert_count  (input directly — set by drilled shaft design)
-    Mark   = V1
-    """
-    depth_in  = p.cage_depth_ft * 12
-    bar_len   = depth_in + _EMBED_IN
-    qty       = int(p.vert_count)
+    """Verticals run the hole depth minus 6" (3" clear each end). GOLD."""
+    depth_in = p.cage_depth_ft * 12
+    bar_len  = _vert_len_in(p)
+    qty      = int(p.vert_count)
 
     log.step(
-        f"Vert bars (V1): length = {depth_in:.1f} + {_EMBED_IN} embed = {bar_len:.1f} in"
-        f" = {fmt_inches(bar_len)}",
-        detail="cage_depth_ft×12 + 6in embed",
+        f"Vert bars (V1): length = {depth_in:.1f} − {_END_CLEAR_IN:.0f} end clear "
+        f"= {bar_len:.1f} in = {fmt_inches(bar_len)}",
+        detail="hole depth − 6in (3in clear top and bottom) — gold barlists",
         source="CageRules",
     )
     log.step(
@@ -88,117 +89,102 @@ def rule_cage_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
         qty=qty,
         length_in=bar_len,
         shape="Str",
-        notes="Cage verticals",
+        notes=f"Cage verts, hole(={fmt_inches(depth_in)}) − 6\"",
         source_rule="rule_cage_verticals",
     )]
 
 
 # ---------------------------------------------------------------------------
-# H1 — standard hoops (uniform spacing over full depth)
+# H1 — rings (single line item; confinement folds into the count)
 # ---------------------------------------------------------------------------
 
 def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """
-    Circular hoops (rings) at uniform spacing over the full cage depth.
-
-    OD        = hole_diameter_in - 2 × COVER_IN (3")
-    circ      = π × OD
-    ring_len  = circ + LAP_FT×12 (36")
-    qty       = floor(cage_depth_in / ring_spacing_in) + 1
-    Mark      = H1
-    """
-    depth_in  = p.cage_depth_ft * 12
-    hole_in   = p.hole_diameter_ft * 12
-    OD_in     = hole_in - 2 * _COVER_IN
-    circ_in   = _PI * OD_in
-    ring_len  = circ_in + _LAP_FT * 12
-    qty       = math.floor(depth_in / p.ring_spacing_in) + 1
+    """Rings over the vertical run. With the confinement zone on, the first
+    6" runs @ 3" oc and REPLACES the top of the standard run (gold: 6ft hole
+    @12oc → 8 rings; 8ft → 10)."""
+    vert_len = _vert_len_in(p)
+    OD_in, ring_len = _ring_dims(p)
 
     log.step(
-        f"Hoop OD = {hole_in:.1f} − 2×{_COVER_IN} cover = {OD_in:.1f} in = {fmt_inches(OD_in)}",
-        detail="hole_diameter_in − 2×3in cover",
+        f"Ring OD = {p.hole_diameter_ft * 12:.1f} − 2×{_COVER_IN:.0f} cover "
+        f"= {OD_in:.1f} in = {fmt_inches(OD_in)}",
+        detail="hole diameter − 2×3in cover — gold",
         source="CageRules",
     )
     log.step(
-        f"Circ = π × {OD_in:.2f} = {circ_in:.2f} in",
-        detail="π × OD_in",
-        source="CageRules",
-    )
-    log.step(
-        f"Ring length = {circ_in:.2f} + {_LAP_FT * 12:.1f} lap = {ring_len:.2f} in"
+        f"Ring length = π×{OD_in:.1f} + {_LAP_FT * 12:.0f} lap = {ring_len:.1f} in"
         f" = {fmt_inches(ring_len)}",
-        detail="circ_in + 36in lap",
+        detail="circumference + 3ft lap — gold",
         source="CageRules",
     )
-    log.step(
-        f"Qty H1 = ⌊{depth_in:.1f} ÷ {p.ring_spacing_in}⌋ + 1 = {qty}",
-        detail="floor(cage_depth_in / ring_spacing_in) + 1",
-        source="CageRules",
-    )
-    log.result("H1", f"{_RING_BAR} × {qty} @ {fmt_inches(ring_len)} [hoop]",
-               detail=f"std hoops @{int(p.ring_spacing_in)}oc", source="CageRules")
+
+    if bool(p.has_confinement_zone):
+        qty = 3 + math.floor((vert_len - _CONF_DEP) / p.ring_spacing_in)
+        note = (f"Rings: first {fmt_inches(_CONF_DEP)} @{_CONF_SPC:.0f}\" oc, "
+                f"then @{p.ring_spacing_in:.0f}\" oc")
+        log.step(
+            f"Qty H1 = 3 (first 6\" @3oc) + ⌊({vert_len:.0f} − 6) ÷ "
+            f"{p.ring_spacing_in:.0f}⌋ = {qty}",
+            detail="confinement zone replaces the top of the standard run — gold",
+            source="CageRules",
+        )
+    else:
+        qty = math.floor(vert_len / p.ring_spacing_in) + 1
+        note = f"Rings @{p.ring_spacing_in:.0f}\" oc"
+        log.step(
+            f"Qty H1 = ⌊{vert_len:.0f} ÷ {p.ring_spacing_in:.0f}⌋ + 1 = {qty}",
+            detail="floor(vert run / spacing) + 1 — gold (16oc example)",
+            source="CageRules",
+        )
+
+    log.result("H1", f"{p.ring_bar_size} × {qty} @ {fmt_inches(ring_len)} [ring]",
+               detail=note, source="CageRules")
 
     return [BarRow(
         mark="H1",
-        size=_RING_BAR,
+        size=p.ring_bar_size,
         qty=qty,
         length_in=ring_len,
         shape="Rng",
-        notes=f"Hoops @{int(p.ring_spacing_in)}\" oc",
+        notes=f"{note}, OD(={fmt_inches(OD_in)}) + 3'-0\"(lap)",
         source_rule="rule_cage_hoops_standard",
     )]
 
 
 # ---------------------------------------------------------------------------
-# H2 — confinement hoops (seismic zone, top of cage, closer spacing)
+# B1 — rack braces (shipping/handling stiffeners)
 # ---------------------------------------------------------------------------
 
-def rule_cage_hoops_confinement(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """
-    Extra close-spaced hoops within the seismic confinement zone at the top of the cage.
-    Only generated when has_confinement_zone is True.
-
-    Uses the same OD / ring length as H1.
-    qty = floor(CONF_DEP / CONF_SPC) + 1  (floor(6/3)+1 = 3)
-    Mark = H2
-    """
-    if not bool(p.has_confinement_zone):
-        log.step(
-            "No confinement zone — H2 skipped",
-            detail="has_confinement_zone = False",
-            source="CageRules",
-        )
-        return []
-
-    hole_in   = p.hole_diameter_ft * 12
-    OD_in     = hole_in - 2 * _COVER_IN
-    circ_in   = _PI * OD_in
-    ring_len  = circ_in + _LAP_FT * 12
-    conf_in   = _CONF_DEP
-    qty       = math.floor(conf_in / _CONF_SPC) + 1
+def rule_cage_rack_braces(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """Two #4 U-bars bracing the cage. Gold shows 2'-5" top + 1'-0" legs on
+    every 3ft-diameter example; generalized as top = ring OD − 1"."""
+    OD_in, _ = _ring_dims(p)
+    top  = OD_in - 1.0
+    legs = _BRACE_LEG_IN
+    length = top + 2 * legs
 
     log.step(
-        f"Confinement zone H2: top {conf_in:.1f} in @ {_CONF_SPC} in oc",
-        detail=f"seismic confinement zone: first {fmt_inches(conf_in)} of cage",
+        f"Rack braces (B1): top = OD − 1\" = {fmt_inches(top)}, "
+        f"legs = {fmt_inches(legs)} × 2, stock = {fmt_inches(length)}",
+        detail="2 per cage — shipping/handling brace (gold; OD−1 generalization pending Dane)",
         source="CageRules",
     )
-    log.step(
-        f"Qty H2 = ⌊{conf_in} ÷ {_CONF_SPC}⌋ + 1 = {qty}",
-        detail="floor(6in / 3in) + 1 = 3",
-        source="CageRules",
-    )
-    log.result("H2", f"{_RING_BAR} × {qty} @ {fmt_inches(ring_len)} [conf. hoop]",
-               detail=f"confinement hoops @{int(_CONF_SPC)}oc top {fmt_inches(conf_in)}",
-               source="CageRules")
+    log.result("B1", f"{_BRACE_BAR} × 2 @ {fmt_inches(length)} [rack brace]",
+               detail="U-bar cage brace", source="CageRules")
 
     return [BarRow(
-        mark="H2",
-        size=_RING_BAR,
-        qty=qty,
-        length_in=ring_len,
-        shape="Rng",
-        notes=f"Confinement hoops @{int(_CONF_SPC)}\" oc",
-        source_rule="rule_cage_hoops_confinement",
+        mark="B1",
+        size=_BRACE_BAR,
+        qty=2,
+        length_in=length,
+        shape="U",
+        bend_type="2",
+        leg_a_in=legs,
+        leg_b_in=top,
+        leg_g_in=legs,
+        notes=f"Rack braces, {fmt_inches(top)} + 2×{fmt_inches(legs)} legs",
+        source_rule="rule_cage_rack_braces",
+        review_flag=_BRACE_REVIEW,
     )]
 
 
@@ -207,18 +193,11 @@ def rule_cage_hoops_confinement(p: Params, log: ReasoningLogger) -> list[BarRow]
 # ---------------------------------------------------------------------------
 
 def rule_validate_cage(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """
-    Checks:
-      - Cover 3 in (hardcoded, cast against earth)
-      - Hoop spacing ≤ 18 in max (general stirrup limit)
-      - Vert count ≥ 4 (minimum cage redundancy)
-      - OD ≥ 6 in (structurally unreasonable below this)
-    """
-    hole_in  = p.hole_diameter_ft * 12
-    OD_in    = hole_in - 2 * _COVER_IN
+    """Checks: cover, ring spacing, vert count, buildable OD."""
+    OD_in, _ = _ring_dims(p)
 
     log.ok(
-        f"Cover {_COVER_IN} in (standard, cast against earth)  [ACI Table 20.6.1.3.1]",
+        f"Cover {_COVER_IN:.0f} in (cast against earth)  [ACI Table 20.6.1.3.1]",
         detail="ACI 318-19 Table 20.6.1.3.1",
         source="Validator",
     )

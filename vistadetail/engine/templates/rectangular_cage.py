@@ -7,13 +7,14 @@ sibling of the Drilled Shaft Cage: longitudinal bars on a rectangular
 perimeter with CLOSED RECTANGULAR TIES instead of circular rings.
 
 Generates:
-  L1 — longitudinal bars (full cage length + embed)
-  T1 — standard closed ties (full length, uniform spacing)
-  T2 — confinement ties (optional seismic zone, end of cage, closer spacing)
+  L1 — longitudinal bars (cage length − 6", 3" clear each end)
+  T1 — closed stirrups with hook ears (one line; + 2 in top 5" when confined)
+  B1 — rack braces (2 × #4 U, shipping/handling)
 
-Conventions mirror cage.py (Drilled Shaft Cage): sum-of-legs stock, embed and
-hook-allowance constants are field-practice ASSUMPTIONS pending Dane review —
-see rectangular_cage_rules.py for the per-constant source notes.
+GOLD — verified 2026-07-14 against VistaProgram/data/gold
+cage.pretraining.square.w.ears (2'-6" square pier, cage 5'-3"):
+  12 x #6 longs 4'-9", 7 x #4 stirrups (2'-0" legs + 4" ears, @12 + 2 top 5"),
+  2 x #4 rack braces (2'-9" + 2'-0" legs). See rectangular_cage_rules.py.
 """
 
 from __future__ import annotations
@@ -26,8 +27,8 @@ class RectangularCageTemplate(BaseTemplate):
     name: str = "Rectangular Cage"
     version: str = "1.0"
     description: str = (
-        "Rectangular cage: longs + closed ties. 1.5\" cover, 12\" tie hook "
-        "allowance, 3\"oc confinement over 6\" zone (constants pending Dane)."
+        "Rectangular cage: longs + closed stirrups w/ ears + rack braces. "
+        "Gold-verified vs the square-pier example."
     )
 
     def __init__(self):
@@ -35,8 +36,8 @@ class RectangularCageTemplate(BaseTemplate):
         self.name        = "Rectangular Cage"
         self.version     = "1.0"
         self.description = (
-            "Rectangular cage: longs + closed ties. 1.5\" cover, 12\" tie hook "
-            "allowance, 3\"oc confinement over 6\" zone (constants pending Dane)."
+            "Rectangular cage: longs + closed stirrups w/ ears + rack braces. "
+            "Gold-verified vs the square-pier example."
         )
 
         self.inputs = [
@@ -45,19 +46,19 @@ class RectangularCageTemplate(BaseTemplate):
                 "section_width_in", float,
                 label="Section Width (in)",
                 min=6.0, max=120.0, default=24.0,
-                hint="Outside concrete section width (tie leg = this - 2×1.5\" cover)",
+                hint="Outside concrete section width (stirrup leg = this - 2×cover)",
             ),
             InputField(
                 "section_depth_in", float,
                 label="Section Depth (in)",
                 min=6.0, max=120.0, default=24.0,
-                hint="Outside concrete section depth (tie leg = this - 2×1.5\" cover)",
+                hint="Outside concrete section depth (stirrup leg = this - 2×cover)",
             ),
             InputField(
                 "cage_length_ft", float,
                 label="Cage Length (ft)",
                 min=2.0, max=200.0, default=10.0,
-                hint="Total cage length (column height or beam run) before embed add-on",
+                hint="Total cage length (column height or beam run); longs run this - 6\"",
             ),
             # ── Longitudinal bars ─────────────────────────────────────────
             InputField(
@@ -75,29 +76,41 @@ class RectangularCageTemplate(BaseTemplate):
             # ── Ties ──────────────────────────────────────────────────────
             InputField(
                 "tie_bar_size", str,
-                label="Tie Bar Size",
+                label="Stirrup Bar Size",
                 choices=["#3", "#4", "#5"], default="#4",
-                hint="Closed rectangular tie size",
+                hint="Closed stirrup (tie) size",
             ),
             InputField(
                 "tie_spacing_in", float,
-                label="Tie Spacing (in)",
+                label="Stirrup Spacing (in)",
                 min=3.0, max=18.0, default=12.0,
-                hint="Center-to-center tie spacing over the full cage length",
+                hint="Center-to-center stirrup spacing over the longitudinal run",
             ),
-            # ── Seismic confinement zone (optional) ───────────────────────
+            InputField(
+                "cover_in", float,
+                label="Cover (in)",
+                min=1.5, max=4.0, default=3.0,
+                hint="Clear cover each side (gold: 3\" cast pier, 2\" formed pedestal)",
+            ),
+            InputField(
+                "tie_ear_in", float,
+                label="Stirrup Hook Ears (in)",
+                min=0.0, max=8.0, default=4.0,
+                hint="Hook ear length, two per stirrup (gold: 4\" on #4; 0 on small #3 ties)",
+            ),
+            # ── Confinement (optional) ────────────────────────────────────
             InputField(
                 "has_confinement_zone", float,    # stored as float 0/1 for Excel compat
-                label="Seismic Confinement Zone? (0=No 1=Yes)",
-                min=0.0, max=1.0, default=0.0,
-                hint="1 = add closely-spaced ties at the cage end (seismic requirement)",
+                label="2 Extra Ties in Top 5\"? (0=No 1=Yes)",
+                min=0.0, max=1.0, default=1.0,
+                hint="1 = add (2) stirrups within the top 5\" of the cage (gold pier detail)",
             ),
         ]
 
         self.rules = [
             "rule_rect_cage_longs",
             "rule_rect_cage_ties",
-            "rule_rect_cage_ties_confinement",
+            "rule_rect_cage_braces",
             "rule_validate_rect_cage",
         ]
 
