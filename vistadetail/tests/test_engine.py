@@ -668,6 +668,55 @@ class TestCageRings:
         assert rule_cage_hoops_standard(p, log)[0].shape == "Rng"
 
 
+class TestCageTransverseOptions:
+    """Waldo's hand bend chart (2026-07-14): T3 plain-lap ring (gold, default),
+    T13 hooked-lap ring, or one continuous SPI spiral. Plus split clearances."""
+
+    def test_split_clearances_drive_vert_length(self, log):
+        """Top 2\" + bottom 3\" -> verts = 60 − 5 = 55\" (was fixed 3+3)."""
+        p = _cage_params(cage_depth_ft=5.0, top_clear_in=2.0, bot_clear_in=3.0)
+        assert rule_cage_verticals(p, log)[0].length_in == pytest.approx(55.0)
+
+    def test_t3_default_dims(self, log):
+        """T3 carries O = OD and K = 36\" lap per the chart; no hooks."""
+        p = _cage_params(hole_diameter_ft=3.0)
+        r = rule_cage_hoops_standard(p, log)[0]
+        assert r.bend_type == "T3"
+        assert r.leg_o_in == pytest.approx(30.0)
+        assert r.leg_k_in == pytest.approx(36.0)
+        assert r.leg_a_in is None and r.leg_g_in is None
+
+    def test_t13_hooked_ring(self, log):
+        """T13 = T3 stock + two 6db hooks (#5: 6×0.625 = 3.75\" each)."""
+        p = _cage_params(hole_diameter_ft=3.0, transverse_type="T13 Rings",
+                         ring_bar_size="#5")
+        r = rule_cage_hoops_standard(p, log)[0]
+        assert r.bend_type == "T13"
+        assert r.leg_c_in == pytest.approx(30.0)          # C = OD on T13 chart
+        assert r.leg_a_in == pytest.approx(3.75)
+        assert r.leg_g_in == pytest.approx(3.75)
+        assert r.length_in == pytest.approx(_math.pi * 30 + 36 + 2 * 3.75, abs=0.01)
+        assert r.review_flag                               # hooks pending Dane
+
+    def test_spiral(self, log):
+        """5ft hole @3\" pitch: run 54\", J = ceil(18 + 3) = 21 turns, one bar."""
+        p = _cage_params(cage_depth_ft=5.0, hole_diameter_ft=3.0,
+                         transverse_type="Spiral", ring_spacing_in=3.0)
+        s = rule_cage_hoops_standard(p, log)[0]
+        assert s.qty == 1
+        assert s.bend_type == "SPI"
+        assert s.leg_b_in == pytest.approx(30.0)           # B = OD
+        assert s.leg_c_in == pytest.approx(3.0)            # C = pitch
+        assert "J=21 turns" in s.notes                     # counts live in notes
+        assert s.length_in == pytest.approx(21 * _math.pi * 30, abs=0.5)
+
+    def test_brace_count_input(self, log):
+        p3 = _cage_params(brace_count=3.0)
+        assert rule_cage_rack_braces(p3, log)[0].qty == 3
+        p0 = _cage_params(brace_count=0.0)
+        assert rule_cage_rack_braces(p0, log) == []
+
+
 class TestCageRackBraces:
     """GOLD: every cage carries 2 × #4 U braces — 2'-5\" top + 1'-0\" legs on
     the 3ft-hole examples (top = OD − 1\", review-flagged generalization)."""

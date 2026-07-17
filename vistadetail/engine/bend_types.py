@@ -230,6 +230,10 @@ BEND_TYPE_DIMS: dict[str, list[str]] = {
     #       Circular ring hoop with lap splice — C variant (shop designation):
     #       C=diameter/height of ring, K=lap width at splice (labeled LAP),
     #       G=inner hook, A=hook detail. Same shape as T3 but C instead of O for diameter.
+    "SPI": ["A", "B", "C", "D", "E", "J"],
+    #       Continuous spiral (Vista shop designation, hand chart 2026-07-14):
+    #       A=spiral height, B=OD, C=pitch, D=no. of turns top (finishing),
+    #       E=no. of turns bottom (finishing), J=total turns.
     "T14": ["A", "B", "C", "D", "E", "F", "G"],
     #       Notched stepped hoop — two nested rectangles (Vista shop designation):
     #       Outer rect: G=outer top-left horiz, F=outer left vert, E=outer bottom, D=outer right vert.
@@ -320,6 +324,7 @@ BEND_TYPE_DESC: dict[str, str] = {
     "S12": "Double rectangular figure-8 hoop two connected hoops (A, B, C, D, E, F, G) — B=left top, C=left hook, D=bottom span, E=right hook, F=right top, A/G=inner dividers",
     "T1": "Closed rect hoop diagonal clipped corner (A, B, C, D, E, G) — B=top, C=left, D=bottom, E=right, G=inner top width, A=diagonal cut length",
     "T2": "Closed rect hoop small hook tab top-right (A, B, C, D, E, G) — B=top, G=inner top short, A=right hook tail, C=left, D=bottom, E=right",
+    "SPI": "Continuous spiral (A, B, C, D, E, J) — A=height, B=OD, C=pitch, D=turns top, E=turns bottom, J=total turns",
     "T3": "Circular ring hoop with lap splice (A, G, K, O) — O=diameter, G=inner hook, A=hook detail, K=lap length",
     "T4": "Diamond/rhombus hoop 135° max bend (A, B, C, D, E, G, H, K) — K=overall width, H=overall height, B/C/D/E=sides, G=inner width, A=inner diagonal",
     "T5": "Straight bar loop left L-hook right (A, B, G, J) — A=left loop height, J=left hook detail, B=long horiz body, G=right L-hook drop",

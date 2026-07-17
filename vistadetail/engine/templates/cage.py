@@ -1,19 +1,21 @@
 """
-Template: Circular Cage  (v2.0)
+Template: Circular Cage  (v3.0)
 
 Circular rebar cage for a drilled pier / caisson / shaft.
 
 Generates:
   V1 — vertical bars (longitudinal)
-  H1 — rings (hoops) at uniform spacing over the vertical run
-  B1 — rack braces (2 × #4 U, shipping/handling)
+  H1 — transverse steel: T3 rings (plain lap), T13 rings (hooked), or spiral
+  B1 — rack braces (#4 U, count input, shipping/handling)
 
 Formulas (re-verified 2026-07-14 against the gold barlist PDFs):
-  vert_length = hole_depth_in - 6"          (3" clear each end)
+  vert_length = hole_depth_in - top_clear - bot_clear   (defaults 3" + 3")
   ring_OD     = hole_diameter_in - 2 × 3"
-  ring_length = π × OD + 36" lap
+  T3 ring     = π × OD + 36" lap                    (plain lap, gold)
+  T13 ring    = π × OD + 36" lap + 2 × 6db hooks    (hooked lap)
+  spiral      = J × π × OD, J = ceil(run/pitch) + 3 finishing turns
   ring_qty    = floor(vert_len / spacing) + 1
-  braces      = 2 × #4 U (top = OD - 1", legs = 12")
+  braces      = brace_count × #4 U (top = OD - 1", legs = 12")
 
 Renamed from "Drilled Shaft Cage" 2026-07-14 (aliased for saved jobs).
 """
@@ -26,19 +28,19 @@ from vistadetail.engine.templates.base import BaseTemplate
 
 class CageTemplate(BaseTemplate):
     name: str = "Circular Cage"
-    version: str = "2.0"
+    version: str = "3.0"
     description: str = (
-        "Circular drilled-shaft cage. Verts = hole depth − 6\", rings π·OD + 3ft lap, "
-        "rack braces. Gold-verified."
+        "Circular drilled-shaft cage. T3/T13 rings or spiral, split top/bottom "
+        "clearances, rack braces. Gold-verified (T3 defaults)."
     )
 
     def __init__(self):
         super().__init__()
         self.name        = "Circular Cage"
-        self.version     = "2.0"
+        self.version     = "3.0"
         self.description = (
-            "Circular drilled-shaft cage. Verts = hole depth − 6\", rings π·OD + 3ft lap, "
-            "rack braces. Gold-verified."
+            "Circular drilled-shaft cage. T3/T13 rings or spiral, split top/bottom "
+            "clearances, rack braces. Gold-verified (T3 defaults)."
         )
 
         self.inputs = [
@@ -47,7 +49,7 @@ class CageTemplate(BaseTemplate):
                 "cage_depth_ft", float,
                 label="Hole Depth (ft)",
                 min=2.0, max=200.0, default=5.0,
-                hint="Depth of the drilled hole (verts run this − 6\")",
+                hint="Depth of the drilled hole (verts run this − top/bottom clearance)",
             ),
             InputField(
                 "hole_diameter_ft", float,
@@ -68,18 +70,45 @@ class CageTemplate(BaseTemplate):
                 min=4.0, max=40.0, default=4.0,
                 hint="Count of vertical bars around cage perimeter (must be ≥ 4)",
             ),
-            # ── Rings ─────────────────────────────────────────────────────
+            # ── Clearances ────────────────────────────────────────────────
+            InputField(
+                "top_clear_in", float,
+                label="Top Clearance (in)",
+                min=0.0, max=12.0, default=3.0,
+                hint="Verts stop this far below the top of the hole (3 and 3 = the gold −6\")",
+            ),
+            InputField(
+                "bot_clear_in", float,
+                label="Bottom Clearance (in)",
+                min=0.0, max=12.0, default=3.0,
+                hint="Verts stop this far above the bottom of the hole",
+            ),
+            # ── Transverse steel: rings or spiral ─────────────────────────
+            InputField(
+                "transverse_type", str,
+                label="Rings / Spiral",
+                choices=["T3 Rings", "T13 Rings", "Spiral"], default="T3 Rings",
+                hint="T3 = plain lapped ring (no hooks), T13 = hooked lapped ring, "
+                     "Spiral = one continuous bar",
+            ),
             InputField(
                 "ring_bar_size", str,
-                label="Ring Bar Size",
+                label="Ring / Spiral Bar Size",
                 choices=["#3", "#4", "#5", "#6"], default="#5",
-                hint="Ring (hoop) size — gold barlists use #5 on 3ft holes",
+                hint="Transverse bar size — gold barlists use #5 on 3ft holes",
             ),
             InputField(
                 "ring_spacing_in", float,
-                label="Ring Spacing (in)",
+                label="Ring Spacing / Spiral Pitch (in)",
                 min=3.0, max=18.0, default=16.0,
-                hint="Center-to-center ring spacing over the vertical-bar run",
+                hint="Ring center-to-center spacing, or the spiral pitch",
+            ),
+            # ── Rack braces ───────────────────────────────────────────────
+            InputField(
+                "brace_count", float,
+                label="Rack Braces (count)",
+                min=0.0, max=4.0, default=2.0,
+                hint="Shipping/handling U-bar braces per cage (0 = none; gold shows 2)",
             ),
         ]
 
