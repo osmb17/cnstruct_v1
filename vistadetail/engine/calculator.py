@@ -293,6 +293,9 @@ _REF_MAP: dict[str, str] = {
     "rule_cage_verticals":      "Drilled shaft — longitudinal bars",
     "rule_cage_hoops_standard": "Drilled shaft — standard hoops",
     "rule_cage_hoops_confinement": "Drilled shaft — confinement zone hoops",
+    "rule_rect_cage_longs":            "Rect cage — longitudinal bars",
+    "rule_rect_cage_ties":             "Rect cage — closed ties",
+    "rule_rect_cage_ties_confinement": "Rect cage — confinement zone ties",
     # ── Concrete Pipe Collar ─────────────────────────────────────────────
     "rule_collar_long_bars":    "Pipe collar — longitudinal bars",
     "rule_collar_short_bars":   "Pipe collar — transverse bars",

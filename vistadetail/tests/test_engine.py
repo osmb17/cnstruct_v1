@@ -695,6 +695,86 @@ class TestGenerateCageBarlist:
 
 
 # ===========================================================================
+# 8b. Rectangular Cage rule tests
+# ===========================================================================
+
+from vistadetail.engine.rules.rectangular_cage_rules import (
+    rule_rect_cage_longs,
+    rule_rect_cage_ties,
+    rule_rect_cage_ties_confinement,
+)
+from vistadetail.engine.templates.rectangular_cage import TEMPLATE as RECT_CAGE_TEMPLATE
+
+
+def _rect_cage_params(**overrides):
+    defaults = RECT_CAGE_TEMPLATE.input_defaults()
+    defaults.update(overrides)
+    return RECT_CAGE_TEMPLATE.parse_and_validate(defaults)
+
+
+class TestRectangularCage:
+    """Field-practice formulas (constants pending Dane — rows review-flagged):
+    longs = L+6\" embed; tie legs = section − 2×1.5\" cover;
+    tie stock = 2(A+B) + 12\" hooks; qty = floor(L/spacing)+1."""
+
+    def test_long_length_includes_embed(self, log):
+        p = _rect_cage_params(cage_length_ft=10.0)
+        bars = rule_rect_cage_longs(p, log)
+        assert bars[0].length_in == pytest.approx(126.0)   # 120 + 6 embed
+        assert bars[0].shape == "Str"
+
+    def test_long_qty_direct_count(self, log):
+        p = _rect_cage_params(long_count=12.0)
+        bars = rule_rect_cage_longs(p, log)
+        assert bars[0].qty == 12
+
+    def test_tie_legs_and_stock(self, log):
+        """24x24 section: legs = 21\" each, stock = 2(21+21)+12 = 96\"."""
+        p = _rect_cage_params(section_width_in=24.0, section_depth_in=24.0)
+        bars = rule_rect_cage_ties(p, log)
+        t = bars[0]
+        assert t.leg_a_in == pytest.approx(21.0)
+        assert t.leg_b_in == pytest.approx(21.0)
+        assert t.length_in == pytest.approx(96.0)
+        assert t.shape == "Rect"
+        assert t.review_flag   # constants pending Dane
+
+    def test_tie_legs_nonsquare(self, log):
+        """36x18: A = 33\", B = 15\", stock = 2(33+15)+12 = 108\"."""
+        p = _rect_cage_params(section_width_in=36.0, section_depth_in=18.0)
+        t = rule_rect_cage_ties(p, log)[0]
+        assert t.leg_a_in == pytest.approx(33.0)
+        assert t.leg_b_in == pytest.approx(15.0)
+        assert t.length_in == pytest.approx(108.0)
+
+    def test_tie_qty_fencepost(self, log):
+        """10 ft @ 12\" oc: floor(120/12)+1 = 11."""
+        p = _rect_cage_params(cage_length_ft=10.0, tie_spacing_in=12.0)
+        assert rule_rect_cage_ties(p, log)[0].qty == 11
+
+    def test_confinement_off_by_default(self, log):
+        p = _rect_cage_params()
+        assert rule_rect_cage_ties_confinement(p, log) == []
+
+    def test_confinement_ties_when_enabled(self, log):
+        """6\" zone @ 3\" oc: floor(6/3)+1 = 3, same dims as T1."""
+        p = _rect_cage_params(has_confinement_zone=1.0)
+        bars = rule_rect_cage_ties_confinement(p, log)
+        assert bars[0].qty == 3
+        assert bars[0].length_in == pytest.approx(96.0)
+
+    def test_full_generation_marks(self, log):
+        """End-to-end: straight longs unmarked, bent ties numbered (Vista)."""
+        raw = RECT_CAGE_TEMPLATE.input_defaults()
+        raw["has_confinement_zone"] = 1.0
+        bars = generate_barlist(RECT_CAGE_TEMPLATE, raw, log, call_ai=False)
+        by_rule = {b.source_rule: b for b in bars}
+        assert by_rule["rule_rect_cage_longs"].mark == ""          # straight: no mark
+        assert by_rule["rule_rect_cage_ties"].mark == "400"        # #4 bent: 400-series
+        assert by_rule["rule_rect_cage_ties_confinement"].mark == "401"
+
+
+# ===========================================================================
 # 14. Pipe Encasement, Fuel Foundation, Dual Slab smoke tests
 # ===========================================================================
 

@@ -11,6 +11,7 @@ from vistadetail.engine.templates.box_culvert import TEMPLATE as BOX_CULVERT
 from vistadetail.engine.templates.double_box_culvert import TEMPLATE as DOUBLE_BOX_CULVERT
 from vistadetail.engine.templates.flat_slab import TEMPLATE as FLAT_SLAB
 from vistadetail.engine.templates.cage import TEMPLATE as CAGE
+from vistadetail.engine.templates.rectangular_cage import TEMPLATE as RECT_CAGE
 from vistadetail.engine.templates.catch_basin import TEMPLATE as CATCH_BASIN
 from vistadetail.engine.templates.collar import TEMPLATE as COLLAR
 from vistadetail.engine.templates.slab_on_grade import TEMPLATE as SLAB_ON_GRADE
@@ -60,6 +61,7 @@ TEMPLATE_REGISTRY: dict = {
     FUEL_FOUNDATION.name:        FUEL_FOUNDATION,
     # ── Misc Concrete ─────────────────────────────────────────────────────────
     CAGE.name:                   CAGE,
+    RECT_CAGE.name:              RECT_CAGE,
     # DRAFT — conventions pending Dane (rows review-flagged)
     CATCH_BASIN.name:            CATCH_BASIN,
 }
@@ -107,7 +109,8 @@ PLAN_INDEX: dict[str, dict[str, list[str]]] = {
     "Dual Slab":              {"plans": [], "terms": ["dual slab", "double slab"]},
     "Slab on Grade":          {"plans": [], "terms": ["SOG", "grade slab", "paving slab"]},
     "Fuel Foundation":        {"plans": [], "terms": ["fuel", "tank foundation", "generator pad"]},
-    "Drilled Shaft Cage":     {"plans": [], "terms": ["cage", "drilled shaft", "caisson", "CIDH", "pier"]},
+    "Drilled Shaft Cage":     {"plans": [], "terms": ["cage", "drilled shaft", "caisson", "CIDH", "pier", "round cage", "circular cage"]},
+    "Rectangular Cage":       {"plans": [], "terms": ["cage", "column cage", "rect cage", "ties", "pilaster", "grade beam"]},
     "Catch Basin (Draft)":    {"plans": [], "terms": ["catch basin", "CB", "vault"]},
 }
 
