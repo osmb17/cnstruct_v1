@@ -551,6 +551,58 @@ class TestCorrectionStore:
 
 
 # ===========================================================================
+# 7b. Flat Slab rule tests (gold examples from the clean_examples set)
+# ===========================================================================
+
+from vistadetail.engine.rules.flat_slab_rules import (
+    rule_slab_long_bars,
+    rule_slab_short_bars,
+)
+from vistadetail.engine.templates.flat_slab import TEMPLATE as FLAT_SLAB_TEMPLATE
+
+
+def _flat_slab_params(**overrides):
+    defaults = FLAT_SLAB_TEMPLATE.input_defaults()
+    defaults.update(overrides)
+    return FLAT_SLAB_TEMPLATE.parse_and_validate(defaults)
+
+
+class TestFlatSlab:
+    """GOLD: qty = floor(span/spacing), len = dim − 2×clearance.
+    flatslab.10.2x3.6 (@12oc #5): S1 3 @ 9'-8", S2 10 @ 3'-0".
+    flatslab.10.2x4.4 (@10oc #5): S1 5 @ 9'-8", S2 12 @ 3'-10"."""
+
+    def test_gold_10_2_x_3_6_at_12(self, log):
+        p = _flat_slab_params(slab_length_ft=10.167, slab_width_ft=3.5,
+                              spacing_in=12.0, cover_in=3.0)
+        s1 = rule_slab_long_bars(p, log)[0]
+        s2 = rule_slab_short_bars(p, log)[0]
+        assert (s1.qty, s1.length_in) == (3, pytest.approx(116.0, abs=0.05))   # 9'-8"
+        assert (s2.qty, s2.length_in) == (10, pytest.approx(36.0, abs=0.05))   # 3'-0"
+
+    def test_gold_10_2_x_4_4_at_10(self, log):
+        """Only testable now that spacing is an input (was hardcoded 12)."""
+        p = _flat_slab_params(slab_length_ft=10.167, slab_width_ft=4.333,
+                              spacing_in=10.0, cover_in=3.0)
+        s1 = rule_slab_long_bars(p, log)[0]
+        s2 = rule_slab_short_bars(p, log)[0]
+        assert (s1.qty, s1.length_in) == (5, pytest.approx(116.0, abs=0.05))   # 9'-8"
+        assert (s2.qty, s2.length_in) == (12, pytest.approx(46.0, abs=0.05))   # 3'-10"
+
+    def test_bar_size_and_clearance_inputs(self, log):
+        """New inputs drive the output: #4 @ 2\" clearance."""
+        p = _flat_slab_params(bar_size="#4", cover_in=2.0)
+        s1 = rule_slab_long_bars(p, log)[0]
+        assert s1.size == "#4"
+        assert s1.length_in == pytest.approx(10.167 * 12 - 4.0, abs=0.05)
+
+    def test_thickness_is_an_input(self):
+        """Thickness exists for the section cut (drawing-only, no bar math)."""
+        p = _flat_slab_params(slab_thickness_in=10.0)
+        assert p.slab_thickness_in == pytest.approx(10.0)
+
+
+# ===========================================================================
 # 8. Circular Cage rule tests
 # ===========================================================================
 

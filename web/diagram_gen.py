@@ -1573,6 +1573,80 @@ def _diag_cage() -> bytes:
     return _to_png(fig)
 
 
+def _diag_flat_slab() -> bytes:
+    """Flat Slab — plan view with a section cut A-A below it (live values).
+
+    Top: plan rectangle L x W with the bar grid and the A-A cut line.
+    Bottom: SECTION A-A — thickness T, bar dots at the clearance height, with
+    the clearance and bar/spacing called out from the live inputs.
+    """
+    L_ft  = float(_LIVE_PARAMS.get("slab_length_ft", 10.167))
+    W_ft  = float(_LIVE_PARAMS.get("slab_width_ft", 3.5))
+    T_in  = float(_LIVE_PARAMS.get("slab_thickness_in", 8.0))
+    c_in  = float(_LIVE_PARAMS.get("cover_in", 3.0))
+    sp_in = float(_LIVE_PARAMS.get("spacing_in", 12.0))
+    size  = str(_LIVE_PARAMS.get("bar_size", "#5"))
+
+    # Drawing-space plan: fixed 6-wide, height by aspect (clamped so skinny
+    # slabs still read).
+    L = 6.0
+    W = max(1.2, min(4.0, L * (W_ft / max(L_ft, 0.1))))
+    # Section strip: same length, height from T at a readable scale.
+    ts = max(0.55, min(1.4, T_in / 10.0))
+    sec_gap = 1.7          # vertical gap between plan bottom dim and section
+    sec_top = -sec_gap
+    sec_bot = sec_top - ts
+
+    fig, ax = _fig(7.4, 5.2 + W)
+    ax.set_xlim(-1.4, L + 1.9)
+    ax.set_ylim(sec_bot - 1.3, W + 1.4)
+
+    # ── Plan view ─────────────────────────────────────────────────────────
+    _rect(ax, 0, 0, L, W, fc=_CONCRETE, ec=_OUTLINE, lw=2.0)
+    n_long = max(2, min(7, int(W_ft * 12 / sp_in) if sp_in else 4))
+    n_short = max(3, min(12, int(L_ft * 12 / sp_in) if sp_in else 8))
+    _rebar_grid(ax, 0, 0, L, W, nx=n_short, ny=n_long, margin=0.18)
+
+    _ext_dim_h(ax, 0, L, 0, -0.62, _aug_label("L"))
+    _ext_dim_v(ax, 0, W, L, L + 0.7, _aug_label("W"))
+
+    # Section cut line A-A through mid-width
+    cy = W / 2
+    ax.plot([-0.55, L + 0.55], [cy, cy], color=_OUTLINE, lw=1.0,
+            linestyle=(0, (7, 3, 1.5, 3)), zorder=6)
+    for xa, ha in ((-0.55, "right"), (L + 0.55, "left")):
+        ax.annotate("", xy=(xa, cy - 0.42), xytext=(xa, cy),
+                    arrowprops=dict(arrowstyle="-|>", color=_OUTLINE, lw=1.2))
+        ax.text(xa + (-0.1 if ha == "right" else 0.1), cy + 0.13, "A",
+                ha=ha, va="bottom", fontsize=9, fontweight="bold", color=_OUTLINE)
+
+    ax.text(L / 2, W + 0.55, "PLAN VIEW", ha="center", va="bottom",
+            fontsize=8, color=_LABEL, fontweight="bold")
+
+    # ── Section A-A ───────────────────────────────────────────────────────
+    _rect(ax, 0, sec_bot, L, ts, fc=_CONCRETE, ec=_OUTLINE, lw=2.0)
+    # Bar dots (short-way bars in section) at the clearance height off the bottom
+    bar_y = sec_bot + ts * min(0.85, max(0.18, c_in / max(T_in, 1.0)))
+    for i in range(n_short):
+        bx = 0.25 + (L - 0.5) * (i / max(n_short - 1, 1))
+        ax.plot(bx, bar_y, "o", color=_REBAR, ms=4.2, zorder=5)
+
+    _ext_dim_v(ax, sec_bot, sec_bot + ts, L, L + 0.7, _aug_label("T"))
+    # Clearance callout: leader from the first bar down to the bottom face
+    ax.annotate("", xy=(0.25, sec_bot), xytext=(0.25, bar_y),
+                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.9, mutation_scale=7))
+    ax.text(0.42, (sec_bot + bar_y) / 2, f"{c_in:g}\" clr",
+            ha="left", va="center", fontsize=7.5, color=_LABEL,
+            bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.9))
+    ax.text(L / 2, sec_bot - 0.42, f"SECTION A-A   ·   {size} @ {sp_in:g}\" oc each way",
+            ha="center", va="top", fontsize=8, color=_LABEL, fontweight="bold")
+
+    _axes_compass(ax, -1.1, -0.85)
+    _title(ax, "FLAT SLAB -- PLAN + SECTION A-A")
+
+    return _to_png(fig)
+
+
 def _diag_rect_plan(title="FLAT SLAB -- PLAN VIEW") -> bytes:
     """Generic plan-view rectangle with L x W labels."""
     L, W = 6.0, 4.0
@@ -3665,7 +3739,7 @@ _DIAGRAM_FN: dict[str, callable] = {
     "Box Culvert":             _diag_box_culvert,
     "Double Box Culvert":      _diag_double_box_culvert,
     "Retaining Wall Type 1":   _diag_caltrans_retaining_wall,
-    "Flat Slab":               lambda: _diag_rect_plan("FLAT SLAB -- PLAN VIEW"),
+    "Flat Slab":               _diag_flat_slab,
     "Circular Cage":           _diag_cage,
     "Concrete Pipe Collar":    _diag_collar,
     "Slab on Grade":           lambda: _diag_rect_plan_with_T("SLAB ON GRADE -- PLAN VIEW"),
@@ -3715,7 +3789,8 @@ _FIELD_LABELS: dict[str, dict[str, str]] = {
                               "notch_ends": "notch_ends",
                               "notch_depth_in": "notch_depth_in"},
     "Retaining Wall Type 1": {"design_h_ft": "H\n(design)"},
-    "Flat Slab":             {"slab_length_ft": "L", "slab_width_ft": "W"},
+    "Flat Slab":             {"slab_length_ft": "L", "slab_width_ft": "W",
+                              "slab_thickness_in": "T"},
     "Drilled Shaft Cage":    {"hole_diameter_ft": "\u03c6",
                               "cage_depth_ft": "D (depth)"},
     "Concrete Pipe Collar":  {"collar_length_ft": "L", "collar_width_ft": "W"},
@@ -3779,6 +3854,7 @@ GALLERY_2D_LABEL: dict[str, str] = {
     "L Headwall":         "Plan & Section",
     "Straight Headwall":  "Elevation & Section",
     "G2 Inlet":              "Plan & Section",
+    "Flat Slab":             "Plan & Section",
     "G2 Inlet Top":          "Top Slab Plan",
     "G2 Expanded Inlet":     "Plan & Section",
     "G2 Expanded Inlet Top": "Top Slab Plan",
