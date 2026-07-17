@@ -3666,7 +3666,7 @@ _DIAGRAM_FN: dict[str, callable] = {
     "Double Box Culvert":      _diag_double_box_culvert,
     "Retaining Wall Type 1":   _diag_caltrans_retaining_wall,
     "Flat Slab":               lambda: _diag_rect_plan("FLAT SLAB -- PLAN VIEW"),
-    "Drilled Shaft Cage":      _diag_cage,
+    "Circular Cage":           _diag_cage,
     "Concrete Pipe Collar":    _diag_collar,
     "Slab on Grade":           lambda: _diag_rect_plan_with_T("SLAB ON GRADE -- PLAN VIEW"),
     "Pipe Encasement":         _diag_pipe_encasement,

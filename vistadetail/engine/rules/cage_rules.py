@@ -1,31 +1,26 @@
 """
-Rule functions for Drilled Shaft Cage (circular) template.
+Rule functions for the Circular Cage template (drilled pier / caisson / shaft).
 
-Geometry: circular cage for a drilled pier / caisson.
+Geometry:
   - Vertical bars stopping 6" short of the hole depth (3" clear each end)
-  - Rings (hoops) over the vertical-bar run
-  - Optional confinement zone: first 6" of cage @ 3" oc, REPLACING the top of
-    the standard run (not added on top of it)
+  - Rings (hoops) at uniform spacing over the vertical-bar run
   - Rack braces: two U-bars that stiffen the cage for shipping/handling
 
 GOLD — verified 2026-07-14 against VistaProgram/data/gold barlistexpected:
   cage.example.barlist.5ft.tall.3ft.wide.rings16oc.pdf
     verts 4 x #5 4'-6", rings 4 x #5 @16oc OD 2'-6" lap 3'-0", braces 2 x #4
-  cage.barlist.6ft.tall.3ft.wide.pdf
-    verts 5'-6", rings 8 (first 6" @3oc then @12oc), braces 2'-5" + 1'-0" legs
-  cage.barlist.hole.8ft.tall.3ft.wide.pdf
-    verts 7'-6", rings 10, same braces
 
 Verified formulas:
   vert_len   = hole_depth_in − 6"          (3" clear top and bottom)
   ring_OD    = hole_diameter_in − 2 × 3" cover
   ring_len   = π × OD + 36" lap
-  ring_qty   = floor(vert_len / spacing) + 1                 (no confinement)
-  ring_qty   = 3 + floor((vert_len − 6) / spacing)           (with confinement:
-               rings at 0/3/6, then standard spacing to the cage end)
+  ring_qty   = floor(vert_len / spacing) + 1
   braces     = 2 × #4 U: top = ring OD − 1", legs = 12"
                ASSUMPTION — matches all 3'-0"-hole golds (2'-5" top, 1'-0"
                legs); the OD−1/12" generalization is pending Dane.
+
+NOTE: the "first 6\" @3\" oc" top-tightening seen on some gold cages was
+removed with the confinement toggle 2026-07-14 (Waldo). Rings are uniform.
 """
 
 from __future__ import annotations
@@ -41,8 +36,6 @@ _PI = math.pi
 _END_CLEAR_IN = 6.0     # verts stop 6" short of hole depth (3" each end)
 _LAP_FT       = 3.0     # GOLD — 3'-0" ring lap on every example
 _COVER_IN     = 3.0     # GOLD — OD = hole − 6" on every example
-_CONF_SPC     = 3.0     # GOLD — "first 6in @3in OC"
-_CONF_DEP     = 6.0
 _BRACE_LEG_IN = 12.0    # ASSUMPTION — 1'-0" legs on all 3ft-hole golds
 _BRACE_BAR    = "#4"    # GOLD — braces are #4 on every example
 
@@ -99,9 +92,7 @@ def rule_cage_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
 # ---------------------------------------------------------------------------
 
 def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """Rings over the vertical run. With the confinement zone on, the first
-    6" runs @ 3" oc and REPLACES the top of the standard run (gold: 6ft hole
-    @12oc → 8 rings; 8ft → 10)."""
+    """Rings at uniform spacing over the vertical run."""
     vert_len = _vert_len_in(p)
     OD_in, ring_len = _ring_dims(p)
 
@@ -118,24 +109,13 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
         source="CageRules",
     )
 
-    if bool(p.has_confinement_zone):
-        qty = 3 + math.floor((vert_len - _CONF_DEP) / p.ring_spacing_in)
-        note = (f"Rings: first {fmt_inches(_CONF_DEP)} @{_CONF_SPC:.0f}\" oc, "
-                f"then @{p.ring_spacing_in:.0f}\" oc")
-        log.step(
-            f"Qty H1 = 3 (first 6\" @3oc) + ⌊({vert_len:.0f} − 6) ÷ "
-            f"{p.ring_spacing_in:.0f}⌋ = {qty}",
-            detail="confinement zone replaces the top of the standard run — gold",
-            source="CageRules",
-        )
-    else:
-        qty = math.floor(vert_len / p.ring_spacing_in) + 1
-        note = f"Rings @{p.ring_spacing_in:.0f}\" oc"
-        log.step(
-            f"Qty H1 = ⌊{vert_len:.0f} ÷ {p.ring_spacing_in:.0f}⌋ + 1 = {qty}",
-            detail="floor(vert run / spacing) + 1 — gold (16oc example)",
-            source="CageRules",
-        )
+    qty = math.floor(vert_len / p.ring_spacing_in) + 1
+    note = f"Rings @{p.ring_spacing_in:.0f}\" oc"
+    log.step(
+        f"Qty H1 = ⌊{vert_len:.0f} ÷ {p.ring_spacing_in:.0f}⌋ + 1 = {qty}",
+        detail="floor(vert run / spacing) + 1 — gold (16oc example)",
+        source="CageRules",
+    )
 
     log.result("H1", f"{p.ring_bar_size} × {qty} @ {fmt_inches(ring_len)} [ring]",
                detail=note, source="CageRules")

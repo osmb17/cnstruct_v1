@@ -293,7 +293,7 @@ RULE_REGISTRY: dict = {
     "rule_slab_long_bars":           rule_slab_long_bars,
     "rule_slab_short_bars":          rule_slab_short_bars,
     "rule_validate_flat_slab":       rule_validate_flat_slab,
-    # Drilled Shaft Cage
+    # Circular Cage
     "rule_cage_verticals":           rule_cage_verticals,
     "rule_cage_hoops_standard":      rule_cage_hoops_standard,
     "rule_cage_rack_braces":         rule_cage_rack_braces,

@@ -551,7 +551,7 @@ class TestCorrectionStore:
 
 
 # ===========================================================================
-# 8. Drilled Shaft Cage rule tests
+# 8. Circular Cage rule tests
 # ===========================================================================
 
 import math as _math
@@ -592,23 +592,13 @@ class TestCageVerticals:
 
 
 class TestCageRings:
-    """GOLD: OD = hole − 6\", stock = π·OD + 3'-0\" lap; qty over the VERT run;
-    confinement (first 6\" @3oc) REPLACES the top of the standard run."""
+    """GOLD: OD = hole − 6\", stock = π·OD + 3'-0\" lap; uniform qty over the
+    VERT run (confinement removed 2026-07-14)."""
 
-    def test_ring_qty_5ft_16oc_no_conf(self, log):
+    def test_ring_qty_5ft_16oc(self, log):
         """Gold rings16oc example: 5ft hole → verts 54\", floor(54/16)+1 = 4."""
-        p = _cage_params(cage_depth_ft=5.0, ring_spacing_in=16.0,
-                         has_confinement_zone=0.0)
+        p = _cage_params(cage_depth_ft=5.0, ring_spacing_in=16.0)
         assert rule_cage_hoops_standard(p, log)[0].qty == 4
-
-    @pytest.mark.parametrize("depth_ft,expect_qty", [
-        (6.0, 8),    # gold 6ft: 3 @3oc over first 6" + (66-6)/12 = 5 → 8
-        (8.0, 10),   # gold 8ft: 3 + (90-6)/12 = 7 → 10
-    ])
-    def test_ring_qty_conf_replaces_top(self, log, depth_ft, expect_qty):
-        p = _cage_params(cage_depth_ft=depth_ft, ring_spacing_in=12.0,
-                         has_confinement_zone=1.0)
-        assert rule_cage_hoops_standard(p, log)[0].qty == expect_qty
 
     def test_ring_OD_and_length(self, log):
         """3ft hole → OD 2'-6\", stock = π×30 + 36 = 130.25\" (gold)."""
@@ -644,8 +634,7 @@ class TestCageRackBraces:
         """Full gold: rings16oc PDF — 4 verts 4'-6\", 4 rings, 2 braces."""
         params = CAGE_TEMPLATE.input_defaults()
         params.update({"cage_depth_ft": 5.0, "hole_diameter_ft": 3.0,
-                       "vert_count": 4.0, "ring_spacing_in": 16.0,
-                       "has_confinement_zone": 0.0})
+                       "vert_count": 4.0, "ring_spacing_in": 16.0})
         bars = generate_barlist(CAGE_TEMPLATE, params, log, call_ai=False)
         rule_map = {b.source_rule: b for b in bars}
         assert rule_map["rule_cage_verticals"].qty == 4

@@ -77,6 +77,7 @@ TEMPLATE_NAMES: list[str] = list(TEMPLATE_REGISTRY.keys())
 TEMPLATE_ALIASES: dict = {
     "Caltrans Retaining Wall": "Retaining Wall Type 1",
     "Wingwall":                "Box Culvert Wingwall",
+    "Drilled Shaft Cage":      "Circular Cage",
 }
 
 
@@ -109,7 +110,7 @@ PLAN_INDEX: dict[str, dict[str, list[str]]] = {
     "Dual Slab":              {"plans": [], "terms": ["dual slab", "double slab"]},
     "Slab on Grade":          {"plans": [], "terms": ["SOG", "grade slab", "paving slab"]},
     "Fuel Foundation":        {"plans": [], "terms": ["fuel", "tank foundation", "generator pad"]},
-    "Drilled Shaft Cage":     {"plans": [], "terms": ["cage", "drilled shaft", "caisson", "CIDH", "pier", "round cage", "circular cage"]},
+    "Circular Cage":          {"plans": [], "terms": ["cage", "drilled shaft", "caisson", "CIDH", "pier", "round cage", "circular cage"]},
     "Rectangular Cage":       {"plans": [], "terms": ["cage", "column cage", "rect cage", "ties", "pilaster", "grade beam"]},
     "Catch Basin (Draft)":    {"plans": [], "terms": ["catch basin", "CB", "vault"]},
 }

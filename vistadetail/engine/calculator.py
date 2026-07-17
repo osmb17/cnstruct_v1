@@ -289,10 +289,10 @@ _REF_MAP: dict[str, str] = {
     # ── Flat Slab ────────────────────────────────────────────────────────
     "rule_slab_long_bars":      "Flat slab — longitudinal mat bars",
     "rule_slab_short_bars":     "Flat slab — transverse mat bars",
-    # ── Drilled Shaft Cage ───────────────────────────────────────────────
-    "rule_cage_verticals":      "Drilled shaft — longitudinal bars",
-    "rule_cage_hoops_standard": "Drilled shaft — standard hoops",
-    "rule_cage_rack_braces":    "Drilled shaft — rack braces",
+    # ── Circular Cage ────────────────────────────────────────────────────
+    "rule_cage_verticals":      "Circular cage — longitudinal bars",
+    "rule_cage_hoops_standard": "Circular cage — rings",
+    "rule_cage_rack_braces":    "Circular cage — rack braces",
     "rule_rect_cage_longs":            "Rect cage — longitudinal bars",
     "rule_rect_cage_ties":             "Rect cage — closed ties",
     "rule_rect_cage_braces":           "Rect cage — rack braces",
