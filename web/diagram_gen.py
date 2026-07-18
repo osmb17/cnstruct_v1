@@ -1588,10 +1588,9 @@ def _diag_circular_cage() -> bytes:
     ax.add_patch(mpatches.Circle((cx, cy), r, fill=False, ec=_OUTLINE, lw=1.4,
                                  linestyle=(0, (5, 3)), zorder=2))
     ax.add_patch(mpatches.Circle((cx, cy), r_cage, fc="none", ec=_OUTLINE, lw=2.0, zorder=3))
-    for i in range(n_vert):
-        ang = 2 * math.pi * i / n_vert + math.pi / 2
-        ax.plot(cx + r_cage * math.cos(ang), cy + r_cage * math.sin(ang),
-                "o", color=_REBAR, ms=5.5, zorder=5)
+    # NOTE: no vert-bar dots on the plan — the count is an input but their exact
+    # placement around the ring is the detailer's call, so we don't imply it
+    # (Waldo 7-17). The cage OD ring + the "N verts" count below say enough.
     # OD dimension across the cage circle
     ax.annotate("", xy=(cx + r_cage, cy), xytext=(cx - r_cage, cy),
                 arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.9, mutation_scale=8))
