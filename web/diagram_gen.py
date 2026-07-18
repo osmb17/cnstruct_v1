@@ -152,11 +152,11 @@ def _dim_v(ax, y1, y2, x, label, gap=0.22, fontsize=9, ext_len=0.12):
             bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.92))
 
 
-def _ext_dim_h(ax, x1, x2, obj_y, dim_y, label, fontsize=9):
+def _ext_dim_h(ax, x1, x2, obj_y, dim_y, label, fontsize=9, below=False):
     """Horizontal dimension placed away from the object, with long extension lines."""
     for xp in [x1, x2]:
         ax.plot([xp, xp], [obj_y, dim_y], color=_DIM, lw=0.4, zorder=5)
-    _dim_h(ax, x1, x2, dim_y, label, fontsize=fontsize)
+    _dim_h(ax, x1, x2, dim_y, label, fontsize=fontsize, below=below)
 
 
 def _ext_dim_v(ax, y1, y2, obj_x, dim_x, label, fontsize=9):
@@ -1583,7 +1583,9 @@ def _diag_circular_cage() -> bytes:
 
     # Depth + diameter dims (use the name, not the phi symbol — Waldo 7-17)
     _ext_dim_v(ax, 0, H, x0 + Wd, x0 + Wd + 0.62, _aug_label("Depth"))
-    _ext_dim_h(ax, x0, x0 + Wd, 0, -0.62, _aug_label("Hole Dia"))
+    # below=True + extra drop so the "Hole Dia" label clears the dim line
+    # instead of crowding it (Waldo: label sat right on top of the arrow).
+    _ext_dim_h(ax, x0, x0 + Wd, 0, -0.75, _aug_label("Hole Dia"), below=True)
     ax.text(x0 + Wd / 2, H + 0.42, "ELEVATION", ha="center", va="bottom",
             fontsize=8, color=_LABEL, fontweight="bold")
 
