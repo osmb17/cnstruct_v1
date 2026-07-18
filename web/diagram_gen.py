@@ -1567,13 +1567,19 @@ def _diag_circular_cage() -> bytes:
                     lw=0.7, alpha=0.4, zorder=3)
 
     # Clearance ticks
-    for yy, cc, va in ((cage_t, top_c, "bottom"), (cage_b, bot_c, "top")):
-        edge = H if va == "bottom" else 0.0
-        ax.annotate("", xy=(x0 - 0.28, edge), xytext=(x0 - 0.28, yy),
-                    arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.9, mutation_scale=7))
-        ax.text(x0 - 0.42, (edge + yy) / 2, f'{cc:g}"', ha="right", va="center",
-                fontsize=7.5, color=_LABEL,
-                bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.9))
+    # Clearance callouts. The real gap (e.g. 3" of 6'-0") is too small to
+    # dimension to scale — a <-> arrow collapses into an X — so mark the two
+    # faces with short ticks and label the gap with a leader off to the side.
+    xt = x0 - 0.30
+    for yy, cc, edge in ((cage_t, top_c, H), (cage_b, bot_c, 0.0)):
+        for yv in (edge, yy):                       # tick at hole face + cage end
+            ax.plot([xt - 0.12, xt + 0.12], [yv, yv], color=_DIM, lw=1.1, zorder=4)
+        ax.plot([xt, xt], [edge, yy], color=_DIM, lw=0.9, zorder=4)
+        ylab = edge + (0.5 if edge == 0.0 else -0.5)   # push label into open space
+        ax.annotate(f'{cc:g}" clr', xy=(xt, (edge + yy) / 2), xytext=(x0 - 1.05, ylab),
+                    ha="center", va="center", fontsize=7.5, color=_LABEL,
+                    arrowprops=dict(arrowstyle="-", color=_DIM, lw=0.7),
+                    bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="none", alpha=0.95))
 
     # Depth + diameter dims (use the name, not the phi symbol — Waldo 7-17)
     _ext_dim_v(ax, 0, H, x0 + Wd, x0 + Wd + 0.62, _aug_label("Depth"))
