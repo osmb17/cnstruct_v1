@@ -1505,6 +1505,117 @@ def _diag_sound_wall() -> bytes:
     return _to_png(fig)
 
 
+def _diag_circular_cage() -> bytes:
+    """Circular Cage — live elevation + plan.
+
+    Left: elevation of the cage in the hole — verts inset by cover, transverse
+    steel drawn per type (T3/T13 rings as bands, spiral as a helix), top and
+    bottom clearances ticked, depth dimension.
+    Right: plan — hole circle, cage OD circle, the actual number of vert dots.
+    """
+    depth_ft = float(_LIVE_PARAMS.get("cage_depth_ft", 5.0))
+    dia_ft   = float(_LIVE_PARAMS.get("hole_diameter_ft", 3.0))
+    top_c    = float(_LIVE_PARAMS.get("top_clear_in", 3.0))
+    bot_c    = float(_LIVE_PARAMS.get("bot_clear_in", 3.0))
+    sp_in    = float(_LIVE_PARAMS.get("ring_spacing_in", 16.0))
+    n_vert   = max(2, int(float(_LIVE_PARAMS.get("vert_count", 4))))
+    ttype    = str(_LIVE_PARAMS.get("transverse_type", "T3 Rings"))
+    rsize    = str(_LIVE_PARAMS.get("ring_bar_size", "#5"))
+    braces   = int(float(_LIVE_PARAMS.get("brace_count", 2)))
+
+    depth_in = depth_ft * 12
+    dia_in   = dia_ft * 12
+    OD_in    = dia_in - 6.0            # 2 x 3" cover (gold)
+
+    # Elevation drawing space: height fixed, width from aspect (clamped).
+    H = 4.6
+    Wd = max(1.3, min(3.4, H * dia_in / max(depth_in, 1.0)))
+    x0 = 0.0
+    cover_dx = Wd * (3.0 / max(dia_in, 1.0))
+    vt = H * (top_c / max(depth_in, 1.0))       # top clearance in drawing units
+    vb = H * (bot_c / max(depth_in, 1.0))
+    cage_l, cage_r = x0 + cover_dx, x0 + Wd - cover_dx
+    cage_t, cage_b = H - vt, vb
+
+    fig, ax = _fig(8.6, 6.0)
+    ax.set_xlim(-1.7, Wd + 6.4)
+    ax.set_ylim(-1.5, H + 1.35)
+
+    # Hole (dashed — excavation, not formed)
+    ax.add_patch(mpatches.Rectangle((x0, 0), Wd, H, fill=False, ec=_OUTLINE,
+                                    lw=1.4, linestyle=(0, (5, 3)), zorder=2))
+    # Verts (front pair at the cage faces + a lighter interior pair)
+    for vx, lw_, al in ((cage_l, 2.2, 1.0), (cage_r, 2.2, 1.0),
+                        (x0 + Wd * 0.38, 1.1, 0.5), (x0 + Wd * 0.62, 1.1, 0.5)):
+        ax.plot([vx, vx], [cage_b, cage_t], color=_REBAR, lw=lw_, alpha=al, zorder=4)
+
+    # Transverse steel
+    n_bands = max(2, min(16, int((depth_in - top_c - bot_c) / max(sp_in, 1.0)) + 1))
+    if ttype == "Spiral":
+        # Helix: slanted lines front, dashed return lines back
+        step = (cage_t - cage_b) / n_bands
+        for i in range(n_bands):
+            y = cage_b + i * step
+            ax.plot([cage_l, cage_r], [y, y + step * 0.55], color=_OUTLINE, lw=1.5, zorder=5)
+            ax.plot([cage_r, cage_l], [y + step * 0.55, y + step], color=_OUTLINE,
+                    lw=0.8, alpha=0.45, linestyle=(0, (4, 3)), zorder=3)
+    else:
+        for i in range(n_bands):
+            y = cage_b + (cage_t - cage_b) * (i / max(n_bands - 1, 1))
+            ax.plot([cage_l, cage_r], [y, y], color=_OUTLINE, lw=1.6, zorder=5)
+            ax.plot([cage_l, cage_r], [y - 0.045, y - 0.045], color=_OUTLINE,
+                    lw=0.7, alpha=0.4, zorder=3)
+
+    # Clearance ticks
+    for yy, cc, va in ((cage_t, top_c, "bottom"), (cage_b, bot_c, "top")):
+        edge = H if va == "bottom" else 0.0
+        ax.annotate("", xy=(x0 - 0.28, edge), xytext=(x0 - 0.28, yy),
+                    arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.9, mutation_scale=7))
+        ax.text(x0 - 0.42, (edge + yy) / 2, f'{cc:g}"', ha="right", va="center",
+                fontsize=7.5, color=_LABEL,
+                bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.9))
+
+    # Depth + diameter dims (use the name, not the phi symbol — Waldo 7-17)
+    _ext_dim_v(ax, 0, H, x0 + Wd, x0 + Wd + 0.62, _aug_label("Depth"))
+    _ext_dim_h(ax, x0, x0 + Wd, 0, -0.62, _aug_label("Hole Dia"))
+    ax.text(x0 + Wd / 2, H + 0.42, "ELEVATION", ha="center", va="bottom",
+            fontsize=8, color=_LABEL, fontweight="bold")
+
+    # ── Plan (right) ─────────────────────────────────────────────────────
+    r = 1.55
+    cx, cy = Wd + 3.7, H / 2 + 0.15
+    r_cage = r * OD_in / max(dia_in, 1.0)
+    ax.add_patch(mpatches.Circle((cx, cy), r, fill=False, ec=_OUTLINE, lw=1.4,
+                                 linestyle=(0, (5, 3)), zorder=2))
+    ax.add_patch(mpatches.Circle((cx, cy), r_cage, fc="none", ec=_OUTLINE, lw=2.0, zorder=3))
+    for i in range(n_vert):
+        ang = 2 * math.pi * i / n_vert + math.pi / 2
+        ax.plot(cx + r_cage * math.cos(ang), cy + r_cage * math.sin(ang),
+                "o", color=_REBAR, ms=5.5, zorder=5)
+    # OD dimension across the cage circle
+    ax.annotate("", xy=(cx + r_cage, cy), xytext=(cx - r_cage, cy),
+                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.9, mutation_scale=8))
+    ax.text(cx, cy - 0.24, f"OD {_ftin(OD_in / 12)}", ha="center", va="top",
+            fontsize=7.5, color=_LABEL,
+            bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.9))
+    ax.text(cx, cy + r + 0.34, "PLAN", ha="center", va="bottom",
+            fontsize=8, color=_LABEL, fontweight="bold")
+    ax.text(cx, cy + r + 0.02, f"{n_vert} verts", ha="center", va="bottom",
+            fontsize=7, color="#666")
+
+    # Callout line
+    trans = ("Spiral" if ttype == "Spiral" else ttype.replace(" Rings", " rings"))
+    unit = "pitch" if ttype == "Spiral" else "oc"
+    note = f'{trans} {rsize} @ {sp_in:g}" {unit}   ·   {braces} rack brace{"s" if braces != 1 else ""}'
+    ax.text((x0 + Wd + cx) / 2 - 0.4, -1.15, note, ha="center", va="center",
+            fontsize=8, color=_LABEL, fontweight="bold")
+
+    _axes_compass(ax, -1.35, -1.0)
+    _title(ax, "CIRCULAR CAGE -- ELEVATION + PLAN")
+
+    return _to_png(fig)
+
+
 def _diag_cage() -> bytes:
     """Elevation + plan view of drilled shaft cage -- phi diameter, D depth."""
     D_depth = 5.0
@@ -3740,7 +3851,7 @@ _DIAGRAM_FN: dict[str, callable] = {
     "Double Box Culvert":      _diag_double_box_culvert,
     "Retaining Wall Type 1":   _diag_caltrans_retaining_wall,
     "Flat Slab":               _diag_flat_slab,
-    "Circular Cage":           _diag_cage,
+    "Circular Cage":           _diag_circular_cage,
     "Concrete Pipe Collar":    _diag_collar,
     "Slab on Grade":           lambda: _diag_rect_plan_with_T("SLAB ON GRADE -- PLAN VIEW"),
     "Pipe Encasement":         _diag_pipe_encasement,
@@ -3791,8 +3902,8 @@ _FIELD_LABELS: dict[str, dict[str, str]] = {
     "Retaining Wall Type 1": {"design_h_ft": "H\n(design)"},
     "Flat Slab":             {"slab_length_ft": "L", "slab_width_ft": "W",
                               "slab_thickness_in": "T"},
-    "Drilled Shaft Cage":    {"hole_diameter_ft": "\u03c6",
-                              "cage_depth_ft": "D (depth)"},
+    "Circular Cage":         {"hole_diameter_ft": "Hole Dia",
+                              "cage_depth_ft": "Depth"},
     "Concrete Pipe Collar":  {"collar_length_ft": "L", "collar_width_ft": "W"},
     "Slab on Grade":         {"slab_length_ft": "L", "slab_width_ft": "W",
                               "slab_thickness_in": "T"},
@@ -3855,6 +3966,7 @@ GALLERY_2D_LABEL: dict[str, str] = {
     "Straight Headwall":  "Elevation & Section",
     "G2 Inlet":              "Plan & Section",
     "Flat Slab":             "Plan & Section",
+    "Circular Cage":         "Elevation & Plan",
     "G2 Inlet Top":          "Top Slab Plan",
     "G2 Expanded Inlet":     "Plan & Section",
     "G2 Expanded Inlet Top": "Top Slab Plan",
