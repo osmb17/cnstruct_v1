@@ -147,14 +147,6 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
       ],
     },
     { name: 'Wall', items: ['wall_thick_in'] },
-    {
-      name: 'Interior (clear)',
-      items: [
-        interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T'),
-        interiorOf('y_dim_ft', 'Y Main Interior', 'Main box interior = Y Main − 2×T'),
-        interiorOf('y_expanded_ft', 'Y Expanded Interior', 'Expanded interior = Y Expanded − 2×T'),
-      ],
-    },
     { name: 'Height', items: ['wall_height_ft'] },
     { name: 'Options', items: ['grate_type', 'num_structures'] },
   ],
