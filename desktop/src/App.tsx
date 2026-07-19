@@ -20,6 +20,8 @@ import type { AppMode } from './components/ModeSwitch'
 import CnstructPro from './components/CnstructPro'
 import { IS_LAYOUT_PREVIEW, IS_TAURI } from './lib/runtime'
 import { fmtInches } from './lib/fmt'
+import ProfilePanel from './components/ProfilePanel'
+import { EMPTY_PROFILE, fetchProfile, type Profile } from './api'
 import './App.css'
 
 type Job = { detailer: string; project: string; jobNo: string }
@@ -78,6 +80,11 @@ export default function App() {
   // shown beside the diagram.
   const [pickedSel, setPickedSel] = useState<Record<string, number | string> | null>(null)
 
+  // Business profile (name, company, logo) for export branding. Replaces the old
+  // Detailer form field: seeded on boot, edited in the ProfilePanel modal.
+  const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE)
+  const [showProfile, setShowProfile] = useState(false)
+
   // Load template list once (retries while the sidecar boots).
   useEffect(() => {
     fetchTemplatesReady()
@@ -93,6 +100,13 @@ export default function App() {
         listHistory().then(setHistoryEntries).catch(() => {})
         // Search index for the find-by-sheet box; quietly optional.
         fetchTemplateIndex().then(setTplIndex).catch(() => {})
+        // Business profile → seed the detailer (replaces the Detailer input).
+        fetchProfile()
+          .then((p) => {
+            setProfile(p)
+            setJob((j) => (j.detailer ? j : { ...j, detailer: p.detailer_name }))
+          })
+          .catch(() => {})
       })
       .catch((e) => setError(`Cannot reach the calculation engine: ${e.message}`))
       .finally(() => setBooting(false))
@@ -341,6 +355,15 @@ export default function App() {
           {mode === 'classic' ? 'PRO' : 'Classic'}
         </button>
         <span className="badge">Vista Steel</span>
+        {/* Profile modal works against the local/API store; no Clerk needed, so
+            it shows in every host (web, desktop, layout preview). */}
+        <button
+          className="profile-btn"
+          onClick={() => setShowProfile(true)}
+          title="Business profile — name, logo, and company details for your exports"
+        >
+          Profile
+        </button>
         {/* UserButton needs ClerkProvider; the desktop build and the dev
             layout preview render <App/> without one. */}
         {!IS_TAURI && !IS_LAYOUT_PREVIEW && <UserButton afterSignOutUrl="/" />}
@@ -402,8 +425,6 @@ export default function App() {
           </select>
 
           <div className="job-row">
-            <input placeholder="Detailer" value={job.detailer}
-              onChange={(e) => setJob({ ...job, detailer: e.target.value })} />
             <input placeholder="Project" value={job.project}
               onChange={(e) => setJob({ ...job, project: e.target.value })} />
             <input placeholder="Job #" value={job.jobNo}
@@ -601,6 +622,17 @@ export default function App() {
           )}
         </main>
       </div>
+      )}
+
+      {showProfile && (
+        <ProfilePanel
+          initial={profile}
+          onSaved={(p) => {
+            setProfile(p)
+            setJob((j) => ({ ...j, detailer: p.detailer_name }))
+          }}
+          onClose={() => setShowProfile(false)}
+        />
       )}
 
       {mode === 'classic' && showHistory && (

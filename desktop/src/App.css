@@ -465,6 +465,151 @@ table.barlist.pro-compact { width: 100%; }
 .history-actions .btn-del { border-color: #d9d9d9; color: var(--muted); }
 .history-actions .btn-del:hover { border-color: #dc2626; color: #dc2626; }
 
+/* ── Business profile modal ──────────────────────────────── */
+.profile-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 64px;
+  z-index: 1000;
+}
+.profile-modal {
+  background: var(--panel);
+  border-radius: 12px;
+  width: min(560px, 92vw);
+  max-height: 84vh;
+  overflow-y: auto;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  padding: 20px 24px 24px;
+}
+.profile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.profile-head h2 { margin: 0; font-size: 1.15rem; }
+.profile-close {
+  background: none;
+  border: none;
+  font-size: 1.7rem;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--muted);
+}
+.profile-sub {
+  margin: 6px 0 16px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.profile-logo-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 18px;
+}
+.profile-logo-box {
+  width: 96px;
+  height: 96px;
+  flex: 0 0 auto;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--bg);
+}
+.profile-logo-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.profile-logo-ph { font-size: 0.72rem; color: var(--muted); }
+.profile-logo-actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.profile-upload {
+  display: inline-block;
+  padding: 7px 14px;
+  border-radius: 7px;
+  border: 1px solid var(--accent);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.profile-upload:hover { background: var(--accent); color: #fff; }
+.profile-upload input[type='file'] { display: none; }
+.profile-logo-clear {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  cursor: pointer;
+  text-decoration: underline;
+}
+.profile-hint { font-size: 0.72rem; color: var(--muted); }
+.profile-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 14px;
+}
+.profile-field { display: flex; flex-direction: column; gap: 4px; }
+.profile-field span { font-size: 0.74rem; color: var(--muted); font-weight: 600; }
+.profile-field input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 0.85rem;
+  background: #fff;
+  color: var(--ink);
+  font-family: inherit;
+}
+.profile-field input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(26, 26, 26, 0.15);
+}
+.profile-error {
+  margin-top: 14px;
+  padding: 8px 12px;
+  border-radius: 7px;
+  background: #fdecea;
+  color: #b3261e;
+  font-size: 0.82rem;
+}
+.profile-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+.profile-cancel, .profile-save {
+  padding: 9px 18px;
+  border-radius: 7px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.profile-cancel { border: 1px solid var(--line); background: var(--panel); color: var(--muted); }
+.profile-save { border: 1px solid var(--accent); background: var(--accent); color: #fff; }
+.profile-save:disabled, .profile-cancel:disabled { opacity: 0.55; cursor: default; }
+/* Profile launcher in the top bar. */
+.profile-btn {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 5px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+.profile-btn:hover { border-color: var(--accent); }
+
 /* ── Layout ──────────────────────────────────────────────── */
 .layout {
   display: grid;
@@ -541,7 +686,7 @@ table.barlist.pro-compact { width: 100%; }
 
 .job-row {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
   margin-top: 10px;
 }

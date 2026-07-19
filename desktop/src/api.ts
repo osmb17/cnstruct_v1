@@ -56,6 +56,44 @@ export async function fetchMe(): Promise<Me> {
   return getJSON<Me>('/api/me')
 }
 
+// ── Business profile ─────────────────────────────────────────────────────────
+// The user's saved identity: signed-in person + company details + logo. Drives
+// the export title block and auto-fills the "detailer", so there is no Detailer
+// form field. `logo` is a base64 data URI ("data:image/png;base64,...").
+export interface Profile {
+  detailer_name: string
+  detailer_title: string
+  business_name: string
+  logo: string
+  address: string
+  city_state_zip: string
+  phone: string
+  email: string
+  website: string
+  license_no: string
+}
+
+export const EMPTY_PROFILE: Profile = {
+  detailer_name: '', detailer_title: '', business_name: '', logo: '',
+  address: '', city_state_zip: '', phone: '', email: '', website: '', license_no: '',
+}
+
+export async function fetchProfile(): Promise<Profile> {
+  const data = await getJSON<{ profile: Partial<Profile> }>('/api/profile')
+  return { ...EMPTY_PROFILE, ...data.profile }
+}
+
+export async function saveProfile(profile: Profile): Promise<Profile> {
+  const res = await fetch(`${BASE}/api/profile`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ profile }),
+  })
+  if (!res.ok) throw await apiError(res)
+  const data = (await res.json()) as { profile: Partial<Profile> }
+  return { ...EMPTY_PROFILE, ...data.profile }
+}
+
 export async function startCheckout(): Promise<string> {
   const res = await fetch(`${BASE}/api/billing/checkout`, {
     method: 'POST',
