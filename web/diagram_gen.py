@@ -810,7 +810,7 @@ def _hw_front_elevation_png(L: float, H: float, F: float, pipe_qty: int,
     D = D_in / 12.0
     H1 = F + H
     c = min(0.45, L * 0.045, H * 0.09)                # visible chamfer cut
-    wall_fc, foot_fc = "#eef0f2", "#dfe3e6"           # light, clean concrete
+    wall_fc, foot_fc = _CONCRETE, _FOOTING            # match the other diagrams' shading
 
     fig, ax = _fig(w=8.8, h=8.8 * (H1 + 2.6) / (L + 4.0))
 
@@ -925,9 +925,28 @@ def _d89_section_png(case: str, row: dict, H_in: float) -> bytes | None:
     except Exception:
         pass
 
+    # Shade the concrete gray to match the other diagrams: recolor the light
+    # pixels inside the stem (wall) and footing to the standard concrete/footing
+    # grays, leaving the black outline + rebar dots untouched. Regions are inset
+    # inside the T-shape outline so the surrounding sheet stays white.
+    try:
+        import numpy as _np
+        img = _np.array(img, dtype=_np.uint8, copy=True)
+        _ih, _iw = img.shape[0], img.shape[1]
+        def _shade(x0, x1, y0, y1, rgb):
+            c0, c1 = int(x0 * _iw), int(x1 * _iw)
+            r0, r1 = int((1 - y1) * _ih), int((1 - y0) * _ih)   # image rows are top-down
+            sub = img[r0:r1, c0:c1]
+            light = (sub[..., 0] > 210) & (sub[..., 1] > 210) & (sub[..., 2] > 210)
+            sub[light] = rgb
+        _shade(0.208, 0.607, 0.298, 0.348, (184, 184, 184))     # footing → _FOOTING
+        _shade(0.318, 0.385, 0.350, 0.790, (212, 212, 212))     # stem → _CONCRETE
+    except Exception:
+        pass
+
     T = fmt_inches(row["T"]); W = fmt_inches(row["W"]); C = fmt_inches(row["C"])
-    F = fmt_inches(row["F"]); Hd = fmt_inches(H_in)
-    Hover = fmt_inches(H_in + 12.0)          # top of footing → top of wall (H + 1'-0" freeboard)
+    B = fmt_inches(row["B"]); F = fmt_inches(row["F"]); Hd = fmt_inches(H_in)
+    H1v = fmt_inches(H_in + row["F"])        # overall height (matches the front elevation)
 
     ih, iw = img.shape[0], img.shape[1]
     fig, ax = plt.subplots(figsize=(8.5, 8.5 * ih / iw))
@@ -944,12 +963,13 @@ def _d89_section_png(case: str, row: dict, H_in: float) -> bytes | None:
                 fontweight=weight, zorder=6,
                 bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.95))
 
-    _val(0.350, 0.875, T,            fs=11)                 # stem thickness (top)
-    _val(0.735, 0.535, f"H\n{Hd}",   fs=11, rot=90)         # DESIGN H (inner vertical)
-    _val(0.797, 0.560, Hover,        fs=10, rot=90,          # overall height (outer vertical)
-         color=_DIM, weight="normal")
-    _val(0.262, 0.170, C,            fs=10)                 # toe C (bottom-left short dim)
-    _val(0.408, 0.108, W,            fs=11)                 # footing width W (bottom full dim)
+    # All labels sit centered on the drawing's own existing dimension lines.
+    _val(0.350, 0.876, f"T = {T}",  fs=9)                  # stem thickness (top)
+    _val(0.735, 0.545, f"H = {Hd}", fs=10, rot=90)         # DESIGN H (inner right line)
+    _val(0.828, 0.575, f"H1 = {H1v}", fs=10, rot=90)       # overall H1 (right of outer line)
+    _val(0.260, 0.160, f"C = {C}",  fs=9)                  # toe C  (left segment, upper row)
+    _val(0.462, 0.160, f"B = {B}",  fs=9)                  # heel B (right segment, upper row)
+    _val(0.408, 0.115, f"W = {W}",  fs=10)                 # footing width W (lower full row)
     ax.text(0.02, 0.97, f"{str(case).upper()}   F = {F}", transform=ax.transAxes,
             ha="left", va="top", fontsize=9, color=_LABEL, fontweight="bold", zorder=6)
     return _to_png(fig)
