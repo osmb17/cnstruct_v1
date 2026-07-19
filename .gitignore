@@ -60,5 +60,5 @@ static/shapes/*.jpeg
 static/shapes/*.webp
 
 # Affinity Designer source files for diagram base drawings — the overlaid .png
-# is committed; the editable .af source stays local.
-static/diagrams/*.af
+# is committed; the editable .af source stays local (subfolders included).
+static/diagrams/**/*.af
