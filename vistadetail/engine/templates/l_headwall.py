@@ -36,7 +36,7 @@ class LHeadwallTemplate(BaseTemplate):
             ),
             InputField(
                 "l2_ft", float, label="L2 — Side Wing Width (ft)",
-                min=0.0, max=40.0, default=0.0,
+                min=0.0, max=40.0, default=5.0,
                 group="Geometry",
                 hint="L2: width of the perpendicular side wing. 0 = straight "
                      "headwall (no corner); >0 = L-in-plan (min 1.5H per D89).",
