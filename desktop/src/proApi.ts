@@ -6,7 +6,7 @@
 //   python3 -m src.cli api          # defaults to 127.0.0.1:8081, no Redis needed
 // Point VITE_PRO_API_BASE at it if you run it elsewhere.
 
-const PRO_BASE = (import.meta.env.VITE_PRO_API_BASE as string | undefined) ?? 'http://127.0.0.1:8081'
+export const PRO_BASE = (import.meta.env.VITE_PRO_API_BASE as string | undefined) ?? 'http://127.0.0.1:8081'
 
 export class ProApiError extends Error {
   status: number
@@ -101,6 +101,24 @@ export async function getProArtifacts(jobId: string): Promise<ProArtifact[]> {
   return data.artifacts
 }
 
+// Latest pipeline progress milestone. Stages (src/pipeline.py): rendering_pdf
+// (5%) → routing_pages (10%) → extracting (10–80%, carries page_current/total)
+// → cross_page (82%) → calculating (90%) → done (100%).
+export interface ProProgressEvent {
+  stage: string
+  message: string | null
+  pct: number
+  page_current: number | null
+  page_total: number | null
+}
+
+export async function getProProgress(jobId: string): Promise<ProProgressEvent | null> {
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/progress`)
+  if (!res.ok) throw await proError(res)
+  const data = (await res.json()) as { latest_event?: ProProgressEvent | null }
+  return data.latest_event ?? null
+}
+
 export async function getProRows(jobId: string): Promise<{ total: number; rows: ProRow[] }> {
   const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows`)
   if (!res.ok) throw await proError(res)
@@ -126,18 +144,149 @@ export function proXlsxUrl(jobId: string): string {
 
 // Override one field of one barlist row. Overrides persist in the job store
 // and are merged into GET /rows. `feedToGold` marks the correction as a
-// (predicted, corrected) training pair for the retrieval-memory flywheel.
+// (predicted, corrected) training pair for the retrieval-memory flywheel;
+// `note` is the reviewer's explanation, stored with the override so gold
+// pairs carry the reasoning (older backends ignore the extra field).
 export async function overrideProRow(
   jobId: string,
   rowIdx: number,
   field: string,
   newValue: string,
   feedToGold = false,
+  note = '',
 ): Promise<void> {
   const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows/${rowIdx}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ field, new_value: newValue, feed_to_gold: feedToGold }),
+    body: JSON.stringify({ field, new_value: newValue, feed_to_gold: feedToGold, note }),
+  })
+  if (!res.ok) throw await proError(res)
+}
+
+// ── Customer-feedback review (weekly triage) ─────────────────────────────────
+// Every customer row edit is feedback the team reviews weekly. Each edit gets
+// a triage outcome; only 'gold' teaches the retrieval memory on rebuild.
+// 'bug' flags an engine issue to fix, 'dismissed' is no-action, 'pending' is
+// untriaged. Job-level sentiment (the "didn't feel good about this" signal)
+// rides alongside so whole-barlist distrust is visible next to the edits.
+
+export type TriageStatus = 'pending' | 'gold' | 'bug' | 'dismissed'
+
+export interface FeedbackCorrection {
+  job_id: string
+  filename: string | null
+  row_idx: number
+  field: string
+  old_value: string | null
+  new_value: string | null
+  note: string | null
+  feed_to_gold: number
+  curation_status: TriageStatus
+  created_at: string | null
+}
+
+export interface JobFeedback {
+  job_id: string
+  filename?: string | null
+  low_confidence: boolean
+  comment: string | null
+  updated_at?: string | null
+}
+
+export interface FeedbackCorrectionKey {
+  job_id: string
+  row_idx: number
+  field: string
+}
+
+export async function listFeedback(): Promise<{ corrections: FeedbackCorrection[]; jobFeedback: JobFeedback[] }> {
+  const res = await fetch(`${PRO_BASE}/api/v1/feedback/corrections`)
+  if (!res.ok) throw await proError(res)
+  const data = (await res.json()) as { corrections: FeedbackCorrection[]; job_feedback: JobFeedback[] }
+  return { corrections: data.corrections, jobFeedback: data.job_feedback }
+}
+
+export async function triageFeedback(
+  items: FeedbackCorrectionKey[],
+  status: TriageStatus,
+): Promise<number> {
+  const res = await fetch(`${PRO_BASE}/api/v1/feedback/corrections/triage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items, status }),
+  })
+  if (!res.ok) throw await proError(res)
+  const data = (await res.json()) as { updated: number }
+  return data.updated
+}
+
+// Rebuild the retrieval corpus from the gold-triaged edits — the moment
+// approved feedback starts influencing future takeoffs.
+export async function rebuildFeedbackCorpus(): Promise<{ entries: number; corpus_path: string }> {
+  const res = await fetch(`${PRO_BASE}/api/v1/feedback/corpus/rebuild`, { method: 'POST' })
+  if (!res.ok) throw await proError(res)
+  return res.json() as Promise<{ entries: number; corpus_path: string }>
+}
+
+// ── Bug list ─────────────────────────────────────────────────────────────────
+// Edits triaged 'bug' become engine issues to fix, tracked open → resolved.
+
+export type BugStatus = 'open' | 'resolved'
+
+export interface BugItem {
+  job_id: string
+  filename: string | null
+  row_idx: number
+  field: string
+  old_value: string | null
+  new_value: string | null
+  note: string | null
+  created_at: string | null
+  status: BugStatus
+  resolution: string | null
+  resolved_at: string | null
+}
+
+export async function listBugs(status?: BugStatus): Promise<{ bugs: BugItem[]; open: number }> {
+  const qs = status ? `?status=${status}` : ''
+  const res = await fetch(`${PRO_BASE}/api/v1/bugs${qs}`)
+  if (!res.ok) throw await proError(res)
+  const data = (await res.json()) as { bugs: BugItem[]; open: number }
+  return { bugs: data.bugs, open: data.open }
+}
+
+export async function setBugStatus(
+  items: FeedbackCorrectionKey[],
+  status: BugStatus,
+  resolution = '',
+): Promise<number> {
+  const res = await fetch(`${PRO_BASE}/api/v1/bugs/status`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items, status, resolution }),
+  })
+  if (!res.ok) throw await proError(res)
+  const data = (await res.json()) as { updated: number }
+  return data.updated
+}
+
+// The customer's overall read on a barlist — "didn't feel good about this one" —
+// separate from per-row edits.
+export async function getJobFeedback(jobId: string): Promise<JobFeedback> {
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/feedback`)
+  if (!res.ok) throw await proError(res)
+  return res.json() as Promise<JobFeedback>
+}
+
+export async function setJobFeedback(
+  jobId: string,
+  lowConfidence: boolean,
+  comment: string,
+): Promise<void> {
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/feedback`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ low_confidence: lowConfidence, comment }),
   })
   if (!res.ok) throw await proError(res)
 }

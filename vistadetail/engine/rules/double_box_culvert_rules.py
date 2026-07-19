@@ -728,6 +728,7 @@ def rule_dbc_i_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
             mark="DI2", size=i_size, qty=qty, length_in=bar_len,
             shape="Str", bend_type="",
             notes=inv_note, source_rule="rule_dbc_i_bars",
-            review_flag=True,
+            review_flag="invert i-bar count mirrors roof — confirm D81 invert "
+                        "distribution count",
         ),
     ]

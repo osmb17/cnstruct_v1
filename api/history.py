@@ -53,6 +53,24 @@ def _connect() -> sqlite3.Connection:
                total_weight_lb REAL
            )"""
     )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS reviews (
+               id               INTEGER PRIMARY KEY AUTOINCREMENT,
+               created_at       TEXT,
+               updated_at       TEXT,
+               source           TEXT,
+               template         TEXT,
+               project          TEXT,
+               job_number       TEXT,
+               detailer         TEXT,
+               pro_job_id       TEXT,
+               inputs_json      TEXT,
+               overall_note     TEXT,
+               rows_json        TEXT,
+               row_count        INTEGER,
+               correction_count INTEGER
+           )"""
+    )
     return conn
 
 
@@ -144,3 +162,78 @@ def load_run(run_id: int) -> dict[str, Any] | None:
 def delete_run(run_id: int) -> None:
     with _connect() as conn:
         conn.execute("DELETE FROM runs WHERE id = ?", (run_id,))
+
+
+# ── Correction reviews (Dane's barlist corrections, classic + PRO) ────────────
+# Local twin of api/db.py's reviews table: one row per review session with the
+# corrected bars as (original, corrected, note) records in rows_json.
+
+def save_review(review: dict, review_id: int | None = None) -> int:
+    """Insert a correction review, or update an existing one by id."""
+    ji = review.get("job_info") or {}
+    rows = review.get("rows") or []
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    vals = (
+        review.get("source", "classic"), review.get("template", ""),
+        ji.get("Project", ""), ji.get("Job #", ""), ji.get("Detailer", ""),
+        review.get("pro_job_id", ""), json.dumps(review.get("inputs") or {}),
+        review.get("overall_note", ""), json.dumps(rows),
+        int(review.get("row_count", 0)), len(rows),
+    )
+    with _connect() as conn:
+        if review_id is not None:
+            cur = conn.execute(
+                """UPDATE reviews SET updated_at = ?, source = ?, template = ?, project = ?,
+                       job_number = ?, detailer = ?, pro_job_id = ?, inputs_json = ?,
+                       overall_note = ?, rows_json = ?, row_count = ?, correction_count = ?
+                   WHERE id = ?""",
+                (now, *vals, int(review_id)),
+            )
+            if cur.rowcount:
+                return int(review_id)
+        cur = conn.execute(
+            """INSERT INTO reviews
+               (created_at, updated_at, source, template, project, job_number, detailer,
+                pro_job_id, inputs_json, overall_note, rows_json, row_count, correction_count)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (now, now, *vals),
+        )
+        return int(cur.lastrowid)
+
+
+def list_reviews(limit: int = 200) -> list[dict[str, Any]]:
+    cols = ["id", "created_at", "source", "template", "project", "job_number",
+            "detailer", "row_count", "correction_count", "overall_note"]
+    with _connect() as conn:
+        rows = conn.execute(
+            """SELECT id, updated_at, source, template, project, job_number,
+                      detailer, row_count, correction_count, overall_note
+               FROM reviews ORDER BY updated_at DESC, id DESC LIMIT ?""",
+            (limit,),
+        ).fetchall()
+    return [dict(zip(cols, row)) for row in rows]
+
+
+def load_review(review_id: int) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute(
+            """SELECT id, updated_at, source, template, project, job_number, detailer,
+                      pro_job_id, inputs_json, overall_note, rows_json,
+                      row_count, correction_count
+               FROM reviews WHERE id = ?""",
+            (review_id,),
+        ).fetchone()
+    if row is None:
+        return None
+    return {
+        "id": row[0], "created_at": row[1], "source": row[2], "template": row[3],
+        "job_info": {"Project": row[4], "Job #": row[5], "Detailer": row[6]},
+        "pro_job_id": row[7], "inputs": json.loads(row[8] or "{}"),
+        "overall_note": row[9], "rows": json.loads(row[10] or "[]"),
+        "row_count": row[11], "correction_count": row[12],
+    }
+
+
+def delete_review(review_id: int) -> None:
+    with _connect() as conn:
+        conn.execute("DELETE FROM reviews WHERE id = ?", (review_id,))

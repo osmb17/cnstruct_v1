@@ -2,8 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   proHealthOk, uploadProJob, pollProJob, getProArtifacts, getProRows,
   proArtifactUrl, proPageImageUrl, proXlsxUrl, overrideProRow, acceptProRows,
+  getProProgress, PRO_BASE,
 } from '../proApi'
+import type { ProProgressEvent } from '../proApi'
 import type { ProJob, ProArtifact, ProRow } from '../proApi'
+import { downloadBarsExport, saveReview, fetchMe } from '../api'
+import type { ReviewRowIn, ShopBarIn } from '../api'
+import { getJobFeedback, setJobFeedback } from '../proApi'
+import { IS_LAYOUT_PREVIEW } from '../lib/runtime'
+import FeedbackReview from './FeedbackReview'
+import BugList from './BugList'
 
 const MODELS = [
   { value: 'claude-sonnet-4-5-20250929', label: 'Claude 4.5' },
@@ -50,6 +58,52 @@ function parseBBox(raw: unknown): { x: number; y: number; w: number; h: number }
   return { x, y, w, h }
 }
 
+// Pipeline milestones in order (stage keys from src/pipeline.py _progress calls).
+const PIPELINE_STAGES = [
+  { key: 'rendering_pdf', label: 'Read pages' },
+  { key: 'routing_pages', label: 'Route' },
+  { key: 'extracting', label: 'Extract' },
+  { key: 'cross_page', label: 'Resolve refs' },
+  { key: 'calculating', label: 'Calculate' },
+]
+
+// Best-effort client-side PDF page count — no pdf.js dependency. Prefers the
+// linearization dict's /N (exact), else the page-tree /Count. Returns null
+// rather than guessing when neither parses; the count is informational only.
+async function pdfPageCount(f: File): Promise<number | null> {
+  try {
+    const MAX = 24 * 1024 * 1024
+    let text: string
+    if (f.size <= MAX) {
+      text = new TextDecoder('latin1').decode(new Uint8Array(await f.arrayBuffer()))
+    } else {
+      const head = new Uint8Array(await f.slice(0, 8 * 1024 * 1024).arrayBuffer())
+      const tail = new Uint8Array(await f.slice(f.size - 8 * 1024 * 1024).arrayBuffer())
+      text = `${new TextDecoder('latin1').decode(head)}\n${new TextDecoder('latin1').decode(tail)}`
+    }
+    const lin = /\/Linearized\b[^>]{0,200}?\/N\s+(\d+)/.exec(text)
+    if (lin) return parseInt(lin[1], 10)
+    let best: number | null = null
+    for (const re of [
+      /\/Type\s*\/Pages\b[^>]{0,400}?\/Count\s+(\d+)/g,
+      /\/Count\s+(\d+)[^>]{0,400}?\/Type\s*\/Pages\b/g,
+    ]) {
+      for (const m of text.matchAll(re)) {
+        const n = parseInt(m[1], 10)
+        if (best === null || n > best) best = n
+      }
+    }
+    return best
+  } catch {
+    return null
+  }
+}
+
+function formatBytes(n: number): string {
+  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`
+}
+
 const TRUTHY = new Set(['true', '1', 'yes'])
 function isTruthyFlag(v: unknown): boolean {
   return TRUTHY.has(String(v ?? '').trim().toLowerCase())
@@ -57,6 +111,32 @@ function isTruthyFlag(v: unknown): boolean {
 
 function flaggedReason(r: ProRow): string {
   return isTruthyFlag(r.NeedsReview) ? String(r.NeedsReviewReason ?? 'flagged') : ''
+}
+
+// Pandas serializes empty cells as "nan" — treat those as blank.
+function cellStr(v: unknown): string {
+  const s = String(v ?? '').trim()
+  return s.toLowerCase() === 'nan' ? '' : s
+}
+
+// Map one extraction row onto the classic engine's bars-export payload. The
+// server re-validates (size/qty/length) and rejects unusable rows by mark.
+function rowToShopBar(r: ProRow): ShopBarIn {
+  return {
+    mark: cellStr(r.BarMark),
+    size: cellStr(r.BarSize),
+    qty: Math.round(Number(r.Quantity) || 0),
+    length: cellStr(r.CutLengthFinal) || cellStr(r.CutLength),
+    shape: cellStr(r.BarShape),
+    bend_type: cellStr(r.BendChartType) || cellStr(r.BendType),
+    leg_a: cellStr(r.DimA),
+    leg_b: cellStr(r.DimB),
+    leg_c: cellStr(r.DimC),
+    leg_g: cellStr(r.DimG),
+    notes: cellStr(r.Location),
+    ref: cellStr(r.GoverningDetailRef),
+    review_flag: flaggedReason(r),
+  }
 }
 
 function statusClass(status: string): string {
@@ -93,10 +173,52 @@ export default function CnstructPro() {
   const [imgNat, setImgNat] = useState<{ w: number; h: number } | null>(null)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
+  const [noteDraft, setNoteDraft] = useState('')
+  const [rowNotes, setRowNotes] = useState<Record<number, string>>({})
   const [feedGold, setFeedGold] = useState(true)
   const [saving, setSaving] = useState(false)
+  // Admin tools (weekly review + bug list) are team-only; hidden from customers.
+  // is_admin is the app's canonical signal (Clerk role or CNSTRUCT_ADMIN_*).
+  const [isAdmin, setIsAdmin] = useState(IS_LAYOUT_PREVIEW)
+  const [showFeedback, setShowFeedback] = useState(false)
+  const [showBugs, setShowBugs] = useState(false)
+  // Job-level "how's this barlist?" sentiment — the customer's overall read,
+  // saved to the PRO store and surfaced in the weekly review.
+  const [jobLowConf, setJobLowConf] = useState(false)
+  const [jobComment, setJobComment] = useState('')
+  const [jobFbSaved, setJobFbSaved] = useState<{ low: boolean; comment: string }>({ low: false, comment: '' })
+  const [jobFbSaving, setJobFbSaving] = useState(false)
+  const [fileMeta, setFileMeta] = useState<{ pages: number | null; bytes: number } | null>(null)
+  const [progress, setProgress] = useState<ProProgressEvent | null>(null)
   const pollAbort = useRef<AbortController | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const fileRef = useRef<File | null>(null)
+  const progressTimer = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  function stopProgressPolling() {
+    if (progressTimer.current) {
+      clearInterval(progressTimer.current)
+      progressTimer.current = null
+    }
+  }
+
+  function startProgressPolling(jobId: string) {
+    stopProgressPolling()
+    progressTimer.current = setInterval(() => {
+      getProProgress(jobId)
+        .then((ev) => { if (ev) setProgress(ev) })
+        .catch(() => {})
+    }, 1200)
+  }
+
+  useEffect(() => () => stopProgressPolling(), [])
+  // First-load snapshot of the extraction, per job — corrections are recorded
+  // against what the model originally said, not against the last edit.
+  const originalsRef = useRef<{ jobId: string | null; rows: Map<number, ProRow> }>(
+    { jobId: null, rows: new Map() },
+  )
+  // Correction-log entry per job, so repeat edits update one review in place.
+  const reviewIdsRef = useRef<Record<string, number>>({})
 
   const reviewCount = useMemo(
     () => (rows ? rows.filter((r) => isTruthyFlag(r.NeedsReview)).length : 0),
@@ -152,12 +274,36 @@ export default function CnstructPro() {
     const d: Record<string, string> = {}
     for (const f of EDIT_FIELDS) d[f.key] = String(selectedRow[f.key] ?? '')
     setDraft(d)
+    setNoteDraft(rowNotes[Number(selectedRow._row_idx)] ?? '')
     setEditing(true)
   }
 
-  async function refreshRows(jobId: string) {
+  async function refreshRows(jobId: string): Promise<ProRow[]> {
     const data = await getProRows(jobId)
+    if (originalsRef.current.jobId !== jobId) {
+      originalsRef.current = {
+        jobId,
+        rows: new Map(data.rows.map((r) => [Number(r._row_idx), r])),
+      }
+    }
     setRows(data.rows)
+    return data.rows
+  }
+
+  // Manual re-sync — rows can change outside this view (reprocess, another
+  // tab, assistant edits), and completion is the only automatic fetch.
+  async function refreshJob() {
+    if (!job) return
+    setSaving(true)
+    setError(null)
+    try {
+      await refreshRows(job.job_id)
+      setArtifacts(await getProArtifacts(job.job_id))
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function saveEdit() {
@@ -165,19 +311,92 @@ export default function CnstructPro() {
     const changed = EDIT_FIELDS.filter(
       (f) => (draft[f.key] ?? '') !== String(selectedRow[f.key] ?? ''),
     )
-    if (changed.length === 0) { setEditing(false); return }
+    const note = noteDraft.trim()
+    if (changed.length === 0 && note === (rowNotes[selectedIdx] ?? '')) {
+      setEditing(false)
+      return
+    }
     setSaving(true)
     setError(null)
     try {
       for (const f of changed) {
-        await overrideProRow(job.job_id, selectedIdx, f.key, draft[f.key] ?? '', feedGold)
+        await overrideProRow(job.job_id, selectedIdx, f.key, draft[f.key] ?? '', feedGold, note)
       }
-      await refreshRows(job.job_id)
+      const nextNotes = { ...rowNotes, [selectedIdx]: note }
+      setRowNotes(nextNotes)
+      const fresh = await refreshRows(job.job_id)
       setEditing(false)
+      await recordReview(fresh, nextNotes)
     } catch (e) {
       setError((e as Error).message)
     } finally {
       setSaving(false)
+    }
+  }
+
+  // Mirror the correction into the shared correction log (same store the
+  // classic Review & correct mode writes to), as (original, corrected, note)
+  // pairs against the first-load extraction. Best-effort: the override already
+  // persisted in the PRO job store, so a log hiccup must not fail the save.
+  async function recordReview(current: ProRow[], notes: Record<number, string>) {
+    if (!job) return
+    const reviewRows: ReviewRowIn[] = []
+    for (const r of current) {
+      const idx = Number(r._row_idx)
+      const note = notes[idx] ?? ''
+      if (r._overridden !== true && !note) continue
+      const orig = originalsRef.current.rows.get(idx)
+      const original: Record<string, string> = {}
+      const corrected: Record<string, string> = {}
+      for (const f of EDIT_FIELDS) {
+        if (orig) original[f.key] = cellStr(orig[f.key])
+        corrected[f.key] = cellStr(r[f.key])
+      }
+      reviewRows.push({
+        mark: cellStr(r.BarMark),
+        status: 'edited',
+        note,
+        original: orig ? original : null,
+        corrected,
+      })
+    }
+    const title = (job.filename || 'CnstructPRO').replace(/\.pdf$/i, '')
+    try {
+      const id = await saveReview({
+        id: reviewIdsRef.current[job.job_id] ?? null,
+        source: 'pro',
+        template: job.filename || 'CnstructPRO',
+        job_info: { Project: title, 'Job #': job.job_id },
+        pro_job_id: job.job_id,
+        overall_note: jobComment.trim(),
+        row_count: current.length,
+        rows: reviewRows,
+      })
+      reviewIdsRef.current[job.job_id] = id
+    } catch {
+      // Correction log unreachable (e.g. classic backend down) — the override
+      // itself is saved in the PRO job store, so stay quiet.
+    }
+  }
+
+  const [shopBusy, setShopBusy] = useState<'pdf' | 'xlsx' | 'csv' | 'xml' | 'gold' | null>(null)
+
+  async function shopExport(format: 'pdf' | 'xlsx' | 'csv' | 'xml', gold = false) {
+    if (!rows || !job) return
+    setShopBusy(gold ? 'gold' : format)
+    setError(null)
+    try {
+      const title = (job.filename || 'CnstructPRO').replace(/\.pdf$/i, '')
+      // Rows already carry every saved override, so the gold CSV is simply the
+      // corrected list under a GOLD title — review it, then export.
+      await downloadBarsExport(format, rows.map(rowToShopBar), gold ? `${title} GOLD` : title, {
+        Project: title,
+        'Job #': job.job_id,
+      })
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setShopBusy(null)
     }
   }
 
@@ -202,21 +421,65 @@ export default function CnstructPro() {
     return () => { cancelled = true }
   }, [])
 
+  // Resolve admin status once. Fails closed: any error (backend down, no auth)
+  // leaves the admin tools hidden. Layout preview seeds true for UI work.
+  useEffect(() => {
+    if (IS_LAYOUT_PREVIEW) return
+    let cancelled = false
+    fetchMe()
+      .then((me) => { if (!cancelled) setIsAdmin(Boolean(me.is_admin)) })
+      .catch(() => { if (!cancelled) setIsAdmin(false) })
+    return () => { cancelled = true }
+  }, [])
+
+  // Load any saved sentiment when a completed job appears, so the control
+  // reflects (and edits) what's already on record rather than resetting it.
+  const completedJobId = job?.status === 'completed' ? job.job_id : null
+  useEffect(() => {
+    if (!completedJobId) return
+    let cancelled = false
+    getJobFeedback(completedJobId)
+      .then((fb) => {
+        if (cancelled) return
+        const comment = fb.comment ?? ''
+        setJobLowConf(fb.low_confidence)
+        setJobComment(comment)
+        setJobFbSaved({ low: fb.low_confidence, comment })
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [completedJobId])
+
   useEffect(() => () => pollAbort.current?.abort(), [])
 
   function pickFile(f: File | null) {
     setFile(f)
+    fileRef.current = f
     setJob(null)
     setArtifacts([])
     setRows(null)
     setError(null)
     setFilter('all')
     setSelectedIdx(null)
+    setRowNotes({})
+    resetJobSentiment()
+    setProgress(null)
+    setFileMeta(null)
+    if (f) {
+      pdfPageCount(f).then((pages) => {
+        // Ignore stale results if another file was picked meanwhile.
+        if (fileRef.current === f) setFileMeta({ pages, bytes: f.size })
+      })
+    }
   }
 
   // "New upload" — clear the workspace back to the empty/upload state.
   function reset() {
     pollAbort.current?.abort()
+    stopProgressPolling()
+    setProgress(null)
+    setFileMeta(null)
+    fileRef.current = null
     setFile(null)
     setJob(null)
     setArtifacts([])
@@ -224,7 +487,31 @@ export default function CnstructPro() {
     setError(null)
     setFilter('all')
     setSelectedIdx(null)
+    setRowNotes({})
+    resetJobSentiment()
     if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  function resetJobSentiment() {
+    setJobLowConf(false)
+    setJobComment('')
+    setJobFbSaved({ low: false, comment: '' })
+  }
+
+  // Persist the customer's overall read on this barlist. Best-effort — the
+  // export and row edits don't depend on it, so a hiccup just surfaces inline.
+  async function saveJobSentiment() {
+    if (!job) return
+    setJobFbSaving(true)
+    setError(null)
+    try {
+      await setJobFeedback(job.job_id, jobLowConf, jobComment.trim())
+      setJobFbSaved({ low: jobLowConf, comment: jobComment.trim() })
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setJobFbSaving(false)
+    }
   }
 
   async function onExtract() {
@@ -237,23 +524,26 @@ export default function CnstructPro() {
     setError(null)
     setRows(null)
     setArtifacts([])
+    setProgress(null)
     try {
       const created = await uploadProJob(file, { model, ocr, pages })
       setJob(created)
+      startProgressPolling(created.job_id)
       const final = await pollProJob(created.job_id, setJob, { signal: ctrl.signal })
       const art = await getProArtifacts(final.job_id)
       setArtifacts(art)
       if (final.status === 'completed') {
-        const data = await getProRows(final.job_id)
         setFilter('all')
         setSelectedIdx(null)
-        setRows(data.rows)
+        setRowNotes({})
+        await refreshRows(final.job_id)
       } else if (final.status === 'failed') {
         setError(final.error || final.message || 'Extraction failed.')
       }
     } catch (e) {
       setError((e as Error).message)
     } finally {
+      stopProgressPolling()
       setBusy(false)
     }
   }
@@ -269,6 +559,12 @@ export default function CnstructPro() {
         <div className="alert error">
           Can't reach the Cnstruct extraction API. Start it from VistaProgram:{' '}
           <code>python3 -m src.cli api</code> (defaults to 127.0.0.1:8081).
+          {window.location.protocol === 'https:' && PRO_BASE.startsWith('http://') && (
+            <>
+              {' '}Note: Safari blocks this page (https) from calling a local http
+              backend even when it's running — use Chrome, or a hosted backend URL.
+            </>
+          )}
         </div>
       )}
 
@@ -277,6 +573,17 @@ export default function CnstructPro() {
           <div className="pro-hero">
             <h2>CnstructPRO — upload &amp; extract</h2>
             <p>Upload a bid-set PDF. Vision extraction + the deterministic engine draft a barlist automatically — review before use.</p>
+            {isAdmin && (
+              <div className="pro-admin-tools">
+                <span className="pro-admin-label">Admin</span>
+                <button className="btn-source" onClick={() => setShowFeedback(true)}>
+                  Weekly review
+                </button>
+                <button className="btn-source" onClick={() => setShowBugs(true)}>
+                  Bug list
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="pro-panel">
@@ -299,7 +606,14 @@ export default function CnstructPro() {
                 onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
               />
               {file ? (
-                <span className="pro-file-name">{file.name}</span>
+                <span className="pro-file-chip">
+                  <span className="pro-file-name">{file.name}</span>
+                  <span className="pro-file-detail mono">
+                    {fileMeta
+                      ? `${fileMeta.pages != null ? `${fileMeta.pages} page${fileMeta.pages === 1 ? '' : 's'} · ` : ''}${formatBytes(fileMeta.bytes)}`
+                      : 'inspecting…'}
+                  </span>
+                </span>
               ) : (
                 <span>Drop a bid PDF here, or click to choose one</span>
               )}
@@ -349,15 +663,55 @@ export default function CnstructPro() {
               </div>
             </div>
             <span className={`pro-pill ${statusClass(job.status)}`}>{job.status}</span>
+            {job.status === 'completed' && (
+              <button className="btn-source" onClick={refreshJob} disabled={busy || saving}>Refresh</button>
+            )}
+            {isAdmin && (
+              <>
+                <button className="btn-source" onClick={() => setShowFeedback(true)} disabled={busy}>
+                  Weekly review
+                </button>
+                <button className="btn-source" onClick={() => setShowBugs(true)} disabled={busy}>
+                  Bug list
+                </button>
+              </>
+            )}
             <button className="btn-source" onClick={reset} disabled={busy}>New upload</button>
           </div>
 
           {(job.status === 'queued' || job.status === 'processing') && (
-            <div className="pro-panel pro-working">
-              <span className="pro-pill status-processing">working…</span>
-              <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
-                {job.message || 'Rendering pages and extracting rebar — this can take a minute.'}
-              </span>
+            <div className="pro-panel pro-progress">
+              <div className="pro-progress-top">
+                <span className="pro-progress-msg mono">
+                  {progress?.message || job.message || 'Queued…'}
+                </span>
+                {progress?.page_total ? (
+                  <span className="pro-progress-pages mono">
+                    page {progress.page_current ?? '—'} / {progress.page_total}
+                  </span>
+                ) : null}
+                <span className="pro-progress-pct mono">{progress?.pct ?? 0}%</span>
+              </div>
+              <div className="pro-bar-track">
+                <div className="pro-bar-fill" style={{ width: `${Math.max(2, progress?.pct ?? 2)}%` }} />
+              </div>
+              <div className="pro-steps">
+                {PIPELINE_STAGES.map((s, i) => {
+                  const cur = PIPELINE_STAGES.findIndex((x) => x.key === progress?.stage)
+                  const state =
+                    progress?.stage === 'done' || (cur >= 0 && i < cur)
+                      ? ' done'
+                      : cur === i
+                        ? ' active'
+                        : ''
+                  return (
+                    <span key={s.key} className={`pro-step${state}`}>
+                      <span className="pro-step-dot" />
+                      {s.label}
+                    </span>
+                  )
+                })}
+              </div>
             </div>
           )}
 
@@ -378,6 +732,35 @@ export default function CnstructPro() {
                   <div className="pro-tile-label">Structures</div>
                   <div className="pro-tile-value">{structures.length}</div>
                 </div>
+              </div>
+
+              <div className={`pro-sentiment${jobLowConf ? ' is-flagged' : ''}`}>
+                <label className="pro-sentiment-flag">
+                  <input
+                    type="checkbox"
+                    checked={jobLowConf}
+                    onChange={(e) => setJobLowConf(e.target.checked)}
+                  />
+                  I don’t fully trust this barlist
+                </label>
+                <input
+                  type="text"
+                  className="pro-sentiment-comment"
+                  placeholder="Overall comment (optional) — what felt off about this one?"
+                  value={jobComment}
+                  onChange={(e) => setJobComment(e.target.value)}
+                />
+                <button
+                  className="btn-source"
+                  onClick={saveJobSentiment}
+                  disabled={jobFbSaving || (jobLowConf === jobFbSaved.low && jobComment.trim() === jobFbSaved.comment)}
+                >
+                  {jobFbSaving
+                    ? 'Saving…'
+                    : (jobLowConf === jobFbSaved.low && jobComment.trim() === jobFbSaved.comment)
+                      ? 'Saved'
+                      : 'Save feedback'}
+                </button>
               </div>
 
               {rows.length > 0 && (
@@ -412,6 +795,27 @@ export default function CnstructPro() {
                       Accept flagged ({reviewCount})
                     </button>
                   )}
+                  <div className="pro-shop">
+                    <span className="pro-shop-label">Shop outputs</span>
+                    {(['pdf', 'xlsx', 'csv', 'xml'] as const).map((f) => (
+                      <button
+                        key={f}
+                        className="btn-source"
+                        onClick={() => shopExport(f)}
+                        disabled={shopBusy !== null}
+                      >
+                        {shopBusy === f ? 'Working…' : f.toUpperCase()}
+                      </button>
+                    ))}
+                    <button
+                      className="btn-source pro-gold-btn"
+                      onClick={() => shopExport('csv', true)}
+                      disabled={shopBusy !== null}
+                      title="Download the corrected barlist as the gold CSV — review rows first, then export"
+                    >
+                      {shopBusy === 'gold' ? 'Working…' : 'Gold CSV'}
+                    </button>
+                  </div>
                   <div className="pro-downloads">
                     <a href={proXlsxUrl(job.job_id)} target="_blank" rel="noreferrer">barlist.xlsx</a>
                     {downloads.map((a) => (
@@ -531,13 +935,24 @@ export default function CnstructPro() {
                                 </div>
                               ))}
                             </div>
-                            <label className="pro-feed-gold">
+                            <div className="pro-edit-note-wrap">
+                              <label htmlFor="pro-edit-note">Explanation (optional)</label>
+                              <textarea
+                                id="pro-edit-note"
+                                className="pro-edit-note"
+                                rows={2}
+                                placeholder='What was wrong and where the correct value comes from, e.g. "schedule says 12, plan note 5 governs" — saved to the correction log'
+                                value={noteDraft}
+                                onChange={(e) => setNoteDraft(e.target.value)}
+                              />
+                            </div>
+                            <label className="pro-feed-gold" title="Flags this edit as a good example in the weekly review — the team confirms before it teaches the extractor">
                               <input
                                 type="checkbox"
                                 checked={feedGold}
                                 onChange={(e) => setFeedGold(e.target.checked)}
                               />
-                              Use this correction to improve future extractions
+                              Suggest as a good example to teach (★ in weekly review)
                             </label>
                           </>
                         ) : (
@@ -552,6 +967,14 @@ export default function CnstructPro() {
                             <dd>{String(selectedRow.GoverningDetailRef || '—')} · {String(selectedRow.PlanViewRef || '—')}</dd>
                             <dt>Evidence</dt>
                             <dd>{String(selectedRow.EvidenceText || '—')}</dd>
+                            {(rowNotes[Number(selectedRow._row_idx)] ?? '') !== '' && (
+                              <>
+                                <dt>Correction</dt>
+                                <dd className="pro-correction-note">
+                                  “{rowNotes[Number(selectedRow._row_idx)]}”
+                                </dd>
+                              </>
+                            )}
                           </dl>
                         )}
 
@@ -576,6 +999,9 @@ export default function CnstructPro() {
           )}
         </>
       )}
+
+      {showFeedback && <FeedbackReview onClose={() => setShowFeedback(false)} />}
+      {showBugs && <BugList onClose={() => setShowBugs(false)} />}
     </main>
   )
 }

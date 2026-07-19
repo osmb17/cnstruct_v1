@@ -1198,7 +1198,8 @@ def rule_junc_right_angle_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
             leg_a_in=leg_a,
             leg_b_in=leg_b,
             notes=f"Right-angle bars at {label} opening (D≥5'-0\")",
-            review_flag=True,
+            review_flag="right-angle bar leg_b=max(D/4,12\") and qty=4/corner "
+                        "assumed — verify vs D91 large-opening detail",
             source_rule="rule_junc_right_angle_bars",
         ))
 

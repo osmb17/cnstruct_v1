@@ -250,6 +250,57 @@ function filenameFromDisposition(header: string | null): string | null {
   return m ? m[1] : null
 }
 
+// ── CnstructPRO bridge: bars-based shop exports ──────────────────────────────
+// POST /api/export_bars/{format} — same writers as the exports above, but fed
+// an explicit bar list (e.g. a reviewed extraction) instead of a template run.
+
+export interface ShopBarIn {
+  mark: string
+  size: string
+  qty: number
+  length: string
+  shape?: string
+  bend_type?: string
+  leg_a?: string
+  leg_b?: string
+  leg_c?: string
+  leg_d?: string
+  leg_g?: string
+  leg_j?: string
+  leg_k?: string
+  leg_o?: string
+  notes?: string
+  ref?: string
+  review_flag?: string
+}
+
+export async function downloadBarsExport(
+  format: 'csv' | 'pdf' | 'xml' | 'xlsx',
+  bars: ShopBarIn[],
+  title: string,
+  jobInfo: Record<string, string> = {},
+): Promise<void> {
+  const res = await fetch(`${BASE}/api/export_bars/${format}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ bars, title, job_info: jobInfo }),
+  })
+  if (!res.ok) throw await apiError(res)
+
+  const blob = await res.blob()
+  const filename = filenameFromDisposition(res.headers.get('Content-Disposition'))
+    ?? `${title.replace(/\s+/g, '_')}_barlist.${format}`
+
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
 // ── Job history ──────────────────────────────────────────────────────────────
 
 export interface HistoryEntry {
@@ -301,6 +352,78 @@ export async function loadHistory(id: number): Promise<HistoryRun> {
 
 export async function deleteHistory(id: number): Promise<void> {
   const res = await fetch(`${BASE}/api/history/${id}`, { method: 'DELETE', headers: await authHeaders() })
+  if (!res.ok) throw await apiError(res)
+}
+
+// ── Correction reviews (the flywheel store) ──────────────────────────────────
+// Dane corrects a barlist (classic engine run or PRO extraction) and explains
+// why; each review stores the corrected rows as (original, corrected, note)
+// pairs. Classic corrections queue engine-rule fixes; PRO ones grade the
+// extraction. The corrected list itself exports as gold CSV via export_bars.
+
+export type ReviewRowStatus = 'edited' | 'added' | 'deleted'
+
+export interface ReviewRowIn {
+  mark: string
+  status: ReviewRowStatus
+  note: string
+  original: Record<string, string> | null   // null for added rows
+  corrected: Record<string, string> | null  // null for deleted rows
+}
+
+export interface SaveReviewPayload {
+  id?: number | null            // pass a prior id to update the same review
+  source: 'classic' | 'pro'
+  template: string              // template name (classic) or source PDF (pro)
+  job_info: Record<string, string>
+  inputs?: FormState
+  pro_job_id?: string
+  overall_note: string
+  row_count: number
+  rows: ReviewRowIn[]
+}
+
+export interface ReviewSummary {
+  id: number
+  created_at: string
+  source: string
+  template: string
+  project: string
+  job_number: string
+  detailer: string
+  row_count: number
+  correction_count: number
+  overall_note: string
+}
+
+export interface ReviewDetail extends ReviewSummary {
+  job_info: Record<string, string>
+  pro_job_id: string
+  inputs: FormState
+  rows: ReviewRowIn[]
+}
+
+export async function saveReview(payload: SaveReviewPayload): Promise<number> {
+  const res = await fetch(`${BASE}/api/reviews`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify(payload),
+  })
+  if (!res.ok) throw await apiError(res)
+  return (await res.json()).id as number
+}
+
+export async function listReviews(): Promise<ReviewSummary[]> {
+  const data = await getJSON<{ reviews: ReviewSummary[] }>('/api/reviews')
+  return data.reviews
+}
+
+export async function loadReview(id: number): Promise<ReviewDetail> {
+  return getJSON<ReviewDetail>(`/api/reviews/${id}`)
+}
+
+export async function deleteReview(id: number): Promise<void> {
+  const res = await fetch(`${BASE}/api/reviews/${id}`, { method: 'DELETE', headers: await authHeaders() })
   if (!res.ok) throw await apiError(res)
 }
 

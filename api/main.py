@@ -216,6 +216,27 @@ class SaveRunRequest(BaseModel):
     total_weight_lb: float = 0.0
 
 
+class ReviewRowIn(BaseModel):
+    """One corrected bar in a review: the (predicted, corrected) pair + why."""
+    mark: str = ""
+    status: str = "edited"                       # edited | added | deleted
+    note: str = ""
+    original: Optional[dict[str, Any]] = None    # None for added rows
+    corrected: Optional[dict[str, Any]] = None   # None for deleted rows
+
+
+class SaveReviewRequest(BaseModel):
+    id: Optional[int] = None      # re-save from the same session updates in place
+    source: str = "classic"       # classic (engine run) | pro (extraction job)
+    template: str = ""            # template name (classic) or source PDF (pro)
+    job_info: dict[str, str] = {}
+    inputs: dict[str, Any] = {}   # classic form inputs, so the run is reproducible
+    pro_job_id: str = ""
+    overall_note: str = ""
+    row_count: int = 0            # barlist size at review time
+    rows: list[ReviewRowIn] = []
+
+
 class AssistantKeyRequest(BaseModel):
     key: str
 
@@ -605,6 +626,9 @@ class ExportBarIn(BaseModel):
     leg_c: str = ""
     leg_d: str = ""
     leg_g: str = ""
+    leg_j: str = ""
+    leg_k: str = ""
+    leg_o: str = ""
     notes: str = ""
     ref: str = ""
     review_flag: str = ""
@@ -654,6 +678,9 @@ def _bars_from_payload(items: list[ExportBarIn]):
                 leg_c_in=_leg_in(b.leg_c),
                 leg_d_in=_leg_in(b.leg_d),
                 leg_g_in=_leg_in(b.leg_g),
+                leg_j_in=_leg_in(b.leg_j),
+                leg_k_in=_leg_in(b.leg_k),
+                leg_o_in=_leg_in(b.leg_o),
                 notes=b.notes,
                 ref=b.ref,
                 review_flag=b.review_flag,
@@ -875,6 +902,91 @@ def history_delete(run_id: int, user: Optional[str] = Depends(require_user)) -> 
     else:
         from api import history
         history.delete_run(run_id)
+    return {"ok": True}
+
+
+# ── Correction reviews (the flywheel store) ──────────────────────────────────
+# Dane reviews a barlist (classic engine run or PRO extraction), corrects rows,
+# and explains why. Each review is stored as (original, corrected, note) pairs:
+# for classic that is the queue for fixing engine rules (tracked in docs/, per
+# convention), for PRO it grades extraction quality. The corrected list itself
+# is exported as the gold CSV through /api/export_bars/csv.
+
+_REVIEW_SOURCES = {"classic", "pro"}
+_REVIEW_STATUSES = {"edited", "added", "deleted"}
+_REVIEW_MAX_ROWS = 500
+
+
+def _review_to_store(req: SaveReviewRequest) -> dict[str, Any]:
+    """Validate a review payload and flatten it for the store layer."""
+    if req.source not in _REVIEW_SOURCES:
+        raise HTTPException(status_code=422, detail=f"Unknown review source {req.source!r}")
+    if len(req.rows) > _REVIEW_MAX_ROWS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Too many correction rows ({len(req.rows)}; max {_REVIEW_MAX_ROWS})",
+        )
+    bad = sorted({r.status for r in req.rows} - _REVIEW_STATUSES)
+    if bad:
+        raise HTTPException(status_code=422, detail=f"Unknown correction status {bad[0]!r}")
+    return {
+        "source": req.source,
+        "template": req.template.strip(),
+        "job_info": {k: v for k, v in (req.job_info or {}).items() if v},
+        "inputs": req.inputs or {},
+        "pro_job_id": req.pro_job_id.strip(),
+        "overall_note": req.overall_note.strip(),
+        "row_count": max(0, int(req.row_count)),
+        "rows": [r.model_dump() for r in req.rows],
+    }
+
+
+@app.post("/api/reviews")
+def review_save(req: SaveReviewRequest, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Save a correction review (insert, or update in place when id is given)."""
+    review = _review_to_store(req)
+    from api import db
+    if db.HAS_DB:
+        review_id = db.save_review(user, review, review_id=req.id)
+    else:
+        from api import history
+        review_id = history.save_review(review, review_id=req.id)
+    return {"id": review_id}
+
+
+@app.get("/api/reviews")
+def review_list(user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """List the caller's correction reviews, most recently updated first."""
+    from api import db
+    if db.HAS_DB:
+        return {"reviews": db.list_reviews(user)}
+    from api import history
+    return {"reviews": history.list_reviews()}
+
+
+@app.get("/api/reviews/{review_id}")
+def review_get(review_id: int, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Load one review with its full correction rows."""
+    from api import db
+    if db.HAS_DB:
+        review = db.load_review(user, review_id)
+    else:
+        from api import history
+        review = history.load_review(review_id)
+    if review is None:
+        raise HTTPException(status_code=404, detail=f"No review with id {review_id}")
+    return review
+
+
+@app.delete("/api/reviews/{review_id}")
+def review_delete(review_id: int, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Delete one of the caller's correction reviews."""
+    from api import db
+    if db.HAS_DB:
+        db.delete_review(user, review_id)
+    else:
+        from api import history
+        history.delete_review(review_id)
     return {"ok": True}
 
 

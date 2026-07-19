@@ -3772,11 +3772,12 @@ class TestJuncRightAngleBars:
             assert b.shape == "L"
 
     def test_review_flag_set(self, log):
-        """review_flag=True (ASSUMPTION)."""
+        """review_flag carries a descriptive reason (ASSUMPTION)."""
         p    = _junc_params(d1_in="60", d2_in="60")
         bars = rule_junc_right_angle_bars(p, log)
         for b in bars:
-            assert b.review_flag is True
+            assert b.review_flag
+            assert isinstance(b.review_flag, str)
 
     def test_source_rule(self, log):
         """source_rule correctly set."""

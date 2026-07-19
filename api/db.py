@@ -101,6 +101,25 @@ CREATE TABLE IF NOT EXISTS runs (
   total_weight_lb DOUBLE PRECISION NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS runs_user_idx ON runs (clerk_user_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS reviews (
+  id               BIGSERIAL PRIMARY KEY,
+  clerk_user_id    TEXT NOT NULL,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  source           TEXT NOT NULL DEFAULT 'classic',
+  template         TEXT NOT NULL DEFAULT '',
+  project          TEXT DEFAULT '',
+  job_number       TEXT DEFAULT '',
+  detailer         TEXT DEFAULT '',
+  pro_job_id       TEXT DEFAULT '',
+  inputs           JSONB NOT NULL DEFAULT '{}',
+  overall_note     TEXT NOT NULL DEFAULT '',
+  rows             JSONB NOT NULL DEFAULT '[]',
+  row_count        INTEGER NOT NULL DEFAULT 0,
+  correction_count INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS reviews_user_idx ON reviews (clerk_user_id, id DESC);
 """
 
 
@@ -263,6 +282,94 @@ def load_run(user_id, run_id):
 def delete_run(user_id, run_id) -> None:
     with _conn() as c, c.cursor() as cur:
         cur.execute("DELETE FROM runs WHERE id = %s AND clerk_user_id = %s", (run_id, user_id))
+
+
+# ── Correction reviews (Dane's barlist corrections, classic + PRO) ────────────
+# One row per review session: the job reference plus every corrected bar as a
+# (original, corrected, note) record. This is the correction flywheel's store —
+# read it to fix engine rules (classic) or grade extraction quality (PRO).
+
+def save_review(user_id, review: dict, review_id=None) -> int:
+    """Insert a correction review, or update one the caller already owns.
+
+    `review` is the normalized dict from api.main._review_to_store. When
+    `review_id` names a row this user owns it is updated in place (a re-save
+    from the same review session); otherwise a new row is inserted.
+    """
+    from psycopg2.extras import Json
+    ji = review.get("job_info") or {}
+    rows = review.get("rows") or []
+    vals = (
+        review.get("source", "classic"), review.get("template", ""),
+        ji.get("Project", ""), ji.get("Job #", ""), ji.get("Detailer", ""),
+        review.get("pro_job_id", ""), Json(review.get("inputs") or {}),
+        review.get("overall_note", ""), Json(rows),
+        int(review.get("row_count", 0)), len(rows),
+    )
+    with _conn() as c, c.cursor() as cur:
+        if review_id is not None:
+            cur.execute(
+                """UPDATE reviews SET updated_at = now(), source = %s, template = %s,
+                       project = %s, job_number = %s, detailer = %s, pro_job_id = %s,
+                       inputs = %s, overall_note = %s, rows = %s,
+                       row_count = %s, correction_count = %s
+                   WHERE id = %s AND clerk_user_id = %s""",
+                (*vals, int(review_id), user_id),
+            )
+            if cur.rowcount:
+                return int(review_id)
+        cur.execute(
+            """INSERT INTO reviews (clerk_user_id, source, template, project, job_number,
+                   detailer, pro_job_id, inputs, overall_note, rows, row_count, correction_count)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+            (user_id, *vals),
+        )
+        return int(cur.fetchone()[0])
+
+
+def list_reviews(user_id, limit: int = 200):
+    cols = ["id", "created_at", "source", "template", "project", "job_number",
+            "detailer", "row_count", "correction_count", "overall_note"]
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            """SELECT id, to_char(updated_at, 'YYYY-MM-DD HH24:MI'), source, template,
+                      project, job_number, detailer, row_count, correction_count, overall_note
+               FROM reviews WHERE clerk_user_id = %s
+               ORDER BY updated_at DESC, id DESC LIMIT %s""",
+            (user_id, limit),
+        )
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+def load_review(user_id, review_id):
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            """SELECT id, to_char(updated_at, 'YYYY-MM-DD HH24:MI'), source, template,
+                      project, job_number, detailer, pro_job_id, inputs, overall_note,
+                      rows, row_count, correction_count
+               FROM reviews WHERE id = %s AND clerk_user_id = %s""",
+            (review_id, user_id),
+        )
+        row = cur.fetchone()
+    if row is None:
+        return None
+    inputs, rows = row[8], row[10]
+    if isinstance(inputs, str):
+        inputs = json.loads(inputs or "{}")
+    if isinstance(rows, str):
+        rows = json.loads(rows or "[]")
+    return {
+        "id": row[0], "created_at": row[1], "source": row[2], "template": row[3],
+        "job_info": {"Project": row[4], "Job #": row[5], "Detailer": row[6]},
+        "pro_job_id": row[7], "inputs": inputs or {}, "overall_note": row[9],
+        "rows": rows or [], "row_count": row[11], "correction_count": row[12],
+    }
+
+
+def delete_review(user_id, review_id) -> None:
+    with _conn() as c, c.cursor() as cur:
+        cur.execute("DELETE FROM reviews WHERE id = %s AND clerk_user_id = %s",
+                    (review_id, user_id))
 
 
 # ── Stripe subscription sync helpers ──────────────────────────────────────────

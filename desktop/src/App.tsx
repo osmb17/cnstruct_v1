@@ -2,16 +2,20 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { UserButton } from '@clerk/clerk-react'
 import {
   fetchTemplatesReady, fetchTemplateSchema, fetchTemplateIndex, generateBarlist, fetchDiagram,
-  downloadExport, saveRun, listHistory, loadHistory, deleteHistory, fetchMascot,
+  downloadExport, downloadBarsExport, saveRun, listHistory, loadHistory, deleteHistory,
+  saveReview, listReviews, deleteReview, fetchMascot,
   fetchStandardTable, CAD_3D_TEMPLATES, CAD_TARGETS,
 } from './api'
 import type {
-  DiagramView, DxfFlavor, ExportFormat, HistoryEntry, StandardTable, TemplateIndexEntry,
+  DiagramView, DxfFlavor, ExportFormat, HistoryEntry, ReviewRowIn, ReviewSummary,
+  ShopBarIn, StandardTable, TemplateIndexEntry,
 } from './api'
 import type { FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
 import { TEMPLATE_LAYOUTS } from './templateLayouts'
 import BarlistTable from './components/BarlistTable'
+import ReviewTable from './components/ReviewTable'
+import ReviewsPanel from './components/ReviewsPanel'
 import RayPanel from './components/RayPanel'
 import HistoryPanel from './components/HistoryPanel'
 import StandardTablePicker from './components/StandardTablePicker'
@@ -77,6 +81,16 @@ export default function App() {
   // Job history
   const [showHistory, setShowHistory] = useState(false)
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([])
+
+  // Review & correct (Dane's correction flywheel): edit the generated barlist
+  // against the reviewed one, store the (original, corrected, note) pairs, and
+  // export the corrected list as the gold CSV.
+  const [reviewing, setReviewing] = useState(false)
+  const [reviewId, setReviewId] = useState<number | null>(null)
+  const [reviewSaving, setReviewSaving] = useState(false)
+  const [reviewExporting, setReviewExporting] = useState(false)
+  const [showReviews, setShowReviews] = useState(false)
+  const [reviewEntries, setReviewEntries] = useState<ReviewSummary[]>([])
   const pendingRestore = useRef<PendingRestore | null>(null)
   // One-shot: skip the standard-table auto-open for the next template switch
   // (set when reopening a saved job, so the picker doesn't pop over restored inputs).
@@ -201,6 +215,13 @@ export default function App() {
   // resets for the new barlist.
   useEffect(() => { if (result) setResultNonce((n) => n + 1) }, [result])
 
+  // A fresh barlist starts a fresh review session — stale drafts against the
+  // old bars must not survive a regenerate (ReviewTable is keyed on the nonce).
+  useEffect(() => {
+    setReviewing(false)
+    setReviewId(null)
+  }, [resultNonce])
+
   // Close the export menu on outside click or Escape.
   useEffect(() => {
     if (!exportOpen) return
@@ -314,6 +335,64 @@ export default function App() {
     try {
       await deleteHistory(id)
       setHistoryEntries(await listHistory())
+    } catch (e) {
+      setError(`Could not delete: ${(e as Error).message}`)
+    }
+  }
+
+  // Save (or re-save) the current review session to the correction log. The
+  // first save returns an id; later saves update that entry in place.
+  async function onSaveReview(rows: ReviewRowIn[], overallNote: string) {
+    if (!result) return
+    setReviewSaving(true)
+    setError(null)
+    try {
+      const id = await saveReview({
+        id: reviewId,
+        source: 'classic',
+        template: selected,
+        job_info: jobInfo(),
+        inputs: values,
+        overall_note: overallNote,
+        row_count: result.bars.length,
+        rows,
+      })
+      setReviewId(id)
+    } catch (e) {
+      setError(`Could not save the review: ${(e as Error).message}`)
+    } finally {
+      setReviewSaving(false)
+    }
+  }
+
+  // The corrected list IS the gold barlist — download it through the same
+  // writer as the shop CSV so gold files and app output never drift apart.
+  async function onExportGold(bars: ShopBarIn[]) {
+    setReviewExporting(true)
+    setError(null)
+    try {
+      await downloadBarsExport('csv', bars, `${selected} GOLD`, jobInfo())
+    } catch (e) {
+      setError(`Gold export failed: ${(e as Error).message}`)
+    } finally {
+      setReviewExporting(false)
+    }
+  }
+
+  async function openReviews() {
+    try {
+      setReviewEntries(await listReviews())
+      setShowReviews(true)
+    } catch (e) {
+      setError(`Could not load the correction log: ${(e as Error).message}`)
+    }
+  }
+
+  async function onDeleteReview(id: number) {
+    try {
+      await deleteReview(id)
+      setReviewEntries(await listReviews())
+      if (id === reviewId) setReviewId(null)
     } catch (e) {
       setError(`Could not delete: ${(e as Error).message}`)
     }
@@ -484,6 +563,11 @@ export default function App() {
               </button>
             </div>
           )}
+
+          <button className="side-jobs-all" onClick={openReviews}
+                  title="Every saved barlist correction and why — from Classic reviews and PRO edits">
+            Correction log
+          </button>
         </aside>
 
         {/* ── Right: results ───────────────────────────────────── */}
@@ -611,6 +695,13 @@ export default function App() {
                     </div>
                   )}
                 </div>
+                <button
+                  className={`btn-export btn-review${reviewing ? ' is-active' : ''}`}
+                  onClick={() => setReviewing((r) => !r)}
+                  title="Correct this barlist against a reviewed one — corrections are stored and the corrected list exports as gold CSV"
+                >
+                  {reviewing ? 'Exit review' : 'Review & correct'}
+                </button>
               </div>
 
               {result.warnings.length > 0 && (
@@ -627,7 +718,22 @@ export default function App() {
                 mascot={mascot}
               />
 
-              <BarlistTable bars={result.bars} />
+              {/* ReviewTable stays mounted (hidden) while review mode is off so
+                  toggling out and back never wipes Dane's in-progress drafts —
+                  a fresh barlist (new nonce) is what starts a fresh session. */}
+              <div style={{ display: reviewing ? undefined : 'none' }}>
+                <ReviewTable
+                  key={resultNonce}
+                  bars={result.bars}
+                  saving={reviewSaving}
+                  exporting={reviewExporting}
+                  savedId={reviewId}
+                  onSave={onSaveReview}
+                  onExportGold={onExportGold}
+                  onClose={() => setReviewing(false)}
+                />
+              </div>
+              {!reviewing && <BarlistTable bars={result.bars} />}
             </>
           )}
 
@@ -667,6 +773,14 @@ export default function App() {
 
       {mode === 'classic' && showTable && stdTable && (
         <StandardTablePicker table={stdTable} onPick={onPickStandard} onClose={() => setShowTable(false)} />
+      )}
+
+      {mode === 'classic' && showReviews && (
+        <ReviewsPanel
+          entries={reviewEntries}
+          onDelete={onDeleteReview}
+          onClose={() => setShowReviews(false)}
+        />
       )}
     </div>
   )
