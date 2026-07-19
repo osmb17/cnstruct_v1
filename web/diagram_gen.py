@@ -1624,6 +1624,111 @@ def _diag_circular_cage() -> bytes:
     return _to_png(fig)
 
 
+def _diag_rect_cage() -> bytes:
+    """Rectangular Cage — live elevation + section (mirrors the circular cage).
+
+    Left: elevation — the formed column outline (solid, not a drilled hole), the
+    two face long bars, closed-stirrup bands at spacing (+2 near the top when
+    confined), 3" end clearances, and the cage length.
+    Right: section — concrete W x D, the closed stirrup inset by cover with a
+    hook ear, a bar in each corner (fixed by the tie), and W/D dims.
+    """
+    W_in   = float(_LIVE_PARAMS.get("section_width_in", 24.0))
+    D_in   = float(_LIVE_PARAMS.get("section_depth_in", 24.0))
+    len_ft = float(_LIVE_PARAMS.get("cage_length_ft", 10.0))
+    cov    = float(_LIVE_PARAMS.get("cover_in", 3.0))
+    ear    = float(_LIVE_PARAMS.get("tie_ear_in", 4.0))
+    sp_in  = float(_LIVE_PARAMS.get("tie_spacing_in", 12.0))
+    n_long = max(4, int(float(_LIVE_PARAMS.get("long_count", 8))))
+    lsize  = str(_LIVE_PARAMS.get("long_bar_size", "#6"))
+    tsize  = str(_LIVE_PARAMS.get("tie_bar_size", "#4"))
+    conf   = bool(float(_LIVE_PARAMS.get("has_confinement_zone", 1)))
+
+    len_in = len_ft * 12
+    END_CLR = 3.0                       # 3" clear each end (rule: 6" total)
+
+    # Elevation drawing space: fixed height, width from the section aspect.
+    H = 4.6
+    Wcol = max(1.1, min(3.0, H * W_in / max(len_in, 1.0)))
+    x0 = 0.0
+    cover_dx = Wcol * (cov / max(W_in, 1.0))
+    ve = H * (END_CLR / max(len_in, 1.0))
+    cage_l, cage_r = x0 + cover_dx, x0 + Wcol - cover_dx
+    cage_t, cage_b = H - ve, ve
+
+    fig, ax = _fig(8.6, 6.0)
+    ax.set_xlim(-1.7, Wcol + 6.7)
+    ax.set_ylim(-1.7, H + 1.35)
+
+    # Concrete column (formed — solid outline, vs the drilled hole's dashes)
+    ax.add_patch(mpatches.Rectangle((x0, 0), Wcol, H, fill=False, ec=_OUTLINE, lw=1.6, zorder=2))
+    # Face long bars
+    for vx in (cage_l, cage_r):
+        ax.plot([vx, vx], [cage_b, cage_t], color=_REBAR, lw=2.2, zorder=4)
+    # Stirrup bands
+    n_bands = max(2, min(20, int((len_in - 2 * END_CLR) / max(sp_in, 1.0)) + 1))
+    for i in range(n_bands):
+        y = cage_b + (cage_t - cage_b) * (i / max(n_bands - 1, 1))
+        ax.plot([cage_l, cage_r], [y, y], color=_OUTLINE, lw=1.5, zorder=5)
+    # +2 ties bunched near the top when the confinement option is on
+    if conf:
+        for off in (0.06, 0.12):
+            ax.plot([cage_l, cage_r], [cage_t - off, cage_t - off], color=_OUTLINE, lw=1.5, zorder=5)
+
+    # End-clearance ticks + leader (same idiom as the circular cage)
+    xt = x0 - 0.30
+    for yy, edge in ((cage_t, H), (cage_b, 0.0)):
+        for yv in (edge, yy):
+            ax.plot([xt - 0.12, xt + 0.12], [yv, yv], color=_DIM, lw=1.1, zorder=4)
+        ax.plot([xt, xt], [edge, yy], color=_DIM, lw=0.9, zorder=4)
+        ylab = edge + (0.5 if edge == 0.0 else -0.5)
+        ax.annotate(f'{END_CLR:g}" clr', xy=(xt, (edge + yy) / 2), xytext=(x0 - 1.05, ylab),
+                    ha="center", va="center", fontsize=7.5, color=_LABEL,
+                    arrowprops=dict(arrowstyle="-", color=_DIM, lw=0.7),
+                    bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="none", alpha=0.95))
+
+    # Length dim only — the section (right) dimensions W x D, so a width dim
+    # here would be redundant and crowd the callout.
+    _ext_dim_v(ax, 0, H, x0 + Wcol, x0 + Wcol + 0.62, f"Length\n{_ftin(len_ft)}")
+    ax.text(x0 + Wcol / 2, H + 0.42, "ELEVATION", ha="center", va="bottom",
+            fontsize=8, color=_LABEL, fontweight="bold")
+
+    # ── Section (right) ──────────────────────────────────────────────────
+    cx, cy = Wcol + 4.0, H / 2 + 0.15
+    scale = 2.5 / max(W_in, D_in, 1.0)
+    sw, sh = W_in * scale, D_in * scale
+    lft, bot = cx - sw / 2, cy - sh / 2
+    cs = cov * scale
+    ax.add_patch(mpatches.Rectangle((lft, bot), sw, sh, fill=False, ec=_OUTLINE, lw=1.6, zorder=2))
+    ax.add_patch(mpatches.Rectangle((lft + cs, bot + cs), sw - 2 * cs, sh - 2 * cs,
+                                    fill=False, ec=_OUTLINE, lw=2.0, zorder=4))
+    # Hook ear at the top-right inner corner (where the closed tie laps)
+    hx, hy = lft + sw - cs, bot + sh - cs
+    es = min(0.30, ear * scale + 0.12)
+    ax.plot([hx, hx - es], [hy, hy - es], color=_OUTLINE, lw=2.0, zorder=5)
+    # A bar in each corner — fixed by the rectangular tie, so unambiguous.
+    for bx in (lft + cs, lft + sw - cs):
+        for by in (bot + cs, bot + sh - cs):
+            ax.plot(bx, by, "o", color=_REBAR, ms=5, zorder=6)
+    _dim_h(ax, lft, lft + sw, bot - 0.45, f"W\n{_ftin(W_in / 12)}", fontsize=7.5, below=True)
+    _dim_v(ax, bot, bot + sh, lft + sw + 0.5, f"D\n{_ftin(D_in / 12)}", fontsize=7.5)
+    ax.text(cx, bot + sh + 0.52, "SECTION", ha="center", va="bottom",
+            fontsize=8, color=_LABEL, fontweight="bold")
+    ax.text(cx, bot + sh + 0.16, f"{n_long} verts", ha="center", va="bottom", fontsize=7, color="#666")
+
+    # Callout line
+    conf_txt = ' + 2 in top 5"' if conf else ""
+    note = (f'{tsize} stirrups @ {sp_in:g}" oc{conf_txt}   ·   '
+            f'{n_long} verts {lsize}   ·   2 rack braces')
+    ax.text((x0 + Wcol + cx) / 2, -1.45, note, ha="center", va="center",
+            fontsize=8, color=_LABEL, fontweight="bold")
+
+    _axes_compass(ax, -1.35, -1.0)
+    _title(ax, "RECTANGULAR CAGE -- ELEVATION + SECTION")
+
+    return _to_png(fig)
+
+
 def _diag_cage() -> bytes:
     """Elevation + plan view of drilled shaft cage -- phi diameter, D depth."""
     D_depth = 5.0
@@ -3860,6 +3965,7 @@ _DIAGRAM_FN: dict[str, callable] = {
     "Retaining Wall Type 1":   _diag_caltrans_retaining_wall,
     "Flat Slab":               _diag_flat_slab,
     "Circular Cage":           _diag_circular_cage,
+    "Rectangular Cage":        _diag_rect_cage,
     "Concrete Pipe Collar":    _diag_collar,
     "Slab on Grade":           lambda: _diag_rect_plan_with_T("SLAB ON GRADE -- PLAN VIEW"),
     "Pipe Encasement":         _diag_pipe_encasement,
@@ -3969,6 +4075,7 @@ GALLERY_2D_LABEL: dict[str, str] = {
     "G2 Inlet":              "Plan & Section",
     "Flat Slab":             "Plan & Section",
     "Circular Cage":         "Elevation & Plan",
+    "Rectangular Cage":      "Elevation & Section",
     "G2 Inlet Top":          "Top Slab Plan",
     "G2 Expanded Inlet":     "Plan & Section",
     "G2 Expanded Inlet Top": "Top Slab Plan",
