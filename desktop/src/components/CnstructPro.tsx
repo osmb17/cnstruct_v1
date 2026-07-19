@@ -6,12 +6,9 @@ import {
 } from '../proApi'
 import type { ProProgressEvent } from '../proApi'
 import type { ProJob, ProArtifact, ProRow } from '../proApi'
-import { downloadBarsExport, saveReview, fetchMe } from '../api'
+import { downloadBarsExport, saveReview } from '../api'
 import type { ReviewRowIn, ShopBarIn } from '../api'
 import { getJobFeedback, setJobFeedback } from '../proApi'
-import { IS_LAYOUT_PREVIEW } from '../lib/runtime'
-import FeedbackReview from './FeedbackReview'
-import BugList from './BugList'
 
 const MODELS = [
   { value: 'claude-sonnet-4-5-20250929', label: 'Claude 4.5' },
@@ -177,11 +174,6 @@ export default function CnstructPro() {
   const [rowNotes, setRowNotes] = useState<Record<number, string>>({})
   const [feedGold, setFeedGold] = useState(true)
   const [saving, setSaving] = useState(false)
-  // Admin tools (weekly review + bug list) are team-only; hidden from customers.
-  // is_admin is the app's canonical signal (Clerk role or CNSTRUCT_ADMIN_*).
-  const [isAdmin, setIsAdmin] = useState(IS_LAYOUT_PREVIEW)
-  const [showFeedback, setShowFeedback] = useState(false)
-  const [showBugs, setShowBugs] = useState(false)
   // Job-level "how's this barlist?" sentiment — the customer's overall read,
   // saved to the PRO store and surfaced in the weekly review.
   const [jobLowConf, setJobLowConf] = useState(false)
@@ -421,17 +413,6 @@ export default function CnstructPro() {
     return () => { cancelled = true }
   }, [])
 
-  // Resolve admin status once. Fails closed: any error (backend down, no auth)
-  // leaves the admin tools hidden. Layout preview seeds true for UI work.
-  useEffect(() => {
-    if (IS_LAYOUT_PREVIEW) return
-    let cancelled = false
-    fetchMe()
-      .then((me) => { if (!cancelled) setIsAdmin(Boolean(me.is_admin)) })
-      .catch(() => { if (!cancelled) setIsAdmin(false) })
-    return () => { cancelled = true }
-  }, [])
-
   // Load any saved sentiment when a completed job appears, so the control
   // reflects (and edits) what's already on record rather than resetting it.
   const completedJobId = job?.status === 'completed' ? job.job_id : null
@@ -573,17 +554,6 @@ export default function CnstructPro() {
           <div className="pro-hero">
             <h2>CnstructPRO — upload &amp; extract</h2>
             <p>Upload a bid-set PDF. Vision extraction + the deterministic engine draft a barlist automatically — review before use.</p>
-            {isAdmin && (
-              <div className="pro-admin-tools">
-                <span className="pro-admin-label">Admin</span>
-                <button className="btn-source" onClick={() => setShowFeedback(true)}>
-                  Weekly review
-                </button>
-                <button className="btn-source" onClick={() => setShowBugs(true)}>
-                  Bug list
-                </button>
-              </div>
-            )}
           </div>
 
           <div className="pro-panel">
@@ -665,16 +635,6 @@ export default function CnstructPro() {
             <span className={`pro-pill ${statusClass(job.status)}`}>{job.status}</span>
             {job.status === 'completed' && (
               <button className="btn-source" onClick={refreshJob} disabled={busy || saving}>Refresh</button>
-            )}
-            {isAdmin && (
-              <>
-                <button className="btn-source" onClick={() => setShowFeedback(true)} disabled={busy}>
-                  Weekly review
-                </button>
-                <button className="btn-source" onClick={() => setShowBugs(true)} disabled={busy}>
-                  Bug list
-                </button>
-              </>
             )}
             <button className="btn-source" onClick={reset} disabled={busy}>New upload</button>
           </div>
@@ -1000,8 +960,6 @@ export default function CnstructPro() {
         </>
       )}
 
-      {showFeedback && <FeedbackReview onClose={() => setShowFeedback(false)} />}
-      {showBugs && <BugList onClose={() => setShowBugs(false)} />}
     </main>
   )
 }

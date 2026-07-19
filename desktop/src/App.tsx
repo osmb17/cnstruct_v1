@@ -3,7 +3,7 @@ import { UserButton } from '@clerk/clerk-react'
 import {
   fetchTemplatesReady, fetchTemplateSchema, fetchTemplateIndex, generateBarlist, fetchDiagram,
   downloadExport, downloadBarsExport, saveRun, listHistory, loadHistory, deleteHistory,
-  saveReview, listReviews, deleteReview, fetchMascot,
+  saveReview, listReviews, deleteReview, fetchMascot, fetchMe,
   fetchStandardTable, CAD_3D_TEMPLATES, CAD_TARGETS,
 } from './api'
 import type {
@@ -16,6 +16,8 @@ import { TEMPLATE_LAYOUTS } from './templateLayouts'
 import BarlistTable from './components/BarlistTable'
 import ReviewTable from './components/ReviewTable'
 import ReviewsPanel from './components/ReviewsPanel'
+import FeedbackReview from './components/FeedbackReview'
+import BugList from './components/BugList'
 import RayPanel from './components/RayPanel'
 import HistoryPanel from './components/HistoryPanel'
 import StandardTablePicker from './components/StandardTablePicker'
@@ -38,6 +40,24 @@ const PROFILE_MENU_ICON = (
     <rect x="2" y="3.5" width="12" height="9" rx="1.5" />
     <circle cx="5.75" cy="7.1" r="1.5" />
     <path d="M9 6.4h3M9 9h3M3.4 10.7c.45-.95 1.35-1.4 2.35-1.4s1.9.45 2.35 1.4" />
+  </svg>
+)
+
+// Clipboard-check icon for the admin "Weekly review" item.
+const REVIEW_MENU_ICON = (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+    strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3.5" y="2.5" width="9" height="11.5" rx="1.5" />
+    <path d="M6 2.5V4h4V2.5M5.5 8l1 1 2.2-2.6M5.5 11.5h5" />
+  </svg>
+)
+
+// Bug icon for the admin "Bug list" item.
+const BUG_MENU_ICON = (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+    strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="5" y="5.5" width="6" height="7" rx="3" />
+    <path d="M6.2 4.3a2 2 0 0 1 3.6 0M2.8 7.5H5M11 7.5h2.2M2.6 11.5H5M11 11.5h2.4M8 5.6v6.6" />
   </svg>
 )
 
@@ -108,6 +128,23 @@ export default function App() {
   // Detailer form field: seeded on boot, edited in the ProfilePanel modal.
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE)
   const [showProfile, setShowProfile] = useState(false)
+
+  // Admin tools (weekly review + bug list) live in the avatar menu; team-only.
+  // Fails closed: hidden unless /api/me reports is_admin. Preview seeds true.
+  const [isAdmin, setIsAdmin] = useState(IS_LAYOUT_PREVIEW)
+  const [showFeedback, setShowFeedback] = useState(false)
+  const [showBugs, setShowBugs] = useState(false)
+
+  // Resolve admin status once. Any error (backend down, no auth) leaves the
+  // admin tools hidden.
+  useEffect(() => {
+    if (IS_LAYOUT_PREVIEW) return
+    let cancelled = false
+    fetchMe()
+      .then((me) => { if (!cancelled) setIsAdmin(Boolean(me.is_admin)) })
+      .catch(() => { if (!cancelled) setIsAdmin(false) })
+    return () => { cancelled = true }
+  }, [])
 
   // Load template list once (retries while the sidecar boots).
   useEffect(() => {
@@ -456,16 +493,44 @@ export default function App() {
                 labelIcon={PROFILE_MENU_ICON}
                 onClick={() => setShowProfile(true)}
               />
+              {isAdmin && (
+                <UserButton.Action
+                  label="Weekly review"
+                  labelIcon={REVIEW_MENU_ICON}
+                  onClick={() => setShowFeedback(true)}
+                />
+              )}
+              {isAdmin && (
+                <UserButton.Action
+                  label="Bug list"
+                  labelIcon={BUG_MENU_ICON}
+                  onClick={() => setShowBugs(true)}
+                />
+              )}
             </UserButton.MenuItems>
           </UserButton>
         ) : (
-          <button
-            className="profile-btn"
-            onClick={() => setShowProfile(true)}
-            title="Business profile — name, logo, and company details for your exports"
-          >
-            Profile
-          </button>
+          <>
+            <button
+              className="profile-btn"
+              onClick={() => setShowProfile(true)}
+              title="Business profile — name, logo, and company details for your exports"
+            >
+              Profile
+            </button>
+            {isAdmin && (
+              <button className="profile-btn" onClick={() => setShowFeedback(true)}
+                title="Admin: weekly customer-feedback review">
+                Weekly review
+              </button>
+            )}
+            {isAdmin && (
+              <button className="profile-btn" onClick={() => setShowBugs(true)}
+                title="Admin: bug list">
+                Bug list
+              </button>
+            )}
+          </>
         )}
       </header>
 
@@ -782,6 +847,11 @@ export default function App() {
           onClose={() => setShowReviews(false)}
         />
       )}
+
+      {/* Admin tools open from the avatar menu, so they live here (not in a
+          single mode) and render over whatever screen is up. */}
+      {showFeedback && <FeedbackReview onClose={() => setShowFeedback(false)} />}
+      {showBugs && <BugList onClose={() => setShowBugs(false)} />}
     </div>
   )
 }
