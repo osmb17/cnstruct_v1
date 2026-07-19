@@ -16,8 +16,6 @@ from vistadetail.engine.templates.catch_basin import TEMPLATE as CATCH_BASIN
 from vistadetail.engine.templates.collar import TEMPLATE as COLLAR
 from vistadetail.engine.templates.slab_on_grade import TEMPLATE as SLAB_ON_GRADE
 from vistadetail.engine.templates.pipe_encasement import TEMPLATE as PIPE_ENCASEMENT
-from vistadetail.engine.templates.fuel_foundation import TEMPLATE as FUEL_FOUNDATION
-from vistadetail.engine.templates.dual_slab import TEMPLATE as DUAL_SLAB
 from vistadetail.engine.templates.g2_expanded_inlet import TEMPLATE as G2_EXPANDED_INLET
 from vistadetail.engine.templates.g2_inlet_top import TEMPLATE as G2_INLET_TOP
 from vistadetail.engine.templates.g2_expanded_inlet_top import TEMPLATE as G2_EXPANDED_INLET_TOP
@@ -56,9 +54,10 @@ TEMPLATE_REGISTRY: dict = {
     WINGWALL.name:               WINGWALL,
     # ── Slabs & Pads ──────────────────────────────────────────────────────────
     FLAT_SLAB.name:              FLAT_SLAB,
-    DUAL_SLAB.name:              DUAL_SLAB,
     SLAB_ON_GRADE.name:          SLAB_ON_GRADE,
-    FUEL_FOUNDATION.name:        FUEL_FOUNDATION,
+    # Retired from the picker 2026-07-18 (Waldo): Dual Slab, Fuel Foundation.
+    # Template files kept on disk; deregistered here + in PLAN_INDEX / defaults /
+    # diagram maps. No alias (distinct structures) — old saved runs fail cleanly.
     # ── Misc Concrete ─────────────────────────────────────────────────────────
     CAGE.name:                   CAGE,
     RECT_CAGE.name:              RECT_CAGE,
@@ -107,9 +106,7 @@ PLAN_INDEX: dict[str, dict[str, list[str]]] = {
     "Retaining Wall Type 1":  {"plans": ["B3-1A", "B3-1B", "B3-1C"],
                                "terms": ["retaining wall", "RW", "type 1", "cantilever wall"]},
     "Flat Slab":              {"plans": [], "terms": ["slab", "top slab", "lid"]},
-    "Dual Slab":              {"plans": [], "terms": ["dual slab", "double slab"]},
     "Slab on Grade":          {"plans": [], "terms": ["SOG", "grade slab", "paving slab"]},
-    "Fuel Foundation":        {"plans": [], "terms": ["fuel", "tank foundation", "generator pad"]},
     "Circular Cage":          {"plans": [], "terms": ["cage", "drilled shaft", "caisson", "CIDH", "pier", "round cage", "circular cage"]},
     "Rectangular Cage":       {"plans": [], "terms": ["cage", "column cage", "rect cage", "ties", "pilaster", "grade beam"]},
     "Catch Basin (Draft)":    {"plans": [], "terms": ["catch basin", "CB", "vault"]},

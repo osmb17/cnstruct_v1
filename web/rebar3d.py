@@ -1537,7 +1537,6 @@ def _l_headwall_geometry(bars, params_raw) -> Geometry3D:
 _SLAB_DIMS = {
     "Flat Slab":       ("slab_length_ft", "slab_width_ft", None, 3.0),
     "Slab on Grade":   ("slab_length_ft", "slab_width_ft", "slab_thickness_in", 1.5),
-    "Fuel Foundation": ("fdn_length_ft", "fdn_width_ft", "fdn_thickness_in", 3.0),
 }
 
 
@@ -1689,8 +1688,6 @@ LAYOUT_REGISTRY = {
         b, r, "G2 Expanded Inlet Top", has_floor=False),
     "Flat Slab": _slab_layout_for("Flat Slab"),
     "Slab on Grade": _slab_layout_for("Slab on Grade"),
-    "Fuel Foundation": _slab_layout_for("Fuel Foundation"),
-    "Dual Slab": _dual_slab_geometry,
 }
 
 
