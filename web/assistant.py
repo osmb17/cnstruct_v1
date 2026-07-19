@@ -23,12 +23,8 @@ from typing import Generator, Iterable
 _client = None
 
 def _get_api_key() -> str | None:
-    """Read API key from Streamlit secrets (cloud) or environment variable (local)."""
-    try:
-        import streamlit as st  # noqa: PLC0415
-        return st.secrets.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_API_KEY")
-    except Exception:
-        return os.environ.get("ANTHROPIC_API_KEY")
+    """Read the Anthropic API key from the environment."""
+    return os.environ.get("ANTHROPIC_API_KEY")
 
 
 def _get_client():
@@ -223,9 +219,8 @@ def build_explain_prompt(
 ) -> tuple[str, str]:
     """Build the (system, user) messages for the educational barlist explanation.
 
-    Shared by the sync (Streamlit) and async (web app) streamers so the prompt —
-    persona, per-template formula reference, and the computation trace — stays
-    identical across both.
+    Used by the async web-app explain path (api/assistant.py) to assemble the
+    prompt: persona, per-template formula reference, and the computation trace.
     """
     barlist_text = _fmt_barlist(bars)
     params_text  = _fmt_params(params_raw or {})
@@ -254,32 +249,6 @@ def build_explain_prompt(
         "Caltrans rules that apply."
     )
     return system, "".join(user_parts)
-
-
-def explain_barlist_stream(
-    template_name: str,
-    params_raw: dict | None,
-    bars: list,
-    warnings: list | None = None,
-    log_lines: list | None = None,
-    client=None,
-) -> Generator[str, None, None]:
-    """
-    Stream an educational explanation of the generated barlist (sync — Streamlit).
-
-    Pass an explicit `client` (an anthropic.Anthropic) to use a caller-managed
-    API key; otherwise the module's lazy client is used.
-    """
-    client = client or _get_client()
-    system, user_msg = build_explain_prompt(template_name, params_raw, bars, warnings, log_lines)
-    with client.messages.stream(
-        model=MODEL,
-        max_tokens=4096,
-        system=system,
-        messages=[{"role": "user", "content": user_msg}],
-    ) as stream:
-        for text in stream.text_stream:
-            yield text
 
 
 def build_system_prompt(
