@@ -1544,10 +1544,11 @@ def _diag_circular_cage() -> bytes:
     # Hole (dashed — excavation, not formed)
     ax.add_patch(mpatches.Rectangle((x0, 0), Wd, H, fill=False, ec=_OUTLINE,
                                     lw=1.4, linestyle=(0, (5, 3)), zorder=2))
-    # Verts (front pair at the cage faces + a lighter interior pair)
-    for vx, lw_, al in ((cage_l, 2.2, 1.0), (cage_r, 2.2, 1.0),
-                        (x0 + Wd * 0.38, 1.1, 0.5), (x0 + Wd * 0.62, 1.1, 0.5)):
-        ax.plot([vx, vx], [cage_b, cage_t], color=_REBAR, lw=lw_, alpha=al, zorder=4)
+    # Cage sides: the two longitudinal bars you actually see in elevation. The
+    # interior verts sit behind the rings and aren't drawn — dropping them
+    # declutters the grid look and matches a real shop elevation (Waldo 7-18).
+    for vx in (cage_l, cage_r):
+        ax.plot([vx, vx], [cage_b, cage_t], color=_REBAR, lw=2.2, zorder=4)
 
     # Transverse steel
     n_bands = max(2, min(16, int((depth_in - top_c - bot_c) / max(sp_in, 1.0)) + 1))
@@ -1560,11 +1561,11 @@ def _diag_circular_cage() -> bytes:
             ax.plot([cage_r, cage_l], [y + step * 0.55, y + step], color=_OUTLINE,
                     lw=0.8, alpha=0.45, linestyle=(0, (4, 3)), zorder=3)
     else:
+        # Clean single ring lines (the faint shadow line under each read as a
+        # blurry double — removed, Waldo 7-18).
         for i in range(n_bands):
             y = cage_b + (cage_t - cage_b) * (i / max(n_bands - 1, 1))
-            ax.plot([cage_l, cage_r], [y, y], color=_OUTLINE, lw=1.6, zorder=5)
-            ax.plot([cage_l, cage_r], [y - 0.045, y - 0.045], color=_OUTLINE,
-                    lw=0.7, alpha=0.4, zorder=3)
+            ax.plot([cage_l, cage_r], [y, y], color=_OUTLINE, lw=1.5, zorder=5)
 
     # Clearance ticks
     # Clearance callouts. The real gap (e.g. 3" of 6'-0") is too small to
