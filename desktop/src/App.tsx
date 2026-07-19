@@ -27,6 +27,16 @@ import './App.css'
 type Job = { detailer: string; project: string; jobNo: string }
 type PendingRestore = { template: string; inputs: FormState; job: Job }
 
+// ID-card icon for the "Business Profile" item in the Clerk avatar menu.
+const PROFILE_MENU_ICON = (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+    strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="2" y="3.5" width="12" height="9" rx="1.5" />
+    <circle cx="5.75" cy="7.1" r="1.5" />
+    <path d="M9 6.4h3M9 9h3M3.4 10.7c.45-.95 1.35-1.4 2.35-1.4s1.9.45 2.35 1.4" />
+  </svg>
+)
+
 export default function App() {
   const [mode, setMode] = useState<AppMode>(
     () => (localStorage.getItem('cnstruct.mode') as AppMode | null) ?? 'classic',
@@ -355,18 +365,29 @@ export default function App() {
           {mode === 'classic' ? 'PRO' : 'Classic'}
         </button>
         <span className="badge">Vista Steel</span>
-        {/* Profile modal works against the local/API store; no Clerk needed, so
-            it shows in every host (web, desktop, layout preview). */}
-        <button
-          className="profile-btn"
-          onClick={() => setShowProfile(true)}
-          title="Business profile — name, logo, and company details for your exports"
-        >
-          Profile
-        </button>
-        {/* UserButton needs ClerkProvider; the desktop build and the dev
-            layout preview render <App/> without one. */}
-        {!IS_TAURI && !IS_LAYOUT_PREVIEW && <UserButton afterSignOutUrl="/" />}
+        {/* Business Profile lives in the avatar menu on the web. UserButton needs
+            ClerkProvider; the desktop build and the dev layout preview render
+            <App/> without one, so they get a small button (no avatar to hang it
+            off). */}
+        {!IS_TAURI && !IS_LAYOUT_PREVIEW ? (
+          <UserButton afterSignOutUrl="/">
+            <UserButton.MenuItems>
+              <UserButton.Action
+                label="Business Profile"
+                labelIcon={PROFILE_MENU_ICON}
+                onClick={() => setShowProfile(true)}
+              />
+            </UserButton.MenuItems>
+          </UserButton>
+        ) : (
+          <button
+            className="profile-btn"
+            onClick={() => setShowProfile(true)}
+            title="Business profile — name, logo, and company details for your exports"
+          >
+            Profile
+          </button>
+        )}
       </header>
 
       {mode === 'pro' && <CnstructPro />}
