@@ -772,6 +772,136 @@ def _draw_hw_section(ax, tx, ty, s, *, T, W, C, B, F, H, H1,
     return tx + W*s
 
 
+# -- Clean CAD-style dimension helpers (thin lines, slim arrows, plain labels) --
+def _cad_dim_h(ax, x1, x2, y, label, *, ext=None, fs=9.5):
+    if ext is not None:
+        for xp in (x1, x2):
+            ax.plot([xp, xp], [ext, y], color=_OUTLINE, lw=0.5, zorder=5)
+    ax.annotate("", xy=(x2, y), xytext=(x1, y), zorder=6,
+                arrowprops=dict(arrowstyle="<->", color=_OUTLINE, lw=0.8,
+                                mutation_scale=9, shrinkA=0, shrinkB=0))
+    ax.text((x1 + x2) / 2, y + 0.06, label, ha="center", va="bottom",
+            fontsize=fs, color=_OUTLINE, zorder=7)
+
+
+def _cad_dim_v(ax, y1, y2, x, label, *, ext=None, fs=9.5, side="left", voff=0.0):
+    if ext is not None:
+        for yp in (y1, y2):
+            ax.plot([ext, x], [yp, yp], color=_OUTLINE, lw=0.5, zorder=5)
+    ax.annotate("", xy=(x, y2), xytext=(x, y1), zorder=6,
+                arrowprops=dict(arrowstyle="<->", color=_OUTLINE, lw=0.8,
+                                mutation_scale=9, shrinkA=0, shrinkB=0))
+    lx = (x - 0.12) if side == "left" else (x + 0.12)
+    ha = "right" if side == "left" else "left"
+    ax.text(lx, (y1 + y2) / 2 + voff, label, ha=ha, va="center", rotation=90,
+            fontsize=fs, color=_OUTLINE, zorder=7)
+
+
+def _hw_front_elevation_png(L: float, H: float, F: float, pipe_qty: int,
+                            pipe_dia_in, case: str = "D89A") -> bytes:
+    """Caltrans-style straight-headwall FRONT ELEVATION: chamfered wall body with
+    the selected pipe openings (double-circle, D + PIPE Inv), the 2'-0" top cover,
+    and live L / H1 / F dimensions. The pipe crown is anchored a standard 2'-0"
+    below the top of wall (kept off the footing on short walls)."""
+    try:
+        D_in = int(str(pipe_dia_in).replace('"', "").strip() or 0)
+    except (ValueError, TypeError):
+        D_in = 0
+    D = D_in / 12.0
+    H1 = F + H
+    c = min(0.45, L * 0.045, H * 0.09)                # visible chamfer cut
+    wall_fc, foot_fc = "#eef0f2", "#dfe3e6"           # light, clean concrete
+
+    fig, ax = _fig(w=8.8, h=8.8 * (H1 + 2.6) / (L + 4.0))
+
+    _rect(ax, 0, 0, L, F, fc=foot_fc, ec=_OUTLINE, lw=1.5, zorder=2)
+    wall = [(0, F), (L, F), (L, H1 - c), (L - c, H1), (c, H1), (0, H1 - c)]
+    ax.add_patch(mpatches.Polygon(wall, closed=True, fc=wall_fc, ec=_OUTLINE,
+                                  lw=1.8, zorder=3))
+
+    if pipe_qty > 0 and D > 0:
+        cy = (H1 - 2.0) - D / 2.0                      # crown a standard 2'-0" below top
+        cy = max(cy, F + D / 2.0 + 0.18)               # keep the invert off the footing
+        top_cover = H1 - (cy + D / 2.0)                # = 2'-0" unless clamped short
+        edge = max(D * 0.6, 1.0)
+        avail = max(L - 2 * edge, 0.1)
+        if pipe_qty == 1:
+            xs = [L / 2.0]
+        else:
+            cc = min(D + max(D / 2.0, 2.0), avail / (pipe_qty - 1))
+            cc = max(cc, D * 1.02)
+            start = (L - (pipe_qty - 1) * cc) / 2.0
+            xs = [start + i * cc for i in range(pipe_qty)]
+        for xc in xs:
+            ax.add_patch(mpatches.Circle((xc, cy), D / 2.0, fill=True, fc="white",
+                                         ec=_OUTLINE, lw=1.7, zorder=5))
+            ax.add_patch(mpatches.Circle((xc, cy), max(D / 2.0 - 3 / 12.0, D * 0.34),
+                                         fill=False, ec=_OUTLINE, lw=0.9, zorder=5))
+            ax.plot([xc, xc], [cy - D * 0.72, cy + D * 0.72], color="#888",
+                    lw=0.6, ls="-.", zorder=4)
+            ax.annotate("", xy=(xc + D / 2.0, cy), xytext=(xc - D / 2.0, cy), zorder=7,
+                        arrowprops=dict(arrowstyle="<->", color=_OUTLINE, lw=0.8,
+                                        mutation_scale=7, shrinkA=0, shrinkB=0))
+            ax.text(xc, cy + 0.05, "D", ha="center", va="bottom", fontsize=9,
+                    color=_OUTLINE, zorder=8)
+        x0 = xs[0]; inv = cy - D / 2.0
+        ax.annotate("PIPE Inv", xy=(x0, inv), xytext=(x0 + D * 0.55, inv - 0.55),
+                    fontsize=8.5, color=_OUTLINE, ha="left", va="top", zorder=8,
+                    arrowprops=dict(arrowstyle="->", color=_OUTLINE, lw=0.7))
+        # 2'-0" top-cover callout (top-right): pipe crown -> top of wall
+        crown = cy + D / 2.0
+        xr = L + 0.55
+        ax.plot([xs[-1], xr], [crown, crown], color=_OUTLINE, lw=0.5, zorder=5)
+        ax.plot([L - c, xr], [H1, H1], color=_OUTLINE, lw=0.5, zorder=5)
+        ax.annotate("", xy=(xr, H1), xytext=(xr, crown), zorder=6,
+                    arrowprops=dict(arrowstyle="<->", color=_OUTLINE, lw=0.8,
+                                    mutation_scale=9, shrinkA=0, shrinkB=0))
+        ax.text(xr + 0.13, (crown + H1) / 2.0, fmt_inches(top_cover * 12),
+                rotation=90, ha="left", va="center", fontsize=9.5, color=_OUTLINE, zorder=7)
+    else:
+        ax.text(L / 2.0, F + H / 2.0, "NO PIPE", ha="center", va="center",
+                fontsize=10, color="#999", style="italic", zorder=6)
+
+    ax.annotate("CHAMFER", xy=(c * 0.6, H1 - c * 0.4), xytext=(0.25, H1 + 0.6),
+                fontsize=8.5, color=_OUTLINE, ha="left", va="bottom", zorder=8,
+                arrowprops=dict(arrowstyle="->", color=_OUTLINE, lw=0.7))
+
+    _cad_dim_h(ax, 0, L, H1 + 1.05, f"L = {fmt_inches(L*12)}", ext=H1)
+    _cad_dim_v(ax, 0, H1, -1.15, r"$H_1$ = " + fmt_inches(H1 * 12), ext=0, side="left")
+    _cad_dim_v(ax, 0, F, -0.5, f"F = {fmt_inches(F*12)}", ext=0, side="left", voff=0.5)
+
+    pipe_txt = "NO PIPE" if pipe_qty == 0 else \
+        f"{pipe_qty} PIPE{'S' if pipe_qty > 1 else ''} @ {pipe_dia_in} OD"
+    ax.text(0.5, 1.055, "STRAIGHT HEADWALL  —  FRONT ELEVATION",
+            transform=ax.transAxes, ha="center", va="top", fontsize=11,
+            color=_OUTLINE, fontweight="bold", zorder=9)
+    ax.text(0.5, 1.0, f"{pipe_txt}   ({case})", transform=ax.transAxes,
+            ha="center", va="top", fontsize=8.5, color="#555", zorder=9)
+
+    ax.set_xlim(-2.0, L + 1.7)
+    ax.set_ylim(-1.4, H1 + 2.5)
+    return _to_png(fig)
+
+
+def _hstack_pngs(left: bytes, right: bytes, gap: int = 26) -> bytes:
+    """Paste two PNGs side by side, scaled to a common height, on white."""
+    try:
+        from PIL import Image
+    except Exception:
+        return right or left
+    a = Image.open(io.BytesIO(left)).convert("RGB")
+    b = Image.open(io.BytesIO(right)).convert("RGB")
+    h = max(a.height, b.height)
+    def _sc(im):
+        return im if im.height == h else \
+            im.resize((max(1, round(im.width * h / im.height)), h), Image.LANCZOS)
+    a, b = _sc(a), _sc(b)
+    canvas = Image.new("RGB", (a.width + gap + b.width, h), "white")
+    canvas.paste(a, (0, 0)); canvas.paste(b, (a.width + gap, 0))
+    out = io.BytesIO(); canvas.save(out, format="png")
+    return out.getvalue()
+
+
 def _d89_section_png(case: str, row: dict, H_in: float) -> bytes | None:
     """Straight/L headwall typical section: overlay live T / DESIGN H / C / W / F
     onto the real Caltrans D89A (level backfill) or D89B (fill slope) standard-plan
@@ -803,6 +933,8 @@ def _d89_section_png(case: str, row: dict, H_in: float) -> bytes | None:
     fig, ax = plt.subplots(figsize=(8.5, 8.5 * ih / iw))
     ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
     ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+    ax.set_title("TYPICAL SECTION", fontsize=12, fontweight="bold",
+                 color=_LABEL, pad=6)
 
     def _val(x, y, txt, *, fs, rot=0, color=_LABEL, weight="bold"):
         # Live value painted on the drawing's own dimension slot; opaque white
@@ -855,10 +987,15 @@ def _diag_headwall() -> bytes:
     H_in = float(row.get("H", H_in))
     H    = H_in / 12.0
 
-    # Preferred: overlay live values on the real D89A/D89B standard-plan section.
-    png = _d89_section_png(case, row, H_in)
-    if png is not None:
-        return png
+    # Preferred: live FRONT ELEVATION (with the selected pipes) beside the real
+    # D89A/D89B standard-plan TYPICAL SECTION overlay.
+    sect = _d89_section_png(case, row, H_in)
+    if sect is not None:
+        F_ft     = float(row.get("F", 12)) / 12.0
+        pipe_qty = int(_LIVE_PARAMS.get("pipe_qty", 0) or 0)
+        pipe_dia = str(_LIVE_PARAMS.get("pipe_dia_in", "24\"") or "24\"")
+        elev = _hw_front_elevation_png(L, H, F_ft, pipe_qty, pipe_dia, case)
+        return _hstack_pngs(elev, sect)
 
     T_in = row["T"];  W_in = row["W"];  C_in = row["C"]
     B_in = row["B"];  F_in = row["F"]
@@ -4192,7 +4329,7 @@ GALLERY_2D_LABEL: dict[str, str] = {
     "Double Box Culvert": "Cross Section",
     "Junction Structure": "Plan & Section",
     "L Headwall":         "Plan & Section",
-    "Straight Headwall":  "Typical Section",
+    "Straight Headwall":  "Elevation & Section",
     "G2 Inlet":              "Plan & Section",
     "Flat Slab":             "Plan & Section",
     "Circular Cage":         "Elevation & Plan",

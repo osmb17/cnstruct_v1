@@ -42,7 +42,7 @@ api/                 FastAPI backend: generate, diagram, export, history,
 desktop/             React + Vite web frontend (see desktop/README.md)
 web/                 Diagram rendering, exports, Caltrans tables, form defaults
 vistadetail/engine/  Calculation engine: templates/ (inputs) + rules/ (formulas)
-vistadetail/tests/   527 unit tests (engine, review store, export payloads)
+vistadetail/tests/   519 unit tests (engine, review store, export payloads)
 website/             Next.js marketing site, cnstruct.io (see website/README.md)
 static/              Bar-shape thumbnails and reference diagrams
 docs/                Expert review trackers and code audit

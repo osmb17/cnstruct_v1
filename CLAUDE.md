@@ -10,9 +10,9 @@
 - **Live app**: React frontend (`desktop/src`) at app.cnstruct.io (Vercel) + FastAPI backend (`api/main.py`) at Fly.io, auto-deployed from `main` via `.github/workflows/fly-deploy.yml`. Clerk auth, Neon DB, Stripe billing.
 - **Marketing site**: `website/` (Next.js, cnstruct.io, Vercel). Has its own AGENTS.md; read it before touching website code.
 - **Rebar expert / reviewer**: Dane Rios (feedback arrives by email). His feedback takes priority over any formula assumptions. Open review items live in `docs/`, not as runtime warnings (deliberate: keep app output clean).
-- **Test suite**: `python3 -m pytest vistadetail/tests -x -q` (527 passed, ~4s). Must stay green before any commit.
+- **Test suite**: `python3 -m pytest vistadetail/tests -x -q` (519 passed, ~4s). Must stay green before any commit.
 
-> Retired 2026-07-04, do not resurrect: the Streamlit app (`app.py`), the Tauri desktop wrapper (`desktop/src-tauri`), and the Excel/xlwings toolchain (`vistadetail/cli.py`, `excel_bridge.py`, `workbook/`). `desktop/` is now purely the React web frontend; the `IS_TAURI` flag in `desktop/src/lib/runtime.ts` is always false.
+> Retired 2026-07-04, do not resurrect: the Streamlit app (`app.py`), the Tauri desktop wrapper (`desktop/src-tauri`), and the Excel/xlwings toolchain (`vistadetail/cli.py`, `excel_bridge.py`, `workbook/`). `desktop/` is now purely the React web frontend (the `IS_TAURI` flag was removed 2026-07-19).
 
 ---
 
@@ -55,7 +55,7 @@ vistadetail/engine/         The calculation engine (pure Python, no UI imports)
   reasoning_logger.py       ReasoningLogger(sheet=None) for smoke tests
   templates/                One .py per structure; __init__.py = TEMPLATE_REGISTRY
   rules/                    One .py per structure; __init__.py = RULE_REGISTRY
-vistadetail/tests/          527 tests (engine, review store, export payloads,
+vistadetail/tests/          519 tests (engine, review store, export payloads,
                             drafts); run the whole dir before every commit
 website/                    Next.js marketing site (cnstruct.io), see website/AGENTS.md
 static/shapes/              Bar shape PNG thumbnails; static/diagrams/ reference PNGs
@@ -217,7 +217,7 @@ Convention: open accuracy questions are tracked in these files, NOT surfaced as 
 - Never push without explicit user approval ("push")
 - Work directly on `main` (no feature branches)
 - Pushing `main` auto-deploys the Fly backend (`.github/workflows/fly-deploy.yml`); Vercel auto-deploys `desktop/` and `website/`
-- Test suite must pass (all of vistadetail/tests, 527 tests) before any commit
+- Test suite must pass (all of vistadetail/tests, 519 tests) before any commit
 
 ---
 
