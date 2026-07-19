@@ -1,15 +1,19 @@
 """
-api/history.py — Local job history for the desktop app.
+api/history.py — local SQLite fallback for job history and correction reviews.
 
-Saves generated barlists to a small SQLite DB so the team can reopen past jobs.
-The DB lives in a user-writable data directory (NOT inside the app bundle,
-which is read-only and replaced on every update):
+Used when the API runs without DATABASE_URL (local dev): api/main.py dispatches
+per request on db.HAS_DB, so the server (Fly + Neon) uses api/db.py and this
+module never runs there. Single-user by design — no clerk_user_id column.
+
+The DB lives in a user-writable data directory:
 
   macOS:  ~/Library/Application Support/CNSTRUCT/history.db
+  win:    %APPDATA%/CNSTRUCT/history.db
   other:  ~/.cnstruct/history.db
 
 Stores the inputs (so reopening restores the form and regenerates) plus a small
-summary for the list view. Streamlit-free; safe to bundle with PyInstaller.
+summary for the list view. Table columns mirror api/db.py's TABLES manifest;
+the parity test in test_reviews_store.py keeps the two stores from drifting.
 """
 
 from __future__ import annotations
@@ -37,40 +41,52 @@ def _data_dir() -> Path:
 _DB_PATH = _data_dir() / "history.db"
 
 
+# Column manifests — the SQLite twins of api/db.py's TABLES (minus
+# clerk_user_id; JSON payloads stored as *_json TEXT). _connect() CREATEs
+# missing tables and ALTERs missing columns in, so a column added here reaches
+# every existing local history.db on next use. New columns must be plain typed
+# columns: SQLite's ALTER can't add PRIMARY KEY / UNIQUE ones.
+_TABLES: dict[str, dict[str, str]] = {
+    "runs": {
+        "id":              "INTEGER PRIMARY KEY AUTOINCREMENT",
+        "created_at":      "TEXT",
+        "template":        "TEXT",
+        "project":         "TEXT",
+        "job_number":      "TEXT",
+        "detailer":        "TEXT",
+        "inputs_json":     "TEXT",
+        "mark_count":      "INTEGER",
+        "total_bars":      "INTEGER",
+        "total_weight_lb": "REAL",
+    },
+    "reviews": {
+        "id":               "INTEGER PRIMARY KEY AUTOINCREMENT",
+        "created_at":       "TEXT",
+        "updated_at":       "TEXT",
+        "source":           "TEXT",
+        "template":         "TEXT",
+        "project":          "TEXT",
+        "job_number":       "TEXT",
+        "detailer":         "TEXT",
+        "pro_job_id":       "TEXT",
+        "inputs_json":      "TEXT",
+        "overall_note":     "TEXT",
+        "rows_json":        "TEXT",
+        "row_count":        "INTEGER",
+        "correction_count": "INTEGER",
+    },
+}
+
+
 def _connect() -> sqlite3.Connection:
     conn = sqlite3.connect(_DB_PATH)
-    conn.execute(
-        """CREATE TABLE IF NOT EXISTS runs (
-               id              INTEGER PRIMARY KEY AUTOINCREMENT,
-               created_at      TEXT,
-               template        TEXT,
-               project         TEXT,
-               job_number      TEXT,
-               detailer        TEXT,
-               inputs_json     TEXT,
-               mark_count      INTEGER,
-               total_bars      INTEGER,
-               total_weight_lb REAL
-           )"""
-    )
-    conn.execute(
-        """CREATE TABLE IF NOT EXISTS reviews (
-               id               INTEGER PRIMARY KEY AUTOINCREMENT,
-               created_at       TEXT,
-               updated_at       TEXT,
-               source           TEXT,
-               template         TEXT,
-               project          TEXT,
-               job_number       TEXT,
-               detailer         TEXT,
-               pro_job_id       TEXT,
-               inputs_json      TEXT,
-               overall_note     TEXT,
-               rows_json        TEXT,
-               row_count        INTEGER,
-               correction_count INTEGER
-           )"""
-    )
+    for table, cols in _TABLES.items():
+        body = ", ".join(f'"{name}" {ddl}' for name, ddl in cols.items())
+        conn.execute(f"CREATE TABLE IF NOT EXISTS {table} ({body})")
+        have = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+        for name, ddl in cols.items():
+            if name not in have:
+                conn.execute(f'ALTER TABLE {table} ADD COLUMN "{name}" {ddl}')
     return conn
 
 

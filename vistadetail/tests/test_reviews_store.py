@@ -9,6 +9,8 @@ history.db (the tests point _DB_PATH at a temp file).
 """
 from __future__ import annotations
 
+import sqlite3
+
 import pytest
 
 pytest.importorskip("fastapi", reason="API deps not installed")
@@ -126,3 +128,38 @@ class TestSqliteReviewStore:
         loaded = store.load_review(rid)
         assert loaded["source"] == "pro"
         assert loaded["pro_job_id"] == "CN_20260717_abc"
+
+
+class TestStoreSchemaParity:
+    """api/db.py (Postgres) and api/history.py (SQLite) define the same tables.
+
+    Both manifests are edited by hand; this pins them together so a column
+    added to one store cannot silently miss the other. Known differences:
+    Postgres adds clerk_user_id (multi-user server), and JSON payloads are
+    *_json TEXT columns in SQLite. Everything else matches, column for column.
+    """
+
+    @pytest.mark.parametrize("table", ["runs", "reviews"])
+    def test_sqlite_columns_mirror_postgres(self, table):
+        from api import db, history
+        pg = set(db.TABLES[table]) - {"clerk_user_id"}
+        lite = {c.removesuffix("_json") for c in history._TABLES[table]}
+        assert lite == pg
+
+    def test_connect_migrates_legacy_db_missing_columns(self, tmp_path, monkeypatch):
+        """A history.db created before a column existed gains it on next use."""
+        from api import history
+        path = tmp_path / "legacy.db"
+        conn = sqlite3.connect(path)
+        conn.execute(
+            "CREATE TABLE reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT)"
+        )
+        conn.commit()
+        conn.close()
+        monkeypatch.setattr(history, "_DB_PATH", path)
+        # Without the ALTER-in migration this INSERT would fail on the missing
+        # columns; with it, the full round-trip works against the legacy file.
+        rid = history.save_review(_review_to_store(_sample_request()))
+        loaded = history.load_review(rid)
+        assert loaded is not None
+        assert loaded["rows"][0]["mark"] == "CB"

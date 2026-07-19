@@ -1,8 +1,9 @@
-"""Postgres (Neon) access for the server: entitlements (and, later, per-user data).
+"""Postgres (Neon) access for the server: entitlements + per-user runs/reviews.
 
 Active only when DATABASE_URL is set (the Fly server). Locally it is unset, so
-HAS_DB is False, the desktop sidecar keeps using SQLite, and entitlement checks
-default to the free tier. psycopg2 is imported lazily so local/dev never needs it.
+HAS_DB is False, the API falls back to the local SQLite store (api/history.py),
+and entitlement checks default to the free tier. psycopg2 is imported lazily so
+local/dev never needs it.
 
 The `subscriptions` table is the single server-trusted source of truth for a
 user's plan. It is written ONLY by the Stripe webhook (never by the client, never
@@ -76,59 +77,84 @@ def _conn():
         pool.putconn(c, close=broken)
 
 
-_SCHEMA = """
-CREATE TABLE IF NOT EXISTS subscriptions (
-  clerk_user_id          TEXT PRIMARY KEY,
-  stripe_customer_id     TEXT,
-  stripe_subscription_id TEXT,
-  plan                   TEXT NOT NULL DEFAULT 'free',
-  status                 TEXT NOT NULL DEFAULT 'active',
-  current_period_end     TIMESTAMPTZ,
-  updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+# ── Schema ────────────────────────────────────────────────────────────────────
+# Single source of truth for the server tables: an ordered column → definition
+# manifest per table. init_db() CREATEs missing tables AND ALTERs any missing
+# column into existing ones, so adding a column here is the entire migration —
+# no manual ALTER on Neon. New columns must therefore be nullable or carry a
+# DEFAULT (a bare NOT NULL would fail on a populated table).
+#
+# api/history.py mirrors runs/reviews for the local SQLite fallback (JSON
+# payloads become *_json TEXT there, and there is no clerk_user_id); the parity
+# test in test_reviews_store.py keeps the two stores from drifting.
 
-CREATE TABLE IF NOT EXISTS runs (
-  id              BIGSERIAL PRIMARY KEY,
-  clerk_user_id   TEXT NOT NULL,
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  template        TEXT NOT NULL,
-  project         TEXT,
-  job_number      TEXT,
-  detailer        TEXT,
-  inputs          JSONB NOT NULL DEFAULT '{}',
-  mark_count      INTEGER NOT NULL DEFAULT 0,
-  total_bars      INTEGER NOT NULL DEFAULT 0,
-  total_weight_lb DOUBLE PRECISION NOT NULL DEFAULT 0
-);
-CREATE INDEX IF NOT EXISTS runs_user_idx ON runs (clerk_user_id, id DESC);
+TABLES: dict[str, dict[str, str]] = {
+    "subscriptions": {
+        "clerk_user_id":          "TEXT PRIMARY KEY",
+        "stripe_customer_id":     "TEXT",
+        "stripe_subscription_id": "TEXT",
+        "plan":                   "TEXT NOT NULL DEFAULT 'free'",
+        "status":                 "TEXT NOT NULL DEFAULT 'active'",
+        "current_period_end":     "TIMESTAMPTZ",
+        "updated_at":             "TIMESTAMPTZ NOT NULL DEFAULT now()",
+    },
+    "runs": {
+        "id":              "BIGSERIAL PRIMARY KEY",
+        "clerk_user_id":   "TEXT NOT NULL",
+        "created_at":      "TIMESTAMPTZ NOT NULL DEFAULT now()",
+        "template":        "TEXT NOT NULL",
+        "project":         "TEXT",
+        "job_number":      "TEXT",
+        "detailer":        "TEXT",
+        "inputs":          "JSONB NOT NULL DEFAULT '{}'",
+        "mark_count":      "INTEGER NOT NULL DEFAULT 0",
+        "total_bars":      "INTEGER NOT NULL DEFAULT 0",
+        "total_weight_lb": "DOUBLE PRECISION NOT NULL DEFAULT 0",
+    },
+    "reviews": {
+        "id":               "BIGSERIAL PRIMARY KEY",
+        "clerk_user_id":    "TEXT NOT NULL",
+        "created_at":       "TIMESTAMPTZ NOT NULL DEFAULT now()",
+        "updated_at":       "TIMESTAMPTZ NOT NULL DEFAULT now()",
+        "source":           "TEXT NOT NULL DEFAULT 'classic'",
+        "template":         "TEXT NOT NULL DEFAULT ''",
+        "project":          "TEXT DEFAULT ''",
+        "job_number":       "TEXT DEFAULT ''",
+        "detailer":         "TEXT DEFAULT ''",
+        "pro_job_id":       "TEXT DEFAULT ''",
+        "inputs":           "JSONB NOT NULL DEFAULT '{}'",
+        "overall_note":     "TEXT NOT NULL DEFAULT ''",
+        "rows":             "JSONB NOT NULL DEFAULT '[]'",
+        "row_count":        "INTEGER NOT NULL DEFAULT 0",
+        "correction_count": "INTEGER NOT NULL DEFAULT 0",
+    },
+}
 
-CREATE TABLE IF NOT EXISTS reviews (
-  id               BIGSERIAL PRIMARY KEY,
-  clerk_user_id    TEXT NOT NULL,
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-  source           TEXT NOT NULL DEFAULT 'classic',
-  template         TEXT NOT NULL DEFAULT '',
-  project          TEXT DEFAULT '',
-  job_number       TEXT DEFAULT '',
-  detailer         TEXT DEFAULT '',
-  pro_job_id       TEXT DEFAULT '',
-  inputs           JSONB NOT NULL DEFAULT '{}',
-  overall_note     TEXT NOT NULL DEFAULT '',
-  rows             JSONB NOT NULL DEFAULT '[]',
-  row_count        INTEGER NOT NULL DEFAULT 0,
-  correction_count INTEGER NOT NULL DEFAULT 0
-);
-CREATE INDEX IF NOT EXISTS reviews_user_idx ON reviews (clerk_user_id, id DESC);
-"""
+_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS runs_user_idx ON runs (clerk_user_id, id DESC)",
+    "CREATE INDEX IF NOT EXISTS reviews_user_idx ON reviews (clerk_user_id, id DESC)",
+)
 
 
 def init_db() -> None:
-    """Create tables if missing. No-op when no database is configured."""
+    """Create missing tables, then add any missing columns to existing ones.
+
+    Idempotent and boot-safe: a column added to TABLES reaches production on
+    the next deploy's startup (ADD COLUMN IF NOT EXISTS no-ops when present).
+    No-op when no database is configured.
+    """
     if not HAS_DB:
         return
     with _conn() as c, c.cursor() as cur:
-        cur.execute(_SCHEMA)
+        for table, cols in TABLES.items():
+            body = ", ".join(f'"{name}" {ddl}' for name, ddl in cols.items())
+            cur.execute(f"CREATE TABLE IF NOT EXISTS {table} ({body})")
+            for name, ddl in cols.items():
+                cur.execute(
+                    f'ALTER TABLE {table} ADD COLUMN IF NOT EXISTS "{name}" {ddl}'
+                )
+        for stmt in _INDEXES:
+            cur.execute(stmt)
 
 
 def ping() -> bool:
