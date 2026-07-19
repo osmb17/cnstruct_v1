@@ -284,6 +284,36 @@ def me(request: Request, user: Optional[str] = Depends(require_user)) -> dict[st
     }
 
 
+class ProfileRequest(BaseModel):
+    """Business profile fields; all optional (see api/profile.FIELDS)."""
+    profile: dict[str, Any] = {}
+
+
+@app.get("/api/profile")
+def get_profile(user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """The signed-in user's saved business profile (empty strings if unset)."""
+    from api import profile as profile_store
+    return {"profile": profile_store.get_profile(user)}
+
+
+@app.put("/api/profile")
+def put_profile(req: ProfileRequest, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Save the business profile (name, logo, address, ...) for this user."""
+    from api import profile as profile_store
+    return {"profile": profile_store.set_profile(user, req.profile)}
+
+
+def _export_context(req: "GenerateRequest", user: Optional[str]) -> tuple[dict, dict]:
+    """(business, job_info) for an export: load the user's profile and default
+    the detailer to the profile name when the request left it blank."""
+    from api import profile as profile_store
+    business = profile_store.get_profile(user)
+    job_info = {k: v for k, v in (req.job_info or {}).items() if v}
+    if not job_info.get("Detailer") and business.get("detailer_name"):
+        job_info["Detailer"] = business["detailer_name"]
+    return business, job_info
+
+
 @app.get("/api/templates")
 def list_templates() -> dict[str, Any]:
     """Return template display names in preferred UI order."""
@@ -497,18 +527,20 @@ def export_csv(req: GenerateRequest) -> Response:
 
 
 @app.post("/api/export/pdf")
-def export_pdf(req: GenerateRequest) -> Response:
+def export_pdf(req: GenerateRequest, user: Optional[str] = Depends(require_user)) -> Response:
     """Generate the barlist and return a Vista Steel-style PDF download.
 
     Reuses web/pdf_gen.make_pdf — the same renderer the Streamlit app uses.
+    The title block is branded from the caller's saved business profile.
     """
     template = _resolve_template(req.template)
     bars, params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
 
     from web.pdf_gen import make_pdf
 
-    job_info = {k: v for k, v in (req.job_info or {}).items() if v}
-    pdf_bytes = make_pdf(bars, template.name, job_info or None, params_raw, template)
+    business, job_info = _export_context(req, user)
+    pdf_bytes = make_pdf(bars, template.name, job_info or None, params_raw, template,
+                         business=business)
 
     filename = _safe_filename(template.name, "pdf")
     return Response(

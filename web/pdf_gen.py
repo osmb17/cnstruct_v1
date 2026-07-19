@@ -9,7 +9,8 @@ from datetime import date
 
 
 def make_pdf(bars, template_name: str, job_info: dict | None = None,
-             params_raw: dict | None = None, template=None) -> bytes:
+             params_raw: dict | None = None, template=None,
+             business: dict | None = None) -> bytes:
     """
     Render a Vista Steel-style rebar barlist PDF (landscape letter, B&W).
 
@@ -20,6 +21,10 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     job_info      : dict  — Project, Job #, Detailer, Date
     params_raw    : dict  — raw input values (shown in Dimensions Used block)
     template      : BaseTemplate — provides human-readable field labels
+    business      : dict  — the user's saved profile (business_name, logo,
+                    address, city_state_zip, phone, email, website, license_no).
+                    Drives the title-block logo and company info; falls back to
+                    placeholders when empty.
     """
     from reportlab.lib import colors as rc
     from reportlab.lib.pagesizes import landscape, letter
@@ -145,24 +150,53 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     today   = str(ji.get("Date") or date.today())
 
     # ── Col 1: logo box (1.0") + company info (1.55") side by side ────────────
-    logo_box = Table(
-        [[Paragraph("COMPANY<br/>LOGO",
-                    _ps("logo", size=8, color=_MID, align=1, bold=True))]],
-        colWidths=[1.0*inch],
-    )
+    biz = business or {}
+
+    # Logo: render the saved image (data URI) if present, else a placeholder.
+    logo_cell = Paragraph("COMPANY<br/>LOGO",
+                          _ps("logo", size=8, color=_MID, align=1, bold=True))
+    _logo_uri = (biz.get("logo") or "").strip()
+    if _logo_uri.startswith("data:"):
+        try:
+            import base64
+            _b64 = _logo_uri.split(",", 1)[1]
+            _raw = base64.b64decode(_b64)
+            from reportlab.lib.utils import ImageReader as _IR
+            _ir = _IR(io.BytesIO(_raw))
+            _iw, _ih = _ir.getSize()
+            # Fit inside the ~0.9" x 0.9" logo box, preserving aspect.
+            _scale = min(0.86 * inch / _iw, 0.86 * inch / _ih)
+            logo_cell = RLImage(io.BytesIO(_raw), width=_iw * _scale, height=_ih * _scale)
+        except Exception:
+            pass  # unreadable logo → keep the placeholder
+
+    logo_box = Table([[logo_cell]], colWidths=[1.0*inch])
     logo_box.setStyle(TableStyle([
         ("BOX",        (0,0),(-1,-1), 0.8, _MID),
         ("VALIGN",     (0,0),(-1,-1), "MIDDLE"),
         ("ALIGN",      (0,0),(-1,-1), "CENTRE"),
         ("BACKGROUND", (0,0),(-1,-1), rc.HexColor("#f4f5f6")),
-        ("TOPPADDING",    (0,0),(-1,-1), 14),
-        ("BOTTOMPADDING", (0,0),(-1,-1), 14),
+        ("TOPPADDING",    (0,0),(-1,-1), 8),
+        ("BOTTOMPADDING", (0,0),(-1,-1), 8),
     ]))
 
-    co_info_p = Paragraph(
-        "<b>[Company Name]</b><br/>[Street Address]<br/>[City, State ZIP]<br/>"
-        "Ph: [Phone]  |  [Email]", co_info_s,
-    )
+    # Company info: build from the saved profile, dropping empty lines. Falls
+    # back to placeholders only when nothing is filled in.
+    from xml.sax.saxutils import escape as _esc
+    _name = (biz.get("business_name") or "").strip()
+    _line2 = " | ".join(x for x in [
+        (biz.get("phone") or "").strip(),
+        (biz.get("email") or "").strip(),
+    ] if x)
+    _parts = [
+        f"<b>{_esc(_name)}</b>" if _name else "<b>[Company Name]</b>",
+        _esc((biz.get("address") or "").strip()) or ("[Street Address]" if not _name else ""),
+        _esc((biz.get("city_state_zip") or "").strip()) or ("[City, State ZIP]" if not _name else ""),
+        _esc(_line2) or ("Ph: [Phone]  |  [Email]" if not _name else ""),
+        _esc((biz.get("website") or "").strip()),
+        _esc((biz.get("license_no") or "").strip()),
+    ]
+    co_info_p = Paragraph("<br/>".join(p for p in _parts if p), co_info_s)
     col1 = Table([[logo_box, co_info_p]], colWidths=[1.05*inch, 1.55*inch])
     col1.setStyle(TableStyle([
         ("VALIGN",        (0,0),(-1,-1), "MIDDLE"),
