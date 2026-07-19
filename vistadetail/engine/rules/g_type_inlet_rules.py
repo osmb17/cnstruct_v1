@@ -283,107 +283,232 @@ def _gt_bottom_mat(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
 
 
 # ===========================================================================
-# G1  --  Simple box inlet, #4@12" all around  (D72B)
-# ===========================================================================
+# STANDARD G-INLET  (Dane model, from his 2026-07-16 G1/G3/G5 barlists)
+#
+# Types G1, G3, G5 are single-grate CIP drainage inlets with a FIXED interior
+# of 3'-0" (long) x 2'-0" (short).  Per Dane: "X and Y do not change, 3ft by
+# 2ft interior."  The ONLY variables are:
+#     H  -- inlet height, grate to flowline  (<= 6'-6" per D73B/D73C)
+#     T  -- wall thickness (6" standard; up to 10" if the inspector approves)
+#
+# Bar set (reproduces Dane's barlists at H=6'-6", T=6"):
+#     Bottom mat  #4 @ 9"  each way, straight
+#     Top 2 ft    #4 @ 6"  horiz U-bars (1'-0" corner legs), both directions
+#     Below top   #3 @ 6"  horiz U-bars (1'-0" corner legs), both directions
+#     Verticals   #3 @ 6"  L-bars, H+3" leg + 1'-0" foot, around perimeter
+# G3/G5 add a curb (see per-type rules).  There is NO top-slab rebar (the top
+# is a steel grate frame) and NO separate perimeter hoop -- the #4 top-2ft
+# bars serve that role.
+#
+# Count generalization (single data point at H=6'-6", T=6"): the top-2ft and
+# @6oc / @9oc counts scale with H and T; the small curb quantities are pinned
+# to Dane's nominal values.  Open items tracked in docs/g_inlet_dane_review.md.
+# ---------------------------------------------------------------------------
+_STD_L_INT: float = 36.0    # 3'-0" fixed interior length
+_STD_W_INT: float = 24.0    # 2'-0" fixed interior width
+_CORNER_LEG: float = 12.0   # 1'-0" corner return leg on horizontal U-bars
+_VERT_FOOT: float = 12.0    # 1'-0" foot on vertical L-bars
+_H_MAX_IN: float = 78.0     # 6'-6" max height for standard G1/G3/G5
 
-def rule_g1_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G1 CIP inlet geometry."""
-    _gt_geometry(p, log, "G1")
+
+def _std_geometry(p: Params, log: ReasoningLogger, label: str) -> None:
+    """Fixed-interior G-inlet geometry.  Stores h_in, t_in, l_cl, w_cl, n_struct."""
+    h_in = p.y_dim_ft * 12.0
+    t_in = max(6.0, getattr(p, "wall_thick_in", 6.0))
+    l_cl = _STD_L_INT + t_in        # centerline ring, long direction  (3'-6" at T=6")
+    w_cl = _STD_W_INT + t_in        # centerline ring, short direction (2'-6" at T=6")
+    n    = int(getattr(p, "num_structures", 1)) or 1
+
+    setattr(p, "h_in", h_in)
+    setattr(p, "t_in", t_in)
+    setattr(p, "l_cl", l_cl)
+    setattr(p, "w_cl", w_cl)
+    setattr(p, "n_struct", n)
+
+    log.step(
+        f"{label} geometry (fixed 3'-0\"x2'-0\" interior): "
+        f"H={fmt_inches(h_in)}, T={t_in:.0f}\", "
+        f"ring CL long={fmt_inches(l_cl)}, short={fmt_inches(w_cl)}",
+        source=f"{label}Geometry",
+    )
+    log.result("GEOMETRY",
+               f"H={fmt_inches(h_in)}, T={t_in:.0f}\", "
+               f"CL {fmt_inches(l_cl)} x {fmt_inches(w_cl)}",
+               source=f"{label}Geometry")
+
+
+def _std_validate(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
+    """Validate a standard G-inlet (H cap, T range)."""
+    if p.y_dim_ft * 12.0 > _H_MAX_IN + 0.01:
+        log.warn(f"{label}: H={p.y_dim_ft:g}ft exceeds the 6'-6\" max for a "
+                 f"standard {label} inlet (D73C).", source=f"{label}Validate")
+    if p.y_dim_ft < 2.0:
+        log.warn(f"{label}: H={p.y_dim_ft:g}ft is below the practical minimum.",
+                 source=f"{label}Validate")
+    t = getattr(p, "wall_thick_in", 6.0)
+    if t > 10.0:
+        log.warn(f"{label}: T={t:g}\" exceeds 10\" -- needs inspector approval per Dane.",
+                 source=f"{label}Validate")
     return []
 
 
-def rule_g1_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G1 wall bars: #4@12" all around (horizontal + vertical)."""
-    horiz = _gt_wall_bars(p, log, "#4", 12.0, "G1")
-    vert  = _gt_vert_bars(p, log, "#4", 12.0, "G1")
-    return horiz + vert
+def _std_bottom_mat(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
+    """Bottom mat #4 @ 9" each way (straight)."""
+    rule = f"rule_{label.lower()}_bottom_mat"
+    qty_short = math.ceil(_STD_L_INT / 9.0) + 1    # 5: span 2ft, spaced along 3ft
+    qty_long  = math.ceil(_STD_W_INT / 9.0) + 1    # 4: span 3ft, spaced along 2ft
+
+    log.result("BM1", f"#4 x {qty_short} @ {fmt_inches(p.w_cl)}",
+               "Bottom mat @9oc (spans 2ft)", source=f"{label}BottomMat")
+    log.result("BM2", f"#4 x {qty_long} @ {fmt_inches(p.l_cl)}",
+               "Bottom mat @9oc (spans 3ft)", source=f"{label}BottomMat")
+    return [
+        BarRow(mark="BM1", size="#4", qty=qty_short, length_in=p.w_cl, shape="Str",
+               notes="Bottom mat @9oc, run along 3ft length", source_rule=rule),
+        BarRow(mark="BM2", size="#4", qty=qty_long, length_in=p.l_cl, shape="Str",
+               notes="Bottom mat @9oc, run along 2ft width", source_rule=rule),
+    ]
 
 
-def rule_g1_top_slab(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G1 top slab A & B bars (Table 2, D72C)."""
-    return _gt_top_slab(p, log, "G1")
+def _u_bar(mark: str, size: str, qty: int, mid_in: float,
+           notes: str, rule: str) -> BarRow:
+    """Horizontal wall U-bar: 1'-0" | mid | 1'-0" (bend type 2; legs A, B, G)."""
+    from vistadetail.engine.hooks import bend_reduce
+    stock = 2.0 * _CORNER_LEG + mid_in - bend_reduce("shape_2", size)
+    return BarRow(mark=mark, size=size, qty=qty, length_in=stock, shape="U",
+                  bend_type="2", leg_a_in=_CORNER_LEG, leg_b_in=mid_in,
+                  leg_g_in=_CORNER_LEG, notes=notes, source_rule=rule)
 
 
-def rule_g1_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G1 hoops #4@5" (Table 2, D72C)."""
-    return _gt_hoops(p, log, "G1")
+def _vert_bar(mark: str, qty: int, leg_in: float, notes: str, rule: str) -> BarRow:
+    """Vertical wall L-bar: leg + 1'-0" foot (bend type 1), #3."""
+    from vistadetail.engine.hooks import bend_reduce
+    stock = leg_in + _VERT_FOOT - bend_reduce("shape_1", "#3")
+    return BarRow(mark=mark, size="#3", qty=qty, length_in=stock, shape="L",
+                  bend_type="1", leg_a_in=leg_in, leg_b_in=_VERT_FOOT,
+                  notes=notes, source_rule=rule)
 
 
-def rule_g1_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G1 bottom mat #4@12" each way."""
-    return _gt_bottom_mat(p, log, "G1")
+def _std_wall_horiz(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
+    """Top-2ft #4 and below-top #3 horizontal U-bars, both directions."""
+    rule = f"rule_{label.lower()}_wall_bars"
+    top_courses   = max(0, math.floor(24.0 / 6.0))                     # 4 in top 2ft
+    below_courses = max(0, math.floor((p.h_in - 24.0) / 6.0) + 2)      # 11 at H=6'-6"
+    q_top   = top_courses * 2      # x2 walls per direction
+    q_below = below_courses * 2
+
+    log.step(f"{label} wall horiz @6oc: top-2ft {top_courses} courses (#4), "
+             f"below {below_courses} courses (#3), each direction x2 walls",
+             source=f"{label}WallHoriz")
+
+    rows = [
+        _u_bar("TW", "#4", q_top,   p.w_cl, "Top 2ft horiz, 2ft walls @6oc", rule),
+        _u_bar("TL", "#4", q_top,   p.l_cl, "Top 2ft horiz, 3ft walls @6oc", rule),
+        _u_bar("HW", "#3", q_below, p.w_cl, "Below top 2ft horiz, 2ft walls @6oc", rule),
+        _u_bar("HL", "#3", q_below, p.l_cl, "Below top 2ft horiz, 3ft walls @6oc", rule),
+    ]
+    for r in rows:
+        log.result(r.mark, f"{r.size} x {r.qty} @ {fmt_inches(r.length_in)}",
+                   r.notes, source=f"{label}WallHoriz")
+    return rows
+
+
+def _n_vert(p: Params) -> int:
+    """Perimeter vertical count @6oc around the centerline ring (26 at T=6")."""
+    perim = 2.0 * (p.l_cl + p.w_cl)
+    return int(round(perim / 6.0)) + 2
+
+
+def _n_curb(p: Params) -> int:
+    """Curb-wall bar count @6oc along the 3ft wall (10 at T=6")."""
+    return math.floor(p.l_cl / 6.0) + 3
+
+
+# ===========================================================================
+# G1  --  Standard single-grate box, no curb  (D73B)
+# ===========================================================================
+
+def rule_g1_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """G1 CIP inlet geometry (fixed 3'-0"x2'-0" interior)."""
+    _std_geometry(p, log, "G1")
+    return []
 
 
 def rule_g1_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """Validate G1 inputs."""
-    if p.x_dim_ft < 2.0:
-        log.warn("L1 < 2ft -- minimum box length per D72.", source="G1Validate")
-    if p.y_dim_ft < 2.0:
-        log.warn("H < 2ft -- minimum box depth per D72.", source="G1Validate")
-    if p.x_dim_ft > 20.0:
-        log.warn(f"L1={p.x_dim_ft}ft is unusually long for a G1 inlet.", source="G1Validate")
-    return []
+    return _std_validate(p, log, "G1")
+
+
+def rule_g1_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """G1 bottom mat #4 @ 9" each way."""
+    return _std_bottom_mat(p, log, "G1")
+
+
+def rule_g1_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """G1 wall bars: horizontal U-bars + vertical L-bars all around."""
+    rows = _std_wall_horiz(p, log, "G1")
+    n_v = _n_vert(p)
+    leg = p.h_in + 3.0
+    vb  = _vert_bar("VB", n_v, leg, "Verticals all around @6oc, 1ft foot",
+                    "rule_g1_wall_bars")
+    log.result("VB", f"#3 x {n_v} @ {fmt_inches(vb.length_in)}",
+               "Verticals all around", source="G1WallBars")
+    rows.append(vb)
+    return rows
 
 
 # ===========================================================================
-# G3  --  Extended wall variant, #4@12" all around + extension bars  (D72B)
+# G3  --  Standard box with a curb on one 3ft wall  (D73B)
+#
+# "Identical to G1, only difference is the curb."  The curb-side wall verticals
+# run taller (H+15") and are beveled/cut to fit the curb; the other three sides
+# keep the regular H+3" verticals.  One extra course of #4 horizontal sits in
+# the curb.
 # ===========================================================================
 
 def rule_g3_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G3 CIP inlet geometry (includes 2ft wall extension)."""
-    _gt_geometry(p, log, "G3")
-    # Extension wall adds 2ft (24") to one end
-    ext_in = 24.0
-    setattr(p, "ext_in", ext_in)
-    log.step(f"G3 wall extension: {ext_in:.0f}\" (2ft per D72B EXTEND WALL note)",
-             source="G3Geometry")
+    """G3 CIP inlet geometry (fixed interior, curb on one 3ft wall)."""
+    _std_geometry(p, log, "G3")
     return []
-
-
-def rule_g3_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G3 wall bars: #4@12" all around + extension wall bars."""
-    horiz = _gt_wall_bars(p, log, "#4", 12.0, "G3")
-    vert  = _gt_vert_bars(p, log, "#4", 12.0, "G3")
-
-    # Extension wall bars (#4@12", 4 bars at top of extended wall section)
-    ext_in = getattr(p, "ext_in", 24.0)
-    hook   = 12.0
-    qty_ew = 4
-    len_ew = p.w_bar + 2.0 * hook
-
-    log.step(f"G3 extension wall: {qty_ew} #4 bars, len={fmt_inches(len_ew)}",
-             source="G3WallBars")
-    log.result("EW", f"#4 x {qty_ew} @ {fmt_inches(len_ew)}", "Ext wall top bars",
-               source="G3WallBars")
-
-    ext_bars = [
-        BarRow(mark="EW", size="#4", qty=qty_ew,
-               length_in=len_ew, shape="U",
-               leg_a_in=hook, leg_b_in=p.w_bar, leg_c_in=hook,
-               notes="Extension wall top #4, 1ft hook EE",
-               source_rule="rule_g3_wall_bars"),
-    ]
-    return horiz + vert + ext_bars
-
-
-def rule_g3_top_slab(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    return _gt_top_slab(p, log, "G3")
-
-
-def rule_g3_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    return _gt_hoops(p, log, "G3")
-
-
-def rule_g3_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    return _gt_bottom_mat(p, log, "G3")
 
 
 def rule_g3_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    if p.x_dim_ft < 2.0:
-        log.warn("L1 < 2ft -- minimum box length per D72.", source="G3Validate")
-    if p.y_dim_ft < 2.0:
-        log.warn("H < 2ft -- minimum box depth per D72.", source="G3Validate")
-    return []
+    return _std_validate(p, log, "G3")
+
+
+def rule_g3_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """G3 bottom mat #4 @ 9" each way."""
+    return _std_bottom_mat(p, log, "G3")
+
+
+def rule_g3_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """G3 wall bars: horiz U-bars, split verticals (curb-side taller), curb bar."""
+    rule = "rule_g3_wall_bars"
+    rows = _std_wall_horiz(p, log, "G3")
+
+    # Verticals: curb on one 3ft wall -> non-curb (H+3") + taller curb-side (H+15")
+    n_all    = _n_vert(p)
+    n_curb   = _n_curb(p)              # 10 at T=6"
+    n_reg    = n_all - 4               # 22 at T=6"
+    leg_reg  = p.h_in + 3.0
+    leg_curb = p.h_in + 15.0           # curb adds ~1'-0" of height on that side
+
+    vb = _vert_bar("VB", n_reg, leg_reg,
+                   "Verticals, not on curb side @6oc", rule)
+    vc = _vert_bar("VC", n_curb, leg_curb,
+                   "Verticals curb side @6oc, bevel & cut to fit curb", rule)
+    ch = BarRow(mark="CH", size="#4", qty=4, length_in=p.l_cl, shape="Str",
+                notes="Horizontal in curb", source_rule=rule)
+
+    log.result("VB", f"#3 x {n_reg} @ {fmt_inches(vb.length_in)}",
+               "Verticals, not curb side", source="G3WallBars")
+    log.result("VC", f"#3 x {n_curb} @ {fmt_inches(vc.length_in)}",
+               "Verticals, curb side (beveled)", source="G3WallBars")
+    log.result("CH", f"#4 x 4 @ {fmt_inches(p.l_cl)}", "Horizontal in curb",
+               source="G3WallBars")
+
+    rows += [vb, vc, ch]
+    return rows
 
 
 # ===========================================================================
@@ -427,40 +552,61 @@ def rule_g4_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 # ===========================================================================
-# G5  --  Detail A profile, #5@12" all around  (D72B)
+# G5  --  Standard box with a curb, spliced-dowel curb detail  (D73B)
+#
+# "Identical to G3."  Same base box, but instead of running the wall verticals
+# up into the curb, G5 keeps the regular H+3" verticals all around and adds
+# separate offset (crank) dowels that splice to the verticals and turn into
+# the curb, plus one course of #4 horizontal in the curb.
 # ===========================================================================
 
 def rule_g5_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G5 CIP inlet geometry."""
-    _gt_geometry(p, log, "G5")
+    """G5 CIP inlet geometry (fixed interior, spliced-dowel curb)."""
+    _std_geometry(p, log, "G5")
     return []
-
-
-def rule_g5_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G5 wall bars: #5@12" all around."""
-    horiz = _gt_wall_bars(p, log, "#5", 12.0, "G5")
-    vert  = _gt_vert_bars(p, log, "#5", 12.0, "G5")
-    return horiz + vert
-
-
-def rule_g5_top_slab(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    return _gt_top_slab(p, log, "G5")
-
-
-def rule_g5_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    return _gt_hoops(p, log, "G5")
-
-
-def rule_g5_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    return _gt_bottom_mat(p, log, "G5")
 
 
 def rule_g5_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    if p.x_dim_ft < 2.0:
-        log.warn("L1 < 2ft -- minimum box length per D72.", source="G5Validate")
-    if p.y_dim_ft < 2.0:
-        log.warn("H < 2ft -- minimum box depth per D72.", source="G5Validate")
-    return []
+    return _std_validate(p, log, "G5")
+
+
+def rule_g5_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """G5 bottom mat #4 @ 9" each way."""
+    return _std_bottom_mat(p, log, "G5")
+
+
+def rule_g5_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """G5 wall bars: horiz U-bars, verticals all around, curb bar + splice dowels."""
+    from vistadetail.engine.hooks import bend_reduce
+    rule = "rule_g5_wall_bars"
+    rows = _std_wall_horiz(p, log, "G5")
+
+    # Verticals all around (same as G1)
+    n_v = _n_vert(p)
+    leg = p.h_in + 3.0
+    vb  = _vert_bar("VB", n_v, leg, "Verticals all around @6oc, 1ft foot", rule)
+    log.result("VB", f"#3 x {n_v} @ {fmt_inches(vb.length_in)}",
+               "Verticals all around", source="G5WallBars")
+
+    # Horizontal in curb
+    ch = BarRow(mark="CH", size="#4", qty=4, length_in=p.l_cl, shape="Str",
+                notes="Horizontal in curb", source_rule=rule)
+    log.result("CH", f"#4 x 4 @ {fmt_inches(p.l_cl)}", "Horizontal in curb",
+               source="G5WallBars")
+
+    # Curb splice dowels: offset (crank) bar A=2'-6" B=6" C=1.5" D=6"
+    n_cs = _n_curb(p)                        # 10 at T=6"
+    a, b, c, d = 30.0, 6.0, 1.5, 6.0
+    stock = a + b + c + d - bend_reduce("shape_2", "#3")
+    cs = BarRow(mark="CS", size="#3", qty=n_cs, length_in=stock, shape="S",
+                leg_a_in=a, leg_b_in=b, leg_c_in=c, leg_d_in=d,
+                notes="Curb splice to vertical (offset dowel) @6oc",
+                source_rule=rule)
+    log.result("CS", f"#3 x {n_cs} @ {fmt_inches(stock)}",
+               "Curb splice dowels (A=2'-6 B=0'-6 C=0'-1½ D=0'-6)", source="G5WallBars")
+
+    rows += [vb, ch, cs]
+    return rows
 
 
 # ===========================================================================

@@ -11,16 +11,13 @@ from __future__ import annotations
 # -- All inputs shown inline per template (no Advanced expander) ---------------
 
 PRIMARY_INPUTS: dict[str, list[str]] = {
-    "G1 Inlet":              ["x_dim_ft", "y_dim_ft",
-                              "wall_thick_in", "grate_type", "num_structures"],
+    "G1 Inlet":              ["y_dim_ft", "wall_thick_in", "num_structures"],
     "G2 Inlet":              ["x_dim_ft", "wall_thick_in", "wall_height_ft",
                               "grate_type", "num_structures"],
-    "G3 Inlet":              ["x_dim_ft", "y_dim_ft",
-                              "wall_thick_in", "grate_type", "num_structures"],
+    "G3 Inlet":              ["y_dim_ft", "wall_thick_in", "num_structures"],
     "G4 Inlet":              ["x_dim_ft", "y_dim_ft",
                               "wall_thick_in", "grate_type", "num_structures"],
-    "G5 Inlet":              ["x_dim_ft", "y_dim_ft",
-                              "wall_thick_in", "grate_type", "num_structures"],
+    "G5 Inlet":              ["y_dim_ft", "wall_thick_in", "num_structures"],
     "G6 Inlet":              ["x_dim_ft", "y_dim_ft",
                               "wall_thick_in", "grate_type", "num_structures"],
     "G2 Expanded Inlet":     ["x_dim_ft", "y_dim_ft", "y_expanded_ft",
@@ -93,11 +90,11 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
 
 # -- Diagram axis labels -------------------------------------------------------
 DIAGRAM_LABELS: dict[str, dict[str, str]] = {
-    "G1 Inlet":              {"x_dim_ft": "L1", "y_dim_ft": "H"},
+    "G1 Inlet":              {"y_dim_ft": "H", "wall_thick_in": "T"},
     "G2 Inlet":              {"x_dim_ft": "X_ext", "wall_thick_in": "T"},
-    "G3 Inlet":              {"x_dim_ft": "L1", "y_dim_ft": "H"},
+    "G3 Inlet":              {"y_dim_ft": "H", "wall_thick_in": "T"},
     "G4 Inlet":              {"x_dim_ft": "L1", "y_dim_ft": "H"},
-    "G5 Inlet":              {"x_dim_ft": "L1", "y_dim_ft": "H"},
+    "G5 Inlet":              {"y_dim_ft": "H", "wall_thick_in": "T"},
     "G6 Inlet":              {"x_dim_ft": "L1", "y_dim_ft": "H"},
     "G2 Expanded Inlet":     {"x_dim_ft": "X", "y_dim_ft": "Y", "y_expanded_ft": "Y_exp", "wall_thick_in": "T"},
     "G2 Inlet Top":          {"x_dim_ft": "X", "y_dim_ft": "Y", "wall_thick_in": "T", "wall_height_ft": "H"},

@@ -3842,84 +3842,78 @@ def _diag_g_type_inlet(title: str, bar_note: str, has_extension: bool = False,
     return _to_png(fig)
 
 
-def _diag_g1_inlet() -> bytes:
-    """Plan view of G1 inlet -- matches Caltrans D72B plan.
+def _diag_std_g_inlet(title: str, *, curb: str | None = None) -> bytes:
+    """Plan view of a standard G1/G3/G5 inlet (Caltrans D73B).
 
-    Portrait rectangle.  Interior shows grate with X-diagonal pattern.
-    Fixed standard W = 2'-11 3/8" interior.  Variable L1 (= x_dim_ft).
+    Fixed 3'-0" (long) x 2'-0" (short) interior per Dane; only wall thickness T
+    (live) and height H (shown as a note -- not visible in plan) vary.  ``curb``
+    draws a shaded curb strip along one 3'-0" wall for G3/G5.
     """
-    T   = 0.75   # representative 9" wall (ft)
-    IW  = 2.948  # fixed interior clear W = 2'-11 3/8"
-    OW  = IW + 2 * T        # = 4.448 exterior W (fixed standard)
-    OX  = 4.0    # representative exterior L1 (= default x_dim_ft)
-    IX  = OX - 2 * T        # = 2.5 interior clear L1
+    IL = 3.0     # fixed interior length (long, horizontal)
+    IW = 2.0     # fixed interior width  (short, vertical)
+    t_in = float(_LIVE_PARAMS.get("wall_thick_in", 6.0))
+    T = max(6.0, t_in) / 12.0
+    _DIM_VALUES["T"] = fmt_inches(max(6.0, t_in))
 
-    # Grate opening: Type 24 = 2'-0" wide, full IW height, centred in IX
-    grate_w = 2.0
-    grate_x = T + (IX - grate_w) / 2
-    grate_y = T
+    OL = IL + 2 * T
+    OW = IW + 2 * T
 
-    fig, ax = _fig(7.5, 7.5)
-    ax.set_xlim(-2.2, OX + 4.0)
-    ax.set_ylim(-2.0, OW + 2.0)
+    # Grate opening (Type 24 = 2'-0" clear), centred, with Caltrans X-hatch
+    g_l, g_w = 2.0, IW
+    g_x = T + (IL - g_l) / 2
+    g_y = T
+
+    fig, ax = _fig(7.5, 6.0)
+    ax.set_xlim(-1.6, OL + 2.4)
+    ax.set_ylim(-1.6, OW + (1.4 if curb else 1.0))
 
     # ---- Geometry ----
-    _rect(ax, 0, 0, OX, OW, fc=_CONCRETE, ec=_OUTLINE, lw=2.0)       # outer body
-    _rect(ax, T, T, IX, IW,  fc="white",   ec=_OUTLINE, lw=1.5,       # interior clear
-          zorder=3)
+    _rect(ax, 0, 0, OL, OW, fc=_CONCRETE, ec=_OUTLINE, lw=2.0)        # outer body
+    _rect(ax, T, T, IL, IW, fc="white", ec=_OUTLINE, lw=1.5, zorder=3)  # interior clear
 
-    # Grate frame (solid rectangle inside interior clear)
-    ax.add_patch(mpatches.Rectangle(
-        (grate_x, grate_y), grate_w, IW,
-        linewidth=1.3, edgecolor=_OUTLINE, facecolor="none", zorder=4))
-    # X diagonal lines (matches official Caltrans hatching style)
-    ax.plot([grate_x, grate_x + grate_w], [grate_y, grate_y + IW],
-            color=_DIM, lw=0.9, zorder=5)
-    ax.plot([grate_x, grate_x + grate_w], [grate_y + IW, grate_y],
-            color=_DIM, lw=0.9, zorder=5)
-    ax.text(grate_x + grate_w / 2, grate_y + IW / 2, "GRATE\nTYPE 24",
+    # Grate frame + X diagonals
+    ax.add_patch(mpatches.Rectangle((g_x, g_y), g_l, g_w,
+                 linewidth=1.3, edgecolor=_OUTLINE, facecolor="none", zorder=4))
+    ax.plot([g_x, g_x + g_l], [g_y, g_y + g_w], color=_DIM, lw=0.9, zorder=5)
+    ax.plot([g_x, g_x + g_l], [g_y + g_w, g_y], color=_DIM, lw=0.9, zorder=5)
+    ax.text(g_x + g_l / 2, g_y + g_w / 2, "GRATE\nTYPE 24",
             ha="center", va="center", fontsize=7.5, color="#333", zorder=6,
             bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.88))
 
-    # ---- Dimension lines ----
-    # X: exterior L1 (top, live)
-    _ext_dim_h(ax, 0, OX, OW, OW + 0.8, "X")
+    # Curb strip along the top 3'-0" wall (G3/G5)
+    if curb:
+        _rect(ax, 0, OW, OL, 0.32, fc="#d9d2c4", ec=_OUTLINE, lw=1.2, zorder=2)
+        ax.text(OL / 2, OW + 0.16, f"CURB  ({curb})", ha="center", va="center",
+                fontsize=7, color="#555", zorder=4)
 
-    # T: bottom corners (live)
-    _ext_dim_h(ax, 0, T, 0, -0.60, "T", fontsize=8)
-    _ext_dim_h(ax, OX - T, OX, 0, -0.60, "T", fontsize=8)
+    # ---- Dimensions ----
+    _ext_dim_h(ax, 0, OL, 0, -0.62, "3'-0\" int + 2T")     # overall bottom
+    _dim_h(ax, T, T + IL, g_y + IW * 0.12, "3'-0\"", gap=0.14, fontsize=8)  # interior long
+    _ext_dim_h(ax, 0, T, 0, -1.15, "T", fontsize=8)
+    _ext_dim_h(ax, OL - T, OL, 0, -1.15, "T", fontsize=8)
 
-    # Right side: T arrows top + bottom, then 2'-11 3/8" interior W (static)
-    tr_x = OX + 0.35
-    for y0, y1 in [(OW - T, OW), (0, T)]:
-        ax.annotate("", xy=(tr_x, y1), xytext=(tr_x, y0),
-                    arrowprops=dict(arrowstyle="<->", color=_DIM,
-                                    lw=0.8, mutation_scale=7))
-        ax.text(tr_x + 0.12, (y0 + y1) / 2, _aug_label("T"),
-                ha="left", va="center", fontsize=8,
-                color=_LABEL, fontweight="bold")
-    # 2'-11 3/8" standard interior W
-    ax.annotate("", xy=(tr_x, T + IW), xytext=(tr_x, T),
-                arrowprops=dict(arrowstyle="<->", color=_DIM,
-                                lw=1.0, mutation_scale=9))
-    ax.text(tr_x + 0.12, T + IW / 2, "2\u2019-11\u215b\u201d\n(std)",
-            ha="left", va="center", fontsize=8, color=_LABEL, fontweight="bold")
+    # Right side: interior 2'-0" width
+    _ext_dim_v(ax, T, T + IW, OL, OL + 0.5, "2'-0\"")
 
-    # Inside X: interior clear L1 (live)
-    _dim_h(ax, T, T + IX, grate_y + IW * 0.10, "Inside X", gap=0.14, fontsize=8)
+    ax.text(OL / 2, -1.5,
+            "Fixed 3'-0\"x2'-0\" interior -- only T and H (\u2264 6'-6\") vary",
+            ha="center", va="center", fontsize=7.5, color="#333",
+            bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="#bbb", alpha=0.9))
 
-    _axes_compass(ax, -1.8, -1.7)
-    _title(ax, "G1 INLET -- PLAN VIEW (D72B)")
+    _axes_compass(ax, -1.3, -1.2)
+    _title(ax, title)
 
+    _DIM_VALUES.pop("T", None)
     return _to_png(fig)
 
 
+def _diag_g1_inlet() -> bytes:
+    return _diag_std_g_inlet("G1 INLET -- PLAN VIEW (D73B)")
+
+
 def _diag_g3_inlet() -> bytes:
-    return _diag_g_type_inlet(
-        "G3 INLET -- PLAN VIEW (D72B)",
-        "#4 ALL AROUND, EXTEND WALL, TOP 2'-0\" MIN",
-        has_extension=True,
-    )
+    return _diag_std_g_inlet("G3 INLET -- PLAN VIEW (D73B)",
+                             curb="verticals run into curb")
 
 
 def _diag_g4_inlet() -> bytes:
@@ -3930,10 +3924,8 @@ def _diag_g4_inlet() -> bytes:
 
 
 def _diag_g5_inlet() -> bytes:
-    return _diag_g_type_inlet(
-        "G5 INLET -- PLAN VIEW (D72B)",
-        "#5 ALL AROUND (detail A profile)",
-    )
+    return _diag_std_g_inlet("G5 INLET -- PLAN VIEW (D73B)",
+                             curb="spliced dowels")
 
 
 def _diag_g6_inlet() -> bytes:
