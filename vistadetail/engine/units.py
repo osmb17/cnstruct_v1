@@ -1,7 +1,6 @@
 """
-Unit parsing helpers shared by the web UI, the API sidecar, and any future
-frontend.  Keeping a single canonical feet-inches parser here avoids drift
-between app.py and the API.
+Unit parsing helpers shared by the engine, the API, and the exporters.
+Keeping a single canonical feet-inches parser here avoids drift.
 
 parse_ft_in("5'-6\"")   -> 5.5      (decimal feet)
 parse_ft_in("5'-11 3/8") -> 5.9479…

@@ -1,9 +1,9 @@
 """
-api/assistant.py — Rebar Detailing Assistant for the desktop app.
+api/assistant.py — Rebar Detailing Assistant backend.
 
-Wraps the Anthropic Messages API with the same context-aware system prompt the
-Streamlit app uses (web.assistant.build_system_prompt), so the assistant knows
-about the current barlist and can explain it, cite ACI 318 / Caltrans, etc.
+Wraps the Anthropic Messages API with the context-aware system prompt built by
+web.assistant.build_system_prompt, so the assistant knows about the current
+barlist and can explain it, cite ACI 318 / Caltrans, etc.
 
 The API key is per-machine: read from the ANTHROPIC_API_KEY env var, or from a
 local config file the user fills in via the app's assistant settings:
@@ -24,10 +24,10 @@ from api.history import _data_dir
 
 _CONFIG_PATH = _data_dir() / "config.json"
 
-# A bit more room than the Streamlit default so answers can actually explain.
+# Enough room so answers can actually explain, not just summarize.
 MAX_TOKENS = 2048
 
-# Persona for the desktop assistant — a friendly, knowledgeable rebar mascot.
+# Persona for the assistant — a friendly, knowledgeable rebar mascot.
 # Prepended to the shared context prompt; keeps the technical accuracy but adds
 # an approachable, plain-language voice.
 PERSONA = (

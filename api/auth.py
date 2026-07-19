@@ -1,8 +1,8 @@
 """Clerk session-token verification for the CNSTRUCT API.
 
-Enabled only when CLERK_DOMAIN is set (the web server on Fly). When unset (the
-local desktop sidecar / dev), require_user is a no-op so the desktop app keeps
-working without auth. The engine is untouched; security is opt-in per env.
+Enabled only when CLERK_DOMAIN is set (the web server on Fly). When unset
+(local dev), require_user is a no-op so the API runs open on localhost.
+The engine is untouched; security is opt-in per env.
 
 Fail-closed: a server deploy (Fly sets FLY_APP_NAME) refuses to boot if
 CLERK_DOMAIN is missing, so a forgotten env var can never silently ship an open
@@ -100,7 +100,7 @@ _jwks_client = None
 
 
 def _get_jwks_client():
-    # Imported lazily so the local sidecar (no CLERK_DOMAIN) never needs PyJWT.
+    # Imported lazily so local dev (no CLERK_DOMAIN) never needs PyJWT.
     global _jwks_client
     if _jwks_client is None:
         from jwt import PyJWKClient
@@ -116,7 +116,7 @@ def require_user(request: Request, authorization: Optional[str] = Header(default
     if the signing keys can't be fetched.
     """
     if not CLERK_DOMAIN:
-        return None  # auth disabled (local desktop sidecar)
+        return None  # auth disabled (local dev)
     if request.method == "OPTIONS":
         return None
     if _is_public(request.url.path):
@@ -234,7 +234,7 @@ def gate(request: Request, authorization: Optional[str] = Header(default=None)) 
 
     Public/metadata paths stay open; authenticated-but-free paths (e.g. /api/me)
     need only a valid session; the Pro paths need an active Pro plan (admins
-    always pass). No-op locally (desktop sidecar, no CLERK_DOMAIN).
+    always pass). No-op locally (no CLERK_DOMAIN).
     """
     user = require_user(request, authorization)
     if user is None:

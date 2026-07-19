@@ -15,7 +15,7 @@ Self-describing grid:
   columns : every leaf config, each = {<axis key>: value, ..., "values": {...}}
             (sorted in axis order so the header groups cleanly)
 
-Streamlit-free; safe in the bundled sidecar.
+Pure data module; no UI imports.
 """
 
 from __future__ import annotations

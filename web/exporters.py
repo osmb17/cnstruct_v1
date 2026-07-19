@@ -1,11 +1,7 @@
-"""web/exporters.py — Streamlit-free barlist exporters (XML, Excel).
+"""web/exporters.py — barlist exporters (XML, Excel).
 
-Extracted so both the Streamlit app and the desktop API sidecar can produce the
-same files. CSV lives in the engine (barlist_to_rows); PDF lives in
-web/pdf_gen.py. These two are kept here.
-
-No Streamlit import — safe to use from the FastAPI sidecar and to bundle with
-PyInstaller.
+CSV lives in the engine (barlist_to_rows); PDF lives in web/pdf_gen.py.
+These two are kept here. No UI imports — safe from the FastAPI server.
 """
 
 from __future__ import annotations

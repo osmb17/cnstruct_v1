@@ -772,6 +772,57 @@ def _draw_hw_section(ax, tx, ty, s, *, T, W, C, B, F, H, H1,
     return tx + W*s
 
 
+def _d89_section_png(case: str, row: dict, H_in: float) -> bytes | None:
+    """Straight/L headwall typical section: overlay live T / DESIGN H / C / W / F
+    onto the real Caltrans D89A (level backfill) or D89B (fill slope) standard-plan
+    drawing. Picks the base by loading case; returns None if the base image is
+    missing/blank so callers fall back to the programmatic elevation+section.
+
+    Positions are normalized axes coords (bottom-left origin), calibrated to
+    static/diagrams/TypicalSectiond89a.png (D89B shares the same section geometry).
+    """
+    from pathlib import Path as _Path
+    fname = "TypicalSectiond89b.png" if str(case).upper() == "D89B" \
+        else "TypicalSectiond89a.png"
+    base = _Path(__file__).parent.parent / "static" / "diagrams" / fname
+    if not base.exists():
+        return None
+    img = _load_base_image(base)
+    # A blank/white placeholder export → let the caller draw its own section.
+    try:
+        if int(img[..., :3].min()) >= 250:
+            return None
+    except Exception:
+        pass
+
+    T = fmt_inches(row["T"]); W = fmt_inches(row["W"]); C = fmt_inches(row["C"])
+    F = fmt_inches(row["F"]); Hd = fmt_inches(H_in)
+    Hover = fmt_inches(H_in + 12.0)          # top of footing → top of wall (H + 1'-0" freeboard)
+
+    ih, iw = img.shape[0], img.shape[1]
+    fig, ax = plt.subplots(figsize=(8.5, 8.5 * ih / iw))
+    ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
+    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+
+    def _val(x, y, txt, *, fs, rot=0, color=_LABEL, weight="bold"):
+        # Live value painted on the drawing's own dimension slot; opaque white
+        # background hides the base placeholder ticks underneath.
+        ax.text(x, y, txt, transform=ax.transAxes, ha="center", va="center",
+                rotation=rot, rotation_mode="anchor", fontsize=fs, color=color,
+                fontweight=weight, zorder=6,
+                bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.95))
+
+    _val(0.350, 0.875, T,            fs=11)                 # stem thickness (top)
+    _val(0.735, 0.535, f"H\n{Hd}",   fs=11, rot=90)         # DESIGN H (inner vertical)
+    _val(0.797, 0.560, Hover,        fs=10, rot=90,          # overall height (outer vertical)
+         color=_DIM, weight="normal")
+    _val(0.262, 0.170, C,            fs=10)                 # toe C (bottom-left short dim)
+    _val(0.408, 0.108, W,            fs=11)                 # footing width W (bottom full dim)
+    ax.text(0.02, 0.97, f"{str(case).upper()}   F = {F}", transform=ax.transAxes,
+            ha="left", va="top", fontsize=9, color=_LABEL, fontweight="bold", zorder=6)
+    return _to_png(fig)
+
+
 def _diag_headwall() -> bytes:
     """Combined front elevation + typical section for a D89A straight headwall.
 
@@ -785,12 +836,14 @@ def _diag_headwall() -> bytes:
     L    = float(_LIVE_PARAMS.get("wall_width_ft", 8.0))
     H    = float(_LIVE_PARAMS.get("wall_height_ft", 5.917))
     H_in = H * 12.0
-    # D89A table lookup — H rounds UP to the nearest tabulated row
-    # (e.g. H=5'-0" uses the 5'-2" row).
+    case = str(_LIVE_PARAMS.get("loading_case", "D89A") or "D89A").upper()
+    # D89A/D89B table lookup — H rounds UP to the nearest tabulated row
+    # (e.g. H=5'-0" uses the 5'-2" row). The loading case picks the table.
     try:
-        from vistadetail.engine.rules.headwall_rules import _D89A_ROWS
-        row = _D89A_ROWS[-1]
-        for r in _D89A_ROWS:
+        from vistadetail.engine.rules.headwall_rules import _D89A_ROWS, _D89B_ROWS
+        rows = _D89B_ROWS if case == "D89B" else _D89A_ROWS
+        row = rows[-1]
+        for r in rows:
             if r["H"] >= H_in - 0.1:
                 row = r
                 break
@@ -801,6 +854,11 @@ def _diag_headwall() -> bytes:
     # Use the tabulated (rounded-up) design height.
     H_in = float(row.get("H", H_in))
     H    = H_in / 12.0
+
+    # Preferred: overlay live values on the real D89A/D89B standard-plan section.
+    png = _d89_section_png(case, row, H_in)
+    if png is not None:
+        return png
 
     T_in = row["T"];  W_in = row["W"];  C_in = row["C"]
     B_in = row["B"];  F_in = row["F"]
@@ -1157,11 +1215,73 @@ def _draw_box_cell(ax, ox, oy, T_left, T_bot, Sp, Hp, T1p, T2p, T3p):
     return ch, clr
 
 
+def _d80_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes | None:
+    """Single box culvert typical section (corner detail): overlay live T1 / T2 /
+    T3 / B (and a S / H / cover caption) onto the real D80 CNSTRUCT drawing. Uses
+    the nearest tabulated D80 row for the span/height/cover; returns None (so the
+    caller falls back to its programmatic cross-section) when the base image is
+    missing/blank or no matching D80 row exists.
+
+    Positions are normalized axes coords, calibrated to
+    static/diagrams/Singleboxculvertdrawings.png.
+    """
+    from pathlib import Path as _Path
+    base = _Path(__file__).parent.parent / "static" / "diagrams" / "Singleboxculvertdrawings.png"
+    if not base.exists():
+        return None
+    try:
+        from vistadetail.engine.rules.box_culvert_rules import _D80
+    except Exception:
+        return None
+    ck = 20 if cover_ft > 10 else 10
+    row = _D80.get((int(span_ft), int(height_ft), ck))
+    if row is None:                                   # nearest height within span+cover
+        cands = [k for k in _D80 if k[0] == int(span_ft) and k[2] == ck]
+        if cands:
+            row = _D80[min(cands, key=lambda k: abs(k[1] - height_ft))]
+    if row is None:
+        return None
+
+    img = _load_base_image(base)
+    try:
+        if int(img[..., :3].min()) >= 250:            # blank/white placeholder export
+            return None
+    except Exception:
+        pass
+
+    ih, iw = img.shape[0], img.shape[1]
+    fig, ax = plt.subplots(figsize=(8.5, 8.5 * ih / iw))
+    ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
+    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+
+    def _val(x, y, txt, *, fs, rot=0):
+        ax.text(x, y, txt, transform=ax.transAxes, ha="center", va="center",
+                rotation=rot, rotation_mode="anchor", fontsize=fs, color=_LABEL,
+                fontweight="bold", zorder=6,
+                bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.95))
+
+    _val(0.510, 0.905, f"B = {fmt_inches(row['B'])}", fs=10)  # top band
+    _val(0.850, 0.862, fmt_inches(row["T1"]), fs=10, rot=90)  # roof T1 (right-top)
+    _val(0.850, 0.270, fmt_inches(row["T3"]), fs=10, rot=90)  # invert T3 (right-bottom)
+    _val(0.420, 0.082, fmt_inches(row["T2"]), fs=10)          # wall T2 (bottom)
+    ax.text(0.02, 0.16,
+            f"SPAN S = {fmt_inches(span_ft*12)}\nH = {fmt_inches(height_ft*12)}\n"
+            f"Cover = {int(cover_ft)}'-0\"",
+            transform=ax.transAxes, ha="left", va="top", fontsize=9,
+            color=_LABEL, fontweight="bold", zorder=6)
+    return _to_png(fig)
+
+
 def _diag_box_culvert() -> bytes:
     """D80 single box culvert — proportional cross-section, S / H / cover only."""
     span_ft   = float(_LIVE_PARAMS.get("span_ft",   8.0))
     height_ft = float(_LIVE_PARAMS.get("height_ft", 6.0))
     cover_ft  = int(_LIVE_PARAMS.get("max_earth_cover_ft", 10))
+
+    # Preferred: overlay live values on the real D80 standard-plan typical section.
+    png = _d80_section_png(span_ft, height_ft, cover_ft)
+    if png is not None:
+        return png
 
     T1_in, T2_in, T3_in = 9.5, 8.5, 8.5
     try:
@@ -3542,14 +3662,23 @@ def _diag_d84_end_elevation() -> bytes:
 
 def _b3_1_section_png(case: int, H_in: float) -> bytes | None:
     """Retaining Wall Type 1 typical section: overlay live H/T/C/B/W/F values
-    onto the real Caltrans B3-1A standard-plan drawing (covering its placeholder
+    onto the real Caltrans standard-plan drawing (covering its placeholder
     letters). Shared by the standalone Caltrans Retaining Wall template and the
     A/B/C wingwall (whose stem IS Retaining Wall Type 1). Returns None if the
-    base image is missing so callers can fall back to a programmatic section."""
+    base image is missing so callers can fall back to a programmatic section.
+
+    The base drawing switches on load case: Case 1 uses the plain B3-1A section
+    (no footing dowels); Cases 2 & 3 use B3-1B, which carries the T9 support
+    pins in the footing. Both drawings share identical wall/footing geometry, so
+    the calibrated label positions below are the same for either base."""
     from pathlib import Path as _Path
     from vistadetail.engine import wingwall_tables as wt
-    _base = _Path(__file__).parent.parent / "static" / "diagrams" / \
-        "caltransstandardplans2025B3-1adiagramdrawing.png"
+    _fname = "caltransstandardplans2025B3-1adiagramdrawing.png" if int(case) == 1 \
+        else "caltransstandardplans2025B3-1bdiagramdrawing.png"
+    _dir = _Path(__file__).parent.parent / "static" / "diagrams"
+    _base = _dir / _fname
+    if not _base.exists():
+        _base = _dir / "caltransstandardplans2025B3-1adiagramdrawing.png"  # fall back to A
     if not _base.exists():
         return None
 
@@ -4026,7 +4155,7 @@ def get_diagram_live(template_name: str, params_dict: dict | None) -> bytes | No
 
     Uses the module-level _DIM_VALUES context so all _dim_h / _dim_v / _callout
     calls inside the diagram function automatically pick up the values.
-    Thread safety: acceptable for a single-user local Streamlit app.
+    Thread safety: none — api/main.py serializes callers via _DIAGRAM_LOCK.
     """
     global _DIM_VALUES, _LIVE_PARAMS
     if not params_dict:
@@ -4059,11 +4188,11 @@ def get_diagram_live(template_name: str, params_dict: dict | None) -> bytes | No
 # the desktop app pairs this with the live isometric view from iso_dispatch.
 GALLERY_2D_LABEL: dict[str, str] = {
     "Box Culvert Wingwall": "Typical Section",
-    "Box Culvert":        "Cross Section",
+    "Box Culvert":        "Typical Section",
     "Double Box Culvert": "Cross Section",
     "Junction Structure": "Plan & Section",
     "L Headwall":         "Plan & Section",
-    "Straight Headwall":  "Elevation & Section",
+    "Straight Headwall":  "Typical Section",
     "G2 Inlet":              "Plan & Section",
     "Flat Slab":             "Plan & Section",
     "Circular Cage":         "Elevation & Plan",

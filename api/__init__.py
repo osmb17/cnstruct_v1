@@ -1,1 +1,1 @@
-"""CNSTRUCT API sidecar package."""
+"""CNSTRUCT API package."""

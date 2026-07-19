@@ -1,4 +1,4 @@
-"""web/shapes.py — Bar shape thumbnail rendering for the Streamlit web UI.
+"""web/shapes.py — Bar shape thumbnail rendering for the barlist Type column.
 
 Two rendering paths:
   1. Static PNG  — shape name matches a file in static/shapes/<name>.png
@@ -228,7 +228,7 @@ def _svg_fallback(shape: str) -> str:
         y = H * 0.44
         segs.append(_ln(m, y, W - m, y))
 
-    # Render as PNG via matplotlib so Streamlit ImageColumn can display it
+    # Render as PNG via matplotlib
     fig, ax = plt.subplots(figsize=(W / 72, H / 72), dpi=144)
     fig.patch.set_facecolor("white")
     ax.set_facecolor("white")
@@ -278,7 +278,7 @@ def bar_shape_uri(shape: str) -> str:
     """Return a data URI (PNG or SVG) for the given rebar shape name.
 
     Tries static/shapes/<name>.png first; falls back to inline SVG.
-    This is the single call site used by the Streamlit Type column.
+    This is the single entry point for Type-column thumbnails.
     """
     shape = (shape or "Str").strip()
     png = _load_png_uri(shape)

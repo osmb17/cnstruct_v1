@@ -329,7 +329,7 @@ def _lookup_table_d89b(params_raw: dict) -> dict:
 #
 # Hand-encoded from the D91B standard plan. These are the SAME verified values as
 # the engine's _D91B (square, Span = Hb, Dane-confirmed against 3 gold barlists) —
-# kept here as the readable Caltrans reference that feeds the Streamlit auto-fill.
+# kept here as the readable Caltrans reference that feeds the form auto-fill.
 # Parity with the engine table is enforced by test_engine.py
 # (TestD91BParity::test_web_table_matches_engine), so the two can never silently
 # drift the way an earlier non-square copy here once did.

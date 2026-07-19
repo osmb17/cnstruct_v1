@@ -11,9 +11,9 @@ from typing import Any
 
 from vistadetail.engine.schema import BarRow, InputField
 
-# web/shapes.py is Streamlit-free. We use its programmatic inline-SVG renderer
-# (_svg_fallback) for most shapes so the desktop Type column shows crisp vector
-# line-art (the diagrams / "S" standee look) instead of the old PNG thumbnails.
+# We use web/shapes.py's programmatic inline-SVG renderer (_svg_fallback) for
+# most shapes so the barlist Type column shows crisp vector line-art (the
+# diagrams / "S" standee look) instead of the old PNG thumbnails.
 from web.shapes import _svg_fallback, bend_num
 
 # Coil/hoop variants without a dedicated drawing reuse the closest one.

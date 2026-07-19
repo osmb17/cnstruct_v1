@@ -12,7 +12,7 @@ The calculation engine implements the governing formulas from the Caltrans stand
 
 ## Supported Structure Types
 
-24 templates. Those tied to a Caltrans standard plan:
+23 templates. Those tied to a Caltrans standard plan:
 
 | Structure | Standard Plan (2025) |
 |---|---|
@@ -42,7 +42,7 @@ api/                 FastAPI backend: generate, diagram, export, history,
 desktop/             React + Vite web frontend (see desktop/README.md)
 web/                 Diagram rendering, exports, Caltrans tables, form defaults
 vistadetail/engine/  Calculation engine: templates/ (inputs) + rules/ (formulas)
-vistadetail/tests/   test_engine.py: 494 unit tests
+vistadetail/tests/   527 unit tests (engine, review store, export payloads)
 website/             Next.js marketing site, cnstruct.io (see website/README.md)
 static/              Bar-shape thumbnails and reference diagrams
 docs/                Expert review trackers and code audit

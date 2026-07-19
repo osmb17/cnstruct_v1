@@ -1,10 +1,10 @@
 """
-CNSTRUCT API sidecar.
+CNSTRUCT API.
 
 A thin FastAPI layer over the existing rebar engine.  It imports the engine
 (it does NOT modify it), so the engine test suite stays authoritative.  This is
-the shared backend for the future desktop app (runs as a local sidecar) and
-any web frontend (runs on the server).
+the backend for app.cnstruct.io (deployed on Fly.io); the same process runs
+auth-free on localhost for development.
 
 Run locally:
     uvicorn api.main:app --reload --port 8000
@@ -24,7 +24,7 @@ from collections import deque
 from typing import Any, Optional
 
 # Use a non-interactive matplotlib backend before web.diagram_gen imports pyplot,
-# so diagram rendering works in this headless sidecar process.
+# so diagram rendering works in this headless server process.
 import matplotlib
 matplotlib.use("Agg")
 
@@ -54,8 +54,8 @@ from api.serializers import (
 )
 from api.auth import IS_SERVER, effective_plan, gate, is_admin, require_admin, require_user
 
-# Error tracking (opt-in): active only when SENTRY_DSN is set, so the desktop
-# sidecar / local dev stay untouched. Init at import time, before serving.
+# Error tracking (opt-in): active only when SENTRY_DSN is set, so local dev
+# stays untouched. Init at import time, before serving.
 _SENTRY_DSN = os.environ.get("SENTRY_DSN", "").strip()
 if _SENTRY_DSN:
     try:
@@ -65,11 +65,11 @@ if _SENTRY_DSN:
         logging.getLogger("cnstruct").warning("Sentry init failed: %s", _exc)
 
 # get_diagram_live() mutates module-level globals in web/diagram_gen, so it is
-# not thread-safe. Serialize diagram rendering with a lock (cheap — this is a
-# single-user local sidecar).
+# not thread-safe. Serialize diagram rendering with a lock (cheap relative to
+# the matplotlib render itself).
 _DIAGRAM_LOCK = threading.Lock()
 
-# Preferred display order (mirrors app.py). Unknown/extra templates are
+# Preferred template display order. Unknown/extra templates are
 # appended in registry order so nothing silently disappears.
 _PREFERRED_ORDER = [
     "G2 Inlet", "G2 Inlet Top", "G2 Expanded Inlet", "G2 Expanded Inlet Top",
@@ -95,21 +95,19 @@ app = FastAPI(
     dependencies=[Depends(gate)],
     # On the hosted server, don't publish interactive docs / the OpenAPI schema —
     # they enumerate the admin + billing routes to anonymous callers. Kept on
-    # locally so the desktop sidecar / dev still has Swagger.
+    # locally so dev still has Swagger.
     **({"docs_url": None, "redoc_url": None, "openapi_url": None} if IS_SERVER else {}),
 )
 
-# CORS policy for the local sidecar.
+# CORS policy.
 #
-# The sidecar binds to 127.0.0.1 only, but loopback is still reachable from any
-# web page open in the user's browser. A wildcard origin would let any site the
-# user visits drive this API (read job history, spend Anthropic credits, etc.).
-# So we only allow the Tauri app webview (tauri://localhost, http://tauri.localhost)
-# and localhost/127.0.0.1 dev origins. A public site like https://evil.example
-# does not match and is blocked.
-#
-# Override with CNSTRUCT_CORS_ORIGINS (comma-separated exact origins) for a
-# server/web deploy, e.g. CNSTRUCT_CORS_ORIGINS="https://app.yourdomain.com".
+# Server deploys set CNSTRUCT_CORS_ORIGINS (comma-separated exact origins,
+# e.g. "https://app.cnstruct.io") and get exactly that list. Without it (local
+# dev) only localhost/127.0.0.1 origins are allowed: the API binds to loopback,
+# but loopback is still reachable from any web page open in the user's browser,
+# and a wildcard origin would let any site the user visits drive this API
+# (read job history, spend Anthropic credits, etc.). A public site like
+# https://evil.example does not match and is blocked.
 import os as _os
 
 _explicit_origins = [
@@ -125,14 +123,14 @@ if _explicit_origins:
 else:
     app.add_middleware(
         CORSMiddleware,
-        allow_origin_regex=r"^(tauri://localhost|https?://(localhost|127\.0\.0\.1|tauri\.localhost)(:\d+)?)$",
+        allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
         allow_methods=["*"],
         allow_headers=["*"],
     )
 
 
 # Baseline security headers on the hosted server. setdefault() so CORS headers
-# added by the middleware above are never clobbered. Local sidecar is left alone.
+# added by the middleware above are never clobbered. Local dev is left alone.
 if IS_SERVER:
     @app.middleware("http")
     async def _security_headers(request: Request, call_next):
@@ -368,8 +366,8 @@ def get_template(name: str) -> dict[str, Any]:
     if template is None:
         raise HTTPException(status_code=404, detail=f"Unknown template: {name!r}")
 
-    # Mark "advanced" (secondary) fields the same way Streamlit does, so the
-    # desktop UI can tuck them into an Advanced expander.
+    # Mark "advanced" (secondary) fields — everything not in PRIMARY_INPUTS —
+    # so the UI can tuck them into an Advanced expander.
     try:
         from web import defaults as _defaults
         secondary = {f.name for f in _defaults.get_secondary_inputs(template)}
@@ -532,7 +530,7 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
 def export_csv(req: GenerateRequest) -> Response:
     """Generate the barlist and return it as a CSV download.
 
-    Same column format as the Streamlit app (engine's barlist_to_rows).
+    Column format comes from the engine's barlist_to_rows.
     """
     template = _resolve_template(req.template)
     bars, _params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
@@ -551,8 +549,8 @@ def export_csv(req: GenerateRequest) -> Response:
 def export_pdf(req: GenerateRequest, user: Optional[str] = Depends(require_user)) -> Response:
     """Generate the barlist and return a Vista Steel-style PDF download.
 
-    Reuses web/pdf_gen.make_pdf — the same renderer the Streamlit app uses.
-    The title block is branded from the caller's saved business profile.
+    Reuses web/pdf_gen.make_pdf. The title block is branded from the caller's
+    saved business profile.
     """
     template = _resolve_template(req.template)
     bars, params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
