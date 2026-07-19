@@ -10,7 +10,6 @@ website + Clerk/Stripe purchase flow, web app launch) removed; see git history.
 - [ ] Send Dane the Retaining Wall Type 1 question list (docs/retaining_wall_dane_review.md, 14 questions)
 - [ ] Apply Dane's answers to caltrans_ret_wall_rules.py / wingwall_rules.py as they come in
 - [ ] L Headwall open items pending Dane (docs/l_headwall_dane_review.md: EF-HORIZ counts, FTG LONGL shape, Note 4 scaling, diag shape, 6B56 saddle)
-- [ ] Remove the dead IS_TAURI flag from desktop/src/lib/runtime.ts
 
 ## Product
 

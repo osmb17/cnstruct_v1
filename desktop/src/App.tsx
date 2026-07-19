@@ -24,7 +24,7 @@ import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
 import type { AppMode } from './components/ModeSwitch'
 import CnstructPro from './components/CnstructPro'
-import { IS_LAYOUT_PREVIEW, IS_TAURI } from './lib/runtime'
+import { IS_LAYOUT_PREVIEW } from './lib/runtime'
 import { fmtInches } from './lib/fmt'
 import ProfilePanel from './components/ProfilePanel'
 import { EMPTY_PROFILE, fetchProfile, type Profile } from './api'
@@ -481,11 +481,10 @@ export default function App() {
           {mode === 'classic' ? 'PRO' : 'Classic'}
         </button>
         <span className="badge">Vista Steel</span>
-        {/* Business Profile lives in the avatar menu on the web. UserButton needs
-            ClerkProvider; the desktop build and the dev layout preview render
-            <App/> without one, so they get a small button (no avatar to hang it
-            off). */}
-        {!IS_TAURI && !IS_LAYOUT_PREVIEW ? (
+        {/* Business Profile lives in the avatar menu. UserButton needs
+            ClerkProvider; the dev layout preview renders <App/> without one,
+            so it gets a small button (no avatar to hang it off). */}
+        {!IS_LAYOUT_PREVIEW ? (
           <UserButton afterSignOutUrl="/">
             <UserButton.MenuItems>
               <UserButton.Action
