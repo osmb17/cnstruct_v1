@@ -30,6 +30,23 @@ async function proError(res: Response): Promise<ProApiError> {
   return new ProApiError(res.status, await proErrorText(res))
 }
 
+// A Pro request that never reached the backend (service down, or — common in
+// the hosted app — Safari refusing to let an https page call an http://127.0.0.1
+// backend) rejects with a raw TypeError, not a ProApiError. Callers use this to
+// tell "backend unreachable" apart from "backend answered with an error", so the
+// UI can explain the former instead of surfacing a bare "Load failed".
+export function isProUnreachable(e: unknown): boolean {
+  return !(e instanceof ProApiError)
+}
+
+// True when PRO_BASE is an http:// backend being called from an https page —
+// the mixed-content case the browser blocks even when the backend is running.
+export function proMixedContentBlocked(): boolean {
+  return typeof window !== 'undefined'
+    && window.location.protocol === 'https:'
+    && PRO_BASE.startsWith('http://')
+}
+
 export type ProJobStatus = 'queued' | 'processing' | 'completed' | 'failed' | string
 
 export interface ProJob {

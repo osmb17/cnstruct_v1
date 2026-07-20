@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  listFeedback, triageFeedback, rebuildFeedbackCorpus,
+  listFeedback, triageFeedback, rebuildFeedbackCorpus, isProUnreachable,
 } from '../proApi'
 import type { FeedbackCorrection, JobFeedback, TriageStatus } from '../proApi'
+import ProUnavailable from './ProUnavailable'
 
 // Weekly customer-feedback review — the bank the team triages at the end of
 // the week. Every customer edit shows up here (not just gold-flagged ones),
@@ -43,6 +44,10 @@ export default function FeedbackReview({ onClose }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The Pro backend was fetched but never answered (down, or blocked by the
+  // https→http-localhost rule). Kept separate from `error` so the panel can
+  // explain it rather than show a bare "Load failed" over empty (0) counts.
+  const [unreachable, setUnreachable] = useState(false)
   const [rebuildMsg, setRebuildMsg] = useState<string | null>(null)
 
   async function refresh() {
@@ -51,7 +56,9 @@ export default function FeedbackReview({ onClose }: Props) {
       const { corrections: c, jobFeedback: jf } = await listFeedback()
       setCorrections(c)
       setJobFeedback(jf)
+      setUnreachable(false)
     } catch (e) {
+      setUnreachable(isProUnreachable(e))
       setError((e as Error).message)
       setCorrections([])
     }
@@ -61,10 +68,10 @@ export default function FeedbackReview({ onClose }: Props) {
     let cancelled = false
     listFeedback()
       .then(({ corrections: c, jobFeedback: jf }) => {
-        if (!cancelled) { setCorrections(c); setJobFeedback(jf) }
+        if (!cancelled) { setCorrections(c); setJobFeedback(jf); setUnreachable(false) }
       })
       .catch((e) => {
-        if (!cancelled) { setError((e as Error).message); setCorrections([]) }
+        if (!cancelled) { setUnreachable(isProUnreachable(e)); setError((e as Error).message); setCorrections([]) }
       })
     return () => { cancelled = true }
   }, [])
@@ -176,8 +183,13 @@ export default function FeedbackReview({ onClose }: Props) {
           then rebuild the memory. Only gold-triaged edits teach.
         </p>
 
-        {error && <div className="alert error">{error}</div>}
         {rebuildMsg && <div className="alert gc-ok">{rebuildMsg}</div>}
+
+        {unreachable ? (
+          <ProUnavailable title="Weekly Feedback Review" />
+        ) : (
+        <>
+        {error && <div className="alert error">{error}</div>}
 
         <div className="gc-toolbar">
           <div className="gc-filters">
@@ -280,6 +292,8 @@ export default function FeedbackReview({ onClose }: Props) {
             {busy ? 'Working…' : 'Rebuild retrieval corpus'}
           </button>
         </div>
+        </>
+        )}
       </div>
     </div>
   )

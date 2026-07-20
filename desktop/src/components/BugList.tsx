@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listBugs, setBugStatus } from '../proApi'
+import { listBugs, setBugStatus, isProUnreachable } from '../proApi'
 import type { BugItem, BugStatus } from '../proApi'
+import ProUnavailable from './ProUnavailable'
 
 // Bug list — edits triaged 'bug' in the weekly review, i.e. engine/product
 // issues to fix. The customer's note is the problem description. The team
@@ -35,12 +36,17 @@ export default function BugList({ onClose }: Props) {
   const [resolution, setResolution] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Pro backend fetched but never answered (down, or https→http-localhost
+  // blocked). Explained rather than shown as a bare "Load failed" over (0) counts.
+  const [unreachable, setUnreachable] = useState(false)
 
   async function refresh() {
     setError(null)
     try {
       setBugs((await listBugs()).bugs)
+      setUnreachable(false)
     } catch (e) {
+      setUnreachable(isProUnreachable(e))
       setError((e as Error).message)
       setBugs([])
     }
@@ -49,8 +55,8 @@ export default function BugList({ onClose }: Props) {
   useEffect(() => {
     let cancelled = false
     listBugs()
-      .then(({ bugs: b }) => { if (!cancelled) setBugs(b) })
-      .catch((e) => { if (!cancelled) { setError((e as Error).message); setBugs([]) } })
+      .then(({ bugs: b }) => { if (!cancelled) { setBugs(b); setUnreachable(false) } })
+      .catch((e) => { if (!cancelled) { setUnreachable(isProUnreachable(e)); setError((e as Error).message); setBugs([]) } })
     return () => { cancelled = true }
   }, [])
 
@@ -138,6 +144,10 @@ export default function BugList({ onClose }: Props) {
           note describes what the extractor got wrong. Resolve each as it's fixed.
         </p>
 
+        {unreachable ? (
+          <ProUnavailable title="Bug list" />
+        ) : (
+        <>
         {error && <div className="alert error">{error}</div>}
 
         <div className="gc-toolbar">
@@ -221,6 +231,8 @@ export default function BugList({ onClose }: Props) {
             Bugs come from the weekly review — triage an edit “Bug” to add it here.
           </span>
         </div>
+        </>
+        )}
       </div>
     </div>
   )
