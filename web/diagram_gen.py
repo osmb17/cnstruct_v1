@@ -784,7 +784,7 @@ def _cad_dim_h(ax, x1, x2, y, label, *, ext=None, fs=9.5):
             fontsize=fs, color=_OUTLINE, zorder=7)
 
 
-def _cad_dim_v(ax, y1, y2, x, label, *, ext=None, fs=9.5, side="left", voff=0.0):
+def _cad_dim_v(ax, y1, y2, x, label, *, ext=None, fs=9.5, side="left", voff=0.0, rot=90):
     if ext is not None:
         for yp in (y1, y2):
             ax.plot([ext, x], [yp, yp], color=_OUTLINE, lw=0.5, zorder=5)
@@ -793,7 +793,7 @@ def _cad_dim_v(ax, y1, y2, x, label, *, ext=None, fs=9.5, side="left", voff=0.0)
                                 mutation_scale=9, shrinkA=0, shrinkB=0))
     lx = (x - 0.12) if side == "left" else (x + 0.12)
     ha = "right" if side == "left" else "left"
-    ax.text(lx, (y1 + y2) / 2 + voff, label, ha=ha, va="center", rotation=90,
+    ax.text(lx, (y1 + y2) / 2 + voff, label, ha=ha, va="center", rotation=rot,
             fontsize=fs, color=_OUTLINE, zorder=7)
 
 
@@ -808,16 +808,13 @@ def _hw_front_elevation_png(L: float, H: float, F: float, pipe_qty: int,
     except (ValueError, TypeError):
         D_in = 0
     D = D_in / 12.0
-    H1 = F + H
-    c = min(0.45, L * 0.045, H * 0.09)                # visible chamfer cut
+    H1 = F + H                                        # top of wall, above footing bottom
     wall_fc, foot_fc = _CONCRETE, _FOOTING            # match the other diagrams' shading
 
     fig, ax = _fig(w=8.8, h=8.8 * (H1 + 2.6) / (L + 4.0))
 
     _rect(ax, 0, 0, L, F, fc=foot_fc, ec=_OUTLINE, lw=1.5, zorder=2)
-    wall = [(0, F), (L, F), (L, H1 - c), (L - c, H1), (c, H1), (0, H1 - c)]
-    ax.add_patch(mpatches.Polygon(wall, closed=True, fc=wall_fc, ec=_OUTLINE,
-                                  lw=1.8, zorder=3))
+    _rect(ax, 0, F, L, H, fc=wall_fc, ec=_OUTLINE, lw=1.8, zorder=3)
 
     if pipe_qty > 0 and D > 0:
         cy = (H1 - 2.0) - D / 2.0                      # crown a standard 2'-0" below top
@@ -852,7 +849,7 @@ def _hw_front_elevation_png(L: float, H: float, F: float, pipe_qty: int,
         crown = cy + D / 2.0
         xr = L + 0.55
         ax.plot([xs[-1], xr], [crown, crown], color=_OUTLINE, lw=0.5, zorder=5)
-        ax.plot([L - c, xr], [H1, H1], color=_OUTLINE, lw=0.5, zorder=5)
+        ax.plot([L * 0.90, xr], [H1, H1], color=_OUTLINE, lw=0.5, zorder=5)
         ax.annotate("", xy=(xr, H1), xytext=(xr, crown), zorder=6,
                     arrowprops=dict(arrowstyle="<->", color=_OUTLINE, lw=0.8,
                                     mutation_scale=9, shrinkA=0, shrinkB=0))
@@ -862,13 +859,12 @@ def _hw_front_elevation_png(L: float, H: float, F: float, pipe_qty: int,
         ax.text(L / 2.0, F + H / 2.0, "NO PIPE", ha="center", va="center",
                 fontsize=10, color="#999", style="italic", zorder=6)
 
-    ax.annotate("CHAMFER", xy=(c * 0.6, H1 - c * 0.4), xytext=(0.25, H1 + 0.6),
-                fontsize=8.5, color=_OUTLINE, ha="left", va="bottom", zorder=8,
-                arrowprops=dict(arrowstyle="->", color=_OUTLINE, lw=0.7))
-
     _cad_dim_h(ax, 0, L, H1 + 1.05, f"L = {fmt_inches(L*12)}", ext=H1)
-    _cad_dim_v(ax, 0, H1, -1.15, r"$H_1$ = " + fmt_inches(H1 * 12), ext=0, side="left")
-    _cad_dim_v(ax, 0, F, -0.5, f"F = {fmt_inches(F*12)}", ext=0, side="left", voff=0.5)
+    # Per the D89 sheets: the elevation draws H1 over the stem (top of footing ->
+    # top of wall) but annotates it with the OVERALL height H+F, matching the
+    # section's H1. Deliberate — Waldo 2026-07-20. Do not "correct" to H.
+    _cad_dim_v(ax, F, H1, -1.85, r"$H_1$ = " + fmt_inches(H1 * 12), ext=0, side="left")
+    _cad_dim_v(ax, 0, F, -0.5, f"F = {fmt_inches(F*12)}", ext=0, side="left", rot=0)
 
     pipe_txt = "NO PIPE" if pipe_qty == 0 else \
         f"{pipe_qty} PIPE{'S' if pipe_qty > 1 else ''} @ {pipe_dia_in} OD"
@@ -878,7 +874,7 @@ def _hw_front_elevation_png(L: float, H: float, F: float, pipe_qty: int,
     ax.text(0.5, 1.0, f"{pipe_txt}   ({case})", transform=ax.transAxes,
             ha="center", va="top", fontsize=8.5, color="#555", zorder=9)
 
-    ax.set_xlim(-2.0, L + 1.7)
+    ax.set_xlim(-2.7, L + 1.7)          # room for the horizontal F label
     ax.set_ylim(-1.4, H1 + 2.5)
     return _to_png(fig)
 
@@ -1417,10 +1413,11 @@ def _d80_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes |
                 fontweight="bold", zorder=6,
                 bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.95))
 
-    _val(0.510, 0.905, f"B = {fmt_inches(row['B'])}", fs=10)  # top band
-    _val(0.850, 0.862, fmt_inches(row["T1"]), fs=10, rot=90)  # roof T1 (right-top)
-    _val(0.850, 0.270, fmt_inches(row["T3"]), fs=10, rot=90)  # invert T3 (right-bottom)
-    _val(0.420, 0.082, fmt_inches(row["T2"]), fs=10)          # wall T2 (bottom)
+    # B sits above its dimension line; the T's carry their letter with the value.
+    _val(0.510, 0.930, f"B = {fmt_inches(row['B'])}", fs=10)         # top band
+    _val(0.850, 0.862, f"T1 = {fmt_inches(row['T1'])}", fs=9, rot=90)  # roof (right-top)
+    _val(0.850, 0.270, f"T3 = {fmt_inches(row['T3'])}", fs=9, rot=90)  # invert (right-bottom)
+    _val(0.420, 0.082, f"T2 = {fmt_inches(row['T2'])}", fs=9)          # wall (bottom)
     ax.text(0.02, 0.16,
             f"SPAN S = {fmt_inches(span_ft*12)}\nH = {fmt_inches(height_ft*12)}\n"
             f"Cover = {int(cover_ft)}'-0\"",
@@ -1485,11 +1482,148 @@ def _diag_box_culvert() -> bytes:
     return _to_png(fig)
 
 
+def _crop_to_ink(img, margin: float = 0.02):
+    """Crop a base drawing to its ink bounding box (+margin) so a drawing that
+    sits in a large blank sheet fills the rendered frame."""
+    try:
+        import numpy as _np
+        dark = (img[..., :3].min(axis=2) < 200)
+        rows = _np.where(dark.any(axis=1))[0]
+        cols = _np.where(dark.any(axis=0))[0]
+        if not len(rows) or not len(cols):
+            return img
+        r0, r1, c0, c1 = rows[0], rows[-1], cols[0], cols[-1]
+        mr = int(margin * (r1 - r0)); mc = int(margin * (c1 - c0))
+        return img[max(0, r0 - mr):min(img.shape[0], r1 + mr),
+                   max(0, c0 - mc):min(img.shape[1], c1 + mc)]
+    except Exception:
+        return img
+
+
+def _d81_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes | None:
+    """Double box culvert typical section (half-section at the ℄ RCB): overlay
+    live B / Bm / SPAN S / T1 / H / T3 onto the real D81 CNSTRUCT drawing, with
+    T2 + cover in the corner. Returns None (caller falls back to the programmatic
+    cross-section) when the base image is missing/blank or no D81 row matches.
+
+    Positions are image-normalized coords calibrated to
+    static/diagrams/Doubleboxculvertdrawing.png after cropping to the ink bounds.
+    """
+    from pathlib import Path as _Path
+    base = _Path(__file__).parent.parent / "static" / "diagrams" / "Doubleboxculvertdrawing.png"
+    if not base.exists():
+        return None
+    try:
+        from vistadetail.engine.rules.double_box_culvert_rules import _D81_TABLE
+    except Exception:
+        return None
+    ck = 20 if cover_ft > 10 else 10
+    row = _D81_TABLE.get((int(span_ft), int(height_ft), ck))
+    if row is None:                                   # nearest height within span+cover
+        cands = [k for k in _D81_TABLE if k[0] == int(span_ft) and k[2] == ck]
+        if cands:
+            row = _D81_TABLE[min(cands, key=lambda k: abs(k[1] - height_ft))]
+    if row is None:
+        return None
+
+    img = _load_base_image(base)
+    try:
+        if int(img[..., :3].min()) >= 250:            # blank/white placeholder export
+            return None
+    except Exception:
+        pass
+    img = _crop_to_ink(img)
+
+    # Shade the concrete gray to match the other diagrams. The invert slopes
+    # (48:1), so instead of fixed rectangles we fill the light pixels lying
+    # BETWEEN the member's own outlines — scanning columns for the horizontal
+    # slabs (follows the slope) and a plain band for the walls. Black linework
+    # and rebar are left untouched.
+    try:
+        import numpy as _np
+        img = _np.array(img, dtype=_np.uint8, copy=True)
+        _ih, _iw = img.shape[0], img.shape[1]
+        _C = (212, 212, 212)                                   # == _CONCRETE
+
+        def _band(x0, x1, y0, y1):
+            return img[int((1 - y1) * _ih):int((1 - y0) * _ih),
+                       int(x0 * _iw):int(x1 * _iw)]
+
+        def _fill_between_cols(x0, x1, y0, y1):
+            sub = _band(x0, x1, y0, y1)
+            dk = sub[..., :3].min(axis=2) < 150
+            for j in range(sub.shape[1]):
+                idx = _np.where(dk[:, j])[0]
+                if len(idx) < 2:
+                    continue
+                seg = sub[idx[0]:idx[-1] + 1, j]
+                seg[seg.min(axis=1) > 205] = _C
+
+        def _fill_rect(x0, x1, y0, y1):
+            sub = _band(x0, x1, y0, y1)
+            sub[sub[..., :3].min(axis=2) > 205] = _C
+
+        _fill_between_cols(0.140, 0.888, 0.775, 0.840)         # top slab
+        _fill_between_cols(0.140, 0.888, 0.148, 0.242)         # invert slab (sloped)
+        # Walls run a touch past the slab faces so the corners close cleanly.
+        _fill_rect(0.140, 0.201, 0.215, 0.793)                 # outer wall
+        _fill_rect(0.871, 0.890, 0.215, 0.793)                 # center wall (cut at ℄)
+    except Exception:
+        pass
+
+    ih, iw = img.shape[0], img.shape[1]
+    fig, ax = plt.subplots(figsize=(9.2, 9.2 * ih / iw))
+    ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
+    # Axes runs wider than the image to leave a right margin for T1/T3.
+    ax.set_xlim(-0.02, 1.15); ax.set_ylim(-0.03, 1.03); ax.axis("off")
+    ax.set_title("TYPICAL SECTION  —  DOUBLE BOX CULVERT (D81)",
+                 fontsize=12, fontweight="bold", color=_LABEL, pad=6)
+
+    # Data coords: the base image sits at extent [0,1], so the calibrated
+    # image-normalized positions map straight through.
+    def _val(x, y, txt, *, fs=9, rot=0, ha="center"):
+        ax.text(x, y, txt, ha=ha, va="center", rotation=rot, rotation_mode="anchor",
+                fontsize=fs, color=_LABEL, fontweight="bold", zorder=6,
+                bbox=dict(boxstyle="round,pad=0.22", fc="white", ec="none", alpha=0.95))
+
+    B  = fmt_inches(row["B_in"]); Bm = fmt_inches(row["Bm_in"])
+    T1 = fmt_inches(row["T1"]);   T2 = fmt_inches(row["T2"]); T3 = fmt_inches(row["T3"])
+
+    # B/Bm sit just clear of their dimension lines (up on top, down on the
+    # bottom) so the line reads through; H and SPAN S stay on their lines.
+    _val(0.262, 0.902, f"B = {B}")                    # top-slab band, outer wall
+    _val(0.810, 0.902, f"Bm = {Bm}")                  # top-slab band, center wall
+    _val(0.267, 0.100, f"B = {B}")                    # invert band, outer wall
+    _val(0.810, 0.086, f"Bm = {Bm}")                  # invert band, center wall
+    _val(0.534, 0.028, f"SPAN  S = {fmt_inches(span_ft*12)}", fs=10)
+    _val(0.170, -0.008, f"T2 = {T2}", fs=9)           # outer wall, left segment of the
+                                                      # bottom row (|T2|<- SPAN S ->|)
+    _val(1.005, 0.801, f"T1 = {T1}", ha="left")       # roof (right of its dim line)
+    _val(1.005, 0.188, f"T3 = {T3}", ha="left")       # invert (right of its dim line)
+    _val(0.968, 0.500, f"H = {fmt_inches(height_ft*12)}", fs=10, rot=90)
+
+    # Fixed detailing dimensions off the D81 sheet — plan constants, NOT table
+    # values: the two 1'-0" bar extensions (top left), the 6" fillet (bottom
+    # left), and the 3" half center-wall at the ℄ (bottom right).
+    _val(0.030, 0.793, "1'-0\"", fs=8.5, rot=90)
+    _val(0.030, 0.723, "1'-0\"", fs=8.5, rot=90)
+    _val(0.073, 0.251, "6\"",    fs=8.5, rot=90)
+    _val(0.918, 0.050, "3\"",    fs=8.5)
+    ax.text(0.0, 1.0, f"Cover = {int(cover_ft)}'-0\"", transform=ax.transAxes,
+            ha="left", va="top", fontsize=9, color=_LABEL, fontweight="bold", zorder=6)
+    return _to_png(fig)
+
+
 def _diag_double_box_culvert() -> bytes:
     """D81 double box culvert — proportional cross-section, S / H / cover only."""
     span_ft   = float(_LIVE_PARAMS.get("span_ft",   8.0))
     height_ft = float(_LIVE_PARAMS.get("height_ft", 6.0))
     cover_ft  = int(_LIVE_PARAMS.get("max_earth_cover_ft", 10))
+
+    # Preferred: overlay live values on the real D81 standard-plan typical section.
+    png = _d81_section_png(span_ft, height_ft, cover_ft)
+    if png is not None:
+        return png
 
     T1_in, T2_in, T3_in = 9.5, 8.5, 10.5
     try:
@@ -3858,15 +3992,17 @@ def _b3_1_section_png(case: int, H_in: float) -> bytes | None:
     ih, iw = img.shape[0], img.shape[1]
     fig, ax = plt.subplots(figsize=(8.5, 8.5 * ih / iw))
     ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
-    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+    # Axes runs a little wider than the image to leave room for F on the right.
+    ax.set_xlim(0, 1.13); ax.set_ylim(0, 1); ax.axis("off")
 
-    def _cover(x, y, key, fs, rot=0):
+    def _cover(x, y, key, fs, rot=0, ha="center"):
         # The live value is what matters, so paint it on the drawing's own
         # dimension slot with an opaque white background that hides the base
         # placeholder text underneath (overlap is fine — Waldo 2026-07-08).
-        ax.text(x, y, f"{key} = {vals[key]}", transform=ax.transAxes,
-                ha="center", va="center", fontsize=fs, color=_LABEL,
-                fontweight="bold", zorder=5, rotation=rot,
+        # Data coords (the base image is at extent [0,1]) so the axes can run
+        # wider than the image without shifting any calibrated position.
+        ax.text(x, y, f"{key} = {vals[key]}", ha=ha, va="center", fontsize=fs,
+                color=_LABEL, fontweight="bold", zorder=5, rotation=rot,
                 bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="none"))
 
     # Positions calibrated to the 2025 B3-1A drawing (static/diagrams/
@@ -3877,7 +4013,9 @@ def _b3_1_section_png(case: int, H_in: float) -> bytes | None:
     _cover(0.300, 0.095, "C", 10)     # toe, lower dimension row
     _cover(0.560, 0.095, "B", 10)     # heel, lower dimension row
     _cover(0.545, 0.040, "W", 12)     # total footing width, bottom row
-    _cover(0.930, 0.190, "F", 11)     # footing thickness, far right
+    # F sits to the RIGHT of its dimension line (line at x≈0.937), centred on it
+    # (the dim runs y 0.189-0.257).
+    _cover(0.950, 0.223, "F", 11, ha="left")
     return _to_png(fig)
 
 
@@ -4346,7 +4484,7 @@ def get_diagram_live(template_name: str, params_dict: dict | None) -> bytes | No
 GALLERY_2D_LABEL: dict[str, str] = {
     "Box Culvert Wingwall": "Typical Section",
     "Box Culvert":        "Typical Section",
-    "Double Box Culvert": "Cross Section",
+    "Double Box Culvert": "Typical Section",
     "Junction Structure": "Plan & Section",
     "L Headwall":         "Plan & Section",
     "Straight Headwall":  "Elevation & Section",
