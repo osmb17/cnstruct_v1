@@ -198,6 +198,15 @@ def save_review(review: dict, review_id: int | None = None) -> int:
     )
     with _connect() as conn:
         if review_id is not None:
+            # Re-save replaces rows wholesale; carry triage over from the old
+            # rows so 'Update review' can't wipe the week's curation work.
+            old = conn.execute(
+                "SELECT rows_json FROM reviews WHERE id = ?", (int(review_id),)
+            ).fetchone()
+            if old is not None:
+                from api.feedback import carry_curation
+                rows = carry_curation(json.loads(old[0] or "[]"), rows)
+                vals = vals[:8] + (json.dumps(rows),) + vals[9:]
             cur = conn.execute(
                 """UPDATE reviews SET updated_at = ?, source = ?, template = ?, project = ?,
                        job_number = ?, detailer = ?, pro_job_id = ?, inputs_json = ?,
@@ -253,3 +262,35 @@ def load_review(review_id: int) -> dict[str, Any] | None:
 def delete_review(review_id: int) -> None:
     with _connect() as conn:
         conn.execute("DELETE FROM reviews WHERE id = ?", (review_id,))
+
+
+# ── Feedback flywheel (api/feedback.py) ──────────────────────────────────────
+# Full reviews (with rows) for flattening into corrections, and a rows-only
+# writer for triage updates. Triage must NOT bump updated_at — curating the
+# backlog shouldn't reorder the correction log.
+
+def list_reviews_full(limit: int = 200) -> list[dict[str, Any]]:
+    with _connect() as conn:
+        rows = conn.execute(
+            """SELECT id, updated_at, source, template, project, job_number,
+                      detailer, overall_note, rows_json
+               FROM reviews ORDER BY updated_at DESC, id DESC LIMIT ?""",
+            (limit,),
+        ).fetchall()
+    return [
+        {
+            "id": r[0], "created_at": r[1], "source": r[2], "template": r[3],
+            "job_info": {"Project": r[4], "Job #": r[5], "Detailer": r[6]},
+            "overall_note": r[7], "rows": json.loads(r[8] or "[]"),
+        }
+        for r in rows
+    ]
+
+
+def update_review_rows(review_id: int, rows: list[dict[str, Any]]) -> bool:
+    with _connect() as conn:
+        cur = conn.execute(
+            "UPDATE reviews SET rows_json = ? WHERE id = ?",
+            (json.dumps(rows), int(review_id)),
+        )
+        return bool(cur.rowcount)

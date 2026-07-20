@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listBugs, setBugStatus, isProUnreachable } from '../proApi'
+import { listBugs, setBugStatus } from '../proApi'
 import type { BugItem, BugStatus } from '../proApi'
+import { listClassicBugs, setClassicBugStatus } from '../api'
 import ProUnavailable from './ProUnavailable'
+
+// Bugs come from BOTH backends: classic Review & correct edits triaged 'Bug'
+// (main API, always available) and CnstructPRO extraction edits (only when
+// that backend is running). Resolve/reopen routes to the item's origin.
+type Origin = 'classic' | 'pro'
+type MergedBug = BugItem & { origin: Origin }
 
 // Bug list — edits triaged 'bug' in the weekly review, i.e. engine/product
 // issues to fix. The customer's note is the problem description. The team
@@ -16,8 +23,8 @@ const FIELD_LABELS: Record<string, string> = {
 
 type Filter = BugStatus | 'all'
 
-function keyOf(b: BugItem): string {
-  return `${b.job_id}:${b.row_idx}:${b.field}`
+function keyOf(b: MergedBug): string {
+  return `${b.origin}:${b.job_id}:${b.row_idx}:${b.field}`
 }
 
 function cellOr(v: string | null, fallback = '(blank)'): string {
@@ -30,35 +37,33 @@ interface Props {
 }
 
 export default function BugList({ onClose }: Props) {
-  const [bugs, setBugs] = useState<BugItem[] | null>(null)
+  const [bugs, setBugs] = useState<MergedBug[] | null>(null)
   const [filter, setFilter] = useState<Filter>('open')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [resolution, setResolution] = useState('')
   const [busy, setBusy] = useState(false)
+  // Classic (main API) failures are real errors; the PRO backend being down is
+  // normal (optional local service) and only hides extraction bugs.
   const [error, setError] = useState<string | null>(null)
-  // Pro backend fetched but never answered (down, or https→http-localhost
-  // blocked). Explained rather than shown as a bare "Load failed" over (0) counts.
-  const [unreachable, setUnreachable] = useState(false)
+  const [proOffline, setProOffline] = useState(false)
 
   async function refresh() {
-    setError(null)
-    try {
-      setBugs((await listBugs()).bugs)
-      setUnreachable(false)
-    } catch (e) {
-      setUnreachable(isProUnreachable(e))
-      setError((e as Error).message)
-      setBugs([])
+    const [classic, pro] = await Promise.allSettled([listClassicBugs(), listBugs()])
+    const merged: MergedBug[] = []
+    if (classic.status === 'fulfilled') {
+      merged.push(...classic.value.bugs.map((b) => ({ ...b, origin: 'classic' as const })))
     }
+    if (pro.status === 'fulfilled') {
+      merged.push(...pro.value.bugs.map((b) => ({ ...b, origin: 'pro' as const })))
+    }
+    setError(classic.status === 'rejected'
+      ? `Classic bugs failed to load: ${(classic.reason as Error).message}`
+      : null)
+    setProOffline(pro.status === 'rejected')
+    setBugs(merged)
   }
 
-  useEffect(() => {
-    let cancelled = false
-    listBugs()
-      .then(({ bugs: b }) => { if (!cancelled) { setBugs(b); setUnreachable(false) } })
-      .catch((e) => { if (!cancelled) { setUnreachable(isProUnreachable(e)); setError((e as Error).message); setBugs([]) } })
-    return () => { cancelled = true }
-  }, [])
+  useEffect(() => { void refresh() }, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const counts = useMemo(() => {
     const n = { open: 0, resolved: 0 }
@@ -72,7 +77,7 @@ export default function BugList({ onClose }: Props) {
   )
 
   const byJob = useMemo(() => {
-    const groups = new Map<string, BugItem[]>()
+    const groups = new Map<string, MergedBug[]>()
     for (const b of visible) {
       const list = groups.get(b.job_id)
       if (list) list.push(b)
@@ -111,11 +116,15 @@ export default function BugList({ onClose }: Props) {
     setBusy(true)
     setError(null)
     try {
-      await setBugStatus(
-        selectedVisible.map((b) => ({ job_id: b.job_id, row_idx: b.row_idx, field: b.field })),
-        status,
-        status === 'resolved' ? resolution.trim() : '',
-      )
+      // Route each selection to the backend it came from.
+      const key = (b: MergedBug) => ({ job_id: b.job_id, row_idx: b.row_idx, field: b.field })
+      const note = status === 'resolved' ? resolution.trim() : ''
+      const classic = selectedVisible.filter((b) => b.origin === 'classic')
+      const pro = selectedVisible.filter((b) => b.origin === 'pro')
+      await Promise.all([
+        classic.length ? setClassicBugStatus(classic.map(key), status, note) : Promise.resolve(0),
+        pro.length ? setBugStatus(pro.map(key), status, note) : Promise.resolve(0),
+      ])
       setSelected(new Set())
       setResolution('')
       await refresh()
@@ -144,11 +153,19 @@ export default function BugList({ onClose }: Props) {
           note describes what the extractor got wrong. Resolve each as it's fixed.
         </p>
 
-        {unreachable ? (
+        {error && <div className="alert error">{error}</div>}
+
+        {error && proOffline ? (
+          // Neither backend answered — explain the optional PRO side too.
           <ProUnavailable title="Bug list" />
         ) : (
         <>
-        {error && <div className="alert error">{error}</div>}
+        {proOffline && (
+          <p className="dim gc-pro-offline">
+            CnstructPRO backend offline, so extraction (PRO) bugs aren't shown.
+            Classic bugs below are live.
+          </p>
+        )}
 
         <div className="gc-toolbar">
           <div className="gc-filters">
@@ -197,6 +214,14 @@ export default function BugList({ onClose }: Props) {
               <div key={jobId} className="gc-job">
                 <div className="gc-job-head">
                   <span className="gc-job-name">{items[0].filename || jobId}</span>
+                  <span
+                    className="gc-chip"
+                    title={items[0].origin === 'pro'
+                      ? 'From a CnstructPRO extraction'
+                      : 'From Review & correct (classic)'}
+                  >
+                    {items[0].origin === 'pro' ? 'PRO' : 'CLASSIC'}
+                  </span>
                   <span className="gc-job-meta mono dim">{jobId}</span>
                 </div>
                 {items.map((b) => {
@@ -228,7 +253,7 @@ export default function BugList({ onClose }: Props) {
 
         <div className="gc-footer">
           <span className="dim">
-            Bugs come from the weekly review — triage an edit “Bug” to add it here.
+            Bugs come from the weekly review: triage an edit “Bug” to add it here.
           </span>
         </div>
         </>

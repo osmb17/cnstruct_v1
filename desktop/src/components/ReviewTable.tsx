@@ -261,7 +261,7 @@ export default function ReviewTable({
                 stats.added ? `${stats.added} added` : '',
                 stats.deleted ? `${stats.deleted} deleted` : '',
               ].filter(Boolean).join(' · ') || 'notes only'
-            : 'no corrections yet — edit any cell, or save as verified-correct'}
+            : 'no corrections yet: edit any cell, or save as verified-correct'}
         </span>
         {savedId !== null && <span className="review-saved">saved ✓</span>}
       </div>
@@ -302,7 +302,7 @@ export default function ReviewTable({
                     <button
                       className={`rt-btn${r.note.trim() ? ' has-note' : ''}`}
                       onClick={() => patchRow(r.key, { noteOpen: !r.noteOpen })}
-                      title={r.note.trim() ? `Note: ${r.note}` : 'Add a note — why was this wrong?'}
+                      title={r.note.trim() ? `Note: ${r.note}` : 'Add a note: why was this wrong?'}
                     >✎</button>
                     <button
                       className="rt-btn"
@@ -337,7 +337,7 @@ export default function ReviewTable({
           className="review-overall-note"
           type="text"
           value={overallNote}
-          placeholder="Overall note (optional) — e.g. checked against Dane's barlist of 7-14"
+          placeholder="Overall note (optional), e.g. checked against Dane's barlist of 7-14"
           onChange={(e) => setOverallNote(e.target.value)}
         />
         <button

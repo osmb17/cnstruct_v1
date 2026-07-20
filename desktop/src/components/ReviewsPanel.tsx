@@ -28,7 +28,7 @@ function diffLines(r: ReviewRowIn): string[] {
       .filter(([, v]) => String(v).trim() !== '')
       .slice(0, 8)
       .map(([k, v]) => `${label(k)} ${v}`)
-    return [`new bar — ${parts.join(' · ') || '(blank)'}`]
+    return [`new bar: ${parts.join(' · ') || '(blank)'}`]
   }
   if (r.status === 'deleted' && r.original) {
     const parts = ['size', 'qty', 'length']
@@ -85,7 +85,7 @@ export default function ReviewsPanel({ entries, onDelete, onClose }: Props) {
         {entries.length === 0 ? (
           <p className="empty-hint">
             No reviews yet. Generate a barlist and use Review &amp; correct (or edit
-            rows in PRO) — every correction and its explanation lands here.
+            rows in PRO); every correction and its explanation lands here.
           </p>
         ) : (
           <div className="rv-list">
@@ -118,7 +118,7 @@ export default function ReviewsPanel({ entries, onDelete, onClose }: Props) {
                           <p className="rv-overall-note">“{detail.overall_note}”</p>
                         )}
                         {detail.rows.length === 0 && (
-                          <p className="dim">No row corrections — the barlist was reviewed and approved as-is.</p>
+                          <p className="dim">No row corrections; the barlist was reviewed and approved as-is.</p>
                         )}
                         {detail.rows.map((r, i) => (
                           <div key={i} className="rv-correction">

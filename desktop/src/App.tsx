@@ -481,11 +481,11 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <span className="logo">CNSTRUCT</span>
-        <span className="title">{mode === 'pro' ? 'PRO — Upload & Extract' : 'Rebar Detail Generator'}</span>
+        <span className="title">{mode === 'pro' ? 'PRO: Upload & Extract' : 'Rebar Detail Generator'}</span>
         <button
           className="mode-link"
           onClick={() => changeMode(mode === 'classic' ? 'pro' : 'classic')}
-          title={mode === 'classic' ? 'Switch to PRO — upload & extract from a bid PDF' : 'Back to the manual generator'}
+          title={mode === 'classic' ? 'Switch to PRO: upload & extract from a bid PDF' : 'Back to the manual generator'}
         >
           {mode === 'classic' ? 'PRO' : 'Classic'}
         </button>
@@ -522,7 +522,7 @@ export default function App() {
             <button
               className="profile-btn"
               onClick={() => setShowProfile(true)}
-              title="Business profile — name, logo, and company details for your exports"
+              title="Business profile: name, logo, and company details for your exports"
             >
               Profile
             </button>
@@ -554,7 +554,7 @@ export default function App() {
             <input
               className="tpl-search-input"
               type="search"
-              placeholder='Find by Caltrans sheet or unit — "D89A", "B3-1", "G3"…'
+              placeholder='Find by Caltrans sheet or unit: "D89A", "B3-1", "G3"…'
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
@@ -570,7 +570,7 @@ export default function App() {
             {query.trim() !== '' && (
               <div className="tpl-search-menu" role="listbox">
                 {searchMatches.length === 0 && (
-                  <div className="tpl-search-empty">No match — try a sheet like D89A or a word like wingwall.</div>
+                  <div className="tpl-search-empty">No match. Try a sheet like D89A or a word like wingwall.</div>
                 )}
                 {searchMatches.map((m) => (
                   <button key={m.entry.name} className="tpl-search-item" role="option"
@@ -638,7 +638,7 @@ export default function App() {
           )}
 
           <button className="side-jobs-all" onClick={openReviews}
-                  title="Every saved barlist correction and why — from Classic reviews and PRO edits">
+                  title="Every saved barlist correction and why, from Classic reviews and PRO edits">
             Correction log
           </button>
         </aside>
@@ -675,7 +675,7 @@ export default function App() {
                                   title="Previous view">‹</button>
                           <button className="diagram-flag diagram-flag-next"
                                   onClick={() => go(1)} aria-label="Next view"
-                                  title={`Next view${views[(idx + 1) % views.length] ? ' — ' + views[(idx + 1) % views.length].name : ''}`}>›</button>
+                                  title={`Next view${views[(idx + 1) % views.length] ? ': ' + views[(idx + 1) % views.length].name : ''}`}>›</button>
                         </>
                       )}
                     </div>
@@ -771,7 +771,7 @@ export default function App() {
                 <button
                   className={`btn-export btn-review${reviewing ? ' is-active' : ''}`}
                   onClick={() => setReviewing((r) => !r)}
-                  title="Correct this barlist against a reviewed one — corrections are stored and the corrected list exports as gold CSV"
+                  title="Correct this barlist against a reviewed one. Corrections are stored and the corrected list exports as gold CSV"
                 >
                   {reviewing ? 'Exit review' : 'Review & correct'}
                 </button>

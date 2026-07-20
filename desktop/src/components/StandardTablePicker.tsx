@@ -82,7 +82,7 @@ export default function StandardTablePicker({ table, onPick, onClose }: Props) {
           <button className="history-close" onClick={onClose} aria-label="Close">×</button>
         </div>
         <p className="table-pick-note">
-          {table.note} Each row is independent — pick any value per row, even combinations not in
+          {table.note} Each row is independent: pick any value per row, even combinations not in
           the standard table.
         </p>
 
@@ -126,7 +126,7 @@ export default function StandardTablePicker({ table, onPick, onClose }: Props) {
                 {a !== axes[axes.length - 1] ? ' · ' : ''}
               </span>
             ))}
-            {ready && !matchCol && <span className="table-pick-custom"> (custom — no exact row; highlighting closest column)</span>}
+            {ready && !matchCol && <span className="table-pick-custom"> (custom: no exact row; highlighting closest column)</span>}
           </div>
           <button className="btn-usedims" disabled={!ready} onClick={commit}>
             Use these dimensions

@@ -334,6 +334,20 @@ def save_review(user_id, review: dict, review_id=None) -> int:
     )
     with _conn() as c, c.cursor() as cur:
         if review_id is not None:
+            # Re-save replaces rows wholesale; carry triage over from the old
+            # rows so 'Update review' can't wipe the week's curation work.
+            cur.execute(
+                "SELECT rows FROM reviews WHERE id = %s AND clerk_user_id = %s",
+                (int(review_id), user_id),
+            )
+            old = cur.fetchone()
+            if old is not None:
+                from api.feedback import carry_curation
+                old_rows = old[0]
+                if isinstance(old_rows, str):
+                    old_rows = json.loads(old_rows or "[]")
+                rows = carry_curation(old_rows or [], rows)
+                vals = vals[:8] + (Json(rows),) + vals[9:]
             cur.execute(
                 """UPDATE reviews SET updated_at = now(), source = %s, template = %s,
                        project = %s, job_number = %s, detailer = %s, pro_job_id = %s,
@@ -396,6 +410,43 @@ def delete_review(user_id, review_id) -> None:
     with _conn() as c, c.cursor() as cur:
         cur.execute("DELETE FROM reviews WHERE id = %s AND clerk_user_id = %s",
                     (review_id, user_id))
+
+
+# ── Feedback flywheel (api/feedback.py) ──────────────────────────────────────
+# Full reviews (with rows) for flattening into corrections, and a rows-only
+# writer for triage updates. Triage must NOT bump updated_at — curating the
+# backlog shouldn't reorder the correction log.
+
+def list_reviews_full(user_id, limit: int = 200):
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            """SELECT id, to_char(updated_at, 'YYYY-MM-DD HH24:MI'), source, template,
+                      project, job_number, detailer, overall_note, rows
+               FROM reviews WHERE clerk_user_id = %s
+               ORDER BY updated_at DESC, id DESC LIMIT %s""",
+            (user_id, limit),
+        )
+        out = []
+        for r in cur.fetchall():
+            rows = r[8]
+            if isinstance(rows, str):
+                rows = json.loads(rows or "[]")
+            out.append({
+                "id": r[0], "created_at": r[1], "source": r[2], "template": r[3],
+                "job_info": {"Project": r[4], "Job #": r[5], "Detailer": r[6]},
+                "overall_note": r[7], "rows": rows or [],
+            })
+        return out
+
+
+def update_review_rows(user_id, review_id, rows) -> bool:
+    from psycopg2.extras import Json
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            "UPDATE reviews SET rows = %s WHERE id = %s AND clerk_user_id = %s",
+            (Json(rows), int(review_id), user_id),
+        )
+        return bool(cur.rowcount)
 
 
 # ── Stripe subscription sync helpers ──────────────────────────────────────────

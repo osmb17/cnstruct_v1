@@ -543,7 +543,7 @@ export default function CnstructPro() {
           {window.location.protocol === 'https:' && PRO_BASE.startsWith('http://') && (
             <>
               {' '}Note: Safari blocks this page (https) from calling a local http
-              backend even when it's running — use Chrome, or a hosted backend URL.
+              backend even when it's running. Use Chrome, or a hosted backend URL.
             </>
           )}
         </div>
@@ -552,8 +552,8 @@ export default function CnstructPro() {
       {!inWorkspace && (
         <>
           <div className="pro-hero">
-            <h2>CnstructPRO — upload &amp; extract</h2>
-            <p>Upload a bid-set PDF. Vision extraction + the deterministic engine draft a barlist automatically — review before use.</p>
+            <h2>CnstructPRO: upload &amp; extract</h2>
+            <p>Upload a bid-set PDF. Vision extraction + the deterministic engine draft a barlist automatically. Review before use.</p>
           </div>
 
           <div className="pro-panel">
@@ -706,7 +706,7 @@ export default function CnstructPro() {
                 <input
                   type="text"
                   className="pro-sentiment-comment"
-                  placeholder="Overall comment (optional) — what felt off about this one?"
+                  placeholder="Overall comment (optional): what felt off about this one?"
                   value={jobComment}
                   onChange={(e) => setJobComment(e.target.value)}
                 />
@@ -771,7 +771,7 @@ export default function CnstructPro() {
                       className="btn-source pro-gold-btn"
                       onClick={() => shopExport('csv', true)}
                       disabled={shopBusy !== null}
-                      title="Download the corrected barlist as the gold CSV — review rows first, then export"
+                      title="Download the corrected barlist as the gold CSV: review rows first, then export"
                     >
                       {shopBusy === 'gold' ? 'Working…' : 'Gold CSV'}
                     </button>
@@ -848,7 +848,7 @@ export default function CnstructPro() {
                                 <td key={c.key} className={`${c.mono ? 'mono' : ''}${c.dim ? ' dim' : ''}`}>
                                   {String(r[c.key] ?? '')}
                                   {c.key === 'BarMark' && r._overridden === true && (
-                                    <span className="pro-edited-mark" title="Edited — original extraction preserved underneath">*</span>
+                                    <span className="pro-edited-mark" title="Edited (original extraction preserved underneath)">*</span>
                                   )}
                                 </td>
                               ))}
@@ -901,12 +901,12 @@ export default function CnstructPro() {
                                 id="pro-edit-note"
                                 className="pro-edit-note"
                                 rows={2}
-                                placeholder='What was wrong and where the correct value comes from, e.g. "schedule says 12, plan note 5 governs" — saved to the correction log'
+                                placeholder='What was wrong and where the correct value comes from, e.g. "schedule says 12, plan note 5 governs". Saved to the correction log'
                                 value={noteDraft}
                                 onChange={(e) => setNoteDraft(e.target.value)}
                               />
                             </div>
-                            <label className="pro-feed-gold" title="Flags this edit as a good example in the weekly review — the team confirms before it teaches the extractor">
+                            <label className="pro-feed-gold" title="Flags this edit as a good example in the weekly review; the team confirms before it teaches the extractor">
                               <input
                                 type="checkbox"
                                 checked={feedGold}
@@ -943,7 +943,7 @@ export default function CnstructPro() {
                         )}
                         {!editing && !selBox && (
                           <div className="pro-evidence-note">
-                            No pixel region captured for this bar — evidence shown from the extraction, not a box on the sheet.
+                            No pixel region captured for this bar. Evidence shown from the extraction, not a box on the sheet.
                           </div>
                         )}
                       </div>

@@ -235,6 +235,24 @@ class SaveReviewRequest(BaseModel):
     rows: list[ReviewRowIn] = []
 
 
+class FeedbackItemKey(BaseModel):
+    """Identity of one correction in the flywheel: review row, classic job id."""
+    job_id: str
+    row_idx: int
+    field: str = ""   # informational — classic triage is per row, not per field
+
+
+class FeedbackTriageRequest(BaseModel):
+    items: list[FeedbackItemKey] = []
+    status: str = "pending"       # pending | gold | bug | dismissed
+
+
+class BugStatusRequest(BaseModel):
+    items: list[FeedbackItemKey] = []
+    status: str = "open"          # open | resolved
+    resolution: str = ""
+
+
 class AssistantKeyRequest(BaseModel):
     key: str
 
@@ -986,6 +1004,113 @@ def review_delete(review_id: int, user: Optional[str] = Depends(require_user)) -
         from api import history
         history.delete_review(review_id)
     return {"ok": True}
+
+
+# ── Feedback flywheel over the review store ──────────────────────────────────
+# The Weekly Feedback Review / Bug List panels triage corrections from BOTH
+# sources: CnstructPRO extraction edits (served by the separate PRO backend)
+# and these — the classic "Review & correct" edits, flattened from the reviews
+# store into the same shapes so the frontend merges them without translation.
+# Triage state lives inside each review row's JSON (api/feedback.py), so no
+# schema migration was needed.
+
+
+def _reviews_full(user: Optional[str]) -> list[dict[str, Any]]:
+    from api import db
+    if db.HAS_DB:
+        return db.list_reviews_full(user)
+    from api import history
+    return history.list_reviews_full()
+
+
+def _load_review_any(user: Optional[str], review_id: int) -> Optional[dict[str, Any]]:
+    from api import db
+    if db.HAS_DB:
+        return db.load_review(user, review_id)
+    from api import history
+    return history.load_review(review_id)
+
+
+def _write_rows(user: Optional[str], review_id: int, rows: list[dict[str, Any]]) -> bool:
+    from api import db
+    if db.HAS_DB:
+        return db.update_review_rows(user, review_id, rows)
+    from api import history
+    return history.update_review_rows(review_id, rows)
+
+
+@app.get("/api/feedback/corrections")
+def feedback_corrections(user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Every classic correction as a triageable item, grouped by review."""
+    from api import feedback
+    corrections, job_feedback = feedback.flatten_reviews(_reviews_full(user))
+    return {"corrections": corrections, "job_feedback": job_feedback}
+
+
+def _apply_per_review(
+    user: Optional[str],
+    items: list[FeedbackItemKey],
+    apply: Any,
+) -> int:
+    """Group triage items by review, apply row-wise, write each review once."""
+    from api import feedback
+    by_review: dict[int, list[FeedbackItemKey]] = {}
+    for item in items:
+        rid = feedback.parse_classic_job_id(item.job_id)
+        if rid is None:
+            raise HTTPException(status_code=422, detail=f"Not a classic job id: {item.job_id!r}")
+        by_review.setdefault(rid, []).append(item)
+    updated = 0
+    for rid, batch in by_review.items():
+        review = _load_review_any(user, rid)
+        if review is None:
+            continue
+        rows = review.get("rows") or []
+        changed = sum(1 for item in batch if apply(rows, item.row_idx))
+        if changed and _write_rows(user, rid, rows):
+            updated += changed
+    return updated
+
+
+@app.post("/api/feedback/corrections/triage")
+def feedback_triage(
+    req: FeedbackTriageRequest, user: Optional[str] = Depends(require_user)
+) -> dict[str, Any]:
+    """Set triage status (pending/gold/bug/dismissed) on classic corrections."""
+    from api import feedback
+    if req.status not in feedback.TRIAGE_STATUSES:
+        raise HTTPException(status_code=422, detail=f"Unknown triage status {req.status!r}")
+    updated = _apply_per_review(
+        user, req.items, lambda rows, idx: feedback.apply_triage(rows, idx, req.status)
+    )
+    return {"updated": updated}
+
+
+@app.get("/api/bugs")
+def bugs_list(
+    status: Optional[str] = None, user: Optional[str] = Depends(require_user)
+) -> dict[str, Any]:
+    """Classic corrections triaged 'bug' — engine issues to fix, open → resolved."""
+    from api import feedback
+    all_bugs = feedback.flatten_bugs(_reviews_full(user))
+    bugs = [b for b in all_bugs if status is None or b["status"] == status]
+    open_count = sum(1 for b in all_bugs if b["status"] == "open")
+    return {"total": len(bugs), "open": open_count, "bugs": bugs}
+
+
+@app.post("/api/bugs/status")
+def bugs_status(
+    req: BugStatusRequest, user: Optional[str] = Depends(require_user)
+) -> dict[str, Any]:
+    """Resolve or reopen classic bugs (with an optional fix note)."""
+    from api import feedback
+    if req.status not in feedback.BUG_STATUSES:
+        raise HTTPException(status_code=422, detail=f"Unknown bug status {req.status!r}")
+    updated = _apply_per_review(
+        user, req.items,
+        lambda rows, idx: feedback.apply_bug_status(rows, idx, req.status, req.resolution),
+    )
+    return {"updated": updated}
 
 
 # ── Rebar Detailing Assistant ────────────────────────────────────────────────

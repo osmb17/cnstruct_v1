@@ -431,6 +431,55 @@ export async function deleteReview(id: number): Promise<void> {
   if (!res.ok) throw await apiError(res)
 }
 
+// ── Feedback flywheel over the review store ──────────────────────────────────
+// The Weekly Feedback Review / Bug List panels triage corrections from BOTH
+// backends: this one (classic Review & correct edits, flattened server-side
+// into the PRO shapes) and CnstructPRO (extraction edits, proApi.ts). Classic
+// job_ids are "classic-{reviewId}", which is how triage calls get routed.
+// Shapes intentionally mirror proApi's FeedbackCorrection/JobFeedback/BugItem.
+
+import type { BugItem, BugStatus, FeedbackCorrection, FeedbackCorrectionKey, JobFeedback, TriageStatus } from './proApi'
+
+export async function listClassicFeedback(): Promise<{ corrections: FeedbackCorrection[]; jobFeedback: JobFeedback[] }> {
+  const data = await getJSON<{ corrections: FeedbackCorrection[]; job_feedback: JobFeedback[] }>(
+    '/api/feedback/corrections',
+  )
+  return { corrections: data.corrections, jobFeedback: data.job_feedback }
+}
+
+export async function triageClassicFeedback(
+  items: FeedbackCorrectionKey[],
+  status: TriageStatus,
+): Promise<number> {
+  const res = await fetch(`${BASE}/api/feedback/corrections/triage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ items, status }),
+  })
+  if (!res.ok) throw await apiError(res)
+  return (await res.json()).updated as number
+}
+
+export async function listClassicBugs(status?: BugStatus): Promise<{ bugs: BugItem[]; open: number }> {
+  const qs = status ? `?status=${status}` : ''
+  const data = await getJSON<{ bugs: BugItem[]; open: number }>(`/api/bugs${qs}`)
+  return { bugs: data.bugs, open: data.open }
+}
+
+export async function setClassicBugStatus(
+  items: FeedbackCorrectionKey[],
+  status: BugStatus,
+  resolution = '',
+): Promise<number> {
+  const res = await fetch(`${BASE}/api/bugs/status`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ items, status, resolution }),
+  })
+  if (!res.ok) throw await apiError(res)
+  return (await res.json()).updated as number
+}
+
 // ── Caltrans standard-plan picker table ──────────────────────────────────────
 
 export interface TableAxis { key: string; label: string; field: string; fmt: 'ft' | 'ftin' | 'str' }
