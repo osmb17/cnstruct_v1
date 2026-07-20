@@ -1,12 +1,13 @@
 import type { FormState, GenerateResult, TemplateSchema } from './types'
 
-// Empty base = same-origin (dev proxy). In the packaged Tauri app this is set
-// to the local sidecar, e.g. VITE_API_BASE=http://127.0.0.1:8000.
+// Empty base = same-origin (dev proxy). In production builds VITE_API_BASE
+// points at the hosted API (see .env.production / the Vercel project env),
+// e.g. VITE_API_BASE=https://cnstruct-api.fly.dev.
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? ''
 
 // Attach the Clerk session token so the API can verify the signed-in user.
-// @clerk/clerk-react exposes window.Clerk; no session (local sidecar) sends no
-// header, which the open desktop backend accepts.
+// @clerk/clerk-react exposes window.Clerk; no session sends no header, which
+// the local dev backend (no CLERK_DOMAIN) accepts.
 type ClerkWindow = { Clerk?: { session?: { getToken: () => Promise<string | null> } } }
 async function authHeaders(): Promise<Record<string, string>> {
   const clerk = (window as unknown as ClerkWindow).Clerk

@@ -1,9 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// In dev, proxy /api to the FastAPI sidecar so the browser sees same-origin
-// requests (no CORS). In the packaged Tauri app the sidecar runs on
-// 127.0.0.1:8000 and the frontend calls it via VITE_API_BASE.
+// In dev, proxy /api to the local FastAPI backend so the browser sees
+// same-origin requests (no CORS). Production builds skip the proxy and call
+// the hosted API via VITE_API_BASE (.env.production / Vercel project env).
 export default defineConfig({
   plugins: [react()],
   server: {
