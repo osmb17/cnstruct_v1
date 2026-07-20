@@ -10,7 +10,7 @@ import type {
   DiagramView, DxfFlavor, ExportFormat, HistoryEntry, ReviewRowIn, ReviewSummary,
   ShopBarIn, StandardTable, TemplateIndexEntry,
 } from './api'
-import type { FormState, FormValue, GenerateResult, TemplateSchema } from './types'
+import type { Bar, FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
 import { TEMPLATE_LAYOUTS } from './templateLayouts'
 import BarlistTable from './components/BarlistTable'
@@ -400,6 +400,15 @@ export default function App() {
     } finally {
       setReviewSaving(false)
     }
+  }
+
+  // Leaving review: fold the corrections back into the on-screen barlist so
+  // Done shows the edits instead of the engine's original rows. bars is null
+  // when nothing was changed, in which case we leave the result untouched
+  // (avoids a needless nonce bump / Ray reset).
+  function onDoneReview(bars: Bar[] | null) {
+    if (bars) setResult((res) => (res ? { ...res, bars } : res))
+    setReviewing(false)
   }
 
   // The corrected list IS the gold barlist — download it through the same
@@ -794,7 +803,7 @@ export default function App() {
                   savedId={reviewId}
                   onSave={onSaveReview}
                   onExportGold={onExportGold}
-                  onClose={() => setReviewing(false)}
+                  onDone={onDoneReview}
                 />
               </div>
               {!reviewing && <BarlistTable bars={result.bars} />}

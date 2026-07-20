@@ -27,6 +27,10 @@ interface DraftRow {
   noteOpen: boolean
   fields: Record<FieldKey, string>
   original: Record<FieldKey, string> | null
+  // The engine's original Bar, kept so Done can rebuild an edited Bar without
+  // losing the fields the review grid doesn't show (shape_uri, source_rule, …).
+  // null for rows added by hand in review.
+  sourceBar: Bar | null
   ref: string
   reviewFlag: string
 }
@@ -63,6 +67,46 @@ function isEdited(r: DraftRow): boolean {
   return r.original !== null && FIELD_KEYS.some((k) => r.fields[k] !== r.original![k])
 }
 
+// All leg columns the review grid can edit, in Bar.legs order.
+const EDIT_LEG_KEYS = ['a', 'b', 'c', 'd', 'g', 'j', 'k', 'o'] as const
+
+// Rebuild a Bar from an edited draft row, so pressing Done shows the
+// corrections in the barlist. Starts from the original Bar (when there is one)
+// to keep the fields the grid doesn't expose, then overlays the edited cells.
+function draftToBar(r: DraftRow): Bar {
+  const base = r.sourceBar
+  const legs = { ...(base?.legs ?? {}) } as Bar['legs']
+  for (const k of EDIT_LEG_KEYS) {
+    const fmt = r.fields[k].trim()
+    const prev = base?.legs[k]
+    // Keep the engine's inch value only while the text is untouched; any edit
+    // invalidates it (we don't re-parse feet-inches here — the grid and table
+    // read fmt, and the main Export re-runs the engine from the inputs).
+    legs[k] = { fmt, in: prev && prev.fmt === fmt ? prev.in : null }
+  }
+  const shape = r.fields.shape.trim()
+  const bend = r.fields.bend.trim()
+  // A changed shape makes the cached shape thumbnail wrong — drop it so the
+  // table falls back to rendering the edited shape text.
+  const shapeUri = base && shape === base.shape ? base.shape_uri : ''
+  return {
+    mark: r.fields.mark.trim(),
+    size: r.fields.size.trim(),
+    qty: Math.round(Number(r.fields.qty) || 0),
+    length_in: base?.length_in ?? 0,
+    length: r.fields.length.trim(),
+    shape,
+    bend_type: bend,
+    shape_uri: shapeUri,
+    bend_num: bend,
+    legs,
+    notes: r.fields.notes,
+    ref: r.ref,
+    review_flag: r.reviewFlag,
+    source_rule: base?.source_rule ?? '',
+  }
+}
+
 function draftToShopBar(r: DraftRow): ShopBarIn {
   return {
     mark: r.fields.mark.trim(),
@@ -92,11 +136,13 @@ interface Props {
   savedId: number | null
   onSave: (rows: ReviewRowIn[], overallNote: string) => void
   onExportGold: (bars: ShopBarIn[]) => void
-  onClose: () => void
+  // Leave review mode. Non-null bars are the corrected list to write back into
+  // the barlist; null means nothing was changed, so just close.
+  onDone: (bars: Bar[] | null) => void
 }
 
 export default function ReviewTable({
-  bars, saving, exporting, savedId, onSave, onExportGold, onClose,
+  bars, saving, exporting, savedId, onSave, onExportGold, onDone,
 }: Props) {
   const [rows, setRows] = useState<DraftRow[]>(() =>
     bars.map((b, i) => ({
@@ -106,6 +152,7 @@ export default function ReviewTable({
       noteOpen: false,
       fields: barToFields(b),
       original: barToFields(b),
+      sourceBar: b,
       ref: b.ref,
       reviewFlag: b.review_flag,
     })),
@@ -153,6 +200,7 @@ export default function ReviewTable({
       noteOpen: false,
       fields: emptyFields(),
       original: null,
+      sourceBar: null,
       ref: '',
       reviewFlag: '',
     }])
@@ -302,7 +350,17 @@ export default function ReviewTable({
         <button className="btn-export" onClick={exportGold} disabled={exporting}>
           {exporting ? 'Exporting…' : 'Export gold CSV'}
         </button>
-        <button className="btn-export" onClick={onClose}>Done</button>
+        <button
+          className="btn-export"
+          onClick={() => {
+            // Only rewrite the barlist when a bar actually changed; a pure
+            // exit (no edits) closes without disturbing the result or Ray.
+            const changed = stats.edited > 0 || stats.added > 0 || stats.deleted > 0
+            onDone(changed
+              ? rows.filter((r) => r.status !== 'deleted').map(draftToBar)
+              : null)
+          }}
+        >Done</button>
       </div>
     </div>
   )
