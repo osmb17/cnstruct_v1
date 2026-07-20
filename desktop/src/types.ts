@@ -1,4 +1,4 @@
-// Mirrors the JSON shapes returned by the FastAPI sidecar (api/serializers.py).
+// Mirrors the JSON shapes returned by the FastAPI backend (api/serializers.py).
 
 export type Dtype = 'float' | 'int' | 'str' | 'bool'
 

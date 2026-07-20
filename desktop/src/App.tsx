@@ -146,14 +146,14 @@ export default function App() {
     return () => { cancelled = true }
   }, [])
 
-  // Load template list once (retries while the sidecar boots).
+  // Load template list once (retries while the API comes up).
   useEffect(() => {
     fetchTemplatesReady()
       .then((t) => {
         setTemplates(t)
         if (t.length) setSelected(t[0])
-        // Fetch the mascot only once the sidecar is up (templates loaded), so a
-        // cold start doesn't leave us on the built-in fallback.
+        // Fetch the mascot only once the API is up (templates loaded), so a
+        // slow start doesn't leave us on the built-in fallback.
         fetchMascot().then(setMascot).catch(() => setMascot(null))
         // Sidebar recents: fetch AFTER templates resolve — that proves the API
         // and the auth token are ready, so we don't race Clerk at first mount

@@ -120,9 +120,12 @@ export async function fetchTemplates(): Promise<string[]> {
   return data.templates
 }
 
-// The bundled sidecar can take 20-30s to boot on first launch (Gatekeeper scan
-// + PyInstaller onefile extraction), so retry generously (~90s) instead of
-// erroring early. onTry fires before each attempt so the UI can show progress.
+// Retry instead of erroring on the first failure, so a deploy rollover or a
+// transient blip doesn't drop the user on an error screen. onTry fires before
+// each attempt so the UI can show progress. The ~90s budget is inherited from
+// the retired desktop sidecar (Gatekeeper scan + PyInstaller extraction on
+// first launch); the Fly API keeps a machine warm, so it is now far longer
+// than needed and could be trimmed.
 export async function fetchTemplatesReady(
   attempts = 90,
   delayMs = 1000,
@@ -214,8 +217,8 @@ export const CAD_3D_TEMPLATES = [
   'Fuel Foundation',
 ]
 
-// Download a generated barlist as CSV or PDF. Fetches the file from the sidecar
-// and triggers a browser/Tauri-webview download via a temporary object URL.
+// Download a generated barlist as CSV or PDF. Fetches the file from the API and
+// triggers a browser download via a temporary object URL.
 export async function downloadExport(
   format: ExportFormat,
   template: string,
@@ -530,7 +533,7 @@ export interface DiagramView {
 
 // Returns the ordered gallery of diagram views for a template (live 2D detail,
 // then the 3D isometric). Empty array when the template has no renderer.
-// Falls back to the legacy image/iso fields for older sidecar builds.
+// Falls back to the legacy image/iso fields for older API builds.
 export async function fetchDiagram(
   template: string,
   inputs: FormState,
