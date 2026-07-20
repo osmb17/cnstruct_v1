@@ -860,10 +860,11 @@ def _hw_front_elevation_png(L: float, H: float, F: float, pipe_qty: int,
                 fontsize=10, color="#999", style="italic", zorder=6)
 
     _cad_dim_h(ax, 0, L, H1 + 1.05, f"L = {fmt_inches(L*12)}", ext=H1)
-    # Per the D89 sheets: the elevation draws H1 over the stem (top of footing ->
-    # top of wall) but annotates it with the OVERALL height H+F, matching the
-    # section's H1. Deliberate — Waldo 2026-07-20. Do not "correct" to H.
-    _cad_dim_v(ax, F, H1, -1.85, r"$H_1$ = " + fmt_inches(H1 * 12), ext=0, side="left")
+    # H1 runs top of footing -> top of wall with F stacked below it, exactly as
+    # the D89 elevation draws it, and equals DESIGN H + the 1'-0" freeboard.
+    # It does NOT include F. Waldo 2026-07-20.
+    _cad_dim_v(ax, F, H1, -1.85, r"$H_1$ = " + fmt_inches(H * 12 + 12.0),
+               ext=0, side="left")
     _cad_dim_v(ax, 0, F, -0.5, f"F = {fmt_inches(F*12)}", ext=0, side="left", rot=0)
 
     pipe_txt = "NO PIPE" if pipe_qty == 0 else \
@@ -942,7 +943,10 @@ def _d89_section_png(case: str, row: dict, H_in: float) -> bytes | None:
 
     T = fmt_inches(row["T"]); W = fmt_inches(row["W"]); C = fmt_inches(row["C"])
     B = fmt_inches(row["B"]); F = fmt_inches(row["F"]); Hd = fmt_inches(H_in)
-    H1v = fmt_inches(H_in + row["F"])        # overall height (matches the front elevation)
+    # H1 = DESIGN H + the 1'-0" Min freeboard above the design line. It runs top
+    # of footing -> top of wall, so it does NOT include F (confirmed against the
+    # D89 sheet, where H1 and F are stacked). Waldo 2026-07-20.
+    H1v = fmt_inches(H_in + 12.0)
 
     ih, iw = img.shape[0], img.shape[1]
     fig, ax = plt.subplots(figsize=(8.5, 8.5 * ih / iw))
