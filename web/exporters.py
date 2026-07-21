@@ -7,9 +7,40 @@ These two are kept here. No UI imports — safe from the FastAPI server.
 from __future__ import annotations
 
 import io
+from collections import defaultdict
 from datetime import date
 
 from web.shapes import bend_num
+
+
+def _ft_in(v) -> str:
+    """81 → 6'-9\" (¼-inch resolution); None/0 → ''."""
+    if not v:
+        return ""
+    ft = int(v // 12)
+    ins = v - ft * 12
+    whole = int(ins)
+    frac = ins - whole
+    F = {0.25: "¼", 0.5: "½", 0.75: "¾"}.get(round(frac * 4) / 4, "")
+    if not F:
+        whole = round(ins)
+        if whole >= 12:
+            ft += 1
+            whole = 0
+    return f"{ft}'-{whole}{F}\""
+
+
+def _takeoff(bars):
+    """Per-size (bars, lin ft, weight lb) plus totals."""
+    from vistadetail.engine.hooks import BAR_WEIGHT_LB_FT
+
+    qty, lf, wt = defaultdict(int), defaultdict(float), defaultdict(float)
+    for b in bars:
+        qty[b.size] += b.qty
+        lf[b.size] += (b.length_in / 12.0) * b.qty
+        wt[b.size] += BAR_WEIGHT_LB_FT.get(b.size, 0.0) * (b.length_in / 12.0) * b.qty
+    sizes = sorted(qty.keys(), key=lambda s: int(s.lstrip("#")))
+    return sizes, qty, lf, wt
 
 
 def make_xml(bars, template_name: str, job_info: dict | None = None) -> str:
@@ -45,15 +76,28 @@ def make_xml(bars, template_name: str, job_info: dict | None = None) -> str:
                 bar_el.set(attr, f"{val:.2f}")
         if b.notes:
             bar_el.set("notes", b.notes)
+
+    # Material takeoff (per size + totals) so downstream tools don't recompute
+    sizes, qty, lf, wt = _takeoff(bars)
+    tk = SubElement(root, "takeoff")
+    for s in sizes:
+        row = SubElement(tk, "size")
+        row.set("size", s)
+        row.set("bars", str(qty[s]))
+        row.set("lin_ft", f"{lf[s]:.1f}")
+        row.set("weight_lb", f"{wt[s]:.1f}")
+    tk.set("total_bars", str(sum(qty.values())))
+    tk.set("total_lin_ft", f"{sum(lf.values()):.1f}")
+    tk.set("total_weight_lb", f"{sum(wt.values()):.1f}")
     return parseString(tostring(root, encoding="unicode")).toprettyxml(indent="  ")
 
 
 def make_xlsx(bars, template_name: str, job_info: dict | None = None) -> bytes:
     """Generate a formatted Excel (.xlsx) barlist.
 
-    Columns: Mark | Size | Qty | Length | Shape | Bend # | A..R | Notes
-    Row 1-2: job header block (Project, Job #, Detailer, Date)
-    Row 4:   column headers; Row 5+: barlist data.
+    Layout mirrors the PDF: title + job block, barlist table (only the leg
+    columns actually used), then a MATERIAL TAKEOFF block. Near-black on
+    white with hairline borders — no heavy fills.
     """
     import openpyxl
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -64,70 +108,103 @@ def make_xlsx(bars, template_name: str, job_info: dict | None = None) -> bytes:
     ws.title = "Barlist"
 
     ji = job_info or {}
-    BLUE = "1C3461"
-    WHITE = "FFFFFF"
-    LGRAY = "F2F4F7"
+    INK   = "141414"
+    MUTE  = "6E6E73"
+    HAIR  = "E6E6E8"
 
-    header_font = Font(bold=True, color=WHITE, size=11)
-    header_fill = PatternFill("solid", fgColor=BLUE)
-    hdr_fields = [
-        ("Template", template_name),
-        ("Project", ji.get("Project", "")),
-        ("Job #", ji.get("Job #", "")),
-        ("Detailer", ji.get("Detailer", "")),
-        ("Date", str(ji.get("Date", ""))),
-    ]
-    for col, (label, value) in enumerate(hdr_fields, start=1):
-        lc = ws.cell(row=1, column=col, value=label)
-        lc.font = header_font
-        lc.fill = header_fill
-        lc.alignment = Alignment(horizontal="center")
-        vc = ws.cell(row=2, column=col, value=value)
-        vc.alignment = Alignment(horizontal="center")
-        vc.font = Font(size=10)
+    hair = Side(style="thin", color=HAIR)
+    ink_rule = Side(style="medium", color=INK)
 
-    COLS = ["Mark", "Size", "Qty", "Length", "Shape", "Bend #",
-            "A", "B", "C", "D", "G", "J", "K", "O", "Notes"]
-    COL_WIDTHS = [8, 7, 6, 10, 8, 8, 7, 7, 7, 7, 7, 7, 7, 7, 35]
+    # ── Title + job block ────────────────────────────────────────────────────
+    ws.cell(row=1, column=1, value="REINFORCING STEEL BAR LIST").font = \
+        Font(bold=True, size=8, color=MUTE)
+    ws.cell(row=2, column=1, value=template_name).font = Font(bold=True, size=16)
 
-    col_font = Font(bold=True, color=WHITE, size=10)
-    col_fill = PatternFill("solid", fgColor=BLUE)
-    thin = Side(style="thin", color="CCCCCC")
-    cell_border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    meta = [("Project", ji.get("Project", "")), ("Job #", ji.get("Job #", "")),
+            ("Detailer", ji.get("Detailer", "")),
+            ("Date", str(ji.get("Date", "") or date.today()))]
+    mc = 4
+    for i, (label, value) in enumerate(meta):
+        lc = ws.cell(row=1 + (i // 2), column=mc + 2 * (i % 2), value=label)
+        lc.font = Font(size=9, color=MUTE)
+        vc = ws.cell(row=1 + (i // 2), column=mc + 2 * (i % 2) + 1, value=value or "")
+        vc.font = Font(size=9, bold=True)
 
-    for ci, (col_name, col_w) in enumerate(zip(COLS, COL_WIDTHS), start=1):
-        c = ws.cell(row=4, column=ci, value=col_name)
-        c.font = col_font
-        c.fill = col_fill
-        c.alignment = Alignment(horizontal="center")
-        c.border = cell_border
-        ws.column_dimensions[get_column_letter(ci)].width = col_w
+    # ── Barlist table — only leg columns actually used ───────────────────────
+    _ALL_LEGS = [("A", "leg_a_in"), ("B", "leg_b_in"), ("C", "leg_c_in"),
+                 ("D", "leg_d_in"), ("G", "leg_g_in"), ("J", "leg_j_in"),
+                 ("K", "leg_k_in"), ("O", "leg_o_in")]
+    legs = [(k, a) for k, a in _ALL_LEGS
+            if any(getattr(b, a, None) for b in bars)]
+    has_bnd = any(b.bend_type for b in bars)
 
-    def _opt_in(v):
-        if v is None:
-            return ""
-        return f'{v:.3f}"'.rstrip("0").rstrip(".")
+    cols = (["Mark", "Size", "Qty", "Length", "Shape"]
+            + (["Bend #"] if has_bnd else [])
+            + [k for k, _ in legs] + ["Notes"])
+    widths = ([8, 6, 6, 10, 8] + ([7] if has_bnd else [])
+              + [8] * len(legs) + [46])
 
-    for ri, b in enumerate(bars, start=5):
-        fill = PatternFill("solid", fgColor=LGRAY) if ri % 2 == 0 else None
-        row_data = [
-            b.mark, b.size, b.qty, b.length_ft_in, b.shape or "", bend_num(b),
-            _opt_in(b.leg_a_in), _opt_in(b.leg_b_in), _opt_in(b.leg_c_in),
-            _opt_in(b.leg_d_in), _opt_in(b.leg_g_in), _opt_in(b.leg_j_in),
-            _opt_in(b.leg_k_in), _opt_in(b.leg_o_in),
-            b.notes or "",
-        ]
-        for ci, val in enumerate(row_data, start=1):
+    HDR_ROW = 4
+    for ci, (name, w) in enumerate(zip(cols, widths), start=1):
+        c = ws.cell(row=HDR_ROW, column=ci, value=name.upper())
+        c.font = Font(bold=True, size=8, color=MUTE)
+        c.alignment = Alignment(horizontal="center" if 1 < ci < len(cols) else "left")
+        c.border = Border(bottom=ink_rule)
+        ws.column_dimensions[get_column_letter(ci)].width = w
+
+    notes_ci = len(cols)
+    for ri, b in enumerate(bars, start=HDR_ROW + 1):
+        row = ([b.mark or "", b.size, b.qty, b.length_ft_in, b.shape or ""]
+               + ([bend_num(b)] if has_bnd else [])
+               + [_ft_in(getattr(b, a, None)) for _, a in legs]
+               + [b.notes or ""])
+        for ci, val in enumerate(row, start=1):
             c = ws.cell(row=ri, column=ci, value=val)
-            c.font = Font(size=10)
-            c.border = cell_border
-            c.alignment = Alignment(horizontal="center" if ci < 12 else "left",
-                                    wrap_text=(ci == 12))
-            if fill:
-                c.fill = fill
+            c.font = Font(size=10, bold=(ci == 1))
+            c.border = Border(bottom=hair)
+            c.alignment = Alignment(
+                horizontal="left" if ci in (1, notes_ci) else "center",
+                wrap_text=(ci == notes_ci), vertical="center")
+    last_bar_row = HDR_ROW + len(bars)
+    for ci in range(1, len(cols) + 1):
+        ws.cell(row=last_bar_row, column=ci).border = Border(bottom=ink_rule)
 
-    ws.row_dimensions[4].height = 16
-    ws.freeze_panes = "A5"
+    # ── Material takeoff ─────────────────────────────────────────────────────
+    sizes, qty, lf, wt = _takeoff(bars)
+    tr = last_bar_row + 2
+    ws.cell(row=tr, column=1, value="MATERIAL TAKEOFF").font = \
+        Font(bold=True, size=8, color=MUTE)
+    tk_cols = ["SIZE", "BARS", "LIN FT", "WEIGHT LB", "TONS"]
+    for ci, name in enumerate(tk_cols, start=1):
+        c = ws.cell(row=tr + 1, column=ci, value=name)
+        c.font = Font(bold=True, size=8, color=MUTE)
+        c.alignment = Alignment(horizontal="left" if ci == 1 else "right")
+        c.border = Border(bottom=ink_rule)
+    r = tr + 2
+    for s in sizes:
+        for ci, val, fmt in ((1, s, None), (2, qty[s], "0"),
+                             (3, lf[s], "0.0"), (4, wt[s], "0.0"),
+                             (5, wt[s] / 2000.0, "0.000")):
+            c = ws.cell(row=r, column=ci, value=val)
+            c.font = Font(size=10)
+            c.border = Border(bottom=hair)
+            c.alignment = Alignment(horizontal="left" if ci == 1 else "right")
+            if fmt:
+                c.number_format = fmt
+        r += 1
+    total_wt = sum(wt.values())
+    for ci, val, fmt in ((1, "TOTAL", None), (2, sum(qty.values()), "0"),
+                         (3, sum(lf.values()), "0.0"), (4, total_wt, "0.0"),
+                         (5, total_wt / 2000.0, "0.000")):
+        c = ws.cell(row=r, column=ci, value=val)
+        c.font = Font(size=10, bold=True)
+        c.border = Border(top=ink_rule)
+        c.alignment = Alignment(horizontal="left" if ci == 1 else "right")
+        if fmt:
+            c.number_format = fmt
+
+    ws.freeze_panes = f"A{HDR_ROW + 1}"
+    ws.sheet_view.showGridLines = False
 
     buf = io.BytesIO()
     wb.save(buf)
