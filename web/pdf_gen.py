@@ -114,6 +114,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     project = (ji.get("Project") or "").strip()
     job_num = (ji.get("Job #") or "").strip()
     dtlr    = (ji.get("Detailer") or "").strip()
+    edited  = (ji.get("Edited by") or "").strip()
     today   = str(ji.get("Date") or date.today())
 
     def _footer(canvas, doc_):
@@ -143,7 +144,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     if _name:
         meta_lines.append(f"<b><font color='#141414' size='8.5'>{_esc(_name)}</font></b>")
     for lbl, val in (("Project", project), ("Job #", job_num),
-                     ("Detailer", dtlr), ("Date", today)):
+                     ("Detailer", dtlr), ("Edited by", edited), ("Date", today)):
         if val:
             meta_lines.append(f"{lbl}  <font color='#141414'><b>{_esc(val)}</b></font>")
     contact = "  ·  ".join(x for x in [(biz.get("phone") or "").strip(),

@@ -1,4 +1,4 @@
-import type { FormState, GenerateResult, TemplateSchema } from './types'
+import type { Bar, FormState, GenerateResult, TemplateSchema } from './types'
 
 // Empty base = same-origin (dev proxy). In production builds VITE_API_BASE
 // points at the hosted API (see .env.production / the Vercel project env),
@@ -225,12 +225,20 @@ export async function downloadExport(
   inputs: FormState,
   jobInfo: Record<string, string> = {},
   flavor?: DxfFlavor,
+  // When the on-screen barlist was edited, pass the current rows so the
+  // export reflects the edits (barlist formats only — the 3D exports always
+  // rebuild from the engine).
+  edited?: { bars: Bar[]; editedBy: string },
 ): Promise<void> {
   const qs = format === 'dxf' && flavor ? `?flavor=${flavor}` : ''
+  const withRows = edited && format !== 'dxf' && format !== 'ifc'
   const res = await fetch(`${BASE}/api/export/${format}${qs}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-    body: JSON.stringify({ template, inputs, job_info: jobInfo, call_ai: false }),
+    body: JSON.stringify({
+      template, inputs, job_info: jobInfo, call_ai: false,
+      ...(withRows ? { bars: edited.bars, edited_by: edited.editedBy } : {}),
+    }),
   })
   if (!res.ok) throw await apiError(res)
 

@@ -64,3 +64,35 @@ def test_review_flag_and_refs_pass_through():
     assert b.notes == "mat and footing"
     assert b.ref == "Detail 1/S3"
     assert b.review_flag == "quantity inferred from spacing"
+
+
+# ── Edited-rows export (bar_row_to_dict → bar_row_from_dict) ─────────────────
+# The classic export endpoints accept the client's on-screen rows (possibly
+# user-edited) in the bar_row_to_dict JSON shape. The round trip must preserve
+# everything the writers consume.
+
+def test_bar_row_dict_round_trip():
+    from api.serializers import bar_row_to_dict, bar_row_from_dict
+    from vistadetail.engine.schema import BarRow
+
+    orig = BarRow(mark="CB", size="#5", qty=24, length_in=105.0, shape="C",
+                  bend_type="11", leg_a_in=80.0, leg_b_in=12.0, leg_c_in=14.0,
+                  notes="A(=6'-8\") + B + C", ref="D89A", source_rule="rule_hw_c")
+    back = bar_row_from_dict(bar_row_to_dict(orig))
+    for attr in ("mark", "size", "qty", "length_in", "shape", "bend_type",
+                 "leg_a_in", "leg_b_in", "leg_c_in", "leg_d_in", "leg_g_in",
+                 "notes", "ref", "review_flag", "source_rule"):
+        assert getattr(back, attr) == getattr(orig, attr), attr
+
+
+def test_bar_row_from_dict_carries_user_edits():
+    from api.serializers import bar_row_to_dict, bar_row_from_dict
+    from vistadetail.engine.schema import BarRow
+
+    d = bar_row_to_dict(BarRow(mark="V1", size="#4", qty=9, length_in=79.0,
+                               shape="Str"))
+    d["qty"] = 99                      # the user edited the quantity
+    d["notes"] = "field change"
+    back = bar_row_from_dict(d)
+    assert back.qty == 99
+    assert back.notes == "field change"

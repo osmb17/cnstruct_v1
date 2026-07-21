@@ -134,6 +134,38 @@ def bar_row_to_dict(b: BarRow) -> dict[str, Any]:
     }
 
 
+def bar_row_from_dict(d: dict[str, Any]) -> BarRow:
+    """Inverse of bar_row_to_dict — rebuild a BarRow from client JSON.
+
+    Used by the export endpoints when the client sends its on-screen (possibly
+    user-edited) rows instead of re-running the engine. Reads the raw inch
+    values; the formatted strings are display-only and ignored.
+    """
+    legs = d.get("legs") or {}
+
+    def _leg(k: str) -> float | None:
+        v = legs.get(k)
+        v = v.get("in") if isinstance(v, dict) else v
+        return float(v) if v is not None else None
+
+    return BarRow(
+        mark=str(d.get("mark") or ""),
+        size=str(d.get("size") or ""),
+        qty=int(d.get("qty") or 0),
+        length_in=float(d.get("length_in") or 0.0),
+        shape=str(d.get("shape") or "Str"),
+        bend_type=str(d.get("bend_type") or ""),
+        leg_a_in=_leg("a"), leg_b_in=_leg("b"), leg_c_in=_leg("c"),
+        leg_d_in=_leg("d"), leg_e_in=_leg("e"), leg_f_in=_leg("f"),
+        leg_g_in=_leg("g"), leg_o_in=_leg("o"), leg_k_in=_leg("k"),
+        leg_j_in=_leg("j"), leg_r_in=_leg("r"),
+        notes=str(d.get("notes") or ""),
+        ref=str(d.get("ref") or ""),
+        review_flag=str(d.get("review_flag") or ""),
+        source_rule=str(d.get("source_rule") or "edited_rows"),
+    )
+
+
 def log_lines_to_list(lines) -> list[dict[str, str]]:
     """Serialize ReasoningLogger 5-tuples into labelled dicts."""
     out = []

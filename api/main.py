@@ -203,6 +203,12 @@ class GenerateRequest(BaseModel):
     call_ai: bool = False
     # Optional job header (Project, Job #, Detailer) — used by PDF export.
     job_info: dict[str, str] = {}
+    # Optional explicit rows: the on-screen (possibly user-edited) barlist in
+    # the bar_row_to_dict JSON shape. When present, exports use these verbatim
+    # instead of re-running the engine, so edits survive into the export.
+    bars: Optional[list[dict[str, Any]]] = None
+    # Who edited the rows — stamped on the export as "Edited by".
+    edited_by: str = ""
 
 
 class SaveRunRequest(BaseModel):
@@ -338,6 +344,25 @@ def put_profile(req: ProfileRequest, user: Optional[str] = Depends(require_user)
     """Save the business profile (name, logo, address, ...) for this user."""
     from api import profile as profile_store
     return {"profile": profile_store.set_profile(user, req.profile)}
+
+
+def _export_rows(template, req: "GenerateRequest"):
+    """Bars + params for an export: the client's edited rows when supplied,
+    else a fresh engine run. Keeps every export format single-sourced on the
+    same decision."""
+    if req.bars:
+        from api.serializers import bar_row_from_dict
+        return [bar_row_from_dict(b) for b in req.bars], _build_params(template, req.inputs)
+    bars, params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
+    return bars, params_raw
+
+
+def _stamp_edited(job_info: dict, req: "GenerateRequest") -> dict:
+    """Add the "Edited by" line when the client sent edited rows."""
+    if req.bars and req.edited_by.strip():
+        job_info = dict(job_info)
+        job_info["Edited by"] = req.edited_by.strip()
+    return job_info
 
 
 def _export_context(req: "GenerateRequest", user: Optional[str]) -> tuple[dict, dict]:
@@ -551,7 +576,7 @@ def export_csv(req: GenerateRequest) -> Response:
     Column format comes from the engine's barlist_to_rows.
     """
     template = _resolve_template(req.template)
-    bars, _params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
+    bars, _params_raw = _export_rows(template, req)
 
     buf = io.StringIO()
     csv.writer(buf).writerows(barlist_to_rows(bars))
@@ -571,11 +596,12 @@ def export_pdf(req: GenerateRequest, user: Optional[str] = Depends(require_user)
     saved business profile.
     """
     template = _resolve_template(req.template)
-    bars, params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
+    bars, params_raw = _export_rows(template, req)
 
     from web.pdf_gen import make_pdf
 
     business, job_info = _export_context(req, user)
+    job_info = _stamp_edited(job_info, req)
     pdf_bytes = make_pdf(bars, template.name, job_info or None, params_raw, template,
                          business=business)
 
@@ -591,11 +617,11 @@ def export_pdf(req: GenerateRequest, user: Optional[str] = Depends(require_user)
 def export_xml(req: GenerateRequest) -> Response:
     """Generate the barlist and return it as an XML download."""
     template = _resolve_template(req.template)
-    bars, _params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
+    bars, _params_raw = _export_rows(template, req)
 
     from web.exporters import make_xml
 
-    job_info = {k: v for k, v in (req.job_info or {}).items() if v}
+    job_info = _stamp_edited({k: v for k, v in (req.job_info or {}).items() if v}, req)
     xml = make_xml(bars, template.name, job_info or None)
 
     filename = _safe_filename(template.name, "xml")
@@ -610,11 +636,11 @@ def export_xml(req: GenerateRequest) -> Response:
 def export_xlsx(req: GenerateRequest) -> Response:
     """Generate the barlist and return a formatted Excel (.xlsx) download."""
     template = _resolve_template(req.template)
-    bars, _params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
+    bars, _params_raw = _export_rows(template, req)
 
     from web.exporters import make_xlsx
 
-    job_info = {k: v for k, v in (req.job_info or {}).items() if v}
+    job_info = _stamp_edited({k: v for k, v in (req.job_info or {}).items() if v}, req)
     xlsx_bytes = make_xlsx(bars, template.name, job_info or None)
 
     filename = _safe_filename(template.name, "xlsx")

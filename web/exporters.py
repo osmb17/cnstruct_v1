@@ -123,6 +123,8 @@ def make_xlsx(bars, template_name: str, job_info: dict | None = None) -> bytes:
     meta = [("Project", ji.get("Project", "")), ("Job #", ji.get("Job #", "")),
             ("Detailer", ji.get("Detailer", "")),
             ("Date", str(ji.get("Date", "") or date.today()))]
+    if ji.get("Edited by"):
+        meta.append(("Edited by", ji["Edited by"]))
     mc = 4
     for i, (label, value) in enumerate(meta):
         lc = ws.cell(row=1 + (i // 2), column=mc + 2 * (i % 2), value=label)

@@ -106,6 +106,9 @@ export default function App() {
   // against the reviewed one, store the (original, corrected, note) pairs, and
   // export the corrected list as the gold CSV.
   const [reviewing, setReviewing] = useState(false)
+  // True once review corrections were folded into result.bars — exports then
+  // send the on-screen rows (stamped "Edited by") instead of regenerating.
+  const [edited, setEdited] = useState(false)
   const [reviewId, setReviewId] = useState<number | null>(null)
   const [reviewSaving, setReviewSaving] = useState(false)
   const [reviewExporting, setReviewExporting] = useState(false)
@@ -178,6 +181,7 @@ export default function App() {
   useEffect(() => {
     if (!selected) return
     setResult(null)
+    setEdited(false)
     setError(null)
     fetchTemplateSchema(selected)
       .then((s) => {
@@ -285,6 +289,7 @@ export default function App() {
     try {
       const res = await generateBarlist(selected, values)
       setResult(res)
+      setEdited(false)
       autoSave(selected, values, jobInfo(), res)
     } catch (e) {
       setError((e as Error).message)
@@ -304,7 +309,15 @@ export default function App() {
         'Job #': job.jobNo,
         Detailer: job.detailer,
       }
-      await downloadExport(format, selected, values, jobInfo, flavor)
+      // Edited barlist: send the on-screen rows so the export matches what
+      // the user sees, stamped with who edited it.
+      const editedPayload = edited && result
+        ? {
+            bars: result.bars,
+            editedBy: job.detailer || profile.detailer_name || profile.business_name || 'user',
+          }
+        : undefined
+      await downloadExport(format, selected, values, jobInfo, flavor, editedPayload)
     } catch (e) {
       setError(`Export failed: ${(e as Error).message}`)
     } finally {
@@ -355,6 +368,7 @@ export default function App() {
         setError(null)
         const res = await generateBarlist(run.template, run.inputs)
         setResult(res)
+        setEdited(false)
       } else {
         // Different template — let the schema effect apply the restore.
         // Suppress the standard-table auto-open: we're restoring saved inputs,
@@ -407,7 +421,10 @@ export default function App() {
   // when nothing was changed, in which case we leave the result untouched
   // (avoids a needless nonce bump / Ray reset).
   function onDoneReview(bars: Bar[] | null) {
-    if (bars) setResult((res) => (res ? { ...res, bars } : res))
+    if (bars) {
+      setResult((res) => (res ? { ...res, bars } : res))
+      setEdited(true)
+    }
     setReviewing(false)
   }
 
