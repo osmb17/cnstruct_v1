@@ -1,0 +1,3685 @@
+{
+ "_meta": {
+  "edition": "2025",
+  "page": "1-based PDF page index (what you pass to a renderer)",
+  "sheet": "printed sheet number; page-23 for nearly every plan",
+  "source_pdf": "/Users/osmb/VistaSteel/VistaProgram/data/standards/caltrans/2025/caltransstandardplans2025.pdf",
+  "title": "from the book table of contents; empty when unparseable",
+  "total_pages": 638,
+  "verified": "true = code was read directly off that page title block"
+ },
+ "plans": {
+  "A10A": {
+   "page": 27,
+   "sheet": 4,
+   "title": "LEGEND - LINES AND SYMBOLS (SHEET 1 OF 5)",
+   "verified": true
+  },
+  "A10B": {
+   "page": 28,
+   "sheet": 5,
+   "title": "LEGEND - LINES AND SYMBOLS (SHEET 2 OF 5)",
+   "verified": true
+  },
+  "A10C": {
+   "page": 29,
+   "sheet": 6,
+   "title": "LEGEND - LINES AND SYMBOLS (SHEET 3 OF 5)",
+   "verified": true
+  },
+  "A10D": {
+   "page": 30,
+   "sheet": 7,
+   "title": "LEGEND - LINES AND SYMBOLS (SHEET 4 OF 5)",
+   "verified": true
+  },
+  "A10E": {
+   "page": 31,
+   "sheet": 8,
+   "title": "LEGEND - LINES AND SYMBOLS (SHEET 5 OF 5)",
+   "verified": true
+  },
+  "A10F": {
+   "page": 32,
+   "sheet": 9,
+   "title": "LEGEND - SOIL (SHEET 1 OF 2)",
+   "verified": true
+  },
+  "A10G": {
+   "page": 33,
+   "sheet": 10,
+   "title": "LEGEND - SOIL (SHEET 2 OF 2)",
+   "verified": true
+  },
+  "A10H": {
+   "page": 34,
+   "sheet": 11,
+   "title": "LEGEND - ROCK",
+   "verified": true
+  },
+  "A20A": {
+   "page": 35,
+   "sheet": 12,
+   "title": "PAVEMENT MARKERS AND TRAFFIC LINES - TYPICAL DETAILS",
+   "verified": true
+  },
+  "A20B": {
+   "page": 36,
+   "sheet": 13,
+   "title": "PAVEMENT MARKERS AND TRAFFIC LINES - TYPICAL DETAILS",
+   "verified": true
+  },
+  "A20C": {
+   "page": 37,
+   "sheet": 14,
+   "title": "PAVEMENT MARKERS AND TRAFFIC LINES - TYPICAL DETAILS",
+   "verified": true
+  },
+  "A20D": {
+   "page": 38,
+   "sheet": 15,
+   "title": "PAVEMENT MARKERS AND TRAFFIC LINES - TYPICAL DETAILS",
+   "verified": true
+  },
+  "A20E": {
+   "page": 39,
+   "sheet": 16,
+   "title": "TRAFFIC LINES - TYPICAL DETAILS FOR CONTRAST STRIPING",
+   "verified": true
+  },
+  "A20F": {
+   "page": 40,
+   "sheet": 17,
+   "title": "PAVEMENT MARKERS AND TRAFFIC LINES - TYPICAL DETAILS",
+   "verified": true
+  },
+  "A20G": {
+   "page": 41,
+   "sheet": 18,
+   "title": "EXIT RAMP WITH ENHANCED PAVEMENT MARKERS FOR WRONG WAY DETAILS",
+   "verified": true
+  },
+  "A24A": {
+   "page": 42,
+   "sheet": 19,
+   "title": "PAVEMENT MARKINGS - ARROWS",
+   "verified": true
+  },
+  "A24B": {
+   "page": 43,
+   "sheet": 20,
+   "title": "PAVEMENT MARKINGS - ARROWS AND SYMBOLS",
+   "verified": true
+  },
+  "A24C": {
+   "page": 44,
+   "sheet": 21,
+   "title": "PAVEMENT MARKINGS - SYMBOLS AND NUMERALS",
+   "verified": true
+  },
+  "A24D": {
+   "page": 45,
+   "sheet": 22,
+   "title": "PAVEMENT MARKINGS - WORDS",
+   "verified": true
+  },
+  "A24E": {
+   "page": 46,
+   "sheet": 23,
+   "title": "PAVEMENT MARKINGS - WORDS",
+   "verified": true
+  },
+  "A24F": {
+   "page": 47,
+   "sheet": 24,
+   "title": "PAVEMENT MARKINGS - CROSSWALKS",
+   "verified": true
+  },
+  "A24G": {
+   "page": 48,
+   "sheet": 25,
+   "title": "PAVEMENT MARKINGS - YIELD LINES, LIMIT LINES, AND WRONG WAY DETAILS",
+   "verified": true
+  },
+  "A24H": {
+   "page": 49,
+   "sheet": 26,
+   "title": "PAVEMENT MARKINGS - ARROWS",
+   "verified": true
+  },
+  "A24J": {
+   "page": 50,
+   "sheet": 27,
+   "title": "PAVEMENT MARKINGS - SPEED MEASUREMENT",
+   "verified": true
+  },
+  "A24K": {
+   "page": 51,
+   "sheet": 28,
+   "title": "PAVEMENT MARKINGS - BICYCLE OBSTRUCTION MARKINGS",
+   "verified": true
+  },
+  "A24L": {
+   "page": 52,
+   "sheet": 29,
+   "title": "PAVEMENT MARKINGS - SPEED REDUCTION",
+   "verified": true
+  },
+  "A3A": {
+   "page": 24,
+   "sheet": 1,
+   "title": "ABBREVIATIONS (SHEET 1 OF 3)",
+   "verified": true
+  },
+  "A3B": {
+   "page": 25,
+   "sheet": 2,
+   "title": "ABBREVIATIONS (SHEET 2 OF 3)",
+   "verified": true
+  },
+  "A3C": {
+   "page": 26,
+   "sheet": 3,
+   "title": "ABBREVIATIONS (SHEET 3 OF 3)",
+   "verified": true
+  },
+  "A40B": {
+   "page": 53,
+   "sheet": 30,
+   "title": "SHOULDER RUMBLE STRIP DETAILS - GROUND-IN INDENTATIONS",
+   "verified": true
+  },
+  "A40C": {
+   "page": 54,
+   "sheet": 31,
+   "title": "EDGE LINE RUMBLE STRIP DETAILS - GROUND-IN INDENTATIONS",
+   "verified": true
+  },
+  "A40D": {
+   "page": 55,
+   "sheet": 32,
+   "title": "CENTER LINE RUMBLE STRIP DETAILS - GROUND-IN INDENTATIONS",
+   "verified": true
+  },
+  "A40E": {
+   "page": 56,
+   "sheet": 33,
+   "title": "FREEWAY ENTRANCE RAMPS, AND INTERSECTIONS",
+   "verified": true
+  },
+  "A40F": {
+   "page": 57,
+   "sheet": 34,
+   "title": "RAILROAD CROSSINGS, PRIVATE ROADS, AND MAJOR DRIVEWAYS",
+   "verified": true
+  },
+  "A40G": {
+   "page": 58,
+   "sheet": 35,
+   "title": "SINUSOIDAL RUMBLE STRIP DETAILS - GROUND-IN INDENTATIONS",
+   "verified": true
+  },
+  "A40H": {
+   "page": 59,
+   "sheet": 36,
+   "title": "RUMBLE STRIP PLACEMENT WITH GAPS FOR BICYCLES",
+   "verified": true
+  },
+  "A40J": {
+   "page": 60,
+   "sheet": 37,
+   "title": "COMBINED RECESSED TRAFFIC STRIPE AND RUMBLE STRIP DETAILS",
+   "verified": true
+  },
+  "A40K": {
+   "page": 61,
+   "sheet": 38,
+   "title": "RUMBLE STRIP PLACEMENT FOR PAVED MEDIANS",
+   "verified": true
+  },
+  "A40L": {
+   "page": 62,
+   "sheet": 39,
+   "title": "RUMBLE STRIP PLACEMENT FOR CLASS 2 BICYCLE LANE AND CLASS 4 BIKEWAY",
+   "verified": true
+  },
+  "A62A": {
+   "page": 63,
+   "sheet": 40,
+   "title": "EXCAVATION AND BACKFILL - MISCELLANEOUS DETAILS",
+   "verified": true
+  },
+  "A62B": {
+   "page": 64,
+   "sheet": 41,
+   "title": "BRIDGE SURCHARGE AND WALL",
+   "verified": true
+  },
+  "A62C": {
+   "page": 65,
+   "sheet": 42,
+   "title": "LIMITS OF PAYMENT FOR EXCAVATION AND BACKFILL - BRIDGE",
+   "verified": true
+  },
+  "A62D": {
+   "page": 66,
+   "sheet": 43,
+   "title": "EXCAVATION AND BACKFILL - CONCRETE PIPE CULVERTS",
+   "verified": true
+  },
+  "A62DA": {
+   "page": 67,
+   "sheet": 44,
+   "title": "INDIRECT DESIGN METHOD",
+   "verified": true
+  },
+  "A62E": {
+   "page": 68,
+   "sheet": 45,
+   "title": "REINFORCED CONCRETE BOX AND ARCH CULVERTS",
+   "verified": true
+  },
+  "A62F": {
+   "page": 69,
+   "sheet": 46,
+   "title": "EXCAVATION AND BACKFILL - METAL AND PLASTIC CULVERTS",
+   "verified": true
+  },
+  "A62G": {
+   "page": 70,
+   "sheet": 47,
+   "title": "EXCAVATION AND BACKFILL - PRECAST REINFORCED CONCRETE BOX CULVERT",
+   "verified": true
+  },
+  "A63A": {
+   "page": 71,
+   "sheet": 48,
+   "title": "PORTABLE CONCRETE BARRIER (TYPE 60K)",
+   "verified": true
+  },
+  "A63B": {
+   "page": 72,
+   "sheet": 49,
+   "title": "PORTABLE CONCRETE BARRIER (TYPE 60K)",
+   "verified": true
+  },
+  "A73A": {
+   "page": 73,
+   "sheet": 50,
+   "title": "OBJECT MARKERS",
+   "verified": true
+  },
+  "A73B": {
+   "page": 74,
+   "sheet": 51,
+   "title": "MARKERS",
+   "verified": true
+  },
+  "A73C": {
+   "page": 75,
+   "sheet": 52,
+   "title": "DELINEATORS, CHANNELIZERS AND BARRICADES",
+   "verified": true
+  },
+  "A74": {
+   "page": 76,
+   "sheet": 53,
+   "title": "SURVEY MONUMENTS",
+   "verified": true
+  },
+  "A74A": {
+   "page": 77,
+   "sheet": 54,
+   "title": "GLOBAL NAVIGATION SATELLITE SYSTEM STATION DETAILS",
+   "verified": true
+  },
+  "A76A": {
+   "page": 78,
+   "sheet": 55,
+   "title": "CONCRETE BARRIER TYPE 60M",
+   "verified": true
+  },
+  "A76AB": {
+   "page": 79,
+   "sheet": 56,
+   "title": "CONCRETE BARRIER TYPE 60M DETAILS",
+   "verified": true
+  },
+  "A76AC": {
+   "page": 80,
+   "sheet": 57,
+   "title": "CONCRETE BARRIER TYPE 60M TRANSITION TO CONCRETE BARRIER TYPE 50",
+   "verified": true
+  },
+  "A76BA": {
+   "page": 81,
+   "sheet": 58,
+   "title": "CONCRETE BARRIER TYPE 60MP",
+   "verified": true
+  },
+  "A76BB": {
+   "page": 82,
+   "sheet": 59,
+   "title": "CONCRETE BARRIER TYPE 60PR",
+   "verified": true
+  },
+  "A76BC": {
+   "page": 83,
+   "sheet": 60,
+   "title": "CONCRETE BARRIER TYPE 60AP",
+   "verified": true
+  },
+  "A76BM": {
+   "page": 84,
+   "sheet": 61,
+   "title": "CONCRETE BARRIER TYPE 60M WITH SMALL POLE",
+   "verified": true
+  },
+  "A76BN": {
+   "page": 85,
+   "sheet": 62,
+   "title": "CONCRETE BARRIER TYPE 60MS WITH SMALL POLE",
+   "verified": true
+  },
+  "A76BO": {
+   "page": 86,
+   "sheet": 63,
+   "title": "CONCRETE BARRIER TYPES 60M AND 60MS WITH SMALL POLE TRANSITION DETAILS",
+   "verified": true
+  },
+  "A76BP": {
+   "page": 87,
+   "sheet": 64,
+   "title": "CONCRETE BARRIER TYPE 60MC WITH SMALL POLE",
+   "verified": true
+  },
+  "A76BQ": {
+   "page": 88,
+   "sheet": 65,
+   "title": "CONCRETE BARRIER TYPE 60MSC WITH SMALL POLE",
+   "verified": true
+  },
+  "A76BR": {
+   "page": 89,
+   "sheet": 66,
+   "title": "WITH SMALL POLE TRANSITION DETAILS",
+   "verified": true
+  },
+  "A76C": {
+   "page": 90,
+   "sheet": 67,
+   "title": "CONCRETE BARRIER TYPE 60MF",
+   "verified": true
+  },
+  "A76D": {
+   "page": 91,
+   "sheet": 68,
+   "title": "CONCRETE BARRIER TYPE 60MG",
+   "verified": true
+  },
+  "A76E": {
+   "page": 92,
+   "sheet": 69,
+   "title": "CONCRETE BARRIER TYPE 60MG",
+   "verified": true
+  },
+  "A76F": {
+   "page": 93,
+   "sheet": 70,
+   "title": "CONCRETE BARRIER TYPE 60MGF",
+   "verified": true
+  },
+  "A76G": {
+   "page": 94,
+   "sheet": 71,
+   "title": "CONCRETE BARRIER TYPE 60MS",
+   "verified": true
+  },
+  "A76HA": {
+   "page": 95,
+   "sheet": 72,
+   "title": "CONCRETE BARRIER TYPE 60MS CONNECTION TO CRASH CUSHION",
+   "verified": true
+  },
+  "A76HB": {
+   "page": 96,
+   "sheet": 73,
+   "title": "CONCRETE BARRIER TYPE 60MS TO TRANSITION RAILING (TYPE AGT)",
+   "verified": true
+  },
+  "A76I": {
+   "page": 97,
+   "sheet": 74,
+   "title": "CONCRETE BARRIER TYPE 60MSF",
+   "verified": true
+  },
+  "A76J": {
+   "page": 98,
+   "sheet": 75,
+   "title": "CONCRETE BARRIER - WILDLIFE PASSAGEWAY (TYPE MS)",
+   "verified": true
+  },
+  "A76K": {
+   "page": 99,
+   "sheet": 76,
+   "title": "CONCRETE BARRIER - WILDLIFE PASSAGEWAY (TYPE MM)",
+   "verified": true
+  },
+  "A76L": {
+   "page": 100,
+   "sheet": 77,
+   "title": "CONCRETE BARRIER - WILDLIFE PASSAGEWAY (TYPE ML)",
+   "verified": true
+  },
+  "A77L1": {
+   "page": 101,
+   "sheet": 78,
+   "title": "(WOOD POST WITH WOOD BLOCK)",
+   "verified": true
+  },
+  "A77L2": {
+   "page": 102,
+   "sheet": 79,
+   "title": "WITH NOTCHED WOOD OR NOTCHED RECYCLED PLASTIC BLOCK)",
+   "verified": true
+  },
+  "A77L4": {
+   "page": 103,
+   "sheet": 80,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TRANSITION TO METAL BEAM GUARDRAIL",
+   "verified": true
+  },
+  "A77M1": {
+   "page": 104,
+   "sheet": 81,
+   "title": "MIDWEST GUARDRAIL SYSTEM - STANDARD HARDWARE",
+   "verified": true
+  },
+  "A77N1": {
+   "page": 105,
+   "sheet": 82,
+   "title": "MIDWEST GUARDRAIL SYSTEM - WOOD POST AND WOOD BLOCK DETAILS",
+   "verified": true
+  },
+  "A77N10": {
+   "page": 115,
+   "sheet": 92,
+   "title": "MINOR CONCRETE VEGETATION CONTROL - GUARDRAIL SYSTEM AT FIXED OBJECT",
+   "verified": true
+  },
+  "A77N11": {
+   "page": 116,
+   "sheet": 93,
+   "title": "MISCELLANEOUS DETAILS",
+   "verified": true
+  },
+  "A77N12": {
+   "page": 117,
+   "sheet": 94,
+   "title": "FIBER OR RUBBER MAT VEGETATION CONTROL - GUARDRAIL SYSTEM",
+   "verified": true
+  },
+  "A77N13": {
+   "page": 118,
+   "sheet": 95,
+   "title": "NARROW VEGETATION CONTROL INSTALLATION",
+   "verified": true
+  },
+  "A77N14": {
+   "page": 119,
+   "sheet": 96,
+   "title": "FOR TERMINAL SYSTEM END TREATMENTS",
+   "verified": true
+  },
+  "A77N15": {
+   "page": 120,
+   "sheet": 97,
+   "title": "AT STRUCTURE APPROACH",
+   "verified": true
+  },
+  "A77N16": {
+   "page": 121,
+   "sheet": 98,
+   "title": "AT FIXED OBJECT",
+   "verified": true
+  },
+  "A77N17": {
+   "page": 122,
+   "sheet": 99,
+   "title": "AT FIXED OBJECT",
+   "verified": true
+  },
+  "A77N18": {
+   "page": 123,
+   "sheet": null,
+   "title": "AT FIXED OBJECT",
+   "verified": true
+  },
+  "A77N2": {
+   "page": 106,
+   "sheet": 83,
+   "title": "MIDWEST GUARDRAIL SYSTEM - STEEL POST AND BLOCK DETAILS",
+   "verified": true
+  },
+  "A77N3": {
+   "page": 107,
+   "sheet": 84,
+   "title": "AND HINGE POINT OFFSET DETAILS",
+   "verified": true
+  },
+  "A77N4": {
+   "page": 108,
+   "sheet": 85,
+   "title": "DIKE POSITIONING, AND DELINEATION DETAILS",
+   "verified": true
+  },
+  "A77N5": {
+   "page": 109,
+   "sheet": 86,
+   "title": "MINOR CONCRETE VEGETATION CONTROL - GUARDRAIL SYSTEM",
+   "verified": true
+  },
+  "A77N5A": {
+   "page": 110,
+   "sheet": 87,
+   "title": "NARROW VEGETATION CONTROL INSTALLATION",
+   "verified": true
+  },
+  "A77N6": {
+   "page": 111,
+   "sheet": 88,
+   "title": "FOR TERMINAL SYSTEM END TREATMENTS",
+   "verified": true
+  },
+  "A77N7": {
+   "page": 112,
+   "sheet": 89,
+   "title": "AT STRUCTURE APPROACH",
+   "verified": true
+  },
+  "A77N8": {
+   "page": 113,
+   "sheet": 90,
+   "title": "MINOR CONCRETE VEGETATION CONTROL - GUARDRAIL SYSTEM AT FIXED OBJECT",
+   "verified": true
+  },
+  "A77N9": {
+   "page": 114,
+   "sheet": 91,
+   "title": "MINOR CONCRETE VEGETATION CONTROL - GUARDRAIL SYSTEM AT FIXED OBJECT",
+   "verified": true
+  },
+  "A77P1": {
+   "page": 124,
+   "sheet": 101,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TYPICAL LAYOUTS FOR EMBANKMENTS",
+   "verified": true
+  },
+  "A77P2": {
+   "page": 125,
+   "sheet": 102,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TYPICAL LAYOUTS FOR EMBANKMENTS",
+   "verified": true
+  },
+  "A77P3": {
+   "page": 126,
+   "sheet": 103,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TYPICAL LAYOUTS FOR EMBANKMENTS",
+   "verified": true
+  },
+  "A77P4": {
+   "page": 127,
+   "sheet": 104,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TYPICAL LAYOUTS FOR EMBANKMENTS",
+   "verified": true
+  },
+  "A77P5": {
+   "page": 128,
+   "sheet": null,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TYPICAL LAYOUTS FOR EMBANKMENTS",
+   "verified": true
+  },
+  "A77P6": {
+   "page": 129,
+   "sheet": 106,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TYPICAL LAYOUTS FOR EMBANKMENTS",
+   "verified": true
+  },
+  "A77Q1": {
+   "page": 130,
+   "sheet": 107,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TYPICAL LAYOUTS FOR STRUCTURE APPROACH",
+   "verified": true
+  },
+  "A77Q2": {
+   "page": 131,
+   "sheet": 108,
+   "title": "AND BETWEEN STRUCTURES",
+   "verified": true
+  },
+  "A77Q3": {
+   "page": 132,
+   "sheet": 109,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TYPICAL LAYOUTS FOR STRUCTURE APPROACH",
+   "verified": true
+  },
+  "A77Q4": {
+   "page": 133,
+   "sheet": null,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TYPICAL LAYOUTS FOR STRUCTURE DEPARTURE",
+   "verified": true
+  },
+  "A77Q5": {
+   "page": 134,
+   "sheet": 111,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TYPICAL LAYOUTS FOR STRUCTURE DEPARTURE",
+   "verified": true
+  },
+  "A77R1": {
+   "page": 135,
+   "sheet": 112,
+   "title": "BETWEEN SEPARATE ROADBEDS (TWO-WAY TRAFFIC)",
+   "verified": true
+  },
+  "A77R2": {
+   "page": 136,
+   "sheet": 113,
+   "title": "BETWEEN SEPARATE ROADBEDS (ONE-WAY TRAFFIC)",
+   "verified": true
+  },
+  "A77R3": {
+   "page": 137,
+   "sheet": 114,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TYPICAL LAYOUTS FOR ROADSIDE FIXED OBJECTS",
+   "verified": true
+  },
+  "A77R4": {
+   "page": 138,
+   "sheet": null,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TYPICAL LAYOUTS FOR ROADSIDE FIXED OBJECTS",
+   "verified": true
+  },
+  "A77R5": {
+   "page": 139,
+   "sheet": 116,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TYPICAL LAYOUTS FOR ROADSIDE FIXED OBJECTS",
+   "verified": true
+  },
+  "A77R6": {
+   "page": 140,
+   "sheet": 117,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TYPICAL LAYOUTS FOR ROADSIDE FIXED OBJECTS",
+   "verified": true
+  },
+  "A77R7": {
+   "page": 141,
+   "sheet": 118,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TYPICAL LAYOUTS FOR ROADSIDE FIXED OBJECTS",
+   "verified": true
+  },
+  "A77R8": {
+   "page": 142,
+   "sheet": 119,
+   "title": "MIDWEST GUARDRAIL SYSTEM - TYPICAL LAYOUTS FOR ROADSIDE FIXED OBJECTS",
+   "verified": true
+  },
+  "A77S1": {
+   "page": 143,
+   "sheet": null,
+   "title": "MIDWEST GUARDRAIL SYSTEM - END ANCHOR ASSEMBLY (TYPE SFT-M)",
+   "verified": true
+  },
+  "A77S2": {
+   "page": 144,
+   "sheet": 121,
+   "title": "MIDWEST GUARDRAIL SYSTEM - RAIL TENSIONING ASSEMBLY",
+   "verified": true
+  },
+  "A77S3": {
+   "page": 145,
+   "sheet": 122,
+   "title": "",
+   "verified": true
+  },
+  "A77T1": {
+   "page": 146,
+   "sheet": 123,
+   "title": "METAL RAILING END ANCHOR ASSEMBLY (TYPE CA)",
+   "verified": true
+  },
+  "A77T2": {
+   "page": 147,
+   "sheet": 124,
+   "title": "MIDWEST GUARDRAIL SYSTEM - BURIED POST END ANCHOR (TYPE B-F)",
+   "verified": true
+  },
+  "A77T3": {
+   "page": 148,
+   "sheet": null,
+   "title": "MIDWEST GUARDRAIL SYSTEM - BURIED POST END ANCHOR (TYPE B-S)",
+   "verified": true
+  },
+  "A78C10": {
+   "page": 156,
+   "sheet": 133,
+   "title": "AT STRUCTURE APPROACH",
+   "verified": true
+  },
+  "A78C3": {
+   "page": 149,
+   "sheet": 126,
+   "title": "MINOR CONCRETE VEGETATION CONTROL - SINGLE THRIE BEAM BARRIER",
+   "verified": true
+  },
+  "A78C4": {
+   "page": 150,
+   "sheet": 127,
+   "title": "MINOR CONCRETE VEGETATION CONTROL - DOUBLE THRIE BEAM BARRIER",
+   "verified": true
+  },
+  "A78C5": {
+   "page": 151,
+   "sheet": 128,
+   "title": "AT FIXED OBJECTS IN MEDIAN",
+   "verified": true
+  },
+  "A78C6": {
+   "page": 152,
+   "sheet": 129,
+   "title": "AT STRUCTURE APPROACH",
+   "verified": true
+  },
+  "A78C7": {
+   "page": 153,
+   "sheet": 130,
+   "title": "FIBER OR RUBBER MAT VEGETATION CONTROL - SINGLE THRIE BEAM BARRIER",
+   "verified": true
+  },
+  "A78C8": {
+   "page": 154,
+   "sheet": 131,
+   "title": "FIBER OR RUBBER MAT VEGETATION CONTROL - DOUBLE THRIE BEAM BARRIER",
+   "verified": true
+  },
+  "A78C9": {
+   "page": 155,
+   "sheet": 132,
+   "title": "AT FIXED OBJECTS IN MEDIAN",
+   "verified": true
+  },
+  "A78M1": {
+   "page": 157,
+   "sheet": 134,
+   "title": "THRIE BEAM BARRIER (TYPE M) - STANDARD BARRIER RAILING SECTION",
+   "verified": true
+  },
+  "A78M2": {
+   "page": 158,
+   "sheet": 135,
+   "title": "THRIE BEAM BARRIER (TYPE M) - STANDARD HARDWARE DETAILS",
+   "verified": true
+  },
+  "A78M3": {
+   "page": 159,
+   "sheet": 136,
+   "title": "THRIE BEAM BARRIER (TYPE M) - POST AND BLOCK DETAILS",
+   "verified": true
+  },
+  "A78P1": {
+   "page": 160,
+   "sheet": 137,
+   "title": "TRANSITION TO MIDWEST GUARDRAIL SYSTEM",
+   "verified": true
+  },
+  "A78P2": {
+   "page": 161,
+   "sheet": 138,
+   "title": "THRIE BEAM BARRIER (TYPE M) - TRANSITION TO THRIE BEAM RAIL",
+   "verified": true
+  },
+  "A78Q1": {
+   "page": 162,
+   "sheet": 139,
+   "title": "THRIE BEAM BARRIER (TYPE M) - END ANCHORS",
+   "verified": true
+  },
+  "A78Q2": {
+   "page": 163,
+   "sheet": 140,
+   "title": "DOUBLE THRIE BEAM BARRIER (TYPE M) - EMERGENCY PASSAGEWAY DETAILS",
+   "verified": true
+  },
+  "A78Q3": {
+   "page": 164,
+   "sheet": 141,
+   "title": "THRIE BEAM BARRIER (TYPE M) - AT FIXED OBJECTS IN MEDIAN",
+   "verified": true
+  },
+  "A78R": {
+   "page": 165,
+   "sheet": 142,
+   "title": "FOR CONNECTION TO BRIDGE RAILING",
+   "verified": true
+  },
+  "A79A1": {
+   "page": 166,
+   "sheet": 143,
+   "title": "TRANSITION RAILING (TYPE AGT)",
+   "verified": true
+  },
+  "A79A2": {
+   "page": 167,
+   "sheet": 144,
+   "title": "TRANSITION RAILING (TYPE AGT) TO THRIE BEAM BARRIER (TYPE M)",
+   "verified": true
+  },
+  "A79A3": {
+   "page": 168,
+   "sheet": 145,
+   "title": "TRANSITION RAILING (TYPE AGT) DETAILS",
+   "verified": true
+  },
+  "A79B1": {
+   "page": 169,
+   "sheet": 146,
+   "title": "TRANSITION RAILING (TYPE AGT) TO BRIDGE RAILINGS WITHOUT SIDEWALKS",
+   "verified": true
+  },
+  "A79B2": {
+   "page": 170,
+   "sheet": 147,
+   "title": "TRANSITION RAILING (TYPE AGT) TO BRIDGE RAILINGS WITH SIDEWALKS",
+   "verified": true
+  },
+  "A79C1": {
+   "page": 171,
+   "sheet": 148,
+   "title": "TRANSITION RAILING (TYPE AGT) CONNECTIONS TO ABUTMENTS AND WALLS",
+   "verified": true
+  },
+  "A79C2": {
+   "page": 172,
+   "sheet": 149,
+   "title": "DEPARTING TRANSITION CONNECTIONS TO ABUTMENTS AND WALLS",
+   "verified": true
+  },
+  "A81A": {
+   "page": 173,
+   "sheet": null,
+   "title": "CRASH CUSHION - SAND FILLED (UNIDIRECTIONAL)",
+   "verified": true
+  },
+  "A81B": {
+   "page": 174,
+   "sheet": 151,
+   "title": "CRASH CUSHION - SAND FILLED (UNIDIRECTIONAL)",
+   "verified": true
+  },
+  "A81C": {
+   "page": 175,
+   "sheet": 152,
+   "title": "CRASH CUSHION - SAND FILLED (BIDIRECTIONAL)",
+   "verified": true
+  },
+  "A84A": {
+   "page": 176,
+   "sheet": 153,
+   "title": "TEMPORARY DESERT TORTOISE FENCE",
+   "verified": true
+  },
+  "A84B": {
+   "page": 177,
+   "sheet": 154,
+   "title": "DESERT TORTOISE FENCE",
+   "verified": true
+  },
+  "A85": {
+   "page": 178,
+   "sheet": null,
+   "title": "CHAIN LINK FENCE",
+   "verified": true
+  },
+  "A85A": {
+   "page": 179,
+   "sheet": 156,
+   "title": "CHAIN LINK FENCE DETAILS",
+   "verified": true
+  },
+  "A85B": {
+   "page": 180,
+   "sheet": 157,
+   "title": "CHAIN LINK FENCE DETAILS",
+   "verified": true
+  },
+  "A86": {
+   "page": 181,
+   "sheet": 158,
+   "title": "BARBED WIRE AND WIRE MESH FENCES",
+   "verified": true
+  },
+  "A86A": {
+   "page": 182,
+   "sheet": 159,
+   "title": "BARBED WIRE AND WIRE MESH FENCE DETAIL ON SHARP BREAK IN GRADE",
+   "verified": true
+  },
+  "A86B": {
+   "page": 183,
+   "sheet": null,
+   "title": "BARBED WIRE AND WIRE MESH FENCE DETAILS",
+   "verified": true
+  },
+  "A86C": {
+   "page": 184,
+   "sheet": 161,
+   "title": "BARBED WIRE AND WIRE MESH FENCE DETAILS AT DITCH CROSSING",
+   "verified": true
+  },
+  "A86D": {
+   "page": 185,
+   "sheet": 162,
+   "title": "BARBED WIRE AND WIRE MESH FENCE - MISCELLANEOUS DETAILS",
+   "verified": true
+  },
+  "A87A": {
+   "page": 186,
+   "sheet": 163,
+   "title": "CURBS AND DRIVEWAYS",
+   "verified": true
+  },
+  "A87B": {
+   "page": 187,
+   "sheet": 164,
+   "title": "HOT MIX ASPHALT DIKES",
+   "verified": true
+  },
+  "A88A": {
+   "page": 188,
+   "sheet": null,
+   "title": "CURB RAMP DETAILS",
+   "verified": true
+  },
+  "A88B": {
+   "page": 189,
+   "sheet": 166,
+   "title": "CURB RAMP AND ISLAND PASSAGEWAY DETAILS",
+   "verified": true
+  },
+  "A90A": {
+   "page": 190,
+   "sheet": 167,
+   "title": "ACCESSIBLE PARKING OFF-STREET",
+   "verified": true
+  },
+  "A90B": {
+   "page": 191,
+   "sheet": 168,
+   "title": "ACCESSIBLE PARKING ON-STREET",
+   "verified": true
+  },
+  "B0-1": {
+   "page": 392,
+   "sheet": 369,
+   "title": "BRIDGE DETAILS",
+   "verified": true
+  },
+  "B0-13": {
+   "page": 395,
+   "sheet": 372,
+   "title": "BRIDGE DETAILS",
+   "verified": true
+  },
+  "B0-3": {
+   "page": 393,
+   "sheet": 370,
+   "title": "BRIDGE DETAILS",
+   "verified": true
+  },
+  "B0-5": {
+   "page": 394,
+   "sheet": 371,
+   "title": "BRIDGE DETAILS",
+   "verified": true
+  },
+  "B11-200": {
+   "page": 451,
+   "sheet": 428,
+   "title": "CALIFORNIA ST-75 BRIDGE RAIL DETAILS No. 1",
+   "verified": true
+  },
+  "B11-201": {
+   "page": 452,
+   "sheet": 429,
+   "title": "CALIFORNIA ST-75 BRIDGE RAIL DETAILS No. 2",
+   "verified": true
+  },
+  "B11-202": {
+   "page": 453,
+   "sheet": 430,
+   "title": "CALIFORNIA ST-75 BRIDGE RAIL DETAILS No. 3",
+   "verified": true
+  },
+  "B11-205": {
+   "page": 454,
+   "sheet": 431,
+   "title": "CALIFORNIA ST-75SW BRIDGE RAIL DETAILS No. 1",
+   "verified": true
+  },
+  "B11-206": {
+   "page": 455,
+   "sheet": 432,
+   "title": "CALIFORNIA ST-75SW BRIDGE RAIL DETAILS No. 2",
+   "verified": true
+  },
+  "B11-207": {
+   "page": 456,
+   "sheet": 433,
+   "title": "CALIFORNIA ST-75SW BRIDGE RAIL DETAILS No. 3",
+   "verified": true
+  },
+  "B11-210": {
+   "page": 457,
+   "sheet": 434,
+   "title": "CALIFORNIA ST-76 BRIDGE RAIL DETAILS No. 1",
+   "verified": true
+  },
+  "B11-211": {
+   "page": 458,
+   "sheet": 435,
+   "title": "CALIFORNIA ST-76 BRIDGE RAIL DETAILS No. 2",
+   "verified": true
+  },
+  "B11-212": {
+   "page": 459,
+   "sheet": 436,
+   "title": "CALIFORNIA ST-76 BRIDGE RAIL DETAILS No. 3",
+   "verified": true
+  },
+  "B11-215": {
+   "page": 460,
+   "sheet": 437,
+   "title": "CALIFORNIA ST-76SW BRIDGE RAIL DETAILS No. 1",
+   "verified": true
+  },
+  "B11-216": {
+   "page": 461,
+   "sheet": 438,
+   "title": "CALIFORNIA ST-76SW BRIDGE RAIL DETAILS No. 2",
+   "verified": true
+  },
+  "B11-217": {
+   "page": 462,
+   "sheet": 439,
+   "title": "CALIFORNIA ST-76SW BRIDGE RAIL DETAILS No. 3",
+   "verified": true
+  },
+  "B11-220": {
+   "page": 463,
+   "sheet": 440,
+   "title": "ST-76, AND ST-76SW POST AND RAIL DETAILS",
+   "verified": true
+  },
+  "B11-221": {
+   "page": 464,
+   "sheet": 441,
+   "title": "ST-76, AND ST-76SW RAIL SPLICE DETAILS",
+   "verified": true
+  },
+  "B11-222": {
+   "page": 465,
+   "sheet": 442,
+   "title": "ST-76, AND ST-76SW PARAPET SHOE DETAILS",
+   "verified": true
+  },
+  "B11-47": {
+   "page": 433,
+   "sheet": 410,
+   "title": "CABLE RAILING",
+   "verified": true
+  },
+  "B11-51": {
+   "page": 434,
+   "sheet": 411,
+   "title": "TUBULAR HANDRAILING",
+   "verified": true
+  },
+  "B11-52": {
+   "page": 435,
+   "sheet": 412,
+   "title": "CHAIN LINK RAILING TYPE 7",
+   "verified": true
+  },
+  "B11-58": {
+   "page": 436,
+   "sheet": 413,
+   "title": "CONCRETE BARRIER TYPE 732SW DETAILS No. 1",
+   "verified": true
+  },
+  "B11-59": {
+   "page": 437,
+   "sheet": 414,
+   "title": "CONCRETE BARRIER TYPE 732SW DETAILS No. 2",
+   "verified": true
+  },
+  "B11-59A": {
+   "page": 438,
+   "sheet": 415,
+   "title": "CONCRETE BARRIER TYPE 732SW DETAILS No. 3",
+   "verified": true
+  },
+  "B11-7": {
+   "page": 432,
+   "sheet": 409,
+   "title": "CHAIN LINK RAILING",
+   "verified": true
+  },
+  "B11-79": {
+   "page": 439,
+   "sheet": 416,
+   "title": "CONCRETE BARRIER TYPE 836 DETAILS No. 1",
+   "verified": true
+  },
+  "B11-80": {
+   "page": 440,
+   "sheet": 417,
+   "title": "CONCRETE BARRIER TYPE 836 DETAILS No. 2",
+   "verified": true
+  },
+  "B11-80A": {
+   "page": 441,
+   "sheet": 418,
+   "title": "CONCRETE BARRIER TYPE 836 DETAILS No. 3",
+   "verified": true
+  },
+  "B11-81": {
+   "page": 442,
+   "sheet": 419,
+   "title": "CONCRETE BARRIER TYPE 842 DETAILS No. 1",
+   "verified": true
+  },
+  "B11-82": {
+   "page": 443,
+   "sheet": 420,
+   "title": "CONCRETE BARRIER TYPE 842 DETAILS No. 2",
+   "verified": true
+  },
+  "B11-82A": {
+   "page": 444,
+   "sheet": 421,
+   "title": "CONCRETE BARRIER TYPE 842 DETAILS No. 3",
+   "verified": true
+  },
+  "B11-83": {
+   "page": 445,
+   "sheet": 422,
+   "title": "CONCRETE BARRIER TYPE 85 DETAILS No. 1",
+   "verified": true
+  },
+  "B11-83A": {
+   "page": 446,
+   "sheet": 423,
+   "title": "CONCRETE BARRIER TYPE 85 DETAILS No. 2",
+   "verified": true
+  },
+  "B11-84": {
+   "page": 447,
+   "sheet": 424,
+   "title": "CONCRETE BARRIER TYPE 85 DETAILS No. 3",
+   "verified": true
+  },
+  "B11-85": {
+   "page": 448,
+   "sheet": 425,
+   "title": "CONCRETE BARRIER TYPE 85 DETAILS No. 4",
+   "verified": true
+  },
+  "B11-86": {
+   "page": 449,
+   "sheet": 426,
+   "title": "CONCRETE BARRIER TYPE 85 DETAILS No. 5",
+   "verified": true
+  },
+  "B11-87": {
+   "page": 450,
+   "sheet": 427,
+   "title": "CONCRETE BARRIER TYPE 85 DETAILS No. 6",
+   "verified": true
+  },
+  "B14-1": {
+   "page": 466,
+   "sheet": 443,
+   "title": "STRUCTURAL STEEL PLATE VEHICULAR UNDERCROSSING",
+   "verified": true
+  },
+  "B14-3": {
+   "page": 467,
+   "sheet": 444,
+   "title": "COMMUNICATION AND SPRINKLER CONTROL CONDUITS (CONDUIT LESS THAN 4\")",
+   "verified": true
+  },
+  "B14-4": {
+   "page": 468,
+   "sheet": 445,
+   "title": "WATER SUPPLY LINE (BRIDGE) (PIPE SIZES LESS THAN 4\")",
+   "verified": true
+  },
+  "B14-5": {
+   "page": 469,
+   "sheet": 446,
+   "title": "WATER SUPPLY LINE (DETAILS) (PIPE SIZES LESS THAN 4\")",
+   "verified": true
+  },
+  "B15-1": {
+   "page": 470,
+   "sheet": 447,
+   "title": "SOUND WALL MASONRY BLOCK ON FOOTING DETAILS (1)",
+   "verified": true
+  },
+  "B15-10": {
+   "page": 479,
+   "sheet": 456,
+   "title": "5'-0\" ACCESS GATE DETAILS (1)",
+   "verified": true
+  },
+  "B15-11": {
+   "page": 480,
+   "sheet": 457,
+   "title": "5'-0\" ACCESS GATE DETAILS (2)",
+   "verified": true
+  },
+  "B15-12": {
+   "page": 481,
+   "sheet": 458,
+   "title": "SOUND WALL MASONRY BLOCK ON BARRIER - 5'-0\" ACCESS GATE DETAILS (1)",
+   "verified": true
+  },
+  "B15-13": {
+   "page": 482,
+   "sheet": 459,
+   "title": "SOUND WALL MASONRY BLOCK ON BARRIER - 5'-0\" ACCESS GATE DETAILS (2)",
+   "verified": true
+  },
+  "B15-14": {
+   "page": 483,
+   "sheet": 460,
+   "title": "SOUND WALL MASONRY BLOCK ACCESS GATE LOCKING DETAILS",
+   "verified": true
+  },
+  "B15-15": {
+   "page": 484,
+   "sheet": 461,
+   "title": "FOR SPANNING UTILITIES",
+   "verified": true
+  },
+  "B15-2": {
+   "page": 471,
+   "sheet": 448,
+   "title": "SOUND WALL MASONRY BLOCK ON FOOTING DETAILS (2)",
+   "verified": true
+  },
+  "B15-3": {
+   "page": 472,
+   "sheet": 449,
+   "title": "SOUND WALL MASONRY BLOCK ON PILE CAP DETAILS (1)",
+   "verified": true
+  },
+  "B15-4": {
+   "page": 473,
+   "sheet": 450,
+   "title": "SOUND WALL MASONRY BLOCK ON PILE CAP DETAILS (2)",
+   "verified": true
+  },
+  "B15-5": {
+   "page": 474,
+   "sheet": 451,
+   "title": "SOUND WALL MASONRY BLOCK ON PILE CAP DETAILS (3)",
+   "verified": true
+  },
+  "B15-6": {
+   "page": 475,
+   "sheet": 452,
+   "title": "SOUND WALL MASONRY BLOCK ON TYPE 836S/SV BARRIER DETAILS (1)",
+   "verified": true
+  },
+  "B15-7": {
+   "page": 476,
+   "sheet": 453,
+   "title": "SOUND WALL MASONRY BLOCK ON TYPE 836S/SV BARRIER DETAILS (2)",
+   "verified": true
+  },
+  "B15-8": {
+   "page": 477,
+   "sheet": 454,
+   "title": "SOUND WALL MASONRY BLOCK ON TYPE 836S/SV BARRIER DETAILS (3)",
+   "verified": true
+  },
+  "B15-9": {
+   "page": 478,
+   "sheet": 455,
+   "title": "SOUND WALL MASONRY BLOCK MISCELLANEOUS DETAILS",
+   "verified": true
+  },
+  "B2-10": {
+   "page": 400,
+   "sheet": 377,
+   "title": "LOAD TEST PILE DETAILS (2)",
+   "verified": true
+  },
+  "B2-11": {
+   "page": 401,
+   "sheet": 378,
+   "title": "LOAD TEST PILE DETAILS (3)",
+   "verified": true
+  },
+  "B2-3": {
+   "page": 396,
+   "sheet": 373,
+   "title": "16\" AND 24\" CAST-IN-DRILLED-HOLE CONCRETE PILE",
+   "verified": true
+  },
+  "B2-5": {
+   "page": 397,
+   "sheet": 374,
+   "title": "PILE DETAILS - CLASS 90 AND CLASS 140",
+   "verified": true
+  },
+  "B2-8": {
+   "page": 398,
+   "sheet": 375,
+   "title": "PILE DETAILS - CLASS 200",
+   "verified": true
+  },
+  "B2-9": {
+   "page": 399,
+   "sheet": 376,
+   "title": "LOAD TEST PILE DETAILS (1)",
+   "verified": true
+  },
+  "B3-1A": {
+   "page": 402,
+   "sheet": 379,
+   "title": "RETAINING WALL TYPE 1 (CASE 1)",
+   "verified": true
+  },
+  "B3-1B": {
+   "page": 403,
+   "sheet": 380,
+   "title": "RETAINING WALL TYPE 1 (CASE 2)",
+   "verified": true
+  },
+  "B3-1C": {
+   "page": 404,
+   "sheet": 381,
+   "title": "RETAINING WALL TYPE 1 (CASE 3)",
+   "verified": true
+  },
+  "B3-3A": {
+   "page": 405,
+   "sheet": 382,
+   "title": "RETAINING WALL TYPE 1A (CASE 1)",
+   "verified": true
+  },
+  "B3-3B": {
+   "page": 406,
+   "sheet": 383,
+   "title": "RETAINING WALL TYPE 1A (CASE 2)",
+   "verified": true
+  },
+  "B3-4A": {
+   "page": 407,
+   "sheet": 384,
+   "title": "RETAINING WALL TYPE 5 (CASE 1)",
+   "verified": true
+  },
+  "B3-4B": {
+   "page": 408,
+   "sheet": 385,
+   "title": "RETAINING WALL TYPE 5 (CASE 2)",
+   "verified": true
+  },
+  "B3-4C": {
+   "page": 409,
+   "sheet": 386,
+   "title": "RETAINING WALL TYPE 5 (CASE 3)",
+   "verified": true
+  },
+  "B3-5": {
+   "page": 410,
+   "sheet": 387,
+   "title": "RETAINING WALL DETAILS No. 1",
+   "verified": true
+  },
+  "B3-6": {
+   "page": 411,
+   "sheet": 388,
+   "title": "RETAINING WALL DETAILS No. 2",
+   "verified": true
+  },
+  "B3-7A": {
+   "page": 412,
+   "sheet": 389,
+   "title": "RETAINING WALL TYPE 6 (CASE 1)",
+   "verified": true
+  },
+  "B3-7B": {
+   "page": 413,
+   "sheet": 390,
+   "title": "RETAINING WALL TYPE 6 (CASE 2)",
+   "verified": true
+  },
+  "B3-7C": {
+   "page": 414,
+   "sheet": 391,
+   "title": "RETAINING WALL TYPE 6 DETAILS",
+   "verified": true
+  },
+  "B6-1": {
+   "page": 415,
+   "sheet": 392,
+   "title": "T-BEAM DETAILS",
+   "verified": true
+  },
+  "B6-10": {
+   "page": 416,
+   "sheet": 393,
+   "title": "UTILITY OPENINGS - T-BEAM",
+   "verified": true
+  },
+  "B6-21": {
+   "page": 417,
+   "sheet": 394,
+   "title": "JOINT SEALS (MAXIMUM MOVEMENT RANGE = 2\")",
+   "verified": true
+  },
+  "B7-1": {
+   "page": 418,
+   "sheet": 395,
+   "title": "BOX GIRDER DETAILS",
+   "verified": true
+  },
+  "B7-10": {
+   "page": 423,
+   "sheet": 400,
+   "title": "UTILITY OPENING - BOX GIRDER",
+   "verified": true
+  },
+  "B7-11": {
+   "page": 424,
+   "sheet": 401,
+   "title": "UTILITY DETAILS",
+   "verified": true
+  },
+  "B7-5": {
+   "page": 419,
+   "sheet": 396,
+   "title": "DECK DRAINS",
+   "verified": true
+  },
+  "B7-6": {
+   "page": 420,
+   "sheet": 397,
+   "title": "DECK DRAINS - TYPES D-1 AND D-2",
+   "verified": true
+  },
+  "B7-7": {
+   "page": 421,
+   "sheet": 398,
+   "title": "DECK DRAIN - TYPE D-3",
+   "verified": true
+  },
+  "B7-8": {
+   "page": 422,
+   "sheet": 399,
+   "title": "DECK DRAINAGE DETAILS",
+   "verified": true
+  },
+  "B8-5": {
+   "page": 425,
+   "sheet": 402,
+   "title": "CAST-IN-PLACE POST-TENSIONED GIRDER DETAILS",
+   "verified": true
+  },
+  "B9-1": {
+   "page": 426,
+   "sheet": 403,
+   "title": "STRUCTURE APPROACH - TYPE N (30)",
+   "verified": true
+  },
+  "B9-2": {
+   "page": 427,
+   "sheet": 404,
+   "title": "STRUCTURE APPROACH - TYPE R (30)",
+   "verified": true
+  },
+  "B9-3": {
+   "page": 428,
+   "sheet": 405,
+   "title": "STRUCTURE APPROACH - TYPE R (10)",
+   "verified": true
+  },
+  "B9-4": {
+   "page": 429,
+   "sheet": 406,
+   "title": "STRUCTURE APPROACH - TYPE EQ (10)",
+   "verified": true
+  },
+  "B9-5": {
+   "page": 430,
+   "sheet": 407,
+   "title": "STRUCTURE APPROACH - SLAB DETAILS",
+   "verified": true
+  },
+  "B9-6": {
+   "page": 431,
+   "sheet": 408,
+   "title": "STRUCTURE APPROACH - DRAINAGE DETAILS",
+   "verified": true
+  },
+  "D100A": {
+   "page": 297,
+   "sheet": 274,
+   "title": "GABION BASKET DETAILS No. 1",
+   "verified": true
+  },
+  "D100B": {
+   "page": 298,
+   "sheet": null,
+   "title": "GABION BASKET DETAILS No. 2",
+   "verified": true
+  },
+  "D102": {
+   "page": 299,
+   "sheet": 276,
+   "title": "UNDERDRAINS",
+   "verified": true
+  },
+  "D118": {
+   "page": 300,
+   "sheet": 277,
+   "title": "LADDER DETAILS",
+   "verified": true
+  },
+  "D131": {
+   "page": 301,
+   "sheet": 278,
+   "title": "INFILTRATION TRENCH AND OBSERVATION WELL",
+   "verified": true
+  },
+  "D139A": {
+   "page": 302,
+   "sheet": 279,
+   "title": "GROSS SOLIDS REMOVAL DEVICE - INCLINED SCREEN LEGEND",
+   "verified": true
+  },
+  "D139B": {
+   "page": 303,
+   "sheet": null,
+   "title": "GROSS SOLIDS REMOVAL DEVICE - INCLINED SCREEN LAYOUT",
+   "verified": true
+  },
+  "D139C": {
+   "page": 304,
+   "sheet": 281,
+   "title": "GROSS SOLIDS REMOVAL DEVICE - INCLINED SCREEN DETAILS No. 1",
+   "verified": true
+  },
+  "D139D": {
+   "page": 305,
+   "sheet": 282,
+   "title": "GROSS SOLIDS REMOVAL DEVICE - INCLINED SCREEN DETAILS No. 2",
+   "verified": true
+  },
+  "D139E": {
+   "page": 306,
+   "sheet": 283,
+   "title": "WALL OPENING DETAILS",
+   "verified": true
+  },
+  "D139F1": {
+   "page": 307,
+   "sheet": 284,
+   "title": "WEDGE-WIRE SCREEN",
+   "verified": true
+  },
+  "D139F2": {
+   "page": 308,
+   "sheet": null,
+   "title": "WEDGE-WIRE SCREEN",
+   "verified": true
+  },
+  "D139G1": {
+   "page": 309,
+   "sheet": 286,
+   "title": "PULTRUDED FRP SCREEN",
+   "verified": true
+  },
+  "D139G2": {
+   "page": 310,
+   "sheet": 287,
+   "title": "PULTRUDED FRP SCREEN",
+   "verified": true
+  },
+  "D140A": {
+   "page": 311,
+   "sheet": 288,
+   "title": "GROSS SOLIDS REMOVAL DEVICE - LINEAR RADIAL LEGEND",
+   "verified": true
+  },
+  "D140B": {
+   "page": 312,
+   "sheet": 289,
+   "title": "GROSS SOLIDS REMOVAL DEVICE - LINEAR RADIAL LAYOUT",
+   "verified": true
+  },
+  "D140C": {
+   "page": 313,
+   "sheet": null,
+   "title": "GROSS SOLIDS REMOVAL DEVICE - LINEAR RADIAL DETAILS",
+   "verified": true
+  },
+  "D140D": {
+   "page": 314,
+   "sheet": 291,
+   "title": "GROSS SOLIDS REMOVAL DEVICE - LINEAR RADIAL OVERFLOW PIPE DETAILS",
+   "verified": true
+  },
+  "D140E": {
+   "page": 315,
+   "sheet": 292,
+   "title": "GROSS SOLIDS REMOVAL DEVICE - LINEAR RADIAL SCREENED PIPE DETAILS",
+   "verified": true
+  },
+  "D140F": {
+   "page": 316,
+   "sheet": 293,
+   "title": "GROSS SOLIDS REMOVAL DEVICE - LINEAR RADIAL GRATE PANEL DETAILS",
+   "verified": true
+  },
+  "D140G": {
+   "page": 317,
+   "sheet": 294,
+   "title": "GROSS SOLIDS REMOVAL DEVICE - LINEAR RADIAL (HIGH VELOCITY) LAYOUT",
+   "verified": true
+  },
+  "D140H": {
+   "page": 318,
+   "sheet": null,
+   "title": "GROSS SOLIDS REMOVAL DEVICE - LINEAR RADIAL (HIGH VELOCITY) DETAILS",
+   "verified": true
+  },
+  "D71": {
+   "page": 227,
+   "sheet": 204,
+   "title": "DRAINAGE INLET MARKERS",
+   "verified": true
+  },
+  "D72A": {
+   "page": 228,
+   "sheet": null,
+   "title": "CIP DRAINAGE INLETS - TYPES OS, OL AND GOL",
+   "verified": true
+  },
+  "D72B": {
+   "page": 229,
+   "sheet": 206,
+   "title": "CIP DRAINAGE INLETS - TYPES G1, G2, G3, G4, G5 AND G6",
+   "verified": true
+  },
+  "D72C": {
+   "page": 230,
+   "sheet": 207,
+   "title": "CIP DRAINAGE INLETS - TYPES G1, G2, G3, G4, G5 AND G6",
+   "verified": true
+  },
+  "D72D": {
+   "page": 231,
+   "sheet": 208,
+   "title": "CIP DRAINAGE INLETS - TYPES GT1, GT2, GT3 AND GT4",
+   "verified": true
+  },
+  "D72E": {
+   "page": 232,
+   "sheet": 209,
+   "title": "CIP DRAINAGE INLETS - TYPES GO AND GDO",
+   "verified": true
+  },
+  "D72F": {
+   "page": 233,
+   "sheet": null,
+   "title": "CIP DRAINAGE INLET NOTES",
+   "verified": true
+  },
+  "D72G": {
+   "page": 234,
+   "sheet": 211,
+   "title": "CIP DRAINAGE INLET TABLES",
+   "verified": true
+  },
+  "D73A": {
+   "page": 235,
+   "sheet": 212,
+   "title": "PRECAST DRAINAGE INLETS - TYPES OS, OL AND GOL",
+   "verified": true
+  },
+  "D73B": {
+   "page": 236,
+   "sheet": 213,
+   "title": "PRECAST DRAINAGE INLETS - TYPES G1, G2, G3, G4, G5 AND G6",
+   "verified": true
+  },
+  "D73C": {
+   "page": 237,
+   "sheet": 214,
+   "title": "PRECAST DRAINAGE INLETS - TYPES G1, G2, G3, G4, G5 AND G6",
+   "verified": true
+  },
+  "D73D": {
+   "page": 238,
+   "sheet": null,
+   "title": "PRECAST DRAINAGE INLETS - TYPES GT1, GT2, GT3 AND GT4",
+   "verified": true
+  },
+  "D73E": {
+   "page": 239,
+   "sheet": 216,
+   "title": "PRECAST DRAINAGE INLETS - TYPES GO AND GDO",
+   "verified": true
+  },
+  "D73F": {
+   "page": 240,
+   "sheet": 217,
+   "title": "PRECAST DRAINAGE INLET NOTES",
+   "verified": true
+  },
+  "D73G": {
+   "page": 241,
+   "sheet": 218,
+   "title": "PRECAST DRAINAGE INLET TABLES",
+   "verified": true
+  },
+  "D74": {
+   "page": 242,
+   "sheet": 219,
+   "title": "DRAINAGE INLET DETAILS",
+   "verified": true
+  },
+  "D75A": {
+   "page": 243,
+   "sheet": null,
+   "title": "STEEL PIPE INLETS",
+   "verified": true
+  },
+  "D75B": {
+   "page": 244,
+   "sheet": 221,
+   "title": "CONCRETE PIPE INLETS",
+   "verified": true
+  },
+  "D75C": {
+   "page": 245,
+   "sheet": 222,
+   "title": "PIPE INLETS - LADDER AND TRASH RACK DETAILS",
+   "verified": true
+  },
+  "D77A": {
+   "page": 246,
+   "sheet": 223,
+   "title": "GRATE DETAILS No. 1",
+   "verified": true
+  },
+  "D77B": {
+   "page": 247,
+   "sheet": 224,
+   "title": "GRATE DETAILS No. 2",
+   "verified": true
+  },
+  "D77C": {
+   "page": 248,
+   "sheet": null,
+   "title": "AND TRASH RACK FOR TYPE OCP INLET",
+   "verified": true
+  },
+  "D78A": {
+   "page": 249,
+   "sheet": 226,
+   "title": "GUTTER DEPRESSIONS",
+   "verified": true
+  },
+  "D78B": {
+   "page": 250,
+   "sheet": 227,
+   "title": "INLET DEPRESSIONS - CONCRETE SHOULDERS",
+   "verified": true
+  },
+  "D78C": {
+   "page": 251,
+   "sheet": 228,
+   "title": "INLET DEPRESSIONS - HOT MIX ASPHALT SHOULDERS",
+   "verified": true
+  },
+  "D79": {
+   "page": 252,
+   "sheet": 229,
+   "title": "PRECAST REINFORCED CONCRETE PIPE - DIRECT DESIGN METHOD",
+   "verified": true
+  },
+  "D79A": {
+   "page": 253,
+   "sheet": 230,
+   "title": "PRECAST REINFORCED CONCRETE PIPE - DIRECT DESIGN METHOD",
+   "verified": true
+  },
+  "D80": {
+   "page": 254,
+   "sheet": 231,
+   "title": "CAST-IN-PLACE REINFORCED CONCRETE SINGLE BOX CULVERT",
+   "verified": true
+  },
+  "D81": {
+   "page": 255,
+   "sheet": 232,
+   "title": "CAST-IN-PLACE REINFORCED CONCRETE DOUBLE BOX CULVERT",
+   "verified": true
+  },
+  "D82": {
+   "page": 256,
+   "sheet": 233,
+   "title": "CAST-IN-PLACE REINFORCED CONCRETE BOX CULVERT - MISCELLANEOUS DETAILS",
+   "verified": true
+  },
+  "D83A": {
+   "page": 257,
+   "sheet": 234,
+   "title": "PRECAST REINFORCED CONCRETE BOX CULVERT",
+   "verified": true
+  },
+  "D83B": {
+   "page": 258,
+   "sheet": 235,
+   "title": "PRECAST REINFORCED CONCRETE BOX CULVERT - MISCELLANEOUS DETAILS",
+   "verified": true
+  },
+  "D84": {
+   "page": 259,
+   "sheet": 236,
+   "title": "BOX CULVERT WINGWALLS - TYPES A, B AND C",
+   "verified": true
+  },
+  "D85": {
+   "page": 260,
+   "sheet": 237,
+   "title": "BOX CULVERT WINGWALLS - TYPES D AND E",
+   "verified": true
+  },
+  "D86A": {
+   "page": 261,
+   "sheet": 238,
+   "title": "BOX CULVERT WARPED WINGWALLS",
+   "verified": true
+  },
+  "D86B": {
+   "page": 262,
+   "sheet": 239,
+   "title": "PIPE CULVERT HEADWALLS, ENDWALLS AND WARPED WINGWALLS",
+   "verified": true
+  },
+  "D86C": {
+   "page": 263,
+   "sheet": 240,
+   "title": "ARCH CULVERT HEADWALLS, ENDWALLS AND WARPED WINGWALLS",
+   "verified": true
+  },
+  "D87A": {
+   "page": 264,
+   "sheet": 241,
+   "title": "CORRUGATED METAL PIPE DOWNDRAIN DETAILS",
+   "verified": true
+  },
+  "D87B": {
+   "page": 265,
+   "sheet": 242,
+   "title": "PLASTIC PIPE DOWNDRAIN DETAILS",
+   "verified": true
+  },
+  "D87C": {
+   "page": 266,
+   "sheet": 243,
+   "title": "CABLE ANCHORAGE SYSTEM",
+   "verified": true
+  },
+  "D87D": {
+   "page": 267,
+   "sheet": 244,
+   "title": "OVERSIDE DRAINS",
+   "verified": true
+  },
+  "D88": {
+   "page": 268,
+   "sheet": 245,
+   "title": "CONSTRUCTION LOADS ON CULVERTS",
+   "verified": true
+  },
+  "D88A": {
+   "page": 269,
+   "sheet": 246,
+   "title": "ARCHES AND VEHICULAR UNDERCROSSING",
+   "verified": true
+  },
+  "D89A": {
+   "page": 270,
+   "sheet": 247,
+   "title": "PIPE CULVERT HEADWALLS - STRAIGHT AND \"L\"",
+   "verified": true
+  },
+  "D89B": {
+   "page": 271,
+   "sheet": 248,
+   "title": "PIPE CULVERT HEADWALLS - STRAIGHT AND \"L\"",
+   "verified": true
+  },
+  "D90": {
+   "page": 272,
+   "sheet": 249,
+   "title": "PIPE CULVERT HEADWALLS, ENDWALLS AND WINGWALLS - TYPES A, B AND C",
+   "verified": true
+  },
+  "D91A": {
+   "page": 273,
+   "sheet": 250,
+   "title": "CAST-IN-PLACE REINFORCED CONCRETE JUNCTION STRUCTURE",
+   "verified": true
+  },
+  "D91B": {
+   "page": 274,
+   "sheet": 251,
+   "title": "CAST-IN-PLACE REINFORCED CONCRETE JUNCTION STRUCTURE",
+   "verified": true
+  },
+  "D93A": {
+   "page": 275,
+   "sheet": 252,
+   "title": "PIPE RISER CONNECTIONS",
+   "verified": true
+  },
+  "D93B": {
+   "page": 276,
+   "sheet": 253,
+   "title": "DRAINAGE INLET RISER CONNECTIONS",
+   "verified": true
+  },
+  "D93C": {
+   "page": 277,
+   "sheet": 254,
+   "title": "PIPE RISER WITH DEBRIS RACK CAGE",
+   "verified": true
+  },
+  "D94A": {
+   "page": 278,
+   "sheet": null,
+   "title": "METAL AND PLASTIC FLARED END SECTIONS",
+   "verified": true
+  },
+  "D94B": {
+   "page": 279,
+   "sheet": 256,
+   "title": "CONCRETE FLARED END SECTIONS",
+   "verified": true
+  },
+  "D97A": {
+   "page": 280,
+   "sheet": 257,
+   "title": "ANNULAR COUPLING BAND, BAR AND STRAP, AND ANGLE CONNECTIONS",
+   "verified": true
+  },
+  "D97C": {
+   "page": 281,
+   "sheet": 258,
+   "title": "HELICAL AND UNIVERSAL COUPLERS",
+   "verified": true
+  },
+  "D97D": {
+   "page": 282,
+   "sheet": 259,
+   "title": "CORRUGATED METAL PIPE COUPLING DETAILS No. 4 - HUGGER COUPLING BANDS",
+   "verified": true
+  },
+  "D97E": {
+   "page": 283,
+   "sheet": null,
+   "title": "CORRUGATED METAL PIPE COUPLING DETAILS No. 5 - STANDARD JOINT",
+   "verified": true
+  },
+  "D97F": {
+   "page": 284,
+   "sheet": 261,
+   "title": "CORRUGATED METAL PIPE COUPLING DETAILS No. 6 - POSITIVE JOINT",
+   "verified": true
+  },
+  "D97G": {
+   "page": 285,
+   "sheet": 262,
+   "title": "CORRUGATED METAL PIPE COUPLING DETAILS No. 7 - DOWNDRAIN",
+   "verified": true
+  },
+  "D97H": {
+   "page": 286,
+   "sheet": 263,
+   "title": "STANDARD AND POSITIVE JOINTS",
+   "verified": true
+  },
+  "D97I": {
+   "page": 287,
+   "sheet": 264,
+   "title": "STANDARD AND POSITIVE JOINTS",
+   "verified": true
+  },
+  "D97J": {
+   "page": 288,
+   "sheet": null,
+   "title": "COMPOSITE STEEL SPIRAL RIB PIPE WITH SMOOTH INTERIOR - STANDARD JOINT",
+   "verified": true
+  },
+  "D98A": {
+   "page": 289,
+   "sheet": 266,
+   "title": "SLOTTED CORRUGATED STEEL PIPE DRAIN DETAILS",
+   "verified": true
+  },
+  "D98B": {
+   "page": 290,
+   "sheet": 267,
+   "title": "SLOTTED CORRUGATED STEEL PIPE DRAIN DETAILS",
+   "verified": true
+  },
+  "D98D": {
+   "page": 291,
+   "sheet": 268,
+   "title": "SLOTTED PLASTIC PIPE DRAIN DETAILS",
+   "verified": true
+  },
+  "D98F": {
+   "page": 292,
+   "sheet": 269,
+   "title": "SLOTTED PIPE GRATE EXTENSION DETAILS",
+   "verified": true
+  },
+  "D98G": {
+   "page": 293,
+   "sheet": null,
+   "title": "GRATED LINE DRAIN DETAILS No. 1 - POLYMER CONCRETE, 4\" NOMINAL WIDTH",
+   "verified": true
+  },
+  "D98H": {
+   "page": 294,
+   "sheet": 271,
+   "title": "(ALL TYPES EXCEPT 4\" NOMINAL WIDTH POLYMER CONCRETE)",
+   "verified": true
+  },
+  "D98I": {
+   "page": 295,
+   "sheet": 272,
+   "title": "(ALL TYPES EXCEPT 4\" NOMINAL WIDTH POLYMER CONCRETE)",
+   "verified": true
+  },
+  "D98J": {
+   "page": 296,
+   "sheet": 273,
+   "title": "CONNECTION TO EXISTING DRAINAGE STRUCTURE",
+   "verified": true
+  },
+  "ES-10B": {
+   "page": 614,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-11": {
+   "page": 615,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-13A": {
+   "page": 616,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-13B": {
+   "page": 617,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-14A": {
+   "page": 618,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-14B": {
+   "page": 619,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-14C": {
+   "page": 620,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-15A": {
+   "page": 621,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-15C": {
+   "page": 622,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-15D": {
+   "page": 623,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-16A": {
+   "page": 624,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-16B": {
+   "page": 625,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-16C": {
+   "page": 626,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-16D": {
+   "page": 627,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-17A": {
+   "page": 628,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-18A": {
+   "page": 629,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-18B": {
+   "page": 630,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-18C": {
+   "page": 631,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-18D": {
+   "page": 632,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-18E": {
+   "page": 633,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-19A": {
+   "page": 634,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-19B": {
+   "page": 635,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-19C": {
+   "page": 636,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-19D": {
+   "page": 637,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-19E": {
+   "page": 638,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-1A": {
+   "page": 552,
+   "sheet": 529,
+   "title": "ELECTRICAL SYSTEMS (LEGEND)",
+   "verified": true
+  },
+  "ES-1B": {
+   "page": 553,
+   "sheet": 530,
+   "title": "ELECTRICAL SYSTEMS (LEGEND)",
+   "verified": true
+  },
+  "ES-1C": {
+   "page": 554,
+   "sheet": 531,
+   "title": "ELECTRICAL SYSTEMS (LEGEND)",
+   "verified": true
+  },
+  "ES-2A": {
+   "page": 555,
+   "sheet": 532,
+   "title": "ELECTRICAL SYSTEMS (SERVICE EQUIPMENT)",
+   "verified": true
+  },
+  "ES-2B": {
+   "page": 556,
+   "sheet": 533,
+   "title": "ELECTRICAL SYSTEMS (SERVICE EQUIPMENT)",
+   "verified": true
+  },
+  "ES-2D": {
+   "page": 557,
+   "sheet": 534,
+   "title": "WIRING DIAGRAM, TYPE III - A SERIES)",
+   "verified": true
+  },
+  "ES-2E": {
+   "page": 558,
+   "sheet": 535,
+   "title": "WIRING DIAGRAM, TYPE III - B SERIES)",
+   "verified": true
+  },
+  "ES-2F": {
+   "page": 559,
+   "sheet": 536,
+   "title": "WIRING DIAGRAM, TYPE III - C SERIES)",
+   "verified": true
+  },
+  "ES-2G": {
+   "page": 560,
+   "sheet": 537,
+   "title": "WIRING DIAGRAM, TYPE III - D SERIES)",
+   "verified": true
+  },
+  "ES-3B": {
+   "page": 561,
+   "sheet": 538,
+   "title": "AND PAD DETAILS)",
+   "verified": true
+  },
+  "ES-3C": {
+   "page": 562,
+   "sheet": 539,
+   "title": "ELECTRICAL SYSTEMS (CONTROLLER CABINET FOUNDATION AND PAD DETAILS)",
+   "verified": true
+  },
+  "ES-3C1": {
+   "page": 563,
+   "sheet": 540,
+   "title": "ELECTRICAL SYSTEMS (CONTROLLER CABINET FOUNDATION AND PAD DETAILS)",
+   "verified": true
+  },
+  "ES-3C2": {
+   "page": 564,
+   "sheet": 541,
+   "title": "ELECTRICAL SYSTEMS (CONTROLLER CABINET FOUNDATION DETAILS)",
+   "verified": true
+  },
+  "ES-3D": {
+   "page": 565,
+   "sheet": 542,
+   "title": "ELECTRICAL SYSTEMS (TELEPHONE DEMARCATION CABINET, TYPE A)",
+   "verified": true
+  },
+  "ES-3E": {
+   "page": 566,
+   "sheet": 543,
+   "title": "ELECTRICAL SYSTEMS (TELEPHONE DEMARCATION CABINET, TYPE B)",
+   "verified": true
+  },
+  "ES-3F": {
+   "page": 567,
+   "sheet": 544,
+   "title": "ELECTRICAL SYSTEMS (TELEPHONE DEMARCATION CABINET, TYPE C)",
+   "verified": true
+  },
+  "ES-3G": {
+   "page": 568,
+   "sheet": 545,
+   "title": "ELECTRICAL SYSTEMS (TELEPHONE DEMARCATION CABINET, TYPE C DETAILS)",
+   "verified": true
+  },
+  "ES-3H": {
+   "page": 569,
+   "sheet": 546,
+   "title": "ELECTRICAL SYSTEMS (IRRIGATION CONTROLLER ENCLOSURE CABINET)",
+   "verified": true
+  },
+  "ES-3K": {
+   "page": 570,
+   "sheet": 547,
+   "title": "(BATTERY BACKUP SYSTEM)",
+   "verified": true
+  },
+  "ES-4A": {
+   "page": 571,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-4B": {
+   "page": 572,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-4C": {
+   "page": 573,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-4D": {
+   "page": 574,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-4E": {
+   "page": 575,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-5A": {
+   "page": 576,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-5B": {
+   "page": 577,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-5C": {
+   "page": 578,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-5D": {
+   "page": 579,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-5E": {
+   "page": 580,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-6A": {
+   "page": 581,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-6B": {
+   "page": 582,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-6C": {
+   "page": 583,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-6D": {
+   "page": 584,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-6E": {
+   "page": 585,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-6F": {
+   "page": 586,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-6G": {
+   "page": 587,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-7A": {
+   "page": 588,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-7B": {
+   "page": 589,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-7C": {
+   "page": 590,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-7D": {
+   "page": 591,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-7E": {
+   "page": 592,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-7F": {
+   "page": 593,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-7G": {
+   "page": 594,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-7H": {
+   "page": 595,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-7J": {
+   "page": 596,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-7K": {
+   "page": 597,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-7L": {
+   "page": 598,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-7M": {
+   "page": 599,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-7N": {
+   "page": 600,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-7O": {
+   "page": 601,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-7Q": {
+   "page": 602,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-7R": {
+   "page": 603,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-8A": {
+   "page": 604,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-8B": {
+   "page": 605,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-8C": {
+   "page": 606,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-8D": {
+   "page": 607,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-9A": {
+   "page": 608,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-9B": {
+   "page": 609,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-9C": {
+   "page": 610,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-9D": {
+   "page": 611,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-9E": {
+   "page": 612,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "ES-9F": {
+   "page": 613,
+   "sheet": null,
+   "title": "",
+   "verified": true
+  },
+  "H1": {
+   "page": 319,
+   "sheet": 296,
+   "title": "LANDSCAPE AND EROSION CONTROL SYMBOLS",
+   "verified": false
+  },
+  "H10": {
+   "page": 328,
+   "sheet": null,
+   "title": "IRRIGATION CONTROLLER ENCLOSURE CABINET",
+   "verified": true
+  },
+  "H2": {
+   "page": 320,
+   "sheet": 297,
+   "title": "LANDSCAPE DETAILS",
+   "verified": false
+  },
+  "H3": {
+   "page": 321,
+   "sheet": 298,
+   "title": "LANDSCAPE DETAILS",
+   "verified": false
+  },
+  "H4": {
+   "page": 322,
+   "sheet": 299,
+   "title": "LANDSCAPE DETAILS (SPRINKLER ASSEMBLY)",
+   "verified": false
+  },
+  "H51": {
+   "page": 329,
+   "sheet": 306,
+   "title": "EROSION CONTROL DETAILS - FIBER ROLL AND COMPOST SOCK",
+   "verified": true
+  },
+  "H52": {
+   "page": 330,
+   "sheet": 307,
+   "title": "ROLLED EROSION CONTROL PRODUCT",
+   "verified": true
+  },
+  "H6": {
+   "page": 324,
+   "sheet": 301,
+   "title": "LANDSCAPE DETAILS",
+   "verified": false
+  },
+  "H7": {
+   "page": 325,
+   "sheet": 302,
+   "title": "LANDSCAPE DETAILS",
+   "verified": false
+  },
+  "H8": {
+   "page": 326,
+   "sheet": 303,
+   "title": "LANDSCAPE DETAILS",
+   "verified": false
+  },
+  "H9": {
+   "page": 327,
+   "sheet": 304,
+   "title": "LANDSCAPE DETAILS",
+   "verified": false
+  },
+  "P1": {
+   "page": 192,
+   "sheet": 169,
+   "title": "JOINTED PLAIN CONCRETE PAVEMENT - NEW CONSTRUCTION",
+   "verified": false
+  },
+  "P10": {
+   "page": 202,
+   "sheet": 179,
+   "title": "CONCRETE PAVEMENT - DOWEL BAR DETAILS",
+   "verified": true
+  },
+  "P12": {
+   "page": 203,
+   "sheet": null,
+   "title": "CONCRETE PAVEMENT - DOWEL BAR BASKET DETAILS",
+   "verified": true
+  },
+  "P13": {
+   "page": 204,
+   "sheet": 181,
+   "title": "SINGLE PIECE TRANSVERSE BAR ASSEMBLY",
+   "verified": true
+  },
+  "P14": {
+   "page": 205,
+   "sheet": 182,
+   "title": "TRANSVERSE CONSTRUCTION JOINT",
+   "verified": true
+  },
+  "P15": {
+   "page": 206,
+   "sheet": 183,
+   "title": "CONCRETE PAVEMENT - TIE BAR DETAILS",
+   "verified": true
+  },
+  "P16": {
+   "page": 207,
+   "sheet": 184,
+   "title": "TIE BARS AND JOINT DETAILS",
+   "verified": true
+  },
+  "P17": {
+   "page": 208,
+   "sheet": null,
+   "title": "CONCRETE PAVEMENT - TIE BAR BASKET DETAILS",
+   "verified": true
+  },
+  "P18": {
+   "page": 209,
+   "sheet": 186,
+   "title": "CONCRETE PAVEMENT - LANE SCHEMATICS AND ISOLATION JOINT DETAIL",
+   "verified": true
+  },
+  "P20": {
+   "page": 210,
+   "sheet": 187,
+   "title": "JOINT SEALS",
+   "verified": true
+  },
+  "P30": {
+   "page": 211,
+   "sheet": 188,
+   "title": "CONCRETE PAVEMENT - END PANEL PAVEMENT TRANSITIONS",
+   "verified": true
+  },
+  "P31A": {
+   "page": 212,
+   "sheet": 189,
+   "title": "CONTINUOUSLY REINFORCED CONCRETE PAVEMENT - TERMINAL JOINT DETAILS",
+   "verified": true
+  },
+  "P32": {
+   "page": 213,
+   "sheet": null,
+   "title": "EXPANSION TERMINAL JOINT SYSTEM",
+   "verified": true
+  },
+  "P33": {
+   "page": 214,
+   "sheet": 191,
+   "title": "CONCRETE PAVEMENT - LANE DROP PAVING DETAILS No. 1",
+   "verified": true
+  },
+  "P34": {
+   "page": 215,
+   "sheet": 192,
+   "title": "CONCRETE PAVEMENT - LANE DROP PAVING DETAILS No. 2",
+   "verified": true
+  },
+  "P35": {
+   "page": 216,
+   "sheet": 193,
+   "title": "CONCRETE PAVEMENT - RAMP TRANSITION PAVING DETAILS",
+   "verified": true
+  },
+  "P3A": {
+   "page": 194,
+   "sheet": 171,
+   "title": "LANE AND SHOULDER ADDITION OR REPLACEMENT",
+   "verified": true
+  },
+  "P3B": {
+   "page": 195,
+   "sheet": 172,
+   "title": "LANE AND SHOULDER ADDITION OR REPLACEMENT",
+   "verified": true
+  },
+  "P4": {
+   "page": 196,
+   "sheet": 173,
+   "title": "CONTINUOUSLY REINFORCED CONCRETE PAVEMENT",
+   "verified": false
+  },
+  "P45": {
+   "page": 217,
+   "sheet": 194,
+   "title": "CONCRETE PAVEMENT - DRAINAGE INLET DETAILS No. 1",
+   "verified": true
+  },
+  "P46": {
+   "page": 218,
+   "sheet": null,
+   "title": "CONCRETE PAVEMENT - DRAINAGE INLET DETAILS No. 2",
+   "verified": true
+  },
+  "P50": {
+   "page": 219,
+   "sheet": 196,
+   "title": "PAVEMENT STRUCTURE - DRAINAGE SYSTEM DETAILS",
+   "verified": true
+  },
+  "P51": {
+   "page": 220,
+   "sheet": 197,
+   "title": "EDGE DRAIN OUTLET AND VENT DETAILS",
+   "verified": true
+  },
+  "P52": {
+   "page": 221,
+   "sheet": 198,
+   "title": "EDGE DRAIN CLEANOUT AND VENT DETAILS",
+   "verified": true
+  },
+  "P53": {
+   "page": 222,
+   "sheet": 199,
+   "title": "CROSS DRAIN INTERCEPTOR DETAILS",
+   "verified": true
+  },
+  "P5A": {
+   "page": 197,
+   "sheet": 174,
+   "title": "CONTINUOUSLY REINFORCED CONCRETE PAVEMENT (WIDENED LANE)",
+   "verified": true
+  },
+  "P5B": {
+   "page": 198,
+   "sheet": null,
+   "title": "LANE AND SHOULDER ADDITION OR REPLACEMENT",
+   "verified": true
+  },
+  "P6": {
+   "page": 199,
+   "sheet": 176,
+   "title": "SPALL REPAIR",
+   "verified": false
+  },
+  "P7": {
+   "page": 200,
+   "sheet": 177,
+   "title": "DOWEL BAR RETROFIT",
+   "verified": false
+  },
+  "P70": {
+   "page": 223,
+   "sheet": null,
+   "title": "HOT MIX ASPHALT PAVING (LONGITUDINAL TAPERED NOTCHED WEDGE JOINT)",
+   "verified": true
+  },
+  "P74": {
+   "page": 224,
+   "sheet": 201,
+   "title": "PAVEMENT EDGE TREATMENTS",
+   "verified": true
+  },
+  "P75": {
+   "page": 225,
+   "sheet": 202,
+   "title": "PAVEMENT EDGE TREATMENTS - OVERLAYS",
+   "verified": true
+  },
+  "P76": {
+   "page": 226,
+   "sheet": 203,
+   "title": "PAVEMENT EDGE TREATMENTS - NEW CONSTRUCTION",
+   "verified": true
+  },
+  "P8": {
+   "page": 201,
+   "sheet": 178,
+   "title": "INDIVIDUAL SLAB REPLACEMENT WITH RAPID STRENGTH CONCRETE",
+   "verified": false
+  },
+  "RS1": {
+   "page": 485,
+   "sheet": 462,
+   "title": "ROADSIDE SIGNS - TYPICAL INSTALLATION DETAILS No. 1",
+   "verified": true
+  },
+  "RS2": {
+   "page": 486,
+   "sheet": 463,
+   "title": "ROADSIDE SIGNS - WOOD POST - TYPICAL INSTALLATION DETAILS No. 2",
+   "verified": true
+  },
+  "RS3": {
+   "page": 487,
+   "sheet": 464,
+   "title": "TYPICAL INSTALLATION DETAILS No. 3",
+   "verified": true
+  },
+  "RS4": {
+   "page": 488,
+   "sheet": 465,
+   "title": "ROADSIDE SIGNS - TYPICAL INSTALLATION DETAILS No. 4",
+   "verified": true
+  },
+  "RS5": {
+   "page": 489,
+   "sheet": 466,
+   "title": "ROADSIDE SIGN - PSST POST - TYPICAL INSTALLATION DETAILS No. 1",
+   "verified": true
+  },
+  "RS6": {
+   "page": 490,
+   "sheet": 467,
+   "title": "ROADSIDE SIGN - PSST POST - TYPICAL INSTALLATION DETAILS No. 2",
+   "verified": true
+  },
+  "S100": {
+   "page": 526,
+   "sheet": 503,
+   "title": "OVERHEAD SIGNS - VERSATILE TRUSS, ONE AND TWO POST TYPE",
+   "verified": true
+  },
+  "S101": {
+   "page": 527,
+   "sheet": 504,
+   "title": "OVERHEAD SIGNS - VERSATILE TRUSS, ONE POST TYPE, TRUSS LAYOUT",
+   "verified": true
+  },
+  "S102": {
+   "page": 528,
+   "sheet": 505,
+   "title": "AND TRUSS MEMBER TABLE",
+   "verified": true
+  },
+  "S103": {
+   "page": 529,
+   "sheet": 506,
+   "title": "AND ANCHORAGE DETAILS",
+   "verified": true
+  },
+  "S104": {
+   "page": 530,
+   "sheet": 507,
+   "title": "FOUNDATION DETAILS",
+   "verified": true
+  },
+  "S105": {
+   "page": 531,
+   "sheet": 508,
+   "title": "WITH CIDH PILE FOUNDATION DETAILS",
+   "verified": true
+  },
+  "S106": {
+   "page": 532,
+   "sheet": 509,
+   "title": "OVERHEAD SIGNS - VERSATILE TRUSS, TWO POST TYPE, TRUSS LAYOUT",
+   "verified": true
+  },
+  "S107": {
+   "page": 533,
+   "sheet": 510,
+   "title": "STEEL POST TYPE AND TRUSS MEMBER TABLE",
+   "verified": true
+  },
+  "S108": {
+   "page": 534,
+   "sheet": 511,
+   "title": "STEEL POST BASE PLATE AND ANCHORAGE DETAILS",
+   "verified": true
+  },
+  "S109": {
+   "page": 535,
+   "sheet": 512,
+   "title": "CIDH PILE FOUNDATION DETAILS",
+   "verified": true
+  },
+  "S110": {
+   "page": 536,
+   "sheet": 513,
+   "title": "CONCRETE PEDESTAL WITH CIDH PILE FOUNDATION DETAILS",
+   "verified": true
+  },
+  "S111": {
+   "page": 537,
+   "sheet": 514,
+   "title": "OVERHEAD SIGNS - VERSATILE TRUSS, TRUSS CONNECTION DETAILS",
+   "verified": true
+  },
+  "S112": {
+   "page": 538,
+   "sheet": 515,
+   "title": "OVERHEAD SIGNS - VERSATILE TRUSS, CHORD SPLICE DETAILS",
+   "verified": true
+  },
+  "S113": {
+   "page": 539,
+   "sheet": 516,
+   "title": "CONNECTION DETAILS",
+   "verified": true
+  },
+  "S114": {
+   "page": 540,
+   "sheet": 517,
+   "title": "WITH INSPECTION PIPES",
+   "verified": true
+  },
+  "S115": {
+   "page": 541,
+   "sheet": 518,
+   "title": "OVERHEAD SIGNS - VERSATILE TRUSS, WALKWAY DETAILS No. 1",
+   "verified": true
+  },
+  "S116": {
+   "page": 542,
+   "sheet": 519,
+   "title": "OVERHEAD SIGNS - VERSATILE TRUSS, WALKWAY DETAILS No. 2",
+   "verified": true
+  },
+  "S117": {
+   "page": 543,
+   "sheet": 520,
+   "title": "OVERHEAD SIGNS - VERSATILE TRUSS, WALKWAY DETAILS No. 3",
+   "verified": true
+  },
+  "S118": {
+   "page": 544,
+   "sheet": 521,
+   "title": "OVERHEAD SIGNS - VERSATILE TRUSS, WALKWAY SAFETY RAILING DETAILS",
+   "verified": true
+  },
+  "S119": {
+   "page": 545,
+   "sheet": 522,
+   "title": "LAMINATE PANEL - TYPE A",
+   "verified": true
+  },
+  "S120": {
+   "page": 546,
+   "sheet": 523,
+   "title": "DETAILS No. 1",
+   "verified": true
+  },
+  "S121": {
+   "page": 547,
+   "sheet": 524,
+   "title": "DETAILS No. 2",
+   "verified": true
+  },
+  "S122": {
+   "page": 548,
+   "sheet": 525,
+   "title": "OVERHEAD SIGNS - VERSATILE TRUSS, EXIT PLAQUE MOUNTING DETAILS",
+   "verified": true
+  },
+  "S123": {
+   "page": 549,
+   "sheet": 526,
+   "title": "OVERHEAD SIGNS - VERSATILE TRUSS, CMS MOUNTING DETAILS",
+   "verified": true
+  },
+  "S123B": {
+   "page": 550,
+   "sheet": 527,
+   "title": "OVERHEAD SIGNS - VERSATILE TRUSS, ADDITIONAL DETAILS FOR CMS",
+   "verified": true
+  },
+  "S124": {
+   "page": 551,
+   "sheet": 528,
+   "title": "OVERHEAD SIGNS - VERSATILE TRUSS, EMS AND FLASHING BEACON DETAILS",
+   "verified": true
+  },
+  "S16": {
+   "page": 491,
+   "sheet": 468,
+   "title": "OVERHEAD SIGNS - WALKWAY DETAILS No. 1",
+   "verified": true
+  },
+  "S17": {
+   "page": 492,
+   "sheet": 469,
+   "title": "OVERHEAD SIGNS - WALKWAY DETAILS No. 2",
+   "verified": true
+  },
+  "S18": {
+   "page": 493,
+   "sheet": 470,
+   "title": "OVERHEAD SIGNS - WALKWAY SAFETY RAILING DETAILS",
+   "verified": true
+  },
+  "S19": {
+   "page": 494,
+   "sheet": 471,
+   "title": "OVERHEAD SIGNS - TRUSS, SIGN MOUNTING DETAILS - LAMINATED PANEL - TYPE A",
+   "verified": true
+  },
+  "S20": {
+   "page": 495,
+   "sheet": 472,
+   "title": "OVERHEAD SIGNS - STEEL FRAMES - REMOVABLE SIGN PANEL FRAMES",
+   "verified": true
+  },
+  "S21": {
+   "page": 496,
+   "sheet": 473,
+   "title": "OVERHEAD SIGNS - REMOVABLE SIGN PANEL FRAMES MOUNTING DETAILS",
+   "verified": true
+  },
+  "S22": {
+   "page": 497,
+   "sheet": 474,
+   "title": "110\" AND 120\" SIGN PANELS",
+   "verified": true
+  },
+  "S30": {
+   "page": 498,
+   "sheet": 475,
+   "title": "OVERHEAD SIGNS - TUBULAR, INSTRUCTIONS AND EXAMPLES",
+   "verified": true
+  },
+  "S31": {
+   "page": 499,
+   "sheet": 476,
+   "title": "OVERHEAD SIGNS - TUBULAR, SINGLE POST TYPE - LAYOUT AND PIPE SELECTION",
+   "verified": true
+  },
+  "S32": {
+   "page": 500,
+   "sheet": 477,
+   "title": "OVERHEAD SIGNS - TUBULAR, TWO POST TYPE - LAYOUT AND PIPE SELECTION",
+   "verified": true
+  },
+  "S33": {
+   "page": 501,
+   "sheet": 478,
+   "title": "OVERHEAD SIGNS - TUBULAR, STRUCTURAL FRAME - DETAILS No. 1",
+   "verified": true
+  },
+  "S34": {
+   "page": 502,
+   "sheet": 479,
+   "title": "OVERHEAD SIGNS - TUBULAR, STRUCTURAL FRAME - DETAILS No. 2",
+   "verified": true
+  },
+  "S35": {
+   "page": 503,
+   "sheet": 480,
+   "title": "BASE PLATE AND ANCHORAGE DETAILS",
+   "verified": true
+  },
+  "S35A": {
+   "page": 504,
+   "sheet": 481,
+   "title": "OVERHEAD SIGNS - TUBULAR, GUSSET PLATE DETAILS",
+   "verified": true
+  },
+  "S36": {
+   "page": 505,
+   "sheet": 482,
+   "title": "SQUARE PEDESTAL PILE FOUNDATION",
+   "verified": true
+  },
+  "S37": {
+   "page": 506,
+   "sheet": 483,
+   "title": "ROUND PEDESTAL PILE FOUNDATION",
+   "verified": true
+  },
+  "S38": {
+   "page": 507,
+   "sheet": 484,
+   "title": "OVERHEAD SIGNS - TUBULAR, COMPRESSION STRUT DETAILS AT WALKWAY",
+   "verified": true
+  },
+  "S48": {
+   "page": 508,
+   "sheet": 485,
+   "title": "OVERHEAD SIGNS - LIGHTWEIGHT POST DETAILS",
+   "verified": true
+  },
+  "S49": {
+   "page": 509,
+   "sheet": 486,
+   "title": "OVERHEAD SIGNS - LIGHTWEIGHT FOUNDATION DETAILS",
+   "verified": true
+  },
+  "S50": {
+   "page": 510,
+   "sheet": 487,
+   "title": "AND FLASHING BEACONS",
+   "verified": true
+  },
+  "S81": {
+   "page": 511,
+   "sheet": 488,
+   "title": "OVERHEAD LAMINATED SIGN - SINGLE OR MULTIPLE PANEL (TYPE A, 1\" THICK)",
+   "verified": true
+  },
+  "S82": {
+   "page": 512,
+   "sheet": 489,
+   "title": "ROADSIDE LAMINATED SIGN - SINGLE OR MULTIPLE PANEL (TYPE B, 1\" THICK)",
+   "verified": true
+  },
+  "S83": {
+   "page": 513,
+   "sheet": 490,
+   "title": "ROADSIDE LAMINATED SIGN - SINGLE OR MULTIPLE PANEL (TYPE B, 2\u00bd\" THICK)",
+   "verified": true
+  },
+  "S84": {
+   "page": 514,
+   "sheet": 491,
+   "title": "ROADSIDE LAMINATED SIGN - SINGLE OR MULTIPLE PANEL (TYPE H, 2\u00bd\" THICK)",
+   "verified": true
+  },
+  "S85": {
+   "page": 515,
+   "sheet": 492,
+   "title": "(MULTI-HORIZONTAL LAMINATED PANEL ALUMINUM SIGNS)",
+   "verified": true
+  },
+  "S86": {
+   "page": 516,
+   "sheet": 493,
+   "title": "LAMINATED PANEL DETAILS (EXTRUSIONS FOR TYPE A, B, AND H PANELS)",
+   "verified": true
+  },
+  "S87": {
+   "page": 517,
+   "sheet": 494,
+   "title": "(TRUSS AND LIGHTWEIGHT SIGN STRUCTURES)",
+   "verified": true
+  },
+  "S88": {
+   "page": 518,
+   "sheet": 495,
+   "title": "(BRIDGE MOUNTED AND TUBULAR SIGN STRUCTURES)",
+   "verified": true
+  },
+  "S89": {
+   "page": 519,
+   "sheet": 496,
+   "title": "ROADSIDE SIGN - FORMED SINGLE SHEET ALUMINUM PANEL",
+   "verified": true
+  },
+  "S90": {
+   "page": 520,
+   "sheet": 497,
+   "title": "CHANNEL AND BOLT HOLE LOCATION FOR OVERHEAD FORMED SIGN PANEL",
+   "verified": true
+  },
+  "S91": {
+   "page": 521,
+   "sheet": 498,
+   "title": "OVERHEAD SIGN - FORMED SIGN PANEL, TYPE A-3 MOUNTING HARDWARE",
+   "verified": true
+  },
+  "S92": {
+   "page": 522,
+   "sheet": 499,
+   "title": "OVERHEAD SIGN - FORMED SIGN PANEL",
+   "verified": true
+  },
+  "S93": {
+   "page": 523,
+   "sheet": 500,
+   "title": "RECTANGULAR SHAPE",
+   "verified": true
+  },
+  "S94": {
+   "page": 524,
+   "sheet": 501,
+   "title": "ROADSIDE FRAMED SINGLE SHEET ALUMINUM SIGNS, RECTANGULAR SHAPE",
+   "verified": true
+  },
+  "S95": {
+   "page": 525,
+   "sheet": 502,
+   "title": "ROADSIDE SINGLE SHEET ALUMINUM SIGNS, DIAMOND SHAPE",
+   "verified": true
+  },
+  "T10": {
+   "page": 349,
+   "sheet": 326,
+   "title": "AND EXPRESSWAYS",
+   "verified": true
+  },
+  "T10A": {
+   "page": 350,
+   "sheet": 327,
+   "title": "AND EXPRESSWAYS",
+   "verified": true
+  },
+  "T11": {
+   "page": 351,
+   "sheet": 328,
+   "title": "CONVENTIONAL HIGHWAYS",
+   "verified": true
+  },
+  "T11A": {
+   "page": 352,
+   "sheet": 329,
+   "title": "ON MULTILANE CONVENTIONAL HIGHWAYS AND EXPRESSWAYS",
+   "verified": true
+  },
+  "T12": {
+   "page": 353,
+   "sheet": null,
+   "title": "ON MULTILANE CONVENTIONAL HIGHWAYS AND EXPRESSWAYS",
+   "verified": true
+  },
+  "T13": {
+   "page": 354,
+   "sheet": 331,
+   "title": "ON TWO LANE CONVENTIONAL HIGHWAYS",
+   "verified": true
+  },
+  "T13A": {
+   "page": 355,
+   "sheet": 332,
+   "title": "TRAFFIC CONTROL SYSTEM TWO LANE CONVENTIONAL HIGHWAYS",
+   "verified": true
+  },
+  "T13B": {
+   "page": 356,
+   "sheet": 333,
+   "title": "TRAFFIC CONTROL SYSTEM TWO LANE CONVENTIONAL HIGHWAYS",
+   "verified": true
+  },
+  "T14": {
+   "page": 357,
+   "sheet": 334,
+   "title": "TRAFFIC CONTROL SYSTEM FOR RAMP CLOSURE",
+   "verified": true
+  },
+  "T15": {
+   "page": 358,
+   "sheet": null,
+   "title": "ON MULTILANE HIGHWAYS",
+   "verified": true
+  },
+  "T16": {
+   "page": 359,
+   "sheet": 336,
+   "title": "ON MULTILANE HIGHWAYS",
+   "verified": true
+  },
+  "T17": {
+   "page": 360,
+   "sheet": 337,
+   "title": "ON TWO LANE HIGHWAYS",
+   "verified": true
+  },
+  "T18": {
+   "page": 361,
+   "sheet": 338,
+   "title": "SPEED LIMIT REDUCTION ON FREEWAYS AND EXPRESSWAYS",
+   "verified": true
+  },
+  "T19": {
+   "page": 362,
+   "sheet": 339,
+   "title": "SPEED LIMIT REDUCTION ON CONVENTIONAL HIGHWAYS",
+   "verified": true
+  },
+  "T1A": {
+   "page": 331,
+   "sheet": 308,
+   "title": "TEMPORARY CRASH CUSHION - SAND FILLED (UNIDIRECTIONAL)",
+   "verified": true
+  },
+  "T1A1": {
+   "page": 332,
+   "sheet": 309,
+   "title": "TEMPORARY CRASH CUSHION - SAND FILLED (UNIDIRECTIONAL)",
+   "verified": true
+  },
+  "T1B": {
+   "page": 333,
+   "sheet": null,
+   "title": "TEMPORARY CRASH CUSHION - SAND FILLED (BIDIRECTIONAL)",
+   "verified": true
+  },
+  "T2": {
+   "page": 334,
+   "sheet": 311,
+   "title": "TEMPORARY CRASH CUSHION - SAND FILLED (SHOULDER INSTALLATIONS)",
+   "verified": false
+  },
+  "T20": {
+   "page": 363,
+   "sheet": null,
+   "title": "SPEED LIMIT REDUCTION DETAILS",
+   "verified": true
+  },
+  "T21": {
+   "page": 364,
+   "sheet": 341,
+   "title": "REDUCTION TWENTY-FOUR HOURS A DAY 7 DAYS A WEEK (24/7)",
+   "verified": true
+  },
+  "T22": {
+   "page": 365,
+   "sheet": 342,
+   "title": "LIMIT REDUCTION ON TWO LANE CONVENTIONAL HIGHWAYS",
+   "verified": true
+  },
+  "T24": {
+   "page": 366,
+   "sheet": 343,
+   "title": "MOBILE BARRIER SYSTEM",
+   "verified": true
+  },
+  "T25": {
+   "page": 367,
+   "sheet": 344,
+   "title": "MOBILE BARRIER SYSTEM",
+   "verified": true
+  },
+  "T26": {
+   "page": 368,
+   "sheet": null,
+   "title": "(QUEUE \u2264 3.5 MILES)",
+   "verified": true
+  },
+  "T27": {
+   "page": 369,
+   "sheet": 346,
+   "title": "(QUEUE \u2264 7.5 MILES)",
+   "verified": true
+  },
+  "T30": {
+   "page": 370,
+   "sheet": 347,
+   "title": "TYPICAL SIDEWALK CLOSURE AND PEDESTRIAN DETOUR",
+   "verified": true
+  },
+  "T31": {
+   "page": 371,
+   "sheet": 348,
+   "title": "TYPICAL SIDEWALK DIVERSION WITHIN ROADBED",
+   "verified": true
+  },
+  "T32": {
+   "page": 372,
+   "sheet": 349,
+   "title": "TYPICAL SIDEWALK/CROSSWALK CLOSURE AND PEDESTRIAN DETOUR",
+   "verified": true
+  },
+  "T33": {
+   "page": 373,
+   "sheet": 350,
+   "title": "TEMPORARY PEDESTRIAN ACCESS ROUTES - RAMP",
+   "verified": true
+  },
+  "T34": {
+   "page": 374,
+   "sheet": 351,
+   "title": "TEMPORARY PEDESTRIAN ACCESS ROUTES - CURB RAMP OPTIONS",
+   "verified": true
+  },
+  "T3A": {
+   "page": 335,
+   "sheet": 312,
+   "title": "TEMPORARY RAILING (TYPE K)",
+   "verified": true
+  },
+  "T3B": {
+   "page": 336,
+   "sheet": 313,
+   "title": "TEMPORARY RAILING (TYPE K)",
+   "verified": true
+  },
+  "T3C": {
+   "page": 337,
+   "sheet": 314,
+   "title": "TEMPORARY BARRIER SYSTEM (CROSS BOLT)",
+   "verified": true
+  },
+  "T3D": {
+   "page": 338,
+   "sheet": null,
+   "title": "TEMPORARY BARRIER SYSTEM (CROSS BOLT)",
+   "verified": true
+  },
+  "T3E": {
+   "page": 339,
+   "sheet": 316,
+   "title": "TEMPORARY BARRIER SYSTEM (CROSS BOLT)",
+   "verified": true
+  },
+  "T3F": {
+   "page": 340,
+   "sheet": 317,
+   "title": "TEMPORARY BARRIER SYSTEM (CAL F-23)",
+   "verified": true
+  },
+  "T3F2": {
+   "page": 341,
+   "sheet": 318,
+   "title": "TEMPORARY BARRIER SYSTEM (CAL F-23)",
+   "verified": true
+  },
+  "T3G": {
+   "page": 342,
+   "sheet": 319,
+   "title": "TEMPORARY BARRIER SYSTEM (STAKING OR ANCHORING)",
+   "verified": true
+  },
+  "T3G2": {
+   "page": 343,
+   "sheet": null,
+   "title": "TEMPORARY BARRIER SYSTEM (STAKING OR ANCHORING)",
+   "verified": true
+  },
+  "T4": {
+   "page": 344,
+   "sheet": 321,
+   "title": "TEMPORARY TRAFFIC SCREEN",
+   "verified": false
+  },
+  "T4A": {
+   "page": 345,
+   "sheet": 322,
+   "title": "TEMPORARY TRAFFIC SCREEN (CROSS BOLT)",
+   "verified": true
+  },
+  "T4B": {
+   "page": 346,
+   "sheet": 323,
+   "title": "TEMPORARY BARRIER SYSTEM (CAL F-23)",
+   "verified": true
+  },
+  "T5": {
+   "page": 347,
+   "sheet": 324,
+   "title": "TEMPORARY TERMINAL SECTION (TYPE K)",
+   "verified": false
+  },
+  "T51": {
+   "page": 375,
+   "sheet": 352,
+   "title": "TEMPORARY WATER POLLUTION CONTROL DETAILS (TEMPORARY SILT FENCE)",
+   "verified": true
+  },
+  "T52": {
+   "page": 376,
+   "sheet": 353,
+   "title": "(TEMPORARY STRAW BALE BARRIER)",
+   "verified": true
+  },
+  "T53": {
+   "page": 377,
+   "sheet": 354,
+   "title": "TEMPORARY WATER POLLUTION CONTROL DETAILS (TEMPORARY COVER)",
+   "verified": true
+  },
+  "T54": {
+   "page": 378,
+   "sheet": 355,
+   "title": "(TEMPORARY EROSION CONTROL BLANKET)",
+   "verified": true
+  },
+  "T55": {
+   "page": 379,
+   "sheet": 356,
+   "title": "(TEMPORARY EROSION CONTROL BLANKET)",
+   "verified": true
+  },
+  "T56": {
+   "page": 380,
+   "sheet": 357,
+   "title": "TEMPORARY WATER POLLUTION CONTROL DETAILS (TEMPORARY FIBER ROLL)",
+   "verified": true
+  },
+  "T57": {
+   "page": 381,
+   "sheet": 358,
+   "title": "TEMPORARY WATER POLLUTION CONTROL DETAILS (TEMPORARY CHECK DAM)",
+   "verified": true
+  },
+  "T58": {
+   "page": 382,
+   "sheet": 359,
+   "title": "(TEMPORARY CONSTRUCTION ENTRANCE)",
+   "verified": true
+  },
+  "T59": {
+   "page": 383,
+   "sheet": 360,
+   "title": "(TEMPORARY CONCRETE WASHOUT FACILITY)",
+   "verified": true
+  },
+  "T60": {
+   "page": 384,
+   "sheet": 361,
+   "title": "(TEMPORARY REINFORCED SILT FENCE)",
+   "verified": true
+  },
+  "T61": {
+   "page": 385,
+   "sheet": 362,
+   "title": "(TEMPORARY DRAINAGE INLET PROTECTION)",
+   "verified": true
+  },
+  "T62": {
+   "page": 386,
+   "sheet": 363,
+   "title": "(TEMPORARY DRAINAGE INLET PROTECTION)",
+   "verified": true
+  },
+  "T63": {
+   "page": 387,
+   "sheet": 364,
+   "title": "(TEMPORARY DRAINAGE INLET PROTECTION)",
+   "verified": true
+  },
+  "T64": {
+   "page": 388,
+   "sheet": 365,
+   "title": "(TEMPORARY DRAINAGE INLET PROTECTION)",
+   "verified": true
+  },
+  "T65": {
+   "page": 389,
+   "sheet": 366,
+   "title": "(TEMPORARY HIGH-VISIBILITY FENCE)",
+   "verified": true
+  },
+  "T66": {
+   "page": 390,
+   "sheet": 367,
+   "title": "(TEMPORARY LARGE SEDIMENT BARRIER)",
+   "verified": true
+  },
+  "T67": {
+   "page": 391,
+   "sheet": 368,
+   "title": "(TEMPORARY CONSTRUCTION ROADWAY)",
+   "verified": true
+  }
+ }
+}
