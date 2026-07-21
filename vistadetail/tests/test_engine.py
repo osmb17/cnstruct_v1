@@ -352,6 +352,86 @@ class TestGInletDaneBarlists:
                 assert not bad, f"{name} {r.size} bend {r.bend_type}: {bad}"
 
 
+class TestGTInletDaneBarlists:
+    """
+    Locks the GT1/GT2 barlists to Dane Rios's 2026-07-19/20 hand barlists
+    (Job 1679817; H=6'-6", GT1 T=6", GT2 T=8").
+    See docs/gt_inlet_dane_review.md.
+    """
+
+    @staticmethod
+    def _rows(name, t_in):
+        tpl = TEMPLATE_REGISTRY[name]
+        params = {"y_dim_ft": 6.5, "wall_thick_in": t_in, "num_structures": 1}
+        return generate_barlist(tpl, params, ReasoningLogger(sheet=None),
+                                call_ai=False)
+
+    @staticmethod
+    def _find(rows, *, size, note_contains):
+        hits = [r for r in rows
+                if r.size == size and note_contains in (r.notes or "")]
+        assert len(hits) == 1, (
+            f"expected 1 bar size={size} note~'{note_contains}', got {len(hits)}")
+        return hits[0]
+
+    def test_gt1_barlist(self):
+        rows = self._rows("GT1 Inlet", 6.0)
+        f = lambda **kw: self._find(rows, **kw)
+        # Bottom mat #5 @5oc: 18 x 2'-6" spanning width, 7 x 6'-11" spanning length
+        bm1 = f(size="#5", note_contains="spans width")
+        bm2 = f(size="#5", note_contains="spans length")
+        assert (bm1.qty, bm1.length_in) == (18, 30.0)
+        assert (bm2.qty, bm2.length_in) == (7, 83.0)
+        # Verticals: 40 #5, 6'-8" leg + 1'-0" foot (Dane mk 500)
+        vb = f(size="#5", note_contains="Verticals all around")
+        assert (vb.qty, vb.leg_a_in, vb.leg_b_in) == (40, 80.0, 12.0)
+        # Horizontals: 30 each direction, 1'-0" corner legs (mk 501/502)
+        hw = f(size="#5", note_contains="width walls")
+        hl = f(size="#5", note_contains="length walls")
+        assert (hw.qty, hw.leg_b_in) == (30, 30.0)
+        assert (hl.qty, hl.leg_b_in) == (30, 83.0)
+        # Curb: 50 #5 U (3'-0"|0'-6"|0'-6") + 4 #4 x 6'-11" longitudinal
+        cv = f(size="#5", note_contains="Curb vert")
+        assert (cv.qty, cv.leg_a_in, cv.leg_b_in, cv.leg_g_in) == (50, 36.0, 6.0, 6.0)
+        cl = f(size="#4", note_contains="Longitudinal in curb")
+        assert (cl.qty, cl.length_in, cl.shape) == (4, 83.0, "Str")
+
+    def test_gt2_barlist(self):
+        rows = self._rows("GT2 Inlet", 8.0)
+        f = lambda **kw: self._find(rows, **kw)
+        # Bottom mat #6 @4oc: 22 x 3'-10" spanning width, 12 x 7'-3" spanning length
+        bm1 = f(size="#6", note_contains="spans width")
+        bm2 = f(size="#6", note_contains="spans length")
+        assert (bm1.qty, bm1.length_in) == (22, 46.0)
+        assert (bm2.qty, bm2.length_in) == (12, 87.0)
+        # Verticals: 46 #5, 6'-11" leg + 1'-0" foot (Dane mk 600)
+        vb = f(size="#5", note_contains="Verticals all around")
+        assert (vb.qty, vb.leg_a_in, vb.leg_b_in) == (46, 83.0, 12.0)
+        # Horizontals: 30 each direction (mk 501/502)
+        hw = f(size="#5", note_contains="width walls")
+        hl = f(size="#5", note_contains="length walls")
+        assert (hw.qty, hw.leg_b_in) == (30, 46.0)
+        assert (hl.qty, hl.leg_b_in) == (30, 87.0)
+        # Curb: 16 #4 L (3'-0"|1'-7") + 3 #4 x 7'-3" longitudinal
+        cv = f(size="#4", note_contains="Curb vert")
+        assert (cv.qty, cv.leg_a_in, cv.leg_b_in, cv.shape) == (16, 36.0, 19.0, "L")
+        cl = f(size="#4", note_contains="Longitudinal in curb")
+        assert (cl.qty, cl.length_in, cl.shape) == (3, 87.0, "Str")
+
+    def test_gt_inlets_no_bend_warnings(self):
+        """Every GT1/GT2 bar must satisfy the bend-dim gate."""
+        from vistadetail.engine.bend_types import validate_bar_row_dims
+        for name, t in (("GT1 Inlet", 6.0), ("GT2 Inlet", 8.0)):
+            for r in self._rows(name, t):
+                if not r.bend_type:
+                    continue
+                populated = {k: getattr(r, f"leg_{k.lower()}_in")
+                             for k in ("A", "B", "C", "D", "G")
+                             if getattr(r, f"leg_{k.lower()}_in", None) is not None}
+                bad = validate_bar_row_dims(r.bend_type, populated)
+                assert not bad, f"{name} {r.size} bend {r.bend_type}: {bad}"
+
+
 class TestRefMapCoverage:
     def test_all_templates_produce_nonempty_refs(self, log):
         """

@@ -248,6 +248,17 @@ _REF_MAP: dict[str, str] = {
     "rule_g6_hoops":            "Caltrans D75 — G6 inlet hoops",
     "rule_g6_top_slab":         "Caltrans D75 — G6 inlet top slab",
     "rule_g6_validate":         "Caltrans D75 — G6 inlet validation",
+    # ── GT1 / GT2 Grate-Top Gutter Inlets ────────────────────────────────
+    "rule_gt1_geometry":        "Caltrans D72D — GT1 inlet geometry",
+    "rule_gt1_bottom_mat":      "Caltrans D72D — GT1 inlet bottom mat",
+    "rule_gt1_wall_bars":       "Caltrans D72D — GT1 inlet wall bars",
+    "rule_gt1_curb":            "Caltrans D72D — GT1 inlet curb bars",
+    "rule_gt1_validate":        "Caltrans D72D — GT1 inlet validation",
+    "rule_gt2_geometry":        "Caltrans D72D — GT2 inlet geometry",
+    "rule_gt2_bottom_mat":      "Caltrans D72D — GT2 inlet bottom mat",
+    "rule_gt2_wall_bars":       "Caltrans D72D — GT2 inlet wall bars",
+    "rule_gt2_curb":            "Caltrans D72D — GT2 inlet curb bars",
+    "rule_gt2_validate":        "Caltrans D72D — GT2 inlet validation",
     # ── G2 Inlet Top ─────────────────────────────────────────────────────
     "rule_g2top_geometry":      "Caltrans D73A — G2 inlet top geometry",
     "rule_g2top_verticals":     "Caltrans D73A — G2 inlet top vertical bars",

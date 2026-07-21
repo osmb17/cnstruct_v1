@@ -1,0 +1,47 @@
+"""
+Caltrans D72D / D73D CIP Drainage Inlet Type GT2.
+
+Grate-top gutter inlet, tandem Type 18 grates, Type E curb face.  Fixed
+3'-0" x 6'-4 3/4" interior; the only variables are wall thickness T and
+height H (<= 6'-6").
+Built from Dane Rios's 2026-07-20 hand barlist (Job 1679817).
+"""
+
+# Rules: vistadetail/engine/rules/gt_inlet_rules.py
+
+from __future__ import annotations
+from vistadetail.engine.schema import InputField
+from vistadetail.engine.templates.base import BaseTemplate
+
+
+class GT2InletTemplate(BaseTemplate):
+    def __init__(self):
+        super().__init__()
+        self.name = "GT2 Inlet"
+        self.version = "1.0"
+        self.description = (
+            "Caltrans D72D/D73D -- CIP Drainage Inlet Type GT2. Grate-top "
+            "gutter inlet, tandem grates, 3'-0\" interior width. Fixed plan; "
+            "variable wall thickness and height."
+        )
+        self.inputs = [
+            InputField("y_dim_ft", float, label="H -- Inlet Height (ft)",
+                       min=2.0, max=6.5, default=6.5,
+                       hint="Grate to flowline. Max 6'-6\" for a standard GT2."),
+            InputField("wall_thick_in", float, label="T -- Wall Thickness (in)",
+                       min=8.0, max=12.0, default=8.0,
+                       hint="8\" nominal per D72D."),
+            InputField("num_structures", int, label="Number of Inlets",
+                       min=1, max=20, default=1,
+                       hint="Informational count."),
+        ]
+        self.rules = [
+            "rule_gt2_validate",
+            "rule_gt2_geometry",
+            "rule_gt2_bottom_mat",
+            "rule_gt2_wall_bars",
+            "rule_gt2_curb",
+        ]
+
+
+TEMPLATE = GT2InletTemplate()

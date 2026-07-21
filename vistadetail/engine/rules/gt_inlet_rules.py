@@ -1,0 +1,275 @@
+"""
+Rule functions for Caltrans CIP Drainage Inlets Type GT1 / GT2 (D72D, D73D).
+
+Built from Dane Rios's hand barlists (gt1 emailed 2026-07-19, gt2 2026-07-20,
+Job 1679817).  Per Dane: "these units only have variables on wall thickness
+and curbs. But usually stays pretty similar to this layout."
+
+Fixed geometry (D72D plan):
+  Interior length L = 2'-11 3/8" + 3'-5 3/8" = 76.75"  (tandem Type 18 grate
+  bays joined with stove bolts -- no middle wall)
+  Interior width  W = 2'-0" (GT1) / 3'-0" (GT2)
+Variables:
+  H  -- inlet height, grate to flowline (<= 6'-6" max per D72D section)
+  T  -- wall thickness (GT1 6" nominal, GT2 8" nominal)
+
+Bar lengths follow interior + 2T - 6" (3" clear each end); both of Dane's
+lists confirm this (GT1 T=6: 2'-6"/6'-11", GT2 T=8: 3'-10"/7'-3").
+
+Bar set (reproduces Dane's barlists exactly at H=6'-6" and nominal T):
+  Bottom mat   GT1 #5@5oc / GT2 #6@4oc, straight, each way
+  Verticals    #5 @6oc L-bars all around, 1'-0" foot (Dane mk 500/600)
+  Horizontals  #5 @6oc U-bars, 1'-0" corner legs, both directions (mk 501/502)
+  Curb verts   splice to verticals; per-type shape and PINNED qty (mk 503/400)
+  Curb long.   #4 straight in curb, pinned qty
+
+Count scaling (single data point per type): horizontal courses and vertical
+counts scale with H and T; curb quantities are pinned to Dane's values.
+Open items tracked in docs/gt_inlet_dane_review.md.  GT3/GT4 pending Dane.
+"""
+
+from __future__ import annotations
+import math
+from vistadetail.engine.hooks import bend_reduce
+from vistadetail.engine.reasoning_logger import ReasoningLogger
+from vistadetail.engine.schema import BarRow, Params, fmt_inches
+
+# ---------------------------------------------------------------------------
+# Constants (D72D plan geometry)
+# ---------------------------------------------------------------------------
+_GT_L_INT: float = 76.75     # 2'-11 3/8" + 3'-5 3/8" fixed interior length
+_CORNER_LEG: float = 12.0    # 1'-0" corner return leg on horizontal U-bars
+_VERT_FOOT: float = 12.0     # 1'-0" foot on vertical L-bars
+_H_MAX_IN: float = 78.0      # 6'-6" max height (D72D section)
+
+# Per-type constants from Dane's barlists (H=6'-6" nominal).
+#   w_int     -- fixed interior width
+#   t_nom     -- nominal wall thickness on the plan
+#   mat_size  -- bottom mat bar size
+#   mat_sp    -- bottom mat spacing
+#   vert_ext  -- vertical leg extension past H (into bottom slab; pinned to
+#                Dane's lengths -- 6'-8" / 6'-11" at H=6'-6")
+#   curb pinned rows -- see _gt_curb()
+_GT_CFG: dict[str, dict] = {
+    "GT1": dict(w_int=24.0, t_nom=6.0, mat_size="#5", mat_sp=5.0, vert_ext=2.0,
+                vert_mk="500", curb_mk="503",
+                curb_qty=50, curb_size="#5", curb_long_qty=4,
+                curb_legs=(36.0, 6.0, 6.0)),      # U: 3'-0" | 0'-6" | 0'-6"
+    "GT2": dict(w_int=36.0, t_nom=8.0, mat_size="#6", mat_sp=4.0, vert_ext=5.0,
+                vert_mk="600", curb_mk="400",
+                curb_qty=16, curb_size="#4", curb_long_qty=3,
+                curb_legs=(36.0, 19.0)),          # L: 3'-0" | 1'-7" (Type E slope)
+}
+
+
+# ---------------------------------------------------------------------------
+# Shared helpers
+# ---------------------------------------------------------------------------
+
+def _gt_geometry(p: Params, log: ReasoningLogger, label: str) -> None:
+    """Fixed-interior GT geometry.  Stores h_in, t_in, w_len, l_len, n_struct."""
+    cfg  = _GT_CFG[label]
+    h_in = p.y_dim_ft * 12.0
+    t_in = max(cfg["t_nom"], getattr(p, "wall_thick_in", cfg["t_nom"]))
+    # Bar length = interior + 2T - 6" (3" clear each end), rounded up to inch
+    w_len = math.ceil(cfg["w_int"] + 2.0 * t_in - 6.0)
+    l_len = math.ceil(_GT_L_INT + 2.0 * t_in - 6.0)
+    n = int(getattr(p, "num_structures", 1)) or 1
+
+    setattr(p, "h_in", h_in)
+    setattr(p, "t_in", t_in)
+    setattr(p, "w_len", float(w_len))
+    setattr(p, "l_len", float(l_len))
+    setattr(p, "n_struct", n)
+
+    log.step(
+        f"{label} geometry (fixed interior {fmt_inches(cfg['w_int'])} x "
+        f"{fmt_inches(_GT_L_INT)}, tandem grate bays 2'-11 3/8\" + 3'-5 3/8\"): "
+        f"H={fmt_inches(h_in)}, T={t_in:.0f}\". Bar lengths = interior + "
+        f"2T - 6\"(clr): W-dir {fmt_inches(w_len)}, L-dir {fmt_inches(l_len)}",
+        source=f"{label}Geometry",
+    )
+    log.result("GEOMETRY",
+               f"H={fmt_inches(h_in)}, T={t_in:.0f}\", bars "
+               f"{fmt_inches(w_len)} x {fmt_inches(l_len)}",
+               source=f"{label}Geometry")
+
+
+def _gt_validate(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
+    """Validate a GT inlet (H cap, T range)."""
+    cfg = _GT_CFG[label]
+    if p.y_dim_ft * 12.0 > _H_MAX_IN + 0.01:
+        log.warn(f"{label}: H={p.y_dim_ft:g}ft exceeds the 6'-6\" max for a "
+                 f"standard {label} inlet (D72D).", source=f"{label}Validate")
+    if p.y_dim_ft < 2.0:
+        log.warn(f"{label}: H={p.y_dim_ft:g}ft is below the practical minimum.",
+                 source=f"{label}Validate")
+    t = getattr(p, "wall_thick_in", cfg["t_nom"])
+    if t < cfg["t_nom"]:
+        log.warn(f"{label}: T={t:g}\" is below the {cfg['t_nom']:.0f}\" plan "
+                 f"nominal for {label}.", source=f"{label}Validate")
+    return []
+
+
+def _gt_bottom_mat(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
+    """Bottom mat, straight, each way (GT1 #5@5oc, GT2 #6@4oc)."""
+    cfg  = _GT_CFG[label]
+    rule = f"rule_{label.lower()}_bottom_mat"
+    size, sp = cfg["mat_size"], cfg["mat_sp"]
+    # Short bars span W, spaced along the fixed interior length (+1 bar into
+    # each end wall); long bars span L, spaced across the W-dir bar length.
+    qty_short = math.ceil(_GT_L_INT / sp) + 2
+    qty_long  = math.floor(p.w_len / sp) + 1
+
+    log.result("BM1", f"{size} x {qty_short} @ {fmt_inches(p.w_len)}",
+               f"Bottom mat @{sp:.0f}oc, spans width", source=f"{label}BottomMat")
+    log.result("BM2", f"{size} x {qty_long} @ {fmt_inches(p.l_len)}",
+               f"Bottom mat @{sp:.0f}oc, spans length", source=f"{label}BottomMat")
+    return [
+        BarRow(mark="BM1", size=size, qty=qty_short, length_in=p.w_len,
+               shape="Str",
+               notes=f"Bottom mat @{sp:.0f}oc, spans width, run along length",
+               source_rule=rule),
+        BarRow(mark="BM2", size=size, qty=qty_long, length_in=p.l_len,
+               shape="Str",
+               notes=f"Bottom mat @{sp:.0f}oc, spans length, run along width",
+               source_rule=rule),
+    ]
+
+
+def _gt_wall_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
+    """Verticals all around + horizontal U-bars both directions (#5 @6oc)."""
+    cfg  = _GT_CFG[label]
+    rule = f"rule_{label.lower()}_wall_bars"
+
+    # Verticals: L-bar, leg = H + ext (into bottom slab), 1'-0" foot,
+    # @6oc around the bar-length perimeter ring (matches Dane: 40 / 46).
+    perim  = 2.0 * (p.w_len + p.l_len)
+    qty_v  = int(round(perim / 6.0)) + 2
+    leg_v  = p.h_in + cfg["vert_ext"]
+    stock_v = leg_v + _VERT_FOOT - bend_reduce("shape_1", "#5")
+    vb = BarRow(mark="VB", size="#5", qty=qty_v, length_in=stock_v, shape="L",
+                bend_type="1", leg_a_in=leg_v, leg_b_in=_VERT_FOOT,
+                notes=f"Verticals all around @6oc, 1ft foot (Dane mk {cfg['vert_mk']})",
+                source_rule=rule)
+    log.step(f"{label} verticals #5@6oc: perim={fmt_inches(perim)} -> qty={qty_v}, "
+             f"leg=H+{cfg['vert_ext']:.0f}\"={fmt_inches(leg_v)}",
+             source=f"{label}WallBars")
+    log.result("VB", f"#5 x {qty_v} @ {fmt_inches(stock_v)}",
+               "Verticals all around", source=f"{label}WallBars")
+
+    # Horizontals: U-bars with 1'-0" corner legs, both directions,
+    # courses = floor(H/6)+2 per wall pair (matches Dane: 30 each at H=6'-6").
+    courses = math.floor(p.h_in / 6.0) + 2
+    qty_h   = courses * 2
+    rows = [vb]
+    for mark, mid, wall in (("HW", p.w_len, "width"), ("HL", p.l_len, "length")):
+        stock = 2.0 * _CORNER_LEG + mid - bend_reduce("shape_2", "#5")
+        rows.append(BarRow(
+            mark=mark, size="#5", qty=qty_h, length_in=stock, shape="U",
+            bend_type="2", leg_a_in=_CORNER_LEG, leg_b_in=mid,
+            leg_g_in=_CORNER_LEG,
+            notes=f"Horizontal @6oc, {wall} walls, 1ft corner legs "
+                  f"(Dane mk {'501' if mark == 'HW' else '502'})",
+            source_rule=rule))
+        log.result(mark, f"#5 x {qty_h} @ {fmt_inches(stock)}",
+                   f"Horizontal {wall} walls @6oc", source=f"{label}WallBars")
+    return rows
+
+
+def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
+    """Curb verts (splice to wall verticals) + longitudinal curb bars.
+
+    Quantities PINNED to Dane's barlists (curb config varies by adjacent curb
+    type -- GT1 shows Type D, GT2 Type E).  See docs/gt_inlet_dane_review.md.
+    """
+    cfg  = _GT_CFG[label]
+    rule = f"rule_{label.lower()}_curb"
+    legs = cfg["curb_legs"]
+
+    if len(legs) == 3:      # GT1: U-shape 3'-0" | 0'-6" | 0'-6"
+        a, b, g = legs
+        stock = a + b + g - bend_reduce("shape_2", cfg["curb_size"])
+        cv = BarRow(mark="CV", size=cfg["curb_size"], qty=cfg["curb_qty"],
+                    length_in=stock, shape="U", bend_type="2",
+                    leg_a_in=a, leg_b_in=b, leg_g_in=g,
+                    notes=f"Curb vert @6oc, splice to vertical (Dane mk {cfg['curb_mk']})",
+                    source_rule=rule)
+    else:                   # GT2: L-shape 3'-0" | 1'-7" (Type E curb face)
+        a, b = legs
+        stock = a + b - bend_reduce("shape_1", cfg["curb_size"])
+        cv = BarRow(mark="CV", size=cfg["curb_size"], qty=cfg["curb_qty"],
+                    length_in=stock, shape="L", bend_type="1",
+                    leg_a_in=a, leg_b_in=b,
+                    notes=f"Curb vert @6oc, splice to vertical (Dane mk {cfg['curb_mk']})",
+                    source_rule=rule)
+
+    cl = BarRow(mark="CL", size="#4", qty=cfg["curb_long_qty"],
+                length_in=p.l_len, shape="Str",
+                notes="Longitudinal in curb", source_rule=rule)
+
+    log.result("CV", f"{cv.size} x {cv.qty} @ {fmt_inches(cv.length_in)}",
+               "Curb verts, splice to wall verticals", source=f"{label}Curb")
+    log.result("CL", f"#4 x {cl.qty} @ {fmt_inches(cl.length_in)}",
+               "Longitudinal in curb", source=f"{label}Curb")
+    return [cv, cl]
+
+
+# ===========================================================================
+# GT1  --  2'-0" interior width, T=6" nominal, Type D adjacent curb
+# ===========================================================================
+
+def rule_gt1_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """Validate GT1 inputs."""
+    return _gt_validate(p, log, "GT1")
+
+
+def rule_gt1_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GT1 geometry (fixed 2'-0" x 6'-4 3/4" interior)."""
+    _gt_geometry(p, log, "GT1")
+    return []
+
+
+def rule_gt1_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GT1 bottom mat #5 @ 5" each way."""
+    return _gt_bottom_mat(p, log, "GT1")
+
+
+def rule_gt1_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GT1 wall bars: #5 verticals + #5 horizontal U-bars @6oc."""
+    return _gt_wall_bars(p, log, "GT1")
+
+
+def rule_gt1_curb(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GT1 curb: 50 #5 U curb verts + 4 #4 longitudinal."""
+    return _gt_curb(p, log, "GT1")
+
+
+# ===========================================================================
+# GT2  --  3'-0" interior width, T=8" nominal, Type E adjacent curb
+# ===========================================================================
+
+def rule_gt2_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """Validate GT2 inputs."""
+    return _gt_validate(p, log, "GT2")
+
+
+def rule_gt2_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GT2 geometry (fixed 3'-0" x 6'-4 3/4" interior)."""
+    _gt_geometry(p, log, "GT2")
+    return []
+
+
+def rule_gt2_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GT2 bottom mat #6 @ 4" each way."""
+    return _gt_bottom_mat(p, log, "GT2")
+
+
+def rule_gt2_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GT2 wall bars: #5 verticals + #5 horizontal U-bars @6oc."""
+    return _gt_wall_bars(p, log, "GT2")
+
+
+def rule_gt2_curb(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GT2 curb: 16 #4 L curb verts + 3 #4 longitudinal."""
+    return _gt_curb(p, log, "GT2")
