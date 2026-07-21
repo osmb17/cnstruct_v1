@@ -4335,6 +4335,88 @@ def _diag_std_g_inlet(title: str, *, curb: str | None = None) -> bytes:
     return _to_png(fig)
 
 
+def _diag_gt_inlet(title: str, *, w_int_ft: float, t_nom_in: float,
+                   curb_label: str) -> bytes:
+    """Plan view of a GT1/GT2 grate-top gutter inlet (Caltrans D72D).
+
+    Fixed interior length 2'-11 3/8" + 3'-5 3/8" (tandem Type 18 grate bays,
+    stove-bolted, no middle wall); interior width fixed per type (2'-0" GT1,
+    3'-0" GT2).  Only wall thickness T (live) and height H (a note -- not
+    visible in plan) vary.  Curb along one long wall per the adjacent curb.
+    """
+    BAY1 = 35.375 / 12.0     # 2'-11 3/8" grate bay
+    BAY2 = 41.375 / 12.0     # 3'-5 3/8" grate bay
+    IL = BAY1 + BAY2         # 6'-4 3/4" fixed interior length
+    IW = w_int_ft
+    t_in = float(_LIVE_PARAMS.get("wall_thick_in", t_nom_in))
+    T = max(t_nom_in, t_in) / 12.0
+    _DIM_VALUES["T"] = fmt_inches(max(t_nom_in, t_in))
+
+    OL = IL + 2 * T
+    OW = IW + 2 * T
+
+    fig, ax = _fig(7.5, 6.0)
+    ax.set_xlim(-1.6, OL + 2.4)
+    ax.set_ylim(-1.7, OW + 1.4)
+
+    # ---- Geometry ----
+    _rect(ax, 0, 0, OL, OW, fc=_CONCRETE, ec=_OUTLINE, lw=2.0)          # outer body
+    _rect(ax, T, T, IL, IW, fc="white", ec=_OUTLINE, lw=1.5, zorder=3)  # interior clear
+
+    # Tandem grate bays with X diagonals, split at the stove-bolt splice
+    for bx, bl, label in ((T, BAY1, "GRATE\nTYPE 18"),
+                          (T + BAY1, BAY2, "GRATE\nTYPE 18")):
+        ax.add_patch(mpatches.Rectangle((bx, T), bl, IW,
+                     linewidth=1.3, edgecolor=_OUTLINE, facecolor="none", zorder=4))
+        ax.plot([bx, bx + bl], [T, T + IW], color=_DIM, lw=0.9, zorder=5)
+        ax.plot([bx, bx + bl], [T + IW, T], color=_DIM, lw=0.9, zorder=5)
+        ax.text(bx + bl / 2, T + IW / 2, label,
+                ha="center", va="center", fontsize=7, color="#333", zorder=6,
+                bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.88))
+    ax.plot([T + BAY1, T + BAY1], [T, T + IW],
+            color=_OUTLINE, lw=1.6, zorder=5)
+    ax.text(T + BAY1, T + IW + 0.12, "stove-bolt splice",
+            ha="center", va="bottom", fontsize=6.5, color="#555", zorder=4)
+
+    # Curb strip along the top long wall
+    _rect(ax, 0, OW, OL, 0.32, fc="#d9d2c4", ec=_OUTLINE, lw=1.2, zorder=2)
+    ax.text(OL / 2, OW + 0.16, f"CURB  ({curb_label})", ha="center", va="center",
+            fontsize=7, color="#555", zorder=4)
+
+    # ---- Dimensions ----
+    _ext_dim_h(ax, T, T + BAY1, 0, -0.62, "2'-11 3/8\"", fontsize=8)
+    _ext_dim_h(ax, T + BAY1, T + IL, 0, -0.62, "3'-5 3/8\"", fontsize=8)
+    _ext_dim_h(ax, 0, T, 0, -1.15, "T", fontsize=8)
+    _ext_dim_h(ax, OL - T, OL, 0, -1.15, "T", fontsize=8)
+
+    # Right side: interior width
+    _ext_dim_v(ax, T, T + IW, OL, OL + 0.5, fmt_inches(IW * 12.0))
+
+    ax.text(OL / 2, -1.55,
+            f"Fixed {fmt_inches(IW * 12.0)} x 6'-4 3/4\" interior -- "
+            "only T and H (≤ 6'-6\") vary",
+            ha="center", va="center", fontsize=7.5, color="#333",
+            bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="#bbb", alpha=0.9))
+
+    _axes_compass(ax, -1.3, -1.3)
+    _title(ax, title)
+
+    _DIM_VALUES.pop("T", None)
+    return _to_png(fig)
+
+
+def _diag_gt1_inlet() -> bytes:
+    return _diag_gt_inlet("GT1 INLET -- PLAN VIEW (D72D)",
+                          w_int_ft=2.0, t_nom_in=6.0,
+                          curb_label="match adjacent, Type D shown")
+
+
+def _diag_gt2_inlet() -> bytes:
+    return _diag_gt_inlet("GT2 INLET -- PLAN VIEW (D72D)",
+                          w_int_ft=3.0, t_nom_in=8.0,
+                          curb_label="Type E")
+
+
 def _diag_g1_inlet() -> bytes:
     return _diag_std_g_inlet("G1 INLET -- PLAN VIEW (D73B)")
 
@@ -4375,6 +4457,8 @@ _DIAGRAM_FN: dict[str, callable] = {
     "G4 Inlet":                _diag_g4_inlet,
     "G5 Inlet":                _diag_g5_inlet,
     "G6 Inlet":                _diag_g6_inlet,
+    "GT1 Inlet":               _diag_gt1_inlet,
+    "GT2 Inlet":               _diag_gt2_inlet,
     "G2 Expanded Inlet":       _diag_expanded_inlet,
     "G2 Inlet Top":            _diag_inlet_top,
     "G2 Expanded Inlet Top":   _diag_expanded_inlet_top,
@@ -4419,6 +4503,8 @@ _FIELD_LABELS: dict[str, dict[str, str]] = {
     "G4 Inlet":              {"x_dim_ft": "L1"},
     "G5 Inlet":              {"x_dim_ft": "L1"},
     "G6 Inlet":              {"x_dim_ft": "L1"},
+    "GT1 Inlet":             {"wall_thick_in": "T"},
+    "GT2 Inlet":             {"wall_thick_in": "T"},
     "G2 Expanded Inlet":     {"x_dim_ft": "X", "y_dim_ft": "Y",
                               "y_expanded_ft": "Y_exp", "wall_thick_in": "T",
                               "_inside_x_ft": "Inside X", "_inside_y_ft": "Inside Y"},
