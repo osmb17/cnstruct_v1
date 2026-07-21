@@ -1,6 +1,11 @@
 """
-web/pdf_gen.py — Vista Steel barlist PDF renderer
+web/pdf_gen.py — CNSTRUCT barlist PDF renderer
 Standalone module; no Streamlit dependency.
+
+Layout follows the Vista Steel gold barlists (VistaProgram/data/gold/
+barlistexpected): portrait letter, one page for typical jobs, diagram up
+top, a light hairline table, and a compact material takeoff.  No heavy
+fills or boxes — thin rules and whitespace do the structure.
 """
 from __future__ import annotations
 
@@ -12,77 +17,81 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
              params_raw: dict | None = None, template=None,
              business: dict | None = None) -> bytes:
     """
-    Render a Vista Steel-style rebar barlist PDF (landscape letter, B&W).
+    Render a CNSTRUCT rebar barlist PDF (portrait letter, B&W).
 
     Parameters
     ----------
     bars          : list[BarRow]
     template_name : str
     job_info      : dict  — Project, Job #, Detailer, Date
-    params_raw    : dict  — raw input values (shown in Dimensions Used block)
+    params_raw    : dict  — raw input values (shown in the Dimensions strip)
     template      : BaseTemplate — provides human-readable field labels
     business      : dict  — the user's saved profile (business_name, logo,
                     address, city_state_zip, phone, email, website, license_no).
-                    Drives the title-block logo and company info; falls back to
-                    placeholders when empty.
     """
     from reportlab.lib import colors as rc
-    from reportlab.lib.pagesizes import landscape, letter
+    from reportlab.lib.pagesizes import letter
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import inch
     from reportlab.platypus import (
         Image as RLImage, KeepTogether, Paragraph,
         SimpleDocTemplate, Spacer, Table, TableStyle,
     )
-    from reportlab.graphics.shapes import Drawing, Line, Rect, Circle
     from collections import defaultdict as _dd
+    from xml.sax.saxutils import escape as _esc
     from vistadetail.engine.hooks import BAR_WEIGHT_LB_FT as _WLBFT
     from vistadetail.engine.calculator import barlist_total_weight_lb
     from web import diagram_gen
 
-    # ── Palette ──────────────────────────────────────────────────────────────
-    _BLACK   = rc.black
-    _WHITE   = rc.white
-    _STRIPE  = rc.HexColor("#f5f6f8")   # subtle blue-grey tint on alternating rows
-    _MID     = rc.HexColor("#cccccc")
-    _LITE    = rc.HexColor("#e8e9eb")   # light rule lines
-    _DARK    = rc.HexColor("#333333")
-    _WARN    = rc.HexColor("#fff3cd")
-    _ACCENT  = rc.HexColor("#1a1d23")   # near-black header
-    _ACCENT2 = rc.HexColor("#2c3340")   # slightly lighter for sub-headers
-    _RULE    = rc.HexColor("#4a5568")   # medium rule for accent dividers
+    # ── Palette — near-black ink, quiet grays, hairlines ─────────────────────
+    _INK    = rc.HexColor("#141414")    # primary text
+    _MUTE   = rc.HexColor("#6e6e73")    # secondary text / column headings
+    _FAINT  = rc.HexColor("#86868b")    # overlines, footer
+    _HAIR   = rc.HexColor("#e6e6e8")    # hairline rules
+    _RULE   = rc.HexColor("#141414")    # strong rules (title, table head)
+    _WARN   = rc.HexColor("#fff8e6")    # review-flag row tint (functional)
 
-    # ── Helpers ───────────────────────────────────────────────────────────────
-    def _cdim(v):
-        """Compact ft-in label for sketches: 81 → '6-9'."""
-        if not v:
-            return ""
-        ft = int(v // 12)
-        ins = round(v % 12)
-        if ins >= 12:
-            ft += 1; ins = 0
-        return f"{ft}-{ins}"
-
+    # ── Helpers ──────────────────────────────────────────────────────────────
     def _fdim(v):
-        """Full ft-in label for table cells: 81 → \"6'-9\""""
+        """Ft-in label for leg cells: 81 → 6'-9\" (¼-inch resolution)."""
         if not v:
             return ""
         ft = int(v // 12)
-        ins = round(v % 12)
-        if ins >= 12:
-            ft += 1; ins = 0
-        return f"{ft}'-{ins}\""
+        ins = v - ft * 12
+        whole = int(ins)
+        frac = ins - whole
+        F = {0.25: "¼", 0.5: "½", 0.75: "¾"}.get(round(frac * 4) / 4, "")
+        if not F:
+            whole = round(ins)
+            if whole >= 12:
+                ft += 1
+                whole = 0
+        return f"{ft}'-{whole}{F}\""
 
-    # ── Bar shape sketch ──────────────────────────────────────────────────────
-    import math as _math
-    from pathlib import Path as _Path
+    _S = getSampleStyleSheet()
 
-    _SHAPES_DIR = _Path(__file__).parent.parent / "static" / "shapes"
+    def _ps(name, size=8, color=_INK, align=0, bold=False, leading=None):
+        return ParagraphStyle(
+            name, parent=_S["Normal"],
+            fontName="Helvetica-Bold" if bold else "Helvetica",
+            fontSize=size, textColor=color, alignment=align,
+            leading=leading if leading is not None else size + 2.5)
 
-    def _sketch(bar):
-        """Embed the SAME shape image the app barlist uses (the bar_shape_svg_uri
-        PNG, incl. per-rule PNG overrides), so the PDF matches the app exactly."""
-        SW, SH = 1.52 * inch, 0.58 * inch
+    over_s   = _ps("over",  size=7,   color=_FAINT, bold=True)      # overline
+    title_s  = _ps("title", size=17,  bold=True, leading=20)
+    meta_l_s = _ps("meta_l", size=7,  color=_MUTE, align=2, leading=10.5)
+    sect_s   = _ps("sect",  size=7,   color=_MUTE, bold=True)       # section label
+    dims_s   = _ps("dims",  size=8,   leading=12)
+    hdr_c    = _ps("hdr_c", size=6.8, color=_MUTE, bold=True, align=1)
+    hdr_l    = _ps("hdr_l", size=6.8, color=_MUTE, bold=True)
+    cell_c   = _ps("cell_c", size=8,  align=1, leading=10)
+    cell_b   = _ps("cell_b", size=8,  align=1, bold=True, leading=10)
+    cell_l   = _ps("cell_l", size=7.5, leading=9.5)
+    num_r    = _ps("num_r",  size=8,  align=2, leading=10)
+    num_rb   = _ps("num_rb", size=8,  align=2, bold=True, leading=10)
+
+    # ── Bar shape sketch (same art the app barlist uses) ─────────────────────
+    def _sketch(bar, box_w, box_h):
         from api.serializers import bar_shape_svg_uri  # lazy: avoids import cycle
         uri = bar_shape_svg_uri(bar.shape or "Str", bar.notes or "",
                                 getattr(bar, "source_rule", "") or "")
@@ -92,187 +101,104 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
             try:
                 raw = _b64.b64decode(uri.split("base64,", 1)[1])
                 iw, ih = _IR(io.BytesIO(raw)).getSize()
-                max_w, max_h = SW - 6, SH - 4
-                scale = min(max_w / iw, max_h / ih) if (iw and ih) else 1.0
+                scale = min(box_w / iw, box_h / ih) if (iw and ih) else 1.0
                 return RLImage(io.BytesIO(raw), width=iw * scale, height=ih * scale)
             except Exception:
                 pass
-        return Paragraph(bar.shape or "", _S["Normal"])
-
-    # ── Paragraph styles ─────────────────────────────────────────────────────
-    _S = getSampleStyleSheet()
-
-    def _ps(name, font="Helvetica", size=8, color=_BLACK, align=0,
-            bold=False, leading=None, space_before=0, space_after=0):
-        fn = "Helvetica-Bold" if bold else font
-        ld = leading if leading is not None else max(size + 2, 10)
-        return ParagraphStyle(name, parent=_S["Normal"],
-                              fontName=fn, fontSize=size,
-                              textColor=color, alignment=align,
-                              leading=ld, spaceBefore=space_before,
-                              spaceAfter=space_after)
-
-    # Header block styles
-    co_info_s  = _ps("co_info",  size=8,   leading=12)
-    title_s    = _ps("title",    size=13,  color=_WHITE, align=1, bold=True, leading=17)
-    sub_s      = _ps("sub",      size=9,   color=rc.HexColor("#aab4c2"), align=1, bold=True)
-    fld_lbl_s  = _ps("fld_lbl", size=7,   color=rc.HexColor("#777777"), bold=True, leading=9)
-    fld_val_s  = _ps("fld_val", size=9,   leading=13)
-
-    # Dim-used block styles
-    b8  = _ps("b8",  bold=True, size=8.5, leading=11)
-    n8  = _ps("n8",  size=8.5,  leading=11)
-    b8w = _ps("b8w", bold=True, size=8.5, color=_WHITE, leading=11)
-
-    # Barlist cell styles
-    hdr_c  = _ps("hdr_c",  bold=True, size=7.5, color=_WHITE, align=1, leading=9)
-    cell_c = _ps("cell_c", size=8,    align=1, leading=11)
-    cell_b = _ps("cell_b", bold=True, size=8,   align=1, leading=11)
-    cell_l = _ps("cell_l", size=8,    leading=11)
+        return Paragraph(bar.shape or "", cell_c)
 
     # ── Document ─────────────────────────────────────────────────────────────
-    # Landscape letter = 11.0" × 8.5".  Margins 0.5" each side → 10.0" usable.
-    PAGE_W = 10.0 * inch
+    # Portrait letter = 8.5" × 11".  Margins 0.55" → 7.4" usable width.
+    PAGE_W = 7.4 * inch
+    ji      = job_info or {}
+    project = (ji.get("Project") or "").strip()
+    job_num = (ji.get("Job #") or "").strip()
+    dtlr    = (ji.get("Detailer") or "").strip()
+    today   = str(ji.get("Date") or date.today())
+
+    def _footer(canvas, doc_):
+        canvas.saveState()
+        y = 0.38 * inch
+        canvas.setStrokeColor(_HAIR)
+        canvas.setLineWidth(0.5)
+        canvas.line(0.55 * inch, y + 9, 0.55 * inch + PAGE_W, y + 9)
+        canvas.setFont("Helvetica", 6.5)
+        canvas.setFillColor(_FAINT)
+        canvas.drawString(0.55 * inch, y, f"CNSTRUCT  ·  {template_name}  ·  {today}")
+        canvas.drawRightString(0.55 * inch + PAGE_W, y, f"Sheet {doc_.page}")
+        canvas.restoreState()
+
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
-        buf, pagesize=landscape(letter),
-        leftMargin=0.5*inch, rightMargin=0.5*inch,
-        topMargin=0.5*inch,  bottomMargin=0.5*inch,
+        buf, pagesize=letter,
+        leftMargin=0.55*inch, rightMargin=0.55*inch,
+        topMargin=0.5*inch,  bottomMargin=0.6*inch,
     )
     elems = []
 
-    # ── Page header (10.0" wide × 1.05" tall) ────────────────────────────────
-    # Layout: [Logo+Company 2.80"] | [Title 4.10"] | [Job fields 3.10"]
-    ji      = job_info or {}
-    project = ji.get("Project") or ""
-    job_num = ji.get("Job #")   or ""
-    dtlr    = ji.get("Detailer") or ""
-    today   = str(ji.get("Date") or date.today())
-
-    # ── Col 1: logo box (1.0") + company info (1.55") side by side ────────────
+    # ── Header — title left, job meta right, one strong rule below ──────────
     biz = business or {}
+    _name = (biz.get("business_name") or "").strip()
+    meta_lines = []
+    if _name:
+        meta_lines.append(f"<b><font color='#141414' size='8.5'>{_esc(_name)}</font></b>")
+    for lbl, val in (("Project", project), ("Job #", job_num),
+                     ("Detailer", dtlr), ("Date", today)):
+        if val:
+            meta_lines.append(f"{lbl}  <font color='#141414'><b>{_esc(val)}</b></font>")
+    contact = "  ·  ".join(x for x in [(biz.get("phone") or "").strip(),
+                                       (biz.get("email") or "").strip()] if x)
+    if contact:
+        meta_lines.append(_esc(contact))
+    meta_p = Paragraph("<br/>".join(meta_lines) or "&nbsp;", meta_l_s)
 
-    # Logo: render the saved image (data URI) if present, else a placeholder.
-    logo_cell = Paragraph("COMPANY<br/>LOGO",
-                          _ps("logo", size=8, color=_MID, align=1, bold=True))
+    title_cell = [
+        Paragraph("REINFORCING STEEL BAR LIST", over_s),
+        Spacer(1, 2),
+        Paragraph(_esc(template_name), title_s),
+    ]
+
+    hdr_cells = [[title_cell, meta_p]]
+    hdr_w = [4.6*inch, 2.8*inch]
+
+    # Logo (optional): small, far right
     _logo_uri = (biz.get("logo") or "").strip()
     if _logo_uri.startswith("data:"):
         try:
             import base64
-            _b64 = _logo_uri.split(",", 1)[1]
-            _raw = base64.b64decode(_b64)
+            _raw = base64.b64decode(_logo_uri.split(",", 1)[1])
             from reportlab.lib.utils import ImageReader as _IR
-            _ir = _IR(io.BytesIO(_raw))
-            _iw, _ih = _ir.getSize()
-            # Fit inside the ~0.9" x 0.9" logo box, preserving aspect.
-            _scale = min(0.86 * inch / _iw, 0.86 * inch / _ih)
-            logo_cell = RLImage(io.BytesIO(_raw), width=_iw * _scale, height=_ih * _scale)
+            _iw, _ih = _IR(io.BytesIO(_raw)).getSize()
+            _sc = min(0.85 * inch / _iw, 0.55 * inch / _ih)
+            hdr_cells = [[title_cell, meta_p,
+                          RLImage(io.BytesIO(_raw), width=_iw*_sc, height=_ih*_sc)]]
+            hdr_w = [4.3*inch, 2.15*inch, 0.95*inch]
         except Exception:
-            pass  # unreadable logo → keep the placeholder
+            pass
 
-    logo_box = Table([[logo_cell]], colWidths=[1.0*inch])
-    logo_box.setStyle(TableStyle([
-        ("BOX",        (0,0),(-1,-1), 0.8, _MID),
-        ("VALIGN",     (0,0),(-1,-1), "MIDDLE"),
-        ("ALIGN",      (0,0),(-1,-1), "CENTRE"),
-        ("BACKGROUND", (0,0),(-1,-1), rc.HexColor("#f4f5f6")),
-        ("TOPPADDING",    (0,0),(-1,-1), 8),
-        ("BOTTOMPADDING", (0,0),(-1,-1), 8),
-    ]))
-
-    # Company info: build from the saved profile, dropping empty lines. Falls
-    # back to placeholders only when nothing is filled in.
-    from xml.sax.saxutils import escape as _esc
-    _name = (biz.get("business_name") or "").strip()
-    _line2 = " | ".join(x for x in [
-        (biz.get("phone") or "").strip(),
-        (biz.get("email") or "").strip(),
-    ] if x)
-    _parts = [
-        f"<b>{_esc(_name)}</b>" if _name else "<b>[Company Name]</b>",
-        _esc((biz.get("address") or "").strip()) or ("[Street Address]" if not _name else ""),
-        _esc((biz.get("city_state_zip") or "").strip()) or ("[City, State ZIP]" if not _name else ""),
-        _esc(_line2) or ("Ph: [Phone]  |  [Email]" if not _name else ""),
-        _esc((biz.get("website") or "").strip()),
-        _esc((biz.get("license_no") or "").strip()),
-    ]
-    co_info_p = Paragraph("<br/>".join(p for p in _parts if p), co_info_s)
-    col1 = Table([[logo_box, co_info_p]], colWidths=[1.05*inch, 1.55*inch])
-    col1.setStyle(TableStyle([
-        ("VALIGN",        (0,0),(-1,-1), "MIDDLE"),
-        ("LEFTPADDING",   (0,0),(-1,-1), 0),
-        ("RIGHTPADDING",  (1,0),(1,0),   6),
-        ("TOPPADDING",    (0,0),(-1,-1), 8),
-        ("BOTTOMPADDING", (0,0),(-1,-1), 8),
-    ]))
-
-    # ── Col 2: dark title block (auto-height, vertically centred) ────────────
-    title_tbl = Table(
-        [[Paragraph("REINFORCING STEEL BAR LIST", title_s)],
-         [Paragraph(template_name.upper(), sub_s)]],
-        colWidths=[4.30*inch],
-    )
-    title_tbl.setStyle(TableStyle([
-        ("BACKGROUND",    (0,0),(-1,-1), _ACCENT),
-        ("VALIGN",        (0,0),(-1,-1), "MIDDLE"),
-        ("ALIGN",         (0,0),(-1,-1), "CENTRE"),
-        ("LEFTPADDING",   (0,0),(-1,-1), 8),
-        ("RIGHTPADDING",  (0,0),(-1,-1), 8),
-        ("TOPPADDING",    (0,0),(0,0),   14),
-        ("BOTTOMPADDING", (0,0),(0,0),   4),
-        ("TOPPADDING",    (0,1),(0,1),   4),
-        ("BOTTOMPADDING", (0,1),(0,1),   14),
-    ]))
-
-    # ── Col 3: job info table (label | value) ────────────────────────────────
-    def _field(lbl, val):
-        return [Paragraph(lbl, fld_lbl_s), Paragraph(val or "—", fld_val_s)]
-
-    info_tbl = Table(
-        [_field("PROJECT",  project),
-         _field("JOB #",    job_num),
-         _field("DETAILER", dtlr),
-         _field("DATE",     today),
-         _field("SHEET",    "__ of __")],
-        colWidths=[0.70*inch, 2.60*inch],
-    )
-    info_tbl.setStyle(TableStyle([
-        ("GRID",          (0,0),(-1,-1), 0.4, _LITE),
-        ("VALIGN",        (0,0),(-1,-1), "MIDDLE"),
-        ("TOPPADDING",    (0,0),(-1,-1), 5),
-        ("BOTTOMPADDING", (0,0),(-1,-1), 5),
-        ("LEFTPADDING",   (0,0),(-1,-1), 7),
-        ("RIGHTPADDING",  (0,0),(-1,-1), 6),
-        ("BACKGROUND",    (0,0),(0,-1),  rc.HexColor("#f0f2f4")),
-    ]))
-
-    # 2.60 + 4.30 + 3.10 = 10.00"   (no fixed rowHeights → header auto-sizes)
-    hdr = Table(
-        [[col1, title_tbl, info_tbl]],
-        colWidths=[2.60*inch, 4.30*inch, 3.10*inch],
-    )
+    hdr = Table(hdr_cells, colWidths=hdr_w)
     hdr.setStyle(TableStyle([
-        ("BOX",           (0,0),(-1,-1), 1.2, _BLACK),
-        ("LINEBEFORE",    (1,0),(1,0),   0.8, _DARK),
-        ("LINEBEFORE",    (2,0),(2,0),   0.8, _DARK),
-        ("VALIGN",        (0,0),(-1,-1), "MIDDLE"),
-        ("LEFTPADDING",   (0,0),(0,0),   6),
-        ("RIGHTPADDING",  (0,0),(0,0),   0),
-        ("LEFTPADDING",   (1,0),(2,0),   0),
-        ("RIGHTPADDING",  (1,0),(1,0),   0),
-        ("TOPPADDING",    (0,0),(0,0),   0),
-        ("BOTTOMPADDING", (0,0),(0,0),   0),
-        ("TOPPADDING",    (2,0),(2,0),   0),
-        ("BOTTOMPADDING", (2,0),(2,0),   0),
+        ("VALIGN",        (0,0),(-1,-1), "TOP"),
+        ("ALIGN",         (-1,0),(-1,0), "RIGHT"),
+        ("LEFTPADDING",   (0,0),(-1,-1), 0),
+        ("RIGHTPADDING",  (0,0),(-1,-1), 0),
+        ("TOPPADDING",    (0,0),(-1,-1), 0),
+        ("BOTTOMPADDING", (0,0),(-1,-1), 6),
+        ("LINEBELOW",     (0,0),(-1,-1), 1.1, _RULE),
     ]))
     elems.append(hdr)
-    elems.append(Spacer(1, 0.18*inch))
+    elems.append(Spacer(1, 0.12*inch))
 
-    # ── Dimensions Used (full width) + diagram (centered below) ──────────────
-    # Layout: dims table spans full 10" in a 2-column style (label|val|label|val).
-    # Diagram rendered centered below the dims block.
+    # ── Dimensions strip — inline label/value pairs, hairline below ─────────
+    def _pairs_paragraph(pairs):
+        # Labels wrap normally; the value stays glued to the label's last word
+        # so a line never breaks between a label and its value.
+        chunks = [f"<font color='#6e6e73'>{_esc(l)}</font>"
+                  f"&nbsp;&nbsp;<b>{_esc(v).replace(' ', '&nbsp;')}</b>"
+                  for l, v in pairs]
+        return Paragraph("&nbsp;&nbsp;·&nbsp;&nbsp;".join(chunks), dims_s)
+
     if params_raw and template:
-        # ── User inputs ──────────────────────────────────────────────────────
         entries = []
         for f in template.inputs:
             val = params_raw.get(f.name)
@@ -282,8 +208,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
             fv  = f"{val:g}" if isinstance(val, float) else str(val)
             entries.append((lbl, fv))
 
-        # ── Computed geometry (run the first / geometry rule) ─────────────
-        computed_entries = []
+        computed = []
         try:
             from vistadetail.engine.rules import RULE_REGISTRY
             from vistadetail.engine.reasoning_logger import ReasoningLogger as _RL
@@ -294,251 +219,136 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                 _gfn = RULE_REGISTRY.get(template.rules[0])
                 if _gfn:
                     _gfn(_p, _lg)
-            # Attrs that represent real geometry used in bar calculations
             _GEOM_LABELS = [
-                ("x_ext_in",    "X — Exterior"),
-                ("x_inside_in", "X — Interior"),
-                ("y_ext_in",    "Y — Exterior"),
-                ("y_inside_in", "Y — Interior"),
-                ("h_adj",       "H Adjusted"),
-                ("y_bar",       "Y Bar Length"),
-                ("x_bar",       "X Bar Length"),
-                ("gut_dim",     "Gut Dimension"),
-                ("l1_in",       "L1 (Grate Opening)"),
-                ("ab_bar_len",  "A/B Bar Length"),
-                # G2 expanded extra
-                ("x_exp_ext_in",   "X Expanded — Ext"),
-                ("y_exp_ext_in",   "Y Expanded — Ext"),
-                ("x_exp_inside_in","X Expanded — Int"),
+                ("x_ext_in",    "X ext"),
+                ("x_inside_in", "X int"),
+                ("y_ext_in",    "Y ext"),
+                ("y_inside_in", "Y int"),
+                ("h_adj",       "H adj"),
+                ("y_bar",       "Y bar"),
+                ("x_bar",       "X bar"),
+                ("gut_dim",     "Gut"),
+                ("l1_in",       "L1"),
+                ("ab_bar_len",  "A/B bar"),
+                ("x_exp_ext_in",    "X exp ext"),
+                ("y_exp_ext_in",    "Y exp ext"),
+                ("x_exp_inside_in", "X exp int"),
             ]
             for attr, label in _GEOM_LABELS:
                 v = getattr(_p, attr, None)
                 if v is not None:
-                    computed_entries.append((label, _fi(v)))
+                    computed.append((label, _fi(v)))
         except Exception:
             pass
 
+        strip_rows = []
         if entries:
-            def _dim_section(row_list, style_list, entries_list, start_row, sub_hdr=None, sub_hdr_color=None):
-                """Append rows + style commands for a section into row_list/style_list."""
-                if sub_hdr:
-                    row_list.append([Paragraph(sub_hdr, b8w), "", "", ""])
-                    i = len(row_list) - 1
-                    style_list += [
-                        ("SPAN",          (0,i),(-1,i)),
-                        ("BACKGROUND",    (0,i),(-1,i), sub_hdr_color or _ACCENT2),
-                        ("TEXTCOLOR",     (0,i),(-1,i), _WHITE),
-                        ("TOPPADDING",    (0,i),(-1,i), 5),
-                        ("BOTTOMPADDING", (0,i),(-1,i), 5),
-                        ("LEFTPADDING",   (0,i),(-1,i), 10),
-                    ]
-                half   = (len(entries_list) + 1) // 2
-                col_a  = entries_list[:half]
-                col_b  = entries_list[half:]
-                while len(col_b) < len(col_a):
-                    col_b.append(("", ""))
-                for (la, va), (lb, vb) in zip(col_a, col_b):
-                    row_list.append([
-                        Paragraph(la, b8), Paragraph(va, n8),
-                        Paragraph(lb, b8), Paragraph(vb, n8),
-                    ])
+            strip_rows.append([Paragraph("DIMENSIONS", sect_s),
+                               _pairs_paragraph(entries)])
+        if computed:
+            strip_rows.append([Paragraph("COMPUTED", sect_s),
+                               _pairs_paragraph(computed)])
+        if strip_rows:
+            strip = Table(strip_rows, colWidths=[0.95*inch, PAGE_W - 0.95*inch])
+            strip.setStyle(TableStyle([
+                ("VALIGN",        (0,0),(-1,-1), "TOP"),
+                ("LEFTPADDING",   (0,0),(-1,-1), 0),
+                ("RIGHTPADDING",  (0,0),(-1,-1), 0),
+                ("TOPPADDING",    (0,0),(-1,-1), 3),
+                ("BOTTOMPADDING", (0,0),(-1,-1), 3),
+                ("LINEBELOW",     (0,-1),(-1,-1), 0.5, _HAIR),
+            ]))
+            elems.append(strip)
+            elems.append(Spacer(1, 0.10*inch))
 
-            dim_rows = [[Paragraph("DIMENSIONS USED", b8w), "", "", ""]]
-            sc = [
-                ("SPAN",          (0,0),(-1,0)),
-                ("BACKGROUND",    (0,0),(-1,0), _ACCENT),
-                ("TEXTCOLOR",     (0,0),(-1,0), _WHITE),
-                ("TOPPADDING",    (0,0),(-1,0), 7),
-                ("BOTTOMPADDING", (0,0),(-1,0), 7),
-                ("LEFTPADDING",   (0,0),(-1,0), 10),
-                ("FONTSIZE",      (0,0),(-1,0), 9),
-                ("BOX",           (0,0),(-1,-1), 0.8, _DARK),
-                ("GRID",          (0,1),(-1,-1), 0.4, _LITE),
-                ("TOPPADDING",    (0,1),(-1,-1), 5),
-                ("BOTTOMPADDING", (0,1),(-1,-1), 5),
-                ("LEFTPADDING",   (0,1),(-1,-1), 10),
-                ("RIGHTPADDING",  (0,1),(-1,-1), 8),
-                ("FONTSIZE",      (0,1),(-1,-1), 8.5),
-                ("VALIGN",        (0,0),(-1,-1), "MIDDLE"),
-                ("LINEAFTER",     (1,1),(1,-1),  0.8, _MID),
-            ]
+        # ── Diagram — centered; sized so a typical job stays on one page ────
+        _diag_png = diagram_gen.get_diagram_live(template_name, params_raw or {})
+        if _diag_png:
+            import struct as _struct
+            _png_w = _png_h = None
+            if _diag_png[:8] == b'\x89PNG\r\n\x1a\n':
+                _png_w = _struct.unpack('>I', _diag_png[16:20])[0]
+                _png_h = _struct.unpack('>I', _diag_png[20:24])[0]
+            n = len(bars)
+            MAX_H = (3.9 if n <= 6 else 3.0 if n <= 9 else 1.9) * inch
+            MAX_W = 6.6 * inch
+            if _png_w and _png_h:
+                ratio = _png_w / _png_h
+                DIAG_W = min(MAX_W, MAX_H * ratio)
+                DIAG_H = DIAG_W / ratio
+            else:
+                DIAG_W, DIAG_H = MAX_W, MAX_H
+            rl_img = RLImage(io.BytesIO(_diag_png), width=DIAG_W, height=DIAG_H)
+            wrap = Table([[rl_img]], colWidths=[PAGE_W])
+            wrap.setStyle(TableStyle([
+                ("ALIGN",         (0,0),(-1,-1), "CENTRE"),
+                ("LEFTPADDING",   (0,0),(-1,-1), 0),
+                ("RIGHTPADDING",  (0,0),(-1,-1), 0),
+                ("TOPPADDING",    (0,0),(-1,-1), 0),
+                ("BOTTOMPADDING", (0,0),(-1,-1), 0),
+            ]))
+            elems.append(wrap)
+            elems.append(Spacer(1, 0.12*inch))
 
-            # Inputs section (no sub-header — sits directly below main header)
-            _dim_section(dim_rows, sc, entries, 1)
-            # Computed geometry section
-            if computed_entries:
-                _dim_section(dim_rows, sc, computed_entries, len(dim_rows),
-                             sub_hdr="COMPUTED GEOMETRY", sub_hdr_color=_ACCENT2)
+    # ── Barlist — hairline table, only the leg columns actually used ────────
+    _ALL_LEGS = [("A", "leg_a_in"), ("B", "leg_b_in"), ("C", "leg_c_in"),
+                 ("D", "leg_d_in"), ("G", "leg_g_in"), ("J", "leg_j_in"),
+                 ("K", "leg_k_in"), ("O", "leg_o_in")]
+    legs = [(k, a) for k, a in _ALL_LEGS
+            if any(getattr(b, a, None) for b in bars)]
+    has_bnd = any(b.bend_type for b in bars)
 
-            # Alternating stripes on data rows (skip header and sub-header rows)
-            sub_hdr_rows = {i for i,(r,*_) in enumerate(dim_rows)
-                            if isinstance(r, Paragraph)
-                            and r.text in ("DIMENSIONS USED", "COMPUTED GEOMETRY")}
-            data_idx = [i for i in range(1, len(dim_rows)) if i not in sub_hdr_rows]
-            for n, i in enumerate(data_idx):
-                if n % 2 == 1:
-                    sc.append(("BACKGROUND", (0,i),(-1,i), _STRIPE))
+    W_MARK, W_SIZE, W_QTY, W_LEN = 0.50*inch, 0.42*inch, 0.38*inch, 0.62*inch
+    W_BND = 0.36*inch if has_bnd else 0.0
+    leg_w = 0.52*inch if len(legs) <= 5 else 0.45*inch
+    W_SHAPE = 1.00*inch if len(legs) <= 5 else 0.88*inch
+    W_NOTES = PAGE_W - (W_MARK + W_SIZE + W_QTY + W_LEN + W_SHAPE + W_BND
+                        + leg_w * len(legs))
 
-            dim_row_h = [0.30*inch] * len(dim_rows)
-            dim_tbl = Table(dim_rows,
-                            colWidths=[2.80*inch, 2.20*inch, 2.80*inch, 2.20*inch],
-                            rowHeights=dim_row_h)
-            dim_tbl.setStyle(TableStyle(sc))
-            elems.append(dim_tbl)
+    header = ([Paragraph("MARK", hdr_l), Paragraph("SIZE", hdr_c),
+               Paragraph("QTY", hdr_c),  Paragraph("LENGTH", hdr_c),
+               Paragraph("SHAPE", hdr_c)]
+              + ([Paragraph("BND", hdr_c)] if has_bnd else [])
+              + [Paragraph(k, hdr_c) for k, _ in legs]
+              + [Paragraph("NOTES", hdr_l)])
+    col_w = ([W_MARK, W_SIZE, W_QTY, W_LEN, W_SHAPE]
+             + ([W_BND] if has_bnd else [])
+             + [leg_w] * len(legs) + [W_NOTES])
 
-            # Diagram: centered, large
-            _diag_png = diagram_gen.get_diagram_live(template_name, params_raw or {})
-            if _diag_png:
-                elems.append(Spacer(1, 0.14*inch))
-                # Read actual PNG pixel dimensions and scale proportionally.
-                # Caps: max 6.5" wide, max 5.2" tall — whichever axis hits first.
-                import struct as _struct
-                _raw = _diag_png
-                _png_w = _png_h = None
-                if _raw[:8] == b'\x89PNG\r\n\x1a\n':
-                    _png_w = _struct.unpack('>I', _raw[16:20])[0]
-                    _png_h = _struct.unpack('>I', _raw[20:24])[0]
-                MAX_W = 6.5 * inch
-                MAX_H = 5.2 * inch
-                if _png_w and _png_h:
-                    ratio = _png_w / _png_h
-                    DIAG_W = min(MAX_W, MAX_H * ratio)
-                    DIAG_H = DIAG_W / ratio
-                else:
-                    DIAG_W, DIAG_H = MAX_W, MAX_H
-                rl_img = RLImage(io.BytesIO(_diag_png), width=DIAG_W, height=DIAG_H)
-                # Center by wrapping in a full-width table with padding on each side
-                pad = (PAGE_W - DIAG_W) / 2
-                diag_wrap = Table([[rl_img]],
-                                  colWidths=[DIAG_W])
-                diag_wrap.setStyle(TableStyle([
-                    ("LEFTPADDING",   (0,0),(-1,-1), 0),
-                    ("RIGHTPADDING",  (0,0),(-1,-1), 0),
-                    ("TOPPADDING",    (0,0),(-1,-1), 0),
-                    ("BOTTOMPADDING", (0,0),(-1,-1), 0),
-                    ("ALIGN",         (0,0),(-1,-1), "CENTRE"),
-                ]))
-                outer = Table([[diag_wrap]],
-                              colWidths=[PAGE_W])
-                outer.setStyle(TableStyle([
-                    ("ALIGN",         (0,0),(-1,-1), "CENTRE"),
-                    ("LEFTPADDING",   (0,0),(-1,-1), 0),
-                    ("RIGHTPADDING",  (0,0),(-1,-1), 0),
-                    ("TOPPADDING",    (0,0),(-1,-1), 0),
-                    ("BOTTOMPADDING", (0,0),(-1,-1), 0),
-                ]))
-                elems.append(outer)
-
-            elems.append(Spacer(1, 0.20*inch))
-
-    # ── Barlist table ─────────────────────────────────────────────────────────
-    # 15 columns fitting 11.0" usable width (0.55" margins each side). Dimension
-    # columns match the on-screen barlist: A B C D G J K O.
-    #  Mark  Qty  Size  Shape  Length Bend#  A    B    C    D    G    J    K    O    Notes
-    ROW_H = 0.65 * inch   # generous row height — shapes breathe, data is scannable
-    HDR_H = 0.36 * inch
-
-    # Column order matches the on-screen barlist exactly:
-    #  Mark  Size  Qty  Length  Shape  Bend#  A  B  C  D  G  J  K  O  Notes
-    col_w = [
-        0.44*inch,   # Mark
-        0.40*inch,   # Size
-        0.36*inch,   # Qty
-        0.60*inch,   # Length
-        1.52*inch,   # Shape
-        0.46*inch,   # BND#
-        0.40*inch,   # A
-        0.40*inch,   # B
-        0.40*inch,   # C
-        0.40*inch,   # D
-        0.40*inch,   # G
-        0.40*inch,   # J
-        0.40*inch,   # K
-        0.40*inch,   # O
-        3.22*inch,   # Notes
-    ]
-    # Total: 0.44+0.40+0.36+0.60+1.52+0.46 + 0.40×8 + 3.22 = 10.20 → fits 11.0"
-
-    bar_hdr = [
-        Paragraph("MARK",   hdr_c),
-        Paragraph("SIZE",   hdr_c),
-        Paragraph("QTY",    hdr_c),
-        Paragraph("LENGTH", hdr_c),
-        Paragraph("SHAPE",  hdr_c),
-        Paragraph("BND#",   hdr_c),
-        Paragraph("A",      hdr_c),
-        Paragraph("B",      hdr_c),
-        Paragraph("C",      hdr_c),
-        Paragraph("D",      hdr_c),
-        Paragraph("G",      hdr_c),
-        Paragraph("J",      hdr_c),
-        Paragraph("K",      hdr_c),
-        Paragraph("O",      hdr_c),
-        Paragraph("NOTES",  hdr_c),
-    ]
-    bar_rows    = [bar_hdr]
-    row_heights = [HDR_H]
-
+    rows = [header]
     for bar in bars:
-        bar_rows.append([
-            Paragraph(bar.mark or "",                   cell_b),
-            Paragraph(bar.size,                         cell_b),
-            Paragraph(str(bar.qty),                     cell_b),
-            Paragraph(bar.length_ft_in,                 cell_c),
-            _sketch(bar),
-            Paragraph(bar.bend_type or "",              cell_c),
-            Paragraph(_fdim(bar.leg_a_in),              cell_c),
-            Paragraph(_fdim(bar.leg_b_in),              cell_c),
-            Paragraph(_fdim(bar.leg_c_in),              cell_c),
-            Paragraph(_fdim(bar.leg_d_in),              cell_c),
-            Paragraph(_fdim(bar.leg_g_in),              cell_c),
-            Paragraph(_fdim(bar.leg_j_in),              cell_c),
-            Paragraph(_fdim(bar.leg_k_in),              cell_c),
-            Paragraph(_fdim(bar.leg_o_in),              cell_c),
-            Paragraph(bar.notes or "",                  cell_l),
-        ])
-        row_heights.append(ROW_H)
+        rows.append(
+            [Paragraph(f"<b>{_esc(bar.mark or '')}</b>", cell_l),
+             Paragraph(bar.size, cell_c),
+             Paragraph(str(bar.qty), cell_c),
+             Paragraph(bar.length_ft_in, cell_c),
+             _sketch(bar, W_SHAPE - 8, 0.30*inch)]
+            + ([Paragraph(bar.bend_type or "", cell_c)] if has_bnd else [])
+            + [Paragraph(_fdim(getattr(bar, a, None)), cell_c) for _, a in legs]
+            + [Paragraph(_esc(bar.notes or ""), cell_l)])
 
-    bar_tbl = Table(bar_rows, colWidths=col_w,
-                    rowHeights=row_heights, repeatRows=1)
-    bs = [
-        # Header
-        ("BACKGROUND",    (0,0), (-1, 0), _ACCENT),
-        ("TEXTCOLOR",     (0,0), (-1, 0), _WHITE),
-        ("TOPPADDING",    (0,0), (-1, 0), 6),
-        ("BOTTOMPADDING", (0,0), (-1, 0), 6),
-        ("LEFTPADDING",   (0,0), (-1, 0), 3),
-        ("RIGHTPADDING",  (0,0), (-1, 0), 3),
-        # Data rows
-        ("FONTSIZE",      (0,0), (-1,-1), 8),
-        ("GRID",          (0,0), (-1,-1), 0.35, _LITE),
-        ("VALIGN",        (0,0), (-1,-1), "MIDDLE"),
-        ("TOPPADDING",    (0,1), (-1,-1), 5),
-        ("BOTTOMPADDING", (0,1), (-1,-1), 5),
-        ("LEFTPADDING",   (0,0), (-1,-1), 4),
-        ("RIGHTPADDING",  (0,0), (-1,-1), 4),
-        # Notes column (index 14): extra left padding, left-aligned
-        ("LEFTPADDING",   (14,1),(14,-1), 8),
-        # Accent vertical dividers — group: identity | shape+length | dims | notes
-        ("LINEAFTER",     (2,  0), (2,  -1), 1.0, _RULE),   # after Qty (identity group)
-        ("LINEAFTER",     (4,  0), (4,  -1), 0.7, _RULE),   # after Shape
-        ("LINEAFTER",     (5,  0), (5,  -1), 1.0, _RULE),   # after BND#
-        ("LINEAFTER",     (13, 0), (13, -1), 1.2, _DARK),   # after O → Notes
-        # Outer box
-        ("BOX",           (0,0), (-1,-1), 1.2, _BLACK),
-        # Bottom rule on header
-        ("LINEBELOW",     (0,0), (-1, 0), 1.2, _DARK),
+    tbl = Table(rows, colWidths=col_w, repeatRows=1)
+    ts = [
+        ("VALIGN",        (0,0),(-1,-1), "MIDDLE"),
+        ("LINEBELOW",     (0,0),(-1,0),  0.9, _RULE),           # under header
+        ("LINEBELOW",     (0,1),(-1,-2), 0.5, _HAIR),           # row hairlines
+        ("LINEBELOW",     (0,-1),(-1,-1), 0.9, _RULE),          # closing rule
+        ("TOPPADDING",    (0,0),(-1,0),  2),
+        ("BOTTOMPADDING", (0,0),(-1,0),  4),
+        ("TOPPADDING",    (0,1),(-1,-1), 3),
+        ("BOTTOMPADDING", (0,1),(-1,-1), 3),
+        ("LEFTPADDING",   (0,0),(-1,-1), 2),
+        ("RIGHTPADDING",  (0,0),(-1,-1), 2),
+        ("LEFTPADDING",   (-1,0),(-1,-1), 6),                   # notes breathe
     ]
-    for i in range(1, len(bars)+1):
-        if bars[i-1].review_flag:
-            bs.append(("BACKGROUND", (0,i), (-1,i), _WARN))
-        elif i % 2 == 0:
-            bs.append(("BACKGROUND", (0,i), (-1,i), _STRIPE))
-    bar_tbl.setStyle(TableStyle(bs))
-    elems.append(bar_tbl)
-    elems.append(Spacer(1, 0.20*inch))
+    for i, bar in enumerate(bars, start=1):
+        if bar.review_flag:
+            ts.append(("BACKGROUND", (0,i),(-1,i), _WARN))
+    tbl.setStyle(TableStyle(ts))
+    elems.append(tbl)
+    elems.append(Spacer(1, 0.16*inch))
 
-    # ── Material Takeoff ─────────────────────────────────────────────────────
+    # ── Material takeoff — small, left-aligned, hairlines only ──────────────
     weight_lb = barlist_total_weight_lb(bars)
     sz_qty: dict = _dd(int)
     sz_lf:  dict = _dd(float)
@@ -547,71 +357,38 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         sz_qty[_b.size] += _b.qty
         sz_lf[_b.size]  += (_b.length_in / 12.0) * _b.qty
         sz_wt[_b.size]  += _WLBFT.get(_b.size, 0.0) * (_b.length_in / 12.0) * _b.qty
-    sorted_sz  = sorted(sz_wt.keys(), key=lambda s: int(s.lstrip("#")))
-    total_qty  = sum(sz_qty.values())
-    total_lf   = sum(sz_lf.values())
+    sorted_sz = sorted(sz_wt.keys(), key=lambda s: int(s.lstrip("#")))
 
-    # Sub-header and data styles for takeoff
-    b8w2 = _ps("b8w2", bold=True, size=8.5, color=_WHITE, leading=11)
-    n8b  = _ps("n8b",  size=8.5, leading=11)
+    wt_rows = [[Paragraph("SIZE", hdr_l), Paragraph("BARS", hdr_c),
+                Paragraph("LIN FT", hdr_c), Paragraph("WEIGHT LB", hdr_c),
+                Paragraph("TONS", hdr_c)]]
+    for _s2 in sorted_sz:
+        wt_rows.append([Paragraph(_s2, cell_l),
+                        Paragraph(f"{sz_qty[_s2]:,}", num_r),
+                        Paragraph(f"{sz_lf[_s2]:,.1f}", num_r),
+                        Paragraph(f"{sz_wt[_s2]:,.1f}", num_r),
+                        Paragraph(f"{sz_wt[_s2]/2000:,.3f}", num_r)])
+    wt_rows.append([Paragraph("<b>TOTAL</b>", cell_l),
+                    Paragraph(f"<b>{sum(sz_qty.values()):,}</b>", num_rb),
+                    Paragraph(f"<b>{sum(sz_lf.values()):,.1f}</b>", num_rb),
+                    Paragraph(f"<b>{weight_lb:,.1f}</b>", num_rb),
+                    Paragraph(f"<b>{weight_lb/2000:,.3f}</b>", num_rb)])
 
-    wt_rows = [
-        [Paragraph("MATERIAL TAKEOFF", b8w2), "", "", "", ""],
-        [Paragraph("<b>Size</b>",        b8w2),
-         Paragraph("<b>Qty (bars)</b>",  b8w2),
-         Paragraph("<b>Lin. Ft</b>",     b8w2),
-         Paragraph("<b>Weight (lb)</b>", b8w2),
-         Paragraph("<b>Tons</b>",        b8w2)],
-    ]
-    for _s in sorted_sz:
-        wt_rows.append([
-            Paragraph(_s,                          n8b),
-            Paragraph(f"{sz_qty[_s]:,}",           n8b),
-            Paragraph(f"{sz_lf[_s]:,.1f}",         n8b),
-            Paragraph(f"{sz_wt[_s]:,.1f}",         n8b),
-            Paragraph(f"{sz_wt[_s]/2000:,.4f}",    n8b),
-        ])
-    wt_rows.append([
-        Paragraph("<b>TOTAL</b>",                   b8),
-        Paragraph(f"<b>{total_qty:,}</b>",          b8),
-        Paragraph(f"<b>{total_lf:,.1f}</b>",        b8),
-        Paragraph(f"<b>{weight_lb:,.1f}</b>",       b8),
-        Paragraph(f"<b>{weight_lb/2000:,.4f}</b>",  b8),
-    ])
+    wt_tbl = Table(wt_rows, colWidths=[0.65*inch, 0.65*inch,
+                                       0.85*inch, 0.95*inch, 0.75*inch],
+                   hAlign="LEFT")
+    wt_tbl.setStyle(TableStyle([
+        ("VALIGN",        (0,0),(-1,-1), "MIDDLE"),
+        ("LINEBELOW",     (0,0),(-1,0),  0.9, _RULE),
+        ("LINEBELOW",     (0,1),(-1,-2), 0.5, _HAIR),
+        ("LINEABOVE",     (0,-1),(-1,-1), 0.9, _RULE),
+        ("TOPPADDING",    (0,0),(-1,-1), 3),
+        ("BOTTOMPADDING", (0,0),(-1,-1), 3),
+        ("LEFTPADDING",   (0,0),(-1,-1), 2),
+        ("RIGHTPADDING",  (0,0),(-1,-1), 2),
+    ]))
+    elems.append(KeepTogether([Paragraph("MATERIAL TAKEOFF", sect_s),
+                               Spacer(1, 4), wt_tbl]))
 
-    n_data = len(wt_rows) - 2
-    mt_row_h = [0.28*inch] * (len(wt_rows) - 1) + [0.30*inch]
-    wt_tbl = Table(wt_rows,
-                   colWidths=[0.80*inch, 1.05*inch, 1.05*inch, 1.25*inch, 0.95*inch],
-                   rowHeights=mt_row_h)
-    ws = [
-        ("SPAN",          (0, 0),(-1, 0)),
-        ("BACKGROUND",    (0, 0),(-1, 0), _ACCENT),
-        ("TEXTCOLOR",     (0, 0),(-1, 0), _WHITE),
-        ("TOPPADDING",    (0, 0),(-1, 0), 5),
-        ("BOTTOMPADDING", (0, 0),(-1, 0), 5),
-        ("LEFTPADDING",   (0, 0),(-1, 0), 10),
-        ("BACKGROUND",    (0, 1),(-1, 1), _ACCENT2),
-        ("TEXTCOLOR",     (0, 1),(-1, 1), _WHITE),
-        ("FONTSIZE",      (0, 0),(-1,-1), 8.5),
-        ("GRID",          (0, 1),(-1,-1), 0.4, _LITE),
-        ("VALIGN",        (0, 0),(-1,-1), "MIDDLE"),
-        ("TOPPADDING",    (0, 1),(-1,-1), 4),
-        ("BOTTOMPADDING", (0, 1),(-1,-1), 4),
-        ("LEFTPADDING",   (0, 1),(-1,-1), 6),
-        ("RIGHTPADDING",  (0, 0),(-1,-1), 6),
-        ("BOX",           (0, 0),(-1,-1), 1.0, _DARK),
-        ("LINEBELOW",     (0,-1),(-1,-1), 1.2, _BLACK),
-        ("ALIGN",         (1, 2),(-1,-1), "RIGHT"),
-        # Total row emphasis
-        ("BACKGROUND",    (0,-1),(-1,-1), rc.HexColor("#f0f2f4")),
-        ("LINEABOVE",     (0,-1),(-1,-1), 1.0, _DARK),
-    ]
-    for i in range(2, 2+n_data):
-        if i % 2 == 0:
-            ws.append(("BACKGROUND", (0,i),(-1,i), _STRIPE))
-    wt_tbl.setStyle(TableStyle(ws))
-    elems.append(KeepTogether(wt_tbl))
-
-    doc.build(elems)
+    doc.build(elems, onFirstPage=_footer, onLaterPages=_footer)
     return buf.getvalue()
