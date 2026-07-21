@@ -6,6 +6,7 @@ import Problem from "@/components/Problem";
 import HowItWorks from "@/components/HowItWorks";
 import Structures from "@/components/Structures";
 import WhyCnstruct from "@/components/WhyCnstruct";
+import Principles from "@/components/Principles";
 import Market from "@/components/Market";
 import DownloadSection from "@/components/DownloadSection";
 import Footer from "@/components/Footer";
@@ -28,6 +29,7 @@ export default function Home() {
         <HowItWorks />
         <Structures />
         <WhyCnstruct />
+        <Principles />
         <Market />
         <DownloadSection />
       </main>
