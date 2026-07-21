@@ -3,7 +3,7 @@ Template: G2 Inlet  (v5.0)
 
 Caltrans G2 standard inlet box.
 
-Geometry rules (Caltrans Standard Plan D73A):
+Geometry rules (Caltrans Standard Plan D72B / D72C):
   - Y interior is ALWAYS fixed at 3'-0" (36.0").
     Y exterior = Y_interior + 2 × T.  Y is never a free input.
   - X exterior is the primary user input.
@@ -12,7 +12,7 @@ Geometry rules (Caltrans Standard Plan D73A):
     larger spans).
 
 If a non-standard Y interior is needed use the G2 Expanded Inlet template instead.
-Bar sizes and spacings per Vista Steel G2 Inlet spreadsheet (D73A).
+Bar sizes and spacings per Vista Steel G2 Inlet spreadsheet (D72B).
 """
 
 # Rules: vistadetail/engine/rules/inlet_wall_rules.py
@@ -31,7 +31,7 @@ class InletWallTemplate(BaseTemplate):
         self.name = "G2 Inlet"
         self.version = "5.0"
         self.description = (
-            "Caltrans G2 inlet — Y interior fixed at 3'-0\" per D73A. "
+            "Caltrans G2 inlet — Y interior fixed at 3'-0\" per D72B. "
             "X exterior and wall thickness T are the primary inputs. "
             "Bar sizes/spacings per Vista Steel spreadsheet."
         )
@@ -54,7 +54,7 @@ class InletWallTemplate(BaseTemplate):
                 "y_dim_ft", float,
                 label="Y -- Exterior Depth (ft)",
                 min=2.5, max=20.0, default=None, optional=True,
-                hint="Exterior Y (front-to-back). Leave blank for the D73A "
+                hint="Exterior Y (front-to-back). Leave blank for the D72B "
                      "standard 3'-0\" interior; set it to override. "
                      "Interior Y = Y − 2×T.",
             ),

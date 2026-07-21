@@ -39,7 +39,7 @@ export interface LayoutGroup {
 }
 export type TemplateLayout = LayoutGroup[]
 
-const G2_Y_INTERIOR_IN = 35.375 // fixed 2'-11 3/8" per Caltrans D73A
+const G2_Y_INTERIOR_IN = 35.375 // fixed 2'-11 3/8" per Caltrans D72B
 
 const wallThickIn = (v: FormState): number => {
   const t = parseFloat(String(v.wall_thick_in ?? ''))
@@ -75,7 +75,7 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
         {
           kind: 'derived',
           label: 'Y Exterior',
-          hint: 'Exterior Y. Blank = D73A standard (3\'-0" interior + 2×T); type to override.',
+          hint: 'Exterior Y. Blank = D72B standard (3\'-0" interior + 2×T); type to override.',
           field: 'y_dim_ft',
           compute: (v) => {
             const y = parseFtInFeet(v.y_dim_ft as string)
@@ -96,7 +96,7 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
         {
           kind: 'derived',
           label: 'Y Interior',
-          hint: 'Interior Y = Y Exterior − 2×T. Blank = D73A standard 3\'-0".',
+          hint: 'Interior Y = Y Exterior − 2×T. Blank = D72B standard 3\'-0".',
           field: 'y_dim_ft',
           compute: (v) => {
             const y = parseFtInFeet(v.y_dim_ft as string)

@@ -1,5 +1,5 @@
 """
-Caltrans D73B CIP Drainage Inlet Type G5.
+Caltrans D72B / D72C CIP Drainage Inlet Type G5.
 
 Single-grate box with a curb, spliced-dowel curb detail.  "Identical to G3,"
 but the verticals stay regular height all around and separate offset dowels
@@ -20,7 +20,7 @@ class G5InletTemplate(BaseTemplate):
         self.name = "G5 Inlet"
         self.version = "2.0"
         self.description = (
-            "Caltrans D73B -- CIP Drainage Inlet Type G5. Single-grate box with "
+            "Caltrans D72B -- CIP Drainage Inlet Type G5. Single-grate box with "
             "a curb (spliced-dowel detail). Fixed 3'-0\"x2'-0\" interior; T and H vary."
         )
         self.inputs = [

@@ -2,7 +2,7 @@
 
 Same inputs as G2 Expanded Inlet plus wall_height_ft (H from top of existing
 box to top of grade).  Y dimensions are fixed standard values per Caltrans
-D73A (5'-0" main box, 8'-0" expanded section).
+D72B / D72C (5'-0" main box, 8'-0" expanded section).
 
 Bar marks produced:
   H1/H2/H3/H4  — horizontal wall bars (shared rule_g2_horizontals)
@@ -29,7 +29,7 @@ class G2ExpandedInletTopTemplate(BaseTemplate):
         self.version = "3.0"
         self.description = (
             "Top extension rebar for a G2 expanded inlet. "
-            "Y dimensions fixed at 5'-0\" main / 8'-0\" expanded per D73A. "
+            "Y dimensions fixed at 5'-0\" main / 8'-0\" expanded per D72B. "
             "Bar sizes/spacings per Vista Steel spreadsheet."
         )
 
@@ -50,7 +50,7 @@ class G2ExpandedInletTopTemplate(BaseTemplate):
                 "y_expanded_ft", float,
                 label="Y Expanded -- Exterior (ft)",
                 min=5.666, max=20.0, default=8.0,
-                hint="Expanded section exterior Y dimension (default 8'-0\" per D73A)",
+                hint="Expanded section exterior Y dimension (default 8'-0\" per D72B)",
             ),
             InputField(
                 "wall_thick_in", int,

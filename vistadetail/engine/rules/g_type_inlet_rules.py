@@ -288,7 +288,7 @@ def _gt_bottom_mat(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
 # Types G1, G3, G5 are single-grate CIP drainage inlets with a FIXED interior
 # of 3'-0" (long) x 2'-0" (short).  Per Dane: "X and Y do not change, 3ft by
 # 2ft interior."  The ONLY variables are:
-#     H  -- inlet height, grate to flowline  (<= 6'-6" per D73B/D73C)
+#     H  -- inlet height, grate to flowline  (<= 6'-6" per D72B/D72C)
 #     T  -- wall thickness (6" standard; up to 10" if the inspector approves)
 #
 # Bar set (reproduces Dane's barlists at H=6'-6", T=6"):
@@ -341,7 +341,7 @@ def _std_validate(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     """Validate a standard G-inlet (H cap, T range)."""
     if p.y_dim_ft * 12.0 > _H_MAX_IN + 0.01:
         log.warn(f"{label}: H={p.y_dim_ft:g}ft exceeds the 6'-6\" max for a "
-                 f"standard {label} inlet (D73C).", source=f"{label}Validate")
+                 f"standard {label} inlet (D72C).", source=f"{label}Validate")
     if p.y_dim_ft < 2.0:
         log.warn(f"{label}: H={p.y_dim_ft:g}ft is below the practical minimum.",
                  source=f"{label}Validate")
@@ -425,7 +425,7 @@ def _n_curb(p: Params) -> int:
 
 
 # ===========================================================================
-# G1  --  Standard single-grate box, no curb  (D73B)
+# G1  --  Standard single-grate box, no curb  (D72B)
 # ===========================================================================
 
 def rule_g1_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
@@ -458,7 +458,7 @@ def rule_g1_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 # ===========================================================================
-# G3  --  Standard box with a curb on one 3ft wall  (D73B)
+# G3  --  Standard box with a curb on one 3ft wall  (D72B)
 #
 # "Identical to G1, only difference is the curb."  The curb-side wall verticals
 # run taller (H+15") and are beveled/cut to fit the curb; the other three sides
@@ -552,7 +552,7 @@ def rule_g4_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 # ===========================================================================
-# G5  --  Standard box with a curb, spliced-dowel curb detail  (D73B)
+# G5  --  Standard box with a curb, spliced-dowel curb detail  (D72B)
 #
 # "Identical to G3."  Same base box, but instead of running the wall verticals
 # up into the curb, G5 keeps the regular H+3" verticals all around and adds

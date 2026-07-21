@@ -31,7 +31,7 @@ from vistadetail.engine.templates.gt1_inlet import TEMPLATE as GT1_INLET
 from vistadetail.engine.templates.gt2_inlet import TEMPLATE as GT2_INLET
 
 TEMPLATE_REGISTRY: dict = {
-    # ── G-Type CIP Inlets (D72B) ──────────────────────────────────────────────
+    # ── G-Type CIP Inlets (D72B/D72C) ──────────────────────────────────────────────
     INLET_9IN_WALL.name:         INLET_9IN_WALL,
     G2_EXPANDED_INLET.name:      G2_EXPANDED_INLET,
     G2_INLET_TOP.name:           G2_INLET_TOP,
@@ -91,15 +91,15 @@ TEMPLATE_ALIASES: dict = {
 # template docstrings; terms are the words a detailer would actually type.
 # Keys MUST be current registry names (guarded by a unit test).
 PLAN_INDEX: dict[str, dict[str, list[str]]] = {
-    "G2 Inlet":               {"plans": ["D73A"], "terms": ["G2", "grate inlet", "storm drain"]},
-    "G2 Inlet Top":           {"plans": ["D73A"], "terms": ["G2 top", "inlet top"]},
-    "G2 Expanded Inlet":      {"plans": ["D73A"], "terms": ["G2E", "expanded inlet"]},
-    "G2 Expanded Inlet Top":  {"plans": ["D73A"], "terms": ["G2E top", "expanded top", "ex-g2"]},
-    "G1 Inlet":               {"plans": ["D73B", "D73C"], "terms": ["G1", "grate inlet"]},
-    "G3 Inlet":               {"plans": ["D73B", "D73C"], "terms": ["G3", "curb inlet"]},
-    "G4 Inlet":               {"plans": ["D72", "D72B"], "terms": ["G4"]},
-    "G5 Inlet":               {"plans": ["D73B", "D73C"], "terms": ["G5", "curb inlet"]},
-    "G6 Inlet":               {"plans": ["D72", "D72B"], "terms": ["G6"]},
+    "G2 Inlet":               {"plans": ["D72B", "D72C"], "terms": ["G2", "grate inlet", "storm drain"]},
+    "G2 Inlet Top":           {"plans": ["D72B", "D72C"], "terms": ["G2 top", "inlet top"]},
+    "G2 Expanded Inlet":      {"plans": ["D72B", "D72C"], "terms": ["G2E", "expanded inlet"]},
+    "G2 Expanded Inlet Top":  {"plans": ["D72B", "D72C"], "terms": ["G2E top", "expanded top", "ex-g2"]},
+    "G1 Inlet":               {"plans": ["D72B", "D72C"], "terms": ["G1", "grate inlet"]},
+    "G3 Inlet":               {"plans": ["D72B", "D72C"], "terms": ["G3", "curb inlet"]},
+    "G4 Inlet":               {"plans": ["D72B", "D72C"], "terms": ["G4"]},
+    "G5 Inlet":               {"plans": ["D72B", "D72C"], "terms": ["G5", "curb inlet"]},
+    "G6 Inlet":               {"plans": ["D72B", "D72C"], "terms": ["G6"]},
     "GT1 Inlet":              {"plans": ["D72D", "D73D"],
                                "terms": ["GT1", "grate top", "gutter inlet"]},
     "GT2 Inlet":              {"plans": ["D72D", "D73D"],

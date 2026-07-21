@@ -4,7 +4,7 @@ inlet_iso.py -- Isometric ("3D-fold") view of Caltrans G-type drainage inlets (G
 A catch-basin box: solid concrete walls with a GRATE over the top opening (Type 24 /
 Type 18) and an optional outlet pipe through a wall. The G2 EXPANDED inlet is a
 single longer body (X by Y_expanded, full height) with the grate CENTERED in the
-expanded Y (per D73A: E = Y_exp/2 - 18"(grate half) - 5"(clr)).
+expanded Y (per D72B: E = Y_exp/2 - 18"(grate half) - 5"(clr)).
 
 Built on the shared engine in web/iso_common.py. NOT wired into the app yet —
 gallery staged under static/diagrams/g2_inlet_views/.
@@ -81,7 +81,7 @@ def _grate(ax, tx0, tx1, ty0, ty1, ztop, dd=0.5, run=0.55, gtype="Type 24"):
 
 
 def g2_inlet_iso(x_ft=5.667, y_ft=5.667, h_ft=5.0, t_in=9, grate_type="Type 24",
-                 y_expanded_ft=None, outlet_in=18, plan="D73A", title=True) -> bytes:
+                 y_expanded_ft=None, outlet_in=18, plan="D72B", title=True) -> bytes:
     """
     Isometric of a G2 inlet (catch basin).
 
@@ -101,7 +101,7 @@ def g2_inlet_iso(x_ft=5.667, y_ft=5.667, h_ft=5.0, t_in=9, grate_type="Type 24",
     #    on the back-left portion, drawn as a second box (stepped plan). ────────
     fm = 0.35                                        # frame border around the grate
     # ONE solid box of the full (expanded) depth — the expanded inlet is a single
-    # longer box, NOT a stepped shape. Per D73A the grate is CENTERED in the
+    # longer box, NOT a stepped shape. Per D72B the grate is CENTERED in the
     # expanded plan dimension (engine: E = Y_exp/2 - 18"(grate half) - 5"(clr)),
     # so the grate zone (the Ymain span) sits mid-body between two expansion ends.
     box(ax, 0, 0, 0, X, Y, H, top=FACE_TOP, left=CONCRETE, right=FACE_R,
@@ -228,7 +228,7 @@ GALLERY_VIEWS = [
                                    grate_type="Type 24", outlet_in=24, plan="D74")),
     ("g2_expanded.png",       dict(x_ft=5.667, y_ft=5.667, h_ft=5.0, t_in=9,
                                    grate_type="Type 24", y_expanded_ft=8.0,
-                                   outlet_in=18, plan="D73A")),
+                                   outlet_in=18, plan="D72B")),
 ]
 
 

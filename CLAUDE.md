@@ -156,9 +156,9 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 | Box Culvert / Double | D80 / D81 | Confirmed |
 | Box Culvert Wingwall (Types A–E) | D84 / D85 (2025) | Audited across 453 configs; notes in docs/wingwall_review.md. A/B/C stem = Retaining Wall Type 1 by load case (D84 Note 1) |
 | Retaining Wall Type 1 | B3-1A/B/C (2025) | Standalone cantilever wall; tables cell-verified vs plan PDFs; Dane questions in docs/retaining_wall_dane_review.md |
-| G2 Expanded Inlet | D73A | T14 notched hoop formula confirmed by Dane |
-| G1 / G3 / G5 Inlets | D73B / D73C | Rebuilt to Dane's 7-16 barlists: fixed 3'-0"×2'-0" interior, only T and H (≤6'-6") vary. Exact match at nominal; open scaling items in docs/g_inlet_dane_review.md |
-| G-type Inlets (G4, G6) | D74 / D75 | Legacy variable-L model, pending Dane barlists |
+| G2 Expanded Inlet | D72B / D72C | T14 notched hoop formula confirmed by Dane |
+| G1 / G3 / G5 Inlets | D72B / D72C | Rebuilt to Dane's 7-16 barlists: fixed 3'-0"×2'-0" interior, only T and H (≤6'-6") vary. Exact match at nominal; open scaling items in docs/g_inlet_dane_review.md |
+| G-type Inlets (G4, G6) | D72B / D72C | Legacy variable-L model, pending Dane barlists |
 | Slabs (flat, on-grade), collar, encasement, cages | — | Field-practice ASSUMPTION constants, pending Dane. Dual Slab + Fuel Foundation retired from the picker 2026-07-18 (files kept, deregistered) |
 
 ---

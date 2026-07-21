@@ -1169,7 +1169,7 @@ def _wingwall_geometry(bars, params_raw) -> Geometry3D:
 
 
 # ---------------------------------------------------------------------------
-# Template layout: G2 INLET + G2 EXPANDED INLET (D73A/D74)
+# Template layout: G2 INLET + G2 EXPANDED INLET (D72B/D72C)
 # Hollow catch basin: box X x Y (Y fixed 3'-0" interior unless overridden;
 # expanded = deeper body). Richer cage than the plain G-types: U horizontals in
 # top/below height zones, L verticals, top-slab AB U-bars, outside right-angle
@@ -1183,7 +1183,7 @@ def _g2_inlet_geometry(bars, params_raw, template="G2 Inlet",
     if params_raw.get("y_dim_ft"):
         Y = float(params_raw["y_dim_ft"]) * 12.0
     else:
-        Y = 36.0 + 2 * T                            # fixed 3'-0" interior (D73A)
+        Y = 36.0 + 2 * T                            # fixed 3'-0" interior (D72B)
     yexp = params_raw.get("y_expanded_ft")
     if yexp and float(yexp) > 0:
         Y = max(Y, float(yexp) * 12.0)              # expanded body depth

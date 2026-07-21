@@ -1,5 +1,5 @@
 """
-Caltrans D73B CIP Drainage Inlet Type G3.
+Caltrans D72B / D72C CIP Drainage Inlet Type G3.
 
 Single-grate box with a curb on one 3'-0" wall.  "Identical to G1, only the
 curb differs."  Fixed 3'-0" x 2'-0" interior; variables are T and H (<= 6'-6").
@@ -19,7 +19,7 @@ class G3InletTemplate(BaseTemplate):
         self.name = "G3 Inlet"
         self.version = "2.0"
         self.description = (
-            "Caltrans D73B -- CIP Drainage Inlet Type G3. Single-grate box with "
+            "Caltrans D72B -- CIP Drainage Inlet Type G3. Single-grate box with "
             "a curb on one wall. Fixed 3'-0\"x2'-0\" interior; variable T and H."
         )
         self.inputs = [

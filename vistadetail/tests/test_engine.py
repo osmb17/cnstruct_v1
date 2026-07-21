@@ -1642,7 +1642,7 @@ def _g2_params(**overrides):
 
 
 class TestG2InletYOverride:
-    """Optional y_dim_ft: blank → fixed D73A Y (3'-0"); set → drives Y geometry."""
+    """Optional y_dim_ft: blank → fixed D72B Y (3'-0"); set → drives Y geometry."""
 
     def test_blank_y_is_fixed_d73a(self):
         p = _g2_params(x_dim_ft=78 / 12, wall_thick_in=9)
@@ -2032,7 +2032,7 @@ class TestBoxCulvertGoldRCB8x6x20:
 
 
 # ===========================================================================
-# 17. G2 Expanded Inlet — Dane-confirmed formulas (D73A)
+# 17. G2 Expanded Inlet — Dane-confirmed formulas (D72B)
 # ===========================================================================
 
 from vistadetail.engine.rules.inlet_wall_rules import (
@@ -2076,7 +2076,7 @@ class TestG2ExpInletGeometry:
     Dane-confirmed geometry for X=Y=5'-8\" (68\"), T=9\", H=5'-0\".
 
     x_inside = y_inside = 68 - 2*9 = 50\"
-    y_exp_ext = 96\" (8'-0\", fixed per D73A)
+    y_exp_ext = 96\" (8'-0\", fixed per D72B)
     y_exp_inside = 96 - 2*9 = 78\"
     h_adj = H_in + 2*T - 2*cover = 60 + 18 - 14 = 64\"  (5'-4\")
     gut_dim = x_inside - T + cover = 50 - 9 + 3 = ... = 30\"  (2'-6\", confirmed)
@@ -2101,7 +2101,7 @@ class TestG2ExpInletGeometry:
         assert p.y_inside_in == pytest.approx(50.0)
 
     def test_y_exp_dims(self, p):
-        assert p.y_exp_ext_in == pytest.approx(96.0)    # fixed 8'-0" per D73A
+        assert p.y_exp_ext_in == pytest.approx(96.0)    # fixed 8'-0" per D72B
         assert p.y_exp_inside_in == pytest.approx(78.0) # 96 - 2*9
 
     def test_h_adj(self, p):
@@ -2400,7 +2400,7 @@ class TestG2ExpInletTopVerticals:
     def test_top_y_input_propagates(self, p):
         """y_dim_ft input is read by geometry (not hardcoded)."""
         assert p.y_ext_in == pytest.approx(68.0)   # from user input, not hardcoded
-        assert p.y_exp_ext_in == pytest.approx(96.0)  # 8'-0\" remains fixed per D73A
+        assert p.y_exp_ext_in == pytest.approx(96.0)  # 8'-0\" remains fixed per D72B
 
 
 class TestG2ExpTopDaneRedraftGold:

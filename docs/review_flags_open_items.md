@@ -93,7 +93,7 @@ Every catch-basin bar is flagged; we have no verified gold barlist yet.
 
 ---
 
-## 5. G1 / G3 / G5 Inlets (D73B)  *(rebuilt to your 7-16-26 barlists — verify at a second size)*
+## 5. G1 / G3 / G5 Inlets (D72B)  *(rebuilt to your 7-16-26 barlists — verify at a second size)*
 
 Every quantity and length matches your G1/G3/G5 sheets **exactly at H=6'-6",
 T=6"** — the one config you sent. These questions are all about how the counts

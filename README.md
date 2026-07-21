@@ -21,8 +21,8 @@ The calculation engine implements the governing formulas from the Caltrans stand
 | Box Culvert / Double Box Culvert | D80 / D81 |
 | Box Culvert Wingwall (Types A–E) | D84 / D85 |
 | Retaining Wall Type 1 | B3-1A / B3-1B / B3-1C |
-| G2 Expanded Inlet (+ tops) | D73A |
-| G-Type Inlets (G1–G6, 9" wall) | D72B / D74 / D75 |
+| G2 Expanded Inlet (+ tops) | D72B / D72C |
+| G-Type Inlets (G1–G6, 9" wall) | D72B / D72C |
 
 Plus general field-practice templates: Concrete Pipe Collar, Pipe Encasement, Flat Slab, Dual Slab, Slab on Grade, Fuel Foundation, Drilled Shaft Cage.
 

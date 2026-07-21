@@ -328,7 +328,7 @@ def rule_validate_max_spacing_ACI(p: Params, log: ReasoningLogger) -> list[BarRo
 def rule_g2_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """Derive all G2 inlet dimensions matching the Vista Excel spreadsheet.
 
-    Geometry rules (Caltrans D73A):
+    Geometry rules (Caltrans D72B):
       - Y interior is ALWAYS fixed at 3'-0" (36.0") for standard G2.
         Y exterior = Y_interior + 2 × T.
       - X interior = X_exterior − 2 × T.
@@ -349,7 +349,7 @@ def rule_g2_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     # ── X: interior derived from exterior and T ─────────────────────────
     x_inside = x_ext - 2.0 * t
 
-    # ── Y: interior FIXED per Caltrans D73A, unless the user overrides Y ──
+    # ── Y: interior FIXED per Caltrans D72B, unless the user overrides Y ──
     y_dim_override = getattr(p, "y_dim_ft", None)
     if y_dim_override:
         y_ext = float(y_dim_override) * 12.0
@@ -363,7 +363,7 @@ def rule_g2_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     if y_dim_override:
         log.step(f"Y exterior = {fmt_inches(y_ext)} (override)  →  Y interior = {fmt_inches(y_ext)} − 2×{t:.0f}\" = {fmt_inches(y_inside)}")
     else:
-        log.step(f"Y interior = {fmt_inches(y_inside)} (fixed 3'-0\", Caltrans D73A)  →  Y exterior = {fmt_inches(y_inside)} + 2×{t:.0f}\" = {fmt_inches(y_ext)}")
+        log.step(f"Y interior = {fmt_inches(y_inside)} (fixed 3'-0\", Caltrans D72B)  →  Y exterior = {fmt_inches(y_inside)} + 2×{t:.0f}\" = {fmt_inches(y_ext)}")
 
     n = int(getattr(p, "num_structures", 1)) or 1
 
@@ -720,7 +720,7 @@ def rule_g2_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
 def rule_g2exp_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """Derive expanded G2 inlet geometry.
 
-    Y dimensions are user input (default: 5'-0" main, 8'-0" expanded per Caltrans D73A).
+    Y dimensions are user input (default: 5'-0" main, 8'-0" expanded per Caltrans D72B).
     Wall thickness T comes from explicit user input wall_thick_in.
     """
     x_ext = p.x_dim_ft * 12.0
@@ -1163,7 +1163,7 @@ def rule_g2exptop_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     log.step(f"T = {t:.0f}\"")
 
     y_ext     = getattr(p, "y_dim_ft", 5.0) * 12.0         # user input, default 5'-0"
-    y_exp_ext = getattr(p, "y_expanded_ft", 8.0) * 12.0   # user input, default 8'-0" per D73A
+    y_exp_ext = getattr(p, "y_expanded_ft", 8.0) * 12.0   # user input, default 8'-0" per D72B
 
     x_inside      = x_ext - 2 * t
     y_inside      = y_ext - 2 * t

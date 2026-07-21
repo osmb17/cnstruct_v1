@@ -1,7 +1,34 @@
 # G1 / G3 / G5 Inlet — Dane Review Tracker
 
-Standard Plan: **D73B / D73C** (2025). Source: Dane Rios hand barlists emailed
-2026-07-16 (`Xerox Scan_07162026162350.pdf`, pages G1 / G3 / G5).
+Standard Plan: **D72B / D72C** (2025), the CIP family. Tables on D72G, general
+notes on D72F. Source: Dane Rios hand barlists emailed 2026-07-16
+(`Xerox Scan_07162026162350.pdf`, pages G1 / G3 / G5).
+
+## Sheet identification (settled 2026-07-21)
+
+These templates cited D73B/D73C (precast) through 2026-07-21 while their own
+docstrings said "CIP", and the G2 templates cited D73A, which carries no G-type
+inlet at all (it is OS / OL / GOL). Re-checked against the 2025 book with
+`./tools/lookup_plan.py`; the G-type inlets appear in two parallel families:
+
+- **D72B / D72C = CIP** Drainage Inlets, Types G1 through G6 (tables D72G)
+- **D73B / D73C = PRECAST** Drainage Inlets, Types G1 through G6 (tables D73G)
+
+Dane's barlists are the **CIP** family. Four independent discriminators, all
+agreeing, none contradicting:
+
+| Evidence | Dane's 7-16 barlist | D72B (CIP) | D73B (precast) |
+|---|---|---|---|
+| Max height H | "Height can not exceed 6'-6"" | **6'-6" Max** | 6'-9" Max |
+| Bottom mat | "#4 @9oc Bottom Mat" | **"#4 @ 9"** on the sheet | not shown (Table F) |
+| Top 2'-0" horizontals | "#4 @6oc horizontal Top 2ft" | **"#4 @ 6 / TOP 2'-0" Min / ALL AROUND"** | not shown (Table C) |
+| Segment joints | none (one continuous cage) | **none** | "KEYED JOINT" x5 |
+
+The 2'-11⅜" interior on Dane's sketch is **not** a discriminator: it appears in
+both D72B and D73B. Dane's note that wall thickness "can vary up to 10" if
+inspector approves" is also a field/CIP notion, not a precast one.
+
+Nothing here changes a calculation; the sheet numbers were the only thing wrong.
 
 ## Model (settled per Dane)
 
@@ -55,5 +82,5 @@ nominal; scaling to other H / T is assumed, not confirmed:
 ## Not yet received
 
 - **G2, G4, G6** barlists — Dane sent only G1/G3/G5. G2/G4 are the expanded /
-  variable-length (tandem-grate) types on D73B and remain on their existing
+  variable-length (tandem-grate) types on D72B and remain on their existing
   model; G6 (same-slope gutter) likewise. Update when Dane provides them.

@@ -475,7 +475,7 @@ def _add_diagram_annotations(params_raw: dict[str, Any]) -> dict[str, Any]:
             p["_inside_x_ft"] = max(0.0, float(x_ft) - 2 * t_in / 12.0)
         if t_in and y_ft is not None:
             p["_inside_y_ft"] = max(0.0, float(y_ft) - 2 * t_in / 12.0)
-        # G2 Inlet: Y interior is fixed at 35.375" per D73A; Y ext = int + 2T.
+        # G2 Inlet: Y interior is fixed at 35.375" per D72B; Y ext = int + 2T.
         if t_in and "_y_ext_ft" not in p and y_ft is None and x_ft is not None:
             p["_y_ext_ft"] = (35.375 + 2 * t_in) / 12.0
     except (TypeError, ValueError):

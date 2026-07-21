@@ -106,7 +106,7 @@ def _g2_inlet(p):
         t_in=_num(p.get("wall_thick_in"), 9),
         grate_type=str(p.get("grate_type", "Type 24")),
         y_expanded_ft=(yexp if yexp > y + 0.05 else None),
-        plan="D73A",
+        plan="D72B",
     )
 
 

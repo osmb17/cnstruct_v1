@@ -4271,7 +4271,7 @@ def _diag_g_type_inlet(title: str, bar_note: str, has_extension: bool = False,
 
 
 def _diag_std_g_inlet(title: str, *, curb: str | None = None) -> bytes:
-    """Plan view of a standard G1/G3/G5 inlet (Caltrans D73B).
+    """Plan view of a standard G1/G3/G5 inlet (Caltrans D72B).
 
     Fixed 3'-0" (long) x 2'-0" (short) interior per Dane; only wall thickness T
     (live) and height H (shown as a note -- not visible in plan) vary.  ``curb``
@@ -4418,11 +4418,11 @@ def _diag_gt2_inlet() -> bytes:
 
 
 def _diag_g1_inlet() -> bytes:
-    return _diag_std_g_inlet("G1 INLET -- PLAN VIEW (D73B)")
+    return _diag_std_g_inlet("G1 INLET -- PLAN VIEW (D72B)")
 
 
 def _diag_g3_inlet() -> bytes:
-    return _diag_std_g_inlet("G3 INLET -- PLAN VIEW (D73B)",
+    return _diag_std_g_inlet("G3 INLET -- PLAN VIEW (D72B)",
                              curb="verticals run into curb")
 
 
@@ -4434,7 +4434,7 @@ def _diag_g4_inlet() -> bytes:
 
 
 def _diag_g5_inlet() -> bytes:
-    return _diag_std_g_inlet("G5 INLET -- PLAN VIEW (D73B)",
+    return _diag_std_g_inlet("G5 INLET -- PLAN VIEW (D72B)",
                              curb="spliced dowels")
 
 

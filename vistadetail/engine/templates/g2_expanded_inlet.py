@@ -1,7 +1,8 @@
 """
 Template: G2 Expanded Inlet  (v5.0)
 
-Caltrans G2 expanded inlet box.  Has an expansion room on one side.
+Caltrans D72B / D72C G2 expanded inlet box (PLAN EXPANDED TYPE G2 OR G4
+on D72B).  Has an expansion room on one side.
 Y dimensions are fixed standard values (5'-0" main, 8'-0" expanded).
 
 Bar sizes/spacings per Vista Steel spreadsheet
@@ -26,7 +27,7 @@ class G2ExpandedInletTemplate(BaseTemplate):
         self.description = (
             "Caltrans G2 expanded inlet -- main box + expansion room. "
             "Y is the main box exterior dimension (min 5'-8\"). "
-            "Expanded section Y defaults to 8'-0\" per Caltrans D73A. "
+            "Expanded section Y defaults to 8'-0\" per Caltrans D72B. "
             "Bar sizes/spacings per Vista Steel spreadsheet."
         )
 
@@ -47,7 +48,7 @@ class G2ExpandedInletTemplate(BaseTemplate):
                 "y_expanded_ft", float,
                 label="Y Expanded -- Exterior (ft)",
                 min=5.666, max=20.0, default=8.0,
-                hint="Expanded section exterior Y dimension (default 8'-0\" per D73A)",
+                hint="Expanded section exterior Y dimension (default 8'-0\" per D72B)",
             ),
             InputField(
                 "wall_height_ft", float,

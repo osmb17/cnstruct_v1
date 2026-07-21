@@ -2,7 +2,7 @@
 caltrans_tables.py — Caltrans Standard Plan lookup tables.
 
 Encoded from the following standard plans (2025 edition):
-  Table C  — CIP Drainage Inlet Wall Reinforcement (Standard Plan D73A)
+  Table C  — CIP Drainage Inlet Wall Reinforcement (Standard Plan D72G)
   D80      — CIP Reinforced Concrete Single Box Culvert
   D81      — CIP Reinforced Concrete Double Box Culvert
   D89B     — Pipe Culvert Headwalls, Straight and "L"
@@ -20,7 +20,7 @@ from __future__ import annotations
 
 # ─────────────────────────────────────────────────────────────────────────────
 # TABLE C — CIP Drainage Inlet Wall Reinforcement
-# Source: Caltrans Standard Plan D73A / Table C
+# Source: Caltrans Standard Plan D72G / Table C
 #
 # Structure:
 #   {inlet_type: {"low": {...}, "high": {...}}}
