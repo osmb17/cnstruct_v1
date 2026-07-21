@@ -7,9 +7,9 @@ const SHEETS = [
   "D89B",
   "D91A",
   "D91B",
-  "D73A",
-  "D74",
-  "D75",
+  "D72B",
+  "D72C",
+  "B3-1A",
 ];
 
 export default function StandardsStrip() {
