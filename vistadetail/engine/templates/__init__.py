@@ -106,8 +106,11 @@ PLAN_INDEX: dict[str, dict[str, list[str]]] = {
                                "terms": ["GT2", "grate top", "gutter inlet"]},
     "Straight Headwall":      {"plans": ["D89A", "D89B"], "terms": ["headwall", "HW", "endwall"]},
     "L Headwall":             {"plans": ["D89A", "D89B"], "terms": ["L headwall", "LHW"]},
-    "Box Culvert":            {"plans": ["D80", "D81"], "terms": ["RCB", "culvert", "single box"]},
-    "Double Box Culvert":     {"plans": ["D80", "D81"], "terms": ["RCB", "double box", "twin box"]},
+    # D80 is the single box, D81 the double; they do not cross-reference each
+    # other, so each template cites only its own. D82 carries the general,
+    # design and construction notes shared by both.
+    "Box Culvert":            {"plans": ["D80", "D82"], "terms": ["RCB", "culvert", "single box"]},
+    "Double Box Culvert":     {"plans": ["D81", "D82"], "terms": ["RCB", "double box", "twin box"]},
     "Junction Structure":     {"plans": ["D91A", "D91B"], "terms": ["junction", "JS", "manhole box"]},
     "Box Culvert Wingwall":   {"plans": ["D84", "D85"], "terms": ["wingwall", "WW", "flared wall"]},
     "Concrete Pipe Collar":   {"plans": [], "terms": ["collar", "pipe collar"]},
