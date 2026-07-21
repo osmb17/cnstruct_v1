@@ -206,7 +206,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                 continue
             lbl = f.label or f.name.replace("_", " ").title()
             fv  = f"{val:g}" if isinstance(val, float) else str(val)
-            entries.append((lbl, fv))
+            entries.append((f.name, lbl, fv))
 
         computed = []
         try:
@@ -241,37 +241,58 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         except Exception:
             pass
 
-        strip_rows = []
-        if entries:
-            strip_rows.append([Paragraph("DIMENSIONS", sect_s),
-                               _pairs_paragraph(entries)])
-        if computed:
-            strip_rows.append([Paragraph("COMPUTED", sect_s),
-                               _pairs_paragraph(computed)])
-        if strip_rows:
-            strip = Table(strip_rows, colWidths=[0.95*inch, PAGE_W - 0.95*inch])
-            strip.setStyle(TableStyle([
-                ("VALIGN",        (0,0),(-1,-1), "TOP"),
-                ("LEFTPADDING",   (0,0),(-1,-1), 0),
-                ("RIGHTPADDING",  (0,0),(-1,-1), 0),
-                ("TOPPADDING",    (0,0),(-1,-1), 3),
-                ("BOTTOMPADDING", (0,0),(-1,-1), 3),
-                ("LINEBELOW",     (0,-1),(-1,-1), 0.5, _HAIR),
-            ]))
-            elems.append(strip)
-            elems.append(Spacer(1, 0.10*inch))
-
-        # ── Diagram — centered; sized so a typical job stays on one page ────
+        # ── Diagram + side column ────────────────────────────────────────────
+        # The live diagram already labels its own fields (X, T, ...), so the
+        # PDF only lists what the drawing does NOT show: the remaining inputs
+        # and the computed geometry, stacked quietly to the left.
         _diag_png = diagram_gen.get_diagram_live(template_name, params_raw or {})
         if _diag_png:
+            shown = set(getattr(diagram_gen, "_FIELD_LABELS", {})
+                        .get(template_name, {}).keys())
+            side = ([(l, v) for f, l, v in entries if f not in shown]
+                    + computed)
+
+            def _side_cell(l, v):
+                return Paragraph(
+                    f"<font color='#6e6e73' size='6.8'>{_esc(l).upper()}</font>"
+                    f"<br/><b>{_esc(v)}</b>", dims_s)
+
+            two_col = len(side) > 7
+            if not side:
+                side_inner = None
+            elif two_col:
+                half = (len(side) + 1) // 2
+                pairs = list(zip(side[:half],
+                                 side[half:] + [None] * (half - len(side[half:]))))
+                side_rows = [[_side_cell(*a), _side_cell(*b) if b else ""]
+                             for a, b in pairs]
+                side_inner = Table(side_rows, colWidths=[1.25*inch, 1.25*inch])
+            else:
+                side_inner = Table([[_side_cell(l, v)] for l, v in side],
+                                   colWidths=[1.55*inch])
+            if side_inner is not None:
+                side_inner.setStyle(TableStyle([
+                    ("VALIGN",        (0,0),(-1,-1), "TOP"),
+                    ("LEFTPADDING",   (0,0),(-1,-1), 0),
+                    ("RIGHTPADDING",  (0,0),(-1,-1), 4),
+                    ("TOPPADDING",    (0,0),(-1,-1), 3),
+                    ("BOTTOMPADDING", (0,0),(-1,-1), 3),
+                ]))
+            side_flow = [side_inner] if side_inner is not None else []
+
             import struct as _struct
             _png_w = _png_h = None
             if _diag_png[:8] == b'\x89PNG\r\n\x1a\n':
                 _png_w = _struct.unpack('>I', _diag_png[16:20])[0]
                 _png_h = _struct.unpack('>I', _diag_png[20:24])[0]
             n = len(bars)
-            MAX_H = (3.9 if n <= 6 else 3.0 if n <= 9 else 1.9) * inch
-            MAX_W = 6.6 * inch
+            SIDE_W = (2.6 if two_col else 1.7) * inch if side_flow else 0.0
+            MAX_H = (3.9 if n <= 6 else 3.0 if n <= 9 else 2.1) * inch
+            # The side list sets the height floor anyway — let the diagram
+            # use it (each stacked pair is ~2 lines ≈ 0.30").
+            side_h = ((len(side) + 1) // 2 if two_col else len(side)) * 0.30
+            MAX_H = max(MAX_H, min(4.0 * inch, side_h * inch))
+            MAX_W = PAGE_W - SIDE_W
             if _png_w and _png_h:
                 ratio = _png_w / _png_h
                 DIAG_W = min(MAX_W, MAX_H * ratio)
@@ -279,16 +300,53 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
             else:
                 DIAG_W, DIAG_H = MAX_W, MAX_H
             rl_img = RLImage(io.BytesIO(_diag_png), width=DIAG_W, height=DIAG_H)
-            wrap = Table([[rl_img]], colWidths=[PAGE_W])
-            wrap.setStyle(TableStyle([
-                ("ALIGN",         (0,0),(-1,-1), "CENTRE"),
-                ("LEFTPADDING",   (0,0),(-1,-1), 0),
-                ("RIGHTPADDING",  (0,0),(-1,-1), 0),
-                ("TOPPADDING",    (0,0),(-1,-1), 0),
-                ("BOTTOMPADDING", (0,0),(-1,-1), 0),
-            ]))
+
+            if side_flow:
+                pad = max(0.0, (PAGE_W - SIDE_W - DIAG_W) / 2)
+                wrap = Table([[side_flow, rl_img]],
+                             colWidths=[SIDE_W, PAGE_W - SIDE_W])
+                wrap.setStyle(TableStyle([
+                    ("VALIGN",        (0,0),(0,0),   "MIDDLE"),
+                    ("VALIGN",        (1,0),(1,0),   "MIDDLE"),
+                    ("ALIGN",         (1,0),(1,0),   "CENTRE"),
+                    ("LEFTPADDING",   (0,0),(-1,-1), 0),
+                    ("RIGHTPADDING",  (0,0),(-1,-1), 0),
+                    ("LEFTPADDING",   (1,0),(1,0),   pad),
+                    ("TOPPADDING",    (0,0),(-1,-1), 2),
+                    ("BOTTOMPADDING", (0,0),(-1,-1), 2),
+                ]))
+            else:
+                wrap = Table([[rl_img]], colWidths=[PAGE_W])
+                wrap.setStyle(TableStyle([
+                    ("ALIGN",         (0,0),(-1,-1), "CENTRE"),
+                    ("LEFTPADDING",   (0,0),(-1,-1), 0),
+                    ("RIGHTPADDING",  (0,0),(-1,-1), 0),
+                    ("TOPPADDING",    (0,0),(-1,-1), 0),
+                    ("BOTTOMPADDING", (0,0),(-1,-1), 0),
+                ]))
             elems.append(wrap)
             elems.append(Spacer(1, 0.12*inch))
+        else:
+            # No diagram for this template — fall back to the inline strips.
+            strip_rows = []
+            if entries:
+                strip_rows.append([Paragraph("DIMENSIONS", sect_s),
+                                   _pairs_paragraph([(l, v) for _, l, v in entries])])
+            if computed:
+                strip_rows.append([Paragraph("COMPUTED", sect_s),
+                                   _pairs_paragraph(computed)])
+            if strip_rows:
+                strip = Table(strip_rows, colWidths=[0.95*inch, PAGE_W - 0.95*inch])
+                strip.setStyle(TableStyle([
+                    ("VALIGN",        (0,0),(-1,-1), "TOP"),
+                    ("LEFTPADDING",   (0,0),(-1,-1), 0),
+                    ("RIGHTPADDING",  (0,0),(-1,-1), 0),
+                    ("TOPPADDING",    (0,0),(-1,-1), 3),
+                    ("BOTTOMPADDING", (0,0),(-1,-1), 3),
+                    ("LINEBELOW",     (0,-1),(-1,-1), 0.5, _HAIR),
+                ]))
+                elems.append(strip)
+                elems.append(Spacer(1, 0.10*inch))
 
     # ── Barlist — hairline table, only the leg columns actually used ────────
     _ALL_LEGS = [("A", "leg_a_in"), ("B", "leg_b_in"), ("C", "leg_c_in"),
