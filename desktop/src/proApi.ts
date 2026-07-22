@@ -8,6 +8,21 @@
 
 export const PRO_BASE = (import.meta.env.VITE_PRO_API_BASE as string | undefined) ?? 'http://127.0.0.1:8081'
 
+// Shared API key for a hosted PRO backend (CNSTRUCT_API_KEY server-side).
+// Sent as X-API-Key on fetches; appended as ?api_key= on plain <a>/<img> URLs,
+// which cannot carry headers. Empty (local dev) sends nothing. Bundle-visible,
+// so it deters abuse rather than being a secret — see docs/DEPLOY_PRO.md.
+const PRO_API_KEY = ((import.meta.env.VITE_PRO_API_KEY as string | undefined) ?? '').trim()
+
+function proHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return PRO_API_KEY ? { 'X-API-Key': PRO_API_KEY, ...extra } : extra
+}
+
+function withKey(url: string): string {
+  if (!PRO_API_KEY) return url
+  return `${url}${url.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(PRO_API_KEY)}`
+}
+
 export class ProApiError extends Error {
   status: number
   constructor(status: number, message: string) {
@@ -94,25 +109,25 @@ export async function uploadProJob(file: File, opts: UploadProJobOpts = {}): Pro
   fd.append('model', opts.model ?? 'claude-sonnet-4-5-20250929')
   fd.append('ocr', opts.ocr ? 'true' : 'false')
   fd.append('pages', opts.pages ?? '')
-  const res = await fetch(`${PRO_BASE}/api/v1/jobs/upload`, { method: 'POST', body: fd })
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/upload`, { method: 'POST', headers: proHeaders(), body: fd })
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<ProJob>
 }
 
 export async function getProJob(jobId: string): Promise<ProJob> {
-  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}`)
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}`, { headers: proHeaders() })
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<ProJob>
 }
 
 export async function listProJobs(limit = 20): Promise<ProJob[]> {
-  const res = await fetch(`${PRO_BASE}/api/v1/jobs?limit=${limit}`)
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs?limit=${limit}`, { headers: proHeaders() })
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<ProJob[]>
 }
 
 export async function getProArtifacts(jobId: string): Promise<ProArtifact[]> {
-  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/artifacts`)
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/artifacts`, { headers: proHeaders() })
   if (!res.ok) throw await proError(res)
   const data = (await res.json()) as { artifacts: ProArtifact[] }
   return data.artifacts
@@ -130,14 +145,14 @@ export interface ProProgressEvent {
 }
 
 export async function getProProgress(jobId: string): Promise<ProProgressEvent | null> {
-  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/progress`)
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/progress`, { headers: proHeaders() })
   if (!res.ok) throw await proError(res)
   const data = (await res.json()) as { latest_event?: ProProgressEvent | null }
   return data.latest_event ?? null
 }
 
 export async function getProRows(jobId: string): Promise<{ total: number; rows: ProRow[] }> {
-  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows`)
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows`, { headers: proHeaders() })
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<{ total: number; rows: ProRow[] }>
 }
@@ -145,18 +160,18 @@ export async function getProRows(jobId: string): Promise<{ total: number; rows: 
 // download_url from the API is a relative path (e.g.
 // "/api/v1/jobs/CN_.../download/barlist.csv") — resolve it against PRO_BASE.
 export function proArtifactUrl(downloadUrl: string): string {
-  return `${PRO_BASE}${downloadUrl}`
+  return withKey(`${PRO_BASE}${downloadUrl}`)
 }
 
 // Rendered page image (page is 1-based) — the source drawing for the
 // evidence-linked review view.
 export function proPageImageUrl(jobId: string, page: number): string {
-  return `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/pages/${page}`
+  return withKey(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/pages/${page}`)
 }
 
 // On-the-fly Excel export of the barlist (openpyxl server-side).
 export function proXlsxUrl(jobId: string): string {
-  return `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/export/xlsx`
+  return withKey(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/export/xlsx`)
 }
 
 // Override one field of one barlist row. Overrides persist in the job store
@@ -174,7 +189,7 @@ export async function overrideProRow(
 ): Promise<void> {
   const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows/${rowIdx}`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    headers: proHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ field, new_value: newValue, feed_to_gold: feedToGold, note }),
   })
   if (!res.ok) throw await proError(res)
@@ -217,7 +232,7 @@ export interface FeedbackCorrectionKey {
 }
 
 export async function listFeedback(): Promise<{ corrections: FeedbackCorrection[]; jobFeedback: JobFeedback[] }> {
-  const res = await fetch(`${PRO_BASE}/api/v1/feedback/corrections`)
+  const res = await fetch(`${PRO_BASE}/api/v1/feedback/corrections`, { headers: proHeaders() })
   if (!res.ok) throw await proError(res)
   const data = (await res.json()) as { corrections: FeedbackCorrection[]; job_feedback: JobFeedback[] }
   return { corrections: data.corrections, jobFeedback: data.job_feedback }
@@ -229,7 +244,7 @@ export async function triageFeedback(
 ): Promise<number> {
   const res = await fetch(`${PRO_BASE}/api/v1/feedback/corrections/triage`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: proHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ items, status }),
   })
   if (!res.ok) throw await proError(res)
@@ -240,7 +255,7 @@ export async function triageFeedback(
 // Rebuild the retrieval corpus from the gold-triaged edits — the moment
 // approved feedback starts influencing future takeoffs.
 export async function rebuildFeedbackCorpus(): Promise<{ entries: number; corpus_path: string }> {
-  const res = await fetch(`${PRO_BASE}/api/v1/feedback/corpus/rebuild`, { method: 'POST' })
+  const res = await fetch(`${PRO_BASE}/api/v1/feedback/corpus/rebuild`, { method: 'POST', headers: proHeaders() })
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<{ entries: number; corpus_path: string }>
 }
@@ -266,7 +281,7 @@ export interface BugItem {
 
 export async function listBugs(status?: BugStatus): Promise<{ bugs: BugItem[]; open: number }> {
   const qs = status ? `?status=${status}` : ''
-  const res = await fetch(`${PRO_BASE}/api/v1/bugs${qs}`)
+  const res = await fetch(`${PRO_BASE}/api/v1/bugs${qs}`, { headers: proHeaders() })
   if (!res.ok) throw await proError(res)
   const data = (await res.json()) as { bugs: BugItem[]; open: number }
   return { bugs: data.bugs, open: data.open }
@@ -279,7 +294,7 @@ export async function setBugStatus(
 ): Promise<number> {
   const res = await fetch(`${PRO_BASE}/api/v1/bugs/status`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: proHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ items, status, resolution }),
   })
   if (!res.ok) throw await proError(res)
@@ -290,7 +305,7 @@ export async function setBugStatus(
 // The customer's overall read on a barlist — "didn't feel good about this one" —
 // separate from per-row edits.
 export async function getJobFeedback(jobId: string): Promise<JobFeedback> {
-  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/feedback`)
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/feedback`, { headers: proHeaders() })
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<JobFeedback>
 }
@@ -302,7 +317,7 @@ export async function setJobFeedback(
 ): Promise<void> {
   const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/feedback`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: proHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ low_confidence: lowConfidence, comment }),
   })
   if (!res.ok) throw await proError(res)
@@ -312,7 +327,7 @@ export async function setJobFeedback(
 export async function acceptProRows(jobId: string, reviewedOnly: boolean): Promise<{ accepted: number }> {
   const res = await fetch(
     `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/accept?reviewed_only=${reviewedOnly}`,
-    { method: 'POST' },
+    { method: 'POST', headers: proHeaders() },
   )
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<{ accepted: number }>
