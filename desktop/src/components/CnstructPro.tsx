@@ -9,21 +9,56 @@ import type { ProJob, ProArtifact, ProRow } from '../proApi'
 import { downloadBarsExport, saveReview } from '../api'
 import type { ReviewRowIn, ShopBarIn } from '../api'
 import { getJobFeedback, setJobFeedback } from '../proApi'
+import BarlistTable from './BarlistTable'
+import type { Bar, LegValue } from '../types'
+import { parseFtInFeet, fmtInches } from '../lib/fmt'
 
 const MODELS = [
   { value: 'claude-sonnet-4-5-20250929', label: 'Claude 4.5' },
   { value: 'claude-sonnet-4-6', label: 'Claude 4.6' },
 ]
 
-// Compact columns for the review list (the drawing pane carries the visual
-// context; full per-row detail lives in the evidence panel on selection).
-const COMPACT_COLS: { key: string; label: string; mono?: boolean; dim?: boolean }[] = [
-  { key: 'BarMark', label: 'Mark', mono: true },
-  { key: 'BarSize', label: 'Size', mono: true },
-  { key: 'Quantity', label: 'Qty', mono: true, dim: true },
-  { key: 'BendChartType', label: 'Type', mono: true },
-  { key: 'CutLengthFinal', label: 'Length', mono: true },
-]
+// PRO renders the SAME BarlistTable as the classic generator, so the two
+// modes read identically. Extraction rows map onto the classic Bar shape via
+// the engine-faithful feet-inches helpers in lib/fmt.
+
+const EMPTY_LEG: LegValue = { in: null, fmt: '' }
+
+function legFromCell(raw: unknown): LegValue {
+  const ft = parseFtInFeet(cellStr(raw) || null)
+  if (ft == null || ft <= 0) return EMPTY_LEG
+  const inches = ft * 12
+  return { in: inches, fmt: fmtInches(inches) }
+}
+
+function proRowToBar(r: ProRow): Bar {
+  const lenRaw = cellStr(r.CutLengthFinal) || cellStr(r.CutLength)
+  const lenFt = parseFtInFeet(lenRaw || null)
+  const lenIn = lenFt != null && lenFt > 0 ? lenFt * 12 : 0
+  return {
+    mark: cellStr(r.BarMark),
+    size: cellStr(r.BarSize),
+    qty: Math.round(Number(r.Quantity) || 0),
+    length_in: lenIn,
+    length: lenIn ? fmtInches(lenIn) : lenRaw,
+    shape: cellStr(r.BarShape) || 'Str',
+    bend_type: cellStr(r.BendType),
+    shape_uri: '',
+    bend_num: cellStr(r.BendChartType) || cellStr(r.BendType),
+    legs: {
+      a: legFromCell(r.DimA),
+      b: legFromCell(r.DimB),
+      c: legFromCell(r.DimC),
+      d: EMPTY_LEG, e: EMPTY_LEG, f: EMPTY_LEG,
+      g: legFromCell(r.DimG),
+      o: EMPTY_LEG, k: EMPTY_LEG, j: EMPTY_LEG, r: EMPTY_LEG,
+    },
+    notes: cellStr(r.Location),
+    ref: cellStr(r.GoverningDetailRef),
+    review_flag: flaggedReason(r),
+    source_rule: 'cnstructpro_extraction',
+  }
+}
 
 // Fields an estimator can correct in place. Each save PATCHes an override —
 // the underlying barlist.csv is never rewritten, so the original extraction
@@ -155,8 +190,9 @@ export default function CnstructPro() {
   const [backendOk, setBackendOk] = useState<boolean | null>(null)
   const [file, setFile] = useState<File | null>(null)
   const [dragOver, setDragOver] = useState(false)
-  const [model, setModel] = useState(MODELS[0].value)
-  const [ocr, setOcr] = useState(false)
+  // Model + OCR are deliberately NOT user-facing: the server default model is
+  // ours to tune, and the pipeline already auto-OCRs weak-text pages. Both stay
+  // as API params for debugging via curl.
   const [pages, setPages] = useState('')
 
   const [job, setJob] = useState<ProJob | null>(null)
@@ -372,6 +408,7 @@ export default function CnstructPro() {
   }
 
   const [shopBusy, setShopBusy] = useState<'pdf' | 'xlsx' | 'csv' | 'xml' | 'gold' | null>(null)
+  const [exportOpen, setExportOpen] = useState(false)
 
   async function shopExport(format: 'pdf' | 'xlsx' | 'csv' | 'xml', gold = false) {
     if (!rows || !job) return
@@ -507,7 +544,7 @@ export default function CnstructPro() {
     setArtifacts([])
     setProgress(null)
     try {
-      const created = await uploadProJob(file, { model, ocr, pages })
+      const created = await uploadProJob(file, { pages })
       setJob(created)
       startProgressPolling(created.job_id)
       const final = await pollProJob(created.job_id, setJob, { signal: ctrl.signal })
@@ -552,11 +589,11 @@ export default function CnstructPro() {
       {!inWorkspace && (
         <>
           <div className="pro-hero">
-            <h2>CnstructPRO: upload &amp; extract</h2>
-            <p>Upload a bid-set PDF. Vision extraction + the deterministic engine draft a barlist automatically. Review before use.</p>
+            <h2>Upload bid plans. Get a barlist.</h2>
+            <p>The extractor reads your sheets and drafts every bar. You review each one against the drawing before it goes to the shop.</p>
           </div>
 
-          <div className="pro-panel">
+          <div className="pro-panel pro-upload-panel">
             <div
               className={`pro-dropzone${dragOver ? ' is-dragover' : ''}${file ? ' has-file' : ''}`}
               onClick={() => fileInputRef.current?.click()}
@@ -569,6 +606,8 @@ export default function CnstructPro() {
                 if (f) pickFile(f)
               }}
             >
+              <span className="pro-tick tl" /><span className="pro-tick tr" />
+              <span className="pro-tick bl" /><span className="pro-tick br" />
               <input
                 ref={fileInputRef}
                 type="file"
@@ -583,30 +622,21 @@ export default function CnstructPro() {
                       ? `${fileMeta.pages != null ? `${fileMeta.pages} page${fileMeta.pages === 1 ? '' : 's'} · ` : ''}${formatBytes(fileMeta.bytes)}`
                       : 'inspecting…'}
                   </span>
+                  <span className="pro-file-swap">Choose a different file</span>
                 </span>
               ) : (
-                <span>Drop a bid PDF here, or click to choose one</span>
+                <span className="pro-drop-cta">
+                  <span className="pro-drop-main">Drop your bid PDF here</span>
+                  <span className="pro-drop-sub">or click to browse — full plan sets are fine</span>
+                </span>
               )}
             </div>
 
-            <div className="pro-options">
-              <div>
-                <label htmlFor="pro-model">Model</label>
-                <select id="pro-model" value={model} onChange={(e) => setModel(e.target.value)}>
-                  {MODELS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="pro-pages">Pages (optional)</label>
-                <input id="pro-pages" type="text" placeholder="e.g. 1-5,8" value={pages}
-                  onChange={(e) => setPages(e.target.value)} />
-              </div>
-              <div className="pro-checkbox">
-                <label htmlFor="pro-ocr" style={{ marginBottom: 0, textTransform: 'none' }}>
-                  <input id="pro-ocr" type="checkbox" checked={ocr}
-                    onChange={(e) => setOcr(e.target.checked)} /> Force OCR
-                </label>
-              </div>
+            <div className="pro-sheets-row">
+              <label htmlFor="pro-pages">Sheets</label>
+              <input id="pro-pages" type="text" placeholder="all — or e.g. 2-5, 8" value={pages}
+                onChange={(e) => setPages(e.target.value)} />
+              <span className="pro-sheets-hint">Limit extraction to specific pages of the set.</span>
             </div>
 
             <button className="btn-generate" onClick={onExtract} disabled={!file || busy}>
@@ -615,9 +645,22 @@ export default function CnstructPro() {
           </div>
 
           {backendOk !== false && (
-            <div className="placeholder">
-              <div className="placeholder-icon">▦</div>
-              <p>Upload a bid PDF to generate a draft barlist automatically.</p>
+            <div className="pro-steps-strip">
+              <div className="pro-step-card">
+                <span className="pro-step-num mono">01</span>
+                <span className="pro-step-title">Upload plans</span>
+                <span className="pro-step-desc">Drop the bid set — we read every sheet.</span>
+              </div>
+              <div className="pro-step-card">
+                <span className="pro-step-num mono">02</span>
+                <span className="pro-step-title">Review each bar</span>
+                <span className="pro-step-desc">Every row links back to the drawing it came from. Fix anything in place.</span>
+              </div>
+              <div className="pro-step-card">
+                <span className="pro-step-num mono">03</span>
+                <span className="pro-step-title">Export to the shop</span>
+                <span className="pro-step-desc">Vista-format barlist as PDF, Excel, or CSV.</span>
+              </div>
             </div>
           )}
         </>
@@ -755,35 +798,50 @@ export default function CnstructPro() {
                       Accept flagged ({reviewCount})
                     </button>
                   )}
-                  <div className="pro-shop">
-                    <span className="pro-shop-label">Shop outputs</span>
-                    {(['pdf', 'xlsx', 'csv', 'xml'] as const).map((f) => (
-                      <button
-                        key={f}
-                        className="btn-source"
-                        onClick={() => shopExport(f)}
-                        disabled={shopBusy !== null}
-                      >
-                        {shopBusy === f ? 'Working…' : f.toUpperCase()}
-                      </button>
-                    ))}
+                  <div className="export-wrap pro-export-wrap">
                     <button
-                      className="btn-source pro-gold-btn"
-                      onClick={() => shopExport('csv', true)}
+                      className="btn-export-main"
+                      onClick={() => setExportOpen((o) => !o)}
                       disabled={shopBusy !== null}
-                      title="Download the corrected barlist as the gold CSV: review rows first, then export"
+                      aria-haspopup="menu"
+                      aria-expanded={exportOpen}
                     >
-                      {shopBusy === 'gold' ? 'Working…' : 'Gold CSV'}
+                      {shopBusy !== null ? 'Exporting…' : 'Export'}
+                      <span className="export-chev" aria-hidden>▾</span>
                     </button>
+                    {exportOpen && (
+                      <div className="export-menu" role="menu">
+                        {([
+                          ['csv', 'CSV'],
+                          ['xlsx', 'Excel'],
+                          ['xml', 'XML'],
+                          ['pdf', 'PDF'],
+                        ] as ['csv' | 'xlsx' | 'xml' | 'pdf', string][]).map(([fmt, label]) => (
+                          <button key={fmt} className="export-item" role="menuitem"
+                            onClick={() => { setExportOpen(false); shopExport(fmt) }}>
+                            {label}
+                          </button>
+                        ))}
+                        <div className="export-sep" />
+                        <button className="export-item" role="menuitem"
+                          title="Download the corrected barlist as the gold CSV: review rows first, then export"
+                          onClick={() => { setExportOpen(false); shopExport('csv', true) }}>
+                          Gold CSV
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  <div className="pro-downloads">
-                    <a href={proXlsxUrl(job.job_id)} target="_blank" rel="noreferrer">barlist.xlsx</a>
-                    {downloads.map((a) => (
-                      <a key={a.name} href={proArtifactUrl(a.download_url)} target="_blank" rel="noreferrer">
-                        {a.name}
-                      </a>
-                    ))}
-                  </div>
+                  <details className="pro-files">
+                    <summary>Pipeline files</summary>
+                    <div className="pro-downloads">
+                      <a href={proXlsxUrl(job.job_id)} target="_blank" rel="noreferrer">barlist.xlsx</a>
+                      {downloads.map((a) => (
+                        <a key={a.name} href={proArtifactUrl(a.download_url)} target="_blank" rel="noreferrer">
+                          {a.name}
+                        </a>
+                      ))}
+                    </div>
+                  </details>
                 </div>
               )}
 
@@ -826,38 +884,14 @@ export default function CnstructPro() {
                   </div>
 
                   <div className="pro-list">
-                    <table className="barlist pro-compact">
-                      <thead>
-                        <tr>
-                          {COMPACT_COLS.map((c) => <th key={c.key}>{c.label}</th>)}
-                          <th aria-label="Review flag"></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredRows.map((r) => {
-                          const idx = Number(r._row_idx)
-                          const flagged = isTruthyFlag(r.NeedsReview)
-                          const isSel = idx === selectedIdx
-                          return (
-                            <tr
-                              key={idx}
-                              className={`pro-row${flagged ? ' row-review' : ''}${isSel ? ' is-selected' : ''}`}
-                              onClick={() => selectRow(r)}
-                            >
-                              {COMPACT_COLS.map((c) => (
-                                <td key={c.key} className={`${c.mono ? 'mono' : ''}${c.dim ? ' dim' : ''}`}>
-                                  {String(r[c.key] ?? '')}
-                                  {c.key === 'BarMark' && r._overridden === true && (
-                                    <span className="pro-edited-mark" title="Edited (original extraction preserved underneath)">*</span>
-                                  )}
-                                </td>
-                              ))}
-                              <td className="pro-flag-cell">{flagged ? '⚠' : ''}</td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
+                    <BarlistTable
+                      bars={filteredRows.map(proRowToBar)}
+                      onRowClick={(i) => selectRow(filteredRows[i])}
+                      selectedIndex={filteredRows.findIndex((r) => Number(r._row_idx) === selectedIdx)}
+                      editedIndexes={new Set(
+                        filteredRows.flatMap((r, i) => (r._overridden === true ? [i] : [])),
+                      )}
+                    />
 
                     {selectedRow ? (
                       <div className="pro-evidence">

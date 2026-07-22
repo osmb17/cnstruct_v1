@@ -2,6 +2,13 @@ import type { Bar } from '../types'
 
 interface Props {
   bars: Bar[]
+  // Optional interactivity for callers that pair the table with a detail view
+  // (CnstructPRO's evidence panel). Classic usage passes none of these and
+  // renders exactly as before.
+  onRowClick?: (index: number) => void
+  selectedIndex?: number | null
+  // Row indexes to mark as user-edited (asterisk on the mark).
+  editedIndexes?: Set<number>
 }
 
 const LEG_KEYS = ['a', 'b', 'c', 'd', 'g'] as const
@@ -9,7 +16,7 @@ const LEG_KEYS = ['a', 'b', 'c', 'd', 'g'] as const
 // (e.g. a-bars carry J = hook tail; ring/hoop bars carry O = diameter, K = lap).
 const OPT_KEYS = ['j', 'k', 'o'] as const
 
-export default function BarlistTable({ bars }: Props) {
+export default function BarlistTable({ bars, onRowClick, selectedIndex, editedIndexes }: Props) {
   if (bars.length === 0) {
     return <div className="empty-hint">No bars generated.</div>
   }
@@ -32,8 +39,17 @@ export default function BarlistTable({ bars }: Props) {
         </thead>
         <tbody>
           {bars.map((b, i) => (
-            <tr key={i} className={b.review_flag ? 'row-review' : ''}>
-              <td className="mono">{b.mark}</td>
+            <tr
+              key={i}
+              className={`${b.review_flag ? 'row-review' : ''}${onRowClick ? ' row-click' : ''}${selectedIndex === i ? ' row-selected' : ''}`}
+              onClick={onRowClick ? () => onRowClick(i) : undefined}
+            >
+              <td className="mono">
+                {b.mark}
+                {editedIndexes?.has(i) && (
+                  <span className="pro-edited-mark" title="Edited — original extraction preserved underneath">*</span>
+                )}
+              </td>
               <td>{b.size}</td>
               <td className="num">{b.qty}</td>
               <td className="mono">{b.length}</td>

@@ -95,22 +95,99 @@
   margin-bottom: 16px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
 }
+/* Drafting-sheet dropzone: grid-paper fill + corner registration ticks. */
 .pro-dropzone {
-  border: 2px dashed var(--line);
-  border-radius: 10px;
-  padding: 28px;
+  position: relative;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  padding: 56px 28px;
   text-align: center;
   cursor: pointer;
   color: var(--muted);
   font-size: 0.88rem;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  background-color: #fdfdfd;
+  background-image:
+    linear-gradient(var(--line-soft) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line-soft) 1px, transparent 1px);
+  background-size: 24px 24px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
-.pro-dropzone:hover, .pro-dropzone.is-dragover { border-color: var(--accent); background: #fafafa; }
-.pro-dropzone.has-file { border-style: solid; border-color: var(--accent); color: var(--ink); }
+.pro-dropzone:hover, .pro-dropzone.is-dragover { border-color: var(--accent); background-color: #fafafa; }
+.pro-dropzone.has-file { border-color: var(--accent); color: var(--ink); }
 .pro-dropzone input[type='file'] { display: none; }
-.pro-file-name { font-weight: 600; }
-.pro-file-chip { display: flex; flex-direction: column; gap: 4px; align-items: center; }
-.pro-file-detail { font-size: 0.74rem; color: var(--muted); letter-spacing: 0.3px; }
+
+.pro-tick {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-color: var(--muted);
+  border-style: solid;
+  border-width: 0;
+  pointer-events: none;
+}
+.pro-tick.tl { top: 8px; left: 8px; border-top-width: 2px; border-left-width: 2px; }
+.pro-tick.tr { top: 8px; right: 8px; border-top-width: 2px; border-right-width: 2px; }
+.pro-tick.bl { bottom: 8px; left: 8px; border-bottom-width: 2px; border-left-width: 2px; }
+.pro-tick.br { bottom: 8px; right: 8px; border-bottom-width: 2px; border-right-width: 2px; }
+.pro-dropzone:hover .pro-tick, .pro-dropzone.is-dragover .pro-tick, .pro-dropzone.has-file .pro-tick { border-color: var(--accent); }
+
+.pro-drop-cta { display: flex; flex-direction: column; gap: 6px; }
+.pro-drop-main { font-size: 1.02rem; font-weight: 600; color: var(--ink); }
+.pro-drop-sub { font-size: 0.8rem; color: var(--muted); }
+
+.pro-file-name { font-weight: 600; font-size: 1rem; }
+.pro-file-chip { display: flex; flex-direction: column; gap: 5px; align-items: center; }
+.pro-file-detail { font-size: 0.76rem; color: var(--muted); letter-spacing: 0.3px; }
+.pro-file-swap {
+  margin-top: 6px;
+  font-size: 0.74rem;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.pro-sheets-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.pro-sheets-row label {
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.pro-sheets-row input {
+  width: 170px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 0.84rem;
+  font-family: var(--mono);
+  background: var(--panel);
+  color: var(--ink);
+}
+.pro-sheets-hint { font-size: 0.76rem; color: var(--muted); }
+
+.pro-steps-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-top: 22px;
+}
+.pro-step-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-top: 2px solid var(--line);
+}
+.pro-step-num { font-size: 0.72rem; color: var(--muted); letter-spacing: 1px; }
+.pro-step-title { font-weight: 700; font-size: 0.9rem; }
+.pro-step-desc { font-size: 0.78rem; color: var(--muted); line-height: 1.45; }
 
 .pro-options {
   display: grid;
@@ -280,6 +357,26 @@
 .pro-filter-btn:first-child { border-left: none; }
 .pro-filter-btn:hover:not(.is-active) { background: #f7f7f7; }
 .pro-filter-btn.is-active { background: var(--accent); color: #fff; }
+/* Shared BarlistTable interactivity (used by CnstructPRO's review pane). */
+table.barlist tr.row-click { cursor: pointer; }
+table.barlist tr.row-click:hover { background: #f7f7f7; }
+table.barlist tr.row-selected {
+  background: #eef2ff;
+  box-shadow: inset 3px 0 0 #2563eb;
+}
+table.barlist tr.row-selected.row-review { box-shadow: inset 3px 0 0 #f59e0b; }
+
+.pro-files { font-size: 0.8rem; }
+.pro-files summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+  list-style: none;
+}
+.pro-files summary::before { content: '▸ '; }
+.pro-files[open] summary::before { content: '▾ '; }
+.pro-files[open] .pro-downloads { margin-top: 8px; margin-left: 0; }
+
 .pro-shop { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pro-shop-label {
   font-size: 0.68rem;
