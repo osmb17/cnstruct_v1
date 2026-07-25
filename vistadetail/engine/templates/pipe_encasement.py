@@ -23,7 +23,8 @@ class PipeEncasementTemplate(BaseTemplate):
         self.version     = "2.0"
         self.description = (
             "Rectangular concrete jacket encasing an underground pipe. "
-            "E1 hoops @9oc + E2 longitudinal bars (12 #4). 2\" cover."
+            "E1 transverse hoops + E2 longitudinal bars. Spacing, bar sizes, "
+            "count and cover are inputs (defaults match Route 118: #5@9oc, 12 #4, 2\")."
         )
 
         self.inputs = [
@@ -50,6 +51,34 @@ class PipeEncasementTemplate(BaseTemplate):
                 label="Hoop Bar Size",
                 choices=BAR_SIZES, default="#5",
                 hint="Bar size for transverse hoops — #5 typical for large pipe encasement",
+            ),
+            InputField(
+                "hoop_spacing_in", float,
+                label="Hoop Spacing (in oc)",
+                min=3.0, max=24.0, default=9.0,
+                hint="Transverse hoop spacing along the pipe — 9\" oc typical",
+                group="Bars",
+            ),
+            InputField(
+                "long_bar_size", str,
+                label="Longitudinal Bar Size",
+                choices=BAR_SIZES, default="#4",
+                hint="Bar size for longitudinal bars",
+                group="Bars",
+            ),
+            InputField(
+                "n_long_bars", int,
+                label="Longitudinal Bar Count (positions)",
+                min=4, max=40, default=12,
+                hint="Number of longitudinal bar positions around the cross-section",
+                group="Bars",
+            ),
+            InputField(
+                "cover_in", float,
+                label="Concrete Cover (in)",
+                min=1.5, max=4.0, default=2.0,
+                hint="Clear cover — 2\" typical for formed faces exposed to earth",
+                group="Bars",
             ),
         ]
 

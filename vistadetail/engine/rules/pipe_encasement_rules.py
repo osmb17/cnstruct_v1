@@ -45,12 +45,14 @@ def rule_encasement_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
     For simplicity, this template uses the net perimeter length (engineer to verify hook lap).
     """
     length_in  = p.encasement_length_ft * 12
+    cover      = float(getattr(p, "cover_in", 2.0))
+    spacing    = float(getattr(p, "hoop_spacing_in", 9.0))
     # Closed rectangular hoop — inside leg dimensions (out-to-out minus cover).
-    hoop_w     = p.encasement_width_in  - 2 * 2.0       # A leg (horizontal)
-    hoop_h     = p.encasement_height_in - 2 * 2.0       # B leg (vertical)
+    hoop_w     = p.encasement_width_in  - 2 * cover     # A leg (horizontal)
+    hoop_h     = p.encasement_height_in - 2 * cover     # B leg (vertical)
     deduct     = bend_reduce("shape_4", p.hoop_bar_size)  # 4-bend closed hoop
     hoop_len   = 2 * hoop_w + 2 * hoop_h - deduct
-    qty        = math.floor(length_in / 9.0)
+    qty        = math.floor(length_in / spacing)
 
     log.step(
         f"Hoops (E1): 2×({hoop_w:.1f}) + 2×({hoop_h:.1f}) − "
@@ -59,7 +61,7 @@ def rule_encasement_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
         source="PipeEncasementRules",
     )
     log.step(
-        f"Qty E1 = ⌊{length_in:.1f} ÷ {9.0}⌋ = {qty}",
+        f"Qty E1 = ⌊{length_in:.1f} ÷ {spacing:g}⌋ = {qty}",
         detail="floor(encasement_length_in / hoop_spacing_in)",
         source="PipeEncasementRules",
     )
@@ -75,7 +77,7 @@ def rule_encasement_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
         bend_type="T1",            # closed rectangular hoop
         leg_a_in=hoop_w,
         leg_b_in=hoop_h,
-        notes=f"@{int(9.0)}oc along pipe",
+        notes=f"@{spacing:g}oc along pipe",
         source_rule="rule_encasement_hoops",
     )]
 
@@ -94,8 +96,10 @@ def rule_encasement_longitudinals(p: Params, log: ReasoningLogger) -> list[BarRo
     from vistadetail.engine.hooks import bar_diameter, development_length_tension
 
     length_in  = p.encasement_length_ft * 12
-    total_run  = length_in - 2 * 2.0
-    n_bars     = int(12.0)
+    cover      = float(getattr(p, "cover_in", 2.0))
+    long_size  = str(getattr(p, "long_bar_size", "#4"))
+    total_run  = length_in - 2 * cover
+    n_bars     = int(getattr(p, "n_long_bars", 12))
     max_stock_in = _MAX_STOCK_FT * 12  # 720 in
 
     if total_run <= max_stock_in:
@@ -111,7 +115,7 @@ def rule_encasement_longitudinals(p: Params, log: ReasoningLogger) -> list[BarRo
         )
     else:
         # Break into stock lengths with lap splices
-        ld_in = development_length_tension("#4", cover_in=2.0)
+        ld_in = development_length_tension(long_size, cover_in=cover)
         lap_in = math.ceil(1.3 * ld_in)  # Class B splice
 
         # Each piece covers (stock - lap) of effective run
@@ -136,7 +140,7 @@ def rule_encasement_longitudinals(p: Params, log: ReasoningLogger) -> list[BarRo
         f" @ {fmt_inches(bar_len)}",
         source="PipeEncasementRules",
     )
-    log.result("E2", f"#4 x {qty} @ {fmt_inches(bar_len)} [longitudinals]",
+    log.result("E2", f"{long_size} x {qty} @ {fmt_inches(bar_len)} [longitudinals]",
                detail="encasement longitudinal bars", source="PipeEncasementRules")
 
     notes = "longitudinal along pipe"
@@ -145,7 +149,7 @@ def rule_encasement_longitudinals(p: Params, log: ReasoningLogger) -> list[BarRo
 
     return [BarRow(
         mark="E2",
-        size="#4",
+        size=long_size,
         qty=qty,
         length_in=bar_len,
         shape="Str",
@@ -161,20 +165,21 @@ def rule_validate_pipe_encasement(p: Params, log: ReasoningLogger) -> list[BarRo
       - Hoop spacing ≤ minimum practical for reinforcing cage assembly
       - Cross-section dimensions sanity
     """
-    if 2.0 < 2.0:
+    cover = float(getattr(p, "cover_in", 2.0))
+    if cover < 2.0:
         log.warn(
-            f"Cover {2.0} in < 2.0 in for buried concrete (ACI Table 20.6.1.3.1)",
+            f"Cover {cover:g} in < 2.0 in for buried concrete (ACI Table 20.6.1.3.1)",
             detail="ACI 318-19 Table 20.6.1.3.1: ≥ 2 in for not-cast-against-earth, exposed to earth",
             source="Validator",
         )
     else:
         log.ok(
-            f"Cover {2.0} in ≥ 2.0 in  [ACI Table 20.6.1.3.1 buried]",
+            f"Cover {cover:g} in ≥ 2.0 in  [ACI Table 20.6.1.3.1 buried]",
             detail="ACI 318-19 Table 20.6.1.3.1", source="Validator",
         )
 
-    net_w = p.encasement_width_in  - 2 * 2.0
-    net_h = p.encasement_height_in - 2 * 2.0
+    net_w = p.encasement_width_in  - 2 * cover
+    net_h = p.encasement_height_in - 2 * cover
     if net_w < 4.0 or net_h < 4.0:
         log.warn(
             f"Net interior dimension ({net_w:.1f} in × {net_h:.1f} in) very small — verify dimensions",
