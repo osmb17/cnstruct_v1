@@ -1,13 +1,15 @@
-# GT1 / GT2 Grate-Top Inlets — Dane Review Tracker
+# GT1 / GT2 / GT3 Grate-Top Inlets — Dane Review Tracker
 
 Source of truth: Dane Rios's hand barlists, Job 1679817 (For: Greg Flores,
-dated 7-17-26): **gt1** emailed 2026-07-19, **gt2** emailed 2026-07-20.
+dated 7-17-26): **gt1** emailed 2026-07-19, **gt2** emailed 2026-07-20,
+**gt3** emailed 2026-07-22.
 Standard sheets: Caltrans 2025 D72D (plans/sections, PDF page 231) and D73D
 (PDF page 238). Dane: "these units only have variables on wall thickness and
-curbs. But usually stays pretty similar to this layout."
+curbs. But usually stays pretty similar to this layout." GT3 (2026-07-22):
+"Can only go up to 6ft 6in tall for H. Wall thickness standard is 6in."
 
-Both barlists reproduce exactly at nominal (H=6'-6"; GT1 T=6", GT2 T=8") —
-locked by `TestGTInletDaneBarlists`.
+All three barlists reproduce exactly at nominal (H=6'-6"; GT1/GT3 T=6",
+GT2 T=8") — locked by `TestGTInletDaneBarlists`.
 
 ## Model on record
 
@@ -23,6 +25,20 @@ locked by `TestGTInletDaneBarlists`.
 - Horizontal courses = floor(H/6") + 2 per wall pair (30 each direction).
 - Bottom mat: spans-width qty = ceil(L_int/sp) + 2 (18 / 22);
   spans-length qty = floor(w_len/sp) + 1 (7 / 12).
+
+### GT3 (2026-07-22 list, H=6'-6", T=6")
+
+Same fixed interior and length model as GT1 (2'-6" / 6'-11" bars). Deltas:
+
+- Verticals 6'-9" (ext = H + 3", between GT1's +2 and GT2's +5), qty 39 =
+  round(perim/6) **+ 1** where GT1/GT2 are + 2 (`vert_qty_add`).
+- Curb verts are NOT short splice bars: they are full-height **extended wall
+  verticals** (the section's "EXTEND WALL Reinf" callout) — 14 #5 L-bars,
+  leg = H + 9" = 7'-3", 1'-0" foot, qty = floor(l_len/6") + 1 (a clean
+  spacing formula, unlike GT1/GT2's pinned curb counts). Dane mk 501.
+- Curb longitudinal: 3 **#5** (GT1: 4 #4, GT2: 3 #4).
+- Bottom mat counts 22 / 12 @5oc do NOT follow the GT1 count basis (which
+  gives 18 / 7). Pinned via `mat_qty_add=(4, 5)` — see open item 7.
 
 ## Open items for Dane
 
@@ -43,8 +59,18 @@ locked by `TestGTInletDaneBarlists`.
    interior + 2T − 6, not interior + T. The two coincide at T=6 (the only
    G1/G3/G5 data point), so the standard G-inlet model may under-length bars
    at T>6. Do NOT change g_type_inlet_rules without Dane confirming.
-5. **GT3 / GT4**: barlists still pending (Dane 2026-07-20: "in the morning";
-   Illustrator issues delayed them). Add templates when they arrive.
-6. **H scaling**: curb bars assumed H-independent (curb rides at the top).
-   Horizontal/vertical scaling with H uses the same shapes as G1/G3/G5;
-   single H data point (6'-6").
+5. **GT4**: barlist still pending. GT3 arrived 2026-07-22 and is modeled
+   (see above). Add GT4 when it arrives.
+6. **H scaling**: GT1/GT2 curb bars assumed H-independent (curb rides at the
+   top); GT3 curb verts DO scale with H (full-height extended verticals,
+   H + 9"). Horizontal/vertical scaling with H uses the same shapes as
+   G1/G3/G5; single H data point (6'-6").
+7. **GT3 bottom mat counts** (ASSUMPTION): Dane's 22 x 2'-6" + 12 x 6'-11"
+   @5oc exceed the GT1 count basis (18 / 7) even though the bar lengths and
+   interior match GT1 exactly. Possibly the mat extends under the
+   depression-apron slab toes (Section D-D shows 6" beyond each wall face:
+   0-6 | T | 2'-0" | T | 0-6). Pinned as +4 / +5 deltas on the GT1 basis;
+   ask Dane for the count rule before trusting non-nominal T.
+8. **GT3 vertical qty 39** (ASSUMPTION): one less than the GT1/GT2 formula
+   (+2 → 40). Possibly one vertical displaced by the curb-side extended
+   bars. Pinned as `vert_qty_add=1`.

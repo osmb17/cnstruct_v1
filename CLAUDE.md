@@ -5,12 +5,12 @@
 
 ## What This Is
 
-**CNSTRUCT** generates Caltrans-standard rebar barlists for cast-in-place concrete structures (headwalls, box culverts, inlets, junction structures, wingwalls, retaining walls, slabs, and more; 25 templates registered).
+**CNSTRUCT** generates Caltrans-standard rebar barlists for cast-in-place concrete structures (headwalls, box culverts, inlets, junction structures, wingwalls, retaining walls, slabs, and more; 26 templates registered).
 
 - **Live app**: React frontend (`desktop/src`) at app.cnstruct.io (Vercel) + FastAPI backend (`api/main.py`) at Fly.io, auto-deployed from `main` via `.github/workflows/fly-deploy.yml`. Clerk auth, Neon DB, Stripe billing.
 - **Marketing site**: `website/` (Next.js, cnstruct.io, Vercel). Has its own AGENTS.md; read it before touching website code.
 - **Rebar expert / reviewer**: Dane Rios (feedback arrives by email). His feedback takes priority over any formula assumptions. Open review items live in `docs/`, not as runtime warnings (deliberate: keep app output clean).
-- **Test suite**: `python3 -m pytest vistadetail/tests -x -q` (529 passed, ~4s). Must stay green before any commit.
+- **Test suite**: `python3 -m pytest vistadetail/tests -x -q` (530 passed, ~4s). Must stay green before any commit.
 
 > Retired 2026-07-04, do not resurrect: the Streamlit app (`app.py`), the Tauri desktop wrapper (`desktop/src-tauri`), and the Excel/xlwings toolchain (`vistadetail/cli.py`, `excel_bridge.py`, `workbook/`). `desktop/` is now purely the React web frontend (the `IS_TAURI` flag was removed 2026-07-19).
 
@@ -55,7 +55,7 @@ vistadetail/engine/         The calculation engine (pure Python, no UI imports)
   reasoning_logger.py       ReasoningLogger(sheet=None) for smoke tests
   templates/                One .py per structure; __init__.py = TEMPLATE_REGISTRY
   rules/                    One .py per structure; __init__.py = RULE_REGISTRY
-vistadetail/tests/          529 tests (engine, review store, export payloads,
+vistadetail/tests/          530 tests (engine, review store, export payloads,
                             drafts); run the whole dir before every commit
 website/                    Next.js marketing site (cnstruct.io), see website/AGENTS.md
 static/shapes/              Bar shape PNG thumbnails; static/diagrams/ reference PNGs
@@ -159,6 +159,7 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 | G2 Expanded Inlet | D72B / D72C | T14 notched hoop formula confirmed by Dane |
 | G1 / G3 / G5 Inlets | D72B / D72C | Rebuilt to Dane's 7-16 barlists: fixed 3'-0"×2'-0" interior, only T and H (≤6'-6") vary. Exact match at nominal; open scaling items in docs/g_inlet_dane_review.md |
 | G-type Inlets (G4, G6) | D72B / D72C | Legacy variable-L model, pending Dane barlists |
+| GT1 / GT2 / GT3 Inlets | D72D / D73D | Match Dane's Job-1679817 barlists exactly at nominal (H=6'-6"); fixed tandem-grate interior, only T and H vary. GT4 pending; open items in docs/gt_inlet_dane_review.md |
 | Slabs (flat, on-grade), collar, encasement, cages | — | Field-practice ASSUMPTION constants, pending Dane. Dual Slab + Fuel Foundation retired from the picker 2026-07-18 (files kept, deregistered) |
 
 ---
@@ -217,7 +218,7 @@ Convention: open accuracy questions are tracked in these files, NOT surfaced as 
 - Never push without explicit user approval ("push")
 - Work directly on `main` (no feature branches)
 - Pushing `main` auto-deploys the Fly backend (`.github/workflows/fly-deploy.yml`); Vercel auto-deploys `desktop/` and `website/`
-- Test suite must pass (all of vistadetail/tests, 529 tests) before any commit
+- Test suite must pass (all of vistadetail/tests, 530 tests) before any commit
 
 ---
 

@@ -200,6 +200,9 @@ from vistadetail.engine.rules.gt_inlet_rules import (
     # GT2
     rule_gt2_validate, rule_gt2_geometry, rule_gt2_bottom_mat,
     rule_gt2_wall_bars, rule_gt2_curb,
+    # GT3
+    rule_gt3_validate, rule_gt3_geometry, rule_gt3_bottom_mat,
+    rule_gt3_wall_bars, rule_gt3_curb,
 )
 
 from vistadetail.engine.rules.catch_basin_rules import (
@@ -416,4 +419,10 @@ RULE_REGISTRY: dict = {
     "rule_gt2_bottom_mat":           rule_gt2_bottom_mat,
     "rule_gt2_wall_bars":            rule_gt2_wall_bars,
     "rule_gt2_curb":                 rule_gt2_curb,
+    # GT3 Inlet (D72D/D73D)
+    "rule_gt3_validate":             rule_gt3_validate,
+    "rule_gt3_geometry":             rule_gt3_geometry,
+    "rule_gt3_bottom_mat":           rule_gt3_bottom_mat,
+    "rule_gt3_wall_bars":            rule_gt3_wall_bars,
+    "rule_gt3_curb":                 rule_gt3_curb,
 }

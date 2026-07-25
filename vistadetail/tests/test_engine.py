@@ -354,8 +354,8 @@ class TestGInletDaneBarlists:
 
 class TestGTInletDaneBarlists:
     """
-    Locks the GT1/GT2 barlists to Dane Rios's 2026-07-19/20 hand barlists
-    (Job 1679817; H=6'-6", GT1 T=6", GT2 T=8").
+    Locks the GT1/GT2/GT3 barlists to Dane Rios's 2026-07-19/20/22 hand
+    barlists (Job 1679817; H=6'-6", GT1/GT3 T=6", GT2 T=8").
     See docs/gt_inlet_dane_review.md.
     """
 
@@ -418,10 +418,34 @@ class TestGTInletDaneBarlists:
         cl = f(size="#4", note_contains="Longitudinal in curb")
         assert (cl.qty, cl.length_in, cl.shape) == (3, 87.0, "Str")
 
+    def test_gt3_barlist(self):
+        rows = self._rows("GT3 Inlet", 6.0)
+        f = lambda **kw: self._find(rows, **kw)
+        # Bottom mat #5 @5oc: 22 x 2'-6" spanning width, 12 x 6'-11" spanning length
+        bm1 = f(size="#5", note_contains="spans width")
+        bm2 = f(size="#5", note_contains="spans length")
+        assert (bm1.qty, bm1.length_in) == (22, 30.0)
+        assert (bm2.qty, bm2.length_in) == (12, 83.0)
+        # Verticals: 39 #5, 6'-9" leg + 1'-0" foot (Dane mk 500)
+        vb = f(size="#5", note_contains="Verticals all around")
+        assert (vb.qty, vb.leg_a_in, vb.leg_b_in) == (39, 81.0, 12.0)
+        # Horizontals: 30 each direction, 1'-0" corner legs (mk 501/502)
+        hw = f(size="#5", note_contains="width walls")
+        hl = f(size="#5", note_contains="length walls")
+        assert (hw.qty, hw.leg_b_in) == (30, 30.0)
+        assert (hl.qty, hl.leg_b_in) == (30, 83.0)
+        # Curb: 14 #5 extended wall verticals, 7'-3" leg + 1'-0" foot (mk 501)
+        cv = f(size="#5", note_contains="Curb vert")
+        assert (cv.qty, cv.leg_a_in, cv.leg_b_in, cv.shape) == (14, 87.0, 12.0, "L")
+        # 3 #5 x 6'-11" longitudinal in curb
+        cl = f(size="#5", note_contains="Longitudinal in curb")
+        assert (cl.qty, cl.length_in, cl.shape) == (3, 83.0, "Str")
+
     def test_gt_inlets_no_bend_warnings(self):
-        """Every GT1/GT2 bar must satisfy the bend-dim gate."""
+        """Every GT1/GT2/GT3 bar must satisfy the bend-dim gate."""
         from vistadetail.engine.bend_types import validate_bar_row_dims
-        for name, t in (("GT1 Inlet", 6.0), ("GT2 Inlet", 8.0)):
+        for name, t in (("GT1 Inlet", 6.0), ("GT2 Inlet", 8.0),
+                        ("GT3 Inlet", 6.0)):
             for r in self._rows(name, t):
                 if not r.bend_type:
                     continue

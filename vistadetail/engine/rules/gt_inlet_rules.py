@@ -1,31 +1,38 @@
 """
-Rule functions for Caltrans CIP Drainage Inlets Type GT1 / GT2 (D72D, D73D).
+Rule functions for Caltrans CIP Drainage Inlets Type GT1 / GT2 / GT3
+(D72D, D73D).
 
 Built from Dane Rios's hand barlists (gt1 emailed 2026-07-19, gt2 2026-07-20,
-Job 1679817).  Per Dane: "these units only have variables on wall thickness
-and curbs. But usually stays pretty similar to this layout."
+gt3 2026-07-22, Job 1679817).  Per Dane: "these units only have variables on
+wall thickness and curbs. But usually stays pretty similar to this layout."
+GT3 (Dane 2026-07-22): "Can only go up to 6ft 6in tall for H. Wall thickness
+standard is 6in."
 
 Fixed geometry (D72D plan):
   Interior length L = 2'-11 3/8" + 3'-5 3/8" = 76.75"  (tandem Type 18 grate
   bays joined with stove bolts -- no middle wall)
-  Interior width  W = 2'-0" (GT1) / 3'-0" (GT2)
+  Interior width  W = 2'-0" (GT1/GT3) / 3'-0" (GT2)
 Variables:
   H  -- inlet height, grate to flowline (<= 6'-6" max per D72D section)
-  T  -- wall thickness (GT1 6" nominal, GT2 8" nominal)
+  T  -- wall thickness (GT1/GT3 6" nominal, GT2 8" nominal)
 
-Bar lengths follow interior + 2T - 6" (3" clear each end); both of Dane's
-lists confirm this (GT1 T=6: 2'-6"/6'-11", GT2 T=8: 3'-10"/7'-3").
+Bar lengths follow interior + 2T - 6" (3" clear each end); all three of
+Dane's lists confirm this (GT1/GT3 T=6: 2'-6"/6'-11", GT2 T=8: 3'-10"/7'-3").
 
 Bar set (reproduces Dane's barlists exactly at H=6'-6" and nominal T):
-  Bottom mat   GT1 #5@5oc / GT2 #6@4oc, straight, each way
+  Bottom mat   GT1/GT3 #5@5oc / GT2 #6@4oc, straight, each way
   Verticals    #5 @6oc L-bars all around, 1'-0" foot (Dane mk 500/600)
   Horizontals  #5 @6oc U-bars, 1'-0" corner legs, both directions (mk 501/502)
-  Curb verts   splice to verticals; per-type shape and PINNED qty (mk 503/400)
-  Curb long.   #4 straight in curb, pinned qty
+  Curb verts   GT1/GT2 short bars spliced to verticals, PINNED qty
+               (mk 503/400); GT3 full-height extended wall verticals,
+               H + 9" leg @6oc along the curb wall (mk 501)
+  Curb long.   straight in curb, pinned qty (#4; GT3 #5)
 
 Count scaling (single data point per type): horizontal courses and vertical
-counts scale with H and T; curb quantities are pinned to Dane's values.
-Open items tracked in docs/gt_inlet_dane_review.md.  GT3/GT4 pending Dane.
+counts scale with H and T; curb quantities are pinned to Dane's values
+(except GT3 curb verts, which follow floor(l_len/6)+1).  GT3's bottom-mat
+counts (22/12) sit above the GT1 count basis -- pinned via mat_qty_add.
+Open items tracked in docs/gt_inlet_dane_review.md.  GT4 pending Dane.
 """
 
 from __future__ import annotations
@@ -48,7 +55,11 @@ _H_MAX_IN: float = 78.0      # 6'-6" max height (D72D section)
 #   mat_size  -- bottom mat bar size
 #   mat_sp    -- bottom mat spacing
 #   vert_ext  -- vertical leg extension past H (into bottom slab; pinned to
-#                Dane's lengths -- 6'-8" / 6'-11" at H=6'-6")
+#                Dane's lengths -- 6'-8" / 6'-11" / 6'-9" at H=6'-6")
+#   vert_qty_add -- additive on round(perim/6) (GT1/GT2 +2; GT3 +1, Dane 39)
+#   mat_qty_add  -- (short, long) additive on the GT1/GT2 count basis
+#                   (GT3 pinned +4/+5 to hit Dane's 22/12 -- ASSUMPTION,
+#                   likely the depression-apron slab; see review doc)
 #   curb pinned rows -- see _gt_curb()
 _GT_CFG: dict[str, dict] = {
     "GT1": dict(w_int=24.0, t_nom=6.0, mat_size="#5", mat_sp=5.0, vert_ext=2.0,
@@ -59,6 +70,11 @@ _GT_CFG: dict[str, dict] = {
                 vert_mk="600", curb_mk="400",
                 curb_qty=16, curb_size="#4", curb_long_qty=3,
                 curb_legs=(36.0, 19.0)),          # L: 3'-0" | 1'-7" (Type E slope)
+    "GT3": dict(w_int=24.0, t_nom=6.0, mat_size="#5", mat_sp=5.0, vert_ext=3.0,
+                vert_mk="500", curb_mk="501",
+                vert_qty_add=1, mat_qty_add=(4, 5),
+                curb_size="#5", curb_long_qty=3, curb_long_size="#5",
+                curb_ext=9.0),  # curb vert = extended wall vertical, H + 9"
 }
 
 
@@ -118,8 +134,10 @@ def _gt_bottom_mat(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     size, sp = cfg["mat_size"], cfg["mat_sp"]
     # Short bars span W, spaced along the fixed interior length (+1 bar into
     # each end wall); long bars span L, spaced across the W-dir bar length.
-    qty_short = math.ceil(_GT_L_INT / sp) + 2
-    qty_long  = math.floor(p.w_len / sp) + 1
+    # mat_qty_add: pinned additive to hit Dane's counts (GT3; see review doc).
+    add_s, add_l = cfg.get("mat_qty_add", (0, 0))
+    qty_short = math.ceil(_GT_L_INT / sp) + 2 + add_s
+    qty_long  = math.floor(p.w_len / sp) + 1 + add_l
 
     log.result("BM1", f"{size} x {qty_short} @ {fmt_inches(p.w_len)}",
                f"Bottom mat @{sp:.0f}oc, spans width", source=f"{label}BottomMat")
@@ -143,9 +161,9 @@ def _gt_wall_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     rule = f"rule_{label.lower()}_wall_bars"
 
     # Verticals: L-bar, leg = H + ext (into bottom slab), 1'-0" foot,
-    # @6oc around the bar-length perimeter ring (matches Dane: 40 / 46).
+    # @6oc around the bar-length perimeter ring (matches Dane: 40 / 46 / 39).
     perim  = 2.0 * (p.w_len + p.l_len)
-    qty_v  = int(round(perim / 6.0)) + 2
+    qty_v  = int(round(perim / 6.0)) + cfg.get("vert_qty_add", 2)
     leg_v  = p.h_in + cfg["vert_ext"]
     stock_v = leg_v + _VERT_FOOT - bend_reduce("shape_1", "#5")
     vb = BarRow(mark="VB", size="#5", qty=qty_v, length_in=stock_v, shape="L",
@@ -178,13 +196,40 @@ def _gt_wall_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
 
 
 def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
-    """Curb verts (splice to wall verticals) + longitudinal curb bars.
+    """Curb verts + longitudinal curb bars.
 
-    Quantities PINNED to Dane's barlists (curb config varies by adjacent curb
-    type -- GT1 shows Type D, GT2 Type E).  See docs/gt_inlet_dane_review.md.
+    GT1/GT2: short bars spliced to the wall verticals, quantities PINNED to
+    Dane's barlists (curb config varies by adjacent curb type -- GT1 shows
+    Type D, GT2 Type E).  GT3: full-height extended wall verticals (the
+    "EXTEND WALL Reinf" callout), leg = H + curb_ext, @6oc along the curb
+    wall.  See docs/gt_inlet_dane_review.md.
     """
     cfg  = _GT_CFG[label]
     rule = f"rule_{label.lower()}_curb"
+
+    if "curb_ext" in cfg:   # GT3: extended wall vertical, L: H+9" | 1'-0"
+        leg = p.h_in + cfg["curb_ext"]
+        qty = math.floor(p.l_len / 6.0) + 1
+        stock = leg + _VERT_FOOT - bend_reduce("shape_1", cfg["curb_size"])
+        cv = BarRow(mark="CV", size=cfg["curb_size"], qty=qty,
+                    length_in=stock, shape="L", bend_type="1",
+                    leg_a_in=leg, leg_b_in=_VERT_FOOT,
+                    notes=f"Curb vert @6oc, extended wall vertical, "
+                          f"H+{cfg['curb_ext']:.0f}\" (Dane mk {cfg['curb_mk']})",
+                    source_rule=rule)
+        cl = BarRow(mark="CL", size=cfg.get("curb_long_size", "#4"),
+                    qty=cfg["curb_long_qty"], length_in=p.l_len, shape="Str",
+                    notes="Longitudinal in curb", source_rule=rule)
+        log.step(f"{label} curb verts = extended wall verticals: "
+                 f"leg=H+{cfg['curb_ext']:.0f}\"={fmt_inches(leg)}, "
+                 f"qty=floor({fmt_inches(p.l_len)}/6)+1={qty}",
+                 source=f"{label}Curb")
+        log.result("CV", f"{cv.size} x {cv.qty} @ {fmt_inches(cv.length_in)}",
+                   "Curb verts, extended wall verticals", source=f"{label}Curb")
+        log.result("CL", f"{cl.size} x {cl.qty} @ {fmt_inches(cl.length_in)}",
+                   "Longitudinal in curb", source=f"{label}Curb")
+        return [cv, cl]
+
     legs = cfg["curb_legs"]
 
     if len(legs) == 3:      # GT1: U-shape 3'-0" | 0'-6" | 0'-6"
@@ -273,3 +318,34 @@ def rule_gt2_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 def rule_gt2_curb(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """GT2 curb: 16 #4 L curb verts + 3 #4 longitudinal."""
     return _gt_curb(p, log, "GT2")
+
+
+# ===========================================================================
+# GT3  --  2'-0" interior width, T=6" nominal, gutter flowline depression,
+#          curb verts are extended wall verticals (H + 9")
+# ===========================================================================
+
+def rule_gt3_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """Validate GT3 inputs."""
+    return _gt_validate(p, log, "GT3")
+
+
+def rule_gt3_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GT3 geometry (fixed 2'-0" x 6'-4 3/4" interior)."""
+    _gt_geometry(p, log, "GT3")
+    return []
+
+
+def rule_gt3_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GT3 bottom mat #5 @ 5" each way (Dane counts 22 / 12)."""
+    return _gt_bottom_mat(p, log, "GT3")
+
+
+def rule_gt3_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GT3 wall bars: #5 verticals (H+3") + #5 horizontal U-bars @6oc."""
+    return _gt_wall_bars(p, log, "GT3")
+
+
+def rule_gt3_curb(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GT3 curb: extended wall verticals (H+9") + 3 #5 longitudinal."""
+    return _gt_curb(p, log, "GT3")
