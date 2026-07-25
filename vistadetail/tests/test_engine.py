@@ -1462,6 +1462,19 @@ class TestHeadwallPipeGold:
         assert vw[0].length_in == pytest.approx(108.0), \
             f"VW len: expected 108\" (9'-0\"), got {vw[0].length_in}\""
 
+    def test_d1_pipe_vista_10ft(self, log):
+        """Vista gold: D=48\", H=90\" → D1 15 #6 @8oc (NON-STD row carries d_p=8).
+
+        Regression pin: the May-2026 d_p generalization briefly left d_p=6 on
+        the Vista-observed H=90 row (copied from the H=77-83 standard rows),
+        generating 20 #6 vs the gold's 15 — on the calibration job itself.
+        """
+        p  = _hw_params(wall_width_ft=10.0, wall_height_ft=90/12,
+                        pipe_qty=1, pipe_dia_in='48"')
+        d1 = rule_hw_d_bars(p, log)
+        assert d1[0].qty == 15, f"D1 qty: expected 15 (@8oc), got {d1[0].qty}"
+        assert d1[0].size == "#6"
+
     @pytest.mark.parametrize("H_in,D_in,expected_len", [
         (71,  36,  90),   # ceil((71+18)/6)*6 = ceil(89/6)*6 = 15*6 = 90  (schoolhouse gold)
         (90,  48, 108),   # ceil((90+18)/6)*6 = ceil(108/6)*6 = 18*6 = 108 (vista gold)

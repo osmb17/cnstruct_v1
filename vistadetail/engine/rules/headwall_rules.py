@@ -84,7 +84,10 @@ _D89A_ROWS: list[dict] = [
     # Non-standard (Vista-observed, not in Caltrans table):
     # D=48in / H=7'6" used on Vista Oak Valley job.  B=68, F=12 gives
     # transv_len=80in=6'8" which matches the confirmed gold barlist. ✓
-    {"H":  90, "T": 12, "W": 84, "C": 16, "B": 68, "F": 12, "c_s": "#5", "c_p":  9, "d_s": "#6", "d_p":  6},  # 7'-6" NON-STD
+    # d_p=8 per the same gold (15 #6 over L=120" ⇒ @8oc); the May-2026 d_p
+    # generalization briefly carried 6 here from the H=77-83 standard rows,
+    # which over-generated D1 by 5 bars on the calibration job itself.
+    {"H":  90, "T": 12, "W": 84, "C": 16, "B": 68, "F": 12, "c_s": "#5", "c_p":  9, "d_s": "#6", "d_p":  8},  # 7'-6" NON-STD
 ]
 
 # D89B — Cases II & III (lighter loading, narrower footing), H = 2'-8" to 6'-5"
