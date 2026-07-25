@@ -2119,8 +2119,10 @@ class TestG2ExpInletGeometry:
     gut_dim = x_inside - T + cover = 50 - 9 + 3 = ... = 30\"  (2'-6\", confirmed)
     notch_dim (E) = 96/2 - 18 - 5 = 25\"  (2'-1\")
     notch_c_dim (C) = E - 2\" = 23\"  (1'-11\")
-    ab_bar_len = x_inside + 1.5 + 2*8 = 50 + 1.5 + 16 = 67.5\"
-    ab_bar_len_notch = y_exp_inside + 1.5 + 2*8 = 78 + 1.5 + 16 = 95.5\"
+    ab_bar_len = y_ext - 4.5 + 2*8 = 68 - 4.5 + 16 = 79.5\"
+    ab_bar_len_notch = x_ext - 4.5 + 2*8 = 68 - 4.5 + 16 = 79.5\"
+    (exterior−4.5 spans per the 31-sheet G2 sweep; the retired Excel's
+    interior+1.5 was a transcription error kept until 2026-07-25)
     """
 
     @pytest.fixture
@@ -2152,12 +2154,12 @@ class TestG2ExpInletGeometry:
         assert p.notch_c_dim == pytest.approx(23.0)  # C = E-2" = 1'-11"
 
     def test_ab_bar_len_reg(self, p):
-        # B = x_inside + 1.5\" (past inside face) + 2*8\" tails = 67.5\"
-        assert p.ab_bar_len == pytest.approx(67.5)
+        # B = y_ext - 4.5\" (2 1/4\" end cover each side) + 2*8\" tails = 79.5\"
+        assert p.ab_bar_len == pytest.approx(79.5)
 
     def test_ab_bar_len_notch(self, p):
-        # B = y_exp_inside + 1.5\" + 2*8\" tails = 95.5\"
-        assert p.ab_bar_len_notch == pytest.approx(95.5)
+        # B = x_ext - 4.5\" + 2*8\" tails = 79.5\" (square test case)
+        assert p.ab_bar_len_notch == pytest.approx(79.5)
 
 
 # ---------------------------------------------------------------------------
@@ -2221,9 +2223,9 @@ class TestG2ExpInletVerticals:
 
 class TestG2ExpInletABBars:
     """
-    AB bars for X=Y=5'-8\" T=9:
-      A1/B1 (reg):   leg_b = x_inside+1.5\" = 51.5\", tails 8\" each, total 67.5\"
-      A2/B2 (notch): leg_b = y_exp_inside+1.5\" = 79.5\", tails 8\" each, total 95.5\"
+    AB bars for X=Y=5'-8\" T=9 (exterior−4.5 spans, G2-sweep confirmed):
+      A1/B1 (reg):   leg_b = y_ext−4.5\" = 63.5\", tails 8\" each, total 79.5\"
+      A2/B2 (notch): leg_b = x_ext−4.5\" = 63.5\", tails 8\" each, total 79.5\"
     """
 
     @pytest.fixture
@@ -2233,16 +2235,16 @@ class TestG2ExpInletABBars:
                              grate_type="Type 24", num_structures=1)
 
     def test_a1_b_leg(self, p, log):
-        """A1 B leg = x_inside + 1.5\" = 50 + 1.5 = 51.5\"."""
+        """A1 B leg = y_ext − 4.5\" = 68 − 4.5 = 63.5\"."""
         bars = rule_g2exp_ab_bars(p, log)
         a1 = next(b for b in bars if b.mark == "A1")
-        assert a1.leg_b_in == pytest.approx(51.5)
+        assert a1.leg_b_in == pytest.approx(63.5)
 
     def test_a1_total_length(self, p, log):
-        """A1 total = 51.5 + 2*8\" tails = 67.5\"."""
+        """A1 total = 63.5 + 2*8\" tails = 79.5\"."""
         bars = rule_g2exp_ab_bars(p, log)
         a1 = next(b for b in bars if b.mark == "A1")
-        assert a1.length_in == pytest.approx(67.5)
+        assert a1.length_in == pytest.approx(79.5)
 
     def test_b1_same_length_as_a1(self, p, log):
         """B1 shares the same B leg and total length as A1."""
@@ -2253,16 +2255,16 @@ class TestG2ExpInletABBars:
         assert b1.length_in == pytest.approx(a1.length_in)
 
     def test_a2_b_leg_notch(self, p, log):
-        """A2 B leg = y_exp_inside + 1.5\" = 78 + 1.5 = 79.5\"."""
+        """A2 B leg = x_ext − 4.5\" = 68 − 4.5 = 63.5\"."""
         bars = rule_g2exp_ab_bars(p, log)
         a2 = next(b for b in bars if b.mark == "A2")
-        assert a2.leg_b_in == pytest.approx(79.5)
+        assert a2.leg_b_in == pytest.approx(63.5)
 
     def test_a2_total_length(self, p, log):
-        """A2 total = 79.5 + 2*8\" tails = 95.5\"."""
+        """A2 total = 63.5 + 2*8\" tails = 79.5\"."""
         bars = rule_g2exp_ab_bars(p, log)
         a2 = next(b for b in bars if b.mark == "A2")
-        assert a2.length_in == pytest.approx(95.5)
+        assert a2.length_in == pytest.approx(79.5)
 
     def test_tails_are_8in(self, p, log):
         """All A/B bars: each tail (leg_a = leg_c) = 8\"."""

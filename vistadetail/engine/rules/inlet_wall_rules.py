@@ -752,9 +752,14 @@ def rule_g2exp_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     notch_dim   = y_exp_ext / 2.0 - _NOTCH_GRATE_HALF_WIDTH - _NOTCH_CLEARANCE_IN
     notch_c_dim = notch_dim - 2.0   # C = E − 2" (top of T14 notched hoop)
 
-    # B leg = interior clear span + 1.5" (extends just past inside face for anchorage)
-    ab_bar_len_reg   = x_inside + 1.5 + 2 * _AB_TAIL_IN   # B = x_inside+1.5, tails each side
-    ab_bar_len_notch = y_exp_inside + 1.5 + 2 * _AB_TAIL_IN
+    # B leg = exterior span − 4.5" (2¼" end cover each side), same convention as
+    # the standard G2 (y_ext−4.5) and Dane's 7-9-26 Top redraft (x_ext−4.5).
+    # Reg bars are counted across the gut (X) so they SPAN main-box Y; notch
+    # bars are counted across E (Y) so they SPAN X.  The retired Excel carried
+    # interior+1.5 spans on the box template (reg in X, notch in Y_exp) — the
+    # 31-sheet VistaProgram G2 sweep (T=11/12) shows exterior−4.5 on both.
+    ab_bar_len_reg   = y_ext - 4.5 + 2 * _AB_TAIL_IN
+    ab_bar_len_notch = x_ext - 4.5 + 2 * _AB_TAIL_IN
 
     # ── Store on p ────────────────────────────────────────────────────────
     setattr(p, "x_ext_in", x_ext)
@@ -835,7 +840,9 @@ def rule_g2exp_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
 def rule_g2exp_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """Expanded G2 A&B bars — U-bars with 8\" tails, regular + notched variants.
 
-    Regular bars span X (over grate), notched bars span expanded Y.
+    Regular bars are counted across the gut (X) and span main-box Y
+    (y_ext − 4.5"); notched bars are counted across E (Y) and span X
+    (x_ext − 4.5").  Exterior−4.5 confirmed by the 31-sheet G2 sweep.
 
     EXPANDED TOP (Dane 7-9-26 redraft): one A row + one B row, no reg/notched
     split — span = X_ext − 4½\" (2¼\" end cover each side), 8\" U-tails;
@@ -1185,9 +1192,10 @@ def rule_g2exptop_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     # E = Y_exp_ext/2 − grate_half_width(18") − clearance(5") per Dane Rios
     notch_dim        = y_exp_ext / 2.0 - _NOTCH_GRATE_HALF_WIDTH - _NOTCH_CLEARANCE_IN
     notch_c_dim      = notch_dim - 2.0   # C = E − 2"
-    # B leg = interior clear span + 1.5" (extends just past inside face for anchorage)
-    ab_bar_len_reg   = x_inside + 1.5 + 2 * _AB_TAIL_IN
-    ab_bar_len_notch = y_exp_inside + 1.5 + 2 * _AB_TAIL_IN
+    # Exterior−4.5" spans, same as rule_g2exp_geometry (the Top's own A/B rule
+    # uses x_ext−4.5 directly per the redraft; these keep shared rules consistent)
+    ab_bar_len_reg   = y_ext - 4.5 + 2 * _AB_TAIL_IN
+    ab_bar_len_notch = x_ext - 4.5 + 2 * _AB_TAIL_IN
 
     setattr(p, "x_ext_in",         x_ext)
     setattr(p, "y_ext_in",         y_ext)
