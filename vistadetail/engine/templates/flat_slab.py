@@ -76,6 +76,12 @@ class FlatSlabTemplate(BaseTemplate):
                 min=1.5, max=4.0, default=3.0,
                 hint="Clear cover each edge (bar length = span − 2 × this)",
             ),
+            InputField(
+                "mats", str,
+                label="Mats (single / double T&B)",
+                choices=["single", "double"], default="single",
+                hint="double = top AND bottom mat (doubles S1/S2 quantities)",
+            ),
         ]
 
         self.rules = [

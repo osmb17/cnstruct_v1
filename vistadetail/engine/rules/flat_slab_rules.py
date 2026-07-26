@@ -39,6 +39,10 @@ def rule_slab_long_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     wid_in  = p.slab_width_ft  * 12
     bar_len = len_in - 2 * p.cover_in
     qty     = math.floor(wid_in / p.spacing_in)
+    double  = str(getattr(p, "mats", "single")).lower() == "double"
+    if double:
+        qty *= 2
+        log.step("Double mat (T&B): S1 qty ×2", source="FlatSlabRules")
 
     log.step(
         f"Long bars (S1): length = {len_in:.1f} − 2×{p.cover_in:.1f} clr = {bar_len:.1f} in"
@@ -60,7 +64,7 @@ def rule_slab_long_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         qty=qty,
         length_in=bar_len,
         shape="Str",
-        notes=f"@{p.spacing_in:.0f}oc mat EW, L(={fmt_inches(len_in)}) − 2×{p.cover_in:.0f}\"(clr)",
+        notes=f"@{p.spacing_in:.0f}oc mat EW{' T&B' if double else ''}, L(={fmt_inches(len_in)}) − 2×{p.cover_in:.0f}\"(clr)",
         source_rule="rule_slab_long_bars",
     )]
 
@@ -81,6 +85,10 @@ def rule_slab_short_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     wid_in  = p.slab_width_ft  * 12
     bar_len = wid_in - 2 * p.cover_in
     qty     = math.floor(len_in / p.spacing_in)
+    double  = str(getattr(p, "mats", "single")).lower() == "double"
+    if double:
+        qty *= 2
+        log.step("Double mat (T&B): S2 qty ×2", source="FlatSlabRules")
 
     log.step(
         f"Short bars (S2): length = {wid_in:.1f} − 2×{p.cover_in:.1f} clr = {bar_len:.1f} in"
@@ -102,7 +110,7 @@ def rule_slab_short_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         qty=qty,
         length_in=bar_len,
         shape="Str",
-        notes=f"@{p.spacing_in:.0f}oc mat EW, W(={fmt_inches(wid_in)}) − 2×{p.cover_in:.0f}\"(clr)",
+        notes=f"@{p.spacing_in:.0f}oc mat EW{' T&B' if double else ''}, W(={fmt_inches(wid_in)}) − 2×{p.cover_in:.0f}\"(clr)",
         source_rule="rule_slab_short_bars",
     )]
 

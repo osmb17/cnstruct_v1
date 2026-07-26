@@ -81,6 +81,13 @@ class SlabOnGradeTemplate(BaseTemplate):
                 hint="End cover — 3\" for concrete cast against earth (ACI 20.6.1.3.1)",
                 group="Bars",
             ),
+            InputField(
+                "mats", str,
+                label="Mats (single / double T&B)",
+                choices=["single", "double"], default="single",
+                hint="double = top AND bottom mat (doubles G1/G2 quantities)",
+                group="Bars",
+            ),
             # ── Thickened edge (optional) ─────────────────────────────────
             InputField(
                 "has_edge_beam", str,

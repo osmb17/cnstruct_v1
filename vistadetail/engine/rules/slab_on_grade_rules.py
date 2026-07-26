@@ -67,6 +67,9 @@ def rule_sog_long_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         detail="floor(slab_width_in / spacing_in)",
         source="SlabOnGradeRules",
     )
+    if str(getattr(p, "mats", "single")).lower() == "double":
+        qty *= 2
+        log.step("Double mat (T&B): G1 qty ×2", source="SlabOnGradeRules")
     log.result("G1", f"{size} × {qty} @ {fmt_inches(bar_len)} [long EW]",
                detail="slab long-direction bars", source="SlabOnGradeRules")
 
@@ -110,6 +113,9 @@ def rule_sog_short_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         detail="floor(slab_length_in / spacing_in)",
         source="SlabOnGradeRules",
     )
+    if str(getattr(p, "mats", "single")).lower() == "double":
+        qty *= 2
+        log.step("Double mat (T&B): G2 qty ×2", source="SlabOnGradeRules")
     log.result("G2", f"{size} × {qty} @ {fmt_inches(bar_len)} [short EW]",
                detail="slab short-direction bars", source="SlabOnGradeRules")
 
