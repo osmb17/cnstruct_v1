@@ -81,6 +81,47 @@ nominal; scaling to other H / T is assumed, not confirmed:
 
 ## Not yet received
 
-- **G2, G4, G6** barlists — Dane sent only G1/G3/G5. G2/G4 are the expanded /
-  variable-length (tandem-grate) types on D72B and remain on their existing
-  model; G6 (same-slope gutter) likewise. Update when Dane provides them.
+- **G4, G6** barlists — G6 (same-slope gutter) remains on its existing model.
+  Update when Dane provides them.
+
+## G2 standard — Dane's Box "G2 details" material (2026-07-25)
+
+Source: `~/VistaSteel/BoxJobs/G2 details/` (retrieved from the Vista Steel
+Box account): training-formula PDFs plus gold barlists `ds400.ex1–ex10`
+(T=9", grate 24, X varies, H varies) and the `g2.inlet.grate18..t9.h.*`
+H-sweep (interior 3'-0"×3'-0", grate 18, two 24" OD pipes).
+
+### Applied to the engine (2026-07-25, template v5.1)
+
+1. **Vertical lengths corrected**: V1 (deck support) = `H + 15"` wall leg +
+   12" slab tail, top 10" field-bent after 1st pour; V2 (grate side) =
+   `H + 5"` + 12" tail. Sum-of-legs, no deduction. Every gold sheet agrees;
+   the old `H − 4` / `H − T − 4` model contradicted all of them.
+2. **Right-angle ("outside vert") count** is grate-driven: `2×(grate/6) + 2`
+   → 10 for Type 24 (ds400.ex1 ✓), 8 @6oc for Type 18 (grate-18 sheets ✓).
+   Replaces the old `floor(Y_ext/6)+1`.
+3. **A/B minimums**: ≥3 A bars, ≥2 B bars (Dane's A&B training sheet).
+4. **Pipe-opening bars added** (`rule_g2_pipe_bars`, new `num_pipes` /
+   `pipe_wall` inputs): per pipe, 2 #6 top/bottom bars spanning the pipe
+   wall (span = wall ext − 6", legs 1'-2") and 4 #6 diagonals
+   (2'-4" + 1'-10" 45° + 2'-4"). Matches grate-18 and expanded gold sheets.
+
+Locked by `TestG2InletGoldEx1/Ex2/Grate18` in `test_engine.py`.
+
+### Open questions for Dane (G2 standard)
+
+1. **V1/V2 quantities.** Lengths are settled; counts are not. The Excel
+   formulas give 30/20 at ds400.ex1 (gold: 29/20 — within Dane's own ±2
+   sheet-to-sheet noise) but 23/18 at the grate-18 3'×3' sheet where gold
+   shows **20/20**. Quantity formulas kept as-is pending his rule; the new
+   tests deliberately pin lengths only.
+2. **Below-2ft horizontal count.** Gold shows 22/wall-pair at H=6'-0"
+   (both ds400.ex1 and grate-18 h6.0); engine gives 24. Dane's other
+   H values fit `(ceil((H−24)/5)+2)×2`, which also gives 24 at H=6'-0" —
+   his two H=6'-0" sheets disagree with every candidate formula.
+3. **Pipe diagonal dims for non-24" pipes.** 2'-4"/1'-10"/2'-4" confirmed
+   only for 24" OD.
+4. **Hoop training PDF −4 vs −5.** The L1.hoops text says `X + T − grate −
+   4`; its own worked example and every gold barlist use −5. Assumed typo.
+5. **B-bar size.** ds400.ex1 and grate-18 show #4; two sheets in the ds400
+   series print #5. Engine stays #4 (his earlier direct confirmation).

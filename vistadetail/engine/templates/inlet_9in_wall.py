@@ -29,7 +29,7 @@ class InletWallTemplate(BaseTemplate):
     def __init__(self):
         super().__init__()
         self.name = "G2 Inlet"
-        self.version = "5.0"
+        self.version = "5.1"
         self.description = (
             "Caltrans G2 inlet — Y interior fixed at 3'-0\" per D72B. "
             "X exterior and wall thickness T are the primary inputs. "
@@ -77,6 +77,22 @@ class InletWallTemplate(BaseTemplate):
                 min=1, max=50, default=1,
                 hint="Multiplier for quantities (bottom mat, right angle, hoops)",
             ),
+            InputField(
+                "num_pipes", int,
+                label="Pipe Openings (count)",
+                min=0, max=6, default=0,
+                hint="24\" OD pipe openings through the walls — typically 2 "
+                     "(inlet + outlet). Adds top/bottom and diagonal #6 bars "
+                     "per pipe (Dane G2 sheets).",
+            ),
+            InputField(
+                "pipe_wall", str,
+                label="Pipe Wall Direction",
+                choices=["Y", "X"], default="Y",
+                hint="Which wall the pipe openings sit in; the top/bottom "
+                     "bars span that wall. Dane sheets: pipes in the Y-span "
+                     "walls.",
+            ),
         ]
 
         self.rules = [
@@ -87,6 +103,7 @@ class InletWallTemplate(BaseTemplate):
             "rule_g2_ab_bars",
             "rule_g2_right_angle",
             "rule_g2_hoops",
+            "rule_g2_pipe_bars",
         ]
 
     def evaluate_triggers(self, params: Params) -> list[str]:

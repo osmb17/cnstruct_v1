@@ -1749,17 +1749,21 @@ class TestG2InletGoldEx1:
         assert h4.length_in == pytest.approx(96.0)   # 72 + 2×12 = 96 (no deduct — Excel convention)
 
     def test_verticals(self, p, log):
-        # V1: CEIL((72*2 - 48 + 48 + 6)/5) = CEIL(150/5) = 30
-        # V1 len = 12(slab) + (H-4) - 1.5(bend) = 12 + 68 - 1.5 = 78.5"
-        # V2: CEIL((48 + 48 + 4)/5) = CEIL(100/5) = 20
-        # V2 len = 12(slab) + (H-T-4) - 1.5 = 12 + 59 - 1.5 = 69.5"
+        # Gold ds400.ex1: V1 = 7-3 (H+15=87") wall leg + 1-0 slab tail = 99"
+        #                 V2 = 6-5 (H+5=77") wall leg + 1-0 slab tail = 89"
+        # Sum-of-legs, no deduction (fab applies) — matches gold sheet dims.
+        # V1 qty: CEIL((72*2 - 48 + 48 + 6)/5) = 30 (gold shows 29 — Dane's
+        # sheets vary ±2 at same geometry; formula kept, open Dane question)
+        # V2 qty: CEIL((48 + 48 + 4)/5) = 20 (gold: 20 ✓)
         bars = rule_g2_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
         v2 = next(b for b in bars if b.mark == "V2")
         assert v1.qty == 30
-        assert v1.length_in == pytest.approx(78.5)   # 12+68-1.5 — Dane 2026
+        assert v1.length_in == pytest.approx(99.0)   # 12 + (72+15) — gold ds400.ex1
+        assert v1.leg_b_in == pytest.approx(87.0)    # 7-3 on the sheet
         assert v2.qty == 20
-        assert v2.length_in == pytest.approx(69.5)   # 12+59-1.5 — Dane 2026
+        assert v2.length_in == pytest.approx(89.0)   # 12 + (72+5) — gold ds400.ex1
+        assert v2.leg_b_in == pytest.approx(77.0)    # 6-5 on the sheet
 
     def test_ab_bars(self, p, log):
         # A1: CEIL(40/5)=8, #5, len=65.5"
@@ -1814,19 +1818,104 @@ class TestG2InletGoldEx2:
         assert h3.qty == 20
 
     def test_verticals_h5(self, p, log):
-        # V1 len = 12(slab) + (H-4) - 1.5 = 12+56-1.5 = 66.5"
-        # V2 len = 12(slab) + (H-T-4) - 1.5 = 12+47-1.5 = 57.5"
+        # Gold formula: V1 = H+15 wall leg + 12" tail; V2 = H+5 + 12" tail
         bars = rule_g2_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
         v2 = next(b for b in bars if b.mark == "V2")
-        assert v1.length_in == pytest.approx(66.5)   # 12+(60-4)-1.5 — Dane 2026
-        assert v2.length_in == pytest.approx(57.5)   # 12+(60-9-4)-1.5 — Dane 2026
+        assert v1.length_in == pytest.approx(87.0)   # 12 + (60+15)
+        assert v2.length_in == pytest.approx(77.0)   # 12 + (60+5)
 
     def test_ab_bars_unchanged(self, p, log):
         # A/B bars are geometry-only, same as ex1
         bars = rule_g2_ab_bars(p, log)
         a1 = next(b for b in bars if b.mark == "A1")
         assert a1.qty == 8
+
+
+class TestG2InletGoldGrate18:
+    """
+    Gold sheet g2.inlet.grate18..t9.h.6.0...3-0x3-0.pdf:
+    T=9", H=6', interior 3'-0"×3'-0" (X_ext = 54"), Type 18 grate,
+    two 24" OD pipe openings.
+
+    gut = 36 + 9 − 18 − 5 = 22" (sheet: L1 = 1'-10")
+    x_bar = y_bar = 48"
+
+    Reference: ~/VistaSteel/BoxJobs/G2 details/
+    """
+    from vistadetail.engine.rules.inlet_wall_rules import rule_g2_pipe_bars
+
+    @pytest.fixture
+    def p(self):
+        return _g2_params(x_dim_ft=54 / 12, wall_height_ft=6.0, wall_thick_in=9,
+                          grate_type="Type 18", num_structures=1,
+                          num_pipes=2, pipe_wall="Y")
+
+    def test_geometry(self, p):
+        assert p.x_inside_in == pytest.approx(36.0)
+        assert p.y_inside_in == pytest.approx(36.0)
+        assert p.gut_dim == pytest.approx(22.0)      # L1 = 1'-10" on the sheet
+
+    def test_right_angle_grate18(self, p, log):
+        # Gold: 8 #5 @6oc outside verts, straight 4-7 (2.5×22 = 55")
+        bars = rule_g2_right_angle(p, log)
+        ra1 = bars[0]
+        assert ra1.qty == 8                          # 2×(18/6)+2 = 8
+        assert ra1.length_in == pytest.approx(55.0)  # 22 + 33 = 4'-7"
+
+    def test_hoops_grate18(self, p, log):
+        # Gold: 10 #5 hoops, 1-10 span
+        bars = rule_g2_hoops(p, log)
+        assert bars[0].qty == 10                     # CEIL(48/5)
+        assert bars[0].leg_b_in == pytest.approx(22.0)
+
+    def test_ab_bars_grate18(self, p, log):
+        # Gold: 5 A-bars @5oc, 4 B-bars @6oc, 4-1.5 span 0-8 legs
+        bars = rule_g2_ab_bars(p, log)
+        a1 = next(b for b in bars if b.mark == "A1")
+        b1 = next(b for b in bars if b.mark == "B1")
+        assert a1.qty == 5                           # CEIL(22/5)
+        assert b1.qty == 4                           # CEIL(22/6)
+        assert a1.length_in == pytest.approx(65.5)   # 4-1.5 + two 0-8 legs
+
+    def test_verticals_grate18(self, p, log):
+        # Gold: 20 @5oc vert 7-3/1-0 and 20 @5oc grate-side 6-5/1-0
+        bars = rule_g2_verticals(p, log)
+        v1 = next(b for b in bars if b.mark == "V1")
+        v2 = next(b for b in bars if b.mark == "V2")
+        assert v1.length_in == pytest.approx(99.0)   # 12 + (72+15) = 7-3 + 1-0
+        assert v2.length_in == pytest.approx(89.0)   # 12 + (72+5)  = 6-5 + 1-0
+
+    def test_pipe_bars(self, p, log):
+        # Gold: 4 #6 top/bottom (4-0 span, 1-2 legs) + 8 #6 diagonals
+        # (2-4 + 1-10 + 2-4 = 6-6), two pipes
+        from vistadetail.engine.rules.inlet_wall_rules import rule_g2_pipe_bars
+        bars = rule_g2_pipe_bars(p, log)
+        pb1 = next(b for b in bars if b.mark == "PB1")
+        pb2 = next(b for b in bars if b.mark == "PB2")
+        assert pb1.qty == 4                          # 2 per pipe × 2 pipes
+        assert pb1.size == "#6"
+        assert pb1.length_in == pytest.approx(76.0)  # 48 + 2×14
+        assert pb2.qty == 8                          # 4 per pipe × 2 pipes
+        assert pb2.size == "#6"
+        assert pb2.length_in == pytest.approx(78.0)  # 28 + 22 + 28 = 6'-6"
+
+    def test_pipe_bars_zero_pipes(self, log):
+        # ds400.ex1 has no pipes and no pipe rows — default num_pipes=0
+        from vistadetail.engine.rules.inlet_wall_rules import rule_g2_pipe_bars
+        p = _g2_params(x_dim_ft=78 / 12, wall_height_ft=6.0, wall_thick_in=9)
+        assert rule_g2_pipe_bars(p, log) == []
+
+    def test_ab_minimums(self, log):
+        # Small gut: Type 18, X_ext = 42" → gut = 24+9−23 = 10"
+        # A = MAX(3, CEIL(10/5)) = 3, B = MAX(2, CEIL(10/6)) = 2
+        p = _g2_params(x_dim_ft=42 / 12, wall_height_ft=4.0, wall_thick_in=9,
+                       grate_type="Type 18")
+        bars = rule_g2_ab_bars(p, log)
+        a1 = next(b for b in bars if b.mark == "A1")
+        b1 = next(b for b in bars if b.mark == "B1")
+        assert a1.qty == 3
+        assert b1.qty == 2
         assert a1.length_in == pytest.approx(65.5)
 
 

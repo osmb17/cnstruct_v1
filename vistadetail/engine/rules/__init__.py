@@ -20,6 +20,7 @@ from vistadetail.engine.rules.inlet_wall_rules import (
     rule_g2_ab_bars,
     rule_g2_right_angle,
     rule_g2_hoops,
+    rule_g2_pipe_bars,
     # Vista Excel-matched G2 Expanded Inlet rules
     rule_g2exp_geometry,
     rule_g2exp_verticals,
@@ -238,6 +239,7 @@ RULE_REGISTRY: dict = {
     "rule_g2_ab_bars":               rule_g2_ab_bars,
     "rule_g2_right_angle":           rule_g2_right_angle,
     "rule_g2_hoops":                 rule_g2_hoops,
+    "rule_g2_pipe_bars":             rule_g2_pipe_bars,
     # G2 Expanded Inlet — Vista Excel-matched
     "rule_g2exp_geometry":           rule_g2exp_geometry,
     "rule_g2exp_verticals":          rule_g2exp_verticals,

@@ -521,56 +521,59 @@ def rule_g2_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 def rule_g2_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """Vertical bars — non-grate walls + grate-side wall.
+    """Vertical bars — deck-support walls + grate-side wall.
 
-    Dane Rios confirmed formula (2026):
-      V1 (non-grate): A = 12\" into bottom slab, B = H_in − 4\" (wall height − 4\" clr)
-      V2 (grate side): A = 12\" into bottom slab, B = H_in − T − 4\" (subtracts wall T)
-      Both are L-bars; the 10\" top of V1 is field-bent by iron workers after first pour
-      to support hoops — this bend is NOT pre-formed, so V1 is ordered as a straight bar
-      that gets field-bent.
+    Dane gold barlists (ds400.ex1–ex10 + g2.inlet.grate18 series, 7-2026):
+      V1 (deck support): wall leg = H + 15\", plus 12\" slab tail.
+        Delivered as drawn; the top 10\" is field-bent by iron workers after
+        the first pour to support the deck ("Bend over 10in after 1st
+        concrete pour").
+      V2 (grate side):  wall leg = H + 5\", plus 12\" slab tail. No top bend.
+    Lengths are sum-of-legs (no bend deduction — fab shop applies it),
+    matching the horizontals convention. ds400.ex1: H=6'-0\" → V1 7-3/1-0,
+    V2 6-5/1-0 — exact match.
 
-    Excel qty formulas (Type 24 grate):
+    Excel qty formulas (unchanged; V1 formula gives 30 vs 29 on ds400.ex1 —
+    Dane's own sheets vary ±2 at the same geometry, open question in
+    docs/g_inlet_dane_review.md):
       V1: CEIL((X_bar×2 − 2×grate_ded + Y_bar + 6) / 5)
       V2: CEIL((Y_bar + 2×grate_ded + 4) / 5)
     """
-    from vistadetail.engine.hooks import bend_reduce as _br
-
     spacing  = 5.0
     gd2      = 2 * p.grate_ded                    # 48 for Type 24, 36 for Type 18
     h_in     = p.wall_height_ft * 12.0
-    t        = float(getattr(p, "wall_thick_in", 9.0))
     slab_in  = 12.0                                # 1 ft tail into bottom slab
-    deduct   = _br("shape_1", "#5")               # 1.5" for single 90° bend
 
     qty_v1   = math.ceil((p.x_bar * 2 - gd2 + p.y_bar + 6) / spacing)
     qty_v2   = math.ceil((p.y_bar + gd2 + 4) / spacing)
 
-    # V1: A = 12" (slab), B = H − 4" (wall leg)
-    v1_b     = h_in - 4.0
-    v1_len   = slab_in + v1_b - deduct
+    # V1: wall leg = H + 15" (top 10" field-bent), slab tail = 12"
+    v1_b     = h_in + 15.0
+    v1_len   = slab_in + v1_b
 
-    # V2: A = 12" (slab), B = H − T − 4" (grate-side wall leg, shorter by T)
-    v2_b     = h_in - t - 4.0
-    v2_len   = slab_in + v2_b - deduct
+    # V2: grate-side wall leg = H + 5", slab tail = 12"
+    v2_b     = h_in + 5.0
+    v2_len   = slab_in + v2_b
 
     log.step(
         f"V1: CEIL(({fmt_inches(p.x_bar)}×2 − {gd2:.0f} + {fmt_inches(p.y_bar)} + 6)/{spacing}) = {qty_v1}, "
-        f"A=12\"(slab)  B=H−4={v1_b:.1f}\"  len={fmt_inches(v1_len)}"
+        f"wall leg H+15={fmt_inches(v1_b)}  slab tail 12\"  len={fmt_inches(v1_len)}"
     )
     log.step(
         f"V2: CEIL(({fmt_inches(p.y_bar)} + {gd2:.0f} + 4)/{spacing}) = {qty_v2}, "
-        f"A=12\"(slab)  B=H−T−4={v2_b:.1f}\"  len={fmt_inches(v2_len)}"
+        f"wall leg H+5={fmt_inches(v2_b)}  slab tail 12\"  len={fmt_inches(v2_len)}"
     )
 
     return [
         BarRow(mark="V1", size="#5", qty=qty_v1, length_in=v1_len,
                shape="L", leg_a_in=slab_in, leg_b_in=v1_b,
-               notes="Verticals @5oc, 12\" slab tail (top 10\" field-bent for hoops)",
+               notes="H(+15\") wall leg + 12\" slab tail @5oc "
+                     "(bend over 10\" after 1st pour)",
                source_rule="rule_g2_verticals"),
         BarRow(mark="V2", size="#5", qty=qty_v2, length_in=v2_len,
                shape="L", leg_a_in=slab_in, leg_b_in=v2_b,
-               notes="Verticals Grate Side @5oc, 12\" slab tail",
+               notes="H(+5\") wall leg + 12\" slab tail @5oc, grate side, "
+                     "no bend at top",
                source_rule="rule_g2_verticals"),
     ]
 
@@ -584,15 +587,16 @@ def rule_g2_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         log.step("A/B bars: skipped (gut_dim ≤ 0)")
         return []
 
-    qty_a = math.ceil(p.gut_dim / 5.0 - 1e-9)
-    qty_b = math.ceil(p.gut_dim / 6.0 - 1e-9)
+    # Minimums per Dane's A/B-bar training sheet: at least 3 A bars, 2 B bars
+    qty_a = max(3, math.ceil(p.gut_dim / 5.0 - 1e-9))
+    qty_b = max(2, math.ceil(p.gut_dim / 6.0 - 1e-9))
 
     # Total bar = 8" tail + span + 8" tail; span = ab_bar_len - 2 × 8"
     a_span = max(0.0, p.ab_bar_len - 2 * _AB_TAIL_IN)
 
-    log.step(f"A1: CEIL({fmt_inches(p.gut_dim)}/5) = {qty_a}, #5, "
+    log.step(f"A1: MAX(3, CEIL({fmt_inches(p.gut_dim)}/5)) = {qty_a}, #5, "
              f"total {fmt_inches(p.ab_bar_len)} (8\" U-tails, span {fmt_inches(a_span)})")
-    log.step(f"B1: CEIL({fmt_inches(p.gut_dim)}/6) = {qty_b}, #5, "
+    log.step(f"B1: MAX(2, CEIL({fmt_inches(p.gut_dim)}/6)) = {qty_b}, #4, "
              f"total {fmt_inches(p.ab_bar_len)} (8\" U-tails, span {fmt_inches(a_span)})")
 
     return [
@@ -608,10 +612,12 @@ def rule_g2_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 def rule_g2_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """Outside right-angle L-bars at deck/wall junction.
+    """Outside right-angle L-bars at deck/wall junction ("outside verts").
 
-    Deck leg = gut_dim, Vertical leg = 1.5 × gut_dim.
-    Qty spaced along Y exterior at 6" oc.
+    Deck leg = gut_dim, Vertical leg = 1.5 × gut_dim (delivered straight,
+    field-bent leaving gut_dim sticking up).
+    Qty from grate width @6\" oc: 2 × (grate/6) + 2 — Type 24 → 10,
+    Type 18 → 8. Gold: ds400.ex1 (10) and g2.inlet.grate18 series (8 @6oc).
     """
     if p.gut_dim <= 0:
         log.step("Right angle bars: skipped (gut_dim ≤ 0)")
@@ -619,10 +625,10 @@ def rule_g2_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     deck_leg = p.gut_dim
     vert_leg = round(deck_leg * 1.5, 2)
-    qty = (math.floor(p.y_ext_in / 6.0) + 1) * p.n_struct
+    qty = int(2 * (p.grate_ded / 6.0) + 2) * p.n_struct
 
     log.step(f"RA1: deck={fmt_inches(deck_leg)}, vert={fmt_inches(vert_leg)}, "
-             f"qty=(FLOOR({fmt_inches(p.y_ext_in)}/6)+1)×{p.n_struct}={qty}")
+             f"qty=(2×({p.grate_ded:.0f}/6)+2)×{p.n_struct}={qty}")
 
     return [BarRow(
         mark="RA1", size="#5", qty=qty,
@@ -631,6 +637,59 @@ def rule_g2_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
         notes="Outside Right Angle @6oc",
         source_rule="rule_g2_right_angle",
     )]
+
+
+_PIPE_BAR_LEG_IN  = 14.0   # 1'-2" legs on straight pipe-opening bars
+_PIPE_DIAG_END_IN = 28.0   # 2'-4" end legs on diagonal pipe-opening bars
+_PIPE_DIAG_MID_IN = 22.0   # 1'-10" 45° diagonal (24" OD pipe per Dane sheets)
+
+
+def rule_g2_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """Pipe-opening reinforcement — per Dane's G2 gold sheets
+    (g2.inlet.grate18 series + Ex.g2.inlet.exp series, two 24\" OD pipes).
+
+    PB1: #6 bars top and bottom of each pipe opening, spanning the pipe
+         wall (span = wall exterior dim − 6\") with 1'-2\" legs each end.
+         2 per pipe.
+    PB2: #6 diagonal bars around each opening, 2'-4\" + 1'-10\"(45°) + 2'-4\".
+         4 per pipe. Dims confirmed for 24\" OD pipes; other diameters
+         pending Dane.
+    """
+    n_pipes = int(getattr(p, "num_pipes", 0) or 0)
+    if n_pipes <= 0:
+        log.step("Pipe opening bars: none (num_pipes = 0)")
+        return []
+
+    n = p.n_struct
+    pipe_wall = str(getattr(p, "pipe_wall", "Y"))
+    span = p.y_bar if pipe_wall == "Y" else p.x_bar
+
+    qty_pb1 = 2 * n_pipes * n
+    qty_pb2 = 4 * n_pipes * n
+    pb1_len = span + 2 * _PIPE_BAR_LEG_IN
+    pb2_len = 2 * _PIPE_DIAG_END_IN + _PIPE_DIAG_MID_IN   # 78" = 6'-6"
+
+    log.step(f"PB1: 2×{n_pipes} pipes×{n} = {qty_pb1}, #6, "
+             f"span {fmt_inches(span)} ({pipe_wall} wall) + 1'-2\" legs EE "
+             f"= {fmt_inches(pb1_len)}")
+    log.step(f"PB2: 4×{n_pipes} pipes×{n} = {qty_pb2}, #6 diagonal, "
+             f"2'-4\" + 1'-10\"(45°) + 2'-4\" = {fmt_inches(pb2_len)}")
+
+    return [
+        BarRow(mark="PB1", size="#6", qty=qty_pb1, length_in=pb1_len,
+               shape="U", leg_a_in=_PIPE_BAR_LEG_IN, leg_b_in=span,
+               leg_c_in=_PIPE_BAR_LEG_IN,
+               notes=f"Pipe opening top & bottom, {pipe_wall} wall span"
+                     f"(={fmt_inches(span)}) + 1'-2\" legs EE",
+               source_rule="rule_g2_pipe_bars"),
+        BarRow(mark="PB2", size="#6", qty=qty_pb2, length_in=pb2_len,
+               shape="T9", bend_type="T9",
+               leg_a_in=_PIPE_DIAG_END_IN, leg_b_in=_PIPE_DIAG_MID_IN,
+               leg_g_in=_PIPE_DIAG_END_IN,
+               notes="Pipe opening diagonal 2'-4\" + 1'-10\"(45°) + 2'-4\", "
+                     "4 per pipe (24\" OD)",
+               source_rule="rule_g2_pipe_bars"),
+    ]
 
 
 _HP_TAIL_PLAIN = 6.5   # C: plain tail (bottom span of S6)
