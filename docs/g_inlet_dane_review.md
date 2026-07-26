@@ -125,3 +125,13 @@ Locked by `TestG2InletGoldEx1/Ex2/Grate18` in `test_engine.py`.
    4`; its own worked example and every gold barlist use −5. Assumed typo.
 5. **B-bar size.** ds400.ex1 and grate-18 show #4; two sheets in the ds400
    series print #5. Engine stays #4 (his earlier direct confirmation).
+
+## 2026-07-25: full G2-expanded sweep test (31 sheets, T=11/12)
+
+The whole `data/gold/g2_inlet` sweep was run against "G2 Expanded Inlet".
+Confirmed exactly: gut = X_int + T − 29, T14 notch E = Y_exp/2 − 18 − 5 with
+C = E − 2 (every fixed leg too), the bottom mat, and (after the 7-25 fix) the
+A/B exterior−4.5 spans. Open items moved to the master list, section
+"2026-07-25 gold sweep" in `OPEN_QUESTIONS.md`: the thick-wall #6@4.5 / #6@4
+wall schedule, the missing RA-L2 and pipe-opening families, ext−6 fencepost
+counting, dual notch strips with B @12oc, and the ±1" vertical leg constants.
