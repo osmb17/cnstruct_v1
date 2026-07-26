@@ -1,0 +1,433 @@
+[
+  {
+    "file": "ds400.ex2.g2.barlist.pdf",
+    "title": "G2 CIP ex2",
+    "header": "T= 9”; H= 5-0; X= 60” Y= 36”; 24in grate",
+    "rows": [
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["6-0"]},
+      {"qty": 14, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["4-0"]},
+      {"qty": 22, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc", "dims": ["5-5", "1-0"]},
+      {"qty": 26, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc Unbent Right angle leave 10in tail sticking up", "dims": ["6-3", "1-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Hoops @5oc", "dims": ["3-4", "0-6.5", "0-5.5", "3-4"]},
+      {"qty": 10, "size": "#5", "spacing": null, "desc": "L1 Bar to be bent leave 3-4 sticking up", "dims": ["8-4"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["6-0", "1-0", "1-0"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["6-0", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 7, "size": "#4", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 8, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]}
+    ]
+  },
+  {
+    "file": "ds400.ex3.g2.barlist.pdf",
+    "title": "G2 CIP ex3",
+    "header": "T= 9”; H= 7-0; X= 72” Y= 36”; Type 24 grate",
+    "rows": [
+      {"qty": 17, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["4-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["7-0"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc", "dims": ["7-5", "1-0"]},
+      {"qty": 33, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc Unbent Right angle leave 10in tail sticking up", "dims": ["8-3", "1-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Hoops @5oc", "dims": ["4-4", "0-6.5", "0-5.5", "4-4"]},
+      {"qty": 10, "size": "#5", "spacing": null, "desc": "L1 Bar to be bent leave 4-4 sticking up", "dims": ["10-0"]},
+      {"qty": 28, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 28, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["7-0", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["7-0", "1-0", "1-0"]},
+      {"qty": 9, "size": "#5", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 11, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]}
+    ]
+  },
+  {
+    "file": "ds400.ex4.g2.barlist.pdf",
+    "title": "G2 CIP ex4",
+    "header": "T= 9”; H= 7-0; X= 60” Y= 36”; Type 24 grate",
+    "rows": [
+      {"qty": 15, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["4-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["6-0"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc", "dims": ["7-5", "1-0"]},
+      {"qty": 30, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc Unbent Right angle leave 10in tail sticking up", "dims": ["8-3", "1-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Hoops @5oc", "dims": ["3-4", "0-6.5", "0-5.5", "3-4"]},
+      {"qty": 10, "size": "#5", "spacing": null, "desc": "L1 Bar to be bent leave 3-4 sticking up", "dims": ["8-4"]},
+      {"qty": 28, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 28, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["6-0", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["6-0", "1-0", "1-0"]},
+      {"qty": 7, "size": "#5", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 8, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]}
+    ]
+  },
+  {
+    "file": "ds400.ex5.g2.barlist.pdf",
+    "title": "G2 CIP ex5",
+    "header": "T= 9”; H= 7-0; X= 48” Y= 36”; Type 24 grate",
+    "rows": [
+      {"qty": 12, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["4-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["5-0"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc", "dims": ["7-5", "1-0"]},
+      {"qty": 24, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc Unbent Right angle leave 10in tail sticking up", "dims": ["8-3", "1-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Hoops @5oc", "dims": ["2-4", "0-6.5", "0-5.5", "2-4"]},
+      {"qty": 10, "size": "#5", "spacing": null, "desc": "L1 Bar to be bent leave 2-4 sticking up", "dims": ["5-10"]},
+      {"qty": 28, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 28, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["5-0", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["4-6", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["5-0", "1-0", "1-0"]},
+      {"qty": 5, "size": "#5", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 6, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]}
+    ],
+    "issues": "First 'Horz @4oc Top 2ft' row prints 4-6 while the matching 'Horz @5oc' row prints 4-0; transcribed as printed."
+  },
+  {
+    "file": "ds400.ex6.g2.barlist.pdf",
+    "title": "G2 CIP ex6",
+    "header": "T= 9”; H= 7-0; X= 52” Y= 36”; Type 24 grate",
+    "rows": [
+      {"qty": 13, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["4-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["5-4"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc", "dims": ["6-5", "1-0"]},
+      {"qty": 26, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc Unbent Right angle leave 10in tail sticking up", "dims": ["7-3", "1-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Hoops @5oc", "dims": ["2-8", "0-6.5", "0-5.5", "2-8"]},
+      {"qty": 10, "size": "#5", "spacing": null, "desc": "L1 Bar to be bent leave 2-8 sticking up", "dims": ["6-8"]},
+      {"qty": 24, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 24, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["5-4", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["5-4", "1-0", "1-0"]},
+      {"qty": 6, "size": "#5", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 7, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]}
+    ]
+  },
+  {
+    "file": "ds400.ex7.g2.barlist.pdf",
+    "title": "G2 CIP ex7",
+    "header": "T= 9”; H= 6-0; X= 50” Y= 36”; Type 24 grate",
+    "rows": [
+      {"qty": 13, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["4-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["5-2"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc", "dims": ["6-5", "1-0"]},
+      {"qty": 26, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc Unbent Right angle leave 10in tail sticking up", "dims": ["7-3", "1-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Hoops @5oc", "dims": ["2-6", "0-6.5", "0-5.5", "2-6"]},
+      {"qty": 10, "size": "#5", "spacing": null, "desc": "L1 Bar to be bent leave 2-6 sticking up", "dims": ["6-3"]},
+      {"qty": 24, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 24, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["5-2", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["5-2", "1-0", "1-0"]},
+      {"qty": 6, "size": "#5", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 7, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]}
+    ]
+  },
+  {
+    "file": "ds400.ex8.g2.barlist.pdf",
+    "title": "G2 CIP ex8",
+    "header": "T= 9”; H= 6-0; X= 38” Y= 36”; Type 24 grate",
+    "rows": [
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["4-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["4-2"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc", "dims": ["6-5", "1-0"]},
+      {"qty": 22, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc Unbent Right angle leave 10in tail sticking up", "dims": ["7-3", "1-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Hoops @5oc", "dims": ["1-6", "0-6.5", "0-5.5", "1-6"]},
+      {"qty": 10, "size": "#5", "spacing": null, "desc": "L1 Bar to be bent leave 1-6 sticking up", "dims": ["3-9"]},
+      {"qty": 24, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 24, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["4-2", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["4-2", "1-0", "1-0"]},
+      {"qty": 3, "size": "#5", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]}
+    ]
+  },
+  {
+    "file": "ds400.ex9.g2.barlist.pdf",
+    "title": "G2 CIP ex9",
+    "header": "T= 9”; H= 5-0; X= 38” Y= 36”; Type 24 grate",
+    "rows": [
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["4-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["4-2"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc", "dims": ["5-5", "1-0"]},
+      {"qty": 22, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc Unbent Right angle leave 10in tail sticking up", "dims": ["6-3", "1-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Hoops @5oc", "dims": ["1-6", "0-6.5", "0-5.5", "1-6"]},
+      {"qty": 10, "size": "#5", "spacing": null, "desc": "L1 Bar to be bent leave 1-6 sticking up", "dims": ["3-9"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["4-2", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["4-2", "1-0", "1-0"]},
+      {"qty": 3, "size": "#5", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]}
+    ]
+  },
+  {
+    "file": "ds400.ex10.g2.barlist.pdf",
+    "title": "G2 CIP ex10",
+    "header": "T= 9”; H= 8-0; X= 38” Y= 36”; Type 24 grate",
+    "rows": [
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["4-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Bottom Matt @5oc", "dims": ["4-2"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc", "dims": ["8-5", "1-0"]},
+      {"qty": 22, "size": "#5", "spacing": "@5oc", "desc": "Vert @ 5oc Unbent Right angle leave 10in tail sticking up", "dims": ["9-3", "1-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "Hoops @5oc", "dims": ["1-6", "0-6.5", "0-5.5", "1-6"]},
+      {"qty": 10, "size": "#5", "spacing": null, "desc": "L1 Bar to be bent leave 1-6 sticking up", "dims": ["3-9"]},
+      {"qty": 34, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 34, "size": "#5", "spacing": "@5oc", "desc": "Horz @5oc", "dims": ["4-2", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 12, "size": "#6", "spacing": "@4oc", "desc": "Horz @4oc Top 2ft", "dims": ["4-2", "1-0", "1-0"]},
+      {"qty": 3, "size": "#5", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]}
+    ]
+  },
+  {
+    "file": "g2.inlet.grate18..t9.h.4.6...3-0x3-0.pdf",
+    "title": "G2 inlet with 18in grate",
+    "header": "T= 9in; H= 4ft-6in; 3ft-0 x 3ft-0; L1= 1ft-6in; grate type 18”; two 24in OD pipe openings",
+    "rows": [
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc B matt", "dims": ["4-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "@5oc hoops L1 dirrection", "dims": ["1-10", "0-6.5", "0-5.5", "1-10"]},
+      {"qty": 8, "size": "#5", "spacing": "@6oc", "desc": "@6oc outside verts bend over (1-10) for L1 dirrection", "dims": ["4-7"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc vert, Bend over 10in after 1st concrete pour", "dims": ["5-9", "1-0"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc vert on grateside, no bend at top", "dims": ["4-11", "1-0"]},
+      {"qty": 24, "size": "#6", "spacing": "@4oc", "desc": "@4oc horizontals top two feet of structure", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 28, "size": "#5", "spacing": "@5oc", "desc": "@5oc horizontals", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 5, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#4", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#6", "spacing": null, "desc": "Pipe opening bars top and bottom of pipe", "dims": ["4-0", "1-2", "1-2"]},
+      {"qty": 8, "size": "#6", "spacing": null, "desc": "Pipe opening bars 4 each pipe", "dims": ["2-4", "1-10", "2-4"]}
+    ]
+  },
+  {
+    "file": "g2.inlet.grate18..t9.h.5.0...3-0x3-0.pdf",
+    "title": "G2 inlet with 18in grate",
+    "header": "T= 9in; H= 5ft-0in; 3ft-0 x 3ft-0; L1= 1ft-6in; grate type 18”; two 24in OD pipe openings",
+    "rows": [
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc B matt", "dims": ["4-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "@5oc hoops L1 dirrection", "dims": ["1-10", "0-6.5", "0-5.5", "1-10"]},
+      {"qty": 8, "size": "#5", "spacing": "@6oc", "desc": "@6oc outside verts bend over (1-10) for L1 dirrection", "dims": ["4-7"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc vert, Bend over 10in after 1st concrete pour", "dims": ["6-3", "1-0"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc vert on grateside, no bend at top", "dims": ["5-5", "1-0"]},
+      {"qty": 24, "size": "#6", "spacing": "@4oc", "desc": "@4oc horizontals top two feet of structure", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 36, "size": "#5", "spacing": "@5oc", "desc": "@5oc horizontals", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 5, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#4", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#6", "spacing": null, "desc": "Pipe opening bars top and bottom of pipe", "dims": ["4-0", "1-2", "1-2"]},
+      {"qty": 8, "size": "#6", "spacing": null, "desc": "Pipe opening bars 4 each pipe", "dims": ["2-4", "1-10", "2-4"]}
+    ]
+  },
+  {
+    "file": "g2.inlet.grate18..t9.h.5.6...3-0x3-0.pdf",
+    "title": "G2 inlet with 18in grate",
+    "header": "T= 9in; H= 5ft-6in; 3ft-0 x 3ft-0; L1= 1ft-6in; grate type 18”; two 24in OD pipe openings",
+    "rows": [
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc B matt", "dims": ["4-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "@5oc hoops L1 dirrection", "dims": ["1-10", "0-6.5", "0-5.5", "1-10"]},
+      {"qty": 8, "size": "#5", "spacing": "@6oc", "desc": "@6oc outside verts bend over (1-10) for L1 dirrection", "dims": ["4-7"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc vert, Bend over 10in after 1st concrete pour", "dims": ["6-9", "1-0"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc vert on grateside, no bend at top", "dims": ["5-11", "1-0"]},
+      {"qty": 24, "size": "#6", "spacing": "@4oc", "desc": "@4oc horizontals top two feet of structure", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 40, "size": "#5", "spacing": "@5oc", "desc": "@5oc horizontals", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 5, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#4", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#6", "spacing": null, "desc": "Pipe opening bars top and bottom of pipe", "dims": ["4-0", "1-2", "1-2"]},
+      {"qty": 8, "size": "#6", "spacing": null, "desc": "Pipe opening bars 4 each pipe", "dims": ["2-4", "1-10", "2-4"]}
+    ]
+  },
+  {
+    "file": "g2.inlet.grate18..t9.h.6.0...3-0x3-0.pdf",
+    "title": "G2 inlet with 18in grate",
+    "header": "T= 9in; H= 6ft-0in; 3ft-0 x 3ft-0; L1= 1ft-6in; grate type 18”; two 24in OD pipe openings",
+    "rows": [
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc B matt", "dims": ["4-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "@5oc hoops L1 dirrection", "dims": ["1-10", "0-6.5", "0-5.5", "1-10"]},
+      {"qty": 8, "size": "#5", "spacing": "@6oc", "desc": "@6oc outside verts bend over (1-10) for L1 dirrection", "dims": ["4-7"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc vert, Bend over 10in after 1st concrete pour", "dims": ["7-3", "1-0"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc vert on grateside, no bend at top", "dims": ["6-5", "1-0"]},
+      {"qty": 24, "size": "#6", "spacing": "@4oc", "desc": "@4oc horizontals top two feet of structure", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 44, "size": "#5", "spacing": "@5oc", "desc": "@5oc horizontals", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 5, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#4", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#6", "spacing": null, "desc": "Pipe opening bars top and bottom of pipe", "dims": ["4-0", "1-2", "1-2"]},
+      {"qty": 8, "size": "#6", "spacing": null, "desc": "Pipe opening bars 4 each pipe", "dims": ["2-4", "1-10", "2-4"]}
+    ]
+  },
+  {
+    "file": "g2.inlet.grate18..t9.h.6.6...3-0x3-0.pdf",
+    "title": "G2 inlet with 18in grate",
+    "header": "T= 9in; H= 6ft-6in; 3ft-0 x 3ft-0; L1= 1ft-6in; grate type 18”; two 24in OD pipe openings",
+    "rows": [
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc B matt", "dims": ["4-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "@5oc hoops L1 dirrection", "dims": ["1-10", "0-6.5", "0-5.5", "1-10"]},
+      {"qty": 8, "size": "#5", "spacing": "@6oc", "desc": "@6oc outside verts bend over (1-10) for L1 dirrection", "dims": ["4-7"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc vert, Bend over 10in after 1st concrete pour", "dims": ["7-9", "1-0"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc vert on grateside, no bend at top", "dims": ["6-11", "1-0"]},
+      {"qty": 24, "size": "#6", "spacing": "@4oc", "desc": "@4oc horizontals top two feet of structure", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 48, "size": "#5", "spacing": "@5oc", "desc": "@5oc horizontals", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 5, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#4", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#6", "spacing": null, "desc": "Pipe opening bars top and bottom of pipe", "dims": ["4-0", "1-2", "1-2"]},
+      {"qty": 8, "size": "#6", "spacing": null, "desc": "Pipe opening bars 4 each pipe", "dims": ["2-4", "1-10", "2-4"]}
+    ]
+  },
+  {
+    "file": "g2.inlet.grate18..t9.h.7.0...3-0x3-0.pdf",
+    "title": "G2 inlet with 18in grate",
+    "header": "T= 9in; H= 7ft-0in; 3ft-0 x 3ft-0; L1= 1ft-6in; grate type 18”; two 24in OD pipe openings",
+    "rows": [
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc B matt", "dims": ["4-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "@5oc hoops L1 dirrection", "dims": ["1-10", "0-6.5", "0-5.5", "1-10"]},
+      {"qty": 8, "size": "#5", "spacing": "@6oc", "desc": "@6oc outside verts bend over (1-10) for L1 dirrection", "dims": ["4-7"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc vert, Bend over 10in after 1st concrete pour", "dims": ["8-3", "1-0"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc vert on grateside, no bend at top", "dims": ["7-5", "1-0"]},
+      {"qty": 24, "size": "#6", "spacing": "@4oc", "desc": "@4oc horizontals top two feet of structure", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 52, "size": "#5", "spacing": "@5oc", "desc": "@5oc horizontals", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 5, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#4", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#6", "spacing": null, "desc": "Pipe opening bars top and bottom of pipe", "dims": ["4-0", "1-2", "1-2"]},
+      {"qty": 8, "size": "#6", "spacing": null, "desc": "Pipe opening bars 4 each pipe", "dims": ["2-4", "1-10", "2-4"]}
+    ]
+  },
+  {
+    "file": "g2.inlet.grate18..t9.h.7.6...3-0x3-0.pdf",
+    "title": "G2 inlet with 18in grate",
+    "header": "T= 9in; H= 7ft-6in; 3ft-0 x 3ft-0; L1= 1ft-6in; grate type 18”; two 24in OD pipe openings",
+    "rows": [
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc B matt", "dims": ["4-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "@5oc hoops L1 dirrection", "dims": ["1-10", "0-6.5", "0-5.5", "1-10"]},
+      {"qty": 8, "size": "#5", "spacing": "@6oc", "desc": "@6oc outside verts bend over (1-10) for L1 dirrection", "dims": ["4-7"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc vert, Bend over 10in after 1st concrete pour", "dims": ["8-9", "1-0"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc vert on grateside, no bend at top", "dims": ["7-11", "1-0"]},
+      {"qty": 24, "size": "#6", "spacing": "@4oc", "desc": "@4oc horizontals top two feet of structure", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 60, "size": "#5", "spacing": "@5oc", "desc": "@5oc horizontals", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 5, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#4", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#6", "spacing": null, "desc": "Pipe opening bars top and bottom of pipe", "dims": ["4-0", "1-2", "1-2"]},
+      {"qty": 8, "size": "#6", "spacing": null, "desc": "Pipe opening bars 4 each pipe", "dims": ["2-4", "1-10", "2-4"]}
+    ],
+    "issues": "Horizontals qty prints 60 here; the series elsewhere steps by 4 per 6in of H (would be 56). Transcribed as printed."
+  },
+  {
+    "file": "g2.inlet.grate18..t9.h.8...3-0x3-0.pdf",
+    "title": "G2 inlet with 18in grate",
+    "header": "T= 9in; H= 8ft-0in; 3ft-0 x 3ft-0; L1= 1ft-6in; grate type 18”; two 24in OD pipe openings",
+    "rows": [
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc B matt", "dims": ["4-0"]},
+      {"qty": 10, "size": "#5", "spacing": "@5oc", "desc": "@5oc hoops L1 dirrection", "dims": ["1-10", "0-6.5", "0-5.5", "1-10"]},
+      {"qty": 8, "size": "#5", "spacing": "@6oc", "desc": "@6oc outside verts bend over (1-10) for L1 dirrection", "dims": ["4-7"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc vert, Bend over 10in after 1st concrete pour", "dims": ["9-3", "1-0"]},
+      {"qty": 20, "size": "#5", "spacing": "@5oc", "desc": "@5oc vert on grateside, no bend at top", "dims": ["8-5", "1-0"]},
+      {"qty": 24, "size": "#6", "spacing": "@4oc", "desc": "@4oc horizontals top two feet of structure", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 64, "size": "#5", "spacing": "@5oc", "desc": "@5oc horizontals", "dims": ["4-0", "1-0", "1-0"]},
+      {"qty": 5, "size": "#5", "spacing": "@5oc", "desc": "A-Bars @5oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#4", "spacing": "@6oc", "desc": "B-Bars @6oc", "dims": ["4-1.5", "0-8", "0-8"]},
+      {"qty": 4, "size": "#6", "spacing": null, "desc": "Pipe opening bars top and bottom of pipe", "dims": ["4-0", "1-2", "1-2"]},
+      {"qty": 8, "size": "#6", "spacing": null, "desc": "Pipe opening bars 4 each pipe", "dims": ["2-4", "1-10", "2-4"]}
+    ]
+  },
+  {
+    "file": "G1.5.0..4.0H.examples.pdf",
+    "title": "G1 inlet Cal-Trans standard page D72B",
+    "header": "G1 inlet Cal-Trans standard page D72B; three examples: H= 5ft-0in T= 8in / H= 4ft-6in T= 8in / H= 4ft-0in T= 8in",
+    "rows": [
+      {"section": "H= 5ft-0in T= 8in", "qty": 8, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["2-10"]},
+      {"section": "H= 5ft-0in T= 8in", "qty": 6, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["3-10"]},
+      {"section": "H= 5ft-0in T= 8in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["2-10", "1-0", "1-0"]},
+      {"section": "H= 5ft-0in T= 8in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["3-10", "1-0", "1-0"]},
+      {"section": "H= 5ft-0in T= 8in", "qty": 14, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["2-10", "1-0", "1-0"]},
+      {"section": "H= 5ft-0in T= 8in", "qty": 14, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["3-10", "1-0", "1-0"]},
+      {"section": "H= 5ft-0in T= 8in", "qty": 28, "size": "#3", "spacing": "@6oc", "desc": "@6oc vert", "dims": ["5-3", "1-0"]},
+      {"section": "H= 4ft-6in T= 8in", "qty": 8, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["2-10"]},
+      {"section": "H= 4ft-6in T= 8in", "qty": 6, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["3-10"]},
+      {"section": "H= 4ft-6in T= 8in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["2-10", "1-0", "1-0"]},
+      {"section": "H= 4ft-6in T= 8in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["3-10", "1-0", "1-0"]},
+      {"section": "H= 4ft-6in T= 8in", "qty": 12, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["2-10", "1-0", "1-0"]},
+      {"section": "H= 4ft-6in T= 8in", "qty": 12, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["3-10", "1-0", "1-0"]},
+      {"section": "H= 4ft-6in T= 8in", "qty": 28, "size": "#3", "spacing": "@6oc", "desc": "@6oc vert", "dims": ["4-9", "1-0"]},
+      {"section": "H= 4ft-0in T= 8in", "qty": 8, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["2-10"]},
+      {"section": "H= 4ft-0in T= 8in", "qty": 6, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["3-10"]},
+      {"section": "H= 4ft-0in T= 8in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["2-10", "1-0", "1-0"]},
+      {"section": "H= 4ft-0in T= 8in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["3-10", "1-0", "1-0"]},
+      {"section": "H= 4ft-0in T= 8in", "qty": 10, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["2-10", "1-0", "1-0"]},
+      {"section": "H= 4ft-0in T= 8in", "qty": 10, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["3-10", "1-0", "1-0"]},
+      {"section": "H= 4ft-0in T= 8in", "qty": 28, "size": "#3", "spacing": "@6oc", "desc": "@6oc vert", "dims": ["4-3", "1-0"]}
+    ]
+  },
+  {
+    "file": "G1.5.0..4.0H.examples.t.6.pdf",
+    "title": "G1 inlet Cal-Trans standard page D72B",
+    "header": "G1 inlet Cal-Trans standard page D72B; three examples: H= 5ft-0in T= 6in / H= 4ft-6in T= 6in / H= 4ft-0in T= 6in",
+    "rows": [
+      {"section": "H= 5ft-0in T= 6in", "qty": 8, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["2-6"]},
+      {"section": "H= 5ft-0in T= 6in", "qty": 6, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["3-6"]},
+      {"section": "H= 5ft-0in T= 6in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["2-6", "1-0", "1-0"]},
+      {"section": "H= 5ft-0in T= 6in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["3-6", "1-0", "1-0"]},
+      {"section": "H= 5ft-0in T= 6in", "qty": 14, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["2-6", "1-0", "1-0"]},
+      {"section": "H= 5ft-0in T= 6in", "qty": 14, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["3-6", "1-0", "1-0"]},
+      {"section": "H= 5ft-0in T= 6in", "qty": 28, "size": "#3", "spacing": "@6oc", "desc": "@6oc vert", "dims": ["5-3", "1-0"]},
+      {"section": "H= 4ft-6in T= 6in", "qty": 8, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["2-6"]},
+      {"section": "H= 4ft-6in T= 6in", "qty": 6, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["3-6"]},
+      {"section": "H= 4ft-6in T= 6in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["2-6", "1-0", "1-0"]},
+      {"section": "H= 4ft-6in T= 6in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["3-6", "1-0", "1-0"]},
+      {"section": "H= 4ft-6in T= 6in", "qty": 12, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["2-6", "1-0", "1-0"]},
+      {"section": "H= 4ft-6in T= 6in", "qty": 12, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["3-6", "1-0", "1-0"]},
+      {"section": "H= 4ft-6in T= 6in", "qty": 28, "size": "#3", "spacing": "@6oc", "desc": "@6oc vert", "dims": ["4-9", "1-0"]},
+      {"section": "H= 4ft-0in T= 6in", "qty": 8, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["2-6"]},
+      {"section": "H= 4ft-0in T= 6in", "qty": 6, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["3-6"]},
+      {"section": "H= 4ft-0in T= 6in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["2-6", "1-0", "1-0"]},
+      {"section": "H= 4ft-0in T= 6in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["3-6", "1-0", "1-0"]},
+      {"section": "H= 4ft-0in T= 6in", "qty": 10, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["2-6", "1-0", "1-0"]},
+      {"section": "H= 4ft-0in T= 6in", "qty": 10, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["3-6", "1-0", "1-0"]},
+      {"section": "H= 4ft-0in T= 6in", "qty": 28, "size": "#3", "spacing": "@6oc", "desc": "@6oc vert", "dims": ["4-3", "1-0"]}
+    ]
+  },
+  {
+    "file": "G1.6.6..5.6H.examples.pdf",
+    "title": "G1 inlet Cal-Trans standard page D72B",
+    "header": "G1 inlet Cal-Trans standard page D72B; three examples: H= 6ft-6in T= 6in / H= 6ft-0in T= 6in / H= 5ft-6in T= 6in",
+    "rows": [
+      {"section": "H= 6ft-6in T= 6in", "qty": 8, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["2-6"]},
+      {"section": "H= 6ft-6in T= 6in", "qty": 6, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["3-6"]},
+      {"section": "H= 6ft-6in T= 6in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["2-6", "1-0", "1-0"]},
+      {"section": "H= 6ft-6in T= 6in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["3-6", "1-0", "1-0"]},
+      {"section": "H= 6ft-6in T= 6in", "qty": 20, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["2-6", "1-0", "1-0"]},
+      {"section": "H= 6ft-6in T= 6in", "qty": 20, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["3-6", "1-0", "1-0"]},
+      {"section": "H= 6ft-6in T= 6in", "qty": 28, "size": "#3", "spacing": "@6oc", "desc": "@6oc vert", "dims": ["6-9", "1-0"]},
+      {"section": "H= 6ft-0in T= 6in", "qty": 8, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["2-6"]},
+      {"section": "H= 6ft-0in T= 6in", "qty": 6, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["3-6"]},
+      {"section": "H= 6ft-0in T= 6in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["2-6", "1-0", "1-0"]},
+      {"section": "H= 6ft-0in T= 6in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["3-6", "1-0", "1-0"]},
+      {"section": "H= 6ft-0in T= 6in", "qty": 18, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["2-6", "1-0", "1-0"]},
+      {"section": "H= 6ft-0in T= 6in", "qty": 18, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["3-6", "1-0", "1-0"]},
+      {"section": "H= 6ft-0in T= 6in", "qty": 28, "size": "#3", "spacing": "@6oc", "desc": "@6oc vert", "dims": ["6-3", "1-0"]},
+      {"section": "H= 5ft-6in T= 6in", "qty": 8, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["2-6"]},
+      {"section": "H= 5ft-6in T= 6in", "qty": 6, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["3-6"]},
+      {"section": "H= 5ft-6in T= 6in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["2-6", "1-0", "1-0"]},
+      {"section": "H= 5ft-6in T= 6in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["3-6", "1-0", "1-0"]},
+      {"section": "H= 5ft-6in T= 6in", "qty": 16, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["2-6", "1-0", "1-0"]},
+      {"section": "H= 5ft-6in T= 6in", "qty": 16, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["3-6", "1-0", "1-0"]},
+      {"section": "H= 5ft-6in T= 6in", "qty": 28, "size": "#3", "spacing": "@6oc", "desc": "@6oc vert", "dims": ["5-9", "1-0"]}
+    ],
+    "issues": "File without '.t.6' in the name prints T= 6in throughout, while G1.6.6..5.6H.examples.t.6.pdf prints T= 8in; naming appears swapped relative to the G1.5.0 pair. Transcribed as printed."
+  },
+  {
+    "file": "G1.6.6..5.6H.examples.t.6.pdf",
+    "title": "G1 inlet Cal-Trans standard page D72B",
+    "header": "G1 inlet Cal-Trans standard page D72B; three examples: H= 6ft-6in T= 8in / H= 6ft-0in T= 8in / H= 5ft-6in T= 8in",
+    "rows": [
+      {"section": "H= 6ft-6in T= 8in", "qty": 8, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["2-10"]},
+      {"section": "H= 6ft-6in T= 8in", "qty": 6, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["3-10"]},
+      {"section": "H= 6ft-6in T= 8in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["2-10", "1-0", "1-0"]},
+      {"section": "H= 6ft-6in T= 8in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["4-0", "1-0", "1-0"]},
+      {"section": "H= 6ft-6in T= 8in", "qty": 20, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["2-10", "1-0", "1-0"]},
+      {"section": "H= 6ft-6in T= 8in", "qty": 20, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["3-10", "1-0", "1-0"]},
+      {"section": "H= 6ft-6in T= 8in", "qty": 28, "size": "#3", "spacing": "@6oc", "desc": "@6oc vert", "dims": ["6-9", "1-0"]},
+      {"section": "H= 6ft-0in T= 8in", "qty": 8, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["2-10"]},
+      {"section": "H= 6ft-0in T= 8in", "qty": 6, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["3-10"]},
+      {"section": "H= 6ft-0in T= 8in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["2-10", "1-0", "1-0"]},
+      {"section": "H= 6ft-0in T= 8in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["3-10", "1-0", "1-0"]},
+      {"section": "H= 6ft-0in T= 8in", "qty": 18, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["2-10", "1-0", "1-0"]},
+      {"section": "H= 6ft-0in T= 8in", "qty": 18, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["3-10", "1-0", "1-0"]},
+      {"section": "H= 6ft-0in T= 8in", "qty": 28, "size": "#3", "spacing": "@6oc", "desc": "@6oc vert", "dims": ["6-3", "1-0"]},
+      {"section": "H= 5ft-6in T= 8in", "qty": 8, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["2-10"]},
+      {"section": "H= 5ft-6in T= 8in", "qty": 6, "size": "#3", "spacing": "@6oc", "desc": "@6oc B matt", "dims": ["3-10"]},
+      {"section": "H= 5ft-6in T= 8in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["2-10", "1-0", "1-0"]},
+      {"section": "H= 5ft-6in T= 8in", "qty": 8, "size": "#4", "spacing": "@6oc", "desc": "@6oc horz top two feet", "dims": ["3-10", "1-0", "1-0"]},
+      {"section": "H= 5ft-6in T= 8in", "qty": 16, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["2-10", "1-0", "1-0"]},
+      {"section": "H= 5ft-6in T= 8in", "qty": 16, "size": "#3", "spacing": "@6oc", "desc": "@6oc horz", "dims": ["3-10", "1-0", "1-0"]},
+      {"section": "H= 5ft-6in T= 8in", "qty": 28, "size": "#3", "spacing": "@6oc", "desc": "@6oc vert", "dims": ["5-9", "1-0"]}
+    ],
+    "issues": "File named '.t.6' prints T= 8in throughout (see G1.6.6..5.6H.examples.pdf note). Also, in the H= 6ft-6in section the second '@6oc horz top two feet' row prints 4-0 where every parallel T=8 row prints 3-10; transcribed as printed."
+  }
+]

@@ -5,12 +5,12 @@
 
 ## What This Is
 
-**CNSTRUCT** generates Caltrans-standard rebar barlists for cast-in-place concrete structures (headwalls, box culverts, inlets, junction structures, wingwalls, retaining walls, slabs, and more; 26 templates registered).
+**CNSTRUCT** generates Caltrans-standard rebar barlists for cast-in-place concrete structures (headwalls, box culverts, inlets, junction structures, wingwalls, retaining walls, slabs, and more; 27 templates registered).
 
 - **Live app**: React frontend (`desktop/src`) at app.cnstruct.io (Vercel) + FastAPI backend (`api/main.py`) at Fly.io, auto-deployed from `main` via `.github/workflows/fly-deploy.yml`. Clerk auth, Neon DB, Stripe billing.
 - **Marketing site**: `website/` (Next.js, cnstruct.io, Vercel). Has its own AGENTS.md; read it before touching website code.
 - **Rebar expert / reviewer**: Dane Rios (feedback arrives by email). His feedback takes priority over any formula assumptions. Open review items live in `docs/`, not as runtime warnings (deliberate: keep app output clean).
-- **Test suite**: `python3 -m pytest vistadetail/tests -x -q` (530 passed, ~4s). Must stay green before any commit.
+- **Test suite**: `python3 -m pytest vistadetail/tests -x -q` (~4s). Must stay green before any commit.
 
 > Retired 2026-07-04, do not resurrect: the Streamlit app (`app.py`), the Tauri desktop wrapper (`desktop/src-tauri`), and the Excel/xlwings toolchain (`vistadetail/cli.py`, `excel_bridge.py`, `workbook/`). `desktop/` is now purely the React web frontend (the `IS_TAURI` flag was removed 2026-07-19).
 
@@ -44,7 +44,9 @@ web/                        Rendering + config helpers imported by api/main.py
   iso_dispatch.py           Routes template → isometric 3D-fold renderer
   *_iso.py, iso_common.py   Per-template isometric renderers
   shapes.py                 Bar-shape drawings for the barlist Type column
-  pdf_gen.py exporters.py   PDF / CSV / XML / XLSX export
+  pdf_gen.py exporters.py   PDF / CSV / XML / XLSX export; make_release_xml()
+                            emits aSa "ReleaseExchange" XML for shop import
+                            (golden reference: SM3274, see the fixtures README)
   assistant.py              Assistant prompt/config
 vistadetail/engine/         The calculation engine (pure Python, no UI imports)
   schema.py                 BarRow, InputField, Params, fmt_inches
@@ -55,8 +57,11 @@ vistadetail/engine/         The calculation engine (pure Python, no UI imports)
   reasoning_logger.py       ReasoningLogger(sheet=None) for smoke tests
   templates/                One .py per structure; __init__.py = TEMPLATE_REGISTRY
   rules/                    One .py per structure; __init__.py = RULE_REGISTRY
-vistadetail/tests/          530 tests (engine, review store, export payloads,
-                            drafts); run the whole dir before every commit
+vistadetail/tests/          engine, review store, export payloads, drafts;
+                            run the whole dir before every commit
+  data/g2_gold/             Dane's G2 gold barlists transcribed from the Box
+                            "G2 details" PDFs (52 sheets) + a README listing
+                            the known anomalies in the source sheets
 website/                    Next.js marketing site (cnstruct.io), see website/AGENTS.md
 static/shapes/              Bar shape PNG thumbnails; static/diagrams/ reference PNGs
 docs/                       Dane review trackers + code audit (see Docs section)
@@ -159,7 +164,8 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 | G2 Expanded Inlet | D72B / D72C | T14 notched hoop formula confirmed by Dane |
 | G1 / G3 / G5 Inlets | D72B / D72C | Rebuilt to Dane's 7-16 barlists: fixed 3'-0"×2'-0" interior, only T and H (≤6'-6") vary. Exact match at nominal; open scaling items in docs/g_inlet_dane_review.md |
 | G-type Inlets (G4, G6) | D72B / D72C | Legacy variable-L model, pending Dane barlists |
-| GT1 / GT2 / GT3 Inlets | D72D / D73D | Match Dane's Job-1679817 barlists exactly at nominal (H=6'-6"); fixed tandem-grate interior, only T and H vary. GT4 pending; open items in docs/gt_inlet_dane_review.md |
+| GT1 / GT2 / GT3 Inlets | D72D / D73D | Match Dane's Job-1679817 barlists exactly at nominal (H=6'-6"); fixed tandem-grate interior, only T and H vary. Open items in docs/gt_inlet_dane_review.md |
+| GT4 Inlet | D72D / D73D | PLAN-DERIVED (no Dane barlist yet): GT2 body + GT3 curb + tandem Type 24 grates, from the D73D sheet and the SB3129 job markups. Counts are ASSUMPTIONS; see docs/gt_inlet_dane_review.md item 5 |
 | Slabs (flat, on-grade), collar, encasement, cages | — | Field-practice ASSUMPTION constants, pending Dane. Dual Slab + Fuel Foundation retired from the picker 2026-07-18 (files kept, deregistered) |
 
 ---

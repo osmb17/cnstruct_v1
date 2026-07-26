@@ -1,0 +1,5757 @@
+[
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.8.1...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "8ft-1in",
+      "X": "3ft",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "9-4",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "8-6",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 50,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 50,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ],
+    "issues": [
+      "Header prints 'X = 3ft Y= 4ft-6in' (X has no inches part)."
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.8.6...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "8ft-6in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "9-9",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "8-11",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 54,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 54,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.9...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "9ft-0in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 43,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "10-3",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "9-5",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 58,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 58,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.9.6...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "9ft-6in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 43,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "10-9",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "9-11",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 60,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 60,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.10..3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "10ft-0in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "11-3",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "10-5",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 64,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 64,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.10.6..3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "10ft-6in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "11-9",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "10-11",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 66,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 66,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.11...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "11ft-0in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "12-3",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "11-5",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 70,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 70,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.11.6...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "11ft-6in",
+      "X": "3ft 0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "12-9",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "11-11",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 72,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 72,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ],
+    "issues": [
+      "Header prints 'X= 3ft 0in Y=4ft-6in' (X uses a space, not a hyphen)."
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.12...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "12ft-0in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "13-3",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "12-5",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 76,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 76,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.12.6...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "12ft-6in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "13-9",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "12-11",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 78,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 78,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.13....3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "13ft-0in",
+      "X": "3ft-0",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "14-3",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "13-5",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 82,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 82,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.13.6...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "13ft-6in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "14-9",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "13-11",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 84,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 84,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.14...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "14ft-0in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "15-3",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "14-5",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 88,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 88,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.14.6...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "14ft-6in",
+      "X": "3ft-0",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "15-9",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "14-11",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 90,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "6-0",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 90,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-6",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "6-1.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "6-1.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-7.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-7.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "6-0",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ],
+    "issues": [
+      "Header prints X/Y as '3ft-0 x 4ft-6in' with no X=/Y= labels.",
+      "Horizontal, A-Bar/B-Bar, and pipe-opening main dims (6-0, 4-6, 6-1.5, 4-7.5) match the T=12 series even though the header states T= 11in; B matt rows still print 5-10 and 4-4. Transcribed as printed (verified against page render)."
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.15...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "15ft-0in",
+      "X": "3ft-0",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "16-3",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "15-5",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 94,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 94,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.15.6...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "15ft-6in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "16-9",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "15-11",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 96,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 96,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.16...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "16ft-0in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "17-3",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "16-5",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 100,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 100,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.16.6...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "16ft-6in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "17-9",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "16-11",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 102,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 102,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.17...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "17ft-0in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "18-3",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "17-5",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 106,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 106,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.17.6...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "17ft-6in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "18-9",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "17-11",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 108,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 108,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.18...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "18ft-0in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "19-3",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "18-5",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 112,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 112,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.18.6...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "18ft-6in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "19-9",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "18-11",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 114,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 114,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.19...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "19ft-0in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "20-3",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "19-5",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 118,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 118,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.19.6...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "19ft-6in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "20-9",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "19-11",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 120,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 120,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t11.h.20...3-0x4-6.pdf",
+    "header": {
+      "T_in": "11in",
+      "H": "20ft-0in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "5-10"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-4"
+        ]
+      },
+      {
+        "qty": 14,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-6",
+          "0-6.5",
+          "0-5.5",
+          "1-6"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-1",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-3"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-6) for L1 dirrection",
+        "dims": [
+          "3-9"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-3) for L2 dirrection",
+        "dims": [
+          "3-2"
+        ]
+      },
+      {
+        "qty": 39,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "21-3",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "20-5",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 124,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "5-10",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 124,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-4",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "5-11.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-5.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "5-10",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t12.h.6.0...3-0x4-6.pdf",
+    "header": {
+      "T_in": "12in",
+      "H": "6-0ft",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "6-0"
+        ]
+      },
+      {
+        "qty": 15,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-6"
+        ]
+      },
+      {
+        "qty": 15,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-7",
+          "0-6.5",
+          "0-5.5",
+          "1-7"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-2",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-4"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-7) for L1 dirrection",
+        "dims": [
+          "4-0"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-4) for L2 dirrection",
+        "dims": [
+          "3-4"
+        ]
+      },
+      {
+        "qty": 40,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "7-3",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "6-5",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 40,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals top two feet of structure",
+        "dims": [
+          "6-0",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 40,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals top two feet of structure",
+        "dims": [
+          "4-6",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "6-1.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "6-1.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-7.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-7.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars",
+        "dims": [
+          "6-0",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ],
+    "issues": [
+      "Header prints H as '6-0ft' (nonstandard ft-in notation)."
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t12.h.6.6...3-0x4-6.pdf",
+    "header": {
+      "T_in": "12in",
+      "H": "6ft-6in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "6-0"
+        ]
+      },
+      {
+        "qty": 15,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-6"
+        ]
+      },
+      {
+        "qty": 15,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-7",
+          "0-6.5",
+          "0-5.5",
+          "1-7"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-2",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-4"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-7) for L1 dirrection",
+        "dims": [
+          "4-0"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-4) for L2 dirrection",
+        "dims": [
+          "3-4"
+        ]
+      },
+      {
+        "qty": 40,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "7-9",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "6-11",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 42,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals top two feet of structure",
+        "dims": [
+          "6-0",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 42,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals top two feet of structure",
+        "dims": [
+          "4-6",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "6-1.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "6-1.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-7.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-7.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars",
+        "dims": [
+          "6-0",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t12.h.7...3-0x4-6.pdf",
+    "header": {
+      "T_in": "12in",
+      "H": "7ft-0in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "6-0"
+        ]
+      },
+      {
+        "qty": 15,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-6"
+        ]
+      },
+      {
+        "qty": 15,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-7",
+          "0-6.5",
+          "0-5.5",
+          "1-7"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-2",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-4"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-7) for L1 dirrection",
+        "dims": [
+          "4-0"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-4) for L2 dirrection",
+        "dims": [
+          "3-4"
+        ]
+      },
+      {
+        "qty": 40,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "8-3",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "7-5",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 46,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals top two feet of structure",
+        "dims": [
+          "6-0",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 46,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals top two feet of structure",
+        "dims": [
+          "4-6",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "6-1.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "6-1.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-7.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-7.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars",
+        "dims": [
+          "6-0",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t12.h.7.6...3-0x4-6.pdf",
+    "header": {
+      "T_in": "12in",
+      "H": "7-6ft",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "6-0"
+        ]
+      },
+      {
+        "qty": 15,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-6"
+        ]
+      },
+      {
+        "qty": 15,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-7",
+          "0-6.5",
+          "0-5.5",
+          "1-7"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-2",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-4"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-7) for L1 dirrection",
+        "dims": [
+          "4-0"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-4) for L2 dirrection",
+        "dims": [
+          "3-4"
+        ]
+      },
+      {
+        "qty": 40,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "8-9",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "7-11",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 48,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals top two feet of structure",
+        "dims": [
+          "6-0",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 48,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals top two feet of structure",
+        "dims": [
+          "4-6",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "6-1.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "6-1.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-7.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-7.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars",
+        "dims": [
+          "6-0",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ],
+    "issues": [
+      "Header prints H as '7-6ft' (nonstandard ft-in notation).",
+      "Horizontals still described 'top two feet of structure' at this height, as printed."
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t12.h.8.0...3-0x4-6.pdf",
+    "header": {
+      "T_in": "12in",
+      "H": "8ft-0in",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "6-0"
+        ]
+      },
+      {
+        "qty": 15,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-6"
+        ]
+      },
+      {
+        "qty": 15,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-7",
+          "0-6.5",
+          "0-5.5",
+          "1-7"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-2",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-4"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-7) for L1 dirrection",
+        "dims": [
+          "4-0"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-4) for L2 dirrection",
+        "dims": [
+          "3-4"
+        ]
+      },
+      {
+        "qty": 40,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "9-3",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "8-5",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 52,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "6-0",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 52,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-6",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "6-1.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "6-1.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-7.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-7.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "6-0",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ]
+  },
+  {
+    "file": "Ex.g2.inlet.exp.t12.h.8.5...3-0x4-6.pdf",
+    "header": {
+      "T_in": "12in",
+      "H": "8-5ft",
+      "X": "3ft-0in",
+      "Y": "4ft-6in",
+      "L1": "1ft-0",
+      "L2": "0-9in",
+      "grate": "grate type 24",
+      "pipes": "two 24in OD pipe openings in 4ft-6in dirrection"
+    },
+    "rows": [
+      {
+        "qty": 11,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "6-0"
+        ]
+      },
+      {
+        "qty": 15,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "B matt",
+        "dims": [
+          "4-6"
+        ]
+      },
+      {
+        "qty": 15,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L1 dirrection",
+        "dims": [
+          "1-7",
+          "0-6.5",
+          "0-5.5",
+          "1-7"
+        ]
+      },
+      {
+        "qty": 22,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "hoops L2 dirrection",
+        "dims": [
+          "1-2",
+          "8in",
+          "4in",
+          "5in",
+          "6in",
+          "1-4"
+        ]
+      },
+      {
+        "qty": 12,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-7) for L1 dirrection",
+        "dims": [
+          "4-0"
+        ]
+      },
+      {
+        "qty": 18,
+        "size": "#5",
+        "spacing": "@6oc",
+        "desc": "outside verts bend over (1-4) for L2 dirrection",
+        "dims": [
+          "3-4"
+        ]
+      },
+      {
+        "qty": 40,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert, Bend over 10in after 1st concrete pour",
+        "dims": [
+          "9-8",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 16,
+        "size": "#6",
+        "spacing": "@4.5oc",
+        "desc": "vert on grateside, no bend at top",
+        "dims": [
+          "8-10",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 54,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "6-0",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 54,
+        "size": "#6",
+        "spacing": "@4oc",
+        "desc": "horizontals",
+        "dims": [
+          "4-6",
+          "1-0",
+          "1-0"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "6-1.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 3,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "6-1.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#5",
+        "spacing": "@5oc",
+        "desc": "A-Bars",
+        "dims": [
+          "4-7.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 6,
+        "size": "#4",
+        "spacing": "@12oc",
+        "desc": "B-Bars",
+        "dims": [
+          "4-7.5",
+          "0-8",
+          "0-8"
+        ]
+      },
+      {
+        "qty": 4,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars top and bottom of pipe",
+        "dims": [
+          "6-0",
+          "1-2",
+          "1-2"
+        ]
+      },
+      {
+        "qty": 8,
+        "size": "#6",
+        "spacing": null,
+        "desc": "Pipe opening bars 4 each pipe",
+        "dims": [
+          "2-4",
+          "1-10",
+          "2-4"
+        ]
+      }
+    ],
+    "issues": [
+      "Header prints H as '8-5ft' (nonstandard ft-in notation, presumably 8ft-5in)."
+    ]
+  }
+]

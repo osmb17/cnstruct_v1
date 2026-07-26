@@ -30,6 +30,7 @@ from vistadetail.engine.templates.g6_inlet import TEMPLATE as G6_INLET
 from vistadetail.engine.templates.gt1_inlet import TEMPLATE as GT1_INLET
 from vistadetail.engine.templates.gt2_inlet import TEMPLATE as GT2_INLET
 from vistadetail.engine.templates.gt3_inlet import TEMPLATE as GT3_INLET
+from vistadetail.engine.templates.gt4_inlet import TEMPLATE as GT4_INLET
 
 TEMPLATE_REGISTRY: dict = {
     # ── G-Type CIP Inlets (D72B/D72C) ──────────────────────────────────────────────
@@ -46,6 +47,7 @@ TEMPLATE_REGISTRY: dict = {
     GT1_INLET.name:              GT1_INLET,
     GT2_INLET.name:              GT2_INLET,
     GT3_INLET.name:              GT3_INLET,
+    GT4_INLET.name:              GT4_INLET,
     # ── Headwalls ─────────────────────────────────────────────────────────────
     HEADWALL.name:               HEADWALL,
     L_HEADWALL.name:             L_HEADWALL,
@@ -108,6 +110,9 @@ PLAN_INDEX: dict[str, dict[str, list[str]]] = {
                                "terms": ["GT2", "grate top", "gutter inlet"]},
     "GT3 Inlet":              {"plans": ["D72D", "D73D"],
                                "terms": ["GT3", "grate top", "gutter inlet",
+                                         "gutter depression"]},
+    "GT4 Inlet":              {"plans": ["D72D", "D73D"],
+                               "terms": ["GT4", "grate top", "gutter inlet",
                                          "gutter depression"]},
     "Straight Headwall":      {"plans": ["D89A", "D89B"], "terms": ["headwall", "HW", "endwall"]},
     "L Headwall":             {"plans": ["D89A", "D89B"], "terms": ["L headwall", "LHW"]},

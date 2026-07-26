@@ -75,6 +75,15 @@ _GT_CFG: dict[str, dict] = {
                 vert_qty_add=1, mat_qty_add=(4, 5),
                 curb_size="#5", curb_long_qty=3, curb_long_size="#5",
                 curb_ext=9.0),  # curb vert = extended wall vertical, H + 9"
+    # GT4: plan-derived (D73D sheet + SB3129 job markups), no Dane barlist yet.
+    # Body = GT2 (3'-0" interior, T=8", #6@4 mat); curb = GT3's extended-wall-
+    # vertical treatment (Section E-E "MATCH ADJACENT CURB", variable gutter
+    # depression) with the sheet's "#4 Tot 3 ADD" as the curb longitudinals.
+    # vert_ext=5 and curb_ext=9 are carried over from GT2/GT3 -- ASSUMPTION,
+    # revisit when Dane's gt4 list arrives (docs/gt_inlet_dane_review.md).
+    "GT4": dict(w_int=36.0, t_nom=8.0, mat_size="#6", mat_sp=4.0, vert_ext=5.0,
+                curb_size="#5", curb_long_qty=3, curb_long_size="#4",
+                curb_ext=9.0),
 }
 
 
@@ -166,9 +175,10 @@ def _gt_wall_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     qty_v  = int(round(perim / 6.0)) + cfg.get("vert_qty_add", 2)
     leg_v  = p.h_in + cfg["vert_ext"]
     stock_v = leg_v + _VERT_FOOT - bend_reduce("shape_1", "#5")
+    mk_note = f" (Dane mk {cfg['vert_mk']})" if "vert_mk" in cfg else ""
     vb = BarRow(mark="VB", size="#5", qty=qty_v, length_in=stock_v, shape="L",
                 bend_type="1", leg_a_in=leg_v, leg_b_in=_VERT_FOOT,
-                notes=f"Verticals all around @6oc, 1ft foot (Dane mk {cfg['vert_mk']})",
+                notes=f"Verticals all around @6oc, 1ft foot{mk_note}",
                 source_rule=rule)
     log.step(f"{label} verticals #5@6oc: perim={fmt_inches(perim)} -> qty={qty_v}, "
              f"leg=H+{cfg['vert_ext']:.0f}\"={fmt_inches(leg_v)}",
@@ -207,15 +217,16 @@ def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     cfg  = _GT_CFG[label]
     rule = f"rule_{label.lower()}_curb"
 
-    if "curb_ext" in cfg:   # GT3: extended wall vertical, L: H+9" | 1'-0"
+    if "curb_ext" in cfg:   # GT3/GT4: extended wall vertical, L: H+9" | 1'-0"
         leg = p.h_in + cfg["curb_ext"]
         qty = math.floor(p.l_len / 6.0) + 1
         stock = leg + _VERT_FOOT - bend_reduce("shape_1", cfg["curb_size"])
+        mk_note = f" (Dane mk {cfg['curb_mk']})" if "curb_mk" in cfg else ""
         cv = BarRow(mark="CV", size=cfg["curb_size"], qty=qty,
                     length_in=stock, shape="L", bend_type="1",
                     leg_a_in=leg, leg_b_in=_VERT_FOOT,
                     notes=f"Curb vert @6oc, extended wall vertical, "
-                          f"H+{cfg['curb_ext']:.0f}\" (Dane mk {cfg['curb_mk']})",
+                          f"H+{cfg['curb_ext']:.0f}\"{mk_note}",
                     source_rule=rule)
         cl = BarRow(mark="CL", size=cfg.get("curb_long_size", "#4"),
                     qty=cfg["curb_long_qty"], length_in=p.l_len, shape="Str",
@@ -349,3 +360,37 @@ def rule_gt3_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 def rule_gt3_curb(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """GT3 curb: extended wall verticals (H+9") + 3 #5 longitudinal."""
     return _gt_curb(p, log, "GT3")
+
+
+# ===========================================================================
+# GT4  --  3'-0" interior width, T=8" nominal, tandem Type 24 grates,
+#          gutter flowline depression, curb verts are extended wall
+#          verticals.  Plan-derived (D73D + SB3129 job markups); no Dane
+#          barlist yet -- vert_ext / curb_ext carried from GT2 / GT3.
+# ===========================================================================
+
+def rule_gt4_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """Validate GT4 inputs."""
+    return _gt_validate(p, log, "GT4")
+
+
+def rule_gt4_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GT4 geometry (fixed 3'-0" x 6'-4 3/4" interior)."""
+    _gt_geometry(p, log, "GT4")
+    return []
+
+
+def rule_gt4_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GT4 bottom mat #6 @ 4" each way."""
+    return _gt_bottom_mat(p, log, "GT4")
+
+
+def rule_gt4_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GT4 wall bars: #5 verticals (H+5") + #5 horizontal U-bars @6oc."""
+    return _gt_wall_bars(p, log, "GT4")
+
+
+def rule_gt4_curb(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GT4 curb: extended wall verticals (H+9") + 3 #4 longitudinal
+    (D73D Section E-E "#4 Tot 3 ADD" at the gutter depression)."""
+    return _gt_curb(p, log, "GT4")

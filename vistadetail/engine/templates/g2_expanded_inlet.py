@@ -1,12 +1,15 @@
 """
-Template: G2 Expanded Inlet  (v5.0)
+Template: G2 Expanded Inlet  (v6.0)
 
 Caltrans D72B / D72C G2 expanded inlet box (PLAN EXPANDED TYPE G2 OR G4
 on D72B).  Has an expansion room on one side.
-Y dimensions are fixed standard values (5'-0" main, 8'-0" expanded).
 
-Bar sizes/spacings per Vista Steel spreadsheet
-("expanded G2 inlet 9in walls.xlsx").
+Rebuilt 2026-07-26 against Dane Rios's 31 "Ex.g2.inlet.exp" gold barlists
+(interior 3'-0" x 4'-6", grate Type 24, two 24" OD pipes; T = 11" for
+H = 8'-1"..20'-0" and T = 12" for H = 6'-0"..8'-5").  Every rule is now
+expanded-specific (rule_g2exp_*) — the standard-G2 bottom mat / two-zone
+horizontals / grate-width right angles no longer apply here.
+Open items: docs/g_inlet_dane_review.md.
 """
 
 # Rules: vistadetail/engine/rules/inlet_wall_rules.py
@@ -23,12 +26,13 @@ class G2ExpandedInletTemplate(BaseTemplate):
     def __init__(self):
         super().__init__()
         self.name = "G2 Expanded Inlet"
-        self.version = "5.0"
+        self.version = "6.0"
         self.description = (
             "Caltrans G2 expanded inlet -- main box + expansion room. "
             "Y is the main box exterior dimension (min 5'-8\"). "
-            "Expanded section Y defaults to 8'-0\" per Caltrans D72B. "
-            "Bar sizes/spacings per Vista Steel spreadsheet."
+            "Expanded section Y defaults to 8'-0\" per Caltrans D72B and "
+            "drives the mat, hoop, vertical, horizontal and right-angle "
+            "counts. Formulas match Dane Rios's 31 gold barlists (2026-07)."
         )
 
         self.inputs = [
@@ -74,16 +78,33 @@ class G2ExpandedInletTemplate(BaseTemplate):
                 min=1, max=50, default=1,
                 hint="Multiplier for quantities",
             ),
+            InputField(
+                "num_pipes", int,
+                label="Pipe Openings (count)",
+                min=0, max=6, default=0,
+                hint="24\" OD pipe openings through the walls — Dane's expanded "
+                     "G2 sheets all carry 2 (inlet + outlet). Adds top/bottom "
+                     "and diagonal #6 bars per pipe.",
+            ),
+            InputField(
+                "pipe_wall", str,
+                label="Pipe Wall Direction",
+                choices=["Y", "X"], default="Y",
+                hint="Which wall the pipe openings sit in; the top/bottom bars "
+                     "span that wall. Dane sheets: pipes in the Y-span walls.",
+            ),
         ]
 
+        # Rule order mirrors the row order on Dane's gold sheets.
         self.rules = [
             "rule_g2exp_geometry",
-            "rule_g2_bottom_mat",       # shared with standard G2
-            "rule_g2_horizontals",      # shared with standard G2
-            "rule_g2exp_verticals",
-            "rule_g2exp_ab_bars",
-            "rule_g2_right_angle",      # shared with standard G2
+            "rule_g2exp_bottom_mat",
             "rule_g2exp_hoops",
+            "rule_g2exp_right_angle",
+            "rule_g2exp_verticals",
+            "rule_g2exp_horizontals",
+            "rule_g2exp_ab_bars",
+            "rule_g2exp_pipe_bars",
         ]
 
     def evaluate_triggers(self, params: Params) -> list[str]:

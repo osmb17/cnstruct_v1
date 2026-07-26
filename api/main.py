@@ -638,6 +638,25 @@ def export_xml(req: GenerateRequest) -> Response:
     )
 
 
+@app.post("/api/export/xml-asa")
+def export_xml_asa(req: GenerateRequest) -> Response:
+    """Generate the barlist as an aSa ReleaseExchange XML (fab-shop import)."""
+    template = _resolve_template(req.template)
+    bars, params_raw = _export_rows(template, req)
+
+    from web.exporters import make_release_xml
+
+    job_info = _stamp_edited({k: v for k, v in (req.job_info or {}).items() if v}, req)
+    xml = make_release_xml(bars, params_raw, template.name, job_info or None)
+
+    filename = f"{template.name.replace(' ', '_')}_asa_release.xml"
+    return Response(
+        content=xml,
+        media_type="application/xml",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 @app.post("/api/export/xlsx")
 def export_xlsx(req: GenerateRequest) -> Response:
     """Generate the barlist and return a formatted Excel (.xlsx) download."""
@@ -740,7 +759,7 @@ def _bars_from_payload(items: list[ExportBarIn]):
 @app.post("/api/export_bars/{format}")
 def export_bars(format: str, req: ExportBarsRequest) -> Response:
     """Export an explicit bar list (no engine run) as csv, pdf, xml, or xlsx."""
-    if format not in {"csv", "pdf", "xml", "xlsx"}:
+    if format not in {"csv", "pdf", "xml", "xml-asa", "xlsx"}:
         raise HTTPException(status_code=400, detail=f"Unsupported format '{format}'")
     if not req.bars:
         raise HTTPException(status_code=400, detail="No bars to export")
@@ -774,6 +793,14 @@ def export_bars(format: str, req: ExportBarsRequest) -> Response:
         from web.exporters import make_xml
         return Response(
             content=make_xml(bars, name, job_info or None),
+            media_type="application/xml",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    if format == "xml-asa":
+        from web.exporters import make_release_xml
+        filename = f"{name.replace(' ', '_')}_asa_release.xml"
+        return Response(
+            content=make_release_xml(bars, None, name, job_info or None),
             media_type="application/xml",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )

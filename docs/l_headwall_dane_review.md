@@ -93,6 +93,12 @@ Files:
 - **Deferred:** the qty needs the plan's footing-longitudinal spacing (not
   DS31's number); the shape (2 straight vs 1 bent L) is a convention call for
   Dane. Touching it also rewrites ~8 locked LI tests.
+- **2026-07-25, second data point:** SM3274 (Rancho Sisquoc Bridge, same LLW
+  detailer) also runs its wingwall FTG LONGL as *straight* bars, one length per
+  leg — consistent with DS31. Straight footing longitudinals look like LLW's
+  standing convention, strengthening the "2 straight" answer, but it stays a
+  convention call for Dane. Source: `~/VistaSteel/BoxJobs/SM3274 Rancho
+  Sisquoc Bridge/` (XML release + SM3274-1.pdf).
 - **Where:** `rule_lhw_long_invert`.
 
 ## 6. Multi-barrel saddle bar (mk 6B56) — not auto-generated

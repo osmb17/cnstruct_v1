@@ -92,6 +92,188 @@ def make_xml(bars, template_name: str, job_info: dict | None = None) -> str:
     return parseString(tostring(root, encoding="unicode")).toprettyxml(indent="  ")
 
 
+# ── aSa ReleaseExchange export ───────────────────────────────────────────────
+# Matches the production schema at http://www.rebarsoftware.com/xml as observed
+# in a real aSa release file (SM3274 "rel 1 2.xml", Vista Steel / LLW, 2022):
+#   <ReleaseExchange><Release>{header}<LineItems><Item>...</Item></LineItems>
+# Conventions verified against that golden file:
+#   * TotLength/CutLength: feet-inches text, quarter-inch resolution written as
+#     comma-quarters ("3-7,2" = 3'-7 1/2"), single-digit feet padded with a
+#     leading space (" 4-0"); Dimension <Length> values are NOT padded.
+#   * Weight (int lb) = lb/ft x TotLength(ft) x qty  (golden items 2/4/5/11).
+#   * LineType is the CRSI light/heavy BENDING split, not a bar-size split:
+#     straight bars -> Straight; stirrup/tie bends (aSa BendIDs S*/T*, plus any
+#     #3 bent bar) -> Light; all other bent bars -> Heavy.  (The golden file has
+#     #4 bars as both Light [S3, T9] and Heavy [02], ruling out size-based.)
+#   * BVBS is a constant stub "BF2D@Hj<JobID>@r<RelID>@i1-" on every Mark (the
+#     golden file uses i1 on all 16 items of both releases; it is a truncated
+#     BVBS header, not a per-item index), so we emit the same constant pattern.
+#   * BCD (bend pin diameter) uses unicode fraction glyphs ("0-2½").  Golden
+#     values look like aSa shop defaults we can't reproduce exactly; we emit
+#     the ACI/CRSI standard pin diameter (4db stirrup #3-#5, else 6db, 8db for
+#     #9-#11) as a documented approximation.
+#   * MarkID is a numeric shop mark: size digit x 100 + a running number
+#     starting at 11 (golden: 411, 412, 413, 514); identical bent geometry
+#     reuses the same MarkID.
+
+_ASA_NS = "http://www.rebarsoftware.com/xml"
+_ASA_GRADE = "A706/60"
+
+# (DimID, BarRow attr) in aSa bend-chart order
+_ASA_LEGS = [("A", "leg_a_in"), ("B", "leg_b_in"), ("C", "leg_c_in"),
+             ("D", "leg_d_in"), ("E", "leg_e_in"), ("F", "leg_f_in"),
+             ("G", "leg_g_in"), ("J", "leg_j_in"), ("K", "leg_k_in"),
+             ("O", "leg_o_in")]
+
+
+def asa_ft_in(inches: float, pad: bool = False) -> str:
+    """aSa feet-inches text: 216 → "18-0"; 43.5 → "3-7,2" (comma = quarters).
+
+    pad=True prepends a space when feet is a single digit (" 4-0"), matching
+    the golden file's TotLength/CutLength column alignment.
+    """
+    q = int(round(inches * 4))          # total quarter-inches
+    ft, rem = divmod(q, 48)
+    whole, quarters = divmod(rem, 4)
+    s = f"{ft}-{whole}" + (f",{quarters}" if quarters else "")
+    if pad and ft < 10:
+        s = " " + s
+    return s
+
+
+def _asa_glyph_in(inches: float) -> str:
+    """0-x fraction-glyph format used by <BCD>: 2.5 → "0-2½"."""
+    ft = int(inches // 12)
+    rem = inches - ft * 12
+    whole = int(rem)
+    frac = {1: "¼", 2: "½", 3: "¾"}.get(int(round((rem - whole) * 4)) % 4, "")
+    return f"{ft}-{whole}{frac}"
+
+
+def _asa_bend_id(bar) -> str:
+    """aSa BendID: explicit bend_type (zero-padded when numeric, "2" → "02"),
+    else the shape-chart default (e.g. shape "S6"/"T9" pass through)."""
+    from web.shapes import bend_num
+    bid = bend_num(bar).strip()
+    return bid.zfill(2) if bid.isdigit() else bid
+
+
+def _asa_line_type(bar, bend_id: str, has_mark: bool) -> str:
+    """Straight / Light / Heavy per CRSI bending categories (see header)."""
+    if not has_mark:
+        return "Straight"
+    if bar.size == "#3":
+        return "Light"
+    if bend_id[:1].upper() in ("S", "T"):
+        return "Light"
+    if (bar.shape or "").strip().upper() in ("S", "S6", "T9", "T14", "RNG", "RECT"):
+        return "Light"
+    return "Heavy"
+
+
+def make_release_xml(rows, params, template_name: str,
+                     job_info: dict | None = None) -> str:
+    """Emit an aSa "ReleaseExchange" XML release for fabrication-shop import."""
+    from xml.dom.minidom import parseString
+    from xml.etree.ElementTree import Element, SubElement, tostring
+
+    from vistadetail.engine.hooks import BAR_WEIGHT_LB_FT, min_bend_diameter
+
+    ji = job_info or {}
+    job_id = str(ji.get("Job #") or ji.get("JobID") or "CNSTRUCT").replace(" ", "")
+    rel_id = str(ji.get("Release") or "1").zfill(5)
+    the_date = str(ji.get("Date") or date.today().isoformat())
+    detailer = str(ji.get("Detailer") or "").upper()
+    bvbs = f"BF2D@Hj{job_id}@r{rel_id}@i1-"
+
+    root = Element("ReleaseExchange")
+    root.set("xsi:schemaLocation",
+             f"{_ASA_NS} {_ASA_NS}/ReleaseExchange.xsd")
+    root.set("xmlns:xsi", "http://www.w3.org/2001/XMLSchema-instance")
+    root.set("xmlns", _ASA_NS)
+    release = SubElement(root, "Release")
+
+    def txt(parent, tag, value=""):
+        el = SubElement(parent, tag)
+        if value != "":
+            el.text = str(value)
+        return el
+
+    txt(release, "JobID", job_id)
+    txt(release, "RelID", rel_id)
+    desc = str(ji.get("Project") or template_name).upper()
+    txt(release, "Description", desc)
+    txt(release, "Description2", desc)
+    txt(release, "System", "Imperial")
+    barwgt_el = txt(release, "BarWgt", "0")       # patched after items are built
+    totwgt_el = txt(release, "TotalWgt", "0")
+    txt(release, "Structure", str(ji.get("Structure") or ""))
+    txt(release, "DateWanted", the_date)
+    txt(release, "DetailerID", detailer)
+    txt(release, "DateDetailed", f"{the_date}T00:00:00")
+    txt(release, "Status", "Listed")
+    txt(release, "ReCutCode")
+    txt(release, "DateOrdered", the_date)
+    txt(release, "TimeOrdered", "00:00:00")
+    line_items = SubElement(release, "LineItems")
+
+    total_wgt = 0
+    mark_ids: dict[tuple, int] = {}     # identical bent geometry shares a MarkID
+    for num, b in enumerate(rows, start=1):
+        size_num = int(b.size.lstrip("#"))
+        legs = [(dim, float(getattr(b, attr)))
+                for dim, attr in _ASA_LEGS if getattr(b, attr, None)]
+        bend_id = _asa_bend_id(b)
+        has_mark = bool(legs) and bool(bend_id)
+        line_type = _asa_line_type(b, bend_id, has_mark)
+
+        cut_in = float(b.length_in)                       # our stock length
+        tot_in = sum(v for _, v in legs) if legs else cut_in
+        weight = int(round(BAR_WEIGHT_LB_FT.get(b.size, 0.0)
+                           * (tot_in / 12.0) * b.qty))
+        total_wgt += weight
+
+        item = SubElement(line_items, "Item")
+        txt(item, "ItemNum", num)
+        txt(item, "Quantity", b.qty)
+        txt(item, "LineType", line_type)
+        part = SubElement(item, "Part")
+        txt(part, "PartID", f"{size_num}+")
+        txt(part, "Size", b.size)
+        txt(part, "Grade", _ASA_GRADE)
+        txt(part, "Coating")
+        txt(part, "Shape", "D")
+        txt(item, "TotLength", asa_ft_in(tot_in, pad=True))
+        txt(item, "CutLength", asa_ft_in(cut_in, pad=True))
+
+        if has_mark:
+            key = (b.size, bend_id, tuple(legs))
+            if key not in mark_ids:
+                mark_ids[key] = size_num * 100 + 10 + len(mark_ids) + 1
+            mark = SubElement(item, "Mark")
+            txt(mark, "MarkID", mark_ids[key])
+            txt(mark, "BendID", bend_id)
+            dims = SubElement(mark, "Dimensions")
+            for dim_id, val in legs:
+                d = SubElement(dims, "Dimension")
+                txt(d, "DimID", dim_id)
+                txt(d, "Length", asa_ft_in(val))
+            txt(mark, "BCD", _asa_glyph_in(
+                min_bend_diameter(b.size, is_stirrup=(line_type == "Light"))))
+            txt(mark, "BVBS", bvbs)
+
+        if b.mark:
+            txt(item, "LineRemark", b.mark)
+        txt(item, "Weight", weight)
+
+    barwgt_el.text = str(total_wgt)
+    totwgt_el.text = str(total_wgt)
+
+    pretty = parseString(tostring(root, encoding="unicode")).toprettyxml(indent="\t")
+    body = pretty.split("\n", 1)[1]     # drop minidom's own declaration
+    return '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n' + body
+
+
 def make_xlsx(bars, template_name: str, job_info: dict | None = None) -> bytes:
     """Generate a formatted Excel (.xlsx) barlist.
 

@@ -274,6 +274,12 @@ Smaller, well-contained questions on otherwise confirmed templates:
 - **Junction structure corner bars at large openings.** For openings five feet
   and larger we add four right-angle bars per corner at a computed leg length.
   Both the count and the leg length need confirming against the plan detail.
+- **Unused 4th junction gold config (2026-07-25).** `DS4 Junction Structure.pdf`
+  in `~/VistaSteel/BoxJobs/SB3129 Caltrans Drop Inlets/` is a fully dimensioned
+  D91 job: 10'x10' outside, height 9.4', D1=D2=72" pipes, Hb=7.73', with the
+  governing D91B rows marked (span 10' -> a bars #6@4.5, ts/bs 10.5"; Hb 8.5'
+  -> c bars #6@5, 9" sidewall). It exercises the LARGE-span end of the tables,
+  past all three existing golds. Worth encoding as a test — not yet done.
 
 ---
 

@@ -336,9 +336,13 @@ _REF_MAP: dict[str, str] = {
     "rule_g2_hoops":                "Caltrans D72B — G2 inlet hoops (S6)",
     # ── G2 Expanded Inlet ────────────────────────────────────────────────────
     "rule_g2exp_geometry":          "Caltrans D72B — G2 expanded inlet geometry",
+    "rule_g2exp_bottom_mat":        "Caltrans D72B — G2 expanded inlet bottom mat",
+    "rule_g2exp_horizontals":       "Caltrans D72B — G2 expanded inlet horizontal wall bars",
     "rule_g2exp_verticals":         "Caltrans D72B — G2 expanded inlet vertical bars",
     "rule_g2exp_ab_bars":           "Caltrans D72B — G2 expanded inlet A/B bars",
+    "rule_g2exp_right_angle":       "Caltrans D72B — G2 expanded inlet outside verts",
     "rule_g2exp_hoops":             "Caltrans D72B — G2 expanded inlet hoops (S6/T14)",
+    "rule_g2exp_pipe_bars":         "Caltrans D72B — G2 expanded inlet pipe-opening bars",
     # ── G2 Expanded Inlet Top ─────────────────────────────────────────────────
     "rule_g2exptop_geometry":       "Caltrans D72B — G2 expanded inlet top geometry",
     "rule_g2exptop_verticals":      "Caltrans D72B — G2 expanded inlet top vertical bars",

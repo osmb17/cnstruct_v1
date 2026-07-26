@@ -21,11 +21,15 @@ from vistadetail.engine.rules.inlet_wall_rules import (
     rule_g2_right_angle,
     rule_g2_hoops,
     rule_g2_pipe_bars,
-    # Vista Excel-matched G2 Expanded Inlet rules
+    # G2 Expanded Inlet rules (Dane 31-sheet gold, 2026-07-26)
     rule_g2exp_geometry,
+    rule_g2exp_bottom_mat,
+    rule_g2exp_horizontals,
     rule_g2exp_verticals,
     rule_g2exp_ab_bars,
+    rule_g2exp_right_angle,
     rule_g2exp_hoops,
+    rule_g2exp_pipe_bars,
     # Vista Excel-matched G2 Inlet Top rules
     rule_g2top_geometry,
     rule_g2top_verticals,
@@ -204,6 +208,8 @@ from vistadetail.engine.rules.gt_inlet_rules import (
     # GT3
     rule_gt3_validate, rule_gt3_geometry, rule_gt3_bottom_mat,
     rule_gt3_wall_bars, rule_gt3_curb,
+    rule_gt4_validate, rule_gt4_geometry, rule_gt4_bottom_mat,
+    rule_gt4_wall_bars, rule_gt4_curb,
 )
 
 from vistadetail.engine.rules.catch_basin_rules import (
@@ -240,11 +246,15 @@ RULE_REGISTRY: dict = {
     "rule_g2_right_angle":           rule_g2_right_angle,
     "rule_g2_hoops":                 rule_g2_hoops,
     "rule_g2_pipe_bars":             rule_g2_pipe_bars,
-    # G2 Expanded Inlet — Vista Excel-matched
+    # G2 Expanded Inlet — Dane 31-sheet gold
     "rule_g2exp_geometry":           rule_g2exp_geometry,
+    "rule_g2exp_bottom_mat":         rule_g2exp_bottom_mat,
+    "rule_g2exp_horizontals":        rule_g2exp_horizontals,
     "rule_g2exp_verticals":          rule_g2exp_verticals,
     "rule_g2exp_ab_bars":            rule_g2exp_ab_bars,
+    "rule_g2exp_right_angle":        rule_g2exp_right_angle,
     "rule_g2exp_hoops":              rule_g2exp_hoops,
+    "rule_g2exp_pipe_bars":          rule_g2exp_pipe_bars,
     # G2 Inlet Top — Vista Excel-matched
     "rule_g2top_geometry":           rule_g2top_geometry,
     "rule_g2top_verticals":          rule_g2top_verticals,
@@ -427,4 +437,10 @@ RULE_REGISTRY: dict = {
     "rule_gt3_bottom_mat":           rule_gt3_bottom_mat,
     "rule_gt3_wall_bars":            rule_gt3_wall_bars,
     "rule_gt3_curb":                 rule_gt3_curb,
+    # GT4 Inlet (D72D/D73D, plan-derived pending Dane barlist)
+    "rule_gt4_validate":             rule_gt4_validate,
+    "rule_gt4_geometry":             rule_gt4_geometry,
+    "rule_gt4_bottom_mat":           rule_gt4_bottom_mat,
+    "rule_gt4_wall_bars":            rule_gt4_wall_bars,
+    "rule_gt4_curb":                 rule_gt4_curb,
 }

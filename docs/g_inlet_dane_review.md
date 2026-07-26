@@ -135,3 +135,102 @@ A/B exterior−4.5 spans. Open items moved to the master list, section
 "2026-07-25 gold sweep" in `OPEN_QUESTIONS.md`: the thick-wall #6@4.5 / #6@4
 wall schedule, the missing RA-L2 and pipe-opening families, ext−6 fencepost
 counting, dual notch strips with B @12oc, and the ±1" vertical leg constants.
+
+## 2026-07-26: G2 Expanded rebuilt to the 31 gold sheets (template v6.0)
+
+All of the 7-25 sweep items above are now **closed** — the corpus answered
+every one of them. The 31 `Ex.g2.inlet.exp` sheets (interior 3'-0" × 4'-6",
+grate Type 24, two 24" OD pipes; T = 11" for H = 8'-1"…20'-0", T = 12" for
+H = 6'-0"…8'-5") are reproduced **row for row, sheet for sheet**, except for
+three internal contradictions in Dane's own sheets (listed below, not fitted).
+
+Notation: `XE` = X exterior, `YE` = expanded Y exterior, `xb` = XE − 6,
+`yb` = YE − 6, `L1` = X_int + T − grate − 5 (the gut), `E` = YE/2 − 18 − 5
+(the notch), `H` = wall height in inches.
+
+### The model, as built
+
+| Family | Size / spacing | Quantity | Dimensions |
+|---|---|---|---|
+| Bottom mat BM1 / BM2 | #5 @5" | `CEIL(xb/5)` / `CEIL(yb/5)` | spans `yb` / `xb` |
+| Hoops L1 (S6) | #5 @5" | `CEIL(yb/5)` | B = D = `L1` |
+| Hoops L2 (T14 notch) | #5 @5" | `2 × CEIL(xb/5)` | E = `E`, C = E−2 |
+| Outside verts L1 | #5 @6" | `CEIL(yb/6)` | straight `CEIL(2.5×L1)`, field-bent leaving L1 up |
+| Outside verts L2 | #5 @6" | `2 × CEIL(xb/6)` | straight `CEIL(2.5×E)`, field-bent leaving E up |
+| Verticals V1 / V2 | #6 @4.5" | total `CEIL(2(xb+yb)/4.5)`; V2 = `CEIL(yb/4.5)`; V1 = total − V2 | V1 leg `H+15"`, V2 leg `H+5"`, both + 1'-0" slab tail |
+| Horizontals | #6 @4" | `2 × (FLOOR(H/4) + 2)` per direction | spans `yb` / `xb`, 1'-0" legs EE |
+| A1 / B1 (over L1) | #5 / #4 | `MAX(3, CEIL(L1/5))` / `MAX(2, ROUND(L1/6))` | span Y_ext − 4½" + 8" U-tails |
+| A2 / B2 (notch) | #5 / #4 | `2 × MAX(3, CEIL(E/5))` / `2 × MAX(2, ROUND(E/6))` | span X_ext − 4½" + 8" U-tails |
+| Pipe opening | #6 | 2 + 4 per pipe | span `yb` + 1'-2" legs; 2'-4" + 1'-10"(45°) + 2'-4" |
+
+What changed from the old (Excel-derived) model:
+
+1. **Wall schedule is #6 @4.5" verts / #6 @4" horizontals, full height.** The
+   old model used #5 @5" verts and the standard-G2 two-zone horizontals
+   (#6 top 2 ft, #5 below). The expanded template now has its own
+   `rule_g2exp_horizontals`; `rule_g2_horizontals` is untouched and still
+   serves G2 Inlet, G2 Inlet Top and G2 Expanded Inlet Top.
+2. **Vertical lengths** are `H+15` / `H+5` wall legs + 1'-0" slab tail
+   (same convention Dane confirmed for the standard G2), not `h_adj`-based.
+3. **Everything keys off the EXPANDED Y** (`yb = Y_exp − 6"`), not the
+   main-box Y. The old bottom mat and hoop counts used the main-box `y_bar`
+   and the raw exterior, giving e.g. 16 L1 hoops where gold shows 14.
+4. **Two notch strips, not one.** The grate is centred in the expanded Y —
+   which is exactly what `E = YE/2 − 18 − 5` already assumed — so the L2
+   hoops, the L2 outside verts and the A2/B2 bars are all doubled
+   (gold 22 notched hoops vs the old 24 from a single strip).
+5. **Outside verts exist in BOTH directions.** The old template borrowed the
+   standard-G2 grate-driven rule, which only produced the L1 family. They are
+   also delivered *straight* (one printed length = `CEIL(2.5 × leg)`) and
+   field-bent, not pre-bent L's.
+6. **B-bar counts are ROUND(dim/6), not CEIL.** Printed "@12oc". CEIL fits
+   every T=11 sheet but breaks on all six T=12 sheets; ROUND fits all 31.
+7. **Pipe-opening bars wired in** (`rule_g2exp_pipe_bars`, mirroring the
+   standard-G2 rule but spanning the expanded `yb`), with `num_pipes` /
+   `pipe_wall` inputs. Default is 0 to match the standard G2; every gold
+   sheet uses 2 in the Y direction.
+8. `num_structures` now multiplies **every** family in this template
+   (previously verticals and A/B bars ignored it).
+
+Locked by `TestG2ExpandedGoldCorpus` (all 31 sheets × 6 assertions) and
+`TestG2ExpandedEndToEnd` in `vistadetail/tests/test_engine.py`.
+
+### The three anomalous sheets (Dane's own contradictions — NOT fitted)
+
+1. **`t11.h.8.1` (H = 8'-1")** prints **50** horizontals per direction; every
+   other sheet follows `2 × (FLOOR(H/4) + 2)`, which gives 52 here. The next
+   sheet up (H = 8'-6") prints 54 = the formula. Treated as a slip.
+2. **`t11.h.9` (H = 9'-0") and `t11.h.9.6` (H = 9'-6")** print the vertical
+   split as **43 / 12** instead of 39 / 16. The **total (55) is identical** —
+   it is a redistribution between the two families, not a different count.
+   Both neighbours (8'-6" and 10'-0") print 39 / 16.
+3. **`t11.h.14.6`** prints the **T = 12 dimension values under a T = 11
+   header**: every length row (horizontals 6'-0"/4'-6", A/B 6'-1½"/4'-7½",
+   pipe bars 6'-0") is the T=12 figure, while the two bottom-mat rows still
+   print the T=11 values (5'-10"/4'-4"). Quantities are all T=11-correct.
+
+The gold-corpus test skips exactly these assertions, with the reason printed.
+**Ask Dane** whether any of the three is intentional; if the 9'-0"/9'-6"
+redistribution is real there is a rule we have not found (nothing else in the
+corpus changes at those heights).
+
+### Still open on the expanded G2
+
+1. **Main-box Y vs expanded Y.** Every sheet in the corpus is a single box
+   (`y_dim_ft == y_expanded_ft`), so the corpus cannot say which Y governs
+   when they differ. As built: the mat, hoops, verticals, horizontals,
+   right angles and pipe bars use the **expanded** Y; the A1/B1 span still
+   uses the **main-box** Y (`y_ext − 4½"`). Need a two-Y sheet from Dane to
+   settle it — or confirmation that the expanded G2 is always one box, in
+   which case `y_dim_ft` should be dropped from the template.
+2. **Grate Type 18 / other interiors.** The whole corpus is Type 24 with a
+   3'-0" × 4'-6" interior. The grate deduction only enters through `L1` and
+   the fixed 18" half-width in `E`; a Type 18 expanded sheet would confirm
+   that `E` uses grate/2 rather than a constant 18".
+3. **`CEIL(2.5 × leg)` on the outside verts** is exact on all 31 sheets, but
+   2.5 is a stock-length rule of thumb (deck leg + 1.5 × leg). Worth one
+   sentence from Dane on where the 1.5 comes from.
+4. **3D / DXF placement has no pipe-opening bars** for either G2 template
+   (`web/rebar3d.py` buckets mat / horizontals / verticals / A-B / right
+   angle / hoops only), so a run with `num_pipes > 0` places fewer bars than
+   the barlist carries. Barlist output is unaffected. Owner: Waldo.

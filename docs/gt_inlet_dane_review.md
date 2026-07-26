@@ -59,8 +59,19 @@ Same fixed interior and length model as GT1 (2'-6" / 6'-11" bars). Deltas:
    interior + 2T − 6, not interior + T. The two coincide at T=6 (the only
    G1/G3/G5 data point), so the standard G-inlet model may under-length bars
    at T>6. Do NOT change g_type_inlet_rules without Dane confirming.
-5. **GT4**: barlist still pending. GT3 arrived 2026-07-22 and is modeled
-   (see above). Add GT4 when it arrives.
+5. **GT4**: built 2026-07-26 as a PLAN-DERIVED template (no Dane barlist
+   yet), from the D73D sheet + the SB3129 (Caltrans 05-0N7AU4) job markups
+   in `~/VistaSteel/BoxJobs/SB3129 Caltrans Drop Inlets/`. Model: GT2 body
+   (3'-0" interior, T=8" nominal, #6@4 mat, tandem **Type 24** grates) +
+   GT3-style curb (extended wall verticals, variable gutter depression,
+   "MATCH ADJACENT CURB Type A") + the sheet's "#4 Tot 3 ADD" as the curb
+   longitudinals. ASSUMPTIONS pending his gt4 list: `vert_ext=5` (carried
+   from GT2), `curb_ext=9` (carried from GT3), and all counts. Locked by
+   `test_gt4_barlist` with model-computed (not gold) values — replace with
+   his numbers when the list arrives.
+   Note: D73D/D73G are the PRECAST family and allow **H ≤ 6'-9"**; the CIP
+   D72D family the templates model caps at 6'-6". The engine keeps the CIP
+   6'-6" cap for all GT types.
 6. **H scaling**: GT1/GT2 curb bars assumed H-independent (curb rides at the
    top); GT3 curb verts DO scale with H (full-height extended verticals,
    H + 9"). Horizontal/vertical scaling with H uses the same shapes as

@@ -441,11 +441,39 @@ class TestGTInletDaneBarlists:
         cl = f(size="#5", note_contains="Longitudinal in curb")
         assert (cl.qty, cl.length_in, cl.shape) == (3, 83.0, "Str")
 
+    def test_gt4_barlist(self):
+        """GT4 is plan-derived (D73D + SB3129 markups), no Dane gold yet:
+        GT2 body (3'-0" interior, T=8", #6@4 mat) + GT3-style extended-wall-
+        vertical curb + the sheet's 3 #4 ADD longitudinals.  Values below are
+        computed from the model, not from a Dane barlist -- update when his
+        gt4 list arrives (docs/gt_inlet_dane_review.md)."""
+        rows = self._rows("GT4 Inlet", 8.0)
+        f = lambda **kw: self._find(rows, **kw)
+        # Bottom mat #6 @4oc: same body as GT2 -> 22 x 3'-10", 12 x 7'-3"
+        bm1 = f(size="#6", note_contains="spans width")
+        bm2 = f(size="#6", note_contains="spans length")
+        assert (bm1.qty, bm1.length_in) == (22, 46.0)
+        assert (bm2.qty, bm2.length_in) == (12, 87.0)
+        # Verticals: 46 #5, leg = H+5" = 6'-11", 1'-0" foot
+        vb = f(size="#5", note_contains="Verticals all around")
+        assert (vb.qty, vb.leg_a_in, vb.length_in) == (46, 83.0, 93.5)
+        # Horizontals: floor(78/6)+2 = 15 courses -> 30 per direction
+        hw = f(size="#5", note_contains="width walls")
+        hl = f(size="#5", note_contains="length walls")
+        assert (hw.qty, hw.length_in) == (30, 67.0)
+        assert (hl.qty, hl.length_in) == (30, 108.0)
+        # Curb: extended wall verticals H+9" @6oc along the curb wall
+        cv = f(size="#5", note_contains="extended wall vertical")
+        assert (cv.qty, cv.leg_a_in, cv.length_in) == (15, 87.0, 97.5)
+        # Curb longitudinals: D73D Section E-E "#4 Tot 3 ADD"
+        cl = f(size="#4", note_contains="Longitudinal in curb")
+        assert (cl.qty, cl.length_in, cl.shape) == (3, 87.0, "Str")
+
     def test_gt_inlets_no_bend_warnings(self):
-        """Every GT1/GT2/GT3 bar must satisfy the bend-dim gate."""
+        """Every GT1/GT2/GT3/GT4 bar must satisfy the bend-dim gate."""
         from vistadetail.engine.bend_types import validate_bar_row_dims
         for name, t in (("GT1 Inlet", 6.0), ("GT2 Inlet", 8.0),
-                        ("GT3 Inlet", 6.0)):
+                        ("GT3 Inlet", 6.0), ("GT4 Inlet", 8.0)):
             for r in self._rows(name, t):
                 if not r.bend_type:
                     continue
@@ -2257,53 +2285,66 @@ class TestG2ExpInletGeometry:
 
 class TestG2ExpInletVerticals:
     """
-    Dane-confirmed vertical bars for X=Y=5'-8\" T=9 H=5'-0\":
-      V1: shape=L, leg_a=h_adj+12\"=76\", leg_b=12\", total=88\" (7'-4\")
-      V2: shape=L, leg_a=h_adj=64\", leg_b=12\", total=76\" (6'-4\")
-      V1 qty = CEIL((x_inside*2 + y_inside + 6*T) / 5) = CEIL(198/5) = 40  [n/a — varies with X]
-      V2 qty = CEIL((y_inside + 2*T) / 5) = CEIL(68/5) = 14  [n/a — varies with Y]
+    Vertical bars per Dane's 31-sheet gold corpus (2026-07-26), at
+    X = Y = Y_exp = 5'-8\" (68\"), T = 9, H = 5'-0\":
+      xb = yb = 62\";  total = CEIL(2×(62+62)/4.5) = 56
+      V2 (grate side)  = CEIL(62/4.5) = 14;  V1 = 56 − 14 = 42
+      V1: #6 L, 12\" slab tail + (H+15\") wall leg = 75\" → 87\" total
+      V2: #6 L, 12\" slab tail + (H+5\")  wall leg = 65\" → 77\" total
+    (Was: #5 @5oc off h_adj — the old Excel model, replaced 2026-07-26.)
     """
 
     @pytest.fixture
     def p(self):
         return _g2exp_params(x_dim_ft=68/12, y_dim_ft=68/12,
+                             y_expanded_ft=68/12,
                              wall_height_ft=5.0, wall_thick_in=9,
                              grate_type="Type 24", num_structures=1)
 
     def test_v1_shape_and_length(self, p, log):
-        """V1: L-shape, total = h_adj(64\") + 12\"(body extra) + 12\"(bend) = 88\"."""
+        """V1: L-shape, total = 12\" tail + (H+15\") = 87\" (7'-3\")."""
         bars = rule_g2exp_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
         assert v1.shape == "L"
-        assert v1.length_in == pytest.approx(88.0)   # 7'-4"
+        assert v1.size == "#6"
+        assert v1.length_in == pytest.approx(87.0)
 
     def test_v1_legs(self, p, log):
-        """V1: leg_a = body = h_adj+12\" = 76\", leg_b = top bend = 12\"."""
+        """V1: leg_a = 12\" slab tail, leg_b = H + 15\" = 75\"."""
         bars = rule_g2exp_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
-        assert v1.leg_a_in == pytest.approx(76.0)    # 6'-4"
-        assert v1.leg_b_in == pytest.approx(12.0)    # 1'-0"
+        assert v1.leg_a_in == pytest.approx(12.0)
+        assert v1.leg_b_in == pytest.approx(75.0)
 
     def test_v2_shape_and_length(self, p, log):
-        """V2: L-shape (grate side), total = h_adj(64\") + 12\"(tail) = 76\"."""
+        """V2: L-shape (grate side), total = 12\" tail + (H+5\") = 77\" (6'-5\")."""
         bars = rule_g2exp_verticals(p, log)
         v2 = next(b for b in bars if b.mark == "V2")
         assert v2.shape == "L"
-        assert v2.length_in == pytest.approx(76.0)   # 6'-4"
+        assert v2.size == "#6"
+        assert v2.length_in == pytest.approx(77.0)
 
     def test_v2_legs(self, p, log):
-        """V2: leg_a = h_adj = 64\", leg_b = 1'-0\" L-tail."""
+        """V2: leg_a = 12\" slab tail, leg_b = H + 5\" = 65\"."""
         bars = rule_g2exp_verticals(p, log)
         v2 = next(b for b in bars if b.mark == "V2")
-        assert v2.leg_a_in == pytest.approx(64.0)    # 5'-4"
-        assert v2.leg_b_in == pytest.approx(12.0)    # 1'-0"
+        assert v2.leg_a_in == pytest.approx(12.0)
+        assert v2.leg_b_in == pytest.approx(65.0)
 
-    def test_v1_longer_than_v2(self, p, log):
-        """V1 is always 12\" longer than V2 (extra body foot)."""
+    def test_v1_ten_inches_longer_than_v2(self, p, log):
+        """V1 is always 10\" longer than V2 (the field-bent deck support leg)."""
         bars = rule_g2exp_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
         v2 = next(b for b in bars if b.mark == "V2")
-        assert v1.length_in - v2.length_in == pytest.approx(12.0)
+        assert v1.length_in - v2.length_in == pytest.approx(10.0)
+
+    def test_qty_split_sums_to_perimeter_count(self, p, log):
+        """V1 + V2 = CEIL(2×(xb+yb)/4.5); V2 = CEIL(yb/4.5)."""
+        bars = rule_g2exp_verticals(p, log)
+        v1 = next(b for b in bars if b.mark == "V1")
+        v2 = next(b for b in bars if b.mark == "V2")
+        assert v2.qty == 14
+        assert v1.qty + v2.qty == 56
 
 
 # ---------------------------------------------------------------------------
@@ -2369,13 +2410,14 @@ class TestG2ExpInletABBars:
 
 class TestG2ExpInletHoops:
     """
-    Hoop bars for X=Y=5'-8\" T=9  (grate_type=Type 24):
-      HP1 (S6): gut=30\", stock=2*30+11.5=71.5\" (5'-11 4/8\"), qty=CEIL(96/5)=20
+    Hoop bars for X=Y=5'-8\" T=9, Y_exp=8'-0\"  (grate_type=Type 24):
+      HP1 (S6): gut=30\", stock=2*30+11.5=71.5\" (5'-11 4/8\"),
+        qty=CEIL(yb/5)=CEIL(90/5)=18
       HP2 (T14 notched): E=25\", C=E-2=23\"
         T14 fixed dims: B=4\"(fixed) C=E-2=23\"(var) D=8\"(fixed) E=25\"(notes) F=6\"(notes) G=5\"(fixed)
         Leg mapping (corrected per Dane): leg_a=None leg_b=4\" leg_c=23\" leg_d=8\" leg_g=5\"
         Stock = B+C+D+E+F+G - 6×per_90(#5) = 4+23+8+25+6+5 - 7.5 = 71-7.5 = 63.5\"
-        qty=CEIL(68/5*2)=28
+        qty=2×CEIL(xb/5)=2×CEIL(62/5)=26
 
     Reference: Dane Rios confirmed T14 dims (B=4, D=8, F=6, G=5 fixed; A not shown).
     """
@@ -2399,10 +2441,14 @@ class TestG2ExpInletHoops:
         assert hp1.length_in == pytest.approx(71.5)
 
     def test_hp1_qty(self, p, log):
-        """HP1 qty = CEIL(y_exp_ext / 5) = CEIL(96/5) = 20."""
+        """HP1 qty = CEIL(yb/5) = CEIL((96−6)/5) = 18  (Dane 31-sheet gold).
+
+        Was CEIL(y_exp_ext/5) = 20 — the old model counted across the full
+        exterior instead of the bar span (Y_exp − 6\").
+        """
         bars = rule_g2exp_hoops(p, log)
         hp1 = next(b for b in bars if b.mark == "HP1")
-        assert hp1.qty == 20
+        assert hp1.qty == 18
 
     # -- HP2 --
     def test_hp2_shape(self, p, log):
@@ -2419,10 +2465,14 @@ class TestG2ExpInletHoops:
         assert hp2.length_in == pytest.approx(63.5)
 
     def test_hp2_qty(self, p, log):
-        """HP2 qty = CEIL(x_ext / 5 * 2) = CEIL(68/5*2) = 28."""
+        """HP2 qty = 2 × CEIL(xb/5) = 2 × CEIL((68−6)/5) = 26  (Dane gold).
+
+        Was CEIL(x_ext/5 × 2) = 28 — same two-strip idea, but counted across
+        the full exterior rather than the bar span (X − 6\").
+        """
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.qty == 28
+        assert hp2.qty == 26
 
     def test_hp2_leg_a_t14_b(self, p, log):
         """HP2 A col → T14 B = 4\" (tab width, fixed — Dane Rios sketches 2026-05)."""
@@ -2625,6 +2675,245 @@ class TestG2ExpTopDaneRedraftGold:
         b = self._one(bars, "rule_g2exp_hoops", shape="T14")
         assert b.qty == 30
         assert b.length_in == pytest.approx(35.5)
+
+
+# ---------------------------------------------------------------------------
+# G2 Expanded Inlet — Dane Rios 31-sheet gold corpus (2026-07-26)
+# ---------------------------------------------------------------------------
+#
+# Source: 31 "Ex.g2.inlet.exp" barlists, all with interior 3'-0" x 4'-6",
+# grate Type 24 and two 24" OD pipe openings in the Y direction.
+#   T = 11" for H = 8'-1" .. 20'-0"   (25 sheets)
+#   T = 12" for H = 6'-0" .. 8'-5"    ( 6 sheets)
+# Engine inputs are EXTERIOR: X = 36 + 2T, Y = Y_exp = 54 + 2T.
+#
+# Every row on every sheet is reproduced exactly, with three exceptions that
+# are Dane's own internal contradictions (documented in
+# docs/g_inlet_dane_review.md and skipped below, not fitted):
+#   t11.h.8.1   horizontals 50 printed, 52 from FLOOR(H/4)+2
+#   t11.h.9 / t11.h.9.6   V1/V2 split 43/12 printed vs 39/16 (total 55 kept)
+#   t11.h.14.6  every length row prints the T=12 value under a T=11 header
+#
+# Rows that depend only on T (not H) live in _G2EXP_GOLD_BY_T; the per-sheet
+# table carries only what moves with H.
+
+_G2EXP_GOLD_BY_T = {
+    # family: (qty, primary dimension in inches)
+    11: {"BM1": (11, 70.0), "BM2": (14, 52.0),
+         "HP1": (14, 18.0), "HP2": (22, 15.0),      # HP1 → L1, HP2 → E
+         "RA1": (12, 45.0), "RA2": (18, 38.0),
+         "A1": (4, 71.5), "B1": (3, 71.5),
+         "A2": (6, 53.5), "B2": (6, 53.5),
+         "PB1": (4, 70.0), "PB2": (8, 28.0),
+         "H1": 70.0, "H2": 52.0},                   # horizontal spans (yb, xb)
+    12: {"BM1": (11, 72.0), "BM2": (15, 54.0),
+         "HP1": (15, 19.0), "HP2": (22, 16.0),
+         "RA1": (12, 48.0), "RA2": (18, 40.0),
+         "A1": (4, 73.5), "B1": (3, 73.5),
+         "A2": (8, 55.5), "B2": (6, 55.5),
+         "PB1": (4, 72.0), "PB2": (8, 28.0),
+         "H1": 72.0, "H2": 54.0},
+}
+
+# (sheet, T, H_in, V1 qty, V2 qty, horizontal qty per direction)
+_G2EXP_GOLD_SHEETS = [
+    ("t11.h.8.1",  11,  97, 39, 16,  50),   # horiz anomaly (formula: 52)
+    ("t11.h.8.6",  11, 102, 39, 16,  54),
+    ("t11.h.9",    11, 108, 43, 12,  58),   # vert-split anomaly (39/16)
+    ("t11.h.9.6",  11, 114, 43, 12,  60),   # vert-split anomaly (39/16)
+    ("t11.h.10",   11, 120, 39, 16,  64),
+    ("t11.h.10.6", 11, 126, 39, 16,  66),
+    ("t11.h.11",   11, 132, 39, 16,  70),
+    ("t11.h.11.6", 11, 138, 39, 16,  72),
+    ("t11.h.12",   11, 144, 39, 16,  76),
+    ("t11.h.12.6", 11, 150, 39, 16,  78),
+    ("t11.h.13",   11, 156, 39, 16,  82),
+    ("t11.h.13.6", 11, 162, 39, 16,  84),
+    ("t11.h.14",   11, 168, 39, 16,  88),
+    ("t11.h.14.6", 11, 174, 39, 16,  90),   # T=12 dims under a T=11 header
+    ("t11.h.15",   11, 180, 39, 16,  94),
+    ("t11.h.15.6", 11, 186, 39, 16,  96),
+    ("t11.h.16",   11, 192, 39, 16, 100),
+    ("t11.h.16.6", 11, 198, 39, 16, 102),
+    ("t11.h.17",   11, 204, 39, 16, 106),
+    ("t11.h.17.6", 11, 210, 39, 16, 108),
+    ("t11.h.18",   11, 216, 39, 16, 112),
+    ("t11.h.18.6", 11, 222, 39, 16, 114),
+    ("t11.h.19",   11, 228, 39, 16, 118),
+    ("t11.h.19.6", 11, 234, 39, 16, 120),
+    ("t11.h.20",   11, 240, 39, 16, 124),
+    ("t12.h.6.0",  12,  72, 40, 16,  40),
+    ("t12.h.6.6",  12,  78, 40, 16,  42),
+    ("t12.h.7",    12,  84, 40, 16,  46),
+    ("t12.h.7.6",  12,  90, 40, 16,  48),
+    ("t12.h.8.0",  12,  96, 40, 16,  52),
+    ("t12.h.8.5",  12, 101, 40, 16,  54),
+]
+
+_G2EXP_HORIZ_ANOMALY = {"t11.h.8.1"}
+_G2EXP_VERT_ANOMALY  = {"t11.h.9", "t11.h.9.6"}
+_G2EXP_DIM_ANOMALY   = {"t11.h.14.6"}
+
+
+def _g2exp_gold_bars(t_in: int, h_in: int) -> dict:
+    """Run the full G2 Expanded rule chain and return {mark: BarRow}."""
+    from vistadetail.engine.reasoning_logger import ReasoningLogger
+    from vistadetail.engine.rules import RULE_REGISTRY
+    raw = G2EXP_TEMPLATE.input_defaults()
+    raw.update({
+        "x_dim_ft": (36 + 2 * t_in) / 12,
+        "y_dim_ft": (54 + 2 * t_in) / 12,
+        "y_expanded_ft": (54 + 2 * t_in) / 12,
+        "wall_height_ft": h_in / 12,
+        "wall_thick_in": t_in,
+        "grate_type": "Type 24",
+        "num_structures": 1,
+        "num_pipes": 2,
+        "pipe_wall": "Y",
+    })
+    p = G2EXP_TEMPLATE.parse_and_validate(raw)
+    lg = ReasoningLogger(sheet=None)
+    bars = []
+    for name in G2EXP_TEMPLATE.rules:
+        bars.extend(RULE_REGISTRY[name](p, lg))
+    return {b.mark: b for b in bars}
+
+
+@pytest.mark.parametrize("sheet,t_in,h_in,v1,v2,horiz", _G2EXP_GOLD_SHEETS)
+class TestG2ExpandedGoldCorpus:
+    """Every bar on all 31 of Dane's expanded-G2 sheets."""
+
+    def test_all_families_present(self, sheet, t_in, h_in, v1, v2, horiz):
+        bars = _g2exp_gold_bars(t_in, h_in)
+        assert set(bars) == {"BM1", "BM2", "HP1", "HP2", "RA1", "RA2",
+                             "V1", "V2", "H1", "H2",
+                             "A1", "B1", "A2", "B2", "PB1", "PB2"}
+
+    def test_h_independent_quantities(self, sheet, t_in, h_in, v1, v2, horiz):
+        """Mat, hoop, right-angle, A/B and pipe counts — fixed by T alone."""
+        bars = _g2exp_gold_bars(t_in, h_in)
+        for mark, gold in _G2EXP_GOLD_BY_T[t_in].items():
+            if mark in ("H1", "H2"):
+                continue        # horizontal spans, handled in test_horizontals
+            assert bars[mark].qty == gold[0], f"{sheet} {mark} qty"
+
+    def test_h_independent_dimensions(self, sheet, t_in, h_in, v1, v2, horiz):
+        """Primary dimension of every H-independent row."""
+        if sheet in _G2EXP_DIM_ANOMALY:
+            pytest.skip("sheet prints T=12 dimensions under a T=11 header "
+                        "(Dane transcription slip — see docs/g_inlet_dane_review.md)")
+        bars = _g2exp_gold_bars(t_in, h_in)
+        gold = _G2EXP_GOLD_BY_T[t_in]
+        # bottom mat + right angles: straight bars, dimension is the length
+        for mark in ("BM1", "BM2", "RA1", "RA2"):
+            assert bars[mark].length_in == pytest.approx(gold[mark][1]), f"{sheet} {mark}"
+        # hoops: HP1 prints L1 (S6 B/D legs), HP2 prints E (T14 E column)
+        assert bars["HP1"].leg_b_in == pytest.approx(gold["HP1"][1]), f"{sheet} HP1 L1"
+        assert bars["HP1"].leg_d_in == pytest.approx(gold["HP1"][1]), f"{sheet} HP1 L1"
+        assert bars["HP2"].leg_d_in == pytest.approx(gold["HP2"][1]), f"{sheet} HP2 E"
+        assert bars["HP2"].leg_b_in == pytest.approx(gold["HP2"][1] - 2.0), f"{sheet} HP2 C"
+        # A/B bars: U-bar span + 8" tails
+        for mark in ("A1", "B1", "A2", "B2"):
+            assert bars[mark].leg_b_in == pytest.approx(gold[mark][1]), f"{sheet} {mark}"
+            assert bars[mark].leg_a_in == pytest.approx(8.0)
+            assert bars[mark].leg_c_in == pytest.approx(8.0)
+        # pipe bars
+        assert bars["PB1"].leg_b_in == pytest.approx(gold["PB1"][1]), f"{sheet} PB1 span"
+        assert bars["PB1"].leg_a_in == pytest.approx(14.0)
+        assert bars["PB2"].leg_a_in == pytest.approx(28.0)
+        assert bars["PB2"].leg_b_in == pytest.approx(22.0)
+        assert bars["PB2"].leg_g_in == pytest.approx(28.0)
+
+    def test_bar_sizes(self, sheet, t_in, h_in, v1, v2, horiz):
+        bars = _g2exp_gold_bars(t_in, h_in)
+        expect = {"BM1": "#5", "BM2": "#5", "HP1": "#5", "HP2": "#5",
+                  "RA1": "#5", "RA2": "#5", "V1": "#6", "V2": "#6",
+                  "H1": "#6", "H2": "#6", "A1": "#5", "B1": "#4",
+                  "A2": "#5", "B2": "#4", "PB1": "#6", "PB2": "#6"}
+        for mark, size in expect.items():
+            assert bars[mark].size == size, f"{sheet} {mark} size"
+
+    def test_verticals(self, sheet, t_in, h_in, v1, v2, horiz):
+        """V1/V2 counts and the H+15 / H+5 wall legs with 1'-0" slab tails."""
+        bars = _g2exp_gold_bars(t_in, h_in)
+        assert bars["V1"].leg_a_in == pytest.approx(12.0)
+        assert bars["V2"].leg_a_in == pytest.approx(12.0)
+        assert bars["V1"].leg_b_in == pytest.approx(h_in + 15.0), f"{sheet} V1 leg"
+        assert bars["V2"].leg_b_in == pytest.approx(h_in + 5.0), f"{sheet} V2 leg"
+        # The split is redistributed on two sheets, but the total always holds.
+        assert bars["V1"].qty + bars["V2"].qty == v1 + v2, f"{sheet} vert total"
+        if sheet in _G2EXP_VERT_ANOMALY:
+            pytest.skip("sheet redistributes the V1/V2 split (43/12 vs 39/16) "
+                        "while keeping the total — see docs/g_inlet_dane_review.md")
+        assert bars["V1"].qty == v1, f"{sheet} V1 qty"
+        assert bars["V2"].qty == v2, f"{sheet} V2 qty"
+
+    def test_horizontals(self, sheet, t_in, h_in, v1, v2, horiz):
+        """#6 @4oc full height: 2 × (FLOOR(H/4)+2) per direction, 1'-0" legs."""
+        bars = _g2exp_gold_bars(t_in, h_in)
+        gold = _G2EXP_GOLD_BY_T[t_in]
+        for mark in ("H1", "H2"):
+            assert bars[mark].leg_a_in == pytest.approx(12.0)
+            assert bars[mark].leg_c_in == pytest.approx(12.0)
+        if sheet not in _G2EXP_DIM_ANOMALY:
+            assert bars["H1"].leg_b_in == pytest.approx(gold["H1"]), f"{sheet} H1 span"
+            assert bars["H2"].leg_b_in == pytest.approx(gold["H2"]), f"{sheet} H2 span"
+        if sheet in _G2EXP_HORIZ_ANOMALY:
+            pytest.skip("sheet prints 50 horizontals where every other sheet "
+                        "follows 2×(FLOOR(H/4)+2)=52 — see docs/g_inlet_dane_review.md")
+        assert bars["H1"].qty == horiz, f"{sheet} H1 qty"
+        assert bars["H2"].qty == horiz, f"{sheet} H2 qty"
+
+
+class TestG2ExpandedEndToEnd:
+    """Template wiring: the full pipeline on one gold sheet (T=11, H=8'-6")."""
+
+    @pytest.fixture(scope="class")
+    def bars(self):
+        from vistadetail.engine.templates import TEMPLATE_REGISTRY
+        from vistadetail.engine.reasoning_logger import ReasoningLogger
+        t = TEMPLATE_REGISTRY["G2 Expanded Inlet"]
+        raw = t.input_defaults()
+        raw.update({"x_dim_ft": 58/12, "y_dim_ft": 76/12, "y_expanded_ft": 76/12,
+                    "wall_height_ft": 102/12, "wall_thick_in": 11,
+                    "grate_type": "Type 24", "num_structures": 1,
+                    "num_pipes": 2, "pipe_wall": "Y"})
+        return generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+
+    def test_row_count(self, bars):
+        """16 rows — one per row on Dane's sheet, nothing merged away."""
+        assert len(bars) == 16
+
+    def test_total_bar_count(self, bars):
+        """Sum of Dane's t11.h.8.6 quantities."""
+        assert sum(b.qty for b in bars) == 285
+
+    def test_no_review_flags(self, bars):
+        assert [b.review_flag for b in bars if b.review_flag] == []
+
+    def test_every_row_has_a_ref(self, bars):
+        assert all(b.ref and not b.ref.startswith("See rule_") for b in bars)
+
+    def test_rules_are_expanded_specific(self, bars):
+        """The expanded box no longer borrows the standard-G2 rules."""
+        assert {b.source_rule for b in bars} == {
+            "rule_g2exp_bottom_mat", "rule_g2exp_hoops", "rule_g2exp_right_angle",
+            "rule_g2exp_verticals", "rule_g2exp_horizontals", "rule_g2exp_ab_bars",
+            "rule_g2exp_pipe_bars",
+        }
+
+    def test_num_structures_multiplies(self):
+        """num_structures scales every quantity in the expanded box."""
+        from vistadetail.engine.templates import TEMPLATE_REGISTRY
+        from vistadetail.engine.reasoning_logger import ReasoningLogger
+        t = TEMPLATE_REGISTRY["G2 Expanded Inlet"]
+        raw = t.input_defaults()
+        raw.update({"x_dim_ft": 58/12, "y_dim_ft": 76/12, "y_expanded_ft": 76/12,
+                    "wall_height_ft": 102/12, "wall_thick_in": 11,
+                    "grate_type": "Type 24", "num_structures": 3,
+                    "num_pipes": 2, "pipe_wall": "Y"})
+        bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+        assert sum(b.qty for b in bars) == 285 * 3
 
 
 # ===========================================================================
