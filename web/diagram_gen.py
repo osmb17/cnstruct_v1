@@ -73,8 +73,9 @@ def _fmt_dim_value(field_name: str, value: float) -> str:
         if whole >= 12:
             ft += 1
             whole = 0
-        fmap = {0: "", 1: " 1/8\"", 2: " 1/4\"", 3: " 3/8\"",
-                4: " 1/2\"", 5: " 5/8\"", 6: " 3/4\"", 7: " 7/8\""}
+        # No quote marks here — every return branch below appends the closing "
+        fmap = {0: "", 1: " 1/8", 2: " 1/4", 3: " 3/8",
+                4: " 1/2", 5: " 5/8", 6: " 3/4", 7: " 7/8"}
         fs = fmap.get(eighths, "")
         if ft == 0:
             return f"{whole}{fs}\""
@@ -4444,6 +4445,209 @@ def _diag_g6_inlet() -> bytes:
         "#4 ALL AROUND, TOP 2'-0\" MIN",
         same_slope=True,
     )
+
+
+# ==============================================================================
+# D72B standard-plan PLAN overlays — extra gallery view for the G-type inlets.
+# Base drawings live in static/diagrams/ with EMPTY dimension slots; live values
+# are painted into the slots. Coords are normalized to the ink-cropped image.
+# ==============================================================================
+
+def _in8(v_in: float) -> str:
+    """Inches -> ft-in string at 1/8\" precision, e.g. 35.375 -> 2'-11 3/8\"."""
+    return _fmt_dim_value("x_ft", v_in / 12.0)
+
+
+def _plan_base_img(fname: str, inset: float = 0.0):
+    """Load + ink-crop a D72B plan base; None if missing/blank. ``inset`` cuts
+    a border frame drawn on the sheet (fraction of the first crop) and re-crops."""
+    from pathlib import Path as _Path
+    base = _Path(__file__).parent.parent / "static" / "diagrams" / fname
+    if not base.exists():
+        return None
+    img = _load_base_image(base)
+    try:
+        if int(img[..., :3].min()) >= 250:
+            return None
+    except Exception:
+        return None
+    img = _crop_to_ink(img, 0.04)
+    if inset:
+        ih, iw = img.shape[0], img.shape[1]
+        img = img[int(inset * ih):int((1 - inset) * ih),
+                  int(inset * iw):int((1 - inset) * iw)]
+        img = _crop_to_ink(img, 0.04)
+    return img
+
+
+def _plan_overlay_png(fname: str, title: str, labels, *,
+                      inset: float = 0.0, figw: float = 8.0) -> bytes | None:
+    """Paint (x, y, text, fontsize, rotation) labels onto a plan base image."""
+    img = _plan_base_img(fname, inset)
+    if img is None:
+        return None
+    ih, iw = img.shape[0], img.shape[1]
+    fig, ax = plt.subplots(figsize=(figw, figw * ih / iw))
+    ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
+    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+    ax.set_title(title, fontsize=11, fontweight="bold", color=_LABEL, pad=6)
+    for x, y, txt, fs, rot in labels:
+        ax.text(x, y, txt, transform=ax.transAxes, ha="center", va="center",
+                rotation=rot, rotation_mode="anchor", fontsize=fs, color=_LABEL,
+                fontweight="bold", zorder=6,
+                bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none",
+                          alpha=0.95))
+    return _to_png(fig)
+
+
+def _plan_std_g(fname: str, type_label: str, *, t_min: float = 6.0,
+                slots: dict | None = None) -> bytes | None:
+    """Shared G1/G3/G5/G6 overlay: T slots live, fixed 2'-0\" x 2'-11 3/8\"
+    interior, H in the corner note. ``slots`` gives the per-base coordinates."""
+    s = slots or {}
+    t_in = max(t_min, float(_LIVE_PARAMS.get("wall_thick_in", t_min)))
+    T = _in8(t_in)
+    H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 6.5)) * 12.0)
+    labels = [
+        # right vertical dim: T / 2'-11 3/8" / T
+        (s["rx"], s["rt"], T, 8, 90),
+        (s["rx"], s["rm"], "2'-11 3/8\"", 9, 90),
+        (s["rx"], s["rb"], T, 8, 90),
+        # bottom dim: T / 2'-0" / T
+        (s["bl"], s["by"], T, 8, 0),
+        (s["bm"], s["by"], "2'-0\"", 9, 0),
+        (s["br"], s["by"], T, 8, 0),
+        (0.03, 0.985, f"{type_label}   T = {T}   H = {H}", 9, 0),
+    ]
+    return _plan_overlay_png(fname, f"STANDARD PLAN — {type_label}", labels)
+
+
+def _plan_g1() -> bytes | None:
+    return _plan_std_g("g1w:pipedrawing.png", "TYPE G1 (D72B)", slots=dict(
+        rx=0.945, rt=0.910, rm=0.560, rb=0.212,
+        by=0.082, bl=0.115, bm=0.322, br=0.532))
+
+
+def _plan_g3() -> bytes | None:
+    return _plan_std_g("g3w:pipedrawing.png", "TYPE G3 (D72B)", slots=dict(
+        rx=0.945, rt=0.908, rm=0.558, rb=0.208,
+        by=0.085, bl=0.132, bm=0.338, br=0.542))
+
+
+def _plan_g5() -> bytes | None:
+    return _plan_std_g("g5w:pipedrawing.png", "TYPE G5 (D72B)", slots=dict(
+        rx=0.945, rt=0.910, rm=0.560, rb=0.213,
+        by=0.082, bl=0.115, bm=0.325, br=0.532))
+
+
+def _plan_g6() -> bytes | None:
+    return _plan_std_g("g6drawing.png", "TYPE G6 (D72B)", t_min=6.0, slots=dict(
+        rx=0.940, rt=0.828, rm=0.510, rb=0.196,
+        by=0.085, bl=0.120, bm=0.355, br=0.590))
+
+
+def _plan_std_g2g4(type_label: str, mid_v: str, mid_b: str,
+                   t_in: float) -> tuple[list, str]:
+    """STANDARD TYPE G2 OR G4 base: T slots live; the tall interior (two grate
+    bays) and the bottom interior get the supplied strings."""
+    T = _in8(t_in)
+    labels = [
+        (0.945, 0.905, T, 8, 90),
+        (0.945, 0.560, mid_v, 9, 90),
+        (0.945, 0.215, T, 8, 90),
+        (0.115, 0.082, T, 8, 0),
+        (0.390, 0.082, mid_b, 9, 0),
+        (0.670, 0.082, T, 8, 0),
+    ]
+    return labels, T   # caller appends the corner note then renders
+
+
+def _plan_g2() -> bytes | None:
+    t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9))
+    x_ext = float(_LIVE_PARAMS.get("x_dim_ft", 5.5)) * 12.0
+    y_ext = _LIVE_PARAMS.get("y_dim_ft")
+    y_int = (float(y_ext) * 12.0 - 2 * t_in) if y_ext else 35.375
+    H = _in8(float(_LIVE_PARAMS.get("wall_height_ft", 4.0)) * 12.0)
+    labels, T = _plan_std_g2g4("TYPE G2", _in8(max(x_ext - 2 * t_in, 0)),
+                               _in8(max(y_int, 0)), t_in)
+    labels.append((0.03, 0.985,
+                   f"TYPE G2 (D72B)   T = {T}   H = {H}   X = {_in8(x_ext)}",
+                   9, 0))
+    return _plan_overlay_png("standardg2org4drawing.png",
+                             "STANDARD PLAN — TYPE G2 OR G4", labels)
+
+
+def _plan_g4() -> bytes | None:
+    t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 8)))
+    L = _in8(float(_LIVE_PARAMS.get("x_dim_ft", 4.0)) * 12.0)
+    H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 5.0)) * 12.0)
+    labels, T = _plan_std_g2g4("TYPE G4", L, "2'-11 3/8\"", t_in)
+    labels.append((0.03, 0.985,
+                   f"TYPE G4 (D72B)   T = {T}   H = {H}   L1 = {L}", 9, 0))
+    return _plan_overlay_png("standardg2org4drawing.png",
+                             "STANDARD PLAN — TYPE G2 OR G4", labels)
+
+
+def _plan_g2_expanded() -> bytes | None:
+    t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9))
+    T = _in8(t_in)
+    x_int = float(_LIVE_PARAMS.get("x_dim_ft", 5.667)) * 12.0 - 2 * t_in
+    yexp_int = float(_LIVE_PARAMS.get("y_expanded_ft", 8.0)) * 12.0 - 2 * t_in
+    L2 = max((yexp_int - 35.375) / 2.0, 0)
+    H = _in8(float(_LIVE_PARAMS.get("wall_height_ft", 5.0)) * 12.0)
+    labels = [
+        # left tall dim: expanded interior Y
+        (0.062, 0.520, _in8(max(yexp_int, 0)), 9, 90),
+        # right dim column: T / L2 / grate 2'-11 3/8" / L2 / T
+        (0.955, 0.870, T, 8, 90),
+        (0.955, 0.765, _in8(L2), 8, 90),
+        (0.955, 0.520, "2'-11 3/8\"", 9, 90),
+        (0.955, 0.280, _in8(L2), 8, 90),
+        (0.955, 0.177, T, 8, 90),
+        # bottom dim: T / interior X / T
+        (0.340, 0.075, T, 8, 0),
+        (0.540, 0.075, _in8(max(x_int, 0)), 9, 0),
+        (0.740, 0.075, T, 8, 0),
+        # L1 arrow label
+        (0.425, 0.425, "L1", 7, 0),
+        (0.03, 0.985, f"EXPANDED G2 (D72B)   T = {T}   H = {H}", 9, 0),
+    ]
+    return _plan_overlay_png("expandedg2org4drawing.png",
+                             "STANDARD PLAN — EXPANDED TYPE G2 OR G4", labels,
+                             inset=0.05)
+
+
+_PLAN_VIEW_FN: dict[str, callable] = {
+    "G1 Inlet":          _plan_g1,
+    "G3 Inlet":          _plan_g3,
+    "G5 Inlet":          _plan_g5,
+    "G6 Inlet":          _plan_g6,
+    "G2 Inlet":          _plan_g2,
+    "G4 Inlet":          _plan_g4,
+    "G2 Expanded Inlet": _plan_g2_expanded,
+}
+
+# Gallery label for the extra plan view.
+PLAN_VIEW_LABEL = "Standard Plan (D72B)"
+
+
+def get_plan_view_live(template_name: str, params_dict: dict | None) -> bytes | None:
+    """Extra 'Standard Plan (D72B)' gallery view: the real Caltrans plan drawing
+    with live dimension values painted into its (blank) dimension slots.
+    Returns None for templates without a plan base. Same threading caveats as
+    get_diagram_live (callers hold _DIAGRAM_LOCK)."""
+    global _LIVE_PARAMS
+    fn = _PLAN_VIEW_FN.get(template_name)
+    if not fn:
+        return None
+    saved = dict(_LIVE_PARAMS)
+    _LIVE_PARAMS = dict(params_dict or {})
+    try:
+        return fn()
+    except Exception:
+        return None   # extra view failure is always non-fatal
+    finally:
+        _LIVE_PARAMS = saved
 
 
 # ==============================================================================

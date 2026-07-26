@@ -547,6 +547,7 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
 
     with _DIAGRAM_LOCK:
         png = diagram_gen.get_diagram_live(template.name, params_raw)
+        plan_png = diagram_gen.get_plan_view_live(template.name, params_raw)
         iso_png = _render_iso(template.name, params_raw)
 
     def _uri(b: bytes | None) -> str | None:
@@ -558,6 +559,8 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
     views = []
     if png:
         views.append({"name": label_2d, "image": _uri(png)})
+    if plan_png:
+        views.append({"name": diagram_gen.PLAN_VIEW_LABEL, "image": _uri(plan_png)})
     if iso_png:
         views.append({"name": "Isometric View", "image": _uri(iso_png)})
 
