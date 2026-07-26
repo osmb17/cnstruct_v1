@@ -238,15 +238,18 @@ def _diag_g2_inlet() -> bytes:
     T = 0.50
     IX, IY = OX - 2 * T, OY - 2 * T
 
-    # Live param: Y exterior label
-    _y_ext_ft_live = float(_LIVE_PARAMS.get("_y_ext_ft", 0))
+    # Live param: Y exterior label. A user-supplied Y is shown as entered; the
+    # derived D72B value (35 3/8" interior + 2T) snaps up to the next 6".
+    _y_ext_ft_live = float(_LIVE_PARAMS.get("_y_ext_ft") or 0)
+    _y_user = _LIVE_PARAMS.get("y_dim_ft")
     if _y_ext_ft_live > 0:
-        _y_ext_in_raw = _y_ext_ft_live * 12.0
-        _y_ext_in_6   = math.ceil(_y_ext_in_raw / 6) * 6
-        _y_ft = int(_y_ext_in_6 // 12)
-        _y_ri = int(_y_ext_in_6 % 12)
-        _y_str = f"{_y_ft}'-{_y_ri}\"" if _y_ri else f"{_y_ft}'-0\""
-        _y_val = f"\n{_y_str}"
+        if _y_user is not None:
+            _y_val = "\n" + _fmt_dim_value("y_dim_ft", float(_y_user))
+        else:
+            _y_ext_in_6 = math.ceil(_y_ext_ft_live * 12.0 / 6) * 6
+            _y_ft = int(_y_ext_in_6 // 12)
+            _y_ri = int(_y_ext_in_6 % 12)
+            _y_val = "\n" + (f"{_y_ft}'-{_y_ri}\"" if _y_ri else f"{_y_ft}'-0\"")
     else:
         _y_val = ""
 
@@ -337,12 +340,15 @@ def _diag_g2_inlet() -> bytes:
             ha="center", va="top", fontsize=7, color=_DIM)
 
     # ── T labels: right side vertical (top and bottom wall thickness) ─────
+    # T repeats on all four walls, so the value rides only the first label and
+    # the rest stay bare letters — same convention the standard plan uses.
+    _t_lbl = f"T = {_DIM_VALUES['T']}" if _DIM_VALUES.get("T") else "T"
     tr_x = OX + 0.15
-    for y0, y1 in [(OY - T, OY), (0, T)]:
+    for i, (y0, y1) in enumerate([(OY - T, OY), (0, T)]):
         ax.annotate("", xy=(tr_x, y1), xytext=(tr_x, y0),
                     arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.8,
                                    mutation_scale=7, shrinkA=0, shrinkB=0))
-        ax.text(tr_x + 0.16, (y0 + y1) / 2, "T",
+        ax.text(tr_x + 0.16, (y0 + y1) / 2, _t_lbl if i == 0 else "T",
                 ha="left", va="center", fontsize=8.5, color=_LABEL, fontweight="bold")
 
     # ── T labels: bottom horizontal (left and right wall thickness) ───────
@@ -4480,23 +4486,38 @@ def _plan_base_img(fname: str, inset: float = 0.0):
     return img
 
 
-def _plan_overlay_png(fname: str, title: str, labels, *,
+def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
                       inset: float = 0.0, figw: float = 8.0) -> bytes | None:
-    """Paint (x, y, text, fontsize, rotation) labels onto a plan base image."""
+    """Paint (x, y, text, fontsize, rotation) labels onto a plan base image.
+
+    Labels sit BESIDE their dimension lines (Caltrans style), not boxed on top
+    of them. ``legend`` is a list of "T = 9\"" strings drawn as a note block in
+    the blank lower-right corner of the sheet."""
     img = _plan_base_img(fname, inset)
     if img is None:
         return None
     ih, iw = img.shape[0], img.shape[1]
-    fig, ax = plt.subplots(figsize=(figw, figw * ih / iw))
+    # Extra strip below the sheet so the legend never lands on the bottom
+    # dimension line, whatever the drawing's own margins are.
+    pad = 0.16 if legend else 0.0
+    fig, ax = plt.subplots(figsize=(figw, figw * (ih / iw + pad)))
     ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
-    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
-    ax.set_title(title, fontsize=11, fontweight="bold", color=_LABEL, pad=6)
+    ax.set_xlim(0, 1); ax.set_ylim(-pad, 1); ax.axis("off")
+    ax.set_title(title, fontsize=11, fontweight="bold", color=_LABEL, pad=8)
+    # Data coords, not transAxes: the image sits at extent [0,1] so the
+    # calibrated positions stay put even with the legend strip added below.
     for x, y, txt, fs, rot in labels:
-        ax.text(x, y, txt, transform=ax.transAxes, ha="center", va="center",
+        ax.text(x, y, txt, ha="center", va="center",
                 rotation=rot, rotation_mode="anchor", fontsize=fs, color=_LABEL,
+                zorder=6,
+                bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none",
+                          alpha=0.9))
+    if legend:
+        ax.text(0.99, -pad * 0.92, "   ".join(legend),
+                ha="right", va="bottom", fontsize=9.5, color=_LABEL,
                 fontweight="bold", zorder=6,
-                bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none",
-                          alpha=0.95))
+                bbox=dict(boxstyle="round,pad=0.5", fc="white", ec="#999",
+                          lw=1.0, alpha=0.95))
     return _to_png(fig)
 
 
@@ -4508,18 +4529,20 @@ def _plan_std_g(fname: str, type_label: str, *, t_min: float = 6.0,
     t_in = max(t_min, float(_LIVE_PARAMS.get("wall_thick_in", t_min)))
     T = _in8(t_in)
     H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 6.5)) * 12.0)
+    # Repeated wall slots carry the bare letter (as the plan does); the value is
+    # given once in the legend. Unique dimensions carry their own value.
     labels = [
         # right vertical dim: T / 2'-11 3/8" / T
-        (s["rx"], s["rt"], T, 8, 90),
+        (s["rx"], s["rt"], "T", 8.5, 90),
         (s["rx"], s["rm"], "2'-11 3/8\"", 9, 90),
-        (s["rx"], s["rb"], T, 8, 90),
+        (s["rx"], s["rb"], "T", 8.5, 90),
         # bottom dim: T / 2'-0" / T
-        (s["bl"], s["by"], T, 8, 0),
+        (s["bl"], s["by"], "T", 8.5, 0),
         (s["bm"], s["by"], "2'-0\"", 9, 0),
-        (s["br"], s["by"], T, 8, 0),
-        (0.03, 0.985, f"{type_label}   T = {T}   H = {H}", 9, 0),
+        (s["br"], s["by"], "T", 8.5, 0),
     ]
-    return _plan_overlay_png(fname, f"STANDARD PLAN — {type_label}", labels)
+    return _plan_overlay_png(fname, f"STANDARD PLAN — {type_label}", labels,
+                             legend=[f"T = {T}", f"H = {H}"])
 
 
 def _plan_g1() -> bytes | None:
@@ -4552,14 +4575,14 @@ def _plan_std_g2g4(type_label: str, mid_v: str, mid_b: str,
     bays) and the bottom interior get the supplied strings."""
     T = _in8(t_in)
     labels = [
-        (0.945, 0.905, T, 8, 90),
+        (0.945, 0.905, "T", 8.5, 90),
         (0.945, 0.560, mid_v, 9, 90),
-        (0.945, 0.215, T, 8, 90),
-        (0.115, 0.082, T, 8, 0),
+        (0.945, 0.215, "T", 8.5, 90),
+        (0.115, 0.082, "T", 8.5, 0),
         (0.390, 0.082, mid_b, 9, 0),
-        (0.670, 0.082, T, 8, 0),
+        (0.670, 0.082, "T", 8.5, 0),
     ]
-    return labels, T   # caller appends the corner note then renders
+    return labels, T   # caller supplies the legend then renders
 
 
 def _plan_g2() -> bytes | None:
@@ -4568,13 +4591,11 @@ def _plan_g2() -> bytes | None:
     y_ext = _LIVE_PARAMS.get("y_dim_ft")
     y_int = (float(y_ext) * 12.0 - 2 * t_in) if y_ext else 35.375
     H = _in8(float(_LIVE_PARAMS.get("wall_height_ft", 4.0)) * 12.0)
-    labels, T = _plan_std_g2g4("TYPE G2", _in8(max(x_ext - 2 * t_in, 0)),
-                               _in8(max(y_int, 0)), t_in)
-    labels.append((0.03, 0.985,
-                   f"TYPE G2 (D72B)   T = {T}   H = {H}   X = {_in8(x_ext)}",
-                   9, 0))
-    return _plan_overlay_png("standardg2org4drawing.png",
-                             "STANDARD PLAN — TYPE G2 OR G4", labels)
+    x_int = _in8(max(x_ext - 2 * t_in, 0))
+    labels, T = _plan_std_g2g4("TYPE G2", x_int, _in8(max(y_int, 0)), t_in)
+    return _plan_overlay_png(
+        "standardg2org4drawing.png", "STANDARD PLAN — TYPE G2 OR G4", labels,
+        legend=[f"T = {T}", f"H = {H}", f"X = {_in8(x_ext)} ext / {x_int} int"])
 
 
 def _plan_g4() -> bytes | None:
@@ -4582,10 +4603,9 @@ def _plan_g4() -> bytes | None:
     L = _in8(float(_LIVE_PARAMS.get("x_dim_ft", 4.0)) * 12.0)
     H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 5.0)) * 12.0)
     labels, T = _plan_std_g2g4("TYPE G4", L, "2'-11 3/8\"", t_in)
-    labels.append((0.03, 0.985,
-                   f"TYPE G4 (D72B)   T = {T}   H = {H}   L1 = {L}", 9, 0))
-    return _plan_overlay_png("standardg2org4drawing.png",
-                             "STANDARD PLAN — TYPE G2 OR G4", labels)
+    return _plan_overlay_png(
+        "standardg2org4drawing.png", "STANDARD PLAN — TYPE G2 OR G4", labels,
+        legend=[f"T = {T}", f"H = {H}", f"L1 = {L}"])
 
 
 def _plan_g2_expanded() -> bytes | None:
@@ -4599,22 +4619,22 @@ def _plan_g2_expanded() -> bytes | None:
         # left tall dim: expanded interior Y
         (0.062, 0.520, _in8(max(yexp_int, 0)), 9, 90),
         # right dim column: T / L2 / grate 2'-11 3/8" / L2 / T
-        (0.955, 0.870, T, 8, 90),
-        (0.955, 0.765, _in8(L2), 8, 90),
+        (0.955, 0.870, "T", 8.5, 90),
+        (0.955, 0.765, "L2", 8.5, 90),
         (0.955, 0.520, "2'-11 3/8\"", 9, 90),
-        (0.955, 0.280, _in8(L2), 8, 90),
-        (0.955, 0.177, T, 8, 90),
+        (0.955, 0.280, "L2", 8.5, 90),
+        (0.955, 0.177, "T", 8.5, 90),
         # bottom dim: T / interior X / T
-        (0.340, 0.075, T, 8, 0),
+        (0.340, 0.075, "T", 8.5, 0),
         (0.540, 0.075, _in8(max(x_int, 0)), 9, 0),
-        (0.740, 0.075, T, 8, 0),
+        (0.740, 0.075, "T", 8.5, 0),
         # L1 arrow label
-        (0.425, 0.425, "L1", 7, 0),
-        (0.03, 0.985, f"EXPANDED G2 (D72B)   T = {T}   H = {H}", 9, 0),
+        (0.425, 0.425, "L1", 8, 0),
     ]
-    return _plan_overlay_png("expandedg2org4drawing.png",
-                             "STANDARD PLAN — EXPANDED TYPE G2 OR G4", labels,
-                             inset=0.05)
+    return _plan_overlay_png(
+        "expandedg2org4drawing.png",
+        "STANDARD PLAN — EXPANDED TYPE G2 OR G4", labels, inset=0.05,
+        legend=[f"T = {T}", f"H = {H}", f"L2 = {_in8(L2)}"])
 
 
 _PLAN_VIEW_FN: dict[str, callable] = {
