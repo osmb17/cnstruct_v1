@@ -98,6 +98,13 @@ class RectangularCageTemplate(BaseTemplate):
                 min=0.0, max=8.0, default=4.0,
                 hint="Hook ear length, two per stirrup (gold: 4\" on #4; 0 on small #3 ties)",
             ),
+            # ── Rack braces ───────────────────────────────────────────────
+            InputField(
+                "brace_count", float,
+                label="Rack Braces (count)",
+                min=0.0, max=4.0, default=2.0,
+                hint="Shipping/handling U-bar braces per cage (0 = none; gold shows 2)",
+            ),
             # ── Confinement (optional) ────────────────────────────────────
             InputField(
                 "has_confinement_zone", float,    # stored as float 0/1 for Excel compat

@@ -103,12 +103,34 @@ class CageTemplate(BaseTemplate):
                 min=3.0, max=18.0, default=16.0,
                 hint="Ring center-to-center spacing, or the spiral pitch",
             ),
+            # ── Tight top zone (optional two-tier ring schedule) ──────────
+            InputField(
+                "top_zone_len_in", float,
+                label="Tight Top Zone Length (in, 0 = none)",
+                min=0.0, max=24.0, default=0.0,
+                hint="Rings at a tighter spacing over the first N inches "
+                     "(e.g. 6 for \"first 6in @3oc then @12oc\")",
+                group="Rings",
+            ),
+            InputField(
+                "top_zone_spacing_in", float,
+                label="Tight Top Zone Spacing (in oc)",
+                min=1.0, max=12.0, default=3.0,
+                hint="Ring spacing inside the tight top zone",
+                group="Rings",
+            ),
             # ── Rack braces ───────────────────────────────────────────────
             InputField(
                 "brace_count", float,
                 label="Rack Braces (count)",
                 min=0.0, max=4.0, default=2.0,
                 hint="Shipping/handling U-bar braces per cage (0 = none; gold shows 2)",
+            ),
+            InputField(
+                "brace_leg_in", float,
+                label="Rack Brace Legs (in)",
+                min=6.0, max=36.0, default=12.0,
+                hint="Brace U-bar leg length — Dane's cages use 2'-0\" (24)",
             ),
         ]
 

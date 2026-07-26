@@ -150,8 +150,13 @@ def rule_rect_cage_ties(p: Params, log: ReasoningLogger) -> list[BarRow]:
 # ---------------------------------------------------------------------------
 
 def rule_rect_cage_braces(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """Two #4 U-bars bracing the cage. Gold: top 2'-9" (width + 3"), legs
-    2'-0" (= stirrup leg) on the 2'-6" square pier."""
+    """#4 U-bars bracing the cage; count is an input (gold shows 2).
+    Gold: top 2'-9" (width + 3"), legs 2'-0" (= stirrup leg) on the
+    2'-6" square pier."""
+    qty = int(getattr(p, "brace_count", 2.0))
+    if qty <= 0:
+        log.step("Rack braces: count 0 — skipped", source="RectCageRules")
+        return []
     leg_a, _, _ = _tie_dims(p)
     top  = p.section_width_in + 3.0
     legs = leg_a
@@ -160,16 +165,16 @@ def rule_rect_cage_braces(p: Params, log: ReasoningLogger) -> list[BarRow]:
     log.step(
         f"Rack braces (B1): top = W + 3\" = {fmt_inches(top)}, "
         f"legs = tie leg = {fmt_inches(legs)} × 2, stock = {fmt_inches(length)}",
-        detail="2 per cage — shipping/handling brace (single-gold generalization pending Dane)",
+        detail=f"{qty} per cage — shipping/handling brace (single-gold generalization pending Dane)",
         source="RectCageRules",
     )
-    log.result("B1", f"{_BRACE_BAR} × 2 @ {fmt_inches(length)} [rack brace]",
+    log.result("B1", f"{_BRACE_BAR} × {qty} @ {fmt_inches(length)} [rack brace]",
                detail="U-bar cage brace", source="RectCageRules")
 
     return [BarRow(
         mark="B1",
         size=_BRACE_BAR,
-        qty=2,
+        qty=qty,
         length_in=length,
         shape="U",
         bend_type="2",

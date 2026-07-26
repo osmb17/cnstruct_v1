@@ -46,7 +46,7 @@ _PI = math.pi
 # Constants (gold-grounded; see docstring)
 _LAP_FT       = 3.0     # GOLD — 3'-0" ring lap on every example
 _COVER_IN     = 3.0     # GOLD — OD = hole − 6" on every example
-_BRACE_LEG_IN = 12.0    # ASSUMPTION — 1'-0" legs on all 3ft-hole golds
+_BRACE_LEG_IN = 12.0    # default only — brace_leg_in input; Dane's cages use 24"
 _BRACE_BAR    = "#4"    # GOLD — braces are #4 on every example
 _SPIRAL_END_TURNS = 1.5  # finishing turns each end (ACI 318-19 §25.7.3.4)
 
@@ -155,12 +155,31 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
         )]
 
     # Rings — T3 (plain lap, gold) or T13 (hooked lap)
-    qty = math.floor(vert_len / p.ring_spacing_in) + 1
-    log.step(
-        f"Qty H1 = ⌊{vert_len:.0f} ÷ {p.ring_spacing_in:g}⌋ + 1 = {qty}",
-        detail="floor(vert run / spacing) + 1 — gold (16oc example)",
-        source="CageRules",
-    )
+    zone     = float(getattr(p, "top_zone_len_in", 0.0))
+    zone_sp  = float(getattr(p, "top_zone_spacing_in", 3.0))
+    if zone > 0:
+        # Two-tier schedule: rings @zone_sp through the tight top zone
+        # (inclusive of the zone boundary), then @ring_spacing below it.
+        # Gold pattern "first 6in @3oc then @12oc" (VistaProgram pier cages).
+        n_tight = math.floor(zone / zone_sp) + 1
+        n_rest  = math.floor((vert_len - zone) / p.ring_spacing_in)
+        qty = n_tight + n_rest
+        log.step(
+            f"Qty H1 = (⌊{zone:g} ÷ {zone_sp:g}⌋+1) tight + "
+            f"⌊({vert_len:.0f} − {zone:g}) ÷ {p.ring_spacing_in:g}⌋ below "
+            f"= {n_tight} + {n_rest} = {qty}",
+            detail=f"first {zone:g}\" @{zone_sp:g}oc then @{p.ring_spacing_in:g}oc — gold pier schedule",
+            source="CageRules",
+        )
+    else:
+        qty = math.floor(vert_len / p.ring_spacing_in) + 1
+        log.step(
+            f"Qty H1 = ⌊{vert_len:.0f} ÷ {p.ring_spacing_in:g}⌋ + 1 = {qty}",
+            detail="floor(vert run / spacing) + 1 — gold (16oc example)",
+            source="CageRules",
+        )
+    sched_note = (f"first {zone:g}\" @{zone_sp:g}oc then @{p.ring_spacing_in:g}\" oc"
+                  if zone > 0 else f"@{p.ring_spacing_in:g}\" oc")
 
     if ttype == "T13 Rings":
         hook = max(6 * bar_diameter(p.ring_bar_size), 3.0)
@@ -184,7 +203,7 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
             leg_k_in=_LAP_FT * 12,      # K = lap
             leg_a_in=hook,              # A = hook
             leg_g_in=hook,              # G = hook
-            notes=f"T13 rings @{p.ring_spacing_in:g}\" oc, OD(={fmt_inches(OD_in)}) "
+            notes=f"T13 rings {sched_note}, OD(={fmt_inches(OD_in)}) "
                   f"+ 3'-0\"(lap) + 2×{fmt_inches(hook)}(hooks)",
             source_rule="rule_cage_hoops_standard",
             review_flag=_T13_REVIEW,
@@ -208,7 +227,7 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
         bend_type="T3",
         leg_o_in=OD_in,                 # O = diameter (T3 chart)
         leg_k_in=_LAP_FT * 12,          # K = lap
-        notes=f"T3 rings @{p.ring_spacing_in:g}\" oc, OD(={fmt_inches(OD_in)}) + 3'-0\"(lap)",
+        notes=f"T3 rings {sched_note}, OD(={fmt_inches(OD_in)}) + 3'-0\"(lap)",
         source_rule="rule_cage_hoops_standard",
     )]
 
@@ -226,7 +245,7 @@ def rule_cage_rack_braces(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     OD_in, _ = _ring_dims(p)
     top  = OD_in - 1.0
-    legs = _BRACE_LEG_IN
+    legs = float(getattr(p, "brace_leg_in", _BRACE_LEG_IN))
     length = top + 2 * legs
 
     log.step(
