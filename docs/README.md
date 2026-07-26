@@ -6,6 +6,10 @@ output stays clean; changes land when Dane confirms).
 
 | File | Status | What it covers |
 |---|---|---|
+| [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | **START HERE** | Master list of every open question across all templates, in plain English. Consolidates the trackers below; compiled 2026-07-24 |
+| [gt_inlet_dane_review.md](gt_inlet_dane_review.md) | ACTIVE | GT1/GT2/GT3 (D72D/D73D): fixed tandem-grate interior, count-scaling assumptions, GT4 pending |
+| [review_flags_open_items.md](review_flags_open_items.md) | ACTIVE | Per-row review-flag text, written to drop into an email to Dane as-is |
+| [g2_exp_top_dane_review.md](g2_exp_top_dane_review.md) | ACTIVE | G2 expanded top: constants calibrated to Dane's 7-9-26 redraft, verify at next size |
 | [g_inlet_dane_review.md](g_inlet_dane_review.md) | ACTIVE | G1/G3/G5 (D72B): fixed 3'x2' interior rebuild, count-scaling assumptions, G2/G4/G6 status |
 | [retaining_wall_dane_review.md](retaining_wall_dane_review.md) | ACTIVE | RW Type 1 (B3-1A/B/C): 14 open questions for Dane, resolved rework items, verified table corrections |
 | [l_headwall_dane_review.md](l_headwall_dane_review.md) | ACTIVE | L Headwall (D89A/B) open items. Caveat: the SM3273 gold barlist is over-quantified; anchor to the plan |

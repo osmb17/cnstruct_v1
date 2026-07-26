@@ -1,16 +1,18 @@
 """
-Template: Slab on Grade  (v2.0)
+Template: Slab on Grade  (v2.1)
 
 Rectangular concrete slab placed directly on compacted subgrade.
-#4@12oc EW mat. G1 (long) and G2 (short) bars.
+Bar size, spacing, and cover are inputs (defaults #4@12oc, 3" cover —
+cast against earth). Optional thickened-edge G3 perimeter bars.
+G1 (long) and G2 (short) mat bars.
 
 Covers 7 PDFs in the clean_examples set:
   slabongrade.20x10by31x8, slabongrade.25x10by22x10,
   slabongrade.15-41x2by8-1x4, slabongrade.gmz.lapc.parkinglot07, etc.
 
 Formulas (ACI 360R-10 / ACI 318-19):
-  bar_length = span_dim_in - 2 × 1.5 (cover)
-  qty        = floor(perpendicular_dim_in / 12.0 (spacing))
+  bar_length = span_dim_in - 2 × cover_in
+  qty        = floor(perpendicular_dim_in / spacing_in)
 """
 
 from __future__ import annotations
@@ -21,19 +23,19 @@ from vistadetail.engine.templates.base import BaseTemplate
 
 class SlabOnGradeTemplate(BaseTemplate):
     name: str = "Slab on Grade"
-    version: str = "2.0"
+    version: str = "2.1"
     description: str = (
-        "Rectangular slab on compacted subgrade. "
-        "#4@12oc EW mat. G1 (long) and G2 (short) bars."
+        "Rectangular slab on compacted subgrade. Mat size/spacing/cover are "
+        "inputs (defaults #4@12oc, 3\" cover); optional thickened-edge bars."
     )
 
     def __init__(self):
         super().__init__()
         self.name        = "Slab on Grade"
-        self.version     = "2.0"
+        self.version     = "2.1"
         self.description = (
-            "Rectangular slab on compacted subgrade. "
-            "#4@12oc EW mat. G1 (long) and G2 (short) bars."
+            "Rectangular slab on compacted subgrade. Mat size/spacing/cover are "
+            "inputs (defaults #4@12oc, 3\" cover); optional thickened-edge bars."
         )
 
         self.inputs = [
@@ -55,6 +57,51 @@ class SlabOnGradeTemplate(BaseTemplate):
                 label="Slab Thickness (in)",
                 min=3.5, max=24.0, default=5.0,
                 hint="Nominal slab thickness (used for ACI spacing check)",
+            ),
+            # ── Mat bars ──────────────────────────────────────────────────
+            InputField(
+                "bar_size", str,
+                label="Bar Size",
+                choices=["#3", "#4", "#5", "#6", "#7", "#8", "#9", "#10", "#11"],
+                default="#4",
+                hint="Mat bar size — #4 typical for slab on grade",
+                group="Bars",
+            ),
+            InputField(
+                "spacing_in", float,
+                label="Bar Spacing (in oc)",
+                min=3.0, max=24.0, default=12.0,
+                hint="Mat spacing each way — real SOG jobs commonly 16-18\" oc",
+                group="Bars",
+            ),
+            InputField(
+                "cover_in", float,
+                label="Clearance (in)",
+                min=1.5, max=4.0, default=3.0,
+                hint="End cover — 3\" for concrete cast against earth (ACI 20.6.1.3.1)",
+                group="Bars",
+            ),
+            # ── Thickened edge (optional) ─────────────────────────────────
+            InputField(
+                "has_edge_beam", str,
+                label="Thickened Edge Beam?",
+                choices=["no", "yes"], default="no",
+                hint="Adds G3 perimeter bars in a thickened edge / haunch",
+                group="Edge",
+            ),
+            InputField(
+                "edge_bar_size", str,
+                label="Edge Bar Size",
+                choices=["#3", "#4", "#5", "#6", "#7", "#8"], default="#4",
+                hint="Bar size for the thickened-edge perimeter bars",
+                group="Edge",
+            ),
+            InputField(
+                "edge_bars_per_side", int,
+                label="Edge Bars per Side",
+                min=1, max=6, default=2,
+                hint="Continuous bars in the edge beam, each side",
+                group="Edge",
             ),
         ]
 
