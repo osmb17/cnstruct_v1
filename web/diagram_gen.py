@@ -4546,9 +4546,10 @@ def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
     if img is None:
         return None
     ih, iw = img.shape[0], img.shape[1]
-    # Extra strip below the sheet so the legend never lands on the bottom
-    # dimension line, whatever the drawing's own margins are.
-    pad = 0.16 if legend else 0.0
+    # Extra strip below the sheet: the bottom dimension values hang UNDER their
+    # line (cleaner than sitting on it, and it never breaks the linework), and
+    # the legend needs room below that again.
+    pad = 0.16 if legend else 0.09
     span = 1.0 + padl + padr
     fig, ax = plt.subplots(figsize=(figw * span, figw * (ih / iw + pad)))
     ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
@@ -4615,28 +4616,28 @@ def _plan_std_g(fname: str, type_label: str, *, t_min: float = 6.0,
 def _plan_g1() -> bytes | None:
     return _plan_std_g("g1w:pipedrawing.png", "TYPE G1 (D72B)", slots=dict(
         rt=0.910, rm=0.560, rb=0.212,
-        by=0.082, bl=0.115, bm=0.322, br=0.532,
+        by=0.015, bl=0.115, bm=0.322, br=0.532,
         hx=0.052, hy=0.560))
 
 
 def _plan_g3() -> bytes | None:
     return _plan_std_g("g3w:pipedrawing.png", "TYPE G3 (D72B)", slots=dict(
         rt=0.908, rm=0.558, rb=0.208,
-        by=0.085, bl=0.132, bm=0.338, br=0.542,
+        by=0.015, bl=0.132, bm=0.338, br=0.542,
         hx=0.062, hy=0.558))
 
 
 def _plan_g5() -> bytes | None:
     return _plan_std_g("g5w:pipedrawing.png", "TYPE G5 (D72B)", slots=dict(
         rt=0.910, rm=0.560, rb=0.213,
-        by=0.082, bl=0.115, bm=0.325, br=0.532,
+        by=0.017, bl=0.115, bm=0.325, br=0.532,
         hx=0.040, hy=0.560))
 
 
 def _plan_g6() -> bytes | None:
     return _plan_std_g("g6drawing.png", "TYPE G6 (D72B)", t_min=6.0, slots=dict(
         rt=0.828, rm=0.510, rb=0.196,
-        by=0.085, bl=0.120, bm=0.355, br=0.590,
+        by=0.013, bl=0.120, bm=0.355, br=0.590,
         hx=0.055, hy=0.500))
 
 
@@ -4650,9 +4651,9 @@ def _plan_std_g2g4(type_label: str, mid_v: str, mid_b: str,
         (RX, 0.905, f"T = {T}", 11, 0),
         (RX, 0.560, mid_v, 12, 0),
         (RX, 0.215, f"T = {T}", 11, 0),
-        (0.115, 0.082, f"T = {T}", 11, 0),
-        (0.390, 0.082, mid_b, 12, 0),
-        (0.670, 0.082, f"T = {T}", 11, 0),
+        (0.115, 0.016, f"T = {T}", 11, 0),
+        (0.390, 0.016, mid_b, 12, 0),
+        (0.670, 0.016, f"T = {T}", 11, 0),
     ]
     return labels, T   # caller supplies the H callout then renders
 
@@ -4704,9 +4705,9 @@ def _plan_g2_expanded() -> bytes | None:
         (RX, 0.280, f"L2 = {_in8(L2)}", 10.5, 0),
         (RX, 0.177, f"T = {T}", 10.5, 0),
         # bottom dim: T / interior X / T
-        (0.340, 0.075, f"T = {T}", 10.5, 0),
-        (0.540, 0.075, _in8(max(x_int, 0)), 12, 0),
-        (0.740, 0.075, f"T = {T}", 10.5, 0),
+        (0.340, 0.008, f"T = {T}", 10.5, 0),
+        (0.540, 0.008, _in8(max(x_int, 0)), 12, 0),
+        (0.740, 0.008, f"T = {T}", 10.5, 0),
         # L1 arrow label
         (0.425, 0.425, "L1", 10, 0),
     ]
