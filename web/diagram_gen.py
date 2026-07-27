@@ -220,9 +220,9 @@ def _rebar_grid(ax, x0, y0, w, h, nx=5, ny=4, margin=0.15):
         ax.plot([x1, x2], [yj, yj], color=_REBAR, lw=0.8, zorder=4)
 
 
-def _to_png(fig) -> bytes:
+def _to_png(fig, dpi: int = 140) -> bytes:
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=140, bbox_inches="tight", facecolor=_BG)
+    fig.savefig(buf, format="png", dpi=dpi, bbox_inches="tight", facecolor=_BG)
     plt.close(fig)
     buf.seek(0)
     return buf.read()
@@ -4477,24 +4477,53 @@ def _in8(v_in: float) -> str:
     return _fmt_dim_value("x_ft", v_in / 12.0)
 
 
+_PLAN_MAX_PX = 2200      # long edge of the cropped drawing handed to imshow
+
+
 def _plan_base_img(fname: str, inset: float = 0.0):
     """Load + ink-crop a D72B plan base; None if missing/blank. ``inset`` cuts
-    a border frame drawn on the sheet (fraction of the first crop) and re-crops."""
+    a border frame drawn on the sheet (fraction of the first crop) and re-crops.
+
+    The drawing occupies only part of its (A4-shaped) sheet, so the crop is taken
+    at FULL source resolution and only the crop is downscaled — thumbnailing the
+    whole sheet first, as _load_base_image does, threw away most of the drawing's
+    pixels and was what made these overlays look soft. PIL crops lazily, so peak
+    memory stays near the cropped region rather than the whole sheet.
+    """
     from pathlib import Path as _Path
     base = _Path(__file__).parent.parent / "static" / "diagrams" / fname
     if not base.exists():
         return None
-    img = _load_base_image(base)
     try:
-        if int(img[..., :3].min()) >= 250:
-            return None
+        from PIL import Image
+        import numpy as _np
+        with Image.open(base) as im:
+            im = im.convert("RGB")
+            # Ink bbox off a cheap thumbnail, then scale it back to full res.
+            probe = im.copy()
+            probe.thumbnail((900, 900))
+            a = _np.asarray(probe.convert("L"))
+            dark = a < 200
+            rows = _np.where(dark.any(axis=1))[0]
+            cols = _np.where(dark.any(axis=0))[0]
+            if not len(rows) or not len(cols):
+                return None                      # blank/white placeholder export
+            fx, fy = im.width / probe.width, im.height / probe.height
+            x0, x1 = cols[0] * fx, (cols[-1] + 1) * fx
+            y0, y1 = rows[0] * fy, (rows[-1] + 1) * fy
+            mx, my = 0.04 * (x1 - x0), 0.04 * (y1 - y0)
+            if inset:                            # drop the sheet's border frame
+                x0 += inset * (x1 - x0); x1 -= inset * (x1 - x0)
+                y0 += inset * (y1 - y0); y1 -= inset * (y1 - y0)
+                mx = my = 0.0
+            box = (max(0, int(x0 - mx)), max(0, int(y0 - my)),
+                   min(im.width, int(x1 + mx)), min(im.height, int(y1 + my)))
+            crop = im.crop(box)
+            crop.thumbnail((_PLAN_MAX_PX, _PLAN_MAX_PX))
+            img = _np.asarray(crop)
     except Exception:
         return None
-    img = _crop_to_ink(img, 0.04)
     if inset:
-        ih, iw = img.shape[0], img.shape[1]
-        img = img[int(inset * ih):int((1 - inset) * ih),
-                  int(inset * iw):int((1 - inset) * iw)]
         img = _crop_to_ink(img, 0.04)
     return img
 
@@ -4531,7 +4560,9 @@ def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
                 fontweight="bold", zorder=6,
                 bbox=dict(boxstyle="round,pad=0.5", fc="white", ec="#999",
                           lw=1.0, alpha=0.95))
-    return _to_png(fig)
+    # Higher dpi than the programmatic diagrams: this page is a scan of real
+    # linework, so it has detail worth resolving on a retina display.
+    return _to_png(fig, dpi=200)
 
 
 def _plan_std_g(fname: str, type_label: str, *, t_min: float = 6.0,
