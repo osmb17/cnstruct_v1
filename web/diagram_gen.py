@@ -977,7 +977,20 @@ def _d89_section_png(case: str, row: dict, H_in: float) -> bytes | None:
     _val(0.260, 0.160, f"C = {C}",  fs=9)                  # toe C  (left segment, upper row)
     _val(0.462, 0.160, f"B = {B}",  fs=9)                  # heel B (right segment, upper row)
     _val(0.408, 0.115, f"W = {W}",  fs=10)                 # footing width W (lower full row)
-    ax.text(0.02, 0.97, f"{str(case).upper()}   F = {F}", transform=ax.transAxes,
+    # F (footing thickness) reads as a real dimension on the drawing instead of a
+    # corner note: a vertical double arrow in the clear zone right of the footing,
+    # spanning the sheet's own top-of-footing and bottom-of-footing extension
+    # lines. The label's white bbox breaks the arrow mid-height like a CAD dim.
+    # Sits at the outer end of the sheet's OWN footing-face extension lines
+    # (they stop at x≈0.737); no extra linework is drawn for it.
+    _FX = 0.735
+    ax.annotate("", xy=(_FX, 0.3485), xytext=(_FX, 0.2835),
+                xycoords="axes fraction", textcoords="axes fraction",
+                arrowprops=dict(arrowstyle="<->", color=_LABEL, lw=1.1,
+                                mutation_scale=9, shrinkA=0, shrinkB=0), zorder=6)
+    _val(_FX + 0.072, 0.316, f"F = {F}", fs=8.5)      # horizontal, right of it
+
+    ax.text(0.02, 0.97, str(case).upper(), transform=ax.transAxes,
             ha="left", va="top", fontsize=9, color=_LABEL, fontweight="bold", zorder=6)
     return _to_png(fig)
 
@@ -4637,6 +4650,22 @@ def _plan_g2_expanded() -> bytes | None:
         legend=[f"T = {T}", f"H = {H}", f"L2 = {_in8(L2)}"])
 
 
+def _plan_l_headwall() -> bytes | None:
+    """L headwall extra view: the same real D89A/D89B TYPICAL SECTION overlay the
+    straight headwall uses. The section is identical for both headwall shapes
+    (only the plan differs), so the L template gets the standard-plan section as
+    a second page next to its own plan+section drawing."""
+    H = float(_LIVE_PARAMS.get("wall_height_ft", 5.0))
+    case = str(_LIVE_PARAMS.get("loading_case", "D89A") or "D89A").upper()
+    H_in = H * 12.0
+    try:
+        from vistadetail.engine.rules.headwall_rules import _d89_by_height
+        row = _d89_by_height(H_in, case)
+    except Exception:
+        return None
+    return _d89_section_png(case, row, float(row.get("H", H_in)))
+
+
 _PLAN_VIEW_FN: dict[str, callable] = {
     "G1 Inlet":          _plan_g1,
     "G3 Inlet":          _plan_g3,
@@ -4645,15 +4674,24 @@ _PLAN_VIEW_FN: dict[str, callable] = {
     "G2 Inlet":          _plan_g2,
     "G4 Inlet":          _plan_g4,
     "G2 Expanded Inlet": _plan_g2_expanded,
+    "L Headwall":        _plan_l_headwall,
 }
 
-# Gallery label for the extra plan view.
+# Gallery label for the extra standard-plan view, by template.
 PLAN_VIEW_LABEL = "Standard Plan (D72B)"
+_PLAN_VIEW_LABEL: dict[str, str] = {
+    "L Headwall": "Typical Section (D89)",
+}
+
+
+def get_plan_view_label(template_name: str) -> str:
+    """Gallery page name for this template's extra standard-plan view."""
+    return _PLAN_VIEW_LABEL.get(template_name, PLAN_VIEW_LABEL)
 
 
 def get_plan_view_live(template_name: str, params_dict: dict | None) -> bytes | None:
-    """Extra 'Standard Plan (D72B)' gallery view: the real Caltrans plan drawing
-    with live dimension values painted into its (blank) dimension slots.
+    """Extra standard-plan gallery view: the real Caltrans drawing with live
+    dimension values painted into its (blank) dimension slots.
     Returns None for templates without a plan base. Same threading caveats as
     get_diagram_live (callers hold _DIAGRAM_LOCK)."""
     global _LIVE_PARAMS
