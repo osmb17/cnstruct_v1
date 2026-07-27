@@ -1512,6 +1512,17 @@ table.barlist .shape-img {
 .ray-explain-btn:disabled { opacity: 0.5; cursor: default; }
 .ray-explain-btn svg { display: block; }
 
+/* Explain buttons sit side by side; they wrap on narrow panels. */
+.ray-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* "Explain what changed" is the secondary of the pair — same shape, quieter. */
+.ray-changes-btn {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+.ray-changes-btn:hover:not(:disabled) { background: var(--accent); color: #fff; }
+
 .ray-explanation {
   margin-top: 14px;
   font-size: 0.93rem;
@@ -1611,6 +1622,30 @@ table.barlist .shape-img {
   color: var(--muted);
   font-size: 0.9rem;
 }
+
+/* Streaming caret trailing the text as Ray writes. Inline so it sits on the
+   last line rather than dropping to its own row. */
+.ray-explanation .ray-caret { display: inline-block; vertical-align: text-bottom; }
+
+/* ── Per-row "Ask Ray" (barlist table) ───────────────────────────── */
+.barlist th.col-ask, .barlist td.col-ask { width: 1%; white-space: nowrap; text-align: right; }
+.ask-ray-btn {
+  padding: 3px 9px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+/* Reveal on row hover so the column stays quiet while reading the barlist,
+   but keep it permanently visible for keyboard users and touch devices. */
+.barlist tr:hover .ask-ray-btn, .ask-ray-btn:focus-visible { opacity: 1; }
+@media (hover: none) { .ask-ray-btn { opacity: 1; } }
+.ask-ray-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
 
 /* ── Sidebar saved jobs (Claude-style recents) ───────────────────── */
 .side-jobs {

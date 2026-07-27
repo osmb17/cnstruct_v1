@@ -13,12 +13,13 @@ import type {
 import type { Bar, FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
 import { TEMPLATE_LAYOUTS } from './templateLayouts'
-import BarlistTable from './components/BarlistTable'
+import BarlistTable, { askRayQuestion } from './components/BarlistTable'
 import ReviewTable from './components/ReviewTable'
 import ReviewsPanel from './components/ReviewsPanel'
 import FeedbackReview from './components/FeedbackReview'
 import BugList from './components/BugList'
 import RayPanel from './components/RayPanel'
+import type { RaySeed } from './components/RayPanel'
 import HistoryPanel from './components/HistoryPanel'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
@@ -81,6 +82,12 @@ export default function App() {
   const [result, setResult] = useState<GenerateResult | null>(null)
   // Bumped on every fresh barlist so Ray drops a stale walkthrough.
   const [resultNonce, setResultNonce] = useState(0)
+  // Inputs behind the currently generated barlist, and behind the one before
+  // it — the pair Ray needs for "explain what changed".
+  const lastGenInputs = useRef<FormState | null>(null)
+  const [prevInputs, setPrevInputs] = useState<FormState | null>(null)
+  // A question seeded from a barlist row's "Ask Ray" button.
+  const [raySeed, setRaySeed] = useState<RaySeed | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   // Diagram gallery: ordered views (2D detail, isometric, ...) paged one at a
@@ -183,6 +190,10 @@ export default function App() {
     setResult(null)
     setEdited(false)
     setError(null)
+    // A different structure has nothing to compare against — drop the pair
+    // behind "explain what changed".
+    lastGenInputs.current = null
+    setPrevInputs(null)
     fetchTemplateSchema(selected)
       .then((s) => {
         setSchema(s)
@@ -288,6 +299,11 @@ export default function App() {
     setError(null)
     try {
       const res = await generateBarlist(selected, values)
+      // Remember the inputs behind the barlist we're replacing, so Ray can
+      // explain what this edit changed and why. Only meaningful within one
+      // template — a different structure has nothing to compare against.
+      setPrevInputs(lastGenInputs.current)
+      lastGenInputs.current = { ...values }
       setResult(res)
       setEdited(false)
       autoSave(selected, values, jobInfo(), res)
@@ -806,6 +822,8 @@ export default function App() {
                 resultNonce={resultNonce}
                 hasResult={!!result}
                 mascot={mascot}
+                prevInputs={prevInputs}
+                seed={raySeed}
               />
 
               {/* ReviewTable stays mounted (hidden) while review mode is off so
@@ -823,7 +841,15 @@ export default function App() {
                   onDone={onDoneReview}
                 />
               </div>
-              {!reviewing && <BarlistTable bars={result.bars} />}
+              {!reviewing && (
+                <BarlistTable
+                  bars={result.bars}
+                  onAskRay={(bar) => setRaySeed({
+                    question: askRayQuestion(bar),
+                    nonce: Date.now(),
+                  })}
+                />
+              )}
             </>
           )}
 

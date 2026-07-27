@@ -274,6 +274,13 @@ class AssistantExplainRequest(BaseModel):
     inputs: dict[str, Any] = {}
 
 
+class AssistantChangesRequest(BaseModel):
+    """"What changed and why" between the previously generated inputs and now."""
+    template: str
+    inputs: dict[str, Any] = {}
+    prev_inputs: dict[str, Any] = {}
+
+
 class GrantRequest(BaseModel):
     user_id: str
     plan: str = "pro"
@@ -563,7 +570,8 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
     if png:
         views.append({"name": label_2d, "image": _uri(png)})
     if plan_png:
-        views.append({"name": diagram_gen.PLAN_VIEW_LABEL, "image": _uri(plan_png)})
+        views.append({"name": diagram_gen.get_plan_view_label(template.name),
+                      "image": _uri(plan_png)})
     if iso_png:
         views.append({"name": "Isometric View", "image": _uri(iso_png)})
 
@@ -1285,6 +1293,121 @@ def assistant_explain(req: AssistantExplainRequest) -> dict[str, Any]:
         raise HTTPException(status_code=502,
                             detail="Ray couldn't reach the model. Check the API key and try again.")
     return {"explanation": explanation}
+
+
+def _sse(payload: dict[str, Any]) -> str:
+    import json as _json
+    return f"data: {_json.dumps(payload)}\n\n"
+
+
+async def _stream_assistant(chunks, what: str) -> StreamingResponse:
+    """Wrap an async text-chunk generator as an SSE response.
+
+    Errors are delivered as a data event rather than an HTTP status: by the time
+    the model fails the response has usually already started, so the status line
+    is long gone and the client needs the message in-band.
+    """
+    async def events():
+        try:
+            async for text in chunks:
+                if text:
+                    yield _sse({"text": text})
+        except Exception as exc:  # noqa: BLE001 — surface to the client, keep serving
+            logging.getLogger("cnstruct").warning("Assistant %s stream failed: %s", what, exc)
+            yield _sse({"error": "Ray couldn't reach the model. Check the API key and try again."})
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            # Fly's proxy buffers by default; without this the whole "stream"
+            # lands at once and the type-out effect is lost.
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@app.post("/api/assistant/explain/stream")
+async def assistant_explain_stream(req: AssistantExplainRequest) -> StreamingResponse:
+    """Stream Ray's walkthrough token by token (SSE).
+
+    Same content as /api/assistant/explain, delivered as it is written so the
+    user reads along instead of watching a spinner. Clients fall back to the
+    non-streaming route when this one is unavailable.
+    """
+    from starlette.concurrency import run_in_threadpool
+
+    from api import assistant
+    if not assistant.is_enabled():
+        raise HTTPException(status_code=400, detail="Assistant not enabled — add an API key.")
+
+    template = _resolve_registry_name(req.template)
+    if template is None:
+        raise HTTPException(status_code=404, detail=f"Unknown template: {req.template}")
+
+    # Generation is sync CPU work — keep it off the event loop.
+    bars, params_raw, log = await run_in_threadpool(_generate_bars, template, req.inputs)
+    lines = log.get_lines()
+    warnings = [m for (_, tag, m, _, _) in lines if tag.strip() == "WARN"]
+
+    return await _stream_assistant(
+        assistant.explain_stream(template.name, params_raw, bars, warnings, lines),
+        "explain",
+    )
+
+
+@app.post("/api/assistant/changes/stream")
+async def assistant_changes_stream(req: AssistantChangesRequest) -> StreamingResponse:
+    """Stream Ray's "what changed and why" between two sets of inputs (SSE).
+
+    Both barlists are regenerated deterministically so the answer is grounded in
+    two real computation traces; the causal explanation is the difference
+    between them.
+    """
+    from starlette.concurrency import run_in_threadpool
+
+    from api import assistant
+    if not assistant.is_enabled():
+        raise HTTPException(status_code=400, detail="Assistant not enabled — add an API key.")
+
+    template = _resolve_registry_name(req.template)
+    if template is None:
+        raise HTTPException(status_code=404, detail=f"Unknown template: {req.template}")
+
+    new_bars, new_params, new_log = await run_in_threadpool(_generate_bars, template, req.inputs)
+    old_bars, old_params, old_log = await run_in_threadpool(_generate_bars, template, req.prev_inputs)
+
+    return await _stream_assistant(
+        assistant.explain_changes_stream(
+            template.name, old_params, new_params, old_bars, new_bars,
+            old_log.get_lines(), new_log.get_lines(),
+        ),
+        "changes",
+    )
+
+
+@app.post("/api/assistant/changes/diff")
+async def assistant_changes_diff(req: AssistantChangesRequest) -> dict[str, Any]:
+    """The structured barlist diff alone — no LLM call, no API key needed.
+
+    The UI uses this to decide whether a re-generate is worth explaining (and to
+    show the changed marks) before spending a model call.
+    """
+    from starlette.concurrency import run_in_threadpool
+
+    from web.assistant import barlist_diff, input_diff
+
+    template = _resolve_registry_name(req.template)
+    if template is None:
+        raise HTTPException(status_code=404, detail=f"Unknown template: {req.template}")
+
+    new_bars, _, _ = await run_in_threadpool(_generate_bars, template, req.inputs)
+    old_bars, _, _ = await run_in_threadpool(_generate_bars, template, req.prev_inputs)
+    diff = barlist_diff(old_bars, new_bars)
+    return {"diff": diff, "inputs_changed": input_diff(req.prev_inputs, req.inputs)}
 
 
 # ── Admin: grant/revoke access (you + your boss, no Stripe needed) ─────────────

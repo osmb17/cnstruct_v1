@@ -582,6 +582,110 @@ export async function assistantExplain(
   return (await res.json()).explanation as string
 }
 
+// Read a text/event-stream response, invoking onText for each chunk as it
+// arrives. Errors that happen after the response has started can't use an HTTP
+// status, so the server sends them as an in-band {error} frame — rethrown here
+// so callers see one consistent failure path.
+async function streamSSE(
+  path: string,
+  body: unknown,
+  onText: (chunk: string) => void,
+): Promise<void> {
+  const res = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) throw await apiError(res)
+  if (!res.body) throw new Error('This browser cannot stream responses.')
+
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let buf = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buf += decoder.decode(value, { stream: true })
+    // SSE frames are separated by a blank line; a chunk can split mid-frame,
+    // so only consume whole frames and keep the remainder buffered.
+    let split: number
+    while ((split = buf.indexOf('\n\n')) !== -1) {
+      const frame = buf.slice(0, split)
+      buf = buf.slice(split + 2)
+      for (const line of frame.split('\n')) {
+        if (!line.startsWith('data: ')) continue
+        const payload = line.slice(6)
+        if (payload === '[DONE]') return
+        let parsed: { text?: string; error?: string }
+        try {
+          parsed = JSON.parse(payload)
+        } catch {
+          continue
+        }
+        if (parsed.error) throw new Error(parsed.error)
+        if (parsed.text) onText(parsed.text)
+      }
+    }
+  }
+}
+
+// Streaming twin of assistantExplain: same walkthrough, delivered as Ray writes
+// it. Throws ApiError(404) against an API build that predates the route, which
+// callers use to fall back to the non-streaming version.
+export async function assistantExplainStream(
+  template: string,
+  inputs: FormState,
+  onText: (chunk: string) => void,
+): Promise<void> {
+  return streamSSE('/api/assistant/explain/stream', { template, inputs }, onText)
+}
+
+// Ray's "what changed and why" between the previously generated inputs and the
+// current ones, streamed the same way.
+export async function assistantChangesStream(
+  template: string,
+  inputs: FormState,
+  prevInputs: FormState,
+  onText: (chunk: string) => void,
+): Promise<void> {
+  return streamSSE(
+    '/api/assistant/changes/stream',
+    { template, inputs, prev_inputs: prevInputs },
+    onText,
+  )
+}
+
+export interface BarChange {
+  label: string
+  source_rule: string
+  mark: string
+  size: string
+  fields: Record<string, { old: unknown; new: unknown }>
+}
+
+export interface BarlistDiff {
+  added: { label: string; size: string; qty: number }[]
+  removed: { label: string; size: string; qty: number }[]
+  changed: BarChange[]
+  unchanged: number
+}
+
+// The structured diff on its own — no model call, so the UI can decide whether a
+// re-generate is worth explaining before spending one.
+export async function assistantChangesDiff(
+  template: string,
+  inputs: FormState,
+  prevInputs: FormState,
+): Promise<BarlistDiff> {
+  const res = await fetch(`${BASE}/api/assistant/changes/diff`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ template, inputs, prev_inputs: prevInputs }),
+  })
+  if (!res.ok) throw await apiError(res)
+  return (await res.json()).diff as BarlistDiff
+}
+
 // One paged diagram view: a base64 PNG data URI plus its display name.
 export interface DiagramView {
   name: string

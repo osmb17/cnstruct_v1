@@ -26,6 +26,9 @@ _CONFIG_PATH = _data_dir() / "config.json"
 
 # Enough room so answers can actually explain, not just summarize.
 MAX_TOKENS = 2048
+# The walkthrough teaches every mark in prose, which runs a good deal longer than
+# a formula list — a 16-mark structure needs the headroom or it truncates mid-bar.
+EXPLAIN_MAX_TOKENS = 8192
 
 # Persona for the assistant — a friendly, knowledgeable rebar mascot.
 # Prepended to the shared context prompt; keeps the technical accuracy but adds
@@ -87,7 +90,9 @@ def chat(
 
     import anthropic
 
-    from web.assistant import MODEL, _fmt_trace, build_system_prompt
+    from web.assistant import (
+        MODEL, _VOICE, _fmt_trace, build_system_prompt, engine_source_reference,
+    )
 
     system = PERSONA + "\n\n" + build_system_prompt(template_name, params_raw, bars, None, warnings)
     trace = _fmt_trace(log_lines or [])
@@ -96,11 +101,21 @@ def chat(
             "\n\n**Computation trace** (the exact engine steps for this barlist — "
             "use these actual numbers):\n```\n" + trace + "\n```"
         )
+    engine_ref = engine_source_reference(template_name)
+    if engine_ref:
+        system += (
+            "\n\n" + engine_ref
+            + "\n\nWhen the user asks how a number was derived, walk through the "
+            "actual computation from the source and trace above, in plain language "
+            "with the real values plugged in.\n\n" + _VOICE
+        )
     client = anthropic.Anthropic(api_key=key, timeout=60.0, max_retries=1)
     resp = client.messages.create(
         model=MODEL,
         max_tokens=MAX_TOKENS,
-        system=system,
+        # The system prompt now carries the engine source (can be ~25k tokens);
+        # cache it so multi-turn conversations don't re-bill the full prefix.
+        system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
         messages=[{"role": m["role"], "content": m["content"]} for m in messages],
     )
     return "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
@@ -133,12 +148,80 @@ def explain(
     client = anthropic.Anthropic(api_key=key, timeout=120.0, max_retries=1)
     resp = client.messages.create(
         model=MODEL,
-        max_tokens=4096,
+        max_tokens=EXPLAIN_MAX_TOKENS,
         # Sonnet 5 defaults extended thinking ON; the complex "explain every
         # mark" prompt burned the whole token budget thinking and emitted no
         # text. We want a direct written walkthrough, so turn thinking off.
         thinking={"type": "disabled"},
-        system=system,
+        system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
         messages=[{"role": "user", "content": user_msg}],
     )
     return "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
+
+
+async def explain_stream(
+    template_name: str,
+    params_raw: dict | None,
+    bars: list | None,
+    warnings: list | None,
+    log_lines: list | None,
+):
+    """Yield Ray's walkthrough in chunks as the model writes it.
+
+    Async on purpose: the sync streaming client stalls when FastAPI runs it in
+    its threadpool (see `explain`), while AsyncAnthropic streams cleanly on the
+    event loop. `explain` stays as the non-streaming fallback.
+    """
+    key = get_api_key()
+    if not key:
+        raise RuntimeError("No Anthropic API key configured.")
+
+    import anthropic
+
+    from web.assistant import MODEL, build_explain_prompt
+
+    system, user_msg = build_explain_prompt(template_name, params_raw, bars, warnings, log_lines)
+    client = anthropic.AsyncAnthropic(api_key=key, timeout=120.0, max_retries=1)
+    async with client.messages.stream(
+        model=MODEL,
+        max_tokens=EXPLAIN_MAX_TOKENS,
+        thinking={"type": "disabled"},
+        system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+        messages=[{"role": "user", "content": user_msg}],
+    ) as stream:
+        async for text in stream.text_stream:
+            yield text
+
+
+async def explain_changes_stream(
+    template_name: str,
+    old_inputs: dict | None,
+    new_inputs: dict | None,
+    old_bars: list,
+    new_bars: list,
+    old_log_lines: list | None = None,
+    new_log_lines: list | None = None,
+):
+    """Yield Ray's "what changed and why" walkthrough between two barlists."""
+    key = get_api_key()
+    if not key:
+        raise RuntimeError("No Anthropic API key configured.")
+
+    import anthropic
+
+    from web.assistant import MODEL, build_diff_prompt
+
+    system, user_msg = build_diff_prompt(
+        template_name, old_inputs, new_inputs, old_bars, new_bars,
+        old_log_lines, new_log_lines,
+    )
+    client = anthropic.AsyncAnthropic(api_key=key, timeout=120.0, max_retries=1)
+    async with client.messages.stream(
+        model=MODEL,
+        max_tokens=EXPLAIN_MAX_TOKENS,
+        thinking={"type": "disabled"},
+        system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+        messages=[{"role": "user", "content": user_msg}],
+    ) as stream:
+        async for text in stream.text_stream:
+            yield text

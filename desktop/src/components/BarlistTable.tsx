@@ -9,6 +9,32 @@ interface Props {
   selectedIndex?: number | null
   // Row indexes to mark as user-edited (asterisk on the mark).
   editedIndexes?: Set<number>
+  // When given, each row gets an "Ask Ray" button that asks how that specific
+  // bar was derived. Omitted by callers that don't pair the table with Ray.
+  onAskRay?: (bar: Bar) => void
+}
+
+// The question a row's "Ask Ray" button sends. Spelled out with the row's real
+// values so the answer stands on its own in the thread, and so Ray can match
+// the bar to its line in the computation trace.
+export function askRayQuestion(b: Bar): string {
+  const bits = [
+    b.mark ? `mark ${b.mark}` : null,
+    b.size,
+    `qty ${b.qty}`,
+    `length ${b.length}`,
+    b.bend_num || b.bend_type ? `bend type ${b.bend_num || b.bend_type}` : null,
+  ].filter(Boolean).join(', ')
+  const legs = (['a', 'b', 'c', 'd', 'g'] as const)
+    .map((k) => (b.legs[k]?.fmt ? `${k.toUpperCase()}=${b.legs[k]!.fmt}` : null))
+    .filter(Boolean).join(', ')
+  return (
+    `How was this bar derived? ${bits}` +
+    (legs ? ` (legs ${legs})` : '') +
+    (b.notes ? ` — notes: ${b.notes}` : '') +
+    '. Show the formula with my actual input values plugged in, and say which '
+    + 'standard plan detail or table it comes from.'
+  )
 }
 
 const LEG_KEYS = ['a', 'b', 'c', 'd', 'g'] as const
@@ -16,7 +42,9 @@ const LEG_KEYS = ['a', 'b', 'c', 'd', 'g'] as const
 // (e.g. a-bars carry J = hook tail; ring/hoop bars carry O = diameter, K = lap).
 const OPT_KEYS = ['j', 'k', 'o'] as const
 
-export default function BarlistTable({ bars, onRowClick, selectedIndex, editedIndexes }: Props) {
+export default function BarlistTable({
+  bars, onRowClick, selectedIndex, editedIndexes, onAskRay,
+}: Props) {
   if (bars.length === 0) {
     return <div className="empty-hint">No bars generated.</div>
   }
@@ -35,6 +63,7 @@ export default function BarlistTable({ bars, onRowClick, selectedIndex, editedIn
             {LEG_KEYS.map((k) => <th key={k}>{k.toUpperCase()}</th>)}
             {optKeys.map((k) => <th key={k}>{k.toUpperCase()}</th>)}
             <th className="col-notes">Notes</th>
+            {onAskRay && <th className="col-ask" aria-label="Ask Ray" />}
           </tr>
         </thead>
         <tbody>
@@ -68,6 +97,18 @@ export default function BarlistTable({ bars, onRowClick, selectedIndex, editedIn
                 <td key={k} className="mono dim">{b.legs[k]?.fmt || ''}</td>
               ))}
               <td className="col-notes">{b.notes}</td>
+              {onAskRay && (
+                <td className="col-ask">
+                  <button
+                    type="button"
+                    className="ask-ray-btn"
+                    title="Ask Ray how this bar was derived"
+                    onClick={(e) => { e.stopPropagation(); onAskRay(b) }}
+                  >
+                    Ask Ray
+                  </button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
