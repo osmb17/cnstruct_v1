@@ -4734,6 +4734,103 @@ def _plan_l_headwall() -> bytes | None:
     return _d89_section_png(case, row, float(row.get("H", H_in)))
 
 
+# ── D72B SECTION overlays ─────────────────────────────────────────────────────
+# The section is where H actually lives on the standard plan (the PLAN views
+# carry no H at all — verified against D72B). Each base has one right-hand
+# dimension column with three tick levels (top of wall / floor line / bottom of
+# slab) and a bottom arrow line under the drawing.
+
+def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
+                     interior: str, floor: str) -> bytes | None:
+    """G-inlet section: live H on the right column, live T + fixed interior on
+    the bottom row. ``hy``/``fy`` are (top, bottom) tick pairs for the H and
+    floor segments; ``by`` the bottom arrow line; ``bx`` its three tick pairs."""
+    t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 6.0)))
+    T = _in8(t_in)
+    # G1/G3/G5/G6 name the depth y_dim_ft; G2/G4 use wall_height_ft and leave
+    # y_dim_ft optional (None = the D72B standard interior), so fall through.
+    h_ft = _LIVE_PARAMS.get("y_dim_ft")
+    if h_ft is None:
+        h_ft = _LIVE_PARAMS.get("wall_height_ft", 6.5)
+    H = _in8(float(h_ft) * 12.0)
+    mid = lambda p: (p[0] + p[1]) / 2.0
+    RX = 1.0 + _PLAN_PADR * 0.45
+    lo = by - 0.045                       # values hang under the arrow line
+    labels = [
+        (RX, mid(hy), f"H = {H}", 12, 0),
+        (RX, mid(fy), floor, 10.5, 0),
+        (mid(bx[0]), lo, f"T = {T}", 11, 0),
+        (mid(bx[1]), lo, interior, 12, 0),
+        (mid(bx[2]), lo, f"T = {T}", 11, 0),
+    ]
+    return _plan_overlay_png(fname, title, labels,
+                             padl=0.04, padr=_PLAN_PADR)
+
+
+def _sect_g1() -> bytes | None:
+    return _section_overlay(
+        "g1A-Adrawing.png", "SECTION A-A — TYPE G1 (D72B)",
+        hy=(0.935, 0.303), fy=(0.303, 0.205), by=0.052,
+        bx=((0.159, 0.242), (0.242, 0.571), (0.571, 0.653)),
+        interior="2'-0\"", floor="8\"")
+
+
+def _sect_g3() -> bytes | None:
+    return _section_overlay(
+        "g3B-Bdrawing.png", "SECTION B-B — TYPE G3 (D72B)",
+        hy=(0.904, 0.279), fy=(0.279, 0.184), by=0.053,
+        bx=((0.070, 0.162), (0.162, 0.526), (0.526, 0.618)),
+        interior="2'-0\"", floor="8\"")
+
+
+def _sect_g2() -> bytes | None:
+    """Section C-C: the pipe-penetration section shared by G2 and G4. Interior
+    is the live X interior (2'-11 3/8" Min, or pipe OD + 3")."""
+    t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9))
+    x_ext = float(_LIVE_PARAMS.get("x_dim_ft", 5.5)) * 12.0
+    return _section_overlay(
+        "g2sectionC-Cdrawing.png", "SECTION C-C — TYPE G2 OR G4 (D72B)",
+        hy=(0.910, 0.333), fy=(0.333, 0.217), by=0.053,
+        bx=((0.040, 0.123), (0.123, 0.679), (0.679, 0.763)),
+        interior=_in8(max(x_ext - 2 * t_in, 0)), floor="8\" Max")
+
+
+_SECTION_VIEW_FN: dict[str, callable] = {
+    "G1 Inlet": _sect_g1,
+    "G3 Inlet": _sect_g3,
+    "G2 Inlet": _sect_g2,
+    "G4 Inlet": _sect_g2,
+}
+
+_SECTION_VIEW_LABEL: dict[str, str] = {
+    "G1 Inlet": "Section A-A (D72B)",
+    "G3 Inlet": "Section B-B (D72B)",
+    "G2 Inlet": "Section C-C (D72B)",
+    "G4 Inlet": "Section C-C (D72B)",
+}
+
+
+def get_section_view_label(template_name: str) -> str:
+    return _SECTION_VIEW_LABEL.get(template_name, "Standard Section")
+
+
+def get_section_view_live(template_name: str, params_dict: dict | None) -> bytes | None:
+    """Extra standard-plan SECTION gallery page (H lives here, not on the plan).
+    None for templates with no section base. Callers hold _DIAGRAM_LOCK."""
+    global _LIVE_PARAMS
+    fn = _SECTION_VIEW_FN.get(template_name)
+    if not fn:
+        return None
+    saved = dict(_LIVE_PARAMS)
+    _LIVE_PARAMS = dict(params_dict or {})
+    try:
+        return fn()
+    except Exception:
+        return None
+    finally:
+        _LIVE_PARAMS = saved
+
+
 _PLAN_VIEW_FN: dict[str, callable] = {
     "G1 Inlet":          _plan_g1,
     "G3 Inlet":          _plan_g3,
