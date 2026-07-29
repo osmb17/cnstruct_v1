@@ -234,3 +234,57 @@ corpus changes at those heights).
    (`web/rebar3d.py` buckets mat / horizontals / verticals / A-B / right
    angle / hoops only), so a run with `num_pipes > 0` places fewer bars than
    the barlist carries. Barlist output is unaffected. Owner: Waldo.
+
+## 2026-07-26: standard G2 + G1 gold corpus encoded
+
+Fixture: `vistadetail/tests/data/g2_gold/standard_g2_g1_sheets.json` (21
+sheets — ds400 ex2–ex10, the 8-sheet grate-18 H sweep, and 4 G1 example
+sheets carrying 3 sub-examples each). Locked by `TestG2StandardGoldDs400`,
+`TestG2StandardGoldGrate18` and `TestG1GoldExamples`.
+
+### Settled
+
+- **G1 bar length = interior + 2T − 6** (see the GT review doc, item 4). The
+  T=8" sub-examples are the discriminator; the engine had `interior + T` and
+  under-lengthed every G1/G3/G5 bar by 2" at T=8". Fixed in
+  `g_type_inlet_rules._std_geometry`.
+- **Every dimension on all 8 grate-18 sheets reproduces exactly**, including
+  the pipe-opening families added on 7-25 (4 #6 top/bottom + 8 #6 diagonals)
+  and the H+15 / H+5 vertical legs.
+- **ds400 dimensions reproduce on all 9 sheets** except the three internal
+  contradictions listed below.
+- **G1 vertical length = H + 3" with a 1'-0" foot** on all 12 sub-examples.
+
+### Sheet-level contradictions (skipped with a reason, never fitted)
+
+- `ds400.ex3` — bent L1 prints 10'-0" where 2.5 × L1 (which fits the other 8)
+  gives 10'-10".
+- `ds400.ex5` — one top-2ft horizontal prints 4'-6" where its matching @5oc
+  row prints 4'-0".
+- `ds400.ex6` — header says H=7'-0" but every H-driven row on the sheet is a
+  6'-0" value (verticals 7'-3"/6'-5", horizontals 24). Reads as an ex1 copy
+  with X edited and the height left behind.
+- `ds400.ex7` — A and B counts each +1 above the rule fitting the series.
+- `ds400.ex2` vs the already-locked `ex1` — identical mat geometry (X=60",
+  T=9"), but ex1 prints 15 mat bars and ex2 prints 14.
+
+### Counts left unpinned (two Dane sources disagree)
+
+1. **V1 / V2 vertical counts.** Lengths are exact everywhere; counts are not.
+   The grate-18 sweep prints a flat 20/20 on all 8 sheets regardless of H
+   (engine: 23/18), while the ds400 series varies. A perimeter-driven,
+   H-independent count matches the grate-18 shape — worth confirming.
+2. **Below-2ft horizontal count.** ds400 matches the engine on 8 of 9 sheets,
+   but the grate-18 sweep is a consistent −4 (one course fewer per wall) on
+   all 8. The two families disagree with each other, not just with us.
+3. **G1 bottom mat.** The example sheets print **#3 @6oc** (8 / 6 bars); the
+   7-16 barlist that the template is built on says **#4 @9oc** (5 / 4). Size,
+   spacing and count all differ. Engine keeps the 7-16 barlist.
+4. **G1 below-top horizontal count.** Example sheets fit
+   `floor((H−24)/6) + 1` per wall; the 7-16 barlist needs `+ 2` at H=6'-6".
+5. **G1 vertical count.** Example sheets print a flat 28 at every H and both
+   T values; the 7-16 barlist says 26 at H=6'-6", T=6". Engine gives 27.
+
+Items 3–5 are the same question in three places: **are the example sheets or
+the 7-16 hand barlists the house standard for G1?** One answer settles all
+three.

@@ -315,8 +315,15 @@ def _std_geometry(p: Params, log: ReasoningLogger, label: str) -> None:
     """Fixed-interior G-inlet geometry.  Stores h_in, t_in, l_cl, w_cl, n_struct."""
     h_in = p.y_dim_ft * 12.0
     t_in = max(6.0, getattr(p, "wall_thick_in", 6.0))
-    l_cl = _STD_L_INT + t_in        # centerline ring, long direction  (3'-6" at T=6")
-    w_cl = _STD_W_INT + t_in        # centerline ring, short direction (2'-6" at T=6")
+    # Bar length = interior + 2T - 6" (3" clear each end).  This coincides with
+    # the older "interior + T" form at T=6" (the only thickness in Dane's 7-16
+    # barlists), so both fit that data; his G1 example sheets at T=8" are the
+    # discriminator and print 2'-10" / 3'-10" = interior + 2T - 6, not the
+    # 2'-8" / 3'-8" the + T form gives.  Same form the GT family already uses.
+    # Evidence: G1.5.0..4.0H and G1.6.6..5.6H example pairs (6 sub-examples at
+    # T=8"); see docs/g_inlet_dane_review.md.
+    l_cl = _STD_L_INT + 2.0 * t_in - 6.0    # long direction  (3'-6" at T=6")
+    w_cl = _STD_W_INT + 2.0 * t_in - 6.0    # short direction (2'-6" at T=6")
     n    = int(getattr(p, "num_structures", 1)) or 1
 
     setattr(p, "h_in", h_in)
