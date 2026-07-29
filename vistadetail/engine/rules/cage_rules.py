@@ -45,7 +45,7 @@ _PI = math.pi
 
 # Constants (gold-grounded; see docstring)
 _LAP_FT       = 3.0     # GOLD — 3'-0" ring lap on every example
-_COVER_IN     = 3.0     # GOLD — OD = hole − 6" on every example
+_COVER_IN     = 3.0     # default only — cover_in input; GOLD OD = hole − 6"
 _BRACE_LEG_IN = 12.0    # default only — brace_leg_in input; Dane's cages use 24"
 _BRACE_BAR    = "#4"    # GOLD — braces are #4 on every example
 _SPIRAL_END_TURNS = 1.5  # finishing turns each end (ACI 318-19 §25.7.3.4)
@@ -59,8 +59,13 @@ def _vert_len_in(p: Params) -> float:
     return p.cage_depth_ft * 12 - p.top_clear_in - p.bot_clear_in
 
 
+def _cover_in(p: Params) -> float:
+    """Side clearance to the ring (input; 3" default reproduces the gold OD)."""
+    return float(getattr(p, "cover_in", _COVER_IN))
+
+
 def _ring_dims(p: Params) -> tuple[float, float]:
-    OD_in = p.hole_diameter_ft * 12 - 2 * _COVER_IN
+    OD_in = p.hole_diameter_ft * 12 - 2 * _cover_in(p)
     ring_len = _PI * OD_in + _LAP_FT * 12
     return OD_in, ring_len
 
@@ -112,21 +117,34 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
     ttype = str(getattr(p, "transverse_type", "T3 Rings"))
 
     log.step(
-        f"Transverse OD = {p.hole_diameter_ft * 12:.1f} − 2×{_COVER_IN:.0f} cover "
+        f"Transverse OD = {p.hole_diameter_ft * 12:.1f} − 2×{_cover_in(p):g} cover "
         f"= {OD_in:.1f} in = {fmt_inches(OD_in)}",
-        detail="hole diameter − 2×3in cover — gold",
+        detail="hole diameter − 2×cover (3in default = gold)",
+        source="CageRules",
+    )
+    # Inside diameter: bar dia = bar number / 8, taken off both sides
+    # (Waldo 2026-07-26: 1'-6" OD with a #4 ring -> 1'-5" ID).
+    db    = bar_diameter(p.ring_bar_size)
+    ID_in = OD_in - 2 * db
+    log.step(
+        f"Transverse ID = {fmt_inches(OD_in)} OD − 2×{db:g}\" "
+        f"({p.ring_bar_size} = {p.ring_bar_size.lstrip('#')}/8) "
+        f"= {fmt_inches(ID_in)}",
+        detail="inside diameter — bar number / 8, both sides",
         source="CageRules",
     )
 
     if ttype == "Spiral":
         pitch = p.ring_spacing_in
+        end_turns = float(getattr(p, "spiral_end_turns", _SPIRAL_END_TURNS))
         body_turns = vert_len / pitch
-        J = math.ceil(body_turns + 2 * _SPIRAL_END_TURNS)
+        J = math.ceil(body_turns + 2 * end_turns)
         length = J * _PI * OD_in
         log.step(
-            f"Spiral: J = ⌈{vert_len:.0f} ÷ {pitch:g} + {2 * _SPIRAL_END_TURNS:g} "
+            f"Spiral: J = ⌈{vert_len:.0f} ÷ {pitch:g} + {2 * end_turns:g} "
             f"finishing⌉ = {J} turns",
-            detail="body turns + 1.5 finishing turns each end (ACI §25.7.3.4)",
+            detail=f"body turns + {end_turns:g} finishing turns each end "
+                   f"(ACI 318-19 §25.7.3.4 wants 1 1/2 to 2)",
             source="CageRules",
         )
         log.step(
@@ -149,7 +167,7 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
             # D/E/J are TURN COUNTS, not dimensions — the leg columns format
             # feet-inches (21 would render 1'-9"), so the counts live in notes.
             notes=f"Spiral, OD(={fmt_inches(OD_in)}) pitch {pitch:g}\" "
-                  f"J={J} turns total (D=E={_SPIRAL_END_TURNS:g} finishing)",
+                  f"J={J} turns total (D=E={end_turns:g} finishing)",
             source_rule="rule_cage_hoops_standard",
             review_flag=_SPIRAL_REVIEW,
         )]
@@ -204,7 +222,8 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
             leg_a_in=hook,              # A = hook
             leg_g_in=hook,              # G = hook
             notes=f"T13 rings {sched_note}, OD(={fmt_inches(OD_in)}) "
-                  f"+ 3'-0\"(lap) + 2×{fmt_inches(hook)}(hooks)",
+                  f"ID(={fmt_inches(ID_in)}) + 3'-0\"(lap) "
+                  f"+ 2×{fmt_inches(hook)}(hooks)",
             source_rule="rule_cage_hoops_standard",
             review_flag=_T13_REVIEW,
         )]
@@ -227,8 +246,93 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
         bend_type="T3",
         leg_o_in=OD_in,                 # O = diameter (T3 chart)
         leg_k_in=_LAP_FT * 12,          # K = lap
-        notes=f"T3 rings {sched_note}, OD(={fmt_inches(OD_in)}) + 3'-0\"(lap)",
+        notes=f"T3 rings {sched_note}, OD(={fmt_inches(OD_in)}) "
+              f"ID(={fmt_inches(ID_in)}) + 3'-0\"(lap)",
         source_rule="rule_cage_hoops_standard",
+    )]
+
+
+# ---------------------------------------------------------------------------
+# Z-bar rack brace (bend type 30) — shared by both cage templates
+# ---------------------------------------------------------------------------
+
+_SQRT2 = math.sqrt(2.0)
+
+_Z_BRACE_REVIEW = ("Z-bar brace: step = factor x cage height and the 45deg "
+                   "C = step x sqrt(2) are Waldo's rule of thumb (.25 or .33) "
+                   "— B/D split and K tail pending Dane's worked example")
+
+
+def z_brace_dims(span: float, tail: float, height: float,
+                 factor: float) -> dict[str, float]:
+    """Bend-type-30 legs for an anti-racking Z brace.
+
+    The brace crosses the cage as two flat runs joined by a 45 degree
+    diagonal, so with a rise H the diagonal is H x sqrt(2) and it eats H of
+    horizontal travel:
+
+        H (step)  = factor x cage height
+        C (diag)  = H x sqrt(2)            -- the a^2 + b^2 = c^2 leg
+        B, D      = the two flat runs, (span - H) / 2 each
+        K (tail)  = same tail the U-bar brace uses
+        O         = overall span (unchanged from the U-bar top)
+
+    Stock = B + C + D + K.
+    """
+    step = round(factor * height, 2)
+    diag = round(step * _SQRT2, 2)
+    flat = max((span - step) / 2.0, 0.0)
+    return {"O": span, "H": step, "C": diag, "B": flat, "D": flat, "K": tail}
+
+
+def z_brace_row(p: Params, log: ReasoningLogger, *, span: float, tail: float,
+                height: float, rule: str, source: str) -> list[BarRow]:
+    """Build the Z-bar (type 30) brace row for either cage template."""
+    qty    = int(getattr(p, "brace_count", 2.0))
+    factor = float(getattr(p, "brace_step_factor", 0.25))
+    d      = z_brace_dims(span, tail, height, factor)
+    stock  = d["B"] + d["C"] + d["D"] + d["K"]
+
+    # factor x height can exceed the span the brace actually crosses, which
+    # collapses both flats to zero (a pure diagonal, not a Z).  Say so rather
+    # than emitting a degenerate bar.
+    if d["H"] >= span:
+        log.warn(
+            f"Z-bar step {fmt_inches(d['H'])} ({factor:g} × {height:.0f}\") is "
+            f"wider than the {fmt_inches(span)} the brace spans — the flats "
+            f"collapse to zero. The step basis is unconfirmed; check it "
+            f"against a worked brace before using this bar.",
+            detail="Z-bar step basis pending Dane",
+            source=source,
+        )
+
+    log.step(
+        f"Z-bar brace (type 30): step H = {factor:g} × {height:.0f}\" cage "
+        f"height = {fmt_inches(d['H'])}; 45° diagonal C = H×√2 = "
+        f"{fmt_inches(d['C'])}; flats B = D = ({span:.1f} − {d['H']:.1f})/2 = "
+        f"{fmt_inches(d['B'])}; tail K = {fmt_inches(d['K'])}",
+        detail="anti-racking diagonal — Waldo's 45° rule, pending Dane",
+        source=source,
+    )
+    log.result("B1", f"{_BRACE_BAR} × {qty} @ {fmt_inches(stock)} [Z brace]",
+               detail=f"type 30, O = {fmt_inches(d['O'])}", source=source)
+
+    return [BarRow(
+        mark="B1",
+        size=_BRACE_BAR,
+        qty=qty,
+        length_in=stock,
+        shape="Z",
+        bend_type="30",
+        # Bend type 30 columns are B/C/D/H/K/O.  BarRow has no H field, so
+        # the centre step rides in the notes (same dodge the spiral uses for
+        # its turn counts) — add leg_h_in if Dane wants H in the chart.
+        leg_b_in=d["B"], leg_c_in=d["C"], leg_d_in=d["D"],
+        leg_k_in=d["K"], leg_o_in=d["O"],
+        notes=f"Z-bar rack brace, O(={fmt_inches(d['O'])}) "
+              f"H step(={fmt_inches(d['H'])}) C=H×√2(={fmt_inches(d['C'])})",
+        source_rule=rule,
+        review_flag=_Z_BRACE_REVIEW,
     )]
 
 
@@ -237,7 +341,12 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
 # ---------------------------------------------------------------------------
 
 def rule_cage_rack_braces(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """#4 U-bars bracing the cage; count is an input (gold shows 2)."""
+    """#4 braces stiffening the cage; count is an input (gold shows 2).
+
+    Shape is an input: the gold-verified U-bar (bend type 2), or the
+    anti-racking Z-bar (bend type 30) — a 45 degree crank whose diagonal
+    C = step x sqrt(2), with the step taken as a fraction of cage height.
+    """
     qty = int(getattr(p, "brace_count", 2.0))
     if qty <= 0:
         log.step("Rack braces: count 0 — skipped", source="CageRules")
@@ -247,6 +356,11 @@ def rule_cage_rack_braces(p: Params, log: ReasoningLogger) -> list[BarRow]:
     top  = OD_in - 1.0
     legs = float(getattr(p, "brace_leg_in", _BRACE_LEG_IN))
     length = top + 2 * legs
+
+    if str(getattr(p, "brace_type", "U-bar")) == "Z-bar":
+        return z_brace_row(p, log, span=top, tail=legs,
+                           height=_vert_len_in(p),
+                           rule="rule_cage_rack_braces", source="CageRules")
 
     log.step(
         f"Rack braces (B1): top = OD − 1\" = {fmt_inches(top)}, "
@@ -281,11 +395,20 @@ def rule_validate_cage(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """Checks: cover, ring spacing/pitch, vert count, buildable OD."""
     OD_in, _ = _ring_dims(p)
 
-    log.ok(
-        f"Cover {_COVER_IN:.0f} in (cast against earth)  [ACI Table 20.6.1.3.1]",
-        detail="ACI 318-19 Table 20.6.1.3.1",
-        source="Validator",
-    )
+    cover = _cover_in(p)
+    if cover < 3.0:
+        log.warn(
+            f"Cover {cover:g} in < 3 in — ACI Table 20.6.1.3.1 wants 3\" for "
+            f"concrete cast against and permanently in contact with earth",
+            detail="ACI 318-19 Table 20.6.1.3.1",
+            source="Validator",
+        )
+    else:
+        log.ok(
+            f"Cover {cover:g} in (cast against earth)  [ACI Table 20.6.1.3.1]",
+            detail="ACI 318-19 Table 20.6.1.3.1",
+            source="Validator",
+        )
 
     if str(getattr(p, "transverse_type", "")) == "Spiral" and p.ring_spacing_in > 3.0:
         # ACI 25.7.3.1: clear spiral pitch <= 3" — flag anything looser.

@@ -98,12 +98,34 @@ class RectangularCageTemplate(BaseTemplate):
                 min=0.0, max=8.0, default=4.0,
                 hint="Hook ear length, two per stirrup (gold: 4\" on #4; 0 on small #3 ties)",
             ),
+            InputField(
+                "tie_bend_type", str,
+                label="Stirrup Bend Type",
+                choices=["T1", "T2"], default="T1",
+                hint="T1 = closed hoop, diagonal clipped corner; "
+                     "T2 = closed hoop, small hook tab at the top corner",
+            ),
             # ── Rack braces ───────────────────────────────────────────────
             InputField(
                 "brace_count", float,
                 label="Rack Braces (count)",
                 min=0.0, max=4.0, default=2.0,
-                hint="Shipping/handling U-bar braces per cage (0 = none; gold shows 2)",
+                hint="Shipping/handling braces per cage (0 = none; gold shows 2)",
+            ),
+            InputField(
+                "brace_type", str,
+                label="Rack Brace Shape",
+                choices=["U-bar", "Z-bar"], default="U-bar",
+                hint="U-bar (bend type 2) is the gold-verified brace. "
+                     "Z-bar (bend type 30) is the anti-racking diagonal: "
+                     "45° crank, C = step × √2",
+            ),
+            InputField(
+                "brace_step_factor", float,
+                label="Z-bar Step Factor (× cage length)",
+                min=0.1, max=0.5, default=0.25,
+                hint="Z-bar rise as a fraction of the cage length "
+                     "(0.25 or 0.33 per Waldo) — ignored for the U-bar",
             ),
             # ── Confinement (optional) ────────────────────────────────────
             InputField(

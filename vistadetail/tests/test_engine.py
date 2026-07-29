@@ -13,8 +13,10 @@ Groups:
 
 from __future__ import annotations
 
+import json
 import math
 import pathlib
+import re
 
 import pytest
 
@@ -442,11 +444,11 @@ class TestGTInletDaneBarlists:
         assert (cl.qty, cl.length_in, cl.shape) == (3, 83.0, "Str")
 
     def test_gt4_barlist(self):
-        """GT4 is plan-derived (D73D + SB3129 markups), no Dane gold yet:
-        GT2 body (3'-0" interior, T=8", #6@4 mat) + GT3-style extended-wall-
-        vertical curb + the sheet's 3 #4 ADD longitudinals.  Values below are
-        computed from the model, not from a Dane barlist -- update when his
-        gt4 list arrives (docs/gt_inlet_dane_review.md)."""
+        """GT4 body is plan-derived (D73D + SB3129 markups): GT2 body
+        (3'-0" interior, T=8", #6@4 mat) + the sheet's 3 #4 ADD longitudinals.
+        The CURB VERT is Dane's (2026-07-26): fixed L-bar, 2'-0" vertical tail
+        + 1'-1" sitting in the curb.  Body values are still computed from the
+        model, not a Dane barlist (docs/gt_inlet_dane_review.md)."""
         rows = self._rows("GT4 Inlet", 8.0)
         f = lambda **kw: self._find(rows, **kw)
         # Bottom mat #6 @4oc: same body as GT2 -> 22 x 3'-10", 12 x 7'-3"
@@ -462,12 +464,30 @@ class TestGTInletDaneBarlists:
         hl = f(size="#5", note_contains="length walls")
         assert (hw.qty, hw.length_in) == (30, 67.0)
         assert (hl.qty, hl.length_in) == (30, 108.0)
-        # Curb: extended wall verticals H+9" @6oc along the curb wall
-        cv = f(size="#5", note_contains="extended wall vertical")
-        assert (cv.qty, cv.leg_a_in, cv.length_in) == (15, 87.0, 97.5)
+        # Curb vert (Dane 7-26 + Waldo): L-bar, A = T + 11" sitting in the
+        # curb, B = 2'-0" vertical tail, @6oc.  A tracks wall thickness, NOT
+        # inlet height.  Stock = 19 + 24 - 1.5 bend.
+        cv = f(size="#5", note_contains="Curb vert")
+        assert (cv.qty, cv.leg_a_in, cv.leg_b_in) == (15, 19.0, 24.0)
+        assert (cv.length_in, cv.shape, cv.bend_type) == (41.5, "L", "1")
         # Curb longitudinals: D73D Section E-E "#4 Tot 3 ADD"
         cl = f(size="#4", note_contains="Longitudinal in curb")
         assert (cl.qty, cl.length_in, cl.shape) == (3, 87.0, "Str")
+
+    def test_gt4_curb_vert_a_tracks_wall_thickness(self):
+        """A is wall-thickness driven (T + 11"), so it must move with T and
+        stay independent of H -- the bug Waldo caught 2026-07-26."""
+        thick = self._rows("GT4 Inlet", 12.0)
+        cv = self._find(thick, size="#5", note_contains="Curb vert")
+        assert cv.leg_a_in == 23.0          # 12 + 11
+        assert cv.leg_b_in == 24.0          # tail unchanged
+        # And A must not scale with height: same T, taller inlet, same A.
+        tpl = TEMPLATE_REGISTRY["GT4 Inlet"]
+        tall = generate_barlist(
+            tpl, {"y_dim_ft": 5.0, "wall_thick_in": 12.0, "num_structures": 1},
+            ReasoningLogger(sheet=None), call_ai=False)
+        cv_tall = self._find(tall, size="#5", note_contains="Curb vert")
+        assert cv_tall.leg_a_in == 23.0
 
     def test_gt_inlets_no_bend_warnings(self):
         """Every GT1/GT2/GT3/GT4 bar must satisfy the bend-dim gate."""
@@ -498,6 +518,130 @@ class TestRefMapCoverage:
                     f"Template '{name}', mark '{bar.mark}' "
                     f"(source_rule='{bar.source_rule}') has empty ref"
                 )
+
+
+class TestGOInletDaneBarlists:
+    """
+    Locks GO / GDO to Dane Rios's 2026-07-26 hand barlists (Job 1679817,
+    H=6'-6", T=6").  Sheet D72E.  See docs/go_inlet_dane_review.md.
+
+    Every line reproduces exactly EXCEPT the GDO below-top horizontals: his
+    sheet prints 14 (GO's @9oc count) while stating @6oc, which the formula
+    makes 20.  Per Waldo 2026-07-26 we follow the formula and flag the row.
+    """
+
+    @staticmethod
+    def _rows(name):
+        tpl = TEMPLATE_REGISTRY[name]
+        params = {"y_dim_ft": 6.5, "wall_thick_in": 6.0, "num_structures": 1}
+        return generate_barlist(tpl, params, ReasoningLogger(sheet=None),
+                                call_ai=False)
+
+    @staticmethod
+    def _find(rows, *, size, note_contains):
+        hits = [r for r in rows
+                if r.size == size and note_contains in (r.notes or "")]
+        assert len(hits) == 1, (
+            f"expected 1 bar size={size} note~'{note_contains}', got {len(hits)}")
+        return hits[0]
+
+    def test_go_barlist(self):
+        rows = self._rows("GO Inlet")
+        f = lambda **kw: self._find(rows, **kw)
+        # Bottom mat #6 @4oc: 11 x 3'-2" spans width, 10 x 3'-6" spans length
+        bm1 = f(size="#6", note_contains="spans width")
+        bm2 = f(size="#6", note_contains="spans length")
+        assert (bm1.qty, bm1.length_in) == (11, 38.0)
+        assert (bm2.qty, bm2.length_in) == (10, 42.0)
+        # Verticals: 29 #4, 6'-11" leg + 1'-0" foot (Dane mk 400)
+        vb = f(size="#4", note_contains="Verticals all around")
+        assert (vb.qty, vb.leg_a_in, vb.leg_b_in) == (29, 83.0, 12.0)
+        # Top 2ft horiz #5 @6oc: 8 each direction (mk 501/502)
+        hwt = f(size="#5", note_contains="top 2ft @6oc, width")
+        hlt = f(size="#5", note_contains="top 2ft @6oc, length")
+        assert (hwt.qty, hwt.leg_b_in) == (8, 38.0)
+        assert (hlt.qty, hlt.leg_b_in) == (8, 42.0)
+        # Below-top horiz #4 @9oc: 14 each direction (mk 401/402)
+        hwb = f(size="#4", note_contains="below top 2ft @9oc, width")
+        hlb = f(size="#4", note_contains="below top 2ft @9oc, length")
+        assert (hwb.qty, hwb.leg_b_in) == (14, 38.0)
+        assert (hlb.qty, hlb.leg_b_in) == (14, 42.0)
+
+    def test_gdo_barlist(self):
+        rows = self._rows("GDO Inlet")
+        f = lambda **kw: self._find(rows, **kw)
+        # Bottom mat #6 @4oc: 11 x 5'-3" spans width, 16 x 3'-6" spans length
+        bm1 = f(size="#6", note_contains="spans width")
+        bm2 = f(size="#6", note_contains="spans length")
+        assert (bm1.qty, bm1.length_in) == (11, 63.0)
+        assert (bm2.qty, bm2.length_in) == (16, 42.0)
+        # Verticals: 37 #4, 6'-11" leg + 1'-0" foot (Dane mk 400)
+        vb = f(size="#4", note_contains="Verticals all around")
+        assert (vb.qty, vb.leg_a_in, vb.leg_b_in) == (37, 83.0, 12.0)
+        # Top 2ft horiz #5 @6oc: 8 each direction (mk 501/502)
+        hwt = f(size="#5", note_contains="top 2ft @6oc, width")
+        hlt = f(size="#5", note_contains="top 2ft @6oc, length")
+        assert (hwt.qty, hwt.leg_b_in) == (8, 63.0)
+        assert (hlt.qty, hlt.leg_b_in) == (8, 42.0)
+
+    def test_gdo_below_top_follows_formula_not_dane_14(self):
+        """Dane's GDO sheet prints 14 (same as GO's @9oc) while calling for
+        @6oc; @6oc over the 54" below-top run is 10 courses x 2 = 20.  We
+        emit 20 and review-flag the row so the discrepancy is visible."""
+        rows = self._rows("GDO Inlet")
+        for wall, mid in (("width", 63.0), ("length", 42.0)):
+            b = self._find(rows, size="#4",
+                           note_contains=f"below top 2ft @6oc, {wall}")
+            assert (b.qty, b.leg_b_in) == (20, mid), "GDO below-top = @6oc formula"
+            assert b.review_flag, "the 14-vs-20 discrepancy must be flagged"
+
+    def test_go_gdo_share_grate_direction(self):
+        """Both units carry the same 2'-11 3/8" grate-direction interior, so
+        the L-direction bar is 3'-6" on both (Dane's lists agree)."""
+        for name in ("GO Inlet", "GDO Inlet"):
+            b = self._find(self._rows(name), size="#6",
+                           note_contains="spans length")
+            assert b.length_in == 42.0
+
+    def test_tall_inlet_warns_schedule_unconfirmed(self, capsys):
+        """Dane: both go above 8ft, but the spacing schedule is only
+        confirmed at 8'-0" and below — taller must warn, not silently run."""
+        generate_barlist(TEMPLATE_REGISTRY["GO Inlet"],
+                         {"y_dim_ft": 10.0, "wall_thick_in": 6.0,
+                          "num_structures": 1},
+                         ReasoningLogger(sheet=None), call_ai=False)
+        assert "above 8'-0" in capsys.readouterr().out
+
+    def test_tall_inlet_still_generates_full_barlist(self):
+        """Above 8ft is allowed (Dane: "able to go above 8ft if needed") —
+        the warning must not suppress any bars, and counts must grow."""
+        tall = generate_barlist(
+            TEMPLATE_REGISTRY["GO Inlet"],
+            {"y_dim_ft": 10.0, "wall_thick_in": 6.0, "num_structures": 1},
+            ReasoningLogger(sheet=None), call_ai=False)
+        nominal = self._rows("GO Inlet")
+        assert len(tall) == len(nominal)
+        # Below-top courses scale with height; the top 2ft band does not.
+        tall_b = self._find(tall, size="#4",
+                            note_contains="below top 2ft @9oc, width")
+        nom_b = self._find(nominal, size="#4",
+                           note_contains="below top 2ft @9oc, width")
+        assert tall_b.qty > nom_b.qty
+        tall_t = self._find(tall, size="#5", note_contains="top 2ft @6oc, width")
+        assert tall_t.qty == 8
+
+    def test_go_gdo_no_bend_warnings(self):
+        """Every GO/GDO bar must satisfy the bend-dim gate."""
+        from vistadetail.engine.bend_types import validate_bar_row_dims
+        for name in ("GO Inlet", "GDO Inlet"):
+            for r in self._rows(name):
+                if not r.bend_type:
+                    continue
+                populated = {k: getattr(r, f"leg_{k.lower()}_in")
+                             for k in ("A", "B", "C", "D", "G")
+                             if getattr(r, f"leg_{k.lower()}_in", None) is not None}
+                bad = validate_bar_row_dims(r.bend_type, populated)
+                assert not bad, f"{name} {r.size} bend {r.bend_type}: {bad}"
 
 
 class TestPlanIndex:
@@ -4758,3 +4902,257 @@ class TestRebar3D:
         assert text.count("IFCSWEPTDISKSOLID(") == sum(b.qty for b in bars)
         assert "IFCFACETEDBREP(" in text            # concrete envelope
         assert "IFCCONVERSIONBASEDUNIT" in text     # inch units declared
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# STANDARD G2 + G1 GOLD CORPUS  (Dane's Box "G2 details", 2026-07-25)
+#
+# Fixtures: vistadetail/tests/data/g2_gold/standard_g2_g1_sheets.json
+#   * 9 ds400 sheets   -- G2 standard, T=9", grate 24, X and H vary
+#   * 8 grate-18 sheets -- G2 standard, interior 3'-0"x3'-0", two 24" pipes
+#   * 4 G1 example sheets, 3 sub-examples each -- G1 Inlet, T=6" and T=8"
+#
+# WHAT THESE TESTS PIN, AND WHY NOT MORE
+# Dane's sheets agree on every *dimension* but contradict each other and his
+# 7-16 hand barlists on several *counts*.  Rather than fit a formula to one
+# source and break the other, the counts that conflict are left unpinned and
+# tracked in docs/g_inlet_dane_review.md.  Pinned here:
+#   ds400    -- all bar dimensions, hoop / A / B counts
+#   grate-18 -- all bar dimensions AND hoop, right-angle, A, B, top-2ft counts
+#               (all 8 sheets agree with the engine exactly on those)
+#   G1       -- bar lengths (interior + 2T - 6) and vertical leg (H + 3")
+# Deliberately NOT pinned: V1/V2 counts, below-2ft horizontal counts, G1 mat
+# size/spacing/count and G1 vertical count -- see the review doc.
+# ═══════════════════════════════════════════════════════════════════════════════
+
+_STD_GOLD_PATH = (pathlib.Path(__file__).parent / "data" / "g2_gold" /
+                  "standard_g2_g1_sheets.json")
+
+
+def _std_gold_sheets():
+    with open(_STD_GOLD_PATH) as fh:
+        return json.load(fh)
+
+
+def _gold_row(tag: str, desc_fragment: str) -> dict:
+    """Look up one printed row on a ds400 sheet.
+
+    Returns {"qty", "dim"} where dim is the row's first printed dimension in
+    inches -- read straight from the fixture, so the assertion compares the
+    engine against Dane's sheet rather than against a restated constant.
+    """
+    fname = f"ds400.{tag}.g2.barlist.pdf"
+    sheet = next(s for s in _std_gold_sheets() if s["file"] == fname)
+    hits = [r for r in sheet["rows"]
+            if desc_fragment.lower() in r["desc"].lower()]
+    assert len(hits) == 1, (
+        f"{fname}: expected 1 row matching {desc_fragment!r}, got {len(hits)}")
+    return {"qty": hits[0]["qty"], "dim": _gold_in(hits[0]["dims"][0])}
+
+
+def _gold_in(text: str) -> float:
+    """'6-0' -> 72.0 ; '0-6.5' -> 6.5 ; '8in' -> 8.0"""
+    text = text.strip()
+    if text.endswith("in"):
+        return float(text[:-2])
+    m = re.match(r"^(\d+)-([\d.]+)$", text)
+    return int(m.group(1)) * 12 + float(m.group(2)) if m else float(text)
+
+
+def _gold_ft(text: str) -> float:
+    """'H= 6-0' / 'H= 6ft-0in' -> inches"""
+    m = re.search(r"(\d+)\s*ft-?\s*([\d.]+)?\s*in", text)
+    if m:
+        return int(m.group(1)) * 12 + float(m.group(2) or 0)
+    m = re.search(r"(\d+)-([\d.]+)", text)
+    return int(m.group(1)) * 12 + float(m.group(2))
+
+
+def _g2_std_bars(x_int, h_in, t_in, grate, pipes=0):
+    """Run the G2 Inlet template and return its rows."""
+    from vistadetail.engine.reasoning_logger import ReasoningLogger
+    tpl = TEMPLATE_REGISTRY["G2 Inlet"]
+    params = {"x_dim_ft": (x_int + 2 * t_in) / 12, "wall_height_ft": h_in / 12,
+              "wall_thick_in": t_in, "grate_type": grate, "num_structures": 1}
+    if pipes:
+        params.update({"num_pipes": pipes, "pipe_wall": "X"})
+    return generate_barlist(tpl, params, ReasoningLogger(sheet=None),
+                            call_ai=False)
+
+
+def _by_note(rows, fragment):
+    hits = [r for r in rows if fragment in (r.notes or "")]
+    assert hits, f"no bar with note containing {fragment!r}"
+    return hits[0]
+
+
+# ── ds400: G2 standard, T=9", grate 24 ───────────────────────────────────────
+# (tag, X_int, H_in) parsed straight from each sheet's printed header.
+_DS400_SHEETS = [
+    ("ex2",  60, 60), ("ex3",  72, 84), ("ex4",  60, 84), ("ex5",  48, 84),
+    ("ex6",  52, 84), ("ex7",  50, 72), ("ex8",  38, 72), ("ex9",  38, 60),
+    ("ex10", 38, 96),
+]
+
+# Sheets whose printed values contradict the rest of the series (README in
+# the fixture dir documents each one).  Never "fixed" -- skipped with a reason.
+_DS400_RA_ANOMALY    = {"ex3"}   # bent L1 prints 10'-0", 2.5xL1 gives 10'-10"
+_DS400_AB_ANOMALY    = {"ex7"}   # A and B counts each +1 above the series rule
+_DS400_HORIZ_ANOMALY = {"ex5"}   # one top-2ft row prints 4'-6" vs its 4'-0" twin
+_DS400_H_ANOMALY     = {"ex6"}   # header says H=7'-0"; every H-driven row is 6'-0"
+
+
+@pytest.mark.parametrize("tag,x_int,h_in", _DS400_SHEETS)
+class TestG2StandardGoldDs400:
+    """Dane's ds400 ex2-ex10 sheets (ex1 is locked by TestG2InletGoldEx1)."""
+
+    def test_vertical_legs(self, tag, x_int, h_in):
+        """V1 = H+15, V2 = H+5, both with a 1'-0" slab tail."""
+        if tag in _DS400_H_ANOMALY:
+            pytest.skip("sheet's header says H=7'-0\" but every H-driven row "
+                        "is a 6'-0\" value (see fixture README)")
+        rows = _g2_std_bars(x_int, h_in, 9, "Type 24")
+        v1 = _by_note(rows, 'H(+15")')
+        v2 = _by_note(rows, 'H(+5")')
+        assert v1.leg_b_in == pytest.approx(h_in + 15.0), f"{tag} V1 wall leg"
+        assert v2.leg_b_in == pytest.approx(h_in + 5.0), f"{tag} V2 wall leg"
+        assert v1.leg_a_in == pytest.approx(12.0)
+        assert v2.leg_a_in == pytest.approx(12.0)
+
+    def test_hoops(self, tag, x_int, h_in):
+        """Hoop L1 = X_int + T - grate - 5, qty CEIL(y_bar/5); 9/9 sheets."""
+        rows = _g2_std_bars(x_int, h_in, 9, "Type 24")
+        gold = _gold_row(tag, "hoops")
+        hp = _by_note(rows, "Hoops @5oc")
+        assert hp.leg_b_in == pytest.approx(gold["dim"]), f"{tag} hoop L1"
+        assert hp.qty == gold["qty"], f"{tag} hoop qty"
+
+    def test_bent_l1_total(self, tag, x_int, h_in):
+        """The field-bent L1 bar is 2.5 x L1 delivered straight."""
+        if tag in _DS400_RA_ANOMALY:
+            pytest.skip("sheet prints 10'-0\" where 2.5xL1 (which fits the "
+                        "other 8 sheets) gives 10'-10\"")
+        rows = _g2_std_bars(x_int, h_in, 9, "Type 24")
+        gold = _gold_row(tag, "l1 bar")
+        ra = _by_note(rows, "Outside Right Angle")
+        assert ra.length_in == pytest.approx(gold["dim"]), f"{tag} bent L1"
+        assert ra.qty == gold["qty"], f"{tag} bent L1 qty"
+
+    def test_ab_bars(self, tag, x_int, h_in):
+        """A #5 @5oc and B #4 @6oc, U-bars with 8" tails, min 3 / min 2."""
+        rows = _g2_std_bars(x_int, h_in, 9, "Type 24")
+        a = _by_note(rows, "A Bars")
+        b = _by_note(rows, "B Bars")
+        for bar in (a, b):
+            assert bar.leg_a_in == pytest.approx(8.0)
+            assert bar.leg_c_in == pytest.approx(8.0)
+        assert a.size == "#5" and b.size == "#4"
+        ga, gb = _gold_row(tag, "a-bars"), _gold_row(tag, "b-bars")
+        assert a.leg_b_in == pytest.approx(ga["dim"]), f"{tag} A span"
+        assert b.leg_b_in == pytest.approx(gb["dim"]), f"{tag} B span"
+        if tag in _DS400_AB_ANOMALY:
+            pytest.skip("sheet's A and B counts are each +1 above the rule "
+                        "that fits the rest of the series")
+        assert a.qty == ga["qty"], f"{tag} A qty"
+        assert b.qty == gb["qty"], f"{tag} B qty"
+
+    def test_horizontal_spans(self, tag, x_int, h_in):
+        """Horizontal U-bars span exterior-6 with 1'-0" hooks each end."""
+        if tag in _DS400_HORIZ_ANOMALY:
+            pytest.skip("one top-2ft row prints 4'-6\" where its matching "
+                        "@5oc row prints 4'-0\"")
+        rows = _g2_std_bars(x_int, h_in, 9, "Type 24")
+        x_ext, y_ext = x_int + 18.0, 36.0 + 18.0
+        for note, span in (("Y Horz Top 2ft", y_ext - 6.0),
+                           ("X Horz Top 2ft", x_ext - 6.0)):
+            bar = _by_note(rows, note)
+            assert bar.leg_b_in == pytest.approx(span), f"{tag} {note}"
+            assert bar.leg_a_in == pytest.approx(12.0)
+            assert bar.size == "#6"
+
+
+# ── grate-18: interior 3'-0"x3'-0", two 24" OD pipes ─────────────────────────
+_GRATE18_H = [54, 60, 66, 72, 78, 84, 90, 96]
+
+
+@pytest.mark.parametrize("h_in", _GRATE18_H)
+class TestG2StandardGoldGrate18:
+    """Dane's 8-sheet grate-18 H sweep. Every dimension AND the hoop,
+    right-angle, A/B and top-2ft counts match the engine on all 8 sheets."""
+
+    def test_vertical_legs(self, h_in):
+        rows = _g2_std_bars(36, h_in, 9, "Type 18", pipes=2)
+        assert _by_note(rows, 'H(+15")').leg_b_in == pytest.approx(h_in + 15.0)
+        assert _by_note(rows, 'H(+5")').leg_b_in == pytest.approx(h_in + 5.0)
+
+    def test_h_independent_families(self, h_in):
+        """Hoops, right angles, A/B and the top-2ft course are H-independent:
+        the same numbers on all 8 sheets, and the engine reproduces them."""
+        rows = _g2_std_bars(36, h_in, 9, "Type 18", pipes=2)
+        hp = _by_note(rows, "Hoops @5oc")
+        assert (hp.qty, hp.leg_b_in) == (10, pytest.approx(22.0))
+        ra = _by_note(rows, "Outside Right Angle")
+        assert (ra.qty, ra.length_in) == (8, pytest.approx(55.0))
+        a, b = _by_note(rows, "A Bars"), _by_note(rows, "B Bars")
+        assert (a.qty, a.leg_b_in) == (5, pytest.approx(49.5))
+        assert (b.qty, b.leg_b_in) == (4, pytest.approx(49.5))
+        h6 = _by_note(rows, "Horz Top 2ft")
+        assert (h6.qty, h6.leg_b_in, h6.size) == (24, pytest.approx(48.0), "#6")
+
+    def test_pipe_opening_bars(self, h_in):
+        """4 #6 top/bottom bars + 4 #6 diagonals per pipe (2'-4"/1'-10"/2'-4")."""
+        rows = _g2_std_bars(36, h_in, 9, "Type 18", pipes=2)
+        top = _by_note(rows, "Pipe opening top & bottom")
+        assert (top.qty, top.size) == (4, "#6")
+        assert top.leg_b_in == pytest.approx(48.0)
+        assert top.leg_a_in == pytest.approx(14.0)
+        diag = _by_note(rows, "Pipe opening diagonal")
+        assert (diag.qty, diag.size) == (8, "#6")
+        assert diag.leg_a_in == pytest.approx(28.0)
+        assert diag.leg_b_in == pytest.approx(22.0)
+
+
+# ── G1 examples: 12 sub-examples at T=6" and T=8" ────────────────────────────
+# The T=8" half is the only place in Dane's material that discriminates the
+# bar-length form: interior + 2T - 6 (2'-10"/3'-10") vs interior + T
+# (2'-8"/3'-8").  At T=6" the two coincide, which is why his 7-16 barlists
+# could not settle it.  (H_in, T_in, short_bar, long_bar)
+_G1_EXAMPLES = [
+    (60, 8, 34.0, 46.0), (54, 8, 34.0, 46.0), (48, 8, 34.0, 46.0),
+    (60, 6, 30.0, 42.0), (54, 6, 30.0, 42.0), (48, 6, 30.0, 42.0),
+    (78, 6, 30.0, 42.0), (72, 6, 30.0, 42.0), (66, 6, 30.0, 42.0),
+    (78, 8, 34.0, 46.0), (72, 8, 34.0, 46.0), (66, 8, 34.0, 46.0),
+]
+
+
+@pytest.mark.parametrize("h_in,t_in,short_bar,long_bar", _G1_EXAMPLES)
+class TestG1GoldExamples:
+    """Dane's 12 G1 sub-examples (4 sheets x 3 heights, T=6" and T=8")."""
+
+    @staticmethod
+    def _rows(h_in, t_in):
+        from vistadetail.engine.reasoning_logger import ReasoningLogger
+        return generate_barlist(
+            TEMPLATE_REGISTRY["G1 Inlet"],
+            {"y_dim_ft": h_in / 12, "wall_thick_in": t_in, "num_structures": 1},
+            ReasoningLogger(sheet=None), call_ai=False)
+
+    def test_bar_lengths_use_interior_plus_2t_minus_6(self, h_in, t_in,
+                                                      short_bar, long_bar):
+        """The T=8" sheets prove the length form; T=6" is the control."""
+        rows = self._rows(h_in, t_in)
+        assert short_bar == pytest.approx(24.0 + 2 * t_in - 6.0)
+        assert long_bar == pytest.approx(36.0 + 2 * t_in - 6.0)
+        for note, span in (("2ft walls", short_bar), ("3ft walls", long_bar)):
+            for zone in ("Top 2ft horiz", "Below top 2ft horiz"):
+                bar = _by_note(rows, f"{zone}, {note}")
+                assert bar.leg_b_in == pytest.approx(span), \
+                    f"H={h_in} T={t_in} {zone} {note}"
+
+    def test_vertical_leg(self, h_in, t_in, short_bar, long_bar):
+        """Verticals are H + 3" with a 1'-0" foot on all 12 sub-examples."""
+        rows = self._rows(h_in, t_in)
+        vb = _by_note(rows, "Verticals all around")
+        assert vb.leg_a_in == pytest.approx(h_in + 3.0), f"H={h_in} T={t_in}"
+        assert vb.leg_b_in == pytest.approx(12.0)
+        assert vb.size == "#3"

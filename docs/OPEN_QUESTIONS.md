@@ -365,6 +365,21 @@ every open item below is accessory bars.
 - **Pier clearances.** Splitting the vert clearance 2" top / 3" bottom
   reproduces every one of Dane's cage vert lengths exactly. Confirm that as the
   house standard (the inputs already allow it).
+- **Rectangular tie leg mapping.** The closed stirrup now carries a selectable
+  bend type, T1 (diagonal clipped corner) or T2 (small hook tab at the top
+  corner), defaulting to T1 per Waldo 2026-07-26. What remains open is the
+  per-leg chart mapping: the Caltrans chart puts the four sides in B/C/D/E with
+  G as the inner top and A as the tail, whereas we carry the two leg dimensions
+  in A and B, the slots the gold barlist was verified against. We did not remap
+  them blind because the total stock length is right either way and only the
+  column placement is in question. Needs Dane's bend chart.
+
+**Settled 2026-07-26 (no longer open):** the transverse ring choice is correct
+as built. Type 3 is the plain lapped ring with no hooks, dimensioned K and O;
+type 13 is the hooked form; spiral is the third option. All three are already
+selectable with type 3 as the default. The rack brace stays a plain U-bar
+(bend type 2). Top and bottom vert clearances, side cover, and the rectangular
+cage cover are all inputs.
 
 ### G2 expanded, full-height: the 31-sheet sweep
 

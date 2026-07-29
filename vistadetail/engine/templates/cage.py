@@ -83,6 +83,13 @@ class CageTemplate(BaseTemplate):
                 min=0.0, max=12.0, default=3.0,
                 hint="Verts stop this far above the bottom of the hole",
             ),
+            InputField(
+                "cover_in", float,
+                label="Side Clearance / Cover (in)",
+                min=1.5, max=6.0, default=3.0,
+                hint="Clear cover to the ring, each side (ring OD = hole − 2×this). "
+                     "3\" cast against earth (ACI 20.6.1.3.1); raise for wet holes",
+            ),
             # ── Transverse steel: rings or spiral ─────────────────────────
             InputField(
                 "transverse_type", str,
@@ -102,6 +109,14 @@ class CageTemplate(BaseTemplate):
                 label="Ring Spacing / Spiral Pitch (in)",
                 min=3.0, max=18.0, default=16.0,
                 hint="Ring center-to-center spacing, or the spiral pitch",
+            ),
+            InputField(
+                "spiral_end_turns", float,
+                label="Spiral Finishing Turns (each end)",
+                min=1.0, max=2.0, default=1.5,
+                hint="Extra anchorage turns at each end, ACI 318-19 §25.7.3.4 "
+                     "(1 1/2 to 2). Dane's school barlists note 2; the fesler "
+                     "drawing shows 1 1/2. Spiral only",
             ),
             # ── Tight top zone (optional two-tier ring schedule) ──────────
             InputField(
@@ -131,6 +146,21 @@ class CageTemplate(BaseTemplate):
                 label="Rack Brace Legs (in)",
                 min=6.0, max=36.0, default=12.0,
                 hint="Brace U-bar leg length — Dane's cages use 2'-0\" (24)",
+            ),
+            InputField(
+                "brace_type", str,
+                label="Rack Brace Shape",
+                choices=["U-bar", "Z-bar"], default="U-bar",
+                hint="U-bar (bend type 2) is the gold-verified brace. "
+                     "Z-bar (bend type 30) is the anti-racking diagonal: "
+                     "45° crank, C = step × √2",
+            ),
+            InputField(
+                "brace_step_factor", float,
+                label="Z-bar Step Factor (× cage height)",
+                min=0.1, max=0.5, default=0.25,
+                hint="Z-bar rise as a fraction of the cage height "
+                     "(0.25 or 0.33 per Waldo) — ignored for the U-bar",
             ),
         ]
 

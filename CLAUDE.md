@@ -5,7 +5,7 @@
 
 ## What This Is
 
-**CNSTRUCT** generates Caltrans-standard rebar barlists for cast-in-place concrete structures (headwalls, box culverts, inlets, junction structures, wingwalls, retaining walls, slabs, and more; 27 templates registered).
+**CNSTRUCT** generates Caltrans-standard rebar barlists for cast-in-place concrete structures (headwalls, box culverts, inlets, junction structures, wingwalls, retaining walls, slabs, and more; 29 templates registered).
 
 - **Live app**: React frontend (`desktop/src`) at app.cnstruct.io (Vercel) + FastAPI backend (`api/main.py`) at Fly.io, auto-deployed from `main` via `.github/workflows/fly-deploy.yml`. Clerk auth, Neon DB, Stripe billing.
 - **Marketing site**: `website/` (Next.js, cnstruct.io, Vercel). Has its own AGENTS.md; read it before touching website code.
@@ -166,6 +166,7 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 | G-type Inlets (G4, G6) | D72B / D72C | Legacy variable-L model, pending Dane barlists |
 | GT1 / GT2 / GT3 Inlets | D72D / D73D | Match Dane's Job-1679817 barlists exactly at nominal (H=6'-6"); fixed tandem-grate interior, only T and H vary. Open items in docs/gt_inlet_dane_review.md |
 | GT4 Inlet | D72D / D73D | PLAN-DERIVED (no Dane barlist yet): GT2 body + GT3 curb + tandem Type 24 grates, from the D73D sheet and the SB3129 job markups. Counts are ASSUMPTIONS; see docs/gt_inlet_dane_review.md item 5 |
+| GO / GDO Inlets | D72E | Match Dane's 2026-07-26 barlists exactly at nominal (H=6'-6", T=6"), except the GDO below-top horizontals: his sheet prints 14 while calling @6oc (formula gives 20) — we emit 20, review-flagged. See docs/go_inlet_dane_review.md |
 | Slabs (flat, on-grade), collar, encasement, cages | — | Field-practice ASSUMPTION constants, pending Dane. Dual Slab + Fuel Foundation retired from the picker 2026-07-18 (files kept, deregistered) |
 
 ---
@@ -224,7 +225,7 @@ Convention: open accuracy questions are tracked in these files, NOT surfaced as 
 - Never push without explicit user approval ("push")
 - Work directly on `main` (no feature branches)
 - Pushing `main` auto-deploys the Fly backend (`.github/workflows/fly-deploy.yml`); Vercel auto-deploys `desktop/` and `website/`
-- Test suite must pass (all of vistadetail/tests, 530 tests) before any commit
+- Test suite must pass (all of vistadetail/tests, 859 tests) before any commit
 
 ---
 

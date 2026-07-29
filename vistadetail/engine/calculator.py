@@ -264,6 +264,17 @@ _REF_MAP: dict[str, str] = {
     "rule_gt3_wall_bars":       "Caltrans D72D — GT3 inlet wall bars",
     "rule_gt3_curb":            "Caltrans D72D — GT3 inlet curb bars",
     "rule_gt3_validate":        "Caltrans D72D — GT3 inlet validation",
+    # ── GO / GDO Grate-Opening Inlets (D72E) ─────────────────────────────
+    "rule_go_geometry":         "Caltrans D72E — GO inlet geometry",
+    "rule_go_bottom_mat":       "Caltrans D72E — GO inlet bottom mat",
+    "rule_go_verticals":        "Caltrans D72E — GO inlet verticals",
+    "rule_go_horizontals":      "Caltrans D72E — GO inlet horizontals",
+    "rule_go_validate":         "Caltrans D72E — GO inlet validation",
+    "rule_gdo_geometry":        "Caltrans D72E — GDO inlet geometry",
+    "rule_gdo_bottom_mat":      "Caltrans D72E — GDO inlet bottom mat",
+    "rule_gdo_verticals":       "Caltrans D72E — GDO inlet verticals",
+    "rule_gdo_horizontals":     "Caltrans D72E — GDO inlet horizontals",
+    "rule_gdo_validate":        "Caltrans D72E — GDO inlet validation",
     # ── G2 Inlet Top ─────────────────────────────────────────────────────
     "rule_g2top_geometry":      "Caltrans D72B — G2 inlet top geometry",
     "rule_g2top_verticals":     "Caltrans D72B — G2 inlet top vertical bars",

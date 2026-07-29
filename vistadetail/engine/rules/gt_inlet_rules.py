@@ -75,15 +75,18 @@ _GT_CFG: dict[str, dict] = {
                 vert_qty_add=1, mat_qty_add=(4, 5),
                 curb_size="#5", curb_long_qty=3, curb_long_size="#5",
                 curb_ext=9.0),  # curb vert = extended wall vertical, H + 9"
-    # GT4: plan-derived (D73D sheet + SB3129 job markups), no Dane barlist yet.
-    # Body = GT2 (3'-0" interior, T=8", #6@4 mat); curb = GT3's extended-wall-
-    # vertical treatment (Section E-E "MATCH ADJACENT CURB", variable gutter
-    # depression) with the sheet's "#4 Tot 3 ADD" as the curb longitudinals.
-    # vert_ext=5 and curb_ext=9 are carried over from GT2/GT3 -- ASSUMPTION,
-    # revisit when Dane's gt4 list arrives (docs/gt_inlet_dane_review.md).
+    # GT4: body is plan-derived (D73D sheet + SB3129 job markups) -- GT2
+    # (3'-0" interior, T=8", #6@4 mat); the sheet's "#4 Tot 3 ADD" gives the
+    # curb longitudinals.  CURB VERT IS DANE'S (2026-07-26): a short L-bar,
+    # NOT the height-scaling extended wall vertical GT3 uses.  Dane gave the
+    # tail as 2'-0" standing vertically; A (the leg sitting in the curb) is
+    # wall-thickness driven per Waldo -- T + curb_leg_a_add.
+    # NOTE: Dane's note said 1'-1" for the curb leg, which does not equal
+    # T + 10/11 at any T we run; A follows Waldo's rule (see review doc).
     "GT4": dict(w_int=36.0, t_nom=8.0, mat_size="#6", mat_sp=4.0, vert_ext=5.0,
                 curb_size="#5", curb_long_qty=3, curb_long_size="#4",
-                curb_ext=9.0),
+                curb_leg_a_add=11.0,          # A = T + 11" (leg in the curb)
+                curb_tail_in=24.0),           # B = 2'-0" vertical tail (Dane)
 }
 
 
@@ -241,6 +244,30 @@ def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
                    "Longitudinal in curb", source=f"{label}Curb")
         return [cv, cl]
 
+    if "curb_leg_a_add" in cfg:   # GT4: A = T + add (in curb), B = vert tail
+        a = p.t_in + cfg["curb_leg_a_add"]
+        b = cfg["curb_tail_in"]
+        qty = math.floor(p.l_len / 6.0) + 1
+        stock = a + b - bend_reduce("shape_1", cfg["curb_size"])
+        cv = BarRow(mark="CV", size=cfg["curb_size"], qty=qty,
+                    length_in=stock, shape="L", bend_type="1",
+                    leg_a_in=a, leg_b_in=b,
+                    notes=f"Curb vert @6oc, A(=T+{cfg['curb_leg_a_add']:.0f}\")"
+                          f" in curb + {fmt_inches(b)} vert tail (Dane 7-26)",
+                    source_rule=rule)
+        cl = BarRow(mark="CL", size=cfg.get("curb_long_size", "#4"),
+                    qty=cfg["curb_long_qty"], length_in=p.l_len, shape="Str",
+                    notes="Longitudinal in curb", source_rule=rule)
+        log.step(f"{label} curb vert: A = T + {cfg['curb_leg_a_add']:.0f}\" = "
+                 f"{fmt_inches(a)} (sits in curb), B = {fmt_inches(b)} "
+                 f"(vertical tail), qty=floor({fmt_inches(p.l_len)}/6)+1={qty}",
+                 source=f"{label}Curb")
+        log.result("CV", f"{cv.size} x {cv.qty} @ {fmt_inches(cv.length_in)}",
+                   "Curb verts", source=f"{label}Curb")
+        log.result("CL", f"{cl.size} x {cl.qty} @ {fmt_inches(cl.length_in)}",
+                   "Longitudinal in curb", source=f"{label}Curb")
+        return [cv, cl]
+
     legs = cfg["curb_legs"]
 
     if len(legs) == 3:      # GT1: U-shape 3'-0" | 0'-6" | 0'-6"
@@ -260,13 +287,14 @@ def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
                     notes=f"Curb vert @6oc, splice to vertical (Dane mk {cfg['curb_mk']})",
                     source_rule=rule)
 
-    cl = BarRow(mark="CL", size="#4", qty=cfg["curb_long_qty"],
+    cl = BarRow(mark="CL", size=cfg.get("curb_long_size", "#4"),
+                qty=cfg["curb_long_qty"],
                 length_in=p.l_len, shape="Str",
                 notes="Longitudinal in curb", source_rule=rule)
 
     log.result("CV", f"{cv.size} x {cv.qty} @ {fmt_inches(cv.length_in)}",
                "Curb verts, splice to wall verticals", source=f"{label}Curb")
-    log.result("CL", f"#4 x {cl.qty} @ {fmt_inches(cl.length_in)}",
+    log.result("CL", f"{cl.size} x {cl.qty} @ {fmt_inches(cl.length_in)}",
                "Longitudinal in curb", source=f"{label}Curb")
     return [cv, cl]
 

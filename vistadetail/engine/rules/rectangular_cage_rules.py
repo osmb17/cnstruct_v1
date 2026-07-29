@@ -39,6 +39,8 @@ _END_CLEAR_IN = 6.0    # GOLD — longs stop 6" short of the cage length
 _BRACE_BAR    = "#4"   # GOLD — braces are #4 on every example
 
 _BRACE_REVIEW = "rack brace top=W+3\"/legs=tie-leg generalized from one gold — pending Dane"
+_TIE_TYPE_REVIEW = ("closed tie emitted as T1/T2; per-leg chart mapping "
+                    "(B/C/D/E sides, G inner, A tail) pending Dane's bend chart")
 
 
 def _long_len_in(p: Params) -> float:
@@ -131,17 +133,20 @@ def rule_rect_cage_ties(p: Params, log: ReasoningLogger) -> list[BarRow]:
     log.result("T1", f"{p.tie_bar_size} x {qty} @ {fmt_inches(stock)} [stirrup]",
                detail=note, source="RectCageRules")
 
+    btype = str(getattr(p, "tie_bend_type", "T1"))
     return [BarRow(
         mark="T1",
         size=p.tie_bar_size,
         qty=qty,
         length_in=stock,
         shape="Rect",
+        bend_type=btype,
         leg_a_in=leg_a,
         leg_b_in=leg_b,
         notes=f"{note}, A(={fmt_inches(leg_a)}) B(={fmt_inches(leg_b)})"
               + (f" + 2×{p.tie_ear_in:.0f}\"(ears)" if p.tie_ear_in else ""),
         source_rule="rule_rect_cage_ties",
+        review_flag=_TIE_TYPE_REVIEW,
     )]
 
 
@@ -161,6 +166,12 @@ def rule_rect_cage_braces(p: Params, log: ReasoningLogger) -> list[BarRow]:
     top  = p.section_width_in + 3.0
     legs = leg_a
     length = top + 2 * legs
+
+    if str(getattr(p, "brace_type", "U-bar")) == "Z-bar":
+        from vistadetail.engine.rules.cage_rules import z_brace_row
+        return z_brace_row(p, log, span=top, tail=legs,
+                           height=p.cage_length_ft * 12.0 - 6.0,
+                           rule="rule_rect_cage_braces", source="RectCageRules")
 
     log.step(
         f"Rack braces (B1): top = W + 3\" = {fmt_inches(top)}, "

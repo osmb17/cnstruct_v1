@@ -55,10 +55,16 @@ Same fixed interior and length model as GT1 (2'-6" / 6'-11" bars). Deltas:
 3. **Bottom mat count basis**: 18 @5oc (GT1) vs 22 @4oc (GT2) both match
    ceil(L_int/sp)+2, but the two directions use different rounding bases.
    Confirm the intended count rule before trusting non-nominal T.
-4. **G1/G3/G5 length form**: GT2's T=8 list confirms lengths of
-   interior + 2T − 6, not interior + T. The two coincide at T=6 (the only
-   G1/G3/G5 data point), so the standard G-inlet model may under-length bars
-   at T>6. Do NOT change g_type_inlet_rules without Dane confirming.
+4. **G1/G3/G5 length form** — **RESOLVED 2026-07-26, code changed.**
+   GT2's T=8 list said interior + 2T − 6, not interior + T; the two coincide
+   at T=6, which was the only G1/G3/G5 data point, so this was held open.
+   Dane's G1 example sheets (Box "G2 details") settle it: six sub-examples at
+   **T=8"** print 2'-10" / 3'-10" = interior + 2T − 6, where interior + T
+   would give 2'-8" / 3'-8". The six T=6" sub-examples print 2'-6" / 3'-6",
+   where both forms agree — a clean control. `_std_geometry` in
+   `g_type_inlet_rules.py` now uses interior + 2T − 6, matching the GT family.
+   No locked test moved (all of Dane's 7-16 barlists are T=6"); locked going
+   forward by `TestG1GoldExamples`.
 5. **GT4**: built 2026-07-26 as a PLAN-DERIVED template (no Dane barlist
    yet), from the D73D sheet + the SB3129 (Caltrans 05-0N7AU4) job markups
    in `~/VistaSteel/BoxJobs/SB3129 Caltrans Drop Inlets/`. Model: GT2 body
@@ -66,9 +72,25 @@ Same fixed interior and length model as GT1 (2'-6" / 6'-11" bars). Deltas:
    GT3-style curb (extended wall verticals, variable gutter depression,
    "MATCH ADJACENT CURB Type A") + the sheet's "#4 Tot 3 ADD" as the curb
    longitudinals. ASSUMPTIONS pending his gt4 list: `vert_ext=5` (carried
-   from GT2), `curb_ext=9` (carried from GT3), and all counts. Locked by
-   `test_gt4_barlist` with model-computed (not gold) values — replace with
-   his numbers when the list arrives.
+   from GT2) and all counts. Locked by `test_gt4_barlist` with
+   model-computed (not gold) values — replace with his numbers when the
+   list arrives.
+
+   **CURB VERT UPDATED 2026-07-26 (Dane + Waldo).** The plan-derived
+   extended-wall-vertical curb (H + 9", scaling with height) was WRONG.
+   Dane: "put a 1ft 1in length on the bar sitting in the curb and 2ft tail
+   standing vertically." Waldo then corrected dimension A: it must not be a
+   big number, it is **wall thickness + 10" or 11"**. Now built as a short
+   L-bar with **A = T + 11"** (the leg sitting in the curb) and
+   **B = 2'-0"** (the vertical tail), quantity still on the @6oc curb-wall
+   spacing. A tracks wall thickness and is independent of H, pinned by
+   `test_gt4_curb_vert_a_tracks_wall_thickness`.
+
+   **STILL OPEN on this bar:** (a) is the add 10" or 11"? Waldo gave both;
+   we run 11". (b) Dane's "1'-1"" for the curb leg does not equal T + 10 or
+   T + 11 at any thickness we run (at T=8 those give 18"/19"), so his figure
+   and the wall-thickness rule disagree — confirm which governs, and whether
+   the 1'-1" was measured on a different wall thickness.
    Note: D73D/D73G are the PRECAST family and allow **H ≤ 6'-9"**; the CIP
    D72D family the templates model caps at 6'-6". The engine keeps the CIP
    6'-6" cap for all GT types.

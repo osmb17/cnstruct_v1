@@ -7,6 +7,7 @@ output stays clean; changes land when Dane confirms).
 | File | Status | What it covers |
 |---|---|---|
 | [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | **START HERE** | Master list of every open question across all templates, in plain English. Consolidates the trackers below; compiled 2026-07-24 |
+| [go_inlet_dane_review.md](go_inlet_dane_review.md) | ACTIVE | GO/GDO (D72E): fixed-interior model from Dane's 7-26 barlists; the GDO below-top 14-vs-20 discrepancy |
 | [gt_inlet_dane_review.md](gt_inlet_dane_review.md) | ACTIVE | GT1/GT2/GT3 (D72D/D73D): fixed tandem-grate interior, count-scaling assumptions, GT4 pending |
 | [review_flags_open_items.md](review_flags_open_items.md) | ACTIVE | Per-row review-flag text, written to drop into an email to Dane as-is |
 | [g2_exp_top_dane_review.md](g2_exp_top_dane_review.md) | ACTIVE | G2 expanded top: constants calibrated to Dane's 7-9-26 redraft, verify at next size |
