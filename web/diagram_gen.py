@@ -4840,6 +4840,27 @@ def _sect_g6() -> bytes | None:
         interior="2'-0\"", floor="8\"")
 
 
+def _sect_g2_expanded() -> bytes | None:
+    """Section F-F: the expanded G2/G4 corner. Unlike the body sections this one
+    carries no H and no T slot — every dimension on it (10", 12", 2") is a plan
+    constant. Its value is the corner REINFORCEMENT: hoop type B with the upper
+    and lower "A" bars, which appears nowhere else in the app. Labelled with the
+    sheet's own fixed values plus a bar note."""
+    t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9))
+    labels = [
+        (0.244, 0.952, "10\"", _FS_T, 0),          # left A-bar offset
+        (0.662, 0.971, "10\"", _FS_T, 0),          # right A-bar offset
+        (1.0 + _PLAN_PADR * 0.42, 0.742, "12\"", _FS_DIM, 0),   # slab depth
+        (0.055, 0.474, "2\"", _FS_T, 0),           # cover at the wall face
+    ]
+    return _plan_overlay_png(
+        "g2expandedsecf-f.png",
+        "SECTION F-F — EXPANDED TYPE G2 OR G4 (D72B)", labels,
+        padl=0.10, padr=_PLAN_PADR,
+        legend=[f"T = {_in8(t_in)}",
+                "hoop type B + upper/lower \"A\" bars (Table 2)"])
+
+
 _SECTION_VIEW_FN: dict[str, callable] = {
     "G1 Inlet": _sect_g1,
     "G3 Inlet": _sect_g3,
@@ -4847,6 +4868,7 @@ _SECTION_VIEW_FN: dict[str, callable] = {
     "G4 Inlet": _sect_g2,
     "G5 Inlet": _sect_g5,
     "G6 Inlet": _sect_g6,
+    "G2 Expanded Inlet": _sect_g2_expanded,
 }
 
 _SECTION_VIEW_LABEL: dict[str, str] = {
@@ -4856,6 +4878,7 @@ _SECTION_VIEW_LABEL: dict[str, str] = {
     "G4 Inlet": "Section C-C (D72B)",
     "G5 Inlet": "Section D-D (D72B)",
     "G6 Inlet": "Section E-E (D72B)",
+    "G2 Expanded Inlet": "Section F-F (D72B)",
 }
 
 
