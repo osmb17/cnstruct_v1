@@ -4684,6 +4684,29 @@ def _plan_g4() -> bytes | None:
         padl=_PLAN_PADL, padr=_PLAN_PADR, legend=[f"L1 = {L}"])
 
 
+def _plan_gt1() -> bytes | None:
+    """GT1 PLAN (D72D): tandem Type 18 grate bays, no middle wall. Dimension
+    column runs down the LEFT here (T / interior width / T); the bottom row is
+    T / 2'-11 3/8" / 3'-5 3/8" / T."""
+    t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 6.0)))
+    T = _in8(t_in)
+    H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 6.5)) * 12.0)
+    LX = -_PLAN_PADL * 0.52                       # left margin, horizontal
+    labels = [
+        (LX, (0.961 + 0.858) / 2, f"T = {T}", 10.5, 0),
+        (LX, (0.858 + 0.449) / 2, "2'-0\"", 12, 0),
+        (LX, (0.449 + 0.347) / 2, f"T = {T}", 10.5, 0),
+        ((0.164 + 0.218) / 2, 0.014, f"T = {T}", 10, 0),
+        ((0.218 + 0.535) / 2, 0.014, "2'-11 3/8\"", 12, 0),
+        ((0.535 + 0.906) / 2, 0.014, "3'-5 3/8\"", 12, 0),
+        ((0.906 + 0.961) / 2, 0.014, f"T = {T}", 10, 0),
+    ]
+    return _plan_overlay_png(
+        "gt1.png", "STANDARD PLAN — TYPE GT1 (D72D)", labels,
+        callouts=[(LX, 0.20, f"H = {H}\n(depth)", 11, 0.10, 0.20)],
+        padl=_PLAN_PADL, padr=0.04)
+
+
 def _plan_g2_expanded() -> bytes | None:
     t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9))
     T = _in8(t_in)
@@ -4795,11 +4818,29 @@ def _sect_g2() -> bytes | None:
         interior=_in8(max(x_ext - 2 * t_in, 0)), floor="8\" Max")
 
 
+def _sect_g5() -> bytes | None:
+    return _section_overlay(
+        "g5sectiond-d.png", "SECTION D-D — TYPE G5 (D72B)",
+        hy=(0.902, 0.278), fy=(0.278, 0.183), by=0.052,
+        bx=((0.040, 0.134), (0.134, 0.512), (0.512, 0.607)),
+        interior="2'-0\"", floor="8\"")
+
+
+def _sect_g6() -> bytes | None:
+    return _section_overlay(
+        "g6sectione-e.png", "SECTION E-E — TYPE G6 (D72B)",
+        hy=(0.805, 0.250), fy=(0.250, 0.166), by=0.050,
+        bx=((0.042, 0.149), (0.149, 0.574), (0.574, 0.680)),
+        interior="2'-0\"", floor="8\"")
+
+
 _SECTION_VIEW_FN: dict[str, callable] = {
     "G1 Inlet": _sect_g1,
     "G3 Inlet": _sect_g3,
     "G2 Inlet": _sect_g2,
     "G4 Inlet": _sect_g2,
+    "G5 Inlet": _sect_g5,
+    "G6 Inlet": _sect_g6,
 }
 
 _SECTION_VIEW_LABEL: dict[str, str] = {
@@ -4807,6 +4848,8 @@ _SECTION_VIEW_LABEL: dict[str, str] = {
     "G3 Inlet": "Section B-B (D72B)",
     "G2 Inlet": "Section C-C (D72B)",
     "G4 Inlet": "Section C-C (D72B)",
+    "G5 Inlet": "Section D-D (D72B)",
+    "G6 Inlet": "Section E-E (D72B)",
 }
 
 
@@ -4839,6 +4882,7 @@ _PLAN_VIEW_FN: dict[str, callable] = {
     "G2 Inlet":          _plan_g2,
     "G4 Inlet":          _plan_g4,
     "G2 Expanded Inlet": _plan_g2_expanded,
+    "GT1 Inlet":         _plan_gt1,
     "L Headwall":        _plan_l_headwall,
 }
 
@@ -4846,6 +4890,7 @@ _PLAN_VIEW_FN: dict[str, callable] = {
 PLAN_VIEW_LABEL = "Standard Plan (D72B)"
 _PLAN_VIEW_LABEL: dict[str, str] = {
     "L Headwall": "Typical Section (D89)",
+    "GT1 Inlet":  "Standard Plan (D72D)",
 }
 
 
