@@ -4478,6 +4478,12 @@ def _in8(v_in: float) -> str:
 
 
 _PLAN_MAX_PX = 2200      # long edge of the cropped drawing handed to imshow
+# Overlay text sizes, one knob per role. These read at a glance in the app's
+# diagram pane, which scales the PNG down; the drawn linework is thin, so the
+# values have to carry more weight than they would on a printed sheet.
+_FS_DIM     = 15.5       # the unique dimension on a run (interior span, H)
+_FS_T       = 13.5       # repeated wall slots (T), and secondary values
+_FS_CALLOUT = 13.5       # leader callouts (H depth on the plans)
 _PLAN_PADL = 0.22        # left margin for the H depth callout
 _PLAN_PADR = 0.20        # right margin so the vertical stack reads horizontally
 
@@ -4596,17 +4602,17 @@ def _plan_std_g(fname: str, type_label: str, *, t_min: float = 6.0,
     RX = 1.0 + _PLAN_PADR * 0.45
     labels = [
         # right vertical dim: T / 2'-11 3/8" / T
-        (RX, s["rt"], f"T = {T}", 11, 0),
-        (RX, s["rm"], "2'-11 3/8\"", 12, 0),
-        (RX, s["rb"], f"T = {T}", 11, 0),
+        (RX, s["rt"], f"T = {T}", _FS_T, 0),
+        (RX, s["rm"], "2'-11 3/8\"", _FS_DIM, 0),
+        (RX, s["rb"], f"T = {T}", _FS_T, 0),
         # bottom dim: T / 2'-0" / T
-        (s["bl"], s["by"], f"T = {T}", 11, 0),
-        (s["bm"], s["by"], "2'-0\"", 12, 0),
-        (s["br"], s["by"], f"T = {T}", 11, 0),
+        (s["bl"], s["by"], f"T = {T}", _FS_T, 0),
+        (s["bm"], s["by"], "2'-0\"", _FS_DIM, 0),
+        (s["br"], s["by"], f"T = {T}", _FS_T, 0),
     ]
     # H is a depth (grate to flowline) — it has no dimension line in a PLAN, so
     # it is called out with a leader to the box rather than drawn as a plan dim.
-    callouts = [(-_PLAN_PADL * 0.55, s.get("hy", 0.55), f"H = {H}\n(depth)", 11,
+    callouts = [(-_PLAN_PADL * 0.55, s.get("hy", 0.55), f"H = {H}\n(depth)", _FS_CALLOUT,
                  s.get("hx", 0.06), s.get("hy", 0.55))]
     return _plan_overlay_png(fname, f"STANDARD PLAN — {type_label}", labels,
                              callouts=callouts,
@@ -4648,12 +4654,12 @@ def _plan_std_g2g4(type_label: str, mid_v: str, mid_b: str,
     T = _in8(t_in)
     RX = 1.0 + _PLAN_PADR * 0.45
     labels = [
-        (RX, 0.905, f"T = {T}", 11, 0),
-        (RX, 0.560, mid_v, 12, 0),
-        (RX, 0.215, f"T = {T}", 11, 0),
-        (0.115, 0.016, f"T = {T}", 11, 0),
-        (0.390, 0.016, mid_b, 12, 0),
-        (0.670, 0.016, f"T = {T}", 11, 0),
+        (RX, 0.905, f"T = {T}", _FS_T, 0),
+        (RX, 0.560, mid_v, _FS_DIM, 0),
+        (RX, 0.215, f"T = {T}", _FS_T, 0),
+        (0.115, 0.016, f"T = {T}", _FS_T, 0),
+        (0.390, 0.016, mid_b, _FS_DIM, 0),
+        (0.670, 0.016, f"T = {T}", _FS_T, 0),
     ]
     return labels, T   # caller supplies the H callout then renders
 
@@ -4668,7 +4674,7 @@ def _plan_g2() -> bytes | None:
     labels, T = _plan_std_g2g4("TYPE G2", x_int, _in8(max(y_int, 0)), t_in)
     return _plan_overlay_png(
         "standardg2org4drawing.png", "STANDARD PLAN — TYPE G2 OR G4", labels,
-        callouts=[(-_PLAN_PADL * 0.55, 0.55, f"H = {H}\n(depth)", 11, 0.052, 0.55)],
+        callouts=[(-_PLAN_PADL * 0.55, 0.55, f"H = {H}\n(depth)", _FS_CALLOUT, 0.052, 0.55)],
         padl=_PLAN_PADL, padr=_PLAN_PADR,
         legend=[f"X = {_in8(x_ext)} ext / {x_int} int"])
 
@@ -4680,7 +4686,7 @@ def _plan_g4() -> bytes | None:
     labels, T = _plan_std_g2g4("TYPE G4", L, "2'-11 3/8\"", t_in)
     return _plan_overlay_png(
         "standardg2org4drawing.png", "STANDARD PLAN — TYPE G2 OR G4", labels,
-        callouts=[(-_PLAN_PADL * 0.55, 0.55, f"H = {H}\n(depth)", 11, 0.052, 0.55)],
+        callouts=[(-_PLAN_PADL * 0.55, 0.55, f"H = {H}\n(depth)", _FS_CALLOUT, 0.052, 0.55)],
         padl=_PLAN_PADL, padr=_PLAN_PADR, legend=[f"L1 = {L}"])
 
 
@@ -4693,17 +4699,17 @@ def _plan_gt1() -> bytes | None:
     H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 6.5)) * 12.0)
     LX = -_PLAN_PADL * 0.52                       # left margin, horizontal
     labels = [
-        (LX, (0.961 + 0.858) / 2, f"T = {T}", 10.5, 0),
-        (LX, (0.858 + 0.449) / 2, "2'-0\"", 12, 0),
-        (LX, (0.449 + 0.347) / 2, f"T = {T}", 10.5, 0),
-        ((0.164 + 0.218) / 2, 0.014, f"T = {T}", 10, 0),
-        ((0.218 + 0.535) / 2, 0.014, "2'-11 3/8\"", 12, 0),
-        ((0.535 + 0.906) / 2, 0.014, "3'-5 3/8\"", 12, 0),
-        ((0.906 + 0.961) / 2, 0.014, f"T = {T}", 10, 0),
+        (LX, (0.961 + 0.858) / 2, f"T = {T}", _FS_T, 0),
+        (LX, (0.858 + 0.449) / 2, "2'-0\"", _FS_DIM, 0),
+        (LX, (0.449 + 0.347) / 2, f"T = {T}", _FS_T, 0),
+        ((0.164 + 0.218) / 2, 0.014, f"T = {T}", _FS_T, 0),
+        ((0.218 + 0.535) / 2, 0.014, "2'-11 3/8\"", _FS_DIM, 0),
+        ((0.535 + 0.906) / 2, 0.014, "3'-5 3/8\"", _FS_DIM, 0),
+        ((0.906 + 0.961) / 2, 0.014, f"T = {T}", _FS_T, 0),
     ]
     return _plan_overlay_png(
         "gt1.png", "STANDARD PLAN — TYPE GT1 (D72D)", labels,
-        callouts=[(LX, 0.20, f"H = {H}\n(depth)", 11, 0.10, 0.20)],
+        callouts=[(LX, 0.20, f"H = {H}\n(depth)", _FS_CALLOUT, 0.10, 0.20)],
         padl=_PLAN_PADL, padr=0.04)
 
 
@@ -4720,24 +4726,24 @@ def _plan_g2_expanded() -> bytes | None:
     RX = 1.0 + _PLAN_PADR * 0.42
     labels = [
         # left tall dim: expanded interior Y
-        (0.062, 0.520, _in8(max(yexp_int, 0)), 12, 90),
+        (0.062, 0.520, _in8(max(yexp_int, 0)), _FS_DIM, 90),
         # right dim column: T / L2 / grate 2'-11 3/8" / L2 / T
-        (RX, 0.870, f"T = {T}", 10.5, 0),
-        (RX, 0.765, f"L2 = {_in8(L2)}", 10.5, 0),
-        (RX, 0.520, "2'-11 3/8\"", 12, 0),
-        (RX, 0.280, f"L2 = {_in8(L2)}", 10.5, 0),
-        (RX, 0.177, f"T = {T}", 10.5, 0),
+        (RX, 0.870, f"T = {T}", _FS_T, 0),
+        (RX, 0.765, f"L2 = {_in8(L2)}", _FS_T, 0),
+        (RX, 0.520, "2'-11 3/8\"", _FS_DIM, 0),
+        (RX, 0.280, f"L2 = {_in8(L2)}", _FS_T, 0),
+        (RX, 0.177, f"T = {T}", _FS_T, 0),
         # bottom dim: T / interior X / T
-        (0.340, 0.008, f"T = {T}", 10.5, 0),
-        (0.540, 0.008, _in8(max(x_int, 0)), 12, 0),
-        (0.740, 0.008, f"T = {T}", 10.5, 0),
+        (0.340, 0.008, f"T = {T}", _FS_T, 0),
+        (0.540, 0.008, _in8(max(x_int, 0)), _FS_DIM, 0),
+        (0.740, 0.008, f"T = {T}", _FS_T, 0),
         # L1 arrow label
-        (0.425, 0.425, "L1", 10, 0),
+        (0.425, 0.425, "L1", _FS_T, 0),
     ]
     return _plan_overlay_png(
         "expandedg2org4drawing.png",
         "STANDARD PLAN — EXPANDED TYPE G2 OR G4", labels, inset=0.05,
-        callouts=[(-_PLAN_PADL * 0.55, 0.30, f"H = {H}\n(depth)", 11, 0.275, 0.30)],
+        callouts=[(-_PLAN_PADL * 0.55, 0.30, f"H = {H}\n(depth)", _FS_CALLOUT, 0.275, 0.30)],
         padl=_PLAN_PADL, padr=_PLAN_PADR)
 
 
@@ -4780,11 +4786,11 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
     RX = 1.0 + _PLAN_PADR * 0.45
     lo = by - 0.045                       # values hang under the arrow line
     labels = [
-        (RX, mid(hy), f"H = {H}", 12, 0),
-        (RX, mid(fy), floor, 10.5, 0),
-        (mid(bx[0]), lo, f"T = {T}", 11, 0),
-        (mid(bx[1]), lo, interior, 12, 0),
-        (mid(bx[2]), lo, f"T = {T}", 11, 0),
+        (RX, mid(hy), f"H = {H}", _FS_DIM, 0),
+        (RX, mid(fy), floor, _FS_T, 0),
+        (mid(bx[0]), lo, f"T = {T}", _FS_T, 0),
+        (mid(bx[1]), lo, interior, _FS_DIM, 0),
+        (mid(bx[2]), lo, f"T = {T}", _FS_T, 0),
     ]
     return _plan_overlay_png(fname, title, labels,
                              padl=0.04, padr=_PLAN_PADR)
