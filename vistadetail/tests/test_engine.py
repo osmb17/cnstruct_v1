@@ -745,6 +745,120 @@ class TestOSInletDaneBarlist:
         assert os_mat != gdo_mat
 
 
+class TestOLGOLInlets:
+    """
+    OL / GOL (D72A) are PLAN-DERIVED — no Dane barlist yet.  These tests pin
+    the plan rules we DID read off the sheet, so a future correction from
+    Dane shows up as a failing assertion rather than a silent drift.
+    See docs/ol_gol_inlet_dane_review.md.
+    """
+
+    @staticmethod
+    def _rows(name, L=7.0, h=6.5, box_h=7.5, depth=24.0):
+        return generate_barlist(
+            TEMPLATE_REGISTRY[name],
+            {"ext_length_ft": L, "y_dim_ft": h, "box_height_ft": box_h,
+             "ext_depth_in": depth, "wall_thick_in": 6.0, "num_structures": 1},
+            ReasoningLogger(sheet=None), call_ai=False)
+
+    @staticmethod
+    def _find(rows, *, note_contains, size=None):
+        hits = [r for r in rows if note_contains in (r.notes or "")
+                and (size is None or r.size == size)]
+        assert len(hits) == 1, (
+            f"expected 1 bar note~'{note_contains}', got {len(hits)}")
+        return hits[0]
+
+    def test_wall_thickness_follows_extension_length(self):
+        """D72A annotates T = 6" at L=7', 9" above.  T drives every bar
+        length, so this is the single most load-bearing plan rule here."""
+        # OL box spans: interior 3'-0" x 3'-6", bar = interior + 2T - 6
+        short = self._rows("OL Inlet", L=7.0)
+        long_ = self._rows("OL Inlet", L=21.0)
+        s_w = self._find(short, note_contains="Box bottom mat @6oc, spans width")
+        l_w = self._find(long_, note_contains="Box bottom mat @6oc, spans width")
+        assert s_w.length_in == 42.0     # 36 + 12 - 6, T=6
+        assert l_w.length_in == 48.0     # 36 + 18 - 6, T=9
+
+    def test_ol_box_matches_os_box_at_t6(self):
+        """Section D-D is dimensionally identical to OS's Section A-A, so at
+        T=6" the OL box bars must equal the OS box bars."""
+        ol = self._rows("OL Inlet", L=7.0)
+        os_rows = generate_barlist(
+            TEMPLATE_REGISTRY["OS Inlet"],
+            {"y_dim_ft": 6.5, "box_height_ft": 7.5, "wall_thick_in": 6.0,
+             "num_structures": 1}, ReasoningLogger(sheet=None), call_ai=False)
+        ol_mat = sorted(r.length_in for r in ol if "Box bottom mat" in (r.notes or ""))
+        os_mat = sorted(r.length_in for r in os_rows if r.shape == "Str")
+        assert ol_mat == os_mat == [42.0, 48.0]
+
+    def test_table_c_wall_steel(self):
+        """Wall steel comes from Table C (D72G): OL #4@6 vert, GOL #5@8."""
+        ol_v = self._find(self._rows("OL Inlet"),
+                          note_contains="Box verticals all around")
+        assert ol_v.size == "#4"
+        gol_v = self._find(self._rows("GOL Inlet"),
+                           note_contains="Box verticals all around")
+        assert gol_v.size == "#5"
+        # GOL's @8oc spacing must give a lower count than OL's @6oc on the
+        # same perimeter — the spacing is really being read, not defaulted.
+        assert gol_v.qty < ol_v.qty
+
+    def test_extension_bars_carry_note_5_lap(self):
+        """Note 5: horizontal bars from the extension lap a minimum of 15"
+        into the main box."""
+        rows = self._rows("OL Inlet", L=10.0)
+        el = self._find(rows, note_contains="Extension longitudinals")
+        assert el.length_in == 10 * 12 + 15.0
+        ts = self._find(rows, note_contains="runs L")
+        assert ts.length_in == 10 * 12 + 15.0
+
+    def test_extension_scales_with_length(self):
+        """Extension bar counts must grow with L; box bars must not."""
+        short, long_ = self._rows("OL Inlet", L=7.0), self._rows("OL Inlet", L=21.0)
+        u_s = self._find(short, note_contains="Extension channel U-bars")
+        u_l = self._find(long_, note_contains="Extension channel U-bars")
+        assert u_l.qty > u_s.qty
+        # Box vertical count changes only because T (and so the perimeter)
+        # changed with L — the box mat count does not move.
+        assert (self._find(short, note_contains="Box bottom mat @6oc, spans width").qty ==
+                self._find(long_, note_contains="Box bottom mat @6oc, spans width").qty)
+
+    def test_box_height_drives_cage_not_h(self):
+        """Same quirk as OS: H selects the Table C row but does not set the
+        cage; the box height does."""
+        base = self._rows("OL Inlet", box_h=7.5)
+        taller = self._rows("OL Inlet", box_h=9.0)
+        v_b = self._find(base, note_contains="Box verticals all around")
+        v_t = self._find(taller, note_contains="Box verticals all around")
+        assert v_b.leg_a_in == 87.0      # 7'-6" box - 3" clear
+        assert v_t.leg_a_in == 105.0     # 9'-0" box - 3" clear
+
+    def test_non_standard_length_warns(self, capsys):
+        """D72A tabulates only 7/10/14/21 (OL) and 7/10 (GOL)."""
+        self._rows("OL Inlet", L=12.0)
+        assert "not a standard extension length" in capsys.readouterr().out
+
+    def test_all_rows_are_review_flagged(self):
+        """Nothing here is Dane-verified, so every row must say so."""
+        for name in ("OL Inlet", "GOL Inlet"):
+            for r in self._rows(name):
+                assert r.review_flag and "PLAN-DERIVED" in r.review_flag, \
+                    f"{name} {r.mark} is not flagged as plan-derived"
+
+    def test_ol_gol_no_bend_warnings(self):
+        from vistadetail.engine.bend_types import validate_bar_row_dims
+        for name in ("OL Inlet", "GOL Inlet"):
+            for r in self._rows(name):
+                if not r.bend_type:
+                    continue
+                populated = {k: getattr(r, f"leg_{k.lower()}_in")
+                             for k in ("A", "B", "C", "D", "G")
+                             if getattr(r, f"leg_{k.lower()}_in", None) is not None}
+                bad = validate_bar_row_dims(r.bend_type, populated)
+                assert not bad, f"{name} {r.size} bend {r.bend_type}: {bad}"
+
+
 class TestPlanIndex:
     """PLAN_INDEX (find-by-Caltrans-sheet search) must track the registry."""
 

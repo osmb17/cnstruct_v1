@@ -7,6 +7,7 @@ output stays clean; changes land when Dane confirms).
 | File | Status | What it covers |
 |---|---|---|
 | [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | **START HERE** | Master list of every open question across all templates, in plain English. Consolidates the trackers below; compiled 2026-07-24 |
+| [ol_gol_inlet_dane_review.md](ol_gol_inlet_dane_review.md) | ACTIVE | OL/GOL (D72A): PLAN-DERIVED box+extension model, no Dane barlist yet |
 | [os_inlet_dane_review.md](os_inlet_dane_review.md) | ACTIVE | OS (D72A): cage driven by box height not H; the inferred 7'-6" default is the key open question |
 | [go_inlet_dane_review.md](go_inlet_dane_review.md) | ACTIVE | GO/GDO (D72E): fixed-interior model from Dane's 7-26 barlists; the GDO below-top 14-vs-20 discrepancy |
 | [gt_inlet_dane_review.md](gt_inlet_dane_review.md) | ACTIVE | GT1/GT2/GT3 (D72D/D73D): fixed tandem-grate interior, count-scaling assumptions, GT4 pending |

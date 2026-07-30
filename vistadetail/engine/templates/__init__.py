@@ -33,6 +33,8 @@ from vistadetail.engine.templates.gt3_inlet import TEMPLATE as GT3_INLET
 from vistadetail.engine.templates.go_inlet import TEMPLATE as GO_INLET
 from vistadetail.engine.templates.gdo_inlet import TEMPLATE as GDO_INLET
 from vistadetail.engine.templates.os_inlet import TEMPLATE as OS_INLET
+from vistadetail.engine.templates.ol_inlet import TEMPLATE as OL_INLET
+from vistadetail.engine.templates.gol_inlet import TEMPLATE as GOL_INLET
 from vistadetail.engine.templates.gt4_inlet import TEMPLATE as GT4_INLET
 
 TEMPLATE_REGISTRY: dict = {
@@ -53,6 +55,8 @@ TEMPLATE_REGISTRY: dict = {
     GO_INLET.name:               GO_INLET,
     GDO_INLET.name:              GDO_INLET,
     OS_INLET.name:               OS_INLET,
+    OL_INLET.name:               OL_INLET,
+    GOL_INLET.name:              GOL_INLET,
     GT4_INLET.name:              GT4_INLET,
     # ── Headwalls ─────────────────────────────────────────────────────────────
     HEADWALL.name:               HEADWALL,
@@ -117,6 +121,12 @@ PLAN_INDEX: dict[str, dict[str, list[str]]] = {
     "GO Inlet":               {"plans": ["D72E", "D73E"],
                                "terms": ["GO", "grate opening", "gutter inlet",
                                          "Type 24 grate"]},
+    "OL Inlet":               {"plans": ["D72A", "D73A"],
+                               "terms": ["OL", "long inlet", "inlet extension",
+                                         "cover and frame"]},
+    "GOL Inlet":              {"plans": ["D72A", "D73A"],
+                               "terms": ["GOL", "grated long inlet",
+                                         "inlet extension", "Type 24 grate"]},
     "OS Inlet":               {"plans": ["D72A", "D73A"],
                                "terms": ["OS", "opening inlet", "cover and frame"]},
     "GDO Inlet":              {"plans": ["D72E", "D73E"],

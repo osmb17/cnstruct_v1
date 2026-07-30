@@ -1,0 +1,352 @@
+"""
+Rule functions for Caltrans CIP Drainage Inlets Type OL / GOL (D72A).
+
+*** PLAN-DERIVED — NO DANE BARLIST YET. ***
+Every quantity here comes from the D72A sheet plus Table C (D72G), not from a
+hand barlist.  Treat the counts as best-effort until Dane sends OL and GOL
+lists; the GT4 precedent says he will correct details.  All rows are
+review-flagged.  See docs/ol_gol_inlet_dane_review.md.
+
+Sheet: D72A "CIP DRAINAGE INLETS - TYPES OS, OL AND GOL" (2025 book, PDF
+page 228).  Precast twins on D73A.
+
+SHAPE OF THESE UNITS -- a box plus a long extension:
+
+  Both are the OS box with a channel extension running off one side.  The
+  extension length L is a DISCRETE plan choice:
+      OL  : L = 7', 10', 14' or 21'
+      GOL : L = 7' or 10'          (adds a Type 24 grate)
+
+  Wall thickness follows L, annotated directly on Sections B-B/D-D/E-E/F-F:
+      T = 6" when L = 7'      T = 9" when L > 7'
+  (Note 1 also points at D72G for T; where the two disagree we warn.)
+
+  Box interior:  OL  3'-0" x 3'-6"      -- Section D-D is dimensionally
+                                           identical to OS's Section A-A
+                 GOL 3'-0" x 2'-11 3/8" -- the Type 24 grate direction, the
+                                           same bay width the G/GO family uses
+  Extension interior: 2'-0" wide, depth "Var" (2'-0" Min on Sections B-B/C-C)
+
+WALL STEEL comes from Table C (D72G), which is already stored in
+web/caltrans_tables.py.  That table is trustworthy here: its OS, GO and GDO
+rows predict Dane's three hand barlists exactly (OS #4@8 horiz + #4@6 vert,
+GO #4@9 + #4@6, GDO #4@6 + #4@6 -- all confirmed).  The rows are duplicated
+below because the engine must not import from web/.
+
+      OL   H <= 8':  horiz #4 @6, vert #4 @6     (T 6")
+           H >  8':  horiz #5 @6, vert #6 @4.5   (T 11")
+      GOL  H <= 8':  horiz #5 @6, vert #5 @8     (T 6")
+           H >  8':  horiz #6 @5, vert #6 @4.5   (T 11")
+
+THE HEIGHT QUIRK carries over from OS: the cage follows the BOX height (top
+of footing to top of box), not H.  Same input, same default, same reasoning
+-- see os_inlet_rules.py and docs/os_inlet_dane_review.md.
+
+Bar set:
+  Box     bottom mat #5 @6oc each way; verticals per Table C, L-bar with a
+          1'-0" foot; horizontals #5 @6oc through the top 2'-0" then per
+          Table C below
+  Ext     channel U-bars #5 @5oc along L; top slab #4 @10oc each way;
+          longitudinals #5 @5oc running L plus a 15" lap into the box
+          (Note 5: "Extend all horizontal bars from inlet extensions into
+          adjacent concrete elements of main inlet box a minimum of 15"")
+"""
+
+from __future__ import annotations
+import math
+from vistadetail.engine.hooks import bend_reduce
+from vistadetail.engine.reasoning_logger import ReasoningLogger
+from vistadetail.engine.schema import BarRow, Params, fmt_inches
+
+# ---------------------------------------------------------------------------
+# Constants (D72A plan geometry)
+# ---------------------------------------------------------------------------
+_BOX_W_INT: float = 36.0        # 3'-0" box interior, both types
+_OL_BOX_L_INT: float = 42.0     # 3'-6" (Section D-D, matches OS)
+_GOL_BOX_L_INT: float = 35.375  # 2'-11 3/8" Type 24 grate direction
+_EXT_W_INT: float = 24.0        # 2'-0" extension interior width
+_CORNER_LEG: float = 12.0       # 1'-0" corner return on horizontal U-bars
+_VERT_FOOT: float = 12.0        # 1'-0" foot on vertical L-bars
+_VERT_TOP_CLEAR: float = 3.0    # verticals stop 3" below top of box
+_TOP_ZONE_IN: float = 24.0      # "TOP 2'-0" Min ALL AROUND #5 @ 6"
+_TOP_SIZE, _TOP_SP = "#5", 6.0
+_MAT_SIZE, _MAT_SP = "#5", 6.0  # box bottom mat (Sections A-A / D-D / E-E)
+_EXT_WALL_SIZE, _EXT_WALL_SP = "#5", 5.0    # extension walls, "#5 @ 5"
+_EXT_SLAB_SIZE, _EXT_SLAB_SP = "#4", 10.0   # extension top slab, "#4 @ 10"
+_EXT_LAP_IN: float = 15.0       # Note 5 minimum extension into the box
+
+# Table C (D72G) rows, mirrored from web/caltrans_tables.py — see docstring.
+#   (horiz_size, horiz_sp, vert_size, vert_sp, T_in)
+_TABLE_C: dict[str, dict[str, tuple]] = {
+    "OL":  {"low": ("#4", 6.0, "#4", 6.0, 6),
+            "high": ("#5", 6.0, "#6", 4.5, 11)},
+    "GOL": {"low": ("#5", 6.0, "#5", 8.0, 6),
+            "high": ("#6", 5.0, "#6", 4.5, 11)},
+}
+
+_CFG: dict[str, dict] = {
+    "OL":  dict(box_l_int=_OL_BOX_L_INT,  lengths=(7.0, 10.0, 14.0, 21.0)),
+    "GOL": dict(box_l_int=_GOL_BOX_L_INT, lengths=(7.0, 10.0)),
+}
+
+_PLAN_DERIVED = (
+    "PLAN-DERIVED from D72A + Table C (D72G) — no Dane barlist for OL/GOL "
+    "yet; counts are best-effort. See docs/ol_gol_inlet_dane_review.md"
+)
+
+
+# ---------------------------------------------------------------------------
+# Shared helpers
+# ---------------------------------------------------------------------------
+
+def _table_c(label: str, h_ft: float) -> tuple:
+    """Table C row for this type at this height (H <= 8' vs above)."""
+    rows = _TABLE_C[label]
+    return rows["high"] if h_ft > 8.0 else rows["low"]
+
+
+def _plan_t_in(ext_len_ft: float) -> float:
+    """Plan-annotated wall thickness: 6" at L=7', 9" above."""
+    return 6.0 if ext_len_ft <= 7.0 + 1e-9 else 9.0
+
+
+def _geometry(p: Params, log: ReasoningLogger, label: str) -> None:
+    """Box + extension geometry.  Stores box_h, t_in, spans and lengths."""
+    cfg     = _CFG[label]
+    h_in    = p.y_dim_ft * 12.0
+    box_h   = float(getattr(p, "box_height_ft", 7.5)) * 12.0
+    ext_len = float(p.ext_length_ft)
+    t_in    = max(_plan_t_in(ext_len),
+                  float(getattr(p, "wall_thick_in", _plan_t_in(ext_len))))
+
+    w_len   = math.ceil(_BOX_W_INT + 2.0 * t_in - 6.0)
+    l_len   = math.ceil(cfg["box_l_int"] + 2.0 * t_in - 6.0)
+    ext_span = math.ceil(_EXT_W_INT + 2.0 * t_in - 6.0)
+
+    setattr(p, "h_in", h_in)
+    setattr(p, "box_h", box_h)
+    setattr(p, "t_in", t_in)
+    setattr(p, "w_len", float(w_len))
+    setattr(p, "l_len", float(l_len))
+    setattr(p, "ext_span", float(ext_span))
+    setattr(p, "ext_len_in", ext_len * 12.0)
+    setattr(p, "ext_depth", float(getattr(p, "ext_depth_in", 24.0)))
+    setattr(p, "n_struct", int(getattr(p, "num_structures", 1)) or 1)
+
+    log.step(
+        f"{label} geometry: box interior {fmt_inches(_BOX_W_INT)} x "
+        f"{fmt_inches(cfg['box_l_int'])}, extension L={ext_len:g}' x "
+        f"{fmt_inches(_EXT_W_INT)} interior, T={t_in:.0f}\" "
+        f"(plan: 6\" at L=7', 9\" above). Box height {fmt_inches(box_h)} "
+        f"(top of footing to top of box) drives the cage, not H "
+        f"({fmt_inches(h_in)}). Bar lengths = interior + 2T - 6\"(clr): "
+        f"box {fmt_inches(w_len)} x {fmt_inches(l_len)}, "
+        f"ext span {fmt_inches(ext_span)}",
+        source=f"{label}Geometry")
+    log.result("GEOMETRY",
+               f"box {fmt_inches(w_len)} x {fmt_inches(l_len)}, "
+               f"ext {ext_len:g}' @ {fmt_inches(ext_span)}, T={t_in:.0f}\"",
+               source=f"{label}Geometry")
+
+
+def _validate(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
+    """Validate OL/GOL inputs (discrete L, box height, T vs Table C)."""
+    cfg     = _CFG[label]
+    ext_len = float(p.ext_length_ft)
+    if not any(abs(ext_len - v) < 1e-9 for v in cfg["lengths"]):
+        allowed = ", ".join(f"{v:g}'" for v in cfg["lengths"])
+        log.warn(
+            f"{label}: L={ext_len:g}' is not a standard extension length. "
+            f"D72A tabulates only {allowed} — a non-standard length needs "
+            f"engineered detailing.", source=f"{label}Validate")
+
+    h_in, box_h = p.y_dim_ft * 12.0, float(getattr(p, "box_height_ft", 7.5)) * 12.0
+    if box_h < h_in - 0.01:
+        log.warn(
+            f"{label}: box height {fmt_inches(box_h)} is less than H "
+            f"{fmt_inches(h_in)} — check both dimensions.",
+            source=f"{label}Validate")
+
+    # Plan annotates T by L; Table C sets it by H. Say so when they disagree.
+    t_plan  = _plan_t_in(ext_len)
+    t_table = _table_c(label, p.y_dim_ft)[4]
+    if abs(t_plan - t_table) > 0.01:
+        log.warn(
+            f"{label}: the D72A annotation gives T={t_plan:.0f}\" for L="
+            f"{ext_len:g}', but Table C (D72G) gives T={t_table:.0f}\" at "
+            f"H={p.y_dim_ft:g}'. Using {max(t_plan, float(getattr(p, 'wall_thick_in', t_plan))):.0f}\" "
+            f"— confirm which governs.", source=f"{label}Validate")
+    return []
+
+
+def _box_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
+    """Box bottom mat + verticals + two-tier horizontals."""
+    rule = f"rule_{label.lower()}_box_bars"
+    h_size, h_sp, v_size, v_sp, _ = _table_c(label, p.y_dim_ft)
+    rows: list[BarRow] = []
+
+    # Bottom mat, each direction counted off the perpendicular interior
+    # (the OS basis, which reproduced Dane's OS sheet).
+    cfg   = _CFG[label]
+    qty_w = math.floor(cfg["box_l_int"] / _MAT_SP) + 1
+    qty_l = math.floor(_BOX_W_INT / _MAT_SP) + 1
+    rows.append(BarRow(
+        mark="BM1", size=_MAT_SIZE, qty=qty_w, length_in=p.w_len, shape="Str",
+        notes=f"Box bottom mat @{_MAT_SP:.0f}oc, spans width",
+        source_rule=rule, review_flag=_PLAN_DERIVED))
+    rows.append(BarRow(
+        mark="BM2", size=_MAT_SIZE, qty=qty_l, length_in=p.l_len, shape="Str",
+        notes=f"Box bottom mat @{_MAT_SP:.0f}oc, spans length",
+        source_rule=rule, review_flag=_PLAN_DERIVED))
+    log.step(f"{label} box mat @{_MAT_SP:.0f}oc: {qty_w} x "
+             f"{fmt_inches(p.w_len)} + {qty_l} x {fmt_inches(p.l_len)}",
+             source=f"{label}BoxBars")
+
+    # Verticals all around, Table C size/spacing, leg off the box height
+    perim  = 2.0 * (p.w_len + p.l_len)
+    qty_v  = int(round(perim / v_sp)) + 2
+    leg_v  = p.box_h - _VERT_TOP_CLEAR
+    stock_v = leg_v + _VERT_FOOT - bend_reduce("shape_1", v_size)
+    rows.append(BarRow(
+        mark="VB", size=v_size, qty=qty_v, length_in=stock_v, shape="L",
+        bend_type="1", leg_a_in=leg_v, leg_b_in=_VERT_FOOT,
+        notes=f"Box verticals all around @{v_sp:g}oc (Table C), 1ft foot, "
+              f"leg = box({fmt_inches(p.box_h)}) - 3\"(clr)",
+        source_rule=rule, review_flag=_PLAN_DERIVED))
+    log.step(f"{label} box verticals {v_size}@{v_sp:g}oc (Table C): "
+             f"perim={fmt_inches(perim)} -> qty={qty_v}, "
+             f"leg={fmt_inches(leg_v)}", source=f"{label}BoxBars")
+
+    # Horizontals: #5 @6oc through the top 2'-0", Table C below
+    top_qty   = int(_TOP_ZONE_IN // _TOP_SP) * 2
+    below_run = max(p.box_h - _TOP_ZONE_IN, 0.0)
+    below_qty = (int(math.floor(below_run / h_sp)) + 1) * 2
+    for mark, mid, wall in (("HW", p.w_len, "width"), ("HL", p.l_len, "length")):
+        rows.append(BarRow(
+            mark=f"{mark}T", size=_TOP_SIZE, qty=top_qty,
+            length_in=2.0 * _CORNER_LEG + mid - bend_reduce("shape_2", _TOP_SIZE),
+            shape="U", bend_type="2", leg_a_in=_CORNER_LEG, leg_b_in=mid,
+            leg_g_in=_CORNER_LEG,
+            notes=f"Box horizontal top 2ft @{_TOP_SP:.0f}oc, {wall} walls, "
+                  f"1ft corner legs",
+            source_rule=rule, review_flag=_PLAN_DERIVED))
+        rows.append(BarRow(
+            mark=f"{mark}B", size=h_size, qty=below_qty,
+            length_in=2.0 * _CORNER_LEG + mid - bend_reduce("shape_2", h_size),
+            shape="U", bend_type="2", leg_a_in=_CORNER_LEG, leg_b_in=mid,
+            leg_g_in=_CORNER_LEG,
+            notes=f"Box horizontal below top 2ft @{h_sp:g}oc (Table C), "
+                  f"{wall} walls, 1ft corner legs",
+            source_rule=rule, review_flag=_PLAN_DERIVED))
+    log.step(f"{label} box horiz: top {top_qty}/dir @{_TOP_SP:.0f}oc; below "
+             f"{below_qty}/dir {h_size}@{h_sp:g}oc over "
+             f"{fmt_inches(below_run)}", source=f"{label}BoxBars")
+    return rows
+
+
+def _ext_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
+    """Extension channel: U-bars along L, top slab mat, longitudinals.
+
+    Note 5 governs the longitudinals: they run the extension and lap a
+    minimum of 15" into the main box.
+    """
+    rule    = f"rule_{label.lower()}_ext_bars"
+    ext_in  = p.ext_len_in
+    depth   = p.ext_depth
+    rows: list[BarRow] = []
+
+    # Channel U-bars: span the 2'-0" interior, legs up both walls, @5oc along L
+    qty_u = int(math.floor(ext_in / _EXT_WALL_SP)) + 1
+    stock_u = p.ext_span + 2.0 * depth - bend_reduce("shape_2", _EXT_WALL_SIZE)
+    rows.append(BarRow(
+        mark="EU", size=_EXT_WALL_SIZE, qty=qty_u, length_in=stock_u,
+        shape="U", bend_type="2", leg_a_in=depth, leg_b_in=p.ext_span,
+        leg_g_in=depth,
+        notes=f"Extension channel U-bars @{_EXT_WALL_SP:.0f}oc along "
+              f"L(={ext_in / 12:g}'), legs = depth({fmt_inches(depth)})",
+        source_rule=rule, review_flag=_PLAN_DERIVED))
+
+    # Extension top slab: #4 @10oc each way
+    qty_ts_long  = int(math.floor(p.ext_span / _EXT_SLAB_SP)) + 1
+    qty_ts_trans = int(math.floor(ext_in / _EXT_SLAB_SP)) + 1
+    rows.append(BarRow(
+        mark="ETL", size=_EXT_SLAB_SIZE, qty=qty_ts_long,
+        length_in=ext_in + _EXT_LAP_IN, shape="Str",
+        notes=f"Extension top slab @{_EXT_SLAB_SP:.0f}oc each way, runs L "
+              f"+ {_EXT_LAP_IN:.0f}\"(Note 5 lap into box)",
+        source_rule=rule, review_flag=_PLAN_DERIVED))
+    rows.append(BarRow(
+        mark="ETT", size=_EXT_SLAB_SIZE, qty=qty_ts_trans,
+        length_in=p.ext_span, shape="Str",
+        notes=f"Extension top slab @{_EXT_SLAB_SP:.0f}oc each way, spans extension width",
+        source_rule=rule, review_flag=_PLAN_DERIVED))
+
+    # Extension longitudinals: #5 @5oc up each wall face, L + 15" lap
+    qty_el = (int(math.floor(depth / _EXT_WALL_SP)) + 1) * 2
+    rows.append(BarRow(
+        mark="EL", size=_EXT_WALL_SIZE, qty=qty_el,
+        length_in=ext_in + _EXT_LAP_IN, shape="Str",
+        notes=f"Extension longitudinals @{_EXT_WALL_SP:.0f}oc, both walls, "
+              f"L + {_EXT_LAP_IN:.0f}\"(Note 5 lap into box)",
+        source_rule=rule, review_flag=_PLAN_DERIVED))
+
+    log.step(
+        f"{label} extension (L={ext_in / 12:g}', depth {fmt_inches(depth)}): "
+        f"{qty_u} U-bars @{_EXT_WALL_SP:.0f}oc, top slab "
+        f"{qty_ts_long}+{qty_ts_trans} @{_EXT_SLAB_SP:.0f}oc, {qty_el} "
+        f"longitudinals lapping {_EXT_LAP_IN:.0f}\" into the box (Note 5)",
+        source=f"{label}ExtBars")
+    for r in rows:
+        log.result(r.mark, f"{r.size} x {r.qty} @ {fmt_inches(r.length_in)}",
+                   (r.notes or "")[:48], source=f"{label}ExtBars")
+    return rows
+
+
+# ===========================================================================
+# OL  --  3'-0" x 3'-6" box + extension, L = 7'/10'/14'/21', cover and frame
+# ===========================================================================
+
+def rule_ol_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """Validate OL inputs."""
+    return _validate(p, log, "OL")
+
+
+def rule_ol_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """OL geometry (3'-0" x 3'-6" box + 2'-0" extension)."""
+    _geometry(p, log, "OL")
+    return []
+
+
+def rule_ol_box_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """OL box: mat, verticals (Table C #4@6), two-tier horizontals."""
+    return _box_bars(p, log, "OL")
+
+
+def rule_ol_ext_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """OL extension: channel U-bars, top slab, longitudinals."""
+    return _ext_bars(p, log, "OL")
+
+
+# ===========================================================================
+# GOL --  3'-0" x 2'-11 3/8" box + extension, L = 7'/10', Type 24 grate
+# ===========================================================================
+
+def rule_gol_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """Validate GOL inputs."""
+    return _validate(p, log, "GOL")
+
+
+def rule_gol_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GOL geometry (3'-0" x 2'-11 3/8" grate box + 2'-0" extension)."""
+    _geometry(p, log, "GOL")
+    return []
+
+
+def rule_gol_box_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GOL box: mat, verticals (Table C #5@8), two-tier horizontals."""
+    return _box_bars(p, log, "GOL")
+
+
+def rule_gol_ext_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GOL extension: channel U-bars, top slab, longitudinals."""
+    return _ext_bars(p, log, "GOL")
