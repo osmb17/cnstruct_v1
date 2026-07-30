@@ -644,6 +644,107 @@ class TestGOInletDaneBarlists:
                 assert not bad, f"{name} {r.size} bend {r.bend_type}: {bad}"
 
 
+class TestOSInletDaneBarlist:
+    """
+    Locks OS to Dane Rios's 2026-07-27 hand barlist (Job 1679817; sheet D72A).
+    His sheet is TITLED "GDO" in error — the plan view and his email both say
+    TYPE OS.  See docs/os_inlet_dane_review.md.
+
+    The whole point of this template: the cage follows the BOX height (top of
+    footing to top of box, 7'-6"), NOT H (6'-6").  Every row below is his.
+    """
+
+    @staticmethod
+    def _rows(box_h=7.5, h=6.5):
+        return generate_barlist(
+            TEMPLATE_REGISTRY["OS Inlet"],
+            {"y_dim_ft": h, "box_height_ft": box_h,
+             "wall_thick_in": 6.0, "num_structures": 1},
+            ReasoningLogger(sheet=None), call_ai=False)
+
+    @staticmethod
+    def _find(rows, *, size, note_contains):
+        hits = [r for r in rows
+                if r.size == size and note_contains in (r.notes or "")]
+        assert len(hits) == 1, (
+            f"expected 1 bar size={size} note~'{note_contains}', got {len(hits)}")
+        return hits[0]
+
+    def test_os_barlist(self):
+        rows = self._rows()
+        f = lambda **kw: self._find(rows, **kw)
+        # Bottom mat #5 @6oc: 8 x 3'-6" spans width, 7 x 4'-0" spans length
+        bm1 = f(size="#5", note_contains="spans width")
+        bm2 = f(size="#5", note_contains="spans length")
+        assert (bm1.qty, bm1.length_in) == (8, 42.0)
+        assert (bm2.qty, bm2.length_in) == (7, 48.0)
+        # Verticals: 32 #4, 7'-3" leg + 1'-0" foot (Dane mk 400)
+        vb = f(size="#4", note_contains="Verticals all around")
+        assert (vb.qty, vb.leg_a_in, vb.leg_b_in) == (32, 87.0, 12.0)
+        # Top 2ft horiz #5 @6oc: 8 each direction (mk 501/502)
+        assert f(size="#5", note_contains="top 2ft @6oc, width").qty == 8
+        assert f(size="#5", note_contains="top 2ft @6oc, length").qty == 8
+        # Below-top horiz #4 @8oc: 18 each direction (mk 401/402)
+        hwb = f(size="#4", note_contains="below top 2ft @8oc, width")
+        hlb = f(size="#4", note_contains="below top 2ft @8oc, length")
+        assert (hwb.qty, hwb.leg_b_in) == (18, 42.0)
+        assert (hlb.qty, hlb.leg_b_in) == (18, 48.0)
+
+    def test_box_height_drives_cage_not_h(self):
+        """Changing H alone must not move a single bar; changing the box
+        height must move the verticals and the below-top count.  This is the
+        whole reason box_height_ft exists (Dane 2026-07-27)."""
+        base = self._rows(box_h=7.5, h=6.5)
+        # H varies, box height fixed -> identical barlist
+        other_h = self._rows(box_h=7.5, h=5.0)
+        assert [(r.size, r.qty, r.length_in) for r in base] == \
+               [(r.size, r.qty, r.length_in) for r in other_h]
+        # Box height varies -> verticals lengthen, below-top count grows
+        taller = self._rows(box_h=9.0, h=6.5)
+        vb_b = self._find(base, size="#4", note_contains="Verticals all around")
+        vb_t = self._find(taller, size="#4", note_contains="Verticals all around")
+        assert vb_t.leg_a_in == 105.0        # 9'-0" box - 3" clear
+        assert vb_t.leg_a_in > vb_b.leg_a_in
+        below_b = self._find(base, size="#4",
+                             note_contains="below top 2ft @8oc, width")
+        below_t = self._find(taller, size="#4",
+                             note_contains="below top 2ft @8oc, width")
+        assert below_t.qty > below_b.qty
+
+    def test_box_height_below_h_warns(self, capsys):
+        """A box shorter than H is a data-entry error, not a valid inlet."""
+        self._rows(box_h=5.0, h=6.5)
+        assert "less than H" in capsys.readouterr().out
+
+    def test_os_no_bend_warnings(self):
+        """Every OS bar must satisfy the bend-dim gate."""
+        from vistadetail.engine.bend_types import validate_bar_row_dims
+        for r in self._rows():
+            if not r.bend_type:
+                continue
+            populated = {k: getattr(r, f"leg_{k.lower()}_in")
+                         for k in ("A", "B", "C", "D", "G")
+                         if getattr(r, f"leg_{k.lower()}_in", None) is not None}
+            bad = validate_bar_row_dims(r.bend_type, populated)
+            assert not bad, f"OS {r.size} bend {r.bend_type}: {bad}"
+
+    def test_os_is_not_gdo(self):
+        """Dane's OS sheet is titled "GDO"; the two must stay distinct
+        templates with different interiors (3'-0"x3'-6" vs 4'-9")."""
+        os_rows = self._rows()
+        gdo = generate_barlist(
+            TEMPLATE_REGISTRY["GDO Inlet"],
+            {"y_dim_ft": 6.5, "wall_thick_in": 6.0, "num_structures": 1},
+            ReasoningLogger(sheet=None), call_ai=False)
+        # Compare the straight bottom-mat bars — bent-bar stock lengths can
+        # collide by coincidence, the mat spans cannot.
+        os_mat = {r.length_in for r in os_rows if r.shape == "Str"}
+        gdo_mat = {r.length_in for r in gdo if r.shape == "Str"}
+        assert os_mat == {42.0, 48.0}      # 3'-0" x 3'-6" interior
+        assert gdo_mat == {42.0, 63.0}     # 4'-9" interior
+        assert os_mat != gdo_mat
+
+
 class TestPlanIndex:
     """PLAN_INDEX (find-by-Caltrans-sheet search) must track the registry."""
 

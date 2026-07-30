@@ -275,6 +275,12 @@ _REF_MAP: dict[str, str] = {
     "rule_gdo_verticals":       "Caltrans D72E — GDO inlet verticals",
     "rule_gdo_horizontals":     "Caltrans D72E — GDO inlet horizontals",
     "rule_gdo_validate":        "Caltrans D72E — GDO inlet validation",
+    # ── OS Opening Inlet (D72A) ──────────────────────────────────────────
+    "rule_os_geometry":         "Caltrans D72A — OS inlet geometry",
+    "rule_os_bottom_mat":       "Caltrans D72A — OS inlet bottom mat",
+    "rule_os_verticals":        "Caltrans D72A — OS inlet verticals",
+    "rule_os_horizontals":      "Caltrans D72A — OS inlet horizontals",
+    "rule_os_validate":         "Caltrans D72A — OS inlet validation",
     # ── G2 Inlet Top ─────────────────────────────────────────────────────
     "rule_g2top_geometry":      "Caltrans D72B — G2 inlet top geometry",
     "rule_g2top_verticals":     "Caltrans D72B — G2 inlet top vertical bars",

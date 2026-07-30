@@ -219,6 +219,10 @@ from vistadetail.engine.rules.go_inlet_rules import (
     rule_gdo_validate, rule_gdo_geometry, rule_gdo_bottom_mat,
     rule_gdo_verticals, rule_gdo_horizontals,
 )
+from vistadetail.engine.rules.os_inlet_rules import (
+    rule_os_validate, rule_os_geometry, rule_os_bottom_mat,
+    rule_os_verticals, rule_os_horizontals,
+)
 
 from vistadetail.engine.rules.catch_basin_rules import (
     rule_cb_floor_mat_transverse,
@@ -457,6 +461,12 @@ RULE_REGISTRY: dict = {
     "rule_gdo_bottom_mat":           rule_gdo_bottom_mat,
     "rule_gdo_verticals":            rule_gdo_verticals,
     "rule_gdo_horizontals":          rule_gdo_horizontals,
+    # OS Inlet (D72A)
+    "rule_os_validate":              rule_os_validate,
+    "rule_os_geometry":              rule_os_geometry,
+    "rule_os_bottom_mat":            rule_os_bottom_mat,
+    "rule_os_verticals":             rule_os_verticals,
+    "rule_os_horizontals":           rule_os_horizontals,
     # GT4 Inlet (D72D/D73D, plan-derived pending Dane barlist)
     "rule_gt4_validate":             rule_gt4_validate,
     "rule_gt4_geometry":             rule_gt4_geometry,
