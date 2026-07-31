@@ -63,5 +63,57 @@ export interface GenerateResult {
   log: LogLine[]
 }
 
+// ── Cut plan (mirrors api/serializers.py cut_plan_to_dict) ──────────────────
+// The shear stacks several 60' bars and cuts them in one stroke, so the unit
+// of work is a LOAD (n bars, one shared pattern), not an individual bar.
+
+export interface CutItem {
+  length_in: number
+  length: string
+  count: number
+}
+
+export interface CutLoad {
+  seq: number
+  bars: number
+  cuts: string
+  cut_items: CutItem[]
+  pieces_per_bar: number
+  pieces: number
+  strokes: number
+  drop_in: number
+  drop: string
+  drop_pct: number
+}
+
+export interface CutPlanSize {
+  size: string
+  bars: number
+  pieces: number
+  lower_bound: number | null
+  // True only when the plan reaches a proven floor. A bound that was not
+  // reached is not evidence a better plan exists — never show it as a target.
+  is_minimal: boolean
+  bundle_capacity: number
+  known_capacity: boolean
+  drop_in: number
+  drop: string
+  drop_pct: number
+  loads: CutLoad[]
+}
+
+export interface CutPlan {
+  template?: string
+  stock_len_ft: number
+  stock_len: string
+  kerf_in: number
+  total_weight_lb: number
+  scrap_weight_lb: number
+  total_bars: number
+  total_loads: number
+  sizes: CutPlanSize[]
+  notes: string[]
+}
+
 export type FormValue = string | boolean
 export type FormState = Record<string, FormValue>

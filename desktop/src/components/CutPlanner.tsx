@@ -1,0 +1,278 @@
+import { useState, type WheelEvent } from 'react'
+import { fetchCutPlanFromTags, downloadCutPlanTags, type CutTag } from '../api'
+import type { CutPlan } from '../types'
+import CutPlanPanel from './CutPlanPanel'
+
+// Standalone Cut Plan mode: type what is written on the fabrication tags —
+// size, cut length, quantity — and get the most material-efficient way to cut
+// them from 60' stock, sequenced bundle by bundle for the shear.
+
+const SIZES = ['#3', '#4', '#5', '#6', '#7', '#8', '#9', '#10', '#11']
+
+// Shop standard: mill-length 60' bar, cut on a shear. A shear parts the bar
+// without removing material, so there is no kerf to account for. Anything else
+// is an Advanced override.
+const DEFAULT_STOCK_FT = 60
+const DEFAULT_KERF_IN = 0
+
+type Row = CutTag & { id: number }
+
+let nextId = 1
+const blankRow = (): Row => ({ id: nextId++, mark: '', size: '#5', length: '', qty: '' })
+
+// A number input under the cursor eats the page scroll and silently changes
+// value. Dropping focus makes the wheel scroll the page instead — a shop must
+// never have kerf or stock length change because someone scrolled past it.
+const noWheel = (e: WheelEvent<HTMLInputElement>) => e.currentTarget.blur()
+
+export default function CutPlanner() {
+  const [rows, setRows] = useState<Row[]>(() => [blankRow(), blankRow(), blankRow()])
+  const [stockLenFt, setStockLenFt] = useState(String(DEFAULT_STOCK_FT))
+  const [kerfIn, setKerfIn] = useState(String(DEFAULT_KERF_IN))
+  const [advOpen, setAdvOpen] = useState(false)
+  const [plan, setPlan] = useState<CutPlan | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  // Any row the user has started filling in. A blank row is not an error, it
+  // is just the next empty line waiting to be typed into.
+  // Size cannot signal intent — it is a dropdown with a default, so it is set
+  // on every untouched row. Only length or qty means "I typed a tag here".
+  const filled = rows.filter((r) => r.length.trim() !== '' || String(r.qty).trim() !== '')
+
+  // Any edit invalidates the plan AND the last error: an error about the old
+  // input must not sit under new input the user has since fixed.
+  function invalidate() {
+    setPlan(null)
+    setError(null)
+  }
+
+  function patch(id: number, key: keyof CutTag, value: string) {
+    setRows((rs) => rs.map((r) => (r.id === id ? { ...r, [key]: value } : r)))
+    invalidate()
+  }
+
+  function addRow() {
+    setRows((rs) => [...rs, blankRow()])
+    invalidate()
+  }
+
+  function removeRow(id: number) {
+    setRows((rs) => (rs.length > 1 ? rs.filter((r) => r.id !== id) : [blankRow()]))
+    invalidate()
+  }
+
+  function clearAll() {
+    setRows([blankRow(), blankRow(), blankRow()])
+    setPlan(null)
+    setError(null)
+  }
+
+  const opts = () => ({
+    stockLenFt: parseFloat(stockLenFt) || DEFAULT_STOCK_FT,
+    kerfIn: parseFloat(kerfIn) || DEFAULT_KERF_IN,
+  })
+
+  // The shop standard: a 60' bar cut on a shear, which removes no material.
+  const { stockLenFt: stockNow, kerfIn: kerfNow } = opts()
+  const isDefaultSetup = stockNow === DEFAULT_STOCK_FT && kerfNow === DEFAULT_KERF_IN
+  const settingsLabel = isDefaultSetup
+    ? "60′ stock · shear, no waste per cut"
+    : `${stockNow}′ stock · ${kerfNow}" per cut`
+
+  function resetSetup() {
+    setStockLenFt(String(DEFAULT_STOCK_FT))
+    setKerfIn(String(DEFAULT_KERF_IN))
+    invalidate()
+  }
+
+  async function optimise() {
+    if (!filled.length) {
+      setError('Add at least one tag.')
+      return
+    }
+    setLoading(true)
+    setError(null)
+    try {
+      setPlan(await fetchCutPlanFromTags(filled, opts()))
+    } catch (e) {
+      setError((e as Error).message)
+      setPlan(null)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function onExport() {
+    setExporting(true)
+    setError(null)
+    try {
+      await downloadCutPlanTags(filled, opts())
+    } catch (e) {
+      setError(`Export failed: ${(e as Error).message}`)
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  return (
+    <div className="cuts-view">
+      <div className="cuts-intro">
+        <h2 className="cuts-h">Cut Plan</h2>
+        <p className="cuts-p">
+          Enter what is printed on each fabrication tag. Lengths take feet-inches
+          (<code>5-6</code>, <code>5'-6"</code>, <code>5'-11 3/8"</code>) or decimal feet.
+          Every size is optimised on its own, then sequenced into shear loads.
+        </p>
+      </div>
+
+      <div className="cuts-grid">
+        <div className="cuts-col-tags">
+          <table className="cuts-table">
+            <thead>
+              <tr>
+                <th className="cuts-mark">Tag / Mark</th>
+                <th>Size</th>
+                <th>Cut length</th>
+                <th className="cuts-qty">Qty</th>
+                <th aria-label="Remove" />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={r.id}>
+                  <td>
+                    <input
+                      className="cuts-in"
+                      aria-label={`Tag or mark, row ${i + 1}`}
+                      value={r.mark}
+                      placeholder="optional"
+                      onChange={(e) => patch(r.id, 'mark', e.target.value)}
+                    />
+                  </td>
+                  <td>
+                    <select
+                      className="cuts-in cuts-size"
+                      aria-label={`Bar size, row ${i + 1}`}
+                      value={r.size}
+                      onChange={(e) => patch(r.id, 'size', e.target.value)}
+                    >
+                      {SIZES.map((s) => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </td>
+                  <td>
+                    <input
+                      className="cuts-in"
+                      aria-label={`Cut length, row ${i + 1}`}
+                      value={r.length}
+                      placeholder="e.g. 5-6"
+                      onChange={(e) => patch(r.id, 'length', e.target.value)}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      className="cuts-in cuts-num"
+                      aria-label={`Quantity, row ${i + 1}`}
+                      type="number"
+                      min={1}
+                      onWheel={noWheel}
+                      value={r.qty}
+                      placeholder="0"
+                      onChange={(e) => patch(r.id, 'qty', e.target.value)}
+                    />
+                  </td>
+                  <td>
+                    <button
+                      className="cuts-x"
+                      onClick={() => removeRow(r.id)}
+                      aria-label={`Remove row ${i + 1}`}
+                      title="Remove this tag"
+                    >
+                      ×
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div className="cuts-rowbtns">
+            <button className="cuts-add" onClick={addRow}>+ Add tag</button>
+            <button className="cuts-clear" onClick={clearAll}>Clear</button>
+          </div>
+        </div>
+
+        <div className="cuts-col-opts">
+          <button className="cuts-go" onClick={optimise} disabled={loading}>
+            {loading ? 'Optimising…' : 'Build cut plan'}
+          </button>
+          <p className="cuts-count">
+            {filled.length} tag{filled.length === 1 ? '' : 's'}
+          </p>
+
+          {/* The shop cuts 60' stock on a shear, so the defaults are always
+              right and these two fields stay out of the way. The readout is
+              NOT hidden with them: settings that silently change the plan are
+              how a shop cuts to the wrong sheet. */}
+          <div className="cuts-adv">
+            <button
+              className="cuts-adv-toggle"
+              onClick={() => setAdvOpen((o) => !o)}
+              aria-expanded={advOpen}
+            >
+              Advanced
+              <span className={`cuts-adv-chev${advOpen ? ' is-open' : ''}`} aria-hidden>▾</span>
+            </button>
+            <p className="cuts-adv-now">{settingsLabel}</p>
+
+            {advOpen && (
+              <div className="cuts-adv-body">
+                <label className="cuts-field">
+                  <span>Stock length (ft)</span>
+                  <input
+                    className="cuts-in"
+                    type="number"
+                    min={1}
+                    onWheel={noWheel}
+                    value={stockLenFt}
+                    onChange={(e) => { setStockLenFt(e.target.value); invalidate() }}
+                  />
+                </label>
+                <label className="cuts-field">
+                  <span>Kerf (in)</span>
+                  <input
+                    className="cuts-in"
+                    type="number"
+                    min={0}
+                    step={0.125}
+                    onWheel={noWheel}
+                    value={kerfIn}
+                    onChange={(e) => { setKerfIn(e.target.value); invalidate() }}
+                  />
+                  <em className="cuts-hint">
+                    A shear removes no material — leave at 0. A bandsaw is 1/8".
+                  </em>
+                </label>
+                {!isDefaultSetup && (
+                  <button className="cuts-reset" onClick={resetSetup}>Back to 60′ shear</button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {error && <div className="cuts-error">{error}</div>}
+
+      {plan && (
+        <CutPlanPanel
+          plan={plan}
+          onClose={() => setPlan(null)}
+          onExport={onExport}
+          exporting={exporting}
+        />
+      )}
+    </div>
+  )
+}

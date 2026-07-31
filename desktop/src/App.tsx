@@ -23,13 +23,20 @@ import type { RaySeed } from './components/RayPanel'
 import HistoryPanel from './components/HistoryPanel'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
-import type { AppMode } from './components/ModeSwitch'
+import ModeSwitch, { type AppMode } from './components/ModeSwitch'
 import CnstructPro from './components/CnstructPro'
+import CutPlanner from './components/CutPlanner'
 import { IS_LAYOUT_PREVIEW } from './lib/runtime'
 import { fmtInches } from './lib/fmt'
 import ProfilePanel from './components/ProfilePanel'
 import { EMPTY_PROFILE, fetchProfile, type Profile } from './api'
 import './App.css'
+
+const MODE_TITLES: Record<AppMode, string> = {
+  classic: 'Rebar Detail Generator',
+  pro: 'PRO: Upload & Extract',
+  cuts: 'Cut Plan: Tags to 60′ Stock',
+}
 
 type Job = { detailer: string; project: string; jobNo: string }
 type PendingRestore = { template: string; inputs: FormState; job: Job }
@@ -514,14 +521,8 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <span className="logo">CNSTRUCT</span>
-        <span className="title">{mode === 'pro' ? 'PRO: Upload & Extract' : 'Rebar Detail Generator'}</span>
-        <button
-          className="mode-link"
-          onClick={() => changeMode(mode === 'classic' ? 'pro' : 'classic')}
-          title={mode === 'classic' ? 'Switch to PRO: upload & extract from a bid PDF' : 'Back to the manual generator'}
-        >
-          {mode === 'classic' ? 'PRO' : 'Classic'}
-        </button>
+        <span className="title">{MODE_TITLES[mode]}</span>
+        <ModeSwitch mode={mode} onChange={changeMode} />
         <span className="badge">Vista Steel</span>
         {/* Business Profile lives in the avatar menu. UserButton needs
             ClerkProvider; the dev layout preview renders <App/> without one,
@@ -576,6 +577,8 @@ export default function App() {
       </header>
 
       {mode === 'pro' && <CnstructPro />}
+
+      {mode === 'cuts' && <CutPlanner />}
 
       {mode === 'classic' && (
       <div className="layout">

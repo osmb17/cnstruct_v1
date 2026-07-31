@@ -1,4 +1,4 @@
-import type { Bar, FormState, GenerateResult, TemplateSchema } from './types'
+import type { Bar, CutPlan, FormState, GenerateResult, TemplateSchema } from './types'
 
 // Empty base = same-origin (dev proxy). In production builds VITE_API_BASE
 // points at the hosted API (see .env.production / the Vercel project env),
@@ -175,6 +175,67 @@ export async function generateBarlist(
 }
 
 export type ExportFormat = 'csv' | 'pdf' | 'xml' | 'xlsx' | 'dxf' | 'ifc'
+
+// ── Standalone Cut Plan: hand-entered fabrication tags ───────────────────────
+// No template and no barlist — just what is written on the tags.
+
+export interface CutTag {
+  mark: string
+  size: string
+  length: string   // feet-inches ("5-6", 5'-6") or decimal feet
+  qty: number | string
+}
+
+interface CutTagOpts { stockLenFt?: number; kerfIn?: number }
+
+function tagBody(tags: CutTag[], opts: CutTagOpts) {
+  return {
+    tags: tags.map((t) => ({
+      mark: t.mark ?? '',
+      size: t.size ?? '',
+      length: t.length ?? '',
+      qty: Number(t.qty) || 0,
+    })),
+    stock_len_ft: opts.stockLenFt ?? 60.0,
+    kerf_in: opts.kerfIn ?? 0.0,
+  }
+}
+
+export async function fetchCutPlanFromTags(
+  tags: CutTag[],
+  opts: CutTagOpts = {},
+): Promise<CutPlan> {
+  const res = await fetch(`${BASE}/api/cut-plan/tags`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify(tagBody(tags, opts)),
+  })
+  if (!res.ok) throw await apiError(res)
+  return res.json() as Promise<CutPlan>
+}
+
+export async function downloadCutPlanTags(
+  tags: CutTag[],
+  opts: CutTagOpts = {},
+): Promise<void> {
+  const res = await fetch(`${BASE}/api/export/cutplan-tags`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify(tagBody(tags, opts)),
+  })
+  if (!res.ok) throw await apiError(res)
+
+  const blob = await res.blob()
+  const filename = filenameFromDisposition(res.headers.get('Content-Disposition')) ?? 'cut_plan.csv'
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
 export type DxfFlavor = 'modern' | 'legacy'
 
 // Target CAD programs for the 3D export. Each maps to the file format + DXF

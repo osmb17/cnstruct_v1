@@ -166,6 +166,79 @@ def bar_row_from_dict(d: dict[str, Any]) -> BarRow:
     )
 
 
+def cut_plan_to_dict(
+    plan,
+    requests=None,
+    stock_len_ft: float = 60.0,
+    kerf_in: float = 0.0,
+) -> dict[str, Any]:
+    """Serialize a CutPlan into the shape the Cut Plan panel renders.
+
+    Organised by bar size, then by shear LOAD rather than by individual stock
+    bar: the shear stacks bars and cuts them together, so one load is one trip
+    to the machine and is the unit an operator actually works from.
+    """
+    from vistadetail.engine.cut_optimizer import BUNDLE_CAPACITY, DEFAULT_BUNDLE_CAPACITY
+    from vistadetail.engine.schema import fmt_inches
+
+    stock_in = stock_len_ft * 12.0
+    sizes: list[dict[str, Any]] = []
+
+    for size in sorted(plan.by_size):
+        bars = plan.by_size[size]
+        if not bars:
+            continue
+        loads = []
+        for load in plan.bundle_loads(size):
+            p = load.pattern
+            loads.append({
+                "seq": load.seq,
+                "bars": load.bars,
+                "cuts": p.describe(),
+                "cut_items": [
+                    {"length_in": ln, "length": fmt_inches(ln), "count": n}
+                    for ln, n in p.grouped_cuts()
+                ],
+                "pieces_per_bar": len(p.cuts),
+                "pieces": len(p.cuts) * load.bars,
+                "strokes": load.strokes,
+                "drop_in": round(p.drop_in, 4),
+                "drop": fmt_inches(p.drop_in),
+                "drop_pct": round(100.0 * p.drop_in / p.stock_len_in, 1) if p.stock_len_in else 0.0,
+            })
+
+        drop_in = sum(b.waste_in for b in bars)
+        lb = plan.lower_bound.get(size)
+        sizes.append({
+            "size": size,
+            "bars": len(bars),
+            "pieces": sum(len(b.cuts) for b in bars),
+            "lower_bound": lb,
+            # Only ever true when the plan actually reaches a proven floor. A
+            # bound that is not reached is NOT evidence a better plan exists,
+            # so the UI must not present it as a target.
+            "is_minimal": plan.is_material_optimal(size),
+            "bundle_capacity": BUNDLE_CAPACITY.get(size, DEFAULT_BUNDLE_CAPACITY),
+            "known_capacity": size in BUNDLE_CAPACITY,
+            "drop_in": round(drop_in, 4),
+            "drop": fmt_inches(drop_in),
+            "drop_pct": plan.waste_pct().get(size, 0.0),
+            "loads": loads,
+        })
+
+    return {
+        "stock_len_ft": stock_len_ft,
+        "stock_len": fmt_inches(stock_in),
+        "kerf_in": kerf_in,
+        "total_weight_lb": plan.total_weight_lb(),
+        "scrap_weight_lb": plan.scrap_weight_lb(),
+        "total_bars": sum(s["bars"] for s in sizes),
+        "total_loads": sum(len(s["loads"]) for s in sizes),
+        "sizes": sizes,
+        "notes": plan.generate_notes(requests, stock_lengths_ft=[int(stock_len_ft)]),
+    }
+
+
 def log_lines_to_list(lines) -> list[dict[str, str]]:
     """Serialize ReasoningLogger 5-tuples into labelled dicts."""
     out = []

@@ -149,7 +149,8 @@ if IS_SERVER:
 _RL_LOCK = threading.Lock()
 _RL_HITS: dict[str, deque] = {}
 # Heavier limit on compute/AI/export paths; a looser default everywhere else.
-_RL_HEAVY_PREFIXES = ("/api/generate", "/api/diagram", "/api/export", "/api/assistant")
+_RL_HEAVY_PREFIXES = ("/api/generate", "/api/diagram", "/api/export", "/api/assistant",
+                      "/api/cut-plan")
 _RL_HEAVY = (40, 60)     # 40 requests / 60s per IP on heavy routes
 _RL_DEFAULT = (240, 60)  # 240 requests / 60s per IP otherwise
 
@@ -584,6 +585,166 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
         "iso": _uri(iso_png),
         "views": views,
     }
+
+
+class CutPlanRequest(GenerateRequest):
+    """A barlist plus the shop's stock and saw parameters."""
+    # Dane's shop buys 60' stock only. Overridable so the rack can change.
+    stock_len_ft: float = 60.0
+    # A shear removes no material, so zero by default. A bandsaw would be 0.125.
+    kerf_in: float = 0.0
+
+
+def _cut_plan_for(req: "CutPlanRequest"):
+    """Barlist -> CutPlan. Shared by the JSON route and the CSV export."""
+    from vistadetail.engine.cut_optimizer import CutRequest, optimize_bundles
+
+    template = _resolve_template(req.template)
+    bars, _params_raw = _export_rows(template, req)
+
+    reqs = [
+        CutRequest(b.size, b.length_in, b.qty)
+        for b in bars
+        if b.qty > 0 and b.length_in > 0
+    ]
+    if not reqs:
+        raise HTTPException(
+            status_code=422,
+            detail="This barlist has no cuttable bars (every row is zero qty or zero length).",
+        )
+    if req.stock_len_ft <= 0:
+        raise HTTPException(status_code=422, detail="Stock length must be greater than zero.")
+    if req.kerf_in < 0:
+        raise HTTPException(status_code=422, detail="Kerf cannot be negative.")
+
+    try:
+        plan = optimize_bundles(
+            reqs, stock_len_ft=req.stock_len_ft, kerf_in=req.kerf_in
+        )
+    except ValueError as exc:
+        # A piece longer than the stock bar is a detailing decision (it needs a
+        # splice), not a server fault — surface it so the UI can say so.
+        raise HTTPException(status_code=400, detail=str(exc))
+    return template, plan, reqs
+
+
+@app.post("/api/cut-plan")
+def cut_plan(req: CutPlanRequest) -> dict[str, Any]:
+    """Optimise the barlist into a bundle-by-bundle cutting plan."""
+    from api.serializers import cut_plan_to_dict
+
+    template, plan, reqs = _cut_plan_for(req)
+    out = cut_plan_to_dict(
+        plan, requests=reqs, stock_len_ft=req.stock_len_ft, kerf_in=req.kerf_in
+    )
+    out["template"] = template.name
+    return out
+
+
+# ── Tag-driven cut plan (standalone Cut Plan mode) ────────────────────────────
+# No template and no barlist: the shop types (or later, photographs) the numbers
+# off fabrication tags and gets a cutting plan straight from them.
+
+class CutTagIn(BaseModel):
+    size: str = ""            # "#3" … "#11"
+    length: str = ""          # feet-inches ("5-6", 5'-6") or decimal feet
+    qty: int = 0
+    mark: str = ""            # optional, for tracing a row back to its tag
+
+
+class CutTagsRequest(BaseModel):
+    tags: list[CutTagIn] = []
+    stock_len_ft: float = 60.0
+    kerf_in: float = 0.0
+
+
+def _cut_requests_from_tags(items: list[CutTagIn]):
+    """Build CutRequests from typed tags; collect per-row reasons for rejects.
+
+    Same contract as _bars_from_payload: a row that cannot make a valid cut
+    rejects the whole request rather than being dropped, because a cut plan
+    missing a tag reads as complete when it is not — and the shop would cut
+    to it.
+    """
+    from vistadetail.engine.cut_optimizer import CutRequest
+
+    reqs: list[CutRequest] = []
+    problems: list[str] = []
+    for i, t in enumerate(items):
+        label = t.mark.strip() or f"row {i + 1}"
+        length_ft = parse_ft_in(t.length)
+        if not t.size.strip():
+            problems.append(f"{label}: missing bar size")
+        elif t.qty < 1:
+            problems.append(f"{label}: quantity must be >= 1 (got {t.qty})")
+        elif length_ft is None or length_ft <= 0:
+            problems.append(f"{label}: missing or unparseable length '{t.length}'")
+        else:
+            reqs.append(CutRequest(
+                t.size.strip(),
+                round(length_ft * 12.0, 2),
+                t.qty,
+            ))
+    return reqs, problems
+
+
+def _plan_from_tags(req: "CutTagsRequest"):
+    from vistadetail.engine.cut_optimizer import optimize_bundles
+
+    reqs, problems = _cut_requests_from_tags(req.tags)
+    if problems:
+        raise HTTPException(status_code=422, detail="; ".join(problems))
+    if not reqs:
+        raise HTTPException(status_code=422, detail="Add at least one tag.")
+    if req.stock_len_ft <= 0:
+        raise HTTPException(status_code=422, detail="Stock length must be greater than zero.")
+    if req.kerf_in < 0:
+        raise HTTPException(status_code=422, detail="Kerf cannot be negative.")
+    try:
+        plan = optimize_bundles(reqs, stock_len_ft=req.stock_len_ft, kerf_in=req.kerf_in)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return plan, reqs
+
+
+@app.post("/api/cut-plan/tags")
+def cut_plan_tags(req: CutTagsRequest) -> dict[str, Any]:
+    """Optimise hand-entered fabrication tags into a bundle-by-bundle plan."""
+    from api.serializers import cut_plan_to_dict
+
+    plan, reqs = _plan_from_tags(req)
+    return cut_plan_to_dict(
+        plan, requests=reqs, stock_len_ft=req.stock_len_ft, kerf_in=req.kerf_in
+    )
+
+
+@app.post("/api/export/cutplan-tags")
+def export_cutplan_tags(req: CutTagsRequest) -> Response:
+    """The tag-driven cutting plan as a CSV cut sheet."""
+    plan, _reqs = _plan_from_tags(req)
+
+    buf = io.StringIO()
+    csv.writer(buf).writerows(plan.to_rows())
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="cut_plan.csv"'},
+    )
+
+
+@app.post("/api/export/cutplan")
+def export_cutplan(req: CutPlanRequest) -> Response:
+    """The same cutting plan as a CSV cut sheet for the shop floor."""
+    _template, plan, _reqs = _cut_plan_for(req)
+
+    buf = io.StringIO()
+    csv.writer(buf).writerows(plan.to_rows())
+    filename = _safe_filename(_template.name, "csv").replace("_barlist.", "_cutplan.")
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @app.post("/api/export/csv")

@@ -2194,3 +2194,311 @@ table.review-table td { padding: 4px 6px; }
 .bug-chip-open { background: #ede9fe; color: #5b21b6; }
 .bug-chip-resolved { background: #dcfce7; color: #166534; }
 .bug-fix { font-size: 0.76rem; color: #166534; }
+
+/* ── Cut plan ─────────────────────────────────────────────────────
+   One block per bar size, one row per shear LOAD (n stock bars stacked
+   and cut together to one shared pattern). Matches the barlist table
+   language so the two read as one document. */
+.cutplan {
+  margin: 0 0 18px;
+  padding: 16px 18px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.cutplan-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.cutplan-title { margin: 0; font-size: 1.02rem; font-weight: 800; color: var(--ink); }
+.cutplan-sub { margin: 3px 0 0; font-size: 0.8rem; color: var(--muted); }
+.cutplan-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.cutplan-btn {
+  padding: 6px 14px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cutplan-btn:hover:not(:disabled) { background: var(--accent); color: #fff; border-color: var(--accent); }
+.cutplan-btn:disabled { opacity: 0.55; cursor: default; }
+.cutplan-close {
+  width: 26px; height: 26px;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.cutplan-close:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+.cutplan-size { margin-bottom: 16px; }
+.cutplan-size:last-of-type { margin-bottom: 4px; }
+.cutplan-size-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.cutplan-size-name { font-weight: 800; font-size: 0.94rem; color: var(--ink); }
+.cutplan-size-stat { font-size: 0.78rem; color: var(--muted); }
+.cutplan-cap { font-variant-numeric: tabular-nums; }
+
+table.cutplan-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  background: var(--panel);
+  border-radius: 8px;
+  overflow: hidden;
+}
+table.cutplan-table th {
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 9px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+table.cutplan-table th.num, table.cutplan-table td.num { text-align: right; }
+table.cutplan-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: top;
+}
+table.cutplan-table tbody tr:last-child td { border-bottom: none; }
+.cutplan-seq { color: var(--muted); width: 1%; white-space: nowrap; }
+.cutplan-bars { font-weight: 700; width: 1%; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cutplan-full { color: var(--muted); font-size: 0.7rem; }
+.cutplan-cuts { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.cutplan-cut {
+  padding: 2px 8px;
+  background: var(--bg);
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+.cutplan-cut b { font-weight: 700; }
+
+.cutplan-warn {
+  margin: 10px 0 0;
+  font-size: 0.78rem;
+  color: var(--ink);
+  background: #fff7ed;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.cutplan-notes {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.cutplan-notes li { margin-bottom: 3px; }
+
+@media (max-width: 860px) {
+  .cutplan { padding: 12px 12px; }
+  .cutplan-head { flex-direction: column; }
+  .cutplan-table-wrap { overflow-x: auto; }
+  table.cutplan-table { font-size: 0.76rem; }
+}
+
+/* ── Cut Plan mode (standalone) ───────────────────────────────────
+   Type what is on the fabrication tags, get a bundle-by-bundle plan.
+   Mirrors .pro-view's scroll/width so the three modes feel the same. */
+.cuts-view {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 28px;
+  max-width: 1100px;
+  margin: 0 auto;
+  width: 100%;
+}
+.cuts-intro { margin-bottom: 18px; }
+.cuts-h { margin: 0 0 4px; font-size: 1.3rem; font-weight: 800; color: var(--ink); }
+.cuts-p { margin: 0; font-size: 0.86rem; color: var(--muted); max-width: 68ch; line-height: 1.5; }
+.cuts-p code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  background: var(--bg);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.cuts-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 20px;
+  align-items: start;
+}
+
+table.cuts-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  background: var(--panel);
+  border-radius: 8px;
+  overflow: hidden;
+}
+table.cuts-table th {
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 9px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+table.cuts-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line-soft);
+}
+table.cuts-table tbody tr:last-child td { border-bottom: none; }
+.cuts-mark { width: 22%; }
+.cuts-qty { width: 90px; }
+
+.cuts-in {
+  width: 100%;
+  padding: 6px 8px;
+  /* 16px on touch: iOS zooms the page on focus for anything smaller. */
+  font-size: 16px;
+  font-family: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.cuts-in:focus { outline: none; border-color: var(--accent); }
+.cuts-num { text-align: right; }
+.cuts-size { cursor: pointer; }
+.cuts-x {
+  width: 26px; height: 26px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.cuts-x:hover { background: var(--accent); color: #fff; }
+
+.cuts-rowbtns { display: flex; gap: 8px; margin-top: 10px; }
+.cuts-add, .cuts-clear {
+  padding: 6px 14px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cuts-add:hover, .cuts-clear:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+.cuts-col-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  background: var(--bg);
+  border-radius: 10px;
+}
+.cuts-field { display: flex; flex-direction: column; gap: 5px; }
+.cuts-field > span {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+}
+.cuts-hint { font-size: 0.72rem; color: var(--muted); font-style: normal; line-height: 1.4; }
+.cuts-go {
+  padding: 10px 16px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.cuts-go:hover:not(:disabled) { background: var(--accent-dark); }
+.cuts-go:disabled { opacity: 0.55; cursor: default; }
+.cuts-count { margin: 0; font-size: 0.74rem; color: var(--muted); text-align: center; }
+
+.cuts-error {
+  margin: 16px 0 0;
+  padding: 10px 14px;
+  background: #fff7ed;
+  border-left: 3px solid #f59e0b;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  color: var(--ink);
+}
+.cuts-view .cutplan { margin-top: 20px; }
+
+@media (max-width: 860px) {
+  .cuts-view { padding: 16px 14px; }
+  .cuts-grid { grid-template-columns: minmax(0, 1fr); }
+  .cuts-col-opts { order: -1; }
+  table.cuts-table { font-size: 0.8rem; }
+  .cuts-mark { width: auto; }
+}
+
+/* Advanced setup: 60' stock on a shear is always right for this shop, so the
+   two overrides collapse away. The readout stays visible regardless — hidden
+   settings that change the plan are how a shop cuts to the wrong sheet. */
+.cuts-adv {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.cuts-adv-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+}
+.cuts-adv-toggle:hover { color: var(--ink); }
+.cuts-adv-chev { display: inline-block; transition: transform 0.15s ease; font-size: 0.8rem; }
+.cuts-adv-chev.is-open { transform: rotate(180deg); }
+.cuts-adv-now { margin: 4px 0 0; font-size: 0.74rem; color: var(--muted); }
+.cuts-adv-body { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.cuts-reset {
+  padding: 5px 10px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cuts-reset:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+/* Drop percentage rides with the drop it describes, quieter than the figure. */
+.cutplan-pct { color: var(--muted); font-weight: 400; }

@@ -226,7 +226,8 @@ def require_admin(request: Request, user: Optional[str] = Depends(require_user))
 
 
 # Paths that require an active Pro plan (everything that does real work).
-_PRO_PREFIXES = ("/api/generate", "/api/diagram", "/api/export", "/api/assistant", "/api/history")
+_PRO_PREFIXES = ("/api/generate", "/api/diagram", "/api/export", "/api/assistant", "/api/history",
+                 "/api/cut-plan")
 
 
 def gate(request: Request, authorization: Optional[str] = Header(default=None)) -> Optional[str]:
