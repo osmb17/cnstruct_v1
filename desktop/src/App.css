@@ -2292,7 +2292,10 @@ table.cutplan-table tbody tr:last-child td { border-bottom: none; }
   font-size: 0.76rem;
   white-space: nowrap;
 }
-.cutplan-cut b { font-weight: 700; }
+/* Numbers carry the meaning; the connective words recede so a row of chips
+   still scans as quantity-and-length at a glance. */
+.cutplan-cut { color: var(--muted); }
+.cutplan-cut b { font-weight: 700; color: var(--ink); }
 
 .cutplan-warn {
   margin: 10px 0 0;

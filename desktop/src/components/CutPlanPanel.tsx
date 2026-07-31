@@ -75,9 +75,12 @@ export default function CutPlanPanel({
                     {l.bars === s.bundle_capacity && <span className="cutplan-full" title="Full bundle"> ●</span>}
                   </td>
                   <td className="cutplan-cuts">
+                    {/* Spelled out, not "6 @ 7'-1". On a bar whose cuts are all
+                        the same size, bare N @ L pairs read as a list of sizes. */}
                     {l.cut_items.map((c, i) => (
                       <span key={i} className="cutplan-cut">
-                        <b>{c.count}</b> @ {c.length}
+                        <b>{c.count}</b> {c.count === 1 ? 'piece' : 'pieces'} of{' '}
+                        <b>{c.length}</b>
                       </span>
                     ))}
                   </td>

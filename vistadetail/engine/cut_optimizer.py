@@ -173,9 +173,15 @@ class Pattern:
         return sorted(counts.items(), key=lambda kv: -kv[0])
 
     def describe(self) -> str:
-        """'12 @ 4'-6", 2 @ 2'-0"' — one bar's worth of cuts."""
+        """'12 pieces of 4'-6", 2 pieces of 2'-0"' — one bar's worth of cuts.
+
+        Spelled out rather than "12 @ 4'-6". When every cut on a bar is the same
+        bar size, a row of bare "N @ L" pairs stops reading as quantities and
+        lengths and starts looking like a list of sizes.
+        """
         return ", ".join(
-            f"{n} @ {fmt_inches(ln)}" for ln, n in self.grouped_cuts()
+            f"{n} {'piece' if n == 1 else 'pieces'} of {fmt_inches(ln)}"
+            for ln, n in self.grouped_cuts()
         )
 
 
