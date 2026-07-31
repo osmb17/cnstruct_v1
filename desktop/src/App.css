@@ -2282,20 +2282,23 @@ table.cutplan-table tbody tr:last-child td { border-bottom: none; }
 .cutplan-seq { color: var(--muted); width: 1%; white-space: nowrap; }
 .cutplan-bars { font-weight: 700; width: 1%; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cutplan-full { color: var(--muted); font-size: 0.7rem; }
-.cutplan-cuts { display: flex; flex-wrap: wrap; gap: 4px 8px; }
-.cutplan-cut {
-  padding: 2px 8px;
-  background: var(--bg);
-  border: 1px solid var(--line-soft);
-  border-radius: 5px;
-  font-family: var(--mono);
-  font-size: 0.76rem;
-  white-space: nowrap;
+/* The cut sequence is an instruction list, in the order the operator works. */
+.cutplan-cuts { min-width: 15rem; }
+.cutplan-steps {
+  margin: 0;
+  padding-left: 1.4em;
+  font-size: 0.8rem;
+  color: var(--muted);
 }
-/* Numbers carry the meaning; the connective words recede so a row of chips
-   still scans as quantity-and-length at a glance. */
-.cutplan-cut { color: var(--muted); }
-.cutplan-cut b { font-weight: 700; color: var(--ink); }
+.cutplan-steps li { margin-bottom: 2px; }
+.cutplan-steps li::marker { color: var(--muted); font-size: 0.8em; }
+.cutplan-steps b {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--ink);
+}
+.cutplan-times { color: var(--ink); font-weight: 600; }
+.cutplan-yield { color: var(--ink); font-weight: 600; white-space: nowrap; }
 
 .cutplan-warn {
   margin: 10px 0 0;

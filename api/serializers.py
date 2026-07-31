@@ -195,9 +195,17 @@ def cut_plan_to_dict(
                 "seq": load.seq,
                 "bars": load.bars,
                 "cuts": p.describe(),
+                # Strokes AND yield. One stroke cuts the whole stack, so on a
+                # 4-bar load a single cut at 6'-7" drops four pieces — reporting
+                # only the per-bar count reads as "1 piece" to the operator.
                 "cut_items": [
-                    {"length_in": ln, "length": fmt_inches(ln), "count": n}
-                    for ln, n in p.grouped_cuts()
+                    {
+                        "length_in": ln,
+                        "length": fmt_inches(ln),
+                        "cuts": n,
+                        "pieces": pieces,
+                    }
+                    for ln, n, pieces in load.steps()
                 ],
                 "pieces_per_bar": len(p.cuts),
                 "pieces": len(p.cuts) * load.bars,

@@ -60,8 +60,8 @@ export default function CutPlanPanel({
             <thead>
               <tr>
                 <th>Load</th>
-                <th>Bars</th>
-                <th>Cut each bar</th>
+                <th>Stacked bars</th>
+                <th>Cut sequence</th>
                 <th className="num">Pieces</th>
                 <th className="num">Drop each</th>
               </tr>
@@ -75,14 +75,21 @@ export default function CutPlanPanel({
                     {l.bars === s.bundle_capacity && <span className="cutplan-full" title="Full bundle"> ●</span>}
                   </td>
                   <td className="cutplan-cuts">
-                    {/* Spelled out, not "6 @ 7'-1". On a bar whose cuts are all
-                        the same size, bare N @ L pairs read as a list of sizes. */}
-                    {l.cut_items.map((c, i) => (
-                      <span key={i} className="cutplan-cut">
-                        <b>{c.count}</b> {c.count === 1 ? 'piece' : 'pieces'} of{' '}
-                        <b>{c.length}</b>
-                      </span>
-                    ))}
+                    {/* Written as instructions, in the order the operator works.
+                        One stroke cuts the whole stack, so the yield is cuts x
+                        bars — a per-bar count reads as "1 piece" on a 4-bar load
+                        that actually drops four. */}
+                    <ol className="cutplan-steps">
+                      {l.cut_items.map((c, i) => (
+                        <li key={i}>
+                          cut at <b>{c.length}</b>
+                          {c.cuts > 1 && <span className="cutplan-times">, {c.cuts} times</span>}
+                          <span className="cutplan-yield">
+                            {' '}→ {c.pieces} {c.pieces === 1 ? 'piece' : 'pieces'}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
                   </td>
                   <td className="num">{l.pieces}</td>
                   <td className="num">

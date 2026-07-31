@@ -234,8 +234,9 @@ class TestCutPlanRoute:
         assert size["known_capacity"] is True
         assert size["is_minimal"] is True
         assert [l["bars"] for l in size["loads"]] == [30, 17]
+        # 20 strokes on a 30-bar stack yields 600 pieces, not 20.
         assert size["loads"][0]["cut_items"] == [
-            {"length_in": 36.0, "length": "3'-0\"", "count": 20}
+            {"length_in": 36.0, "length": "3'-0\"", "cuts": 20, "pieces": 600}
         ]
 
     def test_pieces_round_trip_to_the_requested_quantity(self):
@@ -293,7 +294,9 @@ class TestTagCutPlan:
         """'5-6' is 5'-6" = 66", not 5.6 feet. 10 per 720" bar, not 12."""
         out = cut_plan_tags(_tags({"size": "#5", "length": "5-6", "qty": 10}))
         load = out["sizes"][0]["loads"][0]
-        assert load["cut_items"] == [{"length_in": 66.0, "length": "5'-6\"", "count": 10}]
+        assert load["cut_items"] == [
+            {"length_in": 66.0, "length": "5'-6\"", "cuts": 10, "pieces": 10}
+        ]
         assert out["total_bars"] == 1
 
     def test_fractional_inches_survive(self):

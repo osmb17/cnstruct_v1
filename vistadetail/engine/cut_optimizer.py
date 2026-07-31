@@ -199,12 +199,29 @@ class BundleLoad:
         n = len(self.pattern.cuts)
         return n if self.pattern.drop_in > 1e-6 else max(0, n - 1)
 
+    def steps(self) -> list[tuple[float, int, int]]:
+        """The cut sequence for this load: (length, cuts at it, pieces it yields).
+
+        Every bar in the bundle is cut together, so ONE stroke at a length drops
+        one piece per bar in the stack. The operator counts strokes; the yard
+        counts pieces. Reporting the pattern's per-bar counts alone reads as
+        "1 piece of 6'-7" on a 4-bar load that actually produces four, so both
+        numbers are carried here.
+        """
+        return [
+            (ln, n, n * self.bars) for ln, n in self.pattern.grouped_cuts()
+        ]
+
     def describe(self) -> str:
-        drop = fmt_inches(self.pattern.drop_in)
+        """Shop instruction: what to stack, what to cut, what comes off."""
+        seq = ", ".join(
+            f"{fmt_inches(ln)} x{n} = {pieces}"
+            for ln, n, pieces in self.steps()
+        )
         return (
-            f"Load {self.seq}: {self.bars} x {self.size} @ "
-            f"{fmt_inches(self.pattern.stock_len_in)} -> "
-            f"{self.pattern.describe()}  (drop {drop} each)"
+            f"Stack {self.bars} x {self.size} @ "
+            f"{fmt_inches(self.pattern.stock_len_in)}; cut {seq}; "
+            f"drop {fmt_inches(self.pattern.drop_in)} each"
         )
 
 
@@ -416,19 +433,26 @@ class CutPlan:
         Flat list-of-lists for CSV / Excel. One row per shear load, so nothing
         is truncated no matter how many cuts a pattern holds.
         """
-        header = ["Size", "Load", "Bars", "Stock Length", "Cuts (per bar)",
+        header = ["Size", "Load", "Bars", "Stock Length", "Cut sequence",
                   "Pieces", "Drop (each)", "Drop (load)", "Drop %"]
         rows: list[list] = [header]
         for size in sorted(self.by_size):
             for load in self.bundle_loads(size):
                 p = load.pattern
                 drop_pct = (p.drop_in / p.stock_len_in * 100.0) if p.stock_len_in else 0.0
+                # "cut 10'-7" x4 = 16 pieces": strokes AND yield, because the
+                # per-bar count alone misreads on a multi-bar bundle.
+                seq = ", ".join(
+                    f"cut {fmt_inches(ln)} x{n} = {pieces} "
+                    f"{'piece' if pieces == 1 else 'pieces'}"
+                    for ln, n, pieces in load.steps()
+                )
                 rows.append([
                     size,
                     load.seq,
                     load.bars,
                     fmt_inches(p.stock_len_in),
-                    p.describe(),
+                    seq,
                     len(p.cuts) * load.bars,
                     fmt_inches(p.drop_in),
                     fmt_inches(p.drop_in * load.bars),

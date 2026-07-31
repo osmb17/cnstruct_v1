@@ -70,7 +70,8 @@ export interface GenerateResult {
 export interface CutItem {
   length_in: number
   length: string
-  count: number
+  cuts: number    // shear strokes at this length (one stroke cuts the whole stack)
+  pieces: number  // what those strokes actually yield: cuts x bars in the load
 }
 
 export interface CutLoad {
