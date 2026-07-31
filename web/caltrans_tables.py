@@ -34,6 +34,76 @@ from __future__ import annotations
 _LOW  = "low"
 _HIGH = "high"
 
+# ─────────────────────────────────────────────────────────────────────────────
+# TABLE B — CIP Drainage Inlet REINFORCEMENT QUANTITIES (pounds)
+# Source: Caltrans Standard Plan D72G / Table B (2025, PDF page 234)
+#
+#   {type: (base_lb_at_H_3ft, additional_lb_per_ft_above_3ft)}
+#   total_lb ≈ base + (H_ft − 3.0) × per_ft      for H = 3'-0" to 8'-0"
+#
+# This is the only INDEPENDENT check we have on inlet bar counts: it is a
+# total steel weight per structure straight from the plan, so a template
+# whose counts are badly wrong shows up as a weight that does not land near
+# the table. Use it as a smell test, not a pin — the sheet's own Note 3 says
+# "Quantities are approximate and for design purposes only", and Note 1 says
+# no adjustment was made for pipe openings, floor alternatives or curb type.
+# Treat ±15% as noise and anything past ~35% as worth investigating.
+#
+# The H=8'-1" to 20'-0" band exists too but is not stored: the types we model
+# at those heights are the ones whose counts are least settled anyway.
+# ─────────────────────────────────────────────────────────────────────────────
+
+TABLE_B_LB: dict[str, tuple[float, float]] = {
+    "G1":    (118.0,  22.20),
+    "G2":    (729.0,  86.48),
+    "G3":    (118.0,  22.20),
+    "G4":    (647.0,  86.48),   # same for Type 18 and Type 24 grates
+    "G5":    (118.0,  22.20),
+    "G6":    (118.0,  22.20),
+    "OS":    (245.0,  49.88),
+    "OL7":   (458.0,  50.53),
+    "OL10":  (729.0,  50.53),
+    "OL14":  (982.0,  50.53),
+    "OL21": (1453.0,  50.53),
+    "GOL7":  (644.0,  83.57),
+    "GOL10": (883.0,  83.57),
+    "GT1":   (486.0,  96.91),
+    "GT2":  (1040.0, 117.08),
+    "GT3":   (486.0,  96.91),
+    "GT4":  (1001.0, 117.08),
+    "GO":    (308.0,  32.44),
+    "GDO":   (519.0,  57.09),
+}
+
+
+def table_b_expected_lb(inlet_type: str, h_ft: float) -> float | None:
+    """Plan-expected reinforcement weight (lb) for one inlet at height h_ft."""
+    row = TABLE_B_LB.get(inlet_type)
+    if row is None:
+        return None
+    base, per_ft = row
+    return base + max(h_ft - 3.0, 0.0) * per_ft
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# TABLE D — curb type included in the D72G quantities
+# Source: Caltrans Standard Plan D72G / Table D
+#
+# "–" means the tabulated quantities include NO curb steel.  That answers a
+# recurring review question: Dane's OS / GO / GDO barlists list no curb bars
+# even though their sections show an adjacent curb, and this table confirms
+# that is correct rather than an omission.
+# ─────────────────────────────────────────────────────────────────────────────
+
+TABLE_D_CURB: dict[str, str | None] = {
+    "G1": None, "G2": None, "G3": "A1-6", "G4": "A1-6", "G5": "B1-4",
+    "G6": "1/2E", "OS": None, "OL7": None, "OL10": None, "OL14": None,
+    "OL21": None, "GOL7": None, "GOL10": None,
+    "GT1": "D-6", "GT2": "E", "GT3": "A2-8", "GT4": "A2-8",
+    "GO": None, "GDO": None,
+}
+
+
 TABLE_C: dict[str, dict] = {
     "OS": {
         _LOW:  {"T_in": 6,  "horiz": ("#4", 8.0), "vert": ("#4", 6.0)},

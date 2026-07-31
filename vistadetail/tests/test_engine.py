@@ -859,6 +859,83 @@ class TestOLGOLInlets:
                 assert not bad, f"{name} {r.size} bend {r.bend_type}: {bad}"
 
 
+class TestTableBWeights:
+    """
+    Sanity-check generated inlet barlists against Table B on D72G, which
+    tabulates total reinforcement WEIGHT per structure.  This is the only
+    independent check we have on inlet bar counts -- everything else is
+    either Dane's barlist (which we fit to) or our own formulas.
+
+    Deliberately a wide guard rail, not a pin: the sheet says the quantities
+    are approximate, and excludes pipe openings / floor alternatives / curb
+    type.  Current ratios (ours / table, H=6'-6") are recorded in
+    docs/OPEN_QUESTIONS.md; the two outliers are real open questions.
+    """
+
+    _TOL = 0.40   # fail only on a gross miss, not on detailing differences
+
+    @staticmethod
+    def _weight_lb(rows):
+        from vistadetail.engine.hooks import BAR_WEIGHT_LB_FT
+        return sum(r.qty * (r.length_in / 12.0) * BAR_WEIGHT_LB_FT[r.size]
+                   for r in rows)
+
+    _CASES = [
+        ("G1 Inlet",  "G1",  {"y_dim_ft": 6.5, "wall_thick_in": 6.0}),
+        ("GT1 Inlet", "GT1", {"y_dim_ft": 6.5, "wall_thick_in": 6.0}),
+        ("GT2 Inlet", "GT2", {"y_dim_ft": 6.5, "wall_thick_in": 8.0}),
+        ("GT3 Inlet", "GT3", {"y_dim_ft": 6.5, "wall_thick_in": 6.0}),
+        ("GT4 Inlet", "GT4", {"y_dim_ft": 6.5, "wall_thick_in": 8.0}),
+        ("GO Inlet",  "GO",  {"y_dim_ft": 6.5, "wall_thick_in": 6.0}),
+        ("GDO Inlet", "GDO", {"y_dim_ft": 6.5, "wall_thick_in": 6.0}),
+        ("OS Inlet",  "OS",  {"y_dim_ft": 6.5, "wall_thick_in": 6.0,
+                              "box_height_ft": 7.5}),
+        ("OL Inlet",  "OL7", {"y_dim_ft": 6.5, "wall_thick_in": 6.0,
+                              "box_height_ft": 7.5, "ext_length_ft": 7.0,
+                              "ext_depth_in": 24.0}),
+        ("GOL Inlet", "GOL7", {"y_dim_ft": 6.5, "wall_thick_in": 6.0,
+                               "box_height_ft": 7.5, "ext_length_ft": 7.0,
+                               "ext_depth_in": 24.0}),
+    ]
+
+    def test_inlet_weights_land_near_table_b(self, log):
+        from web.caltrans_tables import table_b_expected_lb
+        bad = []
+        for tpl_name, key, params in self._CASES:
+            params = dict(params, num_structures=1)
+            rows = generate_barlist(TEMPLATE_REGISTRY[tpl_name], params,
+                                    log, call_ai=False)
+            ours = self._weight_lb(rows)
+            expected = table_b_expected_lb(key, params["y_dim_ft"])
+            assert expected, f"no Table B row for {key}"
+            ratio = ours / expected
+            if abs(ratio - 1.0) > self._TOL:
+                bad.append(f"{key}: {ours:.0f} lb vs table {expected:.0f} lb "
+                           f"(ratio {ratio:.2f})")
+        assert not bad, (
+            "inlet weight is grossly off Caltrans Table B (D72G) — a count "
+            "rule is probably wrong:\n  " + "\n  ".join(bad))
+
+    def test_table_b_scales_with_height(self):
+        """Table B is base + per-foot; the helper must track that."""
+        from web.caltrans_tables import table_b_expected_lb, TABLE_B_LB
+        base, per = TABLE_B_LB["OS"]
+        assert table_b_expected_lb("OS", 3.0) == pytest.approx(base)
+        assert table_b_expected_lb("OS", 6.5) == pytest.approx(base + 3.5 * per)
+        assert table_b_expected_lb("nope", 6.5) is None
+
+    def test_table_d_says_no_curb_steel_on_the_o_family(self):
+        """Table D is why OS/OL/GOL/GO/GDO emit no curb bars even though
+        their sections show an adjacent curb — the plan quantities exclude
+        it. Guards against someone 'fixing' the missing curb later."""
+        from web.caltrans_tables import TABLE_D_CURB
+        for key in ("OS", "OL7", "OL10", "OL14", "OL21", "GOL7", "GOL10",
+                    "GO", "GDO"):
+            assert TABLE_D_CURB[key] is None, key
+        # GT3 and GT4 share a curb type — the basis for GT4's curb treatment
+        assert TABLE_D_CURB["GT3"] == TABLE_D_CURB["GT4"] == "A2-8"
+
+
 class TestPlanIndex:
     """PLAN_INDEX (find-by-Caltrans-sheet search) must track the registry."""
 

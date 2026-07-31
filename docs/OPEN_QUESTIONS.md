@@ -1,11 +1,13 @@
 # Open Questions — Master List
 
-**Compiled 2026-07-24.** This is the single place to see everything CNSTRUCT is
-still unsure about, written in plain language rather than code shorthand. It
-pulls together the questions scattered across the individual review trackers
-(`g_inlet_dane_review.md`, `gt_inlet_dane_review.md`,
-`retaining_wall_dane_review.md`, `l_headwall_dane_review.md`,
-`review_flags_open_items.md`) so nothing gets lost between files.
+**Compiled 2026-07-24, last extended 2026-07-29.** This is the single place to
+see everything CNSTRUCT is still unsure about, written in plain language rather
+than code shorthand. It pulls together the questions scattered across the
+individual review trackers (`g_inlet_dane_review.md`, `gt_inlet_dane_review.md`,
+`go_inlet_dane_review.md`, `os_inlet_dane_review.md`,
+`ol_gol_inlet_dane_review.md`, `retaining_wall_dane_review.md`,
+`l_headwall_dane_review.md`, `review_flags_open_items.md`) so nothing gets lost
+between files.
 
 Most of these are for Dane Rios. A few are internal decisions we can settle
 ourselves. Each entry says what the app does today, why we're unsure, and what
@@ -28,20 +30,32 @@ for the templates we've calibrated to one data point. One extra barlist would
 resolve five or ten of these at once, far more efficiently than answering them
 individually.
 
-If we could only ask for three things:
+If we could only ask for four things:
 
-1. A G1, G3, or G5 inlet barlist at a **different height** (say 4 or 5 feet
+1. **Confirm the 7'-6" box height on the OS.** This one has grown teeth. It is
+   not written on Dane's sheet; we solved for it because it is the single
+   number that makes both his vertical length and his below-top count come
+   out. It now underpins three templates, since OL and GOL inherit it. If the
+   inference is wrong, it is wrong in three places at once. Everything else on
+   this list costs us one template; this one costs three.
+2. A G1, G3, or G5 inlet barlist at a **different height** (say 4 or 5 feet
    instead of the 6'-6" we have). This would confirm or correct nearly every
    scaling rule in the G-inlet family.
-2. One **catch basin** barlist of any size. That entire template is currently a
+3. One **catch basin** barlist of any size. That entire template is currently a
    draft with no verified example behind it at all.
-3. The remaining **retaining wall c-bar dimensions** at 8 and 10 feet, and for
+4. The remaining **retaining wall c-bar dimensions** at 8 and 10 feet, and for
    load cases 2 and 3, which are the last gaps in an otherwise plan-verified
    part of the system.
 
+**One thing that is working:** Table C on D72G turned out to predict Dane's
+hand barlists exactly, three for three (OS, GO, GDO wall steel all match the
+table row for row). That makes it a reliable shortcut for any new unit before
+a barlist arrives, and it is why the OL and GOL wall steel is the part of
+those templates we are least worried about.
+
 ---
 
-## 1. The GT grate-top inlets (GT1, GT2, GT3)
+## 1. The GT grate-top inlets (GT1, GT2, GT3, GT4)
 
 We now have three of Dane's barlists for this family and they reproduce
 exactly. Two loose ends came out of the GT3 list specifically.
@@ -63,9 +77,11 @@ It may be that one vertical is displaced by the taller curb-side bars, or it may
 just be how the bar ran that day. Pinned for now. Low stakes, but worth
 confirming.
 
-**GT4 is still outstanding.** Dane has sent GT1, GT2, and GT3. GT4 was expected
-alongside them and hasn't arrived. After GT4, the queue is GO, GDO, OS, OL, and
-GOL.
+**GT4, and the rest of the queue, moved on 2026-07-29.** A GT4 barlist never
+arrived, so its body is plan-derived, though Dane did give the curb vert
+directly. GO, GDO, OS, OL and GOL have all since been built. See the
+2026-07-29 section near the end of this file for where each one stands and
+what is still open on it.
 
 ---
 
@@ -465,6 +481,222 @@ schedule is Excel-calibrated for 9" walls:
   horizontal count is 2 under its own formula.
 - **The Yara CSV stays unscoreable** until Dane corrects it (its README says
   the same).
+
+---
+
+## 2026-07-29: the drainage-inlet family (GT4, GO, GDO, OS, OL, GOL)
+
+Six templates landed over the last week from Dane's barlists and the D72A /
+D72D / D72E sheets. Four reproduce his numbers exactly; two are plan-derived
+with no barlist behind them at all. The questions below are grouped by how
+much they would hurt if the answer is not what we assumed.
+
+### The one that matters most: the OS box height
+
+Dane flagged it himself: "these are funky because the height doesnt correlate
+on one side. We should have a question for what is the distance from top of
+footing to top of box."
+
+He was right, and the reason is now built into the engine. On his OS sheet the
+stated height is 6'-6", but the verticals are 7'-3" and the below-top
+horizontals number 18, and **neither of those is reachable from 6'-6"**. Both
+come out cleanly if the box measures **7'-6" from top of footing to top of
+box** — the vertical is that minus 3" of clear, and the below-top run is
+measured down from the top of the box. The extra foot is the gutter
+depression the section shows.
+
+So the box height is now a real input, and the height called out on the plan
+drives nothing. A test proves the separation: change the stated height alone
+and not one bar moves.
+
+**What we need confirmed:** the 7'-6" itself. It is not printed anywhere; we
+solved for it. One unknown explaining two independent numbers is decent
+evidence, but it is still inference, and OL and GOL both inherit it. Also
+worth confirming: is 3" the right clear at the top of the vertical, and is the
+below-top run really measured from the top of the box rather than from the
+grate?
+
+### Numbers on his sheets that disagree with his own sheets
+
+These are the cases where following one of Dane's barlists exactly would
+contradict another one. We had to pick, and we flagged what we picked.
+
+- **The GDO below-top count.** His GDO sheet prints **14** for both below-top
+  rows, which is exactly the GO count, while the same row and his email both
+  say the spacing is 6" on center. Over that run, 6" spacing gives **20**, not
+  14, and 9" spacing (the GO value) gives 14. Since GDO otherwise reads as the
+  GO sheet with the lengths edited, the likely story is that the quantity was
+  not updated when the spacing changed. We emit 20 and flag the row. Which is
+  right?
+
+- **The bottom-mat counting basis.** The OS sheet needs one counting rule to
+  reproduce, and the GO and GDO sheets need a different one. Same detailer,
+  same job, same week. Both reproduce their own sheet and neither reproduces
+  the other's. One of them is probably habit rather than intent, and it
+  decides what happens at any size we have not seen. Which is the house rule?
+
+- **Below-top spacing is a different value on every unit** — 9" on the GO, 6"
+  on the GDO, 8" on the OS. Table C backs all three, so this may be entirely
+  by design, but it is worth confirming there is no driver we are missing
+  (box height? width? load?).
+
+### The GT4 curb vert
+
+Dane gave the shape directly: a 1'-1" leg sitting in the curb and a 2'-0" tail
+standing vertically. Waldo then corrected the A dimension: it should be wall
+thickness plus 10" or 11", not a large number. It is built at **T + 11"**.
+
+Two things still open. First, **10" or 11"** — both were offered, we run 11.
+Second, and more puzzling, **Dane's 1'-1" does not equal T + 10 or T + 11 at
+any wall thickness the GT4 runs** (at 8" walls those give 1'-6" and 1'-7").
+His figure and the wall-thickness rule disagree, so either the 1'-1" was
+measured on a different thickness or one of the two supersedes the other.
+
+### The two templates with no barlist at all
+
+**OL and GOL are plan-derived.** Every row is read off the D72A sheet plus
+Table C; nothing is confirmed against a hand barlist. The GT4 precedent is not
+encouraging here — it was built the same way, and the first detail Dane looked
+at was wrong. Every row carries a review flag and a test fails if any row
+loses it.
+
+The weakest part is the **extension**. The plan marks its depth "Var" with a
+2'-0" minimum and a 10% minimum slope, which means the channel is really a
+sloping trough whose bars change length along its run. We did not invent a
+slope model. The depth is an input, held constant. That is almost certainly
+not how it gets detailed, and it is the first thing to fix when a barlist
+arrives.
+
+Also unconfirmed on these two:
+
+- The **GOL box footprint**. We read it as 3'-0" by 2'-11 3/8", the second
+  figure being the Type 24 grate bay the rest of the G family uses. It is
+  consistent with the section dimensions but not stated outright.
+- **Which wall thickness governs.** The sheet annotates it by extension length
+  (6" at 7 feet, 9" above), while Table C sets it by height. Where the two
+  disagree the app warns rather than silently picking.
+- **The extension bar counts and the 15" lap** into the box come straight from
+  the plan's spacings and Note 5, but no barlist confirms the resulting
+  quantities.
+
+**A barlist for either unit, at any length, would settle most of this.**
+
+### Smaller items
+
+- **Neither the GO/GDO nor the OS barlist includes any curb or dike steel**,
+  though every one of those sections shows an adjacent curb or dike. Confirm
+  nothing is expected there.
+- **Above 8 feet.** Dane confirmed the GO and GDO can go taller but specified
+  the schedule only at 8 feet and below. The templates allow it and warn. What
+  changes on a taller inlet?
+- **The vertical extension of 5"** on the GO and GDO comes from a single
+  height, the same way every other extension in this family does.
+
+### Cages, from the same stretch of work
+
+- **The Z-bar rack brace needs a worked example.** It is built as an optional
+  brace shape alongside the gold-verified U-bar, which remains the default.
+  The 45-degree relationship is implemented, but the step is a fraction of a
+  height and neither the fraction (0.25 or 0.33) nor which height it refers to
+  was pinned down. On the rectangular cage the current guess produces a
+  degenerate bar — the diagonal comes out longer than the brace itself — which
+  suggests the brace runs along the cage length rather than across its width,
+  making it a different bar orientation entirely rather than just different
+  numbers. It warns instead of emitting nonsense. One brace with real
+  dimensions would settle it.
+- **The closed tie's leg mapping.** The tie now carries a T1 or T2 bend type,
+  defaulting to T1. What is still open is which chart column each dimension
+  belongs in: the standard puts the four sides in B/C/D/E with G as the inner
+  top and A as the tail, whereas we carry the two leg dimensions in A and B,
+  the slots the gold barlist was verified against. The total length is right
+  either way; only the column placement is in question.
+- **Settled, no longer open:** spiral finishing turns are 1.5 at each end
+  (Waldo, "just do 1.5 to be exact"), the ring types and the plain U-bar brace
+  are correct as built, and the ring inside diameter is the outside diameter
+  less twice the bar diameter, where the bar diameter is the bar number over
+  eight.
+
+---
+
+## 2026-07-29b: what the Caltrans sheets themselves answered
+
+Before asking Dane anything, we checked the open questions against the plan
+book. Sheet **D72G (CIP Drainage Inlet Tables)** and **D78A (Gutter
+Depressions)** between them closed several items and refuted one of our own
+conclusions.
+
+### Closed — no need to ask Dane
+
+- **Curb steel on the O-family.** Table D on D72G lists the curb type included
+  in the tabulated quantities, and OS, OL, GOL, GO and GDO all show a dash.
+  The plan quantities include **no curb steel** for any of them. That settles
+  the recurring worry that Dane's barlists were missing curb bars: they are
+  not, the units genuinely carry none. Now guarded by a test so nobody
+  "fixes" it later.
+- **What changes above 8 feet.** Table C's second band answers it directly:
+  the wall goes to 11" thick and the spacings tighten. Those values were
+  already stored; we just did not realise they were the answer.
+- **Which types cap at 6'-6".** D72G Note 2 plus the "SEE NOTE 2" entries mark
+  G1, G3, G5, G6, GT1 and GT3 as capped, matching what the templates enforce.
+- **The OL and GOL discrete lengths.** Tables A and B list OL7, OL10, OL14,
+  OL21, GOL7 and GOL10 as separate types with their own quantities, which
+  independently confirms the discrete-length design.
+- **GT4's curb type.** Table D gives GT3 and GT4 the same curb (A2-8),
+  supporting GT4 borrowing GT3's curb treatment.
+
+### Refuted — a correction to our own reasoning
+
+**The OS box height is not explained by the gutter depression.** The earlier
+write-up said the extra foot between H and the box height was the variable
+gutter depression. D78A Note 1 puts the depression at 1¼" on shoulder and
+1½" to 3" in city street gutter. Inches, not a foot.
+
+So the 7'-6" default still reproduces Dane's sheet exactly, but it now has
+**no plan justification at all** — it is pure curve-fit, and at least two
+other models fit the same single sheet. This makes confirming it more urgent,
+not less. Details in `os_inlet_dane_review.md`.
+
+### New capability — an independent check on bar counts
+
+**Table B on D72G tabulates total reinforcement weight per structure**, as a
+base pounds at 3'-0" plus an amount per additional foot. That is the first
+check we have ever had on inlet bar counts that does not come from either
+Dane's barlists or our own formulas. It is now stored in
+`web/caltrans_tables.py` with a test that fails if any inlet drifts grossly
+off it.
+
+The sheet calls its own numbers approximate and excludes pipe openings, floor
+alternatives and curb type, so small differences are meaningless. Where we
+land at H=6'-6" (ours ÷ table):
+
+| Type | Ratio | Reading |
+|---|---|---|
+| GO | 1.04 | on the money |
+| OS | 1.09 | fine |
+| GDO | 0.88 | fine |
+| GOL | 0.88 | fine (plan-derived, so reassuring) |
+| G1 | 1.15 | matches the already-known "G1 sits ~16% over Table B" |
+| OL | 1.16 | fine (plan-derived) |
+| **GT1** | **1.25** | **heavy** |
+| **GT3** | **1.21** | **heavy** |
+| **GT2** | **0.79** | **light** |
+| **GT4** | **0.82** | **light** |
+
+The GT family is the only one that misbehaves, and it splits cleanly by wall
+thickness: the 6" units run heavy, the 8" units run light. Two of those
+templates reproduce Dane's barlists exactly, so this is not a transcription
+error — it means either his detailing is heavier than the plan allows for, or
+one of our pinned curb quantities is wrong.
+
+This lines up with an existing suspicion. **GT1's 50 curb verticals** have
+always been unexplainable — no perimeter or spacing formula produces 50, and
+the note in `gt_inlet_dane_review.md` asks whether it double-counts faces.
+GT1 running 25% heavy is exactly what an over-counted curb would look like.
+Conversely GT2's pinned 16 curb bars may be too few.
+
+**Worth asking Dane:** are the GT1 curb verticals really 50, and the GT2 curb
+bars really 16? The plan's own weight table disagrees with both, in opposite
+directions.
 
 ---
 

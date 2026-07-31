@@ -29,8 +29,26 @@ reachable from H:
 | Below-top qty | floor(54/8)+1 = 7 → 14 | floor(66/8)+1 = 9 → **18** | 18 |
 
 Both fall out of a box measured **top of footing to top of box = 7'-6"**,
-a foot taller than H. That extra foot is the variable gutter depression
-(Section A-A shows 7" Max Var over 6" Max).
+a foot taller than H.
+
+> **Correction 2026-07-29.** That extra foot was originally attributed to the
+> variable gutter depression. **That explanation is wrong.** Standard Plan
+> D78A (Gutter Depressions) Note 1 puts the depression at **1¼" on shoulder
+> and 1½" to 3" in city street gutter** — inches, not a foot. So the 7'-6"
+> reproduces Dane's numbers but currently has **no plan justification behind
+> it at all**. It is pure curve-fit. Treat it as weaker evidence than the
+> original write-up implied.
+>
+> Other fits exist. A box height of 7'-4" (H plus the 10" minimum floor slab,
+> i.e. measuring from the underside of the slab) also yields 18 below-top
+> bars, and would give the 7'-3" vertical if the top clear were 1" rather
+> than 3". That form at least has a physical story. Alternatively the
+> verticals may simply be H + 9" with the below-top count following a
+> different rule entirely — `floor(H / spacing)` with no fencepost also gives
+> 9 courses, though it disagrees with the GO/GDO counting basis.
+>
+> Three different models reproduce the one sheet we have. Only Dane, or a
+> second OS at another height, can separate them.
 
 So `box_height_ft` is a **real input**, defaulting to 7'-6". H stays a
 separate input because it is what the plan calls out, but no bar depends on
