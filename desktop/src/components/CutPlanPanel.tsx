@@ -25,7 +25,7 @@ export default function CutPlanPanel({
           <p className="cutplan-sub">
             {plan.total_bars} stock bar{plan.total_bars === 1 ? '' : 's'} @ {plan.stock_len}
             {' · '}{plan.total_loads} shear load{plan.total_loads === 1 ? '' : 's'}
-            {' · '}{plan.scrap_weight_lb.toLocaleString()} lb drop
+            {' · '}{plan.scrap_weight_lb.toLocaleString()} lb waste
             {plan.kerf_in > 0 && ` · ${plan.kerf_in}" kerf`}
           </p>
         </div>
@@ -46,7 +46,7 @@ export default function CutPlanPanel({
             </span>
             <span className="cutplan-size-stat">{s.pieces} pieces</span>
             {/* Percentage lives on each load's drop, not up here. */}
-            <span className="cutplan-size-stat">{s.drop} drop</span>
+            <span className="cutplan-size-stat">{s.drop} waste</span>
             <span className="cutplan-size-stat cutplan-cap">
               {s.bundle_capacity} per bundle
               {!s.known_capacity && ' (unknown size)'}
@@ -56,14 +56,14 @@ export default function CutPlanPanel({
                 it on every size is noise. `is_minimal` still drives that note. */}
           </div>
 
+          <div className="cutplan-table-wrap">
           <table className="cutplan-table">
             <thead>
               <tr>
                 <th>Load</th>
                 <th>Stacked bars</th>
                 <th>Cut sequence</th>
-                <th className="num">Pieces</th>
-                <th className="num">Drop each</th>
+                <th className="num">Waste each</th>
               </tr>
             </thead>
             <tbody>
@@ -91,7 +91,6 @@ export default function CutPlanPanel({
                       ))}
                     </ol>
                   </td>
-                  <td className="num">{l.pieces}</td>
                   <td className="num">
                     {l.drop} <span className="cutplan-pct">({l.drop_pct}%)</span>
                   </td>
@@ -99,6 +98,7 @@ export default function CutPlanPanel({
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       ))}
 

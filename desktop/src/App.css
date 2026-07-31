@@ -2319,7 +2319,7 @@ table.cutplan-table tbody tr:last-child td { border-bottom: none; }
 @media (max-width: 860px) {
   .cutplan { padding: 12px 12px; }
   .cutplan-head { flex-direction: column; }
-  .cutplan-table-wrap { overflow-x: auto; }
+  
   table.cutplan-table { font-size: 0.76rem; }
 }
 
@@ -2377,7 +2377,12 @@ table.cuts-table td {
 }
 table.cuts-table tbody tr:last-child td { border-bottom: none; }
 .cuts-mark { width: 22%; }
+.cuts-size-col { width: 5.5rem; }
 .cuts-qty { width: 90px; }
+/* Fixed layout so the columns keep the widths above instead of the longest
+   placeholder winning and squeezing the size dropdown to an empty stepper. */
+table.cuts-table { table-layout: fixed; }
+.cuts-size { min-width: 0; }
 
 .cuts-in {
   width: 100%;
@@ -2463,9 +2468,30 @@ table.cuts-table tbody tr:last-child td { border-bottom: none; }
 @media (max-width: 860px) {
   .cuts-view { padding: 16px 14px; }
   .cuts-grid { grid-template-columns: minmax(0, 1fr); }
-  .cuts-col-opts { order: -1; }
   table.cuts-table { font-size: 0.8rem; }
-  .cuts-mark { width: auto; }
+}
+
+@media (max-width: 640px) {
+  /* Tag/mark is optional, so it yields width first; size and qty need only
+     enough to show "#10" and a 3-digit count. */
+  .cuts-mark { width: 24%; }
+  .cuts-size-col { width: 4.4rem; }
+  .cuts-qty { width: 3.8rem; }
+  table.cuts-table th,
+  table.cuts-table td { padding: 6px 4px; }
+  table.cuts-table th { font-size: 0.62rem; letter-spacing: 0.3px; }
+  .cuts-in { padding: 7px 6px; }
+  .cuts-x { width: 22px; }
+
+  .cutplan { padding: 12px 10px; }
+  table.cutplan-table th,
+  table.cutplan-table td { padding: 7px 6px; }
+  table.cutplan-table th { font-size: 0.62rem; letter-spacing: 0.3px; }
+  .cutplan-cuts { min-width: 0; }
+  .cuts-size-col { width: 4.8rem; }
+  .cuts-size { padding-left: 6px; padding-right: 2px; }
+  .cutplan-steps { padding-left: 1.2em; font-size: 0.76rem; }
+  .cutplan-size-head { gap: 6px; font-size: 0.9em; }
 }
 
 /* Advanced setup: 60' stock on a shear is always right for this shop, so the
@@ -2508,3 +2534,11 @@ table.cuts-table tbody tr:last-child td { border-bottom: none; }
 .cuts-reset:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
 /* Drop percentage rides with the drop it describes, quieter than the figure. */
 .cutplan-pct { color: var(--muted); font-weight: 400; }
+
+/* The cut plan is wider than a phone. It scrolls inside its own box so the
+   page body never scrolls sideways and drags the header off screen. */
+.cutplan-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.cuts-view { overflow-x: hidden; }

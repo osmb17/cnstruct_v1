@@ -133,7 +133,7 @@ export default function CutPlanner() {
             <thead>
               <tr>
                 <th className="cuts-mark">Tag / Mark</th>
-                <th>Size</th>
+                <th className="cuts-size-col">Size</th>
                 <th>Cut length</th>
                 <th className="cuts-qty">Qty</th>
                 <th aria-label="Remove" />

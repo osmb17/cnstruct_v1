@@ -221,7 +221,7 @@ class BundleLoad:
         return (
             f"Stack {self.bars} x {self.size} @ "
             f"{fmt_inches(self.pattern.stock_len_in)}; cut {seq}; "
-            f"drop {fmt_inches(self.pattern.drop_in)} each"
+            f"waste {fmt_inches(self.pattern.drop_in)} each"
         )
 
 
@@ -348,7 +348,7 @@ class CutPlan:
                     "  (provably minimal)" if len(bars) <= lb
                     else f"  (theoretical floor {lb})"
                 )
-            print(f"    Drop: {fmt_inches(sum(b.waste_in for b in bars))} total, {wp:.1f}%{tail}")
+            print(f"    Waste: {fmt_inches(sum(b.waste_in for b in bars))} total, {wp:.1f}%{tail}")
         print("\n" + "=" * 72)
         print(f"  Total stock weight: {self.total_weight_lb():.0f} lb")
         print(f"  Scrap weight:       {self.scrap_weight_lb():.0f} lb")
@@ -385,7 +385,7 @@ class CutPlan:
 
             if lb is not None and used <= lb:
                 notes.append(
-                    f"• {size}: {used} bar{'s' if used != 1 else ''} at {wp:.1f}% drop —"
+                    f"• {size}: {used} bar{'s' if used != 1 else ''} at {wp:.1f}% waste —"
                     f" no arrangement of these lengths uses fewer 60' bars."
                 )
                 continue
@@ -434,7 +434,7 @@ class CutPlan:
         is truncated no matter how many cuts a pattern holds.
         """
         header = ["Size", "Load", "Bars", "Stock Length", "Cut sequence",
-                  "Pieces", "Drop (each)", "Drop (load)", "Drop %"]
+                  "Pieces", "Waste (each)", "Waste (load)", "Waste %"]
         rows: list[list] = [header]
         for size in sorted(self.by_size):
             for load in self.bundle_loads(size):
