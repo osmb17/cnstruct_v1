@@ -4861,46 +4861,64 @@ def _sect_g2_expanded() -> bytes | None:
                 "hoop type B + upper/lower \"A\" bars (Table 2)"])
 
 
-_SECTION_VIEW_FN: dict[str, callable] = {
-    "G1 Inlet": _sect_g1,
-    "G3 Inlet": _sect_g3,
-    "G2 Inlet": _sect_g2,
-    "G4 Inlet": _sect_g2,
-    "G5 Inlet": _sect_g5,
-    "G6 Inlet": _sect_g6,
-    "G2 Expanded Inlet": _sect_g2_expanded,
+def _sect_hh() -> bytes | None:
+    """Section H-H: the STANDARD G2/G4 corner (the expanded one is F-F). T is
+    live on the bottom row; L1 stays a letter, as it does on the plan, because
+    the engine has no L1 for the standard inlet. Everything else on this base
+    (10", 12", 2") is a plan constant."""
+    t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9))
+    T = _in8(t_in)
+    labels = [
+        (0.294, 0.947, "10\"", _FS_T, 0),                        # A-bar offset
+        (0.030, 0.856, "2\"", _FS_T, 0),                         # top cover
+        (1.0 + _PLAN_PADR * 0.42, 0.754, "12\"", _FS_DIM, 0),    # slab depth
+        (0.030, 0.634, "2\"", _FS_T, 0),                         # cover at wall
+        (0.164, 0.010, f"T = {T}", _FS_T, 0),
+        (0.420, 0.010, "L1", _FS_DIM, 0),
+    ]
+    return _plan_overlay_png(
+        "sectionh-h.png", "SECTION H-H — TYPE G2 OR G4 (D72B)", labels,
+        padl=0.10, padr=_PLAN_PADR,
+        legend=["hoop type A + lower \"A\" bars (Table 2)",
+                "3\" fillet, 1\" chamfer"])
+
+
+# One or more standard-plan SECTION pages per template, in gallery order.
+_SECTION_VIEW_FN: dict[str, list] = {
+    "G1 Inlet":          [("Section A-A (D72B)", _sect_g1)],
+    "G3 Inlet":          [("Section B-B (D72B)", _sect_g3)],
+    "G2 Inlet":          [("Section C-C (D72B)", _sect_g2),
+                          ("Section H-H (D72B)", _sect_hh)],
+    "G4 Inlet":          [("Section C-C (D72B)", _sect_g2),
+                          ("Section H-H (D72B)", _sect_hh)],
+    "G5 Inlet":          [("Section D-D (D72B)", _sect_g5)],
+    "G6 Inlet":          [("Section E-E (D72B)", _sect_g6)],
+    "G2 Expanded Inlet": [("Section F-F (D72B)", _sect_g2_expanded)],
 }
 
-_SECTION_VIEW_LABEL: dict[str, str] = {
-    "G1 Inlet": "Section A-A (D72B)",
-    "G3 Inlet": "Section B-B (D72B)",
-    "G2 Inlet": "Section C-C (D72B)",
-    "G4 Inlet": "Section C-C (D72B)",
-    "G5 Inlet": "Section D-D (D72B)",
-    "G6 Inlet": "Section E-E (D72B)",
-    "G2 Expanded Inlet": "Section F-F (D72B)",
-}
 
-
-def get_section_view_label(template_name: str) -> str:
-    return _SECTION_VIEW_LABEL.get(template_name, "Standard Section")
-
-
-def get_section_view_live(template_name: str, params_dict: dict | None) -> bytes | None:
-    """Extra standard-plan SECTION gallery page (H lives here, not on the plan).
-    None for templates with no section base. Callers hold _DIAGRAM_LOCK."""
+def get_section_views_live(template_name: str,
+                           params_dict: dict | None) -> list[tuple[str, bytes]]:
+    """Standard-plan SECTION gallery pages (H lives here, not on the plan).
+    Empty list for templates with no section base. Callers hold _DIAGRAM_LOCK."""
     global _LIVE_PARAMS
-    fn = _SECTION_VIEW_FN.get(template_name)
-    if not fn:
-        return None
+    entries = _SECTION_VIEW_FN.get(template_name) or []
+    if not entries:
+        return []
     saved = dict(_LIVE_PARAMS)
     _LIVE_PARAMS = dict(params_dict or {})
+    out: list[tuple[str, bytes]] = []
     try:
-        return fn()
-    except Exception:
-        return None
+        for label, fn in entries:
+            try:
+                png = fn()
+            except Exception:
+                png = None          # one bad section never drops the others
+            if png:
+                out.append((label, png))
     finally:
         _LIVE_PARAMS = saved
+    return out
 
 
 _PLAN_VIEW_FN: dict[str, callable] = {
