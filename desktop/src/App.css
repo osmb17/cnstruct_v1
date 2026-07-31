@@ -2290,15 +2290,20 @@ table.cutplan-table tbody tr:last-child td { border-bottom: none; }
   font-size: 0.8rem;
   color: var(--muted);
 }
-.cutplan-steps li { margin-bottom: 2px; }
+.cutplan-steps li { margin-bottom: 3px; line-height: 1.45; }
 .cutplan-steps li::marker { color: var(--muted); font-size: 0.8em; }
 .cutplan-steps b {
   font-family: var(--mono);
   font-weight: 700;
   color: var(--ink);
 }
-.cutplan-times { color: var(--ink); font-weight: 600; }
-.cutplan-yield { color: var(--ink); font-weight: 600; white-space: nowrap; }
+/* Each half stays whole; the line breaks between them or not at all. */
+.cutplan-what,
+.cutplan-yield {
+  display: inline-block;
+  white-space: nowrap;
+}
+.cutplan-yield { color: var(--ink); font-weight: 600; }
 
 .cutplan-warn {
   margin: 10px 0 0;

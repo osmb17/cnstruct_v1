@@ -82,10 +82,13 @@ export default function CutPlanPanel({
                     <ol className="cutplan-steps">
                       {l.cut_items.map((c, i) => (
                         <li key={i}>
-                          cut at <b>{c.length}</b>
-                          {c.cuts > 1 && <span className="cutplan-times">, {c.cuts} times</span>}
+                          {/* Two unbreakable halves, so a narrow column can only
+                              wrap BETWEEN them — never mid-phrase as "13 /
+                              times". */}
+                          <span className="cutplan-what">cut <b>{c.length}</b></span>{' '}
                           <span className="cutplan-yield">
-                            {' '}→ {c.pieces} {c.pieces === 1 ? 'piece' : 'pieces'}
+                            {c.cuts > 1 && <>{c.cuts} times </>}
+                            → {c.pieces} {c.pieces === 1 ? 'piece' : 'pieces'}
                           </span>
                         </li>
                       ))}
