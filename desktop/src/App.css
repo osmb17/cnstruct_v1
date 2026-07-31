@@ -1147,7 +1147,12 @@ table.barlist .shape-img {
 .ref-slice .sel { background: #fde68a; }
 .diagram-img {
   max-width: 100%;
-  max-height: 460px;
+  /* Scale with the viewport instead of a fixed cap: a flat 460px left the
+     drawing marooned in the middle of a big monitor. The 940px ceiling keeps
+     it under the PNG's own resolution (the overlays render ~1600-2200px wide,
+     so 940 CSS px is still native on a 2x display) and the 340px floor keeps
+     it readable on a short laptop screen. */
+  max-height: clamp(340px, 66vh, 940px);
   height: auto;
   display: inline-block;
 }
