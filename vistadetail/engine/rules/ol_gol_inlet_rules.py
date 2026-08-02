@@ -90,8 +90,8 @@ _CFG: dict[str, dict] = {
 }
 
 _PLAN_DERIVED = (
-    "PLAN-DERIVED from D72A + Table C (D72G) — no Dane barlist for OL/GOL "
-    "yet; counts are best-effort. See docs/ol_gol_inlet_dane_review.md"
+    "PLAN-DERIVED from D72A + Table C (D72G) — no verified barlist for "
+    "OL/GOL yet; counts are best-effort, pending review"
 )
 
 

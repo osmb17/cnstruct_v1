@@ -1173,7 +1173,7 @@ def rule_g2exp_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         log.step(f"A bars: CEIL({fmt_inches(p.gut_dim)}/5)+CEIL({fmt_inches(max(p.notch_dim,0))}/5) "
                  f"= {qty_a}, span X_ext−4.5\"={fmt_inches(span)} + 8\" tails")
         log.step(f"B bars: qty pairs A = {qty_b} @6oc")
-        flag = "A/B single-row model + B-pairs-A qty per Dane 7-9-26 redraft — verify next size"
+        flag = "A/B single-row model + B-pairs-A qty per the 7-9-26 redraft — verify next size"
         return [
             BarRow(mark="A1", size="#5", qty=qty_a, length_in=total,
                    shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span, leg_c_in=_AB_TAIL_IN,
@@ -1573,7 +1573,7 @@ def rule_g2exptop_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
         log.step("Right angle bars: skipped (gut_dim <= 0)")
         return []
     n = p.n_struct
-    flag = "RA fenceposts (+2) calibrated to Dane 7-9-26 redraft — verify next size"
+    flag = "RA fenceposts (+2) calibrated to the 7-9-26 redraft — verify next size"
 
     ra1_deck = p.gut_dim
     ra1_vert = float(math.ceil(p.gut_dim * 1.5))
@@ -1630,7 +1630,7 @@ def rule_g2exptop_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     log.step(f"V2 grate: (CEIL({fmt_inches(p.y_ext_in)}/5)+1)×{n} = {qty_v2}, "
              f"straight H+6\"={fmt_inches(v_len)}")
 
-    flag = "vert qty fenceposts calibrated to Dane 7-9-26 redraft — verify next size"
+    flag = "vert qty fenceposts calibrated to the 7-9-26 redraft — verify next size"
     return [
         BarRow(mark="V1", size="#5", qty=qty_v1, length_in=v1_len,
                shape="L", leg_a_in=foot, leg_b_in=v_len,

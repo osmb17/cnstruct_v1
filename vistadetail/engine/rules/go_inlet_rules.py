@@ -50,9 +50,9 @@ _TOP_ZONE_IN: float = 24.0   # "TOP 2'-0" Min" band carrying the heavier #5s
 _H_CONFIRMED_FT: float = 8.0  # Dane confirmed the schedule at/below 8'-0"
 
 _GDO_BELOW_TOP_NOTE = (
-    "GDO below-top horiz qty follows @6oc (Dane's stated spacing); his sheet "
+    "GDO below-top horiz qty follows the stated @6oc; the reference sheet "
     "prints 14, the same as GO's @9oc count -- likely not updated when the "
-    "spacing changed. See docs/go_inlet_dane_review.md"
+    "spacing changed. Pending confirmation"
 )
 
 #   w_int      -- fixed interior width
@@ -166,7 +166,7 @@ def _go_verticals(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     return [BarRow(
         mark="VB", size=_VERT_SIZE, qty=qty, length_in=stock, shape="L",
         bend_type="1", leg_a_in=leg, leg_b_in=_VERT_FOOT,
-        notes=f"Verticals all around @{_VERT_SP:.0f}oc, 1ft foot (Dane mk 400)",
+        notes=f"Verticals all around @{_VERT_SP:.0f}oc, 1ft foot (mk 400)",
         source_rule=rule)]
 
 
@@ -206,14 +206,14 @@ def _go_horizontals(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]
             shape="U", bend_type="2", leg_a_in=_CORNER_LEG, leg_b_in=mid,
             leg_g_in=_CORNER_LEG,
             notes=f"Horizontal top 2ft @{_TOP_SP:.0f}oc, {wall} walls, "
-                  f"1ft corner legs (Dane mk {mk_top})",
+                  f"1ft corner legs (mk {mk_top})",
             source_rule=rule))
         rows.append(BarRow(
             mark=f"{mark}B", size=_BELOW_SIZE, qty=qty_below,
             length_in=bel_stock, shape="U", bend_type="2",
             leg_a_in=_CORNER_LEG, leg_b_in=mid, leg_g_in=_CORNER_LEG,
             notes=f"Horizontal below top 2ft @{below_sp:.0f}oc, {wall} walls, "
-                  f"1ft corner legs (Dane mk {mk_bel})",
+                  f"1ft corner legs (mk {mk_bel})",
             source_rule=rule, review_flag=flag))
         log.result(f"{mark}T", f"{_TOP_SIZE} x {qty_top} @ {fmt_inches(top_stock)}",
                    f"Top 2ft horiz, {wall} walls", source=f"{label}Horizontals")

@@ -11,6 +11,14 @@ question**. Standard-plan references are in parentheses.
 Last compiled: 2026-07-18. Source of truth is the `review_flag=` text in the rule
 files under `vistadetail/engine/rules/`; update both together.
 
+> **Naming convention (Waldo, 2026-07-31):** customer-facing output — the
+> Notes and Review columns on the barlist — must NOT carry Dane's name. Flag
+> and note text in the rules says "pending review" / "pending confirmation" /
+> "the reference sheet" instead. His name stays in these docs, the code
+> comments, and the reasoning-log details, which is where the provenance
+> belongs. A generation-time sweep in the session of 2026-07-31 verified all
+> 32 templates emit no "Dane" in notes, review_flag, or ref fields.
+
 ---
 
 ## How to read this
@@ -133,11 +141,13 @@ single data point.
   scan legibly).
 - Question: What is the Caltrans bend-type number for that curb splice dowel?
 
-**#4 top/bottom upgrade (G1 ~16% over Table B)**
-- Today: top 2 ft horizontal is #4@6 and the bottom mat #4@9 — heavier than the
-  plan's #3@6 walls — so G1 lands ~16% over the Table B minimum.
-- Question: Confirm the heavier top/bottom detailing is intended (it matches
-  your sheet; we just want to rule out a transcription slip).
+**#4 top/bottom upgrade — RESOLVED 2026-07-31 by the D72B sections.**
+- Sections A-A, D-D and E-E on D72B print "#4 @ 6 ALL AROUND TOP 2'-0" Min"
+  and "#4 @ 9" for the bottom mat directly on the drawing. The heavier
+  top-2ft and bottom-mat steel is the PLAN'S detailing, not a Dane upgrade —
+  Table C's #3@6 covers only the wall band between them. No question left;
+  the ~16% over Table B is by design (Table B's own Note 3 calls its numbers
+  approximate). Dropped from the ask-Dane list.
 
 **G2 / G4 / G6 barlists**
 - Today: G2/G4 stay on the legacy variable-length model; G6 is *not* folded into

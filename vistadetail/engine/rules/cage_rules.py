@@ -50,9 +50,9 @@ _BRACE_LEG_IN = 12.0    # default only — brace_leg_in input; Dane's cages use 
 _BRACE_BAR    = "#4"    # GOLD — braces are #4 on every example
 _SPIRAL_END_TURNS = 1.5  # finishing turns each end (ACI 318-19 §25.7.3.4)
 
-_BRACE_REVIEW  = "rack brace top=OD-1\"/legs=12\" generalized from 3ft-hole golds — pending Dane"
-_T13_REVIEW    = "T13 hook dims (6db seismic hook) pending Dane's drawn chart"
-_SPIRAL_REVIEW = "spiral turns/length (1.5 finishing turns each end) pending Dane's drawn chart"
+_BRACE_REVIEW  = "rack brace top=OD-1\"/legs=12\" generalized from 3ft-hole golds — pending review"
+_T13_REVIEW    = "T13 hook dims (6db seismic hook) pending the drawn bend chart"
+_SPIRAL_REVIEW = "spiral turns/length (1.5 finishing turns each end) pending the drawn chart"
 
 
 def _vert_len_in(p: Params) -> float:
@@ -259,8 +259,8 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
 _SQRT2 = math.sqrt(2.0)
 
 _Z_BRACE_REVIEW = ("Z-bar brace: step = factor x cage height and the 45deg "
-                   "C = step x sqrt(2) are Waldo's rule of thumb (.25 or .33) "
-                   "— B/D split and K tail pending Dane's worked example")
+                   "C = step x sqrt(2) are a rule of thumb (.25 or .33) "
+                   "— B/D split and K tail pending a worked example")
 
 
 def z_brace_dims(span: float, tail: float, height: float,

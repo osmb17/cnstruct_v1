@@ -265,7 +265,7 @@ def rule_ct_rw_toe_heel(p: Params, log: ReasoningLogger) -> list[BarRow]:
     long_len = wall_len - 2 * _FTG_COVER
     longl_size = _ftg_longl_size(case, h)
     longl_qty = 2 * (math.floor((W - 2 * _FTG_COVER) / S) + 1)   # both mats
-    band_flag = "footing mat model per 2025 section callouts — Dane to verify"
+    band_flag = "footing mat model per 2025 section callouts — to be verified"
     # Note 4 bundles the d bars on the tallest walls (note only; qty NOT doubled).
     bundle = ("  (2) bundle d bars per Note 4 — verify"
               if _bundle_d(case, h) else "")
@@ -298,7 +298,7 @@ def rule_ct_rw_toe_heel(p: Params, log: ReasoningLogger) -> list[BarRow]:
                notes=f"footing longitudinal @{S}\" oc across both mats "
                      f"({longl_size} per 2025 callout, B3-1{'ABC'[case-1]})",
                source_rule="rule_ct_rw_toe_heel",
-               review_flag="footing longitudinal @S count basis — Dane to verify"),
+               review_flag="footing longitudinal @S count basis — to be verified"),
     ]
 
     toe = row.get("toe_stirrups", 0) or 0

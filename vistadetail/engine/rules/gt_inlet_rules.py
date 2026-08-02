@@ -178,7 +178,7 @@ def _gt_wall_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     qty_v  = int(round(perim / 6.0)) + cfg.get("vert_qty_add", 2)
     leg_v  = p.h_in + cfg["vert_ext"]
     stock_v = leg_v + _VERT_FOOT - bend_reduce("shape_1", "#5")
-    mk_note = f" (Dane mk {cfg['vert_mk']})" if "vert_mk" in cfg else ""
+    mk_note = f" (mk {cfg['vert_mk']})" if "vert_mk" in cfg else ""
     vb = BarRow(mark="VB", size="#5", qty=qty_v, length_in=stock_v, shape="L",
                 bend_type="1", leg_a_in=leg_v, leg_b_in=_VERT_FOOT,
                 notes=f"Verticals all around @6oc, 1ft foot{mk_note}",
@@ -201,7 +201,7 @@ def _gt_wall_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
             bend_type="2", leg_a_in=_CORNER_LEG, leg_b_in=mid,
             leg_g_in=_CORNER_LEG,
             notes=f"Horizontal @6oc, {wall} walls, 1ft corner legs "
-                  f"(Dane mk {'501' if mark == 'HW' else '502'})",
+                  f"(mk {'501' if mark == 'HW' else '502'})",
             source_rule=rule))
         log.result(mark, f"#5 x {qty_h} @ {fmt_inches(stock)}",
                    f"Horizontal {wall} walls @6oc", source=f"{label}WallBars")
@@ -224,7 +224,7 @@ def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         leg = p.h_in + cfg["curb_ext"]
         qty = math.floor(p.l_len / 6.0) + 1
         stock = leg + _VERT_FOOT - bend_reduce("shape_1", cfg["curb_size"])
-        mk_note = f" (Dane mk {cfg['curb_mk']})" if "curb_mk" in cfg else ""
+        mk_note = f" (mk {cfg['curb_mk']})" if "curb_mk" in cfg else ""
         cv = BarRow(mark="CV", size=cfg["curb_size"], qty=qty,
                     length_in=stock, shape="L", bend_type="1",
                     leg_a_in=leg, leg_b_in=_VERT_FOOT,
@@ -253,7 +253,7 @@ def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
                     length_in=stock, shape="L", bend_type="1",
                     leg_a_in=a, leg_b_in=b,
                     notes=f"Curb vert @6oc, A(=T+{cfg['curb_leg_a_add']:.0f}\")"
-                          f" in curb + {fmt_inches(b)} vert tail (Dane 7-26)",
+                          f" in curb + {fmt_inches(b)} vert tail",
                     source_rule=rule)
         cl = BarRow(mark="CL", size=cfg.get("curb_long_size", "#4"),
                     qty=cfg["curb_long_qty"], length_in=p.l_len, shape="Str",
@@ -276,7 +276,7 @@ def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         cv = BarRow(mark="CV", size=cfg["curb_size"], qty=cfg["curb_qty"],
                     length_in=stock, shape="U", bend_type="2",
                     leg_a_in=a, leg_b_in=b, leg_g_in=g,
-                    notes=f"Curb vert @6oc, splice to vertical (Dane mk {cfg['curb_mk']})",
+                    notes=f"Curb vert @6oc, splice to vertical (mk {cfg['curb_mk']})",
                     source_rule=rule)
     else:                   # GT2: L-shape 3'-0" | 1'-7" (Type E curb face)
         a, b = legs
@@ -284,7 +284,7 @@ def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         cv = BarRow(mark="CV", size=cfg["curb_size"], qty=cfg["curb_qty"],
                     length_in=stock, shape="L", bend_type="1",
                     leg_a_in=a, leg_b_in=b,
-                    notes=f"Curb vert @6oc, splice to vertical (Dane mk {cfg['curb_mk']})",
+                    notes=f"Curb vert @6oc, splice to vertical (mk {cfg['curb_mk']})",
                     source_rule=rule)
 
     cl = BarRow(mark="CL", size=cfg.get("curb_long_size", "#4"),

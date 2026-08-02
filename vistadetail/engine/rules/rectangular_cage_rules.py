@@ -38,9 +38,9 @@ from vistadetail.engine.schema import BarRow, Params, fmt_inches
 _END_CLEAR_IN = 6.0    # GOLD — longs stop 6" short of the cage length
 _BRACE_BAR    = "#4"   # GOLD — braces are #4 on every example
 
-_BRACE_REVIEW = "rack brace top=W+3\"/legs=tie-leg generalized from one gold — pending Dane"
+_BRACE_REVIEW = "rack brace top=W+3\"/legs=tie-leg generalized from one gold — pending review"
 _TIE_TYPE_REVIEW = ("closed tie emitted as T1/T2; per-leg chart mapping "
-                    "(B/C/D/E sides, G inner, A tail) pending Dane's bend chart")
+                    "(B/C/D/E sides, G inner, A tail) pending the bend chart")
 
 
 def _long_len_in(p: Params) -> float:

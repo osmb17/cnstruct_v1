@@ -68,12 +68,12 @@ _BELOW_SIZE, _BELOW_SP = "#4", 8.0
 
 _BOX_H_REVIEW = (
     "box height (top of footing to top of box) drives the verticals and the "
-    "below-top count; 7'-6\" default is inferred from Dane's sheet, not stated "
-    "-- see docs/os_inlet_dane_review.md"
+    "below-top count; the 7'-6\" default is inferred from the reference "
+    "barlist, not stated -- pending confirmation"
 )
 _MAT_REVIEW = (
     "OS bottom-mat count = floor(interior/spacing)+1, a different basis from "
-    "the GO/GDO sheets (ceil+2) on the same job -- pending Dane"
+    "the GO/GDO sheets (ceil+2) on the same job -- pending confirmation"
 )
 
 
@@ -194,7 +194,7 @@ def rule_os_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
         mark="VB", size=_VERT_SIZE, qty=qty, length_in=stock, shape="L",
         bend_type="1", leg_a_in=leg, leg_b_in=_VERT_FOOT,
         notes=f"Verticals all around @{_VERT_SP:.0f}oc, 1ft foot, "
-              f"leg = box({fmt_inches(p.box_h)}) - 3\"(clr) (Dane mk 400)",
+              f"leg = box({fmt_inches(p.box_h)}) - 3\"(clr) (mk 400)",
         source_rule=rule, review_flag=_BOX_H_REVIEW)]
 
 
@@ -234,14 +234,14 @@ def rule_os_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
             shape="U", bend_type="2", leg_a_in=_CORNER_LEG, leg_b_in=mid,
             leg_g_in=_CORNER_LEG,
             notes=f"Horizontal top 2ft @{_TOP_SP:.0f}oc, {wall} walls, "
-                  f"1ft corner legs (Dane mk {mk_top})",
+                  f"1ft corner legs (mk {mk_top})",
             source_rule=rule))
         rows.append(BarRow(
             mark=f"{mark}B", size=_BELOW_SIZE, qty=qty_below,
             length_in=bel_stock, shape="U", bend_type="2",
             leg_a_in=_CORNER_LEG, leg_b_in=mid, leg_g_in=_CORNER_LEG,
             notes=f"Horizontal below top 2ft @{_BELOW_SP:.0f}oc, {wall} walls, "
-                  f"1ft corner legs (Dane mk {mk_bel})",
+                  f"1ft corner legs (mk {mk_bel})",
             source_rule=rule, review_flag=_BOX_H_REVIEW))
         log.result(f"{mark}T", f"{_TOP_SIZE} x {qty_top} @ {fmt_inches(top_stock)}",
                    f"Top 2ft horiz, {wall} walls", source="OSHorizontals")
