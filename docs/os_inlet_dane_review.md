@@ -50,6 +50,21 @@ a foot taller than H.
 > Three different models reproduce the one sheet we have. Only Dane, or a
 > second OS at another height, can separate them.
 
+> **Candidate explanation 2026-07-31, from D72F General Note 1.** The notes
+> sheet defines H for the whole CIP inlet family: *"H is measured from top of
+> bottom slab to the normal gutter grade line **undepressed at the curb
+> face**."* So H stops at street grade by definition — but the OS box keeps
+> going, up through the adjacent curb to the cover. The section's top region
+> carries a 4" dimension, and the adjacent curb is Type A or B (8" face on an
+> A2-8, the same curb Table D assigns the GT3/GT4). An 8" curb plus the 4"
+> rim puts the top of box exactly 12" above H: 6'-6" + 8" + 4" = **7'-6"**.
+>
+> This is the first fit with a plan story behind it, and it predicts
+> something testable: the box-height delta should TRACK THE ADJACENT CURB
+> (a 6" curb would give 7'-4"), which is also exactly the shape of Dane's
+> own question. Still unconfirmed — but when asking him, phrase it as "is
+> the top of box at top of curb + rim?" rather than "is 7'-6" right?"
+
 So `box_height_ft` is a **real input**, defaulting to 7'-6". H stays a
 separate input because it is what the plan calls out, but no bar depends on
 it. `test_box_height_drives_cage_not_h` proves it: varying H alone changes

@@ -74,15 +74,44 @@ nominal; scaling to other H / T is assumed, not confirmed:
 4. **G3 non-curb vertical count** = all-around − 4 (→ 22). Confirm the −4.
 5. **Curb-side vertical length** = H + 15" (curb adds ~1'-0"). Confirm the
    added height and the bevel/cut allowance.
+   *Sheet check 2026-07-31:* the plans say the added height is NOT a
+   constant — D72B's G3 section reads "MATCH ADJACENT CURB TYPE, TYPE A
+   SHOWN" and D72A Note 6 says curb-opening height "will vary with the type
+   of curb and the depth of the local depression". So H + 15" is a
+   Type-A-at-nominal fit; a different adjacent curb changes it. The eventual
+   fix is a curb-type input, not a better constant.
 6. **G5 splice-dowel bend type**: Dane's sketch shows a circled bend-type
    symbol that did not scan legibly; modeled as a 4-leg offset (shape "S",
    A2'-6 B0'-6 C0'-1½ D0'-6) with the bend-type number left blank. Confirm
-   the Caltrans bend-type number.
+   the Caltrans bend-type number. (Not on the D-sheets — bend-type numbers
+   are chart conventions, so this stays a Dane question.)
+
+## Resolved from the sheets (2026-07-31, D72B/D72C/D72F pass)
+
+- **Heavier top/bottom steel is the plan's own detailing.** D72B Sections
+  A-A / D-D / E-E print "#4 @ 6 ALL AROUND TOP 2'-0" Min" and "#4 @ 9"
+  bottom mat right on the sections. Table C's #3@6 is only the wall band
+  between. The old "G1 ~16% over Table B" worry is closed — Table B's Note 3
+  calls its quantities approximate and design-only.
+- **Cover values confirmed** (D72F Note 3): bars centered in the wall,
+  horizontal bars on the exterior face, bottom slab 3" clear interior face,
+  top slab 2" clear exterior face. Matches the 3"-clear bar-length model.
+- **Pipe-opening convention corroborated** (D72F Note 5): additional
+  reinforcement each side = half the interrupted mains, plus 4 diagonal bars
+  (1 per side) for pipes >= 42", bars sized to the larger main. Same
+  convention family the L-headwall and G2 pipe rules use.
 
 ## Not yet received
 
 - **G4, G6** barlists — G6 (same-slope gutter) remains on its existing model.
   Update when Dane provides them.
+  *Sheet notes for when they arrive:* D72C Note 3 says G4 = G2 "except for
+  the addition of a curb and sloped grate", and Note 2 gives G4 either Type
+  18 or Type 24 grates (G2 is Type 24 only) — so the G4 rebuild should be
+  the G2 model plus curb, not a fresh derivation. D72B Section E-E draws the
+  full G6 cage (Type E curb face, 1:1 fillet, Detail B "#4 ADD" bars
+  matching the bottom of the grate frame), and D72B Table 1 sets T = 12"
+  whenever L1 or L2 exceeds 2'-10" on the expanded types.
 
 ## G2 standard — Dane's Box "G2 details" material (2026-07-25)
 

@@ -698,6 +698,41 @@ Conversely GT2's pinned 16 curb bars may be too few.
 bars really 16? The plan's own weight table disagrees with both, in opposite
 directions.
 
+### 2026-07-31 follow-up: the G-inlet sheets (D72B, D72C, D72F)
+
+A second mining pass over the G-family sheets closed more items:
+
+- **The heavier top and bottom steel on the G1/G3/G5 is the plan's own
+  detailing, not Dane's.** The D72B sections print "#4 @ 6 all around, top
+  2'-0" min" and "#4 @ 9" for the bottom mat directly on the drawings; the
+  table's lighter #3@6 covers only the wall band between them. The old
+  "G1 sits 16% over Table B, confirm it's not a transcription slip" question
+  is closed — it was never an upgrade.
+- **The G3 curb height is officially variable.** The sheets say the curb
+  face matches the adjacent curb type and varies with the local depression.
+  Our H + 15" curb-side vertical is therefore a fit to one adjacent curb
+  (Type A), and the eventual fix is a curb-type input, not a better
+  constant. Still needs Dane for the specific dimensions per curb type.
+- **A head start on G4 and G6, for when their barlists arrive.** D72C states
+  G4 is G2 plus a curb and sloped grate (and takes either grate type where
+  G2 takes only Type 24), so the G4 rebuild should reuse the G2 model. D72B
+  draws the complete G6 cage in Section E-E, and its Table 1 sets T = 12"
+  whenever an expanded-type leg exceeds 2'-10".
+- **Cover and pipe-opening conventions confirmed** by the general notes
+  sheet: 3" clear at the bottom slab interior, 2" at the top slab exterior,
+  bars centered in the wall; pipe openings get half the interrupted mains
+  each side plus 4 diagonals at 42" and larger — the same convention family
+  the L-headwall and G2 pipe rules already use.
+
+**And one for the OS:** the same notes sheet defines H as stopping at the
+*undepressed gutter grade at the curb face*. The box continues above that,
+through the adjacent curb to the cover. An 8" curb plus the 4" rim the
+sections show lands the top of box exactly 12" above H — the first candidate
+for the OS box-height foot that has a plan story behind it, and it predicts
+the delta should track the adjacent curb type. Recorded in
+`os_inlet_dane_review.md`; when asking Dane, the sharper question is now
+"is the top of box at top of curb plus rim?" rather than "is 7'-6" right?"
+
 ---
 
 ## A note on how these are handled
