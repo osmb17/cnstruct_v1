@@ -4727,6 +4727,12 @@ def _plan_gt1() -> bytes | None:
                     lc=(0.961, 0.858, 0.449, 0.347))
 
 
+def _plan_gt2() -> bytes | None:
+    # Same left column as GT4 — both are the 3'-0" interior body.
+    return _plan_gt("gt2.png", "GT2", t_nom=8.0,
+                    lc=(0.961, 0.877, 0.373, 0.289), hy=0.16)
+
+
 def _plan_gt3() -> bytes | None:
     return _plan_gt("gt3.png", "GT3", t_nom=6.0,
                     lc=(0.959, 0.857, 0.449, 0.347))
@@ -4974,6 +4980,7 @@ _PLAN_VIEW_FN: dict[str, callable] = {
     "G4 Inlet":          _plan_g4,
     "G2 Expanded Inlet": _plan_g2_expanded,
     "GT1 Inlet":         _plan_gt1,
+    "GT2 Inlet":         _plan_gt2,
     "GT3 Inlet":         _plan_gt3,
     "GT4 Inlet":         _plan_gt4,
     "L Headwall":        _plan_l_headwall,
@@ -4984,6 +4991,7 @@ PLAN_VIEW_LABEL = "Standard Plan (D72B)"
 _PLAN_VIEW_LABEL: dict[str, str] = {
     "L Headwall": "Typical Section (D89)",
     "GT1 Inlet":  "Standard Plan (D72D)",
+    "GT2 Inlet":  "Standard Plan (D72D)",
     "GT3 Inlet":  "Standard Plan (D72D)",
     "GT4 Inlet":  "Standard Plan (D72D)",
 }
