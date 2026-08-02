@@ -2765,3 +2765,22 @@ table.cuts-table { table-layout: fixed; }
 .order-file-group { display: inline-flex; gap: 2px; }
 .order-file-pro { cursor: pointer; color: var(--muted); }
 .order-file-pro:hover { border-color: var(--ink); color: var(--ink); }
+
+/* The Email action is an anchor (mailto draft) dressed as the row buttons. */
+.order-link-email { text-decoration: none; display: inline-flex; align-items: center; }
+
+/* Link-row actions (Email / Copy / Delete) match the inbox row buttons. */
+.order-link-row .btn-open,
+.order-link-row .btn-del {
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--accent);
+  background: var(--panel);
+  color: var(--ink);
+}
+.order-link-row .btn-open:hover { background: var(--accent); color: #fff; }
+.order-link-row .btn-del { border-color: #d9d9d9; color: var(--muted); }
+.order-link-row .btn-del:hover { border-color: #dc2626; color: #dc2626; }

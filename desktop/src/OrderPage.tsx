@@ -252,8 +252,8 @@ export default function OrderPage({ token }: { token: string }) {
 
         <label className="control-label">Plan sheets (optional)</label>
         <p className="order-muted order-fineprint">
-          Attach the relevant plan or detail sheets as PDFs — up to {MAX_FILES} files,
-          {' '}{MAX_FILE_MB} MB each.
+          Attach the relevant plan or detail sheets as PDFs (up to {MAX_FILES} files,
+          {' '}{MAX_FILE_MB} MB each).
         </p>
         <input ref={fileInput} type="file" accept="application/pdf,.pdf" multiple
           style={{ display: 'none' }} onChange={(e) => onPickFiles(e.target.files)} />

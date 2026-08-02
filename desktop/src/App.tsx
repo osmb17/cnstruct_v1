@@ -1032,6 +1032,7 @@ export default function App() {
         <OrdersPanel
           entries={orderEntries}
           links={orderLinks}
+          businessName={profile.business_name}
           proAvailable={proAvailable}
           onCreateLink={onCreateOrderLink}
           onDeleteLink={onDeleteOrderLink}

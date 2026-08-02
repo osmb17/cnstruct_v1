@@ -181,6 +181,9 @@ _INDEXES = (
     "CREATE INDEX IF NOT EXISTS orders_user_idx ON orders (clerk_user_id, id DESC)",
     "CREATE UNIQUE INDEX IF NOT EXISTS order_links_token_idx ON order_links (token)",
     "CREATE INDEX IF NOT EXISTS order_links_user_idx ON order_links (clerk_user_id)",
+    # Migrated order_links tables get id as a plain BIGSERIAL (the PK cannot be
+    # ALTER-ed in); this pins id uniqueness for them. No-op on fresh installs.
+    "CREATE UNIQUE INDEX IF NOT EXISTS order_links_id_idx ON order_links (id)",
     "CREATE INDEX IF NOT EXISTS order_files_order_idx ON order_files (order_id)",
 )
 
@@ -191,6 +194,18 @@ _MIGRATIONS = (
     # rows per user, so the old primary key has to go (id carries identity now).
     "ALTER TABLE order_links DROP CONSTRAINT IF EXISTS order_links_pkey",
 )
+
+
+def added_column_ddl(ddl: str) -> str:
+    """The DDL for ALTER-ing a manifest column into an existing table.
+
+    PRIMARY KEY must be stripped: the table may already have one (Postgres
+    forbids a second), and one failing ALTER rolls back the whole init
+    transaction — which is how the order_links PK move (clerk_user_id → id)
+    briefly took every new column down with it in production. Fresh installs
+    still get the real PK from CREATE TABLE.
+    """
+    return ddl.replace(" PRIMARY KEY", "")
 
 
 def init_db() -> None:
@@ -208,7 +223,8 @@ def init_db() -> None:
             cur.execute(f"CREATE TABLE IF NOT EXISTS {table} ({body})")
             for name, ddl in cols.items():
                 cur.execute(
-                    f'ALTER TABLE {table} ADD COLUMN IF NOT EXISTS "{name}" {ddl}'
+                    f'ALTER TABLE {table} ADD COLUMN IF NOT EXISTS "{name}" '
+                    + added_column_ddl(ddl)
                 )
         for stmt in _INDEXES:
             cur.execute(stmt)

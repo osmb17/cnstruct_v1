@@ -166,6 +166,26 @@ class TestSqliteOrderStore:
         assert orders.load_order(None, oid)["mark_count"] == 11
 
 
+class TestSchemaMigrationDdl:
+    """The boot migrator ALTERs manifest columns into existing tables.
+
+    An added column must never carry PRIMARY KEY (Postgres forbids a second
+    one, and a single failing ALTER rolls back the whole init transaction —
+    the order_links PK move hit exactly this in production)."""
+
+    def test_added_column_ddl_never_carries_primary_key(self):
+        from api import db
+        for table, cols in db.TABLES.items():
+            for name, ddl in cols.items():
+                assert "PRIMARY KEY" not in db.added_column_ddl(ddl), (
+                    f"{table}.{name} would ALTER in a second primary key")
+
+    def test_added_column_ddl_keeps_the_rest(self):
+        from api import db
+        assert db.added_column_ddl("BIGSERIAL PRIMARY KEY") == "BIGSERIAL"
+        assert db.added_column_ddl("TEXT NOT NULL DEFAULT ''") == "TEXT NOT NULL DEFAULT ''"
+
+
 class TestNeededByValidation:
     def test_accepts_date_and_blank(self):
         assert orders.normalize_order(

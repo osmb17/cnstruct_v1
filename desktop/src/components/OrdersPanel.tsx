@@ -5,6 +5,7 @@ import type { OrderFileMeta, OrderLink, OrderSummary } from '../api'
 interface Props {
   entries: OrderSummary[]
   links: OrderLink[]
+  businessName: string        // used in the emailed link's subject/body
   proAvailable: boolean       // CnstructPRO backend reachable → show "→ PRO"
   onCreateLink: (label: string) => void
   onDeleteLink: (link: OrderLink) => void
@@ -20,10 +21,24 @@ function linkUrl(l: OrderLink): string {
   return `${window.location.origin}/order/${l.token}`
 }
 
-// One shareable link row: label, URL, copy, delete.
-function LinkRow({ link, single, onDelete }: {
+// Prefilled mailto draft: opens the user's mail app with the order link and
+// a short how-to; they add the recipient and hit send.
+function emailHref(link: OrderLink, businessName: string): string {
+  const who = businessName || 'us'
+  const subject = businessName ? `Rebar order form for ${businessName}` : 'Rebar order form'
+  const body =
+    `Here is the link to send ${who} your rebar order:\n\n` +
+    `${linkUrl(link)}\n\n` +
+    `Pick the structure, enter the dimensions from your plans, attach the ` +
+    `plan sheet PDFs, and hit Send. It lands straight in our detailing queue.`
+  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+}
+
+// One shareable link row: label, URL, email, copy, delete.
+function LinkRow({ link, single, businessName, onDelete }: {
   link: OrderLink
   single: boolean
+  businessName: string
   onDelete: (l: OrderLink) => void
 }) {
   const [copied, setCopied] = useState(false)
@@ -52,6 +67,10 @@ function LinkRow({ link, single, onDelete }: {
       </span>
       <input className="field-input order-link-input" readOnly value={linkUrl(link)}
         onFocus={(e) => e.target.select()} />
+      <a className="btn-open order-link-email" href={emailHref(link, businessName)}
+        title="Open a ready-to-send email containing this link">
+        Email
+      </a>
       <button className="btn-open" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
       {!single && (
         <button className="btn-del" onClick={remove} title="Delete this link">Delete</button>
@@ -63,7 +82,7 @@ function LinkRow({ link, single, onDelete }: {
 // The owner's order inbox: contractor submissions from the shareable links,
 // newest first. "Open" loads the order's inputs straight into the generator.
 export default function OrdersPanel({
-  entries, links, proAvailable, onCreateLink, onDeleteLink,
+  entries, links, businessName, proAvailable, onCreateLink, onDeleteLink,
   onOpen, onMarkQuoted, onMarkDone, onDelete, onSendToPro, onClose,
 }: Props) {
   const [newLabel, setNewLabel] = useState('')
@@ -85,11 +104,12 @@ export default function OrdersPanel({
 
         <div className="order-links-box">
           <span className="order-link-label">
-            Share with contractors — a named link per GC or project shows you where
-            each order came from:
+            Share with contractors: a named link per GC or project shows you where
+            each order came from.
           </span>
           {links.map((l) => (
-            <LinkRow key={l.id} link={l} single={links.length === 1} onDelete={onDeleteLink} />
+            <LinkRow key={l.id} link={l} single={links.length === 1}
+              businessName={businessName} onDelete={onDeleteLink} />
           ))}
           <div className="order-link-row order-link-new">
             <input className="field-input order-link-input" placeholder="New link name, e.g. Rios Concrete"
