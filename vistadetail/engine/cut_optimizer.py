@@ -573,7 +573,7 @@ def _lp_lower_bound(
     lens_u: list[int],
     demands: list[int],
     stock_u: int,
-    iterations: int = 120,
+    iterations: int | None = None,
 ) -> int:
     """
     Gilmore-Gomory LP lower bound, reached by Farley's formula.
@@ -608,6 +608,15 @@ def _lp_lower_bound(
     n = len(lens_u)
     if n == 0 or stock_u <= 0:
         return 0
+
+    if iterations is None:
+        # Every round costs one knapsack, and the branch and bound over item
+        # TYPES grows sharply past ~20 distinct lengths (measured: 22 lengths
+        # 0.4s, 34 lengths 2.7s). Farley's bound is valid at ANY stopping point,
+        # so spending fewer rounds on a big instance can only make the bound
+        # WEAKER — never wrong. A weaker bound just means we decline to claim
+        # the plan is provably minimal.
+        iterations = 120 if n <= 20 else max(20, 1200 // n)
 
     # Seed with the "all one length" patterns so every y_i is bounded above and
     # the dual LP cannot run away.
