@@ -4690,27 +4690,65 @@ def _plan_g4() -> bytes | None:
         padl=_PLAN_PADL, padr=_PLAN_PADR, legend=[f"L1 = {L}"])
 
 
-def _plan_gt1() -> bytes | None:
-    """GT1 PLAN (D72D): tandem Type 18 grate bays, no middle wall. Dimension
-    column runs down the LEFT here (T / interior width / T); the bottom row is
-    T / 2'-11 3/8" / 3'-5 3/8" / T."""
-    t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 6.0)))
+def _plan_gt(fname: str, gt: str, *, t_nom: float, lc, hy: float = 0.20
+             ) -> bytes | None:
+    """GT PLAN (D72D): tandem grate bays, no middle wall. Unlike the G-type
+    plans the dimension column runs down the LEFT here (T / interior width / T);
+    the bottom row is T / 2'-11 3/8" / 3'-5 3/8" / T on every GT base (measured
+    identical across gt1/gt3/gt4 to within 0.001). ``lc`` is that base's four
+    left-column tick levels; the interior width comes from the engine's own
+    fixed-geometry table so the label can never drift from the barlist."""
+    t_in = max(t_nom, float(_LIVE_PARAMS.get("wall_thick_in", t_nom)))
     T = _in8(t_in)
     H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 6.5)) * 12.0)
+    try:
+        from vistadetail.engine.rules.gt_inlet_rules import _GT_CFG
+        w_int = _GT_CFG[gt]["w_int"]
+    except Exception:
+        w_int = 24.0
     LX = -_PLAN_PADL * 0.52                       # left margin, horizontal
     labels = [
-        (LX, (0.961 + 0.858) / 2, f"T = {T}", _FS_T, 0),
-        (LX, (0.858 + 0.449) / 2, "2'-0\"", _FS_DIM, 0),
-        (LX, (0.449 + 0.347) / 2, f"T = {T}", _FS_T, 0),
-        ((0.164 + 0.218) / 2, 0.014, f"T = {T}", _FS_T, 0),
-        ((0.218 + 0.535) / 2, 0.014, "2'-11 3/8\"", _FS_DIM, 0),
+        (LX, (lc[0] + lc[1]) / 2, f"T = {T}", _FS_T, 0),
+        (LX, (lc[1] + lc[2]) / 2, _in8(w_int), _FS_DIM, 0),
+        (LX, (lc[2] + lc[3]) / 2, f"T = {T}", _FS_T, 0),
+        ((0.165 + 0.219) / 2, 0.014, f"T = {T}", _FS_T, 0),
+        ((0.219 + 0.535) / 2, 0.014, "2'-11 3/8\"", _FS_DIM, 0),
         ((0.535 + 0.906) / 2, 0.014, "3'-5 3/8\"", _FS_DIM, 0),
-        ((0.906 + 0.961) / 2, 0.014, f"T = {T}", _FS_T, 0),
+        ((0.906 + 0.960) / 2, 0.014, f"T = {T}", _FS_T, 0),
     ]
     return _plan_overlay_png(
-        "gt1.png", "STANDARD PLAN — TYPE GT1 (D72D)", labels,
-        callouts=[(LX, 0.20, f"H = {H}\n(depth)", _FS_CALLOUT, 0.10, 0.20)],
+        fname, f"STANDARD PLAN — TYPE {gt} (D72D)", labels,
+        callouts=[(LX, hy, f"H = {H}\n(depth)", _FS_CALLOUT, 0.10, hy)],
         padl=_PLAN_PADL, padr=0.04)
+
+
+def _plan_gt1() -> bytes | None:
+    return _plan_gt("gt1.png", "GT1", t_nom=6.0,
+                    lc=(0.961, 0.858, 0.449, 0.347))
+
+
+def _plan_gt3() -> bytes | None:
+    return _plan_gt("gt3.png", "GT3", t_nom=6.0,
+                    lc=(0.959, 0.857, 0.449, 0.347))
+
+
+def _plan_gt4() -> bytes | None:
+    return _plan_gt("gt4.png", "GT4", t_nom=8.0,
+                    lc=(0.960, 0.877, 0.374, 0.291), hy=0.16)
+
+
+def _sect_gt_aa() -> bytes | None:
+    """Section A-A (D72D): the grate-seat / top-slab detail shared by the GT
+    types — tandem bays either side of the centre support. The base carries no
+    dimension slots at all, so this page is a reference only; T and H are given
+    in the legend rather than painted on the drawing."""
+    t_in = float(_LIVE_PARAMS.get("wall_thick_in", 6.0))
+    H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 6.5)) * 12.0)
+    return _plan_overlay_png(
+        "sectionaaGT.png", "SECTION A-A — GT GRATE SEAT (D72D)", [],
+        padl=0.02, padr=0.02,
+        legend=[f"T = {_in8(t_in)}", f"H = {H}",
+                "tandem bays, stove-bolted at the centre support"])
 
 
 def _plan_g2_expanded() -> bytes | None:
@@ -4894,6 +4932,12 @@ _SECTION_VIEW_FN: dict[str, list] = {
     "G5 Inlet":          [("Section D-D (D72B)", _sect_g5)],
     "G6 Inlet":          [("Section E-E (D72B)", _sect_g6)],
     "G2 Expanded Inlet": [("Section F-F (D72B)", _sect_g2_expanded)],
+    # The grate-seat detail is shared across the GT types (one base, no
+    # per-type geometry on it) — see the note in _sect_gt_aa.
+    "GT1 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
+    "GT2 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
+    "GT3 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
+    "GT4 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
 }
 
 
@@ -4930,6 +4974,8 @@ _PLAN_VIEW_FN: dict[str, callable] = {
     "G4 Inlet":          _plan_g4,
     "G2 Expanded Inlet": _plan_g2_expanded,
     "GT1 Inlet":         _plan_gt1,
+    "GT3 Inlet":         _plan_gt3,
+    "GT4 Inlet":         _plan_gt4,
     "L Headwall":        _plan_l_headwall,
 }
 
@@ -4938,6 +4984,8 @@ PLAN_VIEW_LABEL = "Standard Plan (D72B)"
 _PLAN_VIEW_LABEL: dict[str, str] = {
     "L Headwall": "Typical Section (D89)",
     "GT1 Inlet":  "Standard Plan (D72D)",
+    "GT3 Inlet":  "Standard Plan (D72D)",
+    "GT4 Inlet":  "Standard Plan (D72D)",
 }
 
 
