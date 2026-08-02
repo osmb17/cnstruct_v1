@@ -448,3 +448,76 @@ class TestRemnantThreshold:
         lines = [l for l in res.body.decode().splitlines() if l.strip()]
         assert "Returnable" in lines[0]
         assert all(",yes," in l for l in lines[1:])
+
+
+class TestScrapObjective:
+    """Among plans tied on bar count, prefer the one that bins less steel.
+
+    Total leftover is fixed once bar count is (stock x bars - demand), so this
+    never trades material — it moves leftover out of the (0, 12"] window where
+    it is thrown away, into a zero remainder or a returnable remnant.
+    """
+
+    # remnant_min_in=0 makes every leftover a "remnant", so the scrap term is
+    # always 0 and the solver falls back to its old scrap-blind tie-break.
+    CASES = [
+        [CutRequest("#5", 54.0, 120), CutRequest("#5", 103.0, 40)],
+        [CutRequest("#4", 127.5, 61), CutRequest("#4", 66.0, 44)],
+        [CutRequest("#6", 53.0, 37), CutRequest("#6", 91.5, 22), CutRequest("#6", 17.0, 61)],
+        [CutRequest("#3", 44.0, 90), CutRequest("#3", 71.5, 33), CutRequest("#3", 23.0, 18)],
+    ]
+
+    @staticmethod
+    def _scrap(plan, size):
+        return sum(b.waste_in for b in plan.by_size[size]
+                   if b.waste_in <= plan.remnant_min_in)
+
+    @pytest.mark.parametrize("reqs", CASES)
+    def test_bar_count_never_regresses(self, reqs):
+        """Bars are the primary objective. A foot of scrap saved is never worth
+        a whole extra 60' bar, so this must hold on every instance."""
+        aware = optimize_bundles(reqs)
+        blind = optimize_bundles(reqs, remnant_min_in=0.0)
+        for size in aware.by_size:
+            assert len(aware.by_size[size]) == len(blind.by_size[size])
+
+    @pytest.mark.parametrize("reqs", CASES)
+    def test_scrap_is_never_worse(self, reqs):
+        aware = optimize_bundles(reqs)
+        blind = optimize_bundles(reqs, remnant_min_in=0.0)
+        for size in aware.by_size:
+            a = self._scrap(aware, size)
+            b = sum(x.waste_in for x in blind.by_size[size]
+                    if x.waste_in <= aware.remnant_min_in)
+            assert a <= b + 1e-9
+
+    @pytest.mark.parametrize("reqs", CASES)
+    def test_demand_still_exactly_met(self, reqs):
+        """The tie-break must not quietly change what gets produced."""
+        plan = optimize_bundles(reqs)
+        made: dict[tuple[str, float], int] = {}
+        for size, bars in plan.by_size.items():
+            for b in bars:
+                for c in b.cuts:
+                    made[(size, c)] = made.get((size, c), 0) + 1
+        want: dict[tuple[str, float], int] = {}
+        for r in reqs:
+            want[(r.size, r.length_in)] = want.get((r.size, r.length_in), 0) + r.qty
+        assert made == want
+
+    def test_total_leftover_is_unchanged_only_its_split_moves(self):
+        """Proves the tie-break is a redistribution, not a material saving."""
+        reqs = self.CASES[0]
+        aware = optimize_bundles(reqs)
+        blind = optimize_bundles(reqs, remnant_min_in=0.0)
+        for size in aware.by_size:
+            assert (aware.total_leftover_in()[size]
+                    == pytest.approx(blind.total_leftover_in()[size]))
+
+    def test_still_deterministic(self):
+        reqs = self.CASES[2]
+        sigs = {
+            tuple(sorted(b.pattern_key() for b in optimize_bundles(reqs).by_size["#6"]))
+            for _ in range(4)
+        }
+        assert len(sigs) == 1

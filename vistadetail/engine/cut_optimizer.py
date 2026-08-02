@@ -809,6 +809,7 @@ def _svc_solve(
     iterations: int = 60,
     seed: int = 20260731,
     target: int | None = None,
+    remnant_min_u: int = 0,
 ) -> list[tuple[list[int], int]]:
     """
     Solve one bar size by sequential value correction.
@@ -823,6 +824,12 @@ def _svc_solve(
     Kerf is folded in by inflating each piece by one kerf and the stock by one
     kerf, so a pattern of n pieces is charged n-1 kerfs. Exact, and it keeps the
     knapsack in pure integers.
+
+    Among solutions tied on bar count, the one with the least SCRAP wins. Total
+    leftover is fixed once bar count is (stock x bars - demand), so this does not
+    trade material — it only moves leftover out of the (0, remnant_min] window
+    where it is thrown away, into a zero remainder or a returnable remnant.
+    Bar count stays the first key, so this can never cost a bar.
 
     Returns [(counts_per_bar, bars_using_that_pattern), ...].
     """
@@ -839,8 +846,18 @@ def _svc_solve(
     rng = random.Random(seed)
     values = [float(l) for l in eff_lens]
 
+    def _scrap(sol: list[tuple[list[int], int]]) -> int:
+        """Leftover that gets binned, in units. A remainder of exactly zero, or
+        one long enough to return to the rack, costs nothing."""
+        total = 0
+        for counts, reps in sol:
+            drop = eff_stock - sum(counts[i] * eff_lens[i] for i in range(n))
+            if 0 < drop <= remnant_min_u:
+                total += drop * reps
+        return total
+
     best: list[tuple[list[int], int]] | None = None
-    best_key: tuple[int, int] | None = None
+    best_key: tuple[int, int, int] | None = None
 
     if target is None:
         expanded = []
@@ -878,11 +895,14 @@ def _svc_solve(
             solution.append((counts, reps))
 
         bars = sum(r for _, r in solution)
-        key = (bars, len(solution))     # fewer bars first, then fewer setups
+        scrap = _scrap(solution)
+        # Lexicographic: bars, then scrap, then setups. Bars first means the
+        # scrap objective can never buy a reduction by opening another bar.
+        key = (bars, scrap, len(solution))
         if best_key is None or key < best_key:
             best, best_key = solution, key
-            if bars <= bound:
-                break               # provably optimal on material; stop early
+        if best_key[0] <= bound and best_key[1] == 0:
+            break               # fewest bars AND nothing binned; cannot improve
 
         # ── correct the values ──────────────────────────────────────────
         weighted: list[float] = [0.0] * n
@@ -991,6 +1011,7 @@ def optimize_bundles(
             iterations=iterations,
             seed=seed,
             target=bound,
+            remnant_min_u=_to_units(remnant_min_in),
         )
 
         bars: list[StockBar] = []
