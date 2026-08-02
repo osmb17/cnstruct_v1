@@ -5,9 +5,10 @@ import {
   downloadExport, downloadBarsExport, saveRun, listHistory, loadHistory, deleteHistory,
   saveReview, listReviews, deleteReview, fetchMascot, fetchMe,
   fetchStandardTable, CAD_3D_TEMPLATES, CAD_TARGETS,
+  fetchOrderLink, rotateOrderLink, listOrders, loadOrder, setOrderStatus, deleteOrder,
 } from './api'
 import type {
-  DiagramView, DxfFlavor, ExportFormat, HistoryEntry, ReviewRowIn, ReviewSummary,
+  DiagramView, DxfFlavor, ExportFormat, HistoryEntry, OrderSummary, ReviewRowIn, ReviewSummary,
   ShopBarIn, StandardTable, TemplateIndexEntry,
 } from './api'
 import type { Bar, FormState, FormValue, GenerateResult, TemplateSchema } from './types'
@@ -21,13 +22,14 @@ import BugList from './components/BugList'
 import RayPanel from './components/RayPanel'
 import type { RaySeed } from './components/RayPanel'
 import HistoryPanel from './components/HistoryPanel'
+import OrdersPanel from './components/OrdersPanel'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
 import ModeSwitch, { type AppMode } from './components/ModeSwitch'
 import CnstructPro from './components/CnstructPro'
 import CutPlanner from './components/CutPlanner'
 import { IS_LAYOUT_PREVIEW } from './lib/runtime'
-import { fmtInches } from './lib/fmt'
+import { seedFormValues } from './lib/formSeed'
 import ProfilePanel from './components/ProfilePanel'
 import { EMPTY_PROFILE, fetchProfile, type Profile } from './api'
 import './App.css'
@@ -116,6 +118,12 @@ export default function App() {
   const [showHistory, setShowHistory] = useState(false)
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([])
 
+  // Orders inbox: contractor submissions from the public order link.
+  const [showOrders, setShowOrders] = useState(false)
+  const [orderEntries, setOrderEntries] = useState<OrderSummary[]>([])
+  const [newOrders, setNewOrders] = useState(0)
+  const [orderToken, setOrderToken] = useState('')
+
   // Review & correct (Dane's correction flywheel): edit the generated barlist
   // against the reviewed one, store the (original, corrected, note) pairs, and
   // export the corrected list as the gold CSV.
@@ -176,6 +184,10 @@ export default function App() {
         // and the auth token are ready, so we don't race Clerk at first mount
         // and silently 401 into a forever-empty list. Quietly on failure.
         listHistory().then(setHistoryEntries).catch(() => {})
+        // Orders inbox badge; quietly optional.
+        listOrders()
+          .then(({ orders, newCount }) => { setOrderEntries(orders); setNewOrders(newCount) })
+          .catch(() => {})
         // Search index for the find-by-sheet box; quietly optional.
         fetchTemplateIndex().then(setTplIndex).catch(() => {})
         // Business profile → seed the detailer (replaces the Detailer input).
@@ -214,20 +226,7 @@ export default function App() {
             .catch((e) => setError((e as Error).message))
           return
         }
-        const seeded: FormState = {}
-        for (const f of s.inputs) {
-          const isBool = f.dtype === 'bool' || (f.dtype === 'float' && f.min === 0 && f.max === 1)
-          if (isBool) {
-            seeded[f.name] = Boolean(f.default)
-          } else if (f.is_feet_inches && !f.choices && typeof f.default === 'number') {
-            // Dimension defaults read like a plan, not a spreadsheet: 5.667 ->
-            // 5'-8". Typing decimals still works (the API parses both).
-            seeded[f.name] = fmtInches(f.default * 12)
-          } else {
-            seeded[f.name] = (f.default ?? '') as FormValue
-          }
-        }
-        setValues(seeded)
+        setValues(seedFormValues(s.inputs))
       })
       .catch((e) => setError(e.message))
   }, [selected])
@@ -411,6 +410,74 @@ export default function App() {
       setHistoryEntries(await listHistory())
     } catch (e) {
       setError(`Could not delete: ${(e as Error).message}`)
+    }
+  }
+
+  // ── Orders inbox (contractor submissions from the public order link) ──────
+
+  function refreshOrders() {
+    listOrders()
+      .then(({ orders, newCount }) => { setOrderEntries(orders); setNewOrders(newCount) })
+      .catch(() => {})
+  }
+
+  function openOrders() {
+    refreshOrders()
+    if (!orderToken) fetchOrderLink().then(setOrderToken).catch(() => {})
+    setShowOrders(true)
+  }
+
+  // Open an order into the generator: restore its inputs, seed the job header
+  // from the order, and regenerate — same restore path as a saved job.
+  async function onOpenOrder(id: number) {
+    try {
+      const order = await loadOrder(id)
+      // Best-effort read receipt; the inbox badge only counts 'new'.
+      if (order.status === 'new') {
+        setOrderStatus(id, 'opened').then(refreshOrders).catch(() => {})
+      }
+      const restoredJob: Job = { detailer: job.detailer, project: order.project || '', jobNo: '' }
+      setShowOrders(false)
+      if (order.template === selected && schema) {
+        setValues(order.inputs)
+        setJob(restoredJob)
+        setError(null)
+        const res = await generateBarlist(order.template, order.inputs)
+        setResult(res)
+        setEdited(false)
+      } else {
+        pendingRestore.current = { template: order.template, inputs: order.inputs, job: restoredJob }
+        suppressAutoOpen.current = true
+        setSelected(order.template)
+      }
+    } catch (e) {
+      setError(`Could not open the order: ${(e as Error).message}`)
+    }
+  }
+
+  async function onMarkOrderDone(id: number) {
+    try {
+      await setOrderStatus(id, 'done')
+      refreshOrders()
+    } catch (e) {
+      setError(`Could not update the order: ${(e as Error).message}`)
+    }
+  }
+
+  async function onDeleteOrder(id: number) {
+    try {
+      await deleteOrder(id)
+      refreshOrders()
+    } catch (e) {
+      setError(`Could not delete: ${(e as Error).message}`)
+    }
+  }
+
+  async function onRotateOrderLink() {
+    try {
+      setOrderToken(await rotateOrderLink())
+    } catch (e) {
+      setError(`Could not create a new link: ${(e as Error).message}`)
     }
   }
 
@@ -673,6 +740,11 @@ export default function App() {
             </div>
           )}
 
+          <button className="side-jobs-all" onClick={openOrders}
+                  title="Contractor orders from your shareable order link, ready to open in the generator">
+            Orders inbox{newOrders > 0 ? ` · ${newOrders} new` : ''}
+          </button>
+
           <button className="side-jobs-all" onClick={openReviews}
                   title="Every saved barlist correction and why, from Classic reviews and PRO edits">
             Correction log
@@ -887,6 +959,18 @@ export default function App() {
           onOpen={onOpenRun}
           onDelete={onDeleteRun}
           onClose={() => setShowHistory(false)}
+        />
+      )}
+
+      {mode === 'classic' && showOrders && (
+        <OrdersPanel
+          entries={orderEntries}
+          link={orderToken ? `${window.location.origin}/order/${orderToken}` : ''}
+          onRotate={onRotateOrderLink}
+          onOpen={onOpenOrder}
+          onMarkDone={onMarkOrderDone}
+          onDelete={onDeleteOrder}
+          onClose={() => setShowOrders(false)}
         />
       )}
 

@@ -5,6 +5,7 @@ import './index.css'
 import App from './App.tsx'
 import Gated, { GatePreview } from './Gated'
 import ErrorBoundary from './ErrorBoundary'
+import OrderPage from './OrderPage'
 
 // Clerk publishable key (public — safe to ship in the client bundle).
 // Set in .env.local for dev and in the Vercel project env for production.
@@ -12,7 +13,19 @@ const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | u
 
 const root = createRoot(document.getElementById('root')!)
 
-if (import.meta.env.DEV && import.meta.env.VITE_LAYOUT_PREVIEW === '1') {
+// Public contractor order form: /order/<token>. No sign-in — the link token is
+// the gate (checked server-side), so this renders outside the Clerk wall.
+const orderMatch = /^\/order\/([A-Za-z0-9_-]+)\/?$/.exec(window.location.pathname)
+
+if (orderMatch) {
+  root.render(
+    <StrictMode>
+      <ErrorBoundary>
+        <OrderPage token={orderMatch[1]} />
+      </ErrorBoundary>
+    </StrictMode>,
+  )
+} else if (import.meta.env.DEV && import.meta.env.VITE_LAYOUT_PREVIEW === '1') {
   // Dev-server-only layout preview (never in production bundles): renders the
   // shell without the Clerk wall so UI work can be checked in a plain browser.
   // Enable with VITE_LAYOUT_PREVIEW=1 in desktop/.env.development.local.

@@ -150,7 +150,10 @@ _RL_LOCK = threading.Lock()
 _RL_HITS: dict[str, deque] = {}
 # Heavier limit on compute/AI/export paths; a looser default everywhere else.
 _RL_HEAVY_PREFIXES = ("/api/generate", "/api/diagram", "/api/export", "/api/assistant",
-                      "/api/cut-plan")
+                      "/api/cut-plan",
+                      # Public (token-gated) and engine-validating — keep it on
+                      # the tight budget so the open endpoint can't be hammered.
+                      "/api/order-form")
 _RL_HEAVY = (40, 60)     # 40 requests / 60s per IP on heavy routes
 _RL_DEFAULT = (240, 60)  # 240 requests / 60s per IP otherwise
 
@@ -258,6 +261,19 @@ class BugStatusRequest(BaseModel):
     items: list[FeedbackItemKey] = []
     status: str = "open"          # open | resolved
     resolution: str = ""
+
+
+class OrderSubmitRequest(BaseModel):
+    """A contractor's submission from the public order form."""
+    template: str
+    inputs: dict[str, Any] = {}
+    contact: dict[str, str] = {}   # name, company, email, phone
+    project: str = ""
+    notes: str = ""
+
+
+class OrderStatusRequest(BaseModel):
+    status: str = "new"            # new | opened | done
 
 
 class AssistantKeyRequest(BaseModel):
@@ -1082,6 +1098,25 @@ def export_ifc(req: GenerateRequest) -> Response:
     )
 
 
+@app.post("/api/export/glb")
+def export_glb(req: GenerateRequest) -> Response:
+    """Generate the barlist and return a binary glTF model (meters, Y-up).
+
+    Feeds the in-app <model-viewer> 3D preview and Android Scene Viewer AR;
+    same verified placement as the DXF/IFC exports.
+    """
+    template, geo = _build_3d_geometry(req)
+
+    from web.glb_export import make_glb_bytes
+
+    filename = _safe_filename(template.name, "glb")
+    return Response(
+        content=make_glb_bytes(geo),
+        media_type="model/gltf-binary",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 # ── Job history ──────────────────────────────────────────────────────────────
 
 @app.post("/api/history")
@@ -1149,6 +1184,104 @@ def history_delete(run_id: int, user: Optional[str] = Depends(require_user)) -> 
     else:
         from api import history
         history.delete_run(run_id)
+    return {"ok": True}
+
+
+# ── Contractor orders (public order link → in-app inbox) ─────────────────────
+# The owner shares app.cnstruct.io/order/<token>; a contractor fills out the
+# structure questionnaire there (rendered from the template schema, so it never
+# drifts from the engine) and the submission lands in the owner's Orders inbox.
+# The /api/order-form routes are public but token-gated (api/auth.py) and on
+# the heavy rate-limit budget; the /api/orders inbox routes are session-authed.
+
+@app.get("/api/order-form/{token}")
+def order_form_info(token: str) -> dict[str, Any]:
+    """What the public form needs to render: who it is for + the template list."""
+    from api import orders
+    valid, owner = orders.resolve_link(token)
+    if not valid:
+        raise HTTPException(status_code=404, detail="This order link is not valid.")
+    from api import profile as profile_store
+    business = profile_store.get_profile(owner)
+    return {
+        "business_name": business.get("business_name") or "",
+        "templates": ordered_template_names(),
+    }
+
+
+@app.post("/api/order-form/{token}")
+def order_form_submit(token: str, req: OrderSubmitRequest) -> dict[str, Any]:
+    """Accept a contractor's order after validating it end to end.
+
+    The inputs are run through the actual engine before anything is stored, so
+    an out-of-range dimension bounces back to the contractor at fill time (as a
+    422 with the engine's message) instead of arriving as a broken order.
+    """
+    from api import orders
+    valid, owner = orders.resolve_link(token)
+    if not valid:
+        raise HTTPException(status_code=404, detail="This order link is not valid.")
+    template = _resolve_template(req.template)
+    order = orders.normalize_order(template, req.inputs, req.contact,
+                                   req.project, req.notes)
+    _generate_bars(template, order["inputs"])  # 422s with the engine's message
+    order_id = orders.save(owner, order)
+    return {"ok": True, "id": order_id}
+
+
+# NOTE: declared before /api/orders/{order_id} so "link" isn't eaten as an id.
+@app.get("/api/orders/link")
+def order_link(user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """The caller's shareable order-link token (created on first use)."""
+    from api import orders
+    return {"token": orders.get_link(user)}
+
+
+@app.post("/api/orders/link/rotate")
+def order_link_rotate(user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Replace the caller's order link. The old link stops working immediately."""
+    from api import orders
+    return {"token": orders.rotate_link(user)}
+
+
+@app.get("/api/orders")
+def orders_list(user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """The caller's order inbox, newest first, plus the unread count."""
+    from api import orders
+    items = orders.list_orders(user)
+    return {"orders": items, "new": sum(1 for o in items if o["status"] == "new")}
+
+
+@app.get("/api/orders/{order_id}")
+def orders_get(order_id: int, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """One order with its full inputs, so it can be loaded into the generator."""
+    from api import orders
+    order = orders.load_order(user, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail=f"No order with id {order_id}")
+    # Orders can outlive a template rename — return the canonical name.
+    tpl = _resolve_registry_name(order.get("template", ""))
+    if tpl is not None:
+        order["template"] = tpl.name
+    return order
+
+
+@app.post("/api/orders/{order_id}/status")
+def orders_set_status(
+    order_id: int, req: OrderStatusRequest, user: Optional[str] = Depends(require_user)
+) -> dict[str, Any]:
+    """Move an order through new → opened → done."""
+    from api import orders
+    if not orders.set_status(user, order_id, req.status):
+        raise HTTPException(status_code=404, detail=f"No order with id {order_id}")
+    return {"ok": True}
+
+
+@app.delete("/api/orders/{order_id}")
+def orders_delete(order_id: int, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Delete one of the caller's orders."""
+    from api import orders
+    orders.delete_order(user, order_id)
     return {"ok": True}
 
 

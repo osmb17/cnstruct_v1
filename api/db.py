@@ -128,11 +128,34 @@ TABLES: dict[str, dict[str, str]] = {
         "row_count":        "INTEGER NOT NULL DEFAULT 0",
         "correction_count": "INTEGER NOT NULL DEFAULT 0",
     },
+    # Contractor orders submitted through the public order link (api/orders.py).
+    "orders": {
+        "id":            "BIGSERIAL PRIMARY KEY",
+        "clerk_user_id": "TEXT NOT NULL",   # the inbox owner (link creator)
+        "created_at":    "TIMESTAMPTZ NOT NULL DEFAULT now()",
+        "status":        "TEXT NOT NULL DEFAULT 'new'",
+        "template":      "TEXT NOT NULL",
+        "inputs":        "JSONB NOT NULL DEFAULT '{}'",
+        "contact_name":  "TEXT DEFAULT ''",
+        "company":       "TEXT DEFAULT ''",
+        "email":         "TEXT DEFAULT ''",
+        "phone":         "TEXT DEFAULT ''",
+        "project":       "TEXT DEFAULT ''",
+        "notes":         "TEXT DEFAULT ''",
+    },
+    # One active order-link token per user; rotating replaces it in place.
+    "order_links": {
+        "clerk_user_id": "TEXT PRIMARY KEY",
+        "token":         "TEXT NOT NULL",
+        "created_at":    "TIMESTAMPTZ NOT NULL DEFAULT now()",
+    },
 }
 
 _INDEXES = (
     "CREATE INDEX IF NOT EXISTS runs_user_idx ON runs (clerk_user_id, id DESC)",
     "CREATE INDEX IF NOT EXISTS reviews_user_idx ON reviews (clerk_user_id, id DESC)",
+    "CREATE INDEX IF NOT EXISTS orders_user_idx ON orders (clerk_user_id, id DESC)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS order_links_token_idx ON order_links (token)",
 )
 
 
@@ -447,6 +470,100 @@ def update_review_rows(user_id, review_id, rows) -> bool:
             (Json(rows), int(review_id), user_id),
         )
         return bool(cur.rowcount)
+
+
+# ── Contractor orders (public order link → in-app inbox, api/orders.py) ──────
+
+def get_order_link(user_id) -> Optional[str]:
+    with _conn() as c, c.cursor() as cur:
+        cur.execute("SELECT token FROM order_links WHERE clerk_user_id = %s", (user_id,))
+        row = cur.fetchone()
+    return row[0] if row else None
+
+
+def set_order_link(user_id, token: str) -> None:
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            """INSERT INTO order_links (clerk_user_id, token, created_at)
+               VALUES (%s, %s, now())
+               ON CONFLICT (clerk_user_id) DO UPDATE SET
+                   token = EXCLUDED.token, created_at = now()""",
+            (user_id, token),
+        )
+
+
+def find_order_link_owner(token: str) -> Optional[str]:
+    with _conn() as c, c.cursor() as cur:
+        cur.execute("SELECT clerk_user_id FROM order_links WHERE token = %s", (token,))
+        row = cur.fetchone()
+    return row[0] if row else None
+
+
+def save_order(user_id, order: dict) -> int:
+    from psycopg2.extras import Json
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            """INSERT INTO orders (clerk_user_id, template, inputs, contact_name,
+                   company, email, phone, project, notes)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+            (user_id, order["template"], Json(order.get("inputs") or {}),
+             order.get("contact_name", ""), order.get("company", ""),
+             order.get("email", ""), order.get("phone", ""),
+             order.get("project", ""), order.get("notes", "")),
+        )
+        return int(cur.fetchone()[0])
+
+
+_ORDER_LIST_COLS = ["id", "created_at", "status", "template", "contact_name",
+                    "company", "email", "phone", "project"]
+
+
+def list_orders(user_id, limit: int = 200):
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            """SELECT id, to_char(created_at, 'YYYY-MM-DD HH24:MI'), status, template,
+                      contact_name, company, email, phone, project
+               FROM orders WHERE clerk_user_id = %s
+               ORDER BY id DESC LIMIT %s""",
+            (user_id, limit),
+        )
+        return [dict(zip(_ORDER_LIST_COLS, r)) for r in cur.fetchall()]
+
+
+def load_order(user_id, order_id):
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            """SELECT id, to_char(created_at, 'YYYY-MM-DD HH24:MI'), status, template,
+                      inputs, contact_name, company, email, phone, project, notes
+               FROM orders WHERE id = %s AND clerk_user_id = %s""",
+            (order_id, user_id),
+        )
+        row = cur.fetchone()
+    if row is None:
+        return None
+    inputs = row[4]
+    if isinstance(inputs, str):
+        inputs = json.loads(inputs or "{}")
+    return {
+        "id": row[0], "created_at": row[1], "status": row[2], "template": row[3],
+        "inputs": inputs or {}, "contact_name": row[5], "company": row[6],
+        "email": row[7], "phone": row[8], "project": row[9], "notes": row[10],
+    }
+
+
+def set_order_status(user_id, order_id, status: str) -> bool:
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            "UPDATE orders SET status = %s WHERE id = %s AND clerk_user_id = %s",
+            (status, order_id, user_id),
+        )
+        return bool(cur.rowcount)
+
+
+def delete_order(user_id, order_id) -> None:
+    with _conn() as c, c.cursor() as cur:
+        cur.execute("DELETE FROM orders WHERE id = %s AND clerk_user_id = %s",
+                    (order_id, user_id))
 
 
 # ── Stripe subscription sync helpers ──────────────────────────────────────────

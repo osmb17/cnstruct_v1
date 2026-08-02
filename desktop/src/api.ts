@@ -747,6 +747,100 @@ export async function assistantChangesDiff(
   return (await res.json()).diff as BarlistDiff
 }
 
+// ── Contractor orders (public order link → in-app inbox) ─────────────────────
+// The owner shares /order/<token>; a contractor fills the structure's
+// questionnaire there and the submission lands in the Orders inbox. The
+// order-form calls run unauthenticated (the token is the gate); the inbox
+// calls are session-authed like history.
+
+export type OrderStatus = 'new' | 'opened' | 'done'
+
+export interface OrderFormInfo {
+  business_name: string
+  templates: string[]
+}
+
+export interface OrderContact {
+  name: string
+  company: string
+  email: string
+  phone: string
+}
+
+export interface OrderSummary {
+  id: number
+  created_at: string
+  status: OrderStatus
+  template: string
+  contact_name: string
+  company: string
+  email: string
+  phone: string
+  project: string
+}
+
+export interface OrderDetail extends OrderSummary {
+  inputs: FormState
+  notes: string
+}
+
+export async function fetchOrderForm(token: string): Promise<OrderFormInfo> {
+  return getJSON<OrderFormInfo>(`/api/order-form/${encodeURIComponent(token)}`)
+}
+
+export async function submitOrder(
+  token: string,
+  template: string,
+  inputs: FormState,
+  contact: OrderContact,
+  project: string,
+  notes: string,
+): Promise<void> {
+  const res = await fetch(`${BASE}/api/order-form/${encodeURIComponent(token)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ template, inputs, contact, project, notes }),
+  })
+  if (!res.ok) throw await apiError(res)
+}
+
+export async function fetchOrderLink(): Promise<string> {
+  const data = await getJSON<{ token: string }>('/api/orders/link')
+  return data.token
+}
+
+export async function rotateOrderLink(): Promise<string> {
+  const res = await fetch(`${BASE}/api/orders/link/rotate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+  })
+  if (!res.ok) throw await apiError(res)
+  return (await res.json()).token as string
+}
+
+export async function listOrders(): Promise<{ orders: OrderSummary[]; newCount: number }> {
+  const data = await getJSON<{ orders: OrderSummary[]; new: number }>('/api/orders')
+  return { orders: data.orders, newCount: data.new }
+}
+
+export async function loadOrder(id: number): Promise<OrderDetail> {
+  return getJSON<OrderDetail>(`/api/orders/${id}`)
+}
+
+export async function setOrderStatus(id: number, status: OrderStatus): Promise<void> {
+  const res = await fetch(`${BASE}/api/orders/${id}/status`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ status }),
+  })
+  if (!res.ok) throw await apiError(res)
+}
+
+export async function deleteOrder(id: number): Promise<void> {
+  const res = await fetch(`${BASE}/api/orders/${id}`, { method: 'DELETE', headers: await authHeaders() })
+  if (!res.ok) throw await apiError(res)
+}
+
 // One paged diagram view: a base64 PNG data URI plus its display name.
 export interface DiagramView {
   name: string

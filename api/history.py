@@ -75,6 +75,24 @@ _TABLES: dict[str, dict[str, str]] = {
         "row_count":        "INTEGER",
         "correction_count": "INTEGER",
     },
+    "orders": {
+        "id":           "INTEGER PRIMARY KEY AUTOINCREMENT",
+        "created_at":   "TEXT",
+        "status":       "TEXT",
+        "template":     "TEXT",
+        "inputs_json":  "TEXT",
+        "contact_name": "TEXT",
+        "company":      "TEXT",
+        "email":        "TEXT",
+        "phone":        "TEXT",
+        "project":      "TEXT",
+        "notes":        "TEXT",
+    },
+    # Single-user local store: at most one row (the one active link token).
+    "order_links": {
+        "token":      "TEXT",
+        "created_at": "TEXT",
+    },
 }
 
 
@@ -262,6 +280,84 @@ def load_review(review_id: int) -> dict[str, Any] | None:
 def delete_review(review_id: int) -> None:
     with _connect() as conn:
         conn.execute("DELETE FROM reviews WHERE id = ?", (review_id,))
+
+
+# ── Contractor orders (public order link → in-app inbox, api/orders.py) ──────
+# Local twins of api/db.py's orders/order_links tables (single-user, no owner).
+
+def get_order_link() -> str | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT token FROM order_links LIMIT 1").fetchone()
+    return row[0] if row else None
+
+
+def set_order_link(token: str) -> None:
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    with _connect() as conn:
+        conn.execute("DELETE FROM order_links")
+        conn.execute("INSERT INTO order_links (token, created_at) VALUES (?, ?)",
+                     (token, now))
+
+
+def order_link_matches(token: str) -> bool:
+    stored = get_order_link()
+    return stored is not None and token == stored
+
+
+def save_order(order: dict[str, Any]) -> int:
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    with _connect() as conn:
+        cur = conn.execute(
+            """INSERT INTO orders (created_at, status, template, inputs_json,
+                   contact_name, company, email, phone, project, notes)
+               VALUES (?, 'new', ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (now, order["template"], json.dumps(order.get("inputs") or {}),
+             order.get("contact_name", ""), order.get("company", ""),
+             order.get("email", ""), order.get("phone", ""),
+             order.get("project", ""), order.get("notes", "")),
+        )
+        return int(cur.lastrowid)
+
+
+def list_orders(limit: int = 200) -> list[dict[str, Any]]:
+    cols = ["id", "created_at", "status", "template", "contact_name",
+            "company", "email", "phone", "project"]
+    with _connect() as conn:
+        rows = conn.execute(
+            f"SELECT {', '.join(cols)} FROM orders ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [dict(zip(cols, row)) for row in rows]
+
+
+def load_order(order_id: int) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute(
+            """SELECT id, created_at, status, template, inputs_json, contact_name,
+                      company, email, phone, project, notes
+               FROM orders WHERE id = ?""",
+            (order_id,),
+        ).fetchone()
+    if row is None:
+        return None
+    return {
+        "id": row[0], "created_at": row[1], "status": row[2], "template": row[3],
+        "inputs": json.loads(row[4] or "{}"), "contact_name": row[5],
+        "company": row[6], "email": row[7], "phone": row[8],
+        "project": row[9], "notes": row[10],
+    }
+
+
+def set_order_status(order_id: int, status: str) -> bool:
+    with _connect() as conn:
+        cur = conn.execute("UPDATE orders SET status = ? WHERE id = ?",
+                           (status, order_id))
+        return bool(cur.rowcount)
+
+
+def delete_order(order_id: int) -> None:
+    with _connect() as conn:
+        conn.execute("DELETE FROM orders WHERE id = ?", (order_id,))
 
 
 # ── Feedback flywheel (api/feedback.py) ──────────────────────────────────────

@@ -22,7 +22,10 @@
 api/                        FastAPI backend (Fly.io via Dockerfile, gunicorn+uvicorn)
   main.py                   All /api/* routes: templates, generate, diagram,
                             export (csv/pdf/xml/xlsx), history, standard-table,
-                            assistant, billing, stripe webhook, admin grant/revoke
+                            assistant, billing, stripe webhook, admin grant/revoke,
+                            orders (public order-form + authed inbox)
+  orders.py                 Contractor order intake: shareable /order/<token> link
+                            (validation + store dispatch; engine-validated submits)
   auth.py                   Clerk RS256 JWT verification (CLERK_DOMAIN → JWKS)
   billing.py                Stripe checkout / portal / webhook handlers
   db.py                     Neon (Postgres) plan store + history persistence

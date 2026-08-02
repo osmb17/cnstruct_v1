@@ -2547,3 +2547,81 @@ table.cuts-table { table-layout: fixed; }
   -webkit-overflow-scrolling: touch;
 }
 .cuts-view { overflow-x: hidden; }
+
+/* ── Contractor order form (/order/<token>) + Orders inbox ─────────────────── */
+
+.order-page {
+  min-height: 100vh;
+  background: var(--bg);
+  display: flex;
+  justify-content: center;
+  padding: 32px 16px 64px;
+}
+.order-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 26px 28px 30px;
+  width: 100%;
+  max-width: 660px;
+  align-self: flex-start;
+}
+.order-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.order-brand-for {
+  font-weight: 700;
+  color: var(--ink);
+}
+.order-title {
+  margin: 0 0 6px;
+  font-size: 1.35rem;
+}
+.order-muted {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.order-fineprint { margin: 6px 0 14px; font-size: 0.78rem; }
+.order-notes { margin-top: 10px; }
+.order-notes textarea { resize: vertical; font-family: inherit; }
+.order-card .btn-generate { margin-top: 16px; }
+.order-card .template-select { width: 100%; margin-bottom: 14px; }
+
+/* Orders inbox modal additions (reuses the history modal shell) */
+.order-link-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+}
+.order-link-label { font-size: 0.82rem; color: var(--muted); }
+.order-link-input {
+  flex: 1;
+  min-width: 220px;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+}
+.order-contact-sub { font-size: 0.78rem; color: var(--muted); }
+.order-row-new td { font-weight: 600; }
+.order-status {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.order-status-new { background: #1a1a1a; border-color: #1a1a1a; color: #fff; }
+.order-status-done { background: #f0fdf4; border-color: #16a34a; color: #166534; }
