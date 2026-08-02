@@ -767,6 +767,18 @@ export interface OrderContact {
   phone: string
 }
 
+export interface OrderFileMeta {
+  id: number
+  filename: string
+  size_bytes: number
+}
+
+// One attachment as sent from the public form: base64 data URI, PDF only.
+export interface OrderFileIn {
+  name: string
+  data: string
+}
+
 export interface OrderSummary {
   id: number
   created_at: string
@@ -777,6 +789,7 @@ export interface OrderSummary {
   email: string
   phone: string
   project: string
+  files: OrderFileMeta[]
 }
 
 export interface OrderDetail extends OrderSummary {
@@ -795,13 +808,34 @@ export async function submitOrder(
   contact: OrderContact,
   project: string,
   notes: string,
+  files: OrderFileIn[] = [],
 ): Promise<void> {
   const res = await fetch(`${BASE}/api/order-form/${encodeURIComponent(token)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ template, inputs, contact, project, notes }),
+    body: JSON.stringify({ template, inputs, contact, project, notes, files }),
   })
   if (!res.ok) throw await apiError(res)
+}
+
+// Download one order attachment (authed; the inbox owner's own orders only).
+export async function downloadOrderFile(
+  orderId: number,
+  file: OrderFileMeta,
+): Promise<void> {
+  const res = await fetch(`${BASE}/api/orders/${orderId}/files/${file.id}`, {
+    headers: await authHeaders(),
+  })
+  if (!res.ok) throw await apiError(res)
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = file.filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
 }
 
 export async function fetchOrderLink(): Promise<string> {

@@ -139,7 +139,8 @@ class TestStoreSchemaParity:
     *_json TEXT columns in SQLite. Everything else matches, column for column.
     """
 
-    @pytest.mark.parametrize("table", ["runs", "reviews", "orders", "order_links"])
+    @pytest.mark.parametrize("table", ["runs", "reviews", "orders", "order_links",
+                                       "order_files"])
     def test_sqlite_columns_mirror_postgres(self, table):
         from api import db, history
         pg = set(db.TABLES[table]) - {"clerk_user_id"}

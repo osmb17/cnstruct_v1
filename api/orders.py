@@ -20,6 +20,8 @@ so a contractor gets "H must be ..." at fill time, not the owner a broken order.
 
 from __future__ import annotations
 
+import base64
+import re
 import secrets
 from typing import Any, Optional
 
@@ -32,6 +34,12 @@ _MAX_INPUT_KEYS = 200
 _MAX_VALUE_LEN = 200
 _MAX_CONTACT_LEN = 200
 _MAX_NOTES_LEN = 4000
+
+# Attachment caps: a few plan sheets, not the whole bid set. PDFs only —
+# checked by magic bytes, not the claimed content type.
+MAX_FILES = 3
+MAX_FILE_BYTES = 10 * 1024 * 1024
+_FILENAME_KEEP = re.compile(r"[^A-Za-z0-9._ ()-]")
 
 
 def new_token() -> str:
@@ -101,6 +109,57 @@ def normalize_order(
         "project": _clip(project, _MAX_CONTACT_LEN, "Project"),
         "notes": _clip(notes, _MAX_NOTES_LEN, "Notes"),
     }
+
+
+def _clean_filename(raw: Any, index: int) -> str:
+    """Basename only, printable subset, always ending in .pdf."""
+    name = raw if isinstance(raw, str) else ""
+    name = name.replace("\\", "/").rsplit("/", 1)[-1]
+    name = _FILENAME_KEEP.sub("", name).strip().lstrip(".")
+    if not name.lower().endswith(".pdf"):
+        name = (name + ".pdf") if name else ""
+    return name[:120] or f"attachment-{index + 1}.pdf"
+
+
+def normalize_files(files: list[Any]) -> list[dict[str, Any]]:
+    """Validate public-form attachments into store-ready records.
+
+    Each item carries {name, data} with data as a base64 data URI (or bare
+    base64). Decodes, verifies the PDF magic (%PDF-), and enforces the count
+    and per-file size caps. Anything that fails rejects the submission — a
+    silently dropped plan sheet would read as an order without one.
+    """
+    files = files or []
+    if len(files) > MAX_FILES:
+        raise HTTPException(
+            status_code=422, detail=f"Please attach at most {MAX_FILES} PDFs.")
+    out: list[dict[str, Any]] = []
+    for i, f in enumerate(files):
+        name = _clean_filename(getattr(f, "name", None) if not isinstance(f, dict)
+                               else f.get("name"), i)
+        raw = getattr(f, "data", None) if not isinstance(f, dict) else f.get("data")
+        if not isinstance(raw, str) or not raw:
+            raise HTTPException(status_code=422, detail=f"{name}: missing file data.")
+        b64 = raw.split(",", 1)[1] if raw.startswith("data:") else raw
+        # Cheap pre-decode cap so an oversized body is rejected before the
+        # decode allocates: base64 inflates by 4/3.
+        if len(b64) > MAX_FILE_BYTES * 4 // 3 + 16:
+            raise HTTPException(
+                status_code=422,
+                detail=f"{name} is too large (max {MAX_FILE_BYTES // (1024 * 1024)} MB).")
+        try:
+            data = base64.b64decode(b64, validate=True)
+        except Exception:
+            raise HTTPException(status_code=422, detail=f"{name}: unreadable file data.")
+        if len(data) > MAX_FILE_BYTES:
+            raise HTTPException(
+                status_code=422,
+                detail=f"{name} is too large (max {MAX_FILE_BYTES // (1024 * 1024)} MB).")
+        if not data.startswith(b"%PDF-"):
+            raise HTTPException(
+                status_code=422, detail=f"{name} is not a PDF. Only PDFs can be attached.")
+        out.append({"filename": name, "content_type": "application/pdf", "data": data})
+    return out
 
 
 # ── Store dispatch (Neon on the server, SQLite locally — same as history) ────
@@ -187,3 +246,31 @@ def delete_order(owner_id: Optional[str], order_id: int) -> None:
     else:
         from api import history
         history.delete_order(order_id)
+
+
+def save_files(owner_id: Optional[str], order_id: int, files: list[dict[str, Any]]) -> None:
+    if not files:
+        return
+    from api import db
+    if db.HAS_DB:
+        db.save_order_files(owner_id, order_id, files)
+    else:
+        from api import history
+        history.save_order_files(order_id, files)
+
+
+def list_files(owner_id: Optional[str], order_id: int) -> list[dict[str, Any]]:
+    from api import db
+    if db.HAS_DB:
+        return db.list_order_files(owner_id, order_id)
+    from api import history
+    return history.list_order_files(order_id)
+
+
+def load_file(owner_id: Optional[str], file_id: int):
+    """(filename, content_type, bytes) or None."""
+    from api import db
+    if db.HAS_DB:
+        return db.load_order_file(owner_id, file_id)
+    from api import history
+    return history.load_order_file(file_id)

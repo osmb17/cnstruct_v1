@@ -131,3 +131,79 @@ class TestSqliteOrderStore:
             orders.set_status(None, oid, "shipped")
         assert exc.value.status_code == 422
         assert orders.set_status(None, 999, "done") is False
+
+
+import base64  # noqa: E402
+
+
+def _pdf_payload(name: str = "plan.pdf", body: bytes = b"%PDF-1.4 fake sheet") -> dict:
+    return {"name": name, "data": "data:application/pdf;base64," + base64.b64encode(body).decode()}
+
+
+class TestNormalizeFiles:
+    def test_accepts_pdf_and_sanitizes_name(self):
+        files = orders.normalize_files([_pdf_payload("../../D72B sheet")])
+        assert len(files) == 1
+        assert files[0]["filename"] == "D72B sheet.pdf"   # basename, .pdf appended
+        assert files[0]["content_type"] == "application/pdf"
+        assert files[0]["data"].startswith(b"%PDF-")
+
+    def test_empty_list_is_fine(self):
+        assert orders.normalize_files([]) == []
+        assert orders.normalize_files(None) == []
+
+    def test_rejects_non_pdf_magic(self):
+        payload = _pdf_payload("sheet.pdf", body=b"MZ not a pdf at all")
+        with pytest.raises(HTTPException) as exc:
+            orders.normalize_files([payload])
+        assert exc.value.status_code == 422
+        assert "not a PDF" in exc.value.detail
+
+    def test_rejects_too_many_files(self):
+        with pytest.raises(HTTPException) as exc:
+            orders.normalize_files([_pdf_payload() for _ in range(orders.MAX_FILES + 1)])
+        assert exc.value.status_code == 422
+
+    def test_rejects_oversized_file(self, monkeypatch):
+        monkeypatch.setattr(orders, "MAX_FILE_BYTES", 64)
+        with pytest.raises(HTTPException) as exc:
+            orders.normalize_files([_pdf_payload(body=b"%PDF-" + b"x" * 100)])
+        assert exc.value.status_code == 422
+        assert "too large" in exc.value.detail
+
+    def test_rejects_garbage_base64(self):
+        with pytest.raises(HTTPException) as exc:
+            orders.normalize_files([{"name": "x.pdf", "data": "data:application/pdf;base64,@@@"}])
+        assert exc.value.status_code == 422
+
+
+class TestOrderFilesStore:
+    def _order_with_files(self) -> int:
+        oid = orders.save(None, orders.normalize_order(
+            TEMPLATE, {}, _contact(), "SR-99", ""))
+        orders.save_files(None, oid, orders.normalize_files(
+            [_pdf_payload("sheet1.pdf"), _pdf_payload("sheet2.pdf", b"%PDF-1.7 two")]))
+        return oid
+
+    def test_roundtrip_and_list_metadata(self, store):
+        oid = self._order_with_files()
+
+        listed = orders.list_files(None, oid)
+        assert [f["filename"] for f in listed] == ["sheet1.pdf", "sheet2.pdf"]
+        assert all(f["size_bytes"] > 0 for f in listed)
+
+        # The inbox list carries the same metadata (never the bytes).
+        entry = orders.list_orders(None)[0]
+        assert [f["filename"] for f in entry["files"]] == ["sheet1.pdf", "sheet2.pdf"]
+
+        filename, ctype, data = orders.load_file(None, listed[1]["id"])
+        assert filename == "sheet2.pdf"
+        assert ctype == "application/pdf"
+        assert data == b"%PDF-1.7 two"
+
+    def test_delete_order_removes_files(self, store):
+        oid = self._order_with_files()
+        fid = orders.list_files(None, oid)[0]["id"]
+        orders.delete_order(None, oid)
+        assert orders.list_files(None, oid) == []
+        assert orders.load_file(None, fid) is None

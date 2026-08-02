@@ -93,6 +93,15 @@ _TABLES: dict[str, dict[str, str]] = {
         "token":      "TEXT",
         "created_at": "TEXT",
     },
+    "order_files": {
+        "id":           "INTEGER PRIMARY KEY AUTOINCREMENT",
+        "order_id":     "INTEGER",
+        "created_at":   "TEXT",
+        "filename":     "TEXT",
+        "content_type": "TEXT",
+        "size_bytes":   "INTEGER",
+        "data":         "BLOB",
+    },
 }
 
 
@@ -327,7 +336,22 @@ def list_orders(limit: int = 200) -> list[dict[str, Any]]:
             f"SELECT {', '.join(cols)} FROM orders ORDER BY id DESC LIMIT ?",
             (limit,),
         ).fetchall()
-    return [dict(zip(cols, row)) for row in rows]
+        out = [dict(zip(cols, row)) for row in rows]
+        # Attachment metadata (never the bytes) for the inbox download chips.
+        ids = [o["id"] for o in out]
+        files_by_order: dict[int, list[dict[str, Any]]] = {}
+        if ids:
+            frows = conn.execute(
+                f"""SELECT order_id, id, filename, size_bytes FROM order_files
+                    WHERE order_id IN ({', '.join('?' * len(ids))}) ORDER BY id""",
+                ids,
+            ).fetchall()
+            for oid, fid, fname, fsize in frows:
+                files_by_order.setdefault(oid, []).append(
+                    {"id": fid, "filename": fname, "size_bytes": fsize})
+    for o in out:
+        o["files"] = files_by_order.get(o["id"], [])
+    return out
 
 
 def load_order(order_id: int) -> dict[str, Any] | None:
@@ -357,7 +381,42 @@ def set_order_status(order_id: int, status: str) -> bool:
 
 def delete_order(order_id: int) -> None:
     with _connect() as conn:
+        conn.execute("DELETE FROM order_files WHERE order_id = ?", (order_id,))
         conn.execute("DELETE FROM orders WHERE id = ?", (order_id,))
+
+
+def save_order_files(order_id: int, files: list[dict[str, Any]]) -> None:
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    with _connect() as conn:
+        for f in files:
+            conn.execute(
+                """INSERT INTO order_files (order_id, created_at, filename,
+                       content_type, size_bytes, data)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (order_id, now, f["filename"], f["content_type"],
+                 len(f["data"]), f["data"]),
+            )
+
+
+def list_order_files(order_id: int) -> list[dict[str, Any]]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT id, filename, size_bytes FROM order_files WHERE order_id = ? ORDER BY id",
+            (order_id,),
+        ).fetchall()
+    return [{"id": r[0], "filename": r[1], "size_bytes": r[2]} for r in rows]
+
+
+def load_order_file(file_id: int):
+    """(filename, content_type, bytes) or None."""
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT filename, content_type, data FROM order_files WHERE id = ?",
+            (file_id,),
+        ).fetchone()
+    if row is None:
+        return None
+    return row[0], row[1], bytes(row[2] or b"")
 
 
 # ── Feedback flywheel (api/feedback.py) ──────────────────────────────────────

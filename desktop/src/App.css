@@ -2625,3 +2625,52 @@ table.cuts-table { table-layout: fixed; }
 }
 .order-status-new { background: #1a1a1a; border-color: #1a1a1a; color: #fff; }
 .order-status-done { background: #f0fdf4; border-color: #16a34a; color: #166534; }
+
+/* Order attachments: chips on the public form + download chips in the inbox */
+.order-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.order-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+.order-file-name {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.order-file-size { color: var(--muted); font-size: 0.74rem; }
+.order-file-remove {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.95rem;
+  padding: 0 2px;
+  line-height: 1;
+}
+.order-file-remove:hover { color: var(--ink); }
+.order-file-add {
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  background: none;
+  padding: 4px 12px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+.order-file-add:hover { color: var(--ink); border-color: var(--ink); }
+.order-row-files { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.order-file-dl { cursor: pointer; }
+.order-file-dl:hover { border-color: var(--ink); }

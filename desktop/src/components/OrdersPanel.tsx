@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { OrderSummary } from '../api'
+import { downloadOrderFile } from '../api'
+import type { OrderFileMeta, OrderSummary } from '../api'
 
 interface Props {
   entries: OrderSummary[]
@@ -80,6 +81,17 @@ export default function OrdersPanel({ entries, link, onRotate, onOpen, onMarkDon
                     {o.contact_name}{o.company ? ` · ${o.company}` : ''}
                     {(o.email || o.phone) && (
                       <div className="order-contact-sub">{o.email || o.phone}</div>
+                    )}
+                    {(o.files ?? []).length > 0 && (
+                      <div className="order-row-files">
+                        {o.files.map((f: OrderFileMeta) => (
+                          <button key={f.id} className="order-file-chip order-file-dl"
+                            title={`Download ${f.filename}`}
+                            onClick={() => downloadOrderFile(o.id, f).catch(() => {})}>
+                            ▤ {f.filename}
+                          </button>
+                        ))}
+                      </div>
                     )}
                   </td>
                   <td>{o.project || '—'}</td>

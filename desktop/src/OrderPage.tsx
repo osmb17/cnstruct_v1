@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ApiError, fetchOrderForm, fetchTemplateSchema, submitOrder,
 } from './api'
-import type { OrderContact } from './api'
+import type { OrderContact, OrderFileIn } from './api'
 import type { FormState, FormValue, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
 import { TEMPLATE_LAYOUTS } from './templateLayouts'
@@ -16,6 +16,26 @@ import './App.css'
 
 const EMPTY_CONTACT: OrderContact = { name: '', company: '', email: '', phone: '' }
 
+// Mirror the server caps (api/orders.py) so a too-big attachment bounces
+// before it uploads, with the same limits in the message.
+const MAX_FILES = 3
+const MAX_FILE_MB = 10
+
+function fmtSize(bytes: number): string {
+  return bytes >= 1024 * 1024
+    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`
+}
+
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  })
+}
+
 export default function OrderPage({ token }: { token: string }) {
   const [businessName, setBusinessName] = useState('')
   const [templates, setTemplates] = useState<string[]>([])
@@ -28,6 +48,9 @@ export default function OrderPage({ token }: { token: string }) {
   const [contact, setContact] = useState<OrderContact>(EMPTY_CONTACT)
   const [project, setProject] = useState('')
   const [notes, setNotes] = useState('')
+  const [attached, setAttached] = useState<{ name: string; size: number; data: string }[]>([])
+  const [fileError, setFileError] = useState<string | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
 
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
@@ -78,12 +101,46 @@ export default function OrderPage({ token }: { token: string }) {
     !sending && !!schema && contact.name.trim() !== '' &&
     (contact.email.trim() !== '' || contact.phone.trim() !== '')
 
+  // Validate + read PDFs picked in the file dialog. Rejects are reported and
+  // skipped; accepted files show as removable chips until submit.
+  async function onPickFiles(list: FileList | null) {
+    if (!list) return
+    setFileError(null)
+    const problems: string[] = []
+    const next = [...attached]
+    for (const file of Array.from(list)) {
+      if (next.length >= MAX_FILES) {
+        problems.push(`At most ${MAX_FILES} PDFs per order.`)
+        break
+      }
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
+      if (!isPdf) {
+        problems.push(`${file.name}: only PDFs can be attached.`)
+        continue
+      }
+      if (file.size > MAX_FILE_MB * 1024 * 1024) {
+        problems.push(`${file.name}: too large (max ${MAX_FILE_MB} MB).`)
+        continue
+      }
+      if (next.some((f) => f.name === file.name && f.size === file.size)) continue
+      try {
+        next.push({ name: file.name, size: file.size, data: await readAsDataUrl(file) })
+      } catch {
+        problems.push(`${file.name}: could not read the file.`)
+      }
+    }
+    setAttached(next)
+    if (problems.length) setFileError(problems.join(' '))
+    if (fileInput.current) fileInput.current.value = ''
+  }
+
   async function onSubmit() {
     if (!canSend) return
     setSending(true)
     setError(null)
     try {
-      await submitOrder(token, selected, values, contact, project, notes)
+      const files: OrderFileIn[] = attached.map((f) => ({ name: f.name, data: f.data }))
+      await submitOrder(token, selected, values, contact, project, notes, files)
       setSent(true)
       window.scrollTo(0, 0)
     } catch (e) {
@@ -131,6 +188,7 @@ export default function OrderPage({ token }: { token: string }) {
           <button className="btn-generate" onClick={() => {
             setSent(false)
             setNotes('')
+            setAttached([])
             if (schema) setValues(seedFormValues(schema.inputs))
           }}>
             Send another order
@@ -184,6 +242,30 @@ export default function OrderPage({ token }: { token: string }) {
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Anything unusual: schedule, delivery, plan sheet references…" />
         </div>
+
+        <label className="control-label">Plan sheets (optional)</label>
+        <p className="order-muted order-fineprint">
+          Attach the relevant plan or detail sheets as PDFs — up to {MAX_FILES} files,
+          {' '}{MAX_FILE_MB} MB each.
+        </p>
+        <input ref={fileInput} type="file" accept="application/pdf,.pdf" multiple
+          style={{ display: 'none' }} onChange={(e) => onPickFiles(e.target.files)} />
+        <div className="order-files">
+          {attached.map((f) => (
+            <span key={`${f.name}-${f.size}`} className="order-file-chip">
+              <span className="order-file-name" title={f.name}>{f.name}</span>
+              <span className="order-file-size">{fmtSize(f.size)}</span>
+              <button className="order-file-remove" aria-label={`Remove ${f.name}`}
+                onClick={() => setAttached(attached.filter((x) => x !== f))}>×</button>
+            </span>
+          ))}
+          {attached.length < MAX_FILES && (
+            <button className="order-file-add" onClick={() => fileInput.current?.click()}>
+              + Attach PDF
+            </button>
+          )}
+        </div>
+        {fileError && <div className="alert warn">{fileError}</div>}
 
         <label className="control-label">Your contact details</label>
         <div className="form-grid">

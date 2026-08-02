@@ -263,6 +263,12 @@ class BugStatusRequest(BaseModel):
     resolution: str = ""
 
 
+class OrderFileIn(BaseModel):
+    """One attached plan sheet: base64 data URI (or bare base64), PDF only."""
+    name: str = ""
+    data: str = ""
+
+
 class OrderSubmitRequest(BaseModel):
     """A contractor's submission from the public order form."""
     template: str
@@ -270,6 +276,7 @@ class OrderSubmitRequest(BaseModel):
     contact: dict[str, str] = {}   # name, company, email, phone
     project: str = ""
     notes: str = ""
+    files: list[OrderFileIn] = []
 
 
 class OrderStatusRequest(BaseModel):
@@ -1224,8 +1231,10 @@ def order_form_submit(token: str, req: OrderSubmitRequest) -> dict[str, Any]:
     template = _resolve_template(req.template)
     order = orders.normalize_order(template, req.inputs, req.contact,
                                    req.project, req.notes)
+    files = orders.normalize_files(req.files)  # PDF magic + size/count caps
     _generate_bars(template, order["inputs"])  # 422s with the engine's message
     order_id = orders.save(owner, order)
+    orders.save_files(owner, order_id, files)
     return {"ok": True, "id": order_id}
 
 
@@ -1263,7 +1272,28 @@ def orders_get(order_id: int, user: Optional[str] = Depends(require_user)) -> di
     tpl = _resolve_registry_name(order.get("template", ""))
     if tpl is not None:
         order["template"] = tpl.name
+    order["files"] = orders.list_files(user, order_id)
     return order
+
+
+@app.get("/api/orders/{order_id}/files/{file_id}")
+def orders_get_file(
+    order_id: int, file_id: int, user: Optional[str] = Depends(require_user)
+) -> Response:
+    """Download one attached PDF (scoped to the caller's own orders)."""
+    from api import orders
+    # order_id is in the path for a readable URL; ownership is checked on the
+    # file row itself, then pinned to the order so ids can't be mixed across
+    # orders in a shared/bookmarked link.
+    hit = orders.load_file(user, file_id)
+    if hit is None or all(f["id"] != file_id for f in orders.list_files(user, order_id)):
+        raise HTTPException(status_code=404, detail="No such attachment")
+    filename, content_type, data = hit
+    return Response(
+        content=data,
+        media_type=content_type or "application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @app.post("/api/orders/{order_id}/status")

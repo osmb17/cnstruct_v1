@@ -149,6 +149,19 @@ TABLES: dict[str, dict[str, str]] = {
         "token":         "TEXT NOT NULL",
         "created_at":    "TIMESTAMPTZ NOT NULL DEFAULT now()",
     },
+    # PDF attachments on contractor orders (plan sheets). Stored inline in
+    # Postgres — low volume, hard-capped per order (api/orders.py), and it
+    # keeps the stack S3-free. Revisit if attachment volume ever grows.
+    "order_files": {
+        "id":            "BIGSERIAL PRIMARY KEY",
+        "clerk_user_id": "TEXT NOT NULL",   # the inbox owner (auth scope)
+        "order_id":      "BIGINT NOT NULL",
+        "created_at":    "TIMESTAMPTZ NOT NULL DEFAULT now()",
+        "filename":      "TEXT NOT NULL DEFAULT ''",
+        "content_type":  "TEXT NOT NULL DEFAULT 'application/pdf'",
+        "size_bytes":    "INTEGER NOT NULL DEFAULT 0",
+        "data":          "BYTEA",
+    },
 }
 
 _INDEXES = (
@@ -156,6 +169,7 @@ _INDEXES = (
     "CREATE INDEX IF NOT EXISTS reviews_user_idx ON reviews (clerk_user_id, id DESC)",
     "CREATE INDEX IF NOT EXISTS orders_user_idx ON orders (clerk_user_id, id DESC)",
     "CREATE UNIQUE INDEX IF NOT EXISTS order_links_token_idx ON order_links (token)",
+    "CREATE INDEX IF NOT EXISTS order_files_order_idx ON order_files (order_id)",
 )
 
 
@@ -515,19 +529,34 @@ def save_order(user_id, order: dict) -> int:
 
 
 _ORDER_LIST_COLS = ["id", "created_at", "status", "template", "contact_name",
-                    "company", "email", "phone", "project"]
+                    "company", "email", "phone", "project", "files"]
 
 
 def list_orders(user_id, limit: int = 200):
+    # Attachment metadata rides along (never the bytes) so the inbox can show
+    # download chips without a per-row fetch.
     with _conn() as c, c.cursor() as cur:
         cur.execute(
-            """SELECT id, to_char(created_at, 'YYYY-MM-DD HH24:MI'), status, template,
-                      contact_name, company, email, phone, project
-               FROM orders WHERE clerk_user_id = %s
-               ORDER BY id DESC LIMIT %s""",
+            """SELECT o.id, to_char(o.created_at, 'YYYY-MM-DD HH24:MI'), o.status,
+                      o.template, o.contact_name, o.company, o.email, o.phone, o.project,
+                      COALESCE(json_agg(json_build_object(
+                          'id', f.id, 'filename', f.filename, 'size_bytes', f.size_bytes)
+                          ORDER BY f.id) FILTER (WHERE f.id IS NOT NULL), '[]')
+               FROM orders o
+               LEFT JOIN order_files f
+                 ON f.order_id = o.id AND f.clerk_user_id = o.clerk_user_id
+               WHERE o.clerk_user_id = %s
+               GROUP BY o.id
+               ORDER BY o.id DESC LIMIT %s""",
             (user_id, limit),
         )
-        return [dict(zip(_ORDER_LIST_COLS, r)) for r in cur.fetchall()]
+        out = []
+        for r in cur.fetchall():
+            row = dict(zip(_ORDER_LIST_COLS, r))
+            if isinstance(row["files"], str):
+                row["files"] = json.loads(row["files"] or "[]")
+            out.append(row)
+        return out
 
 
 def load_order(user_id, order_id):
@@ -562,8 +591,47 @@ def set_order_status(user_id, order_id, status: str) -> bool:
 
 def delete_order(user_id, order_id) -> None:
     with _conn() as c, c.cursor() as cur:
+        cur.execute("DELETE FROM order_files WHERE order_id = %s AND clerk_user_id = %s",
+                    (order_id, user_id))
         cur.execute("DELETE FROM orders WHERE id = %s AND clerk_user_id = %s",
                     (order_id, user_id))
+
+
+def save_order_files(user_id, order_id, files) -> None:
+    """files: [{filename, content_type, data: bytes}] — validated upstream."""
+    with _conn() as c, c.cursor() as cur:
+        for f in files:
+            cur.execute(
+                """INSERT INTO order_files (clerk_user_id, order_id, filename,
+                       content_type, size_bytes, data)
+                   VALUES (%s, %s, %s, %s, %s, %s)""",
+                (user_id, order_id, f["filename"], f["content_type"],
+                 len(f["data"]), f["data"]),
+            )
+
+
+def list_order_files(user_id, order_id):
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            """SELECT id, filename, size_bytes FROM order_files
+               WHERE order_id = %s AND clerk_user_id = %s ORDER BY id""",
+            (order_id, user_id),
+        )
+        return [{"id": r[0], "filename": r[1], "size_bytes": r[2]} for r in cur.fetchall()]
+
+
+def load_order_file(user_id, file_id):
+    """(filename, content_type, bytes) or None."""
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            """SELECT filename, content_type, data FROM order_files
+               WHERE id = %s AND clerk_user_id = %s""",
+            (file_id, user_id),
+        )
+        row = cur.fetchone()
+    if row is None:
+        return None
+    return row[0], row[1], bytes(row[2] or b"")
 
 
 # ── Stripe subscription sync helpers ──────────────────────────────────────────
