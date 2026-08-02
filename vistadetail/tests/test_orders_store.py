@@ -78,22 +78,38 @@ def store(tmp_path, monkeypatch):
     return history
 
 
-class TestOrderLink:
-    def test_get_link_is_stable_until_rotated(self, store):
-        token = orders.get_link(None)
-        assert token and orders.get_link(None) == token
-        assert orders.resolve_link(token) == (True, None)
+class TestOrderLinks:
+    def test_default_link_created_once_and_resolves(self, store):
+        links = orders.list_links(None)
+        assert len(links) == 1 and links[0]["label"] == ""
+        assert orders.list_links(None) == links          # stable across calls
+        assert orders.resolve_link(links[0]["token"]) == (True, None, "")
 
-        fresh = orders.rotate_link(None)
-        assert fresh != token
-        assert orders.resolve_link(token) == (False, None)   # old link is dead
-        assert orders.resolve_link(fresh) == (True, None)
+    def test_named_links_resolve_with_their_label(self, store):
+        orders.list_links(None)                           # seed the default
+        links = orders.create_link(None, "Rios Concrete")
+        assert [l["label"] for l in links] == ["", "Rios Concrete"]
+        named = links[1]
+        assert orders.resolve_link(named["token"]) == (True, None, "Rios Concrete")
+
+    def test_deleting_a_link_kills_only_that_url(self, store):
+        default = orders.list_links(None)[0]
+        named = orders.create_link(None, "Acme GC")[-1]
+        assert orders.delete_link(None, named["id"]) is True
+        assert orders.resolve_link(named["token"]) == (False, None, "")
+        assert orders.resolve_link(default["token"]) == (True, None, "")
+        assert orders.delete_link(None, 999) is False
+
+    def test_rejects_overlong_label(self, store):
+        with pytest.raises(HTTPException) as exc:
+            orders.create_link(None, "x" * 61)
+        assert exc.value.status_code == 422
 
     def test_unknown_and_absurd_tokens_do_not_resolve(self, store):
-        orders.get_link(None)  # a link exists, but these aren't it
-        assert orders.resolve_link("nope") == (False, None)
-        assert orders.resolve_link("") == (False, None)
-        assert orders.resolve_link("x" * 65) == (False, None)
+        orders.list_links(None)  # a link exists, but these aren't it
+        assert orders.resolve_link("nope") == (False, None, "")
+        assert orders.resolve_link("") == (False, None, "")
+        assert orders.resolve_link("x" * 65) == (False, None, "")
 
 
 class TestSqliteOrderStore:
@@ -126,11 +142,41 @@ class TestSqliteOrderStore:
         oid = orders.save(None, self._sample())
         assert orders.set_status(None, oid, "opened") is True
         assert orders.load_order(None, oid)["status"] == "opened"
+        assert orders.set_status(None, oid, "quoted") is True
         assert orders.set_status(None, oid, "done") is True
         with pytest.raises(HTTPException) as exc:
             orders.set_status(None, oid, "shipped")
         assert exc.value.status_code == 422
         assert orders.set_status(None, 999, "done") is False
+
+    def test_summary_and_needed_by_round_trip(self, store):
+        order = orders.normalize_order(
+            TEMPLATE, {}, _contact(), "SR-99", "", needed_by="2026-08-15")
+        order["link_label"] = "Rios Concrete"
+        order["total_weight_lb"] = 1234.5
+        order["total_bars"] = 293
+        order["mark_count"] = 11
+        oid = orders.save(None, order)
+
+        entry = orders.list_orders(None)[0]
+        assert entry["needed_by"] == "2026-08-15"
+        assert entry["link_label"] == "Rios Concrete"
+        assert entry["total_weight_lb"] == 1234.5
+        assert entry["total_bars"] == 293
+        assert orders.load_order(None, oid)["mark_count"] == 11
+
+
+class TestNeededByValidation:
+    def test_accepts_date_and_blank(self):
+        assert orders.normalize_order(
+            TEMPLATE, {}, _contact(), "", "", needed_by="2026-08-15")["needed_by"] == "2026-08-15"
+        assert orders.normalize_order(
+            TEMPLATE, {}, _contact(), "", "")["needed_by"] == ""
+
+    def test_rejects_non_dates(self):
+        with pytest.raises(HTTPException) as exc:
+            orders.normalize_order(TEMPLATE, {}, _contact(), "", "", needed_by="next week")
+        assert exc.value.status_code == 422
 
 
 import base64  # noqa: E402

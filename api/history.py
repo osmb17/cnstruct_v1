@@ -76,21 +76,29 @@ _TABLES: dict[str, dict[str, str]] = {
         "correction_count": "INTEGER",
     },
     "orders": {
-        "id":           "INTEGER PRIMARY KEY AUTOINCREMENT",
-        "created_at":   "TEXT",
-        "status":       "TEXT",
-        "template":     "TEXT",
-        "inputs_json":  "TEXT",
-        "contact_name": "TEXT",
-        "company":      "TEXT",
-        "email":        "TEXT",
-        "phone":        "TEXT",
-        "project":      "TEXT",
-        "notes":        "TEXT",
+        "id":              "INTEGER PRIMARY KEY AUTOINCREMENT",
+        "created_at":      "TEXT",
+        "status":          "TEXT",
+        "template":        "TEXT",
+        "inputs_json":     "TEXT",
+        "contact_name":    "TEXT",
+        "company":         "TEXT",
+        "email":           "TEXT",
+        "phone":           "TEXT",
+        "project":         "TEXT",
+        "notes":           "TEXT",
+        "needed_by":       "TEXT",
+        "link_label":      "TEXT",
+        "total_weight_lb": "REAL",
+        "total_bars":      "INTEGER",
+        "mark_count":      "INTEGER",
     },
-    # Single-user local store: at most one row (the one active link token).
+    # Named order links (id is assigned manually — SQLite's ALTER can't add a
+    # PRIMARY KEY column, and this table predates it).
     "order_links": {
+        "id":         "INTEGER",
         "token":      "TEXT",
+        "label":      "TEXT",
         "created_at": "TEXT",
     },
     "order_files": {
@@ -294,23 +302,48 @@ def delete_review(review_id: int) -> None:
 # ── Contractor orders (public order link → in-app inbox, api/orders.py) ──────
 # Local twins of api/db.py's orders/order_links tables (single-user, no owner).
 
-def get_order_link() -> str | None:
+def _backfill_link_ids(conn: sqlite3.Connection) -> None:
+    """Rows created before named links existed have NULL id/label — repair."""
+    conn.execute("UPDATE order_links SET id = rowid WHERE id IS NULL")
+    conn.execute("UPDATE order_links SET label = '' WHERE label IS NULL")
+
+
+def list_order_links() -> list[dict[str, Any]]:
     with _connect() as conn:
-        row = conn.execute("SELECT token FROM order_links LIMIT 1").fetchone()
+        _backfill_link_ids(conn)
+        rows = conn.execute(
+            "SELECT id, token, label, created_at FROM order_links ORDER BY id"
+        ).fetchall()
+    return [{"id": r[0], "token": r[1], "label": r[2] or "", "created_at": r[3]}
+            for r in rows]
+
+
+def create_order_link(token: str, label: str) -> None:
+    now = datetime.now().strftime("%Y-%m-%d")
+    with _connect() as conn:
+        _backfill_link_ids(conn)
+        next_id = conn.execute(
+            "SELECT COALESCE(MAX(id), 0) + 1 FROM order_links").fetchone()[0]
+        conn.execute(
+            "INSERT INTO order_links (id, token, label, created_at) VALUES (?, ?, ?, ?)",
+            (next_id, token, label, now))
+
+
+def delete_order_link(link_id: int) -> bool:
+    with _connect() as conn:
+        _backfill_link_ids(conn)
+        cur = conn.execute("DELETE FROM order_links WHERE id = ?", (link_id,))
+        return bool(cur.rowcount)
+
+
+def find_order_link(token: str) -> str | None:
+    """The link's label, or None when no such token (single-user: no owner)."""
+    with _connect() as conn:
+        _backfill_link_ids(conn)
+        row = conn.execute(
+            "SELECT COALESCE(label, '') FROM order_links WHERE token = ?", (token,)
+        ).fetchone()
     return row[0] if row else None
-
-
-def set_order_link(token: str) -> None:
-    now = datetime.now().strftime("%Y-%m-%d %H:%M")
-    with _connect() as conn:
-        conn.execute("DELETE FROM order_links")
-        conn.execute("INSERT INTO order_links (token, created_at) VALUES (?, ?)",
-                     (token, now))
-
-
-def order_link_matches(token: str) -> bool:
-    stored = get_order_link()
-    return stored is not None and token == stored
 
 
 def save_order(order: dict[str, Any]) -> int:
@@ -318,19 +351,24 @@ def save_order(order: dict[str, Any]) -> int:
     with _connect() as conn:
         cur = conn.execute(
             """INSERT INTO orders (created_at, status, template, inputs_json,
-                   contact_name, company, email, phone, project, notes)
-               VALUES (?, 'new', ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   contact_name, company, email, phone, project, notes,
+                   needed_by, link_label, total_weight_lb, total_bars, mark_count)
+               VALUES (?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (now, order["template"], json.dumps(order.get("inputs") or {}),
              order.get("contact_name", ""), order.get("company", ""),
              order.get("email", ""), order.get("phone", ""),
-             order.get("project", ""), order.get("notes", "")),
+             order.get("project", ""), order.get("notes", ""),
+             order.get("needed_by", ""), order.get("link_label", ""),
+             float(order.get("total_weight_lb", 0)),
+             int(order.get("total_bars", 0)), int(order.get("mark_count", 0))),
         )
         return int(cur.lastrowid)
 
 
 def list_orders(limit: int = 200) -> list[dict[str, Any]]:
     cols = ["id", "created_at", "status", "template", "contact_name",
-            "company", "email", "phone", "project"]
+            "company", "email", "phone", "project", "needed_by", "link_label",
+            "total_weight_lb", "total_bars", "mark_count"]
     with _connect() as conn:
         rows = conn.execute(
             f"SELECT {', '.join(cols)} FROM orders ORDER BY id DESC LIMIT ?",
@@ -351,6 +389,12 @@ def list_orders(limit: int = 200) -> list[dict[str, Any]]:
                     {"id": fid, "filename": fname, "size_bytes": fsize})
     for o in out:
         o["files"] = files_by_order.get(o["id"], [])
+        # Legacy rows predate these columns; keep the shapes non-null.
+        o["needed_by"] = o["needed_by"] or ""
+        o["link_label"] = o["link_label"] or ""
+        o["total_weight_lb"] = o["total_weight_lb"] or 0.0
+        o["total_bars"] = o["total_bars"] or 0
+        o["mark_count"] = o["mark_count"] or 0
     return out
 
 
@@ -358,7 +402,8 @@ def load_order(order_id: int) -> dict[str, Any] | None:
     with _connect() as conn:
         row = conn.execute(
             """SELECT id, created_at, status, template, inputs_json, contact_name,
-                      company, email, phone, project, notes
+                      company, email, phone, project, notes, needed_by, link_label,
+                      total_weight_lb, total_bars, mark_count
                FROM orders WHERE id = ?""",
             (order_id,),
         ).fetchone()
@@ -369,6 +414,9 @@ def load_order(order_id: int) -> dict[str, Any] | None:
         "inputs": json.loads(row[4] or "{}"), "contact_name": row[5],
         "company": row[6], "email": row[7], "phone": row[8],
         "project": row[9], "notes": row[10],
+        "needed_by": row[11] or "", "link_label": row[12] or "",
+        "total_weight_lb": row[13] or 0.0, "total_bars": row[14] or 0,
+        "mark_count": row[15] or 0,
     }
 
 

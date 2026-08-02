@@ -317,6 +317,22 @@ export async function downloadExport(
   URL.revokeObjectURL(url)
 }
 
+// Fetch the GLB 3D model for the in-app viewer. Returns the raw bytes: the
+// viewer both parses the JSON chunk (legend from material extras) and feeds
+// the same buffer to <model-viewer> via a blob URL.
+export async function fetchGlbModel(
+  template: string,
+  inputs: FormState,
+): Promise<ArrayBuffer> {
+  const res = await fetch(`${BASE}/api/export/glb`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ template, inputs, job_info: {}, call_ai: false }),
+  })
+  if (!res.ok) throw await apiError(res)
+  return res.arrayBuffer()
+}
+
 function filenameFromDisposition(header: string | null): string | null {
   if (!header) return null
   const m = /filename="?([^"]+)"?/.exec(header)
@@ -753,11 +769,20 @@ export async function assistantChangesDiff(
 // order-form calls run unauthenticated (the token is the gate); the inbox
 // calls are session-authed like history.
 
-export type OrderStatus = 'new' | 'opened' | 'done'
+export type OrderStatus = 'new' | 'opened' | 'quoted' | 'done'
 
 export interface OrderFormInfo {
   business_name: string
   templates: string[]
+}
+
+// A named share link: one per GC/project, so orders say where they came from
+// and one relationship's link can be killed without rotating everyone's.
+export interface OrderLink {
+  id: number
+  token: string
+  label: string        // '' = the default link
+  created_at: string
 }
 
 export interface OrderContact {
@@ -789,6 +814,11 @@ export interface OrderSummary {
   email: string
   phone: string
   project: string
+  needed_by: string          // YYYY-MM-DD or ''
+  link_label: string         // which named link it came through ('' = default)
+  total_weight_lb: number    // engine summary captured at submit time
+  total_bars: number
+  mark_count: number
   files: OrderFileMeta[]
 }
 
@@ -808,26 +838,37 @@ export async function submitOrder(
   contact: OrderContact,
   project: string,
   notes: string,
+  neededBy = '',
   files: OrderFileIn[] = [],
 ): Promise<void> {
   const res = await fetch(`${BASE}/api/order-form/${encodeURIComponent(token)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ template, inputs, contact, project, notes, files }),
+    body: JSON.stringify({
+      template, inputs, contact, project, notes, needed_by: neededBy, files,
+    }),
   })
   if (!res.ok) throw await apiError(res)
 }
 
-// Download one order attachment (authed; the inbox owner's own orders only).
+// Fetch one order attachment as a Blob (authed; the owner's own orders only).
+export async function fetchOrderFileBlob(
+  orderId: number,
+  fileId: number,
+): Promise<Blob> {
+  const res = await fetch(`${BASE}/api/orders/${orderId}/files/${fileId}`, {
+    headers: await authHeaders(),
+  })
+  if (!res.ok) throw await apiError(res)
+  return res.blob()
+}
+
+// Download one order attachment via a temporary object URL.
 export async function downloadOrderFile(
   orderId: number,
   file: OrderFileMeta,
 ): Promise<void> {
-  const res = await fetch(`${BASE}/api/orders/${orderId}/files/${file.id}`, {
-    headers: await authHeaders(),
-  })
-  if (!res.ok) throw await apiError(res)
-  const blob = await res.blob()
+  const blob = await fetchOrderFileBlob(orderId, file.id)
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -838,18 +879,26 @@ export async function downloadOrderFile(
   URL.revokeObjectURL(url)
 }
 
-export async function fetchOrderLink(): Promise<string> {
-  const data = await getJSON<{ token: string }>('/api/orders/link')
-  return data.token
+export async function fetchOrderLinks(): Promise<OrderLink[]> {
+  const data = await getJSON<{ links: OrderLink[] }>('/api/orders/links')
+  return data.links
 }
 
-export async function rotateOrderLink(): Promise<string> {
-  const res = await fetch(`${BASE}/api/orders/link/rotate`, {
+export async function createOrderLink(label: string): Promise<OrderLink[]> {
+  const res = await fetch(`${BASE}/api/orders/links`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ label }),
   })
   if (!res.ok) throw await apiError(res)
-  return (await res.json()).token as string
+  return (await res.json()).links as OrderLink[]
+}
+
+export async function deleteOrderLink(id: number): Promise<void> {
+  const res = await fetch(`${BASE}/api/orders/links/${id}`, {
+    method: 'DELETE', headers: await authHeaders(),
+  })
+  if (!res.ok) throw await apiError(res)
 }
 
 export async function listOrders(): Promise<{ orders: OrderSummary[]; newCount: number }> {

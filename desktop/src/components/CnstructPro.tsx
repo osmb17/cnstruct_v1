@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   proHealthOk, uploadProJob, pollProJob, getProArtifacts, getProRows,
   proArtifactUrl, proPageImageUrl, proXlsxUrl, overrideProRow, acceptProRows,
-  getProProgress, PRO_BASE,
+  getProProgress, getProJob, PRO_BASE,
 } from '../proApi'
 import type { ProProgressEvent } from '../proApi'
 import type { ProJob, ProArtifact, ProRow } from '../proApi'
@@ -186,7 +186,9 @@ function modelLabel(v?: string | null): string {
 // Filter token: 'all' | 'review' | 's:<StructureLabel>'.
 type RowFilter = string
 
-export default function CnstructPro() {
+// seedJobId: a PRO job started elsewhere (an order attachment sent to PRO) —
+// adopted on mount so the handoff lands straight in the results workspace.
+export default function CnstructPro({ seedJobId = null }: { seedJobId?: string | null }) {
   const [backendOk, setBackendOk] = useState<boolean | null>(null)
   const [file, setFile] = useState<File | null>(null)
   const [dragOver, setDragOver] = useState(false)
@@ -532,6 +534,26 @@ export default function CnstructPro() {
     }
   }
 
+  // Adopt a job and follow it to completion — shared by Extract (right after
+  // its upload) and the order-attachment handoff (job started in the inbox).
+  async function followJob(created: ProJob, ctrl: AbortController) {
+    setJob(created)
+    startProgressPolling(created.job_id)
+    const final = created.status === 'completed'
+      ? created
+      : await pollProJob(created.job_id, setJob, { signal: ctrl.signal })
+    const art = await getProArtifacts(final.job_id)
+    setArtifacts(art)
+    if (final.status === 'completed') {
+      setFilter('all')
+      setSelectedIdx(null)
+      setRowNotes({})
+      await refreshRows(final.job_id)
+    } else if (final.status === 'failed') {
+      setError(final.error || final.message || 'Extraction failed.')
+    }
+  }
+
   async function onExtract() {
     if (!file) return
     pollAbort.current?.abort()
@@ -545,19 +567,7 @@ export default function CnstructPro() {
     setProgress(null)
     try {
       const created = await uploadProJob(file, { pages })
-      setJob(created)
-      startProgressPolling(created.job_id)
-      const final = await pollProJob(created.job_id, setJob, { signal: ctrl.signal })
-      const art = await getProArtifacts(final.job_id)
-      setArtifacts(art)
-      if (final.status === 'completed') {
-        setFilter('all')
-        setSelectedIdx(null)
-        setRowNotes({})
-        await refreshRows(final.job_id)
-      } else if (final.status === 'failed') {
-        setError(final.error || final.message || 'Extraction failed.')
-      }
+      await followJob(created, ctrl)
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -565,6 +575,39 @@ export default function CnstructPro() {
       setBusy(false)
     }
   }
+
+  // Order-attachment handoff: the App already uploaded the PDF and started the
+  // job; look it up and follow it like a local extract.
+  const seededRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!seedJobId || seededRef.current === seedJobId) return
+    seededRef.current = seedJobId
+    pollAbort.current?.abort()
+    const ctrl = new AbortController()
+    pollAbort.current = ctrl
+    setBusy(true)
+    setError(null)
+    setRows(null)
+    setArtifacts([])
+    setProgress(null)
+    resetJobSentiment()
+    getProJob(seedJobId)
+      .then((created) => followJob(created, ctrl))
+      .catch((e) => {
+        // An aborted poll isn't an error to show: StrictMode's double-mount
+        // (and any re-seed) cancels the superseded run's controller.
+        if (!ctrl.signal.aborted) setError((e as Error).message)
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) {
+          stopProgressPolling()
+          setBusy(false)
+        }
+      })
+    // followJob is stable in practice (state setters + refs); re-running on
+    // seedJobId alone is the intended contract.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seedJobId])
 
   // Two states: an upload-focused empty state (no job yet), then a results
   // workspace once a job exists — the uploader collapses to a compact source

@@ -27,7 +27,9 @@ from typing import Any, Optional
 
 from fastapi import HTTPException
 
-ORDER_STATUSES = ("new", "opened", "done")
+ORDER_STATUSES = ("new", "opened", "quoted", "done")
+_NEEDED_BY = re.compile(r"^\d{4}-\d{2}-\d{2}$")   # what <input type=date> emits
+_MAX_LABEL_LEN = 60
 
 # Field caps: an order is a filled-out questionnaire, not a document drop.
 _MAX_INPUT_KEYS = 200
@@ -53,6 +55,7 @@ def normalize_order(
     contact: dict[str, str],
     project: str,
     notes: str,
+    needed_by: str = "",
 ) -> dict[str, Any]:
     """Validate a public submission and flatten it for the store layer.
 
@@ -99,6 +102,10 @@ def normalize_order(
             status_code=422,
             detail="Please add an email or phone number so we can reach you.")
 
+    needed_by = _clip(needed_by, 10, "Needed-by date")
+    if needed_by and not _NEEDED_BY.match(needed_by):
+        raise HTTPException(status_code=422, detail="Needed-by date must be YYYY-MM-DD.")
+
     return {
         "template": template.name,
         "inputs": clean_inputs,
@@ -108,6 +115,7 @@ def normalize_order(
         "phone": phone,
         "project": _clip(project, _MAX_CONTACT_LEN, "Project"),
         "notes": _clip(notes, _MAX_NOTES_LEN, "Notes"),
+        "needed_by": needed_by,
     }
 
 
@@ -164,45 +172,58 @@ def normalize_files(files: list[Any]) -> list[dict[str, Any]]:
 
 # ── Store dispatch (Neon on the server, SQLite locally — same as history) ────
 
-def get_link(user_id: Optional[str]) -> str:
-    """The caller's order-link token, creating one on first use."""
+def list_links(user_id: Optional[str]) -> list[dict[str, Any]]:
+    """The caller's named order links, creating the default one on first use."""
     from api import db
     if db.HAS_DB:
-        token = db.get_order_link(user_id)
-        if token is None:
-            db.set_order_link(user_id, new_token())
-            token = db.get_order_link(user_id)
-        return token
+        links = db.list_order_links(user_id)
+        if not links:
+            db.create_order_link(user_id, new_token(), "")
+            links = db.list_order_links(user_id)
+        return links
     from api import history
-    token = history.get_order_link()
-    if token is None:
-        token = new_token()
-        history.set_order_link(token)
-    return token
+    links = history.list_order_links()
+    if not links:
+        history.create_order_link(new_token(), "")
+        links = history.list_order_links()
+    return links
 
 
-def rotate_link(user_id: Optional[str]) -> str:
-    """Replace the caller's token — the old link stops working immediately."""
-    token = new_token()
+def create_link(user_id: Optional[str], label: str) -> list[dict[str, Any]]:
+    label = (label or "").strip()
+    if len(label) > _MAX_LABEL_LEN:
+        raise HTTPException(status_code=422, detail="Link name is too long.")
     from api import db
     if db.HAS_DB:
-        db.set_order_link(user_id, token)
+        db.create_order_link(user_id, new_token(), label)
     else:
         from api import history
-        history.set_order_link(token)
-    return token
+        history.create_order_link(new_token(), label)
+    return list_links(user_id)
 
 
-def resolve_link(token: str) -> tuple[bool, Optional[str]]:
-    """(valid, owner_user_id). Owner is None in local single-user mode."""
-    if not token or len(token) > 64:
-        return False, None
+def delete_link(user_id: Optional[str], link_id: int) -> bool:
+    """Kill one link. Its orders stay; the URL just stops working."""
     from api import db
     if db.HAS_DB:
-        owner = db.find_order_link_owner(token)
-        return owner is not None, owner
+        return db.delete_order_link(user_id, link_id)
     from api import history
-    return history.order_link_matches(token), None
+    return history.delete_order_link(link_id)
+
+
+def resolve_link(token: str) -> tuple[bool, Optional[str], str]:
+    """(valid, owner_user_id, label). Owner is None in local single-user mode."""
+    if not token or len(token) > 64:
+        return False, None, ""
+    from api import db
+    if db.HAS_DB:
+        hit = db.find_order_link(token)
+        if hit is None:
+            return False, None, ""
+        return True, hit[0], hit[1]
+    from api import history
+    label = history.find_order_link(token)
+    return (label is not None), None, (label or "")
 
 
 def save(owner_id: Optional[str], order: dict[str, Any]) -> int:

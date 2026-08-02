@@ -276,11 +276,16 @@ class OrderSubmitRequest(BaseModel):
     contact: dict[str, str] = {}   # name, company, email, phone
     project: str = ""
     notes: str = ""
+    needed_by: str = ""            # YYYY-MM-DD or ""
     files: list[OrderFileIn] = []
 
 
 class OrderStatusRequest(BaseModel):
-    status: str = "new"            # new | opened | done
+    status: str = "new"            # new | opened | quoted | done
+
+
+class OrderLinkCreateRequest(BaseModel):
+    label: str = ""                # e.g. the GC or project this link goes to
 
 
 class AssistantKeyRequest(BaseModel):
@@ -1205,7 +1210,7 @@ def history_delete(run_id: int, user: Optional[str] = Depends(require_user)) -> 
 def order_form_info(token: str) -> dict[str, Any]:
     """What the public form needs to render: who it is for + the template list."""
     from api import orders
-    valid, owner = orders.resolve_link(token)
+    valid, owner, _label = orders.resolve_link(token)
     if not valid:
         raise HTTPException(status_code=404, detail="This order link is not valid.")
     from api import profile as profile_store
@@ -1222,35 +1227,75 @@ def order_form_submit(token: str, req: OrderSubmitRequest) -> dict[str, Any]:
 
     The inputs are run through the actual engine before anything is stored, so
     an out-of-range dimension bounces back to the contractor at fill time (as a
-    422 with the engine's message) instead of arriving as a broken order.
+    422 with the engine's message) instead of arriving as a broken order. The
+    run's summary (weight/bars/marks) is stored on the order so the inbox can
+    quote straight off the row.
     """
     from api import orders
-    valid, owner = orders.resolve_link(token)
+    valid, owner, label = orders.resolve_link(token)
     if not valid:
         raise HTTPException(status_code=404, detail="This order link is not valid.")
     template = _resolve_template(req.template)
     order = orders.normalize_order(template, req.inputs, req.contact,
-                                   req.project, req.notes)
+                                   req.project, req.notes, req.needed_by)
     files = orders.normalize_files(req.files)  # PDF magic + size/count caps
-    _generate_bars(template, order["inputs"])  # 422s with the engine's message
+    bars, _params, _log = _generate_bars(template, order["inputs"])  # 422s w/ engine message
+    order["link_label"] = label
+    order["total_weight_lb"] = barlist_total_weight_lb(bars)
+    order["total_bars"] = sum(b.qty for b in bars)
+    order["mark_count"] = len({b.mark for b in bars})
     order_id = orders.save(owner, order)
     orders.save_files(owner, order_id, files)
     return {"ok": True, "id": order_id}
 
 
-# NOTE: declared before /api/orders/{order_id} so "link" isn't eaten as an id.
+# NOTE: declared before /api/orders/{order_id} so "links" isn't eaten as an id.
+@app.get("/api/orders/links")
+def order_links_list(user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """The caller's named order links (the default one is created on first use)."""
+    from api import orders
+    return {"links": orders.list_links(user)}
+
+
+@app.post("/api/orders/links")
+def order_links_create(
+    req: OrderLinkCreateRequest, user: Optional[str] = Depends(require_user)
+) -> dict[str, Any]:
+    """Add a named link (one per GC/project) and return the updated list."""
+    from api import orders
+    return {"links": orders.create_link(user, req.label)}
+
+
+@app.delete("/api/orders/links/{link_id}")
+def order_links_delete(
+    link_id: int, user: Optional[str] = Depends(require_user)
+) -> dict[str, Any]:
+    """Kill one link. Its past orders stay; the URL stops working."""
+    from api import orders
+    if not orders.delete_link(user, link_id):
+        raise HTTPException(status_code=404, detail=f"No link with id {link_id}")
+    return {"ok": True}
+
+
+# Back-compat shims for app bundles that predate named links: both operate on
+# the default (unlabeled) link.
 @app.get("/api/orders/link")
 def order_link(user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
-    """The caller's shareable order-link token (created on first use)."""
     from api import orders
-    return {"token": orders.get_link(user)}
+    links = orders.list_links(user)
+    default = next((l for l in links if not l["label"]), links[0])
+    return {"token": default["token"]}
 
 
 @app.post("/api/orders/link/rotate")
 def order_link_rotate(user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
-    """Replace the caller's order link. The old link stops working immediately."""
     from api import orders
-    return {"token": orders.rotate_link(user)}
+    links = orders.list_links(user)
+    default = next((l for l in links if not l["label"]), links[0])
+    orders.delete_link(user, default["id"])
+    fresh = orders.create_link(user, default["label"])
+    newest = fresh[-1]
+    return {"token": newest["token"]}
 
 
 @app.get("/api/orders")

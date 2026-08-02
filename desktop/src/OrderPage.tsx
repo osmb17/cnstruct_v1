@@ -47,6 +47,7 @@ export default function OrderPage({ token }: { token: string }) {
   const [values, setValues] = useState<FormState>({})
   const [contact, setContact] = useState<OrderContact>(EMPTY_CONTACT)
   const [project, setProject] = useState('')
+  const [neededBy, setNeededBy] = useState('')
   const [notes, setNotes] = useState('')
   const [attached, setAttached] = useState<{ name: string; size: number; data: string }[]>([])
   const [fileError, setFileError] = useState<string | null>(null)
@@ -140,7 +141,7 @@ export default function OrderPage({ token }: { token: string }) {
     setError(null)
     try {
       const files: OrderFileIn[] = attached.map((f) => ({ name: f.name, data: f.data }))
-      await submitOrder(token, selected, values, contact, project, notes, files)
+      await submitOrder(token, selected, values, contact, project, notes, neededBy, files)
       setSent(true)
       window.scrollTo(0, 0)
     } catch (e) {
@@ -188,6 +189,7 @@ export default function OrderPage({ token }: { token: string }) {
           <button className="btn-generate" onClick={() => {
             setSent(false)
             setNotes('')
+            setNeededBy('')
             setAttached([])
             if (schema) setValues(seedFormValues(schema.inputs))
           }}>
@@ -234,6 +236,11 @@ export default function OrderPage({ token }: { token: string }) {
             <label>Project name</label>
             <input className="field-input" value={project}
               onChange={(e) => setProject(e.target.value)} placeholder="e.g. SR-99 offramp" />
+          </div>
+          <div className="field">
+            <label>Needed by</label>
+            <input className="field-input" type="date" value={neededBy}
+              onChange={(e) => setNeededBy(e.target.value)} />
           </div>
         </div>
         <div className="field order-notes">

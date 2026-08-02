@@ -129,24 +129,35 @@ TABLES: dict[str, dict[str, str]] = {
         "correction_count": "INTEGER NOT NULL DEFAULT 0",
     },
     # Contractor orders submitted through the public order link (api/orders.py).
+    # The engine summary (weight/bars/marks) is computed at submit time — the
+    # inputs were engine-validated anyway — so the inbox can quote from the row.
     "orders": {
-        "id":            "BIGSERIAL PRIMARY KEY",
-        "clerk_user_id": "TEXT NOT NULL",   # the inbox owner (link creator)
-        "created_at":    "TIMESTAMPTZ NOT NULL DEFAULT now()",
-        "status":        "TEXT NOT NULL DEFAULT 'new'",
-        "template":      "TEXT NOT NULL",
-        "inputs":        "JSONB NOT NULL DEFAULT '{}'",
-        "contact_name":  "TEXT DEFAULT ''",
-        "company":       "TEXT DEFAULT ''",
-        "email":         "TEXT DEFAULT ''",
-        "phone":         "TEXT DEFAULT ''",
-        "project":       "TEXT DEFAULT ''",
-        "notes":         "TEXT DEFAULT ''",
+        "id":              "BIGSERIAL PRIMARY KEY",
+        "clerk_user_id":   "TEXT NOT NULL",   # the inbox owner (link creator)
+        "created_at":      "TIMESTAMPTZ NOT NULL DEFAULT now()",
+        "status":          "TEXT NOT NULL DEFAULT 'new'",
+        "template":        "TEXT NOT NULL",
+        "inputs":          "JSONB NOT NULL DEFAULT '{}'",
+        "contact_name":    "TEXT DEFAULT ''",
+        "company":         "TEXT DEFAULT ''",
+        "email":           "TEXT DEFAULT ''",
+        "phone":           "TEXT DEFAULT ''",
+        "project":         "TEXT DEFAULT ''",
+        "notes":           "TEXT DEFAULT ''",
+        "needed_by":       "TEXT DEFAULT ''",           # YYYY-MM-DD or ''
+        "link_label":      "TEXT DEFAULT ''",           # which named link it came through
+        "total_weight_lb": "DOUBLE PRECISION NOT NULL DEFAULT 0",
+        "total_bars":      "INTEGER NOT NULL DEFAULT 0",
+        "mark_count":      "INTEGER NOT NULL DEFAULT 0",
     },
-    # One active order-link token per user; rotating replaces it in place.
+    # Named order links, several per user (one per GC/project); deleting a row
+    # kills that link. Rows created before labels existed migrate in place —
+    # _MIGRATIONS drops the old one-row-per-user primary key.
     "order_links": {
-        "clerk_user_id": "TEXT PRIMARY KEY",
+        "id":            "BIGSERIAL PRIMARY KEY",
+        "clerk_user_id": "TEXT NOT NULL",
         "token":         "TEXT NOT NULL",
+        "label":         "TEXT NOT NULL DEFAULT ''",
         "created_at":    "TIMESTAMPTZ NOT NULL DEFAULT now()",
     },
     # PDF attachments on contractor orders (plan sheets). Stored inline in
@@ -169,7 +180,16 @@ _INDEXES = (
     "CREATE INDEX IF NOT EXISTS reviews_user_idx ON reviews (clerk_user_id, id DESC)",
     "CREATE INDEX IF NOT EXISTS orders_user_idx ON orders (clerk_user_id, id DESC)",
     "CREATE UNIQUE INDEX IF NOT EXISTS order_links_token_idx ON order_links (token)",
+    "CREATE INDEX IF NOT EXISTS order_links_user_idx ON order_links (clerk_user_id)",
     "CREATE INDEX IF NOT EXISTS order_files_order_idx ON order_files (order_id)",
+)
+
+# One-off idempotent migrations, run after the ADD COLUMN pass. Keep each
+# statement safe to re-run on every boot.
+_MIGRATIONS = (
+    # order_links began life keyed one-row-per-user; named links need several
+    # rows per user, so the old primary key has to go (id carries identity now).
+    "ALTER TABLE order_links DROP CONSTRAINT IF EXISTS order_links_pkey",
 )
 
 
@@ -191,6 +211,8 @@ def init_db() -> None:
                     f'ALTER TABLE {table} ADD COLUMN IF NOT EXISTS "{name}" {ddl}'
                 )
         for stmt in _INDEXES:
+            cur.execute(stmt)
+        for stmt in _MIGRATIONS:
             cur.execute(stmt)
 
 
@@ -488,29 +510,39 @@ def update_review_rows(user_id, review_id, rows) -> bool:
 
 # ── Contractor orders (public order link → in-app inbox, api/orders.py) ──────
 
-def get_order_link(user_id) -> Optional[str]:
-    with _conn() as c, c.cursor() as cur:
-        cur.execute("SELECT token FROM order_links WHERE clerk_user_id = %s", (user_id,))
-        row = cur.fetchone()
-    return row[0] if row else None
-
-
-def set_order_link(user_id, token: str) -> None:
+def list_order_links(user_id):
     with _conn() as c, c.cursor() as cur:
         cur.execute(
-            """INSERT INTO order_links (clerk_user_id, token, created_at)
-               VALUES (%s, %s, now())
-               ON CONFLICT (clerk_user_id) DO UPDATE SET
-                   token = EXCLUDED.token, created_at = now()""",
-            (user_id, token),
+            """SELECT id, token, label, to_char(created_at, 'YYYY-MM-DD')
+               FROM order_links WHERE clerk_user_id = %s ORDER BY id""",
+            (user_id,),
+        )
+        return [{"id": r[0], "token": r[1], "label": r[2] or "", "created_at": r[3]}
+                for r in cur.fetchall()]
+
+
+def create_order_link(user_id, token: str, label: str) -> None:
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            "INSERT INTO order_links (clerk_user_id, token, label) VALUES (%s, %s, %s)",
+            (user_id, token, label),
         )
 
 
-def find_order_link_owner(token: str) -> Optional[str]:
+def delete_order_link(user_id, link_id) -> bool:
     with _conn() as c, c.cursor() as cur:
-        cur.execute("SELECT clerk_user_id FROM order_links WHERE token = %s", (token,))
+        cur.execute("DELETE FROM order_links WHERE id = %s AND clerk_user_id = %s",
+                    (link_id, user_id))
+        return bool(cur.rowcount)
+
+
+def find_order_link(token: str):
+    """(owner_user_id, label) or None."""
+    with _conn() as c, c.cursor() as cur:
+        cur.execute("SELECT clerk_user_id, COALESCE(label, '') FROM order_links WHERE token = %s",
+                    (token,))
         row = cur.fetchone()
-    return row[0] if row else None
+    return (row[0], row[1]) if row else None
 
 
 def save_order(user_id, order: dict) -> int:
@@ -518,18 +550,25 @@ def save_order(user_id, order: dict) -> int:
     with _conn() as c, c.cursor() as cur:
         cur.execute(
             """INSERT INTO orders (clerk_user_id, template, inputs, contact_name,
-                   company, email, phone, project, notes)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                   company, email, phone, project, notes, needed_by, link_label,
+                   total_weight_lb, total_bars, mark_count)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               RETURNING id""",
             (user_id, order["template"], Json(order.get("inputs") or {}),
              order.get("contact_name", ""), order.get("company", ""),
              order.get("email", ""), order.get("phone", ""),
-             order.get("project", ""), order.get("notes", "")),
+             order.get("project", ""), order.get("notes", ""),
+             order.get("needed_by", ""), order.get("link_label", ""),
+             float(order.get("total_weight_lb", 0)),
+             int(order.get("total_bars", 0)), int(order.get("mark_count", 0))),
         )
         return int(cur.fetchone()[0])
 
 
 _ORDER_LIST_COLS = ["id", "created_at", "status", "template", "contact_name",
-                    "company", "email", "phone", "project", "files"]
+                    "company", "email", "phone", "project", "needed_by",
+                    "link_label", "total_weight_lb", "total_bars", "mark_count",
+                    "files"]
 
 
 def list_orders(user_id, limit: int = 200):
@@ -539,6 +578,8 @@ def list_orders(user_id, limit: int = 200):
         cur.execute(
             """SELECT o.id, to_char(o.created_at, 'YYYY-MM-DD HH24:MI'), o.status,
                       o.template, o.contact_name, o.company, o.email, o.phone, o.project,
+                      COALESCE(o.needed_by, ''), COALESCE(o.link_label, ''),
+                      o.total_weight_lb, o.total_bars, o.mark_count,
                       COALESCE(json_agg(json_build_object(
                           'id', f.id, 'filename', f.filename, 'size_bytes', f.size_bytes)
                           ORDER BY f.id) FILTER (WHERE f.id IS NOT NULL), '[]')
@@ -563,7 +604,9 @@ def load_order(user_id, order_id):
     with _conn() as c, c.cursor() as cur:
         cur.execute(
             """SELECT id, to_char(created_at, 'YYYY-MM-DD HH24:MI'), status, template,
-                      inputs, contact_name, company, email, phone, project, notes
+                      inputs, contact_name, company, email, phone, project, notes,
+                      COALESCE(needed_by, ''), COALESCE(link_label, ''),
+                      total_weight_lb, total_bars, mark_count
                FROM orders WHERE id = %s AND clerk_user_id = %s""",
             (order_id, user_id),
         )
@@ -577,6 +620,8 @@ def load_order(user_id, order_id):
         "id": row[0], "created_at": row[1], "status": row[2], "template": row[3],
         "inputs": inputs or {}, "contact_name": row[5], "company": row[6],
         "email": row[7], "phone": row[8], "project": row[9], "notes": row[10],
+        "needed_by": row[11], "link_label": row[12],
+        "total_weight_lb": row[13], "total_bars": row[14], "mark_count": row[15],
     }
 
 

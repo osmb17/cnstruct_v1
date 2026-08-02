@@ -5,12 +5,15 @@ import {
   downloadExport, downloadBarsExport, saveRun, listHistory, loadHistory, deleteHistory,
   saveReview, listReviews, deleteReview, fetchMascot, fetchMe,
   fetchStandardTable, CAD_3D_TEMPLATES, CAD_TARGETS,
-  fetchOrderLink, rotateOrderLink, listOrders, loadOrder, setOrderStatus, deleteOrder,
+  fetchOrderLinks, createOrderLink, deleteOrderLink, fetchOrderFileBlob,
+  listOrders, loadOrder, setOrderStatus, deleteOrder,
 } from './api'
 import type {
-  DiagramView, DxfFlavor, ExportFormat, HistoryEntry, OrderSummary, ReviewRowIn, ReviewSummary,
+  DiagramView, DxfFlavor, ExportFormat, HistoryEntry, OrderFileMeta, OrderLink,
+  OrderSummary, ReviewRowIn, ReviewSummary,
   ShopBarIn, StandardTable, TemplateIndexEntry,
 } from './api'
+import { proHealthOk, uploadProJob } from './proApi'
 import type { Bar, FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
 import { TEMPLATE_LAYOUTS } from './templateLayouts'
@@ -22,6 +25,7 @@ import BugList from './components/BugList'
 import RayPanel from './components/RayPanel'
 import type { RaySeed } from './components/RayPanel'
 import HistoryPanel from './components/HistoryPanel'
+import Viewer3D from './components/Viewer3D'
 import OrdersPanel from './components/OrdersPanel'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
@@ -76,6 +80,8 @@ export default function App() {
     () => (localStorage.getItem('cnstruct.mode') as AppMode | null) ?? 'classic',
   )
   function changeMode(m: AppMode) {
+    // Leaving PRO drops an order-seeded job so returning later starts clean.
+    if (m !== 'pro') setProSeedJobId(null)
     setMode(m)
     localStorage.setItem('cnstruct.mode', m)
   }
@@ -105,6 +111,7 @@ export default function App() {
   const [viewIdx, setViewIdx] = useState(0)
   const [exporting, setExporting] = useState<ExportFormat | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
+  const [show3D, setShow3D] = useState(false)
   const exportRef = useRef<HTMLDivElement>(null)
   const [cadTarget, setCadTarget] = useState<string>(
     () => localStorage.getItem('cnstruct.cadTarget') ?? CAD_TARGETS[0].label,
@@ -118,11 +125,15 @@ export default function App() {
   const [showHistory, setShowHistory] = useState(false)
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([])
 
-  // Orders inbox: contractor submissions from the public order link.
+  // Orders inbox: contractor submissions from the shareable order links.
   const [showOrders, setShowOrders] = useState(false)
   const [orderEntries, setOrderEntries] = useState<OrderSummary[]>([])
   const [newOrders, setNewOrders] = useState(0)
-  const [orderToken, setOrderToken] = useState('')
+  const [orderLinks, setOrderLinks] = useState<OrderLink[]>([])
+  // CnstructPRO bridge: whether the PRO backend answers, and a job started
+  // from an order attachment for the PRO screen to adopt.
+  const [proAvailable, setProAvailable] = useState(false)
+  const [proSeedJobId, setProSeedJobId] = useState<string | null>(null)
 
   // Review & correct (Dane's correction flywheel): edit the generated barlist
   // against the reviewed one, store the (original, corrected, note) pairs, and
@@ -188,6 +199,8 @@ export default function App() {
         listOrders()
           .then(({ orders, newCount }) => { setOrderEntries(orders); setNewOrders(newCount) })
           .catch(() => {})
+        // Whether the CnstructPRO backend answers (drives the "→ PRO" buttons).
+        proHealthOk().then(setProAvailable).catch(() => setProAvailable(false))
         // Search index for the find-by-sheet box; quietly optional.
         fetchTemplateIndex().then(setTplIndex).catch(() => {})
         // Business profile → seed the detailer (replaces the Detailer input).
@@ -423,8 +436,45 @@ export default function App() {
 
   function openOrders() {
     refreshOrders()
-    if (!orderToken) fetchOrderLink().then(setOrderToken).catch(() => {})
+    if (orderLinks.length === 0) fetchOrderLinks().then(setOrderLinks).catch(() => {})
     setShowOrders(true)
+  }
+
+  async function onCreateOrderLink(label: string) {
+    try {
+      setOrderLinks(await createOrderLink(label))
+    } catch (e) {
+      setError(`Could not create the link: ${(e as Error).message}`)
+    }
+  }
+
+  async function onDeleteOrderLink(link: OrderLink) {
+    try {
+      await deleteOrderLink(link.id)
+      setOrderLinks(await fetchOrderLinks())
+    } catch (e) {
+      setError(`Could not delete the link: ${(e as Error).message}`)
+    }
+  }
+
+  // Order attachment → CnstructPRO extraction: fetch the PDF, start a PRO job,
+  // and land on the PRO screen with that job adopted.
+  async function onSendToPro(orderId: number, file: OrderFileMeta) {
+    try {
+      if (!(await proHealthOk())) {
+        setProAvailable(false)
+        setError('CnstructPRO backend is not reachable right now.')
+        return
+      }
+      const blob = await fetchOrderFileBlob(orderId, file.id)
+      const job = await uploadProJob(new File([blob], file.filename, { type: 'application/pdf' }))
+      setProSeedJobId(job.job_id)
+      setShowOrders(false)
+      setMode('pro')
+      localStorage.setItem('cnstruct.mode', 'pro')
+    } catch (e) {
+      setError(`Could not send to PRO: ${(e as Error).message}`)
+    }
   }
 
   // Open an order into the generator: restore its inputs, seed the job header
@@ -455,6 +505,15 @@ export default function App() {
     }
   }
 
+  async function onMarkOrderQuoted(id: number) {
+    try {
+      await setOrderStatus(id, 'quoted')
+      refreshOrders()
+    } catch (e) {
+      setError(`Could not update the order: ${(e as Error).message}`)
+    }
+  }
+
   async function onMarkOrderDone(id: number) {
     try {
       await setOrderStatus(id, 'done')
@@ -470,14 +529,6 @@ export default function App() {
       refreshOrders()
     } catch (e) {
       setError(`Could not delete: ${(e as Error).message}`)
-    }
-  }
-
-  async function onRotateOrderLink() {
-    try {
-      setOrderToken(await rotateOrderLink())
-    } catch (e) {
-      setError(`Could not create a new link: ${(e as Error).message}`)
     }
   }
 
@@ -643,7 +694,7 @@ export default function App() {
         )}
       </header>
 
-      {mode === 'pro' && <CnstructPro />}
+      {mode === 'pro' && <CnstructPro seedJobId={proSeedJobId} />}
 
       {mode === 'cuts' && <CutPlanner />}
 
@@ -870,6 +921,13 @@ export default function App() {
                               }}>
                               Download 3D model
                             </button>
+                            <button className="export-item export-cad-go"
+                              onClick={() => {
+                                setExportOpen(false)
+                                setShow3D(true)
+                              }}>
+                              View in 3D
+                            </button>
                           </div>
                         </>
                       )}
@@ -953,6 +1011,14 @@ export default function App() {
         />
       )}
 
+      {mode === 'classic' && show3D && selected && (
+        <Viewer3D
+          template={selected}
+          inputs={values}
+          onClose={() => setShow3D(false)}
+        />
+      )}
+
       {mode === 'classic' && showHistory && (
         <HistoryPanel
           entries={historyEntries}
@@ -965,11 +1031,15 @@ export default function App() {
       {mode === 'classic' && showOrders && (
         <OrdersPanel
           entries={orderEntries}
-          link={orderToken ? `${window.location.origin}/order/${orderToken}` : ''}
-          onRotate={onRotateOrderLink}
+          links={orderLinks}
+          proAvailable={proAvailable}
+          onCreateLink={onCreateOrderLink}
+          onDeleteLink={onDeleteOrderLink}
           onOpen={onOpenOrder}
+          onMarkQuoted={onMarkOrderQuoted}
           onMarkDone={onMarkOrderDone}
           onDelete={onDeleteOrder}
+          onSendToPro={onSendToPro}
           onClose={() => setShowOrders(false)}
         />
       )}
