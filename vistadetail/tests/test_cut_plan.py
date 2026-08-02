@@ -382,3 +382,69 @@ class TestCutPlanSerializer:
         assert out["total_weight_lb"] > 0
         assert out["scrap_weight_lb"] >= 0
         assert out["sizes"][0]["drop"].endswith('"')
+
+
+class TestRemnantThreshold:
+    """Leftover over 1'-0" goes back on the rack as stock. Only shorter than
+    that is genuinely thrown away (Dane, 2026-08-01). The distinction changes
+    the headline number, not the cut."""
+
+    def test_long_leftover_is_a_remnant_not_waste(self):
+        # 120 x 4'-6" of #5: the leftovers are 1'-6" and 46'-6", both usable.
+        plan = optimize_bundles([CutRequest("#5", 54.0, 120)])
+        assert plan.total_waste_in()["#5"] == pytest.approx(0.0)
+        assert plan.total_remnant_in()["#5"] > 0
+        assert plan.scrap_weight_lb() == 0.0
+        assert plan.remnant_weight_lb() > 0
+        assert plan.waste_pct()["#5"] == 0.0
+
+    def test_short_leftover_is_waste(self):
+        # 719" from a 720" bar leaves 1" — under the threshold, so scrap.
+        plan = optimize_bundles([CutRequest("#5", 719.0, 1)])
+        assert plan.total_waste_in()["#5"] == pytest.approx(1.0)
+        assert plan.total_remnant_in()["#5"] == pytest.approx(0.0)
+        assert plan.scrap_weight_lb() > 0
+        assert plan.remnant_weight_lb() == 0.0
+
+    def test_exactly_one_foot_is_waste_not_a_remnant(self):
+        """The rule is "one foot and under", so 12" itself is scrap."""
+        plan = optimize_bundles([CutRequest("#5", 708.0, 1)])   # 720 - 12
+        assert plan.total_waste_in()["#5"] == pytest.approx(12.0)
+        assert plan.total_remnant_in()["#5"] == pytest.approx(0.0)
+
+    def test_just_over_a_foot_returns_to_the_rack(self):
+        plan = optimize_bundles([CutRequest("#5", 707.0, 1)])   # 13" left
+        assert plan.total_waste_in()["#5"] == pytest.approx(0.0)
+        assert plan.total_remnant_in()["#5"] == pytest.approx(13.0)
+
+    def test_leftover_splits_into_waste_plus_remnant(self):
+        plan = optimize_bundles([
+            CutRequest("#5", 719.0, 1),    # 1" waste
+            CutRequest("#5", 700.0, 1),    # 20" remnant
+        ])
+        total = sum(b.waste_in for b in plan.by_size["#5"])
+        assert plan.total_leftover_in()["#5"] == pytest.approx(total)
+        assert (plan.total_waste_in()["#5"] + plan.total_remnant_in()["#5"]
+                == pytest.approx(total))
+
+    def test_threshold_is_configurable(self):
+        """A shop that keeps nothing under 5' gets a different split."""
+        plan = optimize_bundles([CutRequest("#5", 683.0, 1)], remnant_min_in=60.0)
+        assert plan.total_waste_in()["#5"] == pytest.approx(37.0)
+        assert plan.total_remnant_in()["#5"] == pytest.approx(0.0)
+
+    def test_api_reports_both_numbers(self):
+        out = cut_plan_tags(_tags({"size": "#5", "length": "4-6", "qty": 120}))
+        assert out["remnant_min_in"] == 12.0
+        assert out["scrap_weight_lb"] == 0.0
+        assert out["remnant_weight_lb"] > 0
+        size = out["sizes"][0]
+        assert size["waste_in"] == pytest.approx(0.0)
+        assert size["remnant_in"] > 0
+        assert all(l["is_remnant"] for l in size["loads"])
+
+    def test_csv_marks_returnable_leftovers(self):
+        res = export_cutplan_tags(_tags({"size": "#5", "length": "4-6", "qty": 120}))
+        lines = [l for l in res.body.decode().splitlines() if l.strip()]
+        assert "Returnable" in lines[0]
+        assert all(",yes," in l for l in lines[1:])

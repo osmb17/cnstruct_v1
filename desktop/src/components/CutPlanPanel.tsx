@@ -26,6 +26,8 @@ export default function CutPlanPanel({
             {plan.total_bars} stock bar{plan.total_bars === 1 ? '' : 's'} @ {plan.stock_len}
             {' · '}{plan.total_loads} shear load{plan.total_loads === 1 ? '' : 's'}
             {' · '}{plan.scrap_weight_lb.toLocaleString()} lb waste
+            {plan.remnant_weight_lb > 0 &&
+              ` · ${plan.remnant_weight_lb.toLocaleString()} lb back to rack`}
             {plan.kerf_in > 0 && ` · ${plan.kerf_in}" kerf`}
           </p>
         </div>
@@ -45,8 +47,13 @@ export default function CutPlanPanel({
               {s.bars} bar{s.bars === 1 ? '' : 's'}
             </span>
             <span className="cutplan-size-stat">{s.pieces} pieces</span>
-            {/* Percentage lives on each load's drop, not up here. */}
-            <span className="cutplan-size-stat">{s.drop} waste</span>
+            {/* Percentage lives on each load's leftover, not up here. Waste and
+                returnable remnant are separate numbers: charging a 46' leftover
+                as waste overstates what the job costs in steel. */}
+            <span className="cutplan-size-stat">{s.waste} waste</span>
+            {s.remnant_in > 0 && (
+              <span className="cutplan-size-stat">{s.remnant} back to rack</span>
+            )}
             <span className="cutplan-size-stat cutplan-cap">
               {s.bundle_capacity} per bundle
               {!s.known_capacity && ' (unknown size)'}
@@ -63,7 +70,7 @@ export default function CutPlanPanel({
                 <th>Load</th>
                 <th>Stacked bars</th>
                 <th>Cut sequence</th>
-                <th className="num">Waste each</th>
+                <th className="num">Left each</th>
               </tr>
             </thead>
             <tbody>
@@ -95,7 +102,10 @@ export default function CutPlanPanel({
                     </ol>
                   </td>
                   <td className="num">
-                    {l.drop} <span className="cutplan-pct">({l.drop_pct}%)</span>
+                    {l.drop}{' '}
+                    <span className="cutplan-pct">
+                      {l.is_remnant ? 'back to rack' : `waste (${l.drop_pct}%)`}
+                    </span>
                   </td>
                 </tr>
               ))}

@@ -85,6 +85,8 @@ export interface CutLoad {
   drop_in: number
   drop: string
   drop_pct: number
+  // Leftover over the remnant threshold is stock, not scrap.
+  is_remnant: boolean
 }
 
 export interface CutPlanSize {
@@ -97,9 +99,13 @@ export interface CutPlanSize {
   is_minimal: boolean
   bundle_capacity: number
   known_capacity: boolean
-  drop_in: number
+  drop_in: number      // everything left on the bars
   drop: string
-  drop_pct: number
+  drop_pct: number     // share actually scrapped, remnants excluded
+  waste_in: number     // leftover short enough to be scrap
+  waste: string
+  remnant_in: number   // leftover long enough to return to the rack
+  remnant: string
   loads: CutLoad[]
 }
 
@@ -110,6 +116,8 @@ export interface CutPlan {
   kerf_in: number
   total_weight_lb: number
   scrap_weight_lb: number
+  remnant_weight_lb: number
+  remnant_min_in: number
   total_bars: number
   total_loads: number
   sizes: CutPlanSize[]

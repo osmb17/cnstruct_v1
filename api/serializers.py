@@ -213,9 +213,14 @@ def cut_plan_to_dict(
                 "drop_in": round(p.drop_in, 4),
                 "drop": fmt_inches(p.drop_in),
                 "drop_pct": round(100.0 * p.drop_in / p.stock_len_in, 1) if p.stock_len_in else 0.0,
+                # Over the threshold it is stock going back on the rack, so it
+                # must not be presented to the shop as waste.
+                "is_remnant": p.is_remnant(plan.remnant_min_in),
             })
 
         drop_in = sum(b.waste_in for b in bars)
+        waste_in = plan.total_waste_in().get(size, 0.0)
+        remnant_in = plan.total_remnant_in().get(size, 0.0)
         lb = plan.lower_bound.get(size)
         sizes.append({
             "size": size,
@@ -231,6 +236,10 @@ def cut_plan_to_dict(
             "drop_in": round(drop_in, 4),
             "drop": fmt_inches(drop_in),
             "drop_pct": plan.waste_pct().get(size, 0.0),
+            "waste_in": round(waste_in, 4),
+            "waste": fmt_inches(waste_in),
+            "remnant_in": round(remnant_in, 4),
+            "remnant": fmt_inches(remnant_in),
             "loads": loads,
         })
 
@@ -240,6 +249,8 @@ def cut_plan_to_dict(
         "kerf_in": kerf_in,
         "total_weight_lb": plan.total_weight_lb(),
         "scrap_weight_lb": plan.scrap_weight_lb(),
+        "remnant_weight_lb": plan.remnant_weight_lb(),
+        "remnant_min_in": plan.remnant_min_in,
         "total_bars": sum(s["bars"] for s in sizes),
         "total_loads": sum(len(s["loads"]) for s in sizes),
         "sizes": sizes,

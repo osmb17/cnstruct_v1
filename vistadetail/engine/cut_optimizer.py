@@ -82,6 +82,14 @@ BUNDLE_CAPACITY: dict[str, int] = {
 # conservative: it never claims a bundling capability the shear may not have.
 DEFAULT_BUNDLE_CAPACITY = 1
 
+# Leftover longer than this goes back on the rack as usable stock; only a piece
+# this short or shorter is actually scrapped. Source: Dane, 2026-08-01.
+#
+# This matters to the headline number, not the cut: a 51' leftover off a 60' bar
+# is not 85% "waste", it is a bar that gets used again. Reporting it as waste
+# overstates what the job costs in steel.
+REMNANT_MIN_IN = 12.0
+
 # Standard mill stock lengths in feet.
 STANDARD_STOCK_FT = [20, 40, 60]
 
@@ -148,6 +156,10 @@ class Pattern:
     @property
     def total_drop_in(self) -> float:
         return self.drop_in * self.bars
+
+    def is_remnant(self, remnant_min_in: float = REMNANT_MIN_IN) -> bool:
+        """True when the leftover is long enough to return to the rack."""
+        return self.drop_in > remnant_min_in
 
     @property
     def bundle_loads(self) -> int:
@@ -231,24 +243,43 @@ class CutPlan:
     by_size: dict[str, list[StockBar]] = field(default_factory=dict)
     # Material lower bound on stock bars, per size. Populated by the solvers.
     lower_bound: dict[str, int] = field(default_factory=dict)
+    # Leftover above this length is a returnable remnant, not waste.
+    remnant_min_in: float = REMNANT_MIN_IN
 
     # ── Summary metrics ─────────────────────────────────────────────────
 
     def total_bars_used(self) -> dict[str, int]:
         return {size: len(bars) for size, bars in self.by_size.items()}
 
-    def total_waste_in(self) -> dict[str, float]:
+    def total_leftover_in(self) -> dict[str, float]:
+        """Everything left on the bars, returnable or not."""
         return {
             size: sum(b.waste_in for b in bars)
             for size, bars in self.by_size.items()
         }
 
+    def total_waste_in(self) -> dict[str, float]:
+        """Leftover that is genuinely scrapped (at or under remnant_min_in)."""
+        return {
+            size: sum(b.waste_in for b in bars if b.waste_in <= self.remnant_min_in)
+            for size, bars in self.by_size.items()
+        }
+
+    def total_remnant_in(self) -> dict[str, float]:
+        """Leftover long enough to go back on the rack as stock."""
+        return {
+            size: sum(b.waste_in for b in bars if b.waste_in > self.remnant_min_in)
+            for size, bars in self.by_size.items()
+        }
+
     def waste_pct(self) -> dict[str, float]:
+        """Share of stock actually scrapped. Remnants are not counted: they
+        are still stock, so charging them as waste overstates the job."""
         result = {}
+        waste = self.total_waste_in()
         for size, bars in self.by_size.items():
             total_stock = sum(b.stock_len_in for b in bars)
-            total_waste = sum(b.waste_in for b in bars)
-            result[size] = round(100.0 * total_waste / max(total_stock, 0.001), 1)
+            result[size] = round(100.0 * waste.get(size, 0.0) / max(total_stock, 0.001), 1)
         return result
 
     def total_weight_lb(self) -> float:
@@ -261,13 +292,25 @@ class CutPlan:
         return round(total, 1)
 
     def scrap_weight_lb(self) -> float:
-        """Weight of the drop, which is the number that costs money."""
+        """Weight actually thrown away — the number that costs money."""
         total = 0.0
         wt = BAR_WEIGHT_LB_FT
         for size, bars in self.by_size.items():
             lb_per_ft = wt.get(size, 0.0)
             for bar in bars:
-                total += lb_per_ft * (bar.waste_in / 12.0)
+                if bar.waste_in <= self.remnant_min_in:
+                    total += lb_per_ft * (bar.waste_in / 12.0)
+        return round(total, 1)
+
+    def remnant_weight_lb(self) -> float:
+        """Weight going back on the rack. Not a cost — recovered stock."""
+        total = 0.0
+        wt = BAR_WEIGHT_LB_FT
+        for size, bars in self.by_size.items():
+            lb_per_ft = wt.get(size, 0.0)
+            for bar in bars:
+                if bar.waste_in > self.remnant_min_in:
+                    total += lb_per_ft * (bar.waste_in / 12.0)
         return round(total, 1)
 
     # ── Bundle view ─────────────────────────────────────────────────────
@@ -348,10 +391,16 @@ class CutPlan:
                     "  (provably minimal)" if len(bars) <= lb
                     else f"  (theoretical floor {lb})"
                 )
-            print(f"    Waste: {fmt_inches(sum(b.waste_in for b in bars))} total, {wp:.1f}%{tail}")
+            waste = self.total_waste_in().get(size, 0.0)
+            remnant = self.total_remnant_in().get(size, 0.0)
+            line = f"    Waste: {fmt_inches(waste)} ({wp:.1f}%)"
+            if remnant > 0:
+                line += f"  |  Back to rack: {fmt_inches(remnant)}"
+            print(line + tail)
         print("\n" + "=" * 72)
         print(f"  Total stock weight: {self.total_weight_lb():.0f} lb")
-        print(f"  Scrap weight:       {self.scrap_weight_lb():.0f} lb")
+        print(f"  Scrap weight:       {self.scrap_weight_lb():.0f} lb"
+              f"   (remnants back to rack: {self.remnant_weight_lb():.0f} lb)")
         print("=" * 72 + "\n")
 
     def generate_notes(
@@ -434,7 +483,8 @@ class CutPlan:
         is truncated no matter how many cuts a pattern holds.
         """
         header = ["Size", "Load", "Bars", "Stock Length", "Cut sequence",
-                  "Pieces", "Waste (each)", "Waste (load)", "Waste %"]
+                  "Pieces", "Left (each)", "Returnable", "Waste (each)",
+                  "Waste (load)", "Waste %"]
         rows: list[list] = [header]
         for size in sorted(self.by_size):
             for load in self.bundle_loads(size):
@@ -447,6 +497,9 @@ class CutPlan:
                     f"{'piece' if pieces == 1 else 'pieces'}"
                     for ln, n, pieces in load.steps()
                 )
+                # A leftover over the remnant threshold is stock, not scrap.
+                remnant = p.is_remnant(self.remnant_min_in)
+                waste_each = 0.0 if remnant else p.drop_in
                 rows.append([
                     size,
                     load.seq,
@@ -455,8 +508,10 @@ class CutPlan:
                     seq,
                     len(p.cuts) * load.bars,
                     fmt_inches(p.drop_in),
-                    fmt_inches(p.drop_in * load.bars),
-                    f"{drop_pct:.1f}%",
+                    "yes" if remnant else "",
+                    fmt_inches(waste_each),
+                    fmt_inches(waste_each * load.bars),
+                    "0.0%" if remnant else f"{drop_pct:.1f}%",
                 ])
         return rows
 
@@ -879,6 +934,7 @@ def optimize_bundles(
     max_pieces_per_bar: int | None = None,
     iterations: int = 60,
     seed: int = 20260731,
+    remnant_min_in: float = REMNANT_MIN_IN,
 ) -> CutPlan:
     """
     Optimise against a single stock length, bundle-aware.
@@ -903,7 +959,7 @@ def optimize_bundles(
     stock_u = _to_units(stock_in)
     kerf_u = _to_units(kerf_in)
 
-    plan = CutPlan()
+    plan = CutPlan(remnant_min_in=remnant_min_in)
     for size, lengths in _group_requests(requests).items():
         items = sorted(lengths.items(), key=lambda kv: -kv[0])
         lens_u = [_to_units(ln) for ln, _ in items]
