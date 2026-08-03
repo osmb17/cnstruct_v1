@@ -5195,6 +5195,58 @@ class TestRebar3D:
         assert "IFCFACETEDBREP(" in text            # concrete envelope
         assert "IFCCONVERSIONBASEDUNIT" in text     # inch units declared
 
+    @staticmethod
+    def _parse_glb(data: bytes) -> dict:
+        """Validate GLB container structure, return the parsed JSON chunk."""
+        import struct
+        magic, ver, total = struct.unpack_from("<III", data, 0)
+        assert magic == 0x46546C67 and ver == 2 and total == len(data)
+        jlen, jtype = struct.unpack_from("<II", data, 12)
+        assert jtype == 0x4E4F534A and jlen % 4 == 0       # 'JSON', aligned
+        doc = json.loads(data[20:20 + jlen])
+        blen, btype = struct.unpack_from("<II", data, 20 + jlen)
+        assert btype == 0x004E4942 and blen % 4 == 0       # 'BIN\0', aligned
+        assert doc["buffers"][0]["byteLength"] <= blen
+        # every accessor's view stays inside the buffer, 4-byte aligned
+        for a in doc["accessors"]:
+            v = doc["bufferViews"][a["bufferView"]]
+            assert v["byteOffset"] % 4 == 0
+            assert v["byteOffset"] + v["byteLength"] <= blen
+        return doc
+
+    def test_glb_serializes_valid(self, capsys):
+        """GLB for the viewer: one primitive per bar group + one concrete,
+        material extras carry the legend (mark/size/qty from the engine)."""
+        from web.glb_export import make_glb_bytes
+        geo, bars = self._geo("Box Culvert", self.BC_RAW)
+        doc = self._parse_glb(make_glb_bytes(geo))
+        prims = doc["meshes"][0]["primitives"]
+        assert len(prims) == len(geo.groups) + 1           # + concrete shell
+        rebar = [m for m in doc["materials"] if m["name"].startswith("REBAR-")]
+        assert sum(m["extras"]["qty"] for m in rebar) == sum(b.qty for b in bars)
+        concrete = [m for m in doc["materials"] if m["name"] == "CONCRETE"]
+        assert len(concrete) == 1 and concrete[0]["alphaMode"] == "BLEND"
+        # NORMAL present on every primitive (round-shaded tubes)
+        assert all("NORMAL" in p["attributes"] for p in prims)
+
+    def test_glb_units_and_axes(self, capsys):
+        """Vertices must be baked meters/Y-up: the concrete primitive's
+        POSITION bounds equal the inch-space envelope * 0.0254, rotated."""
+        from web.glb_export import make_glb_bytes
+        geo, _bars = self._geo("Junction Structure", None)
+        doc = self._parse_glb(make_glb_bytes(geo))
+        # inch-space concrete bounds -> expected glTF bounds (x, z, -y)*0.0254
+        xs, ys, zs = (sorted(p[k] for f in geo.concrete_faces for p in f)
+                      for k in range(3))
+        exp_min = [xs[0] * 0.0254, zs[0] * 0.0254, -ys[-1] * 0.0254]
+        exp_max = [xs[-1] * 0.0254, zs[-1] * 0.0254, -ys[0] * 0.0254]
+        cpos = doc["accessors"][doc["meshes"][0]["primitives"][-1]
+                                ["attributes"]["POSITION"]]
+        assert all(math.isclose(a, b, abs_tol=1e-6)
+                   for a, b in zip(cpos["min"], exp_min))
+        assert all(math.isclose(a, b, abs_tol=1e-6)
+                   for a, b in zip(cpos["max"], exp_max))
+
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # STANDARD G2 + G1 GOLD CORPUS  (Dane's Box "G2 details", 2026-07-25)

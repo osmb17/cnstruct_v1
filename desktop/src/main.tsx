@@ -6,6 +6,7 @@ import App from './App.tsx'
 import Gated, { GatePreview } from './Gated'
 import ErrorBoundary from './ErrorBoundary'
 import OrderPage from './OrderPage'
+import ARPage from './ARPage'
 
 // Clerk publishable key (public — safe to ship in the client bundle).
 // Set in .env.local for dev and in the Vercel project env for production.
@@ -17,11 +18,24 @@ const root = createRoot(document.getElementById('root')!)
 // the gate (checked server-side), so this renders outside the Clerk wall.
 const orderMatch = /^\/order\/([A-Za-z0-9_-]+)\/?$/.exec(window.location.pathname)
 
+// On-site AR viewer: /ar/<token>. Same gate model as the order form — the
+// share token is checked server-side, no sign-in (the phone in the field has
+// no Clerk session).
+const arMatch = /^\/ar\/([A-Za-z0-9_-]+)\/?$/.exec(window.location.pathname)
+
 if (orderMatch) {
   root.render(
     <StrictMode>
       <ErrorBoundary>
         <OrderPage token={orderMatch[1]} />
+      </ErrorBoundary>
+    </StrictMode>,
+  )
+} else if (arMatch) {
+  root.render(
+    <StrictMode>
+      <ErrorBoundary>
+        <ARPage token={arMatch[1]} />
       </ErrorBoundary>
     </StrictMode>,
   )
