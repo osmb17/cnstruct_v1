@@ -75,6 +75,15 @@ const BUG_MENU_ICON = (
   </svg>
 )
 
+// Inbox-tray icon for the "Orders" item.
+const ORDERS_MENU_ICON = (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+    strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2.5 8.5 4 3.5h8l1.5 5" />
+    <path d="M2.5 8.5h3.2c.3 1.2 1.2 2 2.3 2s2-.8 2.3-2h3.2v4h-11z" />
+  </svg>
+)
+
 export default function App() {
   const [mode, setMode] = useState<AppMode>(
     () => (localStorage.getItem('cnstruct.mode') as AppMode | null) ?? 'classic',
@@ -488,6 +497,9 @@ export default function App() {
       }
       const restoredJob: Job = { detailer: job.detailer, project: order.project || '', jobNo: '' }
       setShowOrders(false)
+      // The panel can be opened from PRO / Cut Plan; an order always opens
+      // into the generator.
+      if (mode !== 'classic') changeMode('classic')
       if (order.template === selected && schema) {
         setValues(order.inputs)
         setJob(restoredJob)
@@ -653,6 +665,11 @@ export default function App() {
                 labelIcon={PROFILE_MENU_ICON}
                 onClick={() => setShowProfile(true)}
               />
+              <UserButton.Action
+                label={newOrders > 0 ? `Orders (${newOrders} new)` : 'Orders'}
+                labelIcon={ORDERS_MENU_ICON}
+                onClick={openOrders}
+              />
               {isAdmin && (
                 <UserButton.Action
                   label="Weekly review"
@@ -677,6 +694,10 @@ export default function App() {
               title="Business profile: name, logo, and company details for your exports"
             >
               Profile
+            </button>
+            <button className="profile-btn" onClick={openOrders}
+              title="Contractor orders from your shareable order links">
+              Orders{newOrders > 0 ? ` (${newOrders} new)` : ''}
             </button>
             {isAdmin && (
               <button className="profile-btn" onClick={() => setShowFeedback(true)}
@@ -790,11 +811,6 @@ export default function App() {
               </button>
             </div>
           )}
-
-          <button className="side-jobs-all" onClick={openOrders}
-                  title="Contractor orders from your shareable order link, ready to open in the generator">
-            Orders inbox{newOrders > 0 ? ` · ${newOrders} new` : ''}
-          </button>
 
           <button className="side-jobs-all" onClick={openReviews}
                   title="Every saved barlist correction and why, from Classic reviews and PRO edits">
@@ -1028,7 +1044,9 @@ export default function App() {
         />
       )}
 
-      {mode === 'classic' && showOrders && (
+      {/* Orders opens from the avatar menu, so it renders over any mode
+          (opening an order jumps to the generator). */}
+      {showOrders && (
         <OrdersPanel
           entries={orderEntries}
           links={orderLinks}
