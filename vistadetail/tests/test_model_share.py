@@ -70,6 +70,16 @@ def test_expired_share_404s(client):
     assert not os.path.exists(path)
 
 
+def test_model_get_is_public_but_minting_is_not():
+    """Prod gate: the phone (Scene Viewer / Quick Look) has no Clerk session,
+    so GET /api/model/* must be public — the token is the gate. Minting a
+    share stays session-authed."""
+    from api.auth import _is_public
+    assert _is_public("/api/model/abc123DEF456.glb")
+    assert not _is_public("/api/share/model")
+    assert not _is_public("/api/modelx")          # segment boundary respected
+
+
 def test_bogus_tokens_404_without_touching_disk(client):
     # Traversal-shaped and malformed tokens must die at the regex, not open().
     for token in ("shorttok", "..%2F..%2Fetc%2Fpasswd", "a" * 65,
