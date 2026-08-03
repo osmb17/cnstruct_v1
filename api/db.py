@@ -145,6 +145,7 @@ TABLES: dict[str, dict[str, str]] = {
         "project":         "TEXT DEFAULT ''",
         "notes":           "TEXT DEFAULT ''",
         "needed_by":       "TEXT DEFAULT ''",           # YYYY-MM-DD or ''
+        "caltrans_year":   "TEXT DEFAULT ''",           # plan-set year, '' = not sure
         "link_label":      "TEXT DEFAULT ''",           # which named link it came through
         "total_weight_lb": "DOUBLE PRECISION NOT NULL DEFAULT 0",
         "total_bars":      "INTEGER NOT NULL DEFAULT 0",
@@ -566,9 +567,9 @@ def save_order(user_id, order: dict) -> int:
     with _conn() as c, c.cursor() as cur:
         cur.execute(
             """INSERT INTO orders (clerk_user_id, template, inputs, contact_name,
-                   company, email, phone, project, notes, needed_by, link_label,
-                   total_weight_lb, total_bars, mark_count)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                   company, email, phone, project, notes, needed_by, caltrans_year,
+                   link_label, total_weight_lb, total_bars, mark_count)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                RETURNING id""",
             (user_id, order["template"], Json(order.get("inputs") or {}),
              order.get("contact_name", ""), order.get("company", ""),
@@ -583,8 +584,8 @@ def save_order(user_id, order: dict) -> int:
 
 _ORDER_LIST_COLS = ["id", "created_at", "status", "template", "contact_name",
                     "company", "email", "phone", "project", "needed_by",
-                    "link_label", "total_weight_lb", "total_bars", "mark_count",
-                    "files"]
+                    "caltrans_year", "link_label", "total_weight_lb", "total_bars",
+                    "mark_count", "files"]
 
 
 def list_orders(user_id, limit: int = 200):
@@ -594,7 +595,8 @@ def list_orders(user_id, limit: int = 200):
         cur.execute(
             """SELECT o.id, to_char(o.created_at, 'YYYY-MM-DD HH24:MI'), o.status,
                       o.template, o.contact_name, o.company, o.email, o.phone, o.project,
-                      COALESCE(o.needed_by, ''), COALESCE(o.link_label, ''),
+                      COALESCE(o.needed_by, ''), COALESCE(o.caltrans_year, ''),
+                      COALESCE(o.link_label, ''),
                       o.total_weight_lb, o.total_bars, o.mark_count,
                       COALESCE(json_agg(json_build_object(
                           'id', f.id, 'filename', f.filename, 'size_bytes', f.size_bytes)
@@ -621,7 +623,8 @@ def load_order(user_id, order_id):
         cur.execute(
             """SELECT id, to_char(created_at, 'YYYY-MM-DD HH24:MI'), status, template,
                       inputs, contact_name, company, email, phone, project, notes,
-                      COALESCE(needed_by, ''), COALESCE(link_label, ''),
+                      COALESCE(needed_by, ''), COALESCE(caltrans_year, ''),
+                      COALESCE(link_label, ''),
                       total_weight_lb, total_bars, mark_count
                FROM orders WHERE id = %s AND clerk_user_id = %s""",
             (order_id, user_id),
@@ -636,8 +639,8 @@ def load_order(user_id, order_id):
         "id": row[0], "created_at": row[1], "status": row[2], "template": row[3],
         "inputs": inputs or {}, "contact_name": row[5], "company": row[6],
         "email": row[7], "phone": row[8], "project": row[9], "notes": row[10],
-        "needed_by": row[11], "link_label": row[12],
-        "total_weight_lb": row[13], "total_bars": row[14], "mark_count": row[15],
+        "needed_by": row[11], "caltrans_year": row[12], "link_label": row[13],
+        "total_weight_lb": row[14], "total_bars": row[15], "mark_count": row[16],
     }
 
 

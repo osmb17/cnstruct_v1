@@ -149,7 +149,12 @@ export default function OrdersPanel({
                       <div className="order-needed-by">need {o.needed_by}</div>
                     )}
                   </td>
-                  <td>{o.template}</td>
+                  <td>
+                    {o.template}
+                    {o.caltrans_year && (
+                      <div className="order-contact-sub">Caltrans {o.caltrans_year}</div>
+                    )}
+                  </td>
                   <td>
                     {o.contact_name}{o.company ? ` · ${o.company}` : ''}
                     {(o.email || o.phone) && (

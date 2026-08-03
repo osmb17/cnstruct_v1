@@ -18,6 +18,9 @@ import csv
 import io
 import logging
 import os
+import re
+import secrets
+import tempfile
 import threading
 import time
 from collections import deque
@@ -153,7 +156,9 @@ _RL_HEAVY_PREFIXES = ("/api/generate", "/api/diagram", "/api/export", "/api/assi
                       "/api/cut-plan",
                       # Public (token-gated) and engine-validating — keep it on
                       # the tight budget so the open endpoint can't be hammered.
-                      "/api/order-form")
+                      "/api/order-form",
+                      # Minting an AR share runs the engine + GLB build.
+                      "/api/share")
 _RL_HEAVY = (40, 60)     # 40 requests / 60s per IP on heavy routes
 _RL_DEFAULT = (240, 60)  # 240 requests / 60s per IP otherwise
 
@@ -277,6 +282,7 @@ class OrderSubmitRequest(BaseModel):
     project: str = ""
     notes: str = ""
     needed_by: str = ""            # YYYY-MM-DD or ""
+    caltrans_year: str = ""        # plan-set year, "" = not sure
     files: list[OrderFileIn] = []
 
 
@@ -1129,6 +1135,92 @@ def export_glb(req: GenerateRequest) -> Response:
     )
 
 
+# ── AR share links ───────────────────────────────────────────────────────────
+# The on-site AR flow (docs/plan_3d_viewer_ar.md phase 3): the desktop viewer
+# mints a short-lived share, the phone scans a QR to /ar/{token}, and that page
+# (plus Android Scene Viewer / iOS Quick Look, which can only fetch plain GET
+# URLs) pulls the model from /api/model/{token}.glb. The unguessable token is
+# the whole gate, like the contractor order links. File-based cache because
+# gunicorn runs 2 workers: the GET must hit regardless of which worker minted.
+
+_MODEL_CACHE_DIR = os.path.join(tempfile.gettempdir(), "cnstruct_models")
+_MODEL_TTL_S = 3600
+_MODEL_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+
+
+def _model_cache_prune() -> None:
+    try:
+        now = time.time()
+        for name in os.listdir(_MODEL_CACHE_DIR):
+            p = os.path.join(_MODEL_CACHE_DIR, name)
+            if now - os.path.getmtime(p) > _MODEL_TTL_S:
+                os.unlink(p)
+    except OSError:
+        pass                                   # cache dir missing / race: fine
+
+
+@app.post("/api/share/model")
+def share_model(req: GenerateRequest) -> dict[str, Any]:
+    """Build the GLB and stash it under a fresh unguessable token.
+
+    Returns the token + relative GET path; the client composes the absolute
+    /ar/ page URL from its own origin (dev and prod differ).
+    """
+    template, geo = _build_3d_geometry(req)
+
+    from web.glb_export import make_glb_bytes
+
+    os.makedirs(_MODEL_CACHE_DIR, exist_ok=True)
+    _model_cache_prune()
+    token = secrets.token_urlsafe(16)
+    with open(os.path.join(_MODEL_CACHE_DIR, f"{token}.glb"), "wb") as f:
+        f.write(make_glb_bytes(geo))
+    return {
+        "token": token,
+        "glb_path": f"/api/model/{token}.glb",
+        "template": template.name,
+        "expires_in": _MODEL_TTL_S,
+    }
+
+
+def _shared_model_path(token: str) -> str:
+    """Validate a share token and its TTL; 404 on anything off."""
+    if not _MODEL_TOKEN_RE.fullmatch(token):
+        raise HTTPException(status_code=404, detail="Unknown model link.")
+    path = os.path.join(_MODEL_CACHE_DIR, f"{token}.glb")
+    try:
+        if time.time() - os.path.getmtime(path) > _MODEL_TTL_S:
+            raise HTTPException(status_code=404, detail="This link has expired.")
+    except OSError:
+        raise HTTPException(status_code=404, detail="Unknown or expired model link.")
+    return path
+
+
+@app.get("/api/model/{token}.glb")
+def get_shared_model(token: str) -> Response:
+    """Serve a shared model. Public by design: the token is the capability,
+    and AR viewers (Scene Viewer, Quick Look) can't send auth headers."""
+    path = _shared_model_path(token)
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except OSError:
+        raise HTTPException(status_code=404, detail="Unknown or expired model link.")
+    return Response(
+        content=data,
+        media_type="model/gltf-binary",
+        headers={"Cache-Control": f"private, max-age={_MODEL_TTL_S}"},
+    )
+
+
+@app.head("/api/model/{token}.glb")
+def head_shared_model(token: str) -> Response:
+    """Liveness probe for the AR page (FastAPI doesn't auto-HEAD GET routes).
+    Same validation as the GET without reading the file."""
+    _shared_model_path(token)
+    return Response(media_type="model/gltf-binary")
+
+
 # ── Job history ──────────────────────────────────────────────────────────────
 
 @app.post("/api/history")
@@ -1218,7 +1310,25 @@ def order_form_info(token: str) -> dict[str, Any]:
     return {
         "business_name": business.get("business_name") or "",
         "templates": ordered_template_names(),
+        # Per-template contractor guidance: questions to answer in the notes
+        # plus tips that explain the inputs (api/orders.CONTRACTOR_QUESTIONS).
+        "guidance": orders.CONTRACTOR_QUESTIONS,
     }
+
+
+@app.post("/api/order-form/{token}/diagram")
+def order_form_diagram(token: str, req: GenerateRequest) -> dict[str, Any]:
+    """Live structure diagrams for the public order form (token-gated).
+
+    Same gallery the generator shows (/api/diagram is Pro-gated, so the public
+    form gets its own token-checked path on the heavy rate-limit bucket) — the
+    contractor sees the structure change as they type dimensions.
+    """
+    from api import orders
+    valid, _owner, _label = orders.resolve_link(token)
+    if not valid:
+        raise HTTPException(status_code=404, detail="This order link is not valid.")
+    return diagram(req)
 
 
 @app.post("/api/order-form/{token}")
@@ -1237,7 +1347,8 @@ def order_form_submit(token: str, req: OrderSubmitRequest) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="This order link is not valid.")
     template = _resolve_template(req.template)
     order = orders.normalize_order(template, req.inputs, req.contact,
-                                   req.project, req.notes, req.needed_by)
+                                   req.project, req.notes, req.needed_by,
+                                   req.caltrans_year)
     files = orders.normalize_files(req.files)  # PDF magic + size/count caps
     bars, _params, _log = _generate_bars(template, order["inputs"])  # 422s w/ engine message
     order["link_label"] = label

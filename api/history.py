@@ -88,6 +88,7 @@ _TABLES: dict[str, dict[str, str]] = {
         "project":         "TEXT",
         "notes":           "TEXT",
         "needed_by":       "TEXT",
+        "caltrans_year":   "TEXT",
         "link_label":      "TEXT",
         "total_weight_lb": "REAL",
         "total_bars":      "INTEGER",
@@ -351,14 +352,15 @@ def save_order(order: dict[str, Any]) -> int:
     with _connect() as conn:
         cur = conn.execute(
             """INSERT INTO orders (created_at, status, template, inputs_json,
-                   contact_name, company, email, phone, project, notes,
-                   needed_by, link_label, total_weight_lb, total_bars, mark_count)
-               VALUES (?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   contact_name, company, email, phone, project, notes, needed_by,
+                   caltrans_year, link_label, total_weight_lb, total_bars, mark_count)
+               VALUES (?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (now, order["template"], json.dumps(order.get("inputs") or {}),
              order.get("contact_name", ""), order.get("company", ""),
              order.get("email", ""), order.get("phone", ""),
              order.get("project", ""), order.get("notes", ""),
-             order.get("needed_by", ""), order.get("link_label", ""),
+             order.get("needed_by", ""), order.get("caltrans_year", ""),
+             order.get("link_label", ""),
              float(order.get("total_weight_lb", 0)),
              int(order.get("total_bars", 0)), int(order.get("mark_count", 0))),
         )
@@ -367,8 +369,8 @@ def save_order(order: dict[str, Any]) -> int:
 
 def list_orders(limit: int = 200) -> list[dict[str, Any]]:
     cols = ["id", "created_at", "status", "template", "contact_name",
-            "company", "email", "phone", "project", "needed_by", "link_label",
-            "total_weight_lb", "total_bars", "mark_count"]
+            "company", "email", "phone", "project", "needed_by", "caltrans_year",
+            "link_label", "total_weight_lb", "total_bars", "mark_count"]
     with _connect() as conn:
         rows = conn.execute(
             f"SELECT {', '.join(cols)} FROM orders ORDER BY id DESC LIMIT ?",
@@ -391,6 +393,7 @@ def list_orders(limit: int = 200) -> list[dict[str, Any]]:
         o["files"] = files_by_order.get(o["id"], [])
         # Legacy rows predate these columns; keep the shapes non-null.
         o["needed_by"] = o["needed_by"] or ""
+        o["caltrans_year"] = o["caltrans_year"] or ""
         o["link_label"] = o["link_label"] or ""
         o["total_weight_lb"] = o["total_weight_lb"] or 0.0
         o["total_bars"] = o["total_bars"] or 0
@@ -402,8 +405,8 @@ def load_order(order_id: int) -> dict[str, Any] | None:
     with _connect() as conn:
         row = conn.execute(
             """SELECT id, created_at, status, template, inputs_json, contact_name,
-                      company, email, phone, project, notes, needed_by, link_label,
-                      total_weight_lb, total_bars, mark_count
+                      company, email, phone, project, notes, needed_by, caltrans_year,
+                      link_label, total_weight_lb, total_bars, mark_count
                FROM orders WHERE id = ?""",
             (order_id,),
         ).fetchone()
@@ -414,9 +417,10 @@ def load_order(order_id: int) -> dict[str, Any] | None:
         "inputs": json.loads(row[4] or "{}"), "contact_name": row[5],
         "company": row[6], "email": row[7], "phone": row[8],
         "project": row[9], "notes": row[10],
-        "needed_by": row[11] or "", "link_label": row[12] or "",
-        "total_weight_lb": row[13] or 0.0, "total_bars": row[14] or 0,
-        "mark_count": row[15] or 0,
+        "needed_by": row[11] or "", "caltrans_year": row[12] or "",
+        "link_label": row[13] or "",
+        "total_weight_lb": row[14] or 0.0, "total_bars": row[15] or 0,
+        "mark_count": row[16] or 0,
     }
 
 

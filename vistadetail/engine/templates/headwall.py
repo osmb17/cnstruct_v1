@@ -30,7 +30,9 @@ class HeadwallTemplate(BaseTemplate):
                 min=2.0, max=12.0, default=5.0,
                 hint=(
                     "Wall height H above footing top. "
-                    "Caltrans D89A table rounds up to the nearest standard row."
+                    "Caltrans D89A table rounds up to the nearest standard row. "
+                    "The raised ends are H1, which D89 sets at H + 1'-0\" minimum — "
+                    "give H here and H1 is derived."
                 ),
             ),
             InputField(

@@ -64,11 +64,13 @@ class JunctionStructureTemplate(BaseTemplate):
             InputField("length_ft", float, label="Length (ft)",
                        min=4.0, max=30.0, default=5.0,
                        group="Box Geometry",
-                       hint="Inside plan length perpendicular to Span. Use same value as Span for square box."),
+                       hint="Inside plan length perpendicular to Span. Use same value as Span for square box. "
+                            "Junction structure length is 6'-0\" minimum per the standard plan."),
             InputField("hb_ft", float, label="Height HB (ft)",
                        min=4.0, max=20.0, default=5.5,
                        group="Box Geometry",
-                       hint="Inside height from floor to top slab soffit. D91B standard range 5'-6\" to 12'. "
+                       hint="Inside height from floor to top slab soffit. HB is 5'-6\" minimum "
+                            "(D91B standard range 5'-6\" to 12'). "
                             "For tapered structures, enter the minimum height."),
 
             # ── Loading ────────────────────────────────────────────────────────

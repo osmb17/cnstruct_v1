@@ -680,6 +680,158 @@ table.barlist.pro-compact { width: 100%; }
   border-radius: 50%;
   flex: 0 0 auto;
 }
+.viewer3d-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.viewer3d-seg-label {
+  font-size: 0.74rem;
+  color: var(--muted);
+  padding: 0 8px;
+}
+.viewer3d-seg-btn {
+  border: none;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.viewer3d-seg-btn.is-active {
+  background: var(--accent);
+  color: #fff;
+}
+.viewer3d-seg-btn:disabled { opacity: 0.5; cursor: default; }
+.viewer3d-share-btn {
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+.viewer3d-share-btn:hover:not(:disabled) { background: var(--accent); color: #fff; }
+.viewer3d-share-btn:disabled { opacity: 0.6; cursor: default; }
+.viewer3d-stage { position: relative; }
+.viewer3d-qr {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 250px;
+}
+.viewer3d-qr img { width: 220px; height: 220px; }
+.viewer3d-qr-note {
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-align: center;
+}
+.viewer3d-qr-close {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 14px;
+  cursor: pointer;
+}
+
+/* ── AR handoff page (/ar/<token>) ────────────────────────── */
+.arpage {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: #1d1f23;
+  color: #e8e8e8;
+}
+.arpage-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+}
+.arpage-badge {
+  background: #000;
+  color: #fff;
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-weight: 800;
+  font-size: 0.85rem;
+  letter-spacing: 0.5px;
+}
+.arpage-title { font-weight: 600; font-size: 0.92rem; }
+.arpage-stage {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.arpage-stage model-viewer {
+  width: 100%;
+  flex: 1;
+  min-height: 55vh;
+  background: radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, 0.06), transparent), #23262b;
+}
+.arpage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+}
+.arpage-bar .viewer3d-seg { border-color: #3a3d43; }
+.arpage-bar .viewer3d-seg-label { color: #9aa0a8; }
+.arpage-bar .viewer3d-seg-btn {
+  background: #26292e;
+  border-left-color: #3a3d43;
+  color: #cfd3d8;
+}
+.arpage-bar .viewer3d-seg-btn.is-active { background: #e8e8e8; color: #16181b; }
+.arpage-ar-btn {
+  border: none;
+  border-radius: 10px;
+  background: #e8e8e8;
+  color: #16181b;
+  font-size: 0.95rem;
+  font-weight: 800;
+  padding: 10px 22px;
+  cursor: pointer;
+}
+.arpage-ar-btn:disabled { opacity: 0.6; }
+.arpage-hint { font-size: 0.8rem; color: #9aa0a8; }
+.arpage-note {
+  margin: 0;
+  padding: 0 16px 16px;
+  font-size: 0.8rem;
+  color: #9aa0a8;
+}
+.arpage-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  font-size: 0.95rem;
+  color: #cfd3d8;
+}
+.arpage .alert.warn { margin: 0 16px 12px; }
 
 /* ── Business profile modal ──────────────────────────────── */
 .profile-overlay {
@@ -2784,3 +2936,39 @@ table.cuts-table { table-layout: fixed; }
 .order-link-row .btn-open:hover { background: var(--accent); color: #fff; }
 .order-link-row .btn-del { border-color: #d9d9d9; color: var(--muted); }
 .order-link-row .btn-del:hover { border-color: #dc2626; color: #dc2626; }
+
+/* Order form: live diagram + per-template contractor guidance */
+.order-diagram { margin: 0 0 14px; }
+.order-diagram .diagram-img { max-height: 340px; }
+.order-guidance {
+  margin: 12px 0 4px;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  font-size: 0.86rem;
+}
+.order-guidance-title { font-weight: 700; margin-bottom: 4px; }
+.order-guidance ul { margin: 0 0 10px; padding-left: 20px; }
+.order-guidance ul:last-child { margin-bottom: 0; }
+.order-guidance li { margin: 3px 0; line-height: 1.4; }
+.order-card .btn-stdtable { width: 100%; margin-bottom: 12px; }
+
+/* Tag photo scanning (OCR runs in this browser; nothing is uploaded). */
+.cuts-file { display: none; }
+.cuts-scanning {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  color: var(--ink);
+  font-weight: 600;
+}
+.cuts-scannote {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  background: #fff7ed;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  color: var(--ink);
+  line-height: 1.45;
+}

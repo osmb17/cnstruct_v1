@@ -199,6 +199,41 @@ class TestNeededByValidation:
         assert exc.value.status_code == 422
 
 
+class TestCaltransYear:
+    def test_accepts_year_and_blank(self):
+        order = orders.normalize_order(
+            TEMPLATE, {}, _contact(), "", "", caltrans_year="2025")
+        assert order["caltrans_year"] == "2025"
+        assert orders.normalize_order(
+            TEMPLATE, {}, _contact(), "", "")["caltrans_year"] == ""
+
+    def test_rejects_non_years(self):
+        with pytest.raises(HTTPException) as exc:
+            orders.normalize_order(TEMPLATE, {}, _contact(), "", "", caltrans_year="new")
+        assert exc.value.status_code == 422
+
+    def test_round_trips_through_the_store(self, store):
+        oid = orders.save(None, orders.normalize_order(
+            TEMPLATE, {}, _contact(), "", "", caltrans_year="2023"))
+        assert orders.list_orders(None)[0]["caltrans_year"] == "2023"
+        assert orders.load_order(None, oid)["caltrans_year"] == "2023"
+
+
+class TestContractorQuestions:
+    def test_every_key_is_a_registered_canonical_template(self):
+        """A template rename must not silently orphan its contractor guidance."""
+        from vistadetail.engine.templates import TEMPLATE_REGISTRY
+        for name in orders.CONTRACTOR_QUESTIONS:
+            assert name in TEMPLATE_REGISTRY, f"guidance keyed to unknown template {name!r}"
+
+    def test_entries_are_non_empty_string_lists(self):
+        for name, block in orders.CONTRACTOR_QUESTIONS.items():
+            assert set(block) <= {"questions", "tips"}, name
+            assert block.get("questions") or block.get("tips"), f"{name} has no content"
+            for text in block.get("questions", []) + block.get("tips", []):
+                assert isinstance(text, str) and text.strip(), name
+
+
 import base64  # noqa: E402
 
 

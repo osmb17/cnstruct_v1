@@ -29,7 +29,147 @@ from fastapi import HTTPException
 
 ORDER_STATUSES = ("new", "opened", "quoted", "done")
 _NEEDED_BY = re.compile(r"^\d{4}-\d{2}-\d{2}$")   # what <input type=date> emits
+_CALTRANS_YEAR = re.compile(r"^\d{4}$")           # plan-set year, or '' = not sure
 _MAX_LABEL_LEN = 60
+
+# ── Per-template contractor guidance (Waldo/Dane 2026-08-02) ─────────────────
+# Shown on the public order form under the notes box: `questions` the
+# contractor should answer in their notes, `tips` that explain the inputs.
+# Keys are CANONICAL template display names (pinned by a test). Templates not
+# listed just show the plain form.
+CONTRACTOR_QUESTIONS: dict[str, dict[str, list[str]]] = {
+    "G2 Inlet Top": {
+        "questions": [
+            "How far are you drilling into the existing box for the dowels?",
+            "What is the overall height of the existing box, and the height of the new top?",
+            "Is the clearance on the outside verticals, or top clearance only?",
+        ],
+        "tips": [],
+    },
+    "G2 Expanded Inlet Top": {
+        "questions": [
+            "How far are you drilling into the existing box for the dowels?",
+            "What is the overall height of the existing box, and the height of the new top?",
+            "Is the clearance on the outside verticals, or top clearance only?",
+        ],
+        "tips": [],
+    },
+    "G1 Inlet": {
+        "questions": ["Are the verticals drilled and bonded? If so, how deep (typical is 6\")?"],
+        "tips": [],
+    },
+    "G3 Inlet": {
+        "questions": ["Are the verticals drilled and bonded? If so, how deep (typical is 6\")?"],
+        "tips": [],
+    },
+    "G4 Inlet": {
+        "questions": ["Are the verticals drilled and bonded? If so, how deep (typical is 6\")?"],
+        "tips": [],
+    },
+    "G5 Inlet": {
+        "questions": ["Are the verticals drilled and bonded? If so, how deep (typical is 6\")?"],
+        "tips": [],
+    },
+    "G6 Inlet": {
+        "questions": ["Are the verticals drilled and bonded? If so, how deep (typical is 6\")?"],
+        "tips": [],
+    },
+    "GT1 Inlet": {
+        "questions": [
+            "How far is the embedment?",
+            "Is the clearance for top and bottom, or for the verticals?",
+        ],
+        "tips": [],
+    },
+    "GT2 Inlet": {
+        "questions": [
+            "How far is the embedment?",
+            "Is the clearance for top and bottom, or for the verticals?",
+        ],
+        "tips": [],
+    },
+    "GT3 Inlet": {
+        "questions": [
+            "How far is the embedment?",
+            "Is the clearance for top and bottom, or for the verticals?",
+        ],
+        "tips": [],
+    },
+    "GT4 Inlet": {
+        "questions": [
+            "How far is the embedment?",
+            "Is the clearance for top and bottom, or for the verticals?",
+        ],
+        "tips": [],
+    },
+    "Straight Headwall": {
+        "questions": [],
+        "tips": [
+            "H is the wall height at the pipe. Caltrans D89 raises the wall ends to H1, "
+            "which is H + 1'-0\" minimum; you give H and H1 is derived.",
+        ],
+    },
+    "L Headwall": {
+        "questions": [],
+        "tips": [
+            "H is the wall height at the pipe. Caltrans D89 raises the wall ends to H1, "
+            "which is H + 1'-0\" minimum; you give H and H1 is derived.",
+        ],
+    },
+    "Box Culvert": {
+        "questions": ["Is there a notch on the side of the box?"],
+        "tips": ["Span and Height are INTERIOR (clear) dimensions, not out-to-out."],
+    },
+    "Double Box Culvert": {
+        "questions": ["Is there a notch on the side of the box?"],
+        "tips": [
+            "Span and Height are INTERIOR (clear) dimensions of each barrel, not out-to-out. "
+            "The center wall is separate; it is not part of the span.",
+        ],
+    },
+    "Junction Structure": {
+        "questions": [
+            "What is the length from the end of the pipe connection to the face of wall (C)?",
+            "At what height does each pipe intersect? Is it sitting on the base of the floor?",
+            "Is there any skew on the pipes?",
+        ],
+        "tips": [
+            "Junction structure length is 6'-0\" minimum and HB is 5'-6\" minimum "
+            "per the standard plan.",
+        ],
+    },
+    "Box Culvert Wingwall": {
+        "questions": [
+            "What is the length of wall (L)?",
+            "Are you connecting to a box culvert? If so, what are the box culvert's dimensions?",
+            "Is it the X detail or the Y detail? Detail Y needs the angle of flare.",
+        ],
+        "tips": [
+            "With a box culvert connection, the cutoff wall is 4'-0\" and the parapet "
+            "varies per D84 unless your plans note a different size.",
+        ],
+    },
+    "Retaining Wall Type 1": {
+        "questions": ["Which load case do your plan notes call for: 1, 2, or 3?"],
+        "tips": [],
+    },
+    "Circular Cage": {
+        "questions": [
+            "Are the rings uniformly spaced, or are there multiple spacing zones "
+            "(top / middle / remainder)? Give each zone's spacing.",
+            "What lap length for the rings?",
+        ],
+        "tips": [],
+    },
+    "Rectangular Cage": {
+        "questions": [
+            "Are the rings uniformly spaced, or are there multiple spacing zones "
+            "(top / middle / remainder)? Give each zone's spacing.",
+            "What lap length for the rings?",
+        ],
+        "tips": [],
+    },
+}
 
 # Field caps: an order is a filled-out questionnaire, not a document drop.
 _MAX_INPUT_KEYS = 200
@@ -56,6 +196,7 @@ def normalize_order(
     project: str,
     notes: str,
     needed_by: str = "",
+    caltrans_year: str = "",
 ) -> dict[str, Any]:
     """Validate a public submission and flatten it for the store layer.
 
@@ -105,6 +246,9 @@ def normalize_order(
     needed_by = _clip(needed_by, 10, "Needed-by date")
     if needed_by and not _NEEDED_BY.match(needed_by):
         raise HTTPException(status_code=422, detail="Needed-by date must be YYYY-MM-DD.")
+    caltrans_year = _clip(caltrans_year, 4, "Caltrans plan year")
+    if caltrans_year and not _CALTRANS_YEAR.match(caltrans_year):
+        raise HTTPException(status_code=422, detail="Caltrans plan year must be a 4-digit year.")
 
     return {
         "template": template.name,
@@ -116,6 +260,7 @@ def normalize_order(
         "project": _clip(project, _MAX_CONTACT_LEN, "Project"),
         "notes": _clip(notes, _MAX_NOTES_LEN, "Notes"),
         "needed_by": needed_by,
+        "caltrans_year": caltrans_year,
     }
 
 

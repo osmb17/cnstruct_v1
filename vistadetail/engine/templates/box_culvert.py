@@ -24,12 +24,12 @@ class BoxCulvertTemplate(BaseTemplate):
                 choices=["4", "5", "6", "7", "8", "10", "12", "14"],
                 default="8",
                 group="Geometry",
-                hint="Inside horizontal span dimension — D80 standard sizes",
+                hint="INTERIOR (clear) horizontal span, not out-to-out — D80 standard sizes",
             ),
             InputField(
                 "height_ft", float, label="Height (ft)",
                 min=2.0, max=14.0, default=6.0,
-                hint="Inside vertical height dimension",
+                hint="INTERIOR (clear) vertical height, not out-to-out",
             ),
             InputField(
                 "barrel_length_ft", float, label="Length (ft)",

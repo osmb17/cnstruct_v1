@@ -25,7 +25,8 @@ class DoubleBoxCulvertTemplate(BaseTemplate):
                 choices=["4", "5", "6", "7", "8", "10", "12", "14"],
                 default="8",
                 group="Geometry",
-                hint="Inside horizontal span of each barrel — D81 standard sizes",
+                hint="INTERIOR (clear) span of EACH barrel — D81 standard sizes. "
+                     "The center wall is separate; it is not part of the span dimension.",
             ),
             InputField(
                 "height_ft", float, label="Height H (ft)",

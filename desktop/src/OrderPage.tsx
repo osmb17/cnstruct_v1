@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ApiError, fetchOrderForm, fetchTemplateSchema, submitOrder,
+  ApiError, fetchOrderForm, fetchOrderFormDiagram, fetchStandardTable,
+  fetchTemplateSchema, submitOrder,
 } from './api'
-import type { OrderContact, OrderFileIn } from './api'
+import type {
+  DiagramView, OrderContact, OrderFileIn, OrderGuidance, StandardTable,
+} from './api'
 import type { FormState, FormValue, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
+import StandardTablePicker from './components/StandardTablePicker'
 import { TEMPLATE_LAYOUTS } from './templateLayouts'
 import { seedFormValues } from './lib/formSeed'
 import './App.css'
@@ -39,15 +43,23 @@ function readAsDataUrl(file: File): Promise<string> {
 export default function OrderPage({ token }: { token: string }) {
   const [businessName, setBusinessName] = useState('')
   const [templates, setTemplates] = useState<string[]>([])
+  const [guidance, setGuidance] = useState<Record<string, OrderGuidance>>({})
   const [invalid, setInvalid] = useState(false)
   const [booting, setBooting] = useState(true)
 
   const [selected, setSelected] = useState('')
   const [schema, setSchema] = useState<TemplateSchema | null>(null)
   const [values, setValues] = useState<FormState>({})
+  // Live structure diagram gallery (same views as the generator), plus the
+  // Caltrans standard-plan picker for templates that have one.
+  const [views, setViews] = useState<DiagramView[]>([])
+  const [viewIdx, setViewIdx] = useState(0)
+  const [stdTable, setStdTable] = useState<StandardTable | null>(null)
+  const [showTable, setShowTable] = useState(false)
   const [contact, setContact] = useState<OrderContact>(EMPTY_CONTACT)
   const [project, setProject] = useState('')
   const [neededBy, setNeededBy] = useState('')
+  const [caltransYear, setCaltransYear] = useState('')
   const [notes, setNotes] = useState('')
   const [attached, setAttached] = useState<{ name: string; size: number; data: string }[]>([])
   const [fileError, setFileError] = useState<string | null>(null)
@@ -69,6 +81,7 @@ export default function OrderPage({ token }: { token: string }) {
       .then((info) => {
         setBusinessName(info.business_name)
         setTemplates(info.templates)
+        setGuidance(info.guidance ?? {})
         if (info.templates.length) {
           setSelected(
             info.templates.includes(preselect) ? preselect : info.templates[0],
@@ -94,8 +107,40 @@ export default function OrderPage({ token }: { token: string }) {
       .catch((e) => setError((e as Error).message))
   }, [selected])
 
+  // Caltrans standard-plan picker: same behavior as the generator — when a
+  // template has a table, it auto-opens (the table IS the primary way to fill
+  // those templates); closing it doesn't re-pop, the button reopens it.
+  useEffect(() => {
+    setStdTable(null)
+    setShowTable(false)
+    if (!selected) return
+    fetchStandardTable(selected)
+      .then((tbl) => {
+        setStdTable(tbl)
+        if (tbl) setShowTable(true)
+      })
+      .catch(() => setStdTable(null))
+  }, [selected])
+
+  // Live diagram: re-render shortly after any input changes (debounced), so
+  // the contractor sees the structure as they type dimensions.
+  useEffect(() => {
+    if (!selected || !schema || invalid) return
+    const handle = setTimeout(() => {
+      fetchOrderFormDiagram(token, selected, values)
+        .then((v) => { setViews(v); setViewIdx((i) => Math.min(i, Math.max(0, v.length - 1))) })
+        .catch(() => { setViews([]); setViewIdx(0) })
+    }, 400)
+    return () => clearTimeout(handle)
+  }, [token, selected, schema, values, invalid])
+
   function onFieldChange(name: string, value: FormValue) {
     setValues((v) => ({ ...v, [name]: value }))
+  }
+
+  function onPickStandard(fills: Record<string, string>) {
+    setValues((v) => ({ ...v, ...fills }))
+    setShowTable(false)
   }
 
   const canSend =
@@ -141,7 +186,8 @@ export default function OrderPage({ token }: { token: string }) {
     setError(null)
     try {
       const files: OrderFileIn[] = attached.map((f) => ({ name: f.name, data: f.data }))
-      await submitOrder(token, selected, values, contact, project, notes, neededBy, files)
+      await submitOrder(token, selected, values, contact, project, notes,
+        neededBy, caltransYear, files)
       setSent(true)
       window.scrollTo(0, 0)
     } catch (e) {
@@ -190,6 +236,7 @@ export default function OrderPage({ token }: { token: string }) {
             setSent(false)
             setNotes('')
             setNeededBy('')
+            setCaltransYear('')
             setAttached([])
             if (schema) setValues(seedFormValues(schema.inputs))
           }}>
@@ -221,6 +268,45 @@ export default function OrderPage({ token }: { token: string }) {
           {templates.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
 
+        {stdTable && (
+          <button className="btn-stdtable" onClick={() => setShowTable(true)}>
+            ▦ Select from {stdTable.title.split('—')[0].trim()} table
+          </button>
+        )}
+
+        {views.length > 0 && (() => {
+          const idx = Math.min(viewIdx, views.length - 1)
+          const view = views[idx]
+          const multi = views.length > 1
+          const go = (d: number) => setViewIdx((idx + d + views.length) % views.length)
+          return (
+            <div className="diagram-wrap order-diagram">
+              <div className="diagram-stage">
+                <img className="diagram-img" src={view.image} alt={`${selected} ${view.name}`} />
+                {multi && (
+                  <>
+                    <button className="diagram-flag diagram-flag-prev" onClick={() => go(-1)}
+                      aria-label="Previous view" title="Previous view">‹</button>
+                    <button className="diagram-flag diagram-flag-next" onClick={() => go(1)}
+                      aria-label="Next view" title="Next view">›</button>
+                  </>
+                )}
+              </div>
+              <div className="diagram-caption">
+                <span className="diagram-view-name">{view.name}</span>
+                {multi && (
+                  <span className="diagram-dots">
+                    {views.map((v, i) => (
+                      <button key={v.name} className={'diagram-dot' + (i === idx ? ' is-active' : '')}
+                        onClick={() => setViewIdx(i)} aria-label={v.name} title={v.name} />
+                    ))}
+                  </span>
+                )}
+              </div>
+            </div>
+          )
+        })()}
+
         {schema && (
           <DynamicForm
             fields={schema.inputs}
@@ -242,6 +328,13 @@ export default function OrderPage({ token }: { token: string }) {
             <input className="field-input" type="date" value={neededBy}
               onChange={(e) => setNeededBy(e.target.value)} />
           </div>
+          <div className="field">
+            <label>Caltrans Standard Plans year</label>
+            <input className="field-input" type="text" inputMode="numeric"
+              placeholder="e.g. 2025 (from your plan set)" maxLength={4}
+              value={caltransYear}
+              onChange={(e) => setCaltransYear(e.target.value.replace(/\D/g, ''))} />
+          </div>
         </div>
         <div className="field order-notes">
           <label>Notes for the detailer</label>
@@ -249,6 +342,33 @@ export default function OrderPage({ token }: { token: string }) {
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Anything unusual: schedule, delivery, plan sheet references…" />
         </div>
+
+        {(() => {
+          const g = guidance[selected]
+          if (!g || (!g.questions?.length && !g.tips?.length)) return null
+          return (
+            <div className="order-guidance">
+              {(g.questions?.length ?? 0) > 0 && (
+                <>
+                  <div className="order-guidance-title">
+                    Please answer these in your notes above:
+                  </div>
+                  <ul>
+                    {g.questions!.map((q) => <li key={q}>{q}</li>)}
+                  </ul>
+                </>
+              )}
+              {(g.tips?.length ?? 0) > 0 && (
+                <>
+                  <div className="order-guidance-title">Good to know:</div>
+                  <ul>
+                    {g.tips!.map((t) => <li key={t}>{t}</li>)}
+                  </ul>
+                </>
+              )}
+            </div>
+          )
+        })()}
 
         <label className="control-label">Plan sheets (optional)</label>
         <p className="order-muted order-fineprint">
@@ -303,6 +423,11 @@ export default function OrderPage({ token }: { token: string }) {
           {sending ? 'Sending…' : 'Send order'}
         </button>
       </div>
+
+      {showTable && stdTable && (
+        <StandardTablePicker table={stdTable} onPick={onPickStandard}
+          onClose={() => setShowTable(false)} />
+      )}
     </div>
   )
 }

@@ -333,6 +333,32 @@ export async function fetchGlbModel(
   return res.arrayBuffer()
 }
 
+// The AR page (opened on a phone, outside the Clerk wall) needs absolute API
+// URLs — same-origin relative paths only work in the desktop app shell.
+export const API_BASE = BASE
+
+// Mint a short-lived AR share: the server builds the GLB and stashes it under
+// an unguessable token so phones (and Scene Viewer / Quick Look, which can't
+// send auth headers) can GET it plainly for about an hour.
+export interface ModelShare {
+  token: string
+  glb_path: string
+  template: string
+  expires_in: number
+}
+export async function shareModel(
+  template: string,
+  inputs: FormState,
+): Promise<ModelShare> {
+  const res = await fetch(`${BASE}/api/share/model`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ template, inputs, job_info: {}, call_ai: false }),
+  })
+  if (!res.ok) throw await apiError(res)
+  return res.json() as Promise<ModelShare>
+}
+
 function filenameFromDisposition(header: string | null): string | null {
   if (!header) return null
   const m = /filename="?([^"]+)"?/.exec(header)
@@ -771,9 +797,17 @@ export async function assistantChangesDiff(
 
 export type OrderStatus = 'new' | 'opened' | 'quoted' | 'done'
 
+// Per-template contractor guidance: questions to answer in the notes plus
+// tips that explain the inputs (served from api/orders.CONTRACTOR_QUESTIONS).
+export interface OrderGuidance {
+  questions?: string[]
+  tips?: string[]
+}
+
 export interface OrderFormInfo {
   business_name: string
   templates: string[]
+  guidance?: Record<string, OrderGuidance>
 }
 
 // A named share link: one per GC/project, so orders say where they came from
@@ -815,6 +849,7 @@ export interface OrderSummary {
   phone: string
   project: string
   needed_by: string          // YYYY-MM-DD or ''
+  caltrans_year: string      // plan-set year, '' = not sure
   link_label: string         // which named link it came through ('' = default)
   total_weight_lb: number    // engine summary captured at submit time
   total_bars: number
@@ -839,16 +874,39 @@ export async function submitOrder(
   project: string,
   notes: string,
   neededBy = '',
+  caltransYear = '',
   files: OrderFileIn[] = [],
 ): Promise<void> {
   const res = await fetch(`${BASE}/api/order-form/${encodeURIComponent(token)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      template, inputs, contact, project, notes, needed_by: neededBy, files,
+      template, inputs, contact, project, notes,
+      needed_by: neededBy, caltrans_year: caltransYear, files,
     }),
   })
   if (!res.ok) throw await apiError(res)
+}
+
+// Live diagram gallery for the public order form: same views as the
+// generator's fetchDiagram, but through the token-gated order-form route
+// (the /api/diagram endpoint itself is Pro-gated).
+export async function fetchOrderFormDiagram(
+  token: string,
+  template: string,
+  inputs: FormState,
+): Promise<DiagramView[]> {
+  const res = await fetch(
+    `${BASE}/api/order-form/${encodeURIComponent(token)}/diagram`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ template, inputs, call_ai: false }),
+    },
+  )
+  if (!res.ok) throw await apiError(res)
+  const data = (await res.json()) as { views?: DiagramView[] }
+  return data.views ?? []
 }
 
 // Fetch one order attachment as a Blob (authed; the owner's own orders only).
