@@ -116,20 +116,6 @@ import os as _os
 _explicit_origins = [
     o.strip() for o in _os.environ.get("CNSTRUCT_CORS_ORIGINS", "").split(",") if o.strip()
 ]
-if _explicit_origins:
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=_explicit_origins,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-else:
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
 
 
 # Baseline security headers on the hosted server. setdefault() so CORS headers
@@ -152,7 +138,7 @@ if IS_SERVER:
 _RL_LOCK = threading.Lock()
 _RL_HITS: dict[str, deque] = {}
 # Heavier limit on compute/AI/export paths; a looser default everywhere else.
-_RL_HEAVY_PREFIXES = ("/api/generate", "/api/diagram", "/api/export", "/api/assistant",
+_RL_HEAVY_PREFIXES = ("/api/generate", "/api/export", "/api/assistant",
                       "/api/cut-plan",
                       # Public (token-gated) and engine-validating — keep it on
                       # the tight budget so the open endpoint can't be hammered.
@@ -160,7 +146,23 @@ _RL_HEAVY_PREFIXES = ("/api/generate", "/api/diagram", "/api/export", "/api/assi
                       # Minting an AR share runs the engine + GLB build.
                       "/api/share")
 _RL_HEAVY = (40, 60)     # 40 requests / 60s per IP on heavy routes
+# Diagrams redraw live as the user types (both the app gallery and the public
+# order form), so a working session legitimately fires dozens per minute.
+# Their own bucket keeps that from starving form loads / generates / shares
+# on the shared heavy budget (field failure: Waldo, 2026-08-03).
+_RL_MEDIUM = (150, 60)
 _RL_DEFAULT = (240, 60)  # 240 requests / 60s per IP otherwise
+
+
+def _rl_bucket(path: str) -> tuple[str, int, int]:
+    """(bucket id, limit, window) for a path. Diagram traffic is bursty by
+    design and must not share a bucket with anything a user is blocked on."""
+    if path.startswith("/api/diagram") or (
+            path.startswith("/api/order-form") and path.endswith("/diagram")):
+        return ("med",) + _RL_MEDIUM
+    if any(path.startswith(p) for p in _RL_HEAVY_PREFIXES):
+        return ("heavy",) + _RL_HEAVY
+    return ("std",) + _RL_DEFAULT
 
 
 def _rl_allow(key: str, limit: int, window: int) -> tuple[bool, int]:
@@ -187,14 +189,12 @@ if IS_SERVER:
     @app.middleware("http")
     async def _rate_limit(request: Request, call_next):
         if request.method != "OPTIONS":
-            path = request.url.path
-            heavy = any(path.startswith(p) for p in _RL_HEAVY_PREFIXES)
-            limit, window = _RL_HEAVY if heavy else _RL_DEFAULT
+            bucket, limit, window = _rl_bucket(request.url.path)
             # Fly forwards the real client IP here; request.client is the proxy.
             ip = request.headers.get("fly-client-ip") or (
                 request.client.host if request.client else "?"
             )
-            allow, retry = _rl_allow(f"{int(heavy)}|{ip}", limit, window)
+            allow, retry = _rl_allow(f"{bucket}|{ip}", limit, window)
             if not allow:
                 return JSONResponse(
                     {"detail": "Rate limit exceeded. Please slow down."},
@@ -202,6 +202,27 @@ if IS_SERVER:
                     headers={"Retry-After": str(retry)},
                 )
         return await call_next(request)
+
+
+# CORS is registered LAST so it is the OUTERMOST middleware: responses created
+# by inner middleware (the 429 above) must still pass through it. Registered
+# earlier, a cross-origin 429 ships without Access-Control-Allow-Origin and
+# the browser hides it behind an opaque network error — Safari shows a bare
+# "Load failed" instead of the rate-limit message (field failure, 2026-08-03).
+if _explicit_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_explicit_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+else:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 
 # ── Request models ───────────────────────────────────────────────────────────
