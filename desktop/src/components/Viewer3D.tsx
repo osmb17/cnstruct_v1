@@ -173,6 +173,14 @@ export default function Viewer3D({ template, inputs, onClose }: Props) {
                   <br />
                   Link lives for 1 hour.
                 </div>
+                <a
+                  className="viewer3d-qr-here"
+                  href={share.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Already on your phone? Open it here
+                </a>
                 <button className="viewer3d-qr-close" onClick={() => setShare(null)}>
                   Done
                 </button>

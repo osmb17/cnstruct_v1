@@ -751,6 +751,12 @@ table.barlist.pro-compact { width: 100%; }
   padding: 3px 14px;
   cursor: pointer;
 }
+.viewer3d-qr-here {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+}
 
 /* ── AR handoff page (/ar/<token>) ────────────────────────── */
 .arpage {

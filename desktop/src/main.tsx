@@ -12,6 +12,20 @@ import ARPage from './ARPage'
 // Set in .env.local for dev and in the Vercel project env for production.
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined
 
+// A tab that predates the latest deploy holds chunk URLs that no longer exist
+// on Vercel; the SPA rewrite answers those with index.html and the dynamic
+// import dies with "'text/html' is not a valid JavaScript MIME type" (seen in
+// the field, 2026-08-03). Vite fires vite:preloadError for exactly this —
+// reload once to pick up the fresh index.html, with a 30s guard so a truly
+// broken deploy can't reload-loop.
+window.addEventListener('vite:preloadError', (event) => {
+  const last = Number(sessionStorage.getItem('cnstruct.reloadAt') ?? 0)
+  if (Date.now() - last < 30_000) return
+  sessionStorage.setItem('cnstruct.reloadAt', String(Date.now()))
+  event.preventDefault()
+  window.location.reload()
+})
+
 const root = createRoot(document.getElementById('root')!)
 
 // Public contractor order form: /order/<token>. No sign-in — the link token is
