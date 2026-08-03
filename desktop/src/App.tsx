@@ -84,6 +84,15 @@ const ORDERS_MENU_ICON = (
   </svg>
 )
 
+// Pencil-on-lines icon for the "Correction log" item.
+const CORRECTIONS_MENU_ICON = (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+    strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2.5 4h7M2.5 7h4.5M2.5 10h3.5" />
+    <path d="M13.4 5.1 9 9.5l-.4 2 2-.4 4.4-4.4a1.1 1.1 0 0 0-1.6-1.6z" />
+  </svg>
+)
+
 export default function App() {
   const [mode, setMode] = useState<AppMode>(
     () => (localStorage.getItem('cnstruct.mode') as AppMode | null) ?? 'classic',
@@ -670,6 +679,11 @@ export default function App() {
                 labelIcon={ORDERS_MENU_ICON}
                 onClick={openOrders}
               />
+              <UserButton.Action
+                label="Correction log"
+                labelIcon={CORRECTIONS_MENU_ICON}
+                onClick={openReviews}
+              />
               {isAdmin && (
                 <UserButton.Action
                   label="Weekly review"
@@ -698,6 +712,10 @@ export default function App() {
             <button className="profile-btn" onClick={openOrders}
               title="Contractor orders from your shareable order links">
               Orders{newOrders > 0 ? ` (${newOrders} new)` : ''}
+            </button>
+            <button className="profile-btn" onClick={openReviews}
+              title="Every saved barlist correction and why, from Classic reviews and PRO edits">
+              Correction log
             </button>
             {isAdmin && (
               <button className="profile-btn" onClick={() => setShowFeedback(true)}
@@ -812,10 +830,6 @@ export default function App() {
             </div>
           )}
 
-          <button className="side-jobs-all" onClick={openReviews}
-                  title="Every saved barlist correction and why, from Classic reviews and PRO edits">
-            Correction log
-          </button>
         </aside>
 
         {/* ── Right: results ───────────────────────────────────── */}
@@ -1067,7 +1081,8 @@ export default function App() {
         <StandardTablePicker table={stdTable} onPick={onPickStandard} onClose={() => setShowTable(false)} />
       )}
 
-      {mode === 'classic' && showReviews && (
+      {/* Correction log opens from the avatar menu, so it renders over any mode. */}
+      {showReviews && (
         <ReviewsPanel
           entries={reviewEntries}
           onDelete={onDeleteReview}
