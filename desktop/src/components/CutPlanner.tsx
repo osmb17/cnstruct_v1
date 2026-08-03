@@ -1,4 +1,5 @@
-import { useState, type WheelEvent } from 'react'
+import { useRef, useState, type WheelEvent } from 'react'
+import { scanTags } from '../lib/tagOcr'
 import { fetchCutPlanFromTags, downloadCutPlanTags, type CutTag } from '../api'
 import type { CutPlan } from '../types'
 import CutPlanPanel from './CutPlanPanel'
@@ -31,6 +32,9 @@ export default function CutPlanner() {
   const [kerfIn, setKerfIn] = useState(String(DEFAULT_KERF_IN))
   const [advOpen, setAdvOpen] = useState(false)
   const [plan, setPlan] = useState<CutPlan | null>(null)
+  const [scanning, setScanning] = useState('')
+  const [scanNote, setScanNote] = useState('')
+  const photoRef = useRef<HTMLInputElement>(null)
   const [loading, setLoading] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -85,6 +89,50 @@ export default function CutPlanner() {
     setStockLenFt(String(DEFAULT_STOCK_FT))
     setKerfIn(String(DEFAULT_KERF_IN))
     invalidate()
+  }
+
+  // Photograph the tags instead of typing them. Tesseract runs in this browser,
+  // so the photos never leave the device: no API cost, no upload, and a shop
+  // with poor signal still works. Every read lands in the table below for the
+  // operator to check — it fills the form, it does not commit to anything.
+  async function onPhotos(files: FileList | null) {
+    const list = Array.from(files ?? [])
+    if (!list.length) return
+    setScanning('Starting…')
+    setScanNote('')
+    setError(null)
+    try {
+      const scans = await scanTags(list, (done, total, note) => {
+        setScanning(note)
+        void done; void total
+      })
+      const rows: Row[] = scans.map((s) => ({
+        id: nextId++,
+        mark: s.mark,
+        size: s.size || '#5',
+        length: s.length,
+        qty: s.qty,
+      }))
+      // Drop the untouched blank rows so a scan does not leave gaps above it.
+      setRows((rs) => {
+        const kept = rs.filter((r) => r.length.trim() !== '' || String(r.qty).trim() !== '')
+        return [...kept, ...rows]
+      })
+      setPlan(null)
+      const weak = scans.filter((s) => !s.size || !s.length || !s.qty).length
+      const unanchored = scans.filter((s) => !s.anchored).length
+      setScanNote(
+        `Read ${scans.length} photo${scans.length === 1 ? '' : 's'}.` +
+        (weak ? ` ${weak} came back incomplete — fill the blanks in.` : '') +
+        (unanchored ? ` ${unanchored} did not match the tag layout.` : '') +
+        ' Check every row against the tag before building the plan.',
+      )
+    } catch (e) {
+      setError(`Could not read those photos: ${(e as Error).message}`)
+    } finally {
+      setScanning('')
+      if (photoRef.current) photoRef.current.value = ''
+    }
   }
 
   async function optimise() {
@@ -199,8 +247,26 @@ export default function CutPlanner() {
 
           <div className="cuts-rowbtns">
             <button className="cuts-add" onClick={addRow}>+ Add tag</button>
+            <button
+              className="cuts-add"
+              onClick={() => photoRef.current?.click()}
+              disabled={!!scanning}
+              title="Photograph tags and read them on this device"
+            >
+              {scanning ? 'Reading…' : 'Scan photos'}
+            </button>
             <button className="cuts-clear" onClick={clearAll}>Clear</button>
+            <input
+              ref={photoRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="cuts-file"
+              onChange={(e) => onPhotos(e.target.files)}
+            />
           </div>
+          {scanning && <p className="cuts-scanning">{scanning}</p>}
+          {scanNote && <p className="cuts-scannote">{scanNote}</p>}
         </div>
 
         <div className="cuts-col-opts">
