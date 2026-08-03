@@ -72,6 +72,12 @@ Rate-limited under the existing `/api/export` heavy prefix. Not Pro-gated
 
 ## Frontend plan (phase 1 — the spinner)
 
+> SUPERSEDED 2026-08-03 (Waldo): the in-app spinner modal was cut after
+> the first field test. Desktop 3D = the CAD download; "View in 3D" is
+> now device-aware (ArShare.tsx): phones mint a share and jump straight
+> to /ar/<token>, computers get the QR immediately. The sections below
+> describe the retired modal for history.
+
 - `@google/model-viewer` (installed). Lazy `import()` inside the viewer
   component only, so the ~300 KB gz never touches the main bundle until
   someone opens the viewer.

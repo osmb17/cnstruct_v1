@@ -624,62 +624,30 @@ table.barlist.pro-compact { width: 100%; }
 .history-actions .btn-del { border-color: #d9d9d9; color: var(--muted); }
 .history-actions .btn-del:hover { border-color: #dc2626; color: #dc2626; }
 
-/* ── 3D viewer modal ─────────────────────────────────────── */
-.viewer3d-modal { width: min(960px, 94vw); }
-.viewer3d-tools { display: flex; align-items: center; gap: 14px; }
-.viewer3d-toggle {
+/* ── AR share modal ("View in 3D" on a computer) ─────────── */
+.arshare-modal { width: min(430px, 92vw); }
+.arshare-body {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  font-size: 0.82rem;
+  gap: 10px;
+  padding: 6px 0 4px;
+}
+.arshare-qr { width: 240px; height: 240px; }
+.arshare-note {
+  margin: 0;
+  font-size: 0.85rem;
   color: var(--muted);
-  cursor: pointer;
-  user-select: none;
+  text-align: center;
+  max-width: 330px;
 }
-.viewer3d-stage {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, 0.05), transparent),
-    #23262b;
-}
-.viewer3d-stage model-viewer {
-  width: 100%;
-  height: min(62vh, 620px);
-  display: block;
-  --poster-color: transparent;
-}
-.viewer3d-loading {
-  height: min(62vh, 620px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.arshare-status {
+  padding: 28px 0;
+  text-align: center;
   color: var(--muted);
-  font-size: 0.9rem;
 }
-.viewer3d-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  margin-top: 12px;
-}
-.viewer3d-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.76rem;
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 3px 10px;
-}
-.viewer3d-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex: 0 0 auto;
-}
+
+/* Concrete segmented control (used by the AR handoff page) */
 .viewer3d-seg {
   display: inline-flex;
   align-items: center;
@@ -708,55 +676,6 @@ table.barlist.pro-compact { width: 100%; }
   color: #fff;
 }
 .viewer3d-seg-btn:disabled { opacity: 0.5; cursor: default; }
-.viewer3d-share-btn {
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--ink);
-  font-size: 0.78rem;
-  font-weight: 700;
-  padding: 5px 12px;
-  cursor: pointer;
-}
-.viewer3d-share-btn:hover:not(:disabled) { background: var(--accent); color: #fff; }
-.viewer3d-share-btn:disabled { opacity: 0.6; cursor: default; }
-.viewer3d-stage { position: relative; }
-.viewer3d-qr {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  max-width: 250px;
-}
-.viewer3d-qr img { width: 220px; height: 220px; }
-.viewer3d-qr-note {
-  font-size: 0.75rem;
-  color: var(--muted);
-  text-align: center;
-}
-.viewer3d-qr-close {
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--panel);
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 3px 14px;
-  cursor: pointer;
-}
-.viewer3d-qr-here {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--ink);
-  text-decoration: underline;
-}
 
 /* ── AR handoff page (/ar/<token>) ────────────────────────── */
 .arpage {

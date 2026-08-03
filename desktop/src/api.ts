@@ -317,22 +317,6 @@ export async function downloadExport(
   URL.revokeObjectURL(url)
 }
 
-// Fetch the GLB 3D model for the in-app viewer. Returns the raw bytes: the
-// viewer both parses the JSON chunk (legend from material extras) and feeds
-// the same buffer to <model-viewer> via a blob URL.
-export async function fetchGlbModel(
-  template: string,
-  inputs: FormState,
-): Promise<ArrayBuffer> {
-  const res = await fetch(`${BASE}/api/export/glb`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-    body: JSON.stringify({ template, inputs, job_info: {}, call_ai: false }),
-  })
-  if (!res.ok) throw await apiError(res)
-  return res.arrayBuffer()
-}
-
 // The AR page (opened on a phone, outside the Clerk wall) needs absolute API
 // URLs — same-origin relative paths only work in the desktop app shell.
 export const API_BASE = BASE

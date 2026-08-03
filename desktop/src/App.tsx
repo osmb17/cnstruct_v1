@@ -25,7 +25,7 @@ import BugList from './components/BugList'
 import RayPanel from './components/RayPanel'
 import type { RaySeed } from './components/RayPanel'
 import HistoryPanel from './components/HistoryPanel'
-import Viewer3D from './components/Viewer3D'
+import ArShare from './components/ArShare'
 import OrdersPanel from './components/OrdersPanel'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
@@ -1012,7 +1012,7 @@ export default function App() {
       )}
 
       {mode === 'classic' && show3D && selected && (
-        <Viewer3D
+        <ArShare
           template={selected}
           inputs={values}
           onClose={() => setShow3D(false)}

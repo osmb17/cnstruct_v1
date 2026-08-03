@@ -1,5 +1,5 @@
-// Shared plumbing for the two <model-viewer> surfaces: the in-app Viewer3D
-// modal and the phone AR handoff page (/ar/<token>).
+// Shared plumbing for the AR flow: the <model-viewer> handoff page
+// (/ar/<token>) and the device-aware share entry point (ArShare).
 
 // <model-viewer> is a web component; declare the tag for React's JSX. Only
 // the attributes we actually set are typed.
@@ -63,17 +63,9 @@ export function applyConcreteMode(mv: MVElement | null, mode: ConcreteMode) {
   }
 }
 
-// Parse the JSON chunk out of a GLB buffer (12-byte header, then a
-// length-prefixed 'JSON' chunk). Returns null on anything that isn't a GLB.
-export function parseGlbJson(buf: ArrayBuffer): Record<string, unknown> | null {
-  const dv = new DataView(buf)
-  if (dv.byteLength < 20 || dv.getUint32(0, true) !== 0x46546c67) return null
-  const jsonLen = dv.getUint32(12, true)
-  try {
-    return JSON.parse(
-      new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen)),
-    ) as Record<string, unknown>
-  } catch {
-    return null
-  }
-}
+// Device detection for the AR flow. iPadOS lies in its UA (claims Mac), so
+// touch points break the tie.
+export const IS_IOS =
+  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.userAgent.includes('Mac') && navigator.maxTouchPoints > 1)
+export const IS_MOBILE = IS_IOS || /Android/i.test(navigator.userAgent)

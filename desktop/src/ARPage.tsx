@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { API_BASE } from './api'
 import {
-  applyConcreteMode, type ConcreteMode, type MVElement,
+  applyConcreteMode, IS_IOS, type ConcreteMode, type MVElement,
 } from './lib/modelViewer'
 import './App.css'
 
@@ -16,10 +16,6 @@ import './App.css'
 // iOS: Safari has no WebXR — AR goes through Quick Look, which wants USDZ.
 // We convert the GLB to USDZ right here in the browser (three.js exporter)
 // so the server never needs a USD toolchain.
-
-const IS_IOS =
-  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-  (navigator.userAgent.includes('Mac') && navigator.maxTouchPoints > 1)
 
 const CONCRETE_MODES: { key: ConcreteMode; label: string }[] = [
   { key: 'ghost', label: 'Ghost' },
