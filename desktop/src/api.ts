@@ -272,10 +272,15 @@ export const CAD_3D_TEMPLATES = [
   'G2 Inlet Top',
   'G2 Expanded Inlet',
   'G2 Expanded Inlet Top',
+  'OS Inlet',
+  'GO Inlet',
+  'GDO Inlet',
+  'GT1 Inlet',
+  'GT2 Inlet',
+  'GT3 Inlet',
+  'GT4 Inlet',
   'Flat Slab',
-  'Dual Slab',
   'Slab on Grade',
-  'Fuel Foundation',
 ]
 
 // Download a generated barlist as CSV or PDF. Fetches the file from the API and

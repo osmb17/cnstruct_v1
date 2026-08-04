@@ -5131,6 +5131,48 @@ class TestRebar3D:
         labels = {g.label for g in geo.groups}
         assert {"COR-horiz", "COR-tow", "LW-L2"} <= labels   # true L-shape bars
 
+    def test_box_inlet_dims_come_from_the_bars(self, capsys):
+        """OS/GO/GDO/GT share _boxy_inlet_geometry, which derives the plan
+        from the wall steel (interior + 2T - 6"), so the concrete can never
+        drift from the engine. OS is the check case: 3'-0" x 3'-6" interior,
+        and its cage follows BOX height (7'-6"), not the called-out H."""
+        geo, _bars = self._geo("OS Inlet", None)
+        assert geo.dims["W"] == pytest.approx(48.0)      # 36 + 2x6
+        assert geo.dims["L"] == pytest.approx(54.0)      # 42 + 2x6
+        assert geo.dims["H"] == pytest.approx(90.0)      # box_height_ft 7.5
+        # T=10 walls must widen the envelope by exactly 2x4"
+        geo10, _ = self._geo("OS Inlet", {
+            "y_dim_ft": "6.5", "box_height_ft": "7.5",
+            "wall_thick_in": "10", "num_structures": "1"})
+        assert geo10.dims["W"] == pytest.approx(56.0)
+        assert geo10.dims["L"] == pytest.approx(62.0)
+
+    def test_gt_inlets_model_the_curb_others_dont(self, capsys):
+        """The GT units carry a curb along one long side; it has to be in the
+        concrete too (it is what a crew judges clearance against), so the
+        envelope is taller than the box. OS/GO/GDO have no curb."""
+        from web.rebar3d import check_geometry
+        gt, bars = self._geo("GT3 Inlet", None)
+        assert check_geometry(gt, bars) == []
+        assert {"CURB-vert", "CURB-long"} <= {g.label for g in gt.groups}
+        assert gt.dims["H"] > 78.0                       # box H + curb
+        os_geo, _ = self._geo("OS Inlet", None)
+        assert not any(g.label.startswith("CURB") for g in os_geo.groups)
+
+    def test_cad_3d_template_list_matches_the_registry(self):
+        """The frontend gates the 3D buttons on a hand-kept list; when it
+        drifts, users get "View in 3D" on templates that 400 (Dual Slab and
+        Fuel Foundation shipped that way after their 2026-07-18 removal)."""
+        import re
+        from web.rebar3d import LAYOUT_REGISTRY
+        src = (pathlib.Path(__file__).resolve().parents[2]
+               / "desktop" / "src" / "api.ts").read_text()
+        block = re.search(r"CAD_3D_TEMPLATES = \[(.*?)\]", src, re.S).group(1)
+        listed = set(re.findall(r"'([^']+)'", block))
+        assert listed == set(LAYOUT_REGISTRY), (
+            f"only in api.ts: {sorted(listed - set(LAYOUT_REGISTRY))}; "
+            f"only in LAYOUT_REGISTRY: {sorted(set(LAYOUT_REGISTRY) - listed)}")
+
     def test_tube_mesh_open_and_closed(self):
         from web.rebar3d import tube_mesh
         # open 2-segment bar: 3 rings x 8 verts, 16 wall quads + 2 caps

@@ -1346,6 +1346,200 @@ def _g2_inlet_geometry(bars, params_raw, template="G2 Inlet",
 
 
 # ---------------------------------------------------------------------------
+# Template layout: BOX INLETS -- OS (D72A), GO/GDO (D72E), GT1-GT4 (D72D)
+#
+# One helper for the whole family. They are all a rectangular box on a floor
+# slab and share a bar vocabulary, so only the dimensions differ:
+#
+#   *_bottom_mat   straight, both directions, lying in the floor slab
+#   *_verticals    L-bars all around the walls, 1'-0" foot in the slab
+#   *_horizontals  U-bars in both wall pairs, 1'-0" corner returns
+#                  (OS/GO/GDO split them into a top-2'-0" band and the
+#                   courses below it; the GT units run one spacing)
+#   *_curb         GT only: curb verticals + longitudinals in the curb that
+#                  sits along one long side, above the box
+#
+# GT1-3 / GO / GDO / OS reproduce Dane's barlists exactly at nominal, so the
+# quantities are trustworthy; the PLACEMENT here is representative, not
+# detailing-exact (bars sit on cover lines, not on his exact chair layout),
+# and the modeled curb height is nominal. Same standing caveat as the rest of
+# LAYOUT_REGISTRY -- pending a Dane pass.
+# ---------------------------------------------------------------------------
+_CURB_H = 8.0        # modeled curb height above the box top (nominal)
+
+
+def _boxy_inlet_geometry(bars, params_raw, template) -> Geometry3D:
+    """Place a rectangular box inlet (see the family note above).
+
+    Plan dimensions come FROM THE BARS, not a parallel constants table: every
+    rule in this family cuts wall steel at `interior + 2T - 6"` (3" clear each
+    end), so the outside face is exactly bar + 6". Deriving it keeps the
+    concrete from disagreeing with the steel when a rule changes -- the same
+    lesson the box culvert envelope taught (2026-07-09).
+    """
+    by_rule: dict[str, list] = {}
+    for r in bars:
+        by_rule.setdefault(r.source_rule or "", []).append(r)
+
+    def bucket(*suffixes):
+        return [r for k, rows in by_rule.items()
+                if k.endswith(suffixes) for r in rows]
+
+    def note(r):
+        return (r.notes or "").lower()
+
+    mat = bucket("_bottom_mat")
+    wall = bucket("_verticals", "_horizontals", "_wall_bars")
+    curb_rows = bucket("_curb")
+    verts = [r for r in wall if r.shape == "L"]
+    horz = [r for r in wall if r.shape == "U"]
+
+    # -- dimensions ---------------------------------------------------------
+    def first(rows, key, attr):
+        return next((getattr(r, attr) for r in rows if key in note(r)), None)
+
+    w_len = first(mat, "spans width", "length_in") \
+        or first(horz, "width wall", "leg_b_in")
+    l_len = first(mat, "spans length", "length_in") \
+        or first(horz, "length wall", "leg_b_in")
+    if not w_len or not l_len:
+        raise ValueError(
+            f"{template}: cannot derive plan dimensions from the barlist")
+
+    X, Y = float(w_len) + 6.0, float(l_len) + 6.0
+    T = float(params_raw.get("wall_thick_in") or 6.0)
+    T = max(4.0, min(T, min(X, Y) / 3.0))
+    # OS is driven by the BOX height (top of footing to top of box), which is
+    # its own input and does NOT equal the called-out H; everywhere else the
+    # inlet height is the box height (see os_inlet_rules for the quirk).
+    bh = params_raw.get("box_height_ft")
+    H = float(bh) * 12.0 if bh else float(params_raw["y_dim_ft"]) * 12.0
+    H = max(H, 24.0)
+    curb_h = _CURB_H if curb_rows else 0.0
+
+    clr = 2.0
+    fx = max(T / 2.0, T - clr)          # bar line inside a wall
+    zsl = min(3.0, T * 0.5)             # bars lying in the floor slab
+    ztop = H + curb_h - 2.0
+    placed: set[int] = set()
+    groups: list[BarGroup] = []
+
+    # -- bottom mat ---------------------------------------------------------
+    for r in mat:
+        y_dir = "spans length" in note(r)          # bar runs along y
+        g = BarGroup("BM-Y" if y_dir else "BM-X", r.mark, r.size,
+                     6 if y_dir else 30, r.qty)
+        z = zsl + (0.9 if y_dir else 0.0)
+        span = min(r.length_in, (Y if y_dir else X) - 6.0)
+        if y_dir:
+            for x in _line(3.0, X - 3.0, r.qty):
+                g.polylines.append([(x, 3.0, z), (x, 3.0 + span, z)])
+        else:
+            for y in _line(3.0, Y - 3.0, r.qty):
+                g.polylines.append([(3.0, y, z), (3.0 + span, y, z)])
+        groups.append(g)
+        placed.add(id(r))
+
+    # -- vertical L-bars, split evenly over the four walls -------------------
+    for r in verts:
+        g = BarGroup("V-wall", r.mark, r.size, 3, r.qty)
+        body = min(r.leg_a_in or H, H - 2.0 - zsl)
+        foot = min(r.leg_b_in or 12.0, min(X, Y) / 2.0 - fx)
+        # (wall normal axis, offset on that axis, direction the foot turns)
+        faces = [("y", fx, +1.0), ("y", Y - fx, -1.0),
+                 ("x", fx, +1.0), ("x", X - fx, -1.0)]
+        for (axis, c, sgn), cnt in zip(faces, _distribute(r.qty, 4)):
+            span = X if axis == "y" else Y
+            for u in _line(4.0, span - 4.0, cnt):
+                base = (u, c) if axis == "y" else (c, u)
+                tip = (u, c + sgn * foot) if axis == "y" \
+                    else (c + sgn * foot, u)
+                g.polylines.append([(tip[0], tip[1], zsl),
+                                    (base[0], base[1], zsl),
+                                    (base[0], base[1], zsl + body)])
+        groups.append(g)
+        placed.add(id(r))
+
+    # -- horizontal U-bars, both wall pairs, top / below bands --------------
+    for r in horz:
+        n = note(r)
+        x_dir = "width wall" in n                  # bar spans the width
+        top = "top" in n and "below" not in n
+        below = "below" in n
+        g = BarGroup(f"H-{'W' if x_dir else 'L'}"
+                     f"{'-top' if top else '-bel' if below else ''}",
+                     r.mark, r.size,
+                     (1 if top else 92) if x_dir else (5 if top else 4), r.qty)
+        leg = min(r.leg_a_in or 12.0, 18.0)
+        if top:
+            zlo, zhi = max(zsl + 4.0, H - 21.0), H - 4.0
+        elif below:
+            zlo, zhi = zsl + 4.0, max(zsl + 5.0, H - 24.0)
+        else:
+            zlo, zhi = zsl + 4.0, H - 4.0
+        zlo, zhi = min(zlo, zhi), max(zlo, zhi)
+        faces = ((fx, +1.0), (Y - fx, -1.0)) if x_dir \
+            else ((fx, +1.0), (X - fx, -1.0))
+        for (c, sgn), cnt in zip(faces, _distribute(r.qty, 2)):
+            for z in _line(zlo, zhi, cnt):
+                if x_dir:                          # runs along x, returns in y
+                    g.polylines.append([
+                        (3.0, c + sgn * leg, z), (3.0, c, z),
+                        (X - 3.0, c, z), (X - 3.0, c + sgn * leg, z)])
+                else:                              # runs along y, returns in x
+                    g.polylines.append([
+                        (c + sgn * leg, 3.0, z), (c, 3.0, z),
+                        (c, Y - 3.0, z), (c + sgn * leg, Y - 3.0, z)])
+        groups.append(g)
+        placed.add(id(r))
+
+    # -- curb along the x=0 side (the gutter face) --------------------------
+    xc = T / 2.0
+    for r in curb_rows:
+        longitudinal = r.shape == "Str"
+        g = BarGroup("CURB-long" if longitudinal else "CURB-vert",
+                     r.mark, r.size, 210 if longitudinal else 2, r.qty)
+        if longitudinal:
+            span = min(r.length_in, Y - 6.0)
+            for z in _line(H + 2.0, max(H + 2.0, ztop), r.qty):
+                g.polylines.append([(xc, 3.0, z), (xc, 3.0 + span, z)])
+        else:
+            body = min(max(r.leg_a_in or 0.0, r.leg_b_in or 0.0) or 24.0,
+                       ztop - zsl)
+            kick = min(r.leg_b_in or 6.0, T)
+            for y in _line(4.0, Y - 4.0, r.qty):
+                g.polylines.append([(xc, y, ztop - body), (xc, y, ztop),
+                                    (xc + kick, y, ztop)])
+        groups.append(g)
+        placed.add(id(r))
+
+    # -- catch-all: never silently drop a row the buckets above didn't claim
+    for r in bars:
+        if id(r) in placed:
+            continue
+        g = BarGroup("MISC", r.mark, r.size, 8, r.qty)
+        span = min(r.length_in, Y - 6.0)
+        for z in _line(zsl + 6.0, max(zsl + 6.0, H - 6.0), r.qty):
+            g.polylines.append([(fx, 3.0, z), (fx, 3.0 + span, z)])
+        groups.append(g)
+
+    faces = (box_faces(0, 0, 0, X, Y, T)                    # floor slab
+             + box_faces(0, 0, T, X, T, H)                  # wall y-
+             + box_faces(0, Y - T, T, X, Y, H)              # wall y+
+             + box_faces(0, T, T, T, Y - T, H)              # wall x-
+             + box_faces(X - T, T, T, X, Y - T, H))         # wall x+
+    if curb_h:
+        faces += box_faces(0, 0, H, T, Y, H + curb_h)
+    return Geometry3D(
+        template=template,
+        title=f"{template.upper()}  {X/12:g}'x{Y/12:g}' plan  H={H/12:g}'",
+        groups=groups, concrete_faces=faces,
+        concrete_edges=faces_to_edges(faces),
+        dims={"W": X, "L": Y, "H": H + curb_h},
+    )
+
+
+# ---------------------------------------------------------------------------
 # Template layout: L HEADWALL (D89A/B, L-shaped in plan)
 # Main wall along +y (length L1) + a perpendicular return wall along +x
 # (length L2) sharing a corner, on an L-shaped footing. Degenerates to the
@@ -1674,6 +1868,14 @@ def _slab_layout_for(name):
     return lambda b, r: _slab_pad_geometry(b, r, name)
 
 
+def _boxy_layout_for(name):
+    return lambda b, r: _boxy_inlet_geometry(b, r, name)
+
+
+# OS / GO / GDO / GT1-4 all go through _boxy_inlet_geometry.
+_BOXY_INLETS = ("OS Inlet", "GO Inlet", "GDO Inlet",
+                "GT1 Inlet", "GT2 Inlet", "GT3 Inlet", "GT4 Inlet")
+
 LAYOUT_REGISTRY = {
     "Box Culvert": _box_culvert_geometry,
     "Junction Structure": _junction_geometry,
@@ -1688,6 +1890,7 @@ LAYOUT_REGISTRY = {
         b, r, "G2 Expanded Inlet Top", has_floor=False),
     "Flat Slab": _slab_layout_for("Flat Slab"),
     "Slab on Grade": _slab_layout_for("Slab on Grade"),
+    **{name: _boxy_layout_for(name) for name in _BOXY_INLETS},
 }
 
 
