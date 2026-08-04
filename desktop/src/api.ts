@@ -268,6 +268,7 @@ export const CAD_3D_TEMPLATES = [
   'Straight Headwall',
   'L Headwall',
   'Box Culvert Wingwall',
+  'Retaining Wall Type 1',
   'G2 Inlet',
   'G2 Inlet Top',
   'G2 Expanded Inlet',
