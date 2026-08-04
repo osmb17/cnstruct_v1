@@ -751,11 +751,90 @@ class TestOSInletDaneBarlist:
         assert os_mat != gdo_mat
 
 
+class TestOLReferenceBarlist:
+    """
+    Locks OL to the reference hand barlist of 2026-07-31 (D72A; L=7'-0",
+    H=6'-0", T=6", 2'-6" outlet pipe).
+
+    Ten of its fourteen marks reproduce here.  Two are deliberately off and
+    pinned as such: the vertical QUANTITY (his 25 vs the full perimeter ring's
+    32, kept at 32 per Waldo until the interruption rule is known), and four
+    marks with an unconfirmed basis that we refuse to invent.
+    See docs/ol_gol_inlet_dane_review.md.
+    """
+
+    @staticmethod
+    def _rows():
+        return generate_barlist(
+            TEMPLATE_REGISTRY["OL Inlet"],
+            {"ext_length_ft": 7.0, "y_dim_ft": 6.0, "box_height_ft": 7.5,
+             "ext_depth_in": 24.0, "wall_thick_in": 6.0, "pipe_dia_in": 30.0,
+             "num_structures": 1},
+            ReasoningLogger(sheet=None), call_ai=False)
+
+    @staticmethod
+    def _find(rows, *, note_contains, size=None):
+        hits = [r for r in rows if note_contains in (r.notes or "")
+                and (size is None or r.size == size)]
+        assert len(hits) == 1, (
+            f"expected 1 bar note~'{note_contains}', got {len(hits)}")
+        return hits[0]
+
+    def test_bottom_mat(self):
+        """10 #5 x 3'-6" and 9 #5 x 4'-0" @5oc."""
+        rows = self._rows()
+        w = self._find(rows, note_contains="Box bottom mat @5oc, spans width")
+        l = self._find(rows, note_contains="Box bottom mat @5oc, spans length")
+        assert (w.size, w.qty, w.length_in) == ("#5", 10, 42.0)
+        assert (l.size, l.qty, l.length_in) == ("#5", 9, 48.0)
+
+    def test_vertical_leg_matches_even_though_count_does_not(self):
+        """His 6'-11" leg (H + 11") reproduces exactly; the count is the
+        known-open item — 32 here vs his 25."""
+        v = self._find(self._rows(), note_contains="Box verticals all around")
+        assert (v.size, v.leg_a_in, v.leg_b_in) == ("#4", 83.0, 12.0)
+        assert v.qty == 32
+        assert v.review_flag and "25" in v.review_flag
+
+    def test_wall_horizontals(self):
+        """18 #4 each way below the top band, 5 #5 each way within it."""
+        rows = self._rows()
+        for wall, mid in (("width", 42.0), ("length", 48.0)):
+            b = self._find(rows,
+                           note_contains=f"below top 2ft @6oc (Table C), {wall} walls")
+            t = self._find(rows, note_contains=f"top 2ft @6oc, {wall} walls")
+            assert (b.size, b.qty, b.leg_b_in) == ("#4", 18, mid)
+            assert (t.size, t.qty, t.leg_b_in) == ("#5", 5, mid)
+
+    def test_spliced_extension_horizontal(self):
+        """mk502: 7 #5 at 10'-3" = L + 2'-0" splice + 15" Note 5 lap."""
+        s = self._find(self._rows(), note_contains="Extension horizontal @6oc")
+        assert (s.size, s.qty, s.length_in) == ("#5", 7, 7 * 12 + 24 + 15)
+        assert s.length_in == 123.0        # 10'-3"
+
+    def test_pipe_opening_bars_and_hoops(self):
+        """2 #6 opening bars spanning the wall, 2 #4 hoops at 3'-0" OD."""
+        rows = self._rows()
+        po = self._find(rows, note_contains="Pipe opening bars")
+        ph = self._find(rows, note_contains="Pipe hoops")
+        assert (po.size, po.qty, po.leg_b_in) == ("#6", 2, 48.0)
+        assert (ph.size, ph.qty, ph.leg_o_in) == ("#4", 2, 36.0)   # 2'-6" + 6"
+
+    def test_no_pipe_emits_no_pipe_bars(self):
+        """The pipe is optional; 0 must emit neither bar."""
+        rows = generate_barlist(
+            TEMPLATE_REGISTRY["OL Inlet"],
+            {"ext_length_ft": 7.0, "y_dim_ft": 6.0, "box_height_ft": 7.5,
+             "ext_depth_in": 24.0, "wall_thick_in": 6.0, "pipe_dia_in": 0.0,
+             "num_structures": 1}, ReasoningLogger(sheet=None), call_ai=False)
+        assert not [r for r in rows if "Pipe" in (r.notes or "")]
+
+
 class TestOLGOLInlets:
     """
-    OL / GOL (D72A) are PLAN-DERIVED — no Dane barlist yet.  These tests pin
-    the plan rules we DID read off the sheet, so a future correction from
-    Dane shows up as a failing assertion rather than a silent drift.
+    Plan rules read off D72A for the OL/GOL family.  OL is now verified
+    against the 2026-07-31 reference barlist (see TestOLReferenceBarlist);
+    GOL remains plan-derived with no barlist behind it.
     See docs/ol_gol_inlet_dane_review.md.
     """
 
@@ -781,8 +860,8 @@ class TestOLGOLInlets:
         # OL box spans: interior 3'-0" x 3'-6", bar = interior + 2T - 6
         short = self._rows("OL Inlet", L=7.0)
         long_ = self._rows("OL Inlet", L=21.0)
-        s_w = self._find(short, note_contains="Box bottom mat @6oc, spans width")
-        l_w = self._find(long_, note_contains="Box bottom mat @6oc, spans width")
+        s_w = self._find(short, note_contains="Box bottom mat @5oc, spans width")
+        l_w = self._find(long_, note_contains="Box bottom mat @5oc, spans width")
         assert s_w.length_in == 42.0     # 36 + 12 - 6, T=6
         assert l_w.length_in == 48.0     # 36 + 18 - 6, T=9
 
@@ -825,32 +904,49 @@ class TestOLGOLInlets:
         u_s = self._find(short, note_contains="Extension channel U-bars")
         u_l = self._find(long_, note_contains="Extension channel U-bars")
         assert u_l.qty > u_s.qty
-        # Box vertical count changes only because T (and so the perimeter)
-        # changed with L — the box mat count does not move.
-        assert (self._find(short, note_contains="Box bottom mat @6oc, spans width").qty ==
-                self._find(long_, note_contains="Box bottom mat @6oc, spans width").qty)
+        # The box mat count is taken off the perpendicular BAR length, so it
+        # grows with T — and T follows L (6" at 7', 9" above). A longer OL
+        # therefore has a slightly denser box mat, which is real, not drift.
+        m_s = self._find(short, note_contains="Box bottom mat @5oc, spans width")
+        m_l = self._find(long_, note_contains="Box bottom mat @5oc, spans width")
+        assert m_s.length_in == 42.0 and m_l.length_in == 48.0   # T 6" vs 9"
+        assert m_l.qty > m_s.qty
 
-    def test_box_height_drives_cage_not_h(self):
-        """Same quirk as OS: H selects the Table C row but does not set the
-        cage; the box height does."""
-        base = self._rows("OL Inlet", box_h=7.5)
-        taller = self._rows("OL Inlet", box_h=9.0)
+    def test_ol_cage_follows_h_not_box_height(self):
+        """OL does NOT share the OS box-height quirk.  The 2026-07-31
+        reference barlist settles it: at H=6'-0" the below-top horizontals
+        come to 18, which only H produces (a box-height basis gives 24).
+        Changing the box height alone must move nothing."""
+        base = self._rows("OL Inlet", h=6.0, box_h=7.5)
+        other_box = self._rows("OL Inlet", h=6.0, box_h=9.0)
+        assert [(r.size, r.qty, r.length_in) for r in base] == \
+               [(r.size, r.qty, r.length_in) for r in other_box]
+        # ...while H does move the cage.
+        taller = self._rows("OL Inlet", h=8.0, box_h=7.5)
         v_b = self._find(base, note_contains="Box verticals all around")
         v_t = self._find(taller, note_contains="Box verticals all around")
-        assert v_b.leg_a_in == 87.0      # 7'-6" box - 3" clear
-        assert v_t.leg_a_in == 105.0     # 9'-0" box - 3" clear
+        assert v_b.leg_a_in == 83.0          # H 6'-0" + 11"  = 6'-11"
+        assert v_t.leg_a_in == 107.0         # H 8'-0" + 11"
+        assert v_t.leg_a_in > v_b.leg_a_in
 
     def test_non_standard_length_warns(self, capsys):
         """D72A tabulates only 7/10/14/21 (OL) and 7/10 (GOL)."""
         self._rows("OL Inlet", L=12.0)
         assert "not a standard extension length" in capsys.readouterr().out
 
-    def test_all_rows_are_review_flagged(self):
-        """Nothing here is Dane-verified, so every row must say so."""
-        for name in ("OL Inlet", "GOL Inlet"):
-            for r in self._rows(name):
-                assert r.review_flag and "PLAN-DERIVED" in r.review_flag, \
-                    f"{name} {r.mark} is not flagged as plan-derived"
+    def test_gol_still_plan_derived(self):
+        """GOL has no reference barlist, so every GOL row must still say so.
+        OL is now barlist-verified and is deliberately exempt."""
+        for r in self._rows("GOL Inlet"):
+            assert r.review_flag, f"GOL {r.mark} carries no review flag"
+
+    def test_ol_unresolved_marks_are_announced_not_invented(self, capsys):
+        """Four marks on the reference barlist have an unconfirmed basis.
+        We emit nothing for them and say so — a missing bar an estimator adds
+        beats an invented one."""
+        self._rows("OL Inlet")
+        assert "4 marks from the reference barlist are NOT generated" in \
+            capsys.readouterr().out
 
     def test_ol_gol_no_bend_warnings(self):
         from vistadetail.engine.bend_types import validate_bar_row_dims
@@ -5165,6 +5261,27 @@ class TestRebar3D:
         assert gt.dims["H"] > 78.0                       # box H + curb
         os_geo, _ = self._geo("OS Inlet", None)
         assert not any(g.label.startswith("CURB") for g in os_geo.groups)
+
+    def test_ret_wall_batter_and_key(self, capsys):
+        """RW Type 1: splice tiers must ride the battered back face (top of a
+        c-bar sits closer to the front face than its bottom), and the shear
+        key drops the origin so key steel stays inside the envelope."""
+        from web.rebar3d import check_geometry
+        geo, bars = self._geo("Retaining Wall Type 1", {
+            "design_h_ft": "16", "wall_length_ft": "20",
+            "wall_case": "case_2", "shear_key": "yes"})
+        assert check_geometry(geo, bars) == []
+        c = next(g for g in geo.groups if g.label == "C-vert")
+        (x0, _, z0), (x1, _, z1) = c.polylines[0][0], c.polylines[0][-1]
+        assert z1 > z0 and x1 < x0            # sloped with the batter
+        assert any(g.label == "KEY" for g in geo.groups)
+        # no shear key -> no KEY group, footing sits at z=0
+        geo2, bars2 = self._geo("Retaining Wall Type 1", {
+            "design_h_ft": "16", "wall_length_ft": "20",
+            "wall_case": "case_2", "shear_key": "no"})
+        assert check_geometry(geo2, bars2) == []
+        assert not any(g.label == "KEY" for g in geo2.groups)
+        assert geo.dims["H"] - geo2.dims["H"] == pytest.approx(15.0)
 
     def test_cad_3d_template_list_matches_the_registry(self):
         """The frontend gates the 3D buttons on a hand-kept list; when it

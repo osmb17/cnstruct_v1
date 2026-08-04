@@ -1346,6 +1346,184 @@ def _g2_inlet_geometry(bars, params_raw, template="G2 Inlet",
 
 
 # ---------------------------------------------------------------------------
+# Template layout: RETAINING WALL TYPE 1 (B3-1A/B/C)
+#
+# Standalone cantilever wall: battered stem on a spread footing, optional
+# shear key under the footing. Axes: x across the footing (toe at x=0, heel
+# at x=W), y along the wall, z up. The stem front face is vertical at x=C;
+# the back face batters at `slope` from T_base at the footing to T_top.
+#
+# The c / short-c / b splice tiers ride the BATTERED back face, so they are
+# placed as sloped lines following it (their real placement) rather than
+# plumb verticals. Table row (W/C/B/F/T/batter/h1/h2/h3) comes from the same
+# cell-verified B3-1 tables the engine uses — no parallel constants.
+# ---------------------------------------------------------------------------
+def _ret_wall_geometry(bars, params_raw) -> Geometry3D:
+    from vistadetail.engine.rules.wingwall_rules import _batter_ratio
+    from vistadetail.engine.wingwall_tables import lookup_case_row
+
+    h_ft = float(params_raw["design_h_ft"])
+    H = h_ft * 12.0
+    L = float(params_raw["wall_length_ft"]) * 12.0
+    case = int(str(params_raw.get("wall_case", "case_1")).split("_")[-1] or 1)
+    row = lookup_case_row(case, h_ft)
+    W, C, B, F = (float(row[k]) for k in ("W", "C", "B", "F"))
+    T_top = float(row["T"])
+    slope = _batter_ratio(row["batter"])
+    T_base = T_top + slope * H
+    has_key = str(params_raw.get("shear_key", "no")).lower().startswith("y")
+    key_d, key_w = (15.0, 12.0) if has_key else (0.0, 0.0)
+    zf = key_d + F                                  # top of footing
+    Htot = zf + H
+
+    def back(z):
+        """Concrete back face x at height z (battered above the footing)."""
+        return C + T_base - slope * max(0.0, z - zf)
+
+    def note(r):
+        return (r.notes or "").lower()
+
+    groups: list[BarGroup] = []
+    placed: set[int] = set()
+
+    def along_back(r, label, color, z0, z1):
+        """Sloped bars riding the battered back face, arrayed along the wall."""
+        g = BarGroup(label, r.mark, r.size, color, r.qty)
+        z1 = min(max(z1, z0 + 6.0), Htot - 2.0)
+        for y in _line(3.0, L - 3.0, r.qty):
+            g.polylines.append([(back(z0) - 2.5, y, z0),
+                                (back(z1) - 2.5, y, z1)])
+        groups.append(g)
+        placed.add(id(r))
+
+    # -- stem verticals: the splice tiers + front-face bars ------------------
+    h1 = row.get("h1")
+    h2 = row.get("h2")
+    lap = 24.0
+    for r in bars:
+        if r.source_rule != "rule_ct_rw_stem_vert":
+            continue
+        n = note(r)
+        if "front-face" in n:
+            g = BarGroup("FF-vert", r.mark, r.size, 3, r.qty)
+            x = C + 2.5
+            z1 = min(3.0 + r.length_in - 7.0, Htot - 2.0)
+            for y in _line(3.0, L - 3.0, r.qty):
+                g.polylines.append([(x, y, 3.0), (x, y, z1)])
+            groups.append(g)
+            placed.add(id(r))
+        elif "short-c" in n:
+            along_back(r, "SC-vert", 30, zf, zf + float(h1 or H * 0.75))
+        elif "c-bars" in n:
+            along_back(r, "C-vert", 1, zf, zf + min(float(h2 or H), H))
+        elif "b splice" in n:
+            zb = zf + max(0.0, min(float(h2 or 0.0), H) - lap)
+            along_back(r, "B-splice", 5, zb, zb + r.length_in)
+        elif "a splice" in n or " a bar" in n:
+            zb = zf + max(0.0, min(float(row.get("h3") or 0.0), H) - lap)
+            along_back(r, "A-splice", 6, zb, zb + r.length_in)
+
+    # -- everything else keys on rule + note ---------------------------------
+    for r in bars:
+        if id(r) in placed:
+            continue
+        n = note(r)
+        rule = r.source_rule or ""
+        if rule == "rule_ct_rw_stem_horiz":
+            top_zone = "zone 1" in n
+            g = BarGroup("HZ1" if top_zone else "HZ2", r.mark, r.size,
+                         4 if top_zone else 92, r.qty)
+            zlo, zhi = (zf + H / 2.0, Htot - 3.0) if top_zone \
+                else (zf + 3.0, zf + H / 2.0)
+            span = min(r.length_in, L - 6.0)
+            y0 = (L - span) / 2.0
+            for z, face in zip(_line(zlo, zhi, r.qty),
+                               [0, 1] * (r.qty // 2 + 1)):
+                x = C + 3.5 if face == 0 else back(z) - 3.5
+                g.polylines.append([(x, y0, z), (x, y0 + span, z)])
+            groups.append(g)
+        elif rule == "rule_ct_rw_dowels":
+            zb = max(3.0, key_d + 3.0)
+            along_back(r, "DWL", 2, zb, zb + min(r.length_in, H))
+        elif rule == "rule_ct_rw_e_bars":
+            g = BarGroup("E-bar", r.mark, r.size, 210, r.qty)
+            x = C + 2.2
+            hook = min(r.leg_g_in or 9.0, T_top - 3.0)
+            for y in _line(4.0, L - 4.0, r.qty):
+                z1 = min(zf - 3.0 + (r.leg_a_in or H), Htot - 2.5)
+                g.polylines.append([(x, y, zf - 3.0), (x, y, z1),
+                                    (x + hook, y, z1)])
+            groups.append(g)
+        elif rule == "rule_ct_rw_shear_key":
+            g = BarGroup("KEY", r.mark, r.size, 40, r.qty)
+            x0 = W / 3.0
+            for y in _line(3.0, L - 3.0, r.qty):
+                g.polylines.append([(x0 + 2.0, y, key_d + F / 2.0),
+                                    (x0 + 2.0, y, 2.0),
+                                    (x0 + key_w - 2.0, y, 2.0),
+                                    (x0 + key_w - 2.0, y, key_d + F / 2.0)])
+            groups.append(g)
+        elif rule == "rule_ct_rw_toe_heel":
+            if "bottom mat" in n:
+                g = BarGroup("FTG-bot", r.mark, r.size, 30, r.qty)
+                span = min(r.length_in, W - 6.0)
+                for y in _line(3.0, L - 3.0, r.qty):
+                    g.polylines.append([(3.0, y, key_d + 3.0),
+                                        (3.0 + span, y, key_d + 3.0)])
+            elif "toe top" in n:
+                g = BarGroup("TOE-top", r.mark, r.size, 141, r.qty)
+                span = min(r.length_in, W - 6.0)
+                for y in _line(3.0, L - 3.0, r.qty):
+                    g.polylines.append([(3.0, y, zf - 3.0),
+                                        (3.0 + span, y, zf - 3.0)])
+            elif "d-bar" in n or "heel top" in n:
+                g = BarGroup("HEEL-d", r.mark, r.size, 6, r.qty)
+                span = min(r.length_in, W - 6.0)
+                x1 = W - 3.0
+                for y in _line(3.0, L - 3.0, r.qty):
+                    g.polylines.append([(x1 - span, y, zf - 3.8),
+                                        (x1, y, zf - 3.8)])
+            elif "tot 4 at stem" in n:
+                g = BarGroup("FTG-stem-long", r.mark, r.size, 5, r.qty)
+                span = min(r.length_in, L - 6.0)
+                y0 = (L - span) / 2.0
+                for x in _line(C + 2.0, min(C + T_base, W) - 2.0, r.qty):
+                    g.polylines.append([(x, y0, zf - 4.5),
+                                        (x, y0 + span, zf - 4.5)])
+            else:                                   # longitudinals, both mats
+                g = BarGroup("FTG-long", r.mark, r.size, 8, r.qty)
+                span = min(r.length_in, L - 6.0)
+                y0 = (L - span) / 2.0
+                for x, m in zip(_line(4.0, W - 4.0, r.qty),
+                                [0, 1] * (r.qty // 2 + 1)):
+                    z = key_d + 3.9 if m == 0 else zf - 4.4
+                    g.polylines.append([(x, y0, z), (x, y0 + span, z)])
+            groups.append(g)
+            placed.add(id(r))
+        else:                                       # catch-all: never drop
+            g = BarGroup("MISC", r.mark, r.size, 8, r.qty)
+            span = min(r.length_in, L - 6.0)
+            for z in _line(zf + 4.0, Htot - 4.0, r.qty):
+                g.polylines.append([(C + 4.0, 3.0, z),
+                                    (C + 4.0, 3.0 + span, z)])
+            groups.append(g)
+        placed.add(id(r))
+
+    faces = box_faces(0, 0, key_d, W, L, zf)        # footing
+    faces += prism_faces([(C, zf), (C, Htot),
+                          (C + T_top, Htot), (C + T_base, zf)], 0.0, L)
+    if has_key:
+        faces += box_faces(W / 3.0, 0, 0, W / 3.0 + key_w, L, key_d)
+    return Geometry3D(
+        template="Retaining Wall Type 1",
+        title=f"RETAINING WALL TYPE 1  case {case}  H={h_ft:g}'  L={L/12:g}'",
+        groups=groups, concrete_faces=faces,
+        concrete_edges=faces_to_edges(faces),
+        dims={"W": W, "L": L, "H": Htot},
+    )
+
+
+# ---------------------------------------------------------------------------
 # Template layout: BOX INLETS -- OS (D72A), GO/GDO (D72E), GT1-GT4 (D72D)
 #
 # One helper for the whole family. They are all a rectangular box on a floor
@@ -1966,6 +2144,7 @@ LAYOUT_REGISTRY = {
         b, r, "G2 Expanded Inlet Top", has_floor=False),
     "Flat Slab": _slab_layout_for("Flat Slab"),
     "Slab on Grade": _slab_layout_for("Slab on Grade"),
+    "Retaining Wall Type 1": _ret_wall_geometry,
     **{name: _boxy_layout_for(name) for name in _BOXY_INLETS},
 }
 
