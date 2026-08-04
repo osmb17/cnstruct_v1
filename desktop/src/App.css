@@ -366,6 +366,71 @@ table.barlist tr.row-selected {
 }
 table.barlist tr.row-selected.row-review { box-shadow: inset 3px 0 0 #f59e0b; }
 
+/* Detail reference pills — click a ref to see every bar it governs and jump
+   between the sheets that cite it (Rudus-style detail navigation). */
+.ref-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-family: var(--mono, ui-monospace, monospace);
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 9px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ref-pill:hover { border-color: var(--accent); background: #eef2ff; }
+.ref-pill + .ref-pill { margin-left: 6px; }
+table.barlist td.col-ref, table.barlist th.col-ref { text-align: left; }
+
+.pro-ref-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  padding: 3px 6px 3px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: #eef2ff;
+}
+.pro-ref-chip-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.pro-ref-chip .pro-ref-page {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 0.72rem;
+}
+.pro-ref-clear {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+.pro-ref-clear:hover { color: var(--ink); }
+
+/* Plan-set Ray (PRO mode). Inherits the classic .ray look; extras below. */
+.pro-ray { margin-top: 14px; }
+.pro-ray-starters { display: flex; gap: 8px; flex-wrap: wrap; }
+.pro-ray-starter {
+  font-size: 0.78rem;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+.pro-ray-starter:hover { border-color: var(--accent); color: var(--accent); }
+
 .pro-files { font-size: 0.8rem; }
 .pro-files summary {
   cursor: pointer;

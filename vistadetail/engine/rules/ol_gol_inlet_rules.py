@@ -84,15 +84,43 @@ _TABLE_C: dict[str, dict[str, tuple]] = {
             "high": ("#6", 5.0, "#6", 4.5, 11)},
 }
 
+#   cage_basis  -- "H" (OL, proven by the 7-31 barlist) or "box" (GOL, still
+#                  carrying the OS box-height model; see the review doc)
+#   vert_ext    -- vertical leg = basis + this
+#   mat_size/sp -- box bottom mat
 _CFG: dict[str, dict] = {
-    "OL":  dict(box_l_int=_OL_BOX_L_INT,  lengths=(7.0, 10.0, 14.0, 21.0)),
-    "GOL": dict(box_l_int=_GOL_BOX_L_INT, lengths=(7.0, 10.0)),
+    "OL":  dict(box_l_int=_OL_BOX_L_INT,  lengths=(7.0, 10.0, 14.0, 21.0),
+                cage_basis="H", vert_ext=11.0, mat_size="#5", mat_sp=5.0,
+                verified=True),
+    "GOL": dict(box_l_int=_GOL_BOX_L_INT, lengths=(7.0, 10.0),
+                cage_basis="box", vert_ext=None, mat_size="#5", mat_sp=5.0,
+                verified=False),
 }
 
 _PLAN_DERIVED = (
-    "PLAN-DERIVED from D72A + Table C (D72G) — no verified barlist for "
-    "OL/GOL yet; counts are best-effort, pending review"
+    "PLAN-DERIVED from D72A + Table C (D72G) — no verified barlist for this "
+    "type yet; counts are best-effort, pending review"
 )
+_VERT_QTY_REVIEW = (
+    "vertical qty = full perimeter ring; the 7-31 reference barlist shows 25 "
+    "where this gives 32, likely interrupted by the extension opening — "
+    "pending confirmation"
+)
+_GOL_BASIS_REVIEW = (
+    "GOL cage still follows the box height; the OL reference barlist (same "
+    "sheet, same family) turned out to follow H instead — pending confirmation"
+)
+
+# Extension horizontal splice, from the 7-31 OL barlist mk502:
+# 10'-3" = L(7'-0") + 2'-0" splice + 15" Note 5 lap.
+_EXT_SPLICE_IN: float = 24.0
+
+# Pipe opening + hoops (reference barlist: 2 #6 opening bars, 2 #4 hoops at
+# 3'-0" OD for a 2'-6" pipe, 1'-0" lap).
+_PIPE_BAR_SIZE = "#6"
+_HOOP_SIZE = "#4"
+_PIPE_COVER_IN: float = 3.0
+_HOOP_LAP_IN: float = 12.0
 
 
 # ---------------------------------------------------------------------------
@@ -179,47 +207,72 @@ def _validate(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     return []
 
 
+def _cage_h_in(p: Params, label: str) -> float:
+    """Height the cage is measured over.
+
+    OL follows H, proven by the 2026-07-31 reference barlist: at H=6'-0" its
+    below-top horizontals come to floor((72-24)/6)+1 = 9 courses x 2 = 18,
+    exactly the printed count, where a box-height basis gives 24.  GOL has no
+    barlist and still carries the OS box-height model, flagged.
+    """
+    return p.h_in if _CFG[label]["cage_basis"] == "H" else p.box_h
+
+
 def _box_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     """Box bottom mat + verticals + two-tier horizontals."""
     rule = f"rule_{label.lower()}_box_bars"
+    cfg  = _CFG[label]
     h_size, h_sp, v_size, v_sp, _ = _table_c(label, p.y_dim_ft)
+    verified = cfg["verified"]
+    base_flag = None if verified else _PLAN_DERIVED
+    cage_h = _cage_h_in(p, label)
+    mat_size, mat_sp = cfg["mat_size"], cfg["mat_sp"]
     rows: list[BarRow] = []
 
-    # Bottom mat, each direction counted off the perpendicular interior
-    # (the OS basis, which reproduced Dane's OS sheet).
-    cfg   = _CFG[label]
-    qty_w = math.floor(cfg["box_l_int"] / _MAT_SP) + 1
-    qty_l = math.floor(_BOX_W_INT / _MAT_SP) + 1
+    # Bottom mat: each direction counted off the PERPENDICULAR bar length.
+    # Reference barlist (L=7', T=6") prints 10 x 3'-6" and 9 x 4'-0":
+    #   floor(48/5)+1 = 10   floor(42/5)+1 = 9
+    qty_w = math.floor(p.l_len / mat_sp) + 1
+    qty_l = math.floor(p.w_len / mat_sp) + 1
     rows.append(BarRow(
-        mark="BM1", size=_MAT_SIZE, qty=qty_w, length_in=p.w_len, shape="Str",
-        notes=f"Box bottom mat @{_MAT_SP:.0f}oc, spans width",
-        source_rule=rule, review_flag=_PLAN_DERIVED))
+        mark="BM1", size=mat_size, qty=qty_w, length_in=p.w_len, shape="Str",
+        notes=f"Box bottom mat @{mat_sp:.0f}oc, spans width",
+        source_rule=rule, review_flag=base_flag))
     rows.append(BarRow(
-        mark="BM2", size=_MAT_SIZE, qty=qty_l, length_in=p.l_len, shape="Str",
-        notes=f"Box bottom mat @{_MAT_SP:.0f}oc, spans length",
-        source_rule=rule, review_flag=_PLAN_DERIVED))
-    log.step(f"{label} box mat @{_MAT_SP:.0f}oc: {qty_w} x "
-             f"{fmt_inches(p.w_len)} + {qty_l} x {fmt_inches(p.l_len)}",
+        mark="BM2", size=mat_size, qty=qty_l, length_in=p.l_len, shape="Str",
+        notes=f"Box bottom mat @{mat_sp:.0f}oc, spans length",
+        source_rule=rule, review_flag=base_flag))
+    log.step(f"{label} box mat {mat_size}@{mat_sp:.0f}oc: {qty_w} x "
+             f"{fmt_inches(p.w_len)} + {qty_l} x {fmt_inches(p.l_len)} "
+             f"(count = floor(perpendicular bar / spacing) + 1)",
              source=f"{label}BoxBars")
 
-    # Verticals all around, Table C size/spacing, leg off the box height
+    # Verticals all around, Table C size/spacing.
     perim  = 2.0 * (p.w_len + p.l_len)
     qty_v  = int(round(perim / v_sp)) + 2
-    leg_v  = p.box_h - _VERT_TOP_CLEAR
+    ext    = cfg["vert_ext"]
+    leg_v  = cage_h + ext if ext is not None else cage_h - _VERT_TOP_CLEAR
     stock_v = leg_v + _VERT_FOOT - bend_reduce("shape_1", v_size)
+    leg_note = (f"leg = H + {ext:.0f}\"" if ext is not None
+                else f"leg = box({fmt_inches(p.box_h)}) - 3\"(clr)")
     rows.append(BarRow(
         mark="VB", size=v_size, qty=qty_v, length_in=stock_v, shape="L",
         bend_type="1", leg_a_in=leg_v, leg_b_in=_VERT_FOOT,
         notes=f"Box verticals all around @{v_sp:g}oc (Table C), 1ft foot, "
-              f"leg = box({fmt_inches(p.box_h)}) - 3\"(clr)",
-        source_rule=rule, review_flag=_PLAN_DERIVED))
+              f"{leg_note}",
+        source_rule=rule,
+        review_flag=(_VERT_QTY_REVIEW if verified
+                     else _GOL_BASIS_REVIEW)))
     log.step(f"{label} box verticals {v_size}@{v_sp:g}oc (Table C): "
-             f"perim={fmt_inches(perim)} -> qty={qty_v}, "
-             f"leg={fmt_inches(leg_v)}", source=f"{label}BoxBars")
+             f"perim={fmt_inches(perim)} -> qty=round(perim/{v_sp:g})+2="
+             f"{qty_v}, {leg_note} = {fmt_inches(leg_v)}",
+             source=f"{label}BoxBars")
 
-    # Horizontals: #5 @6oc through the top 2'-0", Table C below
-    top_qty   = int(_TOP_ZONE_IN // _TOP_SP) * 2
-    below_run = max(p.box_h - _TOP_ZONE_IN, 0.0)
+    # Horizontals: #5 @6oc through the top 2'-0", Table C below.
+    # Top band is ONE bar per course per direction (the U-bar wraps the
+    # corners) -- reference barlist prints 5, i.e. floor(24/6)+1, not 8.
+    top_qty   = int(math.floor(_TOP_ZONE_IN / _TOP_SP)) + 1
+    below_run = max(cage_h - _TOP_ZONE_IN, 0.0)
     below_qty = (int(math.floor(below_run / h_sp)) + 1) * 2
     for mark, mid, wall in (("HW", p.w_len, "width"), ("HL", p.l_len, "length")):
         rows.append(BarRow(
@@ -229,7 +282,7 @@ def _box_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
             leg_g_in=_CORNER_LEG,
             notes=f"Box horizontal top 2ft @{_TOP_SP:.0f}oc, {wall} walls, "
                   f"1ft corner legs",
-            source_rule=rule, review_flag=_PLAN_DERIVED))
+            source_rule=rule, review_flag=base_flag))
         rows.append(BarRow(
             mark=f"{mark}B", size=h_size, qty=below_qty,
             length_in=2.0 * _CORNER_LEG + mid - bend_reduce("shape_2", h_size),
@@ -237,7 +290,7 @@ def _box_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
             leg_g_in=_CORNER_LEG,
             notes=f"Box horizontal below top 2ft @{h_sp:g}oc (Table C), "
                   f"{wall} walls, 1ft corner legs",
-            source_rule=rule, review_flag=_PLAN_DERIVED))
+            source_rule=rule, review_flag=base_flag))
     log.step(f"{label} box horiz: top {top_qty}/dir @{_TOP_SP:.0f}oc; below "
              f"{below_qty}/dir {h_size}@{h_sp:g}oc over "
              f"{fmt_inches(below_run)}", source=f"{label}BoxBars")
@@ -290,6 +343,26 @@ def _ext_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
               f"L + {_EXT_LAP_IN:.0f}\"(Note 5 lap into box)",
         source_rule=rule, review_flag=_PLAN_DERIVED))
 
+    # Spliced extension horizontal (reference barlist mk502): the bar runs
+    # the extension, takes a 2'-0" splice, and laps 15" into the box --
+    # 7'-0" + 2'-0" + 15" = 10'-3", exactly the printed length.
+    splice_len = ext_in + _EXT_SPLICE_IN + _EXT_LAP_IN
+    # Reference barlist prints 7 at L=7', T=6": floor(42/6). Basis unconfirmed.
+    qty_sp = int(math.floor(p.w_len / _TOP_SP))
+    rows.append(BarRow(
+        mark="EHS", size=_EXT_WALL_SIZE, qty=qty_sp,
+        length_in=splice_len, shape="L", bend_type="1",
+        leg_a_in=_CORNER_LEG, leg_b_in=splice_len - _CORNER_LEG,
+        notes=f"Extension horizontal @{_TOP_SP:.0f}oc, "
+              f"L + {_EXT_SPLICE_IN:.0f}\"(splice) + {_EXT_LAP_IN:.0f}\"(Note 5)",
+        source_rule=rule, review_flag=_PLAN_DERIVED))
+    log.step(
+        f"{label} spliced extension horizontal: L({fmt_inches(ext_in)}) + "
+        f"{_EXT_SPLICE_IN:.0f}\"(splice) + {_EXT_LAP_IN:.0f}\"(Note 5 lap) = "
+        f"{fmt_inches(splice_len)}, qty {qty_sp}",
+        detail="length form confirmed by the reference barlist mk502",
+        source=f"{label}ExtBars")
+
     log.step(
         f"{label} extension (L={ext_in / 12:g}', depth {fmt_inches(depth)}): "
         f"{qty_u} U-bars @{_EXT_WALL_SP:.0f}oc, top slab "
@@ -300,6 +373,71 @@ def _ext_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         log.result(r.mark, f"{r.size} x {r.qty} @ {fmt_inches(r.length_in)}",
                    (r.notes or "")[:48], source=f"{label}ExtBars")
     return rows
+
+
+def _pipe_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
+    """Pipe-opening bars + hoops around the outlet pipe.
+
+    From the 2026-07-31 OL reference barlist: 2 #6 opening bars spanning the
+    wall with 1'-0" returns, and 2 #4 hoops at OD = pipe + 6" with a 1'-0"
+    lap (his 2'-6" pipe gives the printed 3'-0" OD).
+    """
+    rule = f"rule_{label.lower()}_pipe_bars"
+    dia = float(getattr(p, "pipe_dia_in", 0.0) or 0.0)
+    if dia <= 0:
+        log.step(f"{label}: no pipe diameter given — opening bars and hoops "
+                 f"skipped", source=f"{label}PipeBars")
+        return []
+
+    od = dia + 2.0 * _PIPE_COVER_IN
+    hoop_len = math.pi * od + _HOOP_LAP_IN
+    rows = [
+        BarRow(mark="PO", size=_PIPE_BAR_SIZE, qty=2,
+               length_in=2.0 * _CORNER_LEG + p.l_len
+                         - bend_reduce("shape_2", _PIPE_BAR_SIZE),
+               shape="U", bend_type="2", leg_a_in=_CORNER_LEG,
+               leg_b_in=p.l_len, leg_g_in=_CORNER_LEG,
+               notes=f"Pipe opening bars, {fmt_inches(dia)} pipe, "
+                     f"1ft corner legs",
+               source_rule=rule, review_flag=_PLAN_DERIVED),
+        BarRow(mark="PH", size=_HOOP_SIZE, qty=2, length_in=hoop_len,
+               shape="Rng", bend_type="T3", leg_o_in=od,
+               leg_k_in=_HOOP_LAP_IN,
+               notes=f"Pipe hoops, OD(={fmt_inches(od)}) = pipe + "
+                     f"2x{_PIPE_COVER_IN:.0f}\" + {_HOOP_LAP_IN:.0f}\"(lap)",
+               source_rule=rule, review_flag=_PLAN_DERIVED),
+    ]
+    log.step(
+        f"{label} pipe bars: {fmt_inches(dia)} pipe -> hoop OD "
+        f"{fmt_inches(od)}, length pi x OD + {_HOOP_LAP_IN:.0f}\"(lap) = "
+        f"{fmt_inches(hoop_len)}",
+        source=f"{label}PipeBars")
+    for r in rows:
+        log.result(r.mark, f"{r.size} x {r.qty} @ {fmt_inches(r.length_in)}",
+                   (r.notes or "")[:44], source=f"{label}PipeBars")
+    return rows
+
+
+def _pending_marks(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
+    """Emit NOTHING for the marks whose geometry is still unconfirmed.
+
+    The 2026-07-31 OL reference barlist carries four marks this model cannot
+    yet reproduce: the bottom-right-corner verticals, the chamfer floor bars
+    (a type 19 bend at 10 degrees), and the two "right side" mats.  Their
+    basis is unresolved, so we emit nothing and say so loudly -- a missing
+    bar an estimator adds beats an invented one, the same call the catch
+    basin draft makes.  See docs/ol_gol_inlet_dane_review.md.
+    """
+    if not _CFG[label]["verified"]:
+        return []
+    log.warn(
+        f"{label}: 4 marks from the reference barlist are NOT generated — "
+        f"the bottom-right-corner verticals, the chamfer floor bars (type 19 "
+        f"bend, 10 degrees) and the two right-side section mats. Their count "
+        f"basis is unconfirmed; add them by hand until it is resolved.",
+        detail="see docs/ol_gol_inlet_dane_review.md",
+        source=f"{label}Pending")
+    return []
 
 
 # ===========================================================================
@@ -323,8 +461,13 @@ def rule_ol_box_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 def rule_ol_ext_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """OL extension: channel U-bars, top slab, longitudinals."""
+    """OL extension: channel U-bars, top slab, longitudinals, splice bar."""
     return _ext_bars(p, log, "OL")
+
+
+def rule_ol_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """OL pipe opening bars + hoops (skipped when no pipe is given)."""
+    return _pipe_bars(p, log, "OL") + _pending_marks(p, log, "OL")
 
 
 # ===========================================================================
@@ -348,5 +491,10 @@ def rule_gol_box_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 def rule_gol_ext_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """GOL extension: channel U-bars, top slab, longitudinals."""
+    """GOL extension: channel U-bars, top slab, longitudinals, splice bar."""
     return _ext_bars(p, log, "GOL")
+
+
+def rule_gol_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """GOL pipe opening bars + hoops (skipped when no pipe is given)."""
+    return _pipe_bars(p, log, "GOL")

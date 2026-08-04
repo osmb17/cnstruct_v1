@@ -129,8 +129,10 @@ export async function listProJobs(limit = 20): Promise<ProJob[]> {
 export async function getProArtifacts(jobId: string): Promise<ProArtifact[]> {
   const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/artifacts`, { headers: proHeaders() })
   if (!res.ok) throw await proError(res)
-  const data = (await res.json()) as { artifacts: ProArtifact[] }
-  return data.artifacts
+  const data = (await res.json()) as { artifacts?: ProArtifact[] | null }
+  // Defensive: a missing/null artifacts field must not white-screen the PRO
+  // view (downloads memo does artifacts.filter on whatever lands in state).
+  return data.artifacts ?? []
 }
 
 // Latest pipeline progress milestone. Stages (src/pipeline.py): rendering_pdf

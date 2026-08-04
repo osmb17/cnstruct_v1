@@ -12,6 +12,9 @@ interface Props {
   // When given, each row gets an "Ask Ray" button that asks how that specific
   // bar was derived. Omitted by callers that don't pair the table with Ray.
   onAskRay?: (bar: Bar) => void
+  // When given, a Ref column renders with each bar's governing detail ref as a
+  // clickable pill (CnstructPRO: jump to every row/page under that detail).
+  onRefClick?: (ref: string) => void
 }
 
 // The question a row's "Ask Ray" button sends. Spelled out with the row's real
@@ -43,7 +46,7 @@ const LEG_KEYS = ['a', 'b', 'c', 'd', 'g'] as const
 const OPT_KEYS = ['j', 'k', 'o'] as const
 
 export default function BarlistTable({
-  bars, onRowClick, selectedIndex, editedIndexes, onAskRay,
+  bars, onRowClick, selectedIndex, editedIndexes, onAskRay, onRefClick,
 }: Props) {
   if (bars.length === 0) {
     return <div className="empty-hint">No bars generated.</div>
@@ -63,6 +66,7 @@ export default function BarlistTable({
             {LEG_KEYS.map((k) => <th key={k}>{k.toUpperCase()}</th>)}
             {optKeys.map((k) => <th key={k}>{k.toUpperCase()}</th>)}
             <th className="col-notes">Notes</th>
+            {onRefClick && <th className="col-ref">Ref</th>}
             {onAskRay && <th className="col-ask" aria-label="Ask Ray" />}
           </tr>
         </thead>
@@ -97,6 +101,20 @@ export default function BarlistTable({
                 <td key={k} className="mono dim">{b.legs[k]?.fmt || ''}</td>
               ))}
               <td className="col-notes">{b.notes}</td>
+              {onRefClick && (
+                <td className="col-ref">
+                  {b.ref ? (
+                    <button
+                      type="button"
+                      className="ref-pill"
+                      title={`Show every bar governed by ${b.ref}`}
+                      onClick={(e) => { e.stopPropagation(); onRefClick(b.ref) }}
+                    >
+                      {b.ref}
+                    </button>
+                  ) : null}
+                </td>
+              )}
               {onAskRay && (
                 <td className="col-ask">
                   <button

@@ -268,6 +268,7 @@ export const CAD_3D_TEMPLATES = [
   'Straight Headwall',
   'L Headwall',
   'Box Culvert Wingwall',
+  'Retaining Wall Type 1',
   'G2 Inlet',
   'G2 Inlet Top',
   'G2 Expanded Inlet',
@@ -655,6 +656,46 @@ export async function assistantChat(
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ template, inputs, messages }),
+  })
+  if (!res.ok) throw await apiError(res)
+  return (await res.json()).reply as string
+}
+
+// PRO-mode Ray: grounded in the plan set instead of the engine. The client
+// holds the extraction (the PRO backend is a separate service), so it sends
+// the context up: job metadata, per-page sheet index, compact rows.
+export interface ProChatSheet {
+  page: number
+  sheet: string
+  structures?: string
+}
+
+export interface ProChatRow {
+  page: string
+  sheet: string
+  structure: string
+  mark: string
+  size: string
+  qty: string
+  length: string
+  shape: string
+  spacing: string
+  location: string
+  detail_ref: string
+  review: string
+  evidence: string
+}
+
+export async function assistantProChat(
+  job: { filename?: string | null; job_id?: string },
+  sheets: ProChatSheet[],
+  rows: ProChatRow[],
+  messages: ChatMessage[],
+): Promise<string> {
+  const res = await fetch(`${BASE}/api/assistant/pro/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ job, sheets, rows, messages }),
   })
   if (!res.ok) throw await apiError(res)
   return (await res.json()).reply as string

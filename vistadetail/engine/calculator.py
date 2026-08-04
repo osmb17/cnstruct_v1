@@ -290,6 +290,8 @@ _REF_MAP: dict[str, str] = {
     "rule_gol_box_bars":        "Caltrans D72A — GOL inlet box bars (Table C)",
     "rule_gol_ext_bars":        "Caltrans D72A — GOL inlet extension bars, Note 5",
     "rule_gol_validate":        "Caltrans D72A — GOL inlet validation",
+    "rule_ol_pipe_bars":        "Caltrans D72A — OL pipe opening bars + hoops",
+    "rule_gol_pipe_bars":       "Caltrans D72A — GOL pipe opening bars + hoops",
     # ── G2 Inlet Top ─────────────────────────────────────────────────────
     "rule_g2top_geometry":      "Caltrans D72B — G2 inlet top geometry",
     "rule_g2top_verticals":     "Caltrans D72B — G2 inlet top vertical bars",

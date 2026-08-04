@@ -51,6 +51,11 @@ class GOLInletTemplate(BaseTemplate):
             InputField("wall_thick_in", float, label="T -- Wall Thickness (in)",
                        min=6.0, max=12.0, default=6.0,
                        hint="Floors at the plan value for the chosen L."),
+            InputField("pipe_dia_in", float,
+                       label="Outlet Pipe Diameter (in, 0 = none)",
+                       min=0.0, max=60.0, default=0.0,
+                       hint="Drives the opening bars and hoops. 0 emits "
+                            "neither. Hoop OD = pipe + 6\"."),
             InputField("num_structures", int, label="Number of Inlets",
                        min=1, max=20, default=1,
                        hint="Informational count."),
@@ -60,6 +65,7 @@ class GOLInletTemplate(BaseTemplate):
             "rule_gol_geometry",
             "rule_gol_box_bars",
             "rule_gol_ext_bars",
+            "rule_gol_pipe_bars",
         ]
 
 

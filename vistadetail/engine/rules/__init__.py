@@ -228,6 +228,7 @@ from vistadetail.engine.rules.os_inlet_rules import (
 from vistadetail.engine.rules.ol_gol_inlet_rules import (
     rule_ol_validate, rule_ol_geometry, rule_ol_box_bars, rule_ol_ext_bars,
     rule_gol_validate, rule_gol_geometry, rule_gol_box_bars, rule_gol_ext_bars,
+    rule_ol_pipe_bars, rule_gol_pipe_bars,
 )
 
 from vistadetail.engine.rules.catch_basin_rules import (
@@ -484,6 +485,8 @@ RULE_REGISTRY: dict = {
     "rule_gol_geometry":             rule_gol_geometry,
     "rule_gol_box_bars":             rule_gol_box_bars,
     "rule_gol_ext_bars":             rule_gol_ext_bars,
+    "rule_ol_pipe_bars":             rule_ol_pipe_bars,
+    "rule_gol_pipe_bars":            rule_gol_pipe_bars,
     # GT4 Inlet (D72D/D73D, plan-derived pending Dane barlist)
     "rule_gt4_validate":             rule_gt4_validate,
     "rule_gt4_geometry":             rule_gt4_geometry,
