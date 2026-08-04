@@ -273,6 +273,8 @@ export const CAD_3D_TEMPLATES = [
   'G2 Expanded Inlet',
   'G2 Expanded Inlet Top',
   'OS Inlet',
+  'OL Inlet',
+  'GOL Inlet',
   'GO Inlet',
   'GDO Inlet',
   'GT1 Inlet',

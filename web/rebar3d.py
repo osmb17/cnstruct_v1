@@ -1391,6 +1391,12 @@ def _boxy_inlet_geometry(bars, params_raw, template) -> Geometry3D:
     mat = bucket("_bottom_mat")
     wall = bucket("_verticals", "_horizontals", "_wall_bars")
     curb_rows = bucket("_curb")
+    # OL/GOL emit the whole box from one rule (*_box_bars) and the channel
+    # extension from another (*_ext_bars); split the box rows by shape+note.
+    boxr = bucket("_box_bars")
+    ext_rows = bucket("_ext_bars")
+    mat = mat + [r for r in boxr if r.shape == "Str" and "bottom mat" in note(r)]
+    wall = wall + [r for r in boxr if r.shape in ("L", "U")]
     verts = [r for r in wall if r.shape == "L"]
     horz = [r for r in wall if r.shape == "U"]
 
@@ -1513,6 +1519,64 @@ def _boxy_inlet_geometry(bars, params_raw, template) -> Geometry3D:
         groups.append(g)
         placed.add(id(r))
 
+    # -- OL/GOL channel extension off the +y end of the box ------------------
+    # A covered rectangular conduit at the TOP of the structure: floor slab,
+    # two walls, top slab flush with the box top. Its bars lap 15" back into
+    # the box (Note 5), so their y starts inside Y.
+    Lext = float(params_raw.get("ext_length_ft") or 0.0) * 12.0 \
+        if ext_rows else 0.0
+    if ext_rows:
+        depth = float(params_raw.get("ext_depth_in") or 24.0)
+        # channel interior width from the U-bar floor leg (bar + cover rule)
+        wi = next((r.leg_b_in for r in ext_rows
+                   if r.shape == "U" and r.leg_b_in), 30.0)
+        wc = min(wi + 2.0 * T, X)                   # outer width, centered
+        xc0, xc1 = (X - wc) / 2.0, (X + wc) / 2.0
+        zfl = H - depth - T                         # top of channel floor slab
+        yl0 = Y - 15.0                              # Note 5 lap start
+        for r in ext_rows:
+            n = note(r)
+            if r.shape == "U":                       # channel cross-section
+                g = BarGroup("EXT-U", r.mark, r.size, 30, r.qty)
+                leg = min(r.leg_a_in or depth, H - 4.0 - (zfl + T + 2.0))
+                zf = zfl + T + 2.0
+                for y in _line(Y + 3.0, Y + Lext - 3.0, r.qty):
+                    g.polylines.append([
+                        (xc0 + fx, y, zf + leg), (xc0 + fx, y, zf),
+                        (xc1 - fx, y, zf), (xc1 - fx, y, zf + leg)])
+            elif r.shape == "L":                     # wall horiz w/ box foot
+                g = BarGroup("EXT-horz", r.mark, r.size, 40, r.qty)
+                run = min(r.leg_b_in or Lext, Y + Lext - 3.0 - yl0)
+                foot = min(r.leg_a_in or 12.0, X / 2.0)
+                for (xw, sgn), cnt in zip(((xc0 + fx, +1.0), (xc1 - fx, -1.0)),
+                                          _distribute(r.qty, 2)):
+                    for z in _line(zfl + T + 3.0, H - 3.0, cnt):
+                        g.polylines.append([
+                            (xw + sgn * foot, yl0, z), (xw, yl0, z),
+                            (xw, yl0 + run, z)])
+            elif "spans extension width" in n:       # top slab, across
+                g = BarGroup("EXT-slab-w", r.mark, r.size, 2, r.qty)
+                span = min(r.length_in, wc - 4.0)
+                x0 = (X - span) / 2.0
+                for y in _line(Y + 3.0, Y + Lext - 3.0, r.qty):
+                    g.polylines.append([(x0, y, H - 2.0),
+                                        (x0 + span, y, H - 2.0)])
+            elif "top slab" in n:                    # top slab, running bars
+                g = BarGroup("EXT-slab-l", r.mark, r.size, 6, r.qty)
+                run = min(r.length_in, Y + Lext - 3.0 - yl0)
+                for x in _line(xc0 + 3.0, xc1 - 3.0, r.qty):
+                    g.polylines.append([(x, yl0, H - 3.0),
+                                        (x, yl0 + run, H - 3.0)])
+            else:                                    # wall longitudinals
+                g = BarGroup("EXT-long", r.mark, r.size, 92, r.qty)
+                run = min(r.length_in, Y + Lext - 3.0 - yl0)
+                for (xw, cnt) in zip((xc0 + fx, xc1 - fx),
+                                     _distribute(r.qty, 2)):
+                    for z in _line(zfl + T + 4.0, H - 5.0, cnt):
+                        g.polylines.append([(xw, yl0, z), (xw, yl0 + run, z)])
+            groups.append(g)
+            placed.add(id(r))
+
     # -- catch-all: never silently drop a row the buckets above didn't claim
     for r in bars:
         if id(r) in placed:
@@ -1530,12 +1594,23 @@ def _boxy_inlet_geometry(bars, params_raw, template) -> Geometry3D:
              + box_faces(X - T, T, T, X, Y - T, H))         # wall x+
     if curb_h:
         faces += box_faces(0, 0, H, T, Y, H + curb_h)
+    if Lext:
+        depth = float(params_raw.get("ext_depth_in") or 24.0)
+        wi = next((r.leg_b_in for r in ext_rows
+                   if r.shape == "U" and r.leg_b_in), 30.0)
+        wc = min(wi + 2.0 * T, X)
+        xc0, xc1 = (X - wc) / 2.0, (X + wc) / 2.0
+        zfl = H - depth - T
+        faces += (box_faces(xc0, Y, zfl, xc1, Y + Lext, zfl + T)   # floor
+                  + box_faces(xc0, Y, zfl + T, xc0 + T, Y + Lext, H - 6.0)
+                  + box_faces(xc1 - T, Y, zfl + T, xc1, Y + Lext, H - 6.0)
+                  + box_faces(xc0, Y, H - 6.0, xc1, Y + Lext, H))  # lid
     return Geometry3D(
         template=template,
-        title=f"{template.upper()}  {X/12:g}'x{Y/12:g}' plan  H={H/12:g}'",
+        title=f"{template.upper()}  {X/12:g}'x{(Y+Lext)/12:g}' plan  H={H/12:g}'",
         groups=groups, concrete_faces=faces,
         concrete_edges=faces_to_edges(faces),
-        dims={"W": X, "L": Y, "H": H + curb_h},
+        dims={"W": X, "L": Y + Lext, "H": H + curb_h},
     )
 
 
@@ -1872,9 +1947,10 @@ def _boxy_layout_for(name):
     return lambda b, r: _boxy_inlet_geometry(b, r, name)
 
 
-# OS / GO / GDO / GT1-4 all go through _boxy_inlet_geometry.
+# OS / GO / GDO / GT1-4 / OL / GOL all go through _boxy_inlet_geometry.
 _BOXY_INLETS = ("OS Inlet", "GO Inlet", "GDO Inlet",
-                "GT1 Inlet", "GT2 Inlet", "GT3 Inlet", "GT4 Inlet")
+                "GT1 Inlet", "GT2 Inlet", "GT3 Inlet", "GT4 Inlet",
+                "OL Inlet", "GOL Inlet")
 
 LAYOUT_REGISTRY = {
     "Box Culvert": _box_culvert_geometry,
