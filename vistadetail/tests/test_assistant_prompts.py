@@ -54,7 +54,7 @@ class TestEngineSourceReference:
         # G1's registered rules are thin wrappers; the real math lives in
         # shared helpers in g_type_inlet_rules.py. Whole-module extraction
         # must bring those along.
-        ref = engine_source_reference("G1 Inlet")
+        ref = engine_source_reference("G Inlet")
         assert "_gt_geometry" in ref
 
     def test_unknown_template_returns_empty(self):

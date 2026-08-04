@@ -11,15 +11,13 @@ from __future__ import annotations
 # -- All inputs shown inline per template (no Advanced expander) ---------------
 
 PRIMARY_INPUTS: dict[str, list[str]] = {
-    "G1 Inlet":              ["y_dim_ft", "wall_thick_in", "num_structures"],
+    # One entry for the whole G family; x_dim_ft/grate_type are asked only for
+    # G4/G6 (the frontend layout hides them otherwise) but stay inline, never
+    # buried in an Advanced expander.
+    "G Inlet":               ["inlet_type", "y_dim_ft", "wall_thick_in",
+                              "x_dim_ft", "grate_type", "num_structures"],
     "G2 Inlet":              ["x_dim_ft", "wall_thick_in", "wall_height_ft",
                               "grate_type", "num_structures"],
-    "G3 Inlet":              ["y_dim_ft", "wall_thick_in", "num_structures"],
-    "G4 Inlet":              ["x_dim_ft", "y_dim_ft",
-                              "wall_thick_in", "grate_type", "num_structures"],
-    "G5 Inlet":              ["y_dim_ft", "wall_thick_in", "num_structures"],
-    "G6 Inlet":              ["x_dim_ft", "y_dim_ft",
-                              "wall_thick_in", "grate_type", "num_structures"],
     "GT1 Inlet":             ["y_dim_ft", "wall_thick_in", "num_structures"],
     "GT2 Inlet":             ["y_dim_ft", "wall_thick_in", "num_structures"],
     "GT3 Inlet":             ["y_dim_ft", "wall_thick_in", "num_structures"],

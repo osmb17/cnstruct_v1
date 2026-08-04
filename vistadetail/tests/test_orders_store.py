@@ -308,3 +308,85 @@ class TestOrderFilesStore:
         orders.delete_order(None, oid)
         assert orders.list_files(None, oid) == []
         assert orders.load_file(None, fid) is None
+
+
+class TestGInletMerge:
+    """G1/G3/G4/G5/G6 are one picker entry ("G Inlet") with an inlet_type.
+
+    Each type must still produce exactly the barlist its own template did, the
+    retired names must keep resolving (with the type seeded back from the
+    name), and every type must have its own drawing.
+    """
+
+    _CASES = {
+        "G1": {"y_dim_ft": 6.5, "wall_thick_in": 6.0, "num_structures": 1},
+        "G3": {"y_dim_ft": 6.5, "wall_thick_in": 6.0, "num_structures": 1},
+        "G5": {"y_dim_ft": 5.0, "wall_thick_in": 8.0, "num_structures": 2},
+        "G4": {"x_dim_ft": 4.0, "y_dim_ft": 4.0, "wall_thick_in": 9.0,
+               "grate_type": "Type 24", "num_structures": 1},
+        "G6": {"x_dim_ft": 6.0, "y_dim_ft": 5.0, "wall_thick_in": 9.0,
+               "grate_type": "Type 18", "num_structures": 1},
+    }
+
+    @staticmethod
+    def _rows(tpl, params):
+        from vistadetail.engine.calculator import generate_barlist
+        from vistadetail.engine.reasoning_logger import ReasoningLogger
+        raw = {f.name: params.get(f.name, f.default) for f in tpl.inputs}
+        bars = generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
+        return [(b.mark, b.size, b.qty, round(b.length_in, 2), b.shape, b.source_rule)
+                for b in bars]
+
+    @pytest.mark.parametrize("inlet_type", ["G1", "G3", "G4", "G5", "G6"])
+    def test_merged_output_matches_the_retired_template(self, inlet_type):
+        """The merge is a repackaging: not one bar may move."""
+        import importlib
+        from vistadetail.engine.templates import TEMPLATE_REGISTRY
+        legacy = importlib.import_module(
+            f"vistadetail.engine.templates.{inlet_type.lower()}_inlet").TEMPLATE
+        params = self._CASES[inlet_type]
+        assert self._rows(TEMPLATE_REGISTRY["G Inlet"],
+                          dict(params, inlet_type=inlet_type)) == \
+            self._rows(legacy, params)
+
+    @pytest.mark.parametrize("inlet_type", ["G1", "G3", "G4", "G5", "G6"])
+    def test_retired_name_resolves_and_seeds_its_type(self, inlet_type):
+        """A saved "G3 Inlet" job must reopen as G3, not as the default G1."""
+        from vistadetail.engine.templates import alias_seed_inputs, resolve_template
+        name = f"{inlet_type} Inlet"
+        assert resolve_template(name).name == "G Inlet"
+        assert alias_seed_inputs(name, {})["inlet_type"] == inlet_type
+        # An explicit input always wins over the name's implied type.
+        assert alias_seed_inputs(name, {"inlet_type": "G5"})["inlet_type"] == "G5"
+
+    def test_each_type_keeps_its_own_drawing(self):
+        """Own diagram per type is the whole point of the type selector."""
+        import matplotlib
+        matplotlib.use("Agg")
+        from web import diagram_gen
+        seen = {}
+        for inlet_type, params in self._CASES.items():
+            png = diagram_gen.get_diagram_live(
+                "G Inlet", dict(params, inlet_type=inlet_type))
+            assert png, f"{inlet_type} has no 2D diagram"
+            seen[inlet_type] = png
+        assert len({bytes(p) for p in seen.values()}) == len(seen), \
+            "two G types rendered the same drawing"
+
+    def test_unknown_type_is_rejected_at_validation(self):
+        """An unknown type must fail loudly (a 422 at the API), not silently
+        generate some other type's barlist."""
+        from vistadetail.engine.templates import TEMPLATE_REGISTRY
+        with pytest.raises(ValueError, match="inlet_type"):
+            self._rows(TEMPLATE_REGISTRY["G Inlet"],
+                       dict(self._CASES["G1"], inlet_type="G9"))
+
+    def test_dispatcher_itself_degrades_to_g1(self):
+        """Defense in depth for callers that bypass field validation."""
+        from vistadetail.engine.reasoning_logger import ReasoningLogger
+        from vistadetail.engine.rules.g_type_inlet_rules import rule_g_inlet
+        from vistadetail.engine.schema import Params
+        log = ReasoningLogger(sheet=None)
+        p = Params({"inlet_type": "G9", "y_dim_ft": 6.5, "wall_thick_in": 6.0,
+                    "num_structures": 1})
+        assert rule_g_inlet(p, log), "fallback should still produce bars"

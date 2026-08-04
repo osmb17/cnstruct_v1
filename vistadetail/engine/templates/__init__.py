@@ -22,11 +22,9 @@ from vistadetail.engine.templates.g2_expanded_inlet_top import TEMPLATE as G2_EX
 from vistadetail.engine.templates.junction_structure import TEMPLATE as JUNCTION_STRUCTURE
 from vistadetail.engine.templates.caltrans_ret_wall import TEMPLATE as CALTRANS_RET_WALL
 from vistadetail.engine.templates.wingwall import TEMPLATE as WINGWALL
-from vistadetail.engine.templates.g1_inlet import TEMPLATE as G1_INLET
-from vistadetail.engine.templates.g3_inlet import TEMPLATE as G3_INLET
-from vistadetail.engine.templates.g4_inlet import TEMPLATE as G4_INLET
-from vistadetail.engine.templates.g5_inlet import TEMPLATE as G5_INLET
-from vistadetail.engine.templates.g6_inlet import TEMPLATE as G6_INLET
+# G1/G3/G4/G5/G6 are one picker entry now (g_inlet.py, `inlet_type`); the
+# five per-type modules are kept for reference but no longer registered.
+from vistadetail.engine.templates.g_inlet import TEMPLATE as G_INLET
 from vistadetail.engine.templates.gt1_inlet import TEMPLATE as GT1_INLET
 from vistadetail.engine.templates.gt2_inlet import TEMPLATE as GT2_INLET
 from vistadetail.engine.templates.gt3_inlet import TEMPLATE as GT3_INLET
@@ -43,11 +41,7 @@ TEMPLATE_REGISTRY: dict = {
     G2_EXPANDED_INLET.name:      G2_EXPANDED_INLET,
     G2_INLET_TOP.name:           G2_INLET_TOP,
     G2_EXPANDED_INLET_TOP.name:  G2_EXPANDED_INLET_TOP,
-    G1_INLET.name:               G1_INLET,
-    G3_INLET.name:               G3_INLET,
-    G4_INLET.name:               G4_INLET,
-    G5_INLET.name:               G5_INLET,
-    G6_INLET.name:               G6_INLET,
+    G_INLET.name:                G_INLET,
     # ── GT Grate-Top Gutter Inlets (D72D/D73D) ────────────────────────────────
     GT1_INLET.name:              GT1_INLET,
     GT2_INLET.name:              GT2_INLET,
@@ -94,9 +88,43 @@ TEMPLATE_NAMES: list[str] = list(TEMPLATE_REGISTRY.keys())
 # generate against the wrong schedule.
 TEMPLATE_ALIASES: dict = {
     "Caltrans Retaining Wall": "Retaining Wall Type 1",
+    # The G family merged into one entry; each old name also seeds its
+    # `inlet_type` (TEMPLATE_ALIAS_SEEDS) so saved jobs reopen as the right type.
+    "G1 Inlet":                "G Inlet",
+    "G3 Inlet":                "G Inlet",
+    "G4 Inlet":                "G Inlet",
+    "G5 Inlet":                "G Inlet",
+    "G6 Inlet":                "G Inlet",
     "Wingwall":                "Box Culvert Wingwall",
     "Drilled Shaft Cage":      "Circular Cage",
 }
+
+# Inputs an aliased name implies. When several old templates merged into one
+# (the G family), the old NAME is what said which variant it was, so reopening
+# a saved run has to put that back or it would silently generate the default
+# type. Applied at request/history boundaries via alias_seed_inputs().
+TEMPLATE_ALIAS_SEEDS = {
+    "G1 Inlet": {"inlet_type": "G1"},
+    "G3 Inlet": {"inlet_type": "G3"},
+    "G4 Inlet": {"inlet_type": "G4"},
+    "G5 Inlet": {"inlet_type": "G5"},
+    "G6 Inlet": {"inlet_type": "G6"},
+}
+
+
+def alias_seed_inputs(name: str, inputs=None) -> dict:
+    """Return `inputs` with any variant fields the retired NAME implied.
+
+    Only fills what the caller did not already supply, so a current request
+    (which sends the field itself) is never overridden.
+    """
+    seeds = TEMPLATE_ALIAS_SEEDS.get(name)
+    if not seeds:
+        return inputs if inputs is not None else {}
+    merged = dict(inputs or {})
+    for key, val in seeds.items():
+        merged.setdefault(key, val)
+    return merged
 
 
 # Search index: Caltrans standard-plan sheets + the unit names detailers use,
@@ -109,11 +137,9 @@ PLAN_INDEX: dict[str, dict[str, list[str]]] = {
     "G2 Inlet Top":           {"plans": ["D72B", "D72C"], "terms": ["G2 top", "inlet top"]},
     "G2 Expanded Inlet":      {"plans": ["D72B", "D72C"], "terms": ["G2E", "expanded inlet"]},
     "G2 Expanded Inlet Top":  {"plans": ["D72B", "D72C"], "terms": ["G2E top", "expanded top", "ex-g2"]},
-    "G1 Inlet":               {"plans": ["D72B", "D72C"], "terms": ["G1", "grate inlet"]},
-    "G3 Inlet":               {"plans": ["D72B", "D72C"], "terms": ["G3", "curb inlet"]},
-    "G4 Inlet":               {"plans": ["D72B", "D72C"], "terms": ["G4"]},
-    "G5 Inlet":               {"plans": ["D72B", "D72C"], "terms": ["G5", "curb inlet"]},
-    "G6 Inlet":               {"plans": ["D72B", "D72C"], "terms": ["G6"]},
+    "G Inlet":                {"plans": ["D72B", "D72C"],
+                               "terms": ["G1", "G3", "G4", "G5", "G6",
+                                         "grate inlet", "curb inlet"]},
     "GT1 Inlet":              {"plans": ["D72D", "D73D"],
                                "terms": ["GT1", "grate top", "gutter inlet"]},
     "GT2 Inlet":              {"plans": ["D72D", "D73D"],

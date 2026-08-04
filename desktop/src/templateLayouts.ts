@@ -204,4 +204,19 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
     },
     { name: 'Quantity', items: ['num_structures'] },
   ],
+
+  // The G family is one entry (engine template "G Inlet"): same questions for
+  // every type, and the diagram switches to the picked one. G1/G3/G5 have a
+  // fixed 3'-0"x2'-0" interior, so only T and H vary; G4/G6 still run the
+  // legacy variable-length model and additionally need L1 + grate type.
+  'G Inlet': [
+    { name: 'Inlet Type', items: ['inlet_type'] },
+    { name: 'Dimensions', items: ['y_dim_ft', 'wall_thick_in'] },
+    {
+      name: 'Box Geometry (G4 / G6)',
+      items: ['x_dim_ft', 'grate_type'],
+      visibleWhen: (v) => ['G4', 'G6'].includes(String(v.inlet_type)),
+    },
+    { name: 'Quantity', items: ['num_structures'] },
+  ],
 }

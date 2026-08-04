@@ -280,8 +280,12 @@ class TestGInletDaneBarlists:
 
     @staticmethod
     def _rows(name):
-        tpl = TEMPLATE_REGISTRY[name]
-        return generate_barlist(tpl, dict(TestGInletDaneBarlists.NOMINAL),
+        # "G1 Inlet"/"G3 Inlet"/... are retired names that now alias to the
+        # merged "G Inlet" template; the seed carries which type they were.
+        from vistadetail.engine.templates import alias_seed_inputs, resolve_template
+        tpl = resolve_template(name)
+        params = alias_seed_inputs(name, dict(TestGInletDaneBarlists.NOMINAL))
+        return generate_barlist(tpl, params,
                                 ReasoningLogger(sheet=None), call_ai=False)
 
     @staticmethod
@@ -363,8 +367,10 @@ class TestGTInletDaneBarlists:
 
     @staticmethod
     def _rows(name, t_in):
-        tpl = TEMPLATE_REGISTRY[name]
-        params = {"y_dim_ft": 6.5, "wall_thick_in": t_in, "num_structures": 1}
+        from vistadetail.engine.templates import alias_seed_inputs, resolve_template
+        tpl = resolve_template(name)
+        params = alias_seed_inputs(
+            name, {"y_dim_ft": 6.5, "wall_thick_in": t_in, "num_structures": 1})
         return generate_barlist(tpl, params, ReasoningLogger(sheet=None),
                                 call_ai=False)
 
@@ -881,7 +887,8 @@ class TestTableBWeights:
                    for r in rows)
 
     _CASES = [
-        ("G1 Inlet",  "G1",  {"y_dim_ft": 6.5, "wall_thick_in": 6.0}),
+        ("G Inlet",   "G1",  {"inlet_type": "G1", "y_dim_ft": 6.5,
+                              "wall_thick_in": 6.0}),
         ("GT1 Inlet", "GT1", {"y_dim_ft": 6.5, "wall_thick_in": 6.0}),
         ("GT2 Inlet", "GT2", {"y_dim_ft": 6.5, "wall_thick_in": 8.0}),
         ("GT3 Inlet", "GT3", {"y_dim_ft": 6.5, "wall_thick_in": 6.0}),
@@ -5519,8 +5526,9 @@ class TestG1GoldExamples:
     def _rows(h_in, t_in):
         from vistadetail.engine.reasoning_logger import ReasoningLogger
         return generate_barlist(
-            TEMPLATE_REGISTRY["G1 Inlet"],
-            {"y_dim_ft": h_in / 12, "wall_thick_in": t_in, "num_structures": 1},
+            TEMPLATE_REGISTRY["G Inlet"],
+            {"inlet_type": "G1", "y_dim_ft": h_in / 12, "wall_thick_in": t_in,
+             "num_structures": 1},
             ReasoningLogger(sheet=None), call_ai=False)
 
     def test_bar_lengths_use_interior_plus_2t_minus_6(self, h_in, t_in,

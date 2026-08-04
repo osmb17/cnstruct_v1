@@ -4952,7 +4952,7 @@ def get_section_views_live(template_name: str,
     """Standard-plan SECTION gallery pages (H lives here, not on the plan).
     Empty list for templates with no section base. Callers hold _DIAGRAM_LOCK."""
     global _LIVE_PARAMS
-    entries = _SECTION_VIEW_FN.get(template_name) or []
+    entries = _SECTION_VIEW_FN.get(diagram_key(template_name, params_dict)) or []
     if not entries:
         return []
     saved = dict(_LIVE_PARAMS)
@@ -4997,9 +4997,15 @@ _PLAN_VIEW_LABEL: dict[str, str] = {
 }
 
 
-def get_plan_view_label(template_name: str) -> str:
+def get_plan_view_label(template_name: str, params_dict: dict | None = None) -> str:
     """Gallery page name for this template's extra standard-plan view."""
-    return _PLAN_VIEW_LABEL.get(template_name, PLAN_VIEW_LABEL)
+    return _PLAN_VIEW_LABEL.get(diagram_key(template_name, params_dict),
+                                PLAN_VIEW_LABEL)
+
+
+def get_gallery_2d_label(template_name: str, params_dict: dict | None = None) -> str:
+    """Gallery page name for the live 2D diagram (view 1)."""
+    return GALLERY_2D_LABEL.get(diagram_key(template_name, params_dict), "2D Detail")
 
 
 def get_plan_view_live(template_name: str, params_dict: dict | None) -> bytes | None:
@@ -5008,7 +5014,7 @@ def get_plan_view_live(template_name: str, params_dict: dict | None) -> bytes | 
     Returns None for templates without a plan base. Same threading caveats as
     get_diagram_live (callers hold _DIAGRAM_LOCK)."""
     global _LIVE_PARAMS
-    fn = _PLAN_VIEW_FN.get(template_name)
+    fn = _PLAN_VIEW_FN.get(diagram_key(template_name, params_dict))
     if not fn:
         return None
     saved = dict(_LIVE_PARAMS)
@@ -5109,6 +5115,28 @@ _FIELD_LABELS: dict[str, dict[str, str]] = {
 }
 
 
+# ── Merged "G Inlet" family routing ──────────────────────────────────────────
+# G1/G3/G4/G5/G6 are one template now ("G Inlet" with an `inlet_type` input),
+# but every registry in this module is still keyed by the per-type drawing —
+# which is the point: each type keeps its own diagram. Resolve the registry key
+# from the picked type. Renderers themselves are untouched.
+_G_INLET_DIAGRAM_KEY: dict[str, str] = {
+    "G1": "G1 Inlet",
+    "G3": "G3 Inlet",
+    "G4": "G4 Inlet",
+    "G5": "G5 Inlet",
+    "G6": "G6 Inlet",
+}
+
+
+def diagram_key(template_name: str, params_dict: dict | None = None) -> str:
+    """The per-type drawing key for a template + its inputs."""
+    if template_name != "G Inlet":
+        return template_name
+    picked = str((params_dict or {}).get("inlet_type") or "G1").strip().upper()
+    return _G_INLET_DIAGRAM_KEY.get(picked, "G1 Inlet")
+
+
 def get_diagram_live(template_name: str, params_dict: dict | None) -> bytes | None:
     """
     Return PNG bytes with dimension labels annotated with actual input values.
@@ -5121,6 +5149,7 @@ def get_diagram_live(template_name: str, params_dict: dict | None) -> bytes | No
     if not params_dict:
         return get_diagram(template_name)
 
+    template_name = diagram_key(template_name, params_dict)
     field_map = _FIELD_LABELS.get(template_name, {})
     dim_vals: dict[str, str] = {}
     for field_name, label in field_map.items():

@@ -30,10 +30,17 @@ an answer before building.
 
 ## Open items (engine/template work, or needs an answer)
 
-1. **G1–G6 as ONE picker entry** with a type choice. Today G1, G3, G4, G5,
-   G6 are separate rows (G2 stays its own family). G1/G3/G5 share the rebuilt
-   fixed-interior model; G4/G6 are still the legacy variable-L model pending
-   Dane barlists — merging cleanly probably wants G4/G6 rebuilt first.
+1. ~~**G1–G6 as ONE picker entry**~~ DONE 2026-08-03. One "G Inlet" template
+   with an `inlet_type` selector: same questions and inputs for every type,
+   and each type keeps its own diagram (Waldo: "they have their own diagram
+   but same questions and inputs"). Every type still runs its own original
+   rule sequence, pinned bar-for-bar by test. Retired names ("G3 Inlet") alias
+   to the merged template and seed their type back, so saved jobs and orders
+   reopen as the right type. STILL OPEN underneath: G4/G6 remain the legacy
+   variable-L model, so they alone also ask for L1 + grate type (shown only
+   when G4/G6 is picked). When Dane's G4/G6 barlists land and they move to the
+   fixed-interior model, those two fields disappear and the family is fully
+   uniform.
 2. **G1 Top – G6 Top**: new template(s), one entry, same inputs for all.
    Questions per Waldo: drilled-and-bonded verticals, typical 6" embedment.
    No Dane barlist yet — plan-derived like GT4 was, or wait for a sheet?

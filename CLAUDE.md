@@ -165,8 +165,7 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 | Box Culvert Wingwall (Types A–E) | D84 / D85 (2025) | Audited across 453 configs; notes in docs/wingwall_review.md. A/B/C stem = Retaining Wall Type 1 by load case (D84 Note 1) |
 | Retaining Wall Type 1 | B3-1A/B/C (2025) | Standalone cantilever wall; tables cell-verified vs plan PDFs; Dane questions in docs/retaining_wall_dane_review.md |
 | G2 Expanded Inlet | D72B / D72C | T14 notched hoop formula confirmed by Dane |
-| G1 / G3 / G5 Inlets | D72B / D72C | Rebuilt to Dane's 7-16 barlists: fixed 3'-0"×2'-0" interior, only T and H (≤6'-6") vary. Exact match at nominal; open scaling items in docs/g_inlet_dane_review.md |
-| G-type Inlets (G4, G6) | D72B / D72C | Legacy variable-L model, pending Dane barlists |
+| G Inlet (G1/G3/G4/G5/G6) | D72B / D72C | ONE picker entry with an `inlet_type` selector (Waldo 8-3): same inputs for every type, each keeps its own diagram. G1/G3/G5 = Dane's 7-16 rebuild (fixed 3'-0"×2'-0" interior, only T and H ≤6'-6" vary); G4/G6 still the legacy variable-L model pending Dane barlists, so they additionally ask L1 + grate type. Retired names alias + seed their type (TEMPLATE_ALIAS_SEEDS) |
 | GT1 / GT2 / GT3 Inlets | D72D / D73D | Match Dane's Job-1679817 barlists exactly at nominal (H=6'-6"); fixed tandem-grate interior, only T and H vary. Open items in docs/gt_inlet_dane_review.md |
 | GT4 Inlet | D72D / D73D | PLAN-DERIVED (no Dane barlist yet): GT2 body + GT3 curb + tandem Type 24 grates, from the D73D sheet and the SB3129 job markups. Counts are ASSUMPTIONS; see docs/gt_inlet_dane_review.md item 5 |
 | GO / GDO Inlets | D72E | Match Dane's 2026-07-26 barlists exactly at nominal (H=6'-6", T=6"), except the GDO below-top horizontals: his sheet prints 14 while calling @6oc (formula gives 20) — we emit 20, review-flagged. See docs/go_inlet_dane_review.md |

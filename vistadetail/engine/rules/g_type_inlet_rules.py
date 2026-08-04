@@ -652,3 +652,49 @@ def rule_g6_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
     if p.y_dim_ft < 2.0:
         log.warn("H < 2ft -- minimum box depth per D72.", source="G6Validate")
     return []
+
+
+# ===========================================================================
+# Merged "G Inlet" family dispatcher (Waldo 2026-08-03)
+#
+# G1/G3/G4/G5/G6 are one picker entry with an `inlet_type` selector: the same
+# questions and inputs for every type, with the diagram (and the bars below)
+# switching to the type that was picked. Each type still runs exactly the rule
+# sequence its own template ran, in the same order, so the barlists are
+# unchanged — this only replaces five template entries with one.
+# ===========================================================================
+
+_TYPE_RULE_SEQUENCE: dict[str, tuple] = {
+    # Rebuilt fixed-interior types (Dane's 7-16 barlists): only T and H vary.
+    "G1": (rule_g1_validate, rule_g1_geometry, rule_g1_bottom_mat, rule_g1_wall_bars),
+    "G3": (rule_g3_validate, rule_g3_geometry, rule_g3_bottom_mat, rule_g3_wall_bars),
+    "G5": (rule_g5_validate, rule_g5_geometry, rule_g5_bottom_mat, rule_g5_wall_bars),
+    # Legacy variable-L types, still pending Dane barlists: these also read
+    # x_dim_ft (L1) and grate_type, which is why the form asks for them only
+    # when one of these is picked.
+    "G4": (rule_g4_validate, rule_g4_geometry, rule_g4_wall_bars,
+           rule_g4_top_slab, rule_g4_bottom_mat, rule_g4_hoops),
+    "G6": (rule_g6_validate, rule_g6_geometry, rule_g6_wall_bars,
+           rule_g6_top_slab, rule_g6_bottom_mat, rule_g6_hoops),
+}
+
+G_INLET_TYPES: tuple[str, ...] = ("G1", "G3", "G4", "G5", "G6")
+
+# Types whose rules need the legacy variable-length inputs (L1 + grate type).
+G_VARIABLE_L_TYPES: tuple[str, ...] = ("G4", "G6")
+
+
+def rule_g_inlet(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """Run the picked G type's own rule sequence, in its original order."""
+    inlet_type = str(getattr(p, "inlet_type", "G1")).strip().upper()
+    sequence = _TYPE_RULE_SEQUENCE.get(inlet_type)
+    if sequence is None:
+        log.warn(f"Unknown G inlet type {inlet_type!r}; falling back to G1.",
+                 source="GInlet")
+        inlet_type = "G1"
+        sequence = _TYPE_RULE_SEQUENCE["G1"]
+    log.step(f"G inlet type {inlet_type} (Caltrans D72B/D72C)", source="GInlet")
+    rows: list[BarRow] = []
+    for fn in sequence:
+        rows.extend(fn(p, log))
+    return rows

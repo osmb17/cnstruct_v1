@@ -197,6 +197,8 @@ from vistadetail.engine.rules.g_type_inlet_rules import (
     # G6
     rule_g6_geometry, rule_g6_wall_bars, rule_g6_top_slab,
     rule_g6_bottom_mat, rule_g6_hoops, rule_g6_validate,
+    # Merged "G Inlet" family dispatcher (runs the picked type's own sequence)
+    rule_g_inlet,
 )
 from vistadetail.engine.rules.gt_inlet_rules import (
     # GT1
@@ -435,6 +437,8 @@ RULE_REGISTRY: dict = {
     "rule_g6_top_slab":              rule_g6_top_slab,
     "rule_g6_bottom_mat":            rule_g6_bottom_mat,
     "rule_g6_hoops":                 rule_g6_hoops,
+    # G Inlet — one entry for G1/G3/G4/G5/G6 (dispatches on inlet_type)
+    "rule_g_inlet":                  rule_g_inlet,
     # GT1 Inlet (D72D/D73D)
     "rule_gt1_validate":             rule_gt1_validate,
     "rule_gt1_geometry":             rule_gt1_geometry,

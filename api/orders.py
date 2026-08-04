@@ -54,25 +54,10 @@ CONTRACTOR_QUESTIONS: dict[str, dict[str, list[str]]] = {
         ],
         "tips": [],
     },
-    "G1 Inlet": {
+    "G Inlet": {
         "questions": ["Are the verticals drilled and bonded? If so, how deep (typical is 6\")?"],
-        "tips": [],
-    },
-    "G3 Inlet": {
-        "questions": ["Are the verticals drilled and bonded? If so, how deep (typical is 6\")?"],
-        "tips": [],
-    },
-    "G4 Inlet": {
-        "questions": ["Are the verticals drilled and bonded? If so, how deep (typical is 6\")?"],
-        "tips": [],
-    },
-    "G5 Inlet": {
-        "questions": ["Are the verticals drilled and bonded? If so, how deep (typical is 6\")?"],
-        "tips": [],
-    },
-    "G6 Inlet": {
-        "questions": ["Are the verticals drilled and bonded? If so, how deep (typical is 6\")?"],
-        "tips": [],
+        "tips": ["Pick the type (G1/G3/G4/G5/G6) at the top; the drawing follows it. "
+                 "G1/G3/G5 have a fixed 3'-0\"x2'-0\" interior, so only T and H vary."],
     },
     "GT1 Inlet": {
         "questions": [

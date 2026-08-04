@@ -121,6 +121,120 @@ def chat(
     return "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
 
 
+def _cell(v: Any, cap: int = 0) -> str:
+    """Stringify a PRO CSV cell: pandas NaN -> '', optional length cap."""
+    s = str(v or "").strip()
+    if s.lower() == "nan":
+        s = ""
+    if cap and len(s) > cap:
+        s = s[: cap - 1] + "…"
+    return s
+
+
+# Keep the grounding prompt bounded on big plan sets — beyond this the rows
+# table is truncated with an explicit marker so Ray never silently guesses.
+PRO_CHAT_MAX_ROWS = 400
+
+
+def build_pro_chat_prompt(
+    job: dict | None,
+    sheets: list[dict] | None,
+    rows: list[dict] | None,
+) -> str:
+    """System prompt grounding Ray in a CnstructPRO extraction job.
+
+    Unlike classic chat (engine-grounded: template, params, computation trace),
+    PRO chat is plan-set-grounded: the sheet index and every extracted row,
+    including page/sheet provenance, detail refs, and drawing evidence, so Ray
+    can answer "where is the footing schedule", "what drives the W3 quantity",
+    "which sheets reference detail 5/S3".
+    """
+    job = job or {}
+    parts: list[str] = [PERSONA]
+    name = _cell(job.get("filename")) or "the uploaded plan set"
+    parts.append(
+        "The user is in CnstructPRO reviewing a barlist that was automatically "
+        f"extracted from **{name}**. Everything below comes from that extraction. "
+        "Ground every answer in it: cite the page (and sheet number when known) "
+        "for anything you point at, and quote the drawing evidence when it helps. "
+        "Rows are conservative — if something was not explicit on the drawings it "
+        "is flagged for review rather than guessed. Never invent bars, marks, "
+        "quantities, or dimensions that are not in the data. If the user asks "
+        "about something outside this plan set, answer from general rebar and "
+        "Caltrans knowledge and say it is not from these drawings."
+    )
+
+    if sheets:
+        lines = ["**Sheet index** (page → sheet):"]
+        for s in sheets:
+            page = _cell(s.get("page"))
+            label = _cell(s.get("sheet")) or "(no sheet number detected)"
+            extra = _cell(s.get("structures"), 200)
+            lines.append(f"- page {page}: {label}" + (f" — {extra}" if extra else ""))
+        parts.append("\n".join(lines))
+
+    if rows:
+        header = (
+            "Page | Sheet | Structure | Mark | Size | Qty | Length | Shape | "
+            "Spacing | Location | DetailRef | Review | Evidence"
+        )
+        lines = [
+            f"**Extracted barlist** ({len(rows)} rows):",
+            "```",
+            header,
+        ]
+        for r in rows[:PRO_CHAT_MAX_ROWS]:
+            lines.append(" | ".join([
+                _cell(r.get("page")),
+                _cell(r.get("sheet")),
+                _cell(r.get("structure"), 40),
+                _cell(r.get("mark")),
+                _cell(r.get("size")),
+                _cell(r.get("qty")),
+                _cell(r.get("length")),
+                _cell(r.get("shape")),
+                _cell(r.get("spacing")),
+                _cell(r.get("location"), 60),
+                _cell(r.get("detail_ref"), 40),
+                _cell(r.get("review"), 60),
+                _cell(r.get("evidence"), 160),
+            ]))
+        if len(rows) > PRO_CHAT_MAX_ROWS:
+            lines.append(f"... ({len(rows) - PRO_CHAT_MAX_ROWS} more rows omitted — "
+                         "say so if an answer would depend on them)")
+        lines.append("```")
+        parts.append("\n".join(lines))
+
+    return "\n\n".join(parts)
+
+
+def pro_chat(
+    job: dict | None,
+    sheets: list[dict] | None,
+    rows: list[dict] | None,
+    messages: list[dict[str, str]],
+) -> str:
+    """Return Ray's reply for a PRO-mode conversation, grounded in the plan set."""
+    key = get_api_key()
+    if not key:
+        raise RuntimeError("No Anthropic API key configured.")
+
+    import anthropic
+
+    from web.assistant import MODEL
+
+    system = build_pro_chat_prompt(job, sheets, rows)
+    client = anthropic.Anthropic(api_key=key, timeout=60.0, max_retries=1)
+    resp = client.messages.create(
+        model=MODEL,
+        max_tokens=MAX_TOKENS,
+        # The rows table dominates the prompt; cache it across the conversation.
+        system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+        messages=[{"role": m["role"], "content": m["content"]} for m in messages],
+    )
+    return "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
+
+
 def explain(
     template_name: str,
     params_raw: dict | None,

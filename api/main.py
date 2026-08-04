@@ -45,6 +45,7 @@ from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.templates import (
     TEMPLATE_NAMES,
     TEMPLATE_REGISTRY,
+    alias_seed_inputs,
     resolve_template as _resolve_registry_name,
 )
 from vistadetail.engine.units import parse_ft_in
@@ -76,7 +77,7 @@ _DIAGRAM_LOCK = threading.Lock()
 # appended in registry order so nothing silently disappears.
 _PREFERRED_ORDER = [
     "G2 Inlet", "G2 Inlet Top", "G2 Expanded Inlet", "G2 Expanded Inlet Top",
-    "G1 Inlet", "G3 Inlet", "G4 Inlet", "G5 Inlet", "G6 Inlet",
+    "G Inlet",
     "Straight Headwall", "L Headwall",
     "Box Culvert", "Double Box Culvert", "Junction Structure",
     "Box Culvert Wingwall",
@@ -325,6 +326,19 @@ class AssistantChatRequest(BaseModel):
     messages: list[dict[str, str]] = []
 
 
+class AssistantProChatRequest(BaseModel):
+    """PRO-mode Ray: grounded in an extraction job the client already holds.
+
+    The PRO backend is a separate service (often on the user's machine), so the
+    client sends the context up rather than this API fetching it: job metadata,
+    the per-page sheet index, and the extracted rows in compact form.
+    """
+    job: dict[str, Any] = {}
+    sheets: list[dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
+    messages: list[dict[str, str]] = []
+
+
 class AssistantExplainRequest(BaseModel):
     template: str
     inputs: dict[str, Any] = {}
@@ -549,12 +563,18 @@ def _add_diagram_annotations(params_raw: dict[str, Any]) -> dict[str, Any]:
     return p
 
 
-def _resolve_template(name: str):
+def _resolve_template(name: str, req: Any = None):
     # resolve_template also honors retired display names (TEMPLATE_ALIASES) so
     # saved-history runs keep opening after a template rename.
     template = _resolve_registry_name(name)
     if template is None:
         raise HTTPException(status_code=404, detail=f"Unknown template: {name!r}")
+    # When templates MERGED (the G family -> one "G Inlet" with an inlet_type),
+    # the retired name is what carried the variant. Seed it back onto the
+    # request, or a stale client sending "G3 Inlet" would silently generate a
+    # G1 barlist. Only fills what the caller didn't send.
+    if req is not None and name != template.name:
+        req.inputs = alias_seed_inputs(name, getattr(req, "inputs", None))
     return template
 
 
@@ -577,7 +597,7 @@ def _safe_filename(template_name: str, ext: str) -> str:
 @app.post("/api/generate")
 def generate(req: GenerateRequest) -> dict[str, Any]:
     """Run the engine for one template invocation and return the barlist."""
-    template = _resolve_template(req.template)
+    template = _resolve_template(req.template, req)
     bars, _params_raw, log = _generate_bars(template, req.inputs, req.call_ai)
     lines = log.get_lines()
     return {
@@ -608,7 +628,7 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
     3D isometric view (either may be null if the template has no such renderer).
     Reuses web/diagram_gen.py and web/iso_dispatch.py.
     """
-    template = _resolve_template(req.template)
+    template = _resolve_template(req.template, req)
     params_raw = _add_diagram_annotations(_build_params(template, req.inputs))
 
     with _DIAGRAM_LOCK:
@@ -622,12 +642,12 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
 
     # Ordered gallery the desktop app pages through: live 2D detail, then the
     # live isometric. image/iso are kept for back-compat.
-    label_2d = diagram_gen.GALLERY_2D_LABEL.get(template.name, "2D Detail")
+    label_2d = diagram_gen.get_gallery_2d_label(template.name, params_raw)
     views = []
     if png:
         views.append({"name": label_2d, "image": _uri(png)})
     if plan_png:
-        views.append({"name": diagram_gen.get_plan_view_label(template.name),
+        views.append({"name": diagram_gen.get_plan_view_label(template.name, params_raw),
                       "image": _uri(plan_png)})
     for sect_name, sect_png in sect_views:
         views.append({"name": sect_name, "image": _uri(sect_png)})
@@ -654,7 +674,7 @@ def _cut_plan_for(req: "CutPlanRequest"):
     """Barlist -> CutPlan. Shared by the JSON route and the CSV export."""
     from vistadetail.engine.cut_optimizer import CutRequest, optimize_bundles
 
-    template = _resolve_template(req.template)
+    template = _resolve_template(req.template, req)
     bars, _params_raw = _export_rows(template, req)
 
     reqs = [
@@ -808,7 +828,7 @@ def export_csv(req: GenerateRequest) -> Response:
 
     Column format comes from the engine's barlist_to_rows.
     """
-    template = _resolve_template(req.template)
+    template = _resolve_template(req.template, req)
     bars, _params_raw = _export_rows(template, req)
 
     buf = io.StringIO()
@@ -828,7 +848,7 @@ def export_pdf(req: GenerateRequest, user: Optional[str] = Depends(require_user)
     Reuses web/pdf_gen.make_pdf. The title block is branded from the caller's
     saved business profile.
     """
-    template = _resolve_template(req.template)
+    template = _resolve_template(req.template, req)
     bars, params_raw = _export_rows(template, req)
 
     from web.pdf_gen import make_pdf
@@ -849,7 +869,7 @@ def export_pdf(req: GenerateRequest, user: Optional[str] = Depends(require_user)
 @app.post("/api/export/xml")
 def export_xml(req: GenerateRequest) -> Response:
     """Generate the barlist and return it as an XML download."""
-    template = _resolve_template(req.template)
+    template = _resolve_template(req.template, req)
     bars, _params_raw = _export_rows(template, req)
 
     from web.exporters import make_xml
@@ -868,7 +888,7 @@ def export_xml(req: GenerateRequest) -> Response:
 @app.post("/api/export/xml-asa")
 def export_xml_asa(req: GenerateRequest) -> Response:
     """Generate the barlist as an aSa ReleaseExchange XML (fab-shop import)."""
-    template = _resolve_template(req.template)
+    template = _resolve_template(req.template, req)
     bars, params_raw = _export_rows(template, req)
 
     from web.exporters import make_release_xml
@@ -887,7 +907,7 @@ def export_xml_asa(req: GenerateRequest) -> Response:
 @app.post("/api/export/xlsx")
 def export_xlsx(req: GenerateRequest) -> Response:
     """Generate the barlist and return a formatted Excel (.xlsx) download."""
-    template = _resolve_template(req.template)
+    template = _resolve_template(req.template, req)
     bars, _params_raw = _export_rows(template, req)
 
     from web.exporters import make_xlsx
@@ -1049,7 +1069,7 @@ def _build_3d_geometry(req: GenerateRequest):
     same invariant check the test suite uses and refuse cleanly when it fails.
     The barlist and every other export are unaffected.
     """
-    template = _resolve_template(req.template)
+    template = _resolve_template(req.template, req)
     bars, params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
 
     from web.rebar3d import (
@@ -1294,8 +1314,13 @@ def history_get(run_id: int, user: Optional[str] = Depends(require_user)) -> dic
     # Saved runs can carry a retired template name (e.g. "Wingwall"). Return the
     # canonical name so the frontend's template picker and layout lookups match;
     # unknown names pass through untouched and fail cleanly on generate.
-    tpl = _resolve_registry_name(run.get("template", ""))
+    saved_name = run.get("template", "")
+    tpl = _resolve_registry_name(saved_name)
     if tpl is not None:
+        # A merged family (G1..G6 -> "G Inlet") carried its variant in the NAME,
+        # so put that back as an input or the job reopens as the default type.
+        if saved_name != tpl.name:
+            run["inputs"] = alias_seed_inputs(saved_name, run.get("inputs"))
         run["template"] = tpl.name
     return run
 
@@ -1366,7 +1391,7 @@ def order_form_submit(token: str, req: OrderSubmitRequest) -> dict[str, Any]:
     valid, owner, label = orders.resolve_link(token)
     if not valid:
         raise HTTPException(status_code=404, detail="This order link is not valid.")
-    template = _resolve_template(req.template)
+    template = _resolve_template(req.template, req)
     order = orders.normalize_order(template, req.inputs, req.contact,
                                    req.project, req.notes, req.needed_by,
                                    req.caltrans_year)
@@ -1446,8 +1471,11 @@ def orders_get(order_id: int, user: Optional[str] = Depends(require_user)) -> di
     if order is None:
         raise HTTPException(status_code=404, detail=f"No order with id {order_id}")
     # Orders can outlive a template rename — return the canonical name.
-    tpl = _resolve_registry_name(order.get("template", ""))
+    saved_name = order.get("template", "")
+    tpl = _resolve_registry_name(saved_name)
     if tpl is not None:
+        if saved_name != tpl.name:
+            order["inputs"] = alias_seed_inputs(saved_name, order.get("inputs"))
         order["template"] = tpl.name
     order["files"] = orders.list_files(user, order_id)
     return order
@@ -1765,6 +1793,20 @@ def assistant_chat(req: AssistantChatRequest) -> dict[str, Any]:
         reply = assistant.chat(template_name, params_raw, bars, warnings, req.messages, log_lines)
     except Exception as exc:
         logging.getLogger("cnstruct").warning("Assistant call failed: %s", exc)
+        raise HTTPException(status_code=502, detail="Assistant temporarily unavailable")
+    return {"reply": reply}
+
+
+@app.post("/api/assistant/pro/chat")
+def assistant_pro_chat(req: AssistantProChatRequest) -> dict[str, Any]:
+    """Answer a question about a CnstructPRO plan set (sheet index + extracted rows)."""
+    from api import assistant
+    if not assistant.is_enabled():
+        raise HTTPException(status_code=400, detail="Assistant not enabled — add an API key.")
+    try:
+        reply = assistant.pro_chat(req.job, req.sheets, req.rows, req.messages)
+    except Exception as exc:
+        logging.getLogger("cnstruct").warning("Assistant PRO chat failed: %s", exc)
         raise HTTPException(status_code=502, detail="Assistant temporarily unavailable")
     return {"reply": reply}
 
