@@ -1,4 +1,4 @@
-import { SITE } from "@/lib/site";
+import { SITE, STRUCTURES } from "@/lib/site";
 import { ArrowRight } from "./icons";
 
 const ROADMAP: { phase: string; label: string; notes: string[] }[] = [
@@ -6,8 +6,10 @@ const ROADMAP: { phase: string; label: string; notes: string[] }[] = [
     phase: "Now",
     label: "Caltrans Standard Structures",
     notes: [
-      "18 structure templates",
+      `${STRUCTURES.length} structure templates, live in a subscription web app`,
       "Structure parameters → barlist & shop drawing generation",
+      "3D models, on-site AR placement, and CAD export (DXF / IFC)",
+      "Contractor order intake, cut planning, and an AI assistant grounded in the engine",
     ],
   },
   {
@@ -77,7 +79,8 @@ export default function Market() {
           calculation logic. CNSTRUCT does not guess from drawings: it
           understands project requirements, applies detailing rules, and
           generates accurate barlists and shop drawings through a reliable
-          calculation engine.
+          calculation engine. Before a structure ships, its output is checked
+          bar for bar against barlists produced by working fabricators.
         </p>
 
         <div className="mt-14 flex flex-col items-start gap-4 border-t border-white/10 pt-10 sm:flex-row sm:items-center sm:justify-between">
