@@ -59,15 +59,52 @@ def test_share_then_get_roundtrip(client):
     assert g.content == e.content
 
 
-def test_expired_share_404s(client):
+def test_cold_cache_without_recipe_404s(client):
+    """No DB locally: once the disk cache goes stale the link is dead (and
+    the 404 says how to get a fresh one)."""
     token = client.post("/api/share/model", json=BC_REQ).json()["token"]
     path = os.path.join(api_main._MODEL_CACHE_DIR, f"{token}.glb")
-    old = time.time() - api_main._MODEL_TTL_S - 60
+    old = time.time() - api_main._MODEL_CACHE_TTL_S - 60
     os.utime(path, (old, old))
-    assert client.get(f"/api/model/{token}.glb").status_code == 404
+    r = client.get(f"/api/model/{token}.glb")
+    assert r.status_code == 404
+    assert "expired" in r.json()["detail"].lower()
     # ...and the next mint prunes the stale file off disk.
     client.post("/api/share/model", json=BC_REQ)
     assert not os.path.exists(path)
+
+
+def test_recipe_rebuilds_after_cache_wipe(client, monkeypatch):
+    """The deploy-survival property (field failure 2026-08-04): with the
+    recipe persisted, wiping the disk cache — what a deploy does — must NOT
+    kill the link; the GET rebuilds identical bytes from (template, inputs).
+    """
+    import api.db as db
+    store: dict = {}
+    monkeypatch.setattr(db, "HAS_DB", True)
+    monkeypatch.setattr(db, "save_model_share",
+                        lambda tok, tpl, inp, ttl: store.update({tok: (tpl, inp)}))
+    monkeypatch.setattr(db, "get_model_share",
+                        lambda tok, ttl: store.get(tok))
+
+    body = client.post("/api/share/model", json=BC_REQ).json()
+    token = body["token"]
+    assert body["expires_in"] == api_main._MODEL_SHARE_TTL_S   # days, not 1h
+    first = client.get(body["glb_path"]).content
+
+    # simulate a deploy: the whole cache directory disappears
+    import shutil
+    shutil.rmtree(api_main._MODEL_CACHE_DIR)
+    assert client.head(body["glb_path"]).status_code == 200    # probe: no engine
+    r = client.get(body["glb_path"])
+    assert r.status_code == 200 and r.content == first         # rebuilt
+    assert os.path.exists(os.path.join(api_main._MODEL_CACHE_DIR,
+                                       f"{token}.glb"))        # re-cached
+
+    # a recipe past its TTL (store miss) is a clean 404
+    store.clear()
+    shutil.rmtree(api_main._MODEL_CACHE_DIR)
+    assert client.get(body["glb_path"]).status_code == 404
 
 
 def test_model_get_is_public_but_minting_is_not():

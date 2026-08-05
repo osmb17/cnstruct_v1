@@ -167,7 +167,7 @@ export default function ARPage({ token }: { token: string }) {
         <div className="arpage-empty">
           {state === 'loading' && 'Loading model…'}
           {state === 'expired' &&
-            'This link has expired. Ask for a fresh QR code from the app — links live for 1 hour.'}
+            'This link has expired. Ask for a fresh QR code from the app — links live for 7 days.'}
           {state === 'error' &&
             'Could not reach the model server. Check the connection and reload.'}
         </div>

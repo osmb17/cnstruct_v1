@@ -67,7 +67,8 @@ export default function ArShare({ template, inputs, onClose }: Props) {
             />
             <p className="arshare-note">
               Scan with the phone that's on site — the structure places on
-              the ground at its real size. Link lives for 1 hour.
+              the ground at its real size. The link keeps working for 7 days,
+              so it can be texted to the crew ahead of time.
             </p>
           </div>
         ) : (

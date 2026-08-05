@@ -1178,14 +1178,22 @@ def export_glb(req: GenerateRequest) -> Response:
 
 # ── AR share links ───────────────────────────────────────────────────────────
 # The on-site AR flow (docs/plan_3d_viewer_ar.md phase 3): the desktop viewer
-# mints a short-lived share, the phone scans a QR to /ar/{token}, and that page
-# (plus Android Scene Viewer / iOS Quick Look, which can only fetch plain GET
-# URLs) pulls the model from /api/model/{token}.glb. The unguessable token is
-# the whole gate, like the contractor order links. File-based cache because
-# gunicorn runs 2 workers: the GET must hit regardless of which worker minted.
+# mints a share, the phone scans a QR to /ar/{token}, and that page (plus
+# Android Scene Viewer / iOS Quick Look, which can only fetch plain GET URLs)
+# pulls the model from /api/model/{token}.glb. The unguessable token is the
+# whole gate, like the contractor order links.
+#
+# The token maps to a RECIPE (template + inputs) persisted in Neon, not to
+# bytes: the GLB is rebuilt on demand and cached on local disk. The first
+# version cached only bytes in /tmp with a 1-hour TTL, and every deploy
+# replaced the machine — so every deploy killed every outstanding QR code
+# ("link is expired ... a lot", Waldo 2026-08-04). Recipes survive deploys
+# and any number of machines; the disk file is just a warm cache. Without a
+# DATABASE_URL (local dev) the file cache alone still works.
 
 _MODEL_CACHE_DIR = os.path.join(tempfile.gettempdir(), "cnstruct_models")
-_MODEL_TTL_S = 3600
+_MODEL_CACHE_TTL_S = 3600                     # disk freshness, per machine
+_MODEL_SHARE_TTL_S = 7 * 24 * 3600           # how long a link stays alive
 _MODEL_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 
 
@@ -1194,71 +1202,106 @@ def _model_cache_prune() -> None:
         now = time.time()
         for name in os.listdir(_MODEL_CACHE_DIR):
             p = os.path.join(_MODEL_CACHE_DIR, name)
-            if now - os.path.getmtime(p) > _MODEL_TTL_S:
+            if now - os.path.getmtime(p) > _MODEL_CACHE_TTL_S:
                 os.unlink(p)
     except OSError:
         pass                                   # cache dir missing / race: fine
 
 
+def _model_cache_write(token: str, data: bytes) -> None:
+    os.makedirs(_MODEL_CACHE_DIR, exist_ok=True)
+    _model_cache_prune()
+    with open(os.path.join(_MODEL_CACHE_DIR, f"{token}.glb"), "wb") as f:
+        f.write(data)
+
+
 @app.post("/api/share/model")
 def share_model(req: GenerateRequest) -> dict[str, Any]:
-    """Build the GLB and stash it under a fresh unguessable token.
+    """Build the GLB and mint an unguessable share token for it.
 
     Returns the token + relative GET path; the client composes the absolute
     /ar/ page URL from its own origin (dev and prod differ).
     """
     template, geo = _build_3d_geometry(req)
 
+    from api import db
     from web.glb_export import make_glb_bytes
 
-    os.makedirs(_MODEL_CACHE_DIR, exist_ok=True)
-    _model_cache_prune()
     token = secrets.token_urlsafe(16)
-    with open(os.path.join(_MODEL_CACHE_DIR, f"{token}.glb"), "wb") as f:
-        f.write(make_glb_bytes(geo))
+    _model_cache_write(token, make_glb_bytes(geo))
+    persisted = False
+    try:
+        db.save_model_share(token, template.name, req.inputs,
+                            _MODEL_SHARE_TTL_S)
+        persisted = db.HAS_DB
+    except Exception:
+        logging.getLogger("cnstruct").exception("model share persist failed")
     return {
         "token": token,
         "glb_path": f"/api/model/{token}.glb",
         "template": template.name,
-        "expires_in": _MODEL_TTL_S,
+        # Honest lifetime: recipe-backed links live for days; a cache-only
+        # link (no DB, or persist failed) dies with the disk cache.
+        "expires_in": _MODEL_SHARE_TTL_S if persisted else _MODEL_CACHE_TTL_S,
     }
 
 
-def _shared_model_path(token: str) -> str:
-    """Validate a share token and its TTL; 404 on anything off."""
+def _shared_model_bytes(token: str, rebuild: bool) -> bytes:
+    """Cache hit -> bytes. Miss -> rebuild from the persisted recipe (when
+    `rebuild`; HEAD skips the engine run and trusts a live recipe). 404 when
+    the token is unknown everywhere or past the share TTL."""
     if not _MODEL_TOKEN_RE.fullmatch(token):
         raise HTTPException(status_code=404, detail="Unknown model link.")
     path = os.path.join(_MODEL_CACHE_DIR, f"{token}.glb")
     try:
-        if time.time() - os.path.getmtime(path) > _MODEL_TTL_S:
-            raise HTTPException(status_code=404, detail="This link has expired.")
+        if time.time() - os.path.getmtime(path) <= _MODEL_CACHE_TTL_S:
+            with open(path, "rb") as f:
+                return f.read()
     except OSError:
-        raise HTTPException(status_code=404, detail="Unknown or expired model link.")
-    return path
+        pass                                    # cold cache — try the recipe
+
+    from api import db
+
+    try:
+        share = db.get_model_share(token, _MODEL_SHARE_TTL_S)
+    except Exception:
+        logging.getLogger("cnstruct").exception("model share lookup failed")
+        share = None
+    if share is None:
+        raise HTTPException(
+            status_code=404,
+            detail="This link has expired. Open the job in the app and make "
+                   "a fresh one — links live for 7 days.",
+        )
+    if not rebuild:
+        return b""
+    template_name, inputs = share
+
+    from web.glb_export import make_glb_bytes
+
+    _, geo = _build_3d_geometry(
+        GenerateRequest(template=template_name, inputs=inputs))
+    data = make_glb_bytes(geo)
+    _model_cache_write(token, data)
+    return data
 
 
 @app.get("/api/model/{token}.glb")
 def get_shared_model(token: str) -> Response:
     """Serve a shared model. Public by design: the token is the capability,
     and AR viewers (Scene Viewer, Quick Look) can't send auth headers."""
-    path = _shared_model_path(token)
-    try:
-        with open(path, "rb") as f:
-            data = f.read()
-    except OSError:
-        raise HTTPException(status_code=404, detail="Unknown or expired model link.")
     return Response(
-        content=data,
+        content=_shared_model_bytes(token, rebuild=True),
         media_type="model/gltf-binary",
-        headers={"Cache-Control": f"private, max-age={_MODEL_TTL_S}"},
+        headers={"Cache-Control": f"private, max-age={_MODEL_CACHE_TTL_S}"},
     )
 
 
 @app.head("/api/model/{token}.glb")
 def head_shared_model(token: str) -> Response:
     """Liveness probe for the AR page (FastAPI doesn't auto-HEAD GET routes).
-    Same validation as the GET without reading the file."""
-    _shared_model_path(token)
+    Validates cache-or-recipe without running the engine."""
+    _shared_model_bytes(token, rebuild=False)
     return Response(media_type="model/gltf-binary")
 
 

@@ -161,6 +161,17 @@ TABLES: dict[str, dict[str, str]] = {
         "label":         "TEXT NOT NULL DEFAULT ''",
         "created_at":    "TIMESTAMPTZ NOT NULL DEFAULT now()",
     },
+    # AR share links (/ar/<token>): the RECIPE, not the bytes. The GLB is
+    # rebuilt on demand and cached on the machine's disk; storing only
+    # (template, inputs) here is what lets a link survive deploys (which
+    # wipe the container's /tmp) and any number of Fly machines. Field
+    # failure 2026-08-04: every deploy killed all outstanding QR codes.
+    "model_shares": {
+        "token":      "TEXT PRIMARY KEY",
+        "template":   "TEXT NOT NULL",
+        "inputs":     "JSONB",
+        "created_at": "TIMESTAMPTZ NOT NULL DEFAULT now()",
+    },
     # PDF attachments on contractor orders (plan sheets). Stored inline in
     # Postgres — low volume, hard-capped per order (api/orders.py), and it
     # keeps the stack S3-free. Revisit if attachment volume ever grows.
@@ -727,3 +738,40 @@ def set_subscription_by_customer(customer_id, plan, status, current_period_end=N
             "updated_at = now() WHERE stripe_customer_id = %s",
             (plan, status, current_period_end, customer_id),
         )
+
+
+# ── AR model shares ──────────────────────────────────────────────────────────
+# The share token maps to a (template, inputs) recipe; bytes are rebuilt on
+# demand (api/main.py). Rows expire by age at read time + an opportunistic
+# prune on write, so no background job is needed.
+
+def save_model_share(token: str, template: str, inputs: dict,
+                     max_age_s: int) -> None:
+    """Persist a share recipe; prunes expired rows while it is here."""
+    if not HAS_DB:
+        return
+    from psycopg2.extras import Json
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            "DELETE FROM model_shares WHERE created_at < now() - (%s * interval '1 second')",
+            (int(max_age_s),),
+        )
+        cur.execute(
+            "INSERT INTO model_shares (token, template, inputs) VALUES (%s, %s, %s) "
+            "ON CONFLICT (token) DO NOTHING",
+            (token, template, Json(inputs or {})),
+        )
+
+
+def get_model_share(token: str, max_age_s: int):
+    """(template, inputs) for a live share token, else None."""
+    if not HAS_DB:
+        return None
+    with _conn() as c, c.cursor() as cur:
+        cur.execute(
+            "SELECT template, inputs FROM model_shares "
+            "WHERE token = %s AND created_at >= now() - (%s * interval '1 second')",
+            (token, int(max_age_s)),
+        )
+        row = cur.fetchone()
+    return (row[0], row[1] or {}) if row else None
