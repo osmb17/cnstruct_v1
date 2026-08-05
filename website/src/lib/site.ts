@@ -11,7 +11,7 @@ export const SITE = {
   domain: "cnstruct.io",
   tagline: "Caltrans-standard rebar barlists and shop drawings, generated in seconds.",
   // Investor / early-access contact inbox.
-  contactEmail: "vistasteelkey@gmail.com",
+  contactEmail: "vistasteelco@gmail.com",
   company: "Vista Steel",
   appVersion: "0.1.0",
   // The logged-in web app (sign up, subscribe, generate). Becomes app.cnstruct.io later.

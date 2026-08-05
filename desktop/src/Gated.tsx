@@ -132,7 +132,7 @@ function GateScreen({
   onRetry: () => void
   showUserButton: boolean
 }) {
-  const mailto = `mailto:vistasteelkey@gmail.com?subject=${encodeURIComponent('CNSTRUCT access request')}`
+  const mailto = `mailto:vistasteelco@gmail.com?subject=${encodeURIComponent('CNSTRUCT access request')}`
 
   return (
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, background: '#f4f4f4', fontFamily: 'system-ui', color: INK }}>
