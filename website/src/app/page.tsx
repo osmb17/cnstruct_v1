@@ -4,6 +4,7 @@ import ProductShowcase from "@/components/ProductShowcase";
 import StandardsStrip from "@/components/StandardsStrip";
 import Problem from "@/components/Problem";
 import HowItWorks from "@/components/HowItWorks";
+import ThreeD from "@/components/ThreeD";
 import Structures from "@/components/Structures";
 import WhyCnstruct from "@/components/WhyCnstruct";
 import Principles from "@/components/Principles";
@@ -27,6 +28,7 @@ export default function Home() {
         <StandardsStrip />
         <Problem />
         <HowItWorks />
+        <ThreeD />
         <Structures />
         <WhyCnstruct />
         <Principles />

@@ -140,6 +140,8 @@ on-site scans it, AR opens. That needs:
 - Exploded view / mark labels floating on hotspots.
 - GLB as a download target in CAD_TARGETS (Blender/Godot users).
 - Marketing: bake a few GLBs into the website for an interactive hero.
+  (DONE 2026-08-04: "3D & AR" section on cnstruct.io with three baked
+  models, regenerated via scripts/bake_website_glbs.py.)
 
 ## Decisions taken (flag if wrong)
 

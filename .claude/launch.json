@@ -14,6 +14,12 @@
       "port": 3000
     },
     {
+      "name": "website-alt",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "website", "run", "dev", "--", "--port", "3005"],
+      "port": 3005
+    },
+    {
       "name": "api",
       "runtimeExecutable": "python3",
       "runtimeArgs": ["-m", "uvicorn", "api.main:app", "--port", "8000"],
