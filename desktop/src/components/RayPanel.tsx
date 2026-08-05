@@ -49,7 +49,7 @@ function inline(text: string, keyBase: string) {
   return nodes
 }
 
-function Markdown({ text }: { text: string }) {
+export function Markdown({ text }: { text: string }) {
   const lines = text.split('\n')
   const out: React.ReactNode[] = []
   let bullets: string[] = []

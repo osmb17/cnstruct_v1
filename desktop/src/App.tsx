@@ -733,7 +733,7 @@ export default function App() {
         )}
       </header>
 
-      {mode === 'pro' && <CnstructPro seedJobId={proSeedJobId} />}
+      {mode === 'pro' && <CnstructPro seedJobId={proSeedJobId} mascot={mascot} />}
 
       {mode === 'cuts' && <CutPlanner />}
 

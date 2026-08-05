@@ -10,6 +10,7 @@ import { downloadBarsExport, saveReview } from '../api'
 import type { ReviewRowIn, ShopBarIn } from '../api'
 import { getJobFeedback, setJobFeedback } from '../proApi'
 import BarlistTable from './BarlistTable'
+import ProRayPanel from './ProRayPanel'
 import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
 
@@ -183,12 +184,20 @@ function modelLabel(v?: string | null): string {
   return MODELS.find((m) => m.value === v)?.label ?? (v || '—')
 }
 
-// Filter token: 'all' | 'review' | 's:<StructureLabel>'.
+// Filter token: 'all' | 'review' | 's:<StructureLabel>' | 'ref:<DetailRef>'.
 type RowFilter = string
+
+// Does this row cite the given detail ref (as governing detail or plan view)?
+function rowCitesRef(r: ProRow, ref: string): boolean {
+  return cellStr(r.GoverningDetailRef) === ref || cellStr(r.PlanViewRef) === ref
+}
 
 // seedJobId: a PRO job started elsewhere (an order attachment sent to PRO) —
 // adopted on mount so the handoff lands straight in the results workspace.
-export default function CnstructPro({ seedJobId = null }: { seedJobId?: string | null }) {
+export default function CnstructPro({ seedJobId = null, mascot = null }: {
+  seedJobId?: string | null
+  mascot?: string | null
+}) {
   const [backendOk, setBackendOk] = useState<boolean | null>(null)
   const [file, setFile] = useState<File | null>(null)
   const [dragOver, setDragOver] = useState(false)
@@ -271,8 +280,48 @@ export default function CnstructPro({ seedJobId = null }: { seedJobId?: string |
       const label = filter.slice(2)
       return rows.filter((r) => String(r.StructureLabel ?? '').trim() === label)
     }
+    if (filter.startsWith('ref:')) {
+      const ref = filter.slice(4)
+      return rows.filter((r) => rowCitesRef(r, ref))
+    }
     return rows
   }, [rows, filter])
+
+  // Rudus-style detail navigation: clicking a Ref pill filters to every bar
+  // governed by that detail and lists the pages that cite it.
+  const activeRef = filter.startsWith('ref:') ? filter.slice(4) : null
+  const refPages = useMemo(() => {
+    if (!activeRef || !rows) return []
+    const seen = new Set<number>()
+    for (const r of rows) {
+      if (!rowCitesRef(r, activeRef)) continue
+      const p = Number(r.PageNumber)
+      if (Number.isFinite(p) && p > 0) seen.add(p)
+    }
+    return Array.from(seen).sort((a, b) => a - b)
+  }, [rows, activeRef])
+
+  function gotoRef(ref: string) {
+    if (!ref) return
+    setFilter(`ref:${ref}`)
+    const first = rows?.find((r) => rowCitesRef(r, ref))
+    if (first) {
+      const p = Number(first.PageNumber)
+      if (Number.isFinite(p) && p > 0) setPageNum(p)
+    }
+  }
+
+  // Sheet index derived from the extraction (SheetNumber column): page -> sheet
+  // label, e.g. 10 -> "S2.0". Feeds the page tabs and Ray's plan-set context.
+  const sheetByPage = useMemo(() => {
+    const m = new Map<number, string>()
+    for (const r of rows ?? []) {
+      const p = Number(r.PageNumber)
+      const s = cellStr(r.SheetNumber)
+      if (Number.isFinite(p) && p > 0 && s && !m.has(p)) m.set(p, s)
+    }
+    return m
+  }, [rows])
 
   const downloads = useMemo(() => artifacts.filter((a) => a.exists), [artifacts])
 
@@ -835,6 +884,30 @@ export default function CnstructPro({ seedJobId = null }: { seedJobId?: string |
                         {s}
                       </button>
                     ))}
+                    {activeRef && (
+                      <span className="pro-ref-chip">
+                        <span className="pro-ref-chip-label">
+                          Detail {activeRef} · {filteredRows.length} bar{filteredRows.length === 1 ? '' : 's'}
+                        </span>
+                        {refPages.map((p) => (
+                          <button
+                            key={p}
+                            className={`pro-filter-btn pro-ref-page${p === activePage ? ' is-active' : ''}`}
+                            onClick={() => setPageNum(p)}
+                            title={`Go to ${sheetByPage.get(p) ?? `page ${p}`}`}
+                          >
+                            {sheetByPage.get(p) ?? `p.${p}`}
+                          </button>
+                        ))}
+                        <button
+                          className="pro-ref-clear"
+                          onClick={() => setFilter('all')}
+                          aria-label="Clear detail filter"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    )}
                   </div>
                   {reviewCount > 0 && (
                     <button className="btn-source" onClick={acceptFlagged} disabled={saving}>
@@ -900,8 +973,9 @@ export default function CnstructPro({ seedJobId = null }: { seedJobId?: string |
                             key={p}
                             className={`pro-filter-btn${p === activePage ? ' is-active' : ''}`}
                             onClick={() => setPageNum(p)}
+                            title={sheetByPage.has(p) ? `Sheet ${sheetByPage.get(p)} (page ${p})` : `Page ${p}`}
                           >
-                            Page {p}
+                            {sheetByPage.get(p) ?? `Page ${p}`}
                           </button>
                         ))}
                       </div>
@@ -934,6 +1008,7 @@ export default function CnstructPro({ seedJobId = null }: { seedJobId?: string |
                       editedIndexes={new Set(
                         filteredRows.flatMap((r, i) => (r._overridden === true ? [i] : [])),
                       )}
+                      onRefClick={gotoRef}
                     />
 
                     {selectedRow ? (
@@ -1001,7 +1076,23 @@ export default function CnstructPro({ seedJobId = null }: { seedJobId?: string |
                               A {String(selectedRow.DimA || '—')} · B {String(selectedRow.DimB || '—')} · C {String(selectedRow.DimC || '—')} · G {String(selectedRow.DimG || '—')} · L {String(selectedRow.CutLengthFinal || '—')}
                             </dd>
                             <dt>Detail</dt>
-                            <dd>{String(selectedRow.GoverningDetailRef || '—')} · {String(selectedRow.PlanViewRef || '—')}</dd>
+                            <dd>
+                              {Array.from(new Set(
+                                [cellStr(selectedRow.GoverningDetailRef), cellStr(selectedRow.PlanViewRef)].filter(Boolean),
+                              ))
+                                .map((ref) => (
+                                  <button
+                                    key={ref}
+                                    type="button"
+                                    className="ref-pill"
+                                    title={`Show every bar governed by ${ref}`}
+                                    onClick={() => gotoRef(ref)}
+                                  >
+                                    {ref}
+                                  </button>
+                                ))}
+                              {!cellStr(selectedRow.GoverningDetailRef) && !cellStr(selectedRow.PlanViewRef) && '—'}
+                            </dd>
                             <dt>Evidence</dt>
                             <dd>{String(selectedRow.EvidenceText || '—')}</dd>
                             {(rowNotes[Number(selectedRow._row_idx)] ?? '') !== '' && (
@@ -1031,6 +1122,10 @@ export default function CnstructPro({ seedJobId = null }: { seedJobId?: string |
                     )}
                   </div>
                 </div>
+              )}
+
+              {rows.length > 0 && (
+                <ProRayPanel job={job} rows={rows} sheetByPage={sheetByPage} mascot={mascot} />
               )}
             </>
           )}
