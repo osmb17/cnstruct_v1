@@ -239,3 +239,28 @@ export async function scanTags(files: File[], onProgress?: OcrProgress): Promise
     await worker.terminate()
   }
 }
+
+// ── Vision fallback ─────────────────────────────────────────────────────────
+
+/**
+ * Downscale a photo for the paid vision reader.
+ *
+ * Kept in COLOUR and separate from preprocess(): the greyscale contrast stretch
+ * that helps Tesseract throws away information a vision model can use, and this
+ * path is billed per image, so it is worth sending the better picture.
+ */
+export async function toUploadDataUrl(
+  file: File,
+  maxDim = 1600,
+  quality = 0.82,
+): Promise<string> {
+  const img = await loadImage(file)
+  const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas unavailable in this browser.')
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+  return canvas.toDataURL('image/jpeg', quality)
+}

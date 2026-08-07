@@ -1,6 +1,6 @@
 import { useRef, useState, type WheelEvent } from 'react'
-import { scanTags } from '../lib/tagOcr'
-import { fetchCutPlanFromTags, downloadCutPlanTags, type CutTag } from '../api'
+import { scanTags, toUploadDataUrl } from '../lib/tagOcr'
+import { fetchCutPlanFromTags, downloadCutPlanTags, readTagWithAI, type CutTag } from '../api'
 import type { CutPlan } from '../types'
 import CutPlanPanel from './CutPlanPanel'
 
@@ -16,7 +16,10 @@ const SIZES = ['#3', '#4', '#5', '#6', '#7', '#8', '#9', '#10', '#11']
 const DEFAULT_STOCK_FT = 60
 const DEFAULT_KERF_IN = 0
 
-type Row = CutTag & { id: number }
+// `photo` is kept as the File, not a data URL: the vision fallback is opt-in
+// per row, so there is no reason to hold 20 encoded images in memory for tags
+// that were already read for free.
+type Row = CutTag & { id: number; photo?: File }
 
 let nextId = 1
 const blankRow = (): Row => ({ id: nextId++, mark: '', size: '#5', length: '', qty: '' })
@@ -31,6 +34,7 @@ export default function CutPlanner() {
   const [stockLenFt, setStockLenFt] = useState(String(DEFAULT_STOCK_FT))
   const [kerfIn, setKerfIn] = useState(String(DEFAULT_KERF_IN))
   const [advOpen, setAdvOpen] = useState(false)
+  const [aiRow, setAiRow] = useState<number | null>(null)
   const [plan, setPlan] = useState<CutPlan | null>(null)
   const [scanning, setScanning] = useState('')
   const [scanNote, setScanNote] = useState('')
@@ -106,12 +110,15 @@ export default function CutPlanner() {
         setScanning(note)
         void done; void total
       })
-      const rows: Row[] = scans.map((s) => ({
+      const rows: Row[] = scans.map((s, i) => ({
         id: nextId++,
         mark: s.mark,
         size: s.size || '#5',
         length: s.length,
         qty: s.qty,
+        // Keep the source photo so an incomplete read can be escalated to the
+        // vision reader without asking the operator to photograph it again.
+        photo: list[i],
       }))
       // Drop the untouched blank rows so a scan does not leave gaps above it.
       setRows((rs) => {
@@ -132,6 +139,48 @@ export default function CutPlanner() {
     } finally {
       setScanning('')
       if (photoRef.current) photoRef.current.value = ''
+    }
+  }
+
+  // Escalate ONE row to the vision reader. This is the only path in the app
+  // that spends the owner's Anthropic credits, so it is per-row and manual —
+  // never automatic, never the whole batch.
+  async function readWithAI(row: Row) {
+    if (!row.photo) return
+    setAiRow(row.id)
+    setError(null)
+    try {
+      const dataUrl = await toUploadDataUrl(row.photo)
+      const read = await readTagWithAI(dataUrl)
+      setRows((rs) =>
+        rs.map((r) =>
+          r.id === row.id
+            ? {
+                ...r,
+                // Only overwrite what the reader actually returned: a blank
+                // field means it could not read it, and must not wipe a value
+                // the operator already typed or Tesseract already got.
+                mark: read.mark || r.mark,
+                size: read.size || r.size,
+                length: read.length || r.length,
+                qty: read.qty || r.qty,
+              }
+            : r,
+        ),
+      )
+      setPlan(null)
+      const gaps = (['size', 'length', 'qty'] as const).filter(
+        (f) => !read[f] || read.uncertain.includes(f),
+      )
+      setScanNote(
+        gaps.length
+          ? `Read that tag, but ${gaps.join(' and ')} still needs checking${read.note ? ` (${read.note})` : ''}.`
+          : `Read that tag${read.note ? ` (${read.note})` : ''}. Check it against the tag before building the plan.`,
+      )
+    } catch (e) {
+      setError(`Could not read that tag: ${(e as Error).message}`)
+    } finally {
+      setAiRow(null)
     }
   }
 
@@ -230,7 +279,21 @@ export default function CutPlanner() {
                       onChange={(e) => patch(r.id, 'qty', e.target.value)}
                     />
                   </td>
-                  <td>
+                  <td className="cuts-actions">
+                    {/* Offered only on a row that came from a photo AND came
+                        back incomplete — a tag already read for free has
+                        nothing to gain from a paid re-read. */}
+                    {r.photo && (!r.length.trim() || !String(r.qty).trim()) && (
+                      <button
+                        className="cuts-ai"
+                        onClick={() => readWithAI(r)}
+                        disabled={aiRow !== null}
+                        aria-label={`Read row ${i + 1} with AI`}
+                        title="Read this tag with AI (handles handwriting)"
+                      >
+                        {aiRow === r.id ? '…' : 'AI'}
+                      </button>
+                    )}
                     <button
                       className="cuts-x"
                       onClick={() => removeRow(r.id)}

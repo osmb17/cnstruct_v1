@@ -214,6 +214,29 @@ export async function fetchCutPlanFromTags(
   return res.json() as Promise<CutPlan>
 }
 
+// Paid fallback for a tag the in-browser OCR could not read. One photo per
+// call: this bills the owner's Anthropic key, so it runs only on the tags that
+// actually need it, never the whole batch.
+export interface TagRead {
+  size: string
+  length: string
+  qty: string
+  mark: string
+  uncertain: string[]
+  note: string
+  usage?: { input_tokens: number; output_tokens: number }
+}
+
+export async function readTagWithAI(imageDataUrl: string): Promise<TagRead> {
+  const res = await fetch(`${BASE}/api/cut-plan/read-tag`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ image: imageDataUrl }),
+  })
+  if (!res.ok) throw await apiError(res)
+  return res.json() as Promise<TagRead>
+}
+
 export async function downloadCutPlanTags(
   tags: CutTag[],
   opts: CutTagOpts = {},

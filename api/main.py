@@ -205,11 +205,41 @@ if IS_SERVER:
         return await call_next(request)
 
 
+# Unhandled exceptions must become a RESPONSE here, inside CORS, so the 500
+# still gets Access-Control-Allow-Origin on its way out. Starlette's own
+# ServerErrorMiddleware sits OUTSIDE every middleware registered here, so a
+# crash it handles ships CORS-less and the browser replaces the real message
+# with an opaque network error — Safari just says "Load failed". That is what
+# hid a broken orders INSERT for two days (field failure, 2026-08-07): the
+# server knew exactly what was wrong and the browser threw the message away.
+@app.middleware("http")
+async def _cors_safe_errors(request: Request, call_next):
+    try:
+        return await call_next(request)
+    except Exception:
+        # Keep the traceback going to the logs (and Sentry, when configured);
+        # only the client-facing body is generic.
+        logging.getLogger("cnstruct").exception(
+            "Unhandled error on %s %s", request.method, request.url.path)
+        if _SENTRY_DSN:
+            try:
+                import sentry_sdk
+                sentry_sdk.capture_exception()
+            except Exception:
+                pass
+        return JSONResponse(
+            {"detail": "Something went wrong on our end. Please try again, "
+                       "and let us know if it keeps happening."},
+            status_code=500,
+        )
+
+
 # CORS is registered LAST so it is the OUTERMOST middleware: responses created
-# by inner middleware (the 429 above) must still pass through it. Registered
-# earlier, a cross-origin 429 ships without Access-Control-Allow-Origin and
-# the browser hides it behind an opaque network error — Safari shows a bare
-# "Load failed" instead of the rate-limit message (field failure, 2026-08-03).
+# by inner middleware (the 429 above, and the 500 handler) must still pass
+# through it. Registered earlier, a cross-origin error ships without
+# Access-Control-Allow-Origin and the browser hides it behind an opaque
+# network error — Safari shows a bare "Load failed" instead of the real
+# message (field failures, 2026-08-03 and 2026-08-07).
 if _explicit_origins:
     app.add_middleware(
         CORSMiddleware,
@@ -780,6 +810,34 @@ def _plan_from_tags(req: "CutTagsRequest"):
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     return plan, reqs
+
+
+class ReadTagRequest(BaseModel):
+    """One photographed tag, inline as a data URI."""
+    image: str = ""
+
+
+@app.post("/api/cut-plan/read-tag")
+def read_tag_photo(req: ReadTagRequest) -> dict[str, Any]:
+    """Read one tag photo with the vision model.
+
+    The paid fallback behind the free in-browser OCR: the shop presses this on
+    the one tag Tesseract could not read, so the spend tracks the photos that
+    actually need it. Deliberately ONE image per call — batching would bill for
+    tags that were already read for free, and one bad photo would spoil the rest.
+
+    Inherits the Pro gate and the heavy rate limit from the /api/cut-plan prefix.
+    """
+    from api.tag_vision import TagVisionError, read_tag
+
+    if not req.image.strip():
+        raise HTTPException(status_code=422, detail="No image supplied.")
+    try:
+        return read_tag(req.image)
+    except TagVisionError as exc:
+        # Every one of these is a client-actionable condition (bad image, wrong
+        # type, too large, reader declined) rather than a server fault.
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @app.post("/api/cut-plan/tags")

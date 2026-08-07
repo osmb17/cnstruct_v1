@@ -2962,3 +2962,23 @@ table.cuts-table { table-layout: fixed; }
   color: var(--ink);
   line-height: 1.45;
 }
+
+/* Per-row escalation to the paid vision reader. Only rendered on rows the
+   free in-browser OCR could not finish. */
+.cuts-actions { white-space: nowrap; }
+.cuts-ai {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  margin-right: 2px;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+}
+.cuts-ai:hover:not(:disabled) { background: var(--accent); color: #fff; }
+.cuts-ai:disabled { opacity: 0.45; cursor: default; }
