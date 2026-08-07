@@ -1,0 +1,188 @@
+"""
+Every Postgres statement in api/db.py must pass exactly as many parameters as
+it has %s placeholders.
+
+Why this file exists: the plan-year column was threaded into the orders INSERT
+by adding the column and the placeholder but NOT the value. SQLite (api/history.py)
+got its value, so every local test and a full 28-template submit sweep passed —
+while production 500'd on every order, because only the server talks to Postgres.
+Nothing in the suite touched db.py's SQL, so nothing caught it.
+
+These tests run db.py's real code against a fake connection that applies
+psycopg2's own rule (placeholder count == parameter count). No database needed,
+so they run everywhere the rest of the suite does.
+"""
+from __future__ import annotations
+
+import pytest
+
+pytest.importorskip("fastapi", reason="API deps not installed")
+
+from api import db  # noqa: E402
+
+
+class _FakeCursor:
+    """Records statements and enforces the placeholder/parameter contract."""
+
+    rowcount = 1          # writers branch on it; 1 = "the row was there"
+
+    def __init__(self, calls):
+        self._calls = calls
+        self._result = None
+
+    def execute(self, sql, params=None):
+        placeholders = sql.count("%s")
+        supplied = 0 if params is None else len(params)
+        assert placeholders == supplied, (
+            f"{placeholders} placeholders but {supplied} parameters:\n{sql.strip()}")
+        self._calls.append((sql, params))
+        # Shape a plausible row for the few writers that read one back.
+        self._result = (1,) if "RETURNING" in sql.upper() else None
+
+    def fetchone(self):
+        return self._result
+
+    def fetchall(self):
+        return []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class _FakeConn:
+    def __init__(self, calls):
+        self._calls = calls
+
+    def cursor(self):
+        return _FakeCursor(self._calls)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+@pytest.fixture()
+def calls(monkeypatch):
+    """Point db.py's connection helper at the fake, and pretend a DB exists."""
+    from contextlib import contextmanager
+    recorded: list = []
+
+    @contextmanager
+    def _fake_conn():
+        yield _FakeConn(recorded)
+
+    monkeypatch.setattr(db, "_conn", _fake_conn)
+    monkeypatch.setattr(db, "HAS_DB", True)
+    return recorded
+
+
+ORDER = {
+    "template": "G Inlet",
+    "inputs": {"inlet_type": "G1", "y_dim_ft": 6.5},
+    "contact_name": "Sam Rios",
+    "company": "Rios Concrete",
+    "email": "sam@rios.example",
+    "phone": "555-0100",
+    "project": "SR-99 offramp",
+    "notes": "call first",
+    "needed_by": "2026-08-15",
+    "caltrans_year": "2025",
+    "link_label": "Rios Concrete",
+    "total_weight_lb": 2768.7,
+    "total_bars": 294,
+    "mark_count": 11,
+}
+
+
+class TestOrderStatements:
+    def test_save_order_binds_every_column(self, calls):
+        db.save_order("user_1", ORDER)
+        sql, params = calls[-1]
+        # Named columns must all be bound — the exact failure that shipped.
+        columns = sql.split("(", 1)[1].split(")", 1)[0]
+        assert len(params) == sql.count("%s") == len(
+            [c for c in columns.split(",") if c.strip()])
+
+    def test_save_order_actually_stores_the_plan_year(self, calls):
+        """Column present but value dropped is the bug this file exists for."""
+        db.save_order("user_1", ORDER)
+        _sql, params = calls[-1]
+        assert ORDER["caltrans_year"] in params
+        assert ORDER["link_label"] in params
+        assert ORDER["needed_by"] in params
+
+    def test_order_reads_and_updates(self, calls):
+        db.list_orders("user_1")
+        db.load_order("user_1", 1)
+        db.set_order_status("user_1", 1, "quoted")
+        db.delete_order("user_1", 1)
+        assert calls, "no statements recorded"
+
+    def test_order_files(self, calls):
+        db.save_order_files("user_1", 1, [
+            {"filename": "plan.pdf", "content_type": "application/pdf",
+             "data": b"%PDF-1.4 x"}])
+        db.list_order_files("user_1", 1)
+        db.load_order_file("user_1", 1)
+        assert calls
+
+    def test_order_links(self, calls):
+        db.list_order_links("user_1")
+        db.create_order_link("user_1", "tok", "Rios Concrete")
+        db.find_order_link("tok")
+        db.delete_order_link("user_1", 1)
+        assert calls
+
+
+class TestEveryOtherWriter:
+    """The same contract across the rest of db.py, so this can't recur."""
+
+    def test_runs_and_reviews_and_plans(self, calls):
+        db.save_run("user_1", "G Inlet", {"y_dim_ft": 6.5},
+                    {"Project": "P", "Job #": "1", "Detailer": "D"}, 6, 95, 210.0)
+        db.list_runs("user_1")
+        db.load_run("user_1", 1)
+        db.delete_run("user_1", 1)
+
+        review = {"source": "classic", "template": "G Inlet",
+                  "job_info": {"Project": "P", "Job #": "1", "Detailer": "D"},
+                  "inputs": {}, "pro_job_id": "", "overall_note": "note",
+                  "row_count": 3, "rows": [{"mark": "VB"}]}
+        db.save_review("user_1", review)
+        db.list_reviews("user_1")
+        db.load_review("user_1", 1)
+        db.update_review_rows("user_1", 1, [{"mark": "VB"}])
+        db.delete_review("user_1", 1)
+
+        db.set_plan("user_1", "pro")
+        db.get_plan("user_1")
+        db.get_subscription("user_1")
+        db.set_subscription_by_customer("cus_1", "pro", "active")
+        assert calls
+
+    def test_schema_bootstrap_and_probe(self, calls):
+        db.init_db()          # CREATE/ALTER pass — no bound parameters at all
+        db.ping()
+        assert calls
+
+    def test_feedback_flywheel_read(self, calls):
+        db.list_reviews_full("user_1")
+        assert calls
+
+    def test_model_share(self, calls):
+        """Owned by the parallel 3D/AR session, but it writes through db.py too."""
+        db.save_model_share("tok", "G Inlet", {"inlet_type": "G1"}, 86400)
+        db.get_model_share("tok", 86400)
+        assert calls
+
+    def test_profile_statements(self, calls):
+        from api import profile
+        if hasattr(profile, "_db_set"):
+            profile._db_set("user_1", {k: "" for k in profile.FIELDS})
+        if hasattr(profile, "_db_get"):
+            profile._db_get("user_1")

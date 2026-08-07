@@ -586,7 +586,8 @@ def save_order(user_id, order: dict) -> int:
              order.get("contact_name", ""), order.get("company", ""),
              order.get("email", ""), order.get("phone", ""),
              order.get("project", ""), order.get("notes", ""),
-             order.get("needed_by", ""), order.get("link_label", ""),
+             order.get("needed_by", ""), order.get("caltrans_year", ""),
+             order.get("link_label", ""),
              float(order.get("total_weight_lb", 0)),
              int(order.get("total_bars", 0)), int(order.get("mark_count", 0))),
         )
