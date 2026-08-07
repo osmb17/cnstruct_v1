@@ -42,7 +42,7 @@ CONTRACTOR_QUESTIONS: dict[str, dict[str, list[str]]] = {
         "questions": [
             "How far are you drilling into the existing box for the dowels?",
             "What is the overall height of the existing box, and the height of the new top?",
-            "Is the clearance on the outside verticals, or top clearance only?",
+            "Is the clearance on the outside verticals, or top and bottom clearance only?",
         ],
         "tips": [],
     },
@@ -50,7 +50,7 @@ CONTRACTOR_QUESTIONS: dict[str, dict[str, list[str]]] = {
         "questions": [
             "How far are you drilling into the existing box for the dowels?",
             "What is the overall height of the existing box, and the height of the new top?",
-            "Is the clearance on the outside verticals, or top clearance only?",
+            "Is the clearance on the outside verticals, or top and bottom clearance only?",
         ],
         "tips": [],
     },

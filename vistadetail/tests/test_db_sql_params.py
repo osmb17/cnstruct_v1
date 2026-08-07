@@ -186,3 +186,41 @@ class TestEveryOtherWriter:
             profile._db_set("user_1", {k: "" for k in profile.FIELDS})
         if hasattr(profile, "_db_get"):
             profile._db_get("user_1")
+
+
+class TestErrorsStayVisibleCrossOrigin:
+    """A 500 must carry CORS headers or the browser hides the real message.
+
+    Starlette's ServerErrorMiddleware sits outside every middleware the app
+    registers, so a crash it handles ships without Access-Control-Allow-Origin
+    and Safari replaces the body with a bare "Load failed". That is what hid a
+    broken orders INSERT for two days: the server said exactly what was wrong
+    and the browser threw it away.
+    """
+
+    def _client(self):
+        from fastapi.testclient import TestClient
+        import api.main as main
+        return TestClient(main.app, raise_server_exceptions=False), main
+
+    def test_unhandled_error_still_gets_cors_headers(self, monkeypatch):
+        client, main = self._client()
+
+        def boom(*_a, **_kw):
+            raise RuntimeError("simulated driver error")
+
+        monkeypatch.setattr(main, "_generate_bars", boom)
+        r = client.post("/api/generate",
+                        json={"template": "G Inlet", "inputs": {"inlet_type": "G1"}},
+                        headers={"Origin": "http://localhost:5173"})
+        assert r.status_code == 500
+        assert r.headers.get("access-control-allow-origin") == "http://localhost:5173", (
+            "500 shipped without CORS — the browser will show 'Load failed' "
+            "instead of the error")
+        assert r.json().get("detail"), "500 must carry a human-readable detail"
+
+    def test_normal_responses_are_untouched(self):
+        client, _main = self._client()
+        r = client.get("/api/health", headers={"Origin": "http://localhost:5173"})
+        assert r.status_code == 200
+        assert r.headers.get("access-control-allow-origin") == "http://localhost:5173"
