@@ -81,6 +81,8 @@ _SHAPE_BEND_DEFAULT: dict[str, str] = {
     "Rect":   "T1",   # Type T1  — closed rectangular hoop
     "S6":     "S6",   # Type S6  — rectangular hoop variant
     "T14":    "T14",  # Type T14 — notched rectangular hoop (G2 expanded inlet)
+    "T2":     "T2",   # Type T2  — closed hoop w/ hook tab (Type D parapet)
+    "Z":      "30",   # Type 30  — double-angled offset / Z bar (Dane 8-8)
     "T9":     "T9",   # Type T9  — 45deg leg A + horizontal B + down leg G
     "Spiral": "SP1",  # SP1      — spiral / coil
 }
@@ -216,6 +218,35 @@ def _svg_fallback(shape: str) -> str:
         segs.append(_ln(55, 23, 55, 29))   # notch tongue, right side
         segs.append(_ln(55, 29, 44, 29))   # notch tongue, bottom
         segs.append(_ln(44, 29, 44, 10))   # step riser
+
+    elif shape == "Z":
+        # Bend type 30 — double-angled offset (Z) bar, per the type 30 chart
+        # sketch: B diagonal down, C flat run, D diagonal down to the far end.
+        # H = the vertical step over C, K = the step at the D end, O = overall.
+        xl, xr = m + 4, W - m - 4
+        yt, yb = m + 5, H - m - 8
+        step = 14.0
+        x1 = xl + 22           # bottom of the B diagonal (point C)
+        x2 = xr - 24           # start of the D diagonal (point K)
+        segs.append(_ln(xl, yt, x1, yt + step))    # B — left diagonal down
+        segs.append(_ln(x1, yt + step, x2, yt + step))  # C — flat run
+        segs.append(_ln(x2, yt + step, xr, yb))    # D — right diagonal down
+        segs.append(_ln(x1, yt + step - 9, x1, yt + step))   # H — step tick
+        segs.append(_ln(x2, yt + step, x2, yt + step + 9))   # K — tail tick
+
+    elif shape == "T2":
+        # Closed rectangular hoop with a short hook tab inside the top-right
+        # corner (wingwall Type D parapet hoop). B=top, C=left, D=bottom,
+        # E=right, G=inner top return, A=hook tail.
+        xl, xr = m + 8, W - m - 8
+        yt, yb = m + 5, H - m - 5
+        segs.append(_ln(xl, yt, xr, yt))   # B — top
+        segs.append(_ln(xl, yt, xl, yb))   # C — left
+        segs.append(_ln(xl, yb, xr, yb))   # D — bottom
+        segs.append(_ln(xr, yb, xr, yt))   # E — right
+        tab_x = xr - 12
+        segs.append(_ln(xr, yt + 5, tab_x, yt + 5))        # G — inner return
+        segs.append(_ln(tab_x, yt + 5, tab_x, yt + 13))    # A — hook tail
 
     elif shape == "T9":
         # Angled leg A (45deg, folded inward) + horizontal B + down leg G.

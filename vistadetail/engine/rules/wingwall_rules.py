@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import math
 
-from vistadetail.engine.hooks import bar_diameter
+from vistadetail.engine.hooks import bar_diameter, bend_reduce
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.schema import BarRow, Params, fmt_inches
 from vistadetail.engine.wingwall_tables import (
@@ -553,13 +553,18 @@ def rule_ww_type_d(p: Params, log: ReasoningLogger) -> list[BarRow]:
                notes="#4 Tot 2, top zone (D85 Type D Section B-B)",
                source_rule="rule_ww_type_d"),
         # Top-zone hoops around the 2-#5 + #4 Tot 2 (Section B-B "#4 [] @ 9").
-        # Hoop legs: wall T - 2x2" cover = 8" wide; depth assumed 12" (parapet
-        # detail per D82, Note 3) — flagged.
+        # This is the PARAPET hoop, not a plain rectangle: T2 closed hoop with
+        # a hook tab (Dane Rios, 2026-08-08). Legs B/D = 8" (wall T - 2x2"
+        # cover), C/E = 1'-0", G/A = 4" tabs. Stock = 48" of leg - 6 bends.
         BarRow(mark="WDO", size="#4", qty=math.floor(lol / sp) + 1,
-               length_in=2 * (8.0 + 12.0), shape="Rect", leg_a_in=12.0, leg_b_in=8.0,
-               notes="#4 hoops @9, top zone (D85 Type D Section B-B)",
-               source_rule="rule_ww_type_d",
-               review_flag="top hoop depth assumed 12\" — parapet per D82 (Note 3)"),
+               length_in=(4.0 + 8.0 + 12.0 + 8.0 + 12.0 + 4.0)
+                         - 6 * bend_reduce("per_90", "#4"),
+               shape="T2", bend_type="T2",
+               leg_a_in=4.0, leg_b_in=8.0, leg_c_in=12.0,
+               leg_d_in=8.0, leg_e_in=12.0, leg_g_in=4.0,
+               notes="#4 parapet hoops @9, top zone (D85 Type D Section B-B)  "
+                     "B=D=8\", C=E=1'-0\", G=A=4\"",
+               source_rule="rule_ww_type_d"),
     ]
     log.step(f"Type D (D85): #4@9± EF BW (h/face={horiz_pf}, v/face={vert_pf}), "
              f"#5 Tot 6 base, 2-#5 + #4 Tot 2 top, #4 top hoops @9",

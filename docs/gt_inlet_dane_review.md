@@ -86,8 +86,16 @@ Same fixed interior and length model as GT1 (2'-6" / 6'-11" bars). Deltas:
    spacing. A tracks wall thickness and is independent of H, pinned by
    `test_gt4_curb_vert_a_tracks_wall_thickness`.
 
-   **STILL OPEN on this bar:** (a) is the add 10" or 11"? Waldo gave both;
-   we run 11". (b) Dane's "1'-1"" for the curb leg does not equal T + 10 or
+   **RESOLVED 2026-08-08 (Waldo):** re-confirmed the T-driven form after a
+   second look at the D73D curb detail ("7" Min @ FACE OF CURB", curb width
+   "VARIES DEPENDING ON CURB TYPE", "#5 [] @6 ALL AROUND TOP 2'-0" Min").
+   A is NOT driven off the 7" face-of-curb dimension or the curb-type width:
+   it is wall thickness + 10" or 11", and the constant is **pinned at 11"**
+   (A = 1'-7" at T=8"). B stays 2'-0", matching the sheet's TOP 2'-0" Min.
+
+   **STILL OPEN on this bar:** (a) 10" vs 11" is decided as 11" per the above,
+   but it is still a Waldo call, not a Dane barlist — revisit when his GT4
+   list arrives. (b) Dane's "1'-1"" for the curb leg does not equal T + 10 or
    T + 11 at any thickness we run (at T=8 those give 18"/19"), so his figure
    and the wall-thickness rule disagree — confirm which governs, and whether
    the 1'-1" was measured on a different wall thickness.
