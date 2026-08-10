@@ -219,8 +219,8 @@ export default function CutPlanner() {
         <h2 className="cuts-h">Cut Plan</h2>
         <p className="cuts-p">
           Enter what is printed on each fabrication tag. Lengths take feet-inches
-          (<code>5-6</code>, <code>5'-6"</code>, <code>5'-11 3/8"</code>) or decimal feet.
-          Every size is optimised on its own, then sequenced into shear loads.
+          or decimal feet. Every size is optimised on its own, then sequenced into
+          shear loads.
         </p>
       </div>
 
