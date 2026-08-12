@@ -6,14 +6,14 @@ interface Props {
 }
 
 const TABS: { id: AppMode; label: string; title: string }[] = [
-  { id: 'classic', label: 'Cnstruct', title: 'Manual input: generate a barlist from a structure' },
+  { id: 'classic', label: 'Classic', title: 'Manual input: generate a barlist from a structure' },
   { id: 'pro', label: 'PRO', title: 'Upload and extract from a bid PDF' },
-  { id: 'cuts', label: 'Cut Plan', title: "Enter fabrication tags and optimise them into 60' stock" },
+  { id: 'cuts', label: 'Cut', title: "Enter fabrication tags and optimise them into 60' stock" },
 ]
 
-// Segmented pill toggle in the header: the manual-input engine ("Cnstruct"),
+// Segmented pill toggle in the header: the manual-input engine ("Classic"),
 // the upload-a-PDF pipeline ("PRO"), and the standalone tag-to-cutting-plan
-// optimizer ("Cut Plan").
+// optimizer ("Cut").
 export default function ModeSwitch({ mode, onChange }: Props) {
   return (
     <div className="mode-switch" role="tablist" aria-label="Application mode">
