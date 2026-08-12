@@ -2936,11 +2936,11 @@ class TestG2ExpInletABBars:
         assert a2.length_in == pytest.approx(79.5)
 
     def test_tails_are_8in(self, p, log):
-        """All A/B bars: each tail (leg_a = leg_c) = 8\"."""
+        """All A/B bars: each tail (leg_a = leg_g) = 8\"."""
         bars = rule_g2exp_ab_bars(p, log)
         for b in bars:
             assert b.leg_a_in == pytest.approx(8.0), f"{b.mark} tail wrong"
-            assert b.leg_c_in == pytest.approx(8.0), f"{b.mark} tail wrong"
+            assert b.leg_g_in == pytest.approx(8.0), f"{b.mark} tail wrong"
 
 
 # ---------------------------------------------------------------------------
@@ -3355,7 +3355,7 @@ class TestG2ExpandedGoldCorpus:
         for mark in ("A1", "B1", "A2", "B2"):
             assert bars[mark].leg_b_in == pytest.approx(gold[mark][1]), f"{sheet} {mark}"
             assert bars[mark].leg_a_in == pytest.approx(8.0)
-            assert bars[mark].leg_c_in == pytest.approx(8.0)
+            assert bars[mark].leg_g_in == pytest.approx(8.0)
         # pipe bars
         assert bars["PB1"].leg_b_in == pytest.approx(gold["PB1"][1]), f"{sheet} PB1 span"
         assert bars["PB1"].leg_a_in == pytest.approx(14.0)
@@ -3393,7 +3393,7 @@ class TestG2ExpandedGoldCorpus:
         gold = _G2EXP_GOLD_BY_T[t_in]
         for mark in ("H1", "H2"):
             assert bars[mark].leg_a_in == pytest.approx(12.0)
-            assert bars[mark].leg_c_in == pytest.approx(12.0)
+            assert bars[mark].leg_g_in == pytest.approx(12.0)
         if sheet not in _G2EXP_DIM_ANOMALY:
             assert bars["H1"].leg_b_in == pytest.approx(gold["H1"]), f"{sheet} H1 span"
             assert bars["H2"].leg_b_in == pytest.approx(gold["H2"]), f"{sheet} H2 span"
@@ -5555,7 +5555,7 @@ class TestG2StandardGoldDs400:
         b = _by_note(rows, "B Bars")
         for bar in (a, b):
             assert bar.leg_a_in == pytest.approx(8.0)
-            assert bar.leg_c_in == pytest.approx(8.0)
+            assert bar.leg_g_in == pytest.approx(8.0)
         assert a.size == "#5" and b.size == "#4"
         ga, gb = _gold_row(tag, "a-bars"), _gold_row(tag, "b-bars")
         assert a.leg_b_in == pytest.approx(ga["dim"]), f"{tag} A span"

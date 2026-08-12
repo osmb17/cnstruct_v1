@@ -1294,6 +1294,56 @@ table.barlist .dim { color: var(--muted); font-size: 0.76rem; }
 table.barlist .col-notes { text-align: left; max-width: 320px; }
 table.barlist tr.row-review td { background: #fff7ed; }
 table.barlist .col-shape { width: 96px; padding: 4px; }
+
+/* Row expander: chevron cell + the bend detail panel it reveals. */
+table.barlist th.col-expand, table.barlist td.col-expand {
+  width: 1%; padding: 0 2px; text-align: center;
+}
+.expand-btn {
+  border: 0; background: none; cursor: pointer; padding: 2px 4px;
+  color: var(--muted); line-height: 1; font-size: 1.05rem;
+}
+.expand-btn:hover { color: var(--text); }
+.expand-btn .chev {
+  display: inline-block; transition: transform 0.12s ease;
+}
+.expand-btn .chev.is-open { transform: rotate(90deg); }
+table.barlist tr.row-expanded > td { background: var(--surface-2, #f6f7f9); }
+table.barlist tr.bend-detail-row > td {
+  background: var(--surface-2, #f6f7f9);
+  padding: 10px 16px 16px;
+  border-top: 0;
+}
+.bend-detail { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.bend-detail-svg {
+  width: 100%; max-width: 520px; height: auto;
+  color: var(--text);
+}
+.bend-detail-label {
+  font-size: 15px; font-weight: 600; fill: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  stroke: none;
+}
+.bend-type-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+  font-size: 0.78rem; line-height: 1.35;
+}
+.bend-type-num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700; letter-spacing: 0.03em; color: var(--text);
+}
+.bend-type-name { color: var(--text); }
+.bend-type-dims { color: var(--muted); }
+.bend-type-stray {
+  flex-basis: 100%;
+  color: #9a3412; background: #fff7ed;
+  border-left: 3px solid #f59e0b;
+  padding: 4px 8px; border-radius: 0 3px 3px 0;
+}
+
+.bend-detail-msg, .bend-detail-note {
+  color: var(--muted); font-size: 0.78rem; margin: 0; max-width: 44ch;
+}
 table.barlist .shape-img {
   display: block;
   margin: 0 auto;

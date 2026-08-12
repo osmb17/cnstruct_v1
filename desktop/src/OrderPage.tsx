@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ApiError, fetchOrderForm, fetchOrderFormDiagram, fetchStandardTable,
+  ApiError, fetchOrderForm, fetchOrderFormDiagram, DiagramSuperseded, fetchStandardTable,
   fetchTemplateSchema, submitOrder,
 } from './api'
 import type {
@@ -129,7 +129,10 @@ export default function OrderPage({ token }: { token: string }) {
     const handle = setTimeout(() => {
       fetchOrderFormDiagram(token, selected, values)
         .then((v) => { setViews(v); setViewIdx((i) => Math.min(i, Math.max(0, v.length - 1))) })
-        .catch(() => { setViews([]); setViewIdx(0) })
+        .catch((err) => {
+          if (err instanceof DiagramSuperseded) return
+          setViews([]); setViewIdx(0)
+        })
     }, 400)
     return () => clearTimeout(handle)
   }, [token, selected, schema, values, invalid])

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { UserButton } from '@clerk/clerk-react'
 import {
-  fetchTemplatesReady, fetchTemplateSchema, fetchTemplateIndex, generateBarlist, fetchDiagram,
+  fetchTemplatesReady, fetchTemplateSchema, fetchTemplateIndex, generateBarlist, fetchDiagram, DiagramSuperseded,
   downloadExport, downloadBarsExport, saveRun, listHistory, loadHistory, deleteHistory,
   saveReview, listReviews, deleteReview, fetchMascot, fetchMe,
   fetchStandardTable, CAD_3D_TEMPLATES, CAD_TARGETS,
@@ -295,7 +295,12 @@ export default function App() {
     const handle = setTimeout(() => {
       fetchDiagram(selected, values)
         .then((v) => { setViews(v); setViewIdx((i) => Math.min(i, Math.max(0, v.length - 1))) })
-        .catch(() => { setViews([]); setViewIdx(0) })
+        .catch((err) => {
+          // A superseded request means a newer render is already in flight —
+          // keep the current gallery on screen rather than flashing it empty.
+          if (err instanceof DiagramSuperseded) return
+          setViews([]); setViewIdx(0)
+        })
     }, 350)
     return () => clearTimeout(handle)
   }, [selected, schema, values])

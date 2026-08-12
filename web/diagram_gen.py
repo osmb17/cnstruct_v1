@@ -4290,12 +4290,14 @@ def _diag_g_type_inlet(title: str, bar_note: str, has_extension: bool = False,
     return _to_png(fig)
 
 
-def _diag_std_g_inlet(title: str, *, curb: str | None = None) -> bytes:
+def _diag_std_g_inlet(title: str, *, curb: bool = False,
+                      curb_note: str | None = None) -> bytes:
     """Plan view of a standard G1/G3/G5 inlet (Caltrans D72B).
 
     Fixed 3'-0" (long) x 2'-0" (short) interior per Dane; only wall thickness T
     (live) and height H (shown as a note -- not visible in plan) vary.  ``curb``
-    draws a shaded curb strip along one 3'-0" wall for G3/G5.
+    draws a shaded curb strip along one 3'-0" wall for G3/G5; ``curb_note`` is
+    an optional parenthetical naming the detail, omitted when the curb is plain.
     """
     IL = 3.0     # fixed interior length (long, horizontal)
     IW = 2.0     # fixed interior width  (short, vertical)
@@ -4331,8 +4333,9 @@ def _diag_std_g_inlet(title: str, *, curb: str | None = None) -> bytes:
     # Curb strip along the top 3'-0" wall (G3/G5)
     if curb:
         _rect(ax, 0, OW, OL, 0.32, fc="#d9d2c4", ec=_OUTLINE, lw=1.2, zorder=2)
-        ax.text(OL / 2, OW + 0.16, f"CURB  ({curb})", ha="center", va="center",
-                fontsize=7, color="#555", zorder=4)
+        ax.text(OL / 2, OW + 0.16,
+                f"CURB  ({curb_note})" if curb_note else "CURB",
+                ha="center", va="center", fontsize=7, color="#555", zorder=4)
 
     # ---- Dimensions ----
     _ext_dim_h(ax, 0, OL, 0, -0.62, "3'-0\" int + 2T")     # overall bottom
@@ -4443,7 +4446,7 @@ def _diag_g1_inlet() -> bytes:
 
 def _diag_g3_inlet() -> bytes:
     return _diag_std_g_inlet("G3 INLET -- PLAN VIEW (D72B)",
-                             curb="verticals run into curb")
+                             curb=True, curb_note="verticals run into curb")
 
 
 def _diag_g4_inlet() -> bytes:
@@ -4454,8 +4457,8 @@ def _diag_g4_inlet() -> bytes:
 
 
 def _diag_g5_inlet() -> bytes:
-    return _diag_std_g_inlet("G5 INLET -- PLAN VIEW (D72B)",
-                             curb="spliced dowels")
+    # Plain curb, no spliced-dowel callout (Waldo, 2026-08-08).
+    return _diag_std_g_inlet("G5 INLET -- PLAN VIEW (D72B)", curb=True)
 
 
 def _diag_g6_inlet() -> bytes:

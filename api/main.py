@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import base64
 import csv
+import hashlib
 import io
+import json
 import logging
 import os
 import re
@@ -23,7 +25,7 @@ import secrets
 import tempfile
 import threading
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from typing import Any, Optional
 
 # Use a non-interactive matplotlib backend before web.diagram_gen imports pyplot,
@@ -33,6 +35,7 @@ matplotlib.use("Agg")
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
@@ -233,6 +236,16 @@ async def _cors_safe_errors(request: Request, call_next):
             status_code=500,
         )
 
+
+# Compress responses. The diagram gallery is base64 PNG inside JSON — base64
+# expands the bytes 4/3 and gzip claws most of that back, so this is a real
+# cut in transfer time on the biggest payload the app sends. Registered BEFORE
+# CORS so it stays INNER to it (CORS must remain outermost, see below).
+# compresslevel 1, not the default 9. Measured on a 751KB G2 Inlet gallery:
+# level 1 -> 546KB, level 9 -> 534KB. The PNG bytes are already deflated, so the
+# higher levels buy 2% for ~60% more CPU, and CPU is the scarce resource on a
+# 1-vCPU box (a cached response still pays this on every hit).
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=1)
 
 # CORS is registered LAST so it is the OUTERMOST middleware: responses created
 # by inner middleware (the 429 above, and the 500 handler) must still pass
@@ -641,6 +654,48 @@ def generate(req: GenerateRequest) -> dict[str, Any]:
     }
 
 
+_BEND_SHAPES_CACHE: tuple[dict[str, Any], str] | None = None
+
+
+def _bend_shapes_payload() -> tuple[dict[str, Any], str]:
+    """The bend reference payload and its ETag. Built once per process."""
+    global _BEND_SHAPES_CACHE
+    if _BEND_SHAPES_CACHE is None:
+        from web import shapes as _shapes
+        from vistadetail.engine.bend_types import BEND_TYPE_DESC, BEND_TYPE_DIMS
+
+        payload = _shapes.bend_shape_geometry()
+        payload["bend_types"] = {
+            num: {"desc": BEND_TYPE_DESC.get(num, ""), "dims": dims}
+            for num, dims in BEND_TYPE_DIMS.items()
+        }
+        body = json.dumps(payload, sort_keys=True, default=str)
+        etag = '"' + hashlib.sha256(body.encode()).hexdigest()[:16] + '"'
+        _BEND_SHAPES_CACHE = (payload, etag)
+    return _BEND_SHAPES_CACHE
+
+
+@app.get("/api/bend-shapes")
+def bend_shapes(request: Request, response: Response) -> Any:
+    """Leg geometry + dimension letters for every bar shape, plus what each
+    bend type is and which dimensions it defines.
+
+    Static reference data, fetched once so expanding a barlist row can draw the
+    lettered bend detail and name its bend type client-side with no round trip.
+
+    Validated with an ETag rather than a plain max-age: the payload changes
+    whenever a shape is redrawn or a bend type is corrected, and a stale copy
+    would mislabel a bar's legs. must-revalidate keeps repeat loads cheap (a
+    304 is a couple hundred bytes) while a deploy takes effect immediately.
+    """
+    payload, etag = _bend_shapes_payload()
+    response.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
+    response.headers["ETag"] = etag
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=dict(response.headers))
+    return payload
+
+
 def _render_iso(template_name: str, params_raw: dict[str, Any]) -> bytes | None:
     """3D isometric PNG for the template + inputs, or None (no iso / render fail)."""
     try:
@@ -648,6 +703,52 @@ def _render_iso(template_name: str, params_raw: dict[str, Any]) -> bytes | None:
         return iso_dispatch.get_iso_live(template_name, params_raw)
     except Exception:
         return None
+
+
+# ── Diagram response cache ────────────────────────────────────────────────────
+# A full gallery is 2-5 matplotlib renders (up to ~450KB of PNG). On the single
+# shared vCPU that is seconds, and the same (template, params) is asked for over
+# and over: every user lands on the same defaults, flipping templates and back
+# re-asks, and an input the diagram does not use still re-fires the request.
+# Cache the finished response body, keyed on the params the renderers actually
+# see. In-memory per worker; bounded by BOTH entry count and total bytes so two
+# workers cannot eat the 1GB machine.
+_DIAG_CACHE: "OrderedDict[str, dict[str, Any]]" = OrderedDict()
+_DIAG_CACHE_LOCK = threading.Lock()
+_DIAG_CACHE_MAX_ENTRIES = 48
+_DIAG_CACHE_MAX_BYTES = 24 * 1024 * 1024   # per worker
+_DIAG_CACHE_BYTES = 0
+_DIAG_SIZES: dict[str, int] = {}           # key -> its charge against the byte cap
+
+
+def _diag_cache_key(template_name: str, params_raw: dict[str, Any]) -> str:
+    """Stable key over the rendered inputs. default=str so any stray non-JSON
+    value (Decimal, date) keys deterministically instead of raising."""
+    return template_name + "\x00" + json.dumps(params_raw, sort_keys=True, default=str)
+
+
+def _diag_cache_get(key: str) -> dict[str, Any] | None:
+    with _DIAG_CACHE_LOCK:
+        hit = _DIAG_CACHE.get(key)
+        if hit is not None:
+            _DIAG_CACHE.move_to_end(key)
+        return hit
+
+
+def _diag_cache_put(key: str, payload: dict[str, Any], size: int) -> None:
+    global _DIAG_CACHE_BYTES
+    if size > _DIAG_CACHE_MAX_BYTES:
+        return                      # a single monster entry never evicts the rest
+    with _DIAG_CACHE_LOCK:
+        if key in _DIAG_CACHE:
+            return
+        _DIAG_CACHE[key] = payload
+        _DIAG_CACHE_BYTES += size
+        _DIAG_SIZES[key] = size
+        while _DIAG_CACHE and (len(_DIAG_CACHE) > _DIAG_CACHE_MAX_ENTRIES
+                               or _DIAG_CACHE_BYTES > _DIAG_CACHE_MAX_BYTES):
+            old_key, _ = _DIAG_CACHE.popitem(last=False)
+            _DIAG_CACHE_BYTES -= _DIAG_SIZES.pop(old_key, 0)
 
 
 @app.post("/api/diagram")
@@ -661,7 +762,18 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
     template = _resolve_template(req.template, req)
     params_raw = _add_diagram_annotations(_build_params(template, req.inputs))
 
+    cache_key = _diag_cache_key(template.name, params_raw)
+    cached = _diag_cache_get(cache_key)
+    if cached is not None:
+        return cached
+
     with _DIAGRAM_LOCK:
+        # Another request may have rendered this exact gallery while we queued
+        # on the lock — the common case when a user types and the debounced
+        # requests overlap. Re-check before paying for the render again.
+        cached = _diag_cache_get(cache_key)
+        if cached is not None:
+            return cached
         png = diagram_gen.get_diagram_live(template.name, params_raw)
         plan_png = diagram_gen.get_plan_view_live(template.name, params_raw)
         sect_views = diagram_gen.get_section_views_live(template.name, params_raw)
@@ -684,12 +796,18 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
     if iso_png:
         views.append({"name": "Isometric View", "image": _uri(iso_png)})
 
-    return {
+    payload = {
         "template": template.name,
         "image": _uri(png),
         "iso": _uri(iso_png),
         "views": views,
     }
+    raw_bytes = sum(len(b) for b in (png, plan_png, iso_png) if b) \
+        + sum(len(b) for _, b in sect_views if b)
+    if raw_bytes:
+        # ~4/3 for base64, and the payload holds image/iso twice for back-compat.
+        _diag_cache_put(cache_key, payload, int(raw_bytes * 2.7))
+    return payload
 
 
 class CutPlanRequest(GenerateRequest):

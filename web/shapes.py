@@ -106,24 +106,58 @@ _LW    = 2.2
 _M     = 9    # margin
 
 
-def _ln(x1: float, y1: float, x2: float, y2: float) -> str:
-    return f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}"/>'
+# ── Shape geometry ────────────────────────────────────────────────────────────
+#
+# A segment is plain data, not a rendered string. The same numbers drive two
+# renderers: the small unlabelled Type-column thumbnail (below) and the large
+# expanded bend detail in the app, which draws each leg's dimension letter
+# beside it. One source of geometry, so the two can never drift.
+#
+# ``letter`` is the Caltrans/CRSI dimension letter for that leg, taken from the
+# SCS "Typical Bar Bends" chart (data/standards/scan_20260131.pdf) and cross-
+# checked against BEND_TYPE_DIMS in engine/bend_types.py. It is None where the
+# segment carries no dimension of its own, and None throughout for the shapes
+# in the "not yet verified" group below.
+
+def _ln(x1: float, y1: float, x2: float, y2: float,
+        letter: str | None = None) -> dict:
+    return {"kind": "line", "pts": [x1, y1, x2, y2], "letter": letter}
 
 
-def _arc(cx: float, cy: float, r: float, a0_deg: float, a1_deg: float) -> str:
-    """SVG arc from a0 to a1 (degrees, 0=right, clockwise)."""
-    a0 = math.radians(a0_deg)
-    a1 = math.radians(a1_deg)
-    sx = cx + r * math.cos(a0);  sy = cy + r * math.sin(a0)
-    ex = cx + r * math.cos(a1);  ey = cy + r * math.sin(a1)
-    laf = 1 if abs(a1_deg - a0_deg) > 180 else 0
-    return f'<path d="M {sx:.1f},{sy:.1f} A {r},{r} 0 {laf},1 {ex:.1f},{ey:.1f}"/>'
+def _arc(cx: float, cy: float, r: float, a0_deg: float, a1_deg: float,
+         letter: str | None = None) -> dict:
+    """Arc from a0 to a1 (degrees, 0=right, clockwise)."""
+    return {"kind": "arc", "pts": [cx, cy, r, a0_deg, a1_deg], "letter": letter}
 
 
-def _svg_fallback(shape: str) -> str:
-    """Render *shape* as an inline SVG data URI."""
-    W, H, lw, m = _W, _H, _LW, _M
-    segs: list[str] = []
+def _quad(x0: float, y0: float, cx: float, cy: float, x1: float, y1: float,
+          letter: str | None = None) -> dict:
+    """Quadratic bezier — a radiused corner."""
+    return {"kind": "quad", "pts": [x0, y0, cx, cy, x1, y1], "letter": letter}
+
+
+def _circ(cx: float, cy: float, r: float, letter: str | None = None) -> dict:
+    return {"kind": "circle", "pts": [cx, cy, r], "letter": letter}
+
+
+# Shapes whose drawing has been checked leg-by-leg against the bar-bend chart,
+# so their dimension letters are trustworthy. Everything else renders unlabelled
+# until its geometry is redrawn to match the chart — a wrong letter on a bend
+# detail is worse than no letter. Add a shape here once its drawing matches.
+LETTERED_SHAPES: set[str] = {"Str", "U", "T9", "T2"}
+
+# Every shape shape_segments() draws. Drives the geometry payload the app asks
+# for; anything not listed still renders (as a straight bar) but is not offered.
+_ALL_SHAPES: tuple[str, ...] = (
+    "Str", "L", "Hook", "L13", "U", "C", "S", "Hoop", "Rect", "Rng",
+    "S6", "T14", "Z", "T2", "T9",
+)
+
+
+def shape_segments(shape: str) -> list[dict]:
+    """Geometry for *shape* on the 92x54 canvas, with dimension letters."""
+    W, H, m = _W, _H, _M
+    segs: list[dict] = []
 
     if shape == "Str":
         y = H * 0.44
@@ -143,16 +177,19 @@ def _svg_fallback(shape: str) -> str:
         xf     = 29                # fillet meets the foot
         yb     = H - m             # foot runs along the bottom
         xe     = W - m             # foot extends to the right
-        segs.append(_ln(xt, yt, xk, yk))                          # battered long leg
-        segs.append(f'<path d="M {xk},{yk} Q 20,{yb} {xf},{yb}"/>')  # radiused corner
-        segs.append(_ln(xf, yb, xe, yb))                          # horizontal foot
+        segs.append(_ln(xt, yt, xk, yk))          # battered long leg
+        segs.append(_quad(xk, yk, 20, yb, xf, yb))  # radiused corner
+        segs.append(_ln(xf, yb, xe, yb))          # horizontal foot
 
     elif shape == "U":
+        # Bend type 2 (chart): A = left end leg, B = the long body, G = right
+        # end leg. Matches the engine's use — JA1/JA2 set leg_a = leg_g (the
+        # two legs) and leg_b (the body).
         xl, xr = m + 6, W - m - 6
         yt, yb = m + 4, H - m
-        segs.append(_ln(xl, yt, xr, yt))
-        segs.append(_ln(xl, yt, xl, yb))
-        segs.append(_ln(xr, yt, xr, yb))
+        segs.append(_ln(xl, yt, xr, yt, "B"))
+        segs.append(_ln(xl, yt, xl, yb, "A"))
+        segs.append(_ln(xr, yt, xr, yb, "G"))
 
     elif shape == "C":
         R  = 16.0
@@ -195,7 +232,7 @@ def _svg_fallback(shape: str) -> str:
     elif shape == "Rng":
         cx, cy = W / 2, H / 2
         r = min(W, H) / 2 - m
-        segs.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}"/>')
+        segs.append(_circ(cx, cy, r))
 
     elif shape == "S6":
         # Rectangular hoop with a lap leg on the right (G2 inlet HP1).
@@ -240,26 +277,56 @@ def _svg_fallback(shape: str) -> str:
         # E=right, G=inner top return, A=hook tail.
         xl, xr = m + 8, W - m - 8
         yt, yb = m + 5, H - m - 5
-        segs.append(_ln(xl, yt, xr, yt))   # B — top
-        segs.append(_ln(xl, yt, xl, yb))   # C — left
-        segs.append(_ln(xl, yb, xr, yb))   # D — bottom
-        segs.append(_ln(xr, yb, xr, yt))   # E — right
+        segs.append(_ln(xl, yt, xr, yt, "B"))   # B — top
+        segs.append(_ln(xl, yt, xl, yb, "C"))   # C — left
+        segs.append(_ln(xl, yb, xr, yb, "D"))   # D — bottom
+        segs.append(_ln(xr, yb, xr, yt, "E"))   # E — right
         tab_x = xr - 12
-        segs.append(_ln(xr, yt + 5, tab_x, yt + 5))        # G — inner return
-        segs.append(_ln(tab_x, yt + 5, tab_x, yt + 13))    # A — hook tail
+        segs.append(_ln(xr, yt + 5, tab_x, yt + 5, "G"))       # G — inner return
+        segs.append(_ln(tab_x, yt + 5, tab_x, yt + 13, "A"))   # A — hook tail
 
     elif shape == "T9":
         # Angled leg A (45deg, folded inward) + horizontal B + down leg G.
-        segs.append(_ln(40, 36, 22, 18))   # A — 45deg leg tucked in under B
-        segs.append(_ln(22, 18, 74, 18))   # B — horizontal top
-        segs.append(_ln(74, 18, 74, 44))   # G — down leg at right
+        segs.append(_ln(40, 36, 22, 18, "A"))   # A — 45deg leg tucked in under B
+        segs.append(_ln(22, 18, 74, 18, "B"))   # B — horizontal top
+        segs.append(_ln(74, 18, 74, 44, "G"))   # G — down leg at right
 
     else:
         # Unknown — render as straight bar
         y = H * 0.44
         segs.append(_ln(m, y, W - m, y))
 
-    # Render as PNG via matplotlib
+    return segs
+
+
+def seg_polyline(seg: dict, steps: int = 24) -> tuple[list[float], list[float]]:
+    """Flatten one segment to (xs, ys). Circles come back closed."""
+    kind, p = seg["kind"], seg["pts"]
+    if kind == "line":
+        return [p[0], p[2]], [p[1], p[3]]
+    if kind == "quad":
+        x0, y0, cx, cy, x1, y1 = p
+        ts = [i / steps for i in range(steps + 1)]
+        return ([(1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t ** 2 * x1 for t in ts],
+                [(1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t ** 2 * y1 for t in ts])
+    if kind == "arc":
+        cx, cy, r, a0, a1 = p
+        ts = [a0 + (a1 - a0) * i / steps for i in range(steps + 1)]
+        return ([cx + r * math.cos(math.radians(a)) for a in ts],
+                [cy + r * math.sin(math.radians(a)) for a in ts])
+    if kind == "circle":
+        cx, cy, r = p
+        ts = [360 * i / (steps * 2) for i in range(steps * 2 + 1)]
+        return ([cx + r * math.cos(math.radians(a)) for a in ts],
+                [cy + r * math.sin(math.radians(a)) for a in ts])
+    return [], []
+
+
+def _svg_fallback(shape: str) -> str:
+    """Render *shape* as a small unlabelled thumbnail PNG data URI."""
+    W, H, lw = _W, _H, _LW
+    segs = shape_segments(shape)
+
     fig, ax = plt.subplots(figsize=(W / 72, H / 72), dpi=144)
     fig.patch.set_facecolor("white")
     ax.set_facecolor("white")
@@ -267,32 +334,10 @@ def _svg_fallback(shape: str) -> str:
     ax.set_aspect("equal"); ax.axis("off")
 
     for seg in segs:
-        if seg.startswith("<line"):
-            import re
-            v = {k: float(v) for k, v in re.findall(r'(\w\d?)="([\d.]+)"', seg)}
-            ax.plot([v["x1"], v["x2"]], [v["y1"], v["y2"]],
-                    color="#1a1d23", lw=lw * 0.8,
+        xs, ys = seg_polyline(seg)
+        if xs:
+            ax.plot(xs, ys, color="#1a1d23", lw=lw * 0.8,
                     solid_capstyle="round", solid_joinstyle="round")
-        elif seg.startswith("<circle"):
-            import re
-            v = {k: float(v) for k, v in re.findall(r'(\w+)="([\d.]+)"', seg)}
-            circ = plt.Circle((v["cx"], v["cy"]), v["r"],
-                              color="#1a1d23", fill=False, lw=lw * 0.8)
-            ax.add_patch(circ)
-        elif seg.startswith("<path"):
-            # Quadratic bezier: M x0,y0 Q cx,cy x1,y1
-            import re
-            nums = list(map(float, re.findall(r"[-\d.]+", seg.split('d="')[1])))
-            if len(nums) >= 6:
-                x0, y0, cx, cy, x1, y1 = nums[:6]
-                t = [i / 20 for i in range(21)]
-                xs = [(1-ti)**2*x0 + 2*(1-ti)*ti*cx + ti**2*x1 for ti in t]
-                ys = [(1-ti)**2*y0 + 2*(1-ti)*ti*cy + ti**2*y1 for ti in t]
-                ax.plot(xs, ys, color="#1a1d23", lw=lw * 0.8,
-                        solid_capstyle="round")
-        elif "A " in seg:
-            # Arc — already rendered via line approximation in segs
-            pass
 
     buf = io.BytesIO()
     plt.savefig(buf, format="png", bbox_inches="tight", pad_inches=0,
@@ -304,6 +349,28 @@ def _svg_fallback(shape: str) -> str:
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
+
+def bend_shape_geometry() -> dict:
+    """Every shape's leg geometry + dimension letters, for the app's expanded
+    bend detail.
+
+    Served once per session and drawn client-side, so opening a barlist row
+    costs no round trip. Always uses the drawn geometry even for shapes whose
+    Type-column thumbnail comes from a static PNG — a scan carries no legs to
+    label. ``lettered`` says whether this shape's letters have been checked
+    against the bar-bend chart; when false the client draws it unlabelled.
+    """
+    return {
+        "canvas": {"w": _W, "h": _H},
+        "shapes": {
+            name: {
+                "lettered": name in LETTERED_SHAPES,
+                "segments": shape_segments(name),
+            }
+            for name in sorted(_ALL_SHAPES)
+        },
+    }
+
 
 def bar_shape_uri(shape: str) -> str:
     """Return a data URI (PNG or SVG) for the given rebar shape name.

@@ -238,7 +238,7 @@ Convention: open accuracy questions are tracked in these files, NOT surfaced as 
 - `ReasoningLogger()` requires the sheet arg in smoke tests: `ReasoningLogger(sheet=None)`
 - `fmt_inches(None)` returns `""`; guard with `if x is not None`
 - `choices` fields always validate as strings even for int/float dtypes
-- `leg_d_in` and `leg_g_in` do NOT appear in `to_row()` CSV export (UI/PDF only)
+- `to_row()` (CSV/Excel) emits A, B, C, D, G, J, K, O. Only `leg_e_in`, `leg_f_in` and `leg_r_in` are UI/PDF-only — moving a dimension into one of those three drops it from the CSV
 - After changing `to_row()` column count, update `TestBarRowToRow::test_to_row_length`
 - The "Advanced" expander appears when any field is missing from PRIMARY_INPUTS
 - New rule gives "unknown rule": you registered in one registry but not the other

@@ -951,17 +951,14 @@ export async function fetchOrderFormDiagram(
   template: string,
   inputs: FormState,
 ): Promise<DiagramView[]> {
-  const res = await fetch(
-    `${BASE}/api/order-form/${encodeURIComponent(token)}/diagram`,
-    {
+  return cachedDiagram(`order:${token}`, template, inputs, (signal) =>
+    fetch(`${BASE}/api/order-form/${encodeURIComponent(token)}/diagram`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ template, inputs, call_ai: false }),
-    },
+      signal,
+    }),
   )
-  if (!res.ok) throw await apiError(res)
-  const data = (await res.json()) as { views?: DiagramView[] }
-  return data.views ?? []
 }
 
 // Fetch one order attachment as a Blob (authed; the owner's own orders only).
@@ -1037,33 +1034,153 @@ export async function deleteOrder(id: number): Promise<void> {
   if (!res.ok) throw await apiError(res)
 }
 
+// ── Bend shape geometry ───────────────────────────────────────────────────────
+// Leg geometry for every bar shape, with each leg's Caltrans dimension letter.
+// Static reference data: fetched once per session and drawn client-side, so
+// expanding a barlist row is instant.
+
+export interface BendSegment {
+  kind: 'line' | 'arc' | 'quad' | 'circle'
+  pts: number[]
+  letter: string | null
+}
+
+export interface BendShape {
+  // False when this shape's drawing has not been checked against the bar-bend
+  // chart yet — the client then draws it without letters rather than risk
+  // labelling the wrong leg.
+  lettered: boolean
+  segments: BendSegment[]
+}
+
+export interface BendType {
+  // Plain-language name, e.g. "U-bar open top (A, B, G)". Some entries trail a
+  // long per-leg explanation after an em dash.
+  desc: string
+  // The dimension letters this bend type defines. A bar filling anything
+  // outside this set is a data error worth showing.
+  dims: string[]
+}
+
+export interface BendShapes {
+  canvas: { w: number; h: number }
+  shapes: Record<string, BendShape>
+  bend_types: Record<string, BendType>
+}
+
+let bendShapesPromise: Promise<BendShapes> | null = null
+
+export function fetchBendShapes(): Promise<BendShapes> {
+  if (!bendShapesPromise) {
+    bendShapesPromise = (async () => {
+      const res = await fetch(`${BASE}/api/bend-shapes`, { headers: await authHeaders() })
+      if (!res.ok) throw await apiError(res)
+      return (await res.json()) as BendShapes
+    })().catch((err) => {
+      bendShapesPromise = null   // let a later expand retry after a blip
+      throw err
+    })
+  }
+  return bendShapesPromise
+}
+
 // One paged diagram view: a base64 PNG data URI plus its display name.
 export interface DiagramView {
   name: string
   image: string
 }
 
-// Returns the ordered gallery of diagram views for a template (live 2D detail,
-// then the 3D isometric). Empty array when the template has no renderer.
-// Falls back to the legacy image/iso fields for older API builds.
-export async function fetchDiagram(
+// Thrown when a diagram request is superseded by a newer one. Callers should
+// swallow it: it means "a fresher render is already on its way", not a failure.
+export class DiagramSuperseded extends Error {
+  constructor() {
+    super('superseded')
+    this.name = 'DiagramSuperseded'
+  }
+}
+
+// A gallery is several server-rendered PNGs (up to ~450KB). Keep the ones this
+// session has already paid for, so paging back to a template the user just left
+// is instant instead of a fresh round trip. Bounded: the entries are large.
+const DIAGRAM_CACHE = new Map<string, DiagramView[]>()
+const DIAGRAM_CACHE_MAX = 24
+
+// Only one diagram request may be in flight. The gallery re-fires on every
+// input change, so without this a burst of typing queues N full renders behind
+// the server's render lock and the user waits for all of them — the last one is
+// the only one whose result is still wanted.
+let diagramInFlight: AbortController | null = null
+
+function diagramKey(scope: string, template: string, inputs: FormState): string {
+  // Sorted so the key never depends on how the form object happened to be built.
+  const keys = Object.keys(inputs).sort()
+  return JSON.stringify([scope, template, keys.map((k) => [k, inputs[k]])])
+}
+
+// Shared core for both gallery routes: serve from cache, otherwise fetch while
+// cancelling whatever older gallery request is still outstanding.
+async function cachedDiagram(
+  scope: string,
   template: string,
   inputs: FormState,
+  doFetch: (signal: AbortSignal) => Promise<Response>,
 ): Promise<DiagramView[]> {
-  const res = await fetch(`${BASE}/api/diagram`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-    body: JSON.stringify({ template, inputs, call_ai: false }),
-  })
+  const key = diagramKey(scope, template, inputs)
+  const hit = DIAGRAM_CACHE.get(key)
+  if (hit) {
+    // Refresh recency so the active working set survives eviction.
+    DIAGRAM_CACHE.delete(key)
+    DIAGRAM_CACHE.set(key, hit)
+    return hit
+  }
+
+  diagramInFlight?.abort()
+  const ctl = new AbortController()
+  diagramInFlight = ctl
+
+  let res: Response
+  try {
+    res = await doFetch(ctl.signal)
+  } catch (err) {
+    if (ctl.signal.aborted) throw new DiagramSuperseded()
+    throw err
+  } finally {
+    if (diagramInFlight === ctl) diagramInFlight = null
+  }
   if (!res.ok) throw await apiError(res)
   const data = (await res.json()) as {
     image?: string | null
     iso?: string | null
     views?: DiagramView[]
   }
-  if (data.views && data.views.length) return data.views
-  const fallback: DiagramView[] = []
-  if (data.image) fallback.push({ name: '2D Detail', image: data.image })
-  if (data.iso) fallback.push({ name: 'Isometric View', image: data.iso })
-  return fallback
+  let views: DiagramView[]
+  if (data.views && data.views.length) {
+    views = data.views
+  } else {
+    // Legacy image/iso shape, for older API builds.
+    views = []
+    if (data.image) views.push({ name: '2D Detail', image: data.image })
+    if (data.iso) views.push({ name: 'Isometric View', image: data.iso })
+  }
+  DIAGRAM_CACHE.set(key, views)
+  while (DIAGRAM_CACHE.size > DIAGRAM_CACHE_MAX) {
+    DIAGRAM_CACHE.delete(DIAGRAM_CACHE.keys().next().value as string)
+  }
+  return views
+}
+
+// Returns the ordered gallery of diagram views for a template (live 2D detail,
+// then the 3D isometric). Empty array when the template has no renderer.
+export async function fetchDiagram(
+  template: string,
+  inputs: FormState,
+): Promise<DiagramView[]> {
+  return cachedDiagram('app', template, inputs, async (signal) =>
+    fetch(`${BASE}/api/diagram`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+      body: JSON.stringify({ template, inputs, call_ai: false }),
+      signal,
+    }),
+  )
 }

@@ -1,0 +1,170 @@
+import { useEffect, useState } from 'react'
+import { fetchBendShapes } from '../api'
+import type { BendSegment, BendShapes } from '../api'
+import { LEG_LETTERS } from './legLetters'
+import type { Bar } from '../types'
+
+// Large bend detail for one bar: the shape drawn big, with each leg's Caltrans
+// dimension letter and that bar's actual value beside it (A = 6'-8").
+//
+// Geometry comes from the server once per session (web/shapes.py) and is drawn
+// here as SVG, so it stays crisp at any size and opening a row costs no fetch.
+// Shapes whose drawing has not been reconciled with the bar-bend chart come
+// back with lettered=false and render unlabelled — a letter on the wrong leg is
+// worse than no letter.
+
+const SCALE = 3.2          // 92x54 canvas -> ~294x173 drawing
+// Room for labels outside the shape. Wider than it is tall: side labels sit
+// beside a vertical leg and read "A = 1'-0"", far wider than the ones above
+// and below the horizontal legs.
+const PAD_X = 104
+const PAD_Y = 40
+
+// Cached across every expanded row so remounting never refetches.
+let cached: BendShapes | null = null
+
+function midpoint(seg: BendSegment): [number, number] {
+  const p = seg.pts
+  if (seg.kind === 'line') return [(p[0] + p[2]) / 2, (p[1] + p[3]) / 2]
+  if (seg.kind === 'quad') return [p[2], p[3]]
+  if (seg.kind === 'arc') {
+    const [cx, cy, r, a0, a1] = p
+    const a = ((a0 + a1) / 2) * (Math.PI / 180)
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)]
+  }
+  return [p[0], p[1] - p[2]]        // circle: top of the ring
+}
+
+function pathFor(seg: BendSegment): string {
+  const p = seg.pts
+  switch (seg.kind) {
+    case 'line':
+      return `M ${p[0]} ${p[1]} L ${p[2]} ${p[3]}`
+    case 'quad':
+      return `M ${p[0]} ${p[1]} Q ${p[2]} ${p[3]} ${p[4]} ${p[5]}`
+    case 'arc': {
+      const [cx, cy, r, a0, a1] = p
+      const rad = (d: number) => d * (Math.PI / 180)
+      const sx = cx + r * Math.cos(rad(a0)); const sy = cy + r * Math.sin(rad(a0))
+      const ex = cx + r * Math.cos(rad(a1)); const ey = cy + r * Math.sin(rad(a1))
+      const large = Math.abs(a1 - a0) > 180 ? 1 : 0
+      return `M ${sx} ${sy} A ${r} ${r} 0 ${large} 1 ${ex} ${ey}`
+    }
+    case 'circle': {
+      const [cx, cy, r] = p
+      return `M ${cx - r} ${cy} a ${r} ${r} 0 1 0 ${r * 2} 0 a ${r} ${r} 0 1 0 ${-r * 2} 0`
+    }
+  }
+}
+
+export default function BendDiagram({ bar }: { bar: Bar }) {
+  const [geo, setGeo] = useState<BendShapes | null>(cached)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    if (cached) return
+    let live = true
+    fetchBendShapes()
+      .then((g) => { cached = g; if (live) setGeo(g) })
+      .catch(() => { if (live) setFailed(true) })
+    return () => { live = false }
+  }, [])
+
+  if (failed) return <div className="bend-detail-msg">Bend geometry unavailable.</div>
+  if (!geo) return <div className="bend-detail-msg">Loading bend detail…</div>
+
+  const shape = geo.shapes[bar.shape]
+  if (!shape) {
+    return <div className="bend-detail-msg">No bend drawing for shape “{bar.shape}”.</div>
+  }
+
+  const { w, h } = geo.canvas
+  const cx = w / 2
+  const cy = h / 2
+  const legFor = (letter: string) =>
+    bar.legs[letter.toLowerCase() as keyof typeof bar.legs]?.fmt || ''
+
+  // What this bend type is, and whether the bar respects its dimension set.
+  const typeNum = bar.bend_num || bar.bend_type || ''
+  // Optional chaining, not geo.bend_types[n]: during a rolling deploy the app
+  // can be new while the API still serves the older payload with no
+  // bend_types, and an unguarded index there takes the whole barlist down.
+  const bt = geo.bend_types?.[typeNum]
+  // Trim the trailing "(A, B, G)" (the dims are listed separately) and any long
+  // per-leg explanation after the em dash, so the header stays one line.
+  const typeName = bt
+    ? bt.desc.split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim()
+    : ''
+  const filled = LEG_LETTERS.filter((L) => legFor(L))
+  // Letters this bar populates that its own bend type does not define. Always a
+  // data error — the dimension will not mean what a fabricator reads it as.
+  const stray = bt ? filled.filter((L) => !bt.dims.includes(L)) : []
+
+  return (
+    <div className="bend-detail">
+      {bt && (
+        <div className="bend-type-head">
+          <span className="bend-type-num">BEND TYPE {typeNum}</span>
+          {typeName && <span className="bend-type-name">{typeName}</span>}
+          <span className="bend-type-dims">
+            defines {bt.dims.join(', ')}
+          </span>
+          {stray.length > 0 && (
+            <span className="bend-type-stray">
+              this bar also fills {stray.join(', ')}, which type {typeNum} does
+              not define
+            </span>
+          )}
+        </div>
+      )}
+      <svg
+        className="bend-detail-svg"
+        viewBox={`${-PAD_X} ${-PAD_Y} ${w * SCALE + PAD_X * 2} ${h * SCALE + PAD_Y * 2}`}
+        role="img"
+        aria-label={`Bend detail for ${bar.mark || bar.shape}`}
+      >
+        <g transform={`scale(${SCALE})`} fill="none"
+           stroke="currentColor" strokeWidth={2.4 / SCALE}
+           strokeLinecap="round" strokeLinejoin="round">
+          {shape.segments.map((s, i) => <path key={i} d={pathFor(s)} />)}
+        </g>
+        {shape.lettered && shape.segments.map((s, i) => {
+          if (!s.letter) return null
+          const [mx, my] = midpoint(s)
+          // Push the label off the leg, away from the shape's centre. A leg
+          // that runs vertically gets pushed sideways and anchored on its
+          // inner edge, so a wide label like "A = 1'-0"" never crosses the bar.
+          const p = s.pts
+          const vertical = s.kind === 'line' && Math.abs(p[2] - p[0]) < Math.abs(p[3] - p[1])
+          const dx = mx - cx
+          const dy = my - cy
+          const gap = 14
+          let x = mx * SCALE
+          let y = my * SCALE
+          let anchor: 'start' | 'middle' | 'end' = 'middle'
+          if (vertical) {
+            const right = dx >= 0
+            x += right ? gap : -gap
+            anchor = right ? 'start' : 'end'
+          } else {
+            y += dy >= 0 ? gap + 8 : -(gap + 8)
+          }
+          const value = legFor(s.letter)
+          return (
+            <text key={`l${i}`} x={x} y={y} className="bend-detail-label"
+                  textAnchor={anchor} dominantBaseline="middle">
+              {value ? `${s.letter} = ${value}` : s.letter}
+            </text>
+          )
+        })}
+      </svg>
+      {!shape.lettered && (
+        <p className="bend-detail-note">
+          Dimension letters for this shape are not confirmed against the bar
+          bend chart yet, so the legs are shown unlabelled. The A–G values are
+          in the table row above.
+        </p>
+      )}
+    </div>
+  )
+}

@@ -1,4 +1,6 @@
+import { Fragment, useState } from 'react'
 import type { Bar } from '../types'
+import BendDiagram from './BendDiagram'
 
 interface Props {
   bars: Bar[]
@@ -48,15 +50,29 @@ const OPT_KEYS = ['j', 'k', 'o'] as const
 export default function BarlistTable({
   bars, onRowClick, selectedIndex, editedIndexes, onAskRay, onRefClick,
 }: Props) {
+  // Rows expanded to show their bend detail. Several can be open at once so two
+  // bars can be compared side by side.
+  const [expanded, setExpanded] = useState<Set<number>>(new Set())
   if (bars.length === 0) {
     return <div className="empty-hint">No bars generated.</div>
   }
   const optKeys = OPT_KEYS.filter((k) => bars.some((b) => b.legs[k]?.fmt))
+  // expander | Mark | Size | Qty | Length | Type | Bend # = 7, then the leg
+  // columns, the optional bend-chart columns, Notes, and Ref / Ask Ray when
+  // those are wired up. Must stay exact or the detail panel leaves a gap.
+  const colSpan = 7 + LEG_KEYS.length + optKeys.length + 1
+    + (onRefClick ? 1 : 0) + (onAskRay ? 1 : 0)
+  const toggle = (i: number) => setExpanded((prev) => {
+    const next = new Set(prev)
+    if (!next.delete(i)) next.add(i)
+    return next
+  })
   return (
     <div className="table-wrap">
       <table className="barlist">
         <thead>
           <tr>
+            <th className="col-expand" aria-label="Show bend detail" />
             <th>Mark</th>
             <th>Size</th>
             <th>Qty</th>
@@ -72,11 +88,25 @@ export default function BarlistTable({
         </thead>
         <tbody>
           {bars.map((b, i) => (
+            <Fragment key={i}>
             <tr
-              key={i}
-              className={`${b.review_flag ? 'row-review' : ''}${onRowClick ? ' row-click' : ''}${selectedIndex === i ? ' row-selected' : ''}`}
-              onClick={onRowClick ? () => onRowClick(i) : undefined}
+              className={`${b.review_flag ? 'row-review' : ''}${onRowClick ? ' row-click' : ''}${selectedIndex === i ? ' row-selected' : ''}${expanded.has(i) ? ' row-expanded' : ''}`}
+              // In PRO the row click already drives the evidence panel, so the
+              // chevron is the only way to expand there. In classic nothing
+              // else claims the click, so the whole row toggles the detail.
+              onClick={onRowClick ? () => onRowClick(i) : () => toggle(i)}
             >
+              <td className="col-expand">
+                <button
+                  type="button"
+                  className="expand-btn"
+                  aria-expanded={expanded.has(i)}
+                  title={expanded.has(i) ? 'Hide bend detail' : 'Show bend detail'}
+                  onClick={(e) => { e.stopPropagation(); toggle(i) }}
+                >
+                  <span className={expanded.has(i) ? 'chev is-open' : 'chev'} aria-hidden="true">›</span>
+                </button>
+              </td>
               <td className="mono">
                 {b.mark}
                 {editedIndexes?.has(i) && (
@@ -128,6 +158,14 @@ export default function BarlistTable({
                 </td>
               )}
             </tr>
+            {expanded.has(i) && (
+              <tr className="bend-detail-row">
+                <td colSpan={colSpan}>
+                  <BendDiagram bar={b} />
+                </td>
+              </tr>
+            )}
+            </Fragment>
           ))}
         </tbody>
       </table>

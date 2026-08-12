@@ -101,12 +101,14 @@ class BarRow:
     leg_b_in: float | None = None       # bend chart B dimension
     leg_c_in: float | None = None       # bend chart C dimension
     leg_d_in: float | None = None       # bend chart D dimension
+    # "UI/PDF only" below means the dimension does NOT reach to_row(), so it is
+    # absent from the CSV/Excel export. to_row() carries A, B, C, D, G, J, K, O.
     leg_e_in: float | None = None       # bend chart E dimension (UI/PDF only)
     leg_f_in: float | None = None       # bend chart F dimension (UI/PDF only)
     leg_g_in: float | None = None       # bend chart G dimension
-    leg_o_in: float | None = None       # bend chart O dimension (UI/PDF only)
-    leg_k_in: float | None = None       # bend chart K dimension (UI/PDF only)
-    leg_j_in: float | None = None       # bend chart J dimension (UI/PDF only)
+    leg_o_in: float | None = None       # bend chart O dimension
+    leg_k_in: float | None = None       # bend chart K dimension
+    leg_j_in: float | None = None       # bend chart J dimension
     leg_r_in: float | None = None       # bend chart R dimension / inside radius (UI/PDF only)
     notes: str = ""
     ref: str = ""                       # Feature F: shop drawing reference pin (e.g. "Sht 3, Det 4/S3")

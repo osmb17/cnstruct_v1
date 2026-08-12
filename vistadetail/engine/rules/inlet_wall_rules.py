@@ -178,7 +178,7 @@ def rule_horizontal_bars_EF(p: Params, log: ReasoningLogger) -> list[BarRow]:
         size=p.horiz_bar_size,
         qty=qty_total,
         length_in=bar_len_in,
-        shape="U", leg_a_in=hook_add_in, leg_b_in=p.wall_length_ft * 12, leg_c_in=hook_add_in,
+        shape="U", leg_a_in=hook_add_in, leg_b_in=p.wall_length_ft * 12, leg_g_in=hook_add_in,
         notes="Horiz EF",
         source_rule="rule_horizontal_bars_EF",
     )]
@@ -487,34 +487,34 @@ def rule_g2_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     if abs(h1_len - h2_len) < 0.01:
         # H1 and H2 identical — one mark, doubled qty
         rows.append(BarRow(mark="H1", size="#6", qty=qty_top * 2, length_in=h1_len,
-                           shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_c_in=hook_in,
+                           shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_g_in=hook_in,
                            notes="XY Horz Top 2ft @4oc, 1ft hook EE",
                            source_rule="rule_g2_horizontals"))
         log.step(f"H1/H2 identical (x_bar=y_bar) → merged to H1 qty={qty_top * 2}")
     else:
         rows.append(BarRow(mark="H1", size="#6", qty=qty_top, length_in=h1_len,
-                           shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_c_in=hook_in,
+                           shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_g_in=hook_in,
                            notes="Y Horz Top 2ft @4oc, 1ft hook EE",
                            source_rule="rule_g2_horizontals"))
         rows.append(BarRow(mark="H2", size="#6", qty=qty_top, length_in=h2_len,
-                           shape="U", leg_a_in=hook_in, leg_b_in=p.x_bar, leg_c_in=hook_in,
+                           shape="U", leg_a_in=hook_in, leg_b_in=p.x_bar, leg_g_in=hook_in,
                            notes="X Horz Top 2ft @4oc, 1ft hook EE",
                            source_rule="rule_g2_horizontals"))
 
     if abs(h3_len - h4_len) < 0.01:
         # H3 and H4 identical — one mark, doubled qty
         rows.append(BarRow(mark="H3", size="#5", qty=qty_below * 2, length_in=h3_len,
-                           shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_c_in=hook_in,
+                           shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_g_in=hook_in,
                            notes="XY Horz Below 2ft @5oc, 1ft hook EE",
                            source_rule="rule_g2_horizontals"))
         log.step(f"H3/H4 identical (x_bar=y_bar) → merged to H3 qty={qty_below * 2}")
     else:
         rows.append(BarRow(mark="H3", size="#5", qty=qty_below, length_in=h3_len,
-                           shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_c_in=hook_in,
+                           shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_g_in=hook_in,
                            notes="Y Horz Below 2ft @5oc, 1ft hook EE",
                            source_rule="rule_g2_horizontals"))
         rows.append(BarRow(mark="H4", size="#5", qty=qty_below, length_in=h4_len,
-                           shape="U", leg_a_in=hook_in, leg_b_in=p.x_bar, leg_c_in=hook_in,
+                           shape="U", leg_a_in=hook_in, leg_b_in=p.x_bar, leg_g_in=hook_in,
                            notes="X Horz Below 2ft @5oc, 1ft hook EE",
                            source_rule="rule_g2_horizontals"))
     return rows
@@ -601,11 +601,11 @@ def rule_g2_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     return [
         BarRow(mark="A1", size="#5", qty=qty_a, length_in=p.ab_bar_len,
-               shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=a_span, leg_c_in=_AB_TAIL_IN,
+               shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=a_span, leg_g_in=_AB_TAIL_IN,
                notes="A Bars @5oc, 8\" U-tails",
                source_rule="rule_g2_ab_bars"),
         BarRow(mark="B1", size="#4", qty=qty_b, length_in=p.ab_bar_len,
-               shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=a_span, leg_c_in=_AB_TAIL_IN,
+               shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=a_span, leg_g_in=_AB_TAIL_IN,
                notes="B Bars @6oc, 8\" U-tails",
                source_rule="rule_g2_ab_bars"),
     ]
@@ -678,7 +678,7 @@ def rule_g2_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [
         BarRow(mark="PB1", size="#6", qty=qty_pb1, length_in=pb1_len,
                shape="U", leg_a_in=_PIPE_BAR_LEG_IN, leg_b_in=span,
-               leg_c_in=_PIPE_BAR_LEG_IN,
+               leg_g_in=_PIPE_BAR_LEG_IN,
                notes=f"Pipe opening top & bottom, {pipe_wall} wall span"
                      f"(={fmt_inches(span)}) + 1'-2\" legs EE",
                source_rule="rule_g2_pipe_bars"),
@@ -963,12 +963,12 @@ def rule_g2exp_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     # — web/rebar3d.py reads that prefix to place the bars in 3D.
     rows = [
         BarRow(mark="H1", size="#6", qty=qty, length_in=yb + 2 * leg,
-               shape="U", leg_a_in=leg, leg_b_in=yb, leg_c_in=leg,
+               shape="U", leg_a_in=leg, leg_b_in=yb, leg_g_in=leg,
                notes=f"Y Horz @4oc full height: yb(={fmt_inches(yb)}) "
                      f"+ 1'-0\" legs EE",
                source_rule="rule_g2exp_horizontals"),
         BarRow(mark="H2", size="#6", qty=qty, length_in=xb + 2 * leg,
-               shape="U", leg_a_in=leg, leg_b_in=xb, leg_c_in=leg,
+               shape="U", leg_a_in=leg, leg_b_in=xb, leg_g_in=leg,
                notes=f"X Horz @4oc full height: xb(={fmt_inches(xb)}) "
                      f"+ 1'-0\" legs EE",
                source_rule="rule_g2exp_horizontals"),
@@ -977,7 +977,7 @@ def rule_g2exp_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
         # Square box — one mark, doubled qty (same convention as the standard G2)
         log.step(f"xb = yb → H1/H2 merged, qty = {qty * 2}")
         rows = [BarRow(mark="H1", size="#6", qty=qty * 2, length_in=yb + 2 * leg,
-                       shape="U", leg_a_in=leg, leg_b_in=yb, leg_c_in=leg,
+                       shape="U", leg_a_in=leg, leg_b_in=yb, leg_g_in=leg,
                        notes=f"XY Horz @4oc full height: {fmt_inches(yb)} "
                              f"+ 1'-0\" legs EE",
                        source_rule="rule_g2exp_horizontals")]
@@ -1072,7 +1072,7 @@ def rule_g2exp_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [
         BarRow(mark="PB1", size="#6", qty=qty_pb1, length_in=pb1_len,
                shape="U", leg_a_in=_PIPE_BAR_LEG_IN, leg_b_in=span,
-               leg_c_in=_PIPE_BAR_LEG_IN,
+               leg_g_in=_PIPE_BAR_LEG_IN,
                notes=f"Pipe opening top & bottom, {pipe_wall} wall span"
                      f"(={fmt_inches(span)}) + 1'-2\" legs EE",
                source_rule="rule_g2exp_pipe_bars"),
@@ -1176,12 +1176,12 @@ def rule_g2exp_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         flag = "A/B single-row model + B-pairs-A qty per the 7-9-26 redraft — verify next size"
         return [
             BarRow(mark="A1", size="#5", qty=qty_a, length_in=total,
-                   shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span, leg_c_in=_AB_TAIL_IN,
+                   shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span, leg_g_in=_AB_TAIL_IN,
                    notes=f"A Bars @5oc: X_ext(={fmt_inches(p.x_ext_in)}) - 4 1/2\" "
                          f"= {fmt_inches(span)}, 8\" U-tails",
                    source_rule="rule_g2exp_ab_bars", review_flag=flag),
             BarRow(mark="B1", size="#4", qty=qty_b, length_in=total,
-                   shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span, leg_c_in=_AB_TAIL_IN,
+                   shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span, leg_g_in=_AB_TAIL_IN,
                    notes=f"B Bars @6oc: X_ext(={fmt_inches(p.x_ext_in)}) - 4 1/2\" "
                          f"= {fmt_inches(span)}, 8\" U-tails",
                    source_rule="rule_g2exp_ab_bars", review_flag=flag),
@@ -1199,12 +1199,12 @@ def rule_g2exp_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
                  f"total {fmt_inches(p.ab_bar_len_reg)} (8\" U-tails, span {fmt_inches(span_reg)})")
         bars += [
             BarRow(mark="A1", size="#5", qty=qty_a_reg, length_in=p.ab_bar_len_reg,
-                   shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span_reg, leg_c_in=_AB_TAIL_IN,
+                   shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span_reg, leg_g_in=_AB_TAIL_IN,
                    notes=f"A Bars @5oc over L1(={fmt_inches(p.gut_dim)}): "
                          f"span {fmt_inches(span_reg)} + 8\" U-tails",
                    source_rule="rule_g2exp_ab_bars"),
             BarRow(mark="B1", size="#4", qty=qty_b_reg, length_in=p.ab_bar_len_reg,
-                   shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span_reg, leg_c_in=_AB_TAIL_IN,
+                   shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span_reg, leg_g_in=_AB_TAIL_IN,
                    notes=f"B Bars @12oc over L1(={fmt_inches(p.gut_dim)}): "
                          f"span {fmt_inches(span_reg)} + 8\" U-tails",
                    source_rule="rule_g2exp_ab_bars"),
@@ -1223,12 +1223,12 @@ def rule_g2exp_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
                  f"total {fmt_inches(p.ab_bar_len_notch)} (8\" U-tails, span {fmt_inches(span_notch)})")
         bars += [
             BarRow(mark="A2", size="#5", qty=qty_a_notch, length_in=p.ab_bar_len_notch,
-                   shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span_notch, leg_c_in=_AB_TAIL_IN,
+                   shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span_notch, leg_g_in=_AB_TAIL_IN,
                    notes=f"A Bars @5oc over E(={fmt_inches(p.notch_dim)}), 2 strips: "
                          f"span {fmt_inches(span_notch)} + 8\" U-tails",
                    source_rule="rule_g2exp_ab_bars"),
             BarRow(mark="B2", size="#4", qty=qty_b_notch, length_in=p.ab_bar_len_notch,
-                   shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span_notch, leg_c_in=_AB_TAIL_IN,
+                   shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span_notch, leg_g_in=_AB_TAIL_IN,
                    notes=f"B Bars @12oc over E(={fmt_inches(p.notch_dim)}), 2 strips: "
                          f"span {fmt_inches(span_notch)} + 8\" U-tails",
                    source_rule="rule_g2exp_ab_bars"),
