@@ -47,8 +47,8 @@ class InletWallTemplate(BaseTemplate):
             InputField(
                 "wall_height_ft", float,
                 label="Wall Height (ft)",
-                min=2.0, max=20.0, default=4.0,
-                hint="Bottom of footing to top of wall",
+                min=1.5, max=20.0, default=4.0,
+                hint="Bottom of footing to top of wall (1'-6\" minimum)",
             ),
             InputField(
                 "y_dim_ft", float,

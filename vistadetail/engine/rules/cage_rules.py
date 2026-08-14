@@ -116,6 +116,17 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
     OD_in, ring_len = _ring_dims(p)
     ttype = str(getattr(p, "transverse_type", "T3 Rings"))
 
+    if OD_in <= 0:
+        # Hole smaller than 2x cover — there is no ring to build. Emitting a
+        # negative-diameter bar is worse than emitting nothing.
+        log.warn(
+            f"Ring OD = {p.hole_diameter_ft * 12:.1f} − 2×{_cover_in(p):g} cover "
+            f"= {OD_in:.1f} in ≤ 0 — no transverse steel generated; "
+            f"hole diameter must exceed twice the cover",
+            source="CageRules",
+        )
+        return []
+
     log.step(
         f"Transverse OD = {p.hole_diameter_ft * 12:.1f} − 2×{_cover_in(p):g} cover "
         f"= {OD_in:.1f} in = {fmt_inches(OD_in)}",
@@ -353,6 +364,10 @@ def rule_cage_rack_braces(p: Params, log: ReasoningLogger) -> list[BarRow]:
         return []
 
     OD_in, _ = _ring_dims(p)
+    if OD_in <= 1.0:
+        log.warn(f"Ring OD {OD_in:.1f} in ≤ 1 in — no rack braces generated",
+                 source="CageRules")
+        return []
     top  = OD_in - 1.0
     legs = float(getattr(p, "brace_leg_in", _BRACE_LEG_IN))
     length = top + 2 * legs

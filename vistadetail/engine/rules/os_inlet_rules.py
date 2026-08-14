@@ -99,7 +99,7 @@ def rule_os_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     setattr(p, "t_in", t_in)
     setattr(p, "w_len", float(w_len))
     setattr(p, "l_len", float(l_len))
-    setattr(p, "n_struct", int(getattr(p, "num_structures", 1)) or 1)
+    setattr(p, "n_struct", 1)   # rules build PER UNIT; calculator applies n
 
     log.step(
         f"OS geometry (fixed interior {fmt_inches(_OS_W_INT)} x "

@@ -106,8 +106,14 @@ def _along_count(lol_in: float, spacing_in: float, lol_ft: float) -> int:
 
 
 def _nstruct(p: Params) -> int:
-    """Number of identical wingwalls (barlist multiplier, template input)."""
-    return int(getattr(p, "num_structures", 1) or 1)
+    """Always 1 — these rules build ONE wingwall.
+
+    The barlist multiplier (num_structures) is applied once, centrally, in
+    calculator.generate_barlist, so every template scales the same way and a
+    count can never be multiplied inside a ceil().  Kept as a function so the
+    per-rule call sites read the same as before.
+    """
+    return 1
 
 
 def _mult(bars: list[BarRow], n: int) -> list[BarRow]:

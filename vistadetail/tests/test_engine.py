@@ -3455,6 +3455,126 @@ class TestG2ExpandedEndToEnd:
         assert sum(b.qty for b in bars) == 285 * 3
 
 
+class TestFeetInchesParser:
+    """parse_ft_in accepts what detailers actually type.
+
+    The dangerous case is 18" — it used to strip the inch mark and return 18
+    FEET, a silent 12x error on a shop drawing with no message to catch it.
+    """
+
+    @pytest.mark.parametrize("text,feet", [
+        # feet-inches, the forms that always worked
+        ("5'-6\"", 5.5), ("5'6", 5.5), ("5-6", 5.5), ("5.5", 5.5),
+        ("2-11 3/8", 2 + 11.375/12), ("5'", 5.0), ("0", 0.0),
+        # word forms — Dane writes these in email and types them in the form
+        ("1ft 6in", 1.5), ("1 ft 6 in", 1.5), ("1ft6in", 1.5),
+        ("1FT 6IN", 1.5), ("5 feet", 5.0), ("5ft", 5.0),
+        # inches only
+        ("18\"", 1.5), ("18in", 1.5), ("6 inches", 0.5), ("11 3/8\"", 11.375/12),
+    ])
+    def test_parses(self, text, feet):
+        from vistadetail.engine.units import parse_ft_in
+        assert parse_ft_in(text) == pytest.approx(feet, abs=1e-9)
+
+    @pytest.mark.parametrize("text", ["", None, "abc", "five feet"])
+    def test_unparseable_is_none(self, text):
+        from vistadetail.engine.units import parse_ft_in
+        assert parse_ft_in(text) is None
+
+    def test_inch_mark_is_not_feet(self):
+        """The regression that matters: 18" is 1'-6", never 18'-0"."""
+        from vistadetail.engine.units import parse_ft_in
+        assert parse_ft_in('18"') == 1.5
+        assert parse_ft_in("18'") == 18.0
+
+
+class TestStructureCountScaling:
+    """num_structures scales EVERY row of EVERY template, exactly.
+
+    Dane, 8-11-26: asked for 4 units and got a 1-unit barlist. The multiplier
+    used to be applied ad hoc inside individual rules — some rules missed it,
+    and the ones that had it multiplied INSIDE a ceil(), which rounds the
+    total down (ceil(50/5 x 4) = 41 instead of 44). It is now applied once,
+    centrally, in calculator.generate_barlist.
+    """
+
+    CASES = [
+        ("G2 Inlet", {"x_dim_ft": 56/12, "y_dim_ft": 56/12, "wall_height_ft": 4.0,
+                      "wall_thick_in": 10, "grate_type": "Type 24",
+                      "num_pipes": 0, "pipe_wall": "Y"}),
+        ("GT1 Inlet", {"y_dim_ft": 6.5, "wall_thick_in": 6.0}),
+        ("G Inlet", {"y_dim_ft": 6.5, "wall_thick_in": 6.0}),
+        ("OS Inlet", {"y_dim_ft": 6.5, "wall_thick_in": 6.0}),
+        ("Box Culvert Wingwall", {"wingwall_type": "D", "load_case": "1",
+                                  "wall_height_ft": 5.0, "wall_length_ft": 7.0}),
+    ]
+
+    @pytest.mark.parametrize("name,params", CASES)
+    def test_every_row_scales_exactly(self, name, params):
+        from vistadetail.engine.templates import TEMPLATE_REGISTRY
+        from vistadetail.engine.reasoning_logger import ReasoningLogger
+        t = TEMPLATE_REGISTRY[name]
+
+        def run(n):
+            raw = t.input_defaults()
+            raw.update(params)
+            raw["num_structures"] = n
+            return generate_barlist(t, raw, ReasoningLogger(sheet=None),
+                                    call_ai=False)
+
+        one, four = run(1), run(4)
+        assert len(one) == len(four), f"{name}: row count changed with n"
+        for a, b in zip(one, four):
+            assert b.qty == a.qty * 4, f"{name}: {a.mark} {a.qty} -> {b.qty}"
+            assert b.length_in == a.length_in, f"{name}: {a.mark} length moved"
+
+
+class TestShallowG2Box:
+    """A G2 box shorter than the 2 ft top zone (Dane 8-11-26, H=1'-6").
+
+    The form used to reject anything under 2'-0", and the horizontal rule
+    assumed a full 2 ft of #6 @4oc plus a #5 zone below it — on an 18" wall
+    that is more top zone than wall.
+    """
+
+    PARAMS = {"x_dim_ft": 56/12, "y_dim_ft": 56/12, "wall_thick_in": 10,
+              "grate_type": "Type 24", "num_pipes": 0, "pipe_wall": "Y"}
+
+    def _bars(self, h_ft, n=1):
+        from vistadetail.engine.templates import TEMPLATE_REGISTRY
+        from vistadetail.engine.reasoning_logger import ReasoningLogger
+        t = TEMPLATE_REGISTRY["G2 Inlet"]
+        raw = t.input_defaults()
+        raw.update(self.PARAMS)
+        raw.update({"wall_height_ft": h_ft, "num_structures": n})
+        return generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+
+    def test_18in_wall_is_accepted(self):
+        """1'-6" validates — it used to raise "too small"."""
+        assert self._bars(1.5)
+
+    def test_no_below_zone_on_a_short_wall(self):
+        """All #6 @4oc: the below-2ft #5 course does not exist at H=1'-6".
+
+        Absent, not zero — an empty line must never reach the shop.
+        """
+        assert [b for b in self._bars(1.5) if "Below 2ft" in (b.notes or "")] == []
+
+    def test_no_empty_rows_anywhere(self):
+        assert all(b.qty > 0 for b in self._bars(1.5))
+
+    def test_top_zone_clamps_to_wall_height(self):
+        """H=1'-6" -> CEIL(18/4) x 2 walls x 2 directions = 20 (Dane's mk 601)."""
+        top = [b for b in self._bars(1.5) if "Top 2ft" in (b.notes or "")]
+        assert len(top) == 1 and top[0].qty == 20
+        assert top[0].size == "#6"
+
+    def test_two_foot_wall_unchanged(self):
+        """The old 2'-0" minimum still produces the full top zone."""
+        top = [b for b in self._bars(2.0) if "Top 2ft" in (b.notes or "")]
+        assert top[0].qty == 24
+
+
 # ===========================================================================
 # Junction Structure tests — Dane gold May-2026
 #

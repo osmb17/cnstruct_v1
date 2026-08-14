@@ -82,8 +82,24 @@ def generate_barlist(
         all_bars.extend(result)
         log.blank()
 
-    # ── 3. Merge identical rows ──────────────────────────────────────────
+    # ── 3. Drop empty rows, then merge identical ones ────────────────────
+    # A rule that computes its way to zero bars (a zone that does not exist at
+    # this geometry) must not put an empty line on the shop's barlist.
+    empties = [b for b in all_bars if b.qty <= 0]
+    if empties:
+        for b in empties:
+            log.step(f"Dropped empty row: {b.mark or b.source_rule} qty={b.qty} "
+                     f"({b.notes[:60] if b.notes else 'no notes'})")
+        all_bars = [b for b in all_bars if b.qty > 0]
+
     all_bars = _merge_identical(all_bars)
+
+    # ── 3a. Scale to the structure count ─────────────────────────────────
+    # Rules build ONE unit. The multiplier is applied here, once, so every
+    # template scales identically and a count can never be multiplied INSIDE
+    # a ceil() (which rounds the total down: ceil(50/5 x 4) = 41, not 44).
+    # Dane, 8-11-26: his 4-unit list came back with 1-unit quantities.
+    _apply_structure_count(all_bars, params, log)
 
     # ── 3b. Assign numeric marks to bent bars (400-series, 500-series…) ──
     _apply_numeric_marks(all_bars)
@@ -96,6 +112,11 @@ def generate_barlist(
     # the gold chart in bend_types.py. A dimension in the wrong column is a
     # silent, high-cost shop error — flag it for review rather than ship it.
     _validate_bend_dims(all_bars, log)
+
+    # ── 3e. Mill-stock gate (deterministic) ──────────────────────────────
+    # Rebar ships in 60'-0" lengths. A longer bar cannot be fabricated as one
+    # piece — it needs a lap splice the template does not yet detail.
+    _validate_stock_length(all_bars, log)
 
     # ── 4. Apply learned adjustments (Feature A) ─────────────────────────
     if store is not None:
@@ -132,6 +153,23 @@ def generate_barlist(
 # ---------------------------------------------------------------------------
 # Post-processing helpers
 # ---------------------------------------------------------------------------
+
+def _apply_structure_count(bars: list[BarRow], params, log: ReasoningLogger) -> int:
+    """Multiply every quantity by the template's structure count.
+
+    Rules compute a single unit — the same "per unit qty" column Dane writes
+    on his hand barlists — and this scales it to the job. Returns the count
+    used so callers/tests can assert on it.
+    """
+    n = int(getattr(params, "num_structures", 1) or 1)
+    if n <= 1:
+        return 1
+    for bar in bars:
+        bar.qty *= n
+    log.step(f"Structure count: x{n} units — every quantity scaled from the "
+             f"per-unit barlist ({sum(b.qty for b in bars)} bars total)")
+    return n
+
 
 def _apply_learned_adjustments(
     bars: list[BarRow],
@@ -495,6 +533,34 @@ def _validate_bend_dims(bars: list[BarRow], log: ReasoningLogger) -> None:
             f"Bend-dim gate flagged {flagged} bar(s) with column(s) "
             f"invalid for their bend type"
         )
+
+
+# Mill stock: rebar is produced in 60'-0" lengths. Anything longer has to be
+# spliced. Pipe Encasement already breaks its longitudinals into stock pieces
+# with Class B laps (rule_encasement_longitudinals); every other template can
+# still emit a single over-length bar, so flag it rather than ship it.
+_MAX_STOCK_IN = 60.0 * 12.0
+
+
+def _validate_stock_length(bars: list[BarRow], log: ReasoningLogger) -> int:
+    """Flag any bar longer than one 60'-0" stock length. Returns the count."""
+    from vistadetail.engine.schema import fmt_inches
+
+    flagged = 0
+    for bar in bars:
+        if bar.length_in is None or bar.length_in <= _MAX_STOCK_IN:
+            continue
+        reason = (f"{fmt_inches(bar.length_in)} exceeds the 60'-0\" mill stock "
+                  f"length — needs a lap splice")
+        bar.review_flag = (
+            f"{bar.review_flag} | {reason}" if bar.review_flag else reason
+        )
+        flagged += 1
+
+    if flagged:
+        log.warn(f"Stock-length gate flagged {flagged} bar(s) over 60'-0\" — "
+                 f"these cannot be fabricated as a single piece")
+    return flagged
 
 
 def _merge_identical(bars: list[BarRow]) -> list[BarRow]:

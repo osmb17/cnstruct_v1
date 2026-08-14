@@ -108,7 +108,7 @@ def _gt_geometry(p: Params, log: ReasoningLogger, label: str) -> None:
     setattr(p, "t_in", t_in)
     setattr(p, "w_len", float(w_len))
     setattr(p, "l_len", float(l_len))
-    setattr(p, "n_struct", n)
+    setattr(p, "n_struct", 1)   # rules build PER UNIT; calculator applies n
 
     log.step(
         f"{label} geometry (fixed interior {fmt_inches(cfg['w_int'])} x "

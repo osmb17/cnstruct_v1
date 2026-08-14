@@ -152,7 +152,7 @@ def _geometry(p: Params, log: ReasoningLogger, label: str) -> None:
     setattr(p, "ext_span", float(ext_span))
     setattr(p, "ext_len_in", ext_len * 12.0)
     setattr(p, "ext_depth", float(getattr(p, "ext_depth_in", 24.0)))
-    setattr(p, "n_struct", int(getattr(p, "num_structures", 1)) or 1)
+    setattr(p, "n_struct", 1)   # rules build PER UNIT; calculator applies n
 
     log.step(
         f"{label} geometry: box interior {fmt_inches(_BOX_W_INT)} x "

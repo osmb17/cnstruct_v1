@@ -40,6 +40,19 @@ class InputField:
     group: str = ""                      # optional section header (shown when group changes)
     optional: bool = False               # if True, a blank/missing value is allowed (→ None)
 
+    def _describe(self, v: Any) -> str:
+        """Render a value the way the user typed it.
+
+        A dimension field reads back in feet-inches (1'-6", not 1.5) — the
+        message an estimator gets should speak their units.
+        """
+        if self.dtype == float and self.name.endswith("_ft"):
+            try:
+                return fmt_inches(float(v) * 12.0)
+            except (TypeError, ValueError):
+                pass
+        return str(v)
+
     def validate(self, value: Any) -> Any:
         """Cast and validate a raw value. Raises ValueError on failure."""
         if self.choices is not None and self.dtype == str:
@@ -58,10 +71,13 @@ class InputField:
         except (TypeError, ValueError):
             raise ValueError(f"{self.name}: cannot cast '{value}' to {self.dtype.__name__}")
 
+        who = self.label or self.name
         if self.min is not None and v < self.min:
-            raise ValueError(f"{self.name}: {v} < min {self.min}")
+            raise ValueError(f"{who}: {self._describe(v)} < min "
+                             f"{self._describe(self.min)}")
         if self.max is not None and v > self.max:
-            raise ValueError(f"{self.name}: {v} > max {self.max}")
+            raise ValueError(f"{who}: {self._describe(v)} > max "
+                             f"{self._describe(self.max)}")
 
         return v
 

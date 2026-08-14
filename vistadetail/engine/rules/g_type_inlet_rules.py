@@ -74,7 +74,7 @@ def _gt_geometry(p: Params, log: ReasoningLogger, label: str = "G-type") -> None
     setattr(p, "w_bar",    w_bar)
     setattr(p, "h_adj",    h_adj)
     setattr(p, "gut_dim",  gut_dim)
-    setattr(p, "n_struct", n)
+    setattr(p, "n_struct", 1)   # rules build PER UNIT; calculator applies n
     setattr(p, "grate_ded", grate_ded)
 
     log.step(
@@ -330,7 +330,7 @@ def _std_geometry(p: Params, log: ReasoningLogger, label: str) -> None:
     setattr(p, "t_in", t_in)
     setattr(p, "l_cl", l_cl)
     setattr(p, "w_cl", w_cl)
-    setattr(p, "n_struct", n)
+    setattr(p, "n_struct", 1)   # rules build PER UNIT; calculator applies n
 
     log.step(
         f"{label} geometry (fixed 3'-0\"x2'-0\" interior): "

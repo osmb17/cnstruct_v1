@@ -395,7 +395,7 @@ def rule_g2_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     setattr(p, "gut_dim", gut_dim)
     setattr(p, "ab_bar_len", ab_bar_len)
     setattr(p, "grate_ded", grate_ded)
-    setattr(p, "n_struct", n)
+    setattr(p, "n_struct", 1)   # rules build PER UNIT; calculator applies n
 
     # ── Validation ────────────────────────────────────────────────────
     if x_ext > 90.0:   # 7'-6" = 90" — code maximum per Dane Rios
@@ -447,7 +447,11 @@ def rule_g2_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     Each horizontal has a 12" (1 ft) hook at each end.
     """
     n = p.n_struct
-    top_zone = 24.0      # 2 ft in inches
+    # Shallow box (Dane 8-11-26, H=1'-6"): the "top 2 ft" zone cannot be taller
+    # than the wall — clamp it to H and drop the below-zone entirely, so a
+    # short inlet comes out all-#6 @4oc instead of 2 ft of #6 on an 18" wall.
+    h_in = p.wall_height_ft * 12.0
+    top_zone = min(24.0, h_in)
     top_spacing = 4.0
     below_spacing = 5.0
     hook_in = 12.0       # 1 ft hook each end
@@ -460,6 +464,9 @@ def rule_g2_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
         below_zone = max(0.0, p.wall_height_ft * 12.0 - top_zone)
         levels = (math.ceil(below_zone / below_spacing) + 1) if below_zone > 0 else 0
         qty_below = levels * 2 * n
+    elif h_in < 24.0:
+        # Wall shorter than the top zone — the #6 @4oc course covers it all.
+        qty_below = 0
     else:
         # Box templates: two wall faces, 5" oc, 14" base offset (Excel match)
         qty_below = math.ceil((p.wall_height_ft * 12.0 - 14.0) / below_spacing) * 2 * n
@@ -875,7 +882,7 @@ def rule_g2exp_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     setattr(p, "ab_bar_len_reg", ab_bar_len_reg)
     setattr(p, "ab_bar_len_notch", ab_bar_len_notch)
     setattr(p, "grate_ded", grate_ded)
-    setattr(p, "n_struct", n)
+    setattr(p, "n_struct", 1)   # rules build PER UNIT; calculator applies n
     setattr(p, "t_in", t)
 
     if gut_dim <= 0:
@@ -1378,7 +1385,7 @@ def rule_g2top_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     setattr(p, "gut_dim", gut_dim)
     setattr(p, "ab_bar_len", ab_bar_len)
     setattr(p, "grate_ded", grate_ded)
-    setattr(p, "n_struct", n)
+    setattr(p, "n_struct", 1)   # rules build PER UNIT; calculator applies n
     setattr(p, "vert_height", vert_height)
     setattr(p, "ra_vert_leg", ra_vert_leg)
 
@@ -1537,7 +1544,7 @@ def rule_g2exptop_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     setattr(p, "ab_bar_len_reg",   ab_bar_len_reg)
     setattr(p, "ab_bar_len_notch", ab_bar_len_notch)
     setattr(p, "grate_ded",        grate_ded)
-    setattr(p, "n_struct",         n)
+    setattr(p, "n_struct",         1)   # PER UNIT; calculator applies n
     setattr(p, "t_in",             t)
     setattr(p, "vert_height",      vert_height)
     setattr(p, "ra_vert_leg",      ra_vert_leg)
