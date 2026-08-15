@@ -7,9 +7,10 @@ height vary.
 Built from Dane Rios's 2026-07-27 hand barlist (Job 1679817 -- the sheet is
 titled "GDO" in error; its plan view and Dane's email both say TYPE OS).
 
-The cage is driven by the BOX height (top of footing to top of box), not by
-H (grate to flowline) -- Dane: "these are funky because the height doesnt
-correlate on one side."  See vistadetail/engine/rules/os_inlet_rules.py.
+H alone does not reach the cage -- Dane: "these are funky because the height
+doesnt correlate on one side."  D72A Section A-A supplies the rest as printed
+dimensions: the top of box sits 4" above H over a 10" minimum slab, so the
+cage is H + 14".  See vistadetail/engine/rules/os_inlet_rules.py.
 """
 
 # Rules: vistadetail/engine/rules/os_inlet_rules.py
@@ -26,20 +27,21 @@ class OSInletTemplate(BaseTemplate):
         self.version = "1.0"
         self.description = (
             "Caltrans D72A -- CIP Drainage Inlet Type OS. Opening inlet with "
-            "cover and frame, 3'-0\" x 3'-6\" interior. Cage follows the box "
-            "height (top of footing to top of box), not H."
+            "cover and frame, 3'-0\" x 3'-6\" interior. Cage runs H + 14\" "
+            "(4\" rim over a 10\" minimum slab, per Section A-A)."
         )
         self.inputs = [
             InputField("y_dim_ft", float, label="H -- Inlet Height (ft)",
                        min=2.0, max=14.0, default=6.5,
-                       hint="Grate to flowline, as the plan calls it out. "
-                            "Does NOT drive the cage -- see Box Height."),
+                       hint="As the plan calls it out. The cage runs 14\" "
+                            "deeper: D72A Section A-A puts the top of box 4\" "
+                            "above H over a 10\" minimum slab."),
             InputField("box_height_ft", float,
-                       label="Box Height -- Top of Footing to Top of Box (ft)",
-                       min=2.0, max=16.0, default=7.5,
-                       hint="The dimension that governs the verticals and the "
-                            "below-top horizontals. Dane's example runs 7'-6\" "
-                            "against an H of 6'-6\" (1'-0\" gutter depression)."),
+                       label="Box Height override -- Bottom of Slab to Top of Box (ft)",
+                       min=2.0, max=16.0, default=None, optional=True,
+                       hint="Leave blank. Derived from H as H + 4\"(rim) + "
+                            "10\"(min slab) per D72A Section A-A. Set it only "
+                            "when the job's slab beats the 10\" minimum."),
             InputField("wall_thick_in", float, label="T -- Wall Thickness (in)",
                        min=6.0, max=12.0, default=6.0,
                        hint="6\" standard per Dane / D72A."),

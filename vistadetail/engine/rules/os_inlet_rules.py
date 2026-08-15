@@ -14,20 +14,30 @@ THE HEIGHT QUIRK (Dane 2026-07-27: "these are funky because the height
 doesnt correlate on one side.  We should have a question for what is the
 distance from top of footing to top of box"):
 
-  The stated H (grate to flowline) does NOT drive the cage.  On his sheet
-  H = 6'-6", yet the verticals are 7'-3" and the below-top horizontals count
-  18 -- neither reachable from H.  Both fall out of a BOX HEIGHT of 7'-6"
-  measured top-of-footing to top-of-box:
+  The stated H does not reach the cage on its own.  On his sheet H = 6'-6",
+  yet the verticals are 7'-3" and the below-top horizontals count 18.
 
-      vertical leg   = 90" - 3" clear      = 87" = 7'-3"   (his number)
-      below-top qty  = floor((90 - 24)/8)+1 = 9 courses
-                       x 2 walls            = 18           (his number)
+  D72A Section A-A supplies the missing piece as printed dimensions: the top
+  of the box sits **4" above where H starts**, and the sheet calls a **10"
+  Min SLAB THICKNESS** below where H ends.  So the full cage height is
 
-  The extra foot is the variable gutter depression (Section A-A shows
-  7" Max Var over 6" Max).  `box_height_ft` is therefore a real input,
-  defaulting to 7'-6" so Dane's sheet reproduces; H stays a separate input
-  because it is what the plan calls out.  ASSUMPTION until he confirms --
-  see docs/os_inlet_dane_review.md.
+      box height = H + 4"(rim) + 10"(slab) = H + 14"
+
+  and with the D72F general-note covers (3" clear at the bottom slab
+  interior, 2" at the top slab exterior) both of Dane's numbers fall out:
+
+      vertical leg   = 92" - 3"(bot) - 2"(top) = 87" = 7'-3"   (his number)
+      below-top qty  = floor((92 - 24)/8)+1    = 9 courses
+                       x 2 walls               = 18            (his number)
+
+  This replaced a fixed 7'-6" box-height input on 2026-08-15.  Both models
+  reproduce his sheet at H=6'-6", but the fixed value did not move with H,
+  so a 10-ft OS still shipped a 7'-3" vertical.  The chain form has no free
+  parameters: every term is printed on a sheet.
+
+  Still plan-derived, not Dane-confirmed -- see docs/os_inlet_dane_review.md.
+  `box_height_ft` survives as an OPTIONAL override for jobs whose slab beats
+  the 10" minimum; left blank (the normal case) the chain governs.
 
 Fixed geometry (D72A plan):
   Interior 3'-0" (width) x 3'-6" (length), Type A or B adjacent curb.
@@ -58,8 +68,15 @@ _OS_L_INT: float = 42.0      # 3'-6" interior length
 _T_NOM: float = 6.0
 _CORNER_LEG: float = 12.0    # 1'-0" corner return on the horizontal U-bars
 _VERT_FOOT: float = 12.0     # 1'-0" foot on the vertical L-bars
-_VERT_TOP_CLEAR: float = 3.0  # verticals stop 3" below top of box
 _TOP_ZONE_IN: float = 24.0   # "TOP 2'-0" Min" band carrying the heavier #5s
+
+# The D72A Section A-A height chain (see the module docstring).
+_RIM_IN: float = 4.0          # top of box sits 4" above where H starts
+_SLAB_MIN_IN: float = 10.0    # "10" Min SLAB THICKNESS" below where H ends
+# D72F general notes: 3" clear at the bottom slab interior, 2" at the top
+# slab exterior.  Together these turn the 92" cage into Dane's 7'-3" leg.
+_VERT_BOT_CLEAR: float = 3.0
+_VERT_TOP_CLEAR: float = 2.0
 
 _MAT_SIZE, _MAT_SP = "#5", 6.0
 _VERT_SIZE, _VERT_SP = "#4", 6.0
@@ -67,9 +84,9 @@ _TOP_SIZE, _TOP_SP = "#5", 6.0
 _BELOW_SIZE, _BELOW_SP = "#4", 8.0
 
 _BOX_H_REVIEW = (
-    "box height (top of footing to top of box) drives the verticals and the "
-    "below-top count; the 7'-6\" default is inferred from the reference "
-    "barlist, not stated -- pending confirmation"
+    "cage height read off the D72A Section A-A chain as H + 4\"(rim) + "
+    "10\"(min slab); reproduces the reference barlist exactly but the "
+    "reading itself is not yet confirmed -- pending review"
 )
 _MAT_REVIEW = (
     "OS bottom-mat count = floor(interior/spacing)+1, a different basis from "
@@ -82,8 +99,16 @@ _MAT_REVIEW = (
 # ---------------------------------------------------------------------------
 
 def _os_box_h_in(p: Params) -> float:
-    """Top of footing to top of box, in inches (the dimension that governs)."""
-    return float(getattr(p, "box_height_ft", 7.5)) * 12.0
+    """Full cage height in inches: bottom of slab to top of box.
+
+    Derived from H via the D72A Section A-A chain (H + 4" rim + 10" min
+    slab).  An explicit `box_height_ft` overrides it, for a job whose slab
+    beats the 10" minimum; blank (the normal case) means derive.
+    """
+    override = getattr(p, "box_height_ft", None)
+    if override:
+        return float(override) * 12.0
+    return p.y_dim_ft * 12.0 + _RIM_IN + _SLAB_MIN_IN
 
 
 def rule_os_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
@@ -103,35 +128,42 @@ def rule_os_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     log.step(
         f"OS geometry (fixed interior {fmt_inches(_OS_W_INT)} x "
-        f"{fmt_inches(_OS_L_INT)}): H={fmt_inches(h_in)} (grate to flowline), "
-        f"box height={fmt_inches(box_h)} (top of footing to top of box), "
+        f"{fmt_inches(_OS_L_INT)}): H={fmt_inches(h_in)}, cage height="
+        f"{fmt_inches(box_h)} = H + {_RIM_IN:.0f}\"(rim) + "
+        f"{_SLAB_MIN_IN:.0f}\"(min slab) per D72A Section A-A, "
         f"T={t_in:.0f}\". Bar lengths = interior + 2T - 6\"(clr): "
         f"{fmt_inches(w_len)} x {fmt_inches(l_len)}",
-        detail="the box height governs the cage, NOT H — Dane 2026-07-27",
+        detail="H alone does not reach the cage; the 4\" rim and the 10\" slab "
+               "make up the rest — Dane 2026-07-27, chain read 2026-08-15",
         source="OSGeometry",
     )
     log.result("GEOMETRY",
-               f"H={fmt_inches(h_in)}, box={fmt_inches(box_h)}, "
+               f"H={fmt_inches(h_in)}, cage={fmt_inches(box_h)}, "
                f"bars {fmt_inches(w_len)} x {fmt_inches(l_len)}",
                source="OSGeometry")
     return []
 
 
 def rule_os_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """Validate OS inputs (box height vs H, wall thickness)."""
-    h_in, box_h = p.y_dim_ft * 12.0, _os_box_h_in(p)
-    if box_h < h_in - 0.01:
-        log.warn(
-            f"OS: box height {fmt_inches(box_h)} is less than H "
-            f"{fmt_inches(h_in)}. The box measured top of footing to top of "
-            f"box should be at least H — check both dimensions.",
-            source="OSValidate")
-    elif box_h > h_in + 24.0:
-        log.warn(
-            f"OS: box height {fmt_inches(box_h)} is more than 2'-0\" above H "
-            f"{fmt_inches(h_in)}. Dane's sheet runs 1'-0\" of gutter "
-            f"depression — confirm the extra depth is intended.",
-            source="OSValidate")
+    """Validate OS inputs (box-height override sanity, wall thickness)."""
+    h_in = p.y_dim_ft * 12.0
+    override = getattr(p, "box_height_ft", None)
+    if override:
+        box_h   = float(override) * 12.0
+        derived = h_in + _RIM_IN + _SLAB_MIN_IN
+        if box_h < h_in - 0.01:
+            log.warn(
+                f"OS: box height {fmt_inches(box_h)} is less than H "
+                f"{fmt_inches(h_in)}. The box measured bottom of slab to top "
+                f"of box should be at least H — check both dimensions.",
+                source="OSValidate")
+        elif abs(box_h - derived) > 0.01:
+            log.warn(
+                f"OS: box height override {fmt_inches(box_h)} differs from the "
+                f"D72A chain value {fmt_inches(derived)} (H + {_RIM_IN:.0f}\" "
+                f"rim + {_SLAB_MIN_IN:.0f}\" min slab). Override only when the "
+                f"job's slab beats the 10\" minimum.",
+                source="OSValidate")
     t = getattr(p, "wall_thick_in", _T_NOM)
     if t < _T_NOM:
         log.warn(f"OS: T={t:g}\" is below the {_T_NOM:.0f}\" plan nominal.",
@@ -174,19 +206,21 @@ def rule_os_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
 def rule_os_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """Verticals #4 @6oc all around, L-bar, 1'-0" foot (Dane mk 400).
 
-    Leg is driven by the BOX height, not H: box_h - 3" clear at the top.
+    Leg spans the full cage less the two covers: 3" at the bottom slab,
+    2" at the top.  At H=6'-6" that is 92 - 5 = 87" = 7'-3", Dane's number.
     """
     rule  = "rule_os_verticals"
     perim = 2.0 * (p.w_len + p.l_len)
     qty   = int(round(perim / _VERT_SP)) + 2
-    leg   = p.box_h - _VERT_TOP_CLEAR
+    leg   = p.box_h - _VERT_BOT_CLEAR - _VERT_TOP_CLEAR
     stock = leg + _VERT_FOOT - bend_reduce("shape_1", _VERT_SIZE)
 
     log.step(
         f"OS verticals {_VERT_SIZE}@{_VERT_SP:.0f}oc: perim={fmt_inches(perim)} "
-        f"-> qty=round(perim/{_VERT_SP:.0f})+2={qty}; leg = box height "
-        f"{fmt_inches(p.box_h)} - {_VERT_TOP_CLEAR:.0f}\"(clr) = {fmt_inches(leg)}",
-        detail="leg follows the box height, not H — Dane 2026-07-27",
+        f"-> qty=round(perim/{_VERT_SP:.0f})+2={qty}; leg = cage "
+        f"{fmt_inches(p.box_h)} - {_VERT_BOT_CLEAR:.0f}\"(bot clr) - "
+        f"{_VERT_TOP_CLEAR:.0f}\"(top clr) = {fmt_inches(leg)}",
+        detail="cage = H + 4\"(rim) + 10\"(min slab), D72A Section A-A",
         source="OSVerticals")
     log.result("VB", f"{_VERT_SIZE} x {qty} @ {fmt_inches(stock)}",
                "Verticals all around", source="OSVerticals")
@@ -194,14 +228,15 @@ def rule_os_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
         mark="VB", size=_VERT_SIZE, qty=qty, length_in=stock, shape="L",
         bend_type="1", leg_a_in=leg, leg_b_in=_VERT_FOOT,
         notes=f"Verticals all around @{_VERT_SP:.0f}oc, 1ft foot, "
-              f"leg = box({fmt_inches(p.box_h)}) - 3\"(clr) (mk 400)",
+              f"leg = cage({fmt_inches(p.box_h)}) - 3\"(bot) - 2\"(top) "
+              f"(mk 400)",
         source_rule=rule, review_flag=_BOX_H_REVIEW)]
 
 
 def rule_os_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """Two-tier horizontals: #5 @6oc through the top 2'-0", #4 @8oc below.
 
-    The below-top run is measured down the BOX height, not H.
+    The below-top run is measured down the full cage height, not H.
     """
     rule = "rule_os_horizontals"
     rows: list[BarRow] = []
@@ -217,11 +252,11 @@ def rule_os_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     below_crs = int(math.floor(below_run / _BELOW_SP)) + 1
     qty_below = below_crs * 2
     log.step(
-        f"OS below-top horiz {_BELOW_SIZE}@{_BELOW_SP:.0f}oc: run = box "
+        f"OS below-top horiz {_BELOW_SIZE}@{_BELOW_SP:.0f}oc: run = cage "
         f"{fmt_inches(p.box_h)} - {_TOP_ZONE_IN:.0f}\" = {fmt_inches(below_run)} "
         f"-> floor({below_run:.0f}/{_BELOW_SP:.0f})+1 = {below_crs} courses "
         f"x 2 walls = {qty_below} per direction",
-        detail="run measured down the box height, not H",
+        detail="run measured down the full cage height, not H alone",
         source="OSHorizontals")
 
     for mark, mid, wall, mk_top, mk_bel in (

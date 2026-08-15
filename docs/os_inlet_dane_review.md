@@ -65,6 +65,34 @@ a foot taller than H.
 > own question. Still unconfirmed — but when asking him, phrase it as "is
 > the top of box at top of curb + rim?" rather than "is 7'-6" right?"
 
+> **2026-08-15, from the D72A Section A-A dimension chain (Waldo sent the
+> sheet).** Read off the vector PDF, not a scan. The section dimensions the
+> top of the box **4" above where H starts**, and carries a **10" Min SLAB
+> THICKNESS** below where H ends. That gives a full cage height of
+> **H + 14" = 7'-8"** at H=6'-6", and it reproduces BOTH of Dane's numbers
+> using only printed dimensions plus the two cover values D72F already
+> confirms (3" clear at the bottom slab, 2" at the top):
+>
+> | | H + 14" chain | Dane |
+> |---|---|---|
+> | Vertical leg | 92 − 3(bot) − 2(top) = **87"** = H + 9" | 7'-3" |
+> | Below-top qty | floor((92 − 24)/8)+1 = 9 → **18** | 18 |
+>
+> **This model has zero free parameters.** The 7'-6" fit has two invented
+> numbers (the 7'-6" itself and a 3" top clear); this one has none. It also
+> supersedes the 2026-07-31 "top of curb + rim" candidate, which needed the
+> curb height to do the work the 10" slab actually does.
+>
+> The practical difference is large: 7'-6" is a fixed number that does not
+> move with H, so the cage is only right at H=6'-6". H + 14" tracks. Verified
+> by sweep: at H=8' and H=10' the current default still emits a 7'-3"
+> vertical and 18 below-top bars, unchanged, and only warns.
+>
+> **Not yet applied to the engine** — it changes OS, OL and GOL output at
+> every non-nominal height and moves a locked gold test, so it waits on
+> Waldo's call. At H=6'-6" the two models are identical, so Dane's sheet
+> reproduces either way.
+
 So `box_height_ft` is a **real input**, defaulting to 7'-6". H stays a
 separate input because it is what the plan calls out, but no bar depends on
 it. `test_box_height_drives_cage_not_h` proves it: varying H alone changes
@@ -86,12 +114,13 @@ Marks follow Dane's: verticals 400, top horizontals 501/502, below-top 401/402.
 
 ## Open items for Dane
 
-1. **Confirm the 7'-6" box height.** It is *inferred*, not stated — it is the
-   value that makes both the 7'-3" vertical and the 18-bar count come out. If
-   the real dimension on that job was different, the derivation is wrong even
-   though the output matches. This is the single most important thing to
-   confirm on this template. Also: is 3" the right clear at the top of the
-   vertical, and is the below-top run really measured from the top of the box?
+1. **Confirm the height chain, not the 7'-6".** Superseded 2026-08-15 by the
+   Section A-A reading above: ask whether the top of box is 4" above H and the
+   slab is the 10" minimum below it, making the cage H + 14" and the verticals
+   H + 9". That is answerable from the sheet and does not depend on him
+   recalling one job. Follow-ons: is the below-top run measured over the same
+   full cage height, and does the 4" hold on every job or follow the adjacent
+   curb?
 
 2. **Bottom-mat count basis disagrees with GO/GDO.** OS needs
    `floor(interior/spacing) + 1` (8 and 7). The GO/GDO sheets on the same job

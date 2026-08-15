@@ -32,12 +32,16 @@ individually.
 
 If we could only ask for four things:
 
-1. **Confirm the 7'-6" box height on the OS.** This one has grown teeth. It is
-   not written on Dane's sheet; we solved for it because it is the single
-   number that makes both his vertical length and his below-top count come
-   out. It now underpins three templates, since OL and GOL inherit it. If the
-   inference is wrong, it is wrong in three places at once. Everything else on
-   this list costs us one template; this one costs three.
+1. **Confirm the OS height chain.** ~~The 7'-6" box height.~~ Largely answered
+   by the sheet itself on 2026-08-15: D72A Section A-A dimensions the top of
+   box 4" above where H starts and a 10" minimum slab below it, which makes
+   the cage H + 14" and the verticals H + 9" (7'-3" on his sheet) using only
+   printed dimensions and the confirmed 3"/2" covers. That reproduces both of
+   his numbers with **no free parameters**, where the 7'-6" fit had two. What
+   is left is a yes/no on the reading, not a request to recall a job
+   dimension. See `os_inlet_dane_review.md`. Still worth asking first, because
+   OL and GOL inherit it, and because the engine has not been switched over
+   yet (the fixed 7'-6" is only correct at H=6'-6").
 2. A G1, G3, or G5 inlet barlist at a **different height** (say 4 or 5 feet
    instead of the 6'-6" we have). This would confirm or correct nearly every
    scaling rule in the G-inlet family.
@@ -372,15 +376,24 @@ every open item below is accessory bars.
 
 ### Cages: three constants Dane can settle in one email
 
-- **Spiral finishing turns.** The template uses 1.5 turns each end (and Dane's
-  own fesler drawing says 1 1/2), but his note on all 13 school barlists says
-  "2 extra turns top and bottom." Which number should the spiral carry?
+- **Spiral finishing turns.** ~~1.5 or 2 each end?~~ **SETTLED 2026-08-15
+  (Waldo): 2 each end**, following the note on all 13 school barlists; the
+  fesler drawing's 1 1/2 is superseded. Applied to `cage_rules.py`
+  (`_SPIRAL_END_TURNS`) and the template default. The spiral LENGTH formula
+  (J x pi x OD) is still pending the drawn chart.
 - **T13 hook length.** We use 6db (3" on #4); the GMZ sheet says "4in hooks
   folded." Also: does a hooked ring still carry the full 36" lap? GMZ shows
   none.
-- **Pier clearances.** Splitting the vert clearance 2" top / 3" bottom
-  reproduces every one of Dane's cage vert lengths exactly. Confirm that as the
-  house standard (the inputs already allow it).
+- **Pier clearances.** ~~Splitting the vert clearance 2" top / 3" bottom
+  reproduces every one of Dane's cage vert lengths exactly.~~ **Answered "yes"
+  by Waldo 2026-08-15, but NOT applied, because it contradicts the golds.**
+  `TestCageVerticals::test_vert_length_gold` pins verts to hole depth − 6"
+  (3+3) at 5, 6 and 8 ft against the barlistexpected PDFs; a 2+3 split gives
+  depth − 5" and fails all three. Two different conventions are in play here,
+  most likely drilled-shaft cages (depth − 6") versus pier cages (depth − 5"),
+  and only the default is in question since the inputs already accept either.
+  **Needs a follow-up:** which cage family does the 2+3 belong to? Default
+  left at 3+3; the hint now documents both.
 - **Rectangular tie leg mapping.** The closed stirrup now carries a selectable
   bend type, T1 (diagonal clipped corner) or T2 (small hook tab at the top
   corner), defaulting to T1 per Waldo 2026-07-26. What remains open is the
@@ -509,12 +522,14 @@ So the box height is now a real input, and the height called out on the plan
 drives nothing. A test proves the separation: change the stated height alone
 and not one bar moves.
 
-**What we need confirmed:** the 7'-6" itself. It is not printed anywhere; we
-solved for it. One unknown explaining two independent numbers is decent
-evidence, but it is still inference, and OL and GOL both inherit it. Also
-worth confirming: is 3" the right clear at the top of the vertical, and is the
-below-top run really measured from the top of the box rather than from the
-grate?
+**What we need confirmed:** ~~the 7'-6" itself.~~ **Largely resolved
+2026-08-15 by the sheet** (see `os_inlet_dane_review.md`). Section A-A puts
+the top of box 4" above where H starts and a 10" minimum slab below it, so
+the cage is H + 14" and the verticals are H + 9". That reproduces the 7'-3"
+vertical and the 18 below-top bars with no invented numbers, and unlike the
+7'-6" it tracks H instead of being right at exactly one height. What remains
+is a yes/no on the reading, plus whether the below-top run is measured over
+that same full cage height and whether the 4" follows the adjacent curb.
 
 ### Numbers on his sheets that disagree with his own sheets
 
@@ -729,9 +744,15 @@ A second mining pass over the G-family sheets closed more items:
 through the adjacent curb to the cover. An 8" curb plus the 4" rim the
 sections show lands the top of box exactly 12" above H — the first candidate
 for the OS box-height foot that has a plan story behind it, and it predicts
-the delta should track the adjacent curb type. Recorded in
-`os_inlet_dane_review.md`; when asking Dane, the sharper question is now
-"is the top of box at top of curb plus rim?" rather than "is 7'-6" right?"
+the delta should track the adjacent curb type.
+
+> **Superseded 2026-08-15.** Reading D72A Section A-A's actual dimension
+> chain off the vector PDF beats this. The 4" sits directly above where H
+> starts and the sheet's own "10" Min SLAB THICKNESS" sits below where H
+> ends, so the cage is H + 4" + 10" = H + 14" with no curb term at all. The
+> curb-height theory needed the curb to supply 8" that the slab in fact
+> supplies. Both land near a foot at H=6'-6", which is why the earlier
+> reading looked plausible. Details in `os_inlet_dane_review.md`.
 
 ---
 

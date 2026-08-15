@@ -1593,11 +1593,17 @@ def _boxy_inlet_geometry(bars, params_raw, template) -> Geometry3D:
     X, Y = float(w_len) + 6.0, float(l_len) + 6.0
     T = float(params_raw.get("wall_thick_in") or 6.0)
     T = max(4.0, min(T, min(X, Y) / 3.0))
-    # OS is driven by the BOX height (top of footing to top of box), which is
-    # its own input and does NOT equal the called-out H; everywhere else the
-    # inlet height is the box height (see os_inlet_rules for the quirk).
+    # The OS cage does not equal the called-out H: D72A Section A-A puts the
+    # top of box 4" above H over a 10" minimum slab, so it runs H + 14".
+    # `box_height_ft` is an optional override (thicker slab); OL/GOL still
+    # carry it as a real input.  See os_inlet_rules for the chain.
     bh = params_raw.get("box_height_ft")
-    H = float(bh) * 12.0 if bh else float(params_raw["y_dim_ft"]) * 12.0
+    if bh:
+        H = float(bh) * 12.0
+    else:
+        H = float(params_raw["y_dim_ft"]) * 12.0
+        if template == "OS Inlet":
+            H += 14.0
     H = max(H, 24.0)
     curb_h = _CURB_H if curb_rows else 0.0
 

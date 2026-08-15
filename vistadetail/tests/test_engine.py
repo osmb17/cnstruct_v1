@@ -661,7 +661,8 @@ class TestOSInletDaneBarlist:
     """
 
     @staticmethod
-    def _rows(box_h=7.5, h=6.5):
+    def _rows(box_h=None, h=6.5):
+        """box_h left blank means derive the cage from H (the normal path)."""
         return generate_barlist(
             TEMPLATE_REGISTRY["OS Inlet"],
             {"y_dim_ft": h, "box_height_ft": box_h,
@@ -696,29 +697,36 @@ class TestOSInletDaneBarlist:
         assert (hwb.qty, hwb.leg_b_in) == (18, 42.0)
         assert (hlb.qty, hlb.leg_b_in) == (18, 48.0)
 
-    def test_box_height_drives_cage_not_h(self):
-        """Changing H alone must not move a single bar; changing the box
-        height must move the verticals and the below-top count.  This is the
-        whole reason box_height_ft exists (Dane 2026-07-27)."""
-        base = self._rows(box_h=7.5, h=6.5)
-        # H varies, box height fixed -> identical barlist
-        other_h = self._rows(box_h=7.5, h=5.0)
-        assert [(r.size, r.qty, r.length_in) for r in base] == \
-               [(r.size, r.qty, r.length_in) for r in other_h]
-        # Box height varies -> verticals lengthen, below-top count grows
-        taller = self._rows(box_h=9.0, h=6.5)
-        vb_b = self._find(base, size="#4", note_contains="Verticals all around")
-        vb_t = self._find(taller, size="#4", note_contains="Verticals all around")
-        assert vb_t.leg_a_in == 105.0        # 9'-0" box - 3" clear
-        assert vb_t.leg_a_in > vb_b.leg_a_in
-        below_b = self._find(base, size="#4",
-                             note_contains="below top 2ft @8oc, width")
-        below_t = self._find(taller, size="#4",
-                             note_contains="below top 2ft @8oc, width")
-        assert below_t.qty > below_b.qty
+    def test_cage_follows_the_h_chain(self):
+        """The cage is H + 4"(rim) + 10"(min slab) per D72A Section A-A, so H
+        DOES move it — the fixed 7'-6" box height this replaced on 2026-08-15
+        was only correct at H=6'-6".  Verticals lose 3" bottom + 2" top cover
+        (D72F), which is what lands Dane's 7'-3" at nominal."""
+        for h, want_leg in ((6.5, 87.0),      # 78 + 14 - 5  = Dane's sheet
+                            (8.0, 105.0),     # 96 + 14 - 5
+                            (10.0, 129.0)):   # 120 + 14 - 5
+            vb = self._find(self._rows(h=h), size="#4",
+                            note_contains="Verticals all around")
+            assert vb.leg_a_in == want_leg, f"H={h}"
+        # ...and the below-top count grows with height rather than sitting still.
+        below = lambda h: self._find(self._rows(h=h), size="#4",
+                                     note_contains="below top 2ft @8oc, width").qty
+        assert below(6.5) == 18              # floor((92-24)/8)+1 = 9, x2 walls
+        assert below(10.0) > below(8.0) > below(6.5)
+
+    def test_box_height_override_still_honoured(self):
+        """A job whose slab beats the 10" minimum can still say so, and the
+        override then governs instead of the derived chain."""
+        derived = self._find(self._rows(h=6.5), size="#4",
+                             note_contains="Verticals all around")
+        over    = self._find(self._rows(h=6.5, box_h=8.0), size="#4",
+                             note_contains="Verticals all around")
+        assert derived.leg_a_in == 87.0      # 92 - 5
+        assert over.leg_a_in == 91.0         # 96 - 5
 
     def test_box_height_below_h_warns(self, capsys):
-        """A box shorter than H is a data-entry error, not a valid inlet."""
+        """A box shorter than H is a data-entry error, not a valid inlet.
+        Only reachable via the override now that the chain is derived."""
         self._rows(box_h=5.0, h=6.5)
         assert "less than H" in capsys.readouterr().out
 
@@ -1346,7 +1354,10 @@ class TestCageTransverseOptions:
         assert r.review_flag                               # hooks pending Dane
 
     def test_spiral(self, log):
-        """5ft hole @3\" pitch: run 54\", J = ceil(18 + 3) = 21 turns, one bar."""
+        """5ft hole @3\" pitch: run 54\", J = ceil(18 + 4) = 22 turns, one bar.
+
+        Finishing turns are 2 each end (Waldo 2026-08-15, matching the note on
+        all 13 school barlists); this read 21 while they were 1 1/2."""
         p = _cage_params(cage_depth_ft=5.0, hole_diameter_ft=3.0,
                          transverse_type="Spiral", ring_spacing_in=3.0)
         s = rule_cage_hoops_standard(p, log)[0]
@@ -1354,8 +1365,9 @@ class TestCageTransverseOptions:
         assert s.bend_type == "SPI"
         assert s.leg_b_in == pytest.approx(30.0)           # B = OD
         assert s.leg_c_in == pytest.approx(3.0)            # C = pitch
-        assert "J=21 turns" in s.notes                     # counts live in notes
-        assert s.length_in == pytest.approx(21 * _math.pi * 30, abs=0.5)
+        assert "J=22 turns" in s.notes                     # counts live in notes
+        assert "D=E=2 finishing" in s.notes
+        assert s.length_in == pytest.approx(22 * _math.pi * 30, abs=0.5)
 
     def test_brace_count_input(self, log):
         p3 = _cage_params(brace_count=3.0)
@@ -5358,15 +5370,15 @@ class TestRebar3D:
         """OS/GO/GDO/GT share _boxy_inlet_geometry, which derives the plan
         from the wall steel (interior + 2T - 6"), so the concrete can never
         drift from the engine. OS is the check case: 3'-0" x 3'-6" interior,
-        and its cage follows BOX height (7'-6"), not the called-out H."""
+        and its cage runs H + 14" (4" rim over a 10" min slab, Section A-A),
+        so the drawn box must match the engine rather than the called-out H."""
         geo, _bars = self._geo("OS Inlet", None)
         assert geo.dims["W"] == pytest.approx(48.0)      # 36 + 2x6
         assert geo.dims["L"] == pytest.approx(54.0)      # 42 + 2x6
-        assert geo.dims["H"] == pytest.approx(90.0)      # box_height_ft 7.5
+        assert geo.dims["H"] == pytest.approx(92.0)      # H 6'-6" + 14"
         # T=10 walls must widen the envelope by exactly 2x4"
         geo10, _ = self._geo("OS Inlet", {
-            "y_dim_ft": "6.5", "box_height_ft": "7.5",
-            "wall_thick_in": "10", "num_structures": "1"})
+            "y_dim_ft": "6.5", "wall_thick_in": "10", "num_structures": "1"})
         assert geo10.dims["W"] == pytest.approx(56.0)
         assert geo10.dims["L"] == pytest.approx(62.0)
 

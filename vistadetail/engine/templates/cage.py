@@ -75,7 +75,9 @@ class CageTemplate(BaseTemplate):
                 "top_clear_in", float,
                 label="Top Clearance (in)",
                 min=0.0, max=12.0, default=3.0,
-                hint="Verts stop this far below the top of the hole (3 and 3 = the gold −6\")",
+                hint="Verts stop this far below the top of the hole. Default "
+                     "3+3 = the drilled-shaft gold (depth − 6\"); set 2\" here "
+                     "with 3\" below for the pier convention (depth − 5\")",
             ),
             InputField(
                 "bot_clear_in", float,
@@ -113,10 +115,10 @@ class CageTemplate(BaseTemplate):
             InputField(
                 "spiral_end_turns", float,
                 label="Spiral Finishing Turns (each end)",
-                min=1.0, max=2.0, default=1.5,
+                min=1.0, max=2.0, default=2.0,
                 hint="Extra anchorage turns at each end, ACI 318-19 §25.7.3.4 "
-                     "(1 1/2 to 2). Dane's school barlists note 2; the fesler "
-                     "drawing shows 1 1/2. Spiral only",
+                     "(1 1/2 to 2). 2 is the house standard, matching the note "
+                     "on Dane's school barlists. Spiral only",
             ),
             # ── Tight top zone (optional two-tier ring schedule) ──────────
             InputField(

@@ -49,6 +49,33 @@ in the rules.
    walls per direction (24 total merged). Box variant keeps the Excel
    CEIL((H x 12 − 14)/5) x 2.
 
+## 2026-08-15: D72C Table 2 contradicts the redraft on the B bars
+
+From the crop set Waldo sent (`~/VistaSteel/crops of caltrans/
+caltransstandardplans2025g2.pdf`, page 3 = D72C). Read off the vector PDF.
+
+**TABLE 2 - TOP SLAB REINFORCEMENT**
+
+| | W/ CURB | W/O CURB |
+|---|---|---|
+| "A" BARS | #4 @ 5 (2 BARS Min) | #5 @ 5 (3 BARS Min) |
+| "B" BARS | #4 @ 10 (2 BARS Min) | **#4 @ 12 (2 BARS Min)** |
+| HOOPS ("A" & "B") | #4 @ 5 | #5 @ 5 |
+
+Hook leg on the A/B bars is 16 bar diameters; the sheet also says to rotate the
+A and B bars so the hooked ends keep 2" clear.
+
+- **Confirms** our A-bar spacing (@5), our hoop spacing (@5), the B-bar size
+  (#4), and both minimums (3 A / 2 B) — the W/O CURB column is the G2 column,
+  and it matches Dane's A&B training sheet exactly.
+- **Refutes item 4 above** (`qty_B = qty_A`). The plan runs B at @12, half the
+  A spacing's density. The 31-sheet gold sweep independently said the same
+  ("B bars run @12oc, not @6oc"). Only the 7-9-26 redraft pairs them.
+  Two sources against one; see `QUESTIONS_FOR_DANE.md`. **Not changed in the
+  engine** — the redraft is a Dane source and this is his call.
+- **Head start on G4**: the W/ CURB column is G4's top slab steel, and D72C
+  Note 3 says G4 is G2 plus a curb and sloped grate.
+
 ## RESOLVED BY THE REDRAFT (no longer open)
 
 - V1 inside verts are L-bars with a 10" foot and H + 6" vertical (previously

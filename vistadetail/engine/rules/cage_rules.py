@@ -25,10 +25,13 @@ Verified formulas:
                ASSUMPTION — matches all 3'-0"-hole golds (2'-5" top, 1'-0"
                legs); the OD−1/12" generalization is pending Dane.
 
-Spiral (SPI) formulas — field practice pending Dane's drawings:
-  J (total turns) = ceil(vert_len / pitch) + D + E, with D = E = 1.5
-  finishing turns each end (ACI 318-19 §25.7.3.4 spiral anchorage)
+Spiral (SPI) formulas:
+  J (total turns) = ceil(vert_len / pitch) + D + E, with D = E = 2
+  finishing turns each end — SETTLED (Waldo 2026-08-15) to the note carried
+  on all 13 school barlists, "2 extra turns top and bottom"; the fesler
+  drawing's 1 1/2 is superseded.  ACI 318-19 §25.7.3.4 permits either.
   length = J × π × OD  (helix per-turn length ≈ circumference at this pitch)
+  — the length formula itself is still pending Dane's drawn chart.
 T13 hook dims (A = G = 6 bar diameters, min 3") follow ACI 318-19 Table
 25.3.2 seismic-hook extensions — pending Dane's drawn chart.
 """
@@ -48,11 +51,16 @@ _LAP_FT       = 3.0     # GOLD — 3'-0" ring lap on every example
 _COVER_IN     = 3.0     # default only — cover_in input; GOLD OD = hole − 6"
 _BRACE_LEG_IN = 12.0    # default only — brace_leg_in input; Dane's cages use 24"
 _BRACE_BAR    = "#4"    # GOLD — braces are #4 on every example
-_SPIRAL_END_TURNS = 1.5  # finishing turns each end (ACI 318-19 §25.7.3.4)
+_SPIRAL_END_TURNS = 2.0  # finishing turns each end — Waldo 2026-08-15,
+                         # matching the note on all 13 school barlists
+                         # ("2 extra turns top and bottom"); supersedes the
+                         # fesler drawing's 1 1/2.  ACI 318-19 §25.7.3.4
+                         # allows either.
 
 _BRACE_REVIEW  = "rack brace top=OD-1\"/legs=12\" generalized from 3ft-hole golds — pending review"
 _T13_REVIEW    = "T13 hook dims (6db seismic hook) pending the drawn bend chart"
-_SPIRAL_REVIEW = "spiral turns/length (1.5 finishing turns each end) pending the drawn chart"
+_SPIRAL_REVIEW = ("spiral length = J x pi x OD pending the drawn chart "
+                  "(finishing turns settled at 2 each end)")
 
 
 def _vert_len_in(p: Params) -> float:

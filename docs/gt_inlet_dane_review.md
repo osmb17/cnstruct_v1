@@ -99,6 +99,28 @@ Same fixed interior and length model as GT1 (2'-6" / 6'-11" bars). Deltas:
    T + 11 at any thickness we run (at T=8 those give 18"/19"), so his figure
    and the wall-thickness rule disagree — confirm which governs, and whether
    the 1'-1" was measured on a different wall thickness.
+
+   **NEW 2026-08-15 — a candidate reconciliation, from D72E Table A.** The
+   GO/GDO sheet dimensions the curb off the wall in exactly this form, with
+   the constant set BY CURB TYPE:
+
+   | CURB TYPE | NORMAL CURB HEIGHT | CURB BATTER | DIM "a" | DIM "b" |
+   |---|---|---|---|---|
+   | A1-6 | 6" | 1½" | T+7½" | T+6½" |
+   | A1-8 | 8" | 2" | T+7" | T+6" |
+   | B1-6 | 6" | 4" | T+5" | T+4" |
+   | TYPE A DIKE | 6" | 3" | T+6" | T+5" |
+
+   Sheet note: "Height of curb opening will vary with the type of curb and the
+   depth of the local depression."
+
+   **At T=8", T + 5" = 1'-1" — Dane's exact figure.** So (b) may not be a
+   contradiction at all: the form is right and the constant is wrong (5, not
+   11), and it is curb-type driven rather than fixed. Two caveats before
+   acting: Table A is on D72E (GO/GDO), not the GT sheet, and Table D on D72G
+   assigns GT3/GT4 an **A2-8**, which is not a row in this table. Engine
+   unchanged at T + 11" pending Dane. This also reframes open item 1: the
+   curb-type input question now spans the whole inlet family.
    Note: D73D/D73G are the PRECAST family and allow **H ≤ 6'-9"**; the CIP
    D72D family the templates model caps at 6'-6". The engine keeps the CIP
    6'-6" cap for all GT types.
