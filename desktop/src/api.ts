@@ -1084,10 +1084,24 @@ export function fetchBendShapes(): Promise<BendShapes> {
   return bendShapesPromise
 }
 
+// A clickable dimension on a diagram page. The rect is in 0..1 coordinates of
+// the PNG, so it tracks the image however the CSS scales it.
+export interface DiagramHotspot {
+  field: string          // form field the edit writes to
+  mode: 'direct' | 'interior'   // "interior" => exterior = typed + 2*T
+  label: string          // what the editor calls it
+  value: string          // current value, prefilled into the editor
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
 // One paged diagram view: a base64 PNG data URI plus its display name.
 export interface DiagramView {
   name: string
   image: string
+  hotspots?: DiagramHotspot[]
 }
 
 // Thrown when a diagram request is superseded by a newer one. Callers should

@@ -776,6 +776,8 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
             return cached
         png = diagram_gen.get_diagram_live(template.name, params_raw)
         plan_png = diagram_gen.get_plan_view_live(template.name, params_raw)
+        # Hotspots must be taken right after their render, still under the lock.
+        plan_spots = diagram_gen.take_hotspots() if plan_png else []
         sect_views = diagram_gen.get_section_views_live(template.name, params_raw)
         iso_png = _render_iso(template.name, params_raw)
 
@@ -790,9 +792,10 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
         views.append({"name": label_2d, "image": _uri(png)})
     if plan_png:
         views.append({"name": diagram_gen.get_plan_view_label(template.name, params_raw),
-                      "image": _uri(plan_png)})
-    for sect_name, sect_png in sect_views:
-        views.append({"name": sect_name, "image": _uri(sect_png)})
+                      "image": _uri(plan_png), "hotspots": plan_spots})
+    for sect_name, sect_png, sect_spots in sect_views:
+        views.append({"name": sect_name, "image": _uri(sect_png),
+                      "hotspots": sect_spots})
     if iso_png:
         views.append({"name": "Isometric View", "image": _uri(iso_png)})
 
@@ -803,7 +806,7 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
         "views": views,
     }
     raw_bytes = sum(len(b) for b in (png, plan_png, iso_png) if b) \
-        + sum(len(b) for _, b in sect_views if b)
+        + sum(len(b) for _, b, _s in sect_views if b)
     if raw_bytes:
         # ~4/3 for base64, and the payload holds image/iso twice for back-compat.
         _diag_cache_put(cache_key, payload, int(raw_bytes * 2.7))

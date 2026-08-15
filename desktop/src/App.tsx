@@ -20,6 +20,7 @@ import { TEMPLATE_LAYOUTS } from './templateLayouts'
 import BarlistTable, { askRayQuestion } from './components/BarlistTable'
 import ReviewTable from './components/ReviewTable'
 import ReviewsPanel from './components/ReviewsPanel'
+import DiagramHotspots from './components/DiagramHotspots'
 import FeedbackReview from './components/FeedbackReview'
 import BugList from './components/BugList'
 import RayPanel from './components/RayPanel'
@@ -860,8 +861,20 @@ export default function App() {
                 return (
                   <div className="diagram-wrap">
                     <div className="diagram-stage">
-                      <img className="diagram-img" src={view.image}
-                           alt={`${selected} ${view.name}`} />
+                      {/* Shrink-wraps the image so hotspot percentages map to
+                          the drawing, not to the wider stage. */}
+                      <div className="diagram-canvas">
+                        <img className="diagram-img" src={view.image}
+                             alt={`${selected} ${view.name}`} />
+                        {view.hotspots && view.hotspots.length > 0 && (
+                          <DiagramHotspots
+                            hotspots={view.hotspots}
+                            values={values}
+                            onCommit={(field, value) =>
+                              setValues((v) => ({ ...v, [field]: value }))}
+                          />
+                        )}
+                      </div>
                       {multi && (
                         <>
                           <button className="diagram-flag diagram-flag-prev"

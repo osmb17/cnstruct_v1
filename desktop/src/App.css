@@ -1426,6 +1426,65 @@ table.barlist .shape-img {
   height: auto;
   display: inline-block;
 }
+/* Wraps the image only, so hotspot percentages resolve against the drawing
+   rather than the full-width stage. */
+.diagram-canvas {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+  max-width: 100%;
+}
+/* Clickable dimension: invisible until hovered, so the drawing stays clean. */
+.diagram-hotspot {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.diagram-hotspot:hover,
+.diagram-hotspot:focus-visible,
+.diagram-hotspot.is-open {
+  background: rgba(37, 99, 235, 0.13);
+  border-color: var(--accent, #2563eb);
+  outline: none;
+}
+.diagram-hotspot-editor {
+  position: absolute;
+  z-index: 8;
+  transform: translate(-50%, 6px);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  background: var(--panel, #fff);
+  border: 1px solid var(--line, #d4d4d4);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+  line-height: 1.2;
+}
+.diagram-hotspot-editor label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--muted, #6b7280);
+  white-space: nowrap;
+}
+.diagram-hotspot-editor input {
+  width: 120px;
+  padding: 5px 7px;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  border: 1px solid var(--line, #d4d4d4);
+  border-radius: 6px;
+  background: var(--panel, #fff);
+  color: var(--ink, #111);
+}
+
 /* Gallery: one view at a time with a flag on each side to page through. */
 .diagram-stage {
   position: relative;

@@ -4475,6 +4475,53 @@ def _diag_g6_inlet() -> bytes:
 # are painted into the slots. Coords are normalized to the ink-cropped image.
 # ==============================================================================
 
+# Hotspots for the page currently being rendered: rectangles in 0..1 image
+# coordinates that the app turns into click targets over the PNG. Filled by
+# _collect_hotspots, drained by get_plan_view_live / get_section_views_live.
+# Module-level for the same reason _LIVE_PARAMS is: callers hold _DIAGRAM_LOCK.
+_HOTSPOTS: list[dict] = []
+
+
+def _hs(field: str, *, mode: str = "direct", label: str = "") -> dict:
+    """Tag a label as editable. ``mode`` says how a typed value maps back to the
+    form field: "direct" writes it as-is, "interior" adds 2*T (the clear
+    dimension the app already round-trips for the X/Y Interior boxes)."""
+    return {"field": field, "mode": mode, "label": label}
+
+
+def _collect_hotspots(fig, tagged) -> None:
+    """Record each tagged label's drawn box in 0..1 coords of the SAVED png.
+
+    savefig(bbox_inches="tight") crops the canvas and then pads it, so a raw
+    canvas fraction would be wrong by several percent; map through the same
+    tight box + pad_inches that savefig will use. Verified against the ink in
+    the written file to ~0.002.
+    """
+    try:
+        fig.canvas.draw()
+        rend = fig.canvas.get_renderer()
+        pad = float(plt.rcParams.get("savefig.pad_inches", 0.1))
+        dpi = fig.dpi
+        tb = fig.get_tightbbox(rend)
+        x0, y0 = (tb.x0 - pad) * dpi, (tb.y0 - pad) * dpi
+        W, H = (tb.width + 2 * pad) * dpi, (tb.height + 2 * pad) * dpi
+        if W <= 0 or H <= 0:
+            return
+        for art, spot, txt in tagged:
+            bb = art.get_window_extent(renderer=rend)
+            _HOTSPOTS.append({
+                **spot,
+                "value": txt.split("=", 1)[-1].split("\n", 1)[0].strip()
+                         if "=" in txt else txt.split("\n", 1)[0].strip(),
+                "x": max(0.0, (bb.x0 - x0) / W),
+                "y": max(0.0, 1 - (bb.y1 - y0) / H),
+                "w": (bb.x1 - bb.x0) / W,
+                "h": (bb.y1 - bb.y0) / H,
+            })
+    except Exception:
+        pass          # a page without hotspots still renders fine
+
+
 def _in8(v_in: float) -> str:
     """Inches -> ft-in string at 1/8\" precision, e.g. 35.375 -> 2'-11 3/8\"."""
     return _fmt_dim_value("x_ft", v_in / 12.0)
@@ -4566,26 +4613,38 @@ def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
     ax.set_title(title, fontsize=12, fontweight="bold", color=_LABEL, pad=8)
     # Data coords, not transAxes: the image sits at extent [0,1] so the
     # calibrated positions stay put even with the margins added around it.
-    for x, y, txt, fs, rot in labels:
-        ax.text(x, y, txt, ha="center", va="center",
-                rotation=rot, rotation_mode="anchor", fontsize=fs, color=_LABEL,
-                fontweight="bold", zorder=6,
-                bbox=dict(boxstyle="round,pad=0.16", fc="white", ec="none",
-                          alpha=0.92))
-    for tx, ty, txt, fs, px, py in (callouts or ()):
-        ax.annotate(txt, xy=(px, py), xytext=(tx, ty),
-                    ha="center", va="center", fontsize=fs, color=_LABEL,
-                    fontweight="bold", zorder=7,
-                    arrowprops=dict(arrowstyle="->", color=_LABEL, lw=1.2,
-                                    shrinkA=3, shrinkB=1),
-                    bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="#999",
-                              lw=0.9, alpha=0.95))
+    # A label may carry a 6th element: the hotspot spec that makes it clickable
+    # in the app. Keep the artist so its drawn box can be measured below.
+    tagged: list[tuple] = []
+    for lab in labels:
+        x, y, txt, fs, rot = lab[:5]
+        spot = lab[5] if len(lab) > 5 else None
+        art = ax.text(x, y, txt, ha="center", va="center",
+                      rotation=rot, rotation_mode="anchor", fontsize=fs,
+                      color=_LABEL, fontweight="bold", zorder=6,
+                      bbox=dict(boxstyle="round,pad=0.16", fc="white", ec="none",
+                                alpha=0.92))
+        if spot:
+            tagged.append((art, spot, txt))
+    for cal in (callouts or ()):
+        tx, ty, txt, fs, px, py = cal[:6]
+        spot = cal[6] if len(cal) > 6 else None
+        art = ax.annotate(txt, xy=(px, py), xytext=(tx, ty),
+                          ha="center", va="center", fontsize=fs, color=_LABEL,
+                          fontweight="bold", zorder=7,
+                          arrowprops=dict(arrowstyle="->", color=_LABEL, lw=1.2,
+                                          shrinkA=3, shrinkB=1),
+                          bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="#999",
+                                    lw=0.9, alpha=0.95))
+        if spot:
+            tagged.append((art, spot, txt))
     if legend:
         ax.text(1 + padr, -pad * 0.92, "   ".join(legend),
                 ha="right", va="bottom", fontsize=11, color=_LABEL,
                 fontweight="bold", zorder=6,
                 bbox=dict(boxstyle="round,pad=0.5", fc="white", ec="#999",
                           lw=1.0, alpha=0.95))
+    _collect_hotspots(fig, tagged)
     # Higher dpi than the programmatic diagrams: this page is a scan of real
     # linework, so it has detail worth resolving on a retina display.
     return _to_png(fig, dpi=200)
@@ -4603,20 +4662,25 @@ def _plan_std_g(fname: str, type_label: str, *, t_min: float = 6.0,
     # pushed into the added right margin so the horizontal text clears the
     # sheet's own dimension line instead of sitting on top of it.
     RX = 1.0 + _PLAN_PADR * 0.45
+    # The 2'-0" and 2'-11 3/8" interiors are fixed on this sheet (only T and H
+    # vary for G1/G3/G5/G6), so they get no hotspot — a dead click target is
+    # worse than none.
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
     labels = [
         # right vertical dim: T / 2'-11 3/8" / T
-        (RX, s["rt"], f"T = {T}", _FS_T, 0),
+        (RX, s["rt"], f"T = {T}", _FS_T, 0, hs_t),
         (RX, s["rm"], "2'-11 3/8\"", _FS_DIM, 0),
-        (RX, s["rb"], f"T = {T}", _FS_T, 0),
+        (RX, s["rb"], f"T = {T}", _FS_T, 0, hs_t),
         # bottom dim: T / 2'-0" / T
-        (s["bl"], s["by"], f"T = {T}", _FS_T, 0),
+        (s["bl"], s["by"], f"T = {T}", _FS_T, 0, hs_t),
         (s["bm"], s["by"], "2'-0\"", _FS_DIM, 0),
-        (s["br"], s["by"], f"T = {T}", _FS_T, 0),
+        (s["br"], s["by"], f"T = {T}", _FS_T, 0, hs_t),
     ]
     # H is a depth (grate to flowline) — it has no dimension line in a PLAN, so
     # it is called out with a leader to the box rather than drawn as a plan dim.
     callouts = [(-_PLAN_PADL * 0.55, s.get("hy", 0.55), f"H = {H}\n(depth)", _FS_CALLOUT,
-                 s.get("hx", 0.06), s.get("hy", 0.55))]
+                 s.get("hx", 0.06), s.get("hy", 0.55),
+                 _hs("y_dim_ft", label="H (depth)"))]
     return _plan_overlay_png(fname, f"STANDARD PLAN — {type_label}", labels,
                              callouts=callouts,
                              padl=_PLAN_PADL, padr=_PLAN_PADR)
@@ -4651,18 +4715,20 @@ def _plan_g6() -> bytes | None:
 
 
 def _plan_std_g2g4(type_label: str, mid_v: str, mid_b: str,
-                   t_in: float) -> tuple[list, str]:
+                   t_in: float, *, hs_v=None, hs_b=None) -> tuple[list, str]:
     """STANDARD TYPE G2 OR G4 base: T slots live; the tall interior (two grate
-    bays) and the bottom interior get the supplied strings."""
+    bays) and the bottom interior get the supplied strings. ``hs_v``/``hs_b``
+    make those two spans editable where a form field backs them."""
     T = _in8(t_in)
     RX = 1.0 + _PLAN_PADR * 0.45
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
     labels = [
-        (RX, 0.905, f"T = {T}", _FS_T, 0),
-        (RX, 0.560, mid_v, _FS_DIM, 0),
-        (RX, 0.215, f"T = {T}", _FS_T, 0),
-        (0.115, 0.016, f"T = {T}", _FS_T, 0),
-        (0.390, 0.016, mid_b, _FS_DIM, 0),
-        (0.670, 0.016, f"T = {T}", _FS_T, 0),
+        (RX, 0.905, f"T = {T}", _FS_T, 0, hs_t),
+        (RX, 0.560, mid_v, _FS_DIM, 0, hs_v),
+        (RX, 0.215, f"T = {T}", _FS_T, 0, hs_t),
+        (0.115, 0.016, f"T = {T}", _FS_T, 0, hs_t),
+        (0.390, 0.016, mid_b, _FS_DIM, 0, hs_b),
+        (0.670, 0.016, f"T = {T}", _FS_T, 0, hs_t),
     ]
     return labels, T   # caller supplies the H callout then renders
 
@@ -4674,10 +4740,14 @@ def _plan_g2() -> bytes | None:
     y_int = (float(y_ext) * 12.0 - 2 * t_in) if y_ext else 35.375
     H = _in8(float(_LIVE_PARAMS.get("wall_height_ft", 4.0)) * 12.0)
     x_int = _in8(max(x_ext - 2 * t_in, 0))
-    labels, T = _plan_std_g2g4("TYPE G2", x_int, _in8(max(y_int, 0)), t_in)
+    labels, T = _plan_std_g2g4(
+        "TYPE G2", x_int, _in8(max(y_int, 0)), t_in,
+        hs_v=_hs("x_dim_ft", mode="interior", label="X interior"),
+        hs_b=_hs("y_dim_ft", mode="interior", label="Y interior"))
     return _plan_overlay_png(
         "standardg2org4drawing.png", "STANDARD PLAN — TYPE G2 OR G4", labels,
-        callouts=[(-_PLAN_PADL * 0.55, 0.55, f"H = {H}\n(depth)", _FS_CALLOUT, 0.052, 0.55)],
+        callouts=[(-_PLAN_PADL * 0.55, 0.55, f"H = {H}\n(depth)", _FS_CALLOUT,
+                   0.052, 0.55, _hs("wall_height_ft", label="H (wall height)"))],
         padl=_PLAN_PADL, padr=_PLAN_PADR,
         legend=[f"X = {_in8(x_ext)} ext / {x_int} int"])
 
@@ -4686,10 +4756,13 @@ def _plan_g4() -> bytes | None:
     t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 8)))
     L = _in8(float(_LIVE_PARAMS.get("x_dim_ft", 4.0)) * 12.0)
     H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 5.0)) * 12.0)
-    labels, T = _plan_std_g2g4("TYPE G4", L, "2'-11 3/8\"", t_in)
+    labels, T = _plan_std_g2g4(
+        "TYPE G4", L, "2'-11 3/8\"", t_in,
+        hs_v=_hs("x_dim_ft", label="L1 (box length)"))
     return _plan_overlay_png(
         "standardg2org4drawing.png", "STANDARD PLAN — TYPE G2 OR G4", labels,
-        callouts=[(-_PLAN_PADL * 0.55, 0.55, f"H = {H}\n(depth)", _FS_CALLOUT, 0.052, 0.55)],
+        callouts=[(-_PLAN_PADL * 0.55, 0.55, f"H = {H}\n(depth)", _FS_CALLOUT,
+                   0.052, 0.55, _hs("y_dim_ft", label="H (depth)"))],
         padl=_PLAN_PADL, padr=_PLAN_PADR, legend=[f"L1 = {L}"])
 
 
@@ -4710,18 +4783,20 @@ def _plan_gt(fname: str, gt: str, *, t_nom: float, lc, hy: float = 0.20
     except Exception:
         w_int = 24.0
     LX = -_PLAN_PADL * 0.52                       # left margin, horizontal
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
     labels = [
-        (LX, (lc[0] + lc[1]) / 2, f"T = {T}", _FS_T, 0),
+        (LX, (lc[0] + lc[1]) / 2, f"T = {T}", _FS_T, 0, hs_t),
         (LX, (lc[1] + lc[2]) / 2, _in8(w_int), _FS_DIM, 0),
-        (LX, (lc[2] + lc[3]) / 2, f"T = {T}", _FS_T, 0),
-        ((0.165 + 0.219) / 2, 0.014, f"T = {T}", _FS_T, 0),
+        (LX, (lc[2] + lc[3]) / 2, f"T = {T}", _FS_T, 0, hs_t),
+        ((0.165 + 0.219) / 2, 0.014, f"T = {T}", _FS_T, 0, hs_t),
         ((0.219 + 0.535) / 2, 0.014, "2'-11 3/8\"", _FS_DIM, 0),
         ((0.535 + 0.906) / 2, 0.014, "3'-5 3/8\"", _FS_DIM, 0),
-        ((0.906 + 0.960) / 2, 0.014, f"T = {T}", _FS_T, 0),
+        ((0.906 + 0.960) / 2, 0.014, f"T = {T}", _FS_T, 0, hs_t),
     ]
     return _plan_overlay_png(
         fname, f"STANDARD PLAN — TYPE {gt} (D72D)", labels,
-        callouts=[(LX, hy, f"H = {H}\n(depth)", _FS_CALLOUT, 0.10, hy)],
+        callouts=[(LX, hy, f"H = {H}\n(depth)", _FS_CALLOUT, 0.10, hy,
+                   _hs("y_dim_ft", label="H (depth)"))],
         padl=_PLAN_PADL, padr=0.04)
 
 
@@ -4773,24 +4848,31 @@ def _plan_g2_expanded() -> bytes | None:
     RX = 1.0 + _PLAN_PADR * 0.42
     labels = [
         # left tall dim: expanded interior Y
-        (0.062, 0.520, _in8(max(yexp_int, 0)), _FS_DIM, 90),
+        (0.062, 0.520, _in8(max(yexp_int, 0)), _FS_DIM, 90,
+         _hs("y_expanded_ft", mode="interior", label="Y expanded interior")),
         # right dim column: T / L2 / grate 2'-11 3/8" / L2 / T
-        (RX, 0.870, f"T = {T}", _FS_T, 0),
+        (RX, 0.870, f"T = {T}", _FS_T, 0,
+         _hs("wall_thick_in", label="T (wall thickness)")),
         (RX, 0.765, f"L2 = {_in8(L2)}", _FS_T, 0),
         (RX, 0.520, "2'-11 3/8\"", _FS_DIM, 0),
         (RX, 0.280, f"L2 = {_in8(L2)}", _FS_T, 0),
-        (RX, 0.177, f"T = {T}", _FS_T, 0),
+        (RX, 0.177, f"T = {T}", _FS_T, 0,
+         _hs("wall_thick_in", label="T (wall thickness)")),
         # bottom dim: T / interior X / T
-        (0.340, 0.008, f"T = {T}", _FS_T, 0),
-        (0.540, 0.008, _in8(max(x_int, 0)), _FS_DIM, 0),
-        (0.740, 0.008, f"T = {T}", _FS_T, 0),
+        (0.340, 0.008, f"T = {T}", _FS_T, 0,
+         _hs("wall_thick_in", label="T (wall thickness)")),
+        (0.540, 0.008, _in8(max(x_int, 0)), _FS_DIM, 0,
+         _hs("x_dim_ft", mode="interior", label="X interior")),
+        (0.740, 0.008, f"T = {T}", _FS_T, 0,
+         _hs("wall_thick_in", label="T (wall thickness)")),
         # L1 arrow label
         (0.425, 0.425, "L1", _FS_T, 0),
     ]
     return _plan_overlay_png(
         "expandedg2org4drawing.png",
         "STANDARD PLAN — EXPANDED TYPE G2 OR G4", labels, inset=0.05,
-        callouts=[(-_PLAN_PADL * 0.55, 0.30, f"H = {H}\n(depth)", _FS_CALLOUT, 0.275, 0.30)],
+        callouts=[(-_PLAN_PADL * 0.55, 0.30, f"H = {H}\n(depth)", _FS_CALLOUT,
+                   0.275, 0.30, _hs("wall_height_ft", label="H (wall height)"))],
         padl=_PLAN_PADL, padr=_PLAN_PADR)
 
 
@@ -4817,7 +4899,7 @@ def _plan_l_headwall() -> bytes | None:
 # slab) and a bottom arrow line under the drawing.
 
 def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
-                     interior: str, floor: str) -> bytes | None:
+                     interior: str, floor: str, hs_int=None) -> bytes | None:
     """G-inlet section: live H on the right column, live T + fixed interior on
     the bottom row. ``hy``/``fy`` are (top, bottom) tick pairs for the H and
     floor segments; ``by`` the bottom arrow line; ``bx`` its three tick pairs."""
@@ -4826,18 +4908,23 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
     # G1/G3/G5/G6 name the depth y_dim_ft; G2/G4 use wall_height_ft and leave
     # y_dim_ft optional (None = the D72B standard interior), so fall through.
     h_ft = _LIVE_PARAMS.get("y_dim_ft")
+    h_field = "y_dim_ft"
     if h_ft is None:
         h_ft = _LIVE_PARAMS.get("wall_height_ft", 6.5)
+        h_field = "wall_height_ft"
     H = _in8(float(h_ft) * 12.0)
     mid = lambda p: (p[0] + p[1]) / 2.0
     RX = 1.0 + _PLAN_PADR * 0.45
     lo = by - 0.045                       # values hang under the arrow line
+    # The section is where H is a real dimension, so this is the one page where
+    # H is editable on its own line rather than through a callout.
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
     labels = [
-        (RX, mid(hy), f"H = {H}", _FS_DIM, 0),
+        (RX, mid(hy), f"H = {H}", _FS_DIM, 0, _hs(h_field, label="H")),
         (RX, mid(fy), floor, _FS_T, 0),
-        (mid(bx[0]), lo, f"T = {T}", _FS_T, 0),
-        (mid(bx[1]), lo, interior, _FS_DIM, 0),
-        (mid(bx[2]), lo, f"T = {T}", _FS_T, 0),
+        (mid(bx[0]), lo, f"T = {T}", _FS_T, 0, hs_t),
+        (mid(bx[1]), lo, interior, _FS_DIM, 0, hs_int),
+        (mid(bx[2]), lo, f"T = {T}", _FS_T, 0, hs_t),
     ]
     return _plan_overlay_png(fname, title, labels,
                              padl=0.04, padr=_PLAN_PADR)
@@ -4868,7 +4955,8 @@ def _sect_g2() -> bytes | None:
         "g2sectionC-Cdrawing.png", "SECTION C-C — TYPE G2 OR G4 (D72B)",
         hy=(0.910, 0.333), fy=(0.333, 0.217), by=0.053,
         bx=((0.040, 0.123), (0.123, 0.679), (0.679, 0.763)),
-        interior=_in8(max(x_ext - 2 * t_in, 0)), floor="8\" Max")
+        interior=_in8(max(x_ext - 2 * t_in, 0)), floor="8\" Max",
+        hs_int=_hs("x_dim_ft", mode="interior", label="X interior"))
 
 
 def _sect_g5() -> bytes | None:
@@ -4960,16 +5048,18 @@ def get_section_views_live(template_name: str,
         return []
     saved = dict(_LIVE_PARAMS)
     _LIVE_PARAMS = dict(params_dict or {})
-    out: list[tuple[str, bytes]] = []
+    out: list[tuple[str, bytes, list]] = []
     try:
         for label, fn in entries:
+            _HOTSPOTS.clear()
             try:
                 png = fn()
             except Exception:
                 png = None          # one bad section never drops the others
             if png:
-                out.append((label, png))
+                out.append((label, png, list(_HOTSPOTS)))
     finally:
+        _HOTSPOTS.clear()
         _LIVE_PARAMS = saved
     return out
 
@@ -5022,12 +5112,20 @@ def get_plan_view_live(template_name: str, params_dict: dict | None) -> bytes | 
         return None
     saved = dict(_LIVE_PARAMS)
     _LIVE_PARAMS = dict(params_dict or {})
+    _HOTSPOTS.clear()
     try:
         return fn()
     except Exception:
+        _HOTSPOTS.clear()
         return None   # extra view failure is always non-fatal
     finally:
         _LIVE_PARAMS = saved
+
+
+def take_hotspots() -> list[dict]:
+    """Hotspots recorded by the most recent plan render. Call immediately after
+    get_plan_view_live, while still holding _DIAGRAM_LOCK."""
+    return list(_HOTSPOTS)
 
 
 # ==============================================================================
