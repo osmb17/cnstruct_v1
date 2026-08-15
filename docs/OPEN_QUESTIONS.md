@@ -1,6 +1,6 @@
 # Open Questions — Master List
 
-**Compiled 2026-07-24, last extended 2026-07-29.** This is the single place to
+**Compiled 2026-07-24, last extended 2026-08-12.** This is the single place to
 see everything CNSTRUCT is still unsure about, written in plain language rather
 than code shorthand. It pulls together the questions scattered across the
 individual review trackers (`g_inlet_dane_review.md`, `gt_inlet_dane_review.md`,
@@ -732,6 +732,45 @@ for the OS box-height foot that has a plan story behind it, and it predicts
 the delta should track the adjacent curb type. Recorded in
 `os_inlet_dane_review.md`; when asking Dane, the sharper question is now
 "is the top of box at top of curb plus rim?" rather than "is 7'-6" right?"
+
+---
+
+## 2026-08-12: bend-type dimension letters
+
+The barlist rows now expand to a large bend diagram with each leg's dimension
+letter drawn beside it. Building that meant checking, leg by leg, what every
+shape's letters actually mean against the SCS "Typical Bar Bends" chart
+(`VistaProgram/data/standards/scan_20260131.pdf`), which is the same chart
+`vistadetail/engine/bend_types.py` was built from. Doing that comparison
+across all 28 templates surfaced the following.
+
+**Already fixed, no answer needed.** The four G2 templates put the second leg
+of every U bar in the C column. Bend type 2 defines A, B and G, and has no C at
+all; every other template in the system already used G. Corrected at 20 places,
+and the value now lands in the G column of the CSV, XML and aSa shop exports.
+Anything a customer exported before 2026-08-12 has that dimension under C, so a
+G2 barlist sent earlier will not line up column-for-column with a fresh one.
+
+**Two things we thought were problems and are not.** Worth recording so nobody
+re-opens them. The headwall CB bar prints B, C and D, which is correct for type
+11 (D is the long bottom run on the chart, and A there is only a small hook).
+The G5 curb splice dowels are still emitted as before; only the plan-view label
+changed, so removing the "spliced dowels" caption from the drawing did not
+touch the barlist.
+
+**The three questions this raised for Dane** (the hoop lap sitting in K, which
+letter set governs a type 13 drawing, and whether our "S6" hoop is really the
+chart's S6) are written up in `QUESTIONS_FOR_DANE.md` under "Bend chart and
+dimension letters". They live there rather than here so there is one outward
+ask to send him, not two versions to keep in step.
+
+### Not for Dane: eleven drawings still to be redrawn
+
+Only Str, U, T9 and T2 have drawings whose legs match the chart, so only those
+four show letters. The rest (L, Hook, L13, C, S, Hoop, Rect, Rng, S6, T14, Z)
+render unlabelled, deliberately, because a letter on the wrong leg is worse
+than no letter. Waldo is redrawing them; each one goes live by adding its name
+to `LETTERED_SHAPES` in `web/shapes.py`. No code change needed per shape.
 
 ---
 

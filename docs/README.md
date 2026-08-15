@@ -6,7 +6,8 @@ output stays clean; changes land when Dane confirms).
 
 | File | Status | What it covers |
 |---|---|---|
-| [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | **START HERE** | Master list of every open question across all templates, in plain English. Consolidates the trackers below; compiled 2026-07-24 |
+| [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | **START HERE** | Master list of every open question across all templates, in plain English. Consolidates the trackers below; compiled 2026-07-24, extended 2026-08-12 |
+| [QUESTIONS_FOR_DANE.md](QUESTIONS_FOR_DANE.md) | **SEND THIS** | The same questions rewritten for Dane: shop language, no code shorthand, ordered by what would help most. Copy straight into an email |
 | [ol_gol_inlet_dane_review.md](ol_gol_inlet_dane_review.md) | ACTIVE | OL/GOL (D72A): PLAN-DERIVED box+extension model, no Dane barlist yet |
 | [os_inlet_dane_review.md](os_inlet_dane_review.md) | ACTIVE | OS (D72A): cage driven by box height not H; the inferred 7'-6" default is the key open question |
 | [go_inlet_dane_review.md](go_inlet_dane_review.md) | ACTIVE | GO/GDO (D72E): fixed-interior model from Dane's 7-26 barlists; the GDO below-top 14-vs-20 discrepancy |
@@ -17,4 +18,3 @@ output stays clean; changes land when Dane confirms).
 | [retaining_wall_dane_review.md](retaining_wall_dane_review.md) | ACTIVE | RW Type 1 (B3-1A/B/C): 14 open questions for Dane, resolved rework items, verified table corrections |
 | [l_headwall_dane_review.md](l_headwall_dane_review.md) | ACTIVE | L Headwall (D89A/B) open items. Caveat: the SM3273 gold barlist is over-quantified; anchor to the plan |
 | [wingwall_review.md](wingwall_review.md) | Settled | D84/D85 wingwall modeling choices on record |
-| [CODE_AUDIT_2026-06-27.md](CODE_AUDIT_2026-06-27.md) | Historical | Full-repo audit with per-finding resolution status (some findings reference the since-retired Streamlit/Tauri apps) |

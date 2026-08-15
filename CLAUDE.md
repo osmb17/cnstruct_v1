@@ -178,7 +178,7 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 ## Key Rules to Know
 
 ### Headwall (D89A/D89B) — `headwall_rules.py`
-- **CB bar**: shape="C", bend_type="11", `leg_b = T+2` (inside face), `leg_c = T+4` (outside face). Stock uses 2×(T+4).
+- **CB bar**: shape="C", bend_type="11". `leg_d = body` = `ceil((H+9)/2)*2`, `leg_b = T+3` (inner leg), `leg_c = 15"` fixed (1'-3", same for T=10 and T=12 per Dane's May-2026 gold barlists). R=9" lives in the notes; type 11 has no G column. Stock = `body + B + C − bend_reduce("shape_2", size)`.
 - **VW bar**: no-pipe length = `H + F + 7"(hook)`; pipe length = `ceil((H+18)/6)*6`
 - **Count table** `_D89A_COUNT_TABLE`: {(D_in, H_in): {vert, c_bar, wall_horz, li}}. Only 3 confirmed entries; others use nearest-neighbour (ASSUMPTION). L-headwall pipe-case vert counts are plan-spacing-driven instead (see docs).
 
@@ -217,7 +217,7 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 - `retaining_wall_dane_review.md` — RW Type 1 open questions for Dane + resolved items (ACTIVE)
 - `l_headwall_dane_review.md` — L-headwall open items; SM3273 gold is over-quantified, anchor to the D89 plan, not the detailer's counts (ACTIVE)
 - `wingwall_review.md` — D84/D85 modeling choices on record (settled)
-- `CODE_AUDIT_2026-06-27.md` — point-in-time audit with resolution status (historical)
+- `QUESTIONS_FOR_DANE.md` — the open questions rewritten in shop language, ready to send (ACTIVE)
 
 Convention: open accuracy questions are tracked in these files, NOT surfaced as runtime warnings or review flags in the app.
 

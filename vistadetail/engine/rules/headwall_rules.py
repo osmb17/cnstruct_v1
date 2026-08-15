@@ -540,13 +540,9 @@ def rule_hw_c_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
              TABLE    [pipe case, count table keyed by (D_in, H_in)]           ✓
     body   = ceil((H_in + 9) / 2) * 2   (rounded up to next 2" increment)     ✓
 
-    PIPE case (symmetric hairpin) — Dane D89A confirmed:
-      B = C = T + 3   (3" cover each face)                                     ✓
-      stock = body + 2*(T+3) - deduct
-
-    NO-PIPE case (asymmetric C-bar) — Dane D89B confirmed:
-      B = 3"          (fixed top hook)                                          ✓
-      C = F + 3"      (footing development leg — F from D89A/D89B table)       ✓
+    Legs are the same in both the pipe and no-pipe cases; only qty differs.
+      B = T + 3       (inner leg, 3" cover)                                    ✓
+      C = 15"         (1'-3" fixed — see the derivation note below)            ✓
       stock = body + B + C - deduct
     """
     L       = p.wall_width_ft * 12
@@ -598,7 +594,7 @@ def rule_hw_c_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
                source="HeadwallRules")
 
     # Type 11: A, B, C, D, R, J, O — no G column.
-    # B=inner leg (T+3), C=outer leg (T+5), D=body/span.
+    # B=inner leg (T+3), C=outer leg (15" fixed), D=body/span.
     # R=9" bend radius stored in notes only (no G column for type 11).
     return [BarRow(
         mark="CB", size=c_size, qty=qty, length_in=stock, shape="C", bend_type="11",
