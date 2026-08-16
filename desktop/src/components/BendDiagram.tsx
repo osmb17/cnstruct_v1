@@ -102,8 +102,13 @@ export default function BendDiagram({ bar }: { bar: Bar }) {
   // go in a list beside it rather than on the drawing.
   const hasFigure = !!typeNum && (geo.figures?.includes(typeNum) ?? false)
   const shape = geo.shapes[bar.shape]
+  // Letter types (S6, T14, T1 …) have no Type<N>.png, but most do have their own
+  // uploaded artwork already driving the Type column, and it is a better
+  // picture of the bar than our unlettered geometry. It arrives on the bar, so
+  // showing it costs nothing extra.
+  const useShapeArt = !hasFigure && !shape?.lettered && !!bar.shape_uri
 
-  if (!hasFigure && !shape) {
+  if (!hasFigure && !useShapeArt && !shape) {
     return <div className="bend-detail-msg">No bend drawing for shape “{bar.shape}”.</div>
   }
 
@@ -120,7 +125,7 @@ export default function BendDiagram({ bar }: { bar: Bar }) {
     </div>
   )
 
-  if (hasFigure) {
+  if (hasFigure || useShapeArt) {
     return (
       <div className="bend-detail">
         {typeHead}
@@ -130,8 +135,10 @@ export default function BendDiagram({ bar }: { bar: Bar }) {
               zero height, which can stop the lazy observer ever firing. */}
           <img
             className="bend-figure"
-            src={bendFigureUrl(typeNum)}
-            alt={`Bar bend chart figure for bend type ${typeNum}`}
+            src={hasFigure ? bendFigureUrl(typeNum) : bar.shape_uri}
+            alt={hasFigure
+              ? `Bar bend chart figure for bend type ${typeNum}`
+              : `Shape drawing for a ${bar.shape} bar`}
           />
           {filled.length > 0 && (
             <dl className="bend-values">
