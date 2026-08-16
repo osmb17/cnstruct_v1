@@ -1407,77 +1407,82 @@ def rule_g2top_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 def rule_g2top_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G2 Inlet Top verticals — Dane Rios confirmed formula (2026).
+    """G2 Inlet Top verticals — Vista shop correction (2026-08-16).
 
-    Same slab-tail pattern as standard G2 Inlet:
-      V1 (non-grate): A = 12\" into bottom slab, B = H_in − 4\"
-      V2 (grate side): A = 12\" into bottom slab, B = H_in − T − 4\"
-    Both are L-bars; V1 top 10\" gets field-bent after first pour (not pre-formed).
+    Same pattern Dane's 7-9-26 expanded-top redraft established, one foot size up:
+      V1 (inside):     L-bar, A = 10\" tail, B = H_in + 12\"
+      V2 (grate side): STRAIGHT, H_in + 12\"  (was an L with a 12\" slab tail)
 
+    Both bodies are H + 1'-0\"; the inside verts always carry the 0'-10\" tail.
     Qty formulas unchanged from Excel.
     """
     from vistadetail.engine.hooks import bend_reduce as _br
 
     gd2     = 2 * p.grate_ded
     h_in    = p.wall_height_ft * 12.0
-    t       = float(getattr(p, "wall_thick_in", 9.0))
-    slab_in = 12.0
+    tail_in = 10.0
     deduct  = _br("shape_1", "#5")   # 1.5" for single 90° bend
 
     qty_v1 = math.ceil((p.x_bar * 2 - gd2 + p.y_bar + 6) / 5.0)
     qty_v2 = math.ceil((p.y_bar + gd2 + 4) / 5.0)
 
-    v1_b   = h_in - 4.0
-    v1_len = slab_in + v1_b - deduct
-
-    v2_b   = h_in - t - 4.0
-    v2_len = slab_in + v2_b - deduct
+    v_body = h_in + 12.0
+    v1_len = tail_in + v_body - deduct
+    v2_len = v_body
 
     log.step(
         f"V1: CEIL(({fmt_inches(p.x_bar)}*2 - {gd2:.0f} + {fmt_inches(p.y_bar)} + 6)/5) = {qty_v1}, "
-        f"A=12\"(slab)  B=H−4={v1_b:.1f}\"  len={fmt_inches(v1_len)}"
+        f"A=10\"(tail)  B=H+12={fmt_inches(v_body)}  len={fmt_inches(v1_len)}"
     )
     log.step(
         f"V2: CEIL(({fmt_inches(p.y_bar)} + {gd2:.0f} + 4)/5) = {qty_v2}, "
-        f"A=12\"(slab)  B=H−T−4={v2_b:.1f}\"  len={fmt_inches(v2_len)}"
+        f"straight H+12={fmt_inches(v2_len)}"
     )
 
     return [
         BarRow(mark="V1", size="#5", qty=qty_v1, length_in=v1_len,
-               shape="L", leg_a_in=slab_in, leg_b_in=v1_b,
-               notes="Verticals @5oc, 12\" slab tail (top 10\" field-bent for hoops)",
+               shape="L", leg_a_in=tail_in, leg_b_in=v_body,
+               notes=f"Inside verts @5oc: 0'-10\"(tail) + H(={fmt_inches(h_in)})+1'-0\" "
+                     f"= {fmt_inches(v1_len)}",
                source_rule="rule_g2top_verticals"),
         BarRow(mark="V2", size="#5", qty=qty_v2, length_in=v2_len,
-               shape="L", leg_a_in=slab_in, leg_b_in=v2_b,
-               notes="Verticals Grate Side @5oc, 12\" slab tail",
+               shape="Str",
+               notes=f"Verticals Grate Side @5oc, straight: H(={fmt_inches(h_in)}) + 1'-0\" "
+                     f"= {fmt_inches(v2_len)}",
                source_rule="rule_g2top_verticals"),
     ]
 
 
 def rule_g2top_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G2 Inlet Top right angle (mk505) — Dane Rios confirmed (2026).
+    """G2 Inlet Top right angle (mk505) — Vista shop correction (2026-08-16).
 
     Deck leg  = gut_dim  (same as standard G2 Inlet)
-    Vert leg  = gut_dim × 1.5  (Dane: "take gut dim and multiply by 1.5")
+    Vert leg  = H − 2\"  — runs the outside face the full extension height with
+                2\" clear at the bottom, so it laps the wall cage the hoops tie
+                into (was gut_dim × 1.5, which stopped well short of the cage).
     Qty       = ROUNDUP((Y_ext + 7) / 6 × n, 0)  (has +7 offset, same formula)
     """
     if p.gut_dim <= 0:
         log.step("Right angle bars: skipped (gut_dim <= 0)")
         return []
 
+    h_in     = p.wall_height_ft * 12.0
     deck_leg = p.gut_dim
-    vert_leg = p.ra_vert_leg
+    vert_leg = h_in - 2.0
     qty = math.ceil((p.y_ext_in + 7.0) / 6.0 * p.n_struct)
 
-    log.step(f"RA1: deck={fmt_inches(deck_leg)}, vert={fmt_inches(vert_leg)}, "
+    log.step(f"RA1: deck=gut={fmt_inches(deck_leg)}, vert=H−2\"={fmt_inches(vert_leg)}, "
              f"qty=CEIL(({fmt_inches(p.y_ext_in)}+7)/6*{p.n_struct})={qty}")
 
     return [BarRow(
         mark="RA1", size="#5", qty=qty,
         length_in=deck_leg + vert_leg,
         shape="L", leg_a_in=deck_leg, leg_b_in=vert_leg,
-        notes="Outside Right Angle @6oc",
+        notes=f"Outside Right Angle @6oc: gut(={fmt_inches(deck_leg)}) "
+              f"+ H−2\"(={fmt_inches(vert_leg)})",
         source_rule="rule_g2top_right_angle",
+        review_flag="RA vertical leg = H−2\" per Waldo 8-16; confirm the lap "
+                    "against the hoops with Dane",
     )]
 
 

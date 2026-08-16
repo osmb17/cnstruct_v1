@@ -87,3 +87,30 @@ A and B bars so the hooked ends keep 2" clear.
   correct (E = Y_exp/2 − 18" − 5", C = E − 2").
 
 Convention: these are tracked here, NOT as runtime warnings in the app.
+
+---
+
+# G2 Inlet Top (plain) — Vista shop correction 2026-08-16
+
+Waldo's field notes: the plain G2 Inlet Top verticals were coming out wrong.
+Applied in `rule_g2top_verticals` / `rule_g2top_right_angle`:
+
+1. **Grate-side verticals (was mk 503)** — now STRAIGHT at H + 1'-0"
+   (was an L with a 12" slab tail and B = H − T − 4").
+2. **Inside verticals (mk 502)** — tail is always 0'-10" (was 12"), body now
+   H + 1'-0" (was H − 4"). Body length is Waldo's call 8-16: match the grate
+   side, the same way Dane's 7-9-26 expanded-top redraft ran both bodies equal.
+3. **Outside right angle (mk 505)** — down-leg = H − 2" (was gut × 1.5, which
+   stopped well short of the cage). Waldo said "whatever makes sense with the
+   hoops"; H − 2" runs the outside face the full extension with 2" clear at the
+   bottom. **Row is review-flagged** — confirm the intended lap with Dane, and
+   whether he wants H − 2" or a hoop-referenced dimension.
+
+Worked example X=5'-8", Y=5'-0", T=9", H=7'-0", Type 24, 1 structure:
+inside verts 28 @ 0'-10" + 8'-0" (stock 8'-8 1/2"), grate verts 22 straight
+8'-0", right angle 12 @ 2'-6" + 6'-10". Pinned by
+`TestG2InletTopVerticalsAndRA` in `vistadetail/tests/test_engine.py`.
+
+**Open:** the expanded top (`rule_g2exptop_verticals`) still runs both bodies at
+H + 6" per Dane's redraft, not H + 1'-0". If this correction applies there too,
+that redraft calibration needs revisiting — NOT changed.

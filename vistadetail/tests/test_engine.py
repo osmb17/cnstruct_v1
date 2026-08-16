@@ -5799,3 +5799,49 @@ class TestG1GoldExamples:
         assert vb.leg_a_in == pytest.approx(h_in + 3.0), f"H={h_in} T={t_in}"
         assert vb.leg_b_in == pytest.approx(12.0)
         assert vb.size == "#3"
+
+
+# ---------------------------------------------------------------------------
+# G2 Inlet Top — Vista shop correction 2026-08-16 (straight grate verts,
+# 10" inside-vert tail, right angle down-leg = H - 2")
+# ---------------------------------------------------------------------------
+
+class TestG2InletTopVerticalsAndRA:
+    """X=5'-8", Y=5'-0", T=9", H=7'-0", grate Type 24, 1 structure."""
+
+    @pytest.fixture
+    def bars(self):
+        from vistadetail.engine.rules import (
+            rule_g2top_geometry, rule_g2top_verticals, rule_g2top_right_angle,
+        )
+        from vistadetail.engine.templates import TEMPLATE_REGISTRY
+        t = TEMPLATE_REGISTRY["G2 Inlet Top"]
+        p = t.parse_and_validate({
+            "x_dim_ft": 5.667, "y_dim_ft": 5.0, "wall_thick_in": 9,
+            "wall_height_ft": 7.0, "grate_type": "Type 24", "num_structures": 1,
+        })
+        log = ReasoningLogger(sheet=None)
+        rule_g2top_geometry(p, log)
+        return rule_g2top_verticals(p, log) + rule_g2top_right_angle(p, log)
+
+    def test_inside_vert_has_10in_tail_and_h_plus_1ft_body(self, bars):
+        v1 = next(b for b in bars if b.source_rule == "rule_g2top_verticals"
+                  and b.shape == "L")
+        assert v1.leg_a_in == pytest.approx(10.0)
+        assert v1.leg_b_in == pytest.approx(96.0)      # H + 12"
+        assert v1.length_in == pytest.approx(104.5)    # 10 + 96 - 1.5 bend
+        assert v1.qty == 28
+
+    def test_grate_vert_is_straight_h_plus_1ft(self, bars):
+        v2 = next(b for b in bars if b.source_rule == "rule_g2top_verticals"
+                  and b.shape == "Str")
+        assert v2.length_in == pytest.approx(96.0)
+        assert v2.leg_a_in is None and v2.leg_b_in is None
+        assert v2.qty == 22
+
+    def test_right_angle_down_leg_is_h_minus_2in(self, bars):
+        ra = next(b for b in bars if b.source_rule == "rule_g2top_right_angle")
+        assert ra.leg_a_in == pytest.approx(30.0, abs=0.01)   # gut
+        assert ra.leg_b_in == pytest.approx(82.0)              # H - 2"
+        assert ra.length_in == pytest.approx(112.0, abs=0.01)
+        assert ra.qty == 12
