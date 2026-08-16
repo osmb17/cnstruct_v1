@@ -548,10 +548,10 @@ def rule_g4_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 def rule_g4_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    if p.x_dim_ft < 2.0:
-        log.warn("L1 < 2ft -- minimum box length per D72.", source="G4Validate")
-    if p.y_dim_ft < 2.0:
-        log.warn("H < 2ft -- minimum box depth per D72.", source="G4Validate")
+    if p.x_dim_ft < 1.0:
+        log.warn("L1 < 1ft -- minimum box length per D72.Dane 08/16/2026", source="G4Validate")
+    if p.y_dim_ft < 1.0:
+        log.warn("H < 1ft -- minimum box depth per D72.Dane 08/16/2026", source="G4Validate")
     if p.x_dim_ft > 20.0:
         log.warn(f"L1={p.x_dim_ft}ft -- verify pipe penetration clearance (D72B Note 15).",
                  source="G4Validate")
