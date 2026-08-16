@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchBendShapes } from '../api'
+import { bendFigureUrl, fetchBendShapes } from '../api'
 import type { BendSegment, BendShapes } from '../api'
 import { LEG_LETTERS } from './legLetters'
 import type { Bar } from '../types'
@@ -73,11 +73,6 @@ export default function BendDiagram({ bar }: { bar: Bar }) {
   if (failed) return <div className="bend-detail-msg">Bend geometry unavailable.</div>
   if (!geo) return <div className="bend-detail-msg">Loading bend detail…</div>
 
-  const shape = geo.shapes[bar.shape]
-  if (!shape) {
-    return <div className="bend-detail-msg">No bend drawing for shape “{bar.shape}”.</div>
-  }
-
   const { w, h } = geo.canvas
   const cx = w / 2
   const cy = h / 2
@@ -99,6 +94,59 @@ export default function BendDiagram({ bar }: { bar: Bar }) {
   // Letters this bar populates that its own bend type does not define. Always a
   // data error — the dimension will not mean what a fabricator reads it as.
   const stray = bt ? filled.filter((L) => !bt.dims.includes(L)) : []
+
+  // Prefer the ready-made chart figure for this bend type. It carries its
+  // dimension letters from the chart itself, so it is correct for every type
+  // we have a file for, where our own drawing is only correct for the handful
+  // reconciled leg by leg. The figure is generic, so the bar's actual values
+  // go in a list beside it rather than on the drawing.
+  const hasFigure = !!typeNum && (geo.figures?.includes(typeNum) ?? false)
+  const shape = geo.shapes[bar.shape]
+
+  if (!hasFigure && !shape) {
+    return <div className="bend-detail-msg">No bend drawing for shape “{bar.shape}”.</div>
+  }
+
+  const typeHead = bt && (
+    <div className="bend-type-head">
+      <span className="bend-type-num">BEND TYPE {typeNum}</span>
+      {typeName && <span className="bend-type-name">{typeName}</span>}
+      <span className="bend-type-dims">defines {bt.dims.join(', ')}</span>
+      {stray.length > 0 && (
+        <span className="bend-type-stray">
+          this bar also fills {stray.join(', ')}, which type {typeNum} does not define
+        </span>
+      )}
+    </div>
+  )
+
+  if (hasFigure) {
+    return (
+      <div className="bend-detail">
+        {typeHead}
+        <div className="bend-figure-row">
+          {/* No loading="lazy": the panel only mounts when a row is expanded,
+              so the request is already deferred, and an unloaded image here has
+              zero height, which can stop the lazy observer ever firing. */}
+          <img
+            className="bend-figure"
+            src={bendFigureUrl(typeNum)}
+            alt={`Bar bend chart figure for bend type ${typeNum}`}
+          />
+          {filled.length > 0 && (
+            <dl className="bend-values">
+              {filled.map((L) => (
+                <div key={L} className="bend-value">
+                  <dt>{L}</dt>
+                  <dd>{legFor(L)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="bend-detail">

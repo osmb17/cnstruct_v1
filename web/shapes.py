@@ -18,6 +18,7 @@ from __future__ import annotations
 import base64
 import io
 import math
+import re
 from pathlib import Path
 
 import matplotlib
@@ -350,6 +351,49 @@ def _svg_fallback(shape: str) -> str:
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
+# ── Ready-made bend-type figures ──────────────────────────────────────────────
+# static/shapes/Type<N>.png are the bar-bend chart figures, one per bend type,
+# already drawn with their dimension letters in the right places. Where one
+# exists it beats anything we draw from shape_segments(): the letters come from
+# the chart itself rather than from our reading of it, so it is right for every
+# bend type we have a file for, with no per-shape reconciliation needed.
+#
+# Keyed by BEND TYPE (the number in the Bend # column), not by shape name.
+_FIGURE_RE = re.compile(r"^Type(\d+)\.png$")
+
+
+def bend_figure_types() -> list[str]:
+    """Bend-type numbers that have a ready-made figure, low to high."""
+    nums = []
+    for p in _SHAPES_DIR.glob("Type*.png"):
+        m = _FIGURE_RE.match(p.name)
+        if m:
+            nums.append(m.group(1))
+    return sorted(nums, key=int)
+
+
+def bend_figure_bytes(bend_type: str) -> bytes | None:
+    """PNG bytes for a bend type's figure, or None if there is no file.
+
+    ``bend_type`` reaches this from a URL path, so it is checked against a
+    digits-only pattern before touching the filesystem: anything else (a
+    traversal attempt, a letter type like "T14") returns None rather than
+    building a path out of caller-supplied text.
+    """
+    if not bend_type.isdigit():
+        return None
+    path = _SHAPES_DIR / f"Type{bend_type}.png"
+    try:
+        # resolve() then verify containment, so a symlink inside the shapes
+        # directory cannot point the read somewhere else.
+        resolved = path.resolve()
+        if resolved.parent != _SHAPES_DIR.resolve() or not resolved.is_file():
+            return None
+        return resolved.read_bytes()
+    except OSError:
+        return None
+
+
 def bend_shape_geometry() -> dict:
     """Every shape's leg geometry + dimension letters, for the app's expanded
     bend detail.
@@ -359,9 +403,14 @@ def bend_shape_geometry() -> dict:
     Type-column thumbnail comes from a static PNG — a scan carries no legs to
     label. ``lettered`` says whether this shape's letters have been checked
     against the bar-bend chart; when false the client draws it unlabelled.
+
+    ``figures`` lists the bend types with a ready-made chart figure. The client
+    prefers those over the drawn geometry, so it is part of this payload (and
+    so of its ETag) rather than something the client has to probe for.
     """
     return {
         "canvas": {"w": _W, "h": _H},
+        "figures": bend_figure_types(),
         "shapes": {
             name: {
                 "lettered": name in LETTERED_SHAPES,

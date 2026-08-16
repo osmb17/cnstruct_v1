@@ -1340,6 +1340,34 @@ table.barlist tr.bend-detail-row > td {
   width: 100%; max-width: 520px; height: auto;
   color: var(--text);
 }
+
+/* Ready-made bar-bend chart figure, with the bar's own values beside it. */
+.bend-figure-row {
+  display: flex; align-items: flex-start; gap: 28px; flex-wrap: wrap;
+}
+.bend-figure {
+  width: 100%; max-width: 380px; height: auto;
+  /* Black line art on white. multiply drops the white background into the
+     panel so the figure reads as drawn on it rather than pasted over it.
+     Deliberately NOT keyed to prefers-color-scheme: the app is light-only, so
+     inverting for a dark OS would flip these to white-on-black on a white
+     page. */
+  mix-blend-mode: multiply;
+}
+.bend-values {
+  display: grid; grid-template-columns: auto auto; gap: 2px 12px;
+  margin: 4px 0 0; align-content: start;
+}
+.bend-value { display: contents; }
+.bend-values dt {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700; color: var(--muted); text-align: right;
+}
+.bend-values dd {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text);
+}
 .bend-detail-label {
   font-size: 15px; font-weight: 600; fill: var(--text);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

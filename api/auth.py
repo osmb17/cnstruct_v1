@@ -49,8 +49,11 @@ if IS_SERVER and not CLERK_DOMAIN:
 _PUBLIC_PREFIXES = ("/api/health", "/api/ready", "/api/templates", "/api/standard-table",
                     "/api/mascot", "/api/stripe",  # stripe webhook is signature-verified, not Clerk-authed
                     "/api/order-form",  # contractor order form; gated by the link token, not a session
-                    "/api/model")  # AR share models; gated by the unguessable token — the
+                    "/api/model",  # AR share models; gated by the unguessable token — the
                                    # phone / Scene Viewer / Quick Look has no session to send
+                    "/api/bend-figure")  # bar-bend chart figures; the same generic line art
+                                         # for every user, no customer data, and loaded by an
+                                         # <img> tag that cannot carry a bearer token
 _PUBLIC_EXACT = {"/", "/docs", "/redoc", "/openapi.json"}
 
 

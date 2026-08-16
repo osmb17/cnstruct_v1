@@ -1064,8 +1064,19 @@ export interface BendType {
 
 export interface BendShapes {
   canvas: { w: number; h: number }
+  // Bend types with a ready-made chart figure (static/shapes/Type<N>.png).
+  // Those already carry their dimension letters, drawn from the chart itself,
+  // so the expanded row prefers them over our own geometry. Optional: during a
+  // rolling deploy the app can be newer than the API serving it.
+  figures?: string[]
   shapes: Record<string, BendShape>
   bend_types: Record<string, BendType>
+}
+
+// URL of the bar-bend chart figure for a bend type. The browser loads it when
+// a row expands; the API serves it with a long max-age and an ETag.
+export function bendFigureUrl(bendType: string): string {
+  return `${BASE}/api/bend-figure/${encodeURIComponent(bendType)}`
 }
 
 let bendShapesPromise: Promise<BendShapes> | null = null

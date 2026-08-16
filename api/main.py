@@ -696,6 +696,29 @@ def bend_shapes(request: Request, response: Response) -> Any:
     return payload
 
 
+@app.get("/api/bend-figure/{bend_type}")
+def bend_figure(bend_type: str, request: Request) -> Response:
+    """The bar-bend chart figure for one bend type, as a PNG.
+
+    Fetched lazily when a row is expanded rather than bundled into
+    /api/bend-shapes: there are 20 of these and they total roughly 800KB, so
+    inlining them would put the whole set on every session to show one.
+
+    Content-hashed ETag plus a long max-age: the bytes only change when a
+    figure is redrawn, and then the hash changes with them.
+    """
+    from web import shapes as _shapes
+
+    png = _shapes.bend_figure_bytes(bend_type)
+    if png is None:
+        raise HTTPException(status_code=404, detail=f"No figure for bend type {bend_type}")
+    etag = '"' + hashlib.sha256(png).hexdigest()[:16] + '"'
+    headers = {"Cache-Control": "public, max-age=86400", "ETag": etag}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return Response(content=png, media_type="image/png", headers=headers)
+
+
 def _render_iso(template_name: str, params_raw: dict[str, Any]) -> bytes | None:
     """3D isometric PNG for the template + inputs, or None (no iso / render fail)."""
     try:
