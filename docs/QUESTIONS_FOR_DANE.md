@@ -52,6 +52,72 @@ curb?
 
 ---
 
+## Spare bars in your counts
+
+Waldo tells me you usually throw a few extra bars into a barlist, which is why
+your quantities sit a little above what a spacing formula gives. That changes
+how I should be reading every one of your sheets, so I want it on the record.
+
+What I take it to mean: when the program comes in a bar or two under you, that
+is your cushion and not a broken formula, and I should leave my number alone
+rather than fitting to yours. Chasing those would quietly bake the cushion into
+every job the program ever prints, on top of whatever cushion you add by hand.
+
+Two things I would like from you on that:
+
+- Is it a flat few bars per mark, or does it scale with the size of the
+  structure? If it is a rule of any kind, I would rather the program add it
+  openly as a line the shop can see than have it hidden inside a formula.
+- Do you want it added at all, or do you want the program to print the bare
+  calculated count and leave the cushion to whoever details the job?
+
+**The other direction is the one I do want to hear about.** If your sheet is
+already padded and the program still comes in higher, then the program is over
+by more than it looks. Three places that happens today, all on the standard G2:
+
+- Your ds400 sheets, the non-grate verticals: I print 30 where ex2 says 26, 35
+  where ex3 says 33, 26 where ex5 says 24, and 27 where ex6 says 26. The other
+  five sheets in that series match you exactly, which is what makes those four
+  stand out.
+- Your eight 18" grate sheets, every one of them: I print 23 verticals where you
+  print 20, and 4 more horizontal courses than you do. The same offset on all
+  eight sheets says I have one term wrong, not that the sheets vary.
+- The grate-side verticals on those same eight sheets go the other way, 18
+  against your 20, so the two vertical families are not simply shifted together.
+
+Any of those where you can tell me which number is right would be worth more
+than a new barlist, because they are the ones costing steel rather than saving
+it.
+
+---
+
+## G2 inlet top
+
+Your Ds 8 job 731216 sheet (T=10", H=1'-6", 4'-8" square, L1=1'-0") landed while
+I was working on this, and it fixed three things I had wrong:
+
+- The grate-side verticals are straight at H plus 1'-0". I had them as a bent
+  bar with a 1'-0" tail.
+- The inside verticals carry a 0'-10" tail, not 1'-0", over the same H plus
+  1'-0" body.
+- The outside right angle is H minus 2" against the gut dimension, your 1'-4" by
+  1'-5". I had the down leg at one and a half times the gut, which stopped well
+  short of the cage. Your 1'-5" leg is also exactly the hoop leg, which is what
+  I think you meant by matching the hoops.
+
+Every dimension on that sheet now reproduces. The counts I am leaving alone per
+the note above, with one exception.
+
+**The outside right angle spacing.** You detail it @5oc and print 26 of them. I
+run it @6oc and print 11. Spare bars do not turn 11 into 26, and they do not
+change a spacing callout, so one of us has the wrong rule. On the standard G2
+box the right angles only occur at the throat and the count comes off the grate
+width, which reproduces your ds400 and 18" grate sheets. On the top they look
+like they run all the way around. Is the top @5oc on all four walls, and if so
+is the count just the perimeter at 5", the way the verticals run?
+
+---
+
 ## Drainage inlets: OS, GO, GDO, OL, GOL
 
 **Your bottom mat counting.** Your OS sheet and your GO/GDO sheets need two
