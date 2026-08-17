@@ -207,6 +207,7 @@ def make_release_xml(rows, params, template_name: str,
     txt(release, "System", "Imperial")
     barwgt_el = txt(release, "BarWgt", "0")       # patched after items are built
     totwgt_el = txt(release, "TotalWgt", "0")
+    txt(release, "BidItem", str(ji.get("Bid Item") or ji.get("BidItem") or ""))
     txt(release, "Structure", str(ji.get("Structure") or ""))
     txt(release, "DateWanted", the_date)
     txt(release, "DetailerID", detailer)

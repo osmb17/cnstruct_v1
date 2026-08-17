@@ -53,9 +53,16 @@ def _load_config() -> dict[str, Any]:
 def get_api_key() -> str | None:
     # Server: a single owner-controlled key from the environment only, never a
     # client-writable file. Desktop: env var or the local config the user fills in.
+    #
+    # Always stripped: a key pasted from a web page or PDF can carry invisible
+    # trailing whitespace (a newline, or U+2028 LINE SEPARATOR). The SDK sends
+    # the key as the x-api-key header, header values must be ASCII, and the
+    # resulting UnicodeEncodeError surfaces as a misleading "check the API key"
+    # long after the key itself is correct.
     if IS_SERVER:
-        return os.environ.get("ANTHROPIC_API_KEY") or None
-    return os.environ.get("ANTHROPIC_API_KEY") or _load_config().get("anthropic_api_key") or None
+        return (os.environ.get("ANTHROPIC_API_KEY") or "").strip() or None
+    raw = os.environ.get("ANTHROPIC_API_KEY") or _load_config().get("anthropic_api_key") or ""
+    return raw.strip() or None
 
 
 def set_api_key(key: str) -> None:

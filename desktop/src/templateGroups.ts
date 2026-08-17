@@ -1,0 +1,140 @@
+// Grouping for the template picker (Dane's structure, 8-16): inlets, headwalls
+// and walls, culverts and so on, each as its own branch, with every "Top"
+// template sitting directly under the structure it caps.
+//
+// Order here is the order on screen, inside a group as well as between groups.
+// Anything registered in the engine but missing below still shows, under
+// "Other" — a new template must never silently vanish from the picker.
+
+export interface TemplateGroup {
+  label: string
+  items: string[]
+}
+
+// The G family is ONE engine template ("G Inlet") with an `inlet_type` field,
+// but detailers ask for a G1 or a G5, not "a G inlet, type 5". So the picker
+// lists each type and the type field rides along invisibly.
+//
+// The names below are the retired per-type templates, which the engine still
+// resolves via TEMPLATE_ALIASES + TEMPLATE_ALIAS_SEEDS — so sending "G5 Inlet"
+// already generates a G5 server-side, and saved jobs keep working both ways.
+export interface TemplateVariant {
+  base: string
+  seed: Record<string, string>
+}
+
+export const TEMPLATE_VARIANTS: Record<string, TemplateVariant> = {
+  'G1 Inlet': { base: 'G Inlet', seed: { inlet_type: 'G1' } },
+  'G3 Inlet': { base: 'G Inlet', seed: { inlet_type: 'G3' } },
+  'G4 Inlet': { base: 'G Inlet', seed: { inlet_type: 'G4' } },
+  'G5 Inlet': { base: 'G Inlet', seed: { inlet_type: 'G5' } },
+  'G6 Inlet': { base: 'G Inlet', seed: { inlet_type: 'G6' } },
+}
+
+/** The inputs a variant name implies, or null for an ordinary template. */
+export function variantSeed(name: string): Record<string, string> | null {
+  return TEMPLATE_VARIANTS[name]?.seed ?? null
+}
+
+/** Registry name to send/fetch for a picker entry (variants map to their base). */
+export function baseTemplate(name: string): string {
+  return TEMPLATE_VARIANTS[name]?.base ?? name
+}
+
+/**
+ * Picker name for a stored run: a saved "G Inlet" job carries its type in the
+ * inputs, so reopening it selects the matching per-type entry rather than
+ * leaving the dropdown blank on a name that is no longer listed.
+ */
+export function variantNameFor(template: string, inputs: Record<string, unknown>): string {
+  for (const [name, v] of Object.entries(TEMPLATE_VARIANTS)) {
+    if (v.base !== template) continue
+    if (Object.entries(v.seed).every(([k, val]) => String(inputs?.[k] ?? '') === val)) return name
+  }
+  // No stored type (a plan-search hit, say) — land on the first entry of the
+  // family rather than on a base name the picker no longer lists.
+  const first = Object.keys(TEMPLATE_VARIANTS).find((n) => TEMPLATE_VARIANTS[n].base === template)
+  return first ?? template
+}
+
+/** Replace each merged base name with its per-type entries, in place. */
+export function expandTemplates(names: string[]): string[] {
+  const out: string[] = []
+  for (const n of names) {
+    const variants = Object.keys(TEMPLATE_VARIANTS).filter((v) => TEMPLATE_VARIANTS[v].base === n)
+    if (variants.length) out.push(...variants)
+    else out.push(n)
+  }
+  return out
+}
+
+const GROUPS: TemplateGroup[] = [
+  {
+    label: 'G Inlets',
+    items: [
+      'G1 Inlet',
+      'G2 Inlet',
+      'G2 Inlet Top',
+      'G2 Expanded Inlet',
+      'G2 Expanded Inlet Top',
+      'G3 Inlet',
+      'G4 Inlet',
+      'G5 Inlet',
+      'G6 Inlet',
+    ],
+  },
+  {
+    label: 'GT Inlets',
+    items: ['GT1 Inlet', 'GT2 Inlet', 'GT3 Inlet', 'GT4 Inlet'],
+  },
+  {
+    label: 'O Inlets',
+    items: ['OS Inlet', 'OL Inlet', 'GO Inlet', 'GDO Inlet', 'GOL Inlet'],
+  },
+  {
+    label: 'Headwalls & Walls',
+    items: [
+      'Straight Headwall',
+      'L Headwall',
+      'Retaining Wall Type 1',
+      'Box Culvert Wingwall',
+    ],
+  },
+  {
+    label: 'Culverts',
+    items: ['Box Culvert', 'Double Box Culvert'],
+  },
+  {
+    label: 'Junction & Pipe',
+    items: [
+      'Junction Structure',
+      'Concrete Pipe Collar',
+      'Pipe Encasement',
+      'Catch Basin (Draft)',
+    ],
+  },
+  {
+    label: 'Slabs & Cages',
+    items: ['Flat Slab', 'Slab on Grade', 'Circular Cage', 'Rectangular Cage'],
+  },
+]
+
+/** Bucket the registry's template names into display groups. */
+export function groupTemplates(names: string[]): TemplateGroup[] {
+  const available = new Set(names)
+  const placed = new Set<string>()
+
+  const out: TemplateGroup[] = []
+  for (const g of GROUPS) {
+    const items = g.items.filter((n) => available.has(n))
+    items.forEach((n) => placed.add(n))
+    if (items.length) out.push({ label: g.label, items })
+  }
+
+  // Registry order for the leftovers, so a newly added template lands at the
+  // bottom rather than disappearing until someone updates this file.
+  const rest = names.filter((n) => !placed.has(n))
+  if (rest.length) out.push({ label: 'Other', items: rest })
+
+  return out
+}

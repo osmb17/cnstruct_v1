@@ -24,6 +24,9 @@ import DiagramHotspots from './components/DiagramHotspots'
 import FeedbackReview from './components/FeedbackReview'
 import BugList from './components/BugList'
 import RayPanel from './components/RayPanel'
+import {
+  groupTemplates, expandTemplates, variantSeed, variantNameFor, baseTemplate,
+} from './templateGroups'
 import type { RaySeed } from './components/RayPanel'
 import HistoryPanel from './components/HistoryPanel'
 import ArShare from './components/ArShare'
@@ -247,7 +250,10 @@ export default function App() {
     setPrevInputs(null)
     fetchTemplateSchema(selected)
       .then((s) => {
-        setSchema(s)
+        const seeded = variantSeed(selected)
+        setSchema(seeded
+          ? { ...s, inputs: s.inputs.filter((f) => !(f.name in seeded)) }
+          : s)
         const pr = pendingRestore.current
         if (pr && pr.template === selected) {
           pendingRestore.current = null
@@ -258,7 +264,15 @@ export default function App() {
             .catch((e) => setError((e as Error).message))
           return
         }
-        setValues(seedFormValues(s.inputs))
+        // A per-type entry (G1, G5, ...) already answers the variant field,
+        // so drop it from the form and set it here — leaving it visible would
+        // let the picker and the dropdown disagree.
+        const seed = variantSeed(selected)
+        if (seed) {
+          setValues({ ...seedFormValues(s.inputs), ...seed })
+        } else {
+          setValues(seedFormValues(s.inputs))
+        }
       })
       .catch((e) => setError(e.message))
   }, [selected])
@@ -432,9 +446,10 @@ export default function App() {
         // Different template — let the schema effect apply the restore.
         // Suppress the standard-table auto-open: we're restoring saved inputs,
         // not starting a fresh pick.
-        pendingRestore.current = { template: run.template, inputs: run.inputs, job: restoredJob }
+        const pick = variantNameFor(run.template, run.inputs)
+        pendingRestore.current = { template: pick, inputs: run.inputs, job: restoredJob }
         suppressAutoOpen.current = true
-        setSelected(run.template)
+        setSelected(pick)
       }
     } catch (e) {
       setError(`Could not open job: ${(e as Error).message}`)
@@ -523,9 +538,10 @@ export default function App() {
         setResult(res)
         setEdited(false)
       } else {
-        pendingRestore.current = { template: order.template, inputs: order.inputs, job: restoredJob }
+        const pick = variantNameFor(order.template, order.inputs)
+        pendingRestore.current = { template: pick, inputs: order.inputs, job: restoredJob }
         suppressAutoOpen.current = true
-        setSelected(order.template)
+        setSelected(pick)
       }
     } catch (e) {
       setError(`Could not open the order: ${(e as Error).message}`)
@@ -650,7 +666,8 @@ export default function App() {
 
   function pickSearchMatch(name: string) {
     setQuery('')
-    if (name !== selected) setSelected(name)
+    const pick = variantNameFor(name, {})
+    if (pick !== selected) setSelected(pick)
   }
 
   const summary = useMemo(() => {
@@ -793,7 +810,11 @@ export default function App() {
             value={selected}
             onChange={(e) => setSelected(e.target.value)}
           >
-            {templates.map((t) => <option key={t} value={t}>{t}</option>)}
+            {groupTemplates(expandTemplates(templates)).map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.items.map((t) => <option key={t} value={t}>{t}</option>)}
+              </optgroup>
+            ))}
           </select>
 
           <div className="job-row">
@@ -811,7 +832,7 @@ export default function App() {
 
           {schema && (
             <DynamicForm fields={schema.inputs} values={values} onChange={onFieldChange}
-              layout={selected ? TEMPLATE_LAYOUTS[selected] : undefined} />
+              layout={selected ? TEMPLATE_LAYOUTS[baseTemplate(selected)] : undefined} />
           )}
 
           <button className="btn-generate" onClick={onGenerate} disabled={loading || !schema}>

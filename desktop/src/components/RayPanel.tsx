@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { ChatMessage } from '../api'
 import type { FormState } from '../types'
 import {
@@ -81,6 +82,12 @@ export default function RayPanel({
   template, inputs, resultNonce, hasResult, mascot, prevInputs, seed,
 }: Props) {
   const [enabled, setEnabled] = useState<boolean | null>(null)
+  // Ray lives in a right-side drawer: the barlist stays readable while he
+  // talks about it, and a closed drawer costs nothing but the dock button.
+  const [open, setOpen] = useState(false)
+  // Set when Ray finishes writing while the drawer is shut, so the dock button
+  // can say "there's something here" instead of silently swallowing the reply.
+  const [unread, setUnread] = useState(false)
   const [keyInput, setKeyInput] = useState('')
   const [explanation, setExplanation] = useState('')
   const [explaining, setExplaining] = useState(false)
@@ -92,6 +99,7 @@ export default function RayPanel({
   const [error, setError] = useState<string | null>(null)
   const threadRef = useRef<HTMLDivElement>(null)
   const sectionRef = useRef<HTMLElement>(null)
+  const fabRef = useRef<HTMLButtonElement>(null)
   // Mirrors `messages` so the seeded-question effect appends to the current
   // thread rather than a stale copy captured at effect-definition time.
   const messagesRef = useRef<ChatMessage[]>([])
@@ -119,6 +127,31 @@ export default function RayPanel({
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight })
   }, [messages, thinking])
 
+  // Esc closes the drawer, the way every other overlay on the web does.
+  useEffect(() => {
+    if (!open) return
+    const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    window.addEventListener('keydown', onEsc)
+    return () => window.removeEventListener('keydown', onEsc)
+  }, [open])
+
+  // Opening clears the unread mark and moves focus into the drawer; closing
+  // hands focus back to the dock button so the keyboard never lands nowhere.
+  useEffect(() => {
+    if (open) {
+      setUnread(false)
+      sectionRef.current?.focus()
+    } else {
+      fabRef.current?.focus()
+    }
+  }, [open])
+
+  // Ray wrote something while shut → badge the dock button.
+  useEffect(() => {
+    if (!open && (explanation || messages.length > 0)) setUnread(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [explanation, messages.length])
+
   const send = useCallback(async (text: string) => {
     const question = text.trim()
     if (!question || thinkingRef.current) return
@@ -144,7 +177,7 @@ export default function RayPanel({
   // A bar's "Ask Ray" button was clicked in the barlist table.
   useEffect(() => {
     if (!seed?.question) return
-    sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    setOpen(true)
     void send(seed.question)
     // Fire once per click, not on every unrelated re-render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -229,31 +262,22 @@ export default function RayPanel({
     </div>
   )
 
-  // No key configured. On the hosted app the user can't set one (server-managed);
-  // on the desktop/local build, offer the key field.
-  if (enabled === false) {
-    return (
-      <section className="ray" ref={sectionRef}>
-        {head}
-        <div className="ray-setup">
-          <p>Connect an Anthropic API key to turn Ray on. It stays on this machine.</p>
-          <div className="ray-setup-row">
-            <input type="password" placeholder="sk-ant-..." value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)} />
-            <button onClick={saveKey}>Enable Ray</button>
-          </div>
-          {error && <div className="ray-error">{error}</div>}
-        </div>
-      </section>
-    )
-  }
-
   const showButtons = hasResult && !explanation && !explaining
 
-  return (
-    <section className="ray" ref={sectionRef}>
-      {head}
-
+  // No key configured. On the hosted app the user can't set one (server-managed);
+  // on the desktop/local build, offer the key field.
+  const body = enabled === false ? (
+    <div className="ray-setup">
+      <p>Connect an Anthropic API key to turn Ray on. It stays on this machine.</p>
+      <div className="ray-setup-row">
+        <input type="password" placeholder="sk-ant-..." value={keyInput}
+          onChange={(e) => setKeyInput(e.target.value)} />
+        <button onClick={saveKey}>Enable Ray</button>
+      </div>
+      {error && <div className="ray-error">{error}</div>}
+    </div>
+  ) : (
+    <>
       {!hasResult && (
         <p className="ray-idle">Generate a barlist and I'll walk you through every bar,
         what it does and where the numbers come from.</p>
@@ -303,15 +327,55 @@ export default function RayPanel({
       )}
 
       {error && <div className="ray-error">{error}</div>}
+    </>
+  )
 
-      {(explanation || messages.length > 0) && !explaining && (
-        <div className="ray-ask">
-          <textarea rows={1} placeholder="Ask Ray a follow-up…" value={draft}
-            onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown} />
-          <button onClick={() => { const t = draft; setDraft(''); void send(t) }}
-            disabled={thinking || !draft.trim()}>Ask</button>
+  // Portalled to <body> so no ancestor's transform/overflow can trap the fixed
+  // positioning, and so the drawer overlays the barlist instead of shifting it.
+  return createPortal(
+    <>
+      <button
+        ref={fabRef}
+        className={`ray-dock${open ? ' is-open' : ''}`}
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label={open ? 'Close Ray' : 'Ask Ray about this barlist'}
+        title={open ? 'Close Ray' : 'Ask Ray about this barlist'}
+      >
+        <MascotIcon size={26} src={mascot} />
+        <span className="ray-dock-label">Ray</span>
+        {unread && !open && <span className="ray-dock-dot" aria-hidden />}
+      </button>
+
+      {/* Scrim only matters on narrow screens, where the drawer covers the
+          table; on desktop the table stays visible and clickable beside it. */}
+      <div className={`ray-scrim${open ? ' is-open' : ''}`} onClick={() => setOpen(false)} aria-hidden />
+
+      <section
+        className={`ray ray-drawer${open ? ' is-open' : ''}`}
+        ref={sectionRef}
+        role="dialog"
+        aria-label="Ray"
+        tabIndex={-1}
+        inert={!open}
+      >
+        <div className="ray-drawer-head">
+          {head}
+          <button className="ray-close" onClick={() => setOpen(false)} aria-label="Close">×</button>
         </div>
-      )}
-    </section>
+
+        <div className="ray-drawer-body">{body}</div>
+
+        {enabled !== false && (explanation || messages.length > 0) && !explaining && (
+          <div className="ray-ask">
+            <textarea rows={1} placeholder="Ask Ray a follow-up…" value={draft}
+              onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown} />
+            <button onClick={() => { const t = draft; setDraft(''); void send(t) }}
+              disabled={thinking || !draft.trim()}>Ask</button>
+          </div>
+        )}
+      </section>
+    </>,
+    document.body,
   )
 }

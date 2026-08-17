@@ -1847,6 +1847,117 @@ table.barlist .shape-img {
   border-left: 3px solid var(--accent);
   border-radius: 12px;
 }
+
+/* ── Ray drawer ──────────────────────────────────────────────
+   Ray is an overlay, not a block in the results column: the barlist stays
+   where it is and stays readable while he explains it. Closed, he costs
+   only the dock button in the corner. */
+.ray-dock {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px 9px 11px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.13);
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+}
+.ray-dock:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18); }
+.ray-dock svg { display: block; flex: none; }
+.ray-dock-label { font-weight: 700; font-size: 0.92rem; }
+/* Open → the drawer has its own close control; the dock gets out of the way. */
+.ray-dock.is-open { opacity: 0; pointer-events: none; transform: translateY(8px); }
+.ray-dock-dot {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  background: #b42318;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+}
+
+.ray-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.24s ease, visibility 0.24s;
+}
+
+.ray.ray-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 70;
+  width: min(430px, 100vw);
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: none;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: -8px 0 28px rgba(0, 0, 0, 0.14);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform 0.26s cubic-bezier(0.32, 0.72, 0, 1), visibility 0.26s;
+}
+.ray.ray-drawer.is-open { transform: translateX(0); visibility: visible; }
+.ray.ray-drawer:focus { outline: none; }
+
+.ray-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.ray-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ray-close:hover { background: var(--bg); color: var(--ink); }
+
+/* The one scrolling region: the walkthrough runs long, the ask box below it
+   must not scroll away with it. */
+.ray-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 18px;
+}
+
+@media (max-width: 720px) {
+  .ray.ray-drawer { width: 100vw; border-left: none; }
+  .ray-scrim.is-open { opacity: 1; visibility: visible; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ray-dock, .ray-scrim, .ray.ray-drawer { transition: none; }
+}
 .ray-head { display: flex; align-items: center; gap: 12px; }
 .ray-head svg { display: block; flex: none; }
 .ray-titles { display: flex; flex-direction: column; line-height: 1.2; }
@@ -1928,6 +2039,9 @@ table.barlist .shape-img {
   max-height: 320px;
   overflow-y: auto;
 }
+/* In the drawer the body is already the scroller — a second nested one here
+   would give the thread its own trapped scrollbar. */
+.ray-drawer .ray-thread { max-height: none; overflow-y: visible; }
 .ray-msg {
   max-width: 86%;
   padding: 9px 13px;
@@ -1941,6 +2055,14 @@ table.barlist .shape-img {
 .ray-msg.ray-thinking { color: var(--muted); font-style: italic; }
 
 .ray-ask { display: flex; gap: 8px; margin-top: 12px; align-items: flex-end; }
+/* Pinned under the scrolling body, so the follow-up box is always reachable. */
+.ray-drawer .ray-ask {
+  flex: none;
+  margin: 0;
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--line-soft);
+  background: var(--panel);
+}
 .ray-ask textarea {
   flex: 1;
   resize: none;
