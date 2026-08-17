@@ -39,7 +39,7 @@ class GT4InletTemplate(BaseTemplate):
                        hint="8\" nominal per D73D Table C."),
             InputField("num_structures", int, label="Number of Inlets",
                        min=1, max=20, default=1,
-                       hint="Informational count."),
+                       hint="Multiply the bar list by this count"),
         ]
         self.rules = [
             "rule_gt4_validate",

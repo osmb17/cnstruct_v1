@@ -36,7 +36,7 @@ class GT3InletTemplate(BaseTemplate):
                        hint="6\" standard per Dane / D72D."),
             InputField("num_structures", int, label="Number of Inlets",
                        min=1, max=20, default=1,
-                       hint="Informational count."),
+                       hint="Multiply the bar list by this count"),
         ]
         self.rules = [
             "rule_gt3_validate",

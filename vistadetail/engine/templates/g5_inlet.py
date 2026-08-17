@@ -32,7 +32,7 @@ class G5InletTemplate(BaseTemplate):
                        hint="6\" standard; up to 10\" if the inspector approves."),
             InputField("num_structures", int, label="Number of Inlets",
                        min=1, max=20, default=1,
-                       hint="Informational count."),
+                       hint="Multiply the bar list by this count"),
         ]
         self.rules = [
             "rule_g5_validate",

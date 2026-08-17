@@ -169,6 +169,7 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
       ],
     },
     { name: 'Pipe', items: ['pipe_qty', 'pipe_dia_in'] },
+    { name: 'Quantity', items: ['num_structures'] },
   ],
 
   'Junction Structure': [

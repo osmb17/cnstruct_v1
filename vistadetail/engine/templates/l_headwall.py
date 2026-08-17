@@ -67,6 +67,12 @@ class LHeadwallTemplate(BaseTemplate):
                      "standard-plan table width. Drives transverse footing / D-bar / "
                      "pipe-opening cut lengths (length = width − 4\").",
             ),
+            InputField(
+                "num_structures", int, label="Number of Headwalls",
+                min=1, max=20, default=1,
+                group="Quantity",
+                hint="Multiply the bar list by this count",
+            ),
         ]
 
         self.rules = [

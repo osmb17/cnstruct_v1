@@ -57,7 +57,7 @@ class GOLInletTemplate(BaseTemplate):
                        hint="Drives the opening bars and hoops. Hoop OD = pipe + 6\"."),
             InputField("num_structures", int, label="Number of Inlets",
                        min=1, max=20, default=1,
-                       hint="Informational count."),
+                       hint="Multiply the bar list by this count"),
         ]
         self.rules = [
             "rule_gol_validate",

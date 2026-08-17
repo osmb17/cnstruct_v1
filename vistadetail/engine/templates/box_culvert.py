@@ -44,6 +44,13 @@ class BoxCulvertTemplate(BaseTemplate):
                 group="Loading",
                 hint="Maximum earth cover over the roof slab — governs D80 table row selection",
             ),
+            InputField(
+                "num_structures", int, label="Number of Culverts",
+                min=1, max=20, default=1,
+                group="Quantity",
+                hint="Multiply the bar list by this count. For a longer single "
+                     "barrel, raise Barrel Length instead.",
+            ),
         ]
 
         self.rules = [
