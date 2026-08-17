@@ -57,8 +57,8 @@ class G2ExpandedInletTemplate(BaseTemplate):
             InputField(
                 "wall_height_ft", float,
                 label="Wall Height (ft)",
-                min=2.0, max=20.0, default=5.0,
-                hint="Bottom of footing to top of wall",
+                min=1.0, max=20.0, default=5.0,
+                hint="Bottom of footing to top of wall (1'-0\" minimum per D72)",
             ),
             InputField(
                 "wall_thick_in", int,

@@ -55,7 +55,8 @@ class G2InletTopTemplate(BaseTemplate):
                 "wall_height_ft", float,
                 label="Height",
                 min=1.0, max=20.0, default=7.0,
-                hint="Height from top of existing box to top of grade",
+                hint="Height from top of existing box to top of grade "
+                     "(1'-0\" minimum per D72)",
             ),
             InputField(
                 "grate_type", str,

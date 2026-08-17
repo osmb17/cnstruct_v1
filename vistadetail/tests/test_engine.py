@@ -3547,6 +3547,9 @@ class TestShallowG2Box:
     The form used to reject anything under 2'-0", and the horizontal rule
     assumed a full 2 ft of #6 @4oc plus a #5 zone below it — on an 18" wall
     that is more top zone than wall.
+
+    The floor is 1'-0" across the G2 family (D72, Dane 8-16-26); 1'-6" stays
+    here as the case his barlist actually covers.
     """
 
     PARAMS = {"x_dim_ft": 56/12, "y_dim_ft": 56/12, "wall_thick_in": 10,
@@ -3585,6 +3588,24 @@ class TestShallowG2Box:
         """The old 2'-0" minimum still produces the full top zone."""
         top = [b for b in self._bars(2.0) if "Top 2ft" in (b.notes or "")]
         assert top[0].qty == 24
+
+    def test_one_foot_wall_is_the_floor(self):
+        """1'-0" is the D72 minimum (Dane 8-16-26): accepted, and the top zone
+        clamps to CEIL(12/4) x 2 walls x 2 directions = 12."""
+        top = [b for b in self._bars(1.0) if "Top 2ft" in (b.notes or "")]
+        assert len(top) == 1 and top[0].qty == 12
+        assert all(b.qty > 0 for b in self._bars(1.0))
+
+    @pytest.mark.parametrize("name", ["G2 Inlet", "G2 Expanded Inlet",
+                                      "G2 Inlet Top", "G2 Expanded Inlet Top"])
+    def test_one_foot_floor_across_the_g2_family(self, name):
+        """Every G2 takes 1'-0" and none takes less."""
+        from vistadetail.engine.templates import TEMPLATE_REGISTRY
+        field = [f for f in TEMPLATE_REGISTRY[name].inputs
+                 if f.name == "wall_height_ft"][0]
+        assert field.min == 1.0
+        with pytest.raises(ValueError, match="< min"):
+            field.validate(0.9)
 
 
 # ===========================================================================
