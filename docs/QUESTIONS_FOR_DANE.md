@@ -427,10 +427,6 @@ leg, so the letters have to be right.
 - **Type 13.** You narrowed it to B, C, K, O and R back in June, which is what I
   use. The generic chart also carries D, G and J. Is the narrow set the whole
   story for the work we do, or should the drawing show all of them?
-- **The G2 hoop I call an S6.** The chart's S6 is an open-top stirrup with two
-  short returns. Mine is a closed rectangular hoop with a lap leg, which is a
-  different bar. Is my shape name a Vista shop code that collides with the
-  chart, or do I have the wrong type?
 
 ---
 

@@ -779,19 +779,41 @@ The G5 curb splice dowels are still emitted as before; only the plan-view label
 changed, so removing the "spliced dowels" caption from the drawing did not
 touch the barlist.
 
-**The three questions this raised for Dane** (the hoop lap sitting in K, which
-letter set governs a type 13 drawing, and whether our "S6" hoop is really the
-chart's S6) are written up in `QUESTIONS_FOR_DANE.md` under "Bend chart and
-dimension letters". They live there rather than here so there is one outward
-ask to send him, not two versions to keep in step.
+**And one answered on the spot.** We had asked whether our "S6" hoop was really
+the chart's S6, since the chart's S6 is an open-top stirrup and ours is a closed
+rectangular hoop with a lap leg. Waldo confirmed on 2026-08-16 that S6 is
+correct as we use it: the bar fills exactly A, B, C, D and G, which is what
+`bend_types.py` defines S6 as, and `s6.png` draws that bar. Question withdrawn,
+no change made.
 
-### Not for Dane: eleven drawings still to be redrawn
+**The two questions still open for Dane** (the hoop lap sitting in K, and which
+letter set governs a type 13 drawing) are written up in `QUESTIONS_FOR_DANE.md`
+under "Bend chart and dimension letters". They live there rather than here so
+there is one outward ask to send him, not two versions to keep in step.
 
-Only Str, U, T9 and T2 have drawings whose legs match the chart, so only those
-four show letters. The rest (L, Hook, L13, C, S, Hoop, Rect, Rng, S6, T14, Z)
-render unlabelled, deliberately, because a letter on the wrong leg is worse
-than no letter. Waldo is redrawing them; each one goes live by adding its name
-to `LETTERED_SHAPES` in `web/shapes.py`. No code change needed per shape.
+### Not for Dane: three shapes still without a proper drawing
+
+This shrank a long way once the expanded row started using artwork we already
+had. A row now draws, in order of preference: the bar-bend chart figure for its
+bend type (`static/shapes/Type<N>.png`, which carries its own letters), then our
+own geometry where the letters have been reconciled leg by leg, then the shape's
+uploaded artwork (`s6.png`, `t14.png`, `Cbar.png`, already driving the Type
+column).
+
+Sweeping every template, only three combinations still fall through to bare
+unlettered geometry:
+
+| Shape | Bend | Why it falls through |
+|---|---|---|
+| `Rect` | T1 | letter type, so no `Type<N>.png`, and no uploaded art |
+| `Rng` | T3 | same. The `Rng`/10 ring is fine, it picks up `Type10.png` |
+| `S` | 27 | no `Type27.png`; `_PNG_ALIAS` points "S" at a `Standees.png` that is not in the repo |
+
+The cheapest fix for each is to drop a file into `static/shapes/`: `Type27.png`
+for the standee, or shape-named art for `Rect` and the T3 ring. Both are picked
+up on the next deploy with no code change. Redrawing geometry and adding the
+name to `LETTERED_SHAPES` in `web/shapes.py` is still an option, but it is now
+the more expensive path.
 
 ---
 
