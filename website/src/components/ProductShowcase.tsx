@@ -1,13 +1,18 @@
 import { EXPORT_FORMATS } from "@/lib/site";
 
-/** A representative barlist row (illustrative — mirrors the app's columns). */
+/**
+ * A representative barlist row (illustrative — mirrors the app's columns).
+ * Marks follow the engine convention: bar size drives the hundreds digit
+ * (#4 → 400-series, #5 → 500-series), numbered in list order. Straight bars
+ * carry no mark, same as calculator._apply_numeric_marks().
+ */
 const ROWS = [
-  { mark: "VW", size: "#5", qty: 18, len: "6'-7\"", bend: "2", a: "60\"", b: "12\"", d: "" },
-  { mark: "CB", size: "#5", qty: 24, len: "8'-9\"", bend: "11", a: "80\"", b: "12\"", d: "14\"" },
-  { mark: "WH", size: "#5", qty: 14, len: "9'-4\"", bend: "Str", a: "", b: "", d: "" },
-  { mark: "TF", size: "#4", qty: 12, len: "4'-2\"", bend: "2", a: "38\"", b: "9\"", d: "" },
-  { mark: "LI", size: "#5", qty: 16, len: "5'-1\"", bend: "11", a: "44\"", b: "12\"", d: "14\"" },
-  { mark: "PV", size: "#5", qty: 8, len: "7'-0\"", bend: "2", a: "66\"", b: "12\"", d: "" },
+  { mark: "500", size: "#5", qty: 18, len: "6'-7\"", bend: "2", a: "60\"", b: "12\"", d: "" },
+  { mark: "501", size: "#5", qty: 24, len: "8'-9\"", bend: "11", a: "80\"", b: "12\"", d: "14\"" },
+  { mark: "", size: "#5", qty: 14, len: "9'-4\"", bend: "Str", a: "", b: "", d: "" },
+  { mark: "400", size: "#4", qty: 12, len: "4'-2\"", bend: "2", a: "38\"", b: "9\"", d: "" },
+  { mark: "502", size: "#5", qty: 16, len: "5'-1\"", bend: "11", a: "44\"", b: "12\"", d: "14\"" },
+  { mark: "503", size: "#5", qty: 8, len: "7'-0\"", bend: "2", a: "66\"", b: "12\"", d: "" },
 ];
 
 function HeadwallDiagram() {
@@ -94,7 +99,7 @@ export default function ProductShowcase() {
           <div className="overflow-x-auto p-5">
             <div className="mb-3 flex items-center justify-between">
               <span className="text-sm font-semibold text-ink">Barlist</span>
-              <span className="font-mono text-xs text-muted">{ROWS.length} marks · 92 bars</span>
+              <span className="font-mono text-xs text-muted">{ROWS.filter((r) => r.mark).length} marks · 92 bars</span>
             </div>
             <table className="w-full border-collapse text-left font-mono text-xs">
               <thead>
@@ -105,8 +110,8 @@ export default function ProductShowcase() {
                 </tr>
               </thead>
               <tbody>
-                {ROWS.map((r) => (
-                  <tr key={r.mark} className="border-b border-line-soft text-ink">
+                {ROWS.map((r, i) => (
+                  <tr key={r.mark || `str-${i}`} className="border-b border-line-soft text-ink">
                     <td className="px-2 py-2 font-semibold">{r.mark}</td>
                     <td className="px-2 py-2">{r.size}</td>
                     <td className="px-2 py-2">{r.qty}</td>
