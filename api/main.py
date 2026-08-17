@@ -697,15 +697,19 @@ def bend_shapes(request: Request, response: Response) -> Any:
 
 
 @app.get("/api/bend-figure/{bend_type}")
-def bend_figure(bend_type: str, request: Request) -> Response:
+def bend_figure(bend_type: str, request: Request, v: str = "") -> Response:
     """The bar-bend chart figure for one bend type, as a PNG.
 
     Fetched lazily when a row is expanded rather than bundled into
     /api/bend-shapes: there are 20 of these and they total roughly 800KB, so
     inlining them would put the whole set on every session to show one.
 
-    Content-hashed ETag plus a long max-age: the bytes only change when a
-    figure is redrawn, and then the hash changes with them.
+    Cached by content, not by time. A redrawn figure keeps its filename, so a
+    plain max-age would leave browsers showing the old artwork until it expired.
+    The app appends ?v=<content hash> (served in /api/bend-shapes, which is
+    itself ETag-validated), so a redraw changes the URL and is picked up at
+    once, while an unchanged figure can be cached indefinitely. Without ?v we
+    fall back to revalidating, since we cannot tell a stale URL from a fresh one.
     """
     from web import shapes as _shapes
 
@@ -713,7 +717,9 @@ def bend_figure(bend_type: str, request: Request) -> Response:
     if png is None:
         raise HTTPException(status_code=404, detail=f"No figure for bend type {bend_type}")
     etag = '"' + hashlib.sha256(png).hexdigest()[:16] + '"'
-    headers = {"Cache-Control": "public, max-age=86400", "ETag": etag}
+    cache = ("public, max-age=31536000, immutable" if v
+             else "public, max-age=0, must-revalidate")
+    headers = {"Cache-Control": cache, "ETag": etag}
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=headers)
     return Response(content=png, media_type="image/png", headers=headers)

@@ -1341,6 +1341,41 @@ table.barlist tr.bend-detail-row > td {
   color: var(--text);
 }
 
+/* Bar drawn to its own proportions, letter + value on each leg (shop-drawing
+   form). Sized so a barlist row's worth of detail reads at a glance. */
+.bend-outline {
+  width: 100%; max-width: 560px; height: auto;
+  color: var(--text);
+  margin: 2px 0 4px;
+}
+.bend-outline-label {
+  font-size: 21px;
+  fill: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  stroke: none;
+}
+.bend-outline-letter { font-weight: 700; fill: var(--muted); }
+
+/* Bend-type figure with this bar's values printed beside the drawn letters.
+   Values are positioned as a percentage of the image so they track it at any
+   size. Anchor fractions live in web/shapes.py (BEND_FIGURE_ANCHORS). */
+.bend-figure-plot {
+  position: relative; display: inline-block;
+  width: 100%; max-width: 440px;
+}
+.bend-figure-plot .bend-figure { display: block; width: 100%; max-width: none; }
+.bend-figure-value {
+  position: absolute;
+  /* Anchor is the letter's own centre; sit the value just under it. */
+  transform: translate(-50%, 0.95em);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem; font-weight: 700;
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface-2, #f6f7f9) 88%, transparent);
+  padding: 0 3px; border-radius: 3px;
+  white-space: nowrap; pointer-events: none;
+}
+
 /* Ready-made bar-bend chart figure, with the bar's own values beside it. */
 .bend-figure-row {
   display: flex; align-items: flex-start; gap: 28px; flex-wrap: wrap;

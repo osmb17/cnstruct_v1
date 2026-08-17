@@ -16,6 +16,7 @@ Adding a new shape icon:
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import math
 import re
@@ -153,6 +154,58 @@ _ALL_SHAPES: tuple[str, ...] = (
     "Str", "L", "Hook", "L13", "U", "C", "S", "Hoop", "Rect", "Rng",
     "S6", "T14", "Z", "T2", "T9",
 )
+
+
+# ── Leg paths: the shop-drawing renderer ──────────────────────────────────────
+#
+# A shape as an ordered walk: each leg says which dimension letter it carries
+# and which way it runs, as a unit vector in screen coordinates (y down). Walk
+# it with a bar's actual leg values and you get that bar drawn to its own
+# proportions, with every value on the correct side. That is the form Dane's
+# barlists use — his mk 502 hoop reads 1-5 across the top, 0-6.5 down the left,
+# 1-5 along the bottom, 0-5.5 up the right — and it is what a shop drawing
+# needs, because a fixed picture cannot carry this bar's numbers.
+#
+# ``inset`` marks a leg that laps back alongside the bar rather than continuing
+# the outline (the tail on a lapped hoop); it is drawn shifted inward so it
+# reads as a separate leg instead of covering the one beneath it.
+#
+# Deliberately only the shapes whose leg order has been checked against a real
+# barlist. A shape absent here falls back to the static drawing: a shop drawing
+# that confidently puts a value on the wrong leg is worse than no drawing.
+BEND_PATHS: dict[str, list[dict]] = {
+    # Straight bar: one run, labelled with the bar's overall length.
+    "Str":  [{"letter": "A", "dx": 1, "dy": 0, "use_length": True}],
+
+    # No entry for U, L, Hook, C, L13 or S6 on purpose: each has drawn artwork
+    # whose letters are already in the picture, which beats anything derived
+    # here. A path is only for a shape with no artwork, or one whose artwork is
+    # the wrong picture (see Rng).
+
+    # Circular ring. Not a walk of straight legs: O is the diameter across the
+    # middle and K the lap alongside. Typed bend 10 in the engine, but the
+    # type 10 figure is a D-shape half-circle hoop, which is the wrong picture
+    # for a ring, so this path deliberately wins over that figure.
+    "Rng":  [{"letter": "O", "dx": 0, "dy": 0, "kind": "diameter"},
+             {"letter": "K", "dx": 0, "dy": 0, "kind": "side"}],
+
+    # Closed rectangular tie: B top, E right, D bottom, C left.
+    "Rect": [{"letter": "B", "dx": 1, "dy": 0},
+             {"letter": "E", "dx": 0, "dy": 1},
+             {"letter": "D", "dx": -1, "dy": 0},
+             {"letter": "C", "dx": 0, "dy": -1}],
+}
+
+
+# Shapes whose own drawing must be used even though a figure exists for their
+# bend type, because that figure is the wrong picture. Ring bars are typed bend
+# 10, but the type 10 figure is a D-shape half-circle hoop.
+PATH_FIRST_SHAPES: tuple[str, ...] = ("Rng",)
+
+
+def bend_path(shape: str) -> list[dict] | None:
+    """The leg walk for *shape*, or None if it has no checked leg order."""
+    return BEND_PATHS.get(shape)
 
 
 def shape_segments(shape: str) -> list[dict]:
@@ -361,6 +414,52 @@ def _svg_fallback(shape: str) -> str:
 # Keyed by BEND TYPE (the number in the Bend # column), not by shape name.
 _FIGURE_RE = re.compile(r"^Type(\d+)\.png$")
 
+# Figures for shapes that have no numeric bend type, so no Type<N>.png. Keyed by
+# shape name; the value is a filename in static/shapes. An explicit dict rather
+# than a naming convention, so the key can never be caller-supplied text.
+SHAPE_FIGURE_FILES: dict[str, str] = {
+    "S6":  "s6barlistclickable.png",
+    "T14": "t14clickable.png",
+}
+
+
+# Where each dimension letter sits on its figure, as a fraction of the image
+# (0,0 top-left). The letters are already drawn into the artwork, so the app
+# only has to put THIS bar's value beside the matching letter. Read off each
+# PNG by eye; correct a number here if a value lands in the wrong place, which
+# is a one-line change and needs no redraw.
+#
+# Only the types whose figure has actually been looked at. A type absent here
+# still shows its figure, just without values printed on it.
+BEND_FIGURE_ANCHORS: dict[str, dict[str, tuple[float, float]]] = {
+    # Straight bar with a hook each end.
+    "1":  {"A": (0.085, 0.20), "J": (0.29, 0.46), "B": (0.50, 0.79), "G": (0.90, 0.22)},
+    # Staple / U-bar.
+    "2":  {"A": (0.16, 0.36), "B": (0.50, 0.77), "G": (0.82, 0.36)},
+    # Straight bar with an angled hook at each end (box culvert A/E bars).
+    "8":  {"A": (0.125, 0.37), "B": (0.53, 0.32), "G": (0.865, 0.65)},
+    # D-shape half-circle hoop.
+    "10": {"B": (0.48, 0.12), "R": (0.62, 0.55), "A": (0.07, 0.71),
+           "C": (0.92, 0.70), "O": (0.50, 0.87)},
+    # Hook bar: long bottom run D, vertical B, small hook A/J at the top.
+    "11": {"O": (0.56, 0.15), "A": (0.31, 0.30), "J": (0.21, 0.39), "B": (0.12, 0.45),
+           "R": (0.25, 0.61), "C": (0.17, 0.78), "D": (0.63, 0.84)},
+    # Battered stem bar with a hook foot (wingwall c-bar).
+    "13": {"K": (0.28, 0.13), "B": (0.22, 0.39), "R": (0.28, 0.58), "C": (0.17, 0.73),
+           "J": (0.73, 0.65), "G": (0.90, 0.64), "D": (0.59, 0.76), "O": (0.55, 0.88)},
+
+    # Lapped rectangular hoop, keyed by shape (S6 has no numeric bend type).
+    # B top, C left short leg, D bottom, A right short leg, G the lap.
+    "S6": {"B": (0.44, 0.09), "C": (0.11, 0.50), "D": (0.45, 0.91),
+           "A": (0.89, 0.50), "G": (0.61, 0.50)},
+
+    # Notched (stepped) hoop, G2 expanded inlet. C tops the upper box, B is the
+    # step, G tops the lower box, F the left edge, E the bottom, D the right.
+    # No A on the artwork, so an A value simply is not placed.
+    "T14": {"C": (0.63, 0.04), "B": (0.55, 0.24), "G": (0.32, 0.28),
+            "D": (0.88, 0.45), "F": (0.086, 0.55), "E": (0.49, 0.87)},
+}
+
 
 def bend_figure_types() -> list[str]:
     """Bend-type numbers that have a ready-made figure, low to high."""
@@ -369,7 +468,26 @@ def bend_figure_types() -> list[str]:
         m = _FIGURE_RE.match(p.name)
         if m:
             nums.append(m.group(1))
-    return sorted(nums, key=int)
+    keys = sorted(nums, key=int)
+    # Shape-keyed figures ride the same list and the same endpoint.
+    keys += [s for s, f in SHAPE_FIGURE_FILES.items() if (_SHAPES_DIR / f).is_file()]
+    return keys
+
+
+def bend_figure_versions() -> dict[str, str]:
+    """Short content hash per figure, for cache busting.
+
+    A redrawn figure keeps its filename, so without this a browser holding the
+    old bytes under a long max-age would show stale artwork for a day. The hash
+    rides in the URL, so redrawing changes the URL and the new image is fetched
+    at once while unchanged ones stay cached indefinitely.
+    """
+    out: dict[str, str] = {}
+    for key in bend_figure_types():
+        png = bend_figure_bytes(key)
+        if png:
+            out[key] = hashlib.sha256(png).hexdigest()[:10]
+    return out
 
 
 def bend_figure_bytes(bend_type: str) -> bytes | None:
@@ -380,9 +498,15 @@ def bend_figure_bytes(bend_type: str) -> bytes | None:
     traversal attempt, a letter type like "T14") returns None rather than
     building a path out of caller-supplied text.
     """
-    if not bend_type.isdigit():
+    if bend_type.isdigit():
+        name = f"Type{bend_type}.png"
+    elif bend_type in SHAPE_FIGURE_FILES:
+        # A shape-keyed figure. The filename comes from the dict above, never
+        # from the caller, so the key being arbitrary text is harmless.
+        name = SHAPE_FIGURE_FILES[bend_type]
+    else:
         return None
-    path = _SHAPES_DIR / f"Type{bend_type}.png"
+    path = _SHAPES_DIR / name
     try:
         # resolve() then verify containment, so a symlink inside the shapes
         # directory cannot point the read somewhere else.
@@ -411,6 +535,10 @@ def bend_shape_geometry() -> dict:
     return {
         "canvas": {"w": _W, "h": _H},
         "figures": bend_figure_types(),
+        "anchors": BEND_FIGURE_ANCHORS,
+        "figure_versions": bend_figure_versions(),
+        "paths": BEND_PATHS,
+        "path_first": list(PATH_FIRST_SHAPES),
         "shapes": {
             name: {
                 "lettered": name in LETTERED_SHAPES,

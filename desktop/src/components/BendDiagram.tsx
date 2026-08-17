@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { bendFigureUrl, fetchBendShapes } from '../api'
 import type { BendSegment, BendShapes } from '../api'
 import { LEG_LETTERS } from './legLetters'
+import BendOutline from './BendOutline'
 import type { Bar } from '../types'
 
 // Large bend detail for one bar: the shape drawn big, with each leg's Caltrans
@@ -100,6 +101,11 @@ export default function BendDiagram({ bar }: { bar: Bar }) {
   // we have a file for, where our own drawing is only correct for the handful
   // reconciled leg by leg. The figure is generic, so the bar's actual values
   // go in a list beside it rather than on the drawing.
+  // First choice: draw this bar to its own proportions with every value on the
+  // correct side. Only shapes with a checked leg order have a path, and it is
+  // the only option that shows THIS bar rather than a picture of its type.
+  const path = geo.paths?.[bar.shape]
+
   const hasFigure = !!typeNum && (geo.figures?.includes(typeNum) ?? false)
   const shape = geo.shapes[bar.shape]
   // Letter types (S6, T14, T1 …) have no Type<N>.png, but most do have their own
@@ -125,6 +131,56 @@ export default function BendDiagram({ bar }: { bar: Bar }) {
     </div>
   )
 
+  // Best of all: the drawn figure for this bend type, with its letters already
+  // in the artwork, and this bar's values printed beside the matching letter.
+  // The letters are right because they were drawn in, not inferred by us.
+  // A figure can be keyed by bend type ("11") or, for shapes with no numeric
+  // type, by shape name ("S6"). The shape-keyed one wins: it was drawn for
+  // this exact bar, where the type figure is generic to the family.
+  const shapeFigure = geo.figures?.includes(bar.shape) ? bar.shape : ''
+  const figKey = shapeFigure || typeNum
+  const anchors = figKey ? geo.anchors?.[figKey] : undefined
+  const hasKeyedFigure = !!figKey && (geo.figures?.includes(figKey) ?? false)
+
+  // A shape's own leg path beats a bend-type figure. The figure is generic to
+  // the type and can be the wrong picture outright: ring bars are typed bend
+  // 10, but the type 10 figure is a D-shape half-circle hoop. Artwork drawn
+  // for this exact shape still wins over both.
+  const pathWins = !!path && (geo.path_first?.includes(bar.shape) ?? false)
+  if (path && !shapeFigure && (pathWins || !hasKeyedFigure || !anchors)) {
+    return (
+      <div className="bend-detail">
+        {typeHead}
+        <BendOutline path={path} bar={bar} />
+      </div>
+    )
+  }
+
+  if (hasKeyedFigure && anchors) {
+    const placed = filled.filter((L) => anchors[L])
+    return (
+      <div className="bend-detail">
+        {typeHead}
+        <div className="bend-figure-plot">
+          <img
+            className="bend-figure"
+            src={bendFigureUrl(figKey, geo.figure_versions?.[figKey])}
+            alt={`Bend detail for ${bar.mark || bar.shape} with its dimensions`}
+          />
+          {placed.map((L) => {
+            const [fx, fy] = anchors[L]
+            return (
+              <span key={L} className="bend-figure-value"
+                    style={{ left: `${fx * 100}%`, top: `${fy * 100}%` }}>
+                {legFor(L)}
+              </span>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
   if (hasFigure || useShapeArt) {
     return (
       <div className="bend-detail">
@@ -135,7 +191,7 @@ export default function BendDiagram({ bar }: { bar: Bar }) {
               zero height, which can stop the lazy observer ever firing. */}
           <img
             className="bend-figure"
-            src={hasFigure ? bendFigureUrl(typeNum) : bar.shape_uri}
+            src={hasFigure ? bendFigureUrl(typeNum, geo.figure_versions?.[typeNum]) : bar.shape_uri}
             alt={hasFigure
               ? `Bar bend chart figure for bend type ${typeNum}`
               : `Shape drawing for a ${bar.shape} bar`}

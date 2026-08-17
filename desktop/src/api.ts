@@ -1062,8 +1062,37 @@ export interface BendType {
   dims: string[]
 }
 
+// One leg of a shape's ordered walk: the dimension letter it carries and the
+// direction it runs, as a unit vector in screen coordinates (y down). Walking
+// these with a bar's own leg values draws that bar to its own proportions.
+export interface BendLeg {
+  letter: string
+  dx: number
+  dy: number
+  // Straight bars carry no leg dimension; label the run with the bar length.
+  use_length?: boolean
+  // A leg that laps back alongside the bar instead of continuing the outline.
+  inset?: boolean
+  // Not a straight leg. "diameter" draws a ring of this dimension with the
+  // value across its middle; "side" labels a dimension beside the ring (a lap).
+  kind?: 'diameter' | 'side'
+}
+
 export interface BendShapes {
   canvas: { w: number; h: number }
+  // Shapes whose leg order has been checked against a real barlist, and can
+  // therefore be drawn to proportion with each value on the correct side.
+  paths?: Record<string, BendLeg[]>
+  // Shapes whose own drawing must win over their bend type's figure, because
+  // that figure is the wrong picture (a ring is typed bend 10, but the type 10
+  // figure is a D-shape half-circle hoop).
+  path_first?: string[]
+  // Where each dimension letter sits on its bend-type figure, as a fraction of
+  // the image. The letters are drawn into the artwork; these say where to put
+  // this bar's value so it lands beside the matching letter.
+  anchors?: Record<string, Record<string, [number, number]>>
+  // Content hash per figure, for cache busting. See bendFigureUrl.
+  figure_versions?: Record<string, string>
   // Bend types with a ready-made chart figure (static/shapes/Type<N>.png).
   // Those already carry their dimension letters, drawn from the chart itself,
   // so the expanded row prefers them over our own geometry. Optional: during a
@@ -1073,10 +1102,13 @@ export interface BendShapes {
   bend_types: Record<string, BendType>
 }
 
-// URL of the bar-bend chart figure for a bend type. The browser loads it when
-// a row expands; the API serves it with a long max-age and an ETag.
-export function bendFigureUrl(bendType: string): string {
-  return `${BASE}/api/bend-figure/${encodeURIComponent(bendType)}`
+// URL of the bar-bend chart figure for a bend type. Pass the content hash from
+// BendShapes.figure_versions: a redrawn figure keeps its filename, so the hash
+// is what changes the URL and gets the new artwork past the browser cache.
+// Without it the API falls back to revalidating on every load.
+export function bendFigureUrl(bendType: string, version?: string): string {
+  const url = `${BASE}/api/bend-figure/${encodeURIComponent(bendType)}`
+  return version ? `${url}?v=${encodeURIComponent(version)}` : url
 }
 
 let bendShapesPromise: Promise<BendShapes> | null = null
