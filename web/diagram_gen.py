@@ -453,10 +453,12 @@ def _diag_expanded_inlet() -> bytes:
     _ext_dim_v(ax, 0, OY, OX, OX + 2.5, "Y", fontsize=9)
 
     # ── Annotation: 2'-11 3/8" left side (vertical) ───────────────────────
+    # Right-anchored just clear of the dimension line at x=-2.1, so the note
+    # grows leftward into the margin instead of running into the line.
     _ext_dim_v(ax, T, OY - T, 0, -2.1, "")
-    ax.text(-2.7, OY / 2,
+    ax.text(-2.35, OY / 2,
             "2\u2019-11\u215b\u201d Min OR\nPipe Penetration\nDiameter + 3\u201d Min\n(90\u201d Max)",
-            ha="center", va="center", fontsize=6.5, color=_DIM, linespacing=1.3)
+            ha="right", va="center", fontsize=6.5, color=_DIM, linespacing=1.3)
 
     # ── Annotation: 2'-11 3/8" bottom (horizontal) ────────────────────────
     _ext_dim_h(ax, T, OX - T, 0, -1.85, "")
@@ -609,13 +611,17 @@ def _diag_expanded_inlet_top() -> bytes:
     # Live parameter values
     H        = float(_LIVE_PARAMS.get("wall_height_ft", 5.917))
     Y_dim    = float(_LIVE_PARAMS.get("y_dim_ft", OY))
-    Y_exp    = float(_LIVE_PARAMS.get("y_expanded_ft", 8.0))
     scale    = OY / max(Y_dim, 0.1)
     H_rep    = max(1.5, min(H * scale, OY + 1.5))
 
     fig, ax = _fig(10.5, 9.5)
-    ax.set_xlim(-3.5, OX + 5.5)
-    ax.set_ylim(-3.2, OY + 2.8)
+    # Left margin holds the four-line clearance note, which is right-anchored
+    # beside the dimension line and grows outward from there.
+    ax.set_xlim(-4.8, OX + 5.5)
+    # Headroom above the box so the X dimension and the title clear each other.
+    # The title is drawn at 97% of the axes height, so it lands wherever the top
+    # edge is; too tight a limit puts it straight on top of the dimension.
+    ax.set_ylim(-3.2, OY + 4.4)
 
     # ── Outer concrete box ────────────────────────────────────────────────
     _rect(ax, 0, 0, OX, OY, fc=_CONCRETE, ec=_OUTLINE, lw=2.0)
@@ -662,18 +668,13 @@ def _diag_expanded_inlet_top() -> bytes:
     # ── Y exterior dimension (main box, right side inboard of H arrow) ────
     _ext_dim_v(ax, 0, OY, OX, OX + 2.0, "Y", fontsize=9)
 
-    # ── Y_exp note (expanded section Y — user input) ─────────────────────
-    y_exp_label = _fmt_dim_value("y_expanded_ft", Y_exp)
-    ax.text(OX / 2, OY + 2.55,
-            f"Yₑₓₚ = {y_exp_label}  (expanded section exterior Y)",
-            ha="center", va="top", fontsize=7.5, color=_LABEL,
-            style="italic")
-
     # ── Clearance annotations ─────────────────────────────────────────────
+    # Right-anchored just clear of the dimension line at x=-2.1, so the note
+    # grows leftward into the margin instead of running into the line.
     _ext_dim_v(ax, T, OY - T, 0, -2.1, "")
-    ax.text(-2.7, OY / 2,
+    ax.text(-2.35, OY / 2,
             "2\u2019-11\u215b\u201d Min OR\nPipe Penetration\nDiameter + 3\u201d Min\n(90\u201d Max)",
-            ha="center", va="center", fontsize=6.5, color=_DIM, linespacing=1.3)
+            ha="right", va="center", fontsize=6.5, color=_DIM, linespacing=1.3)
     _ext_dim_h(ax, T, OX - T, 0, -1.85, "")
     ax.text(OX / 2, -2.7,
             "2\u2019-11\u215b\u201d Min OR Pipe Penetration Diameter + 3\u201d Min (90\u201d Max)",

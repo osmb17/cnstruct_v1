@@ -104,7 +104,10 @@ export default function BendDiagram({ bar }: { bar: Bar }) {
   // First choice: draw this bar to its own proportions with every value on the
   // correct side. Only shapes with a checked leg order have a path, and it is
   // the only option that shows THIS bar rather than a picture of its type.
-  const path = geo.paths?.[bar.shape]
+  // Shape first, then bend type: a shape can mean different geometry under
+  // different types (C is a hooked straight bar under type 1, a hairpin under
+  // type 11), so the type-keyed path is the tie-breaker.
+  const path = geo.paths?.[bar.shape] ?? (typeNum ? geo.paths?.[typeNum] : undefined)
 
   const hasFigure = !!typeNum && (geo.figures?.includes(typeNum) ?? false)
   const shape = geo.shapes[bar.shape]
@@ -146,8 +149,12 @@ export default function BendDiagram({ bar }: { bar: Bar }) {
   // the type and can be the wrong picture outright: ring bars are typed bend
   // 10, but the type 10 figure is a D-shape half-circle hoop. Artwork drawn
   // for this exact shape still wins over both.
-  const pathWins = !!path && (geo.path_first?.includes(bar.shape) ?? false)
-  if (path && !shapeFigure && (pathWins || !hasKeyedFigure || !anchors)) {
+  // The drawn vector wins over a bend-type figure. A figure is one fixed
+  // picture of the whole type, so a value pinned to it sits wherever the letter
+  // happens to be rather than on this bar's leg; the vector draws THIS bar to
+  // its own proportions with each value on its own leg. Artwork drawn for the
+  // exact shape (S6, T14) still wins over both.
+  if (path && !shapeFigure) {
     return (
       <div className="bend-detail">
         {typeHead}

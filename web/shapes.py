@@ -177,10 +177,28 @@ BEND_PATHS: dict[str, list[dict]] = {
     # Straight bar: one run, labelled with the bar's overall length.
     "Str":  [{"letter": "A", "dx": 1, "dy": 0, "use_length": True}],
 
-    # No entry for U, L, Hook, C, L13 or S6 on purpose: each has drawn artwork
-    # whose letters are already in the picture, which beats anything derived
-    # here. A path is only for a shape with no artwork, or one whose artwork is
-    # the wrong picture (see Rng).
+    # Staple / U-bar. Body across the top, a leg dropping at each end. Dane's
+    # "Horz mk 601" prints 4-2 across the top with 1-0 down each end.
+    "U":    [{"letter": "A", "dx": 0, "dy": -1},
+             {"letter": "B", "dx": 1, "dy": 0},
+             {"letter": "G", "dx": 0, "dy": 1}],
+
+    # Keyed by BEND TYPE rather than shape, for shapes that mean different
+    # geometry under different types. Shape "C" is a hooked straight bar under
+    # type 1 but a hairpin under type 11, so the type has to decide. Looked up
+    # only when the shape itself has no path.
+    "1":    [{"letter": "A", "dx": 0, "dy": -1},
+             {"letter": "B", "dx": 1, "dy": 0},
+             {"letter": "G", "dx": 0, "dy": 1}],
+
+    # Bar with a hook at one or both ends (bend types 1 and 8). A leg with no
+    # value is skipped, so the same path draws a plain L and a both-ends hook.
+    "L":    [{"letter": "A", "dx": 0, "dy": -1},
+             {"letter": "B", "dx": 1, "dy": 0},
+             {"letter": "G", "dx": 0, "dy": 1}],
+    "Hook": [{"letter": "A", "dx": 0, "dy": -1},
+             {"letter": "B", "dx": 1, "dy": 0},
+             {"letter": "G", "dx": 0, "dy": 1}],
 
     # Circular ring. Not a walk of straight legs: O is the diameter across the
     # middle and K the lap alongside. Typed bend 10 in the engine, but the
