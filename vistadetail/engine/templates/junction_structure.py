@@ -88,6 +88,24 @@ class JunctionStructureTemplate(BaseTemplate):
                        choices=["None"] + _PIPE_SIZES, default="None",
                        group="Openings",
                        hint="Diameter of pipe entering through side wall, or 'None' if no side pipe"),
+            # D91B note: "When C is specified, the Contractor may, at his
+            # option, bring the lateral pipe directly into the wall for use as
+            # an inside form. A collar conforming with the wall thickness and
+            # reinforcement as shown in section B-B shall be poured around the
+            # pipe. When C is not specified, bring the lateral pipe directly
+            # into the wall of the structure."
+            #
+            # So C is specified on the project plans, not tabulated: D91B
+            # tabulates only DIMENSION "B". Blank is a real, meaningful value
+            # here — it means "not specified" and selects the other detail —
+            # so this stays optional rather than taking a default.
+            InputField("lateral_offset_c_in", float, label="C — Lateral Offset (in)",
+                       default="", optional=True, min=0.0,
+                       group="Openings",
+                       hint="Optional, from the project plans (D91B does not "
+                            "tabulate it). Leave blank if C is not specified: "
+                            "the lateral then goes directly into the wall. When "
+                            "given, a collar is poured around the pipe."),
 
             # ── Custom structural parameters (shown when use_custom_params=yes) ──
             InputField("use_custom_params", str, label="Custom Structural Parameters",

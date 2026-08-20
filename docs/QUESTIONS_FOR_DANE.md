@@ -443,6 +443,15 @@ Small ones on otherwise confirmed templates.
 - **Junction structure corner bars at large openings.** For 5 feet and larger I
   add 4 right-angle bars per corner. Both the count and the leg length need
   confirming.
+- **What goes in the collar when C is specified?** D91B says that when C is
+  given the contractor may run the lateral into the wall as an inside form,
+  and "a collar conforming with the wall thickness and reinforcement as shown
+  in section B-B shall be poured around the pipe". I now take C as an input,
+  since D91B tabulates only dimension B and C comes off the project plans, but
+  I do not add any collar steel for it yet. What bars go in that collar, and
+  are they counted per pipe?
+- **Is C measured to the pipe centreline or to the face?** The note does not
+  say, and it changes where the opening lands.
 
 ---
 

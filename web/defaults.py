@@ -90,7 +90,7 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
                               "long_bar_size", "n_long_bars", "cover_in"],
     "Junction Structure":    ["d1_in", "d2_in", "span_ft", "length_ft", "hb_ft",
                               "max_earth_cover_ft", "has_manhole",
-                              "side_pipe_dia_in",
+                              "side_pipe_dia_in", "lateral_offset_c_in",
                               "use_custom_params",
                               "num_structures"],
     "Retaining Wall Type 1": ["design_h_ft", "wall_length_ft",

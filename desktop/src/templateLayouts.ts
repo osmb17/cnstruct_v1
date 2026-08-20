@@ -176,7 +176,7 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
     { name: 'Pipe Geometry', items: ['d1_in', 'd2_in'] },
     { name: 'Box Geometry', items: ['span_ft', 'length_ft', 'hb_ft'] },
     { name: 'Loading', items: ['max_earth_cover_ft'] },
-    { name: 'Openings', items: ['has_manhole', 'side_pipe_dia_in'] },
+    { name: 'Openings', items: ['has_manhole', 'side_pipe_dia_in', 'lateral_offset_c_in'] },
     { name: 'Quantity', items: ['num_structures'] },
     // Custom Structural Parameters intentionally omitted from the form — the
     // standard-table picker covers customization. The engine still supports

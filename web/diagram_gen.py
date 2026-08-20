@@ -424,11 +424,12 @@ def _diag_expanded_inlet() -> bytes:
 
     # ── T labels — vertical at right corners ──────────────────────────────
     tr_x = OX + 0.38
-    for y0, y1 in [(OY - T, OY), (0.0, T)]:
+    _t_lbl = f"T = {_DIM_VALUES['T']}" if _DIM_VALUES.get("T") else "T"
+    for i, (y0, y1) in enumerate([(OY - T, OY), (0.0, T)]):
         ax.annotate("", xy=(tr_x, y1), xytext=(tr_x, y0),
                     arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.8,
                                    mutation_scale=7))
-        ax.text(tr_x + 0.14, (y0 + y1) / 2, "T",
+        ax.text(tr_x + 0.14, (y0 + y1) / 2, _t_lbl if i == 0 else "T",
                 ha="left", va="center", fontsize=8, color=_LABEL, fontweight="bold")
     # T labels — horizontal at bottom corners
     _ext_dim_h(ax, 0, T, 0, -0.55, "T", fontsize=8)
@@ -560,7 +561,9 @@ def _diag_inlet_top() -> bytes:
     tr_x = OX + 0.25
     ax.annotate("", xy=(tr_x, OY), xytext=(tr_x, OY - T),
                 arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.8, mutation_scale=7))
-    ax.text(tr_x + 0.12, OY - T / 2, "T", ha="left", va="center", fontsize=8,
+    ax.text(tr_x + 0.12, OY - T / 2,
+            f"T = {_DIM_VALUES['T']}" if _DIM_VALUES.get("T") else "T",
+            ha="left", va="center", fontsize=8,
             color=_LABEL, fontweight="bold")
     ax.annotate("", xy=(tr_x, T), xytext=(tr_x, 0),
                 arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.8, mutation_scale=7))
@@ -677,11 +680,12 @@ def _diag_expanded_inlet_top() -> bytes:
 
     # ── T labels ──────────────────────────────────────────────────────────
     tr_x = OX + 0.38
-    for y0, y1 in [(OY - T, OY), (0.0, T)]:
+    _t_lbl = f"T = {_DIM_VALUES['T']}" if _DIM_VALUES.get("T") else "T"
+    for i, (y0, y1) in enumerate([(OY - T, OY), (0.0, T)]):
         ax.annotate("", xy=(tr_x, y1), xytext=(tr_x, y0),
                     arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.8,
                                    mutation_scale=7))
-        ax.text(tr_x + 0.14, (y0 + y1) / 2, "T",
+        ax.text(tr_x + 0.14, (y0 + y1) / 2, _t_lbl if i == 0 else "T",
                 ha="left", va="center", fontsize=8, color=_LABEL, fontweight="bold")
     _ext_dim_h(ax, 0, T, 0, -0.55, "T", fontsize=8)
     _ext_dim_h(ax, OX - T, OX, 0, -0.55, "T", fontsize=8)
@@ -5225,9 +5229,10 @@ _FIELD_LABELS: dict[str, dict[str, str]] = {
                               "y_expanded_ft": "Y_exp", "wall_thick_in": "T",
                               "_inside_x_ft": "Inside X", "_inside_y_ft": "Inside Y"},
     "G2 Inlet Top":          {"x_dim_ft": "X", "y_dim_ft": "Y",
-                              "wall_height_ft": "H"},
+                              "wall_thick_in": "T", "wall_height_ft": "H"},
     "G2 Expanded Inlet Top": {"x_dim_ft": "X", "y_dim_ft": "Y",
-                              "y_expanded_ft": "Y_exp", "wall_height_ft": "H"},
+                              "y_expanded_ft": "Y_exp", "wall_thick_in": "T",
+                              "wall_height_ft": "H"},
     "Straight Headwall":     {"wall_width_ft": "L", "wall_height_ft": "H", "h1_ft": "H1"},
     "Box Culvert":           {"span_ft": "S", "height_ft": "H",
                               "barrel_length_ft": "L",
