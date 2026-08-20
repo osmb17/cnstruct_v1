@@ -599,8 +599,41 @@ def _diag_expanded_inlet_top() -> bytes:
     IX  = OX - 2 * T
     IY  = OY - 2 * T
 
-    grate_w = 2.5
-    grate_h = 3.5
+    # ── L1 / L2 from the live inputs ──────────────────────────────────────
+    # L1 is the clear from the grate to the far interior face across X:
+    #     L1 = interior X − grate width
+    # the same rule the standard G2 plan already uses (_diag_inlet), where a
+    # 4'-0" interior with a Type 24 grate reads L1 = 2'-0".
+    #
+    # L2 is the matching clear in Y, split above and below the grate:
+    #     L2 = (interior Y − 3'-0" grate) / 2
+    # The 3'-0" is the standard grate length (_NOTCH_GRATE_HALF_WIDTH is half of
+    # it in the engine). It checks out at the standard size: the plain G2 has a
+    # fixed 3'-0" interior Y, so L2 falls to zero and the grate spans the full
+    # interior — which is exactly why the plain G2 plan carries no L2 dimension.
+    # Only the expanded box, whose Y is larger, has any L2 to show.
+    _GRATE_LEN_IN = 36.0
+    _x_ft   = float(_LIVE_PARAMS.get("x_dim_ft") or 0)
+    _y_ft   = float(_LIVE_PARAMS.get("y_dim_ft") or 0)
+    _t_in   = float(_LIVE_PARAMS.get("wall_thick_in") or 0)
+    _gt     = str(_LIVE_PARAMS.get("grate_type", "Type 24"))
+    _gr_ded = {"Type 24": 24.0, "Type 18": 18.0}.get(_gt, 24.0)
+    _int_x  = _x_ft * 12.0 - 2 * _t_in
+    _int_y  = _y_ft * 12.0 - 2 * _t_in
+
+    if _int_x > 0 and _int_y > 0:
+        l1_in = max(0.0, _int_x - _gr_ded)
+        l2_in = max(0.0, (_int_y - _GRATE_LEN_IN) / 2.0)
+        # Draw the grate to its real share of the interior, so the picture
+        # agrees with the numbers instead of being a fixed schematic.
+        grate_w = IX * (_gr_ded / _int_x)
+        grate_h = IY * (min(_GRATE_LEN_IN, _int_y) / _int_y)
+        _DIM_VALUES["L₁"] = fmt_inches(l1_in)
+        _DIM_VALUES["L₂"] = fmt_inches(l2_in)
+    else:
+        grate_w = 2.5
+        grate_h = 3.5
+
     grate_x = T
     L2      = (IY - grate_h) / 2
     grate_y = T + L2
