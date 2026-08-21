@@ -96,6 +96,14 @@ export default function DiagramBarTags({
   const visible = (i: number) =>
     showAll || selectedIndex === i || hoveredIndex === i
 
+  // Which gutter a tag goes in is decided against the middle of the DRAWING,
+  // not the middle of the PNG. Diagram frames carry uneven margins (the G-family
+  // plan reserves 3.1 units right and 1.6 left), so a fixed 0.5 split sends
+  // almost every tag to one side. Taken over all of the view's zones, not just
+  // the visible ones, so a bar does not change sides as tags come and go.
+  const xs = Object.values(zones).map((z) => z.x)
+  const mid = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0.5
+
   const items: Placed[] = []
   if (box.w > 0) {
     for (const i of taggableBars(bars, barZones, zones)) {
@@ -106,7 +114,7 @@ export default function DiagramBarTags({
       const ay = z.y * box.h
       items.push({
         i, bar: bars[i], note, ax, ay,
-        side: ax < box.w / 2 ? 'L' : 'R',
+        side: z.x < mid ? 'L' : 'R',
         y: ay, h: heights.current.get(i) ?? 44,
       })
     }

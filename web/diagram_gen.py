@@ -4426,6 +4426,26 @@ def _diag_g_inlet_plan(title: str, *, ol_ft: float, ow_ft: float, t_ft: float,
                 f"CURB  ({curb_note})" if curb_note else "CURB",
                 ha="center", va="center", fontsize=7, color="#555", zorder=4)
 
+    # ---- Bar-tag zones ----
+    # One renderer serves G1/G3/G4/G5/G6, so these eight names cover the whole
+    # family at once. ol_ft runs along x, so the LONG walls are top and bottom
+    # and the SHORT walls are left and right — which is how the G rules name
+    # them ("2ft walls" / "3ft walls", "short walls" / "long walls").
+    # The app puts a tag in whichever gutter its anchor is nearer, so these are
+    # spread left/right rather than clustered — otherwise one column carries
+    # every tag and the other sits empty. Each point is still honestly inside
+    # the feature it names; a wall runs the length of the box, so either end of
+    # it is the wall.
+    zone(ax, "wall_short",     T / 2,                 ow_ft * 0.5)
+    zone(ax, "grate_level",    T + IL * 0.42,         T + IW * 0.80)
+    zone(ax, "floor",          T + IL * 0.22,         T + IW * 0.26)
+    zone(ax, "wall_long",      T + IL * 0.62,         T / 2)
+    zone(ax, "deck",           T + IL * 0.78,         T + IW * 0.26)
+    zone(ax, "wall_perimeter", ol_ft - T / 2,         ow_ft * 0.5)
+    zone(ax, "corner_outside", ol_ft - T / 2,         T / 2)
+    if curb:
+        zone(ax, "curb",       ol_ft * 0.62,          ow_ft + 0.16)
+
     if annot:
         ax.text(ol_ft / 2, ow_ft + (0.52 if curb else 0.22), annot,
                 ha="center", va="bottom", fontsize=7, style="italic", color="#555")

@@ -35,6 +35,9 @@ ZONE_LABELS: dict[str, str] = {
     "wall_top":         "top wall",
     "wall_bottom":      "bottom wall",
     "wall_grate_side":  "grate-side wall",
+    "wall_short":       "short walls",
+    "wall_long":        "long walls",
+    "wall_perimeter":   "all four walls",
     # walls, in section or elevation
     "wall_near":        "near wall",
     "wall_far":         "far wall",
@@ -46,6 +49,7 @@ ZONE_LABELS: dict[str, str] = {
     "grate_level":      "at grate level",
     # details
     "corner_outside":   "outside corner",
+    "curb":             "in the curb",
     "corner_inside":    "inside corner",
     "pipe_opening":     "at the pipe opening",
     "haunch":           "haunch",
@@ -88,6 +92,79 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                          "outside right angle @6\" oc"),
         ("rule_g2_bottom_mat",  "BM1"): ("floor", "Y bottom mat @5\" oc"),
         ("rule_g2_bottom_mat",  "BM2"): ("floor", "X bottom mat @5\" oc"),
+    },
+    # G1/G3/G4/G5/G6 are one template with an inlet_type selector, so every
+    # type's rules live under this single key. They all draw through
+    # _diag_g_inlet_plan, which registers one zone set for the whole family.
+    #
+    # ol_ft runs along x in that renderer, so "2ft walls" / "short walls" are
+    # the left and right, "3ft walls" / "long walls" the top and bottom.
+    "G Inlet": {
+        # -- G1: fixed 3'-0" x 2'-0" interior, no curb ----------------------
+        ("rule_g1_bottom_mat", "BM1"): ("floor", "bottom mat @9\" oc, along the 3' length"),
+        ("rule_g1_bottom_mat", "BM2"): ("floor", "bottom mat @9\" oc, across the 2' width"),
+        ("rule_g1_wall_bars",  "TW"):  ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
+        ("rule_g1_wall_bars",  "TL"):  ("wall_long",  "top 2'-0\" horiz, 3' walls @6\" oc"),
+        ("rule_g1_wall_bars",  "HW"):  ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
+        ("rule_g1_wall_bars",  "HL"):  ("wall_long",  "below top 2'-0\", 3' walls @6\" oc"),
+        ("rule_g1_wall_bars",  "VB"):  ("wall_perimeter",
+                                        "verticals all around @6\" oc, 1' foot"),
+
+        # -- G3: G1 plus a curb, verticals split by curb side ---------------
+        ("rule_g3_bottom_mat", "BM1"): ("floor", "bottom mat @9\" oc, along the 3' length"),
+        ("rule_g3_bottom_mat", "BM2"): ("floor", "bottom mat @9\" oc, across the 2' width"),
+        ("rule_g3_wall_bars",  "TW"):  ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
+        ("rule_g3_wall_bars",  "TL"):  ("wall_long",  "top 2'-0\" horiz, 3' walls @6\" oc"),
+        ("rule_g3_wall_bars",  "HW"):  ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
+        ("rule_g3_wall_bars",  "HL"):  ("wall_long",  "below top 2'-0\", 3' walls @6\" oc"),
+        ("rule_g3_wall_bars",  "VB"):  ("wall_perimeter",
+                                        "verticals @6\" oc, not on the curb side"),
+        ("rule_g3_wall_bars",  "VC"):  ("curb",
+                                        "curb-side verts @6\" oc, bevel and cut to fit"),
+        ("rule_g3_wall_bars",  "CH"):  ("curb", "horizontal in the curb"),
+
+        # -- G4: live L1, standard box width, hoops at the grate ------------
+        ("rule_g4_wall_bars",  "W1"):  ("wall_short",
+                                        "wall horiz, short walls @12\" oc, 1' hook EE"),
+        ("rule_g4_wall_bars",  "W2"):  ("wall_long",
+                                        "wall horiz, long walls @12\" oc, 1' hook EE"),
+        ("rule_g4_wall_bars",  "V1"):  ("wall_short",
+                                        "verts, short walls @12\" oc, 1' tail"),
+        ("rule_g4_wall_bars",  "V2"):  ("wall_long",
+                                        "verts, long walls @12\" oc, 1' tail"),
+        ("rule_g4_top_slab",   "A1"):   ("deck", "top slab A bars @5\" oc"),
+        ("rule_g4_top_slab",   "B1"):  ("deck", "top slab B bars @5\" oc"),
+        ("rule_g4_bottom_mat", "BM1"): ("floor", "bottom mat, W direction @12\" oc"),
+        ("rule_g4_bottom_mat", "BM2"): ("floor", "bottom mat, L direction @12\" oc"),
+        ("rule_g4_hoops",      "HP"):  ("grate_level", "#4 hoops @5\" oc"),
+
+        # -- G5: G1 plus a curb, verticals spliced with offset dowels -------
+        ("rule_g5_bottom_mat", "BM1"): ("floor", "bottom mat @9\" oc, along the 3' length"),
+        ("rule_g5_bottom_mat", "BM2"): ("floor", "bottom mat @9\" oc, across the 2' width"),
+        ("rule_g5_wall_bars",  "TW"):  ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
+        ("rule_g5_wall_bars",  "TL"):  ("wall_long",  "top 2'-0\" horiz, 3' walls @6\" oc"),
+        ("rule_g5_wall_bars",  "HW"):  ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
+        ("rule_g5_wall_bars",  "HL"):  ("wall_long",  "below top 2'-0\", 3' walls @6\" oc"),
+        ("rule_g5_wall_bars",  "VB"):  ("wall_perimeter",
+                                        "verticals all around @6\" oc, 1' foot"),
+        ("rule_g5_wall_bars",  "CH"):  ("curb", "horizontal in the curb"),
+        ("rule_g5_wall_bars",  "CS"):  ("curb",
+                                        "curb splice to vertical, offset dowel @6\" oc"),
+
+        # -- G6: G4 in #4, same slope ---------------------------------------
+        ("rule_g6_wall_bars",  "W1"):  ("wall_short",
+                                        "wall horiz, short walls @12\" oc, 1' hook EE"),
+        ("rule_g6_wall_bars",  "W2"):  ("wall_long",
+                                        "wall horiz, long walls @12\" oc, 1' hook EE"),
+        ("rule_g6_wall_bars",  "V1"):  ("wall_short",
+                                        "verts, short walls @12\" oc, 1' tail"),
+        ("rule_g6_wall_bars",  "V2"):  ("wall_long",
+                                        "verts, long walls @12\" oc, 1' tail"),
+        ("rule_g6_top_slab",   "A1"):   ("deck", "top slab A bars @5\" oc"),
+        ("rule_g6_top_slab",   "B1"):  ("deck", "top slab B bars @5\" oc"),
+        ("rule_g6_bottom_mat", "BM1"): ("floor", "bottom mat, W direction @12\" oc"),
+        ("rule_g6_bottom_mat", "BM2"): ("floor", "bottom mat, L direction @12\" oc"),
+        ("rule_g6_hoops",      "HP"):  ("grate_level", "#4 hoops @5\" oc"),
     },
 }
 

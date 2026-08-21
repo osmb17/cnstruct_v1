@@ -1,0 +1,123 @@
+"""Guards on the diagram bar-tag zone tables (web/bar_zones.py).
+
+The whole point of naming zones instead of hand-placing coordinates was that a
+wrong entry should be catchable. Nothing here checks that a bar is on the RIGHT
+wall -- only the plan sheet settles that -- but these do catch the failure modes
+that would otherwise be silent: a renamed rule, a renamed rule_mark, a zone name
+with no label, and a bar assigned to a zone its own drawing never registers.
+
+See docs/diagram_bar_tags.md.
+"""
+from __future__ import annotations
+
+import io
+import contextlib
+
+import pytest
+
+from vistadetail.engine.calculator import generate_barlist
+from vistadetail.engine.reasoning_logger import ReasoningLogger
+from vistadetail.engine.templates import TEMPLATE_REGISTRY
+from web.bar_zones import BAR_ZONES, ZONE_LABELS, zone_for
+
+# Templates whose bars vary by a discriminator input, so one default barlist
+# would only exercise a slice of the table.
+VARIANTS: dict[str, list[dict]] = {
+    "G Inlet": [{"inlet_type": t} for t in ("G1", "G3", "G4", "G5", "G6")],
+}
+
+
+def _defaults(template) -> dict:
+    return {f.name: f.default for f in template.inputs if f.default is not None}
+
+
+def _bars(template_name: str, extra: dict | None = None):
+    template = TEMPLATE_REGISTRY[template_name]
+    raw = _defaults(template)
+    raw.update(extra or {})
+    log = ReasoningLogger(sheet=None)
+    with contextlib.redirect_stdout(io.StringIO()), \
+         contextlib.redirect_stderr(io.StringIO()):
+        return generate_barlist(template, raw, log, call_ai=False), raw
+
+
+def _all_bars(template_name: str):
+    """Every bar the template can produce across its variants."""
+    out = []
+    for extra in VARIANTS.get(template_name, [{}]):
+        bars, _ = _bars(template_name, extra)
+        out.extend(bars)
+    return out
+
+
+@pytest.mark.parametrize("template_name", sorted(BAR_ZONES))
+def test_every_key_matches_a_real_bar(template_name):
+    """A stale (source_rule, rule_mark) key is the silent failure this design
+    exists to prevent: the tag just stops appearing, with nothing to notice."""
+    real = {(b.source_rule, b.rule_mark) for b in _all_bars(template_name)}
+    stale = sorted(k for k in BAR_ZONES[template_name] if k not in real)
+    assert not stale, f"{template_name}: keys match no bar the engine emits: {stale}"
+
+
+@pytest.mark.parametrize("template_name", sorted(BAR_ZONES))
+def test_every_zone_name_is_in_the_vocabulary(template_name):
+    """Zone names are shared across templates on purpose. One that is not in
+    ZONE_LABELS is either a typo or a name that skipped the vocabulary."""
+    for key in BAR_ZONES[template_name]:
+        name, note = zone_for(template_name, *key)
+        assert name in ZONE_LABELS, f"{template_name} {key}: unknown zone {name!r}"
+        assert note, f"{template_name} {key}: empty note"
+
+
+@pytest.mark.parametrize("template_name", sorted(BAR_ZONES))
+def test_mapped_bars_have_their_zone_in_the_drawing(template_name):
+    """A bar assigned to a zone its own view never registers renders no tag.
+    That is a legal state in general, but not for a template we have converted."""
+    from web import diagram_gen
+
+    for extra in VARIANTS.get(template_name, [{}]):
+        bars, raw = _bars(template_name, extra)
+        with contextlib.redirect_stdout(io.StringIO()), \
+             contextlib.redirect_stderr(io.StringIO()):
+            png = diagram_gen.get_diagram_live(template_name, raw)
+        zones = diagram_gen.take_zones()
+        assert png, f"{template_name} {extra}: no diagram rendered"
+        assert zones, f"{template_name} {extra}: drawing registered no zones"
+
+        for bar in bars:
+            name, _ = zone_for(template_name, bar.source_rule, bar.rule_mark)
+            if name is None:
+                continue        # unmapped is allowed; partial coverage ships
+            assert name in zones, (
+                f"{template_name} {extra}: {bar.source_rule}/{bar.rule_mark} "
+                f"wants zone {name!r}, which this drawing does not register"
+            )
+
+
+@pytest.mark.parametrize("template_name", sorted(BAR_ZONES))
+def test_converted_templates_tag_every_bar(template_name):
+    """These two are fully converted, so an unmapped bar means a rule grew a new
+    row and its zone was never declared."""
+    for extra in VARIANTS.get(template_name, [{}]):
+        bars, _ = _bars(template_name, extra)
+        unmapped = sorted(
+            (b.source_rule, b.rule_mark) for b in bars
+            if zone_for(template_name, b.source_rule, b.rule_mark)[0] is None
+        )
+        assert not unmapped, f"{template_name} {extra}: bars with no zone: {unmapped}"
+
+
+def test_zone_coordinates_are_normalised():
+    """Zones are 0..1 of the saved PNG, like hotspots. A value outside that range
+    means the tight-bbox correction drifted and every leader points off-drawing."""
+    from web import diagram_gen
+
+    bars, raw = _bars("G2 Inlet")
+    with contextlib.redirect_stdout(io.StringIO()), \
+         contextlib.redirect_stderr(io.StringIO()):
+        diagram_gen.get_diagram_live("G2 Inlet", raw)
+    zones = diagram_gen.take_zones()
+    assert zones
+    for name, pt in zones.items():
+        assert 0.0 <= pt["x"] <= 1.0, f"{name}: x={pt['x']} outside the drawing"
+        assert 0.0 <= pt["y"] <= 1.0, f"{name}: y={pt['y']} outside the drawing"

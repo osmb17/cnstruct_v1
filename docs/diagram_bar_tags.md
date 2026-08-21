@@ -1,6 +1,6 @@
 # Diagram Bar Tags — declaration spec
 
-Status: BUILT for G2 Inlet (2026-08-21). The mechanism below is in place end to
+Status: BUILT for G2 Inlet and the G1/G3/G4/G5/G6 family (2026-08-21). The mechanism below is in place end to
 end; every other template is waiting on its own zone() calls and BAR_ZONES rows.
 
 Landed: `rule_mark` on BarRow, `zone()` / `take_zones()` in diagram_gen, zones on
@@ -237,7 +237,11 @@ D80=254, D81=255, D84=259, D85=260, D72B=229, B3-1A=402, B3-1B=403, B3-1C=404.
    through, so a renderer gets it just by calling `zone()`.
 3. ~~Convert **G2 Inlet** as the worked example.~~ DONE: 8 zones on the plan
    view, 12 BAR_ZONES rows, tags live in the app.
-4. Next, in priority order:
+4. ~~**G1/G3/G4/G5/G6.**~~ DONE: all five draw through `_diag_g_inlet_plan`, so
+   one zone set covers the family; 43 BAR_ZONES rows under the single "G Inlet"
+   key. Every bar of every type resolves to a zone its own view registers,
+   guarded by `vistadetail/tests/test_bar_zones.py`.
+5. Next, in priority order:
    - **Straight Headwall, L Headwall, Retaining Wall Type 1** (D89A/B, B3-1A/B/C).
      L Headwall alone is 33 tags across 3 views. All three are image-base views,
      so they exercise `frac=True` before anything else does.
@@ -249,6 +253,20 @@ Renderer-side `zone()` calls go in as each diagram is next touched, rather than
 as a sweep.
 
 ---
+
+## Notes from the conversions
+
+- **Zone points are spread left/right on purpose.** The app puts a tag in
+  whichever gutter its anchor is nearer, and it measures that against the middle
+  of the *zones*, not the middle of the PNG: diagram frames carry uneven margins
+  (the G-family plan reserves 3.1 units right against 1.6 left), so a fixed 0.5
+  split sent 9 of 9 tags to one column. Clustering all the zone points in one
+  half of the drawing does the same thing, hence the deliberate spread in
+  `_diag_g_inlet_plan`.
+- **`mark="Blank"`** in `rule_g4_top_slab` / `rule_g6_top_slab` was a leftover
+  placeholder: the log line above it calls the bar A1 and its sibling is B1.
+  Invisible until now because straight bars have `mark` cleared; `rule_mark`
+  surfaced it on the tag. Corrected to `A1`, which changes no barlist output.
 
 ## Open questions
 
