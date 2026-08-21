@@ -2767,58 +2767,6 @@ table.review-table td { padding: 4px 6px; }
 .cutplan-size-stat { font-size: 0.78rem; color: var(--muted); }
 .cutplan-cap { font-variant-numeric: tabular-nums; }
 
-table.cutplan-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.82rem;
-  background: var(--panel);
-  border-radius: 8px;
-  overflow: hidden;
-}
-table.cutplan-table th {
-  background: transparent;
-  color: var(--ink);
-  font-weight: 600;
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  padding: 9px 10px;
-  text-align: left;
-  border-bottom: 1px solid var(--line);
-}
-table.cutplan-table th.num, table.cutplan-table td.num { text-align: right; }
-table.cutplan-table td {
-  padding: 9px 10px;
-  border-bottom: 1px solid var(--line-soft);
-  vertical-align: top;
-}
-table.cutplan-table tbody tr:last-child td { border-bottom: none; }
-.cutplan-seq { color: var(--muted); width: 1%; white-space: nowrap; }
-.cutplan-bars { font-weight: 700; width: 1%; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cutplan-full { color: var(--muted); font-size: 0.7rem; }
-/* The cut sequence is an instruction list, in the order the operator works. */
-.cutplan-cuts { min-width: 15rem; }
-.cutplan-steps {
-  margin: 0;
-  padding-left: 1.4em;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-.cutplan-steps li { margin-bottom: 3px; line-height: 1.45; }
-.cutplan-steps li::marker { color: var(--muted); font-size: 0.8em; }
-.cutplan-steps b {
-  font-family: var(--mono);
-  font-weight: 700;
-  color: var(--ink);
-}
-/* Each half stays whole; the line breaks between them or not at all. */
-.cutplan-what,
-.cutplan-yield {
-  display: inline-block;
-  white-space: nowrap;
-}
-.cutplan-yield { color: var(--ink); font-weight: 600; }
-
 .cutplan-warn {
   margin: 10px 0 0;
   font-size: 0.78rem;
@@ -2838,8 +2786,7 @@ table.cutplan-table tbody tr:last-child td { border-bottom: none; }
 @media (max-width: 860px) {
   .cutplan { padding: 12px 12px; }
   .cutplan-head { flex-direction: column; }
-  
-  table.cutplan-table { font-size: 0.76rem; }
+  .cutplan-next { padding: 14px 14px; }
 }
 
 /* ── Cut Plan mode (standalone) ───────────────────────────────────
@@ -3003,14 +2950,13 @@ table.cuts-table { table-layout: fixed; }
   .cuts-x { width: 22px; }
 
   .cutplan { padding: 12px 10px; }
-  table.cutplan-table th,
-  table.cutplan-table td { padding: 7px 6px; }
-  table.cutplan-table th { font-size: 0.62rem; letter-spacing: 0.3px; }
-  .cutplan-cuts { min-width: 0; }
   .cuts-size-col { width: 4.8rem; }
   .cuts-size { padding-left: 6px; padding-right: 2px; }
-  .cutplan-steps { padding-left: 1.2em; font-size: 0.76rem; }
   .cutplan-size-head { gap: 6px; font-size: 0.9em; }
+  .cutplan-runs { grid-template-columns: minmax(0, 1fr); }
+  .cutplan-next-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cutplan-next-size { font-size: 1.5rem; }
+  .cutplan-step-value.is-big { font-size: 1.25rem; }
 }
 
 /* Advanced setup: 60' stock on a shear is always right for this shop, so the
@@ -3054,12 +3000,6 @@ table.cuts-table { table-layout: fixed; }
 /* Drop percentage rides with the drop it describes, quieter than the figure. */
 .cutplan-pct { color: var(--muted); font-weight: 400; }
 
-/* The cut plan is wider than a phone. It scrolls inside its own box so the
-   page body never scrolls sideways and drags the header off screen. */
-.cutplan-table-wrap {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
 .cuts-view { overflow-x: hidden; }
 
 /* ── Contractor order form (/order/<token>) + Orders inbox ─────────────────── */
@@ -3400,3 +3340,298 @@ table.cuts-table { table-layout: fixed; }
   max-height: calc(100vh - 120px);
   width: auto;
 }
+
+/* ── Cut plan: operator layout ─────────────────────────────────────────────
+   Shop-floor typography. The next action is the biggest thing on the page,
+   each run is a card the operator can work top to bottom, and the optimiser's
+   numbers sit collapsed at the bottom where they belong. Colour carries
+   meaning only: current run, complete, waste vs returnable remnant. */
+
+.cutplan-progress {
+  height: 5px;
+  background: var(--line-soft);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.cutplan-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+/* Next action — readable at arm's length from the machine. */
+.cutplan-next {
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  background: var(--panel);
+  padding: 16px 18px;
+  margin-bottom: 22px;
+}
+.cutplan-next.is-done {
+  border-color: #15803d;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cutplan-next-flag { font-size: 1.1rem; font-weight: 800; color: #15803d; }
+.cutplan-next-line { font-size: 0.85rem; color: var(--muted); }
+.cutplan-next-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.cutplan-next-size {
+  font-size: 1.8rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: var(--ink);
+}
+.cutplan-next-run {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+.cutplan-next-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.cutplan-step { display: flex; flex-direction: column; gap: 3px; }
+.cutplan-step-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+.cutplan-step-value {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.cutplan-step-value.is-big { font-size: 1.5rem; line-height: 1.1; }
+.cutplan-step-value.is-mono { font-family: var(--mono); }
+.cutplan-step-note { font-size: 0.72rem; color: var(--muted); }
+
+.cutplan-start {
+  width: 100%;
+  padding: 14px 18px;
+  margin-top: 4px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+}
+.cutplan-start:hover { background: var(--accent-dark); }
+
+/* Stock bar — drawn to scale, so leftover material is seen, not read. */
+.cutplan-stock { margin: 4px 0 12px; }
+.cutplan-stock-cap {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.cutplan-stock-bar {
+  display: flex;
+  height: 42px;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.cutplan-seg {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  overflow: hidden;
+  padding: 0 2px;
+  background: var(--line-soft);
+  border-right: 1px solid var(--ink);
+}
+.cutplan-seg:last-child { border-right: none; }
+/* Scrap is hatched, not red: it is expected, not an error. A returnable
+   remnant is left plainly empty — it goes back on the rack as stock. */
+.cutplan-seg.is-waste {
+  background: repeating-linear-gradient(
+    45deg, #fde2c8, #fde2c8 4px, var(--panel) 4px, var(--panel) 8px
+  );
+}
+.cutplan-seg.is-remnant { background: var(--panel); }
+.cutplan-seg-len {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.cutplan-seg-n {
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Run cards. */
+.cutplan-size-runs { margin-left: auto; font-variant-numeric: tabular-nums; }
+.cutplan-runs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  gap: 12px;
+}
+.cutplan-run {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+}
+.cutplan-run.is-current { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.cutplan-run.is-complete { opacity: 0.62; border-color: #86c99a; }
+.cutplan-run-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.cutplan-run-n {
+  font-size: 0.86rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--ink);
+}
+.cutplan-run-tick { color: #15803d; }
+.cutplan-run-of { font-weight: 600; color: var(--muted); letter-spacing: 0.5px; }
+.cutplan-run-bars {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.cutplan-run-body { margin-bottom: 10px; }
+.cutplan-run-line {
+  display: grid;
+  grid-template-columns: 5.6rem minmax(0, 1fr);
+  gap: 8px;
+  padding: 3px 0;
+  align-items: baseline;
+}
+.cutplan-run-label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+.cutplan-run-value {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+/* Cuts stay a numbered list: the order down the bar is the order of work. */
+.cutplan-cutlist {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.cutplan-cutlist li::marker { color: var(--muted); font-size: 0.8em; }
+.cutplan-cutlist b { font-family: var(--mono); font-weight: 700; }
+.cutplan-times { color: var(--muted); font-weight: 600; }
+.cutplan-run-btn {
+  margin-top: auto;
+  padding: 9px 12px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+.cutplan-run-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* Optimisation, collapsed. */
+.cutplan-details { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.cutplan-details-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+}
+.cutplan-details-toggle:hover { color: var(--ink); }
+.cutplan-details-chev { display: inline-block; transition: transform 0.15s ease; font-size: 0.8rem; }
+.cutplan-details-chev.is-open { transform: rotate(180deg); }
+.cutplan-details-now { margin: 4px 0 0; font-size: 0.76rem; color: var(--muted); }
+.cutplan-details-body { margin-top: 12px; overflow-x: auto; }
+table.cutplan-opt {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+table.cutplan-opt th {
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--muted);
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+table.cutplan-opt td { padding: 6px 8px; border-bottom: 1px solid var(--line-soft); }
+table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
+
+/* In a run card the bar is shape only — proportion, cut count, and how much
+   is left. The lengths are already listed in words directly above it. */
+.cutplan-stock.is-compact .cutplan-stock-bar { height: 22px; }
+
+/* Started but not finished. Amber is the only status colour on the page that
+   is not black or green — it means a bar is on the machine right now. */
+.cutplan-next-live { color: #b45309; }
+.cutplan-run-live {
+  color: #b45309;
+  font-weight: 700;
+  font-size: 0.7rem;
+  letter-spacing: 0.5px;
+}
+.cutplan-run.is-running { border-color: #b45309; box-shadow: inset 3px 0 0 #b45309; }
+.cutplan-start.is-finish { background: #15803d; }
+.cutplan-start.is-finish:hover { background: #126c34; }
