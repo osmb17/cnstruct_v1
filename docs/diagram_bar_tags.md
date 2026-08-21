@@ -1,0 +1,275 @@
+# Diagram Bar Tags — declaration spec
+
+Status: BUILT for G2 Inlet (2026-08-21). The mechanism below is in place end to
+end; every other template is waiting on its own zone() calls and BAR_ZONES rows.
+
+Landed: `rule_mark` on BarRow, `zone()` / `take_zones()` in diagram_gen, zones on
+the /api/diagram payload, `web/bar_zones.py`, and `DiagramBarTags` in the app
+(hover to raise, click to pin, expand for all).
+
+---
+
+## What this is for
+
+Every gallery view in the app draws the structure. None of them names a single bar.
+The barlist says `500 · 14 ~ #5 × 6'-0"` and the drawing beside it never points at
+anything, so nothing connects row 4 of the table to a place in the concrete.
+
+A **tag** closes that: a label in the margin carrying one bar's qty/size/length,
+with a leader to the spot that bar occupies. Tags are annotation only. No bar is
+drawn, no existing linework changes.
+
+Interaction, settled on the mockup:
+
+| gesture | result |
+|---|---|
+| hover a barlist row | that tag appears while you point at it |
+| select a row | the tag stays up (`selectedIndex`, so one at a time) |
+| expand the diagram | fullscreen, every tag on |
+
+---
+
+## Why a declaration format instead of hand-placed points
+
+The obvious approach is a table of x/y per bar per view. Measured against the
+current registries, that is **413 hand-placed coordinates**: 191 distinct bars
+across 28 templates, spread over 40 taggable views.
+
+Worse, there is no shared coordinate system to place them in. The shipping
+diagrams use three unrelated frames:
+
+- `_diag_g2_inlet` — hand-built data coords, `OX=6.0, OY=5.0`
+- `_diag_retaining_wall` — different hand-built data coords, `H=5.0, L=4.5`
+- `_d89_section_png`, `_diag_caltrans_retaining_wall`, all 12 plan overlays and
+  all 11 section views — an image base with labels in axes fraction 0..1
+
+So an anchor is per *view*, not per bar, and 413 literal coordinates would go
+stale silently every time a diagram is edited, with nothing to catch it.
+
+The fix is to let each drawing emit its own zones as it draws them. The code that
+draws the left wall already has the coordinates in hand. Declaring a **name**
+there costs one line, and any bar assigned to that name gets tagged in every view
+that registers it.
+
+That drops the work from 413 coordinates to ~191 name assignments plus one
+`zone()` call per feature per view, written at the moment the feature is drawn.
+
+---
+
+## Blocker: the bar mark is not a stable key
+
+`_apply_numeric_marks` ([calculator.py:447](../vistadetail/engine/calculator.py))
+runs after generation and **overwrites** each rule's own mark with a sequential
+number, keyed on bar size and list order:
+
+```
+First #5 bent bar  → "500"      Straight bars → ""  (mark cleared)
+Second #5 bent bar → "501"
+```
+
+Two consequences for this spec:
+
+1. **`mark` cannot key a zone.** Change one bar's size, add a bar, or reorder the
+   rules, and every mark below it shifts. Zones keyed on mark would silently
+   re-point the whole drawing at the wrong steel, and the drawing would still
+   look correct.
+2. **The rule's own name is destroyed.** `V1`, `HP1`, `BM1` are the stable,
+   meaningful shop names, and they do not survive to the view layer. This is also
+   why both bottom-mat rows currently tag as an anonymous dash: straight bars have
+   their mark cleared, so the two mat directions are indistinguishable downstream.
+
+### Required change (additive, small)
+
+Preserve the rule's mark before overwriting it:
+
+```python
+# schema.py — BarRow
+rule_mark: str = ""      # the rule's own name (V1, HP1, BM1); survives renumbering
+
+# calculator.py — _apply_numeric_marks, before each overwrite
+bar.rule_mark = bar.rule_mark or bar.mark
+```
+
+Do **not** add it to `to_row()`. That would change the CSV/Excel column count and
+break `TestBarRowToRow::test_to_row_length` (see Common Pitfalls in CLAUDE.md).
+`rule_mark` is view metadata, not barlist output.
+
+Zone keys are then `(source_rule, rule_mark)`, both stable and both readable.
+Keying on `source_rule` matches how Ray already diffs bars.
+
+---
+
+## The three pieces
+
+### 1. Zones, emitted by the drawing
+
+A helper alongside `_hs()`, in `diagram_gen.py`:
+
+```python
+_ZONES: list[dict] = []
+
+def zone(ax, name, x, y, *, frac=False):
+    """Register a named point on the drawing being built.
+
+    name  — a zone name from the vocabulary below
+    x, y  — data coords, or axes fraction when frac=True (image-base views)
+    """
+    _ZONES.append({"name": name, "x": x, "y": y, "frac": frac,
+                   "ax": ax})
+```
+
+`frac` is what lets one mechanism serve both frame types: hand-built diagrams pass
+data coords, image overlays pass the same 0..1 fractions they already use for
+their dimension labels.
+
+Called from inside the renderer, at the point the feature is drawn:
+
+```python
+_rect(ax, 0, 0, OX, OY, ...)                     # outer walls
+zone(ax, "wall_left",  T * 0.5, OY * 0.52)
+zone(ax, "wall_top",   OX * 0.85, OY - T * 0.5)
+zone(ax, "gutter",     T + 0.8, T + 1.54)
+zone(ax, "floor",      T + 0.7, T + 0.6)
+```
+
+### 2. Harvesting
+
+`take_zones()`, mirroring `take_hotspots()`, drained per view while the caller
+holds `_DIAGRAM_LOCK`. It converts each point to 0..1 of the **saved** PNG using
+the same tight-bbox + pad math `_collect_hotspots` already does, so zones and
+hotspots share one coordinate convention:
+
+```python
+pt = ax.transData.transform((x, y)) if not frac else ax.transAxes.transform((x, y))
+out = {"x": (pt[0] - x0) / W, "y": 1 - (pt[1] - y0) / H}
+```
+
+That normalization is already written and verified to ~0.002; reuse it rather
+than re-deriving.
+
+Returns `{zone_name: {"x": float, "y": float}}`. A view that registers no zones
+returns `{}` and simply carries no tags, which is the correct fallback for every
+template not yet converted.
+
+### 3. Bar to zone, declared
+
+New `web/bar_zones.py`, deliberately parallel to `web/defaults.py`. `PRIMARY_INPUTS`
+is already the precedent: view metadata about engine output, living in `web/`,
+keyed by template name, with the engine unaware of it.
+
+```python
+BAR_ZONES: dict[str, dict[tuple[str, str], str]] = {
+    "G2 Inlet": {
+        ("rule_g2_horizontals", "H3"):  "wall_left",
+        ("rule_g2_horizontals", "H4"):  "wall_top",
+        ("rule_g2_verticals",   "V1"):  "wall_bottom",
+        ("rule_g2_verticals",   "V2"):  "wall_grate_side",
+        ("rule_g2_ab_bars",     "A1"):  "gutter",
+        ("rule_g2_ab_bars",     "B1"):  "gutter",
+        ("rule_g2_hoops",       "HP1"): "grate_level",
+        ("rule_g2_right_angle", "RA1"): "corner_outside",
+        ("rule_g2_bottom_mat",  "BM1"): "floor",
+        ("rule_g2_bottom_mat",  "BM2"): "floor",
+    },
+}
+```
+
+A bar with no entry gets no tag. That is a normal state, not an error: partial
+coverage should ship.
+
+---
+
+## Zone vocabulary
+
+Names must be shared across templates, or the cross-view reuse that justifies the
+whole design does not happen. Start small and add deliberately.
+
+| name | means |
+|---|---|
+| `wall_left`, `wall_right`, `wall_top`, `wall_bottom` | one wall, in plan |
+| `wall_near`, `wall_far` | one wall, in section or elevation |
+| `wall_grate_side` | the grate-side wall on an inlet |
+| `floor` | bottom slab / footing mat |
+| `deck` | top slab |
+| `gutter` | the open (non-grate) interior of an inlet |
+| `grate_level` | at the grate seat |
+| `corner_outside`, `corner_inside` | a corner detail |
+| `stem_face_earth`, `stem_face_air` | retaining wall stem, by face |
+| `footing_toe`, `footing_heel` | retaining wall footing, by side |
+| `haunch` | box culvert haunch |
+| `pipe_opening` | around a penetration |
+
+The wall/floor/deck names carry across inlets, box culverts and junction
+structures unchanged. The stem and footing names are the ones B3-1A/B/C forces,
+and the D89 headwall section reuses them.
+
+---
+
+## Where the plan sheets come in
+
+The sheets settle **which zone**, never the coordinate. That distinction is what
+keeps the work bounded.
+
+Ambiguities worth resolving off the sheets before declaring, all currently
+guesses:
+
+- **G2 verticals.** `rule_g2_verticals` derives V1 from `X_bar×2 − 2·grate_ded +
+  Y_bar + 6` and V2 from `Y_bar + 2·grate_ded + 4`. Neither maps cleanly onto
+  "three walls" vs "one wall", and V2's count of 20 is roughly double what a
+  single grate-side wall holds at 5" oc. The zone assignment above is a guess.
+- **Retaining wall `c` bar.** Type 13 bend, C = 1'-3" foot at R = 9". Which face
+  the foot turns toward decides `footing_toe` vs `footing_heel`.
+- **Headwall CB bar.** `leg_c = 15"` fixed, R = 9" in the notes. B3-1 and D89
+  draw this differently; the section view needs one answer.
+
+Everything needed is already on disk. The full 638-page 2025 book is at
+`VistaProgram/data/standards/caltrans/2025/`, and `tools/lookup_plan.py` renders
+any sheet by code. Page-verified: D89A=270, D89B=271, D91A=273, D91B=274,
+D80=254, D81=255, D84=259, D85=260, D72B=229, B3-1A=402, B3-1B=403, B3-1C=404.
+
+---
+
+## Build order
+
+1. ~~`rule_mark` on BarRow + preserve it in `_apply_numeric_marks`.~~ DONE.
+2. ~~`zone()` + `take_zones()` in `diagram_gen.py`, plus serializer and API
+   wiring.~~ DONE. Harvesting lives in `_to_png`, which every view funnels
+   through, so a renderer gets it just by calling `zone()`.
+3. ~~Convert **G2 Inlet** as the worked example.~~ DONE: 8 zones on the plan
+   view, 12 BAR_ZONES rows, tags live in the app.
+4. Next, in priority order:
+   - **Straight Headwall, L Headwall, Retaining Wall Type 1** (D89A/B, B3-1A/B/C).
+     L Headwall alone is 33 tags across 3 views. All three are image-base views,
+     so they exercise `frac=True` before anything else does.
+   - **Box Culvert, Double Box, Junction Structure, Box Culvert Wingwall**
+     (D80/D81, D91A/B, D84/D85). Junction is 12 anchors across 2 views and is the
+     densest drawing in the app.
+
+Renderer-side `zone()` calls go in as each diagram is next touched, rather than
+as a sweep.
+
+---
+
+## Open questions
+
+- **Touch.** Hover does not exist there, and row tap is already claimed by the
+  bend-detail expander (classic) and the evidence panel (PRO). Either the tag
+  follows selection on touch too, or the drawing gets its own tap target, which
+  makes the diagram an input surface rather than an output.
+- **Multi-pin.** `selectedIndex` is a single index, so one tag pins at a time.
+  Several at once means changing it to a set.
+- **Crowding.** Tags stack in the margin and collide when a zone is dense; the
+  mockup resolves this with a push-down pass then a pull-up pass. Narrow
+  viewports have no room for a tag column at all and fall back to anchor dots
+  plus a caption. Fullscreen is the escape hatch and should stay one click away.
+- **Tags sit inside the image box**, not in an outboard gutter as the mockup
+  had them, because `.diagram-canvas` shrink-wraps the PNG and the hotspot
+  percentages are measured against it. They land on the drawing's own white
+  margin in practice, but a wide zone near the edge can put a tag over linework.
+  Moving the tag layer up to `.diagram-stage` would fix it without disturbing
+  hotspots.
+- **G2's plan view is the only converted view.** The other four G2 gallery pages
+  (standard plan, two sections, isometric) return `zones: {}` and carry no tags,
+  which is the intended fallback rather than a bug.
+- **The eight templates with no diagram** (GO, GDO, OS, OL, GOL, GT3, GT4, Catch
+  Basin) cannot carry tags until they have a drawing.

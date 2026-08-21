@@ -462,6 +462,11 @@ def _apply_numeric_marks(bars: list[BarRow]) -> None:
     """
     counters: dict[int, int] = {}
     for bar in bars:
+        # Keep the rule's own name before it is overwritten (or cleared, for
+        # straight bars). The numeric mark is positional, so it is not a stable
+        # key; rule_mark is what the diagram tag layer keys zones on.
+        if not bar.rule_mark:
+            bar.rule_mark = bar.mark
         if bar.shape == "Str":
             bar.mark = ""   # straight bars and verticals — no mark shown
             continue

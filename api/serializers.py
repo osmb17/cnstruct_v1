@@ -131,6 +131,9 @@ def bar_row_to_dict(b: BarRow) -> dict[str, Any]:
         "ref": b.ref,
         "review_flag": b.review_flag,
         "source_rule": b.source_rule,
+        # The rule's own name (V1, HP1, BM1). Pairs with source_rule to key the
+        # diagram bar-tag zones; `mark` is positional and cannot.
+        "rule_mark": b.rule_mark,
     }
 
 
@@ -163,6 +166,7 @@ def bar_row_from_dict(d: dict[str, Any]) -> BarRow:
         ref=str(d.get("ref") or ""),
         review_flag=str(d.get("review_flag") or ""),
         source_rule=str(d.get("source_rule") or "edited_rows"),
+        rule_mark=str(d.get("rule_mark") or ""),
     )
 
 

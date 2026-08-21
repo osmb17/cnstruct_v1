@@ -43,6 +43,9 @@ export interface Bar {
   ref: string
   review_flag: string
   source_rule: string
+  // The rule's own name (V1, HP1, BM1). `mark` is assigned positionally by the
+  // engine, so it is not stable; this is what diagram bar tags key on.
+  rule_mark?: string
 }
 
 export interface LogLine {

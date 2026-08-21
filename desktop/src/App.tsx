@@ -20,6 +20,7 @@ import { TEMPLATE_LAYOUTS } from './templateLayouts'
 import BarlistTable, { askRayQuestion } from './components/BarlistTable'
 import ReviewTable from './components/ReviewTable'
 import ReviewsPanel from './components/ReviewsPanel'
+import DiagramBarTags, { taggableBars } from './components/DiagramBarTags'
 import DiagramHotspots from './components/DiagramHotspots'
 import FeedbackReview from './components/FeedbackReview'
 import BugList from './components/BugList'
@@ -131,6 +132,17 @@ export default function App() {
   // time with a flag on the right. viewIdx tracks the visible view.
   const [views, setViews] = useState<DiagramView[]>([])
   const [viewIdx, setViewIdx] = useState(0)
+  // Diagram bar tags: hover raises one, selection keeps it up, fullscreen shows
+  // them all. Selection is a single index, mirroring the barlist's own.
+  const [tagHover, setTagHover] = useState<number | null>(null)
+  const [tagPinned, setTagPinned] = useState<number | null>(null)
+  const [diagFull, setDiagFull] = useState(false)
+  useEffect(() => {
+    if (!diagFull) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDiagFull(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [diagFull])
   const [exporting, setExporting] = useState<ExportFormat | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
   const [show3D, setShow3D] = useState(false)
@@ -895,6 +907,19 @@ export default function App() {
                               setValues((v) => ({ ...v, [field]: value }))}
                           />
                         )}
+                        {(() => {
+                          const bars = result?.bars ?? []
+                          const bz = view.barZones ?? {}
+                          const zs = view.zones ?? {}
+                          if (!taggableBars(bars, bz, zs).length) return null
+                          return (
+                            <DiagramBarTags
+                              bars={bars} barZones={bz} zones={zs}
+                              hoveredIndex={tagHover} selectedIndex={tagPinned}
+                              showAll={false} onSelect={setTagPinned}
+                            />
+                          )
+                        })()}
                       </div>
                       {multi && (
                         <>
@@ -906,6 +931,9 @@ export default function App() {
                                   title={`Next view${views[(idx + 1) % views.length] ? ': ' + views[(idx + 1) % views.length].name : ''}`}>›</button>
                         </>
                       )}
+                      <button className="diagram-expand" onClick={() => setDiagFull(true)}
+                              aria-label="Expand diagram"
+                              title="Expand diagram — shows every bar tag">⤢</button>
                     </div>
                     <div className="diagram-caption">
                       <span className="diagram-view-name">{view.name}</span>
@@ -928,6 +956,41 @@ export default function App() {
               )}
             </div>
           )}
+
+          {/* Expanded diagram: same view, every bar tag on. There is no barlist
+              to hover in here, so showAll is the only sensible state. */}
+          {diagFull && views.length > 0 && (() => {
+            const view = views[Math.min(viewIdx, views.length - 1)]
+            const bars = result?.bars ?? []
+            const bz = view.barZones ?? {}
+            const zs = view.zones ?? {}
+            return (
+              <div className="diagram-full" role="dialog" aria-modal="true"
+                   aria-label={`${selected} ${view.name}, expanded`}
+                   onClick={(e) => {
+                     if (e.target === e.currentTarget) setDiagFull(false)
+                   }}>
+                <div className="diagram-full-head">
+                  <span className="diagram-view-name">{selected} · {view.name}</span>
+                  <button className="diagram-full-close"
+                          onClick={() => setDiagFull(false)}>Close  Esc</button>
+                </div>
+                <div className="diagram-full-body">
+                  <div className="diagram-canvas">
+                    <img className="diagram-img" src={view.image}
+                         alt={`${selected} ${view.name}`} />
+                    {taggableBars(bars, bz, zs).length > 0 && (
+                      <DiagramBarTags
+                        bars={bars} barZones={bz} zones={zs}
+                        hoveredIndex={tagHover} selectedIndex={tagPinned}
+                        showAll onSelect={setTagPinned}
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+            )
+          })()}
 
           {result && summary && (
             <>
@@ -1046,6 +1109,9 @@ export default function App() {
               {!reviewing && (
                 <BarlistTable
                   bars={result.bars}
+                  onRowHover={setTagHover}
+                  onRowSelect={(i) => setTagPinned((p) => (p === i ? null : i))}
+                  selectedIndex={tagPinned}
                   onAskRay={(bar) => setRaySeed({
                     question: askRayQuestion(bar),
                     nonce: Date.now(),

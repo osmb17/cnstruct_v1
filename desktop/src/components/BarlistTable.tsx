@@ -17,6 +17,15 @@ interface Props {
   // When given, a Ref column renders with each bar's governing detail ref as a
   // clickable pill (CnstructPRO: jump to every row/page under that detail).
   onRefClick?: (ref: string) => void
+  // When given, pointing at a row raises that bar's tag on the diagram. Hover is
+  // free here: row CLICK is already claimed (bend-detail expander in classic,
+  // evidence panel in PRO), so tags ride hover for the transient state and
+  // selectedIndex for the sticky one.
+  onRowHover?: (index: number | null) => void
+  // Fires alongside whatever the row click already does, rather than replacing
+  // it, so the bend-detail expander (classic) and the evidence panel (PRO) both
+  // keep working while a click also pins the bar's diagram tag.
+  onRowSelect?: (index: number) => void
 }
 
 // The question a row's "Ask Ray" button sends. Spelled out with the row's real
@@ -49,6 +58,7 @@ const OPT_KEYS = ['j', 'k', 'o'] as const
 
 export default function BarlistTable({
   bars, onRowClick, selectedIndex, editedIndexes, onAskRay, onRefClick,
+  onRowHover, onRowSelect,
 }: Props) {
   // Rows expanded to show their bend detail. Several can be open at once so two
   // bars can be compared side by side.
@@ -90,11 +100,19 @@ export default function BarlistTable({
           {bars.map((b, i) => (
             <Fragment key={i}>
             <tr
-              className={`${b.review_flag ? 'row-review' : ''}${onRowClick ? ' row-click' : ''}${selectedIndex === i ? ' row-selected' : ''}${expanded.has(i) ? ' row-expanded' : ''}`}
+              className={`${b.review_flag ? 'row-review' : ''}${onRowClick || onRowSelect ? ' row-click' : ''}${selectedIndex === i ? ' row-selected' : ''}${expanded.has(i) ? ' row-expanded' : ''}`}
               // In PRO the row click already drives the evidence panel, so the
               // chevron is the only way to expand there. In classic nothing
               // else claims the click, so the whole row toggles the detail.
-              onClick={onRowClick ? () => onRowClick(i) : () => toggle(i)}
+              onClick={() => {
+                onRowSelect?.(i)
+                if (onRowClick) onRowClick(i)
+                else toggle(i)
+              }}
+              onMouseEnter={onRowHover ? () => onRowHover(i) : undefined}
+              onMouseLeave={onRowHover ? () => onRowHover(null) : undefined}
+              onFocus={onRowHover ? () => onRowHover(i) : undefined}
+              onBlur={onRowHover ? () => onRowHover(null) : undefined}
             >
               <td className="col-expand">
                 <button

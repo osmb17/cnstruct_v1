@@ -129,7 +129,14 @@ class BarRow:
     notes: str = ""
     ref: str = ""                       # Feature F: shop drawing reference pin (e.g. "Sht 3, Det 4/S3")
     source_rule: str = ""               # which rule produced this row
-    review_flag: str = ""               # non-empty = needs detailer review
+    review_flag: str = ""                # non-empty = needs detailer review
+    # The rule's OWN mark ("V1", "HP1", "BM1"), captured before
+    # _apply_numeric_marks overwrites `mark` with a sequential number. `mark` is
+    # positional (first #5 bent bar → "500") so it shifts whenever a bar above it
+    # changes size or order; `rule_mark` does not, which makes (source_rule,
+    # rule_mark) the only stable way for the view layer to name a bar.
+    # Deliberately absent from to_row(): this is view metadata, not barlist output.
+    rule_mark: str = ""
 
     # ── Formatted accessors ──────────────────────────────────────────────
 

@@ -1144,11 +1144,25 @@ export interface DiagramHotspot {
   h: number
 }
 
+// A named point on a rendered diagram, in 0..1 of the PNG. The backend records
+// one per zone the drawing declared (web/diagram_gen.py zone()); bar tags hang
+// their leaders off these.
+export interface DiagramZone {
+  x: number
+  y: number
+}
+
 // One paged diagram view: a base64 PNG data URI plus its display name.
 export interface DiagramView {
   name: string
   image: string
   hotspots?: DiagramHotspot[]
+  // zone name -> point. Absent on views that declare no zones, which is the
+  // normal state for a template not yet converted.
+  zones?: Record<string, DiagramZone>
+  // "source_rule|rule_mark" -> [zone name, note]. Per template, not per view;
+  // carried on each view so the diagram cache keeps its existing shape.
+  barZones?: Record<string, [string, string]>
 }
 
 // Thrown when a diagram request is superseded by a newer one. Callers should
@@ -1213,10 +1227,12 @@ async function cachedDiagram(
     image?: string | null
     iso?: string | null
     views?: DiagramView[]
+    bar_zones?: Record<string, [string, string]>
   }
   let views: DiagramView[]
   if (data.views && data.views.length) {
-    views = data.views
+    const bz = data.bar_zones
+    views = bz ? data.views.map((v) => ({ ...v, barZones: bz })) : data.views
   } else {
     // Legacy image/iso shape, for older API builds.
     views = []

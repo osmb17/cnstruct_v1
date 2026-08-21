@@ -35,6 +35,7 @@ def log():
 # 1. Schema / BarRow tests
 # ===========================================================================
 
+from vistadetail.engine.calculator import _apply_numeric_marks
 from vistadetail.engine.schema import BarRow, InputField, fmt_inches
 
 
@@ -69,6 +70,58 @@ class TestBarRowToRow:
         """First element of to_row() is the mark."""
         bar = BarRow(mark="H1", size="#5", qty=12, length_in=81.0)
         assert bar.to_row()[0] == "H1"
+
+    def test_rule_mark_absent_from_to_row(self):
+        """rule_mark is view metadata, not barlist output. If it ever reaches
+        to_row() the CSV/XLSX column count changes under every consumer."""
+        bar = BarRow(mark="500", size="#5", qty=12, length_in=81.0,
+                     rule_mark="V1")
+        assert "V1" not in [str(c) for c in bar.to_row()]
+        assert len(bar.to_row()) == 17
+
+
+class TestRuleMark:
+    """_apply_numeric_marks overwrites `mark` with a positional number, so the
+    rule's own name has to survive somewhere for the diagram tag layer to key on."""
+
+    def test_preserves_rule_mark_for_bent_bars(self):
+        bars = [BarRow(mark="V1", size="#5", qty=1, length_in=60.0, shape="L"),
+                BarRow(mark="V2", size="#5", qty=1, length_in=60.0, shape="L")]
+        _apply_numeric_marks(bars)
+        assert [b.mark for b in bars] == ["500", "501"]
+        assert [b.rule_mark for b in bars] == ["V1", "V2"]
+
+    def test_preserves_rule_mark_for_straight_bars(self):
+        """Straight bars get `mark` cleared, which is what made the two bottom-mat
+        directions indistinguishable downstream."""
+        bars = [BarRow(mark="BM1", size="#5", qty=12, length_in=48.0),
+                BarRow(mark="BM2", size="#5", qty=10, length_in=60.0)]
+        _apply_numeric_marks(bars)
+        assert [b.mark for b in bars] == ["", ""]
+        assert [b.rule_mark for b in bars] == ["BM1", "BM2"]
+
+    def test_rule_mark_is_stable_when_marks_shift(self):
+        """Adding a #5 bar above renumbers everything below it. rule_mark must
+        not move, or zone assignments would silently re-point at other steel."""
+        after = BarRow(mark="HP1", size="#5", qty=1, length_in=67.5, shape="S6")
+        _apply_numeric_marks([BarRow(mark="V1", size="#5", qty=1,
+                                     length_in=60.0, shape="L"), after])
+        assert (after.mark, after.rule_mark) == ("501", "HP1")
+
+        after2 = BarRow(mark="HP1", size="#5", qty=1, length_in=67.5, shape="S6")
+        _apply_numeric_marks([BarRow(mark="V1", size="#5", qty=1,
+                                     length_in=60.0, shape="L"),
+                              BarRow(mark="V2", size="#5", qty=1,
+                                     length_in=60.0, shape="L"), after2])
+        assert after2.mark == "502"          # shifted
+        assert after2.rule_mark == "HP1"     # did not
+
+    def test_second_pass_does_not_overwrite(self):
+        """Re-running must not capture the numeric mark as the rule mark."""
+        bars = [BarRow(mark="V1", size="#5", qty=1, length_in=60.0, shape="L")]
+        _apply_numeric_marks(bars)
+        _apply_numeric_marks(bars)
+        assert bars[0].rule_mark == "V1"
 
     def test_to_row_size(self):
         bar = BarRow(mark="V1", size="#4", qty=6, length_in=60.0)

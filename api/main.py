@@ -52,7 +52,7 @@ from vistadetail.engine.templates import (
     resolve_template as _resolve_registry_name,
 )
 from vistadetail.engine.units import parse_ft_in
-from web import diagram_gen
+from web import bar_zones, diagram_gen
 
 from api.serializers import (
     bar_row_to_dict,
@@ -804,9 +804,13 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
         if cached is not None:
             return cached
         png = diagram_gen.get_diagram_live(template.name, params_raw)
+        # Zones, like hotspots, must be taken right after their own render and
+        # before the next one clears them.
+        png_zones = diagram_gen.take_zones() if png else {}
         plan_png = diagram_gen.get_plan_view_live(template.name, params_raw)
         # Hotspots must be taken right after their render, still under the lock.
         plan_spots = diagram_gen.take_hotspots() if plan_png else []
+        plan_zones = diagram_gen.take_zones() if plan_png else {}
         sect_views = diagram_gen.get_section_views_live(template.name, params_raw)
         iso_png = _render_iso(template.name, params_raw)
 
@@ -818,13 +822,14 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
     label_2d = diagram_gen.get_gallery_2d_label(template.name, params_raw)
     views = []
     if png:
-        views.append({"name": label_2d, "image": _uri(png)})
+        views.append({"name": label_2d, "image": _uri(png), "zones": png_zones})
     if plan_png:
         views.append({"name": diagram_gen.get_plan_view_label(template.name, params_raw),
-                      "image": _uri(plan_png), "hotspots": plan_spots})
-    for sect_name, sect_png, sect_spots in sect_views:
+                      "image": _uri(plan_png), "hotspots": plan_spots,
+                      "zones": plan_zones})
+    for sect_name, sect_png, sect_spots, sect_zones in sect_views:
         views.append({"name": sect_name, "image": _uri(sect_png),
-                      "hotspots": sect_spots})
+                      "hotspots": sect_spots, "zones": sect_zones})
     if iso_png:
         views.append({"name": "Isometric View", "image": _uri(iso_png)})
 
@@ -833,9 +838,13 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
         "image": _uri(png),
         "iso": _uri(iso_png),
         "views": views,
+        # bar -> zone for this template, keyed "source_rule|rule_mark". The
+        # client joins it against the barlist it already holds, so labelling a
+        # drawing never costs a second engine run.
+        "bar_zones": bar_zones.zone_map(template.name),
     }
     raw_bytes = sum(len(b) for b in (png, plan_png, iso_png) if b) \
-        + sum(len(b) for _, b, _s in sect_views if b)
+        + sum(len(b) for _, b, _s, _z in sect_views if b)
     if raw_bytes:
         # ~4/3 for base64, and the payload holds image/iso twice for back-compat.
         _diag_cache_put(cache_key, payload, int(raw_bytes * 2.7))
