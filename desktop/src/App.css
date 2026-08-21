@@ -3649,3 +3649,66 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .cutplan-legend-item { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cutplan-legend-item b { font-family: var(--mono); font-weight: 700; color: var(--ink); }
 .cutplan-legend-item.is-drop b { color: var(--muted); }
+
+/* ── Cut plan on a shop tablet ─────────────────────────────────────────────
+   The tablet on the shear is used at arm's length, often with a glove on, and
+   the screen is usually portrait. Two things change: every control the
+   operator actually presses grows to a real touch target, and the layout
+   stops trying to fit desktop columns into a portrait pane.
+
+   Keyed on `pointer: coarse` as well as width, so a 1024-wide tablet in
+   landscape gets the touch sizing a 1024-wide desktop does not. */
+@media (pointer: coarse), (max-width: 900px) {
+  /* 48px is the floor for a gloved press; the primary action gets more. */
+  .cutplan-start { min-height: 68px; font-size: 1.05rem; }
+  .cutplan-run-btn { min-height: 52px; font-size: 0.8rem; }
+  .cutplan-btn { min-height: 44px; padding: 6px 16px; }
+  .cutplan-close { width: 44px; height: 44px; font-size: 1.2rem; }
+  .cutplan-details-toggle { min-height: 44px; }
+
+  /* Bigger blocks and a bigger legend: this is the drawing of the bar, and it
+     is read from further away than anything else on the card. */
+  .cutplan-stock-bar { height: 52px; }
+  .cutplan-stock.is-compact .cutplan-stock-bar { height: 28px; }
+  .cutplan-seg-len { font-size: 0.8rem; }
+  .cutplan-legend { font-size: 0.82rem; }
+  .cutplan-stock-cap { font-size: 0.7rem; }
+
+  /* Run cards go one per row well before the grid would force it — two
+     portrait columns are narrower than the bar drawing deserves. */
+  .cutplan-runs { grid-template-columns: minmax(0, 1fr); }
+  .cutplan-run { padding: 14px 16px; }
+  .cutplan-run-value, .cutplan-cutlist { font-size: 0.95rem; }
+  .cutplan-run-label { font-size: 0.7rem; }
+  .cutplan-run-n { font-size: 0.95rem; }
+
+  .cutplan-size-name { font-size: 1.05rem; }
+  .cutplan-size-stat { font-size: 0.84rem; }
+
+  /* The tags get typed on the same tablet, often standing at the rack, so the
+     entry side gets the same 44px floor. iOS also zooms the page on any input
+     under 16px, which throws the layout off centre — 16px keeps it still. */
+  .cuts-in { min-height: 44px; font-size: 16px; }
+  .cuts-go { min-height: 56px; }
+  .cuts-add, .cuts-clear { min-height: 44px; }
+  .cuts-x, .cuts-ai { min-height: 44px; min-width: 34px; }
+}
+
+/* Portrait tablet and phone: the header stops competing with the title, and
+   the next action reads as two big columns instead of five thin ones. */
+@media (max-width: 820px) {
+  .cutplan-head { flex-direction: column; align-items: stretch; gap: 10px; }
+  /* Export stays a secondary action even when the header stacks: a
+     full-width button here would out-shout START RUN. */
+  .cutplan-actions { justify-content: flex-start; }
+  .cutplan-next { padding: 16px 14px; }
+  .cutplan-next-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+  .cutplan-next-size { font-size: 1.6rem; }
+  .cutplan-step-value.is-big { font-size: 1.4rem; }
+}
+
+@media (max-width: 520px) {
+  .cutplan-next-size { font-size: 1.35rem; }
+  .cutplan-step-value.is-big { font-size: 1.2rem; }
+  .cutplan-run-line { grid-template-columns: 4.8rem minmax(0, 1fr); }
+}
