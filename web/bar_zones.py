@@ -61,6 +61,10 @@ ZONE_LABELS: dict[str, str] = {
     "stem_base":        "stem/footing junction",
     "stem_top":         "top of wall",
     "wall_face":        "wall face, in elevation",
+    "wall_leg_1":       "L1 leg",
+    "wall_leg_2":       "L2 leg",
+    "wall_leg_1_top":   "L1 leg, top of wall",
+    "wall_leg_2_top":   "L2 leg, top of wall",
     "footing_toe":      "footing toe",
     "footing_heel":     "footing heel",
 }
@@ -245,6 +249,39 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                           "wall spreaders between the faces"),
         ("rule_hw_standees",      "ST"): ("floor",
                                           "standees carrying the footing top mat"),
+    },
+    # L Headwall (D89A/D89B). The figure is two subplots in ONE axes family: a
+    # schematic plan on the left and the shared typical section on the right, so
+    # both halves' zones land in the same image without any remapping. Bars that
+    # run along a leg point at the plan; bars that read as a dot point at the
+    # section, which _draw_hw_section already registers.
+    "L Headwall": {
+        ("rule_lhw_tf_bars",      "TF"):  ("floor",
+                                           "footing bottom transverse @12\" oc"),
+        ("rule_lhw_d_bars",       "D1"):  ("footing_heel",
+                                           "d-bars, footing top transverse @8\" oc"),
+        ("rule_lhw_long_invert",  "LI"):  ("footing_toe",
+                                           "footing longitudinal, turns the corner"),
+        ("rule_lhw_vw_bars",      "VW"):  ("stem_face_air",
+                                           "front-face verticals @12\" oc"),
+        ("rule_lhw_cb_bars",      "CB"):  ("stem_face_earth",
+                                           "back-face verticals @12\" oc"),
+        ("rule_lhw_lw_bars",      "LW1"): ("wall_leg_1",
+                                           "wall horizontals EF @12\" oc, L1 face"),
+        ("rule_lhw_lw_bars",      "LW2"): ("wall_leg_2",
+                                           "wall horizontals EF @12\" oc, L2 face"),
+        ("rule_lhw_tw_bars",      "TW1"): ("wall_leg_1_top",
+                                           "top of wall, Tot 3, L1 face"),
+        ("rule_lhw_tw_bars",      "TW2"): ("wall_leg_2_top",
+                                           "top of wall, Tot 3, L2 face"),
+        ("rule_lhw_ws_bars",      "WS"):  ("stem_base",
+                                           "wall spreaders between the faces"),
+        ("rule_lhw_st_bars",      "ST"):  ("floor",
+                                           "standees carrying the footing top mat"),
+        ("rule_lhw_corners",      "CN1"): ("corner_inside",
+                                           "corner bars, wall horizontals"),
+        ("rule_lhw_corners",      "CN2"): ("corner_inside",
+                                           "corner bars, top of wall, Tot 3"),
     },
 }
 

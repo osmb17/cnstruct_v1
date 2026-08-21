@@ -1392,6 +1392,17 @@ def _draw_l_plan(ax, L1_ft, L2_ft, nP):
             ax.add_patch(mpatches.Circle((xc, wc), rp, fill=False, ls=(0, (5, 4)),
                          edgecolor=_OUTLINE, lw=1.3, zorder=6))
 
+    # ---- Bar-tag zones (plan half of the L headwall) ----
+    # Local plan coords: L1 runs along +x to L1d, L2 along +y to L2d, and the
+    # stem centreline sits at wc on both. The section half registers its own
+    # zones from the shared _draw_hw_section, and both axes belong to one
+    # figure, so the two sets land in the same image space.
+    zone(ax, "wall_leg_1",     L1d * 0.50,                  wc)
+    zone(ax, "wall_leg_1_top", L1d * 0.76,                  wc)
+    zone(ax, "wall_leg_2",     wc,                          C + (L2d - C) * 0.48)
+    zone(ax, "wall_leg_2_top", wc,                          C + (L2d - C) * 0.74)
+    zone(ax, "corner_inside",  wc,                          wc)
+
     # 90 deg inside corner
     ax.plot([W, W + 0.34, W + 0.34], [W + 0.34, W + 0.34, W],
             color=_DIM, lw=1.0, zorder=6)

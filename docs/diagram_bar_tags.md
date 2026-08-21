@@ -1,7 +1,7 @@
 # Diagram Bar Tags — declaration spec
 
-Status: BUILT for G2, the G1/G3/G4/G5/G6 family, Straight Headwall and
-Retaining Wall Type 1 (2026-08-21). The mechanism below is in place end to
+Status: BUILT for G2, the G1/G3/G4/G5/G6 family, Straight Headwall, L Headwall
+and Retaining Wall Type 1 (2026-08-21). 88 bar rows across 6 template keys. The mechanism below is in place end to
 end; every other template is waiting on its own zone() calls and BAR_ZONES rows.
 
 Landed: `rule_mark` on BarRow, `zone()` / `take_zones()` in diagram_gen, zones on
@@ -248,8 +248,11 @@ D80=254, D81=255, D84=259, D85=260, D72B=229, B3-1A=402, B3-1B=403, B3-1C=404.
    overlay, so `_hstack_pngs` now remaps each half's zones into the pasted image.
    Section zones live in `_d89_section_png` and in the shared `_draw_hw_section`,
    so **L Headwall** needs only its own `BAR_ZONES` rows.
-6. Next, in priority order:
-   - **L Headwall** — 13 bars, section zones already registered.
+6. ~~**L Headwall.**~~ DONE, and it was the cheap one the shared section
+   promised: the figure is two subplots of ONE figure (schematic plan + the
+   shared typical section), so both halves land in the same image space with no
+   remapping, and only the plan half needed new zones. All 13 bars tagged.
+7. Next, in priority order:
    - **Box Culvert, Double Box, Junction Structure, Box Culvert Wingwall**
      (D80/D81, D91A/B, D84/D85). Junction is 12 anchors across 2 views and is the
      densest drawing in the app.
@@ -306,6 +309,12 @@ confirmed by the run arithmetic rather than by anything drawn on the sheet.
   mockup resolves this with a push-down pass then a pull-up pass. Narrow
   viewports have no room for a tag column at all and fall back to anchor dots
   plus a caption. Fullscreen is the escape hatch and should stay one click away.
+- **Three figure shapes turned up, and they behave differently.** A single
+  axes (G2, G-family) is the simple case. Two subplots of one figure (L
+  Headwall) also needs nothing special, because `_collect_zones` filters on
+  `ax.figure is fig` and both axes share it. Only a true composite — two
+  separately rendered PNGs pasted together (Straight Headwall) — needs the
+  remap in `_hstack_pngs`. Check which shape a diagram is before assuming.
 - **Tags sit inside the image box**, not in an outboard gutter as the mockup
   had them, because `.diagram-canvas` shrink-wraps the PNG and the hotspot
   percentages are measured against it. They land on the drawing's own white
