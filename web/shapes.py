@@ -200,6 +200,19 @@ BEND_PATHS: dict[str, list[dict]] = {
              {"letter": "B", "dx": 1, "dy": 0},
              {"letter": "G", "dx": 0, "dy": 1}],
 
+    # S-bar standee. Keyed by bend type, not by shape: shape "S" is also used
+    # for the bend 14 trapezoidal curb dowel, which is a different bar.
+    # Walked as the chart draws it: up the left
+    # splayed foot B, up the left leg C, across the top D, down the right leg E,
+    # then out along the right foot F. Symmetric, so E matches C and F matches B.
+    # The diagonals are unit vectors (0.6² + 0.8² = 1) so a foot's drawn length
+    # still tracks its real one.
+    "27":   [{"letter": "B", "dx": 0.6, "dy": -0.8},
+             {"letter": "C", "dx": 0, "dy": -1},
+             {"letter": "D", "dx": 1, "dy": 0},
+             {"letter": "E", "dx": 0, "dy": 1},
+             {"letter": "F", "dx": 0.6, "dy": 0.8}],
+
     # Circular ring. Not a walk of straight legs: O is the diameter across the
     # middle and K the lap alongside. Typed bend 10 in the engine, but the
     # type 10 figure is a D-shape half-circle hoop, which is the wrong picture
@@ -438,7 +451,17 @@ _FIGURE_RE = re.compile(r"^Type(\d+)\.png$")
 SHAPE_FIGURE_FILES: dict[str, str] = {
     "S6":  "s6barlistclickable.png",
     "T14": "t14clickable.png",
+    # A numeric key overrides the Type<N>.png that would be found automatically,
+    # for when a hand-drawn figure reads better than the chart crop.
+    "14":  "type14littleclickable.png",
 }
+
+# Figures whose artwork already has the dimension letters drawn into it. For
+# anything else the app draws the letter alongside the value, since the picture
+# is bare line art.
+FIGURE_LETTERS_DRAWN: tuple[str, ...] = (
+    "1", "2", "8", "10", "11", "13", "S6", "T14",
+)
 
 
 # Where each dimension letter sits on its figure, as a fraction of the image
@@ -456,6 +479,12 @@ BEND_FIGURE_ANCHORS: dict[str, dict[str, tuple[float, float]]] = {
     "2":  {"A": (0.16, 0.36), "B": (0.50, 0.77), "G": (0.82, 0.36)},
     # Straight bar with an angled hook at each end (box culvert A/E bars).
     "8":  {"A": (0.125, 0.37), "B": (0.53, 0.32), "G": (0.865, 0.65)},
+    # Trapezoidal bar. This artwork is bare line art with no letters drawn in,
+    # so the app prints "A 2'-6"" rather than the value alone. A and E sit
+    # outside the end legs; B, C and D read inside the trapezoid, and O spans
+    # the top — the same placement as the chart.
+    "14": {"A": (0.135, 0.40), "B": (0.30, 0.53), "C": (0.507, 0.585),
+           "D": (0.715, 0.53), "E": (0.865, 0.40), "O": (0.507, 0.30)},
     # D-shape half-circle hoop.
     "10": {"B": (0.48, 0.12), "R": (0.62, 0.55), "A": (0.07, 0.71),
            "C": (0.92, 0.70), "O": (0.50, 0.87)},
@@ -487,8 +516,11 @@ def bend_figure_types() -> list[str]:
         if m:
             nums.append(m.group(1))
     keys = sorted(nums, key=int)
-    # Shape-keyed figures ride the same list and the same endpoint.
-    keys += [s for s, f in SHAPE_FIGURE_FILES.items() if (_SHAPES_DIR / f).is_file()]
+    # Shape-keyed figures ride the same list and the same endpoint. A key can
+    # already be here when an explicit file overrides its Type<N>.png, so skip
+    # the ones we have — a duplicate would serve the same figure twice.
+    keys += [s for s, f in SHAPE_FIGURE_FILES.items()
+             if s not in keys and (_SHAPES_DIR / f).is_file()]
     return keys
 
 
@@ -516,12 +548,12 @@ def bend_figure_bytes(bend_type: str) -> bytes | None:
     traversal attempt, a letter type like "T14") returns None rather than
     building a path out of caller-supplied text.
     """
-    if bend_type.isdigit():
-        name = f"Type{bend_type}.png"
-    elif bend_type in SHAPE_FIGURE_FILES:
+    if bend_type in SHAPE_FIGURE_FILES:
         # A shape-keyed figure. The filename comes from the dict above, never
         # from the caller, so the key being arbitrary text is harmless.
         name = SHAPE_FIGURE_FILES[bend_type]
+    elif bend_type.isdigit():
+        name = f"Type{bend_type}.png"
     else:
         return None
     path = _SHAPES_DIR / name
@@ -554,6 +586,7 @@ def bend_shape_geometry() -> dict:
         "canvas": {"w": _W, "h": _H},
         "figures": bend_figure_types(),
         "anchors": BEND_FIGURE_ANCHORS,
+        "figure_letters_drawn": list(FIGURE_LETTERS_DRAWN),
         "figure_versions": bend_figure_versions(),
         "paths": BEND_PATHS,
         "path_first": list(PATH_FIRST_SHAPES),

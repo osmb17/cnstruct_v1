@@ -775,8 +775,13 @@ def rule_hw_standees(p: Params, log: ReasoningLogger) -> list[BarRow]:
         log.result("ST", f"#4 × {qty} @ {fmt_inches(stock)}", source="HeadwallRules")
         return [BarRow(
             mark="ST", size="#4", qty=qty, length_in=stock, shape="S", bend_type="27",
-            # Type 27: B, C, D, E, F — symmetric so E=C, F=B. G not used.
-            leg_a_in=None, leg_b_in=B_leg, leg_c_in=C_leg, leg_d_in=D_span, leg_g_in=None,
+            # Type 27: B, C, D, E, F — symmetric, so E=C and F=B. G not used.
+            # E and F are written out rather than left implied: the bar really
+            # has five legs, and the bend detail needs every one to put its
+            # dimension on the right side. Neither reaches to_row(), so the CSV
+            # and the shop XML are unchanged.
+            leg_a_in=None, leg_b_in=B_leg, leg_c_in=C_leg, leg_d_in=D_span,
+            leg_e_in=C_leg, leg_f_in=B_leg, leg_g_in=None,
             notes="Mat standee mk400",
             source_rule="rule_hw_standees",
         )]
@@ -812,8 +817,13 @@ def rule_hw_standees(p: Params, log: ReasoningLogger) -> list[BarRow]:
         log.result("ST", f"#4 × {qty} @ {fmt_inches(stock)}", source="HeadwallRules")
         return [BarRow(
             mark="ST", size="#4", qty=qty, length_in=stock, shape="S", bend_type="27",
-            # Type 27: B, C, D, E, F — symmetric so E=C, F=B. G not used.
-            leg_a_in=None, leg_b_in=B_leg, leg_c_in=C_leg, leg_d_in=D_span, leg_g_in=None,
+            # Type 27: B, C, D, E, F — symmetric, so E=C and F=B. G not used.
+            # E and F are written out rather than left implied: the bar really
+            # has five legs, and the bend detail needs every one to put its
+            # dimension on the right side. Neither reaches to_row(), so the CSV
+            # and the shop XML are unchanged.
+            leg_a_in=None, leg_b_in=B_leg, leg_c_in=C_leg, leg_d_in=D_span,
+            leg_e_in=C_leg, leg_f_in=B_leg, leg_g_in=None,
             notes="Mat standee mk402",
             source_rule="rule_hw_standees",
         )]

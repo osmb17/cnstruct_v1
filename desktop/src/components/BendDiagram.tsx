@@ -165,6 +165,8 @@ export default function BendDiagram({ bar }: { bar: Bar }) {
 
   if (hasKeyedFigure && anchors) {
     const placed = filled.filter((L) => anchors[L])
+    // Bare artwork needs the letter too; lettered artwork already has it.
+    const lettersDrawn = geo.figure_letters_drawn?.includes(figKey) ?? true
     return (
       <div className="bend-detail">
         {typeHead}
@@ -179,7 +181,7 @@ export default function BendDiagram({ bar }: { bar: Bar }) {
             return (
               <span key={L} className="bend-figure-value"
                     style={{ left: `${fx * 100}%`, top: `${fy * 100}%` }}>
-                {legFor(L)}
+                {lettersDrawn ? legFor(L) : `${L} ${legFor(L)}`}
               </span>
             )
           })}

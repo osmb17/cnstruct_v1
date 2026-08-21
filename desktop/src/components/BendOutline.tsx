@@ -11,15 +11,17 @@ import type { Bar } from '../types'
 // leg carries, which way it runs). Walking it here with this bar's values is
 // what makes the drawing specific to the bar.
 
-// Roughly to scale, not truly to scale. A 20' bar with 8" tails drawn honestly
-// is a hairline with two invisible stubs, so leg lengths are compressed toward
-// the middle of the range: long legs stay clearly longest, short legs stay
-// legible. LONG_PX is the drawn length of the longest leg on the bar.
+// True proportion, with a floor. Legs are drawn at their real ratio to the
+// longest one, so a bar with 18" feet and 5" legs looks like that bar and not
+// like some other one. The only adjustment is a minimum length, so a 7" tail on
+// a 17' bar stays visible instead of collapsing to a dot.
+//
+// An earlier version stretched the shortest leg to a minimum and the longest to
+// the maximum regardless of their real ratio, which exaggerated badly whenever
+// a bar had only two distinct leg lengths: the standee's 18" feet came out
+// seven times its 5" legs instead of the true three and a half.
 const LONG_PX = 250
-const SHORT_PX = 34
-// Square root compression. Gentle enough that a 2'-4" leg still reads as much
-// longer than a 6" one, firm enough that the 6" one does not vanish.
-const COMPRESS = 0.5
+const MIN_PX = 30
 
 const LABEL_GAP = 15       // distance from the bar to its label
 // Margin for the labels. Far wider than tall: a side label reads the whole way
@@ -55,13 +57,9 @@ export function buildOutline(
   if (!present.length) return null
 
   const longest = Math.max(...present)
-  const shortest = Math.min(...present)
-  // Map each leg into [SHORT_PX, LONG_PX] by its compressed share of the range.
   const drawLen = (v: number) => {
     if (v <= 0) return 0
-    if (longest === shortest) return LONG_PX * 0.6
-    const frac = (v - shortest) / (longest - shortest)
-    return SHORT_PX + (LONG_PX - SHORT_PX) * Math.pow(frac, COMPRESS)
+    return Math.max(MIN_PX, (v / longest) * LONG_PX)
   }
 
   const legs: OutlineLeg[] = []

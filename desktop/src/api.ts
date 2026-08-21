@@ -1091,6 +1091,10 @@ export interface BendShapes {
   // the image. The letters are drawn into the artwork; these say where to put
   // this bar's value so it lands beside the matching letter.
   anchors?: Record<string, Record<string, [number, number]>>
+  // Figures whose artwork already has the dimension letters drawn in. For any
+  // other figure the app draws the letter next to the value, since the picture
+  // is bare line art.
+  figure_letters_drawn?: string[]
   // Content hash per figure, for cache busting. See bendFigureUrl.
   figure_versions?: Record<string, string>
   // Bend types with a ready-made chart figure (static/shapes/Type<N>.png).
