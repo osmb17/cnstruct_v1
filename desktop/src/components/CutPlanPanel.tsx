@@ -328,12 +328,12 @@ function StockBar({ plan, load, compact }: { plan: CutPlan; load: CutLoad; compa
       <div className="cutplan-stock-cap">{plan.stock_len} stock bar · pattern on each bar</div>
       <div className="cutplan-stock-bar">
         {segs.map((s, i) => {
-          // A 3'-4" piece is 5% of a 60' bar: 18 of them in a row leaves no
-          // room for text. Labels drop out as the segment gets narrow rather
-          // than overflowing into each other — the tooltip still carries them,
-          // and the run card above already lists every length in words. In a
-          // card the bar is narrower still, so it runs compact: shape only,
-          // with the lengths read off the list beside it.
+          // A segment carries its own length when there is room for it. When
+          // there is not — a 3'-4" piece is 5.5% of a 60' bar — the legend
+          // under the bar names every block instead, so no grey block is ever
+          // left for the operator to guess at. In a run card the bar runs
+          // compact — shape only — because the list beside it already names
+          // every length in words.
           const pct = (s.in / total) * 100
           return (
             <div
@@ -345,7 +345,7 @@ function StockBar({ plan, load, compact }: { plan: CutPlan; load: CutLoad; compa
               style={{ width: `${pct}%` }}
               title={s.drop ? `${s.label} ${s.remnant ? 'back to rack' : 'waste'}` : `Cut ${i + 1}: ${s.label}`}
             >
-              {!compact && pct >= 6 && <span className="cutplan-seg-len">{s.label}</span>}
+              {!compact && pct >= 9 && <span className="cutplan-seg-len">{s.label}</span>}
               {!compact && pct >= 11 && (
                 <span className="cutplan-seg-n">
                   {s.drop ? (s.remnant ? 'RACK' : 'SCRAP') : `CUT ${i + 1}`}
@@ -355,7 +355,28 @@ function StockBar({ plan, load, compact }: { plan: CutPlan; load: CutLoad; compa
           )
         })}
       </div>
+      {!compact && <StockLegend load={load} />}
     </div>
+  )
+}
+
+// Names every block on the bar, left to right, whether or not the block itself
+// was wide enough to hold its length. Grouped the way the cuts are grouped, so
+// it reads as the same pattern the bar draws.
+function StockLegend({ load }: { load: CutLoad }) {
+  return (
+    <p className="cutplan-legend">
+      {load.cut_items.map((c, i) => (
+        <span key={i} className="cutplan-legend-item">
+          <b>{c.length}</b> × {c.cuts}
+        </span>
+      ))}
+      {load.drop_in > 0 && (
+        <span className="cutplan-legend-item is-drop">
+          <b>{load.drop}</b> {load.is_remnant ? 'back to rack' : 'waste'}
+        </span>
+      )}
+    </p>
   )
 }
 

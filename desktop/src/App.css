@@ -3635,3 +3635,17 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .cutplan-run.is-running { border-color: #b45309; box-shadow: inset 3px 0 0 #b45309; }
 .cutplan-start.is-finish { background: #15803d; }
 .cutplan-start.is-finish:hover { background: #126c34; }
+
+/* The legend names every block on the bar in cutting order, so a segment too
+   narrow to hold its own label is still read, not guessed at. */
+.cutplan-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 6px 0 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.cutplan-legend-item { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cutplan-legend-item b { font-family: var(--mono); font-weight: 700; color: var(--ink); }
+.cutplan-legend-item.is-drop b { color: var(--muted); }
