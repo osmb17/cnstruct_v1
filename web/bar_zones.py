@@ -56,6 +56,11 @@ ZONE_LABELS: dict[str, str] = {
     # retaining wall / headwall stem + footing
     "stem_face_earth":  "stem, earth face",
     "stem_face_air":    "stem, exposed face",
+    "stem_upper":       "stem, upper zone",
+    "stem_lower":       "stem, lower zone",
+    "stem_base":        "stem/footing junction",
+    "stem_top":         "top of wall",
+    "wall_face":        "wall face, in elevation",
     "footing_toe":      "footing toe",
     "footing_heel":     "footing heel",
 }
@@ -65,6 +70,11 @@ ZONE_LABELS: dict[str, str] = {
 # ---------------------------------------------------------------------------
 # Value is a zone name, or (zone_name, note) to override the default label when
 # the bar deserves a more specific phrase than the zone's generic one.
+#
+# A value of None means DELIBERATELY untagged: the bar is real but has no home
+# in this view (a wall-end bar has no end to point at in a section). Recorded so
+# it reads as a decision rather than an oversight, and so the coverage test can
+# tell the two apart.
 #
 # ASSUMPTION markers flag placements not yet confirmed against the plan sheet.
 # They tag correctly but may be pointing at the wrong wall; see
@@ -79,13 +89,27 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_g2_horizontals", "H3"):  ("wall_left",
                                          "wall horiz (Y), 1'-0\" hook EE"),
         ("rule_g2_horizontals", "H4"):  ("wall_top", "wall horiz (X)"),
-        # ASSUMPTION: V1 on the three deck-support walls, V2 on the grate side.
-        # V2's count comes from (Y_bar + 2*grate_ded + 4)/5 = 20, roughly double
-        # what one wall holds at 5" oc, so the split may be wrong. D72B settles it.
+        # V1/V2 are not "three walls vs one". They partition the bar-line
+        # perimeter by what sits above them, which is why V2's count looked
+        # twice too big for a single wall:
+        #     V1 run = 2*X_bar - 2*grate_ded + Y_bar = 120"
+        #     V2 run =   Y_bar + 2*grate_ded         =  96"
+        #     sum    = 216" = 2*(X_bar + Y_bar), the full bar line, exactly
+        # The grate is grate_ded long and spans the full interior width, so it
+        # touches THREE walls: one short wall plus grate_ded of each long wall.
+        # That is V2's run, and it takes the H+5" leg with no top bend. V1 is
+        # everything the deck covers, and takes H+15" so the top 10" can be
+        # field-bent over to carry the deck (Dane, ds400.ex1-ex10).
+        # D72B itself does not zone the verticals — it calls for uniform wall
+        # reinforcement from Table C — so the split is Dane's fabrication
+        # distinction, confirmed here by the run arithmetic rather than by
+        # anything drawn on the sheet.
         ("rule_g2_verticals",   "V1"):  ("wall_bottom",
-                                         "deck-support verts @5\" oc"),
+                                         "deck-support verts @5\" oc, H+15\" leg "
+                                         "(top 10\" bent over after the 1st pour)"),
         ("rule_g2_verticals",   "V2"):  ("wall_grate_side",
-                                         "grate-side verts @5\" oc"),
+                                         "grate-side verts @5\" oc, H+5\" leg, "
+                                         "wraps the grate on three walls"),
         ("rule_g2_ab_bars",     "A1"):  ("gutter", "A bars over the gutter"),
         ("rule_g2_ab_bars",     "B1"):  ("gutter", "B bars over the gutter"),
         ("rule_g2_right_angle", "RA1"): ("corner_outside",
@@ -166,14 +190,72 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_g6_bottom_mat", "BM2"): ("floor", "bottom mat, L direction @12\" oc"),
         ("rule_g6_hoops",      "HP"):  ("grate_level", "#4 hoops @5\" oc"),
     },
+    # Retaining Wall Type 1 (B3-1A/B/C). The view is the real B3-1A section, so
+    # zones are calibrated 0..1 image coords rather than drawing units.
+    "Retaining Wall Type 1": {
+        # Primary tension steel goes on the earth face; the sheet's own front
+        # face bars are called out separately by the rule.
+        ("rule_ct_rw_stem_vert",  "CW1"):  ("stem_face_earth",
+                                            "c-bars, primary verticals @11\" oc, "
+                                            "joint to full H"),
+        ("rule_ct_rw_stem_vert",  "CW1F"): ("stem_face_air",
+                                            "front-face verticals @12\" oc"),
+        ("rule_ct_rw_stem_horiz", "CW2"):  ("stem_upper",
+                                            "Zone 1 horizontal distribution, EF @18\" oc"),
+        ("rule_ct_rw_stem_horiz", "CW3"):  ("stem_lower",
+                                            "Zone 2 horizontal distribution, EF @18\" oc"),
+        ("rule_ct_rw_toe_heel",   "CW4"):  ("floor",
+                                            "footing bottom mat, transverse @12\" oc"),
+        ("rule_ct_rw_toe_heel",   "CW4T"): ("footing_toe",
+                                            "toe top mat, transverse @12\" oc"),
+        ("rule_ct_rw_toe_heel",   "D"):    ("footing_heel",
+                                            "d-bars, heel top mat @11\" oc"),
+        ("rule_ct_rw_toe_heel",   "CW6"):  ("stem_base",
+                                            "footing longitudinal at the stem, Tot 4"),
+        ("rule_ct_rw_toe_heel",   "CW6L"): ("floor",
+                                            "footing longitudinal @11\" oc, both mats"),
+        ("rule_ct_rw_dowels",     "CW7"):  ("stem_base",
+                                            "stem-footing dowels @11\" oc, "
+                                            "embed 1'-1\" + 35db lap"),
+        # e-bars band the expansion joints and the ends of the wall. A typical
+        # section is a cut through the middle of a bay, so there is no end in
+        # this view to point at. Untagged on purpose, not missed.
+        ("rule_ct_rw_e_bars",     "CW10"): None,
+    },
+    # Straight Headwall (D89A/D89B). One axes holds both the front elevation and
+    # the typical section, so bars that read as a run along the wall point at the
+    # elevation and bars that read as a dot point at the section. The section
+    # zones live in _draw_hw_section, which the L headwall shares.
+    "Straight Headwall": {
+        ("rule_hw_trans_footing", "TF"): ("floor",
+                                          "footing transverse @12\" oc"),
+        ("rule_hw_d_bars",        "D1"): ("footing_heel",
+                                          "d-bars, footing top transverse @8\" oc"),
+        ("rule_hw_long_invert",   "LI"): ("footing_toe",
+                                          "footing longitudinal"),
+        ("rule_hw_vert_wall",     "VW"): ("stem_face_air",
+                                          "wall verticals, front face"),
+        ("rule_hw_c_bars",        "CB"): ("stem_face_earth",
+                                          "c-bars @12\" oc, U over the wall, R=9\""),
+        ("rule_hw_long_wall",     "LW"): ("wall_face",
+                                          "wall horizontals, each face"),
+        ("rule_hw_top_wall",      "TW"): ("stem_top",
+                                          "top of wall, Tot 3"),
+        ("rule_hw_spreaders",     "WS"): ("stem_base",
+                                          "wall spreaders between the faces"),
+        ("rule_hw_standees",      "ST"): ("floor",
+                                          "standees carrying the footing top mat"),
+    },
 }
 
 
 def zone_for(template_name: str, source_rule: str, rule_mark: str):
     """(zone_name, note) for one bar, or (None, "") when it has no zone."""
-    entry = BAR_ZONES.get(template_name, {}).get((source_rule, rule_mark))
+    table = BAR_ZONES.get(template_name, {})
+    key = (source_rule, rule_mark)
+    entry = table.get(key)
     if entry is None:
-        return None, ""
+        return None, ""      # unmapped, or mapped to None on purpose
     if isinstance(entry, tuple):
         name, note = entry
         return name, note

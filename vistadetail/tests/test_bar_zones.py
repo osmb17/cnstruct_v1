@@ -63,7 +63,9 @@ def test_every_key_matches_a_real_bar(template_name):
 def test_every_zone_name_is_in_the_vocabulary(template_name):
     """Zone names are shared across templates on purpose. One that is not in
     ZONE_LABELS is either a typo or a name that skipped the vocabulary."""
-    for key in BAR_ZONES[template_name]:
+    for key, entry in BAR_ZONES[template_name].items():
+        if entry is None:
+            continue                      # declared untagged on purpose
         name, note = zone_for(template_name, *key)
         assert name in ZONE_LABELS, f"{template_name} {key}: unknown zone {name!r}"
         assert note, f"{template_name} {key}: empty note"
@@ -95,16 +97,22 @@ def test_mapped_bars_have_their_zone_in_the_drawing(template_name):
 
 
 @pytest.mark.parametrize("template_name", sorted(BAR_ZONES))
-def test_converted_templates_tag_every_bar(template_name):
-    """These two are fully converted, so an unmapped bar means a rule grew a new
-    row and its zone was never declared."""
+def test_converted_templates_declare_every_bar(template_name):
+    """Every bar a converted template emits must appear in its table, even if the
+    entry is None. An absent key means a rule grew a row nobody declared; a None
+    entry means someone decided it has no home in this view. The difference is
+    the point -- otherwise an oversight is indistinguishable from a decision."""
+    table = BAR_ZONES[template_name]
     for extra in VARIANTS.get(template_name, [{}]):
         bars, _ = _bars(template_name, extra)
-        unmapped = sorted(
+        undeclared = sorted(
             (b.source_rule, b.rule_mark) for b in bars
-            if zone_for(template_name, b.source_rule, b.rule_mark)[0] is None
+            if (b.source_rule, b.rule_mark) not in table
         )
-        assert not unmapped, f"{template_name} {extra}: bars with no zone: {unmapped}"
+        assert not undeclared, (
+            f"{template_name} {extra}: bars with no BAR_ZONES entry: {undeclared}. "
+            f"Map them to a zone, or to None if this view cannot show them."
+        )
 
 
 def test_zone_coordinates_are_normalised():

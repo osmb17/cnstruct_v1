@@ -1,6 +1,7 @@
 # Diagram Bar Tags — declaration spec
 
-Status: BUILT for G2 Inlet and the G1/G3/G4/G5/G6 family (2026-08-21). The mechanism below is in place end to
+Status: BUILT for G2, the G1/G3/G4/G5/G6 family, Straight Headwall and
+Retaining Wall Type 1 (2026-08-21). The mechanism below is in place end to
 end; every other template is waiting on its own zone() calls and BAR_ZONES rows.
 
 Landed: `rule_mark` on BarRow, `zone()` / `take_zones()` in diagram_gen, zones on
@@ -241,10 +242,14 @@ D80=254, D81=255, D84=259, D85=260, D72B=229, B3-1A=402, B3-1B=403, B3-1C=404.
    one zone set covers the family; 43 BAR_ZONES rows under the single "G Inlet"
    key. Every bar of every type resolves to a zone its own view registers,
    guarded by `vistadetail/tests/test_bar_zones.py`.
-5. Next, in priority order:
-   - **Straight Headwall, L Headwall, Retaining Wall Type 1** (D89A/B, B3-1A/B/C).
-     L Headwall alone is 33 tags across 3 views. All three are image-base views,
-     so they exercise `frac=True` before anything else does.
+5. ~~**Straight Headwall, Retaining Wall Type 1.**~~ DONE. RW is the real B3-1A
+   section (9 of 10 bars tagged, `CW10` declared untagged). Straight Headwall is
+   a COMPOSITE: `_diag_headwall` hstacks a live elevation with the D89 section
+   overlay, so `_hstack_pngs` now remaps each half's zones into the pasted image.
+   Section zones live in `_d89_section_png` and in the shared `_draw_hw_section`,
+   so **L Headwall** needs only its own `BAR_ZONES` rows.
+6. Next, in priority order:
+   - **L Headwall** — 13 bars, section zones already registered.
    - **Box Culvert, Double Box, Junction Structure, Box Culvert Wingwall**
      (D80/D81, D91A/B, D84/D85). Junction is 12 anchors across 2 views and is the
      densest drawing in the app.
@@ -267,6 +272,27 @@ as a sweep.
   placeholder: the log line above it calls the bar A1 and its sibling is B1.
   Invisible until now because straight bars have `mark` cleared; `rule_mark`
   surfaced it on the tag. Corrected to `A1`, which changes no barlist output.
+
+### V1 / V2 on the G2, resolved
+
+Logged earlier as an assumption. The split is not "three walls vs one", which is
+why V2's count looked twice too big for a single wall. The two runs partition the
+bar line exactly:
+
+```
+V1 run = 2*X_bar - 2*grate_ded + Y_bar = 120"
+V2 run =   Y_bar + 2*grate_ded         =  96"
+sum    = 216" = 2*(X_bar + Y_bar)          the full bar line, no gap, no overlap
+```
+
+The grate is `grate_ded` long and spans the full interior width, so it touches
+three walls: one short wall plus `grate_ded` of each long wall. That is V2's run,
+and it takes the H+5" leg with no top bend. V1 is everything the deck covers and
+takes H+15" so the top 10" can be field-bent to carry the deck.
+
+D72B itself does not zone the verticals -- it calls for uniform wall
+reinforcement from Table C -- so the split is Dane's fabrication distinction,
+confirmed by the run arithmetic rather than by anything drawn on the sheet.
 
 ## Open questions
 

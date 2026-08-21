@@ -869,6 +869,16 @@ def _draw_hw_section(ax, tx, ty, s, *, T, W, C, B, F, H, H1,
     ax.plot(_bk_x, _tw_y + _br * 0.48, "o", color=_REBAR, ms=3, zorder=7)
     ax.plot(_bk_x, _tw_y - _br * 0.48, "o", color=_REBAR, ms=3, zorder=7)
 
+    # ---- Bar-tag zones (shared by the straight and L headwall sections) ----
+    # Earth is hatched on the heel side, right of the stem, so the LEFT stem face
+    # is the exposed one and the right face is the earth face.
+    zone(ax, "stem_face_air",   wx + cov*s,                    ty + H*s * 0.55)
+    zone(ax, "stem_face_earth", wx + T*s - cov*s,              ty + H*s * 0.55)
+    zone(ax, "stem_base",       wx + T*s * 0.5,                ty + cov*s)
+    zone(ax, "footing_toe",     tx + C*s * 0.5,                ty - F*s * 0.35)
+    zone(ax, "footing_heel",    wx + T*s + (W - C - T)*s*0.5,  ty - F*s * 0.35)
+    zone(ax, "floor",           tx + W*s * 0.5,                ty - F*s * 0.75)
+
     # TF dots across footing
     n_tf = math.floor(W) + 1
     for i in range(n_tf + 1):
@@ -1015,13 +1025,26 @@ def _hw_front_elevation_png(L: float, H: float, F: float, pipe_qty: int,
     ax.text(0.5, 1.0, f"{pipe_txt}   ({case})", transform=ax.transAxes,
             ha="center", va="top", fontsize=8.5, color="#555", zorder=9)
 
+    # Bar-tag zones: bars that read as a run along the wall belong here rather
+    # than as a dot in the section.
+    zone(ax, "wall_face", L * 0.45, F + H * 0.45)
+    zone(ax, "stem_top",  L * 0.62, F + H * 0.92)
+
     ax.set_xlim(-2.7, L + 1.7)          # room for the horizontal F label
     ax.set_ylim(-1.4, H1 + 2.5)
     return _to_png(fig)
 
 
-def _hstack_pngs(left: bytes, right: bytes, gap: int = 26) -> bytes:
-    """Paste two PNGs side by side, scaled to a common height, on white."""
+def _hstack_pngs(left: bytes, right: bytes, gap: int = 26, *,
+                 zones_left: dict | None = None,
+                 zones_right: dict | None = None) -> bytes:
+    """Paste two PNGs side by side, scaled to a common height, on white.
+
+    Each half was rendered as its own figure, so any zones it recorded are in
+    ITS 0..1 space. Pass them in and they are remapped into the combined image
+    and written back to _ZONES; without that a composite view's leaders all
+    point into the left-hand panel.
+    """
     try:
         from PIL import Image
     except Exception:
@@ -1033,6 +1056,15 @@ def _hstack_pngs(left: bytes, right: bytes, gap: int = 26) -> bytes:
         return im if im.height == h else \
             im.resize((max(1, round(im.width * h / im.height)), h), Image.LANCZOS)
     a, b = _sc(a), _sc(b)
+    if zones_left or zones_right:
+        total = a.width + gap + b.width
+        _ZONES.clear()
+        # Heights are equalised, so y carries over untouched.
+        for nm, pt in (zones_left or {}).items():
+            _ZONES[nm] = {"x": round(pt["x"] * a.width / total, 5), "y": pt["y"]}
+        for nm, pt in (zones_right or {}).items():
+            _ZONES[nm] = {"x": round((a.width + gap + pt["x"] * b.width) / total, 5),
+                          "y": pt["y"]}
     canvas = Image.new("RGB", (a.width + gap + b.width, h), "white")
     canvas.paste(a, (0, 0)); canvas.paste(b, (a.width + gap, 0))
     out = io.BytesIO(); canvas.save(out, format="png")
@@ -1123,6 +1155,18 @@ def _d89_section_png(case: str, row: dict, H_in: float) -> bytes | None:
                                 mutation_scale=9, shrinkA=0, shrinkB=0), zorder=6)
     _val(_FX + 0.072, 0.316, f"F = {F}", fs=8.5)      # horizontal, right of it
 
+    # ---- Bar-tag zones ----
+    # Axes fractions, taken straight off the shading rectangles above, which are
+    # the calibrated geometry of this base: footing x 0.208-0.607, y 0.298-0.348;
+    # stem x 0.318-0.385, y 0.350-0.790. C (toe) reads left of the stem and B
+    # (heel) right, so the earth is on the right and the left face is exposed.
+    zone(ax, "stem_face_air",   0.330,  0.560, frac=True)
+    zone(ax, "stem_face_earth", 0.373,  0.560, frac=True)
+    zone(ax, "stem_base",       0.3515, 0.366, frac=True)
+    zone(ax, "footing_toe",     0.263,  0.326, frac=True)
+    zone(ax, "footing_heel",    0.496,  0.326, frac=True)
+    zone(ax, "floor",           0.4075, 0.307, frac=True)
+
     ax.text(0.02, 0.97, str(case).upper(), transform=ax.transAxes,
             ha="left", va="top", fontsize=9, color=_LABEL, fontweight="bold", zorder=6)
     return _to_png(fig)
@@ -1162,13 +1206,20 @@ def _diag_headwall() -> bytes:
 
     # Preferred: live FRONT ELEVATION (with the selected pipes) beside the real
     # D89A/D89B standard-plan TYPICAL SECTION overlay.
+    # Each half is its own figure, so capture its zones before the next render
+    # overwrites them, then let _hstack_pngs remap both into the pasted image.
+    _ZONES.clear()
     sect = _d89_section_png(case, row, H_in)
+    sect_zones = dict(_ZONES)
     if sect is not None:
         F_ft     = float(row.get("F", 12)) / 12.0
         pipe_qty = int(_LIVE_PARAMS.get("pipe_qty", 0) or 0)
         pipe_dia = str(_LIVE_PARAMS.get("pipe_dia_in", "24\"") or "24\"")
+        _ZONES.clear()
         elev = _hw_front_elevation_png(L, H, F_ft, pipe_qty, pipe_dia, case)
-        return _hstack_pngs(elev, sect)
+        elev_zones = dict(_ZONES)
+        return _hstack_pngs(elev, sect,
+                            zones_left=elev_zones, zones_right=sect_zones)
 
     T_in = row["T"];  W_in = row["W"];  C_in = row["C"]
     B_in = row["B"];  F_in = row["F"]
@@ -1252,6 +1303,11 @@ def _diag_headwall() -> bytes:
     ax.text(ex + L*s * 0.5, ey + H*s + 0.08,
             f"LW/VW #{c_sz[1]}@12\"  |  TW {d_sz} Tot 3  |  D1 {d_sz}@{d_sp}\"",
             ha="center", va="top", fontsize=6.5, color=_REBAR, zorder=6)
+
+    # Elevation-only zones: bars that read as a run along the wall rather than
+    # as a dot in the section.
+    zone(ax, "wall_face", ex + L*s * 0.45, ey + H*s * 0.45)
+    zone(ax, "stem_top",  ex + L*s * 0.62, ey + H*s - 0.18)
 
     # ── TYPICAL SECTION (shared helper — identical to the L headwall) ────
     gap = 1.2
@@ -4173,6 +4229,24 @@ def _b3_1_section_png(case: int, H_in: float) -> bytes | None:
     # F sits to the RIGHT of its dimension line (line at x≈0.937), centred on it
     # (the dim runs y 0.189-0.257).
     _cover(0.950, 0.223, "F", 11, ha="left")
+
+    # ---- Bar-tag zones ----
+    # Same calibrated 0..1 image coords as the labels above. Geometry solved from
+    # the dimension slots: the F dim fixes the footing at y 0.189-0.257, and
+    # C(=2'-4") centred at 0.300 with B(=5'-0") centred at 0.560 puts the footing
+    # at x 0.217-0.737 with the stem face at x 0.382.
+    #
+    # The LEFT stem face is vertical and carries the FG mark, so it is the
+    # exposed face; the battered RIGHT face is the earth face, which is the
+    # tension side and where the primary c-bars run.
+    zone(ax, "stem_face_air",   0.362, 0.600)
+    zone(ax, "stem_face_earth", 0.437, 0.600)
+    zone(ax, "stem_upper",      0.400, 0.740)     # ZONE 1 on the sheet
+    zone(ax, "stem_lower",      0.400, 0.400)     # ZONE 2
+    zone(ax, "stem_base",       0.400, 0.290)     # stem/footing junction
+    zone(ax, "footing_toe",     0.285, 0.240)
+    zone(ax, "footing_heel",    0.600, 0.240)
+    zone(ax, "floor",           0.470, 0.200)     # footing bottom mat, full width
     return _to_png(fig)
 
 
