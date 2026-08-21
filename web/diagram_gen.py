@@ -225,7 +225,73 @@ def _rebar_grid(ax, x0, y0, w, h, nx=5, ny=4, margin=0.15):
         ax.plot([x1, x2], [yj, yj], color=_REBAR, lw=0.8, zorder=4)
 
 
+# -- Bar-tag zones -------------------------------------------------------------
+# A diagram registers named points as it draws (zone(ax, "wall_left", x, y)); the
+# app turns each into a leader anchor for whichever bars are assigned that zone
+# in web/bar_zones.py. Declaring a NAME here instead of an x/y per bar is what
+# keeps this from becoming one hand-placed coordinate per bar per view.
+#
+# Module-level for the same reason _LIVE_PARAMS is: callers hold _DIAGRAM_LOCK.
+_ZONES_PENDING: list[dict] = []   # registered during the current render
+_ZONES: dict[str, dict] = {}      # harvested, 0..1 of the saved png
+
+
+def zone(ax, name: str, x: float, y: float, *, frac: bool = False) -> None:
+    """Register a named point on the drawing being built.
+
+    ``x, y`` are data coordinates by default. Pass ``frac=True`` for the
+    image-base views (plan overlays, sections, D89/B3-1 typical sections), whose
+    labels already work in 0..1 axes fractions. That flag is the whole reason one
+    mechanism can serve both frame families.
+
+    Re-registering a name overwrites it, so a view may refine a zone after
+    drawing more of the geometry.
+    """
+    _ZONES_PENDING.append({"name": name, "x": float(x), "y": float(y),
+                           "frac": bool(frac), "ax": ax})
+
+
+def _collect_zones(fig) -> None:
+    """Map registered zone points into 0..1 coords of the SAVED png.
+
+    Same tight-bbox + pad correction as _collect_hotspots: savefig crops then
+    pads, so a raw canvas fraction is off by several percent. dpi cancels out of
+    the ratio, so the save dpi does not have to match fig.dpi.
+    """
+    if not _ZONES_PENDING:
+        return
+    try:
+        fig.canvas.draw()
+        rend = fig.canvas.get_renderer()
+        pad = float(plt.rcParams.get("savefig.pad_inches", 0.1))
+        dpi = fig.dpi
+        tb = fig.get_tightbbox(rend)
+        x0, y0 = (tb.x0 - pad) * dpi, (tb.y0 - pad) * dpi
+        W, H = (tb.width + 2 * pad) * dpi, (tb.height + 2 * pad) * dpi
+        if W <= 0 or H <= 0:
+            return
+        for z in _ZONES_PENDING:
+            ax = z["ax"]
+            if getattr(ax, "figure", None) is not fig:
+                continue          # belongs to another figure in a composite
+            tr = ax.transAxes if z["frac"] else ax.transData
+            px, py = tr.transform((z["x"], z["y"]))
+            _ZONES[z["name"]] = {"x": round((px - x0) / W, 5),
+                                 "y": round(1 - (py - y0) / H, 5)}
+    except Exception:
+        pass          # a view without usable zones still renders fine
+    finally:
+        _ZONES_PENDING.clear()
+
+
+def take_zones() -> dict[str, dict]:
+    """Zones recorded by the most recent render. Call immediately after the
+    diagram call, while still holding _DIAGRAM_LOCK."""
+    return dict(_ZONES)
+
+
 def _to_png(fig, dpi: int = 140) -> bytes:
+    _collect_zones(fig)          # every view funnels through here
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=dpi, bbox_inches="tight", facecolor=_BG)
     plt.close(fig)
@@ -294,6 +360,19 @@ def _diag_g2_inlet() -> bytes:
         ax.plot([bx, bx], [T + 0.07, T + IY - 0.07],
                 color=_OUTLINE, lw=0.9, zorder=3)
 
+    # ── Bar-tag zones ────────────────────────────────────────────────────
+    # Named points the app hangs bar leaders off (web/bar_zones.py says which
+    # bars belong to which name). Proportional to the live geometry, so they
+    # track T and L1 instead of drifting when the inputs change.
+    zone(ax, "wall_left",       T * 0.5,             T + IY * 0.50)
+    zone(ax, "wall_top",        T + IX * 0.75,       OY - T * 0.5)
+    zone(ax, "wall_bottom",     T + IX * 0.30,       T * 0.5)
+    zone(ax, "wall_grate_side", OX - T * 0.5,        T + IY * 0.50)
+    zone(ax, "corner_outside",  OX - T * 0.5,        T * 0.5)
+    zone(ax, "grate_level",     T + _l1_w * 0.50,    T + IY * 0.85)
+    zone(ax, "gutter",          T + _l1_w * 0.45,    T + IY * 0.55)
+    zone(ax, "floor",           T + _l1_w * 0.35,    T + IY * 0.18)
+
     # L1 dimension inside open area
     _dim_h(ax, T, T + _l1_w, T + IY * 0.5, _l1_label, gap=0.16, fontsize=9)
 
@@ -348,12 +427,13 @@ def _diag_g2_inlet() -> bytes:
     # T repeats on all four walls, so the value rides only the first label and
     # the rest stay bare letters — same convention the standard plan uses.
     _t_lbl = f"T = {_DIM_VALUES['T']}" if _DIM_VALUES.get("T") else "T"
+    _t_val = _DIM_VALUES.get("T") or "T"
     tr_x = OX + 0.15
     for i, (y0, y1) in enumerate([(OY - T, OY), (0, T)]):
         ax.annotate("", xy=(tr_x, y1), xytext=(tr_x, y0),
                     arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.8,
                                    mutation_scale=7, shrinkA=0, shrinkB=0))
-        ax.text(tr_x + 0.16, (y0 + y1) / 2, _t_lbl if i == 0 else "T",
+        ax.text(tr_x + 0.16, (y0 + y1) / 2, _t_lbl if i == 0 else _t_val,
                 ha="left", va="center", fontsize=8.5, color=_LABEL, fontweight="bold")
 
     # ── T labels: bottom horizontal (left and right wall thickness) ───────
@@ -364,7 +444,7 @@ def _diag_g2_inlet() -> bytes:
                                    mutation_scale=7, shrinkA=0, shrinkB=0))
         ax.plot([x0, x0], [0, bt_y], color=_DIM, lw=0.4)
         ax.plot([x1, x1], [0, bt_y], color=_DIM, lw=0.4)
-        ax.text((x0 + x1) / 2, bt_y - 0.13, "T",
+        ax.text((x0 + x1) / 2, bt_y - 0.13, _t_val,
                 ha="center", va="top", fontsize=8.5, color=_LABEL, fontweight="bold")
 
     _title(ax, "G2 INLET  —  PLAN VIEW")
@@ -403,7 +483,10 @@ def _diag_expanded_inlet() -> bytes:
 
     fig, ax = _fig(10.5, 9.5)
     ax.set_xlim(-3.5, OX + 4.0)
-    ax.set_ylim(-3.2, OY + 2.8)
+    # Headroom above the box so the X dimension and the title clear each other.
+    # The title is drawn at 97% of the axes height, so it lands wherever the top
+    # edge is; too tight a limit puts it straight on top of the dimension.
+    ax.set_ylim(-3.2, OY + 4.4)
 
     # ── Outer concrete box ────────────────────────────────────────────────
     _rect(ax, 0, 0, OX, OY, fc=_CONCRETE, ec=_OUTLINE, lw=2.0)
@@ -430,15 +513,16 @@ def _diag_expanded_inlet() -> bytes:
     # ── T labels — vertical at right corners ──────────────────────────────
     tr_x = OX + 0.38
     _t_lbl = f"T = {_DIM_VALUES['T']}" if _DIM_VALUES.get("T") else "T"
+    _t_val = _DIM_VALUES.get("T") or "T"
     for i, (y0, y1) in enumerate([(OY - T, OY), (0.0, T)]):
         ax.annotate("", xy=(tr_x, y1), xytext=(tr_x, y0),
                     arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.8,
                                    mutation_scale=7))
-        ax.text(tr_x + 0.14, (y0 + y1) / 2, _t_lbl if i == 0 else "T",
+        ax.text(tr_x + 0.14, (y0 + y1) / 2, _t_lbl if i == 0 else _t_val,
                 ha="left", va="center", fontsize=8, color=_LABEL, fontweight="bold")
     # T labels — horizontal at bottom corners
-    _ext_dim_h(ax, 0, T, 0, -0.55, "T", fontsize=8)
-    _ext_dim_h(ax, OX - T, OX, 0, -0.55, "T", fontsize=8)
+    _ext_dim_h(ax, 0, T, 0, -0.55, _t_val, fontsize=8)
+    _ext_dim_h(ax, OX - T, OX, 0, -0.55, _t_val, fontsize=8)
 
     # ── L1 — open space RIGHT of grate ───────────────────────────────────
     if L1 > 0.05:
@@ -558,9 +642,14 @@ def _diag_inlet_top() -> bytes:
     ax.text(T + IX / 2, -1.7, "3'-0\" (2'-11 3/8\" min)  OR\nPipe penetration dia + 3\" min (90\" max)",
             ha="center", va="top", fontsize=6.5, color=_DIM)
 
+    # T repeats on all four walls. Only the top-right callout spells out
+    # "T = 9""; the rest print the bare number, so a corner does not stack a
+    # letter over a value and read cramped.
+    _t_val = _DIM_VALUES.get("T") or "T"
+
     # T labels (bottom)
-    _ext_dim_h(ax, 0, T, 0, -0.45, "T", fontsize=8)
-    _ext_dim_h(ax, OX - T, OX, 0, -0.45, "T", fontsize=8)
+    _ext_dim_h(ax, 0, T, 0, -0.45, _t_val, fontsize=8)
+    _ext_dim_h(ax, OX - T, OX, 0, -0.45, _t_val, fontsize=8)
 
     # T labels (vertical, right side)
     tr_x = OX + 0.25
@@ -572,7 +661,7 @@ def _diag_inlet_top() -> bytes:
             color=_LABEL, fontweight="bold")
     ax.annotate("", xy=(tr_x, T), xytext=(tr_x, 0),
                 arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.8, mutation_scale=7))
-    ax.text(tr_x + 0.12, T / 2, "T", ha="left", va="center", fontsize=8,
+    ax.text(tr_x + 0.12, T / 2, _t_val, ha="left", va="center", fontsize=8,
             color=_LABEL, fontweight="bold")
 
     # H dimension — moved further right to clear Inside Y annotation
@@ -686,14 +775,15 @@ def _diag_expanded_inlet_top() -> bytes:
     # ── T labels ──────────────────────────────────────────────────────────
     tr_x = OX + 0.38
     _t_lbl = f"T = {_DIM_VALUES['T']}" if _DIM_VALUES.get("T") else "T"
+    _t_val = _DIM_VALUES.get("T") or "T"
     for i, (y0, y1) in enumerate([(OY - T, OY), (0.0, T)]):
         ax.annotate("", xy=(tr_x, y1), xytext=(tr_x, y0),
                     arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.8,
                                    mutation_scale=7))
-        ax.text(tr_x + 0.14, (y0 + y1) / 2, _t_lbl if i == 0 else "T",
+        ax.text(tr_x + 0.14, (y0 + y1) / 2, _t_lbl if i == 0 else _t_val,
                 ha="left", va="center", fontsize=8, color=_LABEL, fontweight="bold")
-    _ext_dim_h(ax, 0, T, 0, -0.55, "T", fontsize=8)
-    _ext_dim_h(ax, OX - T, OX, 0, -0.55, "T", fontsize=8)
+    _ext_dim_h(ax, 0, T, 0, -0.55, _t_val, fontsize=8)
+    _ext_dim_h(ax, OX - T, OX, 0, -0.55, _t_val, fontsize=8)
 
     # ── L1 / L2 dimensions ────────────────────────────────────────────────
     if L1 > 0.05:
@@ -5116,18 +5206,20 @@ def get_section_views_live(template_name: str,
         return []
     saved = dict(_LIVE_PARAMS)
     _LIVE_PARAMS = dict(params_dict or {})
-    out: list[tuple[str, bytes, list]] = []
+    out: list[tuple[str, bytes, list, dict]] = []
     try:
         for label, fn in entries:
             _HOTSPOTS.clear()
+            _ZONES.clear()
             try:
                 png = fn()
             except Exception:
                 png = None          # one bad section never drops the others
             if png:
-                out.append((label, png, list(_HOTSPOTS)))
+                out.append((label, png, list(_HOTSPOTS), dict(_ZONES)))
     finally:
         _HOTSPOTS.clear()
+        _ZONES.clear()
         _LIVE_PARAMS = saved
     return out
 
@@ -5181,6 +5273,7 @@ def get_plan_view_live(template_name: str, params_dict: dict | None) -> bytes | 
     saved = dict(_LIVE_PARAMS)
     _LIVE_PARAMS = dict(params_dict or {})
     _HOTSPOTS.clear()
+    _ZONES.clear()
     try:
         return fn()
     except Exception:
@@ -5237,6 +5330,7 @@ def get_diagram(template_name: str) -> bytes | None:
     # Snapshot/restore so any table-derived values a diagram injects into
     # _DIM_VALUES never leak into the next diagram's labels.
     saved_d, saved_p = dict(_DIM_VALUES), dict(_LIVE_PARAMS)
+    _ZONES.clear()
     try:
         return fn()
     finally:
@@ -5333,6 +5427,7 @@ def get_diagram_live(template_name: str, params_dict: dict | None) -> bytes | No
 
     _DIM_VALUES  = dim_vals
     _LIVE_PARAMS = dict(params_dict)
+    _ZONES.clear()
     try:
         fn = _DIAGRAM_FN.get(template_name)
         return fn() if fn else None
