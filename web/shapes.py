@@ -202,12 +202,16 @@ BEND_PATHS: dict[str, list[dict]] = {
 
     # S-bar standee. Keyed by bend type, not by shape: shape "S" is also used
     # for the bend 14 trapezoidal curb dowel, which is a different bar.
-    # Walked as the chart draws it: up the left
-    # splayed foot B, up the left leg C, across the top D, down the right leg E,
-    # then out along the right foot F. Symmetric, so E matches C and F matches B.
+    #
+    # Walked B, C, D, E, F. Both feet slope the same way, not mirrored: the
+    # left one turns IN under the bar while the right one runs out, which is
+    # how our own standee drawing has always shown it (web/shapes.py's "S"
+    # segments put both diagonals to the right). Symmetric in length, so E
+    # matches C and F matches B, but not in direction.
+    #
     # The diagonals are unit vectors (0.6² + 0.8² = 1) so a foot's drawn length
     # still tracks its real one.
-    "27":   [{"letter": "B", "dx": 0.6, "dy": -0.8},
+    "27":   [{"letter": "B", "dx": -0.6, "dy": -0.8},
              {"letter": "C", "dx": 0, "dy": -1},
              {"letter": "D", "dx": 1, "dy": 0},
              {"letter": "E", "dx": 0, "dy": 1},

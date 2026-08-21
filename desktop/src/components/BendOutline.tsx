@@ -156,8 +156,13 @@ export default function BendOutline({ path, bar }: { path: BendLeg[]; bar: Bar }
   if (!built) return null
   const { legs, minX, minY, maxX, maxY } = built
 
-  const cx = (minX + maxX) / 2
-  const cy = (minY + maxY) / 2
+  // Centre of mass of the legs, not of the bounding box. On an asymmetric bar
+  // the box centre sits wherever the longest leg reaches: the standee's two
+  // parallel feet drag it right, putting BOTH verticals to its left, so both
+  // their labels got pushed the same way and collided. Averaging the leg
+  // midpoints keeps the centre inside the bar, so opposite legs label opposite.
+  const cx = legs.reduce((t, l) => t + (l.from.x + l.to.x) / 2, 0) / legs.length
+  const cy = legs.reduce((t, l) => t + (l.from.y + l.to.y) / 2, 0) / legs.length
 
   // Widest label on this bar, so the side ones never clip.
   const widest = Math.max(
