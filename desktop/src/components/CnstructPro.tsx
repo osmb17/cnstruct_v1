@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   proHealthOk, uploadProJob, pollProJob, getProArtifacts, getProRows,
   proArtifactUrl, proPageImageUrl, proXlsxUrl, overrideProRow, acceptProRows,
+  primeProJobToken,
   getProProgress, getProJob, PRO_BASE,
 } from '../proApi'
 import type { ProProgressEvent } from '../proApi'
@@ -207,6 +208,15 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   const [pages, setPages] = useState('')
 
   const [job, setJob] = useState<ProJob | null>(null)
+
+  // Fetch this job's signed-URL token before the sheet image or any download
+  // link is built. The token is what authorises those browser-loaded URLs now
+  // that the shared key no longer rides in them; primeProJobToken caches per
+  // job, so re-renders do not re-request, and a failure just leaves the old
+  // key path in place rather than breaking the viewer.
+  useEffect(() => {
+    if (job?.job_id) void primeProJobToken(job.job_id)
+  }, [job?.job_id])
   const [artifacts, setArtifacts] = useState<ProArtifact[]>([])
   const [rows, setRows] = useState<ProRow[] | null>(null)
   const [busy, setBusy] = useState(false)

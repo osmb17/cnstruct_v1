@@ -8,6 +8,17 @@
 
 export const PRO_BASE = (import.meta.env.VITE_PRO_API_BASE as string | undefined) ?? 'http://127.0.0.1:8081'
 
+// The main CNSTRUCT API, which is Clerk-authenticated and mints the signed job
+// URLs below. Same resolution as api.ts: empty base means same-origin.
+const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? ''
+
+type ClerkWindow = { Clerk?: { session?: { getToken: () => Promise<string | null> } } }
+async function clerkHeaders(): Promise<Record<string, string>> {
+  const clerk = (window as unknown as ClerkWindow).Clerk
+  const token = clerk?.session ? await clerk.session.getToken() : null
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
 // Shared API key for a hosted PRO backend (CNSTRUCT_API_KEY server-side).
 // Sent as X-API-Key on fetches; appended as ?api_key= on plain <a>/<img> URLs,
 // which cannot carry headers. Empty (local dev) sends nothing. Bundle-visible,
@@ -21,6 +32,46 @@ function proHeaders(extra: Record<string, string> = {}): Record<string, string> 
 function withKey(url: string): string {
   if (!PRO_API_KEY) return url
   return `${url}${url.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(PRO_API_KEY)}`
+}
+
+// ── Signed job URLs ──────────────────────────────────────────────────────────
+// The sheet image, the xlsx export and artifact downloads are loaded by the
+// browser itself (<img src>, <a href>), which cannot carry a header — the whole
+// reason the shared key was appended to the URL and therefore had to ship in
+// this bundle, readable by anyone viewing source.
+//
+// Instead the main API, which already verifies the Clerk session, mints a
+// signature for one job that expires in minutes. Tokens are cached per job so
+// opening a job costs one round trip, not one per page, and the browser still
+// loads sheet images straight from the PRO backend rather than through a proxy.
+interface JobToken { query: string; fetchedAt: number }
+const jobTokens = new Map<string, JobToken>()
+// Well inside the server's own expiry, so a token cannot lapse mid-view.
+const TOKEN_REUSE_MS = 10 * 60 * 1000
+
+export async function primeProJobToken(jobId: string): Promise<void> {
+  const cached = jobTokens.get(jobId)
+  if (cached && Date.now() - cached.fetchedAt < TOKEN_REUSE_MS) return
+  try {
+    const res = await fetch(
+      `${API_BASE}/api/pro/job-token/${encodeURIComponent(jobId)}`,
+      { headers: await clerkHeaders() },
+    )
+    if (!res.ok) return
+    const d = (await res.json()) as { enabled?: boolean; query?: string }
+    // enabled=false means no shared secret is configured; leaving the cache
+    // empty falls the URL builders back to the key, so PRO keeps working.
+    if (d.enabled && d.query) jobTokens.set(jobId, { query: d.query, fetchedAt: Date.now() })
+  } catch {
+    /* fall back to the key */
+  }
+}
+
+// Signature when we hold one for this job, otherwise the old key. Never both.
+function withJobAuth(url: string, jobId: string): string {
+  const tok = jobTokens.get(jobId)
+  if (!tok) return withKey(url)
+  return `${url}${url.includes('?') ? '&' : '?'}${tok.query}`
 }
 
 export class ProApiError extends Error {
@@ -162,18 +213,22 @@ export async function getProRows(jobId: string): Promise<{ total: number; rows: 
 // download_url from the API is a relative path (e.g.
 // "/api/v1/jobs/CN_.../download/barlist.csv") — resolve it against PRO_BASE.
 export function proArtifactUrl(downloadUrl: string): string {
-  return withKey(`${PRO_BASE}${downloadUrl}`)
+  // download_url carries the job id: /api/v1/jobs/<id>/download/<name>
+  const jobId = decodeURIComponent(downloadUrl.split('/')[4] ?? '')
+  return withJobAuth(`${PRO_BASE}${downloadUrl}`, jobId)
 }
 
 // Rendered page image (page is 1-based) — the source drawing for the
 // evidence-linked review view.
 export function proPageImageUrl(jobId: string, page: number): string {
-  return withKey(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/pages/${page}`)
+  return withJobAuth(
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/pages/${page}`, jobId)
 }
 
 // On-the-fly Excel export of the barlist (openpyxl server-side).
 export function proXlsxUrl(jobId: string): string {
-  return withKey(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/export/xlsx`)
+  return withJobAuth(
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/export/xlsx`, jobId)
 }
 
 // Override one field of one barlist row. Overrides persist in the job store

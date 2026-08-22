@@ -675,6 +675,32 @@ def _bend_shapes_payload() -> tuple[dict[str, Any], str]:
     return _BEND_SHAPES_CACHE
 
 
+@app.get("/api/pro/job-token/{job_id}")
+def pro_job_token(job_id: str, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Mint a short-lived signed token for one PRO job's browser-loaded files.
+
+    The sheet image, the xlsx export and the artifact downloads are fetched by
+    the browser itself (``<img src>``, ``<a href>``), which cannot carry an
+    Authorization header. That is why the shared PRO key ended up bundled into
+    the client, readable by anyone viewing source.
+
+    This replaces it: the caller is already Clerk-verified here, so we hand back
+    a signature the PRO backend will accept for THIS job only, expiring in
+    minutes. The browser then loads sheet images straight from the PRO backend
+    and the bytes never pass through this API.
+
+    Returns enabled=False rather than failing when no shared secret is
+    configured, so the app can fall back instead of showing a broken viewer.
+    """
+    from api import pro_signing
+
+    if not pro_signing.signing_enabled():
+        return {"enabled": False, "job_id": job_id}
+    exp, sig = pro_signing.sign_job(job_id)
+    return {"enabled": True, "job_id": job_id, "exp": exp, "sig": sig,
+            "query": f"exp={exp}&sig={sig}"}
+
+
 @app.get("/api/bend-shapes")
 def bend_shapes(request: Request, response: Response) -> Any:
     """Leg geometry + dimension letters for every bar shape, plus what each
