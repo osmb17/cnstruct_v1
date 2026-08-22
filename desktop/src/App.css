@@ -3298,6 +3298,7 @@ table.cuts-table { table-layout: fixed; }
 
 /* ── Expanded diagram ──────────────────────────────────────────────────── */
 .diagram-full {
+  --tag-gutter: 210px;
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -3332,14 +3333,27 @@ table.cuts-table { table-layout: fixed; }
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px 20px 24px;
+  padding: 12px 20px 20px;
 }
-/* Beat the panel-scoped cap so the drawing actually uses the screen. */
+/* Beat the panel-scoped cap (clamp(340px, 66vh, 940px)) so the drawing actually
+   uses the screen, and reserve a real gutter each side for the tag columns —
+   they hang OUTSIDE the image here rather than sitting on its white margin. */
 .diagram-full .diagram-img {
-  max-width: min(100%, 1500px);
-  max-height: calc(100vh - 120px);
+  max-width: calc(100vw - 2 * (var(--tag-gutter) + 40px));
+  /* Header is ~46px and the body pads 16/24, so 96px is the real chrome. */
+  max-height: calc(100vh - 96px);
   width: auto;
+  height: auto;
 }
+.diagram-full .diagram-canvas { overflow: visible; }
+/* Roomier tags: at this size a 132px box wrapped every note onto three lines. */
+.diagram-full .bar-tag {
+  width: var(--tag-gutter);
+  padding: 5px 9px;
+}
+.diagram-full .bar-tag-mark { font-size: 14px; }
+.diagram-full .bar-tag-qty { font-size: 12px; }
+.diagram-full .bar-tag-note { font-size: 11px; }
 
 /* ── Cut plan: operator layout ─────────────────────────────────────────────
    Shop-floor typography. The next action is the biggest thing on the page,

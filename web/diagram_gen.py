@@ -290,7 +290,16 @@ def take_zones() -> dict[str, dict]:
     return dict(_ZONES)
 
 
-def _to_png(fig, dpi: int = 140) -> bytes:
+def _to_png(fig, dpi: int = 200) -> bytes:
+    """Rasterise a finished diagram.
+
+    200 dpi, matching what the scanned plan overlays already use. At the old 140
+    the G2 plan came out 992x944, which is smaller than the expanded view can
+    show, so the drawing sat marooned in the middle of a large screen with no
+    way to fill it -- CSS will scale a raster down but never up without going
+    soft. 200 puts it at 1417x1349 for about 15 KB more, and it is sharper on a
+    2x display inline as well.
+    """
     _collect_zones(fig)          # every view funnels through here
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=dpi, bbox_inches="tight", facecolor=_BG)

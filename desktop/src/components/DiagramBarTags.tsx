@@ -26,6 +26,10 @@ export interface Props {
   selectedIndex: number | null
   showAll: boolean
   onSelect?: (i: number | null) => void
+  /** 'full' puts the tags in real gutters OUTSIDE the drawing. Inline they have
+   *  to overlay the image's own white margin, because .diagram-canvas
+   *  shrink-wraps the PNG and the hotspot percentages are measured against it. */
+  variant?: 'inline' | 'full'
 }
 
 interface Placed {
@@ -37,6 +41,7 @@ interface Placed {
   side: 'L' | 'R'
   y: number           // tag top, px
   h: number
+  w: number
 }
 
 export const zoneKey = (b: Bar) => `${b.source_rule}|${b.rule_mark ?? ''}`
@@ -55,10 +60,14 @@ export function taggableBars(
 }
 
 const GAP = 8
+// How far outside the drawing the fullscreen gutters sit.
+const OUT_PAD = 28
 
 export default function DiagramBarTags({
   bars, barZones, zones, hoveredIndex, selectedIndex, showAll, onSelect,
+  variant = 'inline',
 }: Props) {
+  const outside = variant === 'full'
   const wrapRef = useRef<HTMLDivElement>(null)
   const tagRefs = useRef<Map<number, HTMLDivElement>>(new Map())
   const heights = useRef<Map<number, number>>(new Map())
@@ -116,6 +125,7 @@ export default function DiagramBarTags({
         i, bar: bars[i], note, ax, ay,
         side: z.x < mid ? 'L' : 'R',
         y: ay, h: heights.current.get(i) ?? 44,
+        w: tagRefs.current.get(i)?.offsetWidth ?? 0,
       })
     }
   }
@@ -143,7 +153,9 @@ export default function DiagramBarTags({
            width={box.w} height={box.h} aria-hidden="true">
         {items.map((it) => (
           <g key={it.i} className={hoveredIndex === it.i ? 'is-on' : undefined}>
-            <line x1={it.side === 'L' ? 4 : box.w - 4} y1={it.y + it.h / 2}
+            <line x1={it.side === 'L' ? (outside ? -OUT_PAD : 4)
+                                       : box.w + (outside ? OUT_PAD : -4)}
+                  y1={it.y + it.h / 2}
                   x2={it.ax} y2={it.ay} />
             <circle cx={it.ax} cy={it.ay} r={2.4} />
           </g>
@@ -159,7 +171,10 @@ export default function DiagramBarTags({
           className={'bar-tag bar-tag-' + it.side
             + (hoveredIndex === it.i ? ' is-on' : '')
             + (selectedIndex === it.i ? ' is-selected' : '')}
-          style={{ top: it.y, [it.side === 'L' ? 'left' : 'right']: 0 }}
+          style={{
+            top: it.y,
+            [it.side === 'L' ? 'left' : 'right']: outside ? -(it.w + OUT_PAD) : 0,
+          }}
           onClick={() => onSelect?.(selectedIndex === it.i ? null : it.i)}
         >
           <span className="bar-tag-mark">{it.bar.mark || it.bar.rule_mark || '—'}</span>
