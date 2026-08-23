@@ -612,6 +612,13 @@ table.barlist.pro-compact { width: 100%; }
 }
 .pro-pill.status-processing { color: #92400e; border-color: #f59e0b; background: #fffbeb; }
 .pro-pill.status-completed { color: #166534; border-color: #16a34a; background: #f0fdf4; }
+/* Sheets rendered, extraction not run. Its own colour on purpose: this is a
+   resting state waiting on the user, not work in progress. */
+.pro-pill.status-rendered { color: #1e40af; border-color: #3b82f6; background: #eff6ff; }
+.pro-sheets-ready {
+  font-size: 0.82rem; color: var(--muted);
+  margin-bottom: 10px;
+}
 .pro-pill.status-failed { color: #991b1b; border-color: #dc2626; background: #fef2f2; }
 
 .pro-artifacts { display: flex; gap: 10px; flex-wrap: wrap; }

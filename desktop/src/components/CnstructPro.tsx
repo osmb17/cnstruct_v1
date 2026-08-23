@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  proHealthOk, uploadProJob, pollProJob, getProArtifacts, getProRows,
+  proHealthOk, uploadProJob, pollProJob, getProArtifacts, getProRows, extractProJob,
   proArtifactUrl, proPageImageUrl, proXlsxUrl, overrideProRow, acceptProRows,
   primeProJobToken,
   getProProgress, getProJob, PRO_BASE,
@@ -176,6 +176,7 @@ function rowToShopBar(r: ProRow): ShopBarIn {
 function statusClass(status: string): string {
   const s = status.toLowerCase()
   if (['queued', 'processing'].includes(s)) return 'status-processing'
+  if (s === 'rendered') return 'status-rendered'
   if (s === 'completed') return 'status-completed'
   if (s === 'failed') return 'status-failed'
   return ''
@@ -341,8 +342,18 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
       const p = Number(r.PageNumber)
       if (Number.isFinite(p) && p > 0) seen.add(p)
     }
+    // Before extraction there are no rows to infer pages from, so fall back to
+    // the rendered page count — that is the whole point of looking at the
+    // sheets first. Rows still win once they exist, since they name only the
+    // pages that actually carry bars.
+    if (seen.size === 0) {
+      const n = Number(job?.page_count ?? 0)
+      if (Number.isFinite(n) && n > 0) {
+        return Array.from({ length: n }, (_, i) => i + 1)
+      }
+    }
     return Array.from(seen).sort((a, b) => a - b)
-  }, [rows])
+  }, [rows, job?.page_count])
   const activePage = docPages.includes(pageNum) ? pageNum : (docPages[0] ?? 1)
 
   const selectedRow = useMemo(
@@ -598,7 +609,7 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   async function followJob(created: ProJob, ctrl: AbortController) {
     setJob(created)
     startProgressPolling(created.job_id)
-    const final = created.status === 'completed'
+    const final = created.status === 'completed' || created.status === 'rendered'
       ? created
       : await pollProJob(created.job_id, setJob, { signal: ctrl.signal })
     const art = await getProArtifacts(final.job_id)
@@ -610,6 +621,28 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
       await refreshRows(final.job_id)
     } else if (final.status === 'failed') {
       setError(final.error || final.message || 'Extraction failed.')
+    }
+    // 'rendered' needs nothing here: the sheets are on screen and there are no
+    // rows to load until the user runs the extraction.
+  }
+
+  // Second half of the split upload: this is the call that spends credits.
+  async function onGenerateBarlist() {
+    if (!job) return
+    pollAbort.current?.abort()
+    const ctrl = new AbortController()
+    pollAbort.current = ctrl
+    setBusy(true)
+    setError(null)
+    setProgress(null)
+    try {
+      const started = await extractProJob(job.job_id)
+      await followJob(started, ctrl)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      stopProgressPolling()
+      setBusy(false)
     }
   }
 
@@ -625,7 +658,9 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     setArtifacts([])
     setProgress(null)
     try {
-      const created = await uploadProJob(file, { pages })
+      // Render only. Extraction is what costs credits, so it waits for the
+      // user to look at the sheets and press Generate Barlist.
+      const created = await uploadProJob(file, { pages, extract: false })
       await followJob(created, ctrl)
     } catch (e) {
       setError((e as Error).message)
@@ -778,6 +813,16 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
               </div>
             </div>
             <span className={`pro-pill ${statusClass(job.status)}`}>{job.status}</span>
+            {job.status === 'rendered' && (
+              <button
+                className="btn-primary btn-source"
+                onClick={onGenerateBarlist}
+                disabled={busy || saving}
+                title="Read these sheets and produce a barlist. This is the step that uses AI credits."
+              >
+                {busy ? 'Generating…' : 'Generate Barlist'}
+              </button>
+            )}
             {job.status === 'completed' && (
               <button className="btn-source" onClick={refreshJob} disabled={busy || saving}>Refresh</button>
             )}
@@ -821,6 +866,44 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
           )}
 
           {error && <div className="alert error">{error}</div>}
+
+          {/* Sheets rendered, nothing extracted yet. The barlist half of the
+              workspace has no data to show, so this is the sheet viewer on its
+              own — page through the set, decide what is worth reading, then
+              press Generate Barlist. */}
+          {job.status === 'rendered' && !rows && (
+            <div className="pro-panel">
+              <div className="pro-sheets-ready mono">
+                {job.page_count ?? 0} sheet{(job.page_count ?? 0) === 1 ? '' : 's'} ready.
+                Review them, then generate the barlist.
+              </div>
+              <div className="pro-doc">
+                {docPages.length > 1 && (
+                  <div className="pro-doc-tabs">
+                    {docPages.map((p) => (
+                      <button
+                        key={p}
+                        className={`pro-filter-btn${p === activePage ? ' is-active' : ''}`}
+                        onClick={() => setPageNum(p)}
+                        title={`Page ${p}`}
+                      >
+                        {`Page ${p}`}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="pro-doc-canvas">
+                  <img
+                    src={proPageImageUrl(job.job_id, activePage)}
+                    alt={`Sheet page ${activePage}`}
+                    onLoad={(e) => setImgNat({
+                      w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight,
+                    })}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           {rows && (
             <>

@@ -113,7 +113,9 @@ export function proMixedContentBlocked(): boolean {
     && PRO_BASE.startsWith('http://')
 }
 
-export type ProJobStatus = 'queued' | 'processing' | 'completed' | 'failed' | string
+// 'rendered' = sheets rasterised and viewable, extraction not run yet, so no
+// barlist exists and nothing has been billed.
+export type ProJobStatus = 'queued' | 'processing' | 'rendered' | 'completed' | 'failed' | string
 
 export interface ProJob {
   job_id: string
@@ -125,6 +127,9 @@ export interface ProJob {
   updated_at?: string | null
   model?: string | null
   ocr?: boolean | null
+  // Pages rendered so far. The sheet viewer keys its tabs off this, because a
+  // render-only job has no extracted rows to infer page numbers from.
+  page_count?: number | null
 }
 
 export interface ProArtifact {
@@ -152,6 +157,9 @@ export interface UploadProJobOpts {
   model?: string
   ocr?: boolean
   pages?: string
+  // false uploads and renders the sheets only. Rendering is free; extraction
+  // calls the model, so it waits for an explicit Generate Barlist.
+  extract?: boolean
 }
 
 export async function uploadProJob(file: File, opts: UploadProJobOpts = {}): Promise<ProJob> {
@@ -160,8 +168,21 @@ export async function uploadProJob(file: File, opts: UploadProJobOpts = {}): Pro
   fd.append('model', opts.model ?? 'claude-sonnet-4-5-20250929')
   fd.append('ocr', opts.ocr ? 'true' : 'false')
   fd.append('pages', opts.pages ?? '')
+  fd.append('extract', opts.extract === false ? 'false' : 'true')
   const res = await fetch(`${PRO_BASE}/api/v1/jobs/upload`, { method: 'POST', headers: proHeaders(), body: fd })
   if (!res.ok) throw await proError(res)
+  return res.json() as Promise<ProJob>
+}
+
+// Run extraction on a job whose sheets are already rendered. This is the call
+// that spends credits, so it is deliberately separate from upload and fires
+// only from an explicit user action.
+export async function extractProJob(jobId: string): Promise<ProJob> {
+  const res = await fetch(
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/extract`,
+    { method: 'POST', headers: proHeaders() },
+  )
+  if (!res.ok) throw new ProApiError(res.status, await proErrorText(res))
   return res.json() as Promise<ProJob>
 }
 
@@ -405,7 +426,10 @@ export async function pollProJob(
     if (opts.signal?.aborted) throw new ProApiError(0, 'Polling cancelled.')
     const job = await getProJob(jobId)
     onUpdate(job)
-    if (job.status === 'completed' || job.status === 'failed') return job
+    // 'rendered' is terminal too: the sheets are ready and nothing further
+    // happens until the user asks for extraction, so polling on would spin.
+    if (job.status === 'completed' || job.status === 'failed'
+        || job.status === 'rendered') return job
     if (Date.now() - start > timeoutMs) {
       throw new ProApiError(0, 'Timed out waiting for the job to finish.')
     }
