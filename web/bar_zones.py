@@ -398,9 +398,13 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     "Box Culvert": {
         ("rule_bc_a_bars",          "A1"):  ("floor", "invert a-bars @5\" oc"),
         ("rule_bc_a_bars",          "A2"):  ("deck", "roof a-bars @5\" oc"),
-        ("rule_bc_b_bars",          "B1"):  ("wall_face_in", "wall b-bars @4.5\" oc"),
-        ("rule_bc_e_bars",          "E1"):  ("wall_face_out",
-                                             "vertical e-bars @7.5\" oc"),
+        # D80 Typical Section: the "b" BARS leader lands on the OUTER curtain of
+        # the wall and "e" BARS on the inner one. They went in the other way
+        # round on the first pass -- the rule notes name the bar, not the face.
+        ("rule_bc_b_bars",          "B1"):  ("wall_face_out",
+                                             "b-bars @4.5\" oc, outside face"),
+        ("rule_bc_e_bars",          "E1"):  ("wall_face_in",
+                                             "vertical e-bars @7.5\" oc, inside face"),
         ("rule_bc_h_bars",          "H1"):  ("wall_perimeter",
                                              "longitudinals #4 @12\" oc, 4 faces"),
         ("rule_bc_f_bars",          "F1"):  ("deck_soffit",
@@ -415,10 +419,11 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     "Double Box Culvert": {
         ("rule_dbc_a_bars", "DA1"): ("floor", "invert a-bars @5.5\" oc"),
         ("rule_dbc_a_bars", "DA2"): ("deck", "roof a-bars @5.5\" oc"),
-        ("rule_dbc_b_bars", "DB1"): ("wall_face_in", "outer wall b-bars @5.5\" oc"),
+        ("rule_dbc_b_bars", "DB1"): ("wall_face_out",
+                                     "outer wall b-bars @5.5\" oc, outside face"),
         ("rule_dbc_b_bars", "DB2"): ("wall_center", "center wall b-bars @5.5\" oc"),
-        ("rule_dbc_e_bars", "DE1"): ("wall_face_out",
-                                     "vertical e-bars @9\" oc, 6 faces"),
+        ("rule_dbc_e_bars", "DE1"): ("wall_face_in",
+                                     "vertical e-bars @9\" oc, inside face"),
         ("rule_dbc_f_bars", "DF1"): ("deck_soffit",
                                      "horizontals @5\" oc, 4 groups"),
         ("rule_dbc_h_bars", "DH1"): ("wall_perimeter",

@@ -4987,7 +4987,8 @@ def _plan_base_img(fname: str, inset: float = 0.0):
 
 def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
                       callouts=None, inset: float = 0.0, figw: float = 8.0,
-                      padl: float = 0.0, padr: float = 0.0) -> bytes | None:
+                      padl: float = 0.0, padr: float = 0.0,
+                      zones=None) -> bytes | None:
     """Paint (x, y, text, fontsize, rotation) labels onto a plan base image.
 
     Labels sit BESIDE their dimension lines (Caltrans style), not boxed on top
@@ -5014,6 +5015,11 @@ def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
     # calibrated positions stay put even with the margins added around it.
     # A label may carry a 6th element: the hotspot spec that makes it clickable
     # in the app. Keep the artist so its drawn box can be measured below.
+    # Bar-tag zones, in the same image-normalized coords as the labels. A view
+    # that names none of them simply carries no tags.
+    for zname, zx, zy in (zones or ()):
+        zone(ax, zname, zx, zy)
+
     tagged: list[tuple] = []
     for lab in labels:
         x, y, txt, fs, rot = lab[:5]
@@ -5080,8 +5086,26 @@ def _plan_std_g(fname: str, type_label: str, *, t_min: float = 6.0,
     callouts = [(-_PLAN_PADL * 0.55, s.get("hy", 0.55), f"H = {H}\n(depth)", _FS_CALLOUT,
                  s.get("hx", 0.06), s.get("hy", 0.55),
                  _hs("y_dim_ft", label="H (depth)"))]
+    # ---- Bar-tag zones ----
+    # The slots already declare the box: rt/rm/rb are the top wall, interior and
+    # bottom wall in y; bl/bm/br the left wall, interior and right wall in x.
+    # The right-hand dim reads 2'-11 3/8" (the ~3'-0" direction, vertical here)
+    # and the bottom reads 2'-0", so the top and bottom walls are the "2 ft"
+    # walls and the left and right are the "3 ft" ones -- which is exactly how
+    # the G rules name them.
+    rt, rm, rb = s["rt"], s["rm"], s["rb"]
+    bl, bm, br = s["bl"], s["bm"], s["br"]
+    zn = [
+        ("wall_long",      bl, rm),          # left wall, runs the 3 ft length
+        ("floor",          bm, rm),
+        ("wall_short",     bm, rt),          # top wall, spans the 2 ft width
+        ("deck",           bm, rm + (rt - rm) * 0.34),
+        ("grate_level",    bm, rm + (rt - rm) * 0.66),
+        ("wall_perimeter", br, rm),
+        ("corner_outside", br, rb),
+    ]
     return _plan_overlay_png(fname, f"STANDARD PLAN — {type_label}", labels,
-                             callouts=callouts,
+                             callouts=callouts, zones=zn,
                              padl=_PLAN_PADL, padr=_PLAN_PADR)
 
 
@@ -5129,7 +5153,31 @@ def _plan_std_g2g4(type_label: str, mid_v: str, mid_b: str,
         (0.390, 0.016, mid_b, _FS_DIM, 0, hs_b),
         (0.670, 0.016, f"T = {T}", _FS_T, 0, hs_t),
     ]
-    return labels, T   # caller supplies the H callout then renders
+    # ---- Bar-tag zones ----
+    # The dim slots fix the box: right-hand ticks at y 0.905 / 0.560 / 0.215 are
+    # the top wall, interior and bottom wall; bottom ticks at x 0.115 / 0.390 /
+    # 0.670 are the left wall, interior and right wall. The grate bays sit to
+    # the right on this base, so the right wall is the grate side.
+    #
+    # Both vocabularies are registered because this one base serves G2 (which
+    # names walls left/top/bottom/grate-side) and G4 (which names them
+    # short/long/perimeter). Two names on one point is fine -- the left wall
+    # really is the long wall.
+    zn = [
+        ("wall_left",       0.115, 0.560),
+        ("wall_long",       0.115, 0.560),
+        ("floor",           0.300, 0.430),
+        ("gutter",          0.300, 0.560),
+        ("wall_bottom",     0.330, 0.215),
+        ("wall_top",        0.470, 0.905),
+        ("wall_short",      0.470, 0.905),
+        ("grate_level",     0.545, 0.700),
+        ("deck",            0.545, 0.470),
+        ("wall_grate_side", 0.670, 0.560),
+        ("wall_perimeter",  0.670, 0.560),
+        ("corner_outside",  0.670, 0.215),
+    ]
+    return labels, T, zn   # caller supplies the H callout then renders
 
 
 def _plan_g2() -> bytes | None:
@@ -5139,7 +5187,7 @@ def _plan_g2() -> bytes | None:
     y_int = (float(y_ext) * 12.0 - 2 * t_in) if y_ext else 35.375
     H = _in8(float(_LIVE_PARAMS.get("wall_height_ft", 4.0)) * 12.0)
     x_int = _in8(max(x_ext - 2 * t_in, 0))
-    labels, T = _plan_std_g2g4(
+    labels, T, zn = _plan_std_g2g4(
         "TYPE G2", x_int, _in8(max(y_int, 0)), t_in,
         hs_v=_hs("x_dim_ft", mode="interior", label="X interior"),
         hs_b=_hs("y_dim_ft", mode="interior", label="Y interior"))
@@ -5147,7 +5195,7 @@ def _plan_g2() -> bytes | None:
         "standardg2org4drawing.png", "STANDARD PLAN — TYPE G2 OR G4", labels,
         callouts=[(-_PLAN_PADL * 0.55, 0.55, f"H = {H}\n(depth)", _FS_CALLOUT,
                    0.052, 0.55, _hs("wall_height_ft", label="H (wall height)"))],
-        padl=_PLAN_PADL, padr=_PLAN_PADR,
+        padl=_PLAN_PADL, padr=_PLAN_PADR, zones=zn,
         legend=[f"X = {_in8(x_ext)} ext / {x_int} int"])
 
 
@@ -5155,14 +5203,14 @@ def _plan_g4() -> bytes | None:
     t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 8)))
     L = _in8(float(_LIVE_PARAMS.get("x_dim_ft", 4.0)) * 12.0)
     H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 5.0)) * 12.0)
-    labels, T = _plan_std_g2g4(
+    labels, T, zn = _plan_std_g2g4(
         "TYPE G4", L, "2'-11 3/8\"", t_in,
         hs_v=_hs("x_dim_ft", label="L1 (box length)"))
     return _plan_overlay_png(
         "standardg2org4drawing.png", "STANDARD PLAN — TYPE G2 OR G4", labels,
         callouts=[(-_PLAN_PADL * 0.55, 0.55, f"H = {H}\n(depth)", _FS_CALLOUT,
                    0.052, 0.55, _hs("y_dim_ft", label="H (depth)"))],
-        padl=_PLAN_PADL, padr=_PLAN_PADR, legend=[f"L1 = {L}"])
+        padl=_PLAN_PADL, padr=_PLAN_PADR, zones=zn, legend=[f"L1 = {L}"])
 
 
 def _plan_gt(fname: str, gt: str, *, t_nom: float, lc, hy: float = 0.20
@@ -5227,6 +5275,9 @@ def _sect_gt_aa() -> bytes | None:
     in the legend rather than painted on the drawing."""
     t_in = float(_LIVE_PARAMS.get("wall_thick_in", 6.0))
     H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 6.5)) * 12.0)
+    # No zones: this base carries no dimension slots, so there is nothing to
+    # calibrate an anchor against. Guessed coordinates on an uncalibrated
+    # drawing would be worse than no tags at all.
     return _plan_overlay_png(
         "sectionaaGT.png", "SECTION A-A — GT GRATE SEAT (D72D)", [],
         padl=0.02, padr=0.02,
@@ -5325,8 +5376,25 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
         (mid(bx[1]), lo, interior, _FS_DIM, 0, hs_int),
         (mid(bx[2]), lo, f"T = {T}", _FS_T, 0, hs_t),
     ]
+    # ---- Bar-tag zones ----
+    # hy is the wall band, fy the floor band, and bx the three x segments
+    # (left wall | interior | right wall), so the geometry is already declared
+    # by the caller and the same points serve every section on the sheet.
+    #
+    # Only the names a CUT can honestly show are registered. A section through
+    # one axis cannot say which of "short"/"long"/"grate side" the two visible
+    # walls are, so those bars carry no tag here rather than a guessed one.
+    zn = [
+        ("wall_left",      mid(bx[0]),  mid(hy)),
+        ("wall_right",     mid(bx[2]),  mid(hy)),
+        ("wall_perimeter", mid(bx[2]),  hy[0] - (hy[0] - hy[1]) * 0.22),
+        ("gutter",         mid(bx[1]),  mid(hy)),
+        ("grate_level",    mid(bx[1]),  hy[0] - (hy[0] - hy[1]) * 0.08),
+        ("floor",          mid(bx[1]),  mid(fy)),
+        ("corner_outside", bx[2][1],    fy[1]),
+    ]
     return _plan_overlay_png(fname, title, labels,
-                             padl=0.04, padr=_PLAN_PADR)
+                             padl=0.04, padr=_PLAN_PADR, zones=zn)
 
 
 def _sect_g1() -> bytes | None:
@@ -5387,10 +5455,17 @@ def _sect_g2_expanded() -> bytes | None:
         (1.0 + _PLAN_PADR * 0.42, 0.742, "12\"", _FS_DIM, 0),   # slab depth
         (0.055, 0.474, "2\"", _FS_T, 0),           # cover at the wall face
     ]
+    # Expanded corner: A-bar offsets at x 0.244 and 0.662 bracket the deck, the
+    # 12" slab band sits at y~0.742, and the wall-face cover fixes x~0.055.
+    zn = [("grate_level",    0.30, 0.930),
+          ("expanded_strip", 0.66, 0.930),
+          ("deck",           0.46, 0.780),
+          ("gutter",         0.46, 0.600),
+          ("wall_left",      0.08, 0.500)]
     return _plan_overlay_png(
         "g2expandedsecf-f.png",
         "SECTION F-F — EXPANDED TYPE G2 OR G4 (D72B)", labels,
-        padl=0.10, padr=_PLAN_PADR,
+        padl=0.10, padr=_PLAN_PADR, zones=zn,
         legend=[f"T = {_in8(t_in)}",
                 "hoop type B + upper/lower \"A\" bars (Table 2)"])
 
@@ -5410,9 +5485,16 @@ def _sect_hh() -> bytes | None:
         (0.164, 0.010, f"T = {T}", _FS_T, 0),
         (0.420, 0.010, "L1", _FS_DIM, 0),
     ]
+    # Corner where the deck meets the wall: the 12" slab band sits at y~0.754,
+    # the A-bar course at y~0.947, and T fixes the wall at x~0.164.
+    zn = [("grate_level",   0.40, 0.925),
+          ("deck",          0.52, 0.790),
+          ("gutter",        0.55, 0.620),
+          ("corner_inside", 0.28, 0.690),
+          ("wall_left",     0.16, 0.540)]
     return _plan_overlay_png(
         "sectionh-h.png", "SECTION H-H — TYPE G2 OR G4 (D72B)", labels,
-        padl=0.10, padr=_PLAN_PADR,
+        padl=0.10, padr=_PLAN_PADR, zones=zn,
         legend=["hoop type A + lower \"A\" bars (Table 2)",
                 "3\" fillet, 1\" chamfer"])
 

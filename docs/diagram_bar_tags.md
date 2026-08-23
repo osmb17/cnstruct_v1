@@ -391,6 +391,35 @@ between 0 and the bottom instead: the tags crowd, but every one stays visible,
 which is the more useful failure. Nothing before type E was dense enough to
 reach this.
 
+### Tags on the plan overlays and sections
+
+The first pass only tagged view 1 of each gallery -- page to the standard plan
+or a section and every tag vanished, 15 of 47 views. `_plan_overlay_png` now
+takes a `zones=` list in the same image-normalized coords as its labels, and the
+two shared helpers already declare the geometry, so one edit each covered a
+whole family:
+
+- `_section_overlay` takes `hy` (wall band), `fy` (floor band) and `bx` (left
+  wall | interior | right wall), which is every anchor a section needs. One zone
+  set there lit up Section A-A, C-C and the rest.
+- `_plan_std_g`'s `slots` dict does the same for G1/G3/G5/G6, and
+  `_plan_std_g2g4` for G2/G4.
+
+Coverage is now 21/47 views. The G2 plan overlay -- the real Caltrans sheet --
+tags all 12 of its bars.
+
+Two deliberate limits:
+
+- **A section registers only the names a cut can honestly show.** It cannot say
+  which of "short" / "long" / "grate side" the two visible walls are, so those
+  bars carry no tag there rather than a guessed one. That is why the sections
+  read 3/7 to 8/12 rather than full.
+- **GT Section A-A gets no zones at all.** Its base carries no dimension slots,
+  so there is nothing to calibrate against, and guessed coordinates on an
+  uncalibrated drawing are worse than no tags.
+
+Still unzoned: the G2 Expanded and GT plan overlays, and all 11 isometrics.
+
 ## Open questions
 
 - **Touch.** Hover does not exist there, and row tap is already claimed by the
