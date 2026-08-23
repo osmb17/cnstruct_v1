@@ -435,10 +435,13 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                                "invert 'a' bars @6\" oc, straight"),
         ("rule_junc_a_bars",         "JA2U"): ("floor",
                                                "invert 'a' bars @6\" oc, U-bar"),
-        ("rule_junc_e_bars",         "JE1"):  ("wall_left",
-                                               "wall interior 'e' bars @6\" oc"),
-        ("rule_junc_b_bars",         "JB1"):  ("wall_right",
-                                               "wall interior 'b' bars @6\" oc"),
+        # Confirmed on D91A Section C-C: 'e' and 'b' are the two curtains of the
+        # SAME wall, e on the inner face and b on the outer. They are not bars
+        # in two different walls, which is how the rule names read.
+        ("rule_junc_e_bars",         "JE1"):  ("wall_face_in",
+                                               "wall 'e' bars @6\" oc, inner face"),
+        ("rule_junc_b_bars",         "JB1"):  ("wall_face_out",
+                                               "wall 'b' bars @6\" oc, outer face"),
         ("rule_junc_slab_longs",     "JD1"):  ("floor",
                                                "invert longitudinals EF @12\" oc"),
         ("rule_junc_slab_longs",     "JL1"):  ("deck",

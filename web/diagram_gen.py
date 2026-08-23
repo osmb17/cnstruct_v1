@@ -2771,14 +2771,17 @@ def _diag_junction() -> bytes:
         # y=0.527 is its vertical centre; D1 sits above the box and D2 below.
         # Roof and invert mats overlay each other in plan, so they are separated
         # by position rather than by depth.
-        zone(ax, "wall_left",      0.390, 0.500, frac=True)
+        # D91A Section C-C labels "e" BARS and "b" BARS at the two curtains of
+        # ONE wall -- e on the inner face, b on the outer -- not at two
+        # different walls, which is what the bar names first suggest.
+        zone(ax, "wall_face_out",  0.383, 0.500, frac=True)
+        zone(ax, "wall_face_in",   0.405, 0.500, frac=True)
         zone(ax, "deck",           0.440, 0.430, frac=True)
         zone(ax, "floor",          0.440, 0.610, frac=True)
         zone(ax, "pipe_opening",   0.525, 0.648, frac=True)
         zone(ax, "pipe_opening_2", 0.525, 0.378, frac=True)
         zone(ax, "manhole",        0.578, 0.560, frac=True)
         zone(ax, "wall_top",       0.575, 0.672, frac=True)
-        zone(ax, "wall_right",     0.642, 0.500, frac=True)
         return _to_png(fig)
 
     import numpy as np

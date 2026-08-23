@@ -334,6 +334,32 @@ live values painted on, and the early return is what fires. Zones placed in the
 programmatic body registered nothing. Same trap as the straight headwall: render
 the view and check where the zones land before trusting the source layout.
 
+### Checked against the sheets (2026-08-21)
+
+Waldo sent D89 (headwall), D91A (junction) and the box culvert sheet to verify
+the placements that were inferred rather than read. Result: one correction.
+
+**Junction, corrected.** D91A Section C-C labels `"e" BARS` and `"b" BARS` at the
+two curtains of ONE wall -- e on the inner face, b on the outer -- not at two
+different walls. The rule names ("wall interior 'e' bars", "wall interior 'b'
+bars") read as if they could be either. `JE1` and `JB1` now use
+`wall_face_in` / `wall_face_out`.
+
+**Headwall, confirmed, no change.** The D89 typical section puts C (toe) left and
+B (heel) right with the earth on the heel side, which is how `_draw_hw_section`
+already hatches it, so `stem_face_air` = left and `stem_face_earth` = right hold.
+`#5, Tot 3 ALONG TOP OF WALL` confirms `TW` -> `stem_top`, and the `"d" BARS` /
+`#4 @ 12` leaders both land in the footing, confirming `D1` and `TF`.
+
+**Box culvert, partly checked.** The sheet page sent is the welded-wire-fabric
+alternative, where the wall carries `"c"` wire on both faces plus `"e"`. It
+confirms the wall has two curtains, which is what `wall_face_in` /
+`wall_face_out` assume, but our engine's a/b/e/i naming follows the REBAR
+alternative on a different page. `B1` vs `E1` by face is still unconfirmed.
+
+Still standing: the headwall `CB` c-bar is drawn as a U wrapping the whole wall
+in `_draw_hw_section`, so pinning it to one face is a simplification either way.
+
 ## Open questions
 
 - **Touch.** Hover does not exist there, and row tap is already claimed by the
