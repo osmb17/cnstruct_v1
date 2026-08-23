@@ -310,6 +310,27 @@ _CORNER_LEG: float = 12.0   # 1'-0" corner return leg on horizontal U-bars
 _VERT_FOOT: float = 12.0    # 1'-0" foot on vertical L-bars
 _H_MAX_IN: float = 78.0     # 6'-6" max height for standard G1/G3/G5
 
+# Reinforcement pattern of the rebuilt fixed-interior types, from Dane's 7-16
+# barlists.  Named because the plan diagram prints them as its bar callout --
+# the two used to be written out separately and drifted apart.
+_STD_WALL_SP: float = 6.0       # wall bars, horizontal and vertical, @6" oc
+_STD_MAT_SP: float = 9.0        # bottom mat @9" oc each way
+_STD_TOP_ZONE_IN: float = 24.0  # top 2'-0" carries the heavier horizontal
+_STD_TOP_SIZE: str = "#4"       # top-2ft horizontals, and the bottom mat
+_STD_BELOW_SIZE: str = "#3"     # horizontals below the top 2ft, and verticals
+
+
+def std_bar_callout() -> str:
+    """The bar note the D72B plan diagram prints for G1/G3/G5.
+
+    Built from the constants the rules run on, so a change to the pattern
+    cannot leave the drawing describing the old one.
+    """
+    return (f"{_STD_TOP_SIZE} @ {_STD_WALL_SP:.0f}\" "
+            f"TOP {fmt_inches(_STD_TOP_ZONE_IN)}\n"
+            f"{_STD_BELOW_SIZE} @ {_STD_WALL_SP:.0f}\" BELOW\n"
+            f"VERT {_STD_BELOW_SIZE} @ {_STD_WALL_SP:.0f}\" ALL AROUND")
+
 
 def _std_geometry(p: Params, log: ReasoningLogger, label: str) -> None:
     """Fixed-interior G-inlet geometry.  Stores h_in, t_in, l_cl, w_cl, n_struct."""
@@ -362,8 +383,8 @@ def _std_validate(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
 def _std_bottom_mat(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     """Bottom mat #4 @ 9" each way (straight)."""
     rule = f"rule_{label.lower()}_bottom_mat"
-    qty_short = math.ceil(_STD_L_INT / 9.0) + 1    # 5: span 2ft, spaced along 3ft
-    qty_long  = math.ceil(_STD_W_INT / 9.0) + 1    # 4: span 3ft, spaced along 2ft
+    qty_short = math.ceil(_STD_L_INT / _STD_MAT_SP) + 1  # 5: span 2ft, along 3ft
+    qty_long  = math.ceil(_STD_W_INT / _STD_MAT_SP) + 1  # 4: span 3ft, along 2ft
 
     log.result("BM1", f"#4 x {qty_short} @ {fmt_inches(p.w_cl)}",
                "Bottom mat @9oc (spans 2ft)", source=f"{label}BottomMat")
@@ -399,8 +420,9 @@ def _vert_bar(mark: str, qty: int, leg_in: float, notes: str, rule: str) -> BarR
 def _std_wall_horiz(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     """Top-2ft #4 and below-top #3 horizontal U-bars, both directions."""
     rule = f"rule_{label.lower()}_wall_bars"
-    top_courses   = max(0, math.floor(24.0 / 6.0))                     # 4 in top 2ft
-    below_courses = max(0, math.floor((p.h_in - 24.0) / 6.0) + 2)      # 11 at H=6'-6"
+    top_courses   = max(0, math.floor(_STD_TOP_ZONE_IN / _STD_WALL_SP))
+    below_courses = max(0, math.floor(
+        (p.h_in - _STD_TOP_ZONE_IN) / _STD_WALL_SP) + 2)   # 4 / 11 at H=6'-6"
     q_top   = top_courses * 2      # x2 walls per direction
     q_below = below_courses * 2
 
@@ -423,12 +445,12 @@ def _std_wall_horiz(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]
 def _n_vert(p: Params) -> int:
     """Perimeter vertical count @6oc around the centerline ring (26 at T=6")."""
     perim = 2.0 * (p.l_cl + p.w_cl)
-    return int(round(perim / 6.0)) + 2
+    return int(round(perim / _STD_WALL_SP)) + 2
 
 
 def _n_curb(p: Params) -> int:
     """Curb-wall bar count @6oc along the 3ft wall (10 at T=6")."""
-    return math.floor(p.l_cl / 6.0) + 3
+    return math.floor(p.l_cl / _STD_WALL_SP) + 3
 
 
 # ===========================================================================

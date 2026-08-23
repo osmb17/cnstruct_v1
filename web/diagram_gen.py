@@ -4688,10 +4688,14 @@ def _diag_std_g_inlet(title: str, *, curb: bool = False,
                       bar_note: str | None = None) -> bytes:
     """G1/G3/G5: fixed 3'-0" x 2'-0" interior per Dane; only wall thickness T
     (live, 6" min) and height H (a note — not visible in plan) vary."""
+    from vistadetail.engine.rules.g_type_inlet_rules import std_bar_callout
+
     t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 6.0)))
     T = t_in / 12.0
     saved_t = _DIM_VALUES.get("T")
     _DIM_VALUES["T"] = fmt_inches(t_in)
+    if bar_note is None:
+        bar_note = std_bar_callout()
 
     IL, IW = 3.0, 2.0                      # fixed interior clear
     try:
@@ -4836,14 +4840,13 @@ def _diag_gt2_inlet() -> bytes:
 
 
 def _diag_g1_inlet() -> bytes:
-    return _diag_std_g_inlet("G1 INLET -- PLAN VIEW (D72B)",
-                             bar_note="#4 @ 12\" ALL AROUND")
+    # Bar note omitted on purpose: the rebuilt G1/G3/G5 take it from the rules.
+    return _diag_std_g_inlet("G1 INLET -- PLAN VIEW (D72B)")
 
 
 def _diag_g3_inlet() -> bytes:
     return _diag_std_g_inlet("G3 INLET -- PLAN VIEW (D72B)",
-                             curb=True, curb_note="verticals run into curb",
-                             bar_note="#4 @ 12\" ALL AROUND")
+                             curb=True, curb_note="verticals run into curb")
 
 
 def _diag_g4_inlet() -> bytes:
@@ -4856,8 +4859,7 @@ def _diag_g4_inlet() -> bytes:
 
 def _diag_g5_inlet() -> bytes:
     # Plain curb, no spliced-dowel callout (Waldo, 2026-08-08).
-    return _diag_std_g_inlet("G5 INLET -- PLAN VIEW (D72B)", curb=True,
-                             bar_note="#5 @ 12\" ALL AROUND")
+    return _diag_std_g_inlet("G5 INLET -- PLAN VIEW (D72B)", curb=True)
 
 
 def _diag_g6_inlet() -> bytes:

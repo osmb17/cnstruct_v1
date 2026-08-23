@@ -113,6 +113,39 @@ nominal; scaling to other H / T is assumed, not confirmed:
   matching the bottom of the grate frame), and D72B Table 1 sets T = 12"
   whenever L1 or L2 exceeds 2'-10" on the expanded types.
 
+### G4 / G6 wall and mat spacing is @12" — almost certainly wrong (2026-08-23)
+
+Raised by Waldo: the G-family plan diagrams all called out `@ 12" ALL AROUND`,
+"usually @6 or even @9".
+
+Two separate problems sat behind that one caption, and only the first is fixed:
+
+1. **G1/G3/G5 — stale drawing, barlist was right.** The captions were written
+   in April 2026, when all six types ran the variable-L model. The July rebuild
+   (`e0eed3d`) moved G1/G3/G5 to Dane's 7-16 barlists — walls @6" oc, bottom
+   mat @9" oc, #4 in the top 2'-0" and #3 below — but nobody revised the
+   drawings, so they kept describing the old model. G5's even said #5, which
+   the rebuilt G5 never used. Fixed: the caption is now generated from the
+   same constants the rules run on, so the two cannot drift apart again.
+   No quantity changed.
+
+2. **G4/G6 — the @12" is in the engine, and it is unsourced.** Here the
+   drawing matches the barlist, so the caption was not the bug. The literals
+   live in `rule_g4_wall_bars` / `rule_g6_wall_bars` (walls, #5 and #4
+   respectively) and `_gt_bottom_mat` (mat, #4), and no plan sheet or Dane
+   barlist is cited for any of them. They are inconsistent with the rest of
+   the family, which is @6" throughout with a @9" mat, and with these same
+   templates' own top slab and hoops, which are already @5".
+
+   **NOT changed** — it would move real quantities on an unverified model, and
+   the G4/G6 rebuild is already waiting on Dane's barlists (above). Doubling
+   the wall spacing roughly halves the wall steel, so if @12" is wrong these
+   inlets are being under-quantified now.
+
+   *Ask Dane:* on a G4 and a G6, what is the wall horizontal/vertical spacing,
+   and the bottom mat spacing? If they follow G1/G3/G5 at @6" walls and @9"
+   mat, this is a three-line change.
+
 ## G2 standard — Dane's Box "G2 details" material (2026-07-25)
 
 Source: `~/VistaSteel/BoxJobs/G2 details/` (retrieved from the Vista Steel
