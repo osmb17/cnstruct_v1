@@ -1,7 +1,5 @@
 # Questions for Dane
 
-Dane,
-
 Here is everything I am still unsure about, in one place. Most of it comes down
 to the same thing: you sent me one barlist, I got the program to match it
 exactly, and now I am guessing at how the numbers move when the structure gets
@@ -20,75 +18,12 @@ In order of how much they would help.
 
 | # | What | Why it matters |
 |---|---|---|
-| 1 | **G1, G3, or G5 at a different height** (4 or 5 ft, not 6'-6") | Confirms or corrects nearly every scaling rule in the G family. Everything I have is at one height. |
-| 2 | **Catch basin, any size** | The whole template is a draft. I have no verified example at all. |
-| 3 | **OL, any length** | Built entirely off the plan sheet. Nothing confirmed. |
-| 4 | **GOL, any length** | Same, and it also inherits the OS height reading. |
-| 5 | **GT4** | Plan-derived. The first detail you looked at (the curb vert) was wrong, so I do not trust the rest. |
-| 6 | **A second OS at any other height** | Would confirm the height chain below outright. |
-| 7 | **G2, G4, G6** | All three are still on the older model. |
-| 8 | **Your standard collar detail** (drawing is fine, does not have to be a barlist) | What I build now misses about 79% of the steel. |
-
----
-
-## If you only answer one thing
-
-**Am I reading the OS height chain right?**
-
-Section A-A on D72A dimensions the top of the box **4" above where H starts**,
-and shows a **10" minimum bottom slab** below where H ends. Reading it that way,
-the full cage is H plus 14", and your verticals come out at exactly **H + 9"**,
-which is the 7'-3" on your sheet, once I take off the 3" bottom and 2" top cover
-from the general notes. Your below-top count of 18 falls out of the same chain.
-
-I have already switched the program over to it, because the old way used a fixed
-7'-6" box height that did not move when the inlet got taller, so a 10-foot OS
-was still getting a 7'-3" vertical. Now it tracks. But I would rather hear you
-say the reading is right than find out later.
-
-Two follow-ons if it is right: is the below-top run measured over that same full
-cage height, and does the 4" hold on every job, or does it follow the adjacent
-curb?
-
----
-
-## Spare bars in your counts
-
-Waldo tells me you usually throw a few extra bars into a barlist, which is why
-your quantities sit a little above what a spacing formula gives. That changes
-how I should be reading every one of your sheets, so I want it on the record.
-
-What I take it to mean: when the program comes in a bar or two under you, that
-is your cushion and not a broken formula, and I should leave my number alone
-rather than fitting to yours. Chasing those would quietly bake the cushion into
-every job the program ever prints, on top of whatever cushion you add by hand.
-
-Two things I would like from you on that:
-
-- Is it a flat few bars per mark, or does it scale with the size of the
-  structure? If it is a rule of any kind, I would rather the program add it
-  openly as a line the shop can see than have it hidden inside a formula.
-- Do you want it added at all, or do you want the program to print the bare
-  calculated count and leave the cushion to whoever details the job?
-
-**The other direction is the one I do want to hear about.** If your sheet is
-already padded and the program still comes in higher, then the program is over
-by more than it looks. Three places that happens today, all on the standard G2:
-
-- Your ds400 sheets, the non-grate verticals: I print 30 where ex2 says 26, 35
-  where ex3 says 33, 26 where ex5 says 24, and 27 where ex6 says 26. The other
-  five sheets in that series match you exactly, which is what makes those four
-  stand out.
-- Your eight 18" grate sheets, every one of them: I print 23 verticals where you
-  print 20, and 4 more horizontal courses than you do. The same offset on all
-  eight sheets says I have one term wrong, not that the sheets vary.
-- The grate-side verticals on those same eight sheets go the other way, 18
-  against your 20, so the two vertical families are not simply shifted together.
-
-Any of those where you can tell me which number is right would be worth more
-than a new barlist, because they are the ones costing steel rather than saving
-it.
-
+| 1 | **G1, G3, or G5 at a different height** (4 or 5 ft, not 6'-6") | Confirms or corrects nearly every scaling rule in the G family. Everything I have is at one height. 
+| 3 | **OL, any length** | Built entirely off the plan sheet. Nothing confirmed. 
+| 4 | **GOL, any length** |
+| 5 | **GT4** |
+| 6 | **A second OS at any other height** | Would confirm the height chain below outright. 
+| 7 | **G2, G4, G6** | All three are still on the older model which I think is mainly correct. 
 ---
 
 ## G2 inlet top
@@ -111,7 +46,7 @@ the note above, with one exception.
 **The outside right angle spacing.** You detail it @5oc and print 26 of them. I
 run it @6oc and print 11. Spare bars do not turn 11 into 26, and they do not
 change a spacing callout, so one of us has the wrong rule. On the standard G2
-box the right angles only occur at the throat and the count comes off the grate
+box the right angles count comes off the grate
 width, which reproduces your ds400 and 18" grate sheets. On the top they look
 like they run all the way around. Is the top @5oc on all four walls, and if so
 is the count just the perimeter at 5", the way the verticals run?
@@ -135,13 +70,8 @@ it 20 at 6", or 14 at 9"?
 8" on the OS). Table C backs all three, so this may be on purpose, but is
 something driving it that I am missing?
 
-**No curb or dike steel on any of these,** even though every section shows an
-adjacent curb or dike. Table D shows a dash for all of them, so I think your
-sheets are right and these units carry none. Just confirming I should not be
-adding curb bars.
-
-**Above 8 feet.** You said the GO and GDO can go taller but gave me the schedule
-only at 8 feet and below. What changes on a taller one? I assume the below-top
+**Above 8 feet.** You said the GO and GDO can go taller but I have the schedule
+only at 8 feet and below. What changes on a taller one? I assume the below top
 spacing tightens and maybe the vertical size goes up.
 
 **The 5" the verticals run past the height** on the GO and GDO comes from one
@@ -164,11 +94,8 @@ is not called out. Right?
 
 ## GT inlets: GT1, GT2, GT3, GT4
 
-**Where does GT1's 50 curb verticals come from?** No perimeter or spacing I have
-tried gives 50; spacing alone gives about 40. Is that both faces, or curb on
-both sides? The plan's own weight table has GT1 running about 25% heavy, which
-is what an over-counted curb would look like. By that same table **GT2's 16 curb
-bars look light.** Are 50 and 16 both right?
+**How to calculate GT1's 50 curb verticals** No perimeter or spacing I have
+tried gives 50; spacing alone gives about 40.
 
 **GT3's bottom mat.** Your GT3 list calls 22 short and 12 long, but GT3 has the
 same interior and the same bar lengths as GT1, where the same rule gives 18 and
@@ -228,6 +155,27 @@ wall thickness is a guess.
   curb height per type (6" for an A1-6, 8" for an A1-8, 6" for a B1-6, 6" for a
   Type A dike). Is that the dimension the curb-side bar should follow, or does
   the local depression move it separately?
+
+---
+
+## G4 and G6 spacing
+
+I have never had a barlist for either of these, so they are still on the old
+model I built before your G1/G3/G5 sheets came in, and the spacing does not
+match the rest of the family.
+
+Right now G4 and G6 come out at **12" on center** for the wall bars both ways,
+and 12" for the bottom mat. Your G1, G3 and G5 are 6" for the walls and 9" for
+the mat. Same family, same sheet, and I have no reason on file for why these
+two would be different, so I think I am wrong.
+
+- **What is the wall spacing on a G4 and on a G6,** horizontals and verticals?
+- **And the bottom mat?**
+- Is the top two feet heavier on these the way it is on G1/G3/G5, or is the
+  wall one size all the way down?
+
+If they follow G1/G3/G5 I will change it over. I am flagging it because if 12"
+is wrong then these two are coming out light on wall steel, roughly half.
 
 ---
 
@@ -326,13 +274,6 @@ dimensioned drawings closed the biggest question in July. What is left:
   cutoff bar dimensions.
 
 ---
-
-## Catch basin
-
-The whole template is a draft with no verified example, so every bar is flagged.
-One barlist at any size moves it from draft to usable.
-
-Two specific things:
 
 - **Penetration bars.** The drawings I have carry the standard rule, added bars
   each way each side equal to half the interrupted steel with hooked ends, and
@@ -443,19 +384,8 @@ Small ones on otherwise confirmed templates.
 - **Junction structure corner bars at large openings.** For 5 feet and larger I
   add 4 right-angle bars per corner. Both the count and the leg length need
   confirming.
-- **What goes in the collar when C is specified?** D91B says that when C is
-  given the contractor may run the lateral into the wall as an inside form,
-  and "a collar conforming with the wall thickness and reinforcement as shown
-  in section B-B shall be poured around the pipe". I now take C as an input,
-  since D91B tabulates only dimension B and C comes off the project plans, but
-  I do not add any collar steel for it yet. What bars go in that collar, and
-  are they counted per pipe?
-- **Is C measured to the pipe centreline or to the face?** The note does not
-  say, and it changes where the opening lands.
 
 ---
 
 Thanks Dane. Anything you answer, I replace the guess with your rule and the
 flag comes off that row.
-
-Waldo
