@@ -2,7 +2,8 @@
 
 Status: BUILT for the whole G family (G2, G1/G3/G4/G5/G6, G2 Expanded, both Top
 views, GT1, GT2), Straight Headwall, L Headwall and Retaining Wall Type 1
-(2026-08-21). 103 rows on the G family alone, 137 across 10 template keys. The mechanism below is in place end to
+(2026-08-21), plus Box Culvert, Double Box Culvert and Junction Structure.
+137 rows on the inlets and walls, 171 across 13 template keys. The mechanism below is in place end to
 end; every other template is waiting on its own zone() calls and BAR_ZONES rows.
 
 Landed: `rule_mark` on BarRow, `zone()` / `take_zones()` in diagram_gen, zones on
@@ -257,8 +258,14 @@ D80=254, D81=255, D84=259, D85=260, D72B=229, B3-1A=402, B3-1B=403, B3-1C=404.
    and G2 Expanded Inlet Top (10 each), GT1 and GT2 (7 each). Every bar of every
    one is tagged. The Top views reuse the G2 zone names on purpose, so a bar
    keeps its zone when the gallery pages between them.
-8. Next, in priority order:
-   - **Box Culvert, Double Box, Junction Structure, Box Culvert Wingwall**
+8. ~~**Box Culvert, Double Box, Junction Structure.**~~ DONE. All three are
+   image-base views. The box culverts are half-sections (D80: one wall, roof and
+   invert running to the cut line; D81: one cell of the pair with the CENTER
+   wall at the dashed centreline, which is what separates DB1 from DB2). The
+   junction is a PLAN, so its roof and invert mats overlay each other and are
+   separated by position rather than depth. 9 / 9 / 16 bars, all tagged.
+9. Next:
+   - **Box Culvert Wingwall**
      (D80/D81, D91A/B, D84/D85). Junction is 12 anchors across 2 views and is the
      densest drawing in the app.
 
@@ -317,6 +324,15 @@ Only two shapes across all seven keys, which is why the family went in quickly:
 `GT3` and `GT4` are not here: they have no 2D renderer, only a plan overlay and a
 section, neither of which registers zones yet. `GO`, `GDO`, `GOL`, `OS` and `OL`
 have no drawing at all.
+
+### Junction: check which path a diagram actually renders
+
+`_diag_junction` has an image-base branch that returns early and a programmatic
+plan below it. The rendered output looks hand-drawn -- matplotlib pipe cylinders,
+a rebar grid -- so it reads as programmatic, but it is the traced base image with
+live values painted on, and the early return is what fires. Zones placed in the
+programmatic body registered nothing. Same trap as the straight headwall: render
+the view and check where the zones land before trusting the source layout.
 
 ## Open questions
 

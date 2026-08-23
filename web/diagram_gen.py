@@ -1689,6 +1689,18 @@ def _d80_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes |
     _val(0.850, 0.862, f"T1 = {fmt_inches(row['T1'])}", fs=9, rot=90)  # roof (right-top)
     _val(0.850, 0.270, f"T3 = {fmt_inches(row['T3'])}", fs=9, rot=90)  # invert (right-bottom)
     _val(0.420, 0.082, f"T2 = {fmt_inches(row['T2'])}", fs=9)          # wall (bottom)
+
+    # ---- Bar-tag zones ----
+    # The base is a HALF section: one wall on the left, roof and invert running
+    # right to the cut line. Geometry read off the dimension slots -- T2 at
+    # x=0.420 fixes the wall, T1 at y=0.862 the roof, T3 at y=0.270 the invert.
+    zone(ax, "wall_face_out",  0.393, 0.56, frac=True)
+    zone(ax, "wall_face_in",   0.447, 0.56, frac=True)
+    zone(ax, "wall_perimeter", 0.420, 0.70, frac=True)
+    zone(ax, "wall_mid",       0.420, 0.42, frac=True)
+    zone(ax, "deck",           0.720, 0.862, frac=True)
+    zone(ax, "deck_soffit",    0.720, 0.822, frac=True)
+    zone(ax, "floor",          0.720, 0.278, frac=True)
     ax.text(0.02, 0.16,
             f"SPAN S = {fmt_inches(span_ft*12)}\nH = {fmt_inches(height_ft*12)}\n"
             f"Cover = {int(cover_ft)}'-0\"",
@@ -1872,6 +1884,19 @@ def _d81_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes |
     _val(1.005, 0.801, f"T1 = {T1}", ha="left")       # roof (right of its dim line)
     _val(1.005, 0.188, f"T3 = {T3}", ha="left")       # invert (right of its dim line)
     _val(0.968, 0.500, f"H = {fmt_inches(height_ft*12)}", fs=10, rot=90)
+
+    # ---- Bar-tag zones ----
+    # One cell of the pair: outer wall left, CENTER wall at the dashed
+    # centreline right. T2 at x=0.170 fixes the outer wall, T1 at y=0.801 the
+    # roof, T3 at y=0.188 the invert, and the Bm bands at x=0.810 sit against
+    # the center wall.
+    zone(ax, "wall_face_out",  0.152, 0.52, frac=True)
+    zone(ax, "wall_face_in",   0.190, 0.52, frac=True)
+    zone(ax, "wall_perimeter", 0.171, 0.66, frac=True)
+    zone(ax, "wall_center",    0.872, 0.52, frac=True)
+    zone(ax, "deck",           0.550, 0.815, frac=True)
+    zone(ax, "deck_soffit",    0.550, 0.782, frac=True)
+    zone(ax, "floor",          0.550, 0.176, frac=True)
 
     # Fixed detailing dimensions off the D81 sheet — plan constants, NOT table
     # values: the two 1'-0" bar extensions (top left), the 6" fillet (bottom
@@ -2739,6 +2764,21 @@ def _diag_junction() -> bytes:
         # ── Hb + Max Earth Cover notes (top-left corner) ─────────────────────
         _lab(0.035, 0.945, f"Hb = {hb}\nMax Cover = {cover}", fs=9,
              ha="left", weight="normal")
+
+        # ---- Bar-tag zones ----
+        # Axes fractions, calibrated off this page's own dimension slots: the
+        # Span arrow runs x 0.375 to 0.655, so that is the box; the L label at
+        # y=0.527 is its vertical centre; D1 sits above the box and D2 below.
+        # Roof and invert mats overlay each other in plan, so they are separated
+        # by position rather than by depth.
+        zone(ax, "wall_left",      0.390, 0.500, frac=True)
+        zone(ax, "deck",           0.440, 0.430, frac=True)
+        zone(ax, "floor",          0.440, 0.610, frac=True)
+        zone(ax, "pipe_opening",   0.525, 0.648, frac=True)
+        zone(ax, "pipe_opening_2", 0.525, 0.378, frac=True)
+        zone(ax, "manhole",        0.578, 0.560, frac=True)
+        zone(ax, "wall_top",       0.575, 0.672, frac=True)
+        zone(ax, "wall_right",     0.642, 0.500, frac=True)
         return _to_png(fig)
 
     import numpy as np
@@ -2955,6 +2995,19 @@ def _diag_junction() -> bytes:
             color=_LABEL, lw=1.2)
     ax.text(mid_x, ty - 0.42, "Not all reinforcement shown for clarity",
             ha="center", va="top", fontsize=6.5, color=_DIM, style="italic")
+
+    # ---- Bar-tag zones ----
+    # Plan of the box: the roof and invert mats overlay each other here, so they
+    # are separated by position rather than by depth. PCX/PCY is the manhole and
+    # main-pipe centre; D1 runs out the top of the box and D2 out the bottom.
+    zone(ax, "wall_left",       BX0 + BW * 0.04,  BY0 + BH * 0.55)
+    zone(ax, "deck",            BX0 + BW * 0.26,  BY0 + BH * 0.30)
+    zone(ax, "floor",           BX0 + BW * 0.26,  BY0 + BH * 0.72)
+    zone(ax, "wall_right",      BX1 - BW * 0.04,  BY0 + BH * 0.55)
+    zone(ax, "wall_top",        BX0 + BW * 0.68,  BY1 - BH * 0.04)
+    zone(ax, "pipe_opening",    PCX + PR * 0.30,  BY1 - BH * 0.16)
+    zone(ax, "pipe_opening_2",  PCX + PR * 0.30,  BY0 + BH * 0.16)
+    zone(ax, "manhole",         PCX + PR * 0.62,  PCY + PR * 0.62)
 
     ax.set_xlim(far_cx - 1.5, BX1 + 3.2)
     ax.set_ylim(ty - 0.55, BY1 + arch_h + 2.2)
