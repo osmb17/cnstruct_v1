@@ -24,6 +24,9 @@ from web.bar_zones import BAR_ZONES, ZONE_LABELS, zone_for
 # would only exercise a slice of the table.
 VARIANTS: dict[str, list[dict]] = {
     "G Inlet": [{"inlet_type": t} for t in ("G1", "G3", "G4", "G5", "G6")],
+    # A/B/C share one rule family, D and E each have their own, so all three
+    # have to render or two thirds of the table goes unchecked.
+    "Box Culvert Wingwall": [{"wingwall_type": t} for t in ("A", "B", "C", "D", "E")],
 }
 
 

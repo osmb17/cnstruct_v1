@@ -2,8 +2,9 @@
 
 Status: BUILT for the whole G family (G2, G1/G3/G4/G5/G6, G2 Expanded, both Top
 views, GT1, GT2), Straight Headwall, L Headwall and Retaining Wall Type 1
-(2026-08-21), plus Box Culvert, Double Box Culvert and Junction Structure.
-137 rows on the inlets and walls, 171 across 13 template keys. The mechanism below is in place end to
+(2026-08-21), plus Box Culvert, Double Box Culvert, Junction Structure and Box Culvert
+Wingwall. 217 rows across 14 template keys -- every template that has a
+taggable diagram is now converted. The mechanism below is in place end to
 end; every other template is waiting on its own zone() calls and BAR_ZONES rows.
 
 Landed: `rule_mark` on BarRow, `zone()` / `take_zones()` in diagram_gen, zones on
@@ -264,8 +265,13 @@ D80=254, D81=255, D84=259, D85=260, D72B=229, B3-1A=402, B3-1B=403, B3-1C=404.
    wall at the dashed centreline, which is what separates DB1 from DB2). The
    junction is a PLAN, so its roof and invert mats overlay each other and are
    separated by position rather than depth. 9 / 9 / 16 bars, all tagged.
-9. Next:
-   - **Box Culvert Wingwall**
+9. ~~**Box Culvert Wingwall.**~~ DONE, and it was two jobs in one. Types A/B/C
+   ARE Retaining Wall Type 1 by load case (D84 Note 1), so they render the
+   B3-1A section and inherited its zones with no renderer work at all -- only
+   `wall_mid` had to be added there, for the spreaders. Types D and E have their
+   own elevations and needed zones of their own. 11 / 11 / 11 / 7 / 29 bars, all
+   tagged.
+10. Remaining:
      (D80/D81, D91A/B, D84/D85). Junction is 12 anchors across 2 views and is the
      densest drawing in the app.
 
@@ -359,6 +365,16 @@ alternative on a different page. `B1` vs `E1` by face is still unconfirmed.
 
 Still standing: the headwall `CB` c-bar is drawn as a U wrapping the whole wall
 in `_draw_hw_section`, so pinning it to one face is a simplification either way.
+
+### A column can be taller than the drawing
+
+Wingwall type E emits 29 bars and puts 17 of them in one gutter. Stacked at
+their natural heights that column is taller than the drawing, so the pull-up
+pass drove the top few to a negative y and four tags rendered off-screen.
+When the stack cannot fit, `DiagramBarTags` now spreads the column evenly
+between 0 and the bottom instead: the tags crowd, but every one stays visible,
+which is the more useful failure. Nothing before type E was dense enough to
+reach this.
 
 ## Open questions
 

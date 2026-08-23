@@ -145,6 +145,16 @@ export default function DiagramBarTags({
       if (col[k].y + col[k].h > ceil) col[k].y = ceil - col[k].h
       ceil = col[k].y - GAP
     }
+    // If the column is taller than the drawing it cannot both stay clear of
+    // itself and stay on screen -- the pull-up pass pushes the top ones to a
+    // negative y and they get clipped. Wingwall type E puts 17 tags in one
+    // gutter and hits this. Spread them evenly instead: they crowd, but every
+    // tag stays visible, which is the more useful failure.
+    const stack = col.reduce((sum, it) => sum + it.h, 0) + GAP * (col.length - 1)
+    if (col.length > 1 && stack > box.h) {
+      const step = (box.h - col[col.length - 1].h) / (col.length - 1)
+      col.forEach((it, k) => { it.y = k * step })
+    }
   }
 
   return (

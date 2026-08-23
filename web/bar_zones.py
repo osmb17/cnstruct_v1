@@ -61,6 +61,9 @@ ZONE_LABELS: dict[str, str] = {
     "pipe_opening_2":   "at the second pipe opening",
     "manhole":          "at the manhole",
     "haunch":           "haunch",
+    "cutoff_wall":      "at the cutoff wall",
+    "wall_slope":       "along the sloped top",
+    "parapet":          "parapet / top hoops",
     # retaining wall / headwall stem + footing
     "stem_face_earth":  "stem, earth face",
     "stem_face_air":    "stem, exposed face",
@@ -459,6 +462,84 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                                "'a' bars above and below D1 @6\" oc"),
         ("rule_junc_main_pipe_bars", "JD2B"): ("pipe_opening_2",
                                                "'a' bars above and below D2 @6\" oc"),
+    },
+    # Box Culvert Wingwall (D84/D85). Five types under one template key, and
+    # they do not share rules, so the three rule families sit side by side here.
+    #
+    # A/B/C ARE Retaining Wall Type 1 by load case (D84 Note 1), so they render
+    # the B3-1A section and inherit its zones with no renderer work at all.
+    # D and E have their own elevations.
+    "Box Culvert Wingwall": {
+        # -- A / B / C: cantilever stem on a toe/heel footing ----------------
+        ("rule_ww_abc_footing_transverse", "D"):    ("footing_heel",
+                                                     "footing transverse, top mat @12\" oc"),
+        ("rule_ww_abc_footing_transverse", "WF2"):  ("floor",
+                                                     "footing transverse, bottom mat @12\" oc"),
+        ("rule_ww_abc_footing_transverse", "WF3"):  ("footing_toe",
+                                                     "toe top mat, transverse @12\" oc"),
+        ("rule_ww_abc_verticals",          "WV1"):  ("stem_face_air",
+                                                     "stem verticals, front face @12\" oc"),
+        ("rule_ww_abc_verticals",          "WV2"):  ("stem_face_earth",
+                                                     "c-bars, back face, full H, Type 13 bend"),
+        ("rule_ww_abc_footing_long",       "WFL"):  ("floor", "footing longitudinal"),
+        ("rule_ww_abc_distribution",       "WH1"):  ("stem_upper",
+                                                     "wall distribution, zones 1 and 2 @18\" oc"),
+        ("rule_ww_abc_standees",           "WST"):  ("floor",
+                                                     "standees carrying the footing top mat @4' oc"),
+        ("rule_ww_abc_spreaders",          "WSP1"): ("wall_mid",
+                                                     "wall spreader, 0'-6\" gap"),
+        ("rule_ww_abc_spreaders",          "WSP2"): ("wall_mid",
+                                                     "wall spreader, 0'-8\" gap"),
+        ("rule_ww_abc_spreaders",          "WSP3"): ("wall_mid",
+                                                     "wall spreader, 0'-10\" gap"),
+
+        # -- D: full-height rectangle with the box cut through it ------------
+        ("rule_ww_type_d", "WDH"): ("wall_face",
+                                    "#4 @9 horizontals, both faces"),
+        ("rule_ww_type_d", "WDV"): ("wall_face",
+                                    "#4 @9 verticals, both faces, lap into the RCB slab"),
+        ("rule_ww_type_d", "WDB"): ("stem_base", "#5 Tot 6 at the base of the wall"),
+        ("rule_ww_type_d", "WDA"): ("stem_top", "2-#5 additional, top zone"),
+        ("rule_ww_type_d", "WD2"): ("stem_top", "#4 Tot 2, top zone"),
+        ("rule_ww_type_d", "WDO"): ("parapet", "#4 parapet hoops @9, top zone"),
+
+        # -- E: stepped wall, two panels (outside face and inside face) ------
+        # The k and V bars are outside-face, the e and n bars inside-face,
+        # which is how the rules already name them. Each family is step-cut
+        # into six shelves, so the six rows of each share one zone.
+        ("rule_ww_type_e", "WEk1"): ("wall_face_out", "'k' bars @8\" oc, step 1"),
+        ("rule_ww_type_e", "WEk2"): ("wall_face_out", "'k' bars @8\" oc, step 2"),
+        ("rule_ww_type_e", "WEk3"): ("wall_face_out", "'k' bars @8\" oc, step 3"),
+        ("rule_ww_type_e", "WEk4"): ("wall_face_out", "'k' bars @8\" oc, step 4"),
+        ("rule_ww_type_e", "WEk5"): ("wall_face_out", "'k' bars @8\" oc, step 5"),
+        ("rule_ww_type_e", "WEk6"): ("wall_face_out", "'k' bars @8\" oc, step 6"),
+        ("rule_ww_type_e", "WEV1"): ("wall_face_out", "#4 @12 verticals, step 1"),
+        ("rule_ww_type_e", "WEV2"): ("wall_face_out", "#4 @12 verticals, step 2"),
+        ("rule_ww_type_e", "WEV3"): ("wall_face_out", "#4 @12 verticals, step 3"),
+        ("rule_ww_type_e", "WEV4"): ("wall_face_out", "#4 @12 verticals, step 4"),
+        ("rule_ww_type_e", "WEV5"): ("wall_face_out", "#4 @12 verticals, step 5"),
+        ("rule_ww_type_e", "WEV6"): ("wall_face_out", "#4 @12 verticals, step 6"),
+        ("rule_ww_type_e", "WEe1"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 1"),
+        ("rule_ww_type_e", "WEe2"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 2"),
+        ("rule_ww_type_e", "WEe3"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 3"),
+        ("rule_ww_type_e", "WEe4"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 4"),
+        ("rule_ww_type_e", "WEe5"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 5"),
+        ("rule_ww_type_e", "WEe6"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 6"),
+        ("rule_ww_type_e", "WEn1"): ("wall_face_in", "'n' bars #6@5\", step 1"),
+        ("rule_ww_type_e", "WEn2"): ("wall_face_in", "'n' bars #6@5\", step 2"),
+        ("rule_ww_type_e", "WEn3"): ("wall_face_in", "'n' bars #6@5\", step 3"),
+        ("rule_ww_type_e", "WEn4"): ("wall_face_in", "'n' bars #6@5\", step 4"),
+        ("rule_ww_type_e", "WEn5"): ("wall_face_in", "'n' bars #6@5\", step 5"),
+        ("rule_ww_type_e", "WEn6"): ("wall_face_in", "'n' bars #6@5\", step 6"),
+        ("rule_ww_type_e", "WEL"):  ("wall_slope",
+                                     "concentrated 'L' bars along the 1.5:1 slope"),
+        ("rule_ww_type_e", "WET"):  ("stem_top", "#5 along the top of wall, Tot 2"),
+        ("rule_ww_type_e", "WEO"):  ("parapet", "#4 hoops @12 max"),
+        ("rule_ww_type_e", "WCL"):  ("cutoff_wall", "2-#4 @12 max at the cutoff wall"),
+
+        # -- shared by D and E ----------------------------------------------
+        ("rule_ww_de_common", "WCK"): ("cutoff_wall",
+                                       "'k' bars to the cutoff wall @12, 3'-0\""),
     },
 }
 

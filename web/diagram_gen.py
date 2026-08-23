@@ -3692,6 +3692,16 @@ def _diag_wingwall_type_d() -> bytes:
     ax.text(cx, H_wall * 0.45, "ELEVATION", ha="center", va="center",
             fontsize=9, color=_LABEL, fontweight="bold", alpha=0.16, zorder=1)
 
+    # ---- Bar-tag zones ----
+    # Elevation of the whole wall with the box opening cut through it. The
+    # horizontals and verticals both run over the entire face, so they share
+    # wall_face and are told apart by their notes rather than by position.
+    zone(ax, "wall_face",   Wtot * 0.20, H_wall * 0.55)
+    zone(ax, "stem_base",   Wtot * 0.30, 0.10)
+    zone(ax, "stem_top",    Wtot * 0.62, H_wall * 0.94)
+    zone(ax, "parapet",     Wtot * 0.74, H_wall * 0.86)
+    zone(ax, "cutoff_wall", Wtot * 0.80, -0.55)
+
     ax.set_xlim(-1.7, Wtot + 1.7)
     ax.set_ylim(-1.5, H_wall + 2.3)
     _title(ax, "WINGWALL — TYPE D STRAIGHT (D85)")
@@ -3890,6 +3900,18 @@ def _diag_wingwall_type_e() -> bytes:
             fontsize=6.5, color=_LABEL)
     _dim_v(ax, 0.0, H, ox_in + LOW + 4.0, "H", fontsize=10)
     _dim_v(ax, H - riser, H, ox_in - 0.9, "1'-6\"", fontsize=6.5)
+
+    # ---- Bar-tag zones ----
+    # Two stepped panels side by side: the OUTSIDE face at ox=0 and the INSIDE
+    # face at ox_in. The k/V bars are outside-face, the e/n bars inside-face,
+    # which is exactly how the rules name them. The slope, parapet and cutoff
+    # points reuse the spots this renderer already annotates.
+    zone(ax, "wall_face_out", LOW * 0.45,             H * 0.50)
+    zone(ax, "cutoff_wall",   ox_in + LOW * 0.72,     0.20)
+    zone(ax, "wall_slope",    ox_in + LOW * 0.34,     H * 0.42)
+    zone(ax, "wall_face_in",  ox_in + LOW * 0.52,     H * 0.60)
+    zone(ax, "parapet",       ox_in + LOW * 0.82,     H * 0.30)
+    zone(ax, "stem_top",      ox_in + LOW * 0.30,     H * 0.96)
 
     ax.set_xlim(-3.8, ox_in + LOW + 5.2)
     ax.set_ylim(-4.2, H + 3.6)
@@ -4358,6 +4380,7 @@ def _b3_1_section_png(case: int, H_in: float) -> bytes | None:
     zone(ax, "stem_upper",      0.400, 0.740)     # ZONE 1 on the sheet
     zone(ax, "stem_lower",      0.400, 0.400)     # ZONE 2
     zone(ax, "stem_base",       0.400, 0.290)     # stem/footing junction
+    zone(ax, "wall_mid",        0.400, 0.500)     # between the stem curtains
     zone(ax, "footing_toe",     0.285, 0.240)
     zone(ax, "footing_heel",    0.600, 0.240)
     zone(ax, "floor",           0.470, 0.200)     # footing bottom mat, full width
