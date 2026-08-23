@@ -340,6 +340,21 @@ live values painted on, and the early return is what fires. Zones placed in the
 programmatic body registered nothing. Same trap as the straight headwall: render
 the view and check where the zones land before trusting the source layout.
 
+### D85 corrects the type E hoops
+
+The Type E End Elevation leaders `#4 HOOPS @ 12 Max` into the CUTOFF WALL at
+the base, immediately beside the `2-#4 @ 12 Max`. PARAPET is the band at the
+top of that same view. So `WEO` is not a parapet hoop and now points at
+`cutoff_wall`; type D's `WDO` stays on `parapet`, because its Section B-B is a
+cut through the parapet and the sheet's own note has the RCB longitudinals
+"HOOKED INTO PARAPET AND FOOTING".
+
+D85 confirms the rest of the wingwall without change: `#5 ALONG TOP OF WALL,
+Tot 2` (WET), `"L" BARS` along the 1.5:1 slope (WEL), `"b" BARS and "e" BARS`
+and `"n" BARS` on the inside-face section (WEe/WEn), `"k" BARS` on the
+outside-face section (WEk), and Section B-B's `2-#5 ADDITIONAL BARS`, `#4 Tot 2`
+and `#5 Tot 6` for type D's WDA / WD2 / WDB.
+
 ### Checked against the sheets (2026-08-21)
 
 Waldo sent D89 (headwall), D91A (junction) and the box culvert sheet to verify

@@ -534,7 +534,11 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_ww_type_e", "WEL"):  ("wall_slope",
                                      "concentrated 'L' bars along the 1.5:1 slope"),
         ("rule_ww_type_e", "WET"):  ("stem_top", "#5 along the top of wall, Tot 2"),
-        ("rule_ww_type_e", "WEO"):  ("parapet", "#4 hoops @12 max"),
+        # D85 Type E End Elevation leaders "#4 HOOPS @ 12 Max" into the CUTOFF
+        # WALL at the base, right beside the 2-#4. PARAPET is the band at the
+        # top of that same view, so the rule's "hoops" are not parapet hoops --
+        # type D's WDO is (its Section B-B is a cut through the parapet).
+        ("rule_ww_type_e", "WEO"):  ("cutoff_wall", "#4 hoops @12 max, at the cutoff"),
         ("rule_ww_type_e", "WCL"):  ("cutoff_wall", "2-#4 @12 max at the cutoff wall"),
 
         # -- shared by D and E ----------------------------------------------
