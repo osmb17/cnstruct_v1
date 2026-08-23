@@ -263,8 +263,12 @@ def make_release_xml(rows, params, template_name: str,
                 min_bend_diameter(b.size, is_stirrup=(line_type == "Light"))))
             txt(mark, "BVBS", bvbs)
 
-        if b.mark:
-            txt(item, "LineRemark", b.mark)
+        # LineRemark is the placing note the shop reads off the ticket
+        # ("#5@8 BOTT TRANSV" in the VT1946 golden) — that is our notes
+        # column, not our mark, which is blank or a bare number on most rows.
+        remark = b.notes or b.mark
+        if remark:
+            txt(item, "LineRemark", remark)
         txt(item, "Weight", weight)
 
     barwgt_el.text = str(total_wgt)
