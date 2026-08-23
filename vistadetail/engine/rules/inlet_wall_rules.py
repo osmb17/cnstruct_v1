@@ -618,11 +618,22 @@ def rule_g2_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     ]
 
 
+_RA_SHORT_WALL_COVER_IN = 2.0   # bottom cover when the vertical leg is height-limited
+
+
 def rule_g2_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """Outside right-angle L-bars at deck/wall junction ("outside verts").
 
-    Deck leg = gut_dim, Vertical leg = 1.5 × gut_dim (delivered straight,
-    field-bent leaving gut_dim sticking up).
+    Deck (top) leg = gut_dim = L1, always.
+    Vertical leg = 1.5 × L1, EXCEPT on short walls: when the wall height is
+    smaller than 1.5 × L1 the bar cannot run its full vertical leg, so the
+    leg is cut to H − 2\" (2\" cover at the bottom of the wall).  Waldo,
+    2026-08-22, from the D72B Section H-H detail (Type G2 or G4).
+
+    The comparison is strict.  ds400.ex2 sits exactly on the boundary
+    (H = 5'-0\", 1.5 × L1 = 5'-0\") and its sheet prints the full 2.5 × L1
+    total, so equality must NOT cap.
+
     Qty from grate width @6\" oc: 2 × (grate/6) + 2 — Type 24 → 10,
     Type 18 → 8. Gold: ds400.ex1 (10) and g2.inlet.grate18 series (8 @6oc).
     """
@@ -631,7 +642,21 @@ def rule_g2_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
         return []
 
     deck_leg = p.gut_dim
-    vert_leg = round(deck_leg * 1.5, 2)
+    full_vert = round(deck_leg * 1.5, 2)
+    h_in = p.wall_height_ft * 12.0
+
+    if h_in < full_vert:
+        vert_leg = round(h_in - _RA_SHORT_WALL_COVER_IN, 2)
+        note = (f"Outside Right Angle @6oc: top leg = L1(={fmt_inches(deck_leg)}), "
+                f"wall H(={fmt_inches(h_in)}) < 1.5×L1(={fmt_inches(full_vert)}) "
+                f"→ vert leg = H − 2\" = {fmt_inches(vert_leg)}")
+        log.step(f"RA1: short wall — H({fmt_inches(h_in)}) < 1.5×L1"
+                 f"({fmt_inches(full_vert)}), vert leg cut to H−2\" = "
+                 f"{fmt_inches(vert_leg)}")
+    else:
+        vert_leg = full_vert
+        note = "Outside Right Angle @6oc"
+
     qty = int(2 * (p.grate_ded / 6.0) + 2) * p.n_struct
 
     log.step(f"RA1: deck={fmt_inches(deck_leg)}, vert={fmt_inches(vert_leg)}, "
@@ -641,7 +666,7 @@ def rule_g2_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
         mark="RA1", size="#5", qty=qty,
         length_in=deck_leg + vert_leg,
         shape="L", leg_a_in=deck_leg, leg_b_in=vert_leg,
-        notes="Outside Right Angle @6oc",
+        notes=note,
         source_rule="rule_g2_right_angle",
     )]
 
@@ -1001,42 +1026,63 @@ def rule_g2exp_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
     Delivered STRAIGHT and field-bent, leaving the gut (L1) or notch (E)
     dimension sticking up — Dane prints one length plus a "bend over (X)" note.
 
-      L1 direction: qty = CEIL(yb/6),      length = CEIL(2.5 × L1)
-      L2 direction: qty = 2 × CEIL(xb/6),  length = CEIL(2.5 × E)
+      L1 direction: qty = CEIL(yb/6),      length = CEIL(L1 + vert(L1))
+      L2 direction: qty = 2 × CEIL(xb/6),  length = CEIL(E  + vert(E))
+
+    where vert(d) = 1.5 × d, cut to H − 2" when the wall is too short to take
+    the full leg — the same short-wall rule as the standard G2 (Waldo,
+    2026-08-22; the expanded box is the same detail under another name).
+    On all 31 expanded gold sheets H clears the threshold, so this is additive.
 
     The L2 row is doubled because the grate sits centred in the expanded Y, so
     there are TWO notch strips (the same reason E = YE/2 − 18 − 5 halves YE).
     """
     n  = p.n_struct
     xb, yb = p.x_bar, p.y_exp_bar
+    h_in = p.wall_height_ft * 12.0
     rows: list[BarRow] = []
+
+    def _vert(dim: float) -> tuple[float, bool]:
+        """Vertical leg for a right-angle bar, and whether the wall capped it."""
+        full = 1.5 * dim
+        if h_in < full:
+            return h_in - _RA_SHORT_WALL_COVER_IN, True
+        return full, False
 
     if p.gut_dim > 0:
         qty = _ceil(yb / 6.0) * n
-        length = float(_ceil(2.5 * p.gut_dim))
+        vert, capped = _vert(p.gut_dim)
+        length = float(_ceil(p.gut_dim + vert))
+        how = (f"H(={fmt_inches(h_in)}) − 2\"" if capped else "1.5 × L1")
         log.step(f"RA1 (L1 dir): CEIL(yb(={fmt_inches(yb)})/6)×{n} = {qty}, "
-                 f"len = CEIL(2.5 × L1(={fmt_inches(p.gut_dim)})) = {fmt_inches(length)}")
+                 f"len = CEIL(L1(={fmt_inches(p.gut_dim)}) + {how}"
+                 f"(={fmt_inches(vert)})) = {fmt_inches(length)}"
+                 + (" [short wall]" if capped else ""))
         rows.append(BarRow(
             mark="RA1", size="#5", qty=qty, length_in=length,
             shape="Str",
             notes=f"Outside verts @6oc, L1 direction — bend over "
                   f"L1(={fmt_inches(p.gut_dim)}) in field; "
-                  f"len = CEIL(2.5 × L1) = {fmt_inches(length)}",
+                  f"len = L1 + {how}(={fmt_inches(vert)}) = {fmt_inches(length)}",
             source_rule="rule_g2exp_right_angle"))
     else:
         log.step("RA1: skipped (L1 ≤ 0)")
 
     if p.notch_dim > 0:
         qty = 2 * _ceil(xb / 6.0) * n
-        length = float(_ceil(2.5 * p.notch_dim))
+        vert, capped = _vert(p.notch_dim)
+        length = float(_ceil(p.notch_dim + vert))
+        how = (f"H(={fmt_inches(h_in)}) − 2\"" if capped else "1.5 × E")
         log.step(f"RA2 (L2 dir): 2 × CEIL(xb(={fmt_inches(xb)})/6)×{n} = {qty}, "
-                 f"len = CEIL(2.5 × E(={fmt_inches(p.notch_dim)})) = {fmt_inches(length)}")
+                 f"len = CEIL(E(={fmt_inches(p.notch_dim)}) + {how}"
+                 f"(={fmt_inches(vert)})) = {fmt_inches(length)}"
+                 + (" [short wall]" if capped else ""))
         rows.append(BarRow(
             mark="RA2", size="#5", qty=qty, length_in=length,
             shape="Str",
             notes=f"Outside verts @6oc, L2 direction (2 strips) — bend over "
                   f"E(={fmt_inches(p.notch_dim)}) in field; "
-                  f"len = CEIL(2.5 × E) = {fmt_inches(length)}",
+                  f"len = E + {how}(={fmt_inches(vert)}) = {fmt_inches(length)}",
             source_rule="rule_g2exp_right_angle"))
     else:
         log.step("RA2: skipped (E ≤ 0)")

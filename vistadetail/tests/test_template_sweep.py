@@ -133,3 +133,41 @@ class TestTemplateInvariants:
         for a, b in zip(one, three):
             assert b.qty == a.qty * 3, (
                 f"{name} mark {a.mark}: {a.qty} x 3 != {b.qty}")
+
+
+# ── outside right-angle verticals must fit inside the wall ──────────────────
+#
+# The G2 outside right-angle bar runs a top leg along the deck and a vertical
+# leg down the outside face.  The vertical leg used to be a flat 1.5 x L1, so
+# on a short wall the engine happily emitted a leg taller than the wall it sits
+# against.  Nothing else caught it: the bar is under mill stock, has positive
+# legs and a real quantity, so every other sweep check passed it.  Waldo gave
+# the rule on 2026-08-22 (D72B Section H-H) and it is now capped at H - 2".
+#
+# Only the L-shaped standard-G2 row carries its vertical leg as an explicit
+# dimension.  The expanded box ships the same bar straight for field bending,
+# so its cap is pinned by the unit tests in test_engine.py instead.
+
+_RA_VERT_RULES = {"rule_g2_right_angle"}
+
+
+@pytest.mark.parametrize("name", sorted(TEMPLATE_REGISTRY))
+def test_right_angle_vertical_fits_in_wall(name):
+    """A vertical leg may never be taller than the wall it runs down."""
+    template = TEMPLATE_REGISTRY[name]
+    if not any(f.name == "wall_height_ft" for f in template.inputs):
+        pytest.skip(f"{name} has no wall_height_ft input")
+
+    for label, overrides in _cases(template):
+        bars = _run(template, overrides)
+        if bars is None:
+            continue
+        raw = template.input_defaults()
+        raw.update(overrides)
+        h_in = float(raw["wall_height_ft"]) * 12.0
+        for b in bars:
+            if b.source_rule not in _RA_VERT_RULES or b.leg_b_in is None:
+                continue
+            assert b.leg_b_in <= h_in + 1e-6, (
+                f"{name} [{label}] mark {b.mark}: vertical leg "
+                f"{b.leg_b_in:.1f}\" exceeds wall height {h_in:.1f}\"")

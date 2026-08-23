@@ -5919,3 +5919,70 @@ class TestG2InletTopVerticalsAndRA:
         assert ra.leg_b_in == pytest.approx(82.0)              # H - 2"
         assert ra.length_in == pytest.approx(112.0, abs=0.01)
         assert ra.qty == 12
+
+
+class TestG2RightAngleShortWall:
+    """Outside right-angle verticals on a wall too short for the full leg.
+
+    Rule (Waldo, 2026-08-22, D72B Section H-H "Type G2 or G4"): the top leg is
+    always L1; the vertical leg is 1.5 x L1 unless the wall height is SMALLER
+    than that, in which case it is H - 2".
+
+    The comparison is strict, and ds400.ex2 is the evidence: it sits exactly on
+    the boundary (H = 5'-0", 1.5 x L1 = 5'-0") and its sheet prints the full
+    2.5 x L1 = 8'-4" total.  Equality must not cap.
+    """
+
+    @staticmethod
+    def _std_ra(x_int, h_in):
+        rows = _g2_std_bars(x_int, h_in, 9, "Type 24")
+        hits = [r for r in rows if r.source_rule == "rule_g2_right_angle"]
+        assert len(hits) == 1
+        return hits[0]
+
+    def test_uncapped_wall_keeps_2_5_x_l1(self):
+        """X_int=72 -> L1=4'-4", 1.5xL1=6'-6"; a 7'-0" wall clears it."""
+        ra = self._std_ra(72, 84)
+        assert ra.leg_a_in == pytest.approx(52.0)      # top leg = L1
+        assert ra.leg_b_in == pytest.approx(78.0)      # 1.5 x L1
+        assert ra.length_in == pytest.approx(130.0)
+
+    def test_short_wall_cuts_vertical_to_h_minus_2(self):
+        """Same box on a 4'-0" wall: vertical leg is 3'-10", top leg unchanged."""
+        ra = self._std_ra(72, 48)
+        assert ra.leg_a_in == pytest.approx(52.0)      # top leg still L1
+        assert ra.leg_b_in == pytest.approx(46.0)      # 48 - 2
+        assert ra.length_in == pytest.approx(98.0)
+
+    def test_boundary_is_strict(self):
+        """ds400.ex2: H = 1.5 x L1 exactly, and the gold prints no cap."""
+        ra = self._std_ra(60, 60)                      # L1=40, 1.5xL1=60, H=60
+        assert ra.leg_b_in == pytest.approx(60.0)
+        assert ra.length_in == pytest.approx(100.0)    # 2.5 x L1, per the sheet
+
+    def test_vertical_never_exceeds_wall(self):
+        """Sweep the boundary: the leg tracks 1.5xL1, then the wall."""
+        for h_in in (24.0, 48.0, 72.0, 78.0, 96.0):
+            ra = self._std_ra(72, h_in)
+            assert ra.leg_b_in <= h_in, f"H={h_in}"
+            assert ra.leg_b_in == pytest.approx(min(78.0, h_in - 2.0)
+                                                if h_in < 78.0 else 78.0)
+
+    def test_expanded_box_caps_both_directions(self):
+        """The expanded inlet ships these straight, but caps the same way.
+
+        Wide X forces L1 and E past a short wall; the row length is
+        dim + capped vertical instead of 2.5 x dim.
+        """
+        tpl = TEMPLATE_REGISTRY["G2 Expanded Inlet"]
+        raw = {"x_dim_ft": 12.0, "y_dim_ft": 5.667, "y_expanded_ft": 8.0,
+               "wall_height_ft": 2.0, "wall_thick_in": 11,
+               "grate_type": "Type 24", "num_structures": 1,
+               "num_pipes": 0, "pipe_wall": "Y"}
+        bars = generate_barlist(tpl, raw, ReasoningLogger(sheet=None),
+                                call_ai=False)
+        ra = {b.rule_mark: b for b in bars
+              if b.source_rule == "rule_g2exp_right_angle"}
+        # H=2'-0" -> vertical portion capped at 22" for both directions
+        assert ra["RA1"].length_in == pytest.approx(126.0)   # L1=104 + 22
+        assert ra["RA2"].length_in == pytest.approx(47.0)    # E=25  + 22
