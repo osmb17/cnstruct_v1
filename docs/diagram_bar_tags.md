@@ -1,7 +1,8 @@
 # Diagram Bar Tags — declaration spec
 
-Status: BUILT for G2, the G1/G3/G4/G5/G6 family, Straight Headwall, L Headwall
-and Retaining Wall Type 1 (2026-08-21). 88 bar rows across 6 template keys. The mechanism below is in place end to
+Status: BUILT for the whole G family (G2, G1/G3/G4/G5/G6, G2 Expanded, both Top
+views, GT1, GT2), Straight Headwall, L Headwall and Retaining Wall Type 1
+(2026-08-21). 103 rows on the G family alone, 137 across 10 template keys. The mechanism below is in place end to
 end; every other template is waiting on its own zone() calls and BAR_ZONES rows.
 
 Landed: `rule_mark` on BarRow, `zone()` / `take_zones()` in diagram_gen, zones on
@@ -252,7 +253,11 @@ D80=254, D81=255, D84=259, D85=260, D72B=229, B3-1A=402, B3-1B=403, B3-1C=404.
    promised: the figure is two subplots of ONE figure (schematic plan + the
    shared typical section), so both halves land in the same image space with no
    remapping, and only the plan half needed new zones. All 13 bars tagged.
-7. Next, in priority order:
+7. ~~**The rest of the G family.**~~ DONE: G2 Expanded (14 bars), G2 Inlet Top
+   and G2 Expanded Inlet Top (10 each), GT1 and GT2 (7 each). Every bar of every
+   one is tagged. The Top views reuse the G2 zone names on purpose, so a bar
+   keeps its zone when the gallery pages between them.
+8. Next, in priority order:
    - **Box Culvert, Double Box, Junction Structure, Box Culvert Wingwall**
      (D80/D81, D91A/B, D84/D85). Junction is 12 anchors across 2 views and is the
      densest drawing in the app.
@@ -296,6 +301,22 @@ takes H+15" so the top 10" can be field-bent to carry the deck.
 D72B itself does not zone the verticals -- it calls for uniform wall
 reinforcement from Table C -- so the split is Dane's fabrication distinction,
 confirmed by the run arithmetic rather than by anything drawn on the sheet.
+
+### G family, where the zones sit
+
+Only two shapes across all seven keys, which is why the family went in quickly:
+
+- **Box in plan** (G2, G1-G6, both Tops, GT1/GT2). Outer rect at 0,0, walls `T`,
+  interior at `(T, T)`. Wall names follow the rules' own language: whichever
+  direction a bar runs names the wall it lies in.
+- **Box with an expanded end** (G2 Expanded and its Top). The grate sits at the
+  LEFT with an expanded strip above and below, so `wall_grate_side` is the left
+  wall and `expanded_strip` carries the notched T14 hoops, the L2-direction
+  right-angle bars, and the "2 strips" A/B bars.
+
+`GT3` and `GT4` are not here: they have no 2D renderer, only a plan overlay and a
+section, neither of which registers zones yet. `GO`, `GDO`, `GOL`, `OS` and `OL`
+have no drawing at all.
 
 ## Open questions
 

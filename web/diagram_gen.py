@@ -502,6 +502,20 @@ def _diag_expanded_inlet() -> bytes:
 
     # ── Interior void ─────────────────────────────────────────────────────
     _rect(ax, T, T, IX, IY, fc="white", ec=_OUTLINE, lw=1.5, zorder=3)
+    # ---- Bar-tag zones ----
+    # The grate sits at the LEFT here (grate_x = T) with the expanded strips
+    # above and below it, so "grate side" is the left wall. Y-direction
+    # horizontals lie in the left/right walls and X-direction ones in the top/
+    # bottom, which is what separates H1 from H2.
+    zone(ax, "wall_grate_side", T * 0.5,                        T + IY * 0.50)
+    zone(ax, "grate_level",     grate_x + grate_w * 0.5,        grate_y + grate_h * 0.55)
+    zone(ax, "expanded_strip",  grate_x + grate_w * 0.5,        T + L2 * 0.45)
+    zone(ax, "wall_bottom",     T + IX * 0.30,                  T * 0.5)
+    zone(ax, "floor",           T + grate_w + (IX - grate_w) * 0.35, T + IY * 0.22)
+    zone(ax, "gutter",          T + grate_w + (IX - grate_w) * 0.45, T + IY * 0.58)
+    zone(ax, "wall_top",        T + IX * 0.72,                  OY - T * 0.5)
+    zone(ax, "wall_right",      OX - T * 0.5,                   T + IY * 0.50)
+    zone(ax, "corner_outside",  OX - T * 0.5,                   T * 0.5)
 
     # ── Grate opening (Type 24) with horizontal stripes ───────────────────
     ax.add_patch(mpatches.Rectangle(
@@ -623,6 +637,16 @@ def _diag_inlet_top() -> bytes:
     # Grate area (right interior -- vertical bar hatching)
     gx = T + _l1_w
     _rect(ax, gx, T, grate_w, IY, fc="white", ec=_OUTLINE, lw=1.2)
+
+    # ---- Bar-tag zones ----
+    # Same names as the G2 plan so a bar keeps its zone across both views.
+    zone(ax, "wall_left",       T * 0.5,           T + IY * 0.50)
+    zone(ax, "wall_top",        T + IX * 0.75,     OY - T * 0.5)
+    zone(ax, "wall_bottom",     T + IX * 0.30,     T * 0.5)
+    zone(ax, "wall_grate_side", OX - T * 0.5,      T + IY * 0.50)
+    zone(ax, "corner_outside",  OX - T * 0.5,      T * 0.5)
+    zone(ax, "grate_level",     T + _l1_w * 0.50,  T + IY * 0.85)
+    zone(ax, "gutter",          T + _l1_w * 0.45,  T + IY * 0.45)
     n_grate = 12
     for i in range(n_grate):
         bx = gx + grate_w * (i + 1) / (n_grate + 1)
@@ -765,6 +789,20 @@ def _diag_expanded_inlet_top() -> bytes:
     # ── Outer concrete box ────────────────────────────────────────────────
     _rect(ax, 0, 0, OX, OY, fc=_CONCRETE, ec=_OUTLINE, lw=2.0)
     _rect(ax, T, T, IX, IY, fc="white", ec=_OUTLINE, lw=1.5, zorder=3)
+    # ---- Bar-tag zones ----
+    # The grate sits at the LEFT here (grate_x = T) with the expanded strips
+    # above and below it, so "grate side" is the left wall. Y-direction
+    # horizontals lie in the left/right walls and X-direction ones in the top/
+    # bottom, which is what separates H1 from H2.
+    zone(ax, "wall_grate_side", T * 0.5,                        T + IY * 0.50)
+    zone(ax, "grate_level",     grate_x + grate_w * 0.5,        grate_y + grate_h * 0.55)
+    zone(ax, "expanded_strip",  grate_x + grate_w * 0.5,        T + L2 * 0.45)
+    zone(ax, "wall_bottom",     T + IX * 0.30,                  T * 0.5)
+    zone(ax, "floor",           T + grate_w + (IX - grate_w) * 0.35, T + IY * 0.22)
+    zone(ax, "gutter",          T + grate_w + (IX - grate_w) * 0.45, T + IY * 0.58)
+    zone(ax, "wall_top",        T + IX * 0.72,                  OY - T * 0.5)
+    zone(ax, "wall_right",      OX - T * 0.5,                   T + IY * 0.50)
+    zone(ax, "corner_outside",  OX - T * 0.5,                   T * 0.5)
 
     # ── Grate opening (Type 24) with horizontal stripes ───────────────────
     ax.add_patch(mpatches.Rectangle(
@@ -4670,6 +4708,16 @@ def _diag_gt_inlet(title: str, *, w_int_ft: float, t_nom_in: float,
             ha="center", va="bottom", fontsize=6.5, color="#555", zorder=4)
 
     # Curb strip along the top long wall
+    # ---- Bar-tag zones ----
+    # Same shape as the G-family plan: OL runs along x, so the "length walls"
+    # are top and bottom and the "width walls" are left and right. Spread across
+    # the drawing so the two tag gutters share the load.
+    zone(ax, "wall_short",     T / 2,            OW * 0.5)
+    zone(ax, "floor",          T + IL * 0.25,    T + IW * 0.30)
+    zone(ax, "wall_long",      T + IL * 0.62,    T / 2)
+    zone(ax, "wall_perimeter", OL - T / 2,       OW * 0.5)
+    zone(ax, "curb",           OL * 0.62,        OW + 0.16)
+
     _rect(ax, 0, OW, OL, 0.32, fc="#d9d2c4", ec=_OUTLINE, lw=1.2, zorder=2)
     ax.text(OL / 2, OW + 0.16, f"CURB  ({curb_label})", ha="center", va="center",
             fontsize=7, color="#555", zorder=4)
