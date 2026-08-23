@@ -647,9 +647,7 @@ def rule_g2_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     if h_in < full_vert:
         vert_leg = round(h_in - _RA_SHORT_WALL_COVER_IN, 2)
-        note = (f"Outside Right Angle @6oc: top leg = L1(={fmt_inches(deck_leg)}), "
-                f"wall H(={fmt_inches(h_in)}) < 1.5×L1(={fmt_inches(full_vert)}) "
-                f"→ vert leg = H − 2\" = {fmt_inches(vert_leg)}")
+        note = "Outside Right Angle @6oc, vertical leg cut to the wall"
         log.step(f"RA1: short wall — H({fmt_inches(h_in)}) < 1.5×L1"
                  f"({fmt_inches(full_vert)}), vert leg cut to H−2\" = "
                  f"{fmt_inches(vert_leg)}")
@@ -1062,8 +1060,7 @@ def rule_g2exp_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
             mark="RA1", size="#5", qty=qty, length_in=length,
             shape="Str",
             notes=f"Outside verts @6oc, L1 direction — bend over "
-                  f"L1(={fmt_inches(p.gut_dim)}) in field; "
-                  f"len = L1 + {how}(={fmt_inches(vert)}) = {fmt_inches(length)}",
+                  f"{fmt_inches(p.gut_dim)} in field",
             source_rule="rule_g2exp_right_angle"))
     else:
         log.step("RA1: skipped (L1 ≤ 0)")
@@ -1081,8 +1078,7 @@ def rule_g2exp_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
             mark="RA2", size="#5", qty=qty, length_in=length,
             shape="Str",
             notes=f"Outside verts @6oc, L2 direction (2 strips) — bend over "
-                  f"E(={fmt_inches(p.notch_dim)}) in field; "
-                  f"len = E + {how}(={fmt_inches(vert)}) = {fmt_inches(length)}",
+                  f"{fmt_inches(p.notch_dim)} in field",
             source_rule="rule_g2exp_right_angle"))
     else:
         log.step("RA2: skipped (E ≤ 0)")
@@ -1524,11 +1520,8 @@ def rule_g2top_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
         mark="RA1", size="#5", qty=qty,
         length_in=deck_leg + vert_leg,
         shape="L", leg_a_in=deck_leg, leg_b_in=vert_leg,
-        notes=f"Outside Right Angle @6oc: gut(={fmt_inches(deck_leg)}) "
-              f"+ H−2\"(={fmt_inches(vert_leg)})",
+        notes="Outside Right Angle @6oc",
         source_rule="rule_g2top_right_angle",
-        review_flag="RA vertical leg = H−2\" per Waldo 8-16; confirm the lap "
-                    "against the hoops with Dane",
     )]
 
 
@@ -1631,7 +1624,6 @@ def rule_g2exptop_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
         log.step("Right angle bars: skipped (gut_dim <= 0)")
         return []
     n = p.n_struct
-    flag = "RA fenceposts (+2) calibrated to the 7-9-26 redraft — verify next size"
 
     ra1_deck = p.gut_dim
     ra1_vert = float(math.ceil(p.gut_dim * 1.5))
@@ -1642,9 +1634,8 @@ def rule_g2exptop_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
     bars = [BarRow(
         mark="RA1", size="#5", qty=qty_ra1, length_in=ra1_deck + ra1_vert,
         shape="L", leg_a_in=ra1_deck, leg_b_in=ra1_vert,
-        notes=f"Outside right angle L1 @6oc: gut(={fmt_inches(ra1_deck)}) "
-              f"+ gutx1.5(={fmt_inches(ra1_vert)})",
-        source_rule="rule_g2exptop_right_angle", review_flag=flag,
+        notes="Outside right angle L1 @6oc",
+        source_rule="rule_g2exptop_right_angle",
     )]
 
     if p.notch_dim > 0:
@@ -1656,9 +1647,8 @@ def rule_g2exptop_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
         bars.append(BarRow(
             mark="RA2", size="#5", qty=qty_ra2, length_in=ra2_deck + ra2_vert,
             shape="L", leg_a_in=ra2_deck, leg_b_in=ra2_vert,
-            notes=f"Outside right angle L2 @6oc: E(={fmt_inches(e)}) "
-                  f"+ E+6\"(={fmt_inches(ra2_vert)})",
-            source_rule="rule_g2exptop_right_angle", review_flag=flag,
+            notes="Outside right angle L2 @6oc",
+            source_rule="rule_g2exptop_right_angle",
         ))
     return bars
 
