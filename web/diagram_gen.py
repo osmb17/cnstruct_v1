@@ -1422,19 +1422,25 @@ def _draw_l_plan(ax, L1_ft, L2_ft, nP, *, label: bool = True):
     for off in (0.12, T - 0.12):
         ax.plot([C + off, C + off, L1d - 0.25], [L2d - 0.25, C + off, C + off],
                 color=_REBAR, lw=1.0, zorder=5)
-    # bundled verts at corner
-    for dx, dy in [(-.1, -.1), (.1, -.1), (-.1, .1), (.1, .1)]:
-        ax.plot(wc + dx, wc + dy, 'o', ms=3.4, color=_REBAR, zorder=7)
-    # vert dots up the L2 leg
+    # bundled verts at corner — on the same two face lines as the leg curtains
+    # below, so the corner reads as part of one system rather than its own grid
+    for dx in (0.12, T - 0.12):
+        for dy in (0.12, T - 0.12):
+            ax.plot(C + dx, C + dy, 'o', ms=3.4, color=_REBAR, zorder=7)
+    # Verticals, as a PAIR at each station -- one dot per face, landing on the
+    # two horizontal bar lines drawn above (C + 0.12 and C + T - 0.12). A single
+    # dot on the centreline read as one curtain; the wall carries two.
+    faces = (C + 0.12, C + T - 0.12)
     yv = C + 1.0
-    while yv < L2d - 0.3:
-        ax.plot(wc, yv, 'o', ms=3.0, color=_REBAR, zorder=6); yv += 0.85
-    # ...and along the L1 leg, same spacing. Both legs carry the same vertical
-    # curtain, so showing it on one and not the other read as a difference that
-    # is not there.
+    while yv < L2d - 0.3:                      # up the L2 leg
+        for fx in faces:
+            ax.plot(fx, yv, 'o', ms=3.0, color=_REBAR, zorder=6)
+        yv += 0.85
     xv = C + 1.0
-    while xv < L1d - 0.3:
-        ax.plot(xv, wc, 'o', ms=3.0, color=_REBAR, zorder=6); xv += 0.85
+    while xv < L1d - 0.3:                      # along the L1 leg
+        for fy in faces:
+            ax.plot(xv, fy, 'o', ms=3.0, color=_REBAR, zorder=6)
+        xv += 0.85
 
     # pipe openings along L1 (evenly spaced, sized to fit)
     if nP > 0:
