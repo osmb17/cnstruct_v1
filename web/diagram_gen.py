@@ -1400,7 +1400,7 @@ def _skew_pipe_plan(ax, xc, y_bot, y_cl, od, length, sk_deg=25.0):
                                   fill=False, ec=_OUTLINE, lw=1.1, zorder=3))
 
 
-def _draw_l_plan(ax, L1_ft, L2_ft, nP):
+def _draw_l_plan(ax, L1_ft, L2_ft, nP, *, label: bool = True):
     """Schematic top-down PLAN of the L headwall (legs stretched for a clean
     L read; the dimension VALUES are the true table/input values).  L1 is the
     long front leg, L2 the short side wing; toe C sets the stem in from the
@@ -1429,6 +1429,12 @@ def _draw_l_plan(ax, L1_ft, L2_ft, nP):
     yv = C + 1.0
     while yv < L2d - 0.3:
         ax.plot(wc, yv, 'o', ms=3.0, color=_REBAR, zorder=6); yv += 0.85
+    # ...and along the L1 leg, same spacing. Both legs carry the same vertical
+    # curtain, so showing it on one and not the other read as a difference that
+    # is not there.
+    xv = C + 1.0
+    while xv < L1d - 0.3:
+        ax.plot(xv, wc, 'o', ms=3.0, color=_REBAR, zorder=6); xv += 0.85
 
     # pipe openings along L1 (evenly spaced, sized to fit)
     if nP > 0:
@@ -1471,8 +1477,11 @@ def _draw_l_plan(ax, L1_ft, L2_ft, nP):
     _ext_dim_v(ax, 0, W, L1d, L1d + 1.95, "W")
     _callout(ax, C + T, (C + L2d) / 2.0, "T", "", angle=12, dist=1.5)
 
-    ax.text(0.5, 1.0, "PLAN VIEW", transform=ax.transAxes, ha="center",
-            va="top", fontsize=8, fontweight="bold", color=_LABEL)
+    # The composite path sets a proper panel title instead, so skip the inline
+    # one there rather than stacking two headings.
+    if label:
+        ax.text(0.5, 1.0, "PLAN VIEW", transform=ax.transAxes, ha="center",
+                va="top", fontsize=8, fontweight="bold", color=_LABEL)
     ax.set_xlim(-2.4, L1d + 3.0)
     ax.set_ylim(-2.0, L2d + 1.2)
 
@@ -1514,6 +1523,27 @@ def _diag_l_headwall() -> bytes:
     _DIM_VALUES.setdefault("L1", fmt_inches(L1 * 12.0))
     _DIM_VALUES.setdefault("L2", fmt_inches(L2 * 12.0))
 
+    # Preferred: the schematic PLAN beside the SAME real D89 typical-section
+    # overlay the straight headwall uses. It is the identical wall section, so
+    # showing a hand-drawn one here and the traced sheet there made the two
+    # templates look like different details.
+    _ZONES.clear()
+    sect = _d89_section_png(case, row, H_in)
+    sect_zones = dict(_ZONES)
+    if sect is not None:
+        _ZONES.clear()
+        pfig, pax = _fig(7.2, 6.6)
+        _draw_l_plan(pax, L1, L2, nP, label=False)
+        pax.set_title('"L" HEADWALL  —  PLAN VIEW', fontsize=11,
+                      fontweight="bold", color=_OUTLINE, pad=6)
+        plan = _to_png(pfig)
+        plan_zones = dict(_ZONES)
+        _DIM_VALUES.clear()
+        _DIM_VALUES.update(_saved)
+        return _hstack_pngs(plan, sect,
+                            zones_left=plan_zones, zones_right=sect_zones)
+
+    # Fallback (base image missing): the programmatic section, as before.
     fig, (axp, axs) = plt.subplots(1, 2, figsize=(13.5, 6.6),
                                    gridspec_kw={"width_ratios": [1.32, 1.0]})
     for a in (axp, axs):
