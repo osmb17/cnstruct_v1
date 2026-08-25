@@ -2906,11 +2906,15 @@ class TestG2ExpInletVerticals:
                              grate_type="Type 24", num_structures=1)
 
     def test_v1_shape_and_length(self, p, log):
-        """V1: L-shape, total = 12\" tail + (H+15\") = 87\" (7'-3\")."""
+        """V1: L-shape, total = 12\" tail + (H+15\") = 87\" (7'-3\").
+
+        H = 5'-0" is under the 8'-0" threshold, so the bar is #5
+        (Waldo, 2026-08-23) even though this gold sheet prints #6.
+        """
         bars = rule_g2exp_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
         assert v1.shape == "L"
-        assert v1.size == "#6"
+        assert v1.size == "#5"
         assert v1.length_in == pytest.approx(87.0)
 
     def test_v1_legs(self, p, log):
@@ -2925,7 +2929,7 @@ class TestG2ExpInletVerticals:
         bars = rule_g2exp_verticals(p, log)
         v2 = next(b for b in bars if b.mark == "V2")
         assert v2.shape == "L"
-        assert v2.size == "#6"
+        assert v2.size == "#5"      # H = 5'-0" < 8'-0" — see test_v1_shape_and_length
         assert v2.length_in == pytest.approx(77.0)
 
     def test_v2_legs(self, p, log):
@@ -3390,7 +3394,7 @@ class TestG2ExpandedGoldCorpus:
     def test_all_families_present(self, sheet, t_in, h_in, v1, v2, horiz):
         bars = _g2exp_gold_bars(t_in, h_in)
         assert set(bars) == {"BM1", "BM2", "HP1", "HP2", "RA1", "RA2",
-                             "V1", "V2", "H1", "H2",
+                             "V1", "V2", "H1", "H2", "H3", "H4",
                              "A1", "B1", "A2", "B2", "PB1", "PB2"}
 
     def test_h_independent_quantities(self, sheet, t_in, h_in, v1, v2, horiz):
@@ -3430,9 +3434,14 @@ class TestG2ExpandedGoldCorpus:
 
     def test_bar_sizes(self, sheet, t_in, h_in, v1, v2, horiz):
         bars = _g2exp_gold_bars(t_in, h_in)
+        # Verticals are height-gated: #6 only from 8'-0" up (Waldo,
+        # 2026-08-23). Four T=12 gold sheets (H = 6'-0" … 7'-6") print #6
+        # below that line; the correction wins over gold there.
+        vert = "#6" if h_in >= 96.0 else "#5"
         expect = {"BM1": "#5", "BM2": "#5", "HP1": "#5", "HP2": "#5",
-                  "RA1": "#5", "RA2": "#5", "V1": "#6", "V2": "#6",
-                  "H1": "#6", "H2": "#6", "A1": "#5", "B1": "#4",
+                  "RA1": "#5", "RA2": "#5", "V1": vert, "V2": vert,
+                  "H1": "#6", "H2": "#6", "H3": "#5", "H4": "#5",
+                  "A1": "#5", "B1": "#4",
                   "A2": "#5", "B2": "#4", "PB1": "#6", "PB2": "#6"}
         for mark, size in expect.items():
             assert bars[mark].size == size, f"{sheet} {mark} size"
@@ -3453,20 +3462,34 @@ class TestG2ExpandedGoldCorpus:
         assert bars["V2"].qty == v2, f"{sheet} V2 qty"
 
     def test_horizontals(self, sheet, t_in, h_in, v1, v2, horiz):
-        """#6 @4oc full height: 2 × (FLOOR(H/4)+2) per direction, 1'-0" legs."""
+        """Two-zone horizontals: #6 @4oc top 2ft, #5 @5oc below.
+
+        NOTE: the `horiz` column in the gold corpus is Dane's old full-height
+        count, 2 × (FLOOR(H/4)+2) — Waldo corrected that on 2026-08-23 (a
+        H=5'-0" sheet printed 34 where the top-2ft zone gives 12) and added
+        the below-2ft #5 family the expanded sheets were missing. The spans
+        below are still checked against gold; the quantities follow the
+        corrected two-zone model.
+        """
         bars = _g2exp_gold_bars(t_in, h_in)
         gold = _G2EXP_GOLD_BY_T[t_in]
-        for mark in ("H1", "H2"):
+        for mark in ("H1", "H2", "H3", "H4"):
             assert bars[mark].leg_a_in == pytest.approx(12.0)
             assert bars[mark].leg_g_in == pytest.approx(12.0)
         if sheet not in _G2EXP_DIM_ANOMALY:
+            # H3/H4 span the same yb / xb as H1/H2
             assert bars["H1"].leg_b_in == pytest.approx(gold["H1"]), f"{sheet} H1 span"
             assert bars["H2"].leg_b_in == pytest.approx(gold["H2"]), f"{sheet} H2 span"
-        if sheet in _G2EXP_HORIZ_ANOMALY:
-            pytest.skip("sheet prints 50 horizontals where every other sheet "
-                        "follows 2×(FLOOR(H/4)+2)=52 — see docs/g_inlet_dane_review.md")
-        assert bars["H1"].qty == horiz, f"{sheet} H1 qty"
-        assert bars["H2"].qty == horiz, f"{sheet} H2 qty"
+            assert bars["H3"].leg_b_in == pytest.approx(gold["H1"]), f"{sheet} H3 span"
+            assert bars["H4"].leg_b_in == pytest.approx(gold["H2"]), f"{sheet} H4 span"
+        qty_top = 12                                    # CEIL(24/4) × 2 walls
+        qty_below = math.ceil((h_in - 14.0) / 5.0) * 2
+        for mark in ("H1", "H2"):
+            assert bars[mark].size == "#6"
+            assert bars[mark].qty == qty_top, f"{sheet} {mark} qty"
+        for mark in ("H3", "H4"):
+            assert bars[mark].size == "#5"
+            assert bars[mark].qty == qty_below, f"{sheet} {mark} qty"
 
 
 class TestG2ExpandedEndToEnd:
@@ -3485,12 +3508,13 @@ class TestG2ExpandedEndToEnd:
         return generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
 
     def test_row_count(self, bars):
-        """16 rows — one per row on Dane's sheet, nothing merged away."""
-        assert len(bars) == 16
+        """18 rows — Dane's 16 plus the below-2ft #5 pair (H3/H4)."""
+        assert len(bars) == 18
 
     def test_total_bar_count(self, bars):
-        """Sum of Dane's t11.h.8.6 quantities."""
-        assert sum(b.qty for b in bars) == 285
+        """Dane's t11.h.8.6 quantities under the corrected two-zone
+        horizontals (H1/H2 12 each top-2ft #6, H3/H4 36 each below-2ft #5)."""
+        assert sum(b.qty for b in bars) == 273
 
     def test_no_review_flags(self, bars):
         assert [b.review_flag for b in bars if b.review_flag] == []
@@ -3517,7 +3541,7 @@ class TestG2ExpandedEndToEnd:
                     "grate_type": "Type 24", "num_structures": 3,
                     "num_pipes": 2, "pipe_wall": "Y"})
         bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
-        assert sum(b.qty for b in bars) == 285 * 3
+        assert sum(b.qty for b in bars) == 273 * 3
 
 
 class TestFeetInchesParser:

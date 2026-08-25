@@ -969,48 +969,61 @@ def rule_g2exp_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
 # ---------------------------------------------------------------------------
 
 def rule_g2exp_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """Horizontal wall bars — #6 @4" oc over the full wall height.
+    """Horizontal wall bars — the standard G2 two-zone model.
 
-    Dane's expanded sheets carry ONE horizontal family per direction, #6 @4oc
-    top to bottom (the standard G2's top-2ft #6 / below-2ft #5 split does not
-    apply here — rule_g2_horizontals keeps that model for the standard G2).
+    Waldo, 2026-08-23: the expanded box bars the same way as the standard G2,
+    not one full-height #6 family (the old model made H1/H2 qty 34 on a
+    H=5'-0" sheet where Dane prints 12, and dropped the below-2ft bars).
 
-      qty per direction = 2 × (FLOOR(H/4) + 2)      [2 walls, fencepost +2]
-      one family spans yb, the other xb; both U-bars with 1'-0" legs each end.
+      Top 2 ft:  #6 @4" oc  → qty = CEIL(min(24", H)/4") × 2 walls
+      Below 2ft: #5 @5" oc  → qty = CEIL((H − 14")/5")    × 2 walls
+
+    One family spans yb, the other xb; all U-bars with 1'-0" legs each end.
+    A wall shorter than 2 ft is all #6 (no below zone), same clamp as
+    rule_g2_horizontals.
     """
     n = p.n_struct
     h_in = getattr(p, "h_in", round(p.wall_height_ft * 12.0, 6))
     xb, yb = p.x_bar, p.y_exp_bar
     leg = 12.0
 
-    levels = _floor(h_in / 4.0) + 2
-    qty = 2 * levels * n
+    top_zone = min(24.0, h_in)
+    qty_top = _ceil(top_zone / 4.0) * 2 * n
+    below_levels = _ceil((h_in - 14.0) / 5.0) if h_in > 24.0 else 0
+    qty_below = below_levels * 2 * n
 
-    log.step(f"Levels: FLOOR(H(={fmt_inches(h_in)})/4\") + 2 = {levels}  "
-             f"→ qty per direction = 2 walls × {levels} × {n} = {qty}")
+    log.step(f"Top 2ft: CEIL({fmt_inches(top_zone)}/4\") × 2 walls × {n} "
+             f"= {qty_top} per direction, #6")
+    log.step(f"Below 2ft: CEIL((H(={fmt_inches(h_in)}) − 14\")/5\") × 2 walls × {n} "
+             f"= {qty_below} per direction, #5")
+
+    merged = abs(xb - yb) < 0.01   # square box — one mark, doubled qty
+    rows: list[BarRow] = []
 
     # NOTE: the notes string leads with the span direction ("Y Horz" / "X Horz")
     # — web/rebar3d.py reads that prefix to place the bars in 3D.
-    rows = [
-        BarRow(mark="H1", size="#6", qty=qty, length_in=yb + 2 * leg,
-               shape="U", leg_a_in=leg, leg_b_in=yb, leg_g_in=leg,
-               notes=f"Y Horz @4oc full height: yb(={fmt_inches(yb)}) "
-                     f"+ 1'-0\" legs EE",
-               source_rule="rule_g2exp_horizontals"),
-        BarRow(mark="H2", size="#6", qty=qty, length_in=xb + 2 * leg,
-               shape="U", leg_a_in=leg, leg_b_in=xb, leg_g_in=leg,
-               notes=f"X Horz @4oc full height: xb(={fmt_inches(xb)}) "
-                     f"+ 1'-0\" legs EE",
-               source_rule="rule_g2exp_horizontals"),
-    ]
-    if abs(xb - yb) < 0.01:
-        # Square box — one mark, doubled qty (same convention as the standard G2)
-        log.step(f"xb = yb → H1/H2 merged, qty = {qty * 2}")
-        rows = [BarRow(mark="H1", size="#6", qty=qty * 2, length_in=yb + 2 * leg,
-                       shape="U", leg_a_in=leg, leg_b_in=yb, leg_g_in=leg,
-                       notes=f"XY Horz @4oc full height: {fmt_inches(yb)} "
-                             f"+ 1'-0\" legs EE",
-                       source_rule="rule_g2exp_horizontals")]
+    def _row(mark: str, size: str, qty: float, span: float, axis: str,
+             zone: str) -> BarRow:
+        return BarRow(mark=mark, size=size, qty=qty, length_in=span + 2 * leg,
+                      shape="U", leg_a_in=leg, leg_b_in=span, leg_g_in=leg,
+                      notes=f"{axis} Horz {zone}: {fmt_inches(span)} "
+                            f"+ 1'-0\" legs EE",
+                      source_rule="rule_g2exp_horizontals")
+
+    if merged:
+        log.step(f"xb = yb → H1/H2 merged, qty = {qty_top * 2}")
+        rows.append(_row("H1", "#6", qty_top * 2, yb, "XY", "Top 2ft @4oc"))
+    else:
+        rows.append(_row("H1", "#6", qty_top, yb, "Y", "Top 2ft @4oc"))
+        rows.append(_row("H2", "#6", qty_top, xb, "X", "Top 2ft @4oc"))
+
+    if qty_below > 0:
+        if merged:
+            log.step(f"xb = yb → H3/H4 merged, qty = {qty_below * 2}")
+            rows.append(_row("H3", "#5", qty_below * 2, yb, "XY", "Below 2ft @5oc"))
+        else:
+            rows.append(_row("H3", "#5", qty_below, yb, "Y", "Below 2ft @5oc"))
+            rows.append(_row("H4", "#5", qty_below, xb, "X", "Below 2ft @5oc"))
     return rows
 
 
@@ -1151,6 +1164,11 @@ def rule_g2exp_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
       V1: wall leg = H + 15", plus a 12" tail into the bottom slab.  Delivered
           as drawn; the top 10" is field-bent after the first pour.
       V2: wall leg = H + 5", plus the same 12" tail.  No bend at the top.
+
+    Size is height-gated (Waldo, 2026-08-23): the verticals are #6 only on
+    walls 8'-0" or taller; below that they drop to #5.  Four T=12 gold sheets
+    (H = 6'-0" … 7'-6") print #6 under that line — the correction overrides
+    them.
     """
     n    = p.n_struct
     h_in = getattr(p, "h_in", round(p.wall_height_ft * 12.0, 6))
@@ -1165,6 +1183,11 @@ def rule_g2exp_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     v1_b = h_in + 15.0
     v2_b = h_in + 5.0
 
+    # Height gate — #6 only from 8'-0" up (Waldo, 2026-08-23)
+    size = "#6" if h_in >= 96.0 else "#5"
+    log.step(f"Vert size: H(={fmt_inches(h_in)}) "
+             f"{'>=' if size == '#6' else '<'} 8'-0\" → {size}")
+
     log.step(f"Total verts: CEIL(2 × (xb(={fmt_inches(xb)}) + yb(={fmt_inches(yb)}))"
              f"/{spacing}\") = {total}")
     log.step(f"V2 (grate side): CEIL(yb/{spacing}\") = {qty_v2}, "
@@ -1173,12 +1196,12 @@ def rule_g2exp_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
              f"wall leg H+15\" = {fmt_inches(v1_b)} + 1'-0\" slab tail")
 
     return [
-        BarRow(mark="V1", size="#6", qty=qty_v1 * n, length_in=slab_in + v1_b,
+        BarRow(mark="V1", size=size, qty=qty_v1 * n, length_in=slab_in + v1_b,
                shape="L", leg_a_in=slab_in, leg_b_in=v1_b,
                notes=f"Vert @4.5oc: H(={fmt_inches(h_in)}) + 15\" wall leg "
                      f"+ 1'-0\" slab tail — bend over 10\" after 1st concrete pour",
                source_rule="rule_g2exp_verticals"),
-        BarRow(mark="V2", size="#6", qty=qty_v2 * n, length_in=slab_in + v2_b,
+        BarRow(mark="V2", size=size, qty=qty_v2 * n, length_in=slab_in + v2_b,
                shape="L", leg_a_in=slab_in, leg_b_in=v2_b,
                notes=f"Vert on grateside @4.5oc: H(={fmt_inches(h_in)}) + 5\" wall leg "
                      f"+ 1'-0\" slab tail — no bend at top",
