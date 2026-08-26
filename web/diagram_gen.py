@@ -5541,7 +5541,10 @@ def _sect_g2() -> bytes | None:
         # This base draws two things the shared geometry has no name for: the
         # deck mat tucked under the grate at the top left, and the pipe ring
         # mid-interior. Both are unambiguous on a C-C cut.
+        # "gutter" overrides the shared mid-interior point, which on this cut
+        # is empty air: the A bars are the mat row directly under the B bars.
         extra_zones=[("deck",         0.223, 0.875),
+                     ("gutter",       0.223, 0.823),
                      ("pipe_opening", 0.401, 0.535)])
 
 
@@ -5615,7 +5618,7 @@ def _sect_hh() -> bytes | None:
     # Corner where the deck meets the wall: the 12" slab band sits at y~0.754,
     # the A-bar course at y~0.947, and T fixes the wall at x~0.164.
     zn = [("deck",            0.42, 0.815),   # B bars, top row
-          ("grate_level",     0.545, 0.760),  # the hoop
+          ("grate_level",     0.593, 0.746),  # on the hoop line itself
           ("gutter",          0.42, 0.695),   # A bars, lower row
           ("corner_inside",   0.30, 0.660),
           # The wall reads top to bottom here, so the horizontals split above
@@ -5626,7 +5629,7 @@ def _sect_hh() -> bytes | None:
           ("wall_bottom",     0.205, 0.430),  # V1 verts
           ("wall_grate_side", 0.225, 0.370),  # V2 verts
           ("wall_lower",      0.225, 0.303),
-          ("corner_outside",  0.235, 0.255)]  # right angle bent over L1
+          ("corner_outside",  0.181, 0.174)]  # right angle bent over L1
     return _plan_overlay_png(
         "sectionh-h.png", "SECTION H-H — TYPE G2 OR G4 (D72B)", labels,
         padl=0.10, padr=_PLAN_PADR, zones=zn,
