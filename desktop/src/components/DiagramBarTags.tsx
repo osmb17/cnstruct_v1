@@ -26,10 +26,6 @@ export interface Props {
   selectedIndex: number | null
   showAll: boolean
   onSelect?: (i: number | null) => void
-  /** 'full' puts the tags in real gutters OUTSIDE the drawing. Inline they have
-   *  to overlay the image's own white margin, because .diagram-canvas
-   *  shrink-wraps the PNG and the hotspot percentages are measured against it. */
-  variant?: 'inline' | 'full'
 }
 
 interface Placed {
@@ -38,7 +34,8 @@ interface Placed {
   note: string
   ax: number          // anchor, px within the canvas
   ay: number
-  side: 'L' | 'R'
+  edge: 'T' | 'R' | 'B' | 'L'
+  x: number           // tag left, px
   y: number           // tag top, px
   h: number
   w: number
@@ -60,14 +57,12 @@ export function taggableBars(
 }
 
 const GAP = 8
-// How far outside the drawing the fullscreen gutters sit.
+// How far outside the drawing the fullscreen tag bands sit.
 const OUT_PAD = 28
 
 export default function DiagramBarTags({
   bars, barZones, zones, hoveredIndex, selectedIndex, showAll, onSelect,
-  variant = 'inline',
 }: Props) {
-  const outside = variant === 'full'
   const wrapRef = useRef<HTMLDivElement>(null)
   const tagRefs = useRef<Map<number, HTMLDivElement>>(new Map())
   const heights = useRef<Map<number, number>>(new Map())
@@ -105,13 +100,22 @@ export default function DiagramBarTags({
   const visible = (i: number) =>
     showAll || selectedIndex === i || hoveredIndex === i
 
-  // Which gutter a tag goes in is decided against the middle of the DRAWING,
-  // not the middle of the PNG. Diagram frames carry uneven margins (the G-family
-  // plan reserves 3.1 units right and 1.6 left), so a fixed 0.5 split sends
-  // almost every tag to one side. Taken over all of the view's zones, not just
-  // the visible ones, so a bar does not change sides as tags come and go.
-  const xs = Object.values(zones).map((z) => z.x)
-  const mid = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0.5
+  // Shop drawings put a tag on whichever side of the view has room and run a
+  // leader in at an angle -- they do not stack everything in two columns. Pick
+  // the nearest edge from where the anchor sits inside the drawing's own zone
+  // spread, so a bar at the top of the box gets a tag above it.
+  //
+  // The spread, not the raw 0..1 of the PNG: diagram frames carry uneven
+  // margins, so measuring against the image would push nearly every tag to one
+  // side. Taken over ALL the view's zones, not just the visible ones, so a bar
+  // does not jump edges as tags come and go.
+  const zs = Object.values(zones)
+  const span = (vals: number[]) => {
+    const lo = Math.min(...vals), hi = Math.max(...vals)
+    return { lo, size: hi - lo || 1 }
+  }
+  const sx = zs.length ? span(zs.map((z) => z.x)) : { lo: 0, size: 1 }
+  const sy = zs.length ? span(zs.map((z) => z.y)) : { lo: 0, size: 1 }
 
   const items: Placed[] = []
   if (box.w > 0) {
@@ -119,57 +123,104 @@ export default function DiagramBarTags({
       if (!visible(i)) continue
       const [name, note] = barZones[zoneKey(bars[i])]
       const z = zones[name]
-      const ax = z.x * box.w
-      const ay = z.y * box.h
+      const nx = (z.x - sx.lo) / sx.size
+      const ny = (z.y - sy.lo) / sy.size
+      // Top and bottom bands take only the clearly-high and clearly-low
+      // anchors; the middle third splits left/right, which is where most
+      // wall bars live.
+      const edge: Placed['edge'] =
+        ny < 0.26 ? 'T' : ny > 0.74 ? 'B' : nx < 0.5 ? 'L' : 'R'
       items.push({
-        i, bar: bars[i], note, ax, ay,
-        side: z.x < mid ? 'L' : 'R',
-        y: ay, h: heights.current.get(i) ?? 44,
+        i, bar: bars[i], note, edge,
+        ax: z.x * box.w, ay: z.y * box.h,
+        x: 0, y: 0,
+        h: heights.current.get(i) ?? 44,
         w: tagRefs.current.get(i)?.offsetWidth ?? 0,
       })
     }
   }
 
-  // Stack per side: push down past the tag above, then pull the column back up
-  // if it runs off the bottom. A single clamped pass stacks the last two on top
-  // of each other instead, which shows up as soon as a side has more than a few.
-  for (const side of ['L', 'R'] as const) {
-    const col = items.filter((it) => it.side === side).sort((a, b) => a.ay - b.ay)
+  // Lay each band out along its own axis: side bands stack down, top and
+  // bottom bands run across. Push past the neighbour, then pull the run back
+  // inside; if it still does not fit, spread evenly so nothing leaves the
+  // viewport (wingwall type E puts 17 tags on one side and hits this).
+  const layout = (band: Placed[], extent: number,
+                  sizeOf: (it: Placed) => number,
+                  want: (it: Placed) => number,
+                  put: (it: Placed, v: number) => void) => {
+    if (!band.length) return false
+    const pos: number[] = []
     let floor = 0
-    for (const it of col) {
-      it.y = Math.max(floor, it.ay - it.h / 2)
-      floor = it.y + it.h + GAP
+    for (const it of band) {
+      const v = Math.max(floor, want(it) - sizeOf(it) / 2)
+      pos.push(v)
+      floor = v + sizeOf(it) + GAP
     }
-    let ceil = box.h
-    for (let k = col.length - 1; k >= 0; k--) {
-      if (col[k].y + col[k].h > ceil) col[k].y = ceil - col[k].h
-      ceil = col[k].y - GAP
+    let ceil = extent
+    for (let k = band.length - 1; k >= 0; k--) {
+      if (pos[k] + sizeOf(band[k]) > ceil) pos[k] = ceil - sizeOf(band[k])
+      ceil = pos[k] - GAP
     }
-    // If the column is taller than the drawing it cannot both stay clear of
-    // itself and stay on screen -- the pull-up pass pushes the top ones to a
-    // negative y and they get clipped. Wingwall type E puts 17 tags in one
-    // gutter and hits this. Spread them evenly instead: they crowd, but every
-    // tag stays visible, which is the more useful failure.
-    const stack = col.reduce((sum, it) => sum + it.h, 0) + GAP * (col.length - 1)
-    if (col.length > 1 && stack > box.h) {
-      const step = (box.h - col[col.length - 1].h) / (col.length - 1)
-      col.forEach((it, k) => { it.y = k * step })
+    const total = band.reduce((sum, it) => sum + sizeOf(it), 0)
+      + GAP * (band.length - 1)
+    if (band.length > 1 && total > extent) {
+      const step = (extent - sizeOf(band[band.length - 1])) / (band.length - 1)
+      band.forEach((_, k) => { pos[k] = k * step })
     }
+    band.forEach((it, k) => put(it, pos[k]))
+    return total > extent
+  }
+
+  for (const e of ['L', 'R'] as const) {
+    const band = items.filter((it) => it.edge === e).sort((a, b) => a.ay - b.ay)
+    layout(band, box.h, (it) => it.h, (it) => it.ay, (it, v) => { it.y = v })
+    band.forEach((it) => {
+      it.x = e === 'L' ? -(it.w + OUT_PAD) : box.w + OUT_PAD
+    })
+  }
+  for (const e of ['T', 'B'] as const) {
+    const band = items.filter((it) => it.edge === e).sort((a, b) => a.ax - b.ax)
+    // A side band that overflows can spread down the drawing's whole height,
+    // but a top or bottom band only has the view's width. Rather than let the
+    // even spread push tags into each other, stagger alternates into a second
+    // row -- the way a sheet does when a run of marks won't fit on one line.
+    const crowded = layout(band, box.w, (it) => it.w, (it) => it.ax,
+                           (it, v) => { it.x = v })
+    const rowH = Math.max(0, ...band.map((it) => it.h)) + GAP
+    band.forEach((it, k) => {
+      const tier = crowded && k % 2 === 1 ? 1 : 0
+      it.y = e === 'T'
+        ? -(it.h + OUT_PAD + tier * rowH)
+        : box.h + OUT_PAD + tier * rowH
+    })
   }
 
   return (
     <div className="bar-tags" ref={wrapRef}>
       <svg className="bar-tag-leaders" viewBox={`0 0 ${box.w} ${box.h}`}
            width={box.w} height={box.h} aria-hidden="true">
-        {items.map((it) => (
-          <g key={it.i} className={hoveredIndex === it.i ? 'is-on' : undefined}>
-            <line x1={it.side === 'L' ? (outside ? -OUT_PAD : 4)
-                                       : box.w + (outside ? OUT_PAD : -4)}
-                  y1={it.y + it.h / 2}
-                  x2={it.ax} y2={it.ay} />
-            <circle cx={it.ax} cy={it.ay} r={2.4} />
-          </g>
-        ))}
+        <defs>
+          {/* Shop drawings land the leader with a solid head on the bar, which
+              is what makes it obvious WHICH bar is meant. */}
+          <marker id="bar-tag-head" viewBox="0 0 10 10" refX="9" refY="5"
+                  markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" />
+          </marker>
+        </defs>
+        {items.map((it) => {
+          // Leave from the edge of the tag that faces the drawing.
+          const fx = it.edge === 'L' ? it.x + it.w
+                   : it.edge === 'R' ? it.x
+                   : it.x + it.w / 2
+          const fy = it.edge === 'T' ? it.y + it.h
+                   : it.edge === 'B' ? it.y
+                   : it.y + it.h / 2
+          return (
+            <line key={it.i} x1={fx} y1={fy} x2={it.ax} y2={it.ay}
+                  markerEnd="url(#bar-tag-head)"
+                  className={hoveredIndex === it.i ? 'is-on' : undefined} />
+          )
+        })}
       </svg>
       {items.map((it) => (
         <div
@@ -178,18 +229,17 @@ export default function DiagramBarTags({
             if (el) tagRefs.current.set(it.i, el)
             else tagRefs.current.delete(it.i)
           }}
-          className={'bar-tag bar-tag-' + it.side
+          className={'bar-tag bar-tag-' + it.edge
             + (hoveredIndex === it.i ? ' is-on' : '')
             + (selectedIndex === it.i ? ' is-selected' : '')}
-          style={{
-            top: it.y,
-            [it.side === 'L' ? 'left' : 'right']: outside ? -(it.w + OUT_PAD) : 0,
-          }}
+          style={{ left: it.x, top: it.y }}
           onClick={() => onSelect?.(selectedIndex === it.i ? null : it.i)}
         >
-          <span className="bar-tag-mark">{it.bar.mark || it.bar.rule_mark || '—'}</span>
+          <span className="bar-tag-mark">
+            {it.bar.mark ? `Mark #${it.bar.mark}` : (it.bar.rule_mark || '\u2014')}
+          </span>
           <span className="bar-tag-qty">
-            {it.bar.qty} ~ {it.bar.size} × {it.bar.length}
+            {it.bar.qty} ~ {it.bar.size} {'\u00d7'} {it.bar.length}
           </span>
           <span className="bar-tag-note">{it.note}</span>
         </div>

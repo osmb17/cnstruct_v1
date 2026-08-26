@@ -413,6 +413,7 @@ def _diag_g2_inlet() -> bytes:
     zone(ax, "corner_outside",  OX - T * 0.5,        T * 0.5)
     zone(ax, "grate_level",     T + _l1_w * 0.50,    T + IY * 0.85)
     zone(ax, "gutter",          T + _l1_w * 0.45,    T + IY * 0.55)
+    zone(ax, "deck",            T + _l1_w * 0.65,    T + IY * 0.70)
     zone(ax, "floor",           T + _l1_w * 0.35,    T + IY * 0.18)
 
     # L1 dimension inside open area
@@ -546,6 +547,7 @@ def _diag_expanded_inlet() -> bytes:
     zone(ax, "wall_bottom",     T + IX * 0.30,                  T * 0.5)
     zone(ax, "floor",           T + grate_w + (IX - grate_w) * 0.35, T + IY * 0.22)
     zone(ax, "gutter",          T + grate_w + (IX - grate_w) * 0.45, T + IY * 0.58)
+    zone(ax, "deck",            T + grate_w + (IX - grate_w) * 0.62, T + IY * 0.72)
     zone(ax, "wall_top",        T + IX * 0.72,                  OY - T * 0.5)
     zone(ax, "wall_right",      OX - T * 0.5,                   T + IY * 0.50)
     zone(ax, "corner_outside",  OX - T * 0.5,                   T * 0.5)
@@ -686,6 +688,7 @@ def _diag_inlet_top() -> bytes:
     zone(ax, "corner_outside",  OX - T * 0.5,      T * 0.5)
     zone(ax, "grate_level",     T + _l1_w * 0.50,  T + IY * 0.85)
     zone(ax, "gutter",          T + _l1_w * 0.45,  T + IY * 0.45)
+    zone(ax, "deck",            T + _l1_w * 0.65,  T + IY * 0.62)
     n_grate = 12
     for i in range(n_grate):
         bx = gx + grate_w * (i + 1) / (n_grate + 1)
@@ -841,6 +844,7 @@ def _diag_expanded_inlet_top() -> bytes:
     zone(ax, "wall_bottom",     T + IX * 0.30,                  T * 0.5)
     zone(ax, "floor",           T + grate_w + (IX - grate_w) * 0.35, T + IY * 0.22)
     zone(ax, "gutter",          T + grate_w + (IX - grate_w) * 0.45, T + IY * 0.58)
+    zone(ax, "deck",            T + grate_w + (IX - grate_w) * 0.62, T + IY * 0.72)
     zone(ax, "wall_top",        T + IX * 0.72,                  OY - T * 0.5)
     zone(ax, "wall_right",      OX - T * 0.5,                   T + IY * 0.50)
     zone(ax, "corner_outside",  OX - T * 0.5,                   T * 0.5)
@@ -5408,9 +5412,22 @@ def _plan_g2_expanded() -> bytes | None:
         # L1 arrow label
         (0.425, 0.425, "L1", _FS_T, 0),
     ]
+    zn = [
+        ("wall_top",        0.520, 0.843),
+        ("expanded_strip",  0.520, 0.771),
+        ("wall_left",       0.367, 0.550),
+        ("wall_right",      0.669, 0.550),
+        ("wall_grate_side", 0.669, 0.460),
+        ("grate_level",     0.555, 0.605),
+        ("deck",            0.470, 0.620),
+        ("floor",           0.440, 0.500),
+        ("gutter",          0.560, 0.440),
+        ("wall_bottom",     0.520, 0.257),
+        ("corner_outside",  0.350, 0.235),
+    ]
     return _plan_overlay_png(
         "expandedg2org4drawing.png",
-        "STANDARD PLAN — EXPANDED TYPE G2 OR G4", labels, inset=0.05,
+        "STANDARD PLAN — EXPANDED TYPE G2 OR G4", labels, inset=0.05, zones=zn,
         callouts=[(-_PLAN_PADL * 0.55, 0.30, f"H = {H}\n(depth)", _FS_CALLOUT,
                    0.275, 0.30, _hs("wall_height_ft", label="H (wall height)"))],
         padl=_PLAN_PADL, padr=_PLAN_PADR)
@@ -5549,11 +5566,19 @@ def _sect_g2_expanded() -> bytes | None:
     ]
     # Expanded corner: A-bar offsets at x 0.244 and 0.662 bracket the deck, the
     # 12" slab band sits at y~0.742, and the wall-face cover fixes x~0.055.
-    zn = [("grate_level",    0.30, 0.930),
-          ("expanded_strip", 0.66, 0.930),
-          ("deck",           0.46, 0.780),
-          ("gutter",         0.46, 0.600),
-          ("wall_left",      0.08, 0.500)]
+    zn = [("deck",            0.43, 0.792),   # B bars, top row
+          ("grate_level",     0.62, 0.733),   # the hoop
+          ("expanded_strip",  0.47, 0.745),
+          ("gutter",          0.33, 0.679),   # A bars, lower row
+          # Both walls are drawn on F-F, so the two wall families get one each.
+          ("wall_left",       0.212, 0.549),
+          ("wall_upper",      0.212, 0.549),
+          ("wall_right",      0.653, 0.549),
+          ("wall_top",        0.212, 0.500),
+          ("wall_grate_side", 0.212, 0.424),
+          ("wall_bottom",     0.653, 0.424),
+          ("wall_lower",      0.653, 0.296),
+          ("corner_outside",  0.212, 0.237)]
     return _plan_overlay_png(
         "g2expandedsecf-f.png",
         "SECTION F-F — EXPANDED TYPE G2 OR G4 (D72B)", labels,
@@ -5579,11 +5604,19 @@ def _sect_hh() -> bytes | None:
     ]
     # Corner where the deck meets the wall: the 12" slab band sits at y~0.754,
     # the A-bar course at y~0.947, and T fixes the wall at x~0.164.
-    zn = [("grate_level",   0.40, 0.925),
-          ("deck",          0.52, 0.790),
-          ("gutter",        0.55, 0.620),
-          ("corner_inside", 0.28, 0.690),
-          ("wall_left",     0.16, 0.540)]
+    zn = [("deck",            0.42, 0.815),   # B bars, top row
+          ("grate_level",     0.545, 0.760),  # the hoop
+          ("gutter",          0.42, 0.695),   # A bars, lower row
+          ("corner_inside",   0.30, 0.660),
+          # The wall reads top to bottom here, so the horizontals split above
+          # and below the top 2'-0" the way Dane marks them on the section.
+          ("wall_left",       0.225, 0.566),
+          ("wall_top",        0.205, 0.610),
+          ("wall_upper",      0.225, 0.566),
+          ("wall_bottom",     0.205, 0.430),  # V1 verts
+          ("wall_grate_side", 0.225, 0.370),  # V2 verts
+          ("wall_lower",      0.225, 0.303),
+          ("corner_outside",  0.235, 0.255)]  # right angle bent over L1
     return _plan_overlay_png(
         "sectionh-h.png", "SECTION H-H — TYPE G2 OR G4 (D72B)", labels,
         padl=0.10, padr=_PLAN_PADR, zones=zn,

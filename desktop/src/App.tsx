@@ -983,7 +983,7 @@ export default function App() {
                       <DiagramBarTags
                         bars={bars} barZones={bz} zones={zs}
                         hoveredIndex={tagHover} selectedIndex={tagPinned}
-                        showAll onSelect={setTagPinned} variant="full"
+                        showAll onSelect={setTagPinned}
                       />
                     )}
                   </div>

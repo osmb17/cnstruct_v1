@@ -2875,8 +2875,9 @@ class TestG2ExpInletGeometry:
         assert p.notch_c_dim == pytest.approx(23.0)  # C = E-2" = 1'-11"
 
     def test_ab_bar_len_reg(self, p):
-        # B = y_ext - 4.5\" (2 1/4\" end cover each side) + 2*8\" tails = 79.5\"
-        assert p.ab_bar_len == pytest.approx(79.5)
+        # B = y_exp_ext - 4.5" (2 1/4" end cover each side) + 2*8" tails
+        # = 91.5 + 16 = 107.5" -- the EXPANDED Y governs (Dane, 2026-08-23)
+        assert p.ab_bar_len == pytest.approx(107.5)
 
     def test_ab_bar_len_notch(self, p):
         # B = x_ext - 4.5\" + 2*8\" tails = 79.5\" (square test case)
@@ -2962,7 +2963,10 @@ class TestG2ExpInletVerticals:
 class TestG2ExpInletABBars:
     """
     AB bars for X=Y=5'-8\" T=9 (exterior−4.5 spans, G2-sweep confirmed):
-      A1/B1 (reg):   leg_b = y_ext−4.5\" = 63.5\", tails 8\" each, total 79.5\"
+      A1/B1 (reg):   leg_b = y_exp_ext-4.5" = 91.5", tails 8" each, total
+                     107.5"  (y_expanded_ft defaults to 8'-0" here, so
+                     this fixture is one of the few places the expanded
+                     span is actually visible)
       A2/B2 (notch): leg_b = x_ext−4.5\" = 63.5\", tails 8\" each, total 79.5\"
     """
 
@@ -2973,16 +2977,16 @@ class TestG2ExpInletABBars:
                              grate_type="Type 24", num_structures=1)
 
     def test_a1_b_leg(self, p, log):
-        """A1 B leg = y_ext − 4.5\" = 68 − 4.5 = 63.5\"."""
+        """A1 B leg = y_exp_ext - 4.5" = 96 - 4.5 = 91.5" (Dane, 2026-08-23)."""
         bars = rule_g2exp_ab_bars(p, log)
         a1 = next(b for b in bars if b.mark == "A1")
-        assert a1.leg_b_in == pytest.approx(63.5)
+        assert a1.leg_b_in == pytest.approx(91.5)
 
     def test_a1_total_length(self, p, log):
-        """A1 total = 63.5 + 2*8\" tails = 79.5\"."""
+        """A1 total = 91.5 + 2*8" tails = 107.5"."""
         bars = rule_g2exp_ab_bars(p, log)
         a1 = next(b for b in bars if b.mark == "A1")
-        assert a1.length_in == pytest.approx(79.5)
+        assert a1.length_in == pytest.approx(107.5)
 
     def test_b1_same_length_as_a1(self, p, log):
         """B1 shares the same B leg and total length as A1."""
@@ -3437,10 +3441,13 @@ class TestG2ExpandedGoldCorpus:
         # Verticals are height-gated: #6 only from 8'-0" up (Waldo,
         # 2026-08-23). Four T=12 gold sheets (H = 6'-0" … 7'-6") print #6
         # below that line; the correction wins over gold there.
+        # The top-2ft horizontals carry the SAME gate (Dane, 2026-08-23,
+        # correcting a H=5'-0" box: "Height needs to be 8 foot or taller for
+        # them to be #6"), and the same four T=12 sheets contradict it.
         vert = "#6" if h_in >= 96.0 else "#5"
         expect = {"BM1": "#5", "BM2": "#5", "HP1": "#5", "HP2": "#5",
                   "RA1": "#5", "RA2": "#5", "V1": vert, "V2": vert,
-                  "H1": "#6", "H2": "#6", "H3": "#5", "H4": "#5",
+                  "H1": vert, "H2": vert, "H3": "#5", "H4": "#5",
                   "A1": "#5", "B1": "#4",
                   "A2": "#5", "B2": "#4", "PB1": "#6", "PB2": "#6"}
         for mark, size in expect.items():
@@ -3484,8 +3491,9 @@ class TestG2ExpandedGoldCorpus:
             assert bars["H4"].leg_b_in == pytest.approx(gold["H2"]), f"{sheet} H4 span"
         qty_top = 12                                    # CEIL(24/4) × 2 walls
         qty_below = math.ceil((h_in - 14.0) / 5.0) * 2
+        top_size = "#6" if h_in >= 96.0 else "#5"   # see test_bar_sizes
         for mark in ("H1", "H2"):
-            assert bars[mark].size == "#6"
+            assert bars[mark].size == top_size
             assert bars[mark].qty == qty_top, f"{sheet} {mark} qty"
         for mark in ("H3", "H4"):
             assert bars[mark].size == "#5"

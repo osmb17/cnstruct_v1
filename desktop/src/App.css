@@ -3250,11 +3250,13 @@ table.cuts-table { table-layout: fixed; }
    nothing on screen: one appears while its barlist row is hovered, the selected
    row's stays up, and the expanded view turns them all on. */
 .bar-tags { position: absolute; inset: 0; pointer-events: none; }
+.diagram-canvas { overflow: visible; }
 .bar-tag-leaders { position: absolute; inset: 0; overflow: visible; }
-.bar-tag-leaders line { stroke: var(--muted, #6b7178); stroke-width: 1; }
-.bar-tag-leaders circle { fill: var(--muted, #6b7178); }
-.bar-tag-leaders .is-on line { stroke: var(--accent); stroke-width: 1.6; }
-.bar-tag-leaders .is-on circle { fill: var(--accent); }
+/* Shop-drawing leader: a firm black line landing on the bar with a solid
+   head. Thin grey read as a drawing line and got lost in the section. */
+.bar-tag-leaders line { stroke: #1c1f22; stroke-width: 1.2; }
+.bar-tag-leaders marker path { fill: #1c1f22; }
+.bar-tag-leaders line.is-on { stroke: var(--accent); stroke-width: 2; }
 
 .bar-tag {
   position: absolute;
@@ -3270,6 +3272,7 @@ table.cuts-table { table-layout: fixed; }
   pointer-events: auto;
 }
 .bar-tag-L { text-align: right; }
+.bar-tag-T, .bar-tag-B { text-align: center; }
 .bar-tag.is-on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(28, 95, 122, 0.14); }
 .bar-tag.is-selected::after {
   content: 'PINNED';
@@ -3306,6 +3309,7 @@ table.cuts-table { table-layout: fixed; }
 /* ── Expanded diagram ──────────────────────────────────────────────────── */
 .diagram-full {
   --tag-gutter: 210px;
+  --tag-band: 160px;   /* two staggered rows of tags */
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -3347,12 +3351,12 @@ table.cuts-table { table-layout: fixed; }
    they hang OUTSIDE the image here rather than sitting on its white margin. */
 .diagram-full .diagram-img {
   max-width: calc(100vw - 2 * (var(--tag-gutter) + 40px));
-  /* Header is ~46px and the body pads 16/24, so 96px is the real chrome. */
-  max-height: calc(100vh - 96px);
+  /* Header is ~46px and the body pads 16/24, so 96px is the real chrome;
+     the top and bottom tag bands want ~100px each on top of that. */
+  max-height: calc(100vh - 96px - 2 * var(--tag-band));
   width: auto;
   height: auto;
 }
-.diagram-full .diagram-canvas { overflow: visible; }
 /* Roomier tags: at this size a 132px box wrapped every note onto three lines. */
 .diagram-full .bar-tag {
   width: var(--tag-gutter);

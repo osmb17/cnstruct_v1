@@ -730,6 +730,11 @@ _HP_BAR_SIZE   = "#5"
 _NOTCH_GRATE_HALF_WIDTH = 18.0   # 3'-0" standard grate ÷ 2
 _NOTCH_CLEARANCE_IN     =  5.0   # clearance from grate edge to notch hoop
 
+# Wall steel goes to #6 only from 8'-0" of height up; below that it is #5.
+# Applies to the verticals and to the top-2ft horizontals alike (Dane,
+# 2026-08-23, off D72G: "Height needs to be 8 foot or taller for them to be #6").
+_VERT_6_MIN_H_IN = 96.0
+
 
 def _s6_total(gut: float) -> float:
     """Total developed (stock) length for an S6 hoop.
@@ -879,11 +884,20 @@ def rule_g2exp_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     # B leg = exterior span − 4.5" (2¼" end cover each side), same convention as
     # the standard G2 (y_ext−4.5) and Dane's 7-9-26 Top redraft (x_ext−4.5).
-    # Reg bars are counted across the gut (X) so they SPAN main-box Y; notch
-    # bars are counted across E (Y) so they SPAN X.  The retired Excel carried
+    # Reg bars are counted across the gut (X) so they SPAN Y; notch bars are
+    # counted across E (Y) so they SPAN X.  The retired Excel carried
     # interior+1.5 spans on the box template (reg in X, notch in Y_exp) — the
     # 31-sheet VistaProgram G2 sweep (T=11/12) shows exterior−4.5 on both.
-    ab_bar_len_reg   = y_ext - 4.5 + 2 * _AB_TAIL_IN
+    #
+    # The reg span is the EXPANDED Y, not the main box Y.  Every sheet in the
+    # gold corpus has y_dim_ft == y_expanded_ft, so both readings gave the same
+    # number there and the corpus could not tell them apart; the docstring on
+    # rule_g2exp_ab_bars carried it as an open question.  Dane settled it on a
+    # 2026-08-23 correction, a box with Y=5'-8" against Y_exp=8'-0": he took
+    # 5'-3½" (= y_ext − 4.5) up to 7'-7½" (= y_exp_ext − 4.5), describing it as
+    # the expanded Y less the clearance.  Gold is unaffected — the two agree
+    # wherever the corpus can see them.
+    ab_bar_len_reg   = y_exp_ext - 4.5 + 2 * _AB_TAIL_IN
     ab_bar_len_notch = x_ext - 4.5 + 2 * _AB_TAIL_IN
 
     # ── Store on p ────────────────────────────────────────────────────────
@@ -992,8 +1006,15 @@ def rule_g2exp_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     below_levels = _ceil((h_in - 14.0) / 5.0) if h_in > 24.0 else 0
     qty_below = below_levels * 2 * n
 
+    # Same 8'-0" height gate the verticals carry: the top-2ft horizontals go to
+    # #6 only on a wall 8'-0" or taller, and drop to #5 below that.  Dane,
+    # 2026-08-23, correcting a H=5'-0" box off D72G: "Height needs to be 8 foot
+    # or taller for them to be #6."
+    top_size = "#6" if h_in >= _VERT_6_MIN_H_IN else "#5"
+
     log.step(f"Top 2ft: CEIL({fmt_inches(top_zone)}/4\") × 2 walls × {n} "
-             f"= {qty_top} per direction, #6")
+             f"= {qty_top} per direction, {top_size} "
+             f"(H(={fmt_inches(h_in)}) {'>=' if h_in >= _VERT_6_MIN_H_IN else '<'} 8'-0\")")
     log.step(f"Below 2ft: CEIL((H(={fmt_inches(h_in)}) − 14\")/5\") × 2 walls × {n} "
              f"= {qty_below} per direction, #5")
 
@@ -1012,10 +1033,10 @@ def rule_g2exp_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     if merged:
         log.step(f"xb = yb → H1/H2 merged, qty = {qty_top * 2}")
-        rows.append(_row("H1", "#6", qty_top * 2, yb, "XY", "Top 2ft @4oc"))
+        rows.append(_row("H1", top_size, qty_top * 2, yb, "XY", "Top 2ft @4oc"))
     else:
-        rows.append(_row("H1", "#6", qty_top, yb, "Y", "Top 2ft @4oc"))
-        rows.append(_row("H2", "#6", qty_top, xb, "X", "Top 2ft @4oc"))
+        rows.append(_row("H1", top_size, qty_top, yb, "Y", "Top 2ft @4oc"))
+        rows.append(_row("H2", top_size, qty_top, xb, "X", "Top 2ft @4oc"))
 
     if qty_below > 0:
         if merged:
@@ -1184,7 +1205,7 @@ def rule_g2exp_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     v2_b = h_in + 5.0
 
     # Height gate — #6 only from 8'-0" up (Waldo, 2026-08-23)
-    size = "#6" if h_in >= 96.0 else "#5"
+    size = "#6" if h_in >= _VERT_6_MIN_H_IN else "#5"
     log.step(f"Vert size: H(={fmt_inches(h_in)}) "
              f"{'>=' if size == '#6' else '<'} 8'-0\" → {size}")
 
@@ -1223,10 +1244,11 @@ def rule_g2exp_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
       A2 = 2 × MAX(3, CEIL(E/5))     #5   (×2: grate centred → two notch strips)
       B2 = 2 × MAX(2, ROUND(E/6))    #4
 
-    NOTE: every sheet in the corpus has y_dim_ft == y_expanded_ft, so the A1/B1
-    span (main-box y_ext − 4.5") and the expanded span (y_exp_ext − 4.5") are
-    identical there.  Which one governs when the two differ is an open question
-    for Dane — see docs/g_inlet_dane_review.md.
+    SETTLED 2026-08-23: the A1/B1 span is the EXPANDED Y (y_exp_ext − 4.5"),
+    not the main box Y.  Every sheet in the corpus has y_dim_ft ==
+    y_expanded_ft, so the two were indistinguishable there; Dane's correction
+    on a Y=5'-8" / Y_exp=8'-0" box took the span from 5'-3½" to 7'-7½".
+    See docs/g_inlet_dane_review.md.
 
     EXPANDED TOP (Dane 7-9-26 redraft): one A row + one B row, no reg/notched
     split — span = X_ext − 4½\" (2¼\" end cover each side), 8\" U-tails;
