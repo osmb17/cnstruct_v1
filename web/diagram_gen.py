@@ -312,6 +312,27 @@ def _to_png(fig, dpi: int = 200) -> bytes:
 # Individual diagram functions
 # ==============================================================================
 
+def _interior_notes(x_ft, y_ft, t_in) -> tuple[str, str]:
+    """The two 'Inside X / Inside Y' notes, with the LIVE clear dimension in
+    front of the D72B minimum.
+
+    These were fixed strings reading 3'-0" no matter what was typed, so a box
+    whose interior actually worked out to 4'-8" still printed the standard's
+    value under its own dimension arrow. The minimum is still worth showing --
+    it is what the sheet requires -- so it stays as the parenthetical.
+    """
+    ix = max(float(x_ft) * 12.0 - 2 * float(t_in), 0.0)
+    # Y is optional on the G2: left blank it takes the D72B fixed 3'-0"
+    # interior, which is what the engine uses (_MIN_INTERIOR_Y_IN in
+    # inlet_wall_rules). Do NOT fall back to _STD_G_WIDTH_IN here -- that is
+    # 2'-11 3/4", the G4 standard box width, and a different number.
+    iy = (max(float(y_ft) * 12.0 - 2 * float(t_in), 0.0)
+          if y_ft else 36.0)
+    return (f"{_in8(iy)}  (2'-11 3/8\" min)",
+            f"{_in8(ix)}  (2'-11 3/8\" min)  OR\n"
+            f"Pipe penetration dia + 3\" min (90\" max)")
+
+
 def _diag_g2_inlet() -> bytes:
     """Plan view of G2 inlet — clean B&W engineering layout."""
     OX, OY = 6.0, 5.0
@@ -416,7 +437,8 @@ def _diag_g2_inlet() -> bytes:
     ax.plot([OX, iy_x], [T + IY, T + IY], color=_DIM, lw=0.4)
     ax.text(iy_x + 0.18, T + IY * 0.60, "Inside Y\nDimension",
             ha="left", va="center", fontsize=8.5, color=_LABEL, fontweight="bold")
-    ax.text(iy_x + 0.18, T + IY * 0.28, "3'-0\" (2'-11 3/8\" min)",
+    _iy_note, _ix_note = _interior_notes(_x_ft_live, _y_user, _t_in_live)
+    ax.text(iy_x + 0.18, T + IY * 0.28, _iy_note,
             ha="left", va="center", fontsize=7, color=_DIM)
 
     # ── Inside X Dimension (bottom) ───────────────────────────────────────
@@ -428,8 +450,7 @@ def _diag_g2_inlet() -> bytes:
     ax.plot([T + IX, T + IX], [0, ix_y], color=_DIM, lw=0.4)
     ax.text(T + IX / 2, ix_y - 0.22, "Inside X Dimension",
             ha="center", va="top", fontsize=8.5, color=_LABEL, fontweight="bold")
-    ax.text(T + IX / 2, ix_y - 0.58,
-            "3'-0\" (2'-11 3/8\" min) OR\nPipe penetration dia + 3\" min (90\" max)",
+    ax.text(T + IX / 2, ix_y - 0.58, _ix_note,
             ha="center", va="top", fontsize=7, color=_DIM)
 
     # ── T labels: right side vertical (top and bottom wall thickness) ─────
@@ -667,12 +688,14 @@ def _diag_inlet_top() -> bytes:
 
     # Inside Y dimension (right)
     _ext_dim_v(ax, T, T + IY, OX, OX + 1.1, "Inside Y\nDimension")
-    ax.text(OX + 1.35, T + IY * 0.30, "3'-0\" (2'-11 3/8\" min)",
+    _iy_note, _ix_note = _interior_notes(
+        _x_ft_live, _LIVE_PARAMS.get("y_dim_ft"), _t_in_live)
+    ax.text(OX + 1.35, T + IY * 0.30, _iy_note,
             ha="left", va="center", fontsize=6.5, color=_DIM)
 
     # Inside X dimension (bottom)
     _ext_dim_h(ax, T, T + IX, 0, -1.3, "Inside X Dimension", fontsize=8)
-    ax.text(T + IX / 2, -1.7, "3'-0\" (2'-11 3/8\" min)  OR\nPipe penetration dia + 3\" min (90\" max)",
+    ax.text(T + IX / 2, -1.7, _ix_note,
             ha="center", va="top", fontsize=6.5, color=_DIM)
 
     # T repeats on all four walls. Only the top-right callout spells out
