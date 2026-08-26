@@ -312,7 +312,20 @@ def _to_png(fig, dpi: int = 200) -> bytes:
 # Individual diagram functions
 # ==============================================================================
 
-def _interior_notes(x_ft, y_ft, t_in) -> tuple[str, str]:
+def _clear_dims(x_ft, y_ft, t_in) -> tuple[float, float]:
+    """Live clear interior in INCHES, X then Y -- the same numbers the API
+    injects as _inside_x_ft / _inside_y_ft and the engine bars to."""
+    ix = max(float(x_ft) * 12.0 - 2 * float(t_in), 0.0)
+    # Y is optional on the G2: left blank it takes the D72B fixed 3'-0"
+    # interior, which is what the engine uses (_MIN_INTERIOR_Y_IN in
+    # inlet_wall_rules). Do NOT fall back to _STD_G_WIDTH_IN here -- that is
+    # 2'-11 3/4", the G4 standard box width, and a different number.
+    iy = (max(float(y_ft) * 12.0 - 2 * float(t_in), 0.0)
+          if y_ft else 36.0)
+    return ix, iy
+
+
+def _interior_notes(x_ft, y_ft, t_in, *, wrap: bool = False) -> tuple[str, str]:
     """The two 'Inside X / Inside Y' notes, with the LIVE clear dimension in
     front of the D72B minimum.
 
@@ -321,13 +334,12 @@ def _interior_notes(x_ft, y_ft, t_in) -> tuple[str, str]:
     value under its own dimension arrow. The minimum is still worth showing --
     it is what the sheet requires -- so it stays as the parenthetical.
     """
-    ix = max(float(x_ft) * 12.0 - 2 * float(t_in), 0.0)
-    # Y is optional on the G2: left blank it takes the D72B fixed 3'-0"
-    # interior, which is what the engine uses (_MIN_INTERIOR_Y_IN in
-    # inlet_wall_rules). Do NOT fall back to _STD_G_WIDTH_IN here -- that is
-    # 2'-11 3/4", the G4 standard box width, and a different number.
-    iy = (max(float(y_ft) * 12.0 - 2 * float(t_in), 0.0)
-          if y_ft else 36.0)
+    ix, iy = _clear_dims(x_ft, y_ft, t_in)
+    if wrap:                       # narrow margin on the expanded views
+        return (f"{_in8(iy)}\n(2'-11 3/8\" min OR\npipe penetration dia\n"
+                f"+ 3\" min, 90\" max)",
+                f"{_in8(ix)}\n(2'-11 3/8\" min OR\npipe penetration dia\n"
+                f"+ 3\" min, 90\" max)")
     return (f"{_in8(iy)}  (2'-11 3/8\" min)",
             f"{_in8(ix)}  (2'-11 3/8\" min)  OR\n"
             f"Pipe penetration dia + 3\" min (90\" max)")
@@ -589,15 +601,21 @@ def _diag_expanded_inlet() -> bytes:
     # ── Annotation: 2'-11 3/8" left side (vertical) ───────────────────────
     # Right-anchored just clear of the dimension line at x=-2.1, so the note
     # grows leftward into the margin instead of running into the line.
+    # Live clear interior, so the note under each dimension line reads the
+    # box that was actually typed. It was a fixed string before, and the
+    # fraction in it was 1/8 where D72B (and the comment above) say 3/8.
+    _exp_iy_note, _exp_ix_note = _interior_notes(
+        _LIVE_PARAMS.get("x_dim_ft", 0), _LIVE_PARAMS.get("y_dim_ft"),
+        _LIVE_PARAMS.get("wall_thick_in", 9), wrap=True)
     _ext_dim_v(ax, T, OY - T, 0, -2.1, "")
     ax.text(-2.35, OY / 2,
-            "2\u2019-11\u215b\u201d Min OR\nPipe Penetration\nDiameter + 3\u201d Min\n(90\u201d Max)",
+            _exp_iy_note,
             ha="right", va="center", fontsize=6.5, color=_DIM, linespacing=1.3)
 
     # ── Annotation: 2'-11 3/8" bottom (horizontal) ────────────────────────
     _ext_dim_h(ax, T, OX - T, 0, -1.85, "")
     ax.text(OX / 2, -2.7,
-            "2\u2019-11\u215b\u201d Min OR Pipe Penetration Diameter + 3\u201d Min (90\u201d Max)",
+            _exp_ix_note,
             ha="center", va="top", fontsize=6.5, color=_DIM)
 
     _axes_compass(ax, -3.0, -2.9)
@@ -873,13 +891,19 @@ def _diag_expanded_inlet_top() -> bytes:
     # ── Clearance annotations ─────────────────────────────────────────────
     # Right-anchored just clear of the dimension line at x=-2.1, so the note
     # grows leftward into the margin instead of running into the line.
+    # Live clear interior, so the note under each dimension line reads the
+    # box that was actually typed. It was a fixed string before, and the
+    # fraction in it was 1/8 where D72B (and the comment above) say 3/8.
+    _exp_iy_note, _exp_ix_note = _interior_notes(
+        _LIVE_PARAMS.get("x_dim_ft", 0), _LIVE_PARAMS.get("y_dim_ft"),
+        _LIVE_PARAMS.get("wall_thick_in", 9), wrap=True)
     _ext_dim_v(ax, T, OY - T, 0, -2.1, "")
     ax.text(-2.35, OY / 2,
-            "2\u2019-11\u215b\u201d Min OR\nPipe Penetration\nDiameter + 3\u201d Min\n(90\u201d Max)",
+            _exp_iy_note,
             ha="right", va="center", fontsize=6.5, color=_DIM, linespacing=1.3)
     _ext_dim_h(ax, T, OX - T, 0, -1.85, "")
     ax.text(OX / 2, -2.7,
-            "2\u2019-11\u215b\u201d Min OR Pipe Penetration Diameter + 3\u201d Min (90\u201d Max)",
+            _exp_ix_note,
             ha="center", va="top", fontsize=6.5, color=_DIM)
 
     # ── H arrow (pushed right to clear Y label) ───────────────────
