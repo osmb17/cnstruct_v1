@@ -3441,13 +3441,13 @@ class TestG2ExpandedGoldCorpus:
         # Verticals are height-gated: #6 only from 8'-0" up (Waldo,
         # 2026-08-23). Four T=12 gold sheets (H = 6'-0" … 7'-6") print #6
         # below that line; the correction wins over gold there.
-        # The top-2ft horizontals carry the SAME gate (Dane, 2026-08-23,
-        # correcting a H=5'-0" box: "Height needs to be 8 foot or taller for
-        # them to be #6"), and the same four T=12 sheets contradict it.
+        # The gate is the VERTICALS only. The top-2ft horizontals stay #6 at
+        # every height: these same sheets print them as #6 below 8'-0", which
+        # is the evidence that the gate does not extend to them.
         vert = "#6" if h_in >= 96.0 else "#5"
         expect = {"BM1": "#5", "BM2": "#5", "HP1": "#5", "HP2": "#5",
                   "RA1": "#5", "RA2": "#5", "V1": vert, "V2": vert,
-                  "H1": vert, "H2": vert, "H3": "#5", "H4": "#5",
+                  "H1": "#6", "H2": "#6", "H3": "#5", "H4": "#5",
                   "A1": "#5", "B1": "#4",
                   "A2": "#5", "B2": "#4", "PB1": "#6", "PB2": "#6"}
         for mark, size in expect.items():
@@ -3491,9 +3491,8 @@ class TestG2ExpandedGoldCorpus:
             assert bars["H4"].leg_b_in == pytest.approx(gold["H2"]), f"{sheet} H4 span"
         qty_top = 12                                    # CEIL(24/4) × 2 walls
         qty_below = math.ceil((h_in - 14.0) / 5.0) * 2
-        top_size = "#6" if h_in >= 96.0 else "#5"   # see test_bar_sizes
         for mark in ("H1", "H2"):
-            assert bars[mark].size == top_size
+            assert bars[mark].size == "#6"
             assert bars[mark].qty == qty_top, f"{sheet} {mark} qty"
         for mark in ("H3", "H4"):
             assert bars[mark].size == "#5"

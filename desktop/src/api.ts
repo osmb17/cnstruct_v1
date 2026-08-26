@@ -1160,9 +1160,11 @@ export interface DiagramView {
   // zone name -> point. Absent on views that declare no zones, which is the
   // normal state for a template not yet converted.
   zones?: Record<string, DiagramZone>
-  // "source_rule|rule_mark" -> [zone name, note]. Per template, not per view;
-  // carried on each view so the diagram cache keeps its existing shape.
+  // "source_rule|rule_mark" -> [zone name, note]. Usually the template's one
+  // map, but a view whose cut places a bar differently sends its own.
   barZones?: Record<string, [string, string]>
+  // Server field name for the above, when the view overrides the template map.
+  bar_zones?: Record<string, [string, string]>
 }
 
 // Thrown when a diagram request is superseded by a newer one. Callers should
@@ -1231,8 +1233,10 @@ async function cachedDiagram(
   }
   let views: DiagramView[]
   if (data.views && data.views.length) {
+    // A view may carry its own map: the same bar reads as a different
+    // zone depending on which cut is on screen.
     const bz = data.bar_zones
-    views = bz ? data.views.map((v) => ({ ...v, barZones: bz })) : data.views
+    views = data.views.map((v) => ({ ...v, barZones: v.bar_zones ?? bz }))
   } else {
     // Legacy image/iso shape, for older API builds.
     views = []

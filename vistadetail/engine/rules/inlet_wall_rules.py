@@ -730,9 +730,12 @@ _HP_BAR_SIZE   = "#5"
 _NOTCH_GRATE_HALF_WIDTH = 18.0   # 3'-0" standard grate ÷ 2
 _NOTCH_CLEARANCE_IN     =  5.0   # clearance from grate edge to notch hoop
 
-# Wall steel goes to #6 only from 8'-0" of height up; below that it is #5.
-# Applies to the verticals and to the top-2ft horizontals alike (Dane,
-# 2026-08-23, off D72G: "Height needs to be 8 foot or taller for them to be #6").
+# Verticals go to #6 only from 8'-0" of height up; below that they are #5
+# (Dane, 2026-08-23, off D72G: "Height needs to be 8 foot or taller for them to
+# be #6").  UNRESOLVED: his own expanded gold contradicts this — the H=6'-6"
+# and H=7'-0" sheets both print #6 verticals.  See docs/g_inlet_dane_review.md.
+# The gate does NOT extend to the top-2ft horizontals, which those same sheets
+# print as #6 below 8'-0".
 _VERT_6_MIN_H_IN = 96.0
 
 
@@ -1006,15 +1009,13 @@ def rule_g2exp_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     below_levels = _ceil((h_in - 14.0) / 5.0) if h_in > 24.0 else 0
     qty_below = below_levels * 2 * n
 
-    # Same 8'-0" height gate the verticals carry: the top-2ft horizontals go to
-    # #6 only on a wall 8'-0" or taller, and drop to #5 below that.  Dane,
-    # 2026-08-23, correcting a H=5'-0" box off D72G: "Height needs to be 8 foot
-    # or taller for them to be #6."
-    top_size = "#6" if h_in >= _VERT_6_MIN_H_IN else "#5"
+    # The top-2ft horizontals are #6 at every height.  NOT gated on 8'-0" the
+    # way the verticals are: Dane's own expanded gold prints "horizontals top
+    # two feet of structure" as #6 @4oc on the H=6'-6" and H=7'-0" sheets.
+    top_size = "#6"
 
     log.step(f"Top 2ft: CEIL({fmt_inches(top_zone)}/4\") × 2 walls × {n} "
-             f"= {qty_top} per direction, {top_size} "
-             f"(H(={fmt_inches(h_in)}) {'>=' if h_in >= _VERT_6_MIN_H_IN else '<'} 8'-0\")")
+             f"= {qty_top} per direction, {top_size}")
     log.step(f"Below 2ft: CEIL((H(={fmt_inches(h_in)}) − 14\")/5\") × 2 walls × {n} "
              f"= {qty_below} per direction, #5")
 

@@ -858,6 +858,14 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
                       "hotspots": sect_spots, "zones": sect_zones})
     if iso_png:
         views.append({"name": "Isometric View", "image": _uri(iso_png)})
+    # A bar can sit somewhere different depending on the cut, so each view
+    # carries its own map where the table says so. The top-level one below
+    # stays as the fallback (and for older clients).
+    for v in views:
+        if v.get("zones"):
+            per_view = bar_zones.zone_map(template.name, v["name"])
+            if per_view:
+                v["bar_zones"] = per_view
 
     payload = {
         "template": template.name,

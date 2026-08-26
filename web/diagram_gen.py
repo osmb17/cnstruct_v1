@@ -5532,20 +5532,41 @@ def _sect_g2() -> bytes | None:
     is the live X interior (2'-11 3/8" Min, or pipe OD + 3")."""
     t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9))
     x_ext = float(_LIVE_PARAMS.get("x_dim_ft", 5.5)) * 12.0
+    bx = ((0.040, 0.123), (0.123, 0.679), (0.679, 0.763))
+    lw = (bx[0][0] + bx[0][1]) / 2      # left wall bar line
+    rw = (bx[2][0] + bx[2][1]) / 2      # right wall bar line
     return _section_overlay(
         "g2sectionC-Cdrawing.png", "SECTION C-C — TYPE G2 OR G4 (D72B)",
-        hy=(0.910, 0.333), fy=(0.333, 0.217), by=0.053,
-        bx=((0.040, 0.123), (0.123, 0.679), (0.679, 0.763)),
+        hy=(0.910, 0.333), fy=(0.333, 0.217), by=0.053, bx=bx,
         interior=_in8(max(x_ext - 2 * t_in, 0)), floor="8\" Max",
         hs_int=_hs("x_dim_ft", mode="interior", label="X interior"),
         # This base draws two things the shared geometry has no name for: the
         # deck mat tucked under the grate at the top left, and the pipe ring
         # mid-interior. Both are unambiguous on a C-C cut.
+        # Placement on this cut follows Dane's marked-up C-C (2026-08-26).
+        #
         # "gutter" overrides the shared mid-interior point, which on this cut
-        # is empty air: the A bars are the mat row directly under the B bars.
-        extra_zones=[("deck",         0.223, 0.875),
-                     ("gutter",       0.223, 0.823),
-                     ("pipe_opening", 0.401, 0.535)])
+        # is empty air: the A bars are the mat row under the B bars (his
+        # "A-Bars @5oc MK504" against "B-Bars MK400").
+        #
+        # Both verticals ARE on this section, one per wall, and his sketch
+        # names them by their tops: MK502 on the left wall "bend over 10" tail
+        # after 1st pour" is the deck-support vert (wall_bottom), MK503 on the
+        # right wall "no tail at top" is the grate-side one (wall_grate_side).
+        # That is the wall question the shared geometry refused to guess.
+        #
+        # The outside right angle reads off the left wall on his sheet, not
+        # down at the slab corner where the shared point puts it.
+        extra_zones=[("deck",            0.223, 0.875),
+                     ("gutter",          0.223, 0.823),
+                     ("pipe_opening",    0.401, 0.535),
+                     ("wall_bottom",     lw, 0.450),
+                     ("wall_grate_side", rw, 0.450),
+                     ("corner_outside",  lw, 0.737),
+                     # His sheet leaders both horizontal marks into the RIGHT
+                     # wall, above and below the 2'-0" line he draws there.
+                     ("wall_upper",      rw, 0.790),
+                     ("wall_lower",      rw, 0.610)])
 
 
 def _sect_g5() -> bytes | None:
@@ -5647,7 +5668,9 @@ _SECTION_VIEW_FN: dict[str, list] = {
                           ("Section H-H (D72B)", _sect_hh)],
     "G5 Inlet":          [("Section D-D (D72B)", _sect_g5)],
     "G6 Inlet":          [("Section E-E (D72B)", _sect_g6)],
-    "G2 Expanded Inlet": [("Section F-F (D72B)", _sect_g2_expanded)],
+    # Section F-F is deregistered, not deleted: _sect_g2_expanded and its zone
+    # set are intact, so putting it back is this one line again.
+    # "G2 Expanded Inlet": [("Section F-F (D72B)", _sect_g2_expanded)],
     # The grate-seat detail is shared across the GT types (one base, no
     # per-type geometry on it) — see the note in _sect_gt_aa.
     "GT1 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],

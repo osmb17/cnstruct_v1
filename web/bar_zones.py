@@ -99,12 +99,26 @@ ZONE_LABELS: dict[str, str] = {
 BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     "G2 Inlet": {
         ("rule_g2_hoops",       "HP1"): ("grate_level", "HP1 hoops, grate level"),
-        ("rule_g2_horizontals", "H1"):  ("wall_left",
-                                         "wall horiz (Y), top 2'-0\" zone"),
+        # In PLAN the meaningful split is direction: Y bars in the left wall,
+        # X bars in the top wall. On Section C-C the cut is through the wall,
+        # so the meaningful split is height instead -- Dane's marked-up C-C
+        # (2026-08-26) leaders "horz above 2ft MK600" and "horizontal MK500"
+        # at two different levels of the same wall. Same bars, different read.
+        ("rule_g2_horizontals", "H1"):  {
+            "*":                  ("wall_left",
+                                   "wall horiz (Y), top 2'-0\" zone"),
+            "Section C-C (D72B)": ("wall_upper",
+                                   "wall horiz, top 2'-0\" zone @4\" oc"),
+        },
         ("rule_g2_horizontals", "H2"):  ("wall_top",
                                          "wall horiz (X), top 2'-0\" zone"),
-        ("rule_g2_horizontals", "H3"):  ("wall_left",
-                                         "wall horiz (Y), 1'-0\" hook EE"),
+        ("rule_g2_horizontals", "H3"):  {
+            "*":                  ("wall_left",
+                                   "wall horiz (Y), 1'-0\" hook EE"),
+            "Section C-C (D72B)": ("wall_lower",
+                                   "wall horiz below the top 2'-0\", "
+                                   "1'-0\" hook EE"),
+        },
         ("rule_g2_horizontals", "H4"):  ("wall_top", "wall horiz (X)"),
         # V1/V2 are not "three walls vs one". They partition the bar-line
         # perimeter by what sits above them, which is why V2's count looked
@@ -569,11 +583,20 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
 }
 
 
-def zone_for(template_name: str, source_rule: str, rule_mark: str):
-    """(zone_name, note) for one bar, or (None, "") when it has no zone."""
+def zone_for(template_name: str, source_rule: str, rule_mark: str,
+             view: str | None = None):
+    """(zone_name, note) for one bar, or (None, "") when it has no zone.
+
+    An entry may be a dict keyed by gallery view label, with "*" as the
+    fallback. A bar can genuinely sit somewhere different depending on which
+    cut you are looking at -- the same wall horizontal reads as "left wall" in
+    plan and as "above the top 2'-0\"" on a section through the wall.
+    """
     table = BAR_ZONES.get(template_name, {})
     key = (source_rule, rule_mark)
     entry = table.get(key)
+    if isinstance(entry, dict):
+        entry = entry.get(view, entry.get("*"))
     if entry is None:
         return None, ""      # unmapped, or mapped to None on purpose
     if isinstance(entry, tuple):
@@ -582,7 +605,7 @@ def zone_for(template_name: str, source_rule: str, rule_mark: str):
     return entry, ZONE_LABELS.get(entry, entry)
 
 
-def zone_map(template_name: str) -> dict[str, list]:
+def zone_map(template_name: str, view: str | None = None) -> dict[str, list]:
     """The template's bar->zone table, flattened for JSON.
 
     Key is "source_rule|rule_mark" because JSON has no tuple keys. The client
@@ -591,7 +614,7 @@ def zone_map(template_name: str) -> dict[str, list]:
     """
     out: dict[str, list] = {}
     for (rule, mark) in BAR_ZONES.get(template_name, {}):
-        name, note = zone_for(template_name, rule, mark)
+        name, note = zone_for(template_name, rule, mark, view)
         if name:
             out[f"{rule}|{mark}"] = [name, note]
     return out
