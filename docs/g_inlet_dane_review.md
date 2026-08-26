@@ -146,6 +146,49 @@ Two separate problems sat behind that one caption, and only the first is fixed:
    and the bottom mat spacing? If they follow G1/G3/G5 at @6" walls and @9"
    mat, this is a three-line change.
 
+### Expanded G2: A/B reg span settled, #6 height gate contradicts gold (2026-08-23)
+
+Three corrections came in through the review inbox (Neon `reviews` 12–18).
+
+**Settled — the A/B regular span is the EXPANDED Y.** Review 12, marks 502/400
+(A1 and B1 reg), `B: 5'-3½" → 7'-7½"` on a box with Y=5'-8" and Y_exp=8'-0".
+The span rule itself is unchanged and still `exterior − 4½"` (2¼" end cover each
+side, confirmed by the 31-sheet sweep); what was wrong was feeding it the main
+box `y_ext` instead of `y_exp_ext`. 96 − 4½ = 91½" = 7'-7½", exactly Dane's
+number. This closes the open question the `rule_g2exp_ab_bars` docstring had
+been carrying: every gold sheet has `y_dim_ft == y_expanded_ft`, so the corpus
+could never discriminate between the two readings. Applied.
+
+**Already fixed — the qty 34 → 12.** Reviews 16/18, marks 602/603, notes reading
+"Y Horz @4oc **full height**". That is the pre-two-zone model, replaced by
+`d11367a` earlier the same day. Nothing to do. (Review 17 reverses it, 20 → 34;
+reviews 14/15 are mark renumbers with no field change.)
+
+**UNRESOLVED — the 8'-0" #6 gate.** Review 13, marks 600/601, size `#6 → #5` at
+H=5'-0", with the note "Height needs to be 8 foot or taller for them to be #6
+**D72G**". Those two rows are the VERTICALS ("Vert @4.5oc" in their notes), not
+the horizontals, and the vertical gate already exists.
+
+But Dane's own expanded gold contradicts the rule he states:
+
+| sheet | H | verticals | top-2ft horizontals |
+|---|---|---|---|
+| `Ex.g2.inlet.exp.t12.h.6.6` | 6'-6" | **#6** @4.5oc | **#6** @4oc |
+| `Ex.g2.inlet.exp.t12.h.7`   | 7'-0" | **#6** @4.5oc | **#6** @4oc |
+
+Both are under 8'-0" and both print #6. So either the gate is wrong, or those
+two sheets are, or the gate depends on something not captured here (D72G is a
+sheet we have not pulled — our G2 work is keyed to D72B/D72C).
+
+Left as-is rather than guessed at: the vertical gate stays (it is Dane's most
+recent word), and it was NOT extended to the top-2ft horizontals, which the
+same sheets print as #6 below 8'-0". Note that `TestG2ExpandedGoldCorpus::
+test_horizontals` asserts spans only, so no test covers either size decision.
+
+*Ask Dane:* your 6'-6" and 7'-0" expanded sheets both show #6 verticals and #6
+top-2ft horizontals. Does the 8-foot rule replace those, or is it about
+something else on D72G? And can we get D72G?
+
 ## G2 standard — Dane's Box "G2 details" material (2026-07-25)
 
 Source: `~/VistaSteel/BoxJobs/G2 details/` (retrieved from the Vista Steel
