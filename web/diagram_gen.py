@@ -4734,6 +4734,11 @@ def _diag_g_inlet_plan(title: str, *, ol_ft: float, ow_ft: float, t_ft: float,
     zone(ax, "grate_level",    T + IL * 0.42,         T + IW * 0.80)
     zone(ax, "floor",          T + IL * 0.22,         T + IW * 0.26)
     zone(ax, "wall_long",      T + IL * 0.62,         T / 2)
+    # Dane's markups name the two horizontal courses by height (top 2'-0" vs
+    # below). A PLAN cannot show height, so both land on the long wall here and
+    # only the section pulls them apart.
+    zone(ax, "wall_upper",     T + IL * 0.50,         T / 2)
+    zone(ax, "wall_lower",     T + IL * 0.74,         T / 2)
     zone(ax, "deck",           T + IL * 0.78,         T + IW * 0.26)
     zone(ax, "wall_perimeter", ol_ft - T / 2,         ow_ft * 0.5)
     zone(ax, "corner_outside", ol_ft - T / 2,         T / 2)
@@ -5472,7 +5477,9 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
     zn = [
         ("wall_left",      mid(bx[0]),  mid(hy)),
         ("wall_right",     mid(bx[2]),  mid(hy)),
-        ("wall_perimeter", mid(bx[2]),  hy[0] - (hy[0] - hy[1]) * 0.22),
+        ("wall_upper",     mid(bx[0]),  hy[0] - (hy[0] - hy[1]) * 0.16),
+        ("wall_lower",     mid(bx[0]),  hy[0] - (hy[0] - hy[1]) * 0.62),
+        ("wall_perimeter", mid(bx[2]),  hy[0] - (hy[0] - hy[1]) * 0.40),
         ("gutter",         mid(bx[1]),  mid(hy)),
         ("grate_level",    mid(bx[1]),  hy[0] - (hy[0] - hy[1]) * 0.08),
         ("floor",          mid(bx[1]),  mid(fy)),
