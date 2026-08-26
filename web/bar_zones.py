@@ -129,6 +129,12 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                          "wraps the grate on three walls"),
         ("rule_g2_ab_bars",     "A1"):  ("gutter", "A bars over the gutter"),
         ("rule_g2_ab_bars",     "B1"):  ("deck", "B bars, top mat over the gutter"),
+        # Only Section C-C draws a pipe, and it draws exactly one ring, so
+        # both pipe bars land there. The plans carry no pipe at all.
+        ("rule_g2_pipe_bars",   "PB1"): ("pipe_opening",
+                                         "pipe-opening bars, 1'-2\" legs"),
+        ("rule_g2_pipe_bars",   "PB2"): ("pipe_opening",
+                                         "pipe-opening corner bars"),
         ("rule_g2_right_angle", "RA1"): ("corner_outside",
                                          "outside right angle @6\" oc"),
         ("rule_g2_bottom_mat",  "BM1"): ("floor", "Y bottom mat @5\" oc"),
@@ -306,6 +312,10 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                             "regular hoops @5\" oc, S6 bend"),
         ("rule_g2exp_hoops",       "HP2"): ("expanded_strip",
                                             "notched hoops @5\" oc, T14 bend"),
+        # The expanded gallery has no pipe-cutting section yet, so these are
+        # declared with no home rather than pointed at a ring nothing draws.
+        ("rule_g2exp_pipe_bars",   "PB1"): None,
+        ("rule_g2exp_pipe_bars",   "PB2"): None,
         ("rule_g2exp_right_angle", "RA1"): ("corner_outside",
                                             "outside verts @6\" oc, L1 direction"),
         ("rule_g2exp_right_angle", "RA2"): ("expanded_strip",

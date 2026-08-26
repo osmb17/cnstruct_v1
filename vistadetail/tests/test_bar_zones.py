@@ -27,6 +27,10 @@ VARIANTS: dict[str, list[dict]] = {
     # A/B/C share one rule family, D and E each have their own, so all three
     # have to render or two thirds of the table goes unchecked.
     "Box Culvert Wingwall": [{"wingwall_type": t} for t in ("A", "B", "C", "D", "E")],
+    # Pipe bars only exist once a pipe is asked for, so the default barlist
+    # never exercised them and PB1/PB2 sat undeclared.
+    "G2 Inlet": [{}, {"num_pipes": 1}],
+    "G2 Expanded Inlet": [{}, {"num_pipes": 1}],
 }
 
 
@@ -85,7 +89,16 @@ def test_mapped_bars_have_their_zone_in_the_drawing(template_name):
         with contextlib.redirect_stdout(io.StringIO()), \
              contextlib.redirect_stderr(io.StringIO()):
             png = diagram_gen.get_diagram_live(template_name, raw)
-        zones = diagram_gen.take_zones()
+            zones = dict(diagram_gen.take_zones())
+            # The app tags whichever gallery page is on screen, so a zone only
+            # has to exist on ONE of the template's views -- a pipe bar belongs
+            # on the section that cuts the pipe, not on a plan that draws none.
+            plan = diagram_gen.get_plan_view_live(template_name, raw)
+            if plan:
+                zones.update(diagram_gen.take_zones())
+            for _label, _png, _hs, zs in \
+                    diagram_gen.get_section_views_live(template_name, raw):
+                zones.update(zs)
         assert png, f"{template_name} {extra}: no diagram rendered"
         assert zones, f"{template_name} {extra}: drawing registered no zones"
 

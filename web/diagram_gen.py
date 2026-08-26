@@ -5456,7 +5456,8 @@ def _plan_l_headwall() -> bytes | None:
 # slab) and a bottom arrow line under the drawing.
 
 def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
-                     interior: str, floor: str, hs_int=None) -> bytes | None:
+                     interior: str, floor: str, hs_int=None,
+                     extra_zones=None) -> bytes | None:
     """G-inlet section: live H on the right column, live T + fixed interior on
     the bottom row. ``hy``/``fy`` are (top, bottom) tick pairs for the H and
     floor segments; ``by`` the bottom arrow line; ``bx`` its three tick pairs."""
@@ -5502,6 +5503,10 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
         ("floor",          mid(bx[1]),  mid(fy)),
         ("corner_outside", bx[2][1],    fy[1]),
     ]
+    # Anything this particular base draws that the shared geometry cannot
+    # place -- a pipe ring, a deck mat -- comes from the caller, which knows
+    # its own sheet. Same (name, x, y) form, same base-image fractions.
+    zn += list(extra_zones or ())
     return _plan_overlay_png(fname, title, labels,
                              padl=0.04, padr=_PLAN_PADR, zones=zn)
 
@@ -5532,7 +5537,12 @@ def _sect_g2() -> bytes | None:
         hy=(0.910, 0.333), fy=(0.333, 0.217), by=0.053,
         bx=((0.040, 0.123), (0.123, 0.679), (0.679, 0.763)),
         interior=_in8(max(x_ext - 2 * t_in, 0)), floor="8\" Max",
-        hs_int=_hs("x_dim_ft", mode="interior", label="X interior"))
+        hs_int=_hs("x_dim_ft", mode="interior", label="X interior"),
+        # This base draws two things the shared geometry has no name for: the
+        # deck mat tucked under the grate at the top left, and the pipe ring
+        # mid-interior. Both are unambiguous on a C-C cut.
+        extra_zones=[("deck",         0.223, 0.875),
+                     ("pipe_opening", 0.401, 0.535)])
 
 
 def _sect_g5() -> bytes | None:
