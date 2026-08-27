@@ -5281,10 +5281,14 @@ def _plan_g2() -> bytes | None:
     y_int = (float(y_ext) * 12.0 - 2 * t_in) if y_ext else 35.375
     H = _in8(float(_LIVE_PARAMS.get("wall_height_ft", 4.0)) * 12.0)
     x_int = _in8(max(x_ext - 2 * t_in, 0))
+    # X reads across the bottom and Y up the right side, the way a plan view is
+    # dimensioned everywhere else in the gallery. These were the other way
+    # round, which put the 4'-0" X interior on the vertical chain and left the
+    # right-hand chain summing to the X exterior (Waldo, 2026-08-26).
     labels, T, zn = _plan_std_g2g4(
-        "TYPE G2", x_int, _in8(max(y_int, 0)), t_in,
-        hs_v=_hs("x_dim_ft", mode="interior", label="X interior"),
-        hs_b=_hs("y_dim_ft", mode="interior", label="Y interior"))
+        "TYPE G2", _in8(max(y_int, 0)), x_int, t_in,
+        hs_v=_hs("y_dim_ft", mode="interior", label="Y interior"),
+        hs_b=_hs("x_dim_ft", mode="interior", label="X interior"))
     return _plan_overlay_png(
         "standardg2org4drawing.png", "STANDARD PLAN — TYPE G2 OR G4", labels,
         callouts=[(-_PLAN_PADL * 0.55, 0.55, f"H = {H}\n(depth)", _FS_CALLOUT,
@@ -5297,9 +5301,11 @@ def _plan_g4() -> bytes | None:
     t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 8)))
     L = _in8(float(_LIVE_PARAMS.get("x_dim_ft", 4.0)) * 12.0)
     H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 5.0)) * 12.0)
+    # Same axis fix as _plan_g2: L1 runs along X (bottom), the fixed standard
+    # box width up the right.
     labels, T, zn = _plan_std_g2g4(
-        "TYPE G4", L, "2'-11 3/8\"", t_in,
-        hs_v=_hs("x_dim_ft", label="L1 (box length)"))
+        "TYPE G4", "2'-11 3/8\"", L, t_in,
+        hs_b=_hs("x_dim_ft", label="L1 (box length)"))
     return _plan_overlay_png(
         "standardg2org4drawing.png", "STANDARD PLAN — TYPE G2 OR G4", labels,
         callouts=[(-_PLAN_PADL * 0.55, 0.55, f"H = {H}\n(depth)", _FS_CALLOUT,
