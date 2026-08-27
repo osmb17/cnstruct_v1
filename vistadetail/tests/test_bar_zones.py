@@ -99,8 +99,10 @@ def test_mapped_bars_have_their_zone_in_the_drawing(template_name):
             for _label, _png, _hs, zs in \
                     diagram_gen.get_section_views_live(template_name, raw):
                 zones.update(zs)
-        assert png, f"{template_name} {extra}: no diagram rendered"
-        assert zones, f"{template_name} {extra}: drawing registered no zones"
+        # Not every template has a 2D detail -- GT3/GT4 start at the plan --
+        # so what matters is that SOME view rendered and carried zones.
+        assert zones, (f"{template_name} {extra}: no view registered any zones "
+                       f"(2D rendered: {bool(png)})")
 
         for bar in bars:
             name, _ = zone_for(template_name, bar.source_rule, bar.rule_mark)

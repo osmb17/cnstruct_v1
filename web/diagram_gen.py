@@ -5340,8 +5340,24 @@ def _plan_gt(fname: str, gt: str, *, t_nom: float, lc, hy: float = 0.20
         ((0.535 + 0.906) / 2, 0.014, "3'-5 3/8\"", _FS_DIM, 0),
         ((0.906 + 0.960) / 2, 0.014, f"T = {T}", _FS_T, 0, hs_t),
     ]
+    # ---- Bar-tag zones ----
+    # The dimension slots already declare the box: lc is the four left-column
+    # tick levels (outside / inside / inside / outside of the two long walls),
+    # and the bottom row's ticks fix the two end walls at x 0.165-0.219 and
+    # 0.906-0.960. A GT box is long in x, so the "length walls" are the long
+    # top and bottom ones and the "width walls" are the two ends.
+    #
+    # No curb point: this base does not draw one, and the curb bars already
+    # have a home on the 2D detail. A guess here would be worse than no tag.
+    mid_y = (lc[1] + lc[2]) / 2
+    zn = [
+        ("wall_short",     (0.165 + 0.219) / 2, mid_y),          # end walls
+        ("wall_perimeter", (0.906 + 0.960) / 2, mid_y),          # verts, all round
+        ("wall_long",      0.380,               (lc[0] + lc[1]) / 2),
+        ("floor",          0.330,               lc[1] - (lc[1] - lc[2]) * 0.78),
+    ]
     return _plan_overlay_png(
-        fname, f"STANDARD PLAN — TYPE {gt} (D72D)", labels,
+        fname, f"STANDARD PLAN — TYPE {gt} (D72D)", labels, zones=zn,
         callouts=[(LX, hy, f"H = {H}\n(depth)", _FS_CALLOUT, 0.10, hy,
                    _hs("y_dim_ft", label="H (depth)"))],
         padl=_PLAN_PADL, padr=0.04)
