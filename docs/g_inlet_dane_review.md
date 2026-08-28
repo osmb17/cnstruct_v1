@@ -164,30 +164,63 @@ could never discriminate between the two readings. Applied.
 `d11367a` earlier the same day. Nothing to do. (Review 17 reverses it, 20 → 34;
 reviews 14/15 are mark renumbers with no field change.)
 
-**UNRESOLVED — the 8'-0" #6 gate.** Review 13, marks 600/601, size `#6 → #5` at
-H=5'-0", with the note "Height needs to be 8 foot or taller for them to be #6
-**D72G**". Those two rows are the VERTICALS ("Vert @4.5oc" in their notes), not
-the horizontals, and the vertical gate already exists.
+**RESOLVED (2026-08-28) — the 8'-0" #6 gate is a D72G Table C band.** Review 13,
+marks 600/601, size `#6 → #5` at H=5'-0", note "Height needs to be 8 foot or
+taller for them to be #6 **D72G**".
 
-But Dane's own expanded gold contradicts the rule he states:
+D72G has now been pulled (2025 book, PDF page 234). It is CIP DRAINAGE INLET
+TABLES, and **Table C - WALL REINFORCEMENT** is the source of the rule. Full
+transcription:
 
-| sheet | H | verticals | top-2ft horizontals |
-|---|---|---|---|
-| `Ex.g2.inlet.exp.t12.h.6.6` | 6'-6" | **#6** @4.5oc | **#6** @4oc |
-| `Ex.g2.inlet.exp.t12.h.7`   | 7'-0" | **#6** @4.5oc | **#6** @4oc |
+| TYPE | H≤8 (T=6",UON) HORIZ | H≤8 VERTICAL | 8<H≤20 (T=11",UON) HORIZ | 8<H≤20 VERTICAL |
+|---|---|---|---|---|
+| OS | #4 @ 8 | #4 @ 6 | #5 @ 6 | #6 @ 4.5 |
+| OL | #4 @ 6 | #4 @ 6 | #5 @ 6 | #6 @ 4.5 |
+| GOL | #5 @ 6 | #5 @ 8 | #6 @ 5 | #6 @ 4.5 |
+| G1 (H≤6'-6") | #3 @ 6 | #3 @ 6 | – | – |
+| **G2** | **T=9" #5 @ 5** | **#5 @ 5** | **T=11" #6 @ 4** | **#6 @ 4.5** |
+| G3 (H≤6'-6") | #3 @ 6 | #3 @ 6 | – | – |
+| **G4** | **T=9" #5 @ 5** | **#5 @ 5** | **T=11" #6 @ 4** | **#6 @ 4.5** |
+| G5 (H≤6'-6") | #3 @ 6 | #3 @ 6 | – | – |
+| G6 (H≤6'-6") | #3 @ 6 | #3 @ 6 | – | – |
+| GT1 (H≤6'-6") | #5 @ 6 | #5 @ 6 | – | – |
+| GT2 | T=8" #5 @ 6 | #5 @ 6 | #6 @ 4 | #6 @ 4.5 |
+| GT3 (H≤6'-6") | #5 @ 6 | #5 @ 6 | – | – |
+| GT4 | T=8" #5 @ 6 | #5 @ 6 | #6 @ 4 | #6 @ 4.5 |
+| GO | #4 @ 9 | #4 @ 6 | #4 @ 6 | #6 @ 4.5 |
+| GDO | #4 @ 6 | #4 @ 6 | #5 @ 4 | #6 @ 4.5 |
 
-Both are under 8'-0" and both print #6. So either the gate is wrong, or those
-two sheets are, or the gate depends on something not captured here (D72G is a
-sheet we have not pulled — our G2 work is keyed to D72B/D72C).
+**Why the gold looked like a contradiction.** The band is written as a height
+band, but each cell also PRESCRIBES its own T — the G2 light cell prints
+`T=9"`, the heavy cell `T=11"`. A box built thicker than the light band's T has
+left that band whatever its height. Every sheet in the expanded gold corpus is
+T=11" or T=12", i.e. the heavy band, which is why they print #6 at 6'-6" and
+7'-0". At the standard thicknesses height and thickness move together, which is
+why the height alone looked like the whole rule.
 
-Left as-is rather than guessed at: the vertical gate stays (it is Dane's most
-recent word), and it was NOT extended to the top-2ft horizontals, which the
-same sheets print as #6 below 8'-0". Note that `TestG2ExpandedGoldCorpus::
-test_horizontals` asserts spans only, so no test covers either size decision.
+**Applied.** `_wall_band_size(h_in, t_in)` in `inlet_wall_rules.py`: heavy (#6)
+when `H >= 8'-0" OR T >= 11"`, light (#5) otherwise. It now drives the
+verticals on BOTH the expanded G2 and the standard G2 (the standard one was
+emitting #5 at every height, so it was wrong for the whole heavy band). The
+full gold corpus passes with the plain expectation `V1 = V2 = #6` — no
+workaround and no documented exception, which is the confirmation.
 
-*Ask Dane:* your 6'-6" and 7'-0" expanded sheets both show #6 verticals and #6
-top-2ft horizontals. Does the 8-foot rule replace those, or is it about
-something else on D72G? And can we get D72G?
+**NOT applied to the top-2ft horizontals.** Table C gives one wall schedule per
+band with no top-2ft course at all, so that heavier top course is Dane's
+practice layered on the table, not a reading of it. The evidence it does not
+follow the band: the standard G2 golds are LIGHT band (T=9", H=4'-0") and still
+print those as #6. They stay #6 unconditionally.
+
+**Still worth asking Dane** (new, from the same table):
+
+1. Table C gives **G1/G3/G5/G6 as #3 @ 6** both ways. Our rebuild of those
+   emits #5 throughout, from his own 7-16 barlists. Is #5 his standard upsize
+   off the #3 minimum, or should the engine follow the table?
+2. Table C caps **G1/G3/G5/G6/GT1/GT3 at H≤6'-6"** and gives them no heavy
+   band at all. We already fix those at H≤6'-6", so this only confirms it.
+3. Table C's spacings differ from ours in places (it gives G2 light as `#5 @ 5`
+   horiz, while we run the top 2'-0" @4" and below @5"). Same top-course
+   question as above.
 
 ## G2 standard — Dane's Box "G2 details" material (2026-07-25)
 

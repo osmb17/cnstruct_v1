@@ -554,6 +554,16 @@ def rule_g2_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     qty_v1   = math.ceil((p.x_bar * 2 - gd2 + p.y_bar + 6) / spacing)
     qty_v2   = math.ceil((p.y_bar + gd2 + 4) / spacing)
 
+    # Same D72G Table C band as the expanded G2: heavy (#6) on H >= 8'-0" OR
+    # T >= 11", light (#5) otherwise.  The three standard golds are all light
+    # band (T=9", H <= 6'-6"), so they pin the #5 side only; the heavy side
+    # comes from the table.
+    t_in     = float(getattr(p, "wall_thick_in", 0) or 0)
+    v_size   = _wall_band_size(h_in, t_in)
+    log.step(f"Vert size: D72G Table C — H(={fmt_inches(h_in)}), "
+             f"T(={fmt_inches(t_in)}) → "
+             f"{'heavy' if v_size == '#6' else 'light'} band → {v_size}")
+
     # V1: wall leg = H + 15" (top 10" field-bent), slab tail = 12"
     v1_b     = h_in + 15.0
     v1_len   = slab_in + v1_b
@@ -572,12 +582,12 @@ def rule_g2_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     )
 
     return [
-        BarRow(mark="V1", size="#5", qty=qty_v1, length_in=v1_len,
+        BarRow(mark="V1", size=v_size, qty=qty_v1, length_in=v1_len,
                shape="L", leg_a_in=slab_in, leg_b_in=v1_b,
                notes="H(+15\") wall leg + 12\" slab tail @5oc "
                      "(bend over 10\" after 1st pour)",
                source_rule="rule_g2_verticals"),
-        BarRow(mark="V2", size="#5", qty=qty_v2, length_in=v2_len,
+        BarRow(mark="V2", size=v_size, qty=qty_v2, length_in=v2_len,
                shape="L", leg_a_in=slab_in, leg_b_in=v2_b,
                notes="H(+5\") wall leg + 12\" slab tail @5oc, grate side, "
                      "no bend at top",
@@ -730,13 +740,32 @@ _HP_BAR_SIZE   = "#5"
 _NOTCH_GRATE_HALF_WIDTH = 18.0   # 3'-0" standard grate ÷ 2
 _NOTCH_CLEARANCE_IN     =  5.0   # clearance from grate edge to notch hoop
 
-# Verticals go to #6 only from 8'-0" of height up; below that they are #5
-# (Dane, 2026-08-23, off D72G: "Height needs to be 8 foot or taller for them to
-# be #6").  UNRESOLVED: his own expanded gold contradicts this — the H=6'-6"
-# and H=7'-0" sheets both print #6 verticals.  See docs/g_inlet_dane_review.md.
-# The gate does NOT extend to the top-2ft horizontals, which those same sheets
-# print as #6 below 8'-0".
-_VERT_6_MIN_H_IN = 96.0
+# ── D72G Table C band ────────────────────────────────────────────────────────
+# Table C - WALL REINFORCEMENT is split into two bands, and the band picks the
+# bar SIZE for both the horizontals and the verticals:
+#
+#     G2/G4   H <= 8'-0"  (T=9")    horiz #5 @ 5    vert #5 @ 5
+#             8' < H <= 20' (T=11") horiz #6 @ 4    vert #6 @ 4.5
+#
+# The band is nominally a height band, but each cell PRESCRIBES its own T --
+# the table prints T=9" in the light G2 cell and T=11" in the heavy one.  So a
+# box built thicker than the light band's T has left that band, whatever its
+# height, and follows the heavy schedule.
+#
+# That is what reconciles Dane's "height needs to be 8 foot or taller for them
+# to be #6" (2026-08-23) with his own expanded gold, where the H=6'-6" and
+# H=7'-0" sheets print #6 both ways: every one of those sheets is T=11" or
+# T=12", i.e. the heavy band.  At the standard thicknesses the two readings
+# agree, which is why the height alone looked like the rule.
+_HEAVY_BAND_MIN_H_IN = 96.0     # 8'-0"; above it the standard calls T=11"
+_HEAVY_BAND_MIN_T_IN = 11.0     # the heavy band's own prescribed T
+
+
+def _wall_band_size(h_in: float, t_in: float) -> str:
+    """D72G Table C bar size for the G2/G4 wall steel: #6 in the heavy band,
+    #5 in the light one."""
+    heavy = h_in >= _HEAVY_BAND_MIN_H_IN or t_in >= _HEAVY_BAND_MIN_T_IN
+    return "#6" if heavy else "#5"
 
 
 def _s6_total(gut: float) -> float:
@@ -1009,9 +1038,11 @@ def rule_g2exp_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     below_levels = _ceil((h_in - 14.0) / 5.0) if h_in > 24.0 else 0
     qty_below = below_levels * 2 * n
 
-    # The top-2ft horizontals are #6 at every height.  NOT gated on 8'-0" the
-    # way the verticals are: Dane's own expanded gold prints "horizontals top
-    # two feet of structure" as #6 @4oc on the H=6'-6" and H=7'-0" sheets.
+    # #6 at every height and thickness, NOT band-driven.  D72G Table C gives
+    # one wall schedule per band with no top-2ft course at all, so this heavier
+    # top course is Dane's practice on top of the table rather than a reading
+    # of it.  The evidence it does not follow the band: the standard G2 golds
+    # sit in the LIGHT band (T=9", H=4'-0") and still print these as #6.
     top_size = "#6"
 
     log.step(f"Top 2ft: CEIL({fmt_inches(top_zone)}/4\") × 2 walls × {n} "
@@ -1205,10 +1236,12 @@ def rule_g2exp_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     v1_b = h_in + 15.0
     v2_b = h_in + 5.0
 
-    # Height gate — #6 only from 8'-0" up (Waldo, 2026-08-23)
-    size = "#6" if h_in >= _VERT_6_MIN_H_IN else "#5"
-    log.step(f"Vert size: H(={fmt_inches(h_in)}) "
-             f"{'>=' if size == '#6' else '<'} 8'-0\" → {size}")
+    # D72G Table C band (see _wall_band_size): heavy on H >= 8'-0" OR T >= 11".
+    t_in = float(getattr(p, "wall_thick_in", 0) or 0)
+    size = _wall_band_size(h_in, t_in)
+    log.step(f"Vert size: D72G Table C — H(={fmt_inches(h_in)}), "
+             f"T(={fmt_inches(t_in)}) → "
+             f"{'heavy' if size == '#6' else 'light'} band → {size}")
 
     log.step(f"Total verts: CEIL(2 × (xb(={fmt_inches(xb)}) + yb(={fmt_inches(yb)}))"
              f"/{spacing}\") = {total}")

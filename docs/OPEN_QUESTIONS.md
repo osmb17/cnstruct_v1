@@ -57,6 +57,12 @@ table row for row). That makes it a reliable shortcut for any new unit before
 a barlist arrives, and it is why the OL and GOL wall steel is the part of
 those templates we are least worried about.
 
+It has since gone four for four. Table C also settled the long-open 8'-0" #6
+gate on the G2 verticals (2026-08-28): the table's two bands each prescribe
+their own T, so a T=11"/12" box is in the heavy band whatever its height —
+which is exactly why Dane's expanded gold prints #6 at 6'-6" and 7'-0" while
+stating an 8-foot rule. See `g_inlet_dane_review.md`.
+
 ---
 
 ## 1. The GT grate-top inlets (GT1, GT2, GT3, GT4)

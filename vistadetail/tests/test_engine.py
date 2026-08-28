@@ -3438,15 +3438,13 @@ class TestG2ExpandedGoldCorpus:
 
     def test_bar_sizes(self, sheet, t_in, h_in, v1, v2, horiz):
         bars = _g2exp_gold_bars(t_in, h_in)
-        # Verticals are height-gated: #6 only from 8'-0" up (Waldo,
-        # 2026-08-23). Four T=12 gold sheets (H = 6'-0" … 7'-6") print #6
-        # below that line; the correction wins over gold there.
-        # The gate is the VERTICALS only. The top-2ft horizontals stay #6 at
-        # every height: these same sheets print them as #6 below 8'-0", which
-        # is the evidence that the gate does not extend to them.
-        vert = "#6" if h_in >= 96.0 else "#5"
+        # Wall steel follows the D72G Table C band, not height alone: the
+        # heavy band (#6) is H >= 8'-0" OR T >= 11". Every sheet in this
+        # corpus is T=11" or T=12", so all of them are heavy and print #6 --
+        # which is exactly what these sheets show below 8'-0", and what the
+        # old height-only gate could not explain.
         expect = {"BM1": "#5", "BM2": "#5", "HP1": "#5", "HP2": "#5",
-                  "RA1": "#5", "RA2": "#5", "V1": vert, "V2": vert,
+                  "RA1": "#5", "RA2": "#5", "V1": "#6", "V2": "#6",
                   "H1": "#6", "H2": "#6", "H3": "#5", "H4": "#5",
                   "A1": "#5", "B1": "#4",
                   "A2": "#5", "B2": "#4", "PB1": "#6", "PB2": "#6"}
