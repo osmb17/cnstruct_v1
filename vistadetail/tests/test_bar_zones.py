@@ -147,3 +147,35 @@ def test_zone_coordinates_are_normalised():
     for name, pt in zones.items():
         assert 0.0 <= pt["x"] <= 1.0, f"{name}: x={pt['x']} outside the drawing"
         assert 0.0 <= pt["y"] <= 1.0, f"{name}: y={pt['y']} outside the drawing"
+
+def test_iso_does_not_inherit_the_previous_view_s_zones():
+    """The iso must clear the zone buffer before it renders.
+
+    It did not, and take_zones() only copies rather than clearing, so an iso
+    that registered no zones of its own was handed whatever the last flat view
+    left behind -- anchors in a completely different frame, which put every tag
+    on that isometric somewhere meaningless. The wingwall iso shipped that way
+    and looked fully tagged while pointing at nothing.
+    """
+    from web import diagram_gen, iso_dispatch
+
+    for template_name in sorted(iso_dispatch._DISPATCH):
+        for extra in VARIANTS.get(template_name, [{}]):
+            raw = _defaults(TEMPLATE_REGISTRY[template_name])
+            raw.update(extra)
+            with contextlib.redirect_stdout(io.StringIO()), \
+                 contextlib.redirect_stderr(io.StringIO()):
+                iso_dispatch.get_iso_live(template_name, raw)
+                alone = dict(diagram_gen.take_zones())
+                # now the sequence the API actually runs
+                diagram_gen.get_diagram_live(template_name, raw)
+                diagram_gen.take_zones()
+                diagram_gen.get_plan_view_live(template_name, raw)
+                diagram_gen.take_zones()
+                diagram_gen.get_section_views_live(template_name, raw)
+                iso_dispatch.get_iso_live(template_name, raw)
+                after = dict(diagram_gen.take_zones())
+            assert after == alone, (
+                f"{template_name} {extra}: iso zones differ depending on what "
+                f"rendered before it. Extra: {sorted(set(after) - set(alone))}"
+            )

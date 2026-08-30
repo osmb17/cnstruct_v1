@@ -156,11 +156,24 @@ def has_iso(template_name: str) -> bool:
 
 
 def get_iso_live(template_name: str, params: dict | None) -> bytes | None:
-    """PNG bytes for the template's iso from live inputs, or None (no iso / fail)."""
+    """PNG bytes for the template's iso from live inputs, or None (no iso / fail).
+
+    Clears the zone buffers first, the way every other view entry point does.
+    Without it an iso that registers no zones of its own was served whatever the
+    previous render left behind -- the flat section's anchors, in the flat
+    section's frame -- so every tag on it pointed at a meaningless spot.
+    """
+    from web import diagram_gen
+    diagram_gen._ZONES.clear()
+    diagram_gen._ZONES_PENDING.clear()
     builder = _DISPATCH.get(template_name)
     if builder is None:
         return None
     try:
         return builder(params or {})
     except Exception:
-        return None   # iso failure must never break the page
+        # A failed iso must never break the page, but it must not leave half
+        # its anchors behind for the next view to pick up either.
+        diagram_gen._ZONES.clear()
+        diagram_gen._ZONES_PENDING.clear()
+        return None

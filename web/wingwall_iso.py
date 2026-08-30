@@ -26,6 +26,7 @@ import matplotlib.patches as mpatches
 from web.iso_common import (
     CONCRETE, FACE_TOP, FACE_L, FACE_R, OUTLINE, DIM,
     P, fig_ax, face, box, dim_line, leader, finish, to_png, ft, inch_in,
+    contact_shadow, zone3,
 )
 
 
@@ -84,8 +85,29 @@ def _straight_wingwall(H, low_ft, box_span, box_height, wtype, plan, title):
     zt, ze, zbox = F + H, F + he, F + Hb
 
     fig, ax = fig_ax(13.0, 8.0)
+    contact_shadow(ax, 0, 0, Ltot, Wf)
     box(ax, 0, 0, 0, Ltot, Wf, F, top=FACE_TOP, left=FACE_L, right=FACE_R,
         lw=1.6, zbase=2)
+
+    # ── Bar-tag zones ────────────────────────────────────────────────────────
+    # This view had NONE, and because get_iso_live did not reset the buffer it
+    # was silently served the flat section's anchors instead -- points in a
+    # different frame, so every tag landed nowhere. Declared properly now.
+    zone3(ax, "stem_face_air",   Ltot * 0.5, ys, F + H * 0.55)
+    zone3(ax, "stem_face_earth", Ltot * 0.5, ys + T, F + H * 0.55)
+    zone3(ax, "stem_upper",      Ltot * 0.72, ys, F + H * 0.82)
+    zone3(ax, "stem_base",       Ltot * 0.28, ys, F + H * 0.08)
+    zone3(ax, "stem_top",        Ltot * 0.62, ys + T * 0.5, zt)
+    zone3(ax, "wall_face",       Ltot * 0.16, ys, F + he * 0.55)
+    zone3(ax, "wall_face_out",   Ltot * 0.84, ys, F + he * 0.55)
+    zone3(ax, "wall_face_in",    Ltot * 0.84, ys + T, F + he * 0.55)
+    zone3(ax, "wall_mid",        Ltot * 0.40, ys + T * 0.5, F + H * 0.40)
+    zone3(ax, "wall_slope",      Ltot * 0.09, ys + T * 0.5, F + he)
+    zone3(ax, "parapet",         Ltot * 0.5, ys + T * 0.5, zt)
+    zone3(ax, "footing_toe",     Ltot * 0.5, ys * 0.5, F)
+    zone3(ax, "footing_heel",    Ltot * 0.5, ys + T + heel * 0.5, F)
+    zone3(ax, "cutoff_wall",     Ltot * 0.5, Wf * 0.94, F * 0.4)
+    zone3(ax, "floor",           Ltot * 0.5, Wf * 0.5, F * 0.35)
 
     # ── Front profile (x, z): outer outline with the central box notch ──────
     def seg(x0, z0, x1, z1):             # straight (D) or stepped (E) wing top
@@ -200,8 +222,24 @@ def wingwall_iso(H=8.0, low_ft=12.0, wtype="A", load_case=1, plan="D84",
     fig, ax = fig_ax(12.0, 8.0)
 
     # ── Footing slab (toe C + stem base Tb + heel B) ───────────────────────
+    contact_shadow(ax, 0, 0, LOW, W)
     box(ax, 0, 0, 0, LOW, W, F, top=FACE_TOP, left=FACE_L, right=FACE_R,
         lw=1.6, zbase=2)
+
+    # ── Bar-tag zones ────────────────────────────────────────────────────────
+    # A/B/C stems ARE Retaining Wall Type 1 by load case, so they carry the same
+    # curtain and footing names. The wall tapers from the box end to the toe, so
+    # the two height bands are taken at the tall end where they separate.
+    zone3(ax, "stem_face_air",   LOW * 0.45, C, F + H * 0.50)
+    zone3(ax, "stem_face_earth", LOW * 0.45, C + T, F + H * 0.50)
+    zone3(ax, "stem_upper",      LOW * 0.18, C, F + H * 0.80)
+    zone3(ax, "stem_lower",      LOW * 0.18, C, F + H * 0.26)
+    zone3(ax, "stem_base",       LOW * 0.70, C, F + h_toe * 0.30)
+    zone3(ax, "stem_top",        LOW * 0.30, C + T * 0.5, F + H * 0.92)
+    zone3(ax, "wall_mid",        LOW * 0.58, C + T * 0.5, F + H * 0.34)
+    zone3(ax, "footing_toe",     LOW * 0.5, C * 0.5, F)
+    zone3(ax, "footing_heel",    LOW * 0.5, C + Tb + (W - C - Tb) * 0.5, F)
+    zone3(ax, "floor",           LOW * 0.5, W * 0.5, F * 0.35)
 
     # ── Stem top-edge profile (x, z), box face -> toe ───────────────────────
     z_box, z_toe = F + H, F + h_toe
