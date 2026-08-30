@@ -178,13 +178,15 @@ def g2_inlet_iso(x_ft=5.667, y_ft=5.667, h_ft=5.0, t_in=9, grate_type="Type 24",
         gx0, gx1 = T + fm, X - T - fm
         gy0, gy1 = yg0 + T + fm, yg1 - T - fm
     else:
-        gx0, gx1 = T + fm, X - T - fm
-        gy0, gy1 = T + fm, Y - T - fm
-        gw, gd = (gx1 - gx0) * 0.82, (gy1 - gy0) * 0.82
-        gx1 = gx1 - (gx1 - gx0) * 0.06
-        gx0 = gx1 - gw
-        gy1 = gy1 - (gy1 - gy0) * 0.06
-        gy0 = gy1 - gd
+        # Placed the way the 2D plan places it (diagram_gen._diag_g2_inlet):
+        # the gutter run L1 takes the left of the clear opening and the grate
+        # takes what is left, flush to the right wall and the full interior
+        # depth. Its width is the grate deduction, not a fraction of the box.
+        ded = {"Type 24": 24.0, "Type 18": 18.0}.get(grate_type, 24.0) / 12.0
+        ix, iy = X - 2 * T, Y - 2 * T
+        gwid = min(max(ded, 0.5), ix)          # never wider than the opening
+        gx1, gx0 = X - T, X - T - gwid
+        gy0, gy1 = T, Y - T
 
     # the seat: a shallow rebate the frame drops into, drawn a shade darker
     seat = 0.10
