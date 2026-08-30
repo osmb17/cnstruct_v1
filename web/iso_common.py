@@ -187,7 +187,26 @@ def finish(ax, title_text=None, margin=0.20, pad_right=1.6):
         ax.set_xlim(x0, x1 + pad_right)
 
 
+def zone3(ax, name: str, x: float, y: float, z: float) -> None:
+    """Register a bar-tag zone at a 3D point in the iso frame.
+
+    Same named-point mechanism the flat views use (diagram_gen.zone), projected
+    first so the anchor tracks the geometry rather than a hand-placed pixel.
+    Imported late: diagram_gen pulls in iso_dispatch, which pulls in this file.
+    """
+    from web import diagram_gen
+    sx, sy = project(x, y, z)
+    diagram_gen.zone(ax, name, sx, sy)
+
+
 def to_png(fig) -> bytes:
+    # Harvest any zones this view registered before the figure is closed, using
+    # the same tight-bbox correction the flat views get.
+    try:
+        from web import diagram_gen
+        diagram_gen._collect_zones(fig)
+    except Exception:
+        pass                      # an iso without zones still renders fine
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=150, bbox_inches="tight", facecolor=BG)
     plt.close(fig)

@@ -839,6 +839,9 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
         plan_zones = diagram_gen.take_zones() if plan_png else {}
         sect_views = diagram_gen.get_section_views_live(template.name, params_raw)
         iso_png = _render_iso(template.name, params_raw)
+        # The iso registers its zones through the same mechanism (projected
+        # from the 3D frame), so they come off the same queue.
+        iso_zones = diagram_gen.take_zones() if iso_png else {}
 
     def _uri(b: bytes | None) -> str | None:
         return ("data:image/png;base64," + base64.b64encode(b).decode()) if b else None
@@ -857,7 +860,8 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
         views.append({"name": sect_name, "image": _uri(sect_png),
                       "hotspots": sect_spots, "zones": sect_zones})
     if iso_png:
-        views.append({"name": "Isometric View", "image": _uri(iso_png)})
+        views.append({"name": "Isometric View", "image": _uri(iso_png),
+                      "zones": iso_zones})
     # A bar can sit somewhere different depending on the cut, so each view
     # carries its own map where the table says so. The top-level one below
     # stays as the fallback (and for older clients).

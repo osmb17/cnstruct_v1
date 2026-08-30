@@ -25,7 +25,8 @@ import matplotlib.patches as mpatches
 
 from web.iso_common import (
     CONCRETE, FACE_TOP, FACE_L, FACE_R, OUTLINE, DIM, REBAR, VOID,
-    P, fig_ax, face, box, dim_line, leader, finish, to_png, ft, inch_in, pipe_opening,
+    P, fig_ax, face, box, dim_line, leader, finish, to_png, ft, inch_in,
+    pipe_opening, zone3,
 )
 
 
@@ -176,6 +177,28 @@ def g2_inlet_iso(x_ft=5.667, y_ft=5.667, h_ft=5.0, t_in=9, grate_type="Type 24",
     zs += _spaced(H - top_zone, H - 0.25, h_top_oc)
     for zc in zs:
         _ring(ax, bx0, bx1, by0, by1, zc, lw=0.7, z=7, alpha=0.75)
+
+    # ── Bar-tag zones ────────────────────────────────────────────────────────
+    # Anchored to the cage this view actually draws, in the same 3D frame, so
+    # they follow the geometry when X/Y/H/T change. The near walls are the ones
+    # cut open, so their bars are the ones a tag can point at cleanly.
+    zone3(ax, "wall_left",       bx0, (by0 + by1) / 2, H * 0.55)
+    zone3(ax, "wall_grate_side", bx1, (by0 + by1) / 2, H * 0.55)
+    # The expanded G2 names its Y-direction horizontals "wall_right"; same wall
+    # as the grate side here, so it takes a different height to stay separable.
+    zone3(ax, "wall_right",      bx1, (by0 + by1) * 0.34, H * 0.78)
+    zone3(ax, "wall_bottom",     (bx0 + bx1) / 2, by0, H * 0.55)
+    zone3(ax, "wall_top",        (bx0 + bx1) / 2, by1, H * 0.55)
+    zone3(ax, "wall_perimeter",  bx0, by0, H * 0.55)
+    zone3(ax, "wall_upper",      (bx0 + bx1) * 0.32, by0, H - top_zone * 0.45)
+    zone3(ax, "wall_lower",      (bx0 + bx1) * 0.32, by0, H * 0.30)
+    zone3(ax, "floor",           (bx0 + bx1) / 2, (by0 + by1) * 0.42, 0.02)
+    zone3(ax, "corner_outside",  bx0, by0, 0.35)
+    zone3(ax, "grate_level",     (bx0 + bx1) / 2, (by0 + by1) / 2, H)
+    zone3(ax, "deck",            (bx0 + bx1) * 0.72, (by0 + by1) * 0.72, H)
+    zone3(ax, "gutter",          (bx0 + bx1) * 0.60, (by0 + by1) * 0.60, H - 0.35)
+    if Yexp:
+        zone3(ax, "expanded_strip", (bx0 + bx1) / 2, by0 + (yg0 - by0) * 0.5, H)
 
     # ── The two cut walls, drawn last so they sit in front of the cage ───────
     box(ax, 0, 0, 0, X, T, SILL, lw=1.4, zbase=9)
