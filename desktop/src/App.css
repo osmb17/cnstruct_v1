@@ -3309,7 +3309,9 @@ table.cuts-table { table-layout: fixed; }
 /* ── Expanded diagram ──────────────────────────────────────────────────── */
 .diagram-full {
   --tag-gutter: 210px;
-  --tag-band: 160px;   /* two staggered rows of tags */
+  /* T/B are overflow-only now, so one row's worth is enough and the
+     drawing gets the height back. */
+  --tag-band: 76px;
   position: fixed;
   inset: 0;
   z-index: 60;

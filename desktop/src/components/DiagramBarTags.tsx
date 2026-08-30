@@ -100,22 +100,17 @@ export default function DiagramBarTags({
   const visible = (i: number) =>
     showAll || selectedIndex === i || hoveredIndex === i
 
-  // Shop drawings put a tag on whichever side of the view has room and run a
-  // leader in at an angle -- they do not stack everything in two columns. Pick
-  // the nearest edge from where the anchor sits inside the drawing's own zone
-  // spread, so a bar at the top of the box gets a tag above it.
-  //
-  // The spread, not the raw 0..1 of the PNG: diagram frames carry uneven
-  // margins, so measuring against the image would push nearly every tag to one
-  // side. Taken over ALL the view's zones, not just the visible ones, so a bar
-  // does not jump edges as tags come and go.
+  // Which side a tag hangs on comes from where its anchor sits inside the
+  // drawing's own zone SPREAD, not the raw 0..1 of the PNG: diagram frames
+  // carry uneven margins, so measuring against the image would push nearly
+  // every tag to one side. Taken over ALL the view's zones, not just the
+  // visible ones, so a bar does not jump sides as tags come and go.
   const zs = Object.values(zones)
   const span = (vals: number[]) => {
     const lo = Math.min(...vals), hi = Math.max(...vals)
     return { lo, size: hi - lo || 1 }
   }
   const sx = zs.length ? span(zs.map((z) => z.x)) : { lo: 0, size: 1 }
-  const sy = zs.length ? span(zs.map((z) => z.y)) : { lo: 0, size: 1 }
 
   const items: Placed[] = []
   if (box.w > 0) {
@@ -124,12 +119,13 @@ export default function DiagramBarTags({
       const [name, note] = barZones[zoneKey(bars[i])]
       const z = zones[name]
       const nx = (z.x - sx.lo) / sx.size
-      const ny = (z.y - sy.lo) / sy.size
-      // Top and bottom bands take only the clearly-high and clearly-low
-      // anchors; the middle third splits left/right, which is where most
-      // wall bars live.
-      const edge: Placed['edge'] =
-        ny < 0.26 ? 'T' : ny > 0.74 ? 'B' : nx < 0.5 ? 'L' : 'R'
+      // Everything starts on the side its anchor is nearest. A tag is wide
+      // and short, so a side column has room for a dozen while the top band
+      // fits about three across -- sending every high anchor to the top (the
+      // deck bars, the hoop, the upper wall course) crowded that band into
+      // overlapping rows while both sides sat empty. T and B now only catch
+      // what genuinely will not fit, decided below against real heights.
+      const edge: Placed['edge'] = nx < 0.5 ? 'L' : 'R'
       items.push({
         i, bar: bars[i], note, edge,
         ax: z.x * box.w, ay: z.y * box.h,
@@ -169,6 +165,22 @@ export default function DiagramBarTags({
     }
     band.forEach((it, k) => put(it, pos[k]))
     return total > extent
+  }
+
+  // Spill only what does not fit. Walking in from both ends sends the
+  // highest anchors to the top band and the lowest to the bottom, which is
+  // also where their leaders read most naturally.
+  const stackHeight = (band: Placed[]) =>
+    band.reduce((sum, it) => sum + it.h, 0) + GAP * Math.max(0, band.length - 1)
+
+  for (const e of ['L', 'R'] as const) {
+    const band = items.filter((it) => it.edge === e).sort((a, b) => a.ay - b.ay)
+    let head = 0
+    let tail = band.length - 1
+    while (head < tail && stackHeight(band.slice(head, tail + 1)) > box.h) {
+      if (head <= band.length - 1 - tail) band[head++].edge = 'T'
+      else band[tail--].edge = 'B'
+    }
   }
 
   for (const e of ['L', 'R'] as const) {
