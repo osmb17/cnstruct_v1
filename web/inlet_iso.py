@@ -16,6 +16,7 @@ Axes:
 
 from __future__ import annotations
 
+import math
 import os
 import sys
 
@@ -30,33 +31,63 @@ from web.iso_common import (
 )
 
 
-# ── Cage drawing helpers ──────────────────────────────────────────────────────
-# The iso is a shop view: what a detailer wants to see is the CAGE inside the
-# box, not a sealed lump of concrete. These draw bar runs in the same 3D frame
-# as the concrete so the two line up without a second projection.
+# ── Finished-product helpers ─────────────────────────────────────────────────
+# This view is the UNIT as it looks cast, the way a precast catalogue shows it:
+# solid concrete, the grate seated in its frame, pipe stubs standing proud of
+# the walls. Not a cage view -- the flat sections carry the steel.
 
-def _bar(ax, p0, p1, lw=0.9, z=6, alpha=1.0, color=REBAR):
-    a, b = P(*p0), P(*p1)
-    ax.plot([a[0], b[0]], [a[1], b[1]], color=color, lw=lw, zorder=z,
-            alpha=alpha, solid_capstyle="round")
-
-
-def _ring(ax, x0, x1, y0, y1, zc, lw=0.9, z=6, alpha=1.0):
-    """One closed horizontal course, drawn as the bar line in plan."""
-    pts = [(x0, y0, zc), (x1, y0, zc), (x1, y1, zc), (x0, y1, zc), (x0, y0, zc)]
-    xy = [P(*p) for p in pts]
-    ax.plot([q[0] for q in xy], [q[1] for q in xy], color=REBAR, lw=lw,
-            zorder=z, alpha=alpha, solid_capstyle="round")
+def _shade(hexc, k):
+    """Scale a hex colour toward black (k<1) or white (k>1)."""
+    r, g, b = (int(hexc[i:i + 2], 16) for i in (1, 3, 5))
+    if k <= 1:
+        r, g, b = r * k, g * k, b * k
+    else:
+        r, g, b = (c + (255 - c) * (k - 1) for c in (r, g, b))
+    return "#%02x%02x%02x" % (max(0, min(255, int(r))), max(0, min(255, int(g))),
+                              max(0, min(255, int(b))))
 
 
-def _spaced(a, b, oc_ft, cap=26):
-    """Bar positions from a to b at oc_ft centres, ends included, count capped so
-    a tall or wide unit stays legible rather than turning into a solid block."""
-    span = b - a
-    n = max(1, int(round(span / oc_ft)))
-    if n > cap:
-        n = cap
-    return [a + span * k / n for k in range(n + 1)]
+_TUBE = [2 * math.pi * k / 96 for k in range(97)]   # fine enough not to band
+
+
+def _pipe_stub(ax, centre, axis, u, v, r, length, z=8,
+               body="#b9b6b1", bore="#3d3d3d"):
+    """A pipe standing proud of a wall: shaded barrel plus the open bore.
+
+    centre : 3D point on the wall face   axis : unit vector out of the wall
+    u, v   : in-plane unit axes of the circle
+    """
+    def ring(c, rad):
+        return [tuple(c[i] + rad * math.cos(a) * u[i] + rad * math.sin(a) * v[i]
+                      for i in range(3)) for a in _TUBE]
+
+    tip = tuple(centre[i] + axis[i] * length for i in range(3))
+    near, far = ring(centre, r), ring(tip, r)
+    # barrel, one quad per step, shaded off the ring angle so it reads round
+    for k in range(len(_TUBE) - 1):
+        a = _TUBE[k]
+        lit = 0.62 + 0.38 * max(0.0, math.cos(a - math.radians(215)))
+        quad = [near[k], near[k + 1], far[k + 1], far[k]]
+        c = _shade(body, lit)
+        ax.add_patch(mpatches.Polygon([P(*p) for p in quad], closed=True,
+                                      fc=c, ec=c, lw=0.6, zorder=z))
+    # rim and bore at the open end
+    ax.add_patch(mpatches.Polygon([P(*p) for p in far], closed=True,
+                                  fc=body, ec=OUTLINE, lw=1.1, zorder=z + 1))
+    inner = [tuple(tip[i] + (r * 0.80) * math.cos(a) * u[i]
+                   + (r * 0.80) * math.sin(a) * v[i] for i in range(3))
+             for a in _TUBE]
+    ax.add_patch(mpatches.Polygon([P(*p) for p in inner], closed=True,
+                                  fc=bore, ec="#222", lw=0.8, zorder=z + 2))
+
+
+def _shadow(ax, X, Y, z=1):
+    """Soft contact shadow so the unit sits on something."""
+    pad = 0.18
+    pts = [(-pad, -pad, 0), (X + pad, -pad, 0), (X + pad, Y + pad, 0),
+           (-pad, Y + pad, 0)]
+    ax.add_patch(mpatches.Polygon([P(*p) for p in pts], closed=True,
+                                  fc="#000000", ec="none", alpha=0.10, zorder=z))
 
 
 def _grate(ax, tx0, tx1, ty0, ty1, ztop, dd=0.5, run=0.55, gtype="Type 24"):
@@ -127,97 +158,25 @@ def g2_inlet_iso(x_ft=5.667, y_ft=5.667, h_ft=5.0, t_in=9, grate_type="Type 24",
 
     fig, ax = fig_ax(10.0, 9.0)
 
-    # ── Cutaway box ──────────────────────────────────────────────────────────
-    # The old view was one solid block: no wall thickness, no interior, no
-    # steel. A shop iso has to answer "how thick is the wall and what is in
-    # it", so the two NEAR walls (y=0 and x=0, the pair facing the viewer) drop
-    # to a low sill and the far two stay full height. That reads as a box, puts
-    # T on the cut edge where it can be seen, and opens the cage to view.
-    SILL = min(0.45, H * 0.16)          # height the cut walls are left standing
-    SLAB = max(T, 0.55)                 # floor slab depth below the invert
+    # ── The unit as cast ─────────────────────────────────────────────────────
+    # Solid concrete, lit from the upper left. Warmer and softer than the old
+    # flat greys so it reads as a cast product rather than a CAD block.
+    TOPC, LEFTC, RIGHTC = "#eceae6", "#d9d6d0", "#c2bfb9"
 
     yg0 = yg1 = None
     if Yexp:
         yg0 = (Y - Ymain) / 2.0
         yg1 = yg0 + Ymain
 
-    # floor slab, full footprint
-    box(ax, 0, 0, -SLAB, X, Y, SLAB, top=FACE_TOP, left=FACE_L, right=FACE_R,
-        lw=1.4, zbase=2)
+    _shadow(ax, X, Y)
+    box(ax, 0, 0, 0, X, Y, H, top=TOPC, left=LEFTC, right=RIGHTC,
+        lw=1.6, zbase=2)
 
-    # far walls at full height: back (+y) then right (+x)
-    box(ax, 0, Y - T, 0, X, T, H, lw=1.4, zbase=3)
-    box(ax, X - T, 0, 0, T, Y - T, H, lw=1.4, zbase=3)
-
-    # ── The cage ─────────────────────────────────────────────────────────────
-    # Bar line sits at mid-wall, which is where the engine's counts are taken.
-    bx0, bx1 = T / 2.0, X - T / 2.0
-    by0, by1 = T / 2.0, Y - T / 2.0
-    top_zone = min(2.0, H)                       # the top 2'-0" course
-    v_oc, h_top_oc, h_low_oc, mat_oc = 5 / 12., 4 / 12., 5 / 12., 5 / 12.
-
-    # bottom mat, both directions, on top of the slab
-    for xv in _spaced(bx0, bx1, mat_oc):
-        _bar(ax, (xv, by0, 0.02), (xv, by1, 0.02), lw=0.7, z=5, alpha=0.85)
-    for yv in _spaced(by0, by1, mat_oc):
-        _bar(ax, (bx0, yv, 0.02), (bx1, yv, 0.02), lw=0.7, z=5, alpha=0.85)
-
-    # verticals, all four walls
-    for xv in _spaced(bx0, bx1, v_oc):
-        for yv in (by0, by1):
-            _bar(ax, (xv, yv, 0.02), (xv, yv, H), lw=0.85, z=6,
-                 alpha=1.0 if yv == by0 else 0.38)
-    for yv in _spaced(by0, by1, v_oc):
-        for xv in (bx0, bx1):
-            _bar(ax, (xv, yv, 0.02), (xv, yv, H), lw=0.85, z=6,
-                 alpha=1.0 if xv == bx0 else 0.38)
-
-    # horizontal courses: tighter through the top 2'-0", wider below
-    zs = [z for z in _spaced(0.3, H - top_zone, h_low_oc) if z < H - top_zone]
-    zs += _spaced(H - top_zone, H - 0.25, h_top_oc)
-    for zc in zs:
-        _ring(ax, bx0, bx1, by0, by1, zc, lw=0.7, z=7, alpha=0.75)
-
-    # ── Bar-tag zones ────────────────────────────────────────────────────────
-    # Anchored to the cage this view actually draws, in the same 3D frame, so
-    # they follow the geometry when X/Y/H/T change. The near walls are the ones
-    # cut open, so their bars are the ones a tag can point at cleanly.
-    zone3(ax, "wall_left",       bx0, (by0 + by1) / 2, H * 0.55)
-    zone3(ax, "wall_grate_side", bx1, (by0 + by1) / 2, H * 0.55)
-    # The expanded G2 names its Y-direction horizontals "wall_right"; same wall
-    # as the grate side here, so it takes a different height to stay separable.
-    zone3(ax, "wall_right",      bx1, (by0 + by1) * 0.34, H * 0.78)
-    zone3(ax, "wall_bottom",     (bx0 + bx1) / 2, by0, H * 0.55)
-    zone3(ax, "wall_top",        (bx0 + bx1) / 2, by1, H * 0.55)
-    zone3(ax, "wall_perimeter",  bx0, by0, H * 0.55)
-    zone3(ax, "wall_upper",      (bx0 + bx1) * 0.32, by0, H - top_zone * 0.45)
-    zone3(ax, "wall_lower",      (bx0 + bx1) * 0.32, by0, H * 0.30)
-    zone3(ax, "floor",           (bx0 + bx1) / 2, (by0 + by1) * 0.42, 0.02)
-    zone3(ax, "corner_outside",  bx0, by0, 0.35)
-    zone3(ax, "grate_level",     (bx0 + bx1) / 2, (by0 + by1) / 2, H)
-    zone3(ax, "deck",            (bx0 + bx1) * 0.72, (by0 + by1) * 0.72, H)
-    zone3(ax, "gutter",          (bx0 + bx1) * 0.60, (by0 + by1) * 0.60, H - 0.35)
-    if Yexp:
-        zone3(ax, "expanded_strip", (bx0 + bx1) / 2, by0 + (yg0 - by0) * 0.5, H)
-
-    # ── The two cut walls, drawn last so they sit in front of the cage ───────
-    box(ax, 0, 0, 0, X, T, SILL, lw=1.4, zbase=9)
-    box(ax, 0, T, 0, T, Y - 2 * T, SILL, lw=1.4, zbase=9)
-
-    # T on the cut edge: hatch the exposed wall section so the thickness reads
-    for pts in (((0, 0, SILL), (X, 0, SILL), (X, T, SILL), (0, T, SILL)),
-                ((0, T, SILL), (T, T, SILL), (T, Y - T, SILL), (0, Y - T, SILL))):
-        face(ax, list(pts), "#9e9e9e", ec=OUTLINE, lw=1.2, z=10)
-
-    # ── Grate, sitting on the far portion of the lid ─────────────────────────
+    # ── Grate, seated in a rebate in the lid ────────────────────────────────
     fm = 0.35
     if Yexp:
-        _grate(ax, T + fm, X - T - fm, yg0 + T + fm, yg1 - T - fm, H,
-               gtype=grate_type)
-        for yb in (yg0, yg1):
-            a, b = P(0, yb, H), P(X, yb, H)
-            ax.plot([a[0], b[0]], [a[1], b[1]], color="#9a9a9a", lw=0.7,
-                    ls=(0, (5, 4)), zorder=11)
+        gx0, gx1 = T + fm, X - T - fm
+        gy0, gy1 = yg0 + T + fm, yg1 - T - fm
     else:
         gx0, gx1 = T + fm, X - T - fm
         gy0, gy1 = T + fm, Y - T - fm
@@ -226,23 +185,47 @@ def g2_inlet_iso(x_ft=5.667, y_ft=5.667, h_ft=5.0, t_in=9, grate_type="Type 24",
         gx0 = gx1 - gw
         gy1 = gy1 - (gy1 - gy0) * 0.06
         gy0 = gy1 - gd
-        _grate(ax, gx0, gx1, gy0, gy1, H, gtype=grate_type)
 
-    # ── Outlet pipes, through the FAR walls ─────────────────────────────────
-    # They used to sit on the two near walls; those are the ones now cut down
-    # to a sill, so the openings had nothing to sit in and read as grey blobs
-    # floating in the chamber. On the far walls the bore is seen from inside,
-    # which is also the view that shows the wall thickness around it.
+    # the seat: a shallow rebate the frame drops into, drawn a shade darker
+    seat = 0.10
+    face(ax, [(gx0 - seat, gy0 - seat, H), (gx1 + seat, gy0 - seat, H),
+              (gx1 + seat, gy1 + seat, H), (gx0 - seat, gy1 + seat, H)],
+         "#b6b3ae", ec=OUTLINE, lw=1.0, z=5)
+    _grate(ax, gx0, gx1, gy0, gy1, H, gtype=grate_type)
+
+    # ── Bar-tag zones ────────────────────────────────────────────────────────
+    # The unit is solid here, so the anchors sit on the faces and edges that
+    # hold each bar family rather than on drawn steel. Still declared in the
+    # 3D frame, so they follow the box when X/Y/H/T change.
+    bx0, bx1 = T / 2.0, X - T / 2.0
+    by0, by1 = T / 2.0, Y - T / 2.0
+    top_zone = min(2.0, H)
+    zone3(ax, "wall_left",       0.0, Y * 0.60, H * 0.55)
+    zone3(ax, "wall_top",        X * 0.30, Y, H * 0.55)
+    zone3(ax, "wall_bottom",     X * 0.55, 0.0, H * 0.55)
+    zone3(ax, "wall_grate_side", X, Y * 0.42, H * 0.55)
+    zone3(ax, "wall_right",      X, Y * 0.42, H * 0.78)
+    zone3(ax, "wall_perimeter",  0.0, 0.0, H * 0.45)
+    zone3(ax, "wall_upper",      X * 0.78, 0.0, H - top_zone * 0.45)
+    zone3(ax, "wall_lower",      X * 0.78, 0.0, H * 0.28)
+    zone3(ax, "corner_outside",  0.0, 0.0, 0.12)
+    zone3(ax, "floor",           X * 0.50, Y * 0.50, 0.06)
+    zone3(ax, "grate_level",     (gx0 + gx1) / 2, (gy0 + gy1) / 2, H)
+    zone3(ax, "deck",            X * 0.22, Y * 0.28, H)
+    zone3(ax, "gutter",          X * 0.34, Y * 0.42, H)
+    if Yexp:
+        zone3(ax, "expanded_strip", X * 0.5, yg0 * 0.5, H)
+
+    # ── Pipe stubs, standing proud of the two visible walls ─────────────────
     if outlet_in:
-        r = min(outlet_in / 24.0, X * 0.30, H * 0.32)
-        zc = max(r + 0.4, H * 0.30)
-        back_inner = [(0, Y - T, 0), (X, Y - T, 0), (X, Y - T, H), (0, Y - T, H)]
-        right_inner = [(X - T, 0, 0), (X - T, Y, 0), (X - T, Y, H), (X - T, 0, H)]
-        # into = away from the viewer, i.e. into the wall we are looking at
-        pipe_opening(ax, (X * 0.5, Y - T, zc), (1, 0, 0), (0, 0, 1), (0, 1, 0),
-                     r, T, back_inner)
-        pipe_opening(ax, (X - T, Y * 0.52, zc), (0, 1, 0), (0, 0, 1), (1, 0, 0),
-                     r, T, right_inner)
+        r = min(outlet_in / 24.0, X * 0.30, H * 0.30)
+        zc = max(r + 0.45, H * 0.34)
+        stub = max(0.75, r * 1.1)
+        # out through the front wall (-y) and the left wall (-x)
+        _pipe_stub(ax, (X * 0.52, 0.0, zc), (0, -1, 0), (1, 0, 0), (0, 0, 1),
+                   r, stub, z=8)
+        _pipe_stub(ax, (0.0, Y * 0.52, zc), (-1, 0, 0), (0, 1, 0), (0, 0, 1),
+                   r, stub, z=8)
 
     # ════════════════ DIMENSIONS (placed to avoid crossing faces/pipes) ═════
     inX, inY = X - 2 * T, Y - 2 * T              # inside (clear) dimensions
@@ -302,8 +285,8 @@ def g2_inlet_iso(x_ft=5.667, y_ft=5.667, h_ft=5.0, t_in=9, grate_type="Type 24",
     # PIPE — leader from the FRONT opening out to the open lower-right gap
     # (clear of the wall face, between the front-right corner and the H dimension)
     if outlet_in:
-        pf = P(X - T, Y * 0.52, zc)
-        leader(ax, xy=pf, xytext=(P(X, 0, 0)[0] + 0.6, pf[1] - 1.9),
+        pf = P(X * 0.52, -stub, zc)
+        leader(ax, xy=pf, xytext=(P(X, 0, 0)[0] + 0.6, pf[1] - 1.5),
                text=f'PIPE {outlet_in}" (typ)', ha="left")
 
     kind = "G2 EXPANDED INLET" if Yexp else "G2 INLET"
