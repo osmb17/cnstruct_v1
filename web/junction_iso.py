@@ -27,7 +27,7 @@ import matplotlib.patches as mpatches
 from web.iso_common import (
     CONCRETE, FACE_TOP, FACE_L, FACE_R, OUTLINE, DIM, LABEL,
     P, fig_ax, face, box, dim_line, leader, finish, to_png, ft, inch_in,
-    pipe_opening as _pipe_opening,
+    pipe_opening as _pipe_opening, pipe_stub, contact_shadow, zone3,
 )
 
 _ANG = [2 * math.pi * k / 48 for k in range(48)]
@@ -71,6 +71,7 @@ def junction_iso(span_ft=5.0, length_ft=5.0, hb_ft=5.5, t_in=8.0, ts_in=8.0,
     fig, ax = fig_ax(10.0, 9.0)
 
     # ── Full SOLID monolithic box (CIP — flush walls/slabs, one closed block) ─
+    contact_shadow(ax, 0, 0, W, Dy)
     box(ax, 0, 0, 0, W, Dy, Htot,
         top=FACE_TOP, left=CONCRETE, right=FACE_R, lw=1.7, zbase=2)
     # faint score lines marking the top-slab (ts) and bottom-slab (bs) on the front
@@ -92,14 +93,30 @@ def junction_iso(span_ft=5.0, length_ft=5.0, hb_ft=5.5, t_in=8.0, ts_in=8.0,
     # D2 outlet — FRONT (centre, or shifted left to share the face with a side pipe)
     r2 = min(d2_in / 24.0, S * (0.26 if side_pipe_in else 0.34), HB * 0.34)
     x2 = W * 0.34 if side_pipe_in else W * 0.5
-    _pipe_opening(ax, (x2, 0.0, zc), (1, 0, 0), (0, 0, 1), (0, 1, 0), r2, t, front_face)
+    pipe_stub(ax, (x2, 0.0, zc), (0, -1, 0), (1, 0, 0), (0, 0, 1),
+              r2, max(0.7, r2 * 1.05))
     if side_pipe_in:                                     # side pipe — FRONT, right of D2
         rs = min(float(side_pipe_in) / 24.0, S * 0.15, HB * 0.26)
-        _pipe_opening(ax, (W * 0.75, 0.0, bs + rs + 0.5), (1, 0, 0), (0, 0, 1),
-                      (0, 1, 0), rs, t, front_face)
+        pipe_stub(ax, (W * 0.75, 0.0, bs + rs + 0.5), (0, -1, 0), (1, 0, 0),
+                  (0, 0, 1), rs, max(0.6, rs * 1.05))
     # D1 inlet — LEFT face (centre)
     y1 = Dy * 0.5
-    _pipe_opening(ax, (0.0, y1, zc), (0, 1, 0), (0, 0, 1), (1, 0, 0), r1, t, left_face)
+    pipe_stub(ax, (0.0, y1, zc), (-1, 0, 0), (0, 1, 0), (0, 0, 1),
+              r1, max(0.7, r1 * 1.05))
+
+    # ── Bar-tag zones ────────────────────────────────────────────────────────
+    # Faces and features of the finished unit: the two slabs, the wall curtains
+    # (C-C on D91A shows them as the two faces of one wall), the two pipe
+    # penetrations and the riser.
+    zone3(ax, "deck",           W * 0.30, Dy * 0.30, Htot)
+    zone3(ax, "floor",          W * 0.55, Dy * 0.55, bs * 0.5)
+    zone3(ax, "wall_face_out",  W * 0.62, 0.0, bs + HB * 0.72)
+    zone3(ax, "wall_face_in",   W * 0.62, t, bs + HB * 0.72)
+    zone3(ax, "wall_top",       0.0, Dy * 0.78, bs + HB * 0.88)
+    zone3(ax, "pipe_opening",   0.0, y1, zc)
+    zone3(ax, "pipe_opening_2", x2, 0.0, zc)
+    if has_manhole:
+        zone3(ax, "manhole", W * 0.5, Dy * 0.5, Htot + max(1.2, HB * 0.28))
 
     # ── Manhole riser on the top slab ───────────────────────────────────────
     if has_manhole:
@@ -118,7 +135,7 @@ def junction_iso(span_ft=5.0, length_ft=5.0, hb_ft=5.5, t_in=8.0, ts_in=8.0,
     for pt in (c, d):
         ax.plot([pt[0], pt[0] + 1.5], [pt[1], pt[1] - 0.95], color=DIM, lw=0.4, zorder=3)
     dim_line(ax, (c[0] + 1.5, c[1] - 0.95), (d[0] + 1.5, d[1] - 0.95),
-             f"Length = {ft(L)}", off=(0.6, -0.25), fs=8)
+             f"Length = {ft(L)}", off=(1.15, -0.55), fs=8)
     # Right-side height ladder: bs (bottom slab) / HB (inside) / ts (top slab)
     hx = P(W, 0, 0)[0] + 1.9
     ladder = [(0, bs, f"bs = {inch_in(bs_in)}", 7.5),

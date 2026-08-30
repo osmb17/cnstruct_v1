@@ -30,6 +30,7 @@ from matplotlib.patches import PathPatch
 from web.iso_common import (
     CONCRETE, FACE_TOP, FACE_L, FACE_R, VOID, OUTLINE, REBAR, DIM,
     P, fig_ax, face, box, dim_line, leader, finish, to_png, ft, inch_in,
+    contact_shadow, zone3,
 )
 
 
@@ -132,6 +133,7 @@ def box_culvert_iso(span_ft=8.0, height_ft=6.0, T1_in=9.5, T2_in=8.5, T3_in=8.5,
     fig, ax = fig_ax(11.0 if ncells == 2 else 9.5, 8.5)
 
     # ── Full SOLID box (closed prism — top/front/sides all solid concrete) ──
+    contact_shadow(ax, 0, 0, W, Dbox)
     box(ax, 0, 0, 0, W, Dbox, Htot,
         top=FACE_TOP, left=CONCRETE, right=FACE_R, lw=1.7, zbase=2)
 
@@ -139,6 +141,20 @@ def box_culvert_iso(span_ft=8.0, height_ft=6.0, T1_in=9.5, T2_in=8.5, T3_in=8.5,
     for poly, shades in zip(polys, shade_sets):
         _bore(ax, poly, shades, rd)
     _front_frame(ax, W, Htot, polys)
+
+    # ── Bar-tag zones ────────────────────────────────────────────────────────
+    # Named off the finished barrel: the two slabs and their soffits, and the
+    # wall curtains. On D80 "b" is the outer face and "e" the inner one.
+    c0 = cells[0]
+    zone3(ax, "deck",           W * 0.30, Dbox * 0.30, Htot)
+    zone3(ax, "deck_soffit",    (c0[0] + c0[1]) / 2, 0.0, c0[3])
+    zone3(ax, "floor",          (c0[0] + c0[1]) / 2, 0.0, T3 * 0.5)
+    zone3(ax, "wall_face_out",  T2 * 0.18, 0.0, T3 + H * 0.55)
+    zone3(ax, "wall_face_in",   c0[0], 0.0, T3 + H * 0.55)
+    zone3(ax, "wall_mid",       T2 * 0.5, 0.0, T3 + H * 0.30)
+    zone3(ax, "wall_perimeter", W - T2 * 0.5, 0.0, T3 + H * 0.55)
+    if ncells == 2:
+        zone3(ax, "wall_center", cells[0][1] + T2 * 0.5, 0.0, T3 + H * 0.55)
 
     # ── Rebar hint: a-bars following the cell profile, slightly inset ───────
     for poly in polys:

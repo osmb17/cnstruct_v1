@@ -5517,9 +5517,14 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
     zn = [
         ("wall_left",      mid(bx[0]),  mid(hy)),
         ("wall_right",     mid(bx[2]),  mid(hy)),
-        ("wall_upper",     mid(bx[0]),  hy[0] - (hy[0] - hy[1]) * 0.16),
+        # Dane's G3 markup (2026-08-30) leaders the top-2'-0" horizontal into
+        # the RIGHT wall and the below-2'-0" one into the LEFT, with the
+        # verticals on the right below the top course. The curb is the left
+        # wall on these sheets, which is where its two bars read.
+        ("wall_upper",     mid(bx[2]),  hy[0] - (hy[0] - hy[1]) * 0.16),
         ("wall_lower",     mid(bx[0]),  hy[0] - (hy[0] - hy[1]) * 0.62),
-        ("wall_perimeter", mid(bx[2]),  hy[0] - (hy[0] - hy[1]) * 0.40),
+        ("wall_perimeter", mid(bx[2]),  hy[0] - (hy[0] - hy[1]) * 0.44),
+        ("curb",           mid(bx[0]),  hy[0] - (hy[0] - hy[1]) * 0.10),
         ("gutter",         mid(bx[1]),  mid(hy)),
         ("grate_level",    mid(bx[1]),  hy[0] - (hy[0] - hy[1]) * 0.08),
         ("floor",          mid(bx[1]),  mid(fy)),

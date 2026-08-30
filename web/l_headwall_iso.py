@@ -42,6 +42,7 @@ from web.iso_common import (
     DIM as _DIM, LABEL as _LABEL, BG as _BG, ISO as _ISO,
     project as _p, box as _box, face as _face, dim_line as _dim_line,
     to_png as _to_png, ft as _ft, inch as _in,
+    contact_shadow as _shadow, zone3 as _zone3,
 )
 
 _COS, _SIN = math.cos(_ISO), math.sin(_ISO)
@@ -63,16 +64,17 @@ def l_headwall_iso(L1=8.0, L2=4.0, H=5.0, T=0.83, F=1.0,
     fig.patch.set_facecolor(_BG)
 
     foot_over = 0.6        # footing oversail beyond wall faces
+    _shadow(ax, -foot_over, -foot_over, L1 + foot_over, max(T, L2) + foot_over)
     # ── Footing: an L-shaped slab (drawn as two overlapping boxes) ──────────
     # Arm under L1 (runs along x)
     _box(ax, -foot_over, -foot_over, -F,
          L1 + 2 * foot_over, T + 2 * foot_over, F,
-         top=_FOOTING, left="#a8a8a8", right="#9c9c9c", lw=1.4, zbase=1)
+         top=_FOOTING, left="#c9c6c0", right="#b5b2ac", lw=1.4, zbase=1)
     if L2 > 0.05:
         # Arm under L2 (runs along y) — overlaps the corner
         _box(ax, -foot_over, -foot_over, -F,
              T + 2 * foot_over, L2 + 2 * foot_over, F,
-             top=_FOOTING, left="#a8a8a8", right="#9c9c9c", lw=1.4, zbase=1)
+             top=_FOOTING, left="#c9c6c0", right="#b5b2ac", lw=1.4, zbase=1)
 
     # ── Walls: L1 front face + L2 side wing, sharing the corner ─────────────
     # L1 wall runs along x at y in [0, T]
@@ -82,6 +84,25 @@ def l_headwall_iso(L1=8.0, L2=4.0, H=5.0, T=0.83, F=1.0,
         # L2 wing runs along y at x in [0, T]
         _box(ax, 0, 0, 0, T, L2, H,
              top=_FACE_TOP, left=_CONCRETE, right=_FACE_R, lw=1.6, zbase=4)
+
+    # ── Bar-tag zones ────────────────────────────────────────────────────────
+    # The two stem faces and the footing halves, plus the per-leg names the
+    # L headwall uses (the straight headwall has L2 = 0 and simply never asks
+    # for the leg-2 pair).
+    _zone3(ax, "stem_face_air",   L1 * 0.55, 0.0, H * 0.55)
+    _zone3(ax, "stem_face_earth", L1 * 0.55, T, H * 0.55)
+    _zone3(ax, "stem_top",        L1 * 0.30, T * 0.5, H)
+    _zone3(ax, "wall_face",       L1 * 0.78, 0.0, H * 0.35)
+    _zone3(ax, "stem_base",       L1 * 0.22, 0.0, H * 0.06)
+    _zone3(ax, "footing_toe",     L1 * 0.5, -foot_over * 0.6, -F * 0.5)
+    _zone3(ax, "footing_heel",    L1 * 0.5, T + foot_over * 0.6, -F * 0.5)
+    _zone3(ax, "floor",           L1 * 0.5, T * 0.5, -F * 0.5)
+    _zone3(ax, "wall_leg_1",      L1 * 0.68, 0.0, H * 0.45)
+    _zone3(ax, "wall_leg_1_top",  L1 * 0.68, T * 0.5, H)
+    if L2 > 0.05:
+        _zone3(ax, "corner_inside",   T, T, H * 0.55)
+        _zone3(ax, "wall_leg_2",      0.0, L2 * 0.62, H * 0.45)
+        _zone3(ax, "wall_leg_2_top",  T * 0.5, L2 * 0.62, H)
 
     # ── Pipe openings through the L1 front face (-y face) ───────────────────
     # Drawn as the true projection of a circle on the face: project the circle's

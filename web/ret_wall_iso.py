@@ -28,6 +28,7 @@ import matplotlib.patches as mpatches
 from web.iso_common import (
     CONCRETE, FACE_TOP, FACE_L, FACE_R, OUTLINE, DIM,
     P, fig_ax, face, box, dim_line, leader, finish, to_png, ft, inch_in,
+    contact_shadow, zone3,
 )
 
 
@@ -101,6 +102,7 @@ def ret_wall_iso(design_h_ft=10.0, wall_len_ft=50.0, case=1, shear_key=False,
     fig, ax = fig_ax(12.0, 8.5)
 
     # ── Footing slab (W wide x F thick x LOW long) ─────────────────────────
+    contact_shadow(ax, 0, 0, LOW, W)
     box(ax, 0, 0, 0, LOW, W, F, top=FACE_TOP, left=FACE_L, right=FACE_R,
         lw=1.6, zbase=2)
 
@@ -131,6 +133,18 @@ def ret_wall_iso(design_h_ft=10.0, wall_len_ft=50.0, case=1, shear_key=False,
     # near-end section (the "cut" face): a wedge showing the batter, drawn as a
     # clearly-toned solid so the wall reads filled, not open.
     heel_end = [(0, C, F), (0, C + Tb, F), (0, C + T, z_top), (0, C, z_top)]
+
+    # ── Bar-tag zones ────────────────────────────────────────────────────────
+    # The two stem curtains, the two footing halves, and the height bands the
+    # splice tiers use. C is the toe face, C+Tb the heel side of the base.
+    zone3(ax, "stem_face_air",   LOW * 0.5, C, F + H * 0.55)
+    zone3(ax, "stem_face_earth", LOW * 0.5, C + T, F + H * 0.55)
+    zone3(ax, "stem_upper",      LOW * 0.72, C, F + H * 0.80)
+    zone3(ax, "stem_lower",      LOW * 0.72, C, F + H * 0.28)
+    zone3(ax, "stem_base",       LOW * 0.28, C, F + H * 0.06)
+    zone3(ax, "footing_toe",     LOW * 0.5, C * 0.5, F)
+    zone3(ax, "footing_heel",    LOW * 0.5, (C + Tb + W) / 2.0, F)
+    zone3(ax, "floor",           LOW * 0.5, W * 0.5, F * 0.35)
 
     face(ax, heel_end, FACE_R, lw=1.0, z=4)               # near-end cut section
     face(ax, top_strip, FACE_L, lw=0.8, z=5)              # wall top (thin = T)

@@ -30,11 +30,13 @@ import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 
 # -- Style constants (kept in sync with diagram_gen.py) ------------------------
-CONCRETE = "#d4d4d4"
-FOOTING  = "#b8b8b8"
-FACE_TOP = "#e8e8e8"   # sunlit top faces
-FACE_L   = "#cccccc"   # left-lit faces
-FACE_R   = "#bcbcbc"   # right/shaded faces
+# Cast-concrete palette, lit from the upper left. Warmer and a little softer
+# than flat CAD greys so a unit reads as a poured product rather than a block.
+CONCRETE = "#d9d6d0"
+FOOTING  = "#c2bfb9"
+FACE_TOP = "#eceae6"   # sunlit top faces
+FACE_L   = "#d9d6d0"   # left-lit faces
+FACE_R   = "#c2bfb9"   # right/shaded faces
 VOID     = "#ffffff"   # hollow interior / openings
 REBAR    = "#333333"
 OUTLINE  = "#1a1a1a"
@@ -185,6 +187,57 @@ def finish(ax, title_text=None, margin=0.20, pad_right=1.6):
     if pad_right:
         x0, x1 = ax.get_xlim()
         ax.set_xlim(x0, x1 + pad_right)
+
+
+def shade(hexc, k):
+    """Scale a hex colour toward black (k<1) or white (k>1)."""
+    r, g, b = (int(hexc[i:i + 2], 16) for i in (1, 3, 5))
+    if k <= 1:
+        r, g, b = r * k, g * k, b * k
+    else:
+        r, g, b = (c + (255 - c) * (k - 1) for c in (r, g, b))
+    return "#%02x%02x%02x" % (max(0, min(255, int(r))), max(0, min(255, int(g))),
+                              max(0, min(255, int(b))))
+
+
+_TUBE = [2 * math.pi * k / 96 for k in range(97)]
+
+
+def pipe_stub(ax, centre, axis, u, v, r, length, z=8,
+              body="#b9b6b1", bore="#3d3d3d"):
+    """A pipe standing proud of a wall: shaded barrel plus the open bore.
+
+    Reads as a real stub where a flat ellipse on the face reads as a smudge.
+    centre : 3D point on the wall face   axis : unit vector out of the wall
+    u, v   : in-plane unit axes of the circle
+    """
+    def ring(c, rad):
+        return [tuple(c[i] + rad * math.cos(a) * u[i] + rad * math.sin(a) * v[i]
+                      for i in range(3)) for a in _TUBE]
+
+    tip = tuple(centre[i] + axis[i] * length for i in range(3))
+    near, far = ring(centre, r), ring(tip, r)
+    for k in range(len(_TUBE) - 1):
+        lit = 0.62 + 0.38 * max(0.0, math.cos(_TUBE[k] - math.radians(215)))
+        c = shade(body, lit)
+        quad = [near[k], near[k + 1], far[k + 1], far[k]]
+        ax.add_patch(mpatches.Polygon([project(*p) for p in quad], closed=True,
+                                      fc=c, ec=c, lw=0.6, zorder=z))
+    ax.add_patch(mpatches.Polygon([project(*p) for p in far], closed=True,
+                                  fc=body, ec=OUTLINE, lw=1.1, zorder=z + 1))
+    inner = [tuple(tip[i] + (r * 0.80) * math.cos(a) * u[i]
+                   + (r * 0.80) * math.sin(a) * v[i] for i in range(3))
+             for a in _TUBE]
+    ax.add_patch(mpatches.Polygon([project(*p) for p in inner], closed=True,
+                                  fc=bore, ec="#222", lw=0.8, zorder=z + 2))
+
+
+def contact_shadow(ax, x0, y0, x1, y1, z=1, pad=0.18, alpha=0.10):
+    """Soft ground shadow so a unit sits on something instead of floating."""
+    pts = [(x0 - pad, y0 - pad, 0), (x1 + pad, y0 - pad, 0),
+           (x1 + pad, y1 + pad, 0), (x0 - pad, y1 + pad, 0)]
+    ax.add_patch(mpatches.Polygon([project(*p) for p in pts], closed=True,
+                                  fc="#000000", ec="none", alpha=alpha, zorder=z))
 
 
 def zone3(ax, name: str, x: float, y: float, z: float) -> None:
