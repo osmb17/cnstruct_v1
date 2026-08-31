@@ -3880,6 +3880,35 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   vector-effect: non-scaling-stroke;
 }
 
+/* ── AI evidence (Track B5) ───────────────────────────────────
+   Teal + dashed, used by nothing a person draws, so "the model cited this"
+   never reads as "I marked this". */
+.mk-ai-evidence {
+  stroke: #0d9488;
+  fill: rgba(13, 148, 136, 0.10);
+  stroke-dasharray: 8 4;
+  cursor: pointer;
+}
+.mk-ai-evidence:hover { fill: rgba(13, 148, 136, 0.20); }
+.mk-ai-evidence.is-selected {
+  stroke: #0f766e;
+  fill: rgba(13, 148, 136, 0.28);
+  stroke-dasharray: none;
+}
+
+.plan-layers { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.plan-layer {
+  padding: 3px 8px;
+  font-size: 0.72rem;
+  border: 1px solid var(--line, #d4d4d8);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted, #71717a);
+  cursor: pointer;
+  opacity: 0.55;
+}
+.plan-layer.is-on { opacity: 1; color: inherit; border-color: currentColor; }
+
 /* Counter-scaled labels: positioned in page space, drawn at constant size.
    Distinct class from the SVG .mk-note marker so the two never collide. */
 .mk-note-box {
@@ -4041,3 +4070,12 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 }
 .plan-scale-unavailable { color: var(--muted); line-height: 1.5; }
 .plan-scale-unavailable .plan-tool { margin-top: 8px; }
+
+/* Honest coverage note: says how many rows can actually be pointed at on the
+   sheet, so a missing highlight reads as missing data, not a broken link. */
+.pro-evidence-coverage {
+  padding: 6px 10px;
+  font-size: 0.74rem;
+  color: var(--muted, #71717a);
+  border-bottom: 1px solid var(--line, #e4e4e7);
+}

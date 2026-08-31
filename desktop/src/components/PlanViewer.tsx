@@ -14,6 +14,8 @@ import type { TakeoffKind } from '../lib/takeoff'
 import { rectSides, takeoffValue } from '../lib/takeoff'
 import type { PageScale } from '../lib/scale'
 import { ARCHITECTURAL_SCALES, ENGINEERING_SCALES, parseScale, sourceLabel } from '../lib/scale'
+import type { EvidenceLink, LayerVisibility } from '../lib/evidence'
+import { DEFAULT_LAYERS, denormalizeBBox, evidenceCenter, isLayerVisible, linksForPage } from '../lib/evidence'
 
 export type PlanTool =
   | 'pan' | 'select' | 'calibrate' | 'measure'
@@ -52,6 +54,21 @@ interface Props {
   onMarkupUpdate?: (m: Markup) => void
   onMarkupDelete?: (id: string) => void
   onClearPage?: (page: number) => void
+  /**
+   * AI evidence for this JOB (filtered to `page` internally). These come from
+   * provenance the extraction already recorded — links with no coordinates are
+   * simply not drawn; nothing here is inferred from text.
+   */
+  evidence?: EvidenceLink[]
+  /** Entity (barlist row) currently selected, from either direction. */
+  selectedEntityId?: string | null
+  /** Fired when the user clicks an evidence box: drawing -> barlist. */
+  onEvidenceSelect?: (link: EvidenceLink | null) => void
+  /**
+   * Bumped by the caller to request "show me this evidence": the viewer
+   * centres it. A counter rather than the id, so asking twice re-centres.
+   */
+  focusNonce?: number
   /** Overlays drawn in PAGE space (they scale/pan with the sheet). */
   children?: ReactNode
   /** Reported so callers can keep using natural page size (e.g. bbox math). */
@@ -76,6 +93,7 @@ export default function PlanViewer({
   src, page, alt, calibration, onCalibrationChange,
   pageScale = null, onScaleEntry, pxPerPaperInch = null,
   markups = [], onMarkupCreate, onMarkupUpdate, onMarkupDelete, onClearPage,
+  evidence = [], selectedEntityId = null, onEvidenceSelect, focusNonce = 0,
   children, onPageSize,
 }: Props) {
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -108,8 +126,21 @@ export default function PlanViewer({
   const panning = useRef<{ x: number; y: number } | null>(null)
   const [isPanning, setIsPanning] = useState(false)
 
+  const [layers, setLayers] = useState<LayerVisibility>(DEFAULT_LAYERS)
+
   const pageMarkups = markups.filter((m) => m.page === page)
   const selected = pageMarkups.find((m) => m.id === selectedId) ?? null
+
+  // AI evidence for this page. Links without coordinates are kept out of the
+  // drawn set entirely — a row we cannot locate gets no box rather than a
+  // plausible-looking one.
+  const pageEvidence = linksForPage(evidence, page)
+  const drawnEvidence = pageSize
+    ? pageEvidence.flatMap((l) => {
+      const box = denormalizeBBox(l.bbox_normalized, pageSize)
+      return box ? [{ link: l, box }] : []
+    })
+    : []
 
   const rect = () => {
     const el = canvasRef.current
@@ -126,6 +157,34 @@ export default function PlanViewer({
   const doFitWidth = useCallback(() => {
     if (pageSize) setTf(fitWidth(pageSize, rect()))
   }, [pageSize])
+
+  /** Put a page-space point in the middle of the canvas, keeping the zoom. */
+  const centerOn = useCallback((p: PagePoint) => {
+    const r = rect()
+    setTf((prev) => ({
+      ...prev,
+      tx: r.width / 2 - p.x * prev.scale,
+      ty: r.height / 2 - p.y * prev.scale,
+    }))
+  }, [])
+
+  // "Show me this row on the drawing." Only ever centres on a REAL box; when
+  // the row has no coordinates the caller has still switched to the right
+  // page, and the view is deliberately left alone.
+  useEffect(() => {
+    if (!focusNonce || !pageSize || !selectedEntityId) return
+    const link = pageEvidence.find((l) => l.entity_id === selectedEntityId)
+    const c = link ? evidenceCenter(link, pageSize) : null
+    if (c) {
+      // set-state-in-effect: this effect is a one-shot imperative command
+      // ("centre on this"), not derived state — the nonce IS the message.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLayers((prev) => (prev.aiEvidence ? prev : { ...prev, aiEvidence: true }))
+      centerOn(c)
+    }
+    // Re-running on nonce alone is the point: same row, focus again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusNonce])
 
   /** Abandon anything in progress without persisting it. */
   const cancelInProgress = useCallback(() => {
@@ -438,6 +497,22 @@ export default function PlanViewer({
           <button className="plan-tool" onClick={() => doFitPage()} title="Fit page">Fit page</button>
           <button className="plan-tool" onClick={() => doFitPage()} title="Reset view">Reset</button>
         </div>
+        {/* Layer visibility. AI evidence is deliberately its own switch and
+            its own colour: what the model claims must stay distinguishable
+            from what a person drew. */}
+        <div className="plan-layers">
+          {([
+            ['aiEvidence', `AI evidence${drawnEvidence.length ? ` (${drawnEvidence.length})` : ''}`,
+              'Regions the extraction cited for rows on this page'],
+            ['userMarkup', 'Markup', 'Your rectangles, points and notes'],
+            ['measurements', 'Measurements', 'Distances, areas and counts'],
+          ] as [keyof LayerVisibility, string, string][]).map(([k, label, title]) => (
+            <button key={k} className={`plan-layer${layers[k] ? ' is-on' : ''}`} title={title}
+              onClick={() => setLayers((p) => ({ ...p, [k]: !p[k] }))}>
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="plan-scale-state">
           {calibration ? (
             <span className={`plan-cal ${pageScale?.status === 'suggested' ? 'suggested' : 'ok'}`}
@@ -506,8 +581,26 @@ export default function PlanViewer({
 
           {pageSize && (
             <svg className="plan-geom" width={pageSize.w} height={pageSize.h}>
+              {/* AI evidence — the same page-space overlay path as user markup,
+                  but a separate, separately toggleable layer, drawn beneath it
+                  so a detailer's own marks always win visually. */}
+              {layers.aiEvidence && drawnEvidence.map(({ link, box }) => (
+                <rect
+                  key={link.id}
+                  className={`mk mk-ai-evidence${link.entity_id === selectedEntityId ? ' is-selected' : ''}`}
+                  x={box.x} y={box.y} width={box.w} height={box.h}
+                  strokeWidth={2 * inv}
+                  onPointerDown={(e) => {
+                    if (tool !== 'select' && tool !== 'pan') return
+                    e.stopPropagation()
+                    onEvidenceSelect?.(link)
+                  }}
+                >
+                  <title>{link.evidence_text || 'AI evidence'}</title>
+                </rect>
+              ))}
               {/* Saved markup */}
-              {pageMarkups.map((m) => renderGeom(
+              {pageMarkups.filter((m) => isLayerVisible(m.type, layers)).map((m) => renderGeom(
                 m.geometry, m.id,
                 `mk mk-${m.type}${m.id === selectedId ? ' is-selected' : ''}`,
               ))}
@@ -549,7 +642,7 @@ export default function PlanViewer({
           )}
 
           {/* Note text — counter-scaled so it stays legible at any zoom. */}
-          {pageMarkups.filter((m) => m.type === 'note').map((m) => {
+          {layers.userMarkup && pageMarkups.filter((m) => m.type === 'note').map((m) => {
             const g = m.geometry as PagePoint
             return (
               <div key={m.id} className={`mk-note-box${m.id === selectedId ? ' is-selected' : ''}`}
@@ -562,7 +655,7 @@ export default function PlanViewer({
           {/* Takeoff value labels — counter-scaled, and ALWAYS recomputed from
               the page's current calibration so an uncalibrated sheet can never
               show a real-world number left over from a previous scale. */}
-          {pageTakeoffs.map((m) => {
+          {layers.measurements && pageTakeoffs.map((m) => {
             const v = takeoffValue(m.type as TakeoffKind, m.geometry as never, calibration)
             if (v.needsCalibration) return null
             const b = markupBounds(m.geometry)
@@ -707,6 +800,8 @@ export default function PlanViewer({
               <button className="plan-recal" onClick={() => setShowResults(false)}>close</button>
             </div>
             <ul>
+              {/* Not gated by the layer toggle: this panel is opened
+                  explicitly, and hiding the overlay should not empty it. */}
               {pageTakeoffs.map((m) => {
                 const v = takeoffValue(m.type as TakeoffKind, m.geometry as never, calibration)
                 return (

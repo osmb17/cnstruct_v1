@@ -14,10 +14,12 @@ import type { ReviewRowIn, ShopBarIn } from '../api'
 import { getJobFeedback, setJobFeedback } from '../proApi'
 import BarlistTable from './BarlistTable'
 import PlanViewer from './PlanViewer'
-import type { Calibration } from '../lib/planCoords'
+import type { Calibration, Size } from '../lib/planCoords'
 import type { Markup } from '../lib/markup'
 import type { PageScale, ScaleSource } from '../lib/scale'
 import { pageScaleFromCalibration, pageScaleFromEntry, statusForSource, toCalibration } from '../lib/scale'
+import type { EvidenceLink, RowLike } from '../lib/evidence'
+import { evidenceCoverage, evidenceLinksFromRows, linkForEntity } from '../lib/evidence'
 import ProRayPanel from './ProRayPanel'
 import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
@@ -260,6 +262,11 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   // measurement a stated scale needs to become a measuring basis.
   const [scaleByPage, setScaleByPage] = useState<Record<number, PageScale | null>>({})
   const [pxPerInchByPage, setPxPerInchByPage] = useState<Record<number, number | null>>({})
+  // Rendered pixel size per page — the basis AI evidence boxes are normalised
+  // against, so a re-render at a different DPI cannot move them.
+  const [pageSizeByPage, setPageSizeByPage] = useState<Record<number, Size>>({})
+  // Bumped to ask the viewer to centre on the selected row's evidence.
+  const [focusNonce, setFocusNonce] = useState(0)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [noteDraft, setNoteDraft] = useState('')
@@ -418,6 +425,36 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     [rows, selectedIdx],
   )
   const selBox = selectedRow ? parseBBox(selectedRow.BBox) : null
+
+  // ── Drawing <-> barlist links (B5) ────────────────────────────────────────
+  // Built from provenance the extraction already wrote. Rows whose BBox is
+  // absent still get a link (so "go to sheet" works) but no drawn box.
+  const evidenceLinks = useMemo(
+    () => evidenceLinksFromRows((rows ?? []) as RowLike[], pageSizeByPage),
+    [rows, pageSizeByPage],
+  )
+  const evidenceStats = useMemo(() => evidenceCoverage(evidenceLinks), [evidenceLinks])
+  const selectedLink = selectedIdx != null
+    ? linkForEntity(evidenceLinks, String(selectedIdx))
+    : null
+
+  /** Barlist -> drawing: open the right sheet, then ask the viewer to centre. */
+  function showRowOnDrawing(idx: number) {
+    const link = linkForEntity(evidenceLinks, String(idx))
+    if (!link) return
+    setSelectedIdx(idx)
+    setPageNum(link.page)
+    // Even with no box we have navigated to the sheet; the viewer leaves the
+    // view untouched rather than centring on a guess.
+    setFocusNonce((n) => n + 1)
+  }
+
+  /** Drawing -> barlist: clicking an evidence box selects its row. */
+  function onEvidenceSelect(link: EvidenceLink | null) {
+    if (!link) return
+    const idx = Number(link.entity_id)
+    if (Number.isFinite(idx)) setSelectedIdx(idx)
+  }
 
   // Per-page scale. Kept in one place so the sheet viewer and the review
   // workspace share the same calibration, and persisted with the job so a
@@ -1261,23 +1298,25 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                       onMarkupUpdate={onMarkupUpdate}
                       onMarkupDelete={onMarkupDelete}
                       onClearPage={onClearPage}
-                    >
-                      {/* Evidence box in PAGE space — the viewer's transform
-                          scales and pans it with the sheet, so no percentage
-                          math and no drift at zoom. */}
-                      {selBox && Number(selectedRow?.PageNumber) === activePage && (
-                        <div
-                          className="pro-bbox"
-                          style={{
-                            left: selBox.x, top: selBox.y,
-                            width: selBox.w, height: selBox.h,
-                          }}
-                        />
-                      )}
-                    </PlanViewer>
+                      onPageSize={(size) => setPageSizeByPage((prev) => (
+                        prev[activePage]?.w === size.w && prev[activePage]?.h === size.h
+                          ? prev
+                          : { ...prev, [activePage]: size }
+                      ))}
+                      evidence={evidenceLinks}
+                      selectedEntityId={selectedIdx == null ? null : String(selectedIdx)}
+                      onEvidenceSelect={onEvidenceSelect}
+                      focusNonce={focusNonce}
+                    />
                   </div>
 
                   <div className="pro-list">
+                    {evidenceStats.total > 0 && evidenceStats.withBox < evidenceStats.total && (
+                      <div className="pro-evidence-coverage">
+                        {evidenceStats.withBox} of {evidenceStats.total} rows have a located
+                        region on the drawing; the rest link to a page only.
+                      </div>
+                    )}
                     <BarlistTable
                       bars={filteredRows.map(proRowToBar)}
                       onRowClick={(i) => selectRow(filteredRows[i])}
@@ -1296,7 +1335,24 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                             {selectedRow._overridden === true && <span className="pro-edited-chip">edited</span>}
                           </span>
                           {!editing ? (
-                            <button className="btn-source" onClick={startEdit}>Edit</button>
+                            <span className="pro-edit-actions">
+                              {/* Barlist -> drawing. Always offered when the
+                                  row names a page; the label says plainly
+                                  whether a located box exists, so "go to
+                                  sheet" is never mistaken for "here it is". */}
+                              {selectedLink && (
+                                <button className="btn-source"
+                                  onClick={() => showRowOnDrawing(Number(selectedLink.entity_id))}
+                                  title={selectedLink.bbox_normalized
+                                    ? `Centre the cited region on page ${selectedLink.page}`
+                                    : `The extraction recorded page ${selectedLink.page} but no region for this row`}>
+                                  {selectedLink.bbox_normalized
+                                    ? 'Show on drawing'
+                                    : `Go to page ${selectedLink.page}`}
+                                </button>
+                              )}
+                              <button className="btn-source" onClick={startEdit}>Edit</button>
+                            </span>
                           ) : (
                             <span className="pro-edit-actions">
                               <button className="btn-source" onClick={saveEdit} disabled={saving}>
