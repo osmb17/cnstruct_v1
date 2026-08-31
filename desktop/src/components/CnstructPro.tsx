@@ -11,6 +11,8 @@ import { downloadBarsExport, saveReview } from '../api'
 import type { ReviewRowIn, ShopBarIn } from '../api'
 import { getJobFeedback, setJobFeedback } from '../proApi'
 import BarlistTable from './BarlistTable'
+import PlanViewer from './PlanViewer'
+import type { Calibration } from '../lib/planCoords'
 import ProRayPanel from './ProRayPanel'
 import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
@@ -225,7 +227,9 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   const [filter, setFilter] = useState<RowFilter>('all')
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
   const [pageNum, setPageNum] = useState<number>(1)
-  const [imgNat, setImgNat] = useState<{ w: number; h: number } | null>(null)
+  // Sheet scale is per page and lives with the job on screen. Stored against
+  // canonical page-space distance, so zoom/pan/resize never disturb it.
+  const [calByPage, setCalByPage] = useState<Record<number, Calibration | null>>({})
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [noteDraft, setNoteDraft] = useState('')
@@ -361,6 +365,12 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     [rows, selectedIdx],
   )
   const selBox = selectedRow ? parseBBox(selectedRow.BBox) : null
+
+  // Per-page scale. Kept in one place so the sheet viewer and the review
+  // workspace share the same calibration for a given page.
+  function setPageCalibration(page: number, cal: Calibration | null) {
+    setCalByPage((prev) => ({ ...prev, [page]: cal }))
+  }
 
   function selectRow(r: ProRow) {
     setSelectedIdx(Number(r._row_idx))
@@ -892,15 +902,12 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                     ))}
                   </div>
                 )}
-                <div className="pro-doc-canvas">
-                  <img
-                    src={proPageImageUrl(job.job_id, activePage)}
-                    alt={`Sheet page ${activePage}`}
-                    onLoad={(e) => setImgNat({
-                      w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight,
-                    })}
-                  />
-                </div>
+                <PlanViewer
+                  src={proPageImageUrl(job.job_id, activePage)}
+                  page={activePage}
+                  calibration={calByPage[activePage] ?? null}
+                  onCalibrationChange={setPageCalibration}
+                />
               </div>
             </div>
           )}
@@ -1073,24 +1080,25 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                         ))}
                       </div>
                     )}
-                    <div className="pro-doc-canvas">
-                      <img
-                        src={proPageImageUrl(job.job_id, activePage)}
-                        alt={`Sheet page ${activePage}`}
-                        onLoad={(e) => setImgNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
-                      />
-                      {selBox && imgNat && Number(selectedRow?.PageNumber) === activePage && (
+                    <PlanViewer
+                      src={proPageImageUrl(job.job_id, activePage)}
+                      page={activePage}
+                      calibration={calByPage[activePage] ?? null}
+                      onCalibrationChange={setPageCalibration}
+                    >
+                      {/* Evidence box in PAGE space — the viewer's transform
+                          scales and pans it with the sheet, so no percentage
+                          math and no drift at zoom. */}
+                      {selBox && Number(selectedRow?.PageNumber) === activePage && (
                         <div
                           className="pro-bbox"
                           style={{
-                            left: `${(selBox.x / imgNat.w) * 100}%`,
-                            top: `${(selBox.y / imgNat.h) * 100}%`,
-                            width: `${(selBox.w / imgNat.w) * 100}%`,
-                            height: `${(selBox.h / imgNat.h) * 100}%`,
+                            left: selBox.x, top: selBox.y,
+                            width: selBox.w, height: selBox.h,
                           }}
                         />
                       )}
-                    </div>
+                    </PlanViewer>
                   </div>
 
                   <div className="pro-list">
