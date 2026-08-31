@@ -127,6 +127,10 @@ export default function PlanViewer({
       return
     }
     if (!pageSize) return
+    // A calibration is waiting for its real-world length: the two points are
+    // already set, so clicks on the sheet must not restart the pair and yank
+    // the entry box away mid-typing. Set scale or Cancel are the only exits.
+    if (pendingCal != null) return
     const p = clampToPage(toPage(e), pageSize)
     if (!isInsidePage(toPage(e), pageSize)) return
     if (!ptA || (ptA && ptB)) {           // start a fresh pair
@@ -256,7 +260,14 @@ export default function PlanViewer({
           <div className="plan-readout warn">Calibrate this page first</div>
         )}
         {pendingCal != null && (
-          <div className="plan-cal-entry">
+          <div
+            className="plan-cal-entry"
+            // The panel lives inside the canvas so it can sit over the sheet;
+            // without this, clicking into the field bubbles to the canvas
+            // handler and the panel dismisses itself as you reach for it.
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerMove={(e) => e.stopPropagation()}
+          >
             <label htmlFor="plan-cal-input">Actual distance</label>
             <input
               id="plan-cal-input"
