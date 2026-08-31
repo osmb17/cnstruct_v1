@@ -525,28 +525,42 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     }
   }
 
+  /**
+   * Optimistic plan-state writes revert on failure by reloading from the
+   * server. Reverting SILENTLY is what makes a rejected write look like a
+   * dead button — the markup simply reappears with no explanation. Always say
+   * what failed, so "it didn't work" is distinguishable from "nothing
+   * happened".
+   */
+  function planWriteFailed(what: string, err: unknown) {
+    const detail = err instanceof Error && err.message ? ` (${err.message})` : ''
+    setError(`Could not ${what} on the server${detail}. Your change was undone.`)
+    if (job) reloadPlanState(job.job_id)
+  }
+
   function onMarkupCreate(m: Markup) {
     if (!job) return
     setMarkups((prev) => [...prev, m])
-    saveProMarkup(job.job_id, m).catch(() => reloadPlanState(job.job_id))
+    saveProMarkup(job.job_id, m).catch((e) => planWriteFailed('save that markup', e))
   }
 
   function onMarkupUpdate(m: Markup) {
     if (!job) return
     setMarkups((prev) => prev.map((x) => (x.id === m.id ? m : x)))
-    saveProMarkup(job.job_id, m).catch(() => reloadPlanState(job.job_id))
+    saveProMarkup(job.job_id, m).catch((e) => planWriteFailed('save that markup', e))
   }
 
   function onMarkupDelete(id: string) {
     if (!job) return
     setMarkups((prev) => prev.filter((x) => x.id !== id))
-    deleteProMarkup(job.job_id, id).catch(() => reloadPlanState(job.job_id))
+    deleteProMarkup(job.job_id, id).catch((e) => planWriteFailed('delete that markup', e))
   }
 
   function onClearPage(page: number) {
     if (!job) return
     setMarkups((prev) => prev.filter((x) => x.page !== page))
-    clearProMarkups(job.job_id, page).catch(() => reloadPlanState(job.job_id))
+    clearProMarkups(job.job_id, page)
+      .catch((e) => planWriteFailed(`clear the markups on page ${page}`, e))
   }
 
   /** Apply a stated drawing scale (e.g. `1/4" = 1'-0"`) to one page. */
