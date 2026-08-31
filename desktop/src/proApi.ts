@@ -225,6 +225,23 @@ export async function getProProgress(jobId: string): Promise<ProProgressEvent | 
   return data.latest_event ?? null
 }
 
+/**
+ * The extraction's audit record, used only for structure/detail context
+ * regions. Returns null rather than throwing when a job has none — this is
+ * supplementary context and must never block the barlist.
+ */
+export async function getProAudit(jobId: string): Promise<unknown> {
+  try {
+    const res = await fetch(
+      `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/download/audit.json`,
+      { headers: proHeaders() },
+    )
+    return res.ok ? await res.json() : null
+  } catch {
+    return null
+  }
+}
+
 export async function getProRows(jobId: string): Promise<{ total: number; rows: ProRow[] }> {
   const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows`, { headers: proHeaders() })
   if (!res.ok) throw await proError(res)

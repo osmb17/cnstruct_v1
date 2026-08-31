@@ -4,6 +4,7 @@ import {
   DEFAULT_LAYERS, denormalizeBBox, drawableLinks, evidenceCenter, evidenceCoverage,
   evidenceLinksFromRows, isLayerVisible, layerForMarkupType, linkForEntity,
   linksForPage, normalizeBBox, parseRowBBox,
+  structureRegionsForPage, structureRegionsFromAudit,
 } from './evidence';
 import type { CanvasRect, ViewTransform } from './planCoords';
 import { pageToScreen, screenToPage } from './planCoords';
@@ -199,5 +200,155 @@ describe('layer toggles', () => {
     }
     // Structures are context, not the thing being checked — off by default.
     expect(isLayerVisible('structure_region', DEFAULT_LAYERS)).toBe(false);
+  });
+});
+
+// ── B6: multiple regions, structures, review state ─────────────────────────
+
+const ROW_MULTI: RowLike = {
+  _row_idx: 5, PageNumber: 1, BarMark: '500', BarSize: '#5', Quantity: '6',
+  BBox: '110,325,700,45', EvidenceText: '#5 @ 12in',
+  SourceEvidenceJson: JSON.stringify([
+    { source_kind: 'primary_extraction', text: '#5 @ 12in', bbox_xywh: [110, 325, 700, 45] },
+    { source_kind: 'legend_row_recovery', text: 'MK 500', bbox_xywh: [900, 40, 120, 30] },
+  ]),
+};
+
+describe('multiple evidence regions from SourceEvidence', () => {
+  const link = () => evidenceLinksFromRows([ROW_MULTI], { 1: PAGE })[0];
+
+  it('keeps every recorded region instead of only the primary', () => {
+    const l = link();
+    expect(l.regions).toHaveLength(2);
+    expect(l.regions[0].primary).toBe(true);
+    expect(l.regions[1].primary).toBe(false);
+    expect(l.regions[1].source_kind).toBe('legend_row_recovery');
+  });
+
+  it('the primary region is the row BBox', () => {
+    const l = link();
+    expect(l.regions[0].bbox_normalized).toEqual(l.bbox_normalized);
+    expect(denormalizeBBox(l.regions[1].bbox_normalized, PAGE)).toEqual(
+      { x: 900, y: 40, w: 120, h: 30 });
+  });
+
+  it('collapses a region corroborated at the same spot', () => {
+    const [l] = evidenceLinksFromRows([{
+      ...ROW_MULTI,
+      SourceEvidenceJson: JSON.stringify([
+        { source_kind: 'a', bbox_xywh: [110, 325, 700, 45] },
+        { source_kind: 'b', bbox_xywh: [110, 325, 700, 45] },
+      ]),
+    }], { 1: PAGE });
+    expect(l.regions).toHaveLength(1);
+  });
+
+  it('treats malformed provenance as absent, never as a region', () => {
+    for (const bad of ['{{{', 'nan', '', '{"not":"an array"}',
+                       JSON.stringify([{ source_kind: 'x' }]),
+                       JSON.stringify([{ bbox_xywh: 'nonsense' }]),
+                       JSON.stringify([null, 7, 'x'])]) {
+      const [l] = evidenceLinksFromRows([{ ...ROW_MULTI, SourceEvidenceJson: bad }], { 1: PAGE });
+      expect(l.regions).toHaveLength(1);          // just the primary
+      expect(l.bbox_normalized).not.toBeNull();
+    }
+  });
+
+  it('a row with no primary box still surfaces an extra recorded region', () => {
+    const [l] = evidenceLinksFromRows([{ ...ROW_MULTI, BBox: 'nan' }], { 1: PAGE });
+    expect(l.bbox_normalized).toBeNull();
+    expect(l.regions).toHaveLength(2);
+    expect(l.regions.every((r) => !r.primary)).toBe(true);
+  });
+
+  it('a row with no located evidence has no regions at all', () => {
+    const [l] = evidenceLinksFromRows([ROW_NO_BOX], { 1: PAGE });
+    expect(l.regions).toEqual([]);
+    expect(drawableLinks([l])).toEqual([]);
+  });
+});
+
+describe('review state (B7 groundwork)', () => {
+  it('AI rows are unreviewed — never silently confirmed', () => {
+    const links = evidenceLinksFromRows([ROW_WITH_BOX, ROW_MULTI], { 1: PAGE });
+    expect(links.every((l) => l.review_state === 'unreviewed')).toBe(true);
+    expect(links.some((l) => l.review_state === 'confirmed')).toBe(false);
+  });
+
+  it('a flagged row carries needs_review', () => {
+    const [l] = evidenceLinksFromRows([{ ...ROW_WITH_BOX, NeedsReview: 'true' }], { 1: PAGE });
+    expect(l.review_state).toBe('needs_review');
+  });
+});
+
+describe('structure regions', () => {
+  const AUDIT = {
+    records: [
+      { page_number: 1, bbox_xywh: [850, 2833, 400, 45], region_id: 'page_1_region_8',
+        element_type: 'slab_on_grade', element_label: 'Concrete Slab',
+        evidence_text: 'CONCRETE SLAB' },
+      { page_number: 2, bbox_xywh: [100, 100, 200, 80], region_id: 'page_2_region_1',
+        element_type: 'unknown', element_label: 'Detail', evidence_text: 'Detail 1/S3' },
+      { page_number: 1, region_id: 'no_box' },                       // no coordinates
+      { bbox_xywh: [1, 2, 3, 4], region_id: 'no_page' },             // no page
+      null, 'junk',
+    ],
+  };
+
+  it('reads only records that name both a page and a box', () => {
+    const regions = structureRegionsFromAudit(AUDIT, { 1: PAGE, 2: PAGE });
+    expect(regions.map((r) => r.id)).toEqual(['page_1_region_8', 'page_2_region_1']);
+  });
+
+  it('normalises against the right page', () => {
+    const [r] = structureRegionsFromAudit(AUDIT, { 1: PAGE, 2: PAGE });
+    expect(denormalizeBBox(r.bbox_normalized, PAGE)).toEqual(
+      { x: 850, y: 2833, w: 400, h: 45 });
+    expect(r.element_label).toBe('Concrete Slab');
+  });
+
+  it('filters by page', () => {
+    const regions = structureRegionsFromAudit(AUDIT, { 1: PAGE, 2: PAGE });
+    expect(structureRegionsForPage(regions, 1)).toHaveLength(1);
+    expect(structureRegionsForPage(regions, 3)).toHaveLength(0);
+  });
+
+  it('survives malformed audit input', () => {
+    for (const bad of [null, undefined, {}, { records: 'x' }, { records: null }, 42]) {
+      expect(structureRegionsFromAudit(bad, { 1: PAGE })).toEqual([]);
+    }
+  });
+
+  it('is a separate type that can never be read as bar evidence', () => {
+    const regions = structureRegionsFromAudit(AUDIT, { 1: PAGE, 2: PAGE });
+    const links = evidenceLinksFromRows([ROW_WITH_BOX], { 1: PAGE });
+    // No structure region carries an entity id, so nothing can resolve one to
+    // a barlist row — the join simply does not exist.
+    for (const r of regions) {
+      expect('entity_id' in r).toBe(false);
+      expect(linkForEntity(links, (r as unknown as { id: string }).id)).toBeNull();
+    }
+    // And structures ride their own layer.
+    expect(layerForMarkupType('structure_region')).toBe('structures');
+    expect(layerForMarkupType('ai_evidence')).toBe('aiEvidence');
+  });
+});
+
+describe('regeneration / job switching', () => {
+  it('overlays are derived, so a new result replaces them entirely', () => {
+    const before = evidenceLinksFromRows([ROW_WITH_BOX, ROW_PAGE_2], { 1: PAGE, 2: PAGE });
+    expect(before).toHaveLength(2);
+    // Regeneration drops a row and moves another: nothing from `before`
+    // survives, because links are a pure function of the current rows.
+    const after = evidenceLinksFromRows(
+      [{ ...ROW_WITH_BOX, PageNumber: 3, BBox: '5,6,70,80' }], { 3: PAGE });
+    expect(after).toHaveLength(1);
+    expect(after[0].page).toBe(3);
+    expect(linkForEntity(after, '2')).toBeNull();      // stale row is gone
+  });
+
+  it('an empty result clears every overlay', () => {
+    expect(evidenceLinksFromRows([], {})).toEqual([]);
+    expect(evidenceCoverage([])).toEqual({ total: 0, withBox: 0, pages: [] });
   });
 });

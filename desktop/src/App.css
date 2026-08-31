@@ -3945,6 +3945,22 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   cursor: pointer;
 }
 .mk-ai-evidence:hover { fill: rgba(13, 148, 136, 0.20); }
+/* A corroborating region: the same bar was also read here. Fainter than the
+   primary citation so the main evidence still leads. */
+.mk-ai-evidence.is-corroborating {
+  stroke: #5eead4;
+  fill: rgba(13, 148, 136, 0.05);
+  stroke-dasharray: 3 5;
+}
+/* Structure/detail context. Grey, dotted and non-interactive: deliberately
+   the least assertive thing on the sheet, and visually unlike both AI bar
+   evidence (teal) and anything a person drew. */
+.mk-structure-region {
+  stroke: #94a3b8;
+  fill: rgba(148, 163, 184, 0.06);
+  stroke-dasharray: 2 4;
+  pointer-events: none;
+}
 .mk-ai-evidence.is-selected {
   stroke: #0f766e;
   fill: rgba(13, 148, 136, 0.28);

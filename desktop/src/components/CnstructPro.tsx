@@ -5,7 +5,7 @@ import {
   primeProJobToken,
   getProProgress, getProJob, PRO_BASE,
   listProMarkups, saveProMarkup, deleteProMarkup, clearProMarkups,
-  getProCalibrations, saveProCalibration, clearProCalibration, getProPageInfo,
+  getProCalibrations, saveProCalibration, clearProCalibration, getProPageInfo, getProAudit,
 } from '../proApi'
 import type { ProProgressEvent } from '../proApi'
 import type { ProJob, ProArtifact, ProRow } from '../proApi'
@@ -18,8 +18,10 @@ import type { Calibration, Size } from '../lib/planCoords'
 import type { Markup } from '../lib/markup'
 import type { PageScale, ScaleSource } from '../lib/scale'
 import { pageScaleFromCalibration, pageScaleFromEntry, statusForSource, toCalibration } from '../lib/scale'
-import type { EvidenceLink, RowLike } from '../lib/evidence'
-import { evidenceCoverage, evidenceLinksFromRows, linkForEntity } from '../lib/evidence'
+import type { EvidenceLink, RowLike, StructureRegion } from '../lib/evidence'
+import {
+  evidenceCoverage, evidenceLinksFromRows, linkForEntity, structureRegionsFromAudit,
+} from '../lib/evidence'
 import ProRayPanel from './ProRayPanel'
 import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
@@ -267,6 +269,8 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   const [pageSizeByPage, setPageSizeByPage] = useState<Record<number, Size>>({})
   // Bumped to ask the viewer to centre on the selected row's evidence.
   const [focusNonce, setFocusNonce] = useState(0)
+  // Structure/detail regions from the job's audit record. Context layer only.
+  const [auditRecords, setAuditRecords] = useState<unknown>(null)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [noteDraft, setNoteDraft] = useState('')
@@ -377,6 +381,19 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
 
   const downloads = useMemo(() => artifacts.filter((a) => a.exists), [artifacts])
 
+  // Structure regions ride along with the extraction's audit artifact, so they
+  // refresh whenever a new result lands and reset to nothing on job switch —
+  // no stale regions from a previous run or a previous job.
+  useEffect(() => {
+    const jobId = job?.job_id
+    const audit = downloads.find((a) => a.name === 'audit.json')
+    if (!jobId || !audit) { setAuditRecords(null); return }
+    let cancelled = false
+    // Context only — never blocks or warns if it is missing.
+    getProAudit(jobId).then((d) => { if (!cancelled) setAuditRecords(d) })
+    return () => { cancelled = true }
+  }, [job?.job_id, downloads])
+
   const docPages = useMemo(() => {
     const seen = new Set<number>()
     for (const r of rows ?? []) {
@@ -434,6 +451,10 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     [rows, pageSizeByPage],
   )
   const evidenceStats = useMemo(() => evidenceCoverage(evidenceLinks), [evidenceLinks])
+  const structureRegions = useMemo<StructureRegion[]>(
+    () => structureRegionsFromAudit(auditRecords, pageSizeByPage),
+    [auditRecords, pageSizeByPage],
+  )
   const selectedLink = selectedIdx != null
     ? linkForEntity(evidenceLinks, String(selectedIdx))
     : null
@@ -453,7 +474,14 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   function onEvidenceSelect(link: EvidenceLink | null) {
     if (!link) return
     const idx = Number(link.entity_id)
-    if (Number.isFinite(idx)) setSelectedIdx(idx)
+    if (!Number.isFinite(idx)) return
+    // Match on the stable row id, never on evidence text.
+    setSelectedIdx(idx)
+    // Bring the row into view: selecting a row you cannot see is not selection.
+    requestAnimationFrame(() => {
+      document.querySelector('table.barlist tr.is-selected')
+        ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    })
   }
 
   // Per-page scale. Kept in one place so the sheet viewer and the review
@@ -1318,6 +1346,7 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                           : { ...prev, [activePage]: size }
                       ))}
                       evidence={evidenceLinks}
+                      structures={structureRegions}
                       selectedEntityId={selectedIdx == null ? null : String(selectedIdx)}
                       onEvidenceSelect={onEvidenceSelect}
                       focusNonce={focusNonce}
