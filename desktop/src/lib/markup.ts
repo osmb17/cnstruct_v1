@@ -20,6 +20,13 @@ export type MarkupType =
   | 'note'
   | 'measurement'
   | 'freehand'
+  // Takeoff objects (Track B3). Same record, same table, same page space —
+  // their calculated value is derived from geometry + the page calibration,
+  // never stored as the source of truth (see lib/takeoff).
+  | 'polyline'
+  | 'area'
+  | 'rect_area'
+  | 'count_group'
   // Reserved for Track B6+, not produced by any user tool:
   | 'ai_evidence'
   | 'structure_region'

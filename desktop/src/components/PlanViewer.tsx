@@ -10,13 +10,24 @@ import type { Markup, MarkupGeometry, PathGeometry, RectGeometry, SegmentGeometr
 import {
   isPath, isPoint, isRect, isSegment, markupBounds, newMarkupId, pickMarkup, rectFromCorners,
 } from '../lib/markup'
+import type { TakeoffKind } from '../lib/takeoff'
+import { rectSides, takeoffValue } from '../lib/takeoff'
 
 export type PlanTool =
   | 'pan' | 'select' | 'calibrate' | 'measure'
   | 'rectangle' | 'point' | 'note' | 'freehand'
+  // Takeoff tools (B3). polyline/area/count collect points across clicks and
+  // are committed explicitly; rect_area reuses the rectangle drag.
+  | 'polyline' | 'area' | 'rect_area' | 'count'
+
+/** Markup types whose value is a takeoff quantity. */
+const TAKEOFF_TYPES = new Set(['measurement', 'polyline', 'area', 'rect_area', 'count_group'])
+
+/** Tools that accumulate points click-by-click until the user commits. */
+const MULTI_POINT_TOOLS = new Set<PlanTool>(['polyline', 'area', 'count'])
 
 /** Tools that create markup by dragging rather than by two discrete clicks. */
-const DRAG_TOOLS = new Set<PlanTool>(['rectangle', 'freehand'])
+const DRAG_TOOLS = new Set<PlanTool>(['rectangle', 'freehand', 'rect_area'])
 
 interface Props {
   /** Rendered sheet image (the existing server-rendered page PNG). */
@@ -76,6 +87,10 @@ export default function PlanViewer({
   const dragStart = useRef<PagePoint | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [noteDraft, setNoteDraft] = useState<{ at: PagePoint; text: string; id?: string } | null>(null)
+  // Points collected so far for a polyline / area / count in progress.
+  const [chain, setChain] = useState<PagePoint[]>([])
+  const [countLabel, setCountLabel] = useState('')
+  const [showResults, setShowResults] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
 
   const panning = useRef<{ x: number; y: number } | null>(null)
@@ -105,6 +120,7 @@ export default function PlanViewer({
     setPtA(null); setPtB(null); setPendingCal(null); setCalError('')
     setDraft(null); dragStart.current = null
     setNoteDraft(null); setConfirmClear(false)
+    setChain([]); setCountLabel('')
   }, [])
 
   // Changing sheet clears transient state; saved markup reloads from props.
@@ -113,13 +129,18 @@ export default function PlanViewer({
   // Escape cancels the current operation, then clears the selection.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && chain.length && !noteDraft && pendingCal == null) {
+        commitChain(); return
+      }
       if (e.key !== 'Escape') return
-      if (draft || ptA || pendingCal != null || noteDraft || confirmClear) cancelInProgress()
+      if (draft || ptA || chain.length || pendingCal != null || noteDraft || confirmClear) cancelInProgress()
       else setSelectedId(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [draft, ptA, pendingCal, noteDraft, confirmClear, cancelInProgress])
+    // commitChain closes over the live chain/tool; re-bound on each change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, ptA, chain, pendingCal, noteDraft, confirmClear, cancelInProgress])
 
   // Refit on viewport resize so the sheet never ends up stranded off-screen.
   useLayoutEffect(() => {
@@ -196,6 +217,11 @@ export default function PlanViewer({
     if (tool === 'point') { emit('point', { x: p.x, y: p.y }); return }
     if (tool === 'note') { setNoteDraft({ at: p, text: '' }); return }
 
+    // Takeoff chains: each click appends a vertex / marker. The run is
+    // committed explicitly (Finish, Enter or double-click) so a stray click
+    // never ends a measurement early.
+    if (MULTI_POINT_TOOLS.has(tool)) { setChain((prev) => [...prev, p]); return }
+
     if (DRAG_TOOLS.has(tool)) {
       dragStart.current = p
       setDraft(tool === 'freehand' ? { points: [p] } : rectFromCorners(p, p))
@@ -242,9 +268,43 @@ export default function PlanViewer({
     // Discard specks: a click that never really dragged is not a shape.
     const b = markupBounds(draft)
     const tiny = !b || (b.w * tf.scale < 3 && b.h * tf.scale < 3)
-    if (!tiny) emit(tool === 'freehand' ? 'freehand' : 'rectangle', draft)
+    if (!tiny) {
+      emit(tool === 'freehand' ? 'freehand'
+        : tool === 'rect_area' ? 'rect_area' : 'rectangle', draft)
+    }
     dragStart.current = null
     setDraft(null)
+  }
+
+  /** Minimum vertices before a chain can be committed. */
+  function chainMinPoints(t: PlanTool): number {
+    return t === 'area' ? 3 : t === 'polyline' ? 2 : 1
+  }
+
+  /** Commit the in-progress polyline / area / count group. */
+  function commitChain() {
+    if (!MULTI_POINT_TOOLS.has(tool) || chain.length < chainMinPoints(tool)) return
+    if (tool === 'polyline') emit('polyline', { points: chain })
+    else if (tool === 'area') emit('area', { points: chain })
+    else if (tool === 'count') {
+      emit('count_group', { points: chain }, { label: countLabel.trim() || 'Count' })
+    }
+    setChain([]); setCountLabel('')
+  }
+
+  /** Drop the last vertex of the chain (per-marker undo while placing). */
+  function undoChainPoint() { setChain((prev) => prev.slice(0, -1)) }
+
+  /**
+   * Remove ONE marker from a saved count group; the group's count is derived
+   * from its points, so the tally updates itself. Removing the last marker
+   * deletes the whole group rather than leaving an empty one behind.
+   */
+  function deleteCountMarker(m: Markup, index: number) {
+    const pts = (m.geometry as PathGeometry).points ?? []
+    const next = pts.filter((_, i) => i !== index)
+    if (!next.length) { onMarkupDelete?.(m.id); setSelectedId(null); return }
+    onMarkupUpdate?.({ ...m, geometry: { points: next } })
   }
 
   function applyCalibration() {
@@ -289,7 +349,18 @@ export default function PlanViewer({
     ['point', 'Point', 'Click to drop a marker'],
     ['note', 'Note', 'Click to place a text note'],
     ['freehand', 'Draw', 'Drag to highlight freehand'],
+    ['polyline', 'Polyline', calibration ? 'Click along a run; Enter or Finish to total it' : 'Calibrate this sheet first'],
+    ['area', 'Area', calibration ? 'Click a closed shape; Enter or Finish for its area' : 'Calibrate this sheet first'],
+    ['rect_area', 'Rect area', calibration ? 'Drag a rectangle to get its area' : 'Calibrate this sheet first'],
+    ['count', 'Count', 'Click each instance; Enter or Finish to save the group'],
   ]
+
+  // Takeoff tools need a scale before they can report anything real. Count is
+  // exempt: a tally is a tally.
+  const needsScale = (t: PlanTool) =>
+    (t === 'measure' || t === 'polyline' || t === 'area' || t === 'rect_area') && !calibration
+
+  const pageTakeoffs = pageMarkups.filter((m) => TAKEOFF_TYPES.has(m.type))
 
   function renderGeom(g: MarkupGeometry, key: string, cls: string) {
     if (isRect(g)) {
@@ -307,8 +378,22 @@ export default function PlanViewer({
       </g>
     }
     if (isPath(g)) {
-      const pts = (g as PathGeometry).points.map((p) => `${p.x},${p.y}`).join(' ')
-      return <polyline key={key} className={cls} points={pts} fill="none" strokeWidth={6 * inv} />
+      const points = (g as PathGeometry).points
+      // A count group is a set of independent markers, not a path.
+      if (cls.includes('mk-count_group')) {
+        return <g key={key} className={cls}>
+          {points.map((p, i) => (
+            <circle key={i} cx={p.x} cy={p.y} r={7 * inv} strokeWidth={2 * inv} />
+          ))}
+        </g>
+      }
+      const pts = points.map((p) => `${p.x},${p.y}`).join(' ')
+      // Areas close back to the first vertex; polylines and freehand do not.
+      if (cls.includes('mk-area')) {
+        return <polygon key={key} className={cls} points={pts} strokeWidth={2 * inv} />
+      }
+      const width = cls.includes('mk-freehand') ? 6 : 2
+      return <polyline key={key} className={cls} points={pts} fill="none" strokeWidth={width * inv} />
     }
     if (isPoint(g)) {
       return <circle key={key} className={cls} cx={(g as PagePoint).x} cy={(g as PagePoint).y}
@@ -327,7 +412,7 @@ export default function PlanViewer({
               className={`plan-tool${tool === t ? ' is-active' : ''}`}
               onClick={() => selectTool(t)}
               title={title}
-              disabled={t === 'measure' && !calibration}
+              disabled={needsScale(t)}
             >
               {label}
             </button>
@@ -351,6 +436,13 @@ export default function PlanViewer({
             </span>
           ) : (
             <span className="plan-cal warn">Page {page} not calibrated</span>
+          )}
+          {pageTakeoffs.length > 0 && (
+            <span className="plan-markup-count">
+              <button className="plan-recal" onClick={() => setShowResults((v) => !v)}>
+                {showResults ? 'hide' : 'show'} takeoffs ({pageTakeoffs.length})
+              </button>
+            </span>
           )}
           {pageMarkups.length > 0 && (
             <span className="plan-markup-count">
@@ -397,6 +489,27 @@ export default function PlanViewer({
               })()}
               {/* In-progress draft */}
               {draft && renderGeom(draft, 'draft', `mk mk-draft mk-${tool}`)}
+
+              {/* In-progress takeoff chain: committed vertices, the leg to the
+                  cursor, and (for area) the closing leg so the shape reads as
+                  the polygon it will become. */}
+              {chain.length > 0 && (
+                <g className="mk-chain">
+                  {tool !== 'count' && (
+                    <polyline className="mk mk-draft" fill="none" strokeWidth={2 * inv}
+                      points={[...chain, ...(cursor ? [cursor] : [])].map((p) => `${p.x},${p.y}`).join(' ')} />
+                  )}
+                  {tool === 'area' && chain.length > 1 && (
+                    <line className="mk mk-draft mk-close" strokeWidth={2 * inv}
+                      x1={(cursor ?? chain[chain.length - 1]).x} y1={(cursor ?? chain[chain.length - 1]).y}
+                      x2={chain[0].x} y2={chain[0].y} />
+                  )}
+                  {chain.map((p, i) => (
+                    <circle key={i} className="mk mk-draft" cx={p.x} cy={p.y}
+                      r={4 * inv} strokeWidth={2 * inv} />
+                  ))}
+                </g>
+              )}
               {/* Two-click rubber band (calibrate / measure) */}
               {ptA && liveB && renderGeom({ a: ptA, b: liveB }, 'band',
                 `mk mk-band ${tool === 'calibrate' ? 'is-cal' : 'is-measure'}`)}
@@ -414,16 +527,24 @@ export default function PlanViewer({
             )
           })}
 
-          {/* Measurement labels — also counter-scaled. */}
-          {pageMarkups.filter((m) => m.type === 'measurement' && m.metadata?.label).map((m) => {
-            const s = m.geometry as SegmentGeometry
+          {/* Takeoff value labels — counter-scaled, and ALWAYS recomputed from
+              the page's current calibration so an uncalibrated sheet can never
+              show a real-world number left over from a previous scale. */}
+          {pageTakeoffs.map((m) => {
+            const v = takeoffValue(m.type as TakeoffKind, m.geometry as never, calibration)
+            if (v.needsCalibration) return null
+            const b = markupBounds(m.geometry)
+            if (!b) return null
+            const label = m.type === 'count_group'
+              ? `${String(m.metadata?.label ?? 'Count')}: ${v.display}`
+              : v.display
             return (
-              <div key={`${m.id}-lbl`} className="mk-measure-label mono"
+              <div key={`${m.id}-val`} className="mk-measure-label mono"
                 style={{
-                  left: (s.a.x + s.b.x) / 2, top: (s.a.y + s.b.y) / 2,
+                  left: b.x + b.w / 2, top: b.y + b.h / 2,
                   transform: `scale(${inv})`, transformOrigin: '0 0',
                 }}>
-                {String(m.metadata.label)}
+                {label}
               </div>
             )
           })}
@@ -439,6 +560,34 @@ export default function PlanViewer({
         {tool === 'calibrate' && pendingCal == null && (
           <div className="plan-readout">
             {ptA ? 'Click the second point of a known dimension' : 'Click the first point of a known dimension'}
+          </div>
+        )}
+
+        {/* Live takeoff-in-progress bar: running total, Finish, undo, cancel. */}
+        {chain.length > 0 && (
+          <div className="plan-chain-bar" onPointerDown={(e) => e.stopPropagation()}>
+            {tool === 'count' ? (
+              <>
+                <label htmlFor="plan-count-label">Group</label>
+                <input id="plan-count-label" value={countLabel} placeholder="Dowels"
+                  onChange={(e) => setCountLabel(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') commitChain() }} />
+                <span className="mono">{chain.length} placed</span>
+              </>
+            ) : (
+              <span className="mono">
+                {takeoffValue(
+                  tool === 'area' ? 'area' : 'polyline',
+                  { points: cursor ? [...chain, cursor] : chain },
+                  calibration,
+                ).display}
+                {tool === 'area' ? ' (area)' : ' (running)'}
+              </span>
+            )}
+            <button className="plan-tool is-active" onClick={commitChain}
+              disabled={chain.length < chainMinPoints(tool)}>Finish</button>
+            <button className="plan-tool" onClick={undoChainPoint}>Undo point</button>
+            <button className="plan-tool" onClick={cancelInProgress}>Cancel</button>
           </div>
         )}
 
@@ -477,11 +626,59 @@ export default function PlanViewer({
           </div>
         )}
 
+        {/* Compact takeoff results for THIS page — a list, not a spreadsheet. */}
+        {showResults && pageTakeoffs.length > 0 && (
+          <div className="plan-results" onPointerDown={(e) => e.stopPropagation()}>
+            <div className="plan-results-head">
+              <span>Takeoffs · page {page}</span>
+              <button className="plan-recal" onClick={() => setShowResults(false)}>close</button>
+            </div>
+            <ul>
+              {pageTakeoffs.map((m) => {
+                const v = takeoffValue(m.type as TakeoffKind, m.geometry as never, calibration)
+                return (
+                  <li key={m.id}
+                    className={m.id === selectedId ? 'is-selected' : ''}
+                    onClick={() => { setSelectedId(m.id); selectTool('select') }}>
+                    <span className="t-kind mono">
+                      {m.type === 'count_group' ? String(m.metadata?.label ?? 'Count') : m.type}
+                    </span>
+                    <span className={`t-val mono${v.needsCalibration ? ' needs-scale' : ''}`}>
+                      {v.needsCalibration ? 'needs scale' : v.display}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
+
         {/* Selected-markup actions */}
         {selected && !noteDraft && (
           <div className="plan-sel-actions"
             onPointerDown={(e) => e.stopPropagation()}>
-            <span className="mono">{selected.type}</span>
+            <span className="mono">
+              {selected.type === 'count_group'
+                ? String(selected.metadata?.label ?? 'Count')
+                : selected.type}
+            </span>
+            {TAKEOFF_TYPES.has(selected.type) && (() => {
+              const v = takeoffValue(selected.type as TakeoffKind, selected.geometry as never, calibration)
+              const sides = selected.type === 'rect_area'
+                ? rectSides(selected.geometry as never, calibration) : null
+              return (
+                <span className="mono t-val">
+                  {v.needsCalibration ? 'needs scale' : v.display}
+                  {sides && ` (${sides.w} x ${sides.h})`}
+                </span>
+              )
+            })()}
+            {selected.type === 'count_group' && (
+              <button className="plan-tool" title="Remove the last marker from this group"
+                onClick={() => deleteCountMarker(
+                  selected, ((selected.geometry as PathGeometry).points?.length ?? 1) - 1,
+                )}>Remove marker</button>
+            )}
             {selected.type === 'note' && (
               <button className="plan-tool" onClick={() => setNoteDraft({
                 at: selected.geometry as PagePoint,
