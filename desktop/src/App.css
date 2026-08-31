@@ -3998,3 +3998,46 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 
 .plan-canvas.tool-polyline, .plan-canvas.tool-area,
 .plan-canvas.tool-rect_area, .plan-canvas.tool-count { cursor: crosshair; }
+
+/* ── Drawing scale (Track B4) ─────────────────────────────── */
+.plan-cal.suggested { color: #92400e; }
+.plan-scale-src {
+  margin-left: 8px;
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.plan-cal.suggested .plan-scale-src { color: #92400e; font-weight: 600; }
+
+.plan-scale-entry {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  width: min(430px, calc(100% - 20px));
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+  font-size: 0.78rem;
+}
+.plan-scale-head { font-weight: 700; margin-bottom: 8px; }
+.plan-scale-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.plan-scale-grid .plan-tool { font-family: var(--mono); font-size: 0.72rem; }
+.plan-scale-custom { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.plan-scale-custom input {
+  flex: 1;
+  min-width: 150px;
+  padding: 5px 8px;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.plan-scale-unavailable { color: var(--muted); line-height: 1.5; }
+.plan-scale-unavailable .plan-tool { margin-top: 8px; }

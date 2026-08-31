@@ -12,6 +12,8 @@ import {
 } from '../lib/markup'
 import type { TakeoffKind } from '../lib/takeoff'
 import { rectSides, takeoffValue } from '../lib/takeoff'
+import type { PageScale } from '../lib/scale'
+import { ARCHITECTURAL_SCALES, ENGINEERING_SCALES, parseScale, sourceLabel } from '../lib/scale'
 
 export type PlanTool =
   | 'pan' | 'select' | 'calibrate' | 'measure'
@@ -38,6 +40,12 @@ interface Props {
   /** Saved scale for THIS page, or null when uncalibrated. */
   calibration: Calibration | null
   onCalibrationChange: (page: number, cal: Calibration | null) => void
+  /** Full scale record for THIS page (ratio + source + trust), when known. */
+  pageScale?: PageScale | null
+  /** Apply a stated drawing scale, e.g. `1/4" = 1'-0"`. */
+  onScaleEntry?: (page: number, input: string) => void
+  /** Pixels per PAPER inch for this page; null disables stated-scale entry. */
+  pxPerPaperInch?: number | null
   /** Persisted markup for this JOB (filtered to `page` internally). */
   markups?: Markup[]
   onMarkupCreate?: (m: Markup) => void
@@ -66,6 +74,7 @@ const HIT_SLOP_SCREEN_PX = 6
  */
 export default function PlanViewer({
   src, page, alt, calibration, onCalibrationChange,
+  pageScale = null, onScaleEntry, pxPerPaperInch = null,
   markups = [], onMarkupCreate, onMarkupUpdate, onMarkupDelete, onClearPage,
   children, onPageSize,
 }: Props) {
@@ -91,6 +100,9 @@ export default function PlanViewer({
   const [chain, setChain] = useState<PagePoint[]>([])
   const [countLabel, setCountLabel] = useState('')
   const [showResults, setShowResults] = useState(false)
+  const [scaleOpen, setScaleOpen] = useState(false)
+  const [scaleInput, setScaleInput] = useState('')
+  const [scaleError, setScaleError] = useState('')
   const [confirmClear, setConfirmClear] = useState(false)
 
   const panning = useRef<{ x: number; y: number } | null>(null)
@@ -428,14 +440,34 @@ export default function PlanViewer({
         </div>
         <div className="plan-scale-state">
           {calibration ? (
-            <span className="plan-cal ok" title={`${formatFeetInches(calibration.refInches)} over ${Math.round(calibration.refPagePx)} page px`}>
-              Scale set
+            <span className={`plan-cal ${pageScale?.status === 'suggested' ? 'suggested' : 'ok'}`}
+              title={`${formatFeetInches(calibration.refInches)} over ${Math.round(calibration.refPagePx)} page px`}>
+              {/* The number AND where it came from: an estimator must never
+                  mistake a machine's guess for a confirmed measuring basis. */}
+              Scale: {pageScale?.label || 'set by calibration'}
+              <span className="plan-scale-src">
+                Source: {sourceLabel(pageScale?.source ?? 'manual_calibration')}
+                {pageScale?.status === 'suggested' && ' · unconfirmed'}
+                {pageScale?.confidence != null && ` · ${Math.round(pageScale.confidence * 100)}%`}
+              </span>
               <button className="plan-recal" onClick={() => { onCalibrationChange(page, null); selectTool('calibrate') }}>
                 recalibrate
               </button>
+              {onScaleEntry && (
+                <button className="plan-recal" onClick={() => { setScaleOpen((v) => !v); setScaleError('') }}>
+                  set scale
+                </button>
+              )}
             </span>
           ) : (
-            <span className="plan-cal warn">Page {page} not calibrated</span>
+            <span className="plan-cal warn">
+              Page {page} has no scale
+              {onScaleEntry && (
+                <button className="plan-recal" onClick={() => { setScaleOpen((v) => !v); setScaleError('') }}>
+                  set scale
+                </button>
+              )}
+            </span>
           )}
           {pageTakeoffs.length > 0 && (
             <span className="plan-markup-count">
@@ -560,6 +592,47 @@ export default function PlanViewer({
         {tool === 'calibrate' && pendingCal == null && (
           <div className="plan-readout">
             {ptA ? 'Click the second point of a known dimension' : 'Click the first point of a known dimension'}
+          </div>
+        )}
+
+        {/* Stated drawing scale. Needs the page's paper size: an architectural
+            scale is defined against paper inches, page space is pixels. */}
+        {scaleOpen && (
+          <div className="plan-scale-entry" onPointerDown={(e) => e.stopPropagation()}>
+            <div className="plan-scale-head">Set drawing scale · page {page}</div>
+            {pxPerPaperInch ? (
+              <>
+                <div className="plan-scale-grid">
+                  {[...ARCHITECTURAL_SCALES, ...ENGINEERING_SCALES].map((sc) => (
+                    <button key={sc.label} className="plan-tool"
+                      onClick={() => { onScaleEntry?.(page, sc.label); setScaleOpen(false) }}>
+                      {sc.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="plan-scale-custom">
+                  <input value={scaleInput} placeholder={`or type: 1/4" = 1'-0"`}
+                    onChange={(e) => { setScaleInput(e.target.value); setScaleError('') }}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter') return
+                      if (parseScale(scaleInput) == null) { setScaleError('Not a scale we can read.'); return }
+                      onScaleEntry?.(page, scaleInput); setScaleOpen(false); setScaleInput('')
+                    }} />
+                  <button className="plan-tool is-active" onClick={() => {
+                    if (parseScale(scaleInput) == null) { setScaleError('Not a scale we can read.'); return }
+                    onScaleEntry?.(page, scaleInput); setScaleOpen(false); setScaleInput('')
+                  }}>Apply</button>
+                  <button className="plan-tool" onClick={() => setScaleOpen(false)}>Close</button>
+                </div>
+                {scaleError && <div className="plan-cal-error">{scaleError}</div>}
+              </>
+            ) : (
+              <div className="plan-scale-unavailable">
+                This page's paper size is unavailable, so a stated scale cannot be
+                converted. Use two-point Calibrate instead.
+                <button className="plan-tool" onClick={() => setScaleOpen(false)}>Close</button>
+              </div>
+            )}
           </div>
         )}
 

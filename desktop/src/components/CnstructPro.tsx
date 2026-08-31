@@ -5,7 +5,7 @@ import {
   primeProJobToken,
   getProProgress, getProJob, PRO_BASE,
   listProMarkups, saveProMarkup, deleteProMarkup, clearProMarkups,
-  getProCalibrations, saveProCalibration, clearProCalibration,
+  getProCalibrations, saveProCalibration, clearProCalibration, getProPageInfo,
 } from '../proApi'
 import type { ProProgressEvent } from '../proApi'
 import type { ProJob, ProArtifact, ProRow } from '../proApi'
@@ -16,6 +16,8 @@ import BarlistTable from './BarlistTable'
 import PlanViewer from './PlanViewer'
 import type { Calibration } from '../lib/planCoords'
 import type { Markup } from '../lib/markup'
+import type { PageScale, ScaleSource } from '../lib/scale'
+import { pageScaleFromCalibration, pageScaleFromEntry, statusForSource, toCalibration } from '../lib/scale'
 import ProRayPanel from './ProRayPanel'
 import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
@@ -254,6 +256,10 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   const [calByPage, setCalByPage] = useState<Record<number, Calibration | null>>({})
   // Plan-workspace markup for the whole job (PlanViewer filters to its page).
   const [markups, setMarkups] = useState<Markup[]>([])
+  // Full scale record per page (ratio + source + trust), and the paper-size
+  // measurement a stated scale needs to become a measuring basis.
+  const [scaleByPage, setScaleByPage] = useState<Record<number, PageScale | null>>({})
+  const [pxPerInchByPage, setPxPerInchByPage] = useState<Record<number, number | null>>({})
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [noteDraft, setNoteDraft] = useState('')
@@ -384,6 +390,29 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   }, [rows, job?.page_count])
   const activePage = docPages.includes(pageNum) ? pageNum : (docPages[0] ?? 1)
 
+  // Paper size for the page on screen. Needed before a stated architectural
+  // scale can be converted into a measuring basis, and cached per page since
+  // the renderer's effective DPI varies page to page.
+  useEffect(() => {
+    const jobId = job?.job_id
+    if (!jobId || !activePage) return
+    if (pxPerInchByPage[activePage] !== undefined) return
+    let cancelled = false
+    getProPageInfo(jobId, activePage)
+      .then((info) => {
+        if (!cancelled) {
+          setPxPerInchByPage((prev) => ({ ...prev, [activePage]: info.px_per_paper_inch }))
+        }
+      })
+      .catch(() => {
+        // Without paper size only two-point calibration is offered; not fatal.
+        if (!cancelled) setPxPerInchByPage((prev) => ({ ...prev, [activePage]: null }))
+      })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job?.job_id, activePage])
+
+
   const selectedRow = useMemo(
     () => (rows && selectedIdx != null ? rows.find((r) => Number(r._row_idx) === selectedIdx) ?? null : null),
     [rows, selectedIdx],
@@ -397,11 +426,19 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     setCalByPage((prev) => ({ ...prev, [page]: cal }))
     if (!job) return
     const jobId = job.job_id
-    const save = cal
+    // A two-point calibration also implies a drawing ratio once the page's
+    // paper size is known, so record it — the estimator sees "1/4\" = 1'-0\""
+    // rather than an opaque pixel factor.
+    const scale = cal ? pageScaleFromCalibration(page, cal, pxPerInchByPage[page] ?? null) : null
+    setScaleByPage((prev) => ({ ...prev, [page]: scale }))
+    const save = cal && scale
       ? saveProCalibration(jobId, page, {
           inches_per_page_px: cal.inchesPerPagePx,
           ref_page_px: cal.refPagePx,
           ref_inches: cal.refInches,
+          source: 'manual_calibration',
+          label: scale.label,
+          scale_factor: scale.scaleFactor,
         })
       : clearProCalibration(jobId, page)
     // Local state already reflects the change; a failed write must not wipe
@@ -421,14 +458,31 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
       ])
       setMarkups(mk)
       const byPage: Record<number, Calibration | null> = {}
+      const scales: Record<number, PageScale | null> = {}
       for (const [pg, c] of Object.entries(cals)) {
-        byPage[Number(pg)] = {
+        const p = Number(pg)
+        byPage[p] = {
           inchesPerPagePx: c.inches_per_page_px,
           refPagePx: c.ref_page_px,
           refInches: c.ref_inches,
         }
+        const src = (c.source ?? 'manual_calibration') as ScaleSource
+        scales[p] = {
+          page: p,
+          inchesPerPagePx: c.inches_per_page_px,
+          scaleFactor: c.scale_factor ?? null,
+          label: c.label ?? '',
+          source: src,
+          status: (c.status as PageScale['status']) ?? statusForSource(src),
+          confidence: c.confidence ?? null,
+          refPagePx: c.ref_page_px,
+          refInches: c.ref_inches,
+          createdAt: c.created_at,
+          updatedAt: c.updated_at,
+        }
       }
       setCalByPage(byPage)
+      setScaleByPage(scales)
     } catch {
       // Plan state is additive; never block the barlist on it.
     }
@@ -456,6 +510,26 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     if (!job) return
     setMarkups((prev) => prev.filter((x) => x.page !== page))
     clearProMarkups(job.job_id, page).catch(() => reloadPlanState(job.job_id))
+  }
+
+  /** Apply a stated drawing scale (e.g. `1/4" = 1'-0"`) to one page. */
+  function setPageScaleEntry(page: number, input: string) {
+    const scale = pageScaleFromEntry(page, input, pxPerInchByPage[page] ?? null)
+    if (!scale) {
+      setError(`Could not apply the scale "${input}" to page ${page}.`)
+      return
+    }
+    setScaleByPage((prev) => ({ ...prev, [page]: scale }))
+    setCalByPage((prev) => ({ ...prev, [page]: toCalibration(scale) }))
+    if (!job) return
+    saveProCalibration(job.job_id, page, {
+      inches_per_page_px: scale.inchesPerPagePx,
+      ref_page_px: scale.refPagePx ?? 1,
+      ref_inches: scale.refInches ?? scale.inchesPerPagePx,
+      source: 'manual_scale_entry',
+      label: scale.label,
+      scale_factor: scale.scaleFactor,
+    }).catch((e) => setError(`Could not save the page scale: ${(e as Error).message}`))
   }
 
   function selectRow(r: ProRow) {
@@ -993,6 +1067,9 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                   page={activePage}
                   calibration={calByPage[activePage] ?? null}
                   onCalibrationChange={setPageCalibration}
+                  pageScale={scaleByPage[activePage] ?? null}
+                  onScaleEntry={setPageScaleEntry}
+                  pxPerPaperInch={pxPerInchByPage[activePage] ?? null}
                   markups={markups}
                   onMarkupCreate={onMarkupCreate}
                   onMarkupUpdate={onMarkupUpdate}
@@ -1176,6 +1253,9 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                       page={activePage}
                       calibration={calByPage[activePage] ?? null}
                       onCalibrationChange={setPageCalibration}
+                      pageScale={scaleByPage[activePage] ?? null}
+                      onScaleEntry={setPageScaleEntry}
+                      pxPerPaperInch={pxPerInchByPage[activePage] ?? null}
                       markups={markups}
                       onMarkupCreate={onMarkupCreate}
                       onMarkupUpdate={onMarkupUpdate}

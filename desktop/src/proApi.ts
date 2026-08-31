@@ -488,6 +488,34 @@ export interface ProCalibration {
   inches_per_page_px: number
   ref_page_px: number
   ref_inches: number
+  // Track B4: where this page's scale came from and how far to trust it.
+  source?: string
+  status?: string
+  label?: string
+  scale_factor?: number | null
+  confidence?: number | null
+  created_at?: string
+  updated_at?: string
+}
+
+/** Rendered pixel size AND paper size for one page — the pair needed to turn a
+ *  stated architectural scale into a measuring basis. */
+export interface ProPageInfo {
+  page: number
+  width_px: number
+  height_px: number
+  width_pt: number | null
+  height_pt: number | null
+  px_per_paper_inch: number | null
+}
+
+export async function getProPageInfo(jobId: string, page: number): Promise<ProPageInfo> {
+  const res = await fetch(
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/pages/${page}/info`,
+    { headers: proHeaders() },
+  )
+  if (!res.ok) throw await proError(res)
+  return res.json() as Promise<ProPageInfo>
 }
 
 export async function getProCalibrations(jobId: string): Promise<Record<number, ProCalibration>> {
@@ -502,7 +530,7 @@ export async function getProCalibrations(jobId: string): Promise<Record<number, 
 
 export async function saveProCalibration(
   jobId: string, page: number, cal: ProCalibration,
-): Promise<void> {
+): Promise<{ ok: boolean; skipped_reason?: string | null }> {
   const res = await fetch(
     `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/calibration/${page}`,
     {
@@ -512,6 +540,9 @@ export async function saveProCalibration(
     },
   )
   if (!res.ok) throw await proError(res)
+  // ok:false is not an error — it means a suggested scale declined to
+  // overwrite one a human confirmed.
+  return res.json() as Promise<{ ok: boolean; skipped_reason?: string | null }>
 }
 
 export async function clearProCalibration(jobId: string, page: number): Promise<void> {
