@@ -14,8 +14,11 @@ import type { TakeoffKind } from '../lib/takeoff'
 import { rectSides, takeoffValue } from '../lib/takeoff'
 import type { PageScale } from '../lib/scale'
 import { ARCHITECTURAL_SCALES, ENGINEERING_SCALES, parseScale, sourceLabel } from '../lib/scale'
-import type { EvidenceLink, LayerVisibility } from '../lib/evidence'
-import { DEFAULT_LAYERS, denormalizeBBox, evidenceCenter, isLayerVisible, linksForPage } from '../lib/evidence'
+import type { EvidenceLink, LayerVisibility, StructureRegion } from '../lib/evidence'
+import {
+  DEFAULT_LAYERS, denormalizeBBox, evidenceCenter, isLayerVisible, linksForPage,
+  structureRegionsForPage,
+} from '../lib/evidence'
 
 export type PlanTool =
   | 'pan' | 'select' | 'calibrate' | 'measure'
@@ -60,6 +63,11 @@ interface Props {
    * simply not drawn; nothing here is inferred from text.
    */
   evidence?: EvidenceLink[]
+  /**
+   * Structure/detail regions for this JOB. Context only — a separate layer and
+   * a separate visual language, never clickable as bar evidence.
+   */
+  structures?: StructureRegion[]
   /** Entity (barlist row) currently selected, from either direction. */
   selectedEntityId?: string | null
   /** Fired when the user clicks an evidence box: drawing -> barlist. */
@@ -73,6 +81,35 @@ interface Props {
   children?: ReactNode
   /** Reported so callers can keep using natural page size (e.g. bbox math). */
   onPageSize?: (size: Size) => void
+}
+
+/**
+ * Tool glyphs. Inline SVG (no icon dependency, no font) drawn on a 16x16 grid
+ * with currentColor, so each one inherits the button's active/disabled state.
+ * Each glyph depicts what the tool DOES — the shape it produces — rather than
+ * a generic abstract mark.
+ */
+const TOOL_ICONS: Record<PlanTool, ReactNode> = {
+  // Open hand.
+  pan: <path d="M5 8V4.5a1 1 0 0 1 2 0V8m0-.5V3.5a1 1 0 0 1 2 0V8m0-.5v-3a1 1 0 0 1 2 0V9m0-2.5a1 1 0 0 1 2 0V11a4 4 0 0 1-4 4H8.5A5.5 5.5 0 0 1 3 9.5V8.5a1 1 0 0 1 2 0" />,
+  // Arrow cursor.
+  select: <path d="M4 2.5l8 5.5-3.5.8L10.5 13 9 13.7 6.8 9.9 4 12z" />,
+  // Ruler between two endpoints — setting the scale.
+  calibrate: <><path d="M2 11.5L11.5 2" /><path d="M1.5 12.5l2 2M4 10l1.5 1.5M6.5 7.5L8 9M9 5l1.5 1.5" /><circle cx="12.8" cy="1.2" r="1.2" /></>,
+  // Dimension line with end ticks.
+  measure: <><path d="M2 8h12M3 5.5v5M13 5.5v5" /></>,
+  rectangle: <rect x="2.5" y="3.5" width="11" height="9" rx="1" />,
+  point: <><circle cx="8" cy="8" r="2.5" /><path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15" /></>,
+  // Sticky note with a folded corner.
+  note: <><path d="M3 2.5h7l3 3v8H3z" /><path d="M10 2.5v3h3" /><path d="M5.5 8h5M5.5 10.5h3" /></>,
+  freehand: <path d="M2 11c2-4 3 2 5-1s2-5 3-3 1 5 4 3" />,
+  // Connected segments.
+  polyline: <><path d="M2.5 12l3.5-6 3 3.5 4.5-7" /><circle cx="2.5" cy="12" r="1.3" /><circle cx="13.5" cy="2.5" r="1.3" /></>,
+  // Closed polygon.
+  area: <path d="M8 2l5.5 4-2 7.5h-7L2.5 6z" />,
+  rect_area: <><rect x="2.5" y="4" width="11" height="8" rx="1" /><path d="M2.5 4l11 8M13.5 4l-11 8" /></>,
+  // Tally marks.
+  count: <path d="M3 3v10M6 3v10M9 3v10M1.5 11.5l10-8" />,
 }
 
 const ZOOM_STEP = 1.25
@@ -93,7 +130,7 @@ export default function PlanViewer({
   src, page, alt, calibration, onCalibrationChange,
   pageScale = null, onScaleEntry, pxPerPaperInch = null,
   markups = [], onMarkupCreate, onMarkupUpdate, onMarkupDelete, onClearPage,
-  evidence = [], selectedEntityId = null, onEvidenceSelect, focusNonce = 0,
+  evidence = [], structures = [], selectedEntityId = null, onEvidenceSelect, focusNonce = 0,
   children, onPageSize,
 }: Props) {
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -135,10 +172,19 @@ export default function PlanViewer({
   // drawn set entirely — a row we cannot locate gets no box rather than a
   // plausible-looking one.
   const pageEvidence = linksForPage(evidence, page)
+  // Every recorded region, not just the primary one: a bar read from two
+  // places on the sheet is shown in both, with the corroborating region drawn
+  // more faintly so the primary still reads as the main citation.
   const drawnEvidence = pageSize
-    ? pageEvidence.flatMap((l) => {
-      const box = denormalizeBBox(l.bbox_normalized, pageSize)
-      return box ? [{ link: l, box }] : []
+    ? pageEvidence.flatMap((link) => link.regions.flatMap((region, i) => {
+      const box = denormalizeBBox(region.bbox_normalized, pageSize)
+      return box ? [{ link, region, box, key: `${link.id}_r${i}` }] : []
+    }))
+    : []
+  const pageStructures = pageSize
+    ? structureRegionsForPage(structures, page).flatMap((r) => {
+      const box = denormalizeBBox(r.bbox_normalized, pageSize)
+      return box ? [{ region: r, box }] : []
     })
     : []
 
@@ -218,8 +264,10 @@ export default function PlanViewer({
     const el = canvasRef.current
     if (!el || !pageSize) return
     const ro = new ResizeObserver(() => setTf((prev) => {
+      // Only rescue a view that is now smaller than fit-page; never undo a
+      // zoom the user chose.
       const fitted = fitPage(pageSize, rect())
-      return prev.scale <= fitted.scale ? fitted : prev
+      return prev.scale < fitted.scale ? fitted : prev
     }))
     ro.observe(el)
     return () => ro.disconnect()
@@ -245,7 +293,15 @@ export default function PlanViewer({
     const size = { w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight }
     setPageSize(size)
     onPageSize?.(size)
-    setTf(fitPage(size, rect()))
+    // Open at fit-WIDTH, not fit-page. A sheet is worked on by reading detail,
+    // and fit-page on a portrait sheet in a wide workspace leaves the drawing
+    // too small to read — you would zoom in immediately every time. Scrolling
+    // down a full-width sheet is how every other plan tool behaves.
+    const r = rect()
+    const byWidth = fitWidth(size, r)
+    const byPage = fitPage(size, r)
+    // ...unless the sheet is landscape, where fit-page already fills the width.
+    setTf(byWidth.scale > byPage.scale ? byWidth : byPage)
   }
 
   function toPage(e: React.PointerEvent): PagePoint {
@@ -488,7 +544,10 @@ export default function PlanViewer({
               title={title}
               disabled={needsScale(t)}
             >
-              {label}
+              <svg className="plan-tool-ico" viewBox="0 0 16 16" aria-hidden="true">
+                {TOOL_ICONS[t]}
+              </svg>
+              <span>{label}</span>
             </button>
           ))}
         </div>
@@ -511,6 +570,13 @@ export default function PlanViewer({
           {([
             ['aiEvidence', `AI evidence${drawnEvidence.length ? ` (${drawnEvidence.length})` : ''}`,
               'Regions the extraction cited for rows on this page'],
+            // Offered only when the job actually has structure geometry —
+            // no dead switch on jobs that recorded none.
+            ...(pageStructures.length
+              ? [['structures', `Structures (${pageStructures.length})`,
+                  'Structure/detail regions the extraction recorded. Context only — not bar evidence.'] as
+                  [keyof LayerVisibility, string, string]]
+              : []),
             ['userMarkup', 'Markup', 'Your rectangles, points and notes'],
             ['measurements', 'Measurements', 'Distances, areas and counts'],
           ] as [keyof LayerVisibility, string, string][]).map(([k, label, title]) => (
@@ -591,10 +657,22 @@ export default function PlanViewer({
               {/* AI evidence — the same page-space overlay path as user markup,
                   but a separate, separately toggleable layer, drawn beneath it
                   so a detailer's own marks always win visually. */}
-              {layers.aiEvidence && drawnEvidence.map(({ link, box }) => (
+              {/* Structure/detail context, beneath everything. Dotted and
+                  unclickable so it can never be mistaken for, or act as, the
+                  evidence for an individual bar. */}
+              {layers.structures && pageStructures.map(({ region, box }) => (
+                <rect key={region.id} className="mk mk-structure-region"
+                  x={box.x} y={box.y} width={box.w} height={box.h}
+                  strokeWidth={1.5 * inv}>
+                  <title>{`${region.element_label || region.element_type} (structure)`}</title>
+                </rect>
+              ))}
+              {layers.aiEvidence && drawnEvidence.map(({ link, region, box, key }) => (
                 <rect
-                  key={link.id}
-                  className={`mk mk-ai-evidence${link.entity_id === selectedEntityId ? ' is-selected' : ''}`}
+                  key={key}
+                  className={'mk mk-ai-evidence'
+                    + (region.primary ? '' : ' is-corroborating')
+                    + (link.entity_id === selectedEntityId ? ' is-selected' : '')}
                   x={box.x} y={box.y} width={box.w} height={box.h}
                   strokeWidth={2 * inv}
                   onPointerDown={(e) => {
@@ -603,7 +681,10 @@ export default function PlanViewer({
                     onEvidenceSelect?.(link)
                   }}
                 >
-                  <title>{link.evidence_text || 'AI evidence'}</title>
+                  <title>
+                    {region.text || link.evidence_text || 'AI evidence'}
+                    {region.primary ? '' : ` — also read from ${region.source_kind}`}
+                  </title>
                 </rect>
               ))}
               {/* Saved markup */}

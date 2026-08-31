@@ -184,16 +184,20 @@ describe('layer toggles', () => {
   });
 
   it('hides only the toggled layer', () => {
-    const onlyMarkup = { aiEvidence: false, userMarkup: true, measurements: false };
+    const onlyMarkup = { aiEvidence: false, structures: false, userMarkup: true, measurements: false };
     expect(isLayerVisible('ai_evidence', onlyMarkup)).toBe(false);
     expect(isLayerVisible('rectangle', onlyMarkup)).toBe(true);
     expect(isLayerVisible('area', onlyMarkup)).toBe(false);
   });
 
   it('defaults to everything visible', () => {
-    expect(DEFAULT_LAYERS).toEqual({ aiEvidence: true, userMarkup: true, measurements: true });
+    expect(DEFAULT_LAYERS).toEqual({
+      aiEvidence: true, structures: false, userMarkup: true, measurements: true,
+    });
     for (const t of ['ai_evidence', 'note', 'polyline']) {
       expect(isLayerVisible(t, DEFAULT_LAYERS)).toBe(true);
     }
+    // Structures are context, not the thing being checked — off by default.
+    expect(isLayerVisible('structure_region', DEFAULT_LAYERS)).toBe(false);
   });
 });
