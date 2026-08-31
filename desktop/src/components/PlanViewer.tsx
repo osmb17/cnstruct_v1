@@ -475,7 +475,10 @@ export default function PlanViewer({
 
   return (
     <div className="plan-viewer">
-      <div className="plan-toolbar">
+      {/* Vertical tool rail. Tools are a fixed palette, so they belong in a
+          column that never reflows — the old wrapping toolbar grew to three
+          rows on a narrow pane and ate the sheet's vertical space. */}
+      <div className="plan-rail">
         <div className="plan-tools">
           {TOOLS.map(([t, label, title]) => (
             <button
@@ -489,6 +492,10 @@ export default function PlanViewer({
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="plan-main">
+        <div className="plan-topbar">
         <div className="plan-zoom">
           <button className="plan-tool" onClick={() => setTf((p) => zoomByAtCenter(p, 1 / ZOOM_STEP, rect()))} title="Zoom out">−</button>
           <span className="plan-zoom-pct mono">{zoomPct}%</span>
@@ -870,6 +877,7 @@ export default function PlanViewer({
             <button className="plan-tool" onClick={() => setConfirmClear(false)}>Cancel</button>
           </div>
         )}
+      </div>
       </div>
     </div>
   )

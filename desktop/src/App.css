@@ -500,24 +500,44 @@ table.barlist td.col-ref, table.barlist th.col-ref { text-align: left; }
 }
 
 /* ── Plan viewer (zoom / pan / calibrate / measure) ───────── */
-.plan-viewer { display: flex; flex-direction: column; gap: 8px; }
-
-.plan-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 6px 8px;
+/* Layout: fixed tool rail on the left, one thin status strip on top, and the
+   sheet taking everything else. The tools are a fixed palette, so a column
+   that never reflows beats a toolbar that wrapped to three rows on a narrow
+   pane and pushed the drawing off screen. */
+.plan-viewer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+.plan-rail {
+  padding: 6px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
-.plan-tools, .plan-zoom { display: inline-flex; align-items: center; gap: 4px; }
-/* Twelve tools no longer fit one row on a narrow pane — wrap instead of
-   clipping the last few (Rect area / Count were being cut off). */
-.plan-tools { flex-wrap: wrap; }
-.plan-zoom { flex-wrap: wrap; margin-left: auto; }
-.plan-zoom { margin-left: auto; }
+.plan-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.plan-topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 5px 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+/* The rail: one tool per row, all labels left-aligned so the column reads as
+   a list rather than a ragged cloud of pills. */
+.plan-tools { display: flex; flex-direction: column; gap: 3px; }
+.plan-rail .plan-tool {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 5px 9px;
+}
+.plan-zoom { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .plan-tool {
   font-size: 0.78rem;
   font-weight: 600;
@@ -538,7 +558,14 @@ table.barlist td.col-ref, table.barlist th.col-ref { text-align: left; }
   min-width: 46px;
   text-align: center;
 }
-.plan-scale-state { font-size: 0.74rem; width: 100%; }
+.plan-scale-state {
+  font-size: 0.74rem;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-left: auto;      /* sits at the right of the strip, not on its own row */
+}
 .plan-cal.ok { color: #166534; font-weight: 600; }
 .plan-cal.warn { color: #92400e; font-weight: 600; }
 .plan-recal, .plan-clear-page {
@@ -553,8 +580,10 @@ table.barlist td.col-ref, table.barlist th.col-ref { text-align: left; }
 
 .plan-canvas {
   position: relative;
-  height: 62vh;
-  min-height: 340px;
+  /* Was 62vh with a three-row toolbar above it. The rail is beside the sheet
+     now, so the drawing can have the height back. */
+  height: 78vh;
+  min-height: 420px;
   overflow: hidden;
   background: var(--panel);
   border: 1px solid var(--line);
