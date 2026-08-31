@@ -4,6 +4,8 @@ import {
   proArtifactUrl, proPageImageUrl, proXlsxUrl, overrideProRow, acceptProRows,
   primeProJobToken,
   getProProgress, getProJob, PRO_BASE,
+  listProMarkups, saveProMarkup, deleteProMarkup, clearProMarkups,
+  getProCalibrations, saveProCalibration, clearProCalibration,
 } from '../proApi'
 import type { ProProgressEvent } from '../proApi'
 import type { ProJob, ProArtifact, ProRow } from '../proApi'
@@ -13,6 +15,7 @@ import { getJobFeedback, setJobFeedback } from '../proApi'
 import BarlistTable from './BarlistTable'
 import PlanViewer from './PlanViewer'
 import type { Calibration } from '../lib/planCoords'
+import type { Markup } from '../lib/markup'
 import ProRayPanel from './ProRayPanel'
 import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
@@ -220,6 +223,25 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   useEffect(() => {
     if (job?.job_id) void primeProJobToken(job.job_id)
   }, [job?.job_id])
+
+  // Safety net: a job that has reached a terminal state is not "busy", whatever
+  // happened to the run that adopted it. Without this, opening a job by URL
+  // could strand busy=true and leave Generate Barlist disabled forever — the
+  // seed effect's abort guard can skip its own finally, and StrictMode's
+  // second pass returns early on the seededRef guard so nobody clears it.
+  useEffect(() => {
+    const st = job?.status
+    if (st === 'rendered' || st === 'completed' || st === 'failed') setBusy(false)
+  }, [job?.status])
+
+  // Load this job's saved plan-workspace state (markup + per-page scale) when
+  // the job changes. This is what makes markup survive navigation and reload.
+  useEffect(() => {
+    const jobId = job?.job_id
+    if (!jobId) { setMarkups([]); setCalByPage({}); return }
+    void reloadPlanState(jobId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job?.job_id])
   const [artifacts, setArtifacts] = useState<ProArtifact[]>([])
   const [rows, setRows] = useState<ProRow[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -230,6 +252,8 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   // Sheet scale is per page and lives with the job on screen. Stored against
   // canonical page-space distance, so zoom/pan/resize never disturb it.
   const [calByPage, setCalByPage] = useState<Record<number, Calibration | null>>({})
+  // Plan-workspace markup for the whole job (PlanViewer filters to its page).
+  const [markups, setMarkups] = useState<Markup[]>([])
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [noteDraft, setNoteDraft] = useState('')
@@ -367,9 +391,71 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   const selBox = selectedRow ? parseBBox(selectedRow.BBox) : null
 
   // Per-page scale. Kept in one place so the sheet viewer and the review
-  // workspace share the same calibration for a given page.
+  // workspace share the same calibration, and persisted with the job so a
+  // calibrated sheet stays calibrated across reloads and reviewers.
   function setPageCalibration(page: number, cal: Calibration | null) {
     setCalByPage((prev) => ({ ...prev, [page]: cal }))
+    if (!job) return
+    const jobId = job.job_id
+    const save = cal
+      ? saveProCalibration(jobId, page, {
+          inches_per_page_px: cal.inchesPerPagePx,
+          ref_page_px: cal.refPagePx,
+          ref_inches: cal.refInches,
+        })
+      : clearProCalibration(jobId, page)
+    // Local state already reflects the change; a failed write must not wipe
+    // the user's calibration mid-session, so surface it and move on.
+    save.catch((e) => setError(`Could not save the page scale: ${(e as Error).message}`))
+  }
+
+  // ── Markup persistence ───────────────────────────────────────────────────
+  // Optimistic: the drawing appears immediately, then the write is confirmed.
+  // A failed write reloads from the server so the screen can never disagree
+  // with what is actually stored.
+  async function reloadPlanState(jobId: string) {
+    try {
+      const [mk, cals] = await Promise.all([
+        listProMarkups(jobId),
+        getProCalibrations(jobId),
+      ])
+      setMarkups(mk)
+      const byPage: Record<number, Calibration | null> = {}
+      for (const [pg, c] of Object.entries(cals)) {
+        byPage[Number(pg)] = {
+          inchesPerPagePx: c.inches_per_page_px,
+          refPagePx: c.ref_page_px,
+          refInches: c.ref_inches,
+        }
+      }
+      setCalByPage(byPage)
+    } catch {
+      // Plan state is additive; never block the barlist on it.
+    }
+  }
+
+  function onMarkupCreate(m: Markup) {
+    if (!job) return
+    setMarkups((prev) => [...prev, m])
+    saveProMarkup(job.job_id, m).catch(() => reloadPlanState(job.job_id))
+  }
+
+  function onMarkupUpdate(m: Markup) {
+    if (!job) return
+    setMarkups((prev) => prev.map((x) => (x.id === m.id ? m : x)))
+    saveProMarkup(job.job_id, m).catch(() => reloadPlanState(job.job_id))
+  }
+
+  function onMarkupDelete(id: string) {
+    if (!job) return
+    setMarkups((prev) => prev.filter((x) => x.id !== id))
+    deleteProMarkup(job.job_id, id).catch(() => reloadPlanState(job.job_id))
+  }
+
+  function onClearPage(page: number) {
+    if (!job) return
+    setMarkups((prev) => prev.filter((x) => x.page !== page))
+    clearProMarkups(job.job_id, page).catch(() => reloadPlanState(job.job_id))
   }
 
   function selectRow(r: ProRow) {
@@ -907,6 +993,11 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                   page={activePage}
                   calibration={calByPage[activePage] ?? null}
                   onCalibrationChange={setPageCalibration}
+                  markups={markups}
+                  onMarkupCreate={onMarkupCreate}
+                  onMarkupUpdate={onMarkupUpdate}
+                  onMarkupDelete={onMarkupDelete}
+                  onClearPage={onClearPage}
                 />
               </div>
             </div>
@@ -1085,6 +1176,11 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                       page={activePage}
                       calibration={calByPage[activePage] ?? null}
                       onCalibrationChange={setPageCalibration}
+                      markups={markups}
+                      onMarkupCreate={onMarkupCreate}
+                      onMarkupUpdate={onMarkupUpdate}
+                      onMarkupDelete={onMarkupDelete}
+                      onClearPage={onClearPage}
                     >
                       {/* Evidence box in PAGE space — the viewer's transform
                           scales and pans it with the sheet, so no percentage

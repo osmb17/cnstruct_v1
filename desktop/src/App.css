@@ -537,7 +537,7 @@ table.barlist td.col-ref, table.barlist th.col-ref { text-align: left; }
 .plan-scale-state { font-size: 0.74rem; width: 100%; }
 .plan-cal.ok { color: #166534; font-weight: 600; }
 .plan-cal.warn { color: #92400e; font-weight: 600; }
-.plan-recal {
+.plan-recal, .plan-clear-page {
   margin-left: 6px;
   font-size: 0.72rem;
   background: none;
@@ -3854,3 +3854,72 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   .cutplan-step-value.is-big { font-size: 1.2rem; }
   .cutplan-run-line { grid-template-columns: 4.8rem minmax(0, 1fr); }
 }
+
+/* ── Plan markup (Track B2) ───────────────────────────────── */
+/* Geometry is drawn in PAGE space inside .plan-surface, so it scales and pans
+   with the sheet. Stroke widths are divided by scale in the component so they
+   stay hairline at any zoom. */
+.plan-geom .mk { fill: none; vector-effect: non-scaling-stroke; }
+.mk-rectangle { stroke: #2563eb; fill: rgba(37, 99, 235, 0.10); }
+.mk-point { stroke: #b45309; fill: rgba(180, 83, 9, 0.25); }
+.mk-note { stroke: #7c3aed; fill: rgba(124, 58, 237, 0.25); }
+.mk-freehand { stroke: rgba(250, 204, 21, 0.55); stroke-linecap: round; stroke-linejoin: round; }
+.mk-measurement { stroke: #b45309; fill: #fff; }
+.mk-draft { stroke-dasharray: 6 4; opacity: 0.9; }
+.mk-band.is-cal { stroke: #2563eb; fill: #fff; }
+.mk-band.is-measure { stroke: #b45309; fill: #fff; }
+.mk.is-selected { stroke: #dc2626; }
+.mk-selection {
+  fill: none;
+  stroke: #dc2626;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Counter-scaled labels: positioned in page space, drawn at constant size.
+   Distinct class from the SVG .mk-note marker so the two never collide. */
+.mk-note-box {
+  position: absolute;
+  max-width: 240px;
+  padding: 4px 8px;
+  font-size: 0.78rem;
+  background: #f5f3ff;
+  color: #4c1d95;
+  border: 1px solid #7c3aed;
+  border-radius: 6px;
+  pointer-events: none;
+  white-space: pre-wrap;
+}
+.mk-note-box.is-selected { border-color: #dc2626; box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.25); }
+.mk-measure-label {
+  position: absolute;
+  padding: 2px 6px;
+  font-size: 0.72rem;
+  background: rgba(26, 26, 26, 0.85);
+  color: #fff;
+  border-radius: 4px;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+.plan-markup-count { margin-left: 12px; color: var(--muted); }
+
+.plan-sel-actions, .plan-confirm {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  font-size: 0.78rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
+.plan-confirm { border-color: #dc2626; }
+
+.plan-canvas.tool-select { cursor: default; }
+.plan-canvas.tool-rectangle, .plan-canvas.tool-point,
+.plan-canvas.tool-note, .plan-canvas.tool-freehand { cursor: crosshair; }

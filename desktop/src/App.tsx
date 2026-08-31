@@ -167,7 +167,12 @@ export default function App() {
   // CnstructPRO bridge: whether the PRO backend answers, and a job started
   // from an order attachment for the PRO screen to adopt.
   const [proAvailable, setProAvailable] = useState(false)
-  const [proSeedJobId, setProSeedJobId] = useState<string | null>(null)
+  // `?job=<id>` opens a PRO job directly. Without it there is no way back to a
+  // job after a reload, which would make the plan workspace's saved markup and
+  // page scale unreachable — and the workspace un-shareable between reviewers.
+  const [proSeedJobId, setProSeedJobId] = useState<string | null>(
+    () => new URLSearchParams(window.location.search).get('job'),
+  )
 
   // Review & correct (Dane's correction flywheel): edit the generated barlist
   // against the reviewed one, store the (original, corrected, note) pairs, and

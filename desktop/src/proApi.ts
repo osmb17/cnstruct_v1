@@ -436,3 +436,88 @@ export async function pollProJob(
     await new Promise((r) => setTimeout(r, intervalMs))
   }
 }
+
+// ── Plan workspace: markups + per-page scale (Track B2) ─────────────────────
+// Markup geometry is canonical PAGE space; the source PDF is never modified.
+
+import type { Markup } from './lib/markup'
+import { sanitizeMarkups } from './lib/markup'
+
+export async function listProMarkups(jobId: string, page?: number): Promise<Markup[]> {
+  const qs = page == null ? '' : `?page=${page}`
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/markups${qs}`,
+    { headers: proHeaders() })
+  if (!res.ok) throw await proError(res)
+  const data = (await res.json()) as { markups?: unknown }
+  return sanitizeMarkups(data.markups)
+}
+
+export async function saveProMarkup(jobId: string, m: Markup): Promise<void> {
+  const res = await fetch(
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/markups/${encodeURIComponent(m.id)}`,
+    {
+      method: 'PUT',
+      headers: proHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        page: m.page, type: m.type, geometry: m.geometry,
+        source: m.source, metadata: m.metadata,
+      }),
+    },
+  )
+  if (!res.ok) throw await proError(res)
+}
+
+export async function deleteProMarkup(jobId: string, markupId: string): Promise<void> {
+  const res = await fetch(
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/markups/${encodeURIComponent(markupId)}`,
+    { method: 'DELETE', headers: proHeaders() },
+  )
+  if (!res.ok) throw await proError(res)
+}
+
+export async function clearProMarkups(jobId: string, page: number): Promise<number> {
+  const res = await fetch(
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/markups?page=${page}`,
+    { method: 'DELETE', headers: proHeaders() },
+  )
+  if (!res.ok) throw await proError(res)
+  return ((await res.json()) as { deleted?: number }).deleted ?? 0
+}
+
+export interface ProCalibration {
+  inches_per_page_px: number
+  ref_page_px: number
+  ref_inches: number
+}
+
+export async function getProCalibrations(jobId: string): Promise<Record<number, ProCalibration>> {
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/calibration`,
+    { headers: proHeaders() })
+  if (!res.ok) throw await proError(res)
+  const data = (await res.json()) as { pages?: Record<string, ProCalibration> }
+  const out: Record<number, ProCalibration> = {}
+  for (const [k, v] of Object.entries(data.pages ?? {})) out[Number(k)] = v
+  return out
+}
+
+export async function saveProCalibration(
+  jobId: string, page: number, cal: ProCalibration,
+): Promise<void> {
+  const res = await fetch(
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/calibration/${page}`,
+    {
+      method: 'PUT',
+      headers: proHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(cal),
+    },
+  )
+  if (!res.ok) throw await proError(res)
+}
+
+export async function clearProCalibration(jobId: string, page: number): Promise<void> {
+  const res = await fetch(
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/calibration/${page}`,
+    { method: 'DELETE', headers: proHeaders() },
+  )
+  if (!res.ok) throw await proError(res)
+}
