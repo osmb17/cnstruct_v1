@@ -5239,13 +5239,17 @@ def _plan_std_g2g4(type_label: str, mid_v: str, mid_b: str,
     T = _in8(t_in)
     RX = 1.0 + _PLAN_PADR * 0.45
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
+    # Only the first slot names T. Repeating "T = 9"" at all four corners just
+    # says the same thing four times; the other three are dimensions like any
+    # other on the sheet and read as the bare value (Waldo, 2026-08-30). They
+    # all stay clickable, so any of them still edits T.
     labels = [
         (RX, 0.905, f"T = {T}", _FS_T, 0, hs_t),
         (RX, 0.560, mid_v, _FS_DIM, 0, hs_v),
-        (RX, 0.215, f"T = {T}", _FS_T, 0, hs_t),
-        (0.115, 0.016, f"T = {T}", _FS_T, 0, hs_t),
+        (RX, 0.215, T, _FS_T, 0, hs_t),
+        (0.115, 0.016, T, _FS_T, 0, hs_t),
         (0.390, 0.016, mid_b, _FS_DIM, 0, hs_b),
-        (0.670, 0.016, f"T = {T}", _FS_T, 0, hs_t),
+        (0.670, 0.016, T, _FS_T, 0, hs_t),
     ]
     # ---- Bar-tag zones ----
     # The dim slots fix the box: right-hand ticks at y 0.905 / 0.560 / 0.215 are
