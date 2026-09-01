@@ -6,6 +6,7 @@ import {
   getProProgress, getProJob, PRO_BASE,
   listProMarkups, saveProMarkup, deleteProMarkup, clearProMarkups,
   getProCalibrations, saveProCalibration, clearProCalibration, getProPageInfo, getProAudit,
+  reviewProRow,
 } from '../proApi'
 import type { ProProgressEvent } from '../proApi'
 import type { ProJob, ProArtifact, ProRow } from '../proApi'
@@ -18,6 +19,11 @@ import type { Calibration, Size } from '../lib/planCoords'
 import type { Markup } from '../lib/markup'
 import type { PageScale, ScaleSource } from '../lib/scale'
 import { pageScaleFromCalibration, pageScaleFromEntry, statusForSource, toCalibration } from '../lib/scale'
+import type { ReviewFilter } from '../lib/review'
+import {
+  DERIVED_FIELDS, REVIEWABLE_FIELDS, cellText, changedFields, matchesReviewFilter, nextUnreviewed,
+  reviewProgress, reviewStatusOf, stepRow,
+} from '../lib/review'
 import type { EvidenceLink, RowLike, StructureRegion } from '../lib/evidence'
 import {
   evidenceCoverage, evidenceLinksFromRows, linkForEntity, structureRegionsFromAudit,
@@ -271,6 +277,11 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   const [focusNonce, setFocusNonce] = useState(0)
   // Structure/detail regions from the job's audit record. Context layer only.
   const [auditRecords, setAuditRecords] = useState<unknown>(null)
+  // Track B7 review surface.
+  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all')
+  const [correcting, setCorrecting] = useState(false)
+  const [rvDraft, setRvDraft] = useState<Record<string, string>>({})
+  const [reviewBusy, setReviewBusy] = useState(false)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [noteDraft, setNoteDraft] = useState('')
@@ -342,6 +353,14 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     }
     return rows
   }, [rows, filter])
+
+  // The review filter composes with the existing structure/ref filters rather
+  // than replacing them, so "unreviewed bars on this detail" works.
+  const visibleRows = useMemo(
+    () => filteredRows.filter((r) => matchesReviewFilter(r, reviewFilter)),
+    [filteredRows, reviewFilter],
+  )
+  const reviewStats = useMemo(() => reviewProgress(rows ?? []), [rows])
 
   // Rudus-style detail navigation: clicking a Ref pill filters to every bar
   // governed by that detail and lists the pages that cite it.
@@ -589,6 +608,71 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     setMarkups((prev) => prev.filter((x) => x.page !== page))
     clearProMarkups(job.job_id, page)
       .catch((e) => planWriteFailed(`clear the markups on page ${page}`, e))
+  }
+
+
+  // ── Track B7: confirm / correct ───────────────────────────────────────────
+  // Both go through one endpoint so a multi-field fix lands as ONE review
+  // decision. Failures are surfaced, never swallowed: the row is re-read from
+  // the server so the UI can't keep showing a change that did not persist.
+
+  async function submitReview(action: 'confirm' | 'correct', fields?: Record<string, string>) {
+    if (!job || selectedIdx == null) return
+    setReviewBusy(true)
+    try {
+      const res = await reviewProRow(job.job_id, selectedIdx, {
+        action, fields, note: noteDraft.trim(),
+      })
+      if (!res.banked) {
+        // The review persisted but the learning signal did not. Say so —
+        // silently losing it is how the bank ended up with zero corrections.
+        setError(`Review saved, but the correction log was not written`
+          + `${res.bank_error ? ` (${res.bank_error})` : ''}.`)
+      }
+      const data = await getProRows(job.job_id)
+      setRows(data.rows)
+      setCorrecting(false)
+      goNextUnreviewed(data.rows)
+    } catch (e) {
+      const detail = e instanceof Error && e.message ? ` (${e.message})` : ''
+      setError(`Could not save that ${action === 'confirm' ? 'confirmation' : 'correction'}${detail}. Nothing was changed.`)
+      if (job) getProRows(job.job_id).then((d) => setRows(d.rows)).catch(() => {})
+    } finally {
+      setReviewBusy(false)
+    }
+  }
+
+  function startCorrecting() {
+    if (!selectedRow) return
+    const d: Record<string, string> = {}
+    for (const f of REVIEWABLE_FIELDS) d[f.key] = cellText(selectedRow[f.key])
+    setRvDraft(d)
+    setCorrecting(true)
+  }
+
+  function saveCorrection() {
+    if (!selectedRow) return
+    const changed = changedFields(selectedRow, rvDraft)
+    if (!Object.keys(changed).length) {
+      // Nothing changed: that is a confirmation, not a correction. Say so
+      // rather than banking a no-op event.
+      setError('No values changed. Use Confirm to accept the row as extracted.')
+      return
+    }
+    void submitReview('correct', changed)
+  }
+
+  /** Move to the next row still needing review, and show it on the drawing. */
+  function goNextUnreviewed(list?: ProRow[]) {
+    const pool = (list ?? rows ?? []).filter((r) => matchesReviewFilter(r, reviewFilter))
+    const next = nextUnreviewed(pool.length ? pool : (list ?? rows ?? []), selectedIdx)
+    if (!next) { setSelectedIdx(null); return }
+    showRowOnDrawing(Number(next._row_idx))
+  }
+
+  function goStep(delta: 1 | -1) {
+    const next = stepRow(visibleRows, selectedIdx, delta)
+    if (next) showRowOnDrawing(Number(next._row_idx))
   }
 
   /** Apply a stated drawing scale (e.g. `1/4" = 1'-0"`) to one page. */
@@ -1313,19 +1397,42 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
               ) : (
                 <div className="pro-review">
                   <div className="pro-doc">
+                    {/* Sheet index. A real set is dozens of named sheets, so
+                        this is a scrollable list rather than a row of tabs
+                        that wraps off screen. The sheet name is the label
+                        estimators actually use; the page number stays visible
+                        because it is what every other panel refers to. */}
                     {docPages.length > 1 && (
-                      <div className="pro-doc-tabs">
-                        {docPages.map((p) => (
-                          <button
-                            key={p}
-                            className={`pro-filter-btn${p === activePage ? ' is-active' : ''}`}
-                            onClick={() => setPageNum(p)}
-                            title={sheetByPage.has(p) ? `Sheet ${sheetByPage.get(p)} (page ${p})` : `Page ${p}`}
-                          >
-                            {sheetByPage.get(p) ?? `Page ${p}`}
-                          </button>
-                        ))}
-                      </div>
+                      <nav className="pro-pages" aria-label="Sheets">
+                        <div className="pro-pages-head">
+                          <span>Sheets</span><span className="mono">{docPages.length}</span>
+                        </div>
+                        <ul>
+                          {docPages.map((p) => {
+                            const sheet = sheetByPage.get(p)
+                            const boxes = evidenceLinks.filter(
+                              (l) => l.page === p && l.bbox_normalized).length
+                            return (
+                              <li key={p}>
+                                <button
+                                  className={`pro-page-item${p === activePage ? ' is-active' : ''}`}
+                                  onClick={() => setPageNum(p)}
+                                  title={sheet ? `Sheet ${sheet} (page ${p})` : `Page ${p}`}
+                                >
+                                  <span className="pro-page-num mono">{p}</span>
+                                  <span className="pro-page-name">{sheet ?? `Page ${p}`}</span>
+                                  {boxes > 0 && (
+                                    <span className="pro-page-badge mono"
+                                      title={`${boxes} located evidence region${boxes === 1 ? '' : 's'}`}>
+                                      {boxes}
+                                    </span>
+                                  )}
+                                </button>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </nav>
                     )}
                     <PlanViewer
                       src={proPageImageUrl(job.job_id, activePage)}
@@ -1354,6 +1461,28 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                   </div>
 
                   <div className="pro-list">
+                    {/* Review progress + filter. AI rows never count as
+                        reviewed, so this always starts at 0. */}
+                    {reviewStats.total > 0 && (
+                      <div className="rv-progress">
+                        <span className="rv-progress-count">
+                          Reviewed <strong>{reviewStats.reviewed}</strong> / {reviewStats.total}
+                        </span>
+                        <span className="rv-progress-split mono">
+                          <span className="is-confirmed">● {reviewStats.confirmed} confirmed</span>
+                          <span className="is-corrected">● {reviewStats.corrected} corrected</span>
+                        </span>
+                        <span className="rv-filters">
+                          {(['all', 'unreviewed', 'confirmed', 'corrected'] as ReviewFilter[]).map((f) => (
+                            <button key={f}
+                              className={`pro-filter-btn${reviewFilter === f ? ' is-active' : ''}`}
+                              onClick={() => setReviewFilter(f)}>
+                              {f}
+                            </button>
+                          ))}
+                        </span>
+                      </div>
+                    )}
                     {evidenceStats.total > 0 && evidenceStats.withBox < evidenceStats.total && (
                       <div className="pro-evidence-coverage">
                         {evidenceStats.withBox} of {evidenceStats.total} rows have a located
@@ -1361,12 +1490,13 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                       </div>
                     )}
                     <BarlistTable
-                      bars={filteredRows.map(proRowToBar)}
-                      onRowClick={(i) => selectRow(filteredRows[i])}
-                      selectedIndex={filteredRows.findIndex((r) => Number(r._row_idx) === selectedIdx)}
+                      bars={visibleRows.map(proRowToBar)}
+                      onRowClick={(i) => selectRow(visibleRows[i])}
+                      selectedIndex={visibleRows.findIndex((r) => Number(r._row_idx) === selectedIdx)}
                       editedIndexes={new Set(
-                        filteredRows.flatMap((r, i) => (r._overridden === true ? [i] : [])),
+                        visibleRows.flatMap((r, i) => (r._overridden === true ? [i] : [])),
                       )}
+                      reviewStatuses={visibleRows.map(reviewStatusOf)}
                       onRefClick={gotoRef}
                     />
 
@@ -1379,6 +1509,9 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                           </span>
                           {!editing ? (
                             <span className="pro-edit-actions">
+                              <span className={`rv-chip is-${reviewStatusOf(selectedRow)}`}>
+                                {reviewStatusOf(selectedRow)}
+                              </span>
                               {/* Barlist -> drawing. Always offered when the
                                   row names a page; the label says plainly
                                   whether a located box exists, so "go to
@@ -1407,6 +1540,75 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                             </span>
                           )}
                         </div>
+
+                        {/* ── Review surface (B7) ──────────────────────────
+                            Compact and inline: the drawing stays visible, so a
+                            reviewer checks the evidence and decides in place
+                            rather than being taken to a separate form. */}
+                        {!editing && (
+                          <div className="rv-panel">
+                            {correcting ? (
+                              <>
+                                <div className="rv-grid">
+                                  {REVIEWABLE_FIELDS.map((f) => {
+                                    const was = cellText(selectedRow[f.key])
+                                    const now = rvDraft[f.key] ?? ''
+                                    return (
+                                      <label key={f.key} className={now !== was ? 'is-changed' : ''}>
+                                        <span className="rv-label">{f.label}</span>
+                                        <input value={now}
+                                          onChange={(e) => setRvDraft((d) => ({ ...d, [f.key]: e.target.value }))} />
+                                        {/* The extracted value stays visible beside
+                                            the correction — the reviewer must always
+                                            see what the model said. */}
+                                        {now !== was && (
+                                          <span className="rv-was mono" title="Extracted value">
+                                            was {was || '—'}
+                                          </span>
+                                        )}
+                                      </label>
+                                    )
+                                  })}
+                                </div>
+                                <div className="rv-actions">
+                                  <button className="btn-source is-primary" onClick={saveCorrection}
+                                    disabled={reviewBusy}>
+                                    {reviewBusy ? 'Saving…' : 'Save correction'}
+                                  </button>
+                                  <button className="btn-source" onClick={() => setCorrecting(false)}
+                                    disabled={reviewBusy}>Cancel</button>
+                                </div>
+                              </>
+                            ) : (
+                              <div className="rv-actions">
+                                <button className="btn-source is-primary"
+                                  onClick={() => void submitReview('confirm')}
+                                  disabled={reviewBusy}
+                                  title="You inspected this row and accept the extracted values">
+                                  {reviewBusy ? 'Saving…' : 'Confirm'}
+                                </button>
+                                <button className="btn-source" onClick={startCorrecting}
+                                  disabled={reviewBusy}>Correct</button>
+                                <span className="rv-nav">
+                                  <button className="btn-source" onClick={() => goStep(-1)}>‹ Prev</button>
+                                  <button className="btn-source" onClick={() => goStep(1)}>Next ›</button>
+                                  <button className="btn-source" onClick={() => goNextUnreviewed()}
+                                    title="Jump to the next row nobody has reviewed">
+                                    Next unreviewed
+                                  </button>
+                                </span>
+                              </div>
+                            )}
+                            {/* Calculator-owned values, shown for context and
+                                deliberately not editable here. */}
+                            <div className="rv-derived mono">
+                              {DERIVED_FIELDS.filter((f) => cellText(selectedRow[f.key])).map((f) => (
+                                <span key={f.key}>{f.label} {cellText(selectedRow[f.key])}</span>
+                              ))}
+                              <span className="rv-derived-note">derived by the calculator</span>
+                            </div>
+                          </div>
+                        )}
 
                         {editing ? (
                           <>

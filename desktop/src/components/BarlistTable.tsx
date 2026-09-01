@@ -11,6 +11,8 @@ interface Props {
   selectedIndex?: number | null
   // Row indexes to mark as user-edited (asterisk on the mark).
   editedIndexes?: Set<number>
+  /** Human review state per visible row, aligned with `bars`. */
+  reviewStatuses?: ('unreviewed' | 'confirmed' | 'corrected')[]
   // When given, each row gets an "Ask Ray" button that asks how that specific
   // bar was derived. Omitted by callers that don't pair the table with Ray.
   onAskRay?: (bar: Bar) => void
@@ -57,7 +59,7 @@ const LEG_KEYS = ['a', 'b', 'c', 'd', 'g'] as const
 const OPT_KEYS = ['j', 'k', 'o'] as const
 
 export default function BarlistTable({
-  bars, onRowClick, selectedIndex, editedIndexes, onAskRay, onRefClick,
+  bars, onRowClick, selectedIndex, editedIndexes, reviewStatuses, onAskRay, onRefClick,
   onRowHover, onRowSelect,
 }: Props) {
   // Rows expanded to show their bend detail. Several can be open at once so two
@@ -126,6 +128,14 @@ export default function BarlistTable({
                 </button>
               </td>
               <td className="mono">
+                {/* Review state: a small dot, not a column. Unreviewed shows
+                    nothing at all — the default state should be quiet. */}
+                {reviewStatuses?.[i] === 'confirmed' && (
+                  <span className="rv-dot is-confirmed" title="Confirmed by a reviewer">●</span>
+                )}
+                {reviewStatuses?.[i] === 'corrected' && (
+                  <span className="rv-dot is-corrected" title="Corrected by a reviewer">●</span>
+                )}
                 {b.mark}
                 {editedIndexes?.has(i) && (
                   <span className="pro-edited-mark" title="Edited — original extraction preserved underneath">*</span>

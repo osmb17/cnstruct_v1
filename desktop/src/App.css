@@ -4150,3 +4150,128 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   color: var(--muted, #71717a);
   border-bottom: 1px solid var(--line, #e4e4e7);
 }
+
+
+/* ── Sheet index (Track B7 workspace) ─────────────────────────────────
+   A bid set is dozens of named sheets; a wrapping row of tabs stops being
+   usable past about six. This is a scrollable list beside the drawing. */
+.pro-doc { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
+.pro-pages {
+  width: 190px;
+  max-height: calc(100vh - 300px);
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.pro-pages-head {
+  display: flex;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  padding: 7px 10px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.pro-pages ul { list-style: none; margin: 0; padding: 4px; }
+.pro-page-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 0.76rem;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.pro-page-item:hover { background: #f3f4f6; }
+.pro-page-item.is-active { background: #111827; color: #fff; font-weight: 600; }
+.pro-page-num { flex: none; min-width: 18px; font-size: 0.7rem; opacity: 0.55; }
+.pro-page-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Located AI evidence on that sheet — tells a reviewer where the work is. */
+.pro-page-badge {
+  flex: none;
+  padding: 0 5px;
+  font-size: 0.65rem;
+  border-radius: 999px;
+  background: rgba(13, 148, 136, 0.15);
+  color: #0f766e;
+}
+.pro-page-item.is-active .pro-page-badge { background: rgba(255, 255, 255, 0.2); color: #fff; }
+
+/* ── Review surface (Track B7) ────────────────────────────────────────
+   Confirmed and corrected must be tellable apart at a glance without the
+   table turning into a status board, so the row marker is a single dot. */
+.rv-dot { margin-right: 5px; font-size: 0.6rem; vertical-align: middle; }
+.rv-dot.is-confirmed { color: #16a34a; }
+.rv-dot.is-corrected { color: #d97706; }
+
+.rv-chip {
+  padding: 1px 7px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-radius: 999px;
+}
+.rv-chip.is-unreviewed { background: #f1f5f9; color: #64748b; }
+.rv-chip.is-confirmed { background: #dcfce7; color: #15803d; }
+.rv-chip.is-corrected { background: #fef3c7; color: #b45309; }
+
+.rv-panel { padding: 8px 10px; border-top: 1px solid var(--line); }
+.rv-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rv-nav { display: inline-flex; gap: 4px; margin-left: auto; }
+.btn-source.is-primary { background: #111827; color: #fff; border-color: #111827; }
+
+.rv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.rv-grid label { display: flex; flex-direction: column; gap: 2px; font-size: 0.72rem; }
+.rv-label { color: var(--muted); font-weight: 600; }
+.rv-grid input {
+  padding: 4px 6px;
+  font-size: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.rv-grid label.is-changed input { border-color: #d97706; background: #fffbeb; }
+/* The extracted value stays on screen next to the correction. */
+.rv-was { font-size: 0.66rem; color: #b45309; }
+
+.rv-derived {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 6px;
+  font-size: 0.68rem;
+  color: var(--muted);
+  border-top: 1px dashed var(--line);
+}
+.rv-derived-note { margin-left: auto; font-style: italic; opacity: 0.75; }
+
+.rv-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  font-size: 0.74rem;
+  border-bottom: 1px solid var(--line);
+}
+.rv-progress-split { display: inline-flex; gap: 10px; font-size: 0.7rem; }
+.rv-progress-split .is-confirmed { color: #16a34a; }
+.rv-progress-split .is-corrected { color: #d97706; }
+.rv-filters { display: inline-flex; gap: 4px; margin-left: auto; }

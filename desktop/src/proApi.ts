@@ -242,6 +242,49 @@ export async function getProAudit(jobId: string): Promise<unknown> {
   }
 }
 
+export interface RowReviewResult {
+  ok: boolean
+  status: 'confirmed' | 'corrected'
+  reviewed_at: string
+  changed: Record<string, { old_value: string; new_value: string }>
+  row_key: string | null
+  banked: boolean
+  bank_error: string | null
+}
+
+/**
+ * Record a human review of one barlist row.
+ *
+ * Confirm carries no field changes. Correct carries every field the reviewer
+ * changed in ONE call, so it lands as a single coherent review decision
+ * rather than a series of anonymous edits.
+ */
+export async function reviewProRow(
+  jobId: string,
+  rowIdx: number,
+  body: {
+    action: 'confirm' | 'correct'
+    fields?: Record<string, string>
+    note?: string
+    corrector?: string
+  },
+): Promise<RowReviewResult> {
+  const res = await fetch(
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows/${rowIdx}/review`,
+    { method: 'POST', headers: proHeaders({ 'content-type': 'application/json' }), body: JSON.stringify(body) },
+  )
+  if (!res.ok) throw await proError(res)
+  return res.json() as Promise<RowReviewResult>
+}
+
+export async function clearProRowReview(jobId: string, rowIdx: number): Promise<void> {
+  const res = await fetch(
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows/${rowIdx}/review`,
+    { method: 'DELETE', headers: proHeaders() },
+  )
+  if (!res.ok) throw await proError(res)
+}
+
 export async function getProRows(jobId: string): Promise<{ total: number; rows: ProRow[] }> {
   const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows`, { headers: proHeaders() })
   if (!res.ok) throw await proError(res)
