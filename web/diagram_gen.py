@@ -5243,13 +5243,22 @@ def _plan_std_g2g4(type_label: str, mid_v: str, mid_b: str,
     # says the same thing four times; the other three are dimensions like any
     # other on the sheet and read as the bare value (Waldo, 2026-08-30). They
     # all stay clickable, so any of them still edits T.
+    # Positions are the MEASURED midpoints of each dimension segment on the
+    # base, found by locating the tick/arrowhead clusters on the two chains and
+    # halving between them, rather than the eyeballed values that had the
+    # bottom-left label sitting 0.06 to the right of its own segment.
+    # Measured through _plan_base_img's own crop, which is the frame the overlay
+    # draws into -- measuring the raw sheet instead gives a different scale and
+    # was how the bottom-left label ended up 0.03 off its segment.
+    #   bottom ticks x = 0.0402 / 0.1302 / 0.6252 / 0.7152
+    #   right  ticks y = 0.9548 / 0.8506 / 0.2667 / 0.1672
     labels = [
-        (RX, 0.905, f"T = {T}", _FS_T, 0, hs_t),
-        (RX, 0.560, mid_v, _FS_DIM, 0, hs_v),
-        (RX, 0.215, T, _FS_T, 0, hs_t),
-        (0.115, 0.016, T, _FS_T, 0, hs_t),
-        (0.390, 0.016, mid_b, _FS_DIM, 0, hs_b),
-        (0.670, 0.016, T, _FS_T, 0, hs_t),
+        (RX, 0.9027, f"T = {T}", _FS_T, 0, hs_t),
+        (RX, 0.5586, mid_v, _FS_DIM, 0, hs_v),
+        (RX, 0.2169, T, _FS_T, 0, hs_t),
+        (0.0852, 0.016, T, _FS_T, 0, hs_t),
+        (0.3777, 0.016, mid_b, _FS_DIM, 0, hs_b),
+        (0.6702, 0.016, T, _FS_T, 0, hs_t),
     ]
     # ---- Bar-tag zones ----
     # The dim slots fix the box: right-hand ticks at y 0.905 / 0.560 / 0.215 are
@@ -5335,14 +5344,16 @@ def _plan_gt(fname: str, gt: str, *, t_nom: float, lc, hy: float = 0.20
         w_int = 24.0
     LX = -_PLAN_PADL * 0.52                       # left margin, horizontal
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
+    # Only the first slot names T; the other three are bare values, same as the
+    # G2/G4 base. All stay clickable.
     labels = [
         (LX, (lc[0] + lc[1]) / 2, f"T = {T}", _FS_T, 0, hs_t),
         (LX, (lc[1] + lc[2]) / 2, _in8(w_int), _FS_DIM, 0),
-        (LX, (lc[2] + lc[3]) / 2, f"T = {T}", _FS_T, 0, hs_t),
-        ((0.165 + 0.219) / 2, 0.014, f"T = {T}", _FS_T, 0, hs_t),
+        (LX, (lc[2] + lc[3]) / 2, T, _FS_T, 0, hs_t),
+        ((0.165 + 0.219) / 2, 0.014, T, _FS_T, 0, hs_t),
         ((0.219 + 0.535) / 2, 0.014, "2'-11 3/8\"", _FS_DIM, 0),
         ((0.535 + 0.906) / 2, 0.014, "3'-5 3/8\"", _FS_DIM, 0),
-        ((0.906 + 0.960) / 2, 0.014, f"T = {T}", _FS_T, 0, hs_t),
+        ((0.906 + 0.960) / 2, 0.014, T, _FS_T, 0, hs_t),
     ]
     # ---- Bar-tag zones ----
     # The dimension slots already declare the box: lc is the four left-column
@@ -5426,14 +5437,16 @@ def _plan_g2_expanded() -> bytes | None:
         (RX, 0.765, f"L2 = {_in8(L2)}", _FS_T, 0),
         (RX, 0.520, "2'-11 3/8\"", _FS_DIM, 0),
         (RX, 0.280, f"L2 = {_in8(L2)}", _FS_T, 0),
-        (RX, 0.177, f"T = {T}", _FS_T, 0,
+        (RX, 0.177, T, _FS_T, 0,
          _hs("wall_thick_in", label="T (wall thickness)")),
-        # bottom dim: T / interior X / T
-        (0.340, 0.008, f"T = {T}", _FS_T, 0,
+        # Bottom dim: T / interior X / T, on the chain's measured midpoints
+        # (ticks x = 0.2581 / 0.3360 / 0.6935 / 0.7724 through the render crop).
+        # Only the top-right slot names T; the rest read as bare values.
+        (0.2970, 0.008, T, _FS_T, 0,
          _hs("wall_thick_in", label="T (wall thickness)")),
-        (0.540, 0.008, _in8(max(x_int, 0)), _FS_DIM, 0,
+        (0.5148, 0.008, _in8(max(x_int, 0)), _FS_DIM, 0,
          _hs("x_dim_ft", mode="interior", label="X interior")),
-        (0.740, 0.008, f"T = {T}", _FS_T, 0,
+        (0.7330, 0.008, T, _FS_T, 0,
          _hs("wall_thick_in", label="T (wall thickness)")),
         # L1 arrow label
         (0.425, 0.425, "L1", _FS_T, 0),
