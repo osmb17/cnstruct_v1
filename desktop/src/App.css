@@ -89,8 +89,14 @@
   margin: 0 auto;
   width: 100%;
 }
-/* Text and form panels stay at a comfortable reading width. */
-.pro-hero, .pro-upload-panel { max-width: 980px; }
+/* The landing view (hero, upload card, the 01/02/03 strip) keeps ONE reading
+   width and stays centred. Capping only the card left it stranded against the
+   left edge while the steps strip ran the full 1760px — nothing lined up. */
+.pro-hero, .pro-upload-panel, .pro-steps-strip {
+  max-width: 980px;
+  margin-left: auto;
+  margin-right: auto;
+}
 .pro-hero { margin-bottom: 18px; }
 .pro-hero h2 { font-size: 1.3rem; font-weight: 700; margin: 0 0 4px; }
 .pro-hero p { color: var(--muted); font-size: 0.88rem; margin: 0; }
@@ -1742,11 +1748,13 @@ table.barlist .shape-img {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  width: 44px;
-  height: 64px;
+  width: 108px;
+  min-height: 64px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 2px;
   font-size: 2.2rem;
   font-weight: 600;
   line-height: 1;
@@ -1758,6 +1766,19 @@ table.barlist .shape-img {
   transition: opacity 0.12s ease, transform 0.12s ease;
 }
 .diagram-flag:hover { opacity: 1; }
+/* The destination, under the chevron. Quiet until you go near it, so the
+   drawing still owns the panel. */
+.diagram-flag-name {
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted, #6b7178);
+  text-align: center;
+  max-width: 100px;
+  text-wrap: balance;
+}
 .diagram-flag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .diagram-flag-prev { left: 0; }
 .diagram-flag-next { right: 0; }

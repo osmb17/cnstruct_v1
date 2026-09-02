@@ -436,24 +436,38 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   // Paper size for the page on screen. Needed before a stated architectural
   // scale can be converted into a measuring basis, and cached per page since
   // the renderer's effective DPI varies page to page.
+  // Paper size AND rendered pixel size for EVERY sheet in the set, not just
+  // the one on screen. Evidence coverage and the per-sheet badges normalise
+  // against page size, so fetching lazily made a sheet look like it had no
+  // located evidence until you happened to open it.
   useEffect(() => {
     const jobId = job?.job_id
-    if (!jobId || !activePage) return
-    if (pxPerInchByPage[activePage] !== undefined) return
+    if (!jobId || !docPages.length) return
+    const missing = docPages.filter((p) => pxPerInchByPage[p] === undefined)
+    if (!missing.length) return
     let cancelled = false
-    getProPageInfo(jobId, activePage)
-      .then((info) => {
-        if (!cancelled) {
-          setPxPerInchByPage((prev) => ({ ...prev, [activePage]: info.px_per_paper_inch }))
-        }
-      })
-      .catch(() => {
-        // Without paper size only two-point calibration is offered; not fatal.
-        if (!cancelled) setPxPerInchByPage((prev) => ({ ...prev, [activePage]: null }))
+    Promise.all(missing.map((p) => getProPageInfo(jobId, p)
+      .then((info) => ({ p, info }))
+      .catch(() => ({ p, info: null }))))
+      .then((results) => {
+        if (cancelled) return
+        setPxPerInchByPage((prev) => {
+          const next = { ...prev }
+          // Without paper size only two-point calibration is offered; not fatal.
+          for (const { p, info } of results) next[p] = info ? info.px_per_paper_inch : null
+          return next
+        })
+        setPageSizeByPage((prev) => {
+          const next = { ...prev }
+          for (const { p, info } of results) {
+            if (info?.width_px && info?.height_px) next[p] = { w: info.width_px, h: info.height_px }
+          }
+          return next
+        })
       })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [job?.job_id, activePage])
+  }, [job?.job_id, docPages.join(',')])
 
 
   const selectedRow = useMemo(

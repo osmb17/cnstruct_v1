@@ -62,10 +62,11 @@ class JunctionStructureTemplate(BaseTemplate):
                        group="Box Geometry",
                        hint="Clear inside span. D91B standard range: 4'–12'. Custom mode allows up to 20'."),
             InputField("length_ft", float, label="Length (ft)",
-                       min=4.0, max=30.0, default=5.0,
+                       min=3.0, max=30.0, default=6.0,
                        group="Box Geometry",
-                       hint="Inside plan length perpendicular to Span. Use same value as Span for square box. "
-                            "Junction structure length is 6'-0\" minimum per the standard plan."),
+                       hint="Inside plan length perpendicular to Span. D91A Note 8 sets a "
+                            "6'-0\" minimum; shorter lengths are allowed here and warned about, "
+                            "not blocked."),
             InputField("hb_ft", float, label="Height HB (ft)",
                        min=4.0, max=20.0, default=5.5,
                        group="Box Geometry",

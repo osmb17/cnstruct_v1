@@ -5509,19 +5509,25 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
     if h_ft is None:
         h_ft = _LIVE_PARAMS.get("wall_height_ft", 6.5)
         h_field = "wall_height_ft"
-    H = _in8(float(h_ft) * 12.0)
     mid = lambda p: (p[0] + p[1]) / 2.0
     RX = 1.0 + _PLAN_PADR * 0.45
     lo = by - 0.045                       # values hang under the arrow line
-    # The section is where H is a real dimension, so this is the one page where
-    # H is editable on its own line rather than through a callout.
+    # H is the extent this line measures, but the base is a TRACED standard-plan
+    # section, not a drawing scaled to the job: the line spans the same traced
+    # height whether H is 4'-0" or 20'-0". Printing a number on it invites
+    # someone to scale off a drawing that will not survive it, which is what
+    # Dane objected to (2026-09-02). Caltrans writes the bare letter on its own
+    # sections for the same reason -- the sheet is a template.
+    #
+    # The letter and the line stay, so the reader still knows which extent is H,
+    # and the slot stays clickable so it still edits the height.
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
     labels = [
-        (RX, mid(hy), f"H = {H}", _FS_DIM, 0, _hs(h_field, label="H")),
+        (RX, mid(hy), "H", _FS_DIM, 0, _hs(h_field, label="H")),
         (RX, mid(fy), floor, _FS_T, 0),
         (mid(bx[0]), lo, f"T = {T}", _FS_T, 0, hs_t),
         (mid(bx[1]), lo, interior, _FS_DIM, 0, hs_int),
-        (mid(bx[2]), lo, f"T = {T}", _FS_T, 0, hs_t),
+        (mid(bx[2]), lo, T, _FS_T, 0, hs_t),      # named once, as on the plans
     ]
     # ---- Bar-tag zones ----
     # hy is the wall band, fy the floor band, and bx the three x segments

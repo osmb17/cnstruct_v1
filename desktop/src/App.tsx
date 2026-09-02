@@ -928,12 +928,30 @@ export default function App() {
                       </div>
                       {multi && (
                         <>
-                          <button className="diagram-flag diagram-flag-prev"
-                                  onClick={() => go(-1)} aria-label="Previous view"
-                                  title="Previous view">‹</button>
-                          <button className="diagram-flag diagram-flag-next"
-                                  onClick={() => go(1)} aria-label="Next view"
-                                  title={`Next view${views[(idx + 1) % views.length] ? ': ' + views[(idx + 1) % views.length].name : ''}`}>›</button>
+                          {(() => {
+                            // Name the destination under each chevron. A bare
+                            // arrow makes you click to find out what is there;
+                            // the gallery mixes plans, cuts and the iso, and
+                            // which one you want is the whole question.
+                            const prev = views[(idx - 1 + views.length) % views.length]
+                            const next = views[(idx + 1) % views.length]
+                            return (
+                              <>
+                                <button className="diagram-flag diagram-flag-prev"
+                                        onClick={() => go(-1)} aria-label={`Previous view: ${prev?.name ?? ''}`}
+                                        title={prev?.name}>
+                                  <span aria-hidden="true">‹</span>
+                                  <span className="diagram-flag-name">{prev?.name}</span>
+                                </button>
+                                <button className="diagram-flag diagram-flag-next"
+                                        onClick={() => go(1)} aria-label={`Next view: ${next?.name ?? ''}`}
+                                        title={next?.name}>
+                                  <span aria-hidden="true">›</span>
+                                  <span className="diagram-flag-name">{next?.name}</span>
+                                </button>
+                              </>
+                            )
+                          })()}
                         </>
                       )}
                       <button className="diagram-expand" onClick={() => setDiagFull(true)}

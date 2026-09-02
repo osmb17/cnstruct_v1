@@ -917,18 +917,18 @@ def rule_validate_junction(p: Params, log: ReasoningLogger) -> list[BarRow]:
             source="JunctionRules",
         )
 
-    # Caltrans Standard Plan D91B (2025) lists only square plan configurations
-    # (Span = Hb for Hb ≥ 6').  A rectangular plan (Length ≠ Span) is not
-    # explicitly covered by the table.  Bar quantities are proportioned from
-    # both plan dimensions but structural thicknesses and bar sizes are based
-    # on the Span row only.  Verify with project engineer for non-square plans.
-    if abs(length_ft - p.span_ft) > 0.01:
+    # D91A Note 8: "Junction structure length shall be 6'-0" minimum."  Shorter
+    # boxes are still generated — the plan minimum is a design requirement, not
+    # something the barlist should refuse — but the estimator is told.
+    #
+    # A rectangular plan (Length ≠ Span) is NOT warned about.  D91B tabulates by
+    # Span and Note 7 defines Span as the larger inside width between side walls,
+    # so a length different from the span is the ordinary case, not an exception.
+    if length_ft < 6.0:
         log.warn(
-            f"Length={length_ft}' ≠ Span={p.span_ft}': Caltrans Standard Plan D91B (2025) "
-            "tabulates reinforcement for square plan configurations only.  "
-            "Slab/wall thicknesses and bar sizes are taken from the Span row; "
-            "bar quantities are scaled to the Length dimension.  "
-            "Verify with the project engineer for non-square geometry.",
+            f"Length={length_ft}' is below the D91A Note 8 minimum of 6'-0\" — "
+            "bars are generated for the length entered; confirm the short "
+            "structure is intended.",
             source="JunctionRules",
         )
 
