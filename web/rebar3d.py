@@ -468,6 +468,18 @@ def _junction_geometry(bars, params_raw) -> Geometry3D:
 
     S, L, HB = span * 12.0, length * 12.0, hb * 12.0
     W, Dy, Htot = S + 2 * t, L + 2 * t, bs + HB + ts
+    # Mats and wall horizontals are emitted by the engine as ONE row at the
+    # longer bar — see rule_junc_wall_horiz: "along the LENGTH on the
+    # span-facing walls, and along the SPAN on the length-facing walls.
+    # Listed as one row using the longer bar".  Drawing every bar in a group
+    # at that one length sends the cross-direction bars out through the far
+    # wall once Span != Length, so each run is fitted to the plan dimension it
+    # actually runs along.  Both are no-ops on a square box.
+    def fit_x(start: float, run: float) -> float:
+        return min(run, W - start - 3.0)
+
+    def fit_y(start: float, run: float) -> float:
+        return min(run, Dy - start - 3.0)
     zc = bs + HB * 0.47                     # pipe centerline (matches the iso)
     r1, r2 = d1 / 2.0, d2 / 2.0
 
@@ -491,18 +503,23 @@ def _junction_geometry(bars, params_raw) -> Geometry3D:
         color = 1 if not is_u else 30
         g = BarGroup(label, r.mark, r.size, color, r.qty)
         nx, ny = split2(r.qty)
-        x0 = (W - run) / 2.0
+        # The engine emits one 'a' row at the span-direction body; the mat runs
+        # both ways, so the cross-direction half is fitted to the length before
+        # centring it.  No-op on a square box.
+        run_x = min(run, W - 6.0)
+        run_y = min(run, Dy - 6.0)
+        x0, y0 = (W - run_x) / 2.0, (Dy - run_y) / 2.0
         off = 1.2 if is_u else 0.0          # keep the two mats visually apart
         for y in _line(t + 2, Dy - t - 2, nx):        # bars running x
-            p = [(x0, y, z + off), (x0 + run, y, z + off)]
+            p = [(x0, y, z + off), (x0 + run_x, y, z + off)]
             if is_u:
-                p = [(x0, y, z + off + leg_z)] + p + [(x0 + run, y, z + off + leg_z)]
+                p = [(x0, y, z + off + leg_z)] + p + [(x0 + run_x, y, z + off + leg_z)]
             g.polylines.append(p)
         for x in _line(t + 2, W - t - 2, ny):         # bars running y
-            p = [(x, x0, z - 0.7 + off), (x, x0 + run, z - 0.7 + off)]
+            p = [(x, y0, z - 0.7 + off), (x, y0 + run_y, z - 0.7 + off)]
             if is_u:
-                p = [(x, x0, z - 0.7 + off + leg_z)] + p + \
-                    [(x, x0 + run, z - 0.7 + off + leg_z)]
+                p = [(x, y0, z - 0.7 + off + leg_z)] + p + \
+                    [(x, y0 + run_y, z - 0.7 + off + leg_z)]
             g.polylines.append(p)
         groups.append(g)
 
@@ -545,17 +562,22 @@ def _junction_geometry(bars, params_raw) -> Geometry3D:
             g = BarGroup("SL-bot", r.mark, r.size, 6, r.qty)
             n1, n2 = split2(r.qty)
             for y in _line(u0, Dy - t - 3, n1):
-                g.polylines.append([(u0, y, 2.2), (u0 + run, y, 2.2)])
+                rx = fit_x(u0, run)
+                g.polylines.append([(u0, y, 2.2), (u0 + rx, y, 2.2)])
+            ry = fit_y(u0, run)
             for x in _line(u0, W - t - 3, n2):
-                g.polylines.append([(x, u0, bs - 2.2), (x, u0 + run, bs - 2.2)])
+                g.polylines.append([(x, u0, bs - 2.2), (x, u0 + ry, bs - 2.2)])
         elif "inner" in note:
             g = BarGroup("SL-roof-in", r.mark, r.size, 92, r.qty)
             for y in _line(u0, Dy - t - 3, r.qty):
-                g.polylines.append([(u0, y, bs + HB + 2.2), (u0 + run, y, bs + HB + 2.2)])
+                rx = fit_x(u0, run)
+                g.polylines.append([(u0, y, bs + HB + 2.2),
+                                    (u0 + rx, y, bs + HB + 2.2)])
         else:
             g = BarGroup("SL-roof-out", r.mark, r.size, 210, r.qty)
+            ry = fit_y(u0, run)
             for x in _line(u0, W - t - 3, r.qty):
-                g.polylines.append([(x, u0, Htot - 2.2), (x, u0 + run, Htot - 2.2)])
+                g.polylines.append([(x, u0, Htot - 2.2), (x, u0 + ry, Htot - 2.2)])
         groups.append(g)
 
     # wall horizontal longitudinals: 4 walls x 2 faces = 8 slots, z-stacked
@@ -569,9 +591,9 @@ def _junction_geometry(bars, params_raw) -> Geometry3D:
         for (axis, c), cnt in zip(slots, _distribute(r.qty, 8)):
             for z in _line(bs + 6, bs + HB - 6, cnt):
                 if axis == "y":
-                    g.polylines.append([(u0, c, z), (u0 + run, c, z)])
+                    g.polylines.append([(u0, c, z), (u0 + fit_x(u0, run), c, z)])
                 else:
-                    g.polylines.append([(c, u0, z), (c, u0 + run, z)])
+                    g.polylines.append([(c, u0, z), (c, u0 + fit_y(u0, run), z)])
         groups.append(g)
 
     # hoops at pipe openings + manhole; extra roof bars at the manhole
