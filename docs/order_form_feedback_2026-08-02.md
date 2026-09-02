@@ -55,12 +55,18 @@ an answer before building.
 5. **Junction pipe detail in the drawing**: show the pipe intersecting in
    the diagram — at what height, sitting on the base of floor, skew.
    Diagrams are Waldo's; the engine would need pipe-height/skew inputs first.
-6. **Junction mins as hard limits?** Length 6'-0" and HB 5'-6" are hints
-   now; making them hard mins would block custom engineered structures below
-   that. Decide: warn, or block outside custom mode. (Note: bumping the
-   length default to 6'-0" trips a pre-existing 3D CAD placement gap for
-   non-square junction boxes — 32 verts outside envelope — so the default
-   stays 5'-0" until web/rebar3d.py handles span ≠ length.)
+6. **Junction mins as hard limits?** SETTLED for length (2026-09-02): warn,
+   don't block. Length below D91A Note 8's 6'-0" minimum now logs a warning
+   and still generates bars; the length default moved to 6'-0" and the form
+   min dropped to 3'-0". The non-square 3D CAD gap that had been holding the
+   default at 5'-0" is fixed — `_junction_geometry` now fits each bar run to
+   the plan dimension it actually runs along, so span ≠ length places clean.
+   (The only remaining out-of-envelope cases are pipe-larger-than-box
+   configurations, which `evaluate_triggers` already rejects.)
+   HB 5'-6" is still a hint only — same decision still open there.
+   Also removed: the "non-square plan" warning. D91B tabulates by Span and
+   Note 7 defines Span as the larger inside width, so Length ≠ Span is the
+   ordinary case, not an exception worth warning about.
 7. **Wingwall auto-populate**: when "connecting to a box culvert = yes",
    populate parapet + cutoff wall (cutoff 4'-0", parapet varies per D84
    unless noted). Needs the box-culvert-connection input + rule wiring.
