@@ -214,6 +214,7 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 
 ## Docs (`docs/`)
 
+- `junction_dane_review.md` — D91A/D91B open items: Oswaldo's pipe-opening right-angle rule, the unmodelled lateral stirrups + Section B-B collar, D91B table cells to re-verify (ACTIVE)
 - `retaining_wall_dane_review.md` — RW Type 1 open questions for Dane + resolved items (ACTIVE)
 - `l_headwall_dane_review.md` — L-headwall open items; SM3273 gold is over-quantified, anchor to the D89 plan, not the detailer's counts (ACTIVE)
 - `wingwall_review.md` — D84/D85 modeling choices on record (settled)

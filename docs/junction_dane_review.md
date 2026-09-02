@@ -1,0 +1,173 @@
+# Junction Structure (D91A/D91B) — Open Items Tracker
+
+Standard sheets: **D91A** (details) and **D91B** (notes + CIP JUNCTION
+STRUCTURE TABLE), both 2025 book, plans approval **September 19, 2025**.
+Related: **D93A** pipe riser connections.
+
+Engine: `vistadetail/engine/rules/junction_structure_rules.py`,
+`vistadetail/engine/templates/junction_structure.py`.
+
+Convention (per CLAUDE.md): open accuracy questions live here, NOT as runtime
+warnings or review flags in the app.
+
+---
+
+## Settled 2026-09-02
+
+- **Length minimum is a warning, not a block.** D91A Note 8 sets 6'-0"
+  minimum. Shorter lengths still generate bars and log a warning. Form min
+  dropped to 3'-0", default moved to 6'-0".
+- **The "non-square plan" warning is removed.** D91B tabulates by Span, and
+  Note 7 defines Span as the larger inside width between side walls — so
+  Length differing from Span is the ordinary case, not an exception. The old
+  warning fired on standard geometry (a 5'-span box is *required* to be 6'
+  long) and was pure noise.
+- **Non-square 3D/CAD placement is fixed.** `_junction_geometry` in
+  `web/rebar3d.py` was drawing every bar of a group at the group's single row
+  length in both plan directions; the engine emits mats and wall horizontals
+  as one row at the *longer* bar (see `rule_junc_wall_horiz` docstring). Each
+  run is now fitted to the plan dimension it actually runs along. No-op when
+  Span == Length. Remaining out-of-envelope cases are pipe-larger-than-box
+  configurations that `evaluate_triggers` already rejects.
+
+---
+
+## Oswaldo's rules — 2026-09-02, pending detail
+
+Given verbally with the D91A/D91B sheets. Shop drawings are Oswaldo's job;
+these are the engine-side rules extracted from that conversation.
+
+### 1. Right angles at the pipe openings — NOT YET IMPLEMENTED
+
+> "Junction structures are going to have an additional right angle in the top
+> and bottom of pipe openings when the D1 or D2 pipe is smaller than the
+> height by a 1ft. We will make a right angle #4 @9oc (2ft x 2ft). Reference
+> detail D-D on D91A."
+
+```
+for D in (D1, D2):
+    if (Hb_in - D) >= 12":
+        right angle #4, legs 2'-0" x 2'-0", @ 9" oc
+        at top of opening AND bottom of opening
+```
+
+Supporting plan evidence: Section E-E calls out `#4 STIRRUPS @ 6 (TOP AND
+BOTTOM OF OPENING)` — the same placement. Section D-D shows a `#4 ⌐ @ 9`
+right angle at the manhole seat. The lower PLAN carries a `2'-0" Typ`
+dimension on the additional bars around the opening.
+
+**Open before coding:**
+- What does @9" oc run across — the opening OD (`floor(D/9)+1` per location,
+  matching the Note 12 style already used by `JX1`/`JD1B`), or the full wall?
+- Is "the height" Hb (clear floor-to-soffit), or the wall remaining above the
+  pipe crown measured from FL?
+
+**Conflict to resolve:** `rule_junc_right_angle_bars` (JD1R/JD2R) currently
+fires on the *opposite* trigger — D >= 5'-0" — with `qty=4` corners and
+`leg_b = max(D/4, 12")`, all marked ASSUMPTION and review-flagged, and listed
+in OPEN_QUESTIONS as unsourced. Nothing on D91A/D91B supports it; E-E shows
+large openings getting `#6 ○ @ 4` hoops plus additional "b"/"e" bundles, not
+four corner L-bars. **Recommendation: Oswaldo's rule replaces it.** Confirm
+before retiring JD1R/JD2R.
+
+### 2. Lateral pipe stirrups and the Section B-B collar — NOT MODELLED AT ALL
+
+> "Stirrups for junction structure need the OD of lateral pipe, length of C
+> dimension, if lateral pipe is going into junction structure at specific
+> height measurement from top of deck to flow line."
+
+`lateral_offset_c_in` is collected by the template, plumbed through
+`web/defaults.py` and `desktop/src/templateLayouts.ts`, and **consumed by zero
+rules**. The only side-pipe output today is `JX1` (Note 12 straight bars).
+
+Missing from the engine entirely:
+
+| D91A callout | Where | Status |
+|---|---|---|
+| `#4 STIRRUPS @ 6`, top and bottom of opening | Section E-E, C-C | not modelled |
+| `#4 STIRRUPS @ 4` + `#6 @ 4 Tot 5` + `#4 Tot 2` | Section C-C (OPTIONAL) | not modelled |
+| `#6 ○ @ 4` hoops around the opening | Section E-E | not modelled |
+| Additional "b" and "e" bar bundles at the opening | Section E-E | not modelled (Note 12 is applied to slab "a" bars only) |
+| `#5 ⌐ @ 5` top/bottom, `#5 @ 5` verts, `#4 @ 5 extend into structure` | Section B-B collar | not modelled |
+
+Collar envelope from B-B: `PIPE OD + 9½"` each side, `+10"` above and below.
+**Note 14** gives the sizing rule: minimum thickness around pipe connections
+is 8"; if a thickened collar is used, minimum width is half the pipe diameter,
+centred on the pipe.
+
+**Missing input:** the vertical placement — "top of deck to flow line" is not
+a field. Needs to become a real input (e.g. `lateral_fl_below_deck_in`) before
+any height-dependent lateral rule can be written. **Note 5**: the lateral may
+be placed in either side wall. **Note 4**: max skew for lateral pipe B is 45°.
+
+**Open before coding:**
+- Stirrup leg geometry — wall thickness less cover? Closed or open stirrup?
+- Does the count run across the opening OD, or across `OD + 9½"` each side?
+- Is the `@4` C-C OPTIONAL section a user choice, or driven by the sheet's
+  10.0' maximum fill height?
+
+### 3. "b" bars are wall verticals
+
+Confirmed convention, already matches the junction engine (`JB1` interior
+vertical, `JE1` exterior vertical). Audit box culvert for the same naming.
+
+### 4. "b" bar tail — U bar, or straight for field bending? UNDECIDED
+
+Oswaldo's question, still open:
+
+> "Do you want to leave the b bar verticals with the tail in the roof unbent
+> for carpenters or keep them u bars — bars unbent will be bent over after
+> first pour, drawing customized."
+
+Recommendation on record: **keep the U as default, add a per-job toggle.**
+Sections C-C and E-E draw the U and Dane's May-2026 gold confirms it. Stock
+length and weight are identical either way (a straight bar of the developed
+length vs `body + 2B - bend deduction`), so `barlist.csv` totals do not move —
+this is a fabrication and shop-drawing choice, and it belongs on the order
+form rather than baked in. Mechanically: same mark, `shape="Str"`, bend
+deduction dropped, note "top leg field-bent after first pour".
+
+---
+
+## D91B table cells to re-verify
+
+Read off the 2025 sheet against the encoded `_D91B`. These four differ; the
+reads came from a screen render, so **check against a clean copy before
+changing anything**. All 18 ts/t/bs columns, all 18 "B" dimensions, and the
+full "a" and "e" rows matched exactly.
+
+| Cell (Hb, Span, cover) | Encoded in `_D91B` | Read off the sheet |
+|---|---|---|
+| 8', 8', 20' | a `#5@6`, e `#4@6`, b `#4@6` | all `@5` |
+| 10', 10', 20' | b `#5@6`, B = 4'-1" | b `#6@6`, B = 4'-4" |
+| 10', 10', 10' | b `#4@5` | b `#5@5` |
+| 6', 6', 10' | b `#4@5` | b `#4@6` |
+
+---
+
+## Sheet notes the engine does not yet honour
+
+- **Note 3 — 2" clearance.** Every length formula in the rules file uses
+  `- 6"` (3" per face). If Note 3 governs they are each 2" short. Dane's gold
+  barlists confirmed the `- 6"`, so field practice may differ from the plan.
+  Flagged, not changed.
+- **Note 6 — D1/D2 maximum 12'.** The template offers pipe sizes to 180"
+  (15'). Should clamp at 144".
+- **Note 7 — side walls flush with the pipe inside when D >= 3.5'.** Not
+  modelled. For D >= 42" the span is not a free input — the pipe sets it.
+  Wants a validation trigger.
+- **Note 2 — ts varies to give a level manhole seat; Hb is the *largest*
+  inside height.** The engine treats ts as a flat table value.
+- **HB 5'-6" minimum** is still hint-only. Same warn-or-block decision as
+  length (settled above) is open here.
+
+---
+
+## Carried over from OPEN_QUESTIONS
+
+- **Unused 4th junction gold (2026-07-25).** `DS4 Junction Structure.pdf` in
+  `~/VistaSteel/BoxJobs/SB3129 Caltrans Drop Inlets/` — a fully dimensioned
+  D91 job: 10'x10' outside, height 9.4', D1=D2=72", Hb=7.73', governing D91B
+  rows marked (span 10' -> a bars #6@4.5, ts/bs 10.5"; Hb 8.5' -> c bars #6@5,
+  9" sidewall). Exercises the large-span end of the tables, past all three
+  existing golds. Worth encoding as a test — not yet done.
