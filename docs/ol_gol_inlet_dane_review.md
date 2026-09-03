@@ -42,6 +42,74 @@ Three for three, so the OL (#4@6 / #4@6) and GOL (#5@6 / #5@8) rows are the
 best evidence available short of a barlist. The rows are duplicated into
 `ol_gol_inlet_rules.py` because the engine must not import from `web/`.
 
+## UPDATE 2026-07-31 — OL is now barlist-verified
+
+A reference OL hand barlist arrived (D72A; **L=7'-0", H=6'-0", T=6", 2'-6"
+outlet pipe**). It reproduced ten of its fourteen marks exactly and corrected
+four things the plan-derived model had wrong. **GOL is untouched by this and
+remains plan-derived.**
+
+### Confirmed by the barlist
+
+- **Box geometry was right.** The 3'-0" x 3'-6" interior with
+  `interior + 2T - 6` gives 3'-6" and 4'-0" at T=6", matching his first two
+  rows. Reading Section D-D as the OS box was correct.
+- **Note 5's 15" lap is real, and it stacks with a 2'-0" splice.** His mk502
+  is 10'-3", and 7'-0" + 2'-0" + 15" = 10'-3" exactly. That length form was
+  previously a guess.
+- **Table C's OL row holds** — his wall horizontals are #4 @6oc as tabulated.
+- **Pipe opening bars and hoops** exist and are pipe-driven: 2 #6 opening
+  bars spanning the wall, 2 #4 hoops at pipe + 6" OD with a 1'-0" lap. A
+  `pipe_dia_in` input now drives both; 0 emits neither.
+
+### Corrected
+
+| | was | now |
+|---|---|---|
+| Bottom mat | #5 @6oc, count from interior | **#5 @5oc**, count = floor(perpendicular bar / 5) + 1 |
+| Vertical leg | box height − 3" | **H + 11"** |
+| Below-top horiz | box-height basis | **H basis** |
+| Top 2ft band | 2 bars per course | **1 bar per course** (the U-bar wraps) |
+
+### THE STRUCTURAL FINDING: OL follows H, OS follows a box height
+
+This is the important one. The OL barlist is unambiguous — its below-top
+count of 18 is `floor((72-24)/6)+1 = 9 courses x 2`, which only H produces;
+a box-height basis gives 24. So **the OS box-height model does NOT generalise
+to OL**, and the propagation of it into this template was wrong. OL is now
+H-driven and a test asserts that changing the box height alone moves nothing.
+
+But the OS sheet genuinely does need its taller basis: at H=6'-6" with its
+@8oc spacing, H gives 14 where his sheet prints 18. The two units on the same
+sheet really do measure differently.
+
+**Question for Dane:** why does the OS need a top-of-footing-to-top-of-box
+dimension when the OL does not? One of the two is probably being measured
+differently than we assume, and this is now the cleanest way to ask about the
+7'-6" that was never printed anywhere.
+
+**GOL still carries the box-height model** and is flagged accordingly — it is
+more likely to follow OL, its immediate sibling, but nothing confirms that.
+
+### Still open on the OL
+
+1. **Vertical quantity.** He prints 25; the full perimeter ring gives 32 and
+   three walls gives 24. Neither is 25, so the count is probably interrupted
+   by the extension opening in a way we cannot infer. Per Waldo 2026-07-31 we
+   **emit 32 and flag it** rather than guess the interruption.
+2. **Four marks are NOT generated:** the bottom-right-corner verticals
+   (mk504), the chamfer floor bars (mk505 — a type 19 bend at 10 degrees,
+   which is the sloping trough this doc has always called the weakest part),
+   and the two right-side section mats (mk506/507). Their count basis is
+   unresolved. The template emits nothing and warns loudly, the same call the
+   catch-basin draft makes: a missing bar an estimator adds beats an invented
+   one.
+3. **The type 19 leg mapping.** He gave K, H, O, D, B; our bend chart for
+   type 19 has B, C, D, K, O — no H, and a C he did not use. Is his H our C,
+   or is the chart entry wrong?
+4. **The spliced-horizontal count** reproduces his 7 via `floor(w_len/6)`,
+   but that basis is a fit to one number, not a understood rule.
+
 ## Open items for Dane
 
 1. **Barlists for OL and GOL** — the whole template rests on plan reading.

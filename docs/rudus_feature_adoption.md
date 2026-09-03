@@ -22,7 +22,12 @@ Most of the build lands in the PRO backend (VistaProgram repo, :8081) plus
 | AI Scan: one click places all detected elements on a sheet | Closest analog is the extraction run itself; no on-sheet visualization of what was found where | ADOPT as provenance overlay, Phase 2 |
 | Summary tab -> estimating spreadsheet, custom one-click export integrations | Done and better for our niche: XLSX/CSV/PDF plus aSa ReleaseExchange XML | Done |
 
-## Phase 1: sheet intelligence and grounded chat (quick wins)
+## Phase 1: sheet intelligence and grounded chat (BUILT 2026-07-27)
+
+Shipped frontend-side in this repo, no PRO backend changes needed: the sheet
+index is derived from the SheetNumber column already in barlist.csv, PRO Ray is
+a new /api/assistant/pro/chat route on the main API (client sends the job
+context up), and detail pills ride on GoverningDetailRef/PlanViewRef.
 
 1. **Sheet auto-index.** During extraction, have the PRO pipeline read each
    title block: sheet number, sheet name, stated scale. Store per-page metadata
