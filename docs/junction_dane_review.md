@@ -106,10 +106,13 @@ be placed in either side wall. **Note 4**: max skew for lateral pipe B is 45°.
 - Is the `@4` C-C OPTIONAL section a user choice, or driven by the sheet's
   10.0' maximum fill height?
 
-### 3. "b" bars are wall verticals
+### 3. "b" bars are wall verticals — CONFIRMED, no change needed
 
-Confirmed convention, already matches the junction engine (`JB1` interior
-vertical, `JE1` exterior vertical). Audit box culvert for the same naming.
+Holds in both templates. Junction: `JB1` wall interior vertical, `JE1` wall
+exterior vertical. Box culvert (audited 2026-09-03): `B1` in
+`rule_bc_b_bars` is the wall U-bar, `gut = T1 + H + T3 - 6` vertical with the
+D80 "B" legs turning into both slabs — structurally the same bar as `JB1`.
+Nothing to rename.
 
 ### 4. "b" bar tail — U bar, or straight for field bending? UNDECIDED
 
@@ -129,21 +132,35 @@ deduction dropped, note "top leg field-bent after first pour".
 
 ---
 
-## D91B table cells to re-verify
+## D91B table — verified against the plan, one error found and fixed
 
-Read off the 2025 sheet against the encoded `_D91B`. These four differ; the
-reads came from a screen render, so **check against a clean copy before
-changing anything**. All 18 ts/t/bs columns, all 18 "B" dimensions, and the
-full "a" and "e" rows matched exactly.
+**Resolved 2026-09-03.** The four cells previously listed here as suspect were
+checked against the machine-extracted text of the printed sheet
+(`data/standards/caltrans/2025/caltransstandardplans2025.pdf`, **book page
+274** — D91A is page 273). Three of the four "discrepancies" were misreads of
+a downsampled screen render; the encoded values were right. One was real:
 
-| Cell (Hb, Span, cover) | Encoded in `_D91B` | Read off the sheet |
-|---|---|---|
-| 8', 8', 20' | a `#5@6`, e `#4@6`, b `#4@6` | all `@5` |
-| 10', 10', 20' | b `#5@6`, B = 4'-1" | b `#6@6`, B = 4'-4" |
-| 10', 10', 10' | b `#4@5` | b `#5@5` |
-| 6', 6', 10' | b `#4@5` | b `#4@6` |
+| Cell | Was encoded | Sheet prints | Outcome |
+|---|---|---|---|
+| Hb 8', Span 8', cover 20' | a `#5@6`, e `#4@6`, b `#4@6` | a `#5@5`, e `#4@5`, b `#4@5` | **FIXED** |
+| Hb 10', Span 10', cover 20' | b `#5@6`, B 4'-1" | same | code was right |
+| Hb 10', Span 10', cover 10' | b `#4@5` | same | code was right |
+| Hb 6', Span 6', cover 10' | b `#4@5` | same | code was right |
 
----
+The 8'/8'/20' column had been carrying the 10'-cover column's @6 spacings for
+all three bar types. No gold barlist and no test covered that column — the
+code comment citing a gold for `e_sp=6` belongs to the 5'-6"/5'/10' row, which
+the sheet does print at @6. The @6 error under-counted a, e and b bars by
+roughly a sixth in that column. Corrected in `_D91B` and in the
+`web/caltrans_tables.TABLE_D91B` mirror (`TestD91BParity` keeps the two
+aligned).
+
+**Now pinned.** `TestD91BMatchesPrintedPlan` transcribes all 18 columns —
+ts/t/bs, the a/e/b bar sizes and spacings, and dimension B — from the plan text
+and asserts every cell. The table cannot drift again without a test failure.
+
+**Lesson for the next table:** transcribe from `pdftotext -layout` on the book,
+not from a rendered image. Three of four image reads here were wrong.
 
 ## Sheet notes the engine does not yet honour
 

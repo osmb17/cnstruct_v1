@@ -6015,3 +6015,59 @@ class TestG2RightAngleShortWall:
         # H=2'-0" -> vertical portion capped at 22" for both directions
         assert ra["RA1"].length_in == pytest.approx(126.0)   # L1=104 + 22
         assert ra["RA2"].length_in == pytest.approx(47.0)    # E=25  + 22
+
+
+class TestD91BMatchesPrintedPlan:
+    """The D91B CIP JUNCTION STRUCTURE TABLE, transcribed from the machine-read
+    text of the 2025 Standard Plans book (sheet D91B, book page 274), pinned
+    cell by cell against the engine table.
+
+    This caught a real error on 2026-09-03: the (Hb 8', Span 8', cover 20')
+    column was carrying the 10'-cover column's @6 spacings for a, e and b,
+    where the sheet prints @5. No gold barlist or test covered that column, so
+    it had gone unnoticed. Transcribe from the plan, not from a screen render —
+    three cells that *looked* wrong on a downsampled image were in fact correct.
+    """
+
+    # Column order matches the printed table, left to right.
+    KEYS = [
+        (5.5, 4, 10), (5.5, 4, 20), (5.5, 5, 10), (5.5, 5, 20),
+        (6.0, 6, 10), (6.0, 6, 20), (7.0, 7, 10), (7.0, 7, 20),
+        (8.0, 8, 10), (8.0, 8, 20), (9.0, 9, 10), (9.0, 9, 20),
+        (10.0, 10, 10), (10.0, 10, 20), (11.0, 11, 10), (11.0, 11, 20),
+        (12.0, 12, 10), (12.0, 12, 20),
+    ]
+    TS = [8, 8, 8, 8, 8, 9, 8, 10, 8, 11, 9, 12, 11, 13, 11, 14, 12, 16]
+    T  = [8, 8, 8, 8, 8, 9, 8, 10, 8, 12, 9, 13, 12, 14, 13, 18, 14, 20]
+    BS = [8, 8, 8, 8, 8, 9, 8, 10, 8, 12, 10, 13, 11, 14, 12, 15, 13, 17]
+    A = ["#4@10", "#4@6", "#4@6", "#4@5", "#4@5", "#5@6", "#4@5", "#5@5",
+         "#5@6", "#5@5", "#5@5", "#5@5", "#5@5", "#6@6", "#5@5", "#6@6",
+         "#6@6", "#7@6"]
+    E = ["#4@10", "#4@6", "#4@6", "#4@5", "#4@5", "#4@6", "#4@5", "#4@5",
+         "#4@6", "#4@5", "#4@5", "#5@5", "#5@5", "#6@6", "#4@5", "#6@6",
+         "#5@6", "#5@6"]
+    B = ["#4@10", "#4@6", "#4@6", "#4@6", "#4@5", "#4@6", "#4@5", "#4@5",
+         "#4@6", "#4@5", "#4@5", "#5@5", "#4@5", "#5@6", "#4@5", "#6@6",
+         "#5@6", "#5@6"]
+    # DIMENSION "B", inches: 2'-4" 2'-4" 2'-7" 2'-3" 2'-7" 2'-5" 3'-0" 2'-9"
+    #                        2'-11" 3'-3" 3'-6" 3'-8" 4'-0" 4'-1" 4'-4" 4'-5"
+    #                        4'-10" 5'-0"
+    B_IN = [28, 28, 31, 27, 31, 29, 36, 33, 35, 39, 42, 44, 48, 49, 52, 53,
+            58, 60]
+
+    def test_every_cell_matches(self):
+        from vistadetail.engine.rules.junction_structure_rules import _D91B
+
+        assert len(_D91B) == len(self.KEYS), "table gained or lost a column"
+        for i, key in enumerate(self.KEYS):
+            row = _D91B.get(key)
+            assert row is not None, f"{key} missing from _D91B"
+            hb, span, cover = key
+            where = f"Hb={hb}' Span={span}' cover={cover}'"
+            assert row["ts"] == self.TS[i], f"{where}: ts"
+            assert row["t"] == self.T[i], f"{where}: t"
+            assert row["bs"] == self.BS[i], f"{where}: bs"
+            assert f"{row['a_s']}@{row['a_sp']}" == self.A[i], f"{where}: 'a' bars"
+            assert f"{row['e_s']}@{row['e_sp']}" == self.E[i], f"{where}: 'e' bars"
+            assert f"{row['b_s']}@{row['b_sp']}" == self.B[i], f"{where}: 'b' bars"
+            assert row["B"] == self.B_IN[i], f"{where}: dimension B"

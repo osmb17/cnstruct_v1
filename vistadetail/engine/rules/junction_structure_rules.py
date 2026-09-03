@@ -60,9 +60,13 @@ _D91B: dict[tuple[float, int, int], dict] = {
     # Hb = 7', Span = 7'
     (7.0, 7, 10): dict(ts=8,  t=8,  bs=8,  a_s="#4", a_sp=5,  e_s="#4", e_sp=5,  b_s="#4", b_sp=5,  B=36),
     (7.0, 7, 20): dict(ts=10, t=10, bs=10, a_s="#5", a_sp=5,  e_s="#4", e_sp=5,  b_s="#4", b_sp=5,  B=33),
-    # Hb = 8', Span = 8'  (confirmed from D91B plan — gold barlist confirms e_sp=6)
+    # Hb = 8', Span = 8'
+    # The 10' row's @6 spacings are confirmed by Dane's May-2026 gold.  The 20'
+    # row was carrying those same @6 values by mistake; the 2025 sheet (D91B,
+    # book p.274) prints @5 for a, e AND b there.  Corrected 2026-09-03 from
+    # the plan text — no gold or test covered this row.
     (8.0, 8, 10): dict(ts=8,  t=8,  bs=8,  a_s="#5", a_sp=6,  e_s="#4", e_sp=6,  b_s="#4", b_sp=6,  B=35),
-    (8.0, 8, 20): dict(ts=11, t=12, bs=12, a_s="#5", a_sp=6,  e_s="#4", e_sp=6,  b_s="#4", b_sp=6,  B=39),
+    (8.0, 8, 20): dict(ts=11, t=12, bs=12, a_s="#5", a_sp=5,  e_s="#4", e_sp=5,  b_s="#4", b_sp=5,  B=39),
     # Hb = 9', Span = 9'
     (9.0, 9, 10): dict(ts=9,  t=9,  bs=10, a_s="#5", a_sp=5,  e_s="#4", e_sp=5,  b_s="#4", b_sp=5,  B=42),
     (9.0, 9, 20): dict(ts=12, t=13, bs=13, a_s="#5", a_sp=5,  e_s="#5", e_sp=5,  b_s="#5", b_sp=5,  B=44),
