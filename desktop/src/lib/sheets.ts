@@ -12,10 +12,22 @@
 // and navigation still works — rendering and AI understanding are separate
 // concerns, and a freshly uploaded set must be browsable immediately.
 
+/** One page's identity as read from the PDF text layer at render time. */
+export interface SheetIdentity {
+  page: number
+  sheet_number: string | null
+  sheet_title: string | null
+}
+
 export interface SheetEntry {
   page: number
-  /** Real sheet number from the extraction, when it produced one. */
+  /**
+   * Real sheet number. Read from the PDF text layer at render time, or from
+   * the extraction once a barlist exists. Never invented.
+   */
   sheetNumber: string | null
+  /** Real title from the sheet's own title block, when one was defensible. */
+  sheetTitle: string | null
   /**
    * Structures the extraction found on this sheet. Secondary context, NOT a
    * sheet title — we have no title column, and captioning a sheet with a
@@ -33,9 +45,12 @@ export function sheetLabel(entry: SheetEntry): string {
   return entry.sheetNumber || `Page ${entry.page}`
 }
 
-/** Secondary line, or '' when the extraction has nothing real to add. */
+/**
+ * Secondary line: the sheet's own title when the title block gave one,
+ * otherwise the structures the extraction found. '' when neither exists.
+ */
 export function sheetSubtitle(entry: SheetEntry): string {
-  return entry.structures.join(' · ')
+  return entry.sheetTitle || entry.structures.join(' · ')
 }
 
 /**
@@ -65,7 +80,12 @@ export function buildSheetList(
   pages: number[],
   rows: Record<string, unknown>[] | null | undefined,
   evidenceByPage: Record<number, number> = {},
+  identities: SheetIdentity[] = [],
 ): SheetEntry[] {
+  const idByPage = new Map<number, SheetIdentity>()
+  for (const i of identities) {
+    if (Number.isFinite(i?.page)) idByPage.set(Number(i.page), i)
+  }
   const numberByPage = new Map<number, string>()
   const structuresByPage = new Map<number, Set<string>>()
   const reviewByPage = new Map<number, number>()
@@ -87,7 +107,10 @@ export function buildSheetList(
 
   return pages.map((page) => ({
     page,
-    sheetNumber: numberByPage.get(page) ?? null,
+    // Extraction wins when it produced one (it read the same drawing with far
+    // more context); the text-layer read is the pre-extraction fallback.
+    sheetNumber: numberByPage.get(page) ?? idByPage.get(page)?.sheet_number ?? null,
+    sheetTitle: idByPage.get(page)?.sheet_title ?? null,
     structures: [...(structuresByPage.get(page) ?? [])].slice(0, 3),
     evidenceCount: evidenceByPage[page] ?? 0,
     reviewCount: reviewByPage.get(page) ?? 0,
@@ -107,6 +130,7 @@ export function filterSheets(sheets: SheetEntry[], query: string): SheetEntry[] 
   const asNumber = /^\d+$/.test(q) ? Number(q) : null
   return sheets.filter((s) => {
     if ((s.sheetNumber ?? '').toLowerCase().includes(q)) return true
+    if ((s.sheetTitle ?? '').toLowerCase().includes(q)) return true
     if (s.structures.some((t) => t.toLowerCase().includes(q))) return true
     if (asNumber !== null) {
       // A bare number means THAT page. Falling through to a substring match on

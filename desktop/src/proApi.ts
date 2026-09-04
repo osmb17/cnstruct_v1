@@ -287,6 +287,32 @@ export async function clearProRowReview(jobId: string, rowIdx: number): Promise<
   if (!res.ok) throw await proError(res)
 }
 
+export interface ProSheetIdentity {
+  page: number
+  sheet_number: string | null
+  sheet_title: string | null
+  /** 'pdf_text' — deterministic text-layer read, never a model. */
+  source: string | null
+  confidence: 'high' | 'medium' | 'low' | 'none'
+}
+
+/**
+ * Sheet identity read from the PDF text layer at render time. Available as
+ * soon as a job renders, so the sheet list is scannable without extraction.
+ * Returns [] for older jobs rendered before this existed.
+ */
+export async function getProSheets(jobId: string): Promise<ProSheetIdentity[]> {
+  try {
+    const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/sheets`,
+      { headers: proHeaders() })
+    if (!res.ok) return []
+    const data = (await res.json()) as { sheets?: ProSheetIdentity[] }
+    return data.sheets ?? []
+  } catch {
+    return []
+  }
+}
+
 export async function getProRows(jobId: string): Promise<{ total: number; rows: ProRow[] }> {
   const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows`, { headers: proHeaders() })
   if (!res.ok) throw await proError(res)

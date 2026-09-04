@@ -6,9 +6,10 @@ import {
   getProProgress, getProJob, PRO_BASE,
   listProMarkups, saveProMarkup, deleteProMarkup, clearProMarkups,
   getProCalibrations, saveProCalibration, clearProCalibration, getProPageInfo, getProAudit,
+  getProSheets,
   reviewProRow,
 } from '../proApi'
-import type { ProProgressEvent } from '../proApi'
+import type { ProProgressEvent, ProSheetIdentity } from '../proApi'
 import type { ProJob, ProArtifact, ProRow } from '../proApi'
 import { downloadBarsExport, saveReview } from '../api'
 import type { ReviewRowIn, ShopBarIn } from '../api'
@@ -284,6 +285,8 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   // Sheet-list collapse, remembered for the session so it survives navigating
   // between jobs without becoming a stored preference.
   const [sheetsCollapsed, setSheetsCollapsed] = useState(false)
+  // Sheet identity read from the PDF text layer at render time.
+  const [sheetIds, setSheetIds] = useState<ProSheetIdentity[]>([])
   // Track B7 review surface.
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all')
   const [correcting, setCorrecting] = useState(false)
@@ -407,6 +410,17 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
 
   const downloads = useMemo(() => artifacts.filter((a) => a.exists), [artifacts])
 
+  // Sheet identity is available the moment a job renders, so this deliberately
+  // does NOT wait on rows or artifacts. Failure is silent: the list falls back
+  // to "Page N", which is the same thing it showed before this existed.
+  useEffect(() => {
+    const jobId = job?.job_id
+    if (!jobId) { setSheetIds([]); return }
+    let cancelled = false
+    getProSheets(jobId).then((v) => { if (!cancelled) setSheetIds(v) })
+    return () => { cancelled = true }
+  }, [job?.job_id, job?.status])
+
   // Structure regions ride along with the extraction's audit artifact, so they
   // refresh whenever a new result lands and reset to nothing on job switch —
   // no stale regions from a previous run or a previous job.
@@ -506,8 +520,8 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     return m
   }, [evidenceLinks])
   const sheets = useMemo(
-    () => buildSheetList(docPages, rows, evidenceByPage),
-    [docPages, rows, evidenceByPage],
+    () => buildSheetList(docPages, rows, evidenceByPage, sheetIds),
+    [docPages, rows, evidenceByPage, sheetIds],
   )
   const activeSheet = sheets.find((s2) => s2.page === activePage) ?? null
   const pageContext = sheetContext(activeSheet, docPages.length)

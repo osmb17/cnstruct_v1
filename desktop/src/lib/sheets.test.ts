@@ -158,3 +158,81 @@ describe('previous / next sheet', () => {
     expect(at).toBe(78);
   });
 });
+
+describe('sheet identity from the PDF text layer (pre-extraction)', () => {
+  const ids = [
+    { page: 1, sheet_number: 'G-001', sheet_title: 'GENERAL NOTES' },
+    { page: 5, sheet_number: 'S-101', sheet_title: 'FOUNDATION PLAN' },
+    { page: 47, sheet_number: 'S-501', sheet_title: null },
+    { page: 9, sheet_number: null, sheet_title: null },
+  ];
+
+  it('labels sheets with no barlist at all', () => {
+    const sheets = buildSheetList(pages(78), null, {}, ids);
+    expect(sheetLabel(sheets[0])).toBe('G-001');
+    expect(sheetSubtitle(sheets[0])).toBe('GENERAL NOTES');
+    expect(sheetLabel(sheets[4])).toBe('S-101');
+    expect(sheetSubtitle(sheets[4])).toBe('FOUNDATION PLAN');
+  });
+
+  it('shows the number alone when no title was defensible', () => {
+    const sheets = buildSheetList(pages(78), null, {}, ids);
+    expect(sheetLabel(sheets[46])).toBe('S-501');
+    expect(sheetSubtitle(sheets[46])).toBe('');
+  });
+
+  it('falls back to Page N for pages with no readable identity', () => {
+    const sheets = buildSheetList(pages(78), null, {}, ids);
+    expect(sheetLabel(sheets[8])).toBe('Page 9');    // identity present but null
+    expect(sheetLabel(sheets[1])).toBe('Page 2');    // no identity at all
+  });
+
+  it('extraction wins over the text-layer read when both exist', () => {
+    // The extraction read the same drawing with far more context.
+    const rows = [{ PageNumber: 5, SheetNumber: 'S-101R', StructureLabel: 'Footing' }];
+    const sheets = buildSheetList(pages(10), rows, {}, ids);
+    expect(sheetLabel(sheets[4])).toBe('S-101R');
+  });
+
+  it('the sheet title takes precedence over structure names as the subtitle', () => {
+    const rows = [{ PageNumber: 5, StructureLabel: 'Footing' }];
+    const sheets = buildSheetList(pages(10), rows, {}, ids);
+    expect(sheetSubtitle(sheets[4])).toBe('FOUNDATION PLAN');
+  });
+
+  it('context leads with the real sheet number', () => {
+    const sheets = buildSheetList(pages(78), null, {}, ids);
+    expect(sheetContext(sheets[46], 78)).toBe('S-501 · Page 47 of 78');
+    expect(sheetContext(sheets[1], 78)).toBe('Page 2 of 78');
+  });
+
+  it('search matches sheet number, title and page', () => {
+    const sheets = buildSheetList(pages(78), null, {}, ids);
+    const f = (q: string) => filterSheets(sheets, q).map((s) => s.page);
+    expect(f('S-101')).toEqual([5]);
+    expect(f('foundation')).toEqual([5]);
+    expect(f('general')).toEqual([1]);
+    expect(f('47')).toEqual([47]);
+  });
+
+  it('survives malformed identity records', () => {
+    const bad = [
+      { page: NaN, sheet_number: 'X-1', sheet_title: null },
+      { page: 2, sheet_number: null, sheet_title: 'ORPHAN TITLE' },
+    ] as never;
+    const sheets = buildSheetList(pages(3), null, {}, bad);
+    expect(sheetLabel(sheets[0])).toBe('Page 1');
+    // A title with no number must not become a label.
+    expect(sheetLabel(sheets[1])).toBe('Page 2');
+  });
+
+  it('stays linear on a 200-sheet set', () => {
+    const big = Array.from({ length: 200 }, (_, i) => ({
+      page: i + 1, sheet_number: `S-${i + 1}`, sheet_title: 'DETAILS',
+    }));
+    const t0 = performance.now();
+    const sheets = buildSheetList(pages(200), null, {}, big);
+    expect(performance.now() - t0).toBeLessThan(100);
+    expect(sheetLabel(sheets[199])).toBe('S-200');
+  });
+});

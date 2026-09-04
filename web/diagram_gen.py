@@ -367,6 +367,24 @@ def _interior_notes(x_ft, y_ft, t_in, *, wrap: bool = False) -> tuple[str, str]:
             f"Pipe penetration dia + 3\" min (90\" max)")
 
 
+def _lp_ft(field: str) -> str:
+    """A live param formatted for a hotspot prefill, empty when unset."""
+    v = _LIVE_PARAMS.get(field)
+    try:
+        return _fmt_dim_value(field, float(v)) if v is not None else ""
+    except (TypeError, ValueError):
+        return ""
+
+
+def _lp_in(field: str) -> str:
+    """A live inch param formatted for a hotspot prefill."""
+    v = _LIVE_PARAMS.get(field)
+    try:
+        return f"{float(v):g}" if v is not None else ""
+    except (TypeError, ValueError):
+        return ""
+
+
 def _dv_spot(field: str, key: str, label: str, mode: str = "direct") -> dict:
     """Hotspot for a schematic label whose value rides in _DIM_VALUES.
 
@@ -1084,18 +1102,20 @@ def _draw_hw_section(ax, tx, ty, s, *, T, W, C, B, F, H, H1,
 
 
 # -- Clean CAD-style dimension helpers (thin lines, slim arrows, plain labels) --
-def _cad_dim_h(ax, x1, x2, y, label, *, ext=None, fs=9.5):
+def _cad_dim_h(ax, x1, x2, y, label, *, ext=None, fs=9.5, spot=None):
     if ext is not None:
         for xp in (x1, x2):
             ax.plot([xp, xp], [ext, y], color=_OUTLINE, lw=0.5, zorder=5)
     ax.annotate("", xy=(x2, y), xytext=(x1, y), zorder=6,
                 arrowprops=dict(arrowstyle="<->", color=_OUTLINE, lw=0.8,
                                 mutation_scale=9, shrinkA=0, shrinkB=0))
-    ax.text((x1 + x2) / 2, y + 0.06, label, ha="center", va="bottom",
+    _d = _hot if spot else (lambda a, *r, **k: a.text(*r, **k))
+    _d(*((ax, (x1 + x2) / 2, y + 0.06, label) + ((spot,) if spot else ())),
+       ha="center", va="bottom",
             fontsize=fs, color=_OUTLINE, zorder=7)
 
 
-def _cad_dim_v(ax, y1, y2, x, label, *, ext=None, fs=9.5, side="left", voff=0.0, rot=90):
+def _cad_dim_v(ax, y1, y2, x, label, *, ext=None, fs=9.5, side="left", voff=0.0, rot=90, spot=None):
     if ext is not None:
         for yp in (y1, y2):
             ax.plot([ext, x], [yp, yp], color=_OUTLINE, lw=0.5, zorder=5)
@@ -1104,7 +1124,9 @@ def _cad_dim_v(ax, y1, y2, x, label, *, ext=None, fs=9.5, side="left", voff=0.0,
                                 mutation_scale=9, shrinkA=0, shrinkB=0))
     lx = (x - 0.12) if side == "left" else (x + 0.12)
     ha = "right" if side == "left" else "left"
-    ax.text(lx, (y1 + y2) / 2 + voff, label, ha=ha, va="center", rotation=rot,
+    _d = _hot if spot else (lambda a, *r, **k: a.text(*r, **k))
+    _d(*((ax, lx, (y1 + y2) / 2 + voff, label) + ((spot,) if spot else ())),
+       ha=ha, va="center", rotation=rot,
             fontsize=fs, color=_OUTLINE, zorder=7)
 
 
@@ -1170,7 +1192,9 @@ def _hw_front_elevation_png(L: float, H: float, F: float, pipe_qty: int,
         ax.text(L / 2.0, F + H / 2.0, "NO PIPE", ha="center", va="center",
                 fontsize=10, color="#999", style="italic", zorder=6)
 
-    _cad_dim_h(ax, 0, L, H1 + 1.05, f"L = {fmt_inches(L*12)}", ext=H1)
+    _cad_dim_h(ax, 0, L, H1 + 1.05, f"L = {fmt_inches(L*12)}", ext=H1,
+               spot=_hs("wall_width_ft", label="Wall length",
+                        value=_fmt_dim_value("wall_width_ft", L)))
     # H1 runs top of footing -> top of wall with F stacked below it, exactly as
     # the D89 elevation draws it, and equals DESIGN H + the 1'-0" freeboard.
     # It does NOT include F. Waldo 2026-07-20.
@@ -1198,7 +1222,9 @@ def _hw_front_elevation_png(L: float, H: float, F: float, pipe_qty: int,
 
 def _hstack_pngs(left: bytes, right: bytes, gap: int = 26, *,
                  zones_left: dict | None = None,
-                 zones_right: dict | None = None) -> bytes:
+                 zones_right: dict | None = None,
+                 spots_left: list | None = None,
+                 spots_right: list | None = None) -> bytes:
     """Paste two PNGs side by side, scaled to a common height, on white.
 
     Each half was rendered as its own figure, so any zones it recorded are in
@@ -1226,6 +1252,19 @@ def _hstack_pngs(left: bytes, right: bytes, gap: int = 26, *,
         for nm, pt in (zones_right or {}).items():
             _ZONES[nm] = {"x": round((a.width + gap + pt["x"] * b.width) / total, 5),
                           "y": pt["y"]}
+    if spots_left or spots_right:
+        # Hotspots need the same remap as zones, or a clickable dimension on
+        # the right-hand panel puts its button over the left one.
+        total = a.width + gap + b.width
+        _HOTSPOTS.clear()
+        for sp in (spots_left or []):
+            _HOTSPOTS.append({**sp,
+                              "x": round(sp["x"] * a.width / total, 5),
+                              "w": round(sp["w"] * a.width / total, 5)})
+        for sp in (spots_right or []):
+            _HOTSPOTS.append({**sp,
+                              "x": round((a.width + gap + sp["x"] * b.width) / total, 5),
+                              "w": round(sp["w"] * b.width / total, 5)})
     canvas = Image.new("RGB", (a.width + gap + b.width, h), "white")
     canvas.paste(a, (0, 0)); canvas.paste(b, (a.width + gap, 0))
     out = io.BytesIO(); canvas.save(out, format="png")
@@ -1370,17 +1409,22 @@ def _diag_headwall() -> bytes:
     # Each half is its own figure, so capture its zones before the next render
     # overwrites them, then let _hstack_pngs remap both into the pasted image.
     _ZONES.clear()
+    _HOTSPOTS.clear()
     sect = _d89_section_png(case, row, H_in)
     sect_zones = dict(_ZONES)
+    sect_spots = list(_HOTSPOTS)
     if sect is not None:
         F_ft     = float(row.get("F", 12)) / 12.0
         pipe_qty = int(_LIVE_PARAMS.get("pipe_qty", 0) or 0)
         pipe_dia = str(_LIVE_PARAMS.get("pipe_dia_in", "24\"") or "24\"")
         _ZONES.clear()
+        _HOTSPOTS.clear()
         elev = _hw_front_elevation_png(L, H, F_ft, pipe_qty, pipe_dia, case)
         elev_zones = dict(_ZONES)
+        elev_spots = list(_HOTSPOTS)
         return _hstack_pngs(elev, sect,
-                            zones_left=elev_zones, zones_right=sect_zones)
+                            zones_left=elev_zones, zones_right=sect_zones,
+                            spots_left=elev_spots, spots_right=sect_spots)
 
     T_in = row["T"];  W_in = row["W"];  C_in = row["C"]
     B_in = row["B"];  F_in = row["F"]
@@ -1454,7 +1498,8 @@ def _diag_headwall() -> bytes:
 
     # Dimensions — L below (wall width); H1 = overall height (bottom of footing
     # to top of wall) on the left.
-    _ext_dim_h(ax, ex, ex + L*s, ey - F*s, ey - F*s - 0.32, "L")
+    _ext_dim_h(ax, ex, ex + L*s, ey - F*s, ey - F*s - 0.32, "L",
+               spot=_dv_spot("wall_width_ft", "L", "Wall length"))
     _ext_dim_v(ax, ey - F*s, ey + H*s, ex, ex - 0.55, "H1")
 
     # Callouts
@@ -1588,10 +1633,14 @@ def _draw_l_plan(ax, L1_ft, L2_ft, nP, *, label: bool = True):
             ha="center", va="center", fontsize=7.5, color="#555", style="italic")
 
     # dimensions (values come from _DIM_VALUES)
-    _ext_dim_h(ax, 0, L1d, 0, -1.15, "L1")
+    _ext_dim_h(ax, 0, L1d, 0, -1.15, "L1",
+               spot=_hs("wall_width_ft", label="L1 (leg 1)",
+                        value=_lp_ft("wall_width_ft")))
     # L2 runs from the wing end down to the bundled corner verts (the 4-dot
     # row at y=wc), not all the way to the footing front.
-    _ext_dim_v(ax, wc + 0.1, L2d, 0, -1.15, "L2")
+    _ext_dim_v(ax, wc + 0.1, L2d, 0, -1.15, "L2",
+               spot=_hs("l2_ft", label="L2 (leg 2)",
+                        value=_lp_ft("l2_ft")))
     _ext_dim_v(ax, 0, C, L1d, L1d + 0.7, "C", fontsize=8)
     _ext_dim_v(ax, C, W, L1d, L1d + 0.7, "B", fontsize=8)
     _ext_dim_v(ax, 0, W, L1d, L1d + 1.95, "W")
@@ -1648,8 +1697,10 @@ def _diag_l_headwall() -> bytes:
     # showing a hand-drawn one here and the traced sheet there made the two
     # templates look like different details.
     _ZONES.clear()
+    _HOTSPOTS.clear()
     sect = _d89_section_png(case, row, H_in)
     sect_zones = dict(_ZONES)
+    sect_spots = list(_HOTSPOTS)
     if sect is not None:
         _ZONES.clear()
         pfig, pax = _fig(7.2, 6.6)
@@ -1851,11 +1902,20 @@ def _d80_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes |
     zone(ax, "deck",           0.720, 0.862, frac=True)
     zone(ax, "deck_soffit",    0.720, 0.822, frac=True)
     zone(ax, "floor",          0.720, 0.278, frac=True)
-    ax.text(0.02, 0.16,
-            f"SPAN S = {fmt_inches(span_ft*12)}\nH = {fmt_inches(height_ft*12)}\n"
-            f"Cover = {int(cover_ft)}'-0\"",
-            transform=ax.transAxes, ha="left", va="top", fontsize=9,
-            color=_LABEL, fontweight="bold", zorder=6)
+    # Split into three lines so each is separately clickable. The B/T1/T2/T3
+    # values above come off the D80 table and are NOT inputs, so they stay
+    # fixed text -- only span, height and cover are things a user can set.
+    for i, (fld, lbl, txt, val) in enumerate((
+            ("span_ft",  "Span",        f"SPAN S = {fmt_inches(span_ft*12)}",
+             _fmt_dim_value("span_ft", span_ft)),
+            ("height_ft", "Height",     f"H = {fmt_inches(height_ft*12)}",
+             _fmt_dim_value("height_ft", height_ft)),
+            ("max_earth_cover_ft", "Max earth cover",
+             f"Cover = {int(cover_ft)}'-0\"", f"{int(cover_ft)}"))):
+        _hot(ax, 0.02, 0.16 - i * 0.042, txt,
+             _hs(fld, label=lbl, value=val),
+             transform=ax.transAxes, ha="left", va="top", fontsize=9,
+             color=_LABEL, fontweight="bold", zorder=6)
     return _to_png(fig)
 
 
@@ -1902,9 +1962,13 @@ def _diag_box_culvert() -> bytes:
     _mat_rect(ax, ox+clr, oy+clr, total_w-2*clr, total_h-2*clr, lw=1.1)
 
     _dim_h(ax, ox+T2p, ox+T2p+Sp, oy+T3p+Hp*0.5,
-           f"S = {_fmt_dim_value('span_ft', span_ft)}", gap=-0.28, fontsize=10, below=True)
+           f"S = {_fmt_dim_value('span_ft', span_ft)}", gap=-0.28, fontsize=10, below=True,
+           spot=_hs("span_ft", label="Span",
+                    value=_fmt_dim_value('span_ft', span_ft)))
     _dim_v(ax, oy+T3p, oy+T3p+Hp, ox+T2p+Sp+T2p+0.32,
-           f"H = {_fmt_dim_value('height_ft', height_ft)}", fontsize=10)
+           f"H = {_fmt_dim_value('height_ft', height_ft)}", fontsize=10,
+           spot=_hs("height_ft", label="Height",
+                    value=_fmt_dim_value('height_ft', height_ft)))
 
     ax.text(ox+total_w*0.5, oy+total_h+1.2,
             f"Max Earth Cover = {cover_ft}'-0\"",
@@ -2014,8 +2078,10 @@ def _d81_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes |
 
     # Data coords: the base image sits at extent [0,1], so the calibrated
     # image-normalized positions map straight through.
-    def _val(x, y, txt, *, fs=9, rot=0, ha="center"):
-        ax.text(x, y, txt, ha=ha, va="center", rotation=rot, rotation_mode="anchor",
+    def _val(x, y, txt, *, fs=9, rot=0, ha="center", spot=None):
+        _d = _hot if spot else (lambda a, *r, **k: a.text(*r, **k))
+        _a = (ax, x, y, txt) + ((spot,) if spot else ())
+        _d(*_a, ha=ha, va="center", rotation=rot, rotation_mode="anchor",
                 fontsize=fs, color=_LABEL, fontweight="bold", zorder=6,
                 bbox=dict(boxstyle="round,pad=0.22", fc="white", ec="none", alpha=0.95))
 
@@ -2028,12 +2094,16 @@ def _d81_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes |
     _val(0.810, 0.902, f"Bm = {Bm}")                  # top-slab band, center wall
     _val(0.267, 0.100, f"B = {B}")                    # invert band, outer wall
     _val(0.810, 0.086, f"Bm = {Bm}")                  # invert band, center wall
-    _val(0.534, 0.028, f"SPAN  S = {fmt_inches(span_ft*12)}", fs=10)
+    _val(0.534, 0.028, f"SPAN  S = {fmt_inches(span_ft*12)}", fs=10,
+         spot=_hs("span_ft", label="Span",
+                  value=_fmt_dim_value("span_ft", span_ft)))
     _val(0.170, -0.008, f"T2 = {T2}", fs=9)           # outer wall, left segment of the
                                                       # bottom row (|T2|<- SPAN S ->|)
     _val(1.005, 0.801, f"T1 = {T1}", ha="left")       # roof (right of its dim line)
     _val(1.005, 0.188, f"T3 = {T3}", ha="left")       # invert (right of its dim line)
-    _val(0.968, 0.500, f"H = {fmt_inches(height_ft*12)}", fs=10, rot=90)
+    _val(0.968, 0.500, f"H = {fmt_inches(height_ft*12)}", fs=10, rot=90,
+         spot=_hs("height_ft", label="Height",
+                  value=_fmt_dim_value("height_ft", height_ft)))
 
     # ---- Bar-tag zones ----
     # One cell of the pair: outer wall left, CENTER wall at the dashed
@@ -2111,9 +2181,13 @@ def _diag_double_box_culvert() -> bytes:
     ax.text(cx_ctr, oy+total_h+0.55, "¢ RCB", ha="center", fontsize=7, color="#555")
 
     _dim_h(ax, ox+T2p, ox+T2p+Sp, oy+T3p+Hp*0.5,
-           f"S = {_fmt_dim_value('span_ft', span_ft)}", gap=-0.28, fontsize=10, below=True)
+           f"S = {_fmt_dim_value('span_ft', span_ft)}", gap=-0.28, fontsize=10, below=True,
+           spot=_hs("span_ft", label="Span",
+                    value=_fmt_dim_value('span_ft', span_ft)))
     _dim_v(ax, oy+T3p, oy+T3p+Hp, ox+total_w+0.38,
-           f"H = {_fmt_dim_value('height_ft', height_ft)}", fontsize=10)
+           f"H = {_fmt_dim_value('height_ft', height_ft)}", fontsize=10,
+           spot=_hs("height_ft", label="Height",
+                    value=_fmt_dim_value('height_ft', height_ft)))
 
     ax.text(ox+total_w*0.5, oy+total_h+1.2,
             f"Max Earth Cover = {cover_ft}'-0\"",
@@ -2939,8 +3013,10 @@ def _diag_junction() -> bytes:
             cover = str(_LIVE_PARAMS.get("max_earth_cover_ft", "10"))
 
         def _lab(x, y, txt, *, rot=0, fs=11, ha="center", va="center",
-                 weight="bold", color=_LABEL, box=False):
-            ax.text(x, y, txt, transform=ax.transAxes, ha=ha, va=va, rotation=rot,
+                 weight="bold", color=_LABEL, box=False, spot=None):
+            _d = _hot if spot else (lambda a, *r, **k: a.text(*r, **k))
+            _a = (ax, x, y, txt) + ((spot,) if spot else ())
+            _d(*_a, transform=ax.transAxes, ha=ha, va=va, rotation=rot,
                     fontsize=fs, color=color, fontweight=weight, zorder=7,
                     rotation_mode="anchor",
                     bbox=(dict(boxstyle="round,pad=0.15", fc="white", ec="none",
@@ -2948,9 +3024,12 @@ def _diag_junction() -> bytes:
 
         # ── Letters only — arrows are in the base image. Each label is the
         #    symbol stacked over its LIVE value, centred on its dimension line.
-        _lab(0.525, 0.832, f"D1\n{d1}", fs=12)                  # D1 (top)
-        _lab(0.525, 0.098, f"D2\n{d2}", fs=12)                  # D2 (bottom)
-        _lab(0.840, 0.527, f"L\n{length}", fs=12)              # L (right, centred on arrow)
+        _lab(0.525, 0.832, f"D1\n{d1}", fs=12,                  # D1 (top)
+             spot=_hs("d1_in", label="Pipe D1", value=d1))
+        _lab(0.525, 0.098, f"D2\n{d2}", fs=12,                  # D2 (bottom)
+             spot=_hs("d2_in", label="Pipe D2", value=d2))
+        _lab(0.840, 0.527, f"L\n{length}", fs=12,              # L (right, centred)
+             spot=_hs("length_ft", label="Length", value=length))
         _lab(0.150, 0.762, f"B\n{Bval}" if Bval else "B", fs=12)   # B (skew pipe)
         _lab(0.225, 0.225, "C", fs=12, box=True)               # C (lower-left)
         _lab(0.690, 0.648, "2'-0\" Typ", fs=8, ha="left", weight="normal", box=True)
@@ -2963,7 +3042,8 @@ def _diag_junction() -> bytes:
         for xx in (0.375, 0.655):
             ax.plot([xx, xx], [0.705, 0.892], transform=ax.transAxes,
                     color=_DIM, lw=0.7, zorder=6)
-        _lab(0.515, 0.930, f"Span\n{span}", fs=11)
+        _lab(0.515, 0.930, f"Span\n{span}", fs=11,
+             spot=_hs("span_ft", label="Span", value=span))
 
         # ── Hb + Max Earth Cover notes (top-left corner) ─────────────────────
         _lab(0.035, 0.945, f"Hb = {hb}\nMax Cover = {cover}", fs=9,
@@ -3180,8 +3260,10 @@ def _diag_junction() -> bytes:
     # ── Dimensions ────────────────────────────────────────────────────────
     d1_y = BY1 + arch_h*1.68
     d2_y = BY0 - arch_h*1.68
-    _ext_dim_h(ax, BX0, BX1, d1_y, d1_y + 0.55, "D₁")
-    _ext_dim_h(ax, BX0, BX1, d2_y, d2_y - 0.55, "D₂")
+    _ext_dim_h(ax, BX0, BX1, d1_y, d1_y + 0.55, "D₁",
+               spot=_hs("d1_in", label="Pipe D1", value=_lp_in("d1_in")))
+    _ext_dim_h(ax, BX0, BX1, d2_y, d2_y - 0.55, "D₂",
+               spot=_hs("d2_in", label="Pipe D2", value=_lp_in("d2_in")))
 
     lx = BX1 + 1.30
     ax.annotate("", xy=(lx, BY1), xytext=(lx, BY0),

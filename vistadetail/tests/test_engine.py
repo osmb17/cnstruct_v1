@@ -6263,3 +6263,74 @@ class TestGInletHotspots:
         second = self._spots("G Inlet", dict(self._G, inlet_type="G1"))
         assert len(second) < len(first)
         assert {s["field"] for s in second} == {"wall_thick_in"}
+
+
+class TestStructureDiagramHotspots:
+    """Clickable dimensions on the headwall, junction and box-culvert views.
+
+    Each of these renders differently -- the box culverts overlay the scanned
+    D80/D81 sheet, the junction overlays the D91 base drawing, and the
+    headwall pastes two separately-rendered panels side by side -- so the
+    tagging has to survive all three paths.
+    """
+
+    @staticmethod
+    def _spots(name, params):
+        from web import diagram_gen
+        diagram_gen.get_diagram_live(name, params)
+        return diagram_gen.take_hotspots()
+
+    _BOX = {"span_ft": 8.0, "height_ft": 6.0, "barrel_length_ft": 20.0,
+            "max_earth_cover_ft": 10, "num_structures": 1}
+    _JUNC = {"d1_in": 24, "d2_in": 24, "span_ft": 4.0, "length_ft": 4.0,
+             "hb_ft": 5.0, "max_earth_cover_ft": 10, "num_structures": 1}
+    _HW = {"wall_width_ft": 10.0, "wall_height_ft": 5.0, "pipe_qty": 1,
+           "pipe_dia_in": 24, "loading_case": "Case 1", "num_structures": 1}
+
+    def test_box_culvert(self):
+        by = {s["field"]: s["value"] for s in self._spots("Box Culvert", self._BOX)}
+        assert by["span_ft"] == "8'-0\""
+        assert by["height_ft"] == "6'-0\""
+        assert by["max_earth_cover_ft"] == "10"
+
+    def test_double_box_culvert(self):
+        by = {s["field"]: s["value"] for s in self._spots("Double Box Culvert", self._BOX)}
+        assert by["span_ft"] == "8'-0\""
+        assert by["height_ft"] == "6'-0\""
+
+    def test_junction(self):
+        by = {s["field"]: s["value"] for s in self._spots("Junction Structure", self._JUNC)}
+        assert by["d1_in"] == '24"'
+        assert by["d2_in"] == '24"'
+        assert by["length_ft"] == "4'-0\""
+        assert by["span_ft"] == "4'-0\""
+
+    def test_headwall_spot_lands_in_the_left_panel(self):
+        """The headwall pastes elevation | section. Its L dimension is on the
+        elevation, so the button has to remap into the left half -- without
+        that it would sit over the section drawing."""
+        spots = self._spots("Straight Headwall", self._HW)
+        assert len(spots) == 1
+        s = spots[0]
+        assert s["field"] == "wall_width_ft" and s["value"] == "10'-0\""
+        assert 0.0 < s["x"] < 0.5, s["x"]
+        assert 0.0 < s["w"] < 0.5, s["w"]
+
+    def test_l_headwall(self):
+        by = {s["field"]: s["value"] for s in self._spots("L Headwall", {
+            "loading_case": "Case 1", "wall_width_ft": 10.0, "l2_ft": 6.0,
+            "wall_height_ft": 5.0, "pipe_qty": 1, "pipe_dia_in": 24,
+            "num_structures": 1})}
+        assert by["wall_width_ft"] == "10'-0\""
+        assert by["l2_ft"] == "6'-0\""
+
+    def test_every_spot_is_json_safe_and_in_bounds(self):
+        for name, params in (("Box Culvert", self._BOX),
+                             ("Double Box Culvert", self._BOX),
+                             ("Junction Structure", self._JUNC),
+                             ("Straight Headwall", self._HW)):
+            for s in self._spots(name, params):
+                for k in ("x", "y", "w", "h"):
+                    assert type(s[k]) is float, f"{name} {k} is {type(s[k])}"
+                    assert 0.0 <= s[k] <= 1.0, f"{name} {k}={s[k]}"
+                assert s["value"], f"{name} {s['label']} has no prefill"
