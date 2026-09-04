@@ -4177,6 +4177,9 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
    A bid set is dozens of named sheets; a wrapping row of tabs stops being
    usable past about six. This is a scrollable list beside the drawing. */
 .pro-doc { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
+/* The drawing column: sheet context on top, viewer below. Kept as ONE grid
+   child so the sheet list stays beside the drawing instead of above it. */
+.pro-doc-main { display: flex; flex-direction: column; min-width: 0; }
 .pro-pages {
   width: 190px;
   max-height: calc(100vh - 300px);
@@ -4308,3 +4311,158 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   color: #1e40af;
 }
 .alert.notice .btn-source { margin-left: auto; }
+
+/* ── Plan-set sheet navigation ────────────────────────────────────────
+   A real bid set is 78-200+ sheets. The old wrapping row of page buttons cost
+   one screen row per ~12 sheets, so 78 sheets pushed the drawing off the page.
+   This is a fixed column with its own scroll: sheet count can no longer take
+   height from the drawing. */
+.sheet-panel {
+  display: flex;
+  flex-direction: column;
+  width: 224px;
+  /* Matches the canvas so the two columns end together. */
+  max-height: calc(100vh - 300px);
+  min-height: 320px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.sheet-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-panel-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.sheet-panel-count { font-size: 0.7rem; color: var(--muted); }
+.sheet-panel-toggle, .sheet-rail-toggle {
+  margin-left: auto;
+  padding: 0 6px;
+  font-size: 0.9rem;
+  line-height: 1;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.sheet-search { padding: 7px 8px; border-bottom: 1px solid var(--line); }
+.sheet-search input {
+  width: 100%;
+  padding: 5px 8px;
+  font-size: 0.76rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+/* The ONLY scroller for the sheet set. */
+.sheet-list {
+  flex: 1;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+}
+.sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  font-size: 0.76rem;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.sheet-item:hover { background: #f3f4f6; }
+.sheet-item.is-active { background: #111827; color: #fff; }
+.sheet-item-page { flex: none; min-width: 22px; font-size: 0.68rem; opacity: 0.55; text-align: right; }
+.sheet-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sheet-item-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sheet-item-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.66rem;
+  opacity: 0.6;
+}
+.sheet-badge { flex: none; padding: 0 5px; font-size: 0.62rem; border-radius: 999px; }
+.sheet-badge.is-evidence { background: rgba(13, 148, 136, 0.15); color: #0f766e; }
+.sheet-badge.is-review { background: #fef3c7; color: #b45309; }
+.sheet-item.is-active .sheet-badge { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.sheet-empty { padding: 12px 10px; font-size: 0.74rem; color: var(--muted); }
+
+/* Collapsed: a narrow rail that gives the drawing the width back. */
+.sheet-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 40px;
+  padding: 8px 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.sheet-rail-toggle { margin: 0; }
+.sheet-rail-count { font-size: 0.7rem; color: var(--muted); text-align: center; line-height: 1.2; }
+.sheet-rail-of { display: block; opacity: 0.6; }
+
+/* Where am I in the set — always visible next to the viewer controls. */
+.sheet-context {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+.sheet-context-where { font-weight: 600; color: var(--ink); }
+.sheet-context-nav { display: inline-flex; gap: 4px; margin-left: auto; }
+
+/* Explicit viewer states — never an unexplained white canvas. */
+.plan-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  background: var(--panel);
+  pointer-events: none;
+}
+.plan-state.is-error { color: #b91c1c; pointer-events: auto; }
+.plan-state-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line);
+  border-top-color: var(--muted);
+  border-radius: 50%;
+  animation: plan-spin 0.8s linear infinite;
+}
+@keyframes plan-spin { to { transform: rotate(360deg); } }
+
+/* Narrow screens: the sheet list gives up width first; the drawing never does,
+   and nothing wraps into rows of page buttons. */
+@media (max-width: 1100px) {
+  .sheet-panel { width: 170px; }
+}
+@media (max-width: 860px) {
+  .pro-doc { grid-template-columns: 1fr; }
+  .sheet-panel { width: 100%; max-height: 190px; min-height: 0; }
+}

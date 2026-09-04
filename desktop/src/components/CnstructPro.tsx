@@ -15,6 +15,8 @@ import type { ReviewRowIn, ShopBarIn } from '../api'
 import { getJobFeedback, setJobFeedback } from '../proApi'
 import BarlistTable from './BarlistTable'
 import PlanViewer from './PlanViewer'
+import SheetSidebar from './SheetSidebar'
+import { buildSheetList, sheetContext, stepSheet } from '../lib/sheets'
 import type { Calibration, Size } from '../lib/planCoords'
 import type { Markup } from '../lib/markup'
 import type { PageScale, ScaleSource } from '../lib/scale'
@@ -279,6 +281,9 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   const [focusNonce, setFocusNonce] = useState(0)
   // Structure/detail regions from the job's audit record. Context layer only.
   const [auditRecords, setAuditRecords] = useState<unknown>(null)
+  // Sheet-list collapse, remembered for the session so it survives navigating
+  // between jobs without becoming a stored preference.
+  const [sheetsCollapsed, setSheetsCollapsed] = useState(false)
   // Track B7 review surface.
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all')
   const [correcting, setCorrecting] = useState(false)
@@ -490,6 +495,27 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     () => structureRegionsFromAudit(auditRecords, pageSizeByPage),
     [auditRecords, pageSizeByPage],
   )
+  // One sheet list for the whole plan set, built from the RENDERED page list so
+  // a freshly uploaded set is navigable before any extraction has run. Row
+  // detail (sheet numbers, structures, review counts) layers on when it exists.
+  const evidenceByPage = useMemo(() => {
+    const m: Record<number, number> = {}
+    for (const l of evidenceLinks) {
+      if (l.bbox_normalized) m[l.page] = (m[l.page] ?? 0) + 1
+    }
+    return m
+  }, [evidenceLinks])
+  const sheets = useMemo(
+    () => buildSheetList(docPages, rows, evidenceByPage),
+    [docPages, rows, evidenceByPage],
+  )
+  const activeSheet = sheets.find((s2) => s2.page === activePage) ?? null
+  const pageContext = sheetContext(activeSheet, docPages.length)
+  const goSheet = (delta: 1 | -1) => {
+    const next = stepSheet(docPages, activePage, delta)
+    if (next != null) setPageNum(next)
+  }
+
   const selectedLink = selectedIdx != null
     ? linkForEntity(evidenceLinks, String(selectedIdx))
     : null
@@ -1241,33 +1267,40 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
               </div>
               <div className="pro-doc">
                 {docPages.length > 1 && (
-                  <div className="pro-doc-tabs">
-                    {docPages.map((p) => (
-                      <button
-                        key={p}
-                        className={`pro-filter-btn${p === activePage ? ' is-active' : ''}`}
-                        onClick={() => setPageNum(p)}
-                        title={`Page ${p}`}
-                      >
-                        {`Page ${p}`}
-                      </button>
-                    ))}
-                  </div>
+                  <SheetSidebar
+                    sheets={sheets}
+                    activePage={activePage}
+                    onSelect={setPageNum}
+                    collapsed={sheetsCollapsed}
+                    onToggleCollapsed={() => setSheetsCollapsed((v) => !v)}
+                  />
                 )}
-                <PlanViewer
-                  src={proPageImageUrl(job.job_id, activePage)}
-                  page={activePage}
-                  calibration={calByPage[activePage] ?? null}
-                  onCalibrationChange={setPageCalibration}
-                  pageScale={scaleByPage[activePage] ?? null}
-                  onScaleEntry={setPageScaleEntry}
-                  pxPerPaperInch={pxPerInchByPage[activePage] ?? null}
-                  markups={markups}
-                  onMarkupCreate={onMarkupCreate}
-                  onMarkupUpdate={onMarkupUpdate}
-                  onMarkupDelete={onMarkupDelete}
-                  onClearPage={onClearPage}
-                />
+                <div className="pro-doc-main">
+                  <div className="sheet-context">
+                    <span className="sheet-context-where mono">{pageContext}</span>
+                    <span className="sheet-context-nav">
+                      <button className="btn-source" onClick={() => goSheet(-1)}
+                        disabled={docPages.indexOf(activePage) <= 0}>‹ Prev sheet</button>
+                      <button className="btn-source" onClick={() => goSheet(1)}
+                        disabled={docPages.indexOf(activePage) >= docPages.length - 1}>Next sheet ›</button>
+                    </span>
+                  </div>
+                  <PlanViewer
+                    src={proPageImageUrl(job.job_id, activePage)}
+                    page={activePage}
+                    loadingLabel={`Loading sheet ${activePage} of ${docPages.length}…`}
+                    calibration={calByPage[activePage] ?? null}
+                    onCalibrationChange={setPageCalibration}
+                    pageScale={scaleByPage[activePage] ?? null}
+                    onScaleEntry={setPageScaleEntry}
+                    pxPerPaperInch={pxPerInchByPage[activePage] ?? null}
+                    markups={markups}
+                    onMarkupCreate={onMarkupCreate}
+                    onMarkupUpdate={onMarkupUpdate}
+                    onMarkupDelete={onMarkupDelete}
+                    onClearPage={onClearPage}
+                  />
+                </div>
               </div>
             </div>
           )}
@@ -1426,67 +1459,51 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
               ) : (
                 <div className="pro-review">
                   <div className="pro-doc">
-                    {/* Sheet index. A real set is dozens of named sheets, so
-                        this is a scrollable list rather than a row of tabs
-                        that wraps off screen. The sheet name is the label
-                        estimators actually use; the page number stays visible
-                        because it is what every other panel refers to. */}
                     {docPages.length > 1 && (
-                      <nav className="pro-pages" aria-label="Sheets">
-                        <div className="pro-pages-head">
-                          <span>Sheets</span><span className="mono">{docPages.length}</span>
-                        </div>
-                        <ul>
-                          {docPages.map((p) => {
-                            const sheet = sheetByPage.get(p)
-                            const boxes = evidenceLinks.filter(
-                              (l) => l.page === p && l.bbox_normalized).length
-                            return (
-                              <li key={p}>
-                                <button
-                                  className={`pro-page-item${p === activePage ? ' is-active' : ''}`}
-                                  onClick={() => setPageNum(p)}
-                                  title={sheet ? `Sheet ${sheet} (page ${p})` : `Page ${p}`}
-                                >
-                                  <span className="pro-page-num mono">{p}</span>
-                                  <span className="pro-page-name">{sheet ?? `Page ${p}`}</span>
-                                  {boxes > 0 && (
-                                    <span className="pro-page-badge mono"
-                                      title={`${boxes} located evidence region${boxes === 1 ? '' : 's'}`}>
-                                      {boxes}
-                                    </span>
-                                  )}
-                                </button>
-                              </li>
-                            )
-                          })}
-                        </ul>
-                      </nav>
+                      <SheetSidebar
+                        sheets={sheets}
+                        activePage={activePage}
+                        onSelect={setPageNum}
+                        collapsed={sheetsCollapsed}
+                        onToggleCollapsed={() => setSheetsCollapsed((v) => !v)}
+                      />
                     )}
-                    <PlanViewer
-                      src={proPageImageUrl(job.job_id, activePage)}
-                      page={activePage}
-                      calibration={calByPage[activePage] ?? null}
-                      onCalibrationChange={setPageCalibration}
-                      pageScale={scaleByPage[activePage] ?? null}
-                      onScaleEntry={setPageScaleEntry}
-                      pxPerPaperInch={pxPerInchByPage[activePage] ?? null}
-                      markups={markups}
-                      onMarkupCreate={onMarkupCreate}
-                      onMarkupUpdate={onMarkupUpdate}
-                      onMarkupDelete={onMarkupDelete}
-                      onClearPage={onClearPage}
-                      onPageSize={(size) => setPageSizeByPage((prev) => (
-                        prev[activePage]?.w === size.w && prev[activePage]?.h === size.h
-                          ? prev
-                          : { ...prev, [activePage]: size }
-                      ))}
-                      evidence={evidenceLinks}
-                      structures={structureRegions}
-                      selectedEntityId={selectedIdx == null ? null : String(selectedIdx)}
-                      onEvidenceSelect={onEvidenceSelect}
-                      focusNonce={focusNonce}
-                    />
+                    <div className="pro-doc-main">
+                      <div className="sheet-context">
+                        <span className="sheet-context-where mono">{pageContext}</span>
+                        <span className="sheet-context-nav">
+                          <button className="btn-source" onClick={() => goSheet(-1)}
+                            disabled={docPages.indexOf(activePage) <= 0}>‹ Prev sheet</button>
+                          <button className="btn-source" onClick={() => goSheet(1)}
+                            disabled={docPages.indexOf(activePage) >= docPages.length - 1}>Next sheet ›</button>
+                        </span>
+                      </div>
+                      <PlanViewer
+                        src={proPageImageUrl(job.job_id, activePage)}
+                        page={activePage}
+                        loadingLabel={`Loading sheet ${activePage} of ${docPages.length}…`}
+                        calibration={calByPage[activePage] ?? null}
+                        onCalibrationChange={setPageCalibration}
+                        pageScale={scaleByPage[activePage] ?? null}
+                        onScaleEntry={setPageScaleEntry}
+                        pxPerPaperInch={pxPerInchByPage[activePage] ?? null}
+                        markups={markups}
+                        onMarkupCreate={onMarkupCreate}
+                        onMarkupUpdate={onMarkupUpdate}
+                        onMarkupDelete={onMarkupDelete}
+                        onClearPage={onClearPage}
+                        onPageSize={(size) => setPageSizeByPage((prev) => (
+                          prev[activePage]?.w === size.w && prev[activePage]?.h === size.h
+                            ? prev
+                            : { ...prev, [activePage]: size }
+                        ))}
+                        evidence={evidenceLinks}
+                        structures={structureRegions}
+                        selectedEntityId={selectedIdx == null ? null : String(selectedIdx)}
+                        onEvidenceSelect={onEvidenceSelect}
+                        focusNonce={focusNonce}
+                      />
+                    </div>
                   </div>
 
                   <div className="pro-list">

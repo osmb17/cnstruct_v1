@@ -81,6 +81,8 @@ interface Props {
   children?: ReactNode
   /** Reported so callers can keep using natural page size (e.g. bbox math). */
   onPageSize?: (size: Size) => void
+  /** Shown while the sheet raster loads, e.g. "Loading sheet 47 of 78…". */
+  loadingLabel?: string
 }
 
 /**
@@ -131,7 +133,7 @@ export default function PlanViewer({
   pageScale = null, onScaleEntry, pxPerPaperInch = null,
   markups = [], onMarkupCreate, onMarkupUpdate, onMarkupDelete, onClearPage,
   evidence = [], structures = [], selectedEntityId = null, onEvidenceSelect, focusNonce = 0,
-  children, onPageSize,
+  children, onPageSize, loadingLabel,
 }: Props) {
   const canvasRef = useRef<HTMLDivElement>(null)
   const [pageSize, setPageSize] = useState<Size | null>(null)
@@ -164,6 +166,10 @@ export default function PlanViewer({
   const [isPanning, setIsPanning] = useState(false)
 
   const [layers, setLayers] = useState<LayerVisibility>(DEFAULT_LAYERS)
+  // Sheet raster state. A large sheet takes a moment; a blank white canvas
+  // with no explanation reads as a broken app rather than a loading one.
+  const [imgState, setImgState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [reloadNonce, setReloadNonce] = useState(0)
 
   const pageMarkups = markups.filter((m) => m.page === page)
   const selected = pageMarkups.find((m) => m.id === selectedId) ?? null
@@ -240,6 +246,9 @@ export default function PlanViewer({
     setChain([]); setCountLabel('')
   }, [])
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { setImgState('loading') }, [src])
+
   // Changing sheet clears transient state; saved markup reloads from props.
   useEffect(() => { cancelInProgress(); setSelectedId(null) }, [page, src, cancelInProgress])
 
@@ -292,6 +301,7 @@ export default function PlanViewer({
   function onImgLoad(e: React.SyntheticEvent<HTMLImageElement>) {
     const size = { w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight }
     setPageSize(size)
+    setImgState('ready')
     onPageSize?.(size)
     // Open at fit-WIDTH, not fit-page. A sheet is worked on by reading detail,
     // and fit-page on a portrait sheet in a wide workspace leaves the drawing
@@ -649,7 +659,8 @@ export default function PlanViewer({
             width: pageSize?.w, height: pageSize?.h,
           }}
         >
-          <img src={src} alt={alt ?? `Sheet page ${page}`} onLoad={onImgLoad} draggable={false} />
+          <img key={reloadNonce} src={src} alt={alt ?? `Sheet page ${page}`}
+            onLoad={onImgLoad} onError={() => setImgState('error')} draggable={false} />
           {children}
 
           {pageSize && (
@@ -762,6 +773,21 @@ export default function PlanViewer({
             )
           })}
         </div>
+
+        {imgState === 'loading' && (
+          <div className="plan-state" role="status">
+            <span className="plan-state-spinner" aria-hidden="true" />
+            {loadingLabel ?? `Loading sheet ${page}…`}
+          </div>
+        )}
+        {imgState === 'error' && (
+          <div className="plan-state is-error" role="alert">
+            <span>Could not load sheet {page}.</span>
+            <button className="plan-tool" onClick={() => {
+              setImgState('loading'); setReloadNonce((n) => n + 1)
+            }}>Retry</button>
+          </div>
+        )}
 
         {/* Live measurement readout */}
         {tool === 'measure' && liveInches != null && (
