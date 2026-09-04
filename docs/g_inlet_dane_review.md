@@ -211,16 +211,44 @@ practice layered on the table, not a reading of it. The evidence it does not
 follow the band: the standard G2 golds are LIGHT band (T=9", H=4'-0") and still
 print those as #6. They stay #6 unconditionally.
 
-**Still worth asking Dane** (new, from the same table):
+### Full sweep against Table C (2026-09-03)
 
-1. Table C gives **G1/G3/G5/G6 as #3 @ 6** both ways. Our rebuild of those
-   emits #5 throughout, from his own 7-16 barlists. Is #5 his standard upsize
-   off the #3 minimum, or should the engine follow the table?
-2. Table C caps **G1/G3/G5/G6/GT1/GT3 at H≤6'-6"** and gives them no heavy
-   band at all. We already fix those at H≤6'-6", so this only confirms it.
-3. Table C's spacings differ from ours in places (it gives G2 light as `#5 @ 5`
-   horiz, while we run the top 2'-0" @4" and below @5"). Same top-course
-   question as above.
+Every inlet type in Table C checked against the engine's wall steel, size AND
+spacing, at the light band. **13 of 15 match exactly.**
+
+The house pattern is consistent everywhere it matches: the below-top course is
+the table value, and the top 2'-0" course is upsized one bar above it. That
+shows up as `HWB/HLB` against `HWT/HLT` on the O-family and as `HW/HL` against
+`TW/TL` on G1/G3/G5, and it is the same thing the G2 does. The table has no
+top-2'-0" course of its own, so the upsize is practice layered on it, not a
+contradiction of it.
+
+**CORRECTION to an earlier note in this file.** It previously said G1/G3/G5/G6
+"emit #5 throughout" against the table's #3. That was wrong. G1/G3/G5 emit
+**#3 @ 6** for the verticals and the below-top horizontals -- exactly the table
+-- with #4 on the top-2'-0" course. No question to ask; they already agree.
+
+### Table C sharpens the open G4/G6 spacing question
+
+The two mismatches are G4 and G6, which is the same issue already written up
+under "G4 / G6 wall and mat spacing is @12" above. Table C adds one thing that
+section did not have: it does not just say @12" is out of family, it gives the
+values.
+
+| | engine | Table C |
+|---|---|---|
+| G4 | #5 @ **12** | #5 @ **5** |
+| G6 | **#4** @ **12** | **#3** @ **6** |
+
+So the guess in that section -- "if they follow G1/G3/G5 at @6" walls" -- is
+right for G6 and too coarse for G4, which the table puts at @5" like the G2 it
+is derived from. G6 also drops a bar size.
+
+Still not changed, for the reasons already given there. But the question to
+Dane can now be asked with numbers rather than as an open-ended one.
+
+**Also confirmed, nothing to do:** Table C caps G1/G3/G5/G6/GT1/GT3 at H<=6'-6"
+and gives them no heavy band, which is already how they are fixed.
 
 ## G2 standard — Dane's Box "G2 details" material (2026-07-25)
 
