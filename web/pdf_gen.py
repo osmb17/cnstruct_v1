@@ -79,6 +79,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
 
     over_s   = _ps("over",  size=7,   color=_FAINT, bold=True)      # overline
     title_s  = _ps("title", size=17,  bold=True, leading=20)
+    desc_s   = _ps("desc",  size=9,   color=_MUTE, leading=12)
     meta_l_s = _ps("meta_l", size=7,  color=_MUTE, align=2, leading=10.5)
     sect_s   = _ps("sect",  size=7,   color=_MUTE, bold=True)       # section label
     dims_s   = _ps("dims",  size=8,   leading=12)
@@ -158,6 +159,13 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         Spacer(1, 2),
         Paragraph(_esc(template_name), title_s),
     ]
+    # Per-item description (Circular Cage and any template that adds the
+    # field): a job with several piers comes back labelled instead of as a
+    # stack of identical-looking sheets.  Job #/Project in the meta block are
+    # per-run; this names THIS item.
+    _desc = str((params_raw or {}).get("description") or "").strip()
+    if _desc:
+        title_cell += [Spacer(1, 3), Paragraph(_esc(_desc), desc_s)]
 
     hdr_cells = [[title_cell, meta_p]]
     hdr_w = [4.6*inch, 2.8*inch]
@@ -200,10 +208,19 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         return Paragraph("&nbsp;&nbsp;·&nbsp;&nbsp;".join(chunks), dims_s)
 
     if params_raw and template:
+        # Fields the header already says, or that a filled-in ring schedule
+        # supersedes -- printing "Ring Spacing 16" next to a schedule of
+        # "3@3, bal@12" would name a number that produced no bar on the sheet.
+        _skip = {"description"} if _desc else set()
+        if str(params_raw.get("ring_schedule") or "").strip():
+            _skip |= {"ring_spacing_in", "top_zone_len_in", "top_zone_spacing_in"}
+
         entries = []
         for f in template.inputs:
+            if f.name in _skip:
+                continue
             val = params_raw.get(f.name)
-            if val is None:
+            if val is None or (isinstance(val, str) and not val.strip()):
                 continue
             lbl = f.label or f.name.replace("_", " ").title()
             fv  = f"{val:g}" if isinstance(val, float) else str(val)

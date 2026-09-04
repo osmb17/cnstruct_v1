@@ -58,6 +58,124 @@ _SPIRAL_END_TURNS = 2.0  # finishing turns each end — Waldo 2026-08-15,
                          # allows either.
 
 _BRACE_REVIEW  = "rack brace top=OD-1\"/legs=12\" generalized from 3ft-hole golds — pending review"
+
+
+# ---------------------------------------------------------------------------
+# Ring schedule — the plan note, typed as written
+# ---------------------------------------------------------------------------
+#
+# Plans give a pier's transverse steel as a count and a spacing, top down:
+#
+#     1.4) (3) #3 Rings @ 3" O.C. Top
+#     1.3)     #3 Rings @ 12" O.C.
+#
+# so the schedule box takes "3@3, bal@12" and reads in the same order.  The
+# old top_zone_len_in / top_zone_spacing_in pair asked for the zone LENGTH,
+# which no plan prints -- you had to work back from the count -- and it had
+# room for exactly one zone.  Waldo, 2026-08-22: zones always start at the
+# top and run down.
+#
+#   "12" / "@12"          uniform 12" oc
+#   "3@3, bal@12"         3 rings @3" from the top, balance @12"
+#   "3@3, 20@12, bal@6"   three zones, top to bottom
+#
+# "bal" (also "balance" / "rest") fills whatever run is left and must come
+# last.  A schedule with no balance zone simply stops when its zones run out.
+
+_BALANCE_WORDS = {"bal", "balance", "rest", "remainder"}
+
+
+class RingScheduleError(ValueError):
+    """The schedule string could not be read."""
+
+
+def parse_ring_schedule(text: str) -> list[tuple[int | None, float]]:
+    """Read a ring schedule into [(count, spacing), ...], top to bottom.
+
+    count is None for the balance zone.  Raises RingScheduleError with a
+    message an estimator can act on -- this string comes straight off a form.
+    """
+    if text is None:
+        raise RingScheduleError("ring schedule is empty")
+    raw = str(text).strip()
+    if not raw:
+        raise RingScheduleError("ring schedule is empty")
+
+    zones: list[tuple[int | None, float]] = []
+    for i, chunk in enumerate([c for c in raw.split(",")], start=1):
+        tok = chunk.strip().lower()
+        if not tok:
+            raise RingScheduleError(
+                f"zone {i}: empty (a stray comma in \"{raw}\"?)")
+
+        if "@" in tok:
+            head, _, tail = tok.partition("@")
+            head, tail = head.strip(), tail.strip()
+        else:
+            head, tail = "", tok        # bare "12" = uniform spacing
+
+        try:
+            spacing = float(tail)
+        except ValueError:
+            raise RingScheduleError(
+                f"zone {i}: '{tail or tok}' is not a spacing in inches")
+        if spacing <= 0:
+            raise RingScheduleError(f"zone {i}: spacing must be more than 0")
+
+        if head == "" or head in _BALANCE_WORDS:
+            count: int | None = None
+        else:
+            try:
+                count = int(float(head))
+            except ValueError:
+                raise RingScheduleError(
+                    f"zone {i}: '{head}' is not a ring count")
+            if count <= 0:
+                raise RingScheduleError(f"zone {i}: ring count must be 1 or more")
+
+        zones.append((count, spacing))
+
+    bal = [i for i, (c, _) in enumerate(zones) if c is None]
+    if len(bal) > 1:
+        raise RingScheduleError(
+            "only one balance zone is allowed (the rest need a ring count)")
+    if bal and bal[0] != len(zones) - 1:
+        raise RingScheduleError("the balance zone has to be the last one")
+    return zones
+
+
+def rings_from_schedule(zones, run_in: float) -> list[tuple[int, float]]:
+    """Place a parsed schedule along a vertical run; returns [(qty, spacing)].
+
+    The first ring sits at the top of the run.  Each later zone picks up one
+    of its own spacings below the previous zone's last ring, so a ring is
+    never counted twice at a zone boundary.  The balance zone takes whatever
+    run is left.
+    """
+    placed: list[tuple[int, float]] = []
+    pos: float | None = None            # position of the last ring placed
+
+    for count, spacing in zones:
+        if count is not None:
+            if pos is None:
+                pos, n = 0.0, count     # first ring at the top of the run
+                pos += (count - 1) * spacing
+            else:
+                n = count
+                pos += count * spacing
+            placed.append((n, spacing))
+            continue
+
+        # balance — fill what is left
+        if pos is None:
+            n = int(math.floor(run_in / spacing)) + 1   # +1 for the top ring
+        else:
+            n = int(math.floor((run_in - pos) / spacing))
+        placed.append((max(0, n), spacing))
+        pos = run_in
+
+    return placed
+
 _T13_REVIEW    = "T13 hook dims (6db seismic hook) pending the drawn bend chart"
 _SPIRAL_REVIEW = ("spiral length = J x pi x OD pending the drawn chart "
                   "(finishing turns settled at 2 each end)")
@@ -108,8 +226,7 @@ def rule_cage_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
         qty=qty,
         length_in=bar_len,
         shape="Str",
-        notes=f"Cage verts, hole(={fmt_inches(depth_in)}) − {p.top_clear_in:g}\"(top) "
-              f"− {p.bot_clear_in:g}\"(bot)",
+        notes="Cage verts, full depth less top and bottom clearance",
         source_rule="rule_cage_verticals",
     )]
 
@@ -185,16 +302,35 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
             leg_c_in=pitch,             # C = pitch
             # D/E/J are TURN COUNTS, not dimensions — the leg columns format
             # feet-inches (21 would render 1'-9"), so the counts live in notes.
-            notes=f"Spiral, OD(={fmt_inches(OD_in)}) pitch {pitch:g}\" "
-                  f"J={J} turns total (D=E={end_turns:g} finishing)",
+            notes=f"Spiral @{pitch:g}\" pitch, {J} turns "
+                  f"({end_turns:g} finishing each end)",
             source_rule="rule_cage_hoops_standard",
             review_flag=_SPIRAL_REVIEW,
         )]
 
     # Rings — T3 (plain lap, gold) or T13 (hooked lap)
+    sched_txt = str(getattr(p, "ring_schedule", "") or "").strip()
     zone     = float(getattr(p, "top_zone_len_in", 0.0))
     zone_sp  = float(getattr(p, "top_zone_spacing_in", 3.0))
-    if zone > 0:
+
+    if sched_txt:
+        # Typed schedule wins over the legacy zone fields, so saved jobs that
+        # have no schedule keep generating exactly what they always did.
+        zones  = parse_ring_schedule(sched_txt)
+        placed = rings_from_schedule(zones, vert_len)
+        qty    = sum(n for n, _ in placed)
+        parts  = " + ".join(f"{n}@{sp:g}\"" for n, sp in placed)
+        log.step(
+            f"Qty H1 = {parts} = {qty}",
+            detail=f'schedule "{sched_txt}" read top down along the '
+                   f'{fmt_inches(vert_len)} run',
+            source="CageRules",
+        )
+        if any(n == 0 for n, _ in placed):
+            log.warn(f'Ring schedule "{sched_txt}" runs past the '
+                     f'{fmt_inches(vert_len)} cage — a zone placed no rings')
+        sched_note = ", ".join(f"{n}@{sp:g}\" oc" for n, sp in placed)
+    elif zone > 0:
         # Two-tier schedule: rings @zone_sp through the tight top zone
         # (inclusive of the zone boundary), then @ring_spacing below it.
         # Gold pattern "first 6in @3oc then @12oc" (VistaProgram pier cages).
@@ -215,8 +351,9 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
             detail="floor(vert run / spacing) + 1 — gold (16oc example)",
             source="CageRules",
         )
-    sched_note = (f"first {zone:g}\" @{zone_sp:g}oc then @{p.ring_spacing_in:g}\" oc"
-                  if zone > 0 else f"@{p.ring_spacing_in:g}\" oc")
+    if not sched_txt:
+        sched_note = (f"first {zone:g}\" @{zone_sp:g}oc then @{p.ring_spacing_in:g}\" oc"
+                      if zone > 0 else f"@{p.ring_spacing_in:g}\" oc")
 
     if ttype == "T13 Rings":
         hook = max(6 * bar_diameter(p.ring_bar_size), 3.0)
@@ -240,9 +377,8 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
             leg_k_in=_LAP_FT * 12,      # K = lap
             leg_a_in=hook,              # A = hook
             leg_g_in=hook,              # G = hook
-            notes=f"T13 rings {sched_note}, OD(={fmt_inches(OD_in)}) "
-                  f"ID(={fmt_inches(ID_in)}) + 3'-0\"(lap) "
-                  f"+ 2×{fmt_inches(hook)}(hooks)",
+            notes=f"T13 rings {sched_note}, {fmt_inches(OD_in)} OD, "
+                  f"3'-0\" lap, hooked",
             source_rule="rule_cage_hoops_standard",
             review_flag=_T13_REVIEW,
         )]
@@ -265,8 +401,7 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
         bend_type="T3",
         leg_o_in=OD_in,                 # O = diameter (T3 chart)
         leg_k_in=_LAP_FT * 12,          # K = lap
-        notes=f"T3 rings {sched_note}, OD(={fmt_inches(OD_in)}) "
-              f"ID(={fmt_inches(ID_in)}) + 3'-0\"(lap)",
+        notes=f"T3 rings {sched_note}, {fmt_inches(OD_in)} OD, 3'-0\" lap",
         source_rule="rule_cage_hoops_standard",
     )]
 
@@ -348,8 +483,7 @@ def z_brace_row(p: Params, log: ReasoningLogger, *, span: float, tail: float,
         # its turn counts) — add leg_h_in if Dane wants H in the chart.
         leg_b_in=d["B"], leg_c_in=d["C"], leg_d_in=d["D"],
         leg_k_in=d["K"], leg_o_in=d["O"],
-        notes=f"Z-bar rack brace, O(={fmt_inches(d['O'])}) "
-              f"H step(={fmt_inches(d['H'])}) C=H×√2(={fmt_inches(d['C'])})",
+        notes="Z-bar rack brace, 45° crank",
         source_rule=rule,
         review_flag=_Z_BRACE_REVIEW,
     )]
@@ -404,7 +538,7 @@ def rule_cage_rack_braces(p: Params, log: ReasoningLogger) -> list[BarRow]:
         leg_a_in=legs,
         leg_b_in=top,
         leg_g_in=legs,
-        notes=f"Rack braces, {fmt_inches(top)} + 2×{fmt_inches(legs)} legs",
+        notes=f"Rack braces, {fmt_inches(legs)} legs",
         source_rule="rule_cage_rack_braces",
         review_flag=_BRACE_REVIEW,
     )]

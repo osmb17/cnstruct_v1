@@ -1418,8 +1418,8 @@ class TestCageTransverseOptions:
         assert s.bend_type == "SPI"
         assert s.leg_b_in == pytest.approx(30.0)           # B = OD
         assert s.leg_c_in == pytest.approx(3.0)            # C = pitch
-        assert "J=22 turns" in s.notes                     # counts live in notes
-        assert "D=E=2 finishing" in s.notes
+        assert "22 turns" in s.notes                       # counts live in notes
+        assert "2 finishing each end" in s.notes
         assert s.length_in == pytest.approx(22 * _math.pi * 30, abs=0.5)
 
     def test_brace_count_input(self, log):
@@ -6071,3 +6071,96 @@ class TestD91BMatchesPrintedPlan:
             assert f"{row['e_s']}@{row['e_sp']}" == self.E[i], f"{where}: 'e' bars"
             assert f"{row['b_s']}@{row['b_sp']}" == self.B[i], f"{where}: 'b' bars"
             assert row["B"] == self.B_IN[i], f"{where}: dimension B"
+
+
+class TestRingSchedule:
+    """The circular-cage ring schedule box, typed the way a plan reads.
+
+    Plans give pier rings as a count and a spacing, top down (MS-26108 gate
+    post: "(3) #3 Rings @ 3\" O.C. Top" over "#3 Rings @ 12\" O.C."), so the
+    box takes "3@3, bal@12" in that order. Waldo, 2026-08-22: zones always
+    start at the top.
+    """
+
+    @staticmethod
+    def _parse(text):
+        from vistadetail.engine.rules.cage_rules import parse_ring_schedule
+        return parse_ring_schedule(text)
+
+    @staticmethod
+    def _place(text, run_in):
+        from vistadetail.engine.rules.cage_rules import (
+            parse_ring_schedule, rings_from_schedule)
+        return rings_from_schedule(parse_ring_schedule(text), run_in)
+
+    def test_plan_note_reads_top_down(self):
+        assert self._parse("3@3, bal@12") == [(3, 3.0), (None, 12.0)]
+
+    def test_bare_number_is_uniform_spacing(self):
+        assert self._parse("12") == [(None, 12.0)]
+        assert self._parse("@12") == [(None, 12.0)]
+
+    def test_whitespace_and_case_are_forgiven(self):
+        assert self._parse("  3 @ 3 , BAL @ 12 ") == [(3, 3.0), (None, 12.0)]
+
+    def test_three_zones(self):
+        assert self._parse("3@3, 20@12, bal@6") == [
+            (3, 3.0), (20, 12.0), (None, 6.0)]
+
+    def test_uniform_matches_the_old_formula(self):
+        """Bare spacing must still be floor(run/spacing)+1, the gold rule."""
+        for run in (54.0, 60.0, 66.0, 120.0):
+            for sp in (6.0, 12.0, 16.0):
+                assert self._place(str(sp), run) == [
+                    (int(run // sp) + 1, sp)], f"run={run} sp={sp}"
+
+    def test_pier_sheet_counts(self):
+        """MS-26108: 5'-0" hole, 3"+3" clear -> 4'-6" run, 3@3 then bal@12."""
+        assert self._place("3@3, bal@12", 54.0) == [(3, 3.0), (4, 12.0)]
+
+    def test_zone_boundary_is_not_double_counted(self):
+        """The balance zone starts one of its own spacings below the tight
+        zone's last ring, so no ring is counted twice."""
+        placed = self._place("3@3, bal@12", 54.0)
+        assert sum(n for n, _ in placed) == 7          # not 8
+
+    @pytest.mark.parametrize("bad,why", [
+        ("",              "empty"),
+        ("   ",           "empty"),
+        ("3@3,,bal@12",   "stray comma"),
+        ("3@0",           "zero spacing"),
+        ("3@-2",          "negative spacing"),
+        ("0@3",           "zero count"),
+        ("x@3",           "count is not a number"),
+        ("3@x",           "spacing is not a number"),
+        ("bal@12, 3@3",   "balance is not last"),
+        ("bal@12, bal@6", "two balance zones"),
+    ])
+    def test_rejects_bad_input(self, bad, why):
+        from vistadetail.engine.rules.cage_rules import RingScheduleError
+        with pytest.raises(RingScheduleError):
+            self._parse(bad)
+
+    def test_overrun_schedule_places_no_negative_rings(self):
+        """A schedule longer than the cage must not go negative."""
+        placed = self._place("3@3, 40@12, bal@6", 54.0)
+        assert all(n >= 0 for n, _ in placed)
+
+    def test_schedule_beats_the_legacy_zone_fields(self):
+        """Saved jobs have no schedule and must generate exactly as before."""
+        tpl = TEMPLATE_REGISTRY["Circular Cage"]
+        base = tpl.input_defaults()
+        base.update({"hole_diameter_ft": 2.0, "cage_depth_ft": 5.0,
+                     "ring_bar_size": "#3"})
+
+        legacy = dict(base, top_zone_len_in=6.0, top_zone_spacing_in=3.0,
+                      ring_spacing_in=12.0, ring_schedule="")
+        typed  = dict(base, ring_schedule="3@3, bal@12")
+
+        def rings(raw):
+            bars = generate_barlist(tpl, raw, ReasoningLogger(sheet=None),
+                                    call_ai=False)
+            return [b for b in bars if b.source_rule == "rule_cage_hoops_standard"][0]
+
+        assert rings(legacy).qty == 7
+        assert rings(typed).qty == 7      # same cage, read off the plan instead

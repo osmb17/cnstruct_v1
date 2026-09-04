@@ -44,6 +44,14 @@ class CageTemplate(BaseTemplate):
         )
 
         self.inputs = [
+            InputField(
+                "description", str,
+                label="Description",
+                default="", optional=True,
+                hint="What this cage is, e.g. \"Gate post pier, MS-26108\". "
+                     "Prints as a heading on the barlist so a job with several "
+                     "piers comes back labelled",
+            ),
             # ── Cage geometry ─────────────────────────────────────────────
             InputField(
                 "cage_depth_ft", float,
@@ -105,6 +113,15 @@ class CageTemplate(BaseTemplate):
                 label="Ring / Spiral Bar Size",
                 choices=["#3", "#4", "#5", "#6"], default="#5",
                 hint="Transverse bar size — gold barlists use #5 on 3ft holes",
+            ),
+            InputField(
+                "ring_schedule", str,
+                label="Ring Schedule",
+                default="", optional=True,
+                hint="Type it the way the plan reads, top down: \"3@3, bal@12\" "
+                     "= 3 rings @3\" oc at the top, balance @12\" oc. Plain "
+                     "\"12\" is uniform 12\" oc. Leave blank to use the "
+                     "spacing and tight-zone fields below",
             ),
             InputField(
                 "ring_spacing_in", float,

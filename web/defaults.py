@@ -66,13 +66,14 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
                               "barrel_length_ft", "num_structures"],
     "Flat Slab":             ["slab_length_ft", "slab_width_ft", "slab_thickness_in",
                               "bar_size", "spacing_in", "cover_in", "mats"],
-    "Circular Cage":         ["hole_diameter_ft", "cage_depth_ft",
-                              "top_clear_in", "bot_clear_in", "cover_in",
+    # Trimmed to what a pier sheet actually prints (Waldo, 2026-08-22): the
+    # MS-26108 gate-post sheet gives diameter, depth, vert count + size, ring
+    # size, and the ring schedule -- nothing else.  Clearances, cover, spiral
+    # turns and the four brace fields keep their defaults in Advanced.
+    "Circular Cage":         ["description",
+                              "hole_diameter_ft", "cage_depth_ft",
                               "vert_bar_size", "vert_count",
-                              "transverse_type", "ring_bar_size", "ring_spacing_in",
-                              "spiral_end_turns",
-                              "top_zone_len_in", "top_zone_spacing_in", "brace_leg_in",
-                              "brace_count", "brace_type", "brace_step_factor"],
+                              "ring_bar_size", "ring_schedule"],
     "Rectangular Cage":      ["section_width_in", "section_depth_in", "cage_length_ft",
                               "long_bar_size", "long_count",
                               "tie_bar_size", "tie_spacing_in",
