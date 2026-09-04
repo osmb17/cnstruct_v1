@@ -247,6 +247,8 @@ export interface RowReviewResult {
   status: 'confirmed' | 'corrected'
   reviewed_at: string
   changed: Record<string, { old_value: string; new_value: string }>
+  /** Derived values the engine refreshed as a consequence of the correction. */
+  recalculated: Record<string, string>
   row_key: string | null
   banked: boolean
   bank_error: string | null

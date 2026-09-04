@@ -258,6 +258,8 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   const [rows, setRows] = useState<ProRow[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Non-error feedback (e.g. what the engine recalculated after a correction).
+  const [notice, setNotice] = useState<string | null>(null)
   const [filter, setFilter] = useState<RowFilter>('all')
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
   const [pageNum, setPageNum] = useState<number>(1)
@@ -637,6 +639,13 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
       const res = await reviewProRow(job.job_id, selectedIdx, {
         action, fields, note: noteDraft.trim(),
       })
+      const recalc = Object.entries(res.recalculated ?? {})
+      // Say what the engine changed on the reviewer's behalf. A cut length that
+      // moves silently after a size fix is exactly what an estimator needs to
+      // see now, not discover in the shop.
+      setNotice(recalc.length
+        ? `Recalculated from the corrected bar size — ${recalc.map(([f, v]) => `${f} ${v}`).join(', ')}`
+        : null)
       if (!res.banked) {
         // The review persisted but the learning signal did not. Say so —
         // silently losing it is how the bank ended up with zero corrections.
@@ -1213,6 +1222,12 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
           )}
 
           {error && <div className="alert error">{error}</div>}
+          {notice && (
+            <div className="alert notice">
+              {notice}
+              <button className="btn-source" onClick={() => setNotice(null)}>Dismiss</button>
+            </div>
+          )}
 
           {/* Sheets rendered, nothing extracted yet. The barlist half of the
               workspace has no data to show, so this is the sheet viewer on its

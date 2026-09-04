@@ -4296,3 +4296,15 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .rv-progress-split .is-confirmed { color: #16a34a; }
 .rv-progress-split .is-corrected { color: #d97706; }
 .rv-filters { display: inline-flex; gap: 4px; margin-left: auto; }
+
+/* Non-error feedback — e.g. the derived values the engine refreshed after a
+   correction. Informational, so it must not read as a failure. */
+.alert.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+}
+.alert.notice .btn-source { margin-left: auto; }
