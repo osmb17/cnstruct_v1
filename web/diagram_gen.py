@@ -2352,6 +2352,7 @@ def _diag_circular_cage() -> bytes:
     sched   = str(_LIVE_PARAMS.get("ring_schedule", "") or "").strip()
     ring_ys: list[float] = []
     zone_of: list[int] = []
+    _cage_tagged: list[tuple] = []
     try:
         from vistadetail.engine.rules.cage_rules import (
             parse_ring_schedule, ring_positions)
@@ -2396,9 +2397,16 @@ def _diag_circular_cage() -> bytes:
             ax.plot([xb, xb], [min(ys), max(ys)], color=_DIM, lw=0.9, zorder=6)
             for yy in (min(ys), max(ys)):
                 ax.plot([xb - 0.05, xb + 0.05], [yy, yy], color=_DIM, lw=0.9, zorder=6)
-            ax.text(xb + 0.10, (min(ys) + max(ys)) / 2,
-                    f"{n} @ {sp:g}\"", color=_DIM, fontsize=7.5,
-                    ha="left", va="center", zorder=6)
+            _zt = ax.text(xb + 0.10, (min(ys) + max(ys)) / 2,
+                          f"{n} @ {sp:g}\"", color=_DIM, fontsize=7.5,
+                          ha="left", va="center", zorder=6)
+            # Clickable: editing a zone rewrites just that zone of the
+            # schedule string, so the drawing is an input, not only a picture.
+            _cage_tagged.append((
+                _zt,
+                _hs("ring_schedule", mode="zone", label=f"Zone {zi + 1}",
+                    zone_index=zi),
+                f"{n}@{sp:g}"))
     else:
         for i in range(n_bands):
             y = cage_b + (cage_t - cage_b) * (i / max(n_bands - 1, 1))
@@ -2466,6 +2474,7 @@ def _diag_circular_cage() -> bytes:
     _axes_compass(ax, -1.35, -1.0)
     _title(ax, "CIRCULAR CAGE -- ELEVATION + PLAN")
 
+    _collect_hotspots(fig, _cage_tagged)
     return _to_png(fig)
 
 
@@ -5026,11 +5035,17 @@ def _diag_g6_inlet() -> bytes:
 _HOTSPOTS: list[dict] = []
 
 
-def _hs(field: str, *, mode: str = "direct", label: str = "") -> dict:
+def _hs(field: str, *, mode: str = "direct", label: str = "",
+        zone_index: int | None = None) -> dict:
     """Tag a label as editable. ``mode`` says how a typed value maps back to the
     form field: "direct" writes it as-is, "interior" adds 2*T (the clear
-    dimension the app already round-trips for the X/Y Interior boxes)."""
-    return {"field": field, "mode": mode, "label": label}
+    dimension the app already round-trips for the X/Y Interior boxes), "zone"
+    replaces one comma-separated zone of a schedule string (``zone_index``
+    says which), leaving the other zones alone."""
+    spot = {"field": field, "mode": mode, "label": label}
+    if zone_index is not None:
+        spot["zone_index"] = zone_index
+    return spot
 
 
 def _collect_hotspots(fig, tagged) -> None:
@@ -5057,10 +5072,10 @@ def _collect_hotspots(fig, tagged) -> None:
                 **spot,
                 "value": txt.split("=", 1)[-1].split("\n", 1)[0].strip()
                          if "=" in txt else txt.split("\n", 1)[0].strip(),
-                "x": max(0.0, (bb.x0 - x0) / W),
-                "y": max(0.0, 1 - (bb.y1 - y0) / H),
-                "w": (bb.x1 - bb.x0) / W,
-                "h": (bb.y1 - bb.y0) / H,
+                "x": float(max(0.0, (bb.x0 - x0) / W)),
+                "y": float(max(0.0, 1 - (bb.y1 - y0) / H)),
+                "w": float((bb.x1 - bb.x0) / W),
+                "h": float((bb.y1 - bb.y0) / H),
             })
     except Exception:
         pass          # a page without hotspots still renders fine

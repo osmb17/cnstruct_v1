@@ -27,11 +27,47 @@ const wallThickIn = (v: FormState): number => {
 /** Typed text -> the value to store, in whatever unit the field expects.
  *  Field names carry their unit (the engine's own `_in` / `_ft` convention),
  *  so "9" on a T slot stays inches while 4'-0" on an X slot stays feet-inch. */
+/** Rewrite one zone of a ring schedule, leaving every other zone alone.
+ *
+ *  The drawing labels a zone by the count it RESOLVED to, so the balance zone
+ *  reads "7@12" even though the schedule says "bal@12". Retyping that as a
+ *  fixed 7 would quietly freeze a zone that is meant to stretch, so "bal" is
+ *  kept unless the count actually changed. */
+export function rewriteScheduleZone(
+  schedule: string, index: number, typed: string, shownValue: string,
+): string | null {
+  const parts = schedule.split(',')
+  if (index < 0 || index >= parts.length) return null
+
+  const t = typed.trim()
+  if (!t) return null
+  const m = /^(?:(\d+)\s*@\s*)?([\d.]+)$/.exec(t.replace(/"/g, ''))
+  if (!m) return null
+  const [, countRaw, spacingRaw] = m
+  const spacing = parseFloat(spacingRaw)
+  if (!Number.isFinite(spacing) || spacing <= 0) return null
+
+  const wasBalance = /\b(bal|balance|rest|remainder)\b/i.test(parts[index])
+                     || !/@/.test(parts[index].trim())
+  const shownCount = /^(\d+)/.exec(shownValue)?.[1]
+  const countUnchanged = countRaw == null || countRaw === shownCount
+
+  parts[index] = wasBalance && countUnchanged
+    ? ` bal@${spacing}`
+    : ` ${countRaw ?? shownCount ?? '1'}@${spacing}`
+  return parts.join(',').trim()
+}
+
 export function hotspotToFieldValue(
   spot: DiagramHotspot, typed: string, values: FormState,
 ): FormValue | null {
   const t = typed.trim()
   if (!t) return null
+
+  if (spot.mode === 'zone') {
+    return rewriteScheduleZone(
+      String(values[spot.field] ?? ''), spot.zone_index ?? -1, t, spot.value)
+  }
 
   if (spot.field.endsWith('_in')) {
     // Accept a bare number or an inch mark: 9, 9", 0'-9"

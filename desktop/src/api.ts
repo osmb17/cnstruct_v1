@@ -1135,7 +1135,10 @@ export function fetchBendShapes(): Promise<BendShapes> {
 // the PNG, so it tracks the image however the CSS scales it.
 export interface DiagramHotspot {
   field: string          // form field the edit writes to
-  mode: 'direct' | 'interior'   // "interior" => exterior = typed + 2*T
+  // "interior" => exterior = typed + 2*T; "zone" => replace one comma-separated
+  // zone of a schedule string (see zone_index), leaving the others alone
+  mode: 'direct' | 'interior' | 'zone'
+  zone_index?: number    // which zone, for mode 'zone'
   label: string          // what the editor calls it
   value: string          // current value, prefilled into the editor
   x: number

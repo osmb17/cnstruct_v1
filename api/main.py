@@ -833,6 +833,9 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
         # Zones, like hotspots, must be taken right after their own render and
         # before the next one clears them.
         png_zones = diagram_gen.take_zones() if png else {}
+        # The live 2D view can carry hotspots too (the cage elevation's ring
+        # zones); drain them right after its render, like the plan view does.
+        png_spots = diagram_gen.take_hotspots() if png else []
         plan_png = diagram_gen.get_plan_view_live(template.name, params_raw)
         # Hotspots must be taken right after their render, still under the lock.
         plan_spots = diagram_gen.take_hotspots() if plan_png else []
@@ -851,7 +854,8 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
     label_2d = diagram_gen.get_gallery_2d_label(template.name, params_raw)
     views = []
     if png:
-        views.append({"name": label_2d, "image": _uri(png), "zones": png_zones})
+        views.append({"name": label_2d, "image": _uri(png),
+                      "hotspots": png_spots, "zones": png_zones})
     if plan_png:
         views.append({"name": diagram_gen.get_plan_view_label(template.name, params_raw),
                       "image": _uri(plan_png), "hotspots": plan_spots,
