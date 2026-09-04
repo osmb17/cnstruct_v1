@@ -122,9 +122,11 @@ def _rect(ax, x, y, w, h, fc=_CONCRETE, ec=_OUTLINE, lw=1.5, zorder=2, hatch=Non
     ax.add_patch(mpatches.Rectangle((x, y), w, h, **kw))
 
 
-def _dim_h(ax, x1, x2, y, label, gap=0.22, fontsize=9, ext_len=0.12, below=False):
+def _dim_h(ax, x1, x2, y, label, gap=0.22, fontsize=9, ext_len=0.12, below=False,
+           spot=None):
     """Horizontal dimension with extension lines and double-headed arrow.
-    below=True places the label below the arrow line instead of above."""
+    below=True places the label below the arrow line instead of above.
+    ``spot`` (from _hs) makes the label clickable in the app."""
     label = _aug_label(label)
     # Extension lines
     ax.plot([x1, x1], [y - ext_len, y + ext_len], color=_DIM, lw=0.5, zorder=6)
@@ -134,18 +136,17 @@ def _dim_h(ax, x1, x2, y, label, gap=0.22, fontsize=9, ext_len=0.12, below=False
                 arrowprops=dict(arrowstyle="<->", color=_DIM, lw=1.0,
                                 mutation_scale=10, shrinkA=0, shrinkB=0))
     mid = (x1 + x2) / 2
-    if below:
-        ax.text(mid, y - gap, label, ha="center", va="top", fontsize=fontsize,
-                color=_LABEL, fontweight="bold",
-                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.92))
-    else:
-        ax.text(mid, y + gap, label, ha="center", va="bottom", fontsize=fontsize,
-                color=_LABEL, fontweight="bold",
-                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.92))
+    _draw = _hot if spot else (lambda a, *r, **k: a.text(*r, **k))
+    _ty, _va = ((y - gap, "top") if below else (y + gap, "bottom"))
+    _args = (ax, mid, _ty, label) + ((spot,) if spot else ())
+    _draw(*_args, ha="center", va=_va, fontsize=fontsize,
+          color=_LABEL, fontweight="bold",
+          bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.92))
 
 
-def _dim_v(ax, y1, y2, x, label, gap=0.22, fontsize=9, ext_len=0.12):
-    """Vertical dimension with extension lines and double-headed arrow."""
+def _dim_v(ax, y1, y2, x, label, gap=0.22, fontsize=9, ext_len=0.12, spot=None):
+    """Vertical dimension with extension lines and double-headed arrow.
+    ``spot`` (from _hs) makes the label clickable in the app."""
     label = _aug_label(label)
     ax.plot([x - ext_len, x + ext_len], [y1, y1], color=_DIM, lw=0.5, zorder=6)
     ax.plot([x - ext_len, x + ext_len], [y2, y2], color=_DIM, lw=0.5, zorder=6)
@@ -153,23 +154,25 @@ def _dim_v(ax, y1, y2, x, label, gap=0.22, fontsize=9, ext_len=0.12):
                 arrowprops=dict(arrowstyle="<->", color=_DIM, lw=1.0,
                                 mutation_scale=10, shrinkA=0, shrinkB=0))
     mid = (y1 + y2) / 2
-    ax.text(x + gap, mid, label, ha="left", va="center", fontsize=fontsize,
-            color=_LABEL, fontweight="bold",
-            bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.92))
+    _draw = _hot if spot else (lambda a, *r, **k: a.text(*r, **k))
+    _args = (ax, x + gap, mid, label) + ((spot,) if spot else ())
+    _draw(*_args, ha="left", va="center", fontsize=fontsize,
+          color=_LABEL, fontweight="bold",
+          bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.92))
 
 
-def _ext_dim_h(ax, x1, x2, obj_y, dim_y, label, fontsize=9, below=False):
+def _ext_dim_h(ax, x1, x2, obj_y, dim_y, label, fontsize=9, below=False, spot=None):
     """Horizontal dimension placed away from the object, with long extension lines."""
     for xp in [x1, x2]:
         ax.plot([xp, xp], [obj_y, dim_y], color=_DIM, lw=0.4, zorder=5)
-    _dim_h(ax, x1, x2, dim_y, label, fontsize=fontsize, below=below)
+    _dim_h(ax, x1, x2, dim_y, label, fontsize=fontsize, below=below, spot=spot)
 
 
-def _ext_dim_v(ax, y1, y2, obj_x, dim_x, label, fontsize=9):
+def _ext_dim_v(ax, y1, y2, obj_x, dim_x, label, fontsize=9, spot=None):
     """Vertical dimension placed away from the object, with long extension lines."""
     for yp in [y1, y2]:
         ax.plot([obj_x, dim_x], [yp, yp], color=_DIM, lw=0.4, zorder=5)
-    _dim_v(ax, y1, y2, dim_x, label, fontsize=fontsize)
+    _dim_v(ax, y1, y2, dim_x, label, fontsize=fontsize, spot=spot)
 
 
 def _callout(ax, x, y, label, text, angle=45, dist=0.55, fontsize=8):
@@ -290,6 +293,22 @@ def take_zones() -> dict[str, dict]:
     return dict(_ZONES)
 
 
+# Labels a live renderer marked editable via _hot(); drained by _to_png so a
+# renderer never has to remember to collect them.
+_PENDING_TAGS: list[tuple] = []
+
+
+def _hot(ax, x, y, text, spot, **kw):
+    """ax.text() that is also a clickable hotspot in the app.
+
+    ``spot`` comes from _hs(). The drawn box is measured at save time, so the
+    button lands on the label however matplotlib laid it out.
+    """
+    art = ax.text(x, y, text, **kw)
+    _PENDING_TAGS.append((art, spot, text))
+    return art
+
+
 def _to_png(fig, dpi: int = 200) -> bytes:
     """Rasterise a finished diagram.
 
@@ -301,6 +320,9 @@ def _to_png(fig, dpi: int = 200) -> bytes:
     2x display inline as well.
     """
     _collect_zones(fig)          # every view funnels through here
+    if _PENDING_TAGS:
+        _collect_hotspots(fig, _PENDING_TAGS)
+        _PENDING_TAGS.clear()
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=dpi, bbox_inches="tight", facecolor=_BG)
     plt.close(fig)
@@ -343,6 +365,27 @@ def _interior_notes(x_ft, y_ft, t_in, *, wrap: bool = False) -> tuple[str, str]:
     return (f"{_in8(iy)}  (2'-11 3/8\" min)",
             f"{_in8(ix)}  (2'-11 3/8\" min)  OR\n"
             f"Pipe penetration dia + 3\" min (90\" max)")
+
+
+def _dv_spot(field: str, key: str, label: str, mode: str = "direct") -> dict:
+    """Hotspot for a schematic label whose value rides in _DIM_VALUES.
+
+    The expanded/top views draw at fixed proportions and let _aug_label append
+    the live value, so the prefill has to come from the same place.
+    """
+    return _hs(field, mode=mode, label=label,
+               value=(_DIM_VALUES.get(key) or "").strip())
+
+
+def _g2_int_y(y_ext_ft_live: float, y_user, t_in: float) -> str:
+    """Interior Y for the hotspot prefill, from whichever Y the view has.
+
+    The derived _y_ext_ft is only set on some paths; a user-entered y_dim_ft
+    is always the exterior, so either one gives the interior once 2T is off.
+    """
+    y_ext_in = (y_ext_ft_live * 12.0 if y_ext_ft_live > 0
+                else float(y_user) * 12.0 if y_user is not None else 0.0)
+    return _in8(max(0.0, y_ext_in - 2 * t_in)) if y_ext_in > 0 else ""
 
 
 def _diag_g2_inlet() -> bytes:
@@ -426,9 +469,12 @@ def _diag_g2_inlet() -> bytes:
                                 mutation_scale=10, shrinkA=0, shrinkB=0))
     ax.plot([0,  0],  [OY, arr_y], color=_DIM, lw=0.5)
     ax.plot([OX, OX], [OY, arr_y], color=_DIM, lw=0.5)
-    ax.text(OX / 2, arr_y + 0.28, f"X{_DIM_VALUES.get('X', '') and chr(10) + _DIM_VALUES['X']}",
-            ha="center", va="bottom", fontsize=12,
-            color=_LABEL, fontweight="bold")
+    _hot(ax, OX / 2, arr_y + 0.28,
+         f"X{_DIM_VALUES.get('X', '') and chr(10) + _DIM_VALUES['X']}",
+         _hs("x_dim_ft", label="X exterior",
+             value=_fmt_dim_value("x_dim_ft", _x_ft_live)),
+         ha="center", va="bottom", fontsize=12,
+         color=_LABEL, fontweight="bold")
 
     # ── Y dimension — arrow line on left, "Y" label to the left ───────────
     arr_x = -0.75
@@ -437,9 +483,12 @@ def _diag_g2_inlet() -> bytes:
                                 mutation_scale=10, shrinkA=0, shrinkB=0))
     ax.plot([arr_x, 0],  [0,  0],  color=_DIM, lw=0.5)
     ax.plot([arr_x, 0],  [OY, OY], color=_DIM, lw=0.5)
-    ax.text(arr_x - 0.30, OY / 2, f"Y{_y_val}",
-            ha="right", va="center", fontsize=12,
-            color=_LABEL, fontweight="bold")
+    _hot(ax, arr_x - 0.30, OY / 2, f"Y{_y_val}",
+         _hs("y_dim_ft", label="Y exterior",
+             value=(_fmt_dim_value("y_dim_ft", float(_y_user))
+                    if _y_user is not None else _y_val.strip())),
+         ha="right", va="center", fontsize=12,
+         color=_LABEL, fontweight="bold")
 
     # ── Inside Y Dimension (right) ────────────────────────────────────────
     iy_x = OX + 0.55
@@ -451,8 +500,10 @@ def _diag_g2_inlet() -> bytes:
     ax.text(iy_x + 0.18, T + IY * 0.60, "Inside Y\nDimension",
             ha="left", va="center", fontsize=8.5, color=_LABEL, fontweight="bold")
     _iy_note, _ix_note = _interior_notes(_x_ft_live, _y_user, _t_in_live)
-    ax.text(iy_x + 0.18, T + IY * 0.28, _iy_note,
-            ha="left", va="center", fontsize=7, color=_DIM)
+    _hot(ax, iy_x + 0.18, T + IY * 0.28, _iy_note,
+         _hs("y_dim_ft", mode="interior", label="Y interior",
+             value=_g2_int_y(_y_ext_ft_live, _y_user, _t_in_live)),
+         ha="left", va="center", fontsize=7, color=_DIM)
 
     # ── Inside X Dimension (bottom) ───────────────────────────────────────
     ix_y = -0.85
@@ -463,8 +514,10 @@ def _diag_g2_inlet() -> bytes:
     ax.plot([T + IX, T + IX], [0, ix_y], color=_DIM, lw=0.4)
     ax.text(T + IX / 2, ix_y - 0.22, "Inside X Dimension",
             ha="center", va="top", fontsize=8.5, color=_LABEL, fontweight="bold")
-    ax.text(T + IX / 2, ix_y - 0.58, _ix_note,
-            ha="center", va="top", fontsize=7, color=_DIM)
+    _hot(ax, T + IX / 2, ix_y - 0.58, _ix_note,
+         _hs("x_dim_ft", mode="interior", label="X interior",
+             value=_in8(_int_x_live) if _int_x_live > 0 else ""),
+         ha="center", va="top", fontsize=7, color=_DIM)
 
     # ── T labels: right side vertical (top and bottom wall thickness) ─────
     # T repeats on all four walls, so the value rides only the first label and
@@ -476,8 +529,10 @@ def _diag_g2_inlet() -> bytes:
         ax.annotate("", xy=(tr_x, y1), xytext=(tr_x, y0),
                     arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.8,
                                    mutation_scale=7, shrinkA=0, shrinkB=0))
-        ax.text(tr_x + 0.16, (y0 + y1) / 2, _t_lbl if i == 0 else _t_val,
-                ha="left", va="center", fontsize=8.5, color=_LABEL, fontweight="bold")
+        _hot(ax, tr_x + 0.16, (y0 + y1) / 2, _t_lbl if i == 0 else _t_val,
+             _hs("wall_thick_in", label="Wall thickness",
+                 value=f"{_t_in_live:g}"),
+             ha="left", va="center", fontsize=8.5, color=_LABEL, fontweight="bold")
 
     # ── T labels: bottom horizontal (left and right wall thickness) ───────
     bt_y = -0.28
@@ -579,7 +634,8 @@ def _diag_expanded_inlet() -> bytes:
         ax.text(tr_x + 0.14, (y0 + y1) / 2, _t_lbl if i == 0 else _t_val,
                 ha="left", va="center", fontsize=8, color=_LABEL, fontweight="bold")
     # T labels — horizontal at bottom corners
-    _ext_dim_h(ax, 0, T, 0, -0.55, _t_val, fontsize=8)
+    _ext_dim_h(ax, 0, T, 0, -0.55, _t_val, fontsize=8,
+               spot=_dv_spot("wall_thick_in", "T", "Wall thickness"))
     _ext_dim_h(ax, OX - T, OX, 0, -0.55, _t_val, fontsize=8)
 
     # ── L1 — open space RIGHT of grate ───────────────────────────────────
@@ -595,10 +651,12 @@ def _diag_expanded_inlet() -> bytes:
 
 
     # ── X exterior dimension (top of box) ─────────────────────────────────
-    _ext_dim_h(ax, 0, OX, OY, OY + 1.5, "X", fontsize=9)
+    _ext_dim_h(ax, 0, OX, OY, OY + 1.5, "X", fontsize=9,
+               spot=_dv_spot("x_dim_ft", "X", "X exterior"))
 
     # ── Y exterior dimension (right side of box) ───────────────────────────
-    _ext_dim_v(ax, 0, OY, OX, OX + 2.5, "Y", fontsize=9)
+    _ext_dim_v(ax, 0, OY, OX, OX + 2.5, "Y", fontsize=9,
+               spot=_dv_spot("y_dim_ft", "Y", "Y exterior"))
 
     # ── Annotation: 2'-11 3/8" left side (vertical) ───────────────────────
     # Right-anchored just clear of the dimension line at x=-2.1, so the note
@@ -698,7 +756,8 @@ def _diag_inlet_top() -> bytes:
     _dim_h(ax, T, T + _l1_w, T + IY * 0.5, _l1_label, gap=0.15, fontsize=9)
 
     # X dimension (outer, top)
-    _ext_dim_h(ax, 0, OX, OY, OY + 0.8, "X")
+    _ext_dim_h(ax, 0, OX, OY, OY + 0.8, "X",
+               spot=_dv_spot("x_dim_ft", "X", "X exterior"))
 
     # Y dimension (outer, left) — label placed OUTSIDE the arrows
     _ext_dim_v(ax, 0, OY, 0, -0.9, "")   # arrows/lines only, no inline label
@@ -725,7 +784,8 @@ def _diag_inlet_top() -> bytes:
     _t_val = _DIM_VALUES.get("T") or "T"
 
     # T labels (bottom)
-    _ext_dim_h(ax, 0, T, 0, -0.45, _t_val, fontsize=8)
+    _ext_dim_h(ax, 0, T, 0, -0.45, _t_val, fontsize=8,
+               spot=_dv_spot("wall_thick_in", "T", "Wall thickness"))
     _ext_dim_h(ax, OX - T, OX, 0, -0.45, _t_val, fontsize=8)
 
     # T labels (vertical, right side)
@@ -874,7 +934,8 @@ def _diag_expanded_inlet_top() -> bytes:
                                    mutation_scale=7))
         ax.text(tr_x + 0.14, (y0 + y1) / 2, _t_lbl if i == 0 else _t_val,
                 ha="left", va="center", fontsize=8, color=_LABEL, fontweight="bold")
-    _ext_dim_h(ax, 0, T, 0, -0.55, _t_val, fontsize=8)
+    _ext_dim_h(ax, 0, T, 0, -0.55, _t_val, fontsize=8,
+               spot=_dv_spot("wall_thick_in", "T", "Wall thickness"))
     _ext_dim_h(ax, OX - T, OX, 0, -0.55, _t_val, fontsize=8)
 
     # ── L1 / L2 dimensions ────────────────────────────────────────────────
@@ -887,10 +948,12 @@ def _diag_expanded_inlet_top() -> bytes:
 
 
     # ── X exterior dimension (top of box) ───────────────────────────────────────
-    _ext_dim_h(ax, 0, OX, OY, OY + 1.5, "X", fontsize=9)
+    _ext_dim_h(ax, 0, OX, OY, OY + 1.5, "X", fontsize=9,
+               spot=_dv_spot("x_dim_ft", "X", "X exterior"))
 
     # ── Y exterior dimension (main box, right side inboard of H arrow) ────
-    _ext_dim_v(ax, 0, OY, OX, OX + 2.0, "Y", fontsize=9)
+    _ext_dim_v(ax, 0, OY, OX, OX + 2.0, "Y", fontsize=9,
+               spot=_dv_spot("y_dim_ft", "Y", "Y exterior"))
 
     # ── Clearance annotations ─────────────────────────────────────────────
     # Right-anchored just clear of the dimension line at x=-2.1, so the note
@@ -2352,7 +2415,6 @@ def _diag_circular_cage() -> bytes:
     sched   = str(_LIVE_PARAMS.get("ring_schedule", "") or "").strip()
     ring_ys: list[float] = []
     zone_of: list[int] = []
-    _cage_tagged: list[tuple] = []
     try:
         from vistadetail.engine.rules.cage_rules import (
             parse_ring_schedule, ring_positions)
@@ -2397,16 +2459,12 @@ def _diag_circular_cage() -> bytes:
             ax.plot([xb, xb], [min(ys), max(ys)], color=_DIM, lw=0.9, zorder=6)
             for yy in (min(ys), max(ys)):
                 ax.plot([xb - 0.05, xb + 0.05], [yy, yy], color=_DIM, lw=0.9, zorder=6)
-            _zt = ax.text(xb + 0.10, (min(ys) + max(ys)) / 2,
-                          f"{n} @ {sp:g}\"", color=_DIM, fontsize=7.5,
-                          ha="left", va="center", zorder=6)
             # Clickable: editing a zone rewrites just that zone of the
             # schedule string, so the drawing is an input, not only a picture.
-            _cage_tagged.append((
-                _zt,
-                _hs("ring_schedule", mode="zone", label=f"Zone {zi + 1}",
-                    zone_index=zi),
-                f"{n}@{sp:g}"))
+            _hot(ax, xb + 0.10, (min(ys) + max(ys)) / 2, f"{n}@{sp:g}",
+                 _hs("ring_schedule", mode="zone", label=f"Zone {zi + 1}",
+                     zone_index=zi),
+                 color=_DIM, fontsize=7.5, ha="left", va="center", zorder=6)
     else:
         for i in range(n_bands):
             y = cage_b + (cage_t - cage_b) * (i / max(n_bands - 1, 1))
@@ -2474,7 +2532,6 @@ def _diag_circular_cage() -> bytes:
     _axes_compass(ax, -1.35, -1.0)
     _title(ax, "CIRCULAR CAGE -- ELEVATION + PLAN")
 
-    _collect_hotspots(fig, _cage_tagged)
     return _to_png(fig)
 
 
@@ -4721,6 +4778,7 @@ def _diag_g_inlet_plan(title: str, *, ol_ft: float, ow_ft: float, t_ft: float,
                        int_l_label: str | None = None,
                        int_w_label: str | None = None,
                        grate_label: str = "TYPE 24",
+                       l_spot=None, w_spot=None, t_spot=None,
                        curb: bool = False, curb_note: str | None = None,
                        bar_note: str | None = None,
                        foot_note: str | None = None,
@@ -4814,15 +4872,18 @@ def _diag_g_inlet_plan(title: str, *, ol_ft: float, ow_ft: float, t_ft: float,
                 ha="center", va="bottom", fontsize=7, style="italic", color="#555")
 
     # ---- Dimensions: T | interior | T chained, overall below ----
-    _ext_dim_h(ax, 0, T, 0, -0.85, "T", fontsize=8)
+    # Only the dimensions the template can actually change are clickable: a
+    # fixed 3'-0"x2'-0" interior (G1/G3/G5) or the standard 2'-11 3/4" width
+    # would otherwise offer an edit the rules ignore.
+    _ext_dim_h(ax, 0, T, 0, -0.85, "T", fontsize=8, spot=t_spot)
     _ext_dim_h(ax, T, T + IL, 0, -0.85, int_l_label or _fmt_dim_value("_ft", IL))
     _ext_dim_h(ax, ol_ft - T, ol_ft, 0, -0.85, "T", fontsize=8)
-    _ext_dim_h(ax, 0, ol_ft, 0, -1.65, l_label)
+    _ext_dim_h(ax, 0, ol_ft, 0, -1.65, l_label, spot=l_spot)
 
     # Right side: interior clear width, then overall width
     _ext_dim_v(ax, T, T + IW, ol_ft, ol_ft + 0.5,
                int_w_label or _fmt_dim_value("_ft", IW), fontsize=8)
-    _ext_dim_v(ax, 0, ow_ft, ol_ft, ol_ft + 1.55, w_label)
+    _ext_dim_v(ax, 0, ow_ft, ol_ft, ol_ft + 1.55, w_label, spot=w_spot)
 
     if foot_note:
         ax.text(ol_ft / 2, -2.35, foot_note,
@@ -4857,6 +4918,8 @@ def _diag_std_g_inlet(title: str, *, curb: bool = False,
             l_label=_fmt_dim_value("_ft", IL + 2 * T),
             w_label=_fmt_dim_value("_ft", IW + 2 * T),
             int_l_label="3'-0\"", int_w_label="2'-0\"",
+            t_spot=_hs("wall_thick_in", label="Wall thickness",
+                       value=f"{t_in:g}"),
             curb=curb, curb_note=curb_note, bar_note=bar_note,
             foot_note="Fixed 3'-0\"x2'-0\" interior -- only T and H (≤ 6'-6\") vary",
         )
@@ -4888,6 +4951,10 @@ def _diag_var_g_inlet(title: str, *, bar_note: str, curb: bool = False,
             ol_ft=L, ow_ft=W, t_ft=T,
             l_label="L1", w_label="W",
             grate_label=grate_type.upper(),
+            l_spot=_hs("x_dim_ft", label="L1 (length)",
+                       value=_fmt_dim_value("x_dim_ft", L)),
+            t_spot=_hs("wall_thick_in", label="Wall thickness",
+                       value=f"{t_in:g}"),
             curb=curb, curb_note=curb_note, bar_note=bar_note, annot=annot,
             foot_note="L1 and H vary -- W = 2'-11 3/4\" (std) and T (9\" min) fixed per D72",
         )
@@ -5036,7 +5103,7 @@ _HOTSPOTS: list[dict] = []
 
 
 def _hs(field: str, *, mode: str = "direct", label: str = "",
-        zone_index: int | None = None) -> dict:
+        zone_index: int | None = None, value: str | None = None) -> dict:
     """Tag a label as editable. ``mode`` says how a typed value maps back to the
     form field: "direct" writes it as-is, "interior" adds 2*T (the clear
     dimension the app already round-trips for the X/Y Interior boxes), "zone"
@@ -5045,6 +5112,11 @@ def _hs(field: str, *, mode: str = "direct", label: str = "",
     spot = {"field": field, "mode": mode, "label": label}
     if zone_index is not None:
         spot["zone_index"] = zone_index
+    if value is not None:
+        # Explicit prefill. The drawn text is a label ("X", or a dimension with
+        # a min-size note after it), which is not what should land in the
+        # editor when the user clicks it.
+        spot["value"] = value
     return spot
 
 
@@ -5069,9 +5141,9 @@ def _collect_hotspots(fig, tagged) -> None:
         for art, spot, txt in tagged:
             bb = art.get_window_extent(renderer=rend)
             _HOTSPOTS.append({
-                **spot,
                 "value": txt.split("=", 1)[-1].split("\n", 1)[0].strip()
                          if "=" in txt else txt.split("\n", 1)[0].strip(),
+                **spot,          # an explicit value in the spec wins
                 "x": float(max(0.0, (bb.x0 - x0) / W)),
                 "y": float(max(0.0, 1 - (bb.y1 - y0) / H)),
                 "w": float((bb.x1 - bb.x0) / W),
@@ -6010,6 +6082,11 @@ def get_diagram_live(template_name: str, params_dict: dict | None) -> bytes | No
     Thread safety: none — api/main.py serializes callers via _DIAGRAM_LOCK.
     """
     global _DIM_VALUES, _LIVE_PARAMS
+    # This view records hotspots too (cage ring zones, G-inlet dimensions), so
+    # it owns the same clear the plan view does. take_hotspots() only copies;
+    # without this the list carries over from whatever rendered last.
+    _HOTSPOTS.clear()
+    _PENDING_TAGS.clear()
     if not params_dict:
         return get_diagram(template_name)
 

@@ -6197,3 +6197,69 @@ class TestRingPositions:
         """MS-26108: 3 rings at 0/3/6", then 12" oc from there."""
         assert [p for p, _, _ in self._pos("3@3, bal@12", 54.0)] == [
             0.0, 3.0, 6.0, 18.0, 30.0, 42.0, 54.0]
+
+
+class TestGInletHotspots:
+    """Dimension labels on the G-inlet live diagrams are clickable, and only
+    the dimensions the template can actually change are.
+
+    G1/G3/G5 have a fixed 3'-0"x2'-0" interior and G4/G6 a fixed 2'-11 3/4"
+    width, so offering an edit there would promise something the rules ignore.
+    """
+
+    @staticmethod
+    def _spots(template_name, params):
+        from web import diagram_gen
+        diagram_gen.get_diagram_live(template_name, params)
+        return diagram_gen.take_hotspots()
+
+    _G = {"y_dim_ft": 6.5, "wall_thick_in": 6.0, "x_dim_ft": 4.0,
+          "grate_type": "Type 24", "num_structures": 1}
+
+    @pytest.mark.parametrize("inlet", ["G1", "G3", "G5"])
+    def test_fixed_interior_offers_only_thickness(self, inlet):
+        fields = {s["field"] for s in self._spots("G Inlet", dict(self._G, inlet_type=inlet))}
+        assert fields == {"wall_thick_in"}, inlet
+
+    @pytest.mark.parametrize("inlet", ["G4", "G6"])
+    def test_variable_length_offers_length_too(self, inlet):
+        fields = {s["field"] for s in self._spots("G Inlet", dict(self._G, inlet_type=inlet))}
+        assert fields == {"wall_thick_in", "x_dim_ft"}, inlet
+
+    def test_g2_inlet_dimensions(self):
+        spots = self._spots("G2 Inlet", {
+            "x_dim_ft": 5.5, "y_dim_ft": 4.0, "wall_height_ft": 4.0,
+            "wall_thick_in": 9, "grate_type": "Type 24",
+            "num_structures": 1, "num_pipes": 0})
+        by = {(s["field"], s["mode"]): s["value"] for s in spots}
+        assert by[("x_dim_ft", "direct")] == "5'-6\""
+        assert by[("y_dim_ft", "direct")] == "4'-0\""
+        assert by[("x_dim_ft", "interior")] == "4'-0\""      # 5'-6" less 2x9"
+        assert by[("y_dim_ft", "interior")] == "2'-6\""
+        assert by[("wall_thick_in", "direct")] == "9"
+
+    def test_every_spot_prefills_a_usable_value(self):
+        """A blank or label-only prefill ("X") would put junk in the editor."""
+        for name, params in [
+            ("G2 Inlet", {"x_dim_ft": 5.5, "y_dim_ft": 4.0, "wall_height_ft": 4.0,
+                          "wall_thick_in": 9, "grate_type": "Type 24",
+                          "num_structures": 1, "num_pipes": 0}),
+            ("G2 Expanded Inlet", {"x_dim_ft": 5.667, "y_dim_ft": 5.667,
+                                   "y_expanded_ft": 8.0, "wall_height_ft": 5.0,
+                                   "wall_thick_in": 11, "grate_type": "Type 24",
+                                   "num_structures": 1, "num_pipes": 0,
+                                   "pipe_wall": "Y"}),
+            ("G2 Inlet Top", {"x_dim_ft": 5.667, "y_dim_ft": 5.0, "wall_thick_in": 9,
+                              "wall_height_ft": 7.0, "grate_type": "Type 24",
+                              "num_structures": 1}),
+        ]:
+            for s in self._spots(name, params):
+                v = s["value"]
+                assert v and any(c.isdigit() for c in v), f"{name} {s['label']}: {v!r}"
+
+    def test_spots_do_not_leak_between_renders(self):
+        """take_hotspots() only copies; the live view owns its own clear."""
+        first = self._spots("G Inlet", dict(self._G, inlet_type="G4"))
+        second = self._spots("G Inlet", dict(self._G, inlet_type="G1"))
+        assert len(second) < len(first)
+        assert {s["field"] for s in second} == {"wall_thick_in"}
