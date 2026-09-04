@@ -6164,3 +6164,36 @@ class TestRingSchedule:
 
         assert rings(legacy).qty == 7
         assert rings(typed).qty == 7      # same cage, read off the plan instead
+
+
+class TestRingPositions:
+    """The elevation draws from the same placement the barlist counts from,
+    so a drawn ring and a counted ring can never disagree."""
+
+    @staticmethod
+    def _pos(text, run):
+        from vistadetail.engine.rules.cage_rules import (
+            parse_ring_schedule, ring_positions)
+        return ring_positions(parse_ring_schedule(text), run)
+
+    @pytest.mark.parametrize("sched,run", [
+        ("12", 54.0), ("16", 54.0), ("3@3, bal@12", 54.0),
+        ("4@3, 6@6, bal@12", 138.0), ("3@3, 20@12, bal@6", 54.0),
+    ])
+    def test_counts_match_the_barlist(self, sched, run):
+        from vistadetail.engine.rules.cage_rules import (
+            parse_ring_schedule, rings_from_schedule)
+        zones = parse_ring_schedule(sched)
+        assert len(self._pos(sched, run)) == sum(
+            n for n, _ in rings_from_schedule(zones, run))
+
+    def test_positions_run_top_down_without_repeats(self):
+        pos = [p for p, _, _ in self._pos("4@3, 6@6, bal@12", 138.0)]
+        assert pos == sorted(pos)
+        assert len(set(pos)) == len(pos)
+        assert pos[0] == 0.0                       # first ring at the top
+
+    def test_pier_sheet_positions(self):
+        """MS-26108: 3 rings at 0/3/6", then 12" oc from there."""
+        assert [p for p, _, _ in self._pos("3@3, bal@12", 54.0)] == [
+            0.0, 3.0, 6.0, 18.0, 30.0, 42.0, 54.0]

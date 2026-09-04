@@ -2333,7 +2333,7 @@ def _diag_circular_cage() -> bytes:
 
     fig, ax = _fig(8.6, 6.0)
     ax.set_xlim(-1.7, Wd + 6.4)
-    ax.set_ylim(-1.5, H + 1.35)
+    ax.set_ylim(-2.05, H + 1.35)
 
     # Hole (dashed — excavation, not formed)
     ax.add_patch(mpatches.Rectangle((x0, 0), Wd, H, fill=False, ec=_OUTLINE,
@@ -2344,8 +2344,35 @@ def _diag_circular_cage() -> bytes:
     for vx in (cage_l, cage_r):
         ax.plot([vx, vx], [cage_b, cage_t], color=_REBAR, lw=2.2, zorder=4)
 
-    # Transverse steel
-    n_bands = max(2, min(16, int((depth_in - top_c - bot_c) / max(sp_in, 1.0)) + 1))
+    # Transverse steel — true ring positions, so the tight top zone reads as
+    # a tight cluster instead of an evenly-spread stack.  Positions come from
+    # the same placement the barlist counts from, so the drawing and the
+    # quantity cannot disagree.
+    run_in  = max(depth_in - top_c - bot_c, 1.0)
+    sched   = str(_LIVE_PARAMS.get("ring_schedule", "") or "").strip()
+    ring_ys: list[float] = []
+    zone_of: list[int] = []
+    try:
+        from vistadetail.engine.rules.cage_rules import (
+            parse_ring_schedule, ring_positions)
+        if sched:
+            zones = parse_ring_schedule(sched)
+        else:
+            zone_len = float(_LIVE_PARAMS.get("top_zone_len_in", 0.0))
+            zone_sp  = float(_LIVE_PARAMS.get("top_zone_spacing_in", 3.0))
+            if zone_len > 0:
+                zones = [(int(zone_len // zone_sp) + 1, zone_sp), (None, sp_in)]
+            else:
+                zones = [(None, sp_in)]
+        for pos_in, _sp, zi in ring_positions(zones, run_in):
+            if pos_in > run_in + 1e-6:
+                continue                       # schedule overruns the cage
+            ring_ys.append(cage_t - (cage_t - cage_b) * (pos_in / run_in))
+            zone_of.append(zi)
+    except Exception:
+        ring_ys = []                           # unreadable schedule — fall back
+
+    n_bands = max(2, min(16, int(run_in / max(sp_in, 1.0)) + 1))
     if ttype == "Spiral":
         # Helix: slanted lines front, dashed return lines back
         step = (cage_t - cage_b) / n_bands
@@ -2354,9 +2381,25 @@ def _diag_circular_cage() -> bytes:
             ax.plot([cage_l, cage_r], [y, y + step * 0.55], color=_OUTLINE, lw=1.5, zorder=5)
             ax.plot([cage_r, cage_l], [y + step * 0.55, y + step], color=_OUTLINE,
                     lw=0.8, alpha=0.45, linestyle=(0, (4, 3)), zorder=3)
-    else:
+    elif ring_ys:
         # Clean single ring lines (the faint shadow line under each read as a
-        # blurry double — removed, Waldo 7-18).
+        # blurry double — removed, Waldo 7-18), drawn where they really land.
+        for y in ring_ys:
+            ax.plot([cage_l, cage_r], [y, y], color=_OUTLINE, lw=1.5, zorder=5)
+        # Bracket + count for each zone, off the right edge of the cage
+        for zi in sorted(set(zone_of)):
+            ys = [y for y, z in zip(ring_ys, zone_of) if z == zi]
+            if len(ys) < 1:
+                continue
+            n, sp = len(ys), zones[zi][1]
+            xb = cage_r + 0.16
+            ax.plot([xb, xb], [min(ys), max(ys)], color=_DIM, lw=0.9, zorder=6)
+            for yy in (min(ys), max(ys)):
+                ax.plot([xb - 0.05, xb + 0.05], [yy, yy], color=_DIM, lw=0.9, zorder=6)
+            ax.text(xb + 0.10, (min(ys) + max(ys)) / 2,
+                    f"{n} @ {sp:g}\"", color=_DIM, fontsize=7.5,
+                    ha="left", va="center", zorder=6)
+    else:
         for i in range(n_bands):
             y = cage_b + (cage_t - cage_b) * (i / max(n_bands - 1, 1))
             ax.plot([cage_l, cage_r], [y, y], color=_OUTLINE, lw=1.5, zorder=5)
@@ -2408,8 +2451,16 @@ def _diag_circular_cage() -> bytes:
     # Callout line
     trans = ("Spiral" if ttype == "Spiral" else ttype.replace(" Rings", " rings"))
     unit = "pitch" if ttype == "Spiral" else "oc"
-    note = f'{trans} {rsize} @ {sp_in:g}" {unit}   ·   {braces} rack brace{"s" if braces != 1 else ""}'
-    ax.text((x0 + Wd + cx) / 2 - 0.4, -1.15, note, ha="center", va="center",
+    if ttype != "Spiral" and ring_ys:
+        # Say the schedule that was actually drawn, not a spacing field the
+        # schedule superseded.
+        _z = ", ".join(f'{sum(1 for q in zone_of if q == zi)}@{zones[zi][1]:g}"'
+                       for zi in sorted(set(zone_of)))
+        note = f'{trans} {rsize} {_z}'
+    else:
+        note = f'{trans} {rsize} @ {sp_in:g}" {unit}'
+    note += f'   ·   {braces} rack brace{"s" if braces != 1 else ""}'
+    ax.text((x0 + Wd + cx) / 2 - 0.4, -1.75, note, ha="center", va="center",
             fontsize=8, color=_LABEL, fontweight="bold")
 
     _axes_compass(ax, -1.35, -1.0)

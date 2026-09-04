@@ -144,37 +144,46 @@ def parse_ring_schedule(text: str) -> list[tuple[int | None, float]]:
     return zones
 
 
-def rings_from_schedule(zones, run_in: float) -> list[tuple[int, float]]:
-    """Place a parsed schedule along a vertical run; returns [(qty, spacing)].
+def ring_positions(zones, run_in: float) -> list[tuple[float, float, int]]:
+    """Place a parsed schedule along a vertical run, top down.
 
-    The first ring sits at the top of the run.  Each later zone picks up one
-    of its own spacings below the previous zone's last ring, so a ring is
-    never counted twice at a zone boundary.  The balance zone takes whatever
-    run is left.
+    Returns one (position_from_top_in, spacing, zone_index) per ring.  The
+    first ring sits at the top of the run; each later zone picks up one of its
+    own spacings below the previous zone's last ring, so a ring is never
+    counted twice at a zone boundary.  The balance zone takes what is left.
+
+    Both the barlist quantity and the elevation diagram read this, so the
+    drawn rings and the counted rings cannot drift apart.
     """
-    placed: list[tuple[int, float]] = []
+    out: list[tuple[float, float, int]] = []
     pos: float | None = None            # position of the last ring placed
 
-    for count, spacing in zones:
-        if count is not None:
+    for zi, (count, spacing) in enumerate(zones):
+        if count is None:
             if pos is None:
-                pos, n = 0.0, count     # first ring at the top of the run
-                pos += (count - 1) * spacing
+                count = int(math.floor(run_in / spacing)) + 1
             else:
-                n = count
-                pos += count * spacing
-            placed.append((n, spacing))
-            continue
+                count = int(math.floor((run_in - pos) / spacing))
+            count = max(0, count)
 
-        # balance — fill what is left
-        if pos is None:
-            n = int(math.floor(run_in / spacing)) + 1   # +1 for the top ring
+        if pos is None:                 # first ring sits at the top of the run
+            for k in range(count):
+                out.append((k * spacing, spacing, zi))
+            pos = (count - 1) * spacing if count else 0.0
         else:
-            n = int(math.floor((run_in - pos) / spacing))
-        placed.append((max(0, n), spacing))
-        pos = run_in
+            for k in range(1, count + 1):
+                out.append((pos + k * spacing, spacing, zi))
+            pos = pos + count * spacing
 
-    return placed
+    return out
+
+
+def rings_from_schedule(zones, run_in: float) -> list[tuple[int, float]]:
+    """Ring count per zone, as [(qty, spacing), ...] top to bottom."""
+    placed = ring_positions(zones, run_in)
+    return [(sum(1 for _, _, z in placed if z == zi), spacing)
+            for zi, (_, spacing) in enumerate(zones)]
+
 
 _T13_REVIEW    = "T13 hook dims (6db seismic hook) pending the drawn bend chart"
 _SPIRAL_REVIEW = ("spiral length = J x pi x OD pending the drawn chart "
