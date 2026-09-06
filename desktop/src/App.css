@@ -4466,3 +4466,28 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   .pro-doc { grid-template-columns: 1fr; }
   .sheet-panel { width: 100%; max-height: 190px; min-height: 0; }
 }
+
+/* ── Plan-set preparation (upload + render) ───────────────────────────
+   Replaces the old "Extract Barlist" button: choosing a file starts this,
+   and the only controls shown are the ones needed when it fails. */
+.pro-prep {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 16px;
+  text-align: center;
+}
+.pro-prep-title { font-size: 0.92rem; font-weight: 600; }
+.pro-prep-detail { font-size: 0.78rem; color: var(--muted); }
+.pro-prep-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.pro-prep.is-error .pro-prep-title { color: #b91c1c; }
+.pro-prep-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--line);
+  border-top-color: var(--muted);
+  border-radius: 50%;
+  animation: plan-spin 0.8s linear infinite;
+}
+.pro-prep-note { padding: 6px 2px 0; font-size: 0.76rem; color: var(--muted); }

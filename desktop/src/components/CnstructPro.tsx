@@ -226,7 +226,15 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   // Model + OCR are deliberately NOT user-facing: the server default model is
   // ours to tune, and the pipeline already auto-OCRs weak-text pages. Both stay
   // as API params for debugging via curl.
-  const [pages, setPages] = useState('')
+
+  // Preparation is upload + render only. It never extracts: that is what
+  // Generate Barlist does, and it is the step that costs credits.
+  const [prepPhase, setPrepPhase] = useState<'idle' | 'uploading' | 'preparing' | 'error'>('idle')
+  const preparingRef = useRef(false)
+  // Which operation the progress panel is describing. Preparation renders
+  // sheets; only Generate Barlist runs the extraction pipeline, and showing
+  // its stages during a render would claim work that is not happening.
+  const [extractionStarted, setExtractionStarted] = useState(false)
 
   const [job, setJob] = useState<ProJob | null>(null)
 
@@ -939,6 +947,11 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   useEffect(() => () => pollAbort.current?.abort(), [])
 
   function pickFile(f: File | null) {
+    // Selecting a file IS the intent to open the plan set — there is nothing
+    // useful to decide between choosing a PDF and seeing its sheets, so the
+    // old "Extract Barlist" button in between only added a step and misnamed
+    // what it did. Guard against the picker and a drop both firing.
+    if (preparingRef.current) return
     setFile(f)
     fileRef.current = f
     setJob(null)
@@ -951,11 +964,14 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     resetJobSentiment()
     setProgress(null)
     setFileMeta(null)
+    setPrepPhase('idle')
+    setExtractionStarted(false)
     if (f) {
       pdfPageCount(f).then((pages) => {
         // Ignore stale results if another file was picked meanwhile.
         if (fileRef.current === f) setFileMeta({ pages, bytes: f.size })
       })
+      void preparePlanSet(f)
     }
   }
 
@@ -1028,6 +1044,7 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     pollAbort.current?.abort()
     const ctrl = new AbortController()
     pollAbort.current = ctrl
+    setExtractionStarted(true)
     setBusy(true)
     setError(null)
     setProgress(null)
@@ -1042,28 +1059,55 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     }
   }
 
-  async function onExtract() {
-    if (!file) return
+  /**
+   * Upload the PDF and render its sheets, then open the workspace.
+   *
+   * Render only — `extract: false`. Extraction is what costs credits, so it
+   * waits for the user to look at the sheets and press Generate Barlist.
+   * The whole plan set is prepared; there is no page-range control here
+   * because the sheets cannot be identified until they are rendered.
+   */
+  async function preparePlanSet(f: File) {
+    if (preparingRef.current) return
+    preparingRef.current = true
     pollAbort.current?.abort()
     const ctrl = new AbortController()
     pollAbort.current = ctrl
 
     setBusy(true)
+    setExtractionStarted(false)
+    setPrepPhase('uploading')
     setError(null)
     setRows(null)
     setArtifacts([])
     setProgress(null)
     try {
-      // Render only. Extraction is what costs credits, so it waits for the
-      // user to look at the sheets and press Generate Barlist.
-      const created = await uploadProJob(file, { pages, extract: false })
+      const created = await uploadProJob(f, { extract: false })
+      setPrepPhase('preparing')
       await followJob(created, ctrl)
+      setPrepPhase('idle')
     } catch (e) {
       setError((e as Error).message)
+      setPrepPhase('error')
     } finally {
+      preparingRef.current = false
       stopProgressPolling()
       setBusy(false)
     }
+  }
+
+  /** Retry preparation for the file already chosen. Never extracts. */
+  function retryPrepare() {
+    const f = fileRef.current
+    if (f) void preparePlanSet(f)
+  }
+
+  /** Clear the current file and reopen the picker. */
+  function chooseAnotherPdf() {
+    preparingRef.current = false
+    pickFile(null)
+    setPrepPhase('idle')
+    requestAnimationFrame(() => fileInputRef.current?.click())
   }
 
   // Order-attachment handoff: the App already uploaded the PDF and started the
@@ -1165,16 +1209,36 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
               )}
             </div>
 
-            <div className="pro-sheets-row">
-              <label htmlFor="pro-pages">Sheets</label>
-              <input id="pro-pages" type="text" placeholder="all — or e.g. 2-5, 8" value={pages}
-                onChange={(e) => setPages(e.target.value)} />
-              <span className="pro-sheets-hint">Limit extraction to specific pages of the set.</span>
-            </div>
-
-            <button className="btn-generate" onClick={onExtract} disabled={!file || busy}>
-              {busy ? 'Working…' : 'Extract Barlist'}
-            </button>
+            {/* Preparation runs itself once a file is chosen, so there is no
+                button here. The only controls that appear are the ones needed
+                when it fails. */}
+            {prepPhase === 'error' ? (
+              <div className="pro-prep is-error" role="alert">
+                <span className="pro-prep-title">Could not prepare {file?.name ?? 'that PDF'}.</span>
+                {error && <span className="pro-prep-detail">{error}</span>}
+                <span className="pro-prep-actions">
+                  <button className="btn-generate" onClick={retryPrepare}>Retry</button>
+                  <button className="btn-source" onClick={chooseAnotherPdf}>Choose another PDF</button>
+                </span>
+              </div>
+            ) : prepPhase !== 'idle' ? (
+              <div className="pro-prep" role="status">
+                {/* Indeterminate on purpose: rendering reports a start and a
+                    finish, not per-sheet progress, so a percentage or a sheet
+                    count here would be invented. */}
+                <span className="pro-prep-spinner" aria-hidden="true" />
+                <span className="pro-prep-title">
+                  {prepPhase === 'uploading'
+                    ? `Uploading ${file?.name ?? 'plan set'}…`
+                    : `Preparing sheets in ${file?.name ?? 'your plan set'}…`}
+                </span>
+                <span className="pro-prep-detail">
+                  {fileMeta?.pages != null
+                    ? `${fileMeta.pages} sheet${fileMeta.pages === 1 ? '' : 's'} — this can take a moment for a full set.`
+                    : 'This can take a moment for a full plan set.'}
+                </span>
+              </div>
+            ) : null}
           </div>
 
           {backendOk !== false && (
@@ -1182,7 +1246,7 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
               <div className="pro-step-card">
                 <span className="pro-step-num mono">01</span>
                 <span className="pro-step-title">Upload plans</span>
-                <span className="pro-step-desc">Drop the bid set — we read every sheet.</span>
+                <span className="pro-step-desc">Drop the bid set. CNStruct prepares every sheet.</span>
               </div>
               <div className="pro-step-card">
                 <span className="pro-step-num mono">02</span>
@@ -1229,7 +1293,9 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
             <div className="pro-panel pro-progress">
               <div className="pro-progress-top">
                 <span className="pro-progress-msg mono">
-                  {progress?.message || job.message || 'Queued…'}
+                  {extractionStarted
+                    ? (progress?.message || job.message || 'Queued…')
+                    : `Preparing sheets in ${job.filename ?? 'your plan set'}…`}
                 </span>
                 {progress?.page_total ? (
                   <span className="pro-progress-pages mono">
@@ -1241,7 +1307,17 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
               <div className="pro-bar-track">
                 <div className="pro-bar-fill" style={{ width: `${Math.max(2, progress?.pct ?? 2)}%` }} />
               </div>
-              <div className="pro-steps">
+              {/* The extraction stage strip belongs to Generate Barlist. During
+                  preparation the backend only renders, so listing Extract /
+                  Resolve refs / Calculate would claim work that is not
+                  running. */}
+              {!extractionStarted && (
+                <div className="pro-prep-note">
+                  Reading your plan set. Generate Barlist stays yours to press
+                  once the sheets are open.
+                </div>
+              )}
+              <div className="pro-steps" hidden={!extractionStarted}>
                 {PIPELINE_STAGES.map((s, i) => {
                   const cur = PIPELINE_STAGES.findIndex((x) => x.key === progress?.stage)
                   const state =
