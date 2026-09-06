@@ -1214,3 +1214,93 @@ def rule_junc_right_angle_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         )
 
     return rows
+
+
+# ---------------------------------------------------------------------------
+# Lateral pipe stirrups (D91A Section C-C)
+# ---------------------------------------------------------------------------
+#
+# Section C-C calls "#4 STIRRUPS @ 6" above and below the lateral opening, and
+# Section B-B sizes the zone they sit in: the collar runs PIPE OD + 9 1/2" each
+# side, with 10" of concrete above and below the opening.
+#
+# Waldo, 2026-09-05: "stirrups for junction structure need the OD of lateral
+# pipe, length of C dimension, if lateral pipe is going into junction structure
+# at specific height measurement from top of deck to flow line."
+#
+# Of those three, the OD drives the count and the flow-line height decides
+# whether the opening clears the slabs at all. The C dimension selects the
+# detail rather than sizing these bars: per D91B, when C is specified the
+# lateral stops short and a collar is poured; when it is blank the pipe runs
+# directly into the wall. Both details still call the stirrups.
+#
+# ASSUMPTIONS, all review-flagged and open in docs/junction_dane_review.md:
+#   - the @6 course runs the full collar width (OD + 9 1/2" each side), not
+#     just the bare opening
+#   - the stirrup is a closed rectangle through the wall: t less 1 1/2" cover
+#     each face, by the 10" minimum zone above/below the opening
+#   - the Section C-C OPTIONAL detail (@4 stirrups, #6 @ 4 Tot 5, #4 Tot 2,
+#     maximum fill height 10.0') is NOT emitted -- whether it is a user choice
+#     or fill-driven is unanswered, so guessing would add bars nobody asked for
+
+_LATERAL_COLLAR_SIDE_IN = 9.5    # B-B: collar reaches this far each side of OD
+_LATERAL_ZONE_IN        = 10.0   # B-B / C-C: concrete above and below the opening
+_LATERAL_STIRRUP_SP_IN  = 6.0    # C-C: "#4 STIRRUPS @ 6"
+_LATERAL_COVER_IN       = 1.5
+
+_LATERAL_STIRRUP_REVIEW = (
+    "lateral stirrups: count spans the collar width (pipe OD + 9 1/2\" each "
+    "side) and the leg is wall thickness less cover by the 10\" zone — both "
+    "read off the sections, pending confirmation"
+)
+
+
+def rule_junc_lateral_stirrups(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """#4 stirrups above and below the lateral pipe opening (Section C-C).
+
+    Generated only when a side pipe is asked for. Two courses (one over the
+    opening, one under), each @6" across the collar width.
+    """
+    side_pipe = str(getattr(p, "side_pipe_dia_in", "None")).strip()
+    if side_pipe.lower() == "none" or side_pipe == "0":
+        log.ok("No lateral pipe — Section C-C stirrups omitted.",
+               source="JunctionRules")
+        return []
+
+    row = _get_struct_params(p, log)
+    t   = row["t"]
+
+    # Opening OD carries the same 3"-each-side clearance the pipe hoops use.
+    od_in    = float(side_pipe) + 6.0
+    collar_w = od_in + 2 * _LATERAL_COLLAR_SIDE_IN
+    per_row  = math.floor(collar_w / _LATERAL_STIRRUP_SP_IN) + 1
+    qty      = per_row * 2                      # one course above, one below
+
+    leg_thru = t - 2 * _LATERAL_COVER_IN        # across the wall, inside cover
+    stock    = 2 * (leg_thru + _LATERAL_ZONE_IN) - bend_reduce("shape_4", "#4")
+
+    log.step(
+        f"Lateral stirrups: opening OD = {fmt_inches(od_in)} "
+        f"(pipe {side_pipe}\" + 6\"), collar = OD + 2x9 1/2\" = "
+        f"{fmt_inches(collar_w)}",
+        source="JunctionRules",
+    )
+    log.step(
+        f"Qty = (floor({collar_w:.1f}/{_LATERAL_STIRRUP_SP_IN:g})+1) x 2 courses "
+        f"= {per_row} x 2 = {qty}",
+        detail="one course above the opening, one below (Section C-C)",
+        source="JunctionRules",
+    )
+    log.result("JS1", f"#4 x {qty} @ {fmt_inches(stock)}",
+               detail="lateral pipe stirrups", source="JunctionRules")
+
+    return [BarRow(
+        mark="JS1", size="#4", qty=qty, length_in=stock,
+        shape="Rect",
+        leg_a_in=leg_thru, leg_b_in=_LATERAL_ZONE_IN,
+        leg_c_in=leg_thru, leg_d_in=_LATERAL_ZONE_IN,
+        notes="Lateral pipe stirrups @6oc, above and below the opening",
+        ref="Caltrans D91A — Section C-C",
+        source_rule="rule_junc_lateral_stirrups",
+        review_flag=_LATERAL_STIRRUP_REVIEW,
+    )]

@@ -204,6 +204,7 @@ class JunctionStructureTemplate(BaseTemplate):
             "rule_junc_wall_horiz",        # JC1 — horizontal wall bars (double curtain)
             "rule_junc_hoops",             # JMH/JPH/JME/JDPH — hoops + extra bars
             "rule_junc_add_bars",          # JX1 — additional bars at side pipe openings
+            "rule_junc_lateral_stirrups",  # JS1 — Section C-C stirrups at the lateral
             "rule_junc_main_pipe_bars",    # JD1B/JD2B — bars above+below D1/D2 if D>12"
             "rule_junc_right_angle_bars",  # JD1R/JD2R — right-angle bars if D≥5'-0"
             "rule_junc_standees",          # JST — standees (custom mode only)

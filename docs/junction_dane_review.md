@@ -84,7 +84,7 @@ Missing from the engine entirely:
 
 | D91A callout | Where | Status |
 |---|---|---|
-| `#4 STIRRUPS @ 6`, top and bottom of opening | Section E-E, C-C | not modelled |
+| `#4 STIRRUPS @ 6`, top and bottom of opening | Section E-E, C-C | **MODELLED 2026-09-05** as JS1, review-flagged |
 | `#4 STIRRUPS @ 4` + `#6 @ 4 Tot 5` + `#4 Tot 2` | Section C-C (OPTIONAL) | not modelled |
 | `#6 ○ @ 4` hoops around the opening | Section E-E | not modelled |
 | Additional "b" and "e" bar bundles at the opening | Section E-E | not modelled (Note 12 is applied to slab "a" bars only) |
@@ -101,10 +101,29 @@ any height-dependent lateral rule can be written. **Note 5**: the lateral may
 be placed in either side wall. **Note 4**: max skew for lateral pipe B is 45°.
 
 **Open before coding:**
-- Stirrup leg geometry — wall thickness less cover? Closed or open stirrup?
-- Does the count run across the opening OD, or across `OD + 9½"` each side?
 - Is the `@4` C-C OPTIONAL section a user choice, or driven by the sheet's
-  10.0' maximum fill height?
+  10.0' maximum fill height? Still unanswered, so it emits nothing.
+
+### 2a. JS1 lateral stirrups — BUILT 2026-09-05, answers still wanted
+
+`rule_junc_lateral_stirrups` emits the Section C-C stirrups whenever a side
+pipe is selected: two courses of #4 @6" oc, one above the opening and one
+below. Every row is review-flagged, because two things were read off the
+sections rather than confirmed:
+
+- **Count basis.** Taken as the full collar width — opening OD (pipe + 6")
+  plus 9½" each side, per Section B-B — not the bare opening. A 24" lateral
+  gives 18 stirrups, a 36" gives 22. *Does the @6 course run the collar width
+  or just the opening?*
+- **Leg geometry.** Closed rectangle: wall thickness less 1½" cover each face,
+  by the 10" zone above/below the opening that B-B and C-C both dimension.
+  *Right shape and right legs?*
+
+Not built, deliberately: the Section C-C OPTIONAL detail (`#4 STIRRUPS @ 4`,
+`#6 @ 4 Tot 5`, `#4 Tot 2`, maximum fill height 10.0'), and the Section B-B
+collar bars (`#5 ⌐ @ 5` top/bottom, `#5 @ 5` verts, `#4 @ 5` extending into
+the structure). The collar needs `lateral_fl_below_deck_in` to place it, which
+now exists as an input but is still consumed by no rule.
 
 ### 3. "b" bars are wall verticals — CONFIRMED, no change needed
 

@@ -6439,3 +6439,61 @@ class TestLateralFlowLineInput:
         with_fl = generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
         assert [(b.mark, b.qty, b.length_in) for b in base] == \
                [(b.mark, b.qty, b.length_in) for b in with_fl]
+
+
+class TestJunctionLateralStirrups:
+    """#4 stirrups above and below the lateral opening (D91A Section C-C).
+
+    Waldo, 2026-09-05: the stirrups need the lateral pipe OD, the C dimension
+    and the flow-line height. The OD drives the count; C selects which detail
+    applies (collar vs straight into the wall) and both call these bars.
+    """
+
+    @staticmethod
+    def _rows(side_pipe, **over):
+        tpl = TEMPLATE_REGISTRY["Junction Structure"]
+        raw = tpl.input_defaults()
+        raw["side_pipe_dia_in"] = side_pipe
+        raw.update(over)
+        bars = generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
+        return [b for b in bars
+                if b.source_rule == "rule_junc_lateral_stirrups"]
+
+    def test_no_lateral_means_no_stirrups(self):
+        assert self._rows("None") == []
+
+    def test_count_follows_the_collar_width(self):
+        """Collar = pipe OD + 6" clearance, then 9 1/2" each side, @6" oc."""
+        for pipe, expect in ((24, 18), (36, 22)):
+            rows = self._rows(str(pipe))
+            assert len(rows) == 1, pipe
+            collar = pipe + 6.0 + 2 * 9.5
+            per_row = int(collar // 6.0) + 1
+            assert rows[0].qty == per_row * 2, pipe    # a course above and below
+            assert rows[0].qty == expect, pipe
+
+    def test_a_bigger_pipe_never_takes_fewer_stirrups(self):
+        qtys = [self._rows(str(d))[0].qty for d in (18, 24, 30, 36, 42)]
+        assert qtys == sorted(qtys)
+
+    def test_closed_stirrup_through_the_wall(self):
+        b = self._rows("24")[0]
+        assert b.size == "#4" and b.shape == "Rect"
+        # Wall thickness less 1 1/2" cover each face, by the 10" zone.
+        assert b.leg_b_in == pytest.approx(10.0)
+        assert b.leg_a_in == pytest.approx(b.leg_c_in)
+        assert b.leg_a_in > 0
+
+    def test_carries_the_review_flag(self):
+        """Count basis and leg geometry are read off the sections, not gold."""
+        b = self._rows("24")[0]
+        assert b.review_flag
+        assert "Section C-C" in b.ref
+
+    def test_the_optional_detail_is_not_emitted(self):
+        """Section C-C OPTIONAL adds @4 stirrups, #6 @ 4 Tot 5 and #4 Tot 2.
+        Whether it is a user choice or fill-driven is unanswered, so nothing
+        is emitted rather than inventing bars."""
+        rows = self._rows("24")
+        assert len(rows) == 1
+        assert all(b.size == "#4" for b in rows)
