@@ -208,15 +208,27 @@ the sheet's blank dimension slots filled from the live inputs
 | Page | Live values | Shown when |
 |---|---|---|
 | Section A-A | D1, D2; t / ts / bs in the note block | always |
-| Section A-A Collar | same, plus Note 14's `collar width >= D/2` | always |
+| Section A-A Collar | same, plus Note 14's `collar width >= D/2` | `min(t, ts, bs) < 8"` |
 | Section B-B | lateral D on both PIPE OD slots, C in the note block | a side pipe is specified |
 | Section C-C | t / SPAN / t, ts / Hb / bs, B at both slabs | always |
-| Section C-C Optional | B | max earth cover <= 10' (the sheet's own cap) |
+| Section C-C Optional | B | a side pipe **and** max earth cover <= 10' |
+
+The two optional pages are gated on being *needed*, not merely allowed, so a
+plain job shows two pages rather than five. Note 14 makes the thickened collar
+one of the two ways to reach the 8" minimum at a pipe connection, so it only
+comes up when the section does not already have it -- every D91B row is 8" or
+thicker, which puts that page behind custom mode. The optional C-C details a
+lateral connection, so with no side pipe there is nothing for it to detail.
 
 Two things deliberately left as the sheet prints them, because they are plan
 constants and not job values: the **8" Typ** on A-A (Note 14's minimum
 thickness around a pipe connection, not the table's t) and the **9 1/2" / 10"**
 collar offsets on B-B.
+
+Label sizes come off the base's own resolution (`fs_scale="auto"`). Every base
+is drawn to 8 inches whatever its pixel width, so an 800px trace is magnified
+twice as hard as a 1600px one and a fixed 15.5pt label lands twice as heavy on
+it. Sizes now scale against the G-inlet bases the constants were tuned on.
 
 Structural values (t, ts, bs, B) are click-to-edit only in custom mode — in
 standard mode they come off the D91B table, and a click that wrote a hidden

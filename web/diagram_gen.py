@@ -5247,6 +5247,10 @@ _PLAN_MAX_PX = 2200      # long edge of the cropped drawing handed to imshow
 _FS_DIM     = 15.5       # the unique dimension on a run (interior span, H)
 _FS_T       = 13.5       # repeated wall slots (T), and secondary values
 _FS_CALLOUT = 13.5       # leader callouts (H depth on the plans)
+# Reference width for fs_scale="auto": the G-inlet section bases the sizes
+# above were tuned against are 1860-1960 px wide after cropping.
+_FS_REF_IW    = 1900
+_FS_MIN_SCALE = 0.58
 _PLAN_PADL = 0.22        # left margin for the H depth callout
 _PLAN_PADR = 0.20        # right margin so the vertical stack reads horizontally
 
@@ -5302,7 +5306,7 @@ def _plan_base_img(fname: str, inset: float = 0.0):
 def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
                       callouts=None, inset: float = 0.0, figw: float = 8.0,
                       padl: float = 0.0, padr: float = 0.0,
-                      zones=None) -> bytes | None:
+                      zones=None, fs_scale: float = 1.0) -> bytes | None:
     """Paint (x, y, text, fontsize, rotation) labels onto a plan base image.
 
     Labels sit BESIDE their dimension lines (Caltrans style), not boxed on top
@@ -5311,11 +5315,25 @@ def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
     sit clear of a dimension line running down the sheet edge.
     ``callouts`` are (tx, ty, text, fs, px, py) leader arrows: text at (tx, ty)
     pointing at (px, py). ``legend`` is a note block under the drawing.
+
+    ``fs_scale`` multiplies every size on the page -- labels, callouts and the
+    note block. The _FS_* constants are absolute points, but a base is drawn to
+    8 inches whatever its pixel width, so a 900px trace is magnified twice as
+    hard as an 1800px one and the same 15.5pt label lands twice as heavy on it.
+    Pass "auto" to size the text off the base's own resolution; 1.0 leaves the
+    tuned G-inlet pages exactly as they were.
     """
     img = _plan_base_img(fname, inset)
     if img is None:
         return None
     ih, iw = img.shape[0], img.shape[1]
+    if fs_scale == "auto":
+        # The G-inlet bases the _FS_* constants were tuned on land around
+        # _FS_REF_IW px wide. A narrower base is blown up more to fill the same
+        # 8 inches, so its labels have to come down by the same ratio to sit in
+        # the drawing rather than on top of it. Floored: past a point the value
+        # stops being readable, which is worse than being slightly heavy.
+        fs_scale = min(1.0, max(_FS_MIN_SCALE, iw / _FS_REF_IW))
     # Extra strip below the sheet: the bottom dimension values hang UNDER their
     # line (cleaner than sitting on it, and it never breaks the linework), and
     # the legend needs room below that again.
@@ -5339,7 +5357,7 @@ def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
         x, y, txt, fs, rot = lab[:5]
         spot = lab[5] if len(lab) > 5 else None
         art = ax.text(x, y, txt, ha="center", va="center",
-                      rotation=rot, rotation_mode="anchor", fontsize=fs,
+                      rotation=rot, rotation_mode="anchor", fontsize=fs * fs_scale,
                       color=_LABEL, fontweight="bold", zorder=6,
                       bbox=dict(boxstyle="round,pad=0.16", fc="white", ec="none",
                                 alpha=0.92))
@@ -5349,7 +5367,8 @@ def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
         tx, ty, txt, fs, px, py = cal[:6]
         spot = cal[6] if len(cal) > 6 else None
         art = ax.annotate(txt, xy=(px, py), xytext=(tx, ty),
-                          ha="center", va="center", fontsize=fs, color=_LABEL,
+                          ha="center", va="center", fontsize=fs * fs_scale,
+                          color=_LABEL,
                           fontweight="bold", zorder=7,
                           arrowprops=dict(arrowstyle="->", color=_LABEL, lw=1.2,
                                           shrinkA=3, shrinkB=1),
@@ -5359,7 +5378,7 @@ def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
             tagged.append((art, spot, txt))
     if legend:
         ax.text(1 + padr, -pad * 0.92, "   ".join(legend),
-                ha="right", va="bottom", fontsize=11, color=_LABEL,
+                ha="right", va="bottom", fontsize=11 * fs_scale, color=_LABEL,
                 fontweight="bold", zorder=6,
                 bbox=dict(boxstyle="round,pad=0.5", fc="white", ec="#999",
                           lw=1.0, alpha=0.95))
@@ -6052,10 +6071,25 @@ def _sect_junc_aa(collar: bool = False) -> bytes | None:
     title = ("SECTION A-A — OPTIONAL THICKENED COLLAR (D91A)" if collar
              else "SECTION A-A — JUNCTION STRUCTURE (D91A)")
     return _plan_overlay_png(base, title, labels, padl=0.04, padr=0.04,
-                             zones=zn, legend=legend)
+                             zones=zn, legend=legend, fs_scale="auto")
+
+
+# D91B Note 14: "Minimum thickness around pipe connections shall be 8". Wall
+# and slab thicknesses may be increased beyond the minimums shown in the design
+# tables OR a thickened collar may be added to the local pipe connection area
+# to achieve the minimum connection thickness."
+#
+# So the collar is one of the two ways to reach 8" at a connection, and it is
+# only NEEDED when the section does not already have it. Every D91B row is 8"
+# or thicker, so on a standard job this page stays out of the gallery and only
+# a custom mode thinner than 8" brings it up.
+_NOTE_14_MIN_IN = 8.0
 
 
 def _sect_junc_aa_collar() -> bytes | None:
+    row = _junc_row()
+    if min(row["t"], row["ts"], row["bs"]) >= _NOTE_14_MIN_IN:
+        return None
     return _sect_junc_aa(collar=True)
 
 
@@ -6109,15 +6143,21 @@ def _sect_junc_cc() -> bytes | None:
     return _plan_overlay_png(
         "sectionc-cjunctionstructure.png",
         "SECTION C-C — JUNCTION STRUCTURE (D91A)", labels,
-        padl=0.04, padr=_PLAN_PADR, zones=zn,
+        padl=0.04, padr=_PLAN_PADR, zones=zn, fs_scale="auto",
         legend=[f"a bars {row.get('a_s', '#4')} @ {int(row.get('a_sp', 6))}\"",
                 "Span 4'-0\" Min, Hb 5'-6\" Min"])
 
 
 def _sect_junc_cc_optional() -> bytes | None:
-    """Section C-C (OPTIONAL): the thickened lateral connection. The sheet caps
-    it at a 10'-0" fill height, so it drops off the gallery above that rather
-    than offering a detail the plan does not allow."""
+    """Section C-C (OPTIONAL): the thickened lateral connection.
+
+    Two gates, both from the sheet. It details a LATERAL coming into the wall,
+    so with no side pipe there is nothing for it to detail; and it is annotated
+    "Maximum fill height = 10.0'", so it drops off the gallery above that
+    rather than offering a detail the plan does not allow.
+    """
+    if _junc_side_pipe_in() is None:
+        return None
     try:
         cover = float(_LIVE_PARAMS.get("max_earth_cover_ft", 10) or 10)
     except (TypeError, ValueError):
@@ -6144,7 +6184,7 @@ def _sect_junc_cc_optional() -> bytes | None:
     return _plan_overlay_png(
         "sectionc-coptionaljunctionstructure.png",
         "SECTION C-C (OPTIONAL) — JUNCTION STRUCTURE (D91A)", labels,
-        padl=0.04, padr=0.04, zones=zn,
+        padl=0.04, padr=0.04, zones=zn, fs_scale="auto",
         legend=["max fill height 10'-0\"",
                 "reinforcement not shown: see Section C-C"])
 
@@ -6179,7 +6219,7 @@ def _sect_junc_bb() -> bytes | None:
     return _plan_overlay_png(
         "sectionb-bjunctionstructure.png",
         "SECTION B-B — LATERAL PIPE COLLAR (D91A)", labels,
-        padl=0.04, padr=_PLAN_PADR, zones=zn, legend=legend)
+        padl=0.04, padr=_PLAN_PADR, zones=zn, legend=legend, fs_scale="auto")
 
 
 # One or more standard-plan SECTION pages per template, in gallery order.
