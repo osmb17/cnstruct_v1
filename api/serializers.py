@@ -44,12 +44,17 @@ _RULE_PNG_OVERRIDE = {
 # shape lookup resolves to the S-standee picture. The bend type is specific to
 # the bar, so it picks the right symbol (Waldo, 2026-09-05).
 #
-# These are the clean, undimensioned versions of the details. The annotated
-# artwork in web/shapes.py SHAPE_FIGURE_FILES stays for the expanded view --
-# the dimension callouts are unreadable at thumbnail size.
+# These point at the CLEAN, undimensioned exports. The annotated artwork
+# (detailAginlet.png) stays in web/shapes.py SHAPE_FIGURE_FILES for the
+# expanded view, where there is room to read the 2" and 6" callouts.
+#
+# Naming runs opposite to the t1drawing/t1clickable pair elsewhere in
+# static/shapes: here "clickable" is the clean thumbnail and the bare name is
+# the annotated one. Kept as exported rather than renamed, so a re-export from
+# the .af source drops straight in.
 _BEND_TYPE_PNG_OVERRIDE = {
-    "0":  "detailAginletsymbol.png",
-    "0B": "detailBginletsymbol.png",
+    "0":  "detailAginletclickable.png",
+    "0B": "detailBginletclickable.png",
 }
 _PNG_CACHE: dict[str, str] = {}
 
