@@ -31,6 +31,10 @@ VARIANTS: dict[str, list[dict]] = {
     # never exercised them and PB1/PB2 sat undeclared.
     "G2 Inlet": [{}, {"num_pipes": 1}],
     "G2 Expanded Inlet": [{}, {"num_pipes": 1}],
+    # The lateral bars (JX1 note-12 bars, JPH hoops) only exist once a side
+    # pipe is asked for, so the default barlist never emitted them and the
+    # pipe_opening_lateral zones read as stale.
+    "Junction Structure": [{}, {"side_pipe_dia_in": "24"}],
 }
 
 
