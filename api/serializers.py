@@ -39,6 +39,18 @@ _RULE_PNG_OVERRIDE = {
     "rule_dbc_a_bars":      "doubleboxculverthaunchbar.png",
     "rule_bc_haunch_bars":  "singleboxculvertabar.png",
 }
+# Small Type-column symbol keyed by BEND TYPE. Needed where a shape is shared
+# by unrelated bars: the G-inlet curb splice dowel carries shape "S", which the
+# shape lookup resolves to the S-standee picture. The bend type is specific to
+# the bar, so it picks the right symbol (Waldo, 2026-09-05).
+#
+# These are the clean, undimensioned versions of the details. The annotated
+# artwork in web/shapes.py SHAPE_FIGURE_FILES stays for the expanded view --
+# the dimension callouts are unreadable at thumbnail size.
+_BEND_TYPE_PNG_OVERRIDE = {
+    "0":  "detailAginletsymbol.png",
+    "0B": "detailBginletsymbol.png",
+}
 _PNG_CACHE: dict[str, str] = {}
 
 
@@ -63,9 +75,24 @@ def _rule_png_uri(source_rule: str) -> str | None:
     return _png_uri_from(_SHAPES_DIR, fn, f"rule:{source_rule}") if fn else None
 
 
-def bar_shape_svg_uri(shape: str, notes: str = "", source_rule: str = "") -> str:
-    """Data URI for a shape thumbnail: per-rule PNG, else shape PNG, else SVG."""
+def _bend_type_png_uri(bend_type: str) -> str | None:
+    fn = _BEND_TYPE_PNG_OVERRIDE.get((bend_type or "").strip())
+    return _png_uri_from(_SHAPES_DIR, fn, f"btype:{bend_type}") if fn else None
+
+
+def bar_shape_svg_uri(shape: str, notes: str = "", source_rule: str = "",
+                      bend_type: str = "") -> str:
+    """Data URI for a shape thumbnail.
+
+    Bend-type symbol first (the only key specific enough when a shape is shared
+    by unrelated bars), then per-rule PNG, then shape PNG, then the SVG.
+    A missing symbol file simply falls through, so wiring one up before the
+    artwork lands changes nothing.
+    """
     s = (shape or "Str").strip()
+    btype_png = _bend_type_png_uri(bend_type)
+    if btype_png:
+        return btype_png
     rule_png = _rule_png_uri(source_rule)
     if rule_png:
         return rule_png
@@ -112,7 +139,8 @@ def bar_row_to_dict(b: BarRow) -> dict[str, Any]:
         "shape": b.shape,
         "bend_type": b.bend_type,
         # Crisp inline-SVG line-art (not the PNG thumbnails).
-        "shape_uri": bar_shape_svg_uri(b.shape, b.notes, b.source_rule),
+        "shape_uri": bar_shape_svg_uri(b.shape, b.notes, b.source_rule,
+                                       b.bend_type),
         "bend_num": bend_num(b),
         "legs": {
             "a": {"in": b.leg_a_in, "fmt": b.leg_a_ft_in},

@@ -472,6 +472,13 @@ SHAPE_FIGURE_FILES: dict[str, str] = {
 # Figures whose artwork already has the dimension letters drawn into it. For
 # anything else the app draws the letter alongside the value, since the picture
 # is bare line art.
+# Figures that beat the drawn vector. Normally the vector wins, because it
+# draws THIS bar to its own proportions while a figure is one fixed picture of
+# the whole type. A custom detail is the exception: it was drawn for this exact
+# bar, and there is no chart entry the vector could be reconstructing.
+FIGURE_WINS_OVER_VECTOR: tuple[str, ...] = ("0", "0B")
+
+
 FIGURE_LETTERS_DRAWN: tuple[str, ...] = (
     "1", "2", "8", "10", "11", "13", "S6", "T14",
 )
@@ -605,6 +612,7 @@ def bend_shape_geometry() -> dict:
         "figures": bend_figure_types(),
         "anchors": BEND_FIGURE_ANCHORS,
         "figure_letters_drawn": list(FIGURE_LETTERS_DRAWN),
+        "figure_wins": list(FIGURE_WINS_OVER_VECTOR),
         "figure_versions": bend_figure_versions(),
         "paths": BEND_PATHS,
         "path_first": list(PATH_FIRST_SHAPES),

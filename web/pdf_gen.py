@@ -95,7 +95,8 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     def _sketch(bar, box_w, box_h):
         from api.serializers import bar_shape_svg_uri  # lazy: avoids import cycle
         uri = bar_shape_svg_uri(bar.shape or "Str", bar.notes or "",
-                                getattr(bar, "source_rule", "") or "")
+                                getattr(bar, "source_rule", "") or "",
+                                getattr(bar, "bend_type", "") or "")
         if uri.startswith("data:image/png;base64,"):
             import base64 as _b64
             from reportlab.lib.utils import ImageReader as _IR

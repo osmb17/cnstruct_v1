@@ -141,6 +141,10 @@ export default function BendDiagram({ bar }: { bar: Bar }) {
   // type, by shape name ("S6"). The shape-keyed one wins: it was drawn for
   // this exact bar, where the type figure is generic to the family.
   const shapeFigure = geo.figures?.includes(bar.shape) ? bar.shape : ''
+  // A custom detail (bend type 0) is artwork drawn for this exact bar, with no
+  // chart entry behind it, so it beats the vector the same way shape artwork
+  // does. Without this the dowel fell through to the generic leg path.
+  const typeFigureWins = !!typeNum && (geo.figure_wins?.includes(typeNum) ?? false)
   const figKey = shapeFigure || typeNum
   const anchors = figKey ? geo.anchors?.[figKey] : undefined
   const hasKeyedFigure = !!figKey && (geo.figures?.includes(figKey) ?? false)
@@ -154,7 +158,7 @@ export default function BendDiagram({ bar }: { bar: Bar }) {
   // happens to be rather than on this bar's leg; the vector draws THIS bar to
   // its own proportions with each value on its own leg. Artwork drawn for the
   // exact shape (S6, T14) still wins over both.
-  if (path && !shapeFigure) {
+  if (path && !shapeFigure && !typeFigureWins) {
     return (
       <div className="bend-detail">
         {typeHead}
