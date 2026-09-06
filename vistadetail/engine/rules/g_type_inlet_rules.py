@@ -599,6 +599,24 @@ def rule_g5_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return _std_validate(p, log, "G5")
 
 
+# Curb splice dowel detail per inlet. Both details draw the same bar -- 2"
+# cover, 2" offset, 6" diagonal, live vertical leg -- against a different curb
+# face: A is the stepped/square profile, B the curved one.
+#
+# ASSUMPTION pending confirmation: only G5 emits this dowel today, and it is
+# mapped to detail A. Add an inlet here when its curb face is the curved one;
+# anything unlisted falls back to A.
+_CURB_DOWEL_DETAIL: dict[str, str] = {
+    "G5": "0",
+}
+
+
+def _curb_dowel_type(p: Params) -> str:
+    """Bend type for the curb splice dowel: "0" (detail A) or "0B" (detail B)."""
+    inlet = str(getattr(p, "inlet_type", "") or "").upper()
+    return _CURB_DOWEL_DETAIL.get(inlet, "0")
+
+
 def rule_g5_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """G5 bottom mat #4 @ 9" each way."""
     return _std_bottom_mat(p, log, "G5")
@@ -625,9 +643,17 @@ def rule_g5_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     # Curb splice dowels: offset (crank) bar A=2'-6" B=6" C=1.5" D=6"
     n_cs = _n_curb(p)                        # 10 at T=6"
-    a, b, c, d = 30.0, 6.0, 1.5, 6.0
+    # A is the live vertical leg; B/C/D belong to the bend type, not to this
+    # rule -- they are the numbers printed on the detail.
+    from vistadetail.engine.bend_types import BEND_TYPE_0_FIXED_IN as _T0
+    a = 30.0
+    b, c, d = _T0["B"], _T0["C"], _T0["D"]
     stock = a + b + c + d - bend_reduce("shape_2", "#3")
+    # bend_type "0" = custom detail. Without it shape "S" resolves to bend
+    # type 14 (the S-standee) and the barlist drew a trapezoid for a dowel.
+    # The detail follows the curb face the inlet has (Waldo, 2026-09-05).
     cs = BarRow(mark="CS", size="#3", qty=n_cs, length_in=stock, shape="S",
+                bend_type=_curb_dowel_type(p),
                 leg_a_in=a, leg_b_in=b, leg_c_in=c, leg_d_in=d,
                 notes="Curb splice to vertical (offset dowel) @6oc",
                 source_rule=rule)

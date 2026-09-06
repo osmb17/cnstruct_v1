@@ -262,6 +262,12 @@ BEND_TYPE_DIMS: dict[str, list[str]] = {
     #       H=step height (vertical drop), K=step width (horiz at step),
     #       C=diagonal/angled transition, D=lower horiz, G=right vert leg.
     "30": ["B", "C", "D", "H", "K", "O"],
+    # Type 0 — custom detail with no Caltrans chart entry. The G-inlet curb
+    # splice dowel carries A/B/C/D in the table, but only A is live on the
+    # figure: the 2" cover, 2" offset and 6" diagonal are printed in the
+    # artwork because the standard fixes them (Waldo, 2026-09-05).
+    "0":  ["A", "B", "C", "D"],
+    "0B": ["A", "B", "C", "D"],
     #       Double-angled offset bar: O=overall width, B=left angled leg,
     #       H=step height at center, C=lower-left diagonal, D=right angled section,
     #       K=bottom foot/tail. NO G column. NO A column.
@@ -283,6 +289,21 @@ BEND_TYPE_DIMS: dict[str, list[str]] = {
                                        #   D=body span
 }
 
+
+# Type 0 is a custom detail, so its fixed dimensions live with the type rather
+# than as literals in whichever rule emits it. Only A (the vertical leg) is
+# live; these three are printed on the detail because the sheet fixes them.
+#
+# NOTE (2026-09-05): the drawing dimensions the offset as 2", while the value
+# carried here is 1 1/2" -- the number the barlist has always used. Left as it
+# is pending confirmation, since changing it moves the stock length.
+BEND_TYPE_0_FIXED_IN: dict[str, float] = {
+    "B": 6.0,     # top run out to the curb face
+    "C": 1.5,     # offset / crank        (detail draws 2")
+    "D": 6.0,     # diagonal return leg
+}
+
+
 # Human-readable descriptions
 BEND_TYPE_DESC: dict[str, str] = {
     "1":  "Straight bar with hooks both ends (A, B, G, J)",
@@ -298,6 +319,10 @@ BEND_TYPE_DESC: dict[str, str] = {
     "11": "L/hook bar (A, B, C, D, R, J, O) — NO G column",
     "12": "Angled/tapered bar with hook end (A, B, C, D, E, K, H, J) — NO G column",
     "13": "2-leg 90° L-bend with hook foot (B, C, K, O, R) — B=long sloped leg up battered stem, C=90° hook foot into footing (1'-3\" fixed for R=9\"), K=batter offset at top of bar (height-dependent), O=overall out-to-out cut length, R=9\" inside bend radius",
+    "0":  "Custom detail (G-inlet curb splice dowel) — A is the live vertical "
+          "leg; the 2\" cover, 2\" offset and 6\" diagonal are fixed on the sheet",
+    "0B": "Custom detail (G-inlet curb splice dowel, curved curb face) — same "
+          "bar as type 0 against the other curb profile",
     "14": "Trapezoidal bar angled sides (A, B, C, D, E, O, two H) — O=overall, C=bottom, B/D=diagonals, A/E=top legs, H=bottom tails",
     "16": "Stepped angled bar with foot (A, B, C, D, E, K, H) — NO G column",
     "17": "Simple U-channel / Z-bar (B, C, D) — NO G column",

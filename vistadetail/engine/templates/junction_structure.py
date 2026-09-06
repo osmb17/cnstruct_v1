@@ -100,6 +100,24 @@ class JunctionStructureTemplate(BaseTemplate):
             # tabulates only DIMENSION "B". Blank is a real, meaningful value
             # here — it means "not specified" and selects the other detail —
             # so this stays optional rather than taking a default.
+            # Section C-C dimensions the lateral opening off the flow line, and
+            # Section B-B sizes the collar from PIPE OD (9 1/2" each side,
+            # 10" above and below). Neither can be placed without knowing how
+            # far the flow line sits below the deck, so the stirrup and collar
+            # rules are blocked on this field existing (Waldo, 2026-09-05;
+            # docs/junction_dane_review.md section 2).
+            #
+            # Optional, and consumed by no rule yet: entering it changes no
+            # barlist today. It is here so a job can record the measurement now
+            # and so the lateral rules have somewhere to read it from.
+            InputField("lateral_fl_below_deck_in", float,
+                       label="Lateral Flow Line Below Deck (in)",
+                       default="", optional=True, min=0.0,
+                       group="Openings",
+                       hint="Top of deck down to the lateral pipe flow line, "
+                            "off the project plans. Records the lateral's "
+                            "height; the stirrup and collar bars that use it "
+                            "are not modelled yet"),
             InputField("lateral_offset_c_in", float, label="C — Lateral Offset (in)",
                        default="", optional=True, min=0.0,
                        group="Openings",

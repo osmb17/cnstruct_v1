@@ -458,6 +458,15 @@ SHAPE_FIGURE_FILES: dict[str, str] = {
     # A numeric key overrides the Type<N>.png that would be found automatically,
     # for when a hand-drawn figure reads better than the chart crop.
     "14":  "type14littleclickable.png",
+    # Type 0 — custom detail, no Caltrans chart figure. The G-inlet curb splice
+    # dowel: shape "S" maps to bend type 14 for the standee, which put the
+    # trapezoid figure on a bar that is not a trapezoid (Waldo, 2026-09-05).
+    #
+    # Same bar, two curb faces, so the figure follows the inlet: detail A is
+    # the stepped/square curb face, detail B the curved one. The rule picks
+    # the type, so the Bend # column carries which detail was drawn.
+    "0":   "detailAginlet.png",
+    "0B":  "detailBginlet.png",
 }
 
 # Figures whose artwork already has the dimension letters drawn into it. For
@@ -495,6 +504,11 @@ BEND_FIGURE_ANCHORS: dict[str, dict[str, tuple[float, float]]] = {
     # Hook bar: long bottom run D, vertical B, small hook A/J at the top.
     "11": {"O": (0.56, 0.15), "A": (0.31, 0.30), "J": (0.21, 0.39), "B": (0.12, 0.45),
            "R": (0.25, 0.61), "C": (0.17, 0.78), "D": (0.63, 0.84)},
+    # Type 0 — G-inlet curb splice dowel (offset/crank). The 2" cover, 2"
+    # offset and 6" diagonal are DRAWN INTO the artwork because they are fixed
+    # on the standard, not minimums, so only the vertical leg A is live.
+    "0":  {"A": (0.355, 0.62)},
+    "0B": {"A": (0.395, 0.60)},
     # Battered stem bar with a hook foot (wingwall c-bar).
     "13": {"K": (0.28, 0.13), "B": (0.22, 0.39), "R": (0.28, 0.58), "C": (0.17, 0.73),
            "J": (0.73, 0.65), "G": (0.90, 0.64), "D": (0.59, 0.76), "O": (0.55, 0.88)},

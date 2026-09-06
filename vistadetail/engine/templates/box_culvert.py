@@ -44,6 +44,21 @@ class BoxCulvertTemplate(BaseTemplate):
                 group="Loading",
                 hint="Maximum earth cover over the roof slab — governs D80 table row selection",
             ),
+            # Fabrication choice, not a design one. The wall b-bar is drawn as
+            # a U on D80 sections C-C and E-E and Dane's May-2026 gold confirms
+            # it, so the U stays the default. Leaving the roof tail straight
+            # lets the carpenters set the wall, pour, then bend the tail over
+            # before the roof pour. Stock length and weight are the same either
+            # way -- the field bend consumes the same deduction -- so barlist
+            # totals do not move; only the shop drawing changes.
+            InputField(
+                "b_bar_roof_tail", str, label="Wall b-bar roof tail",
+                choices=["U-bar (shop bent)", "Straight (field bent)"],
+                default="U-bar (shop bent)",
+                hint="Straight leaves the tail in the roof unbent for the "
+                     "carpenters, bent over after the first pour. Same stock "
+                     "length and weight either way",
+            ),
             InputField(
                 "num_structures", int, label="Number of Culverts",
                 min=1, max=20, default=1,

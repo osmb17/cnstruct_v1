@@ -6334,3 +6334,108 @@ class TestStructureDiagramHotspots:
                     assert type(s[k]) is float, f"{name} {k} is {type(s[k])}"
                     assert 0.0 <= s[k] <= 1.0, f"{name} {k}={s[k]}"
                 assert s["value"], f"{name} {s['label']} has no prefill"
+
+
+class TestBBarRoofTail:
+    """Wall b-bar delivered as a shop-bent U, or with the roof tail straight.
+
+    Oswaldo, 2026-09-05: the carpenters would rather set the wall, pour, then
+    bend the tail over before the roof pour. The final geometry is identical,
+    so the field bend takes the deduction the shop bend would have -- stock
+    length and weight must not move. See docs/junction_dane_review.md sec 4.
+    """
+
+    @staticmethod
+    def _b_bar(option):
+        tpl = TEMPLATE_REGISTRY["Box Culvert"]
+        raw = tpl.input_defaults()
+        raw["b_bar_roof_tail"] = option
+        bars = generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
+        return [b for b in bars if b.source_rule == "rule_bc_b_bars"][0]
+
+    def test_default_is_the_shop_bent_u(self):
+        """D80 sections C-C and E-E draw the U, so it stays the default."""
+        tpl = TEMPLATE_REGISTRY["Box Culvert"]
+        assert tpl.input_defaults()["b_bar_roof_tail"] == "U-bar (shop bent)"
+        b = self._b_bar("U-bar (shop bent)")
+        assert (b.shape, b.bend_type) == ("U", "2")
+
+    def test_straight_tail_delivers_an_l(self):
+        b = self._b_bar("Straight (field bent)")
+        assert (b.shape, b.bend_type) == ("L", "8")
+        assert "field-bent after first pour" in b.notes
+
+    def test_totals_do_not_move(self):
+        """The whole point: this is a shop-drawing choice, not a takeoff one."""
+        u = self._b_bar("U-bar (shop bent)")
+        s = self._b_bar("Straight (field bent)")
+        assert u.qty == s.qty
+        assert u.length_in == pytest.approx(s.length_in)
+        assert u.size == s.size
+
+
+class TestCurbDowelFigure:
+    """The G-inlet curb splice dowel is bend type 0, a custom detail.
+
+    shape "S" maps to bend type 14 for the S-standee, so the dowel was drawing
+    the trapezoid figure. Type 0 gives it its own artwork, where the 2" cover,
+    2" offset and 6" diagonal are printed because the sheet fixes them -- only
+    the vertical leg A is live (Waldo, 2026-09-05).
+    """
+
+    def test_dowel_carries_bend_type_0(self):
+        tpl = TEMPLATE_REGISTRY["G Inlet"]
+        raw = tpl.input_defaults()
+        raw.update({"inlet_type": "G5", "wall_thick_in": 6.0})
+        bars = generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
+        cs = [b for b in bars if "offset dowel" in (b.notes or "")]
+        assert len(cs) == 1
+        assert cs[0].bend_type == "0"
+        assert cs[0].shape == "S"          # still an offset/crank in the table
+
+    def test_both_details_resolve_to_their_artwork(self):
+        """Same bar, two curb faces: A is the stepped profile, B the curved."""
+        from web import shapes
+        assert shapes.SHAPE_FIGURE_FILES["0"] == "detailAginlet.png"
+        assert shapes.SHAPE_FIGURE_FILES["0B"] == "detailBginlet.png"
+        assert shapes.bend_figure_bytes("0")
+        assert shapes.bend_figure_bytes("0B")
+
+    def test_the_detail_follows_the_inlet(self):
+        from vistadetail.engine.rules.g_type_inlet_rules import _curb_dowel_type
+        from vistadetail.engine.schema import Params
+        assert _curb_dowel_type(Params({"inlet_type": "G5"})) == "0"
+        # Unmapped inlets fall back to detail A rather than drawing nothing.
+        assert _curb_dowel_type(Params({"inlet_type": "G9"})) == "0"
+
+    def test_only_the_live_leg_is_anchored(self):
+        """A is live; B, C and D are drawn into the artwork already."""
+        from web import shapes
+        assert set(shapes.BEND_FIGURE_ANCHORS["0"]) == {"A"}
+        assert set(shapes.BEND_FIGURE_ANCHORS["0B"]) == {"A"}
+        assert "0" not in shapes.FIGURE_LETTERS_DRAWN
+        assert "0B" not in shapes.FIGURE_LETTERS_DRAWN
+
+    def test_standee_figure_is_untouched(self):
+        """Type 14 must still be the trapezoid for actual S-standees."""
+        from web import shapes
+        assert shapes.SHAPE_FIGURE_FILES["14"] == "type14littleclickable.png"
+
+
+class TestLateralFlowLineInput:
+    """Top-of-deck to flow line: the prerequisite for any lateral stirrup rule."""
+
+    def test_field_exists_and_is_optional(self):
+        tpl = TEMPLATE_REGISTRY["Junction Structure"]
+        f = [x for x in tpl.inputs if x.name == "lateral_fl_below_deck_in"]
+        assert len(f) == 1 and f[0].optional
+
+    def test_blank_changes_no_barlist(self):
+        """It is recorded, not yet consumed, so today's output must not move."""
+        tpl = TEMPLATE_REGISTRY["Junction Structure"]
+        raw = tpl.input_defaults()
+        base = generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
+        raw["lateral_fl_below_deck_in"] = 30.0
+        with_fl = generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
+        assert [(b.mark, b.qty, b.length_in) for b in base] == \
+               [(b.mark, b.qty, b.length_in) for b in with_fl]

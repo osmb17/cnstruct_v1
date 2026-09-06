@@ -408,6 +408,24 @@ def rule_bc_b_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     )
     logger.result("B1", f"{b_size} x {qty} @ {fmt_inches(bar_len)}", source="BoxCulvertRules")
 
+    # Roof tail: shop-bent U, or delivered with the top leg straight for the
+    # carpenters to bend after the first pour. The final geometry is the same,
+    # so the stock length above is unchanged -- the field bend takes the same
+    # deduction the shop bend would have. Only the delivered shape differs.
+    if str(getattr(p, "b_bar_roof_tail", "")).startswith("Straight"):
+        logger.step(
+            "b-bar roof tail left straight: delivered as an L with the bottom "
+            "leg bent, top leg field-bent after the first pour. Stock length "
+            f"unchanged at {fmt_inches(bar_len)}",
+            source="BoxCulvertRules")
+        return [BarRow(
+            mark="B1", size=b_size, qty=qty, length_in=bar_len,
+            shape="L", bend_type="8",
+            leg_a_in=leg, leg_b_in=gut + leg,
+            notes=f"Wall b-bars @{b_sp}\" oc, roof tail field-bent after first pour",
+            source_rule="rule_bc_b_bars",
+        )]
+
     return [BarRow(
         mark="B1", size=b_size, qty=qty, length_in=bar_len,
         shape="U", bend_type="2",
