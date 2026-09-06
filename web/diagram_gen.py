@@ -5928,6 +5928,260 @@ def _sect_hh() -> bytes | None:
                 "3\" fillet, 1\" chamfer"])
 
 
+# ── D91A JUNCTION STRUCTURE section overlays ──────────────────────────────────
+# Bases traced off D91A (2026-09-05). Their dimension slots export BLANK -- t,
+# ts, bs, Hb, SPAN, B, the collar offsets -- which is what the overlay fills,
+# live, exactly as the G-inlet sections do.
+#
+# Text the trace DOES carry is left alone, because all of it is a plan constant
+# rather than a job value: the D1/D2 letters, "28" Min", "6" Min", "10" Min",
+# the lateral's 6", and the "8" Typ" -- which D91B Note 14 fixes as the minimum
+# thickness around a PIPE CONNECTION, not as the wall thickness t. Overwriting
+# it with the table's t would misquote the sheet.
+
+
+class _NullLog:
+    """The engine's lookup logs as it goes; a diagram render must not."""
+    def step(self, *a, **k): pass
+    ok = warn = step
+    def result(self, *a, **k): pass
+
+
+def _junc_row() -> dict:
+    """The live D91B row (or the custom-mode overrides) behind this render.
+
+    Read through the engine's own lookup so a section can never print a t, ts,
+    bs or B that the barlist disagrees with.
+    """
+    p = _LIVE_PARAMS
+    def _f(key, dflt):
+        try:
+            return float(p.get(key) or dflt)
+        except (TypeError, ValueError):
+            return float(dflt)
+    if str(p.get("use_custom_params", "no")).strip().lower() == "yes":
+        return {"ts": _f("custom_ts_in", 8), "t": _f("custom_t_in", 8),
+                "bs": _f("custom_bs_in", 8), "B": _f("custom_B_in", 31),
+                "_custom": True}
+    try:
+        from vistadetail.engine.rules.junction_structure_rules import _junc_lookup
+        row = dict(_junc_lookup(_f("hb_ft", 5.5), _f("span_ft", 5.0),
+                                p.get("max_earth_cover_ft", 10), _NullLog()))
+    except Exception:
+        row = {"ts": 8.0, "t": 8.0, "bs": 8.0, "B": 31.0}
+    row["_custom"] = False
+    return row
+
+
+def _junc_hs(row: dict, field: str, label: str, value: str):
+    """A structural value is only editable in custom mode -- in standard mode it
+    comes off the D91B table, and a click that writes a hidden custom field
+    would look like it worked and change nothing."""
+    return _hs(field, label=label, value=value) if row.get("_custom") else None
+
+
+def _junc_side_pipe_in() -> float | None:
+    v = _LIVE_PARAMS.get("side_pipe_dia_in")
+    if v in (None, "", "None"):
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+# Both A-A bases are the same drawing; the collar variant is taller because it
+# carries Note 14's thickened-collar detail and its 12" Min under the invert.
+#
+# The D1/D2 values sit BELOW the sheet's own letters on the same dimension
+# line rather than replacing them: the letter is what the plan reads by, and
+# a white box big enough to bury a rotated letter is a box big enough to bury
+# the linework beside it.
+_JUNC_AA_COORDS = {
+    False: dict(d2=0.380, d1=0.380, deck=0.920, floor=0.200, pipe=0.520,
+                mh=0.935, wall_hi=0.750, wall_mid=0.620, wall_lo=0.400),
+    True:  dict(d2=0.430, d1=0.430, deck=0.925, floor=0.265, pipe=0.580,
+                mh=0.940, wall_hi=0.790, wall_mid=0.680, wall_lo=0.470),
+}
+
+
+def _sect_junc_aa(collar: bool = False) -> bytes | None:
+    """Section A-A: the cut along the main line, through both pipe walls.
+
+    D1 and D2 are the live ones here -- they are the two inputs this section
+    exists to show. t / ts / bs have no dimension line on A-A (they are
+    dimensioned on C-C), so they read in the note block rather than being
+    painted onto linework that never measured them.
+    """
+    c = _JUNC_AA_COORDS[bool(collar)]
+    row = _junc_row()
+    d1 = _in8(float(_LIVE_PARAMS.get("d1_in", 36)))
+    d2 = _in8(float(_LIVE_PARAMS.get("d2_in", 48)))
+    labels = [
+        (0.160, c["d2"], d2, _FS_T, 90,
+         _hs("d2_in", label="D2 (outlet pipe)", value=d2)),
+        (0.849, c["d1"], d1, _FS_T, 90,
+         _hs("d1_in", label="D1 (inlet pipe)", value=d1)),
+    ]
+    # ---- Bar-tag zones ----
+    # The cut runs along the main line, so the two walls on the page are the
+    # D2 (left) and D1 (right) walls, each drawn t thick: outer face at the
+    # left of the pair, inner face at the right. Roof and invert are the two
+    # slab bands, and the gap in the roof between them is the manhole opening,
+    # whose seat is the notch at its left edge.
+    zn = [
+        ("deck",           0.440, c["deck"]),
+        ("floor",          0.600, c["floor"]),
+        ("pipe_opening",   0.762, c["pipe"]),      # D1, right wall
+        ("pipe_opening_2", 0.340, c["pipe"]),      # D2, left wall
+        ("manhole",        0.505, c["mh"]),
+        ("wall_top",       0.334, c["wall_hi"]),
+        ("wall_face_in",   0.339, c["wall_mid"]),
+        ("wall_face_out",  0.329, c["wall_lo"]),
+    ]
+    legend = [f"t = {_in8(row['t'])}", f"ts = {_in8(row['ts'])}",
+              f"bs = {_in8(row['bs'])}"]
+    if collar:
+        # Note 14: a thickened collar is one of the two ways to reach the 8"
+        # minimum at a connection, and its width is set by the pipe it wraps.
+        d_max = max(float(_LIVE_PARAMS.get("d1_in", 36)),
+                    float(_LIVE_PARAMS.get("d2_in", 48)))
+        legend.append(f"Note 14: collar width ≥ D/2 = {_in8(d_max / 2.0)}")
+    base = ("sectiona-ajunctionstructureoptionalcollar.png" if collar
+            else "sectiona-ajunctionstructure.png")
+    title = ("SECTION A-A — OPTIONAL THICKENED COLLAR (D91A)" if collar
+             else "SECTION A-A — JUNCTION STRUCTURE (D91A)")
+    return _plan_overlay_png(base, title, labels, padl=0.04, padr=0.04,
+                             zones=zn, legend=legend)
+
+
+def _sect_junc_aa_collar() -> bytes | None:
+    return _sect_junc_aa(collar=True)
+
+
+def _sect_junc_cc() -> bytes | None:
+    """Section C-C: the transverse cut through the box and the lateral.
+
+    Every dimension on this one is live -- t / SPAN / t across the bottom,
+    ts / Hb / bs down the right, and B (the 'b' bar slab lap) at both slabs.
+    """
+    row = _junc_row()
+    span = _fmt_dim_value("span_ft", float(_LIVE_PARAMS.get("span_ft", 5.0)))
+    hb   = _fmt_dim_value("hb_ft", float(_LIVE_PARAMS.get("hb_ft", 5.5)))
+    T, TS, BS, B = (_in8(row["t"]), _in8(row["ts"]),
+                    _in8(row["bs"]), _in8(row["B"]))
+    hs_t  = _junc_hs(row, "custom_t_in",  "t (wall thickness)",  T)
+    hs_ts = _junc_hs(row, "custom_ts_in", "ts (top slab)",       TS)
+    hs_bs = _junc_hs(row, "custom_bs_in", "bs (bottom slab)",    BS)
+    hs_B  = _junc_hs(row, "custom_B_in",  "B (slab lap)",        B)
+    RX = 1.0 + _PLAN_PADR * 0.42
+    labels = [
+        # B, at the top and bottom slab laps (arrow lines y 0.939 / 0.150)
+        (0.625, 0.968, f"B = {B}", _FS_T, 0, hs_B),
+        (0.608, 0.113, f"B = {B}", _FS_T, 0, hs_B),
+        # bottom chain: t | SPAN | t, hanging under the dimension line. Its
+        # ticks are at x 0.282 / 0.317 / 0.642 / 0.679.
+        (0.283, 0.012, f"t = {T}", _FS_T, 0, hs_t),
+        (0.480, 0.012, f"SPAN = {span}", _FS_DIM, 0,
+         _hs("span_ft", label="Span", value=span)),
+        (0.668, 0.012, T, _FS_T, 0, hs_t),
+        # right column: ts (y 0.866-0.804) | Hb (0.787-0.313) | bs (0.296-0.235)
+        (RX, 0.835, f"ts = {TS}", _FS_T, 0, hs_ts),
+        (RX, 0.550, f"Hb = {hb}", _FS_DIM, 0,
+         _hs("hb_ft", label="Hb (inside height)", value=hb)),
+        (RX, 0.265, f"bs = {BS}", _FS_T, 0, hs_bs),
+    ]
+    # ---- Bar-tag zones ----
+    # Box walls at x 0.276-0.317 (left) and 0.642-0.683 (right); slabs at
+    # y 0.804-0.866 and 0.235-0.296, their two bar courses at 0.849/0.819 and
+    # 0.281/0.251. The curtains are the right wall's dot columns, inner face
+    # at 0.646, outer at 0.678. D1 and D2 are cut by A-A, not by this section,
+    # so neither pipe_opening is registered here -- the only pipe on this page
+    # is the lateral, coming in at the left around (0.16, 0.55).
+    zn = [
+        ("deck",                  0.480, 0.834),
+        ("floor",                 0.480, 0.266),
+        ("wall_face_in",          0.646, 0.500),
+        ("wall_face_out",         0.678, 0.620),
+        ("wall_top",              0.662, 0.775),
+        ("pipe_opening_lateral",  0.165, 0.550),
+    ]
+    return _plan_overlay_png(
+        "sectionc-cjunctionstructure.png",
+        "SECTION C-C — JUNCTION STRUCTURE (D91A)", labels,
+        padl=0.04, padr=_PLAN_PADR, zones=zn,
+        legend=[f"a bars {row.get('a_s', '#4')} @ {int(row.get('a_sp', 6))}\"",
+                "Span 4'-0\" Min, Hb 5'-6\" Min"])
+
+
+def _sect_junc_cc_optional() -> bytes | None:
+    """Section C-C (OPTIONAL): the thickened lateral connection. The sheet caps
+    it at a 10'-0" fill height, so it drops off the gallery above that rather
+    than offering a detail the plan does not allow."""
+    try:
+        cover = float(_LIVE_PARAMS.get("max_earth_cover_ft", 10) or 10)
+    except (TypeError, ValueError):
+        cover = 10.0
+    if cover > 10.0:
+        return None
+    row = _junc_row()
+    B = _in8(row["B"])
+    # B's leader is a slanted one on this detail, so its value reads
+    # horizontally in the clear beside it rather than riding the line.
+    labels = [
+        (0.345, 0.480, f"B = {B}", _FS_T, 0,
+         _junc_hs(row, "custom_B_in", "B (slab lap)", B)),
+    ]
+    # The lateral enters at the left; the box's own roof and invert run off to
+    # the right. The stirrup cages this section is drawn for (#4 @ 4, #6 @ 4
+    # Tot 5, #4 Tot 2) are not modelled by the engine -- see
+    # docs/junction_dane_review.md item 2 -- so nothing tags them yet.
+    zn = [
+        ("deck",                 0.750, 0.860),
+        ("floor",                0.750, 0.160),
+        ("pipe_opening_lateral", 0.220, 0.460),
+    ]
+    return _plan_overlay_png(
+        "sectionc-coptionaljunctionstructure.png",
+        "SECTION C-C (OPTIONAL) — JUNCTION STRUCTURE (D91A)", labels,
+        padl=0.04, padr=0.04, zones=zn,
+        legend=["max fill height 10'-0\"",
+                "reinforcement not shown: see Section C-C"])
+
+
+def _sect_junc_bb() -> bytes | None:
+    """Section B-B: the collar poured around the lateral pipe. Only drawn when
+    a lateral exists -- with no side pipe there is nothing to collar."""
+    d = _junc_side_pipe_in()
+    if d is None:
+        return None
+    D = _in8(d)
+    hs_d = _hs("side_pipe_dia_in", label="Lateral pipe diameter", value=D)
+    RX = 1.0 + _PLAN_PADR * 0.42
+    od = f"PIPE OD\n(D = {D})"
+    labels = [
+        # top chain: 9 1/2" | PIPE OD | 9 1/2", hanging under the dimension
+        # line -- above it the two-line OD label runs into the page title.
+        (0.122, 0.865, "9 1/2\"", _FS_T, 0),
+        (0.393, 0.865, od, _FS_DIM, 0, hs_d),
+        (0.663, 0.865, "9 1/2\"", _FS_T, 0),
+        # right column: 10" | PIPE OD | 10"
+        (RX, 0.690, "10\"", _FS_T, 0),
+        (RX, 0.408, od, _FS_DIM, 0, hs_d),
+        (RX, 0.125, "10\"", _FS_T, 0),
+    ]
+    c = _LIVE_PARAMS.get("lateral_offset_c_in")
+    legend = ["#5 hooked @ 5 top and bottom, #5 @ 5 verts, "
+              "#4 @ 5 extending into the structure"]
+    legend.insert(0, f"C = {_in8(float(c))}" if c not in (None, "", "None")
+                  else "C not specified: lateral runs into the wall")
+    zn = [("pipe_opening_lateral", 0.393, 0.408)]
+    return _plan_overlay_png(
+        "sectionb-bjunctionstructure.png",
+        "SECTION B-B — LATERAL PIPE COLLAR (D91A)", labels,
+        padl=0.04, padr=_PLAN_PADR, zones=zn, legend=legend)
+
+
 # One or more standard-plan SECTION pages per template, in gallery order.
 _SECTION_VIEW_FN: dict[str, list] = {
     "G1 Inlet":          [("Section A-A (D72B)", _sect_g1)],
@@ -5947,6 +6201,16 @@ _SECTION_VIEW_FN: dict[str, list] = {
     "GT2 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
     "GT3 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
     "GT4 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
+    # D91A prints these in sheet order, and the gallery follows it. Three of
+    # the five are conditional and return None when the job does not have
+    # them: the lateral collar (no side pipe), and the optional C-C (fill
+    # over 10'-0"). The optional thickened collar rides alongside plain A-A
+    # because Note 14 makes it the Contractor's choice, not the job's.
+    "Junction Structure": [("Section A-A (D91A)", _sect_junc_aa),
+                           ("Section A-A Collar (D91A)", _sect_junc_aa_collar),
+                           ("Section B-B (D91A)", _sect_junc_bb),
+                           ("Section C-C (D91A)", _sect_junc_cc),
+                           ("Section C-C Optional (D91A)", _sect_junc_cc_optional)],
 }
 
 

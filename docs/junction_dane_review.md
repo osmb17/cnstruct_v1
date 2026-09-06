@@ -180,6 +180,37 @@ not from a rendered image. Three of four image reads here were wrong.
 
 ---
 
+## Section gallery — added 2026-09-05
+
+The D91A sections are now live pages in the diagram gallery, traced bases with
+the sheet's blank dimension slots filled from the live inputs
+(`web/diagram_gen.py`, `_sect_junc_*`; bases in `static/diagrams/`):
+
+| Page | Live values | Shown when |
+|---|---|---|
+| Section A-A | D1, D2; t / ts / bs in the note block | always |
+| Section A-A Collar | same, plus Note 14's `collar width >= D/2` | always |
+| Section B-B | lateral D on both PIPE OD slots, C in the note block | a side pipe is specified |
+| Section C-C | t / SPAN / t, ts / Hb / bs, B at both slabs | always |
+| Section C-C Optional | B | max earth cover <= 10' (the sheet's own cap) |
+
+Two things deliberately left as the sheet prints them, because they are plan
+constants and not job values: the **8" Typ** on A-A (Note 14's minimum
+thickness around a pipe connection, not the table's t) and the **9 1/2" / 10"**
+collar offsets on B-B.
+
+Structural values (t, ts, bs, B) are click-to-edit only in custom mode — in
+standard mode they come off the D91B table, and a click that wrote a hidden
+custom field would look like it worked and change nothing.
+
+Bar tags follow: A-A carries the two main pipe openings, the roof and invert
+mats, the manhole seat and both wall curtains; C-C carries the box and the
+lateral. `pipe_opening_lateral` is a new zone name so the D1/D2 hoop tags stay
+off the lateral pages. **The stirrup cages these sections are drawn for are
+still untagged** — nothing in the engine emits them, which is item 2 above.
+
+---
+
 ## Carried over from OPEN_QUESTIONS
 
 - **Unused 4th junction gold (2026-07-25).** `DS4 Junction Structure.pdf` in

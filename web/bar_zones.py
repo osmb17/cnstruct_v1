@@ -61,6 +61,7 @@ ZONE_LABELS: dict[str, str] = {
     "corner_inside":    "inside corner",
     "pipe_opening":     "at the pipe opening",
     "pipe_opening_2":   "at the second pipe opening",
+    "pipe_opening_lateral": "at the lateral pipe opening",
     "manhole":          "at the manhole",
     "haunch":           "haunch",
     "cutoff_wall":      "at the cutoff wall",
@@ -528,6 +529,15 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                                "'a' bars above and below D1 @6\" oc"),
         ("rule_junc_main_pipe_bars", "JD2B"): ("pipe_opening_2",
                                                "'a' bars above and below D2 @6\" oc"),
+        # The lateral is a different opening from D1/D2, and a different cut:
+        # A-A runs along the main line and never touches it, while B-B and the
+        # two C-C pages are the only views that draw it. Its own zone name
+        # keeps the D1/D2 hoop tags off those pages.
+        ("rule_junc_hoops",          "JPH"):  ("pipe_opening_lateral",
+                                               "lateral pipe-opening hoops"),
+        ("rule_junc_add_bars",       "JX1"):  ("pipe_opening_lateral",
+                                               "additional bars each side of the "
+                                               "lateral opening, Note 12"),
     },
     # Box Culvert Wingwall (D84/D85). Five types under one template key, and
     # they do not share rules, so the three rule families sit side by side here.
