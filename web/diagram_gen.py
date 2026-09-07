@@ -5307,7 +5307,8 @@ def _plan_base_img(fname: str, inset: float = 0.0):
 def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
                       callouts=None, inset: float = 0.0, figw: float = 8.0,
                       padl: float = 0.0, padr: float = 0.0,
-                      zones=None, fs_scale: float = 1.0) -> bytes | None:
+                      zones=None, fs_scale: float = 1.0,
+                      snap_zones: bool = True) -> bytes | None:
     """Paint (x, y, text, fontsize, rotation) labels onto a plan base image.
 
     Labels sit BESIDE their dimension lines (Caltrans style), not boxed on top
@@ -5350,6 +5351,14 @@ def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
     # in the app. Keep the artist so its drawn box can be measured below.
     # Bar-tag zones, in the same image-normalized coords as the labels. A view
     # that names none of them simply carries no tags.
+    #
+    # Every anchor is pulled onto the nearest bar the base draws before it is
+    # registered, so a hand-measured point that lands beside its bar is
+    # corrected rather than shipped. The pull is short by design: it fixes
+    # placement, it does not choose a different bar. snap_zones=False is for a
+    # view whose anchors deliberately sit off the steel.
+    if snap_zones:
+        zones = _on_bars(fname, zones or (), inset=inset)
     for zname, zx, zy in (zones or ()):
         zone(ax, zname, zx, zy)
 
@@ -6171,8 +6180,7 @@ def _sect_junc_aa(collar: bool = False) -> bytes | None:
     title = ("SECTION A-A — OPTIONAL THICKENED COLLAR (D91A)" if collar
              else "SECTION A-A — JUNCTION STRUCTURE (D91A)")
     return _plan_overlay_png(base, title, labels, padl=0.04, padr=0.04,
-                             zones=_on_bars(base, zn), legend=legend,
-                             fs_scale="auto")
+                             zones=zn, legend=legend, fs_scale="auto")
 
 
 # D91B Note 14: "Minimum thickness around pipe connections shall be 8". Wall
@@ -6185,6 +6193,8 @@ def _sect_junc_aa(collar: bool = False) -> bytes | None:
 # or thicker, so on a standard job this page stays out of the gallery and only
 # a custom mode thinner than 8" brings it up.
 _NOTE_14_MIN_IN = 8.0
+# Mirrors _MH_OD_IN in junction_structure_rules: 36" manhole + 3" each side.
+_JUNC_MH_OD_IN = 42.0
 
 
 def _sect_junc_aa_collar() -> bytes | None:
@@ -6246,8 +6256,7 @@ def _sect_junc_cc() -> bytes | None:
     return _plan_overlay_png(
         "sectionc-cjunctionstructure.png",
         "SECTION C-C — JUNCTION STRUCTURE (D91A)", labels,
-        padl=0.04, padr=_PLAN_PADR, fs_scale="auto",
-        zones=_on_bars("sectionc-cjunctionstructure.png", zn),
+        padl=0.04, padr=_PLAN_PADR, fs_scale="auto", zones=zn,
         legend=[f"a bars {row.get('a_s', '#4')} @ {int(row.get('a_sp', 6))}\"",
                 "Span 4'-0\" Min, Hb 5'-6\" Min"])
 
@@ -6291,8 +6300,7 @@ def _sect_junc_cc_optional() -> bytes | None:
     return _plan_overlay_png(
         "sectionc-coptionaljunctionstructure.png",
         "SECTION C-C (OPTIONAL) — JUNCTION STRUCTURE (D91A)", labels,
-        padl=0.04, padr=0.04, fs_scale="auto",
-        zones=_on_bars("sectionc-coptionaljunctionstructure.png", zn),
+        padl=0.04, padr=0.04, fs_scale="auto", zones=zn,
         legend=["max fill height 10'-0\"",
                 "reinforcement not shown: see Section C-C"])
 
@@ -6330,7 +6338,90 @@ def _sect_junc_bb() -> bytes | None:
         "sectionb-bjunctionstructure.png",
         "SECTION B-B — LATERAL PIPE COLLAR (D91A)", labels,
         padl=0.04, padr=_PLAN_PADR, legend=legend, fs_scale="auto",
-        zones=_on_bars("sectionb-bjunctionstructure.png", zn))
+        zones=zn)
+
+
+def _sect_junc_dd() -> bytes | None:
+    """Section D-D: the manhole seat, roof slab down to the invert.
+
+    Only drawn when the structure has a manhole -- with no manhole there is no
+    seat to detail. The sheet's own 8" is the seat step and stays as printed;
+    ts, bs and the manhole hoop read in the note block, because this cut has
+    no dimension line for any of them.
+    """
+    if not str(_LIVE_PARAMS.get("has_manhole", "yes")).strip().lower() == "yes":
+        return None
+    row = _junc_row()
+    # ---- Bar-tag zones ----
+    # Roof mat and its seat bars at the top (courses y 0.914 / 0.863), the
+    # right-angle leg turning down at the seat (0.497, 0.785), and the invert
+    # mat at the bottom (0.143 / 0.085). The wall between them is drawn broken,
+    # with no steel on it, so no wall zone is registered.
+    zn = [
+        ("deck",    0.342, 0.914),
+        ("manhole", 0.497, 0.785),      # the seat right angle
+        ("floor",   0.233, 0.143),
+    ]
+    return _plan_overlay_png(
+        "sectiond-djunctionstructure.png",
+        "SECTION D-D — MANHOLE SEAT (D91A)", [],
+        padl=0.04, padr=0.04, fs_scale="auto",
+        zones=zn,
+        legend=[f"ts = {_in8(row['ts'])}", f"bs = {_in8(row['bs'])}",
+                f"manhole hoop OD {_in8(_JUNC_MH_OD_IN)}"])
+
+
+def _sect_junc_ee() -> bytes | None:
+    """Section E-E: the wall in elevation at the lateral opening.
+
+    The only cut that shows the opening reinforcement as a family -- the hoop
+    around the pipe, the stirrups top and bottom, and the additional "b"/"e"
+    bundles each side. Needs a lateral to exist.
+    """
+    d = _junc_side_pipe_in()
+    if d is None:
+        return None
+    row = _junc_row()
+    D = _in8(d)
+    labels = [
+        # Inside the opening, which is the one piece of clear space on the page
+        # and the only live dimension this cut carries.
+        (0.428, 0.500, f"D = {D}", _FS_DIM, 0,
+         _hs("side_pipe_dia_in", label="Lateral pipe diameter", value=D)),
+    ]
+    # ---- Bar-tag zones ----
+    # An ELEVATION cannot separate the two curtains -- near and far face land
+    # on the same point -- so 'e' and 'b' keep tagging on C-C and only the
+    # families this view can honestly name are registered: the wall
+    # longitudinals along the top, and the hoop on the opening itself. The
+    # anchor sits on the drawn hoop line, left of centre; the middle of the
+    # circle is a void.
+    zn = [
+        ("wall_top",             0.449, 0.938),
+        ("pipe_opening_lateral", 0.280, 0.500),
+    ]
+    return _plan_overlay_png(
+        "sectione-ejunctionstructure.png",
+        "SECTION E-E — LATERAL OPENING (D91A)", labels,
+        padl=0.04, padr=0.04, fs_scale="auto",
+        zones=zn,
+        legend=[f"t = {_in8(row['t'])}", "9\" Min to the opening",
+                "#6 hoops @ 4, #4 stirrups @ 6 top and bottom of opening"])
+
+
+def _plan_junc_cuts() -> bytes | None:
+    """The PLAN with the section bubbles on it -- where each cut is taken.
+
+    Carries no dimension of its own (the live plan is the 2D detail page); it
+    is the key that makes the other pages readable as a set, which is exactly
+    what a shop drawing needs in front of five sections.
+    """
+    return _plan_overlay_png(
+        "plancutsjunctionstructure.png",
+        "PLAN — SECTION CUTS (D91A)", [],
+        padl=0.04, padr=0.04, fs_scale="auto",
+        legend=["A-A along the main line", "B-B lateral collar",
+                "C-C transverse", "D-D manhole seat", "E-E lateral opening"])
 
 
 # One or more standard-plan SECTION pages per template, in gallery order.
@@ -6357,11 +6448,16 @@ _SECTION_VIEW_FN: dict[str, list] = {
     # them: the lateral collar (no side pipe), and the optional C-C (fill
     # over 10'-0"). The optional thickened collar rides alongside plain A-A
     # because Note 14 makes it the Contractor's choice, not the job's.
-    "Junction Structure": [("Section A-A (D91A)", _sect_junc_aa),
+    # Sheet order, with the cut key first: five sections are only readable as
+    # a set if you can see where each one is taken.
+    "Junction Structure": [("Plan — Section Cuts (D91A)", _plan_junc_cuts),
+                           ("Section A-A (D91A)", _sect_junc_aa),
                            ("Section A-A Collar (D91A)", _sect_junc_aa_collar),
                            ("Section B-B (D91A)", _sect_junc_bb),
                            ("Section C-C (D91A)", _sect_junc_cc),
-                           ("Section C-C Optional (D91A)", _sect_junc_cc_optional)],
+                           ("Section C-C Optional (D91A)", _sect_junc_cc_optional),
+                           ("Section D-D (D91A)", _sect_junc_dd),
+                           ("Section E-E (D91A)", _sect_junc_ee)],
 }
 
 
