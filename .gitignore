@@ -61,4 +61,11 @@ static/shapes/*.webp
 
 # Affinity Designer source files for diagram base drawings — the overlaid .png
 # is committed; the editable .af source stays local (subfolders included).
+# (static/shapes/*.af is the exception: that art IS tracked, see api/serializers.py.)
 static/diagrams/**/*.af
+
+# Affinity writes <name>.af~lock~ beside a document while it has it open and
+# removes it on close. One got committed by accident; it is scratch state, not
+# source, and a checkout that restores it makes Affinity think the file is open
+# elsewhere.
+*.af~lock~
