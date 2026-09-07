@@ -118,10 +118,14 @@ class CageTemplate(BaseTemplate):
                 "ring_schedule", str,
                 label="Ring Schedule",
                 default="", optional=True,
-                hint="Type it the way the plan reads, top down: \"3@3, bal@12\" "
-                     "= 3 rings @3\" oc at the top, balance @12\" oc. Plain "
-                     "\"12\" is uniform 12\" oc. Leave blank to use the "
-                     "spacing and tight-zone fields below",
+                hint="Type it the way you'd say it, top down. Shop lingo "
+                     "works: \"#3 ties @2in oc in the top 6in, #3 ties @9oc\", "
+                     "\"4 #4 ties in the top 8in, #4 ties @12in oc\", "
+                     "\"#4 rings @3in oc for top 2ft, #4 rings @12oc\", "
+                     "\"2 extra rings top and bottom, rings @12oc\". Short "
+                     "form also works: \"3@3, bal@12\", or plain \"12\" for "
+                     "uniform. A stated bar size sets the ring size. Leave "
+                     "blank to use the spacing and tight-zone fields below",
             ),
             InputField(
                 "ring_spacing_in", float,

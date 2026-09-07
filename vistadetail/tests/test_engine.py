@@ -6497,3 +6497,102 @@ class TestJunctionLateralStirrups:
         rows = self._rows("24")
         assert len(rows) == 1
         assert all(b.size == "#4" for b in rows)
+
+
+class TestRingLingo:
+    """Ring schedules typed the way Dane writes them (email, 2026-09-06).
+
+    His seven examples are the spec. Ties, rings and hoops are the same bar
+    here; a zone can be given as a count, as a spacing over a stated depth, or
+    as both, and a clause with a spacing but no depth is the balance.
+    """
+
+    @staticmethod
+    def _spec(text):
+        from vistadetail.engine.rules.cage_rules import parse_ring_lingo
+        return parse_ring_lingo(text)
+
+    def test_count_over_a_stated_depth(self):
+        """"4 #4 ties in the top 8in" — the count is exact, spacing follows."""
+        s = self._spec("4 #4 ties in the top 8in, #4 ties @12in oc")
+        assert s.zones == [(4, 2.0), (None, 12.0)]
+        assert s.size == "#4"
+
+    def test_spacing_over_a_stated_depth(self):
+        """"@2in OC in the top 6in" — a depth at a spacing is a counted zone."""
+        s = self._spec("#3 ties @2in OC in the top 6in, #3 ties @9oc")
+        assert s.zones == [(4, 2.0), (None, 9.0)]
+        assert s.size == "#3"
+
+    def test_depth_given_in_feet(self):
+        s = self._spec("#4 rings @3in oc for top 2ft, #4 rings @12oc")
+        assert s.zones == [(9, 3.0), (None, 12.0)]      # floor(24/3)+1
+
+    def test_extra_rings_each_end(self):
+        """"2 extra rings top and bottom" is 2 at EACH end, the same reading
+        the spiral finishing turns already use."""
+        s = self._spec("2 extra rings top and bottom, rings @12oc")
+        assert s.zones == [(None, 12.0)]
+        assert s.extras_each_end == 2
+
+    def test_after_that_reads_as_the_balance(self):
+        s = self._spec("3 rings in top 5in, rings at 12oc after that")
+        assert s.zones[0][0] == 3
+        assert s.zones[-1][0] is None and s.zones[-1][1] == 12.0
+
+    def test_size_stuck_to_the_count(self):
+        """"3#3 rings" — no space between count and bar size."""
+        s = self._spec("3#3 rings in top 6 inches, then after #3 rings at 12oc")
+        assert s.zones == [(3, 2.0), (None, 12.0)]
+        assert s.size == "#3"
+
+    def test_vertical_bar_notes_are_not_zones(self):
+        """"w/10 #5 vert bars and 5 #4 ties" describes the cage, not the
+        schedule, and must not become a ring zone."""
+        s = self._spec("3 #3 rings in top 6 inches, then #3 rings at 12oc, "
+                       "w/10 #5 vert bars")
+        assert len(s.zones) == 2
+
+    def test_terse_form_still_works(self):
+        from vistadetail.engine.rules.cage_rules import parse_ring_schedule
+        assert parse_ring_schedule("3@3, bal@12") == [(3, 3.0), (None, 12.0)]
+        assert parse_ring_schedule("12") == [(None, 12.0)]
+
+    def test_junk_is_still_rejected(self):
+        from vistadetail.engine.rules.cage_rules import RingScheduleError
+        for bad in ("x@3", "3@0", "0@3", "", "   "):
+            with pytest.raises(RingScheduleError):
+                self._spec(bad) if bad.strip() else self._spec(bad)
+
+    def test_a_counted_zone_alone_is_complete(self):
+        """"4 ties in the top 8in" with no second clause is 4 rings and stop.
+        A schedule does not have to carry a balance."""
+        s = self._spec("4 ties in the top 8in")
+        assert s.zones == [(4, 2.0)]
+
+    def test_a_clause_with_no_numbers_says_so(self):
+        from vistadetail.engine.rules.cage_rules import RingScheduleError
+        with pytest.raises(RingScheduleError, match="how far apart"):
+            self._spec("rings in the top")
+
+    def test_schedule_size_beats_the_picker(self):
+        """Typing "#3 ties" means #3, whatever the Ring Bar Size box says."""
+        tpl = TEMPLATE_REGISTRY["Circular Cage"]
+        raw = tpl.input_defaults()
+        raw.update({"hole_diameter_ft": 2.0, "cage_depth_ft": 5.0,
+                    "ring_bar_size": "#5",
+                    "ring_schedule": "#3 ties @2in OC in the top 6in, #3 ties @9oc"})
+        bars = generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
+        rings = [b for b in bars if b.source_rule == "rule_cage_hoops_standard"][0]
+        assert rings.size == "#3"
+        assert rings.qty == 9              # 4 @2" + 5 @9" on a 4'-6" run
+
+    def test_extras_reach_the_barlist(self):
+        tpl = TEMPLATE_REGISTRY["Circular Cage"]
+        raw = tpl.input_defaults()
+        raw.update({"hole_diameter_ft": 2.0, "cage_depth_ft": 5.0,
+                    "ring_schedule": "2 extra rings top and bottom, rings @12oc"})
+        bars = generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
+        rings = [b for b in bars if b.source_rule == "rule_cage_hoops_standard"][0]
+        assert rings.qty == 5 + 2 * 2      # the @12 course plus 2 at each end
+        assert "extra each end" in rings.notes

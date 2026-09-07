@@ -39,6 +39,7 @@ T13 hook dims (A = G = 6 bar diameters, min 3") follow ACI 318-19 Table
 from __future__ import annotations
 
 import math
+import re
 
 from vistadetail.engine.hooks import bar_diameter
 from vistadetail.engine.reasoning_logger import ReasoningLogger
@@ -84,9 +85,164 @@ _BRACE_REVIEW  = "rack brace top=OD-1\"/legs=12\" generalized from 3ft-hole gold
 
 _BALANCE_WORDS = {"bal", "balance", "rest", "remainder"}
 
+# Dane's shop lingo (2026-09-06). The terse form is what the box stores; these
+# patterns let a schedule be typed the way he writes it:
+#
+#   "4 #4 ties in the top 8in, #4 ties @12in oc"
+#   "#3 ties @2in OC in the top 6in, #3 ties @9oc"
+#   "#4 rings @3in oc for top 2ft, #4 rings @12oc"
+#   "2 extra rings top and bottom, rings @12oc"
+#   "3 rings in top 5in, rings at 12oc after that"
+#
+# Ties and rings are the same bar here. A zone can be given as a count, as a
+# spacing over a stated depth, or as both; a clause with a spacing and no depth
+# is the balance.
+_RING_WORDS = r"(?:rings?|ties?|hoops?)"
+# Words that may sit in a clause without meaning anything on their own.
+_FILLER_WORDS = {
+    "the", "in", "on", "at", "for", "of", "top", "bottom", "bot", "and", "then",
+    "after", "that", "extra", "each", "end", "oc", "o.c.", "within", "over",
+    "w", "with", "first", "up", "to", "thru", "through",
+}
+_LEN_RE  = re.compile(r"([\d.]+)\s*(?:\'|ft|feet|foot)|([\d.]+)\s*(?:\"|in\b|inch(?:es)?)?")
+_SIZE_RE = re.compile(r"#\s*(\d{1,2})")
+_EXTRA_RE = re.compile(
+    rf"(\d+)\s*extra\s*{_RING_WORDS}?\s*(?:top\s*(?:and|&|/)\s*bottom|each\s*end|"
+    rf"top\s*(?:and|&|/)\s*bot)", re.I)
+_SPACING_RE = re.compile(r"@\s*([\d.]+)\s*(?:\"|in\b|inch(?:es)?)?\s*(?:oc|o\.c\.?)?", re.I)
+_AT_SPACING_RE = re.compile(r"\bat\s+([\d.]+)\s*(?:\"|in\b|inch(?:es)?)?\s*(?:oc|o\.c\.?)", re.I)
+_DEPTH_RE = re.compile(
+    r"(?:in|for|within|over)\s+(?:the\s+)?top\s+([\d.]+)\s*"
+    r"(\'|ft|feet|foot|\"|in\b|inch(?:es)?)?", re.I)
+_LEAD_COUNT_RE = re.compile(r"^\s*(\d+)\s*(?=#|\s|[a-z@])", re.I)
+
+
+def _to_inches(value: str, unit: str | None) -> float:
+    """A stated depth in whatever unit it was written."""
+    v = float(value)
+    u = (unit or "").strip().lower()
+    return v * 12.0 if u in ("'", "ft", "feet", "foot") else v
+
 
 class RingScheduleError(ValueError):
     """The schedule string could not be read."""
+
+
+class RingSchedule:
+    """A parsed schedule: zones top-down, plus anything the lingo carried."""
+
+    def __init__(self, zones, extras_each_end: int = 0, size: str | None = None):
+        self.zones = zones
+        self.extras_each_end = extras_each_end   # "2 extra rings top and bottom"
+        self.size = size                         # "#3 ties" -> "#3"
+
+    def __repr__(self):                          # pragma: no cover - debugging
+        return (f"RingSchedule(zones={self.zones}, "
+                f"extras_each_end={self.extras_each_end}, size={self.size!r})")
+
+
+def _parse_clause(tok: str, i: int) -> tuple[int | None, float] | None:
+    """One comma-separated clause of shop lingo -> (count, spacing).
+
+    Returns None when the clause carries no zone of its own (an extras clause,
+    or a trailing note about vertical bars).
+    """
+    if _EXTRA_RE.search(tok):
+        return None                              # handled by the caller
+    # "w/10 #5 vert bars and 5 #4 ties" describes the cage, not the schedule.
+    if re.search(r"\bvert(?:ical)?s?\b", tok, re.I):
+        return None
+
+    # A clause with a spacing must have a readable head. Without this "x@3"
+    # would quietly read as a balance zone at 3" instead of being rejected.
+    if "@" in tok:
+        head = tok.split("@", 1)[0]
+        head = _SIZE_RE.sub(" ", head)
+        head = re.sub(_RING_WORDS, " ", head, flags=re.I)
+        for w in head.replace("/", " ").split():
+            lw = w.strip(".,'\"").lower()
+            if not lw or lw.isdigit() or lw in _BALANCE_WORDS or lw in _FILLER_WORDS:
+                continue
+            raise RingScheduleError(f"zone {i}: '{w}' is not a ring count")
+
+    depth_m   = _DEPTH_RE.search(tok)
+    spacing_m = _SPACING_RE.search(tok) or _AT_SPACING_RE.search(tok)
+    count_m   = _LEAD_COUNT_RE.match(tok)
+
+    depth   = _to_inches(depth_m.group(1), depth_m.group(2)) if depth_m else None
+    spacing = float(spacing_m.group(1)) if spacing_m else None
+    count   = int(count_m.group(1)) if count_m else None
+
+    if spacing is not None and spacing <= 0:
+        raise RingScheduleError(f"zone {i}: spacing must be more than 0")
+    if count is not None and count <= 0:
+        raise RingScheduleError(f"zone {i}: ring count must be 1 or more")
+
+    if count is not None and spacing is None and depth is not None:
+        # "4 ties in the top 8in" -- the count is what the shop cares about, so
+        # it stays exact and the spacing is what that count implies over the
+        # stated depth.
+        return (count, depth / count)
+    if spacing is not None and depth is not None:
+        # "@3in oc for top 2ft" -- a depth at a spacing is a counted zone.
+        return (math.floor(depth / spacing) + 1, spacing)
+    if count is not None and spacing is not None:
+        return (count, spacing)
+    if spacing is not None:
+        return (None, spacing)                   # no depth given -> balance
+    return None
+
+
+def parse_ring_lingo(text: str) -> RingSchedule:
+    """Read a ring schedule written either tersely or in Dane's shop lingo."""
+    if text is None or not str(text).strip():
+        raise RingScheduleError("ring schedule is empty")
+    raw = str(text).strip()
+
+    size_m = _SIZE_RE.search(raw)
+    size = f"#{int(size_m.group(1))}" if size_m else None
+
+    extras = 0
+    for m in _EXTRA_RE.finditer(raw):
+        extras += int(m.group(1))
+
+    zones: list[tuple[int | None, float]] = []
+    for i, chunk in enumerate(raw.split(","), start=1):
+        tok = chunk.strip()
+        if not tok:
+            raise RingScheduleError(
+                f"zone {i}: empty (a stray comma in \"{raw}\"?)")
+        z = _parse_clause(tok, i)
+        if z is not None:
+            zones.append(z)
+
+    if not zones:
+        raise RingScheduleError(
+            f"no ring spacing found in \"{raw}\" — say how far apart they go, "
+            f"e.g. \"rings @12oc\"")
+
+    bal = [i for i, (c, _) in enumerate(zones) if c is None]
+    if len(bal) > 1:
+        raise RingScheduleError(
+            "only one balance zone is allowed (the rest need a ring count)")
+    if bal and bal[0] != len(zones) - 1:
+        raise RingScheduleError("the balance zone has to be the last one")
+    return RingSchedule(zones, extras_each_end=extras, size=size)
+
+
+def _looks_terse(raw: str) -> bool:
+    """True for the stored form: counts, @, spacings, and balance words only."""
+    for chunk in raw.split(","):
+        tok = chunk.strip().lower()
+        head, _, tail = tok.partition("@") if "@" in tok else ("", "", tok)
+        head = head.strip()
+        if head and not head.isdigit() and head not in _BALANCE_WORDS:
+            return False
+        try:
+            float(tail.strip())
+        except ValueError:
+            return False
+    return True
 
 
 def parse_ring_schedule(text: str) -> list[tuple[int | None, float]]:
@@ -100,6 +256,11 @@ def parse_ring_schedule(text: str) -> list[tuple[int | None, float]]:
     raw = str(text).strip()
     if not raw:
         raise RingScheduleError("ring schedule is empty")
+
+    # Anything that is not the stored terse form goes to the lingo reader, so
+    # a schedule can be typed the way Dane writes it.
+    if not _looks_terse(raw):
+        return parse_ring_lingo(raw).zones
 
     zones: list[tuple[int | None, float]] = []
     for i, chunk in enumerate([c for c in raw.split(",")], start=1):
@@ -269,11 +430,12 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
     )
     # Inside diameter: bar dia = bar number / 8, taken off both sides
     # (Waldo 2026-07-26: 1'-6" OD with a #4 ring -> 1'-5" ID).
-    db    = bar_diameter(p.ring_bar_size)
+    ring_size = p.ring_bar_size   # a typed schedule may state its own
+    db    = bar_diameter(ring_size)
     ID_in = OD_in - 2 * db
     log.step(
         f"Transverse ID = {fmt_inches(OD_in)} OD − 2×{db:g}\" "
-        f"({p.ring_bar_size} = {p.ring_bar_size.lstrip('#')}/8) "
+        f"({ring_size} = {ring_size.lstrip('#')}/8) "
         f"= {fmt_inches(ID_in)}",
         detail="inside diameter — bar number / 8, both sides",
         source="CageRules",
@@ -297,11 +459,11 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
             detail="one continuous bar, ≈ circumference per turn",
             source="CageRules",
         )
-        log.result("H1", f"{p.ring_bar_size} × 1 spiral @ {fmt_inches(length)}",
+        log.result("H1", f"{ring_size} × 1 spiral @ {fmt_inches(length)}",
                    detail=f"pitch {pitch:g}\", {J} turns", source="CageRules")
         return [BarRow(
             mark="H1",
-            size=p.ring_bar_size,
+            size=ring_size,
             qty=1,
             length_in=length,
             shape="SPI",
@@ -325,9 +487,18 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
     if sched_txt:
         # Typed schedule wins over the legacy zone fields, so saved jobs that
         # have no schedule keep generating exactly what they always did.
-        zones  = parse_ring_schedule(sched_txt)
+        spec   = parse_ring_lingo(sched_txt) if not _looks_terse(sched_txt) \
+                 else RingSchedule(parse_ring_schedule(sched_txt))
+        zones  = spec.zones
         placed = rings_from_schedule(zones, vert_len)
         qty    = sum(n for n, _ in placed)
+        # "2 extra rings top and bottom" is 2 at each end, the same reading the
+        # spiral finishing turns already use.
+        if spec.extras_each_end:
+            qty += spec.extras_each_end * 2
+        if spec.size:
+            # "#3 ties @9oc" states the bar; the schedule wins over the picker.
+            ring_size = spec.size
         parts  = " + ".join(f"{n}@{sp:g}\"" for n, sp in placed)
         log.step(
             f"Qty H1 = {parts} = {qty}",
@@ -339,6 +510,8 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
             log.warn(f'Ring schedule "{sched_txt}" runs past the '
                      f'{fmt_inches(vert_len)} cage — a zone placed no rings')
         sched_note = ", ".join(f"{n}@{sp:g}\" oc" for n, sp in placed)
+        if spec.extras_each_end:
+            sched_note += f", +{spec.extras_each_end} extra each end"
     elif zone > 0:
         # Two-tier schedule: rings @zone_sp through the tight top zone
         # (inclusive of the zone boundary), then @ring_spacing below it.
@@ -365,7 +538,7 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
                       if zone > 0 else f"@{p.ring_spacing_in:g}\" oc")
 
     if ttype == "T13 Rings":
-        hook = max(6 * bar_diameter(p.ring_bar_size), 3.0)
+        hook = max(6 * bar_diameter(ring_size), 3.0)
         length = ring_len + 2 * hook
         log.step(
             f"T13 ring = π×{OD_in:.1f} + {_LAP_FT * 12:.0f} lap + 2×{hook:.2f} hooks "
@@ -373,11 +546,11 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
             detail="lapped ring with 135° hooks, A=G=6db (ACI Table 25.3.2)",
             source="CageRules",
         )
-        log.result("H1", f"{p.ring_bar_size} × {qty} @ {fmt_inches(length)} [T13 ring]",
+        log.result("H1", f"{ring_size} × {qty} @ {fmt_inches(length)} [T13 ring]",
                    detail=f"hooked rings @{p.ring_spacing_in:g}oc", source="CageRules")
         return [BarRow(
             mark="H1",
-            size=p.ring_bar_size,
+            size=ring_size,
             qty=qty,
             length_in=length,
             shape="Rng",
@@ -399,11 +572,11 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
         detail="plain lapped ring, no hooks — gold",
         source="CageRules",
     )
-    log.result("H1", f"{p.ring_bar_size} × {qty} @ {fmt_inches(ring_len)} [T3 ring]",
+    log.result("H1", f"{ring_size} × {qty} @ {fmt_inches(ring_len)} [T3 ring]",
                detail=f"rings @{p.ring_spacing_in:g}oc", source="CageRules")
     return [BarRow(
         mark="H1",
-        size=p.ring_bar_size,
+        size=ring_size,
         qty=qty,
         length_in=ring_len,
         shape="Rng",
