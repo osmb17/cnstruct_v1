@@ -234,11 +234,29 @@ Structural values (t, ts, bs, B) are click-to-edit only in custom mode — in
 standard mode they come off the D91B table, and a click that wrote a hidden
 custom field would look like it worked and change nothing.
 
-Bar tags follow: A-A carries the two main pipe openings, the roof and invert
-mats, the manhole seat and both wall curtains; C-C carries the box and the
-lateral. `pipe_opening_lateral` is a new zone name so the D1/D2 hoop tags stay
-off the lateral pages. **The stirrup cages these sections are drawn for are
-still untagged** — nothing in the engine emits them, which is item 2 above.
+Bar tags land on the steel, not near it. Every anchor is the centre of a bar
+the base actually draws, detected from the drawing itself (`_bar_dots`): two
+binary erosions drop the linework and leave each filled bar dot as a small
+core, and cores are kept only when they are round, which is what separates a
+bar from the solid arrowhead on a dimension line (dots measure fill 0.83-1.00
+at aspect ~1.0, arrowheads 0.50-0.62 at aspect 0.45-2.00; the two groups do
+not overlap on these bases). `_on_bars` re-snaps each anchor at render time,
+so a re-exported base corrects itself instead of drifting.
+
+That detection also settled which bar belongs on which cut:
+
+- **A-A** carries the roof and invert mats, the bars above the two pipe
+  openings, and the manhole seat. It does **not** carry the wall curtains:
+  this cut draws the D1/D2 walls in section without dotting their verticals,
+  so 'e', 'b' and the wall longitudinals tag on C-C, the only page that draws
+  both curtains as dot columns (inner face x 0.656, outer x 0.672).
+- **C-C optional** carries the invert mat and the lateral, but not the roof
+  mat: its top slab is drawn as concrete with the stirrup cage over it and no
+  bar dots at all.
+
+`pipe_opening_lateral` is a new zone name so the D1/D2 hoop tags stay off the
+lateral pages. **The stirrup cages these sections are drawn for are still
+untagged** — nothing in the engine emits them, which is item 2 above.
 
 ---
 

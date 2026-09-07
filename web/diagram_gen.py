@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import io
 import math
+from functools import lru_cache as _lru_cache
 
 import matplotlib
 matplotlib.use("Agg")
@@ -5947,6 +5948,102 @@ def _sect_hh() -> bytes | None:
                 "3\" fillet, 1\" chamfer"])
 
 
+# ── Snapping a tag anchor onto the steel ──────────────────────────────────────
+# A zone is a leader tip, and a leader that lands NEAR a bar is a leader that
+# lands on concrete. These bases draw every bar in section as a filled dot, so
+# the dots are the ground truth for where the steel is and a hand-placed anchor
+# never has to be more than roughly right: it gets pulled onto the nearest dot.
+#
+# Detection is two binary erosions of the ink mask. Linework is 1-3 px wide and
+# disappears; a filled dot is 4-11 px across and survives as a small core. What
+# also survives is the solid arrowhead on a dimension line, so cores are kept
+# only when they are ROUND -- a dot core measures square and nearly solid
+# (fill >= 0.72, aspect 1.0), an arrowhead core is a triangle, elongated along
+# the arrow and barely half full. Measured on the D91A bases the two groups do
+# not overlap: dots run fill 0.83-1.00 at aspect 0.75-1.00, arrowheads
+# fill 0.50-0.62 at aspect 0.45-2.00.
+
+_DOT_ERODE_ROUNDS = 2
+_DOT_MIN_CORE_PX  = 6      # below this a core is noise, or a 1 px line crossing
+_DOT_MIN_FILL     = 0.72   # core area / bounding box -- round and solid
+_DOT_ASPECT       = (0.65, 1.55)
+
+
+def _erode(m):
+    """One 4-neighbour binary erosion, vectorised."""
+    e = m.copy()
+    e[1:, :] &= m[:-1, :]
+    e[:-1, :] &= m[1:, :]
+    e[:, 1:] &= m[:, :-1]
+    e[:, :-1] &= m[:, 1:]
+    return e
+
+
+@_lru_cache(maxsize=32)
+def _bar_dots(fname: str, inset: float = 0.0) -> tuple:
+    """Centres of the rebar dots drawn on a base, in its own 0..1 coords.
+
+    Cached per base: the pass costs one decode plus a few thousand pixels of
+    labelling, and the answer only changes when the drawing is re-exported.
+    """
+    import numpy as _np
+    img = _plan_base_img(fname, inset)
+    if img is None:
+        return ()
+    m = _np.asarray(img.mean(axis=2) < 128)
+    for _ in range(_DOT_ERODE_ROUNDS):
+        m = _erode(m)
+    ih, iw = m.shape
+    ys, xs = _np.nonzero(m)
+    seen = set(zip(ys.tolist(), xs.tolist()))
+    out = []
+    while seen:
+        stack = [seen.pop()]
+        pts = [stack[0]]
+        while stack:                      # 8-connected flood fill
+            y, x = stack.pop()
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    p = (y + dy, x + dx)
+                    if p in seen:
+                        seen.discard(p)
+                        stack.append(p)
+                        pts.append(p)
+        if len(pts) < _DOT_MIN_CORE_PX:
+            continue
+        yy = [p[0] for p in pts]
+        xx = [p[1] for p in pts]
+        w = max(xx) - min(xx) + 1
+        h = max(yy) - min(yy) + 1
+        if not (_DOT_ASPECT[0] <= w / h <= _DOT_ASPECT[1]):
+            continue                      # arrowhead: elongated along the line
+        if len(pts) / float(w * h) < _DOT_MIN_FILL:
+            continue                      # arrowhead: a triangle in its box
+        out.append((sum(xx) / len(pts) / iw, 1 - sum(yy) / len(pts) / ih))
+    return tuple(out)
+
+
+def _on_bars(fname: str, zones, radius: float = 0.015, inset: float = 0.0):
+    """Pull each zone anchor onto the nearest drawn bar within ``radius``.
+
+    A zone with no dot in range is left exactly where the view put it -- some
+    of them name a feature rather than a bar (the manhole opening, a pipe
+    penetration), and a cut can show a wall whose verticals it does not dot.
+    """
+    dots = _bar_dots(fname, inset)
+    if not dots:
+        return list(zones)
+    snapped = []
+    for name, zx, zy in zones:
+        best, best_d2 = None, radius * radius
+        for dx, dy in dots:
+            d2 = (dx - zx) ** 2 + (dy - zy) ** 2
+            if d2 < best_d2:
+                best, best_d2 = (dx, dy), d2
+        snapped.append((name, best[0], best[1]) if best else (name, zx, zy))
+    return snapped
+
+
 # ── D91A JUNCTION STRUCTURE section overlays ──────────────────────────────────
 # Bases traced off D91A (2026-09-05). Their dimension slots export BLANK -- t,
 # ts, bs, Hb, SPAN, B, the collar offsets -- which is what the overlay fills,
@@ -6016,11 +6113,12 @@ def _junc_side_pipe_in() -> float | None:
 # line rather than replacing them: the letter is what the plan reads by, and
 # a white box big enough to bury a rotated letter is a box big enough to bury
 # the linework beside it.
+# deck / floor / pipe / mh are the y of a drawn bar, not of a concrete face.
 _JUNC_AA_COORDS = {
-    False: dict(d2=0.380, d1=0.380, deck=0.920, floor=0.200, pipe=0.520,
-                mh=0.935, wall_hi=0.750, wall_mid=0.620, wall_lo=0.400),
-    True:  dict(d2=0.430, d1=0.430, deck=0.925, floor=0.265, pipe=0.580,
-                mh=0.940, wall_hi=0.790, wall_mid=0.680, wall_lo=0.470),
+    False: dict(d2=0.380, d1=0.380, deck=0.936, floor=0.241, pipe=0.876,
+                mh=0.919),
+    True:  dict(d2=0.430, d1=0.430, deck=0.941, floor=0.310, pipe=0.884,
+                mh=0.926),
 }
 
 
@@ -6043,20 +6141,22 @@ def _sect_junc_aa(collar: bool = False) -> bytes | None:
          _hs("d1_in", label="D1 (inlet pipe)", value=d1)),
     ]
     # ---- Bar-tag zones ----
-    # The cut runs along the main line, so the two walls on the page are the
-    # D2 (left) and D1 (right) walls, each drawn t thick: outer face at the
-    # left of the pair, inner face at the right. Roof and invert are the two
-    # slab bands, and the gap in the roof between them is the manhole opening,
-    # whose seat is the notch at its left edge.
+    # Every anchor is a bar this base actually draws, taken from its own dot
+    # centres (see _bar_dots) rather than from the concrete outline: the roof
+    # and invert mats, the heavy bars above the two pipe openings, and the
+    # manhole seat. _on_bars re-snaps them, so a re-export that shifts the
+    # drawing corrects itself.
+    #
+    # The wall curtains are NOT here. This cut runs along the main line and
+    # draws the D1/D2 walls in section without dotting their verticals -- the
+    # only steel shown in them is where they meet the slabs. 'e', 'b' and the
+    # wall longitudinals tag on C-C, which draws both curtains as dot columns.
     zn = [
-        ("deck",           0.440, c["deck"]),
-        ("floor",          0.600, c["floor"]),
-        ("pipe_opening",   0.762, c["pipe"]),      # D1, right wall
-        ("pipe_opening_2", 0.340, c["pipe"]),      # D2, left wall
-        ("manhole",        0.505, c["mh"]),
-        ("wall_top",       0.334, c["wall_hi"]),
-        ("wall_face_in",   0.339, c["wall_mid"]),
-        ("wall_face_out",  0.329, c["wall_lo"]),
+        ("deck",           0.409, c["deck"]),      # roof mat, upper course
+        ("floor",          0.546, c["floor"]),     # invert mat, upper course
+        ("pipe_opening",   0.765, c["pipe"]),      # bar above the D1 opening
+        ("pipe_opening_2", 0.328, c["pipe"]),      # bar above the D2 opening
+        ("manhole",        0.473, c["mh"]),        # seat bars
     ]
     legend = [f"t = {_in8(row['t'])}", f"ts = {_in8(row['ts'])}",
               f"bs = {_in8(row['bs'])}"]
@@ -6071,7 +6171,8 @@ def _sect_junc_aa(collar: bool = False) -> bytes | None:
     title = ("SECTION A-A — OPTIONAL THICKENED COLLAR (D91A)" if collar
              else "SECTION A-A — JUNCTION STRUCTURE (D91A)")
     return _plan_overlay_png(base, title, labels, padl=0.04, padr=0.04,
-                             zones=zn, legend=legend, fs_scale="auto")
+                             zones=_on_bars(base, zn), legend=legend,
+                             fs_scale="auto")
 
 
 # D91B Note 14: "Minimum thickness around pipe connections shall be 8". Wall
@@ -6126,24 +6227,27 @@ def _sect_junc_cc() -> bytes | None:
         (RX, 0.265, f"bs = {BS}", _FS_T, 0, hs_bs),
     ]
     # ---- Bar-tag zones ----
-    # Box walls at x 0.276-0.317 (left) and 0.642-0.683 (right); slabs at
-    # y 0.804-0.866 and 0.235-0.296, their two bar courses at 0.849/0.819 and
-    # 0.281/0.251. The curtains are the right wall's dot columns, inner face
-    # at 0.646, outer at 0.678. D1 and D2 are cut by A-A, not by this section,
-    # so neither pipe_opening is registered here -- the only pipe on this page
-    # is the lateral, coming in at the left around (0.16, 0.55).
+    # This is the cut that draws everything as dots, so every anchor is one.
+    # The right wall carries two clean curtain columns -- inner face x 0.656,
+    # outer x 0.672, both dotted at six heights -- which is what makes 'e' and
+    # 'b' separable here and nowhere else. Roof mats run at y 0.844 / 0.827,
+    # invert at 0.276 / 0.256, and the lateral's own bars slope in at the left.
+    #
+    # D1 and D2 are cut by A-A, not by this section, so neither pipe_opening
+    # is registered: the only pipe on this page is the lateral.
     zn = [
-        ("deck",                  0.480, 0.834),
-        ("floor",                 0.480, 0.266),
-        ("wall_face_in",          0.646, 0.500),
-        ("wall_face_out",         0.678, 0.620),
-        ("wall_top",              0.662, 0.775),
-        ("pipe_opening_lateral",  0.165, 0.550),
+        ("deck",                  0.506, 0.844),   # roof mat, top course
+        ("floor",                 0.501, 0.275),   # invert mat, top course
+        ("wall_face_in",          0.656, 0.505),   # inner curtain, mid height
+        ("wall_face_out",         0.672, 0.505),   # outer curtain, mid height
+        ("wall_top",              0.657, 0.739),   # curtain at the roof
+        ("pipe_opening_lateral",  0.210, 0.640),   # bars over the lateral
     ]
     return _plan_overlay_png(
         "sectionc-cjunctionstructure.png",
         "SECTION C-C — JUNCTION STRUCTURE (D91A)", labels,
-        padl=0.04, padr=_PLAN_PADR, zones=zn, fs_scale="auto",
+        padl=0.04, padr=_PLAN_PADR, fs_scale="auto",
+        zones=_on_bars("sectionc-cjunctionstructure.png", zn),
         legend=[f"a bars {row.get('a_s', '#4')} @ {int(row.get('a_sp', 6))}\"",
                 "Span 4'-0\" Min, Hb 5'-6\" Min"])
 
@@ -6176,15 +6280,19 @@ def _sect_junc_cc_optional() -> bytes | None:
     # the right. The stirrup cages this section is drawn for (#4 @ 4, #6 @ 4
     # Tot 5, #4 Tot 2) are not modelled by the engine -- see
     # docs/junction_dane_review.md item 2 -- so nothing tags them yet.
+    # The invert mat and the lateral's own bars are dotted; the top slab on
+    # this detail is drawn as concrete with the stirrup cage over it and no
+    # bar dots at all, so "deck" is not registered -- the roof mat tags on
+    # A-A and C-C, which draw it.
     zn = [
-        ("deck",                 0.750, 0.860),
-        ("floor",                0.750, 0.160),
-        ("pipe_opening_lateral", 0.220, 0.460),
+        ("floor",                0.629, 0.232),    # invert mat, top course
+        ("pipe_opening_lateral", 0.174, 0.677),    # bars over the lateral
     ]
     return _plan_overlay_png(
         "sectionc-coptionaljunctionstructure.png",
         "SECTION C-C (OPTIONAL) — JUNCTION STRUCTURE (D91A)", labels,
-        padl=0.04, padr=0.04, zones=zn, fs_scale="auto",
+        padl=0.04, padr=0.04, fs_scale="auto",
+        zones=_on_bars("sectionc-coptionaljunctionstructure.png", zn),
         legend=["max fill height 10'-0\"",
                 "reinforcement not shown: see Section C-C"])
 
@@ -6215,11 +6323,14 @@ def _sect_junc_bb() -> bytes | None:
               "#4 @ 5 extending into the structure"]
     legend.insert(0, f"C = {_in8(float(c))}" if c not in (None, "", "None")
                   else "C not specified: lateral runs into the wall")
-    zn = [("pipe_opening_lateral", 0.393, 0.408)]
+    # The #5 verticals flanking the pipe are the collar steel a lateral-opening
+    # tag belongs on; the pipe centre is a void.
+    zn = [("pipe_opening_lateral", 0.164, 0.391)]
     return _plan_overlay_png(
         "sectionb-bjunctionstructure.png",
         "SECTION B-B — LATERAL PIPE COLLAR (D91A)", labels,
-        padl=0.04, padr=_PLAN_PADR, zones=zn, legend=legend, fs_scale="auto")
+        padl=0.04, padr=_PLAN_PADR, legend=legend, fs_scale="auto",
+        zones=_on_bars("sectionb-bjunctionstructure.png", zn))
 
 
 # One or more standard-plan SECTION pages per template, in gallery order.
