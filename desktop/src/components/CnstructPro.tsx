@@ -243,9 +243,44 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   // that the shared key no longer rides in them; primeProJobToken caches per
   // job, so re-renders do not re-request, and a failure just leaves the old
   // key path in place rather than breaking the viewer.
+  // Bumped whenever a fresh token is minted so every signed URL is rebuilt.
+  const [tokenNonce, setTokenNonce] = useState(0)
+
   useEffect(() => {
-    if (job?.job_id) void primeProJobToken(job.job_id)
+    const id = job?.job_id
+    if (!id) return
+    let alive = true
+    const prime = async (force = false) => {
+      await primeProJobToken(id, { force })
+      if (alive) setTokenNonce((n) => n + 1)
+    }
+    void prime()
+    // The signature lives INSIDE the sheet <img> URL and the server expires it
+    // after 15 minutes. Priming only on job change meant that browsing a large
+    // set for longer than that made every NOT-YET-CACHED sheet 401 — the
+    // sheets already on screen kept working, so it looked like one bad page
+    // rather than an expired token. Re-mint on a timer well inside the TTL.
+    const t = window.setInterval(() => { void prime(true) }, 9 * 60 * 1000)
+    return () => { alive = false; window.clearInterval(t) }
   }, [job?.job_id])
+
+  /**
+   * Sheet image URL, rebuilt whenever the token changes. tokenNonce is read
+   * (not appended) so the browser cache still works — the signature itself is
+   * what changes when a new token is minted.
+   */
+  function sheetImageUrl(page: number): string {
+    void tokenNonce
+    return job ? proPageImageUrl(job.job_id, page) : ''
+  }
+
+  /** A sheet failed to load: mint a new token and rebuild its URL. */
+  async function refreshJobToken() {
+    const id = job?.job_id
+    if (!id) return
+    await primeProJobToken(id, { force: true })
+    setTokenNonce((n) => n + 1)
+  }
 
   // Safety net: a job that has reached a terminal state is not "busy", whatever
   // happened to the run that adopted it. Without this, opening a job by URL
@@ -1376,7 +1411,7 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                     </span>
                   </div>
                   <PlanViewer
-                    src={proPageImageUrl(job.job_id, activePage)}
+                    src={sheetImageUrl(activePage)}
                     page={activePage}
                     loadingLabel={`Loading sheet ${activePage} of ${docPages.length}…`}
                     calibration={calByPage[activePage] ?? null}
@@ -1569,9 +1604,10 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                         </span>
                       </div>
                       <PlanViewer
-                        src={proPageImageUrl(job.job_id, activePage)}
+                        src={sheetImageUrl(activePage)}
                         page={activePage}
                         loadingLabel={`Loading sheet ${activePage} of ${docPages.length}…`}
+                      onRetryLoad={refreshJobToken}
                         calibration={calByPage[activePage] ?? null}
                         onCalibrationChange={setPageCalibration}
                         pageScale={scaleByPage[activePage] ?? null}

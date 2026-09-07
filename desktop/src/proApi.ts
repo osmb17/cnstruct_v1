@@ -46,12 +46,24 @@ function withKey(url: string): string {
 // loads sheet images straight from the PRO backend rather than through a proxy.
 interface JobToken { query: string; fetchedAt: number }
 const jobTokens = new Map<string, JobToken>()
-// Well inside the server's own expiry, so a token cannot lapse mid-view.
+// The server signs for 15 minutes (api/pro_signing.py DEFAULT_TTL_SECONDS).
+// Re-mint well inside that so a URL built from the cache always has time left.
 const TOKEN_REUSE_MS = 10 * 60 * 1000
 
-export async function primeProJobToken(jobId: string): Promise<void> {
+/**
+ * Fetch this job's signed-URL token, reusing a recent one.
+ *
+ * `force` re-mints even when the cache looks fresh. That matters because a
+ * sheet <img> carries its signature IN THE URL: once the signature expires the
+ * browser cannot retry with a header, so the only recovery is a new URL. A
+ * caller that has just seen a 401 asks for a new token rather than replaying
+ * the dead one.
+ */
+export async function primeProJobToken(
+  jobId: string, opts: { force?: boolean } = {},
+): Promise<void> {
   const cached = jobTokens.get(jobId)
-  if (cached && Date.now() - cached.fetchedAt < TOKEN_REUSE_MS) return
+  if (!opts.force && cached && Date.now() - cached.fetchedAt < TOKEN_REUSE_MS) return
   try {
     const res = await fetch(
       `${API_BASE}/api/pro/job-token/${encodeURIComponent(jobId)}`,

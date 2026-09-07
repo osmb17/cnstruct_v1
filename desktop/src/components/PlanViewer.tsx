@@ -83,6 +83,12 @@ interface Props {
   onPageSize?: (size: Size) => void
   /** Shown while the sheet raster loads, e.g. "Loading sheet 47 of 78…". */
   loadingLabel?: string
+  /**
+   * Called before a retry. The sheet URL carries a signed, expiring token, so
+   * simply re-requesting the same URL cannot recover — the caller mints a new
+   * one and the retry uses it.
+   */
+  onRetryLoad?: () => void | Promise<void>
 }
 
 /**
@@ -133,7 +139,7 @@ export default function PlanViewer({
   pageScale = null, onScaleEntry, pxPerPaperInch = null,
   markups = [], onMarkupCreate, onMarkupUpdate, onMarkupDelete, onClearPage,
   evidence = [], structures = [], selectedEntityId = null, onEvidenceSelect, focusNonce = 0,
-  children, onPageSize, loadingLabel,
+  children, onPageSize, loadingLabel, onRetryLoad,
 }: Props) {
   const canvasRef = useRef<HTMLDivElement>(null)
   const [pageSize, setPageSize] = useState<Size | null>(null)
@@ -783,8 +789,11 @@ export default function PlanViewer({
         {imgState === 'error' && (
           <div className="plan-state is-error" role="alert">
             <span>Could not load sheet {page}.</span>
-            <button className="plan-tool" onClick={() => {
-              setImgState('loading'); setReloadNonce((n) => n + 1)
+            <button className="plan-tool" onClick={async () => {
+              setImgState('loading')
+              // Re-mint first: replaying the same expired URL would just fail.
+              await onRetryLoad?.()
+              setReloadNonce((n) => n + 1)
             }}>Retry</button>
           </div>
         )}
