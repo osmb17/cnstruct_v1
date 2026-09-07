@@ -6501,13 +6501,19 @@ _PLAN_VIEW_FN: dict[str, callable] = {
     "GT2 Inlet":         _plan_gt2,
     "GT3 Inlet":         _plan_gt3,
     "GT4 Inlet":         _plan_gt4,
+    # The D89 TYPICAL SECTION is the same drawing for both headwall shapes --
+    # only the plan differs -- so the straight one gets the page it was already
+    # entitled to. It reads wall_height_ft and loading_case, which both
+    # templates carry.
     "L Headwall":        _plan_l_headwall,
+    "Straight Headwall": _plan_l_headwall,
 }
 
 # Gallery label for the extra standard-plan view, by template.
 PLAN_VIEW_LABEL = "Standard Plan (D72B)"
 _PLAN_VIEW_LABEL: dict[str, str] = {
-    "L Headwall": "Typical Section (D89)",
+    "L Headwall":        "Typical Section (D89)",
+    "Straight Headwall": "Typical Section (D89)",
     "GT1 Inlet":  "Standard Plan (D72D)",
     "GT2 Inlet":  "Standard Plan (D72D)",
     "GT3 Inlet":  "Standard Plan (D72D)",
