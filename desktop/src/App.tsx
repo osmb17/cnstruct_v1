@@ -39,6 +39,9 @@ import CnstructPro from './components/CnstructPro'
 import CutPlanner from './components/CutPlanner'
 import { IS_LAYOUT_PREVIEW } from './lib/runtime'
 import { seedFormValues } from './lib/formSeed'
+import {
+  SPLIT_DEFAULT, SPLIT_STEP, clampSplit, isDetailing, readSplit, summarizeInputs, writeSplit,
+} from './lib/workspace'
 import ProfilePanel from './components/ProfilePanel'
 import { EMPTY_PROFILE, fetchProfile, type Profile } from './api'
 import './App.css'
@@ -48,6 +51,13 @@ const MODE_TITLES: Record<AppMode, string> = {
   pro: 'PRO: Upload & Extract',
   cuts: 'Cut Plan: Tags to 60′ Stock',
 }
+
+// Below this width the drawing pane cannot place a dozen leaders without the
+// tags landing on each other (a phone in the stacked fallback). There the tags
+// go back to one-at-a-time on hover/selection, and ⤢ still shows them all with
+// proper gutters. Desktop — the workflow this layout is for — always gets the
+// fully tagged drawing.
+const TAGS_ALL_MIN_WIDTH = 900
 
 type Job = { detailer: string; project: string; jobNo: string }
 type PendingRestore = { template: string; inputs: FormState; job: Job }
@@ -128,6 +138,24 @@ export default function App() {
   const [raySeed, setRaySeed] = useState<RaySeed | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  // Classic workspace. Setup state = the input form owns the left column;
+  // detailing state = a barlist exists, so the form folds into a one-line
+  // summary and the drawing sits beside the barlist. The form is never
+  // unmounted (its DOM and its in-progress edits survive the fold), so
+  // "Edit dimensions" brings back exactly what was there.
+  const [inputsOpen, setInputsOpen] = useState(true)
+  const [split, setSplit] = useState(() => readSplit(sessionStorage))
+  const [tagsFitAll, setTagsFitAll] = useState(() => window.innerWidth >= TAGS_ALL_MIN_WIDTH)
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia(`(min-width: ${TAGS_ALL_MIN_WIDTH}px)`)
+    const sync = () => setTagsFitAll(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
+  const splitRef = useRef<HTMLDivElement>(null)
+  const dragging = useRef(false)
   // Diagram gallery: ordered views (2D detail, isometric, ...) paged one at a
   // time with a flag on the right. viewIdx tracks the visible view.
   const [views, setViews] = useState<DiagramView[]>([])
@@ -261,6 +289,10 @@ export default function App() {
     setResult(null)
     setEdited(false)
     setError(null)
+    // No barlist for this structure yet — back to setup.
+    setInputsOpen(true)
+    setTagPinned(null)
+    setTagHover(null)
     // A different structure has nothing to compare against — drop the pair
     // behind "explain what changed".
     lastGenInputs.current = null
@@ -277,7 +309,7 @@ export default function App() {
           setValues(pr.inputs)
           setJob(pr.job)
           generateBarlist(selected, pr.inputs)
-            .then(setResult)
+            .then(showResult)
             .catch((e) => setError((e as Error).message))
           return
         }
@@ -367,6 +399,58 @@ export default function App() {
     setValues((v) => ({ ...v, [name]: value }))
   }
 
+  // Every FRESH barlist (generate, reopen a saved job, open an order) hands the
+  // screen to the workspace: the form has done its job, so it folds away and
+  // the drawing and the barlist take the space. Deliberately not called when a
+  // review edit rewrites the rows in place — folding the panel under someone
+  // who is mid-edit is exactly the surprise we're avoiding.
+  function showResult(res: GenerateResult) {
+    setResult(res)
+    setEdited(false)
+    setInputsOpen(false)
+    // Selection is an index into the OLD bars. Carrying it over pins a tag on
+    // whatever bar happens to land at that position in the new barlist.
+    setTagPinned(null)
+    setTagHover(null)
+  }
+
+  // ── Drawing / barlist divider ────────────────────────────────────────────
+  // Fraction of the workspace given to the drawing. Dragged with the pointer,
+  // nudged with the arrow keys, remembered for the session.
+  function moveSplit(fraction: number) {
+    setSplit(() => {
+      const next = clampSplit(fraction)
+      writeSplit(next, sessionStorage)
+      return next
+    })
+  }
+
+  function onGutterDown(e: React.PointerEvent<HTMLDivElement>) {
+    e.preventDefault()
+    dragging.current = true
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+
+  function onGutterMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (!dragging.current || !splitRef.current) return
+    const rect = splitRef.current.getBoundingClientRect()
+    if (rect.width <= 0) return
+    moveSplit((e.clientX - rect.left) / rect.width)
+  }
+
+  function onGutterUp(e: React.PointerEvent<HTMLDivElement>) {
+    if (!dragging.current) return
+    dragging.current = false
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+  }
+
+  function onGutterKey(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); moveSplit(split - SPLIT_STEP) }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); moveSplit(split + SPLIT_STEP) }
+  }
+
   async function onGenerate() {
     if (!selected) return
     setLoading(true)
@@ -378,12 +462,13 @@ export default function App() {
       // template — a different structure has nothing to compare against.
       setPrevInputs(lastGenInputs.current)
       lastGenInputs.current = { ...values }
-      setResult(res)
-      setEdited(false)
+      showResult(res)
       autoSave(selected, values, jobInfo(), res)
     } catch (e) {
       setError((e as Error).message)
       setResult(null)
+      // Nothing to detail — put the form back so the inputs can be fixed.
+      setInputsOpen(true)
     } finally {
       setLoading(false)
     }
@@ -457,8 +542,7 @@ export default function App() {
         setJob(restoredJob)
         setError(null)
         const res = await generateBarlist(run.template, run.inputs)
-        setResult(res)
-        setEdited(false)
+        showResult(res)
       } else {
         // Different template — let the schema effect apply the restore.
         // Suppress the standard-table auto-open: we're restoring saved inputs,
@@ -552,8 +636,7 @@ export default function App() {
         setJob(restoredJob)
         setError(null)
         const res = await generateBarlist(order.template, order.inputs)
-        setResult(res)
-        setEdited(false)
+        showResult(res)
       } else {
         const pick = variantNameFor(order.template, order.inputs)
         pendingRestore.current = { template: pick, inputs: order.inputs, job: restoredJob }
@@ -687,14 +770,16 @@ export default function App() {
     if (pick !== selected) setSelected(pick)
   }
 
-  const summary = useMemo(() => {
-    if (!result) return null
-    // Weight card removed per Dane's review (not needed in the results summary).
-    return [
-      { label: 'Mark Types', value: result.mark_count },
-      { label: 'Total Bars', value: result.total_bars },
-    ]
-  }, [result])
+  // Detailing state: a generated barlist is the readiness signal, so the layout
+  // can never disagree with what is on screen.
+  const detailing = isDetailing(result)
+
+  // What replaces the folded input form — the structure and the dimensions that
+  // identify it, read straight off the template's own schema.
+  const summaryChips = useMemo(
+    () => (schema ? summarizeInputs(schema.inputs, values) : []),
+    [schema, values],
+  )
 
   return (
     <div className="app">
@@ -778,8 +863,14 @@ export default function App() {
       {mode === 'cuts' && <CutPlanner />}
 
       {mode === 'classic' && (
-      <div className="layout">
+      <div className={'layout'
+        + (detailing ? ' is-detailing' : '')
+        + (detailing && !inputsOpen ? ' inputs-folded' : '')}>
         {/* ── Left: inputs ─────────────────────────────────────── */}
+        {/* Folded, never unmounted: the form keeps its own DOM state (the
+            Advanced expander, a half-typed dimension, the scroll position)
+            across the fold, and generation keeps reading exactly the same
+            `values` — there is no second copy of the inputs anywhere. */}
         <aside className="panel inputs">
           <label className="control-label control-label-hero">Structure Type</label>
 
@@ -876,157 +967,28 @@ export default function App() {
 
         </aside>
 
-        {/* ── Right: results ───────────────────────────────────── */}
-        <main className="panel results">
-          {booting && !error && (
-            <div className="placeholder">
-              <div className="placeholder-icon">▦</div>
-              <p>Starting the calculation engine…</p>
-              <p className="diagram-hint">First launch can take up to a minute.</p>
-            </div>
-          )}
-
-          {error && <div className="alert error">{error}</div>}
-
-          {(views.length > 0 || (pickedSel && stdTable)) && (
-            <div className="diagram-row">
-              {views.length > 0 && (() => {
-                const idx = Math.min(viewIdx, views.length - 1)
-                const view = views[idx]
-                const multi = views.length > 1
-                const go = (d: number) =>
-                  setViewIdx((idx + d + views.length) % views.length)
-                return (
-                  <div className="diagram-wrap">
-                    <div className="diagram-stage">
-                      {/* Shrink-wraps the image so hotspot percentages map to
-                          the drawing, not to the wider stage. */}
-                      <div className="diagram-canvas">
-                        <img className="diagram-img" src={view.image}
-                             alt={`${selected} ${view.name}`} />
-                        {view.hotspots && view.hotspots.length > 0 && (
-                          <DiagramHotspots
-                            hotspots={view.hotspots}
-                            values={values}
-                            onCommit={(field, value) =>
-                              setValues((v) => ({ ...v, [field]: value }))}
-                          />
-                        )}
-                        {(() => {
-                          const bars = result?.bars ?? []
-                          const bz = view.barZones ?? {}
-                          const zs = view.zones ?? {}
-                          if (!taggableBars(bars, bz, zs).length) return null
-                          return (
-                            <DiagramBarTags
-                              bars={bars} barZones={bz} zones={zs}
-                              hoveredIndex={tagHover} selectedIndex={tagPinned}
-                              showAll={false} onSelect={setTagPinned}
-                            />
-                          )
-                        })()}
-                      </div>
-                      {multi && (
-                        <>
-                          {(() => {
-                            // Name the destination under each chevron. A bare
-                            // arrow makes you click to find out what is there;
-                            // the gallery mixes plans, cuts and the iso, and
-                            // which one you want is the whole question.
-                            const prev = views[(idx - 1 + views.length) % views.length]
-                            const next = views[(idx + 1) % views.length]
-                            return (
-                              <>
-                                <button className="diagram-flag diagram-flag-prev"
-                                        onClick={() => go(-1)} aria-label={`Previous view: ${prev?.name ?? ''}`}
-                                        title={prev?.name}>
-                                  <span aria-hidden="true">‹</span>
-                                  <span className="diagram-flag-name">{prev?.name}</span>
-                                </button>
-                                <button className="diagram-flag diagram-flag-next"
-                                        onClick={() => go(1)} aria-label={`Next view: ${next?.name ?? ''}`}
-                                        title={next?.name}>
-                                  <span aria-hidden="true">›</span>
-                                  <span className="diagram-flag-name">{next?.name}</span>
-                                </button>
-                              </>
-                            )
-                          })()}
-                        </>
-                      )}
-                      <button className="diagram-expand" onClick={() => setDiagFull(true)}
-                              aria-label="Expand diagram"
-                              title="Expand diagram — shows every bar tag">⤢</button>
-                    </div>
-                    <div className="diagram-caption">
-                      <span className="diagram-view-name">{view.name}</span>
-                      {multi && (
-                        <span className="diagram-dots">
-                          {views.map((v, i) => (
-                            <button key={v.name}
-                                    className={'diagram-dot' + (i === idx ? ' is-active' : '')}
-                                    onClick={() => setViewIdx(i)}
-                                    aria-label={v.name} title={v.name} />
-                          ))}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )
-              })()}
-              {pickedSel && stdTable && (
-                <StandardRefSlice table={stdTable} selection={pickedSel} />
-              )}
-            </div>
-          )}
-
-          {/* Expanded diagram: same view, every bar tag on. There is no barlist
-              to hover in here, so showAll is the only sensible state. */}
-          {diagFull && views.length > 0 && (() => {
-            const view = views[Math.min(viewIdx, views.length - 1)]
-            const bars = result?.bars ?? []
-            const bz = view.barZones ?? {}
-            const zs = view.zones ?? {}
-            return (
-              <div className="diagram-full" role="dialog" aria-modal="true"
-                   aria-label={`${selected} ${view.name}, expanded`}
-                   onClick={(e) => {
-                     if (e.target === e.currentTarget) setDiagFull(false)
-                   }}>
-                <div className="diagram-full-head">
-                  <span className="diagram-view-name">{selected} · {view.name}</span>
-                  <button className="diagram-full-close"
-                          onClick={() => setDiagFull(false)}>Close  Esc</button>
-                </div>
-                <div className="diagram-full-body">
-                  <div className="diagram-canvas">
-                    <img className="diagram-img" src={view.image}
-                         alt={`${selected} ${view.name}`} />
-                    {taggableBars(bars, bz, zs).length > 0 && (
-                      <DiagramBarTags
-                        bars={bars} barZones={bz} zones={zs}
-                        hoveredIndex={tagHover} selectedIndex={tagPinned}
-                        showAll onSelect={setTagPinned}
-                      />
-                    )}
-                  </div>
-                </div>
-              </div>
-            )
-          })()}
-
-          {result && summary && (
-            <>
-              <div className="summary-cards">
-                {summary.map((s) => (
-                  <div key={s.label} className="card">
-                    <div className="card-label">{s.label}</div>
-                    <div className="card-value">{s.value}</div>
-                  </div>
+        {/* ── Right: the detailing workspace ───────────────────── */}
+        <main className={'panel results' + (detailing ? ' is-workspace' : '')}>
+          {/* Detailing state: the folded form becomes one line, and the
+              controls a detailer reaches for (export, review, the counts) come
+              up here so nothing has to be scrolled to. */}
+          {detailing && result && (
+            <div className="ws-bar">
+              <div className="ws-ident">
+                <span className="ws-structure">{selected}</span>
+                {summaryChips.map((c) => (
+                  <span key={c.name} className="ws-chip">{c.text}</span>
                 ))}
+                <button
+                  className={'ws-edit' + (inputsOpen ? ' is-open' : '')}
+                  onClick={() => setInputsOpen((o) => !o)}
+                  aria-expanded={inputsOpen}
+                  title="Reopen the input form. Nothing you typed is lost while it is folded"
+                >
+                  {inputsOpen ? 'Hide dimensions' : 'Edit dimensions'}
+                </button>
               </div>
-
-              <div className="export-bar">
+              <div className="ws-actions">
                 <div className="export-wrap" ref={exportRef}>
                   <button
                     className="btn-export-main"
@@ -1097,63 +1059,253 @@ export default function App() {
                   {reviewing ? 'Exit review' : 'Review & correct'}
                 </button>
               </div>
-
-              {result.warnings.length > 0 && (
-                <div className="alert warn">
-                  {result.warnings.map((w, i) => <div key={i}>⚠ {w}</div>)}
-                </div>
-              )}
-
-              <RayPanel
-                template={selected}
-                inputs={values}
-                resultNonce={resultNonce}
-                hasResult={!!result}
-                mascot={mascot}
-                prevInputs={prevInputs}
-                seed={raySeed}
-              />
-
-              {/* ReviewTable stays mounted (hidden) while review mode is off so
-                  toggling out and back never wipes Dane's in-progress drafts —
-                  a fresh barlist (new nonce) is what starts a fresh session. */}
-              <div style={{ display: reviewing ? undefined : 'none' }}>
-                <ReviewTable
-                  key={resultNonce}
-                  bars={result.bars}
-                  saving={reviewSaving}
-                  exporting={reviewExporting}
-                  savedId={reviewId}
-                  onSave={onSaveReview}
-                  onExportGold={onExportGold}
-                  onDone={onDoneReview}
-                />
-              </div>
-              {!reviewing && (
-                <BarlistTable
-                  bars={result.bars}
-                  onRowHover={setTagHover}
-                  onRowSelect={(i) => setTagPinned((p) => (p === i ? null : i))}
-                  selectedIndex={tagPinned}
-                  onAskRay={(bar) => setRaySeed({
-                    question: askRayQuestion(bar),
-                    nonce: Date.now(),
-                  })}
-                />
-              )}
-            </>
-          )}
-
-          {!result && !error && views.length === 0 && !booting && (
-            <div className="placeholder">
-              <div className="placeholder-icon">▦</div>
-              <p>Pick a structure, enter dimensions, and generate a barlist.</p>
             </div>
           )}
 
-          {!result && !error && views.length > 0 && (
-            <p className="diagram-hint">Adjust dimensions above, then generate the barlist.</p>
+          {result && result.warnings.length > 0 && (
+            <div className="alert warn ws-warn">
+              {result.warnings.map((w, i) => <div key={i}>⚠ {w}</div>)}
+            </div>
           )}
+
+          {/* The workspace itself. In setup state this is a plain column (the
+              drawing pane only); once a barlist exists it becomes the two-pane
+              split, each pane scrolling on its own so neither the drawing nor
+              the barlist can be scrolled off the screen. */}
+          <div
+            className={'ws-split' + (detailing ? ' is-split' : '')}
+            ref={splitRef}
+            style={detailing
+              ? {
+                  // Rounded: 1 - 0.55 lands on 0.44999999999999996 otherwise.
+                  gridTemplateColumns: `minmax(0, ${split.toFixed(4)}fr)`
+                    + ` var(--ws-gutter) minmax(0, ${(1 - split).toFixed(4)}fr)`,
+                }
+              : undefined}
+          >
+            <section className="ws-pane ws-drawing">
+              {booting && !error && (
+                <div className="placeholder">
+                  <div className="placeholder-icon">▦</div>
+                  <p>Starting the calculation engine…</p>
+                  <p className="diagram-hint">First launch can take up to a minute.</p>
+                </div>
+              )}
+
+              {error && <div className="alert error">{error}</div>}
+
+              {(views.length > 0 || (pickedSel && stdTable)) && (
+                <div className="diagram-row">
+                  {views.length > 0 && (() => {
+                    const idx = Math.min(viewIdx, views.length - 1)
+                    const view = views[idx]
+                    const multi = views.length > 1
+                    const go = (d: number) =>
+                      setViewIdx((idx + d + views.length) % views.length)
+                    return (
+                      <div className="diagram-wrap">
+                        <div className="diagram-stage">
+                          {/* Shrink-wraps the image so hotspot percentages map to
+                              the drawing, not to the wider stage. */}
+                          <div className="diagram-canvas">
+                            <img className="diagram-img" src={view.image}
+                                 alt={`${selected} ${view.name}`} />
+                            {view.hotspots && view.hotspots.length > 0 && (
+                              <DiagramHotspots
+                                hotspots={view.hotspots}
+                                values={values}
+                                onCommit={(field, value) =>
+                                  setValues((v) => ({ ...v, [field]: value }))}
+                              />
+                            )}
+                            {(() => {
+                              // Every tag the engine can place is on from the
+                              // start, so the drawing reads as a detail sheet
+                              // rather than something you have to interrogate a
+                              // row at a time. Hover and selection then pick one
+                              // out of the set instead of summoning it.
+                              const bars = result?.bars ?? []
+                              const bz = view.barZones ?? {}
+                              const zs = view.zones ?? {}
+                              if (!taggableBars(bars, bz, zs).length) return null
+                              return (
+                                <DiagramBarTags
+                                  bars={bars} barZones={bz} zones={zs}
+                                  hoveredIndex={tagHover} selectedIndex={tagPinned}
+                                  showAll={tagsFitAll} onSelect={setTagPinned}
+                                />
+                              )
+                            })()}
+                          </div>
+                          {multi && (
+                            <>
+                              {(() => {
+                                // Name the destination under each chevron. A bare
+                                // arrow makes you click to find out what is there;
+                                // the gallery mixes plans, cuts and the iso, and
+                                // which one you want is the whole question.
+                                const prev = views[(idx - 1 + views.length) % views.length]
+                                const next = views[(idx + 1) % views.length]
+                                return (
+                                  <>
+                                    <button className="diagram-flag diagram-flag-prev"
+                                            onClick={() => go(-1)} aria-label={`Previous view: ${prev?.name ?? ''}`}
+                                            title={prev?.name}>
+                                      <span aria-hidden="true">‹</span>
+                                      <span className="diagram-flag-name">{prev?.name}</span>
+                                    </button>
+                                    <button className="diagram-flag diagram-flag-next"
+                                            onClick={() => go(1)} aria-label={`Next view: ${next?.name ?? ''}`}
+                                            title={next?.name}>
+                                      <span aria-hidden="true">›</span>
+                                      <span className="diagram-flag-name">{next?.name}</span>
+                                    </button>
+                                  </>
+                                )
+                              })()}
+                            </>
+                          )}
+                          <button className="diagram-expand" onClick={() => setDiagFull(true)}
+                                  aria-label="Expand diagram"
+                                  title="Expand diagram — shows every bar tag">⤢</button>
+                        </div>
+                        <div className="diagram-caption">
+                          <span className="diagram-view-name">{view.name}</span>
+                          {multi && (
+                            <span className="diagram-dots">
+                              {views.map((v, i) => (
+                                <button key={v.name}
+                                        className={'diagram-dot' + (i === idx ? ' is-active' : '')}
+                                        onClick={() => setViewIdx(i)}
+                                        aria-label={v.name} title={v.name} />
+                              ))}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })()}
+                  {pickedSel && stdTable && (
+                    <StandardRefSlice table={stdTable} selection={pickedSel} />
+                  )}
+                </div>
+              )}
+
+              {!result && !error && views.length === 0 && !booting && (
+                <div className="placeholder">
+                  <div className="placeholder-icon">▦</div>
+                  <p>Pick a structure, enter dimensions, and generate a barlist.</p>
+                </div>
+              )}
+
+              {!result && !error && views.length > 0 && (
+                <p className="diagram-hint">Adjust dimensions on the left, then generate the barlist.</p>
+              )}
+            </section>
+
+            {detailing && (
+              <div
+                className="ws-gutter"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize the drawing and barlist panes"
+                aria-valuenow={Math.round(split * 100)}
+                aria-valuemin={35}
+                aria-valuemax={75}
+                tabIndex={0}
+                onPointerDown={onGutterDown}
+                onPointerMove={onGutterMove}
+                onPointerUp={onGutterUp}
+                onPointerCancel={onGutterUp}
+                onKeyDown={onGutterKey}
+                onDoubleClick={() => moveSplit(SPLIT_DEFAULT)}
+                title="Drag to resize. Double-click to reset; arrow keys nudge"
+              >
+                <span className="ws-gutter-grip" aria-hidden="true" />
+              </div>
+            )}
+
+            {detailing && result && (
+              <section className="ws-pane ws-barlist">
+                {/* ReviewTable stays mounted (hidden) while review mode is off so
+                    toggling out and back never wipes Dane's in-progress drafts —
+                    a fresh barlist (new nonce) is what starts a fresh session. */}
+                <div className="ws-table" style={{ display: reviewing ? undefined : 'none' }}>
+                  <ReviewTable
+                    key={resultNonce}
+                    bars={result.bars}
+                    saving={reviewSaving}
+                    exporting={reviewExporting}
+                    savedId={reviewId}
+                    onSave={onSaveReview}
+                    onExportGold={onExportGold}
+                    onDone={onDoneReview}
+                  />
+                </div>
+                {!reviewing && (
+                  <div className="ws-table">
+                    <BarlistTable
+                      bars={result.bars}
+                      onRowHover={setTagHover}
+                      onRowSelect={(i) => setTagPinned((p) => (p === i ? null : i))}
+                      selectedIndex={tagPinned}
+                      onAskRay={(bar) => setRaySeed({
+                        question: askRayQuestion(bar),
+                        nonce: Date.now(),
+                      })}
+                    />
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
+
+          {result && (
+            <RayPanel
+              template={selected}
+              inputs={values}
+              resultNonce={resultNonce}
+              hasResult={!!result}
+              mascot={mascot}
+              prevInputs={prevInputs}
+              seed={raySeed}
+            />
+          )}
+
+          {/* Expanded diagram: same view, every bar tag on. There is no barlist
+              to hover in here, so showAll is the only sensible state. */}
+          {diagFull && views.length > 0 && (() => {
+            const view = views[Math.min(viewIdx, views.length - 1)]
+            const bars = result?.bars ?? []
+            const bz = view.barZones ?? {}
+            const zs = view.zones ?? {}
+            return (
+              <div className="diagram-full" role="dialog" aria-modal="true"
+                   aria-label={`${selected} ${view.name}, expanded`}
+                   onClick={(e) => {
+                     if (e.target === e.currentTarget) setDiagFull(false)
+                   }}>
+                <div className="diagram-full-head">
+                  <span className="diagram-view-name">{selected} · {view.name}</span>
+                  <button className="diagram-full-close"
+                          onClick={() => setDiagFull(false)}>Close  Esc</button>
+                </div>
+                <div className="diagram-full-body">
+                  <div className="diagram-canvas">
+                    <img className="diagram-img" src={view.image}
+                         alt={`${selected} ${view.name}`} />
+                    {taggableBars(bars, bz, zs).length > 0 && (
+                      <DiagramBarTags
+                        bars={bars} barZones={bz} zones={zs}
+                        hoveredIndex={tagHover} selectedIndex={tagPinned}
+                        showAll onSelect={setTagPinned}
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+            )
+          })()}
         </main>
       </div>
       )}

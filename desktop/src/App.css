@@ -1401,41 +1401,7 @@ input[type='checkbox'].field-input { min-height: 0; }
 .btn-generate:hover:not(:disabled) { background: var(--accent-dark); }
 .btn-generate:disabled { opacity: 0.55; cursor: default; }
 
-/* ── Summary cards ───────────────────────────────────────── */
-.summary-cards {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.card {
-  /* Tonal well on the shared surface — no border, no floating-card look. */
-  background: var(--bg);
-  border: none;
-  border-radius: 10px;
-  padding: 14px 16px;
-  box-shadow: none;
-}
-.card-label {
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--muted);
-}
-.card-value {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--accent);
-  margin-top: 2px;
-}
-
 /* ── Export buttons ──────────────────────────────────────── */
-.export-bar {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 14px;
-}
 .btn-export {
   padding: 8px 18px;
   background: var(--panel);
@@ -2018,14 +1984,6 @@ table.barlist .shape-img {
 
   .job-row { grid-template-columns: 1fr; }
 
-  .summary-cards {
-    grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
-    gap: 8px;
-  }
-  .card { padding: 10px 12px; }
-  .card-value { font-size: 1.2rem; }
-
-  .export-bar { flex-wrap: wrap; }
   .btn-export { flex: 1 1 44%; padding: 10px 8px; }
   .export-cad { flex: 1 1 100%; }
   .export-cad .cad-target { flex: 1 1 55%; max-width: none; }
@@ -2070,10 +2028,6 @@ table.barlist .shape-img {
   transition: color 0.15s ease, border-color 0.15s ease;
 }
 .mode-link:hover { color: var(--ink); border-color: var(--accent); }
-
-/* Softer, less boxy summary — reads as a stat row, not floating cards. */
-.summary-cards { gap: 10px; margin-bottom: 14px; }
-.card { box-shadow: none; }
 
 /* ── Ray — inline AI narrator (replaces the code-y reasoning log) ── */
 .ray {
@@ -3453,38 +3407,73 @@ table.cuts-table { table-layout: fixed; }
 .bar-tag-leaders marker path { fill: #1c1f22; }
 .bar-tag-leaders line.is-on { stroke: var(--accent); stroke-width: 2; }
 
+/* A sheet annotation, not a card: no rounding, no shadow, a hairline that only
+   has to hold the text off the drawing behind it. */
 .bar-tag {
   position: absolute;
   width: 132px;
-  padding: 3px 6px;
+  padding: 2px 5px;
   /* Sits over the drawing's own margin, so it stays readable if it does catch
      a line. */
   background: rgba(255, 255, 255, 0.93);
   border: 1px solid var(--line-soft);
-  border-radius: 2px;
-  line-height: 1.3;
+  border-radius: 0;
+  line-height: 1.25;
   cursor: pointer;
   pointer-events: auto;
 }
 .bar-tag-L { text-align: right; }
 .bar-tag-T, .bar-tag-B { text-align: center; }
-.bar-tag.is-on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(28, 95, 122, 0.14); }
-.bar-tag.is-selected::after {
-  content: 'PINNED';
-  display: block;
-  font-size: 8.5px;
-  letter-spacing: 0.13em;
-  color: var(--accent);
-  margin-top: 2px;
+.bar-tag.is-on, .bar-tag.is-selected {
+  border-color: var(--accent);
+  /* Above its neighbours: the detail block hangs over whatever is below. */
+  z-index: 6;
 }
-.bar-tag-mark { display: block; font-weight: 700; font-size: 12px; }
+.bar-tag.is-on { box-shadow: 0 0 0 2px rgba(28, 95, 122, 0.14); }
+.bar-tag-mark {
+  display: block;
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
 .bar-tag-qty {
   display: block;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10.5px;
+  font-family: var(--mono);
+  /* Sized so a fractional length (10 x #5 x 5'-7 1/2") still holds one line:
+     a band of tags that are not all the same height reads as noise. */
+  font-size: 10px;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
+  color: var(--muted, #6b7178);
 }
+
+/* The second level. Hidden at rest, and positioned out of flow so revealing it
+   never re-stacks the band (DiagramBarTags measures offsetHeight). */
+.bar-tag-detail {
+  display: none;
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: 100%;
+  padding: 3px 5px 4px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid var(--accent);
+  border-top: none;
+}
+.bar-tag.is-on .bar-tag-detail,
+.bar-tag.is-selected .bar-tag-detail { display: block; }
 .bar-tag-note { display: block; font-size: 9.5px; color: var(--muted, #6b7178); }
+.bar-tag.is-selected .bar-tag-detail::after {
+  content: 'PINNED';
+  display: block;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.13em;
+  color: var(--accent);
+  margin-top: 3px;
+}
 
 /* Expand control, same bare-ink treatment as the pager chevrons. */
 .diagram-expand {
@@ -3559,9 +3548,18 @@ table.cuts-table { table-layout: fixed; }
   width: var(--tag-gutter);
   padding: 5px 9px;
 }
-.diagram-full .bar-tag-mark { font-size: 14px; }
+.diagram-full .bar-tag-mark { font-size: 12.5px; }
 .diagram-full .bar-tag-qty { font-size: 12px; }
 .diagram-full .bar-tag-note { font-size: 11px; }
+/* Nothing to hover here — the expanded drawing is the one place the placement
+   note has to be on every tag at once, so put it back in flow. */
+.diagram-full .bar-tag-detail {
+  display: block;
+  position: static;
+  padding: 0;
+  background: none;
+  border: none;
+}
 
 /* ── Cut plan: operator layout ─────────────────────────────────────────────
    Shop-floor typography. The next action is the biggest thing on the page,
@@ -4491,3 +4489,225 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   animation: plan-spin 0.8s linear infinite;
 }
 .pro-prep-note { padding: 6px 2px 0; font-size: 0.76rem; color: var(--muted); }
+
+/* ── Classic detailing workspace ──────────────────────────────────────────────
+   Classic has two states. SETUP is the original page: the input form owns the
+   left column and the drawing sits beside it. DETAILING starts the moment a
+   barlist exists — the form folds into the one-line summary strip and the
+   screen becomes drawing | barlist, side by side, each scrolling on its own.
+   The point is that neither can be scrolled away from the other: a detailer
+   reads a row and looks at where that bar goes without losing either. */
+
+/* Folded form: hidden, never unmounted, so nothing typed is lost and the
+   barlist keeps generating from the same state. */
+/* One column, not a zero-width first one: `display: none` takes the aside out
+   of the grid entirely, so the workspace becomes the FIRST item and would
+   otherwise land in a 0px track. */
+.layout.inputs-folded { grid-template-columns: 1fr; }
+.layout.inputs-folded > .inputs { display: none; }
+
+.results.is-workspace {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* The panes scroll; the workspace itself does not. */
+  overflow: hidden;
+  padding: 0;
+}
+
+/* ── Workspace bar: what the folded form is replaced by ──────────────────── */
+.ws-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 9px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.ws-ident {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.ws-structure {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+/* Reads as one header line, the way a title block does: the structure in ink,
+   its configuration behind it, separated by hairline middots. */
+.ws-chip {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.ws-chip::before {
+  content: '·';
+  color: var(--line);
+  margin-right: 8px;
+}
+.ws-edit {
+  margin-left: 6px;
+  padding: 4px 11px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ws-edit:hover { border-color: var(--accent); color: var(--accent); }
+.ws-edit.is-open { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.ws-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.ws-bar .btn-export-main, .ws-bar .btn-export { padding: 6px 14px; font-size: 0.79rem; }
+
+.ws-warn { flex: 0 0 auto; margin: 10px 18px 0; }
+
+/* ── The split ───────────────────────────────────────────────────────────── */
+.ws-split {
+  --ws-gutter: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.ws-split.is-split { display: grid; }
+.ws-pane { min-width: 0; min-height: 0; }
+/* Independent scrolling is the whole point: the barlist runs to 150 rows and
+   the drawing has to stay put while it does. */
+.is-split > .ws-pane { overflow: auto; }
+
+/* Drawing pane. Bar tags hang OUTSIDE the drawing, so the pane reserves a
+   gutter each side for them rather than letting them fall off the edge.
+   The 900px floor is the same one App.tsx uses to decide whether to tag the
+   whole drawing (TAGS_ALL_MIN_WIDTH) — below it there are no side tags to
+   reserve for, and stealing 250px of a phone screen for them is pure loss.
+   Keep the two in step if either moves. */
+.is-split .ws-drawing { padding: 10px 14px 18px; }
+@media (min-width: 900px) {
+  .is-split .ws-drawing {
+    --ws-tag-w: 130px;
+    padding: 10px calc(var(--ws-tag-w) + 28px) 18px;
+  }
+}
+.ws-drawing .bar-tag { width: var(--ws-tag-w, 132px); }
+.is-split .ws-drawing .diagram-wrap { padding-left: 0; padding-right: 0; }
+/* Leave room under the drawing for its own caption and view dots. */
+.is-split .ws-drawing .diagram-img { max-height: clamp(280px, 68vh, 900px); }
+.is-split .ws-drawing .placeholder { margin-top: 24px; }
+
+/* Barlist pane. The table-wrap stops being a scroll container here so the
+   header can stick to the top of the PANE while it scrolls; wide barlists
+   scroll sideways in the pane rather than losing a fabrication column. */
+.is-split .ws-barlist { background: var(--panel); }
+.ws-barlist .table-wrap {
+  overflow: visible;
+  border: none;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.ws-barlist table.barlist thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+/* Below this the fabrication columns start crushing each other. The notes
+   floor is the one that matters: squeezed to 60px a note folds onto six lines
+   and the barlist stops being readable at a glance. A sideways scroll is the
+   cheaper price, and the divider is right there if the detailer would rather
+   widen the pane. */
+.ws-barlist table.barlist { min-width: 730px; }
+.ws-barlist table.barlist .col-notes { min-width: 165px; max-width: 260px; }
+
+/* Density. Every column stays — A/B/C/D/G are fabrication data, not detail —
+   so the room comes out of padding and the thumbnail instead. Type sizes are
+   untouched: a cramped barlist is a misread barlist. */
+.ws-barlist table.barlist th { padding: 7px 4px; }
+.ws-barlist table.barlist td { padding: 3px 4px; }
+.ws-barlist table.barlist .col-notes { padding-left: 8px; padding-right: 8px; }
+.ws-barlist table.barlist .col-shape { width: 78px; padding: 2px 4px; }
+.ws-barlist table.barlist .shape-img { width: 66px; }
+
+/* Divider. Thin at rest, a grip under the pointer. */
+.ws-gutter {
+  position: relative;
+  cursor: col-resize;
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+}
+.ws-gutter::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+}
+.ws-gutter-grip {
+  position: relative;
+  width: 3px;
+  height: 34px;
+  border-radius: 2px;
+  background: var(--line);
+  transition: background 0.12s ease;
+}
+.ws-gutter:hover .ws-gutter-grip,
+.ws-gutter:focus-visible .ws-gutter-grip { background: var(--accent); }
+.ws-gutter:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Every tag is up by default, so pointing at a row answers "which one?" with
+   contrast instead of by making the others vanish. */
+.bar-tags.is-focused .bar-tag {
+  opacity: 0.38;
+  transition: opacity 0.12s ease;
+}
+.bar-tags.is-focused .bar-tag.is-on,
+.bar-tags.is-focused .bar-tag.is-selected { opacity: 1; }
+
+/* Narrow: the two panes cannot both be useful, so stack them and let the page
+   scroll as one document. Desktop is the workflow this layout is for. */
+@media (max-width: 1100px) {
+  .results.is-workspace { overflow-y: auto; }
+  .ws-split.is-split { display: block; }
+  .is-split > .ws-pane { overflow: visible; }
+  .ws-gutter { display: none; }
+  /* Stacked, the drawing has the full width — no reason to narrow the tags
+     here, and a narrower one wraps its length onto a second line. The placer
+     spills into the top and bottom bands instead, which get their room below. */
+  .ws-barlist .table-wrap { border-left: none; border-top: 1px solid var(--line); }
+  .ws-barlist table.barlist thead th { position: static; }
+}
+/* Only while the drawing is still tagged; below 900px there are no top and
+   bottom bands to leave room for. */
+@media (max-width: 1100px) and (min-width: 900px) {
+  .is-split .ws-drawing { padding-top: 76px; padding-bottom: 76px; }
+}
+
+@media (max-width: 860px) {
+  .ws-bar { padding: 8px 12px; gap: 8px; }
+  .ws-actions { width: 100%; }
+  /* Under 860 the barlist already scrolls sideways in its own wrap. */
+  .ws-barlist .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}

@@ -9,8 +9,19 @@
 // Tags are annotation only. Nothing is drawn over the steel itself: the leader
 // tip lands on the zone and that is the whole indication.
 //
-// Default state is empty. One tag appears while a barlist row is hovered, the
-// selected row's tag stays up, and fullscreen turns them all on.
+// In the Classic workspace every taggable bar is labelled from the start
+// (showAll), so the drawing reads as a finished detail. Hover and selection then
+// pick one out of that set: the chosen tag lifts and the rest dim, rather than
+// tags appearing and disappearing under the pointer. Callers that pass showAll
+// false keep the older one-at-a-time behaviour.
+//
+// Two levels of tag, so a dozen can sit on one drawing without burying it:
+//   at rest              mark + "12 x #6 x 6'-0"", what a sheet prints on a leader
+//   hovered or pinned    the same, plus the placement note ("wall horiz (Y), top
+//                        2'-0" zone") in a block hanging BELOW the tag
+// That block is deliberately out of flow: the placer measures each tag's
+// offsetHeight to stack its band, so if expanding one grew its box the whole
+// column would shuffle under the pointer.
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Bar } from '../types'
@@ -130,7 +141,7 @@ export default function DiagramBarTags({
         i, bar: bars[i], note, edge,
         ax: z.x * box.w, ay: z.y * box.h,
         x: 0, y: 0,
-        h: heights.current.get(i) ?? 44,
+        h: heights.current.get(i) ?? 30,
         w: tagRefs.current.get(i)?.offsetWidth ?? 0,
       })
     }
@@ -207,8 +218,12 @@ export default function DiagramBarTags({
     })
   }
 
+  // With every tag up, "which one is this row?" has to be answered by contrast,
+  // not by presence: dim the rest while one is hovered or selected.
+  const focused = hoveredIndex !== null || selectedIndex !== null
+
   return (
-    <div className="bar-tags" ref={wrapRef}>
+    <div className={'bar-tags' + (showAll && focused ? ' is-focused' : '')} ref={wrapRef}>
       <svg className="bar-tag-leaders" viewBox={`0 0 ${box.w} ${box.h}`}
            width={box.w} height={box.h} aria-hidden="true">
         <defs>
@@ -248,12 +263,15 @@ export default function DiagramBarTags({
           onClick={() => onSelect?.(selectedIndex === it.i ? null : it.i)}
         >
           <span className="bar-tag-mark">
-            {it.bar.mark ? `Mark #${it.bar.mark}` : (it.bar.rule_mark || '\u2014')}
+            {it.bar.mark ? `Mark ${it.bar.mark}` : (it.bar.rule_mark || '\u2014')}
           </span>
           <span className="bar-tag-qty">
-            {it.bar.qty} ~ {it.bar.size} {'\u00d7'} {it.bar.length}
+            {it.bar.qty} {'\u00d7'} {it.bar.size} {'\u00d7'} {it.bar.length}
           </span>
-          <span className="bar-tag-note">{it.note}</span>
+          {/* Out of flow — see the note at the top of the file. */}
+          <span className="bar-tag-detail">
+            <span className="bar-tag-note">{it.note}</span>
+          </span>
         </div>
       ))}
     </div>

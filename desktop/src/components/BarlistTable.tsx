@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { Bar } from '../types'
 import BendDiagram from './BendDiagram'
 
@@ -65,6 +65,20 @@ export default function BarlistTable({
   // Rows expanded to show their bend detail. Several can be open at once so two
   // bars can be compared side by side.
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
+
+  // Selection can arrive from outside the table — clicking a bar's tag on the
+  // structure drawing. In a 150-row barlist the selected row is usually below
+  // the fold, so bring it up. `nearest` makes this a no-op when the row is
+  // already on screen, which is the case when the click was on the row itself.
+  const rowRefs = useRef<Map<number, HTMLTableRowElement>>(new Map())
+  const lastScrolled = useRef<number | null>(null)
+  useEffect(() => {
+    if (selectedIndex == null) { lastScrolled.current = null; return }
+    if (lastScrolled.current === selectedIndex) return
+    lastScrolled.current = selectedIndex
+    rowRefs.current.get(selectedIndex)?.scrollIntoView({ block: 'nearest' })
+  }, [selectedIndex])
+
   if (bars.length === 0) {
     return <div className="empty-hint">No bars generated.</div>
   }
@@ -102,6 +116,10 @@ export default function BarlistTable({
           {bars.map((b, i) => (
             <Fragment key={i}>
             <tr
+              ref={(el) => {
+                if (el) rowRefs.current.set(i, el)
+                else rowRefs.current.delete(i)
+              }}
               className={`${b.review_flag ? 'row-review' : ''}${onRowClick || onRowSelect ? ' row-click' : ''}${selectedIndex === i ? ' row-selected' : ''}${expanded.has(i) ? ' row-expanded' : ''}`}
               // In PRO the row click already drives the evidence panel, so the
               // chevron is the only way to expand there. In classic nothing

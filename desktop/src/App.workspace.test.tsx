@@ -1,0 +1,607 @@
+// @vitest-environment jsdom
+//
+// Classic detailing workspace: the setup → detailing transition, and the
+// drawing ↔ barlist relationship the layout exists for. Everything the engine
+// produces is stubbed at the API boundary — these tests are about the
+// workspace, not about the bars.
+
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { Bar, GenerateResult, TemplateSchema } from './types'
+import type { DiagramView } from './api'
+import { SPLIT_DEFAULT, SPLIT_STEP } from './lib/workspace'
+
+// ── Fixtures ───────────────────────────────────────────────────────────────
+// A G2 Expanded Inlet, the structure the redesign was worked against: several
+// marks, straight bars and bent type-2 bars, tagged zones, two views.
+
+const SCHEMA: TemplateSchema = {
+  name: 'G2 Expanded Inlet',
+  version: '1',
+  inputs: [
+    {
+      name: 'x_ext_ft', dtype: 'str', label: 'X -- Exterior Width (ft)', min: null, max: null,
+      choices: null, choice_labels: null, default: `5'-6"`, hint: '', group: 'Box',
+      is_feet_inches: true,
+    },
+    {
+      name: 'y_ext_ft', dtype: 'str', label: 'Y -- Exterior Depth (ft)', min: null, max: null,
+      choices: null, choice_labels: null, default: `4'-6"`, hint: '', group: 'Box',
+      is_feet_inches: true,
+    },
+    {
+      name: 'wall_thick_in', dtype: 'float', label: 'Wall thickness (in)', min: 6, max: 12,
+      choices: null, choice_labels: null, default: 9, hint: '', group: 'Box',
+      is_feet_inches: false,
+    },
+    {
+      name: 'grate_type', dtype: 'str', label: 'Grate type', min: null, max: null,
+      choices: ['24', '24A'], choice_labels: { 24: 'Type 24', '24A': 'Type 24A' },
+      default: '24', hint: '', group: 'Grate', is_feet_inches: false,
+    },
+  ],
+}
+
+const noLegs = () => ({
+  a: { in: null, fmt: '' }, b: { in: null, fmt: '' }, c: { in: null, fmt: '' },
+  d: { in: null, fmt: '' }, e: { in: null, fmt: '' }, f: { in: null, fmt: '' },
+  g: { in: null, fmt: '' }, o: { in: null, fmt: '' }, k: { in: null, fmt: '' },
+  j: { in: null, fmt: '' }, r: { in: null, fmt: '' },
+})
+
+const bar = (over: Partial<Bar> & { mark: string; source_rule: string }): Bar => ({
+  size: '#5', qty: 12, length_in: 48, length: `4'-0"`, shape: 'Str', bend_type: '',
+  shape_uri: '', bend_num: '', legs: noLegs(), notes: '', ref: '', review_flag: '',
+  rule_mark: over.mark, ...over,
+})
+
+const BARS: Bar[] = [
+  bar({ mark: 'BM1', source_rule: 'rule_bottom_mat', rule_mark: 'BM1' }),
+  bar({ mark: 'BM2', source_rule: 'rule_bottom_mat', rule_mark: 'BM2', qty: 10, length: `5'-0"` }),
+  bar({
+    mark: '600', source_rule: 'rule_wall_horz', rule_mark: '600', size: '#6',
+    length: `6'-0"`, shape: 'U', bend_type: '2', bend_num: '2',
+    legs: { ...noLegs(), a: { in: 24, fmt: `2'-0"` }, b: { in: 48, fmt: `4'-0"` }, g: { in: 24, fmt: `2'-0"` } },
+  }),
+  bar({ mark: 'HP1', source_rule: 'rule_hoop', rule_mark: 'HP1', qty: 4, shape: 'S6' }),
+]
+
+const RESULT: GenerateResult = {
+  template: 'G2 Expanded Inlet',
+  bars: BARS,
+  total_weight_lb: 812,
+  mark_count: 4,
+  total_bars: 38,
+  warnings: [],
+  log: [],
+}
+
+const PNG = 'data:image/png;base64,iVBORw0KGgo='
+
+const VIEWS: DiagramView[] = [
+  {
+    name: 'Plan & Section',
+    image: PNG,
+    zones: {
+      bottom_mat: { x: 0.3, y: 0.7 },
+      bottom_mat_b: { x: 0.35, y: 0.8 },
+      wall: { x: 0.7, y: 0.4 },
+      hoop: { x: 0.6, y: 0.2 },
+    },
+    barZones: {
+      'rule_bottom_mat|BM1': ['bottom_mat', '@ 5" oc'],
+      'rule_bottom_mat|BM2': ['bottom_mat_b', '@ 6" oc'],
+      'rule_wall_horz|600': ['wall', 'each face'],
+      'rule_hoop|HP1': ['hoop', 'at grate'],
+    },
+  },
+  { name: 'Isometric', image: PNG },
+]
+
+// ── Module stubs ───────────────────────────────────────────────────────────
+
+vi.mock('./lib/runtime', () => ({ IS_LAYOUT_PREVIEW: true }))
+
+const api = vi.hoisted(() => ({
+  generateBarlist: vi.fn(),
+  fetchDiagram: vi.fn(),
+  fetchTemplateSchema: vi.fn(),
+}))
+
+vi.mock('./api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./api')>()
+  return {
+    ...actual,
+    fetchTemplatesReady: vi.fn(async () => ['G2 Expanded Inlet', 'Straight Headwall']),
+    fetchTemplateIndex: vi.fn(async () => []),
+    fetchTemplateSchema: api.fetchTemplateSchema,
+    generateBarlist: api.generateBarlist,
+    fetchDiagram: api.fetchDiagram,
+    fetchStandardTable: vi.fn(async () => null),
+    fetchMascot: vi.fn(async () => null),
+    fetchMe: vi.fn(async () => ({ is_admin: false })),
+    fetchProfile: vi.fn(async () => actual.EMPTY_PROFILE),
+    listHistory: vi.fn(async () => []),
+    listOrders: vi.fn(async () => ({ orders: [], newCount: 0 })),
+    listReviews: vi.fn(async () => []),
+    saveRun: vi.fn(async () => undefined),
+    saveReview: vi.fn(async () => 1),
+    downloadExport: vi.fn(async () => undefined),
+    downloadBarsExport: vi.fn(async () => undefined),
+    fetchOrderLinks: vi.fn(async () => []),
+    assistantStatus: vi.fn(async () => false),
+    fetchBendShapes: vi.fn(async () => ({
+      canvas: { w: 92, h: 54 },
+      shapes: {},
+      figures: ['2'],
+      bend_types: {},
+    })),
+  }
+})
+
+vi.mock('./proApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./proApi')>()
+  return { ...actual, proHealthOk: vi.fn(async () => false) }
+})
+
+// jsdom has no layout: the tag placer refuses to run against a zero-sized box
+// and the row scroller has no scrollIntoView. Give it just enough geometry.
+beforeAll(() => {
+  class RO {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  vi.stubGlobal('ResizeObserver', RO)
+  Element.prototype.scrollIntoView = vi.fn()
+  for (const [prop, value] of [
+    ['clientWidth', 760], ['clientHeight', 520], ['offsetWidth', 122], ['offsetHeight', 44],
+  ] as const) {
+    Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value })
+  }
+})
+
+beforeEach(() => {
+  sessionStorage.clear()
+  localStorage.clear()
+  api.fetchTemplateSchema.mockResolvedValue(SCHEMA)
+  api.generateBarlist.mockResolvedValue(RESULT)
+  api.fetchDiagram.mockResolvedValue(VIEWS)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+async function mountApp() {
+  const { default: App } = await import('./App')
+  const view = render(<App />)
+  // The form only exists once the template's schema has landed, and the
+  // drawing only after the debounced diagram render.
+  await screen.findByLabelText('X -- Exterior Width (ft)')
+  await waitFor(() => expect(document.querySelector('img.diagram-img')).toBeTruthy())
+  return view
+}
+
+const inputsPanel = () => document.querySelector('aside.inputs') as HTMLElement
+const formIsVisible = () => {
+  const layout = document.querySelector('.layout') as HTMLElement
+  return !!inputsPanel() && !layout.classList.contains('inputs-folded')
+}
+const drawingPane = () => document.querySelector('.ws-drawing') as HTMLElement | null
+const barlistPane = () => document.querySelector('.ws-barlist') as HTMLElement | null
+const tags = () => Array.from(document.querySelectorAll('.bar-tag')) as HTMLElement[]
+const tagFor = (mark: string) =>
+  tags().find((t) => t.querySelector('.bar-tag-mark')!.textContent!.trim().endsWith(mark))!
+// The placement note only renders inside the detail block, which CSS reveals
+// on hover/selection. jsdom applies no stylesheet, so assert on the state
+// classes the CSS keys off rather than on computed visibility.
+const expandedTags = () =>
+  tags().filter((t) => t.classList.contains('is-on') || t.classList.contains('is-selected'))
+const bodyRows = () =>
+  Array.from(document.querySelectorAll('table.barlist tbody tr')) as HTMLTableRowElement[]
+const markRow = (mark: string) =>
+  bodyRows().find((r) => r.querySelector('td')?.nextElementSibling?.textContent?.trim() === mark)!
+
+async function generate() {
+  fireEvent.click(screen.getByRole('button', { name: /generate barlist/i }))
+  await screen.findByRole('button', { name: /edit dimensions/i })
+}
+
+// ── Setup state ────────────────────────────────────────────────────────────
+
+describe('setup state', () => {
+  it('opens with the input form and no barlist pane', async () => {
+    await mountApp()
+    expect(formIsVisible()).toBe(true)
+    expect(barlistPane()).toBeNull()
+    expect(screen.queryByRole('button', { name: /edit dimensions/i })).toBeNull()
+    expect(document.querySelector('.ws-split.is-split')).toBeNull()
+  })
+
+  it('keeps every existing input on screen', async () => {
+    await mountApp()
+    for (const label of ['X -- Exterior Width (ft)', 'Y -- Exterior Depth (ft)', 'Wall thickness (in)', 'Grate type']) {
+      expect(screen.getByLabelText(label)).toBeTruthy()
+    }
+    expect(screen.getByPlaceholderText('Project')).toBeTruthy()
+    expect(screen.getByPlaceholderText('Job #')).toBeTruthy()
+  })
+})
+
+// ── Setup → detailing ──────────────────────────────────────────────────────
+
+describe('setup → detailing', () => {
+  it('folds the form into a summary strip once a barlist exists', async () => {
+    await mountApp()
+    await generate()
+
+    expect(formIsVisible()).toBe(false)
+    const strip = document.querySelector('.ws-bar') as HTMLElement
+    expect(within(strip).getByText('G2 Expanded Inlet')).toBeTruthy()
+    // A detail-sheet header, not the schema read back out: the plan axes as one
+    // dimension, the wall thickness carrying its own inch mark.
+    const chips = Array.from(strip.querySelectorAll('.ws-chip')).map((c) => c.textContent)
+    expect(chips).toContain(`5'-6" × 4'-6"`)
+    expect(chips).toContain('9" Wall')
+    expect(chips).toContain('Type 24')
+    expect(chips.join(' ')).not.toContain('Wall Thickness')
+  })
+
+  it('shows the drawing and the barlist at the same time', async () => {
+    await mountApp()
+    await generate()
+
+    expect(drawingPane()).toBeTruthy()
+    expect(barlistPane()).toBeTruthy()
+    expect(drawingPane()!.querySelector('img.diagram-img')).toBeTruthy()
+    expect(barlistPane()!.querySelector('table.barlist')).toBeTruthy()
+    // Two independently scrolling panes, side by side in one grid.
+    const split = document.querySelector('.ws-split') as HTMLElement
+    expect(split.classList.contains('is-split')).toBe(true)
+    expect(split.style.gridTemplateColumns).toContain('fr')
+  })
+
+  it('does not wedge a stat block between the drawing and the barlist', async () => {
+    await mountApp()
+    await generate()
+    // Mark-type and total-bar counts were dropped (Waldo): the strip carries
+    // the structure and its dimensions, nothing else.
+    expect(document.querySelector('.summary-cards')).toBeNull()
+    expect(document.querySelector('.ws-counts')).toBeNull()
+    expect(document.querySelector('.ws-bar')!.textContent).not.toMatch(/mark type|bars/i)
+  })
+
+  it('falls back to setup when generation fails', async () => {
+    await mountApp()
+    api.generateBarlist.mockRejectedValueOnce(new Error('H must be at most 6-6'))
+    fireEvent.click(screen.getByRole('button', { name: /generate barlist/i }))
+
+    await screen.findByText(/H must be at most 6-6/)
+    expect(formIsVisible()).toBe(true)
+    expect(barlistPane()).toBeNull()
+  })
+
+  it('returns to setup when the structure type changes', async () => {
+    await mountApp()
+    await generate()
+    expect(formIsVisible()).toBe(false)
+
+    fireEvent.change(document.querySelector('select.template-select') as HTMLSelectElement,
+      { target: { value: 'Straight Headwall' } })
+
+    await waitFor(() => expect(formIsVisible()).toBe(true))
+    expect(barlistPane()).toBeNull()
+  })
+})
+
+// ── Editing from the detailing state ───────────────────────────────────────
+
+describe('edit dimensions', () => {
+  it('reopens the same form, with what was typed still in it', async () => {
+    await mountApp()
+    fireEvent.change(screen.getByLabelText('X -- Exterior Width (ft)'), { target: { value: `6'-0"` } })
+    await generate()
+    expect(formIsVisible()).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: /edit dimensions/i }))
+
+    expect(formIsVisible()).toBe(true)
+    expect((screen.getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe(`6'-0"`)
+    // Reopening does not throw the barlist away.
+    expect(barlistPane()).toBeTruthy()
+  })
+
+  it('regenerates from the edited inputs and folds back', async () => {
+    await mountApp()
+    await generate()
+    fireEvent.click(screen.getByRole('button', { name: /edit dimensions/i }))
+
+    fireEvent.change(screen.getByLabelText('Y -- Exterior Depth (ft)'), { target: { value: `7'-0"` } })
+    api.generateBarlist.mockResolvedValueOnce({
+      ...RESULT, bars: [bar({ mark: 'BM9', source_rule: 'rule_bottom_mat' })],
+    })
+    fireEvent.click(screen.getByRole('button', { name: /generate barlist/i }))
+
+    await waitFor(() =>
+      expect(document.querySelector('.ws-bar')!.textContent).toContain(`7'-0"`))
+
+    expect(api.generateBarlist).toHaveBeenLastCalledWith(
+      'G2 Expanded Inlet', expect.objectContaining({ y_ext_ft: `7'-0"` }))
+    expect(formIsVisible()).toBe(false)
+    expect(markRow('BM9')).toBeTruthy()
+  })
+
+  it('does not fold the panel out from under someone mid-edit', async () => {
+    await mountApp()
+    await generate()
+    fireEvent.click(screen.getByRole('button', { name: /edit dimensions/i }))
+
+    // Typing, and the debounced diagram re-render that follows, must not
+    // collapse the form: only a fresh barlist does that.
+    const before = api.fetchDiagram.mock.calls.length
+    fireEvent.change(screen.getByLabelText('X -- Exterior Width (ft)'), { target: { value: `6'-6"` } })
+    await waitFor(
+      () => expect(api.fetchDiagram.mock.calls.length).toBeGreaterThan(before),
+      { timeout: 3000 },
+    )
+    expect(formIsVisible()).toBe(true)
+  })
+})
+
+// ── The drawing ↔ barlist relationship ─────────────────────────────────────
+
+describe('drawing and barlist', () => {
+  it('labels every taggable bar by default, compactly', async () => {
+    await mountApp()
+    await generate()
+
+    await waitFor(() => expect(tags().length).toBe(4))
+    for (const mark of ['BM1', 'BM2', '600', 'HP1']) expect(tagFor(mark)).toBeTruthy()
+
+    // At rest a tag carries what a sheet prints on a leader and no more: mark,
+    // then quantity x size x length. The placement note is the second level.
+    const t600 = tagFor('600')
+    expect(t600.querySelector('.bar-tag-mark')!.textContent!.trim()).toBe('Mark 600')
+    expect(t600.querySelector('.bar-tag-qty')!.textContent!.replace(/\s+/g, ' ').trim())
+      .toBe(`12 × #6 × 6'-0"`)
+    expect(expandedTags()).toHaveLength(0)
+  })
+
+  it('keeps each note in the tag, revealed by the expanded state', async () => {
+    await mountApp()
+    await generate()
+    await waitFor(() => expect(tags().length).toBe(4))
+
+    // The note is the engine's own placement text, not new copy — it is present
+    // for every tag, inside the block the expanded state shows.
+    const notes = tags().map((t) => t.querySelector('.bar-tag-note')!.textContent)
+    expect(notes).toEqual(
+      expect.arrayContaining(['@ 5" oc', '@ 6" oc', 'each face', 'at grate']))
+    for (const t of tags()) expect(t.querySelector('.bar-tag-detail')).toBeTruthy()
+  })
+
+  it('emphasises one callout while its row is hovered', async () => {
+    await mountApp()
+    await generate()
+    await waitFor(() => expect(tags().length).toBe(4))
+
+    fireEvent.mouseEnter(markRow('600'))
+
+    const wrap = document.querySelector('.bar-tags') as HTMLElement
+    expect(wrap.classList.contains('is-focused')).toBe(true)
+    const on = tags().filter((t) => t.classList.contains('is-on'))
+    expect(on).toHaveLength(1)
+    expect(on[0].textContent).toContain('600')
+    // Exactly one tag is expanded; the others are dimmed, not removed.
+    expect(expandedTags()).toEqual(on)
+    expect(tags()).toHaveLength(4)
+
+    fireEvent.mouseLeave(markRow('600'))
+    expect((document.querySelector('.bar-tags') as HTMLElement)
+      .classList.contains('is-focused')).toBe(false)
+  })
+
+  it('locks the selection when a row is clicked', async () => {
+    await mountApp()
+    await generate()
+    await waitFor(() => expect(tags().length).toBe(4))
+
+    fireEvent.click(markRow('BM2'))
+
+    expect(markRow('BM2').classList.contains('row-selected')).toBe(true)
+    const selected = tags().filter((t) => t.classList.contains('is-selected'))
+    expect(selected).toHaveLength(1)
+    expect(selected[0].textContent).toContain('BM2')
+    // Selection survives the pointer leaving the row, and so does the tag's
+    // expanded state — it stays locked until another bar is picked.
+    fireEvent.mouseLeave(markRow('BM2'))
+    expect(markRow('BM2').classList.contains('row-selected')).toBe(true)
+    expect(expandedTags().map((t) => t.textContent!.includes('BM2'))).toEqual([true])
+
+    fireEvent.click(markRow('600'))
+    expect(expandedTags().map((t) => t.textContent!.includes('600'))).toEqual([true])
+  })
+
+  it('selects and scrolls to the row when its callout is clicked', async () => {
+    await mountApp()
+    await generate()
+    await waitFor(() => expect(tags().length).toBe(4))
+
+    const tag = tags().find((t) => t.textContent?.includes('HP1'))!
+    fireEvent.click(tag)
+
+    expect(markRow('HP1').classList.contains('row-selected')).toBe(true)
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+  })
+
+  it('keeps the drawing on screen while a bend detail is open', async () => {
+    await mountApp()
+    await generate()
+
+    const row = markRow('600')
+    fireEvent.click(within(row).getByTitle('Show bend detail'))
+
+    const detail = await waitFor(() => {
+      const d = barlistPane()!.querySelector('.bend-detail, .bend-detail-msg')
+      expect(d).toBeTruthy()
+      return d!
+    })
+    // The large bend geometry lives inside the barlist pane; the structure
+    // drawing is still mounted beside it.
+    expect(barlistPane()!.contains(detail)).toBe(true)
+    expect(drawingPane()!.querySelector('img.diagram-img')).toBeTruthy()
+  })
+})
+
+// ── Preserved controls ─────────────────────────────────────────────────────
+
+describe('existing controls still work', () => {
+  it('pages the diagram views without leaving the workspace', async () => {
+    await mountApp()
+    await generate()
+
+    expect(document.querySelector('.diagram-view-name')!.textContent).toBe('Plan & Section')
+    fireEvent.click(screen.getByRole('button', { name: /next view: isometric/i }))
+    expect(document.querySelector('.diagram-view-name')!.textContent).toBe('Isometric')
+
+    const dots = Array.from(document.querySelectorAll('.diagram-dot'))
+    expect(dots).toHaveLength(2)
+    fireEvent.click(dots[0])
+    expect(document.querySelector('.diagram-view-name')!.textContent).toBe('Plan & Section')
+    // Still in the two-pane workspace, not scrolled off somewhere.
+    expect(barlistPane()).toBeTruthy()
+  })
+
+  it('exports from the workspace bar', async () => {
+    const { downloadExport } = await import('./api')
+    await mountApp()
+    await generate()
+
+    const bar = document.querySelector('.ws-bar') as HTMLElement
+    fireEvent.click(within(bar).getByRole('button', { name: /^export/i }))
+    fireEvent.click(within(bar).getByRole('menuitem', { name: 'CSV' }))
+
+    await waitFor(() => expect(downloadExport).toHaveBeenCalled())
+    expect(vi.mocked(downloadExport).mock.calls[0][0]).toBe('csv')
+  })
+
+  it('opens Review & correct from the workspace bar', async () => {
+    await mountApp()
+    await generate()
+
+    fireEvent.click(screen.getByRole('button', { name: /review & correct/i }))
+
+    expect(barlistPane()!.querySelector('.review-wrap')).toBeTruthy()
+    expect(drawingPane()!.querySelector('img.diagram-img')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /exit review/i }))
+    expect(barlistPane()!.querySelector('table.barlist')).toBeTruthy()
+  })
+
+  it('keeps every fabrication column in the main table', async () => {
+    await mountApp()
+    await generate()
+
+    const heads = Array.from(barlistPane()!.querySelectorAll('table.barlist thead th'))
+      .map((th) => th.textContent?.trim())
+    for (const col of ['Mark', 'Size', 'Qty', 'Length', 'Type', 'Bend #', 'A', 'B', 'C', 'D', 'G', 'Notes']) {
+      expect(heads).toContain(col)
+    }
+
+    // A/B/C/D/G are fabrication data, so they live in the ROW — the expanded
+    // bend view explains them, it is not where they hide. Mark 600 carries
+    // A/B/G, and they are readable without opening anything.
+    const row = markRow('600')
+    const cells = Array.from(row.querySelectorAll('td.dim')).map((td) => td.textContent)
+    expect(cells).toEqual([`2'-0"`, `4'-0"`, '', '', `2'-0"`])
+
+    // And they stay there once the bend detail is open.
+    fireEvent.click(within(row).getByTitle('Show bend detail'))
+    expect(Array.from(markRow('600').querySelectorAll('td.dim')).map((td) => td.textContent))
+      .toEqual(cells)
+  })
+})
+
+// ── Divider ────────────────────────────────────────────────────────────────
+
+describe('divider', () => {
+  const cols = () => (document.querySelector('.ws-split') as HTMLElement).style.gridTemplateColumns
+
+  it('nudges with the arrow keys and remembers the position', async () => {
+    await mountApp()
+    await generate()
+
+    const before = cols()
+    const gutter = screen.getByRole('separator', { name: /resize/i })
+    fireEvent.keyDown(gutter, { key: 'ArrowLeft' })
+
+    expect(cols()).not.toBe(before)
+    expect(Number(sessionStorage.getItem('cnstruct.classicSplit')))
+      .toBeCloseTo(SPLIT_DEFAULT - SPLIT_STEP, 5)
+  })
+
+  it('stops either pane from collapsing', async () => {
+    await mountApp()
+    await generate()
+
+    const gutter = screen.getByRole('separator', { name: /resize/i })
+    for (let i = 0; i < 40; i++) fireEvent.keyDown(gutter, { key: 'ArrowLeft' })
+    expect(Number(sessionStorage.getItem('cnstruct.classicSplit'))).toBeCloseTo(0.35, 5)
+
+    for (let i = 0; i < 80; i++) fireEvent.keyDown(gutter, { key: 'ArrowRight' })
+    expect(Number(sessionStorage.getItem('cnstruct.classicSplit'))).toBeCloseTo(0.75, 5)
+  })
+
+  it('restores the session position on the next visit', async () => {
+    sessionStorage.setItem('cnstruct.classicSplit', '0.4')
+    await mountApp()
+    await generate()
+    // Fractions are printed to 4dp so 1 - 0.55 does not land on 0.44999999996.
+    expect(cols()).toContain('0.4000fr')
+    expect(cols()).toContain('0.6000fr')
+  })
+})
+
+// ── Not hard-coded to one structure ────────────────────────────────────────
+
+describe('another structure', () => {
+  it('summarises whatever inputs that template declares', async () => {
+    api.fetchTemplateSchema.mockResolvedValue({
+      name: 'Straight Headwall',
+      version: '1',
+      inputs: [
+        {
+          name: 'pipe_dia_in', dtype: 'float', label: 'Pipe diameter (in)', min: 12, max: 96,
+          choices: null, choice_labels: null, default: 18, hint: '', group: 'Pipe',
+          is_feet_inches: false,
+        },
+        {
+          name: 'headwall_h_ft', dtype: 'str', label: 'Headwall height', min: null, max: null,
+          choices: null, choice_labels: null, default: `4'-0"`, hint: '', group: 'Wall',
+          is_feet_inches: true,
+        },
+      ],
+    } satisfies TemplateSchema)
+    api.generateBarlist.mockResolvedValue({
+      ...RESULT, template: 'Straight Headwall', mark_count: 3, total_bars: 21,
+    })
+    api.fetchDiagram.mockResolvedValue([{ name: 'Elevation', image: PNG }])
+
+    const { default: App } = await import('./App')
+    render(<App />)
+    await screen.findByLabelText('Pipe diameter (in)')
+    await waitFor(() => expect(document.querySelector('img.diagram-img')).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: /generate barlist/i }))
+    await screen.findByRole('button', { name: /edit dimensions/i })
+
+    const chips = Array.from(document.querySelectorAll('.ws-chip')).map((c) => c.textContent)
+    expect(chips).toContain('Pipe diameter 18"')
+    expect(chips).toContain(`Headwall height 4'-0"`)
+    // A view with no zone data simply gets no tags — and no crash.
+    expect(tags()).toHaveLength(0)
+    expect(barlistPane()).toBeTruthy()
+  })
+})
