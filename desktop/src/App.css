@@ -4526,12 +4526,19 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   padding: 9px 18px;
   border-bottom: 1px solid var(--line);
   background: var(--panel);
+  /* Tags are absolutely positioned and can reach past the drawing's own box;
+     the header is never the thing that gives way. */
+  position: relative;
+  z-index: 10;
 }
 .ws-ident {
   display: flex;
   align-items: baseline;
   gap: 8px;
   flex-wrap: wrap;
+  /* Takes whatever the control group leaves, and can shrink below its content
+     (min-width:0) so the buttons never get pushed onto their own row. */
+  flex: 1 1 auto;
   min-width: 0;
 }
 .ws-structure {
@@ -4541,6 +4548,8 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink);
+  /* The structure's name is one thing; never break it across two lines. */
+  white-space: nowrap;
 }
 /* Reads as one header line, the way a title block does: the structure in ink,
    its configuration behind it, separated by hairline middots. */
@@ -4558,7 +4567,6 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   margin-right: 8px;
 }
 .ws-edit {
-  margin-left: 6px;
   padding: 4px 11px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -4572,12 +4580,17 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .ws-edit:hover { border-color: var(--accent); color: var(--accent); }
 .ws-edit.is-open { background: var(--accent); border-color: var(--accent); color: #fff; }
 
+/* Edit dimensions, Export and Review & correct as one unit. They are the only
+   actions on this screen, so they travel together and never wrap apart. */
 .ws-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex: 0 0 auto;
   margin-left: auto;
 }
+/* Each control ships a long label and a short one; the media query below picks. */
+.ws-abbr { display: none; }
 .ws-bar .btn-export-main, .ws-bar .btn-export { padding: 6px 14px; font-size: 0.79rem; }
 
 .ws-warn { flex: 0 0 auto; margin: 10px 18px 0; }
@@ -4600,13 +4613,32 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
    whole drawing (TAGS_ALL_MIN_WIDTH) — below it there are no side tags to
    reserve for, and stealing 250px of a phone screen for them is pure loss.
    Keep the two in step if either moves. */
-.is-split .ws-drawing { padding: 10px 14px 18px; }
+/* Tags hang OUTSIDE the drawing, so the pane reserves a gutter each side for
+   them at every width — the callouts are the reinforcement information and are
+   never dropped, only narrowed. The 28px/10px standoffs match DiagramBarTags'
+   OUT_PAD and OUT_PAD_NARROW; keep the pairs in step if either moves. */
+.is-split .ws-drawing {
+  /* Wide enough that "10 x #5 x 5'-7 1/2"" holds one line. Width is cheap on a
+     phone now that the sheet pans sideways, and a band of tags that are not all
+     the same height reads as noise. */
+  --ws-tag-w: 104px;
+  padding: 10px calc(var(--ws-tag-w) + 10px) 16px;
+}
 @media (min-width: 900px) {
   .is-split .ws-drawing {
     --ws-tag-w: 130px;
     padding: 10px calc(var(--ws-tag-w) + 28px) 18px;
   }
 }
+/* At phone size the tag is the size of a stamp; buy back what the type can
+   spare so the mark and the bar call stay on one line each. */
+@media (max-width: 559px) {
+  .bar-tag { padding: 2px 3px; }
+  .bar-tag-mark { font-size: 9px; letter-spacing: 0.03em; }
+  .bar-tag-qty { font-size: 8.5px; }
+  .bar-tag-note { font-size: 8.5px; }
+}
+
 .ws-drawing .bar-tag { width: var(--ws-tag-w, 132px); }
 .is-split .ws-drawing .diagram-wrap { padding-left: 0; padding-right: 0; }
 /* Leave room under the drawing for its own caption and view dots. */
@@ -4693,21 +4725,71 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   .ws-split.is-split { display: block; }
   .is-split > .ws-pane { overflow: visible; }
   .ws-gutter { display: none; }
-  /* Stacked, the drawing has the full width — no reason to narrow the tags
-     here, and a narrower one wraps its length onto a second line. The placer
-     spills into the top and bottom bands instead, which get their room below. */
   .ws-barlist .table-wrap { border-left: none; border-top: 1px solid var(--line); }
   .ws-barlist table.barlist thead th { position: static; }
 }
-/* Only while the drawing is still tagged; below 900px there are no top and
-   bottom bands to leave room for. */
-@media (max-width: 1100px) and (min-width: 900px) {
+/* Stacked, the drawing has the full width, so the placer spills whatever will
+   not fit the sides into the top and bottom bands. Give those their own room
+   rather than letting a tag sit over the strip above or the table below. */
+@media (max-width: 1100px) {
   .is-split .ws-drawing { padding-top: 76px; padding-bottom: 76px; }
 }
 
+
 @media (max-width: 860px) {
   .ws-bar { padding: 8px 12px; gap: 8px; }
-  .ws-actions { width: 100%; }
   /* Under 860 the barlist already scrolls sideways in its own wrap. */
   .ws-barlist .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+
+/* Phone. The header and all three controls share ONE row: the labels drop to
+   their short form and the identity line scrolls sideways rather than wrapping
+   and pushing the buttons down a row of their own. Vertical space on a phone
+   is the whole budget. */
+@media (max-width: 700px) {
+  .ws-bar { flex-wrap: nowrap; gap: 8px; padding: 7px 10px; }
+  .ws-ident {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ws-ident::-webkit-scrollbar { display: none; }
+  .ws-full { display: none; }
+  .ws-abbr { display: inline; }
+  .ws-actions { gap: 6px; }
+  .ws-edit { padding: 5px 9px; }
+  .ws-bar .btn-export-main, .ws-bar .btn-export { padding: 5px 9px; font-size: 0.76rem; }
+
+  /* A drawing squeezed between two tag gutters inside 375px is ~110px wide,
+     which is no drawing at all, and the side bands get so short that half the
+     tags spill over the header. So the drawing keeps a workable size and the
+     whole sheet -- drawing plus both gutters -- pans sideways, the way you
+     would move a real sheet across a desk. Every callout stays a callout with
+     its leader, rather than becoming a legend underneath. It opens on the
+     left-hand tag column rather than centred: a full column of marks plus most
+     of the drawing beats the whole drawing and no marks at all.
+     This has to sit after the stacked-layout block above, which sets
+     `.is-split > .ws-pane { overflow: visible }` at the same specificity. */
+  .is-split .ws-drawing {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    /* Exactly one spilled tag row top and bottom (a 28px tag at its 10px
+       standoff). overflow-y has to be hidden to get overflow-x scrolling, so
+       the bands live inside the pane rather than over the header. */
+    padding-top: 42px;
+    padding-bottom: 42px;
+    /* The gutters move onto the row below: a scroll container does not count
+       its own padding-right in scrollWidth, so the right-hand tag column would
+       be clipped instead of reachable. */
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .is-split .ws-drawing .diagram-row {
+    /* 360px of drawing plus a tag gutter each side. */
+    min-width: calc(360px + 2 * (var(--ws-tag-w) + 10px));
+    padding-left: calc(var(--ws-tag-w) + 10px);
+    padding-right: calc(var(--ws-tag-w) + 10px);
+  }
 }

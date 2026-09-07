@@ -68,8 +68,12 @@ export function taggableBars(
 }
 
 const GAP = 8
-// How far outside the drawing the fullscreen tag bands sit.
+// How far outside the drawing the tag bands sit. On a phone the drawing has a
+// few hundred pixels to live in, and 28px of clear air each side is width it
+// cannot spare — the tags still read fine tucked closer in.
 const OUT_PAD = 28
+const OUT_PAD_NARROW = 10
+const NARROW_CANVAS = 420
 
 export default function DiagramBarTags({
   bars, barZones, zones, hoveredIndex, selectedIndex, showAll, onSelect,
@@ -122,6 +126,8 @@ export default function DiagramBarTags({
     return { lo, size: hi - lo || 1 }
   }
   const sx = zs.length ? span(zs.map((z) => z.x)) : { lo: 0, size: 1 }
+
+  const outPad = box.w < NARROW_CANVAS ? OUT_PAD_NARROW : OUT_PAD
 
   const items: Placed[] = []
   if (box.w > 0) {
@@ -198,7 +204,7 @@ export default function DiagramBarTags({
     const band = items.filter((it) => it.edge === e).sort((a, b) => a.ay - b.ay)
     layout(band, box.h, (it) => it.h, (it) => it.ay, (it, v) => { it.y = v })
     band.forEach((it) => {
-      it.x = e === 'L' ? -(it.w + OUT_PAD) : box.w + OUT_PAD
+      it.x = e === 'L' ? -(it.w + outPad) : box.w + outPad
     })
   }
   for (const e of ['T', 'B'] as const) {
@@ -213,8 +219,8 @@ export default function DiagramBarTags({
     band.forEach((it, k) => {
       const tier = crowded && k % 2 === 1 ? 1 : 0
       it.y = e === 'T'
-        ? -(it.h + OUT_PAD + tier * rowH)
-        : box.h + OUT_PAD + tier * rowH
+        ? -(it.h + outPad + tier * rowH)
+        : box.h + outPad + tier * rowH
     })
   }
 

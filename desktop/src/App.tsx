@@ -52,13 +52,6 @@ const MODE_TITLES: Record<AppMode, string> = {
   cuts: 'Cut Plan: Tags to 60′ Stock',
 }
 
-// Below this width the drawing pane cannot place a dozen leaders without the
-// tags landing on each other (a phone in the stacked fallback). There the tags
-// go back to one-at-a-time on hover/selection, and ⤢ still shows them all with
-// proper gutters. Desktop — the workflow this layout is for — always gets the
-// fully tagged drawing.
-const TAGS_ALL_MIN_WIDTH = 900
-
 type Job = { detailer: string; project: string; jobNo: string }
 type PendingRestore = { template: string; inputs: FormState; job: Job }
 
@@ -145,15 +138,6 @@ export default function App() {
   // "Edit dimensions" brings back exactly what was there.
   const [inputsOpen, setInputsOpen] = useState(true)
   const [split, setSplit] = useState(() => readSplit(sessionStorage))
-  const [tagsFitAll, setTagsFitAll] = useState(() => window.innerWidth >= TAGS_ALL_MIN_WIDTH)
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return
-    const mq = window.matchMedia(`(min-width: ${TAGS_ALL_MIN_WIDTH}px)`)
-    const sync = () => setTagsFitAll(mq.matches)
-    sync()
-    mq.addEventListener('change', sync)
-    return () => mq.removeEventListener('change', sync)
-  }, [])
   const splitRef = useRef<HTMLDivElement>(null)
   const dragging = useRef(false)
   // Diagram gallery: ordered views (2D detail, isometric, ...) paged one at a
@@ -979,16 +963,21 @@ export default function App() {
                 {summaryChips.map((c) => (
                   <span key={c.name} className="ws-chip">{c.text}</span>
                 ))}
+              </div>
+              {/* Every action in one group. Each label ships long and short:
+                  on a phone the short one shows so all three still fit beside
+                  the header instead of stacking into their own row. */}
+              <div className="ws-actions">
                 <button
                   className={'ws-edit' + (inputsOpen ? ' is-open' : '')}
                   onClick={() => setInputsOpen((o) => !o)}
                   aria-expanded={inputsOpen}
+                  aria-label={inputsOpen ? 'Hide dimensions' : 'Edit dimensions'}
                   title="Reopen the input form. Nothing you typed is lost while it is folded"
                 >
-                  {inputsOpen ? 'Hide dimensions' : 'Edit dimensions'}
+                  <span className="ws-full">{inputsOpen ? 'Hide dimensions' : 'Edit dimensions'}</span>
+                  <span className="ws-abbr">{inputsOpen ? 'Hide' : 'Edit'}</span>
                 </button>
-              </div>
-              <div className="ws-actions">
                 <div className="export-wrap" ref={exportRef}>
                   <button
                     className="btn-export-main"
@@ -1054,9 +1043,11 @@ export default function App() {
                 <button
                   className={`btn-export btn-review${reviewing ? ' is-active' : ''}`}
                   onClick={() => setReviewing((r) => !r)}
+                  aria-label={reviewing ? 'Exit review' : 'Review & correct'}
                   title="Correct this barlist against a reviewed one. Corrections are stored and the corrected list exports as gold CSV"
                 >
-                  {reviewing ? 'Exit review' : 'Review & correct'}
+                  <span className="ws-full">{reviewing ? 'Exit review' : 'Review & correct'}</span>
+                  <span className="ws-abbr">{reviewing ? 'Exit' : 'Review'}</span>
                 </button>
               </div>
             </div>
@@ -1120,10 +1111,11 @@ export default function App() {
                             )}
                             {(() => {
                               // Every tag the engine can place is on from the
-                              // start, so the drawing reads as a detail sheet
-                              // rather than something you have to interrogate a
-                              // row at a time. Hover and selection then pick one
-                              // out of the set instead of summoning it.
+                              // start, at every width — the drawing reads as a
+                              // detail sheet rather than something you have to
+                              // interrogate a row at a time, and on a phone the
+                              // callouts ARE the reinforcement information.
+                              // Hover and selection pick one out of the set.
                               const bars = result?.bars ?? []
                               const bz = view.barZones ?? {}
                               const zs = view.zones ?? {}
@@ -1132,7 +1124,7 @@ export default function App() {
                                 <DiagramBarTags
                                   bars={bars} barZones={bz} zones={zs}
                                   hoveredIndex={tagHover} selectedIndex={tagPinned}
-                                  showAll={tagsFitAll} onSelect={setTagPinned}
+                                  showAll onSelect={setTagPinned}
                                 />
                               )
                             })()}
