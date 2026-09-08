@@ -5920,6 +5920,82 @@ def _sect_g2_expanded() -> bytes | None:
                 "hoop type B + upper/lower \"A\" bars (Table 2)"])
 
 
+def _sect_g_gg() -> bytes | None:
+    """Section G-G: the EXPANDED G2/G4 corner taken along the L2 extension.
+
+    F-F cuts the same corner across the short way; G-G runs the length of the
+    expanded strip, which is why L2 is the dimension on it. T and L2 are live;
+    the 1'-0" slab depth and the 2"/1 1/2" covers are plan constants.
+    """
+    t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9))
+    # Same L2 the F-F page and the engine use: what is left of the expanded
+    # interior once the standard 2'-11 3/8" grate bay is taken out, per side.
+    yexp_int = float(_LIVE_PARAMS.get("y_expanded_ft", 8.0)) * 12.0 - 2 * t_in
+    L2 = max((yexp_int - 35.375) / 2.0, 0)
+    T = _in8(t_in)
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
+    labels = [
+        # bottom chain, ticks at x 0.126 / 0.248 / 0.775
+        (0.187, 0.012, f"T = {T}", _FS_T, 0, hs_t),
+        (0.512, 0.012, f"L2 = {_in8(L2)}", _FS_DIM, 0,
+         _hs("y_expanded_ft", mode="interior", label="Y expanded interior")),
+        # right column: the 12" slab depth, dim line y 0.894-0.725
+        (1.0 + _PLAN_PADR * 0.42, 0.810, "1'-0\"", _FS_T, 0),
+    ]
+    # ---- Bar-tag zones ----
+    # Anchors are this base's own dots: the top mat at y 0.847, the lower "A"
+    # bars at 0.766, the hoop corner at (0.739, 0.799), and the wall's single
+    # dot column at x 0.174 running down from the deck.
+    zn = [
+        ("deck",            0.418, 0.847),
+        ("expanded_strip",  0.578, 0.847),
+        ("grate_level",     0.739, 0.799),
+        ("gutter",          0.418, 0.766),
+        # One wall, one dot column. "left"/"right" mean nothing on a corner
+        # cut taken along L2, so only the families this view can name by
+        # HEIGHT are registered; the plan keeps the by-direction ones.
+        ("wall_upper",      0.174, 0.649),
+        ("wall_grate_side", 0.173, 0.524),
+        ("wall_bottom",     0.174, 0.399),
+        ("wall_lower",      0.174, 0.275),
+        ("corner_outside",  0.177, 0.766),
+    ]
+    return _plan_overlay_png(
+        "sectiong-g.png",
+        "SECTION G-G — EXPANDED TYPE G2 OR G4 (D72B)", labels,
+        padl=0.04, padr=_PLAN_PADR, zones=zn, fs_scale="auto",
+        legend=["hoop type B + upper/lower \"A\" bars (Table 2)",
+                "3\" fillet, 1\" chamfer", "#5 corner @ 6, 1.5L1"])
+
+
+# ── The no-pipe plans ────────────────────────────────────────────────────────
+# D72B draws every G plan with a pipe stub, but the engine models no pipe for
+# G1/G3/G5 -- there is no pipe input on the template and no pipe bar in the
+# barlist -- so the no-pipe trace is the one that matches what gets fabricated.
+# It rides alongside the with-pipe page rather than replacing it: the pipe
+# version is the sheet as printed, and a detailer wants both in front of them.
+
+def _plan_g1_nopipe() -> bytes | None:
+    return _plan_std_g("g1nopipedrawing.png", "TYPE G1, NO PIPE (D72B)", slots=dict(
+        rt=0.909, rm=0.561, rb=0.214,
+        by=0.015, bl=0.084, bm=0.303, br=0.522,
+        hx=0.090, hy=0.561))
+
+
+def _plan_g3_nopipe() -> bytes | None:
+    return _plan_std_g("g3nopipedrawing.png", "TYPE G3, NO PIPE (D72B)", slots=dict(
+        rt=0.906, rm=0.560, rb=0.217,
+        by=0.015, bl=0.109, bm=0.319, br=0.531,
+        hx=0.115, hy=0.560))
+
+
+def _plan_g5_nopipe() -> bytes | None:
+    return _plan_std_g("g5nopipedrawing.png", "TYPE G5, NO PIPE (D72B)", slots=dict(
+        rt=0.908, rm=0.562, rb=0.219,
+        by=0.015, bl=0.088, bm=0.305, br=0.522,
+        hx=0.095, hy=0.562))
+
+
 def _sect_hh() -> bytes | None:
     """Section H-H: the STANDARD G2/G4 corner (the expanded one is F-F). T is
     live on the bottom row; L1 stays a letter, as it does on the plan, because
@@ -6426,17 +6502,25 @@ def _plan_junc_cuts() -> bytes | None:
 
 # One or more standard-plan SECTION pages per template, in gallery order.
 _SECTION_VIEW_FN: dict[str, list] = {
-    "G1 Inlet":          [("Section A-A (D72B)", _sect_g1)],
-    "G3 Inlet":          [("Section B-B (D72B)", _sect_g3)],
+    # The no-pipe plan rides as a second page: D72B prints the stub, the
+    # engine models none, and both are worth having in front of you.
+    "G1 Inlet":          [("Standard Plan, No Pipe (D72B)", _plan_g1_nopipe),
+                          ("Section A-A (D72B)", _sect_g1)],
+    "G3 Inlet":          [("Standard Plan, No Pipe (D72B)", _plan_g3_nopipe),
+                          ("Section B-B (D72B)", _sect_g3)],
     "G2 Inlet":          [("Section C-C (D72B)", _sect_g2),
                           ("Section H-H (D72B)", _sect_hh)],
     "G4 Inlet":          [("Section C-C (D72B)", _sect_g2),
                           ("Section H-H (D72B)", _sect_hh)],
-    "G5 Inlet":          [("Section D-D (D72B)", _sect_g5)],
+    "G5 Inlet":          [("Standard Plan, No Pipe (D72B)", _plan_g5_nopipe),
+                          ("Section D-D (D72B)", _sect_g5)],
     "G6 Inlet":          [("Section E-E (D72B)", _sect_g6)],
-    # Section F-F is deregistered, not deleted: _sect_g2_expanded and its zone
-    # set are intact, so putting it back is this one line again.
+    # Section F-F stays deregistered, not deleted: _sect_g2_expanded and its
+    # zone set are intact, so putting it back is one line. G-G is the other
+    # cut through the same corner -- along the L2 extension rather than across
+    # it -- and it is the one that carries L2, so it earns its page.
     # "G2 Expanded Inlet": [("Section F-F (D72B)", _sect_g2_expanded)],
+    "G2 Expanded Inlet": [("Section G-G (D72B)", _sect_g_gg)],
     # The grate-seat detail is shared across the GT types (one base, no
     # per-type geometry on it) — see the note in _sect_gt_aa.
     "GT1 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],

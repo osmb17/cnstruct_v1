@@ -19,13 +19,16 @@ Generated 2026-09-06 by walking `_SECTION_VIEW_FN` / `_PLAN_VIEW_FN` /
 
 ## Drawn already, just not wired
 
-No new drawing needed for any of these.
-
 | Page | Base | State |
 |---|---|---|
-| G2/G4 Section F-F | `g2expandedsecf-f.png` | `_sect_g2_expanded` and its zones are intact; the registry line is commented out |
-| G-inlet Section G-G | `sectiong-g.png` | never wired; the deck/curb corner with the hoop and the wall below |
-| G1/G3/G5 no-pipe plans | `g1nopipedrawing.png`, `g3nopipedrawing.png`, `g5nopipedrawing.png` | never wired; the plan variants for an inlet with no pipe |
+| G2/G4 Section F-F | `g2expandedsecf-f.png` | still deregistered on purpose. `_sect_g2_expanded` and its zones are intact, so putting it back is one line |
+
+Wired 2026-09-06: **Section G-G** (`sectiong-g.png`) now serves G2 Expanded --
+it is the cut along the L2 extension, so it is the page that carries L2 -- and
+the **no-pipe plans** ride as a second gallery page on G1/G3/G5. D72B prints
+every G plan with a pipe stub, but the G Inlet template has no pipe input and
+the barlist has no pipe bar, so the no-pipe trace is the one that matches what
+gets fabricated; the printed version stays alongside it.
 
 ## Needs drawing, ranked by what it unblocks
 
