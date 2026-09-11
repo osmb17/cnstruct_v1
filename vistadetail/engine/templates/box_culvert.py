@@ -51,6 +51,17 @@ class BoxCulvertTemplate(BaseTemplate):
             # before the roof pour. Stock length and weight are the same either
             # way -- the field bend consumes the same deduction -- so barlist
             # totals do not move; only the shop drawing changes.
+            # D80 Note 5: the haunch C-bars only exist under a paving notch,
+            # so they are off by default and this asks the question. Advanced
+            # (not in PRIMARY_INPUTS): most culverts have no notch, and a
+            # question every job has to answer "No" to is noise.
+            InputField(
+                "paving_notch", str, label="Paving Notch",
+                choices=["No", "Yes"], default="No",
+                hint="Yes adds the #5 C-bar haunch stirrups at the four inside "
+                     "corners per D80 Note 5. Only when the plan calls a "
+                     "paving notch",
+            ),
             InputField(
                 "b_bar_roof_tail", str, label="Wall b-bar roof tail",
                 choices=["U-bar (shop bent)", "Straight (field bent)"],
@@ -77,8 +88,7 @@ class BoxCulvertTemplate(BaseTemplate):
             "rule_bc_i_bars",
             "rule_bc_roof_long_bars",
             "rule_bc_well_spreaders",
-            # rule_bc_haunch_bars: D80 Note 5 — only for paving notch condition.
-            # Re-enable when paving_notch input is added to the template.
+            "rule_bc_haunch_bars",       # HC1 — only when paving_notch = Yes
             "rule_bc_validate",
         ]
 

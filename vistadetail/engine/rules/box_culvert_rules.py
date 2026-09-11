@@ -751,6 +751,13 @@ def rule_bc_haunch_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     leg_a = leg_b  = 12\" (1'-0\" haunch dimension)
     stock = 2*(12+12) − bend_reduce('shape_2', '#5')
     """
+    # Note 5 ties these to the paving notch; without one there is no haunch
+    # to stirrup. Asked in Advanced, default No.
+    if str(getattr(p, "paving_notch", "No")).strip().lower() != "yes":
+        logger.ok("No paving notch — HC1 haunch bars omitted (D80 Note 5).",
+                  source="BoxCulvertRules")
+        return []
+
     L_in = getattr(p, "barrel_length_ft", 20.0) * 12.0
     qty_per_corner = math.floor(L_in / 12) + 1
     qty = 4 * qty_per_corner

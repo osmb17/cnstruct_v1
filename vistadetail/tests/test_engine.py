@@ -6587,3 +6587,42 @@ class TestRingLingo:
         rings = [b for b in bars if b.source_rule == "rule_cage_hoops_standard"][0]
         assert rings.qty == 5 + 2 * 2      # the @12 course plus 2 at each end
         assert "extra each end" in rings.notes
+
+
+class TestBoxCulvertPavingNotch:
+    """D80 Note 5: the #5 C-bar haunch stirrups exist only under a paving
+    notch. The rule was written and left switched off; it is now asked as an
+    Advanced question, default No (Waldo, 2026-09-10)."""
+
+    @staticmethod
+    def _hc1(option):
+        tpl = TEMPLATE_REGISTRY["Box Culvert"]
+        raw = tpl.input_defaults()
+        raw["paving_notch"] = option
+        bars = generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
+        return [b for b in bars if b.source_rule == "rule_bc_haunch_bars"]
+
+    def test_default_is_no_notch_and_no_haunch_bars(self):
+        tpl = TEMPLATE_REGISTRY["Box Culvert"]
+        assert tpl.input_defaults()["paving_notch"] == "No"
+        assert self._hc1("No") == []
+
+    def test_yes_adds_the_note_5_haunch_bars(self):
+        """20' barrel: 4 corners x (floor(240/12)+1) = 4 x 21 = 84."""
+        rows = self._hc1("Yes")
+        assert len(rows) == 1
+        hc = rows[0]
+        assert hc.size == "#5" and hc.qty == 84
+        assert hc.leg_a_in == pytest.approx(12.0)      # 1'-0" haunch
+
+    def test_asked_in_advanced_not_inline(self):
+        from web.defaults import PRIMARY_INPUTS
+        assert "paving_notch" not in PRIMARY_INPUTS["Box Culvert"]
+
+    def test_saved_jobs_without_the_field_are_unchanged(self):
+        """A job saved before the field existed must generate as it did."""
+        tpl = TEMPLATE_REGISTRY["Box Culvert"]
+        raw = tpl.input_defaults()
+        raw.pop("paving_notch")
+        bars = generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
+        assert not [b for b in bars if b.source_rule == "rule_bc_haunch_bars"]
