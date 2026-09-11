@@ -6626,3 +6626,40 @@ class TestBoxCulvertPavingNotch:
         raw.pop("paving_notch")
         bars = generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
         assert not [b for b in bars if b.source_rule == "rule_bc_haunch_bars"]
+
+
+class TestRingLingoRunOn:
+    """Clauses run together without a comma, the way Dane types them."""
+
+    @staticmethod
+    def _z(text):
+        from vistadetail.engine.rules.cage_rules import parse_ring_lingo
+        return parse_ring_lingo(text).zones
+
+    def test_then_between_zones(self):
+        assert self._z("4 @3 then 6 @6 then rings @12oc") == \
+               [(4, 3.0), (6, 6.0), (None, 12.0)]
+
+    def test_then_before_a_balance_word(self):
+        assert self._z("3@3 then bal@12") == [(3, 3.0), (None, 12.0)]
+
+    def test_comma_then_is_one_clause_not_a_stray_comma(self):
+        assert self._z("3 #3 rings in top 6 inches, then #3 rings at 12oc") == \
+               [(3, 2.0), (None, 12.0)]
+
+    def test_trailing_after_that_is_left_alone(self):
+        """"rings at 12oc after that" with nothing following is the balance."""
+        assert self._z("3 rings in top 5in, rings at 12oc after that")[-1] == (None, 12.0)
+
+    def test_two_examples_run_together_are_still_invalid(self):
+        """Dane's email ran two separate examples into one line. Read as a
+        single schedule that is balance-then-count, which is rightly refused
+        rather than silently truncated."""
+        from vistadetail.engine.rules.cage_rules import RingScheduleError
+        with pytest.raises(RingScheduleError, match="last"):
+            self._z('3 rings in top 5in, rings at 12oc after that 5 @3"oc in top')
+
+    def test_a_real_stray_comma_is_still_caught(self):
+        from vistadetail.engine.rules.cage_rules import RingScheduleError
+        with pytest.raises(RingScheduleError, match="stray comma"):
+            self._z("3@3,,bal@12")

@@ -115,6 +115,12 @@ _DEPTH_RE = re.compile(
     r"(?:in|for|within|over)\s+(?:the\s+)?top\s+([\d.]+)\s*"
     r"(\'|ft|feet|foot|\"|in\b|inch(?:es)?)?", re.I)
 _LEAD_COUNT_RE = re.compile(r"^\s*(\d+)\s*(?=#|\s|[a-z@])", re.I)
+# A run-on clause boundary: the connective, then the start of a new zone (a
+# count, a bar size, or a ring word). A bare trailing "after that" stays put.
+_RUNON_RE = re.compile(
+    r"\b(?:after\s+that|and\s+then|then)\s+"
+    r"(?=\d|#|rings?\b|ties?\b|hoops?\b|bal\b|balance\b|rest\b|remainder\b)",
+    re.I)
 
 
 def _to_inches(value: str, unit: str | None) -> float:
@@ -206,15 +212,25 @@ def parse_ring_lingo(text: str) -> RingSchedule:
     for m in _EXTRA_RE.finditer(raw):
         extras += int(m.group(1))
 
+    # Dane runs clauses together without a comma -- "rings at 12oc after that
+    # 5 @3oc in top" -- so inside each comma-separated chunk a clause also
+    # breaks at "after that" / "then" / "and then" when a new zone follows.
+    # A chunk that merely STARTS with the connective (", then #3 rings") is
+    # one clause, not a stray comma.
     zones: list[tuple[int | None, float]] = []
-    for i, chunk in enumerate(raw.split(","), start=1):
-        tok = chunk.strip()
-        if not tok:
+    i = 0
+    for chunk in raw.split(","):
+        if not chunk.strip():
             raise RingScheduleError(
-                f"zone {i}: empty (a stray comma in \"{raw}\"?)")
-        z = _parse_clause(tok, i)
-        if z is not None:
-            zones.append(z)
+                f"zone {i + 1}: empty (a stray comma in \"{raw}\"?)")
+        for part in _RUNON_RE.split(chunk):
+            tok = part.strip()
+            if not tok:
+                continue                      # the connective itself
+            i += 1
+            z = _parse_clause(tok, i)
+            if z is not None:
+                zones.append(z)
 
     if not zones:
         raise RingScheduleError(
