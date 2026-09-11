@@ -5745,7 +5745,7 @@ def _plan_l_headwall() -> bytes | None:
 
 def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
                      interior: str, floor: str, hs_int=None,
-                     extra_zones=None) -> bytes | None:
+                     extra_zones=None, anchors=None) -> bytes | None:
     """G-inlet section: live H on the right column, live T + fixed interior on
     the bottom row. ``hy``/``fy`` are (top, bottom) tick pairs for the H and
     floor segments; ``by`` the bottom arrow line; ``bx`` its three tick pairs."""
@@ -5806,16 +5806,37 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
     # place -- a pipe ring, a deck mat -- comes from the caller, which knows
     # its own sheet. Same (name, x, y) form, same base-image fractions.
     zn += list(extra_zones or ())
+    # ``anchors`` pins named zones onto the steel this base actually draws:
+    # {name: (x, y)} read off its own dot centres (_bar_dots). The shared
+    # geometry above puts a zone in the right wall; this puts it on the bar.
+    # A section's horizontals are its dots and its verticals are the lines
+    # through them, so an anchor for a vertical family sits ON the line
+    # between two dots, where the snap leaves it alone.
+    if anchors:
+        zn = [(n, *anchors[n]) if n in anchors else (n, x, y) for n, x, y in zn]
     return _plan_overlay_png(fname, title, labels,
                              padl=0.04, padr=_PLAN_PADR, zones=zn)
 
 
 def _sect_g1() -> bytes | None:
+    # A-A is the cut across the 2'-0" width, so the two walls on the page are
+    # the 3' walls: TL (top 2'-0") and HL (below it) are their dots, VB is the
+    # vertical line the dots sit on, and the invert mat is the bottom row.
+    # Dot columns x 0.191 (left) / 0.613 (right); floor row y 0.262.
     return _section_overlay(
         "g1A-Adrawing.png", "SECTION A-A — TYPE G1 (D72B)",
         hy=(0.935, 0.303), fy=(0.303, 0.205), by=0.052,
         bx=((0.159, 0.242), (0.242, 0.571), (0.571, 0.653)),
-        interior="2'-0\"", floor="8\"")
+        interior="2'-0\"", floor="8\"",
+        anchors={
+            "wall_upper":     (0.613, 0.824),   # TL, second dot from the top
+            "wall_lower":     (0.191, 0.404),   # HL, lowest dot, left wall
+            "wall_perimeter": (0.613, 0.625),   # VB, on the vertical between dots
+            "floor":          (0.339, 0.262),   # BM1/BM2, invert mat
+            "curb":           (0.191, 0.893),   # top dot, left wall
+            "wall_left":      (0.191, 0.617),   # on the vertical, left wall
+            "wall_right":     (0.613, 0.756),   # right wall dot
+        })
 
 
 def _sect_g3() -> bytes | None:
@@ -6048,9 +6069,16 @@ def _sect_hh() -> bytes | None:
 # not overlap: dots run fill 0.83-1.00 at aspect 0.75-1.00, arrowheads
 # fill 0.50-0.62 at aspect 0.45-2.00.
 
-_DOT_ERODE_ROUNDS = 2
+# How many erosions it takes depends on the trace's line weight, not on its
+# pixel size: the junction bases draw 2 px lines and 10 px dots and are clean
+# after two rounds, while the G-inlet bases draw the concrete outline 15 px
+# heavy, which after two rounds is still one blob joining every dot on the
+# wall. So the count is chosen per base, as the round count that yields the
+# most round cores -- too few rounds and the dots are still tied together by
+# line stubs, too many and the small ones are gone.
+_DOT_ERODE_ROUNDS = range(2, 13)
 _DOT_MIN_CORE_PX  = 6      # below this a core is noise, or a 1 px line crossing
-_DOT_MIN_FILL     = 0.72   # core area / bounding box -- round and solid
+_DOT_MIN_FILL     = 0.68   # core area / bounding box -- round and solid
 _DOT_ASPECT       = (0.65, 1.55)
 
 
@@ -6076,36 +6104,50 @@ def _bar_dots(fname: str, inset: float = 0.0) -> tuple:
     if img is None:
         return ()
     m = _np.asarray(img.mean(axis=2) < 128)
-    for _ in range(_DOT_ERODE_ROUNDS):
-        m = _erode(m)
     ih, iw = m.shape
-    ys, xs = _np.nonzero(m)
-    seen = set(zip(ys.tolist(), xs.tolist()))
-    out = []
-    while seen:
-        stack = [seen.pop()]
-        pts = [stack[0]]
-        while stack:                      # 8-connected flood fill
-            y, x = stack.pop()
-            for dy in (-1, 0, 1):
-                for dx in (-1, 0, 1):
-                    p = (y + dy, x + dx)
-                    if p in seen:
-                        seen.discard(p)
-                        stack.append(p)
-                        pts.append(p)
-        if len(pts) < _DOT_MIN_CORE_PX:
-            continue
-        yy = [p[0] for p in pts]
-        xx = [p[1] for p in pts]
-        w = max(xx) - min(xx) + 1
-        h = max(yy) - min(yy) + 1
-        if not (_DOT_ASPECT[0] <= w / h <= _DOT_ASPECT[1]):
-            continue                      # arrowhead: elongated along the line
-        if len(pts) / float(w * h) < _DOT_MIN_FILL:
-            continue                      # arrowhead: a triangle in its box
-        out.append((sum(xx) / len(pts) / iw, 1 - sum(yy) / len(pts) / ih))
-    return tuple(out)
+
+    def _round_cores(mask):
+        ys, xs = _np.nonzero(mask)
+        seen = set(zip(ys.tolist(), xs.tolist()))
+        out = []
+        while seen:
+            stack = [seen.pop()]
+            pts = [stack[0]]
+            while stack:                  # 8-connected flood fill
+                y, x = stack.pop()
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        p = (y + dy, x + dx)
+                        if p in seen:
+                            seen.discard(p)
+                            stack.append(p)
+                            pts.append(p)
+            if len(pts) < _DOT_MIN_CORE_PX:
+                continue
+            yy = [p[0] for p in pts]
+            xx = [p[1] for p in pts]
+            w = max(xx) - min(xx) + 1
+            h = max(yy) - min(yy) + 1
+            if not (_DOT_ASPECT[0] <= w / h <= _DOT_ASPECT[1]):
+                continue                  # arrowhead: elongated along the line
+            if len(pts) / float(w * h) < _DOT_MIN_FILL:
+                continue                  # arrowhead: a triangle in its box
+            out.append((sum(xx) / len(pts) / iw, 1 - sum(yy) / len(pts) / ih))
+        return out
+
+    best: list = []
+    rounds_done = 0
+    for k in _DOT_ERODE_ROUNDS:
+        while rounds_done < k:
+            m = _erode(m)
+            rounds_done += 1
+        if not m.any():
+            break
+        found = _round_cores(m)
+        # >= so a tie goes to the deeper erosion: same dots, fewer stubs.
+        if len(found) >= len(best):
+            best = found
+    return tuple(best)
 
 
 def _on_bars(fname: str, zones, radius: float = 0.015, inset: float = 0.0):
