@@ -30,18 +30,18 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                     address, city_state_zip, phone, email, website, license_no).
     """
     from reportlab.lib import colors as rc
-    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.pagesizes import landscape, letter
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import inch
     from reportlab.platypus import (
-        Image as RLImage, KeepTogether, Paragraph,
-        SimpleDocTemplate, Spacer, Table, TableStyle,
+        BaseDocTemplate, Frame, Image as RLImage, KeepTogether, NextPageTemplate,
+        PageBreak, PageTemplate, Paragraph, Spacer, Table, TableStyle,
     )
     from collections import defaultdict as _dd
     from xml.sax.saxutils import escape as _esc
     from vistadetail.engine.hooks import BAR_WEIGHT_LB_FT as _WLBFT
     from vistadetail.engine.calculator import barlist_total_weight_lb
-    from web import diagram_gen
+    from web import bar_zones, diagram_gallery, diagram_gen
 
     # ── Palette — near-black ink, quiet grays, hairlines ─────────────────────
     _INK    = rc.HexColor("#141414")    # primary text
@@ -119,24 +119,50 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     edited  = (ji.get("Edited by") or "").strip()
     today   = str(ji.get("Date") or date.today())
 
-    def _footer(canvas, doc_):
+    # The barlist is portrait; the shop drawings that follow it are landscape,
+    # because a section is wide and a detailer reads it at the size it prints.
+    # setPageSize on the page's own onPage callback is what makes one document
+    # carry both.
+    SHOP_W = landscape(letter)[0] - 1.1 * inch      # 9.9"
+    SHOP_H = landscape(letter)[1] - 1.1 * inch      # 7.4"
+
+    def _footer(canvas, doc_, usable_w=PAGE_W):
         canvas.saveState()
         y = 0.38 * inch
         canvas.setStrokeColor(_HAIR)
         canvas.setLineWidth(0.5)
-        canvas.line(0.55 * inch, y + 9, 0.55 * inch + PAGE_W, y + 9)
+        canvas.line(0.55 * inch, y + 9, 0.55 * inch + usable_w, y + 9)
         canvas.setFont("Helvetica", 6.5)
         canvas.setFillColor(_FAINT)
         canvas.drawString(0.55 * inch, y, f"CNSTRUCT  ·  {template_name}  ·  {today}")
-        canvas.drawRightString(0.55 * inch + PAGE_W, y, f"Sheet {doc_.page}")
+        canvas.drawRightString(0.55 * inch + usable_w, y, f"Sheet {doc_.page}")
         canvas.restoreState()
 
+    def _on_body(canvas, doc_):
+        canvas.setPageSize(letter)
+        _footer(canvas, doc_, PAGE_W)
+
+    def _on_shop(canvas, doc_):
+        canvas.setPageSize(landscape(letter))
+        _footer(canvas, doc_, SHOP_W)
+
     buf = io.BytesIO()
-    doc = SimpleDocTemplate(
+    doc = BaseDocTemplate(
         buf, pagesize=letter,
         leftMargin=0.55*inch, rightMargin=0.55*inch,
         topMargin=0.5*inch,  bottomMargin=0.6*inch,
     )
+    doc.addPageTemplates([
+        PageTemplate(id="body", onPage=_on_body, pagesize=letter,
+                     frames=[Frame(0.55*inch, 0.6*inch, PAGE_W,
+                                   letter[1] - 1.1*inch, id="body",
+                                   leftPadding=0, rightPadding=0,
+                                   topPadding=0, bottomPadding=0)]),
+        PageTemplate(id="shop", onPage=_on_shop, pagesize=landscape(letter),
+                     frames=[Frame(0.55*inch, 0.6*inch, SHOP_W, SHOP_H, id="shop",
+                                   leftPadding=0, rightPadding=0,
+                                   topPadding=0, bottomPadding=0)]),
+    ])
     elems = []
 
     # ── Header — title left, job meta right, one strong rule below ──────────
@@ -208,6 +234,11 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                   for l, v in pairs]
         return Paragraph("&nbsp;&nbsp;·&nbsp;&nbsp;".join(chunks), dims_s)
 
+    # Every drawing this structure has, in sheet order: the page-1 detail is the
+    # first of them, and the marked-up shop sheets at the back are the whole set.
+    _params_diag = diagram_gallery.add_diagram_annotations(params_raw or {})
+    _gallery = diagram_gallery.render_gallery(template_name, _params_diag)
+
     if params_raw and template:
         # Fields the header already says, or that a filled-in ring schedule
         # supersedes -- printing "Ring Spacing 16" next to a schedule of
@@ -264,10 +295,12 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         # The live diagram already labels its own fields (X, T, ...), so the
         # PDF only lists what the drawing does NOT show: the remaining inputs
         # and the computed geometry, stacked quietly to the left.
-        _diag_png = diagram_gen.get_diagram_live(template_name, params_raw or {})
+        _diag_png = next((v["png"] for v in _gallery
+                          if v["kind"] == "detail"), None)
         if _diag_png:
             shown = set(getattr(diagram_gen, "_FIELD_LABELS", {})
-                        .get(template_name, {}).keys())
+                        .get(diagram_gen.diagram_key(template_name, _params_diag),
+                             {}).keys())
             side = ([(l, v) for f, l, v in entries if f not in shown]
                     + computed)
 
@@ -467,5 +500,26 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     elems.append(KeepTogether([Paragraph("MATERIAL TAKEOFF", sect_s),
                                Spacer(1, 4), wt_tbl]))
 
-    doc.build(elems, onFirstPage=_footer, onLaterPages=_footer)
+    # ── Shop drawings — every view, one landscape sheet each ────────────────
+    # A barlist says what to bend; these say where it goes. Detailers and
+    # contractors work off the marked-up sections, so all of them ship, not
+    # just the one the title page shows.
+    if _gallery:
+        from web.pdf_shopdrawings import build_pages as _shop_pages
+
+        def _zone_map_for(view_name):
+            return (bar_zones.zone_map(template_name, view_name)
+                    or bar_zones.zone_map(template_name))
+
+        sub = "  ·  ".join(x for x in (template_name, project, job_num) if x)
+        sheets = _shop_pages(_gallery, bars, _zone_map_for, template_name,
+                             SHOP_W, SHOP_H, sub)
+        elems.append(NextPageTemplate("shop"))
+        elems.append(PageBreak())
+        for i, sheet in enumerate(sheets):
+            if i:
+                elems.append(PageBreak())
+            elems.append(sheet)
+
+    doc.build(elems)
     return buf.getvalue()

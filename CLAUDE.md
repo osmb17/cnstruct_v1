@@ -44,12 +44,18 @@ web/                        Rendering + config helpers imported by api/main.py
   defaults.py               PRIMARY_INPUTS dict: inline vs Advanced fields
   caltrans_tables.py        Caltrans lookup tables (D-sheet)
   diagram_gen.py            Live 2D diagram rendering (matplotlib)
+  diagram_gallery.py        render_gallery(): the ordered view set (2D detail,
+                            standard plan, each section, iso) that BOTH
+                            /api/diagram and the PDF export walk
   iso_dispatch.py           Routes template → isometric 3D-fold renderer
   *_iso.py, iso_common.py   Per-template isometric renderers
   shapes.py                 Bar-shape drawings for the barlist Type column
   pdf_gen.py exporters.py   PDF / CSV / XML / XLSX export; make_release_xml()
                             emits aSa "ReleaseExchange" XML for shop import
                             (golden reference: SM3274, see the fixtures README)
+  pdf_shopdrawings.py       The marked-up drawing sheets at the back of the PDF:
+                            one landscape sheet per gallery view, every bar
+                            called out on a leader (zones + bar_zones)
   assistant.py              Assistant prompt/config
 vistadetail/engine/         The calculation engine (pure Python, no UI imports)
   schema.py                 BarRow, InputField, Params, fmt_inches
@@ -244,3 +250,8 @@ Convention: open accuracy questions are tracked in these files, NOT surfaced as 
 - The "Advanced" expander appears when any field is missing from PRIMARY_INPUTS
 - New rule gives "unknown rule": you registered in one registry but not the other
 - Diagrams run headless: keep `MPLBACKEND=Agg` assumptions (no GUI matplotlib calls)
+- The PDF export renders the WHOLE gallery, so a new section view ships to
+  customers the moment it is registered in `_SECTION_VIEW_FN` — check it reads
+  at landscape-letter size, not just in the app's viewer
+- A bar only gets a leader tag on a view whose renderer called `zone()` for it;
+  no entry is a normal state, not a bug

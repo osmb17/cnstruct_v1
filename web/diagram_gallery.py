@@ -1,0 +1,107 @@
+"""
+web/diagram_gallery.py — one gallery render, shared by the app and the export.
+
+The drawings a job needs are not one picture: a junction structure is a plan,
+five sections, a cut key and an isometric, and a detailer marks up every one of
+them. Both the live gallery (/api/diagram) and the PDF export walk the same
+ordered set, so the order and the labels are decided here rather than in each
+caller.
+
+get_diagram_live() and friends mutate module-level globals in web/diagram_gen
+(the pending zone/hotspot queues), so every render in the process funnels
+through _GALLERY_LOCK. It is re-entrant: a caller that already holds it can
+still ask for a gallery.
+"""
+from __future__ import annotations
+
+import threading
+from typing import Any
+
+# Re-entrant so a caller already inside a render (or a nested export) does not
+# deadlock itself.
+_GALLERY_LOCK = threading.RLock()
+
+
+def add_diagram_annotations(params_raw: dict[str, Any]) -> dict[str, Any]:
+    """Add the synthetic _ft keys the live diagram uses for dimension labels.
+
+    Any template with x_dim_ft / y_dim_ft + wall_thick_in gets computed interior
+    dimensions, and G2 Inlet gets its derived Y exterior (fixed 35.375" interior
+    + 2T). Diagram-only — never fed to the engine.
+    """
+    p = dict(params_raw)
+    try:
+        t_in = float(p.get("wall_thick_in", 0) or 0)
+        x_ft = p.get("x_dim_ft")
+        y_ft = p.get("y_dim_ft")
+        if t_in and x_ft is not None:
+            p["_inside_x_ft"] = max(0.0, float(x_ft) - 2 * t_in / 12.0)
+        if t_in and y_ft is not None:
+            p["_inside_y_ft"] = max(0.0, float(y_ft) - 2 * t_in / 12.0)
+        # G2 Inlet: Y interior is fixed at 35.375" per D72B; Y ext = int + 2T.
+        # When the user overrides Y, that value IS the exterior — carry it through
+        # so the diagram's Y label keeps showing a number instead of going blank.
+        if t_in and "_y_ext_ft" not in p and x_ft is not None:
+            p["_y_ext_ft"] = (float(y_ft) if y_ft is not None
+                              else (35.375 + 2 * t_in) / 12.0)
+    except (TypeError, ValueError):
+        pass
+    return p
+
+
+def render_gallery(template_name: str,
+                   params_raw: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Every drawing this template has, in sheet order.
+
+    Returns ``[{"kind", "name", "png", "hotspots", "zones"}, ...]``: the 2D detail,
+    the standard-plan overlay, each standard-plan section, then the isometric.
+    Views a template does not have are simply absent, and a renderer that raises
+    never drops the ones around it.
+
+    Zones and hotspots have to be drained immediately after their own render,
+    before the next one clears them — that sequencing is the reason this lives
+    in one place.
+    """
+    from web import diagram_gen
+
+    params_raw = dict(params_raw or {})
+    views: list[dict[str, Any]] = []
+    with _GALLERY_LOCK:
+        png = diagram_gen.get_diagram_live(template_name, params_raw)
+        if png:
+            views.append({
+                "kind": "detail",
+                "name": diagram_gen.get_gallery_2d_label(template_name, params_raw),
+                "png": png,
+                "hotspots": diagram_gen.take_hotspots(),
+                "zones": diagram_gen.take_zones(),
+            })
+        plan_png = diagram_gen.get_plan_view_live(template_name, params_raw)
+        if plan_png:
+            views.append({
+                "kind": "plan",
+                "name": diagram_gen.get_plan_view_label(template_name, params_raw),
+                "png": plan_png,
+                "hotspots": diagram_gen.take_hotspots(),
+                "zones": diagram_gen.take_zones(),
+            })
+        for sect_name, sect_png, sect_spots, sect_zones in \
+                diagram_gen.get_section_views_live(template_name, params_raw):
+            views.append({"kind": "section", "name": sect_name, "png": sect_png,
+                          "hotspots": list(sect_spots), "zones": dict(sect_zones)})
+        iso_png = _render_iso(template_name, params_raw)
+        if iso_png:
+            # The iso registers its zones through the same mechanism (projected
+            # from the 3D frame), so they come off the same queue.
+            views.append({"kind": "iso", "name": "Isometric View", "png": iso_png,
+                          "hotspots": [], "zones": diagram_gen.take_zones()})
+    return views
+
+
+def _render_iso(template_name: str, params_raw: dict[str, Any]) -> bytes | None:
+    """3D isometric PNG for the template + inputs, or None (no iso / render fail)."""
+    try:
+        from web import iso_dispatch
+        return iso_dispatch.get_iso_live(template_name, params_raw)
+    except Exception:
+        return None

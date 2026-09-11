@@ -52,7 +52,7 @@ from vistadetail.engine.templates import (
     resolve_template as _resolve_registry_name,
 )
 from vistadetail.engine.units import parse_ft_in
-from web import bar_zones, diagram_gen
+from web import bar_zones, diagram_gallery, diagram_gen
 
 from api.serializers import (
     bar_row_to_dict,
@@ -70,11 +70,6 @@ if _SENTRY_DSN:
         sentry_sdk.init(dsn=_SENTRY_DSN, traces_sample_rate=0.0, send_default_pii=False)
     except Exception as _exc:  # never let telemetry wiring take the API down
         logging.getLogger("cnstruct").warning("Sentry init failed: %s", _exc)
-
-# get_diagram_live() mutates module-level globals in web/diagram_gen, so it is
-# not thread-safe. Serialize diagram rendering with a lock (cheap relative to
-# the matplotlib render itself).
-_DIAGRAM_LOCK = threading.Lock()
 
 # Preferred template display order. Unknown/extra templates are
 # appended in registry order so nothing silently disappears.
@@ -283,6 +278,10 @@ class GenerateRequest(BaseModel):
     bars: Optional[list[dict[str, Any]]] = None
     # Who edited the rows — stamped on the export as "Edited by".
     edited_by: str = ""
+
+
+class CageCalloutRequest(BaseModel):
+    text: str
 
 
 class SaveRunRequest(BaseModel):
@@ -580,30 +579,12 @@ def _build_params(template, inputs: dict[str, Any]) -> dict[str, Any]:
 
 
 def _add_diagram_annotations(params_raw: dict[str, Any]) -> dict[str, Any]:
-    """Add the synthetic _ft keys the live diagram uses for dimension labels.
+    """Synthetic _ft keys the live diagram uses for dimension labels.
 
-    Mirrors app.py: any template with x_dim_ft / y_dim_ft + wall_thick_in gets
-    computed interior dimensions, and G2 Inlet gets its derived Y exterior
-    (fixed 35.375" interior + 2T). Diagram-only — never fed to the engine.
+    Lives in web/diagram_gallery.py so the PDF export annotates identically;
+    kept here as the name the routes already call.
     """
-    p = dict(params_raw)
-    try:
-        t_in = float(p.get("wall_thick_in", 0) or 0)
-        x_ft = p.get("x_dim_ft")
-        y_ft = p.get("y_dim_ft")
-        if t_in and x_ft is not None:
-            p["_inside_x_ft"] = max(0.0, float(x_ft) - 2 * t_in / 12.0)
-        if t_in and y_ft is not None:
-            p["_inside_y_ft"] = max(0.0, float(y_ft) - 2 * t_in / 12.0)
-        # G2 Inlet: Y interior is fixed at 35.375" per D72B; Y ext = int + 2T.
-        # When the user overrides Y, that value IS the exterior — carry it through
-        # so the diagram's Y label keeps showing a number instead of going blank.
-        if t_in and "_y_ext_ft" not in p and x_ft is not None:
-            p["_y_ext_ft"] = (float(y_ft) if y_ft is not None
-                              else (35.375 + 2 * t_in) / 12.0)
-    except (TypeError, ValueError):
-        pass
-    return p
+    return diagram_gallery.add_diagram_annotations(params_raw)
 
 
 def _resolve_template(name: str, req: Any = None):
@@ -635,6 +616,23 @@ def _generate_bars(template, inputs: dict[str, Any], call_ai: bool = False):
 
 def _safe_filename(template_name: str, ext: str) -> str:
     return f"{template_name.replace(' ', '_')}_barlist.{ext}"
+
+
+@app.post("/api/cage/callout")
+def cage_callout(req: CageCalloutRequest) -> dict[str, Any]:
+    """Read a circular-cage callout written the way a pier note or Dane writes
+    it, and hand back the form fields it fills.
+
+    The engine owns the reader (vistadetail/engine/rules/cage_lingo.py); the
+    app applies the fields it returns and shows the "understood" line, so
+    what the box did is visible in the form rather than hidden behind it.
+    Pure text in, no engine run, so it sits on the light rate bucket.
+    """
+    from vistadetail.engine.rules.cage_lingo import parse_cage_lingo
+    text = (req.text or "").strip()
+    if len(text) > 2000:
+        raise HTTPException(status_code=413, detail="callout too long")
+    return parse_cage_lingo(text)
 
 
 @app.post("/api/generate")
@@ -753,11 +751,7 @@ def bend_figure(bend_type: str, request: Request, v: str = "") -> Response:
 
 def _render_iso(template_name: str, params_raw: dict[str, Any]) -> bytes | None:
     """3D isometric PNG for the template + inputs, or None (no iso / render fail)."""
-    try:
-        from web import iso_dispatch
-        return iso_dispatch.get_iso_live(template_name, params_raw)
-    except Exception:
-        return None
+    return diagram_gallery._render_iso(template_name, params_raw)
 
 
 # ── Diagram response cache ────────────────────────────────────────────────────
@@ -822,50 +816,17 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
     if cached is not None:
         return cached
 
-    with _DIAGRAM_LOCK:
-        # Another request may have rendered this exact gallery while we queued
-        # on the lock — the common case when a user types and the debounced
-        # requests overlap. Re-check before paying for the render again.
-        cached = _diag_cache_get(cache_key)
-        if cached is not None:
-            return cached
-        png = diagram_gen.get_diagram_live(template.name, params_raw)
-        # Zones, like hotspots, must be taken right after their own render and
-        # before the next one clears them.
-        png_zones = diagram_gen.take_zones() if png else {}
-        # The live 2D view can carry hotspots too (the cage elevation's ring
-        # zones); drain them right after its render, like the plan view does.
-        png_spots = diagram_gen.take_hotspots() if png else []
-        plan_png = diagram_gen.get_plan_view_live(template.name, params_raw)
-        # Hotspots must be taken right after their render, still under the lock.
-        plan_spots = diagram_gen.take_hotspots() if plan_png else []
-        plan_zones = diagram_gen.take_zones() if plan_png else {}
-        sect_views = diagram_gen.get_section_views_live(template.name, params_raw)
-        iso_png = _render_iso(template.name, params_raw)
-        # The iso registers its zones through the same mechanism (projected
-        # from the 3D frame), so they come off the same queue.
-        iso_zones = diagram_gen.take_zones() if iso_png else {}
+    gallery = diagram_gallery.render_gallery(template.name, params_raw)
 
     def _uri(b: bytes | None) -> str | None:
         return ("data:image/png;base64," + base64.b64encode(b).decode()) if b else None
 
-    # Ordered gallery the desktop app pages through: live 2D detail, then the
-    # live isometric. image/iso are kept for back-compat.
-    label_2d = diagram_gen.get_gallery_2d_label(template.name, params_raw)
-    views = []
-    if png:
-        views.append({"name": label_2d, "image": _uri(png),
-                      "hotspots": png_spots, "zones": png_zones})
-    if plan_png:
-        views.append({"name": diagram_gen.get_plan_view_label(template.name, params_raw),
-                      "image": _uri(plan_png), "hotspots": plan_spots,
-                      "zones": plan_zones})
-    for sect_name, sect_png, sect_spots, sect_zones in sect_views:
-        views.append({"name": sect_name, "image": _uri(sect_png),
-                      "hotspots": sect_spots, "zones": sect_zones})
-    if iso_png:
-        views.append({"name": "Isometric View", "image": _uri(iso_png),
-                      "zones": iso_zones})
+    # Ordered gallery the desktop app pages through: live 2D detail, the
+    # standard-plan overlay, each section, then the isometric. image/iso are
+    # kept for back-compat.
+    views = [{"name": v["name"], "image": _uri(v["png"]),
+              "hotspots": v["hotspots"], "zones": v["zones"]}
+             for v in gallery]
     # A bar can sit somewhere different depending on the cut, so each view
     # carries its own map where the table says so. The top-level one below
     # stays as the fallback (and for older clients).
@@ -875,18 +836,20 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
             if per_view:
                 v["bar_zones"] = per_view
 
+    def _of_kind(kind):
+        return next((v["png"] for v in gallery if v["kind"] == kind), None)
+
     payload = {
         "template": template.name,
-        "image": _uri(png),
-        "iso": _uri(iso_png),
+        "image": _uri(_of_kind("detail")),
+        "iso": _uri(_of_kind("iso")),
         "views": views,
         # bar -> zone for this template, keyed "source_rule|rule_mark". The
         # client joins it against the barlist it already holds, so labelling a
         # drawing never costs a second engine run.
         "bar_zones": bar_zones.zone_map(template.name),
     }
-    raw_bytes = sum(len(b) for b in (png, plan_png, iso_png) if b) \
-        + sum(len(b) for _, b, _s, _z in sect_views if b)
+    raw_bytes = sum(len(v["png"]) for v in gallery)
     if raw_bytes:
         # ~4/3 for base64, and the payload holds image/iso twice for back-compat.
         _diag_cache_put(cache_key, payload, int(raw_bytes * 2.7))
