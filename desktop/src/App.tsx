@@ -16,6 +16,7 @@ import type {
 import { proHealthOk, uploadProJob } from './proApi'
 import type { Bar, FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
+import CageCallout from './components/CageCallout'
 import { TEMPLATE_LAYOUTS } from './templateLayouts'
 import BarlistTable, { askRayQuestion } from './components/BarlistTable'
 import ReviewTable from './components/ReviewTable'
@@ -922,6 +923,10 @@ export default function App() {
             </button>
           )}
 
+          {schema && selected && baseTemplate(selected) === 'Circular Cage' && (
+            <CageCallout onFill={(fills) => setValues((v) => ({ ...v, ...fills }))} />
+          )}
+
           {schema && (
             <DynamicForm fields={schema.inputs} values={values} onChange={onFieldChange}
               layout={selected ? TEMPLATE_LAYOUTS[baseTemplate(selected)] : undefined} />
@@ -1129,39 +1134,30 @@ export default function App() {
                               )
                             })()}
                           </div>
-                          {multi && (
-                            <>
-                              {(() => {
-                                // Name the destination under each chevron. A bare
-                                // arrow makes you click to find out what is there;
-                                // the gallery mixes plans, cuts and the iso, and
-                                // which one you want is the whole question.
-                                const prev = views[(idx - 1 + views.length) % views.length]
-                                const next = views[(idx + 1) % views.length]
-                                return (
-                                  <>
-                                    <button className="diagram-flag diagram-flag-prev"
-                                            onClick={() => go(-1)} aria-label={`Previous view: ${prev?.name ?? ''}`}
-                                            title={prev?.name}>
-                                      <span aria-hidden="true">‹</span>
-                                      <span className="diagram-flag-name">{prev?.name}</span>
-                                    </button>
-                                    <button className="diagram-flag diagram-flag-next"
-                                            onClick={() => go(1)} aria-label={`Next view: ${next?.name ?? ''}`}
-                                            title={next?.name}>
-                                      <span aria-hidden="true">›</span>
-                                      <span className="diagram-flag-name">{next?.name}</span>
-                                    </button>
-                                  </>
-                                )
-                              })()}
-                            </>
-                          )}
                           <button className="diagram-expand" onClick={() => setDiagFull(true)}
                                   aria-label="Expand diagram"
                                   title="Expand diagram — shows every bar tag">⤢</button>
                         </div>
+                        {/* The pager lives under the drawing, not beside it: the
+                            bar tags hang off both sides of the canvas, and a
+                            chevron at mid-height sat right in the densest run
+                            of them (Waldo 9-11). Each chevron still names its
+                            destination -- the gallery mixes plans, cuts and
+                            the iso, and which one you want is the whole
+                            question. */}
                         <div className="diagram-caption">
+                          {multi && (() => {
+                            const prev = views[(idx - 1 + views.length) % views.length]
+                            return (
+                              <button className="diagram-flag diagram-flag-prev"
+                                      onClick={() => go(-1)}
+                                      aria-label={`Previous view: ${prev?.name ?? ''}`}
+                                      title={prev?.name}>
+                                <span aria-hidden="true">‹</span>
+                                <span className="diagram-flag-name">{prev?.name}</span>
+                              </button>
+                            )
+                          })()}
                           <span className="diagram-view-name">{view.name}</span>
                           {multi && (
                             <span className="diagram-dots">
@@ -1173,6 +1169,18 @@ export default function App() {
                               ))}
                             </span>
                           )}
+                          {multi && (() => {
+                            const next = views[(idx + 1) % views.length]
+                            return (
+                              <button className="diagram-flag diagram-flag-next"
+                                      onClick={() => go(1)}
+                                      aria-label={`Next view: ${next?.name ?? ''}`}
+                                      title={next?.name}>
+                                <span className="diagram-flag-name">{next?.name}</span>
+                                <span aria-hidden="true">›</span>
+                              </button>
+                            )
+                          })()}
                         </div>
                       </div>
                     )

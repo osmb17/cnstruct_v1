@@ -286,16 +286,13 @@ export default function OrderPage({ token }: { token: string }) {
             <div className="diagram-wrap order-diagram">
               <div className="diagram-stage">
                 <img className="diagram-img" src={view.image} alt={`${selected} ${view.name}`} />
-                {multi && (
-                  <>
-                    <button className="diagram-flag diagram-flag-prev" onClick={() => go(-1)}
-                      aria-label="Previous view" title="Previous view">‹</button>
-                    <button className="diagram-flag diagram-flag-next" onClick={() => go(1)}
-                      aria-label="Next view" title="Next view">›</button>
-                  </>
-                )}
               </div>
+              {/* Same caption-row pager as the generator, so the two read alike. */}
               <div className="diagram-caption">
+                {multi && (
+                  <button className="diagram-flag diagram-flag-prev" onClick={() => go(-1)}
+                    aria-label="Previous view" title="Previous view">‹</button>
+                )}
                 <span className="diagram-view-name">{view.name}</span>
                 {multi && (
                   <span className="diagram-dots">
@@ -304,6 +301,10 @@ export default function OrderPage({ token }: { token: string }) {
                         onClick={() => setViewIdx(i)} aria-label={v.name} title={v.name} />
                     ))}
                   </span>
+                )}
+                {multi && (
+                  <button className="diagram-flag diagram-flag-next" onClick={() => go(1)}
+                    aria-label="Next view" title="Next view">›</button>
                 )}
               </div>
             </div>

@@ -1708,20 +1708,16 @@ table.barlist .shape-img {
   align-items: center;
   justify-content: center;
 }
-/* Pager arrows: bare chevrons in ink, no ribbon shape (Waldo 7-13 — "just the
-   arrow contrasted with the background color"). Big hit area, quiet at rest. */
+/* Pager: bare chevrons in ink, no ribbon shape (Waldo 7-13 -- "just the
+   arrow contrasted with the background color"). They sit in the caption row
+   under the drawing, clear of the bar tags that hang off the canvas sides
+   (Waldo 9-11), each naming the view it goes to. */
 .diagram-flag {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 108px;
-  min-height: 64px;
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
-  font-size: 2.2rem;
+  gap: 6px;
+  padding: 2px 6px;
+  font-size: 1.5rem;
   font-weight: 600;
   line-height: 1;
   color: var(--ink);
@@ -1732,8 +1728,8 @@ table.barlist .shape-img {
   transition: opacity 0.12s ease, transform 0.12s ease;
 }
 .diagram-flag:hover { opacity: 1; }
-/* The destination, under the chevron. Quiet until you go near it, so the
-   drawing still owns the panel. */
+/* The destination, beside the chevron. Quiet until you go near it, so the
+   view name in the middle still reads as the title. */
 .diagram-flag-name {
   font-size: 9.5px;
   font-weight: 500;
@@ -1741,14 +1737,13 @@ table.barlist .shape-img {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--muted, #6b7178);
-  text-align: center;
-  max-width: 100px;
+  max-width: 120px;
   text-wrap: balance;
 }
+.diagram-flag-prev .diagram-flag-name { text-align: left; }
+.diagram-flag-next .diagram-flag-name { text-align: right; }
 .diagram-flag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
-.diagram-flag-prev { left: 0; }
-.diagram-flag-next { right: 0; }
-.diagram-flag:active { transform: translateY(-50%) scale(0.9); }
+.diagram-flag:active { transform: scale(0.9); }
 
 .diagram-caption {
   display: flex;
@@ -1756,6 +1751,7 @@ table.barlist .shape-img {
   justify-content: center;
   gap: 12px;
   margin-top: 8px;
+  flex-wrap: wrap;
 }
 .diagram-view-name {
   font-size: 0.82rem;
@@ -4793,3 +4789,15 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
     padding-right: calc(var(--ws-tag-w) + 10px);
   }
 }
+
+/* Cage callout: one box for the whole pier note, with a receipt line under it
+   saying what was read. Sits above the form so it fills the fields below. */
+.cage-callout { margin-bottom: 14px; }
+.cage-callout input { font-family: inherit; }
+.cage-callout-receipt {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted, #6e6e73);
+}
+.cage-callout-understood { font-weight: 500; }
+.cage-callout-leftover { opacity: 0.8; }
