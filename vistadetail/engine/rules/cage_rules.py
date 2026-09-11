@@ -218,6 +218,7 @@ def parse_ring_lingo(text: str) -> RingSchedule:
     # A chunk that merely STARTS with the connective (", then #3 rings") is
     # one clause, not a stray comma.
     zones: list[tuple[int | None, float]] = []
+    is_top: list[bool] = []              # clause said "top" -> a top zone
     i = 0
     for chunk in raw.split(","):
         if not chunk.strip():
@@ -231,6 +232,7 @@ def parse_ring_lingo(text: str) -> RingSchedule:
             z = _parse_clause(tok, i)
             if z is not None:
                 zones.append(z)
+                is_top.append(bool(re.search(r"\btop\b", tok, re.I)))
 
     if not zones:
         raise RingScheduleError(
@@ -242,7 +244,16 @@ def parse_ring_lingo(text: str) -> RingSchedule:
         raise RingScheduleError(
             "only one balance zone is allowed (the rest need a ring count)")
     if bal and bal[0] != len(zones) - 1:
-        raise RingScheduleError("the balance zone has to be the last one")
+        # A plan lists the running spacing first and the tight zone after it,
+        # tagged "Top" -- "#3 rings @12 oc, (3) #3 rings @3 oc top". A counted
+        # zone that says top belongs at the top, so it moves ahead of the
+        # balance. Without that word the order is ambiguous and is refused.
+        after = [k for k in range(bal[0] + 1, len(zones))]
+        if after and all(is_top[k] for k in after):
+            tops  = [zones[k] for k in after]
+            zones = zones[:bal[0]] + tops + [zones[bal[0]]]
+        else:
+            raise RingScheduleError("the balance zone has to be the last one")
     return RingSchedule(zones, extras_each_end=extras, size=size)
 
 

@@ -95,6 +95,25 @@ export async function saveProfile(profile: Profile): Promise<Profile> {
   return { ...EMPTY_PROFILE, ...data.profile }
 }
 
+// A circular-cage callout in shop lingo -> the form fields it fills. The
+// engine owns the reader; this just hands the text over and applies what
+// comes back. `understood` is the one-line receipt shown under the box.
+export interface CageCalloutResult {
+  fields: Record<string, string | number>
+  understood: string[]
+  unparsed: string
+}
+
+export async function parseCageCallout(text: string): Promise<CageCalloutResult> {
+  const res = await fetch(`${BASE}/api/cage/callout`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ text }),
+  })
+  if (!res.ok) throw await apiError(res)
+  return (await res.json()) as CageCalloutResult
+}
+
 export async function startCheckout(): Promise<string> {
   const res = await fetch(`${BASE}/api/billing/checkout`, {
     method: 'POST',

@@ -6651,15 +6651,102 @@ class TestRingLingoRunOn:
         """"rings at 12oc after that" with nothing following is the balance."""
         assert self._z("3 rings in top 5in, rings at 12oc after that")[-1] == (None, 12.0)
 
-    def test_two_examples_run_together_are_still_invalid(self):
-        """Dane's email ran two separate examples into one line. Read as a
-        single schedule that is balance-then-count, which is rightly refused
-        rather than silently truncated."""
+    def test_a_top_zone_after_the_balance_moves_ahead_of_it(self):
+        """Plans list the running spacing first and the tight zone after,
+        tagged "top". A counted zone that says top belongs at the top."""
+        assert self._z('#3 rings @12 oc, 3 #3 rings @3 oc top') == \
+               [(3, 3.0), (None, 12.0)]
+        # Dane's email ran two examples together; the trailing "5 @3 in top"
+        # is tagged top, so it also lands ahead of the balance.
+        z = self._z('3 rings in top 5in, rings at 12oc after that 5 @3"oc in top')
+        assert z[-1] == (None, 12.0) and [c for c, _ in z[:-1]] == [3, 5]
+
+    def test_an_untagged_count_after_the_balance_is_still_refused(self):
+        """Without "top" the order is ambiguous, so it is not guessed."""
         from vistadetail.engine.rules.cage_rules import RingScheduleError
         with pytest.raises(RingScheduleError, match="last"):
-            self._z('3 rings in top 5in, rings at 12oc after that 5 @3"oc in top')
+            self._z("rings @12oc, 4 @6")
 
     def test_a_real_stray_comma_is_still_caught(self):
         from vistadetail.engine.rules.cage_rules import RingScheduleError
         with pytest.raises(RingScheduleError, match="stray comma"):
             self._z("3@3,,bal@12")
+
+
+class TestCageCallout:
+    """The whole-cage callout box: a pier note or Dane's line in, form fields
+    out. Each phrase is blanked as it is read, so the "#5" on the verticals
+    can never become the ring size (Waldo, 2026-09-11)."""
+
+    @staticmethod
+    def _p(text):
+        from vistadetail.engine.rules.cage_lingo import parse_cage_lingo
+        return parse_cage_lingo(text)
+
+    def test_the_gate_post_pier_sheet_in_plan_order(self):
+        """MS-26108 key notes 1.1 to 1.4, typed as printed (the running
+        spacing before the tight top zone)."""
+        r = self._p('24" Diameter Concrete Pier, 5\' Emb., '
+                    '(6) #5 Vertical Bars Equally Spaced, '
+                    '#3 Rings @ 12" O.C., (3) #3 Rings @ 3" O.C. Top')
+        assert r["fields"] == {
+            "hole_diameter_ft": 2.0, "cage_depth_ft": 5.0,
+            "vert_count": 6, "vert_bar_size": "#5",
+            "ring_bar_size": "#3", "ring_schedule": "3@3, bal@12",
+        }
+        assert r["unparsed"] == ""
+
+    def test_danes_line(self):
+        r = self._p("3#3 rings in top 6 inches, then after #3 rings at 12oc "
+                    "w/10 #5 vert bars and 5 #4 ties")
+        f = r["fields"]
+        assert (f["vert_count"], f["vert_bar_size"]) == (10, "#5")
+        assert f["ring_bar_size"] == "#3"           # not the verts' #5
+        assert f["ring_schedule"] == "3@2, bal@12"
+
+    def test_spiral_with_pitch_and_braces(self):
+        f = self._p("36in shaft 20ft deep, 12-#8 verticals, "
+                    "#4 spiral @ 6\" pitch, 2 rack braces")["fields"]
+        assert f["hole_diameter_ft"] == 3.0 and f["cage_depth_ft"] == 20.0
+        assert (f["vert_count"], f["vert_bar_size"]) == (12, "#8")
+        assert f["transverse_type"] == "Spiral"
+        assert f["ring_bar_size"] == "#4" and f["ring_spacing_in"] == 6.0
+        assert f["brace_count"] == 2
+
+    def test_dia_x_depth_shorthand(self):
+        f = self._p("24\" dia x 10', 8 #6 verts, #4 ties @12")["fields"]
+        assert f["hole_diameter_ft"] == 2.0 and f["cage_depth_ft"] == 10.0
+        assert f["ring_schedule"] == "bal@12" and f["ring_bar_size"] == "#4"
+
+    def test_feet_diameter_and_tall(self):
+        """The gold barlist's own title: 5ft tall, 3ft wide, rings 16oc."""
+        f = self._p("cage 5ft tall 3ft wide, 4 #5 verts, #5 rings @16oc, 2 braces")["fields"]
+        assert f["hole_diameter_ft"] == 3.0 and f["cage_depth_ft"] == 5.0
+        assert f["ring_schedule"] == "bal@16"
+
+    def test_cover_and_a_depth_zone(self):
+        f = self._p("3\" clear, 30\" round 15' long, 8-#7 vert, "
+                    "#4 rings @4in oc for top 2ft, #4 rings @12oc")["fields"]
+        assert f["cover_in"] == 3.0
+        assert f["hole_diameter_ft"] == 2.5 and f["cage_depth_ft"] == 15.0
+        assert f["ring_schedule"] == "7@4, bal@12"
+
+    def test_partial_callout_fills_only_what_it_has(self):
+        """Half a note is fine: the rest of the form stays as it was."""
+        r = self._p("30\" dia, 8 #6 verts")
+        assert set(r["fields"]) == {"hole_diameter_ft", "vert_count", "vert_bar_size"}
+
+    def test_receipt_says_what_was_read(self):
+        r = self._p("24\" dia x 10', 8 #6 verts, #4 ties @12")
+        joined = " | ".join(r["understood"])
+        for bit in ('24" diameter', "10ft deep", "8 #6 verts", "@12"):
+            assert bit in joined, bit
+
+    def test_unreadable_rings_are_reported_not_guessed(self):
+        r = self._p("24\" dia, rings @12oc, 4 @6")      # untagged count after bal
+        assert "ring_schedule" not in r["fields"]
+        assert any("could not read" in u for u in r["understood"])
+
+    def test_empty_is_harmless(self):
+        r = self._p("")
+        assert r["fields"] == {} and r["understood"] == []
