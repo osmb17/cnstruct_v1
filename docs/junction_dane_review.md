@@ -37,7 +37,29 @@ warnings or review flags in the app.
 Given verbally with the D91A/D91B sheets. Shop drawings are Oswaldo's job;
 these are the engine-side rules extracted from that conversation.
 
-### 1. Right angles at the pipe openings — NOT YET IMPLEMENTED
+### 1. Right angles at the pipe openings — BUILT 2026-09-11, two readings to confirm
+
+Waldo's 2026-09-10 note added a second trigger to the rule below: when D1 or
+D2 is a foot smaller than the **span** (not just Hb), add 3 verticals each
+side of the opening, 6 straight bars at Hb height, tying into the right
+angles. Both halves now live in `rule_junc_right_angle_bars`:
+
+    Hb - D   >= 12"  ->  JD1R/JD2R  #4 @9oc, 2'-0" x 2'-0", top AND bottom
+    Span - D >= 12"  ->  JD1V/JD2V  6 x #4 straight at Hb, 3 each side
+
+"A foot smaller" is read as inclusive (exactly 12" fires). The old JD1R/JD2R
+rule that fired on D >= 5'-0" with four corner L-bars is retired, as
+recommended below.
+
+Every row is review-flagged for two readings taken off the note:
+- **@9 count basis** — taken across the opening OD (pipe + 6"), the same
+  basis JX1 and JD1B/JD2B use. A 36" pipe gives 5 per course, 10 per opening.
+  *Or should it run the full wall?*
+- **Vertical size and length** — the note gives the count (3 each side) but
+  not a bar size or a lap. #4 (matching the right angles they tie into) and a
+  plain Hb length are assumed.
+
+Original note and analysis, kept for the record:
 
 > "Junction structures are going to have an additional right angle in the top
 > and bottom of pipe openings when the D1 or D2 pipe is smaller than the

@@ -541,6 +541,16 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_junc_lateral_stirrups", "JS1"): ("pipe_opening_lateral",
                                                 "stirrups above and below the "
                                                 "lateral opening, Section C-C"),
+        # Right angles and verticals at a D1/D2 opening a foot smaller than
+        # the structure (Section D-D). Same openings the JD1B/JD2B bars sit at.
+        ("rule_junc_right_angle_bars", "JD1R"): ("pipe_opening",
+                                                 "right angles top and bottom of D1"),
+        ("rule_junc_right_angle_bars", "JD1V"): ("pipe_opening",
+                                                 "verticals each side of D1"),
+        ("rule_junc_right_angle_bars", "JD2R"): ("pipe_opening_2",
+                                                 "right angles top and bottom of D2"),
+        ("rule_junc_right_angle_bars", "JD2V"): ("pipe_opening_2",
+                                                 "verticals each side of D2"),
     },
     # Box Culvert Wingwall (D84/D85). Five types under one template key, and
     # they do not share rules, so the three rule families sit side by side here.

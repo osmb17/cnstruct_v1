@@ -4882,72 +4882,63 @@ class TestJuncMainPipeBars:
 
 
 class TestJuncRightAngleBars:
-    """rule_junc_right_angle_bars: L-bars at pipe openings when D ≥ 5'-0\" (60\")."""
+    """Right angles and verticals at a D1/D2 opening a foot smaller than the
+    structure (Waldo, 2026-09-10; D91A Section D-D).
 
-    def test_d_lt60_no_bars(self, log):
-        """D1=48 < 60\" → no right-angle bars."""
-        p    = _junc_params(d1_in="48", d2_in="48")
-        bars = rule_junc_right_angle_bars(p, log)
-        assert bars == []
+    Replaces the retired rule that fired on the OPPOSITE trigger (D >= 5'-0")
+    with four corner L-bars nothing on D91A supported.
+    """
 
-    def test_d_eq60_generates(self, log):
-        """D1=60 ≥ 60\" → JD1R bar generated."""
-        p    = _junc_params(d1_in="60", d2_in="48")
-        bars = rule_junc_right_angle_bars(p, log)
-        assert len(bars) == 1
-        assert bars[0].mark == "JD1R"
+    # _junc_params: Hb=6'-0" (72"), Span=6'-0" (72").
 
-    def test_both_d_ge60(self, log):
-        """D1=D2=60 → two bar rows (JD1R + JD2R)."""
-        p    = _junc_params(d1_in="60", d2_in="60")
-        bars = rule_junc_right_angle_bars(p, log)
-        assert len(bars) == 2
+    def test_pipe_within_a_foot_of_both_gets_nothing(self, log):
+        p = _junc_params(d1_in="66", d2_in="66")      # 6" under Hb and span
+        assert rule_junc_right_angle_bars(p, log) == []
 
-    def test_qty_is_four_corners(self, log):
-        """4 corners per opening."""
-        p    = _junc_params(d1_in="60", d2_in="48")
-        bars = rule_junc_right_angle_bars(p, log)
-        assert bars[0].qty == 4
+    def test_exactly_a_foot_under_triggers(self, log):
+        """"A foot smaller" is inclusive: 72 - 60 = 12 fires."""
+        p = _junc_params(d1_in="60", d2_in="66")
+        marks = {b.mark for b in rule_junc_right_angle_bars(p, log)}
+        assert marks == {"JD1R", "JD1V"}
 
-    def test_leg_a_equals_wall_t(self, log):
-        """leg_a = t = 8\" for Hb=6/Span=6/Cover=10 row."""
-        p    = _junc_params(d1_in="60", d2_in="48")
-        bars = rule_junc_right_angle_bars(p, log)
-        assert bars[0].leg_a_in == pytest.approx(8.0)
+    def test_right_angle_geometry(self, log):
+        p = _junc_params(d1_in="36", d2_in="66")
+        ra = [b for b in rule_junc_right_angle_bars(p, log) if b.mark == "JD1R"][0]
+        assert ra.size == "#4" and ra.shape == "L"
+        assert ra.leg_a_in == pytest.approx(24.0)        # 2'-0" x 2'-0"
+        assert ra.leg_b_in == pytest.approx(24.0)
+        assert ra.length_in == pytest.approx(48.0 - 1.0) # less the #4 bend
 
-    def test_leg_b_d60(self, log):
-        """leg_b = max(60/4, 12) = max(15, 12) = 15\" for D=60."""
-        p    = _junc_params(d1_in="60", d2_in="48")
-        bars = rule_junc_right_angle_bars(p, log)
-        assert bars[0].leg_b_in == pytest.approx(15.0)
+    def test_right_angle_count_runs_the_opening_top_and_bottom(self, log):
+        """@9 across the opening OD (pipe + 6"), a course above and below."""
+        p = _junc_params(d1_in="36", d2_in="66")
+        ra = [b for b in rule_junc_right_angle_bars(p, log) if b.mark == "JD1R"][0]
+        per_loc = int((36 + 6) // 9) + 1                 # 5
+        assert ra.qty == per_loc * 2
 
-    def test_leg_b_large_d(self, log):
-        """D=84: leg_b = max(84/4, 12) = 21\"."""
-        p    = _junc_params(d1_in="84", d2_in="48")
-        bars = rule_junc_right_angle_bars(p, log)
-        assert bars[0].leg_b_in == pytest.approx(21.0)
+    def test_verticals_are_three_each_side_at_hb(self, log):
+        p = _junc_params(d1_in="36", d2_in="66")
+        v = [b for b in rule_junc_right_angle_bars(p, log) if b.mark == "JD1V"][0]
+        assert v.qty == 6 and v.shape == "Str"
+        assert v.length_in == pytest.approx(72.0)        # Hb
 
-    def test_shape_is_L(self, log):
-        """Shape is 'L' for right-angle bars."""
-        p    = _junc_params(d1_in="60", d2_in="60")
-        bars = rule_junc_right_angle_bars(p, log)
-        for b in bars:
-            assert b.shape == "L"
+    def test_triggers_are_independent(self, log):
+        """A tall narrow structure: pipe clears the span but not Hb."""
+        p = _junc_params(d1_in="60", d2_in="66", hb_ft="8.0", span_ft="5.5")
+        d1 = {b.mark for b in rule_junc_right_angle_bars(p, log)
+              if b.mark.startswith("JD1")}
+        assert d1 == {"JD1R"}                             # 66 - 60 = 6 < 12
 
-    def test_review_flag_set(self, log):
-        """review_flag carries a descriptive reason (ASSUMPTION)."""
-        p    = _junc_params(d1_in="60", d2_in="60")
-        bars = rule_junc_right_angle_bars(p, log)
-        for b in bars:
-            assert b.review_flag
-            assert isinstance(b.review_flag, str)
+    def test_both_pipes_evaluated(self, log):
+        p = _junc_params(d1_in="36", d2_in="48")
+        marks = {b.mark for b in rule_junc_right_angle_bars(p, log)}
+        assert marks == {"JD1R", "JD1V", "JD2R", "JD2V"}
 
-    def test_source_rule(self, log):
-        """source_rule correctly set."""
-        p    = _junc_params(d1_in="60", d2_in="60")
-        bars = rule_junc_right_angle_bars(p, log)
-        for b in bars:
-            assert b.source_rule == "rule_junc_right_angle_bars"
+    def test_every_row_is_flagged(self, log):
+        """Count basis and the vertical size are read off the note, not gold."""
+        p = _junc_params(d1_in="36", d2_in="48")
+        for b in rule_junc_right_angle_bars(p, log):
+            assert b.review_flag and "Section D-D" in b.ref
 
 
 # ===========================================================================

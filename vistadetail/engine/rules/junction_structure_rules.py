@@ -1142,79 +1142,106 @@ def rule_junc_main_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 # Rule: right-angle corner bars at large pipe openings (JD1R / JD2R)
 # ---------------------------------------------------------------------------
 
+_JRA_LEG_IN      = 24.0   # right angle legs, 2'-0" x 2'-0"  (Waldo)
+_JRA_SP_IN       = 9.0    # "#4 @9oc"                         (Waldo)
+_JRA_SIZE        = "#4"
+_JRA_MARGIN_IN   = 12.0   # "a foot smaller than"             (Waldo)
+_JRA_VERT_PER_SIDE = 3    # "3 verticals on each side, total of 6"
+
+_JRA_REVIEW = (
+    "right angles: @9 course taken across the opening OD (pipe + 6\"), the "
+    "same basis as the Note 12 bars — confirm it is not the full wall"
+)
+_JRV_REVIEW = (
+    "opening verticals: 3 each side per Waldo; #4 and the plain Hb length are "
+    "assumed — the note gives the count but not the size or a lap"
+)
+
+
 def rule_junc_right_angle_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """
-    Right-angle (L-shaped) corner bars at D1/D2 pipe openings when D ≥ 5'-0" (60").
+    """Right angles and verticals at a D1/D2 opening that is a foot smaller
+    than the structure (Waldo, 2026-09-10; D91A Section D-D).
 
-    Per Dane Rios (2026-05): "if d1 or d2 is 5 foot, we gotta put right angles."
+    Two independent triggers, checked per pipe:
 
-    When D1 or D2 ≥ 60":
-      - 4 right-angle bars per opening (one at each corner of the opening)
-      - Shape = L-bar
-      - Bar size = a_s
-      - leg_a = t  (extends along wall face = wall thickness)
-      - leg_b = max(D_in / 4, 12.0)  (extends into slab or along wall — assumed)
-      - stock = leg_a + leg_b  (no bend deduction applied — ASSUMPTION)
+      Hb - D >= 12"   ->  right angle #4 @9oc, legs 2'-0" x 2'-0", at the top
+                          AND the bottom of the opening        (JD1R / JD2R)
+      Span - D >= 12" ->  3 verticals each side of the opening, 6 straight
+                          bars at Hb height, tying into those right angles
+                                                               (JD1V / JD2V)
 
-    ASSUMPTION: All dimensions are assumed.  Verify exact geometry with D91A
-    detail or Dane before production use.
+    This replaces the earlier rule that fired on the OPPOSITE trigger
+    (D >= 5'-0") with four corner L-bars: nothing on D91A supported it.
+
+    The @9 course is counted across the opening OD (pipe + 6" clearance), the
+    basis JX1 and the JD1B/JD2B bars already use. Whether it should run the
+    full wall instead is the open question on the flag.
     """
     d1_in = float(p.d1_in)
     d2_in = float(p.d2_in)
-
-    row  = _get_struct_params(p, log)
-    t    = row["t"]
-    a_s  = row["a_s"]
+    hb_in = float(p.hb_ft) * 12.0
+    s_in  = float(p.span_ft) * 12.0
 
     rows: list[BarRow] = []
+    for d_in, label, mk in ((d1_in, "D1", "JD1"), (d2_in, "D2", "JD2")):
+        under_hb   = hb_in - d_in
+        under_span = s_in - d_in
 
-    for d_in, label, mark in [
-        (d1_in, "D1", "JD1R"),
-        (d2_in, "D2", "JD2R"),
-    ]:
-        if d_in < 60.0:
-            log.ok(
-                f"{mark}: {label}={fmt_inches(d_in)} < 5'-0\" — right-angle bars not required.",
+        # ── right angles: pipe a foot under Hb ──────────────────────────
+        if under_hb >= _JRA_MARGIN_IN:
+            od_in   = d_in + 6.0
+            per_loc = math.floor(od_in / _JRA_SP_IN) + 1
+            qty     = per_loc * 2                  # top and bottom of opening
+            stock   = 2 * _JRA_LEG_IN - bend_reduce("shape_1", _JRA_SIZE)
+            log.step(
+                f"{mk}R: {label}={fmt_inches(d_in)} is {fmt_inches(under_hb)} "
+                f"under Hb({fmt_inches(hb_in)}) — right angles apply. "
+                f"(floor({od_in:.0f}/{_JRA_SP_IN:g})+1) x 2 = {per_loc} x 2 = {qty}",
                 source="JunctionRules",
             )
-            continue
+            log.result(f"{mk}R", f"{_JRA_SIZE} x {qty} @ {fmt_inches(stock)}",
+                       detail="2'-0\" x 2'-0\" right angles, top and bottom of opening",
+                       source="JunctionRules")
+            rows.append(BarRow(
+                mark=f"{mk}R", size=_JRA_SIZE, qty=qty, length_in=stock,
+                shape="L", bend_type="8",
+                leg_a_in=_JRA_LEG_IN, leg_b_in=_JRA_LEG_IN,
+                notes=f"Right angles at {label} opening @9oc, top and bottom",
+                ref="Caltrans D91A — Section D-D",
+                source_rule="rule_junc_right_angle_bars",
+                review_flag=_JRA_REVIEW,
+            ))
+        else:
+            log.ok(f"{mk}R: {label}={fmt_inches(d_in)} is within a foot of "
+                   f"Hb({fmt_inches(hb_in)}) — no right angles.",
+                   source="JunctionRules")
 
-        leg_a   = float(t)                    # along wall face = wall thickness
-        leg_b   = max(d_in / 4.0, 12.0)      # into slab / along wall — assumed
-        bar_len = leg_a + leg_b               # L-bar stock (no deduction — ASSUMPTION)
-        qty     = 4                           # 4 corners per opening
-
-        log.step(
-            f"{mark} right-angle bars at {label}={fmt_inches(d_in)}: "
-            f"leg_a=t={leg_a}\"  leg_b=max(D/4,12)={leg_b:.1f}\"  "
-            f"stock={bar_len:.1f}\"  qty={qty} corners  ASSUMPTION",
-            source="JunctionRules",
-        )
-        log.result(
-            mark,
-            f"{a_s} × {qty} @ {fmt_inches(bar_len)} L-bar (ASSUMPTION)",
-            source="JunctionRules",
-        )
-
-        rows.append(BarRow(
-            mark=mark, size=a_s, qty=qty, length_in=bar_len,
-            shape="L",
-            leg_a_in=leg_a,
-            leg_b_in=leg_b,
-            notes=f"Right-angle bars at {label} opening (D≥5'-0\")",
-            review_flag="right-angle bar leg_b=max(D/4,12\") and qty=4/corner "
-                        "assumed — verify vs D91 large-opening detail",
-            source_rule="rule_junc_right_angle_bars",
-        ))
-
-    if not rows:
-        log.ok(
-            "JD1R/JD2R: D1 and D2 both < 5'-0\" — right-angle bars not required.",
-            source="JunctionRules",
-        )
+        # ── verticals: pipe a foot under the span ───────────────────────
+        if under_span >= _JRA_MARGIN_IN:
+            qty = _JRA_VERT_PER_SIDE * 2
+            log.step(
+                f"{mk}V: {label}={fmt_inches(d_in)} is {fmt_inches(under_span)} "
+                f"under the span({fmt_inches(s_in)}) — {_JRA_VERT_PER_SIDE} "
+                f"verticals each side = {qty}, Hb height",
+                source="JunctionRules",
+            )
+            log.result(f"{mk}V", f"{_JRA_SIZE} x {qty} @ {fmt_inches(hb_in)}",
+                       detail="straight, each side of the opening, tie into the right angles",
+                       source="JunctionRules")
+            rows.append(BarRow(
+                mark=f"{mk}V", size=_JRA_SIZE, qty=qty, length_in=hb_in,
+                shape="Str",
+                notes=f"Verticals each side of {label} opening, tie into right angles",
+                ref="Caltrans D91A — Section D-D",
+                source_rule="rule_junc_right_angle_bars",
+                review_flag=_JRV_REVIEW,
+            ))
+        else:
+            log.ok(f"{mk}V: {label}={fmt_inches(d_in)} is within a foot of the "
+                   f"span({fmt_inches(s_in)}) — no added verticals.",
+                   source="JunctionRules")
 
     return rows
-
 
 # ---------------------------------------------------------------------------
 # Lateral pipe stirrups (D91A Section C-C)
