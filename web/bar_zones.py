@@ -181,7 +181,12 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                         "verticals all around @6\" oc, 1' foot"),
 
         # -- G3: G1 plus a curb, verticals split by curb side ---------------
-        ("rule_g3_bottom_mat", "BM1"): ("floor", "bottom mat @9\" oc, along the 3' length"),
+        # B-B is the same cut as G1's A-A, so the mat splits the same way.
+        ("rule_g3_bottom_mat", "BM1"): {
+            "*":                  ("floor", "bottom mat @9\" oc, along the 3' length"),
+            "Section B-B (D72B)": ("floor_across",
+                                   "bottom mat @9\" oc, the 2'-6\" bars"),
+        },
         ("rule_g3_bottom_mat", "BM2"): ("floor", "bottom mat @9\" oc, across the 2' width"),
         ("rule_g3_wall_bars",  "TW"):  ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
         ("rule_g3_wall_bars",  "TL"):  ("wall_upper", "top 2'-0\" horiz, 3' walls @6\" oc"),
@@ -189,8 +194,15 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_g3_wall_bars",  "HL"):  ("wall_lower", "below top 2'-0\", 3' walls @6\" oc"),
         ("rule_g3_wall_bars",  "VB"):  ("wall_perimeter",
                                         "verticals @6\" oc, not on the curb side"),
-        ("rule_g3_wall_bars",  "VC"):  ("curb",
-                                        "curb-side verts @6\" oc, bevel and cut to fit"),
+        # On B-B the curb is the left wall, so the curb-side verticals are
+        # that wall's vertical bar and the curb horizontals are the dot up in
+        # the curb; two anchors, not one. In plan they share the curb.
+        ("rule_g3_wall_bars",  "VC"):  {
+            "*":                  ("curb",
+                                   "curb-side verts @6\" oc, bevel and cut to fit"),
+            "Section B-B (D72B)": ("wall_left",
+                                   "curb-side verts @6\" oc, bevel and cut to fit"),
+        },
         ("rule_g3_wall_bars",  "CH"):  ("curb", "horizontal in the curb"),
 
         # -- G4: live L1, standard box width, hoops at the grate ------------

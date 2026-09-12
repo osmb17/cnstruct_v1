@@ -5845,11 +5845,30 @@ def _sect_g1() -> bytes | None:
 
 
 def _sect_g3() -> bytes | None:
+    # Placement per Dane's marked-up G3 B-B (2026-08-30): 401 (top 2') into
+    # the RIGHT wall, 301 (below 2') into the LEFT, 302 (verticals, not curb
+    # side) on the right vertical below the top course. The curb is the left
+    # wall, so 303 (curb-side verticals) is the left vertical and CH (the
+    # curb horizontals) is the dot up in the curb itself. Same cut as G1's
+    # A-A, so the mat splits the same way: 2'-6" bars are the floor line,
+    # 3'-6" bars the dots. Dot columns x 0.105 (left) / 0.574 (right);
+    # curb dots (0.071, 0.933) and (0.105, 0.862); floor row y 0.240.
     return _section_overlay(
         "g3B-Bdrawing.png", "SECTION B-B — TYPE G3 (D72B)",
         hy=(0.904, 0.279), fy=(0.279, 0.184), by=0.053,
         bx=((0.070, 0.162), (0.162, 0.526), (0.526, 0.618)),
-        interior="2'-0\"", floor="8\"")
+        interior="2'-0\"", floor="8\"",
+        anchors={
+            "wall_upper":     (0.574, 0.835),   # 401 TL, right wall
+            "wall_lower":     (0.106, 0.513),   # 301 HL, left wall
+            "wall_perimeter": (0.574, 0.549),   # 302 VB, right vertical
+            "wall_left":      (0.105, 0.617),   # 303 VC, left vertical
+            "curb":           (0.071, 0.933),   # CH, in the curb
+            "floor":          (0.410, 0.240),   # BM2 3'-6", a dot
+            "floor_across":   (0.340, 0.240),   # BM1 2'-6", the floor line
+            "wall_right":     (0.574, 0.701),   # right wall dot
+        },
+        extra_zones=[("floor_across", 0.340, 0.240)])
 
 
 def _sect_g2() -> bytes | None:
