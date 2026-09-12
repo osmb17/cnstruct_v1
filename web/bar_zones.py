@@ -59,6 +59,7 @@ ZONE_LABELS: dict[str, str] = {
     # details
     "corner_outside":   "outside corner",
     "curb":             "in the curb",
+    "curb_splice":      "the curb splice dowel",
     "corner_inside":    "inside corner",
     "pipe_opening":     "at the pipe opening",
     "pipe_opening_2":   "at the second pipe opening",
@@ -221,7 +222,12 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_g4_hoops",      "HP"):  ("grate_level", "#4 hoops @5\" oc"),
 
         # -- G5: G1 plus a curb, verticals spliced with offset dowels -------
-        ("rule_g5_bottom_mat", "BM1"): ("floor", "bottom mat @9\" oc, along the 3' length"),
+        # D-D is the same cut as G1's A-A, so the mat splits the same way.
+        ("rule_g5_bottom_mat", "BM1"): {
+            "*":                  ("floor", "bottom mat @9\" oc, along the 3' length"),
+            "Section D-D (D72B)": ("floor_across",
+                                   "bottom mat @9\" oc, the 2'-6\" bars"),
+        },
         ("rule_g5_bottom_mat", "BM2"): ("floor", "bottom mat @9\" oc, across the 2' width"),
         ("rule_g5_wall_bars",  "TW"):  ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
         ("rule_g5_wall_bars",  "TL"):  ("wall_upper", "top 2'-0\" horiz, 3' walls @6\" oc"),
@@ -230,8 +236,14 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_g5_wall_bars",  "VB"):  ("wall_perimeter",
                                         "verticals all around @6\" oc, 1' foot"),
         ("rule_g5_wall_bars",  "CH"):  ("curb", "horizontal in the curb"),
-        ("rule_g5_wall_bars",  "CS"):  ("curb",
-                                        "curb splice to vertical, offset dowel @6\" oc"),
+        # The dowel is its own bar on the section -- the diagonal from the
+        # wall vertical up into the curb -- so it gets its own anchor there.
+        ("rule_g5_wall_bars",  "CS"):  {
+            "*":                  ("curb",
+                                   "curb splice to vertical, offset dowel @6\" oc"),
+            "Section D-D (D72B)": ("curb_splice",
+                                   "curb splice to vertical, offset dowel @6\" oc"),
+        },
 
         # -- G6: G4 in #4, same slope ---------------------------------------
         ("rule_g6_wall_bars",  "W1"):  ("wall_short",

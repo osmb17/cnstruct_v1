@@ -5914,11 +5914,31 @@ def _sect_g2() -> bytes | None:
 
 
 def _sect_g5() -> bytes | None:
+    # Same reading as G3: 401 right wall, 301 left, 302 on the right vertical.
+    # The curb is the left wall again, with two things in it: CH, the curb
+    # horizontals, are the dots inside the curb block, and 303, the offset
+    # splice dowel, is the diagonal bar running from the wall vertical up
+    # into the curb (x 0.114 -> 0.187 over y 0.78 -> 0.84). Dot columns
+    # x 0.076 (left) / 0.561 (right); curb dots (0.095, 0.860) and
+    # (0.186, 0.860); floor row y 0.238.
     return _section_overlay(
         "g5sectiond-d.png", "SECTION D-D — TYPE G5 (D72B)",
         hy=(0.902, 0.278), fy=(0.278, 0.183), by=0.052,
         bx=((0.040, 0.134), (0.134, 0.512), (0.512, 0.607)),
-        interior="2'-0\"", floor="8\"")
+        interior="2'-0\"", floor="8\"",
+        anchors={
+            "wall_upper":     (0.562, 0.827),   # 401 TL, right wall
+            "wall_lower":     (0.076, 0.509),   # 301 HL, left wall
+            "wall_perimeter": (0.561, 0.592),   # 302 VB, right vertical
+            "wall_left":      (0.076, 0.610),   # left vertical, between dots
+            "curb":           (0.186, 0.860),   # CH, in the curb
+            "curb_splice":    (0.150, 0.810),   # 303 CS, on the dowel
+            "floor":          (0.392, 0.238),   # BM2 3'-6", a dot
+            "floor_across":   (0.320, 0.238),   # BM1 2'-6", the floor line
+            "wall_right":     (0.562, 0.695),   # right wall dot
+        },
+        extra_zones=[("floor_across", 0.320, 0.238),
+                     ("curb_splice",  0.150, 0.810)])
 
 
 def _sect_g6() -> bytes | None:
