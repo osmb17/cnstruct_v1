@@ -49,6 +49,7 @@ ZONE_LABELS: dict[str, str] = {
     "wall_far":         "far wall",
     # slabs
     "floor":            "bottom slab",
+    "floor_across":     "bottom mat, the bars lying in the cut",
     "deck":             "top slab",
     "deck_soffit":      "top slab, soffit",
     # inlet interior
@@ -163,7 +164,14 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     # the left and right, "3ft walls" / "long walls" the top and bottom.
     "G Inlet": {
         # -- G1: fixed 3'-0" x 2'-0" interior, no curb ----------------------
-        ("rule_g1_bottom_mat", "BM1"): ("floor", "bottom mat @9\" oc, along the 3' length"),
+        # A-A cuts across the 2' width, so the 2'-6" bars (BM1) lie in the
+        # page as the floor line and the 3'-6" ones (BM2) cross it as dots.
+        # Waldo's markup leaders them separately; in plan they share the mat.
+        ("rule_g1_bottom_mat", "BM1"): {
+            "*":                  ("floor", "bottom mat @9\" oc, along the 3' length"),
+            "Section A-A (D72B)": ("floor_across",
+                                   "bottom mat @9\" oc, the 2'-6\" bars"),
+        },
         ("rule_g1_bottom_mat", "BM2"): ("floor", "bottom mat @9\" oc, across the 2' width"),
         ("rule_g1_wall_bars",  "TW"):  ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
         ("rule_g1_wall_bars",  "TL"):  ("wall_upper", "top 2'-0\" horiz, 3' walls @6\" oc"),

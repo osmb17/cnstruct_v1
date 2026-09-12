@@ -5819,9 +5819,12 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
 
 
 def _sect_g1() -> bytes | None:
-    # A-A is the cut across the 2'-0" width, so the two walls on the page are
-    # the 3' walls: TL (top 2'-0") and HL (below it) are their dots, VB is the
-    # vertical line the dots sit on, and the invert mat is the bottom row.
+    # Placement follows Waldo's marked-up G1 A-A (2026-09-11), every mark on
+    # the LEFT wall: 401 (TL, above 2') at the fourth dot down, 301 (HL, below
+    # 2') at the fifth, 302 (VB) on the vertical near the foot. A-A is the cut
+    # across the 2'-0" width, so the 2'-6" mat bars lie IN the page as the
+    # floor line and the 3'-6" ones cross it as the four dots; his (2-6) and
+    # (3-6) arrows land on the line and on a dot, and so do these.
     # Dot columns x 0.191 (left) / 0.613 (right); floor row y 0.262.
     return _section_overlay(
         "g1A-Adrawing.png", "SECTION A-A — TYPE G1 (D72B)",
@@ -5829,14 +5832,16 @@ def _sect_g1() -> bytes | None:
         bx=((0.159, 0.242), (0.242, 0.571), (0.571, 0.653)),
         interior="2'-0\"", floor="8\"",
         anchors={
-            "wall_upper":     (0.613, 0.824),   # TL, second dot from the top
-            "wall_lower":     (0.191, 0.404),   # HL, lowest dot, left wall
-            "wall_perimeter": (0.613, 0.625),   # VB, on the vertical between dots
-            "floor":          (0.339, 0.262),   # BM1/BM2, invert mat
+            "wall_upper":     (0.192, 0.688),   # 401 TL
+            "wall_lower":     (0.191, 0.546),   # 301 HL
+            "wall_perimeter": (0.191, 0.335),   # 302 VB, on the vertical
+            "floor":          (0.465, 0.262),   # BM2 3'-6", a dot
+            "floor_across":   (0.300, 0.262),   # BM1 2'-6", the floor line
             "curb":           (0.191, 0.893),   # top dot, left wall
             "wall_left":      (0.191, 0.617),   # on the vertical, left wall
             "wall_right":     (0.613, 0.756),   # right wall dot
-        })
+        },
+        extra_zones=[("floor_across", 0.300, 0.262)])
 
 
 def _sect_g3() -> bytes | None:
