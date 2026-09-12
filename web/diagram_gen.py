@@ -5858,12 +5858,15 @@ def _sect_g3() -> bytes | None:
         hy=(0.904, 0.279), fy=(0.279, 0.184), by=0.053,
         bx=((0.070, 0.162), (0.162, 0.526), (0.526, 0.618)),
         interior="2'-0\"", floor="8\"",
+        # Waldo's G3 markup (2026-09-12) confirms the walls and moves 301 to
+        # the LOWEST left dot, just above the floor: marks go down the wall
+        # as their numbers do -- 401 at the top, 302 mid, 301 at the foot.
         anchors={
             "wall_upper":     (0.574, 0.835),   # 401 TL, right wall
-            "wall_lower":     (0.106, 0.513),   # 301 HL, left wall
-            "wall_perimeter": (0.574, 0.549),   # 302 VB, right vertical
+            "wall_lower":     (0.106, 0.374),   # 301 HL, lowest left dot
+            "wall_perimeter": (0.574, 0.605),   # 302 VB, right vertical
             "wall_left":      (0.105, 0.617),   # 303 VC, left vertical
-            "curb":           (0.071, 0.933),   # CH, in the curb
+            "curb":           (0.071, 0.933),   # CH, top curb dot
             "floor":          (0.410, 0.240),   # BM2 3'-6", a dot
             "floor_across":   (0.340, 0.240),   # BM1 2'-6", the floor line
             "wall_right":     (0.574, 0.701),   # right wall dot
@@ -5926,18 +5929,21 @@ def _sect_g5() -> bytes | None:
         hy=(0.902, 0.278), fy=(0.278, 0.183), by=0.052,
         bx=((0.040, 0.134), (0.134, 0.512), (0.512, 0.607)),
         interior="2'-0\"", floor="8\"",
+        # Waldo's G5 markup (2026-09-12): 401 at the fourth right dot, 302 at
+        # the foot of the right vertical, 301 at the LOWEST left dot. "As
+        # marks go down so should the dots": 401 high, 302 mid, 301 low.
         anchors={
-            "wall_upper":     (0.562, 0.827),   # 401 TL, right wall
-            "wall_lower":     (0.076, 0.509),   # 301 HL, left wall
-            "wall_perimeter": (0.561, 0.592),   # 302 VB, right vertical
+            "wall_upper":     (0.562, 0.695),   # 401 TL, right wall
+            "wall_lower":     (0.076, 0.371),   # 301 HL, lowest left dot
+            "wall_perimeter": (0.561, 0.592),   # 302 VB, right vertical, low
             "wall_left":      (0.076, 0.610),   # left vertical, between dots
             "curb":           (0.186, 0.860),   # CH, in the curb
             "curb_splice":    (0.150, 0.810),   # 303 CS, on the dowel
             "floor":          (0.392, 0.238),   # BM2 3'-6", a dot
-            "floor_across":   (0.320, 0.238),   # BM1 2'-6", the floor line
-            "wall_right":     (0.562, 0.695),   # right wall dot
+            "floor_across":   (0.300, 0.238),   # BM1 2'-6", the floor line
+            "wall_right":     (0.562, 0.761),   # right wall dot
         },
-        extra_zones=[("floor_across", 0.320, 0.238),
+        extra_zones=[("floor_across", 0.300, 0.238),
                      ("curb_splice",  0.150, 0.810)])
 
 
