@@ -107,22 +107,38 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # so the meaningful split is height instead -- Dane's marked-up C-C
         # (2026-08-26) leaders "horz above 2ft MK600" and "horizontal MK500"
         # at two different levels of the same wall. Same bars, different read.
+        # H-H reads the same way (Waldo's markup, 2026-09-12): above-2' at the
+        # top wall dot, below-2' at the bottom one, and a corner cut cannot
+        # tell an X horizontal from a Y one, so both directions go there.
         ("rule_g2_horizontals", "H1"):  {
             "*":                  ("wall_left",
                                    "wall horiz (Y), top 2'-0\" zone"),
             "Section C-C (D72B)": ("wall_upper",
                                    "wall horiz, top 2'-0\" zone @4\" oc"),
+            "Section H-H (D72B)": ("wall_upper",
+                                   "wall horiz, top 2'-0\" zone @4\" oc"),
         },
-        ("rule_g2_horizontals", "H2"):  ("wall_top",
-                                         "wall horiz (X), top 2'-0\" zone"),
+        ("rule_g2_horizontals", "H2"):  {
+            "*":                  ("wall_top",
+                                   "wall horiz (X), top 2'-0\" zone"),
+            "Section H-H (D72B)": ("wall_upper",
+                                   "wall horiz, top 2'-0\" zone @4\" oc"),
+        },
         ("rule_g2_horizontals", "H3"):  {
             "*":                  ("wall_left",
                                    "wall horiz (Y), 1'-0\" hook EE"),
             "Section C-C (D72B)": ("wall_lower",
                                    "wall horiz below the top 2'-0\", "
                                    "1'-0\" hook EE"),
+            "Section H-H (D72B)": ("wall_lower",
+                                   "wall horiz below the top 2'-0\", "
+                                   "1'-0\" hook EE"),
         },
-        ("rule_g2_horizontals", "H4"):  ("wall_top", "wall horiz (X)"),
+        ("rule_g2_horizontals", "H4"):  {
+            "*":                  ("wall_top", "wall horiz (X)"),
+            "Section H-H (D72B)": ("wall_lower",
+                                   "wall horiz below the top 2'-0\""),
+        },
         # V1/V2 are not "three walls vs one". They partition the bar-line
         # perimeter by what sits above them, which is why V2's count looked
         # twice too big for a single wall:
@@ -154,7 +170,14 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                          "pipe-opening corner bars"),
         ("rule_g2_right_angle", "RA1"): ("corner_outside",
                                          "outside right angle @6\" oc"),
-        ("rule_g2_bottom_mat",  "BM1"): ("floor", "Y bottom mat @5\" oc"),
+        # C-C runs across the X interior, so the 4'-0" Y-mat bars (BM1) lie in
+        # the page as the floor line and the 5'-0" X-mat bars (BM2) cross it
+        # as the dots. Waldo's (4-0)/(5-0) arrows land on each separately.
+        ("rule_g2_bottom_mat",  "BM1"): {
+            "*":                  ("floor", "Y bottom mat @5\" oc"),
+            "Section C-C (D72B)": ("floor_across",
+                                   "Y bottom mat @5\" oc, the 4'-0\" bars"),
+        },
         ("rule_g2_bottom_mat",  "BM2"): ("floor", "X bottom mat @5\" oc"),
     },
     # G1/G3/G4/G5/G6 are one template with an inlet_type selector, so every
@@ -352,39 +375,91 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     # G2 Expanded Inlet (D72B, PLAN EXPANDED TYPE G2 OR G4). The grate sits at
     # one end with an expanded strip above and below it, which is what the
     # "2 strips" bars and the notched T14 hoops are for.
+    #
+    # Section G-G is the corner cut ALONG L2, so the deck steel on it is the
+    # E-strip pair (A2/B2), the hoop on it is the notched one, and the outside
+    # right angle on it is RA2. Waldo's G-G markup (2026-09-12) names exactly
+    # those. The L1-direction families (A1/B1, RA1, the regular hoop) are not
+    # on that cut, so they are routed to None there rather than to the same
+    # dots as their L2 twins.
     "G2 Expanded Inlet": {
         ("rule_g2exp_bottom_mat",  "BM1"): ("floor", "Y bottom mat @5\" oc"),
         ("rule_g2exp_bottom_mat",  "BM2"): ("floor", "X bottom mat @5\" oc"),
-        ("rule_g2exp_hoops",       "HP1"): ("grate_level",
-                                            "regular hoops @5\" oc, S6 bend"),
-        ("rule_g2exp_hoops",       "HP2"): ("expanded_strip",
-                                            "notched hoops @5\" oc, T14 bend"),
+        ("rule_g2exp_hoops",       "HP1"): {
+            "*":                  ("grate_level",
+                                   "regular hoops @5\" oc, S6 bend"),
+            "Section G-G (D72B)": None,
+        },
+        ("rule_g2exp_hoops",       "HP2"): {
+            "*":                  ("expanded_strip",
+                                   "notched hoops @5\" oc, T14 bend"),
+            "Section G-G (D72B)": ("grate_level",
+                                   "notched hoops @5\" oc, T14 bend"),
+        },
         # The expanded gallery has no pipe-cutting section yet, so these are
         # declared with no home rather than pointed at a ring nothing draws.
         ("rule_g2exp_pipe_bars",   "PB1"): None,
         ("rule_g2exp_pipe_bars",   "PB2"): None,
-        ("rule_g2exp_right_angle", "RA1"): ("corner_outside",
-                                            "outside verts @6\" oc, L1 direction"),
-        ("rule_g2exp_right_angle", "RA2"): ("expanded_strip",
-                                            "outside verts @6\" oc, L2 direction, 2 strips"),
+        ("rule_g2exp_right_angle", "RA1"): {
+            "*":                  ("corner_outside",
+                                   "outside verts @6\" oc, L1 direction"),
+            "Section G-G (D72B)": None,
+        },
+        ("rule_g2exp_right_angle", "RA2"): {
+            "*":                  ("expanded_strip",
+                                   "outside verts @6\" oc, L2 direction, 2 strips"),
+            "Section G-G (D72B)": ("corner_outside",
+                                   "outside right angle @6\" oc, "
+                                   "bent over 2'-1\" in the field"),
+        },
         ("rule_g2exp_verticals",   "V1"):  ("wall_bottom",
                                             "verticals @4.5\" oc, H+15\" wall leg"),
         ("rule_g2exp_verticals",   "V2"):  ("wall_grate_side",
                                             "grate-side verticals @4.5\" oc, H+5\" leg"),
-        ("rule_g2exp_horizontals", "H1"):  ("wall_right",
-                                            "Y horizontals @4\" oc, 1'-0\" legs EE"),
-        ("rule_g2exp_horizontals", "H2"):  ("wall_top",
-                                            "X horizontals @4\" oc, 1'-0\" legs EE"),
-        ("rule_g2exp_horizontals", "H3"):  ("wall_right",
-                                            "Y horizontals below 2'-0\" @5\" oc"),
-        ("rule_g2exp_horizontals", "H4"):  ("wall_top",
-                                            "X horizontals below 2'-0\" @5\" oc"),
-        ("rule_g2exp_ab_bars",     "A1"):  ("gutter", "A bars @5\" oc over L1"),
-        ("rule_g2exp_ab_bars",     "B1"):  ("deck", "B bars @12\" oc over L1, top mat"),
-        ("rule_g2exp_ab_bars",     "A2"):  ("expanded_strip",
-                                            "A bars @5\" oc over E, 2 strips"),
-        ("rule_g2exp_ab_bars",     "B2"):  ("expanded_strip",
-                                            "B bars @12\" oc over E, 2 strips"),
+        # On G-G the wall reads by height, not direction: above-2' at the top
+        # dot, below-2' at the bottom one, both X and Y.
+        ("rule_g2exp_horizontals", "H1"):  {
+            "*":                  ("wall_right",
+                                   "Y horizontals @4\" oc, 1'-0\" legs EE"),
+            "Section G-G (D72B)": ("wall_upper",
+                                   "horizontals, top 2'-0\" @4\" oc"),
+        },
+        ("rule_g2exp_horizontals", "H2"):  {
+            "*":                  ("wall_top",
+                                   "X horizontals @4\" oc, 1'-0\" legs EE"),
+            "Section G-G (D72B)": ("wall_upper",
+                                   "horizontals, top 2'-0\" @4\" oc"),
+        },
+        ("rule_g2exp_horizontals", "H3"):  {
+            "*":                  ("wall_right",
+                                   "Y horizontals below 2'-0\" @5\" oc"),
+            "Section G-G (D72B)": ("wall_lower",
+                                   "horizontals below 2'-0\" @5\" oc"),
+        },
+        ("rule_g2exp_horizontals", "H4"):  {
+            "*":                  ("wall_top",
+                                   "X horizontals below 2'-0\" @5\" oc"),
+            "Section G-G (D72B)": ("wall_lower",
+                                   "horizontals below 2'-0\" @5\" oc"),
+        },
+        ("rule_g2exp_ab_bars",     "A1"):  {
+            "*":                  ("gutter", "A bars @5\" oc over L1"),
+            "Section G-G (D72B)": None,
+        },
+        ("rule_g2exp_ab_bars",     "B1"):  {
+            "*":                  ("deck", "B bars @12\" oc over L1, top mat"),
+            "Section G-G (D72B)": None,
+        },
+        ("rule_g2exp_ab_bars",     "A2"):  {
+            "*":                  ("expanded_strip",
+                                   "A bars @5\" oc over E, 2 strips"),
+            "Section G-G (D72B)": ("gutter", "A bars @5\" oc over E"),
+        },
+        ("rule_g2exp_ab_bars",     "B2"):  {
+            "*":                  ("expanded_strip",
+                                   "B bars @12\" oc over E, 2 strips"),
+            "Section G-G (D72B)": ("deck", "B bars @12\" oc over E, top mat"),
+        },
     },
     # G2 Inlet Top — the top-slab plan of the same box, so it reuses the G2
     # zone names and a bar keeps its zone across both views.

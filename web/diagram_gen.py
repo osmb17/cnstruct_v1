@@ -5904,16 +5904,25 @@ def _sect_g2() -> bytes | None:
         #
         # The outside right angle reads off the left wall on his sheet, not
         # down at the slab corner where the shared point puts it.
-        extra_zones=[("deck",            0.223, 0.875),
-                     ("gutter",          0.223, 0.823),
+        #
+        # Waldo's C-C markup (2026-09-12) agrees on every wall and pins the
+        # spot: 400 and 504 on the two deck rows, 506 where the hoop closes
+        # at the grate, 505 on the outer bars at the top of the left wall,
+        # 502 on the left vertical low, 600 and 500 on the right wall's
+        # fourth and lowest dots, 503 on the right vertical below them. The
+        # cut runs across the 4'-0" X interior, so the 4'-0" mat bars lie in
+        # the page as the floor line and the 5'-0" ones cross it as dots.
+        extra_zones=[("deck",            0.192, 0.882),   # 400 B, top row
+                     ("gutter",          0.191, 0.817),   # 504 A, lower row
+                     ("grate_level",     0.315, 0.850),   # 506 hoop, at the grate
                      ("pipe_opening",    0.401, 0.535),
-                     ("wall_bottom",     lw, 0.450),
-                     ("wall_grate_side", rw, 0.450),
-                     ("corner_outside",  lw, 0.737),
-                     # His sheet leaders both horizontal marks into the RIGHT
-                     # wall, above and below the 2'-0" line he draws there.
-                     ("wall_upper",      rw, 0.790),
-                     ("wall_lower",      rw, 0.610)])
+                     ("wall_bottom",     0.090, 0.430),   # 502 V1, left vertical
+                     ("wall_grate_side", 0.719, 0.505),   # 503 V2, right vertical
+                     ("corner_outside",  0.067, 0.782),   # 505 RA1, outer bars
+                     ("wall_upper",      0.727, 0.728),   # 600 H1, right wall
+                     ("wall_lower",      0.728, 0.472),   # 500 H3, lowest right
+                     ("floor",           0.437, 0.284),   # BM2 5'-0", a dot
+                     ("floor_across",    0.403, 0.284)])  # BM1 4'-0", the line
 
 
 def _sect_g5() -> bytes | None:
@@ -6017,19 +6026,23 @@ def _sect_g_gg() -> bytes | None:
     # Anchors are this base's own dots: the top mat at y 0.847, the lower "A"
     # bars at 0.766, the hoop corner at (0.739, 0.799), and the wall's single
     # dot column at x 0.174 running down from the deck.
+    # Anchors per Waldo's G-G markup (2026-09-12): B bars on the top deck row,
+    # A bars on the lower, the NOTCHED hoop at the corner, above-2' at the
+    # top wall dot and below-2' at the bottom one, the verticals on the
+    # inner bar (x 0.194) and the outside right angle -- bent over 2'-1" in
+    # the field -- on the outer bar (x 0.153), both mid-wall. This cut runs
+    # along L2, so the deck steel here is the E-strip pair (A2/B2) and the
+    # right angle is RA2; the bar table routes those families here and
+    # keeps the L1 ones (A1/B1/RA1, the regular hoop) off this page.
     zn = [
-        ("deck",            0.418, 0.847),
-        ("expanded_strip",  0.578, 0.847),
-        ("grate_level",     0.739, 0.799),
-        ("gutter",          0.418, 0.766),
-        # One wall, one dot column. "left"/"right" mean nothing on a corner
-        # cut taken along L2, so only the families this view can name by
-        # HEIGHT are registered; the plan keeps the by-direction ones.
-        ("wall_upper",      0.174, 0.649),
-        ("wall_grate_side", 0.173, 0.524),
-        ("wall_bottom",     0.174, 0.399),
-        ("wall_lower",      0.174, 0.275),
-        ("corner_outside",  0.177, 0.766),
+        ("deck",            0.418, 0.847),  # B2, top row
+        ("gutter",          0.418, 0.766),  # A2, lower row
+        ("grate_level",     0.739, 0.799),  # HP2 notched hoop, at the corner
+        ("wall_upper",      0.174, 0.649),  # above 2', top wall dot
+        ("wall_bottom",     0.194, 0.462),  # V1, inner vertical
+        ("corner_outside",  0.153, 0.462),  # RA2, outer vertical
+        ("wall_grate_side", 0.194, 0.337),  # V2, inner vertical, lower
+        ("wall_lower",      0.174, 0.150),  # below 2', bottom wall dot
     ]
     return _plan_overlay_png(
         "sectiong-g.png",
@@ -6084,19 +6097,22 @@ def _sect_hh() -> bytes | None:
     ]
     # Corner where the deck meets the wall: the 12" slab band sits at y~0.754,
     # the A-bar course at y~0.947, and T fixes the wall at x~0.164.
-    zn = [("deck",            0.42, 0.815),   # B bars, top row
+    # Anchors per Waldo's H-H markup (2026-09-12), on this base's own steel:
+    # the two deck rows (y 0.823 / 0.677), the hoop closing at the grate end,
+    # the wall's three dots (x 0.180, y 0.514 / 0.351 / 0.188), and its two
+    # vertical bars -- outer at x 0.157 (the right angle, bent over L1) and
+    # inner at 0.204 (the verticals). Above-2' at the top dot, below-2' at
+    # the bottom one; the bar tables route every horizontal to one of those
+    # two on this view, so wall_left / wall_top are not registered here.
+    zn = [("deck",            0.482, 0.823),  # B bars, top row
+          ("gutter",          0.482, 0.677),  # A bars, lower row
           ("grate_level",     0.593, 0.746),  # on the hoop line itself
-          ("gutter",          0.42, 0.695),   # A bars, lower row
           ("corner_inside",   0.30, 0.660),
-          # The wall reads top to bottom here, so the horizontals split above
-          # and below the top 2'-0" the way Dane marks them on the section.
-          ("wall_left",       0.225, 0.566),
-          ("wall_top",        0.205, 0.610),
-          ("wall_upper",      0.225, 0.566),
-          ("wall_bottom",     0.205, 0.430),  # V1 verts
-          ("wall_grate_side", 0.225, 0.370),  # V2 verts
-          ("wall_lower",      0.225, 0.303),
-          ("corner_outside",  0.181, 0.174)]  # right angle bent over L1
+          ("wall_upper",      0.181, 0.514),  # above 2', top wall dot
+          ("wall_bottom",     0.204, 0.432),  # V1, inner vertical
+          ("corner_outside",  0.157, 0.432),  # RA1, outer vertical
+          ("wall_grate_side", 0.204, 0.270),  # V2, inner vertical, lower
+          ("wall_lower",      0.180, 0.188)]  # below 2', bottom wall dot
     return _plan_overlay_png(
         "sectionh-h.png", "SECTION H-H — TYPE G2 OR G4 (D72B)", labels,
         padl=0.10, padr=_PLAN_PADR, zones=zn,
