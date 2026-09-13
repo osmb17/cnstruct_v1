@@ -63,6 +63,13 @@ class BoxCulvertTemplate(BaseTemplate):
                      "paving notch",
             ),
             InputField(
+                "invert_profile", str, label="Invert Profile",
+                choices=["Flat", "V", "Sloped", "Trapezoidal"], default="Flat",
+                group="Geometry",
+                hint="Selects the D80 invert reference shown in the drawing gallery; "
+                     "verify its geometry and reinforcement on the contract plans.",
+            ),
+            InputField(
                 "b_bar_roof_tail", str, label="Wall b-bar roof tail",
                 choices=["U-bar (shop bent)", "Straight (field bent)"],
                 default="U-bar (shop bent)",

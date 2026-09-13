@@ -59,6 +59,54 @@ class TestGallery:
         names = [v["name"] for v in gallery]
         assert len(names) == len(set(names))
 
+    def test_single_box_complete_section_changes_at_ten_foot_span(self):
+        """D80 switches from the small-span haunch detail at 10 ft."""
+        def complete_section(span_ft, **extra):
+            gallery = diagram_gallery.render_gallery("Box Culvert", {
+                "span_ft": span_ft,
+                "height_ft": 6,
+                "max_earth_cover_ft": 10,
+                **extra,
+            })
+            return next(view for view in gallery
+                        if view["name"] == "Complete Typical Section (D80)")
+
+        under_ten = complete_section(8)
+        ten_and_over = complete_section(10)
+        assert under_ten["kind"] == ten_and_over["kind"] == "section"
+        assert under_ten["png"] != ten_and_over["png"]
+        # The paving-notch detail is an explicit Advanced choice, not an
+        # automatic consequence of a 10 ft-or-greater span.
+        assert ten_and_over["png"] != complete_section(10, paving_notch="Yes")["png"]
+
+    def test_single_box_invert_reference_follows_its_picker(self):
+        def invert_section(profile):
+            gallery = diagram_gallery.render_gallery("Box Culvert", {
+                "span_ft": 8, "height_ft": 6, "max_earth_cover_ft": 10,
+                "invert_profile": profile,
+            })
+            return next(view for view in gallery if view["name"] == "Invert Profile (D80)")
+
+        assert invert_section("Flat")["png"] != invert_section("V")["png"]
+
+    def test_single_box_gallery_includes_all_alternative_inverts(self):
+        gallery = diagram_gallery.render_gallery("Box Culvert", {
+            "span_ft": 8, "height_ft": 6, "max_earth_cover_ft": 10,
+        })
+        alternatives = next(view for view in gallery
+                            if view["name"] == "Alternative Inverts (D80)")
+        assert alternatives["kind"] == "section"
+        assert alternatives["png"][:8] == b"\x89PNG\r\n\x1a\n"
+
+    def test_d84_references_only_ship_for_straight_wingwalls(self):
+        def sections(wingwall_type):
+            return [view["name"] for view in diagram_gallery.render_gallery(
+                "Box Culvert Wingwall", {"wingwall_type": wingwall_type})
+                    if view["kind"] == "section"]
+
+        assert "Section A-A (D84)" in sections("A")
+        assert not sections("E")
+
 
 class TestTagging:
     def test_a_bar_is_only_tagged_where_its_zone_was_drawn(self, junction):

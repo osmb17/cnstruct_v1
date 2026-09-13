@@ -61,7 +61,7 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
                               "standee_base_in", "standee_spacing_in",
                               "loading_case", "num_structures"],
     "Box Culvert":           ["span_ft", "height_ft", "barrel_length_ft",
-                              "max_earth_cover_ft", "b_bar_roof_tail",
+                              "max_earth_cover_ft", "invert_profile", "b_bar_roof_tail",
                               "num_structures"],
     "Double Box Culvert":    ["span_ft", "height_ft", "max_earth_cover_ft",
                               "barrel_length_ft", "num_structures"],
@@ -157,4 +157,3 @@ def get_secondary_inputs(template) -> list:
     """Return the subset of template.inputs that are NOT primary (shown in Advanced)."""
     primary_names = set(PRIMARY_INPUTS.get(template.name, []))
     return [f for f in template.inputs if f.name not in primary_names]
-

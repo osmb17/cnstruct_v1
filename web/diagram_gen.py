@@ -1921,15 +1921,10 @@ def _d80_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes |
 
 
 def _diag_box_culvert() -> bytes:
-    """D80 single box culvert — proportional cross-section, S / H / cover only."""
+    """D80 single box culvert — full matplotlib cross-section overview."""
     span_ft   = float(_LIVE_PARAMS.get("span_ft",   8.0))
     height_ft = float(_LIVE_PARAMS.get("height_ft", 6.0))
     cover_ft  = int(_LIVE_PARAMS.get("max_earth_cover_ft", 10))
-
-    # Preferred: overlay live values on the real D80 standard-plan typical section.
-    png = _d80_section_png(span_ft, height_ft, cover_ft)
-    if png is not None:
-        return png
 
     T1_in, T2_in, T3_in = 9.5, 8.5, 8.5
     try:
@@ -1971,12 +1966,21 @@ def _diag_box_culvert() -> bytes:
            spot=_hs("height_ft", label="Height",
                     value=_fmt_dim_value('height_ft', height_ft)))
 
-    ax.text(ox+total_w*0.5, oy+total_h+1.2,
+    _hot(ax, ox+total_w*0.5, oy+total_h+1.2,
             f"Max Earth Cover = {cover_ft}'-0\"",
+            _hs('max_earth_cover_ft', label='Max earth cover', value=str(cover_ft)),
             ha="center", fontsize=9.5, color=_LABEL, fontweight="bold")
 
     _axes_compass(ax, ox-1.5, oy-1.4)
     _title(ax, "SINGLE BOX CULVERT  (D80)")
+    # Anchor shop-drawing tags to the restored full-section geometry.
+    zone(ax, 'wall_face_out', ox + clr, oy + T3p + Hp * .5)
+    zone(ax, 'wall_face_in', ox + T2p - clr, oy + T3p + Hp * .5)
+    zone(ax, 'wall_perimeter', ox + T2p / 2, oy + T3p + Hp * .7)
+    zone(ax, 'wall_mid', ox + T2p / 2, oy + T3p + Hp * .3)
+    zone(ax, 'deck', ox + T2p + Sp * .65, oy + total_h - clr)
+    zone(ax, 'deck_soffit', ox + T2p + Sp * .65, oy + T3p + Hp + clr)
+    zone(ax, 'floor', ox + T2p + Sp * .65, oy + clr)
     return _to_png(fig)
 
 
@@ -2132,15 +2136,10 @@ def _d81_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes |
 
 
 def _diag_double_box_culvert() -> bytes:
-    """D81 double box culvert — proportional cross-section, S / H / cover only."""
+    """D81 double box culvert — full matplotlib cross-section overview."""
     span_ft   = float(_LIVE_PARAMS.get("span_ft",   8.0))
     height_ft = float(_LIVE_PARAMS.get("height_ft", 6.0))
     cover_ft  = int(_LIVE_PARAMS.get("max_earth_cover_ft", 10))
-
-    # Preferred: overlay live values on the real D81 standard-plan typical section.
-    png = _d81_section_png(span_ft, height_ft, cover_ft)
-    if png is not None:
-        return png
 
     T1_in, T2_in, T3_in = 9.5, 8.5, 10.5
     try:
@@ -6722,6 +6721,211 @@ def _sect_junc_ee() -> bytes | None:
                 "#6 hoops @ 4, #4 stirrups @ 6 top and bottom of opening"])
 
 
+def _static_section_png(filename: str) -> bytes | None:
+    """Render a tracked standard-plan PNG as a gallery section page."""
+    from pathlib import Path as _Path
+
+    base = _Path(__file__).parent.parent / "static" / "diagrams" / filename
+    if not base.exists():
+        return None
+    img = _load_base_image(base)
+    ih, iw = img.shape[:2]
+    fig, ax = plt.subplots(figsize=(8.5, 8.5 * ih / iw))
+    ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
+    return _to_png(fig)
+
+
+def _sect_box_culvert_overlay() -> bytes | None:
+    # This older base depicts the paving notch; never show it for a plain box.
+    if str(_LIVE_PARAMS.get('paving_notch', 'No')).strip().lower() not in {'yes', 'true', '1'}:
+        return None
+    return _d80_section_png(float(_LIVE_PARAMS.get('span_ft', 8)),
+                            float(_LIVE_PARAMS.get('height_ft', 6)),
+                            int(_LIVE_PARAMS.get('max_earth_cover_ft', 10)))
+
+
+def _sect_double_box_overlay() -> bytes | None:
+    return _d81_section_png(float(_LIVE_PARAMS.get('span_ft', 8)),
+                            float(_LIVE_PARAMS.get('height_ft', 6)),
+                            int(_LIVE_PARAMS.get('max_earth_cover_ft', 10)))
+
+
+def _sect_b31a_reference() -> bytes | None:
+    if str(_LIVE_PARAMS.get('wall_case', 'case_1')).lower() != 'case_1':
+        return None
+    return _static_section_png('caltransstandardplans2025B3-1adiagramdrawing1.png')
+
+
+def _sect_wingwall_b31a_reference() -> bytes | None:
+    if (str(_LIVE_PARAMS.get('wingwall_type', 'A')).upper() not in {'A', 'B', 'C'}
+            or str(_LIVE_PARAMS.get('load_case', '1')) != '1'):
+        return None
+    return _static_section_png('caltransstandardplans2025B3-1adiagramdrawing1.png')
+
+
+def _sect_box_culvert_typical() -> bytes | None:
+    """Full D80 typical section selected by the clear span.
+
+    The small-span and 10–14 ft D80 section bases are different. A paving
+    notch is a separate fabrication choice and takes precedence whenever it is
+    selected. Keep this full section as a gallery page in addition to the
+    interactive half-detail so a detailer can see both walls and the complete
+    roof/invert assembly.
+    """
+    try:
+        span_ft = float(_LIVE_PARAMS.get("span_ft", 8.0))
+    except (TypeError, ValueError):
+        span_ft = 8.0
+    paving_notch = str(_LIVE_PARAMS.get("paving_notch", "No")).strip().lower()
+    if paving_notch in {"yes", "true", "1"}:
+        filename = "typicalsectionsingleboxculver10to14'pavementnotch.png"
+    elif span_ft >= 10:
+        filename = "typicalsectionsingleboxculvert10to14'.png"
+    else:
+        filename = "Singleboxculvertdrawingnohaunchbar.png"
+    return _static_section_png(filename)
+
+
+def _annotate_box_invert(ax, profile):
+    """Live labels calibrated to the original 1800 x 1200 invert drawings."""
+    from vistadetail.engine.rules.box_culvert_rules import _bc_lookup
+    from vistadetail.engine.reasoning_logger import ReasoningLogger
+
+    span = float(_LIVE_PARAMS.get('span_ft', 8))
+    height = float(_LIVE_PARAMS.get('height_ft', 6))
+    cover = int(_LIVE_PARAMS.get('max_earth_cover_ft', 10))
+    row = _bc_lookup(int(span), height, cover, ReasoningLogger(sheet=None))
+
+    def label(x, y, text, field=None, rotation=0):
+        kw = dict(transform=ax.transAxes, ha='center', va='center',
+                  fontsize=9, color=_LABEL, rotation=rotation,
+                  bbox=dict(facecolor='white', edgecolor='none', pad=2))
+        if field:
+            _hot(ax, x / 1800, 1 - y / 1200, text,
+                 _hs(field, value=_fmt_dim_value(field, _LIVE_PARAMS.get(field, span if field == 'span_ft' else height))), **kw)
+        else:
+            ax.text(x / 1800, 1 - y / 1200, text, **kw)
+
+    positions = {'flat': (410, 500, 410, 800),
+                 'v': (525, 550, 450, 865),
+                 'trapezoidal': (390, 520, 305, 870),
+                 'sloped': (410, 565, None, None)}
+    hx, hy, tx, ty = positions[profile]
+    label(hx, hy, f'H = {fmt_inches(height * 12)}', 'height_ft', 90)
+    if tx is not None:
+        label(tx, ty, f'T3 = {fmt_inches(row["T3"])}', rotation=90)
+    label(960, 105 if profile == 'v' else 90,
+          f'S = {fmt_inches(span * 12)}', 'span_ft')
+    if profile == 'v':
+        label(785, 655, f'S/4 Min\n{fmt_inches(span * 3)}', 'span_ft')
+        label(960, 420, 'SLOPE 6:1')
+    elif profile == 'trapezoidal':
+        label(667, 645, f'S/6 Min\n{fmt_inches(span * 2)}', 'span_ft')
+        label(905, 650, f'S/3\n{fmt_inches(span * 4)}', 'span_ft')
+        label(900, 430, 'SLOPE 4:1')
+    elif profile == 'sloped':
+        label(920, 660, 'SLOPE 48:1')
+
+
+def _sect_box_culvert_invert() -> bytes | None:
+    """D80 invert reference selected by the diagram-only invert profile."""
+    profile = str(_LIVE_PARAMS.get("invert_profile", "Flat")).strip().lower()
+    files = {
+        "flat": "flatinvertsingleboxculvert.png",
+        "v": "Vinvertsingleboxculvert.png",
+        "sloped": "slopedinvertsingleboxculvert.png",
+        "trapezoidal": "trapezoidalinvertsingleboxculvert.png",
+    }
+    from pathlib import Path
+    if profile not in files:
+        profile = 'flat'
+    base = Path(__file__).parent.parent / 'static' / 'diagrams' / files[profile]
+    if not base.exists():
+        return None
+    fig, ax = plt.subplots(figsize=(10, 7))
+    ax.imshow(_load_base_image(base), aspect='equal')
+    ax.axis('off')
+    ax.set_title(f'{profile.upper()} INVERT — D80')
+    _annotate_box_invert(ax, profile)
+    return _to_png(fig)
+
+
+def _sect_box_culvert_alternative_inverts() -> bytes | None:
+    """One D80 reference sheet showing every available invert profile."""
+    from pathlib import Path as _Path
+
+    variants = (
+        ("Flat", "flatinvertsingleboxculvert.png"),
+        ("V", "Vinvertsingleboxculvert.png"),
+        ("Trapezoidal", "trapezoidalinvertsingleboxculvert.png"),
+        ("Sloped", "slopedinvertsingleboxculvert.png"),
+    )
+    base_dir = _Path(__file__).parent.parent / "static" / "diagrams"
+    if any(not (base_dir / filename).exists() for _label, filename in variants):
+        return None
+
+    fig, axes = plt.subplots(2, 2, figsize=(10, 8))
+    for ax, (label, filename) in zip(axes.flat, variants):
+        ax.imshow(_load_base_image(base_dir / filename), aspect="auto")
+        ax.set_title(f"{label.upper()} INVERT", fontsize=10,
+                     color=_LABEL, fontweight="bold", pad=5)
+        ax.axis("off")
+        _annotate_box_invert(ax, label.lower())
+    fig.suptitle("SINGLE BOX CULVERT (D80) — ALTERNATIVE INVERTS",
+                 fontsize=13, color=_LABEL, fontweight="bold", y=0.98)
+    fig.tight_layout(rect=(0, 0, 1, 0.95), pad=0.4)
+    return _to_png(fig)
+
+
+def _sect_double_box_4_to_8() -> bytes | None:
+    """D81's separate full typical section applies only through an 8 ft span."""
+    try:
+        span_ft = float(_LIVE_PARAMS.get("span_ft", 6.0))
+    except (TypeError, ValueError):
+        span_ft = 6.0
+    if span_ft > 8:
+        return None
+    return _static_section_png("Doubleboxculvertdrawing4to8'.png")
+
+
+def _sect_d84_type_a() -> bytes | None:
+    return (_static_section_png("typeaonlyboxculvertwingwall.png")
+            if str(_LIVE_PARAMS.get("wingwall_type", "A")).upper() == "A" else None)
+
+
+def _sect_d84_type_b() -> bytes | None:
+    return (_static_section_png("typebonlyboxculvertwingwall.png")
+            if str(_LIVE_PARAMS.get("wingwall_type", "A")).upper() == "B" else None)
+
+
+def _sect_d84_abc_reference() -> bytes | None:
+    """D84 A/B/C layout and cuts; D/E use their own live D85 detail."""
+    if str(_LIVE_PARAMS.get("wingwall_type", "A")).upper() not in {"A", "B", "C"}:
+        return None
+    return _static_section_png("typeabboxculvertwingwall.png")
+
+
+def _sect_d84_cut(filename: str) -> bytes | None:
+    if str(_LIVE_PARAMS.get("wingwall_type", "A")).upper() not in {"A", "B", "C"}:
+        return None
+    return _static_section_png(filename)
+
+
+def _sect_d84_aa() -> bytes | None:
+    return _sect_d84_cut("sectiona-aboxculvertwingwall.png")
+
+
+def _sect_d84_bb() -> bytes | None:
+    return _sect_d84_cut("sectionb-bboxculvertwingwall.png")
+
+
+def _sect_d84_cc() -> bytes | None:
+    return _sect_d84_cut("sectionc-cboxculvertwingwall.png")
+
+
 def _plan_junc_cuts() -> bytes | None:
     """The PLAN with the section bubbles on it -- where each cut is taken.
 
@@ -6739,6 +6943,27 @@ def _plan_junc_cuts() -> bytes | None:
 
 # One or more standard-plan SECTION pages per template, in gallery order.
 _SECTION_VIEW_FN: dict[str, list] = {
+    # The interactive 2D detail is a parameterized half-section. These restore
+    # the full D80 section and the selected invert reference to the gallery.
+    "Box Culvert": [("Complete Typical Section (D80)", _sect_box_culvert_typical),
+                    ("Paving Notch Detail — Live Dimensions (D80)", _sect_box_culvert_overlay),
+                    ("Invert Profile (D80)", _sect_box_culvert_invert),
+                    ("Alternative Inverts (D80)", _sect_box_culvert_alternative_inverts)],
+    "Retaining Wall Type 1": [("Stem Zones Reference (B3-1A)", _sect_b31a_reference)],
+    "Double Box Culvert": [("Typical Section — Live Dimensions (D81)", _sect_double_box_overlay),
+                           ("Complete Typical Section, 4–8 ft (D81)",
+                            _sect_double_box_4_to_8)],
+    # D84 sheets apply to the straight A/B/C types only. D/E retain their
+    # dedicated live D85 diagram and isometric views.
+    "Box Culvert Wingwall": [
+        ("Stem Zones Reference (B3-1A)", _sect_wingwall_b31a_reference),
+        ("D84 Wingwall Layout (Types A/B/C)", _sect_d84_abc_reference),
+        ("Type A Elevation (D84)", _sect_d84_type_a),
+        ("Type B Elevation (D84)", _sect_d84_type_b),
+        ("Section A-A (D84)", _sect_d84_aa),
+        ("Section B-B (D84)", _sect_d84_bb),
+        ("Section C-C (D84)", _sect_d84_cc),
+    ],
     # The no-pipe plan rides as a second page: D72B prints the stub, the
     # engine models none, and both are worth having in front of you.
     "G1 Inlet":          [("Standard Plan, No Pipe (D72B)", _plan_g1_nopipe),
