@@ -24,7 +24,7 @@
   --cn-rule-light: #e5e2db;     /* hairline: row rules, separators */
   --cn-app-bg: #efeeea;         /* application chrome */
   --cn-panel: #fbfaf7;          /* panels holding engineering content */
-  --cn-sheet: #f6f4ef;          /* the drawing work surface */
+  --cn-sheet: #ffffff;          /* PNG-safe drawing work surface */
   --cn-accent: #245e8f;         /* selection, focus, active nav. Never a button. */
   --cn-selection: rgba(36, 94, 143, 0.08);
   --cn-redline: #b3261e;        /* review & correct */

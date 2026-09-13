@@ -31,9 +31,11 @@ PLAN_TAGS = [
 
 def render_aa(g, *, debug: bool = False) -> str:
     T, W, zt = g.T, g.W, g.zt
-    v = View(0, 0, W, zt)
+    v = View(0, 0, W, zt + float(getattr(g, "curb_rise", 0.0)))
     c = Canvas(v)
-    c.sheet_frame("G INLET  ·  TYPE G1  ·  SECTION A-A",
+    inlet_type = getattr(g, "inlet_type", "G1")
+    section = "B-B" if inlet_type == "G3" else "A-A"
+    c.sheet_frame(f"G INLET  ·  TYPE {inlet_type}  ·  SECTION {section}",
                   f'CALTRANS D72B   ·   H = {_fi(g.H)}   ·   T = {_fi(T)}   ·   '
                   f"INTERIOR 3'-0\" x 2'-0\"",
                   f"SCALE  {v.scale_label}")
@@ -48,6 +50,9 @@ def render_aa(g, *, debug: bool = False) -> str:
                eid="const-jt")
     # the grate, a heavy line across the opening at the top of wall (D72B)
     c.polyline("concrete", [v.p(T, zt), v.p(W - T, zt)], "conc", eid="grate")
+    if hasattr(g, "curb_outline"):
+        c.polyline("concrete", [v.p(x, z) for x, z in g.curb_outline], "conc",
+                   eid="curb-outline", close=True)
 
     # ── steel ─────────────────────────────────────────────────────────────
     for b in g.aa_bars:
@@ -83,7 +88,8 @@ def render_plan(g, *, debug: bool = False) -> str:
     T, L, W = g.T, g.L, g.W
     v = View(0, 0, L, W)
     c = Canvas(v)
-    c.sheet_frame("G INLET  ·  TYPE G1  ·  PLAN",
+    inlet_type = getattr(g, "inlet_type", "G1")
+    c.sheet_frame(f"G INLET  ·  TYPE {inlet_type}  ·  PLAN",
                   f'CALTRANS D72B   ·   {_fi(L)} x {_fi(W)}   ·   T = {_fi(T)}   ·   '
                   "GRATE TYPE 24",
                   f"SCALE  {v.scale_label}")

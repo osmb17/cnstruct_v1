@@ -4818,8 +4818,15 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ── Application chrome ──────────────────────────────────────────────────── */
+.app.mode-classic .topbar {
+  padding: 8px 20px;
+  background: #fff;
+}
 .topbar {
-  background: var(--cn-app-bg);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
   border-bottom: 1px solid var(--cn-rule);
   padding: 8px 20px;
   min-height: 44px;
@@ -4830,13 +4837,26 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   font-size: 0.86rem;
   font-weight: 800;
   letter-spacing: 0.06em;
-  padding: 4px 9px;
+  color: var(--cn-ink);
+  padding: 0;
 }
 /* The product title is a subtitle to the mark, not a second logo. */
 .topbar .title {
   font-size: 0.9rem;
   font-weight: 500;
   color: var(--cn-ink-secondary);
+}
+.app.mode-classic .topbar .logo {
+  background: transparent;
+  color: var(--cn-ink);
+  padding: 0;
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.app.mode-classic .topbar .title {
+  font-size: 0.9rem;
+  font-weight: 500;
 }
 .app.mode-classic .topbar .badge { color: var(--cn-ink-muted); }
 .app.mode-classic .topbar .profile-btn {
@@ -4851,30 +4871,29 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
    one underlined in the accent, which is the only chromatic thing in the
    chrome. */
 .app.mode-classic .mode-switch {
-  background: transparent;
-  border: none;
-  padding: 0;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 2px;
   gap: 2px;
-  margin-left: 18px;
-  align-self: stretch;
+  margin-left: 14px;
+  align-self: auto;
 }
 .app.mode-classic .mode-switch-btn {
-  font-family: var(--cn-font-app);
-  font-size: 0.82rem;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--cn-ink-muted);
-  padding: 6px 10px 5px;
-  border-bottom: 2px solid transparent;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 6px 16px;
+  border-bottom: none;
   border-radius: 0;
-  transition: color 0.12s ease, border-color 0.12s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
-.app.mode-classic .mode-switch-btn:hover { color: var(--cn-ink); background: transparent; }
+.app.mode-classic .mode-switch-btn:hover { color: var(--ink); background: transparent; }
 .app.mode-classic .mode-switch-btn.is-active {
-  background: transparent;
-  color: var(--cn-ink);
-  border-bottom-color: var(--cn-accent);
+  background: var(--accent);
+  color: #fff;
 }
 
 /* ── Panels: three tones, one edge each ──────────────────────────────────── */
@@ -5034,7 +5053,7 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   grid-template-columns: minmax(96px, 1fr) minmax(0, 1.15fr);
   align-items: center;
   column-gap: 10px;
-  min-height: 32px;
+  min-height: 38px;
   border-bottom: 1px solid var(--cn-rule-light);
 }
 .layout .field:last-child { border-bottom: none; }
@@ -5046,7 +5065,7 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   text-transform: none;
   color: var(--cn-ink-secondary);
   line-height: 1.2;
-  padding: 3px 0;
+  padding: 5px 0;
   min-width: 0;
 }
 .layout .field label:has(.field-symbol) {
@@ -5080,9 +5099,9 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   border: none;
   border-bottom: 1px solid var(--cn-rule);
   border-radius: 0;
-  padding: 4px 0;
-  min-height: 28px;
-  height: 28px;
+  padding: 5px 0;
+  min-height: 30px;
+  height: 30px;
   width: 100%;
 }
 .layout .field-input:hover { border-bottom-color: var(--cn-ink); }
@@ -5243,12 +5262,9 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .layout .side-jobs-all:hover { color: var(--cn-ink); }
 
 /* ── Drawing sheet ───────────────────────────────────────────────────────── */
-/* The drawing is on the sheet, not in a white box on it. The engine saves an
-   opaque white PNG; multiply drops that white into the sheet and leaves the
-   ink and the concrete grey where they are. (Same trick .bend-figure already
-   uses.) Evaluated across G2, Junction, Flat Slab, Retaining Wall: see the
-   slice report. */
-.layout .diagram-img { mix-blend-mode: multiply; }
+/* Existing drawings are authored against white. Keep their own white ground
+   intact instead of blending it into a tinted sheet. */
+.layout .diagram-img { mix-blend-mode: normal; }
 .layout .diagram-wrap { padding-top: 18px; }
 
 /* The current view is centered on the drawing workspace, independently of

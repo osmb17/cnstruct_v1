@@ -1223,9 +1223,6 @@ export default function App() {
                 </div>
               )}
 
-              {!result && !error && views.length > 0 && (
-                <p className="diagram-hint">Adjust the dimensions on the left, then generate the detail.</p>
-              )}
             </section>
 
             {detailing && (
