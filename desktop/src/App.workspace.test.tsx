@@ -207,7 +207,7 @@ const markRow = (mark: string) =>
   bodyRows().find((r) => r.querySelector('td')?.nextElementSibling?.textContent?.trim() === mark)!
 
 async function generate() {
-  fireEvent.click(screen.getByRole('button', { name: /generate barlist/i }))
+  fireEvent.click(screen.getByRole('button', { name: /generate detail/i }))
   await screen.findByRole('button', { name: /edit dimensions/i })
 }
 
@@ -229,6 +229,23 @@ describe('setup state', () => {
     }
     expect(screen.getByPlaceholderText('Project')).toBeTruthy()
     expect(screen.getByPlaceholderText('Job #')).toBeTruthy()
+    expect(screen.getByText('Geometry')).toBeTruthy()
+    expect(screen.getByText('Configuration')).toBeTruthy()
+    expect(screen.getByText('Project / Job')).toBeTruthy()
+    expect(Array.from(document.querySelectorAll('.field-symbol')).map((el) => el.textContent)).toEqual(['X', 'Y'])
+  })
+
+  it('scopes the Classic visual system to the active product mode', async () => {
+    await mountApp()
+    expect(document.querySelector('.app')!.classList.contains('mode-classic')).toBe(true)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'PRO' }))
+    expect(document.querySelector('.app')!.classList.contains('mode-pro')).toBe(true)
+    expect(document.querySelector('.app')!.classList.contains('mode-classic')).toBe(false)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Cut' }))
+    expect(document.querySelector('.app')!.classList.contains('mode-cuts')).toBe(true)
+    expect(document.querySelector('.app')!.classList.contains('mode-classic')).toBe(false)
   })
 })
 
@@ -278,7 +295,7 @@ describe('setup → detailing', () => {
   it('falls back to setup when generation fails', async () => {
     await mountApp()
     api.generateBarlist.mockRejectedValueOnce(new Error('H must be at most 6-6'))
-    fireEvent.click(screen.getByRole('button', { name: /generate barlist/i }))
+    fireEvent.click(screen.getByRole('button', { name: /generate detail/i }))
 
     await screen.findByText(/H must be at most 6-6/)
     expect(formIsVisible()).toBe(true)
@@ -324,7 +341,7 @@ describe('edit dimensions', () => {
     api.generateBarlist.mockResolvedValueOnce({
       ...RESULT, bars: [bar({ mark: 'BM9', source_rule: 'rule_bottom_mat' })],
     })
-    fireEvent.click(screen.getByRole('button', { name: /generate barlist/i }))
+    fireEvent.click(screen.getByRole('button', { name: /generate detail/i }))
 
     await waitFor(() =>
       expect(document.querySelector('.ws-bar')!.textContent).toContain(`7'-0"`))
@@ -362,12 +379,14 @@ describe('drawing and barlist', () => {
     await waitFor(() => expect(tags().length).toBe(4))
     for (const mark of ['BM1', 'BM2', '600', 'HP1']) expect(tagFor(mark)).toBeTruthy()
 
-    // At rest a tag carries what a sheet prints on a leader and no more: mark,
-    // then quantity x size x length. The placement note is the second level.
+    // At rest a drafting call carries the bare mark and placement call. Cut
+    // length stays in the fabrication schedule; the placement note is the
+    // second level revealed by hover/pin.
     const t600 = tagFor('600')
-    expect(t600.querySelector('.bar-tag-mark')!.textContent!.trim()).toBe('Mark 600')
+    expect(t600.querySelector('.bar-tag-mark')!.textContent!.trim()).toBe('600')
     expect(t600.querySelector('.bar-tag-qty')!.textContent!.replace(/\s+/g, ' ').trim())
-      .toBe(`12 × #6 × 6'-0"`)
+      .toBe('12-#6')
+    expect(t600.textContent).not.toContain(`6'-0"`)
     expect(expandedTags()).toHaveLength(0)
   })
 
@@ -594,7 +613,7 @@ describe('another structure', () => {
     render(<App />)
     await screen.findByLabelText('Pipe diameter (in)')
     await waitFor(() => expect(document.querySelector('img.diagram-img')).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: /generate barlist/i }))
+    fireEvent.click(screen.getByRole('button', { name: /generate detail/i }))
     await screen.findByRole('button', { name: /edit dimensions/i })
 
     const chips = Array.from(document.querySelectorAll('.ws-chip')).map((c) => c.textContent)

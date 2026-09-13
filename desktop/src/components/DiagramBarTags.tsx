@@ -251,7 +251,8 @@ export default function DiagramBarTags({
           return (
             <line key={it.i} x1={fx} y1={fy} x2={it.ax} y2={it.ay}
                   markerEnd="url(#bar-tag-head)"
-                  className={hoveredIndex === it.i ? 'is-on' : undefined} />
+                  className={hoveredIndex === it.i ? 'is-on'
+                    : selectedIndex === it.i ? 'is-selected' : undefined} />
           )
         })}
       </svg>
@@ -269,10 +270,10 @@ export default function DiagramBarTags({
           onClick={() => onSelect?.(selectedIndex === it.i ? null : it.i)}
         >
           <span className="bar-tag-mark">
-            {it.bar.mark ? `Mark ${it.bar.mark}` : (it.bar.rule_mark || '\u2014')}
+            {it.bar.mark || it.bar.rule_mark || '\u2014'}
           </span>
           <span className="bar-tag-qty">
-            {it.bar.qty} {'\u00d7'} {it.bar.size} {'\u00d7'} {it.bar.length}
+            {it.bar.qty}-{it.bar.size}
           </span>
           {/* Out of flow — see the note at the top of the file. */}
           <span className="bar-tag-detail">

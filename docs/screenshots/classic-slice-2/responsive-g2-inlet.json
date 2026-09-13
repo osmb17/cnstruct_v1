@@ -1,0 +1,63 @@
+[
+  {
+    "template": "G2 Inlet",
+    "width": 1600,
+    "tagCount": 12,
+    "collisions": 0,
+    "tableWidth": 769,
+    "tableClient": 715,
+    "tableScroll": 769,
+    "drawingClient": 875,
+    "drawingScroll": 875,
+    "sticky": "sticky",
+    "requiredColumns": true,
+    "ray": true,
+    "headerOverflow": false
+  },
+  {
+    "template": "G2 Inlet",
+    "width": 1512,
+    "tagCount": 12,
+    "collisions": 0,
+    "tableWidth": 769,
+    "tableClient": 675,
+    "tableScroll": 769,
+    "drawingClient": 826,
+    "drawingScroll": 826,
+    "sticky": "sticky",
+    "requiredColumns": true,
+    "ray": true,
+    "headerOverflow": false
+  },
+  {
+    "template": "G2 Inlet",
+    "width": 1280,
+    "tagCount": 12,
+    "collisions": 0,
+    "tableWidth": 769,
+    "tableClient": 571,
+    "tableScroll": 769,
+    "drawingClient": 699,
+    "drawingScroll": 699,
+    "sticky": "sticky",
+    "requiredColumns": true,
+    "ray": true,
+    "headerOverflow": false
+  },
+  {
+    "template": "G2 Inlet",
+    "width": 1024,
+    "tagCount": 12,
+    "collisions": 0,
+    "tableWidth": 1024,
+    "tableClient": 1024,
+    "tableScroll": 1024,
+    "drawingClient": 1024,
+    "drawingScroll": 1024,
+    "sticky": "static",
+    "requiredColumns": true,
+    "ray": true,
+    "headerOverflow": false
+  }
+]
+#correct but need to check visuals on the input page

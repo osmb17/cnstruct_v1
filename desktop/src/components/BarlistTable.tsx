@@ -99,12 +99,12 @@ export default function BarlistTable({
         <thead>
           <tr>
             <th className="col-expand" aria-label="Show bend detail" />
-            <th>Mark</th>
-            <th>Size</th>
-            <th>Qty</th>
-            <th>Length</th>
+            <th className="col-mark">Mark</th>
+            <th className="col-size">Size</th>
+            <th className="col-qty">Qty</th>
+            <th className="col-length">Length</th>
             <th>Type</th>
-            <th>Bend #</th>
+            <th className="col-bend">Bend #</th>
             {LEG_KEYS.map((k) => <th key={k}>{k.toUpperCase()}</th>)}
             {optKeys.map((k) => <th key={k}>{k.toUpperCase()}</th>)}
             <th className="col-notes">Notes</th>
@@ -145,7 +145,7 @@ export default function BarlistTable({
                   <span className={expanded.has(i) ? 'chev is-open' : 'chev'} aria-hidden="true">›</span>
                 </button>
               </td>
-              <td className="mono">
+              <td className="mono col-mark">
                 {/* Review state: a small dot, not a column. Unreviewed shows
                     nothing at all — the default state should be quiet. */}
                 {reviewStatuses?.[i] === 'confirmed' && (
@@ -159,9 +159,9 @@ export default function BarlistTable({
                   <span className="pro-edited-mark" title="Edited — original extraction preserved underneath">*</span>
                 )}
               </td>
-              <td>{b.size}</td>
-              <td className="num">{b.qty}</td>
-              <td className="mono">{b.length}</td>
+              <td className="mono col-size">{b.size}</td>
+              <td className="mono num col-qty">{b.qty}</td>
+              <td className="mono col-length">{b.length}</td>
               <td className="col-shape">
                 {b.shape_uri ? (
                   <img className="shape-img" src={b.shape_uri} alt={b.shape} title={b.shape} />
@@ -169,7 +169,7 @@ export default function BarlistTable({
                   b.shape
                 )}
               </td>
-              <td>{b.bend_num || b.bend_type}</td>
+              <td className="mono col-bend">{b.bend_num || b.bend_type}</td>
               {LEG_KEYS.map((k) => (
                 <td key={k} className="mono dim">{b.legs[k]?.fmt || ''}</td>
               ))}

@@ -1,0 +1,12 @@
+{
+  "panelWidth": 380,
+  "fieldRowHeights": [32, 32, 32, 32, 32, 32, 32, 32],
+  "inputHeights": [28, 28, 28, 28, 28, 28, 28, 28],
+  "majorSectionMargin": "20px 0 2px",
+  "sections": ["Dimensions", "Wall", "Interior (clear)", "Options"],
+  "applicationLabelFont": "system-ui, Segoe UI, Roboto, -apple-system, sans-serif",
+  "applicationLabelSize": "12.8px",
+  "technicalValueFont": "ui-monospace, SF Mono, Menlo, Consolas, monospace",
+  "technicalValueSize": "13.76px",
+  "source": "Measured before Slice 1.5; section names recorded from the baseline DOM."
+}

@@ -12,6 +12,39 @@
   --sans: system-ui, 'Segoe UI', Roboto, -apple-system, sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
+  /* ── Classic visual system (slice 1: setup state) ──────────────────────
+     Semantic tokens for the Classic workspace. Ink on warm paper, three
+     tonal steps (chrome / panel / sheet), one interaction colour, one
+     redline. Only Classic-scoped rules read these; PRO, CUT, Review and the
+     order page keep the legacy tokens above until they get their own pass. */
+  --cn-ink: #1a1a1a;            /* text, object lines, primary fill */
+  --cn-ink-secondary: #4a4a4a;  /* labels, secondary values */
+  --cn-ink-muted: #7a7a7a;      /* captions, hints, derived values (4.6:1 on sheet) */
+  --cn-rule: #c9c6bf;           /* dimension-line weight: panel edges, input underlines */
+  --cn-rule-light: #e5e2db;     /* hairline: row rules, separators */
+  --cn-app-bg: #efeeea;         /* application chrome */
+  --cn-panel: #fbfaf7;          /* panels holding engineering content */
+  --cn-sheet: #f6f4ef;          /* the drawing work surface */
+  --cn-accent: #245e8f;         /* selection, focus, active nav. Never a button. */
+  --cn-selection: rgba(36, 94, 143, 0.08);
+  --cn-redline: #b3261e;        /* review & correct */
+  --cn-warning: #8a5a00;        /* engine warnings */
+  /* Type roles. The faces are placeholders until fonts ship; the ROLES are
+     what this slice establishes. Application = everything you click or
+     read; technical = marks, dimensions, sizes, quantities, lengths. */
+  --cn-font-app: var(--sans);
+  --cn-font-tech: var(--mono);
+
+  /* Aliases for three tokens App.css has referenced for some time without
+     anyone defining them (14 uses: --text x9, --fg x2, --surface-2 x3).
+     Undefined, they resolved to `inherit`, which for colour happened to be
+     the ink anyway; --surface-2 always carried its own fallback. Defining
+     them to exactly those outcomes changes nothing visible and removes the
+     trap. */
+  --text: var(--ink);
+  --fg: var(--ink);
+  --surface-2: #f6f7f9;
+
   font-family: var(--sans);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;

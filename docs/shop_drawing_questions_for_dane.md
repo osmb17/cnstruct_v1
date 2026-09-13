@@ -409,3 +409,112 @@ horizontal steel.
   sheet, not in the barlist.
 
 **Status:** Pending Dane
+
+---
+
+### G Inlet (G1) — VB vertical: H + 3 from a foot 3" below the flowline ends flush with the top of wall
+
+**Affected bar/rule:** `rule_g1_wall_bars` → mark **VB** (#3 L, leg a = H + 3", foot b = 1'-0")
+
+**Current CNSTRUCT behaviour:** leg a = H + 3 (6'-9" at H = 6'-6", from
+Dane's 7-16 barlist). H is grate to flowline. D72F Note 3 puts the slab steel
+3" clear of the interior face, so if the foot sits on that plane the vertical
+reaches H + 3 − 3 = H: the top of wall exactly, with no top cover. The same
++3" applies to every height (a 2'-0" box gives 2'-3"). Not touched; the
+drawing stops the bar at a 2" cover line and reports the 2 3/16" it does not
+draw.
+
+**Question:**
+Where does the foot of VB sit in the 8" slab (on the mat, under the mat, on
+the slab bottom cover), and where does the bar stop at the top: at the
+underside of the grate frame, 2" clear of the top of wall, or somewhere else?
+Is the +3" a cover allowance, a frame-seat allowance, or a rounding of Dane's
+sheet?
+
+**Why this matters:**
+The barlist length is Dane's and is not in question; the drawing cannot show
+the bar's top and bottom honestly until the datum is known. It also decides
+whether a shorter or taller box changes the +3".
+
+**Relevant view/reference:** D72B SECTION A-A;
+`experiments/draft/out/g1/g1_section_aa_default.svg`.
+
+**Status:** Pending Dane
+
+---
+
+### G Inlet (G1) — below-top horizontals: 11 courses per wall do not fit at 6" oc; 2 courses appear where there is no wall
+
+**Affected bar/rule:** `rule_g1_wall_bars` → marks **HL**, **HW** (#3 U, `floor((H − 24) / 6) + 2` courses per wall)
+
+**Current CNSTRUCT behaviour:** at H = 6'-6" the top 2'-0" carries 4 courses
+of #4 at 6" oc (TL/TW, 2" top cover), leaving 48 3/4" of wall down to the 3"
+slab cover. The formula gives 11 courses of #3 in that zone, which is 4.9"
+oc, not the 6" Table C names; a true 6" oc fits 9. At H = 2'-0" the top zone
+is the whole wall and the formula still emits 2 courses per wall (4 HL + 4
+HW) that have nowhere to go. This is the same count-versus-spacing question
+already open on base G2 (H3/H4), now seen on the fixed-interior model. The
+review tracker `docs/g_inlet_dane_review.md` item 1 asks the same thing
+without the drawing evidence.
+
+**Question:**
+Is the #3 zone laid out at a true 6" oc continuing down from the last #4
+course (9 courses at H = 6'-6"), or is the 7-16 count (11) the truth with a
+tighter spacing? And for a box at or under 2'-0" tall, are the below-zone
+bars simply not there?
+
+**Why this matters:**
+The drawing spreads 11 evenly and says so; a shop reading 6" oc off the note
+would place 9 and be short two bars against the barlist. Short boxes carry 8
+bars the drawing cannot place.
+
+**Relevant view/reference:** D72B SECTION A-A ("WALL Reinf, SEE TABLE C");
+`experiments/draft/out/g1/g1_section_aa_default.svg` and `_small.svg`.
+
+**Status:** Pending Dane
+
+---
+
+### G Inlet (G1) — U-bar corner legs sit 3" from the face, not on the wall centreline, once T exceeds 6"
+
+**Affected bar/rule:** `rule_g1_wall_bars` → marks **TL, TW, HL, HW** (mid = interior + 2T − 6, legs 1'-0")
+
+**Current CNSTRUCT behaviour:** the mid leg is exterior − 6 (3" clear each
+end), which puts the 1'-0" corner return legs 3" in from the exterior face.
+At T = 6" that is the wall centreline and everything closes. At T = 8" or 10"
+the legs run 1" or 2" outside the centreline where the verticals and the
+other family's bars are, and the two families no longer nest at the corner.
+Bar lengths come from Dane's T = 8" example pairs and are not in question.
+
+**Question:**
+At T > 6", do the horizontals stay 3" off the exterior face (with the
+verticals moved out to meet them), or are they centred in the wall with the
+mid leg then being interior + T? Which face governs the 3"?
+
+**Why this matters:**
+The plan view has to draw the ring somewhere; at T = 10" the two readings are
+2" apart, and the vertical count (round(ring / 6) + 2) changes with the ring
+it is measured on.
+
+**Relevant view/reference:** D72F Note 3 (bars centred, horizontals on the
+exterior face); `experiments/draft/out/g1/g1_plan_large.svg`.
+
+**Status:** Pending Dane
+
+---
+
+### G Inlet (G1) — things the engine does not carry (for confirmation)
+
+- **Slab thickness.** D72B A-A draws 8"; the engine has no value. Drawn at 8".
+- **Mat layering.** Which of BM1 / BM2 is the upper course is unstated; BM2 is
+  drawn under BM1, both 3" clear of the flowline. BM2's four bars across the
+  2'-0" width are 9 1/3" oc on the drawing, not 9".
+- **The interior.** Engine 3'-0" x 2'-0" (Dane); D72B prints 2'-11 3/8" on
+  the long side. Drawn at the engine's 3'-0".
+- **The pipe.** D72B A-A shows a stub with 1:1 / 4:1 fill and a 6" Max
+  invert; G1 has no pipe input, so none is drawn and no opening steel exists.
+- **HW.** The below-top horizontals in the 2'-0" walls have no view: A-A cuts
+  the long walls and the plan sees only the top course. Same class of gap as
+  G2's H2/H4.
+
+**Status:** Pending Dane

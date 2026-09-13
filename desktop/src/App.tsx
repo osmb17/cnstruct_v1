@@ -759,6 +759,17 @@ export default function App() {
   // can never disagree with what is on screen.
   const detailing = isDetailing(result)
 
+  // The Caltrans sheets this structure is detailed from. The search index
+  // already carries them per template; a variant entry (G1, G5 ...) falls
+  // back to its base. Templates with no sheet show nothing rather than a
+  // made-up reference.
+  const planRefs = useMemo(() => {
+    if (!selected) return []
+    const hit = tplIndex.find((e) => e.name === selected)
+      ?? tplIndex.find((e) => e.name === baseTemplate(selected))
+    return hit?.plans ?? []
+  }, [tplIndex, selected])
+
   // What replaces the folded input form — the structure and the dimensions that
   // identify it, read straight off the template's own schema.
   const summaryChips = useMemo(
@@ -767,7 +778,7 @@ export default function App() {
   )
 
   return (
-    <div className="app">
+    <div className={`app mode-${mode}`}>
       <header className="topbar">
         <span className="logo">CNSTRUCT</span>
         <span className="title">{MODE_TITLES[mode]}</span>
@@ -857,7 +868,30 @@ export default function App() {
             across the fold, and generation keeps reading exactly the same
             `values` — there is no second copy of the inputs anywhere. */}
         <aside className="panel inputs">
-          <label className="control-label control-label-hero">Structure Type</label>
+          <label className="control-label control-label-hero">Structure</label>
+
+          {/* The structure header: the name as the panel's title, the sheets
+              it comes from beneath it. The select is still the select; it is
+              styled as a heading with a chevron rather than a form box. */}
+          <div className="tpl-head">
+            <select
+              className="template-select"
+              value={selected}
+              onChange={(e) => setSelected(e.target.value)}
+              aria-label="Structure type"
+            >
+              {groupTemplates(expandTemplates(templates)).map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.items.map((t) => <option key={t} value={t}>{t}</option>)}
+                </optgroup>
+              ))}
+            </select>
+            {planRefs.length > 0 && (
+              <div className="tpl-plans" title="Caltrans Standard Plan sheets this structure is detailed from">
+                Caltrans {planRefs.join(', ')}
+              </div>
+            )}
+          </div>
 
           <div className="tpl-search">
             <input
@@ -898,18 +932,7 @@ export default function App() {
             )}
           </div>
 
-          <select
-            className="template-select"
-            value={selected}
-            onChange={(e) => setSelected(e.target.value)}
-          >
-            {groupTemplates(expandTemplates(templates)).map((g) => (
-              <optgroup key={g.label} label={g.label}>
-                {g.items.map((t) => <option key={t} value={t}>{t}</option>)}
-              </optgroup>
-            ))}
-          </select>
-
+          <div className="job-section-label">Project / Job</div>
           <div className="job-row">
             <input placeholder="Project" value={job.project}
               onChange={(e) => setJob({ ...job, project: e.target.value })} />
@@ -933,7 +956,7 @@ export default function App() {
           )}
 
           <button className="btn-generate" onClick={onGenerate} disabled={loading || !schema}>
-            {loading ? 'Generating…' : 'Generate Barlist'}
+            {loading ? 'Generating…' : 'Generate detail'}
           </button>
 
           {historyEntries.length > 0 && (
@@ -1158,17 +1181,19 @@ export default function App() {
                               </button>
                             )
                           })()}
-                          <span className="diagram-view-name">{view.name}</span>
-                          {multi && (
-                            <span className="diagram-dots">
-                              {views.map((v, i) => (
-                                <button key={v.name}
-                                        className={'diagram-dot' + (i === idx ? ' is-active' : '')}
-                                        onClick={() => setViewIdx(i)}
-                                        aria-label={v.name} title={v.name} />
-                              ))}
-                            </span>
-                          )}
+                          <span className="diagram-current">
+                            <span className="diagram-view-name">{view.name}</span>
+                            {multi && (
+                              <span className="diagram-dots">
+                                {views.map((v, i) => (
+                                  <button key={v.name}
+                                          className={'diagram-dot' + (i === idx ? ' is-active' : '')}
+                                          onClick={() => setViewIdx(i)}
+                                          aria-label={v.name} title={v.name} />
+                                ))}
+                              </span>
+                            )}
+                          </span>
                           {multi && (() => {
                             const next = views[(idx + 1) % views.length]
                             return (
@@ -1199,7 +1224,7 @@ export default function App() {
               )}
 
               {!result && !error && views.length > 0 && (
-                <p className="diagram-hint">Adjust dimensions on the left, then generate the barlist.</p>
+                <p className="diagram-hint">Adjust the dimensions on the left, then generate the detail.</p>
               )}
             </section>
 

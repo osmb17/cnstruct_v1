@@ -1,0 +1,127 @@
+{
+  "metrics": {
+    "tagCount": 12,
+    "dimensions": [
+      {
+        "width": 130,
+        "height": 27.08
+      },
+      {
+        "width": 130,
+        "height": 27.08
+      },
+      {
+        "width": 130,
+        "height": 27.08
+      },
+      {
+        "width": 130,
+        "height": 27.08
+      },
+      {
+        "width": 130,
+        "height": 27.08
+      },
+      {
+        "width": 130,
+        "height": 27.08
+      },
+      {
+        "width": 130,
+        "height": 27.08
+      },
+      {
+        "width": 130,
+        "height": 27.08
+      },
+      {
+        "width": 130,
+        "height": 27.08
+      },
+      {
+        "width": 130,
+        "height": 27.08
+      },
+      {
+        "width": 130,
+        "height": 27.08
+      },
+      {
+        "width": 130,
+        "height": 27.08
+      }
+    ],
+    "collisions": [],
+    "tableWidth": 768.98,
+    "tableClientWidth": 675,
+    "tableScrollWidth": 769,
+    "drawingClientWidth": 826,
+    "drawingScrollWidth": 826,
+    "splitColumns": "826.094px 10px 675.906px",
+    "splitStored": null,
+    "columns": [
+      "",
+      "Mark",
+      "Size",
+      "Qty",
+      "Length",
+      "Type",
+      "Bend #",
+      "A",
+      "B",
+      "C",
+      "D",
+      "G",
+      "Notes",
+      ""
+    ],
+    "sticky": "sticky",
+    "styles": {
+      "header": {
+        "background": "rgb(251, 250, 247)",
+        "color": "rgb(26, 26, 26)",
+        "border": "",
+        "boxShadow": "none",
+        "fontFamily": "system-ui, \"Segoe UI\", Roboto, -apple-system, sans-serif",
+        "fontSize": "16px"
+      },
+      "tag": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(26, 26, 26)",
+        "border": "0px none rgb(26, 26, 26)",
+        "boxShadow": "none",
+        "fontFamily": "system-ui, \"Segoe UI\", Roboto, -apple-system, sans-serif",
+        "fontSize": "16px"
+      },
+      "tableHeader": {
+        "background": "rgb(251, 250, 247)",
+        "color": "rgb(74, 74, 74)",
+        "border": "",
+        "boxShadow": "none",
+        "fontFamily": "system-ui, \"Segoe UI\", Roboto, -apple-system, sans-serif",
+        "fontSize": "10.56px"
+      },
+      "row": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(26, 26, 26)",
+        "border": "0px none rgb(26, 26, 26)",
+        "boxShadow": "none",
+        "fontFamily": "system-ui, \"Segoe UI\", Roboto, -apple-system, sans-serif",
+        "fontSize": "13.12px"
+      }
+    }
+  },
+  "hoverState": {
+    "activeTags": 1,
+    "focused": 1
+  },
+  "pinnedState": {
+    "selectedTags": 1,
+    "selectedRows": 1,
+    "expanded": 0
+  },
+  "bendState": {
+    "expanded": 1,
+    "drawingPresent": true
+  }
+}

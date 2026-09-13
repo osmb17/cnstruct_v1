@@ -1,0 +1,62 @@
+[
+  {
+    "template": "Junction Structure",
+    "width": 1600,
+    "tagCount": 20,
+    "collisions": 0,
+    "tableWidth": 820.4,
+    "tableClient": 715,
+    "tableScroll": 820,
+    "drawingClient": 875,
+    "drawingScroll": 875,
+    "sticky": "sticky",
+    "requiredColumns": true,
+    "ray": true,
+    "headerOverflow": false
+  },
+  {
+    "template": "Junction Structure",
+    "width": 1512,
+    "tagCount": 20,
+    "collisions": 0,
+    "tableWidth": 820.4,
+    "tableClient": 675,
+    "tableScroll": 820,
+    "drawingClient": 826,
+    "drawingScroll": 826,
+    "sticky": "sticky",
+    "requiredColumns": true,
+    "ray": true,
+    "headerOverflow": false
+  },
+  {
+    "template": "Junction Structure",
+    "width": 1280,
+    "tagCount": 20,
+    "collisions": 0,
+    "tableWidth": 820.4,
+    "tableClient": 571,
+    "tableScroll": 820,
+    "drawingClient": 699,
+    "drawingScroll": 699,
+    "sticky": "sticky",
+    "requiredColumns": true,
+    "ray": true,
+    "headerOverflow": false
+  },
+  {
+    "template": "Junction Structure",
+    "width": 1024,
+    "tagCount": 20,
+    "collisions": 0,
+    "tableWidth": 1024,
+    "tableClient": 1024,
+    "tableScroll": 1024,
+    "drawingClient": 1024,
+    "drawingScroll": 1024,
+    "sticky": "static",
+    "requiredColumns": true,
+    "ray": true,
+    "headerOverflow": false
+  }
+]

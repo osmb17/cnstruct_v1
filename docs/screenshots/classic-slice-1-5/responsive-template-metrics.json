@@ -1,0 +1,506 @@
+[
+  {
+    "template": "G2 Inlet",
+    "width": 1600,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 8,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [
+      "X",
+      "Y",
+      "X",
+      "Y"
+    ],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 1220
+  },
+  {
+    "template": "G2 Inlet",
+    "width": 1512,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 8,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [
+      "X",
+      "Y",
+      "X",
+      "Y"
+    ],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 1132
+  },
+  {
+    "template": "G2 Inlet",
+    "width": 1280,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 8,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [
+      "X",
+      "Y",
+      "X",
+      "Y"
+    ],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 900
+  },
+  {
+    "template": "G2 Inlet",
+    "width": 1024,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 8,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [
+      "X",
+      "Y",
+      "X",
+      "Y"
+    ],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 644
+  },
+  {
+    "template": "Junction Structure",
+    "width": 1600,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 10,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [
+      "D1",
+      "D2",
+      "C"
+    ],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 1220
+  },
+  {
+    "template": "Junction Structure",
+    "width": 1512,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 10,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [
+      "D1",
+      "D2",
+      "C"
+    ],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 1132
+  },
+  {
+    "template": "Junction Structure",
+    "width": 1280,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 10,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [
+      "D1",
+      "D2",
+      "C"
+    ],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 900
+  },
+  {
+    "template": "Junction Structure",
+    "width": 1024,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 10,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [
+      "D1",
+      "D2",
+      "C"
+    ],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 644
+  },
+  {
+    "template": "Flat Slab",
+    "width": 1600,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 7,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 1220
+  },
+  {
+    "template": "Flat Slab",
+    "width": 1512,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 7,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 1132
+  },
+  {
+    "template": "Flat Slab",
+    "width": 1280,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 7,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 900
+  },
+  {
+    "template": "Flat Slab",
+    "width": 1024,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 7,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 644
+  },
+  {
+    "template": "Retaining Wall Type 1",
+    "width": 1600,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 4,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 1220
+  },
+  {
+    "template": "Retaining Wall Type 1",
+    "width": 1512,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 4,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 1132
+  },
+  {
+    "template": "Retaining Wall Type 1",
+    "width": 1280,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 4,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 900
+  },
+  {
+    "template": "Retaining Wall Type 1",
+    "width": 1024,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 4,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 644
+  },
+  {
+    "template": "Box Culvert Wingwall",
+    "width": 1600,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 5,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [
+      "H",
+      "LOW"
+    ],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 1220
+  },
+  {
+    "template": "Box Culvert Wingwall",
+    "width": 1512,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 5,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [
+      "H",
+      "LOW"
+    ],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 1132
+  },
+  {
+    "template": "Box Culvert Wingwall",
+    "width": 1280,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 5,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [
+      "H",
+      "LOW"
+    ],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 900
+  },
+  {
+    "template": "Box Culvert Wingwall",
+    "width": 1024,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 5,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [
+      "H",
+      "LOW"
+    ],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 644
+  },
+  {
+    "template": "Catch Basin (Draft)",
+    "width": 1600,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 14,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 1220
+  },
+  {
+    "template": "Catch Basin (Draft)",
+    "width": 1512,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 14,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 1132
+  },
+  {
+    "template": "Catch Basin (Draft)",
+    "width": 1280,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 14,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 900
+  },
+  {
+    "template": "Catch Basin (Draft)",
+    "width": 1024,
+    "panelWidth": 380,
+    "pageOverflow": false,
+    "panelOverflow": false,
+    "fieldCount": 14,
+    "fieldOverflow": 0,
+    "inputClipping": 0,
+    "sections": [
+      "Geometry",
+      "Configuration"
+    ],
+    "symbols": [],
+    "projectReadable": true,
+    "jobReadable": true,
+    "selectorWidth": 347,
+    "drawingWidth": 644
+  }
+]
