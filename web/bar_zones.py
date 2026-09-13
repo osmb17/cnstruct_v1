@@ -505,6 +505,56 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     # GT1 / GT2 (D72D). Tandem Type 18 grate bays, curb along one long wall.
     # OL runs along x, so "length walls" are top and bottom, "width walls" the
     # left and right — the same convention as the G-family plan.
+    "GO Inlet": {
+        ("rule_go_bottom_mat", "BM1"): ("floor", "bottom mat @4\" oc, across the width"),
+        ("rule_go_bottom_mat", "BM2"): ("floor", "bottom mat @4\" oc, along the grate"),
+        ("rule_go_verticals",  "VB"):  {"*": ("wall_perimeter",
+                                              "verticals all around @6\" oc, 1' foot"),
+                                        "Section A-A (D72E)": ("wall_far",
+                                              "verticals @6\" oc, 1' foot")},
+        # The plan sees each horizontal in its wall; the section sees it by
+        # height, above or below the top 2'-0" band.
+        ("rule_go_horizontals", "HWT"): {"*": ("wall_bottom",
+                                              "top 2' horiz #5 @6\" oc, width walls"),
+                                        "Section A-A (D72E)": ("wall_upper",
+                                              "top 2' horiz #5 @6\" oc")},
+        ("rule_go_horizontals", "HWB"): {"*": ("wall_top",
+                                              "below-top horiz @9\" oc, width walls"),
+                                        "Section A-A (D72E)": ("wall_lower",
+                                              "below-top horiz @9\" oc")},
+        ("rule_go_horizontals", "HLT"): {"*": ("wall_right",
+                                              "top 2' horiz #5 @6\" oc, grate-direction walls"),
+                                        "Section A-A (D72E)": ("grate_level",
+                                              "top 2' horiz #5 @6\" oc, end walls")},
+        ("rule_go_horizontals", "HLB"): {"*": ("wall_left",
+                                              "below-top horiz @9\" oc, grate-direction walls"),
+                                        "Section A-A (D72E)": None},
+    },
+    "GDO Inlet": {
+        ("rule_gdo_bottom_mat", "BM1"): ("floor", "bottom mat @4\" oc, across the width"),
+        ("rule_gdo_bottom_mat", "BM2"): ("floor", "bottom mat @4\" oc, along the grate"),
+        ("rule_gdo_verticals",  "VB"):  {"*": ("wall_perimeter",
+                                              "verticals all around @6\" oc, 1' foot"),
+                                        "Section B-B (D72E)": ("wall_far",
+                                              "verticals @6\" oc, 1' foot")},
+        # The plan sees each horizontal in its wall; the section sees it by
+        # height, above or below the top 2'-0" band.
+        ("rule_gdo_horizontals", "HWT"): {"*": ("wall_bottom",
+                                              "top 2' horiz #5 @6\" oc, width walls"),
+                                        "Section B-B (D72E)": ("wall_upper",
+                                              "top 2' horiz #5 @6\" oc")},
+        ("rule_gdo_horizontals", "HWB"): {"*": ("wall_top",
+                                              "below-top horiz @6\" oc, width walls"),
+                                        "Section B-B (D72E)": ("wall_lower",
+                                              "below-top horiz @6\" oc")},
+        ("rule_gdo_horizontals", "HLT"): {"*": ("wall_right",
+                                              "top 2' horiz #5 @6\" oc, grate-direction walls"),
+                                        "Section B-B (D72E)": ("grate_level",
+                                              "top 2' horiz #5 @6\" oc, end walls")},
+        ("rule_gdo_horizontals", "HLB"): {"*": ("wall_left",
+                                              "below-top horiz @6\" oc, grate-direction walls"),
+                                        "Section B-B (D72E)": None},
+    },
     "GT1 Inlet": {
         ("rule_gt1_bottom_mat", "BM1"): ("floor", "bottom mat @5\" oc, along the length"),
         ("rule_gt1_bottom_mat", "BM2"): ("floor", "bottom mat @5\" oc, across the width"),

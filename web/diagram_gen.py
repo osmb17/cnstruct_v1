@@ -5665,6 +5665,135 @@ def _sect_gt_aa() -> bytes | None:
                 "tandem bays, stove-bolted at the centre support"])
 
 
+# ── GO / GDO (D72E) — Waldo's traces of the sheet's plan and section ──────
+# Both plans read the same way as the sheet: the grate-direction interior
+# (2'-11 3/8", the same Type 24 bay on both) stacks T / L / T down the right,
+# and the width (2'-8" GO, 4'-9" GDO) runs T / W / T along the bottom. The
+# interior comes from the engine's own table so the label can never drift
+# from the barlist.
+
+def _go_dims(unit: str):
+    """(T string, T inches, W interior inches, L interior inches, H string)."""
+    try:
+        from vistadetail.engine.rules.go_inlet_rules import _GO_CFG, _GO_L_INT
+        cfg = _GO_CFG[unit]
+        w_int, t_nom, l_int = cfg["w_int"], cfg["t_nom"], _GO_L_INT
+    except Exception:
+        w_int, t_nom, l_int = (32.0 if unit == "GO" else 57.0), 6.0, 35.375
+    t_in = max(t_nom, float(_LIVE_PARAMS.get("wall_thick_in", t_nom)))
+    H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 6.5)) * 12.0)
+    return _in8(t_in), t_in, w_int, l_int, H
+
+
+def _plan_go_gdo(fname: str, unit: str, *, rc, rx: float, bx, by: float,
+                 hy: float, zn) -> bytes | None:
+    """``rc`` is the right column's four tick levels (outside / inside /
+    inside / outside of the two width walls) at x=``rx``; ``bx`` the bottom
+    row's four ticks. Values hang beside the lines, Caltrans style."""
+    T, t_in, w_int, l_int, H = _go_dims(unit)
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
+    RX = 1.0 + _PLAN_PADR * 0.10
+    labels = [
+        (RX, (rc[0] + rc[1]) / 2, f"T = {T}", _FS_T, 0, hs_t),
+        (RX, (rc[1] + rc[2]) / 2, _in8(l_int), _FS_DIM, 0),
+        (RX, (rc[2] + rc[3]) / 2, T, _FS_T, 0, hs_t),
+        ((bx[0] + bx[1]) / 2, by, T, _FS_T, 0, hs_t),
+        ((bx[1] + bx[2]) / 2, by, _in8(w_int), _FS_DIM, 0),
+        ((bx[2] + bx[3]) / 2, by, T, _FS_T, 0, hs_t),
+    ]
+    LX = -_PLAN_PADL * 0.52
+    return _plan_overlay_png(
+        fname, f"STANDARD PLAN — TYPE {unit} (D72E)", labels, zones=zn,
+        callouts=[(LX, hy, f"H = {H}\n(depth)", _FS_CALLOUT, bx[0] + 0.03, hy,
+                   _hs("y_dim_ft", label="H (depth)"))],
+        padl=_PLAN_PADL, padr=_PLAN_PADR, fs_scale="auto",
+        legend=["Grate Type 24; adjacent curb one side",
+                f"walls {T}; bars = interior + 2T - 6\" clear"])
+
+
+def _plan_go() -> bytes | None:
+    return _plan_go_gdo(
+        "goinlet.png", "GO",
+        rc=(0.885, 0.800, 0.305, 0.220), rx=0.95,
+        bx=(0.040, 0.115, 0.530, 0.610), by=0.018, hy=0.55,
+        zn=[("wall_top",       0.400, 0.840),      # HW, top width wall
+            ("wall_bottom",    0.400, 0.285),      # HW, bottom width wall
+            ("wall_right",     0.570, 0.550),      # HL, length wall, pipe side
+            ("wall_left",      0.145, 0.550),      # HL, curb side
+            ("wall_perimeter", 0.570, 0.840),      # verticals, corner
+            ("floor",          0.330, 0.620)])     # mat, seen through the grate
+
+
+def _plan_gdo() -> bytes | None:
+    return _plan_go_gdo(
+        "gdo.png", "GDO",
+        rc=(0.820, 0.755, 0.340, 0.270), rx=0.955,
+        bx=(0.040, 0.100, 0.650, 0.705), by=0.018, hy=0.55,
+        zn=[("wall_top",       0.450, 0.785),
+            ("wall_bottom",    0.450, 0.305),
+            ("wall_right",     0.680, 0.550),
+            ("wall_left",      0.120, 0.550),
+            ("wall_perimeter", 0.680, 0.785),
+            ("floor",          0.330, 0.500)])
+
+
+def _sect_go_gdo(fname: str, unit: str, cut: str, *, bx, by: float, hx: float,
+                 h_top: float, h_fl: float, h_bot: float, batter, slot_b,
+                 var, six=None, zn=()) -> bytes | None:
+    """Section through the inlet (D72E A-A on the GO, B-B on the GDO): H grate
+    to flowline, the 10" floor under it, T / W / T across the bottom. The
+    curb batter and its "a"/"b" width come off Table A by curb type, which is
+    not an input, so those two slots are named rather than valued."""
+    T, t_in, w_int, l_int, H = _go_dims(unit)
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
+    RX = 1.0 + _PLAN_PADR * 0.10
+    labels = [
+        ((bx[0] + bx[1]) / 2, by, T, _FS_T, 0, hs_t),
+        ((bx[1] + bx[2]) / 2, by, _in8(w_int), _FS_DIM, 0),
+        ((bx[2] + bx[3]) / 2, by, T, _FS_T, 0, hs_t),
+        (RX, (h_top + h_fl) / 2, f"H = {H}", _FS_DIM, 0,
+         _hs("y_dim_ft", label="H (grate to flowline)")),
+        (RX, (h_fl + h_bot) / 2, "10\"", _FS_T, 0),
+        (batter[0], batter[1], "Batter", _FS_T * 0.85, 0),
+        (slot_b[0], slot_b[1], '"a"' if unit == "GDO" else '"b"', _FS_T, 0),
+        (var[0], var[1], "Var", _FS_T * 0.85, 0),
+    ]
+    if six:
+        labels.append((six[0], six[1], "6\" Max", _FS_T, 0))
+    return _plan_overlay_png(
+        fname, f"SECTION {cut} — TYPE {unit} (D72E)", labels, zones=list(zn),
+        padl=0.03, padr=_PLAN_PADR, fs_scale="auto",
+        legend=[f"#5 U @6\" all around, top 2'-0\" min; walls {T}",
+                "#6 @4\" bottom mat; batter and curb opening per Table A"])
+
+
+def _sect_go_aa() -> bytes | None:
+    return _sect_go_gdo(
+        "gogdosectiona-a.png", "GO", "A-A",
+        bx=(0.090, 0.170, 0.585, 0.665), by=0.018, hx=0.94,
+        h_top=0.775, h_fl=0.285, h_bot=0.185,
+        batter=(0.150, 0.962), slot_b=(0.180, 0.905), var=(0.365, 0.800),
+        six=(0.905, 0.395),
+        zn=[("wall_upper",  0.160, 0.740),    # top 2'-0" band, curb wall
+            ("wall_lower",  0.160, 0.450),
+            ("wall_far",    0.705, 0.650),    # the pipe-side wall
+            ("floor",       0.430, 0.240),
+            ("grate_level", 0.410, 0.760)])
+
+
+def _sect_gdo_bb() -> bytes | None:
+    return _sect_go_gdo(
+        "sectionb-bgogdo.png", "GDO", "B-B",
+        bx=(0.070, 0.130, 0.685, 0.745), by=0.018, hx=0.94,
+        h_top=0.780, h_fl=0.285, h_bot=0.180,
+        batter=(0.120, 0.965), slot_b=(0.135, 0.905), var=(0.300, 0.800),
+        zn=[("wall_upper",  0.125, 0.740),
+            ("wall_lower",  0.125, 0.450),
+            ("wall_far",    0.795, 0.650),
+            ("floor",       0.470, 0.235),
+            ("grate_level", 0.480, 0.745)])
+
+
 def _plan_g2_expanded() -> bytes | None:
     t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9))
     T = _in8(t_in)
@@ -6631,6 +6760,8 @@ _SECTION_VIEW_FN: dict[str, list] = {
     "G2 Expanded Inlet": [("Section G-G (D72B)", _sect_g_gg)],
     # The grate-seat detail is shared across the GT types (one base, no
     # per-type geometry on it) — see the note in _sect_gt_aa.
+    "GO Inlet":          [("Section A-A (D72E)", _sect_go_aa)],
+    "GDO Inlet":         [("Section B-B (D72E)", _sect_gdo_bb)],
     "GT1 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
     "GT2 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
     "GT3 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
@@ -6689,6 +6820,8 @@ _PLAN_VIEW_FN: dict[str, callable] = {
     "G2 Inlet":          _plan_g2,
     "G4 Inlet":          _plan_g4,
     "G2 Expanded Inlet": _plan_g2_expanded,
+    "GO Inlet":          _plan_go,
+    "GDO Inlet":         _plan_gdo,
     "GT1 Inlet":         _plan_gt1,
     "GT2 Inlet":         _plan_gt2,
     "GT3 Inlet":         _plan_gt3,
@@ -6706,6 +6839,8 @@ PLAN_VIEW_LABEL = "Standard Plan (D72B)"
 _PLAN_VIEW_LABEL: dict[str, str] = {
     "L Headwall":        "Typical Section (D89)",
     "Straight Headwall": "Typical Section (D89)",
+    "GO Inlet":   "Standard Plan (D72E)",
+    "GDO Inlet":  "Standard Plan (D72E)",
     "GT1 Inlet":  "Standard Plan (D72D)",
     "GT2 Inlet":  "Standard Plan (D72D)",
     "GT3 Inlet":  "Standard Plan (D72D)",
