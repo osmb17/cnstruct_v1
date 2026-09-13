@@ -8,6 +8,7 @@ output stays clean; changes land when Dane confirms).
 |---|---|---|
 | [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | **START HERE** | Master list of every open question across all templates, in plain English. Consolidates the trackers below; compiled 2026-07-24, extended 2026-08-12 |
 | [QUESTIONS_FOR_DANE.md](QUESTIONS_FOR_DANE.md) | **SEND THIS** | The same questions rewritten for Dane: shop language, no code shorthand, ordered by what would help most. Copy straight into an email |
+| [circular_cage_solver_notes.md](circular_cage_solver_notes.md) | ACTIVE | Circular cage: what the Vehicular Gate / pier-sheet test established, what is still a hypothesis (balance ring count, brace qty, Z-bars), the intended reasoning flow, and questions for Dane |
 | [ol_gol_inlet_dane_review.md](ol_gol_inlet_dane_review.md) | ACTIVE | OL/GOL (D72A): PLAN-DERIVED box+extension model, no Dane barlist yet |
 | [os_inlet_dane_review.md](os_inlet_dane_review.md) | ACTIVE | OS (D72A): cage driven by box height not H; the inferred 7'-6" default is the key open question |
 | [go_inlet_dane_review.md](go_inlet_dane_review.md) | ACTIVE | GO/GDO (D72E): fixed-interior model from Dane's 7-26 barlists; the GDO below-top 14-vs-20 discrepancy |
