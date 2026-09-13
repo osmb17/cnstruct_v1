@@ -6805,7 +6805,7 @@ def _annotate_box_invert(ax, profile):
                   bbox=dict(facecolor='white', edgecolor='none', pad=2))
         if field:
             _hot(ax, x / 1800, 1 - y / 1200, text,
-                 _hs(field, value=_fmt_dim_value(field, _LIVE_PARAMS.get(field, span if field == 'span_ft' else height))), **kw)
+                 _hs(field, value=_fmt_dim_value(field, span if field == 'span_ft' else height)), **kw)
         else:
             ax.text(x / 1800, 1 - y / 1200, text, **kw)
 

@@ -98,6 +98,19 @@ class TestGallery:
         assert alternatives["kind"] == "section"
         assert alternatives["png"][:8] == b"\x89PNG\r\n\x1a\n"
 
+    @pytest.mark.parametrize('profile', ['Flat', 'V', 'Trapezoidal', 'Sloped'])
+    def test_inverts_accept_string_form_values(self, profile):
+        gallery = diagram_gallery.render_gallery('Box Culvert', {
+            'span_ft': '8', 'height_ft': '6', 'max_earth_cover_ft': '10',
+            'invert_profile': profile,
+        })
+        views = {v['name']: v for v in gallery}
+        for name in ('Invert Profile (D80)', 'Alternative Inverts (D80)'):
+            assert name in views
+            spots = {s['field']: s['value'] for s in views[name]['hotspots']}
+            assert spots['span_ft'] == "8'-0\""
+            assert spots['height_ft'] == "6'-0\""
+
     def test_d84_references_only_ship_for_straight_wingwalls(self):
         def sections(wingwall_type):
             return [view["name"] for view in diagram_gallery.render_gallery(
