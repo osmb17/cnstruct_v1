@@ -77,9 +77,13 @@ def test_every_zone_name_is_in_the_vocabulary(template_name):
     for key, entry in BAR_ZONES[template_name].items():
         if entry is None:
             continue                      # declared untagged on purpose
-        name, note = zone_for(template_name, *key)
-        assert name in ZONE_LABELS, f"{template_name} {key}: unknown zone {name!r}"
-        assert note, f"{template_name} {key}: empty note"
+        views = [None] + ([v for v in entry if v != "*"] if isinstance(entry, dict) else [])
+        for view in views:
+            name, note = zone_for(template_name, *key, view=view)
+            if name is None:
+                continue                  # untagged on this view, on purpose
+            assert name in ZONE_LABELS, f"{template_name} {key}: unknown zone {name!r}"
+            assert note, f"{template_name} {key}: empty note"
 
 
 @pytest.mark.parametrize("template_name", sorted(BAR_ZONES))

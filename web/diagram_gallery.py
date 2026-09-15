@@ -95,6 +95,14 @@ def render_gallery(template_name: str,
             # from the 3D frame), so they come off the same queue.
             views.append({"kind": "iso", "name": "Isometric View", "png": iso_png,
                           "hotspots": [], "zones": diagram_gen.take_zones()})
+    # A view that does not draw its reinforcement ships with NO zones, so
+    # neither the app nor the PDF can hang a bar mark on it (bar_zones
+    # NO_MARK_VIEWS). The renderer may still have registered points; they are
+    # dropped here, in the one place both consumers share.
+    from web import bar_zones
+    for v in views:
+        if not bar_zones.marks_allowed(template_name, v["kind"], v["name"]):
+            v["zones"] = {}
     return views
 
 

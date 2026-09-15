@@ -91,14 +91,15 @@ class TestRuleMark:
         assert [b.mark for b in bars] == ["500", "501"]
         assert [b.rule_mark for b in bars] == ["V1", "V2"]
 
-    def test_preserves_rule_mark_for_straight_bars(self):
-        """Straight bars get `mark` cleared, which is what made the two bottom-mat
-        directions indistinguishable downstream."""
+    def test_straight_bars_take_the_s_series(self):
+        """Straight bars are called out S500, S501... on their own per-size
+        counter (Waldo, 2026-09-14), and keep rule_mark as the stable key."""
         bars = [BarRow(mark="BM1", size="#5", qty=12, length_in=48.0),
+                BarRow(mark="HP1", size="#5", qty=1, length_in=67.5, shape="S6"),
                 BarRow(mark="BM2", size="#5", qty=10, length_in=60.0)]
         _apply_numeric_marks(bars)
-        assert [b.mark for b in bars] == ["", ""]
-        assert [b.rule_mark for b in bars] == ["BM1", "BM2"]
+        assert [b.mark for b in bars] == ["S500", "500", "S501"]
+        assert [b.rule_mark for b in bars] == ["BM1", "HP1", "BM2"]
 
     def test_rule_mark_is_stable_when_marks_shift(self):
         """Adding a #5 bar above renumbers everything below it. rule_mark must
@@ -291,7 +292,7 @@ class TestGenerateInletBarlist:
         assert len(bars) == 12
         for b in bars:
             if b.shape == "Str":
-                assert b.mark == "", f"Straight bar should have no mark, got '{b.mark}'"
+                assert re.fullmatch(r"S\d{3}", b.mark), f"Straight bar should be S-series, got '{b.mark}'"
             else:
                 assert b.mark.isdigit(), f"Non-straight bar '{b.mark}' not numbered"
 
@@ -1539,7 +1540,7 @@ class TestRectangularCage:
         raw.update(_SQ_PIER)
         bars = generate_barlist(RECT_CAGE_TEMPLATE, raw, log, call_ai=False)
         by_rule = {b.source_rule: b for b in bars}
-        assert by_rule["rule_rect_cage_longs"].mark == ""       # straight: no mark
+        assert by_rule["rule_rect_cage_longs"].mark == "S600"   # straight: S-series
         assert by_rule["rule_rect_cage_ties"].mark == "400"     # #4 bent
         assert by_rule["rule_rect_cage_braces"].mark == "401"
         for b in bars:
@@ -1587,7 +1588,7 @@ class TestPipeEncasement:
                                 log, call_ai=False)
         marks = {b.mark for b in bars}
         assert "500" in marks          # E1 → 500 (#5 Rect, bent)
-        assert "" in marks             # E2 longitudinals (straight, no mark)
+        assert "S400" in marks         # E2 longitudinals (straight, S-series)
 
     def test_all_bars_have_ref(self, log):
         bars = generate_barlist(PE_TEMPLATE, PE_TEMPLATE.input_defaults(),
@@ -2037,7 +2038,8 @@ class TestHeadwallEndToEnd:
         straight = [b for b in bars if b.shape == "Str"]
         non_straight = [b for b in bars if b.shape != "Str"]
         assert len(straight) >= 6, "Expected at least TF D1 LI LW TW VW"
-        assert all(b.mark == "" for b in straight), "Straight bars must have no mark"
+        assert all(re.fullmatch(r"S\d{3}", b.mark) for b in straight), \
+            "Straight bars must carry S-series marks"
         assert len(non_straight) >= 2, "Expected at least WS and ST bent bars"
         for b in non_straight:
             assert b.mark.isdigit(), \
@@ -3242,11 +3244,11 @@ class TestG2ExpTopDaneRedraftGold:
         assert b.length_in == pytest.approx(64.0)
 
     def test_grate_verts_straight_unmarked(self, bars):
-        """15 x #5 straight 4'-6\"; straight bars carry no mark."""
+        """15 x #5 straight 4'-6\"; straight bars carry an S-series mark."""
         b = self._one(bars, "rule_g2exptop_verticals", shape="Str")
         assert b.qty == 15
         assert b.length_in == pytest.approx(54.0)
-        assert b.mark == ""
+        assert b.mark.startswith("S5")
 
     def test_a_bars(self, bars):
         """A: 9 x #5 U, span X_ext-4.5 = 5'-3 1/2\" + 8\" tails = 6'-7 1/2\"."""

@@ -52,6 +52,18 @@ ZONE_LABELS: dict[str, str] = {
     "floor_across":     "bottom mat, the bars lying in the cut",
     "deck":             "top slab",
     "deck_soffit":      "top slab, soffit",
+    # A slab course on a section is a row of dots with the in-plane bar drawn
+    # through them, so it carries TWO targets: the bar running in the page
+    # (_bar) and a longitudinal seen end-on (_long). Outer = the course
+    # nearest the outside face (top of the roof, bottom of the invert).
+    "deck_outer_bar":   "roof, outer course, the bar in the cut",
+    "deck_outer_long":  "roof, outer course, longitudinal",
+    "deck_inner_bar":   "roof, inner course, the bar in the cut",
+    "deck_inner_long":  "roof, inner course, longitudinal",
+    "floor_outer_bar":  "invert, outer course, the bar in the cut",
+    "floor_outer_long": "invert, outer course, longitudinal",
+    "floor_inner_bar":  "invert, inner course, the bar in the cut",
+    "floor_inner_long": "invert, inner course, longitudinal",
     # inlet interior
     "gutter":           "over the gutter",
     "grate_level":      "at grate level",
@@ -65,6 +77,7 @@ ZONE_LABELS: dict[str, str] = {
     "pipe_opening_2":   "at the second pipe opening",
     "pipe_opening_lateral": "at the lateral pipe opening",
     "manhole":          "at the manhole",
+    "manhole_add":      "additional bars beside the manhole",
     "haunch":           "haunch",
     "cutoff_wall":      "at the cutoff wall",
     "wall_slope":       "along the sloped top",
@@ -99,6 +112,12 @@ ZONE_LABELS: dict[str, str] = {
 # ASSUMPTION markers flag placements not yet confirmed against the plan sheet.
 # They tag correctly but may be pointing at the wrong wall; see
 # docs/diagram_bar_tags.md "Where the plan sheets come in".
+# The D91A cuts that draw the slabs as dotted courses (see the roof/invert
+# course vocabulary above). The plan and the iso are not in this set.
+_JUNC_SECTIONS = ("Section A-A (D91A)", "Section A-A Collar (D91A)",
+                  "Section C-C (D91A)", "Section C-C Optional (D91A)",
+                  "Section D-D (D91A)")
+
 BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     "G2 Inlet": {
         ("rule_g2_hoops",       "HP1"): ("grate_level", "HP1 hoops, grate level"),
@@ -118,11 +137,13 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
             "Section H-H (D72B)": ("wall_upper",
                                    "wall horiz, top 2'-0\" zone @4\" oc"),
         },
+        # H-H draws ONE dot column and ONE vertical line, so it cannot show
+        # the X family apart from the Y one (or V2 apart from V1). One family
+        # per drawn bar: H1/H3/V1 tag there, H2/H4/V2 do not.
         ("rule_g2_horizontals", "H2"):  {
             "*":                  ("wall_top",
                                    "wall horiz (X), top 2'-0\" zone"),
-            "Section H-H (D72B)": ("wall_upper",
-                                   "wall horiz, top 2'-0\" zone @4\" oc"),
+            "Section H-H (D72B)": None,
         },
         ("rule_g2_horizontals", "H3"):  {
             "*":                  ("wall_left",
@@ -136,8 +157,7 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         },
         ("rule_g2_horizontals", "H4"):  {
             "*":                  ("wall_top", "wall horiz (X)"),
-            "Section H-H (D72B)": ("wall_lower",
-                                   "wall horiz below the top 2'-0\""),
+            "Section H-H (D72B)": None,
         },
         # V1/V2 are not "three walls vs one". They partition the bar-line
         # perimeter by what sits above them, which is why V2's count looked
@@ -157,28 +177,34 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_g2_verticals",   "V1"):  ("wall_bottom",
                                          "deck-support verts @5\" oc, H+15\" leg "
                                          "(top 10\" bent over after the 1st pour)"),
-        ("rule_g2_verticals",   "V2"):  ("wall_grate_side",
-                                         "grate-side verts @5\" oc, H+5\" leg, "
-                                         "wraps the grate on three walls"),
+        ("rule_g2_verticals",   "V2"):  {
+            "*": ("wall_grate_side",
+                  "grate-side verts @5\" oc, H+5\" leg, "
+                  "wraps the grate on three walls"),
+            "Section H-H (D72B)": None,
+        },
         ("rule_g2_ab_bars",     "A1"):  ("gutter", "A bars over the gutter"),
         ("rule_g2_ab_bars",     "B1"):  ("deck", "B bars, top mat over the gutter"),
         # Only Section C-C draws a pipe, and it draws exactly one ring, so
         # both pipe bars land there. The plans carry no pipe at all.
-        ("rule_g2_pipe_bars",   "PB1"): ("pipe_opening",
-                                         "pipe-opening bars, 1'-2\" legs"),
-        ("rule_g2_pipe_bars",   "PB2"): ("pipe_opening",
-                                         "pipe-opening corner bars"),
+        # The ring on C-C is the pipe OPENING, not a bar around it; no sheet
+        # draws the pipe-opening steel, so it carries no mark (2026-09-13).
+        ("rule_g2_pipe_bars",   "PB1"): None,
+        ("rule_g2_pipe_bars",   "PB2"): None,
         ("rule_g2_right_angle", "RA1"): ("corner_outside",
                                          "outside right angle @6\" oc"),
-        # C-C runs across the X interior, so the 4'-0" Y-mat bars (BM1) lie in
-        # the page as the floor line and the 5'-0" X-mat bars (BM2) cross it
-        # as the dots. Waldo's (4-0)/(5-0) arrows land on each separately.
-        ("rule_g2_bottom_mat",  "BM1"): {
-            "*":                  ("floor", "Y bottom mat @5\" oc"),
+        # C-C's in-page width IS X (T | X interior | T along the bottom), so
+        # the X-mat bars (BM2, X - 6" long) lie in the page as the floor LINE
+        # and the Y-mat bars (BM1, the 4'-0" ones) cross the cut as the DOTS.
+        # The earlier routing had this the other way round (2026-09-13 audit
+        # against the engine's own geometry; Waldo's C-C arrows land on dots
+        # for both and do not settle it, but the lengths do).
+        ("rule_g2_bottom_mat",  "BM1"): ("floor", "Y bottom mat @5\" oc, the 4'-0\" bars"),
+        ("rule_g2_bottom_mat",  "BM2"): {
+            "*":                  ("floor", "X bottom mat @5\" oc"),
             "Section C-C (D72B)": ("floor_across",
-                                   "Y bottom mat @5\" oc, the 4'-0\" bars"),
+                                   "X bottom mat @5\" oc, lying in the cut"),
         },
-        ("rule_g2_bottom_mat",  "BM2"): ("floor", "X bottom mat @5\" oc"),
     },
     # G1/G3/G4/G5/G6 are one template with an inlet_type selector, so every
     # type's rules live under this single key. They all draw through
@@ -334,10 +360,10 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                           "wall horizontals, each face"),
         ("rule_hw_top_wall",      "TW"): ("stem_top",
                                           "top of wall, Tot 3"),
-        ("rule_hw_spreaders",     "WS"): ("stem_base",
-                                          "wall spreaders between the faces"),
-        ("rule_hw_standees",      "ST"): ("floor",
-                                          "standees carrying the footing top mat"),
+        # Waldo's corrected D89 section (2026-09-13): "No call out for
+        # standees", and the spreader call-out struck. Neither is drawn.
+        ("rule_hw_spreaders",     "WS"): None,
+        ("rule_hw_standees",      "ST"): None,
     },
     # L Headwall (D89A/D89B). The figure is two subplots in ONE axes family: a
     # schematic plan on the left and the shared typical section on the right, so
@@ -363,10 +389,10 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                            "top of wall, Tot 3, L1 face"),
         ("rule_lhw_tw_bars",      "TW2"): ("wall_leg_2_top",
                                            "top of wall, Tot 3, L2 face"),
-        ("rule_lhw_ws_bars",      "WS"):  ("stem_base",
-                                           "wall spreaders between the faces"),
-        ("rule_lhw_st_bars",      "ST"):  ("floor",
-                                           "standees carrying the footing top mat"),
+        # Same D89 section as the straight headwall: no spreader or standee
+        # call-out (Waldo, 2026-09-13).
+        ("rule_lhw_ws_bars",      "WS"):  None,
+        ("rule_lhw_st_bars",      "ST"):  None,
         ("rule_lhw_corners",      "CN1"): ("corner_inside",
                                            "corner bars, wall horizontals"),
         ("rule_lhw_corners",      "CN2"): ("corner_inside",
@@ -506,54 +532,66 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     # OL runs along x, so "length walls" are top and bottom, "width walls" the
     # left and right — the same convention as the G-family plan.
     "GO Inlet": {
-        ("rule_go_bottom_mat", "BM1"): ("floor", "bottom mat @4\" oc, across the width"),
+        # A-A lies along the width, so the across-the-width bars (BM1) are
+        # the floor LINE and the along-the-grate bars (BM2) cross it as dots.
+        ("rule_go_bottom_mat", "BM1"): {"*": ("floor", "bottom mat @4\" oc, across the width"),
+                                        "Section A-A (D72E)": ("floor_across",
+                                              "bottom mat @4\" oc, across the width")},
         ("rule_go_bottom_mat", "BM2"): ("floor", "bottom mat @4\" oc, along the grate"),
         ("rule_go_verticals",  "VB"):  {"*": ("wall_perimeter",
                                               "verticals all around @6\" oc, 1' foot"),
                                         "Section A-A (D72E)": ("wall_far",
                                               "verticals @6\" oc, 1' foot")},
-        # The plan sees each horizontal in its wall; the section sees it by
-        # height, above or below the top 2'-0" band.
+        # A-A spans the 2'-8" width, so the two walls it cuts are the
+        # grate-direction walls: their horizontals (HLT/HLB) are the dots on
+        # this page, above and below the top 2'-0" band, and the width-wall
+        # families are not on it. Waldo's corrected A-A (2026-09-13) writes
+        # 501/402 on both walls, which is exactly that.
         ("rule_go_horizontals", "HWT"): {"*": ("wall_bottom",
                                               "top 2' horiz #5 @6\" oc, width walls"),
-                                        "Section A-A (D72E)": ("wall_upper",
-                                              "top 2' horiz #5 @6\" oc")},
+                                        "Section A-A (D72E)": None},
         ("rule_go_horizontals", "HWB"): {"*": ("wall_top",
                                               "below-top horiz @9\" oc, width walls"),
-                                        "Section A-A (D72E)": ("wall_lower",
-                                              "below-top horiz @9\" oc")},
+                                        "Section A-A (D72E)": None},
         ("rule_go_horizontals", "HLT"): {"*": ("wall_right",
                                               "top 2' horiz #5 @6\" oc, grate-direction walls"),
-                                        "Section A-A (D72E)": ("grate_level",
+                                        "Section A-A (D72E)": ("wall_upper",
                                               "top 2' horiz #5 @6\" oc, end walls")},
         ("rule_go_horizontals", "HLB"): {"*": ("wall_left",
                                               "below-top horiz @9\" oc, grate-direction walls"),
-                                        "Section A-A (D72E)": None},
+                                        "Section A-A (D72E)": ("wall_lower",
+                                              "below-top horiz @9\" oc, end walls")},
     },
     "GDO Inlet": {
-        ("rule_gdo_bottom_mat", "BM1"): ("floor", "bottom mat @4\" oc, across the width"),
+        # B-B's in-page extent is 6" | 4'-9" | 6", so the bars lying in the
+        # page are the 5'-3" ones (BM1) and the 3'-6" ones (BM2) cross it as
+        # dots. Lengths decide it, whatever the rule notes call the direction.
+        ("rule_gdo_bottom_mat", "BM1"): {"*": ("floor", "bottom mat @4\" oc, across the width"),
+                                         "Section B-B (D72E)": ("floor_across",
+                                               "bottom mat @4\" oc, the 5'-3\" bars")},
         ("rule_gdo_bottom_mat", "BM2"): ("floor", "bottom mat @4\" oc, along the grate"),
         ("rule_gdo_verticals",  "VB"):  {"*": ("wall_perimeter",
                                               "verticals all around @6\" oc, 1' foot"),
                                         "Section B-B (D72E)": ("wall_far",
                                               "verticals @6\" oc, 1' foot")},
-        # The plan sees each horizontal in its wall; the section sees it by
-        # height, above or below the top 2'-0" band.
+        # B-B cuts the two walls at the ends of its 4'-9" extent: the SHORT
+        # walls, whose horizontals are the 5'-3" HLT/HLB (a 3'-8" wall plus
+        # two 1'-0" hooks), not the 7'-0" HWT/HWB of the 5'-9" walls. Waldo's
+        # corrected B-B (2026-09-13) writes 501/402 on both walls: agreed.
         ("rule_gdo_horizontals", "HWT"): {"*": ("wall_bottom",
                                               "top 2' horiz #5 @6\" oc, width walls"),
-                                        "Section B-B (D72E)": ("wall_upper",
-                                              "top 2' horiz #5 @6\" oc")},
+                                        "Section B-B (D72E)": None},
         ("rule_gdo_horizontals", "HWB"): {"*": ("wall_top",
                                               "below-top horiz @6\" oc, width walls"),
-                                        "Section B-B (D72E)": ("wall_lower",
-                                              "below-top horiz @6\" oc")},
+                                        "Section B-B (D72E)": None},
         ("rule_gdo_horizontals", "HLT"): {"*": ("wall_right",
                                               "top 2' horiz #5 @6\" oc, grate-direction walls"),
-                                        "Section B-B (D72E)": ("grate_level",
+                                        "Section B-B (D72E)": ("wall_upper",
                                               "top 2' horiz #5 @6\" oc, end walls")},
         ("rule_gdo_horizontals", "HLB"): {"*": ("wall_left",
                                               "below-top horiz @6\" oc, grate-direction walls"),
-                                        "Section B-B (D72E)": None},
+                                        "Section B-B (D72E)": ("wall_lower",
+                                              "below-top horiz @6\" oc, end walls")},
     },
     "GT1 Inlet": {
         ("rule_gt1_bottom_mat", "BM1"): ("floor", "bottom mat @5\" oc, along the length"),
@@ -615,8 +653,17 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     # Box Culvert (D80). The view is the real half-section: one wall on the
     # left, roof and invert running right to the cut line.
     "Box Culvert": {
-        ("rule_bc_a_bars",          "A1"):  ("floor", "invert a-bars @5\" oc"),
-        ("rule_bc_a_bars",          "A2"):  ("deck", "roof a-bars @5\" oc"),
+        # The D80 Complete Typical Section (small-span base) draws every family
+        # as its own bar, so it takes the course vocabulary; the live 2D
+        # "Typical Section" draws no steel and is a NO_MARK view.
+        ("rule_bc_a_bars",          "A1"):  {
+            "*": ("floor", "invert a-bars @5\" oc"),
+            "Complete Typical Section (D80)": ("floor_inner_bar",
+                                               "invert a-bars, hooked, upper line")},
+        ("rule_bc_a_bars",          "A2"):  {
+            "*": ("deck", "roof a-bars @5\" oc"),
+            "Complete Typical Section (D80)": ("deck_outer_bar",
+                                               "roof a-bars, hooked, top line")},
         # D80 Typical Section: the "b" BARS leader lands on the OUTER curtain of
         # the wall and "e" BARS on the inner one. They went in the other way
         # round on the first pass -- the rule notes name the bar, not the face.
@@ -628,8 +675,14 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                              "longitudinals #4 @12\" oc, 4 faces"),
         ("rule_bc_f_bars",          "F1"):  ("deck_soffit",
                                              "roof horizontals #4 @12\" oc"),
-        ("rule_bc_i_bars",          "I1"):  ("floor", "invert i-bars"),
-        ("rule_bc_roof_long_bars",  "RL1"): ("deck", "roof i-bars"),
+        ("rule_bc_i_bars",          "I1"):  {
+            "*": ("floor", "invert i-bars"),
+            "Complete Typical Section (D80)": ("floor_outer_long",
+                                               "invert i-bars @12\" oc")},
+        ("rule_bc_roof_long_bars",  "RL1"): {
+            "*": ("deck", "roof i-bars"),
+            "Complete Typical Section (D80)": ("deck_outer_long",
+                                               "roof i-bars @12\" oc")},
         ("rule_bc_well_spreaders",  "WS1"): ("wall_mid",
                                              "wall spreader U-bars, 6\" tails"),
     },
@@ -654,14 +707,27 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     # mats overlay each other and are separated by position, not by depth. D1
     # runs out the top of the box and D2 out the bottom.
     "Junction Structure": {
-        ("rule_junc_a_bars",         "JA1S"): ("deck",
-                                               "roof 'a' bars @6\" oc, straight"),
-        ("rule_junc_a_bars",         "JA1U"): ("deck",
-                                               "roof 'a' bars @6\" oc, U-bar"),
-        ("rule_junc_a_bars",         "JA2S"): ("floor",
-                                               "invert 'a' bars @6\" oc, straight"),
-        ("rule_junc_a_bars",         "JA2U"): ("floor",
-                                               "invert 'a' bars @6\" oc, U-bar"),
+        # On the D91A sections every slab family gets its OWN target (Waldo's
+        # corrected A-A / C-C / D-D, 2026-09-13): the U-bar is the outer
+        # course's in-plane line, the straight 'a' the inner course's, and the
+        # three longitudinal families are dots in their own course. The plan
+        # keeps the shared mesh points.
+        ("rule_junc_a_bars",         "JA1S"): {
+            "*": None,      # plan: same mesh line as the U-bar, not separable
+            **{v: ("deck_inner_bar", "roof 'a' bars @6\" oc, straight, "
+                                     "inner course") for v in _JUNC_SECTIONS}},
+        ("rule_junc_a_bars",         "JA1U"): {
+            "*": ("deck_outer_bar", "roof 'a' bars @6\" oc, U-bar"),
+            **{v: ("deck_outer_bar", "roof 'a' U-bars @6\" oc, outer course")
+               for v in _JUNC_SECTIONS}},
+        ("rule_junc_a_bars",         "JA2S"): {
+            "*": None,      # plan: the invert is hidden under the roof mat
+            **{v: ("floor_inner_bar", "invert 'a' bars @6\" oc, straight, "
+                                      "inner course") for v in _JUNC_SECTIONS}},
+        ("rule_junc_a_bars",         "JA2U"): {
+            "*": None,
+            **{v: ("floor_outer_bar", "invert 'a' U-bars @6\" oc, outer course")
+               for v in _JUNC_SECTIONS}},
         # Confirmed on D91A Section C-C: 'e' and 'b' are the two curtains of the
         # SAME wall, e on the inner face and b on the outer. They are not bars
         # in two different walls, which is how the rule names read.
@@ -669,45 +735,67 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                                "wall 'e' bars @6\" oc, inner face"),
         ("rule_junc_b_bars",         "JB1"):  ("wall_face_out",
                                                "wall 'b' bars @6\" oc, outer face"),
-        ("rule_junc_slab_longs",     "JD1"):  ("floor",
-                                               "invert longitudinals EF @12\" oc"),
-        ("rule_junc_slab_longs",     "JL1"):  ("deck",
-                                               "roof inner longitudinals @9\" oc"),
-        ("rule_junc_slab_longs",     "JL2"):  ("deck",
-                                               "roof outer longitudinals @12\" oc"),
+        ("rule_junc_slab_longs",     "JD1"):  {
+            "*": None,
+            **{v: ("floor_inner_long", "invert longitudinals EF @12\" oc")
+               for v in _JUNC_SECTIONS}},
+        ("rule_junc_slab_longs",     "JL1"):  {
+            "*": None,      # plan: under the outer course
+            **{v: ("deck_inner_long", "roof inner longitudinals @9\" oc")
+               for v in _JUNC_SECTIONS}},
+        ("rule_junc_slab_longs",     "JL2"):  {
+            "*": ("deck_outer_long", "roof outer longitudinals @12\" oc"),
+            **{v: ("deck_outer_long", "roof outer longitudinals @12\" oc")
+               for v in _JUNC_SECTIONS}},
         ("rule_junc_wall_horiz",     "JC1"):  ("wall_top",
                                                "wall longitudinals @12\" oc EF"),
+        # The heavy dot at each wall end on A-A is the RING; the 'a' bars,
+        # right angles and verticals at the opening are not drawn on A-A, so
+        # they carry no tag there (they were all stacked on the ring's point).
         ("rule_junc_hoops",          "JD1H"): ("pipe_opening", "D1 opening hoops"),
         ("rule_junc_hoops",          "JD2H"): ("pipe_opening_2", "D2 opening hoops"),
         ("rule_junc_hoops",          "JMH"):  ("manhole", "manhole hoops"),
-        ("rule_junc_hoops",          "JME"):  ("manhole",
-                                               "extra #4 bars at the manhole, Note 12"),
-        ("rule_junc_main_pipe_bars", "JD1B"): ("pipe_opening",
-                                               "'a' bars above and below D1 @6\" oc"),
-        ("rule_junc_main_pipe_bars", "JD2B"): ("pipe_opening_2",
-                                               "'a' bars above and below D2 @6\" oc"),
+        # The Note 12 extras beside the manhole are not traced as their own
+        # strokes on any sheet yet (the plan's short stubs resolve onto the
+        # pipe outline), so they carry no mark anywhere for now.
+        ("rule_junc_hoops",          "JME"):  None,
+        ("rule_junc_main_pipe_bars", "JD1B"): {
+            "*": ("pipe_opening", "'a' bars above and below D1 @6\" oc"),
+            "Section A-A (D91A)": None, "Section A-A Collar (D91A)": None},
+        ("rule_junc_main_pipe_bars", "JD2B"): {
+            "*": ("pipe_opening_2", "'a' bars above and below D2 @6\" oc"),
+            "Section A-A (D91A)": None, "Section A-A Collar (D91A)": None},
         # The lateral is a different opening from D1/D2, and a different cut:
         # A-A runs along the main line and never touches it, while B-B and the
         # two C-C pages are the only views that draw it. Its own zone name
         # keeps the D1/D2 hoop tags off those pages.
-        ("rule_junc_hoops",          "JPH"):  ("pipe_opening_lateral",
-                                               "lateral pipe-opening hoops"),
+        # C-C draws the lateral's wall bars as one sloped dot row; the hoop
+        # and the stirrups are only distinguishable on E-E, so on C-C the
+        # additional bars keep the row and the other two carry no tag.
+        ("rule_junc_hoops",          "JPH"):  {
+            "*": ("pipe_opening_lateral", "lateral pipe-opening hoops"),
+            "Section C-C (D91A)": None, "Section C-C Optional (D91A)": None},
         ("rule_junc_add_bars",       "JX1"):  ("pipe_opening_lateral",
                                                "additional bars each side of the "
                                                "lateral opening, Note 12"),
-        ("rule_junc_lateral_stirrups", "JS1"): ("pipe_opening_lateral",
-                                                "stirrups above and below the "
-                                                "lateral opening, Section C-C"),
+        ("rule_junc_lateral_stirrups", "JS1"): {
+            "*": ("pipe_opening_lateral", "stirrups above and below the "
+                                          "lateral opening, Section C-C"),
+            "Section C-C (D91A)": None, "Section C-C Optional (D91A)": None},
         # Right angles and verticals at a D1/D2 opening a foot smaller than
         # the structure (Section D-D). Same openings the JD1B/JD2B bars sit at.
-        ("rule_junc_right_angle_bars", "JD1R"): ("pipe_opening",
-                                                 "right angles top and bottom of D1"),
-        ("rule_junc_right_angle_bars", "JD1V"): ("pipe_opening",
-                                                 "verticals each side of D1"),
-        ("rule_junc_right_angle_bars", "JD2R"): ("pipe_opening_2",
-                                                 "right angles top and bottom of D2"),
-        ("rule_junc_right_angle_bars", "JD2V"): ("pipe_opening_2",
-                                                 "verticals each side of D2"),
+        ("rule_junc_right_angle_bars", "JD1R"): {
+            "*": ("pipe_opening", "right angles top and bottom of D1"),
+            "Section A-A (D91A)": None, "Section A-A Collar (D91A)": None},
+        ("rule_junc_right_angle_bars", "JD1V"): {
+            "*": ("pipe_opening", "verticals each side of D1"),
+            "Section A-A (D91A)": None, "Section A-A Collar (D91A)": None},
+        ("rule_junc_right_angle_bars", "JD2R"): {
+            "*": ("pipe_opening_2", "right angles top and bottom of D2"),
+            "Section A-A (D91A)": None, "Section A-A Collar (D91A)": None},
+        ("rule_junc_right_angle_bars", "JD2V"): {
+            "*": ("pipe_opening_2", "verticals each side of D2"),
+            "Section A-A (D91A)": None, "Section A-A Collar (D91A)": None},
     },
     # Box Culvert Wingwall (D84/D85). Five types under one template key, and
     # they do not share rules, so the three rule families sit side by side here.
@@ -792,6 +880,33 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                        "'k' bars to the cutoff wall @12, 3'-0\""),
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# Where bar marks are allowed at all
+# ---------------------------------------------------------------------------
+# A leader is only honest on a drawing that DRAWS the bar it points at. The
+# overview drawings -- every isometric, and the plan/elevation pages below --
+# show concrete, openings, grates, pipes and dimensions with the steel hidden
+# inside, so they carry no bar marks: an arrow on a blank face would claim a
+# precision the drawing does not have. (Waldo, 2026-09-13: "No lines" across
+# the headwall front elevation; "isometric = structure/orientation view".)
+# A plan that genuinely draws its mesh (the junction plan) is not listed.
+NO_MARK_VIEWS: dict[str, frozenset[str]] = {
+    "G2 Inlet":          frozenset({"Plan & Section", "Standard Plan (D72B)"}),
+    "G4 Inlet":          frozenset({"Plan & Section", "Standard Plan (D72B)"}),
+    "GO Inlet":          frozenset({"Standard Plan (D72E)"}),
+    "GDO Inlet":         frozenset({"Standard Plan (D72E)"}),
+    "Box Culvert":       frozenset({"Typical Section"}),
+    "Straight Headwall": frozenset({"Elevation & Section"}),
+}
+
+
+def marks_allowed(template_name: str, kind: str, view_name: str) -> bool:
+    """False for a view whose reinforcement is not actually drawn."""
+    if kind == "iso":
+        return False
+    return view_name not in NO_MARK_VIEWS.get(template_name, frozenset())
 
 
 def zone_for(template_name: str, source_rule: str, rule_mark: str,

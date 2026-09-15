@@ -240,7 +240,8 @@ _ZONES_PENDING: list[dict] = []   # registered during the current render
 _ZONES: dict[str, dict] = {}      # harvested, 0..1 of the saved png
 
 
-def zone(ax, name: str, x: float, y: float, *, frac: bool = False) -> None:
+def zone(ax, name: str, x: float, y: float, *, frac: bool = False,
+         kind: str | None = None) -> None:
     """Register a named point on the drawing being built.
 
     ``x, y`` are data coordinates by default. Pass ``frac=True`` for the
@@ -251,8 +252,11 @@ def zone(ax, name: str, x: float, y: float, *, frac: bool = False) -> None:
     Re-registering a name overwrites it, so a view may refine a zone after
     drawing more of the geometry.
     """
+    # ``kind`` is what the anchor sits on ("dot", "hline", "vline", ...): the
+    # tag placer approaches a line target from the side it is not running
+    # along, so a leader never lies on top of the bar it names.
     _ZONES_PENDING.append({"name": name, "x": float(x), "y": float(y),
-                           "frac": bool(frac), "ax": ax})
+                           "frac": bool(frac), "ax": ax, "kind": kind})
 
 
 def _collect_zones(fig) -> None:
@@ -282,6 +286,8 @@ def _collect_zones(fig) -> None:
             px, py = tr.transform((z["x"], z["y"]))
             _ZONES[z["name"]] = {"x": round((px - x0) / W, 5),
                                  "y": round(1 - (py - y0) / H, 5)}
+            if z.get("kind"):
+                _ZONES[z["name"]]["kind"] = z["kind"]
     except Exception:
         pass          # a view without usable zones still renders fine
     finally:
@@ -1361,12 +1367,23 @@ def _d89_section_png(case: str, row: dict, H_in: float) -> bytes | None:
     # the calibrated geometry of this base: footing x 0.208-0.607, y 0.298-0.348;
     # stem x 0.318-0.385, y 0.350-0.790. C (toe) reads left of the stem and B
     # (heel) right, so the earth is on the right and the left face is exposed.
-    zone(ax, "stem_face_air",   0.330,  0.560, frac=True)
-    zone(ax, "stem_face_earth", 0.373,  0.560, frac=True)
-    zone(ax, "stem_base",       0.3515, 0.366, frac=True)
-    zone(ax, "footing_toe",     0.263,  0.326, frac=True)
-    zone(ax, "footing_heel",    0.496,  0.326, frac=True)
-    zone(ax, "floor",           0.4075, 0.307, frac=True)
+    #
+    # Every anchor is resolved on the base's own ink (web/ink_anchors.py), per
+    # Waldo's corrected D89 section (2026-09-13): TW on a top-of-wall dot, LW
+    # on a front-column dot, VW on the front bar LINE and CB on the back one
+    # (the C-bar is the back line that curves into the footing), the d-bars
+    # on the footing top line, LI on a footing dot, TF on the bottom line.
+    # No spreader or standee anchor: "No call out for standees", and the
+    # spreader row was struck.
+    _register_ink_zones(ax, img, [
+        ("stem_top",        ("dot_in", 0.32, 0.77, 0.38, 0.80, 0)),
+        ("wall_face",       ("dot_in", 0.32, 0.60, 0.345, 0.72, -1)),
+        ("stem_face_air",   ("vline",  0.333, 0.645, 0.008)),
+        ("stem_face_earth", ("vline",  0.367, 0.645, 0.008)),
+        ("footing_heel",    ("hline",  0.545, 0.342, 0.010)),
+        ("footing_toe",     ("dot_in", 0.20, 0.28, 0.32, 0.31, 0)),
+        ("floor",           ("hline",  0.560, 0.298, 0.010)),
+    ])
 
     ax.text(0.02, 0.97, str(case).upper(), transform=ax.transAxes,
             ha="left", va="top", fontsize=9, color=_LABEL, fontweight="bold", zorder=6)
@@ -3058,14 +3075,22 @@ def _diag_junction() -> bytes:
         # D91A Section C-C labels "e" BARS and "b" BARS at the two curtains of
         # ONE wall -- e on the inner face, b on the outer -- not at two
         # different walls, which is what the bar names first suggest.
-        zone(ax, "wall_face_out",  0.383, 0.500, frac=True)
-        zone(ax, "wall_face_in",   0.405, 0.500, frac=True)
-        zone(ax, "deck",           0.440, 0.430, frac=True)
-        zone(ax, "floor",          0.440, 0.610, frac=True)
-        zone(ax, "pipe_opening",   0.525, 0.648, frac=True)
-        zone(ax, "pipe_opening_2", 0.525, 0.378, frac=True)
-        zone(ax, "manhole",        0.578, 0.560, frac=True)
-        zone(ax, "wall_top",       0.575, 0.672, frac=True)
+        #
+        # What this plan DRAWS is the roof mat and the manhole ring, and only
+        # those get anchors (Waldo's corrected plan, 2026-09-13): the 'a'
+        # U-bars are the X-direction mesh lines (they span the SPAN), the
+        # outer roof longitudinals the Y-direction lines, the manhole hoops
+        # the ring.
+        # The invert mat, the wall curtains and the pipe-opening steel are
+        # hidden under the roof in plan, so they carry no mark here.
+        _register_ink_zones(ax, img, [
+            ("deck_outer_bar",  ("hline", 0.600, 0.661, 0.010)),
+            ("deck_outer_long", ("vline", 0.600, 0.400, 0.012)),
+            ("manhole",         ("ink",   0.596, 0.556, 0.012)),   # ring, right side
+            # The Note 12 extras: a vline spec here resolved onto the D1
+            # pipe's dashed outline, not a bar, so JME carries no mark until
+            # the short bars beside the ring are traced as their own strokes.
+        ])
         return _to_png(fig)
 
     import numpy as np
@@ -5356,10 +5381,17 @@ def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
     # corrected rather than shipped. The pull is short by design: it fixes
     # placement, it does not choose a different bar. snap_zones=False is for a
     # view whose anchors deliberately sit off the steel.
+    # Spec anchors are already ON their bar; only the legacy typed points
+    # get the short dot-snap (a spec that names a line must not be pulled
+    # onto the dot beside it).
+    from web import ink_anchors as _ia
+    legacy = [z for z in (zones or ()) if not _ia.is_spec(z)]
+    specs = [z for z in (zones or ()) if _ia.is_spec(z)]
     if snap_zones:
-        zones = _on_bars(fname, zones or (), inset=inset)
-    for zname, zx, zy in (zones or ()):
-        zone(ax, zname, zx, zy)
+        legacy = _on_bars(fname, legacy, inset=inset)
+    zones = list(legacy) + _resolve_zone_specs(fname, specs, inset=inset)
+    for z in zones:
+        zone(ax, z[0], z[1], z[2], kind=(z[3] if len(z) > 3 else None))
 
     tagged: list[tuple] = []
     for lab in labels:
@@ -5773,11 +5805,17 @@ def _sect_go_aa() -> bytes | None:
         h_top=0.775, h_fl=0.285, h_bot=0.185,
         batter=(0.150, 0.962), slot_b=(0.180, 0.905), var=(0.365, 0.800),
         six=(0.905, 0.395),
-        zn=[("wall_upper",  0.160, 0.740),    # top 2'-0" band, curb wall
-            ("wall_lower",  0.160, 0.450),
-            ("wall_far",    0.705, 0.650),    # the pipe-side wall
-            ("floor",       0.430, 0.240),
-            ("grate_level", 0.410, 0.760)])
+        # Waldo's corrected A-A (2026-09-13): the top-2' horizontals on the
+        # upper wall dots, the below-2' ones on the lower dots, the VERTICALS
+        # on the wall's bar line (the old point sat in air mid-interior), the
+        # two mats split into the floor line and a floor dot. A-A spans the
+        # 2'-8" width, so the walls it cuts are the grate-direction walls and
+        # their horizontals are HLT/HLB, which is what he wrote on both walls.
+        zn=[("wall_upper",   ("dot_in",   0.10, 0.60, 0.15, 0.80, 1)),
+            ("wall_lower",   ("dot_in",   0.10, 0.30, 0.15, 0.55, -1)),
+            ("wall_far",     ("vline",    0.612, 0.600, 0.014)),
+            ("floor",        ("dot_in",   0.15, 0.22, 0.60, 0.27, -1)),
+            ("floor_across", ("row_line", 0.15, 0.22, 0.60, 0.27, 0))])
 
 
 def _sect_gdo_bb() -> bytes | None:
@@ -5786,11 +5824,14 @@ def _sect_gdo_bb() -> bytes | None:
         bx=(0.070, 0.130, 0.685, 0.745), by=0.018, hx=0.94,
         h_top=0.780, h_fl=0.285, h_bot=0.180,
         batter=(0.120, 0.965), slot_b=(0.135, 0.905), var=(0.300, 0.800),
-        zn=[("wall_upper",  0.125, 0.740),
-            ("wall_lower",  0.125, 0.450),
-            ("wall_far",    0.795, 0.650),
-            ("floor",       0.470, 0.235),
-            ("grate_level", 0.480, 0.745)])
+        # Same reading as GO A-A: B-B cuts the two short end walls (the ones
+        # at the ends of its 4'-9" extent), so the dots are HLT/HLB, as
+        # Waldo's corrected B-B has them.
+        zn=[("wall_upper",   ("dot_in",   0.08, 0.60, 0.12, 0.80, 1)),
+            ("wall_lower",   ("dot_in",   0.08, 0.28, 0.12, 0.55, -1)),
+            ("wall_far",     ("vline",    0.703, 0.600, 0.014)),
+            ("floor",        ("dot_in",   0.13, 0.22, 0.68, 0.27, -1)),
+            ("floor_across", ("row_line", 0.13, 0.22, 0.68, 0.27, 0))])
 
 
 def _plan_g2_expanded() -> bytes | None:
@@ -5941,7 +5982,8 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
     # through them, so an anchor for a vertical family sits ON the line
     # between two dots, where the snap leaves it alone.
     if anchors:
-        zn = [(n, *anchors[n]) if n in anchors else (n, x, y) for n, x, y in zn]
+        zn = [(z[0], *anchors[z[0]]) if (len(z) == 3 and z[0] in anchors) else z
+              for z in zn]
     return _plan_overlay_png(fname, title, labels,
                              padl=0.04, padr=_PLAN_PADR, zones=zn)
 
@@ -6040,17 +6082,36 @@ def _sect_g2() -> bytes | None:
         # fourth and lowest dots, 503 on the right vertical below them. The
         # cut runs across the 4'-0" X interior, so the 4'-0" mat bars lie in
         # the page as the floor line and the 5'-0" ones cross it as dots.
-        extra_zones=[("deck",            0.192, 0.882),   # 400 B, top row
-                     ("gutter",          0.191, 0.817),   # 504 A, lower row
-                     ("grate_level",     0.315, 0.850),   # 506 hoop, at the grate
-                     ("pipe_opening",    0.401, 0.535),
-                     ("wall_bottom",     0.090, 0.430),   # 502 V1, left vertical
-                     ("wall_grate_side", 0.719, 0.505),   # 503 V2, right vertical
-                     ("corner_outside",  0.067, 0.782),   # 505 RA1, outer bars
-                     ("wall_upper",      0.727, 0.728),   # 600 H1, right wall
-                     ("wall_lower",      0.728, 0.472),   # 500 H3, lowest right
-                     ("floor",           0.437, 0.284),   # BM2 5'-0", a dot
-                     ("floor_across",    0.403, 0.284)])  # BM1 4'-0", the line
+        #
+        # Waldo's corrected C-C (Diagramcorrection, 2026-09-13) moves the
+        # audit from "near the right wall" to "on the right bar", so every
+        # anchor below is an ink SPEC (web/ink_anchors.py) resolved on the
+        # base's own pixels, not a typed coordinate:
+        #   400  B bars      the top deck row, a mid dot
+        #   504  A bars      the lower deck row, a mid dot
+        #   506  hoop        the hoop's right leg, the vertical stroke that
+        #                    closes it at the grate
+        #   505  RA1         the OUTER left bar line (x~0.060), up where its
+        #                    dots are; the V1 line is the next one in
+        #   502  V1          the inner left bar line (x~0.087), low
+        #   600  H1          right wall dot column, second from the top
+        #   500  H3          right wall dot column, the lowest one drawn
+        #   503  V2          the right bar line (x~0.718), mid height
+        #   BM1  Y mat 4'-0" a mid dot of the floor row (they cross the cut)
+        #   BM2  X mat 5'-0" the floor line itself, between two dots (the
+        #                    in-page width of C-C is X)
+        # The pipe ring is the OPENING, not a bar, so no pipe zone is
+        # registered on this cut (bar_zones routes PB1/PB2 to None here).
+        extra_zones=[("deck",            ("dot_in", 0.10, 0.870, 0.36, 0.910, 0)),
+                     ("gutter",          ("dot_in", 0.10, 0.815, 0.36, 0.855, 0)),
+                     ("grate_level",     ("vline",  0.317, 0.858, 0.012)),
+                     ("wall_bottom",     ("vline",  0.087, 0.430, 0.012)),
+                     ("wall_grate_side", ("vline",  0.718, 0.550, 0.012)),
+                     ("corner_outside",  ("vline",  0.060, 0.790, 0.012)),
+                     ("wall_upper",      ("dot_in", 0.70, 0.780, 0.75, 0.920, 1)),
+                     ("wall_lower",      ("dot_in", 0.70, 0.300, 0.75, 0.560, -1)),
+                     ("floor",           ("dot_in", 0.12, 0.270, 0.70, 0.310, 0)),
+                     ("floor_across",    ("hline",  0.640, 0.276, 0.010))])
 
 
 def _sect_g5() -> bytes | None:
@@ -6232,15 +6293,20 @@ def _sect_hh() -> bytes | None:
     # inner at 0.204 (the verticals). Above-2' at the top dot, below-2' at
     # the bottom one; the bar tables route every horizontal to one of those
     # two on this view, so wall_left / wall_top are not registered here.
-    zn = [("deck",            0.482, 0.823),  # B bars, top row
-          ("gutter",          0.482, 0.677),  # A bars, lower row
-          ("grate_level",     0.593, 0.746),  # on the hoop line itself
-          ("corner_inside",   0.30, 0.660),
-          ("wall_upper",      0.181, 0.514),  # above 2', top wall dot
-          ("wall_bottom",     0.204, 0.432),  # V1, inner vertical
-          ("corner_outside",  0.157, 0.432),  # RA1, outer vertical
-          ("wall_grate_side", 0.204, 0.270),  # V2, inner vertical, lower
-          ("wall_lower",      0.180, 0.188)]  # below 2', bottom wall dot
+    # Ink specs (web/ink_anchors.py), per Waldo's corrected H-H (2026-09-13):
+    # 600 on the top wall dot, 502 on the inner vertical bar line mid-wall
+    # ("top 10 in bend over after 1st pour"), 505 on the outer bar line, 400
+    # and 504 on the two deck rows, 506 on the hoop's right leg, 500 on the
+    # lowest wall dot drawn. H-H shows ONE vertical line and ONE dot column,
+    # so it cannot separate V1 from V2 or an X horizontal from a Y one;
+    # bar_zones routes the second of each pair to None on this page.
+    zn = [("deck",            ("dot_in", 0.26, 0.82, 0.62, 0.86, -1)),
+          ("gutter",          ("dot_in", 0.26, 0.67, 0.62, 0.71, -1)),
+          ("grate_level",     ("vline",  0.593, 0.760, 0.012)),
+          ("wall_upper",      ("dot_in", 0.16, 0.45, 0.20, 0.60, 0)),
+          ("wall_bottom",     ("vline",  0.204, 0.540, 0.010)),
+          ("corner_outside",  ("vline",  0.157, 0.600, 0.010)),
+          ("wall_lower",      ("dot_in", 0.16, 0.15, 0.20, 0.25, -1))]
     return _plan_overlay_png(
         "sectionh-h.png", "SECTION H-H — TYPE G2 OR G4 (D72B)", labels,
         padl=0.10, padr=_PLAN_PADR, zones=zn,
@@ -6293,11 +6359,18 @@ def _bar_dots(fname: str, inset: float = 0.0) -> tuple:
     Cached per base: the pass costs one decode plus a few thousand pixels of
     labelling, and the answer only changes when the drawing is re-exported.
     """
-    import numpy as _np
     img = _plan_base_img(fname, inset)
     if img is None:
         return ()
-    m = _np.asarray(img.mean(axis=2) < 128)
+    return _find_dots(img)
+
+
+def _find_dots(img) -> tuple:
+    """The dot pass itself, on any base array (the plan/section bases go
+    through _bar_dots; the D89 and D80 sheets load their base differently and
+    call this directly)."""
+    import numpy as _np
+    m = _np.asarray(_np.asarray(img).mean(axis=2) < 128)
     ih, iw = m.shape
 
     def _round_cores(mask):
@@ -6342,6 +6415,49 @@ def _bar_dots(fname: str, inset: float = 0.0) -> tuple:
         if len(found) >= len(best):
             best = found
     return tuple(best)
+
+
+def _register_ink_zones(ax, img, specs, *, frac: bool = True) -> None:
+    """Resolve (name, spec) anchors on a base ARRAY and register the ones
+    that land on ink. For sheets that load their base outside
+    _plan_base_img (the D89 and D80 pages), whose image fills the axes."""
+    from web import ink_anchors as _ia
+    dots = _find_dots(img)
+    for name, spec in specs:
+        pt = _ia.resolve(img, dots, spec)
+        if pt is not None:
+            zone(ax, name, pt[0], pt[1], frac=frac, kind=_ia.kind_of(spec))
+
+
+def _resolve_zone_specs(fname: str, zones, inset: float = 0.0) -> list:
+    """Turn (name, spec) anchors into (name, x, y) on the base's ink.
+
+    Which bar of a repeated row to name: the one at the END of the row
+    nearest the tag column, never a mid-row bar -- a leader that reaches a
+    mid dot runs along the row it is naming and reads as pointing at all of
+    them (Waldo, 2026-09-14). A row's line target takes the opposite end.
+
+    Legacy (name, x, y) entries pass through untouched. A spec that resolves to
+    nothing is DROPPED: the bar it names is not drawn on this base, so the view
+    registers no zone for it and the bar simply carries no tag here. That is
+    the rule -- no steel under the arrowhead, no arrowhead.
+    """
+    from web import ink_anchors as _ia
+    out = []
+    img = dots = None
+    for z in zones:
+        if not _ia.is_spec(z):
+            out.append(tuple(z))
+            continue
+        if img is None:
+            img = _plan_base_img(fname, inset)
+            dots = _bar_dots(fname, inset)
+        if img is None:
+            continue
+        pt = _ia.resolve(img, dots, z[1])
+        if pt is not None:
+            out.append((z[0], pt[0], pt[1], _ia.kind_of(z[1])))
+    return out
 
 
 def _on_bars(fname: str, zones, radius: float = 0.015, inset: float = 0.0):
@@ -6472,12 +6588,28 @@ def _sect_junc_aa(collar: bool = False) -> bytes | None:
     # draws the D1/D2 walls in section without dotting their verticals -- the
     # only steel shown in them is where they meet the slabs. 'e', 'b' and the
     # wall longitudinals tag on C-C, which draws both curtains as dot columns.
+    #
+    # Waldo's corrected A-A (2026-09-13) separates the slab families that the
+    # old single "deck"/"floor" point lumped together. Each course is a row of
+    # dots with the in-plane bar drawn THROUGH them, so a course carries two
+    # distinct targets: a dot (the longitudinal seen end-on) and the line
+    # between two dots (the 'a' bar running in the page). The rings are the
+    # heavy dots at the wall ends; the manhole rings sit at the roof gap.
+    #   roof  outer course (top row)    : 'a' U-bar line  /  outer long dot
+    #         inner course (lower row)  : 'a' straight    /  inner long dot
+    #   invert outer course (bottom row): 'a' U-bar line
+    #          inner course (top row)   : 'a' straight    /  long EF dot
     zn = [
-        ("deck",           0.409, c["deck"]),      # roof mat, upper course
-        ("floor",          0.546, c["floor"]),     # invert mat, upper course
-        ("pipe_opening",   0.765, c["pipe"]),      # bar above the D1 opening
-        ("pipe_opening_2", 0.328, c["pipe"]),      # bar above the D2 opening
-        ("manhole",        0.473, c["mh"]),        # seat bars
+        ("deck_outer_bar",   ("row_line", 0.34, 0.92, 0.49, 0.97, 1)),
+        ("deck_outer_long",  ("dot_in",   0.34, 0.92, 0.49, 0.97, 1)),
+        ("deck_inner_bar",   ("row_line", 0.34, 0.86, 0.49, 0.91, 1)),
+        ("deck_inner_long",  ("dot_in",   0.69, 0.86, 0.78, 0.91, -1)),
+        ("floor_inner_bar",  ("row_line", 0.35, 0.22, 0.62, 0.30, 2)),
+        ("floor_inner_long", ("dot_in",   0.35, 0.22, 0.62, 0.30, 1)),
+        ("floor_outer_bar",  ("row_line", 0.35, 0.16, 0.78, 0.24, -2)),
+        ("pipe_opening",     ("dot_in",   0.74, 0.19, 0.80, 0.30, -1)),   # D1 ring
+        ("pipe_opening_2",   ("dot_in",   0.31, 0.92, 0.34, 0.97, 0)),    # D2 ring
+        ("manhole",          ("dot_in",   0.68, 0.86, 0.72, 0.97, 0)),    # seat ring
     ]
     legend = [f"t = {_in8(row['t'])}", f"ts = {_in8(row['ts'])}",
               f"bs = {_in8(row['bs'])}"]
@@ -6557,13 +6689,23 @@ def _sect_junc_cc() -> bytes | None:
     #
     # D1 and D2 are cut by A-A, not by this section, so neither pipe_opening
     # is registered: the only pipe on this page is the lateral.
+    #
+    # Waldo's corrected C-C (2026-09-13): same course split as A-A for the
+    # slabs; on the right wall the inner curtain is 'e' and the outer 'b' --
+    # each is the bar LINE through its dot column, and the wall longitudinals
+    # (the dots themselves) take a dot of the inner column low down.
     zn = [
-        ("deck",                  0.506, 0.844),   # roof mat, top course
-        ("floor",                 0.501, 0.275),   # invert mat, top course
-        ("wall_face_in",          0.656, 0.505),   # inner curtain, mid height
-        ("wall_face_out",         0.672, 0.505),   # outer curtain, mid height
-        ("wall_top",              0.657, 0.739),   # curtain at the roof
-        ("pipe_opening_lateral",  0.210, 0.640),   # bars over the lateral
+        ("deck_outer_bar",   ("row_line", 0.28, 0.835, 0.68, 0.86, 0)),
+        ("deck_outer_long",  ("dot_in",   0.28, 0.835, 0.68, 0.86, -1)),
+        ("deck_inner_bar",   ("row_line", 0.28, 0.815, 0.68, 0.835, -2)),
+        ("deck_inner_long",  ("dot_in",   0.28, 0.815, 0.68, 0.835, 0)),
+        ("floor_inner_bar",  ("row_line", 0.28, 0.265, 0.68, 0.29, 0)),
+        ("floor_inner_long", ("dot_in",   0.28, 0.265, 0.68, 0.29, -1)),
+        ("floor_outer_bar",  ("row_line", 0.28, 0.245, 0.68, 0.265, -2)),
+        ("wall_face_in",     ("vline",    0.656, 0.560, 0.006)),
+        ("wall_face_out",    ("vline",    0.672, 0.500, 0.006)),
+        ("wall_top",         ("dot_in",   0.645, 0.30, 0.665, 0.42, -1)),
+        ("pipe_opening_lateral", ("dot_in", 0.16, 0.60, 0.29, 0.68, 2)),
     ]
     return _plan_overlay_png(
         "sectionc-cjunctionstructure.png",
@@ -6669,10 +6811,19 @@ def _sect_junc_dd() -> bytes | None:
     # right-angle leg turning down at the seat (0.497, 0.785), and the invert
     # mat at the bottom (0.143 / 0.085). The wall between them is drawn broken,
     # with no steel on it, so no wall zone is registered.
+    #
+    # Course split as on A-A/C-C. The vertical bar at the seat (dot 0.497,
+    # 0.785) is NOT registered: our title calls this the manhole seat and
+    # Waldo's hand sketch of the same cut calls that bar the D1/D2 opening
+    # bar (403) -- an open question, so no mark rather than a disputed one.
     zn = [
-        ("deck",    0.342, 0.914),
-        ("manhole", 0.497, 0.785),      # the seat right angle
-        ("floor",   0.233, 0.143),
+        ("deck_outer_bar",   ("row_line", 0.30, 0.90, 0.53, 0.94, 0)),
+        ("deck_outer_long",  ("dot_in",   0.30, 0.90, 0.53, 0.94, -1)),
+        ("deck_inner_bar",   ("row_line", 0.30, 0.84, 0.53, 0.89, 0)),
+        ("deck_inner_long",  ("dot_in",   0.30, 0.84, 0.53, 0.89, -1)),
+        ("floor_inner_bar",  ("row_line", 0.10, 0.12, 0.53, 0.17, 1)),
+        ("floor_inner_long", ("dot_in",   0.10, 0.12, 0.53, 0.17, 0)),
+        ("floor_outer_bar",  ("row_line", 0.10, 0.07, 0.53, 0.11, -2)),
     ]
     return _plan_overlay_png(
         "sectiond-djunctionstructure.png",
@@ -6721,8 +6872,12 @@ def _sect_junc_ee() -> bytes | None:
                 "#6 hoops @ 4, #4 stirrups @ 6 top and bottom of opening"])
 
 
-def _static_section_png(filename: str) -> bytes | None:
-    """Render a tracked standard-plan PNG as a gallery section page."""
+def _static_section_png(filename: str, zones=None) -> bytes | None:
+    """Render a tracked standard-plan PNG as a gallery section page.
+
+    ``zones`` are (name, ink spec) bar anchors resolved on this base's own
+    pixels (web/ink_anchors.py); a spec the base cannot satisfy registers
+    nothing."""
     from pathlib import Path as _Path
 
     base = _Path(__file__).parent.parent / "static" / "diagrams" / filename
@@ -6735,7 +6890,28 @@ def _static_section_png(filename: str) -> bytes | None:
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.axis("off")
+    if zones:
+        _register_ink_zones(ax, img, zones)
     return _to_png(fig)
+
+
+# D80 COMPLETE TYPICAL SECTION, the small-span (no haunch bar) base, per
+# Waldo's corrected sheet (2026-09-13). Each family gets the bar it is drawn
+# as: the hooked 'a' bars are the slab LINES (roof top line, invert upper
+# line, both ending in the 180-degree hook at the left), the i-bars are the
+# slab DOTS, the wall 'b' (outer) and 'e' (inner) bars are the two wall
+# LINES, and the wall longitudinals are a dot of the outer column. The
+# spreaders are not drawn, so they carry no mark. The 10-14 ft bases are a
+# different trace and stay unanchored until they are audited.
+_D80_SMALL_SPAN_ZONES = [
+    ("deck_outer_bar",   ("hline",  0.720, 0.866, 0.010)),
+    ("deck_outer_long",  ("dot_in", 0.44, 0.855, 0.75, 0.88, -1)),
+    ("floor_inner_bar",  ("hline",  0.720, 0.283, 0.010)),
+    ("floor_outer_long", ("dot_in", 0.44, 0.245, 0.75, 0.27, -1)),
+    ("wall_face_out",    ("vline",  0.400, 0.550, 0.008)),
+    ("wall_face_in",     ("vline",  0.433, 0.550, 0.008)),
+    ("wall_perimeter",   ("dot_in", 0.39, 0.35, 0.415, 0.75, "mid")),
+]
 
 
 def _sect_box_culvert_overlay() -> bytes | None:
@@ -6786,6 +6962,7 @@ def _sect_box_culvert_typical() -> bytes | None:
         filename = "typicalsectionsingleboxculvert10to14'.png"
     else:
         filename = "Singleboxculvertdrawingnohaunchbar.png"
+        return _static_section_png(filename, zones=_D80_SMALL_SPAN_ZONES)
     return _static_section_png(filename)
 
 
@@ -7042,7 +7219,11 @@ _PLAN_VIEW_FN: dict[str, callable] = {
     "G3 Inlet":          _plan_g3,
     "G5 Inlet":          _plan_g5,
     "G6 Inlet":          _plan_g6,
-    "G2 Inlet":          _plan_g2,
+    # The G2 Standard Plan page (the traced D72B plan with the two grate
+    # stubs) is parked, not deleted: it draws no reinforcement and reads as
+    # a second, emptier plan next to the live 2D one. _plan_g2 and its zone
+    # set stay intact; putting it back is this one line (Waldo, 2026-09-14).
+    # "G2 Inlet":          _plan_g2,
     "G4 Inlet":          _plan_g4,
     "G2 Expanded Inlet": _plan_g2_expanded,
     "GO Inlet":          _plan_go,

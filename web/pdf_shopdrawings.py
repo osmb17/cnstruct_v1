@@ -13,9 +13,9 @@ in which zone, and a leader runs from the tag to that point. A bar with no zone,
 or whose zone this particular cut never registered, simply carries no tag — that
 is normal, and partial coverage still ships a usable sheet.
 
-Placement mirrors desktop/src/components/DiagramBarTags.tsx: tags stack in a
-column down each side, on the side their anchor is nearest, pushed apart to clear
-each other and pulled back inside the sheet.
+Placement: each tag sits beside its bar on a short leader (see TaggedDiagram),
+the way a print is marked by hand. The on-screen tags
+(desktop/src/components/DiagramBarTags.tsx) still use side columns.
 """
 from __future__ import annotations
 
@@ -66,6 +66,72 @@ def _tag_markup(bar, note: str, with_note: bool) -> str:
     return out
 
 
+_NOTE_STOPS = (" over ", " in the ", " at the ", " on the ", " below the ",
+               " above the ", " between ", " carrying ", " along ", " across ")
+
+
+_SP_RE = r"@\s*([\d.]+)\s*\"?\s*(?:oc|o\.c\.)"
+
+
+def spacing_of(*texts: str) -> str:
+    """The "@5oc" in the first text that carries one, else ""."""
+    import re
+    for t in texts:
+        m = re.search(_SP_RE, t or "", re.I)
+        if m:
+            return f"@{m.group(1).rstrip('0').rstrip('.')}oc"
+    return ""
+
+
+def short_note(note: str, bar_notes: str = "") -> str:
+    """A placement note -> the family and its spacing, hand-mark style.
+
+        "A bars over the gutter"  (bar note "A Bars @5oc") -> "A-bars @5oc"
+        "wall horiz, top 2'-0\" zone @4\" oc"           -> "wall horiz @4oc"
+        "grate-side verts @5\" oc, H+5\" leg, wraps..."  -> "grate-side verts @5oc"
+
+    The spacing comes from the placement note, or failing that from the
+    bar's own Notes column, so every tag that has a spacing shows it.
+    """
+    import re
+    if not note:
+        return ""
+    sp = spacing_of(note, bar_notes)
+    head = re.split(r"[,(]", note)[0]
+    head = head.split("@")[0]
+    low = head.lower()
+    for stop in _NOTE_STOPS:
+        k = low.find(stop)
+        if k > 0:
+            head = head[:k]
+            low = low[:k]
+    head = re.sub(r"\b([ABab]) bars\b", lambda mm: mm.group(1) + "-bars", head).strip()
+    for long, short in (("longitudinals", "long"), ("longitudinal", "long"),
+                        ("verticals", "verts"), ("horizontals", "horiz"),
+                        ("transverse", "transv"), ("HP1 hoops", "hoop"),
+                        ("HP2 hoops", "notched hoop")):
+        head = head.replace(long, short)
+    head = head[:22].rstrip()
+    return (head + " " + sp).strip() if sp else head
+
+
+def _ink_extent(png: bytes) -> tuple[float, float]:
+    """(left, width) of the drawn ink as 0..1 of the PNG width. Falls back to
+    the whole image when PIL is unavailable or the sheet is blank."""
+    try:
+        import numpy as np
+        from PIL import Image
+        a = np.asarray(Image.open(io.BytesIO(png)).convert("L"))
+        cols = np.nonzero((a < 200).any(axis=0))[0]
+        if len(cols):
+            w = a.shape[1]
+            lo, hi = cols[0] / w, (cols[-1] + 1) / w
+            return lo, (hi - lo) or 1.0
+    except Exception:
+        pass
+    return 0.0, 1.0
+
+
 def _png_size(png: bytes) -> tuple[int, int] | None:
     if png[:8] == b"\x89PNG\r\n\x1a\n":
         return (struct.unpack(">I", png[16:20])[0],
@@ -104,7 +170,20 @@ class TaggedDiagram(Flowable):
     Coordinates come in as 0..1 of the PNG with y measured from the top (that is
     what zone() records); reportlab draws from the bottom-left, so every anchor
     is flipped once, here, and nowhere else.
+
+    Tags sit BESIDE the bar they name, the way a detailer marks a print by
+    hand: a compact boxed label a short leader away from the anchor, placed
+    outward from the drawing where there is clear paper, never on top of
+    another label and off the linework where it can be (Waldo, 2026-09-14:
+    "closer tags without overlapping and overreaching"). The old side columns
+    put every label at the sheet edge and the leaders crossed the section.
     """
+
+    # Leader lengths tried, nearest first; and the directions, outward first.
+    _REACH = (30.0, 44.0, 60.0, 80.0, 105.0, 135.0)
+    _MARGIN = 0.55 * inch          # paper kept around the drawing for labels
+    _FS = 6.4
+    _LEAD = 7.6
 
     def __init__(self, png: bytes, zones: dict, tagged: list[tuple],
                  width: float, height: float, title: str, subtitle: str = ""):
@@ -123,73 +202,136 @@ class TaggedDiagram(Flowable):
         self._layout()
         return self.width, self.height
 
-    def _layout(self):
-        styles = _para_styles()
-        head_h = 20.0                    # the sheet title sits above the drawing
-        body_h = self.height - head_h
+    def _label_lines(self, bar, note):
+        """Two lines, the way the print is marked by hand: "MK 504" and
+        "A-bars @5oc". Qty, size and length live on the barlist, not here."""
+        from reportlab.pdfbase.pdfmetrics import stringWidth
+        mark = (bar.mark or getattr(bar, "rule_mark", "") or "").strip()
+        lines = [(f"MK {mark}" if mark else "MK", "Helvetica-Bold", self._FS + 0.6)]
+        short = short_note(note, getattr(bar, "notes", "") or "")
+        if short:
+            lines.append((short, "Helvetica", self._FS))
+        w = max(stringWidth(t, f, fs) for t, f, fs in lines) + 6.0
+        h = self._LEAD * len(lines) + 3.0
+        return lines, w, h
 
-        # Which side a tag hangs on comes from where its anchor sits inside the
-        # drawing's own zone SPREAD, not the raw 0..1 of the image: diagram
-        # frames carry uneven margins, so measuring against the image pushes
-        # nearly every tag to one side. Taken over ALL this view's zones so a
-        # bar does not change sides when another bar's tag is dropped.
-        xs = [z["x"] for z in self.zones.values()] or [0.0, 1.0]
-        lo, span = min(xs), (max(xs) - min(xs)) or 1.0
+    def _ink_grid(self, img_box):
+        """Occupancy of the drawing's ink on a coarse sheet-space grid, so a
+        label can be scored for how much linework it would cover."""
+        try:
+            import numpy as np
+            from PIL import Image
+            im = Image.open(io.BytesIO(self.png)).convert("L")
+            gx, gy = 96, 96
+            im = im.resize((gx, gy))
+            a = np.asarray(im) < 200
+            return a, gx, gy
+        except Exception:
+            return None, 0, 0
+
+    def _ink_under(self, grid, img_box, x0, y0, w, h):
+        a, gx, gy = grid
+        if a is None:
+            return 0.0
+        ix, iy, iw, ih = img_box
+        # box -> image fractions (y flipped: grid row 0 is the top of the png)
+        fx0 = (x0 - ix) / iw; fx1 = (x0 + w - ix) / iw
+        fy0 = 1 - (y0 + h - iy) / ih; fy1 = 1 - (y0 - iy) / ih
+        c0, c1 = max(0, int(fx0 * gx)), min(gx, int(fx1 * gx) + 1)
+        r0, r1 = max(0, int(fy0 * gy)), min(gy, int(fy1 * gy) + 1)
+        if c1 <= c0 or r1 <= r0:
+            return 0.0
+        return float(a[r0:r1, c0:c1].mean())
+
+    def _layout(self):
+        head_h = 20.0
+        body_h = self.height - head_h
+        M = self._MARGIN
+
+        # Fit the drawing inside a margin band that the labels may spill into.
+        size = _png_size(self.png)
+        ratio = (size[0] / size[1]) if size and size[1] else 1.0
+        avail_w, avail_h = self.width - 2 * M, body_h - 2 * M
+        img_w = min(avail_w, avail_h * ratio)
+        img_h = img_w / ratio
+        img_x, img_y = (self.width - img_w) / 2, (body_h - img_h) / 2
+        self._img = (img_x, img_y, img_w, img_h)
+        lo, span = _ink_extent(self.png)
+        cx_ink = img_x + (lo + span / 2) * img_w
+        cy_ink = img_y + img_h / 2
+        grid = self._ink_grid(self._img)
 
         items = []
         for name, bar, note in self.tagged:
             z = self.zones.get(name)
             if not z:
                 continue
-            edge = "L" if (z["x"] - lo) / span < 0.5 else "R"
-            items.append({"z": z, "bar": bar, "note": note, "edge": edge})
+            ax = img_x + z["x"] * img_w
+            ay = img_y + (1 - z["y"]) * img_h
+            lines, w, h = self._label_lines(bar, note)
+            items.append({"ax": ax, "ay": ay, "lines": lines, "w": w, "h": h,
+                          "bar": bar, "note": note, "kind": z.get("kind")})
+        # Top of the sheet first, so stacked rows read in order.
+        items.sort(key=lambda it: -it["ay"])
 
-        n_side = max(sum(1 for it in items if it["edge"] == e) for e in ("L", "R")) \
-            if items else 0
-        with_note = n_side <= NOTE_BUDGET
+        placed_boxes: list[tuple] = []
+
+        def overlaps(x0, y0, w, h):
+            for (bx, by, bw, bh) in placed_boxes:
+                if x0 < bx + bw + 2 and bx < x0 + w + 2 and y0 < by + bh + 2 and by < y0 + h + 2:
+                    return True
+            return False
+
+        import math
         for it in items:
-            it["para"] = Paragraph(_tag_markup(it["bar"], it["note"], with_note),
-                                   styles[it["edge"]])
-            _w, it["h"] = it["para"].wrap(TAG_W, body_h)
-
-        left_w  = TAG_W + PAD if any(it["edge"] == "L" for it in items) else 0.0
-        right_w = TAG_W + PAD if any(it["edge"] == "R" for it in items) else 0.0
-
-        # Fit the drawing into what the tag columns leave, keeping its aspect.
-        avail = max(1.0, self.width - left_w - right_w)
-        size = _png_size(self.png)
-        ratio = (size[0] / size[1]) if size and size[1] else avail / max(1.0, body_h)
-        img_w = min(avail, body_h * ratio)
-        img_h = img_w / ratio
-        self._img = (left_w + (avail - img_w) / 2, (body_h - img_h) / 2, img_w, img_h)
-
-        img_x, img_y, img_w, img_h = self._img
-        for it in items:
-            it["ax"] = img_x + it["z"]["x"] * img_w
-            it["ay"] = img_y + (1 - it["z"]["y"]) * img_h
-
-        # Tags stack alongside the DRAWING, not down the whole sheet: a wide plan
-        # sits in a band across the middle, and spreading its tags corner to
-        # corner would leave every leader crossing empty paper. The band only
-        # grows past the drawing when the column genuinely needs the room.
-        for e in ("L", "R"):
-            band = sorted((it for it in items if it["edge"] == e),
-                          key=lambda it: -it["ay"])          # top of sheet first
-            if not band:
-                continue
-            heights = [it["h"] for it in band]
-            need = sum(heights) + GAP * (len(band) - 1)
-            extent = min(body_h, max(img_h, need))
-            top0 = min(max(0.0, (body_h - img_h) / 2 - (extent - img_h) / 2),
-                       body_h - extent)
-            wants = [body_h - it["ay"] - top0 for it in band]   # top-down, in band
-            for it, top in zip(band, _stack(band, extent, heights, wants)):
-                it["y"] = body_h - top0 - top - it["h"]         # back to bottom-up
-                it["x"] = 0.0 if e == "L" else self.width - TAG_W
+            ax, ay, w, h = it["ax"], it["ay"], it["w"], it["h"]
+            out = 1.0 if ax >= cx_ink else -1.0           # away from the drawing
+            up = 1.0 if ay >= cy_ink else -1.0
+            kind = it.get("kind")
+            if kind == "hline":
+                # a bar running across the page: come at it from below or
+                # above, never along it (a collinear leader reads as the bar)
+                dirs = [(0.0, up), (0.4 * out, up), (-0.4 * out, up), (0.0, -up),
+                        (0.4 * out, -up), (-0.4 * out, -up), (out, 0.8 * up)]
+            elif kind == "vline":
+                dirs = [(out, 0.0), (out, 0.4), (out, -0.4), (-out, 0.0),
+                        (-out, 0.4), (-out, -0.4), (0.8 * out, up)]
+            else:
+                dirs = [(out, 0.0), (out, 0.6), (out, -0.6), (0.0, 1.0), (0.0, -1.0),
+                        (out, 1.4), (out, -1.4), (-out, 0.6), (-out, -0.6), (-out, 0.0)]
+            best = None
+            for reach in self._REACH:
+                for dx, dy in dirs:
+                    n = math.hypot(dx, dy) or 1.0
+                    ux, uy = dx / n, dy / n
+                    px, py = ax + ux * reach, ay + uy * reach
+                    # label box centred on the leader end, then pushed so the
+                    # leader meets its near edge
+                    x0 = px - w / 2 + ux * (w / 2)
+                    y0 = py - h / 2 + uy * (h / 2)
+                    x0 = min(max(0.0, x0), self.width - w)
+                    y0 = min(max(0.0, y0), body_h - h)
+                    if overlaps(x0, y0, w, h):
+                        continue
+                    ink = self._ink_under(grid, self._img, x0, y0, w, h)
+                    # Clear paper beats a short leader: covering linework
+                    # costs far more than another inch of reach.
+                    preferred = (dy * up > 0) if kind == "hline" else (dx * out > 0)
+                    score = reach + ink * 1500.0 + (0.0 if preferred else 25.0)
+                    if best is None or score < best[0]:
+                        best = (score, x0, y0, ink)
+                if best is not None and best[3] < 0.01:
+                    break                       # clear paper found; stop reaching
+            if best is None:                    # every spot taken: park it
+                best = (0.0, min(max(0.0, ax - w / 2), self.width - w),
+                        min(max(0.0, ay - h - 40), body_h - h), 1.0)
+            _s, x0, y0, _ink = best
+            it["x"], it["y"] = x0, y0
+            placed_boxes.append((x0, y0, w, h))
         self._placed = items
 
     # -- ink --------------------------------------------------------------
-    def _arrow(self, c, x0, y0, x1, y1, size=4.6):
+    def _arrow(self, c, x0, y0, x1, y1, size=4.2):
         """Solid head on the bar: what makes it obvious WHICH steel is meant."""
         import math
         ang = math.atan2(y1 - y0, x1 - x0)
@@ -204,9 +346,6 @@ class TaggedDiagram(Flowable):
 
     def draw(self):
         c = self.canv
-        head_h = 20.0
-        body_h = self.height - head_h
-
         c.saveState()
         c.setFont("Helvetica-Bold", 9)
         c.setFillColor(_INK)
@@ -225,19 +364,32 @@ class TaggedDiagram(Flowable):
         c.drawImage(ImageReader(io.BytesIO(self.png)), img_x, img_y, img_w, img_h,
                     mask="auto")
 
-        c.saveState()
-        c.setStrokeColor(_LEAD)
-        c.setLineWidth(0.55)
         for it in self._placed:
-            # Leave from the edge of the tag that faces the drawing.
-            fx = it["x"] + TAG_W if it["edge"] == "L" else it["x"]
-            fy = it["y"] + it["h"] / 2
-            c.line(fx, fy, it["ax"], it["ay"])
-            self._arrow(c, fx, fy, it["ax"], it["ay"])
-        c.restoreState()
-
-        for it in self._placed:
-            it["para"].drawOn(c, it["x"], it["y"])
+            x0, y0, w, h = it["x"], it["y"], it["w"], it["h"]
+            ax, ay = it["ax"], it["ay"]
+            # leader leaves the label from the point of its edge nearest the bar
+            fx = min(max(ax, x0), x0 + w)
+            fy = min(max(ay, y0), y0 + h)
+            c.saveState()
+            c.setStrokeColor(_LEAD)
+            c.setLineWidth(0.55)
+            c.line(fx, fy, ax, ay)
+            self._arrow(c, fx, fy, ax, ay)
+            c.restoreState()
+            # the label: white box so it stays readable over linework
+            c.saveState()
+            c.setFillColor(rc.white)
+            c.setStrokeColor(rc.HexColor("#c8c8cc"))
+            c.setLineWidth(0.3)
+            c.roundRect(x0, y0, w, h, 1.5, stroke=1, fill=1)
+            c.setFillColor(_INK)
+            ty = y0 + h - self._LEAD + 1.0
+            for text, font, fs in it["lines"]:
+                c.setFont(font, fs)
+                c.setFillColor(_INK if font.endswith("Bold") else _MUTE)
+                c.drawString(x0 + 3.0, ty, text)
+                ty -= self._LEAD
+            c.restoreState()
 
 
 def build_pages(gallery, bars, zone_map_for, template_name: str,

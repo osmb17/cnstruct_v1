@@ -50,33 +50,39 @@ def generate_barlist(
     log.section(f"Template: {template.name}  (v{template.version})")
     log.step(f"Inputs received: {list(params_raw.keys())}")
 
-    # ── 0. Gold override check ────────────────────────────────────────────
-    gold_bars = load_gold_override(template.name, log)
-    if gold_bars is not None:
-        # Override replaces computed output entirely — skip rules and AI
-        total = sum(b.qty for b in gold_bars)
-        log.done(f"{len(gold_bars)} mark types, {total} total bars  [GOLD OVERRIDE]")
-        if store is not None:
-            try:
-                params_stub = template.parse_and_validate(params_raw)
-                store.log_run(template.name, template.version,
-                              params_stub.to_dict(), gold_bars)
-            except Exception as exc:
-                log.warn(f"CorrectionStore.log_run failed (gold override): {exc}")
-        return gold_bars
-
-    # ── 1. Validate ──────────────────────────────────────────────────────
+    # Manual output does not waive the template's input contract.
     params = template.parse_and_validate(params_raw)
     log.step("All inputs validated ✓")
     log.blank()
 
+    # ── 0. Gold override check ────────────────────────────────────────────
+    gold_bars = load_gold_override(template.name, log)
+    if gold_bars is not None:
+        # Preserve the manual schedule (including marks/counts); do not merge,
+        # renumber or infer per-structure scaling. Apply the existing review
+        # gates without changing engineering values.
+        _validate_bend_dims(gold_bars, log)
+        _validate_stock_length(gold_bars, log)
+        total = sum(b.qty for b in gold_bars)
+        log.done(f"{len(gold_bars)} mark types, {total} total bars  [GOLD OVERRIDE]")
+        if store is not None:
+            try:
+                store.log_run(template.name, template.version,
+                              params.to_dict(), gold_bars)
+            except Exception as exc:
+                log.warn(f"CorrectionStore.log_run failed (gold override): {exc}")
+        return gold_bars
+
+    # A registry defect is a configuration error, not permission to emit a
+    # partial schedule. Preflight before running even the first rule.
+    missing = [name for name in template.rules if name not in RULE_REGISTRY]
+    if missing:
+        raise RuntimeError(f"Template {template.name!r} has missing rules: {', '.join(missing)}")
+
     # ── 2. Run rules ─────────────────────────────────────────────────────
     all_bars: list[BarRow] = []
     for rule_name in template.rules:
-        rule_fn = RULE_REGISTRY.get(rule_name)
-        if rule_fn is None:
-            log.warn(f"Rule '{rule_name}' not found in RULE_REGISTRY — skipped")
-            continue
+        rule_fn = RULE_REGISTRY[rule_name]
         log.section(rule_name)
         result = rule_fn(params, log)
         all_bars.extend(result)
@@ -452,31 +458,32 @@ def _apply_numeric_marks(bars: list[BarRow]) -> None:
     Within each size, bars are numbered 0, 1, 2… in the order they appear in
     the barlist (top to bottom as the estimator sees them).
 
-    Straight bars (shape == "Str") keep their original letter marks unchanged.
+    Straight bars (shape == "Str") take the same series with an "S" prefix and
+    their OWN counter per size, the way Waldo's shop sheets call them out
+    (2026-09-14: "MK S600 @4oc" / "MK S601 @4oc" beside the bent 600s).
 
     Examples:
-      First #4 bent bar  → mark="400"
-      Second #4 bent bar → mark="401"
-      First #5 bent bar  → mark="500"
-      First #6 bent bar  → mark="600"
+      First #4 bent bar      → mark="400"
+      Second #4 bent bar     → mark="401"
+      First #5 bent bar      → mark="500"
+      First #6 straight bar  → mark="S600"
+      Second #6 straight bar → mark="S601"
     """
-    counters: dict[int, int] = {}
+    counters: dict[tuple[int, bool], int] = {}
     for bar in bars:
-        # Keep the rule's own name before it is overwritten (or cleared, for
-        # straight bars). The numeric mark is positional, so it is not a stable
-        # key; rule_mark is what the diagram tag layer keys zones on.
+        # Keep the rule's own name before it is overwritten. The numeric mark
+        # is positional, so it is not a stable key; rule_mark is what the
+        # diagram tag layer keys zones on.
         if not bar.rule_mark:
             bar.rule_mark = bar.mark
-        if bar.shape == "Str":
-            bar.mark = ""   # straight bars and verticals — no mark shown
-            continue
         try:
             size_num = int(bar.size.lstrip("#"))
         except (ValueError, AttributeError):
             continue   # unrecognised size — leave mark unchanged
-        n = counters.get(size_num, 0)
-        bar.mark = str(size_num * 100 + n)
-        counters[size_num] = n + 1
+        straight = bar.shape == "Str"
+        n = counters.get((size_num, straight), 0)
+        bar.mark = ("S" if straight else "") + str(size_num * 100 + n)
+        counters[(size_num, straight)] = n + 1
 
 
 def _apply_refs(bars: list[BarRow]) -> None:
@@ -574,7 +581,7 @@ def _merge_identical(bars: list[BarRow]) -> list[BarRow]:
     Preserves first-seen row order.
 
     Two rows are merged only when their mark, size, length, shape, bend type AND
-    every displayed leg dimension (A, B, C, D, G, J, K, O) match. Including the
+    every stored leg dimension and provenance/review field match. Including the
     bend geometry in the key prevents two differently-bent bars that happen to
     share mark/size/length/shape from being silently folded together (which would
     drop one bar's legs).
@@ -589,6 +596,8 @@ def _merge_identical(bars: list[BarRow]) -> list[BarRow]:
             _leg(bar.leg_a_in), _leg(bar.leg_b_in), _leg(bar.leg_c_in),
             _leg(bar.leg_d_in), _leg(bar.leg_g_in),
             _leg(bar.leg_j_in), _leg(bar.leg_k_in), _leg(bar.leg_o_in),
+            _leg(bar.leg_e_in), _leg(bar.leg_f_in), _leg(bar.leg_r_in),
+            bar.source_rule, bar.rule_mark, bar.ref, bar.notes, bar.review_flag,
         )
         if key in seen:
             seen[key].qty += bar.qty
