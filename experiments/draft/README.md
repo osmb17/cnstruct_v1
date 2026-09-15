@@ -1,16 +1,34 @@
 # experiments/draft — SVG diagram prototype
 
-An isolated experiment: one Straight Headwall **typical section**, drawn as
-vector SVG from engine inputs, so it can be compared against what CNSTRUCT
-draws today.
+An isolated SVG drafting suite, initially one Straight Headwall section and now
+covering headwall section/elevation/A-A/reinforcement modification, G1, G2 body
+and tops, plus partial G3/G5, G4/G6 and single/double-box reviews.
+
+**Partial means partial:** G3/G5 and G4/G6 are envelope reviews pending confirmed
+steel placement; box sheets are concrete-region geometry only, with reinforcement
+and haunch details pending. The existing local [review findings](REVIEW_FINDINGS.md)
+record withdrawn unsupported placements. See [Repo Health](../../docs/REPO_HEALTH.md)
+for engineering ambiguities and promotion requirements.
 
 **Nothing here is wired into production.** `web/`, `api/` and `vistadetail/`
-do not import this package. The two comparison images are produced by *calling*
+do not import this package. The original headwall comparison images are produced by *calling*
 the existing renderers and saving their bytes into `out/`; no production file,
 PNG or Affinity source is written, and `render_gallery`, `_DIAGRAM_FN`, the
 diagram cache and the PDF export are untouched.
 
-## Run
+## Suite entry points
+
+Run modules from the repository root: `experiments.draft.render` (headwall),
+`render_g1`, `render_g2`, `render_g2_top`, `render_g35`, `render_g46`,
+`render_boxes`, and `render_index` under the same package. The box renderer and
+review-sheet helper were pre-existing untracked work at the audit snapshot;
+include them when sharing that experiment. Generated files stay under ignored
+`out/`. Reference comparisons may require the local Caltrans PDF.
+
+The 2026-09-14 working-tree suite collected and passed 150 tests. Passing tests
+validate their assertions, not unresolved reinforcement conventions.
+
+## Original headwall run
 
 ```bash
 python3 -m experiments.draft.render

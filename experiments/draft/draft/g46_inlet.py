@@ -23,11 +23,11 @@ class G46Geometry:
 
     @property
     def exterior_length(self):
-        return self.length_in + 2 * self.wall_in
+        return self.length_in
 
     @property
     def exterior_width(self):
-        return self.width_in + 2 * self.wall_in
+        return self.width_in
 
 
 def build(inlet_type: str, raw: dict, bars) -> G46Geometry:

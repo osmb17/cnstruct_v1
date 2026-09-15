@@ -63,30 +63,11 @@ def build(bars, params_raw: dict):
         f"rule_{inlet_type.lower()}_", "rule_g1_")) for b in bars]
     g = g1_inlet.build(shared, params_raw)
     g.inlet_type, g.curb_contract, g.engine_bars = inlet_type, c, list(bars)
-    g.curb_rise = c.rise_in
-    by_mark = {b.rule_mark: b for b in bars}
-    x = g.T / 2.0
-    z0, z1 = g1_inlet.SLAB_T - g1_inlet.COV_SLAB + 0.375 / 2, g.zt
-    if inlet_type == "G3":
-        r = by_mark["VC"]
-        b = G2Bar("VC", r.size, r.qty, r.length_in, "path", note="CURB SIDE @ 6\" OC")
-        b.path = [("M", x + 12, z0), ("L", x, z0), ("L", x, z1 + c.rise_in)]
-        b.anchors = {"curb_mid": (x, z1 + c.rise_in * .52)}
-        g.aa_bars.append(b)
-    else:
-        r = by_mark["CS"]
-        b = G2Bar("CS", r.size, r.qty, r.length_in, "path", note="CURB SPLICE @ 6\" OC")
-        # The engine's custom 0 bend is a 30-in vertical, 6-in offset, 1.5-in
-        # crank and 6-in curb leg.  This is the physical profile, not a symbol.
-        b.path = [("M", x, z1 - 24), ("L", x, z1 + 6),
-                  ("L", x - 1.5, z1 + 12), ("L", x - 7.5, z1 + 12)]
-        b.anchors = {"splice": (x - .75, z1 + 9)}
-        g.aa_bars.append(b)
-    r = by_mark["CH"]
-    ch = G2Bar("CH", r.size, r.qty, r.length_in, "dots", note="IN CURB")
-    ch.dots = [(x - 0.44, z1 + 3 + i * 3) for i in range(r.qty)]
-    ch.anchors = {"curb": ch.dots[1]}
-    g.aa_bars.append(ch)
-    g.curb_outline = [(0, z1), (0, z1 + c.rise_in), (g.T + 6, z1 + c.rise_in),
-                      (g.T + 6, z1 + 6), (g.T, z1)]
+    # The engine's 12-inch difference is a bar-leg difference, not a
+    # dimensioned curb profile. Withhold curb placement until that profile and
+    # the documented 1.5-inch/2-inch G5 offset conflict are resolved.
+    g.review_only = True
+    g.review_reason = "CURB PROFILE / BAR PLACEMENT UNRESOLVED"
+    g.aa_bars = []
+    g.plan_bars = []
     return g

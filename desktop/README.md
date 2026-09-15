@@ -4,8 +4,7 @@ The React + Vite single-page app for CNSTRUCT (`app.cnstruct.io`). It talks to
 the FastAPI backend (`api/main.py`) and is deployed to **Vercel**.
 
 > Historically this bundle also shipped as a Tauri desktop app; that wrapper was
-> retired on 2026-07-04. The `IS_TAURI` runtime flag in `src/lib/runtime.ts` is
-> now always false and can be removed when convenient.
+> retired on 2026-07-04. The wrapper and `IS_TAURI` flag are retired.
 
 ## Develop locally
 
@@ -34,3 +33,9 @@ Vercel runs this build. Set `VITE_CLERK_PUBLISHABLE_KEY` and the API base
 
 - **Node.js** (React/Vite)
 - **Python 3** with API deps: `pip install -r api/requirements.txt`
+
+## PRO boundary
+
+`proApi.ts` connects to the separate VistaProgram service using
+`VITE_PRO_API_BASE` (localhost:8081 fallback). Classic uses `api.ts`.
+See [Architecture](../docs/ARCHITECTURE.md) for current trust-boundary limits.

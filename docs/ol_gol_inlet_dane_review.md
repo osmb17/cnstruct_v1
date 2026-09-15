@@ -1,6 +1,7 @@
 # OL / GOL Long Inlets — Dane Review Tracker
 
-> **PLAN-DERIVED. No Dane barlist exists for either unit.** Everything below
+> **Historical initial status (superseded for OL by the July 31 update below):
+> PLAN-DERIVED, no Dane barlist at initial implementation.** Everything below
 > was read off the D72A sheet and Table C (D72G). Every emitted row is
 > review-flagged. The GT4 precedent is instructive: it was built the same way
 > and the first thing Dane looked at (the curb vert) was wrong. Treat these

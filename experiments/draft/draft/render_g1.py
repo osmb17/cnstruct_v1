@@ -30,6 +30,10 @@ PLAN_TAGS = [
 
 
 def render_aa(g, *, debug: bool = False) -> str:
+    if getattr(g, "review_only", False):
+        from .review_sheet import envelope
+        return envelope(f"{g.inlet_type} · BASE BOX ENVELOPE · CURB UNRESOLVED",
+                        g.W, g.H, horizontal_label="W exterior", vertical_label="H")
     T, W, zt = g.T, g.W, g.zt
     v = View(0, 0, W, zt + float(getattr(g, "curb_rise", 0.0)))
     c = Canvas(v)
@@ -85,6 +89,10 @@ def render_aa(g, *, debug: bool = False) -> str:
 
 
 def render_plan(g, *, debug: bool = False) -> str:
+    if getattr(g, "review_only", False):
+        from .review_sheet import envelope
+        return envelope(f"{g.inlet_type} · BASE PLAN ENVELOPE · CURB UNRESOLVED",
+                        g.L, g.W, horizontal_label="L exterior", vertical_label="W exterior")
     T, L, W = g.T, g.L, g.W
     v = View(0, 0, L, W)
     c = Canvas(v)

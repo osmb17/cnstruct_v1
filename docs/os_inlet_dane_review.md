@@ -6,7 +6,7 @@ doesnt correlate on one side. We should have a question for what is the
 distance from top of footing to top of box."
 
 Standard sheet: **D72A** "CIP DRAINAGE INLETS - TYPES OS, OL AND GOL" (2025
-book, PDF page 228). Precast twins on D73A. **OL and GOL are not built.**
+book, PDF page 228). Precast twins on D73A. **OL and GOL are now registered; see `ol_gol_inlet_dane_review.md` for their distinct verification status.**
 
 > **The sheet is titled "GDO" in error.** It was copied from the GDO sheet;
 > the plan view reads TYPE OS and Dane's email says OS. The real GDO is a

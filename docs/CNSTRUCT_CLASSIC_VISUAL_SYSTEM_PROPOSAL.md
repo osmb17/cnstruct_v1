@@ -1,5 +1,9 @@
 # CNStruct Classic Visual System Proposal
 
+> Historical design/report snapshot. Status and recommendations below describe
+> that work at its recorded date, not current deployment or authorization.
+> Current direction and priorities: [Mission](MISSION.md), [Roadmap](ROADMAP.md).
+
 **Status:** Proposal only — no redesign is authorized by this document.  
 **Scope:** CNStruct Classic presentation and UX architecture. Product logic is preserved.  
 **Repository snapshot reviewed:** `1f9650b`, plus the pre-existing uncommitted Classic visual-system slice present on 2026-09-13.

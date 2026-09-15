@@ -1,8 +1,7 @@
 # Server (Fly.io) dependencies for the CNSTRUCT API.
 #
-# Superset of the desktop sidecar deps (api/requirements.txt) plus the pieces a
-# multi-user web server needs. The desktop PyInstaller build still uses the
-# leaner api/requirements.txt, so this file does not affect it.
+# Superset of api/requirements.txt for the multi-user backend and full local
+# API validation. The former desktop/Streamlit deployment paths are retired.
 -r requirements.txt
 
 openpyxl>=3.1.0,<4.0.0    # /api/export/xlsx (web.exporters.make_xlsx)

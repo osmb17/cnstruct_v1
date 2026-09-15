@@ -1,5 +1,9 @@
 # CNStruct Classic — Visual Redesign Slice #2 Report
 
+> Historical design/report snapshot. Status and recommendations below describe
+> that work at its recorded date, not current deployment or authorization.
+> Current direction and priorities: [Mission](MISSION.md), [Roadmap](ROADMAP.md).
+
 **Scope:** Generated Classic detailing workspace presentation only  
 **Status:** Implemented locally; not deployed  
 **Stopped before:** any later visual slice, anchor correction, engine/SVG change, or feature work

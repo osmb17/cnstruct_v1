@@ -1,5 +1,9 @@
 # Diagram Bar Tags — declaration spec
 
+> This document retains the original design proposal beneath its built-status
+> summary. Future-tense implementation steps are historical; inspect current
+> code and [Repo Health](REPO_HEALTH.md) before scheduling work.
+
 Status: BUILT for the whole G family (G2, G1/G3/G4/G5/G6, G2 Expanded, both Top
 views, GT1, GT2), Straight Headwall, L Headwall and Retaining Wall Type 1
 (2026-08-21), plus Box Culvert, Double Box Culvert, Junction Structure and Box Culvert

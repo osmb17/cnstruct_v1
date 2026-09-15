@@ -1176,11 +1176,6 @@ class ExportBarsRequest(BaseModel):
     job_info: dict[str, str] = {}
 
 
-def _leg_in(raw: str) -> float | None:
-    ft = parse_ft_in(raw)
-    return round(ft * 12.0, 2) if ft is not None and ft > 0 else None
-
-
 def _bars_from_payload(items: list[ExportBarIn]):
     """Build BarRows from client bars; collect per-row reasons for rejects.
 
@@ -1188,20 +1183,45 @@ def _bars_from_payload(items: list[ExportBarIn]):
     size, qty < 1, unparseable length) rejects the request rather than being
     silently dropped — a short shop list reads as complete when it isn't.
     """
+    import math
     from vistadetail.engine.schema import BarRow
 
     bars: list[BarRow] = []
     problems: list[str] = []
     for i, b in enumerate(items):
         label = b.mark.strip() or f"row {i + 1}"
-        length_ft = parse_ft_in(b.length)
+        try:
+            length_ft = parse_ft_in(b.length)
+        except (ValueError, ZeroDivisionError, OverflowError):
+            length_ft = None
         if not b.size.strip():
             problems.append(f"{label}: missing bar size")
         elif b.qty < 1:
             problems.append(f"{label}: quantity must be >= 1 (got {b.qty})")
-        elif length_ft is None or length_ft <= 0:
+        elif (length_ft is None or not math.isfinite(length_ft)
+              or not math.isfinite(length_ft * 12.0) or length_ft <= 0):
             problems.append(f"{label}: missing or unparseable length '{b.length}'")
         else:
+            # Empty optional legs stay empty. A supplied but invalid dimension
+            # must reject the request, not silently become None in a shop row.
+            legs = {}
+            invalid = False
+            for letter in "abcdgjko":
+                raw = getattr(b, f"leg_{letter}").strip()
+                value = None
+                if raw:
+                    try:
+                        ft = parse_ft_in(raw)
+                        if (ft is None or not math.isfinite(ft)
+                                or not math.isfinite(ft * 12.0) or ft < 0):
+                            raise ValueError("invalid dimension")
+                        value = round(ft * 12.0, 2)
+                    except (ValueError, ZeroDivisionError, OverflowError):
+                        problems.append(f"{label}: invalid leg {letter.upper()} '{raw}'")
+                        invalid = True
+                legs[f"leg_{letter}_in"] = value
+            if invalid:
+                continue
             bars.append(BarRow(
                 mark=b.mark.strip(),
                 size=b.size.strip(),
@@ -1209,14 +1229,7 @@ def _bars_from_payload(items: list[ExportBarIn]):
                 length_in=round(length_ft * 12.0, 2),
                 shape=b.shape.strip() or "Str",
                 bend_type=b.bend_type.strip(),
-                leg_a_in=_leg_in(b.leg_a),
-                leg_b_in=_leg_in(b.leg_b),
-                leg_c_in=_leg_in(b.leg_c),
-                leg_d_in=_leg_in(b.leg_d),
-                leg_g_in=_leg_in(b.leg_g),
-                leg_j_in=_leg_in(b.leg_j),
-                leg_k_in=_leg_in(b.leg_k),
-                leg_o_in=_leg_in(b.leg_o),
+                **legs,
                 notes=b.notes,
                 ref=b.ref,
                 review_flag=b.review_flag,

@@ -11,38 +11,45 @@ and special characters stripped, e.g.:
     "Inlet – 9in Wall"  →  "Inlet_9in_Wall.csv"
     "Box Culvert"        →  "Box_Culvert.csv"
 
-Override CSV format (matches BarList columns):
+Core override CSV columns (legacy files remain readable):
     Mark, Size, Qty, Length, Shape, Bend #,
     Leg A, Leg B, Leg C, Leg D, Leg G, Leg J, Leg K, Leg O,
     Notes, Ref, Review Flag
+
+New saves also preserve Leg E/F/R, Rule Mark and Source Rule. Numeric length
+and leg values are inches; formatted feet-inches values remain readable.
 
 Older 3-leg CSVs (Leg A/B/C only, no Bend #) are still read for backward
 compatibility — the extra leg/bend columns simply default to empty.
 
 Rules:
-  - If an override CSV exists for the active template, it REPLACES the
-    computed barlist entirely. No merging — the CSV is the output.
-  - The ReasoningLog will show a prominent notice that an override is active.
-  - The override CSV must have a header row matching the column names above.
-  - Missing columns default to empty string / 0.
-  - To disable an override, delete or rename the CSV file.
-
-Managing overrides from CLI:
-    python3 -m vistadetail export-gold   # export current BarList as gold CSV
-    python3 -m vistadetail clear-gold    # delete gold CSV for current template
-
-The overrides directory is created automatically on first use.
+  - An existing CSV replaces the complete schedule, without merge, renumbering
+    or quantity scaling. Template-wide association is legacy compatibility,
+    not evidence of input/revision-specific approval.
+  - Malformed files/rows raise ValueError; never substitute computed output for
+    an unreadable manual schedule or silently omit a nonblank row.
+  - Required scalar data: supported size, positive integer qty and finite,
+    positive length. Supplied leg dimensions must be finite and nonnegative.
+  - Blank straight-bar marks and legacy/custom bends remain supported. Geometry
+    completeness is not inferred or certified here.
+  - Every loaded row carries an override origin + content hash in its review
+    flag. Existing notes, references, review text and rule identity survive.
+  - generate_barlist applies template validation and existing bend/stock review
+    gates. These flags are NOT a server-enforced fabrication-release approval.
 """
 
 from __future__ import annotations
 
 import csv
-import os
+import hashlib
+import io
+import math
+from decimal import Decimal, InvalidOperation
 import pathlib
 import re
 
 from vistadetail.engine.reasoning_logger import ReasoningLogger
-from vistadetail.engine.schema import BarRow
+from vistadetail.engine.schema import BAR_SIZES, BarRow
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -83,18 +90,30 @@ def load_gold_override(
 
     bars: list[BarRow] = []
     try:
-        with open(path, newline="", encoding="utf-8") as f:
-            reader = csv.DictReader(f)
-            for row in reader:
+        content = path.read_bytes()
+        reader = csv.DictReader(io.StringIO(content.decode("utf-8-sig"), newline=""))
+        headers = reader.fieldnames or []
+        if len(headers) != len(set(headers)) or not {"Size", "Qty", "Length"}.issubset(headers):
+            raise ValueError("expected unique Size, Qty and Length headers")
+        for row in reader:
+            try:
+                if None in row or any(value is None for value in row.values()):
+                    raise ValueError("row does not match CSV header width")
                 bar = _row_to_barrow(row)
                 if bar is not None:
                     bars.append(bar)
-    except Exception as exc:
-        log.warn(f"Gold override file found but could not be read: {exc}")
-        log.warn(f"  Path: {path}")
-        log.warn("Falling back to computed barlist.")
-        return None
+            except ValueError as exc:
+                raise ValueError(f"line {reader.line_num}: {exc}") from exc
+        if not bars:
+            raise ValueError("override contains no bar rows")
+    except (OSError, UnicodeError, csv.Error, ValueError) as exc:
+        raise ValueError(f"Invalid gold override {path.name}: {exc}") from exc
 
+    digest = hashlib.sha256(content).hexdigest()
+    origin = f"GOLD OVERRIDE {path.name} sha256:{digest}; input/revision approval unverified"
+    for bar in bars:
+        bar.review_flag = f"{bar.review_flag} | {origin}" if bar.review_flag else origin
+    log.step(f"Override source: {path.name} sha256:{digest}")
     log.section("⚠  GOLD OVERRIDE ACTIVE")
     log.step(f"Template '{template_name}' output replaced by: {path.name}")
     log.step(f"Override contains {len(bars)} bar rows.")
@@ -104,63 +123,63 @@ def load_gold_override(
     return bars
 
 
+def _dimension(value: str, column: str, *, positive: bool = False) -> float:
+    """CSV bare numbers mean inches; consume the ENTIRE formatted value."""
+    raw = value.strip()
+    try:
+        number = float(raw)
+    except ValueError:
+        match = re.fullmatch(r"(\d+)\s*'\s*-?\s*(\d+(?:\.\d+)?)(?:\s+(\d+)/(\d+))?\s*\"?", raw)
+        if not match:
+            # Legacy inches-only values, e.g. 18".
+            match_inches = re.fullmatch(r"(\d+(?:\.\d+)?)\s*\"", raw)
+            if not match_inches:
+                raise ValueError(f"{column}: invalid inches/feet-inches value {raw!r}")
+            number = float(match_inches[1])
+        else:
+            denominator = int(match[4]) if match[4] else 1
+            if denominator == 0:
+                raise ValueError(f"{column}: zero fraction denominator")
+            number = float(match[1]) * 12 + float(match[2])
+            number += int(match[3]) / denominator if match[3] else 0
+    if not math.isfinite(number) or (number <= 0 if positive else number < 0):
+        raise ValueError(f"{column}: must be finite and {'positive' if positive else 'nonnegative'}")
+    return number
+
+
 def _row_to_barrow(row: dict) -> BarRow | None:
-    """Parse one CSV dict row into a BarRow. Returns None for blank rows."""
-    mark = row.get("Mark", "").strip()
-    if not mark:
+    """Parse a complete row; only truly blank rows may be omitted."""
+    if not any(str(value or "").strip() for value in row.values()):
         return None
+    size = row.get("Size", "").strip()
+    if size not in BAR_SIZES:
+        raise ValueError(f"Size: unsupported bar size {size!r}")
+    try:
+        quantity = Decimal(row.get("Qty", "").strip())
+    except InvalidOperation as exc:
+        raise ValueError("Qty: expected a positive integer") from exc
+    if not quantity.is_finite() or quantity <= 0 or quantity != quantity.to_integral_value():
+        raise ValueError("Qty: expected a finite positive integer")
 
-    def _int(val: str, default: int = 0) -> int:
-        try:
-            return int(float(val.strip())) if val and val.strip() else default
-        except ValueError:
-            return default
-
-    def _parse_length(val: str) -> float:
-        """Parse a feet-inches string like 6'-9" or 81.0 → decimal inches."""
-        if not val or not val.strip():
-            return 0.0
-        s = val.strip().replace('"', "")
-        import re as _re
-        m = _re.match(r"(\d+)'-(\d+)(?:\s+(\d+)/(\d+))?", s)
-        if m:
-            ft = int(m.group(1))
-            inches = int(m.group(2))
-            if m.group(3) and m.group(4):
-                inches += int(m.group(3)) / int(m.group(4))
-            return ft * 12.0 + inches
-        try:
-            return float(s)
-        except ValueError:
-            return 0.0
-
-    def _leg(col: str) -> float | None:
-        raw = row.get(col, "").strip()
-        return _parse_length(raw) if raw else None
-
-    # Loudly surface that this row came from a hand-edited override so it shows
-    # in the barlist Review column, not just the reasoning log.
-    review_flag = row.get("Review Flag", "").strip() or "GOLD OVERRIDE"
-
+    for column in ("Mark", "Shape", "Bend #", "Rule Mark", "Source Rule"):
+        if any(ord(char) < 32 or ord(char) == 127 for char in row.get(column, "")):
+            raise ValueError(f"{column}: control characters are not permitted")
+    legs = {}
+    for letter in "ABCDEFGJKOR":
+        raw = row.get(f"Leg {letter}", "").strip()
+        legs[f"leg_{letter.lower()}_in"] = _dimension(raw, f"Leg {letter}") if raw else None
+    review = row.get("Review Flag", "").strip()
+    source = row.get("Source Rule", "").strip()
+    if source and source != "gold_override":
+        review = f"{review} | original source rule: {source}" if review else f"original source rule: {source}"
     return BarRow(
-        mark=mark,
-        size=row.get("Size", "").strip(),
-        qty=_int(row.get("Qty", "0")),
-        length_in=_parse_length(row.get("Length", "")),
+        mark=row.get("Mark", "").strip(), size=size, qty=int(quantity),
+        length_in=_dimension(row.get("Length", ""), "Length", positive=True),
         shape=row.get("Shape", "Str").strip() or "Str",
-        bend_type=row.get("Bend #", "").strip(),
-        leg_a_in=_leg("Leg A"),
-        leg_b_in=_leg("Leg B"),
-        leg_c_in=_leg("Leg C"),
-        leg_d_in=_leg("Leg D"),
-        leg_g_in=_leg("Leg G"),
-        leg_j_in=_leg("Leg J"),
-        leg_k_in=_leg("Leg K"),
-        leg_o_in=_leg("Leg O"),
-        notes=row.get("Notes", "").strip(),
-        ref=row.get("Ref", "").strip(),
-        review_flag=review_flag,
-        source_rule="gold_override",
+        bend_type=row.get("Bend #", "").strip(), **legs,
+        notes=row.get("Notes", "").strip(), ref=row.get("Ref", "").strip(),
+        review_flag=review, source_rule="gold_override",
+        rule_mark=row.get("Rule Mark", "").strip(),
     )
 
 
@@ -178,36 +197,25 @@ def save_gold_override(
 
     Returns the path of the written file.
     """
+    header = ["Mark", "Size", "Qty", "Length", "Shape", "Bend #"]
+    header += [f"Leg {letter}" for letter in "ABCDEFGJKOR"]
+    header += ["Notes", "Ref", "Review Flag", "Rule Mark", "Source Rule"]
+    rows = []
+    for bar in bars:
+        values = [bar.mark, bar.size, bar.qty, bar.length_in, bar.shape, bar.bend_type]
+        values += [getattr(bar, f"leg_{letter.lower()}_in") for letter in "ABCDEFGJKOR"]
+        values += [bar.notes, bar.ref, bar.review_flag, bar.rule_mark, bar.source_rule]
+        row = dict(zip(header, (str(v) if v is not None else "" for v in values)))
+        _row_to_barrow(row)  # Validate all rows before opening/truncating a file.
+        rows.append(row)
+    if not rows:
+        raise ValueError("Cannot save an empty gold override")
     _OVERRIDES_DIR.mkdir(parents=True, exist_ok=True)
     path = override_path(template_name)
-
-    header = ["Mark", "Size", "Qty", "Length", "Shape", "Bend #",
-              "Leg A", "Leg B", "Leg C", "Leg D", "Leg G", "Leg J", "Leg K", "Leg O",
-              "Notes", "Ref", "Review Flag"]
-
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
-        writer.writerow(header)
-        for bar in bars:
-            writer.writerow([
-                bar.mark,
-                bar.size,
-                bar.qty,
-                bar.length_ft_in,
-                bar.shape,
-                bar.bend_type,
-                bar.leg_a_ft_in,
-                bar.leg_b_ft_in,
-                bar.leg_c_ft_in,
-                bar.leg_d_ft_in,
-                bar.leg_g_ft_in,
-                bar.leg_j_ft_in,
-                bar.leg_k_ft_in,
-                bar.leg_o_ft_in,
-                bar.notes,
-                bar.ref,
-                bar.review_flag,
-            ])
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=header)
+        writer.writeheader()
+        writer.writerows(rows)
 
     return path
 

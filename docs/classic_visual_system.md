@@ -1,5 +1,9 @@
 # CNStruct Classic: Visual System Proposal
 
+> Historical design/report snapshot. Status and recommendations below describe
+> that work at its recorded date, not current deployment or authorization.
+> Current direction and priorities: [Mission](MISSION.md), [Roadmap](ROADMAP.md).
+
 Status: PROPOSAL, not implemented. 2026-09-12.
 Scope: presentation only. The Classic workflow (setup, detailing, edit) and all
 product logic are approved and untouched.

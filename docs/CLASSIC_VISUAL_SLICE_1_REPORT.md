@@ -1,5 +1,9 @@
 # CNStruct Classic — Visual Implementation Slice #1 Report
 
+> Historical design/report snapshot. Status and recommendations below describe
+> that work at its recorded date, not current deployment or authorization.
+> Current direction and priorities: [Mission](MISSION.md), [Roadmap](ROADMAP.md).
+
 **Scope:** Classic setup-state visual system only  
 **Status:** Implemented locally; not deployed  
 **Reviewed against:** user approval “VISUAL IMPLEMENTATION SLICE #1 only”

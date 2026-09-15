@@ -1,16 +1,23 @@
 # CNSTRUCT — Rebar Barlist Generator
 ## Claude Working Context
 
+Canonical direction and current status: [MISSION](docs/MISSION.md),
+[ARCHITECTURE](docs/ARCHITECTURE.md), [ROADMAP](docs/ROADMAP.md),
+[REPO_HEALTH](docs/REPO_HEALTH.md). The formula notes below retain historical
+engineering context; a conflict with plans, tests or gold is an engineering
+ambiguity to record and review, not permission to change calculations.
+PRO is upstream extraction; SVG stays experimental; preserve correction data.
+
 ---
 
 ## What This Is
 
-**CNSTRUCT** generates Caltrans-standard rebar barlists for cast-in-place concrete structures (headwalls, box culverts, inlets, junction structures, wingwalls, retaining walls, slabs, and more; 32 templates registered).
+**CNSTRUCT** generates Caltrans-standard rebar barlists for cast-in-place concrete structures (headwalls, box culverts, inlets, junction structures, wingwalls, retaining walls, slabs, and more; 28 template entries registered at the 2026-09-14 audit).
 
 - **Live app**: React frontend (`desktop/src`) at app.cnstruct.io (Vercel) + FastAPI backend (`api/main.py`) at Fly.io, auto-deployed from `main` via `.github/workflows/fly-deploy.yml`. Clerk auth, Neon DB, Stripe billing.
 - **Marketing site**: `website/` (Next.js, cnstruct.io, Vercel). Has its own AGENTS.md; read it before touching website code.
-- **Rebar expert / reviewer**: Dane Rios (feedback arrives by email). His feedback takes priority over any formula assumptions. Open review items live in `docs/`, not as runtime warnings (deliberate: keep app output clean).
-- **Test suite**: `python3 -m pytest vistadetail/tests -x -q` (~4s). Must stay green before any commit.
+- **Rebar expert / reviewer**: Dane Rios (feedback arrives by email). His feedback takes priority over any formula assumptions. Open review evidence lives in `docs/`; current rules also emit review flags and reasoning warnings.
+- **Test suite**: `python3 -m pytest vistadetail/tests -x -q` (timing and current failures are recorded in REPO_HEALTH). Must stay green before any commit.
 
 > Retired 2026-07-04, do not resurrect: the Streamlit app (`app.py`), the Tauri desktop wrapper (`desktop/src-tauri`), and the Excel/xlwings toolchain (`vistadetail/cli.py`, `excel_bridge.py`, `workbook/`). `desktop/` is now purely the React web frontend (the `IS_TAURI` flag was removed 2026-07-19).
 
@@ -175,8 +182,8 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 | GT1 / GT2 / GT3 Inlets | D72D / D73D | Match Dane's Job-1679817 barlists exactly at nominal (H=6'-6"); fixed tandem-grate interior, only T and H vary. Open items in docs/gt_inlet_dane_review.md |
 | GT4 Inlet | D72D / D73D | PLAN-DERIVED (no Dane barlist yet): GT2 body + GT3 curb + tandem Type 24 grates, from the D73D sheet and the SB3129 job markups. Counts are ASSUMPTIONS; see docs/gt_inlet_dane_review.md item 5 |
 | GO / GDO Inlets | D72E | Match Dane's 2026-07-26 barlists exactly at nominal (H=6'-6", T=6"), except the GDO below-top horizontals: his sheet prints 14 while calling @6oc (formula gives 20) — we emit 20, review-flagged. See docs/go_inlet_dane_review.md |
-| OS Inlet | D72A | Matches Dane's 2026-07-27 barlist exactly. Cage is driven by the BOX height (top of footing to top of box), NOT H — his sheet is H=6'-6" but box 7'-6". Box height is an input; the 7'-6" default is INFERRED, see docs/os_inlet_dane_review.md. OL/GOL not built |
-| OL / GOL Inlets | D72A | PLAN-DERIVED (no Dane barlist): the OS box plus a discrete-length channel extension (OL 7/10/14/21ft, GOL 7/10ft). T follows L (6" at 7', 9" above); wall steel from Table C, which predicts his OS/GO/GDO sheets exactly. All rows flagged; see docs/ol_gol_inlet_dane_review.md |
+| OS Inlet | D72A | Matches Dane's 2026-07-27 barlist exactly. Cage is driven by the BOX height (top of footing to top of box), NOT H — his sheet is H=6'-6" but box 7'-6". Box height is an input; the 7'-6" default is INFERRED, see docs/os_inlet_dane_review.md. OL/GOL are registered; see their separate review tracker |
+| OL / GOL Inlets | D72A | Initially plan-derived; the OL tracker records a 2026-07-31 gold review, while GOL still needs confirmation. The OS-related box plus a discrete-length channel extension (OL 7/10/14/21ft, GOL 7/10ft). T follows L (6" at 7', 9" above); wall steel from Table C, which predicts his OS/GO/GDO sheets exactly. All rows flagged; see docs/ol_gol_inlet_dane_review.md |
 | Slabs (flat, on-grade), collar, encasement, cages | — | Field-practice ASSUMPTION constants, pending Dane. Dual Slab + Fuel Foundation retired from the picker 2026-07-18 (files kept, deregistered) |
 
 ---
@@ -226,7 +233,7 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 - `wingwall_review.md` — D84/D85 modeling choices on record (settled)
 - `QUESTIONS_FOR_DANE.md` — the open questions rewritten in shop language, ready to send (ACTIVE)
 
-Convention: open accuracy questions are tracked in these files, NOT surfaced as runtime warnings or review flags in the app.
+Open accuracy questions remain in these files. Current rules and validation gates also emit review flags; see REPO_HEALTH for the distinction between review signals and a release gate.
 
 ---
 
@@ -236,7 +243,7 @@ Convention: open accuracy questions are tracked in these files, NOT surfaced as 
 - Never push without explicit user approval ("push")
 - Work directly on `main` (no feature branches)
 - Pushing `main` auto-deploys the Fly backend (`.github/workflows/fly-deploy.yml`); Vercel auto-deploys `desktop/` and `website/`
-- Test suite must pass (all of vistadetail/tests, 873 tests) before any commit
+- Test suite must pass before any commit; run vistadetail/tests and experiments/draft/tests. See REPO_HEALTH for measured collection/results.
 
 ---
 

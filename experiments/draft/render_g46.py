@@ -13,5 +13,7 @@ def main():
    raw=inputs({'inlet_type':typ,**over});bars=bars_for(raw);g=build(typ,raw,bars)
    (dest/f'{typ.lower()}_section_{name}.svg').write_text(render_g46.render_section(g,bars))
    (dest/f'{typ.lower()}_plan_{name}.svg').write_text(render_g46.render_plan(g,bars))
+   from experiments.draft.draft.review_sheet import schedule
+   (dest/f'schedule_{name}.html').write_text(schedule(bars))
  from experiments.draft import render_index;render_index.main()
 if __name__=='__main__':main()

@@ -27,8 +27,12 @@ def test_curb_only_marks_have_physical_section_geometry():
     for inlet_type, marks in (("G3", {"VC", "CH"}), ("G5", {"CS", "CH"})):
         raw = inputs({"inlet_type": inlet_type})
         g = g35_curb.build(bars_for(raw), raw)
-        shown = {b.gid for b in g.aa_bars}
-        assert marks <= shown
+        from experiments.draft.draft.review_sheet import schedule
+        from experiments.draft.draft import render_g1
+        assert g.review_only
+        assert not g.aa_bars and not g.plan_bars
         for mark in marks:
-            b = next(b for b in g.aa_bars if b.gid == mark)
-            assert b.anchors, mark
+            assert f'<td>{mark}</td>' in schedule(g.engine_bars)
+        for svg in (render_g1.render_aa(g), render_g1.render_plan(g)):
+            assert "CURB UNRESOLVED" in svg
+            assert 'id="bar-' not in svg and 'id="leader-' not in svg

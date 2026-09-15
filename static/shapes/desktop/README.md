@@ -13,4 +13,4 @@ Tips:
   • Roughly landscape (~3:2). High-res is fine; it's scaled to ~72px wide.
 
 If a file is missing, the app falls back to the built-in SVG drawing.
-These are bundled into the installed app at build time (they live under static/).
+These are bundled into the web frontend at build time (they live under static/).

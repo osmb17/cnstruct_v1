@@ -30,8 +30,15 @@ def test_g46_sheets_are_parametric_and_keep_leaders_on_engine_marks(inlet_type):
     raw = inputs({"inlet_type": inlet_type, "x_dim_ft": 7.0})
     bars = bars_for(raw); g = build(inlet_type, raw, bars)
     section, plan = render_g46.render_section(g, bars), render_g46.render_plan(g, bars)
-    for mark in ("W1", "W2", "V1", "V2"):
-        assert f'id="bar-{mark}' in section
-    for mark in ("A1", "B1", "HP"):
-        assert f'id="leader-{mark}"' in plan
-    assert "dim-L1" in plan and "dim-H" in section
+    from experiments.draft.draft.review_sheet import schedule
+    import xml.etree.ElementTree as ET
+    for svg in (section, plan):
+        ET.fromstring(svg)
+        assert 'id="bar-' not in svg and 'id="leader-' not in svg
+        assert "PLACEMENT PENDING" in svg
+    for row in bars:
+        assert f'<td>{row.rule_mark}</td>' in schedule(bars)
+    # Legacy rule lengths deduct 3 inches at each end of the OUTSIDE box.
+    by = {b.rule_mark: b for b in bars}
+    assert g.exterior_length == by['BM2'].length_in + 6
+    assert g.exterior_width == by['BM1'].length_in + 6

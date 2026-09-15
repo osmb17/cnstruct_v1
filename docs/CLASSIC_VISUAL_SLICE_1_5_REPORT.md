@@ -1,5 +1,9 @@
 # CNStruct Classic — Visual Polish Slice #1.5 Report
 
+> Historical design/report snapshot. Status and recommendations below describe
+> that work at its recorded date, not current deployment or authorization.
+> Current direction and priorities: [Mission](MISSION.md), [Roadmap](ROADMAP.md).
+
 **Scope:** First-open/setup panel presentation only  
 **Status:** Implemented locally; not committed, pushed, or deployed  
 **Recommendation:** `READY_TO_COMMIT`

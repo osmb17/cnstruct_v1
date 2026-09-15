@@ -22,6 +22,10 @@ def main() -> None:
             g = g35_curb.build(bars_for(raw), raw)
             (dest / f"{typ.lower()}_section_{label}.svg").write_text(render_g1.render_aa(g))
             (dest / f"{typ.lower()}_plan_{label}.svg").write_text(render_g1.render_plan(g))
+            from experiments.draft.draft.review_sheet import schedule
+            (dest / f"schedule_{label}.html").write_text(schedule(g.engine_bars))
+    from experiments.draft.render_index import main as refresh_index
+    refresh_index()
     print("wrote G3/G5 SVG review sheets")
 
 

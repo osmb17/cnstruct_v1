@@ -1,5 +1,9 @@
 # Rudus Feature Adoption Plan for CnstructPRO
 
+> Historical design/report snapshot. Status and recommendations below describe
+> that work at its recorded date, not current deployment or authorization.
+> Current direction and priorities: [Mission](MISSION.md), [Roadmap](ROADMAP.md).
+
 Source: Rudus v0.5 demo (Sahil Goel, AI takeoff for concrete), reviewed 2026-07-26.
 Rudus is a quantity-takeoff platform; CnstructPRO is a rebar-extraction platform.
 They share the same core loop (upload plan set, AI reads it, structured rows come

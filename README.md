@@ -1,75 +1,85 @@
 # CNSTRUCT
 
-CNSTRUCT is a Caltrans-standard rebar barlist generator for cast-in-place concrete structures, live at [app.cnstruct.io](https://app.cnstruct.io).
+CNSTRUCT simplifies and standardizes reinforcing-steel detailing: verified
+construction information → deterministic rules → accurate barlists and shop
+drawings. The current priority is reliable detailing for known structures,
+validated through real fabrication work.
 
----
+Start with [Mission](docs/MISSION.md), [Architecture](docs/ARCHITECTURE.md),
+[Roadmap](docs/ROADMAP.md), and [Repo Health](docs/REPO_HEALTH.md).
+[Engineering review records](docs/README.md) preserve unresolved questions.
 
-## Overview
+## What exists today
 
-CNSTRUCT reads structure geometry (pipe diameter, wall height, span, cover, and similar inputs) and produces a complete, fabrication-ready rebar barlist: bar mark, size, quantity, cut length, bend type, and leg dimensions, plus a live 2D/isometric diagram, a step-by-step reasoning log, and PDF / CSV / XML / XLSX export.
+- **Classic / report generator:** manual or verified geometry feeds the Python
+  detailing engine. It produces bar sizes, quantities, spacing-derived counts,
+  cut lengths, bend dimensions and marks, with drawings and PDF/CSV/XML/XLSX
+  exports. Verification status varies by structure and input range.
+- **PRO / plan reader:** the React UI connects to the separate VistaProgram
+  service. Its intended role is recognition and evidence-backed extraction
+  followed by human confirmation and deterministic detailing. Current direct-row
+  exports and model arithmetic do not fully enforce that boundary.
+- **Drafting:** production uses the shared Matplotlib/reference-image gallery.
+  `experiments/draft` contains isolated SVG prototypes, including partial
+  geometry-only reviews. It is not promoted to production.
+- **Dataset:** corrections, reviewer feedback, gold fixtures and evaluation
+  infrastructure are strategic assets. Field scan verification and linked
+  fabrication/install outcomes are future capabilities.
 
-The calculation engine implements the governing formulas from the Caltrans standard plan sheets as deterministic rules. No AI or probabilistic guessing is involved in the bar calculations: given the same inputs, the engine always produces the same barlist. Formulas are reviewed against gold barlists and by a rebar detailing expert; open review items are tracked in [docs/](docs/).
+There are **28 registered template entries** at the 2026-09-14 snapshot:
+headwalls, junctions, single/double box culverts, wingwalls, retaining walls,
+G/GT/GO/GDO/OS/OL/GOL inlet families, slabs, collars, encasements, cages and a
+**draft** catch basin. One G entry selects multiple variants. Registration is
+not engineering sign-off. The registry and review records define actual scope.
 
-## Supported Structure Types
+## Repository map
 
-23 templates. Those tied to a Caltrans standard plan:
-
-| Structure | Standard Plan (2025) |
-|---|---|
-| Straight Headwall / L Headwall | D89A / D89B |
-| Junction Structure | D91A / D91B |
-| Box Culvert / Double Box Culvert | D80 / D81 |
-| Box Culvert Wingwall (Types A–E) | D84 / D85 |
-| Retaining Wall Type 1 | B3-1A / B3-1B / B3-1C |
-| G2 Expanded Inlet (+ tops) | D72B / D72C |
-| G-Type Inlets (G1–G6, 9" wall) | D72B / D72C |
-
-Plus general field-practice templates: Concrete Pipe Collar, Pipe Encasement, Flat Slab, Dual Slab, Slab on Grade, Fuel Foundation, Drilled Shaft Cage.
-
-## Architecture
-
-```
-desktop/  React + Vite SPA  ──HTTPS──▶  api/  FastAPI on Fly.io  ──imports──▶  vistadetail/engine/
-(Vercel, app.cnstruct.io)              (Clerk auth, Neon DB,                  (pure-Python rule engine)
-                                        Stripe billing)                        + web/ (diagrams, exports)
-```
-
-## Repository Layout
-
-```
-api/                 FastAPI backend: generate, diagram, export, history,
-                     assistant, billing (Clerk + Neon + Stripe)
-desktop/             React + Vite web frontend (see desktop/README.md)
-web/                 Diagram rendering, exports, Caltrans tables, form defaults
-vistadetail/engine/  Calculation engine: templates/ (inputs) + rules/ (formulas)
-vistadetail/tests/   519 unit tests (engine, review store, export payloads)
-website/             Next.js marketing site, cnstruct.io (see website/README.md)
-static/              Bar-shape thumbnails and reference diagrams
-docs/                Expert review trackers and code audit
+```text
+desktop/             React + Vite web app (historical folder name)
+api/                 FastAPI backend, persistence, reviews and exports
+vistadetail/engine/  Templates, deterministic rules, bends, units and bar records
+vistadetail/tests/   Engine, API, export, dataset and rendering tests
+web/                 Matplotlib gallery, diagram zones, PDF and CAD exports
+experiments/draft/   Isolated SVG drafting and tests
+website/             Next.js marketing site with scoped agent instructions
+docs/                Canonical direction, audit and engineering evidence
+tools/, scripts/     Standards lookup and asset-generation utilities
 ```
 
-## Local Development
+The PRO backend is a separate sibling repository, `../VistaProgram`, with its
+own engine copy. See Architecture before changing either boundary.
 
-```bash
-# Engine tests (run before every commit)
-python3 -m pytest vistadetail/tests/test_engine.py -x -q
+## Local development and validation
 
-# API backend
-pip install -r api/requirements.txt
-python3 -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --reload
+Use a dedicated Python 3.11 or 3.12 virtual environment. For the full backend
+and regression dependency set:
 
-# Frontend (proxies /api to the backend)
-cd desktop && npm install && npm run dev    # http://localhost:5180
+```sh
+python -m pip install -r requirements-test.txt -c requirements-test.lock
+python -m pip check
+python -m pytest vistadetail/tests experiments/draft/tests -q
+python -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --reload
 ```
+
+In another terminal:
+
+```sh
+cd desktop
+npm install
+npm run dev
+```
+
+Frontend validation: `npm test`, `npm run build`, `npm run lint` from `desktop/`.
+See the [backend maintenance report](docs/maintenance/TRUST_BOUNDARIES.md) for
+current test setup/results and trust-boundary fixes; Repo Health retains the
+original audit and lint debt.
+A green subset is not a full-suite pass.
 
 ## Deployment
 
-Pushing to `main` auto-deploys the API to Fly.io (`.github/workflows/fly-deploy.yml`, Dockerfile at repo root). Vercel auto-deploys `desktop/` (app.cnstruct.io) and `website/` (cnstruct.io).
+The repository configures Fly deployment of the API on pushes to main and
+Vercel-hosted web/marketing frontends (`app.cnstruct.io`, `cnstruct.io`). Hosted
+state was not checked in this audit. The Fly workflow now requires the backend test workflow to pass before deployment.
+Do not infer release approval from successful output generation.
 
-## Authors
-
-Vista Steel, OM
-
-## License
-
-Proprietary. All rights reserved.
+Vista Steel, OM. Proprietary. All rights reserved.
