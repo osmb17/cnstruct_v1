@@ -1,31 +1,34 @@
-// Bar tags on a diagram: a label carrying one bar's qty/size/length, with a
-// leader to the spot in the concrete that bar occupies.
+// Bar tags on a diagram: a label beside the bar it names, on a short leader
+// whose tip lands on that exact bar, the way a detailer marks a print by hand:
 //
-// The drawing is a server-rendered PNG, so the backend also sends a named point
-// for each zone it drew (web/diagram_gen.py zone()) plus a bar -> zone table
-// (web/bar_zones.py). We join those against the barlist the app already holds,
-// which is why labelling a drawing costs no second engine run.
+//     MK 504
+//     A-bars @5oc  ↘
 //
-// Tags are annotation only. Nothing is drawn over the steel itself: the leader
-// tip lands on the zone and that is the whole indication.
+// The drawing is a server-rendered PNG. The backend sends, per view, a named
+// anchor for each zone it drew ON THE STEEL (web/diagram_gen.py zone(), resolved
+// through web/ink_anchors.py), a bar -> zone table (web/bar_zones.py) and, for
+// each zone, the direction and reach its tag should take (web/pdf_shopdrawings
+// .suggest_tag_layout: outward, perpendicular to a line target, clear of ink
+// and of the other tags). We join those against the barlist the app already
+// holds. The screen therefore uses the SAME mark, family, spacing, target and
+// placement rules as the printed shop sheet; nothing here decides which bar a
+// mark belongs to.
 //
-// In the Classic workspace every taggable bar is labelled from the start
-// (showAll), so the drawing reads as a finished detail. Hover and selection then
-// pick one out of that set: the chosen tag lifts and the rest dim, rather than
-// tags appearing and disappearing under the pointer. Callers that pass showAll
-// false keep the older one-at-a-time behaviour.
+// A view whose reinforcement is not drawn ships with no zones, so it gets no
+// tags (isometrics, concrete-only plans, the headwall elevation).
 //
-// Two levels of tag, so a dozen can sit on one drawing without burying it:
-//   at rest              mark + "12 x #6 x 6'-0"", what a sheet prints on a leader
-//   hovered or pinned    the same, plus the placement note ("wall horiz (Y), top
-//                        2'-0" zone") in a block hanging BELOW the tag
-// That block is deliberately out of flow: the placer measures each tag's
-// offsetHeight to stack its band, so if expanding one grew its box the whole
-// column would shuffle under the pointer.
+// Placement is deterministic: anchor + direction * reach, scaled to the canvas,
+// then one short push along the same direction if the label would sit on a
+// label already placed, then clamped to the canvas. No layout engine.
+//
+// At rest a tag shows the mark and the family/spacing line. Hover or pin adds
+// the fabrication line (qty x size x length) and the full placement note in a
+// block hanging below, out of flow, so expanding one does not move the rest.
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Bar } from '../types'
-import type { DiagramZone } from '../api'
+import type { DiagramZone, TagLayout } from '../api'
+import { shortNote } from './tagText'
 
 export interface Props {
   bars: Bar[]
@@ -33,6 +36,8 @@ export interface Props {
   barZones: Record<string, [string, string]>
   /** zone name -> point, in 0..1 of the rendered PNG */
   zones: Record<string, DiagramZone>
+  /** zone name -> suggested direction/reach (server); optional */
+  tagLayout?: Record<string, TagLayout>
   hoveredIndex: number | null
   selectedIndex: number | null
   showAll: boolean
@@ -43,9 +48,9 @@ interface Placed {
   i: number
   bar: Bar
   note: string
+  short: string
   ax: number          // anchor, px within the canvas
   ay: number
-  edge: 'T' | 'R' | 'B' | 'L'
   x: number           // tag left, px
   y: number           // tag top, px
   h: number
@@ -67,33 +72,34 @@ export function taggableBars(
   }, [])
 }
 
-const GAP = 8
-// How far outside the drawing the tag bands sit. On a phone the drawing has a
-// few hundred pixels to live in, and 28px of clear air each side is width it
-// cannot spare — the tags still read fine tucked closer in.
-const OUT_PAD = 28
-const OUT_PAD_NARROW = 10
+// How far a tag may sit outside the drawing's own box (the canvas is the
+// image). Narrow panels get less, so nothing is clipped by the viewport.
+const OUT_PAD = 40
+const OUT_PAD_NARROW = 12
 const NARROW_CANVAS = 420
+const PUSH_STEPS = 3
+
+const overlaps = (a: Placed, b: Placed) =>
+  a.x < b.x + b.w + 4 && b.x < a.x + a.w + 4 && a.y < b.y + b.h + 4 && b.y < a.y + a.h + 4
 
 export default function DiagramBarTags({
-  bars, barZones, zones, hoveredIndex, selectedIndex, showAll, onSelect,
+  bars, barZones, zones, tagLayout, hoveredIndex, selectedIndex, showAll, onSelect,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const tagRefs = useRef<Map<number, HTMLDivElement>>(new Map())
-  const heights = useRef<Map<number, number>>(new Map())
+  const sizes = useRef<Map<number, { w: number; h: number }>>(new Map())
   const [box, setBox] = useState({ w: 0, h: 0 })
   const [, remeasure] = useState(0)
 
-  // Tag height varies with how far the note wraps, and is only knowable after
-  // the tags are in the DOM. Placement runs with a default on the first pass,
-  // so measure afterwards and re-run when anything actually moved -- otherwise
-  // a two-line note overlaps the tag below it.
+  // A tag's size is only knowable once it is in the DOM; place with a default
+  // on the first pass, measure, and re-run when anything actually changed.
   useLayoutEffect(() => {
     let changed = false
     for (const [i, el] of tagRefs.current) {
-      const h = el.offsetHeight
-      if (h && heights.current.get(i) !== h) {
-        heights.current.set(i, h)
+      const w = el.offsetWidth, h = el.offsetHeight
+      const had = sizes.current.get(i)
+      if (w && h && (!had || had.w !== w || had.h !== h)) {
+        sizes.current.set(i, { w, h })
         changed = true
       }
     }
@@ -115,113 +121,49 @@ export default function DiagramBarTags({
   const visible = (i: number) =>
     showAll || selectedIndex === i || hoveredIndex === i
 
-  // Which side a tag hangs on comes from where its anchor sits inside the
-  // drawing's own zone SPREAD, not the raw 0..1 of the PNG: diagram frames
-  // carry uneven margins, so measuring against the image would push nearly
-  // every tag to one side. Taken over ALL the view's zones, not just the
-  // visible ones, so a bar does not jump sides as tags come and go.
-  const zs = Object.values(zones)
-  const span = (vals: number[]) => {
-    const lo = Math.min(...vals), hi = Math.max(...vals)
-    return { lo, size: hi - lo || 1 }
-  }
-  const sx = zs.length ? span(zs.map((z) => z.x)) : { lo: 0, size: 1 }
-
   const outPad = box.w < NARROW_CANVAS ? OUT_PAD_NARROW : OUT_PAD
+  // Without a server suggestion, fall back to "outward, level": away from the
+  // middle of the registered zones, which is where the drawing sits.
+  const xs = Object.values(zones).map((z) => z.x)
+  const cx = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0.5
 
   const items: Placed[] = []
   if (box.w > 0) {
-    for (const i of taggableBars(bars, barZones, zones)) {
-      if (!visible(i)) continue
+    const order = taggableBars(bars, barZones, zones).filter(visible)
+    // Top of the drawing first, so rows of tags read in order and the push
+    // for a collision always goes the same way.
+    order.sort((a, b) => {
+      const za = zones[barZones[zoneKey(bars[a])][0]]
+      const zb = zones[barZones[zoneKey(bars[b])][0]]
+      return za.y - zb.y || za.x - zb.x
+    })
+    for (const i of order) {
       const [name, note] = barZones[zoneKey(bars[i])]
       const z = zones[name]
-      const nx = (z.x - sx.lo) / sx.size
-      // Everything starts on the side its anchor is nearest. A tag is wide
-      // and short, so a side column has room for a dozen while the top band
-      // fits about three across -- sending every high anchor to the top (the
-      // deck bars, the hoop, the upper wall course) crowded that band into
-      // overlapping rows while both sides sat empty. T and B now only catch
-      // what genuinely will not fit, decided below against real heights.
-      const edge: Placed['edge'] = nx < 0.5 ? 'L' : 'R'
-      items.push({
-        i, bar: bars[i], note, edge,
-        ax: z.x * box.w, ay: z.y * box.h,
-        x: 0, y: 0,
-        h: heights.current.get(i) ?? 30,
-        w: tagRefs.current.get(i)?.offsetWidth ?? 0,
-      })
+      const lay = tagLayout?.[name]
+      const ux = lay ? lay.ux : (z.x >= cx ? 1 : -1)
+      const uy = lay ? lay.uy : 0
+      const reach = (lay ? lay.reach : 0.05) * box.w
+      const size = sizes.current.get(i) ?? { w: 96, h: 30 }
+      const ax = z.x * box.w, ay = z.y * box.h
+      const it: Placed = {
+        i, bar: bars[i], note, short: shortNote(note, bars[i].notes),
+        ax, ay, x: 0, y: 0, w: size.w, h: size.h,
+      }
+      for (let step = 0; step <= PUSH_STEPS; step++) {
+        const r = reach + step * (size.h + 6)
+        const px = ax + ux * r, py = ay + uy * r
+        // box centred on the leader end, then shifted so the leader meets
+        // its near edge
+        it.x = px - size.w / 2 + ux * (size.w / 2)
+        it.y = py - size.h / 2 + uy * (size.h / 2)
+        if (!items.some((o) => overlaps(o, it))) break
+      }
+      // Never off the viewport: clamp inside the canvas plus its clear air.
+      it.x = Math.min(Math.max(-outPad, it.x), box.w + outPad - size.w)
+      it.y = Math.min(Math.max(-outPad, it.y), box.h + outPad - size.h)
+      items.push(it)
     }
-  }
-
-  // Lay each band out along its own axis: side bands stack down, top and
-  // bottom bands run across. Push past the neighbour, then pull the run back
-  // inside; if it still does not fit, spread evenly so nothing leaves the
-  // viewport (wingwall type E puts 17 tags on one side and hits this).
-  const layout = (band: Placed[], extent: number,
-                  sizeOf: (it: Placed) => number,
-                  want: (it: Placed) => number,
-                  put: (it: Placed, v: number) => void) => {
-    if (!band.length) return false
-    const pos: number[] = []
-    let floor = 0
-    for (const it of band) {
-      const v = Math.max(floor, want(it) - sizeOf(it) / 2)
-      pos.push(v)
-      floor = v + sizeOf(it) + GAP
-    }
-    let ceil = extent
-    for (let k = band.length - 1; k >= 0; k--) {
-      if (pos[k] + sizeOf(band[k]) > ceil) pos[k] = ceil - sizeOf(band[k])
-      ceil = pos[k] - GAP
-    }
-    const total = band.reduce((sum, it) => sum + sizeOf(it), 0)
-      + GAP * (band.length - 1)
-    if (band.length > 1 && total > extent) {
-      const step = (extent - sizeOf(band[band.length - 1])) / (band.length - 1)
-      band.forEach((_, k) => { pos[k] = k * step })
-    }
-    band.forEach((it, k) => put(it, pos[k]))
-    return total > extent
-  }
-
-  // Spill only what does not fit. Walking in from both ends sends the
-  // highest anchors to the top band and the lowest to the bottom, which is
-  // also where their leaders read most naturally.
-  const stackHeight = (band: Placed[]) =>
-    band.reduce((sum, it) => sum + it.h, 0) + GAP * Math.max(0, band.length - 1)
-
-  for (const e of ['L', 'R'] as const) {
-    const band = items.filter((it) => it.edge === e).sort((a, b) => a.ay - b.ay)
-    let head = 0
-    let tail = band.length - 1
-    while (head < tail && stackHeight(band.slice(head, tail + 1)) > box.h) {
-      if (head <= band.length - 1 - tail) band[head++].edge = 'T'
-      else band[tail--].edge = 'B'
-    }
-  }
-
-  for (const e of ['L', 'R'] as const) {
-    const band = items.filter((it) => it.edge === e).sort((a, b) => a.ay - b.ay)
-    layout(band, box.h, (it) => it.h, (it) => it.ay, (it, v) => { it.y = v })
-    band.forEach((it) => {
-      it.x = e === 'L' ? -(it.w + outPad) : box.w + outPad
-    })
-  }
-  for (const e of ['T', 'B'] as const) {
-    const band = items.filter((it) => it.edge === e).sort((a, b) => a.ax - b.ax)
-    // A side band that overflows can spread down the drawing's whole height,
-    // but a top or bottom band only has the view's width. Rather than let the
-    // even spread push tags into each other, stagger alternates into a second
-    // row -- the way a sheet does when a run of marks won't fit on one line.
-    const crowded = layout(band, box.w, (it) => it.w, (it) => it.ax,
-                           (it, v) => { it.x = v })
-    const rowH = Math.max(0, ...band.map((it) => it.h)) + GAP
-    band.forEach((it, k) => {
-      const tier = crowded && k % 2 === 1 ? 1 : 0
-      it.y = e === 'T'
-        ? -(it.h + outPad + tier * rowH)
-        : box.h + outPad + tier * rowH
-    })
   }
 
   // With every tag up, "which one is this row?" has to be answered by contrast,
@@ -241,13 +183,10 @@ export default function DiagramBarTags({
           </marker>
         </defs>
         {items.map((it) => {
-          // Leave from the edge of the tag that faces the drawing.
-          const fx = it.edge === 'L' ? it.x + it.w
-                   : it.edge === 'R' ? it.x
-                   : it.x + it.w / 2
-          const fy = it.edge === 'T' ? it.y + it.h
-                   : it.edge === 'B' ? it.y
-                   : it.y + it.h / 2
+          // Leave from the point of the tag's edge nearest the bar, so the
+          // leader is as short as the reach and never crosses its own label.
+          const fx = Math.min(Math.max(it.ax, it.x), it.x + it.w)
+          const fy = Math.min(Math.max(it.ay, it.y), it.y + it.h)
           return (
             <line key={it.i} x1={fx} y1={fy} x2={it.ax} y2={it.ay}
                   markerEnd="url(#bar-tag-head)"
@@ -263,20 +202,21 @@ export default function DiagramBarTags({
             if (el) tagRefs.current.set(it.i, el)
             else tagRefs.current.delete(it.i)
           }}
-          className={'bar-tag bar-tag-' + it.edge
+          className={'bar-tag'
             + (hoveredIndex === it.i ? ' is-on' : '')
             + (selectedIndex === it.i ? ' is-selected' : '')}
           style={{ left: it.x, top: it.y }}
           onClick={() => onSelect?.(selectedIndex === it.i ? null : it.i)}
         >
           <span className="bar-tag-mark">
-            {it.bar.mark || it.bar.rule_mark || '\u2014'}
+            MK {it.bar.mark || it.bar.rule_mark || '—'}
           </span>
-          <span className="bar-tag-qty">
-            {it.bar.qty}-{it.bar.size}
-          </span>
+          {it.short && <span className="bar-tag-family">{it.short}</span>}
           {/* Out of flow — see the note at the top of the file. */}
           <span className="bar-tag-detail">
+            <span className="bar-tag-qty">
+              {it.bar.qty} x {it.bar.size} x {it.bar.length}
+            </span>
             <span className="bar-tag-note">{it.note}</span>
           </span>
         </div>

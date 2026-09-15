@@ -3407,7 +3407,10 @@ table.cuts-table { table-layout: fixed; }
    has to hold the text off the drawing behind it. */
 .bar-tag {
   position: absolute;
-  width: 132px;
+  /* Shrink-wraps its two lines, like a hand mark; the fixed column width
+     went with the side-column layout. */
+  width: max-content;
+  max-width: 180px;
   padding: 2px 5px;
   /* Sits over the drawing's own margin, so it stays readable if it does catch
      a line. */
@@ -3418,8 +3421,14 @@ table.cuts-table { table-layout: fixed; }
   cursor: pointer;
   pointer-events: auto;
 }
-.bar-tag-L { text-align: right; }
-.bar-tag-T, .bar-tag-B { text-align: center; }
+.bar-tag-family {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: -0.01em;
+  color: var(--muted, #6b7178);
+  white-space: nowrap;
+}
 .bar-tag.is-on, .bar-tag.is-selected {
   border-color: var(--accent);
   /* Above its neighbours: the detail block hangs over whatever is below. */
@@ -3437,9 +3446,9 @@ table.cuts-table { table-layout: fixed; }
 .bar-tag-qty {
   display: block;
   font-family: var(--mono);
-  /* Sized so a fractional length (10 x #5 x 5'-7 1/2") still holds one line:
-     a band of tags that are not all the same height reads as noise. */
+  /* Fabrication line, shown in the expanded block only. */
   font-size: 10px;
+  white-space: nowrap;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
   color: var(--muted, #6b7178);
@@ -3541,14 +3550,16 @@ table.cuts-table { table-layout: fixed; }
 }
 /* Roomier tags: at this size a 132px box wrapped every note onto three lines. */
 .diagram-full .bar-tag {
-  width: var(--tag-gutter);
+  width: max-content;
+  max-width: 220px;
   padding: 5px 9px;
 }
 .diagram-full .bar-tag-mark { font-size: 12.5px; }
-.diagram-full .bar-tag-qty { font-size: 12px; }
+.diagram-full .bar-tag-qty, .diagram-full .bar-tag-family { font-size: 12px; }
 .diagram-full .bar-tag-note { font-size: 11px; }
-/* Nothing to hover here — the expanded drawing is the one place the placement
-   note has to be on every tag at once, so put it back in flow. */
+/* Nothing to hover here, so the fabrication line rides in flow on every tag
+   (the family/spacing line already carries the placement, as on the sheet;
+   the long note stays for hover/pin only). */
 .diagram-full .bar-tag-detail {
   display: block;
   position: static;
@@ -3556,6 +3567,7 @@ table.cuts-table { table-layout: fixed; }
   background: none;
   border: none;
 }
+.diagram-full .bar-tag:not(.is-on):not(.is-selected) .bar-tag-note { display: none; }
 
 /* ── Cut plan: operator layout ─────────────────────────────────────────────
    Shop-floor typography. The next action is the biggest thing on the page,
@@ -4631,11 +4643,11 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 @media (max-width: 559px) {
   .bar-tag { padding: 2px 3px; }
   .bar-tag-mark { font-size: 9px; letter-spacing: 0.03em; }
-  .bar-tag-qty { font-size: 8.5px; }
+  .bar-tag-qty, .bar-tag-family { font-size: 8.5px; }
   .bar-tag-note { font-size: 8.5px; }
 }
 
-.ws-drawing .bar-tag { width: var(--ws-tag-w, 132px); }
+.ws-drawing .bar-tag { max-width: var(--ws-tag-w, 180px); }
 .is-split .ws-drawing .diagram-wrap { padding-left: 0; padding-right: 0; }
 /* Leave room under the drawing for its own caption and view dots. */
 .is-split .ws-drawing .diagram-img { max-height: clamp(280px, 68vh, 900px); }
@@ -5496,7 +5508,8 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   stroke-width: 1.65;
 }
 .app.mode-classic .layout.is-detailing .bar-tag {
-  width: var(--ws-tag-w, 132px);
+  width: max-content;
+  max-width: var(--ws-tag-w, 180px);
   min-height: 25px;
   padding: 1px 3px 2px;
   background: transparent;
@@ -5523,13 +5536,8 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   font-size: 6px;
   color: var(--cn-accent);
 }
-.app.mode-classic .layout.is-detailing .bar-tag-L.is-selected::before {
-  right: -1px;
-}
-.app.mode-classic .layout.is-detailing .bar-tag-R.is-selected::before,
-.app.mode-classic .layout.is-detailing .bar-tag-T.is-selected::before,
-.app.mode-classic .layout.is-detailing .bar-tag-B.is-selected::before {
-  left: -1px;
+.app.mode-classic .layout.is-detailing .bar-tag.is-selected::before {
+  left: -7px;
 }
 .app.mode-classic .layout.is-detailing .bar-tag-mark {
   font-family: var(--cn-font-tech);
@@ -5540,6 +5548,7 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   text-transform: none;
   color: currentColor;
 }
+.app.mode-classic .layout.is-detailing .bar-tag-family,
 .app.mode-classic .layout.is-detailing .bar-tag-qty {
   margin-top: 1px;
   font-family: var(--cn-font-tech);
@@ -5548,8 +5557,8 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   letter-spacing: 0;
   color: var(--cn-ink-secondary);
 }
-.app.mode-classic .layout.is-detailing .bar-tag.is-on .bar-tag-qty,
-.app.mode-classic .layout.is-detailing .bar-tag.is-selected .bar-tag-qty {
+.app.mode-classic .layout.is-detailing .bar-tag.is-on .bar-tag-family,
+.app.mode-classic .layout.is-detailing .bar-tag.is-selected .bar-tag-family {
   color: var(--cn-accent);
 }
 .app.mode-classic .layout.is-detailing .bar-tag-detail {

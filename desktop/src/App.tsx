@@ -1151,6 +1151,7 @@ export default function App() {
                               return (
                                 <DiagramBarTags
                                   bars={bars} barZones={bz} zones={zs}
+                                  tagLayout={view.tag_layout}
                                   hoveredIndex={tagHover} selectedIndex={tagPinned}
                                   showAll onSelect={setTagPinned}
                                 />
@@ -1319,6 +1320,7 @@ export default function App() {
                     {taggableBars(bars, bz, zs).length > 0 && (
                       <DiagramBarTags
                         bars={bars} barZones={bz} zones={zs}
+                                  tagLayout={view.tag_layout}
                         hoveredIndex={tagHover} selectedIndex={tagPinned}
                         showAll onSelect={setTagPinned}
                       />

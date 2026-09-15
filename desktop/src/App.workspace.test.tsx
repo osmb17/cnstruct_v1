@@ -379,14 +379,13 @@ describe('drawing and barlist', () => {
     await waitFor(() => expect(tags().length).toBe(4))
     for (const mark of ['BM1', 'BM2', '600', 'HP1']) expect(tagFor(mark)).toBeTruthy()
 
-    // At rest a drafting call carries the bare mark and placement call. Cut
-    // length stays in the fabrication schedule; the placement note is the
-    // second level revealed by hover/pin.
+    // At rest a tag reads like a hand mark: "MK 600" and the family/spacing
+    // line derived from the placement note. Qty x size x length and the full
+    // note are the second level revealed by hover/pin.
     const t600 = tagFor('600')
-    expect(t600.querySelector('.bar-tag-mark')!.textContent!.trim()).toBe('600')
-    expect(t600.querySelector('.bar-tag-qty')!.textContent!.replace(/\s+/g, ' ').trim())
-      .toBe('12-#6')
-    expect(t600.textContent).not.toContain(`6'-0"`)
+    expect(t600.querySelector('.bar-tag-mark')!.textContent!.trim()).toBe('MK 600')
+    expect(t600.querySelector('.bar-tag-family')!.textContent!.trim()).toBe('each face')
+    expect(tagFor('BM1').querySelector('.bar-tag-family')!.textContent!.trim()).toBe('@5oc')
     expect(expandedTags()).toHaveLength(0)
   })
 

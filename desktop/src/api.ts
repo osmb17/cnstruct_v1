@@ -1174,6 +1174,18 @@ export interface DiagramHotspot {
 export interface DiagramZone {
   x: number
   y: number
+  // What the anchor sits on ("dot", "hline", "vline", "ink"), when the
+  // renderer resolved it on the drawn steel (web/ink_anchors.py).
+  kind?: string
+}
+
+// Where a zone's tag should hang: a unit direction (y down, PNG frame) and
+// a reach as a fraction of the PNG width. Decided server-side with the same
+// rules the PDF sheets use (web/pdf_shopdrawings.suggest_tag_layout).
+export interface TagLayout {
+  ux: number
+  uy: number
+  reach: number
 }
 
 // One paged diagram view: a base64 PNG data URI plus its display name.
@@ -1189,6 +1201,8 @@ export interface DiagramView {
   barZones?: Record<string, [string, string]>
   // Server field name for the above, when the view overrides the template map.
   bar_zones?: Record<string, [string, string]>
+  // zone name -> suggested tag direction/reach; absent on older servers.
+  tag_layout?: Record<string, TagLayout>
 }
 
 // Thrown when a diagram request is superseded by a newer one. Callers should

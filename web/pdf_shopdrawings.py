@@ -392,6 +392,87 @@ class TaggedDiagram(Flowable):
             c.restoreState()
 
 
+# Nominal label size for the on-screen suggestion, as fractions of the PNG
+# width: the app's tag is about this big relative to the drawing at desktop
+# width, and the suggestion only has to keep neighbours from stacking.
+_APP_TAG_W = 0.13
+_APP_TAG_H = 0.045
+
+
+def suggest_tag_layout(png: bytes, zones: dict) -> dict[str, dict]:
+    """For every zone on a view, the direction and reach its on-screen tag
+    should take: {name: {"ux", "uy", "reach"}}, in PNG fractions with y DOWN
+    (the frame zone() records in). Same rules as TaggedDiagram: outward
+    from the drawing, perpendicular to a line target, clear of ink and of
+    the other tags, nearest first. The app applies it to its own canvas, so
+    the screen and the sheet agree on where a tag hangs without the client
+    re-deciding which bar it belongs to."""
+    import math
+    try:
+        import numpy as np
+        from PIL import Image
+        im = Image.open(io.BytesIO(png)).convert("L")
+        W, H = im.size
+        g = np.asarray(im.resize((96, 96))) < 200
+    except Exception:
+        return {}
+    if not zones or W == 0:
+        return {}
+    aspect = W / H
+    lo, span = _ink_extent(png)
+    cx = lo + span / 2
+    ys = [z["y"] for z in zones.values()]
+    cy = (min(ys) + max(ys)) / 2
+
+    def ink(x0, y0, w, h):
+        c0, c1 = max(0, int(x0 * 96)), min(96, int((x0 + w) * 96) + 1)
+        r0, r1 = max(0, int(y0 * 96)), min(96, int((y0 + h) * 96) + 1)
+        if c1 <= c0 or r1 <= r0:
+            return 0.0
+        return float(g[r0:r1, c0:c1].mean())
+
+    placed: list[tuple] = []
+    out: dict[str, dict] = {}
+    tw, th = _APP_TAG_W, _APP_TAG_H * aspect      # height in x-fraction units -> y fraction
+    for name, z in sorted(zones.items(), key=lambda kv: kv[1]["y"]):
+        ax, ay = z["x"], z["y"]
+        outx = 1.0 if ax >= cx else -1.0
+        outy = 1.0 if ay >= cy else -1.0            # y down: +1 is below
+        kind = z.get("kind")
+        if kind == "hline":
+            dirs = [(0.0, outy), (0.4 * outx, outy), (-0.4 * outx, outy), (0.0, -outy),
+                    (0.4 * outx, -outy), (-0.4 * outx, -outy), (outx, 0.8 * outy)]
+        elif kind == "vline":
+            dirs = [(outx, 0.0), (outx, 0.4), (outx, -0.4), (-outx, 0.0),
+                    (-outx, 0.4), (-outx, -0.4), (0.8 * outx, outy)]
+        else:
+            dirs = [(outx, 0.0), (outx, 0.6), (outx, -0.6), (0.0, 1.0), (0.0, -1.0),
+                    (outx, 1.4), (outx, -1.4), (-outx, 0.6), (-outx, -0.6), (-outx, 0.0)]
+        best = None
+        for reach in (0.035, 0.05, 0.07, 0.095, 0.125, 0.16):
+            for dx, dy in dirs:
+                n = math.hypot(dx, dy) or 1.0
+                ux, uy = dx / n, dy / n
+                px, py = ax + ux * reach, ay + uy * reach * aspect
+                x0 = px - tw / 2 + ux * tw / 2
+                y0 = py - th / 2 + uy * th / 2
+                if any(x0 < bx + bw and bx < x0 + tw and y0 < by + bh and by < y0 + th
+                       for bx, by, bw, bh in placed):
+                    continue
+                preferred = (dy * outy > 0) if kind == "hline" else (dx * outx > 0)
+                score = reach * 1000 + ink(x0, y0, tw, th) * 1500.0 + (0.0 if preferred else 25.0)
+                if best is None or score < best[0]:
+                    best = (score, ux, uy, reach, x0, y0)
+            if best is not None and best[0] - best[3] * 1000 < 15.0:
+                break
+        if best is None:
+            best = (0.0, outx, 0.0, 0.05, ax, ay)
+        _s, ux, uy, reach, x0, y0 = best
+        placed.append((x0, y0, tw, th))
+        out[name] = {"ux": round(ux, 4), "uy": round(uy, 4), "reach": reach}
+    return out
+
+
 def build_pages(gallery, bars, zone_map_for, template_name: str,
                 frame_w: float, frame_h: float, subtitle: str = ""):
     """A landscape sheet per gallery view, each one marked up with its bars.

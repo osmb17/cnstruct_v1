@@ -830,11 +830,19 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
     # A bar can sit somewhere different depending on the cut, so each view
     # carries its own map where the table says so. The top-level one below
     # stays as the fallback (and for older clients).
-    for v in views:
+    for v, g in zip(views, gallery):
         if v.get("zones"):
             per_view = bar_zones.zone_map(template.name, v["name"])
             if per_view:
                 v["bar_zones"] = per_view
+            # Where each tag should hang, decided with the same rules as the
+            # PDF sheets (web/pdf_shopdrawings.suggest_tag_layout), so the
+            # screen and the print agree on placement as well as on target.
+            try:
+                from web.pdf_shopdrawings import suggest_tag_layout
+                v["tag_layout"] = suggest_tag_layout(g["png"], v["zones"])
+            except Exception:
+                v["tag_layout"] = {}
 
     def _of_kind(kind):
         return next((v["png"] for v in gallery if v["kind"] == kind), None)
