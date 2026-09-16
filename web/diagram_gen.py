@@ -241,7 +241,7 @@ _ZONES: dict[str, dict] = {}      # harvested, 0..1 of the saved png
 
 
 def zone(ax, name: str, x: float, y: float, *, frac: bool = False,
-         kind: str | None = None) -> None:
+         kind: str | None = None, approach: str | None = None) -> None:
     """Register a named point on the drawing being built.
 
     ``x, y`` are data coordinates by default. Pass ``frac=True`` for the
@@ -256,7 +256,8 @@ def zone(ax, name: str, x: float, y: float, *, frac: bool = False,
     # tag placer approaches a line target from the side it is not running
     # along, so a leader never lies on top of the bar it names.
     _ZONES_PENDING.append({"name": name, "x": float(x), "y": float(y),
-                           "frac": bool(frac), "ax": ax, "kind": kind})
+                           "frac": bool(frac), "ax": ax, "kind": kind,
+                           "from": approach})
 
 
 def _collect_zones(fig) -> None:
@@ -288,6 +289,8 @@ def _collect_zones(fig) -> None:
                                  "y": round(1 - (py - y0) / H, 5)}
             if z.get("kind"):
                 _ZONES[z["name"]]["kind"] = z["kind"]
+            if z.get("from"):
+                _ZONES[z["name"]]["from"] = z["from"]
     except Exception:
         pass          # a view without usable zones still renders fine
     finally:
@@ -1378,8 +1381,8 @@ def _d89_section_png(case: str, row: dict, H_in: float) -> bytes | None:
     _register_ink_zones(ax, img, [
         ("stem_top",        ("dot_in", 0.32, 0.77, 0.38, 0.80, 0)),
         ("wall_face",       ("dot_in", 0.32, 0.60, 0.345, 0.72, -1)),
-        ("stem_face_air",   ("vline",  0.333, 0.645, 0.008)),
-        ("stem_face_earth", ("vline",  0.367, 0.645, 0.008)),
+        ("stem_face_air",   ("vline",  0.333, 0.645, 0.008, "from:left")),
+        ("stem_face_earth", ("vline",  0.367, 0.645, 0.008, "from:right")),
         ("footing_heel",    ("hline",  0.545, 0.342, 0.010)),
         ("footing_toe",     ("dot_in", 0.20, 0.28, 0.32, 0.31, 0)),
         ("floor",           ("hline",  0.560, 0.298, 0.010)),
@@ -5391,7 +5394,8 @@ def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
         legacy = _on_bars(fname, legacy, inset=inset)
     zones = list(legacy) + _resolve_zone_specs(fname, specs, inset=inset)
     for z in zones:
-        zone(ax, z[0], z[1], z[2], kind=(z[3] if len(z) > 3 else None))
+        zone(ax, z[0], z[1], z[2], kind=(z[3] if len(z) > 3 else None),
+             approach=(z[4] if len(z) > 4 else None))
 
     tagged: list[tuple] = []
     for lab in labels:
@@ -6426,7 +6430,8 @@ def _register_ink_zones(ax, img, specs, *, frac: bool = True) -> None:
     for name, spec in specs:
         pt = _ia.resolve(img, dots, spec)
         if pt is not None:
-            zone(ax, name, pt[0], pt[1], frac=frac, kind=_ia.kind_of(spec))
+            zone(ax, name, pt[0], pt[1], frac=frac, kind=_ia.kind_of(spec),
+                 approach=_ia.approach_of(spec))
 
 
 def _resolve_zone_specs(fname: str, zones, inset: float = 0.0) -> list:
@@ -6456,7 +6461,7 @@ def _resolve_zone_specs(fname: str, zones, inset: float = 0.0) -> list:
             continue
         pt = _ia.resolve(img, dots, z[1])
         if pt is not None:
-            out.append((z[0], pt[0], pt[1], _ia.kind_of(z[1])))
+            out.append((z[0], pt[0], pt[1], _ia.kind_of(z[1]), _ia.approach_of(z[1])))
     return out
 
 

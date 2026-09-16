@@ -26,6 +26,11 @@ the base's own pixels:
     ("fixed", x, y)                 exactly (x, y); for a feature that is not a
                                     bar (a pipe ring, the manhole)
 
+A spec may end with an approach hint, "from:left" / "from:right" /
+"from:above" / "from:below": which side the tag should hang on. Use it where
+the drawing knows better than the placer's outward rule, e.g. the back-face
+bar of a wall is reached from behind the wall, not through the front bar.
+
 All coordinates are 0..1 fractions of the base image, y UP, the same frame the
 overlay renderers already calibrate their labels in. The resolver returns None
 when nothing of the requested kind is there, and the caller then registers no
@@ -191,6 +196,7 @@ DEFAULT_R = 0.03
 
 def resolve(img, dots: Sequence[tuple[float, float]], spec: tuple):
     """A spec -> (x, y) on the ink, or None when the base has no such bar."""
+    spec = _strip(spec)
     kind = spec[0]
     if kind == "fixed":
         return (float(spec[1]), float(spec[2]))
@@ -227,6 +233,18 @@ def resolve(img, dots: Sequence[tuple[float, float]], spec: tuple):
         r = spec[3] if len(spec) > 3 else DEFAULT_R
         return ink_near(img, spec[1], spec[2], r)
     raise ValueError(f"unknown anchor kind {kind!r}")
+
+
+def approach_of(spec: tuple) -> str | None:
+    """The "from:..." hint on a spec, if any."""
+    last = spec[-1]
+    if isinstance(last, str) and last.startswith("from:"):
+        return last[5:]
+    return None
+
+
+def _strip(spec: tuple) -> tuple:
+    return spec[:-1] if approach_of(spec) else spec
 
 
 def kind_of(spec: tuple) -> str:

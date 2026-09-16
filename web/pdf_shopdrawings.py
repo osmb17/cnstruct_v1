@@ -180,7 +180,7 @@ class TaggedDiagram(Flowable):
     """
 
     # Leader lengths tried, nearest first; and the directions, outward first.
-    _REACH = (30.0, 44.0, 60.0, 80.0, 105.0, 135.0)
+    _REACH = (30.0, 44.0, 60.0, 80.0, 105.0, 135.0, 170.0, 210.0)
     _MARGIN = 0.55 * inch          # paper kept around the drawing for labels
     _FS = 6.4
     _LEAD = 7.6
@@ -243,6 +243,29 @@ class TaggedDiagram(Flowable):
             return 0.0
         return float(a[r0:r1, c0:c1].mean())
 
+    def _ink_along(self, grid, img_box, x0, y0, x1, y1, skip=7.0):
+        """Fraction of the leader run (label edge -> tip, minus the last
+        ``skip`` pt at the bar) that lies on ink."""
+        import math
+        a, gx, gy = grid
+        if a is None:
+            return 0.0
+        L = math.hypot(x1 - x0, y1 - y0)
+        if L <= skip:
+            return 0.0
+        ix, iy, iw, ih = img_box
+        n = max(2, int(L / 3.0))
+        hit = tot = 0
+        for k in range(n):
+            t = k / (n - 1) * (1 - skip / L)
+            px, py = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+            c = int((px - ix) / iw * gx)
+            r = int((1 - (py - iy) / ih) * gy)
+            if 0 <= c < gx and 0 <= r < gy:
+                tot += 1
+                hit += 1 if a[r, c] else 0
+        return hit / tot if tot else 0.0
+
     def _layout(self):
         head_h = 20.0
         body_h = self.height - head_h
@@ -256,9 +279,13 @@ class TaggedDiagram(Flowable):
         img_h = img_w / ratio
         img_x, img_y = (self.width - img_w) / 2, (body_h - img_h) / 2
         self._img = (img_x, img_y, img_w, img_h)
-        lo, span = _ink_extent(self.png)
-        cx_ink = img_x + (lo + span / 2) * img_w
-        cy_ink = img_y + img_h / 2
+        # "Outward" is measured from the middle of the anchors, not of the
+        # ink: dimension lines off to one side pulled the ink centre until a
+        # wall bar read as inside the section and its tag went in there.
+        zxs = [z["x"] for z in self.zones.values()] or [0.5]
+        zys = [z["y"] for z in self.zones.values()] or [0.5]
+        cx_ink = img_x + (min(zxs) + max(zxs)) / 2 * img_w
+        cy_ink = img_y + (1 - (min(zys) + max(zys)) / 2) * img_h
         grid = self._ink_grid(self._img)
 
         items = []
@@ -270,7 +297,8 @@ class TaggedDiagram(Flowable):
             ay = img_y + (1 - z["y"]) * img_h
             lines, w, h = self._label_lines(bar, note)
             items.append({"ax": ax, "ay": ay, "lines": lines, "w": w, "h": h,
-                          "bar": bar, "note": note, "kind": z.get("kind")})
+                          "bar": bar, "note": note, "kind": z.get("kind"),
+                          "from": z.get("from")})
         # Top of the sheet first, so stacked rows read in order.
         items.sort(key=lambda it: -it["ay"])
 
@@ -288,17 +316,31 @@ class TaggedDiagram(Flowable):
             out = 1.0 if ax >= cx_ink else -1.0           # away from the drawing
             up = 1.0 if ay >= cy_ink else -1.0
             kind = it.get("kind")
+            # An explicit approach on the anchor wins: the renderer knows which
+            # side of a wall a face bar is on (web/ink_anchors.py "from:...").
+            frm = it.get("from")
+            if frm == "right":
+                out = 1.0
+            elif frm == "left":
+                out = -1.0
+            elif frm == "above":
+                up = 1.0
+            elif frm == "below":
+                up = -1.0
             if kind == "hline":
                 # a bar running across the page: come at it from below or
-                # above, never along it (a collinear leader reads as the bar)
-                dirs = [(0.0, up), (0.4 * out, up), (-0.4 * out, up), (0.0, -up),
-                        (0.4 * out, -up), (-0.4 * out, -up), (out, 0.8 * up)]
+                # above, or on a clear diagonal from outside, never along it
+                # (a collinear leader reads as the bar)
+                dirs = [(0.0, up), (0.4 * out, up), (-0.4 * out, up), (out, 0.8 * up),
+                        (out, 0.5 * up), (0.0, -up), (0.4 * out, -up), (-0.4 * out, -up),
+                        (out, -0.8 * up), (out, -0.5 * up)]
             elif kind == "vline":
                 dirs = [(out, 0.0), (out, 0.4), (out, -0.4), (-out, 0.0),
                         (-out, 0.4), (-out, -0.4), (0.8 * out, up)]
             else:
-                dirs = [(out, 0.0), (out, 0.6), (out, -0.6), (0.0, 1.0), (0.0, -1.0),
-                        (out, 1.4), (out, -1.4), (-out, 0.6), (-out, -0.6), (-out, 0.0)]
+                dirs = [(out, 0.0), (out, 0.6), (out, -0.6), (out, 1.0), (out, -1.0),
+                        (0.0, 1.0), (0.0, -1.0), (out, 1.6), (out, -1.6),
+                        (-out, 0.6), (-out, -0.6), (-out, 1.0), (-out, -1.0), (-out, 0.0)]
             best = None
             for reach in self._REACH:
                 for dx, dy in dirs:
@@ -314,10 +356,24 @@ class TaggedDiagram(Flowable):
                     if overlaps(x0, y0, w, h):
                         continue
                     ink = self._ink_under(grid, self._img, x0, y0, w, h)
+                    # A leader that crosses other steel on its way in reads
+                    # as pointing at that steel: sample the run from the
+                    # label edge to just short of the tip.
+                    fx = min(max(ax, x0), x0 + w)
+                    fy = min(max(ay, y0), y0 + h)
+                    ink += 0.25 * self._ink_along(grid, self._img, fx, fy, ax, ay)
                     # Clear paper beats a short leader: covering linework
                     # costs far more than another inch of reach.
-                    preferred = (dy * up > 0) if kind == "hline" else (dx * out > 0)
-                    score = reach + ink * 1500.0 + (0.0 if preferred else 25.0)
+                    # Outward means away from the drawing: sideways for a
+                    # dot or a vertical bar, vertically for a horizontal bar
+                    # (or straight up/down for a dot). Inside the section is
+                    # always the worst place for a tag, so it costs more
+                    # than the longest leader.
+                    if kind == "hline":
+                        preferred = dy * up > 0 or (dx * out > 0 and abs(dy) >= 0.45)
+                    else:
+                        preferred = dx * out > 0 or (abs(dx) < 1e-6 and dy * up > 0)
+                    score = reach + ink * 1500.0 + (0.0 if preferred else 300.0)
                     if best is None or score < best[0]:
                         best = (score, x0, y0, ink)
                 if best is not None and best[3] < 0.01:
@@ -399,6 +455,11 @@ _APP_TAG_W = 0.13
 _APP_TAG_H = 0.045
 
 
+# Grid the on-screen suggestion scores ink on: fine enough to see a 1 px bar
+# line on a 1400 px sheet, which the 96-cell grid could not.
+_SUG_GRID = 220
+
+
 def suggest_tag_layout(png: bytes, zones: dict) -> dict[str, dict]:
     """For every zone on a view, the direction and reach its on-screen tag
     should take: {name: {"ux", "uy", "reach"}}, in PNG fractions with y DOWN
@@ -413,20 +474,36 @@ def suggest_tag_layout(png: bytes, zones: dict) -> dict[str, dict]:
         from PIL import Image
         im = Image.open(io.BytesIO(png)).convert("L")
         W, H = im.size
-        g = np.asarray(im.resize((96, 96))) < 200
+        g = np.asarray(im.resize((_SUG_GRID, _SUG_GRID))) < 200
     except Exception:
         return {}
     if not zones or W == 0:
         return {}
     aspect = W / H
-    lo, span = _ink_extent(png)
-    cx = lo + span / 2
+    xs = [z["x"] for z in zones.values()]
     ys = [z["y"] for z in zones.values()]
+    cx = (min(xs) + max(xs)) / 2
     cy = (min(ys) + max(ys)) / 2
 
+    def along(x0, y0, x1, y1, skip=0.012):
+        import math as _m
+        L = _m.hypot(x1 - x0, y1 - y0)
+        if L <= skip:
+            return 0.0
+        n = max(2, int(L / 0.003))
+        hit = tot = 0
+        for k in range(n):
+            t = k / (n - 1) * (1 - skip / L)
+            c = int((x0 + (x1 - x0) * t) * _SUG_GRID)
+            r = int((y0 + (y1 - y0) * t) * _SUG_GRID)
+            if 0 <= c < _SUG_GRID and 0 <= r < _SUG_GRID:
+                tot += 1
+                hit += 1 if g[r, c] else 0
+        return hit / tot if tot else 0.0
+
     def ink(x0, y0, w, h):
-        c0, c1 = max(0, int(x0 * 96)), min(96, int((x0 + w) * 96) + 1)
-        r0, r1 = max(0, int(y0 * 96)), min(96, int((y0 + h) * 96) + 1)
+        c0, c1 = max(0, int(x0 * _SUG_GRID)), min(_SUG_GRID, int((x0 + w) * _SUG_GRID) + 1)
+        r0, r1 = max(0, int(y0 * _SUG_GRID)), min(_SUG_GRID, int((y0 + h) * _SUG_GRID) + 1)
         if c1 <= c0 or r1 <= r0:
             return 0.0
         return float(g[r0:r1, c0:c1].mean())
@@ -439,17 +516,28 @@ def suggest_tag_layout(png: bytes, zones: dict) -> dict[str, dict]:
         outx = 1.0 if ax >= cx else -1.0
         outy = 1.0 if ay >= cy else -1.0            # y down: +1 is below
         kind = z.get("kind")
+        frm = z.get("from")
+        if frm == "right":
+            outx = 1.0
+        elif frm == "left":
+            outx = -1.0
+        elif frm == "above":
+            outy = -1.0                              # y down
+        elif frm == "below":
+            outy = 1.0
         if kind == "hline":
-            dirs = [(0.0, outy), (0.4 * outx, outy), (-0.4 * outx, outy), (0.0, -outy),
-                    (0.4 * outx, -outy), (-0.4 * outx, -outy), (outx, 0.8 * outy)]
+            dirs = [(0.0, outy), (0.4 * outx, outy), (-0.4 * outx, outy), (outx, 0.8 * outy),
+                    (outx, 0.5 * outy), (0.0, -outy), (0.4 * outx, -outy), (-0.4 * outx, -outy),
+                    (outx, -0.8 * outy), (outx, -0.5 * outy)]
         elif kind == "vline":
             dirs = [(outx, 0.0), (outx, 0.4), (outx, -0.4), (-outx, 0.0),
                     (-outx, 0.4), (-outx, -0.4), (0.8 * outx, outy)]
         else:
-            dirs = [(outx, 0.0), (outx, 0.6), (outx, -0.6), (0.0, 1.0), (0.0, -1.0),
-                    (outx, 1.4), (outx, -1.4), (-outx, 0.6), (-outx, -0.6), (-outx, 0.0)]
+            dirs = [(outx, 0.0), (outx, 0.6), (outx, -0.6), (outx, 1.0), (outx, -1.0),
+                    (0.0, 1.0), (0.0, -1.0), (outx, 1.6), (outx, -1.6),
+                    (-outx, 0.6), (-outx, -0.6), (-outx, 1.0), (-outx, -1.0), (-outx, 0.0)]
         best = None
-        for reach in (0.035, 0.05, 0.07, 0.095, 0.125, 0.16):
+        for reach in (0.035, 0.05, 0.07, 0.095, 0.125, 0.16, 0.2, 0.25):
             for dx, dy in dirs:
                 n = math.hypot(dx, dy) or 1.0
                 ux, uy = dx / n, dy / n
@@ -459,12 +547,18 @@ def suggest_tag_layout(png: bytes, zones: dict) -> dict[str, dict]:
                 if any(x0 < bx + bw and bx < x0 + tw and y0 < by + bh and by < y0 + th
                        for bx, by, bw, bh in placed):
                     continue
-                preferred = (dy * outy > 0) if kind == "hline" else (dx * outx > 0)
-                score = reach * 1000 + ink(x0, y0, tw, th) * 1500.0 + (0.0 if preferred else 25.0)
+                if kind == "hline":
+                    preferred = dy * outy > 0 or (dx * outx > 0 and abs(dy) >= 0.45)
+                else:
+                    preferred = dx * outx > 0 or (abs(dx) < 1e-6 and dy * outy > 0)
+                fx = min(max(ax, x0), x0 + tw)
+                fy = min(max(ay, y0), y0 + th)
+                cover = ink(x0, y0, tw, th) + 0.25 * along(fx, fy, ax, ay)
+                score = reach * 1000 + cover * 1500.0 + (0.0 if preferred else 300.0)
                 if best is None or score < best[0]:
                     best = (score, ux, uy, reach, x0, y0)
             if best is not None and best[0] - best[3] * 1000 < 15.0:
-                break
+                break                       # clear paper found
         if best is None:
             best = (0.0, outx, 0.0, 0.05, ax, ay)
         _s, ux, uy, reach, x0, y0 = best
