@@ -339,7 +339,7 @@ export async function downloadExport(
   // When the on-screen barlist was edited, pass the current rows so the
   // export reflects the edits (barlist formats only — the 3D exports always
   // rebuild from the engine).
-  edited?: { bars: Bar[]; editedBy: string },
+  edited?: { bars: Bar[]; editedBy: string; sourceRunId?: string; sourceInputRevision?: string },
 ): Promise<void> {
   const qs = format === 'dxf' && flavor ? `?flavor=${flavor}` : ''
   const withRows = edited && format !== 'dxf' && format !== 'ifc'
@@ -348,7 +348,7 @@ export async function downloadExport(
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({
       template, inputs, job_info: jobInfo, call_ai: false,
-      ...(withRows ? { bars: edited.bars, edited_by: edited.editedBy } : {}),
+      ...(withRows ? { bars: edited.bars, edited_by: edited.editedBy, source_run_id: edited.sourceRunId, source_input_revision: edited.sourceInputRevision } : {}),
     }),
   })
   if (!res.ok) throw await apiError(res)

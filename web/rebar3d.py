@@ -503,7 +503,11 @@ def _junction_geometry(bars, params_raw) -> Geometry3D:
         color = 1 if not is_u else 30
         g = BarGroup(label, r.mark, r.size, color, r.qty)
         nx, ny = split2(r.qty)
-        run_x, run_y = min(run, W - 6.0), min(run, Dy - 6.0)
+        # The engine emits one 'a' row at the span-direction body; the mat runs
+        # both ways, so the cross-direction half is fitted to the length before
+        # centring it.  No-op on a square box.
+        run_x = min(run, W - 6.0)
+        run_y = min(run, Dy - 6.0)
         x0, y0 = (W - run_x) / 2.0, (Dy - run_y) / 2.0
         off = 1.2 if is_u else 0.0          # keep the two mats visually apart
         for y in _line(t + 2, Dy - t - 2, nx):        # bars running x

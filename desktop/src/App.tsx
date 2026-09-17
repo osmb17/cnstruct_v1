@@ -1,8 +1,9 @@
+import { sameClassicInputs } from './lib/classicEvidence'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { UserButton } from '@clerk/clerk-react'
 import {
   fetchTemplatesReady, fetchTemplateSchema, fetchTemplateIndex, generateBarlist, fetchDiagram, DiagramSuperseded,
-  downloadExport, downloadBarsExport, saveRun, listHistory, loadHistory, deleteHistory,
+  downloadExport, saveRun, listHistory, loadHistory, deleteHistory,
   saveReview, listReviews, deleteReview, fetchMascot, fetchMe,
   fetchStandardTable, CAD_3D_TEMPLATES, CAD_TARGETS,
   fetchOrderLinks, createOrderLink, deleteOrderLink, fetchOrderFileBlob,
@@ -11,7 +12,7 @@ import {
 import type {
   DiagramView, DxfFlavor, ExportFormat, HistoryEntry, OrderFileMeta, OrderLink,
   OrderSummary, ReviewRowIn, ReviewSummary,
-  ShopBarIn, StandardTable, TemplateIndexEntry,
+  StandardTable, TemplateIndexEntry,
 } from './api'
 import { proHealthOk, uploadProJob } from './proApi'
 import type { Bar, FormState, FormValue, GenerateResult, TemplateSchema } from './types'
@@ -410,6 +411,15 @@ export default function App() {
     }
   }, [exportOpen])
 
+  useEffect(() => {
+    if (result?.source_inputs && !sameClassicInputs(result.source_inputs, values)) {
+      setResult(null)
+      setEdited(false)
+      setReviewing(false)
+      setInputsOpen(true)
+    }
+  }, [values, result])
+
   function onFieldChange(name: string, value: FormValue) {
     setValues((v) => ({ ...v, [name]: value }))
   }
@@ -469,6 +479,8 @@ export default function App() {
   async function onGenerate() {
     if (!selected) return
     setLoading(true)
+    setResult(null)
+    setEdited(false)
     setError(null)
     try {
       const res = await generateBarlist(selected, values)
@@ -501,10 +513,12 @@ export default function App() {
       }
       // Edited barlist: send the on-screen rows so the export matches what
       // the user sees, stamped with who edited it.
-      const editedPayload = edited && result
+      const editedPayload = result
         ? {
             bars: result.bars,
-            editedBy: job.detailer || profile.detailer_name || profile.business_name || 'user',
+            sourceRunId: result.source_run_id,
+            sourceInputRevision: result.source_input_revision,
+            editedBy: edited ? (job.detailer || profile.detailer_name || profile.business_name || 'user') : '',
           }
         : undefined
       await downloadExport(format, selected, values, jobInfo, flavor, editedPayload)
@@ -727,15 +741,19 @@ export default function App() {
     setReviewing(false)
   }
 
-  // The corrected list IS the gold barlist — download it through the same
-  // writer as the shop CSV so gold files and app output never drift apart.
-  async function onExportGold(bars: ShopBarIn[]) {
+  // A human-edited CSV uses the same source-bound export path as every format.
+  async function onExportReviewed(bars: Bar[]) {
     setReviewExporting(true)
     setError(null)
     try {
-      await downloadBarsExport('csv', bars, `${selected} GOLD`, jobInfo())
+      if (!result) throw new Error('Regenerate and review this barlist first.')
+      await downloadExport('csv', selected, values, jobInfo(), undefined, {
+        bars, editedBy: job.detailer || 'user',
+        sourceRunId: result.source_run_id,
+        sourceInputRevision: result.source_input_revision,
+      })
     } catch (e) {
-      setError(`Gold export failed: ${(e as Error).message}`)
+      setError(`Reviewed export failed: ${(e as Error).message}`)
     } finally {
       setReviewExporting(false)
     }
@@ -1332,7 +1350,7 @@ export default function App() {
                     exporting={reviewExporting}
                     savedId={reviewId}
                     onSave={onSaveReview}
-                    onExportGold={onExportGold}
+                    onExportReviewed={onExportReviewed}
                     onDone={onDoneReview}
                   />
                 </div>

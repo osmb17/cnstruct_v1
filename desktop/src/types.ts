@@ -29,6 +29,9 @@ export interface LegValue {
 }
 
 export interface Bar {
+  source_row_id?: string
+  trust_state?: 'ENGINE_GENERATED' | 'HUMAN_EDITED' | 'HUMAN_CONFIRMED'
+  edit_fields?: Record<string, string>
   mark: string
   size: string
   qty: number
@@ -57,6 +60,10 @@ export interface LogLine {
 }
 
 export interface GenerateResult {
+  source_run_id?: string
+  source_input_revision?: string
+  source_inputs?: FormState
+  engine_version?: string
   template: string
   bars: Bar[]
   total_weight_lb: number

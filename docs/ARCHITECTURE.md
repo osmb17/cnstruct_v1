@@ -39,6 +39,14 @@ and the original [Repo Health](REPO_HEALTH.md#reliability-findings).
 | Tools | `tools/lookup_plan.py`, plan index; `scripts/bake_website_glbs.py` | Reference lookup and asset generation, not dead imports |
 
 Classic normally calls `generate_barlist(..., call_ai=False)` without a store.
+Classic generation now retains an immutable source snapshot in the existing
+application database. Edited exports require matching run/input/row identities;
+validated changes append idempotent correction evidence, while explicit human
+confirmation and curated gold remain separate states. Successful exports retain
+final-row provenance and an artifact hash. See the focused
+[Classic edited-row contract](maintenance/CLASSIC_EDITED_ROW_CONTRACT.md) for
+invalidation, candidate export, existing-bank compatibility and current limits.
+
 Optional AI notes do not alter bar calculations. After the 2026-09-14 maintenance follow-up, template input validation precedes
 the template-wide gold CSV check. Loaded overrides receive scalar validation and
 existing bend/stock review flags, but replace rules/count/mark processing.

@@ -6,7 +6,10 @@ from api.main import app
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch, tmp_path):
+    from api import history, db
+    monkeypatch.setattr(history, "_DB_PATH", tmp_path / "history.db")
+    monkeypatch.setattr(db, "HAS_DB", False)
     return TestClient(app)
 
 

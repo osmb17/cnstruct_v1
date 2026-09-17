@@ -37,7 +37,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, PrivateAttr
 
 from vistadetail.engine.calculator import (
     barlist_to_rows,
@@ -254,6 +254,7 @@ if _explicit_origins:
         allow_origins=_explicit_origins,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["Content-Disposition", "X-CNSTRUCT-Evidence-ID"],
     )
 else:
     app.add_middleware(
@@ -261,6 +262,7 @@ else:
         allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["Content-Disposition", "X-CNSTRUCT-Evidence-ID"],
     )
 
 
@@ -273,11 +275,46 @@ class GenerateRequest(BaseModel):
     # Optional job header (Project, Job #, Detailer) — used by PDF export.
     job_info: dict[str, str] = {}
     # Optional explicit rows: the on-screen (possibly user-edited) barlist in
-    # the bar_row_to_dict JSON shape. When present, exports use these verbatim
-    # instead of re-running the engine, so edits survive into the export.
+    # the bar_row_to_dict JSON shape. Requires a matching immutable source
+    # run/revision and row IDs; validated corrections overlay that source.
     bars: Optional[list[dict[str, Any]]] = None
     # Who edited the rows — stamped on the export as "Edited by".
     edited_by: str = ""
+    source_run_id: Optional[str] = None
+    source_input_revision: Optional[str] = None
+    _evidence: Optional[dict[str, Any]] = PrivateAttr(default=None)
+    _evidence_owner: Optional[str] = PrivateAttr(default=None)
+
+
+class ClassicConfirmationRequest(BaseModel):
+    source_run_id: str
+    source_row_id: str
+    correction_id: Optional[str] = None
+
+
+@app.post("/api/classic/confirmations")
+def classic_confirm(req: ClassicConfirmationRequest, user: Optional[str] = Depends(require_user)):
+    from api import classic_evidence
+    try:
+        return classic_evidence.confirm(user, req.source_run_id, req.source_row_id, req.correction_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/classic/candidates")
+def classic_candidates(reviewed: Optional[bool] = None, user: Optional[str] = Depends(require_user)):
+    """Downloadable evidence for review, never an installed gold fixture."""
+    from api import classic_evidence
+    return {"schema_version": 1, "gold": False, "candidates": classic_evidence.candidates(user, reviewed)}
+
+
+@app.get("/api/classic/evidence/{evidence_id}")
+def classic_evidence_get(evidence_id: str, user: Optional[str] = Depends(require_user)):
+    from api import classic_evidence
+    records = classic_evidence.read(user, evidence_id)
+    if not records:
+        raise HTTPException(status_code=404, detail="Evidence not found")
+    return records[0]
 
 
 class CageCalloutRequest(BaseModel):
@@ -465,15 +502,36 @@ def put_profile(req: ProfileRequest, user: Optional[str] = Depends(require_user)
     return {"profile": profile_store.set_profile(user, req.profile)}
 
 
-def _export_rows(template, req: "GenerateRequest"):
-    """Bars + params for an export: the client's edited rows when supplied,
-    else a fresh engine run. Keeps every export format single-sourced on the
-    same decision."""
-    if req.bars:
-        from api.serializers import bar_row_from_dict
-        return [bar_row_from_dict(b) for b in req.bars], _build_params(template, req.inputs)
-    bars, params_raw, _log = _generate_bars(template, req.inputs, req.call_ai)
-    return bars, params_raw
+def _export_rows(template, req: "GenerateRequest", user=None):
+    """Resolve client rows only against immutable, caller-owned engine evidence."""
+    from api import classic_evidence as evidence
+    params = _build_params(template, req.inputs)
+    run_id, revision = req.source_run_id, req.source_input_revision
+    try:
+        if not run_id and req.bars is None:
+            bars, params, _log = _generate_bars(template, req.inputs, req.call_ai)
+            source = evidence.snapshot(user, template.name, req.inputs, bars, params=params,
+                                       template_version=getattr(template, "version", None))
+            run_id, revision = source["id"], source["source_input_revision"]
+        bars, record = evidence.resolve(user, template.name, req.inputs, run_id, revision, req.bars,
+                                        editor=req.edited_by, context=req.job_info)
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    record["job_context"] = req.job_info
+    req._evidence, req._evidence_owner = record, user
+    return bars, record["source_params"] if record["source_params"] is not None else params
+
+
+def _record_classic_export(req, response):
+    """Record final rows and artifact hash only after its writer succeeded."""
+    from api import classic_evidence as evidence
+    if req._evidence:
+        record = {**req._evidence, "kind": "export", "media_type": response.media_type,
+                  "artifact_sha256": hashlib.sha256(response.body).hexdigest()}
+        record["id"] = evidence.digest([record["id"], record["artifact_sha256"], req.job_info])
+        evidence.append(req._evidence_owner, [record])
+        response.headers["X-CNSTRUCT-Evidence-ID"] = record["id"]
+    return response
 
 
 def _stamp_edited(job_info: dict, req: "GenerateRequest") -> dict:
@@ -636,14 +694,23 @@ def cage_callout(req: CageCalloutRequest) -> dict[str, Any]:
 
 
 @app.post("/api/generate")
-def generate(req: GenerateRequest) -> dict[str, Any]:
+def generate(req: GenerateRequest, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
     """Run the engine for one template invocation and return the barlist."""
     template = _resolve_template(req.template, req)
     bars, _params_raw, log = _generate_bars(template, req.inputs, req.call_ai)
+    from api import classic_evidence as evidence
+    source = evidence.snapshot(user, template.name, req.inputs, bars, params=_params_raw,
+                               template_version=getattr(template, "version", None))
     lines = log.get_lines()
     return {
+        "source_run_id": source["id"],
+        "source_input_revision": source["source_input_revision"],
+        "engine_version": source["engine_version"],
+        "source_inputs": req.inputs,
         "template": template.name,
-        "bars": [bar_row_to_dict(b) for b in bars],
+        "bars": [{**bar_row_to_dict(b), "source_row_id": rid,
+                  "trust_state": "ENGINE_GENERATED"}
+                 for rid, b in zip(source["rows"], bars)],
         "total_weight_lb": barlist_total_weight_lb(bars),
         "mark_count": len({b.mark for b in bars}),
         "total_bars": sum(b.qty for b in bars),
@@ -872,12 +939,12 @@ class CutPlanRequest(GenerateRequest):
     kerf_in: float = 0.0
 
 
-def _cut_plan_for(req: "CutPlanRequest"):
+def _cut_plan_for(req: "CutPlanRequest", user=None):
     """Barlist -> CutPlan. Shared by the JSON route and the CSV export."""
     from vistadetail.engine.cut_optimizer import CutRequest, optimize_bundles
 
     template = _resolve_template(req.template, req)
-    bars, _params_raw = _export_rows(template, req)
+    bars, _params_raw = _export_rows(template, req, user)
 
     reqs = [
         CutRequest(b.size, b.length_in, b.qty)
@@ -906,15 +973,16 @@ def _cut_plan_for(req: "CutPlanRequest"):
 
 
 @app.post("/api/cut-plan")
-def cut_plan(req: CutPlanRequest) -> dict[str, Any]:
+def cut_plan(req: CutPlanRequest, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
     """Optimise the barlist into a bundle-by-bundle cutting plan."""
     from api.serializers import cut_plan_to_dict
 
-    template, plan, reqs = _cut_plan_for(req)
+    template, plan, reqs = _cut_plan_for(req, user)
     out = cut_plan_to_dict(
         plan, requests=reqs, stock_len_ft=req.stock_len_ft, kerf_in=req.kerf_in
     )
     out["template"] = template.name
+    out["source_evidence"] = req._evidence
     return out
 
 
@@ -1038,37 +1106,37 @@ def export_cutplan_tags(req: CutTagsRequest) -> Response:
 
 
 @app.post("/api/export/cutplan")
-def export_cutplan(req: CutPlanRequest) -> Response:
+def export_cutplan(req: CutPlanRequest, user: Optional[str] = Depends(require_user)) -> Response:
     """The same cutting plan as a CSV cut sheet for the shop floor."""
-    _template, plan, _reqs = _cut_plan_for(req)
+    _template, plan, _reqs = _cut_plan_for(req, user)
 
     buf = io.StringIO()
     csv.writer(buf).writerows(plan.to_rows())
     filename = _safe_filename(_template.name, "csv").replace("_barlist.", "_cutplan.")
-    return Response(
+    return _record_classic_export(req, Response(
         content=buf.getvalue(),
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    ))
 
 
 @app.post("/api/export/csv")
-def export_csv(req: GenerateRequest) -> Response:
+def export_csv(req: GenerateRequest, user: Optional[str] = Depends(require_user)) -> Response:
     """Generate the barlist and return it as a CSV download.
 
     Column format comes from the engine's barlist_to_rows.
     """
     template = _resolve_template(req.template, req)
-    bars, _params_raw = _export_rows(template, req)
+    bars, _params_raw = _export_rows(template, req, user)
 
     buf = io.StringIO()
     csv.writer(buf).writerows(barlist_to_rows(bars))
     filename = _safe_filename(template.name, "csv")
-    return Response(
+    return _record_classic_export(req, Response(
         content=buf.getvalue(),
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    ))
 
 
 @app.post("/api/export/pdf")
@@ -1079,7 +1147,7 @@ def export_pdf(req: GenerateRequest, user: Optional[str] = Depends(require_user)
     saved business profile.
     """
     template = _resolve_template(req.template, req)
-    bars, params_raw = _export_rows(template, req)
+    bars, params_raw = _export_rows(template, req, user)
 
     from web.pdf_gen import make_pdf
 
@@ -1089,18 +1157,18 @@ def export_pdf(req: GenerateRequest, user: Optional[str] = Depends(require_user)
                          business=business)
 
     filename = _safe_filename(template.name, "pdf")
-    return Response(
+    return _record_classic_export(req, Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    ))
 
 
 @app.post("/api/export/xml")
-def export_xml(req: GenerateRequest) -> Response:
+def export_xml(req: GenerateRequest, user: Optional[str] = Depends(require_user)) -> Response:
     """Generate the barlist and return it as an XML download."""
     template = _resolve_template(req.template, req)
-    bars, _params_raw = _export_rows(template, req)
+    bars, _params_raw = _export_rows(template, req, user)
 
     from web.exporters import make_xml
 
@@ -1108,18 +1176,18 @@ def export_xml(req: GenerateRequest) -> Response:
     xml = make_xml(bars, template.name, job_info or None)
 
     filename = _safe_filename(template.name, "xml")
-    return Response(
+    return _record_classic_export(req, Response(
         content=xml,
         media_type="application/xml",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    ))
 
 
 @app.post("/api/export/xml-asa")
-def export_xml_asa(req: GenerateRequest) -> Response:
+def export_xml_asa(req: GenerateRequest, user: Optional[str] = Depends(require_user)) -> Response:
     """Generate the barlist as an aSa ReleaseExchange XML (fab-shop import)."""
     template = _resolve_template(req.template, req)
-    bars, params_raw = _export_rows(template, req)
+    bars, params_raw = _export_rows(template, req, user)
 
     from web.exporters import make_release_xml
 
@@ -1127,18 +1195,18 @@ def export_xml_asa(req: GenerateRequest) -> Response:
     xml = make_release_xml(bars, params_raw, template.name, job_info or None)
 
     filename = f"{template.name.replace(' ', '_')}_asa_release.xml"
-    return Response(
+    return _record_classic_export(req, Response(
         content=xml,
         media_type="application/xml",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    ))
 
 
 @app.post("/api/export/xlsx")
-def export_xlsx(req: GenerateRequest) -> Response:
+def export_xlsx(req: GenerateRequest, user: Optional[str] = Depends(require_user)) -> Response:
     """Generate the barlist and return a formatted Excel (.xlsx) download."""
     template = _resolve_template(req.template, req)
-    bars, _params_raw = _export_rows(template, req)
+    bars, _params_raw = _export_rows(template, req, user)
 
     from web.exporters import make_xlsx
 
@@ -1146,11 +1214,11 @@ def export_xlsx(req: GenerateRequest) -> Response:
     xlsx_bytes = make_xlsx(bars, template.name, job_info or None)
 
     filename = _safe_filename(template.name, "xlsx")
-    return Response(
+    return _record_classic_export(req, Response(
         content=xlsx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    ))
 
 
 # ── Bars-based exports (CnstructPRO bridge) ───────────────────────────────────

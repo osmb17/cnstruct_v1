@@ -47,6 +47,12 @@ _DB_PATH = _data_dir() / "history.db"
 # every existing local history.db on next use. New columns must be plain typed
 # columns: SQLite's ALTER can't add PRIMARY KEY / UNIQUE ones.
 _TABLES: dict[str, dict[str, str]] = {
+    "classic_evidence": {
+        "id": "TEXT PRIMARY KEY",
+        "owner": "TEXT NOT NULL",
+        "kind": "TEXT NOT NULL",
+        "payload": "TEXT NOT NULL",
+    },
     "runs": {
         "id":              "INTEGER PRIMARY KEY AUTOINCREMENT",
         "created_at":      "TEXT",

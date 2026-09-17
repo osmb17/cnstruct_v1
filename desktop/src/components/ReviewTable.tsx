@@ -1,13 +1,8 @@
 import { Fragment, useMemo, useState } from 'react'
 import type { Bar } from '../types'
-import type { ReviewRowIn, ShopBarIn } from '../api'
+import type { ReviewRowIn } from '../api'
 
-// Review & correct mode for a generated barlist: every cell Dane would mark up
-// on paper becomes editable, rows can be added or struck, and each correction
-// can carry a short "why". Saving posts the (original, corrected, note) pairs
-// to the correction log; Export gold CSV downloads the corrected list through
-// the same writer as the shop CSV, so building gold and recording corrections
-// are the same act.
+// Human review drafts are not gold. Validated CSV export records source-bound corrections.
 
 type FieldKey =
   | 'mark' | 'size' | 'qty' | 'length' | 'shape' | 'bend'
@@ -76,13 +71,14 @@ const EDIT_LEG_KEYS = ['a', 'b', 'c', 'd', 'g', 'j', 'k', 'o'] as const
 function draftToBar(r: DraftRow): Bar {
   const base = r.sourceBar
   const legs = { ...(base?.legs ?? {}) } as Bar['legs']
+  const editFields = { ...(base?.edit_fields ?? {}) }
+  if (r.fields.length.trim() !== base?.length) editFields.length = r.fields.length.trim()
   for (const k of EDIT_LEG_KEYS) {
     const fmt = r.fields[k].trim()
     const prev = base?.legs[k]
-    // Keep the engine's inch value only while the text is untouched; any edit
-    // invalidates it (we don't re-parse feet-inches here — the grid and table
-    // read fmt, and the main Export re-runs the engine from the inputs).
-    legs[k] = { fmt, in: prev && prev.fmt === fmt ? prev.in : null }
+    // Keep raw source inches; send changed text for strict server parsing.
+    if (fmt !== prev?.fmt) editFields[k] = fmt
+    legs[k] = { fmt, in: prev?.in ?? null }
   }
   const shape = r.fields.shape.trim()
   const bend = r.fields.bend.trim()
@@ -90,13 +86,16 @@ function draftToBar(r: DraftRow): Bar {
   // table falls back to rendering the edited shape text.
   const shapeUri = base && shape === base.shape ? base.shape_uri : ''
   return {
+    ...base,
+    edit_fields: editFields,
+    trust_state: isEdited(r) ? 'HUMAN_EDITED' : base?.trust_state,
     mark: r.fields.mark.trim(),
     size: r.fields.size.trim(),
-    qty: Math.round(Number(r.fields.qty) || 0),
+    qty: Number(r.fields.qty),
     length_in: base?.length_in ?? 0,
     length: r.fields.length.trim(),
     shape,
-    bend_type: bend,
+    bend_type: base && r.fields.bend === barToFields(base).bend ? base.bend_type : bend,
     shape_uri: shapeUri,
     bend_num: bend,
     legs,
@@ -107,42 +106,20 @@ function draftToBar(r: DraftRow): Bar {
   }
 }
 
-function draftToShopBar(r: DraftRow): ShopBarIn {
-  return {
-    mark: r.fields.mark.trim(),
-    size: r.fields.size.trim(),
-    qty: Math.round(Number(r.fields.qty) || 0),
-    length: r.fields.length.trim(),
-    shape: r.fields.shape.trim(),
-    bend_type: r.fields.bend.trim(),
-    leg_a: r.fields.a,
-    leg_b: r.fields.b,
-    leg_c: r.fields.c,
-    leg_d: r.fields.d,
-    leg_g: r.fields.g,
-    leg_j: r.fields.j,
-    leg_k: r.fields.k,
-    leg_o: r.fields.o,
-    notes: r.fields.notes,
-    ref: r.ref,
-    review_flag: r.reviewFlag,
-  }
-}
-
 interface Props {
   bars: Bar[]
   saving: boolean
   exporting: boolean
   savedId: number | null
   onSave: (rows: ReviewRowIn[], overallNote: string) => void
-  onExportGold: (bars: ShopBarIn[]) => void
+  onExportReviewed: (bars: Bar[]) => void
   // Leave review mode. Non-null bars are the corrected list to write back into
   // the barlist; null means nothing was changed, so just close.
   onDone: (bars: Bar[] | null) => void
 }
 
 export default function ReviewTable({
-  bars, saving, exporting, savedId, onSave, onExportGold, onDone,
+  bars, saving, exporting, savedId, onSave, onExportReviewed, onDone,
 }: Props) {
   const [rows, setRows] = useState<DraftRow[]>(() =>
     bars.map((b, i) => ({
@@ -207,8 +184,8 @@ export default function ReviewTable({
     setNextKey((k) => k + 1)
   }
 
-  // Only rows Dane actually touched go into the review; unchanged rows are
-  // implied correct by the review existing at all.
+  // Only touched rows enter the legacy review draft. Unchanged rows do not
+  // imply confirmation. Validated correction evidence is captured at export.
   function buildReviewRows(): ReviewRowIn[] {
     const out: ReviewRowIn[] = []
     for (const r of rows) {
@@ -227,8 +204,8 @@ export default function ReviewTable({
     return out
   }
 
-  function exportGold() {
-    onExportGold(rows.filter((r) => r.status !== 'deleted').map(draftToShopBar))
+  function exportReviewed() {
+    onExportReviewed(rows.filter((r) => r.status !== 'deleted').map(draftToBar))
   }
 
   const colCount = 6 + LEG_KEYS.length + optKeys.length + 2
@@ -347,8 +324,8 @@ export default function ReviewTable({
         >
           {saving ? 'Saving…' : savedId !== null ? 'Update review' : 'Save review'}
         </button>
-        <button className="btn-export" onClick={exportGold} disabled={exporting}>
-          {exporting ? 'Exporting…' : 'Export gold CSV'}
+        <button className="btn-export" onClick={exportReviewed} disabled={exporting}>
+          {exporting ? 'Exporting…' : 'Export reviewed CSV'}
         </button>
         <button
           className="btn-export"

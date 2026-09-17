@@ -1,0 +1,269 @@
+"""Append-only Classic source/correction evidence in the existing application DB.
+
+Legacy saved jobs, review JSON and PRO's JSONL bank are deliberately unchanged.
+An evidence ID identifies immutable content, not a mutable saved-job record.
+"""
+from __future__ import annotations
+
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+import hashlib
+import json
+import logging
+from pathlib import Path
+from uuid import uuid4
+
+from api import db, history
+from vistadetail.engine.schema import BarRow
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class ExportBarRow(BarRow):
+    # Keep source_rule/rule_mark for the approved drawing lookup. Provenance
+    # is independent of those source-location keys, not encoded by changing them.
+    trust_state: str = "ENGINE_GENERATED"
+    correction_id: str | None = None
+    source_run_id: str | None = None
+    source_input_revision: str | None = None
+    source_row_id: str | None = None
+
+
+def encode(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def digest(value):
+    return hashlib.sha256(encode(value).encode()).hexdigest()
+
+
+@contextmanager
+def connection():
+    if db.HAS_DB:
+        with db._conn() as conn:
+            yield conn, "%s"
+    else:
+        conn = history._connect()
+        try:
+            with conn:
+                yield conn, "?"
+        finally:
+            conn.close()
+
+
+def append(owner, records):
+    # Validate the entire batch before writing; one transaction, unique IDs.
+    values = [(r["id"], owner or "local", r["kind"], encode(r)) for r in records]
+    with connection() as (conn, p):
+        cur = conn.cursor()
+        try:
+            cur.executemany(
+                f"INSERT INTO classic_evidence (id,owner,kind,payload) VALUES ({','.join([p]*4)}) "
+                "ON CONFLICT (id) DO NOTHING", values)
+        finally:
+            cur.close()
+
+
+def read(owner, record_id=None, kind=None):
+    with connection() as (conn, p):
+        cur = conn.cursor()
+        try:
+            sql = f"SELECT id,kind,payload FROM classic_evidence WHERE owner={p}"
+            args = [owner or "local"]
+            if record_id is not None:
+                sql += f" AND id={p}"
+                args.append(record_id)
+            if kind is not None:
+                sql += f" AND kind={p}"
+                args.append(kind)
+            cur.execute(sql + " ORDER BY id", args)
+            raw = cur.fetchall()
+        finally:
+            cur.close()
+    out = []
+    for rid, event_kind, payload in raw:
+        try:
+            event = json.loads(payload)
+            if (not isinstance(event, dict) or event.get("schema_version") != 1
+                    or event.get("id") != rid or event.get("kind") != event_kind):
+                raise ValueError("invalid evidence envelope")
+            encode(event)  # Reject nonfinite JSON too.
+            if event_kind == "source":
+                if not isinstance(event["rows"], dict) or not isinstance(event["inputs"], dict):
+                    raise ValueError("invalid source")
+                for key in ("source_input_revision", "template", "engine_version"):
+                    if not isinstance(event[key], str):
+                        raise ValueError("invalid source metadata")
+                if set(event["row_order"]) != set(event["rows"]):
+                    raise ValueError("invalid source order")
+                if event["source_input_revision"] != digest({"template": event["template"], "inputs": event["inputs"]}):
+                    raise ValueError("invalid input fingerprint")
+                for i, rid in enumerate(event["row_order"]):
+                    row = event["rows"][rid]
+                    BarRow(**row)
+                    if rid != digest([event["id"], i, row]):
+                        raise ValueError("source row fingerprint mismatch")
+            elif event_kind in {"correction", "confirmation"}:
+                BarRow(**event["original_row"])
+                BarRow(**event["corrected_row"])
+                if not isinstance(event["changed_fields"], list):
+                    raise ValueError("invalid delta")
+                if event["changed_fields"] != sorted(k for k in event["original_row"] if event["original_row"][k] != event["corrected_row"][k]):
+                    raise ValueError("invalid changed fields")
+                if event_kind == "correction" and not event["changed_fields"]:
+                    raise ValueError("empty correction")
+                if rid != digest([event_kind, event["source_run_id"], event["source_row_id"], event["corrected_row"]]):
+                    raise ValueError("correction/confirmation fingerprint mismatch")
+                for field in ("source_run_id", "source_input_revision", "source_row_id"):
+                    if not isinstance(event[field], str):
+                        raise ValueError("invalid binding")
+            out.append(event)
+        except (ValueError, TypeError, KeyError):
+            log.warning("Skipping malformed Classic evidence record %s", rid)
+    return out
+
+
+def event(kind, **fields):
+    return dict(schema_version=1, kind=kind,
+                timestamp=datetime.now(timezone.utc).isoformat(), **fields)
+
+
+def engine_version():
+    # Hash actual engine/rule/gold files, including local changes, not HEAD alone.
+    root = Path(__file__).resolve().parents[1]
+    files = sorted((root / "vistadetail" / "engine").rglob("*.py"))
+    files += sorted((root / "vistadetail" / "overrides").glob("*.csv"))
+    return digest({str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
+                   for p in files})
+
+
+def snapshot(owner, template, inputs, bars, *, params=None, template_version=None):
+    run_id = str(uuid4())
+    revision = digest({"template": template, "inputs": inputs})
+    rows = {digest([run_id, i, asdict(b)]): asdict(b) for i, b in enumerate(bars)}
+    source = event("source", id=run_id, source_run_id=run_id,
+                   source_input_revision=revision, template=template, inputs=inputs,
+                   engine_version=engine_version(), template_version=template_version, params=params,
+                   rows=rows, row_order=list(rows),
+                   trust_state="ENGINE_GENERATED")
+    append(owner, [source])
+    return source
+
+
+def resolve(owner, template, inputs, run_id, revision, submitted, *, editor=None, context=None):
+    from api.serializers import bar_row_from_dict
+    from vistadetail.engine.calculator import _validate_bend_dims, _validate_stock_length
+    from vistadetail.engine.reasoning_logger import ReasoningLogger
+
+    sources = read(owner, run_id, "source") if run_id else []
+    if not sources:
+        raise ValueError("Source run missing or unavailable; regenerate and review the barlist")
+    source = sources[0]
+    if revision != source["source_input_revision"] or revision != digest({"template": template, "inputs": inputs}):
+        raise ValueError("Stale correction: source input revision does not match; regenerate and review")
+    if source["template"] != template:
+        raise ValueError("Source template mismatch")
+    if source["engine_version"] != engine_version():
+        raise ValueError("Source engine version changed; regenerate and review")
+    # Missing, duplicate, foreign or newly added rows require explicit future
+    # reconciliation. Reordering is safe because all identities are run-scoped.
+    if submitted is None:
+        submitted = [{"source_row_id": rid} for rid in source["row_order"]]
+        unchanged = True
+    else:
+        unchanged = False
+    ids = [r.get("source_row_id") for r in submitted]
+    if any(not isinstance(i, str) for i in ids) or len(set(ids)) != len(ids) or set(ids) != set(source["rows"]):
+        raise ValueError("Source rows missing, added, duplicated or from another run; review required")
+
+    confirmations = {r["id"] for r in read(owner, kind="confirmation")}
+    bars, states, pending = [], [], []
+    for client, rid in zip(submitted, ids):
+        original = source["rows"][rid]
+        if unchanged:
+            corrected = dict(original)
+        else:
+            # Client labels cannot rewrite immutable provenance or clear flags.
+            for key in ("source_rule", "rule_mark", "review_flag"):
+                if client.get(key, "") != original[key]:
+                    raise ValueError(f"{key} is source-owned and cannot be overridden")
+            corrected = asdict(bar_row_from_dict(client))
+            # Equal numeric values retain the source representation (63 vs
+            # 63.0 must not split confirmation/idempotency identities).
+            corrected = {k: original[k] if v == original[k] else v for k, v in corrected.items()}
+        changed = sorted(k for k in original if original[k] != corrected[k])
+        from vistadetail.engine.bend_types import BEND_TYPE_DIMS
+        geometry_changed = any(k in {"shape", "bend_type"} or k.startswith("leg_") for k in changed)
+        if geometry_changed and corrected["shape"] != "Str" and corrected["bend_type"] not in BEND_TYPE_DIMS:
+            raise ValueError("Edited bend geometry requires a recognized bend type; review required")
+        if "bend_type" in changed and corrected["bend_type"] and corrected["bend_type"] not in BEND_TYPE_DIMS:
+            raise ValueError("Unsupported bend type; review required")
+        correction_id = digest(["correction", source["id"], rid, corrected]) if changed else None
+        if changed:
+            pending.append(event("correction", id=correction_id,
+                source_run_id=source["id"], source_input_revision=revision,
+                source_row_id=rid, template=template, inputs=source["inputs"],
+                engine_version=source["engine_version"], original_row=original,
+                corrected_row=corrected, changed_fields=changed,
+                provenance={"actor_id": owner, "claimed_editor": editor or None, "origin": "classic_validated_export"},
+                job_context=context or None, template_version=source.get("template_version"),
+                review_state="UNREVIEWED", trust_state="HUMAN_EDITED", gold=False))
+        b = ExportBarRow(**corrected, correction_id=correction_id,
+                         source_run_id=run_id, source_input_revision=revision, source_row_id=rid)
+        # Run the same conservative engine gates, retain all original flags.
+        logger = ReasoningLogger(None)
+        _validate_bend_dims([b], logger)
+        _validate_stock_length([b], logger)
+        # Gates add warnings, never engineering changes. Avoid duplicate flags.
+        b.review_flag = " | ".join(dict.fromkeys(b.review_flag.split(" | "))) if b.review_flag else ""
+        confirmation_id = digest(["confirmation", source["id"], rid, corrected])
+        confirmed = confirmation_id in confirmations
+        b.trust_state = "HUMAN_CONFIRMED" if confirmed else "HUMAN_EDITED" if changed else "ENGINE_GENERATED"
+        states.append({"source_row_id": rid, "correction_id": correction_id,
+                       "trust_state": "HUMAN_CONFIRMED" if confirmed else "HUMAN_EDITED" if changed else "ENGINE_GENERATED",
+                       "value_origin": "HUMAN_EDITED" if changed else "ENGINE_GENERATED",
+                       "final_row": asdict(b)})
+        bars.append(b)
+    append(owner, pending)
+    evidence = event("validated_export", id=digest(["export", run_id, states]),
+                     source_run_id=run_id, source_input_revision=revision,
+                     rows=states, job_context=None, source_params=source.get("params"))
+    return bars, evidence
+
+
+def confirm(owner, run_id, row_id, correction_id=None):
+    sources = read(owner, run_id, "source")
+    if not sources or row_id not in sources[0]["rows"]:
+        raise ValueError("Unknown source run/row")
+    source = sources[0]
+    original = source["rows"][row_id]
+    corrected, changed = original, []
+    if correction_id:
+        corrections = read(owner, correction_id, "correction")
+        if not corrections or corrections[0]["source_run_id"] != run_id or corrections[0]["source_row_id"] != row_id:
+            raise ValueError("Correction does not belong to this source row")
+        corrected = corrections[0]["corrected_row"]
+        changed = corrections[0]["changed_fields"]
+    record = event("confirmation", id=digest(["confirmation", run_id, row_id, corrected]),
+        source_run_id=run_id, source_input_revision=source["source_input_revision"],
+        source_row_id=row_id, correction_id=correction_id, original_row=original,
+        corrected_row=corrected, changed_fields=changed, engine_version=source["engine_version"],
+        trust_state="HUMAN_CONFIRMED", review_state="HUMAN_CONFIRMED", gold=False,
+        provenance={"actor_id": owner, "origin": "explicit_confirmation"})
+    append(owner, [record])
+    return record
+
+
+def candidates(owner, reviewed=None):
+    confirmations = {r.get("correction_id") for r in read(owner, kind="confirmation")}
+    result = []
+    for correction in read(owner, kind="correction"):
+        is_reviewed = correction["id"] in confirmations
+        if reviewed is None or reviewed == is_reviewed:
+            result.append({**correction, "reviewed": is_reviewed,
+                           "review_state": "HUMAN_CONFIRMED" if is_reviewed else "UNREVIEWED",
+                           "candidate_state": "REGRESSION_CANDIDATE" if is_reviewed else "AWAITING_REVIEW",
+                           "gold": False})
+    return result

@@ -208,19 +208,33 @@ class TestLowerBound:
 
 pytest.importorskip("fastapi", reason="API deps not installed")
 
-from api.main import CutPlanRequest, cut_plan, export_cutplan  # noqa: E402
+from api.main import CutPlanRequest, cut_plan as _cut_plan_route, export_cutplan as _export_cutplan_route  # noqa: E402
+from functools import partial
+
+# Direct route calls explicitly supply the local authenticated identity.
+cut_plan = partial(_cut_plan_route, user=None)
+export_cutplan = partial(_export_cutplan_route, user=None)
 from api.serializers import bar_row_to_dict, cut_plan_to_dict  # noqa: E402
 
 
 def _req(bars: list[BarRow], **kw) -> CutPlanRequest:
+    from api import classic_evidence
+    source = classic_evidence.snapshot(None, "Straight Headwall", {}, bars)
     return CutPlanRequest(
         template="Straight Headwall",
-        bars=[bar_row_to_dict(b) for b in bars],
+        source_run_id=source["id"], source_input_revision=source["source_input_revision"],
+        bars=[{**bar_row_to_dict(b), "source_row_id": rid} for rid, b in zip(source["rows"], bars)],
         **kw,
     )
 
 
 class TestCutPlanRoute:
+    @pytest.fixture(autouse=True)
+    def isolated_bank(self, monkeypatch, tmp_path):
+        from api import history, db
+        monkeypatch.setattr(history, "_DB_PATH", tmp_path / "history.db")
+        monkeypatch.setattr(db, "HAS_DB", False)
+
     def test_returns_a_plan_for_client_supplied_rows(self):
         out = cut_plan(_req([
             BarRow(mark="A", size="#3", qty=940, length_in=36.0),

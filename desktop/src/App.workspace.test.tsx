@@ -318,6 +318,38 @@ describe('setup → detailing', () => {
 // ── Editing from the detailing state ───────────────────────────────────────
 
 describe('edit dimensions', () => {
+  it('invalidates a source-bound edited result when inputs change, then exports only run B', async () => {
+    const { downloadExport } = await import('./api')
+    api.generateBarlist.mockImplementationOnce(async (_template, inputs) => ({
+      ...RESULT, source_inputs: inputs, source_run_id: 'run-A', source_input_revision: 'revision-A',
+      bars: BARS.map((b, i) => ({ ...b, source_row_id: `A-${i}` })),
+    }))
+    await mountApp()
+    await generate()
+    fireEvent.click(screen.getByRole('button', { name: /review & correct/i }))
+    const grid = document.querySelector('.review-wrap')!
+    const qty = [...grid.querySelectorAll('tbody input')].find(i => (i as HTMLInputElement).value === '12')!
+    fireEvent.change(qty, { target: { value: '99' } })
+    fireEvent.click(within(grid as HTMLElement).getByRole('button', { name: 'Done' }))
+    fireEvent.click(screen.getByRole('button', { name: /edit dimensions/i }))
+    fireEvent.change(screen.getByLabelText('Y -- Exterior Depth (ft)'), { target: { value: `7'-0"` } })
+    await waitFor(() => expect(barlistPane()).toBeNull())
+    api.generateBarlist.mockImplementationOnce(async (_template, inputs) => ({
+      ...RESULT, source_inputs: inputs, source_run_id: 'run-B', source_input_revision: 'revision-B',
+      bars: BARS.map((b, i) => ({ ...b, source_row_id: `B-${i}` })),
+    }))
+    await generate()
+    const workspace = document.querySelector('.ws-bar') as HTMLElement
+    fireEvent.click(within(workspace).getByRole('button', { name: /^export/i }))
+    fireEvent.click(within(workspace).getByRole('menuitem', { name: 'CSV' }))
+    await waitFor(() => expect(downloadExport).toHaveBeenCalled())
+    const payload = vi.mocked(downloadExport).mock.calls[0][5]!
+    expect(payload.sourceRunId).toBe('run-B')
+    expect(payload.sourceInputRevision).toBe('revision-B')
+    expect(payload.bars[0].qty).toBe(12)
+    expect(payload.bars.every(b => b.source_row_id?.startsWith('B-'))).toBe(true)
+  })
+
   it('reopens the same form, with what was typed still in it', async () => {
     await mountApp()
     fireEvent.change(screen.getByLabelText('X -- Exterior Width (ft)'), { target: { value: `6'-0"` } })

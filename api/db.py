@@ -89,6 +89,12 @@ def _conn():
 # test in test_reviews_store.py keeps the two stores from drifting.
 
 TABLES: dict[str, dict[str, str]] = {
+    "classic_evidence": {
+        "id": "TEXT PRIMARY KEY",
+        "owner": "TEXT NOT NULL",
+        "kind": "TEXT NOT NULL",
+        "payload": "TEXT NOT NULL",
+    },
     "subscriptions": {
         "clerk_user_id":          "TEXT PRIMARY KEY",
         "stripe_customer_id":     "TEXT",

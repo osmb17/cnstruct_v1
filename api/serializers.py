@@ -139,7 +139,7 @@ def bar_row_to_dict(b: BarRow) -> dict[str, Any]:
         "mark": b.mark,
         "size": b.size,
         "qty": b.qty,
-        "length_in": round(b.length_in, 4),
+        "length_in": b.length_in,
         "length": b.length_ft_in,
         "shape": b.shape,
         "bend_type": b.bend_type,
@@ -171,36 +171,87 @@ def bar_row_to_dict(b: BarRow) -> dict[str, Any]:
 
 
 def bar_row_from_dict(d: dict[str, Any]) -> BarRow:
-    """Inverse of bar_row_to_dict — rebuild a BarRow from client JSON.
+    """Strict structural parsing; this function alone grants no provenance.
 
-    Used by the export endpoints when the client sends its on-screen (possibly
-    user-edited) rows instead of re-running the engine. Reads the raw inch
-    values; the formatted strings are display-only and ignored.
+    Callers must bind rows to server-owned source evidence before exporting.
+    Raw values are inches; explicit edit_fields carry review-grid dimension
+    text. Other formatted/thumbnail fields are display-only.
     """
-    legs = d.get("legs") or {}
+    import math
+    import re
+    import unicodedata
+    from decimal import Decimal, InvalidOperation
+    from vistadetail.engine.gold_overrides import _row_to_barrow
+    from web.shapes import _ALL_SHAPES
 
-    def _leg(k: str) -> float | None:
-        v = legs.get(k)
-        v = v.get("in") if isinstance(v, dict) else v
-        return float(v) if v is not None else None
+    if not isinstance(d, dict):
+        raise ValueError("Expected a row object")
+    allowed = {"mark", "size", "qty", "length_in", "length", "shape", "bend_type", "shape_uri",
+               "bend_num", "legs", "notes", "ref", "review_flag", "source_rule", "rule_mark",
+               "source_row_id", "trust_state", "edit_fields"}
+    if set(d) - allowed:
+        raise ValueError("Unsupported row fields: " + ", ".join(sorted(set(d) - allowed)))
+    for key in ("mark", "size", "shape", "bend_type", "notes", "ref", "review_flag", "source_rule", "rule_mark"):
+        value = d.get(key, "")
+        if not isinstance(value, str) or any(unicodedata.category(c) in {"Cc", "Cs"} for c in value):
+            raise ValueError(f"{key}: expected text without control characters")
+    for key in ("mark", "size", "shape"):
+        if not d.get(key, "").strip():
+            raise ValueError(f"{key}: required")
+    if d["shape"] not in {*_ALL_SHAPES, "Spiral"}:
+        raise ValueError("shape: unsupported representation")
+    if isinstance(d.get("qty"), (bool, dict, list)) or d.get("qty") is None:
+        raise ValueError("qty: expected a positive integer")
+    legs = d.get("legs")
+    if not isinstance(legs, dict) or set(legs) - set("abcdefgokjr"):
+        raise ValueError("legs: expected named bend dimensions")
+    edits = d.get("edit_fields", {})
+    if not isinstance(edits, dict) or set(edits) - {"length", *"abcdefgokjr"}:
+        raise ValueError("edit_fields: unsupported field")
+    if any(not isinstance(v, str) or any(unicodedata.category(c) in {"Cc", "Cs"} for c in v) for v in edits.values()):
+        raise ValueError("edit_fields: expected dimension text")
 
-    return BarRow(
-        mark=str(d.get("mark") or ""),
-        size=str(d.get("size") or ""),
-        qty=int(d.get("qty") or 0),
-        length_in=float(d.get("length_in") or 0.0),
-        shape=str(d.get("shape") or "Str"),
-        bend_type=str(d.get("bend_type") or ""),
-        leg_a_in=_leg("a"), leg_b_in=_leg("b"), leg_c_in=_leg("c"),
-        leg_d_in=_leg("d"), leg_e_in=_leg("e"), leg_f_in=_leg("f"),
-        leg_g_in=_leg("g"), leg_o_in=_leg("o"), leg_k_in=_leg("k"),
-        leg_j_in=_leg("j"), leg_r_in=_leg("r"),
-        notes=str(d.get("notes") or ""),
-        ref=str(d.get("ref") or ""),
-        review_flag=str(d.get("review_flag") or ""),
-        source_rule=str(d.get("source_rule") or "edited_rows"),
-        rule_mark=str(d.get("rule_mark") or ""),
-    )
+    def raw(value, label):
+        if isinstance(value, (bool, dict, list)):
+            raise ValueError(f"{label}: expected a numeric dimension")
+        return "" if value is None else str(value)
+
+    # Review grid uses feet-inches text; raw *_in values remain inches.
+    # Normalize the common 5-3 shorthand to the same strict gold parser. A
+    # bare review number retains the existing grid's decimal-feet convention.
+    for key, value in edits.items():
+        value = value.strip()
+        if re.fullmatch(r"\d+\s*-\s*\d+(?:\.\d+)?(?:\s+\d+/\d+)?", value):
+            value = value.replace("-", "'-", 1) + '\"'
+        elif value and re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?", value):
+            value = str(float(value) * 12)
+        edits = {**edits, key: value}
+    try:
+        qty = Decimal(str(d["qty"]))
+        if not qty.is_finite() or qty > 9007199254740991:
+            raise ValueError("qty: exceeds JSON/JavaScript safe integer representation")
+    except InvalidOperation as exc:
+        raise ValueError("qty: invalid integer") from exc
+    row = {"Mark": d["mark"], "Size": d["size"], "Qty": str(d["qty"]),
+           "Length": edits.get("length", raw(d.get("length_in"), "length_in")),
+           "Shape": d["shape"], "Bend #": d.get("bend_type", ""),
+           "Notes": d.get("notes", ""), "Ref": d.get("ref", "")}
+    for letter in "abcdefgokjr":
+        value = legs.get(letter)
+        if isinstance(value, dict):
+            if "in" not in value:
+                raise ValueError(f"leg {letter}: missing inches")
+            value = value["in"]
+        row[f"Leg {letter.upper()}"] = edits.get(letter, raw(value, letter))
+    # Reuse the hardened gold-input numeric parser; parsing here confers NO gold
+    # provenance. All trust/source labels are assigned by the source-run layer.
+    bar = _row_to_barrow(row)
+    assert bar is not None
+    if not math.isfinite(bar.length_in * bar.qty):
+        raise ValueError("length/quantity: numeric overflow")
+    for key in ("source_rule", "rule_mark", "review_flag", "notes", "ref"):
+        setattr(bar, key, d.get(key, ""))
+    return bar
 
 
 def cut_plan_to_dict(
