@@ -28,6 +28,22 @@ interface Props {
   // "Explain what changed" — the most instructive thing Ray can show.
   prevInputs?: FormState | null
   seed?: RaySeed | null
+  // Phone: the corner dock button covers schedule rows, so the phone shell
+  // renders its own entry points and asks the panel not to draw the dock.
+  // Desktop never passes this; nothing changes there.
+  hideDock?: boolean
+  // Bumped by an external entry point (the phone's bottom bar) to open the
+  // drawer. Undefined on desktop, where the dock button is the only opener.
+  openSignal?: number
+  // What the user is looking at, so the drawer can say what Ray is being
+  // asked about: the structure, the drawing view, the selected mark.
+  context?: RayContext | null
+}
+
+export interface RayContext {
+  structure: string
+  view?: string | null
+  mark?: string | null
 }
 
 // ── Tiny markdown renderer ────────────────────────────────────────────────
@@ -80,6 +96,7 @@ export function Markdown({ text }: { text: string }) {
 
 export default function RayPanel({
   template, inputs, resultNonce, hasResult, mascot, prevInputs, seed,
+  hideDock = false, openSignal, context,
 }: Props) {
   const [enabled, setEnabled] = useState<boolean | null>(null)
   // Ray lives in a right-side drawer: the barlist stays readable while he
@@ -104,6 +121,16 @@ export default function RayPanel({
   // thread rather than a stale copy captured at effect-definition time.
   const messagesRef = useRef<ChatMessage[]>([])
   const thinkingRef = useRef(false)
+  // Latest context without re-creating `send` on every selection change.
+  const contextRef = useRef<RayContext | null | undefined>(context)
+  useEffect(() => { contextRef.current = context }, [context])
+  // An external opener (the phone's bottom bar) bumps openSignal; adopt it
+  // during render so the drawer opens on that same pass.
+  const [seenOpenSignal, setSeenOpenSignal] = useState(openSignal)
+  if (openSignal !== seenOpenSignal) {
+    setSeenOpenSignal(openSignal)
+    if (openSignal !== undefined && openSignal > 0) setOpen(true)
+  }
 
   // Know whether a key is configured (server env or local config).
   useEffect(() => { assistantStatus().then(setEnabled) }, [])
@@ -162,7 +189,17 @@ export default function RayPanel({
     setThinking(true)
     setError(null)
     try {
-      const reply = await assistantChat(template, inputs, next)
+      // Context handoff: the thread on screen keeps the words the user typed;
+      // the copy sent to Ray carries where they are looking (structure, view,
+      // selected mark) ahead of the newest question, so "where does this bar
+      // go?" has a bar. Only when the shell supplied a context.
+      const ctx = contextRef.current
+      const outgoing = ctx?.mark
+        ? next.map((m, i) => (i === next.length - 1
+            ? { ...m, content: `[Looking at ${ctx.structure}${ctx.view ? `, ${ctx.view}` : ''}, mark ${ctx.mark}] ${m.content}` }
+            : m))
+        : next
+      const reply = await assistantChat(template, inputs, outgoing)
       const withReply: ChatMessage[] = [...next, { role: 'assistant', content: reply }]
       messagesRef.current = withReply
       setMessages(withReply)
@@ -283,6 +320,25 @@ export default function RayPanel({
         what it does and where the numbers come from.</p>
       )}
 
+      {/* A mark is selected (phone shell): the questions a detailer asks
+          about one bar, ready to tap. Each goes through send(), so the
+          selected-mark context rides along with it. */}
+      {hasResult && context?.mark && !thinking && (
+        <div className="ray-mark-asks">
+          <span className="ray-mark-asks-label">About MK {context.mark}</span>
+          {[
+            'Where does this bar go?',
+            'Why is this length what it is?',
+            'What does this bend mean?',
+            'Show me the dimensions used for this bar.',
+          ].map((q) => (
+            <button key={q} type="button" className="ray-mark-ask" onClick={() => void send(q)}>
+              {q}
+            </button>
+          ))}
+        </div>
+      )}
+
       {showButtons && (
         <div className="ray-actions">
           <button className="ray-explain-btn" onClick={explainBarlist} disabled={enabled === null}>
@@ -334,7 +390,7 @@ export default function RayPanel({
   // positioning, and so the drawer overlays the barlist instead of shifting it.
   return createPortal(
     <>
-      <button
+      {!hideDock && <button
         ref={fabRef}
         className={`ray-dock${open ? ' is-open' : ''}`}
         onClick={() => setOpen((o) => !o)}
@@ -345,7 +401,7 @@ export default function RayPanel({
         <MascotIcon size={26} src={mascot} />
         <span className="ray-dock-label">Ray</span>
         {unread && !open && <span className="ray-dock-dot" aria-hidden />}
-      </button>
+      </button>}
 
       {/* Scrim only matters on narrow screens, where the drawer covers the
           table; on desktop the table stays visible and clickable beside it. */}
@@ -364,9 +420,17 @@ export default function RayPanel({
           <button className="ray-close" onClick={() => setOpen(false)} aria-label="Close">×</button>
         </div>
 
+        {context && (
+          <div className="ray-context" aria-label="What Ray is looking at">
+            <span className="ray-context-item">{context.structure}</span>
+            {context.view && <span className="ray-context-item">{context.view}</span>}
+            {context.mark && <span className="ray-context-item is-mark">MK {context.mark}</span>}
+          </div>
+        )}
+
         <div className="ray-drawer-body">{body}</div>
 
-        {enabled !== false && (explanation || messages.length > 0) && !explaining && (
+        {enabled !== false && (explanation || messages.length > 0 || context?.mark) && !explaining && (
           <div className="ray-ask">
             <textarea rows={1} placeholder="Ask Ray a follow-up…" value={draft}
               onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown} />

@@ -44,8 +44,15 @@ import {
   SPLIT_DEFAULT, SPLIT_STEP, clampSplit, isDetailing, readSplit, summarizeInputs, writeSplit,
 } from './lib/workspace'
 import ProfilePanel from './components/ProfilePanel'
+import MascotIcon from './components/MascotIcon'
+import { useIsPhone } from './lib/useIsPhone'
+import MobileBarlist from './components/mobile/MobileBarlist'
+import MobileMarkSheet from './components/mobile/MobileMarkSheet'
+import MobileJobsSheet from './components/mobile/MobileJobsSheet'
 import { EMPTY_PROFILE, fetchProfile, type Profile } from './api'
 import './App.css'
+// After App.css on purpose: the phone rules win ties on equal specificity.
+import './mobile.css'
 
 const MODE_TITLES: Record<AppMode, string> = {
   classic: 'Rebar Detail Generator',
@@ -204,6 +211,29 @@ export default function App() {
   // (set when reopening a saved job, so the picker doesn't pop over restored inputs).
   const suppressAutoOpen = useRef(false)
   const [mascot, setMascot] = useState<string | null>(null)
+
+  // ── Phone shell ──────────────────────────────────────────────────────────
+  // Below 700px Classic swaps a few presentations (the schedule becomes cards,
+  // the view pager becomes a tab strip, Saved Jobs moves off the page into a
+  // sheet, Ray loses its corner dock). Same data, same handlers, same
+  // selection index; nothing here is rendered at tablet or desktop width.
+  const isPhone = useIsPhone()
+  const [rayOpenSignal, setRayOpenSignal] = useState(0)
+  // The mark sheet is for a tag tapped ON THE DRAWING, where there is no row
+  // to read. A card tapped in the schedule pins its tag but keeps the sheet
+  // down: the card itself is already open under the finger.
+  const [markSheet, setMarkSheet] = useState(false)
+  const drawingRef = useRef<HTMLElement>(null)
+  const barlistRef = useRef<HTMLElement>(null)
+  // Touch paging of the drawing gallery: a horizontal swipe on the stage.
+  const swipeStart = useRef<{ x: number; y: number } | null>(null)
+  // Keep the active view's tab in sight in the phone's view strip, however the
+  // view was reached (tab, swipe, or the gallery reloading).
+  useEffect(() => {
+    if (!isPhone) return
+    document.querySelector('.m-view.is-active')
+      ?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [isPhone, viewIdx, views])
 
   // Caltrans standard-plan picker
   const [stdTable, setStdTable] = useState<StandardTable | null>(null)
@@ -778,11 +808,22 @@ export default function App() {
   )
 
   return (
-    <div className={`app mode-${mode}`}>
+    <div className={`app mode-${mode}${isPhone ? ' is-phone' : ''}${isPhone && markSheet && tagPinned != null ? ' has-mark' : ''}`}>
       <header className="topbar">
         <span className="logo">CNSTRUCT</span>
         <span className="title">{MODE_TITLES[mode]}</span>
         <ModeSwitch mode={mode} onChange={changeMode} />
+        {isPhone && mode === 'classic' && (
+          <button type="button" className="m-jobs-btn" onClick={openHistory}
+            aria-label="Jobs and history" title="Saved jobs">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+              strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="8" cy="8" r="6.2" />
+              <path d="M8 4.6V8l2.4 1.5" />
+            </svg>
+            Jobs
+          </button>
+        )}
         <span className="badge">Vista Steel</span>
         {/* Business Profile lives in the avatar menu. UserButton needs
             ClerkProvider; the dev layout preview renders <App/> without one,
@@ -959,7 +1000,7 @@ export default function App() {
             {loading ? 'Generating…' : 'Generate detail'}
           </button>
 
-          {historyEntries.length > 0 && (
+          {!isPhone && historyEntries.length > 0 && (
             <div className="side-jobs">
               <label className="control-label">Saved Jobs</label>
               {historyEntries.slice(0, 6).map((e) => (
@@ -1102,7 +1143,7 @@ export default function App() {
                 }
               : undefined}
           >
-            <section className="ws-pane ws-drawing">
+            <section className="ws-pane ws-drawing" ref={drawingRef}>
               {booting && !error && (
                 <div className="placeholder">
                   <div className="placeholder-icon">▦</div>
@@ -1123,7 +1164,20 @@ export default function App() {
                       setViewIdx((idx + d + views.length) % views.length)
                     return (
                       <div className="diagram-wrap">
-                        <div className="diagram-stage">
+                        <div className="diagram-stage"
+                             onTouchStart={isPhone && multi ? (e) => {
+                               const t = e.touches[0]
+                               swipeStart.current = { x: t.clientX, y: t.clientY }
+                             } : undefined}
+                             onTouchEnd={isPhone && multi ? (e) => {
+                               const s0 = swipeStart.current
+                               swipeStart.current = null
+                               if (!s0) return
+                               const t = e.changedTouches[0]
+                               const dx = t.clientX - s0.x, dy = t.clientY - s0.y
+                               // A deliberate sideways swipe, not a scroll or a tap.
+                               if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1)
+                             } : undefined}>
                           {/* Shrink-wraps the image so hotspot percentages map to
                               the drawing, not to the wider stage. */}
                           <div className="diagram-canvas">
@@ -1153,7 +1207,7 @@ export default function App() {
                                   bars={bars} barZones={bz} zones={zs}
                                   tagLayout={view.tag_layout}
                                   hoveredIndex={tagHover} selectedIndex={tagPinned}
-                                  showAll onSelect={setTagPinned}
+                                  showAll onSelect={(i) => { setTagPinned(i); setMarkSheet(i != null) }}
                                 />
                               )
                             })()}
@@ -1169,6 +1223,22 @@ export default function App() {
                             destination -- the gallery mixes plans, cuts and
                             the iso, and which one you want is the whole
                             question. */}
+                        {isPhone && multi ? (
+                          /* Phone: every view by name in one strip that scrolls
+                             sideways, the active one underlined. Replaces the
+                             prev/next flags, whose destination names had
+                             nowhere to go at 390px and clipped off the edge. */
+                          <div className="m-views" role="tablist" aria-label="Drawing views">
+                            {views.map((v, i) => (
+                              <button key={v.name} type="button" role="tab"
+                                      aria-selected={i === idx}
+                                      className={'m-view' + (i === idx ? ' is-active' : '')}
+                                      onClick={() => setViewIdx(i)}>
+                                {v.name}
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
                         <div className="diagram-caption">
                           {multi && (() => {
                             const prev = views[(idx - 1 + views.length) % views.length]
@@ -1208,6 +1278,7 @@ export default function App() {
                             )
                           })()}
                         </div>
+                        )}
                       </div>
                     )
                   })()}
@@ -1249,7 +1320,7 @@ export default function App() {
             )}
 
             {detailing && result && (
-              <section className="ws-pane ws-barlist">
+              <section className="ws-pane ws-barlist" ref={barlistRef}>
                 {/* ReviewTable stays mounted (hidden) while review mode is off so
                     toggling out and back never wipes Dane's in-progress drafts —
                     a fresh barlist (new nonce) is what starts a fresh session. */}
@@ -1265,7 +1336,18 @@ export default function App() {
                     onDone={onDoneReview}
                   />
                 </div>
-                {!reviewing && (
+                {!reviewing && isPhone && (
+                  <MobileBarlist
+                    bars={result.bars}
+                    selectedIndex={tagPinned}
+                    onSelect={(i) => { setMarkSheet(false); setTagPinned((p) => (p === i ? null : i)) }}
+                    onAskRay={(bar) => setRaySeed({
+                      question: askRayQuestion(bar),
+                      nonce: Date.now(),
+                    })}
+                  />
+                )}
+                {!reviewing && !isPhone && (
                   <div className="ws-table">
                     <BarlistTable
                       bars={result.bars}
@@ -1292,8 +1374,58 @@ export default function App() {
               mascot={mascot}
               prevInputs={prevInputs}
               seed={raySeed}
+              hideDock={isPhone}
+              openSignal={rayOpenSignal}
+              context={isPhone ? {
+                structure: selected,
+                view: views[Math.min(viewIdx, Math.max(0, views.length - 1))]?.name ?? null,
+                mark: tagPinned != null ? (result.bars[tagPinned]?.mark ?? null) : null,
+              } : null}
             />
           )}
+
+          {/* Phone: the selected mark's card, above the bottom bar, and the
+              bottom bar itself (jump to the drawing, jump to the schedule,
+              open Ray). Both exist only in the detailing state on a phone. */}
+          {isPhone && detailing && result && !reviewing && (() => {
+            const bar = markSheet && tagPinned != null ? result.bars[tagPinned] : null
+            const pinnedBar = tagPinned != null ? result.bars[tagPinned] : null
+            const viewName = views[Math.min(viewIdx, Math.max(0, views.length - 1))]?.name
+            const askAbout = (b: Bar) => setRaySeed({
+              question: `About ${selected}${viewName ? `, ${viewName}` : ''}: ` + askRayQuestion(b),
+              nonce: Date.now(),
+            })
+            return (
+              <>
+                {bar && (
+                  <MobileMarkSheet
+                    bar={bar}
+                    viewName={viewName}
+                    onClose={() => setMarkSheet(false)}
+                    onAskRay={askAbout}
+                    onShowInList={() => {
+                      // The selected card, not the top of the schedule.
+                      const card = barlistRef.current?.querySelector('.m-bar.is-selected')
+                      ;(card ?? barlistRef.current)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+                    }}
+                  />
+                )}
+                <nav className="m-bar-nav" aria-label="Detail navigation">
+                  <button type="button" onClick={() => drawingRef.current?.scrollIntoView({ behavior: 'smooth' })}>
+                    Drawing
+                  </button>
+                  <button type="button" onClick={() => barlistRef.current?.scrollIntoView({ behavior: 'smooth' })}>
+                    Barlist
+                  </button>
+                  <button type="button" className="m-bar-nav-ray"
+                    onClick={() => setRayOpenSignal((n) => n + 1)}>
+                    <MascotIcon size={18} src={mascot} />
+                    {pinnedBar ? `Ask Ray · MK ${pinnedBar.mark}` : 'Ask Ray'}
+                  </button>
+                </nav>
+              </>
+            )
+          })()}
 
           {/* Expanded diagram: same view, every bar tag on. There is no barlist
               to hover in here, so showAll is the only sensible state. */}
@@ -1322,7 +1454,7 @@ export default function App() {
                         bars={bars} barZones={bz} zones={zs}
                                   tagLayout={view.tag_layout}
                         hoveredIndex={tagHover} selectedIndex={tagPinned}
-                        showAll onSelect={setTagPinned}
+                        showAll onSelect={(i) => { setTagPinned(i); setMarkSheet(i != null); if (i != null) setDiagFull(false) }}
                       />
                     )}
                   </div>
@@ -1353,14 +1485,21 @@ export default function App() {
         />
       )}
 
-      {mode === 'classic' && showHistory && (
+      {mode === 'classic' && showHistory && (isPhone ? (
+        <MobileJobsSheet
+          entries={historyEntries}
+          onOpen={onOpenRun}
+          onDelete={onDeleteRun}
+          onClose={() => setShowHistory(false)}
+        />
+      ) : (
         <HistoryPanel
           entries={historyEntries}
           onOpen={onOpenRun}
           onDelete={onDeleteRun}
           onClose={() => setShowHistory(false)}
         />
-      )}
+      ))}
 
       {/* Orders opens from the avatar menu, so it renders over any mode
           (opening an order jumps to the generator). */}

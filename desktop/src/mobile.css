@@ -1,0 +1,558 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   CLASSIC · PHONE SHELL
+   ───────────────────────────────────────────────────────────────────────────
+   Every rule here is rooted in `.app.is-phone`, which App.tsx sets from the
+   same media query (max-width: 700px, lib/useIsPhone.ts) that decides which
+   components mount. Nothing in this file can reach a tablet or a desktop.
+   It reads the --cn-* tokens from index.css and leaves App.css alone: where a
+   phone needs to override an App.css rule, the selector is repeated here with
+   `.is-phone` added, which is always at least as specific and loads later.
+
+   The phone workflow this serves: Structure / Inputs → Generate → Drawing →
+   Barlist → Ask Ray. PRO and Cut Plan are untouched by design.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Top bar: one row. Logo, mode tabs, Jobs, avatar. The product title is
+      dropped (the mark says it) so the tabs never wrap under the logo. ──── */
+.app.is-phone.mode-classic .topbar {
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 6px 12px;
+  min-height: 46px;
+}
+.app.is-phone.mode-classic .topbar .title { display: none; }
+.app.is-phone.mode-classic .mode-switch { margin-left: 4px; }
+.app.is-phone.mode-classic .mode-switch-btn { padding: 8px 8px 7px; font-size: 0.8rem; }
+.app.is-phone.mode-classic .topbar .badge { display: none; }
+/* The dev-preview stand-ins for the avatar menu wrap into rows on a phone;
+   they are not in the shipped header, so keep them off the phone shell. */
+.app.is-phone.mode-classic .topbar .profile-btn { display: none; }
+
+.app.is-phone .m-jobs-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 10px;
+  font-family: var(--cn-font-app);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--cn-ink);
+  background: transparent;
+  border: 1px solid var(--cn-rule);
+  border-radius: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.app.is-phone .m-jobs-btn:active { background: var(--cn-selection); }
+
+/* ── Setup page: the form is the page. Comfortable touch rows. ─────────── */
+.app.is-phone .layout .inputs { padding: 10px 16px 20px; }
+.app.is-phone .layout .field { min-height: 44px; }
+.app.is-phone .layout .field-input { height: 38px; min-height: 38px; }
+.app.is-phone .btn-generate {
+  position: sticky;
+  bottom: 10px;
+  z-index: 5;
+  min-height: 50px;
+  font-size: 1rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+}
+
+/* ── Detail header: one row. Name, then the chips, then the actions. ───── */
+.app.is-phone.mode-classic .layout.is-detailing .ws-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  position: sticky;
+  top: 0;
+}
+.app.is-phone.mode-classic .layout.is-detailing .ws-ident {
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  /* Fade the chips out at the right edge rather than cutting them. */
+  -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+  mask-image: linear-gradient(90deg, #000 85%, transparent);
+  padding-right: 18px;
+}
+.app.is-phone.mode-classic .layout.is-detailing .ws-ident::-webkit-scrollbar { display: none; }
+.app.is-phone.mode-classic .layout.is-detailing .ws-structure {
+  flex: 0 0 auto;
+  font-size: 0.86rem;
+}
+.app.is-phone.mode-classic .layout.is-detailing .ws-chip { flex: 0 0 auto; margin-top: 0; }
+/* The first chip is separated from the name like every other chip; the
+   desktop rule hides that rule because the name has its own line there. */
+.app.is-phone.mode-classic .layout.is-detailing .ws-structure + .ws-chip::before {
+  display: inline-block;
+  margin: 0 9px;
+  border-left: 1px solid var(--cn-rule);
+}
+.app.is-phone.mode-classic .layout.is-detailing .ws-actions { gap: 6px; }
+.app.is-phone.mode-classic .layout.is-detailing .ws-edit,
+.app.is-phone.mode-classic .layout.is-detailing .ws-bar .btn-export,
+.app.is-phone.mode-classic .layout.is-detailing .ws-bar .btn-export-main {
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 0.78rem;
+}
+
+/* ── Drawing: the hero. Full width, no side gutters, no sideways pan. ────
+      At canvas widths under 420px DiagramBarTags already keeps every tag
+      within 12px of the drawing (OUT_PAD_NARROW), so the tag gutters App.css
+      reserves at this width were empty paper; the drawing takes them back. */
+.app.is-phone .layout.is-detailing .is-split .ws-drawing {
+  overflow: visible;
+  padding: 14px 0 6px;
+}
+.app.is-phone .layout.is-detailing .is-split .ws-drawing .diagram-row {
+  min-width: 0;
+  /* 14px: a tag may reach 12px past the canvas edge (OUT_PAD_NARROW). */
+  padding: 0 14px;
+  margin-bottom: 0;
+  gap: 10px;
+}
+.app.is-phone .layout.is-detailing .is-split .ws-drawing .diagram-wrap { padding: 0; }
+.app.is-phone .layout.is-detailing .is-split .ws-drawing .diagram-row .diagram-wrap {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.app.is-phone .layout.is-detailing .is-split .ws-drawing .diagram-canvas {
+  display: block;
+  width: 100%;
+}
+.app.is-phone .layout.is-detailing .is-split .ws-drawing .diagram-img {
+  width: 100%;
+  max-width: 100%;
+  max-height: none;
+}
+/* The tags stay their existing size: the 559px tier in App.css sets the
+   type; this file does not shrink an annotation to make it fit. */
+.app.is-phone .layout.is-detailing .ws-drawing .bar-tag { max-width: 132px; }
+.app.is-phone .diagram-expand { width: 40px; height: 40px; font-size: 1.15rem; }
+/* Setup-state drawing (before Generate) is width-governed the same way: the
+   canvas is a block the width of the pane and the image fills it exactly, so
+   the hotspot percentages still map onto the drawing. */
+.app.is-phone .layout:not(.is-detailing) .ws-drawing .diagram-row { padding: 0; }
+.app.is-phone .layout:not(.is-detailing) .ws-drawing .diagram-row .diagram-wrap {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 0 0;
+}
+.app.is-phone .layout:not(.is-detailing) .ws-drawing .diagram-canvas { display: block; width: 100%; }
+.app.is-phone .layout:not(.is-detailing) .ws-drawing .diagram-img { width: 100%; max-height: none; }
+
+/* View strip under the drawing: every view by name, sideways scroll, the
+   active one underlined in the accent like the mode tabs. 44px rows. */
+.app.is-phone .m-views {
+  display: flex;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 0 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  border-top: 1px solid var(--cn-rule-light);
+  border-bottom: 1px solid var(--cn-rule-light);
+  scroll-snap-type: x proximity;
+}
+.app.is-phone .m-views::-webkit-scrollbar { display: none; }
+.app.is-phone .m-view {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 12px;
+  font-family: var(--cn-font-app);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--cn-ink-muted);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  white-space: nowrap;
+  cursor: pointer;
+  scroll-snap-align: center;
+}
+.app.is-phone .m-view.is-active { color: var(--cn-ink); border-bottom-color: var(--cn-accent); }
+
+/* ── Schedule as cards ─────────────────────────────────────────────────── */
+.app.is-phone .layout.is-detailing .ws-barlist {
+  background: var(--cn-panel);
+  border-top: 1px solid var(--cn-rule);
+  /* Clear of the bottom bar and the mark sheet, so the last bars are
+     reachable, never hidden under either. */
+  padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+/* With a mark sheet up, the last cards must still be reachable under it. */
+.app.is-phone.has-mark .layout.is-detailing .ws-barlist {
+  padding-bottom: calc(300px + env(safe-area-inset-bottom, 0px));
+}
+.app.is-phone .m-barlist {
+  display: flex;
+  flex-direction: column;
+}
+.app.is-phone .m-bar {
+  border-bottom: 1px solid var(--cn-rule-light);
+  background: var(--cn-panel);
+  scroll-margin-top: 60px;
+}
+.app.is-phone .m-bar.is-selected {
+  background: var(--cn-selection);
+  box-shadow: inset 3px 0 0 var(--cn-accent);
+}
+.app.is-phone .m-bar.is-review .m-bar-mark::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  vertical-align: 3px;
+  border-radius: 50%;
+  background: var(--cn-redline);
+}
+.app.is-phone .m-bar-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px 20px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 10px 10px 16px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: var(--cn-ink);
+  cursor: pointer;
+  font-family: var(--cn-font-tech);
+  font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+}
+.app.is-phone .m-bar-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.app.is-phone .m-bar-line1 { display: flex; align-items: baseline; gap: 12px; }
+.app.is-phone .m-bar-mark { font-size: 1.08rem; font-weight: 700; letter-spacing: 0.02em; }
+.app.is-phone .m-bar-size { font-size: 0.98rem; font-weight: 600; color: var(--cn-ink-secondary); }
+.app.is-phone .m-bar-qty { font-size: 0.98rem; font-weight: 600; color: var(--cn-ink-secondary); }
+.app.is-phone .m-bar-length { font-size: 1.22rem; font-weight: 700; letter-spacing: 0.01em; }
+.app.is-phone .m-bar-shape {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+}
+.app.is-phone .m-bar-shape-img {
+  width: 84px; height: auto; max-height: 44px; object-fit: contain;
+  /* The thumbnails are white-ground PNGs; multiply drops the white box so the
+     bend sits straight on the panel. */
+  mix-blend-mode: multiply;
+}
+.app.is-phone .m-bar-shape-txt { font-size: 0.78rem; color: var(--cn-ink-muted); }
+.app.is-phone .m-bar-chev {
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--cn-ink-muted);
+  transition: transform 0.15s ease;
+  text-align: center;
+}
+.app.is-phone .m-bar-chev.is-open { transform: rotate(90deg); }
+
+.app.is-phone .m-bar-body {
+  padding: 2px 16px 16px;
+  border-top: 1px dashed var(--cn-rule-light);
+  margin: 0 10px 0 16px;
+  padding-left: 0;
+  padding-right: 0;
+}
+.app.is-phone .m-bar-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+  gap: 10px 8px;
+  margin: 12px 0 0;
+}
+.app.is-phone .m-bar-facts > div { display: flex; flex-direction: column; gap: 2px; }
+.app.is-phone .m-bar-facts dt {
+  font-family: var(--cn-font-app);
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cn-ink-muted);
+}
+.app.is-phone .m-bar-facts dd {
+  margin: 0;
+  font-family: var(--cn-font-tech);
+  font-size: 0.98rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--cn-ink);
+}
+.app.is-phone .m-bar-notes {
+  margin: 12px 0 0;
+  font-family: var(--cn-font-app);
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--cn-ink-secondary);
+}
+.app.is-phone .m-bar-flag {
+  margin: 10px 0 0;
+  font-family: var(--cn-font-app);
+  font-size: 0.82rem;
+  color: var(--cn-redline);
+}
+.app.is-phone .m-bar-ref { margin: 8px 0 0; font-size: 0.78rem; color: var(--cn-ink-muted); }
+.app.is-phone .m-bar-bend { margin-top: 12px; overflow-x: auto; }
+.app.is-phone .m-bar-bend .bend-detail-svg,
+.app.is-phone .m-bar-bend .bend-outline { max-width: 100%; }
+.app.is-phone .m-bar-ask,
+.app.is-phone .m-mark-btn {
+  min-height: 42px;
+  padding: 0 14px;
+  font-family: var(--cn-font-app);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--cn-ink);
+  background: transparent;
+  border: 1px solid var(--cn-rule);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.app.is-phone .m-bar-ask { margin-top: 14px; width: 100%; }
+.app.is-phone .m-bar-ask:active,
+.app.is-phone .m-mark-btn:active { background: var(--cn-selection); }
+
+/* ── Bottom bar: Drawing · Barlist · Ask Ray ───────────────────────────── */
+.app.is-phone .m-bar-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 58;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.6fr;
+  gap: 1px;
+  background: var(--cn-rule);
+  border-top: 1px solid var(--cn-rule);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.app.is-phone .m-bar-nav > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 50px;
+  padding: 0 8px;
+  font-family: var(--cn-font-app);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--cn-ink);
+  background: var(--cn-panel);
+  border: none;
+  border-radius: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app.is-phone .m-bar-nav > button:active { background: var(--cn-selection); }
+.app.is-phone .m-bar-nav .m-bar-nav-ray { background: var(--cn-ink); color: var(--cn-panel); }
+.app.is-phone .m-bar-nav .m-bar-nav-ray svg { flex: none; }
+
+/* ── Selected mark sheet, above the bottom bar ─────────────────────────── */
+.app.is-phone .m-mark {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+  z-index: 59;
+  max-height: 62dvh;
+  overflow-y: auto;
+  padding: 12px 14px 14px;
+  background: var(--cn-sheet);
+  border: 1px solid var(--cn-rule);
+  border-left: 3px solid var(--cn-accent);
+  border-radius: 4px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  font-family: var(--cn-font-tech);
+  font-variant-numeric: tabular-nums;
+}
+.app.is-phone .m-mark-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.app.is-phone .m-mark-ident { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.app.is-phone .m-mark-mk { font-size: 1.1rem; font-weight: 700; letter-spacing: 0.03em; }
+.app.is-phone .m-mark-spec { font-size: 0.86rem; color: var(--cn-ink-secondary); }
+.app.is-phone .m-mark-view { font-family: var(--cn-font-app); color: var(--cn-ink-muted); }
+.app.is-phone .m-mark-close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin: -6px -8px 0 0;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--cn-ink-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.app.is-phone .m-mark-len { margin-top: 6px; font-size: 1.5rem; font-weight: 700; }
+.app.is-phone .m-mark-legs { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 0.86rem; }
+.app.is-phone .m-mark-leg-k { color: var(--cn-ink-muted); font-weight: 600; }
+.app.is-phone .m-mark-actions { display: flex; gap: 8px; margin-top: 12px; }
+.app.is-phone .m-mark-actions .m-mark-btn { flex: 1 1 0; padding: 0 6px; }
+.app.is-phone .m-mark-btn.is-on { border-color: var(--cn-ink); }
+.app.is-phone .m-mark-ray { background: var(--cn-ink); color: var(--cn-panel); border-color: var(--cn-ink); }
+.app.is-phone .m-mark-bend { margin-top: 12px; overflow-x: auto; }
+.app.is-phone .m-mark-bend .bend-detail-svg,
+.app.is-phone .m-mark-bend .bend-outline { max-width: 100%; }
+
+/* ── Ray on a phone ────────────────────────────────────────────────────── */
+/* The drawer keeps its App.css treatment (full width under 720px). The
+   context strip names what Ray is looking at; it is rendered only when the
+   phone shell passes a context. */
+.ray-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--line-soft);
+  font-family: var(--cn-font-app);
+  font-size: 0.72rem;
+  color: var(--cn-ink-muted);
+}
+.ray-context-item {
+  padding: 2px 8px;
+  border: 1px solid var(--cn-rule-light);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.ray-context-item.is-mark {
+  font-family: var(--cn-font-tech);
+  font-weight: 700;
+  color: var(--cn-ink);
+  border-color: var(--cn-ink);
+}
+/* Quick questions about the selected mark (rendered only with a context). */
+.ray-mark-asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.ray-mark-asks-label {
+  flex: 1 1 100%;
+  font-family: var(--cn-font-app);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cn-ink-muted);
+}
+.ray-mark-ask {
+  min-height: 40px;
+  padding: 0 12px;
+  font-family: var(--cn-font-app);
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--cn-ink);
+  background: var(--cn-panel);
+  border: 1px solid var(--cn-rule);
+  border-radius: 999px;
+  cursor: pointer;
+  text-align: left;
+}
+.ray-mark-ask:active { background: var(--cn-selection); }
+/* Ray's ask box and the safe area at the bottom of the phone. */
+.app.is-phone ~ .ray-drawer .ray-ask,
+.ray.ray-drawer .ray-ask { padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+
+/* ── Jobs sheet ────────────────────────────────────────────────────────── */
+.app.is-phone .m-jobs-overlay,
+.m-jobs-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: flex-end;
+}
+.m-jobs {
+  width: 100%;
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--cn-panel);
+  border-top: 1px solid var(--cn-rule);
+  border-radius: 10px 10px 0 0;
+  padding: 10px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  font-family: var(--cn-font-app);
+}
+.m-jobs-head { display: flex; align-items: center; justify-content: space-between; }
+.m-jobs-head h2 { margin: 0; font-size: 1.05rem; font-weight: 700; letter-spacing: 0.02em; }
+.m-jobs-close {
+  width: 40px; height: 40px; margin-right: -8px;
+  font-size: 1.5rem; line-height: 1; color: var(--cn-ink-muted);
+  background: none; border: none; cursor: pointer;
+}
+.m-jobs-search {
+  width: 100%;
+  min-height: 42px;
+  margin: 8px 0 6px;
+  padding: 0 12px;
+  font-size: 16px;
+  font-family: var(--cn-font-app);
+  color: var(--cn-ink);
+  background: var(--cn-sheet);
+  border: 1px solid var(--cn-rule);
+  border-radius: 2px;
+}
+.m-jobs-list { overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 0 -14px; }
+.m-job {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--cn-rule-light);
+}
+.m-job-open {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 60px;
+  padding: 10px 14px;
+  text-align: left;
+  color: var(--cn-ink);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-family: var(--cn-font-app);
+}
+.m-job-open:active { background: var(--cn-selection); }
+.m-job-structure { font-size: 0.94rem; font-weight: 700; }
+.m-job-ident { display: flex; gap: 8px; font-size: 0.84rem; color: var(--cn-ink-secondary); min-width: 0; }
+.m-job-no { font-family: var(--cn-font-tech); font-weight: 600; }
+.m-job-project { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-job-meta { font-family: var(--cn-font-tech); font-size: 0.74rem; color: var(--cn-ink-muted); }
+.m-job-del {
+  flex: none;
+  min-width: 44px;
+  padding: 0 10px;
+  font-size: 1.2rem;
+  color: var(--cn-ink-muted);
+  background: transparent;
+  border: none;
+  border-left: 1px solid var(--cn-rule-light);
+  cursor: pointer;
+  font-family: var(--cn-font-app);
+}
+.m-job-confirm { display: flex; }
+.m-job-confirm .m-job-del { font-size: 0.8rem; font-weight: 600; }
+.m-job-del.is-confirm { color: var(--cn-redline); }
