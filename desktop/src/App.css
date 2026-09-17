@@ -3504,7 +3504,7 @@ table.cuts-table { table-layout: fixed; }
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: var(--bg);
+  background: var(--cn-sheet);
   display: flex;
   flex-direction: column;
 }
@@ -4635,8 +4635,31 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 @media (min-width: 900px) {
   .is-split .ws-drawing {
     --ws-tag-w: 130px;
-    padding: 10px calc(var(--ws-tag-w) + 28px) 18px;
+    /* Tags sit beside their bar and may reach at most OUT_PAD (40px, see
+       DiagramBarTags) past the canvas edge. That, plus a little clear air, is
+       the whole gutter; the old 158px side bands were for tags that hung
+       outside the drawing and cost 316px of drawing on every screen. */
+    --ws-tag-out: 48px;
+    padding: 10px var(--ws-tag-out) 18px;
   }
+}
+
+/* The drawing has a readable floor. A section with ten tags on it reads at
+   ~520px and turns into a thumbnail with the marks stacked on each other at
+   ~300px, which is what the Edit-dimensions state produced: 380px of form, then
+   drawing | schedule split across what was left. When the results pane cannot
+   give the drawing its floor at the default 55/45 split (0.55 x W - 100 >= 520
+   means W >= ~1130), stack the schedule under the drawing instead so the
+   drawing takes the pane's full width. Same stacked treatment the <=1100px
+   viewport already uses; here it keys off the PANE, so it engages when the
+   form is open and releases when it folds. */
+.results.is-workspace { container-type: inline-size; container-name: workspace; }
+@container workspace (max-width: 1130px) {
+  .ws-split.is-split { display: block; overflow-y: auto; }
+  .is-split > .ws-pane { overflow: visible; }
+  .ws-gutter { display: none; }
+  .ws-barlist .table-wrap { border-left: none; border-top: 1px solid var(--line); }
+  .ws-barlist table.barlist thead th { position: static; }
 }
 /* At phone size the tag is the size of a stamp; buy back what the type can
    spare so the mark and the bar call stay on one line each. */
@@ -4883,29 +4906,30 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
    one underlined in the accent, which is the only chromatic thing in the
    chrome. */
 .app.mode-classic .mode-switch {
-  background: var(--bg);
-  border: 1px solid var(--line);
-  padding: 2px;
+  background: transparent;
+  border: none;
+  padding: 0;
   gap: 2px;
-  margin-left: 14px;
-  align-self: auto;
+  margin-left: 18px;
+  align-self: stretch;
 }
 .app.mode-classic .mode-switch-btn {
-  font-family: var(--mono);
-  font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
-  color: var(--muted);
-  padding: 6px 16px;
-  border-bottom: none;
+  font-family: var(--cn-font-app);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--cn-ink-muted);
+  padding: 6px 10px 5px;
+  border-bottom: 2px solid transparent;
   border-radius: 0;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: color 0.12s ease, border-color 0.12s ease;
 }
-.app.mode-classic .mode-switch-btn:hover { color: var(--ink); background: transparent; }
+.app.mode-classic .mode-switch-btn:hover { color: var(--cn-ink); background: transparent; }
 .app.mode-classic .mode-switch-btn.is-active {
-  background: var(--accent);
-  color: #fff;
+  background: transparent;
+  color: var(--cn-ink);
+  border-bottom-color: var(--cn-accent);
 }
 
 /* ── Panels: three tones, one edge each ──────────────────────────────────── */
