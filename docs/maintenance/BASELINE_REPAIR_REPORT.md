@@ -235,3 +235,40 @@ docs/maintenance/BASELINE_REPAIR_REPORT.md
 ```
 
 Commit receipt and remaining status will be recorded after the authorized local commit. No push or deployment is authorized or performed.
+
+### Local commit receipt
+
+Created exactly one local commit on main: `2a5a60f7b9242fc9af8e9f5c1e56a741c82509f0` — `fix: restore stable Classic trust baseline`. Its parent is the recorded starting HEAD fb96acf. The staged file list above is the exact committed list. No push, deployment, Review UI work or feature work occurred. Post-commit source hashes still match the initial freeze and the index is empty.
+
+This receipt is a documentation-only unstaged update made after the commit so the report can contain its actual hash without creating a second commit or rewriting history. All other remaining changes are preserved unrelated drawing/tag/audit work, including the four excluded shared-file hunks.
+
+Remaining uncommitted files:
+
+```text
+ M api/main.py
+ M desktop/src/App.tsx
+ M desktop/src/api.ts
+ M desktop/src/components/DiagramBarTags.tsx
+ M desktop/src/components/tagText.ts
+ M docs/maintenance/BASELINE_REPAIR_REPORT.md
+ M experiments/draft/REVIEW_FINDINGS.md
+ M experiments/draft/markaudit/approval.py
+ M experiments/draft/markaudit/audit.py
+ M experiments/draft/markaudit/page.py
+ M experiments/draft/render_g35.py
+ M vistadetail/tests/test_mark_anchors.py
+ M web/bar_zones.py
+ M web/diagram_gen.py
+ M web/ink_anchors.py
+ M web/pdf_gen.py
+ M web/pdf_shopdrawings.py
+?? desktop/src/components/tagPlacement.ts
+?? docs/junction_correction_audit_2026-09-13.md
+?? experiments/draft/SVG_DRAFTING_QUEUE.md
+?? experiments/draft/draft/g5_splice.py
+?? experiments/draft/markaudit/junction.py
+?? experiments/draft/tests/test_g5_splice.py
+?? vistadetail/tests/test_junction_approval.py
+```
+
+BASELINE COMMITTED LOCALLY — SAFE TO REVIEW FOR PUSH
