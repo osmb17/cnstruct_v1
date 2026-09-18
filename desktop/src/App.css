@@ -5,7 +5,7 @@
 }
 
 /* ── Top bar ─────────────────────────────────────────────── */
-.app.mode-classic .topbar {
+.app .topbar {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -13,7 +13,7 @@
   background: var(--panel);
   border-bottom: 1px solid var(--line);
 }
-.app.mode-classic .topbar .logo {
+.app .topbar .logo {
   background: var(--accent);
   color: #fff;
   border-radius: 0;
@@ -22,7 +22,7 @@
   font-size: 0.95rem;
   letter-spacing: 0.5px;
 }
-.app.mode-classic .topbar .title {
+.app .topbar .title {
   font-size: 1.25rem;
   font-weight: 700;
 }
@@ -4854,7 +4854,9 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ── Application chrome ──────────────────────────────────────────────────── */
-.app.mode-classic .topbar {
+/* Shared by every mode (Classic, PRO, Cut Plan): one header, one mode
+   switch, only the active tab and the page title differ. */
+.app .topbar {
   padding: 8px 20px;
   background: #fff;
 }
@@ -4882,7 +4884,7 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   font-weight: 500;
   color: var(--cn-ink-secondary);
 }
-.app.mode-classic .topbar .logo {
+.app .topbar .logo {
   background: transparent;
   color: var(--cn-ink);
   padding: 0;
@@ -4890,23 +4892,23 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   font-weight: 800;
   letter-spacing: 0.06em;
 }
-.app.mode-classic .topbar .title {
+.app .topbar .title {
   font-size: 0.9rem;
   font-weight: 500;
 }
-.app.mode-classic .topbar .badge { color: var(--cn-ink-muted); }
-.app.mode-classic .topbar .profile-btn {
+.app .topbar .badge { color: var(--cn-ink-muted); }
+.app .topbar .profile-btn {
   font-family: var(--cn-font-app);
   border-color: var(--cn-rule);
   border-radius: 2px;
   background: transparent;
 }
-.app.mode-classic .topbar .profile-btn:hover { border-color: var(--cn-ink); }
+.app .topbar .profile-btn:hover { border-color: var(--cn-ink); }
 
 /* Mode switch: tabs on a rule, not a segmented pill. The active mode is the
    one underlined in the accent, which is the only chromatic thing in the
    chrome. */
-.app.mode-classic .mode-switch {
+.app .mode-switch {
   background: transparent;
   border: none;
   padding: 0;
@@ -4914,7 +4916,7 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   margin-left: 18px;
   align-self: stretch;
 }
-.app.mode-classic .mode-switch-btn {
+.app .mode-switch-btn {
   font-family: var(--cn-font-app);
   font-size: 0.82rem;
   font-weight: 500;
@@ -4926,8 +4928,8 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   border-radius: 0;
   transition: color 0.12s ease, border-color 0.12s ease;
 }
-.app.mode-classic .mode-switch-btn:hover { color: var(--cn-ink); background: transparent; }
-.app.mode-classic .mode-switch-btn.is-active {
+.app .mode-switch-btn:hover { color: var(--cn-ink); background: transparent; }
+.app .mode-switch-btn.is-active {
   background: transparent;
   color: var(--cn-ink);
   border-bottom-color: var(--cn-accent);
