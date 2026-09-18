@@ -4,6 +4,7 @@ import { UserButton } from '@clerk/clerk-react'
 import {
   fetchTemplatesReady, fetchTemplateSchema, fetchTemplateIndex, generateBarlist, fetchDiagram, DiagramSuperseded,
   downloadExport, saveRun, listHistory, loadHistory, deleteHistory,
+  checkClassicCorrections, confirmClassicCorrection,
   saveReview, listReviews, deleteReview, fetchMascot, fetchMe,
   fetchStandardTable, CAD_3D_TEMPLATES, CAD_TARGETS,
   fetchOrderLinks, createOrderLink, deleteOrderLink, fetchOrderFileBlob,
@@ -130,6 +131,8 @@ export default function App() {
   const [schema, setSchema] = useState<TemplateSchema | null>(null)
   const [values, setValues] = useState<FormState>({})
   const [result, setResult] = useState<GenerateResult | null>(null)
+  const [reviewNotice, setReviewNotice] = useState('')
+  const reviewDraft = useRef(false)
   // Bumped on every fresh barlist so Ray drops a stale walkthrough.
   const [resultNonce, setResultNonce] = useState(0)
   // Inputs behind the currently generated barlist, and behind the one before
@@ -385,9 +388,8 @@ export default function App() {
     return () => clearTimeout(handle)
   }, [selected, schema, values])
 
-  // Any fresh result (generate, restore, reopen) advances the nonce so Ray
-  // resets for the new barlist.
-  useEffect(() => { if (result) setResultNonce((n) => n + 1) }, [result])
+  // showResult advances the source session. Editing the same run must retain
+  // its mounted review draft and server-confirmed correction identities.
 
   // A fresh barlist starts a fresh review session — stale drafts against the
   // old bars must not survive a regenerate (ReviewTable is keyed on the nonce).
@@ -413,6 +415,10 @@ export default function App() {
 
   useEffect(() => {
     if (result?.source_inputs && !sameClassicInputs(result.source_inputs, values)) {
+      if (reviewDraft.current || result.bars.some(b => b.trust_state === 'HUMAN_EDITED' || b.trust_state === 'HUMAN_CONFIRMED')) {
+        setReviewNotice('Inputs changed. Previous corrections belong to the earlier run. Generate and review a new schedule; corrections are not carried forward.')
+      }
+      reviewDraft.current = false
       setResult(null)
       setEdited(false)
       setReviewing(false)
@@ -430,6 +436,8 @@ export default function App() {
   // review edit rewrites the rows in place — folding the panel under someone
   // who is mid-edit is exactly the surprise we're avoiding.
   function showResult(res: GenerateResult) {
+    setResultNonce(n => n + 1)
+    reviewDraft.current = false
     setResult(res)
     setEdited(false)
     setInputsOpen(false)
@@ -917,6 +925,9 @@ export default function App() {
 
       {mode === 'cuts' && <CutPlanner />}
 
+      {mode === 'classic' && reviewNotice && <div className="classic-review-invalidation" role="status">
+        {reviewNotice}<button onClick={() => setReviewNotice('')} aria-label="Dismiss correction notice">Dismiss</button>
+      </div>}
       {mode === 'classic' && (
       <div className={'layout'
         + (detailing ? ' is-detailing' : '')
@@ -1069,14 +1080,15 @@ export default function App() {
                   <button
                     className="btn-export-main"
                     onClick={() => setExportOpen((o) => !o)}
-                    disabled={exporting !== null}
+                    disabled={exporting !== null || reviewing}
+                    title={reviewing ? 'Use Export reviewed CSV for the draft, or Done to export the updated schedule.' : undefined}
                     aria-haspopup="menu"
                     aria-expanded={exportOpen}
                   >
                     {exporting !== null ? 'Exporting…' : 'Export'}
                     <span className="export-chev" aria-hidden>▾</span>
                   </button>
-                  {exportOpen && (
+                  {exportOpen && !reviewing && (
                     <div className="export-menu" role="menu">
                       {([
                         ['csv', 'CSV'],
@@ -1346,6 +1358,14 @@ export default function App() {
                   <ReviewTable
                     key={resultNonce}
                     bars={result.bars}
+                    onCheck={(bars, signal) => checkClassicCorrections(selected, values, result, bars, jobInfo(), signal)}
+                    onConfirm={confirmClassicCorrection}
+                    onDraftChange={() => { reviewDraft.current = true }}
+                    selectedRowId={tagPinned == null ? undefined : result.bars[tagPinned]?.source_row_id}
+                    onSelectSource={id => {
+                      const index = result.bars.findIndex(b => b.source_row_id === id)
+                      if (index >= 0) setTagPinned(index)
+                    }}
                     saving={reviewSaving}
                     exporting={reviewExporting}
                     savedId={reviewId}
@@ -1367,8 +1387,12 @@ export default function App() {
                 )}
                 {!reviewing && !isPhone && (
                   <div className="ws-table">
+                    {result.bars.some(b => b.trust_state === 'HUMAN_EDITED' || b.trust_state === 'HUMAN_CONFIRMED') &&
+                      <p className="classic-schedule-review">Redline: correction needs review · Gray: explicitly confirmed correction</p>}
                     <BarlistTable
                       bars={result.bars}
+                      reviewStatuses={result.bars.map(b => b.trust_state === 'HUMAN_CONFIRMED' ? 'confirmed'
+                        : b.trust_state === 'HUMAN_EDITED' ? 'corrected' : 'unreviewed')}
                       onRowHover={setTagHover}
                       onRowSelect={(i) => setTagPinned((p) => (p === i ? null : i))}
                       selectedIndex={tagPinned}

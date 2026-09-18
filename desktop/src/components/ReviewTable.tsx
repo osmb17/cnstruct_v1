@@ -1,6 +1,6 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { Bar } from '../types'
-import type { ReviewRowIn } from '../api'
+import type { ClassicCheck, ClassicCorrection, ReviewRowIn } from '../api'
 
 // Human review drafts are not gold. Validated CSV export records source-bound corrections.
 
@@ -108,6 +108,11 @@ function draftToBar(r: DraftRow): Bar {
 
 interface Props {
   bars: Bar[]
+  onCheck?: (bars: Bar[], signal: AbortSignal) => Promise<ClassicCheck>
+  onConfirm?: (correction: ClassicCorrection, signal: AbortSignal) => Promise<ClassicCorrection>
+  onDraftChange?: () => void
+  selectedRowId?: string
+  onSelectSource?: (id: string) => void
   saving: boolean
   exporting: boolean
   savedId: number | null
@@ -120,7 +125,13 @@ interface Props {
 
 export default function ReviewTable({
   bars, saving, exporting, savedId, onSave, onExportReviewed, onDone,
+  onCheck, onConfirm, onDraftChange, selectedRowId, onSelectSource,
 }: Props) {
+  const [checked, setChecked] = useState<ClassicCheck | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [checkError, setCheckError] = useState('')
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => { request.current?.abort() }, [])
   const [rows, setRows] = useState<DraftRow[]>(() =>
     bars.map((b, i) => ({
       key: i,
@@ -150,17 +161,73 @@ export default function ReviewTable({
   const hasCorrections = stats.edited + stats.added + stats.deleted > 0
     || rows.some((r) => r.note.trim() !== '') || overallNote.trim() !== ''
 
+  const structuralEdit = stats.added > 0 || stats.deleted > 0
+  function currentBars() {
+    return rows.filter(r => r.status !== 'deleted').map(r => {
+      const bar = draftToBar(r)
+      const state = checked?.rows.find(item => item.source_row_id === bar.source_row_id)
+      return state ? { ...bar, trust_state: state.trust_state } : bar
+    })
+  }
+  function invalidateCheck() {
+    request.current?.abort()
+    setChecked(null)
+    setCheckError('')
+    onDraftChange?.()
+  }
+  async function checkOrConfirm(correction?: ClassicCorrection) {
+    if (!onCheck || structuralEdit || busy) return
+    const controller = new AbortController()
+    request.current?.abort()
+    request.current = controller
+    setBusy(true)
+    setCheckError('')
+    try {
+      // Recheck through the existing export boundary before confirmation:
+      // stale engine/input/run versions must still pass its authoritative gates.
+      let latest = await onCheck(currentBars(), controller.signal)
+      if (controller.signal.aborted) return
+      setChecked(latest)
+      if (correction && onConfirm) {
+        const matching = latest.corrections.find(c => c.id === correction.id
+          && c.source_row_id === correction.source_row_id && c.source_run_id === correction.source_run_id
+          && c.source_input_revision === correction.source_input_revision)
+        if (!matching) throw new Error('This correction changed. Review the checked values before confirming.')
+        const confirmed = await onConfirm(matching, controller.signal)
+        if (controller.signal.aborted) return
+        latest = { ...latest, corrections: latest.corrections.map(c => c.id === confirmed.id ? confirmed : c),
+          rows: latest.rows.map(r => r.correction_id === confirmed.id ? { ...r, trust_state: 'HUMAN_CONFIRMED' } : r) }
+        setChecked(latest)
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) { setChecked(null); setCheckError((error as Error).message) }
+    } finally { if (!controller.signal.aborted) setBusy(false) }
+  }
+
+  function downloadCandidates() {
+    const candidates = checked?.corrections.filter(c => c.reviewed) ?? []
+    if (!candidates.length) return
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ schema_version: 1, gold: false, candidates }, null, 2)], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'classic-reviewed-candidates.json'
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
   function patchRow(key: number, patch: Partial<DraftRow>) {
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)))
   }
 
   function setField(key: number, field: FieldKey, value: string) {
+    invalidateCheck()
     setRows((rs) => rs.map((r) =>
       r.key === key ? { ...r, fields: { ...r.fields, [field]: value } } : r,
     ))
   }
 
   function toggleDelete(r: DraftRow) {
+    invalidateCheck()
     if (r.status === 'added') {
       // An added row never existed — striking it just removes it.
       setRows((rs) => rs.filter((x) => x.key !== r.key))
@@ -170,6 +237,7 @@ export default function ReviewTable({
   }
 
   function addRow() {
+    invalidateCheck()
     setRows((rs) => [...rs, {
       key: nextKey,
       status: 'added',
@@ -205,7 +273,7 @@ export default function ReviewTable({
   }
 
   function exportReviewed() {
-    onExportReviewed(rows.filter((r) => r.status !== 'deleted').map(draftToBar))
+    onExportReviewed(currentBars())
   }
 
   const colCount = 6 + LEG_KEYS.length + optKeys.length + 2
@@ -219,6 +287,7 @@ export default function ReviewTable({
       <input
         className={`rt-in ${cls}${changed ? ' is-changed' : ''}`}
         type="text"
+        disabled={busy}
         value={r.fields[field]}
         onChange={(e) => setField(r.key, field, e.target.value)}
         title={changed ? `Was ${r.original![field] || '(blank)'}` : undefined}
@@ -238,10 +307,13 @@ export default function ReviewTable({
                 stats.added ? `${stats.added} added` : '',
                 stats.deleted ? `${stats.deleted} deleted` : '',
               ].filter(Boolean).join(' · ') || 'notes only'
-            : 'no corrections yet: edit any cell, or save as verified-correct'}
+            : 'No draft changes. Opening review does not confirm output.'}
         </span>
-        {savedId !== null && <span className="review-saved">saved ✓</span>}
+        {savedId !== null && <span className="review-saved">draft saved</span>}
       </div>
+
+      {structuralEdit && <p className="classic-review-message" role="alert">Added or deleted rows require reconciliation. Restore the source row set before checking, confirming or exporting. You can still save this draft.</p>}
+      {checkError && <p className="classic-review-message" role="alert">{checkError}</p>}
 
       <div className="table-wrap">
         <table className="barlist review-table">
@@ -264,8 +336,8 @@ export default function ReviewTable({
               <Fragment key={r.key}>
                 <tr className={
                   `rt-row${r.status === 'deleted' ? ' rt-row-deleted' : ''}` +
-                  `${r.status === 'added' ? ' rt-row-added' : ''}`
-                }>
+                  `${r.status === 'added' ? ' rt-row-added' : ''}${r.sourceBar?.source_row_id === selectedRowId ? ' review-source-selected' : ''}`
+                } onFocus={() => r.sourceBar?.source_row_id && onSelectSource?.(r.sourceBar.source_row_id)}>
                   <td>{cellInput(r, 'mark', 'rt-in-sm mono')}</td>
                   <td>{cellInput(r, 'size', 'rt-in-xs')}</td>
                   <td>{cellInput(r, 'qty', 'rt-in-xs')}</td>
@@ -283,6 +355,7 @@ export default function ReviewTable({
                     >✎</button>
                     <button
                       className="rt-btn"
+                      disabled={busy}
                       onClick={() => toggleDelete(r)}
                       title={r.status === 'deleted' ? 'Restore this bar' : 'Strike this bar from the list'}
                     >{r.status === 'deleted' ? '↺' : '✕'}</button>
@@ -308,8 +381,44 @@ export default function ReviewTable({
         </table>
       </div>
 
+      {onCheck && <section className="classic-correction-review" aria-label="Correction review">
+        <div className="classic-review-heading">
+          <h3>Detailer corrections</h3>
+          <button className="btn-export-main" disabled={busy || structuralEdit} onClick={() => void checkOrConfirm()}>
+            {busy ? 'Checking…' : 'Check corrections'}
+          </button>
+        </div>
+        <p>Check the current schedule before signing off. Checking prepares an export; it does not confirm corrections.</p>
+        {!checked && <p>Draft values above. Check corrections to compare against the recorded engine output.</p>}
+        {checked && checked.corrections.length === 0 && <p role="status">No corrections to confirm. Values match the engine output.</p>}
+        {checked?.corrections.map(c => <article key={c.id} className={`classic-correction${c.reviewed ? ' is-confirmed' : ''}`}
+          aria-label={`Correction for mark ${c.corrected_row.mark}`}>
+          <div className="classic-correction-heading">
+            <button className="classic-source-link" onClick={() => onSelectSource?.(c.source_row_id)}>
+              Mark {c.corrected_row.mark} · {c.corrected_row.size} · Qty {c.corrected_row.qty}
+            </button>
+            <span>{c.reviewed ? 'Confirmed correction' : 'Requires review'}</span>
+          </div>
+          <table className="classic-comparison">
+            <caption>Changed fields · recorded values</caption>
+            <thead><tr><th>Field</th><th>Engine value</th><th>Detailer value</th></tr></thead>
+            <tbody>{c.changed_fields.map(field => <tr key={field}>
+              <th>{field === 'length_in' ? 'Length (in)' : field.startsWith('leg_') ? `${field.slice(4, -3).toUpperCase()} (in)`
+                : ({ qty: 'Quantity', mark: 'Mark', size: 'Size', bend_type: 'Bend #', shape: 'Shape', notes: 'Notes' } as Record<string, string>)[field] ?? field}</th>
+              <td>{String(c.original_row[field] ?? '—')}</td><td>{String(c.corrected_row[field] ?? '—')}</td>
+            </tr>)}</tbody>
+          </table>
+          {checked.rows.find(r => r.correction_id === c.id)?.final_row?.review_flag &&
+            <p className="classic-review-message">{checked.rows.find(r => r.correction_id === c.id)?.final_row?.review_flag}</p>}
+          <button className="btn-export" disabled={busy || c.reviewed || structuralEdit || !onConfirm}
+            onClick={() => void checkOrConfirm(c)}>{c.reviewed ? 'Correction confirmed' : 'Confirm correction'}</button>
+        </article>)}
+        {!!checked?.corrections.some(c => c.reviewed) && <button className="btn-export" onClick={downloadCandidates}>Download reviewed candidates</button>}
+        <p className="classic-review-footnote">Use Export reviewed CSV for this draft, or Done to return to the schedule. Confirmation records your review of this exact correction. A reviewed candidate is not verified gold; curation is separate.</p>
+      </section>}
+
       <div className="review-footer">
-        <button className="btn-export rt-add" onClick={addRow}>+ Add bar</button>
+        <button className="btn-export rt-add" onClick={addRow} disabled={busy}>+ Add bar</button>
         <input
           className="review-overall-note"
           type="text"
@@ -320,21 +429,22 @@ export default function ReviewTable({
         <button
           className="btn-export-main"
           onClick={() => onSave(buildReviewRows(), overallNote.trim())}
-          disabled={saving}
+          disabled={saving || busy}
         >
           {saving ? 'Saving…' : savedId !== null ? 'Update review' : 'Save review'}
         </button>
-        <button className="btn-export" onClick={exportReviewed} disabled={exporting}>
+        <button className="btn-export" onClick={exportReviewed} disabled={exporting || busy || structuralEdit}>
           {exporting ? 'Exporting…' : 'Export reviewed CSV'}
         </button>
         <button
           className="btn-export"
+          disabled={busy}
           onClick={() => {
             // Only rewrite the barlist when a bar actually changed; a pure
             // exit (no edits) closes without disturbing the result or Ray.
             const changed = stats.edited > 0 || stats.added > 0 || stats.deleted > 0
-            onDone(changed
-              ? rows.filter((r) => r.status !== 'deleted').map(draftToBar)
+            onDone(changed || checked
+              ? currentBars()
               : null)
           }}
         >Done</button>

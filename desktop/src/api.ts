@@ -371,6 +371,94 @@ export async function downloadExport(
 // URLs — same-origin relative paths only work in the desktop app shell.
 export const API_BASE = BASE
 
+// Classic review reads the existing immutable evidence, never derives IDs or
+// corrections from visual row order. Checking prepares a real CSV through the
+// existing export boundary; only the explicit confirmation POST signs it off.
+export interface ClassicRowValues {
+  mark: string
+  size: string
+  qty: number
+  length_in: number
+  shape: string
+  bend_type: string
+  [field: string]: string | number | null
+}
+export interface ClassicCorrection {
+  id: string
+  source_run_id: string
+  source_input_revision: string
+  source_row_id: string
+  original_row: ClassicRowValues
+  corrected_row: ClassicRowValues
+  changed_fields: string[]
+  gold: false
+  reviewed: boolean
+  review_state: string
+  candidate_state: string
+}
+export interface ClassicCheck {
+  source_run_id: string
+  source_input_revision: string
+  rows: { source_row_id: string; correction_id: string | null;
+    final_row?: { review_flag: string };
+    trust_state: NonNullable<Bar['trust_state']> }[]
+  corrections: ClassicCorrection[]
+}
+
+async function classicJSON<T>(path: string, signal: AbortSignal, body?: unknown): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    signal, method: body === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  if (!res.ok) throw await apiError(res)
+  return res.json() as Promise<T>
+}
+
+export async function checkClassicCorrections(template: string, inputs: FormState,
+  result: GenerateResult, bars: Bar[], jobInfo: Record<string, string>, signal: AbortSignal): Promise<ClassicCheck> {
+  if (!result.source_run_id || !result.source_input_revision) throw new Error('Regenerate this schedule before reviewing corrections.')
+  const res = await fetch(`${BASE}/api/export/csv`, {
+    signal, method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ template, inputs, bars, job_info: jobInfo, edited_by: jobInfo.Detailer || '',
+      source_run_id: result.source_run_id, source_input_revision: result.source_input_revision }),
+  })
+  if (!res.ok) throw await apiError(res)
+  // Consume the prepared artifact. Download remains a separate user action.
+  await res.blob()
+  const id = res.headers.get('X-CNSTRUCT-Evidence-ID')
+  if (!id) throw new Error('Export evidence is unavailable. Corrections cannot be confirmed.')
+  const receipt = await classicJSON<ClassicCheck & { kind: string }>(`/api/classic/evidence/${encodeURIComponent(id)}`, signal)
+  const { candidates } = await classicJSON<{ candidates: ClassicCorrection[] }>('/api/classic/candidates', signal)
+  if (receipt.kind !== 'export' || receipt.source_run_id !== result.source_run_id
+    || receipt.source_input_revision !== result.source_input_revision
+    || receipt.rows.length !== bars.length || new Set(receipt.rows.map(r => r.source_row_id)).size !== bars.length
+    || bars.some(b => !receipt.rows.some(r => r.source_row_id === b.source_row_id))) {
+    throw new Error('Review identity mismatch. Regenerate and review the schedule again.')
+  }
+  const corrections = receipt.rows.filter(r => r.correction_id).map(row => {
+    const c = candidates.find(c => c.id === row.correction_id)
+    if (!c || c.source_run_id !== receipt.source_run_id || c.source_input_revision !== receipt.source_input_revision
+      || c.source_row_id !== row.source_row_id || c.gold !== false) throw new Error('Correction evidence does not match this schedule.')
+    return c
+  })
+  return { ...receipt, corrections }
+}
+
+export async function confirmClassicCorrection(correction: ClassicCorrection, signal: AbortSignal): Promise<ClassicCorrection> {
+  const receipt = await classicJSON<ClassicCorrection & { correction_id: string; trust_state: string }>(
+    '/api/classic/confirmations', signal, { source_run_id: correction.source_run_id,
+      source_row_id: correction.source_row_id, correction_id: correction.id })
+  if (receipt.source_run_id !== correction.source_run_id || receipt.source_input_revision !== correction.source_input_revision
+    || receipt.source_row_id !== correction.source_row_id || receipt.correction_id !== correction.id
+    || receipt.trust_state !== 'HUMAN_CONFIRMED' || receipt.gold !== false) throw new Error('Confirmation identity mismatch. Check corrections again.')
+  const { candidates } = await classicJSON<{ candidates: ClassicCorrection[] }>('/api/classic/candidates?reviewed=true', signal)
+  const confirmed = candidates.find(c => c.id === correction.id && c.source_run_id === correction.source_run_id
+    && c.source_row_id === correction.source_row_id && c.source_input_revision === correction.source_input_revision)
+  if (!confirmed || !confirmed.reviewed || confirmed.gold !== false) throw new Error('Confirmation could not be verified. Check corrections again.')
+  return confirmed
+}
+
 // Mint a short-lived AR share: the server builds the GLB and stashes it under
 // an unguessable token so phones (and Scene Viewer / Quick Look, which can't
 // send auth headers) can GET it plainly for about an hour.

@@ -333,6 +333,7 @@ describe('edit dimensions', () => {
     fireEvent.click(screen.getByRole('button', { name: /edit dimensions/i }))
     fireEvent.change(screen.getByLabelText('Y -- Exterior Depth (ft)'), { target: { value: `7'-0"` } })
     await waitFor(() => expect(barlistPane()).toBeNull())
+    expect(screen.getByText(/Previous corrections belong to the earlier run/)).toBeTruthy()
     api.generateBarlist.mockImplementationOnce(async (_template, inputs) => ({
       ...RESULT, source_inputs: inputs, source_run_id: 'run-B', source_input_revision: 'revision-B',
       bars: BARS.map((b, i) => ({ ...b, source_row_id: `B-${i}` })),

@@ -1,0 +1,102 @@
+[
+  {
+    "width": 1600,
+    "pageWidth": 1600,
+    "viewport": 1600,
+    "drawingWidth": 874.5,
+    "columns": [
+      "Mark",
+      "Size",
+      "Qty",
+      "Length",
+      "Shape",
+      "Bend #",
+      "A",
+      "B",
+      "C",
+      "D",
+      "G",
+      "Notes",
+      ""
+    ],
+    "exportPresent": true,
+    "rayPresent": true,
+    "theadPosition": "static",
+    "headerCellPosition": "sticky"
+  },
+  {
+    "width": 1512,
+    "pageWidth": 1512,
+    "viewport": 1512,
+    "drawingWidth": 826.09375,
+    "columns": [
+      "Mark",
+      "Size",
+      "Qty",
+      "Length",
+      "Shape",
+      "Bend #",
+      "A",
+      "B",
+      "C",
+      "D",
+      "G",
+      "Notes",
+      ""
+    ],
+    "exportPresent": true,
+    "rayPresent": true,
+    "theadPosition": "static",
+    "headerCellPosition": "sticky"
+  },
+  {
+    "width": 1280,
+    "pageWidth": 1280,
+    "viewport": 1280,
+    "drawingWidth": 698.5,
+    "columns": [
+      "Mark",
+      "Size",
+      "Qty",
+      "Length",
+      "Shape",
+      "Bend #",
+      "A",
+      "B",
+      "C",
+      "D",
+      "G",
+      "Notes",
+      ""
+    ],
+    "exportPresent": true,
+    "rayPresent": true,
+    "theadPosition": "static",
+    "headerCellPosition": "sticky"
+  },
+  {
+    "width": 1024,
+    "pageWidth": 1024,
+    "viewport": 1024,
+    "drawingWidth": 1024,
+    "columns": [
+      "Mark",
+      "Size",
+      "Qty",
+      "Length",
+      "Shape",
+      "Bend #",
+      "A",
+      "B",
+      "C",
+      "D",
+      "G",
+      "Notes",
+      ""
+    ],
+    "exportPresent": true,
+    "rayPresent": true,
+    "theadPosition": "static",
+    "headerCellPosition": "sticky"
+  }
+]
