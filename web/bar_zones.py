@@ -918,17 +918,42 @@ def zone_for(template_name: str, source_rule: str, rule_mark: str,
     cut you are looking at -- the same wall horizontal reads as "left wall" in
     plan and as "above the top 2'-0\"" on a section through the wall.
     """
+    all_ = zones_for(template_name, source_rule, rule_mark, view)
+    return all_[0] if all_ else (None, "")
+
+
+def zones_for(template_name: str, source_rule: str, rule_mark: str,
+              view: str | None = None) -> list[tuple[str, str]]:
+    """Every (zone_name, note) a bar takes on a view -- usually one, but a
+    mark may REPEAT where the same reinforcement is drawn in two places (the
+    roof 'a' bars above and below the manhole in plan): an entry value that
+    is a list of tuples routes the bar to each of them."""
+    # Batch 2: only families evidenced by Diagramcorrection may tag Junction.
+    # A zone containing ink alone cannot establish a bar's identity. Keep the
+    # unresolved D-D seat and uncorrected lateral/collar details unassigned,
+    # including through the API's template-wide fallback map.
+    if template_name == "Junction Structure":
+        slab = {"JA1S", "JA1U", "JA2S", "JA2U", "JD1", "JL1", "JL2"}
+        supported = {
+            "Plan & Section": {"JA1U", "JL2", "JMH"},
+            "Section A-A (D91A)": slab | {"JD1H", "JD2H", "JMH"},
+            "Section C-C (D91A)": slab | {"JE1", "JB1", "JC1"},
+            "Section D-D (D91A)": slab,
+        }
+        if rule_mark not in supported.get(view, set()):
+            return []
     table = BAR_ZONES.get(template_name, {})
     key = (source_rule, rule_mark)
     entry = table.get(key)
     if isinstance(entry, dict):
         entry = entry.get(view, entry.get("*"))
     if entry is None:
-        return None, ""      # unmapped, or mapped to None on purpose
+        return []            # unmapped, or mapped to None on purpose
+    if isinstance(entry, list):
+        return [tuple(e) for e in entry]
     if isinstance(entry, tuple):
-        name, note = entry
-        return name, note
-    return entry, ZONE_LABELS.get(entry, entry)
+        return [entry]
+    return [(entry, ZONE_LABELS.get(entry, entry))]
 
 
 def zone_map(template_name: str, view: str | None = None) -> dict[str, list]:
@@ -943,4 +968,16 @@ def zone_map(template_name: str, view: str | None = None) -> dict[str, list]:
         name, note = zone_for(template_name, rule, mark, view)
         if name:
             out[f"{rule}|{mark}"] = [name, note]
+    return out
+
+
+def zone_map_all(template_name: str, view: str | None = None) -> dict[str, list]:
+    """Like zone_map, but every (zone, note) a bar takes: {key: [[name, note], ...]}.
+    The PDF sheets and the app draw one tag per pair, so a repeated mark
+    appears at each place its steel is drawn."""
+    out: dict[str, list] = {}
+    for (rule, mark) in BAR_ZONES.get(template_name, {}):
+        pairs = zones_for(template_name, rule, mark, view)
+        if pairs:
+            out[f"{rule}|{mark}"] = [[n, t] for n, t in pairs]
     return out
