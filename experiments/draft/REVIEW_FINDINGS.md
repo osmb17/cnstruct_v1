@@ -1,5 +1,11 @@
 # Inlet placement audit
 
+2026-09-15: user confirmed **2 inches** for the G5 drawn offset. The local
+CS crank review now uses this value and preserves the engine's 6-inch
+diagonal length. The existing 1.5-inch schedule offset and stock length are
+unchanged and disclosed on the sheet. This resolves the drawing offset;
+curb installation and stock-length reconciliation remain pending.
+
 G3/G5 and G4/G6 sheets are envelope reviews, not completed reinforcement
 details. Their engine schedules remain visible in the central gallery.
 
