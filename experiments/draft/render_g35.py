@@ -24,6 +24,11 @@ def main() -> None:
             (dest / f"{typ.lower()}_plan_{label}.svg").write_text(render_g1.render_plan(g))
             from experiments.draft.draft.review_sheet import schedule
             (dest / f"schedule_{label}.html").write_text(schedule(g.engine_bars))
+            if typ == "G5" and label == "typical":
+                from experiments.draft.draft import g5_splice
+                cs = next(b for b in g.engine_bars if b.rule_mark == "CS")
+                (dest / "g5_cs_crank_detail.svg").write_text(
+                    g5_splice.render(g5_splice.build(cs)))
     from experiments.draft.render_index import main as refresh_index
     refresh_index()
     print("wrote G3/G5 SVG review sheets")
