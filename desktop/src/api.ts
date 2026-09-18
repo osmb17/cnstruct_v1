@@ -1181,7 +1181,9 @@ export interface DiagramZone {
 
 // Where a zone's tag should hang: a unit direction (y down, PNG frame) and
 // a reach as a fraction of the PNG width. Decided server-side with the same
-// rules the PDF sheets use (web/pdf_shopdrawings.suggest_tag_layout).
+// rules the PDF sheets use (web/pdf_shopdrawings.suggest_tag_layout). The app
+// takes the direction as its first choice; the reach is sized on screen
+// (components/tagPlacement.ts) so the leader stays readable at any width.
 export interface TagLayout {
   ux: number
   uy: number

@@ -179,8 +179,16 @@ class TaggedDiagram(Flowable):
     put every label at the sheet edge and the leaders crossed the section.
     """
 
+    # Drafting scale, in points. The app's on-screen tags keep the same scale
+    # in screen px (desktop/src/components/tagPlacement.ts: MIN_VISIBLE_LEADER
+    # _LENGTH, MIN_ARROWHEAD_SIZE, MIN_TAG_TARGET_CLEARANCE); the values differ
+    # because the units do, the ratios to the tag font do not. These are the
+    # values approved sheets were printed with: do not tune them here.
+    MIN_VISIBLE_LEADER_LENGTH = 30.0    # shortest reach tried, below
+    MIN_ARROWHEAD_SIZE = 4.2            # solid head on the bar
+    MIN_TAG_TARGET_CLEARANCE = 30.0     # the label box starts a full reach away
     # Leader lengths tried, nearest first; and the directions, outward first.
-    _REACH = (30.0, 44.0, 60.0, 80.0, 105.0, 135.0, 170.0, 210.0)
+    _REACH = (MIN_VISIBLE_LEADER_LENGTH, 44.0, 60.0, 80.0, 105.0, 135.0, 170.0, 210.0)
     _MARGIN = 0.55 * inch          # paper kept around the drawing for labels
     _FS = 6.4
     _LEAD = 7.6
@@ -387,7 +395,7 @@ class TaggedDiagram(Flowable):
         self._placed = items
 
     # -- ink --------------------------------------------------------------
-    def _arrow(self, c, x0, y0, x1, y1, size=4.2):
+    def _arrow(self, c, x0, y0, x1, y1, size=MIN_ARROWHEAD_SIZE):
         """Solid head on the bar: what makes it obvious WHICH steel is meant."""
         import math
         ang = math.atan2(y1 - y0, x1 - x0)

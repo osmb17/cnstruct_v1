@@ -196,9 +196,8 @@ const barlistPane = () => document.querySelector('.ws-barlist') as HTMLElement |
 const tags = () => Array.from(document.querySelectorAll('.bar-tag')) as HTMLElement[]
 const tagFor = (mark: string) =>
   tags().find((t) => t.querySelector('.bar-tag-mark')!.textContent!.trim().endsWith(mark))!
-// The placement note only renders inside the detail block, which CSS reveals
-// on hover/selection. jsdom applies no stylesheet, so assert on the state
-// classes the CSS keys off rather than on computed visibility.
+// Hover/selection emphasis is a state class the CSS keys off; jsdom applies
+// no stylesheet, so assert on the classes rather than on computed style.
 const expandedTags = () =>
   tags().filter((t) => t.classList.contains('is-on') || t.classList.contains('is-selected'))
 const bodyRows = () =>
@@ -411,9 +410,9 @@ describe('drawing and barlist', () => {
     await waitFor(() => expect(tags().length).toBe(4))
     for (const mark of ['BM1', 'BM2', '600', 'HP1']) expect(tagFor(mark)).toBeTruthy()
 
-    // At rest a tag reads like a hand mark: "MK 600" and the family/spacing
-    // line derived from the placement note. Qty x size x length and the full
-    // note are the second level revealed by hover/pin.
+    // A tag reads like a hand mark: "MK 600" and the family/spacing line
+    // derived from the placement note, nothing else. Qty x size x length and
+    // the full note live in the schedule row and the tag's tooltip.
     const t600 = tagFor('600')
     expect(t600.querySelector('.bar-tag-mark')!.textContent!.trim()).toBe('MK 600')
     expect(t600.querySelector('.bar-tag-family')!.textContent!.trim()).toBe('each face')
@@ -421,17 +420,21 @@ describe('drawing and barlist', () => {
     expect(expandedTags()).toHaveLength(0)
   })
 
-  it('keeps each note in the tag, revealed by the expanded state', async () => {
+  it('keeps the fabrication line off the drawing, in the tooltip', async () => {
     await mountApp()
     await generate()
     await waitFor(() => expect(tags().length).toBe(4))
 
-    // The note is the engine's own placement text, not new copy — it is present
-    // for every tag, inside the block the expanded state shows.
-    const notes = tags().map((t) => t.querySelector('.bar-tag-note')!.textContent)
-    expect(notes).toEqual(
-      expect.arrayContaining(['@ 5" oc', '@ 6" oc', 'each face', 'at grate']))
-    for (const t of tags()) expect(t.querySelector('.bar-tag-detail')).toBeTruthy()
+    // No persistent qty/size/length block on any tag (it used to cover the
+    // leader and the steel when pinned); the note is still one hover away.
+    for (const t of tags()) {
+      expect(t.querySelector('.bar-tag-detail')).toBeNull()
+      expect(t.querySelector('.bar-tag-qty')).toBeNull()
+      expect(t.getAttribute('title')).toMatch(/ x #\d+ x /)
+    }
+    const titles = tags().map((t) => t.getAttribute('title')!)
+    for (const note of ['@ 5" oc', '@ 6" oc', 'each face', 'at grate'])
+      expect(titles.some((x) => x.includes(note))).toBe(true)
   })
 
   it('emphasises one callout while its row is hovered', async () => {

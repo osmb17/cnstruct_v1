@@ -17,18 +17,24 @@
 // A view whose reinforcement is not drawn ships with no zones, so it gets no
 // tags (isometrics, concrete-only plans, the headwall elevation).
 //
-// Placement is deterministic: anchor + direction * reach, scaled to the canvas,
-// then one short push along the same direction if the label would sit on a
-// label already placed, then clamped to the canvas. No layout engine.
+// Placement is deterministic and in SCREEN pixels (tagPlacement.ts): the
+// server's direction is the first choice, then the nearest clear spot under
+// one drafting scale (a visible leader shaft, clear air around the anchor,
+// no label on another label or on another bar's target, ink avoided). The
+// arrow tip is always the anchor; nothing here decides which bar a mark
+// belongs to. No layout engine.
 //
-// At rest a tag shows the mark and the family/spacing line. Hover or pin adds
-// the fabrication line (qty x size x length) and the full placement note in a
-// block hanging below, out of flow, so expanding one does not move the rest.
+// A tag shows the mark and the family/spacing line, nothing else: the
+// fabrication line (qty x size x length) and the full placement note stay in
+// the schedule row it highlights, and in the tag's tooltip on hover.
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Bar } from '../types'
 import type { DiagramZone, TagLayout } from '../api'
 import { shortNote } from './tagText'
+import {
+  placeTag, MIN_ARROWHEAD_SIZE, LEADER_STROKE_PX, type Rect, type Pt,
+} from './tagPlacement'
 
 export interface Props {
   bars: Bar[]
@@ -55,6 +61,8 @@ interface Placed {
   y: number           // tag top, px
   h: number
   w: number
+  fx: number          // leader start, on the tag's edge
+  fy: number
 }
 
 export const zoneKey = (b: Bar) => `${b.source_rule}|${b.rule_mark ?? ''}`
@@ -72,15 +80,80 @@ export function taggableBars(
   }, [])
 }
 
-// How far a tag may sit outside the drawing's own box (the canvas is the
-// image). Narrow panels get less, so nothing is clipped by the viewport.
-const OUT_PAD = 40
-const OUT_PAD_NARROW = 12
-const NARROW_CANVAS = 420
-const PUSH_STEPS = 3
+// Ink grid sampled from the rendered PNG so a label prefers clear paper on
+// the screen it is actually drawn on (the server's suggestion was scored on
+// its own nominal label size). One pass per image.
+const INK_GRID = 400
+export interface InkGrid {
+  cols: number; rows: number; bits: Uint8Array
+  /** ink extents in grid cells (the drawing's footprint) */
+  x0: number; y0: number; x1: number; y1: number
+}
 
-const overlaps = (a: Placed, b: Placed) =>
-  a.x < b.x + b.w + 4 && b.x < a.x + a.w + 4 && a.y < b.y + b.h + 4 && b.y < a.y + a.h + 4
+export function sampleInk(img: HTMLImageElement): InkGrid | null {
+  try {
+    const cols = INK_GRID
+    const rows = Math.max(1, Math.round(INK_GRID * (img.naturalHeight / (img.naturalWidth || 1))))
+    const cv = document.createElement('canvas')
+    cv.width = cols; cv.height = rows
+    const ctx = cv.getContext('2d')
+    if (!ctx) return null
+    ctx.drawImage(img, 0, 0, cols, rows)
+    const d = ctx.getImageData(0, 0, cols, rows).data
+    const bits = new Uint8Array(cols * rows)
+    let x0 = cols, y0 = rows, x1 = 0, y1 = 0
+    for (let i = 0; i < cols * rows; i++) {
+      const lum = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3
+      if (d[i * 4 + 3] > 40 && lum < 200) {
+        bits[i] = 1
+        const x = i % cols, y = (i - x) / cols
+        if (x < x0) x0 = x
+        if (x > x1) x1 = x
+        if (y < y0) y0 = y
+        if (y > y1) y1 = y
+      }
+    }
+    return { cols, rows, bits, x0, y0, x1, y1 }
+  } catch {
+    return null
+  }
+}
+
+/** Is a rect wholly outside the drawing's ink footprint? */
+export function isExterior(g: InkGrid, r: Rect, cw: number, ch: number): boolean {
+  const c0 = r.x / cw * g.cols, c1 = (r.x + r.w) / cw * g.cols
+  const r0 = r.y / ch * g.rows, r1 = (r.y + r.h) / ch * g.rows
+  return c1 < g.x0 || c0 > g.x1 || r1 < g.y0 || r0 > g.y1
+}
+
+/** Ink fraction under a rect, canvas px -> grid. */
+export function inkUnder(g: InkGrid, r: Rect, cw: number, ch: number): number {
+  const c0 = Math.max(0, Math.floor(r.x / cw * g.cols)), c1 = Math.min(g.cols, Math.ceil((r.x + r.w) / cw * g.cols))
+  const r0 = Math.max(0, Math.floor(r.y / ch * g.rows)), r1 = Math.min(g.rows, Math.ceil((r.y + r.h) / ch * g.rows))
+  if (c1 <= c0 || r1 <= r0) return 0
+  let hit = 0
+  for (let y = r0; y < r1; y++) for (let x = c0; x < c1; x++) hit += g.bits[y * g.cols + x]
+  return hit / ((c1 - c0) * (r1 - r0))
+}
+
+/** How many ink runs (lines) a segment crosses, skipping the last few px
+ *  before the tip (that is the bar the leader is meant to land on). A leader
+ *  that crosses other steel reads as pointing at that steel. */
+export function inkAlongSeg(g: InkGrid, a: Pt, b: Pt, cw: number, ch: number, skip = 6): number {
+  const L = Math.hypot(b.x - a.x, b.y - a.y)
+  if (L <= skip) return 0
+  const n = Math.max(2, Math.round(L / 1.5))
+  let runs = 0, inInk = false
+  for (let k = 0; k < n; k++) {
+    const t = (k / (n - 1)) * (1 - skip / L)
+    const x = Math.floor((a.x + (b.x - a.x) * t) / cw * g.cols)
+    const y = Math.floor((a.y + (b.y - a.y) * t) / ch * g.rows)
+    const on = x >= 0 && x < g.cols && y >= 0 && y < g.rows && g.bits[y * g.cols + x] === 1
+    if (on && !inInk) runs++
+    inInk = on
+  }
+  return runs
+}
 
 export default function DiagramBarTags({
   bars, barZones, zones, tagLayout, hoveredIndex, selectedIndex, showAll, onSelect,
@@ -90,6 +163,7 @@ export default function DiagramBarTags({
   const sizes = useRef<Map<number, { w: number; h: number }>>(new Map())
   const [box, setBox] = useState({ w: 0, h: 0 })
   const [, remeasure] = useState(0)
+  const [ink, setInk] = useState<InkGrid | null>(null)
 
   // A tag's size is only knowable once it is in the DOM; place with a default
   // on the first pass, measure, and re-run when anything actually changed.
@@ -118,10 +192,21 @@ export default function DiagramBarTags({
     return () => ro.disconnect()
   }, [])
 
+  // The drawing's ink, for the whitespace preference. Re-sampled when the
+  // sibling <img> changes source (a new view).
+  useLayoutEffect(() => {
+    const img = wrapRef.current?.parentElement?.querySelector('img') as HTMLImageElement | null
+    if (!img) { setInk(null); return }
+    let alive = true
+    const go = () => { if (alive) setInk(sampleInk(img)) }
+    if (img.complete && img.naturalWidth) go()
+    else img.addEventListener('load', go, { once: true })
+    return () => { alive = false; img.removeEventListener('load', go) }
+  }, [zones])
+
   const visible = (i: number) =>
     showAll || selectedIndex === i || hoveredIndex === i
 
-  const outPad = box.w < NARROW_CANVAS ? OUT_PAD_NARROW : OUT_PAD
   // Without a server suggestion, fall back to "outward, level": away from the
   // middle of the registered zones, which is where the drawing sits.
   const xs = Object.values(zones).map((z) => z.x)
@@ -130,39 +215,41 @@ export default function DiagramBarTags({
   const items: Placed[] = []
   if (box.w > 0) {
     const order = taggableBars(bars, barZones, zones).filter(visible)
-    // Top of the drawing first, so rows of tags read in order and the push
-    // for a collision always goes the same way.
+    // Top of the drawing first, so rows of tags read in order and a crowded
+    // corner resolves the same way every time.
     order.sort((a, b) => {
       const za = zones[barZones[zoneKey(bars[a])][0]]
       const zb = zones[barZones[zoneKey(bars[b])][0]]
       return za.y - zb.y || za.x - zb.x
     })
+    const anchors: Pt[] = Object.values(zones).map((z) => ({ x: z.x * box.w, y: z.y * box.h }))
+    const placedBoxes: Rect[] = []
+    const leaders: [Pt, Pt][] = []
+    const inkFn = ink ? (r: Rect) => inkUnder(ink, r, box.w, box.h) : undefined
+    const inkAlong = ink ? (a: Pt, b: Pt) => inkAlongSeg(ink, a, b, box.w, box.h) : undefined
+    const exterior = ink ? (r: Rect) => isExterior(ink, r, box.w, box.h) : undefined
     for (const i of order) {
-      const [name, note] = barZones[zoneKey(bars[i])]
-      const z = zones[name]
-      const lay = tagLayout?.[name]
-      const ux = lay ? lay.ux : (z.x >= cx ? 1 : -1)
-      const uy = lay ? lay.uy : 0
-      const reach = (lay ? lay.reach : 0.05) * box.w
-      const size = sizes.current.get(i) ?? { w: 96, h: 30 }
-      const ax = z.x * box.w, ay = z.y * box.h
-      const it: Placed = {
-        i, bar: bars[i], note, short: shortNote(note, bars[i].notes),
-        ax, ay, x: 0, y: 0, w: size.w, h: size.h,
+      {
+        const [name, note] = barZones[zoneKey(bars[i])]
+        const z = zones[name]
+        const lay = tagLayout?.[name]
+        const hint = lay ? { ux: lay.ux, uy: lay.uy } : { ux: z.x >= cx ? 1 : -1, uy: 0 }
+        const size = sizes.current.get(i) ?? { w: 96, h: 26 }
+        const ax = z.x * box.w, ay = z.y * box.h
+        const pick = placeTag({
+          ax, ay, w: size.w, h: size.h, cw: box.w, ch: box.h, hint,
+          placed: placedBoxes, leaders,
+          anchors: anchors.filter((p) => p.x !== ax || p.y !== ay),
+          ink: inkFn, inkAlong, exterior,
+        })
+        items.push({
+          i, bar: bars[i], note, short: shortNote(note, bars[i].notes),
+          ax, ay, x: pick.box.x, y: pick.box.y, w: size.w, h: size.h,
+          fx: pick.from.x, fy: pick.from.y,
+        })
+        placedBoxes.push(pick.box)
+        leaders.push([pick.from, { x: ax, y: ay }])
       }
-      for (let step = 0; step <= PUSH_STEPS; step++) {
-        const r = reach + step * (size.h + 6)
-        const px = ax + ux * r, py = ay + uy * r
-        // box centred on the leader end, then shifted so the leader meets
-        // its near edge
-        it.x = px - size.w / 2 + ux * (size.w / 2)
-        it.y = py - size.h / 2 + uy * (size.h / 2)
-        if (!items.some((o) => overlaps(o, it))) break
-      }
-      // Never off the viewport: clamp inside the canvas plus its clear air.
-      it.x = Math.min(Math.max(-outPad, it.x), box.w + outPad - size.w)
-      it.y = Math.min(Math.max(-outPad, it.y), box.h + outPad - size.h)
-      items.push(it)
     }
   }
 
@@ -176,19 +263,22 @@ export default function DiagramBarTags({
            width={box.w} height={box.h} aria-hidden="true">
         <defs>
           {/* Shop drawings land the leader with a solid head on the bar, which
-              is what makes it obvious WHICH bar is meant. */}
-          <marker id="bar-tag-head" viewBox="0 0 10 10" refX="9" refY="5"
-                  markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+              is what makes it obvious WHICH bar is meant. userSpaceOnUse so
+              the head keeps its screen size whatever the stroke or zoom;
+              refX at the tip so the tip is exactly on the anchor. */}
+          <marker id="bar-tag-head" viewBox="0 0 10 10" refX="10" refY="5"
+                  markerUnits="userSpaceOnUse"
+                  markerWidth={MIN_ARROWHEAD_SIZE * 1.15} markerHeight={MIN_ARROWHEAD_SIZE * 0.8}
+                  orient="auto-start-reverse">
             <path d="M 0 0 L 10 5 L 0 10 z" />
           </marker>
         </defs>
         {items.map((it) => {
-          // Leave from the point of the tag's edge nearest the bar, so the
-          // leader is as short as the reach and never crosses its own label.
-          const fx = Math.min(Math.max(it.ax, it.x), it.x + it.w)
-          const fy = Math.min(Math.max(it.ay, it.y), it.y + it.h)
+          // Shaft from the label edge to the anchor; the marker draws the
+          // head with its tip on the anchor.
           return (
-            <line key={it.i} x1={fx} y1={fy} x2={it.ax} y2={it.ay}
+            <line key={`${it.i}-${it.ax}-${it.ay}`} x1={it.fx} y1={it.fy} x2={it.ax} y2={it.ay}
+                  strokeWidth={LEADER_STROKE_PX}
                   markerEnd="url(#bar-tag-head)"
                   className={hoveredIndex === it.i ? 'is-on'
                     : selectedIndex === it.i ? 'is-selected' : undefined} />
@@ -197,7 +287,7 @@ export default function DiagramBarTags({
       </svg>
       {items.map((it) => (
         <div
-          key={it.i}
+          key={`${it.i}-${it.ax}-${it.ay}`}
           ref={(el) => {
             if (el) tagRefs.current.set(it.i, el)
             else tagRefs.current.delete(it.i)
@@ -206,19 +296,13 @@ export default function DiagramBarTags({
             + (hoveredIndex === it.i ? ' is-on' : '')
             + (selectedIndex === it.i ? ' is-selected' : '')}
           style={{ left: it.x, top: it.y }}
+          title={`${it.bar.qty} x ${it.bar.size} x ${it.bar.length}\n${it.note}`}
           onClick={() => onSelect?.(selectedIndex === it.i ? null : it.i)}
         >
           <span className="bar-tag-mark">
             MK {it.bar.mark || it.bar.rule_mark || '—'}
           </span>
           {it.short && <span className="bar-tag-family">{it.short}</span>}
-          {/* Out of flow — see the note at the top of the file. */}
-          <span className="bar-tag-detail">
-            <span className="bar-tag-qty">
-              {it.bar.qty} x {it.bar.size} x {it.bar.length}
-            </span>
-            <span className="bar-tag-note">{it.note}</span>
-          </span>
         </div>
       ))}
     </div>
