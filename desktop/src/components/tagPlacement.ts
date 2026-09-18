@@ -195,6 +195,13 @@ export interface Scored extends Candidate {
   hard: number   // count of hard-rule violations (0 = clean)
 }
 
+// Check through a typed parameter: nested-loop assignments to best are not
+// reliably narrowed at the outer loop's stopping condition by TypeScript.
+function canStopReaching(candidate: Scored | null): boolean {
+  return candidate !== null && candidate.hard === 0
+    && candidate.score - candidate.reach * W_REACH < 20
+}
+
 /** Pick where one label sits. Returns the best clean candidate, or, when
  *  every spot violates something, the least bad one (so a crowded view
  *  still tags every bar), with `hard` > 0 so callers can tell. */
@@ -251,7 +258,7 @@ export function placeTag(inp: PlaceInput): Scored {
       }
     }
     // nearest clean paper wins; do not keep reaching once we have it
-    if (best && best.hard === 0 && best.score - best.reach * W_REACH < 20) break
+    if (canStopReaching(best)) break
   }
   if (!best) {
     // canvas smaller than the label: park it beside the anchor, still clear
