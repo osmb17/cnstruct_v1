@@ -1,5 +1,5 @@
 import { sameClassicInputs } from './lib/classicEvidence'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { UserButton } from '@clerk/clerk-react'
 import {
   fetchTemplatesReady, fetchTemplateSchema, fetchTemplateIndex, generateBarlist, fetchDiagram, DiagramSuperseded,
@@ -41,6 +41,7 @@ import CnstructPro from './components/CnstructPro'
 import CutPlanner from './components/CutPlanner'
 import { IS_LAYOUT_PREVIEW } from './lib/runtime'
 import { seedFormValues } from './lib/formSeed'
+import { makeCutImport, type CutImport } from './lib/cutHandoff'
 import {
   SPLIT_DEFAULT, SPLIT_STEP, clampSplit, isDetailing, readSplit, summarizeInputs, writeSplit,
 } from './lib/workspace'
@@ -117,9 +118,14 @@ export default function App() {
   function changeMode(m: AppMode) {
     // Leaving PRO drops an order-seeded job so returning later starts clean.
     if (m !== 'pro') setProSeedJobId(null)
+    if (m === 'cuts') setCutsMounted(true)
     setMode(m)
     localStorage.setItem('cnstruct.mode', m)
   }
+  // Cut Plan stays mounted (hidden) once opened: the tag table is typed by
+  // hand and must survive a look at Classic, and a Send to Cut Plan that lands
+  // on rows already there has to be able to ask before replacing them.
+  const [cutsMounted, setCutsMounted] = useState(mode === 'cuts')
 
   const [templates, setTemplates] = useState<string[]>([])
   const [selected, setSelected] = useState<string>('')
@@ -175,6 +181,21 @@ export default function App() {
 
   // Job info (header fields; passed to PDF/Excel/XML export and history)
   const [job, setJob] = useState<Job>({ detailer: '', project: '', jobNo: '' })
+
+  // Classic → Cut Plan: the current on-screen rows as cut tags, held here only
+  // until CutPlanner has taken them (see lib/cutHandoff). In memory on purpose.
+  const [pendingCutImport, setPendingCutImport] = useState<CutImport | null>(null)
+  const onCutImportConsumed = useCallback(
+    (taken: CutImport) => setPendingCutImport((p) => (p === taken ? null : p)),
+    [],
+  )
+  function sendToCutPlan() {
+    if (!result) return
+    setPendingCutImport(makeCutImport(result.bars, {
+      template: selected, project: job.project, jobNo: job.jobNo, edited,
+    }))
+    changeMode('cuts')
+  }
 
   // Job history
   const [showHistory, setShowHistory] = useState(false)
@@ -915,7 +936,11 @@ export default function App() {
 
       {mode === 'pro' && <CnstructPro seedJobId={proSeedJobId} mascot={mascot} />}
 
-      {mode === 'cuts' && <CutPlanner />}
+      {cutsMounted && (
+        <div className="cuts-host" hidden={mode !== 'cuts'}>
+          <CutPlanner seed={pendingCutImport} onSeedConsumed={onCutImportConsumed} />
+        </div>
+      )}
 
       {mode === 'classic' && (
       <div className={'layout'
@@ -1127,6 +1152,16 @@ export default function App() {
                     </div>
                   )}
                 </div>
+                <button
+                  className="btn-export btn-send-cuts"
+                  onClick={sendToCutPlan}
+                  disabled={reviewing}
+                  aria-label="Send to Cut Plan"
+                  title="Fill the Cut Plan tag table with these rows. The plan is not built until you press Build cut plan there"
+                >
+                  <span className="ws-full">Send to Cut Plan</span>
+                  <span className="ws-abbr">Cut</span>
+                </button>
                 <button
                   className={`btn-export btn-review${reviewing ? ' is-active' : ''}`}
                   onClick={() => setReviewing((r) => !r)}
