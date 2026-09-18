@@ -53,6 +53,20 @@ if (orderMatch) {
       </ErrorBoundary>
     </StrictMode>,
   )
+} else if (import.meta.env.DEV && /^\/experiments\/cut-plan\/?$/.test(window.location.pathname)) {
+  // Dev-server-only design experiment (never in production bundles): the
+  // production Cut Plan and the experimental cut station side by side on one
+  // plan. See src/experiments/cut-plan/. Lazy so nothing of it is even parsed
+  // on the normal app path.
+  import('./experiments/cut-plan/CutPlanExperimentPage').then(({ default: Page }) => {
+    root.render(
+      <StrictMode>
+        <ErrorBoundary>
+          <Page />
+        </ErrorBoundary>
+      </StrictMode>,
+    )
+  })
 } else if (import.meta.env.DEV && import.meta.env.VITE_LAYOUT_PREVIEW === '1') {
   // Dev-server-only layout preview (never in production bundles): renders the
   // shell without the Clerk wall so UI work can be checked in a plain browser.

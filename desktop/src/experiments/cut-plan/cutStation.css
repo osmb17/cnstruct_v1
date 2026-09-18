@@ -1,0 +1,459 @@
+/* EXPERIMENTAL cut station. Every rule is rooted in .cutx; nothing here can
+   reach the production Cut Plan (.cuts-*, .cutplan-*). Reads the --cn-*
+   tokens from index.css: ink on paper, hairline rules, one accent for
+   selection, waste hatched in ink rather than coloured. */
+
+.cutx {
+  --cutx-bar-h: 38px;
+  --cutx-gutter: 92px;
+  --cutx-side: 132px;
+  position: relative;
+  font-family: var(--cn-font-app);
+  color: var(--cn-ink);
+  background: var(--cn-sheet);
+  border: 1px solid var(--cn-rule);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Title block ────────────────────────────────────────────────────────── */
+.cutx-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 16px 8px;
+  border-bottom: 1px solid var(--cn-ink);
+}
+.cutx-title { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.cutx-h {
+  white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cutx-job {
+  font-family: var(--cn-font-tech);
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--cn-ink-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cutx-setup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--cn-font-tech);
+  font-size: 0.72rem;
+  color: var(--cn-ink-muted);
+  white-space: nowrap;
+}
+.cutx-export {
+  min-height: 26px;
+  padding: 0 10px;
+  font-family: var(--cn-font-app);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--cn-ink);
+  background: transparent;
+  border: 1px solid var(--cn-rule);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.cutx-export:hover { border-color: var(--cn-ink); }
+
+/* ── Job strip ──────────────────────────────────────────────────────────── */
+.cutx-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 0 8px;
+  background: var(--cn-panel);
+  border-bottom: 1px solid var(--cn-rule-light);
+  overflow-x: auto;
+}
+.cutx-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 12px 7px;
+  border-right: 1px solid var(--cn-rule-light);
+  flex: 0 0 auto;
+}
+.cutx-stat:last-child { border-right: none; }
+.cutx-stat-label {
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--cn-ink-muted);
+  white-space: nowrap;
+}
+.cutx-stat-value {
+  font-family: var(--cn-font-tech);
+  font-size: 0.98rem;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.cutx-stat.is-strong .cutx-stat-value { font-size: 1.12rem; font-weight: 700; }
+.cutx-stat-sub {
+  font-family: var(--cn-font-tech);
+  font-size: 0.68rem;
+  color: var(--cn-ink-muted);
+  white-space: nowrap;
+}
+/* Waste is read, not shouted: same ink, one hatch swatch before it. */
+.cutx-stat.is-waste .cutx-stat-value::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  border: 1px solid var(--cn-ink);
+  background: repeating-linear-gradient(45deg, var(--cn-ink) 0 1px, transparent 1px 3px);
+}
+/* Whole-job bar: used, then remnant, then waste. A ruled line, not a chart. */
+.cutx-util {
+  display: flex;
+  height: 4px;
+  background: var(--cn-rule-light);
+  border-bottom: 1px solid var(--cn-rule-light);
+}
+.cutx-util-used { background: var(--cn-ink); }
+.cutx-util-remnant { background: var(--cn-rule); }
+.cutx-util-waste { background: repeating-linear-gradient(45deg, var(--cn-ink) 0 1px, transparent 1px 3px); }
+
+/* ── Sizes ──────────────────────────────────────────────────────────────── */
+.cutx-body { padding: 4px 16px 14px; }
+.cutx-size { padding-top: 10px; }
+.cutx-size + .cutx-size { margin-top: 6px; border-top: 1px solid var(--cn-rule-light); }
+.cutx-size-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding-bottom: 4px;
+}
+.cutx-size-name {
+  font-family: var(--cn-font-tech);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.cutx-size-meta {
+  font-size: 0.74rem;
+  color: var(--cn-ink-secondary);
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 4px;
+}
+.cutx-size-meta b { font-family: var(--cn-font-tech); font-weight: 600; color: var(--cn-ink); }
+.cutx-size-meta i {
+  display: inline-block;
+  width: 1px;
+  height: 9px;
+  margin: 0 6px;
+  background: var(--cn-rule);
+  vertical-align: -1px;
+}
+.cutx-note { color: var(--cn-warning); }
+
+/* ── Run rows: gutter | bar | side ──────────────────────────────────────── */
+.cutx-run {
+  display: grid;
+  grid-template-columns: var(--cutx-gutter) minmax(0, 1fr) var(--cutx-side);
+  align-items: center;
+  gap: 0 12px;
+  padding: 3px 0;
+}
+.cutx-gutter {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-align: right;
+  white-space: nowrap;
+}
+.cutx-run-n {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cutx-run-bars {
+  font-family: var(--cn-font-tech);
+  font-size: 0.7rem;
+  color: var(--cn-ink-muted);
+}
+.cutx-run.is-full .cutx-run-bars { color: var(--cn-ink-secondary); }
+
+/* Ruler: ticks every 10', the same width as the bars under it. */
+.cutx-ruler-row { padding: 2px 0 8px; }
+.cutx-ruler {
+  position: relative;
+  height: 10px;
+  border-bottom: 1px solid var(--cn-rule);
+}
+.cutx-tick {
+  position: absolute;
+  bottom: -1px;
+  width: 1px;
+  height: 5px;
+  background: var(--cn-rule);
+}
+.cutx-tick em {
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  transform: translateX(-50%);
+  font-style: normal;
+  font-family: var(--cn-font-tech);
+  font-size: 0.58rem;
+  color: var(--cn-ink-muted);
+}
+.cutx-tick:first-child em { transform: none; }
+.cutx-tick:last-child em { transform: translateX(-100%); }
+
+/* The stock bar. One object line around it; hairlines between cuts. */
+.cutx-bar {
+  display: flex;
+  height: var(--cutx-bar-h);
+  border: 1px solid var(--cn-ink);
+  background: var(--cn-sheet);
+  overflow: hidden;
+}
+.cutx-seg {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-right: 1px solid var(--cn-ink);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  overflow: hidden;
+}
+.cutx-seg:last-child { border-right: none; }
+.cutx-seg.is-cut {
+  cursor: pointer;
+  background: color-mix(in srgb, var(--cn-ink) 6%, var(--cn-sheet));
+  transition: background 0.1s ease;
+}
+.cutx-seg.is-cut:hover { background: color-mix(in srgb, var(--cn-ink) 11%, var(--cn-sheet)); }
+.cutx-seg.is-cut:focus-visible { outline: 2px solid var(--cn-accent); outline-offset: -2px; }
+.cutx-seg.is-cut.is-selected {
+  background: var(--cn-selection);
+  box-shadow: inset 0 0 0 2px var(--cn-accent);
+}
+/* With a selection, the other blocks step back a little. */
+.cutx.has-selection .cutx-seg.is-cut:not(.is-selected) .cutx-seg-label { opacity: 0.55; }
+/* Piece dividers: one hairline per cut inside the block. */
+.cutx-pieces {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+}
+.cutx-pieces i { flex: 1 1 0; border-right: 1px dashed var(--cn-rule); }
+.cutx-pieces i:last-child { border-right: none; }
+.cutx-seg-label {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 5px;
+  /* Hugs the text and paints the block colour behind it, so the piece
+     hairlines stop at the label instead of running through the digits. */
+  background: inherit;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.cutx-seg-mk {
+  font-family: var(--cn-font-tech);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.cutx-seg-mk small { font-size: 0.66rem; font-weight: 600; color: var(--cn-ink-secondary); }
+.cutx-seg-len {
+  font-family: var(--cn-font-tech);
+  font-size: 0.72rem;
+  color: var(--cn-ink-secondary);
+}
+/* Waste: hatched in ink. Remnant: open, dashed edge, it is stock. */
+.cutx-seg.is-waste {
+  background: repeating-linear-gradient(45deg, var(--cn-ink) 0 1px, transparent 1px 4px);
+}
+.cutx-seg.is-remnant {
+  background: var(--cn-sheet);
+  border-left: 1px dashed var(--cn-ink);
+}
+.cutx-seg-drop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--cn-font-tech);
+  font-size: 0.66rem;
+  line-height: 1.1;
+  color: var(--cn-ink-secondary);
+  white-space: nowrap;
+}
+.cutx-seg.is-waste .cutx-seg-drop { background: var(--cn-sheet); inset: 6px 3px; }
+.cutx-seg-drop em { font-style: normal; font-size: 0.56rem; letter-spacing: 0.08em; color: var(--cn-ink-muted); }
+
+/* Right of the bar: what the run yields and what falls off the end. */
+.cutx-side {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: baseline;
+  gap: 0 8px;
+  overflow: hidden;
+  font-family: var(--cn-font-tech);
+  font-size: 0.7rem;
+  color: var(--cn-ink-muted);
+  white-space: nowrap;
+}
+.cutx-side b { font-size: 0.8rem; font-weight: 700; color: var(--cn-ink); }
+.cutx-side-drop.is-waste { color: var(--cn-ink); }
+.cutx-side-drop.is-waste::before {
+  content: '';
+  display: inline-block;
+  width: 7px; height: 7px; margin-right: 4px;
+  border: 1px solid var(--cn-ink);
+  background: repeating-linear-gradient(45deg, var(--cn-ink) 0 1px, transparent 1px 3px);
+}
+.cutx-side-drop { grid-column: 1 / -1; }
+.cutx-side-drop.is-none { color: var(--cn-rule); }
+
+/* ── Selection detail: docked to the bottom of the station ──────────────── */
+.cutx-detail {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'main runs close' 'bar bar close' 'warn warn close';
+  align-items: center;
+  gap: 4px 20px;
+  padding: 8px 16px;
+  background: var(--cn-panel);
+  border-bottom: 1px solid var(--cn-ink);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+}
+.cutx-detail-main { grid-area: main; display: flex; align-items: baseline; gap: 12px; white-space: nowrap; }
+.cutx-detail-mk { font-family: var(--cn-font-tech); font-size: 1rem; font-weight: 700; }
+.cutx-detail-len { font-family: var(--cn-font-tech); font-size: 1.1rem; font-weight: 700; }
+.cutx-detail-spec { font-family: var(--cn-font-tech); font-size: 0.76rem; color: var(--cn-ink-secondary); }
+.cutx-detail-spec i, .cutx-detail-bar i {
+  display: inline-block; width: 1px; height: 9px; margin: 0 7px; background: var(--cn-rule); vertical-align: -1px;
+}
+.cutx-detail-runs { grid-area: runs; display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: var(--cn-font-tech); font-size: 0.72rem; color: var(--cn-ink-muted); }
+.cutx-detail-bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 0.76rem;
+  color: var(--cn-ink-secondary);
+}
+.cutx-detail-shape { height: 26px; width: auto; mix-blend-mode: multiply; }
+.cutx-detail-leg { font-family: var(--cn-font-tech); }
+.cutx-detail-leg em { font-style: normal; color: var(--cn-ink-muted); font-weight: 600; }
+.cutx-detail-notes { color: var(--cn-ink-muted); }
+.cutx-detail-warn { grid-area: warn; margin: 0; font-size: 0.72rem; color: var(--cn-warning); }
+.cutx-detail-close {
+  grid-area: close;
+  width: 30px; height: 30px;
+  font-size: 1.3rem; line-height: 1;
+  color: var(--cn-ink-muted);
+  background: none; border: none; cursor: pointer;
+}
+.cutx-detail-close:hover { color: var(--cn-ink); }
+
+/* ── Experiment page shell (not the station itself) ─────────────────────── */
+.cutx-page { min-height: 100vh; background: var(--cn-app-bg); font-family: var(--cn-font-app); color: var(--cn-ink); }
+.cutx-page-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: #fff;
+  border-bottom: 1px solid var(--cn-rule);
+  font-size: 0.8rem;
+}
+.cutx-page-bar .logo { font-weight: 800; letter-spacing: 0.06em; font-size: 0.86rem; }
+.cutx-page-tag {
+  padding: 2px 8px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cn-redline);
+  border: 1px solid var(--cn-redline);
+  border-radius: 2px;
+}
+.cutx-page-bar label { display: inline-flex; align-items: center; gap: 6px; color: var(--cn-ink-secondary); }
+.cutx-page-bar select, .cutx-page-bar input {
+  font: inherit;
+  font-size: 0.8rem;
+  padding: 3px 6px;
+  border: 1px solid var(--cn-rule);
+  border-radius: 2px;
+  background: #fff;
+  color: var(--cn-ink);
+}
+.cutx-page-bar input { width: 64px; font-family: var(--cn-font-tech); }
+.cutx-views { margin-left: auto; display: inline-flex; border: 1px solid var(--cn-rule); border-radius: 2px; overflow: hidden; }
+.cutx-views button {
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--cn-ink-secondary);
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--cn-rule);
+  cursor: pointer;
+}
+.cutx-views button:last-child { border-right: none; }
+.cutx-views button.is-active { background: var(--cn-ink); color: #fff; }
+.cutx-page-status { padding: 24px 16px; color: var(--cn-ink-muted); font-size: 0.85rem; }
+.cutx-page-error { padding: 12px 16px; color: var(--cn-redline); font-size: 0.85rem; }
+.cutx-compare { display: grid; overflow-x: hidden; grid-template-columns: 1fr; gap: 16px; padding: 16px; align-items: start; }
+.cutx-compare.is-side { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.cutx-pane-label {
+  margin: 0 0 6px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cn-ink-muted);
+}
+/* Production panel is rendered untouched; it just sits on the sheet. */
+.cutx-prod { background: #fff; border: 1px solid var(--cn-rule); padding: 0 16px 16px; }
+.cutx-parity {
+  margin: 0 16px 16px;
+  padding: 8px 12px;
+  font-family: var(--cn-font-tech);
+  font-size: 0.72rem;
+  color: var(--cn-ink-secondary);
+  background: #fff;
+  border: 1px solid var(--cn-rule-light);
+}
+.cutx-parity.is-bad { color: var(--cn-redline); border-color: var(--cn-redline); }
