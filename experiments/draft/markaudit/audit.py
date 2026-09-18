@@ -41,8 +41,8 @@ CASES: dict[str, list[tuple[str, dict]]] = {
         ("sheet", {"d1_in": 36, "d2_in": 48, "span_ft": 7, "length_ft": 6,
                    "hb_ft": 7, "max_earth_cover_ft": 10, "has_manhole": "yes",
                    "side_pipe_dia_in": "None", "lateral_offset_c_in": 7}),
-        ("lateral", {"d1_in": 24, "d2_in": 30, "span_ft": 5, "length_ft": 8,
-                     "hb_ft": 9, "max_earth_cover_ft": 10, "has_manhole": "no",
+        ("lateral", {"d1_in": 24, "d2_in": 30, "span_ft": 8, "length_ft": 10,
+                     "hb_ft": 8, "max_earth_cover_ft": 10, "has_manhole": "no",
                      "side_pipe_dia_in": "18", "lateral_offset_c_in": 7}),
     ],
     "Straight Headwall": [
@@ -79,13 +79,13 @@ def run_case(template_name: str, raw_extra: dict):
 def tag_join(template_name, view, bars):
     """The (zone, bar, note) triples the PDF would draw on this view."""
     zones = view.get("zones") or {}
-    table = (bar_zones.zone_map(template_name, view["name"])
-             or bar_zones.zone_map(template_name))
+    table = (bar_zones.zone_map_all(template_name, view["name"])
+             or bar_zones.zone_map_all(template_name))
     out = []
     for bar in bars:
-        entry = table.get(bar_tag_key(bar))
-        if entry and entry[0] in zones:
-            out.append((entry[0], bar, entry[1]))
+        for zname, note in table.get(bar_tag_key(bar), []):
+            if zname in zones:
+                out.append((zname, bar, note))
     return out
 
 
@@ -104,6 +104,14 @@ def overlay(png: bytes, zones: dict, tagged: list) -> Image.Image:
         x, y = z["x"] * W, z["y"] * H
         used = name in by_zone
         col = (200, 30, 120) if used else (150, 150, 150)
+        # A family anchor (hline_in / vline_in) carries the whole bar it
+        # chose: paint that stroke so the reviewer sees WHICH instance of the
+        # course got the leader, and a dot at the tip on it.
+        if z.get("seg"):
+            sx0, sy0, sx1, sy1 = z["seg"]
+            d.line([(sx0 * W, sy0 * H), (sx1 * W, sy1 * H)],
+                   fill=(255, 140, 0), width=6)
+            d.ellipse([x - 6, y - 6, x + 6, y + 6], fill=(255, 140, 0), outline=col, width=2)
         r = 7
         d.line([(x - r, y), (x + r, y)], fill=col, width=2)
         d.line([(x, y - r), (x, y + r)], fill=col, width=2)

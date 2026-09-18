@@ -508,8 +508,8 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         from web.pdf_shopdrawings import build_pages as _shop_pages
 
         def _zone_map_for(view_name):
-            return (bar_zones.zone_map(template_name, view_name)
-                    or bar_zones.zone_map(template_name))
+            return (bar_zones.zone_map_all(template_name, view_name)
+                    or bar_zones.zone_map_all(template_name))
 
         sub = "  ·  ".join(x for x in (template_name, project, job_num) if x)
         sheets = _shop_pages(_gallery, bars, _zone_map_for, template_name,

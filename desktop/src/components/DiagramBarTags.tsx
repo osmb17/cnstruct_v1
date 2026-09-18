@@ -44,6 +44,8 @@ export interface Props {
   zones: Record<string, DiagramZone>
   /** zone name -> suggested direction/reach (server); optional */
   tagLayout?: Record<string, TagLayout>
+  /** every [zone, note] a bar takes on this view (a repeated mark); optional */
+  barZonesAll?: Record<string, [string, string][]>
   hoveredIndex: number | null
   selectedIndex: number | null
   showAll: boolean
@@ -156,7 +158,7 @@ export function inkAlongSeg(g: InkGrid, a: Pt, b: Pt, cw: number, ch: number, sk
 }
 
 export default function DiagramBarTags({
-  bars, barZones, zones, tagLayout, hoveredIndex, selectedIndex, showAll, onSelect,
+  bars, barZones, zones, tagLayout, barZonesAll, hoveredIndex, selectedIndex, showAll, onSelect,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const tagRefs = useRef<Map<number, HTMLDivElement>>(new Map())
@@ -229,9 +231,10 @@ export default function DiagramBarTags({
     const inkAlong = ink ? (a: Pt, b: Pt) => inkAlongSeg(ink, a, b, box.w, box.h) : undefined
     const exterior = ink ? (r: Rect) => isExterior(ink, r, box.w, box.h) : undefined
     for (const i of order) {
-      {
-        const [name, note] = barZones[zoneKey(bars[i])]
+      const pairs = barZonesAll?.[zoneKey(bars[i])] ?? [barZones[zoneKey(bars[i])]]
+      for (const [name, note] of pairs) {
         const z = zones[name]
+        if (!z) continue
         const lay = tagLayout?.[name]
         const hint = lay ? { ux: lay.ux, uy: lay.uy } : { ux: z.x >= cx ? 1 : -1, uy: 0 }
         const size = sizes.current.get(i) ?? { w: 96, h: 26 }

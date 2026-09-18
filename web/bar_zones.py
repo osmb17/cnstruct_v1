@@ -57,7 +57,9 @@ ZONE_LABELS: dict[str, str] = {
     # (_bar) and a longitudinal seen end-on (_long). Outer = the course
     # nearest the outside face (top of the roof, bottom of the invert).
     "deck_outer_bar":   "roof, outer course, the bar in the cut",
+    "deck_outer_bar_2": "roof, outer course, the bar in the cut (second place)",
     "deck_outer_long":  "roof, outer course, longitudinal",
+    "deck_outer_long_2": "roof, outer course, longitudinal (second place)",
     "deck_inner_bar":   "roof, inner course, the bar in the cut",
     "deck_inner_long":  "roof, inner course, longitudinal",
     "floor_outer_bar":  "invert, outer course, the bar in the cut",
@@ -76,6 +78,8 @@ ZONE_LABELS: dict[str, str] = {
     "pipe_opening":     "at the pipe opening",
     "pipe_opening_2":   "at the second pipe opening",
     "pipe_opening_lateral": "at the lateral pipe opening",
+    "lateral_stirrup":  "stirrup above/below the lateral opening",
+    "lateral_add_bar":  "additional bar beside the lateral opening",
     "manhole":          "at the manhole",
     "manhole_add":      "additional bars beside the manhole",
     "haunch":           "haunch",
@@ -717,9 +721,14 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
             **{v: ("deck_inner_bar", "roof 'a' bars @6\" oc, straight, "
                                      "inner course") for v in _JUNC_SECTIONS}},
         ("rule_junc_a_bars",         "JA1U"): {
-            "*": ("deck_outer_bar", "roof 'a' bars @6\" oc, U-bar"),
+            # plan and A-A: called out twice, above and below the manhole /
+            # on both roof slabs, as on the corrected sheets
+            "*": [("deck_outer_bar", "roof 'a' bars @6\" oc, U-bar"),
+                  ("deck_outer_bar_2", "roof 'a' bars @6\" oc, U-bar")],
             **{v: ("deck_outer_bar", "roof 'a' U-bars @6\" oc, outer course")
-               for v in _JUNC_SECTIONS}},
+               for v in _JUNC_SECTIONS},
+            "Section A-A (D91A)": [("deck_outer_bar", "roof 'a' U-bars @6\" oc, outer course"),
+                                   ("deck_outer_bar_2", "roof 'a' U-bars @6\" oc, outer course")]},
         ("rule_junc_a_bars",         "JA2S"): {
             "*": None,      # plan: the invert is hidden under the roof mat
             **{v: ("floor_inner_bar", "invert 'a' bars @6\" oc, straight, "
@@ -738,7 +747,10 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_junc_slab_longs",     "JD1"):  {
             "*": None,
             **{v: ("floor_inner_long", "invert longitudinals EF @12\" oc")
-               for v in _JUNC_SECTIONS}},
+               for v in _JUNC_SECTIONS},
+            # EF: both courses are drawn on A-A, so it is called on both
+            "Section A-A (D91A)": [("floor_inner_long", "invert longitudinals EF @12\" oc"),
+                                   ("floor_outer_long", "invert longitudinals EF @12\" oc")]},
         ("rule_junc_slab_longs",     "JL1"):  {
             "*": None,      # plan: under the outer course
             **{v: ("deck_inner_long", "roof inner longitudinals @9\" oc")
@@ -746,15 +758,20 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_junc_slab_longs",     "JL2"):  {
             "*": ("deck_outer_long", "roof outer longitudinals @12\" oc"),
             **{v: ("deck_outer_long", "roof outer longitudinals @12\" oc")
-               for v in _JUNC_SECTIONS}},
-        ("rule_junc_wall_horiz",     "JC1"):  ("wall_top",
-                                               "wall longitudinals @12\" oc EF"),
+               for v in _JUNC_SECTIONS},
+            "Section A-A (D91A)": [("deck_outer_long", "roof outer longitudinals @12\" oc"),
+                                   ("deck_outer_long_2", "roof outer longitudinals @12\" oc")]},
+        ("rule_junc_wall_horiz",     "JC1"):  {
+            "*": ("wall_top", "wall longitudinals @12\" oc EF"),
+            "Section E-E (D91A)": None},     # elevation draws no wall longs
         # The heavy dot at each wall end on A-A is the RING; the 'a' bars,
         # right angles and verticals at the opening are not drawn on A-A, so
         # they carry no tag there (they were all stacked on the ring's point).
         ("rule_junc_hoops",          "JD1H"): ("pipe_opening", "D1 opening hoops"),
         ("rule_junc_hoops",          "JD2H"): ("pipe_opening_2", "D2 opening hoops"),
-        ("rule_junc_hoops",          "JMH"):  ("manhole", "manhole hoops"),
+        # "rings" is the customer-facing word for the manhole circles (Waldo,
+        # 2026-09-17); display only, the record is still the JMH hoop row.
+        ("rule_junc_hoops",          "JMH"):  ("manhole", "manhole rings"),
         # The Note 12 extras beside the manhole are not traced as their own
         # strokes on any sheet yet (the plan's short stubs resolve onto the
         # pipe outline), so they carry no mark anywhere for now.
@@ -772,16 +789,22 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # C-C draws the lateral's wall bars as one sloped dot row; the hoop
         # and the stirrups are only distinguishable on E-E, so on C-C the
         # additional bars keep the row and the other two carry no tag.
+        # E-E is the one page that draws the lateral family apart: hoop =
+        # ring, stirrups = hooked verticals above/below, additional bars =
+        # doubled verticals each side. C-C / C-C Optional draw the lateral's
+        # wall bars as one sloped row, which the additional bars take.
         ("rule_junc_hoops",          "JPH"):  {
-            "*": ("pipe_opening_lateral", "lateral pipe-opening hoops"),
-            "Section C-C (D91A)": None, "Section C-C Optional (D91A)": None},
-        ("rule_junc_add_bars",       "JX1"):  ("pipe_opening_lateral",
-                                               "additional bars each side of the "
-                                               "lateral opening, Note 12"),
+            "*": None,
+            "Section E-E (D91A)": ("pipe_opening_lateral", "lateral opening hoop")},
+        ("rule_junc_add_bars",       "JX1"):  {
+            "*": ("pipe_opening_lateral",
+                  "additional bars each side of the lateral opening, Note 12"),
+            "Section E-E (D91A)": ("lateral_add_bar",
+                                   "additional bars each side of the lateral opening, Note 12")},
         ("rule_junc_lateral_stirrups", "JS1"): {
-            "*": ("pipe_opening_lateral", "stirrups above and below the "
-                                          "lateral opening, Section C-C"),
-            "Section C-C (D91A)": None, "Section C-C Optional (D91A)": None},
+            "*": None,
+            "Section E-E (D91A)": ("lateral_stirrup",
+                                   "stirrups above and below the lateral opening @6\" oc")},
         # Right angles and verticals at a D1/D2 opening a foot smaller than
         # the structure (Section D-D). Same openings the JD1B/JD2B bars sit at.
         ("rule_junc_right_angle_bars", "JD1R"): {
