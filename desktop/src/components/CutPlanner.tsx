@@ -1,8 +1,9 @@
-import { useRef, useState, type WheelEvent } from 'react'
+import { useEffect, useRef, useState, type WheelEvent } from 'react'
 import { scanTags, toUploadDataUrl } from '../lib/tagOcr'
 import { fetchCutPlanFromTags, downloadCutPlanTags, readTagWithAI, type CutTag } from '../api'
 import type { CutPlan } from '../types'
 import CutPlanPanel from './CutPlanPanel'
+import { describeCutImport, type CutImport } from '../lib/cutHandoff'
 
 // Standalone Cut Plan mode: type what is written on the fabrication tags —
 // size, cut length, quantity — and get the most material-efficient way to cut
@@ -29,7 +30,23 @@ const blankRow = (): Row => ({ id: nextId++, mark: '', size: '#5', length: '', q
 // never have kerf or stock length change because someone scrolled past it.
 const noWheel = (e: WheelEvent<HTMLInputElement>) => e.currentTarget.blur()
 
-export default function CutPlanner() {
+interface Props {
+  // A barlist sent over from Classic ("Send to Cut Plan"). It fills the tag
+  // table the same way typing would; it never builds the plan. Taken once:
+  // after that the rows are this component's, and the parent is told so it
+  // can drop the payload rather than keep offering it.
+  seed?: CutImport | null
+  onSeedConsumed?: (seed: CutImport) => void
+}
+
+// A row the operator has actually started: typed length or qty. Size alone
+// is a dropdown default and does not count.
+const isFilled = (r: Row) => r.length.trim() !== '' || String(r.qty).trim() !== ''
+
+const rowsFromImport = (imp: CutImport): Row[] =>
+  imp.tags.map((t) => ({ id: nextId++, mark: t.mark, size: t.size || '#5', length: t.length, qty: t.qty }))
+
+export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) {
   const [rows, setRows] = useState<Row[]>(() => [blankRow(), blankRow(), blankRow()])
   const [stockLenFt, setStockLenFt] = useState(String(DEFAULT_STOCK_FT))
   const [kerfIn, setKerfIn] = useState(String(DEFAULT_KERF_IN))
@@ -42,12 +59,37 @@ export default function CutPlanner() {
   const [loading, setLoading] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Classic import: the note under the table, and a send that arrived while
+  // the table already held typed tags and is waiting on the operator's say-so.
+  const [importNote, setImportNote] = useState('')
+  const [pendingReplace, setPendingReplace] = useState<CutImport | null>(null)
+  // The last seed this table took (or parked for confirmation). Adopted during
+  // render so the rows are there on the first paint after the mode switch,
+  // and compared by identity so a payload is only ever taken once: later
+  // edits to the imported rows are never overwritten by the same seed.
+  const [seenSeed, setSeenSeed] = useState<CutImport | null>(null)
+
+  function applyImport(imp: CutImport) {
+    setRows(rowsFromImport(imp))
+    setImportNote(describeCutImport(imp))
+    setScanNote('')
+    setPlan(null)
+    setError(null)
+  }
+
+  if (seed && seed !== seenSeed) {
+    setSeenSeed(seed)
+    if (rows.some(isFilled)) setPendingReplace(seed)
+    else applyImport(seed)
+  }
+  // Tell the parent once the seed has been taken so it releases the payload.
+  useEffect(() => { if (seenSeed) onSeedConsumed?.(seenSeed) }, [seenSeed, onSeedConsumed])
 
   // Any row the user has started filling in. A blank row is not an error, it
   // is just the next empty line waiting to be typed into.
   // Size cannot signal intent — it is a dropdown with a default, so it is set
   // on every untouched row. Only length or qty means "I typed a tag here".
-  const filled = rows.filter((r) => r.length.trim() !== '' || String(r.qty).trim() !== '')
+  const filled = rows.filter(isFilled)
 
   // Any edit invalidates the plan AND the last error: an error about the old
   // input must not sit under new input the user has since fixed.
@@ -75,6 +117,7 @@ export default function CutPlanner() {
     setRows([blankRow(), blankRow(), blankRow()])
     setPlan(null)
     setError(null)
+    setImportNote('')
   }
 
   const opts = () => ({
@@ -224,6 +267,22 @@ export default function CutPlanner() {
         </p>
       </div>
 
+      {pendingReplace && (
+        <div className="cuts-scannote cuts-import-confirm" role="alertdialog"
+             aria-label="Replace the tags already entered?">
+          Cut Plan already contains {filled.length} tag{filled.length === 1 ? '' : 's'}.
+          {' '}Replace {filled.length === 1 ? 'it' : 'them'} with {pendingReplace.tags.length} tag
+          {pendingReplace.tags.length === 1 ? '' : 's'} from {pendingReplace.template}?
+          <span className="cuts-rowbtns">
+            <button className="cuts-clear" onClick={() => setPendingReplace(null)}>Cancel</button>
+            <button className="cuts-add"
+              onClick={() => { applyImport(pendingReplace); setPendingReplace(null) }}>
+              Replace tags
+            </button>
+          </span>
+        </div>
+      )}
+
       <div className="cuts-grid">
         <div className="cuts-col-tags">
           <table className="cuts-table">
@@ -330,6 +389,7 @@ export default function CutPlanner() {
           </div>
           {scanning && <p className="cuts-scanning">{scanning}</p>}
           {scanNote && <p className="cuts-scannote">{scanNote}</p>}
+          {importNote && <p className="cuts-scannote cuts-importnote">{importNote}</p>}
         </div>
 
         <div className="cuts-col-opts">

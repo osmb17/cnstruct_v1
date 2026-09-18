@@ -1,0 +1,148 @@
+// @vitest-environment jsdom
+//
+// CutPlanner receiving a barlist from Classic. The seed fills the SAME tag
+// table typing does, never builds the plan, is taken exactly once, and never
+// destroys rows the operator typed without asking.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { CutImport } from '../lib/cutHandoff'
+
+const api = vi.hoisted(() => ({
+  fetchCutPlanFromTags: vi.fn(),
+}))
+vi.mock('../api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api')>()
+  return {
+    ...actual,
+    fetchCutPlanFromTags: api.fetchCutPlanFromTags,
+    downloadCutPlanTags: vi.fn(async () => undefined),
+    readTagWithAI: vi.fn(),
+  }
+})
+vi.mock('../lib/tagOcr', () => ({ scanTags: vi.fn(), toUploadDataUrl: vi.fn() }))
+// The production panel renders the plan; its internals are covered elsewhere.
+vi.mock('./CutPlanPanel', () => ({
+  default: ({ plan }: { plan: { total_bars: number } }) => <div data-testid="cutplan-panel">{plan.total_bars} bars</div>,
+}))
+
+import CutPlanner from './CutPlanner'
+
+const G2: CutImport = {
+  template: 'G2 Inlet', project: 'Hwy 99', jobNo: '7788', edited: false, nonce: 1,
+  tags: [
+    { mark: '504', size: '#5', length: `5'-5 1/2"`, qty: 6 },
+    { mark: '400', size: '#4', length: `5'-5 1/2"`, qty: 5 },
+    { mark: '600', size: '#6', length: `6'-0"`, qty: 12 },
+  ],
+}
+
+const PLAN = {
+  stock_len_ft: 60, stock_len: `60'-0"`, kerf_in: 0, total_weight_lb: 1, scrap_weight_lb: 0,
+  remnant_weight_lb: 0, remnant_min_in: 12, total_bars: 3, total_loads: 3, sizes: [], notes: [],
+}
+
+const lengthInputs = () => screen.getAllByLabelText(/Cut length, row/) as HTMLInputElement[]
+const qtyInputs = () => screen.getAllByLabelText(/Quantity, row/) as HTMLInputElement[]
+const markInputs = () => screen.getAllByLabelText(/Tag or mark, row/) as HTMLInputElement[]
+const sizeSelects = () => screen.getAllByLabelText(/Bar size, row/) as HTMLSelectElement[]
+
+beforeEach(() => { api.fetchCutPlanFromTags.mockResolvedValue(PLAN) })
+afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+describe('CutPlanner with a Classic import', () => {
+  it('C: a blank table takes the imported tags immediately, in the existing rows', () => {
+    const consumed = vi.fn()
+    render(<CutPlanner seed={G2} onSeedConsumed={consumed} />)
+    expect(markInputs().map((i) => i.value)).toEqual(['504', '400', '600'])
+    expect(sizeSelects().map((s) => s.value)).toEqual(['#5', '#4', '#6'])
+    expect(lengthInputs().map((i) => i.value)).toEqual([`5'-5 1/2"`, `5'-5 1/2"`, `6'-0"`])
+    expect(qtyInputs().map((i) => i.value)).toEqual(['6', '5', '12'])
+    expect(screen.getByText('3 tags imported from G2 Inlet · Job 7788')).toBeTruthy()
+    expect(screen.getByText('3 tags')).toBeTruthy()
+  })
+
+  it('E: importing does not build the plan; F: Build cut plan still uses the existing path', async () => {
+    render(<CutPlanner seed={G2} onSeedConsumed={() => {}} />)
+    expect(api.fetchCutPlanFromTags).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('cutplan-panel')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /build cut plan/i }))
+    await screen.findByTestId('cutplan-panel')
+    expect(api.fetchCutPlanFromTags).toHaveBeenCalledTimes(1)
+    const [tags, opts] = api.fetchCutPlanFromTags.mock.calls[0]
+    expect(tags.map((t: { mark: string; qty: unknown }) => [t.mark, t.qty]))
+      .toEqual([['504', 6], ['400', 5], ['600', 12]])
+    expect(opts).toEqual({ stockLenFt: 60, kerfIn: 0 })
+  })
+
+  it('D + G: imported rows are editable and the seed never overwrites the edits', async () => {
+    const consumed = vi.fn()
+    const { rerender } = render(<CutPlanner seed={G2} onSeedConsumed={consumed} />)
+    await waitFor(() => expect(consumed).toHaveBeenCalledWith(G2))
+
+    fireEvent.change(qtyInputs()[0], { target: { value: '9' } })
+    fireEvent.change(lengthInputs()[2], { target: { value: '6-6' } })
+    expect(qtyInputs()[0].value).toBe('9')
+
+    // The parent re-renders with the same payload still in hand, and again
+    // after it has released it: neither touches the table.
+    rerender(<CutPlanner seed={G2} onSeedConsumed={consumed} />)
+    expect(qtyInputs()[0].value).toBe('9')
+    expect(lengthInputs()[2].value).toBe('6-6')
+    rerender(<CutPlanner seed={null} onSeedConsumed={consumed} />)
+    expect(qtyInputs()[0].value).toBe('9')
+    expect(consumed).toHaveBeenCalledTimes(1)
+
+    // Removing an imported row works like any row.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove row 2' }))
+    expect(markInputs().map((i) => i.value)).toEqual(['504', '600'])
+  })
+
+  it('H + I: typed tags are not replaced without confirmation, and Cancel keeps them', async () => {
+    const consumed = vi.fn()
+    const { rerender } = render(<CutPlanner seed={null} onSeedConsumed={consumed} />)
+    fireEvent.change(lengthInputs()[0], { target: { value: '10-0' } })
+    fireEvent.change(qtyInputs()[0], { target: { value: '4' } })
+    fireEvent.change(markInputs()[0], { target: { value: 'HAND' } })
+
+    rerender(<CutPlanner seed={G2} onSeedConsumed={consumed} />)
+    // Rows untouched, the question is up, the seed counts as taken.
+    expect(markInputs()[0].value).toBe('HAND')
+    expect(markInputs().length).toBe(3)
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog.textContent).toContain('Cut Plan already contains 1 tag.')
+    expect(dialog.textContent).toContain('3 tags from G2 Inlet')
+    await waitFor(() => expect(consumed).toHaveBeenCalledWith(G2))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(markInputs()[0].value).toBe('HAND')
+    expect(lengthInputs()[0].value).toBe('10-0')
+    expect(screen.queryByText(/imported from/)).toBeNull()
+  })
+
+  it('H: Replace tags swaps the typed rows for the import', () => {
+    const { rerender } = render(<CutPlanner seed={null} onSeedConsumed={() => {}} />)
+    fireEvent.change(lengthInputs()[0], { target: { value: '10-0' } })
+    rerender(<CutPlanner seed={G2} onSeedConsumed={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Replace tags' }))
+    expect(markInputs().map((i) => i.value)).toEqual(['504', '400', '600'])
+    expect(screen.getByText(/3 tags imported from G2 Inlet/)).toBeTruthy()
+  })
+
+  it('J: manual entry with no import is unchanged', async () => {
+    render(<CutPlanner />)
+    expect(markInputs().length).toBe(3)
+    expect(screen.queryByText(/imported from/)).toBeNull()
+    fireEvent.change(lengthInputs()[0], { target: { value: '5-6' } })
+    fireEvent.change(qtyInputs()[0], { target: { value: '8' } })
+    fireEvent.click(screen.getByRole('button', { name: '+ Add tag' }))
+    expect(markInputs().length).toBe(4)
+    fireEvent.click(screen.getByRole('button', { name: /build cut plan/i }))
+    await screen.findByTestId('cutplan-panel')
+    expect(api.fetchCutPlanFromTags.mock.calls[0][0]).toEqual([
+      { id: expect.any(Number), mark: '', size: '#5', length: '5-6', qty: '8' },
+    ])
+  })
+})
