@@ -70,9 +70,13 @@ export function hotspotToFieldValue(
   }
 
   if (spot.field.endsWith('_in')) {
-    // Accept a bare number or an inch mark: 9, 9", 0'-9"
-    const asFeet = parseFtInFeet(t)
-    const inches = /^[\d.]+$/.test(t) ? parseFloat(t)
+    // Unqualified values and inch marks are inches, including mixed fractions.
+    // Only explicit feet notation should pass through the feet parser.
+    const inchText = t.replace(/["″]$/, '').trim()
+    const mixed = /^(?:(\d+)\s+)?(\d+)\/(\d+)$/.exec(inchText)
+    const asFeet = /['′-]/.test(t) ? parseFtInFeet(t) : null
+    const inches = /^[\d.]+$/.test(inchText) ? Number(inchText)
+      : mixed ? Number(mixed[1] ?? 0) + Number(mixed[2]) / Number(mixed[3])
       : asFeet != null ? asFeet * 12 : NaN
     return Number.isFinite(inches) ? String(inches) : null
   }

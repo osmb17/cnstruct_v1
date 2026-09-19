@@ -1321,6 +1321,7 @@ const DIAGRAM_CACHE_MAX = 24
 // the server's render lock and the user waits for all of them — the last one is
 // the only one whose result is still wanted.
 let diagramInFlight: AbortController | null = null
+let diagramRequest = 0
 
 function diagramKey(scope: string, template: string, inputs: FormState): string {
   // Sorted so the key never depends on how the form object happened to be built.
@@ -1336,6 +1337,8 @@ async function cachedDiagram(
   inputs: FormState,
   doFetch: (signal: AbortSignal) => Promise<Response>,
 ): Promise<DiagramView[]> {
+  const request = ++diagramRequest
+  diagramInFlight?.abort()
   const key = diagramKey(scope, template, inputs)
   const hit = DIAGRAM_CACHE.get(key)
   if (hit) {
@@ -1345,43 +1348,43 @@ async function cachedDiagram(
     return hit
   }
 
-  diagramInFlight?.abort()
   const ctl = new AbortController()
   diagramInFlight = ctl
 
-  let res: Response
   try {
-    res = await doFetch(ctl.signal)
+    const res = await doFetch(ctl.signal)
+    if (request !== diagramRequest) throw new DiagramSuperseded()
+    if (!res.ok) throw await apiError(res)
+    const data = (await res.json()) as {
+      image?: string | null
+      iso?: string | null
+      views?: DiagramView[]
+      bar_zones?: Record<string, [string, string]>
+    }
+    if (request !== diagramRequest) throw new DiagramSuperseded()
+    let views: DiagramView[]
+    if (data.views && data.views.length) {
+      // A view may carry its own map: the same bar reads as a different
+      // zone depending on which cut is on screen.
+      const bz = data.bar_zones
+      views = data.views.map((v) => ({ ...v, barZones: v.bar_zones ?? bz }))
+    } else {
+      // Legacy image/iso shape, for older API builds.
+      views = []
+      if (data.image) views.push({ name: '2D Detail', image: data.image })
+      if (data.iso) views.push({ name: 'Isometric View', image: data.iso })
+    }
+    DIAGRAM_CACHE.set(key, views)
+    while (DIAGRAM_CACHE.size > DIAGRAM_CACHE_MAX) {
+      DIAGRAM_CACHE.delete(DIAGRAM_CACHE.keys().next().value as string)
+    }
+    return views
   } catch (err) {
-    if (ctl.signal.aborted) throw new DiagramSuperseded()
+    if (ctl.signal.aborted || request !== diagramRequest) throw new DiagramSuperseded()
     throw err
   } finally {
     if (diagramInFlight === ctl) diagramInFlight = null
   }
-  if (!res.ok) throw await apiError(res)
-  const data = (await res.json()) as {
-    image?: string | null
-    iso?: string | null
-    views?: DiagramView[]
-    bar_zones?: Record<string, [string, string]>
-  }
-  let views: DiagramView[]
-  if (data.views && data.views.length) {
-    // A view may carry its own map: the same bar reads as a different
-    // zone depending on which cut is on screen.
-    const bz = data.bar_zones
-    views = data.views.map((v) => ({ ...v, barZones: v.bar_zones ?? bz }))
-  } else {
-    // Legacy image/iso shape, for older API builds.
-    views = []
-    if (data.image) views.push({ name: '2D Detail', image: data.image })
-    if (data.iso) views.push({ name: 'Isometric View', image: data.iso })
-  }
-  DIAGRAM_CACHE.set(key, views)
-  while (DIAGRAM_CACHE.size > DIAGRAM_CACHE_MAX) {
-    DIAGRAM_CACHE.delete(DIAGRAM_CACHE.keys().next().value as string)
-  }
-  return views
 }
 
 // Returns the ordered gallery of diagram views for a template (live 2D detail,

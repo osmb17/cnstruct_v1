@@ -5051,7 +5051,7 @@ def _diag_std_g_inlet(title: str, *, curb: bool = False,
     t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 6.0)))
     T = t_in / 12.0
     saved_t = _DIM_VALUES.get("T")
-    _DIM_VALUES["T"] = fmt_inches(t_in)
+    _DIM_VALUES["T"] = _fmt_dim_value("wall_thick_in", t_in)
     if bar_note is None:
         bar_note = std_bar_callout()
 
@@ -5088,7 +5088,7 @@ def _diag_var_g_inlet(title: str, *, bar_note: str, curb: bool = False,
     grate_type = str(_LIVE_PARAMS.get("grate_type", "Type 24"))
 
     saved_t, saved_w = _DIM_VALUES.get("T"), _DIM_VALUES.get("W")
-    _DIM_VALUES["T"] = fmt_inches(t_in)
+    _DIM_VALUES["T"] = _fmt_dim_value("wall_thick_in", t_in)
     _DIM_VALUES["W"] = fmt_inches(_STD_G_WIDTH_IN)
     try:
         return _diag_g_inlet_plan(
@@ -5983,7 +5983,8 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
     # and the slot stays clickable so it still edits the height.
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
     labels = [
-        (RX, mid(hy), "H", _FS_DIM, 0, _hs(h_field, label="H")),
+        (RX, mid(hy), "H", _FS_DIM, 0, _hs(h_field, label="H",
+            value=_fmt_dim_value(h_field, float(h_ft)))),
         (RX, mid(fy), floor, _FS_T, 0),
         (mid(bx[0]), lo, f"T = {T}", _FS_T, 0, hs_t),
         (mid(bx[1]), lo, interior, _FS_DIM, 0, hs_int),
@@ -6086,7 +6087,7 @@ def _sect_g3() -> bytes | None:
         extra_zones=[("floor_across", 0.340, 0.240)])
 
 
-def _sect_g2() -> bytes | None:
+def _sect_g2(*, height_field="wall_height_ft") -> bytes | None:
     """Section C-C: the pipe-penetration section shared by G2 and G4. Interior
     is the live X interior (2'-11 3/8" Min, or pipe OD + 3")."""
     t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9))
@@ -6096,7 +6097,7 @@ def _sect_g2() -> bytes | None:
     rw = (bx[2][0] + bx[2][1]) / 2      # right wall bar line
     return _section_overlay(
         "g2sectionC-Cdrawing.png", "SECTION C-C — TYPE G2 OR G4 (D72B)",
-        height_field="wall_height_ft",
+        height_field=height_field,
         hy=(0.910, 0.333), fy=(0.333, 0.217), by=0.053, bx=bx,
         interior=_in8(max(x_ext - 2 * t_in, 0)), floor="8\" Max",
         hs_int=_hs("x_dim_ft", mode="interior", label="X interior"),
@@ -7240,7 +7241,7 @@ _SECTION_VIEW_FN: dict[str, list] = {
                           ("Section B-B (D72B)", _sect_g3)],
     "G2 Inlet":          [("Section C-C (D72B)", _sect_g2),
                           ("Section H-H (D72B)", _sect_hh)],
-    "G4 Inlet":          [("Section C-C (D72B)", _sect_g2),
+    "G4 Inlet":          [("Section C-C (D72B)", lambda: _sect_g2(height_field="y_dim_ft")),
                           ("Section H-H (D72B)", _sect_hh)],
     "G5 Inlet":          [("Standard Plan, No Pipe (D72B)", _plan_g5_nopipe),
                           ("Section D-D (D72B)", _sect_g5)],
