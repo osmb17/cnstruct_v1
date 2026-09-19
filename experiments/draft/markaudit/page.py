@@ -29,6 +29,7 @@ CORRECTIONS = {
     ("Junction Structure", "Section A-A (D91A)"): "junction_section_aa.png",
     ("Junction Structure", "Section C-C (D91A)"): "junction_section_cc.png",
     ("Junction Structure", "Section D-D (D91A)"): "junction_pipe_wall_sketch.png",
+    ("Junction Structure", "Section A-A (D91A)"): "junction_section_aa.png",
 }
 
 AMBIGUITIES = [

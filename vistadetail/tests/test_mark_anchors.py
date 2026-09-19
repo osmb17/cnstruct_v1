@@ -90,6 +90,11 @@ FORBIDDEN = {
     ("Junction Structure", "Section A-A (D91A)"): {"JD1B", "JD2B", "JD1R", "JD1V",
                                                    "JD2R", "JD2V", "JME"},
     ("Junction Structure", "Section D-D (D91A)"): {"JMH", "JME"},
+    # Lateral / collar pages have no correction sheet yet: held back entirely
+    # (bar_zones.zone_for whitelist), anchors registered but untagged.
+    ("Junction Structure", "Section E-E (D91A)"): {"JPH", "JS1", "JX1", "JC1", "JA1U", "JA2U", "JD1"},
+    ("Junction Structure", "Section C-C Optional (D91A)"): {"JA2U", "JA2S", "JD1", "JX1"},
+    ("Junction Structure", "Section B-B (D91A)"): {"JPH", "JX1", "JS1", "JA1U", "JA2U"},
     ("Junction Structure", "Plan & Section"): {"JA2U", "JA2S", "JD1", "JE1",
                                               "JB1", "JC1", "JA1S", "JL1"},
     ("Straight Headwall", "Typical Section (D89)"): {"WS", "ST"},
