@@ -5330,8 +5330,20 @@ def _plan_base_img(fname: str, inset: float = 0.0):
     """
     from pathlib import Path as _Path
     base = _Path(__file__).parent.parent / "static" / "diagrams" / fname
-    if not base.exists():
+    try:
+        stamp = base.stat()
+    except OSError:
         return None
+    return _cached_plan_base_img(str(base), inset, stamp.st_mtime_ns, stamp.st_size)
+
+
+@_lru_cache(maxsize=4)
+def _cached_plan_base_img(path: str, inset: float, mtime_ns: int, size: int):
+    # Static sheet pixels are reused by the overlay, dot detector, and anchor
+    # resolver. Four RGB arrays at <=2200² pixels bound this cache to <56 MiB
+    # per worker. File stamps invalidate edited assets; job dimensions are not
+    # cached here. Consumers must never paint into this shared source array.
+    base = path
     try:
         from PIL import Image
         import numpy as _np
@@ -5363,6 +5375,7 @@ def _plan_base_img(fname: str, inset: float = 0.0):
         return None
     if inset:
         img = _crop_to_ink(img, 0.04)
+    img.setflags(write=False)
     return img
 
 
