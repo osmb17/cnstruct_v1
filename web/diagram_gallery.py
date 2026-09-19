@@ -26,7 +26,7 @@ def add_diagram_annotations(params_raw: dict[str, Any]) -> dict[str, Any]:
     """Add the synthetic _ft keys the live diagram uses for dimension labels.
 
     Any template with x_dim_ft / y_dim_ft + wall_thick_in gets computed interior
-    dimensions, and G2 Inlet gets its derived Y exterior (fixed 35.375" interior
+    dimensions, and G2 Inlet gets its derived Y exterior (fixed 36" interior
     + 2T). Diagram-only — never fed to the engine.
     """
     p = dict(params_raw)
@@ -38,12 +38,12 @@ def add_diagram_annotations(params_raw: dict[str, Any]) -> dict[str, Any]:
             p["_inside_x_ft"] = max(0.0, float(x_ft) - 2 * t_in / 12.0)
         if t_in and y_ft is not None:
             p["_inside_y_ft"] = max(0.0, float(y_ft) - 2 * t_in / 12.0)
-        # G2 Inlet: Y interior is fixed at 35.375" per D72B; Y ext = int + 2T.
+        # G2 Inlet: Y interior defaults to 36", matching inlet_wall_rules; Y ext = int + 2T.
         # When the user overrides Y, that value IS the exterior — carry it through
         # so the diagram's Y label keeps showing a number instead of going blank.
         if t_in and "_y_ext_ft" not in p and x_ft is not None:
             p["_y_ext_ft"] = (float(y_ft) if y_ft is not None
-                              else (35.375 + 2 * t_in) / 12.0)
+                              else (36.0 + 2 * t_in) / 12.0)
     except (TypeError, ValueError):
         pass
     return p

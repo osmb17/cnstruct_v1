@@ -97,7 +97,8 @@ def _g2_inlet(p):
     render the same box (the top slab is the grate-bearing lid)."""
     from web.inlet_iso import g2_inlet_iso
     x = _num(p.get("x_dim_ft"), 5.667)
-    y = _num(p.get("y_dim_ft"), x)
+    t = _num(p.get("wall_thick_in"), 9)
+    y = _num(p.get("y_dim_ft"), (36.0 + 2 * t) / 12.0)
     yexp = _num(p.get("y_expanded_ft"), 0.0)
     return g2_inlet_iso(
         x_ft=x,

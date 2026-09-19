@@ -26,7 +26,7 @@ import matplotlib.patches as mpatches
 
 from web.iso_common import (
     CONCRETE, FACE_TOP, FACE_L, FACE_R, OUTLINE, DIM, REBAR, VOID,
-    P, fig_ax, face, box, dim_line, leader, finish, to_png, ft, inch_in,
+    P, fig_ax, face, box, dim_line, leader, finish, to_png, inch_in,
     pipe_opening, zone3,
 )
 
@@ -150,6 +150,11 @@ def g2_inlet_iso(x_ft=5.667, y_ft=5.667, h_ft=5.0, t_in=9, grate_type="Type 24",
     grate_type  Type 24 / Type 18     y_expanded_ft  expansion-room depth (None = plain)
     outlet_in   outlet pipe dia (in), through the front wall (None = no pipe)
     """
+    # Match the form and plan labels to the nearest eighth inch.
+    from web.diagram_gen import _fmt_dim_value
+    def ft(value):
+        return _fmt_dim_value("dimension_ft", value)
+
     X, H = x_ft, h_ft
     T = t_in / 12.0
     Ymain = y_ft

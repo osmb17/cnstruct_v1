@@ -387,6 +387,28 @@ def _interior_notes(x_ft, y_ft, t_in, *, wrap: bool = False) -> tuple[str, str]:
             f"Pipe penetration dia + 3\" min (90\" max)")
 
 
+def _interior_label(ax, x, y, text, spot=None, **kw):
+    """Emphasize the live value; keep the standard minimum as a smaller note.
+
+    Preserve the existing dimension anchor and attach the edit hotspot to the
+    value itself, so clicking it prefills the same number that is drawn.
+    """
+    value, _, note = text.partition("(")
+    size = kw.pop("fontsize", 7)
+    kw.pop("linespacing", None)
+    kw.pop("color", None)
+    if spot is not None:
+        art = _hot(ax, x, y, value.strip(), spot, fontsize=10,
+                   color=_LABEL, fontweight="bold", **kw)
+    else:
+        art = ax.text(x, y, value.strip(), fontsize=10,
+                      color=_LABEL, fontweight="bold", **kw)
+    ax.annotate("(" + note, xy=(x, y), xytext=(0, -15),
+                textcoords="offset points", ha=kw.get("ha", "center"),
+                va="top", fontsize=size, color=_DIM, linespacing=1.3)
+    return art
+
+
 def _lp_ft(field: str) -> str:
     """A live param formatted for a hotspot prefill, empty when unset."""
     v = _LIVE_PARAMS.get(field)
@@ -432,20 +454,12 @@ def _diag_g2_inlet() -> bytes:
     T = 0.50
     IX, IY = OX - 2 * T, OY - 2 * T
 
-    # Live param: Y exterior label. A user-supplied Y is shown as entered; the
-    # derived D72B value (35 3/8" interior + 2T) snaps up to the next 6".
-    _y_ext_ft_live = float(_LIVE_PARAMS.get("_y_ext_ft") or 0)
+    # Display the same clear Y and exterior used by the engine and form.
     _y_user = _LIVE_PARAMS.get("y_dim_ft")
-    if _y_ext_ft_live > 0:
-        if _y_user is not None:
-            _y_val = "\n" + _fmt_dim_value("y_dim_ft", float(_y_user))
-        else:
-            _y_ext_in_6 = math.ceil(_y_ext_ft_live * 12.0 / 6) * 6
-            _y_ft = int(_y_ext_in_6 // 12)
-            _y_ri = int(_y_ext_in_6 % 12)
-            _y_val = "\n" + (f"{_y_ft}'-{_y_ri}\"" if _y_ri else f"{_y_ft}'-0\"")
-    else:
-        _y_val = ""
+    _t_in_live = float(_LIVE_PARAMS.get("wall_thick_in", T * 12))
+    _y_ext_ft_live = (float(_y_user) if _y_user is not None
+                      else (36.0 + 2 * _t_in_live) / 12.0)
+    _y_val = "\n" + _fmt_dim_value("y_dim_ft", _y_ext_ft_live)
 
     # Live param: L1
     _x_ft_live  = float(_LIVE_PARAMS.get("x_dim_ft", OX))
@@ -456,9 +470,7 @@ def _diag_g2_inlet() -> bytes:
     if _int_x_live > 0:
         _l1_in  = max(0.0, _int_x_live - _grate_ded)
         _l1_w   = (_l1_in / _int_x_live) * IX
-        _l1_ft  = int(_l1_in // 12)
-        _l1_ri  = int(_l1_in % 12)
-        _l1_str = f"{_l1_ft}'-{_l1_ri}\"" if _l1_ri else f"{_l1_ft}'-0\""
+        _l1_str = _in8(_l1_in)
         _l1_label = f"L1\n{_l1_str}"
     else:
         _l1_w     = IX * 0.45
@@ -538,7 +550,7 @@ def _diag_g2_inlet() -> bytes:
     ax.text(iy_x + 0.18, T + IY * 0.60, "Inside Y\nDimension",
             ha="left", va="center", fontsize=8.5, color=_LABEL, fontweight="bold")
     _iy_note, _ix_note = _interior_notes(_x_ft_live, _y_user, _t_in_live)
-    _hot(ax, iy_x + 0.18, T + IY * 0.28, _iy_note,
+    _interior_label(ax, iy_x + 0.18, T + IY * 0.28, _iy_note,
          _hs("y_dim_ft", mode="interior", label="Y interior",
              value=_g2_int_y(_y_ext_ft_live, _y_user, _t_in_live)),
          ha="left", va="center", fontsize=7, color=_DIM)
@@ -552,7 +564,7 @@ def _diag_g2_inlet() -> bytes:
     ax.plot([T + IX, T + IX], [0, ix_y], color=_DIM, lw=0.4)
     ax.text(T + IX / 2, ix_y - 0.22, "Inside X Dimension",
             ha="center", va="top", fontsize=8.5, color=_LABEL, fontweight="bold")
-    _hot(ax, T + IX / 2, ix_y - 0.58, _ix_note,
+    _interior_label(ax, T + IX / 2, ix_y - 0.58, _ix_note,
          _hs("x_dim_ft", mode="interior", label="X interior",
              value=_in8(_int_x_live) if _int_x_live > 0 else ""),
          ha="center", va="top", fontsize=7, color=_DIM)
@@ -706,13 +718,13 @@ def _diag_expanded_inlet() -> bytes:
         _LIVE_PARAMS.get("x_dim_ft", 0), _LIVE_PARAMS.get("y_dim_ft"),
         _LIVE_PARAMS.get("wall_thick_in", 9), wrap=True)
     _ext_dim_v(ax, T, OY - T, 0, -2.1, "")
-    ax.text(-2.35, OY / 2,
+    _interior_label(ax, -2.35, OY / 2,
             _exp_iy_note,
             ha="right", va="center", fontsize=6.5, color=_DIM, linespacing=1.3)
 
     # ── Annotation: 2'-11 3/8" bottom (horizontal) ────────────────────────
     _ext_dim_h(ax, T, OX - T, 0, -1.85, "")
-    ax.text(OX / 2, -2.7,
+    _interior_label(ax, OX / 2, -2.7,
             _exp_ix_note,
             ha="center", va="top", fontsize=6.5, color=_DIM)
 
@@ -732,13 +744,8 @@ def _diag_inlet_top() -> bytes:
     scale  = OY / max(Y_dim, 0.1)
     H_rep  = max(1.5, min(H * scale, OY + 1.5))   # proportional, clamped to plot bounds
 
-    # ── Live params: Y label (rounded UP to nearest 6") ───────────────────
-    _y_in_raw = Y_dim * 12.0
-    _y_in_6   = math.ceil(_y_in_raw / 6) * 6
-    _y_ft     = int(_y_in_6 // 12)
-    _y_ri     = int(_y_in_6 % 12)
-    _y_str    = f"{_y_ft}'-{_y_ri}\"" if _y_ri else f"{_y_ft}'-0\""
-    _y_label  = f"Y\n{_y_str}"
+    # Labels preserve the entered dimension, including fractional inches.
+    _y_label = f"Y\n{_fmt_dim_value('y_dim_ft', Y_dim)}"
 
     # ── Live params: L1 from actual inputs ─────────────────────────────────
     _x_ft_live = float(_LIVE_PARAMS.get("x_dim_ft", OX))
@@ -749,9 +756,7 @@ def _diag_inlet_top() -> bytes:
     if _int_x_live > 0:
         _l1_in    = max(0.0, _int_x_live - _grate_ded)
         _l1_w     = (_l1_in / _int_x_live) * IX
-        _l1_ft    = int(_l1_in // 12)
-        _l1_ri    = int(_l1_in % 12)
-        _l1_str   = f"{_l1_ft}'-{_l1_ri}\"" if _l1_ri else f"{_l1_ft}'-0\""
+        _l1_str = _in8(_l1_in)
         _l1_label = f"L1\n{_l1_str}"
     else:
         _l1_w     = IX * 0.45
@@ -808,12 +813,12 @@ def _diag_inlet_top() -> bytes:
     _ext_dim_v(ax, T, T + IY, OX, OX + 1.1, "Inside Y\nDimension")
     _iy_note, _ix_note = _interior_notes(
         _x_ft_live, _LIVE_PARAMS.get("y_dim_ft"), _t_in_live)
-    ax.text(OX + 1.35, T + IY * 0.30, _iy_note,
+    _interior_label(ax, OX + 1.35, T + IY * 0.30, _iy_note,
             ha="left", va="center", fontsize=6.5, color=_DIM)
 
     # Inside X dimension (bottom)
     _ext_dim_h(ax, T, T + IX, 0, -1.3, "Inside X Dimension", fontsize=8)
-    ax.text(T + IX / 2, -1.7, _ix_note,
+    _interior_label(ax, T + IX / 2, -1.7, _ix_note,
             ha="center", va="top", fontsize=6.5, color=_DIM)
 
     # T repeats on all four walls. Only the top-right callout spells out
@@ -900,8 +905,8 @@ def _diag_expanded_inlet_top() -> bytes:
         # agrees with the numbers instead of being a fixed schematic.
         grate_w = IX * (_gr_ded / _int_x)
         grate_h = IY * (min(_GRATE_LEN_IN, _int_y) / _int_y)
-        _DIM_VALUES["L₁"] = fmt_inches(l1_in)
-        _DIM_VALUES["L₂"] = fmt_inches(l2_in)
+        _DIM_VALUES["L₁"] = _in8(l1_in)
+        _DIM_VALUES["L₂"] = _in8(l2_in)
     else:
         grate_w = 2.5
         grate_h = 3.5
@@ -1003,11 +1008,11 @@ def _diag_expanded_inlet_top() -> bytes:
         _LIVE_PARAMS.get("x_dim_ft", 0), _LIVE_PARAMS.get("y_dim_ft"),
         _LIVE_PARAMS.get("wall_thick_in", 9), wrap=True)
     _ext_dim_v(ax, T, OY - T, 0, -2.1, "")
-    ax.text(-2.35, OY / 2,
+    _interior_label(ax, -2.35, OY / 2,
             _exp_iy_note,
             ha="right", va="center", fontsize=6.5, color=_DIM, linespacing=1.3)
     _ext_dim_h(ax, T, OX - T, 0, -1.85, "")
-    ax.text(OX / 2, -2.7,
+    _interior_label(ax, OX / 2, -2.7,
             _exp_ix_note,
             ha="center", va="top", fontsize=6.5, color=_DIM)
 
@@ -5605,7 +5610,7 @@ def _plan_g2() -> bytes | None:
     t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9))
     x_ext = float(_LIVE_PARAMS.get("x_dim_ft", 5.5)) * 12.0
     y_ext = _LIVE_PARAMS.get("y_dim_ft")
-    y_int = (float(y_ext) * 12.0 - 2 * t_in) if y_ext else 35.375
+    y_int = (float(y_ext) * 12.0 - 2 * t_in) if y_ext else 36.0
     H = _in8(float(_LIVE_PARAMS.get("wall_height_ft", 4.0)) * 12.0)
     x_int = _in8(max(x_ext - 2 * t_in, 0))
     # X reads across the bottom and Y up the right side, the way a plan view is
@@ -5948,7 +5953,7 @@ def _plan_l_headwall() -> bytes | None:
 
 def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
                      interior: str, floor: str, hs_int=None,
-                     extra_zones=None, anchors=None) -> bytes | None:
+                     extra_zones=None, anchors=None, height_field=None) -> bytes | None:
     """G-inlet section: live H on the right column, live T + fixed interior on
     the bottom row. ``hy``/``fy`` are (top, bottom) tick pairs for the H and
     floor segments; ``by`` the bottom arrow line; ``bx`` its three tick pairs."""
@@ -5961,6 +5966,9 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
     if h_ft is None:
         h_ft = _LIVE_PARAMS.get("wall_height_ft", 6.5)
         h_field = "wall_height_ft"
+    if height_field is not None:
+        h_field = height_field
+        h_ft = _LIVE_PARAMS.get(h_field, 6.5)
     mid = lambda p: (p[0] + p[1]) / 2.0
     RX = 1.0 + _PLAN_PADR * 0.45
     lo = by - 0.045                       # values hang under the arrow line
@@ -6088,6 +6096,7 @@ def _sect_g2() -> bytes | None:
     rw = (bx[2][0] + bx[2][1]) / 2      # right wall bar line
     return _section_overlay(
         "g2sectionC-Cdrawing.png", "SECTION C-C — TYPE G2 OR G4 (D72B)",
+        height_field="wall_height_ft",
         hy=(0.910, 0.333), fy=(0.333, 0.217), by=0.053, bx=bx,
         interior=_in8(max(x_ext - 2 * t_in, 0)), floor="8\" Max",
         hs_int=_hs("x_dim_ft", mode="interior", label="X interior"),

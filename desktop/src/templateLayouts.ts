@@ -39,7 +39,7 @@ export interface LayoutGroup {
 }
 export type TemplateLayout = LayoutGroup[]
 
-const G2_Y_INTERIOR_IN = 35.375 // fixed 2'-11 3/8" per Caltrans D72B
+const G2_Y_INTERIOR_IN = 36 // match the engine’s standard G2 interior; plan minimum is 35.375"
 
 const wallThickIn = (v: FormState): number => {
   const t = parseFloat(String(v.wall_thick_in ?? ''))
