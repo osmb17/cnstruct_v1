@@ -1270,7 +1270,7 @@ export default function App() {
                               return (
                                 <DiagramBarTags
                                   bars={bars} barZones={bz} zones={zs}
-                                  tagLayout={view.tag_layout}
+                                  tagLayout={view.tag_layout} barZonesAll={view.bar_zones_all}
                                   hoveredIndex={tagHover} selectedIndex={tagPinned}
                                   showAll onSelect={(i) => { setTagPinned(i); setMarkSheet(i != null) }}
                                 />
@@ -1529,7 +1529,7 @@ export default function App() {
                     {taggableBars(bars, bz, zs).length > 0 && (
                       <DiagramBarTags
                         bars={bars} barZones={bz} zones={zs}
-                                  tagLayout={view.tag_layout}
+                                  tagLayout={view.tag_layout} barZonesAll={view.bar_zones_all}
                         hoveredIndex={tagHover} selectedIndex={tagPinned}
                         showAll onSelect={(i) => { setTagPinned(i); setMarkSheet(i != null); if (i != null) setDiagFull(false) }}
                       />

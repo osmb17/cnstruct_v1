@@ -902,6 +902,10 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
             per_view = bar_zones.zone_map(template.name, v["name"])
             if per_view:
                 v["bar_zones"] = per_view
+            # Every placement a bar takes on this view (a mark may repeat
+            # where its steel is drawn twice); bar_zones above stays the
+            # first-pair map for older clients.
+            v["bar_zones_all"] = bar_zones.zone_map_all(template.name, v["name"])
             # Where each tag should hang, decided with the same rules as the
             # PDF sheets (web/pdf_shopdrawings.suggest_tag_layout), so the
             # screen and the print agree on placement as well as on target.

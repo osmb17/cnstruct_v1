@@ -144,6 +144,18 @@ def title_band(png: bytes) -> float:
         return 0.06
 
 
+def _swing(dx: float, dy: float, ux: float, uy: float) -> float:
+    """How squarely a candidate direction sits on a hinted axis: 1.0 dead
+    on it, 0.0 perpendicular or behind it. Sharply peaked (cos^8): the
+    straight approach is what the hint asked for, a 17-degree slant keeps
+    about 70% of the credit, a 30-degree one 30%, so a slant is only taken
+    when the straight spot is occupied, and the nearest slant first."""
+    import math
+    n = math.hypot(dx, dy) or 1.0
+    m = math.hypot(ux, uy) or 1.0
+    return max(0.0, (dx * ux + dy * uy) / (n * m)) ** 8
+
+
 def _hint_axes(frm: str | None) -> tuple[float, float]:
     """An approach hint -> (x sign, y sign) with y UP; 0 where unspecified.
     "above-left" -> (-1, +1), "right" -> (+1, 0), None -> (0, 0)."""
@@ -406,12 +418,39 @@ class TaggedDiagram(Flowable):
         items.sort(key=lambda it: -it["ay"])
 
         placed_boxes: list[tuple] = []
+        placed_leaders: list[tuple] = []          # (fx, fy, ax, ay)
 
         def overlaps(x0, y0, w, h):
             for (bx, by, bw, bh) in placed_boxes:
                 if x0 < bx + bw + 2 and bx < x0 + w + 2 and y0 < by + bh + 2 and by < y0 + h + 2:
                     return True
             return False
+
+        def seg_hits_box(x1, y1, x2, y2, bx, by, bw, bh):
+            # Liang-Barsky clip of the segment against the box
+            t0, t1 = 0.0, 1.0
+            dx, dy = x2 - x1, y2 - y1
+            for pp, q in ((-dx, x1 - bx), (dx, bx + bw - x1), (-dy, y1 - by), (dy, by + bh - y1)):
+                if pp == 0:
+                    if q < 0:
+                        return False
+                    continue
+                t = q / pp
+                if pp < 0:
+                    t0 = max(t0, t)
+                else:
+                    t1 = min(t1, t)
+                if t0 > t1:
+                    return False
+            return True
+
+        def crossings(x0, y0, w, h, fx, fy, tx, ty):
+            # a leader through another note, or another leader through this
+            # note, reads as the wrong callout
+            n = sum(1 for b in placed_boxes if seg_hits_box(fx, fy, tx, ty, *b))
+            n += sum(1 for (lx, ly, mx, my) in placed_leaders
+                     if seg_hits_box(lx, ly, mx, my, x0, y0, w, h))
+            return n
 
         import math
         for it in items:
@@ -488,6 +527,7 @@ class TaggedDiagram(Flowable):
                     fx = min(max(ax, x0), x0 + w)
                     fy = min(max(ay, y0), y0 + h)
                     ink += 0.25 * self._ink_along(grid, self._img, fx, fy, ax, ay)
+                    ink += 0.5 * crossings(x0, y0, w, h, fx, fy, ax, ay)
                     # Clear paper beats a short leader: covering linework
                     # costs far more than another inch of reach.
                     # Outward means away from the drawing: sideways for a
@@ -497,13 +537,13 @@ class TaggedDiagram(Flowable):
                     # than the longest leader.
                     if hx and hy:
                         preferred = True                 # quadrant dirs only
-                    elif kind in ("vline", "dot") and hy and not hx:
-                        # the hint IS the approach: straight along the bar
-                        # (or plumb onto the dot); a slant only when the
-                        # plumb spot is taken
-                        preferred = dy * up > 0 and abs(dx) < 1e-6
-                    elif kind == "hline" and hx and not hy:
-                        preferred = dx * out > 0
+                    elif (hx and not hy) or (hy and not hx):
+                        # A single-axis hint IS the approach (Waldo,
+                        # 2026-09-19: G2 C-C 400/506, Junction A-A roof):
+                        # plumb onto the bar, or level onto it. When that
+                        # spot is taken the nearest slant on the hinted
+                        # side is next, by how far it swings off the hint.
+                        preferred = _swing(dx, dy, hx, hy)
                     elif kind == "hline":
                         # a hinted side is strict; otherwise a clear outward
                         # diagonal is as good as straight above/below
@@ -511,17 +551,18 @@ class TaggedDiagram(Flowable):
                                                     and abs(dy) >= 0.45)
                     else:
                         preferred = dx * out > 0 or (abs(dx) < 1e-6 and dy * up > 0)
-                    score = reach + ink * 900.0 + (0.0 if preferred else 600.0)
+                    score = reach + ink * 900.0 + 600.0 * (1.0 - float(preferred))
                     if best is None or score < best[0]:
-                        best = (score, x0, y0, ink)
-                if best is not None and best[3] < 0.01:
-                    break                       # clear paper found; stop reaching
+                        best = (score, x0, y0, ink, float(preferred))
+                if best is not None and best[3] < 0.01 and best[4] >= 0.5:
+                    break       # clear paper on the wanted side found; stop reaching
             if best is None:                    # every spot taken: park it
                 best = (0.0, min(max(0.0, ax - w / 2), self.width - w),
-                        min(max(0.0, ay - h - 40), body_h - h), 1.0)
-            _s, x0, y0, _ink = best
+                        min(max(0.0, ay - h - 40), body_h - h), 1.0, 0.0)
+            _s, x0, y0, _ink, _pref = best
             it["x"], it["y"] = x0, y0
             placed_boxes.append((x0, y0, w, h))
+            placed_leaders.append((min(max(ax, x0), x0 + w), min(max(ay, y0), y0 + h), ax, ay))
         self._placed = items
         self._land(items)
 
@@ -794,10 +835,8 @@ def suggest_tag_layout(png: bytes, zones: dict) -> dict[str, dict]:
                     continue
                 if hx and hy:
                     preferred = True
-                elif kind in ("vline", "dot") and hy and not hx:
-                    preferred = dy * outy > 0 and abs(dx) < 1e-6
-                elif kind == "hline" and hx and not hy:
-                    preferred = dx * outx > 0
+                elif (hx and not hy) or (hy and not hx):   # single-axis hint
+                    preferred = _swing(dx, dy, hx, -hy)     # y down here
                 elif kind == "hline":
                     preferred = dy * outy > 0 or (frm is None and dx * outx > 0
                                                   and abs(dy) >= 0.45)
@@ -806,7 +845,7 @@ def suggest_tag_layout(png: bytes, zones: dict) -> dict[str, dict]:
                 fx = min(max(ax, x0), x0 + tw)
                 fy = min(max(ay, y0), y0 + th)
                 cover = ink(x0, y0, tw, th) + 0.25 * along(fx, fy, ax, ay)
-                score = reach * 1000 + cover * 900.0 + (0.0 if preferred else 600.0)
+                score = reach * 1000 + cover * 900.0 + 600.0 * (1.0 - float(preferred))
                 if best is None or score < best[0]:
                     best = (score, ux, uy, reach, x0, y0)
             if best is not None and best[0] - best[3] * 1000 < 15.0:

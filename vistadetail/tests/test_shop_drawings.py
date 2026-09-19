@@ -234,3 +234,67 @@ class TestG2SectionCC:
             assert it["kind"] == "vline"
             assert abs((it["y"] + it["h"] / 2) - it["tip"][1]) < 0.5, m
             assert it["tip"][1] != it["ay"], m
+
+
+class TestJunctionSectionAARoof:
+    """Junction Section A-A roof, composition A (Waldo, 2026-09-19): the
+    outer-course U-bar dots called out level from the right of each slab,
+    the inner course and the seat ring plumb from below, the right slab's
+    notes un-stacked. Targets are the frozen semantic ones; only the
+    approach hints and the placer's respect for them are under test."""
+
+    @pytest.fixture(scope="class")
+    def aa(self):
+        from reportlab.lib.pagesizes import landscape, letter
+        from reportlab.lib.units import inch
+        t, raw, bars = _run("Junction Structure")
+        gallery = diagram_gallery.render_gallery(
+            t.name, diagram_gallery.add_diagram_annotations(raw))
+        zm = lambda vn: (bar_zones.zone_map_all(t.name, vn)
+                         or bar_zones.zone_map_all(t.name))
+        with contextlib.redirect_stdout(io.StringIO()):
+            pages = build_pages(gallery, bars, zm, t.name,
+                                landscape(letter)[0] - 1.1 * inch,
+                                landscape(letter)[1] - 1.1 * inch)
+        i = [k for k, v in enumerate(gallery) if "A-A" in v["name"]][0]
+        page = [p for p in pages if isinstance(p, TaggedDiagram)][i]
+        page.wrap(0, 0)
+        out = {}
+        for it in page._placed:
+            out.setdefault(it["bar"].mark, []).append(it)
+        for v in out.values():
+            v.sort(key=lambda it: it["ax"])         # left slab first
+        return out
+
+    @staticmethod
+    def _level_from_right(it):
+        return it["x"] > it["ax"] and abs((it["y"] + it["h"] / 2) - it["tip"][1]) < 0.5
+
+    @staticmethod
+    def _plumb_from_below(it):
+        return it["y"] + it["h"] < it["ay"] and it["x"] < it["tip"][0] < it["x"] + it["w"]
+
+    def test_u_bar_dots_level_from_the_right_of_each_slab(self, aa):
+        assert len(aa["401"]) == 2
+        for it in aa["401"]:
+            assert it["kind"] == "dot" and it["from"] == "right"
+            assert self._level_from_right(it)
+
+    def test_inner_course_and_seat_ring_plumb_from_below(self, aa):
+        for it in aa["S404"]:
+            assert self._plumb_from_below(it), it["ax"]
+        assert self._plumb_from_below(aa["S401"][0])          # left slab
+        assert self._plumb_from_below(aa["602"][0])
+
+    def test_right_slab_notes_are_not_stacked(self, aa):
+        s405, s401 = aa["S405"][1], aa["S401"][1]
+        assert self._level_from_right(s401)
+        assert s405["y"] > aa["401"][1]["y"]                    # above the U-bar note
+        boxes = [(it["x"], it["y"], it["w"], it["h"]) for it in
+                 (s405, aa["401"][1], s401)]
+        for a in boxes:
+            for b in boxes:
+                if a is not b:
+                    assert not (a[0] < b[0] + b[2] and b[0] < a[0] + a[2]
+                                and a[1] < b[1] + b[3] and b[1] < a[1] + a[3])
+

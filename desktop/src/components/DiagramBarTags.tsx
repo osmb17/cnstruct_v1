@@ -33,8 +33,10 @@ import type { Bar } from '../types'
 import type { DiagramZone, TagLayout } from '../api'
 import { shortNote } from './tagText'
 import {
-  placeTag, MIN_ARROWHEAD_SIZE, LEADER_STROKE_PX, type Rect, type Pt,
+  placeTag, nearestOnBox, rectContains, MIN_ARROWHEAD_SIZE, LEADER_STROKE_PX,
+  MIN_VISIBLE_LEADER_LENGTH, MIN_TAG_TARGET_CLEARANCE, REACHES, type Rect, type Pt,
 } from './tagPlacement'
+import { resolveLanding } from './leaderLanding'
 
 export interface Props {
   bars: Bar[]
@@ -44,6 +46,8 @@ export interface Props {
   zones: Record<string, DiagramZone>
   /** zone name -> suggested direction/reach (server); optional */
   tagLayout?: Record<string, TagLayout>
+  /** every [zone, note] a bar takes on this view (a repeated mark); optional */
+  barZonesAll?: Record<string, [string, string][]>
   hoveredIndex: number | null
   selectedIndex: number | null
   showAll: boolean
@@ -63,9 +67,27 @@ interface Placed {
   w: number
   fx: number          // leader start, on the tag's edge
   fy: number
+  tx: number          // leader landing: the anchor, or a clean run of its stroke
+  ty: number
 }
 
 export const zoneKey = (b: Bar) => `${b.source_rule}|${b.rule_mark ?? ''}`
+
+/** "above-left" -> unit direction the label sits in, y down; null when the
+ *  zone carries no approach. Mirrors web/pdf_shopdrawings._hint_axes. */
+export function hintFromApproach(frm: string | undefined): { ux: number; uy: number } | null {
+  if (!frm) return null
+  let ux = 0, uy = 0
+  for (const part of frm.split('-')) {
+    if (part === 'left') ux = -1
+    else if (part === 'right') ux = 1
+    else if (part === 'above') uy = -1
+    else if (part === 'below') uy = 1
+  }
+  if (!ux && !uy) return null
+  const n = Math.hypot(ux, uy)
+  return { ux: ux / n, uy: uy / n }
+}
 
 /** Bars that have both a zone assignment and that zone present in this view. */
 export function taggableBars(
@@ -119,6 +141,29 @@ export function sampleInk(img: HTMLImageElement): InkGrid | null {
   }
 }
 
+/** Where the drawing's title band ends, as a fraction of the height: the
+ *  first block of ink rows from the top plus a little air (the section's
+ *  name runs across the top of every base). Mirrors
+ *  web/pdf_shopdrawings.title_band. 0 when nothing reads as a title. */
+export function titleBand(g: InkGrid): number {
+  const rowInk = (y: number) => {
+    let n = 0
+    for (let x = 0; x < g.cols; x++) n += g.bits[y * g.cols + x]
+    return n / g.cols > 0.002
+  }
+  let top = 0
+  while (top < g.rows && !rowInk(top)) top++
+  if (top >= g.rows * 0.15) return 0
+  let end = top, gap = 0
+  const tol = Math.max(1, Math.round(g.rows * 0.012))
+  while (end < g.rows && gap < tol) {
+    gap = rowInk(end) ? 0 : gap + 1
+    end++
+  }
+  // `end` ran `gap` empty rows past the last title ink; those are air
+  return Math.min(0.12, (end - gap + Math.round(g.rows * 0.008)) / g.rows)
+}
+
 /** Is a rect wholly outside the drawing's ink footprint? */
 export function isExterior(g: InkGrid, r: Rect, cw: number, ch: number): boolean {
   const c0 = r.x / cw * g.cols, c1 = (r.x + r.w) / cw * g.cols
@@ -156,7 +201,7 @@ export function inkAlongSeg(g: InkGrid, a: Pt, b: Pt, cw: number, ch: number, sk
 }
 
 export default function DiagramBarTags({
-  bars, barZones, zones, tagLayout, hoveredIndex, selectedIndex, showAll, onSelect,
+  bars, barZones, zones, tagLayout, barZonesAll, hoveredIndex, selectedIndex, showAll, onSelect,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const tagRefs = useRef<Map<number, HTMLDivElement>>(new Map())
@@ -216,11 +261,25 @@ export default function DiagramBarTags({
   if (box.w > 0) {
     const order = taggableBars(bars, barZones, zones).filter(visible)
     // Top of the drawing first, so rows of tags read in order and a crowded
-    // corner resolves the same way every time.
-    order.sort((a, b) => {
-      const za = zones[barZones[zoneKey(bars[a])][0]]
-      const zb = zones[barZones[zoneKey(bars[b])][0]]
-      return za.y - zb.y || za.x - zb.x
+    // corner resolves the same way every time. "Top" is where the LABEL
+    // will sit, not the anchor: a note hinted above its bar goes before the
+    // level note on the row under it, so the level one slides down to make
+    // room instead of the upper one being pushed into the title (Junction
+    // A-A roof, composition A, 2026-09-19).
+    const labelY = (z: DiagramZone) => {
+      const h = hintFromApproach(z.from)
+      return z.y * box.h + (h ? h.uy * REACHES[0] : 0)
+    }
+    // Every placement (a repeated mark is placed once per zone it takes),
+    // in label order, not grouped by bar.
+    const slots: { i: number; name: string; note: string }[] = []
+    for (const i of order) {
+      const pairs = barZonesAll?.[zoneKey(bars[i])] ?? [barZones[zoneKey(bars[i])]]
+      for (const [name, note] of pairs) if (zones[name]) slots.push({ i, name, note })
+    }
+    slots.sort((a, b) => {
+      const za = zones[a.name], zb = zones[b.name]
+      return labelY(za) - labelY(zb) || za.x - zb.x
     })
     const anchors: Pt[] = Object.values(zones).map((z) => ({ x: z.x * box.w, y: z.y * box.h }))
     const placedBoxes: Rect[] = []
@@ -228,27 +287,52 @@ export default function DiagramBarTags({
     const inkFn = ink ? (r: Rect) => inkUnder(ink, r, box.w, box.h) : undefined
     const inkAlong = ink ? (a: Pt, b: Pt) => inkAlongSeg(ink, a, b, box.w, box.h) : undefined
     const exterior = ink ? (r: Rect) => isExterior(ink, r, box.w, box.h) : undefined
-    for (const i of order) {
+    const titleBottom = ink ? titleBand(ink) * box.h : 0
+    for (const { i, name, note } of slots) {
       {
-        const [name, note] = barZones[zoneKey(bars[i])]
         const z = zones[name]
         const lay = tagLayout?.[name]
-        const hint = lay ? { ux: lay.ux, uy: lay.uy } : { ux: z.x >= cx ? 1 : -1, uy: 0 }
+        // A detailer's approach on the zone ("from:right", "from:below")
+        // is the hint itself and is held to; otherwise the server's outward
+        // guess, or level away from the drawing's middle.
+        const said = hintFromApproach(z.from)
+        const hint = said ?? (lay ? { ux: lay.ux, uy: lay.uy } : { ux: z.x >= cx ? 1 : -1, uy: 0 })
+        const strict = said !== null
         const size = sizes.current.get(i) ?? { w: 96, h: 26 }
         const ax = z.x * box.w, ay = z.y * box.h
         const pick = placeTag({
-          ax, ay, w: size.w, h: size.h, cw: box.w, ch: box.h, hint,
+          ax, ay, w: size.w, h: size.h, cw: box.w, ch: box.h, hint, strict, titleBottom,
           placed: placedBoxes, leaders,
           anchors: anchors.filter((p) => p.x !== ax || p.y !== ay),
           ink: inkFn, inkAlong, exterior,
         })
+        // The label is placed by the semantic anchor; the leader may then
+        // land on a clean run of the same stroke (leaderLanding.ts) so the
+        // head does not merge with a crossing bar's dot. The label itself
+        // never moves for that.
+        let from = pick.from, tip: Pt = { x: ax, y: ay }
+        const landing = resolveLanding(tip, z.kind, ink ? {
+          ink: (x, y) => {
+            const gx = Math.floor(x / box.w * ink.cols), gy = Math.floor(y / box.h * ink.rows)
+            return gx >= 0 && gx < ink.cols && gy >= 0 && gy < ink.rows && ink.bits[gy * ink.cols + gx] === 1
+          },
+        } : null, pick.box)
+        if (landing.moved) {
+          const f = nearestOnBox(landing, pick.box)
+          const shaft = Math.hypot(f.x - landing.x, f.y - landing.y)
+          if (shaft >= MIN_VISIBLE_LEADER_LENGTH
+              && !rectContains(pick.box, landing, MIN_TAG_TARGET_CLEARANCE)) {
+            from = f
+            tip = { x: landing.x, y: landing.y }
+          }
+        }
         items.push({
           i, bar: bars[i], note, short: shortNote(note, bars[i].notes),
           ax, ay, x: pick.box.x, y: pick.box.y, w: size.w, h: size.h,
-          fx: pick.from.x, fy: pick.from.y,
+          fx: from.x, fy: from.y, tx: tip.x, ty: tip.y,
         })
         placedBoxes.push(pick.box)
-        leaders.push([pick.from, { x: ax, y: ay }])
+        leaders.push([from, tip])
       }
     }
   }
@@ -274,10 +358,10 @@ export default function DiagramBarTags({
           </marker>
         </defs>
         {items.map((it) => {
-          // Shaft from the label edge to the anchor; the marker draws the
-          // head with its tip on the anchor.
+          // Shaft from the label edge to the landing (the anchor, or a clean
+          // run of the same bar); the marker draws the head with its tip there.
           return (
-            <line key={`${it.i}-${it.ax}-${it.ay}`} x1={it.fx} y1={it.fy} x2={it.ax} y2={it.ay}
+            <line key={`${it.i}-${it.ax}-${it.ay}`} x1={it.fx} y1={it.fy} x2={it.tx} y2={it.ty}
                   strokeWidth={LEADER_STROKE_PX}
                   markerEnd="url(#bar-tag-head)"
                   className={hoveredIndex === it.i ? 'is-on'

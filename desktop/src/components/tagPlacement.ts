@@ -63,6 +63,14 @@ export interface PlaceInput {
   ch: number
   /** server-suggested direction (unit, y down); optional */
   hint?: { ux: number; uy: number } | null
+  /** the hint is a detailer's approach (a "from:" on the zone), not the
+   *  placer's own outward guess: hold to it, slant only when the straight
+   *  spot is taken */
+  strict?: boolean
+  /** canvas y the drawing's title band ends at: no label above it (the
+   *  strip is the section's name, not clear paper, and the space above the
+   *  canvas is off the sheet) */
+  titleBottom?: number
   /** boxes already placed (other labels) */
   placed: Rect[]
   /** leaders already placed (other labels), as [from, tip] */
@@ -185,6 +193,11 @@ const W_EXTERIOR = -120     // clear paper outside the drawing, on the hinted si
 // gutter/layout geometry, not more rules in this placer.
 const W_INK_LEADER = 80     // per line the leader crosses on its way in
 const W_SWING = 80          // per radian off the server's direction (outward, clear side)
+// A detailer hint is the approach (Waldo, 2026-09-19: G2 C-C 400/506,
+// Junction A-A roof): a 20-degree slant costs about a reach step, a quarter
+// turn costs more than covering ink, so a hinted note goes straight unless
+// that spot is occupied, and then takes the nearest slant on its side.
+const W_SWING_STRICT = 900
 const W_STEEP = 30          // near-vertical leader without a vertical hint
 const W_CROSSING = 60
 const W_SLIDE = 12          // per unit of slide (a centred leader reads best)
@@ -230,6 +243,7 @@ export function placeTag(inp: PlaceInput): Scored {
         let hard = 0
         if (rectContains(box, tip, MIN_TAG_TARGET_CLEARANCE)) hard += 4       // covers its own target
         if (len < MIN_VISIBLE_LEADER_LENGTH) hard += 4
+        if (inp.titleBottom !== undefined && box.y < inp.titleBottom) hard += 4  // into the title
         for (const p of anchors) if (rectContains(box, p, MIN_TAG_TARGET_CLEARANCE / 2)) hard += 3
         for (const o of placed) if (rectsOverlap(box, o, TAG_GAP)) hard += 2
         let crossings = 0
@@ -245,12 +259,13 @@ export function placeTag(inp: PlaceInput): Scored {
         const exterior = onHint && inp.exterior ? inp.exterior(box) : false
         const inkLead = inp.inkAlong ? inp.inkAlong(from, tip) : 0
         const swing = ang([lx, ly])
-        const steep = Math.abs(ly) > 0.92 && !(hint && Math.abs(hint[1]) > 0.92) ? 1 : 0
+        const steep = Math.abs(ly) > 0.92 && !(hint && Math.abs(hint[1]) > 0.92) && !inp.strict ? 1 : 0
+        const wSwing = inp.strict && hint ? W_SWING_STRICT : W_SWING
         const over = Math.max(0, len - LONG_REACH)
         const score = reach * W_REACH + over * over * W_LONG
           + inkBox * W_INK_BOX + inkLead * W_INK_LEADER
           + (exterior ? W_EXTERIOR : 0)
-          + swing * W_SWING + steep * W_STEEP
+          + swing * wSwing + steep * W_STEEP
           + crossings * W_CROSSING
           + Math.abs(slide) * 2 * W_SLIDE
           + hard * W_HARD

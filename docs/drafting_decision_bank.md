@@ -127,6 +127,39 @@ drawings are frozen as controls, not "improved".
   (the reference had it 12 pt higher); everything else is as approved.
   Guard: `vistadetail/tests/test_shop_drawings.py::TestG2SectionCC`.
 
+### 2026-09-19 · Junction Section A-A · roof composition (drafting only)
+
+- Semantic targets unchanged (frozen 2026-09-18). Waldo picked
+  **COMPOSITION A** over B: the whole roof re-laid with plumb/level leaders.
+- Encoded as approach hints on the A-A spec (`_sect_junc_aa`):
+  401 (U-bar dots) `from:right`, level, on the LAST regular dot before the
+  seat ring (a leader from the right to a mid-row dot would run along the
+  row: the 2026-09-14 row-end rule); S405 left `from:below-right`, right
+  `from:above-right` (the outer long's end sits on a dot, so a level
+  leader would cross it); S401 left, S404 both, 602 `from:below`, plumb;
+  S401 right `from:right`, level.
+- Placer rules promoted for it (both surfaces):
+  - a single-axis hint is the approach: straight first, then the nearest
+    slant on that side (PDF: `_swing`, cos^8; app: `strict` hints at
+    W_SWING_STRICT, the hint vector taken from the zone's `from`, not the
+    server's resolved pick);
+  - the reach search does not stop at the first clear spot unless it is on
+    the wanted side;
+  - notes are placed in LABEL order (anchor + hint offset), per placement
+    slot, so a note hinted above its row goes before the level note under
+    it (S405-right / 401-right);
+  - the app keeps labels out of the title band (`titleBand`, mirrors the
+    PDF's `title_band`) and no longer counts paper above the title as
+    "exterior";
+  - the PDF placer penalises a leader through another note (and another
+    leader through the new note), as the app already did.
+- Residual, same as the approved A image: S404's plumb leaders pass the
+  edge of the S401 (left) and 602 (right) note boxes. Recorded, not fixed.
+- Controls: G2 C-C PDF placements identical (TestG2SectionCC); G2 H-H app
+  unchanged; app C-C unchanged (its V1 state, with the 502 limitation).
+- Flagged, NOT applied: the S-series numbering and @6oc questions above.
+- Guard: `TestJunctionSectionAARoof`.
+
 ## Rejected rule candidates (evidence)
 
 - Global leader endpoint standoff (2026-09-18): fixed the blobs but made heads

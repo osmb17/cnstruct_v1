@@ -6648,18 +6648,25 @@ def _sect_junc_aa(collar: bool = False) -> bytes | None:
     # Both sides of the manhole carry all four roof families (…_2 = the
     # second place), as on Waldo's sheet.
     zn = [
-        # LEFT roof slab: outer longitudinal and the U-bar line from above
-        # (outer course), the straight 'a' from below at the manhole end
-        # (inner course). RIGHT roof slab: the same three again, so the
-        # reader sees the stack on both sides of the manhole as on Waldo's
-        # A-A. Rings at the wall ends, the seat ring above the right slab.
-        ("deck_outer_bar",    ("dot_in",   0.34, 0.92, 0.49, 0.97, 1, "from:above-left")),
-        ("deck_outer_long",   ("row_line", 0.34, 0.92, 0.49, 0.97, 3, "from:above")),
-        ("deck_inner_bar",    ("dot_in",   0.34, 0.86, 0.49, 0.91, 1, "from:below-right")),
+        # ROOF, composition A (Waldo, 2026-09-19, docs/drafting_decision_bank
+        # .md): the notes sit OUTSIDE the slabs with level or plumb leaders.
+        # Outer-course U-bar dot called out level from the right of each
+        # slab, the outer long from the quadrant beside it (its end sits on
+        # a dot, so a level leader would run along the row); inner course
+        # (straight 'a' dots + inner long) and the manhole seat ring plumb
+        # from below, out of the 8" Typ dimension; the right slab's notes
+        # un-stacked, the 'a' dots level.
+        # The outer-course 'a' dot is the last regular one before the ring
+        # at the slab's manhole end: the note comes from the right, so the
+        # end nearest it (a leader from the right to a mid-row dot would run
+        # along the row it names).
+        ("deck_outer_bar",    ("dot_in",   0.34, 0.92, 0.445, 0.97, -1, "from:right")),
+        ("deck_outer_long",   ("row_line", 0.34, 0.92, 0.49, 0.97, 3, "from:below-right")),
+        ("deck_inner_bar",    ("dot_in",   0.34, 0.86, 0.49, 0.91, 1, "from:below")),
         ("deck_inner_long_2", ("row_line", 0.34, 0.86, 0.49, 0.91, 3, "from:below")),
-        ("deck_outer_bar_2",  ("dot_in",   0.69, 0.92, 0.78, 0.97, -1, "from:above-right")),
-        ("deck_outer_long_2", ("row_line", 0.69, 0.92, 0.78, 0.97, 1, "from:above")),
-        ("deck_inner_bar_2",  ("dot_in",   0.69, 0.86, 0.78, 0.91, -1, "from:below-right")),
+        ("deck_outer_bar_2",  ("dot_in",   0.69, 0.92, 0.78, 0.97, -1, "from:right")),
+        ("deck_outer_long_2", ("row_line", 0.69, 0.92, 0.78, 0.97, 1, "from:above-right")),
+        ("deck_inner_bar_2",  ("dot_in",   0.69, 0.86, 0.78, 0.91, -1, "from:right")),
         ("deck_inner_long",   ("row_line", 0.69, 0.86, 0.78, 0.91, 1, "from:below")),
         # INVERT: straight 'a' and the longitudinal on the top course from
         # above (inside the box, open paper), the U-bar line and the
@@ -6670,7 +6677,7 @@ def _sect_junc_aa(collar: bool = False) -> bytes | None:
         ("floor_outer_long",  ("row_line", 0.35, 0.16, 0.60, 0.225, 1, "from:below-left")),
         ("pipe_opening",      ("dot_in",   0.74, 0.19, 0.80, 0.30, -1, "from:below-right")),  # D1 ring
         ("pipe_opening_2",    ("dot_in",   0.31, 0.92, 0.34, 0.97, 0, "from:above-left")),   # D2 ring
-        ("manhole",           ("dot_in",   0.68, 0.86, 0.72, 0.97, 0, "from:above-left")),   # seat ring, from the gap
+        ("manhole",           ("dot_in",   0.68, 0.86, 0.72, 0.97, 0, "from:below")),   # seat ring, plumb from under the gap
     ]
     legend = [f"t = {_in8(row['t'])}", f"ts = {_in8(row['ts'])}",
               f"bs = {_in8(row['bs'])}"]

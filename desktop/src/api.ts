@@ -1265,6 +1265,9 @@ export interface DiagramZone {
   // What the anchor sits on ("dot", "hline", "vline", "ink"), when the
   // renderer resolved it on the drawn steel (web/ink_anchors.py).
   kind?: string
+  // A detailer's approach hint on the anchor ("above", "right", "below-left"
+  // ...), when the view's spec carries one. The placer holds to it.
+  from?: string
 }
 
 // Where a zone's tag should hang: a unit direction (y down, PNG frame) and
@@ -1293,6 +1296,9 @@ export interface DiagramView {
   bar_zones?: Record<string, [string, string]>
   // zone name -> suggested tag direction/reach; absent on older servers.
   tag_layout?: Record<string, TagLayout>
+  // "source_rule|rule_mark" -> every [zone, note] the bar takes on this view.
+  // A mark repeats where its steel is drawn twice; bar_zones is the first pair.
+  bar_zones_all?: Record<string, [string, string][]>
 }
 
 // Thrown when a diagram request is superseded by a newer one. Callers should
