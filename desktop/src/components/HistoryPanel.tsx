@@ -42,7 +42,11 @@ export default function HistoryPanel({ entries, onOpen, onDelete, onClose }: Pro
                   <td className="mono">{e.total_weight_lb.toLocaleString()} lb</td>
                   <td className="history-actions">
                     <button className="btn-open" onClick={() => onOpen(e.id)}>Open</button>
-                    <button className="btn-del" onClick={() => onDelete(e.id)} title="Delete">Delete</button>
+                    <button className="btn-del" onClick={() => {
+                      const job = [e.template, e.project, e.job_number && `Job #${e.job_number}`]
+                        .filter(Boolean).join(' · ')
+                      if (window.confirm(`Delete saved job “${job}”?\nThis cannot be undone.`)) onDelete(e.id)
+                    }} title="Delete">Delete</button>
                   </td>
                 </tr>
               ))}
