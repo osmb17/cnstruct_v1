@@ -16,6 +16,7 @@ drawings are frozen as controls, not "improved".
 |---|---|---|
 | G2 Section H-H (D72B) | GOLD, frozen 2026-09-18 | 400, 506, 504, 502, 505, 600, 500 |
 | G2 Section C-C (D72B), printed sheet | GOLD, frozen 2026-09-19 (composition B, 9 pt head / 1.0 pt shaft; encoded in `web/pdf_shopdrawings.py`, guarded by `TestG2SectionCC`) | 400, 506, 504, 505, 503, 500, S500, S501, 600, 502 |
+| Junction Section A-A (D91A), roof + invert | APPROVED, frozen 2026-09-19 as commit a9c6a8f (roof composition A, invert as rendered; guarded by `TestJunctionSectionAARoof`). No further S404 cleanup. | 401, S405, S401, S404, 602, 601, S400, S403, 400, 600 |
 
 ## Decisions
 
