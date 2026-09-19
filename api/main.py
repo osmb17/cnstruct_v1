@@ -13,6 +13,8 @@ Run locally:
 
 from __future__ import annotations
 
+from api import performance_trace as _perf
+
 import base64
 import csv
 import hashlib
@@ -30,8 +32,9 @@ from typing import Any, Optional
 
 # Use a non-interactive matplotlib backend before web.diagram_gen imports pyplot,
 # so diagram rendering works in this headless server process.
-import matplotlib
-matplotlib.use("Agg")
+with _perf.stage("matplotlib_import"):
+    import matplotlib
+    matplotlib.use("Agg")
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -52,7 +55,8 @@ from vistadetail.engine.templates import (
     resolve_template as _resolve_registry_name,
 )
 from vistadetail.engine.units import parse_ft_in
-from web import bar_zones, diagram_gallery, diagram_gen
+with _perf.stage("drawing_imports"):
+    from web import bar_zones, diagram_gallery, diagram_gen
 
 from api.serializers import (
     bar_row_to_dict,
@@ -242,6 +246,8 @@ async def _cors_safe_errors(request: Request, call_next):
 # 1-vCPU box (a cached response still pays this on every hit).
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=1)
 
+app.add_middleware(_perf.TimingMiddleware)
+
 # CORS is registered LAST so it is the OUTERMOST middleware: responses created
 # by inner middleware (the 429 above, and the 500 handler) must still pass
 # through it. Registered earlier, a cross-origin error ships without
@@ -254,7 +260,7 @@ if _explicit_origins:
         allow_origins=_explicit_origins,
         allow_methods=["*"],
         allow_headers=["*"],
-        expose_headers=["Content-Disposition", "X-CNSTRUCT-Evidence-ID"],
+        expose_headers=["Content-Disposition", "X-CNSTRUCT-Evidence-ID", "Server-Timing", "X-CNStruct-Trace"],
     )
 else:
     app.add_middleware(
@@ -262,7 +268,7 @@ else:
         allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
         allow_methods=["*"],
         allow_headers=["*"],
-        expose_headers=["Content-Disposition", "X-CNSTRUCT-Evidence-ID"],
+        expose_headers=["Content-Disposition", "X-CNSTRUCT-Evidence-ID", "Server-Timing", "X-CNStruct-Trace"],
     )
 
 
@@ -869,6 +875,11 @@ def _diag_cache_put(key: str, payload: dict[str, Any], size: int) -> None:
 
 @app.post("/api/diagram")
 def diagram(req: GenerateRequest) -> dict[str, Any]:
+    with _perf.stage("diagram_route"):
+        return _diagram_payload(req)
+
+
+def _diagram_payload(req: GenerateRequest) -> dict[str, Any]:
     """Render the structure plan diagram (+ 3D isometric) for a template + inputs.
 
     Returns base64 PNG data URIs: ``image`` is the 2D plan diagram, ``iso`` is the
@@ -881,8 +892,10 @@ def diagram(req: GenerateRequest) -> dict[str, Any]:
     cache_key = _diag_cache_key(template.name, params_raw)
     cached = _diag_cache_get(cache_key)
     if cached is not None:
+        _perf.flag("response_cache_hit", True)
         return cached
 
+    _perf.flag("response_cache_hit", False)
     gallery = diagram_gallery.render_gallery(template.name, params_raw)
 
     def _uri(b: bytes | None) -> str | None:
@@ -2375,3 +2388,8 @@ async def stripe_webhook(request: Request) -> dict[str, Any]:
         logging.getLogger("cnstruct").warning("Stripe webhook rejected: %s", exc)
         raise HTTPException(status_code=400, detail="Invalid webhook signature or payload")
     return {"received": True, "type": etype}
+
+
+# Observability only: wrappers preserve renderer arguments/results and cache state.
+_perf.install_render_tracing(diagram_gallery, diagram_gen)
+_perf.import_complete()
