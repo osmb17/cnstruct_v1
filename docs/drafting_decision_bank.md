@@ -1,0 +1,141 @@
+# Drafting decision bank
+
+Human-approved drafting decisions for the live Classic shop-drawing callouts
+(tags, leaders, landings). Not training data: this is the specification the
+general placer is held to. One entry per reviewed case. A rule candidate is
+only promoted to code once it fixes the problem case AND leaves every listed
+control view visually equivalent.
+
+Workflow (Waldo, 2026-09-18): CURRENT -> identify the drafting problem -> 2-3
+rendered proposals -> Waldo picks or rejects -> only then generalize. Good
+drawings are frozen as controls, not "improved".
+
+## Controls (frozen, visually equivalent required)
+
+| View | Status | Marks |
+|---|---|---|
+| G2 Section H-H (D72B) | GOLD, frozen 2026-09-18 | 400, 506, 504, 502, 505, 600, 500 |
+| G2 Section C-C (D72B), printed sheet | GOLD, frozen 2026-09-19 (composition B, 9 pt head / 1.0 pt shaft; encoded in `web/pdf_shopdrawings.py`, guarded by `TestG2SectionCC`) | 400, 506, 504, 505, 503, 500, S500, S501, 600, 502 |
+
+## Decisions
+
+### 2026-09-18 · G2 Section C-C · MK 503
+
+- Problem class: leader lands on a crossing-bar dot (arrow/dot blob)
+- Semantic target: grate-side vertical bar (`wall_grate_side`, vline)
+- Approved: **503-A** (land on the clean run of the same bar just above the
+  dot; label unchanged; level leader)
+- Rejected: 503-B (clean run below, label moved 22 px), 503-C (keep the dot,
+  smaller head, tip at dot edge)
+- Reason: leader lands directly on a clean portion of the intended vertical
+  bar; label stays stable; reads as the vertical reinforcement, not a dot
+- Rule candidate: SEMANTIC ANCHOR != GRAPHIC LANDING. For a line target,
+  land on the nearest clean run of the same stroke; prefer a run level with
+  the label; never move the label for it; dots and clean-line anchors untouched
+- Controls checked: H-H (10 px antialias diff, no callout moved)
+- Implemented: `desktop/src/components/leaderLanding.ts` (V1)
+
+### 2026-09-18 · G2 Section C-C · MK 505
+
+- Problem class: dot landing in a crowded corner + long diagonal approach
+- Semantic target: outside right-angle bar, vertical leg (`corner_outside`, vline)
+- Approved: **505-B** (land mid-leg between dots, level leader, label as is)
+- Rejected: 505-A (low on the leg near the hook, label moved down), 505-C
+  (label as is, slight slope)
+- Reason: clean horizontal leader; landing between dots; clearly the vertical
+  leg; label stays; avoids the MK 504 area; matches the section's language
+- Rule candidate: same as 503 (one rule produces both)
+- Controls checked: H-H unchanged
+- Implemented: same V1
+
+### 2026-09-18 · G2 Section C-C · MK S501 (side effect, pending review)
+
+- The same V1 rule moved S501's landing off a bottom-mat dot onto the clean
+  run of the X bottom mat bar with a plumb leader. Not separately proposed;
+  shown to Waldo with the 503/505 result for acceptance.
+
+### 2026-09-18 · Junction Section A-A · slab families (SEMANTIC, class A)
+
+- Problem class: wrong physical target. The A-A slab courses had the 'a' bars
+  anchored on the in-plane LINE and the slab longitudinals on the DOTS.
+- Evidence that the dots are the 'a' bars and the line is the longitudinal:
+  (1) A-A is cut along the main line, i.e. along the LENGTH (the renderer's
+  own docstring says so, and the plan puts Span across and L up the page);
+  (2) `rule_junc_a_bars` runs the 'a' bars ACROSS THE SPAN, counted along the
+  length, so they cross the cut and are drawn cut = dots; the longitudinals
+  run along the length, in the page, so a whole course projects to one line;
+  (3) counts at the audit case: 'a' bars 14 per course (dots counted on the
+  base: 10-16 with detection noise), longitudinals JL2 5 / JL1 8 / JD1 16 EF,
+  which cannot be a row of 14 dots but do project to a single line.
+- Applied: A-A zone specs swapped (`*_bar` -> dot_in, `*_long` -> row_line),
+  plus the two missing roof instances so both sides of the manhole carry all
+  four families. Sections C-C and D-D are cut ACROSS the span, where the same
+  reasoning makes their current mapping correct; they were not touched.
+- Controls checked: C-C, D-D, Plan unchanged (zone kinds identical); G2 H-H
+  untouched; 92 python anchor/shop/eligibility/approval tests pass.
+- Flagged, NOT applied: the S-series numbers on Waldo's markup (S411/S410/
+  S409/S406/S405) are his own hand numbering; the engine prints S405/S404/
+  S401/S403/S400 for the same fabrication rows. Identity is confirmed 1:1;
+  the numbers differ by the S-numbering convention adopted 2026-09-14.
+  Renumbering the drawing alone would disagree with the customer barlist.
+- Flagged, NOT applied: "@5oc" on his markup vs "@6oc" rendered. The spacing
+  text is input-driven (a_sp); his sheet was a 5" job, the audit case is a 6"
+  job. Not a defect.
+
+### 2026-09-19 · G2 Section C-C (printed sheet) · Dane arrow review
+
+- Input: Dane's markup 2026-09-18 (`~/VistaSteel/Diagramcorrection/
+  dane_new_arrows_2026-09-18.pdf`): keep fonts and sizes; arrows bigger and
+  "more strategically spaced"; mark/description placement.
+- Arrow scale: Waldo picked **B = 9 pt head, 1.0 pt shaft** (A 7/0.8, C 12/1.3
+  rejected: C swallows the dots). In production for every sheet.
+- Composition: **B** (400 plumb from above onto its dot, 506 plumb onto the
+  hoop end, 503 on a clean run of the vertical between dots with the label
+  nudged 4 pt to stay level, 505 level onto the mid-leg, S501 on the bar 6 pt
+  off the dot, S500 level). S500/S501 "as A" = identical landing.
+- New rule (Waldo, from 503 vs 500): a family SHOWN AS A LINE lands on clean
+  line ink; a bar SHOWN END-ON AS A DOT lands on the correct dot (tip stops
+  at the dot edge, 2.6 pt, so a 9 pt head does not cover it). Never normalize
+  both to "nearest ink".
+- Residual: MK 504's dot sits 3 pt from the hoop corner; no clean member of
+  the family is reachable; left for a detailer hint.
+- Controls: G2 H-H untouched (not rendered with the new scale).
+- S500 check (2026-09-19): BM1 = Y-mat bars running in Y, spaced across X;
+  C-C is cut across X, so BM1 is drawn end-on as the dots; zone `floor` is
+  kind=dot. Genuine DOT target, left as shown. BM2 (X mat, "lying in the cut")
+  is the line = S501.
+- S500 placement (Waldo, 2026-09-19): the left-side label was NOT approved.
+  Target type and label side are independent. Requested composition:
+  S500 = label BELOW the slab, plumb leader UP, tip on the correct BM1 dot
+  (dot semantics kept); S501 = label BELOW, plumb UP, tip on the BM2 bar
+  (line semantics kept); the two labels sit under the 4'-0" region with
+  clear horizontal separation, as on Dane's hand markup.
+- S500/S501 routing (Waldo, 2026-09-19, FINAL): the "first dot / avoid the
+  tail" reroute was tried and REVERTED. Frozen as in the reference sheet:
+  S500 = label LEFT, level leader, tip at the edge of its anchor dot (the
+  placer's BM1 dot); S501 = label BELOW right, plumb leader up, tip on a
+  clean run of the BM2 line. No further passes on these two unless an
+  estimator review flags them.
+- Status: ENCODED 2026-09-19 (arrow 9 pt / 1.0 pt; all ten C-C placements
+  frozen as rendered). How it is expressed, so nothing is per-mark:
+  the arrow constants and the landing step (`TaggedDiagram._land`: dot
+  tips stop 2.6 pt short of the dot centre; line tips move to the nearest
+  clean run within 18 pt, squared with the label by a nudge of up to 6 pt)
+  are global; 400 and 506 carry a `from:above` detailer hint on the C-C
+  spec (`_sect_g2` extra_zones), and an end-on hint is strictly plumb, a
+  slant only when the plumb spot is taken. MK 400 sits at the 30 pt reach
+  (the reference had it 12 pt higher); everything else is as approved.
+  Guard: `vistadetail/tests/test_shop_drawings.py::TestG2SectionCC`.
+
+## Rejected rule candidates (evidence)
+
+- Global leader endpoint standoff (2026-09-18): fixed the blobs but made heads
+  float, moved H-H MK 400 and did not solve 505. Rejected.
+- Tag-to-ink breathing zone / perpendicular-approach preference (2026-09-17/18):
+  moved approved H-H labels into the section. Rejected.
+
+## Known limitations recorded
+
+- G2 C-C MK 502: label width vs gutter; every in-reach spot is on the pipe
+  ring. Route: view-specific detailer hint, abbreviation/wrapping or gutter
+  geometry (see tagPlacement.ts).

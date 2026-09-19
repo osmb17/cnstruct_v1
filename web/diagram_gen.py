@@ -241,7 +241,8 @@ _ZONES: dict[str, dict] = {}      # harvested, 0..1 of the saved png
 
 
 def zone(ax, name: str, x: float, y: float, *, frac: bool = False,
-         kind: str | None = None, approach: str | None = None) -> None:
+         kind: str | None = None, approach: str | None = None,
+         segment: tuple | None = None) -> None:
     """Register a named point on the drawing being built.
 
     ``x, y`` are data coordinates by default. Pass ``frac=True`` for the
@@ -255,9 +256,13 @@ def zone(ax, name: str, x: float, y: float, *, frac: bool = False,
     # ``kind`` is what the anchor sits on ("dot", "hline", "vline", ...): the
     # tag placer approaches a line target from the side it is not running
     # along, so a leader never lies on top of the bar it names.
+    # ``segment`` is the whole drawn bar a family anchor chose ((x0, y0, x1,
+    # y1), same frame as x, y): the audit's debug view draws it so a reviewer
+    # can see WHICH instance of the course the tip landed on, not just that it
+    # landed on ink. It is never used for placement.
     _ZONES_PENDING.append({"name": name, "x": float(x), "y": float(y),
                            "frac": bool(frac), "ax": ax, "kind": kind,
-                           "from": approach})
+                           "from": approach, "segment": segment})
 
 
 def _collect_zones(fig) -> None:
@@ -291,6 +296,11 @@ def _collect_zones(fig) -> None:
                 _ZONES[z["name"]]["kind"] = z["kind"]
             if z.get("from"):
                 _ZONES[z["name"]]["from"] = z["from"]
+            if z.get("segment"):
+                sx0, sy0, sx1, sy1 = z["segment"]
+                (qx0, qy0), (qx1, qy1) = tr.transform((sx0, sy0)), tr.transform((sx1, sy1))
+                _ZONES[z["name"]]["seg"] = [round((qx0 - x0) / W, 5), round(1 - (qy0 - y0) / H, 5),
+                                            round((qx1 - x0) / W, 5), round(1 - (qy1 - y0) / H, 5)]
     except Exception:
         pass          # a view without usable zones still renders fine
     finally:
@@ -3086,13 +3096,33 @@ def _diag_junction() -> bytes:
         # the ring.
         # The invert mat, the wall curtains and the pipe-opening steel are
         # hidden under the roof in plan, so they carry no mark here.
+        #
+        # Laid out after Waldo's corrected plan (2026-09-13): 401 called out
+        # twice, on the mesh line above the manhole and again below it, each
+        # from the right; the rings from the upper left; the outer
+        # longitudinal from below the box. The dense triple lines hugging the
+        # ring and the doubled verticals beside it are his "add 3 each side"
+        # / S603 bundles: which engine record they are is open (JME is a-bar
+        # length in the engine, "long" on his sheet), so they carry no mark
+        # until settled.
+        # 401 is a course of parallel 'a' bars, called out from the right.
+        # Waldo's arrow does not reach into the mat: it touches the right END
+        # of the first A-bar beside his note (top row above the manhole,
+        # bottom row below it). The box is the course's region on the sheet;
+        # the flags pick that instance and that end (web/ink_anchors.py).
         _register_ink_zones(ax, img, [
-            ("deck_outer_bar",  ("hline", 0.600, 0.661, 0.010)),
-            ("deck_outer_long", ("vline", 0.600, 0.400, 0.012)),
-            ("manhole",         ("ink",   0.596, 0.556, 0.012)),   # ring, right side
-            # The Note 12 extras: a vline spec here resolved onto the D1
-            # pipe's dashed outline, not a bar, so JME carries no mark until
-            # the short bars beside the ring are traced as their own strokes.
+            ("deck_outer_bar",   ("hline_in", 0.38, 0.625, 0.645, 0.685,
+                                  "pick:outermost_from_right", "end:right", "from:above-right")),
+            ("deck_outer_bar_2", ("hline_in", 0.38, 0.430, 0.650, 0.485,
+                                  "pick:outermost_from_right", "end:right", "from:below-right")),
+            # S405 (JL2, roof outer longitudinals) is called out from UNDER
+            # the box on Waldo's plan, the leader running straight up the pipe
+            # centreline to the bottom end of the first longitudinal it meets.
+            # under_note picks that bar out of the course; the box is the
+            # lower mat's longitudinals, centred where his note sits.
+            ("deck_outer_long",  ("vline_in", 0.38, 0.395, 0.62, 0.49,
+                                  "pick:under_note", "end:bottom", "from:below")),
+            ("manhole",          ("ink",   0.482, 0.600, 0.015, "from:above-left")),
         ])
         return _to_png(fig)
 
@@ -6106,9 +6136,12 @@ def _sect_g2() -> bytes | None:
         #                    in-page width of C-C is X)
         # The pipe ring is the OPENING, not a bar, so no pipe zone is
         # registered on this cut (bar_zones routes PB1/PB2 to None here).
-        extra_zones=[("deck",            ("dot_in", 0.10, 0.870, 0.36, 0.910, 0)),
+        # Detailer hints (Waldo, 2026-09-19, approved C-C composition B):
+        # 400 and 506 are called from ABOVE with plumb leaders; the rest
+        # keep the placer's outward choice.
+        extra_zones=[("deck",            ("dot_in", 0.10, 0.870, 0.36, 0.910, 0, "from:above")),
                      ("gutter",          ("dot_in", 0.10, 0.815, 0.36, 0.855, 0)),
-                     ("grate_level",     ("vline",  0.317, 0.858, 0.012)),
+                     ("grate_level",     ("vline",  0.317, 0.858, 0.012, "from:above")),
                      ("wall_bottom",     ("vline",  0.087, 0.430, 0.012)),
                      ("wall_grate_side", ("vline",  0.718, 0.550, 0.012)),
                      ("corner_outside",  ("vline",  0.060, 0.790, 0.012)),
@@ -6431,7 +6464,8 @@ def _register_ink_zones(ax, img, specs, *, frac: bool = True) -> None:
         pt = _ia.resolve(img, dots, spec)
         if pt is not None:
             zone(ax, name, pt[0], pt[1], frac=frac, kind=_ia.kind_of(spec),
-                 approach=_ia.approach_of(spec))
+                 approach=_ia.approach_of(spec),
+                 segment=_ia.resolve_segment(img, spec))
 
 
 def _resolve_zone_specs(fname: str, zones, inset: float = 0.0) -> list:
@@ -6594,27 +6628,49 @@ def _sect_junc_aa(collar: bool = False) -> bytes | None:
     # only steel shown in them is where they meet the slabs. 'e', 'b' and the
     # wall longitudinals tag on C-C, which draws both curtains as dot columns.
     #
-    # Waldo's corrected A-A (2026-09-13) separates the slab families that the
-    # old single "deck"/"floor" point lumped together. Each course is a row of
-    # dots with the in-plane bar drawn THROUGH them, so a course carries two
-    # distinct targets: a dot (the longitudinal seen end-on) and the line
-    # between two dots (the 'a' bar running in the page). The rings are the
-    # heavy dots at the wall ends; the manhole rings sit at the roof gap.
-    #   roof  outer course (top row)    : 'a' U-bar line  /  outer long dot
-    #         inner course (lower row)  : 'a' straight    /  inner long dot
-    #   invert outer course (bottom row): 'a' U-bar line
-    #          inner course (top row)   : 'a' straight    /  long EF dot
+    # Waldo's corrected A-A (2026-09-13, re-marked 2026-09-18) separates the
+    # slab families that the old single "deck"/"floor" point lumped together.
+    # Each course is a row of dots with the in-plane bar drawn THROUGH them,
+    # so a course carries two distinct targets. WHICH family is which follows
+    # from the cut: A-A runs along the main line, i.e. along the LENGTH, so
+    #   - the 'a' bars run across the SPAN, across the cut: they are the DOTS
+    #     (14 of them per course at a_sp; rule_junc_a_bars counts them along
+    #     the length), and
+    #   - the slab longitudinals run along the LENGTH, in the page: they are
+    #     the LINE drawn through those dots (5/8/16 bars project to one line).
+    # The 2026-09-18 markup corrects the earlier reading, which had the two
+    # swapped. The rings are the heavy dots at the wall ends; the manhole
+    # rings sit at the roof gap.
+    #   roof  outer course (top row)    : 'a' U-bar dots  /  outer long line
+    #         inner course (lower row)  : 'a' straight dots / inner long line
+    #   invert outer course (bottom row): 'a' U-bar dots  /  long EF line
+    #          inner course (top row)   : 'a' straight dots / long EF line
+    # Both sides of the manhole carry all four roof families (…_2 = the
+    # second place), as on Waldo's sheet.
     zn = [
-        ("deck_outer_bar",   ("row_line", 0.34, 0.92, 0.49, 0.97, 1)),
-        ("deck_outer_long",  ("dot_in",   0.34, 0.92, 0.49, 0.97, 1)),
-        ("deck_inner_bar",   ("row_line", 0.34, 0.86, 0.49, 0.91, 1)),
-        ("deck_inner_long",  ("dot_in",   0.69, 0.86, 0.78, 0.91, -1)),
-        ("floor_inner_bar",  ("row_line", 0.35, 0.22, 0.62, 0.30, 2)),
-        ("floor_inner_long", ("dot_in",   0.35, 0.22, 0.62, 0.30, 1)),
-        ("floor_outer_bar",  ("row_line", 0.35, 0.16, 0.78, 0.24, -2)),
-        ("pipe_opening",     ("dot_in",   0.74, 0.19, 0.80, 0.30, -1)),   # D1 ring
-        ("pipe_opening_2",   ("dot_in",   0.31, 0.92, 0.34, 0.97, 0)),    # D2 ring
-        ("manhole",          ("dot_in",   0.68, 0.86, 0.72, 0.97, 0)),    # seat ring
+        # LEFT roof slab: outer longitudinal and the U-bar line from above
+        # (outer course), the straight 'a' from below at the manhole end
+        # (inner course). RIGHT roof slab: the same three again, so the
+        # reader sees the stack on both sides of the manhole as on Waldo's
+        # A-A. Rings at the wall ends, the seat ring above the right slab.
+        ("deck_outer_bar",    ("dot_in",   0.34, 0.92, 0.49, 0.97, 1, "from:above-left")),
+        ("deck_outer_long",   ("row_line", 0.34, 0.92, 0.49, 0.97, 3, "from:above")),
+        ("deck_inner_bar",    ("dot_in",   0.34, 0.86, 0.49, 0.91, 1, "from:below-right")),
+        ("deck_inner_long_2", ("row_line", 0.34, 0.86, 0.49, 0.91, 3, "from:below")),
+        ("deck_outer_bar_2",  ("dot_in",   0.69, 0.92, 0.78, 0.97, -1, "from:above-right")),
+        ("deck_outer_long_2", ("row_line", 0.69, 0.92, 0.78, 0.97, 1, "from:above")),
+        ("deck_inner_bar_2",  ("dot_in",   0.69, 0.86, 0.78, 0.91, -1, "from:below-right")),
+        ("deck_inner_long",   ("row_line", 0.69, 0.86, 0.78, 0.91, 1, "from:below")),
+        # INVERT: straight 'a' and the longitudinal on the top course from
+        # above (inside the box, open paper), the U-bar line and the
+        # longitudinal again on the bottom course from below.
+        ("floor_inner_bar",   ("dot_in",   0.35, 0.22, 0.62, 0.30, "mid", "from:above")),
+        ("floor_inner_long",  ("row_line", 0.35, 0.22, 0.62, 0.30, 1, "from:above-left")),
+        ("floor_outer_bar",   ("dot_in",   0.35, 0.16, 0.60, 0.225, "mid", "from:below")),
+        ("floor_outer_long",  ("row_line", 0.35, 0.16, 0.60, 0.225, 1, "from:below-left")),
+        ("pipe_opening",      ("dot_in",   0.74, 0.19, 0.80, 0.30, -1, "from:below-right")),  # D1 ring
+        ("pipe_opening_2",    ("dot_in",   0.31, 0.92, 0.34, 0.97, 0, "from:above-left")),   # D2 ring
+        ("manhole",           ("dot_in",   0.68, 0.86, 0.72, 0.97, 0, "from:above-left")),   # seat ring, from the gap
     ]
     legend = [f"t = {_in8(row['t'])}", f"ts = {_in8(row['ts'])}",
               f"bs = {_in8(row['bs'])}"]
@@ -6700,13 +6756,13 @@ def _sect_junc_cc() -> bytes | None:
     # each is the bar LINE through its dot column, and the wall longitudinals
     # (the dots themselves) take a dot of the inner column low down.
     zn = [
-        ("deck_outer_bar",   ("row_line", 0.28, 0.835, 0.68, 0.86, 0)),
-        ("deck_outer_long",  ("dot_in",   0.28, 0.835, 0.68, 0.86, -1)),
-        ("deck_inner_bar",   ("row_line", 0.28, 0.815, 0.68, 0.835, -2)),
-        ("deck_inner_long",  ("dot_in",   0.28, 0.815, 0.68, 0.835, 0)),
-        ("floor_inner_bar",  ("row_line", 0.28, 0.265, 0.68, 0.29, 0)),
-        ("floor_inner_long", ("dot_in",   0.28, 0.265, 0.68, 0.29, -1)),
-        ("floor_outer_bar",  ("row_line", 0.28, 0.245, 0.68, 0.265, -2)),
+        ("deck_outer_bar",   ("row_line", 0.28, 0.835, 0.68, 0.86, 0, "from:above")),
+        ("deck_outer_long",  ("dot_in",   0.28, 0.835, 0.68, 0.86, -1, "from:above")),
+        ("deck_inner_bar",   ("row_line", 0.28, 0.815, 0.68, 0.835, -2, "from:below")),
+        ("deck_inner_long",  ("dot_in",   0.28, 0.815, 0.68, 0.835, 0, "from:below")),
+        ("floor_inner_bar",  ("row_line", 0.28, 0.265, 0.68, 0.29, 0, "from:above")),
+        ("floor_inner_long", ("dot_in",   0.28, 0.265, 0.68, 0.29, -1, "from:above")),
+        ("floor_outer_bar",  ("row_line", 0.28, 0.245, 0.68, 0.265, -2, "from:below")),
         ("wall_face_in",     ("vline",    0.656, 0.560, 0.006)),
         ("wall_face_out",    ("vline",    0.672, 0.500, 0.006)),
         ("wall_top",         ("dot_in",   0.645, 0.30, 0.665, 0.42, -1)),
@@ -6752,9 +6808,13 @@ def _sect_junc_cc_optional() -> bytes | None:
     # this detail is drawn as concrete with the stirrup cage over it and no
     # bar dots at all, so "deck" is not registered -- the roof mat tags on
     # A-A and C-C, which draw it.
+    # Same course split as C-C for the invert (the roof shows only a corner
+    # here, so no roof anchors); the lateral's wall bars are the sloped row.
     zn = [
-        ("floor",                0.629, 0.232),    # invert mat, top course
-        ("pipe_opening_lateral", 0.174, 0.677),    # bars over the lateral
+        ("floor_inner_bar",      ("row_line", 0.45, 0.22, 0.90, 0.27, 2, "from:above")),
+        ("floor_inner_long",     ("dot_in",   0.45, 0.22, 0.90, 0.27, -1, "from:above")),
+        ("floor_outer_bar",      ("row_line", 0.45, 0.10, 0.90, 0.16, -2, "from:below")),
+        ("pipe_opening_lateral", ("dot_in",   0.05, 0.62, 0.42, 0.74, 3)),
     ]
     return _plan_overlay_png(
         "sectionc-coptionaljunctionstructure.png",
@@ -6792,7 +6852,11 @@ def _sect_junc_bb() -> bytes | None:
                   else "C not specified: lateral runs into the wall")
     # The #5 verticals flanking the pipe are the collar steel a lateral-opening
     # tag belongs on; the pipe centre is a void.
-    zn = [("pipe_opening_lateral", 0.164, 0.391)]
+    # No bar anchors on B-B: the collar trace shows the pipe, wall dot
+    # columns and hooked slab bars, but which of the lateral families each
+    # stroke is cannot be read off it without a correction sheet -- three
+    # bars used to share one typed point here. Geometry page until then.
+    zn: list = []
     return _plan_overlay_png(
         "sectionb-bjunctionstructure.png",
         "SECTION B-B — LATERAL PIPE COLLAR (D91A)", labels,
@@ -6822,13 +6886,13 @@ def _sect_junc_dd() -> bytes | None:
     # Waldo's hand sketch of the same cut calls that bar the D1/D2 opening
     # bar (403) -- an open question, so no mark rather than a disputed one.
     zn = [
-        ("deck_outer_bar",   ("row_line", 0.30, 0.90, 0.53, 0.94, 0)),
-        ("deck_outer_long",  ("dot_in",   0.30, 0.90, 0.53, 0.94, -1)),
-        ("deck_inner_bar",   ("row_line", 0.30, 0.84, 0.53, 0.89, 0)),
-        ("deck_inner_long",  ("dot_in",   0.30, 0.84, 0.53, 0.89, -1)),
-        ("floor_inner_bar",  ("row_line", 0.10, 0.12, 0.53, 0.17, 1)),
-        ("floor_inner_long", ("dot_in",   0.10, 0.12, 0.53, 0.17, 0)),
-        ("floor_outer_bar",  ("row_line", 0.10, 0.07, 0.53, 0.11, -2)),
+        ("deck_outer_bar",   ("row_line", 0.30, 0.90, 0.53, 0.94, 0, "from:above")),
+        ("deck_outer_long",  ("dot_in",   0.30, 0.90, 0.53, 0.94, -1, "from:above")),
+        ("deck_inner_bar",   ("row_line", 0.30, 0.84, 0.53, 0.89, 0, "from:below")),
+        ("deck_inner_long",  ("dot_in",   0.30, 0.84, 0.53, 0.89, -1, "from:below")),
+        ("floor_inner_bar",  ("row_line", 0.10, 0.12, 0.53, 0.17, 1, "from:above")),
+        ("floor_inner_long", ("dot_in",   0.10, 0.12, 0.53, 0.17, 0, "from:above")),
+        ("floor_outer_bar",  ("row_line", 0.10, 0.07, 0.53, 0.11, -2, "from:below")),
     ]
     return _plan_overlay_png(
         "sectiond-djunctionstructure.png",
@@ -6836,7 +6900,7 @@ def _sect_junc_dd() -> bytes | None:
         padl=0.04, padr=0.04, fs_scale="auto",
         zones=zn,
         legend=[f"ts = {_in8(row['ts'])}", f"bs = {_in8(row['bs'])}",
-                f"manhole hoop OD {_in8(_JUNC_MH_OD_IN)}"])
+                "Seat reinforcement identity unresolved; mark withheld"])
 
 
 def _sect_junc_ee() -> bytes | None:
@@ -6864,9 +6928,15 @@ def _sect_junc_ee() -> bytes | None:
     # longitudinals along the top, and the hoop on the opening itself. The
     # anchor sits on the drawn hoop line, left of centre; the middle of the
     # circle is a void.
+    # E-E is the wall in elevation at the lateral: the hoop is the ring round
+    # the opening, the stirrups are the hooked verticals above and below it,
+    # the Note 12 additional bars are the doubled verticals each side. Wall
+    # longitudinals would read as horizontal lines across the face and the
+    # trace draws none, so JC1 carries no mark here (bar_zones).
     zn = [
-        ("wall_top",             0.449, 0.938),
-        ("pipe_opening_lateral", 0.280, 0.500),
+        ("pipe_opening_lateral", ("ink",   0.400, 0.688, 0.015)),   # ring, top
+        ("lateral_stirrup",      ("vline", 0.400, 0.780, 0.015)),   # above the ring
+        ("lateral_add_bar",      ("vline", 0.258, 0.500, 0.015)),   # beside the ring
     ]
     return _plan_overlay_png(
         "sectione-ejunctionstructure.png",
@@ -6909,10 +6979,10 @@ def _static_section_png(filename: str, zones=None) -> bytes | None:
 # spreaders are not drawn, so they carry no mark. The 10-14 ft bases are a
 # different trace and stay unanchored until they are audited.
 _D80_SMALL_SPAN_ZONES = [
-    ("deck_outer_bar",   ("hline",  0.720, 0.866, 0.010)),
-    ("deck_outer_long",  ("dot_in", 0.44, 0.855, 0.75, 0.88, -1)),
+    ("deck_outer_bar",   ("hline",  0.720, 0.866, 0.010, "from:above")),
+    ("deck_outer_long",  ("dot_in", 0.44, 0.855, 0.75, 0.88, -1, "from:above")),
     ("floor_inner_bar",  ("hline",  0.720, 0.283, 0.010)),
-    ("floor_outer_long", ("dot_in", 0.44, 0.245, 0.75, 0.27, -1)),
+    ("floor_outer_long", ("dot_in", 0.44, 0.245, 0.75, 0.27, -1, "from:below")),
     ("wall_face_out",    ("vline",  0.400, 0.550, 0.008)),
     ("wall_face_in",     ("vline",  0.433, 0.550, 0.008)),
     ("wall_perimeter",   ("dot_in", 0.39, 0.35, 0.415, 0.75, "mid")),

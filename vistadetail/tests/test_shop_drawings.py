@@ -17,7 +17,7 @@ from vistadetail.engine.calculator import generate_barlist
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.templates import TEMPLATE_REGISTRY
 from web import bar_zones, diagram_gallery
-from web.pdf_shopdrawings import bar_tag_key, build_pages
+from web.pdf_shopdrawings import TaggedDiagram, bar_tag_key, build_pages
 
 
 def _run(name: str):
@@ -170,3 +170,67 @@ class TestPdf:
         with contextlib.redirect_stdout(io.StringIO()):
             pdf = make_pdf(bars, t.name, None, raw, t)
         assert pdf[:4] == b"%PDF"
+
+
+class TestG2SectionCC:
+    """The G2 Section C-C sheet is the approved drafting reference
+    (docs/drafting_decision_bank.md, 2026-09-19): arrow scale B and the
+    line-vs-dot landing rule, with 400/506 called out plumb from above."""
+
+    @pytest.fixture(scope="class")
+    def cc(self):
+        from reportlab.lib.pagesizes import landscape, letter
+        from reportlab.lib.units import inch
+        t, raw, bars = _run("G2 Inlet")
+        gallery = diagram_gallery.render_gallery(
+            t.name, diagram_gallery.add_diagram_annotations(raw))
+        zm = lambda vn: (bar_zones.zone_map_all(t.name, vn)
+                         or bar_zones.zone_map_all(t.name))
+        with contextlib.redirect_stdout(io.StringIO()):
+            pages = build_pages(gallery, bars, zm, t.name,
+                                landscape(letter)[0] - 1.1 * inch,
+                                landscape(letter)[1] - 1.1 * inch)
+        i = [k for k, v in enumerate(gallery) if "C-C" in v["name"]][0]
+        page = [p for p in pages if isinstance(p, TaggedDiagram)][i]
+        page.wrap(0, 0)
+        return {it["bar"].mark: it for it in page._placed}
+
+    def test_arrow_scale_is_dane_option_b(self):
+        assert TaggedDiagram.MIN_ARROWHEAD_SIZE == 9.0
+        assert TaggedDiagram.LEADER_STROKE_PT == 1.0
+
+    def test_every_mark_is_placed_with_a_tip(self, cc):
+        assert set(cc) == {"400", "506", "504", "600", "505", "503", "500",
+                           "502", "S500", "S501"}
+        assert all("tip" in it for it in cc.values())
+
+    def test_dot_targets_stop_at_the_dot_edge(self, cc):
+        import math
+        for m in ("400", "504", "600", "500", "S500"):
+            it = cc[m]
+            assert it["kind"] == "dot"
+            d = math.hypot(it["tip"][0] - it["ax"], it["tip"][1] - it["ay"])
+            assert abs(d - TaggedDiagram.DOT_EDGE_PT) < 0.05, m
+
+    def test_400_and_506_are_plumb_from_above(self, cc):
+        for m in ("400", "506"):
+            it = cc[m]
+            assert it["y"] > it["ay"] + TaggedDiagram.MIN_VISIBLE_LEADER_LENGTH - 1
+            assert abs((it["x"] + it["w"] / 2) - it["tip"][0]) < 0.5, m
+
+    def test_s500_left_level_onto_dot_and_s501_below_right_plumb_onto_line(self, cc):
+        s500, s501 = cc["S500"], cc["S501"]
+        assert s500["x"] + s500["w"] < s500["ax"]
+        assert abs((s500["y"] + s500["h"] / 2) - s500["tip"][1]) < 0.5
+        assert s501["kind"] == "hline"
+        assert s501["y"] + s501["h"] < s501["ay"]
+        # plumb: the leader rises from the label's top edge, not a corner
+        assert s501["x"] < s501["tip"][0] < s501["x"] + s501["w"]
+        assert s501["tip"][0] != s501["ax"]           # moved off the dot
+
+    def test_line_targets_land_level_on_a_clean_run(self, cc):
+        for m in ("505", "503"):
+            it = cc[m]
+            assert it["kind"] == "vline"
+            assert abs((it["y"] + it["h"] / 2) - it["tip"][1]) < 0.5, m
+            assert it["tip"][1] != it["ay"], m

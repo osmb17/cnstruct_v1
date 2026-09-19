@@ -67,7 +67,14 @@ def _tag_markup(bar, note: str, with_note: bool) -> str:
 
 
 _NOTE_STOPS = (" over ", " in the ", " at the ", " on the ", " below the ",
-               " above the ", " between ", " carrying ", " along ", " across ")
+               " above the ", " of the ", " the lateral", " between ", " carrying ",
+               " along ", " across ")
+_ABBREV = (("longitudinals", "long"), ("longitudinal", "long"),
+           ("verticals", "verts"), ("horizontals", "horiz"),
+           ("transverse", "transv"), ("HP1 hoops", "hoop"),
+           ("HP2 hoops", "notched hoop"),
+           ("additional bars each side", "add'l bars each side"),
+           ("stirrups above and below", "stirrups above/below"))
 
 
 _SP_RE = r"@\s*([\d.]+)\s*\"?\s*(?:oc|o\.c\.)"
@@ -90,15 +97,18 @@ def short_note(note: str, bar_notes: str = "") -> str:
         "wall horiz, top 2'-0\" zone @4\" oc"           -> "wall horiz @4oc"
         "grate-side verts @5\" oc, H+5\" leg, wraps..."  -> "grate-side verts @5oc"
 
-    The spacing comes from the placement note, or failing that from the
-    bar's own Notes column, so every tag that has a spacing shows it.
+    The spacing comes from the bar's own Notes column first (the live
+    schedule value), then from the placement note, so a fixed spacing typed
+    into a routing note can never contradict the barlist.
     """
     import re
     if not note:
         return ""
-    sp = spacing_of(note, bar_notes)
+    sp = spacing_of(bar_notes, note)
     head = re.split(r"[,(]", note)[0]
     head = head.split("@")[0]
+    for long, short in _ABBREV:
+        head = head.replace(long, short)
     low = head.lower()
     for stop in _NOTE_STOPS:
         k = low.find(stop)
@@ -106,13 +116,50 @@ def short_note(note: str, bar_notes: str = "") -> str:
             head = head[:k]
             low = low[:k]
     head = re.sub(r"\b([ABab]) bars\b", lambda mm: mm.group(1) + "-bars", head).strip()
-    for long, short in (("longitudinals", "long"), ("longitudinal", "long"),
-                        ("verticals", "verts"), ("horizontals", "horiz"),
-                        ("transverse", "transv"), ("HP1 hoops", "hoop"),
-                        ("HP2 hoops", "notched hoop")):
-        head = head.replace(long, short)
     head = head[:22].rstrip()
     return (head + " " + sp).strip() if sp else head
+
+
+def title_band(png: bytes) -> float:
+    """Fraction of the PNG height taken by the section title across its top:
+    the first block of ink rows from the top, plus a little air. Tags stay
+    out of it. Falls back to a small fixed strip if nothing can be read."""
+    try:
+        import numpy as np
+        from PIL import Image
+        a = np.asarray(Image.open(io.BytesIO(png)).convert("L"))
+        rows = (a < 160).mean(axis=1) > 0.002
+        H = a.shape[0]
+        top = 0
+        while top < H and not rows[top]:
+            top += 1
+        end = top
+        gap = 0
+        while end < H and gap < int(H * 0.012):
+            gap = gap + 1 if not rows[end] else 0
+            end += 1
+        frac = (end + int(H * 0.008)) / H
+        return min(0.12, max(0.03, frac)) if top < H * 0.15 else 0.03
+    except Exception:
+        return 0.06
+
+
+def _hint_axes(frm: str | None) -> tuple[float, float]:
+    """An approach hint -> (x sign, y sign) with y UP; 0 where unspecified.
+    "above-left" -> (-1, +1), "right" -> (+1, 0), None -> (0, 0)."""
+    if not frm:
+        return 0.0, 0.0
+    hx = hy = 0.0
+    for part in frm.split("-"):
+        if part == "left":
+            hx = -1.0
+        elif part == "right":
+            hx = 1.0
+        elif part == "above":
+            hy = 1.0
+        elif part == "below":
+            hy = -1.0
+    return hx, hy
 
 
 def _ink_extent(png: bytes) -> tuple[float, float]:
@@ -182,11 +229,27 @@ class TaggedDiagram(Flowable):
     # Drafting scale, in points. The app's on-screen tags keep the same scale
     # in screen px (desktop/src/components/tagPlacement.ts: MIN_VISIBLE_LEADER
     # _LENGTH, MIN_ARROWHEAD_SIZE, MIN_TAG_TARGET_CLEARANCE); the values differ
-    # because the units do, the ratios to the tag font do not. These are the
-    # values approved sheets were printed with: do not tune them here.
+    # because the units do, the ratios to the tag font do not. Arrow weight
+    # per Dane's review (2026-09-18) and Waldo's pick (2026-09-19, option B):
+    # a 9 pt head on a 1.0 pt shaft, fonts unchanged. The G2 Section C-C
+    # sheet printed with these is the approved visual reference
+    # (docs/drafting_decision_bank.md).
     MIN_VISIBLE_LEADER_LENGTH = 30.0    # shortest reach tried, below
-    MIN_ARROWHEAD_SIZE = 4.2            # solid head on the bar
+    MIN_ARROWHEAD_SIZE = 9.0            # solid head on the bar
+    LEADER_STROKE_PT = 1.0              # shaft
     MIN_TAG_TARGET_CLEARANCE = 30.0     # the label box starts a full reach away
+    # Where the leader visibly lands, as distinct from which bar it names:
+    #   - a family SHOWN AS A LINE lands on a clean run of that line, between
+    #     the crossing dots, nearest the anchor and level/plumb with the label
+    #     when the run allows it (the label may shift by up to LANDING_ALIGN
+    #     along the bar to keep the leader square);
+    #   - a bar SHOWN END-ON AS A DOT lands on that dot, the tip stopping at
+    #     the dot's edge so the head does not swallow it.
+    # Never "nearest ink": the two are different drafting statements.
+    DOT_EDGE_PT = 2.6                   # section dot radius on the sheet
+    LANDING_SHIFT_MAX_PT = 18.0         # never leave the anchor's neighbourhood
+    LANDING_ALIGN_PT = 6.0              # label nudge allowed to square the leader
+    CLEAN_RUN_MIN_PT = 4.0
     # Leader lengths tried, nearest first; and the directions, outward first.
     _REACH = (MIN_VISIBLE_LEADER_LENGTH, 44.0, 60.0, 80.0, 105.0, 135.0, 170.0, 210.0)
     _MARGIN = 0.55 * inch          # paper kept around the drawing for labels
@@ -229,7 +292,7 @@ class TaggedDiagram(Flowable):
         try:
             import numpy as np
             from PIL import Image
-            im = Image.open(io.BytesIO(self.png)).convert("L")
+            im = Image.open(io.BytesIO(self._sheet_png())).convert("L")
             gx, gy = 96, 96
             im = im.resize((gx, gy))
             a = np.asarray(im) < 200
@@ -274,13 +337,44 @@ class TaggedDiagram(Flowable):
                 hit += 1 if a[r, c] else 0
         return hit / tot if tot else 0.0
 
+    def _sheet_png(self) -> bytes:
+        """The drawing without its in-image title band. The sheet header
+        already names the view, and on bases where the roof sits right under
+        the title (junction A-A) that strip is the only room the outer-course
+        tags have. Zones are remapped in _layout to the cropped frame."""
+        if getattr(self, "_cropped", None) is not None:
+            return self._cropped
+        tb = title_band(self.png)
+        self._tband = tb
+        try:
+            from PIL import Image
+            im = Image.open(io.BytesIO(self.png))
+            W, H = im.size
+            top = int(H * tb)
+            out = io.BytesIO()
+            im.crop((0, top, W, H)).save(out, format="PNG")
+            self._cropped = out.getvalue()
+        except Exception:
+            self._tband = 0.0
+            self._cropped = self.png
+        return self._cropped
+
     def _layout(self):
         head_h = 20.0
         body_h = self.height - head_h
         M = self._MARGIN
 
+        png = self._sheet_png()
+        tb = self._tband
+        # Zones were recorded against the full PNG; the sheet draws it
+        # without the title strip, so their y moves up with the crop.
+        if not getattr(self, "_zones_remapped", False):
+            self.zones = {n: {**z, "y": (z["y"] - tb) / (1 - tb)}
+                          for n, z in self.zones.items()}
+            self._zones_remapped = True
+
         # Fit the drawing inside a margin band that the labels may spill into.
-        size = _png_size(self.png)
+        size = _png_size(png)
         ratio = (size[0] / size[1]) if size and size[1] else 1.0
         avail_w, avail_h = self.width - 2 * M, body_h - 2 * M
         img_w = min(avail_w, avail_h * ratio)
@@ -295,6 +389,7 @@ class TaggedDiagram(Flowable):
         cx_ink = img_x + (min(zxs) + max(zxs)) / 2 * img_w
         cy_ink = img_y + (1 - (min(zys) + max(zys)) / 2) * img_h
         grid = self._ink_grid(self._img)
+        tband = 0.0                       # the title strip is cropped off
 
         items = []
         for name, bar, note in self.tagged:
@@ -327,21 +422,39 @@ class TaggedDiagram(Flowable):
             # An explicit approach on the anchor wins: the renderer knows which
             # side of a wall a face bar is on (web/ink_anchors.py "from:...").
             frm = it.get("from")
-            if frm == "right":
-                out = 1.0
-            elif frm == "left":
-                out = -1.0
-            elif frm == "above":
-                up = 1.0
-            elif frm == "below":
-                up = -1.0
-            if kind == "hline":
+            hx, hy = _hint_axes(frm)
+            if hx:
+                out = hx
+            if hy:
+                up = hy
+            if hx and hy:
+                # a quadrant hint: the detailer said where the tag sits, so
+                # only that corner is tried (diagonal first, then flatter)
+                dirs = [(out, up), (out, 0.6 * up), (0.6 * out, up), (out, 0.35 * up),
+                        (0.35 * out, up)]
+            elif kind == "hline":
                 # a bar running across the page: come at it from below or
                 # above, or on a clear diagonal from outside, never along it
                 # (a collinear leader reads as the bar)
                 dirs = [(0.0, up), (0.4 * out, up), (-0.4 * out, up), (out, 0.8 * up),
-                        (out, 0.5 * up), (0.0, -up), (0.4 * out, -up), (-0.4 * out, -up),
+                        (-out, 0.8 * up), (out, 0.5 * up), (-out, 0.5 * up),
+                        (0.0, -up), (0.4 * out, -up), (-0.4 * out, -up),
                         (out, -0.8 * up), (out, -0.5 * up)]
+            elif kind in ("vline", "dot") and hy and not hx:
+                # An END-ON hint on a vertical bar ("from:below" on a
+                # longitudinal anchored at its bottom end): the note sits
+                # past the end and the leader runs straight along the bar,
+                # the way a course is called out from under the slab. The
+                # plain vertical-bar rule below only hangs a note off the
+                # side, which sends the leader across the whole mat. The
+                # same hint on a dot ("from:above" on G2 C-C MK 400) puts
+                # the note over the dot with a plumb leader.
+                dirs = [(0.0, up), (0.3 * out, up), (-0.3 * out, up),
+                        (0.6 * out, up), (-0.6 * out, up), (out, 0.0), (-out, 0.0)]
+            elif kind == "hline" and hx and not hy:
+                # The mirror: a horizontal bar called out from beyond its end.
+                dirs = [(out, 0.0), (out, 0.3 * up), (out, -0.3 * up),
+                        (out, 0.6 * up), (out, -0.6 * up), (0.0, up), (0.0, -up)]
             elif kind == "vline":
                 dirs = [(out, 0.0), (out, 0.4), (out, -0.4), (-out, 0.0),
                         (-out, 0.4), (-out, -0.4), (0.8 * out, up)]
@@ -363,6 +476,11 @@ class TaggedDiagram(Flowable):
                     y0 = min(max(0.0, y0), body_h - h)
                     if overlaps(x0, y0, w, h):
                         continue
+                    # Never into the drawing's title band: the section title
+                    # sits across the top of every base, and a tag there
+                    # reads as part of the title.
+                    if tband and y0 + h > img_y + img_h * (1 - tband):
+                        continue
                     ink = self._ink_under(grid, self._img, x0, y0, w, h)
                     # A leader that crosses other steel on its way in reads
                     # as pointing at that steel: sample the run from the
@@ -377,11 +495,23 @@ class TaggedDiagram(Flowable):
                     # (or straight up/down for a dot). Inside the section is
                     # always the worst place for a tag, so it costs more
                     # than the longest leader.
-                    if kind == "hline":
-                        preferred = dy * up > 0 or (dx * out > 0 and abs(dy) >= 0.45)
+                    if hx and hy:
+                        preferred = True                 # quadrant dirs only
+                    elif kind in ("vline", "dot") and hy and not hx:
+                        # the hint IS the approach: straight along the bar
+                        # (or plumb onto the dot); a slant only when the
+                        # plumb spot is taken
+                        preferred = dy * up > 0 and abs(dx) < 1e-6
+                    elif kind == "hline" and hx and not hy:
+                        preferred = dx * out > 0
+                    elif kind == "hline":
+                        # a hinted side is strict; otherwise a clear outward
+                        # diagonal is as good as straight above/below
+                        preferred = dy * up > 0 or (frm is None and dx * out > 0
+                                                    and abs(dy) >= 0.45)
                     else:
                         preferred = dx * out > 0 or (abs(dx) < 1e-6 and dy * up > 0)
-                    score = reach + ink * 1500.0 + (0.0 if preferred else 300.0)
+                    score = reach + ink * 900.0 + (0.0 if preferred else 600.0)
                     if best is None or score < best[0]:
                         best = (score, x0, y0, ink)
                 if best is not None and best[3] < 0.01:
@@ -393,6 +523,95 @@ class TaggedDiagram(Flowable):
             it["x"], it["y"] = x0, y0
             placed_boxes.append((x0, y0, w, h))
         self._placed = items
+        self._land(items)
+
+    # -- landing -----------------------------------------------------------
+    def _land(self, items):
+        """Give every placed item a ``tip``: the anchor for a dot, moved to
+        the dot's edge along the leader; for a line, the nearest clean run of
+        the stroke through the anchor (no dot across it), level or plumb
+        with the label when the run has such a point."""
+        import math
+        try:
+            import numpy as np
+            from PIL import Image
+            im = Image.open(io.BytesIO(self._sheet_png())).convert("L")
+            A = np.asarray(im) < 160
+            H, W = A.shape
+        except Exception:
+            A = None
+        img_x, img_y, img_w, img_h = self._img
+
+        def to_px(x, y):
+            return int((x - img_x) / img_w * W), int((1 - (y - img_y) / img_h) * H)
+
+        def to_pt(px, py):
+            return img_x + px / W * img_w, img_y + (1 - py / H) * img_h
+
+        def width_at(cx, cy, vertical):
+            if vertical:
+                xs = [x for x in range(cx - 10, cx + 11) if 0 <= x < W and 0 <= cy < H and A[cy, x]]
+            else:
+                xs = [y for y in range(cy - 10, cy + 11) if 0 <= y < H and 0 <= cx < W and A[y, cx]]
+            return (len(xs), (min(xs) + max(xs)) // 2) if xs else (0, None)
+
+        for it in items:
+            ax, ay, kind = it["ax"], it["ay"], it.get("kind")
+            x0, y0, w, h = it["x"], it["y"], it["w"], it["h"]
+            fx = min(max(ax, x0), x0 + w)
+            fy = min(max(ay, y0), y0 + h)
+            if kind == "dot":
+                L = math.hypot(ax - fx, ay - fy) or 1.0
+                d = min(self.DOT_EDGE_PT, L / 2)
+                it["tip"] = (ax - (ax - fx) / L * d, ay - (ay - fy) / L * d)
+                continue
+            if kind not in ("vline", "hline") or A is None:
+                it["tip"] = (ax, ay)
+                continue
+            vertical = kind == "vline"
+            px, py = to_px(ax, ay)
+            ppp = W / img_w                       # px per pt
+            reach = int(self.LANDING_SHIFT_MAX_PT * ppp)
+            prof = {}
+            for d in range(-reach - 14, reach + 15):
+                cx, cy = (px, py + d) if vertical else (px + d, py)
+                prof[d] = width_at(cx, cy, vertical)[0]
+            widths = sorted(v for v in prof.values() if v > 0)
+            if not widths:
+                it["tip"] = (ax, ay)
+                continue
+            base = widths[len(widths) // 2]
+            win = int(self.CLEAN_RUN_MIN_PT * ppp)
+            clean = [d for d in range(-reach, reach + 1)
+                     if 0 < prof.get(d, 0) <= base + 1
+                     and all(0 < prof.get(d + k, 0) <= base + 1 for k in range(-win, win + 1))]
+            if not clean:
+                it["tip"] = (ax, ay)
+                continue
+            # the label's mid line, in the same along-axis (px, y down)
+            mid_pt = (y0 + h / 2) if vertical else (x0 + w / 2)
+            mid_px = to_px(ax, mid_pt)[1] if vertical else to_px(mid_pt, ay)[0]
+            along0 = py if vertical else px
+            want = mid_px - along0                  # offset that squares the leader
+            near = min(clean, key=lambda v: abs(v - want))
+            if abs(near - want) <= self.LANDING_ALIGN_PT * ppp:
+                d = near                            # square, with a nudge at most
+            else:
+                d = min(clean, key=abs)             # else stay by the anchor
+            cx, cy = (px, py + d) if vertical else (px + d, py)
+            _wd, centre = width_at(cx, cy, vertical)
+            tip = to_pt(centre, cy) if vertical else to_pt(cx, centre)
+            it["tip"] = tip
+            # square the leader with a small label nudge if the run allowed
+            # a level/plumb landing only approximately
+            if vertical:
+                shift = tip[1] - (y0 + h / 2)
+                if 0 < abs(shift) <= self.LANDING_ALIGN_PT and it["ay"] != tip[1]:
+                    it["y"] = y0 + shift
+            else:
+                shift = tip[0] - (x0 + w / 2)
+                if 0 < abs(shift) <= self.LANDING_ALIGN_PT and it["ax"] != tip[0]:
+                    it["x"] = x0 + shift
 
     # -- ink --------------------------------------------------------------
     def _arrow(self, c, x0, y0, x1, y1, size=MIN_ARROWHEAD_SIZE):
@@ -425,18 +644,18 @@ class TaggedDiagram(Flowable):
 
         img_x, img_y, img_w, img_h = self._img
         from reportlab.lib.utils import ImageReader
-        c.drawImage(ImageReader(io.BytesIO(self.png)), img_x, img_y, img_w, img_h,
+        c.drawImage(ImageReader(io.BytesIO(self._sheet_png())), img_x, img_y, img_w, img_h,
                     mask="auto")
 
         for it in self._placed:
             x0, y0, w, h = it["x"], it["y"], it["w"], it["h"]
-            ax, ay = it["ax"], it["ay"]
+            ax, ay = it.get("tip", (it["ax"], it["ay"]))
             # leader leaves the label from the point of its edge nearest the bar
             fx = min(max(ax, x0), x0 + w)
             fy = min(max(ay, y0), y0 + h)
             c.saveState()
             c.setStrokeColor(_LEAD)
-            c.setLineWidth(0.55)
+            c.setLineWidth(self.LEADER_STROKE_PT)
             c.line(fx, fy, ax, ay)
             self._arrow(c, fx, fy, ax, ay)
             c.restoreState()
@@ -488,6 +707,7 @@ def suggest_tag_layout(png: bytes, zones: dict) -> dict[str, dict]:
     if not zones or W == 0:
         return {}
     aspect = W / H
+    tband = title_band(png)
     xs = [z["x"] for z in zones.values()]
     ys = [z["y"] for z in zones.values()]
     cx = (min(xs) + max(xs)) / 2
@@ -525,18 +745,33 @@ def suggest_tag_layout(png: bytes, zones: dict) -> dict[str, dict]:
         outy = 1.0 if ay >= cy else -1.0            # y down: +1 is below
         kind = z.get("kind")
         frm = z.get("from")
-        if frm == "right":
-            outx = 1.0
-        elif frm == "left":
-            outx = -1.0
-        elif frm == "above":
-            outy = -1.0                              # y down
-        elif frm == "below":
-            outy = 1.0
-        if kind == "hline":
+        hx, hy = _hint_axes(frm)
+        if hx:
+            outx = hx
+        if hy:
+            outy = -hy                                # y down in this frame
+        if hx and hy:
+            dirs = [(outx, outy), (outx, 0.6 * outy), (0.6 * outx, outy), (outx, 0.35 * outy),
+                    (0.35 * outx, outy)]
+        elif kind == "hline":
             dirs = [(0.0, outy), (0.4 * outx, outy), (-0.4 * outx, outy), (outx, 0.8 * outy),
-                    (outx, 0.5 * outy), (0.0, -outy), (0.4 * outx, -outy), (-0.4 * outx, -outy),
+                    (-outx, 0.8 * outy), (outx, 0.5 * outy), (-outx, 0.5 * outy),
+                    (0.0, -outy), (0.4 * outx, -outy), (-0.4 * outx, -outy),
                     (outx, -0.8 * outy), (outx, -0.5 * outy)]
+        elif kind in ("vline", "dot") and hy and not hx:
+            # An END-ON hint on a vertical bar ("from:below" on a longitudinal
+            # whose anchor is its bottom end): the note sits past the end of
+            # the bar and the leader runs straight along it, the way a
+            # detailer calls out a course from under the slab. Without this
+            # the vertical-bar rule below only ever hangs the note off the
+            # side, and the leader crosses the whole mat to get there. The
+            # same hint on a dot puts the note over it with a plumb leader.
+            dirs = [(0.0, outy), (0.3 * outx, outy), (-0.3 * outx, outy),
+                    (0.6 * outx, outy), (-0.6 * outx, outy), (outx, 0.0), (-outx, 0.0)]
+        elif kind == "hline" and hx and not hy:
+            # The mirror: a horizontal bar called out from beyond its end.
+            dirs = [(outx, 0.0), (outx, 0.3 * outy), (outx, -0.3 * outy),
+                    (outx, 0.6 * outy), (outx, -0.6 * outy), (0.0, outy), (0.0, -outy)]
         elif kind == "vline":
             dirs = [(outx, 0.0), (outx, 0.4), (outx, -0.4), (-outx, 0.0),
                     (-outx, 0.4), (-outx, -0.4), (0.8 * outx, outy)]
@@ -555,14 +790,23 @@ def suggest_tag_layout(png: bytes, zones: dict) -> dict[str, dict]:
                 if any(x0 < bx + bw and bx < x0 + tw and y0 < by + bh and by < y0 + th
                        for bx, by, bw, bh in placed):
                     continue
-                if kind == "hline":
-                    preferred = dy * outy > 0 or (dx * outx > 0 and abs(dy) >= 0.45)
+                if y0 < tband:                       # the title band, y down
+                    continue
+                if hx and hy:
+                    preferred = True
+                elif kind in ("vline", "dot") and hy and not hx:
+                    preferred = dy * outy > 0 and abs(dx) < 1e-6
+                elif kind == "hline" and hx and not hy:
+                    preferred = dx * outx > 0
+                elif kind == "hline":
+                    preferred = dy * outy > 0 or (frm is None and dx * outx > 0
+                                                  and abs(dy) >= 0.45)
                 else:
                     preferred = dx * outx > 0 or (abs(dx) < 1e-6 and dy * outy > 0)
                 fx = min(max(ax, x0), x0 + tw)
                 fy = min(max(ay, y0), y0 + th)
                 cover = ink(x0, y0, tw, th) + 0.25 * along(fx, fy, ax, ay)
-                score = reach * 1000 + cover * 1500.0 + (0.0 if preferred else 300.0)
+                score = reach * 1000 + cover * 900.0 + (0.0 if preferred else 600.0)
                 if best is None or score < best[0]:
                     best = (score, ux, uy, reach, x0, y0)
             if best is not None and best[0] - best[3] * 1000 < 15.0:
@@ -589,8 +833,13 @@ def build_pages(gallery, bars, zone_map_for, template_name: str,
         tagged = []
         for bar in bars:
             entry = table.get(bar_tag_key(bar))
-            if entry and entry[0] in zones:
-                tagged.append((entry[0], bar, entry[1]))
+            if not entry:
+                continue
+            # a plain [zone, note] pair, or a list of them (a repeated mark)
+            pairs = entry if isinstance(entry[0], (list, tuple)) else [entry]
+            for zname, note in pairs:
+                if zname in zones:
+                    tagged.append((zname, bar, note))
         pages.append(TaggedDiagram(view["png"], zones, tagged,
                                    frame_w, frame_h, view["name"], subtitle))
     return pages
