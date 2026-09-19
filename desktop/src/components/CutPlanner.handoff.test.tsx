@@ -5,7 +5,7 @@
 // destroys rows the operator typed without asking.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { CutImport } from '../lib/cutHandoff'
 
 const api = vi.hoisted(() => ({
@@ -144,5 +144,46 @@ describe('CutPlanner with a Classic import', () => {
     expect(api.fetchCutPlanFromTags.mock.calls[0][0]).toEqual([
       { id: expect.any(Number), mark: '', size: '#5', length: '5-6', qty: '8' },
     ])
+  })
+})
+
+
+describe('CutPlanner pending builds', () => {
+  it.each(['quantity', 'stock', 'clear', 'replace'])('discards a response after %s changes', async (change) => {
+    let resolve!: (plan: typeof PLAN) => void
+    api.fetchCutPlanFromTags.mockReturnValueOnce(new Promise((done) => { resolve = done }))
+    const { rerender } = render(<CutPlanner seed={G2} />)
+    fireEvent.click(screen.getByRole('button', { name: /build cut plan/i }))
+    if (change === 'quantity') fireEvent.change(qtyInputs()[0], { target: { value: '9' } })
+    if (change === 'stock') {
+      fireEvent.click(screen.getByRole('button', { name: /advanced/i }))
+      fireEvent.change(screen.getByLabelText('Stock length (ft)'), { target: { value: '40' } })
+    }
+    if (change === 'clear') fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    if (change === 'replace') {
+      rerender(<CutPlanner seed={{ ...G2, nonce: 2 }} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Replace tags' }))
+    }
+    await act(async () => { resolve(PLAN) })
+    expect(screen.queryByTestId('cutplan-panel')).toBeNull()
+    expect((screen.getByRole('button', { name: /build cut plan/i }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('ignores an obsolete failure while a newer build is pending', async () => {
+    let reject!: (error: Error) => void
+    let resolve!: (plan: typeof PLAN) => void
+    api.fetchCutPlanFromTags
+      .mockReturnValueOnce(new Promise((_, fail) => { reject = fail }))
+      .mockReturnValueOnce(new Promise((done) => { resolve = done }))
+    render(<CutPlanner seed={G2} />)
+    fireEvent.click(screen.getByRole('button', { name: /build cut plan/i }))
+    fireEvent.change(qtyInputs()[0], { target: { value: '9' } })
+    fireEvent.click(screen.getByRole('button', { name: /build cut plan/i }))
+    await act(async () => { reject(new Error('Old request failed')) })
+    expect(screen.queryByText('Old request failed')).toBeNull()
+    expect((screen.getByRole('button', { name: 'Optimising…' }) as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { resolve(PLAN) })
+    expect(screen.getByTestId('cutplan-panel')).toBeTruthy()
+    expect(api.fetchCutPlanFromTags.mock.calls[1][0][0].qty).toBe('9')
   })
 })

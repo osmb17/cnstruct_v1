@@ -56,6 +56,7 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
   const [scanning, setScanning] = useState('')
   const [scanNote, setScanNote] = useState('')
   const photoRef = useRef<HTMLInputElement>(null)
+  const buildRevision = useRef(0)
   const [loading, setLoading] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -73,8 +74,7 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
     setRows(rowsFromImport(imp))
     setImportNote(describeCutImport(imp))
     setScanNote('')
-    setPlan(null)
-    setError(null)
+    invalidate()
   }
 
   if (seed && seed !== seenSeed) {
@@ -94,6 +94,9 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
   // Any edit invalidates the plan AND the last error: an error about the old
   // input must not sit under new input the user has since fixed.
   function invalidate() {
+    // Pending responses belong to the inputs that started them.
+    buildRevision.current += 1
+    setLoading(false)
     setPlan(null)
     setError(null)
   }
@@ -115,8 +118,7 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
 
   function clearAll() {
     setRows([blankRow(), blankRow(), blankRow()])
-    setPlan(null)
-    setError(null)
+    invalidate()
     setImportNote('')
   }
 
@@ -168,7 +170,7 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
         const kept = rs.filter((r) => r.length.trim() !== '' || String(r.qty).trim() !== '')
         return [...kept, ...rows]
       })
-      setPlan(null)
+      invalidate()
       const weak = scans.filter((s) => !s.size || !s.length || !s.qty).length
       const unanchored = scans.filter((s) => !s.anchored).length
       setScanNote(
@@ -211,7 +213,7 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
             : r,
         ),
       )
-      setPlan(null)
+      invalidate()
       const gaps = (['size', 'length', 'qty'] as const).filter(
         (f) => !read[f] || read.uncertain.includes(f),
       )
@@ -232,15 +234,19 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
       setError('Add at least one tag.')
       return
     }
+    const revision = ++buildRevision.current
     setLoading(true)
     setError(null)
     try {
-      setPlan(await fetchCutPlanFromTags(filled, opts()))
+      const result = await fetchCutPlanFromTags(filled, opts())
+      if (revision !== buildRevision.current) return
+      setPlan(result)
     } catch (e) {
+      if (revision !== buildRevision.current) return
       setError((e as Error).message)
       setPlan(null)
     } finally {
-      setLoading(false)
+      if (revision === buildRevision.current) setLoading(false)
     }
   }
 
