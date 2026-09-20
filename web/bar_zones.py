@@ -494,6 +494,15 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     # run along a leg point at the plan; bars that read as a dot point at the
     # section, which _draw_hw_section already registers.
     "L Headwall": {
+        # "Typical Section (D89)" is the SAME frozen base as the straight
+        # headwall (2026-09-20, Waldo: the L-shaped drawing is not accurate
+        # enough for mark verification). The L rows map onto the approved
+        # physical targets: transverse = bottom LINE, d-bars = top LINE,
+        # longitudinal = toe DOT, front verts = front LINE, C-bar = back LINE
+        # through R=9", L1 horizontals = front-column DOT, L1 top of wall =
+        # top DOT. The section is a representative cut through ONE leg, so
+        # the L2 rows (S403 / S502), corner bars, spreaders and standees are
+        # OFF here. The "*" entries keep the plan view as it was.
         ("rule_lhw_tf_bars",      "TF"):  ("floor",
                                            "footing bottom transverse @12\" oc"),
         ("rule_lhw_d_bars",       "D1"):  ("footing_heel",
@@ -503,23 +512,43 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_lhw_vw_bars",      "VW"):  ("stem_face_air",
                                            "front-face verticals @12\" oc"),
         ("rule_lhw_cb_bars",      "CB"):  ("stem_face_earth",
-                                           "back-face verticals @12\" oc"),
-        ("rule_lhw_lw_bars",      "LW1"): ("wall_leg_1",
-                                           "wall horizontals EF @12\" oc, L1 face"),
-        ("rule_lhw_lw_bars",      "LW2"): ("wall_leg_2",
-                                           "wall horizontals EF @12\" oc, L2 face"),
-        ("rule_lhw_tw_bars",      "TW1"): ("wall_leg_1_top",
-                                           "top of wall, Tot 3, L1 face"),
-        ("rule_lhw_tw_bars",      "TW2"): ("wall_leg_2_top",
-                                           "top of wall, Tot 3, L2 face"),
+                                           "back-face C-bars @12\" oc, R=9\""),
+        ("rule_lhw_lw_bars",      "LW1"): {
+            "*":                      ("wall_leg_1",
+                                       "wall horizontals EF @12\" oc, L1 face"),
+            "Typical Section (D89)":  ("wall_face",
+                                       "wall horiz L1 face @12\" oc"),
+        },
+        ("rule_lhw_lw_bars",      "LW2"): {
+            "*":                      ("wall_leg_2",
+                                       "wall horizontals EF @12\" oc, L2 face"),
+            "Typical Section (D89)":  None,
+        },
+        ("rule_lhw_tw_bars",      "TW1"): {
+            "*":                      ("wall_leg_1_top",
+                                       "top of wall, Tot 3, L1 face"),
+            "Typical Section (D89)":  ("stem_top",
+                                       "top of wall L1 face, Tot 3"),
+        },
+        ("rule_lhw_tw_bars",      "TW2"): {
+            "*":                      ("wall_leg_2_top",
+                                       "top of wall, Tot 3, L2 face"),
+            "Typical Section (D89)":  None,
+        },
         # Same D89 section as the straight headwall: no spreader or standee
         # call-out (Waldo, 2026-09-13).
         ("rule_lhw_ws_bars",      "WS"):  None,
         ("rule_lhw_st_bars",      "ST"):  None,
-        ("rule_lhw_corners",      "CN1"): ("corner_inside",
-                                           "corner bars, wall horizontals"),
-        ("rule_lhw_corners",      "CN2"): ("corner_inside",
-                                           "corner bars, top of wall, Tot 3"),
+        ("rule_lhw_corners",      "CN1"): {
+            "*":                      ("corner_inside",
+                                       "corner bars, wall horizontals"),
+            "Typical Section (D89)":  None,
+        },
+        ("rule_lhw_corners",      "CN2"): {
+            "*":                      ("corner_inside",
+                                       "corner bars, top of wall, Tot 3"),
+            "Typical Section (D89)":  None,
+        },
     },
     # G2 Expanded Inlet (D72B, PLAN EXPANDED TYPE G2 OR G4). The grate sits at
     # one end with an expanded strip above and below it, which is what the

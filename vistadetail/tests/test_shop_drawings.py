@@ -1131,3 +1131,66 @@ class TestStraightHeadwallD89:
             assert "@" not in sub[m], (m, sub[m])
         for s in sub.values():
             assert "@?" not in s and "@None" not in s and s.count("@") <= 1
+
+
+class TestLHeadwallD89:
+    """L Headwall, Typical Section (D89), frozen 2026-09-20 on the SAME base
+    as the straight headwall (the L-shaped drawing is not used for mark
+    verification). Representative cut through ONE leg: the L1 rows ride the
+    approved physical targets; the L2 rows, corner bars, spreaders and
+    standees are OFF. No synthetic zones are added to the shared base."""
+
+    VIEW = "Typical Section (D89)"
+
+    @pytest.fixture(scope="class")
+    def sheet(self):
+        return _d72e_sheet("L Headwall", "Typical Section")
+
+    def test_visible_and_off_marks(self, sheet):
+        items, bars = sheet
+        assert set(items) == {"S501", "S402", "S401", "401", "S500", "400", "S400"}
+        off = {"S502", "S403", "402", "403", "404", "500"}
+        assert off <= {b.mark for b in bars}
+        assert not off & set(items)
+        for b in bars:
+            if b.mark in off:
+                assert bar_zones.zone_for("L Headwall", b.source_rule, b.rule_mark,
+                                          view=self.VIEW)[0] is None, b.mark
+
+    def test_kinds_families_and_targets(self, sheet):
+        items, _ = sheet
+        zm = bar_zones.zone_map_all("L Headwall", self.VIEW)
+        want = {"S501": ("TW1", "stem_top", "dot"), "S402": ("LW1", "wall_face", "dot"),
+                "S401": ("VW", "stem_face_air", "vline"), "401": ("CB", "stem_face_earth", "vline"),
+                "S500": ("D1", "footing_heel", "hline"), "400": ("LI", "footing_toe", "dot"),
+                "S400": ("TF", "floor", "hline")}
+        for m, (rule_mark, zone, kind) in want.items():
+            b = items[m]["bar"]
+            assert b.rule_mark == rule_mark and items[m]["kind"] == kind, m
+            assert zm[f"{b.source_rule}|{b.rule_mark}"][0][0] == zone, m
+        # front vertical vs back C-bar (through R=9"): separate lines
+        assert items["401"]["ax"] - items["S401"]["ax"] > 10
+        assert items["401"]["from"] == "right" and items["S401"]["from"] == "left"
+        # top d-bar line vs bottom transverse line
+        assert items["S500"]["ay"] - items["S400"]["ay"] > 12
+        assert items["S402"]["from"] == "left" and items["S500"]["from"] == "above"
+
+    def test_same_physical_targets_as_the_straight_headwall(self, sheet):
+        items, _ = sheet
+        shw, _ = _d72e_sheet("Straight Headwall", "Typical Section")
+        pairs = {"S501": "S501", "S402": "S403", "S401": "S402", "401": "400",
+                 "S500": "S500", "400": "S401", "S400": "S400"}
+        for l_mark, s_mark in pairs.items():
+            assert abs(items[l_mark]["ax"] - shw[s_mark]["ax"]) < 0.5, l_mark
+            assert abs(items[l_mark]["ay"] - shw[s_mark]["ay"]) < 0.5, l_mark
+        assert set(shw) == {"S501", "S403", "S402", "400", "S500", "S401", "S400"}
+        src = inspect.getsource(diagram_gen._d89_section_png)
+        assert "two_legs" not in src and "wall_leg_2" not in src
+
+    def test_subtitles_from_live_rows(self, sheet):
+        items, _ = sheet
+        sub = {m: it["lines"][1][0] for m, it in items.items()}
+        assert sub == {"S501": "top of wall L1 face", "S402": "wall horiz L1 face @12oc",
+                       "S401": "front-face verts @12oc", "401": "back-face C-bars @12oc",
+                       "S500": "d-bars @8oc", "400": "footing long",
+                       "S400": "footing bottom transv @12oc"}
