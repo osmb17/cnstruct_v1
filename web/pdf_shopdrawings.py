@@ -568,9 +568,9 @@ class TaggedDiagram(Flowable):
                 fx = min(max(ax, x0), x0 + w)
                 fy = min(max(ay, y0), y0 + h)
                 if abs(fx - ax) < 1e-6 and (fy == y0 or fy == y0 + h):       # plumb leader
-                    x0 = min(max(x0 + nudge, ax - w + 6.0), ax - 6.0)
+                    x0 = min(max(x0 + nudge, ax - w + 4.0), ax - 4.0)
                 elif abs(fy - ay) < 1e-6 and (fx == x0 or fx == x0 + w):     # level leader
-                    y0 = min(max(y0 + nudge, ay - h + 6.0), ay - 6.0)
+                    y0 = min(max(y0 + nudge, ay - h + 4.0), ay - 4.0)
             it["x"], it["y"] = x0, y0
             placed_boxes.append((x0, y0, w, h))
             placed_leaders.append((min(max(ax, x0), x0 + w), min(max(ay, y0), y0 + h), ax, ay))

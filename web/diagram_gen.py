@@ -6139,16 +6139,22 @@ def _sect_g1() -> bytes | None:
         bx=((0.159, 0.242), (0.242, 0.571), (0.571, 0.653)),
         interior="2'-0\"", floor="8\"",
         anchors={
-            "wall_upper":     (0.192, 0.688),   # 401 TL
-            "wall_lower":     (0.191, 0.546),   # 301 HL
-            "wall_perimeter": (0.191, 0.335),   # 302 VB, on the vertical
-            "floor":          (0.465, 0.262),   # BM2 3'-6", a dot
-            "floor_across":   (0.300, 0.262),   # BM1 2'-6", the floor line
             "curb":           (0.191, 0.893),   # top dot, left wall
             "wall_left":      (0.191, 0.617),   # on the vertical, left wall
             "wall_right":     (0.613, 0.756),   # right wall dot
         },
-        extra_zones=[("floor_across", 0.300, 0.262)])
+        # Waldo's targets resolved on the ink, the G3 B-B treatment
+        # (2026-09-19): the left wall's bar line runs at x 0.202 with its
+        # dots at 0.191; the floor bar line at y 0.253 with the mat dots at
+        # 0.262. S401 takes the row-end dot nearest its note, its box nudged
+        # off the dimension extension line with the leader kept plumb.
+        # Waldo (2026-09-19): 401 on the second dot from the top, 301 on the
+        # dot immediately above 302, so the three left callouts space out.
+        extra_zones=[("wall_upper",     ("dot_in", 0.18, 0.81, 0.205, 0.84, 0, "from:left")),
+                     ("wall_lower",     ("dot_in", 0.18, 0.39, 0.205, 0.42, 0, "from:left")),
+                     ("wall_perimeter", ("vline",  0.202, 0.335, 0.008, "from:left")),
+                     ("floor",          ("dot_in", 0.30, 0.25, 0.62, 0.275, -1, "from:below", "label:+32")),
+                     ("floor_across",   ("hline",  0.300, 0.253, 0.008, "from:below"))])
 
 
 def _sect_g3() -> bytes | None:

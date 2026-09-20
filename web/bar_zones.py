@@ -231,13 +231,16 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_g1_bottom_mat", "BM1"): {
             "*":                  ("floor", "bottom mat @9\" oc, along the 3' length"),
             "Section A-A (D72B)": ("floor_across",
-                                   "bottom mat @9\" oc, the 2'-6\" bars"),
+                                   "bottom mat 2'-6\" @9\" oc, in the page"),
         },
-        ("rule_g1_bottom_mat", "BM2"): ("floor", "bottom mat @9\" oc, across the 2' width"),
+        ("rule_g1_bottom_mat", "BM2"): {
+            "*":                  ("floor", "bottom mat @9\" oc, across the 2' width"),
+            "Section A-A (D72B)": ("floor", "bottom mat 3'-6\" @9\" oc, end-on"),
+        },
         ("rule_g1_wall_bars",  "TW"):  ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
         ("rule_g1_wall_bars",  "TL"):  ("wall_upper", "top 2'-0\" horiz, 3' walls @6\" oc"),
         ("rule_g1_wall_bars",  "HW"):  ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
-        ("rule_g1_wall_bars",  "HL"):  ("wall_lower", "below top 2'-0\", 3' walls @6\" oc"),
+        ("rule_g1_wall_bars",  "HL"):  ("wall_lower", "horiz below 2'-0\" @6\" oc, 3' walls"),
         ("rule_g1_wall_bars",  "VB"):  ("wall_perimeter",
                                         "verticals all around @6\" oc, 1' foot"),
 

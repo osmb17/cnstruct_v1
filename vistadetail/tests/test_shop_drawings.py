@@ -572,3 +572,49 @@ class TestG3SectionBB:
                        "303": "curb-side verts @6oc", "302": "verts @6oc",
                        "301": "horiz below 2'-0\" @6oc", "S401": "bottom mat 3'-6\" @9oc",
                        "S400": "bottom mat 2'-6\" @9oc"}
+
+
+class TestG1SectionAA:
+    """G1 Section A-A (D72B), approved 2026-09-19: Waldo's targets resolved on
+    the ink. 401 on the second left-wall dot from the top, 301 on the dot
+    immediately above 302's line landing, 302 on the wall bar line, the mat
+    rows on distinct floor targets (S400 line, S401 end-on dot). 400 / 300
+    run along the cut and stay off."""
+
+    @pytest.fixture(scope="class")
+    def aa(self):
+        return _g_inlet_sheet("G1", "A-A")
+
+    def test_exactly_the_exposed_marks(self, aa):
+        assert set(aa) == {"401", "301", "302", "S400", "S401"}
+        assert "400" not in aa and "300" not in aa
+
+    def test_dot_vs_line(self, aa):
+        assert aa["401"]["kind"] == aa["301"]["kind"] == aa["S401"]["kind"] == "dot"
+        assert aa["302"]["kind"] == "vline" and aa["S400"]["kind"] == "hline"
+
+    def test_left_wall_stack_and_targets(self, aa):
+        zm = bar_zones.zone_map_all("G Inlet", "Section A-A (D72B)")
+        want = {"401": "wall_upper", "301": "wall_lower", "302": "wall_perimeter",
+                "S401": "floor", "S400": "floor_across"}
+        for m, zone in want.items():
+            it = aa[m]
+            assert zm[f"{it['bar'].source_rule}|{it['bar'].rule_mark}"][0][0] == zone, m
+        # all three wall marks on the same (left) wall column, in order
+        assert abs(aa["401"]["ax"] - aa["301"]["ax"]) < 3
+        assert aa["401"]["ay"] > aa["301"]["ay"] > aa["302"]["ay"]
+        # 301 is the dot immediately above 302's landing: closer than a dot pitch
+        assert 0 < aa["301"]["ay"] - aa["302"]["ay"] < 45
+        # 401 is high on the wall (second dot from the top), well above 301
+        assert aa["401"]["ay"] - aa["301"]["ay"] > 120
+        # mats: distinct targets on the same level, S401 leader plumb
+        assert abs(aa["S400"]["ax"] - aa["S401"]["ax"]) > 20
+        assert abs(aa["S400"]["ay"] - aa["S401"]["ay"]) < 6
+        assert aa["S401"]["x"] < aa["S401"]["tip"][0] < aa["S401"]["x"] + aa["S401"]["w"]
+
+    def test_subtitles(self, aa):
+        from web.pdf_shopdrawings import short_note
+        got = {m: short_note(it["note"], it["bar"].notes) for m, it in aa.items()}
+        assert got == {"401": "top 2'-0\" horiz @6oc", "301": "horiz below 2'-0\" @6oc",
+                       "302": "verts all around @6oc", "S401": "bottom mat 3'-6\" @9oc",
+                       "S400": "bottom mat 2'-6\" @9oc"}
