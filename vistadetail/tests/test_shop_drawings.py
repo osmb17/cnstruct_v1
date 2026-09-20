@@ -413,3 +413,64 @@ class TestG4SectionCC:
                        "400": "#4 hoops @5oc", "501": "wall horiz long @12oc",
                        "503": "wall vert long @12oc", "S400": "bottom mat W-dir @12oc",
                        "S401": "bottom mat L-dir @12oc"}
+
+
+def _g_inlet_sheet(inlet_type: str, view_key: str):
+    """The placed items of one G Inlet section sheet, keyed by mark."""
+    from reportlab.lib.pagesizes import landscape, letter
+    from reportlab.lib.units import inch
+    t = TEMPLATE_REGISTRY["G Inlet"]
+    raw = {f.name: f.default for f in t.inputs if f.default is not None}
+    raw["inlet_type"] = inlet_type
+    with contextlib.redirect_stdout(io.StringIO()):
+        bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+    gallery = diagram_gallery.render_gallery(
+        t.name, diagram_gallery.add_diagram_annotations(raw))
+    zm = lambda vn: (bar_zones.zone_map_all(t.name, vn)
+                     or bar_zones.zone_map_all(t.name))
+    with contextlib.redirect_stdout(io.StringIO()):
+        pages = build_pages(gallery, bars, zm, t.name,
+                            landscape(letter)[0] - 1.1 * inch,
+                            landscape(letter)[1] - 1.1 * inch)
+    i = [k for k, v in enumerate(gallery) if view_key in v["name"]][0]
+    page = [p for p in pages if isinstance(p, TaggedDiagram)][i]
+    page.wrap(0, 0)
+    return {it["bar"].mark: it for it in page._placed}
+
+
+class TestG5SectionDD:
+    """G5 Section D-D (D72B), approved 2026-09-19 (Waldo's 2026-09-12 targets
+    resolved on the ink): curb horizontal on the curb dot, the splice dowel
+    on the diagonal, 401 / 302 on the right wall (dot / bar line), 301 on
+    the left wall's lowest dot, the two mat rows on distinct floor targets.
+    The 2'-wall horizontals (400, 300) run along the cut and stay off."""
+
+    @pytest.fixture(scope="class")
+    def dd(self):
+        return _g_inlet_sheet("G5", "D-D")
+
+    def test_exactly_the_exposed_marks(self, dd):
+        assert set(dd) == {"S402", "303", "401", "302", "301", "S401", "S400"}
+        assert "400" not in dd and "300" not in dd
+
+    def test_dot_vs_line(self, dd):
+        assert dd["S402"]["kind"] == dd["401"]["kind"] == dd["301"]["kind"] == dd["S401"]["kind"] == "dot"
+        assert dd["302"]["kind"] == "vline" and dd["S400"]["kind"] == "hline"
+
+    def test_mat_rows_have_distinct_floor_targets(self, dd):
+        assert abs(dd["S400"]["ax"] - dd["S401"]["ax"]) > 20
+        assert abs(dd["S400"]["ay"] - dd["S401"]["ay"]) < 6      # same mat level
+
+    def test_303_stays_on_the_diagonal_dowel(self, dd):
+        zm = bar_zones.zone_map_all("G Inlet", "Section D-D (D72B)")
+        it = dd["303"]
+        assert zm[f"{it['bar'].source_rule}|{it['bar'].rule_mark}"][0][0] == "curb_splice"
+        assert it["kind"] is None                          # typed anchor, not a dot/line
+
+    def test_subtitles(self, dd):
+        from web.pdf_shopdrawings import short_note
+        got = {m: short_note(it["note"], it["bar"].notes) for m, it in dd.items()}
+        assert got == {"S402": "curb horizontal", "303": "curb splice dowel @6oc",
+                       "401": "top 2'-0\" horiz @6oc", "302": "verts all around @6oc",
+                       "301": "horiz below 2'-0\" @6oc", "S401": "bottom mat 3'-6\" @9oc",
+                       "S400": "bottom mat 2'-6\" @9oc"}

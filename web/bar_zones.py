@@ -323,23 +323,26 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_g5_bottom_mat", "BM1"): {
             "*":                  ("floor", "bottom mat @9\" oc, along the 3' length"),
             "Section D-D (D72B)": ("floor_across",
-                                   "bottom mat @9\" oc, the 2'-6\" bars"),
+                                   "bottom mat 2'-6\" @9\" oc, in the page"),
         },
-        ("rule_g5_bottom_mat", "BM2"): ("floor", "bottom mat @9\" oc, across the 2' width"),
+        ("rule_g5_bottom_mat", "BM2"): {
+            "*":                  ("floor", "bottom mat @9\" oc, across the 2' width"),
+            "Section D-D (D72B)": ("floor", "bottom mat 3'-6\" @9\" oc, end-on"),
+        },
         ("rule_g5_wall_bars",  "TW"):  ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
         ("rule_g5_wall_bars",  "TL"):  ("wall_upper", "top 2'-0\" horiz, 3' walls @6\" oc"),
         ("rule_g5_wall_bars",  "HW"):  ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
-        ("rule_g5_wall_bars",  "HL"):  ("wall_lower", "below top 2'-0\", 3' walls @6\" oc"),
+        ("rule_g5_wall_bars",  "HL"):  ("wall_lower", "horiz below 2'-0\" @6\" oc, 3' walls"),
         ("rule_g5_wall_bars",  "VB"):  ("wall_perimeter",
                                         "verticals all around @6\" oc, 1' foot"),
-        ("rule_g5_wall_bars",  "CH"):  ("curb", "horizontal in the curb"),
+        ("rule_g5_wall_bars",  "CH"):  ("curb", "curb horizontal"),
         # The dowel is its own bar on the section -- the diagonal from the
         # wall vertical up into the curb -- so it gets its own anchor there.
         ("rule_g5_wall_bars",  "CS"):  {
             "*":                  ("curb",
-                                   "curb splice to vertical, offset dowel @6\" oc"),
+                                   "curb splice dowel @6\" oc, offset, to the vertical"),
             "Section D-D (D72B)": ("curb_splice",
-                                   "curb splice to vertical, offset dowel @6\" oc"),
+                                   "curb splice dowel @6\" oc, offset, to the vertical"),
         },
 
         # -- G6: G4 in #4, same slope ---------------------------------------

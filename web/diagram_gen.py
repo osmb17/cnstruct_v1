@@ -6268,18 +6268,22 @@ def _sect_g5() -> bytes | None:
         # the foot of the right vertical, 301 at the LOWEST left dot. "As
         # marks go down so should the dots": 401 high, 302 mid, 301 low.
         anchors={
-            "wall_upper":     (0.562, 0.695),   # 401 TL, right wall
-            "wall_lower":     (0.076, 0.371),   # 301 HL, lowest left dot
-            "wall_perimeter": (0.561, 0.592),   # 302 VB, right vertical, low
             "wall_left":      (0.076, 0.610),   # left vertical, between dots
-            "curb":           (0.186, 0.860),   # CH, in the curb
-            "curb_splice":    (0.150, 0.810),   # 303 CS, on the dowel
-            "floor":          (0.392, 0.238),   # BM2 3'-6", a dot
-            "floor_across":   (0.300, 0.238),   # BM1 2'-6", the floor line
+            "curb_splice":    (0.150, 0.810),   # 303 CS, on the dowel (diagonal)
             "wall_right":     (0.562, 0.761),   # right wall dot
         },
-        extra_zones=[("floor_across", 0.300, 0.238),
-                     ("curb_splice",  0.150, 0.810)])
+        # The same targets as Waldo's markup, resolved on the ink so each
+        # carries its kind (dot tips stop at the dot edge, line tips land on
+        # a clean run) and its approach (PROPOSED 2026-09-19): the right
+        # wall's bar line runs at x 0.550 with its dots just right of it, the
+        # floor bar line at y 0.228 with the mat dots just above it.
+        extra_zones=[("wall_upper",     ("dot_in", 0.55, 0.68, 0.575, 0.71, 0, "from:right")),
+                     ("wall_lower",     ("dot_in", 0.06, 0.36, 0.09, 0.385, 0, "from:left")),
+                     ("wall_perimeter", ("vline",  0.550, 0.592, 0.008, "from:right")),
+                     ("curb",           ("dot_in", 0.17, 0.85, 0.20, 0.87, 0, "from:above")),
+                     ("floor",          ("dot_in", 0.35, 0.225, 0.45, 0.25, 0, "from:below")),
+                     ("floor_across",   ("hline",  0.170, 0.228, 0.008, "from:below")),
+                     ("curb_splice",    0.150, 0.810)])
 
 
 def _sect_g6() -> bytes | None:
