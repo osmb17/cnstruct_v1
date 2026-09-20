@@ -805,19 +805,17 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_gt3_curb", "CV"): _GT_OFF,
         ("rule_gt3_curb", "CL"): _GT_OFF,
     },
+    # GT4 (D72D), reviewed 2026-09-20 against its own barlist: NO VISIBLE
+    # REINFORCEMENT = NO BAR MARK. Its views draw walls, curb, grate frame,
+    # bolt holes, hidden edges and text; no bar. Every row explicitly None.
     "GT4 Inlet": {
-        ("rule_gt4_bottom_mat", "BM1"): ("floor", "bottom mat @4\" oc, along the length"),
-        ("rule_gt4_bottom_mat", "BM2"): ("floor", "bottom mat @4\" oc, across the width"),
-        ("rule_gt4_wall_bars",  "VB"):  ("wall_perimeter",
-                                         "verticals all around @6\" oc, 1' foot"),
-        ("rule_gt4_wall_bars",  "HW"):  ("wall_short",
-                                         "horizontals @6\" oc, width walls, 1' corner legs"),
-        ("rule_gt4_wall_bars",  "HL"):  ("wall_long",
-                                         "horizontals @6\" oc, length walls, 1' corner legs"),
-        # GT4 has no 2D detail wired up, and the D72D plan draws no curb, so
-        # neither curb bar has a view that can show it. Declared, not guessed.
-        ("rule_gt4_curb",       "CV"):  None,
-        ("rule_gt4_curb",       "CL"):  None,
+        ("rule_gt4_bottom_mat", "BM1"): _GT_OFF,
+        ("rule_gt4_bottom_mat", "BM2"): _GT_OFF,
+        ("rule_gt4_wall_bars", "VB"): _GT_OFF,
+        ("rule_gt4_wall_bars", "HW"): _GT_OFF,
+        ("rule_gt4_wall_bars", "HL"): _GT_OFF,
+        ("rule_gt4_curb", "CV"): _GT_OFF,
+        ("rule_gt4_curb", "CL"): _GT_OFF,
     },
     # Box Culvert (D80). The view is the real half-section: one wall on the
     # left, roof and invert running right to the cut line.
