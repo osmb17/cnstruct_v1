@@ -360,3 +360,56 @@ class TestG4SectionHH:
         assert hh["S501"]["kind"] == hh["S500"]["kind"] == hh["500"]["kind"] == "dot"
         assert hh["400"]["kind"] == hh["502"]["kind"] == "vline"
         assert hh["S501"]["ay"] > hh["S500"]["ay"]        # upper row above lower row
+
+
+class TestG4SectionCC:
+    """G4 Section C-C (D72B), approved 2026-09-19: cut across the width, so
+    the LONG walls tag (horizontals on the wall dots, verticals on the outer
+    line), the slab B/A bars on the upper/lower rows, the hoop on its right
+    leg, the W-dir mat bar on the floor line and the L-dir mat on the floor
+    dots. Short-wall bars are not in the cut."""
+
+    @pytest.fixture(scope="class")
+    def cc(self):
+        from reportlab.lib.pagesizes import landscape, letter
+        from reportlab.lib.units import inch
+        t = TEMPLATE_REGISTRY["G Inlet"]
+        raw = {f.name: f.default for f in t.inputs if f.default is not None}
+        raw["inlet_type"] = "G4"
+        with contextlib.redirect_stdout(io.StringIO()):
+            bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+        gallery = diagram_gallery.render_gallery(
+            t.name, diagram_gallery.add_diagram_annotations(raw))
+        zm = lambda vn: (bar_zones.zone_map_all(t.name, vn)
+                         or bar_zones.zone_map_all(t.name))
+        with contextlib.redirect_stdout(io.StringIO()):
+            pages = build_pages(gallery, bars, zm, t.name,
+                                landscape(letter)[0] - 1.1 * inch,
+                                landscape(letter)[1] - 1.1 * inch)
+        i = [k for k, v in enumerate(gallery) if "C-C" in v["name"]][0]
+        page = [p for p in pages if isinstance(p, TaggedDiagram)][i]
+        page.wrap(0, 0)
+        return {it["bar"].mark: it for it in page._placed}
+
+    def test_only_the_exposed_families_are_tagged(self, cc):
+        assert set(cc) == {"S501", "S500", "400", "501", "503", "S401", "S400"}
+
+    def test_each_mark_is_on_its_own_physical_target(self, cc):
+        zm = bar_zones.zone_map_all("G Inlet", "Section C-C (D72B)")
+        want = {"S501": ("deck", "dot"), "S500": ("gutter", "dot"),
+                "400": ("grate_level", "vline"), "501": ("wall_upper", "dot"),
+                "503": ("corner_outside", "vline"), "S401": ("floor", "dot"),
+                "S400": ("floor_across", "hline")}
+        for m, (zone, kind) in want.items():
+            it = cc[m]
+            key = f"{it['bar'].source_rule}|{it['bar'].rule_mark}"
+            assert zm[key][0][0] == zone, m
+            assert it["kind"] == kind, m
+
+    def test_subtitles_carry_the_row_spacing(self, cc):
+        from web.pdf_shopdrawings import short_note
+        got = {m: short_note(it["note"], it["bar"].notes) for m, it in cc.items()}
+        assert got == {"S501": "top slab B-bars @5oc", "S500": "top slab A-bars @5oc",
+                       "400": "#4 hoops @5oc", "501": "wall horiz long @12oc",
+                       "503": "wall vert long @12oc", "S400": "bottom mat W-dir @12oc",
+                       "S401": "bottom mat L-dir @12oc"}

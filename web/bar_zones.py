@@ -308,14 +308,14 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
             "Section H-H (D72B)": ("deck", "top slab B bars @5\" oc, upper row"),
             "Section C-C (D72B)": ("deck", "top slab B bars @5\" oc, upper row")},
         ("rule_g4_bottom_mat", "BM1"): {
-            "*": ("floor", "bottom mat, W direction @12\" oc"),
+            "*": ("floor", "bottom mat W-dir @12\" oc"),
             "Section H-H (D72B)": None,
             "Section C-C (D72B)": ("floor_across",
-                                   "bottom mat, W direction @12\" oc, in the page")},
+                                   "bottom mat W-dir @12\" oc, in the page")},
         ("rule_g4_bottom_mat", "BM2"): {
-            "*": ("floor", "bottom mat, L direction @12\" oc"),
+            "*": ("floor", "bottom mat L-dir @12\" oc"),
             "Section H-H (D72B)": None,
-            "Section C-C (D72B)": ("floor", "bottom mat, L direction @12\" oc, end-on")},
+            "Section C-C (D72B)": ("floor", "bottom mat L-dir @12\" oc, end-on")},
         ("rule_g4_hoops",      "HP"):  ("grate_level", "#4 hoops @5\" oc"),
 
         # -- G5: G1 plus a curb, verticals spliced with offset dowels -------
