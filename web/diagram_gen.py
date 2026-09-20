@@ -6113,6 +6113,41 @@ def _os_box_section_png(*, title: str, t_in: float, h_in: float,
     return _to_png(fig)
 
 
+def _plan_os() -> bytes | None:
+    """D72A Plan, TYPE OS, on the traced base static/diagrams/OSinlet.png
+    (cover frame, adjacent curb, outlet pipe, blank dimension slots). The
+    plan draws no reinforcement, so it registers NO zones: every OS row is
+    off here and Section A-A carries the callouts. Slots measured on the
+    base: T | 3'-0" | T across the bottom (dim line y 0.148), T | 3'-6" | T
+    up the left column (dim line x 0.143)."""
+    try:
+        t_in = float(_LIVE_PARAMS.get("wall_thick_in", 6.0))
+        h_ft = float(_LIVE_PARAMS.get("y_dim_ft", 6.5))
+    except (TypeError, ValueError):
+        t_in, h_ft = 6.0, 6.5
+    T = _in8(t_in)
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
+    # slots measured on the rendered base frame: box outer x 0.366..0.886,
+    # inner faces x 0.430/0.819; outer y 0.298..0.895, inner faces y
+    # 0.363/0.827; dim chains at x 0.116 (left) and y 0.052 (bottom)
+    LX, BY = 0.131, 0.118
+    labels = [
+        (LX, 0.861, T, _FS_T, 0, hs_t),
+        (LX, 0.595, "3'-6\"", _FS_DIM, 90),
+        (LX, 0.330, T, _FS_T, 0, hs_t),
+        (0.398, BY, T, _FS_T, 0, hs_t),
+        (0.625, BY, "3'-0\"", _FS_DIM, 0),
+        (0.853, BY, T, _FS_T, 0, hs_t),
+    ]
+    return _plan_overlay_png(
+        "OSinlet.png", "STANDARD PLAN — TYPE OS (D72A)", labels, zones=[],
+        callouts=[(-_PLAN_PADL * 0.52, 0.46, f"H = {fmt_inches(h_ft * 12)}\n(depth)", _FS_CALLOUT,
+                   0.372, 0.46, _hs("y_dim_ft", label="H (depth)"))],
+        padl=_PLAN_PADL, padr=_PLAN_PADR * 0.5, fs_scale="auto",
+        legend=["1/4\" checkered plate cover and frame; adjacent Type A or B curb",
+                f"walls {T}; bars = interior + 2T - 6\" clear"])
+
+
 def _sect_os_aa() -> bytes | None:
     """D72A Section A-A for the OS inlet at the live T and H."""
     try:
@@ -7651,6 +7686,7 @@ _PLAN_VIEW_FN: dict[str, callable] = {
     "G4 Inlet":          _plan_g4,
     "G2 Expanded Inlet": _plan_g2_expanded,
     "GO Inlet":          _plan_go,
+    "OS Inlet":          _plan_os,
     "GDO Inlet":         _plan_gdo,
     "GT1 Inlet":         _plan_gt1,
     "GT2 Inlet":         _plan_gt2,
@@ -7671,6 +7707,7 @@ _PLAN_VIEW_LABEL: dict[str, str] = {
     "Straight Headwall": "Typical Section (D89)",
     "GO Inlet":   "Standard Plan (D72E)",
     "GDO Inlet":  "Standard Plan (D72E)",
+    "OS Inlet":   "Standard Plan (D72A)",
     "GT1 Inlet":  "Standard Plan (D72D)",
     "GT2 Inlet":  "Standard Plan (D72D)",
     "GT3 Inlet":  "Standard Plan (D72D)",

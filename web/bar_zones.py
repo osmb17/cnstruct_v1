@@ -704,13 +704,17 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     # 3'-6" mat bars (BM1) are the in-page floor line, the 4'-0" ones (BM2)
     # its end-on dots. Targets per Waldo, 2026-09-20 (base frozen the same day).
     "OS Inlet": {
-        ("rule_os_bottom_mat",  "BM1"): ("floor_across", "bottom mat 3'-6\" @6\" oc, in the page"),
-        ("rule_os_bottom_mat",  "BM2"): ("floor", "bottom mat 4'-0\" @6\" oc, end-on"),
-        ("rule_os_verticals",   "VB"):  ("wall_perimeter", "verts @6\" oc, 1' foot"),
+        # Standard Plan (D72A): the plan trace draws no reinforcement
+        # (cover frame, curb, outlet only), so every row is OFF there and
+        # Section A-A carries all seven callouts.
+        ("rule_os_bottom_mat",  "BM1"): {"*": ("floor_across", "bottom mat 3'-6\" @6\" oc, in the page"),
+                                         "Standard Plan (D72A)": None},
+        ("rule_os_bottom_mat",  "BM2"): {"*": ("floor", "bottom mat 4'-0\" @6\" oc, end-on"), "Standard Plan (D72A)": None},
+        ("rule_os_verticals",   "VB"):  {"*": ("wall_perimeter", "verts @6\" oc, 1' foot"), "Standard Plan (D72A)": None},
         ("rule_os_horizontals", "HWT"): {"*": None},
         ("rule_os_horizontals", "HWB"): {"*": None},
-        ("rule_os_horizontals", "HLT"): ("wall_upper", "top 2' horiz #5 @6\" oc"),
-        ("rule_os_horizontals", "HLB"): ("wall_lower", "below-top horiz @8\" oc"),
+        ("rule_os_horizontals", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc"), "Standard Plan (D72A)": None},
+        ("rule_os_horizontals", "HLB"): {"*": ("wall_lower", "below-top horiz @8\" oc"), "Standard Plan (D72A)": None},
     },
     "GDO Inlet": {
         # PLAN SHEET: NO VISIBLE REINFORCEMENT = NO BAR MARK (2026-09-20),

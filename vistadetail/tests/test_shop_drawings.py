@@ -9,6 +9,7 @@ registered its zone.
 from __future__ import annotations
 
 import contextlib
+import inspect
 import io
 
 import pytest
@@ -16,7 +17,7 @@ import pytest
 from vistadetail.engine.calculator import generate_barlist
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.templates import TEMPLATE_REGISTRY
-from web import bar_zones, diagram_gallery
+from web import bar_zones, diagram_gallery, diagram_gen
 from web.pdf_shopdrawings import TaggedDiagram, bar_tag_key, build_pages
 
 
@@ -915,3 +916,62 @@ class TestOSSectionAA:
         assert (rows["400"].qty, rows["400"].length_in) == (32, 98.0)
         assert (rows["S500"].qty, rows["S500"].length_in) == (8, 42.0)
         assert (rows["S501"].qty, rows["S501"].length_in) == (7, 48.0)
+
+
+class TestOSStandardPlan:
+    """OS Standard Plan (D72A), frozen 2026-09-20: NO VISIBLE REINFORCEMENT =
+    NO BAR MARK. The plan trace (static/diagrams/OSinlet.png) draws the
+    cover frame, the adjacent curb, the outlet pipe and the dimension
+    chains; no rebar. Every OS row maps EXPLICITLY to None on the plan (no
+    missing-zone fallback), the view registers no zones, and the live
+    T | 3'-0" | T, T | 3'-6" | T and H callout stay. Section A-A is
+    unchanged."""
+
+    ROWS = {"400", "500", "501", "401", "402", "S500", "S501"}
+    VIEW = "Standard Plan (D72A)"
+    ROWS_RULE_MARKS = {"VB", "HWT", "HWB", "HLT", "HLB", "BM1", "BM2"}
+
+    def test_plan_is_registered_under_its_d72a_name(self):
+        t = TEMPLATE_REGISTRY["OS Inlet"]
+        raw = {f.name: f.default for f in t.inputs if f.default is not None}
+        gallery = diagram_gallery.render_gallery(
+            t.name, diagram_gallery.add_diagram_annotations(raw))
+        assert [v["name"] for v in gallery] == [self.VIEW, "Section A-A (D72A)"]
+        plan = next(v for v in gallery if v["name"] == self.VIEW)
+        assert not (plan.get("zones") or {})
+        assert diagram_gen._PLAN_VIEW_LABEL["OS Inlet"] == self.VIEW
+
+    def test_plan_has_zero_callouts(self):
+        items, bars = _d72e_sheet("OS Inlet", "Standard Plan")
+        assert items == {}
+        assert {b.mark for b in bars} == self.ROWS
+
+    def test_every_row_maps_explicitly_to_none(self):
+        # explicit None per row on the plan; never a fallback to the "*" zone
+        raw = bar_zones.BAR_ZONES["OS Inlet"]
+        for (rule, mark), spec in raw.items():
+            assert isinstance(spec, dict) and (spec.get(self.VIEW, "missing") is None
+                                               or spec.get("*", "missing") is None), (rule, mark)
+        assert {m for _, m in raw} == self.ROWS_RULE_MARKS
+        zm = bar_zones.zone_map_all("OS Inlet", self.VIEW)
+        assert not any(pairs for pairs in zm.values()), zm
+
+    def test_live_dimensions_and_h_callout(self):
+        diagram_gen._LIVE_PARAMS.clear()
+        diagram_gen._LIVE_PARAMS.update({"wall_thick_in": 8.0, "y_dim_ft": 7.0})
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                png = diagram_gen._plan_os()
+        finally:
+            diagram_gen._LIVE_PARAMS.clear()
+        assert png and len(png) > 10_000
+        # the label list itself is the contract: three T's per chain plus the interior
+        src = inspect.getsource(diagram_gen._plan_os)
+        assert src.count("T, _FS_T, 0, hs_t") == 4
+        assert "3'-6\\\"" in src and "3'-0\\\"" in src and '"H (depth)"' in src
+
+    def test_section_aa_unchanged(self):
+        items, _ = _d72e_sheet("OS Inlet", "Section A-A")
+        assert set(items) == {"501", "402", "400", "S500", "S501"}
+        assert items["501"]["kind"] == items["402"]["kind"] == items["S501"]["kind"] == "dot"
+        assert items["400"]["kind"] == "vline" and items["S500"]["kind"] == "hline"
