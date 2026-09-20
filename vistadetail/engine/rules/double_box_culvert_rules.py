@@ -670,22 +670,26 @@ def rule_dbc_h_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     H_total = p._H_total   # type: ignore[attr-defined]
     L_in    = p._L_in      # type: ignore[attr-defined]
 
-    h_size = row["h_size"]
-    h_sp   = row["h_sp"]
-
+    # PROPOSED 2026-09-19 (D80 detailing principle, Dane 2026-09-13: the
+    # wall longitudinals are the "#4 @ 12 Max" dots on every wall face). On
+    # the D81 panel the "h" row is the CENTER WALL's vertical bar, not the
+    # longitudinals, so its spacing no longer drives this count.
     bar_len = L_in - 6.0   # 3" clear each end
 
-    bars_per_face = math.floor(H_total / h_sp) + 1
+    bars_per_face = math.floor(H_total / 12.0) + 1
     qty = 6 * bars_per_face   # 3 walls × 2 faces
 
-    note = f"Longitudinal bars @{h_sp}\" oc  6 faces"
+    note = "Wall horizontal bars #4 @12\" oc  6 faces"
     log.result("DH1", f"qty={qty}  len={bar_len:.1f}\"")
 
     return [
         BarRow(
-            mark="DH1", size=h_size, qty=qty, length_in=bar_len,
+            mark="DH1", size="#4", qty=qty, length_in=bar_len,
             shape="Str", bend_type="",
             notes=note, source_rule="rule_dbc_h_bars",
+            review_flag="PROPOSED: #4 @ 12 max on 6 faces per the D81 panel; "
+                        f"the table's h row ({row['h_size']} @ {row['h_sp']}\") is the "
+                        "center wall vertical, not modelled as its own family",
         ),
     ]
 
@@ -703,32 +707,42 @@ def rule_dbc_i_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     bar_len = L_in - 6.0
     i_size  = "#4"   # fixed on D81 plan (both cover cases)
 
+    # PROPOSED 2026-09-19, the D80 detailing principle from Dane's corrected
+    # single-box sheet (2026-09-13: roof "8 + 14", invert "14 + 3 each side")
+    # read against the D81 4'-8' panel:
+    #   - "#4 @ 12 Max" mats, top and bottom, run across the WHOLE unit
+    #     (2S + 3*T2) in both slabs;
+    #   - "SEE TABLE FOR #4 i BARS" sits in the ROOF only, per barrel;
+    #   - "#4 Tot 3" sits at each outer ROOF corner (the D81 panel puts the
+    #     bundle in the roof, where D80 puts it at the invert corners).
+    T2 = p._T2   # type: ignore[attr-defined]
+    unit_w = 2.0 * S_in + 3.0 * T2
+    mats = 2 * (math.floor(unit_w / 12.0) + 1)
     if cover_ft <= 10:
-        count_per_barrel = _D81_I_COUNT.get(span_ft, math.floor((S_in - 4.0) / 4.0) + 1)
-        qty = count_per_barrel * 2   # 2 barrels
-        roof_note = "Roof i-bars (count table)  ×2 barrels"
-        inv_note  = "Invert i-bars (count table)  ×2 barrels"
-        log.result("DI1/DI2", f"qty={qty} each (count table, cover≤10')")
+        table = 2 * _D81_I_COUNT.get(span_ft, math.floor((S_in - 4.0) / 4.0) + 1)
     else:
-        count_per_barrel = math.floor((S_in - 4.0) / 12.0) + 1
-        qty = count_per_barrel * 2   # 2 barrels
-        roof_note = "Roof i-bars @12\" max  ×2 barrels"
-        inv_note  = "Invert i-bars @12\" max  ×2 barrels"
-        log.result("DI1/DI2", f"qty={qty} each (@12\" formula, cover>10')")
+        table = 0                          # Note: #4 @ 12 max only, no table row
+    corner = 2 * 3
+    qty_roof = mats + table + corner
+    qty_inv = mats
+    roof_note = "Roof i-bars #4 @12\" oc top & bottom, plus table 'i' bars per barrel, plus 3 each outer corner"
+    inv_note = "Invert i-bars #4 @12\" oc top & bottom"
+    log.result("DI1", f"qty={qty_roof} = mats {mats} + table {table} + corners {corner}")
+    log.result("DI2", f"qty={qty_inv} = mats {mats}")
 
     return [
         BarRow(
-            mark="DI1", size=i_size, qty=qty, length_in=bar_len,
+            mark="DI1", size=i_size, qty=qty_roof, length_in=bar_len,
             shape="Str", bend_type="",
             notes=roof_note, source_rule="rule_dbc_i_bars",
+            review_flag="PROPOSED from the D80 principle; D81 roof composition "
+                        "(mats + table + corner bundle) not yet Dane-confirmed",
         ),
-        # Invert i-bars mirror the roof — i-bars are slab distribution steel in
-        # both slabs (per D80). Flagged for Dane to confirm the D81 invert count.
         BarRow(
-            mark="DI2", size=i_size, qty=qty, length_in=bar_len,
+            mark="DI2", size=i_size, qty=qty_inv, length_in=bar_len,
             shape="Str", bend_type="",
             notes=inv_note, source_rule="rule_dbc_i_bars",
-            review_flag="invert i-bar count mirrors roof — confirm D81 invert "
-                        "distribution count",
+            review_flag="PROPOSED from the D80 principle; D81 invert mats only "
+                        "(no table row, no corner bundle on the panel)",
         ),
     ]

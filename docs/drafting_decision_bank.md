@@ -178,6 +178,19 @@ drawings are frozen as controls, not "improved".
   out from inside the box, 502/S401 from outside, 500/501 from the slab
   face, S403 from below. Frozen as the D80 physical reference.
 
+### 2026-09-19 · Double Box Culvert D81 · PENDING DANE (not approved)
+
+- Working physical model accepted by Waldo (b/e exterior wall, h center
+  wall, LONG and SHORT f separate, wall #4 @12 separate from h, roof table
+  i distinct from #4 @12, invert #4 @12 rows only, 501 -> roof lower a-bar
+  line, 500 -> invert upper a-bar line, e -> exterior inner line, h ->
+  center wall line, longitudinals as dots).
+- NOT frozen, awaiting Dane: LONG f one bar or lapped per barrel; a-bars
+  one bar or lapped; h-bar shape/length; #4 Tot 3 on 10'-14'; whether the
+  roof #4 longitudinals share one fabrication mark. The rules committed as
+  WIP (S401 @12 on 6 faces, S402/S403 counts) are review-flagged
+  proposals and must not be treated as approved output.
+
 ## Rejected rule candidates (evidence)
 
 - Global leader endpoint standoff (2026-09-18): fixed the blobs but made heads

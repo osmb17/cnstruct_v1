@@ -2207,13 +2207,33 @@ def _d81_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes |
     # centreline right. T2 at x=0.170 fixes the outer wall, T1 at y=0.801 the
     # roof, T3 at y=0.188 the invert, and the Bm bands at x=0.810 sit against
     # the center wall.
-    zone(ax, "wall_face_out",  0.152, 0.52, frac=True)
-    zone(ax, "wall_face_in",   0.190, 0.52, frac=True)
-    zone(ax, "wall_perimeter", 0.171, 0.66, frac=True)
-    zone(ax, "wall_center",    0.872, 0.52, frac=True)
-    zone(ax, "deck",           0.550, 0.815, frac=True)
-    zone(ax, "deck_soffit",    0.550, 0.782, frac=True)
-    zone(ax, "floor",          0.550, 0.176, frac=True)
+    # PROPOSAL (2026-09-19, awaiting Waldo's physical check): ink-resolved
+    # anchors on the steel the D81 4'-8' panel names, one per family.
+    #   roof:   LONG "f" = the top bar line; "a" U-bar = the lower roof line
+    #           (hooked at the outer wall); "i"/#4 @ 12 = the lower dot row.
+    #   invert: "a" = the upper invert line; "i" = the lower dot row.
+    #   walls:  "b" = outer wall outer line, "e" = outer wall inner line,
+    #           center wall = its bar line at the cut ("h" on the plan).
+    #   wall longitudinals (#4 @ 12 Max) = the outer wall's dot column.
+    # The page is mostly margin: at the display size the section's dots are
+    # 3-4 px and the dot pass loses them, so find them on a 2x load (same
+    # ink bounds, same fractions).
+    try:
+        _hi = _crop_to_ink(_load_base_image(base, max_px=3300))
+        _dots = _find_dots(_hi)
+    except Exception:
+        _dots = None
+    _register_ink_zones(ax, img, [
+        ("wall_face_out",  ("vline",  0.151, 0.55, 0.008, "from:left")),
+        ("wall_face_in",   ("vline",  0.187, 0.55, 0.008, "from:right")),
+        ("wall_perimeter", ("dot_in", 0.145, 0.30, 0.165, 0.75, "mid", "from:left")),
+        ("wall_center",    ("vline",  0.883, 0.55, 0.008, "from:left")),
+        ("deck_f_long",    ("hline",  0.556, 0.821, 0.008, "from:above")),
+        ("deck",           ("hline",  0.556, 0.792, 0.008, "from:below")),
+        ("deck_i",         ("dot_in", 0.44, 0.788, 0.76, 0.803, -1, "from:below")),
+        ("floor",          ("hline",  0.556, 0.214, 0.008, "from:above")),
+        ("floor_i",        ("dot_in", 0.40, 0.172, 0.76, 0.196, -1, "from:below")),
+    ], frac=True, dots=_dots)
 
     # Fixed detailing dimensions off the D81 sheet — plan constants, NOT table
     # values: the two 1'-0" bar extensions (top left), the 6" fillet (bottom
@@ -6534,12 +6554,15 @@ def _find_dots(img) -> tuple:
     return tuple(best)
 
 
-def _register_ink_zones(ax, img, specs, *, frac: bool = True) -> None:
+def _register_ink_zones(ax, img, specs, *, frac: bool = True, dots=None) -> None:
     """Resolve (name, spec) anchors on a base ARRAY and register the ones
     that land on ink. For sheets that load their base outside
-    _plan_base_img (the D89 and D80 pages), whose image fills the axes."""
+    _plan_base_img (the D89 and D80 pages), whose image fills the axes.
+    ``dots`` overrides the dot pass (a base whose dots are too small at the
+    display size passes centres found on a higher-resolution load)."""
     from web import ink_anchors as _ia
-    dots = _find_dots(img)
+    if dots is None:
+        dots = _find_dots(img)
     for name, spec in specs:
         pt = _ia.resolve(img, dots, spec)
         if pt is not None:

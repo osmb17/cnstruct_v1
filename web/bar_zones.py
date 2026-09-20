@@ -61,6 +61,9 @@ ZONE_LABELS: dict[str, str] = {
     "deck_outer_bar":   "roof, outer course, the bar in the cut",
     "deck_outer_bar_2": "roof, outer course, the bar in the cut (second place)",
     "deck_outer_long":  "roof, outer course, longitudinal",
+    "deck_f_long":      "roof, long f-bar, top line",
+    "deck_i":           "roof, i-bars, lower row",
+    "floor_i":          "invert, i-bars, lower row",
     "deck_outer_long_2": "roof, outer course, longitudinal (second place)",
     "deck_inner_bar":   "roof, inner course, the bar in the cut",
     "deck_inner_bar_2": "roof, inner course, the bar in the cut (second place)",
@@ -706,12 +709,14 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_dbc_b_bars", "DB2"): ("wall_center", "center wall b-bars @5.5\" oc"),
         ("rule_dbc_e_bars", "DE1"): ("wall_face_in",
                                      "vertical e-bars @9\" oc, inside face"),
-        ("rule_dbc_f_bars", "DF1"): ("deck_soffit",
-                                     "horizontals @5\" oc, 4 groups"),
+        # PROPOSAL 2026-09-19: the f-bars are the LONG "f" line at the top of
+        # the roof, not a roof dot; the i-bars are the lower dot rows.
+        ("rule_dbc_f_bars", "DF1"): ("deck_f_long",
+                                     "long f-bars @5\" oc, roof top line"),
         ("rule_dbc_h_bars", "DH1"): ("wall_perimeter",
                                      "longitudinals @7\" oc, 6 faces"),
-        ("rule_dbc_i_bars", "DI1"): ("deck", "roof i-bars, both barrels"),
-        ("rule_dbc_i_bars", "DI2"): ("floor", "invert i-bars, both barrels"),
+        ("rule_dbc_i_bars", "DI1"): ("deck_i", "roof i-bars, both barrels"),
+        ("rule_dbc_i_bars", "DI2"): ("floor_i", "invert i-bars, both barrels"),
     },
     # Junction Structure (D91A/D91B). The view is a PLAN, so the roof and invert
     # mats overlay each other and are separated by position, not by depth. D1
