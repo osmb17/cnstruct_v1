@@ -225,3 +225,96 @@ describe('Cut Plan stock settings', () => {
     expect(api.fetchCutPlanFromTags.mock.calls[0][1]).toEqual({ stockLenFt: 20.5, kerfIn: 0.125 })
   })
 })
+
+describe('photo scan dataset ownership', () => {
+  async function setup(seed: CutImport | null = null) {
+    const { scanTags } = await import('../lib/tagOcr')
+    type Scans = Awaited<ReturnType<typeof scanTags>>
+    function pending() {
+      let resolve!: (value: Scans) => void
+      let reject!: (error: Error) => void
+      const promise = new Promise<Scans>((yes, no) => { resolve = yes; reject = no })
+      return { promise, resolve, reject }
+    }
+    const a = pending(), b = pending()
+    vi.mocked(scanTags).mockReset().mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise)
+    const view = render(<CutPlanner seed={seed} />)
+    const start = () => fireEvent.change(view.container.querySelector('input[type=file]')!, {
+      target: { files: [new File(['photo'], 'tag.png', { type: 'image/png' })] },
+    })
+    const scans: Scans = [{ mark: 'SCAN', size: '#4', length: '8-6', qty: '7',
+      confidence: 90, anchored: true, raw: '' }]
+    return { ...view, a, b, scans, start, scanTags }
+  }
+
+  it('scan A → Clear → late A leaves the table empty', async () => {
+    const { a, scans, start } = await setup()
+    start()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    await act(async () => a.resolve(scans))
+    expect(lengthInputs().every(i => i.value === '')).toBe(true)
+    expect(markInputs().every(i => i.value === '')).toBe(true)
+    expect(screen.queryByText(/Read 1 photo/)).toBeNull()
+    expect((screen.getByRole('button', { name: 'Scan photos' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it.each([false, true])('scan A → import B → late A preserves B (replacement=%s)', async (replace) => {
+    const { a, scans, start, rerender } = await setup(replace ? { ...G2, nonce: 100 } : null)
+    start()
+    rerender(<CutPlanner seed={G2} />)
+    if (replace) fireEvent.click(screen.getByRole('button', { name: 'Replace tags' }))
+    await act(async () => a.resolve(scans))
+    expect(markInputs().map(i => i.value)).toEqual(['504', '400', '600'])
+    expect(qtyInputs().map(i => i.value)).toEqual(['6', '5', '12'])
+    expect(screen.queryByText(/Read 1 photo/)).toBeNull()
+  })
+
+  it.each(['success', 'error'])('stale A %s/progress/finally cannot alter current B scanning', async (outcome) => {
+    const { a, b, scans, start, scanTags } = await setup()
+    start()
+    const oldProgress = vi.mocked(scanTags).mock.calls.at(-1)![1]!
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    start()
+    act(() => oldProgress(1, 1, 'OLD SCAN PROGRESS'))
+    await act(async () => outcome === 'success' ? a.resolve(scans) : a.reject(new Error('old scan failed')))
+    expect(screen.queryByText('OLD SCAN PROGRESS')).toBeNull()
+    expect(screen.queryByText(/old scan failed/)).toBeNull()
+    expect((screen.getByRole('button', { name: 'Reading…' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(lengthInputs().every(i => i.value === '')).toBe(true)
+    await act(async () => b.reject(new Error('current scan failed')))
+    expect(screen.getByText(/current scan failed/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Scan photos' })).toBeTruthy()
+  })
+
+  it.each(['success', 'error'])('late A %s preserves an already failed current scan', async (outcome) => {
+    const { a, b, scans, start } = await setup()
+    start()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    start()
+    await act(async () => b.reject(new Error('current scan failed')))
+    await act(async () => outcome === 'success' ? a.resolve(scans) : a.reject(new Error('obsolete error')))
+    expect(screen.getByText(/current scan failed/)).toBeTruthy()
+    expect(screen.queryByText(/obsolete error/)).toBeNull()
+    expect(lengthInputs().every(i => i.value === '')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Scan photos' })).toBeTruthy()
+  })
+
+  it('normal current scan appends to existing tags and drops unused blank rows', async () => {
+    const { a, scans, start } = await setup()
+    fireEvent.change(lengthInputs()[0], { target: { value: '10-0' } })
+    fireEvent.change(qtyInputs()[0], { target: { value: '3' } })
+    start()
+    await act(async () => a.resolve(scans))
+    expect(lengthInputs().map(i => i.value)).toEqual(['10-0', '8-6'])
+    expect(qtyInputs().map(i => i.value)).toEqual(['3', '7'])
+    expect(screen.getByText(/Read 1 photo/)).toBeTruthy()
+  })
+
+  it('a scan from an unmounted session cannot populate its replacement', async () => {
+    const { a, scans, start, unmount } = await setup()
+    start(); unmount()
+    render(<CutPlanner seed={G2} />)
+    await act(async () => a.resolve(scans))
+    expect(markInputs().map(i => i.value)).toEqual(['504', '400', '600'])
+  })
+})

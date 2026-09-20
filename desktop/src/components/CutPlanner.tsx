@@ -57,6 +57,14 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
   const [scanNote, setScanNote] = useState('')
   const photoRef = useRef<HTMLInputElement>(null)
   const buildRevision = useRef(0)
+  const scanRevision = useRef(0)
+  useEffect(() => () => { scanRevision.current += 1 }, [])
+
+  function invalidateScan() {
+    scanRevision.current += 1
+    setScanning('')
+    setScanNote('')
+  }
   const [loading, setLoading] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -71,6 +79,7 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
   const [seenSeed, setSeenSeed] = useState<CutImport | null>(null)
 
   function applyImport(imp: CutImport) {
+    invalidateScan()
     setRows(rowsFromImport(imp))
     setImportNote(describeCutImport(imp))
     setScanNote('')
@@ -117,6 +126,7 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
   }
 
   function clearAll() {
+    invalidateScan()
     setRows([blankRow(), blankRow(), blankRow()])
     invalidate()
     setImportNote('')
@@ -161,14 +171,20 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
   async function onPhotos(files: FileList | null) {
     const list = Array.from(files ?? [])
     if (!list.length) return
+    // Keep the File objects, but release the picker immediately so a cleared
+    // or replaced session can select the same photo without waiting for OCR.
+    if (photoRef.current) photoRef.current.value = ''
+    const revision = ++scanRevision.current
+    const current = () => revision === scanRevision.current
     setScanning('Starting…')
     setScanNote('')
     setError(null)
     try {
       const scans = await scanTags(list, (done, total, note) => {
-        setScanning(note)
+        if (current()) setScanning(note)
         void done; void total
       })
+      if (!current()) return
       const rows: Row[] = scans.map((s, i) => ({
         id: nextId++,
         mark: s.mark,
@@ -181,6 +197,7 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
       }))
       // Drop the untouched blank rows so a scan does not leave gaps above it.
       setRows((rs) => {
+        if (!current()) return rs
         const kept = rs.filter((r) => r.length.trim() !== '' || String(r.qty).trim() !== '')
         return [...kept, ...rows]
       })
@@ -194,10 +211,12 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
         ' Check every row against the tag before building the plan.',
       )
     } catch (e) {
-      setError(`Could not read those photos: ${(e as Error).message}`)
+      if (current()) setError(`Could not read those photos: ${(e as Error).message}`)
     } finally {
-      setScanning('')
-      if (photoRef.current) photoRef.current.value = ''
+      if (current()) {
+        setScanning('')
+        if (photoRef.current) photoRef.current.value = ''
+      }
     }
   }
 
