@@ -268,31 +268,52 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
 
         # -- G3: G1 plus a curb, verticals split by curb side ---------------
         # B-B is the same cut as G1's A-A, so the mat splits the same way.
+        # PLAN SHEETS: NO VISIBLE REINFORCEMENT = NO BAR MARK (Waldo,
+        # 2026-09-19). The G3 plan draws the curb as a face line and a
+        # hidden edge, the grate frame band, the grate's own outlined flat
+        # bearing bars (casting), the "GRATE TYPE 24" text, the opening's
+        # construction diagonal, the outlet pipe and the concrete outlines;
+        # no rebar dot or bar line. Every G3 row is OFF on both plan sheets;
+        # Section B-B carries the wall, curb and floor callouts.
         ("rule_g3_bottom_mat", "BM1"): {
             "*":                  ("floor", "bottom mat @9\" oc, along the 3' length"),
             "Section B-B (D72B)": ("floor_across",
                                    "bottom mat 2'-6\" @9\" oc, in the page"),
+            **{v: None for v in _G_PLAN_VIEWS},
         },
         ("rule_g3_bottom_mat", "BM2"): {
             "*":                  ("floor", "bottom mat @9\" oc, across the 2' width"),
             "Section B-B (D72B)": ("floor", "bottom mat 3'-6\" @9\" oc, end-on"),
+            **{v: None for v in _G_PLAN_VIEWS},
         },
-        ("rule_g3_wall_bars",  "TW"):  ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
-        ("rule_g3_wall_bars",  "TL"):  ("wall_upper", "top 2'-0\" horiz, 3' walls @6\" oc"),
-        ("rule_g3_wall_bars",  "HW"):  ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
-        ("rule_g3_wall_bars",  "HL"):  ("wall_lower", "horiz below 2'-0\" @6\" oc, 3' walls"),
-        ("rule_g3_wall_bars",  "VB"):  ("wall_perimeter",
-                                        "verticals @6\" oc, not on the curb side"),
+        ("rule_g3_wall_bars",  "TW"):  {
+            "*": ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
+            **{v: None for v in _G_PLAN_VIEWS}},
+        ("rule_g3_wall_bars",  "TL"):  {
+            "*": ("wall_upper", "top 2'-0\" horiz, 3' walls @6\" oc"),
+            **{v: None for v in _G_PLAN_VIEWS}},
+        ("rule_g3_wall_bars",  "HW"):  {
+            "*": ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
+            **{v: None for v in _G_PLAN_VIEWS}},
+        ("rule_g3_wall_bars",  "HL"):  {
+            "*": ("wall_lower", "horiz below 2'-0\" @6\" oc, 3' walls"),
+            **{v: None for v in _G_PLAN_VIEWS}},
+        ("rule_g3_wall_bars",  "VB"):  {
+            "*": ("wall_perimeter", "verticals @6\" oc, not on the curb side"),
+            **{v: None for v in _G_PLAN_VIEWS}},
         # On B-B the curb is the left wall, so the curb-side verticals are
         # that wall's vertical bar and the curb horizontals are the dot up in
-        # the curb; two anchors, not one. In plan they share the curb.
+        # the curb; two anchors, not one.
         ("rule_g3_wall_bars",  "VC"):  {
             "*":                  ("curb",
                                    "curb-side verts @6\" oc, bevel and cut to fit"),
             "Section B-B (D72B)": ("wall_left",
                                    "curb-side verts @6\" oc, bevel and cut to fit"),
+            **{v: None for v in _G_PLAN_VIEWS},
         },
-        ("rule_g3_wall_bars",  "CH"):  ("curb", "curb horizontal"),
+        ("rule_g3_wall_bars",  "CH"):  {
+            "*": ("curb", "curb horizontal"),
+            **{v: None for v in _G_PLAN_VIEWS}},
 
         # -- G4: live L1, standard box width, hoops at the grate ------------
         # Section H-H (the G2/G4 sheet) is cut ALONG L1, so the wall it

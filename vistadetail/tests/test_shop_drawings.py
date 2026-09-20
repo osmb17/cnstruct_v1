@@ -638,3 +638,28 @@ class TestG1StandardPlan:
             for key, pairs in zm.items():
                 if key.startswith("rule_g1_"):
                     assert not pairs, (view, key)
+
+
+class TestG3StandardPlan:
+    """G3 Standard Plan (D72B), 2026-09-19: NO VISIBLE REINFORCEMENT = NO BAR
+    MARK. The plan adds the curb (face line + hidden edge) to the G1 base;
+    still no rebar dot or bar line, only the grate frame band, the grate's
+    outlined flat bars (casting), the "GRATE TYPE 24" text, the opening
+    diagonal, the outlet pipe and concrete outlines. Every G3 row is OFF on
+    both plan sheets; Section B-B carries the wall, curb and floor callouts."""
+
+    @pytest.mark.parametrize("view", ["Standard Plan (D72B)", "Standard Plan, No Pipe (D72B)"])
+    def test_no_reinforcement_callouts_on_the_plan(self, view):
+        assert _g_inlet_sheet("G3", view) == {}
+
+    def test_no_g3_row_maps_to_a_plan_zone(self):
+        # so no generic fallback can re-anchor a row to the frame band, the
+        # grate bars, the text, the pipe, the curb lines or the outlines
+        for view in ("Standard Plan (D72B)", "Standard Plan, No Pipe (D72B)"):
+            zm = bar_zones.zone_map_all("G Inlet", view)
+            for key, pairs in zm.items():
+                if key.startswith("rule_g3_"):
+                    assert not pairs, (view, key)
+
+    def test_section_bb_still_carries_the_families(self):
+        assert set(_g_inlet_sheet("G3", "B-B")) == {"S402", "401", "303", "302", "301", "S401", "S400"}
