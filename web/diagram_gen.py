@@ -242,7 +242,7 @@ _ZONES: dict[str, dict] = {}      # harvested, 0..1 of the saved png
 
 def zone(ax, name: str, x: float, y: float, *, frac: bool = False,
          kind: str | None = None, approach: str | None = None,
-         segment: tuple | None = None) -> None:
+         segment: tuple | None = None, label_shift: float | None = None) -> None:
     """Register a named point on the drawing being built.
 
     ``x, y`` are data coordinates by default. Pass ``frac=True`` for the
@@ -262,7 +262,8 @@ def zone(ax, name: str, x: float, y: float, *, frac: bool = False,
     # landed on ink. It is never used for placement.
     _ZONES_PENDING.append({"name": name, "x": float(x), "y": float(y),
                            "frac": bool(frac), "ax": ax, "kind": kind,
-                           "from": approach, "segment": segment})
+                           "from": approach, "segment": segment,
+                           "label": label_shift})
 
 
 def _collect_zones(fig) -> None:
@@ -296,6 +297,8 @@ def _collect_zones(fig) -> None:
                 _ZONES[z["name"]]["kind"] = z["kind"]
             if z.get("from"):
                 _ZONES[z["name"]]["from"] = z["from"]
+            if z.get("label") is not None:
+                _ZONES[z["name"]]["label"] = float(z["label"])
             if z.get("segment"):
                 sx0, sy0, sx1, sy1 = z["segment"]
                 (qx0, qy0), (qx1, qy1) = tr.transform((sx0, sy0)), tr.transform((sx1, sy1))
@@ -5520,7 +5523,8 @@ def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
     zones = list(legacy) + _resolve_zone_specs(fname, specs, inset=inset)
     for z in zones:
         zone(ax, z[0], z[1], z[2], kind=(z[3] if len(z) > 3 else None),
-             approach=(z[4] if len(z) > 4 else None))
+             approach=(z[4] if len(z) > 4 else None),
+             label_shift=(z[5] if len(z) > 5 else None))
 
     tagged: list[tuple] = []
     for lab in labels:
@@ -6165,16 +6169,19 @@ def _sect_g3() -> bytes | None:
         # the LOWEST left dot, just above the floor: marks go down the wall
         # as their numbers do -- 401 at the top, 302 mid, 301 at the foot.
         anchors={
-            "wall_upper":     (0.574, 0.835),   # 401 TL, right wall
-            "wall_lower":     (0.106, 0.374),   # 301 HL, lowest left dot
-            "wall_perimeter": (0.574, 0.605),   # 302 VB, right vertical
-            "wall_left":      (0.105, 0.617),   # 303 VC, left vertical
-            "curb":           (0.071, 0.933),   # CH, top curb dot
-            "floor":          (0.410, 0.240),   # BM2 3'-6", a dot
-            "floor_across":   (0.340, 0.240),   # BM1 2'-6", the floor line
             "wall_right":     (0.574, 0.701),   # right wall dot
         },
-        extra_zones=[("floor_across", 0.340, 0.240)])
+        # The same targets, resolved on the ink so each carries its kind and
+        # approach (PROPOSED 2026-09-19): bar lines at x 0.117 (curb wall)
+        # and 0.562 (right wall) with their dots beside them, the floor bar
+        # line at y 0.231 with the mat dots just above it.
+        extra_zones=[("wall_upper",     ("dot_in", 0.56, 0.82, 0.59, 0.85, 0, "from:right")),
+                     ("wall_lower",     ("dot_in", 0.09, 0.36, 0.12, 0.39, 0, "from:left")),
+                     ("wall_perimeter", ("vline",  0.562, 0.605, 0.008, "from:right")),
+                     ("wall_left",      ("vline",  0.117, 0.617, 0.008, "from:left")),
+                     ("curb",           ("dot_in", 0.06, 0.92, 0.085, 0.945, 0, "from:left")),
+                     ("floor",          ("dot_in", 0.20, 0.225, 0.60, 0.255, -1, "from:below", "label:+24")),
+                     ("floor_across",   ("hline",  0.315, 0.231, 0.008, "from:below"))])
 
 
 def _sect_g2(*, height_field="wall_height_ft") -> bytes | None:
@@ -6581,7 +6588,8 @@ def _register_ink_zones(ax, img, specs, *, frac: bool = True, dots=None) -> None
         if pt is not None:
             zone(ax, name, pt[0], pt[1], frac=frac, kind=_ia.kind_of(spec),
                  approach=_ia.approach_of(spec),
-                 segment=_ia.resolve_segment(img, spec))
+                 segment=_ia.resolve_segment(img, spec),
+                 label_shift=_ia.label_shift_of(spec))
 
 
 def _resolve_zone_specs(fname: str, zones, inset: float = 0.0) -> list:
@@ -6611,7 +6619,8 @@ def _resolve_zone_specs(fname: str, zones, inset: float = 0.0) -> list:
             continue
         pt = _ia.resolve(img, dots, z[1])
         if pt is not None:
-            out.append((z[0], pt[0], pt[1], _ia.kind_of(z[1]), _ia.approach_of(z[1])))
+            out.append((z[0], pt[0], pt[1], _ia.kind_of(z[1]), _ia.approach_of(z[1]),
+                        _ia.label_shift_of(z[1])))
     return out
 
 

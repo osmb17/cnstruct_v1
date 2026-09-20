@@ -413,7 +413,7 @@ class TaggedDiagram(Flowable):
             lines, w, h = self._label_lines(bar, note)
             items.append({"ax": ax, "ay": ay, "lines": lines, "w": w, "h": h,
                           "bar": bar, "note": note, "kind": z.get("kind"),
-                          "from": z.get("from")})
+                          "from": z.get("from"), "label": z.get("label")})
         # Top of the sheet first, so stacked rows read in order.
         items.sort(key=lambda it: -it["ay"])
 
@@ -560,6 +560,17 @@ class TaggedDiagram(Flowable):
                 best = (0.0, min(max(0.0, ax - w / 2), self.width - w),
                         min(max(0.0, ay - h - 40), body_h - h), 1.0, 0.0)
             _s, x0, y0, _ink, _pref = best
+            # A detailer's "label:<pt>" nudge slides the box along the edge
+            # the leader leaves from, clamped so the leader stays plumb (or
+            # level): the tip does not move (G3 B-B S401, 2026-09-19).
+            nudge = it.get("label")
+            if nudge:
+                fx = min(max(ax, x0), x0 + w)
+                fy = min(max(ay, y0), y0 + h)
+                if abs(fx - ax) < 1e-6 and (fy == y0 or fy == y0 + h):       # plumb leader
+                    x0 = min(max(x0 + nudge, ax - w + 6.0), ax - 6.0)
+                elif abs(fy - ay) < 1e-6 and (fx == x0 or fx == x0 + w):     # level leader
+                    y0 = min(max(y0 + nudge, ay - h + 6.0), ay - 6.0)
             it["x"], it["y"] = x0, y0
             placed_boxes.append((x0, y0, w, h))
             placed_leaders.append((min(max(ax, x0), x0 + w), min(max(ay, y0), y0 + h), ax, ay))

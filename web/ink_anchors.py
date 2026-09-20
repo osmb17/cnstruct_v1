@@ -474,6 +474,20 @@ def approach_of(spec: tuple) -> str | None:
     return None
 
 
+def label_shift_of(spec: tuple) -> float | None:
+    """The "label:<pt>" flag on a spec: a detailer's nudge of the LABEL BOX
+    along the leader's near edge, in sheet points (negative = left / down),
+    after placement. The tip and the leader's direction do not move; the
+    placer clamps the nudge so a plumb or level leader stays one."""
+    for s in reversed(spec):
+        if isinstance(s, str) and s.startswith("label:"):
+            try:
+                return float(s[6:])
+            except ValueError:
+                return None
+    return None
+
+
 def _strip(spec: tuple) -> tuple:
     """The spec without any trailing flag strings ("from:", "pick:", "end:")."""
     out = tuple(spec)

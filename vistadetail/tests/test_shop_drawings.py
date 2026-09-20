@@ -522,3 +522,53 @@ class TestG6SectionEE:
         got = {m: short_note(it["note"], it["bar"].notes) for m, it in ee.items()}
         assert got == {"401": "wall horiz long @12oc", "403": "wall vert long @12oc",
                        "S400": "bottom mat W-dir @12oc", "S401": "bottom mat L-dir @12oc"}
+
+
+class TestG3SectionBB:
+    """G3 Section B-B (D72B), approved 2026-09-19: the curb is the left wall
+    (S402 on the top curb dot, 303 on its bar line, 301 on its lowest dot),
+    401 / 302 on the right wall (dot / bar line), the mat rows on distinct
+    floor targets with S401's box nudged clear of the dimension extension
+    line while its leader stays plumb. 300 / 400 run along the cut."""
+
+    @pytest.fixture(scope="class")
+    def bb(self):
+        return _g_inlet_sheet("G3", "B-B")
+
+    def test_exactly_the_exposed_marks(self, bb):
+        assert set(bb) == {"S402", "401", "303", "302", "301", "S401", "S400"}
+        assert "300" not in bb and "400" not in bb
+
+    def test_dot_vs_line(self, bb):
+        for m in ("S402", "401", "301", "S401"):
+            assert bb[m]["kind"] == "dot", m
+        assert bb["303"]["kind"] == bb["302"]["kind"] == "vline"
+        assert bb["S400"]["kind"] == "hline"
+
+    def test_targets_are_the_approved_steel(self, bb):
+        zm = bar_zones.zone_map_all("G Inlet", "Section B-B (D72B)")
+        want = {"S402": "curb", "401": "wall_upper", "303": "wall_left", "302": "wall_perimeter",
+                "301": "wall_lower", "S401": "floor", "S400": "floor_across"}
+        for m, zone in want.items():
+            it = bb[m]
+            assert zm[f"{it['bar'].source_rule}|{it['bar'].rule_mark}"][0][0] == zone, m
+        assert bb["303"]["ax"] < bb["302"]["ax"]                   # curb wall left, other wall right
+        assert bb["401"]["ay"] > bb["301"]["ay"]                   # 401 high, 301 at the foot
+        assert abs(bb["S400"]["ax"] - bb["S401"]["ax"]) > 20      # distinct mat targets
+        assert abs(bb["S400"]["ay"] - bb["S401"]["ay"]) < 6
+
+    def test_s401_box_nudged_but_leader_still_plumb(self, bb):
+        it = bb["S401"]
+        assert it["x"] < it["tip"][0] < it["x"] + it["w"]          # plumb: tip within the box span
+        assert it["x"] > it["tip"][0] - 20                         # box sits to the right of the dot
+        assert it["y"] + it["h"] < it["ay"]                        # below the floor
+        s400 = bb["S400"]
+        assert s400["x"] + s400["w"] < it["x"]                     # separate from S400
+
+    def test_subtitles(self, bb):
+        from web.pdf_shopdrawings import short_note
+        got = {m: short_note(it["note"], it["bar"].notes) for m, it in bb.items()}
+        assert got == {"S402": "curb horizontal", "401": "top 2'-0\" horiz @6oc",
+                       "303": "curb-side verts @6oc", "302": "verts @6oc",
+                       "301": "horiz below 2'-0\" @6oc", "S401": "bottom mat 3'-6\" @9oc",
+                       "S400": "bottom mat 2'-6\" @9oc"}
