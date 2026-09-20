@@ -5944,11 +5944,14 @@ def _sect_go_aa() -> bytes | None:
         # two mats split into the floor line and a floor dot. A-A spans the
         # 2'-8" width, so the walls it cuts are the grate-direction walls and
         # their horizontals are HLT/HLB, which is what he wrote on both walls.
-        zn=[("wall_upper",   ("dot_in",   0.10, 0.60, 0.15, 0.80, 1)),
-            ("wall_lower",   ("dot_in",   0.10, 0.30, 0.15, 0.55, -1)),
-            ("wall_far",     ("vline",    0.612, 0.600, 0.014)),
-            ("floor",        ("dot_in",   0.15, 0.22, 0.60, 0.27, -1)),
-            ("floor_across", ("row_line", 0.15, 0.22, 0.60, 0.27, 0))])
+        # Approaches per Dane's marked A-A (2026-09-13): wall dots and the
+        # far vertical level from outside, the mat line and the end-on mat
+        # dot plumb from below.
+        zn=[("wall_upper",   ("dot_in",   0.10, 0.60, 0.15, 0.80, 1, "from:left")),
+            ("wall_lower",   ("dot_in",   0.10, 0.30, 0.15, 0.55, -1, "from:left")),
+            ("wall_far",     ("vline",    0.612, 0.600, 0.014, "from:right")),
+            ("floor",        ("dot_in",   0.15, 0.22, 0.66, 0.27, -1, "from:below")),
+            ("floor_across", ("row_line", 0.26, 0.22, 0.60, 0.27, 0, "from:below"))])
 
 
 def _sect_gdo_bb() -> bytes | None:

@@ -653,10 +653,15 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     "GO Inlet": {
         # A-A lies along the width, so the across-the-width bars (BM1) are
         # the floor LINE and the along-the-grate bars (BM2) cross it as dots.
+        # PROVENANCE (Dane 2026-09-13 marked A-A): BM1 -> S600 on the floor
+        # line (in the page), BM2 -> S601 on a floor dot (end-on); the cut
+        # walls' top horizontal 500 -> 501, below-top 401 -> 402 (@9oc).
         ("rule_go_bottom_mat", "BM1"): {"*": ("floor", "bottom mat @4\" oc, across the width"),
                                         "Section A-A (D72E)": ("floor_across",
-                                              "bottom mat @4\" oc, across the width")},
-        ("rule_go_bottom_mat", "BM2"): ("floor", "bottom mat @4\" oc, along the grate"),
+                                              "bottom mat 3'-2\" @4\" oc, in the page")},
+        ("rule_go_bottom_mat", "BM2"): {"*": ("floor", "bottom mat @4\" oc, along the grate"),
+                                        "Section A-A (D72E)": ("floor",
+                                              "bottom mat 3'-6\" @4\" oc, end-on")},
         ("rule_go_verticals",  "VB"):  {"*": ("wall_perimeter",
                                               "verticals all around @6\" oc, 1' foot"),
                                         "Section A-A (D72E)": ("wall_far",
