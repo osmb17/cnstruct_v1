@@ -651,6 +651,11 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     # OL runs along x, so "length walls" are top and bottom, "width walls" the
     # left and right — the same convention as the G-family plan.
     "GO Inlet": {
+        # PLAN SHEET: NO VISIBLE REINFORCEMENT = NO BAR MARK (2026-09-20).
+        # The D72E plan draws concrete outlines, the curb / batter with its
+        # dashed hidden edges, the grate frame with the grate's outlined
+        # flat bars, the "GRATE TYPE 24" text and the outlet pipe; no
+        # rebar, so every row is explicitly OFF there.
         # A-A lies along the width, so the across-the-width bars (BM1) are
         # the floor LINE and the along-the-grate bars (BM2) cross it as dots.
         # PROVENANCE (Dane 2026-09-13 marked A-A): BM1 -> S600 on the floor
@@ -658,14 +663,17 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # walls' top horizontal 500 -> 501, below-top 401 -> 402 (@9oc).
         ("rule_go_bottom_mat", "BM1"): {"*": ("floor", "bottom mat @4\" oc, across the width"),
                                         "Section A-A (D72E)": ("floor_across",
-                                              "bottom mat 3'-2\" @4\" oc, in the page")},
+                                              "bottom mat 3'-2\" @4\" oc, in the page"),
+                                        "Standard Plan (D72E)": None},
         ("rule_go_bottom_mat", "BM2"): {"*": ("floor", "bottom mat @4\" oc, along the grate"),
                                         "Section A-A (D72E)": ("floor",
-                                              "bottom mat 3'-6\" @4\" oc, end-on")},
+                                              "bottom mat 3'-6\" @4\" oc, end-on"),
+                                        "Standard Plan (D72E)": None},
         ("rule_go_verticals",  "VB"):  {"*": ("wall_perimeter",
                                               "verticals all around @6\" oc, 1' foot"),
                                         "Section A-A (D72E)": ("wall_far",
-                                              "verticals @6\" oc, 1' foot")},
+                                              "verticals @6\" oc, 1' foot"),
+                                        "Standard Plan (D72E)": None},
         # A-A spans the 2'-8" width, so the two walls it cuts are the
         # grate-direction walls: their horizontals (HLT/HLB) are the dots on
         # this page, above and below the top 2'-0" band, and the width-wall
@@ -673,33 +681,42 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # 501/402 on both walls, which is exactly that.
         ("rule_go_horizontals", "HWT"): {"*": ("wall_bottom",
                                               "top 2' horiz #5 @6\" oc, width walls"),
-                                        "Section A-A (D72E)": None},
+                                        "Section A-A (D72E)": None,
+                                        "Standard Plan (D72E)": None},
         ("rule_go_horizontals", "HWB"): {"*": ("wall_top",
                                               "below-top horiz @9\" oc, width walls"),
-                                        "Section A-A (D72E)": None},
+                                        "Section A-A (D72E)": None,
+                                        "Standard Plan (D72E)": None},
         ("rule_go_horizontals", "HLT"): {"*": ("wall_right",
                                               "top 2' horiz #5 @6\" oc, grate-direction walls"),
                                         "Section A-A (D72E)": ("wall_upper",
-                                              "top 2' horiz #5 @6\" oc, end walls")},
+                                              "top 2' horiz #5 @6\" oc, end walls"),
+                                        "Standard Plan (D72E)": None},
         ("rule_go_horizontals", "HLB"): {"*": ("wall_left",
                                               "below-top horiz @9\" oc, grate-direction walls"),
                                         "Section A-A (D72E)": ("wall_lower",
-                                              "below-top horiz @9\" oc, end walls")},
+                                              "below-top horiz @9\" oc, end walls"),
+                                        "Standard Plan (D72E)": None},
     },
     "GDO Inlet": {
+        # PLAN SHEET: NO VISIBLE REINFORCEMENT = NO BAR MARK (2026-09-20),
+        # same reading as the GO plan: every row explicitly OFF there.
         # B-B's in-page extent is 6" | 4'-9" | 6", so the bars lying in the
         # page are the 5'-3" ones (BM1) and the 3'-6" ones (BM2) cross it as
         # dots. Lengths decide it, whatever the rule notes call the direction.
         ("rule_gdo_bottom_mat", "BM1"): {"*": ("floor", "bottom mat @4\" oc, across the width"),
                                          "Section B-B (D72E)": ("floor_across",
-                                               "bottom mat 5'-3\" @4\" oc, in the page")},
+                                               "bottom mat 5'-3\" @4\" oc, in the page"),
+                                        "Standard Plan (D72E)": None},
         ("rule_gdo_bottom_mat", "BM2"): {"*": ("floor", "bottom mat @4\" oc, along the grate"),
                                          "Section B-B (D72E)": ("floor",
-                                               "bottom mat 3'-6\" @4\" oc, end-on")},
+                                               "bottom mat 3'-6\" @4\" oc, end-on"),
+                                        "Standard Plan (D72E)": None},
         ("rule_gdo_verticals",  "VB"):  {"*": ("wall_perimeter",
                                               "verticals all around @6\" oc, 1' foot"),
                                         "Section B-B (D72E)": ("wall_far",
-                                              "verticals @6\" oc, 1' foot")},
+                                              "verticals @6\" oc, 1' foot"),
+                                        "Standard Plan (D72E)": None},
         # B-B cuts the two walls at the ends of its 4'-9" extent: the SHORT
         # walls, whose horizontals are the 5'-3" HLT/HLB (a 3'-8" wall plus
         # two 1'-0" hooks), not the 7'-0" HWT/HWB of the 5'-9" walls. Waldo's
@@ -711,18 +728,22 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # verticals stay 400 (one callout, on the right wall's line).
         ("rule_gdo_horizontals", "HWT"): {"*": ("wall_bottom",
                                               "top 2' horiz #5 @6\" oc, width walls"),
-                                        "Section B-B (D72E)": None},
+                                        "Section B-B (D72E)": None,
+                                        "Standard Plan (D72E)": None},
         ("rule_gdo_horizontals", "HWB"): {"*": ("wall_top",
                                               "below-top horiz @6\" oc, width walls"),
-                                        "Section B-B (D72E)": None},
+                                        "Section B-B (D72E)": None,
+                                        "Standard Plan (D72E)": None},
         ("rule_gdo_horizontals", "HLT"): {"*": ("wall_right",
                                               "top 2' horiz #5 @6\" oc, grate-direction walls"),
                                         "Section B-B (D72E)": ("wall_upper",
-                                              "top 2' horiz #5 @6\" oc, end walls")},
+                                              "top 2' horiz #5 @6\" oc, end walls"),
+                                        "Standard Plan (D72E)": None},
         ("rule_gdo_horizontals", "HLB"): {"*": ("wall_left",
                                               "below-top horiz @6\" oc, grate-direction walls"),
                                         "Section B-B (D72E)": ("wall_lower",
-                                              "below-top horiz @6\" oc, end walls")},
+                                              "below-top horiz @6\" oc, end walls"),
+                                        "Standard Plan (D72E)": None},
     },
     "GT1 Inlet": {
         ("rule_gt1_bottom_mat", "BM1"): ("floor", "bottom mat @5\" oc, along the length"),

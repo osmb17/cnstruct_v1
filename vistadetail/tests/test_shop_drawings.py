@@ -804,3 +804,36 @@ class TestGOSectionAA:
         assert got == {"501": "top 2' horiz #5 @6oc", "402": "below-top horiz @9oc",
                        "400": "verts @6oc", "S600": "bottom mat 3'-2\" @4oc",
                        "S601": "bottom mat 3'-6\" @4oc"}
+
+
+class TestGOGDOStandardPlans:
+    """GO and GDO Standard Plan (D72E), 2026-09-20: NO VISIBLE REINFORCEMENT =
+    NO BAR MARK. The plans draw concrete outlines, the curb / batter with
+    dashed hidden edges, the grate frame with the grate's outlined flat
+    bars, the "GRATE TYPE 24" text and the outlet pipe; no rebar. All seven
+    rows stay off and nothing may be re-anchored onto that geometry, while
+    the frozen sections keep their marks."""
+
+    ROWS = {"400", "500", "401", "501", "402", "S600", "S601"}
+
+    @pytest.mark.parametrize("template", ["GO Inlet", "GDO Inlet"])
+    def test_plan_has_zero_callouts_and_no_plan_zones(self, template):
+        items, bars = _d72e_sheet(template, "Standard Plan")
+        assert items == {}
+        assert {b.mark for b in bars} == self.ROWS
+        # no row maps to any zone on the plan, and the plan registers none
+        zm = bar_zones.zone_map_all(template, "Standard Plan (D72E)")
+        assert not any(pairs for pairs in zm.values()), zm
+        t = TEMPLATE_REGISTRY[template]
+        raw = {f.name: f.default for f in t.inputs if f.default is not None}
+        gallery = diagram_gallery.render_gallery(
+            t.name, diagram_gallery.add_diagram_annotations(raw))
+        plan = next(v for v in gallery if v["name"] == "Standard Plan (D72E)")
+        assert not (plan.get("zones") or {})
+
+    @pytest.mark.parametrize("template,view", [("GO Inlet", "A-A"), ("GDO Inlet", "B-B")])
+    def test_frozen_section_unchanged(self, template, view):
+        items, _ = _d72e_sheet(template, view)
+        assert set(items) == {"501", "402", "400", "S600", "S601"}
+        assert items["501"]["kind"] == items["402"]["kind"] == items["S601"]["kind"] == "dot"
+        assert items["400"]["kind"] == "vline" and items["S600"]["kind"] == "hline"
