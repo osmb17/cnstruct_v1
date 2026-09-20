@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { loadReview } from '../api'
 import type { ReviewDetail, ReviewRowIn, ReviewSummary } from '../api'
 
@@ -56,8 +56,15 @@ export default function ReviewsPanel({ entries, onDelete, onClose }: Props) {
   const [detail, setDetail] = useState<ReviewDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const request = useRef(0)
+  const [loading, setLoading] = useState(false)
+  useEffect(() => () => { request.current += 1 }, [])
+
   async function toggle(id: number) {
+    // A fresh identity also invalidates requests when collapsing/reopening A.
+    const identity = ++request.current
     setError(null)
+    setLoading(false)
     if (openId === id) {
       setOpenId(null)
       setDetail(null)
@@ -65,10 +72,14 @@ export default function ReviewsPanel({ entries, onDelete, onClose }: Props) {
     }
     setOpenId(id)
     setDetail(null)
+    setLoading(true)
     try {
-      setDetail(await loadReview(id))
+      const loaded = await loadReview(id)
+      if (identity === request.current) setDetail(loaded)
     } catch (e) {
-      setError((e as Error).message)
+      if (identity === request.current) setError((e as Error).message)
+    } finally {
+      if (identity === request.current) setLoading(false)
     }
   }
 
@@ -80,7 +91,7 @@ export default function ReviewsPanel({ entries, onDelete, onClose }: Props) {
           <button className="history-close" onClick={onClose} aria-label="Close">×</button>
         </div>
 
-        {error && <div className="alert error">{error}</div>}
+        {error && <div className="alert error" role="alert">{error}</div>}
 
         {entries.length === 0 ? (
           <p className="empty-hint">
@@ -110,9 +121,9 @@ export default function ReviewsPanel({ entries, onDelete, onClose }: Props) {
 
                 {openId === e.id && (
                   <div className="rv-detail">
-                    {detail === null ? (
+                    {loading ? (
                       <p className="dim">Loading…</p>
-                    ) : (
+                    ) : detail ? (
                       <>
                         {detail.overall_note && (
                           <p className="rv-overall-note">“{detail.overall_note}”</p>
@@ -138,7 +149,7 @@ export default function ReviewsPanel({ entries, onDelete, onClose }: Props) {
                           </button>
                         </div>
                       </>
-                    )}
+                    ) : null}
                   </div>
                 )}
               </div>
