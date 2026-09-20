@@ -108,9 +108,14 @@ def test_mapped_bars_have_their_zone_in_the_drawing(template_name):
                     diagram_gen.get_section_views_live(template_name, raw):
                 zones.update(zs)
         # Not every template has a 2D detail -- GT3/GT4 start at the plan --
-        # so what matters is that SOME view rendered and carried zones.
-        assert zones, (f"{template_name} {extra}: no view registered any zones "
-                       f"(2D rendered: {bool(png)})")
+        # so what matters is that SOME view rendered and carried zones. A
+        # template whose every row is declared None (NO VISIBLE REINFORCEMENT
+        # = NO BAR MARK, e.g. the GT inlets) legitimately registers none.
+        all_off = all(zone_for(template_name, b.source_rule, b.rule_mark)[0] is None
+                      for b in bars)
+        assert zones or all_off, (
+            f"{template_name} {extra}: no view registered any zones "
+            f"(2D rendered: {bool(png)})")
 
         for bar in bars:
             name, _ = zone_for(template_name, bar.source_rule, bar.rule_mark)
