@@ -6287,11 +6287,20 @@ def _sect_g5() -> bytes | None:
 
 
 def _sect_g6() -> bytes | None:
+    # E-E is cut across the 2'-0" width: both LONG walls in section (bar
+    # line at x 0.096 / 0.616, dots beside it), the floor bar line at
+    # y 0.207 with the mat dots just above it. No top slab, hoop or pipe
+    # steel is drawn, so those families carry no mark here. (PROPOSED
+    # 2026-09-19.)
     return _section_overlay(
         "g6sectione-e.png", "SECTION E-E — TYPE G6 (D72B)",
         hy=(0.805, 0.250), fy=(0.250, 0.166), by=0.050,
         bx=((0.042, 0.149), (0.149, 0.574), (0.574, 0.680)),
-        interior="2'-0\"", floor="8\"")
+        interior="2'-0\"", floor="8\"",
+        extra_zones=[("wall_upper",   ("dot_in", 0.07, 0.44, 0.095, 0.47, 0, "from:left")),
+                     ("wall_right",   ("vline",  0.616, 0.50, 0.008, "from:right")),
+                     ("floor",        ("dot_in", 0.20, 0.20, 0.62, 0.23, -1, "from:below")),
+                     ("floor_across", ("hline",  0.215, 0.207, 0.008, "from:below"))])
 
 
 def _sect_g2_expanded() -> bytes | None:

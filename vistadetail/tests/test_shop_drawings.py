@@ -474,3 +474,51 @@ class TestG5SectionDD:
                        "401": "top 2'-0\" horiz @6oc", "302": "verts all around @6oc",
                        "301": "horiz below 2'-0\" @6oc", "S401": "bottom mat 3'-6\" @9oc",
                        "S400": "bottom mat 2'-6\" @9oc"}
+
+
+class TestG6SectionEE:
+    """G6 Section E-E (D72B), approved 2026-09-19: the cut is across the
+    width, so the long walls (horizontals = dots, verticals = bar line) and
+    the floor mat (W-dir in the page = line, L-dir end-on = dot) tag. The
+    top rectangle is the grate frame casting, not a hoop, and no top slab
+    steel is drawn: 404, S500, S501 stay off, as do the short-wall bars."""
+
+    @pytest.fixture(scope="class")
+    def ee(self):
+        return _g_inlet_sheet("G6", "E-E")
+
+    def test_exactly_the_exposed_marks(self, ee):
+        assert set(ee) == {"401", "403", "S400", "S401"}
+        for off in ("404", "S500", "S501", "400", "402"):
+            assert off not in ee
+
+    def test_dot_vs_line(self, ee):
+        assert ee["401"]["kind"] == "dot" and ee["S401"]["kind"] == "dot"
+        assert ee["403"]["kind"] == "vline" and ee["S400"]["kind"] == "hline"
+
+    def test_mat_rows_have_distinct_targets(self, ee):
+        assert abs(ee["S400"]["ax"] - ee["S401"]["ax"]) > 20
+        assert abs(ee["S400"]["ay"] - ee["S401"]["ay"]) < 6
+
+    def test_nothing_lands_on_the_frame_casting_or_the_pipe(self, ee):
+        # frame casting: the top of the view; pipe ring: the middle of the
+        # interior. Every anchor is on a wall column or the floor mat.
+        ys = [it["ay"] for it in ee.values()]
+        top = max(ys)
+        for m, it in ee.items():
+            assert it["ay"] < top + 1                       # nothing above the wall dots
+        for m in ("401", "403"):
+            assert 0.35 < ee[m]["ay"] / top < 1.01, m       # on the walls, not the top
+        floor_y = ee["S400"]["ay"]
+        for m in ("S400", "S401"):
+            assert abs(ee[m]["ay"] - floor_y) < 6            # on the mat, not the pipe
+        zm = bar_zones.zone_map_all("G Inlet", "Section E-E (D72B)")
+        zones = {zm[f"{it['bar'].source_rule}|{it['bar'].rule_mark}"][0][0] for it in ee.values()}
+        assert zones == {"wall_upper", "wall_right", "floor", "floor_across"}
+        assert "grate_level" not in zones and "pipe_opening" not in zones
+
+    def test_subtitles_keep_the_row_spacing(self, ee):
+        from web.pdf_shopdrawings import short_note
+        got = {m: short_note(it["note"], it["bar"].notes) for m, it in ee.items()}
+        assert got == {"401": "wall horiz long @12oc", "403": "wall vert long @12oc",
+                       "S400": "bottom mat W-dir @12oc", "S401": "bottom mat L-dir @12oc"}

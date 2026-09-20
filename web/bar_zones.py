@@ -346,19 +346,38 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         },
 
         # -- G6: G4 in #4, same slope ---------------------------------------
-        ("rule_g6_wall_bars",  "W1"):  ("wall_short",
-                                        "wall horiz short @12\" oc, 1' hook EE"),
-        ("rule_g6_wall_bars",  "W2"):  ("wall_long",
-                                        "wall horiz long @12\" oc, 1' hook EE"),
-        ("rule_g6_wall_bars",  "V1"):  ("wall_short",
-                                        "wall vert short @12\" oc, 1' tail"),
-        ("rule_g6_wall_bars",  "V2"):  ("wall_long",
-                                        "wall vert long @12\" oc, 1' tail"),
-        ("rule_g6_top_slab",   "A1"):   ("deck", "top slab A bars @5\" oc"),
-        ("rule_g6_top_slab",   "B1"):  ("deck", "top slab B bars @5\" oc"),
-        ("rule_g6_bottom_mat", "BM1"): ("floor", "bottom mat, W direction @12\" oc"),
-        ("rule_g6_bottom_mat", "BM2"): ("floor", "bottom mat, L direction @12\" oc"),
-        ("rule_g6_hoops",      "HP"):  ("grate_level", "#4 hoops @5\" oc"),
+        # Section E-E is cut across the width: the LONG walls are in
+        # section (horizontals = wall dots, verticals = wall bar line), the
+        # W-dir mat bar lies in the page (floor line) and the L-dir mat is
+        # end-on (floor dots). The top slab, hoops and short-wall bars are
+        # not drawn on E-E. (PROPOSED 2026-09-19.)
+        ("rule_g6_wall_bars",  "W1"):  {
+            "*": ("wall_short", "wall horiz short @12\" oc, 1' hook EE"),
+            "Section E-E (D72B)": None},
+        ("rule_g6_wall_bars",  "W2"):  {
+            "*": ("wall_long", "wall horiz long @12\" oc, 1' hook EE"),
+            "Section E-E (D72B)": ("wall_upper", "wall horiz long @12\" oc, 1' hook EE")},
+        ("rule_g6_wall_bars",  "V1"):  {
+            "*": ("wall_short", "wall vert short @12\" oc, 1' tail"),
+            "Section E-E (D72B)": None},
+        ("rule_g6_wall_bars",  "V2"):  {
+            "*": ("wall_long", "wall vert long @12\" oc, 1' tail"),
+            "Section E-E (D72B)": ("wall_right", "wall vert long @12\" oc, 1' tail")},
+        ("rule_g6_top_slab",   "A1"):  {
+            "*": ("deck", "top slab A bars @5\" oc"),
+            "Section E-E (D72B)": None},
+        ("rule_g6_top_slab",   "B1"):  {
+            "*": ("deck", "top slab B bars @5\" oc"),
+            "Section E-E (D72B)": None},
+        ("rule_g6_bottom_mat", "BM1"): {
+            "*": ("floor", "bottom mat W-dir @12\" oc"),
+            "Section E-E (D72B)": ("floor_across", "bottom mat W-dir @12\" oc, in the page")},
+        ("rule_g6_bottom_mat", "BM2"): {
+            "*": ("floor", "bottom mat L-dir @12\" oc"),
+            "Section E-E (D72B)": ("floor", "bottom mat L-dir @12\" oc, end-on")},
+        ("rule_g6_hoops",      "HP"):  {
+            "*": ("grate_level", "#4 hoops @5\" oc"),
+            "Section E-E (D72B)": None},
     },
     # Retaining Wall Type 1 (B3-1A/B/C). The view is the real B3-1A section, so
     # zones are calibrated 0..1 image coords rather than drawing units.
