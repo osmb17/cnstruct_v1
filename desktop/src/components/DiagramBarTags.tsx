@@ -33,10 +33,18 @@ import type { Bar } from '../types'
 import type { DiagramZone, TagLayout } from '../api'
 import { shortNote } from './tagText'
 import {
-  placeTag, laneFor, layoutLane, layoutSideLane, nearestOnBox, rectContains,
-  MIN_ARROWHEAD_SIZE, LEADER_STROKE_PX, MIN_VISIBLE_LEADER_LENGTH, MIN_TAG_TARGET_CLEARANCE,
-  REACHES, NARROW_CANVAS, TAG_GAP, type Rect, type Pt, type Lanes, type LaneItem, type LaneSide,
+  placeTag, nearestOnBox, rectContains, MIN_ARROWHEAD_SIZE, LEADER_STROKE_PX,
+  MIN_VISIBLE_LEADER_LENGTH, MIN_TAG_TARGET_CLEARANCE, REACHES, NARROW_CANVAS, type Rect, type Pt,
 } from './tagPlacement'
+
+// Mobile overrides (Dane, 2026-09-20, on an iPhone): only the congested G2
+// calls are nudged to a clear approach. The physical anchor is untouched;
+// this is presentation only, keyed by view + mark. All other calls retain the
+// approved desktop placement and the server's existing direction.
+const MOBILE_APPROACH: Record<string, Record<string, string>> = {
+  'Section C-C (D72B)': { '505': 'left', '506': 'above-right', '400': 'above', '502': 'left' },
+  'Section H-H (D72B)': { '502': 'right', '505': 'left', '600': 'left' },
+}
 import { resolveLanding } from './leaderLanding'
 
 export interface Props {
@@ -53,6 +61,8 @@ export interface Props {
   selectedIndex: number | null
   showAll: boolean
   onSelect?: (i: number | null) => void
+  /** the view's name, for the mobile overrides; optional */
+  viewName?: string
 }
 
 interface Placed {
@@ -70,8 +80,6 @@ interface Placed {
   fy: number
   tx: number          // leader landing: the anchor, or a clean run of its stroke
   ty: number
-  ex?: number         // dogleg elbow (lane layout): label -> elbow -> landing
-  ey?: number
 }
 
 export const zoneKey = (b: Bar) => `${b.source_rule}|${b.rule_mark ?? ''}`
@@ -204,12 +212,11 @@ export function inkAlongSeg(g: InkGrid, a: Pt, b: Pt, cw: number, ch: number, sk
 }
 
 export default function DiagramBarTags({
-  bars, barZones, zones, tagLayout, barZonesAll, hoveredIndex, selectedIndex, showAll, onSelect,
+  bars, barZones, zones, tagLayout, barZonesAll, hoveredIndex, selectedIndex, showAll, onSelect, viewName,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const tagRefs = useRef<Map<number, HTMLDivElement>>(new Map())
   const sizes = useRef<Map<number, { w: number; h: number }>>(new Map())
-  // canvas size and the image's aspect; the image rect is derived below
   const [canvas, setBox] = useState({ w: 0, h: 0, ar: 0 })
   const [, remeasure] = useState(0)
   const [ink, setInk] = useState<InkGrid | null>(null)
@@ -236,25 +243,22 @@ export default function DiagramBarTags({
     if (!el) return
     const measure = () => {
       const img = el.querySelector('img') as HTMLImageElement | null
-      const next = {
-        w: el.clientWidth, h: el.clientHeight,
-        ar: img && img.naturalWidth ? img.naturalHeight / img.naturalWidth : 0,
-      }
-      // same numbers: no state change (a fresh object every notification
-      // would re-render, re-measure and notify again, without end)
+      const next = { w: el.clientWidth, h: el.clientHeight,
+                     ar: img && img.naturalWidth ? img.naturalHeight / img.naturalWidth : 0 }
       setBox((cur) => (cur.w === next.w && cur.h === next.h && cur.ar === next.ar) ? cur : next)
     }
     measure()
-    // border-box: the lanes (below) are padding on the canvas
     const ro = new ResizeObserver(measure)
     ro.observe(el, { box: 'border-box' })
     const img = el.querySelector('img')
-    if (img) {
-      ro.observe(img, { box: 'border-box' })
-      img.addEventListener('load', measure)
-    }
+    img?.addEventListener('load', measure)
     return () => { ro.disconnect(); img?.removeEventListener('load', measure) }
   }, [])
+
+  // The mobile pass changes only selected approaches. The image/canvas stays
+  // at its normal size so the steel and its normalized anchors do not move.
+  const narrow = canvas.w > 0 && canvas.w < NARROW_CANVAS
+  const box = { w: canvas.w, h: canvas.h, ix: 0, iy: 0, iw: canvas.w, ih: canvas.h }
 
   // The drawing's ink, for the whitespace preference. Re-sampled when the
   // sibling <img> changes source (a new view).
@@ -271,42 +275,12 @@ export default function DiagramBarTags({
   const visible = (i: number) =>
     showAll || selectedIndex === i || hoveredIndex === i
 
-  // Narrow presentation (a phone): labels reflow into lanes around the
-  // drawing instead of shrinking onto it. Fixed lane geometry, so nothing
-  // measured feeds back into the layout that produced it: two rows of
-  // two-line notes above and below, and a side lane the CSS wraps side
-  // notes into. The canvas grows by the lanes (CSS vars on the parent) and
-  // the image rect follows from the canvas width and the image's aspect.
-  const narrow = canvas.w > 0 && canvas.w < NARROW_CANVAS
-  const ROW_H = 30 + TAG_GAP
-  const LANE_ROWS = 3
-  const laneTB = narrow ? LANE_ROWS * ROW_H + TAG_GAP : 0
-  const sideW = narrow ? Math.max(0, Math.min(80, Math.floor((canvas.w - 190) / 2))) : 0
-  const iw = Math.max(0, canvas.w - 2 * sideW)
-  const box = { w: canvas.w, h: canvas.h, ix: sideW, iy: laneTB, iw, ih: iw * canvas.ar }
-  useLayoutEffect(() => {
-    const el = wrapRef.current?.parentElement
-    if (!el) return
-    el.classList.toggle('has-tag-lanes', narrow)
-    const set = (k: string, v: string) => { if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v) }
-    set('--tag-lane-top', `${laneTB}px`)
-    set('--tag-lane-bottom', `${laneTB}px`)
-    set('--tag-lane-side', `${sideW}px`)
-  }, [narrow, laneTB, sideW])
-  useLayoutEffect(() => () => {
-    const el = wrapRef.current?.parentElement
-    if (!el) return
-    el.classList.remove('has-tag-lanes')
-    for (const k of ['--tag-lane-top', '--tag-lane-bottom', '--tag-lane-side']) el.style.removeProperty(k)
-  }, [])
-
   // Without a server suggestion, fall back to "outward, level": away from the
   // middle of the registered zones, which is where the drawing sits.
   const xs = Object.values(zones).map((z) => z.x)
   const cx = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0.5
 
   const items: Placed[] = []
-  const laneOf = new Map<number, LaneSide>()
   if (box.w > 0) {
     const order = taggableBars(bars, barZones, zones).filter(visible)
     // Top of the drawing first, so rows of tags read in order and a crowded
@@ -315,9 +289,8 @@ export default function DiagramBarTags({
     // level note on the row under it, so the level one slides down to make
     // room instead of the upper one being pushed into the title (Junction
     // A-A roof, composition A, 2026-09-19).
-    // anchors are fractions of the IMAGE; the canvas may carry lanes around it
-    const AX = (z: DiagramZone) => box.ix + z.x * box.iw
-    const AY = (z: DiagramZone) => box.iy + z.y * box.ih
+    const AX = (z: DiagramZone) => z.x * box.w
+    const AY = (z: DiagramZone) => z.y * box.h
     const labelY = (z: DiagramZone) => {
       const h = hintFromApproach(z.from)
       return AY(z) + (h ? h.uy * REACHES[0] : 0)
@@ -336,28 +309,11 @@ export default function DiagramBarTags({
     const anchors: Pt[] = Object.values(zones).map((z) => ({ x: AX(z), y: AY(z) }))
     const placedBoxes: Rect[] = []
     const leaders: [Pt, Pt][] = []
-    // ink helpers work in image px: translate canvas rects/points to the image
-    const toImgR = (r: Rect): Rect => ({ x: r.x - box.ix, y: r.y - box.iy, w: r.w, h: r.h })
-    const toImgP = (p: Pt): Pt => ({ x: p.x - box.ix, y: p.y - box.iy })
-    const inkFn = ink ? (r: Rect) => inkUnder(ink, toImgR(r), box.iw, box.ih) : undefined
-    const inkAlong = ink ? (a: Pt, b: Pt) => inkAlongSeg(ink, toImgP(a), toImgP(b), box.iw, box.ih) : undefined
-    const exterior = ink ? (r: Rect) => isExterior(ink, toImgR(r), box.iw, box.ih) : undefined
-    const titleBottom = box.iy + (ink ? titleBand(ink) * box.ih : 0)
-    // Lanes (a phone). The lanes judge "outer third" against the STEEL: the
-    // box spanned by every anchor on the view (the sheet's margins and
-    // dimension chains would otherwise pull a wall into the middle).
-    const lanes: Lanes | null = narrow ? {
-      top: { edge: box.iy, rows: LANE_ROWS, rowH: ROW_H },
-      bottom: { edge: box.iy + box.ih, rows: LANE_ROWS, rowH: ROW_H },
-    } : null
-    const axs = anchors.map((p) => p.x), ays = anchors.map((p) => p.y)
-    const steelRect: Rect = axs.length
-      ? { x: Math.min(...axs), y: Math.min(...ays),
-          w: Math.max(1, Math.max(...axs) - Math.min(...axs)), h: Math.max(1, Math.max(...ays) - Math.min(...ays)) }
-      : { x: box.ix, y: box.iy, w: box.iw, h: box.ih }
-    const laneItems: Record<LaneSide, LaneItem[]> = { top: [], bottom: [], left: [], right: [] }
-    const pending: { i: number; name: string; note: string; ax: number; ay: number
-                     size: { w: number; h: number }; kind?: string }[] = []
+    const inkFn = ink ? (r: Rect) => inkUnder(ink, r, box.w, box.h) : undefined
+    const inkAlong = ink ? (a: Pt, b: Pt) => inkAlongSeg(ink, a, b, box.w, box.h) : undefined
+    const exterior = ink ? (r: Rect) => isExterior(ink, r, box.w, box.h) : undefined
+    const titleBottom = ink ? titleBand(ink) * box.h : 0
+    const mobile = narrow && viewName ? MOBILE_APPROACH[viewName] : undefined
     for (const { i, name, note } of slots) {
       {
         const z = zones[name]
@@ -365,24 +321,11 @@ export default function DiagramBarTags({
         // A detailer's approach on the zone ("from:right", "from:below")
         // is the hint itself and is held to; otherwise the server's outward
         // guess, or level away from the drawing's middle.
-        const said = hintFromApproach(z.from)
+        const said = hintFromApproach(mobile?.[bars[i].mark] ?? z.from)
         const hint = said ?? (lay ? { ux: lay.ux, uy: lay.uy } : { ux: z.x >= cx ? 1 : -1, uy: 0 })
         const strict = said !== null
         const size = sizes.current.get(i) ?? { w: 96, h: 26 }
         const ax = AX(z), ay = AY(z)
-        if (lanes) {
-          // a phone: the label goes to a lane (laid out below, all at once);
-          // its lane is the detailer's approach or where its steel sits,
-          // never the server's outward guess
-          // the detailer's approach first, then the server's outward
-          // direction for the zone (perpendicular to the steel, clear of
-          // ink), then where the steel sits
-          const which = laneFor(said, ax, ay, steelRect, lay ? { ux: lay.ux, uy: lay.uy } : null)
-          laneItems[which].push({ key: `${i}|${name}`, ax, ay, w: size.w, h: size.h })
-          pending.push({ i, name, note, ax, ay, size, kind: z.kind })
-          laneOf.set(i, which)
-          continue
-        }
         const pick = placeTag({
           ax, ay, w: size.w, h: size.h, cw: box.w, ch: box.h, hint, strict, titleBottom,
           placed: placedBoxes, leaders,
@@ -396,7 +339,7 @@ export default function DiagramBarTags({
         let from = pick.from, tip: Pt = { x: ax, y: ay }
         const landing = resolveLanding(tip, z.kind, ink ? {
           ink: (x, y) => {
-            const gx = Math.floor((x - box.ix) / box.iw * ink.cols), gy = Math.floor((y - box.iy) / box.ih * ink.rows)
+            const gx = Math.floor(x / box.w * ink.cols), gy = Math.floor(y / box.h * ink.rows)
             return gx >= 0 && gx < ink.cols && gy >= 0 && gy < ink.rows && ink.bits[gy * ink.cols + gx] === 1
           },
         } : null, pick.box)
@@ -416,51 +359,6 @@ export default function DiagramBarTags({
         })
         placedBoxes.push(pick.box)
         leaders.push([from, tip])
-      }
-    }
-    if (lanes) {
-      const placedLane = [
-        ...layoutLane(laneItems.top, lanes.top, 'top', box.w),
-        ...layoutLane(laneItems.bottom, lanes.bottom, 'bottom', box.w),
-        ...layoutSideLane(laneItems.left, 'left', 0, box.ix - TAG_GAP, box.h),
-        ...layoutSideLane(laneItems.right, 'right', box.ix + box.iw + TAG_GAP, box.w, box.h),
-      ]
-      for (const p of placedLane) {
-        const s = pending.find((q) => `${q.i}|${q.name}` === p.key)!
-        // the tip may still move to a clean run of the same stroke
-        let tip: Pt = p.tip
-        const inkAt = ink ? (x: number, y: number) => {
-          const gx = Math.floor((x - box.ix) / box.iw * ink.cols), gy = Math.floor((y - box.iy) / box.ih * ink.rows)
-          return gx >= 0 && gx < ink.cols && gy >= 0 && gy < ink.rows && ink.bits[gy * ink.cols + gx] === 1
-        } : null
-        const landing = resolveLanding(tip, s.kind, inkAt ? { ink: inkAt } : null, p.box)
-        if (landing.moved) tip = { x: landing.x, y: landing.y }
-        const side = laneOf.get(s.i) === 'left' || laneOf.get(s.i) === 'right'
-        if (side && s.kind === 'vline' && inkAt) {
-          // a side note on a vertical bar lands LEVEL with itself where the
-          // same bar runs on (within a hand's reach of the anchor), so three
-          // notes on neighbouring bars do not converge on one spot
-          let want = Math.min(Math.max(p.from.y, s.ay - 40), s.ay + 40)
-          // never slide past a neighbouring note's bar: the leaders would cross
-          for (const o of laneItems[laneOf.get(s.i)!]) {
-            if (o.key === p.key) continue
-            if (o.ay > s.ay && o.ay - 12 < want) want = Math.max(s.ay, o.ay - 12)
-            if (o.ay < s.ay && o.ay + 12 > want) want = Math.min(s.ay, o.ay + 12)
-          }
-          const step = want > s.ay ? 1 : -1
-          const onBar = (y: number) => inkAt(s.ax, y) || inkAt(s.ax - 1, y) || inkAt(s.ax + 1, y)
-          let y = want
-          while ((y - s.ay) * step > 0 && !onBar(y)) y -= step * 2
-          tip = { x: s.ax, y }
-        }
-        // a plumb leader straight over its bar, or a side note, needs no elbow
-        const straight = Math.abs(p.from.x - tip.x) < 1 || (p.elbow.x === p.from.x && p.elbow.y === p.from.y)
-        items.push({
-          i: s.i, bar: bars[s.i], note: s.note, short: shortNote(s.note, bars[s.i].notes),
-          ax: s.ax, ay: s.ay, x: p.box.x, y: p.box.y, w: s.size.w, h: s.size.h,
-          fx: p.from.x, fy: p.from.y, tx: tip.x, ty: tip.y,
-          ex: straight ? undefined : p.elbow.x, ey: straight ? undefined : p.elbow.y,
-        })
       }
     }
   }
@@ -488,20 +386,12 @@ export default function DiagramBarTags({
         {items.map((it) => {
           // Shaft from the label edge to the landing (the anchor, or a clean
           // run of the same bar); the marker draws the head with its tip there.
-          const cls = hoveredIndex === it.i ? 'is-on' : selectedIndex === it.i ? 'is-selected' : undefined
-          if (it.ex !== undefined && it.ey !== undefined) {
-            return (
-              <polyline key={`${it.i}-${it.ax}-${it.ay}`}
-                        points={`${it.fx},${it.fy} ${it.ex},${it.ey} ${it.tx},${it.ty}`}
-                        fill="none" strokeWidth={LEADER_STROKE_PX}
-                        markerEnd="url(#bar-tag-head)" className={cls} />
-            )
-          }
           return (
             <line key={`${it.i}-${it.ax}-${it.ay}`} x1={it.fx} y1={it.fy} x2={it.tx} y2={it.ty}
                   strokeWidth={LEADER_STROKE_PX}
                   markerEnd="url(#bar-tag-head)"
-                  className={cls} />
+                  className={hoveredIndex === it.i ? 'is-on'
+                    : selectedIndex === it.i ? 'is-selected' : undefined} />
           )
         })}
       </svg>
@@ -513,7 +403,6 @@ export default function DiagramBarTags({
             else tagRefs.current.delete(it.i)
           }}
           className={'bar-tag'
-            + (laneOf.get(it.i) ? ` in-lane-${laneOf.get(it.i)}` : '')
             + (hoveredIndex === it.i ? ' is-on' : '')
             + (selectedIndex === it.i ? ' is-selected' : '')}
           style={{ left: it.x, top: it.y }}
