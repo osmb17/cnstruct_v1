@@ -267,18 +267,39 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_g3_wall_bars",  "CH"):  ("curb", "horizontal in the curb"),
 
         # -- G4: live L1, standard box width, hoops at the grate ------------
-        ("rule_g4_wall_bars",  "W1"):  ("wall_short",
-                                        "wall horiz, short walls @12\" oc, 1' hook EE"),
-        ("rule_g4_wall_bars",  "W2"):  ("wall_long",
-                                        "wall horiz, long walls @12\" oc, 1' hook EE"),
-        ("rule_g4_wall_bars",  "V1"):  ("wall_short",
-                                        "verts, short walls @12\" oc, 1' tail"),
-        ("rule_g4_wall_bars",  "V2"):  ("wall_long",
-                                        "verts, long walls @12\" oc, 1' tail"),
-        ("rule_g4_top_slab",   "A1"):   ("deck", "top slab A bars @5\" oc"),
-        ("rule_g4_top_slab",   "B1"):  ("deck", "top slab B bars @5\" oc"),
-        ("rule_g4_bottom_mat", "BM1"): ("floor", "bottom mat, W direction @12\" oc"),
-        ("rule_g4_bottom_mat", "BM2"): ("floor", "bottom mat, L direction @12\" oc"),
+        # Section H-H (the G2/G4 sheet) is cut ALONG L1, so the wall it
+        # shows is a SHORT wall: its horizontals are the wall's dots and its
+        # verticals the outer wall line (the 1' tail turns over the slab).
+        # The long walls, and the bottom mat, are not in the cut: no mark.
+        # The slab families follow the base's own note, "hoop type A +
+        # lower 'A' bars": A bars are the lower dot row, B bars the upper.
+        # (PROPOSED 2026-09-19, awaiting Waldo's visual approval.)
+        ("rule_g4_wall_bars",  "W1"):  {
+            "*": ("wall_short", "wall horiz, short walls @12\" oc, 1' hook EE"),
+            "Section H-H (D72B)": ("wall_upper",
+                                   "wall horiz, short walls @12\" oc, 1' hook EE")},
+        ("rule_g4_wall_bars",  "W2"):  {
+            "*": ("wall_long", "wall horiz, long walls @12\" oc, 1' hook EE"),
+            "Section H-H (D72B)": None},
+        ("rule_g4_wall_bars",  "V1"):  {
+            "*": ("wall_short", "verts, short walls @12\" oc, 1' tail"),
+            "Section H-H (D72B)": ("corner_outside",
+                                   "verts, short walls @12\" oc, 1' tail")},
+        ("rule_g4_wall_bars",  "V2"):  {
+            "*": ("wall_long", "verts, long walls @12\" oc, 1' tail"),
+            "Section H-H (D72B)": None},
+        ("rule_g4_top_slab",   "A1"):  {
+            "*": ("deck", "top slab A bars @5\" oc"),
+            "Section H-H (D72B)": ("gutter", "top slab A bars @5\" oc, lower row")},
+        ("rule_g4_top_slab",   "B1"):  {
+            "*": ("deck", "top slab B bars @5\" oc"),
+            "Section H-H (D72B)": ("deck", "top slab B bars @5\" oc, upper row")},
+        ("rule_g4_bottom_mat", "BM1"): {
+            "*": ("floor", "bottom mat, W direction @12\" oc"),
+            "Section H-H (D72B)": None},
+        ("rule_g4_bottom_mat", "BM2"): {
+            "*": ("floor", "bottom mat, L direction @12\" oc"),
+            "Section H-H (D72B)": None},
         ("rule_g4_hoops",      "HP"):  ("grate_level", "#4 hoops @5\" oc"),
 
         # -- G5: G1 plus a curb, verticals spliced with offset dowels -------

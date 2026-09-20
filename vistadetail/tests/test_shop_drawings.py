@@ -316,3 +316,47 @@ class TestJunctionSectionAARoof:
                     assert not (a[0] < b[0] + b[2] and b[0] < a[0] + a[2]
                                 and a[1] < b[1] + b[3] and b[1] < a[1] + a[3])
 
+
+
+class TestG4SectionHH:
+    """G4 Section H-H (D72B), approved 2026-09-19: the cut runs along L1, so
+    the short wall's horizontals (dots) and verticals (outer line) tag, the
+    slab B bars on the upper dot row, A bars on the lower row, the hoop on
+    its right leg. Long-wall bars and the bottom mat are not in the cut."""
+
+    @pytest.fixture(scope="class")
+    def hh(self):
+        from reportlab.lib.pagesizes import landscape, letter
+        from reportlab.lib.units import inch
+        t = TEMPLATE_REGISTRY["G Inlet"]
+        raw = {f.name: f.default for f in t.inputs if f.default is not None}
+        raw["inlet_type"] = "G4"
+        with contextlib.redirect_stdout(io.StringIO()):
+            bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+        gallery = diagram_gallery.render_gallery(
+            t.name, diagram_gallery.add_diagram_annotations(raw))
+        zm = lambda vn: (bar_zones.zone_map_all(t.name, vn)
+                         or bar_zones.zone_map_all(t.name))
+        with contextlib.redirect_stdout(io.StringIO()):
+            pages = build_pages(gallery, bars, zm, t.name,
+                                landscape(letter)[0] - 1.1 * inch,
+                                landscape(letter)[1] - 1.1 * inch)
+        i = [k for k, v in enumerate(gallery) if "H-H" in v["name"]][0]
+        page = [p for p in pages if isinstance(p, TaggedDiagram)][i]
+        page.wrap(0, 0)
+        return {it["bar"].mark: it for it in page._placed}
+
+    def test_only_the_exposed_families_are_tagged(self, hh):
+        assert set(hh) == {"S501", "S500", "400", "502", "500"}
+
+    def test_each_mark_is_on_its_own_physical_target(self, hh):
+        zm = bar_zones.zone_map_all("G Inlet", "Section H-H (D72B)")
+        want = {"S501": "deck", "S500": "gutter", "400": "grate_level",
+                "502": "corner_outside", "500": "wall_upper"}
+        for m, zone in want.items():
+            it = hh[m]
+            key = f"{it['bar'].source_rule}|{it['bar'].rule_mark}"
+            assert zm[key][0][0] == zone, m
+        assert hh["S501"]["kind"] == hh["S500"]["kind"] == hh["500"]["kind"] == "dot"
+        assert hh["400"]["kind"] == hh["502"]["kind"] == "vline"
+        assert hh["S501"]["ay"] > hh["S500"]["ay"]        # upper row above lower row
