@@ -1043,3 +1043,91 @@ class TestGTZeroMarks:
         if hasattr(diagram_gen, f"_diag_{gt}_inlet"):
             src = inspect.getsource(getattr(diagram_gen, f"_diag_{gt}_inlet"))
             assert "mark_zones=False" in src
+
+
+class TestStraightHeadwallD89:
+    """Straight Headwall, Typical Section (D89), frozen 2026-09-20 (Option 1:
+    positional marks kept; Waldo's 2026-09-13 handwritten sheet is placement
+    evidence, not numbering authority). Section across the wall: bars along
+    the wall are DOTS, bars bent across it are LINES. S402 (front vertical)
+    and 400 (back C-bar through R=9") are separate LINE targets; S400
+    (bottom transverse) and S500 (top d-bars) are separate LINE targets;
+    S401 is a footing dot, S403 a wall dot, S501 the top-of-wall dot. The
+    handwritten "404" has no row (NO ROW = NO MARK); spreaders / standees
+    are not drawn and never called out."""
+
+    VIEW = "Typical Section (D89)"
+
+    @pytest.fixture(scope="class")
+    def sheet(self):
+        return _d72e_sheet("Straight Headwall", "Typical Section")
+
+    def test_visible_and_off_marks(self, sheet):
+        items, bars = sheet
+        assert set(items) == {"S501", "S403", "S402", "400", "S500", "S401", "S400"}
+        assert {b.mark for b in bars} >= {"401", "402"}
+        assert "401" not in items and "402" not in items and "404" not in items
+        for b in bars:
+            if b.rule_mark in ("WS", "ST"):
+                assert bar_zones.zone_for("Straight Headwall", b.source_rule, b.rule_mark,
+                                          view=self.VIEW)[0] is None
+
+    def test_kinds(self, sheet):
+        items, _ = sheet
+        for m in ("S501", "S403", "S401"):
+            assert items[m]["kind"] == "dot", m
+        for m in ("S402", "400", "S500", "S400"):
+            assert items[m]["kind"] in ("vline", "hline"), m
+        assert items["S402"]["kind"] == items["400"]["kind"] == "vline"
+        assert items["S500"]["kind"] == items["S400"]["kind"] == "hline"
+
+    def test_families_and_zones(self, sheet):
+        items, _ = sheet
+        zm = bar_zones.zone_map_all("Straight Headwall", self.VIEW)
+        want = {"S501": ("TW", "stem_top"), "S403": ("LW", "wall_face"),
+                "S402": ("VW", "stem_face_air"), "400": ("CB", "stem_face_earth"),
+                "S500": ("D1", "footing_heel"), "S401": ("LI", "footing_toe"),
+                "S400": ("TF", "floor")}
+        for m, (rule_mark, zone) in want.items():
+            b = items[m]["bar"]
+            assert b.rule_mark == rule_mark, m
+            assert zm[f"{b.source_rule}|{b.rule_mark}"][0][0] == zone, m
+
+    def test_distinct_physical_targets(self, sheet):
+        items, _ = sheet
+        # front vertical vs back C-bar: two bar lines, the C-bar on the earth
+        # (right) face, the vertical on the exposed (left) face
+        assert items["400"]["ax"] - items["S402"]["ax"] > 10
+        assert items["400"]["from"] == "right" and items["S402"]["from"] == "left"
+        # d-bars ride the footing TOP bar, transverse the BOTTOM bar
+        assert items["S500"]["ay"] - items["S400"]["ay"] > 12
+        # the longitudinal dot sits in the toe, left of the stem, on the bottom row
+        assert items["S401"]["ax"] < items["S402"]["ax"] - 10
+        assert abs(items["S401"]["ay"] - items["S400"]["ay"]) < 6
+        # the wall horizontal dot and the top-of-wall dot are on the front column
+        assert abs(items["S403"]["ax"] - items["S501"]["ax"]) < 4
+        assert items["S501"]["ay"] > items["S403"]["ay"] + 40
+
+    def test_c_bar_lands_on_the_bar_that_bends_through_r9(self, sheet):
+        # the ink spec for the C-bar is the back-face vline of this base; the
+        # base draws that line curving into the footing at "R=9"" and no
+        # other vertical bar does
+        src = inspect.getsource(diagram_gen._d89_section_png)
+        assert '("stem_face_earth", ("vline",  0.367, 0.645, 0.008, "from:right"))' in src
+        assert '("stem_face_air",   ("vline",  0.333, 0.645, 0.008, "from:left"))' in src
+
+    def test_approaches(self, sheet):
+        items, _ = sheet
+        assert items["S403"]["from"] == "left"
+        assert items["S500"]["from"] == "above"
+
+    def test_subtitles_from_live_rows(self, sheet):
+        items, bars = sheet
+        sub = {m: it["lines"][1][0] for m, it in items.items()}
+        assert sub["400"] == "c-bars @12oc"
+        assert sub["S400"] == "footing transv @12oc"
+        assert sub["S500"] == "d-bars @8oc"          # D89A d_p at the default H
+        for m in ("S401", "S402", "S403", "S501"):
+            assert "@" not in sub[m], (m, sub[m])
+        for s in sub.values():
+            assert "@?" not in s and "@None" not in s and s.count("@") <= 1

@@ -1398,10 +1398,10 @@ def _d89_section_png(case: str, row: dict, H_in: float) -> bytes | None:
     # spreader row was struck.
     _register_ink_zones(ax, img, [
         ("stem_top",        ("dot_in", 0.32, 0.77, 0.38, 0.80, 0)),
-        ("wall_face",       ("dot_in", 0.32, 0.60, 0.345, 0.72, -1)),
+        ("wall_face",       ("dot_in", 0.32, 0.60, 0.345, 0.72, -1, "from:left")),
         ("stem_face_air",   ("vline",  0.333, 0.645, 0.008, "from:left")),
         ("stem_face_earth", ("vline",  0.367, 0.645, 0.008, "from:right")),
-        ("footing_heel",    ("hline",  0.545, 0.342, 0.010)),
+        ("footing_heel",    ("hline",  0.545, 0.342, 0.010, "from:above")),
         ("footing_toe",     ("dot_in", 0.20, 0.28, 0.32, 0.31, 0)),
         ("floor",           ("hline",  0.560, 0.298, 0.010)),
     ])
