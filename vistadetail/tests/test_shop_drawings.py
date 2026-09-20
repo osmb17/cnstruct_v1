@@ -837,3 +837,81 @@ class TestGOGDOStandardPlans:
         assert set(items) == {"501", "402", "400", "S600", "S601"}
         assert items["501"]["kind"] == items["402"]["kind"] == items["S601"]["kind"] == "dot"
         assert items["400"]["kind"] == "vline" and items["S600"]["kind"] == "hline"
+
+
+class TestOSSectionAA:
+    """OS Section A-A (D72A), frozen 2026-09-20: the parametric box section
+    drawn from the Caltrans sheet. The cut walls are the 3'-6" (length)
+    walls, so 501 / 402 tag their dots and 400 the wall bar line; the 3'-6"
+    mat bars are the in-page floor line (S500, ABOVE the vertical tails) and
+    the 4'-0" ones its end-on dots (S501). 500 / 401 (width walls) are off."""
+
+    @pytest.fixture(scope="class")
+    def aa(self):
+        from reportlab.lib.pagesizes import landscape, letter
+        from reportlab.lib.units import inch
+        t = TEMPLATE_REGISTRY["OS Inlet"]
+        raw = {f.name: f.default for f in t.inputs if f.default is not None}
+        with contextlib.redirect_stdout(io.StringIO()):
+            bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+        gallery = diagram_gallery.render_gallery(
+            t.name, diagram_gallery.add_diagram_annotations(raw))
+        view = next(v for v in gallery if v["name"] == "Section A-A (D72A)")
+        zm = lambda vn: (bar_zones.zone_map_all(t.name, vn)
+                         or bar_zones.zone_map_all(t.name))
+        with contextlib.redirect_stdout(io.StringIO()):
+            pages = build_pages(gallery, bars, zm, t.name,
+                                landscape(letter)[0] - 1.1 * inch,
+                                landscape(letter)[1] - 1.1 * inch)
+        i = gallery.index(view)
+        page = [p for p in pages if isinstance(p, TaggedDiagram)][i]
+        page.wrap(0, 0)
+        return {it["bar"].mark: it for it in page._placed}, view["zones"], bars
+
+    def test_exactly_the_exposed_marks(self, aa):
+        items, _, _ = aa
+        assert set(items) == {"501", "402", "400", "S500", "S501"}
+        assert "500" not in items and "401" not in items
+
+    def test_kinds_zones_and_approaches(self, aa):
+        items, zones, _ = aa
+        zm = bar_zones.zone_map_all("OS Inlet", "Section A-A (D72A)")
+        want = {"501": ("wall_upper", "dot", "left"), "402": ("wall_lower", "dot", "left"),
+                "400": ("wall_perimeter", "vline", "left"),
+                "S500": ("floor_across", "hline", "below"), "S501": ("floor", "dot", "below")}
+        for m, (zone, kind, frm) in want.items():
+            it = items[m]
+            assert zm[f"{it['bar'].source_rule}|{it['bar'].rule_mark}"][0][0] == zone, m
+            assert it["kind"] == kind and it["from"] == frm, m
+        assert set(zones) == {"wall_upper", "wall_lower", "wall_perimeter", "floor_across", "floor"}
+
+    def test_left_wall_stack_and_the_mat_targets(self, aa):
+        items, _, _ = aa
+        # all three wall marks on the left wall column, 501 highest, 400 on a run below 402
+        assert abs(items["501"]["ax"] - items["402"]["ax"]) < 4
+        assert items["501"]["ay"] > items["402"]["ay"] > items["400"]["ay"]
+        # the mat marks share the mat elevation and are distinct targets
+        assert abs(items["S500"]["ay"] - items["S501"]["ay"]) < 4
+        assert items["S501"]["ax"] - items["S500"]["ax"] > 40
+        # S500 sits on the continuous bar between the walls, never on a tail:
+        # the tails run 12" in from each wall bar line, i.e. inside the outer
+        # quarter of the width; the target is in the middle of the span
+        x_lo, x_hi = min(it["ax"] for it in items.values()), max(it["ax"] for it in items.values())
+        span = x_hi - x_lo
+        assert x_lo + 0.3 * span < items["S500"]["ax"] < x_lo + 0.7 * span
+        # S501 is the right-end dot of the mat row, right of S500
+        assert items["S501"]["ax"] > items["S500"]["ax"]
+
+    def test_subtitles_from_the_rows(self, aa):
+        from web.pdf_shopdrawings import short_note
+        items, _, bars = aa
+        rows = {b.mark: b for b in bars}
+        got = {m: short_note(it["note"], it["bar"].notes) for m, it in items.items()}
+        assert got == {"501": "top 2' horiz #5 @6oc", "402": "below-top horiz @8oc",
+                       "400": "verts @6oc", "S500": "bottom mat 3'-6\" @6oc",
+                       "S501": "bottom mat 4'-0\" @6oc"}
+        assert "@8" in rows["402"].notes and "@6" in rows["501"].notes
+        # the engineering rows are the Dane-verified ones (H 6'-6", T 6")
+        assert (rows["400"].qty, rows["400"].length_in) == (32, 98.0)
+        assert (rows["S500"].qty, rows["S500"].length_in) == (8, 42.0)
+        assert (rows["S501"].qty, rows["S501"].length_in) == (7, 48.0)

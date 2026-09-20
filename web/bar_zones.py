@@ -698,6 +698,20 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                               "below-top horiz @9\" oc, end walls"),
                                         "Standard Plan (D72E)": None},
     },
+    # OS Inlet (D72A). Section A-A is cut across the 3'-0" width: the cut
+    # walls are the 3'-6" (length) walls, so their horizontals (HLT/HLB) are
+    # the dots and the width-wall rows (HWT/HWB) are not in the page; the
+    # 3'-6" mat bars (BM1) are the in-page floor line, the 4'-0" ones (BM2)
+    # its end-on dots. Targets per Waldo, 2026-09-20 (base frozen the same day).
+    "OS Inlet": {
+        ("rule_os_bottom_mat",  "BM1"): ("floor_across", "bottom mat 3'-6\" @6\" oc, in the page"),
+        ("rule_os_bottom_mat",  "BM2"): ("floor", "bottom mat 4'-0\" @6\" oc, end-on"),
+        ("rule_os_verticals",   "VB"):  ("wall_perimeter", "verts @6\" oc, 1' foot"),
+        ("rule_os_horizontals", "HWT"): {"*": None},
+        ("rule_os_horizontals", "HWB"): {"*": None},
+        ("rule_os_horizontals", "HLT"): ("wall_upper", "top 2' horiz #5 @6\" oc"),
+        ("rule_os_horizontals", "HLB"): ("wall_lower", "below-top horiz @8\" oc"),
+    },
     "GDO Inlet": {
         # PLAN SHEET: NO VISIBLE REINFORCEMENT = NO BAR MARK (2026-09-20),
         # same reading as the GO plan: every row explicitly OFF there.

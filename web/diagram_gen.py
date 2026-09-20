@@ -5931,6 +5931,199 @@ def _sect_go_gdo(fname: str, unit: str, cut: str, *, bx, by: float, hx: float,
                 "#6 @4\" bottom mat; batter and curb opening per Table A"])
 
 
+# ── D72A OS INLET: SECTION A-A (parametric box section) ─────────────────────
+# Drawn from the Caltrans D72A "SECTION A-A" itself (2025 book, sheet page
+# 228), not from a traced base and not from the GO/GDO sheet: the cut runs
+# across the 3'-0" interior, T walls each side, a 10" minimum slab, the top of
+# box 4" above where H starts, the 1/4" checkered-plate cover and frame over
+# a 2'-10" opening, the face angle on the curb side, the curb opening (7" max
+# below gutter grade) and the outlet through the curb-side wall (6" max), the
+# 4:1 / 1:1 benching. Steel drawn as the sheet draws it: one vertical bar
+# line per wall with its 1'-0" foot into the slab, the wall horizontals end-on
+# as dots (@6 in the top 2'-0", @8 below), the bottom mat as its in-page line
+# with the end-on bars as dots. The frame, the cover, the pipe, the benching
+# and the dimensions are geometry, not anchors. Parametric in T and H so the
+# OL Section D-D box (identical at T=6") can reuse it later; no OL
+# registration here.
+#
+# Height chain as printed on the sheet: slab 10" min; H from top of slab to
+# gutter grade; top of box 4" above that; the curb-side wall stops 7" max
+# below gutter grade at the curb opening. The engine's cage height
+# (H + 4" + 10") is the same chain; this view draws it, it does not decide it
+# (see docs/os_inlet_dane_review.md).
+_OS_W_INT_IN = 36.0          # 3'-0" interior across the cut
+_OS_COVER_OPEN_IN = 34.0     # 2'-10" clear between the frame lips
+_OS_RIM_IN = 4.0             # top of box above gutter grade (where H starts)
+_OS_SLAB_MIN_IN = 10.0       # "10" Min SLAB THICKNESS"
+_OS_CURB_OPEN_IN = 7.0       # "7" Max" curb opening below gutter grade
+_OS_OUTLET_IN = 6.0          # "6" Max" outlet drop at the curb-side wall
+_OS_CLEAR_IN = 2.0           # wall / top cover to the bar line
+_OS_MAT_CLEAR_IN = 3.0       # bottom slab interior clear to the mat
+_OS_TOP_ZONE_IN = 24.0       # "#5 U @ 6 ALL AROUND TOP 2'-0" Min"
+
+
+def _os_box_section_png(*, title: str, t_in: float, h_in: float,
+                        top_sp_in: float = 6.0, below_sp_in: float = 8.0,
+                        mat_sp_in: float = 6.0, h_field: str = "y_dim_ft",
+                        h_ft: float | None = None, zones: bool = True) -> bytes:
+    """The D72A box section, in inches, with the reinforcement ink only."""
+    W, T = _OS_W_INT_IN, float(t_in)
+    slab = _OS_SLAB_MIN_IN
+    y_slab_top = slab
+    y_grade = slab + h_in                      # gutter grade line, top of H
+    y_top = y_grade + _OS_RIM_IN               # top of box (frame top)
+    x_lo, x_li = 0.0, T                        # left wall outer / inner face
+    x_ri, x_ro = T + W, 2 * T + W              # right (curb-side) wall faces
+    y_rwall_top = y_grade - _OS_CURB_OPEN_IN   # curb opening: wall stops here
+
+    fig, ax = plt.subplots(figsize=(9.0, 9.0 * (y_top + 30) / (x_ro + 38)))
+    ax.set_aspect("equal"); ax.axis("off")
+    ax.set_xlim(-16, x_ro + 22); ax.set_ylim(-34, y_top + 10)
+    ax.set_title(title, fontsize=12, fontweight="bold", color=_TITLE_CLR, pad=8)
+    lw_out, lw_bar = 2.2, 1.9
+
+    # -- concrete outline (no fill, like the D72A trace) ------------------
+    outline = [(x_lo, 0), (x_ro, 0), (x_ro, y_rwall_top), (x_ri, y_rwall_top),
+               (x_ri, y_slab_top), (x_li, y_slab_top), (x_li, y_top), (x_lo, y_top), (x_lo, 0)]
+    ax.plot(*zip(*outline), color=_OUTLINE, lw=lw_out, solid_joinstyle="miter", zorder=3)
+    # curb-side wall outer face continues up to the frame over the opening
+    ax.plot([x_ro, x_ro], [y_rwall_top, y_top], color=_OUTLINE, lw=lw_out, zorder=3)
+    # break lines at the slab top on both walls (the sheet's wavy breaks)
+    for xa, xb in ((x_lo - 2, x_li + 2), (x_ri - 2, x_ro + 2)):
+        xs = [xa + k * (xb - xa) / 8 for k in range(9)]
+        ys = [y_slab_top + (1.0 if k % 2 else -1.0) * 0.8 for k in range(9)]
+        ax.plot(xs, ys, color=_OUTLINE, lw=1.0, zorder=3)
+
+    # -- cover and frame (casting, not steel) -------------------------------
+    lip = (W - _OS_COVER_OPEN_IN) / 2.0
+    ax.plot([x_li - 2, x_li + lip], [y_top, y_top], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_ri - lip, x_ro + 2], [y_top, y_top], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_li + lip, x_ri - lip], [y_top - 0.6, y_top - 0.6], color=_OUTLINE, lw=1.4, zorder=3)
+    ax.plot([x_li + lip, x_ri - lip], [y_top - 1.4, y_top - 1.4], color=_OUTLINE, lw=0.9, zorder=3)
+    for xc in (x_li + lip, x_ri - lip):
+        ax.plot([xc, xc], [y_top - 1.4, y_top], color=_OUTLINE, lw=1.2, zorder=3)
+    # face angle at the curb side, with its 1:1 chamfer under the frame
+    ax.plot([x_ri, x_ri, x_ri + 2.5], [y_top - 1.4, y_top - 5.0, y_top - 7.5],
+            color=_OUTLINE, lw=1.4, zorder=3)
+    ax.plot([x_ri - 6.0, x_ri], [y_rwall_top, y_rwall_top], color=_OUTLINE, lw=1.0, zorder=3)
+    ax.plot([x_ri, x_ri - 3.0], [y_rwall_top, y_rwall_top + 3.0], color=_OUTLINE, lw=1.0, zorder=3)
+
+    # -- outlet through the curb-side wall and the benching (geometry) ------
+    # The sheet shows the outlet stub leaving through the curb-side wall at
+    # the floor, its invert at the slab top; the channel falls to it at 4:1
+    # with a 1:1 turn at the wall ("6" Max" is the drop there).
+    y_out_top = y_slab_top + 12.0
+    x_stub = x_ro + 14.0
+    ax.plot([x_ri, x_stub], [y_slab_top, y_slab_top], color=_OUTLINE, lw=1.4, zorder=3)
+    ax.plot([x_ri, x_stub], [y_out_top, y_out_top], color=_OUTLINE, lw=1.4, zorder=3)
+    ys = [y_slab_top + k * (y_out_top - y_slab_top) / 12 for k in range(0, 13)]
+    xs = [x_stub + 1.0 * math.sin(k * 1.1) for k in range(0, 13)]
+    ax.plot(xs, ys, color=_OUTLINE, lw=1.2, zorder=3)
+    y_bench_l = y_slab_top + 14.0
+    ax.plot([x_li, x_ri - 5.0, x_ri], [y_bench_l, y_bench_l - (W - 5.0) / 4.0, y_out_top],
+            color=_OUTLINE, lw=1.4, zorder=3)
+    ax.plot([x_li, x_ri], [y_bench_l - 5.0, y_bench_l - 5.0 - W / 4.0], color=_OUTLINE, lw=1.4, zorder=3)
+    ax.text((x_li + x_ri) / 2, y_bench_l - 1.0, "4:1", fontsize=9, color=_LABEL, style="italic",
+            ha="center", va="bottom", zorder=4)
+    ax.text(x_ri - 7.0, y_out_top + 1.0, "1:1", fontsize=9, color=_LABEL, ha="right", va="bottom", zorder=4)
+
+    # -- reinforcement ------------------------------------------------------
+    y_mat = _OS_MAT_CLEAR_IN                   # bottom mat / vertical feet level
+    xb_l = x_lo + _OS_CLEAR_IN + 0.5           # left wall bar line
+    xb_r = x_ro - _OS_CLEAR_IN - 0.5           # right wall bar line
+    # verticals: bar line up the wall with a 1'-0" foot turned into the
+    # slab; the feet sit at the mat clear, UNDER the mat bar
+    ax.plot([xb_l + 12.0, xb_l, xb_l], [y_mat, y_mat, y_top - _OS_CLEAR_IN],
+            color=_REBAR, lw=lw_bar, zorder=5)
+    ax.plot([xb_r - 12.0, xb_r, xb_r], [y_mat, y_mat, y_rwall_top - _OS_CLEAR_IN],
+            color=_REBAR, lw=lw_bar, zorder=5)
+    # bottom mat, the in-page bars: interior + 2T - 6 (3" clear each end),
+    # laid ON TOP OF the vertical feet as the sheet draws it
+    y_mat = y_mat + 1.4
+    ax.plot([x_lo + 3.0, x_ro - 3.0], [y_mat, y_mat], color=_REBAR, lw=lw_bar, zorder=5)
+    # the top U-bar corner legs, the small hook symbol the sheet draws
+    for xc, sgn in ((xb_l, 1), (xb_r, -1)):
+        yt = (y_top if sgn == 1 else y_rwall_top) - _OS_CLEAR_IN
+        ax.plot([xc, xc + sgn * 1.6, xc + sgn * 3.2], [yt, yt - 1.8, yt], color=_REBAR, lw=1.3, zorder=5)
+    # wall horizontals end-on: @top_sp in the top 2'-0", @below_sp below it
+    def wall_dots(x, y_wall_top):
+        ys, y = [], y_wall_top - _OS_CLEAR_IN - 1.5
+        while y > y_wall_top - _OS_TOP_ZONE_IN:
+            ys.append(y); y -= top_sp_in
+        while y > y_slab_top + 1.5:
+            ys.append(y); y -= below_sp_in
+        ax.scatter([x] * len(ys), ys, s=26, color=_REBAR, zorder=6)
+        return ys
+    left_dots = wall_dots(xb_l - 1.6, y_top)
+    wall_dots(xb_r + 1.6, y_rwall_top)
+    # the end-on mat bars along the in-page bar
+    xs = []
+    x = x_li + 3.0
+    while x <= x_ri - 3.0 + 0.1:
+        xs.append(x); x += mat_sp_in
+    ax.scatter(xs, [y_mat] * len(xs), s=26, color=_REBAR, zorder=6)
+
+    # -- bar-mark anchors (Waldo, 2026-09-20), on the steel just drawn -----
+    # Left wall: the top-zone family on the SECOND dot from the top, the
+    # below-top family on a lower dot well clear of it, the vertical on a
+    # clean run of the bar line between two lower dots. Floor: the in-page
+    # mat bar on a clean run between dots (the bar ABOVE the vertical tails,
+    # never a tail), the end-on mat on a right-side dot. All from outside.
+    if zones:
+        ld = left_dots
+        zone(ax, "wall_upper", xb_l - 1.6, ld[1], kind="dot", approach="left")
+        lower = [y for y in ld if y < y_top - _OS_TOP_ZONE_IN]
+        i_low = min(len(lower) - 1, max(0, len(lower) // 2 - 1))
+        zone(ax, "wall_lower", xb_l - 1.6, lower[i_low], kind="dot", approach="left")
+        y_run = (lower[i_low + 1] + lower[i_low + 2]) / 2 if len(lower) > i_low + 2 else (lower[i_low] + lower[-1]) / 2
+        zone(ax, "wall_perimeter", xb_l, y_run, kind="vline", approach="left")
+        zone(ax, "floor_across", (xs[1] + xs[2]) / 2, y_mat, kind="hline", approach="below")
+        zone(ax, "floor", xs[-1], y_mat, kind="dot", approach="below")
+
+    # -- dimensions -----------------------------------------------------------
+    def dim_h(xa, xb, y, txt, fs=_FS_T):
+        ax.annotate("", (xa, y), (xb, y), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+        ax.text((xa + xb) / 2, y - 2.2, txt, ha="center", va="top", fontsize=fs, color=_LABEL, fontweight="bold")
+    def dim_v(x, ya, yb, txt, fs=_FS_T, side=1):
+        ax.annotate("", (x, ya), (x, yb), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+        ax.text(x + 1.8 * side, (ya + yb) / 2, txt, ha="left" if side > 0 else "right", va="center",
+                fontsize=fs, color=_LABEL, fontweight="bold")
+    yd = -24.0                                  # room under the slab for the mat callouts
+    for xa, xb, txt in ((x_lo, x_li, f"T = {_in8(T)}"), (x_li, x_ri, "3'-0\""), (x_ri, x_ro, f"T = {_in8(T)}")):
+        dim_h(xa, xb, yd, txt)
+    for xg in (x_lo, x_li, x_ri, x_ro):
+        ax.plot([xg, xg], [-1.5, yd - 1.5], color=_DIM, lw=0.6)
+    dim_h(x_li + lip, x_ri - lip, y_top + 6.0, "2'-10\"")
+    for xg in (x_li + lip, x_ri - lip):
+        ax.plot([xg, xg], [y_top + 0.5, y_top + 7.5], color=_DIM, lw=0.6)
+    xd = x_ro + 12.0
+    for yg in (y_top, y_grade, y_slab_top, 0.0):
+        ax.plot([x_ro + 1.5, xd + 4.0], [yg, yg], color=_DIM, lw=0.6)
+    dim_v(xd, y_grade, y_top, "4\"", fs=11)
+    if h_ft is not None:
+        _hot(ax, xd + 1.8, (y_slab_top + y_grade) / 2, f"H = {fmt_inches(h_in)}",
+             _hs(h_field, label="H", value=_fmt_dim_value(h_field, h_ft)),
+             ha="left", va="center", fontsize=_FS_DIM, color=_LABEL, fontweight="bold")
+        ax.annotate("", (xd, y_slab_top), (xd, y_grade), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+    else:
+        dim_v(xd, y_slab_top, y_grade, f"H = {fmt_inches(h_in)}", fs=_FS_DIM)
+    dim_v(xd, 0.0, y_slab_top, "10\" Min", fs=11)
+    ax.text(x_ro + 8.0, y_rwall_top + 3.5, "7\" Max", fontsize=9, color=_LABEL, ha="left", va="center")
+    ax.text(x_ro + 16.0, y_out_top + 3.0, "6\" Max", fontsize=9, color=_LABEL, ha="left", va="center")
+    return _to_png(fig)
+
+
+def _sect_os_aa() -> bytes | None:
+    """D72A Section A-A for the OS inlet at the live T and H."""
+    try:
+        t_in = float(_LIVE_PARAMS.get("wall_thick_in", 6.0))
+        h_ft = float(_LIVE_PARAMS.get("y_dim_ft", 6.5))
+    except (TypeError, ValueError):
+        t_in, h_ft = 6.0, 6.5
+    return _os_box_section_png(title="SECTION A-A — TYPE OS (D72A)", t_in=t_in,
+                               h_in=h_ft * 12.0, h_ft=h_ft)
+
+
 def _sect_go_aa() -> bytes | None:
     return _sect_go_gdo(
         "gogdosectiona-a.png", "GO", "A-A",
@@ -7393,6 +7586,7 @@ _SECTION_VIEW_FN: dict[str, list] = {
     # The grate-seat detail is shared across the GT types (one base, no
     # per-type geometry on it) — see the note in _sect_gt_aa.
     "GO Inlet":          [("Section A-A (D72E)", _sect_go_aa)],
+    "OS Inlet":          [("Section A-A (D72A)", _sect_os_aa)],
     "GDO Inlet":         [("Section B-B (D72E)", _sect_gdo_bb)],
     "GT1 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
     "GT2 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
