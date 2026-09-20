@@ -123,16 +123,30 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
   }
 
   const opts = () => ({
-    stockLenFt: parseFloat(stockLenFt) || DEFAULT_STOCK_FT,
-    kerfIn: parseFloat(kerfIn) || DEFAULT_KERF_IN,
+    stockLenFt: Number(stockLenFt),
+    kerfIn: Number(kerfIn),
   })
+
+  function validateSetup() {
+    const { stockLenFt: stock, kerfIn: kerf } = opts()
+    if (!stockLenFt.trim() || !Number.isFinite(stock) || stock <= 0) {
+      setError('Enter a stock length greater than 0 feet in Advanced.')
+      return false
+    }
+    if (!kerfIn.trim() || !Number.isFinite(kerf) || kerf < 0) {
+      setError('Enter a kerf of 0 inches or greater in Advanced.')
+      return false
+    }
+    return true
+  }
 
   // The shop standard: a 60' bar cut on a shear, which removes no material.
   const { stockLenFt: stockNow, kerfIn: kerfNow } = opts()
-  const isDefaultSetup = stockNow === DEFAULT_STOCK_FT && kerfNow === DEFAULT_KERF_IN
+  const isDefaultSetup = stockLenFt.trim() !== '' && kerfIn.trim() !== ''
+    && stockNow === DEFAULT_STOCK_FT && kerfNow === DEFAULT_KERF_IN
   const settingsLabel = isDefaultSetup
     ? "60′ stock · shear, no waste per cut"
-    : `${stockNow}′ stock · ${kerfNow}" per cut`
+    : `${stockLenFt.trim() || "—"}′ stock · ${kerfIn.trim() || "—"}" per cut`
 
   function resetSetup() {
     setStockLenFt(String(DEFAULT_STOCK_FT))
@@ -234,6 +248,7 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
       setError('Add at least one tag.')
       return
     }
+    if (!validateSetup()) return
     const revision = ++buildRevision.current
     setLoading(true)
     setError(null)
@@ -251,6 +266,7 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
   }
 
   async function onExport() {
+    if (!validateSetup()) return
     setExporting(true)
     setError(null)
     try {

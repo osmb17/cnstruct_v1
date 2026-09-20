@@ -187,3 +187,41 @@ describe('CutPlanner pending builds', () => {
     expect(api.fetchCutPlanFromTags.mock.calls[1][0][0].qty).toBe('9')
   })
 })
+
+describe('Cut Plan stock settings', () => {
+  it.each(['', '0', '-10'])('rejects invalid stock length %j instead of planning 60 feet', async (value) => {
+    render(<CutPlanner seed={G2} />)
+    fireEvent.click(screen.getByRole('button', { name: /advanced/i }))
+    fireEvent.change(screen.getByLabelText('Stock length (ft)'), { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: /build cut plan/i }))
+    expect(screen.getByText('Enter a stock length greater than 0 feet in Advanced.')).toBeTruthy()
+    expect(api.fetchCutPlanFromTags).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to 60′ shear' }))
+    fireEvent.click(screen.getByRole('button', { name: /build cut plan/i }))
+    await screen.findByTestId('cutplan-panel')
+    expect(api.fetchCutPlanFromTags.mock.calls[0][1]).toEqual({ stockLenFt: 60, kerfIn: 0 })
+  })
+
+  it.each(['', '-0.125'])('rejects invalid kerf %j and accepts explicit zero', async (value) => {
+    render(<CutPlanner seed={G2} />)
+    fireEvent.click(screen.getByRole('button', { name: /advanced/i }))
+    fireEvent.change(screen.getByLabelText(/^Kerf \(in\)/), { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: /build cut plan/i }))
+    expect(screen.getByText('Enter a kerf of 0 inches or greater in Advanced.')).toBeTruthy()
+    expect(api.fetchCutPlanFromTags).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText(/^Kerf \(in\)/), { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: /build cut plan/i }))
+    await screen.findByTestId('cutplan-panel')
+    expect(api.fetchCutPlanFromTags.mock.calls[0][1]).toEqual({ stockLenFt: 60, kerfIn: 0 })
+  })
+
+  it('passes fractional stock and kerf overrides through unchanged', async () => {
+    render(<CutPlanner seed={G2} />)
+    fireEvent.click(screen.getByRole('button', { name: /advanced/i }))
+    fireEvent.change(screen.getByLabelText('Stock length (ft)'), { target: { value: '20.5' } })
+    fireEvent.change(screen.getByLabelText(/^Kerf \(in\)/), { target: { value: '0.125' } })
+    fireEvent.click(screen.getByRole('button', { name: /build cut plan/i }))
+    await screen.findByTestId('cutplan-panel')
+    expect(api.fetchCutPlanFromTags.mock.calls[0][1]).toEqual({ stockLenFt: 20.5, kerfIn: 0.125 })
+  })
+})
