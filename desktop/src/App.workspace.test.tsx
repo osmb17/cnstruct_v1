@@ -6,7 +6,7 @@
 // workspace, not about the bars.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { Bar, GenerateResult, TemplateSchema } from './types'
 import type { DiagramView } from './api'
 import { SPLIT_DEFAULT, SPLIT_STEP } from './lib/workspace'
@@ -103,6 +103,8 @@ const VIEWS: DiagramView[] = [
 vi.mock('./lib/runtime', () => ({ IS_LAYOUT_PREVIEW: true }))
 
 const api = vi.hoisted(() => ({
+  loadHistory: vi.fn(),
+  listHistory: vi.fn(),
   generateBarlist: vi.fn(),
   fetchDiagram: vi.fn(),
   fetchTemplateSchema: vi.fn(),
@@ -121,7 +123,8 @@ vi.mock('./api', async (importOriginal) => {
     fetchMascot: vi.fn(async () => null),
     fetchMe: vi.fn(async () => ({ is_admin: false })),
     fetchProfile: vi.fn(async () => actual.EMPTY_PROFILE),
-    listHistory: vi.fn(async () => []),
+    listHistory: api.listHistory,
+    loadHistory: api.loadHistory,
     listOrders: vi.fn(async () => ({ orders: [], newCount: 0 })),
     listReviews: vi.fn(async () => []),
     saveRun: vi.fn(async () => undefined),
@@ -162,6 +165,7 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+  api.listHistory.mockResolvedValue([])
   sessionStorage.clear()
   localStorage.clear()
   api.fetchTemplateSchema.mockResolvedValue(SCHEMA)
@@ -657,5 +661,61 @@ describe('another structure', () => {
     // A view with no zone data simply gets no tags — and no crash.
     expect(tags()).toHaveLength(0)
     expect(barlistPane()).toBeTruthy()
+  })
+})
+
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (error: Error) => void
+  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no })
+  return { promise, resolve, reject }
+}
+
+describe('Classic job request ownership', () => {
+  it.each(['history', 'schema', 'generation', 'diagram', 'failure', 'history-other', 'schema-other', 'generation-other'])('keeps all of Job B when Job A finishes late at %s', async (scenario) => {
+    const stage = scenario.replace('-other', '')
+    const jobA = { template: SCHEMA.name, inputs: { x_ext_ft: '7', y_ext_ft: '4', wall_thick_in: '9', grate_type: '24' },
+      job_info: { Project: 'Project A', 'Job #': 'A', Detailer: 'Detailer A' } }
+    const jobB = { ...jobA, template: scenario.endsWith('-other') ? 'Straight Headwall' : jobA.template, inputs: { ...jobA.inputs, x_ext_ft: '9' },
+      job_info: { Project: 'Project B', 'Job #': 'B', Detailer: 'Detailer B' } }
+    api.listHistory.mockResolvedValue([1, 2].map(id => ({ id, template: SCHEMA.name,
+      project: id === 1 ? 'Project A' : 'Project B', job_number: id === 1 ? 'A' : 'B', created_at: '2026-09-19', total_bars: 1 })))
+    await mountApp()
+    const late = deferred<unknown>()
+    api.loadHistory.mockImplementation(async (id) => id === 1 && (stage === 'history' || stage === 'failure') ? late.promise : id === 1 ? jobA : jobB)
+    if (stage === 'schema') api.fetchTemplateSchema.mockImplementationOnce(() => late.promise)
+    const aResult = { ...RESULT, bars: [{ ...BARS[0], mark: 'JOB-A' }] }
+    const bResult = { ...RESULT, bars: [{ ...BARS[0], mark: 'JOB-B' }] }
+    api.generateBarlist.mockImplementation(async (_name, inputs) => inputs.x_ext_ft === '7'
+      ? stage === 'generation' ? late.promise : aResult : bResult)
+    api.fetchDiagram.mockImplementation(async (_name, inputs) => inputs.x_ext_ft === '7' && stage === 'diagram'
+      ? late.promise : [{ name: 'Job B diagram', image: PNG + 'B' }])
+    fireEvent.click(screen.getByTitle('Project A · 1 bars · open this job'))
+    if (stage === 'schema') await waitFor(() => expect(api.fetchTemplateSchema).toHaveBeenCalledTimes(2))
+    if (stage === 'generation') await waitFor(() => expect(api.generateBarlist).toHaveBeenCalled())
+    if (stage === 'diagram') await waitFor(() => expect(api.fetchDiagram.mock.calls.some(call => call[1].x_ext_ft === '7')).toBe(true))
+    fireEvent.click(screen.getByTitle('Project B · 1 bars · open this job'))
+    await waitFor(() => expect(markRow('JOB-B')).toBeTruthy())
+    await waitFor(() => expect(document.querySelector('img.diagram-img')?.getAttribute('src')).toBe(PNG + 'B'))
+    fireEvent.click(screen.getByRole('button', { name: 'Review & correct' }))
+    fireEvent.change(screen.getByLabelText('qty for JOB-B'), { target: { value: '17' } })
+    await act(async () => {
+      if (stage === 'failure') late.reject(new Error('Job A failed'))
+      else late.resolve(stage === 'history' ? jobA : stage === 'schema' ? SCHEMA : stage === 'diagram'
+        ? [{ name: 'Job A diagram', image: PNG + 'A' }] : aResult)
+    })
+    expect((screen.getByLabelText('Structure type') as HTMLSelectElement).value).toBe(jobB.template)
+    expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Project B')
+    expect((screen.getByPlaceholderText('Job #') as HTMLInputElement).value).toBe('B')
+    if (!scenario.endsWith('-other')) {
+      expect((screen.getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe('9')
+    }
+    expect(api.generateBarlist).toHaveBeenLastCalledWith(jobB.template, jobB.inputs)
+    expect(api.fetchDiagram).toHaveBeenLastCalledWith(jobB.template, jobB.inputs)
+    expect((screen.getByLabelText('qty for JOB-B') as HTMLInputElement).value).toBe('17')
+    expect(screen.queryByLabelText('qty for JOB-A')).toBeNull()
+    expect(screen.queryByText(/Job A failed/)).toBeNull()
+    expect(document.querySelector('img.diagram-img')?.getAttribute('src')).toBe(PNG + 'B')
   })
 })

@@ -130,6 +130,18 @@ export default function App() {
 
   const [templates, setTemplates] = useState<string[]>([])
   const [selected, setSelected] = useState<string>('')
+  const classicRequest = useRef(0)
+  const restoredSchema = useRef<string | null>(null)
+  const [openingJob, setOpeningJob] = useState(false)
+  useEffect(() => () => { classicRequest.current += 1 }, [])
+  function selectClassicTemplate(name: string) {
+    classicRequest.current += 1
+    restoredSchema.current = null
+    pendingRestore.current = null
+    setOpeningJob(false)
+    setLoading(false)
+    setSelected(name)
+  }
   // Find-by-sheet search (Dane 7-14): type a Caltrans page number or unit name
   // and pick the structure without knowing our template names.
   const [tplIndex, setTplIndex] = useState<TemplateIndexEntry[]>([])
@@ -311,10 +323,11 @@ export default function App() {
         // Search index for the find-by-sheet box; quietly optional.
         fetchTemplateIndex().then(setTplIndex).catch(() => {})
         // Business profile → seed the detailer (replaces the Detailer input).
+        const profileIdentity = classicRequest.current
         fetchProfile()
           .then((p) => {
             setProfile(p)
-            setJob((j) => (j.detailer ? j : { ...j, detailer: p.detailer_name }))
+            if (profileIdentity === classicRequest.current) setJob((j) => (j.detailer ? j : { ...j, detailer: p.detailer_name }))
           })
           .catch(() => {})
       })
@@ -326,6 +339,13 @@ export default function App() {
   // saved job's inputs (and regenerates) when one is being reopened.
   useEffect(() => {
     if (!selected) return
+    if (restoredSchema.current === selected) {
+      restoredSchema.current = null
+      return
+    }
+    const identity = classicRequest.current
+    let active = true
+    const current = () => active && identity === classicRequest.current
     setResult(null)
     setEdited(false)
     setError(null)
@@ -339,6 +359,7 @@ export default function App() {
     setPrevInputs(null)
     fetchTemplateSchema(selected)
       .then((s) => {
+        if (!current()) return
         const seeded = variantSeed(selected)
         setSchema(seeded
           ? { ...s, inputs: s.inputs.filter((f) => !(f.name in seeded)) }
@@ -349,8 +370,8 @@ export default function App() {
           setValues(pr.inputs)
           setJob(pr.job)
           generateBarlist(selected, pr.inputs)
-            .then(showResult)
-            .catch((e) => setError((e as Error).message))
+            .then((res) => { if (current()) showResult(res) })
+            .catch((e) => { if (current()) setError((e as Error).message) })
           return
         }
         // A per-type entry (G1, G5, ...) already answers the variant field,
@@ -363,7 +384,8 @@ export default function App() {
           setValues(seedFormValues(s.inputs))
         }
       })
-      .catch((e) => setError(e.message))
+      .catch((e) => { if (current()) setError(e.message) })
+    return () => { active = false }
   }, [selected])
 
   // Load the Caltrans standard-plan picker table for this template (if any).
@@ -375,15 +397,19 @@ export default function App() {
     setShowTable(false)
     setPickedSel(null)
     if (!selected) return
+    let active = true
+    const identity = classicRequest.current
     const target = selected
     const suppress = suppressAutoOpen.current
     suppressAutoOpen.current = false
     fetchStandardTable(target)
       .then((tbl) => {
+        if (!active || identity !== classicRequest.current) return
         setStdTable(tbl)
         if (tbl && !suppress) setShowTable(true)
       })
-      .catch(() => setStdTable(null))
+      .catch(() => { if (active && identity === classicRequest.current) setStdTable(null) })
+    return () => { active = false }
   }, [selected])
 
   function onPickStandard(fills: Record<string, string>, selection: Record<string, number | string>) {
@@ -395,19 +421,22 @@ export default function App() {
   // Live structure diagram: re-render shortly after the template or any input
   // changes (debounced so we don't hit the API on every keystroke).
   useEffect(() => {
-    if (!selected || !schema) return
+    if (!selected || !schema || openingJob) return
+    const identity = classicRequest.current
+    let active = true
+    const current = () => active && identity === classicRequest.current
     const handle = setTimeout(() => {
       fetchDiagram(selected, values)
-        .then((v) => { setViews(v); setViewIdx((i) => Math.min(i, Math.max(0, v.length - 1))) })
+        .then((v) => { if (!current()) return; setViews(v); setViewIdx((i) => Math.min(i, Math.max(0, v.length - 1))) })
         .catch((err) => {
           // A superseded request means a newer render is already in flight —
           // keep the current gallery on screen rather than flashing it empty.
-          if (err instanceof DiagramSuperseded) return
+          if (!current() || err instanceof DiagramSuperseded) return
           setViews([]); setViewIdx(0)
         })
     }, 350)
-    return () => clearTimeout(handle)
-  }, [selected, schema, values])
+    return () => { active = false; clearTimeout(handle) }
+  }, [selected, schema, values, openingJob])
 
   // showResult advances the source session. Editing the same run must retain
   // its mounted review draft and server-confirmed correction identities.
@@ -506,13 +535,15 @@ export default function App() {
   }
 
   async function onGenerate() {
-    if (!selected) return
+    if (!selected || openingJob) return
+    const identity = classicRequest.current
     setLoading(true)
     setResult(null)
     setEdited(false)
     setError(null)
     try {
       const res = await generateBarlist(selected, values)
+      if (identity !== classicRequest.current) return
       // Remember the inputs behind the barlist we're replacing, so Ray can
       // explain what this edit changed and why. Only meaningful within one
       // template — a different structure has nothing to compare against.
@@ -521,12 +552,13 @@ export default function App() {
       showResult(res)
       autoSave(selected, values, jobInfo(), res)
     } catch (e) {
+      if (identity !== classicRequest.current) return
       setError((e as Error).message)
       setResult(null)
       // Nothing to detail — put the form back so the inputs can be fixed.
       setInputsOpen(true)
     } finally {
-      setLoading(false)
+      if (identity === classicRequest.current) setLoading(false)
     }
   }
 
@@ -586,32 +618,61 @@ export default function App() {
   }
 
   async function onOpenRun(id: number) {
+    // Invalidate at selection time, before even the history request completes.
+    const identity = ++classicRequest.current
+    const current = () => identity === classicRequest.current
+    pendingRestore.current = null
+    restoredSchema.current = null
+    setOpeningJob(true)
+    setReviewSaving(false)
+    setLoading(false)
+    setResult(null)
+    setViews([])
+    setViewIdx(0)
+    setSchema(null)
+    setValues({})
+    setJob({ detailer: '', project: '', jobNo: '' })
+    setReviewing(false)
+    setReviewId(null)
+    setReviewNotice('')
+    reviewDraft.current = false
+    setEdited(false)
+    setTagPinned(null)
+    setTagHover(null)
+    setInputsOpen(true)
+    setError(null)
+    lastGenInputs.current = null
+    setPrevInputs(null)
+    setRaySeed(null)
+    setStdTable(null)
+    setShowTable(false)
+    setPickedSel(null)
     try {
       const run = await loadHistory(id)
-      const restoredJob: Job = {
-        detailer: run.job_info.Detailer || '',
-        project: run.job_info.Project || '',
-        jobNo: run.job_info['Job #'] || '',
-      }
-      setShowHistory(false)
-      if (run.template === selected && schema) {
-        // Same template already loaded — apply inputs and regenerate directly.
-        setValues(run.inputs)
-        setJob(restoredJob)
-        setError(null)
-        const res = await generateBarlist(run.template, run.inputs)
-        showResult(res)
-      } else {
-        // Different template — let the schema effect apply the restore.
-        // Suppress the standard-table auto-open: we're restoring saved inputs,
-        // not starting a fresh pick.
-        const pick = variantNameFor(run.template, run.inputs)
-        pendingRestore.current = { template: pick, inputs: run.inputs, job: restoredJob }
+      if (!current()) return
+      const pick = variantNameFor(run.template, run.inputs)
+      const loadedSchema = await fetchTemplateSchema(pick)
+      if (!current()) return
+      const seed = variantSeed(pick)
+      if (pick !== selected) {
+        restoredSchema.current = pick
         suppressAutoOpen.current = true
-        setSelected(pick)
       }
+      setSelected(pick)
+      setSchema(seed
+        ? { ...loadedSchema, inputs: loadedSchema.inputs.filter(f => !(f.name in seed)) }
+        : loadedSchema)
+      setValues(run.inputs)
+      setJob({ detailer: run.job_info.Detailer || '', project: run.job_info.Project || '',
+        jobNo: run.job_info['Job #'] || '' })
+      setShowHistory(false)
+      setOpeningJob(false)
+      const res = await generateBarlist(run.template, run.inputs)
+      if (current()) showResult(res)
     } catch (e) {
-      setError(`Could not open job: ${(e as Error).message}`)
+      if (current()) setError(`Could not open job: ${(e as Error).message}`)
+    } finally {
+      if (current()) setOpeningJob(false)
     }
   }
 
@@ -737,6 +798,7 @@ export default function App() {
   // first save returns an id; later saves update that entry in place.
   async function onSaveReview(rows: ReviewRowIn[], overallNote: string) {
     if (!result) return
+    const identity = classicRequest.current
     setReviewSaving(true)
     setError(null)
     try {
@@ -750,11 +812,11 @@ export default function App() {
         row_count: result.bars.length,
         rows,
       })
-      setReviewId(id)
+      if (identity === classicRequest.current) setReviewId(id)
     } catch (e) {
-      setError(`Could not save the review: ${(e as Error).message}`)
+      if (identity === classicRequest.current) setError(`Could not save the review: ${(e as Error).message}`)
     } finally {
-      setReviewSaving(false)
+      if (identity === classicRequest.current) setReviewSaving(false)
     }
   }
 
@@ -829,7 +891,7 @@ export default function App() {
   function pickSearchMatch(name: string) {
     setQuery('')
     const pick = variantNameFor(name, {})
-    if (pick !== selected) setSelected(pick)
+    if (pick !== selected) selectClassicTemplate(pick)
   }
 
   // Detailing state: a generated barlist is the readiness signal, so the layout
@@ -972,7 +1034,7 @@ export default function App() {
             <select
               className="template-select"
               value={selected}
-              onChange={(e) => setSelected(e.target.value)}
+              onChange={(e) => selectClassicTemplate(e.target.value)}
               aria-label="Structure type"
             >
               {groupTemplates(expandTemplates(templates)).map((g) => (
