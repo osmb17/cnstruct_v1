@@ -274,32 +274,48 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # The slab families follow the base's own note, "hoop type A +
         # lower 'A' bars": A bars are the lower dot row, B bars the upper.
         # (PROPOSED 2026-09-19, awaiting Waldo's visual approval.)
+        # Section C-C is cut ACROSS the width, so it shows the LONG walls:
+        # their horizontals are the wall dots, their verticals the outer
+        # wall line; the short-wall families are not in that cut. The mat
+        # bar across the width lies in the page (the floor line), the one
+        # along L1 crosses it (the floor dots). (PROPOSED 2026-09-19.)
         ("rule_g4_wall_bars",  "W1"):  {
-            "*": ("wall_short", "wall horiz, short walls @12\" oc, 1' hook EE"),
+            "*": ("wall_short", "wall horiz short @12\" oc, 1' hook EE"),
             "Section H-H (D72B)": ("wall_upper",
-                                   "wall horiz, short walls @12\" oc, 1' hook EE")},
+                                   "wall horiz short @12\" oc, 1' hook EE"),
+            "Section C-C (D72B)": None},
         ("rule_g4_wall_bars",  "W2"):  {
-            "*": ("wall_long", "wall horiz, long walls @12\" oc, 1' hook EE"),
-            "Section H-H (D72B)": None},
+            "*": ("wall_long", "wall horiz long @12\" oc, 1' hook EE"),
+            "Section H-H (D72B)": None,
+            "Section C-C (D72B)": ("wall_upper",
+                                   "wall horiz long @12\" oc, 1' hook EE")},
         ("rule_g4_wall_bars",  "V1"):  {
-            "*": ("wall_short", "verts, short walls @12\" oc, 1' tail"),
+            "*": ("wall_short", "wall vert short @12\" oc, 1' tail"),
             "Section H-H (D72B)": ("corner_outside",
-                                   "verts, short walls @12\" oc, 1' tail")},
+                                   "wall vert short @12\" oc, 1' tail"),
+            "Section C-C (D72B)": None},
         ("rule_g4_wall_bars",  "V2"):  {
-            "*": ("wall_long", "verts, long walls @12\" oc, 1' tail"),
-            "Section H-H (D72B)": None},
+            "*": ("wall_long", "wall vert long @12\" oc, 1' tail"),
+            "Section H-H (D72B)": None,
+            "Section C-C (D72B)": ("corner_outside",
+                                   "wall vert long @12\" oc, 1' tail")},
         ("rule_g4_top_slab",   "A1"):  {
             "*": ("deck", "top slab A bars @5\" oc"),
-            "Section H-H (D72B)": ("gutter", "top slab A bars @5\" oc, lower row")},
+            "Section H-H (D72B)": ("gutter", "top slab A bars @5\" oc, lower row"),
+            "Section C-C (D72B)": ("gutter", "top slab A bars @5\" oc, lower row")},
         ("rule_g4_top_slab",   "B1"):  {
             "*": ("deck", "top slab B bars @5\" oc"),
-            "Section H-H (D72B)": ("deck", "top slab B bars @5\" oc, upper row")},
+            "Section H-H (D72B)": ("deck", "top slab B bars @5\" oc, upper row"),
+            "Section C-C (D72B)": ("deck", "top slab B bars @5\" oc, upper row")},
         ("rule_g4_bottom_mat", "BM1"): {
             "*": ("floor", "bottom mat, W direction @12\" oc"),
-            "Section H-H (D72B)": None},
+            "Section H-H (D72B)": None,
+            "Section C-C (D72B)": ("floor_across",
+                                   "bottom mat, W direction @12\" oc, in the page")},
         ("rule_g4_bottom_mat", "BM2"): {
             "*": ("floor", "bottom mat, L direction @12\" oc"),
-            "Section H-H (D72B)": None},
+            "Section H-H (D72B)": None,
+            "Section C-C (D72B)": ("floor", "bottom mat, L direction @12\" oc, end-on")},
         ("rule_g4_hoops",      "HP"):  ("grate_level", "#4 hoops @5\" oc"),
 
         # -- G5: G1 plus a curb, verticals spliced with offset dowels -------
@@ -328,13 +344,13 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
 
         # -- G6: G4 in #4, same slope ---------------------------------------
         ("rule_g6_wall_bars",  "W1"):  ("wall_short",
-                                        "wall horiz, short walls @12\" oc, 1' hook EE"),
+                                        "wall horiz short @12\" oc, 1' hook EE"),
         ("rule_g6_wall_bars",  "W2"):  ("wall_long",
-                                        "wall horiz, long walls @12\" oc, 1' hook EE"),
+                                        "wall horiz long @12\" oc, 1' hook EE"),
         ("rule_g6_wall_bars",  "V1"):  ("wall_short",
-                                        "verts, short walls @12\" oc, 1' tail"),
+                                        "wall vert short @12\" oc, 1' tail"),
         ("rule_g6_wall_bars",  "V2"):  ("wall_long",
-                                        "verts, long walls @12\" oc, 1' tail"),
+                                        "wall vert long @12\" oc, 1' tail"),
         ("rule_g6_top_slab",   "A1"):   ("deck", "top slab A bars @5\" oc"),
         ("rule_g6_top_slab",   "B1"):  ("deck", "top slab B bars @5\" oc"),
         ("rule_g6_bottom_mat", "BM1"): ("floor", "bottom mat, W direction @12\" oc"),
