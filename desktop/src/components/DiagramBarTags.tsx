@@ -363,6 +363,49 @@ export default function DiagramBarTags({
     }
   }
 
+  // Manual C-C phone corrections, after placement so other calls stay put.
+  // Keep the existing landing for 505/502; only 503's drawn tip gets a gap.
+  if (narrow && viewName === 'Section C-C (D72B)'
+      && window.matchMedia('(max-width: 559px)').matches) {
+    for (const it of items) {
+      if (!it.bar.source_rule?.startsWith('rule_g2_')) continue
+      if (it.bar.mark === '505' || it.bar.mark === '502') {
+        it.x = it.tx + 32
+        it.y = it.ty + 24
+        it.fx = it.x
+        it.fy = it.y
+      } else if (it.bar.mark === '503') {
+        const dx = it.fx - it.tx, dy = it.fy - it.ty
+        const length = Math.hypot(dx, dy)
+        if (length > 6) {
+          it.tx += dx / length * 6
+          it.ty += dy / length * 6
+        }
+      }
+    }
+  }
+
+  // Two H-H phone calls only. Preserve both existing tips and leave the
+  // completed placement of every other call untouched.
+  if (narrow && viewName === 'Section H-H (D72B)'
+      && window.matchMedia('(max-width: 559px)').matches) {
+    for (const it of items) {
+      if (!it.bar.source_rule?.startsWith('rule_g2_')) continue
+      if (it.bar.mark === '505') {
+        it.x = it.tx + 32
+        it.y = it.ty - 24 - it.h
+        it.fx = it.x
+        it.fy = it.y + it.h
+      } else if (it.bar.mark === '600') {
+        // Come from the open paper to the right, away from the dot column.
+        it.x = it.tx + 32
+        it.y = it.ty + 24
+        it.fx = it.x
+        it.fy = it.y
+      }
+    }
+  }
+
   // With every tag up, "which one is this row?" has to be answered by contrast,
   // not by presence: dim the rest while one is hovered or selected.
   const focused = hoveredIndex !== null || selectedIndex !== null
