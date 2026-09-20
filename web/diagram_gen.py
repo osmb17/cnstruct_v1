@@ -5810,7 +5810,7 @@ def _plan_gt2() -> bytes | None:
 
 
 def _plan_gt3() -> bytes | None:
-    return _plan_gt("gt3.png", "GT3", t_nom=6.0,
+    return _plan_gt("gt3.png", "GT3", t_nom=6.0, mark_zones=False,
                     lc=(0.959, 0.857, 0.449, 0.347))
 
 

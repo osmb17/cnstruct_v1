@@ -990,6 +990,7 @@ class TestGTZeroMarks:
     REVIEWED = {
         "GT1 Inlet": {"500", "501", "502", "503", "S400", "S500", "S501"},
         "GT2 Inlet": {"400", "500", "501", "502", "S400", "S600", "S601"},
+        "GT3 Inlet": {"500", "501", "502", "503", "S500", "S501", "S502"},
     }
     ALL_VIEWS = ("2D Detail", "Standard Plan (D72D)", "Section A-A (D72D)")
     # GT3 / GT4 have no 2D detail wired up
