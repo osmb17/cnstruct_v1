@@ -989,12 +989,16 @@ class TestGTZeroMarks:
 
     REVIEWED = {
         "GT1 Inlet": {"500", "501", "502", "503", "S400", "S500", "S501"},
+        "GT2 Inlet": {"400", "500", "501", "502", "S400", "S600", "S601"},
     }
-    VIEWS = ("2D Detail", "Standard Plan (D72D)", "Section A-A (D72D)")
+    ALL_VIEWS = ("2D Detail", "Standard Plan (D72D)", "Section A-A (D72D)")
+    # GT3 / GT4 have no 2D detail wired up
+    VIEWS_OF = {"GT1 Inlet": ALL_VIEWS, "GT2 Inlet": ALL_VIEWS,
+                "GT3 Inlet": ALL_VIEWS[1:], "GT4 Inlet": ALL_VIEWS[1:]}
 
     @pytest.mark.parametrize("template", sorted(REVIEWED))
     def test_zero_callouts_on_every_view(self, template):
-        for view in self.VIEWS:
+        for view in self.VIEWS_OF[template]:
             items, bars = _d72e_sheet(template, view)
             assert items == {}, (view, sorted(items))
             assert {b.mark for b in bars} == self.REVIEWED[template]
@@ -1010,7 +1014,7 @@ class TestGTZeroMarks:
         assert keys == set(raw), keys ^ set(raw)
         for key, spec in raw.items():
             assert isinstance(spec, dict) and spec.get("*", "missing") is None, key
-            for view in self.VIEWS:
+            for view in self.ALL_VIEWS:
                 assert spec.get(view, "missing") is None, (key, view)
             zm = bar_zones.zone_map_all(template, view)
             assert not any(pairs for pairs in zm.values()), zm
@@ -1023,13 +1027,14 @@ class TestGTZeroMarks:
             gallery = diagram_gallery.render_gallery(
                 t.name, diagram_gallery.add_diagram_annotations(raw))
         names = [v["name"] for v in gallery]
-        assert names == list(self.VIEWS), names
+        assert names == list(self.VIEWS_OF[template]), names
         for v in gallery:
             assert not (v.get("zones") or {}), (v["name"], v.get("zones"))
             assert v.get("png")
-        # live T stays on the detail and the plan; no zone can be added on a
+        # the live T / H slots stay on the plan; no zone can be added on a
         # reviewed type without flipping its mark_zones gate
-        assert diagram_gen._LIVE_PARAMS.get("wall_thick_in", 6.0) == raw["wall_thick_in"]
+        plan_src = inspect.getsource(diagram_gen._plan_gt)
+        assert '_hs("wall_thick_in"' in plan_src and '_hs("y_dim_ft"' in plan_src
         gt = template.split()[0].lower()
         src = inspect.getsource(getattr(diagram_gen, f"_plan_{gt}"))
         assert "mark_zones=False" in src

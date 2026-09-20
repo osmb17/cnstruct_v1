@@ -5284,7 +5284,7 @@ def _diag_gt1_inlet() -> bytes:
 def _diag_gt2_inlet() -> bytes:
     return _diag_gt_inlet("GT2 INLET -- PLAN VIEW (D72D)",
                           w_int_ft=3.0, t_nom_in=8.0,
-                          curb_label="Type E")
+                          curb_label="Type E", mark_zones=False)
 
 
 def _diag_g1_inlet() -> bytes:
@@ -5805,7 +5805,7 @@ def _plan_gt1() -> bytes | None:
 
 def _plan_gt2() -> bytes | None:
     # Same left column as GT4 — both are the 3'-0" interior body.
-    return _plan_gt("gt2.png", "GT2", t_nom=8.0,
+    return _plan_gt("gt2.png", "GT2", t_nom=8.0, mark_zones=False,
                     lc=(0.961, 0.877, 0.373, 0.289), hy=0.16)
 
 

@@ -781,18 +781,17 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_gt1_curb",       "CV"):  _GT_OFF,
         ("rule_gt1_curb",       "CL"):  _GT_OFF,
     },
+    # GT2 (D72D), reviewed 2026-09-20 against its own barlist: NO VISIBLE
+    # REINFORCEMENT = NO BAR MARK. Its views draw walls, curb, grate frame,
+    # bolt holes, hidden edges and text; no bar. Every row explicitly None.
     "GT2 Inlet": {
-        ("rule_gt2_bottom_mat", "BM1"): ("floor", "bottom mat @4\" oc, along the length"),
-        ("rule_gt2_bottom_mat", "BM2"): ("floor", "bottom mat @4\" oc, across the width"),
-        ("rule_gt2_wall_bars",  "VB"):  ("wall_perimeter",
-                                         "verticals all around @6\" oc, 1' foot"),
-        ("rule_gt2_wall_bars",  "HW"):  ("wall_short",
-                                         "horizontals @6\" oc, width walls, 1' corner legs"),
-        ("rule_gt2_wall_bars",  "HL"):  ("wall_long",
-                                         "horizontals @6\" oc, length walls, 1' corner legs"),
-        ("rule_gt2_curb",       "CV"):  ("curb",
-                                         "curb verticals @6\" oc, splice to vertical"),
-        ("rule_gt2_curb",       "CL"):  ("curb", "longitudinal in the curb"),
+        ("rule_gt2_bottom_mat", "BM1"): _GT_OFF,
+        ("rule_gt2_bottom_mat", "BM2"): _GT_OFF,
+        ("rule_gt2_wall_bars", "VB"): _GT_OFF,
+        ("rule_gt2_wall_bars", "HW"): _GT_OFF,
+        ("rule_gt2_wall_bars", "HL"): _GT_OFF,
+        ("rule_gt2_curb", "CV"): _GT_OFF,
+        ("rule_gt2_curb", "CL"): _GT_OFF,
     },
     # GT3 and GT4 emit the same six bar families under their own rule names --
     # GT3 is the GT2 body with a curb, GT4 the GT2 body with the GT3 curb --
