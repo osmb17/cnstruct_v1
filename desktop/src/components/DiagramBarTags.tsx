@@ -364,45 +364,61 @@ export default function DiagramBarTags({
   }
 
   // Manual C-C phone corrections, after placement so other calls stay put.
-  // Keep the existing landing for 505/502; only 503's drawn tip gets a gap.
+  // Line targets stay on their own bar's x; 505 lands between adjacent dots.
   if (narrow && viewName === 'Section C-C (D72B)'
       && window.matchMedia('(max-width: 559px)').matches) {
     for (const it of items) {
       if (!it.bar.source_rule?.startsWith('rule_g2_')) continue
       if (it.bar.mark === '505' || it.bar.mark === '502') {
+        it.tx = it.ax
+        it.ty = it.ay + (it.bar.mark === '505' ? box.h * 0.019 : 0)
         it.x = it.tx + 32
-        it.y = it.ty + 24
+        it.y = it.ty + (it.bar.mark === '505' ? 38 : 24)
         it.fx = it.x
         it.fy = it.y
       } else if (it.bar.mark === '503') {
-        const dx = it.fx - it.tx, dy = it.fy - it.ty
-        const length = Math.hypot(dx, dy)
-        if (length > 6) {
-          it.tx += dx / length * 6
-          it.ty += dy / length * 6
-        }
+        it.tx = it.ax
+        it.ty = it.ay
+        const from = nearestOnBox({ x: it.tx, y: it.ty }, it)
+        it.fx = from.x
+        it.fy = from.y
       }
     }
   }
 
-  // Two H-H phone calls only. Preserve both existing tips and leave the
-  // completed placement of every other call untouched.
+  // Manual H-H phone positions. Only 505's landing slides along its own
+  // line, into the gap above the wall-horizontal dot; dot tips stay fixed.
   if (narrow && viewName === 'Section H-H (D72B)'
       && window.matchMedia('(max-width: 559px)').matches) {
     for (const it of items) {
       if (!it.bar.source_rule?.startsWith('rule_g2_')) continue
-      if (it.bar.mark === '505') {
-        it.x = it.tx + 32
-        it.y = it.ty - 24 - it.h
-        it.fx = it.x
-        it.fy = it.y + it.h
-      } else if (it.bar.mark === '600') {
-        // Come from the open paper to the right, away from the dot column.
-        it.x = it.tx + 32
-        it.y = it.ty + 24
-        it.fx = it.x
-        it.fy = it.y
+      switch (it.bar.mark) {
+        case '400':
+          it.x = box.w * 0.62; it.y = box.h * 0.10
+          break
+        case '506':
+          it.x = box.w * 0.62; it.y = box.h * 0.23
+          break
+        case '504':
+          it.x = box.w * 0.62; it.y = box.h * 0.36
+          break
+        case '505':
+          it.tx = it.ax; it.ty = it.ay + box.h * 0.025
+          it.x = box.w * 0.36; it.y = box.h * 0.48
+          break
+        case '502':
+          it.x = box.w * 0.36; it.y = box.h * 0.61
+          break
+        case '600':
+          it.tx = it.ax; it.ty = it.ay
+          it.x = box.w * 0.36; it.y = box.h * 0.74
+          break
+        default:
+          continue
       }
+      const from = nearestOnBox({ x: it.tx, y: it.ty }, it)
+      it.fx = from.x
+      it.fy = from.y
     }
   }
 
