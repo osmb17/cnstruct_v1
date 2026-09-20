@@ -5192,7 +5192,7 @@ def _diag_var_g_inlet(title: str, *, bar_note: str, curb: bool = False,
 
 
 def _diag_gt_inlet(title: str, *, w_int_ft: float, t_nom_in: float,
-                   curb_label: str) -> bytes:
+                   curb_label: str, mark_zones: bool = True) -> bytes:
     """Plan view of a GT1/GT2 grate-top gutter inlet (Caltrans D72D).
 
     Fixed interior length 2'-11 3/8" + 3'-5 3/8" (tandem Type 18 grate bays,
@@ -5239,11 +5239,15 @@ def _diag_gt_inlet(title: str, *, w_int_ft: float, t_nom_in: float,
     # Same shape as the G-family plan: OL runs along x, so the "length walls"
     # are top and bottom and the "width walls" are left and right. Spread across
     # the drawing so the two tag gutters share the load.
-    zone(ax, "wall_short",     T / 2,            OW * 0.5)
-    zone(ax, "floor",          T + IL * 0.25,    T + IW * 0.30)
-    zone(ax, "wall_long",      T + IL * 0.62,    T / 2)
-    zone(ax, "wall_perimeter", OL - T / 2,       OW * 0.5)
-    zone(ax, "curb",           OL * 0.62,        OW + 0.16)
+    # NO VISIBLE REINFORCEMENT = NO BAR MARK (2026-09-20): this plan draws
+    # shaded walls, the curb band and the grates, never a bar, so a type
+    # whose marks were reviewed registers nothing here.
+    if mark_zones:
+        zone(ax, "wall_short",     T / 2,            OW * 0.5)
+        zone(ax, "floor",          T + IL * 0.25,    T + IW * 0.30)
+        zone(ax, "wall_long",      T + IL * 0.62,    T / 2)
+        zone(ax, "wall_perimeter", OL - T / 2,       OW * 0.5)
+        zone(ax, "curb",           OL * 0.62,        OW + 0.16)
 
     _rect(ax, 0, OW, OL, 0.32, fc="#d9d2c4", ec=_OUTLINE, lw=1.2, zorder=2)
     ax.text(OL / 2, OW + 0.16, f"CURB  ({curb_label})", ha="center", va="center",
@@ -5274,7 +5278,7 @@ def _diag_gt_inlet(title: str, *, w_int_ft: float, t_nom_in: float,
 def _diag_gt1_inlet() -> bytes:
     return _diag_gt_inlet("GT1 INLET -- PLAN VIEW (D72D)",
                           w_int_ft=2.0, t_nom_in=6.0,
-                          curb_label="match adjacent, Type D shown")
+                          curb_label="match adjacent, Type D shown", mark_zones=False)
 
 
 def _diag_gt2_inlet() -> bytes:
@@ -5739,8 +5743,8 @@ def _plan_g4() -> bytes | None:
         padl=_PLAN_PADL, padr=_PLAN_PADR, zones=zn, legend=[f"L1 = {L}"])
 
 
-def _plan_gt(fname: str, gt: str, *, t_nom: float, lc, hy: float = 0.20
-             ) -> bytes | None:
+def _plan_gt(fname: str, gt: str, *, t_nom: float, lc, hy: float = 0.20,
+             mark_zones: bool = True) -> bytes | None:
     """GT PLAN (D72D): tandem grate bays, no middle wall. Unlike the G-type
     plans the dimension column runs down the LEFT here (T / interior width / T);
     the bottom row is T / 2'-11 3/8" / 3'-5 3/8" / T on every GT base (measured
@@ -5778,12 +5782,15 @@ def _plan_gt(fname: str, gt: str, *, t_nom: float, lc, hy: float = 0.20
     # No curb point: this base does not draw one, and the curb bars already
     # have a home on the 2D detail. A guess here would be worse than no tag.
     mid_y = (lc[1] + lc[2]) / 2
+    # The trace draws the outline, the hidden wall edge, the grate frame
+    # with its bolt holes and the grate text; no bar. A reviewed type
+    # registers nothing (NO VISIBLE REINFORCEMENT = NO BAR MARK).
     zn = [
         ("wall_short",     (0.165 + 0.219) / 2, mid_y),          # end walls
         ("wall_perimeter", (0.906 + 0.960) / 2, mid_y),          # verts, all round
         ("wall_long",      0.380,               (lc[0] + lc[1]) / 2),
         ("floor",          0.330,               lc[1] - (lc[1] - lc[2]) * 0.78),
-    ]
+    ] if mark_zones else []
     return _plan_overlay_png(
         fname, f"STANDARD PLAN — TYPE {gt} (D72D)", labels, zones=zn,
         callouts=[(LX, hy, f"H = {H}\n(depth)", _FS_CALLOUT, 0.10, hy,
@@ -5792,7 +5799,7 @@ def _plan_gt(fname: str, gt: str, *, t_nom: float, lc, hy: float = 0.20
 
 
 def _plan_gt1() -> bytes | None:
-    return _plan_gt("gt1.png", "GT1", t_nom=6.0,
+    return _plan_gt("gt1.png", "GT1", t_nom=6.0, mark_zones=False,
                     lc=(0.961, 0.858, 0.449, 0.347))
 
 

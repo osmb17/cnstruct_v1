@@ -132,6 +132,10 @@ _JUNC_SECTIONS = ("Section A-A (D91A)", "Section A-A Collar (D91A)",
 # The D72B plan sheets of the G inlets (with and without the pipe).
 _G_PLAN_VIEWS = ("Standard Plan (D72B)", "Standard Plan, No Pipe (D72B)")
 
+# Every GT view name, all OFF: the three GT views draw no reinforcement.
+_GT_VIEWS = ("2D Detail", "Standard Plan (D72D)", "Section A-A (D72D)")
+_GT_OFF = {"*": None, **{v: None for v in _GT_VIEWS}}
+
 BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     "G2 Inlet": {
         ("rule_g2_hoops",       "HP1"): ("grate_level", "HP1 hoops, grate level"),
@@ -763,18 +767,19 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                               "below-top horiz @6\" oc, end walls"),
                                         "Standard Plan (D72E)": None},
     },
+    # GT1 (D72D), reviewed 2026-09-20: NO VISIBLE REINFORCEMENT = NO BAR
+    # MARK. The 2D Detail draws shaded walls, the curb band and the grates;
+    # the D72D trace draws the outline, hidden edge, grate frame and text;
+    # Section A-A is the grate-seat casting. No view draws a bar, so every
+    # row is explicitly None on every view (no fallback).
     "GT1 Inlet": {
-        ("rule_gt1_bottom_mat", "BM1"): ("floor", "bottom mat @5\" oc, along the length"),
-        ("rule_gt1_bottom_mat", "BM2"): ("floor", "bottom mat @5\" oc, across the width"),
-        ("rule_gt1_wall_bars",  "VB"):  ("wall_perimeter",
-                                         "verticals all around @6\" oc, 1' foot"),
-        ("rule_gt1_wall_bars",  "HW"):  ("wall_short",
-                                         "horizontals @6\" oc, width walls, 1' corner legs"),
-        ("rule_gt1_wall_bars",  "HL"):  ("wall_long",
-                                         "horizontals @6\" oc, length walls, 1' corner legs"),
-        ("rule_gt1_curb",       "CV"):  ("curb",
-                                         "curb verticals @6\" oc, splice to vertical"),
-        ("rule_gt1_curb",       "CL"):  ("curb", "longitudinal in the curb"),
+        ("rule_gt1_bottom_mat", "BM1"): _GT_OFF,
+        ("rule_gt1_bottom_mat", "BM2"): _GT_OFF,
+        ("rule_gt1_wall_bars",  "VB"):  _GT_OFF,
+        ("rule_gt1_wall_bars",  "HW"):  _GT_OFF,
+        ("rule_gt1_wall_bars",  "HL"):  _GT_OFF,
+        ("rule_gt1_curb",       "CV"):  _GT_OFF,
+        ("rule_gt1_curb",       "CL"):  _GT_OFF,
     },
     "GT2 Inlet": {
         ("rule_gt2_bottom_mat", "BM1"): ("floor", "bottom mat @4\" oc, along the length"),

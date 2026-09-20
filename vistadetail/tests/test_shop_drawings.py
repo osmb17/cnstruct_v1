@@ -975,3 +975,64 @@ class TestOSStandardPlan:
         assert set(items) == {"501", "402", "400", "S500", "S501"}
         assert items["501"]["kind"] == items["402"]["kind"] == items["S501"]["kind"] == "dot"
         assert items["400"]["kind"] == "vline" and items["S500"]["kind"] == "hline"
+
+
+class TestGTZeroMarks:
+    """GT inlets (D72D), reviewed 2026-09-20: NO VISIBLE REINFORCEMENT = NO
+    BAR MARK. The 2D Detail draws shaded walls, the curb band and the Type 18
+    grates; the D72D trace draws the outline, the hidden wall edge, the grate
+    frame with its bolt holes and the grate text; Section A-A is the grate-
+    seat casting. None of them draws a bar, so every row is explicitly None
+    on every view, the renderers register no zones, and the live T / interior
+    / H dimensions stay. Types join REVIEWED as each is reconciled against
+    its own barlist."""
+
+    REVIEWED = {
+        "GT1 Inlet": {"500", "501", "502", "503", "S400", "S500", "S501"},
+    }
+    VIEWS = ("2D Detail", "Standard Plan (D72D)", "Section A-A (D72D)")
+
+    @pytest.mark.parametrize("template", sorted(REVIEWED))
+    def test_zero_callouts_on_every_view(self, template):
+        for view in self.VIEWS:
+            items, bars = _d72e_sheet(template, view)
+            assert items == {}, (view, sorted(items))
+            assert {b.mark for b in bars} == self.REVIEWED[template]
+
+    @pytest.mark.parametrize("template", sorted(REVIEWED))
+    def test_every_row_explicitly_none_no_fallback(self, template):
+        raw = bar_zones.BAR_ZONES[template]
+        t = TEMPLATE_REGISTRY[template]
+        raw_in = {f.name: f.default for f in t.inputs if f.default is not None}
+        with contextlib.redirect_stdout(io.StringIO()):
+            bars = generate_barlist(t, raw_in, ReasoningLogger(sheet=None), call_ai=False)
+        keys = {(b.source_rule, b.rule_mark) for b in bars}
+        assert keys == set(raw), keys ^ set(raw)
+        for key, spec in raw.items():
+            assert isinstance(spec, dict) and spec.get("*", "missing") is None, key
+            for view in self.VIEWS:
+                assert spec.get(view, "missing") is None, (key, view)
+            zm = bar_zones.zone_map_all(template, view)
+            assert not any(pairs for pairs in zm.values()), zm
+
+    @pytest.mark.parametrize("template", sorted(REVIEWED))
+    def test_renderers_register_no_zones_and_keep_dimensions(self, template):
+        t = TEMPLATE_REGISTRY[template]
+        raw = {f.name: f.default for f in t.inputs if f.default is not None}
+        with contextlib.redirect_stdout(io.StringIO()):
+            gallery = diagram_gallery.render_gallery(
+                t.name, diagram_gallery.add_diagram_annotations(raw))
+        names = [v["name"] for v in gallery]
+        assert names == list(self.VIEWS), names
+        for v in gallery:
+            assert not (v.get("zones") or {}), (v["name"], v.get("zones"))
+            assert v.get("png")
+        # live T stays on the detail and the plan; no zone can be added on a
+        # reviewed type without flipping its mark_zones gate
+        assert diagram_gen._LIVE_PARAMS.get("wall_thick_in", 6.0) == raw["wall_thick_in"]
+        gt = template.split()[0].lower()
+        src = inspect.getsource(getattr(diagram_gen, f"_plan_{gt}"))
+        assert "mark_zones=False" in src
+        if hasattr(diagram_gen, f"_diag_{gt}_inlet"):
+            src = inspect.getsource(getattr(diagram_gen, f"_diag_{gt}_inlet"))
+            assert "mark_zones=False" in src
