@@ -618,3 +618,23 @@ class TestG1SectionAA:
         assert got == {"401": "top 2'-0\" horiz @6oc", "301": "horiz below 2'-0\" @6oc",
                        "302": "verts all around @6oc", "S401": "bottom mat 3'-6\" @9oc",
                        "S400": "bottom mat 2'-6\" @9oc"}
+
+
+class TestG1StandardPlan:
+    """G1 Standard Plan (D72B), 2026-09-19: NO VISIBLE REINFORCEMENT = NO BAR
+    MARK. The plan draws concrete outlines, the grate frame band, the grate's
+    own flat bearing bars (casting), the "GRATE TYPE 24" text, the opening's
+    construction diagonal and the outlet pipe; no rebar. Every G1 row is
+    OFF here and nothing may be anchored to that geometry. A row that is
+    valid for the structure is not thereby visible in every view."""
+
+    @pytest.mark.parametrize("view", ["Standard Plan (D72B)", "Standard Plan, No Pipe (D72B)"])
+    def test_no_reinforcement_callouts_on_the_plan(self, view):
+        assert _g_inlet_sheet("G1", view) == {}
+
+    def test_no_g1_row_maps_to_a_plan_zone(self):
+        for view in ("Standard Plan (D72B)", "Standard Plan, No Pipe (D72B)"):
+            zm = bar_zones.zone_map_all("G Inlet", view)
+            for key, pairs in zm.items():
+                if key.startswith("rule_g1_"):
+                    assert not pairs, (view, key)

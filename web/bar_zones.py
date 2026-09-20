@@ -129,6 +129,9 @@ _JUNC_SECTIONS = ("Section A-A (D91A)", "Section A-A Collar (D91A)",
                   "Section C-C (D91A)", "Section C-C Optional (D91A)",
                   "Section D-D (D91A)")
 
+# The D72B plan sheets of the G inlets (with and without the pipe).
+_G_PLAN_VIEWS = ("Standard Plan (D72B)", "Standard Plan, No Pipe (D72B)")
+
 BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     "G2 Inlet": {
         ("rule_g2_hoops",       "HP1"): ("grate_level", "HP1 hoops, grate level"),
@@ -228,21 +231,40 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # A-A cuts across the 2' width, so the 2'-6" bars (BM1) lie in the
         # page as the floor line and the 3'-6" ones (BM2) cross it as dots.
         # Waldo's markup leaders them separately; in plan they share the mat.
+        # NO VISIBLE REINFORCEMENT = NO BAR MARK (Waldo, 2026-09-19). The
+        # D72B plan bases draw concrete outlines, the grate frame band, the
+        # grate's own flat bearing bars / cross rods (outlined, with width:
+        # casting, not rebar), the "GRATE TYPE 24" text, the opening's
+        # construction diagonal and the outlet pipe. No wall bar, no
+        # end-on vertical and no floor mat bar is drawn, so every family is
+        # OFF on the plan sheets; the sections carry the callouts. A row
+        # being valid for the structure does not make it visible in a view.
         ("rule_g1_bottom_mat", "BM1"): {
             "*":                  ("floor", "bottom mat @9\" oc, along the 3' length"),
             "Section A-A (D72B)": ("floor_across",
                                    "bottom mat 2'-6\" @9\" oc, in the page"),
+            **{v: None for v in _G_PLAN_VIEWS},
         },
         ("rule_g1_bottom_mat", "BM2"): {
             "*":                  ("floor", "bottom mat @9\" oc, across the 2' width"),
             "Section A-A (D72B)": ("floor", "bottom mat 3'-6\" @9\" oc, end-on"),
+            **{v: None for v in _G_PLAN_VIEWS},
         },
-        ("rule_g1_wall_bars",  "TW"):  ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
-        ("rule_g1_wall_bars",  "TL"):  ("wall_upper", "top 2'-0\" horiz, 3' walls @6\" oc"),
-        ("rule_g1_wall_bars",  "HW"):  ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
-        ("rule_g1_wall_bars",  "HL"):  ("wall_lower", "horiz below 2'-0\" @6\" oc, 3' walls"),
-        ("rule_g1_wall_bars",  "VB"):  ("wall_perimeter",
-                                        "verticals all around @6\" oc, 1' foot"),
+        ("rule_g1_wall_bars",  "TW"):  {
+            "*": ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
+            **{v: None for v in _G_PLAN_VIEWS}},
+        ("rule_g1_wall_bars",  "TL"):  {
+            "*": ("wall_upper", "top 2'-0\" horiz, 3' walls @6\" oc"),
+            **{v: None for v in _G_PLAN_VIEWS}},
+        ("rule_g1_wall_bars",  "HW"):  {
+            "*": ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
+            **{v: None for v in _G_PLAN_VIEWS}},
+        ("rule_g1_wall_bars",  "HL"):  {
+            "*": ("wall_lower", "horiz below 2'-0\" @6\" oc, 3' walls"),
+            **{v: None for v in _G_PLAN_VIEWS}},
+        ("rule_g1_wall_bars",  "VB"):  {
+            "*": ("wall_perimeter", "verticals all around @6\" oc, 1' foot"),
+            **{v: None for v in _G_PLAN_VIEWS}},
 
         # -- G3: G1 plus a curb, verticals split by curb side ---------------
         # B-B is the same cut as G1's A-A, so the mat splits the same way.
