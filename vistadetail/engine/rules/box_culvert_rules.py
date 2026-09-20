@@ -171,6 +171,16 @@ _I_BAR_TABLE: dict[int, int] = {
 }
 
 
+def _i_mat_qty(span_ft: int, T2_in: float) -> int:
+    """#4 @ 12" max longitudinals in BOTH layers of a slab, across the full
+    outside width S + 2*T2 (Dane's D80 correction, 2026-09-13, 5' x 2':
+    "14 'i' bars" = 7 top + 7 bottom at S=5', T2=7.5"):
+        per layer = floor((S + 2*T2) / 12) + 1
+    Derived from that one sheet; other spans are the same rule applied."""
+    width = span_ft * 12 + 2 * T2_in
+    return 2 * (math.floor(width / 12) + 1)
+
+
 def _i_bar_qty(span_ft: int) -> int:
     """D80 table: i-bar count for cover ≤ 10'. Interpolates for non-standard spans."""
     if span_ft in _I_BAR_TABLE:
@@ -520,7 +530,8 @@ def rule_bc_h_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     )
     logger.result("H1", f"#4 x {qty} @ {fmt_inches(bar_len)}", source="BoxCulvertRules")
 
-    notes = "Longitudinal bars #4 @12\"  4 faces"
+    # Dane (2026-09-13): "Wall horiz", the 4-faces wording struck.
+    notes = "Wall horizontal bars #4 @12\" oc"
     if n_notch:
         notes += "  (2'-0\" D84 ext.)"
 
@@ -590,11 +601,19 @@ def rule_bc_i_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     bar_len = L_in - 6.0 - n_notch * notch_d
 
     if cover <= 10:
-        qty = _i_bar_qty(int(p.span_ft))
+        # Dane's corrected D80 barlist (2026-09-13, 5' x 2', cover 10'):
+        # "3 extra each side + 14 'i' bars" = 20. The 14 are the #4 @ 12"
+        # max mats, top and bottom, across the outside width; the 3 extra
+        # each side are the D80 "3-#4, Typ" bundle at each invert corner.
+        row = _bc_lookup(int(p.span_ft), int(p.height_ft), cover, logger)
+        mats = _i_mat_qty(int(p.span_ft), row["T2"])
+        extra = 2 * 3
+        qty = mats + extra
         notch_note = f"  notch adj: -{n_notch}×{notch_d}\"" if n_notch else ""
         logger.step(
-            f"I1 (cover={cover}'<=10'): D80 count table span={int(p.span_ft)}' -> {qty}  "
-            f"len=L-6{notch_note}={fmt_inches(bar_len)}",
+            f"I1 (cover={cover}'<=10'): #4@12\" mats top+bottom across S+2*T2="
+            f"{int(p.span_ft)*12}+2x{row['T2']} -> {mats}, plus 3-#4 each side -> {extra}; "
+            f"qty={qty}  len=L-6{notch_note}={fmt_inches(bar_len)}",
             source="BoxCulvertRules",
         )
     else:
@@ -611,7 +630,8 @@ def rule_bc_i_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="I1", size="#4", qty=qty, length_in=bar_len,
         shape="Str",
-        notes="Invert i-bars (D80 count)" if cover <= 10 else "Invert i-bars @12\" max",
+        notes=("Invert i-bars #4 @12\" oc top & bottom, plus 3 extra each side"
+               if cover <= 10 else "Invert i-bars @12\" max"),
         source_rule="rule_bc_i_bars",
     )]
 
@@ -635,10 +655,17 @@ def rule_bc_roof_long_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     bar_len = L_in - 6.0 - n_notch * notch_d
 
     if cover <= 10:
-        qty = _i_bar_qty(int(p.span_ft))
+        # Dane's corrected D80 barlist (2026-09-13, 5' x 2', cover 10'):
+        # "8 + 14 = 22": the D80 table's 'i' bars (SEE TABLE FOR #4 "i"
+        # BARS, Note 4) ON TOP OF the #4 @ 12" max mats, top and bottom.
+        row = _bc_lookup(int(p.span_ft), int(p.height_ft), cover, logger)
+        mats = _i_mat_qty(int(p.span_ft), row["T2"])
+        table = _i_bar_qty(int(p.span_ft))
+        qty = mats + table
         logger.step(
-            f"RL1 (cover={cover}'<=10'): D80 count table span={int(p.span_ft)}' -> {qty}  "
-            f"len=L-6={fmt_inches(bar_len)}",
+            f"RL1 (cover={cover}'<=10'): #4@12\" mats top+bottom across S+2*T2="
+            f"{int(p.span_ft)*12}+2x{row['T2']} -> {mats}, plus D80 table 'i' bars "
+            f"span={int(p.span_ft)}' -> {table}; qty={qty}  len=L-6={fmt_inches(bar_len)}",
             source="BoxCulvertRules",
         )
     else:
@@ -653,7 +680,8 @@ def rule_bc_roof_long_bars(p: Params, logger: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="RL1", size="#4", qty=qty, length_in=bar_len,
         shape="Str",
-        notes="Roof i-bars (D80 count)" if cover <= 10 else "Roof i-bars @12\" max",
+        notes=("Roof i-bars #4 @12\" oc top & bottom, plus D80 table 'i' bars (Note 4)"
+               if cover <= 10 else "Roof i-bars @12\" max"),
         source_rule="rule_bc_roof_long_bars",
     )]
 

@@ -161,6 +161,23 @@ drawings are frozen as controls, not "improved".
 - Flagged, NOT applied: the S-series numbering and @6oc questions above.
 - Guard: `TestJunctionSectionAARoof`.
 
+### 2026-09-19 · Single Box Culvert D80 · Dane's corrected barlist + section (APPROVED)
+
+- Evidence: Dane's hand-corrected 5' x 2' (cover 10', flat, no notch)
+  barlist and marked Complete Typical Section, 2026-09-13.
+- Barlist: S401 renamed "Wall horizontal bars #4 @12" oc" (his strike);
+  S403 invert i-bars = 20 ("3 extra each side + 14"); S404 roof i-bars =
+  22 ("8 + 14 = 22"). 500/501/502/S400/S402/400 unchanged.
+- Rule encoded (`_i_mat_qty`): #4 @ 12" mats top and bottom across
+  S + 2*T2, per layer floor(width/12)+1; invert adds the D80 "3-#4 Typ"
+  corner bundle (6), roof adds the D80 table 'i' count. The per-layer
+  formula is DANE-DERIVED FROM THE ONE VERIFIED 5x2 CASE (7 + 7 = 14); it
+  is not independently proven at other D80 sizes (8x6 now prints 26/31
+  where the May gold note was unreadable). Re-verify on the next Dane D80.
+- Drawing: every mark on the steel his arrows name; S400 and S404 called
+  out from inside the box, 502/S401 from outside, 500/501 from the slab
+  face, S403 from below. Frozen as the D80 physical reference.
+
 ## Rejected rule candidates (evidence)
 
 - Global leader endpoint standoff (2026-09-18): fixed the blobs but made heads

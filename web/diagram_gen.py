@@ -1918,7 +1918,8 @@ _D80_LAYOUTS = {
 
 
 def _d80_live_png(filename: str, layout: str, span_ft: float, height_ft: float,
-                  cover_ft: int, *, zones=None, legacy_zones: bool = False) -> bytes | None:
+                  cover_ft: int, *, zones=None, legacy_zones: bool = False,
+                  title: str = "COMPLETE TYPICAL SECTION (D80)") -> bytes | None:
     """A D80 single-box base with the live T1 / T2 / T3 / B / S/2 values
     written into its blank dimension slots, plus the S / H / cover caption
     (each a clickable input). Returns None when the base is missing or blank
@@ -1947,6 +1948,10 @@ def _d80_live_png(filename: str, layout: str, span_ft: float, height_ft: float,
     fig, ax = plt.subplots(figsize=(8.5, 8.5 * ih / iw))
     ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
     ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+    # A title across the top, like every other section base: the PDF sheet
+    # crops the first ink block from the top as the title band, and without
+    # one it was cropping the B dimension instead.
+    ax.set_title(title, fontsize=12, fontweight="bold", color=_LABEL, pad=8)
 
     def _val(x, y, txt, *, fs, rot=0):
         ax.text(x, y, txt, transform=ax.transAxes, ha="center", va="center",
@@ -2004,7 +2009,7 @@ def _d80_live_png(filename: str, layout: str, span_ft: float, height_ft: float,
 def _d80_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes | None:
     """The paving-notch corner detail (small-span trace) with live values."""
     return _d80_live_png("Singleboxculvertdrawings.png", "small", span_ft, height_ft,
-                         cover_ft, legacy_zones=True)
+                         cover_ft, legacy_zones=True, title="PAVING NOTCH DETAIL (D80)")
 
 
 def _diag_box_culvert() -> bytes:
@@ -7060,14 +7065,19 @@ def _static_section_png(filename: str, zones=None) -> bytes | None:
 # LINES, and the wall longitudinals are a dot of the outer column. The
 # spreaders are not drawn, so they carry no mark. The 10-14 ft bases are a
 # different trace and stay unanchored until they are audited.
+# Approaches per Dane's 2026-09-13 markup: the roof i-bar (lower roof row)
+# and the e-bar (inner wall line) are called out from INSIDE the box, so no
+# leader crosses the a-bar line or the b-bar line to reach them; the a-bars
+# from outside the slab, the b-bar and the wall longitudinal from outside
+# the wall, the invert i-bar from below.
 _D80_SMALL_SPAN_ZONES = [
     ("deck_outer_bar",   ("hline",  0.720, 0.866, 0.010, "from:above")),
-    ("deck_outer_long",  ("dot_in", 0.44, 0.855, 0.75, 0.88, -1, "from:above")),
-    ("floor_inner_bar",  ("hline",  0.720, 0.283, 0.010)),
+    ("deck_outer_long",  ("dot_in", 0.44, 0.855, 0.75, 0.88, -1, "from:below")),
+    ("floor_inner_bar",  ("hline",  0.720, 0.283, 0.010, "from:above")),
     ("floor_outer_long", ("dot_in", 0.44, 0.245, 0.75, 0.27, -1, "from:below")),
-    ("wall_face_out",    ("vline",  0.400, 0.550, 0.008)),
-    ("wall_face_in",     ("vline",  0.433, 0.550, 0.008)),
-    ("wall_perimeter",   ("dot_in", 0.39, 0.35, 0.415, 0.75, "mid")),
+    ("wall_face_out",    ("vline",  0.400, 0.550, 0.008, "from:left")),
+    ("wall_face_in",     ("vline",  0.433, 0.550, 0.008, "from:right")),
+    ("wall_perimeter",   ("dot_in", 0.39, 0.35, 0.415, 0.75, "mid", "from:left")),
 ]
 
 

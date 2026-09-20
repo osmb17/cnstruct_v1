@@ -2740,9 +2740,12 @@ class TestBoxCulvertGoldRCB8x6x20:
     # I bars (invert longitudinal)
     # -----------------------------------------------------------------------
     def test_i1_qty(self, p, log):
-        """I1: floor((96-6)/9)+1 = 11.  D80 table (span=8)."""
+        """I1 per Dane's corrected D80 barlist (2026-09-13, 5'x2': 14 + 3 each
+        side = 20): #4 @ 12" mats top and bottom across S + 2*T2, plus the
+        3-#4 bundle at each invert corner. 8'x6': 2*(floor(113/12)+1) + 6 = 26.
+        The earlier IMG_8310 gold note for I1 was unreadable ("different")."""
         bars = rule_bc_i_bars(p, log)
-        assert bars[0].qty == 11
+        assert bars[0].qty == 26
 
     def test_i1_length(self, p, log):
         """I1 len = L − 6 = 234\" = 19'-6\".  Gold confirmed."""
@@ -2757,9 +2760,11 @@ class TestBoxCulvertGoldRCB8x6x20:
     # RL1 (roof longitudinal bars)
     # -----------------------------------------------------------------------
     def test_rl1_qty(self, p, log):
-        """RL1: same formula as I1 → 11.  D80 table (span=8)."""
+        """RL1 per Dane's corrected D80 barlist (2026-09-13, 5'x2': 8 + 14 =
+        22): the mats top and bottom plus the D80 table's 'i' bars (Note 4).
+        8'x6': 20 + 11 = 31."""
         bars = rule_bc_roof_long_bars(p, log)
-        assert bars[0].qty == 11
+        assert bars[0].qty == 31
 
     def test_rl1_length(self, p, log):
         """RL1 len = L − 6 = 234\" = 19'-6\"."""
@@ -6752,3 +6757,42 @@ class TestCageCallout:
     def test_empty_is_harmless(self):
         r = self._p("")
         assert r["fields"] == {} and r["understood"] == []
+
+
+class TestBoxCulvertDaneD80Corrections5x2:
+    """Dane's corrected Single Box D80 barlist (2026-09-13): 5' x 2', L=20',
+    cover 10', flat invert, no notch. Every row of the printed sheet, with his
+    hand corrections: S401 renamed to wall horizontals, S403 = 20, S404 = 22."""
+
+    @pytest.fixture(scope="class")
+    def rows(self):
+        import contextlib, io
+        from vistadetail.engine.calculator import generate_barlist
+        from vistadetail.engine.templates import TEMPLATE_REGISTRY
+        t = TEMPLATE_REGISTRY["Box Culvert"]
+        raw = {f.name: f.default for f in t.inputs if f.default is not None}
+        raw.update({"span_ft": 5, "height_ft": 2, "max_earth_cover_ft": 10})
+        with contextlib.redirect_stdout(io.StringIO()):
+            bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+        return {b.mark: b for b in bars}
+
+    @pytest.mark.parametrize("mark,size,qty,length_in,shape", [
+        ("500",  "#5", 45, 77.5, "C"),
+        ("501",  "#5", 45, 77.5, "C"),
+        ("502",  "#5", 100, 90.5, "U"),
+        ("S400", "#4", 36, 33.5, "Str"),
+        ("S401", "#4", 16, 234.0, "Str"),
+        ("S402", "#4", 22, 66.0, "Str"),
+        ("S403", "#4", 20, 234.0, "Str"),
+        ("S404", "#4", 22, 234.0, "Str"),
+        ("400",  "#4", 36, 18.0, "U"),
+    ])
+    def test_row(self, rows, mark, size, qty, length_in, shape):
+        b = rows[mark]
+        assert (b.size, b.qty, b.shape) == (size, qty, shape)
+        assert b.length_in == pytest.approx(length_in, abs=0.01)
+
+    def test_descriptions_follow_dane(self, rows):
+        assert rows["S401"].notes.startswith("Wall horizontal")
+        assert "3 extra each side" in rows["S403"].notes
+        assert "top & bottom" in rows["S404"].notes

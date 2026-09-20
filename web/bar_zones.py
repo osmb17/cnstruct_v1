@@ -679,8 +679,10 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                              "b-bars @4.5\" oc, outside face"),
         ("rule_bc_e_bars",          "E1"):  ("wall_face_in",
                                              "vertical e-bars @7.5\" oc, inside face"),
+        # Dane (2026-09-13 D80 markup): "wall horiz @12oc", arrows on the
+        # wall's dot column (the end-on longitudinals), not on a wall line.
         ("rule_bc_h_bars",          "H1"):  ("wall_perimeter",
-                                             "longitudinals #4 @12\" oc, 4 faces"),
+                                             "wall horizontals #4 @12\" oc"),
         ("rule_bc_f_bars",          "F1"):  ("deck_soffit",
                                              "roof horizontals #4 @12\" oc"),
         ("rule_bc_i_bars",          "I1"):  {
