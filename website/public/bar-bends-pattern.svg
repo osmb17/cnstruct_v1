@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="440" viewBox="0 0 640 440">
+  <!-- Decorative bend silhouettes inspired by typical shop bend charts. -->
+  <g fill="none" stroke="#53616a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M38 44v34q0 9 9 9h120q9 0 9-9V44"/>
+    <path d="M279 46h-13q-10 0-10 10v55q0 10 10 10h49q10 0 10-10V56q0-10-10-10h-13"/>
+    <path d="M429 88h45l28-32h76"/>
+    <path d="M48 238v-55q0-9 9-9h75q9 0 9 9v55"/>
+    <path d="M232 224h-14q-10 0-10-10t10-10h112q10 0 10 10t-10 10h-14"/>
+    <path d="M446 178l-12-12q-7-7-7 3v61q0 9 9 9h51q9 0 9-9v-61q0-10-7-3l-12 12"/>
+    <path d="M571 164v59q0 9 9 9h43"/>
+    <path d="M29 357h46l24 30h56l24-30h35"/>
+    <path d="M292 382v-37a35 35 0 0 1 70 0v37"/>
+    <path d="M432 361l26-45q5-9 10 0l26 45q5 9-5 9h-51q-11 0-6-9Z"/>
+    <path d="M539 340h61q9 0 9 9v37q0 9-9 9h-61q-9 0-9-9v-37q0-9 9-9l12 12"/>
+  </g>
+</svg>

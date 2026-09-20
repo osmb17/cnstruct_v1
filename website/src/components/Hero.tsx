@@ -10,7 +10,7 @@ const TRUST = [
 export default function Hero() {
   return (
     <section id="top" className="relative overflow-hidden bg-bg-alt">
-      <div className="bg-grid bg-grid-fade pointer-events-none absolute inset-0" />
+      <div aria-hidden="true" className="hero-bar-bends pointer-events-none absolute inset-0" />
 
       <div className="relative mx-auto max-w-6xl px-5 pt-20 pb-28 sm:px-8 sm:pt-28 sm:pb-40">
         <div className="mx-auto max-w-3xl text-center">

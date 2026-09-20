@@ -6155,6 +6155,191 @@ def _plan_os() -> bytes | None:
                 f"walls {T}; bars = interior + 2T - 6\" clear"])
 
 
+# ---- OL Section D-D (D72A) --------------------------------------------------
+# Built 2026-09-20 from the D72A D-D ink, NOT cloned from the OS A-A. Shared
+# with the OS box: the T | 3'-0" | T cut, the 2'-10" cover opening, the 10"
+# slab, the mat over the vertical tails and the drawing conventions. OL-
+# specific: the INLET pipe through the left wall, the far-wall extension
+# opening (2'-0" wide, hidden channel wall at T), the 1:12 trough falling to
+# the OUTLET (6" Max above the slab) and a full-height curb-side wall with
+# the face angle / curb support (no 7" curb opening). T is the engine's
+# OL rule (max(plan T by L, wall_thick_in)), imported, never re-derived.
+# NOT REGISTERED: base pending Waldo's visual approval (no zones, no marks).
+_OL_OPEN_DROP_IN = 11.0      # extension opening top below the frame (plan: 11")
+_OL_EXT_W_IN = 24.0          # 2'-0" extension channel interior
+_OL_CHAMFER_IN = 5.0         # the 1:1 turns at the opening's outlet side
+_OL_OUTLET_RISE_IN = 6.0     # "6" Max": outlet flow line above the slab
+_OL_PIPE_H_IN = 13.0         # drawn stub height, inlet and outlet
+
+
+def _ol_t_in(ext_len_ft: float, wall_thick_in: float) -> float:
+    """The engine's OL wall thickness, same expression as _geometry()."""
+    from vistadetail.engine.rules.ol_gol_inlet_rules import _plan_t_in
+    return max(_plan_t_in(ext_len_ft), float(wall_thick_in))
+
+
+def _ol_box_section_dd_png(*, title: str, t_in: float, h_in: float,
+                           ext_len_ft: float, top_sp_in: float = 6.0,
+                           below_sp_in: float = 6.0, mat_sp_in: float = 5.0,
+                           h_ft: float | None = None) -> bytes:
+    """D72A Section D-D for the OL, in inches. Reinforcement ink only where
+    the sheet draws it; no zones are registered here yet."""
+    W, T = _OS_W_INT_IN, float(t_in)
+    slab = _OS_SLAB_MIN_IN
+    y_slab_top = slab
+    y_top = slab + h_in                        # H runs slab top -> frame top
+    x_lo, x_li = 0.0, T
+    x_ri, x_ro = T + W, 2 * T + W
+
+    fig, ax = plt.subplots(figsize=(9.0, 9.0 * (y_top + 44) / (x_ro + 56)))
+    ax.set_aspect("equal"); ax.axis("off")
+    ax.set_xlim(-22, x_ro + 34); ax.set_ylim(-34, y_top + 10)
+    ax.set_title(title, fontsize=12, fontweight="bold", color=_TITLE_CLR, pad=8)
+    lw_out, lw_bar = 2.2, 1.9
+
+    # -- concrete outline: both walls full height, slab under ---------------
+    outline = [(x_lo, 0), (x_ro, 0), (x_ro, y_top), (x_ri, y_top), (x_ri, y_slab_top),
+               (x_li, y_slab_top), (x_li, y_top), (x_lo, y_top), (x_lo, 0)]
+    ax.plot(*zip(*outline), color=_OUTLINE, lw=lw_out, solid_joinstyle="miter", zorder=3)
+    for xa, xb in ((x_lo - 2, x_li + 2), (x_ri - 2, x_ro + 2)):       # optional const jt
+        xs = [xa + k * (xb - xa) / 8 for k in range(9)]
+        ys = [y_slab_top + (1.0 if k % 2 else -1.0) * 0.8 for k in range(9)]
+        ax.plot(xs, ys, color=_OUTLINE, lw=1.0, zorder=3)
+
+    # -- cover and frame (casting): 2'-10" between the lips ------------------
+    lip = (W - _OS_COVER_OPEN_IN) / 2.0
+    ax.plot([x_li - 2, x_li + lip], [y_top, y_top], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_ri - lip, x_ro + 2], [y_top, y_top], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_li + lip, x_ri - lip], [y_top - 0.6, y_top - 0.6], color=_OUTLINE, lw=1.4, zorder=3)
+    ax.plot([x_li + lip, x_ri - lip], [y_top - 1.4, y_top - 1.4], color=_OUTLINE, lw=0.9, zorder=3)
+    for xc in (x_li + lip, x_ri - lip):
+        ax.plot([xc, xc], [y_top - 1.4, y_top], color=_OUTLINE, lw=1.2, zorder=3)
+    # frame corner chevrons (the sheet's small angles at both inner corners)
+    ax.plot([x_li + 0.5, x_li + 2.5, x_li + 4.5], [y_top - 1.5, y_top - 3.5, y_top - 1.5],
+            color=_OUTLINE, lw=1.0, zorder=3)
+    ax.plot([x_ri - 4.5, x_ri - 2.5, x_ri - 0.5], [y_top - 1.5, y_top - 3.5, y_top - 1.5],
+            color=_OUTLINE, lw=1.0, zorder=3)
+    # face angle + curb support at the curb side, 1:1 under the frame
+    ax.plot([x_ri, x_ri, x_ri + 2.5], [y_top - 1.4, y_top - 5.0, y_top - 7.5],
+            color=_OUTLINE, lw=1.4, zorder=3)
+
+    # -- far wall beyond the cut: extension opening + hidden channel wall ---
+    x_ch = x_li + T                            # channel side wall inner face (hidden)
+    x_op_r = x_ch + _OL_EXT_W_IN               # 2'-0" opening
+    y_op_top = y_top - _OL_OPEN_DROP_IN
+    ax.plot([x_ch, x_ch], [y_slab_top + 2.0, y_top - 2.0], color=_OUTLINE, lw=1.0,
+            ls=(0, (6, 3)), zorder=3)
+    c = _OL_CHAMFER_IN
+    y_fl_r = y_slab_top + _OL_OUTLET_RISE_IN   # outlet flow line at the right wall
+    y_fl_l = y_fl_r + W / 12.0                 # 1:12 Min rise to the inlet side
+    y_fl_op = y_fl_r + (x_ri - x_op_r) / 12.0  # floor where the opening's edge lands
+    ax.plot([x_ch, x_op_r - c, x_op_r, x_op_r, x_op_r - c],
+            [y_op_top, y_op_top, y_op_top - c, y_fl_op + c, y_fl_op],
+            color=_OUTLINE, lw=1.2, zorder=3)
+    ax.text(x_op_r - c - 1.0, y_op_top - 1.0, "1:1", fontsize=8.5, color=_LABEL, ha="right", va="top", zorder=4)
+    ax.text(x_op_r - c - 1.0, y_fl_op + 1.0, "1:1", fontsize=8.5, color=_LABEL, ha="right", va="bottom", zorder=4)
+
+    # -- trough: 1:12 Min from the inlet invert down to the outlet ----------
+    ax.plot([x_li, x_ri], [y_fl_l, y_fl_r], color=_OUTLINE, lw=1.4, zorder=3)
+    ax.text((x_li + x_ri) / 2, (y_fl_l + y_fl_r) / 2 - 1.2, "1:12 Min", fontsize=9,
+            color=_LABEL, style="italic", ha="center", va="top", zorder=4)
+
+    # -- pipes (not steel): INLET through the left wall, OUTLET through the right
+    # short stubs outside the walls, broken at the free end, falling toward
+    # the outlet as the sheet draws them (the walls read continuous)
+    ph = _OL_PIPE_H_IN
+    def stub(x_wall, x_free, y_inv_wall, slope):
+        y_free = y_inv_wall + slope * (x_free - x_wall)
+        ax.plot([x_wall, x_free], [y_inv_wall, y_free], color=_OUTLINE, lw=1.4, zorder=3)
+        ax.plot([x_wall, x_free], [y_inv_wall + ph, y_free + ph], color=_OUTLINE, lw=1.4, zorder=3)
+        ys = [y_free + k * ph / 10 for k in range(11)]
+        ax.plot([x_free + 1.0 * math.sin(k * 1.1) for k in range(11)], ys, color=_OUTLINE, lw=1.2, zorder=3)
+    stub(x_lo, x_lo - 14.0, y_fl_l, -0.08)          # inlet: rises away from the box
+    ax.text(x_lo - 13.0, y_fl_l + ph + 3.0, "INLET", fontsize=9, color=_LABEL, ha="left", va="bottom")
+    stub(x_ro, x_ro + 14.0, y_fl_r, -0.08)          # outlet: falls away from the box
+    ax.text(x_ro + 1.0, y_fl_r + ph + 3.0, "OUTLET", fontsize=9, color=_LABEL, ha="left", va="bottom")
+
+    # -- reinforcement (the sheet's ink only) --------------------------------
+    y_mat = _OS_MAT_CLEAR_IN
+    xb_l = x_lo + _OS_CLEAR_IN + 0.5
+    xb_r = x_ro - _OS_CLEAR_IN - 0.5
+    # verticals: bar line up BOTH walls (both full height on D-D), 1'-0" foot
+    for xb, sgn in ((xb_l, 1), (xb_r, -1)):
+        ax.plot([xb + sgn * 12.0, xb, xb], [y_mat, y_mat, y_top - _OS_CLEAR_IN],
+                color=_REBAR, lw=lw_bar, zorder=5)
+    # bottom mat in the page, ON TOP OF the feet
+    y_mat = y_mat + 1.4
+    ax.plot([x_lo + 3.0, x_ro - 3.0], [y_mat, y_mat], color=_REBAR, lw=lw_bar, zorder=5)
+    # top U-bar corner symbol
+    for xc, sgn in ((xb_l, 1), (xb_r, -1)):
+        yt = y_top - _OS_CLEAR_IN
+        ax.plot([xc, xc + sgn * 1.6, xc + sgn * 3.2], [yt, yt - 1.8, yt], color=_REBAR, lw=1.3, zorder=5)
+    # wall horizontals end-on: @top_sp in the top 2'-0", Table C below
+    def wall_dots(x):
+        ys, y = [], y_top - _OS_CLEAR_IN - 1.5
+        while y > y_top - _OS_TOP_ZONE_IN:
+            ys.append(y); y -= top_sp_in
+        while y > y_slab_top + 1.5:
+            ys.append(y); y -= below_sp_in
+        ax.scatter([x] * len(ys), ys, s=26, color=_REBAR, zorder=6)
+        return ys
+    wall_dots(xb_l - 1.6); wall_dots(xb_r + 1.6)
+    xs, x = [], x_li + 3.0
+    while x <= x_ri - 3.0 + 0.1:
+        xs.append(x); x += mat_sp_in
+    ax.scatter(xs, [y_mat] * len(xs), s=26, color=_REBAR, zorder=6)
+
+    # -- dimensions -----------------------------------------------------------
+    def dim_h(xa, xb, y, txt, fs=_FS_T, above=False):
+        ax.annotate("", (xa, y), (xb, y), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+        ax.text((xa + xb) / 2, y + (2.2 if above else -2.2), txt, ha="center",
+                va="bottom" if above else "top", fontsize=fs, color=_LABEL, fontweight="bold")
+    def dim_v(x, ya, yb, txt, fs=_FS_T):
+        ax.annotate("", (x, ya), (x, yb), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+        ax.text(x + 1.8, (ya + yb) / 2, txt, ha="left", va="center", fontsize=fs, color=_LABEL, fontweight="bold")
+    yd = -24.0
+    for xa, xb, txt in ((x_lo, x_li, f"T = {_in8(T)}"), (x_li, x_ri, "3'-0\""), (x_ri, x_ro, f"T = {_in8(T)}")):
+        dim_h(xa, xb, yd, txt)
+    for xg in (x_lo, x_li, x_ri, x_ro):
+        ax.plot([xg, xg], [-1.5, yd - 1.5], color=_DIM, lw=0.6)
+    dim_h(x_li + lip, x_ri - lip, y_top + 6.0, "2'-10\"")
+    for xg in (x_li + lip, x_ri - lip):
+        ax.plot([xg, xg], [y_top + 0.5, y_top + 7.5], color=_DIM, lw=0.6)
+    # the opening: T (by L) to the hidden channel wall, then 2'-0"
+    y_dop = (y_op_top + y_fl_op) / 2 + 4.0
+    dim_h(x_li, x_ch, y_dop, f"{_in8(T)}", fs=9, above=True)
+    dim_h(x_ch, x_op_r, y_dop, "2'-0\"", fs=10, above=True)
+    ax.text(x_ch + 1.0, y_op_top + 1.5, f"T = {_in8(T)} (L = {ext_len_ft:g}')", fontsize=8,
+            color=_LABEL, ha="left", va="bottom", zorder=4)
+    xd = x_ro + 28.0
+    for yg in (y_top, y_slab_top, 0.0):
+        ax.plot([x_ro + 1.5, xd + 4.0], [yg, yg], color=_DIM, lw=0.6)
+    if h_ft is not None:
+        _hot(ax, xd + 1.8, (y_slab_top + y_top) / 2, f"H = {fmt_inches(h_in)}",
+             _hs("y_dim_ft", label="H", value=_fmt_dim_value("y_dim_ft", h_ft)),
+             ha="left", va="center", fontsize=_FS_DIM, color=_LABEL, fontweight="bold")
+        ax.annotate("", (xd, y_slab_top), (xd, y_top), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+    else:
+        dim_v(xd, y_slab_top, y_top, f"H = {fmt_inches(h_in)}", fs=_FS_DIM)
+    dim_v(xd, 0.0, y_slab_top, "10\" Min", fs=11)
+    x6 = x_ro + 20.0
+    ax.plot([x_ro + 15.0, x6 + 2.0], [y_fl_r - 0.08 * 14.0, y_fl_r], color=_DIM, lw=0.6)
+    ax.annotate("", (x6, y_slab_top), (x6, y_fl_r), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+    ax.text(x6 + 1.5, y_fl_r + 2.0, "6\" Max", fontsize=9, color=_LABEL, ha="left", va="bottom")
+    return _to_png(fig)
+
+
+def _sect_ol_dd() -> bytes | None:
+    try:
+        ext = float(_LIVE_PARAMS.get("ext_length_ft", 7.0))
+        t_in = _ol_t_in(ext, _LIVE_PARAMS.get("wall_thick_in", 6.0))
+        h_ft = float(_LIVE_PARAMS.get("y_dim_ft", 6.5))
+    except (TypeError, ValueError):
+        ext, t_in, h_ft = 7.0, 6.0, 6.5
+    return _ol_box_section_dd_png(title="SECTION D-D (D72A)", t_in=t_in, h_in=h_ft * 12.0,
+                                  ext_len_ft=ext, h_ft=h_ft)
+
+
 def _sect_os_aa() -> bytes | None:
     """D72A Section A-A for the OS inlet at the live T and H."""
     try:

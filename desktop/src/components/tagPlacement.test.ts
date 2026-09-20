@@ -247,3 +247,65 @@ describe('primitives', () => {
     expect(segmentCrossesRect({ x: 0, y: 10 }, { x: 5, y: 10 }, r)).toBe(false)
   })
 })
+
+describe('lanes (narrow presentation)', () => {
+  const img = { x: 100, y: 100, w: 200, h: 200 }
+  it('routes by approach, then wall side, then the footing band, then the server direction', () => {
+    expect(laneFor({ ux: -1, uy: 0 }, 250, 150, img)).toBe('left')
+    expect(laneFor({ ux: 0, uy: -1 }, 250, 250, img)).toBe('top')
+    // wall steel at mid height reads from its side, whatever the server said
+    expect(laneFor(null, 110, 200, img, { ux: 0, uy: -1 })).toBe('left')
+    expect(laneFor(null, 290, 200, img, { ux: 0, uy: 1 })).toBe('right')
+    // the footing band reads from below
+    expect(laneFor(null, 110, 295, img, { ux: -1, uy: 0 })).toBe('bottom')
+    // deck steel in the corner follows the server's outward direction
+    expect(laneFor(null, 110, 105, img, { ux: 0, uy: -1 })).toBe('top')
+    expect(laneFor(null, 200, 150, img, null)).toBe('top')
+    expect(laneFor(null, 200, 250, img, null)).toBe('bottom')
+  })
+
+  it('fans a lane out in anchor-x order without overlap or crossing', () => {
+    const lane = { edge: 100, rows: 3, rowH: 34 }
+    const items = [
+      { key: 'a', ax: 40, ay: 120, w: 80, h: 30 },
+      { key: 'b', ax: 45, ay: 130, w: 80, h: 30 },
+      { key: 'c', ax: 150, ay: 120, w: 80, h: 30 },
+      { key: 'd', ax: 300, ay: 120, w: 80, h: 30 },
+    ]
+    const out = layoutLane(items, lane, 'top', 375)
+    expect(out.map((p) => p.key)).toEqual(['a', 'b', 'c', 'd'])
+    // no two boxes overlap
+    for (const p of out) for (const q of out) if (p !== q)
+      expect(p.box.x < q.box.x + q.box.w && q.box.x < p.box.x + p.box.w
+             && p.box.y < q.box.y + q.box.h && q.box.y < p.box.y + p.box.h).toBe(false)
+    // every box sits above the lane edge and inside the canvas
+    for (const p of out) {
+      expect(p.box.y + p.box.h).toBeLessThanOrEqual(lane.edge)
+      expect(p.box.x).toBeGreaterThanOrEqual(0)
+      expect(p.box.x + p.box.w).toBeLessThanOrEqual(375)
+      // the plumb drop from the label reaches the lane edge over its own x
+      expect(p.elbow.x).toBe(p.from.x)
+      expect(p.elbow.y).toBe(lane.edge)
+    }
+    // leader x order matches anchor x order: the fan never crosses
+    const xs = out.map((p) => p.from.x)
+    expect([...xs].sort((u, v) => u - v)).toEqual(xs)
+  })
+
+  it('stacks a side lane by anchor height, pushed apart, inside the canvas', () => {
+    const items = [
+      { key: 'a', ax: 100, ay: 150, w: 60, h: 40 },
+      { key: 'b', ax: 100, ay: 158, w: 60, h: 40 },
+      { key: 'c', ax: 100, ay: 165, w: 60, h: 40 },
+    ]
+    const out = layoutSideLane(items, 'left', 0, 70, 400)
+    expect(out.map((p) => p.key)).toEqual(['a', 'b', 'c'])
+    for (let i = 1; i < out.length; i++)
+      expect(out[i].box.y).toBeGreaterThanOrEqual(out[i - 1].box.y + out[i - 1].box.h + TAG_GAP)
+    for (const p of out) {
+      expect(p.box.x + p.box.w).toBe(70)
+      expect(p.from.x).toBe(70)
+      expect(p.from.y).toBe(p.box.y + p.box.h / 2)
+    }
+  })
+})

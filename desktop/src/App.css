@@ -3400,9 +3400,9 @@ table.cuts-table { table-layout: fixed; }
 /* Shop-drawing leader: a firm black line landing on the bar with a solid
    head. Thin grey read as a drawing line and got lost in the section. */
 /* Stroke matches tagPlacement.LEADER_STROKE_PX; the head is sized there too. */
-.bar-tag-leaders line { stroke: #1c1f22; stroke-width: 1.3; }
+.bar-tag-leaders line, .bar-tag-leaders polyline { stroke: #1c1f22; stroke-width: 1.3; }
 .bar-tag-leaders marker path { fill: #1c1f22; }
-.bar-tag-leaders line.is-on { stroke: var(--accent); stroke-width: 2; }
+.bar-tag-leaders line.is-on, .bar-tag-leaders polyline.is-on { stroke: var(--accent); stroke-width: 2; }
 
 /* A sheet annotation, not a card: no rounding, no shadow, a hairline that only
    has to hold the text off the drawing behind it. */
@@ -4665,11 +4665,32 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 /* At phone size the tag is the size of a stamp; buy back what the type can
    spare so the mark and the bar call stay on one line each. */
 @media (max-width: 559px) {
-  .bar-tag { padding: 2px 3px; }
-  .bar-tag-mark { font-size: 9px; letter-spacing: 0.03em; }
-  .bar-tag-qty, .bar-tag-family { font-size: 8.5px; }
-  .bar-tag-note { font-size: 8.5px; }
+  .bar-tag { padding: 2px 4px; }
+  /* Readable on a phone: the lanes (below) make room instead of the type
+     giving it up. */
+  .bar-tag-mark { font-size: 10.5px; letter-spacing: 0.02em; }
+  .bar-tag-qty, .bar-tag-family { font-size: 9.5px; }
+  .bar-tag-note { font-size: 9.5px; }
 }
+/* Label lanes at narrow widths (DiagramBarTags sets the class and the vars):
+   whitespace above and below the drawing that the notes reflow into. */
+.diagram-canvas.has-tag-lanes {
+  padding: var(--tag-lane-top, 0px) var(--tag-lane-side, 0px) var(--tag-lane-bottom, 0px);
+  box-sizing: border-box;
+  width: 100%;
+}
+.diagram-canvas.has-tag-lanes .diagram-img { max-width: 100%; }
+/* In the lanes a long bar call wraps rather than spanning half the phone;
+   the side lanes are the narrowest. */
+/* Specificity deliberately above every mode/pane tag rule (.ws-drawing,
+   .is-detailing): the lane width is the layout contract here. */
+.diagram-canvas.has-tag-lanes .bar-tags .bar-tag.bar-tag.bar-tag { max-width: 150px; }
+.diagram-canvas.has-tag-lanes .bar-tags .bar-tag-family.bar-tag-family { white-space: normal; }
+.diagram-canvas.has-tag-lanes .bar-tags .bar-tag.bar-tag.bar-tag.in-lane-left,
+.diagram-canvas.has-tag-lanes .bar-tags .bar-tag.bar-tag.bar-tag.in-lane-right {
+  max-width: calc(var(--tag-lane-side, 72px) - 6px);
+}
+.diagram-canvas.has-tag-lanes .bar-tags .bar-tag.bar-tag.bar-tag.in-lane-left { text-align: right; }
 
 .ws-drawing .bar-tag { max-width: var(--ws-tag-w, 180px); }
 .is-split .ws-drawing .diagram-wrap { padding-left: 0; padding-right: 0; }
@@ -5522,7 +5543,8 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 }
 
 /* ── Drafting bar calls ────────────────────────────────────────────────── */
-.app.mode-classic .layout.is-detailing .bar-tag-leaders line {
+.app.mode-classic .layout.is-detailing .bar-tag-leaders line,
+.app.mode-classic .layout.is-detailing .bar-tag-leaders polyline {
   stroke: var(--cn-ink-secondary);
   stroke-width: 1.3;
 }
@@ -5530,7 +5552,9 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   fill: context-stroke;
 }
 .app.mode-classic .layout.is-detailing .bar-tag-leaders line.is-on,
-.app.mode-classic .layout.is-detailing .bar-tag-leaders line.is-selected {
+.app.mode-classic .layout.is-detailing .bar-tag-leaders polyline.is-on,
+.app.mode-classic .layout.is-detailing .bar-tag-leaders line.is-selected,
+.app.mode-classic .layout.is-detailing .bar-tag-leaders polyline.is-selected {
   stroke: var(--cn-accent);
   stroke-width: 1.65;
 }

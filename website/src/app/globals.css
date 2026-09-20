@@ -195,3 +195,20 @@ body {
     animation: none;
   }
 }
+
+/* Decorative bar-bend chart: quieter behind the copy, visible at the edges. */
+.hero-bar-bends {
+  background-image: url("/bar-bends-pattern.svg");
+  background-size: 640px 440px;
+  background-position: center top;
+  opacity: 0.18;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 38%, transparent 12%, #000 85%);
+  mask-image: radial-gradient(ellipse at 50% 38%, transparent 12%, #000 85%);
+}
+
+@media (max-width: 640px) {
+  .hero-bar-bends {
+    background-size: 440px auto;
+    opacity: 0.12;
+  }
+}
