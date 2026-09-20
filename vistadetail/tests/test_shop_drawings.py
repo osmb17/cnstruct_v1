@@ -663,3 +663,67 @@ class TestG3StandardPlan:
 
     def test_section_bb_still_carries_the_families(self):
         assert set(_g_inlet_sheet("G3", "B-B")) == {"S402", "401", "303", "302", "301", "S401", "S400"}
+
+
+class TestGDOSectionBB:
+    """GDO Section B-B (D72E), frozen 2026-09-19 against Dane's 2026-09-13
+    marked sheet: 501 / 402 on the cut (length) walls' dots, 400 on the
+    right wall's bar line, S600 (mat in the page) on the floor line and
+    S601 (mat end-on) on a floor dot. The width-wall rows 500 / 401 are not
+    in the cut. Provenance: BM1 -> S600, BM2 -> S601, 500 -> 501, 401 -> 402."""
+
+    @pytest.fixture(scope="class")
+    def bb(self):
+        from reportlab.lib.pagesizes import landscape, letter
+        from reportlab.lib.units import inch
+        t = TEMPLATE_REGISTRY["GDO Inlet"]
+        raw = {f.name: f.default for f in t.inputs if f.default is not None}
+        with contextlib.redirect_stdout(io.StringIO()):
+            bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+        gallery = diagram_gallery.render_gallery(
+            t.name, diagram_gallery.add_diagram_annotations(raw))
+        zm = lambda vn: (bar_zones.zone_map_all(t.name, vn)
+                         or bar_zones.zone_map_all(t.name))
+        with contextlib.redirect_stdout(io.StringIO()):
+            pages = build_pages(gallery, bars, zm, t.name,
+                                landscape(letter)[0] - 1.1 * inch,
+                                landscape(letter)[1] - 1.1 * inch)
+        i = [k for k, v in enumerate(gallery) if "B-B" in v["name"]][0]
+        page = [p for p in pages if isinstance(p, TaggedDiagram)][i]
+        page.wrap(0, 0)
+        return {it["bar"].mark: it for it in page._placed}
+
+    def test_exactly_the_exposed_marks(self, bb):
+        assert set(bb) == {"501", "402", "400", "S600", "S601"}
+        assert "500" not in bb and "401" not in bb
+
+    def test_dot_vs_line(self, bb):
+        assert bb["501"]["kind"] == bb["402"]["kind"] == bb["S601"]["kind"] == "dot"
+        assert bb["400"]["kind"] == "vline" and bb["S600"]["kind"] == "hline"
+
+    def test_targets_and_approaches(self, bb):
+        zm = bar_zones.zone_map_all("GDO Inlet", "Section B-B (D72E)")
+        want = {"501": ("wall_upper", "left"), "402": ("wall_lower", "left"),
+                "400": ("wall_far", "right"), "S600": ("floor_across", "below"),
+                "S601": ("floor", "below")}
+        for m, (zone, frm) in want.items():
+            it = bb[m]
+            assert zm[f"{it['bar'].source_rule}|{it['bar'].rule_mark}"][0][0] == zone, m
+            assert it["from"] == frm, m
+        # the mats are two physical directions on the same floor level
+        assert abs(bb["S600"]["ax"] - bb["S601"]["ax"]) > 60
+        assert abs(bb["S600"]["ay"] - bb["S601"]["ay"]) < 6
+        # 501 above 402 on the same (left) wall; 400 on the other (right) wall
+        assert abs(bb["501"]["ax"] - bb["402"]["ax"]) < 3
+        assert bb["501"]["ay"] > bb["402"]["ay"]
+        assert bb["400"]["ax"] > bb["501"]["ax"] + 150
+        # every anchor is on wall or floor steel, none up at the grate frame
+        top = max(it["ay"] for it in bb.values())
+        assert top == bb["501"]["ay"]
+
+    def test_subtitles(self, bb):
+        from web.pdf_shopdrawings import short_note
+        got = {m: short_note(it["note"], it["bar"].notes) for m, it in bb.items()}
+        assert got["S600"] == "bottom mat 5'-3\" @4oc"
+        assert got["S601"] == "bottom mat 3'-6\" @4oc"
+        assert got["501"].endswith("@6oc") and got["402"].endswith("@6oc") and got["400"].endswith("@6oc")

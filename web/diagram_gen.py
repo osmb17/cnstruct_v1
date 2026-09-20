@@ -5960,11 +5960,14 @@ def _sect_gdo_bb() -> bytes | None:
         # Same reading as GO A-A: B-B cuts the two short end walls (the ones
         # at the ends of its 4'-9" extent), so the dots are HLT/HLB, as
         # Waldo's corrected B-B has them.
-        zn=[("wall_upper",   ("dot_in",   0.08, 0.60, 0.12, 0.80, 1)),
-            ("wall_lower",   ("dot_in",   0.08, 0.28, 0.12, 0.55, -1)),
-            ("wall_far",     ("vline",    0.703, 0.600, 0.014)),
-            ("floor",        ("dot_in",   0.13, 0.22, 0.68, 0.27, -1)),
-            ("floor_across", ("row_line", 0.13, 0.22, 0.68, 0.27, 0))])
+        # Approaches per Dane's marked B-B (2026-09-13): the wall dots and
+        # the far vertical called out level from outside their walls, the
+        # mat line and the end-on mat dot plumb from below the slab.
+        zn=[("wall_upper",   ("dot_in",   0.08, 0.60, 0.12, 0.80, 1, "from:left")),
+            ("wall_lower",   ("dot_in",   0.08, 0.28, 0.12, 0.55, -1, "from:left")),
+            ("wall_far",     ("vline",    0.703, 0.600, 0.014, "from:right")),
+            ("floor",        ("dot_in",   0.13, 0.22, 0.68, 0.27, -1, "from:below")),
+            ("floor_across", ("row_line", 0.13, 0.22, 0.68, 0.27, 0, "from:below"))])
 
 
 def _plan_g2_expanded() -> bytes | None:

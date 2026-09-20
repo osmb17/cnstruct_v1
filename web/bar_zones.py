@@ -687,8 +687,10 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # dots. Lengths decide it, whatever the rule notes call the direction.
         ("rule_gdo_bottom_mat", "BM1"): {"*": ("floor", "bottom mat @4\" oc, across the width"),
                                          "Section B-B (D72E)": ("floor_across",
-                                               "bottom mat @4\" oc, the 5'-3\" bars")},
-        ("rule_gdo_bottom_mat", "BM2"): ("floor", "bottom mat @4\" oc, along the grate"),
+                                               "bottom mat 5'-3\" @4\" oc, in the page")},
+        ("rule_gdo_bottom_mat", "BM2"): {"*": ("floor", "bottom mat @4\" oc, along the grate"),
+                                         "Section B-B (D72E)": ("floor",
+                                               "bottom mat 3'-6\" @4\" oc, end-on")},
         ("rule_gdo_verticals",  "VB"):  {"*": ("wall_perimeter",
                                               "verticals all around @6\" oc, 1' foot"),
                                         "Section B-B (D72E)": ("wall_far",
@@ -697,6 +699,11 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # walls, whose horizontals are the 5'-3" HLT/HLB (a 3'-8" wall plus
         # two 1'-0" hooks), not the 7'-0" HWT/HWB of the 5'-9" walls. Waldo's
         # corrected B-B (2026-09-13) writes 501/402 on both walls: agreed.
+        # PROVENANCE, frozen 2026-09-19: Dane's 2026-09-13 marked sheet
+        # corrected the older printed identities on this section:
+        # BM1 -> S600 (mat in the page), BM2 -> S601 (mat end-on),
+        # cut-wall upper horizontal 500 -> 501, below-top 401 -> 402; the
+        # verticals stay 400 (one callout, on the right wall's line).
         ("rule_gdo_horizontals", "HWT"): {"*": ("wall_bottom",
                                               "top 2' horiz #5 @6\" oc, width walls"),
                                         "Section B-B (D72E)": None},
