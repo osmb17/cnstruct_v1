@@ -79,6 +79,24 @@ class TestGallery:
         # automatic consequence of a 10 ft-or-greater span.
         assert ten_and_over["png"] != complete_section(10, paving_notch="Yes")["png"]
 
+    def test_single_box_complete_section_carries_live_numbers(self):
+        """The D80 typical section writes the job's T1/T2/T3/B into the base's
+        blank slots: a different height changes the drawing on every base,
+        and the small-span base keeps its bar anchors."""
+        def complete_section(**p):
+            gallery = diagram_gallery.render_gallery("Box Culvert", {
+                "span_ft": 8, "height_ft": 6, "max_earth_cover_ft": 10, **p})
+            return next(v for v in gallery
+                        if v["name"] == "Complete Typical Section (D80)")
+
+        small = complete_section()
+        assert small["png"] != complete_section(height_ft=4)["png"]
+        assert {"deck_outer_bar", "wall_face_out", "floor_inner_bar"} <= set(small["zones"])
+        big = complete_section(span_ft=12, height_ft=8)
+        assert big["png"] != complete_section(span_ft=12, height_ft=10)["png"]
+        notch = complete_section(span_ft=12, height_ft=8, paving_notch="Yes")
+        assert notch["png"] != complete_section(span_ft=12, height_ft=10, paving_notch="Yes")["png"]
+
     def test_single_box_invert_reference_follows_its_picker(self):
         def invert_section(profile):
             gallery = diagram_gallery.render_gallery("Box Culvert", {

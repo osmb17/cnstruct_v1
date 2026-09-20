@@ -1876,39 +1876,72 @@ def _draw_box_cell(ax, ox, oy, T_left, T_bot, Sp, Hp, T1p, T2p, T3p):
     return ch, clr
 
 
-def _d80_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes | None:
-    """Single box culvert typical section (corner detail): overlay live T1 / T2 /
-    T3 / B (and a S / H / cover caption) onto the real D80 CNSTRUCT drawing. Uses
-    the nearest tabulated D80 row for the span/height/cover; returns None (so the
-    caller falls back to its programmatic cross-section) when the base image is
-    missing/blank or no matching D80 row exists.
-
-    Positions are normalized axes coords, calibrated to
-    static/diagrams/Singleboxculvertdrawings.png.
-    """
-    from pathlib import Path as _Path
-    base = _Path(__file__).parent.parent / "static" / "diagrams" / "Singleboxculvertdrawings.png"
-    if not base.exists():
-        return None
+def _d80_row(span_ft: float, height_ft: float, cover_ft: int):
+    """The D80 table row for a span/height/cover, nearest height within the
+    span and cover class when the exact cell is not tabulated."""
     try:
         from vistadetail.engine.rules.box_culvert_rules import _D80
     except Exception:
         return None
     ck = 20 if cover_ft > 10 else 10
     row = _D80.get((int(span_ft), int(height_ft), ck))
-    if row is None:                                   # nearest height within span+cover
+    if row is None:
         cands = [k for k in _D80 if k[0] == int(span_ft) and k[2] == ck]
         if cands:
             row = _D80[min(cands, key=lambda k: abs(k[1] - height_ft))]
+    return row
+
+
+# Where each D80 base leaves its dimension slots blank, in axes fractions
+# (y up). The two 1679 x 1780 bases (plain small-span, small-span with the
+# paving notch) are the same trace; the 3508 x 4961 10-14 ft bases are a
+# different, mirrored trace (wall on the RIGHT, centre line dashed on the
+# left). Slots the base prints itself (the 6" tail) are not repeated. Every
+# value comes off the D80 table for the live span/height/cover, so the
+# section reads with the job's numbers instead of empty arrows.
+_D80_LAYOUTS = {
+    "small": {"B": [(0.510, 0.930)], "T1": (0.850, 0.862, 90), "T3": (0.850, 0.270, 90),
+              "T2": (0.417, 0.042, 0), "S2": (0.603, 0.084, 0), "caption": (0.02, 0.16)},
+    # 10-14 ft slots, traced on the Caltrans D80 "SPANS 10' THRU 14'" panel
+    # (2026-09-19): top B runs from the roof a-bar's end line to the outside
+    # face, bottom B likewise for the invert a-bar; S/4 runs from the centre
+    # line to the i-bar layout line at mid-height (the stretch from there to
+    # the inside face is the "#4 @ 12 Max" zone, an annotation, not a
+    # dimension, so it stays blank); S/2 and T2 chain along the bottom; the
+    # two 6" details (roof corner, wall-bar tail below the const. joint) are
+    # fixed plan geometry.
+    "10-14": {"B": [(0.520, 0.812), (0.510, 0.242)], "T1": (0.170, 0.760, 90),
+              "T3": (0.160, 0.303, 90), "T2": (0.620, 0.170, 0), "S2": (0.400, 0.192, 0),
+              "S4": (0.298, 0.655, 0), "fixed": [(0.690, 0.748, 0, '6"'), (0.712, 0.334, 90, '6"')],
+              "caption": (0.03, 0.96)},
+}
+
+
+def _d80_live_png(filename: str, layout: str, span_ft: float, height_ft: float,
+                  cover_ft: int, *, zones=None, legacy_zones: bool = False) -> bytes | None:
+    """A D80 single-box base with the live T1 / T2 / T3 / B / S/2 values
+    written into its blank dimension slots, plus the S / H / cover caption
+    (each a clickable input). Returns None when the base is missing or blank
+    or the D80 table has no row for the job, so the caller falls back.
+
+    ``zones`` are ink-spec bar anchors for this base (web/ink_anchors.py);
+    ``legacy_zones`` registers the typed half-section anchors the paving
+    notch view has always carried.
+    """
+    from pathlib import Path as _Path
+    base = _Path(__file__).parent.parent / "static" / "diagrams" / filename
+    if not base.exists():
+        return None
+    row = _d80_row(span_ft, height_ft, cover_ft)
     if row is None:
         return None
-
     img = _load_base_image(base)
     try:
         if int(img[..., :3].min()) >= 250:            # blank/white placeholder export
             return None
     except Exception:
         pass
+    L = _D80_LAYOUTS[layout]
 
     ih, iw = img.shape[0], img.shape[1]
     fig, ax = plt.subplots(figsize=(8.5, 8.5 * ih / iw))
@@ -1922,25 +1955,38 @@ def _d80_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes |
                 bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.95))
 
     # B sits above its dimension line; the T's carry their letter with the value.
-    _val(0.510, 0.930, f"B = {fmt_inches(row['B'])}", fs=10)         # top band
-    _val(0.850, 0.862, f"T1 = {fmt_inches(row['T1'])}", fs=9, rot=90)  # roof (right-top)
-    _val(0.850, 0.270, f"T3 = {fmt_inches(row['T3'])}", fs=9, rot=90)  # invert (right-bottom)
-    _val(0.420, 0.082, f"T2 = {fmt_inches(row['T2'])}", fs=9)          # wall (bottom)
+    for (bx, by) in L["B"]:
+        _val(bx, by, f"B = {fmt_inches(row['B'])}", fs=10)
+    for key in ("T1", "T2", "T3"):
+        x, y, rot = L[key]
+        _val(x, y, f"{key} = {fmt_inches(row[key])}", fs=9, rot=rot)
+    x, y, rot = L["S2"]
+    _val(x, y, f"S/2 = {fmt_inches(span_ft * 6)}", fs=9, rot=rot)
+    if "S4" in L:
+        x, y, rot = L["S4"]
+        _val(x, y, f"S/4 = {fmt_inches(span_ft * 3)}", fs=9, rot=rot)
+    for (x, y, rot, txt) in L.get("fixed", ()):
+        _val(x, y, txt, fs=9, rot=rot)
 
-    # ---- Bar-tag zones ----
-    # The base is a HALF section: one wall on the left, roof and invert running
-    # right to the cut line. Geometry read off the dimension slots -- T2 at
-    # x=0.420 fixes the wall, T1 at y=0.862 the roof, T3 at y=0.270 the invert.
-    zone(ax, "wall_face_out",  0.393, 0.56, frac=True)
-    zone(ax, "wall_face_in",   0.447, 0.56, frac=True)
-    zone(ax, "wall_perimeter", 0.420, 0.70, frac=True)
-    zone(ax, "wall_mid",       0.420, 0.42, frac=True)
-    zone(ax, "deck",           0.720, 0.862, frac=True)
-    zone(ax, "deck_soffit",    0.720, 0.822, frac=True)
-    zone(ax, "floor",          0.720, 0.278, frac=True)
+    if legacy_zones:
+        # ---- Bar-tag zones (small-span trace) ----
+        # The base is a HALF section: one wall on the left, roof and invert
+        # running right to the cut line. Geometry read off the dimension
+        # slots -- T2 at x=0.420 fixes the wall, T1 at y=0.862 the roof, T3
+        # at y=0.270 the invert.
+        zone(ax, "wall_face_out",  0.393, 0.56, frac=True)
+        zone(ax, "wall_face_in",   0.447, 0.56, frac=True)
+        zone(ax, "wall_perimeter", 0.420, 0.70, frac=True)
+        zone(ax, "wall_mid",       0.420, 0.42, frac=True)
+        zone(ax, "deck",           0.720, 0.862, frac=True)
+        zone(ax, "deck_soffit",    0.720, 0.822, frac=True)
+        zone(ax, "floor",          0.720, 0.278, frac=True)
+    if zones:
+        _register_ink_zones(ax, img, zones)
     # Split into three lines so each is separately clickable. The B/T1/T2/T3
     # values above come off the D80 table and are NOT inputs, so they stay
     # fixed text -- only span, height and cover are things a user can set.
+    cx, cy = L["caption"]
     for i, (fld, lbl, txt, val) in enumerate((
             ("span_ft",  "Span",        f"SPAN S = {fmt_inches(span_ft*12)}",
              _fmt_dim_value("span_ft", span_ft)),
@@ -1948,11 +1994,17 @@ def _d80_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes |
              _fmt_dim_value("height_ft", height_ft)),
             ("max_earth_cover_ft", "Max earth cover",
              f"Cover = {int(cover_ft)}'-0\"", f"{int(cover_ft)}"))):
-        _hot(ax, 0.02, 0.16 - i * 0.042, txt,
+        _hot(ax, cx, cy - i * 0.042, txt,
              _hs(fld, label=lbl, value=val),
              transform=ax.transAxes, ha="left", va="top", fontsize=9,
              color=_LABEL, fontweight="bold", zorder=6)
     return _to_png(fig)
+
+
+def _d80_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes | None:
+    """The paving-notch corner detail (small-span trace) with live values."""
+    return _d80_live_png("Singleboxculvertdrawings.png", "small", span_ft, height_ft,
+                         cover_ft, legacy_zones=True)
 
 
 def _diag_box_culvert() -> bytes:
@@ -7056,19 +7108,25 @@ def _sect_box_culvert_typical() -> bytes | None:
     interactive half-detail so a detailer can see both walls and the complete
     roof/invert assembly.
     """
-    try:
-        span_ft = float(_LIVE_PARAMS.get("span_ft", 8.0))
-    except (TypeError, ValueError):
-        span_ft = 8.0
+    def _num(key, default):
+        try:
+            return float(_LIVE_PARAMS.get(key, default))
+        except (TypeError, ValueError):
+            return default
+    span_ft = _num("span_ft", 8.0)
+    height_ft = _num("height_ft", 6.0)
+    cover_ft = int(_num("max_earth_cover_ft", 10))
     paving_notch = str(_LIVE_PARAMS.get("paving_notch", "No")).strip().lower()
     if paving_notch in {"yes", "true", "1"}:
-        filename = "typicalsectionsingleboxculver10to14'pavementnotch.png"
+        filename, layout, zones = "typicalsectionsingleboxculver10to14'pavementnotch.png", "10-14", None
     elif span_ft >= 10:
-        filename = "typicalsectionsingleboxculvert10to14'.png"
+        filename, layout, zones = "typicalsectionsingleboxculvert10to14'.png", "10-14", None
     else:
-        filename = "Singleboxculvertdrawingnohaunchbar.png"
-        return _static_section_png(filename, zones=_D80_SMALL_SPAN_ZONES)
-    return _static_section_png(filename)
+        filename, layout, zones = "Singleboxculvertdrawingnohaunchbar.png", "small", _D80_SMALL_SPAN_ZONES
+    # Live numbers in the blank slots; the bare trace only if the D80 table
+    # has no row for the job (the section still ships, just undimensioned).
+    return (_d80_live_png(filename, layout, span_ft, height_ft, cover_ft, zones=zones)
+            or _static_section_png(filename, zones=zones))
 
 
 def _annotate_box_invert(ax, profile):
