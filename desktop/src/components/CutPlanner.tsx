@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type WheelEvent } from 'react'
 import { scanTags, toUploadDataUrl } from '../lib/tagOcr'
 import { fetchCutPlanFromTags, downloadCutPlanTags, readTagWithAI, type CutTag } from '../api'
+import { RereadOwnership } from '../lib/rereadOwnership'
 import type { CutPlan } from '../types'
 import CutPlanPanel from './CutPlanPanel'
 import { describeCutImport, type CutImport } from '../lib/cutHandoff'
@@ -57,6 +58,8 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
   const [scanNote, setScanNote] = useState('')
   const photoRef = useRef<HTMLInputElement>(null)
   const buildRevision = useRef(0)
+  const rereads = useRef(new RereadOwnership())
+  useEffect(() => () => { rereads.current.reset() }, [])
   const scanRevision = useRef(0)
   useEffect(() => () => { scanRevision.current += 1 }, [])
 
@@ -80,6 +83,8 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
 
   function applyImport(imp: CutImport) {
     invalidateScan()
+    rereads.current.reset()
+    setAiRow(null)
     setRows(rowsFromImport(imp))
     setImportNote(describeCutImport(imp))
     setScanNote('')
@@ -111,6 +116,7 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
   }
 
   function patch(id: number, key: keyof CutTag, value: string) {
+    rereads.current.edit(id, key)
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, [key]: value } : r)))
     invalidate()
   }
@@ -121,12 +127,16 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
   }
 
   function removeRow(id: number) {
+    rereads.current.remove(id)
+    if (aiRow === id) setAiRow(null)
     setRows((rs) => (rs.length > 1 ? rs.filter((r) => r.id !== id) : [blankRow()]))
     invalidate()
   }
 
   function clearAll() {
     invalidateScan()
+    rereads.current.reset()
+    setAiRow(null)
     setRows([blankRow(), blankRow(), blankRow()])
     invalidate()
     setImportNote('')
@@ -225,23 +235,26 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
   // never automatic, never the whole batch.
   async function readWithAI(row: Row) {
     if (!row.photo) return
+    const ownership = rereads.current.begin(row.id)
     setAiRow(row.id)
     setError(null)
     try {
       const dataUrl = await toUploadDataUrl(row.photo)
+      if (!ownership.current()) return
       const read = await readTagWithAI(dataUrl)
+      if (!ownership.current()) return
       setRows((rs) =>
         rs.map((r) =>
-          r.id === row.id
+          r.id === row.id && ownership.current()
             ? {
                 ...r,
                 // Only overwrite what the reader actually returned: a blank
                 // field means it could not read it, and must not wipe a value
                 // the operator already typed or Tesseract already got.
-                mark: read.mark || r.mark,
-                size: read.size || r.size,
-                length: read.length || r.length,
-                qty: read.qty || r.qty,
+                mark: ownership.canWrite('mark') ? read.mark || r.mark : r.mark,
+                size: ownership.canWrite('size') ? read.size || r.size : r.size,
+                length: ownership.canWrite('length') ? read.length || r.length : r.length,
+                qty: ownership.canWrite('qty') ? read.qty || r.qty : r.qty,
               }
             : r,
         ),
@@ -256,9 +269,9 @@ export default function CutPlanner({ seed = null, onSeedConsumed }: Props = {}) 
           : `Read that tag${read.note ? ` (${read.note})` : ''}. Check it against the tag before building the plan.`,
       )
     } catch (e) {
-      setError(`Could not read that tag: ${(e as Error).message}`)
+      if (ownership.current()) setError(`Could not read that tag: ${(e as Error).message}`)
     } finally {
-      setAiRow(null)
+      if (ownership.current()) setAiRow(null)
     }
   }
 

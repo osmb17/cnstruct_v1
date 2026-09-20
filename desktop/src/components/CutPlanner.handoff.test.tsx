@@ -318,3 +318,66 @@ describe('photo scan dataset ownership', () => {
     expect(markInputs().map(i => i.value)).toEqual(['504', '400', '600'])
   })
 })
+
+describe('AI reread respects human edits', () => {
+  async function setup() {
+    const { scanTags, toUploadDataUrl } = await import('../lib/tagOcr')
+    const { readTagWithAI } = await import('../api')
+    vi.mocked(scanTags).mockReset().mockResolvedValue([{ mark: 'S401', size: '#4', length: '',
+      qty: '12', confidence: 80, anchored: true, raw: '' }])
+    vi.mocked(toUploadDataUrl).mockResolvedValue('data:image/png;base64,photo')
+    type Read = Awaited<ReturnType<typeof readTagWithAI>>
+    let resolve!: (value: Read) => void
+    let reject!: (error: Error) => void
+    vi.mocked(readTagWithAI).mockReset().mockReturnValue(new Promise<Read>((yes, no) => { resolve = yes; reject = no }))
+    const view = render(<CutPlanner />)
+    fireEvent.change(view.container.querySelector('input[type=file]')!, {
+      target: { files: [new File(['photo'], 'tag.png', { type: 'image/png' })] },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Read row 1 with AI' }))
+    await waitFor(() => expect(readTagWithAI).toHaveBeenCalledTimes(1))
+    const result: Read = { mark: 'AI-MARK', size: '#6', length: '8-0', qty: '12', uncertain: [], note: '' }
+    return { ...view, resolve, reject, result }
+  }
+  it('applies a current reread normally', async () => {
+    const { resolve, result } = await setup()
+    await act(async () => resolve(result))
+    expect(markInputs()[0].value).toBe('AI-MARK')
+    expect(sizeSelects()[0].value).toBe('#6')
+    expect(lengthInputs()[0].value).toBe('8-0')
+    expect(qtyInputs()[0].value).toBe('12')
+  })
+  it.each(['mark', 'size', 'qty', 'length'])('protects edited %s while applying untouched fields', async (field) => {
+    const { resolve, result } = await setup()
+    const inputs = { mark: markInputs()[0], size: sizeSelects()[0], qty: qtyInputs()[0], length: lengthInputs()[0] }
+    const human = { mark: 'HUMAN', size: '#7', qty: '14', length: '9-6' }
+    expect(inputs[field as keyof typeof inputs].disabled).toBe(false)
+    fireEvent.change(inputs[field as keyof typeof inputs], { target: { value: human[field as keyof typeof human] } })
+    await act(async () => resolve(result))
+    for (const key of ['mark', 'size', 'qty', 'length'] as const) {
+      expect(inputs[key].value).toBe(key === field ? human[key] : result[key])
+    }
+  })
+  it('protects a field even if edited away and back to its original value', async () => {
+    const { resolve, result } = await setup()
+    fireEvent.change(qtyInputs()[0], { target: { value: '14' } })
+    fireEvent.change(qtyInputs()[0], { target: { value: '12' } })
+    await act(async () => resolve({ ...result, qty: '10' }))
+    expect(qtyInputs()[0].value).toBe('12')
+  })
+  it('a timeout preserves manual state and releases loading', async () => {
+    const { reject } = await setup()
+    fireEvent.change(qtyInputs()[0], { target: { value: '14' } })
+    await act(async () => reject(new Error('Timed out')))
+    expect(qtyInputs()[0].value).toBe('14')
+    expect(screen.getByText(/Could not read that tag: Timed out/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Read row 1 with AI' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+  it('Clear discards reread data and errors', async () => {
+    const { reject } = await setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    await act(async () => reject(new Error('Obsolete error')))
+    expect(screen.queryByText(/Obsolete error/)).toBeNull()
+    expect(markInputs().every(i => i.value === '')).toBe(true)
+  })
+})
