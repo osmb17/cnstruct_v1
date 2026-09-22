@@ -435,6 +435,96 @@ export default function DiagramBarTags({
     }
   }
 
+  // G2 Expanded G-G phone cleanup: preserve the approved upper composition
+  // and spread only the four crowded lower callouts into the side whitespace.
+  if (narrow && viewName === 'Section G-G (D72B)'
+      && window.matchMedia('(max-width: 559px)').matches) {
+    for (const it of items) {
+      if (!it.bar.source_rule?.startsWith('rule_g2exp_')) continue
+      switch (it.bar.mark) {
+        case '601':
+          it.x = box.w * 0.68; it.y = box.h * 0.36
+          break
+        case 'S503':
+          it.x = box.w * 0.03; it.y = box.h * 0.78
+          break
+        case '504':
+          it.x = box.w * 0.03; it.y = box.h * 0.62
+          break
+        case '502':
+          it.x = box.w * 0.68; it.y = box.h * 0.55
+          break
+        default:
+          continue
+      }
+      const label = tagRefs.current.get(it.i)
+      const mark = label?.querySelector('.bar-tag-mark')
+      if (label && mark) {
+        const range = document.createRange()
+        range.selectNodeContents(mark)
+        const text = range.getBoundingClientRect()
+        const rect = label.getBoundingClientRect()
+        const fromRight = it.x < it.tx
+        it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
+        it.fy = it.y + text.top - rect.top + text.height / 2
+      }
+    }
+  }
+
+  // G2 Expanded F-F phone composition. These are label-only moves; every
+  // rendered landing remains the section renderer's established target.
+  if (narrow && viewName === 'Section F-F (D72B)'
+      && window.matchMedia('(max-width: 559px)').matches) {
+    for (const it of items) {
+      if (!it.bar.source_rule?.startsWith('rule_g2exp_')) continue
+      switch (it.bar.mark) {
+        case '501':
+          it.x = box.w * 0.02; it.y = box.h * 0.06
+          break
+        case '600':
+          it.x = box.w * 0.62; it.y = box.h * 0.33
+          break
+        case '504':
+          it.x = box.w * 0.62; it.y = box.h * 0.69
+          break
+        case '401':
+          it.x = box.w * 0.62; it.y = box.h * 0.15
+          break
+        case '507':
+          it.x = box.w * 0.02; it.y = box.h * 0.78
+          break
+        case '502':
+          it.x = box.w * 0.62; it.y = box.h * 0.51
+          break
+        case '601':
+          it.x = box.w * 0.02; it.y = box.h * 0.24
+          break
+        case '503':
+          it.x = box.w * 0.02; it.y = box.h * 0.42
+          break
+        case 'S503':
+          it.x = box.w * 0.62; it.y = box.h * 0.87
+          break
+        case '505':
+          it.x = box.w * 0.02; it.y = box.h * 0.60
+          break
+        default:
+          continue
+      }
+      const label = tagRefs.current.get(it.i)
+      const mark = label?.querySelector('.bar-tag-mark')
+      if (label && mark) {
+        const range = document.createRange()
+        range.selectNodeContents(mark)
+        const text = range.getBoundingClientRect()
+        const rect = label.getBoundingClientRect()
+        const fromRight = it.x < it.tx
+        it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
+        it.fy = it.y + text.top - rect.top + text.height / 2
+      }
+    }
+  }
+
   // G1 A-A phone composition: keep the five existing landings, and leave
   // the bottom dimension band clear. No plan-view callouts are added here.
   if (narrow && viewName === 'Section A-A (D72B)'
@@ -469,7 +559,102 @@ export default function DiagramBarTags({
         const fromRight = it.x < it.tx
         it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
         it.fy = it.y + text.top - rect.top + text.height / 2
-        it.labelElbowX = fromRight ? it.x + it.w + 8 : it.x - 8
+      }
+    }
+  }
+
+  // G3 B-B phone composition: fixed exterior territories around the section.
+  // The established dot/line landings remain untouched.
+  if (narrow && viewName === 'Section B-B (D72B)'
+      && window.matchMedia('(max-width: 559px)').matches) {
+    for (const it of items) {
+      if (!it.bar.source_rule?.startsWith('rule_g3_')) continue
+      switch (it.bar.mark) {
+        case 'S402':
+          it.x = box.w * 0.02; it.y = box.h * 0.12
+          break
+        case '401':
+          it.x = box.w * 0.68; it.y = box.h * 0.18
+          break
+        case '303':
+          it.x = box.w * 0.02; it.y = box.h * 0.30
+          break
+        case '302':
+          it.x = box.w * 0.68; it.y = box.h * 0.36
+          break
+        case '301':
+          it.x = box.w * 0.02; it.y = box.h * 0.49
+          break
+        case '400':
+          it.x = box.w * 0.68; it.y = box.h * 0.54
+          break
+        case '300':
+          it.x = box.w * 0.68; it.y = box.h * 0.67
+          break
+        case 'S400':
+          it.x = box.w * 0.02; it.y = box.h * 0.75
+          break
+        case 'S401':
+          it.x = box.w * 0.68; it.y = box.h * 0.82
+          break
+        default:
+          continue
+      }
+      const label = tagRefs.current.get(it.i)
+      const mark = label?.querySelector('.bar-tag-mark')
+      if (label && mark) {
+        const range = document.createRange()
+        range.selectNodeContents(mark)
+        const text = range.getBoundingClientRect()
+        const rect = label.getBoundingClientRect()
+        const fromRight = it.x < it.tx
+        it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
+        it.fy = it.y + text.top - rect.top + text.height / 2
+      }
+    }
+  }
+
+  // G5 D-D phone composition: labels only, split into exterior territories.
+  // The established dot/line/dowel landings remain untouched.
+  if (narrow && viewName === 'Section D-D (D72B)'
+      && window.matchMedia('(max-width: 559px)').matches) {
+    for (const it of items) {
+      if (!it.bar.source_rule?.startsWith('rule_g5_')) continue
+      switch (it.bar.mark) {
+        case 'S402':
+          it.x = box.w * 0.02; it.y = box.h * 0.12
+          break
+        case '401':
+          it.x = box.w * 0.68; it.y = box.h * 0.18
+          break
+        case '303':
+          it.x = box.w * 0.02; it.y = box.h * 0.31
+          break
+        case '302':
+          it.x = box.w * 0.68; it.y = box.h * 0.39
+          break
+        case '301':
+          it.x = box.w * 0.02; it.y = box.h * 0.51
+          break
+        case 'S400':
+          it.x = box.w * 0.02; it.y = box.h * 0.76
+          break
+        case 'S401':
+          it.x = box.w * 0.68; it.y = box.h * 0.76
+          break
+        default:
+          continue
+      }
+      const label = tagRefs.current.get(it.i)
+      const mark = label?.querySelector('.bar-tag-mark')
+      if (label && mark) {
+        const range = document.createRange()
+        range.selectNodeContents(mark)
+        const text = range.getBoundingClientRect()
+        const rect = label.getBoundingClientRect()
+        const fromRight = it.x < it.tx
+        it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
+        it.fy = it.y + text.top - rect.top + text.height / 2
       }
     }
   }

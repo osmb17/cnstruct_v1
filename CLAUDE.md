@@ -17,7 +17,7 @@ PRO is upstream extraction; SVG stays experimental; preserve correction data.
 - **Live app**: React frontend (`desktop/src`) at app.cnstruct.io (Vercel) + FastAPI backend (`api/main.py`) at Fly.io, auto-deployed from `main` via `.github/workflows/fly-deploy.yml`. Clerk auth, Neon DB, Stripe billing.
 - **Marketing site**: `website/` (Next.js, cnstruct.io, Vercel). Has its own AGENTS.md; read it before touching website code.
 - **Rebar expert / reviewer**: Dane Rios (feedback arrives by email). His feedback takes priority over any formula assumptions. Open review evidence lives in `docs/`; current rules also emit review flags and reasoning warnings.
-- **Test suite**: `python3 -m pytest vistadetail/tests -x -q` (timing and current failures are recorded in REPO_HEALTH). Must stay green before any commit.
+- **Test suite**: `python -m pytest vistadetail/tests experiments/draft/tests -q` (env per requirements-test.lock; timing and current failures are recorded in REPO_HEALTH). Must stay green before any commit.
 
 > Retired 2026-07-04, do not resurrect: the Streamlit app (`app.py`), the Tauri desktop wrapper (`desktop/src-tauri`), and the Excel/xlwings toolchain (`vistadetail/cli.py`, `excel_bridge.py`, `workbook/`). `desktop/` is now purely the React web frontend (the `IS_TAURI` flag was removed 2026-07-19).
 
@@ -82,6 +82,21 @@ website/                    Next.js marketing site (cnstruct.io), see website/AG
 static/shapes/              Bar shape PNG thumbnails; static/diagrams/ reference PNGs
 docs/                       Dane review trackers + code audit (see Docs section)
 ```
+
+---
+
+## Standards Sources
+
+| Book | Where | Lookup |
+|---|---|---|
+| Caltrans Standard Plans 2025 | ../VistaProgram/data/standards/caltrans/2025/ (vector PDF, text layer) | tools/lookup_plan.py + caltrans2025_plan_index.json |
+| Greenbook / SPPWC 2021 (partial: 150-151, 212-225, 300-390, 601-640) | ../VistaProgram/data/standards/greenbook/greenbook1-4.pdf (SCANNED, no text layer) | ../research/greenbook/greenbook_plan_index.json; roadmap in ../research/greenbook/GREENBOOK_ROADMAP.md |
+
+- Greenbook plan codes look like `309-3` (plan-revision); Caltrans codes look like `D72B`. Never mix them in notes or Ref.
+- Greenbook OCR is a search aid only. Table values must be hand-transcribed and cell-verified like wingwall_tables.py.
+- Greenbook 610-616 walls cite OLD Caltrans type numbers ("similar to Type 1A/1/2/5/6"), not the 2025 B3-1A/B/C cases.
+- 390-1 Precast RCB is welded-wire area for precast plants, not a fabricated-bar template.
+- Greenbook is LATER in docs/ROADMAP.md; no engine work without Dane demand + gold barlists.
 
 ---
 
@@ -167,7 +182,7 @@ Stock = sum of all leg dimensions − bend_reduce(shape, size)
 
 ---
 
-## Template Accuracy Status (as of 2026-07-05)
+## Template Accuracy Status (as of 2026-07-05; re-date after next audit — all rows are Caltrans)
 
 | Template | Standard Plan | Status |
 |---|---|---|
@@ -241,7 +256,9 @@ Open accuracy questions remain in these files. Current rules and validation gate
 
 - No `Co-Authored-By` lines in commit messages
 - Never push without explicit user approval ("push")
-- Work directly on `main` (no feature branches)
+- One session = one worktree. Feature work happens on the assigned worktree branch
+  (see ../CNSTRUCT_WORKTREE_OWNERSHIP.md); `main` is integration, final validation
+  and deliberate commits only. Never edit another session's worktree.
 - Pushing `main` auto-deploys the Fly backend (`.github/workflows/fly-deploy.yml`); Vercel auto-deploys `desktop/` and `website/`
 - Test suite must pass before any commit; run vistadetail/tests and experiments/draft/tests. See REPO_HEALTH for measured collection/results.
 

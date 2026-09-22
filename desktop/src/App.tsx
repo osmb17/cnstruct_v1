@@ -1325,9 +1325,13 @@ export default function App() {
                               // interrogate a row at a time, and on a phone the
                               // callouts ARE the reinforcement information.
                               // Hover and selection pick one out of the set.
-                              if (selected === 'G Inlet'
-                                  && String(values.inlet_type ?? 'G1').toUpperCase() === 'G1'
-                                  && view.name === '2D Detail') return null
+                              if (view.name === '2D Detail'
+                                  && (selected === 'G1 Inlet' || selected === 'G3 Inlet'
+                                    || (selected === 'G Inlet'
+                                      && ['G1', 'G3'].includes(String(values.inlet_type ?? 'G1').toUpperCase())))) return null
+                              if (selected === 'G2 Expanded Inlet'
+                                  && (view.name === 'Plan & Section'
+                                      || view.name === 'Standard Plan (D72B)')) return null
                               const bars = result?.bars ?? []
                               const bz = view.barZones ?? {}
                               const zs = view.zones ?? {}
@@ -1591,9 +1595,13 @@ export default function App() {
                   <div className="diagram-canvas">
                     <img className="diagram-img" src={view.image}
                          alt={`${selected} ${view.name}`} />
-                    {!(selected === 'G Inlet'
-                        && String(values.inlet_type ?? 'G1').toUpperCase() === 'G1'
-                        && view.name === '2D Detail')
+                    {!(view.name === '2D Detail'
+                        && (selected === 'G1 Inlet' || selected === 'G3 Inlet'
+                          || (selected === 'G Inlet'
+                            && ['G1', 'G3'].includes(String(values.inlet_type ?? 'G1').toUpperCase()))))
+                      && !(selected === 'G2 Expanded Inlet'
+                        && (view.name === 'Plan & Section'
+                          || view.name === 'Standard Plan (D72B)'))
                       && taggableBars(bars, bz, zs).length > 0 && (
                       <DiagramBarTags
                         bars={bars} barZones={bz} zones={zs}
