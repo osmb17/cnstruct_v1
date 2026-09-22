@@ -5301,7 +5301,7 @@ def _diag_g3_inlet() -> bytes:
 def _diag_g4_inlet() -> bytes:
     return _diag_var_g_inlet(
         "G4 INLET -- PLAN VIEW (D72B)",
-        bar_note="#5 @ 12\" ALL AROUND\nTOP 2'-0\" MIN",
+        bar_note="",
         curb=True, curb_note="concrete curb type",
     )
 
@@ -5314,7 +5314,7 @@ def _diag_g5_inlet() -> bytes:
 def _diag_g6_inlet() -> bytes:
     return _diag_var_g_inlet(
         "G6 INLET -- PLAN VIEW (D72B)",
-        bar_note="#4 @ 12\" ALL AROUND\nTOP 2'-0\" MIN",
+        bar_note="",
         annot="SAME SLOPE AS GUTTER -- no depression",
     )
 
@@ -5879,8 +5879,7 @@ def _plan_go_gdo(fname: str, unit: str, *, rc, rx: float, bx, by: float,
         callouts=[(LX, hy, f"H = {H}\n(depth)", _FS_CALLOUT, bx[0] + 0.03, hy,
                    _hs("y_dim_ft", label="H (depth)"))],
         padl=_PLAN_PADL, padr=_PLAN_PADR, fs_scale="auto",
-        legend=["Grate Type 24; adjacent curb one side",
-                f"walls {T}; bars = interior + 2T - 6\" clear"])
+        legend=["Grate Type 24; adjacent curb one side"])
 
 
 def _plan_go() -> bytes | None:
@@ -5935,8 +5934,7 @@ def _sect_go_gdo(fname: str, unit: str, cut: str, *, bx, by: float, hx: float,
     return _plan_overlay_png(
         fname, f"SECTION {cut} — TYPE {unit} (D72E)", labels, zones=list(zn),
         padl=0.03, padr=_PLAN_PADR, fs_scale="auto",
-        legend=[f"#5 U @6\" all around, top 2'-0\" min; walls {T}",
-                "#6 @4\" bottom mat; batter and curb opening per Table A"])
+        legend=[f"walls {T}", "batter and curb opening per Table A"])
 
 
 # ── D72A OS INLET: SECTION A-A (parametric box section) ─────────────────────
@@ -6152,8 +6150,7 @@ def _plan_os() -> bytes | None:
         callouts=[(-_PLAN_PADL * 0.52, 0.46, f"H = {fmt_inches(h_ft * 12)}\n(depth)", _FS_CALLOUT,
                    0.372, 0.46, _hs("y_dim_ft", label="H (depth)"))],
         padl=_PLAN_PADL, padr=_PLAN_PADR * 0.5, fs_scale="auto",
-        legend=["1/4\" checkered plate cover and frame; adjacent Type A or B curb",
-                f"walls {T}; bars = interior + 2T - 6\" clear"])
+        legend=["1/4\" checkered plate cover and frame; adjacent Type A or B curb"])
 
 
 # ---- OL Section D-D (D72A) --------------------------------------------------
@@ -6775,8 +6772,7 @@ def _sect_g2_expanded() -> bytes | None:
         "g2expandedsecf-f.png",
         "SECTION F-F — EXPANDED TYPE G2 OR G4 (D72B)", labels,
         padl=0.10, padr=_PLAN_PADR, zones=zn,
-        legend=[f"T = {_in8(t_in)}",
-                "hoop type B + upper/lower \"A\" bars (Table 2)"])
+        legend=[f"T = {_in8(t_in)}"])
 
 
 def _sect_g_gg() -> bytes | None:
@@ -6827,8 +6823,7 @@ def _sect_g_gg() -> bytes | None:
         "sectiong-g.png",
         "SECTION G-G — EXPANDED TYPE G2 OR G4 (D72B)", labels,
         padl=0.04, padr=_PLAN_PADR, zones=zn, fs_scale="auto",
-        legend=["hoop type B + upper/lower \"A\" bars (Table 2)",
-                "3\" fillet, 1\" chamfer", "#5 corner @ 6, 1.5L1"])
+        legend=["3\" fillet, 1\" chamfer"])
 
 
 # ── The no-pipe plans ────────────────────────────────────────────────────────
@@ -6900,8 +6895,7 @@ def _sect_hh() -> bytes | None:
     return _plan_overlay_png(
         "sectionh-h.png", "SECTION H-H — TYPE G2 OR G4 (D72B)", labels,
         padl=0.10, padr=_PLAN_PADR, zones=zn,
-        legend=["hoop type A + lower \"A\" bars (Table 2)",
-                "3\" fillet, 1\" chamfer"])
+        legend=["3\" fillet, 1\" chamfer"])
 
 
 # ── Snapping a tag anchor onto the steel ──────────────────────────────────────
@@ -7411,8 +7405,7 @@ def _sect_junc_bb() -> bytes | None:
         (RX, 0.125, "10\"", _FS_T, 0),
     ]
     c = _LIVE_PARAMS.get("lateral_offset_c_in")
-    legend = ["#5 hooked @ 5 top and bottom, #5 @ 5 verts, "
-              "#4 @ 5 extending into the structure"]
+    legend = []
     legend.insert(0, f"C = {_in8(float(c))}" if c not in (None, "", "None")
                   else "C not specified: lateral runs into the wall")
     # The #5 verticals flanking the pipe are the collar steel a lateral-opening
@@ -7508,8 +7501,7 @@ def _sect_junc_ee() -> bytes | None:
         "SECTION E-E — LATERAL OPENING (D91A)", labels,
         padl=0.04, padr=0.04, fs_scale="auto",
         zones=zn,
-        legend=[f"t = {_in8(row['t'])}", "9\" Min to the opening",
-                "#6 hoops @ 4, #4 stirrups @ 6 top and bottom of opening"])
+        legend=[f"t = {_in8(row['t'])}", "9\" Min to the opening"])
 
 
 def _static_section_png(filename: str, zones=None) -> bytes | None:
