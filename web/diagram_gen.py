@@ -5049,10 +5049,11 @@ def _diag_g_inlet_plan(title: str, *, ol_ft: float, ow_ft: float, t_ft: float,
             bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="none", alpha=0.88))
 
     # Wall bar ring at mid-wall (the "all around" horizontals, in plan)
-    if bar_note:
+    if bar_note is not None:
         ax.add_patch(mpatches.Rectangle((T / 2, T / 2), ol_ft - T, ow_ft - T,
                      linewidth=1.0, edgecolor=_REBAR, facecolor="none",
                      linestyle=(0, (5, 3)), zorder=4))
+    if bar_note:
         ax.annotate(bar_note, xy=(ol_ft - T / 2, ow_ft * 0.35),
                     xytext=(ol_ft + 0.7, -0.75),
                     fontsize=7.5, color="#333", ha="left", va="center", zorder=7,
@@ -5288,8 +5289,8 @@ def _diag_gt2_inlet() -> bytes:
 
 
 def _diag_g1_inlet() -> bytes:
-    # Bar note omitted on purpose: the rebuilt G1/G3/G5 take it from the rules.
-    return _diag_std_g_inlet("G1 INLET -- PLAN VIEW (D72B)")
+    # Keep the reinforcement ring, but omit the configuration-dependent note.
+    return _diag_std_g_inlet("G1 INLET -- PLAN VIEW (D72B)", bar_note="")
 
 
 def _diag_g3_inlet() -> bytes:

@@ -80,6 +80,7 @@ interface Placed {
   fy: number
   tx: number          // leader landing: the anchor, or a clean run of its stroke
   ty: number
+  labelElbowX?: number // H-H phone: horizontal connection beside the MK text
 }
 
 export const zoneKey = (b: Bar) => `${b.source_rule}|${b.rule_mark ?? ''}`
@@ -411,14 +412,65 @@ export default function DiagramBarTags({
           break
         case '600':
           it.tx = it.ax; it.ty = it.ay
-          it.x = box.w * 0.36; it.y = box.h * 0.74
+          it.x = box.w * 0.50; it.y = box.h * 0.74
+          break
+        case '500':
+          it.x = box.w * 0.36; it.y = box.h * 0.88
           break
         default:
           continue
       }
-      const from = nearestOnBox({ x: it.tx, y: it.ty }, it)
-      it.fx = from.x
-      it.fy = from.y
+      // Measure the actual MK text, not the wider subtitle/label box.
+      const label = tagRefs.current.get(it.i)
+      const mark = label?.querySelector('.bar-tag-mark')
+      if (label && mark) {
+        const range = document.createRange()
+        range.selectNodeContents(mark)
+        const text = range.getBoundingClientRect()
+        const rect = label.getBoundingClientRect()
+        it.fx = it.x + text.left - rect.left - 1
+        it.fy = it.y + text.top - rect.top + text.height / 2
+        it.labelElbowX = it.x - 8
+      }
+    }
+  }
+
+  // G1 A-A phone composition: keep the five existing landings, and leave
+  // the bottom dimension band clear. No plan-view callouts are added here.
+  if (narrow && viewName === 'Section A-A (D72B)'
+      && window.matchMedia('(max-width: 559px)').matches) {
+    for (const it of items) {
+      switch (it.bar.mark) {
+        case '401':
+          it.x = box.w * 0.03; it.y = box.h * 0.20
+          break
+        case '301':
+          it.x = box.w * 0.03; it.y = box.h * 0.45
+          break
+        case '302':
+          it.x = box.w * 0.70; it.y = box.h * 0.56
+          break
+        case 'S400':
+          it.x = box.w * 0.03; it.y = box.h * 0.72
+          break
+        case 'S401':
+          it.x = box.w * 0.70; it.y = box.h * 0.72
+          break
+        default:
+          continue
+      }
+      const label = tagRefs.current.get(it.i)
+      const mark = label?.querySelector('.bar-tag-mark')
+      if (label && mark) {
+        const range = document.createRange()
+        range.selectNodeContents(mark)
+        const text = range.getBoundingClientRect()
+        const rect = label.getBoundingClientRect()
+        const fromRight = it.x < it.tx
+        it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
+        it.fy = it.y + text.top - rect.top + text.height / 2
+        it.labelElbowX = fromRight ? it.x + it.w + 8 : it.x - 8
+      }
     }
   }
 
@@ -429,7 +481,8 @@ export default function DiagramBarTags({
   return (
     <div className={'bar-tags' + (showAll && focused ? ' is-focused' : '')} ref={wrapRef}>
       <svg className="bar-tag-leaders" viewBox={`0 0 ${box.w} ${box.h}`}
-           width={box.w} height={box.h} aria-hidden="true">
+           width={box.w} height={box.h} aria-hidden="true"
+           style={items.some(it => it.labelElbowX !== undefined) ? { zIndex: 1, pointerEvents: 'none' } : undefined}>
         <defs>
           {/* Shop drawings land the leader with a solid head on the bar, which
               is what makes it obvious WHICH bar is meant. userSpaceOnUse so
@@ -445,6 +498,18 @@ export default function DiagramBarTags({
         {items.map((it) => {
           // Shaft from the label edge to the landing (the anchor, or a clean
           // run of the same bar); the marker draws the head with its tip there.
+          if (it.labelElbowX !== undefined) {
+            const cls = hoveredIndex === it.i ? 'is-on'
+              : selectedIndex === it.i ? 'is-selected' : undefined
+            return (
+              <g key={`${it.i}-${it.ax}-${it.ay}`}>
+                <line x1={it.fx} y1={it.fy} x2={it.labelElbowX} y2={it.fy}
+                      strokeWidth={LEADER_STROKE_PX} className={cls} />
+                <line x1={it.labelElbowX} y1={it.fy} x2={it.tx} y2={it.ty}
+                      strokeWidth={LEADER_STROKE_PX} markerEnd="url(#bar-tag-head)" className={cls} />
+              </g>
+            )
+          }
           return (
             <line key={`${it.i}-${it.ax}-${it.ay}`} x1={it.fx} y1={it.fy} x2={it.tx} y2={it.ty}
                   strokeWidth={LEADER_STROKE_PX}

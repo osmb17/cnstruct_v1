@@ -1325,6 +1325,9 @@ export default function App() {
                               // interrogate a row at a time, and on a phone the
                               // callouts ARE the reinforcement information.
                               // Hover and selection pick one out of the set.
+                              if (selected === 'G Inlet'
+                                  && String(values.inlet_type ?? 'G1').toUpperCase() === 'G1'
+                                  && view.name === '2D Detail') return null
                               const bars = result?.bars ?? []
                               const bz = view.barZones ?? {}
                               const zs = view.zones ?? {}
@@ -1588,7 +1591,10 @@ export default function App() {
                   <div className="diagram-canvas">
                     <img className="diagram-img" src={view.image}
                          alt={`${selected} ${view.name}`} />
-                    {taggableBars(bars, bz, zs).length > 0 && (
+                    {!(selected === 'G Inlet'
+                        && String(values.inlet_type ?? 'G1').toUpperCase() === 'G1'
+                        && view.name === '2D Detail')
+                      && taggableBars(bars, bz, zs).length > 0 && (
                       <DiagramBarTags
                         bars={bars} barZones={bz} zones={zs}
                                   tagLayout={view.tag_layout} barZonesAll={view.bar_zones_all} viewName={view.name}
