@@ -878,8 +878,12 @@ def build_pages(gallery, bars, zone_map_for, template_name: str,
     """
     pages = []
     for view in gallery:
-        zones = view.get("zones") or {}
-        table = zone_map_for(view["name"]) or {}
+        # view_policy ZERO: the sheet still ships, with no tags at all.
+        if not view.get("supports_bar_marks", True):
+            zones, table = {}, {}
+        else:
+            zones = view.get("zones") or {}
+            table = zone_map_for(view["name"]) or {}
         tagged = []
         for bar in bars:
             entry = table.get(bar_tag_key(bar))

@@ -507,7 +507,14 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     if _gallery:
         from web.pdf_shopdrawings import build_pages as _shop_pages
 
+        # A view the policy marks ZERO never falls back to the template-wide
+        # map (build_pages also skips it outright).
+        _no_marks = {v["name"] for v in _gallery
+                     if not v.get("supports_bar_marks", True)}
+
         def _zone_map_for(view_name):
+            if view_name in _no_marks:
+                return {}
             return (bar_zones.zone_map_all(template_name, view_name)
                     or bar_zones.zone_map_all(template_name))
 

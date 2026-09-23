@@ -1117,21 +1117,16 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
 # precision the drawing does not have. (Waldo, 2026-09-13: "No lines" across
 # the headwall front elevation; "isometric = structure/orientation view".)
 # A plan that genuinely draws its mesh (the junction plan) is not listed.
-NO_MARK_VIEWS: dict[str, frozenset[str]] = {
-    "G2 Inlet":          frozenset({"Plan & Section", "Standard Plan (D72B)"}),
-    "G4 Inlet":          frozenset({"Plan & Section", "Standard Plan (D72B)"}),
-    "GO Inlet":          frozenset({"Standard Plan (D72E)"}),
-    "GDO Inlet":         frozenset({"Standard Plan (D72E)"}),
-    "Box Culvert":       frozenset({"Typical Section"}),
-    "Straight Headwall": frozenset({"Elevation & Section"}),
-}
+# The per-view decision now lives in web/view_policy.py (one registry keyed by
+# template + variant + view, enforced in diagram_gallery.render_gallery for the
+# app and the PDF alike). marks_allowed() is kept as a thin shim for callers.
 
 
-def marks_allowed(template_name: str, kind: str, view_name: str) -> bool:
+def marks_allowed(template_name: str, kind: str, view_name: str,
+                  params: dict | None = None) -> bool:
     """False for a view whose reinforcement is not actually drawn."""
-    if kind == "iso":
-        return False
-    return view_name not in NO_MARK_VIEWS.get(template_name, frozenset())
+    from web import view_policy
+    return view_policy.supports_bar_marks(template_name, view_name, kind, params)
 
 
 def zone_for(template_name: str, source_rule: str, rule_mark: str,

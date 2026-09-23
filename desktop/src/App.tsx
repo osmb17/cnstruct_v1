@@ -1325,9 +1325,10 @@ export default function App() {
                               // interrogate a row at a time, and on a phone the
                               // callouts ARE the reinforcement information.
                               // Hover and selection pick one out of the set.
-                              if (selected === 'G Inlet'
-                                  && String(values.inlet_type ?? 'G1').toUpperCase() === 'G1'
-                                  && view.name === '2D Detail') return null
+                              // Server view policy (web/view_policy.py) decides
+                              // which drawings may carry marks; ZERO views ship
+                              // with no zones and supports_bar_marks=false.
+                              if (view.supports_bar_marks === false) return null
                               const bars = result?.bars ?? []
                               const bz = view.barZones ?? {}
                               const zs = view.zones ?? {}
@@ -1591,9 +1592,7 @@ export default function App() {
                   <div className="diagram-canvas">
                     <img className="diagram-img" src={view.image}
                          alt={`${selected} ${view.name}`} />
-                    {!(selected === 'G Inlet'
-                        && String(values.inlet_type ?? 'G1').toUpperCase() === 'G1'
-                        && view.name === '2D Detail')
+                    {view.supports_bar_marks !== false
                       && taggableBars(bars, bz, zs).length > 0 && (
                       <DiagramBarTags
                         bars={bars} barZones={bz} zones={zs}

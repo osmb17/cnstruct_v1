@@ -1299,6 +1299,10 @@ export interface DiagramView {
   // "source_rule|rule_mark" -> every [zone, note] the bar takes on this view.
   // A mark repeats where its steel is drawn twice; bar_zones is the first pair.
   bar_zones_all?: Record<string, [string, string][]>
+  // Server view policy (web/view_policy.py). false = ZERO bar marks on this
+  // view: no tags, and no fallback to the template-wide bar_zones map.
+  supports_bar_marks?: boolean
+  steel_evidence?: 'EXPLICIT' | 'NONE' | 'AMBIGUOUS' | 'UNREVIEWED'
 }
 
 // Thrown when a diagram request is superseded by a newer one. Callers should
@@ -1367,7 +1371,9 @@ async function cachedDiagram(
       // A view may carry its own map: the same bar reads as a different
       // zone depending on which cut is on screen.
       const bz = data.bar_zones
-      views = data.views.map((v) => ({ ...v, barZones: v.bar_zones ?? bz }))
+      views = data.views.map((v) => (v.supports_bar_marks === false
+        ? { ...v, zones: {}, barZones: {}, bar_zones_all: {} }
+        : { ...v, barZones: v.bar_zones ?? bz }))
     } else {
       // Legacy image/iso shape, for older API builds.
       views = []

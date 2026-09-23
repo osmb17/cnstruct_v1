@@ -95,13 +95,18 @@ def render_gallery(template_name: str,
             # from the 3D frame), so they come off the same queue.
             views.append({"kind": "iso", "name": "Isometric View", "png": iso_png,
                           "hotspots": [], "zones": diagram_gen.take_zones()})
-    # A view that does not draw its reinforcement ships with NO zones, so
-    # neither the app nor the PDF can hang a bar mark on it (bar_zones
-    # NO_MARK_VIEWS). The renderer may still have registered points; they are
-    # dropped here, in the one place both consumers share.
-    from web import bar_zones
+    # Bar-mark visibility policy (web/view_policy.py), applied here because this
+    # is the one path both the app (/api/diagram) and the PDF shop sheets use.
+    # A view that does not draw its reinforcement ships with NO zones and
+    # supports_bar_marks=False, so no zone map -- per-view or template-wide
+    # fallback -- can hang a mark on it. The renderer may still have
+    # registered points; they are dropped here.
+    from web import view_policy
     for v in views:
-        if not bar_zones.marks_allowed(template_name, v["kind"], v["name"]):
+        pol = view_policy.resolve(template_name, v["name"], v["kind"], params_raw)
+        v["supports_bar_marks"] = pol.supports_bar_marks
+        v["steel_evidence"] = pol.steel_evidence
+        if not pol.supports_bar_marks:
             v["zones"] = {}
     return views
 

@@ -905,13 +905,17 @@ def _diagram_payload(req: GenerateRequest) -> dict[str, Any]:
     # standard-plan overlay, each section, then the isometric. image/iso are
     # kept for back-compat.
     views = [{"name": v["name"], "image": _uri(v["png"]),
-              "hotspots": v["hotspots"], "zones": v["zones"]}
+              "hotspots": v["hotspots"], "zones": v["zones"],
+              # view_policy verdict: False means ZERO marks, and the client
+              # must not fall back to the template-wide bar_zones map.
+              "supports_bar_marks": v.get("supports_bar_marks", True),
+              "steel_evidence": v.get("steel_evidence", "UNREVIEWED")}
              for v in gallery]
     # A bar can sit somewhere different depending on the cut, so each view
     # carries its own map where the table says so. The top-level one below
     # stays as the fallback (and for older clients).
     for v, g in zip(views, gallery):
-        if v.get("zones"):
+        if v.get("zones") and v.get("supports_bar_marks", True):
             per_view = bar_zones.zone_map(template.name, v["name"])
             if per_view:
                 v["bar_zones"] = per_view
