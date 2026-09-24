@@ -6762,6 +6762,7 @@ def _sect_g2_expanded() -> bytes | None:
           # Both walls are drawn on F-F, so the two wall families get one each.
           ("wall_left",       0.212, 0.549),
           ("wall_upper",      0.212, 0.549),
+          ("wall_left_lower", 0.212, 0.296),
           ("wall_right",      0.653, 0.549),
           ("wall_top",        0.212, 0.500),
           ("wall_grate_side", 0.212, 0.424),
@@ -7797,12 +7798,10 @@ _SECTION_VIEW_FN: dict[str, list] = {
     "G5 Inlet":          [("Standard Plan, No Pipe (D72B)", _plan_g5_nopipe),
                           ("Section D-D (D72B)", _sect_g5)],
     "G6 Inlet":          [("Section E-E (D72B)", _sect_g6)],
-    # Section F-F stays deregistered, not deleted: _sect_g2_expanded and its
-    # zone set are intact, so putting it back is one line. G-G is the other
-    # cut through the same corner -- along the L2 extension rather than across
-    # it -- and it is the one that carries L2, so it earns its page.
-    # "G2 Expanded Inlet": [("Section F-F (D72B)", _sect_g2_expanded)],
-    "G2 Expanded Inlet": [("Section G-G (D72B)", _sect_g_gg)],
+    "G2 Expanded Inlet": [("Section C-C (D72B)", _sect_g2),
+                            ("Section H-H (D72B)", _sect_hh),
+                            ("Section G-G (D72B)", _sect_g_gg),
+                            ("Section F-F (D72B)", _sect_g2_expanded)],
     # The grate-seat detail is shared across the GT types (one base, no
     # per-type geometry on it) — see the note in _sect_gt_aa.
     "GO Inlet":          [("Section A-A (D72E)", _sect_go_aa)],
