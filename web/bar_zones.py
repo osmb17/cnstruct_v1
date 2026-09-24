@@ -40,6 +40,7 @@ ZONE_LABELS: dict[str, str] = {
     "wall_perimeter":   "all four walls",
     "wall_upper":       "wall, top 2'-0\" zone",
     "wall_lower":       "wall, below the top 2'-0\"",
+    "wall_left_lower":  "left wall, below the top 2'-0\"",
     "wall_face_in":     "wall, inside face",
     "wall_face_out":    "wall, outside face",
     "wall_mid":         "between the wall faces",
