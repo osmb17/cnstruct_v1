@@ -779,6 +779,117 @@ export default function DiagramBarTags({
     }
   }
 
+  // OS A-A phone composition: three left-wall labels and two independent
+  // bottom-mat territories. Approved D72A landings remain untouched.
+  if (narrow && viewName === 'Section A-A (D72A)'
+      && window.matchMedia('(max-width: 559px)').matches) {
+    for (const it of items) {
+      if (!it.bar.source_rule?.startsWith('rule_os_')) continue
+      switch (it.bar.mark) {
+        case '501':
+          it.x = box.w * 0.01; it.y = box.h * 0.24
+          break
+        case '400':
+          it.x = box.w * 0.01; it.y = box.h * 0.39
+          break
+        case '402':
+          it.x = box.w * 0.01; it.y = box.h * 0.56
+          break
+        case 'S500':
+          it.x = box.w * 0.01; it.y = box.h * 0.75
+          break
+        case 'S501':
+          it.x = box.w * 0.58; it.y = box.h * 0.75
+          break
+        default:
+          continue
+      }
+      const label = tagRefs.current.get(it.i)
+      const mark = label?.querySelector('.bar-tag-mark')
+      if (label && mark) {
+        const range = document.createRange()
+        range.selectNodeContents(mark)
+        const text = range.getBoundingClientRect()
+        const rect = label.getBoundingClientRect()
+        const fromRight = it.x < it.tx
+        it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
+        it.fy = it.y + text.top - rect.top + text.height / 2
+      }
+    }
+  }
+
+  // GO A-A phone cleanup: keep 400 exactly on the existing placer and move
+  // only the two wall labels and two bottom-mat labels into exterior lanes.
+  if (narrow && viewName === 'Section A-A (D72E)'
+      && window.matchMedia('(max-width: 559px)').matches) {
+    for (const it of items) {
+      if (!it.bar.source_rule?.startsWith('rule_go_')) continue
+      switch (it.bar.mark) {
+        case '501':
+          it.x = box.w * 0.01; it.y = box.h * 0.25
+          break
+        case '402':
+          it.x = box.w * 0.01; it.y = box.h * 0.51
+          break
+        case 'S600':
+          it.x = box.w * 0.01; it.y = box.h * 0.72
+          break
+        case 'S601':
+          it.x = box.w * 0.61; it.y = box.h * 0.72
+          break
+        default:
+          continue
+      }
+      const label = tagRefs.current.get(it.i)
+      const mark = label?.querySelector('.bar-tag-mark')
+      if (label && mark) {
+        const range = document.createRange()
+        range.selectNodeContents(mark)
+        const text = range.getBoundingClientRect()
+        const rect = label.getBoundingClientRect()
+        const fromRight = it.x < it.tx
+        it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
+        it.fy = it.y + text.top - rect.top + text.height / 2
+      }
+    }
+  }
+
+  // GDO B-B phone cleanup: keep 400 on the existing placer and separate the
+  // two wall labels plus the line/dot bottom-mat callouts. Landings stay fixed.
+  if (narrow && viewName === 'Section B-B (D72E)'
+      && window.matchMedia('(max-width: 559px)').matches) {
+    for (const it of items) {
+      if (!it.bar.source_rule?.startsWith('rule_gdo_')) continue
+      switch (it.bar.mark) {
+        case '501':
+          it.x = box.w * 0.01; it.y = box.h * 0.16
+          break
+        case '402':
+          it.x = box.w * 0.01; it.y = box.h * 0.47
+          break
+        case 'S600':
+          it.x = box.w * 0.20; it.y = box.h * 0.69
+          break
+        case 'S601':
+          it.x = box.w * 0.61; it.y = box.h * 0.69
+          break
+        default:
+          continue
+      }
+      const label = tagRefs.current.get(it.i)
+      const mark = label?.querySelector('.bar-tag-mark')
+      if (label && mark) {
+        const range = document.createRange()
+        range.selectNodeContents(mark)
+        const text = range.getBoundingClientRect()
+        const rect = label.getBoundingClientRect()
+        const fromRight = it.x < it.tx
+        it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
+        it.fy = it.y + text.top - rect.top + text.height / 2
+      }
+    }
+  }
+
   // With every tag up, "which one is this row?" has to be answered by contrast,
   // not by presence: dim the rest while one is hovered or selected.
   const focused = hoveredIndex !== null || selectedIndex !== null
