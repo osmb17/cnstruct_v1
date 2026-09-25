@@ -63,16 +63,16 @@ def test_verified_slab_lengths():
     bars = _sog(slab_length_ft=31.625, slab_width_ft=250 / 12, spacing_in=18)
     assert bars["rule_sog_long_bars"].length_in == 374      # 31'-2"
     assert bars["rule_sog_short_bars"].length_in == 244     # 20'-4"
-    assert "exact 31'-1 1/2\"" in bars["rule_sog_long_bars"].notes
+    assert "raw 31'-1 1/2\"" in bars["rule_sog_long_bars"].notes
 
 
 # ── Scope: other families keep existing behaviour ───────────────────────────
 @pytest.mark.parametrize("fam", ["unclassified", "other_pad_or_slab"])
-def test_non_sog_family_keeps_legacy_floor_and_exact_length(fam):
+def test_non_sog_family_keeps_legacy_floor_count(fam):
     bars = _sog(slab_length_ft=31.625, slab_width_ft=250 / 12, spacing_in=18, structure_family=fam)
     assert bars["rule_sog_short_bars"].qty == 21
     assert bars["rule_sog_long_bars"].qty == 13
-    assert bars["rule_sog_long_bars"].length_in == 373.5
+    assert bars["rule_sog_long_bars"].length_in == 374  # mat-bar rounding follows bar role, not family
     # the missing classification changes the count, so it is visible, not silent
     assert "Known structure types would give" in bars["rule_sog_long_bars"].review_flag
 

@@ -87,7 +87,7 @@ def test_equipment_does_not_receive_sog_policy():
     r = P.mat_count(EQ, 273.5, 18, 3.0)
     assert (r.qty, r.rule_id) == (15, "EQUIPMENT_DOUBLE_MAT_SPACING_COUNT")
     b = _bars(slab_length_ft=309.75 / 12, slab_width_ft=273.5 / 12, spacing_in=18, structure_family=EQ)
-    assert b["rule_sog_long_bars"].length_in == 303.75             # exact 25'-3 3/4": no SOG whole-inch rounding
+    assert b["rule_sog_long_bars"].length_in == 304                # mat-bar whole-inch rounding follows bar role
 
 
 def test_att_does_not_receive_equipment_policy():
@@ -144,8 +144,9 @@ def test_same_formula_rules_stay_separate():
     assert P.SOG_SPACING_COUNT.evidence != P.ATT_HOOKED_PAD_SPACING_COUNT.evidence
 
 
-def test_rounding_rule_scope_unchanged():
-    assert set(P.LENGTH_RULE_BY_FAMILY) == {SOG}
+def test_rounding_rule_follows_mat_bar_role():
+    assert P.MAT_BAR_LENGTH_RULE is P.VISTA_MAT_BAR_WHOLE_INCH_UP
+    assert not hasattr(P, "LENGTH_RULE_BY_FAMILY")
 
 
 def test_flat_slab_unchanged():
