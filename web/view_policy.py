@@ -17,7 +17,7 @@ G3, G4, G5 or G6 drawing depending on ``inlet_type``.
 Phase 1 encodes only the approved ZERO decisions plus the known-valid
 reinforcement sections. Views not listed resolve to the reviewed default
 (marks allowed, evidence UNREVIEWED) so Phase 1 changes no other view.
-AMBIGUOUS views (L Headwall plan, Junction plan, Wingwall D/E) are deliberately
+AMBIGUOUS views (Junction plan, Wingwall D/E) are deliberately
 not decided here.
 """
 
@@ -96,6 +96,8 @@ VIEW_POLICY[("Box Culvert", "*", "Typical Section")] = _zero(
     "hatched overview section: no identifiable bars")
 VIEW_POLICY[("Straight Headwall", "*", "Elevation & Section")] = _zero(
     "front elevation: no steel (Waldo 2026-09-13)")
+VIEW_POLICY[("L Headwall", "*", "Plan & Section")] = _zero(
+    "L-headwall plan: no independently identifiable reinforcement")
 
 _ISO = ViewPolicy(False, NONE, "isometric = structure/orientation view")
 _DEFAULT = ViewPolicy(True, UNREVIEWED, "not yet reviewed; Phase 1 default",

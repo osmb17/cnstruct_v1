@@ -28,7 +28,8 @@ ZERO_VIEWS = (
        ("G2 Expanded Inlet", {}, "Plan & Section"),
        ("G2 Expanded Inlet", {}, "Standard Plan (D72B)"),
        ("G2 Inlet Top", {}, "Top Slab Plan"),
-       ("G2 Expanded Inlet Top", {}, "Top Slab Plan")]
+       ("G2 Expanded Inlet Top", {}, "Top Slab Plan"),
+       ("L Headwall", {}, "Plan & Section")]
 )
 # Approved reinforcement sections that must keep their marks.
 MARKED_SECTIONS = [
