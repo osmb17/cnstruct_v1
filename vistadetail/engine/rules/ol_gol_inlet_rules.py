@@ -386,19 +386,13 @@ def _pipe_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
 
 
 def _pending_marks(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
-    """Emit NOTHING for marks whose basis is unconfirmed, and say so.
+    """Emit NOTHING for marks whose basis is unconfirmed.
 
     A missing bar an estimator adds beats an invented one — the same call the
-    catch basin draft makes.  See docs/ol_gol_inlet_dane_review.md.
+    catch basin draft makes.  The user-facing warning was removed at Waldo's
+    request (2026-09-25); the open item stays tracked in
+    docs/ol_gol_inlet_dane_review.md.
     """
-    if not _CFG[label]["verified"]:
-        return []
-    log.warn(
-        f"{label}: 4 marks from the reference barlist are NOT generated — the "
-        f"bottom-right-corner verticals, the chamfer floor bars (type 19 bend, "
-        f"10 degrees) and the two right-side section mats. Their count basis "
-        f"is unconfirmed; add them by hand until it is resolved.",
-        source=f"{label}Pending")
     return []
 
 

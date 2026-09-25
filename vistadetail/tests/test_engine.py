@@ -1002,12 +1002,13 @@ class TestOLGOLInlets:
         for r in self._rows("GOL Inlet"):
             assert r.review_flag, f"GOL {r.mark} carries no review flag"
 
-    def test_ol_unresolved_marks_are_announced_not_invented(self, capsys):
+    def test_ol_unresolved_marks_not_invented_or_announced(self, capsys):
         """Four marks on the reference barlist have an unconfirmed basis.
-        We emit nothing for them and say so — a missing bar an estimator adds
-        beats an invented one."""
+        We emit nothing for them (a missing bar an estimator adds beats an
+        invented one), and the warning was removed at Waldo's request
+        (2026-09-25); the item is tracked in docs/ol_gol_inlet_dane_review.md."""
         self._rows("OL Inlet")
-        assert "4 marks from the reference barlist are NOT generated" in \
+        assert "4 marks from the reference barlist are NOT generated" not in \
             capsys.readouterr().out
 
     def test_ol_gol_no_bend_warnings(self):
