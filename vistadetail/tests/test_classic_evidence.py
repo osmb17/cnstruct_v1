@@ -86,7 +86,7 @@ def test_dimension_text_and_numeric_changes_preserve_original(source):
     ("edit_fields", {"a": "oops"}), ("edit_fields", {"length": "1'-0 1/0\""}),
     ("edit_fields", {"spacing": "oops"}),
     ("source_rule", "gold_override"), ("review_flag", "forged"),
-    ("spacing", "not a supported row field"), ("bend_type", "unknown-chart"),
+    ("spacing", "not a supported row field"),
     ("qty", 9007199254740992), ("notes", "bad\ud800text"),
 ])
 def test_malformed_edits_reject_whole_batch_without_capture(source, field, value):
@@ -98,25 +98,49 @@ def test_malformed_edits_reject_whole_batch_without_capture(source, field, value
     assert not bank.read(None, kind="correction")
 
 
+@pytest.mark.parametrize("edit", [
+    {"bend_type": "unknown-chart"},
+    {"shape": "L", "bend_type": ""},
+])
+def test_unrecognized_bend_type_exports_with_review_flag(source, edit):
+    s, rows = source
+    rows[1].update(edit)
+    bars, _ = resolve(s, rows)
+    assert "review required" in bars[1].review_flag
+    assert bank.read(None, kind="correction")
+
+
 def test_input_change_and_other_run_reject_old_edits(source):
     s, rows = source
     rows[0]["qty"] = 14
     with pytest.raises(ValueError, match="Stale"):
         bank.resolve(None, s["template"], {"thickness": 8}, s["id"], s["source_input_revision"], rows)
     b = bank.snapshot(None, s["template"], s["inputs"], [BarRow(**r) for r in s["rows"].values()])
-    with pytest.raises(ValueError, match="Source rows"):
-        resolve(b, rows)
+    bars, evidence = resolve(b, rows)  # rows from another run export as user-added rows
+    assert [r["value_origin"] for r in evidence["rows"]] == ["HUMAN_ADDED", "HUMAN_ADDED"]
+    assert len(evidence["removed_source_row_ids"]) == 2
 
 
-@pytest.mark.parametrize("action", ["drop", "duplicate", "foreign", "empty"])
-def test_missing_or_unresolved_source_rows_rejected(source, action):
+@pytest.mark.parametrize("action,count,added,removed", [
+    ("drop", 1, 0, 1), ("duplicate", 2, 1, 1), ("foreign", 2, 1, 1), ("empty", 0, 0, 2),
+    ("new", 3, 1, 0),
+])
+def test_added_or_removed_rows_still_export(source, action, count, added, removed):
     s, rows = source
     if action == "drop": rows.pop()
     if action == "duplicate": rows[1] = deepcopy(rows[0])
     if action == "foreign": rows[0]["source_row_id"] = "other-run-row"
     if action == "empty": rows = []
-    with pytest.raises(ValueError, match="Source rows"):
-        resolve(s, rows)
+    if action == "new":
+        extra = deepcopy(rows[0]); extra.pop("source_row_id"); extra["mark"] = "S599"
+        rows.append(extra)
+    bars, evidence = resolve(s, rows)
+    assert len(bars) == count
+    added_rows = [r for r in evidence["rows"] if r["value_origin"] == "HUMAN_ADDED"]
+    assert len(added_rows) == added
+    assert all("added by user" in r["final_row"]["review_flag"] for r in added_rows)
+    assert len(evidence["removed_source_row_ids"]) == removed
+    assert len({r["source_row_id"] for r in evidence["rows"]}) == count
 
 
 def test_reorder_stays_attached_to_same_source(source):

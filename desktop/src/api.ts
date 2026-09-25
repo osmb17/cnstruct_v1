@@ -432,8 +432,8 @@ export async function checkClassicCorrections(template: string, inputs: FormStat
   const { candidates } = await classicJSON<{ candidates: ClassicCorrection[] }>('/api/classic/candidates', signal)
   if (receipt.kind !== 'export' || receipt.source_run_id !== result.source_run_id
     || receipt.source_input_revision !== result.source_input_revision
-    || receipt.rows.length !== bars.length || new Set(receipt.rows.map(r => r.source_row_id)).size !== bars.length
-    || bars.some(b => !receipt.rows.some(r => r.source_row_id === b.source_row_id))) {
+    // Added, duplicated and deleted rows are allowed; the server flags them.
+    || receipt.rows.length !== bars.length) {
     throw new Error('Review identity mismatch. Regenerate and review the schedule again.')
   }
   const corrections = receipt.rows.filter(r => r.correction_id).map(row => {

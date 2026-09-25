@@ -167,41 +167,55 @@ def resolve(owner, template, inputs, run_id, revision, submitted, *, editor=None
         raise ValueError("Source template mismatch")
     if source["engine_version"] != engine_version():
         raise ValueError("Source engine version changed; regenerate and review")
-    # Missing, duplicate, foreign or newly added rows require explicit future
-    # reconciliation. Reordering is safe because all identities are run-scoped.
+    # Export whatever the user submits. Rows are matched to the engine run by
+    # source_row_id; rows that don't match (added, duplicated, or from another
+    # run) are exported as user-added rows with a review flag, and deleted
+    # source rows are simply left out and listed in the evidence.
     if submitted is None:
         submitted = [{"source_row_id": rid} for rid in source["row_order"]]
         unchanged = True
     else:
         unchanged = False
-    ids = [r.get("source_row_id") for r in submitted]
-    if any(not isinstance(i, str) for i in ids) or len(set(ids)) != len(ids) or set(ids) != set(source["rows"]):
-        raise ValueError("Source rows missing, added, duplicated or from another run; review required")
+    from vistadetail.engine.bend_types import BEND_TYPE_DIMS
 
     confirmations = {r["id"] for r in read(owner, kind="confirmation")}
-    bars, states, pending = [], [], []
-    for client, rid in zip(submitted, ids):
-        original = source["rows"][rid]
-        if unchanged:
-            corrected = dict(original)
+    bars, states, pending, seen = [], [], [], set()
+    for index, client in enumerate(submitted):
+        rid = client.get("source_row_id") if isinstance(client, dict) else None
+        matched = isinstance(rid, str) and rid in source["rows"] and rid not in seen
+        bend_warning = ""
+        if matched:
+            seen.add(rid)
+            original = source["rows"][rid]
+            if unchanged:
+                corrected = dict(original)
+            else:
+                # Client labels cannot rewrite immutable provenance or clear flags.
+                for key in ("source_rule", "rule_mark", "review_flag"):
+                    if client.get(key, "") != original[key]:
+                        raise ValueError(f"{key} is source-owned and cannot be overridden")
+                corrected = asdict(bar_row_from_dict(client))
+                # Equal numeric values retain the source representation (63 vs
+                # 63.0 must not split confirmation/idempotency identities).
+                corrected = {k: original[k] if v == original[k] else v for k, v in corrected.items()}
+            changed = sorted(k for k in original if original[k] != corrected[k])
+            geometry_changed = any(k in {"shape", "bend_type"} or k.startswith("leg_") for k in changed)
+            bend_type_changed = "bend_type" in changed
         else:
-            # Client labels cannot rewrite immutable provenance or clear flags.
-            for key in ("source_rule", "rule_mark", "review_flag"):
-                if client.get(key, "") != original[key]:
-                    raise ValueError(f"{key} is source-owned and cannot be overridden")
+            original, rid = None, None
             corrected = asdict(bar_row_from_dict(client))
-            # Equal numeric values retain the source representation (63 vs
-            # 63.0 must not split confirmation/idempotency identities).
-            corrected = {k: original[k] if v == original[k] else v for k, v in corrected.items()}
-        changed = sorted(k for k in original if original[k] != corrected[k])
-        from vistadetail.engine.bend_types import BEND_TYPE_DIMS
-        geometry_changed = any(k in {"shape", "bend_type"} or k.startswith("leg_") for k in changed)
-        if geometry_changed and corrected["shape"] != "Str" and corrected["bend_type"] not in BEND_TYPE_DIMS:
-            raise ValueError("Edited bend geometry requires a recognized bend type; review required")
-        if "bend_type" in changed and corrected["bend_type"] and corrected["bend_type"] not in BEND_TYPE_DIMS:
-            raise ValueError("Unsupported bend type; review required")
-        correction_id = digest(["correction", source["id"], rid, corrected]) if changed else None
-        if changed:
+            changed = sorted(corrected)
+            geometry_changed = bend_type_changed = True
+            bend_warning = "row added by user, not from the engine run: review required"
+        # Never block the export on bend type; flag the row for review instead.
+        if bend_type_changed and corrected["bend_type"] and corrected["bend_type"] not in BEND_TYPE_DIMS:
+            bend_warning = " | ".join(filter(None, [bend_warning,
+                f"unrecognized bend type {corrected['bend_type']!r}: review required"]))
+        elif geometry_changed and corrected["shape"] != "Str" and corrected["bend_type"] not in BEND_TYPE_DIMS:
+            bend_warning = " | ".join(filter(None, [bend_warning,
+                "edited bend geometry has no recognized bend type: review required"]))
+        correction_id = digest(["correction", source["id"], rid, corrected]) if changed and matched else None
+        if correction_id:
             pending.append(event("correction", id=correction_id,
                 source_run_id=source["id"], source_input_revision=revision,
                 source_row_id=rid, template=template, inputs=source["inputs"],
@@ -216,20 +230,22 @@ def resolve(owner, template, inputs, run_id, revision, submitted, *, editor=None
         logger = ReasoningLogger(None)
         _validate_bend_dims([b], logger)
         _validate_stock_length([b], logger)
+        if bend_warning:
+            b.review_flag = f"{b.review_flag} | {bend_warning}" if b.review_flag else bend_warning
         # Gates add warnings, never engineering changes. Avoid duplicate flags.
         b.review_flag = " | ".join(dict.fromkeys(b.review_flag.split(" | "))) if b.review_flag else ""
-        confirmation_id = digest(["confirmation", source["id"], rid, corrected])
-        confirmed = confirmation_id in confirmations
+        confirmed = matched and digest(["confirmation", source["id"], rid, corrected]) in confirmations
         b.trust_state = "HUMAN_CONFIRMED" if confirmed else "HUMAN_EDITED" if changed else "ENGINE_GENERATED"
-        states.append({"source_row_id": rid, "correction_id": correction_id,
-                       "trust_state": "HUMAN_CONFIRMED" if confirmed else "HUMAN_EDITED" if changed else "ENGINE_GENERATED",
-                       "value_origin": "HUMAN_EDITED" if changed else "ENGINE_GENERATED",
+        states.append({"source_row_id": rid if matched else f"added:{index}", "correction_id": correction_id,
+                       "trust_state": b.trust_state,
+                       "value_origin": "HUMAN_ADDED" if not matched else "HUMAN_EDITED" if changed else "ENGINE_GENERATED",
                        "final_row": asdict(b)})
         bars.append(b)
     append(owner, pending)
     evidence = event("validated_export", id=digest(["export", run_id, states]),
                      source_run_id=run_id, source_input_revision=revision,
-                     rows=states, job_context=None, source_params=source.get("params"))
+                     rows=states, removed_source_row_ids=[r for r in source["row_order"] if r not in seen],
+                     job_context=None, source_params=source.get("params"))
     return bars, evidence
 
 
