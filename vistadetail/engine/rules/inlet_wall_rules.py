@@ -1302,6 +1302,16 @@ def rule_g2exp_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
                  f"= {qty_a}, span X_ext−4.5\"={fmt_inches(span)} + 8\" tails")
         log.step(f"B bars: qty pairs A = {qty_b} @6oc")
         flag = "A/B single-row model + B-pairs-A qty per the 7-9-26 redraft — verify next size"
+        # Ds 8 J (Dane 2026-09-25) adds a second pair spanning Y, counted over
+        # the gut: A = CEIL(L1/5) (6), B = CEIL(L1/6) (5), Y_ext − 4½" + 8" tails.
+        span_y  = p.y_ext_in - 4.5
+        total_y = span_y + 2 * _AB_TAIL_IN
+        qty_a2  = math.ceil(p.gut_dim / 5.0 - 1e-9)
+        qty_b2  = math.ceil(p.gut_dim / 6.0 - 1e-9)
+        log.step(f"A2 (Y): CEIL({fmt_inches(p.gut_dim)}/5) = {qty_a2}, "
+                 f"span Y_ext−4.5\"={fmt_inches(span_y)} + 8\" tails")
+        log.step(f"B2 (Y): CEIL({fmt_inches(p.gut_dim)}/6) = {qty_b2}")
+        flag_y = "Y-direction A/B pair added from Ds 8 J — verify counts next size"
         return [
             BarRow(mark="A1", size="#5", qty=qty_a, length_in=total,
                    shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span, leg_g_in=_AB_TAIL_IN,
@@ -1313,6 +1323,16 @@ def rule_g2exp_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
                    notes=f"B Bars @6oc: X_ext(={fmt_inches(p.x_ext_in)}) - 4 1/2\" "
                          f"= {fmt_inches(span)}, 8\" U-tails",
                    source_rule="rule_g2exp_ab_bars", review_flag=flag),
+            BarRow(mark="A2", size="#5", qty=qty_a2, length_in=total_y,
+                   shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span_y, leg_g_in=_AB_TAIL_IN,
+                   notes=f"A Bars @5oc: Y_ext(={fmt_inches(p.y_ext_in)}) - 4 1/2\" "
+                         f"= {fmt_inches(span_y)}, 8\" U-tails",
+                   source_rule="rule_g2exp_ab_bars", review_flag=flag_y),
+            BarRow(mark="B2", size="#4", qty=qty_b2, length_in=total_y,
+                   shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span_y, leg_g_in=_AB_TAIL_IN,
+                   notes=f"B Bars @6oc: Y_ext(={fmt_inches(p.y_ext_in)}) - 4 1/2\" "
+                         f"= {fmt_inches(span_y)}, 8\" U-tails",
+                   source_rule="rule_g2exp_ab_bars", review_flag=flag_y),
         ]
 
     n = p.n_struct
@@ -1424,7 +1444,7 @@ def rule_g2exp_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
         # Display mapping (A,B,C,D,G columns): A=B=4, B=C=E-2, C=D=8, D=E, G=5
         log.step(
             f"HP2 notch (L2 direction): qty = {qty_notch} (2 strips × @5oc across xb)  "
-            f"E(={fmt_inches(e)}) = Y_exp/2-18\"-5\"  C=E-2\"={fmt_inches(c)}  "
+            f"E(={fmt_inches(e)}) = Y_exp/2-18\"-5\"  C={fmt_inches(c)}  "
             f"T14 fixed: B=4\" D=8\" F=6\" G=5\"  stock=2E+13.5\"={fmt_inches(hp2_total)}"
         )
         bars.append(BarRow(
@@ -1440,6 +1460,8 @@ def rule_g2exp_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
             # T14 F = 6\" (shorter right leg) — fixed, no barlist column slot
             notes="Notched hoops @5\" oc (T14)  F=6\"",
             source_rule="rule_g2exp_hoops",
+            review_flag=("T14 C = T and E floored to the inch, calibrated to Ds 8 J "
+                         "— verify next size") if exp_top else "",
         ))
 
     return bars
@@ -1623,8 +1645,12 @@ def rule_g2exptop_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     t = float(getattr(p, "wall_thick_in", 9.0))
     log.step(f"T = {t:.0f}\"")
 
-    y_ext     = getattr(p, "y_dim_ft", 5.0) * 12.0         # user input, default 5'-0"
-    y_exp_ext = getattr(p, "y_expanded_ft", 8.0) * 12.0   # user input, default 8'-0" per D72B
+    y_ext     = getattr(p, "y_dim_ft", 5.0) * 12.0         # user input
+    # Y Expanded is no longer an input on the top (Waldo 2026-09-25): every
+    # job detailed so far (Ds 13 A, Ds 8 J) has Y_exp == Y, and the old 8'-0"
+    # default silently inflated the A-bar, RA1 and hoop counts. The shared
+    # rules still read y_exp_ext_in, so it is carried as Y.
+    y_exp_ext = y_ext
 
     x_inside      = x_ext - 2 * t
     y_inside      = y_ext - 2 * t
@@ -1643,9 +1669,13 @@ def rule_g2exptop_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     x_bar = x_ext - 6.0
 
     gut_dim          = round(x_inside + t - (grate_ded + 5.0), 4)  # round to eliminate FP noise
-    # E = Y_exp_ext/2 − grate_half_width(18") − clearance(5") per Dane Rios
-    notch_dim        = y_exp_ext / 2.0 - _NOTCH_GRATE_HALF_WIDTH - _NOTCH_CLEARANCE_IN
-    notch_c_dim      = notch_dim - 2.0   # C = E − 2"
+    # E = Y_exp_ext/2 − grate_half_width(18") − clearance(5") per Dane Rios,
+    # floored to the whole inch (Ds 8 J: 6'-1" → 13 1/2" → Dane's 1'-1").
+    notch_dim        = float(math.floor(y_exp_ext / 2.0 - _NOTCH_GRATE_HALF_WIDTH
+                                        - _NOTCH_CLEARANCE_IN + 1e-6))
+    # T14 C: Dane's Ds 8 J sheet (2026-09-25) reads 0'-10" at T = 10" (the box
+    # rule E − 2" would give 11"). Calibrated to T on that one job — flagged.
+    notch_c_dim      = t
     # Exterior−4.5" spans, same as rule_g2exp_geometry (the Top's own A/B rule
     # uses x_ext−4.5 directly per the redraft; these keep shared rules consistent)
     ab_bar_len_reg   = y_ext - 4.5 + 2 * _AB_TAIL_IN
@@ -1681,90 +1711,111 @@ def rule_g2exptop_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     if 0 < gut_dim < 8.0:
         log.warn(f"Gut dimension = {fmt_inches(gut_dim)} < 8\" — tight grate opening, verify bar spacing")
 
+    # Total height is a drawing dimension only; no bar reads it.
+    total_ft = getattr(p, "total_height_ft", None)
+    if total_ft:
+        log.step(f"Total height = {fmt_inches(total_ft * 12.0)} (drawings only)")
+        if total_ft < p.wall_height_ft:
+            log.warn(f"Total height {fmt_inches(total_ft * 12.0)} is less than "
+                     f"H {fmt_inches(p.wall_height_ft * 12.0)} — check the inputs")
+
     log.result("GEOMETRY",
         f"X={fmt_inches(x_ext)} (int {fmt_inches(x_inside)}), "
-        f"Y_main={fmt_inches(y_ext)}, Y_exp={fmt_inches(y_exp_ext)}, T={t:.0f}\", "
+        f"Y={fmt_inches(y_ext)}, T={t:.0f}\", "
         f"H_adj={fmt_inches(h_adj)}, vert_height={fmt_inches(vert_height)}, "
         f"Gut={fmt_inches(gut_dim)}, Notch={fmt_inches(notch_dim)}")
     return []
 
 
 def rule_g2exptop_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G2 Expanded Inlet Top outside right angles — TWO directions per Dane's
-    7-9-26 redraft (the old single family under-counted and under-sized):
+    """G2 Expanded Inlet Top outside right angles, two directions.
 
-    RA1 (L1, grate direction): deck = gut, vert = gut × 1.5 (rounded up to the
-      inch, same rule Dane confirmed for the plain top). Redraft: 2-5 + 3-8.
-      qty = CEIL((Y_exp_ext + 7)/6) + 2   (redraft: 15)
-    RA2 (L2, notch direction):  deck = notch E, vert = E + 6\". Redraft:
-      0-11 + 1-5.  qty = (CEIL((X_ext + 7)/6) + 2) × 2 walls  (redraft: 30)
+    Quantities per Dane's 7-9-26 redraft (Ds 13 A); legs per his Ds 8 J
+    correction (2026-09-25), which took both down-legs to H − 2\" — the same
+    rule as the plain G2 Top (runs the outside face with 2\" clear):
+
+    RA1 (L1, grate direction): deck = gut, vert = H − 2\".
+      qty = CEIL((Y_exp_ext + 7)/6) + 2
+    RA2 (L2, notch direction): deck = T (0'-10\" at T = 10\", Ds 8 J —
+      calibrated on one job, flagged), vert = H − 2\".
+      qty = (CEIL((X_ext + 7)/6) + 2) × 2 walls
     """
     if p.gut_dim <= 0:
         log.step("Right angle bars: skipped (gut_dim <= 0)")
         return []
     n = p.n_struct
+    h_in = p.wall_height_ft * 12.0
+    vert = h_in - 2.0
 
     ra1_deck = p.gut_dim
-    ra1_vert = float(math.ceil(p.gut_dim * 1.5))
     qty_ra1  = (math.ceil((p.y_exp_ext_in + 7.0) / 6.0) + 2) * n
 
-    log.step(f"RA1 (L1): deck=gut={fmt_inches(ra1_deck)}, vert=gutx1.5={fmt_inches(ra1_vert)}, "
+    log.step(f"RA1 (L1): deck=gut={fmt_inches(ra1_deck)}, vert=H−2\"={fmt_inches(vert)}, "
              f"qty=CEIL(({fmt_inches(p.y_exp_ext_in)}+7)/6)+2={qty_ra1}")
     bars = [BarRow(
-        mark="RA1", size="#5", qty=qty_ra1, length_in=ra1_deck + ra1_vert,
-        shape="L", leg_a_in=ra1_deck, leg_b_in=ra1_vert,
-        notes="Outside right angle L1 @6oc",
+        mark="RA1", size="#5", qty=qty_ra1, length_in=ra1_deck + vert,
+        shape="L", leg_a_in=ra1_deck, leg_b_in=vert,
+        notes=f"Outside right angle L1 @6oc: gut + H(={fmt_inches(h_in)})−2\"",
         source_rule="rule_g2exptop_right_angle",
     )]
 
     if p.notch_dim > 0:
-        e = p.notch_dim
-        ra2_deck, ra2_vert = e, e + 6.0
+        ra2_deck = float(p.t_in)
         qty_ra2 = (math.ceil((p.x_ext_in + 7.0) / 6.0) + 2) * 2 * n
-        log.step(f"RA2 (L2): deck=E={fmt_inches(ra2_deck)}, vert=E+6\"={fmt_inches(ra2_vert)}, "
+        log.step(f"RA2 (L2): deck=T={fmt_inches(ra2_deck)}, vert=H−2\"={fmt_inches(vert)}, "
                  f"qty=(CEIL(({fmt_inches(p.x_ext_in)}+7)/6)+2)x2={qty_ra2}")
         bars.append(BarRow(
-            mark="RA2", size="#5", qty=qty_ra2, length_in=ra2_deck + ra2_vert,
-            shape="L", leg_a_in=ra2_deck, leg_b_in=ra2_vert,
-            notes="Outside right angle L2 @6oc",
+            mark="RA2", size="#5", qty=qty_ra2, length_in=ra2_deck + vert,
+            shape="L", leg_a_in=ra2_deck, leg_b_in=vert,
+            notes=f"Outside right angle L2 @6oc: T + H(={fmt_inches(h_in)})−2\"",
             source_rule="rule_g2exptop_right_angle",
+            review_flag="RA2 deck = T calibrated to Ds 8 J (0'-10\") — verify next size",
         ))
     return bars
 
 
 def rule_g2exptop_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G2 Expanded Inlet Top verticals — per Dane's 7-9-26 redraft
-    (job 1679817 "Ds 13 A ex-g2 top", X=Y=5'-8\", T=10\", H=4').
+    """G2 Expanded Inlet Top verticals — Dane's Ds 8 J correction (2026-09-25).
 
-    V1 inside verts: L-bar, 10\" foot + (H+6\") vertical, one per 5\" along
-      every wall exterior: qty = (CEIL(X_ext/5) + CEIL(Y_exp_ext/5)) × 2.
-      (Redraft: 56 = 4 walls × 14 for 5'-8\" square.)
-    V2 grate verts: STRAIGHT (H+6\"), qty = CEIL(Y_ext/5) + 1.
-      (Redraft: 15 straight 4'-6\" at H=4'.)
+    Both families are #6 @ 4.5\" oc (was #5 @ 5\") and both bodies are
+    H + 1'-0\" (was H + 6\"), the same body the plain G2 Top uses.
+
+    One vertical per 4.5\" around the whole exterior perimeter:
+      total  = (CEIL(X_ext/4.5) + CEIL(Y_ext/4.5)) × 2
+      V2 grate verts (straight)   = CEIL(X_ext/4.5)      — the grate wall
+      V1 inside verts (10\" foot)  = total − V2
+    Ds 8 J (X 5'-8\", Y 6'-1\", H 1'-10\"): 66 total → 16 grate + 50 inside,
+    exactly Dane's sheet. Calibrated on that one job — flagged.
     """
     n     = p.n_struct
     h_in  = p.wall_height_ft * 12.0
-    v_len = h_in + 6.0                       # redraft: 4-6 at H=4'
+    body  = h_in + 12.0
+    sp    = 4.5
+    foot  = 10.0
 
-    qty_v1 = (math.ceil(p.x_ext_in / 5.0) + math.ceil(p.y_exp_ext_in / 5.0)) * 2 * n
-    qty_v2 = (math.ceil(p.y_ext_in / 5.0) + 1) * n
+    per_x = math.ceil(p.x_ext_in / sp - 1e-9)
+    per_y = math.ceil(p.y_ext_in / sp - 1e-9)
+    total = (per_x + per_y) * 2
+    qty_v2 = per_x * n
+    qty_v1 = (total - per_x) * n
+    v1_len = foot + body                     # sum-of-legs (shop applies deductions)
 
-    foot = 10.0                              # redraft: 0-10 foot on inside verts
-    v1_len = v_len + foot                    # sum-of-legs (shop applies deductions)
+    log.step(f"Verts @4.5oc around the perimeter: (CEIL({fmt_inches(p.x_ext_in)}/4.5) + "
+             f"CEIL({fmt_inches(p.y_ext_in)}/4.5))×2 = {total}")
+    log.step(f"V2 grate: CEIL({fmt_inches(p.x_ext_in)}/4.5)×{n} = {qty_v2}, "
+             f"straight H+12\"={fmt_inches(body)}")
+    log.step(f"V1 inside: {total} − {per_x} = {qty_v1}, "
+             f"L {fmt_inches(foot)} foot + H+12\"={fmt_inches(body)}")
 
-    log.step(f"V1 inside: (CEIL({fmt_inches(p.x_ext_in)}/5) + CEIL({fmt_inches(p.y_exp_ext_in)}/5))×2×{n} "
-             f"= {qty_v1}, L {fmt_inches(foot)} + H+6\"={fmt_inches(v_len)}")
-    log.step(f"V2 grate: (CEIL({fmt_inches(p.y_ext_in)}/5)+1)×{n} = {qty_v2}, "
-             f"straight H+6\"={fmt_inches(v_len)}")
-
-    flag = "vert qty fenceposts calibrated to the 7-9-26 redraft — verify next size"
+    flag = "vert split (grate = CEIL(X/4.5)) calibrated to Ds 8 J — verify next size"
     return [
-        BarRow(mark="V1", size="#5", qty=qty_v1, length_in=v1_len,
-               shape="L", leg_a_in=foot, leg_b_in=v_len,
-               notes=f"Inside verts @5oc: {fmt_inches(foot)} foot + H(={fmt_inches(h_in)})+6\"",
+        BarRow(mark="V1", size="#6", qty=qty_v1, length_in=v1_len,
+               shape="L", leg_a_in=foot, leg_b_in=body,
+               notes=f"Inside verts @4.5oc: {fmt_inches(foot)} foot + "
+                     f"H(={fmt_inches(h_in)})+1'-0\"",
                source_rule="rule_g2exptop_verticals", review_flag=flag),
-        BarRow(mark="V2", size="#5", qty=qty_v2, length_in=v_len,
+        BarRow(mark="V2", size="#6", qty=qty_v2, length_in=body,
                shape="Str",
-               notes=f"Grate verts @5oc: H(={fmt_inches(h_in)}) + 6\" = {fmt_inches(v_len)}",
+               notes=f"Grate verts @4.5oc: H(={fmt_inches(h_in)}) + 1'-0\" = {fmt_inches(body)}",
                source_rule="rule_g2exptop_verticals", review_flag=flag),
     ]

@@ -31,6 +31,9 @@ VARIANTS: dict[str, list[dict]] = {
     # never exercised them and PB1/PB2 sat undeclared.
     "G2 Inlet": [{}, {"num_pipes": 1}],
     "G2 Expanded Inlet": [{}, {"num_pipes": 1}],
+    # X == Y merges the X/Y horizontals into H1/H3; a non-square box (Ds 8 J
+    # plan, 5'-8" x 6'-1") is what emits H2/H4.
+    "G2 Expanded Inlet Top": [{}, {"y_dim_ft": 73 / 12}],
     # The lateral bars (JX1 note-12 bars, JPH hoops) only exist once a side
     # pipe is asked for, so the default barlist never emitted them and the
     # pipe_opening_lateral zones read as stale.

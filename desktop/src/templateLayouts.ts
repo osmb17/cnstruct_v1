@@ -135,12 +135,12 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
       name: 'Dimensions',
       items: [
         fld('x_dim_ft', 'X Exterior'),
-        fld('y_dim_ft', 'Y Main Exterior'),
-        fld('y_expanded_ft', 'Y Expanded Exterior'),
+        fld('y_dim_ft', 'Y Exterior'),
       ],
     },
     { name: 'Wall', items: ['wall_thick_in'] },
-    { name: 'Height', items: ['wall_height_ft'] },
+    // Y Expanded dropped from the Top form 2026-09-25 (engine uses Y for it).
+    { name: 'Height', items: ['wall_height_ft', 'total_height_ft'] },
     { name: 'Options', items: ['grate_type', 'num_structures'] },
   ],
 

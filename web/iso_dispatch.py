@@ -111,6 +111,27 @@ def _g2_inlet(p):
     )
 
 
+def _g2_exp_top(p):
+    """G2 Expanded Inlet Top: Y Expanded is not an input (the engine uses Y), so
+    any stale y_expanded_ft on a saved run is ignored. The top carries no pipe;
+    the existing box is ghosted under it when Total Height is given."""
+    from web.inlet_iso import g2_inlet_iso
+    x = _num(p.get("x_dim_ft"), 5.667)
+    y = _num(p.get("y_dim_ft"), x)
+    total = _num(p.get("total_height_ft"), 0.0)
+    return g2_inlet_iso(
+        x_ft=x,
+        y_ft=y if y > 1 else x,
+        h_ft=_num(p.get("wall_height_ft"), 5.917),
+        t_in=_num(p.get("wall_thick_in"), 9),
+        grate_type=str(p.get("grate_type", "Type 24")),
+        outlet_in=None,
+        total_h_ft=(total if total > 0 else None),
+        kind="G2 EXPANDED INLET TOP",
+        plan="D72B",
+    )
+
+
 def _ret_wall(p):
     from web.ret_wall_iso import ret_wall_iso
     case_raw = str(p.get("wall_case", "case_1")).strip().lower()
@@ -146,7 +167,7 @@ _DISPATCH = {
     "G2 Inlet":            _g2_inlet,
     "G2 Inlet Top":        _g2_inlet,
     "G2 Expanded Inlet":   _g2_inlet,
-    "G2 Expanded Inlet Top": _g2_inlet,
+    "G2 Expanded Inlet Top": _g2_exp_top,
     "Box Culvert Wingwall": _wingwall,
     "Retaining Wall Type 1": _ret_wall,
 }

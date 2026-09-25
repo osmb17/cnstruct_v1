@@ -142,13 +142,18 @@ def _grate(ax, tx0, tx1, ty0, ty1, ztop, dd=0.5, run=0.55, gtype="Type 24"):
 
 
 def g2_inlet_iso(x_ft=5.667, y_ft=5.667, h_ft=5.0, t_in=9, grate_type="Type 24",
-                 y_expanded_ft=None, outlet_in=18, plan="D72B", title=True) -> bytes:
+                 y_expanded_ft=None, outlet_in=18, plan="D72B", title=True,
+                 total_h_ft=None, kind=None) -> bytes:
     """
     Isometric of a G2 inlet (catch basin).
 
     x_ft/y_ft  exterior plan (ft)     h_ft  wall height (ft)   t_in  wall thickness
     grate_type  Type 24 / Type 18     y_expanded_ft  expansion-room depth (None = plain)
     outlet_in   outlet pipe dia (in), through the front wall (None = no pipe)
+    total_h_ft  top variants: bottom of the existing box to top of grade. When
+                it is taller than H, the existing box is ghosted (dashed) under
+                the new top and a Total dimension runs the full height.
+    kind        title override (e.g. "G2 EXPANDED INLET TOP")
     """
     # Match the form and plan labels to the nearest eighth inch.
     from web.diagram_gen import _fmt_dim_value
@@ -281,6 +286,28 @@ def g2_inlet_iso(x_ft=5.667, y_ft=5.667, h_ft=5.0, t_in=9, grate_type="Type 24",
         ax.plot([pt[0], hx], [pt[1], pt[1]], color=DIM, lw=0.4, zorder=3)
     dim_line(ax, (hx, h0[1]), (hx, h1[1]), f"H = {ft(H)}", off=(0.62, 0), fs=9)
 
+    # Total height (top variants): the existing box sits under the new top, so
+    # ghost its visible edges below z = 0 and dimension the whole height.
+    if total_h_ft and total_h_ft > H + 1e-6:
+        zb = H - total_h_ft
+        ghost = dict(color=DIM, lw=0.8, ls=(0, (4, 3)), zorder=1)
+        # the three visible corners: front (0,0), right (X,0), left (0,Y)
+        for (gx, gy) in ((0, 0), (X, 0), (0, Y)):
+            q0, q1 = P(gx, gy, zb), P(gx, gy, 0)
+            ax.plot([q0[0], q1[0]], [q0[1], q1[1]], **ghost)
+        for (ga, gb) in (((0, 0), (X, 0)), ((0, 0), (0, Y))):
+            q0, q1 = P(*ga, zb), P(*gb, zb)
+            ax.plot([q0[0], q1[0]], [q0[1], q1[1]], **ghost)
+        eb = P(X * 0.5, 0, zb * 0.5)
+        ax.text(eb[0], eb[1], "EXISTING BOX", ha="center", va="center",
+                fontsize=7, color=DIM, style="italic")
+        tx = hx + 1.9
+        t0 = P(X, 0, zb)
+        ax.plot([t0[0], tx], [t0[1], t0[1]], color=DIM, lw=0.4, zorder=3)
+        ax.plot([h1[0], tx], [h1[1], h1[1]], color=DIM, lw=0.4, zorder=3)
+        dim_line(ax, (tx, t0[1]), (tx, h1[1]), f"Total = {ft(total_h_ft)}",
+                 off=(0.85, 0), fs=9)
+
     # ── Callouts: short leaders, each kept on its own side ─────────────────
     # GRATE — straight up from the grate (centered in Yexp when expanded)
     pg = P(X * 0.5, (yg0 + yg1) / 2.0 if Yexp else Ymain * 0.5, H)
@@ -296,7 +323,7 @@ def g2_inlet_iso(x_ft=5.667, y_ft=5.667, h_ft=5.0, t_in=9, grate_type="Type 24",
         leader(ax, xy=pf, xytext=(P(X, 0, 0)[0] + 0.6, pf[1] - 1.5),
                text=f'PIPE {outlet_in}" (typ)', ha="left")
 
-    kind = "G2 EXPANDED INLET" if Yexp else "G2 INLET"
+    kind = kind or ("G2 EXPANDED INLET" if Yexp else "G2 INLET")
     if title:
         finish(ax, f"{kind} — ISOMETRIC  ({plan})")
     else:

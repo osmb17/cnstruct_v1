@@ -90,6 +90,46 @@ Convention: these are tracked here, NOT as runtime warnings in the app.
 
 ---
 
+# Ds 8 J correction (Dane, 2026-09-25) — supersedes parts of the redraft
+
+Source: Dane's "Ds 8 J — ex.G2 inlet with 24in grate" shop drawing + his
+marked-up barlist. X = 5'-8", Y = 6'-1", T = 10", H = 1'-10", Type 24.
+Pinned by `TestG2ExpTopDs8JGold` in `vistadetail/tests/test_engine.py`.
+
+**Y Expanded removed from the Top** (Waldo): not an input any more; the
+geometry uses Y. Dane's sheet was marked up on a run left at the old 8'-0"
+default, which is why his A1/B1 (11), RA1 (20) and regular-hoop (21) counts
+don't match the box. At Y = 6'-1" the engine gives **9 / 16 / 16**.
+**Open: confirm those three counts with Dane.**
+
+**Total Height** (bottom of box to top of grade) added as an optional input:
+drawings only (plan note, C-C height slot, iso with the existing box ghosted).
+No bar reads it.
+
+Rule changes (all behind `is_exp_top`):
+
+| Row | Was (7-9-26) | Now (Ds 8 J) | Status |
+|---|---|---|---|
+| V1 inside verts | #5 @5, 10" + H+6 | #6 @4.5, 10" + H+12 | calibrated, flagged |
+| V2 grate verts | #5 @5 Str H+6, CEIL(Y/5)+1 | #6 @4.5 Str H+12, CEIL(X/4.5) | calibrated, flagged |
+| V1 qty | (CEIL(X/5)+CEIL(Yexp/5))x2 | perimeter @4.5 minus V2 | Ds 8 J: 66 = 50 + 16 |
+| RA1 vert | CEIL(gut x 1.5) | H - 2" | matches plain Top rule |
+| RA2 legs | E, E + 6" | T, H - 2" | T calibrated, flagged |
+| T14 notch | C = E - 2", E exact | C = T, E floored to inch | calibrated, flagged |
+| A2/B2 (new) | none | #5 CEIL(gut/5), #4 CEIL(gut/6), Y - 4.5" + 8" tails | flagged |
+
+Ds 8 J vertical length: Dane's barlist says 2'-10" (H + 1'-0"); his shop
+drawing callout says 505 = 10in x 2ft-8in. Waldo picked H + 1'-0" for both.
+
+Ds 13 A (7-9-26) rows the Ds 8 J sheet did not touch still reproduce the
+redraft (horizontals, A1/B1 9 & 9, RA quantities, hoops).
+
+Views: the Top now carries the same pages as G2 Expanded Inlet (Standard
+Plan, C-C, H-H, G-G, F-F) with bar zones routed the same way; see
+`web/bar_zones.py` and `web/view_policy.py`.
+
+---
+
 # G2 Inlet Top (plain) — Vista shop correction 2026-08-16
 
 Waldo's field notes: the plain G2 Inlet Top verticals were coming out wrong.

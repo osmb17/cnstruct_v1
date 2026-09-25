@@ -1030,6 +1030,18 @@ def _diag_expanded_inlet_top() -> bytes:
             linespacing=1.35)
     ax.plot([hx - 0.35, hx], [0, 0],         color=_DIM, lw=0.6, ls=":", zorder=2)
     ax.plot([hx - 0.35, hx], [H_rep, H_rep], color=_DIM, lw=0.6, ls=":", zorder=2)
+    # Total height (drawing dimension only): stated under the H note, since a
+    # plan view has no vertical to dimension it against.
+    _tot = _LIVE_PARAMS.get("total_height_ft")
+    try:
+        _tot = float(_tot) if _tot not in (None, "") else 0.0
+    except (TypeError, ValueError):
+        _tot = 0.0
+    if _tot > 0:
+        ax.text(hx + 0.15, -0.55,
+                f"Total = {_fmt_dim_value('total_height_ft', _tot)}\n(bottom of box\nto top of grade)",
+                ha="left", va="top", fontsize=7.5, color=_LABEL, fontweight="bold",
+                linespacing=1.35)
 
     _axes_compass(ax, -3.0, -2.9)
     _title(ax, "G2 EXPANDED INLET TOP \u2014 PLAN VIEW")
@@ -6391,11 +6403,25 @@ def _sect_gdo_bb() -> bytes | None:
             ("floor_across", ("row_line", 0.13, 0.22, 0.68, 0.27, 0, "from:below"))])
 
 
+def _yexp_source() -> tuple[str, float, str]:
+    """(field, value ft, hotspot label) for the expanded Y on the shared
+    expanded-G2 pages. The G2 Expanded Inlet Top has no Y Expanded input (the
+    engine uses Y for it), so its wrapper points these pages at y_dim_ft."""
+    field = _LIVE_PARAMS.get("_yexp_field") or "y_expanded_ft"
+    label = "Y interior" if field == "y_dim_ft" else "Y expanded interior"
+    try:
+        val = float(_LIVE_PARAMS.get(field) or 8.0)
+    except (TypeError, ValueError):
+        val = 8.0
+    return field, val, label
+
+
 def _plan_g2_expanded() -> bytes | None:
     t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9))
     T = _in8(t_in)
     x_int = float(_LIVE_PARAMS.get("x_dim_ft", 5.667)) * 12.0 - 2 * t_in
-    yexp_int = float(_LIVE_PARAMS.get("y_expanded_ft", 8.0)) * 12.0 - 2 * t_in
+    _yf, _yv, _yl = _yexp_source()
+    yexp_int = _yv * 12.0 - 2 * t_in
     L2 = max((yexp_int - 35.375) / 2.0, 0)
     H = _in8(float(_LIVE_PARAMS.get("wall_height_ft", 5.0)) * 12.0)
     # The expanded base already carries a tall dimension line down its left
@@ -6405,7 +6431,7 @@ def _plan_g2_expanded() -> bytes | None:
     labels = [
         # left tall dim: expanded interior Y
         (0.062, 0.520, _in8(max(yexp_int, 0)), _FS_DIM, 90,
-         _hs("y_expanded_ft", mode="interior", label="Y expanded interior")),
+         _hs(_yf, mode="interior", label=_yl)),
         # right dim column: T / L2 / grate 2'-11 3/8" / L2 / T
         (RX, 0.870, f"T = {T}", _FS_T, 0,
          _hs("wall_thick_in", label="T (wall thickness)")),
@@ -6471,7 +6497,8 @@ def _plan_l_headwall() -> bytes | None:
 
 def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
                      interior: str, floor: str, hs_int=None,
-                     extra_zones=None, anchors=None, height_field=None) -> bytes | None:
+                     extra_zones=None, anchors=None, height_field=None,
+                     height_letter="H") -> bytes | None:
     """G-inlet section: live H on the right column, live T + fixed interior on
     the bottom row. ``hy``/``fy`` are (top, bottom) tick pairs for the H and
     floor segments; ``by`` the bottom arrow line; ``bx`` its three tick pairs."""
@@ -6501,7 +6528,7 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
     # and the slot stays clickable so it still edits the height.
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
     labels = [
-        (RX, mid(hy), "H", _FS_DIM, 0, _hs(h_field, label="H",
+        (RX, mid(hy), height_letter, _FS_DIM, 0, _hs(h_field, label=height_letter,
             value=_fmt_dim_value(h_field, float(h_ft)))),
         (RX, mid(fy), floor, _FS_T, 0),
         (mid(bx[0]), lo, f"T = {T}", _FS_T, 0, hs_t),
@@ -6614,7 +6641,7 @@ def _sect_g3() -> bytes | None:
                      ("floor_across",   ("hline",  0.315, 0.231, 0.008, "from:below"))])
 
 
-def _sect_g2(*, height_field="wall_height_ft") -> bytes | None:
+def _sect_g2(*, height_field="wall_height_ft", height_letter="H") -> bytes | None:
     """Section C-C: the pipe-penetration section shared by G2 and G4. Interior
     is the live X interior (2'-11 3/8" Min, or pipe OD + 3")."""
     t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9))
@@ -6624,7 +6651,7 @@ def _sect_g2(*, height_field="wall_height_ft") -> bytes | None:
     rw = (bx[2][0] + bx[2][1]) / 2      # right wall bar line
     return _section_overlay(
         "g2sectionC-Cdrawing.png", "SECTION C-C — TYPE G2 OR G4 (D72B)",
-        height_field=height_field,
+        height_field=height_field, height_letter=height_letter,
         hy=(0.910, 0.333), fy=(0.333, 0.217), by=0.053, bx=bx,
         interior=_in8(max(x_ext - 2 * t_in, 0)), floor="8\" Max",
         hs_int=_hs("x_dim_ft", mode="interior", label="X interior"),
@@ -6786,7 +6813,8 @@ def _sect_g_gg() -> bytes | None:
     t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9))
     # Same L2 the F-F page and the engine use: what is left of the expanded
     # interior once the standard 2'-11 3/8" grate bay is taken out, per side.
-    yexp_int = float(_LIVE_PARAMS.get("y_expanded_ft", 8.0)) * 12.0 - 2 * t_in
+    _yf, _yv, _yl = _yexp_source()
+    yexp_int = _yv * 12.0 - 2 * t_in
     L2 = max((yexp_int - 35.375) / 2.0, 0)
     T = _in8(t_in)
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
@@ -6794,7 +6822,7 @@ def _sect_g_gg() -> bytes | None:
         # bottom chain, ticks at x 0.126 / 0.248 / 0.775
         (0.187, 0.012, f"T = {T}", _FS_T, 0, hs_t),
         (0.512, 0.012, f"L2 = {_in8(L2)}", _FS_DIM, 0,
-         _hs("y_expanded_ft", mode="interior", label="Y expanded interior")),
+         _hs(_yf, mode="interior", label=_yl)),
         # right column: the 12" slab depth, dim line y 0.894-0.725
         (1.0 + _PLAN_PADR * 0.42, 0.810, "1'-0\"", _FS_T, 0),
     ]
@@ -7829,6 +7857,37 @@ _SECTION_VIEW_FN: dict[str, list] = {
 }
 
 
+def _exp_top_page(fn, **kw):
+    """Run a G2 Expanded Inlet page for the Top: Y stands in for Y Expanded."""
+    def run():
+        global _LIVE_PARAMS
+        saved = _LIVE_PARAMS
+        _LIVE_PARAMS = dict(saved, _yexp_field="y_dim_ft")
+        try:
+            return fn(**kw)
+        finally:
+            _LIVE_PARAMS = saved
+    return run
+
+
+def _sect_g2_exp_top_cc() -> bytes | None:
+    """C-C on the Top: the traced section is the whole box, so its height slot
+    is the Total Height when one is given (else the extension H)."""
+    if _LIVE_PARAMS.get("total_height_ft"):
+        return _sect_g2(height_field="total_height_ft", height_letter="Total H")
+    return _sect_g2()
+
+
+# The Top is the same box (Waldo 2026-09-25: wire every G2 Expanded Inlet
+# section), so it gets the same four sections and the Standard Plan page.
+_SECTION_VIEW_FN["G2 Expanded Inlet Top"] = [
+    ("Section C-C (D72B)", _exp_top_page(_sect_g2_exp_top_cc)),
+    ("Section H-H (D72B)", _exp_top_page(_sect_hh)),
+    ("Section G-G (D72B)", _exp_top_page(_sect_g_gg)),
+    ("Section F-F (D72B)", _exp_top_page(_sect_g2_expanded)),
+]
+
+
 def get_section_views_live(template_name: str,
                            params_dict: dict | None) -> list[tuple[str, bytes]]:
     """Standard-plan SECTION gallery pages (H lives here, not on the plan).
@@ -7869,6 +7928,7 @@ _PLAN_VIEW_FN: dict[str, callable] = {
     # "G2 Inlet":          _plan_g2,
     "G4 Inlet":          _plan_g4,
     "G2 Expanded Inlet": _plan_g2_expanded,
+    "G2 Expanded Inlet Top": _exp_top_page(_plan_g2_expanded),
     "GO Inlet":          _plan_go,
     "OS Inlet":          _plan_os,
     "GDO Inlet":         _plan_gdo,
@@ -8004,8 +8064,8 @@ _FIELD_LABELS: dict[str, dict[str, str]] = {
     "G2 Inlet Top":          {"x_dim_ft": "X", "y_dim_ft": "Y",
                               "wall_thick_in": "T", "wall_height_ft": "H"},
     "G2 Expanded Inlet Top": {"x_dim_ft": "X", "y_dim_ft": "Y",
-                              "y_expanded_ft": "Y_exp", "wall_thick_in": "T",
-                              "wall_height_ft": "H"},
+                              "wall_thick_in": "T", "wall_height_ft": "H",
+                              "total_height_ft": "Total H"},
     "Straight Headwall":     {"wall_width_ft": "L", "wall_height_ft": "H", "h1_ft": "H1"},
     "Box Culvert":           {"span_ft": "S", "height_ft": "H",
                               "barrel_length_ft": "L",

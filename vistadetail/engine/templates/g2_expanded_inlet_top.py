@@ -1,13 +1,15 @@
 """Template: G2 Expanded Inlet Top (v3.0) — top extension for G2 Expanded Inlet.
 
-Same inputs as G2 Expanded Inlet plus wall_height_ft (H from top of existing
-box to top of grade).  Y dimensions are fixed standard values per Caltrans
-D72B / D72C (5'-0" main box, 8'-0" expanded section).
+Inputs: X, Y, T, H (top of existing box to top of grade), grate type, and
+Total Height (bottom of box to top of grade — a drawing dimension only, no bar
+uses it).  Y Expanded is no longer an input (Waldo 2026-09-25): every job so
+far has had Y_exp == Y, so the geometry uses Y for it.
 
 Bar marks produced:
   H1/H2/H3/H4  — horizontal wall bars (shared rule_g2_horizontals)
   V1/V2         — vertical bars (rule_g2exptop_verticals)
-  A1/B1/A2/B2   — A&B bars (shared rule_g2exp_ab_bars)
+  A1/B1         — A&B bars spanning X (shared rule_g2exp_ab_bars)
+  A2/B2         — A&B bars spanning Y, over the gut (Ds 8 J, 2026-09-25)
   RA1/RA2       — right-angle bars, both directions (rule_g2exptop_right_angle)
   HP1/HP2       — hoops (shared rule_g2exp_hoops)
 """
@@ -29,8 +31,7 @@ class G2ExpandedInletTopTemplate(BaseTemplate):
         self.version = "3.0"
         self.description = (
             "Top extension rebar for a G2 expanded inlet. "
-            "Y dimensions fixed at 5'-0\" main / 8'-0\" expanded per D72B. "
-            "Bar sizes/spacings per Vista Steel spreadsheet."
+            "Bar sizes/spacings per Dane's Ds 13 A and Ds 8 J corrections."
         )
 
         self.inputs = [
@@ -42,15 +43,9 @@ class G2ExpandedInletTopTemplate(BaseTemplate):
             ),
             InputField(
                 "y_dim_ft", float,
-                label="Y -- Main Box Exterior (ft)",
-                min=5.666, max=15.0, default=5.667,
-                hint="Main box exterior Y dimension (minimum 5'-8\")",
-            ),
-            InputField(
-                "y_expanded_ft", float,
-                label="Y Expanded -- Exterior (ft)",
-                min=5.666, max=20.0, default=8.0,
-                hint="Expanded section exterior Y dimension (default 8'-0\" per D72B)",
+                label="Y -- Exterior (ft)",
+                min=5.666, max=20.0, default=5.667,
+                hint="Exterior Y dimension (minimum 5'-8\")",
             ),
             InputField(
                 "wall_thick_in", int,
@@ -64,6 +59,13 @@ class G2ExpandedInletTopTemplate(BaseTemplate):
                 min=1.0, max=20.0, default=5.917,
                 hint="Height from top of existing box to top of grade "
                      "(1'-0\" minimum per D72)",
+            ),
+            InputField(
+                "total_height_ft", float,
+                label="Total Height",
+                min=1.0, max=40.0, default=None, optional=True,
+                hint="Bottom of the box to top of grade. Shown on the drawings "
+                     "only; no bar length uses it. Leave blank to hide it.",
             ),
             InputField(
                 "grate_type", str,
