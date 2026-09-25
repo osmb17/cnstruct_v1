@@ -79,6 +79,23 @@ def rule_rect_cage_longs(p: Params, log: ReasoningLogger) -> list[BarRow]:
     log.result("L1", f"{p.long_bar_size} x {qty} @ {fmt_inches(bar_len)} [long]",
                detail="longitudinal cage bars", source="RectCageRules")
 
+    hook = float(getattr(p, "long_hook_in", 0.0) or 0.0)
+    if hook > 0:
+        # Drawing-called hook (e.g. "w/ 8\" hooks"): representation only, the drawn
+        # value is the leg. The main segment stays cage length - 6"; how the hook
+        # lands on a footing is not modelled by this template.
+        from vistadetail.engine import mat_hooks as mh
+        geo = mh.mat_bar_geometry(p.long_bar_size, bar_len,
+                                  mh.make_ends(mh.END_ONE, hook, mh.PROV_DRAWING))
+        log.step(f"L1 hooked one end per drawing: {geo.note}", source="RectCageRules")
+        return [BarRow(
+            mark="L1", size=p.long_bar_size, qty=qty, length_in=geo.length_in,
+            shape=geo.shape, bend_type=geo.bend_type, leg_a_in=geo.leg_a_in, leg_b_in=geo.leg_b_in,
+            notes=f"Cage longs, L(={fmt_inches(length_in)}) − 6\" + {fmt_inches(hook)} hook (drawing)",
+            source_rule="rule_rect_cage_longs",
+            review_flag="hooked longs: main segment is cage length - 6\"; confirm it against the footing depth",
+        )]
+
     return [BarRow(
         mark="L1",
         size=p.long_bar_size,

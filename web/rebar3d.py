@@ -2017,10 +2017,35 @@ _SLAB_DIMS = {
 }
 
 
-def _place_mat_bars(groups, bars, X, Y, T, cover, ci=0):
-    """Place slab mat + dowel bars into `groups` on an X*Y*T slab. Returns the
-    max z reached (dowels project above the slab). ci = starting color index."""
-    max_z = T
+def _bent_legs(r):
+    """Engine bend dims for a hooked mat bar: (main B, [start leg A, end leg G]).
+    None when the bar is not bent or its legs are unresolved (main only)."""
+    if (r.shape or "") not in ("U", "L") or not getattr(r, "leg_b_in", None) or not getattr(r, "leg_a_in", None):
+        return None
+    if "edge" in (r.source_rule or "").lower():
+        return None     # edge returns turn horizontally round a corner; drawn as runs only (see run/B below)
+    legs = [r.leg_a_in] + ([r.leg_g_in] if (r.shape == "U" and getattr(r, "leg_g_in", None)) else [])
+    return r.leg_b_in, legs
+
+
+def _hook_drop(bars, T, cover):
+    """How far below the slab the engine's turned-down legs reach (0 if none).
+    The legs hang into a thickened edge / turned-down footing the box does not draw."""
+    drop = 0.0
+    for r in bars:
+        bl = _bent_legs(r)
+        if bl is None or "bottom mat" in (r.notes or "").lower():
+            continue
+        db = SIZE_DIA.get(r.size, 0.5)
+        drop = max(drop, max(bl[1]) - (T - cover - db / 2.0))
+    return max(0.0, drop)
+
+
+def _place_mat_bars(groups, bars, X, Y, T, cover, ci=0, z0=0.0):
+    """Place slab mat + dowel bars into `groups` on an X*Y*T slab whose bottom is
+    at z0. Returns the max z reached (dowels project above the slab).
+    ci = starting color index."""
+    max_z = z0 + T
     for r in bars:
         rule = (r.source_rule or "").lower()
         note = (r.notes or "").lower()
@@ -2039,26 +2064,46 @@ def _place_mat_bars(groups, bars, X, Y, T, cover, ci=0):
                 for xx in xs:
                     if placed >= r.qty:
                         break
-                    z1 = cover + r.length_in
-                    g.polylines.append([(xx, yy, cover), (xx, yy, z1)])
+                    z1 = z0 + cover + r.length_in
+                    g.polylines.append([(xx, yy, z0 + cover), (xx, yy, z1)])
                     max_z = max(max_z, z1)
                     placed += 1
             groups.append(g)
             continue
 
         top = "top" in rule or "top" in note
-        z = (T - cover - db / 2) if top else (cover + db / 2)
+        z = z0 + ((T - cover - db / 2) if top else (cover + db / 2))
         # long bars span X (length); short/transverse span Y (width)
         short = "short" in rule or "transverse" in rule or mark in (
             "S2", "G2", "P2", "F2", "F4", "A2", "B2", "BT1", "H3")
         lbl = ("top-" if top else "bot-") + ("short" if short else "long")
         g = BarGroup(lbl, r.mark, r.size, color, r.qty)
-        if short:                                           # run Y, array along X
-            for x in _line(cover + 2, X - cover - 2, r.qty):
-                g.polylines.append([(x, cover, z), (x, cover + r.length_in, z)])
-        else:                                               # run X, array along Y
-            for y in _line(cover + 2, Y - cover - 2, r.qty):
-                g.polylines.append([(cover, y, z), (cover + r.length_in, y, z)])
+        # A bent mat bar (U/L) carries its CUT length in length_in; the in-plane run
+        # is the engine's main segment B and its legs are the engine's A / G. The
+        # renderer does no bend arithmetic of its own.
+        bent = _bent_legs(r)
+        run = r.length_in
+        if (r.shape or "") in ("U", "L") and getattr(r, "leg_b_in", None):
+            run = r.leg_b_in
+        z_top = z0 + T - cover - db / 2
+        z_bot = z0 + cover + db / 2
+        span = X if short else Y
+        for i, c in enumerate(_line(cover + 2, span - cover - 2, r.qty)):
+            if bent is None:
+                pts = [(0.0, z), (run, z)]                  # (along-bar, z); unresolved legs: main only
+            else:
+                # T&B rows: first half = top mat (legs down), second half = bottom
+                # mat (legs up). A single / top mat turns down; a bottom mat turns up.
+                is_bottom = "bottom mat" in note or ("t&b" in note and i >= r.qty / 2)
+                zz, sgn = (z_bot, 1.0) if is_bottom else (z_top, -1.0)
+                legs = bent[1]
+                pts = [(0.0, zz + sgn * legs[0]), (0.0, zz), (run, zz)]
+                if len(legs) == 2:
+                    pts.append((run, zz + sgn * legs[1]))
+            if short:                                       # run Y, array along X
+                g.polylines.append([(c, cover + u, h) for (u, h) in pts])
+            else:                                           # run X, array along Y
+                g.polylines.append([(cover + u, c, h) for (u, h) in pts])
         groups.append(g)
     return max_z
 
@@ -2069,14 +2114,18 @@ def _slab_pad_geometry(bars, params_raw, template) -> Geometry3D:
     Y = float(params_raw[wf]) * 12.0
     T = float(params_raw[tf]) if tf and params_raw.get(tf) else 12.0
     groups: list[BarGroup] = []
-    max_z = _place_mat_bars(groups, bars, X, Y, T, cover)
-    faces = box_faces(0, 0, 0, X, Y, T)
+    z0 = _hook_drop(bars, T, cover)          # 0 unless engine hook legs hang below the slab
+    max_z = _place_mat_bars(groups, bars, X, Y, T, cover, z0=z0)
+    faces = box_faces(0, 0, z0, X, Y, z0 + T)
+    title = f"{template.upper()}  {X/12:g}'x{Y/12:g}'  {T:g}\" thick"
+    if z0:
+        title += f"  (hooked legs turn down {z0:.1f}\" below slab)"
     return Geometry3D(
         template=template,
-        title=f"{template.upper()}  {X/12:g}'x{Y/12:g}'  {T:g}\" thick",
+        title=title,
         groups=groups, concrete_faces=faces,
         concrete_edges=faces_to_edges(faces),
-        dims={"W": X, "L": Y, "H": max(T, max_z)},   # dowels project above slab
+        dims={"W": X, "L": Y, "H": max(z0 + T, max_z)},   # dowels project above slab
     )
 
 

@@ -1,5 +1,5 @@
 """
-Template: Slab on Grade  (v2.1)
+Template: Slab on Grade  (v2.5)
 
 Rectangular concrete slab placed directly on compacted subgrade.
 Bar size, spacing, and cover are inputs (defaults #4@12oc, 3" cover —
@@ -10,20 +10,27 @@ Covers 7 PDFs in the clean_examples set:
   slabongrade.20x10by31x8, slabongrade.25x10by22x10,
   slabongrade.15-41x2by8-1x4, slabongrade.gmz.lapc.parkinglot07, etc.
 
-Formulas (ACI 360R-10 / ACI 318-19):
-  bar_length = span_dim_in - 2 × cover_in
-  qty        = floor(perpendicular_dim_in / spacing_in)
+Formulas:
+  main length = span_dim_in - 2 × cover_in
+  qty         = per structure_family (estimator_policy.mat_count); the
+                default family is 'unclassified' (legacy floor, flagged)
+  mat ends    = straight / hook one end / hook both ends (mat_hooks.py);
+                hook legs only when supplied, with provenance
 """
 
 from __future__ import annotations
 
 from vistadetail.engine.schema import InputField, Params
 from vistadetail.engine.templates.base import BaseTemplate
+from vistadetail.engine import estimator_policy as policy
+from vistadetail.engine import mat_hooks as mh
+from vistadetail.engine import edge_bars as eb
+from vistadetail.engine.rules import slab_on_grade_rules as R
 
 
 class SlabOnGradeTemplate(BaseTemplate):
     name: str = "Slab on Grade"
-    version: str = "2.1"
+    version: str = "2.5"
     description: str = (
         "Rectangular slab on compacted subgrade. Mat size/spacing/cover are "
         "inputs (defaults #4@12oc, 3\" cover); optional thickened-edge bars."
@@ -32,7 +39,7 @@ class SlabOnGradeTemplate(BaseTemplate):
     def __init__(self):
         super().__init__()
         self.name        = "Slab on Grade"
-        self.version     = "2.1"
+        self.version     = "2.5"
         self.description = (
             "Rectangular slab on compacted subgrade. Mat size/spacing/cover are "
             "inputs (defaults #4@12oc, 3\" cover); optional thickened-edge bars."
@@ -40,6 +47,15 @@ class SlabOnGradeTemplate(BaseTemplate):
 
         self.inputs = [
             # ── Plan dimensions ───────────────────────────────────────────
+            InputField(
+                "structure_family", str,
+                label="Structure type",
+                choices=list(policy.FAMILIES),
+                choice_labels=dict(policy.FAMILY_LABELS),
+                default=policy.FAMILY_UNCLASSIFIED,
+                hint="Sets how bars are counted. 'Not set' keeps the old count and marks the "
+                     "rows for review.",
+            ),
             InputField(
                 "slab_length_ft", float,
                 label="Slab Length (ft)  — long side",
@@ -88,6 +104,64 @@ class SlabOnGradeTemplate(BaseTemplate):
                 hint="double = top AND bottom mat (doubles G1/G2 quantities)",
                 group="Bars",
             ),
+            # ── Mat bar ends ──────────────────────────────────────────────
+            InputField(
+                "mat_ends", str,
+                label="Mat bar ends",
+                choices=list(mh.END_CHOICES), choice_labels=dict(mh.END_LABELS),
+                default=mh.END_STRAIGHT,
+                hint="Straight, or turned down at one/both ends as drawn (top mat of a double mat)",
+                group="Mat ends",
+            ),
+            InputField(
+                "hooked_edge_depth_in", float,
+                label="Depth at hooked edge (in)",
+                min=0.0, max=120.0, default=0.0,
+                hint="Total concrete depth where the mat turns down (thickened edge / turned-down "
+                     "footing), not the slab thickness. Hook leg = depth - 6\". Leave 0 if not shown.",
+                group="Mat ends",
+            ),
+            InputField(
+                "hooked_edge_depth_source", str,
+                label="Edge depth is",
+                choices=list(mh.DEPTH_SOURCE_CHOICES), default=mh.DEPTH_FROM_DRAWING,
+                hint="'estimated - verify' keeps the hooked rows flagged",
+                group="Mat ends",
+            ),
+            InputField(
+                "bottom_mat_ends", str,
+                label="Bottom mat ends (double mat)",
+                choices=[R.SAME_AS_TOP, *mh.END_CHOICES], default=R.SAME_AS_TOP,
+                hint="Set when the bottom mat fabricates differently from the top mat",
+                group="Mat ends",
+            ),
+            InputField(
+                "mat_hook_leg_in", float,
+                label="Hook leg override (in), 0 = use depth rule",
+                min=0.0, max=60.0, default=0.0,
+                hint="Replaces the leg from the depth rule; the barlist notes the override",
+                group="Mat ends",
+            ),
+            InputField(
+                "bottom_mat_hook_leg_in", float,
+                label="Bottom hook leg override (in), 0 = same as top",
+                min=0.0, max=60.0, default=0.0,
+                group="Mat ends",
+            ),
+            InputField(
+                "hook_leg_provenance", str,
+                label="Hook leg override source",
+                choices=list(mh.PROV_CHOICES), default=mh.PROV_NOT_SUPPLIED,
+                hint="DRAWING when the leg is dimensioned; otherwise the row stays flagged",
+                group="Mat ends",
+            ),
+            InputField(
+                "min_bars_each_way", int,
+                label="Minimum bars each way (from drawing), 0 = none",
+                min=0, max=50, default=0,
+                hint="Only for an explicit drawing note such as '3 bars EW min'",
+                group="Bars",
+            ),
             # ── Thickened edge (optional) ─────────────────────────────────
             InputField(
                 "has_edge_beam", str,
@@ -110,7 +184,44 @@ class SlabOnGradeTemplate(BaseTemplate):
                 hint="Continuous bars in the edge beam, each side",
                 group="Edge",
             ),
-        ]
+            InputField(
+                "edge_corner_continuity", str,
+                label="Edge corner continuity",
+                choices=list(eb.CONTINUITY), default=eb.CONT_NOT_SPECIFIED,
+                hint="'required' when the edge bars must carry around the corners (footing pads)",
+                group="Edge",
+            ),
+            InputField(
+                "edge_fab_form", str,
+                label="Edge bar fabrication",
+                choices=list(eb.FORMS), choice_labels=dict(eb.FORM_LABELS), default=eb.FORM_STRAIGHT,
+                hint="How the edge bars are made. CNStruct does not choose this; 'Not known yet' keeps "
+                     "the runs and flags the corners",
+                group="Edge",
+            ),
+            InputField(
+                "edge_return_in", float,
+                label="Corner return / lap (in), 0 = not given",
+                min=0.0, max=96.0, default=0.0,
+                hint="Return leg for U / L pieces, or both legs of a corner L",
+                group="Edge",
+            ),
+            InputField(
+                "edge_return_provenance", str,
+                label="Corner return source",
+                choices=list(eb.RETURN_PROVENANCE), default=eb.RET_NOT_SUPPLIED,
+                group="Edge",
+            ),
+            InputField(
+                "edge_bar_evidence", str,
+                label="Edge bars from",
+                choices=[R.EDGE_EVIDENCE_DEFAULT, R.EDGE_EVIDENCE_DRAWING],
+                default=R.EDGE_EVIDENCE_DEFAULT,
+                hint="'drawing' when the edge bar size/count are called out; otherwise G3 "
+                     "rows carry a review flag",
+                group="Edge",
+            ),
+                    ]
 
         self.rules = [
             "rule_sog_long_bars",

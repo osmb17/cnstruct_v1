@@ -24,7 +24,7 @@ from vistadetail.engine.templates.base import BaseTemplate
 
 class FlatSlabTemplate(BaseTemplate):
     name: str = "Flat Slab"
-    version: str = "3.0"
+    version: str = "3.1"
     description: str = (
         "Rectangular flat slab, single mat each way. "
         "Generates S1 (long-way) and S2 (short-way) marks."
@@ -33,7 +33,7 @@ class FlatSlabTemplate(BaseTemplate):
     def __init__(self):
         super().__init__()
         self.name        = "Flat Slab"
-        self.version     = "3.0"
+        self.version     = "3.1"
         self.description = (
             "Rectangular flat slab, single mat each way. "
             "Generates S1 (long-way) and S2 (short-way) marks."
@@ -81,6 +81,12 @@ class FlatSlabTemplate(BaseTemplate):
                 label="Mats (single / double T&B)",
                 choices=["single", "double"], default="single",
                 hint="double = top AND bottom mat (doubles S1/S2 quantities)",
+            ),
+            InputField(
+                "min_bars_each_way", int,
+                label="Minimum bars each way (from drawing), 0 = none",
+                min=0, max=50, default=0,
+                hint="Only for an explicit drawing note such as '3 bars EW min'",
             ),
         ]
 

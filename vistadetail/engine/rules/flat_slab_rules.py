@@ -13,6 +13,8 @@ Examples confirmed:
 
 v3.0: bar size, spacing, and clearance are template inputs (defaults keep the
 old #5 @12oc, 3" behavior). Thickness is drawing-only (section cut).
+min_bars_each_way (0 = none) enforces an explicit drawing minimum such as
+"3 bars EW min": qty = max(calculated, minimum).
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ import math
 
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.schema import BarRow, Params, fmt_inches
+from vistadetail.engine.estimator_policy import apply_explicit_minimum
 
 
 # ---------------------------------------------------------------------------
@@ -39,6 +42,9 @@ def rule_slab_long_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     wid_in  = p.slab_width_ft  * 12
     bar_len = len_in - 2 * p.cover_in
     qty     = math.floor(wid_in / p.spacing_in)
+    qty, min_note = apply_explicit_minimum(qty, getattr(p, "min_bars_each_way", 0))
+    if min_note:
+        log.step(f"S1: {min_note}", source="FlatSlabRules")
     double  = str(getattr(p, "mats", "single")).lower() == "double"
     if double:
         qty *= 2
@@ -64,7 +70,7 @@ def rule_slab_long_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         qty=qty,
         length_in=bar_len,
         shape="Str",
-        notes=f"@{p.spacing_in:.0f}oc mat EW{' T&B' if double else ''}, L(={fmt_inches(len_in)}) − 2×{p.cover_in:.0f}\"(clr)",
+        notes=f"@{p.spacing_in:.0f}oc mat EW{' T&B' if double else ''}, L(={fmt_inches(len_in)}) − 2×{p.cover_in:.0f}\"(clr)" + (f"; {min_note}" if min_note else ""),
         source_rule="rule_slab_long_bars",
     )]
 
@@ -85,6 +91,9 @@ def rule_slab_short_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     wid_in  = p.slab_width_ft  * 12
     bar_len = wid_in - 2 * p.cover_in
     qty     = math.floor(len_in / p.spacing_in)
+    qty, min_note = apply_explicit_minimum(qty, getattr(p, "min_bars_each_way", 0))
+    if min_note:
+        log.step(f"S2: {min_note}", source="FlatSlabRules")
     double  = str(getattr(p, "mats", "single")).lower() == "double"
     if double:
         qty *= 2
@@ -110,7 +119,7 @@ def rule_slab_short_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         qty=qty,
         length_in=bar_len,
         shape="Str",
-        notes=f"@{p.spacing_in:.0f}oc mat EW{' T&B' if double else ''}, W(={fmt_inches(wid_in)}) − 2×{p.cover_in:.0f}\"(clr)",
+        notes=f"@{p.spacing_in:.0f}oc mat EW{' T&B' if double else ''}, W(={fmt_inches(wid_in)}) − 2×{p.cover_in:.0f}\"(clr)" + (f"; {min_note}" if min_note else ""),
         source_rule="rule_slab_short_bars",
     )]
 

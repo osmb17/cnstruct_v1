@@ -25,7 +25,7 @@ from vistadetail.engine.templates.base import BaseTemplate
 
 class RectangularCageTemplate(BaseTemplate):
     name: str = "Rectangular Cage"
-    version: str = "1.0"
+    version: str = "1.1"
     description: str = (
         "Rectangular cage: longs + closed stirrups w/ ears + rack braces. "
         "Gold-verified vs the square-pier example."
@@ -34,7 +34,7 @@ class RectangularCageTemplate(BaseTemplate):
     def __init__(self):
         super().__init__()
         self.name        = "Rectangular Cage"
-        self.version     = "1.0"
+        self.version     = "1.1"
         self.description = (
             "Rectangular cage: longs + closed stirrups w/ ears + rack braces. "
             "Gold-verified vs the square-pier example."
@@ -72,6 +72,13 @@ class RectangularCageTemplate(BaseTemplate):
                 label="Number of Longitudinal Bars",
                 min=4.0, max=60.0, default=8.0,
                 hint="Direct count around the perimeter, like the schedule calls it (8-#6)",
+            ),
+            InputField(
+                "long_hook_in", float,
+                label="Long bar end hook (in), 0 = straight",
+                min=0.0, max=48.0, default=0.0,
+                hint="Only when the drawing calls a hook on the longs, e.g. '(4) #4 vert w/ 8\" hooks'. "
+                     "One 90-degree hook at one end; the drawn value is used as-is.",
             ),
             # ── Ties ──────────────────────────────────────────────────────
             InputField(

@@ -364,6 +364,17 @@ export default function DiagramBarTags({
     }
   }
 
+  // MK505 is a line target: land on clean bar ink between adjacent dots at
+  // every viewport size without moving the label chosen by the placer.
+  if (viewName === 'Section C-C (D72B)') {
+    for (const it of items) {
+      if (it.bar.source_rule?.startsWith('rule_g2_') && it.bar.mark === '505') {
+        it.tx = it.ax
+        it.ty = it.ay + box.h * 0.055
+      }
+    }
+  }
+
   // Manual C-C phone corrections, after placement so other calls stay put.
   // Line targets stay on their own bar's x; 505 lands between adjacent dots.
   if (narrow && viewName === 'Section C-C (D72B)'
@@ -372,14 +383,12 @@ export default function DiagramBarTags({
       if (!it.bar.source_rule?.startsWith('rule_g2_')) continue
       if (it.bar.mark === '505' || it.bar.mark === '502') {
         it.tx = it.ax
-        it.ty = it.ay + (it.bar.mark === '505' ? box.h * 0.019 : 0)
+        if (it.bar.mark === '502') it.ty = it.ay
         it.x = it.tx + 32
-        it.y = it.ty + (it.bar.mark === '505' ? 38 : 24)
+        it.y = it.bar.mark === '505' ? it.ay + box.h * 0.019 + 24 : it.ty + 24
         it.fx = it.x
         it.fy = it.y
       } else if (it.bar.mark === '503') {
-        it.tx = it.ax
-        it.ty = it.ay
         const from = nearestOnBox({ x: it.tx, y: it.ty }, it)
         it.fx = from.x
         it.fy = from.y
