@@ -454,7 +454,13 @@ def rule_g2_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     top_zone = min(24.0, h_in)
     top_spacing = 4.0
     below_spacing = 5.0
+    below_size = "#5"
     hook_in = 12.0       # 1 ft hook each end
+    if getattr(p, "is_exp_top", False) and getattr(p, "wall_tier_tall", False):
+        # D72G Table C, G2 at 8'-0" < H_box <= 20'-0": horizontals #6 @ 4, so the
+        # course below the top 2 ft matches it (box height = Total Height).
+        below_spacing = 4.0
+        below_size = "#6"
 
     qty_top = math.ceil(top_zone / top_spacing) * 2   # 6 × 2 walls = 12
     if getattr(p, "is_exp_top", False):
@@ -482,7 +488,7 @@ def rule_g2_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     log.step(f"H1/H2 top 2ft: 24/{top_spacing}×2 = {qty_top} pcs, #6, 12\" hook EE")
     if getattr(p, "is_exp_top", False):
-        log.step(f"H3/H4 below: (CEIL((H×12−24)/{below_spacing})+1)×2×{n} = "
+        log.step(f"H3/H4 below ({below_size}): (CEIL((H×12−24)/{below_spacing:g})+1)×2×{n} = "
                  f"(CEIL(({p.wall_height_ft * 12.0:.0f}−24)/{below_spacing})+1)×2×{n}"
                  f" = {qty_below} pcs, #5, 12\" hook EE")
     else:
@@ -510,19 +516,19 @@ def rule_g2_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     if abs(h3_len - h4_len) < 0.01:
         # H3 and H4 identical — one mark, doubled qty
-        rows.append(BarRow(mark="H3", size="#5", qty=qty_below * 2, length_in=h3_len,
+        rows.append(BarRow(mark="H3", size=below_size, qty=qty_below * 2, length_in=h3_len,
                            shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_g_in=hook_in,
-                           notes="XY Horz Below 2ft @5oc, 1ft hook EE",
+                           notes=f"XY Horz Below 2ft @{below_spacing:g}oc, 1ft hook EE",
                            source_rule="rule_g2_horizontals"))
         log.step(f"H3/H4 identical (x_bar=y_bar) → merged to H3 qty={qty_below * 2}")
     else:
-        rows.append(BarRow(mark="H3", size="#5", qty=qty_below, length_in=h3_len,
+        rows.append(BarRow(mark="H3", size=below_size, qty=qty_below, length_in=h3_len,
                            shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_g_in=hook_in,
-                           notes="Y Horz Below 2ft @5oc, 1ft hook EE",
+                           notes=f"Y Horz Below 2ft @{below_spacing:g}oc, 1ft hook EE",
                            source_rule="rule_g2_horizontals"))
-        rows.append(BarRow(mark="H4", size="#5", qty=qty_below, length_in=h4_len,
+        rows.append(BarRow(mark="H4", size=below_size, qty=qty_below, length_in=h4_len,
                            shape="U", leg_a_in=hook_in, leg_b_in=p.x_bar, leg_g_in=hook_in,
-                           notes="X Horz Below 2ft @5oc, 1ft hook EE",
+                           notes=f"X Horz Below 2ft @{below_spacing:g}oc, 1ft hook EE",
                            source_rule="rule_g2_horizontals"))
     return rows
 
@@ -1711,13 +1717,36 @@ def rule_g2exptop_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     if 0 < gut_dim < 8.0:
         log.warn(f"Gut dimension = {fmt_inches(gut_dim)} < 8\" — tight grate opening, verify bar spacing")
 
-    # Total height is a drawing dimension only; no bar reads it.
+    # Wall-reinforcement row from Caltrans D72G Table C (G2), picked by the
+    # box height H_box = bottom of box to top of grade (Total Height):
+    #   H_box <= 8'-0"          T = 9"   horiz #5 @ 5   vert #5 @ 5
+    #   8'-0" < H_box <= 20'-0" T = 11"  horiz #6 @ 4   vert #6 @ 4.5
+    # Dane's two worked tops sit one in each row: Ds 13 A (#5 @ 5 verts) and
+    # Ds 8 J (#6 @ 4.5 verts). Total Height blank -> H is the best we have.
     total_ft = getattr(p, "total_height_ft", None)
     if total_ft:
-        log.step(f"Total height = {fmt_inches(total_ft * 12.0)} (drawings only)")
+        h_box_ft = float(total_ft)
+        log.step(f"Total height (box) = {fmt_inches(h_box_ft * 12.0)}")
         if total_ft < p.wall_height_ft:
             log.warn(f"Total height {fmt_inches(total_ft * 12.0)} is less than "
                      f"H {fmt_inches(p.wall_height_ft * 12.0)} — check the inputs")
+    else:
+        h_box_ft = float(p.wall_height_ft)
+        log.warn("Total Height not entered — using H to pick the D72G Table C "
+                 "row. Enter the box height so the wall steel is right.")
+    tall = h_box_ft * 12.0 > 96.0 + 1e-6
+    if h_box_ft * 12.0 > 240.0 + 1e-6:
+        log.warn(f"Box height {fmt_inches(h_box_ft * 12.0)} is over D72G Table C's "
+                 "20'-0\" limit — verify with the engineer")
+    tbl_t = 11.0 if tall else 9.0
+    log.step(f"D72G Table C (G2), H_box {'> 8' if tall else '<= 8'}'-0\": "
+             + ("T=11\", horiz #6 @ 4, vert #6 @ 4.5" if tall
+                else "T=9\", horiz #5 @ 5, vert #5 @ 5"))
+    if t < tbl_t:
+        log.warn(f"T = {t:.0f}\" is thinner than D72G Table C's {tbl_t:.0f}\" "
+                 "for this box height")
+    setattr(p, "h_box_ft", h_box_ft)
+    setattr(p, "wall_tier_tall", tall)
 
     log.result("GEOMETRY",
         f"X={fmt_inches(x_ext)} (int {fmt_inches(x_inside)}), "
@@ -1775,47 +1804,61 @@ def rule_g2exptop_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 def rule_g2exptop_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """G2 Expanded Inlet Top verticals — Dane's Ds 8 J correction (2026-09-25).
+    """G2 Expanded Inlet Top verticals, by the D72G Table C row
+    (see rule_g2exptop_geometry; box height = Total Height).
 
-    Both families are #6 @ 4.5\" oc (was #5 @ 5\") and both bodies are
-    H + 1'-0\" (was H + 6\"), the same body the plain G2 Top uses.
-
-    One vertical per 4.5\" around the whole exterior perimeter:
-      total  = (CEIL(X_ext/4.5) + CEIL(Y_ext/4.5)) × 2
-      V2 grate verts (straight)   = CEIL(X_ext/4.5)      — the grate wall
-      V1 inside verts (10\" foot)  = total − V2
-    Ds 8 J (X 5'-8\", Y 6'-1\", H 1'-10\"): 66 total → 16 grate + 50 inside,
-    exactly Dane's sheet. Calibrated on that one job — flagged.
+    H_box <= 8'-0" — #5 @ 5\", Dane's 7-9-26 redraft (Ds 13 A):
+      V1 inside: L, 10\" foot + (H + 6\"), qty = (CEIL(X/5) + CEIL(Y/5)) x 2
+      V2 grate:  straight H + 6\",          qty = CEIL(Y/5) + 1
+    8'-0" < H_box <= 20'-0" — #6 @ 4.5\", Dane's Ds 8 J (2026-09-25):
+      one bar per 4.5\" around the exterior,
+      total = (CEIL(X/4.5) + CEIL(Y/4.5)) x 2
+      V2 grate:  straight H + 1'-0\", qty = CEIL(X/4.5)
+      V1 inside: L, 10\" foot + (H + 1'-0\"), qty = total - V2
+      (Ds 8 J: 66 = 50 + 16.) The longer body goes with the #6 bar.
+    Each row is calibrated on one job — flagged.
     """
     n     = p.n_struct
     h_in  = p.wall_height_ft * 12.0
-    body  = h_in + 12.0
-    sp    = 4.5
     foot  = 10.0
 
-    per_x = math.ceil(p.x_ext_in / sp - 1e-9)
-    per_y = math.ceil(p.y_ext_in / sp - 1e-9)
-    total = (per_x + per_y) * 2
-    qty_v2 = per_x * n
-    qty_v1 = (total - per_x) * n
-    v1_len = foot + body                     # sum-of-legs (shop applies deductions)
+    if getattr(p, "wall_tier_tall", False):
+        size, sp, body = "#6", 4.5, h_in + 12.0
+        per_x = math.ceil(p.x_ext_in / sp - 1e-9)
+        per_y = math.ceil(p.y_ext_in / sp - 1e-9)
+        total = (per_x + per_y) * 2
+        qty_v2 = per_x * n
+        qty_v1 = (total - per_x) * n
+        log.step(f"Verts #6 @4.5oc around the perimeter: (CEIL({fmt_inches(p.x_ext_in)}/4.5) + "
+                 f"CEIL({fmt_inches(p.y_ext_in)}/4.5))×2 = {total}")
+        log.step(f"V2 grate: CEIL({fmt_inches(p.x_ext_in)}/4.5)×{n} = {qty_v2}, "
+                 f"straight H+12\"={fmt_inches(body)}")
+        log.step(f"V1 inside: {total} − {per_x} = {qty_v1}, "
+                 f"L {fmt_inches(foot)} foot + H+12\"={fmt_inches(body)}")
+        body_txt = "1'-0\""
+        flag = "Table C H>8' verts (Ds 8 J split, grate = CEIL(X/4.5)) — verify next size"
+    else:
+        size, sp, body = "#5", 5.0, h_in + 6.0
+        qty_v1 = (math.ceil(p.x_ext_in / 5.0) + math.ceil(p.y_exp_ext_in / 5.0)) * 2 * n
+        qty_v2 = (math.ceil(p.y_ext_in / 5.0) + 1) * n
+        log.step(f"V1 inside #5 @5oc: (CEIL({fmt_inches(p.x_ext_in)}/5) + "
+                 f"CEIL({fmt_inches(p.y_exp_ext_in)}/5))×2×{n} = {qty_v1}, "
+                 f"L {fmt_inches(foot)} + H+6\"={fmt_inches(body)}")
+        log.step(f"V2 grate #5 @5oc: (CEIL({fmt_inches(p.y_ext_in)}/5)+1)×{n} = {qty_v2}, "
+                 f"straight H+6\"={fmt_inches(body)}")
+        body_txt = "6\""
+        flag = "Table C H<=8' verts (7-9-26 redraft fenceposts) — verify next size"
 
-    log.step(f"Verts @4.5oc around the perimeter: (CEIL({fmt_inches(p.x_ext_in)}/4.5) + "
-             f"CEIL({fmt_inches(p.y_ext_in)}/4.5))×2 = {total}")
-    log.step(f"V2 grate: CEIL({fmt_inches(p.x_ext_in)}/4.5)×{n} = {qty_v2}, "
-             f"straight H+12\"={fmt_inches(body)}")
-    log.step(f"V1 inside: {total} − {per_x} = {qty_v1}, "
-             f"L {fmt_inches(foot)} foot + H+12\"={fmt_inches(body)}")
-
-    flag = "vert split (grate = CEIL(X/4.5)) calibrated to Ds 8 J — verify next size"
+    sp_txt = f"{sp:g}"
     return [
-        BarRow(mark="V1", size="#6", qty=qty_v1, length_in=v1_len,
+        BarRow(mark="V1", size=size, qty=qty_v1, length_in=foot + body,
                shape="L", leg_a_in=foot, leg_b_in=body,
-               notes=f"Inside verts @4.5oc: {fmt_inches(foot)} foot + "
-                     f"H(={fmt_inches(h_in)})+1'-0\"",
+               notes=f"Inside verts @{sp_txt}oc: {fmt_inches(foot)} foot + "
+                     f"H(={fmt_inches(h_in)})+{body_txt}",
                source_rule="rule_g2exptop_verticals", review_flag=flag),
-        BarRow(mark="V2", size="#6", qty=qty_v2, length_in=body,
+        BarRow(mark="V2", size=size, qty=qty_v2, length_in=body,
                shape="Str",
-               notes=f"Grate verts @4.5oc: H(={fmt_inches(h_in)}) + 1'-0\" = {fmt_inches(body)}",
+               notes=f"Grate verts @{sp_txt}oc: H(={fmt_inches(h_in)}) + {body_txt} "
+                     f"= {fmt_inches(body)}",
                source_rule="rule_g2exptop_verticals", review_flag=flag),
     ]

@@ -1,8 +1,9 @@
 """Template: G2 Expanded Inlet Top (v3.0) — top extension for G2 Expanded Inlet.
 
 Inputs: X, Y, T, H (top of existing box to top of grade), grate type, and
-Total Height (bottom of box to top of grade — a drawing dimension only, no bar
-uses it).  Y Expanded is no longer an input (Waldo 2026-09-25): every job so
+Total Height (bottom of box to top of grade), which picks the D72G Table C
+wall-reinforcement row (<= 8'-0" or 8'-0"..20'-0") and is dimensioned on the
+drawings.  Y Expanded is no longer an input (Waldo 2026-09-25): every job so
 far has had Y_exp == Y, so the geometry uses Y for it.
 
 Bar marks produced:
@@ -64,8 +65,10 @@ class G2ExpandedInletTopTemplate(BaseTemplate):
                 "total_height_ft", float,
                 label="Total Height",
                 min=1.0, max=40.0, default=None, optional=True,
-                hint="Bottom of the box to top of grade. Shown on the drawings "
-                     "only; no bar length uses it. Leave blank to hide it.",
+                hint="Bottom of the box to top of grade. Picks the Caltrans "
+                     "D72G Table C wall steel: up to 8'-0\" = #5 @ 5\" verts, "
+                     "over 8'-0\" = #6 @ 4.5\" verts and #6 @ 4\" horizontals. "
+                     "Blank = H is used.",
             ),
             InputField(
                 "grate_type", str,

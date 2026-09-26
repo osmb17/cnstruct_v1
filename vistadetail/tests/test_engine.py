@@ -3137,12 +3137,11 @@ class TestG2ExpInletHoops:
 
 class TestG2ExpInletTopVerticals:
     """
-    G2 Expanded Inlet Top verticals per Dane's Ds 8 J correction (2026-09-25),
-    superseding the 7-9-26 #5 @5 / H+6 values:
-      #6 @ 4.5\" around the exterior perimeter,
-      total = (CEIL(X_ext/4.5) + CEIL(Y_ext/4.5)) x 2
-      V2 grate verts: STRAIGHT H+12\", qty = CEIL(X_ext/4.5)
-      V1 inside verts: L, 10\" foot + (H+12\"), qty = total - V2
+    G2 Expanded Inlet Top verticals, by the D72G Table C row the box height
+    (Total Height) falls in:
+      <= 8'-0\": #5 @ 5\", H + 6\" bodies (Dane's 7-9-26 redraft, Ds 13 A)
+      >  8'-0\": #6 @ 4.5\" around the perimeter, H + 1'-0\" bodies,
+                 V2 = CEIL(X_ext/4.5), V1 = total - V2 (Dane's Ds 8 J)
     """
 
     @pytest.fixture
@@ -3153,9 +3152,11 @@ class TestG2ExpInletTopVerticals:
 
     @pytest.fixture
     def p_ds8j(self):
-        """Ds 8 J: X=5'-8\", Y=6'-1\", T=10\", H=1'-10\"."""
+        """Ds 8 J: X=5'-8\", Y=6'-1\", T=10\", H=1'-10\"; box over 8'-0\"
+        (his #6 @ 4.5 verts put it in Table C's upper row; 10'-0\" assumed)."""
         return _g2exptop_params(x_dim_ft=68/12, y_dim_ft=73/12,
                                 wall_height_ft=22/12, wall_thick_in=10,
+                                total_height_ft=10.0,
                                 grate_type="Type 24", num_structures=1)
 
     def test_vert_height(self, p):
@@ -3184,11 +3185,28 @@ class TestG2ExpInletTopVerticals:
         assert sum(b.qty for b in bars) == 66
 
     def test_v1_length_tracks_height(self, p, log):
-        """V1 vertical leg = H+12\" for any H (H=71\" -> 83\" + 10\" foot)."""
+        """Box <= 8': V1 vertical leg = H+6\" (H=71\" -> 77\" + 10\" foot)."""
         bars = rule_g2exptop_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
-        assert v1.leg_b_in == pytest.approx(83.0)
-        assert v1.length_in == pytest.approx(93.0)
+        assert v1.size == "#5"
+        assert v1.leg_b_in == pytest.approx(77.0)
+        assert v1.length_in == pytest.approx(87.0)
+
+    @pytest.mark.parametrize("total, size, body", [
+        (None, "#5", 28.0),     # blank -> H (1'-10") picks the <= 8' row
+        (8.0, "#5", 28.0),      # exactly 8'-0" is still the lower row
+        (8.0 + 1/12, "#6", 34.0),
+        (20.0, "#6", 34.0),
+    ])
+    def test_table_c_row_follows_total_height(self, log, total, size, body):
+        kw = dict(x_dim_ft=68/12, y_dim_ft=73/12, wall_height_ft=22/12,
+                  wall_thick_in=10, grate_type="Type 24", num_structures=1)
+        if total is not None:
+            kw["total_height_ft"] = total
+        bars = rule_g2exptop_verticals(_g2exptop_params(**kw), log)
+        assert {b.size for b in bars} == {size}
+        v2 = next(b for b in bars if b.mark == "V2")
+        assert v2.length_in == pytest.approx(body)
 
     def test_top_shares_hp2_formula(self, p, log):
         """HP2 T14 stock = 2*E+13.5 same formula regardless of top vs full unit."""
@@ -3231,9 +3249,9 @@ class TestG2ExpTopDaneRedraftGold:
     """
     Dane's 7-9-26 redraft (job 1679817 "Ds 13 A ex-g2 top"),
     X = Y = 5'-8\", T = 10\", H = 4'-0\", grate Type 24, 1 structure.
-    Gut = 2'-5\", notch E = 0'-11\". Rows the Ds 8 J correction (2026-09-25)
-    did not touch still match the redraft; the verticals, the right-angle
-    legs and the added Y-direction A/B pair follow Ds 8 J
+    Gut = 2'-5\", notch E = 0'-11\". Total Height blank, so the box is in
+    D72G Table C's <= 8'-0\" row and the verticals are the redraft's #5 @ 5.
+    The right-angle legs and the added Y-direction A/B pair follow Ds 8 J
     (TestG2ExpTopDs8JGold). Open items: docs/g2_exp_top_dane_review.md.
     """
 
@@ -3261,17 +3279,18 @@ class TestG2ExpTopDaneRedraftGold:
         assert b.length_in == pytest.approx(86.0)
 
     def test_inside_verts(self, bars):
-        """Ds 8 J rule at this size: 48 x #6 L, 0'-10\" foot + 5'-0\" (H+12)."""
+        """Box <= 8' (Table C lower row): 56 x #5 L, 0'-10\" foot + 4'-6\" (H+6)."""
         b = self._one(bars, "rule_g2exptop_verticals", shape="L")
-        assert (b.size, b.qty) == ("#6", 48)
-        assert (b.leg_a_in, b.leg_b_in) == (pytest.approx(10.0), pytest.approx(60.0))
+        assert (b.size, b.qty) == ("#5", 56)
+        assert (b.leg_a_in, b.leg_b_in) == (pytest.approx(10.0), pytest.approx(54.0))
+        assert b.length_in == pytest.approx(64.0)
 
     def test_grate_verts_straight_unmarked(self, bars):
-        """16 x #6 straight 5'-0\"; straight bars carry an S-series mark."""
+        """15 x #5 straight 4'-6\"; straight bars carry an S-series mark."""
         b = self._one(bars, "rule_g2exptop_verticals", shape="Str")
-        assert b.qty == 16
-        assert b.length_in == pytest.approx(60.0)
-        assert b.mark.startswith("S6")
+        assert b.qty == 15
+        assert b.length_in == pytest.approx(54.0)
+        assert b.mark.startswith("S5")
 
     def test_a_bars(self, bars):
         """A: 9 x #5 U, span X_ext-4.5 = 5'-3 1/2\" + 8\" tails = 6'-7 1/2\"."""
@@ -3328,7 +3347,9 @@ class TestG2ExpTopDs8JGold:
     def bars(self):
         return _g2exptop_bars({"x_dim_ft": 68/12, "y_dim_ft": 73/12,
                                "wall_height_ft": 22/12, "wall_thick_in": 10,
-                               "total_height_ft": 8.0,
+                               # Box height not on his sheet; his #6 @ 4.5 verts
+                               # put it over 8'-0" (D72G Table C). 10'-0" assumed.
+                               "total_height_ft": 10.0,
                                "grate_type": "Type 24", "num_structures": 1})
 
     _one = staticmethod(_g2exptop_one)
@@ -3393,13 +3414,26 @@ class TestG2ExpTopDs8JGold:
             5.5, 29.0, 6.5, 29.0, 5.5)
         assert b.qty == 16
 
-    def test_total_height_changes_no_bar(self):
-        """Total Height is a drawing dimension only."""
+    def test_total_height_only_moves_wall_steel(self):
+        """Total Height picks the Table C row: only verts/horizontals change."""
         base = {"x_dim_ft": 68/12, "y_dim_ft": 73/12, "wall_height_ft": 22/12,
                 "wall_thick_in": 10, "grate_type": "Type 24", "num_structures": 1}
-        key = lambda rows: sorted((r.mark, r.qty, r.length_in) for r in rows)
-        assert key(_g2exptop_bars(base)) == key(
+        wall = {"rule_g2exptop_verticals", "rule_g2_horizontals"}
+        key = lambda rows: sorted((r.source_rule, r.rule_mark, r.qty, r.length_in)
+                                  for r in rows if r.source_rule not in wall)
+        assert key(_g2exptop_bars(dict(base, total_height_ft=6.0))) == key(
             _g2exptop_bars(dict(base, total_height_ft=12.0)))
+
+    def test_tall_box_below_course_is_6_at_4(self):
+        """Box > 8', extension H = 4'-0\": the course below the top 2 ft is
+        #6 @ 4 (Table C), levels = CEIL(24/4)+1 = 7 per wall pair."""
+        bars = _g2exptop_bars({"x_dim_ft": 68/12, "y_dim_ft": 73/12,
+                               "wall_height_ft": 4.0, "total_height_ft": 12.0,
+                               "wall_thick_in": 11, "grate_type": "Type 24",
+                               "num_structures": 1})
+        horiz = [b for b in bars if b.source_rule == "rule_g2_horizontals"]
+        assert {b.size for b in horiz} == {"#6"}
+        assert sum(b.qty for b in horiz) == (12 + 14) * 2
 
 
 # ---------------------------------------------------------------------------
