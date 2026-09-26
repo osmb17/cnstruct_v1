@@ -3424,16 +3424,39 @@ class TestG2ExpTopDs8JGold:
         assert key(_g2exptop_bars(dict(base, total_height_ft=6.0))) == key(
             _g2exptop_bars(dict(base, total_height_ft=12.0)))
 
-    def test_tall_box_below_course_is_6_at_4(self):
-        """Box > 8', extension H = 4'-0\": the course below the top 2 ft is
-        #6 @ 4 (Table C), levels = CEIL(24/4)+1 = 7 per wall pair."""
-        bars = _g2exptop_bars({"x_dim_ft": 68/12, "y_dim_ft": 73/12,
-                               "wall_height_ft": 4.0, "total_height_ft": 12.0,
-                               "wall_thick_in": 11, "grate_type": "Type 24",
+
+
+class TestG2ExpTopVerified5x8:
+    """Barlist verified correct 2026-09-25 (app screenshot): X = Y = 5'-8\",
+    T = 9\", H = 5'-11\", Type 24, box over 8'-0\" (Table C upper row).
+    Verts go #6 @ 4.5; the horizontals stay #6 @ 4 top 2 ft / #5 @ 5 below."""
+
+    @pytest.fixture(scope="class")
+    def bars(self):
+        return _g2exptop_bars({"x_dim_ft": 68/12, "y_dim_ft": 68/12,
+                               "wall_height_ft": 71/12, "total_height_ft": 10.0,
+                               "wall_thick_in": 9, "grate_type": "Type 24",
                                "num_structures": 1})
-        horiz = [b for b in bars if b.source_rule == "rule_g2_horizontals"]
-        assert {b.size for b in horiz} == {"#6"}
-        assert sum(b.qty for b in horiz) == (12 + 14) * 2
+
+    def _rows(self, bars):
+        return sorted((b.size, b.qty, b.length_in, b.shape) for b in bars)
+
+    def test_matches_verified_sheet(self, bars):
+        # (size, qty, length, shape) per row on the verified screen
+        assert self._rows(bars) == sorted([
+            ("#6", 24, 86.0, "U"),      # 600 horz top 2 ft
+            ("#5", 44, 86.0, "U"),      # 500 horz below 2 ft @5
+            ("#6", 48, 93.0, "L"),      # 601 inside verts 0'-10" + 6'-11"
+            ("#6", 16, 83.0, "Str"),    # S600 grate verts 6'-11"
+            ("#5", 9, 79.5, "U"),       # 501 A (X)
+            ("#4", 9, 79.5, "U"),       # 400 B (X)
+            ("#5", 6, 79.5, "U"),       # 502 A (Y)
+            ("#4", 5, 79.5, "U"),       # 401 B (Y)
+            ("#5", 15, 99.0, "L"),      # 503 RA L1 2'-6" + 5'-9"
+            ("#5", 30, 78.0, "L"),      # 504 RA L2 0'-9" + 5'-9"
+            ("#5", 15, 71.5, "S6"),     # 505 reg hoops
+            ("#5", 30, 35.5, "T14"),    # 506 notched hoops
+        ])
 
 
 # ---------------------------------------------------------------------------

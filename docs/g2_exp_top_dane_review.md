@@ -110,7 +110,12 @@ existing box ghosted). Blank = H is used, with a reasoning-log warning.
 | Box height | Table C (G2) | Engine |
 |---|---|---|
 | <= 8'-0" | T=9", horiz #5 @ 5, vert #5 @ 5 | verts = 7-9-26 redraft (Ds 13 A): #5 @ 5, H + 6" |
-| 8'-0" < H <= 20'-0" | T=11", horiz #6 @ 4, vert #6 @ 4.5 | verts = Ds 8 J: #6 @ 4.5, H + 1'-0"; course below the top 2 ft #6 @ 4 |
+| 8'-0" < H <= 20'-0" | T=11", horiz #6 @ 4, vert #6 @ 4.5 | verts = Ds 8 J: #6 @ 4.5, H + 1'-0"; horizontals unchanged (#6 @ 4 top 2 ft, #5 @ 5 below) |
+
+Only the vertical row follows Table C. A 5'-8" sq / T 9" / H 5'-11" top with
+a box over 8'-0" was verified correct on 2026-09-25 with #5 @ 5 horizontals
+below the top 2 ft (pinned by `TestG2ExpTopVerified5x8`), so the Table C
+#6 @ 4 horizontal row is not applied to the Top.
 
 This reconciles the two Dane jobs: Ds 13 A's #5 @ 5 verts and Ds 8 J's
 #6 @ 4.5 are the two Table C rows. Ds 8 J's box height is not on his sheet;

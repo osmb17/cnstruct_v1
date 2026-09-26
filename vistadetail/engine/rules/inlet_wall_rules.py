@@ -456,11 +456,9 @@ def rule_g2_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     below_spacing = 5.0
     below_size = "#5"
     hook_in = 12.0       # 1 ft hook each end
-    if getattr(p, "is_exp_top", False) and getattr(p, "wall_tier_tall", False):
-        # D72G Table C, G2 at 8'-0" < H_box <= 20'-0": horizontals #6 @ 4, so the
-        # course below the top 2 ft matches it (box height = Total Height).
-        below_spacing = 4.0
-        below_size = "#6"
+    # The Top's horizontals do NOT follow D72G Table C's #6 @ 4 row: the
+    # verified 5'-8" sq / T 9" / H 5'-11" top (2026-09-25, box over 8') keeps
+    # #6 @ 4 in the top 2 ft and #5 @ 5 below. Only the verticals switch rows.
 
     qty_top = math.ceil(top_zone / top_spacing) * 2   # 6 × 2 walls = 12
     if getattr(p, "is_exp_top", False):
@@ -1721,6 +1719,8 @@ def rule_g2exptop_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     # box height H_box = bottom of box to top of grade (Total Height):
     #   H_box <= 8'-0"          T = 9"   horiz #5 @ 5   vert #5 @ 5
     #   8'-0" < H_box <= 20'-0" T = 11"  horiz #6 @ 4   vert #6 @ 4.5
+    # Only the vertical row is applied; the horizontals stay #6 @ 4 top 2 ft /
+    # #5 @ 5 below (verified 2026-09-25).
     # Dane's two worked tops sit one in each row: Ds 13 A (#5 @ 5 verts) and
     # Ds 8 J (#6 @ 4.5 verts). Total Height blank -> H is the best we have.
     total_ft = getattr(p, "total_height_ft", None)

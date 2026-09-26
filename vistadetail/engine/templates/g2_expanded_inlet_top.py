@@ -67,7 +67,7 @@ class G2ExpandedInletTopTemplate(BaseTemplate):
                 min=1.0, max=40.0, default=None, optional=True,
                 hint="Bottom of the box to top of grade. Picks the Caltrans "
                      "D72G Table C wall steel: up to 8'-0\" = #5 @ 5\" verts, "
-                     "over 8'-0\" = #6 @ 4.5\" verts and #6 @ 4\" horizontals. "
+                     "over 8'-0\" = #6 @ 4.5\" verts. "
                      "Blank = H is used.",
             ),
             InputField(
