@@ -6832,20 +6832,40 @@ def _sect_g2_expanded() -> bytes | None:
     ]
     # Expanded corner: A-bar offsets at x 0.244 and 0.662 bracket the deck, the
     # 12" slab band sits at y~0.742, and the wall-face cover fixes x~0.055.
-    zn = [("deck",            0.43, 0.792),   # B bars, top row
-          ("grate_level",     0.62, 0.733),   # the hoop
+    #
+    # Bar-tag anchors are ink SPECS (web/ink_anchors.py) resolved on this
+    # base's own pixels, the same way as the approved C-C / H-H, so every
+    # arrowhead lands on its bar rather than in the concrete beside it.
+    # Targets read against D72B's own F-F callouts (2026-09-27):
+    #   deck            "B" bars: top-row dot, called from above (clear of
+    #                   the left 10" dimension's extension line)
+    #   gutter          lower "A" bars: lower-row dot, called from below
+    #   grate_level     hoop type B: the top line of the long loop, from
+    #                   above, between a B-bar line and a top dot
+    #   wall_right      top-2' horizontals: right wall, upper dot
+    #   wall_lower      below-2' horizontals: right wall, lowest dot
+    #   wall_upper      X horizontals, top 2': left wall, upper dot
+    #   wall_left_lower X horizontals below 2': left wall, lowest dot
+    #   wall_bottom     inside verticals: the right inner L (10" foot),
+    #                   reached from the opening side
+    #   corner_outside  outside right angle: the right OUTER bar (D72B's
+    #                   "#5 right-angle @ 6", short deck leg), from outside
+    # wall_grate_side (straight grate verticals) is left as it was: F-F draws
+    # no straight vertical, so its target is an open question for review.
+    zn = [("deck",            ("dot_in", 0.36, 0.80, 0.40, 0.83, 0, "from:above")),
+          ("grate_level",     ("hline",  0.5048, 0.7761, 0.008, "from:above")),
           ("expanded_strip",  0.47, 0.745),
-          ("gutter",          0.33, 0.679),   # A bars, lower row
+          ("gutter",          ("dot_in", 0.29, 0.65, 0.33, 0.69, 0, "from:below")),
           # Both walls are drawn on F-F, so the two wall families get one each.
           ("wall_left",       0.212, 0.549),
-          ("wall_upper",      0.212, 0.549),
-          ("wall_left_lower", 0.212, 0.296),
-          ("wall_right",      0.653, 0.549),
+          ("wall_upper",      ("dot_in", 0.15, 0.49, 0.17, 0.52, 0, "from:left")),
+          ("wall_left_lower", ("dot_in", 0.15, 0.17, 0.17, 0.20, 0, "from:left")),
+          ("wall_right",      ("dot_in", 0.73, 0.49, 0.76, 0.52, 0, "from:right")),
           ("wall_top",        0.212, 0.500),
           ("wall_grate_side", 0.212, 0.424),
-          ("wall_bottom",     0.653, 0.424),
-          ("wall_lower",      0.653, 0.296),
-          ("corner_outside",  0.212, 0.237)]
+          ("wall_bottom",     ("vline",  0.7266, 0.4251, 0.010, "from:left")),
+          ("wall_lower",      ("dot_in", 0.73, 0.17, 0.76, 0.20, 0, "from:right")),
+          ("corner_outside",  ("vline",  0.7605, 0.2535, 0.008, "from:right"))]
     return _plan_overlay_png(
         "g2expandedsecf-f.png",
         "SECTION F-F — EXPANDED TYPE G2 OR G4 (D72B)", labels,
