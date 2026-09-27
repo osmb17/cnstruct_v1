@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 function capture(view: keyof typeof views, named = true) {
-  const marks = [...views[view].marks]
+  const marks: string[] = [...views[view].marks]
   const points = marks.map((_, i) => [.15 + i * .07, .16 + i * .09])
   const props: Props = {
     bars: marks.map(mark => ({ mark, source_rule: 'rule_g4_fixture', rule_mark: mark,
