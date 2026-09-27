@@ -865,11 +865,12 @@ def _diag_inlet_top() -> bytes:
     return _to_png(fig)
 
 
-def _draw_g2exptop_height_key(ax, hx: float, H: float) -> None:
+def _draw_g2exptop_height_key(ax, hx: float, H: float, *,
+                              y_top: float = -0.80, y_bot: float = -3.30) -> None:
     """Elevation key for the G2 Expanded Inlet Top plan: H + TOTAL HEIGHT.
 
-    Sits in the empty lower-right under the H note (clear of the Y dimension,
-    the T/9" dims and the interior notes). Heights come from the engine's
+    Placed by the caller (right of the Y dimension on the Top Slab Plan);
+    y_top / y_bot are grade and bottom of box in plot units. Heights come from the engine's
     g2exptop_box_height(), so TOTAL HEIGHT here == the H_box the D72G Table C
     row was picked from. Blank Total Height shows the resolved value (H)
     marked "(= H, not entered)", so it never reads as a user-entered height.
@@ -879,8 +880,6 @@ def _draw_g2exptop_height_key(ax, hx: float, H: float) -> None:
 
     w      = 0.42                      # wall strip width
     x0     = hx - 0.21                 # strip centred on the H arrow line
-    y_top  = -0.80                     # top of grade
-    y_bot  = -3.30                     # bottom of box
     span   = y_top - y_bot
     r      = (H / h_box) if (entered and h_box > 0) else 0.45
     r      = max(0.22, min(0.78, r))   # N.T.S.: keep both parts legible
@@ -1075,7 +1074,7 @@ def _diag_expanded_inlet_top() -> bytes:
             _exp_ix_note,
             ha="center", va="top", fontsize=6.5, color=_DIM)
 
-    # ── Heights: one elevation key (N.T.S.), lower right ─────────────────
+    # ── Heights: one elevation key (N.T.S.), right of the Y dimension ────
     # A plan has no vertical to dimension against, so H and the box height
     # live only in this small elevation key: existing box (dashed) + Top (H)
     # up to grade, with TOTAL HEIGHT dimensioned bottom of box -> top of grade.
@@ -1083,7 +1082,9 @@ def _diag_expanded_inlet_top() -> bytes:
     # Waldo 2026-09-27: two height explanations on one view.) TOTAL HEIGHT
     # comes from the ENGINE's resolver (the same H_box that picks the D72G
     # Table C row), never recomputed here.
-    _draw_g2exptop_height_key(ax, OX + 4.0, H)
+    # Sits beside the plan, right of Y (Waldo 2026-09-27), inset from the
+    # plan's top and bottom edges so it never reads as a plan dimension.
+    _draw_g2exptop_height_key(ax, OX + 4.8, H, y_top=OY - 0.5, y_bot=0.6)
 
     _axes_compass(ax, -3.0, -2.9)
     _title(ax, "G2 EXPANDED INLET TOP \u2014 PLAN VIEW")
