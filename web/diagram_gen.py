@@ -909,8 +909,10 @@ def _draw_g2exptop_height_key(ax, hx: float, H: float) -> None:
     ax.annotate("", xy=(hl, y_top), xytext=(hl, y_seam),
                 arrowprops=dict(arrowstyle="<->", color=_DIM, lw=1.0,
                                 mutation_scale=10, shrinkA=0, shrinkB=0))
-    ax.text(hl - 0.10, (y_seam + y_top) / 2, "H", ha="right", va="center",
-            fontsize=8, color=_LABEL, fontweight="bold")
+    # H is only dimensioned here now, so it carries its value (the input H).
+    ax.text(hl - 0.10, (y_seam + y_top) / 2,
+            f"H\n{_fmt_dim_value('wall_height_ft', H)}", ha="right", va="center",
+            fontsize=8, color=_LABEL, fontweight="bold", linespacing=1.2)
 
     tot_lbl = (f"TOTAL HEIGHT\n{_fmt_dim_value('total_height_ft', h_box)}"
                + ("" if entered else "\n(= H, not entered)"))
@@ -925,8 +927,8 @@ def _draw_g2exptop_height_key(ax, hx: float, H: float) -> None:
 def _diag_expanded_inlet_top() -> bytes:
     """Plan view of G2 expanded inlet top.
 
-    Same layout as G2 Expanded Inlet (grate, L1/L2, T labels) with an H
-    dimension arrow on the far right for the fill height.
+    Same layout as G2 Expanded Inlet (grate, L1/L2, T labels), plus a small
+    HEIGHTS (N.T.S.) elevation key at lower right for H and Total Height.
 
     Section-cut callouts omitted (added later for shop drawings).
     """
@@ -980,9 +982,6 @@ def _diag_expanded_inlet_top() -> bytes:
 
     # Live parameter values
     H        = float(_LIVE_PARAMS.get("wall_height_ft", 5.917))
-    Y_dim    = float(_LIVE_PARAMS.get("y_dim_ft", OY))
-    scale    = OY / max(Y_dim, 0.1)
-    H_rep    = max(1.5, min(H * scale, OY + 1.5))
 
     fig, ax = _fig(10.5, 9.5)
     # Left margin holds the four-line clearance note, which is right-anchored
@@ -1054,7 +1053,7 @@ def _diag_expanded_inlet_top() -> bytes:
     _ext_dim_h(ax, 0, OX, OY, OY + 1.5, "X", fontsize=9,
                spot=_dv_spot("x_dim_ft", "X", "X exterior"))
 
-    # ── Y exterior dimension (main box, right side inboard of H arrow) ────
+    # ── Y exterior dimension (main box, right side) ─────────────────────────
     _ext_dim_v(ax, 0, OY, OX, OX + 2.0, "Y", fontsize=9,
                spot=_dv_spot("y_dim_ft", "Y", "Y exterior"))
 
@@ -1076,24 +1075,15 @@ def _diag_expanded_inlet_top() -> bytes:
             _exp_ix_note,
             ha="center", va="top", fontsize=6.5, color=_DIM)
 
-    # ── H arrow (pushed right to clear Y label) ───────────────────
-    hx = OX + 4.0
-    ax.annotate("", xy=(hx, 0), xytext=(hx, H_rep),
-                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=1.0, mutation_scale=9))
-    h_label = _fmt_dim_value("wall_height_ft", H)
-    ax.text(hx + 0.15, H_rep / 2,
-            f"H = {h_label}\n(from top of existing\nbox to top of grade)",
-            ha="left", va="center", fontsize=7.5, color=_LABEL, fontweight="bold",
-            linespacing=1.35)
-    ax.plot([hx - 0.35, hx], [0, 0],         color=_DIM, lw=0.6, ls=":", zorder=2)
-    ax.plot([hx - 0.35, hx], [H_rep, H_rep], color=_DIM, lw=0.6, ls=":", zorder=2)
-    # ── Total Height: height key (elevation, N.T.S.) under the H note ─────
-    # A plan has no vertical to dimension against, so the box height gets a
-    # small elevation key: existing box (dashed) + Top (H) up to grade, with
-    # TOTAL HEIGHT dimensioned bottom of box -> top of grade. The value comes
-    # from the ENGINE's resolver (the same H_box that picks the D72G Table C
-    # row), never recomputed here, so the sheet cannot disagree with the steel.
-    _draw_g2exptop_height_key(ax, hx, H)
+    # ── Heights: one elevation key (N.T.S.), lower right ─────────────────
+    # A plan has no vertical to dimension against, so H and the box height
+    # live only in this small elevation key: existing box (dashed) + Top (H)
+    # up to grade, with TOTAL HEIGHT dimensioned bottom of box -> top of grade.
+    # (The old standalone H arrow on the plan's right side was removed,
+    # Waldo 2026-09-27: two height explanations on one view.) TOTAL HEIGHT
+    # comes from the ENGINE's resolver (the same H_box that picks the D72G
+    # Table C row), never recomputed here.
+    _draw_g2exptop_height_key(ax, OX + 4.0, H)
 
     _axes_compass(ax, -3.0, -2.9)
     _title(ax, "G2 EXPANDED INLET TOP \u2014 PLAN VIEW")

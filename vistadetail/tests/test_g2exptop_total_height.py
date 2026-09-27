@@ -284,3 +284,17 @@ def test_api_saved_job_without_total_height_still_generates(client):
     assert v == {("#5", False)}
     assert any("Total Height not entered" in w for w in data["warnings"])
     assert "total_height_ft" not in data["source_inputs"]
+
+
+@pytest.mark.parametrize("total", [10.0, None])
+def test_plan_explains_heights_only_in_the_key(monkeypatch, total):
+    """The old standalone H arrow/note is gone; H and TOTAL HEIGHT live only
+    in the HEIGHTS (N.T.S.) key, H with its input value."""
+    raw, *_ = _run(total)
+    texts = _diagram_texts(monkeypatch, raw)
+    assert not any("from top of existing" in t for t in texts)
+    assert not any(t.startswith("H = ") for t in texts)
+    assert "H\n5'-11\"" in texts
+    assert "HEIGHTS (N.T.S.)" in texts
+    assert {"TOP OF GRADE", "BOTTOM\nOF BOX"} <= set(texts)
+    assert any(t.startswith("TOTAL HEIGHT\n") for t in texts)
