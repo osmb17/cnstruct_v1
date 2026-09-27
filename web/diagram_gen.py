@@ -872,8 +872,8 @@ def _draw_g2exptop_height_key(ax, hx: float, H: float, *,
     Placed by the caller (right of the Y dimension on the Top Slab Plan);
     y_top / y_bot are grade and bottom of box in plot units. Heights come from the engine's
     g2exptop_box_height(), so TOTAL HEIGHT here == the H_box the D72G Table C
-    row was picked from. Blank Total Height shows the resolved value (H)
-    marked "(= H, not entered)", so it never reads as a user-entered height.
+    row was picked from. Blank Total Height reads "NOT ENTERED — USING H
+    (<H>)", so the fallback never reads as a user-entered height.
     """
     from vistadetail.engine.rules.inlet_wall_rules import g2exptop_box_height
     h_box, entered = g2exptop_box_height(_LIVE_PARAMS.get("total_height_ft"), H)
@@ -913,8 +913,9 @@ def _draw_g2exptop_height_key(ax, hx: float, H: float, *,
             f"H\n{_fmt_dim_value('wall_height_ft', H)}", ha="right", va="center",
             fontsize=8, color=_LABEL, fontweight="bold", linespacing=1.2)
 
-    tot_lbl = (f"TOTAL HEIGHT\n{_fmt_dim_value('total_height_ft', h_box)}"
-               + ("" if entered else "\n(= H, not entered)"))
+    tot_val = _fmt_dim_value('total_height_ft', h_box)
+    tot_lbl = (f"TOTAL HEIGHT\n{tot_val}" if entered
+               else f"TOTAL HEIGHT\nNOT ENTERED —\nUSING H ({tot_val})")
     _ext_dim_v(ax, y_bot, y_top, x0 + w, x0 + w + 0.40, tot_lbl, fontsize=8,
                spot=_hs("total_height_ft", label="Total Height",
                         value=(_fmt_dim_value('total_height_ft', h_box)

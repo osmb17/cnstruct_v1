@@ -154,7 +154,7 @@ def test_diagram_blank_total_shows_resolved_h(monkeypatch):
     """Blank: the plan dimensions the H the engine fell back to, marked as such."""
     raw, *_ = _run(None)
     texts = _diagram_texts(monkeypatch, raw)
-    assert "TOTAL HEIGHT\n5'-11\"\n(= H, not entered)" in texts
+    assert "TOTAL HEIGHT\nNOT ENTERED —\nUSING H (5'-11\")" in texts
     assert not any(t.startswith("Total =") for t in texts)
 
 
