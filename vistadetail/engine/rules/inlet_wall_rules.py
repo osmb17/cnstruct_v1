@@ -1637,6 +1637,34 @@ def rule_g2top_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
 # Expanded Inlet.  Shares rule_g2top_right_angle with G2 Inlet Top.
 # ═══════════════════════════════════════════════════════════════════════════════
 
+# ── G2 Expanded Inlet Top: box height that picks the D72G Table C row ────────
+# ONE resolver for the engine (rule_g2exptop_geometry) and the drawings
+# (web/diagram_gen._diag_expanded_inlet_top), so the Total Height dimensioned
+# on the sheet is the very value the wall steel was picked from.
+G2EXPTOP_TABLE_C_BREAK_IN = 96.0     # 8'-0": lower row is H_box <= 8'-0"
+G2EXPTOP_TABLE_C_LIMIT_IN = 240.0    # 20'-0": top of Table C
+
+
+def g2exptop_box_height(total_height_ft, wall_height_ft) -> tuple[float, bool]:
+    """(H_box in ft, entered) for the G2 Expanded Inlet Top.
+
+    H_box = Total Height (bottom of box to top of grade) when entered;
+    blank / 0 falls back to H (top of existing box to top of grade).
+    """
+    try:
+        tot = float(total_height_ft) if total_height_ft not in (None, "") else 0.0
+    except (TypeError, ValueError):
+        tot = 0.0
+    if tot > 0:
+        return tot, True
+    return float(wall_height_ft), False
+
+
+def g2exptop_table_c_tall(h_box_ft: float) -> bool:
+    """True = D72G Table C upper row (8'-0" < H_box), else lower row."""
+    return h_box_ft * 12.0 > G2EXPTOP_TABLE_C_BREAK_IN + 1e-6
+
+
 def rule_g2exptop_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """Derive G2 Expanded Inlet Top geometry.
 
@@ -1724,18 +1752,17 @@ def rule_g2exptop_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     # Dane's two worked tops sit one in each row: Ds 13 A (#5 @ 5 verts) and
     # Ds 8 J (#6 @ 4.5 verts). Total Height blank -> H is the best we have.
     total_ft = getattr(p, "total_height_ft", None)
-    if total_ft:
-        h_box_ft = float(total_ft)
+    h_box_ft, entered = g2exptop_box_height(total_ft, p.wall_height_ft)
+    if entered:
         log.step(f"Total height (box) = {fmt_inches(h_box_ft * 12.0)}")
         if total_ft < p.wall_height_ft:
             log.warn(f"Total height {fmt_inches(total_ft * 12.0)} is less than "
                      f"H {fmt_inches(p.wall_height_ft * 12.0)} — check the inputs")
     else:
-        h_box_ft = float(p.wall_height_ft)
         log.warn("Total Height not entered — using H to pick the D72G Table C "
                  "row. Enter the box height so the wall steel is right.")
-    tall = h_box_ft * 12.0 > 96.0 + 1e-6
-    if h_box_ft * 12.0 > 240.0 + 1e-6:
+    tall = g2exptop_table_c_tall(h_box_ft)
+    if h_box_ft * 12.0 > G2EXPTOP_TABLE_C_LIMIT_IN + 1e-6:
         log.warn(f"Box height {fmt_inches(h_box_ft * 12.0)} is over D72G Table C's "
                  "20'-0\" limit — verify with the engineer")
     tbl_t = 11.0 if tall else 9.0

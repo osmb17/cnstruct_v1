@@ -34,6 +34,7 @@ import math
 
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.schema import BarRow, Params, fmt_inches
+from vistadetail.engine import pedestal_link as pl
 
 _END_CLEAR_IN = 6.0    # GOLD — longs stop 6" short of the cage length
 _BRACE_BAR    = "#4"   # GOLD — braces are #4 on every example
@@ -45,6 +46,23 @@ _TIE_TYPE_REVIEW = ("closed tie emitted as T1/T2; per-leg chart mapping "
 
 def _long_len_in(p: Params) -> float:
     return p.cage_length_ft * 12 - _END_CLEAR_IN
+
+
+def _linked_run(p: Params) -> "pl.VerticalRun | None":
+    """Vertical run from pedestal -> supporting footing geometry, or None for a
+    standalone cage (supporting_footing = none: the typed cage length is used)."""
+    ref = pl.make_refs(
+        link=getattr(p, "supporting_footing", pl.LINK_NONE),
+        top_above_grade_in=getattr(p, "pedestal_top_above_grade_in", 0.0),
+        footing_bottom_below_grade_in=getattr(p, "footing_bottom_below_grade_in", 0.0),
+        footing_top_below_grade_in=getattr(p, "footing_top_below_grade_in", 0.0),
+        footing_thickness_in=getattr(p, "footing_thickness_in", 0.0),
+        footing_bottom_cover_in=getattr(p, "footing_bottom_cover_in", 0.0),
+        top_cover_in=getattr(p, "pedestal_top_cover_in", 0.0),
+        bottom_basis=getattr(p, "footing_bottom_basis", pl.BASIS_NOT_SELECTED),
+        source=getattr(p, "pedestal_link_source", pl.SRC_REVIEW_REQUIRED),
+    )
+    return None if ref is None else pl.derive_vertical_run(ref)
 
 
 def _tie_dims(p: Params) -> tuple[float, float, float]:
@@ -64,6 +82,9 @@ def rule_rect_cage_longs(p: Params, log: ReasoningLogger) -> list[BarRow]:
     length_in = p.cage_length_ft * 12
     bar_len   = _long_len_in(p)
     qty       = int(p.long_count)
+    link = _linked_run(p)
+    if link is not None:
+        return _linked_longs(p, log, link, qty)
 
     log.step(
         f"Longs (L1): length = {length_in:.1f} − {_END_CLEAR_IN:.0f} end clear "
@@ -107,6 +128,37 @@ def rule_rect_cage_longs(p: Params, log: ReasoningLogger) -> list[BarRow]:
     )]
 
 
+def _linked_longs(p: Params, log: ReasoningLogger, link: "pl.VerticalRun", qty: int) -> list[BarRow]:
+    """Longs of a pedestal on a supporting footing: the derived run goes through
+    the SAME straight / hooked-L path as a standalone cage."""
+    for line in link.evidence:
+        log.step(f"L1 pedestal link: {line}", source="RectCageRules")
+    flag = link.review_flag()
+    if flag:
+        log.warn(f"L1: {flag}", source="RectCageRules")
+    if not link.resolved:
+        return [BarRow(mark="L1", size=p.long_bar_size, qty=qty, length_in=0.0, shape="Str",
+                       notes="Pedestal verts: vertical run unresolved (supporting footing); "
+                             "tie count also unresolved; " + link.explain(),
+                       source_rule="rule_rect_cage_longs", review_flag=flag)]
+    run = link.run_in
+    hook = float(getattr(p, "long_hook_in", 0.0) or 0.0)
+    why = f"Pedestal verts on supporting footing: {link.explain()}"
+    if hook > 0:
+        from vistadetail.engine import mat_hooks as mh
+        geo = mh.mat_bar_geometry(p.long_bar_size, run, mh.make_ends(mh.END_ONE, hook, mh.PROV_DRAWING))
+        log.step(f"L1 hooked one end per drawing: {geo.note}", source="RectCageRules")
+        log.result("L1", f"{p.long_bar_size} x {qty} @ {fmt_inches(geo.length_in)} [long, linked]",
+                   source="RectCageRules")
+        return [BarRow(mark="L1", size=p.long_bar_size, qty=qty, length_in=geo.length_in,
+                       shape=geo.shape, bend_type=geo.bend_type, leg_a_in=geo.leg_a_in, leg_b_in=geo.leg_b_in,
+                       notes=f"{why}; + {fmt_inches(hook)} hook (drawing)",
+                       source_rule="rule_rect_cage_longs", review_flag=flag)]
+    log.result("L1", f"{p.long_bar_size} x {qty} @ {fmt_inches(run)} [long, linked]", source="RectCageRules")
+    return [BarRow(mark="L1", size=p.long_bar_size, qty=qty, length_in=run, shape="Str", notes=why,
+                   source_rule="rule_rect_cage_longs", review_flag=flag)]
+
+
 # ---------------------------------------------------------------------------
 # T1 — closed stirrups (one line item; top-5" pair folds into the count)
 # ---------------------------------------------------------------------------
@@ -115,6 +167,14 @@ def rule_rect_cage_ties(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """Closed stirrups with hook ears, one line item. Gold: 5 @12oc over the
     57" run + 2 within the top 5" = 7 total on a single row."""
     long_len = _long_len_in(p)
+    link = _linked_run(p)
+    if link is not None:
+        if not link.resolved:
+            log.warn("T1: tie count needs the pedestal vertical run, which is unresolved; "
+                     "no stirrup row generated", source="RectCageRules")
+            return []
+        long_len = link.run_in          # spacing/count only; tie section is unchanged
+        log.step(f"T1 count over the linked vertical run {fmt_inches(long_len)}", source="RectCageRules")
     leg_a, leg_b, stock = _tie_dims(p)
     qty = math.floor(long_len / p.tie_spacing_in) + 1
     conf = bool(p.has_confinement_zone)
@@ -146,7 +206,8 @@ def rule_rect_cage_ties(p: Params, log: ReasoningLogger) -> list[BarRow]:
             source="RectCageRules",
         )
     note = (f"Closed stirrups @{p.tie_spacing_in:.0f}\" oc"
-            + (" + 2 in top 5\"" if conf else ""))
+            + (" + 2 in top 5\"" if conf else "")
+            + (f", count over linked vertical run {fmt_inches(long_len)}" if link is not None else ""))
     log.result("T1", f"{p.tie_bar_size} x {qty} @ {fmt_inches(stock)} [stirrup]",
                detail=note, source="RectCageRules")
 

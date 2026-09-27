@@ -38,10 +38,13 @@ from vistadetail.engine.schema import BarRow, Params, fmt_inches
 from vistadetail.engine import estimator_policy as policy
 from vistadetail.engine import mat_hooks as mh
 from vistadetail.engine import edge_bars as eb
+from vistadetail.engine import standees as sd
 
 SAME_AS_TOP = "same as top"
 EDGE_EVIDENCE_DEFAULT = "template default"
 EDGE_EVIDENCE_DRAWING = "drawing"
+STANDEE_SIZE_NOT_SUPPLIED = "not supplied"
+SAME_SOURCE = "same as above"
 
 
 def _mat_params(p: Params) -> tuple[str, float, float]:
@@ -210,6 +213,44 @@ def rule_sog_edge_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
             source_rule="rule_sog_edge_bars",
             review_flag=flags,
         ))
+    return rows
+
+
+# ---------------------------------------------------------------------------
+# ST — standees (explicit only)
+# ---------------------------------------------------------------------------
+
+def rule_sog_standees(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """
+    Mat standees, ONLY when the estimator supplies them (standee_qty > 0).
+
+    Representation, not a rule: no presence, count, height, top or foot is ever
+    inferred (STANDEE_SUPPORT_STEEL is still pending with Dane). The row is the
+    Type 27 standee from standees.py; values carry their source, and anything
+    missing or REVIEW_REQUIRED leaves the row flagged.
+    """
+    qty = int(getattr(p, "standee_qty", 0) or 0)
+    if qty <= 0:
+        return []
+    size = str(getattr(p, "standee_bar_size", STANDEE_SIZE_NOT_SUPPLIED))
+    if size == STANDEE_SIZE_NOT_SUPPLIED:
+        log.warn(f"Standees: quantity {qty} given but no bar size; no standee row generated "
+                 f"(size is never assumed)", source="SlabOnGradeRules")
+        return []
+    base = str(getattr(p, "standee_source", sd.SRC_ESTIMATOR_OVERRIDE))
+    src = {f: base for f in ("qty", "size", "top", "leg", "foot")}
+    for f, key in (("qty", "standee_qty_source"), ("leg", "standee_leg_source")):
+        v = str(getattr(p, key, SAME_SOURCE))
+        if v != SAME_SOURCE:
+            src[f] = v
+    spec = sd.make_spec(size, qty, getattr(p, "standee_top_in", 0.0), getattr(p, "standee_leg_in", 0.0),
+                        getattr(p, "standee_foot_in", 0.0), src)
+    rows = sd.standee_rows(spec, mark="ST", source_rule="rule_sog_standees")
+    r = rows[0]
+    log.step(f"ST standees supplied: {r.notes}", source="SlabOnGradeRules")
+    if r.review_flag:
+        log.warn(f"ST: {r.review_flag}", source="SlabOnGradeRules")
+    log.result("ST", f"{size} × {qty} @ {fmt_inches(r.length_in)} S (Type 27)", source="SlabOnGradeRules")
     return rows
 
 

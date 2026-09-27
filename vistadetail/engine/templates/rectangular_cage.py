@@ -20,6 +20,7 @@ cage.pretraining.square.w.ears (2'-6" square pier, cage 5'-3"):
 from __future__ import annotations
 
 from vistadetail.engine.schema import BAR_SIZES, InputField, Params
+from vistadetail.engine import pedestal_link as pl
 from vistadetail.engine.templates.base import BaseTemplate
 
 
@@ -111,6 +112,45 @@ class RectangularCageTemplate(BaseTemplate):
                 choices=["T1", "T2"], default="T1",
                 hint="T1 = closed hoop, diagonal clipped corner; "
                      "T2 = closed hoop, small hook tab at the top corner",
+            ),
+            # ── Supporting footing (pedestal on a footing; optional) ──────
+            InputField(
+                "supporting_footing", str,
+                label="Supporting footing",
+                choices=list(pl.LINK_CHOICES), default=pl.LINK_NONE,
+                hint="'none' = standalone cage (longs run cage length - 6\"). 'footing below' = pedestal "
+                     "cast on a footing: the vertical run comes from the pedestal and footing geometry below",
+                group="Supporting footing",
+            ),
+            InputField("pedestal_top_above_grade_in", float, label="Pedestal top above grade (in), 0 = not given",
+                       min=0.0, max=240.0, default=0.0, group="Supporting footing"),
+            InputField("footing_bottom_below_grade_in", float,
+                       label="Grade to footing bottom (in), 0 = not given",
+                       min=0.0, max=240.0, default=0.0, group="Supporting footing"),
+            InputField("footing_top_below_grade_in", float,
+                       label="Grade to footing top (in), 0 = not given",
+                       min=0.0, max=240.0, default=0.0, group="Supporting footing"),
+            InputField("footing_thickness_in", float, label="Footing thickness (in), 0 = not given",
+                       min=0.0, max=120.0, default=0.0, group="Supporting footing"),
+            InputField("footing_bottom_cover_in", float,
+                       label="Footing bottom cover (in), 0 = use cage end clear (3\")",
+                       min=0.0, max=6.0, default=0.0, group="Supporting footing"),
+            InputField("pedestal_top_cover_in", float,
+                       label="Pedestal top cover (in), 0 = use cage end clear (3\")",
+                       min=0.0, max=6.0, default=0.0, group="Supporting footing"),
+            InputField(
+                "footing_bottom_basis", str,
+                label="Footing bottom from",
+                choices=list(pl.BASIS_CHOICES), default=pl.BASIS_NOT_SELECTED,
+                hint="Only needed when the direct and indirect dimensions disagree; the conflict is always flagged",
+                group="Supporting footing",
+            ),
+            InputField(
+                "pedestal_link_source", str,
+                label="Pedestal / footing dimensions from",
+                choices=list(pl.SOURCES), default=pl.SRC_REVIEW_REQUIRED,
+                hint="DRAWING when read off the drawing; REVIEW_REQUIRED keeps the rows flagged",
+                group="Supporting footing",
             ),
             # ── Rack braces ───────────────────────────────────────────────
             InputField(

@@ -18,17 +18,20 @@ export interface DerivedField {
   toField?: (typed: string, values: FormState) => FormValue
 }
 
-// A real input field, optionally with a label that overrides the template's.
+// A real input field, optionally with a label that overrides the template's
+// and a short muted sub-label (aside) shown after it.
 export interface FieldRef {
   field: string
   label?: string
+  aside?: string
 }
 
 // A layout item is a field name, a field-with-label-override, or a derived field.
 export type LayoutItem = string | FieldRef | DerivedField
 
 // Shorthand for a relabeled real field.
-const fld = (field: string, label: string): FieldRef => ({ field, label })
+const fld = (field: string, label: string, aside?: string): FieldRef =>
+  aside ? { field, label, aside } : { field, label }
 
 export interface LayoutGroup {
   name: string
@@ -140,7 +143,10 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
     },
     { name: 'Wall', items: ['wall_thick_in'] },
     // Y Expanded dropped from the Top form 2026-09-25 (engine uses Y for it).
-    { name: 'Height', items: ['wall_height_ft', 'total_height_ft'] },
+    // Total Height binds straight to total_height_ft: it picks the D72G Table C
+    // wall-steel row (V1/V2). Blank stays blank; the engine then uses H.
+    { name: 'Height', items: ['wall_height_ft',
+      fld('total_height_ft', 'Total Height', 'Bottom of box to top of grade')] },
     { name: 'Options', items: ['grate_type', 'num_structures'] },
   ],
 

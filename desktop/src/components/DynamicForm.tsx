@@ -146,11 +146,12 @@ function splitLabel(label: string, dropUnit: boolean): { name: string; aside: st
 
 // Render the right control for each field type. Values are kept as strings
 // (or booleans for checkboxes); the API + engine handle casting/validation.
-function Field({ field, value, onChange, label }: {
+function Field({ field, value, onChange, label, aside: asideOverride }: {
   field: InputField
   value: FormValue
   onChange: (v: FormValue) => void
   label?: string
+  aside?: string
 }) {
   const id = `f_${field.name}`
   const kind = valueKind(field)
@@ -162,7 +163,7 @@ function Field({ field, value, onChange, label }: {
   // the schema talking. The suffix case strips for the same reason. A layout
   // override (`label`) is shown exactly as the layout wrote it.
   const { name: shownName, aside } = label
-    ? { name: label, aside: null }
+    ? { name: label, aside: asideOverride ?? null }
     : splitLabel(field.label, !!unit || kind === 'dim')
   const shown = shownName
   const common = {
@@ -243,12 +244,12 @@ function Field({ field, value, onChange, label }: {
 export default function DynamicForm({ fields, values, onChange, layout }: Props) {
   const byName = new Map(fields.map((f) => [f.name, f]))
 
-  const renderSections = (items: { field: InputField; label?: string; derived?: DerivedField; group: string; key: string }[]) => {
+  const renderSections = (items: { field: InputField; label?: string; aside?: string; derived?: DerivedField; group: string; key: string }[]) => {
     const geometry = items.filter((item) => item.derived || propertySection(item.field, item.group) === 'geometry')
     const configuration = items.filter((item) => !item.derived && propertySection(item.field, item.group) === 'configuration')
     const renderItem = (item: (typeof items)[number]) => item.derived
       ? <DerivedFieldView key={item.key} field={item.derived} values={values} onChange={onChange} />
-      : <Field key={item.key} field={item.field} label={item.label}
+      : <Field key={item.key} field={item.field} label={item.label} aside={item.aside}
           value={values[item.field.name] ?? ''} onChange={(v) => onChange(item.field.name, v)} />
     return ([
       ['Geometry', geometry],
@@ -275,7 +276,7 @@ export default function DynamicForm({ fields, values, onChange, layout }: Props)
           return [{ field: fields[0], derived: item, group: g.name, key: `d-${g.name}-${i}` }]
         }
         const field = byName.get(item.field)
-        return field ? [{ field, label: item.label, group: g.name, key: item.field }] : []
+        return field ? [{ field, label: item.label, aside: item.aside, group: g.name, key: item.field }] : []
       }),
     )
     return (

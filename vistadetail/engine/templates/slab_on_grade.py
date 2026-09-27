@@ -25,6 +25,7 @@ from vistadetail.engine.templates.base import BaseTemplate
 from vistadetail.engine import estimator_policy as policy
 from vistadetail.engine import mat_hooks as mh
 from vistadetail.engine import edge_bars as eb
+from vistadetail.engine import standees as sd
 from vistadetail.engine.rules import slab_on_grade_rules as R
 
 
@@ -221,12 +222,61 @@ class SlabOnGradeTemplate(BaseTemplate):
                      "rows carry a review flag",
                 group="Edge",
             ),
-                    ]
+            # ── Standees (explicit only; never added automatically) ──────
+            InputField(
+                "standee_qty", int,
+                label="Standees, quantity (0 = none)",
+                min=0, max=2000, default=0,
+                hint="Standees are an estimator convention, not on the design drawing. "
+                     "CNSTRUCT never adds them on its own: enter the count to get the row",
+                group="Standees",
+            ),
+            InputField(
+                "standee_bar_size", str,
+                label="Standee bar size",
+                choices=[R.STANDEE_SIZE_NOT_SUPPLIED, "#3", "#4", "#5", "#6"],
+                default=R.STANDEE_SIZE_NOT_SUPPLIED,
+                group="Standees",
+            ),
+            InputField(
+                "standee_top_in", float,
+                label="Standee top D (in), 0 = not given",
+                min=0.0, max=48.0, default=0.0, group="Standees",
+            ),
+            InputField(
+                "standee_leg_in", float,
+                label="Standee leg / height C (in), 0 = not given",
+                min=0.0, max=120.0, default=0.0, group="Standees",
+            ),
+            InputField(
+                "standee_foot_in", float,
+                label="Standee foot B (in), 0 = not given",
+                min=0.0, max=48.0, default=0.0, group="Standees",
+            ),
+            InputField(
+                "standee_source", str,
+                label="Standee values from",
+                choices=list(sd.SOURCES), default=sd.SRC_ESTIMATOR_OVERRIDE,
+                hint="ESTIMATOR_OVERRIDE = typed in by the estimator. REVIEW_REQUIRED keeps the row flagged",
+                group="Standees",
+            ),
+            InputField(
+                "standee_qty_source", str,
+                label="Standee quantity from (if different)",
+                choices=[R.SAME_SOURCE] + list(sd.SOURCES), default=R.SAME_SOURCE, group="Standees",
+            ),
+            InputField(
+                "standee_leg_source", str,
+                label="Standee height from (if different)",
+                choices=[R.SAME_SOURCE] + list(sd.SOURCES), default=R.SAME_SOURCE, group="Standees",
+            ),
+        ]
 
         self.rules = [
             "rule_sog_long_bars",
             "rule_sog_short_bars",
             "rule_sog_edge_bars",
+            "rule_sog_standees",
             "rule_validate_sog",
         ]
 

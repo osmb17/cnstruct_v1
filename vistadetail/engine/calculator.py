@@ -385,6 +385,7 @@ _REF_MAP: dict[str, str] = {
     "rule_sog_long_bars":       "Slab on grade — longitudinal mat bars",
     "rule_sog_short_bars":      "Slab on grade — transverse mat bars",
     "rule_sog_edge_bars":       "Slab on grade — thickened edge bars",
+    "rule_sog_standees":        "Slab on grade — standees (estimator-supplied)",
     # ── Pipe Encasement ───────────────────────────────────────────────────────
     "rule_encasement_hoops":        "Pipe encasement — hoops",
     "rule_encasement_longitudinals": "Pipe encasement — longitudinal bars",

@@ -865,6 +865,63 @@ def _diag_inlet_top() -> bytes:
     return _to_png(fig)
 
 
+def _draw_g2exptop_height_key(ax, hx: float, H: float) -> None:
+    """Elevation key for the G2 Expanded Inlet Top plan: H + TOTAL HEIGHT.
+
+    Sits in the empty lower-right under the H note (clear of the Y dimension,
+    the T/9" dims and the interior notes). Heights come from the engine's
+    g2exptop_box_height(), so TOTAL HEIGHT here == the H_box the D72G Table C
+    row was picked from. Blank Total Height shows the resolved value (H)
+    marked "(= H, not entered)", so it never reads as a user-entered height.
+    """
+    from vistadetail.engine.rules.inlet_wall_rules import g2exptop_box_height
+    h_box, entered = g2exptop_box_height(_LIVE_PARAMS.get("total_height_ft"), H)
+
+    w      = 0.42                      # wall strip width
+    x0     = hx - 0.21                 # strip centred on the H arrow line
+    y_top  = -0.80                     # top of grade
+    y_bot  = -3.30                     # bottom of box
+    span   = y_top - y_bot
+    r      = (H / h_box) if (entered and h_box > 0) else 0.45
+    r      = max(0.22, min(0.78, r))   # N.T.S.: keep both parts legible
+    y_seam = y_top - span * r          # top of existing box / bottom of Top
+
+    # Top extension (solid) and existing box (dashed, ghosted) — elevation.
+    _rect(ax, x0, y_seam, w, y_top - y_seam, lw=1.0, zorder=3)
+    ax.add_patch(mpatches.Rectangle((x0, y_bot), w, y_seam - y_bot,
+                 linewidth=0.8, edgecolor=_DIM, facecolor="#eeeeee",
+                 linestyle=(0, (3, 2)), zorder=3))
+    # Grade line + earth ticks
+    ax.plot([x0 - 0.35, x0 + w + 0.35], [y_top, y_top], color=_OUTLINE, lw=0.9, zorder=4)
+    for i in range(5):
+        gx = x0 - 0.33 + i * 0.07
+        ax.plot([gx, gx + 0.06], [y_top, y_top + 0.06], color=_SOIL, lw=0.7, zorder=4)
+    ax.text(x0 - 0.40, y_top + 0.04, "TOP OF GRADE", ha="right", va="bottom",
+            fontsize=6, color=_DIM)
+    ax.text(x0 - 0.40, y_bot, "BOTTOM\nOF BOX", ha="right", va="bottom",
+            fontsize=6, color=_DIM, linespacing=1.1)
+
+    # H on the Top portion (left), TOTAL HEIGHT overall (right) — standard
+    # Classic extension + <-> dimension styling via _ext_dim_v/_dim_v.
+    hl = x0 - 0.22
+    for yp in (y_seam, y_top):
+        ax.plot([hl - 0.12, x0], [yp, yp], color=_DIM, lw=0.4, zorder=5)
+    ax.annotate("", xy=(hl, y_top), xytext=(hl, y_seam),
+                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=1.0,
+                                mutation_scale=10, shrinkA=0, shrinkB=0))
+    ax.text(hl - 0.10, (y_seam + y_top) / 2, "H", ha="right", va="center",
+            fontsize=8, color=_LABEL, fontweight="bold")
+
+    tot_lbl = (f"TOTAL HEIGHT\n{_fmt_dim_value('total_height_ft', h_box)}"
+               + ("" if entered else "\n(= H, not entered)"))
+    _ext_dim_v(ax, y_bot, y_top, x0 + w, x0 + w + 0.40, tot_lbl, fontsize=8,
+               spot=_hs("total_height_ft", label="Total Height",
+                        value=(_fmt_dim_value('total_height_ft', h_box)
+                               if entered else "")))
+    ax.text(x0 + w / 2, y_bot - 0.18, "HEIGHTS (N.T.S.)", ha="center", va="top",
+            fontsize=6.5, color=_DIM, fontweight="bold")
+
+
 def _diag_expanded_inlet_top() -> bytes:
     """Plan view of G2 expanded inlet top.
 
@@ -1030,18 +1087,13 @@ def _diag_expanded_inlet_top() -> bytes:
             linespacing=1.35)
     ax.plot([hx - 0.35, hx], [0, 0],         color=_DIM, lw=0.6, ls=":", zorder=2)
     ax.plot([hx - 0.35, hx], [H_rep, H_rep], color=_DIM, lw=0.6, ls=":", zorder=2)
-    # Total height (drawing dimension only): stated under the H note, since a
-    # plan view has no vertical to dimension it against.
-    _tot = _LIVE_PARAMS.get("total_height_ft")
-    try:
-        _tot = float(_tot) if _tot not in (None, "") else 0.0
-    except (TypeError, ValueError):
-        _tot = 0.0
-    if _tot > 0:
-        ax.text(hx + 0.15, -0.55,
-                f"Total = {_fmt_dim_value('total_height_ft', _tot)}\n(bottom of box\nto top of grade)",
-                ha="left", va="top", fontsize=7.5, color=_LABEL, fontweight="bold",
-                linespacing=1.35)
+    # ── Total Height: height key (elevation, N.T.S.) under the H note ─────
+    # A plan has no vertical to dimension against, so the box height gets a
+    # small elevation key: existing box (dashed) + Top (H) up to grade, with
+    # TOTAL HEIGHT dimensioned bottom of box -> top of grade. The value comes
+    # from the ENGINE's resolver (the same H_box that picks the D72G Table C
+    # row), never recomputed here, so the sheet cannot disagree with the steel.
+    _draw_g2exptop_height_key(ax, hx, H)
 
     _axes_compass(ax, -3.0, -2.9)
     _title(ax, "G2 EXPANDED INLET TOP \u2014 PLAN VIEW")
@@ -6498,7 +6550,8 @@ def _plan_l_headwall() -> bytes | None:
 def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
                      interior: str, floor: str, hs_int=None,
                      extra_zones=None, anchors=None, height_field=None,
-                     height_letter="H") -> bytes | None:
+                     height_letter="H", height_text=None,
+                     height_prefill=None) -> bytes | None:
     """G-inlet section: live H on the right column, live T + fixed interior on
     the bottom row. ``hy``/``fy`` are (top, bottom) tick pairs for the H and
     floor segments; ``by`` the bottom arrow line; ``bx`` its three tick pairs."""
@@ -6528,8 +6581,10 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
     # and the slot stays clickable so it still edits the height.
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
     labels = [
-        (RX, mid(hy), height_letter, _FS_DIM, 0, _hs(h_field, label=height_letter,
-            value=_fmt_dim_value(h_field, float(h_ft)))),
+        (RX, mid(hy), height_text or height_letter, _FS_DIM, 0,
+            _hs(h_field, label=height_letter,
+                value=(height_prefill if height_prefill is not None
+                       else _fmt_dim_value(h_field, float(h_ft))))),
         (RX, mid(fy), floor, _FS_T, 0),
         (mid(bx[0]), lo, f"T = {T}", _FS_T, 0, hs_t),
         (mid(bx[1]), lo, interior, _FS_DIM, 0, hs_int),
@@ -6641,7 +6696,8 @@ def _sect_g3() -> bytes | None:
                      ("floor_across",   ("hline",  0.315, 0.231, 0.008, "from:below"))])
 
 
-def _sect_g2(*, height_field="wall_height_ft", height_letter="H") -> bytes | None:
+def _sect_g2(*, height_field="wall_height_ft", height_letter="H",
+             height_text=None, height_prefill=None) -> bytes | None:
     """Section C-C: the pipe-penetration section shared by G2 and G4. Interior
     is the live X interior (2'-11 3/8" Min, or pipe OD + 3")."""
     t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9))
@@ -6652,6 +6708,7 @@ def _sect_g2(*, height_field="wall_height_ft", height_letter="H") -> bytes | Non
     return _section_overlay(
         "g2sectionC-Cdrawing.png", "SECTION C-C — TYPE G2 OR G4 (D72B)",
         height_field=height_field, height_letter=height_letter,
+        height_text=height_text, height_prefill=height_prefill,
         hy=(0.910, 0.333), fy=(0.333, 0.217), by=0.053, bx=bx,
         interior=_in8(max(x_ext - 2 * t_in, 0)), floor="8\" Max",
         hs_int=_hs("x_dim_ft", mode="interior", label="X interior"),
@@ -7872,10 +7929,21 @@ def _exp_top_page(fn, **kw):
 
 def _sect_g2_exp_top_cc() -> bytes | None:
     """C-C on the Top: the traced section is the whole box, so its height slot
-    is the Total Height when one is given (else the extension H)."""
-    if _LIVE_PARAMS.get("total_height_ft"):
-        return _sect_g2(height_field="total_height_ft", height_letter="Total H")
-    return _sect_g2()
+    is always Total H, from the engine's g2exptop_box_height() -- the same
+    H_box that picks the D72G Table C row and that the Top Slab Plan shows.
+
+    The value is printed here (Waldo 2026-09-26), an exception to the
+    letter-only rule for traced sections, because Total H drives the wall
+    steel. Blank Total Height prints the H fallback marked "(= H)" and the
+    click-to-edit prefill stays blank, so nothing reads as user-entered."""
+    from vistadetail.engine.rules.inlet_wall_rules import g2exptop_box_height
+    h_box, entered = g2exptop_box_height(
+        _LIVE_PARAMS.get("total_height_ft"),
+        float(_LIVE_PARAMS.get("wall_height_ft") or 0.0))
+    val = _fmt_dim_value("total_height_ft", h_box)
+    return _sect_g2(height_field="total_height_ft", height_letter="Total H",
+                    height_text=f"Total H\n{val}" + ("" if entered else "\n(= H)"),
+                    height_prefill=val if entered else "")
 
 
 # The Top is the same box (Waldo 2026-09-25: wire every G2 Expanded Inlet
