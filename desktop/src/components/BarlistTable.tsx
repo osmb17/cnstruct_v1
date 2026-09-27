@@ -152,7 +152,7 @@ export default function BarlistTable({
                   <span className="rv-dot is-confirmed" title="Confirmed by a reviewer">●</span>
                 )}
                 {reviewStatuses?.[i] === 'corrected' && (
-                  <span className="rv-dot is-corrected" title="Corrected by a reviewer">●</span>
+                  <span className="rv-dot is-corrected" title="Changed from Vista’s generated value">●</span>
                 )}
                 {b.mark}
                 {editedIndexes?.has(i) && (

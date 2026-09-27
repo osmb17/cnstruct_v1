@@ -606,10 +606,15 @@ export interface ReviewRowIn {
   note: string
   original: Record<string, string> | null   // null for added rows
   corrected: Record<string, string> | null  // null for deleted rows
+  source_row_id?: string                     // engine row identity ('' for added rows)
 }
 
 export interface SaveReviewPayload {
   id?: number | null            // pass a prior id to update the same review
+  // One correction session per engine run: every Save / Export / Done upserts
+  // the same stored review by this key, so Weekly Review gets it exactly once.
+  session_key?: string
+  source_run_id?: string
   source: 'classic' | 'pro'
   template: string              // template name (classic) or source PDF (pro)
   job_info: Record<string, string>

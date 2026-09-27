@@ -4,7 +4,6 @@ import { UserButton } from '@clerk/clerk-react'
 import {
   fetchTemplatesReady, fetchTemplateSchema, fetchTemplateIndex, generateBarlist, fetchDiagram, DiagramSuperseded,
   downloadExport, saveRun, listHistory, loadHistory, deleteHistory,
-  checkClassicCorrections, confirmClassicCorrection,
   saveReview, listReviews, deleteReview, fetchMascot, fetchMe,
   fetchStandardTable, CAD_3D_TEMPLATES, CAD_TARGETS,
   fetchOrderLinks, createOrderLink, deleteOrderLink, fetchOrderFileBlob,
@@ -794,16 +793,20 @@ export default function App() {
     }
   }
 
-  // Save (or re-save) the current review session to the correction log. The
-  // first save returns an id; later saves update that entry in place.
-  async function onSaveReview(rows: ReviewRowIn[], overallNote: string) {
-    if (!result) return
+  // Persist the Review & Correct session. One session per engine run: the key
+  // is the immutable source_run_id, so Save, Export reviewed CSV and Done (and
+  // a re-save after a refresh) all upsert the SAME stored review — the one
+  // Weekly Review reads — instead of creating copies. Resolves true once stored.
+  async function onSaveReview(rows: ReviewRowIn[], overallNote: string): Promise<boolean> {
+    if (!result) return false
     const identity = classicRequest.current
     setReviewSaving(true)
     setError(null)
     try {
       const id = await saveReview({
         id: reviewId,
+        session_key: result.source_run_id ? `classic:${result.source_run_id}` : '',
+        source_run_id: result.source_run_id ?? '',
         source: 'classic',
         template: selected,
         job_info: jobInfo(),
@@ -813,8 +816,10 @@ export default function App() {
         rows,
       })
       if (identity === classicRequest.current) setReviewId(id)
+      return true
     } catch (e) {
-      if (identity === classicRequest.current) setError(`Could not save the review: ${(e as Error).message}`)
+      if (identity === classicRequest.current) setError(`Changes couldn’t be saved. Try again. (${(e as Error).message})`)
+      return false
     } finally {
       if (identity === classicRequest.current) setReviewSaving(false)
     }
@@ -1240,7 +1245,7 @@ export default function App() {
                   className={`btn-export btn-review${reviewing ? ' is-active' : ''}`}
                   onClick={() => setReviewing((r) => !r)}
                   aria-label={reviewing ? 'Exit review' : 'Review & correct'}
-                  title="Correct this barlist against a reviewed one. Corrections are stored and the corrected list exports as gold CSV"
+                  title="Review the generated barlist. Make any changes needed before export."
                 >
                   <span className="ws-full">{reviewing ? 'Exit review' : 'Review & correct'}</span>
                   <span className="ws-abbr">{reviewing ? 'Exit' : 'Review'}</span>
@@ -1459,8 +1464,6 @@ export default function App() {
                   <ReviewTable
                     key={resultNonce}
                     bars={result.bars}
-                    onCheck={(bars, signal) => checkClassicCorrections(selected, values, result, bars, jobInfo(), signal)}
-                    onConfirm={confirmClassicCorrection}
                     onDraftChange={() => { reviewDraft.current = true }}
                     selectedRowId={tagPinned == null ? undefined : result.bars[tagPinned]?.source_row_id}
                     onSelectSource={id => {
@@ -1469,7 +1472,6 @@ export default function App() {
                     }}
                     saving={reviewSaving}
                     exporting={reviewExporting}
-                    savedId={reviewId}
                     onSave={onSaveReview}
                     onExportReviewed={onExportReviewed}
                     onDone={onDoneReview}
@@ -1489,7 +1491,7 @@ export default function App() {
                 {!reviewing && !isPhone && (
                   <div className="ws-table">
                     {result.bars.some(b => b.trust_state === 'HUMAN_EDITED' || b.trust_state === 'HUMAN_CONFIRMED') &&
-                      <p className="classic-schedule-review">Redline: correction needs review · Gray: explicitly confirmed correction</p>}
+                      <p className="classic-schedule-review">● Changed from Vista’s generated value</p>}
                     <BarlistTable
                       bars={result.bars}
                       reviewStatuses={result.bars.map(b => b.trust_state === 'HUMAN_CONFIRMED' ? 'confirmed'

@@ -247,6 +247,8 @@ describe('Send to Cut Plan', () => {
     const qty = [...grid.querySelectorAll('tbody input')].find((i) => (i as HTMLInputElement).value === '12')!
     fireEvent.change(qty, { target: { value: '99' } })
     fireEvent.click(within(grid as HTMLElement).getByRole('button', { name: 'Done' }))
+    // Done stores the correction first, then folds it into the barlist.
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Review & Correct' })).toBeNull())
 
     fireEvent.click(screen.getByRole('button', { name: 'Send to Cut Plan' }))
     expect(cutRows().qtys).toEqual(['99', '10', '12', '4'])

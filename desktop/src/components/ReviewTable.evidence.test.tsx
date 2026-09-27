@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import ReviewTable from './ReviewTable'
 import type { Bar } from '../types'
@@ -16,12 +16,12 @@ function bar(): Bar {
   }
 }
 
-it('retains source identity and exact dimension edits without rounding quantity', () => {
+it('retains source identity and exact dimension edits without rounding quantity', async () => {
   const original = bar()
   const onDone = vi.fn()
   const onExportReviewed = vi.fn()
   const { container } = render(<ReviewTable bars={[original]} saving={false} exporting={false}
-    savedId={null} onSave={vi.fn()} onDone={onDone} onExportReviewed={onExportReviewed} />)
+    onSave={vi.fn(async () => true)} onDone={onDone} onExportReviewed={onExportReviewed} />)
   // Columns are the actual Classic review grid, not a parallel test formatter.
   const inputs = container.querySelectorAll('tbody input')
   const length = [...inputs].find(i => (i as HTMLInputElement).value === original.length)!
@@ -29,6 +29,7 @@ it('retains source identity and exact dimension edits without rounding quantity'
   fireEvent.change(length, { target: { value: '6-3' } })
   fireEvent.change(qty, { target: { value: '12.5' } })
   fireEvent.click(screen.getByRole('button', { name: 'Export reviewed CSV' }))
+  await waitFor(() => expect(onExportReviewed).toHaveBeenCalled())
   const row = onExportReviewed.mock.calls[0][0][0]
   expect(row.source_row_id).toBe(original.source_row_id)
   expect(row.rule_mark).toBe('X')
@@ -40,11 +41,14 @@ it('retains source identity and exact dimension edits without rounding quantity'
   expect(screen.queryByText('Export gold CSV')).toBeNull()
 })
 
-it('unchanged export preserves engine provenance without implied confirmation', () => {
+it('unchanged export preserves engine provenance without implied confirmation', async () => {
   const onExportReviewed = vi.fn()
+  const onSave = vi.fn(async () => true)
   render(<ReviewTable bars={[bar()]} saving={false} exporting={false}
-    savedId={null} onSave={vi.fn()} onDone={vi.fn()} onExportReviewed={onExportReviewed} />)
+    onSave={onSave} onDone={vi.fn()} onExportReviewed={onExportReviewed} />)
   fireEvent.click(screen.getByRole('button', { name: 'Export reviewed CSV' }))
+  await waitFor(() => expect(onExportReviewed).toHaveBeenCalled())
+  expect(onSave).not.toHaveBeenCalled()          // no edits -> no correction session
   expect(onExportReviewed.mock.calls[0][0][0].trust_state).toBe('ENGINE_GENERATED')
   expect(onExportReviewed.mock.calls[0][0][0].edit_fields).toEqual({})
 })

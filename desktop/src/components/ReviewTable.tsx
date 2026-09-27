@@ -1,8 +1,12 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import type { Bar } from '../types'
-import type { ClassicCheck, ClassicCorrection, ReviewRowIn } from '../api'
+import type { ReviewRowIn } from '../api'
 
-// Human review drafts are not gold. Validated CSV export records source-bound corrections.
+// Review & Correct. A correction is the difference between Vista's generated
+// row (kept untouched in `original` / `sourceBar`) and the detailer's accepted
+// row. Save changes, Export reviewed CSV and Done all persist the SAME review
+// session (App keys it by the engine run), so a correction always reaches
+// Weekly Review — as a detailer correction awaiting review, never as gold.
 
 type FieldKey =
   | 'mark' | 'size' | 'qty' | 'length' | 'shape' | 'bend'
@@ -106,32 +110,74 @@ function draftToBar(r: DraftRow): Bar {
   }
 }
 
+// Detailer-facing field names for the change summary.
+const FIELD_LABEL: Record<FieldKey, string> = {
+  mark: 'Mark', size: 'Size', qty: 'Quantity', length: 'Length', shape: 'Shape', bend: 'Bend #',
+  a: 'A', b: 'B', c: 'C', d: 'D', g: 'G', j: 'J', k: 'K', o: 'O', notes: 'Notes',
+}
+
+// One line of "what changed": a field edit, an added or deleted bar, or a note.
+interface ReviewChange {
+  id: string
+  mark: string
+  kind: 'field' | 'added' | 'deleted' | 'note'
+  label: string
+  vista: string
+  detailer: string
+}
+
+function rowMark(r: DraftRow): string {
+  return (r.original?.mark || r.fields.mark || '').trim() || 'new bar'
+}
+
+function barSummary(f: Record<FieldKey, string>): string {
+  return [f.size, f.qty && `qty ${f.qty}`, f.length, f.shape].filter(Boolean).join(' · ')
+}
+
+function reviewChanges(rows: DraftRow[]): ReviewChange[] {
+  const out: ReviewChange[] = []
+  for (const r of rows) {
+    const mark = rowMark(r)
+    if (r.status === 'added') {
+      out.push({ id: `${r.key}:added`, mark, kind: 'added', label: '', vista: '', detailer: barSummary(r.fields) })
+    } else if (r.status === 'deleted') {
+      out.push({ id: `${r.key}:deleted`, mark, kind: 'deleted', label: '', vista: barSummary(r.original ?? r.fields), detailer: '' })
+    } else if (r.original) {
+      for (const k of FIELD_KEYS) {
+        if (r.fields[k] !== r.original[k]) {
+          out.push({ id: `${r.key}:${k}`, mark, kind: 'field', label: FIELD_LABEL[k], vista: r.original[k], detailer: r.fields[k] })
+        }
+      }
+    }
+    if (r.status !== 'deleted' && r.note.trim()) {
+      out.push({ id: `${r.key}:note`, mark, kind: 'note', label: 'Note', vista: '', detailer: r.note.trim() })
+    }
+  }
+  return out
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
 interface Props {
   bars: Bar[]
-  onCheck?: (bars: Bar[], signal: AbortSignal) => Promise<ClassicCheck>
-  onConfirm?: (correction: ClassicCorrection, signal: AbortSignal) => Promise<ClassicCorrection>
   onDraftChange?: () => void
   selectedRowId?: string
   onSelectSource?: (id: string) => void
   saving: boolean
   exporting: boolean
-  savedId: number | null
-  onSave: (rows: ReviewRowIn[], overallNote: string) => void
-  onExportReviewed: (bars: Bar[]) => void
+  // Persist this correction session (idempotent upsert, see App). Resolves
+  // true once the changes are stored for Weekly Review.
+  onSave: (rows: ReviewRowIn[], overallNote: string) => Promise<boolean>
+  onExportReviewed: (bars: Bar[]) => Promise<void> | void
   // Leave review mode. Non-null bars are the corrected list to write back into
   // the barlist; null means nothing was changed, so just close.
   onDone: (bars: Bar[] | null) => void
 }
 
 export default function ReviewTable({
-  bars, saving, exporting, savedId, onSave, onExportReviewed, onDone,
-  onCheck, onConfirm, onDraftChange, selectedRowId, onSelectSource,
+  bars, saving, exporting, onSave, onExportReviewed, onDone,
+  onDraftChange, selectedRowId, onSelectSource,
 }: Props) {
-  const [checked, setChecked] = useState<ClassicCheck | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [checkError, setCheckError] = useState('')
-  const request = useRef<AbortController | null>(null)
-  useEffect(() => () => { request.current?.abort() }, [])
   const [rows, setRows] = useState<DraftRow[]>(() =>
     bars.map((b, i) => ({
       key: i,
@@ -147,72 +193,77 @@ export default function ReviewTable({
   )
   const [nextKey, setNextKey] = useState(bars.length)
   const [overallNote, setOverallNote] = useState('')
+  const [showChanges, setShowChanges] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
+  // What the store holds for this session. Nothing is stored until there is
+  // something to store, so "no edits" never creates a correction.
+  const emptyFingerprint = useMemo(() => JSON.stringify({ rows: [], note: '' }), [])
+  const [savedFingerprint, setSavedFingerprint] = useState(emptyFingerprint)
+  const inFlight = useRef<Promise<boolean> | null>(null)
 
   const optKeys = useMemo(
     () => OPT_KEYS.filter((k) => rows.some((r) => r.fields[k] || r.original?.[k])),
     [rows],
   )
 
-  const stats = useMemo(() => ({
-    edited: rows.filter((r) => r.status === 'kept' && isEdited(r)).length,
-    added: rows.filter((r) => r.status === 'added').length,
-    deleted: rows.filter((r) => r.status === 'deleted').length,
-  }), [rows])
-  const hasCorrections = stats.edited + stats.added + stats.deleted > 0
-    || rows.some((r) => r.note.trim() !== '') || overallNote.trim() !== ''
+  const changes = useMemo(() => reviewChanges(rows), [rows])
+  const changeCount = changes.length + (overallNote.trim() ? 1 : 0)
+  const barChanged = rows.some((r) => r.status !== 'kept' || isEdited(r))
 
-  const structuralEdit = stats.added > 0 || stats.deleted > 0
-  function currentBars() {
-    return rows.filter(r => r.status !== 'deleted').map(r => {
-      const bar = draftToBar(r)
-      const state = checked?.rows.find(item => item.source_row_id === bar.source_row_id)
-      return state ? { ...bar, trust_state: state.trust_state } : bar
-    })
-  }
-  function invalidateCheck() {
-    request.current?.abort()
-    setChecked(null)
-    setCheckError('')
-    onDraftChange?.()
-  }
-  async function checkOrConfirm(correction?: ClassicCorrection) {
-    if (!onCheck || structuralEdit || busy) return
-    const controller = new AbortController()
-    request.current?.abort()
-    request.current = controller
-    setBusy(true)
-    setCheckError('')
-    try {
-      // Recheck through the existing export boundary before confirmation:
-      // stale engine/input/run versions must still pass its authoritative gates.
-      let latest = await onCheck(currentBars(), controller.signal)
-      if (controller.signal.aborted) return
-      setChecked(latest)
-      if (correction && onConfirm) {
-        const matching = latest.corrections.find(c => c.id === correction.id
-          && c.source_row_id === correction.source_row_id && c.source_run_id === correction.source_run_id
-          && c.source_input_revision === correction.source_input_revision)
-        if (!matching) throw new Error('This correction changed. Review the checked values before confirming.')
-        const confirmed = await onConfirm(matching, controller.signal)
-        if (controller.signal.aborted) return
-        latest = { ...latest, corrections: latest.corrections.map(c => c.id === confirmed.id ? confirmed : c),
-          rows: latest.rows.map(r => r.correction_id === confirmed.id ? { ...r, trust_state: 'HUMAN_CONFIRMED' } : r) }
-        setChecked(latest)
+  // Only touched rows enter the review. Unchanged rows imply nothing.
+  function buildReviewRows(): ReviewRowIn[] {
+    const out: ReviewRowIn[] = []
+    for (const r of rows) {
+      const note = r.note.trim()
+      const source_row_id = r.sourceBar?.source_row_id ?? ''
+      if (r.status === 'deleted') {
+        out.push({ mark: r.original?.mark ?? '', status: 'deleted', note,
+                   original: r.original, corrected: null, source_row_id })
+      } else if (r.status === 'added') {
+        out.push({ mark: r.fields.mark, status: 'added', note,
+                   original: null, corrected: { ...r.fields }, source_row_id: '' })
+      } else if (isEdited(r) || note) {
+        out.push({ mark: r.fields.mark, status: 'edited', note,
+                   original: r.original, corrected: { ...r.fields }, source_row_id })
       }
-    } catch (error) {
-      if (!controller.signal.aborted) { setChecked(null); setCheckError((error as Error).message) }
-    } finally { if (!controller.signal.aborted) setBusy(false) }
+    }
+    return out
+  }
+  const reviewRows = buildReviewRows()
+  const fingerprint = JSON.stringify({ rows: reviewRows, note: overallNote.trim() })
+  const dirty = fingerprint !== savedFingerprint
+
+  const status = saving ? 'Saving…'
+    : saveFailed && dirty ? 'Changes couldn’t be saved. Try again.'
+    : dirty && changeCount ? `${plural(changeCount, 'unsaved change')}`
+    : dirty ? 'Changes undone. Save to update'
+    : changeCount ? '✓ Changes saved'
+    : 'No changes'
+  const statusTone = dirty ? 'is-unsaved' : changeCount ? 'is-saved' : ''
+
+  // Persist the session if it differs from what is stored. Every completion
+  // action goes through here, so an export or Done can never drop an edit,
+  // and nothing unchanged is ever written twice.
+  async function persist(): Promise<boolean> {
+    if (inFlight.current) await inFlight.current
+    const snapshot = JSON.stringify({ rows: buildReviewRows(), note: overallNote.trim() })
+    if (snapshot === savedFingerprint) return true
+    const run = (async () => {
+      const ok = await onSave(buildReviewRows(), overallNote.trim())
+      if (ok) { setSavedFingerprint(snapshot); setSaveFailed(false) } else setSaveFailed(true)
+      return ok
+    })()
+    inFlight.current = run
+    try { return await run } finally { inFlight.current = null }
   }
 
-  function downloadCandidates() {
-    const candidates = checked?.corrections.filter(c => c.reviewed) ?? []
-    if (!candidates.length) return
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ schema_version: 1, gold: false, candidates }, null, 2)], { type: 'application/json' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'classic-reviewed-candidates.json'
-    link.click()
-    URL.revokeObjectURL(url)
+  function currentBars() {
+    return rows.filter((r) => r.status !== 'deleted').map(draftToBar)
+  }
+
+  function touched() {
+    setSaveFailed(false)
+    onDraftChange?.()
   }
 
   function patchRow(key: number, patch: Partial<DraftRow>) {
@@ -220,14 +271,14 @@ export default function ReviewTable({
   }
 
   function setField(key: number, field: FieldKey, value: string) {
-    invalidateCheck()
+    touched()
     setRows((rs) => rs.map((r) =>
       r.key === key ? { ...r, fields: { ...r.fields, [field]: value } } : r,
     ))
   }
 
   function toggleDelete(r: DraftRow) {
-    invalidateCheck()
+    touched()
     if (r.status === 'added') {
       // An added row never existed — striking it just removes it.
       setRows((rs) => rs.filter((x) => x.key !== r.key))
@@ -237,7 +288,7 @@ export default function ReviewTable({
   }
 
   function addRow() {
-    invalidateCheck()
+    touched()
     setRows((rs) => [...rs, {
       key: nextKey,
       status: 'added',
@@ -252,28 +303,15 @@ export default function ReviewTable({
     setNextKey((k) => k + 1)
   }
 
-  // Only touched rows enter the legacy review draft. Unchanged rows do not
-  // imply confirmation. Validated correction evidence is captured at export.
-  function buildReviewRows(): ReviewRowIn[] {
-    const out: ReviewRowIn[] = []
-    for (const r of rows) {
-      const note = r.note.trim()
-      if (r.status === 'deleted') {
-        out.push({ mark: r.original?.mark ?? '', status: 'deleted', note,
-                   original: r.original, corrected: null })
-      } else if (r.status === 'added') {
-        out.push({ mark: r.fields.mark, status: 'added', note,
-                   original: null, corrected: { ...r.fields } })
-      } else if (isEdited(r) || note) {
-        out.push({ mark: r.fields.mark, status: 'edited', note,
-                   original: r.original, corrected: { ...r.fields } })
-      }
-    }
-    return out
+  async function exportReviewed() {
+    if (!(await persist())) return
+    await onExportReviewed(currentBars())
   }
 
-  function exportReviewed() {
-    onExportReviewed(currentBars())
+  async function done() {
+    // Unsaved edits are stored first; if that fails, stay here with them.
+    if (!(await persist())) return
+    onDone(barChanged ? currentBars() : null)
   }
 
   const colCount = 6 + LEG_KEYS.length + optKeys.length + 2
@@ -283,38 +321,39 @@ export default function ReviewTable({
     if (r.status === 'deleted') {
       return <span className="rt-dead mono">{r.fields[field]}</span>
     }
-    return (
+    const vista = r.original?.[field] || '(blank)'
+    const input = (
       <input
         className={`rt-in ${cls}${changed ? ' is-changed' : ''}`}
         type="text"
-        disabled={busy}
         value={r.fields[field]}
         onChange={(e) => setField(r.key, field, e.target.value)}
-        title={changed ? `Was ${r.original![field] || '(blank)'}` : undefined}
+        title={changed ? `Vista: ${vista} → Changed: ${r.fields[field] || '(blank)'}` : undefined}
         aria-label={`${field} for ${r.fields.mark || 'new bar'}`}
       />
     )
+    if (!changed) return input
+    return (
+      <span className="rt-changed">
+        {input}
+        <span className="rt-was" aria-label={`Vista value ${vista}`}>Vista {vista}</span>
+      </span>
+    )
   }
+
+  // Group the change lines by bar for the "Review changes" list.
+  const grouped = useMemo(() => {
+    const m = new Map<string, ReviewChange[]>()
+    for (const c of changes) {
+      const list = m.get(c.mark)
+      if (list) list.push(c)
+      else m.set(c.mark, [c])
+    }
+    return [...m.entries()]
+  }, [changes])
 
   return (
     <div className="review-wrap">
-      <div className="review-head">
-        <span className="review-title">Review &amp; correct</span>
-        <span className="review-stats">
-          {hasCorrections
-            ? [
-                stats.edited ? `${stats.edited} corrected` : '',
-                stats.added ? `${stats.added} added` : '',
-                stats.deleted ? `${stats.deleted} deleted` : '',
-              ].filter(Boolean).join(' · ') || 'notes only'
-            : 'No draft changes. Opening review does not confirm output.'}
-        </span>
-        {savedId !== null && <span className="review-saved">draft saved</span>}
-      </div>
-
-      {structuralEdit && <p className="classic-review-message" role="alert">Added or deleted rows require reconciliation. Restore the source row set before checking, confirming or exporting. You can still save this draft.</p>}
-      {checkError && <p className="classic-review-message" role="alert">{checkError}</p>}
-
       <div className="table-wrap">
         <table className="barlist review-table">
           <thead>
@@ -336,7 +375,7 @@ export default function ReviewTable({
               <Fragment key={r.key}>
                 <tr className={
                   `rt-row${r.status === 'deleted' ? ' rt-row-deleted' : ''}` +
-                  `${r.status === 'added' ? ' rt-row-added' : ''}${r.sourceBar?.source_row_id === selectedRowId ? ' review-source-selected' : ''}`
+                  `${r.status === 'added' ? ' rt-row-added' : ''}${r.sourceBar?.source_row_id && r.sourceBar.source_row_id === selectedRowId ? ' review-source-selected' : ''}`
                 } onFocus={() => r.sourceBar?.source_row_id && onSelectSource?.(r.sourceBar.source_row_id)}>
                   <td>{cellInput(r, 'mark', 'rt-in-sm mono')}</td>
                   <td>{cellInput(r, 'size', 'rt-in-xs')}</td>
@@ -351,13 +390,14 @@ export default function ReviewTable({
                     <button
                       className={`rt-btn${r.note.trim() ? ' has-note' : ''}`}
                       onClick={() => patchRow(r.key, { noteOpen: !r.noteOpen })}
-                      title={r.note.trim() ? `Note: ${r.note}` : 'Add a note: why was this wrong?'}
+                      title={r.note.trim() ? `Note: ${r.note}` : 'Add a note about this bar'}
+                      aria-label={`Note for ${r.fields.mark || 'new bar'}`}
                     >✎</button>
                     <button
                       className="rt-btn"
-                      disabled={busy}
                       onClick={() => toggleDelete(r)}
-                      title={r.status === 'deleted' ? 'Restore this bar' : 'Strike this bar from the list'}
+                      title={r.status === 'deleted' ? 'Restore this bar' : 'Delete this bar'}
+                      aria-label={`${r.status === 'deleted' ? 'Restore' : 'Delete'} ${r.fields.mark || 'new bar'}`}
                     >{r.status === 'deleted' ? '↺' : '✕'}</button>
                   </td>
                 </tr>
@@ -368,8 +408,8 @@ export default function ReviewTable({
                         className="rt-note-in"
                         type="text"
                         value={r.note}
-                        placeholder={`Why is ${r.fields.mark || 'this bar'} wrong? e.g. "outside face leg is T+4 per D89A" (optional)`}
-                        onChange={(e) => patchRow(r.key, { note: e.target.value })}
+                        placeholder={`Why did ${r.fields.mark || 'this bar'} need changing? (optional)`}
+                        onChange={(e) => { touched(); patchRow(r.key, { note: e.target.value }) }}
                         autoFocus
                       />
                     </td>
@@ -381,74 +421,69 @@ export default function ReviewTable({
         </table>
       </div>
 
-      {onCheck && <section className="classic-correction-review" aria-label="Correction review">
-        <div className="classic-review-heading">
-          <h3>Detailer corrections</h3>
-          <button className="btn-export-main" disabled={busy || structuralEdit} onClick={() => void checkOrConfirm()}>
-            {busy ? 'Checking…' : 'Check corrections'}
-          </button>
+      <section className="rc-panel" aria-label="Review & Correct">
+        <div className="rc-head">
+          <h3 className="rc-title">Review &amp; Correct</h3>
+          <span className={`rc-status ${statusTone}`} role="status">{status}</span>
         </div>
-        <p>Check the current schedule before signing off. Checking prepares an export; it does not confirm corrections.</p>
-        {!checked && <p>Draft values above. Check corrections to compare against the recorded engine output.</p>}
-        {checked && checked.corrections.length === 0 && <p role="status">No corrections to confirm. Values match the engine output.</p>}
-        {checked?.corrections.map(c => <article key={c.id} className={`classic-correction${c.reviewed ? ' is-confirmed' : ''}`}
-          aria-label={`Correction for mark ${c.corrected_row.mark}`}>
-          <div className="classic-correction-heading">
-            <button className="classic-source-link" onClick={() => onSelectSource?.(c.source_row_id)}>
-              Mark {c.corrected_row.mark} · {c.corrected_row.size} · Qty {c.corrected_row.qty}
+        <p className="rc-lede">Review the generated barlist. Make any changes needed before export.</p>
+        <div className="rc-actions">
+          <div className="rc-actions-edit">
+            <button className="btn-export" onClick={addRow}>+ Add bar</button>
+            <button className="btn-export" onClick={() => setShowChanges((v) => !v)}
+              aria-expanded={showChanges} disabled={!changeCount && !showChanges}>
+              {showChanges ? 'Hide changes' : 'Review changes'}
             </button>
-            <span>{c.reviewed ? 'Confirmed correction' : 'Requires review'}</span>
+            <button className="btn-export" onClick={() => void persist()} disabled={saving || !dirty}>
+              Save changes
+            </button>
           </div>
-          <table className="classic-comparison">
-            <caption>Changed fields · recorded values</caption>
-            <thead><tr><th>Field</th><th>Engine value</th><th>Detailer value</th></tr></thead>
-            <tbody>{c.changed_fields.map(field => <tr key={field}>
-              <th>{field === 'length_in' ? 'Length (in)' : field.startsWith('leg_') ? `${field.slice(4, -3).toUpperCase()} (in)`
-                : ({ qty: 'Quantity', mark: 'Mark', size: 'Size', bend_type: 'Bend #', shape: 'Shape', notes: 'Notes' } as Record<string, string>)[field] ?? field}</th>
-              <td>{String(c.original_row[field] ?? '—')}</td><td>{String(c.corrected_row[field] ?? '—')}</td>
-            </tr>)}</tbody>
-          </table>
-          {checked.rows.find(r => r.correction_id === c.id)?.final_row?.review_flag &&
-            <p className="classic-review-message">{checked.rows.find(r => r.correction_id === c.id)?.final_row?.review_flag}</p>}
-          <button className="btn-export" disabled={busy || c.reviewed || structuralEdit || !onConfirm}
-            onClick={() => void checkOrConfirm(c)}>{c.reviewed ? 'Correction confirmed' : 'Confirm correction'}</button>
-        </article>)}
-        {!!checked?.corrections.some(c => c.reviewed) && <button className="btn-export" onClick={downloadCandidates}>Download reviewed candidates</button>}
-        <p className="classic-review-footnote">Use Export reviewed CSV for this draft, or Done to return to the schedule. Confirmation records your review of this exact correction. A reviewed candidate is not verified gold; curation is separate.</p>
-      </section>}
+          <div className="rc-actions-finish">
+            <button className="btn-export" onClick={() => void exportReviewed()} disabled={exporting || saving}>
+              {exporting ? 'Exporting…' : 'Export reviewed CSV'}
+            </button>
+            <button className="btn-export-main" onClick={() => void done()} disabled={saving}>Done</button>
+          </div>
+        </div>
 
-      <div className="review-footer">
-        <button className="btn-export rt-add" onClick={addRow} disabled={busy}>+ Add bar</button>
-        <input
-          className="review-overall-note"
-          type="text"
-          value={overallNote}
-          placeholder="Overall note (optional), e.g. checked against Dane's barlist of 7-14"
-          onChange={(e) => setOverallNote(e.target.value)}
-        />
-        <button
-          className="btn-export-main"
-          onClick={() => onSave(buildReviewRows(), overallNote.trim())}
-          disabled={saving || busy}
-        >
-          {saving ? 'Saving…' : savedId !== null ? 'Update review' : 'Save review'}
-        </button>
-        <button className="btn-export" onClick={exportReviewed} disabled={exporting || busy || structuralEdit}>
-          {exporting ? 'Exporting…' : 'Export reviewed CSV'}
-        </button>
-        <button
-          className="btn-export"
-          disabled={busy}
-          onClick={() => {
-            // Only rewrite the barlist when a bar actually changed; a pure
-            // exit (no edits) closes without disturbing the result or Ray.
-            const changed = stats.edited > 0 || stats.added > 0 || stats.deleted > 0
-            onDone(changed || checked
-              ? currentBars()
-              : null)
-          }}
-        >Done</button>
-      </div>
+        {showChanges && (
+          <div className="rc-changes" aria-label="Changes">
+            {grouped.length === 0 && <p className="rc-empty">No changes. The barlist matches Vista.</p>}
+            {grouped.map(([mark, list]) => (
+              <div key={mark} className="rc-group">
+                <div className="rc-group-mark">{
+                  list[0].kind === 'added' ? `Added bar ${mark}`
+                  : list[0].kind === 'deleted' ? `Removed bar ${mark}`
+                  : `Mark ${mark}`}</div>
+                {list.map((c) => (
+                  <div key={c.id} className={`rc-line rc-${c.kind}`}>
+                    <span className="rc-label">{c.label}</span>
+                    {c.kind === 'field' ? (
+                      <span className="rc-diff mono">
+                        <span className="rc-vista" title="Vista's value">{c.vista || '(blank)'}</span>
+                        <span className="rc-arrow" aria-hidden="true"> → </span>
+                        <span className="rc-new" title="Your value">{c.detailer || '(blank)'}</span>
+                      </span>
+                    ) : c.kind === 'note' ? (
+                      <span className="rc-note">“{c.detailer}”</span>
+                    ) : (
+                      <span className="rc-diff mono">{c.kind === 'added' ? c.detailer : c.vista}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ))}
+            <input
+              className="review-overall-note"
+              type="text"
+              value={overallNote}
+              placeholder="Note about these changes (optional)"
+              aria-label="Note about these changes"
+              onChange={(e) => { touched(); setOverallNote(e.target.value) }}
+            />
+          </div>
+        )}
+      </section>
     </div>
   )
 }

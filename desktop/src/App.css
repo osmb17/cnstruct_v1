@@ -5748,3 +5748,66 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 @media (min-width: 701px) {
   .mode-classic .review-footer { padding-right: 110px; }
 }
+
+/* ── Review & Correct (Classic) ──────────────────────────────────────────
+   One compact panel under the review grid: title + save state, one line of
+   copy, the actions, and the change list only when asked for. Changed cells
+   use the Classic redline; untouched cells are left alone. */
+.rc-panel {
+  border-top: 1px solid var(--cn-rule-light, #e5e2db);
+  padding: 12px 12px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.rc-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cn-ink, #1a1a1a);
+}
+.rc-status { font-size: 12px; color: var(--cn-ink-muted, #7a7a7a); font-variant-numeric: tabular-nums; }
+.rc-status.is-unsaved { color: var(--cn-redline, #b3261e); font-weight: 600; }
+.rc-status.is-saved { color: #2f6b3a; font-weight: 600; }
+.rc-lede { margin: 0; font-size: 12px; color: var(--cn-ink-secondary, #4a4a4a); }
+.rc-actions { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rc-actions-edit, .rc-actions-finish { display: flex; gap: 8px; flex-wrap: wrap; }
+.rc-panel .btn-export, .rc-panel .btn-export-main { padding: 6px 14px; font-size: 0.8rem; }
+.rc-panel button:disabled { opacity: 0.45; cursor: default; }
+.rc-changes {
+  border-top: 1px solid var(--cn-rule-light, #e5e2db);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rc-group-mark { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--cn-ink, #1a1a1a); }
+.rc-line { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; font-size: 12px; padding: 2px 0 2px 12px; }
+.rc-label { color: var(--cn-ink-secondary, #4a4a4a); }
+.rc-vista { color: var(--cn-ink-muted, #7a7a7a); }
+.rc-arrow { color: var(--cn-ink-muted, #7a7a7a); }
+.rc-new { color: var(--cn-redline, #b3261e); font-weight: 600; }
+.rc-added .rc-label, .rc-deleted .rc-label { color: var(--cn-redline, #b3261e); }
+.rc-note { font-style: italic; color: var(--cn-ink-secondary, #4a4a4a); }
+.rc-empty { margin: 0; font-size: 12px; color: var(--cn-ink-muted, #7a7a7a); }
+.review-table .rt-changed { display: flex; flex-direction: column; align-items: stretch; gap: 1px; }
+.review-table .rt-in.is-changed {
+  background: color-mix(in srgb, var(--cn-redline, #b3261e) 6%, #fff);
+  border-color: var(--cn-redline, #b3261e);
+  color: var(--cn-redline, #b3261e);
+  font-weight: 600;
+}
+.review-table .rt-was {
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.1;
+  color: var(--cn-ink-muted, #7a7a7a);
+  white-space: nowrap;
+  text-align: center;
+}
+
+/* Weekly Review: one line per changed field of a Classic correction. */
+.gc-diff .gc-change { display: block; }

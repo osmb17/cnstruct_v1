@@ -48,9 +48,10 @@ def _job_label(review: dict[str, Any]) -> str:
     """Human label for a review group: template plus whatever job ref exists."""
     ji = review.get("job_info") or {}
     bits = [review.get("template") or "(untitled)"]
-    ref = ji.get("Project") or ji.get("Job #") or ""
-    if ref:
-        bits.append(ref)
+    if ji.get("Project"):
+        bits.append(ji["Project"])
+    if ji.get("Job #"):
+        bits.append(f"#{ji['Job #']}")
     return " · ".join(bits)
 
 
@@ -77,6 +78,32 @@ def _row_summary(fields: dict[str, str]) -> str:
     return _summary(fields, keys) if keys else "(blank row)"
 
 
+# Detailer-facing names for the review-grid fields (Weekly Review diff lines).
+_FIELD_LABELS = {"mark": "Mark", "size": "Size", "qty": "Quantity", "length": "Length",
+                 "shape": "Shape", "bend": "Bend #", "notes": "Notes"}
+
+
+def _label(field: str) -> str:
+    return _FIELD_LABELS.get(field, field.upper() if len(field) == 1 else field)
+
+
+def _changes(status: str, orig: dict[str, str], corr: dict[str, str],
+             changed: list[str]) -> list[dict[str, str]]:
+    """Per-field Vista → detailer lines for one review row.
+
+    Edited rows list only the changed fields; an added bar lists what the
+    detailer entered (Vista had nothing); a deleted bar lists what Vista had.
+    """
+    if status == "added":
+        keys = [k for k in _FIELD_ORDER if corr.get(k)]
+        return [{"field": k, "label": _label(k), "vista": "", "detailer": corr[k]} for k in keys]
+    if status == "deleted":
+        keys = [k for k in ("mark", "size", "qty", "length", "shape") if orig.get(k)]
+        return [{"field": k, "label": _label(k), "vista": orig[k], "detailer": ""} for k in keys]
+    return [{"field": k, "label": _label(k), "vista": orig.get(k, ""),
+             "detailer": corr.get(k, "")} for k in changed]
+
+
 def _curation(row: dict[str, Any]) -> dict[str, Any]:
     cur = row.get("curation")
     return cur if isinstance(cur, dict) else {}
@@ -99,6 +126,7 @@ def flatten_reviews(
         for idx, row in enumerate(review.get("rows") or []):
             status = row.get("status", "edited")
             orig, corr = _fields_of(row.get("original")), _fields_of(row.get("corrected"))
+            changed: list[str] = []
             if status == "added":
                 field, old, new = "added row", "", _row_summary(corr)
             elif status == "deleted":
@@ -119,6 +147,13 @@ def flatten_reviews(
                 "feed_to_gold": False,
                 "curation_status": _curation(row).get("status") or "pending",
                 "created_at": created,
+                # Classic-only detail for the Weekly Review diff (PRO items
+                # simply lack these keys): which bar, and Vista vs detailer.
+                "mark": row.get("mark") or corr.get("mark") or orig.get("mark") or "",
+                "status": status,
+                "changes": _changes(status, orig, corr, changed),
+                "source_run_id": review.get("source_run_id") or "",
+                "source_row_id": row.get("source_row_id") or "",
             })
     return corrections, job_feedback
 

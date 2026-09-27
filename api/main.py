@@ -343,10 +343,17 @@ class ReviewRowIn(BaseModel):
     note: str = ""
     original: Optional[dict[str, Any]] = None    # None for added rows
     corrected: Optional[dict[str, Any]] = None   # None for deleted rows
+    # Engine row identity (classic_evidence source row) — "" for added rows.
+    source_row_id: str = ""
 
 
 class SaveReviewRequest(BaseModel):
     id: Optional[int] = None      # re-save from the same session updates in place
+    # One logical correction session per engine run: Save, Export reviewed CSV
+    # and Done all upsert the same review row by this key (idempotent), so the
+    # correction reaches Weekly Review exactly once. "" = legacy behaviour.
+    session_key: str = ""
+    source_run_id: str = ""       # the immutable engine run the edits are against
     source: str = "classic"       # classic (engine run) | pro (extraction job)
     template: str = ""            # template name (classic) or source PDF (pro)
     job_info: dict[str, str] = {}
@@ -1928,6 +1935,8 @@ def _review_to_store(req: SaveReviewRequest) -> dict[str, Any]:
         "overall_note": req.overall_note.strip(),
         "row_count": max(0, int(req.row_count)),
         "rows": [r.model_dump() for r in req.rows],
+        "session_key": req.session_key.strip()[:200],
+        "source_run_id": req.source_run_id.strip()[:200],
     }
 
 

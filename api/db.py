@@ -133,6 +133,10 @@ TABLES: dict[str, dict[str, str]] = {
         "rows":             "JSONB NOT NULL DEFAULT '[]'",
         "row_count":        "INTEGER NOT NULL DEFAULT 0",
         "correction_count": "INTEGER NOT NULL DEFAULT 0",
+        # One review row per Classic correction session (engine run); Save,
+        # Export and Done upsert by it. '' = legacy / PRO reviews.
+        "session_key":      "TEXT NOT NULL DEFAULT ''",
+        "source_run_id":    "TEXT NOT NULL DEFAULT ''",
     },
     # Contractor orders submitted through the public order link (api/orders.py).
     # The engine summary (weight/bars/marks) is computed at submit time — the
@@ -196,6 +200,8 @@ TABLES: dict[str, dict[str, str]] = {
 _INDEXES = (
     "CREATE INDEX IF NOT EXISTS runs_user_idx ON runs (clerk_user_id, id DESC)",
     "CREATE INDEX IF NOT EXISTS reviews_user_idx ON reviews (clerk_user_id, id DESC)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS reviews_session_idx ON reviews (clerk_user_id, session_key) "
+    "WHERE session_key <> ''",
     "CREATE INDEX IF NOT EXISTS orders_user_idx ON orders (clerk_user_id, id DESC)",
     "CREATE UNIQUE INDEX IF NOT EXISTS order_links_token_idx ON order_links (token)",
     "CREATE INDEX IF NOT EXISTS order_links_user_idx ON order_links (clerk_user_id)",
@@ -425,7 +431,18 @@ def save_review(user_id, review: dict, review_id=None) -> int:
         review.get("overall_note", ""), Json(rows),
         int(review.get("row_count", 0)), len(rows),
     )
+    session_key = (review.get("session_key") or "").strip()
+    run_id = review.get("source_run_id") or ""
     with _conn() as c, c.cursor() as cur:
+        if session_key:
+            # Idempotent session upsert (mirrors api/history.py).
+            cur.execute(
+                "SELECT id FROM reviews WHERE clerk_user_id = %s AND session_key = %s",
+                (user_id, session_key),
+            )
+            hit = cur.fetchone()
+            if hit is not None:
+                review_id = int(hit[0])
         if review_id is not None:
             # Re-save replaces rows wholesale; carry triage over from the old
             # rows so 'Update review' can't wipe the week's curation work.
@@ -450,12 +467,19 @@ def save_review(user_id, review: dict, review_id=None) -> int:
                 (*vals, int(review_id), user_id),
             )
             if cur.rowcount:
+                if session_key:
+                    cur.execute(
+                        """UPDATE reviews SET session_key = %s, source_run_id = %s
+                           WHERE id = %s AND clerk_user_id = %s AND session_key = ''""",
+                        (session_key, run_id, int(review_id), user_id),
+                    )
                 return int(review_id)
         cur.execute(
             """INSERT INTO reviews (clerk_user_id, source, template, project, job_number,
-                   detailer, pro_job_id, inputs, overall_note, rows, row_count, correction_count)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
-            (user_id, *vals),
+                   detailer, pro_job_id, inputs, overall_note, rows, row_count, correction_count,
+                   session_key, source_run_id)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+            (user_id, *vals, session_key, run_id),
         )
         return int(cur.fetchone()[0])
 
@@ -514,7 +538,7 @@ def list_reviews_full(user_id, limit: int = 200):
     with _conn() as c, c.cursor() as cur:
         cur.execute(
             """SELECT id, to_char(updated_at, 'YYYY-MM-DD HH24:MI'), source, template,
-                      project, job_number, detailer, overall_note, rows
+                      project, job_number, detailer, overall_note, rows, source_run_id
                FROM reviews WHERE clerk_user_id = %s
                ORDER BY updated_at DESC, id DESC LIMIT %s""",
             (user_id, limit),
@@ -528,6 +552,7 @@ def list_reviews_full(user_id, limit: int = 200):
                 "id": r[0], "created_at": r[1], "source": r[2], "template": r[3],
                 "job_info": {"Project": r[4], "Job #": r[5], "Detailer": r[6]},
                 "overall_note": r[7], "rows": rows or [],
+                "source_run_id": r[9] or "",
             })
         return out
 

@@ -80,6 +80,8 @@ _TABLES: dict[str, dict[str, str]] = {
         "rows_json":        "TEXT",
         "row_count":        "INTEGER",
         "correction_count": "INTEGER",
+        "session_key":      "TEXT",
+        "source_run_id":    "TEXT",
     },
     "orders": {
         "id":              "INTEGER PRIMARY KEY AUTOINCREMENT",
@@ -129,6 +131,9 @@ def _connect() -> sqlite3.Connection:
         for name, ddl in cols.items():
             if name not in have:
                 conn.execute(f'ALTER TABLE {table} ADD COLUMN "{name}" {ddl}')
+    # One review row per Classic correction session (see save_review).
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS reviews_session_idx ON reviews "
+                 "(session_key) WHERE session_key IS NOT NULL AND session_key <> ''")
     return conn
 
 
@@ -238,7 +243,17 @@ def save_review(review: dict, review_id: int | None = None) -> int:
         review.get("overall_note", ""), json.dumps(rows),
         int(review.get("row_count", 0)), len(rows),
     )
+    session_key = (review.get("session_key") or "").strip()
     with _connect() as conn:
+        if session_key:
+            # Idempotent session upsert: Save, Export and Done from the same
+            # Classic session (and a re-save after a page refresh) all land on
+            # the one review row that already carries this key.
+            hit = conn.execute(
+                "SELECT id FROM reviews WHERE session_key = ?", (session_key,)
+            ).fetchone()
+            if hit is not None:
+                review_id = int(hit[0])
         if review_id is not None:
             # Re-save replaces rows wholesale; carry triage over from the old
             # rows so 'Update review' can't wipe the week's curation work.
@@ -257,13 +272,20 @@ def save_review(review: dict, review_id: int | None = None) -> int:
                 (now, *vals, int(review_id)),
             )
             if cur.rowcount:
+                if session_key:
+                    conn.execute(
+                        """UPDATE reviews SET session_key = ?, source_run_id = ?
+                           WHERE id = ? AND (session_key IS NULL OR session_key = '')""",
+                        (session_key, review.get("source_run_id") or "", int(review_id)),
+                    )
                 return int(review_id)
         cur = conn.execute(
             """INSERT INTO reviews
                (created_at, updated_at, source, template, project, job_number, detailer,
-                pro_job_id, inputs_json, overall_note, rows_json, row_count, correction_count)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (now, now, *vals),
+                pro_job_id, inputs_json, overall_note, rows_json, row_count, correction_count,
+                session_key, source_run_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (now, now, *vals, session_key or None, review.get("source_run_id") or ""),
         )
         return int(cur.lastrowid)
 
@@ -486,7 +508,7 @@ def list_reviews_full(limit: int = 200) -> list[dict[str, Any]]:
     with _connect() as conn:
         rows = conn.execute(
             """SELECT id, updated_at, source, template, project, job_number,
-                      detailer, overall_note, rows_json
+                      detailer, overall_note, rows_json, source_run_id
                FROM reviews ORDER BY updated_at DESC, id DESC LIMIT ?""",
             (limit,),
         ).fetchall()
@@ -495,6 +517,7 @@ def list_reviews_full(limit: int = 200) -> list[dict[str, Any]]:
             "id": r[0], "created_at": r[1], "source": r[2], "template": r[3],
             "job_info": {"Project": r[4], "Job #": r[5], "Detailer": r[6]},
             "overall_note": r[7], "rows": json.loads(r[8] or "[]"),
+            "source_run_id": r[9] or "",
         }
         for r in rows
     ]

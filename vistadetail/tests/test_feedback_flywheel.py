@@ -68,7 +68,7 @@ class TestFlatten:
 
     def test_job_label_and_ids(self):
         corrections, _ = feedback.flatten_reviews([_sample_review()])
-        assert corrections[0]["filename"] == "Straight Headwall · SM3273"
+        assert corrections[0]["filename"] == "Straight Headwall · SM3273 · #42"
         assert feedback.parse_classic_job_id("classic-7") == 7
         assert feedback.parse_classic_job_id("CN_20260714_x") is None
         assert feedback.parse_classic_job_id("classic-notanum") is None

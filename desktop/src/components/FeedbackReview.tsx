@@ -10,7 +10,15 @@ import ProUnavailable from './ProUnavailable'
 //   classic — Review & correct edits from the main API (always available)
 //   pro     — CnstructPRO extraction edits (only when that backend is running)
 type Origin = 'classic' | 'pro'
-type MergedCorrection = FeedbackCorrection & { origin: Origin }
+// Classic items also carry the bar and a per-field Vista → detailer diff
+// (api/feedback.py); PRO items don't.
+interface FieldChange { field: string; label: string; vista: string; detailer: string }
+type MergedCorrection = FeedbackCorrection & {
+  origin: Origin
+  mark?: string
+  status?: string
+  changes?: FieldChange[]
+}
 
 // Weekly customer-feedback review — the bank the team triages at the end of
 // the week. Every customer edit shows up here (not just gold-flagged ones),
@@ -287,11 +295,26 @@ export default function FeedbackReview({ onClose }: Props) {
                       <label key={k} className={`gc-row${selected.has(k) ? ' is-selected' : ''}`}>
                         <input type="checkbox" checked={selected.has(k)} onChange={() => toggle(k)} />
                         <span className="gc-field mono">
-                          row {c.row_idx} · {FIELD_LABELS[c.field] ?? c.field}
+                          {c.status === 'added' ? `Added bar ${c.mark ?? ''}`
+                            : c.status === 'deleted' ? `Removed bar ${c.mark ?? ''}`
+                            : c.mark ? `Mark ${c.mark}${c.changes?.length ? '' : ` · ${FIELD_LABELS[c.field] ?? c.field}`}`
+                            : `row ${c.row_idx} · ${FIELD_LABELS[c.field] ?? c.field}`}
                         </span>
-                        <span className="gc-diff mono">
-                          {cellOr(c.old_value)} → {cellOr(c.new_value)}
-                        </span>
+                        {c.status === 'edited' && c.changes?.length ? (
+                          // What Vista generated vs what the detailer accepted.
+                          <span className="gc-diff mono">
+                            {c.changes.map((x) => (
+                              <span key={x.field} className="gc-change">
+                                <span className="dim">{x.label}</span>{' '}
+                                Vista {cellOr(x.vista)} → Detailer {cellOr(x.detailer)}
+                              </span>
+                            ))}
+                          </span>
+                        ) : (
+                          <span className="gc-diff mono">
+                            {cellOr(c.old_value)} → {cellOr(c.new_value)}
+                          </span>
+                        )}
                         <span className="gc-note-cell">
                           {c.note ? <span className="rv-note">“{c.note}”</span> : <span className="dim">no note</span>}
                         </span>
