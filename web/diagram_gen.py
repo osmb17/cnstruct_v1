@@ -872,8 +872,8 @@ def _draw_g2exptop_height_key(ax, hx: float, H: float, *,
     Placed by the caller (right of the Y dimension on the Top Slab Plan);
     y_top / y_bot are grade and bottom of box in plot units. Heights come from the engine's
     g2exptop_box_height(), so TOTAL HEIGHT here == the H_box the D72G Table C
-    row was picked from. Blank Total Height reads "NOT ENTERED — USING H
-    (<H>)", so the fallback never reads as a user-entered height.
+    row was picked from. Blank Total Height shows the label with no value
+    (the engine's H fallback is reported by the barlist warning instead).
     """
     from vistadetail.engine.rules.inlet_wall_rules import g2exptop_box_height
     h_box, entered = g2exptop_box_height(_LIVE_PARAMS.get("total_height_ft"), H)
@@ -913,9 +913,10 @@ def _draw_g2exptop_height_key(ax, hx: float, H: float, *,
             f"H\n{_fmt_dim_value('wall_height_ft', H)}", ha="right", va="center",
             fontsize=8, color=_LABEL, fontweight="bold", linespacing=1.2)
 
-    tot_val = _fmt_dim_value('total_height_ft', h_box)
-    tot_lbl = (f"TOTAL HEIGHT\n{tot_val}" if entered
-               else f"TOTAL HEIGHT\nNOT ENTERED —\nUSING H ({tot_val})")
+    # Entered: "TOTAL HEIGHT" + its value. Blank: the label alone (Waldo
+    # 2026-09-27); the barlist warning already says H picked the Table C row.
+    tot_lbl = (f"TOTAL HEIGHT\n{_fmt_dim_value('total_height_ft', h_box)}"
+               if entered else "TOTAL HEIGHT")
     _ext_dim_v(ax, y_bot, y_top, x0 + w, x0 + w + 0.40, tot_lbl, fontsize=8,
                spot=_hs("total_height_ft", label="Total Height",
                         value=(_fmt_dim_value('total_height_ft', h_box)
@@ -7926,7 +7927,7 @@ def _sect_g2_exp_top_cc() -> bytes | None:
 
     The value is printed here (Waldo 2026-09-26), an exception to the
     letter-only rule for traced sections, because Total H drives the wall
-    steel. Blank Total Height prints the H fallback marked "(= H)" and the
+    steel. Blank Total Height prints the label alone (no value) and the
     click-to-edit prefill stays blank, so nothing reads as user-entered."""
     from vistadetail.engine.rules.inlet_wall_rules import g2exptop_box_height
     h_box, entered = g2exptop_box_height(
@@ -7934,7 +7935,7 @@ def _sect_g2_exp_top_cc() -> bytes | None:
         float(_LIVE_PARAMS.get("wall_height_ft") or 0.0))
     val = _fmt_dim_value("total_height_ft", h_box)
     return _sect_g2(height_field="total_height_ft", height_letter="Total H",
-                    height_text=f"Total H\n{val}" + ("" if entered else "\n(= H)"),
+                    height_text=f"Total H\n{val}" if entered else "Total H",
                     height_prefill=val if entered else "")
 
 

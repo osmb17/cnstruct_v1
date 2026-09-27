@@ -150,11 +150,12 @@ def test_diagram_total_height_equals_engine_value(monkeypatch, total, shown):
     assert f"TOTAL HEIGHT\n{shown}" in texts
 
 
-def test_diagram_blank_total_shows_resolved_h(monkeypatch):
-    """Blank: the plan dimensions the H the engine fell back to, marked as such."""
+def test_diagram_blank_total_shows_label_only(monkeypatch):
+    """Blank: TOTAL HEIGHT with no value; the engine still falls back to H."""
     raw, *_ = _run(None)
     texts = _diagram_texts(monkeypatch, raw)
-    assert "TOTAL HEIGHT\nNOT ENTERED —\nUSING H (5'-11\")" in texts
+    assert "TOTAL HEIGHT" in texts
+    assert not any(t.startswith("TOTAL HEIGHT\n") for t in texts)
     assert not any(t.startswith("Total =") for t in texts)
 
 
@@ -207,11 +208,11 @@ def test_cc_total_h_equals_engine_and_top(monkeypatch, total, shown):
     assert f"TOTAL HEIGHT\n{shown}" in _diagram_texts(monkeypatch, raw)
 
 
-def test_cc_blank_total_uses_h_fallback_not_blank(monkeypatch):
+def test_cc_blank_total_shows_label_only(monkeypatch):
     raw, *_ = _run(None)
     texts, spots = _cc_texts(monkeypatch, raw)
-    assert "Total H\n5'-11\"\n(= H)" in texts
-    assert "H" not in texts and "Total H" not in texts      # no bare/blank label
+    assert "Total H" in texts                               # label, no value
+    assert "H" not in texts                                 # never the Top's H
     # click-to-edit prefill stays blank: the fallback is not "entered"
     assert spots and all(s.get("value", "") == "" for s in spots)
 
@@ -297,4 +298,4 @@ def test_plan_explains_heights_only_in_the_key(monkeypatch, total):
     assert "H\n5'-11\"" in texts
     assert "HEIGHTS (N.T.S.)" in texts
     assert {"TOP OF GRADE", "BOTTOM\nOF BOX"} <= set(texts)
-    assert any(t.startswith("TOTAL HEIGHT\n") for t in texts)
+    assert any(t.startswith("TOTAL HEIGHT") for t in texts)
