@@ -32,7 +32,7 @@ class GT4InletTemplate(BaseTemplate):
         )
         self.inputs = [
             InputField("y_dim_ft", float, label="H -- Inlet Height (ft)",
-                       min=2.0, max=6.5, default=6.5,
+                       min=1.0, max=6.5, default=6.5,
                        hint="Grate to flowline. Max 6'-6\" for a standard GT4."),
             InputField("wall_thick_in", float, label="T -- Wall Thickness (in)",
                        min=8.0, max=12.0, default=8.0,
