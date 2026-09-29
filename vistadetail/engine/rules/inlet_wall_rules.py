@@ -588,12 +588,12 @@ def rule_g2_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [
         BarRow(mark="V1", size=v_size, qty=qty_v1, length_in=v1_len,
                shape="L", leg_a_in=slab_in, leg_b_in=v1_b,
-               notes="H(+15\") wall leg + 12\" slab tail @5oc "
+               notes="Verts @5oc, 12\" slab tail "
                      "(bend over 10\" after 1st pour)",
                source_rule="rule_g2_verticals"),
         BarRow(mark="V2", size=v_size, qty=qty_v2, length_in=v2_len,
                shape="L", leg_a_in=slab_in, leg_b_in=v2_b,
-               notes="H(+5\") wall leg + 12\" slab tail @5oc, grate side, "
+               notes="Verts @5oc, grate side, 12\" slab tail, "
                      "no bend at top",
                source_rule="rule_g2_verticals"),
     ]
@@ -723,14 +723,14 @@ def rule_g2_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         BarRow(mark="PB1", size="#6", qty=qty_pb1, length_in=pb1_len,
                shape="U", leg_a_in=_PIPE_BAR_LEG_IN, leg_b_in=span,
                leg_g_in=_PIPE_BAR_LEG_IN,
-               notes=f"Pipe opening top & bottom, {pipe_wall} wall span"
-                     f"(={fmt_inches(span)}) + 1'-2\" legs EE",
+               notes=f"Pipe opening top & bottom, {pipe_wall} wall span, "
+                     f"1'-2\" legs EE",
                source_rule="rule_g2_pipe_bars"),
         BarRow(mark="PB2", size="#6", qty=qty_pb2, length_in=pb2_len,
                shape="T9", bend_type="T9",
                leg_a_in=_PIPE_DIAG_END_IN, leg_b_in=_PIPE_DIAG_MID_IN,
                leg_g_in=_PIPE_DIAG_END_IN,
-               notes="Pipe opening diagonal 2'-4\" + 1'-10\"(45°) + 2'-4\", "
+               notes="Pipe opening diagonal (45°), "
                      "4 per pipe (24\" OD)",
                source_rule="rule_g2_pipe_bars"),
     ]
@@ -1005,11 +1005,11 @@ def rule_g2exp_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [
         BarRow(mark="BM1", size="#5", qty=qty_bm1, length_in=yb,
                shape="Str",
-               notes=f"Y B matt @5oc: spans yb(=Y_exp−6\")={fmt_inches(yb)}",
+               notes="Y B matt @5oc",
                source_rule="rule_g2exp_bottom_mat"),
         BarRow(mark="BM2", size="#5", qty=qty_bm2, length_in=xb,
                shape="Str",
-               notes=f"X B matt @5oc: spans xb(=X−6\")={fmt_inches(xb)}",
+               notes="X B matt @5oc",
                source_rule="rule_g2exp_bottom_mat"),
     ]
 
@@ -1063,8 +1063,7 @@ def rule_g2exp_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
              zone: str) -> BarRow:
         return BarRow(mark=mark, size=size, qty=qty, length_in=span + 2 * leg,
                       shape="U", leg_a_in=leg, leg_b_in=span, leg_g_in=leg,
-                      notes=f"{axis} Horz {zone}: {fmt_inches(span)} "
-                            f"+ 1'-0\" legs EE",
+                      notes=f"{axis} Horz {zone}, 1'-0\" legs EE",
                       source_rule="rule_g2exp_horizontals")
 
     if merged:
@@ -1192,14 +1191,14 @@ def rule_g2exp_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         BarRow(mark="PB1", size="#6", qty=qty_pb1, length_in=pb1_len,
                shape="U", leg_a_in=_PIPE_BAR_LEG_IN, leg_b_in=span,
                leg_g_in=_PIPE_BAR_LEG_IN,
-               notes=f"Pipe opening top & bottom, {pipe_wall} wall span"
-                     f"(={fmt_inches(span)}) + 1'-2\" legs EE",
+               notes=f"Pipe opening top & bottom, {pipe_wall} wall span, "
+                     f"1'-2\" legs EE",
                source_rule="rule_g2exp_pipe_bars"),
         BarRow(mark="PB2", size="#6", qty=qty_pb2, length_in=pb2_len,
                shape="T9", bend_type="T9",
                leg_a_in=_PIPE_DIAG_END_IN, leg_b_in=_PIPE_DIAG_MID_IN,
                leg_g_in=_PIPE_DIAG_END_IN,
-               notes="Pipe opening diagonal 2'-4\" + 1'-10\"(45°) + 2'-4\", "
+               notes="Pipe opening diagonal (45°), "
                      "4 per pipe (24\" OD)",
                source_rule="rule_g2exp_pipe_bars"),
     ]
@@ -1257,13 +1256,12 @@ def rule_g2exp_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [
         BarRow(mark="V1", size=size, qty=qty_v1 * n, length_in=slab_in + v1_b,
                shape="L", leg_a_in=slab_in, leg_b_in=v1_b,
-               notes=f"Vert @4.5oc: H(={fmt_inches(h_in)}) + 15\" wall leg "
-                     f"+ 1'-0\" slab tail — bend over 10\" after 1st concrete pour",
+               notes="Vert @4.5oc, 1'-0\" slab tail — bend over 10\" "
+                     "after 1st concrete pour",
                source_rule="rule_g2exp_verticals"),
         BarRow(mark="V2", size=size, qty=qty_v2 * n, length_in=slab_in + v2_b,
                shape="L", leg_a_in=slab_in, leg_b_in=v2_b,
-               notes=f"Vert on grateside @4.5oc: H(={fmt_inches(h_in)}) + 5\" wall leg "
-                     f"+ 1'-0\" slab tail — no bend at top",
+               notes="Vert on grateside @4.5oc, 1'-0\" slab tail — no bend at top",
                source_rule="rule_g2exp_verticals"),
     ]
 
@@ -1319,23 +1317,19 @@ def rule_g2exp_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         return [
             BarRow(mark="A1", size="#5", qty=qty_a, length_in=total,
                    shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span, leg_g_in=_AB_TAIL_IN,
-                   notes=f"A Bars @5oc: X_ext(={fmt_inches(p.x_ext_in)}) - 4 1/2\" "
-                         f"= {fmt_inches(span)}, 8\" U-tails",
+                   notes="A Bars @5oc, X span, 8\" U-tails",
                    source_rule="rule_g2exp_ab_bars", review_flag=flag),
             BarRow(mark="B1", size="#4", qty=qty_b, length_in=total,
                    shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span, leg_g_in=_AB_TAIL_IN,
-                   notes=f"B Bars @6oc: X_ext(={fmt_inches(p.x_ext_in)}) - 4 1/2\" "
-                         f"= {fmt_inches(span)}, 8\" U-tails",
+                   notes="B Bars @6oc, X span, 8\" U-tails",
                    source_rule="rule_g2exp_ab_bars", review_flag=flag),
             BarRow(mark="A2", size="#5", qty=qty_a2, length_in=total_y,
                    shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span_y, leg_g_in=_AB_TAIL_IN,
-                   notes=f"A Bars @5oc: Y_ext(={fmt_inches(p.y_ext_in)}) - 4 1/2\" "
-                         f"= {fmt_inches(span_y)}, 8\" U-tails",
+                   notes="A Bars @5oc, Y span, 8\" U-tails",
                    source_rule="rule_g2exp_ab_bars", review_flag=flag_y),
             BarRow(mark="B2", size="#4", qty=qty_b2, length_in=total_y,
                    shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span_y, leg_g_in=_AB_TAIL_IN,
-                   notes=f"B Bars @6oc: Y_ext(={fmt_inches(p.y_ext_in)}) - 4 1/2\" "
-                         f"= {fmt_inches(span_y)}, 8\" U-tails",
+                   notes="B Bars @6oc, Y span, 8\" U-tails",
                    source_rule="rule_g2exp_ab_bars", review_flag=flag_y),
         ]
 
@@ -1352,13 +1346,11 @@ def rule_g2exp_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         bars += [
             BarRow(mark="A1", size="#5", qty=qty_a_reg, length_in=p.ab_bar_len_reg,
                    shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span_reg, leg_g_in=_AB_TAIL_IN,
-                   notes=f"A Bars @5oc over L1(={fmt_inches(p.gut_dim)}): "
-                         f"span {fmt_inches(span_reg)} + 8\" U-tails",
+                   notes="A Bars @5oc over L1, 8\" U-tails",
                    source_rule="rule_g2exp_ab_bars"),
             BarRow(mark="B1", size="#4", qty=qty_b_reg, length_in=p.ab_bar_len_reg,
                    shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span_reg, leg_g_in=_AB_TAIL_IN,
-                   notes=f"B Bars @12oc over L1(={fmt_inches(p.gut_dim)}): "
-                         f"span {fmt_inches(span_reg)} + 8\" U-tails",
+                   notes="B Bars @12oc over L1, 8\" U-tails",
                    source_rule="rule_g2exp_ab_bars"),
         ]
     else:
@@ -1376,13 +1368,11 @@ def rule_g2exp_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         bars += [
             BarRow(mark="A2", size="#5", qty=qty_a_notch, length_in=p.ab_bar_len_notch,
                    shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span_notch, leg_g_in=_AB_TAIL_IN,
-                   notes=f"A Bars @5oc over E(={fmt_inches(p.notch_dim)}), 2 strips: "
-                         f"span {fmt_inches(span_notch)} + 8\" U-tails",
+                   notes="A Bars @5oc over E, 2 strips, 8\" U-tails",
                    source_rule="rule_g2exp_ab_bars"),
             BarRow(mark="B2", size="#4", qty=qty_b_notch, length_in=p.ab_bar_len_notch,
                    shape="U", leg_a_in=_AB_TAIL_IN, leg_b_in=span_notch, leg_g_in=_AB_TAIL_IN,
-                   notes=f"B Bars @12oc over E(={fmt_inches(p.notch_dim)}), 2 strips: "
-                         f"span {fmt_inches(span_notch)} + 8\" U-tails",
+                   notes="B Bars @12oc over E, 2 strips, 8\" U-tails",
                    source_rule="rule_g2exp_ab_bars"),
         ]
     else:
@@ -1589,13 +1579,11 @@ def rule_g2top_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [
         BarRow(mark="V1", size="#5", qty=qty_v1, length_in=v1_len,
                shape="L", leg_a_in=tail_in, leg_b_in=v_body,
-               notes=f"Inside verts @5oc: 0'-10\"(tail) + H(={fmt_inches(h_in)})+1'-0\" "
-                     f"= {fmt_inches(v1_len)}",
+               notes="Inside verts @5oc, 0'-10\" tail",
                source_rule="rule_g2top_verticals"),
         BarRow(mark="V2", size="#5", qty=qty_v2, length_in=v2_len,
                shape="Str",
-               notes=f"Verticals Grate Side @5oc, straight: H(={fmt_inches(h_in)}) + 1'-0\" "
-                     f"= {fmt_inches(v2_len)}",
+               notes="Verticals Grate Side @5oc, straight",
                source_rule="rule_g2top_verticals"),
     ]
 
@@ -1811,7 +1799,7 @@ def rule_g2exptop_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
     bars = [BarRow(
         mark="RA1", size="#5", qty=qty_ra1, length_in=ra1_deck + vert,
         shape="L", leg_a_in=ra1_deck, leg_b_in=vert,
-        notes=f"Outside right angle L1 @6oc: gut + H(={fmt_inches(h_in)})−2\"",
+        notes="Outside right angle L1 @6oc",
         source_rule="rule_g2exptop_right_angle",
     )]
 
@@ -1823,7 +1811,7 @@ def rule_g2exptop_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
         bars.append(BarRow(
             mark="RA2", size="#5", qty=qty_ra2, length_in=ra2_deck + vert,
             shape="L", leg_a_in=ra2_deck, leg_b_in=vert,
-            notes=f"Outside right angle L2 @6oc: T + H(={fmt_inches(h_in)})−2\"",
+            notes="Outside right angle L2 @6oc",
             source_rule="rule_g2exptop_right_angle",
             review_flag="RA2 deck = T calibrated to Ds 8 J (0'-10\") — verify next size",
         ))
@@ -1880,12 +1868,10 @@ def rule_g2exptop_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [
         BarRow(mark="V1", size=size, qty=qty_v1, length_in=foot + body,
                shape="L", leg_a_in=foot, leg_b_in=body,
-               notes=f"Inside verts @{sp_txt}oc: {fmt_inches(foot)} foot + "
-                     f"H(={fmt_inches(h_in)})+{body_txt}",
+               notes=f"Inside verts @{sp_txt}oc, {fmt_inches(foot)} foot",
                source_rule="rule_g2exptop_verticals", review_flag=flag),
         BarRow(mark="V2", size=size, qty=qty_v2, length_in=body,
                shape="Str",
-               notes=f"Grate verts @{sp_txt}oc: H(={fmt_inches(h_in)}) + {body_txt} "
-                     f"= {fmt_inches(body)}",
+               notes=f"Grate verts @{sp_txt}oc, straight",
                source_rule="rule_g2exptop_verticals", review_flag=flag),
     ]

@@ -112,7 +112,7 @@ def rule_rect_cage_longs(p: Params, log: ReasoningLogger) -> list[BarRow]:
         return [BarRow(
             mark="L1", size=p.long_bar_size, qty=qty, length_in=geo.length_in,
             shape=geo.shape, bend_type=geo.bend_type, leg_a_in=geo.leg_a_in, leg_b_in=geo.leg_b_in,
-            notes=f"Cage longs, L(={fmt_inches(length_in)}) − 6\" + {fmt_inches(hook)} hook (drawing)",
+            notes=f"Cage longs, {fmt_inches(hook)} hook (drawing)",
             source_rule="rule_rect_cage_longs",
             review_flag="hooked longs: main segment is cage length - 6\"; confirm it against the footing depth",
         )]
@@ -123,7 +123,7 @@ def rule_rect_cage_longs(p: Params, log: ReasoningLogger) -> list[BarRow]:
         qty=qty,
         length_in=bar_len,
         shape="Str",
-        notes=f"Cage longs, L(={fmt_inches(length_in)}) − 6\"",
+        notes="Cage longs",
         source_rule="rule_rect_cage_longs",
     )]
 
@@ -152,7 +152,7 @@ def _linked_longs(p: Params, log: ReasoningLogger, link: "pl.VerticalRun", qty: 
                    source="RectCageRules")
         return [BarRow(mark="L1", size=p.long_bar_size, qty=qty, length_in=geo.length_in,
                        shape=geo.shape, bend_type=geo.bend_type, leg_a_in=geo.leg_a_in, leg_b_in=geo.leg_b_in,
-                       notes=f"{why}; + {fmt_inches(hook)} hook (drawing)",
+                       notes=f"{why}; {fmt_inches(hook)} hook (drawing)",
                        source_rule="rule_rect_cage_longs", review_flag=flag)]
     log.result("L1", f"{p.long_bar_size} x {qty} @ {fmt_inches(run)} [long, linked]", source="RectCageRules")
     return [BarRow(mark="L1", size=p.long_bar_size, qty=qty, length_in=run, shape="Str", notes=why,
@@ -206,7 +206,7 @@ def rule_rect_cage_ties(p: Params, log: ReasoningLogger) -> list[BarRow]:
             source="RectCageRules",
         )
     note = (f"Closed stirrups @{p.tie_spacing_in:.0f}\" oc"
-            + (" + 2 in top 5\"" if conf else "")
+            + (", 2 extra in top 5\"" if conf else "")
             + (f", count over linked vertical run {fmt_inches(long_len)}" if link is not None else ""))
     log.result("T1", f"{p.tie_bar_size} x {qty} @ {fmt_inches(stock)} [stirrup]",
                detail=note, source="RectCageRules")
@@ -221,8 +221,7 @@ def rule_rect_cage_ties(p: Params, log: ReasoningLogger) -> list[BarRow]:
         bend_type=btype,
         leg_a_in=leg_a,
         leg_b_in=leg_b,
-        notes=f"{note}, A(={fmt_inches(leg_a)}) B(={fmt_inches(leg_b)})"
-              + (f" + 2×{p.tie_ear_in:.0f}\"(ears)" if p.tie_ear_in else ""),
+        notes=note + (f", {p.tie_ear_in:.0f}\" ears" if p.tie_ear_in else ""),
         source_rule="rule_rect_cage_ties",
         review_flag=_TIE_TYPE_REVIEW,
     )]
@@ -270,7 +269,7 @@ def rule_rect_cage_braces(p: Params, log: ReasoningLogger) -> list[BarRow]:
         leg_a_in=legs,
         leg_b_in=top,
         leg_g_in=legs,
-        notes=f"Rack braces, {fmt_inches(top)} + 2×{fmt_inches(legs)} legs",
+        notes="Rack braces",
         source_rule="rule_rect_cage_braces",
         review_flag=_BRACE_REVIEW,
     )]

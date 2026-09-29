@@ -612,6 +612,9 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                    "grate-side verticals @4.5\" oc, H+5\" leg"),
             "Section H-H (D72B)": None,
             "Section G-G (D72B)": None,
+            # F-F draws no straight vertical that is plainly V2, so it carries
+            # no mark there for now (Waldo 2026-09-28: take out S500).
+            "Section F-F (D72B)": None,
         },
         # On G-G the wall reads by height, not direction: above-2' at the top
         # dot, below-2' at the bottom one, both X and Y.
@@ -683,20 +686,40 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         },
     },
     # G2 Inlet Top — the top-slab plan of the same box, so it reuses the G2
-    # zone names and a bar keeps its zone across both views.
+    # zone names and a bar keeps its zone across both views. It carries the
+    # G2 Inlet's two sections too (2026-09-28) and reads them the way the box
+    # does: on C-C / H-H the wall splits by HEIGHT (above-2' at wall_upper,
+    # below at wall_lower), and a cut cannot tell an X horizontal from a Y
+    # one, so the X pair (H2/H4) carries no mark there. H-H draws one vertical
+    # line, so V2 is off it (V1 tags that line), exactly as on G2 Inlet.
     "G2 Inlet Top": {
-        ("rule_g2_horizontals",     "H1"):  ("wall_left",
-                                             "Y horiz, top 2'-0\" zone @4\" oc"),
-        ("rule_g2_horizontals",     "H2"):  ("wall_top",
-                                             "X horiz, top 2'-0\" zone @4\" oc"),
-        ("rule_g2_horizontals",     "H3"):  ("wall_left",
-                                             "Y horiz below 2'-0\" @5\" oc"),
-        ("rule_g2_horizontals",     "H4"):  ("wall_top",
-                                             "X horiz below 2'-0\" @5\" oc"),
+        ("rule_g2_horizontals",     "H1"):  {
+            "*":                  ("wall_left", "Y horiz, top 2'-0\" zone @4\" oc"),
+            "Section C-C (D72B)": ("wall_upper", "horizontals, top 2'-0\" @4\" oc"),
+            "Section H-H (D72B)": ("wall_upper", "horizontals, top 2'-0\" @4\" oc"),
+        },
+        ("rule_g2_horizontals",     "H2"):  {
+            "*":                  ("wall_top", "X horiz, top 2'-0\" zone @4\" oc"),
+            "Section C-C (D72B)": None,
+            "Section H-H (D72B)": None,
+        },
+        ("rule_g2_horizontals",     "H3"):  {
+            "*":                  ("wall_left", "Y horiz below 2'-0\" @5\" oc"),
+            "Section C-C (D72B)": ("wall_lower", "horizontals below 2'-0\" @5\" oc"),
+            "Section H-H (D72B)": ("wall_lower", "horizontals below 2'-0\" @5\" oc"),
+        },
+        ("rule_g2_horizontals",     "H4"):  {
+            "*":                  ("wall_top", "X horiz below 2'-0\" @5\" oc"),
+            "Section C-C (D72B)": None,
+            "Section H-H (D72B)": None,
+        },
         ("rule_g2top_verticals",    "V1"):  ("wall_bottom",
                                              "inside verticals @5\" oc, 10\" tail"),
-        ("rule_g2top_verticals",    "V2"):  ("wall_grate_side",
-                                             "grate-side verticals @5\" oc, straight"),
+        ("rule_g2top_verticals",    "V2"):  {
+            "*":                  ("wall_grate_side",
+                                   "grate-side verticals @5\" oc, straight"),
+            "Section H-H (D72B)": None,
+        },
         ("rule_g2_ab_bars",         "A1"):  ("gutter", "A bars @5\" oc, 8\" U-tails"),
         ("rule_g2_ab_bars",         "B1"):  ("deck", "B bars @6\" oc, 8\" U-tails, top mat"),
         ("rule_g2top_right_angle",  "RA1"): ("corner_outside",
@@ -742,6 +765,7 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
             "*":                  ("wall_grate_side", "grate verticals @4.5\" oc, straight"),
             "Section H-H (D72B)": None,
             "Section G-G (D72B)": None,
+            "Section F-F (D72B)": None,     # S500 off F-F for now (2026-09-28)
         },
         ("rule_g2exp_ab_bars",         "A1"):  {
             "*":                  ("gutter", "A bars @5\" oc, X span, 8\" U-tails"),

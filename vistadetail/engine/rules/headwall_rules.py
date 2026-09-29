@@ -328,7 +328,7 @@ def rule_hw_d_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     return [BarRow(
         mark="D1", size=d_size, qty=qty, length_in=length, shape="Str",
-        notes=f"D bars @{d_sp}\" oc{'  no-pipe+1' if no_pipe else ''}",
+        notes=f"D bars @{d_sp}\" oc{' (no-pipe)' if no_pipe else ''}",
         source_rule="rule_hw_d_bars",
     )]
 

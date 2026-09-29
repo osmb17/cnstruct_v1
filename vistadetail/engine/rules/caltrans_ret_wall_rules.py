@@ -164,10 +164,9 @@ def rule_ct_rw_stem_vert(p: Params, log: ReasoningLogger) -> list[BarRow]:
         bars.append(BarRow(
             mark="CW1B", size=row["b"], qty=qty,
             length_in=max(b_top - min(row["h2"], stem_ht), 0.0) + lap_in, shape="Str",
-            notes=f"b splice bar @{S}\" oc: laps c at h2(={fmt_inches(row['h2'])}), to "
-                  f"{'h3(='+fmt_inches(row['h3'])+')' if row['h3'] is not None else 'top of wall'} "
-                  f"+ {lap_db}db lap(={fmt_inches(lap_in)}); no splice within H/4 of "
-                  f"footing (Note 3)",
+            notes=f"b splice bar @{S}\" oc: laps c at h2, runs to "
+                  f"{'h3' if row['h3'] is not None else 'top of wall'}, "
+                  f"{lap_db}db lap; no splice within H/4 of footing (Note 3)",
             source_rule="rule_ct_rw_stem_vert",
             review_flag=splice_flag,
         ))
@@ -179,9 +178,8 @@ def rule_ct_rw_stem_vert(p: Params, log: ReasoningLogger) -> list[BarRow]:
         bars.append(BarRow(
             mark="CW1A", size=row["a"], qty=qty,
             length_in=stem_ht - a_bot + lap_in, shape="Str",
-            notes=f"a splice bar @{S}\" oc: laps b/c at h3(={fmt_inches(a_bot)}), "
-                  f"runs to top of wall + {lap_db}db lap(={fmt_inches(lap_in)}); "
-                  f"no splice within H/4 of footing (Note 3)",
+            notes=f"a splice bar @{S}\" oc: laps b/c at h3, runs to top of wall, "
+                  f"{lap_db}db lap; no splice within H/4 of footing (Note 3)",
             source_rule="rule_ct_rw_stem_vert",
             review_flag=splice_flag,
         ))
@@ -199,8 +197,7 @@ def rule_ct_rw_stem_vert(p: Params, log: ReasoningLogger) -> list[BarRow]:
     f_len = stem_ht + (row["F"] or 12.0) + 7.0     # same anchorage as wingwall WV1
     bars.append(BarRow(
         mark="CW1F", size=f_size, qty=qty_f, length_in=f_len, shape="Str",
-        notes=f"front-face verticals @{f_sp}\" oc ({f_basis}, 2025 section): "
-              f"H(={fmt_inches(stem_ht)}) + F + 7\" = {fmt_inches(f_len)}",
+        notes=f"front-face verticals @{f_sp}\" oc ({f_basis}, 2025 section)",
         source_rule="rule_ct_rw_stem_vert",
         review_flag="front-face vertical spec/anchorage per 2025 section — "
                     "verify" + ("" if case == 1 else " (B/C band unconfirmed)"),
@@ -278,17 +275,14 @@ def rule_ct_rw_toe_heel(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     bars = [
         BarRow(mark="CW4", size=bot_size, qty=qty_12, length_in=bot_len, shape="Str",
-               notes=f"bottom mat transverse @12\" oc: W(={fmt_inches(W)}) - 6\" "
-                     f"+ 18\"(toe hook) = {fmt_inches(bot_len)} "
+               notes=f"bottom mat transverse @12\" oc, 18\" toe hook "
                      f"({bot_size} H-band, B3-1{'ABC'[case-1]})",
                source_rule="rule_ct_rw_toe_heel", review_flag=band_flag),
         BarRow(mark="CW4T", size=bot_size, qty=qty_12, length_in=toe_len, shape="Str",
-               notes=f"toe top transverse @12\" oc: C(={fmt_inches(C)}) - 3\" "
-                     f"+ 18\"(hook) = {fmt_inches(toe_len)}",
+               notes="toe top transverse @12\" oc, 18\" hook",
                source_rule="rule_ct_rw_toe_heel", review_flag=band_flag),
         BarRow(mark="D", size=row["d"], qty=qty_d, length_in=d_len, shape="Str",
-               notes=f"D-bar: heel top mat d @{S}\" oc: B(={fmt_inches(B)}) - 3\" "
-                     f"+ 18\"(hook) = {fmt_inches(d_len)}{bundle}",
+               notes=f"D-bar: heel top mat d @{S}\" oc, 18\" hook{bundle}",
                source_rule="rule_ct_rw_toe_heel"),
         BarRow(mark="CW6", size="#5", qty=4, length_in=long_len, shape="Str",
                notes="footing longitudinal #5 Tot 4 at stem (B3-1)",
@@ -314,9 +308,7 @@ def rule_ct_rw_toe_heel(p: Params, log: ReasoningLogger) -> list[BarRow]:
             mark="CW6S", size="#5", qty=total,
             length_in=leg_b + 10.0, shape="T9", bend_type="T9",
             leg_a_in=5.0, leg_b_in=leg_b, leg_g_in=5.0,
-            notes=f"T9 support pins: {toe} toe + {heel} heel rows, "
-                  f"B = F(={fmt_inches(F)}) - 6\" = {fmt_inches(leg_b)}, "
-                  f"A=G=5\", @ 2xS (Note 5)",
+            notes=f"T9 support pins: {toe} toe + {heel} heel rows, @ 2xS (Note 5)",
             source_rule="rule_ct_rw_toe_heel",
             review_flag="T9 support pin size #5 assumed — confirm",
         ))
@@ -344,7 +336,7 @@ def rule_ct_rw_dowels(p: Params, log: ReasoningLogger) -> list[BarRow]:
                source="CaltransRetWallRules")
     return [BarRow(
         mark="CW7", size=row["c"], qty=qty, length_in=bar_len, shape="Str",
-        notes=f"stem-footing dowels @{S}\" oc, embed {fmt_inches(embed)} + {lap_db}db lap",
+        notes=f"stem-footing dowels @{S}\" oc, {fmt_inches(embed)} embed, {lap_db}db lap",
         source_rule="rule_ct_rw_dowels",
     )]
 
@@ -414,9 +406,8 @@ def rule_ct_rw_e_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         return [BarRow(
             mark="CW10", size="#6", qty=qty, length_in=bar_len,
             shape="Hook", bend_type="1", leg_a_in=body, leg_g_in=hook,
-            notes=f"e-bars @10\" over 8'-0\" zones at exp joints + wall ends: "
-                  f"H(={fmt_inches(stem_ht)}) - 2\" + F - 3\" = {fmt_inches(body)} "
-                  f"+ {fmt_inches(hook)}(hook into ftg, H<=16') (Note 5)",
+            notes="e-bars @10\" over 8'-0\" zones at exp joints and wall ends, "
+                  "hooked into ftg (H<=16', Note 5)",
             source_rule="rule_ct_rw_e_bars", review_flag=flag,
         )]
 

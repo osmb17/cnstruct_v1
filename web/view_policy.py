@@ -87,6 +87,9 @@ for _s in ("Section G-G (D72B)", "Section F-F (D72B)"):
 for _tpl in ("G2 Inlet Top", "G2 Expanded Inlet Top"):
     VIEW_POLICY[(_tpl, "*", "Top Slab Plan")] = _zero(
         "top slab plan: concrete and grate only")
+# The plain Top carries the G2 Inlet sections (2026-09-28).
+for _s in ("Section C-C (D72B)", "Section H-H (D72B)"):
+    VIEW_POLICY[("G2 Inlet Top", "*", _s)] = _marks("reinforcement section")
 # The Expanded Top carries the G2 Expanded Inlet pages too (2026-09-25).
 VIEW_POLICY[("G2 Expanded Inlet Top", "*", "Standard Plan (D72B)")] = _zero(_G_PLAN_NO_STEEL)
 for _s in ("Section C-C (D72B)", "Section H-H (D72B)",

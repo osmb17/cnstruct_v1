@@ -288,7 +288,7 @@ def rule_ww_abc_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     # h2 can tabulate above top of wall (B3-1B H=20': h2=20'-3" vs H=20'-0");
     # a bar cannot extend above the wall, so the rise clamps to H.
     c_rise = min(row["h2"], h_in) if row["h2"] is not None else h_in
-    c_label = (f"Stem vertical c-bar to h2(={fmt_inches(row['h2'])})"
+    c_label = ("Stem vertical c-bar to h2"
                if row["h2"] is not None else "Stem vertical c-bar, full H")
     wv2 = _type13("WV2", c_rise, c_label)
     if row["a"] is not None:
@@ -306,7 +306,7 @@ def rule_ww_abc_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     if row["h1"] is not None:
         # Short-c doubles the verticals in the low zone (Dane ask 5).
         bars.append(_type13("WV2S", row["h1"],
-                            f"Stem vertical short-c to h1(={fmt_inches(row['h1'])})"))
+                            "Stem vertical short-c to h1"))
 
     if row["b"] is not None and row["h2"] is not None:
         db, lap = _vert_lap_in(case, p.wall_height_ft, row["b"])
@@ -314,10 +314,9 @@ def rule_ww_abc_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
         b_len = max(b_top - min(row["h2"], h_in), 0.0) + lap   # body >= 0, never < lap
         bars.append(BarRow(
             mark="WV2B", size=row["b"], qty=qty_back, length_in=b_len, shape="Str",
-            notes=f"b splice bar: laps c at h2(={fmt_inches(row['h2'])}), to "
-                  f"{'h3(='+fmt_inches(row['h3'])+')' if row['h3'] is not None else 'top of wall'} "
-                  f"+ {db}db lap(={fmt_inches(lap)}); no splice within H/4 of "
-                  f"footing (Note 3)",
+            notes=f"b splice bar: laps c at h2, runs to "
+                  f"{'h3' if row['h3'] is not None else 'top of wall'}, "
+                  f"{db}db lap; no splice within H/4 of footing (Note 3)",
             source_rule="rule_ww_abc_verticals", review_flag=splice_flag))
 
     if row["a"] is not None:
@@ -326,9 +325,8 @@ def rule_ww_abc_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
         a_len = h_in - a_bot + lap
         bars.append(BarRow(
             mark="WV2A", size=row["a"], qty=qty_back, length_in=a_len, shape="Str",
-            notes=f"a splice bar: laps b/c at h3(={fmt_inches(a_bot)}), runs to "
-                  f"top of wall + {db}db lap(={fmt_inches(lap)}); no splice "
-                  f"within H/4 of footing (Note 3)",
+            notes=f"a splice bar: laps b/c at h3, runs to top of wall, "
+                  f"{db}db lap; no splice within H/4 of footing (Note 3)",
             source_rule="rule_ww_abc_verticals", review_flag=splice_flag))
 
     log.step(f"Stem verticals (RW Type 1, B3-1{'ABC'[case-1]}): front #5 x{qty_front} "
@@ -490,8 +488,7 @@ def rule_ww_abc_stirrups(p: Params, log: ReasoningLogger) -> list[BarRow]:
         return BarRow(mark=mark, size="#5", qty=rows * along, length_in=length,
                       shape="T9", bend_type="T9",
                       leg_a_in=5.0, leg_b_in=leg_b, leg_g_in=5.0,
-                      notes=f"T9 support pins, {where}: B = F(={fmt_inches(F)}) - 6\" "
-                            f"= {fmt_inches(leg_b)}, A=G=5\", @{2*S}\" oc (Note 5)",
+                      notes=f"T9 support pins, {where}, @{2*S}\" oc (Note 5)",
                       source_rule="rule_ww_abc_stirrups", review_flag=flag)
 
     bars: list[BarRow] = []

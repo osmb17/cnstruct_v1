@@ -124,7 +124,10 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
       items: [fld('x_dim_ft', 'X Exterior'), fld('y_dim_ft', 'Y Exterior')],
     },
     { name: 'Wall', items: ['wall_thick_in'] },
-    { name: 'Height', items: ['wall_height_ft'] },
+    // Total Height (2026-09-28) is drawings-only here: the plan's height key
+    // and Section C-C show it; the G2 Inlet Top barlist runs off H alone.
+    { name: 'Height', items: ['wall_height_ft',
+      fld('total_height_ft', 'Total Height', 'Bottom of box to top of grade')] },
     { name: 'Options', items: ['grate_type', 'num_structures'] },
   ],
 

@@ -228,8 +228,7 @@ def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         cv = BarRow(mark="CV", size=cfg["curb_size"], qty=qty,
                     length_in=stock, shape="L", bend_type="1",
                     leg_a_in=leg, leg_b_in=_VERT_FOOT,
-                    notes=f"Curb vert @6oc, extended wall vertical, "
-                          f"H+{cfg['curb_ext']:.0f}\"{mk_note}",
+                    notes=f"Curb vert @6oc, extended wall vertical{mk_note}",
                     source_rule=rule)
         cl = BarRow(mark="CL", size=cfg.get("curb_long_size", "#4"),
                     qty=cfg["curb_long_qty"], length_in=p.l_len, shape="Str",
@@ -252,8 +251,7 @@ def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         cv = BarRow(mark="CV", size=cfg["curb_size"], qty=qty,
                     length_in=stock, shape="L", bend_type="1",
                     leg_a_in=a, leg_b_in=b,
-                    notes=f"Curb vert @6oc, A(=T+{cfg['curb_leg_a_add']:.0f}\")"
-                          f" in curb + {fmt_inches(b)} vert tail",
+                    notes="Curb vert @6oc, A leg in curb, vertical tail",
                     source_rule=rule)
         cl = BarRow(mark="CL", size=cfg.get("curb_long_size", "#4"),
                     qty=cfg["curb_long_qty"], length_in=p.l_len, shape="Str",

@@ -59,6 +59,14 @@ class G2InletTopTemplate(BaseTemplate):
                      "(1'-0\" minimum per D72)",
             ),
             InputField(
+                "total_height_ft", float,
+                label="Total Height",
+                min=1.0, max=40.0, default=None, optional=True,
+                hint="Bottom of the box to top of grade. Shown on the drawings "
+                     "(Top Slab Plan height key, Section C-C). The barlist "
+                     "uses H only. Blank = left off the drawings.",
+            ),
+            InputField(
                 "grate_type", str,
                 label="Grate Type",
                 choices=["Type 24", "Type 18"], default="Type 24",

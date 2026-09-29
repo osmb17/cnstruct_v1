@@ -70,7 +70,7 @@ def rule_slab_long_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         qty=qty,
         length_in=bar_len,
         shape="Str",
-        notes=f"@{p.spacing_in:.0f}oc mat EW{' T&B' if double else ''}, L(={fmt_inches(len_in)}) − 2×{p.cover_in:.0f}\"(clr)" + (f"; {min_note}" if min_note else ""),
+        notes=f"@{p.spacing_in:.0f}oc mat EW{' T&B' if double else ''}, {p.cover_in:.0f}\" clr" + (f"; {min_note}" if min_note else ""),
         source_rule="rule_slab_long_bars",
     )]
 
@@ -119,7 +119,7 @@ def rule_slab_short_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         qty=qty,
         length_in=bar_len,
         shape="Str",
-        notes=f"@{p.spacing_in:.0f}oc mat EW{' T&B' if double else ''}, W(={fmt_inches(wid_in)}) − 2×{p.cover_in:.0f}\"(clr)" + (f"; {min_note}" if min_note else ""),
+        notes=f"@{p.spacing_in:.0f}oc mat EW{' T&B' if double else ''}, {p.cover_in:.0f}\" clr" + (f"; {min_note}" if min_note else ""),
         source_rule="rule_slab_short_bars",
     )]
 

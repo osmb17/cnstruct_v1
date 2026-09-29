@@ -227,9 +227,7 @@ def rule_os_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="VB", size=_VERT_SIZE, qty=qty, length_in=stock, shape="L",
         bend_type="1", leg_a_in=leg, leg_b_in=_VERT_FOOT,
-        notes=f"Verticals all around @{_VERT_SP:.0f}oc, 1ft foot, "
-              f"leg = cage({fmt_inches(p.box_h)}) - 3\"(bot) - 2\"(top) "
-              f"(mk 400)",
+        notes=f"Verticals all around @{_VERT_SP:.0f}oc, 1ft foot (mk 400)",
         source_rule=rule, review_flag=_BOX_H_REVIEW)]
 
 

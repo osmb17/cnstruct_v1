@@ -249,8 +249,7 @@ def _box_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     rows.append(BarRow(
         mark="VB", size=v_size, qty=qty_v, length_in=stock_v, shape="L",
         bend_type="1", leg_a_in=leg_v, leg_b_in=_VERT_FOOT,
-        notes=f"Box verticals all around @{v_sp:g}oc (Table C), 1ft foot, "
-              f"{leg_note}",
+        notes=f"Box verticals all around @{v_sp:g}oc (Table C), 1ft foot",
         source_rule=rule,
         review_flag=_VERT_QTY_REVIEW if verified else _GOL_BASIS_REVIEW))
     log.step(f"{label} box verticals {v_size}@{v_sp:g}oc (Table C): "
@@ -303,8 +302,8 @@ def _ext_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         mark="EU", size=_EXT_WALL_SIZE, qty=qty_u, length_in=stock_u,
         shape="U", bend_type="2", leg_a_in=depth, leg_b_in=p.ext_span,
         leg_g_in=depth,
-        notes=f"Extension channel U-bars @{_EXT_WALL_SP:.0f}oc along "
-              f"L(={ext_in / 12:g}'), legs = depth({fmt_inches(depth)})",
+        notes=f"Extension channel U-bars @{_EXT_WALL_SP:.0f}oc along L, "
+              f"legs full depth",
         source_rule=rule, review_flag=_PLAN_DERIVED))
 
     # Extension top slab: #4 @10oc each way
@@ -313,8 +312,8 @@ def _ext_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     rows.append(BarRow(
         mark="ETL", size=_EXT_SLAB_SIZE, qty=qty_ts_long,
         length_in=ext_in + _EXT_LAP_IN, shape="Str",
-        notes=f"Extension top slab @{_EXT_SLAB_SP:.0f}oc each way, runs L "
-              f"+ {_EXT_LAP_IN:.0f}\"(Note 5 lap into box)",
+        notes=f"Extension top slab @{_EXT_SLAB_SP:.0f}oc each way, runs L, "
+              f"laps into box (Note 5)",
         source_rule=rule, review_flag=_PLAN_DERIVED))
     rows.append(BarRow(
         mark="ETT", size=_EXT_SLAB_SIZE, qty=qty_ts_trans,
@@ -328,7 +327,7 @@ def _ext_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         mark="EL", size=_EXT_WALL_SIZE, qty=qty_el,
         length_in=ext_in + _EXT_LAP_IN, shape="Str",
         notes=f"Extension longitudinals @{_EXT_WALL_SP:.0f}oc, both walls, "
-              f"L + {_EXT_LAP_IN:.0f}\"(Note 5 lap into box)",
+              f"laps into box (Note 5)",
         source_rule=rule, review_flag=_PLAN_DERIVED))
 
     # mk502: runs the extension, takes a 2'-0" splice, laps 15" into the box.
@@ -338,8 +337,7 @@ def _ext_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         mark="EHS", size=_EXT_WALL_SIZE, qty=qty_sp, length_in=splice_len,
         shape="L", bend_type="1", leg_a_in=_CORNER_LEG,
         leg_b_in=splice_len - _CORNER_LEG,
-        notes=f"Extension horizontal @{_TOP_SP:.0f}oc, "
-              f"L + {_EXT_SPLICE_IN:.0f}\"(splice) + {_EXT_LAP_IN:.0f}\"(Note 5)",
+        notes=f"Extension horizontal @{_TOP_SP:.0f}oc, splice + lap into box (Note 5)",
         source_rule=rule, review_flag=_PLAN_DERIVED))
 
     log.step(
@@ -375,8 +373,8 @@ def _pipe_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
                source_rule=rule, review_flag=_PLAN_DERIVED),
         BarRow(mark="PH", size=_HOOP_SIZE, qty=2, length_in=hoop_len,
                shape="Rng", bend_type="T3", leg_o_in=od, leg_k_in=_HOOP_LAP_IN,
-               notes=f"Pipe hoops, OD(={fmt_inches(od)}) = pipe + "
-                     f"2x{_PIPE_COVER_IN:.0f}\" + {_HOOP_LAP_IN:.0f}\"(lap)",
+               notes=f"Pipe hoops, {_PIPE_COVER_IN:.0f}\" cover, "
+                     f"{_HOOP_LAP_IN:.0f}\" lap",
                source_rule=rule, review_flag=_PLAN_DERIVED),
     ]
     log.step(f"{label} pipe bars: {fmt_inches(dia)} pipe -> hoop OD "

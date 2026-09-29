@@ -5892,6 +5892,15 @@ def _by_note(rows, fragment):
     return hits[0]
 
 
+def _g2_vert(rows, rule_mark):
+    """The G2 standard V1/V2 row. Picked by rule mark, not notes: notes carry
+    no formulas (2026-09-28), so 'H(+15")' is no longer in them."""
+    hits = [r for r in rows if r.source_rule == "rule_g2_verticals"
+            and r.rule_mark == rule_mark]
+    assert len(hits) == 1, f"expected one G2 {rule_mark}, got {len(hits)}"
+    return hits[0]
+
+
 # ── ds400: G2 standard, T=9", grate 24 ───────────────────────────────────────
 # (tag, X_int, H_in) parsed straight from each sheet's printed header.
 _DS400_SHEETS = [
@@ -5918,8 +5927,8 @@ class TestG2StandardGoldDs400:
             pytest.skip("sheet's header says H=7'-0\" but every H-driven row "
                         "is a 6'-0\" value (see fixture README)")
         rows = _g2_std_bars(x_int, h_in, 9, "Type 24")
-        v1 = _by_note(rows, 'H(+15")')
-        v2 = _by_note(rows, 'H(+5")')
+        v1 = _g2_vert(rows, "V1")
+        v2 = _g2_vert(rows, "V2")
         assert v1.leg_b_in == pytest.approx(h_in + 15.0), f"{tag} V1 wall leg"
         assert v2.leg_b_in == pytest.approx(h_in + 5.0), f"{tag} V2 wall leg"
         assert v1.leg_a_in == pytest.approx(12.0)
@@ -5988,8 +5997,8 @@ class TestG2StandardGoldGrate18:
 
     def test_vertical_legs(self, h_in):
         rows = _g2_std_bars(36, h_in, 9, "Type 18", pipes=2)
-        assert _by_note(rows, 'H(+15")').leg_b_in == pytest.approx(h_in + 15.0)
-        assert _by_note(rows, 'H(+5")').leg_b_in == pytest.approx(h_in + 5.0)
+        assert _g2_vert(rows, "V1").leg_b_in == pytest.approx(h_in + 15.0)
+        assert _g2_vert(rows, "V2").leg_b_in == pytest.approx(h_in + 5.0)
 
     def test_h_independent_families(self, h_in):
         """Hoops, right angles, A/B and the top-2ft course are H-independent:
@@ -6416,6 +6425,11 @@ class TestGInletHotspots:
         ]:
             for s in self._spots(name, params):
                 v = s["value"]
+                # An optional input left blank prefills blank on purpose
+                # (Total Height on the Tops: nothing reads as user-entered).
+                if s["field"] == "total_height_ft" and not params.get("total_height_ft"):
+                    assert v == "", f"{name} blank Total Height prefilled {v!r}"
+                    continue
                 assert v and any(c.isdigit() for c in v), f"{name} {s['label']}: {v!r}"
 
     def test_spots_do_not_leak_between_renders(self):

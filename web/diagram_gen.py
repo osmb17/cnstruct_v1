@@ -744,8 +744,6 @@ def _diag_inlet_top() -> bytes:
     IX, IY = OX - 2 * T, OY - 2 * T
     H      = float(_LIVE_PARAMS.get("wall_height_ft", 5.917))
     Y_dim  = float(_LIVE_PARAMS.get("y_dim_ft", OY))
-    scale  = OY / max(Y_dim, 0.1)
-    H_rep  = max(1.5, min(H * scale, OY + 1.5))   # proportional, clamped to plot bounds
 
     # Labels preserve the entered dimension, including fractional inches.
     _y_label = f"Y\n{_fmt_dim_value('y_dim_ft', Y_dim)}"
@@ -766,8 +764,8 @@ def _diag_inlet_top() -> bytes:
         _l1_label = "L1"
     grate_w = IX - _l1_w
 
-    fig, ax = _fig(9.5, 7.5)
-    ax.set_xlim(-2.5, OX + 4.8)
+    fig, ax = _fig(10.0, 7.5)
+    ax.set_xlim(-2.5, OX + 5.4)
     ax.set_ylim(-3.0, OY + 2.2)
 
     # Concrete walls
@@ -847,17 +845,11 @@ def _diag_inlet_top() -> bytes:
     ax.text(tr_x + 0.12, T / 2, _t_val, ha="left", va="center", fontsize=8,
             color=_LABEL, fontweight="bold")
 
-    # H dimension — moved further right to clear Inside Y annotation
-    hx = OX + 3.5
-    ax.annotate("", xy=(hx, 0), xytext=(hx, H_rep),
-                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=1.0, mutation_scale=9))
-    h_label = _fmt_dim_value("wall_height_ft", H)
-    ax.text(hx + 0.15, H_rep / 2,
-            f"H = {h_label}\n(from top of existing\nbox to top of grade)",
-            ha="left", va="center", fontsize=7.5, color=_LABEL, fontweight="bold",
-            linespacing=1.35)
-    ax.plot([hx - 0.35, hx], [0, 0],         color=_DIM, lw=0.6, ls=":", zorder=2)
-    ax.plot([hx - 0.35, hx], [H_rep, H_rep], color=_DIM, lw=0.6, ls=":", zorder=2)
+    # ── Heights: one elevation key (N.T.S.), right of Inside Y ──────────
+    # Same key as the G2 Expanded Inlet Top (Waldo 2026-09-28): H on the Top
+    # portion, TOTAL HEIGHT bottom of box -> top of grade, value only when
+    # entered. It replaces the old standalone H arrow on this plan.
+    _draw_g2exptop_height_key(ax, OX + 4.3, H, y_top=OY - 0.5, y_bot=0.6)
 
     _axes_compass(ax, -2.0, -2.5)
     _title(ax, "G2 INLET TOP -- PLAN VIEW")
@@ -867,7 +859,9 @@ def _diag_inlet_top() -> bytes:
 
 def _draw_g2exptop_height_key(ax, hx: float, H: float, *,
                               y_top: float = -0.80, y_bot: float = -3.30) -> None:
-    """Elevation key for the G2 Expanded Inlet Top plan: H + TOTAL HEIGHT.
+    """Elevation key for the G2 Inlet Top / G2 Expanded Inlet Top plans: H +
+    TOTAL HEIGHT. (On the plain G2 Inlet Top the Total Height is drawings-only;
+    the engine there runs off H.)
 
     Placed by the caller (right of the Y dimension on the Top Slab Plan);
     y_top / y_bot are grade and bottom of box in plot units. Heights come from the engine's
@@ -7940,10 +7934,11 @@ def _exp_top_page(fn, **kw):
     return run
 
 
-def _sect_g2_exp_top_cc() -> bytes | None:
-    """C-C on the Top: the traced section is the whole box, so its height slot
-    is always Total H, from the engine's g2exptop_box_height() -- the same
-    H_box that picks the D72G Table C row and that the Top Slab Plan shows.
+def _sect_g2_top_cc() -> bytes | None:
+    """C-C on a Top (G2 Inlet Top and G2 Expanded Inlet Top): the traced
+    section is the whole box, so its height slot is always Total H, from the
+    engine's g2exptop_box_height() -- on the Expanded Top the same H_box that
+    picks the D72G Table C row; on both, the value the Top Slab Plan shows.
 
     The value is printed here (Waldo 2026-09-26), an exception to the
     letter-only rule for traced sections, because Total H drives the wall
@@ -7962,10 +7957,18 @@ def _sect_g2_exp_top_cc() -> bytes | None:
 # The Top is the same box (Waldo 2026-09-25: wire every G2 Expanded Inlet
 # section), so it gets the same four sections and the Standard Plan page.
 _SECTION_VIEW_FN["G2 Expanded Inlet Top"] = [
-    ("Section C-C (D72B)", _exp_top_page(_sect_g2_exp_top_cc)),
+    ("Section C-C (D72B)", _exp_top_page(_sect_g2_top_cc)),
     ("Section H-H (D72B)", _exp_top_page(_sect_hh)),
     ("Section G-G (D72B)", _exp_top_page(_sect_g_gg)),
     ("Section F-F (D72B)", _exp_top_page(_sect_g2_expanded)),
+]
+
+# G2 Inlet Top is the same box as G2 Inlet (Waldo 2026-09-28), so it gets the
+# same two sections: C-C (height slot = Total H, as on the Expanded Top) and
+# H-H. The plain Top has no Y Expanded, so no _exp_top_page wrapper.
+_SECTION_VIEW_FN["G2 Inlet Top"] = [
+    ("Section C-C (D72B)", _sect_g2_top_cc),
+    ("Section H-H (D72B)", _sect_hh),
 ]
 
 
