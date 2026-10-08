@@ -6973,3 +6973,28 @@ class TestBoxCulvertDaneD80Corrections5x2:
         assert rows["S401"].notes.startswith("Wall horizontal")
         assert "3 extra each side" in rows["S403"].notes
         assert "top & bottom" in rows["S404"].notes
+
+
+# ---------------------------------------------------------------------------
+# Circular cage — the spacing check validates the spacing that placed the bars
+# (CAGE_SPACING_VALIDATION_STALE_DEFAULT, 2026-10-08)
+# ---------------------------------------------------------------------------
+
+class TestCageValidatesEffectiveSpacing:
+    BASE = dict(hole_diameter_ft=3, cage_depth_ft=20, vert_bar_size="#5", vert_count=20,
+                cover_in=3, ring_bar_size="#3", transverse_type="T3 Rings")
+
+    def _lines(self, **over):
+        from vistadetail.engine.templates.cage import CageTemplate
+        log = ReasoningLogger(None)
+        generate_barlist(CageTemplate(), dict(self.BASE, **over), log, call_ai=False)
+        return [(t.strip(), m.strip()) for (_, t, m, _d, s) in log.get_lines()
+                if s == "Validator" and ("spacing" in m.lower() or "pitch" in m.lower())]
+
+    def test_schedule_spacing_is_validated_not_the_16in_default(self):
+        assert self._lines(ring_schedule="3 #3 ties in the top 5in, #3 ties @6in oc") == \
+            [("✓ OK", "Transverse spacing 1.66667 / 6 in  [ACI §26.7.2]")]
+
+    def test_schedule_over_limit_warns_even_though_default_would_pass(self):
+        (tag, msg), = self._lines(ring_schedule="#3 ties @24in oc")
+        assert tag == "WARN" and msg.startswith("Ring spacing 24 in > 18 in")
