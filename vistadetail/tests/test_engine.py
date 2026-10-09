@@ -6998,3 +6998,25 @@ class TestCageValidatesEffectiveSpacing:
     def test_schedule_over_limit_warns_even_though_default_would_pass(self):
         (tag, msg), = self._lines(ring_schedule="#3 ties @24in oc")
         assert tag == "WARN" and msg.startswith("Ring spacing 24 in > 18 in")
+
+
+class TestCageSpiralReviewReportsActualTurns:
+    BASE = dict(hole_diameter_ft=2.5, cage_depth_ft=10, vert_bar_size="#4", vert_count=18,
+                top_clear_in=2, bot_clear_in=3, cover_in=3, ring_bar_size="#4",
+                transverse_type="Spiral", ring_spacing_in=3)
+
+    def _spiral(self, **over):
+        from vistadetail.engine.templates.cage import CageTemplate
+        bars = generate_barlist(CageTemplate(), dict(self.BASE, **over), ReasoningLogger(None), call_ai=False)
+        return next(b for b in bars if b.shape == "SPI")
+
+    def test_flag_reports_1_5_when_run_with_1_5(self):
+        b = self._spiral(spiral_end_turns=1.5)
+        assert "finishing turns: 1.5 each end as run" in b.review_flag
+        assert "settled at 2" not in b.review_flag
+        assert "(1.5 finishing each end)" in b.notes
+
+    def test_flag_reports_2_when_run_with_2_and_geometry_unchanged(self):
+        b = self._spiral(spiral_end_turns=2)
+        assert "finishing turns: 2 each end as run" in b.review_flag
+        assert round(b.length_in, 4) == 3242.1236 and (b.leg_a_in, b.leg_b_in, b.leg_c_in) == (115.0, 24.0, 3.0)
