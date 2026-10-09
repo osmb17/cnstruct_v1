@@ -36,7 +36,8 @@ from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.schema import BarRow, Params, fmt_inches
 from vistadetail.engine import pedestal_link as pl
 
-_END_CLEAR_IN = 6.0    # GOLD — longs stop 6" short of the cage length
+_END_CLEAR_IN = 6.0    # GOLD — longs stop 6" short of the cage length (3" + 3")
+_END_CLEAR_EACH_IN = 3.0   # default top / bottom clear when the drawing is silent
 _BRACE_BAR    = "#4"   # GOLD — braces are #4 on every example
 
 _BRACE_REVIEW = "rack brace top=W+3\"/legs=tie-leg generalized from one gold — pending review"
@@ -44,8 +45,15 @@ _TIE_TYPE_REVIEW = ("closed tie emitted as T1/T2; per-leg chart mapping "
                     "(B/C/D/E sides, G inner, A tail) pending the bend chart")
 
 
+def _end_clears(p: Params) -> tuple[float, float]:
+    """(top, bottom) clear to the longs. Inputs; default 3" + 3" = the gold 6"."""
+    return (float(getattr(p, "top_clear_in", _END_CLEAR_EACH_IN)),
+            float(getattr(p, "bot_clear_in", _END_CLEAR_EACH_IN)))
+
+
 def _long_len_in(p: Params) -> float:
-    return p.cage_length_ft * 12 - _END_CLEAR_IN
+    top, bot = _end_clears(p)
+    return p.cage_length_ft * 12 - top - bot
 
 
 def _linked_run(p: Params) -> "pl.VerticalRun | None":
@@ -78,7 +86,7 @@ def _tie_dims(p: Params) -> tuple[float, float, float]:
 # ---------------------------------------------------------------------------
 
 def rule_rect_cage_longs(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """Longs run the cage length minus 6" (3" clear each end). GOLD."""
+    """Longs run the cage length minus the top and bottom clears (gold: 3" + 3")."""
     length_in = p.cage_length_ft * 12
     bar_len   = _long_len_in(p)
     qty       = int(p.long_count)
@@ -87,9 +95,9 @@ def rule_rect_cage_longs(p: Params, log: ReasoningLogger) -> list[BarRow]:
         return _linked_longs(p, log, link, qty)
 
     log.step(
-        f"Longs (L1): length = {length_in:.1f} − {_END_CLEAR_IN:.0f} end clear "
-        f"= {bar_len:.1f} in = {fmt_inches(bar_len)}",
-        detail="cage length − 6in (3in clear each end) — gold barlist",
+        f"Longs (L1): length = {length_in:.1f} − {_end_clears(p)[0]:g} top − "
+        f"{_end_clears(p)[1]:g} bottom clear = {bar_len:.1f} in = {fmt_inches(bar_len)}",
+        detail="cage length − top clear − bottom clear (gold: 3in + 3in)",
         source="RectCageRules",
     )
     log.step(
@@ -114,7 +122,8 @@ def rule_rect_cage_longs(p: Params, log: ReasoningLogger) -> list[BarRow]:
             shape=geo.shape, bend_type=geo.bend_type, leg_a_in=geo.leg_a_in, leg_b_in=geo.leg_b_in,
             notes=f"Cage longs, {fmt_inches(hook)} hook (drawing)",
             source_rule="rule_rect_cage_longs",
-            review_flag="hooked longs: main segment is cage length - 6\"; confirm it against the footing depth",
+            review_flag=(f"hooked longs: main segment is cage length - {sum(_end_clears(p)):g}\"; "
+                         f"confirm it against the footing depth"),
         )]
 
     return [BarRow(
@@ -247,7 +256,7 @@ def rule_rect_cage_braces(p: Params, log: ReasoningLogger) -> list[BarRow]:
     if str(getattr(p, "brace_type", "U-bar")) == "Z-bar":
         from vistadetail.engine.rules.cage_rules import z_brace_row
         return z_brace_row(p, log, span=top, tail=legs,
-                           height=p.cage_length_ft * 12.0 - 6.0,
+                           height=_long_len_in(p),
                            rule="rule_rect_cage_braces", source="RectCageRules")
 
     log.step(

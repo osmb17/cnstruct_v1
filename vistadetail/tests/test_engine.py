@@ -7045,3 +7045,25 @@ class TestCageLingoRealPlanNotes:
 
     def test_cover_fractions(self):
         assert self._f('2-1/2" CLR')["cover_in"] == 2.5 and self._f('3" CLR')["cover_in"] == 3.0
+
+
+class TestRectCageEndClears:
+    """Rectangular cage: top/bottom clear to the longs are inputs (default 3" + 3" = gold 6")."""
+    G07 = dict(section_width_in=30, section_depth_in=30, cage_length_ft=5.25, long_bar_size="#6",
+               long_count=12, tie_bar_size="#4", tie_spacing_in=12, cover_in=3, tie_ear_in=3,
+               tie_bend_type="T2", brace_count=0, has_confinement_zone=1)
+
+    def _rows(self, **over):
+        from vistadetail.engine.templates.rectangular_cage import RectangularCageTemplate
+        return {b.mark: b for b in generate_barlist(RectangularCageTemplate(), dict(self.G07, **over),
+                                                     ReasoningLogger(None), call_ai=False)}
+
+    def test_default_is_the_gold_6in(self):
+        r = self._rows()
+        assert r["S600"].length_in == 57.0 and r["400"].qty == 7
+
+    def test_drawing_clears_change_the_long_length(self):
+        r = self._rows(top_clear_in=2, bot_clear_in=4)
+        assert r["S600"].length_in == 57.0                  # 63 - 2 - 4
+        r = self._rows(top_clear_in=2, bot_clear_in=3)
+        assert r["S600"].length_in == 58.0                  # 63 - 2 - 3
