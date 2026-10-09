@@ -7020,3 +7020,28 @@ class TestCageSpiralReviewReportsActualTurns:
         b = self._spiral(spiral_end_turns=2)
         assert "finishing turns: 2 each end as run" in b.review_flag
         assert round(b.length_in, 4) == 3242.1236 and (b.leg_a_in, b.leg_b_in, b.leg_c_in) == (115.0, 24.0, 3.0)
+
+
+class TestCageLingoRealPlanNotes:
+    """CAGE_LINGO_REAL_CALLOUT_MISS: verbatim notes from three real cage drawings."""
+
+    def _f(self, text):
+        from vistadetail.engine.rules.cage_lingo import parse_cage_lingo
+        return parse_cage_lingo(text)["fields"]
+
+    def test_carlos_closed_ties_spaced_and_fractional_cover(self):
+        f = self._f('(8) #5 VERT. REINF., #3 CLOSED TIES SPACED @ 6" O.C., 2 1/2" CLR.')
+        assert f == {"vert_count": 8, "vert_bar_size": "#5", "cover_in": 2.5,
+                     "ring_schedule": "bal@6", "ring_bar_size": "#3"}
+
+    def test_crs_hoops_in_top_and_spacing_without_at(self):
+        f = self._f('(20) # 5 VERTICAL REBAR, (3)-#3 REBAR HOOPS IN TOP 5", #3 REBAR HOOPS 6" OC, 3" CLR TYP')
+        assert f["ring_schedule"] == "3@1.66667, bal@6" and f["ring_bar_size"] == "#3" and f["cover_in"] == 3.0
+
+    def test_heritage_ties_at_first_and_max_spacing(self):
+        f = self._f('(4) #5 VERT. BARS EQUALLY SPACED AROUND FOOTING PERIMETER, (3)#3 CIRCULAR TIES AT FIRST 5", '
+                    '#3 CIRCULAR TIES @ 12" O.C. MAX, 3" MIN.')
+        assert f["ring_schedule"] == "3@1.66667, bal@12" and "cover_in" not in f   # "3\" MIN." is not read as cover
+
+    def test_cover_fractions(self):
+        assert self._f('2-1/2" CLR')["cover_in"] == 2.5 and self._f('3" CLR')["cover_in"] == 3.0
