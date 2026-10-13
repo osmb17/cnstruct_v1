@@ -254,6 +254,76 @@ export async function getProAudit(jobId: string): Promise<unknown> {
   }
 }
 
+/** One extracted cage parameter behind a withheld cage, with its provenance. */
+export interface ProEngineReviewValue {
+  field: string
+  verbatim?: string | null
+  authority?: string | null
+  source_ref?: string | null
+  bar_size?: string | null
+  spacing?: string | null
+}
+
+/**
+ * A cage the pipeline withheld from fabrication (INPUT_BLOCKED / ENGINE_REFUSED).
+ * A review item, never a bar: it has no fabrication rows and is never
+ * approval-ready until a detailer resolves it.
+ */
+export interface ProEngineReview {
+  page_number: number | null
+  structure_ref: string | null
+  structure_label: string | null
+  plan_code: string | null
+  status: string
+  reason: string | null
+  problems: string[]
+  extracted_values: ProEngineReviewValue[]
+  withheld_rows: number
+  cross_pass_conflict: boolean
+  fabrication_rows: number
+  approval_ready: boolean
+}
+
+/**
+ * Withheld cages for a job. Works when /rows returns 409 (every cage withheld).
+ * Returns [] rather than throwing: an older API without the endpoint must not
+ * block the barlist.
+ */
+export async function getProEngineReview(jobId: string): Promise<ProEngineReview[]> {
+  try {
+    const res = await fetch(
+      `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/engine-review`,
+      { headers: proHeaders() },
+    )
+    if (!res.ok) return []
+    const body = await res.json()
+    return Array.isArray(body?.engine_review) ? body.engine_review : []
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Rows plus withheld cages for the review screen. A 409 from /rows means the
+ * job finished with every cage withheld: that resolves to zero rows and the
+ * review items, not an error. Any other failure (or a 409 with no review
+ * items to show) is rethrown unchanged.
+ */
+export async function loadProRowsWithReview(
+  jobId: string,
+): Promise<{ rows: ProRow[]; engineReview: ProEngineReview[] }> {
+  try {
+    const data = await getProRows(jobId)
+    return { rows: data.rows, engineReview: data.engine_review ?? [] }
+  } catch (e) {
+    if (e instanceof ProApiError && e.status === 409) {
+      const engineReview = await getProEngineReview(jobId)
+      if (engineReview.length > 0) return { rows: [], engineReview }
+    }
+    throw e
+  }
+}
+
 export interface RowReviewResult {
   ok: boolean
   status: 'confirmed' | 'corrected'
@@ -325,10 +395,12 @@ export async function getProSheets(jobId: string): Promise<ProSheetIdentity[]> {
   }
 }
 
-export async function getProRows(jobId: string): Promise<{ total: number; rows: ProRow[] }> {
+export async function getProRows(
+  jobId: string,
+): Promise<{ total: number; rows: ProRow[]; engine_review?: ProEngineReview[] }> {
   const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows`, { headers: proHeaders() })
   if (!res.ok) throw await proError(res)
-  return res.json() as Promise<{ total: number; rows: ProRow[] }>
+  return res.json() as Promise<{ total: number; rows: ProRow[]; engine_review?: ProEngineReview[] }>
 }
 
 // download_url from the API is a relative path (e.g.

@@ -8,8 +8,9 @@ import {
   getProCalibrations, saveProCalibration, clearProCalibration, getProPageInfo, getProAudit,
   getProSheets,
   reviewProRow,
+  loadProRowsWithReview,
 } from '../proApi'
-import type { ProProgressEvent, ProSheetIdentity } from '../proApi'
+import type { ProEngineReview, ProProgressEvent, ProSheetIdentity } from '../proApi'
 import type { ProJob, ProArtifact, ProRow } from '../proApi'
 import { downloadBarsExport, saveReview } from '../api'
 import type { ReviewRowIn, ShopBarIn } from '../api'
@@ -32,6 +33,7 @@ import {
   evidenceCoverage, evidenceLinksFromRows, linkForEntity, structureRegionsFromAudit,
 } from '../lib/evidence'
 import ProRayPanel from './ProRayPanel'
+import EngineReviewPanel from './EngineReviewPanel'
 import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
 
@@ -302,6 +304,9 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   }, [job?.job_id])
   const [artifacts, setArtifacts] = useState<ProArtifact[]>([])
   const [rows, setRows] = useState<ProRow[] | null>(null)
+  // Cages withheld from fabrication. Kept apart from rows: they are review
+  // items, never bars, and never count as extracted or approved.
+  const [engineReview, setEngineReview] = useState<ProEngineReview[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Non-error feedback (e.g. what the engine recalculated after a correction).
@@ -818,7 +823,10 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   }
 
   async function refreshRows(jobId: string): Promise<ProRow[]> {
-    const data = await getProRows(jobId)
+    // A job whose cages were all withheld resolves to zero rows plus the
+    // review items (409 on /rows), not an error.
+    const data = await loadProRowsWithReview(jobId)
+    setEngineReview(data.engineReview)
     if (originalsRef.current.jobId !== jobId) {
       originalsRef.current = {
         jobId,
@@ -992,6 +1000,7 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     setJob(null)
     setArtifacts([])
     setRows(null)
+    setEngineReview([])
     setError(null)
     setFilter('all')
     setSelectedIdx(null)
@@ -1021,6 +1030,7 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     setJob(null)
     setArtifacts([])
     setRows(null)
+    setEngineReview([])
     setError(null)
     setFilter('all')
     setSelectedIdx(null)
@@ -1114,6 +1124,7 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     setPrepPhase('uploading')
     setError(null)
     setRows(null)
+    setEngineReview([])
     setArtifacts([])
     setProgress(null)
     try {
@@ -1157,6 +1168,7 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     setBusy(true)
     setError(null)
     setRows(null)
+    setEngineReview([])
     setArtifacts([])
     setProgress(null)
     resetJobSentiment()
@@ -1373,6 +1385,7 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
           )}
 
           {error && <div className="alert error">{error}</div>}
+          {rows && <EngineReviewPanel items={engineReview} hasBars={rows.length > 0} />}
           {notice && (
             <div className="alert notice">
               {notice}
@@ -1580,7 +1593,11 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
               )}
 
               {rows.length === 0 ? (
-                <div className="empty-hint">No bars extracted for this job.</div>
+                <div className="empty-hint">
+                  {engineReview.length > 0
+                    ? 'No fabrication rows: every cage on this job was withheld for detailer review (see above).'
+                    : 'No bars extracted for this job.'}
+                </div>
               ) : (
                 <div className="pro-review">
                   <div className="pro-doc">
