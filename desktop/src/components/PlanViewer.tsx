@@ -174,7 +174,14 @@ export default function PlanViewer({
   const [layers, setLayers] = useState<LayerVisibility>(DEFAULT_LAYERS)
   // Sheet raster state. A large sheet takes a moment; a blank white canvas
   // with no explanation reads as a broken app rather than a loading one.
-  const [imgState, setImgState] = useState<'loading' | 'ready' | 'error'>('loading')
+  // Derived from WHICH src loaded or failed, never reset by an effect: a
+  // memory-cached sheet can fire its load event before React runs effects, and
+  // an effect that reset to 'loading' on src change then stranded the viewer on
+  // "Loading sheet…" forever (no second load event ever comes).
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const imgState: 'loading' | 'ready' | 'error' =
+    failedSrc === src ? 'error' : loadedSrc === src ? 'ready' : 'loading'
   const [reloadNonce, setReloadNonce] = useState(0)
 
   const pageMarkups = markups.filter((m) => m.page === page)
@@ -252,9 +259,6 @@ export default function PlanViewer({
     setChain([]); setCountLabel('')
   }, [])
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { setImgState('loading') }, [src])
-
   // Changing sheet clears transient state; saved markup reloads from props.
   useEffect(() => { cancelInProgress(); setSelectedId(null) }, [page, src, cancelInProgress])
 
@@ -307,7 +311,8 @@ export default function PlanViewer({
   function onImgLoad(e: React.SyntheticEvent<HTMLImageElement>) {
     const size = { w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight }
     setPageSize(size)
-    setImgState('ready')
+    setLoadedSrc(src)
+    setFailedSrc(null)
     onPageSize?.(size)
     // Open at fit-WIDTH, not fit-page. A sheet is worked on by reading detail,
     // and fit-page on a portrait sheet in a wide workspace leaves the drawing
@@ -666,7 +671,7 @@ export default function PlanViewer({
           }}
         >
           <img key={reloadNonce} src={src} alt={alt ?? `Sheet page ${page}`}
-            onLoad={onImgLoad} onError={() => setImgState('error')} draggable={false} />
+            onLoad={onImgLoad} onError={() => setFailedSrc(src)} draggable={false} />
           {children}
 
           {pageSize && (
@@ -790,7 +795,7 @@ export default function PlanViewer({
           <div className="plan-state is-error" role="alert">
             <span>Could not load sheet {page}.</span>
             <button className="plan-tool" onClick={async () => {
-              setImgState('loading')
+              setFailedSrc(null)
               // Re-mint first: replaying the same expired URL would just fail.
               await onRetryLoad?.()
               setReloadNonce((n) => n + 1)
