@@ -34,11 +34,12 @@ import {
 } from '../lib/evidence'
 import ProRayPanel from './ProRayPanel'
 import EngineReviewPanel from './EngineReviewPanel'
+import ProModelNotice from './ProModelNotice'
 import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
 
 const MODELS = [
-  { value: 'claude-sonnet-4-5-20250929', label: 'Claude 4.5' },
+  { value: 'claude-sonnet-4-5-20250929', label: 'Claude Sonnet 4.5' },
   { value: 'claude-sonnet-4-6', label: 'Claude 4.6' },
   { value: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
 ]
@@ -1256,6 +1257,7 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                 </span>
               )}
             </div>
+            {!file && <ProModelNotice model={proSessionModel()} />}
 
             {/* Preparation runs itself once a file is chosen, so there is no
                 button here. The only controls that appear are the ones needed

@@ -174,28 +174,33 @@ export interface UploadProJobOpts {
   extract?: boolean
 }
 
-// Model for this browser session's PRO uploads. Default (undefined) keeps the
-// backend default (Sonnet 4.5) for everyone. Opening the app with
-// ?pro_model=opus opts THIS session into Opus 5.5 (the live-validated model);
-// ?pro_model=default clears it. Only that exact model id can be selected.
+// Model for PRO uploads. Every new PRO job uses Claude Opus 5.5 (the
+// live-validated extraction model); the backend applies the same default when a
+// client sends none. Sonnet exists only as an explicit TESTING override:
+// ?pro_model=sonnet selects it for this browser session (it survives reloads and
+// navigation in the tab), ?pro_model=default returns to Opus. No other value can
+// select a model, and nothing falls back to Sonnet on its own.
 export const PRO_OPUS_MODEL = 'claude-opus-5-5'
+export const PRO_DEFAULT_MODEL = PRO_OPUS_MODEL
+export const PRO_SONNET_TEST_MODEL = 'claude-sonnet-4-5-20250929'
 const PRO_MODEL_KEY = 'cnstruct.proModel'
 
-export function proSessionModel(search: string = window.location.search): string | undefined {
+export function proSessionModel(search: string = window.location.search): string {
   try {
     const q = new URLSearchParams(search).get('pro_model')
-    if (q === 'opus') sessionStorage.setItem(PRO_MODEL_KEY, PRO_OPUS_MODEL)
-    else if (q === 'default') sessionStorage.removeItem(PRO_MODEL_KEY)
-    return sessionStorage.getItem(PRO_MODEL_KEY) === PRO_OPUS_MODEL ? PRO_OPUS_MODEL : undefined
+    if (q === 'sonnet') sessionStorage.setItem(PRO_MODEL_KEY, PRO_SONNET_TEST_MODEL)
+    else if (q === 'default' || q === 'opus') sessionStorage.removeItem(PRO_MODEL_KEY)
+    return sessionStorage.getItem(PRO_MODEL_KEY) === PRO_SONNET_TEST_MODEL
+      ? PRO_SONNET_TEST_MODEL : PRO_DEFAULT_MODEL
   } catch {
-    return undefined
+    return PRO_DEFAULT_MODEL
   }
 }
 
 export async function uploadProJob(file: File, opts: UploadProJobOpts = {}): Promise<ProJob> {
   const fd = new FormData()
   fd.append('file', file)
-  fd.append('model', opts.model ?? 'claude-sonnet-4-5-20250929')
+  fd.append('model', opts.model ?? proSessionModel())
   fd.append('ocr', opts.ocr ? 'true' : 'false')
   fd.append('pages', opts.pages ?? '')
   fd.append('extract', opts.extract === false ? 'false' : 'true')
