@@ -174,6 +174,24 @@ export interface UploadProJobOpts {
   extract?: boolean
 }
 
+// Model for this browser session's PRO uploads. Default (undefined) keeps the
+// backend default (Sonnet 4.5) for everyone. Opening the app with
+// ?pro_model=opus opts THIS session into Opus 5.5 (the live-validated model);
+// ?pro_model=default clears it. Only that exact model id can be selected.
+export const PRO_OPUS_MODEL = 'claude-opus-5-5'
+const PRO_MODEL_KEY = 'cnstruct.proModel'
+
+export function proSessionModel(search: string = window.location.search): string | undefined {
+  try {
+    const q = new URLSearchParams(search).get('pro_model')
+    if (q === 'opus') sessionStorage.setItem(PRO_MODEL_KEY, PRO_OPUS_MODEL)
+    else if (q === 'default') sessionStorage.removeItem(PRO_MODEL_KEY)
+    return sessionStorage.getItem(PRO_MODEL_KEY) === PRO_OPUS_MODEL ? PRO_OPUS_MODEL : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export async function uploadProJob(file: File, opts: UploadProJobOpts = {}): Promise<ProJob> {
   const fd = new FormData()
   fd.append('file', file)

@@ -8,7 +8,7 @@ import {
   getProCalibrations, saveProCalibration, clearProCalibration, getProPageInfo, getProAudit,
   getProSheets,
   reviewProRow,
-  loadProRowsWithReview,
+  loadProRowsWithReview, proSessionModel,
 } from '../proApi'
 import type { ProEngineReview, ProProgressEvent, ProSheetIdentity } from '../proApi'
 import type { ProJob, ProArtifact, ProRow } from '../proApi'
@@ -40,6 +40,7 @@ import { parseFtInFeet, fmtInches } from '../lib/fmt'
 const MODELS = [
   { value: 'claude-sonnet-4-5-20250929', label: 'Claude 4.5' },
   { value: 'claude-sonnet-4-6', label: 'Claude 4.6' },
+  { value: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
 ]
 
 // PRO renders the SAME BarlistTable as the classic generator, so the two
@@ -1128,7 +1129,7 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     setArtifacts([])
     setProgress(null)
     try {
-      const created = await uploadProJob(f, { extract: false })
+      const created = await uploadProJob(f, { extract: false, model: proSessionModel() })
       setPrepPhase('preparing')
       await followJob(created, ctrl)
       setPrepPhase('idle')
