@@ -60,6 +60,7 @@ vi.mock('./lib/runtime', () => ({ IS_LAYOUT_PREVIEW: true }))
 
 const api = vi.hoisted(() => ({
   saveReview: vi.fn(),
+  approveRun: vi.fn(),
   downloadExport: vi.fn(),
   loadHistory: vi.fn(),
   listHistory: vi.fn(),
@@ -87,6 +88,7 @@ vi.mock('./api', async (importOriginal) => {
     listReviews: vi.fn(async () => []),
     saveRun: vi.fn(async () => undefined),
     saveReview: api.saveReview,
+    approveRun: api.approveRun,
     downloadExport: api.downloadExport,
     downloadBarsExport: vi.fn(async () => undefined),
     fetchOrderLinks: vi.fn(async () => []),
@@ -124,6 +126,7 @@ beforeAll(() => {
 
 
 beforeEach(() => {
+  window.history.replaceState({}, '', '/')
   api.listHistory.mockResolvedValue([])
   sessionStorage.clear()
   localStorage.clear()
@@ -131,6 +134,7 @@ beforeEach(() => {
   api.generateBarlist.mockImplementation(async (_t: string, inputs: Record<string, unknown>) => ({ ...RESULT, source_inputs: inputs }))
   api.fetchDiagram.mockResolvedValue(VIEWS)
   api.saveReview.mockResolvedValue(41)
+  api.approveRun.mockResolvedValue({ id: 7, approved_id: 'appr-1' })
   api.downloadExport.mockResolvedValue(undefined)
 })
 

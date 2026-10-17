@@ -1,4 +1,5 @@
-import { Fragment, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReviewDraftState } from '../lib/drafts'
 import type { Bar } from '../types'
 import type { ReviewRowIn } from '../api'
 
@@ -172,13 +173,31 @@ interface Props {
   // Leave review mode. Non-null bars are the corrected list to write back into
   // the barlist; null means nothing was changed, so just close.
   onDone: (bars: Bar[] | null) => void
+  // Draft recovery (Phase 1E): start from a stored review draft instead of the
+  // engine rows, and report the review state whenever it changes.
+  initialDraft?: ReviewDraftState | null
+  onDraftState?: (state: ReviewDraftState) => void
+}
+
+function restoredRows(d: ReviewDraftState | null | undefined): DraftRow[] | null {
+  if (!d || !Array.isArray(d.rows)) return null
+  const ok = d.rows.every((r) => {
+    const x = r as DraftRow
+    return x && typeof x.key === 'number' && typeof x.fields === 'object' && x.fields !== null
+      && (x.status === 'kept' || x.status === 'deleted' || x.status === 'added')
+  })
+  return ok ? (d.rows as DraftRow[]).map((r) => ({ ...r, noteOpen: false })) : null
 }
 
 export default function ReviewTable({
   bars, saving, exporting, onSave, onExportReviewed, onDone,
-  onDraftChange, selectedRowId, onSelectSource,
+  onDraftChange, selectedRowId, onSelectSource, initialDraft, onDraftState,
 }: Props) {
-  const [rows, setRows] = useState<DraftRow[]>(() =>
+  const [seed] = useState(() => {
+    const r = restoredRows(initialDraft)
+    return r && initialDraft ? { rows: r, draft: initialDraft } : null
+  })
+  const [rows, setRows] = useState<DraftRow[]>(() => seed?.rows ??
     bars.map((b, i) => ({
       key: i,
       status: 'kept' as const,
@@ -191,14 +210,14 @@ export default function ReviewTable({
       reviewFlag: b.review_flag,
     })),
   )
-  const [nextKey, setNextKey] = useState(bars.length)
-  const [overallNote, setOverallNote] = useState('')
+  const [nextKey, setNextKey] = useState(() => seed ? Math.max(seed.draft.nextKey, ...seed.rows.map(r => r.key + 1)) : bars.length)
+  const [overallNote, setOverallNote] = useState(() => seed?.draft.overallNote ?? '')
   const [showChanges, setShowChanges] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
   // What the store holds for this session. Nothing is stored until there is
   // something to store, so "no edits" never creates a correction.
   const emptyFingerprint = useMemo(() => JSON.stringify({ rows: [], note: '' }), [])
-  const [savedFingerprint, setSavedFingerprint] = useState(emptyFingerprint)
+  const [savedFingerprint, setSavedFingerprint] = useState(() => seed?.draft.savedFingerprint ?? emptyFingerprint)
   const inFlight = useRef<Promise<boolean> | null>(null)
 
   const optKeys = useMemo(
@@ -232,6 +251,12 @@ export default function ReviewTable({
   const reviewRows = buildReviewRows()
   const fingerprint = JSON.stringify({ rows: reviewRows, note: overallNote.trim() })
   const dirty = fingerprint !== savedFingerprint
+
+  const reportDraft = useRef(onDraftState)
+  useEffect(() => { reportDraft.current = onDraftState })
+  useEffect(() => {
+    reportDraft.current?.({ rows, nextKey, overallNote, savedFingerprint, fingerprint, changeCount })
+  }, [rows, nextKey, overallNote, savedFingerprint, fingerprint, changeCount])
 
   const status = saving ? 'Saving…'
     : saveFailed && dirty ? 'Changes couldn’t be saved. Try again.'

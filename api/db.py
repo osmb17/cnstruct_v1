@@ -116,6 +116,9 @@ TABLES: dict[str, dict[str, str]] = {
         "mark_count":      "INTEGER NOT NULL DEFAULT 0",
         "total_bars":      "INTEGER NOT NULL DEFAULT 0",
         "total_weight_lb": "DOUBLE PRECISION NOT NULL DEFAULT 0",
+        # Current engine run + latest detailer approval (see api/history.py).
+        "source_run_id":   "TEXT",
+        "approved_id":     "TEXT",
     },
     "reviews": {
         "id":               "BIGSERIAL PRIMARY KEY",
@@ -328,7 +331,7 @@ def set_plan(
 # ── Per-user job history (replaces the single-user SQLite store on the server) ─
 
 def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_weight_lb,
-             match_templates=None) -> int:
+             match_templates=None, source_run_id=None) -> int:
     """Upsert keyed on (user, template, project, job #) — see api/history.py.
 
     Autosave fires on every Generate; same job updates its entry (and bumps
@@ -351,20 +354,28 @@ def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_
         if row is not None:
             cur.execute(
                 """UPDATE runs SET created_at = now(), template = %s, detailer = %s, inputs = %s,
-                       mark_count = %s, total_bars = %s, total_weight_lb = %s
+                       mark_count = %s, total_bars = %s, total_weight_lb = %s,
+                       source_run_id = COALESCE(%s, source_run_id)
                    WHERE id = %s AND clerk_user_id = %s""",
                 (template, detailer, Json(inputs or {}), int(mark_count), int(total_bars),
-                 float(total_weight_lb), int(row[0]), user_id),
+                 float(total_weight_lb), source_run_id, int(row[0]), user_id),
             )
             return int(row[0])
         cur.execute(
             """INSERT INTO runs (clerk_user_id, template, project, job_number, detailer,
-                   inputs, mark_count, total_bars, total_weight_lb)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                   inputs, mark_count, total_bars, total_weight_lb, source_run_id)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
             (user_id, template, project, job_no, detailer, Json(inputs or {}),
-             int(mark_count), int(total_bars), float(total_weight_lb)),
+             int(mark_count), int(total_bars), float(total_weight_lb), source_run_id),
         )
         return int(cur.fetchone()[0])
+
+
+def set_approved(user_id, run_id, approved_id) -> None:
+    """Point a saved structure at its latest detailer approval."""
+    with _conn() as c, c.cursor() as cur:
+        cur.execute("UPDATE runs SET approved_id = %s WHERE id = %s AND clerk_user_id = %s",
+                    (approved_id, int(run_id), user_id))
 
 
 def list_runs(user_id, limit: int = 200):
@@ -386,7 +397,8 @@ def load_run(user_id, run_id):
     with _conn() as c, c.cursor() as cur:
         cur.execute(
             """SELECT id, to_char(created_at, 'YYYY-MM-DD HH24:MI'), template, project,
-                      job_number, detailer, inputs, mark_count, total_bars, total_weight_lb
+                      job_number, detailer, inputs, mark_count, total_bars, total_weight_lb,
+                      source_run_id, approved_id
                FROM runs WHERE id = %s AND clerk_user_id = %s""",
             (run_id, user_id),
         )
@@ -401,6 +413,7 @@ def load_run(user_id, run_id):
         "job_info": {"Project": row[3], "Job #": row[4], "Detailer": row[5]},
         "inputs": inputs or {},
         "mark_count": row[7], "total_bars": row[8], "total_weight_lb": row[9],
+        "source_run_id": row[10], "approved_id": row[11],
     }
 
 

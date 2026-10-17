@@ -334,6 +334,18 @@ class SaveRunRequest(BaseModel):
     mark_count: int = 0
     total_bars: int = 0
     total_weight_lb: float = 0.0
+    # The engine run behind this save (Generate's source_run_id). A saved
+    # structure's approval is current only while it belongs to this run.
+    source_run_id: Optional[str] = None
+
+
+class ApproveRunRequest(GenerateRequest):
+    """Review & Correct -> Done: the complete on-screen rows the detailer
+    approved, bound to the engine run they were reviewed against."""
+    review_id: Optional[int] = None
+    mark_count: int = 0
+    total_bars: int = 0
+    total_weight_lb: float = 0.0
 
 
 class ReviewRowIn(BaseModel):
@@ -1663,13 +1675,46 @@ def history_save(req: SaveRunRequest, user: Optional[str] = Depends(require_user
     if db.HAS_DB:
         run_id = db.save_run(user, canonical, req.inputs, req.job_info,
                              req.mark_count, req.total_bars, req.total_weight_lb,
-                             match_templates=match_names)
+                             match_templates=match_names, source_run_id=req.source_run_id)
     else:
         from api import history
         run_id = history.save_run(canonical, req.inputs, req.job_info,
                                   req.mark_count, req.total_bars, req.total_weight_lb,
-                                  match_templates=match_names)
+                                  match_templates=match_names, source_run_id=req.source_run_id)
     return {"id": run_id}
+
+
+@app.post("/api/history/approve")
+def history_approve(req: ApproveRunRequest, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Persist the detailer-approved barlist for a saved structure (Phase 1A).
+
+    The rows pass the same immutable-source checks an export does (stale
+    inputs / engine version / source-owned fields -> 422), then land in a new
+    append-only "approved" evidence record. The engine's source record and the
+    Review & Correct session are left untouched. The saved structure (same
+    upsert key as autosave) is pointed at this engine run and approval.
+    """
+    from vistadetail.engine.templates import TEMPLATE_ALIASES
+    from api import classic_evidence as evidence, db
+    if req.bars is None or not req.source_run_id:
+        raise HTTPException(status_code=422, detail="Approval needs the reviewed rows and their engine run")
+    template = _resolve_template(req.template, req)
+    _export_rows(template, req, user)                       # validation only, raises 422
+    approved = evidence.approve(user, req._evidence, req.bars,
+                                review_id=req.review_id, approved_by=req.edited_by.strip())
+    match_names = [template.name] + [old for old, new in TEMPLATE_ALIASES.items() if new == template.name]
+    if db.HAS_DB:
+        run_id = db.save_run(user, template.name, req.inputs, req.job_info, req.mark_count,
+                             req.total_bars, req.total_weight_lb, match_templates=match_names,
+                             source_run_id=req.source_run_id)
+        db.set_approved(user, run_id, approved["id"])
+    else:
+        from api import history
+        run_id = history.save_run(template.name, req.inputs, req.job_info, req.mark_count,
+                                  req.total_bars, req.total_weight_lb, match_templates=match_names,
+                                  source_run_id=req.source_run_id)
+        history.set_approved(run_id, approved["id"])
+    return {"id": run_id, "approved_id": approved["id"]}
 
 
 @app.get("/api/history")
@@ -1704,6 +1749,11 @@ def history_get(run_id: int, user: Optional[str] = Depends(require_user)) -> dic
         if saved_name != tpl.name:
             run["inputs"] = alias_seed_inputs(saved_name, run.get("inputs"))
         run["template"] = tpl.name
+    # The detailer's approved barlist, when one exists: rows only while it is
+    # still current for this structure's engine run, inputs and engine.
+    from api import classic_evidence as evidence
+    run["approved"] = evidence.approved_state(user, run.pop("approved_id", None),
+                                              run.get("inputs"), run.get("source_run_id"))
     return run
 
 

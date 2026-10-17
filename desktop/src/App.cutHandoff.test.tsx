@@ -162,6 +162,7 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+  window.history.replaceState({}, '', '/')
   sessionStorage.clear()
   localStorage.clear()
   api.fetchTemplateSchema.mockResolvedValue(SCHEMA)

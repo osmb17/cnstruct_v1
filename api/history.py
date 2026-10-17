@@ -64,6 +64,11 @@ _TABLES: dict[str, dict[str, str]] = {
         "mark_count":      "INTEGER",
         "total_bars":      "INTEGER",
         "total_weight_lb": "REAL",
+        # The engine run currently behind this saved structure (set on every
+        # Generate) and its latest detailer approval (classic_evidence
+        # "approved" id, set on Review & Correct -> Done). Both nullable.
+        "source_run_id":   "TEXT",
+        "approved_id":     "TEXT",
     },
     "reviews": {
         "id":               "INTEGER PRIMARY KEY AUTOINCREMENT",
@@ -145,6 +150,7 @@ def save_run(
     total_bars: int,
     total_weight_lb: float,
     match_templates: list[str] | None = None,
+    source_run_id: str | None = None,
 ) -> int:
     """Upsert a run keyed on (template, project, job #).
 
@@ -170,21 +176,28 @@ def save_run(
         if row is not None:
             conn.execute(
                 """UPDATE runs SET created_at = ?, template = ?, detailer = ?, inputs_json = ?,
-                       mark_count = ?, total_bars = ?, total_weight_lb = ?
+                       mark_count = ?, total_bars = ?, total_weight_lb = ?,
+                       source_run_id = COALESCE(?, source_run_id)
                    WHERE id = ?""",
                 (now, template, detailer, json.dumps(inputs or {}), int(mark_count),
-                 int(total_bars), float(total_weight_lb), int(row[0])),
+                 int(total_bars), float(total_weight_lb), source_run_id, int(row[0])),
             )
             return int(row[0])
         cur = conn.execute(
             """INSERT INTO runs
                (created_at, template, project, job_number, detailer,
-                inputs_json, mark_count, total_bars, total_weight_lb)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                inputs_json, mark_count, total_bars, total_weight_lb, source_run_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (now, template, project, job_no, detailer, json.dumps(inputs or {}),
-             int(mark_count), int(total_bars), float(total_weight_lb)),
+             int(mark_count), int(total_bars), float(total_weight_lb), source_run_id),
         )
         return int(cur.lastrowid)
+
+
+def set_approved(run_id: int, approved_id: str) -> None:
+    """Point a saved structure at its latest detailer approval."""
+    with _connect() as conn:
+        conn.execute("UPDATE runs SET approved_id = ? WHERE id = ?", (approved_id, int(run_id)))
 
 
 def list_runs(limit: int = 200) -> list[dict[str, Any]]:
@@ -204,7 +217,8 @@ def load_run(run_id: int) -> dict[str, Any] | None:
     with _connect() as conn:
         row = conn.execute(
             """SELECT id, created_at, template, project, job_number, detailer,
-                      inputs_json, mark_count, total_bars, total_weight_lb
+                      inputs_json, mark_count, total_bars, total_weight_lb,
+                      source_run_id, approved_id
                FROM runs WHERE id = ?""",
             (run_id,),
         ).fetchone()
@@ -219,6 +233,8 @@ def load_run(run_id: int) -> dict[str, Any] | None:
         "mark_count": row[7],
         "total_bars": row[8],
         "total_weight_lb": row[9],
+        "source_run_id": row[10],
+        "approved_id": row[11],
     }
 
 
