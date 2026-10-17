@@ -36,6 +36,11 @@ ADMIN_IDS = {i.strip() for i in os.environ.get("CNSTRUCT_ADMIN_IDS", "").split("
 # token). Falls back cleanly to id-based admin when the claim is absent.
 ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("CNSTRUCT_ADMIN_EMAILS", "").split(",") if e.strip()}
 
+if ADMIN_EMAILS:
+    logging.getLogger(__name__).warning(
+        "CNSTRUCT_ADMIN_EMAILS is ignored: admins are listed by Clerk user id in "
+        "CNSTRUCT_ADMIN_IDS.")
+
 # Fail closed: never run a server with auth disabled.
 if IS_SERVER and not CLERK_DOMAIN:
     raise RuntimeError(
@@ -88,7 +93,11 @@ def _extract_admin(claims: dict) -> bool:
     Sessions -> customize session token), e.g. {"metadata": "{{user.public_metadata}}"}.
     We accept several shapes so whichever mapping is used just works.
     """
-    for container_key in ("public_metadata", "metadata", "unsafe_metadata"):
+    # unsafe_metadata is deliberately NOT read: Clerk lets the signed-in user
+    # write it from the browser, so a role there is self-asserted. Only
+    # admin-controlled public metadata (however the session template maps it)
+    # can carry a role.
+    for container_key in ("public_metadata", "metadata"):
         meta = claims.get(container_key)
         if isinstance(meta, dict):
             role = meta.get("role") or meta.get("Role")
@@ -201,15 +210,17 @@ def require_plan(plan: str = "pro"):
 
 def is_admin(user_id: Optional[str], email: Optional[str] = None,
              role_admin: bool = False) -> bool:
-    """Admin if the Clerk token marks the user admin (managed in Clerk), OR the
-    user id / email is allowlisted via env (bootstrap fallbacks)."""
-    if role_admin:
-        return True
-    if user_id and user_id in ADMIN_IDS:
-        return True
-    if email and email.strip().lower() in ADMIN_EMAILS:
-        return True
-    return False
+    """Admin ONLY if the verified Clerk user id is on the server-side
+    allowlist (CNSTRUCT_ADMIN_IDS).
+
+    Token role claims and email addresses are deliberately ignored, whatever
+    the caller passes: a claim's trustworthiness depends on how the Clerk
+    session-token template maps it (unsafe_metadata is user-writable), and an
+    email claim is not proof of a verified mailbox. Admin also means the Pro
+    plan (effective_plan), so this is a billing boundary as well. The email /
+    role parameters remain only so existing call sites keep their signature.
+    """
+    return bool(user_id) and user_id in ADMIN_IDS
 
 
 def effective_plan(user_id: Optional[str], email: Optional[str] = None,

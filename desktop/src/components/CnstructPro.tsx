@@ -268,6 +268,18 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     return () => { alive = false; window.clearInterval(t) }
   }, [job?.job_id])
 
+  // Links are signed per resource. When the job reaches a new state (sheets
+  // rendered, barlist ready) new sheets and downloads exist that the last
+  // mint could not sign, so re-mint once on each status change.
+  const linkStatus = job?.status
+  useEffect(() => {
+    const id = job?.job_id
+    if (!id || !linkStatus) return
+    let alive = true
+    void primeProJobToken(id, { force: true }).then(() => { if (alive) setTokenNonce((n) => n + 1) })
+    return () => { alive = false }
+  }, [linkStatus, job?.job_id])
+
   /**
    * Sheet image URL, rebuilt whenever the token changes. tokenNonce is read
    * (not appended) so the browser cache still works — the signature itself is

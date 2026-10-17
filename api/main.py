@@ -755,28 +755,17 @@ def _bend_shapes_payload() -> tuple[dict[str, Any], str]:
 
 @app.get("/api/pro/job-token/{job_id}")
 def pro_job_token(job_id: str, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
-    """Mint a short-lived signed token for one PRO job's browser-loaded files.
+    """Retired: this API no longer signs PRO job URLs.
 
-    The sheet image, the xlsx export and the artifact downloads are fetched by
-    the browser itself (``<img src>``, ``<a href>``), which cannot carry an
-    Authorization header. That is why the shared PRO key ended up bundled into
-    the client, readable by anyone viewing source.
+    It used to sign ANY job id for ANY signed-in user (it has no view of who
+    owns a PRO job). Signed read links are now minted by the PRO backend itself
+    (GET /api/v1/jobs/{id}/link-token), only for the job's owner or an admin,
+    and only for GET/HEAD of sheet images, downloads and exports.
 
-    This replaces it: the caller is already Clerk-verified here, so we hand back
-    a signature the PRO backend will accept for THIS job only, expiring in
-    minutes. The browser then loads sheet images straight from the PRO backend
-    and the bytes never pass through this API.
-
-    Returns enabled=False rather than failing when no shared secret is
-    configured, so the app can fall back instead of showing a broken viewer.
+    Kept as a route so older web builds get a clean "not enabled" answer and
+    fall back, instead of a 404.
     """
-    from api import pro_signing
-
-    if not pro_signing.signing_enabled():
-        return {"enabled": False, "job_id": job_id}
-    exp, sig = pro_signing.sign_job(job_id)
-    return {"enabled": True, "job_id": job_id, "exp": exp, "sig": sig,
-            "query": f"exp={exp}&sig={sig}"}
+    return {"enabled": False, "job_id": job_id, "retired": True}
 
 
 @app.get("/api/bend-shapes")
