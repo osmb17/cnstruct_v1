@@ -24,6 +24,33 @@ afterEach(() => {
 })
 
 describe('PlanViewer sheet loading state', () => {
+  it('preserves a takeoff draft and ignores global Enter/Escape while its workspace is hidden', () => {
+    vi.stubGlobal('PointerEvent', MouseEvent)
+    const onMarkupCreate = vi.fn()
+    const { container, rerender } = render(
+      <div hidden={false}><PlanViewer {...base} src="sheet.png" onMarkupCreate={onMarkupCreate} /></div>,
+    )
+    const image = container.querySelector('img')!
+    Object.defineProperties(image, { naturalWidth: { value: 1000 }, naturalHeight: { value: 1000 } })
+    const canvas = container.querySelector('.plan-canvas')!
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      x: 0, y: 0, left: 0, top: 0, width: 1000, height: 1000, right: 1000, bottom: 1000, toJSON() {},
+    })
+    fireEvent.load(image)
+    fireEvent.click(screen.getByRole('button', { name: 'Count' }))
+    fireEvent.pointerDown(canvas, { button: 0, clientX: 500, clientY: 500 })
+    expect(screen.getByText('1 placed')).toBeTruthy()
+    rerender(<div hidden><PlanViewer {...base} src="sheet.png" onMarkupCreate={onMarkupCreate} /></div>)
+    fireEvent.keyDown(window, { key: 'Enter' })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onMarkupCreate).not.toHaveBeenCalled()
+    rerender(<div hidden={false}><PlanViewer {...base} src="sheet.png" onMarkupCreate={onMarkupCreate} /></div>)
+    expect(screen.getByText('1 placed')).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'Enter' })
+    expect(onMarkupCreate).toHaveBeenCalledTimes(1)
+    expect(onMarkupCreate.mock.calls[0][0].type).toBe('count_group')
+  })
+
   it('a cached sheet whose load fires before effects flush is shown, not stuck "loading"', async () => {
     // Outside act(): React commits a normal render in a scheduler task and runs
     // passive effects in a LATER task. A memory-cached image can deliver its
