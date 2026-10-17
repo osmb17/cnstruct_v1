@@ -283,3 +283,64 @@ def candidates(owner, reviewed=None):
                            "candidate_state": "REGRESSION_CANDIDATE" if is_reviewed else "AWAITING_REVIEW",
                            "gold": False})
     return result
+
+
+# ── Detailer-approved barlist (Phase 1A) ─────────────────────────────────────
+# Engine result -> detailer-reviewed result -> export. The engine's `source`
+# record is never touched; Done writes a separate, append-only `approved`
+# record holding the complete rows the detailer approved (exactly as shown on
+# screen) plus each row's origin against that engine run. A saved structure
+# (runs row) points at its latest approval; reopening restores it only while
+# it still belongs to the structure's current engine run, inputs and engine.
+
+def approve(owner, record, rows, *, review_id=None, approved_by=""):
+    """Persist one approval. `record` is resolve()'s validated_export evidence
+    for `rows` (so an approval passes exactly the checks an export does)."""
+    sources = read(owner, record["source_run_id"], "source")
+    source = sources[0] if sources else {}
+    row_states = [{k: s.get(k) for k in ("source_row_id", "correction_id", "trust_state", "value_origin")}
+                  for s in record["rows"]]
+    approved = event("approved", id=digest(["approved", record["source_run_id"], rows]),
+                     source_run_id=record["source_run_id"],
+                     source_input_revision=record["source_input_revision"],
+                     template=source.get("template"), engine_version=source.get("engine_version"),
+                     rows=rows, row_states=row_states,
+                     removed_source_row_ids=record.get("removed_source_row_ids") or [],
+                     review_id=review_id, approved_by=approved_by or None,
+                     job_context=record.get("job_context") or None,
+                     trust_state="HUMAN_APPROVED")
+    append(owner, [approved])
+    return approved
+
+
+def approved_state(owner, approved_id, inputs, current_source_run_id):
+    """The saved structure's approval and whether it is still current.
+
+    status: "current"         restore these rows
+            "superseded"      the structure was regenerated after approval
+            "inputs_changed"  saved inputs no longer match the approved run
+            "engine_changed"  the engine changed since; export would refuse it
+            "missing"         the approval or its engine run is unavailable
+    Rows are returned only when current: anything else is never presented as
+    the structure's barlist.
+    """
+    if not approved_id:
+        return None
+    found = read(owner, approved_id, "approved")
+    if not found:
+        return {"status": "missing", "approved_id": approved_id}
+    a = found[0]
+    meta = {"approved_id": a["id"], "approved_at": a.get("timestamp"),
+            "approved_by": a.get("approved_by"), "review_id": a.get("review_id"),
+            "source_run_id": a["source_run_id"],
+            "source_input_revision": a["source_input_revision"]}
+    if current_source_run_id and a["source_run_id"] != current_source_run_id:
+        return {**meta, "status": "superseded"}
+    if a["source_input_revision"] != digest({"template": a.get("template"), "inputs": inputs or {}}):
+        return {**meta, "status": "inputs_changed"}
+    if not read(owner, a["source_run_id"], "source"):
+        return {**meta, "status": "missing"}
+    if a.get("engine_version") != engine_version():
+        return {**meta, "status": "engine_changed"}
+    return {**meta, "status": "current", "rows": a["rows"], "row_states": a.get("row_states", []),
+            "removed_source_row_ids": a.get("removed_source_row_ids", [])}
