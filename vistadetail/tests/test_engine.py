@@ -6973,3 +6973,97 @@ class TestBoxCulvertDaneD80Corrections5x2:
         assert rows["S401"].notes.startswith("Wall horizontal")
         assert "3 extra each side" in rows["S403"].notes
         assert "top & bottom" in rows["S404"].notes
+
+
+# ---------------------------------------------------------------------------
+# Circular cage — the spacing check validates the spacing that placed the bars
+# (CAGE_SPACING_VALIDATION_STALE_DEFAULT, 2026-10-08)
+# ---------------------------------------------------------------------------
+
+class TestCageValidatesEffectiveSpacing:
+    BASE = dict(hole_diameter_ft=3, cage_depth_ft=20, vert_bar_size="#5", vert_count=20,
+                cover_in=3, ring_bar_size="#3", transverse_type="T3 Rings")
+
+    def _lines(self, **over):
+        from vistadetail.engine.templates.cage import CageTemplate
+        log = ReasoningLogger(None)
+        generate_barlist(CageTemplate(), dict(self.BASE, **over), log, call_ai=False)
+        return [(t.strip(), m.strip()) for (_, t, m, _d, s) in log.get_lines()
+                if s == "Validator" and ("spacing" in m.lower() or "pitch" in m.lower())]
+
+    def test_schedule_spacing_is_validated_not_the_16in_default(self):
+        assert self._lines(ring_schedule="3 #3 ties in the top 5in, #3 ties @6in oc") == \
+            [("✓ OK", "Transverse spacing 1.66667 / 6 in  [ACI §26.7.2]")]
+
+    def test_schedule_over_limit_warns_even_though_default_would_pass(self):
+        (tag, msg), = self._lines(ring_schedule="#3 ties @24in oc")
+        assert tag == "WARN" and msg.startswith("Ring spacing 24 in > 18 in")
+
+
+class TestCageSpiralReviewReportsActualTurns:
+    BASE = dict(hole_diameter_ft=2.5, cage_depth_ft=10, vert_bar_size="#4", vert_count=18,
+                top_clear_in=2, bot_clear_in=3, cover_in=3, ring_bar_size="#4",
+                transverse_type="Spiral", ring_spacing_in=3)
+
+    def _spiral(self, **over):
+        from vistadetail.engine.templates.cage import CageTemplate
+        bars = generate_barlist(CageTemplate(), dict(self.BASE, **over), ReasoningLogger(None), call_ai=False)
+        return next(b for b in bars if b.shape == "SPI")
+
+    def test_flag_reports_1_5_when_run_with_1_5(self):
+        b = self._spiral(spiral_end_turns=1.5)
+        assert "finishing turns: 1.5 each end as run" in b.review_flag
+        assert "settled at 2" not in b.review_flag
+        assert "(1.5 finishing each end)" in b.notes
+
+    def test_flag_reports_2_when_run_with_2_and_geometry_unchanged(self):
+        b = self._spiral(spiral_end_turns=2)
+        assert "finishing turns: 2 each end as run" in b.review_flag
+        assert round(b.length_in, 4) == 3242.1236 and (b.leg_a_in, b.leg_b_in, b.leg_c_in) == (115.0, 24.0, 3.0)
+
+
+class TestCageLingoRealPlanNotes:
+    """CAGE_LINGO_REAL_CALLOUT_MISS: verbatim notes from three real cage drawings."""
+
+    def _f(self, text):
+        from vistadetail.engine.rules.cage_lingo import parse_cage_lingo
+        return parse_cage_lingo(text)["fields"]
+
+    def test_carlos_closed_ties_spaced_and_fractional_cover(self):
+        f = self._f('(8) #5 VERT. REINF., #3 CLOSED TIES SPACED @ 6" O.C., 2 1/2" CLR.')
+        assert f == {"vert_count": 8, "vert_bar_size": "#5", "cover_in": 2.5,
+                     "ring_schedule": "bal@6", "ring_bar_size": "#3"}
+
+    def test_crs_hoops_in_top_and_spacing_without_at(self):
+        f = self._f('(20) # 5 VERTICAL REBAR, (3)-#3 REBAR HOOPS IN TOP 5", #3 REBAR HOOPS 6" OC, 3" CLR TYP')
+        assert f["ring_schedule"] == "3@1.66667, bal@6" and f["ring_bar_size"] == "#3" and f["cover_in"] == 3.0
+
+    def test_heritage_ties_at_first_and_max_spacing(self):
+        f = self._f('(4) #5 VERT. BARS EQUALLY SPACED AROUND FOOTING PERIMETER, (3)#3 CIRCULAR TIES AT FIRST 5", '
+                    '#3 CIRCULAR TIES @ 12" O.C. MAX, 3" MIN.')
+        assert f["ring_schedule"] == "3@1.66667, bal@12" and "cover_in" not in f   # "3\" MIN." is not read as cover
+
+    def test_cover_fractions(self):
+        assert self._f('2-1/2" CLR')["cover_in"] == 2.5 and self._f('3" CLR')["cover_in"] == 3.0
+
+
+class TestRectCageEndClears:
+    """Rectangular cage: top/bottom clear to the longs are inputs (default 3" + 3" = gold 6")."""
+    G07 = dict(section_width_in=30, section_depth_in=30, cage_length_ft=5.25, long_bar_size="#6",
+               long_count=12, tie_bar_size="#4", tie_spacing_in=12, cover_in=3, tie_ear_in=3,
+               tie_bend_type="T2", brace_count=0, has_confinement_zone=1)
+
+    def _rows(self, **over):
+        from vistadetail.engine.templates.rectangular_cage import RectangularCageTemplate
+        return {b.mark: b for b in generate_barlist(RectangularCageTemplate(), dict(self.G07, **over),
+                                                     ReasoningLogger(None), call_ai=False)}
+
+    def test_default_is_the_gold_6in(self):
+        r = self._rows()
+        assert r["S600"].length_in == 57.0 and r["400"].qty == 7
+
+    def test_drawing_clears_change_the_long_length(self):
+        r = self._rows(top_clear_in=2, bot_clear_in=4)
+        assert r["S600"].length_in == 57.0                  # 63 - 2 - 4
+        r = self._rows(top_clear_in=2, bot_clear_in=3)
+        assert r["S600"].length_in == 58.0                  # 63 - 2 - 3

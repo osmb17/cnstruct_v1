@@ -65,7 +65,22 @@ _SPIRAL_RE = re.compile(
     rf"#\s*(\d+)\s*spiral\s*(?:@|at)?\s*{_NUM}?\s*{_IN}?\s*(?:pitch)?", re.I)
 _SPIRAL2_RE = re.compile(
     rf"spiral\s*(?:@|at)?\s*{_NUM}\s*{_IN}?\s*(?:pitch)?", re.I)
-_COVER_RE  = re.compile(rf"{_NUM}\s*{_IN}?\s*(?:clr|clear(?:ance)?|cover)\b", re.I)
+# "2 1/2\" CLR" / "2-1/2\" clear": a whole number and a fraction.
+_FRAC = r"(\d+(?:\.\d+)?(?:[\s-]+\d+/\d+)?|\d+/\d+)"
+_COVER_RE  = re.compile(rf"(?<![\d/]){_FRAC}\s*{_IN}?\s*(?:clr|clear(?:ance)?|cover)\b", re.I)
+
+
+def _frac_value(tok: str) -> float:
+    """'2 1/2' / '2-1/2' / '1/2' / '3' -> inches."""
+    parts = re.split(r"[\s-]+", tok.strip())
+    total = 0.0
+    for p in parts:
+        if "/" in p:
+            n, d = p.split("/")
+            total += float(n) / float(d)
+        elif p:
+            total += float(p)
+    return total
 
 _RINGISH = re.compile(r"rings?|ties?|hoops?|@|\boc\b|o\.c\.", re.I)
 
@@ -153,8 +168,9 @@ def parse_cage_lingo(text: str) -> dict:
     # Cover.
     m = _COVER_RE.search(work)
     if m:
-        fields["cover_in"] = float(m.group(1))
-        understood.append(f"{float(m.group(1)):g}\" cover")
+        cover = _frac_value(m.group(1))
+        fields["cover_in"] = cover
+        understood.append(f"{cover:g}\" cover")
         work = _blank(work, m)
 
     # Whatever is left that talks about rings goes to the ring reader.
@@ -167,7 +183,8 @@ def parse_cage_lingo(text: str) -> dict:
         clauses = [c for c in clauses if c and _RINGISH.search(c)]
         cleaned = ", ".join(clauses)
         # "(3) #3 rings" -> "3 #3 rings"; the ring reader wants a bare count.
-        cleaned = re.sub(r"\((\d+)\)", r"\1", cleaned)
+        # "(3)-#3 hoops" -> "3 #3 hoops" as well.
+        cleaned = re.sub(r"\((\d+)\)\s*-?\s*", r"\1 ", cleaned)
         cleaned = re.sub(r"\bo\.c\.", "oc", cleaned, flags=re.I)
         try:
             spec = parse_ring_lingo(cleaned)
