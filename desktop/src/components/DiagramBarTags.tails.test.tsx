@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-// Leader tails start on the label's visible text (MK name / spacing line),
-// not on the padded, transparent label box (G2 Section C-C, 2026-10-19:
-// "make all arrow tails connect with the name instead of almost touching").
+// Leader tails start just off the label's bold MK mark, not on the padded,
+// transparent label box (G2 Section C-C, 2026-10-19: tails should go to the
+// bold mark and almost touch it).
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, render } from '@testing-library/react'
 import DiagramBarTags, { type Props } from './DiagramBarTags'
@@ -49,11 +49,15 @@ function leaders(named: boolean) {
     viewName: named ? 'Section C-C (D72B)' : undefined,
   }
   const { container } = render(<div><DiagramBarTags {...props} /></div>)
-  const lines = [...container.querySelectorAll('.bar-tag-leaders line')]
+  // a tag's leader is one <line>, or a <g> (shoulder + shaft) whose first
+  // line starts at the tail
+  const svg = container.querySelector('.bar-tag-leaders')!
+  const firsts = [...svg.children].filter(n => n.tagName !== 'defs')
+    .map(n => (n.tagName === 'g' ? n.querySelector('line')! : n))
   return [...container.querySelectorAll<HTMLElement>('.bar-tag')].map((el, i) => ({
     mark: el.querySelector('.bar-tag-mark')!.textContent!.trim(),
     left: parseFloat(el.style.left), top: parseFloat(el.style.top),
-    x1: Number(lines[i].getAttribute('x1')), y1: Number(lines[i].getAttribute('y1')),
+    x1: Number(firsts[i].getAttribute('x1')), y1: Number(firsts[i].getAttribute('y1')),
   }))
 }
 
@@ -68,13 +72,14 @@ it.each([
   ['desktop', 900, false],
   ['desktop C-C', 900, true],
   ['phone C-C', 375, true],
-] as const)('%s: every leader tail starts on its label text', (_n, w, named) => {
+] as const)('%s: every leader tail starts just off its bold MK mark', (_n, w, named) => {
   width = w
   const got = leaders(named)
   expect(got.length).toBe(marks.length)
   for (const t of got) {
-    const grow = (r: typeof MARK) => ({ x: t.left + r.left - 1, y: t.top + r.top - 1, w: r.width + 2, h: r.height + 2 })
-    const d = Math.min(offEdge(t.x1, t.y1, grow(MARK)), offEdge(t.x1, t.y1, grow(FAMILY)))
-    expect(d, `${t.mark} tail (${t.x1}, ${t.y1}) vs label at (${t.left}, ${t.top})`).toBeLessThanOrEqual(0.5)
+    // on the bold mark's box grown by the 2 px gap: close to it, not on it
+    const r = { x: t.left + MARK.left - 2, y: t.top + MARK.top - 2, w: MARK.width + 4, h: MARK.height + 4 }
+    expect(offEdge(t.x1, t.y1, r), `${t.mark} tail (${t.x1}, ${t.y1}) vs label at (${t.left}, ${t.top})`)
+      .toBeLessThanOrEqual(0.5)
   }
 })

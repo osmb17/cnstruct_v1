@@ -33,7 +33,7 @@ import type { Bar } from '../types'
 import type { DiagramZone, TagLayout } from '../api'
 import { shortNote } from './tagText'
 import {
-  placeTag, nearestOnBox, tailOnText, rectContains, MIN_ARROWHEAD_SIZE, LEADER_STROKE_PX,
+  placeTag, nearestOnBox, tailOnMark, rectContains, MIN_ARROWHEAD_SIZE, LEADER_STROKE_PX,
   MIN_VISIBLE_LEADER_LENGTH, MIN_TAG_TARGET_CLEARANCE, REACHES, NARROW_CANVAS, type Rect, type Pt,
 } from './tagPlacement'
 
@@ -82,6 +82,7 @@ interface Placed {
   ty: number
   labelElbowX?: number // H-H phone: horizontal connection beside the MK text
   tailMeasured?: boolean // tail already set from the measured MK text
+  tailElbowX?: number    // level shoulder from the MK mark before the leader turns
 }
 
 export const zoneKey = (b: Bar) => `${b.source_rule}|${b.rule_mark ?? ''}`
@@ -942,18 +943,19 @@ export default function DiagramBarTags({
     }
   }
 
-  // Every remaining tail starts on the label's visible text (the nearest of
-  // its lines), not on the padded, transparent label box, so the leader
-  // reads as attached to its MK name. Tails set by a measured composition
+  // Every remaining tail starts just off the label's bold MK mark, not on
+  // the padded, transparent label box, so the leader reads as belonging to
+  // that mark. Tails set by a measured composition
   // above (elbow or measured MK edge) are already on the text. Unmeasured
   // (first pass, or no layout as in jsdom) keeps the box edge.
   for (const it of items) {
     if (it.labelElbowX !== undefined || it.tailMeasured) continue
     const lines = textLines.current.get(it.i)
     if (!lines?.length) continue
-    const f = tailOnText({ x: it.tx, y: it.ty }, { x: it.x, y: it.y, w: it.w, h: it.h }, lines)
+    const f = tailOnMark({ x: it.tx, y: it.ty }, { x: it.x, y: it.y, w: it.w, h: it.h }, lines)
     it.fx = f.x
     it.fy = f.y
+    it.tailElbowX = f.elbowX
   }
 
   // With every tag up, "which one is this row?" has to be answered by contrast,
@@ -988,6 +990,18 @@ export default function DiagramBarTags({
                 <line x1={it.fx} y1={it.fy} x2={it.labelElbowX} y2={it.fy}
                       strokeWidth={LEADER_STROKE_PX} className={cls} />
                 <line x1={it.labelElbowX} y1={it.fy} x2={it.tx} y2={it.ty}
+                      strokeWidth={LEADER_STROKE_PX} markerEnd="url(#bar-tag-head)" className={cls} />
+              </g>
+            )
+          }
+          if (it.tailElbowX !== undefined) {
+            const cls = hoveredIndex === it.i ? 'is-on'
+              : selectedIndex === it.i ? 'is-selected' : undefined
+            return (
+              <g key={`${it.i}-${it.ax}-${it.ay}`}>
+                <line x1={it.fx} y1={it.fy} x2={it.tailElbowX} y2={it.fy}
+                      strokeWidth={LEADER_STROKE_PX} className={cls} />
+                <line x1={it.tailElbowX} y1={it.fy} x2={it.tx} y2={it.ty}
                       strokeWidth={LEADER_STROKE_PX} markerEnd="url(#bar-tag-head)" className={cls} />
               </g>
             )
