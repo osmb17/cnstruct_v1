@@ -178,13 +178,18 @@ export default function App() {
   const restoredSchema = useRef<string | null>(null)
   const [openingJob, setOpeningJob] = useState(false)
   useEffect(() => () => { classicRequest.current += 1 }, [])
+  // One history entry per structure change. Menu levels only replace the
+  // current entry (the route effect below), so the entry being left is first
+  // cleared of menu state and Back lands on the previous structure, closed.
   function selectClassicTemplate(name: string) {
-    writeWorkspaceRoute({ mode: 'classic', template: name }, 'push')
+    if (name !== selected) {
+      writeWorkspaceRoute({ mode: 'classic', template: selected }, 'replace')
+      writeWorkspaceRoute({ mode: 'classic', template: name }, 'push')
+    }
     setSelector(undefined)
     activateClassicTemplate(name)
   }
   function browseStructures(path: SelectorPath | undefined) {
-    writeWorkspaceRoute({ mode: 'classic', template: selected, selector: path }, 'push')
     setSelector(path)
   }
   function activateClassicTemplate(name: string) {
