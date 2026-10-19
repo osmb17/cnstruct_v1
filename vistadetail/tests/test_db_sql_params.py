@@ -147,7 +147,14 @@ class TestEveryOtherWriter:
                     {"Project": "P", "Job #": "1", "Detailer": "D"}, 6, 95, 210.0)
         db.list_runs("user_1")
         db.load_run("user_1", 1)
+        db.save_run("user_1", "G Inlet", {}, {"Project": "P", "Job #": "1"}, 1, 1, 1.0, run_id=1)
+        db.set_structure_meta("user_1", 1, "HW-1", "045", "B")
+        db.duplicate_run("user_1", 1)
         db.delete_run("user_1", 1)
+        # Every structure-instance statement is scoped to the caller.
+        for sql, params in calls:
+            if "runs" in sql and ("UPDATE" in sql or "SELECT" in sql) and "clerk_user_id" not in sql:
+                raise AssertionError(f"runs statement not scoped to the user:\n{sql}")
 
         review = {"source": "classic", "template": "G Inlet",
                   "job_info": {"Project": "P", "Job #": "1", "Detailer": "D"},

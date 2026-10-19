@@ -564,6 +564,12 @@ export interface HistoryEntry {
   mark_count: number
   total_bars: number
   total_weight_lb: number
+  // Stable identity of this saved structure (labels are display only).
+  structure_instance_id?: string
+  duplicated_from?: string | null
+  structure_label?: string
+  bid_item?: string
+  sub_code?: string
 }
 
 export interface HistoryRun {
@@ -600,12 +606,17 @@ export async function saveRun(
   jobInfo: Record<string, string>,
   summary: { mark_count: number; total_bars: number; total_weight_lb: number },
   sourceRunId?: string,
+  // The saved structure instance this workspace came from. The server only
+  // consults it when the job holds several instances of this template, and
+  // refuses (409) rather than guessing when it is missing there.
+  runId?: number | null,
 ): Promise<number> {
   const res = await fetch(`${BASE}/api/history`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ template, inputs, job_info: jobInfo, ...summary,
-      ...(sourceRunId ? { source_run_id: sourceRunId } : {}) }),
+      ...(sourceRunId ? { source_run_id: sourceRunId } : {}),
+      ...(runId != null ? { run_id: runId } : {}) }),
   })
   if (!res.ok) throw await apiError(res)
   return (await res.json()).id as number
@@ -624,6 +635,7 @@ export async function approveRun(req: {
   reviewId?: number | null
   approvedBy: string
   summary: { mark_count: number; total_bars: number; total_weight_lb: number }
+  runId?: number | null
 }): Promise<{ id: number; approved_id: string }> {
   const res = await fetch(`${BASE}/api/history/approve`, {
     method: 'POST',
@@ -633,6 +645,7 @@ export async function approveRun(req: {
       bars: req.bars, edited_by: req.approvedBy,
       source_run_id: req.sourceRunId, source_input_revision: req.sourceInputRevision,
       review_id: req.reviewId ?? null, ...req.summary,
+      ...(req.runId != null ? { run_id: req.runId } : {}),
     }),
   })
   if (!res.ok) throw await apiError(res)
@@ -1473,4 +1486,132 @@ export async function fetchDiagram(
       signal,
     }),
   )
+}
+
+// ── Whole-job package (one PDF for several approved structures) ──────────────
+// A job = the caller's saved structures sharing Project + Job #. Only current
+// approvals go in; the server renumbers every bar job-wide on copies (saved
+// and approved records are never changed) and records the mark mapping.
+
+export interface StructureMeta {
+  structure_label: string
+  bid_item: string
+  sub_code: string
+}
+
+export interface JobInstance extends StructureMeta {
+  run_id: number
+  structure_instance_id: string
+  template: string
+  inputs: FormState
+  duplicated_from: string | null
+  created_at: string
+  eligible: boolean
+  reason: string
+  approved_at: string | null
+  approved_by: string | null
+  row_count: number | null
+}
+
+export interface JobMarkMapping {
+  structure_instance_id: string
+  row_index: number
+  source_row_id: string
+  original_mark: string
+  exported_mark: string
+}
+
+export interface JobPackagePreview {
+  project: string
+  job_number: string
+  structures: (StructureMeta & {
+    run_id: number; structure_instance_id: string; template: string
+    row_count: number; marks: string[]; weight_lb: number
+  })[]
+  mark_map: JobMarkMapping[]
+  takeoff: { size: string; bars: number; lin_ft: number; weight_lb: number }[]
+}
+
+export interface JobPackageProblem { run_id: number | null; structure_instance_id?: string; reason: string }
+
+// 422 from preview/export: the package cannot be built, per-structure reasons.
+export class JobPackageBlocked extends Error {
+  problems: JobPackageProblem[]
+  constructor(problems: JobPackageProblem[], message = 'Job package blocked') {
+    super(message)
+    this.problems = problems
+    this.name = 'JobPackageBlocked'
+  }
+}
+
+async function jobPackageError(res: Response): Promise<Error> {
+  let body: unknown = null
+  try { body = await res.json() } catch { /* not JSON */ }
+  const detail = (body as { detail?: unknown } | null)?.detail
+  if (res.status === 422 && detail && typeof detail === 'object' && Array.isArray((detail as { problems?: unknown }).problems)) {
+    const d = detail as { message?: string; problems: JobPackageProblem[] }
+    return new JobPackageBlocked(d.problems, d.message)
+  }
+  return new ApiError(res.status, typeof detail === 'string' ? detail : `${res.status} ${res.statusText}`)
+}
+
+export interface JobPackageRequest { project: string; jobNumber: string; runIds: number[]; detailer?: string }
+
+const jobPackageBody = (r: JobPackageRequest) => JSON.stringify({
+  project: r.project, job_number: r.jobNumber, run_ids: r.runIds, detailer: r.detailer ?? '',
+})
+
+export async function listJobInstances(project: string, jobNumber: string): Promise<JobInstance[]> {
+  const q = new URLSearchParams({ project, job_number: jobNumber })
+  const data = await getJSON<{ structures: JobInstance[] }>(`/api/jobs/package?${q}`)
+  return data.structures
+}
+
+export async function previewJobPackage(r: JobPackageRequest): Promise<JobPackagePreview> {
+  const res = await fetch(`${BASE}/api/jobs/package/preview`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: jobPackageBody(r),
+  })
+  if (!res.ok) throw await jobPackageError(res)
+  return res.json()
+}
+
+export async function exportJobPdf(r: JobPackageRequest): Promise<string> {
+  const res = await fetch(`${BASE}/api/export/job-pdf`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: jobPackageBody(r),
+  })
+  if (!res.ok) throw await jobPackageError(res)
+  const blob = await res.blob()
+  const filename = filenameFromDisposition(res.headers.get('Content-Disposition')) ?? 'job_barlist.pdf'
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+  return filename
+}
+
+export async function setStructureMeta(runId: number, meta: StructureMeta): Promise<void> {
+  const res = await fetch(`${BASE}/api/history/${runId}/meta`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify(meta),
+  })
+  if (!res.ok) throw await apiError(res)
+}
+
+// "Add another instance": a new saved structure of the same template in the
+// same job, with copied inputs and no approval. Returns the new run id.
+export async function duplicateStructure(runId: number): Promise<number> {
+  const res = await fetch(`${BASE}/api/history/${runId}/duplicate`, {
+    method: 'POST', headers: await authHeaders(),
+  })
+  if (!res.ok) throw await apiError(res)
+  return (await res.json()).id as number
 }

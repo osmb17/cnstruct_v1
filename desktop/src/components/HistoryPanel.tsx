@@ -4,10 +4,12 @@ interface Props {
   entries: HistoryEntry[]
   onOpen: (id: number) => void
   onDelete: (id: number) => void
+  // Whole-job PDF for the row's Project + Job # (optional; desktop only).
+  onPackage?: (project: string, jobNumber: string) => void
   onClose: () => void
 }
 
-export default function HistoryPanel({ entries, onOpen, onDelete, onClose }: Props) {
+export default function HistoryPanel({ entries, onOpen, onDelete, onPackage, onClose }: Props) {
   return (
     <div className="history-overlay" onClick={onClose}>
       <div className="history-modal" onClick={(e) => e.stopPropagation()}>
@@ -35,13 +37,17 @@ export default function HistoryPanel({ entries, onOpen, onDelete, onClose }: Pro
               {entries.map((e) => (
                 <tr key={e.id}>
                   <td className="dim">{e.created_at}</td>
-                  <td>{e.template}</td>
+                  <td>{e.template}{e.structure_label ? <span className="dim"> · {e.structure_label}</span> : null}</td>
                   <td>{e.project || '—'}</td>
                   <td>{e.job_number || '—'}</td>
                   <td className="num">{e.total_bars}</td>
                   <td className="mono">{e.total_weight_lb.toLocaleString()} lb</td>
                   <td className="history-actions">
                     <button className="btn-open" onClick={() => onOpen(e.id)}>Open</button>
+                    {onPackage && (e.project || e.job_number) ? (
+                      <button className="btn-open" onClick={() => onPackage(e.project, e.job_number)}
+                        title="Export several structures of this job as one PDF">Job PDF</button>
+                    ) : null}
                     <button className="btn-del" onClick={() => {
                       const job = [e.template, e.project, e.job_number && `Job #${e.job_number}`]
                         .filter(Boolean).join(' · ')

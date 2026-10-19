@@ -1,0 +1,28 @@
+.history-modal.job-package { max-width: min(1100px, 96vw); }
+.job-package .jp-intro { margin: 0 0 10px; font-size: 13px; }
+.job-package .jp-error { color: #b42318; margin: 6px 0; }
+.job-package .jp-table td { vertical-align: middle; }
+.job-package .jp-order { white-space: nowrap; }
+.job-package .jp-order .num { display: inline-block; min-width: 1.6em; }
+.job-package .jp-order button { padding: 0 6px; margin-left: 2px; }
+.job-package .jp-meta { width: 100%; min-width: 70px; box-sizing: border-box; font: inherit; padding: 3px 5px; }
+.job-package .jp-ineligible { opacity: 0.75; }
+.job-package .jp-ok { color: #067647; white-space: nowrap; }
+.job-package .jp-bad { color: #b54708; font-size: 12px; max-width: 240px; }
+.job-package .jp-iid { font-size: 12px; }
+.job-package .jp-problems { border: 1px solid #fda29b; background: #fef3f2; border-radius: 6px; padding: 8px 12px; margin: 10px 0; }
+.job-package .jp-problems ul { margin: 4px 0 0 18px; padding: 0; }
+.job-package .jp-preview { margin-top: 12px; max-height: 40vh; overflow: auto; }
+.job-package .jp-preview h3 { font-size: 14px; margin: 0 0 6px; }
+.job-package .jp-preview summary { cursor: pointer; padding: 3px 0; }
+.job-package .jp-marks { border-collapse: collapse; margin: 4px 0 8px 18px; font-size: 12px; }
+.job-package .jp-marks th, .job-package .jp-marks td { padding: 2px 10px; border-bottom: 1px solid rgba(127,127,127,0.2); text-align: left; }
+.job-package .jp-takeoff { margin-left: 0; }
+.job-package .jp-actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 12px; }
+.job-package .jp-actions .dim { margin-right: auto; }
+.job-package .jp-done { text-align: right; color: #067647; margin: 6px 0 0; }
+@media (max-width: 640px) {
+  .job-package .jp-table th:nth-child(5), .job-package .jp-table td:nth-child(5),
+  .job-package .jp-table th:nth-child(6), .job-package .jp-table td:nth-child(6) { display: none; }
+}
+.job-package .jp-export { font-weight: 600; }
