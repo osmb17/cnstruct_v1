@@ -269,7 +269,8 @@ class TaggedDiagram(Flowable):
     _LEAD = 7.6
 
     def __init__(self, png: bytes, zones: dict, tagged: list[tuple],
-                 width: float, height: float, title: str, subtitle: str = ""):
+                 width: float, height: float, title: str, subtitle: str = "",
+                 label: str = ""):
         Flowable.__init__(self)
         self.png = png
         self.zones = zones or {}
@@ -278,6 +279,9 @@ class TaggedDiagram(Flowable):
         self.height = height
         self.title = title
         self.subtitle = subtitle
+        # Whole-job packages: the structure instance this sheet belongs to,
+        # set bold ahead of the subtitle. Empty (the default) draws nothing.
+        self.label = label
         self._placed: list = []
 
     # -- geometry ---------------------------------------------------------
@@ -689,6 +693,12 @@ class TaggedDiagram(Flowable):
             c.setFont("Helvetica", 7.5)
             c.setFillColor(_FAINT)
             c.drawRightString(self.width, self.height - 11, self.subtitle)
+        if self.label:
+            sub_w = c.stringWidth(self.subtitle, "Helvetica", 7.5) if self.subtitle else 0
+            gap = 10 if self.subtitle else 0
+            c.setFont("Helvetica-Bold", 9)
+            c.setFillColor(_INK)
+            c.drawRightString(self.width - sub_w - gap, self.height - 11, self.label)
         c.setStrokeColor(rc.HexColor("#e6e6e8"))
         c.setLineWidth(0.5)
         c.line(0, self.height - 16, self.width, self.height - 16)
@@ -870,7 +880,7 @@ def suggest_tag_layout(png: bytes, zones: dict) -> dict[str, dict]:
 
 
 def build_pages(gallery, bars, zone_map_for, template_name: str,
-                frame_w: float, frame_h: float, subtitle: str = ""):
+                frame_w: float, frame_h: float, subtitle: str = "", label: str = ""):
     """A landscape sheet per gallery view, each one marked up with its bars.
 
     ``zone_map_for(view_name)`` returns that view's "source_rule|rule_mark" ->
@@ -895,5 +905,6 @@ def build_pages(gallery, bars, zone_map_for, template_name: str,
                 if zname in zones:
                     tagged.append((zname, bar, note))
         pages.append(TaggedDiagram(view["png"], zones, tagged,
-                                   frame_w, frame_h, view["name"], subtitle))
+                                   frame_w, frame_h, view["name"], subtitle,
+                                   **({"label": label} if label else {})))
     return pages

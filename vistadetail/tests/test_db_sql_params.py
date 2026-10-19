@@ -38,6 +38,8 @@ class _FakeCursor:
         self._calls.append((sql, params))
         # Shape a plausible row for the few writers that read one back.
         self._result = (1,) if "RETURNING" in sql.upper() else None
+        if "SELECT structure_instance_id" in sql:
+            self._result = ("si_origin",)
 
     def fetchone(self):
         return self._result
@@ -147,7 +149,14 @@ class TestEveryOtherWriter:
                     {"Project": "P", "Job #": "1", "Detailer": "D"}, 6, 95, 210.0)
         db.list_runs("user_1")
         db.load_run("user_1", 1)
+        db.save_run("user_1", "G Inlet", {}, {"Project": "P", "Job #": "1"}, 1, 1, 1.0, run_id=1)
+        db.set_structure_meta("user_1", 1, "HW-1", "045", "B")
+        db.duplicate_run("user_1", 1)
         db.delete_run("user_1", 1)
+        # Every structure-instance statement is scoped to the caller.
+        for sql, params in calls:
+            if "runs" in sql and ("UPDATE" in sql or "SELECT" in sql) and "clerk_user_id" not in sql:
+                raise AssertionError(f"runs statement not scoped to the user:\n{sql}")
 
         review = {"source": "classic", "template": "G Inlet",
                   "job_info": {"Project": "P", "Job #": "1", "Detailer": "D"},
@@ -224,3 +233,13 @@ class TestErrorsStayVisibleCrossOrigin:
         r = client.get("/api/health", headers={"Origin": "http://localhost:5173"})
         assert r.status_code == 200
         assert r.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+
+class TestAtomicNewInstance:
+    def test_postgres_new_instance_is_one_insert_in_one_transaction(self, calls):
+        db.save_run("user_1", "G Inlet", {"y": 1}, {"Project": "P", "Job #": "1"}, 1, 1, 1.0,
+                    new_instance_from=3)
+        inserts = [s for s, _p in calls if s.lstrip().upper().startswith("INSERT INTO RUNS")]
+        assert len(inserts) == 1                               # no create-then-update pair
+        assert not any("UPDATE runs" in s for s, _p in calls)
+        assert all("clerk_user_id" in s for s, _p in calls if "runs" in s)

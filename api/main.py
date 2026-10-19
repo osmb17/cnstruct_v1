@@ -40,7 +40,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, PrivateAttr
+from pydantic import BaseModel, Field, PrivateAttr
 
 from vistadetail.engine.calculator import (
     barlist_to_rows,
@@ -337,6 +337,13 @@ class SaveRunRequest(BaseModel):
     # The engine run behind this save (Generate's source_run_id). A saved
     # structure's approval is current only while it belongs to this run.
     source_run_id: Optional[str] = None
+    # The saved row this workspace was opened from / last saved to. Consulted
+    # only when the job holds several instances of the template (409 otherwise
+    # ambiguous); single-instance jobs keep the (template, project, job #) upsert.
+    run_id: Optional[int] = None
+    # "Save as a new instance": add a new instance of this job's structure
+    # (copied from this saved row) holding these inputs, in one atomic write.
+    new_instance_from: Optional[int] = None
 
 
 class ApproveRunRequest(GenerateRequest):
@@ -346,6 +353,14 @@ class ApproveRunRequest(GenerateRequest):
     mark_count: int = 0
     total_bars: int = 0
     total_weight_lb: float = 0.0
+    run_id: Optional[int] = None
+
+
+class StructureMetaRequest(BaseModel):
+    """Optional job-package labels for one saved structure instance."""
+    structure_label: str = Field(default="", max_length=120)
+    bid_item: str = Field(default="", max_length=60)
+    sub_code: str = Field(default="", max_length=60)
 
 
 class ReviewRowIn(BaseModel):
@@ -1672,15 +1687,20 @@ def history_save(req: SaveRunRequest, user: Optional[str] = Depends(require_user
     match_names = [canonical] + [old for old, new in TEMPLATE_ALIASES.items() if new == canonical]
 
     from api import db
-    if db.HAS_DB:
-        run_id = db.save_run(user, canonical, req.inputs, req.job_info,
-                             req.mark_count, req.total_bars, req.total_weight_lb,
-                             match_templates=match_names, source_run_id=req.source_run_id)
-    else:
-        from api import history
-        run_id = history.save_run(canonical, req.inputs, req.job_info,
-                                  req.mark_count, req.total_bars, req.total_weight_lb,
-                                  match_templates=match_names, source_run_id=req.source_run_id)
+    try:
+        if db.HAS_DB:
+            run_id = db.save_run(user, canonical, req.inputs, req.job_info,
+                                 req.mark_count, req.total_bars, req.total_weight_lb,
+                                 match_templates=match_names, source_run_id=req.source_run_id,
+                                 run_id=req.run_id, new_instance_from=req.new_instance_from)
+        else:
+            from api import history
+            run_id = history.save_run(canonical, req.inputs, req.job_info,
+                                      req.mark_count, req.total_bars, req.total_weight_lb,
+                                      match_templates=match_names, source_run_id=req.source_run_id,
+                                      run_id=req.run_id, new_instance_from=req.new_instance_from)
+    except db.AmbiguousStructure as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"id": run_id}
 
 
@@ -1700,19 +1720,26 @@ def history_approve(req: ApproveRunRequest, user: Optional[str] = Depends(requir
         raise HTTPException(status_code=422, detail="Approval needs the reviewed rows and their engine run")
     template = _resolve_template(req.template, req)
     _export_rows(template, req, user)                       # validation only, raises 422
+    match_names = [template.name] + [old for old, new in TEMPLATE_ALIASES.items() if new == template.name]
+    from api import history
+    try:
+        # Resolve which saved instance this is before recording the approval,
+        # so an ambiguous save leaves no orphan approval behind.
+        if db.HAS_DB:
+            run_id = db.save_run(user, template.name, req.inputs, req.job_info, req.mark_count,
+                                 req.total_bars, req.total_weight_lb, match_templates=match_names,
+                                 source_run_id=req.source_run_id, run_id=req.run_id)
+        else:
+            run_id = history.save_run(template.name, req.inputs, req.job_info, req.mark_count,
+                                      req.total_bars, req.total_weight_lb, match_templates=match_names,
+                                      source_run_id=req.source_run_id, run_id=req.run_id)
+    except db.AmbiguousStructure as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     approved = evidence.approve(user, req._evidence, req.bars,
                                 review_id=req.review_id, approved_by=req.edited_by.strip())
-    match_names = [template.name] + [old for old, new in TEMPLATE_ALIASES.items() if new == template.name]
     if db.HAS_DB:
-        run_id = db.save_run(user, template.name, req.inputs, req.job_info, req.mark_count,
-                             req.total_bars, req.total_weight_lb, match_templates=match_names,
-                             source_run_id=req.source_run_id)
         db.set_approved(user, run_id, approved["id"])
     else:
-        from api import history
-        run_id = history.save_run(template.name, req.inputs, req.job_info, req.mark_count,
-                                  req.total_bars, req.total_weight_lb, match_templates=match_names,
-                                  source_run_id=req.source_run_id)
         history.set_approved(run_id, approved["id"])
     return {"id": run_id, "approved_id": approved["id"]}
 
@@ -1727,9 +1754,40 @@ def history_list(user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
     return {"runs": history.list_runs()}
 
 
-@app.get("/api/history/{run_id}")
-def history_get(run_id: int, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
-    """Load one of the caller's saved runs so it can be reopened."""
+@app.patch("/api/history/{run_id}/meta")
+def history_set_meta(run_id: int, req: StructureMetaRequest,
+                     user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Set a saved structure's label, bid item and sub code (display data only)."""
+    from api import db
+    vals = (req.structure_label.strip(), req.bid_item.strip(), req.sub_code.strip())
+    if db.HAS_DB:
+        ok = db.set_structure_meta(user, run_id, *vals)
+    else:
+        from api import history
+        ok = history.set_structure_meta(run_id, *vals)
+    if not ok:
+        raise HTTPException(status_code=404, detail=f"No run with id {run_id}")
+    return {"id": run_id, "structure_label": vals[0], "bid_item": vals[1], "sub_code": vals[2]}
+
+
+@app.post("/api/history/{run_id}/duplicate")
+def history_duplicate(run_id: int, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Add another instance of a saved structure to its job (e.g. a second G2
+    Inlet). The copy has its own instance id and no approval."""
+    from api import db
+    if db.HAS_DB:
+        new_id = db.duplicate_run(user, run_id)
+    else:
+        from api import history
+        new_id = history.duplicate_run(run_id)
+    if new_id is None:
+        raise HTTPException(status_code=404, detail=f"No run with id {run_id}")
+    return {"id": new_id}
+
+
+def _load_structure(user: Optional[str], run_id: int) -> Optional[dict[str, Any]]:
+    """One of the caller's saved structures as it reopens: canonical template,
+    alias-seeded inputs and the approval state (rows only while current)."""
     from api import db
     if db.HAS_DB:
         run = db.load_run(user, run_id)
@@ -1737,7 +1795,7 @@ def history_get(run_id: int, user: Optional[str] = Depends(require_user)) -> dic
         from api import history
         run = history.load_run(run_id)
     if run is None:
-        raise HTTPException(status_code=404, detail=f"No run with id {run_id}")
+        return None
     # Saved runs can carry a retired template name (e.g. "Wingwall"). Return the
     # canonical name so the frontend's template picker and layout lookups match;
     # unknown names pass through untouched and fail cleanly on generate.
@@ -1755,6 +1813,104 @@ def history_get(run_id: int, user: Optional[str] = Depends(require_user)) -> dic
     run["approved"] = evidence.approved_state(user, run.pop("approved_id", None),
                                               run.get("inputs"), run.get("source_run_id"))
     return run
+
+
+@app.get("/api/history/{run_id}")
+def history_get(run_id: int, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Load one of the caller's saved runs so it can be reopened."""
+    run = _load_structure(user, run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail=f"No run with id {run_id}")
+    return run
+
+
+# ── Whole-job package (Classic) ───────────────────────────────────────────────
+
+class JobPackageRequest(BaseModel):
+    """A job (Project + Job #) and the saved structure instances to export, in order."""
+    project: str = ""
+    job_number: str = ""
+    run_ids: list[int] = []
+    detailer: str = ""
+
+
+def _job_runs(user: Optional[str], project: str, job_number: str) -> list[dict[str, Any]]:
+    from api import db
+    if db.HAS_DB:
+        runs = db.list_runs(user, limit=5000)
+    else:
+        from api import history
+        runs = history.list_runs(limit=5000)
+    return [r for r in runs if (r.get("project") or "") == project and (r.get("job_number") or "") == job_number]
+
+
+def _build_job_package(req: JobPackageRequest, user: Optional[str]):
+    from api import job_package
+    if not req.project.strip() and not req.job_number.strip():
+        raise HTTPException(status_code=422, detail="A job package needs a Project or Job #")
+    try:
+        return job_package.build_package(
+            user, req.project, req.job_number, req.run_ids,
+            load_structure=lambda rid: _load_structure(user, rid),
+            resolve_template=lambda name: _resolve_template(name),
+            build_params=_build_params)
+    except job_package.PackageBlocked as exc:
+        raise HTTPException(status_code=422, detail={"message": "Job package blocked",
+                                                     "problems": exc.problems}) from exc
+
+
+@app.get("/api/jobs/package")
+def job_package_list(project: str = "", job_number: str = "",
+                     user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """The caller's saved structure instances in one job, with export eligibility."""
+    from api import job_package
+    out = []
+    for r in _job_runs(user, project, job_number):
+        run = _load_structure(user, int(r["id"]))
+        if run is None:
+            continue
+        ok, reason = job_package.eligibility(run)
+        approved = run.get("approved") or {}
+        out.append({
+            "run_id": run["id"], "structure_instance_id": run.get("structure_instance_id"),
+            "template": run["template"], "inputs": run.get("inputs") or {},
+            "structure_label": run.get("structure_label") or "", "bid_item": run.get("bid_item") or "",
+            "sub_code": run.get("sub_code") or "", "duplicated_from": run.get("duplicated_from"),
+            "created_at": run.get("created_at"), "eligible": ok, "reason": reason,
+            "approved_at": approved.get("approved_at"), "approved_by": approved.get("approved_by"),
+            "row_count": len(approved.get("rows") or []) if ok else None,
+        })
+    return {"project": project, "job_number": job_number, "structures": out}
+
+
+@app.post("/api/jobs/package/preview")
+def job_package_preview(req: JobPackageRequest, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """The marks the package would issue (original -> exported), before export."""
+    from api import job_package
+    return job_package.summary(_build_job_package(req, user))
+
+
+@app.post("/api/export/job-pdf")
+def export_job_pdf(req: JobPackageRequest, user: Optional[str] = Depends(require_user)) -> Response:
+    """One PDF for the selected structures of a job: cover, structure index,
+    combined takeoff, then each structure's existing barlist and shop sheets,
+    with job-wide bar marks. Writes a "job_export" audit record."""
+    from api import classic_evidence as evidence, job_package
+    from api import profile as profile_store
+    from web.pdf_job import make_job_pdf
+
+    package = _build_job_package(req, user)
+    business = profile_store.get_profile(user)
+    job_info = {"Project": req.project, "Job #": req.job_number,
+                "Detailer": req.detailer.strip() or business.get("detailer_name") or ""}
+    pdf_bytes = make_job_pdf(package, job_info, business=business)
+    record = job_package.audit_record(package, hashlib.sha256(pdf_bytes).hexdigest(), "application/pdf")
+    evidence.append(user, [record])
+    stem = "_".join(x for x in (req.job_number, req.project) if x) or "job"
+    stem = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in stem.replace(" ", "_"))
+    return Response(content=pdf_bytes, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{stem}_job_barlist.pdf"',
+                             "X-CNSTRUCT-Evidence-ID": record["id"]})
 
 
 @app.delete("/api/history/{run_id}")

@@ -61,6 +61,9 @@ vi.mock('./lib/runtime', () => ({ IS_LAYOUT_PREVIEW: true }))
 const api = vi.hoisted(() => ({
   saveReview: vi.fn(),
   approveRun: vi.fn(),
+  saveRun: vi.fn(),
+  listJobInstances: vi.fn(),
+  duplicateStructure: vi.fn(),
   downloadExport: vi.fn(),
   loadHistory: vi.fn(),
   listHistory: vi.fn(),
@@ -86,7 +89,9 @@ vi.mock('./api', async (importOriginal) => {
     loadHistory: api.loadHistory,
     listOrders: vi.fn(async () => ({ orders: [], newCount: 0 })),
     listReviews: vi.fn(async () => []),
-    saveRun: vi.fn(async () => undefined),
+    saveRun: api.saveRun,
+    listJobInstances: api.listJobInstances,
+    duplicateStructure: api.duplicateStructure,
     saveReview: api.saveReview,
     approveRun: api.approveRun,
     downloadExport: api.downloadExport,
@@ -135,6 +140,7 @@ beforeEach(() => {
   api.fetchDiagram.mockResolvedValue(VIEWS)
   api.saveReview.mockResolvedValue(41)
   api.approveRun.mockResolvedValue({ id: 7, approved_id: 'appr-1' })
+  api.saveRun.mockResolvedValue(undefined)
   api.downloadExport.mockResolvedValue(undefined)
 })
 
@@ -257,4 +263,68 @@ describe('Phase 1A: persistent detailer-reviewed barlist', () => {
     expect(confirm).toHaveBeenCalledTimes(2)                     // nothing reviewed any more
     confirm.mockRestore()
   })
+
+  // Whole-job export: a job can hold several instances of one template, so a
+  // reopened structure saves and approves against its own saved instance.
+  it('a reopened structure saves and approves against its own instance (run_id)', async () => {
+    api.listHistory.mockResolvedValue([SAVED])
+    api.loadHistory.mockResolvedValue(savedRun({ status: 'superseded', approved_id: 'appr-1' }))
+    await mount()
+    await reopen()
+    expect(api.saveRun).not.toHaveBeenCalled()                 // opening is not a save
+    fireEvent.click(await screen.findByRole('button', { name: /generate detail/i }))
+    await waitFor(() => expect(api.saveRun).toHaveBeenCalled())
+    expect(api.saveRun.mock.calls.at(-1)?.[5]).toBe(7)
+    fireEvent.click(await screen.findByRole('button', { name: 'Review & correct' }))
+    await screen.findByRole('heading', { name: 'Review & Correct' })
+    fireEvent.change(screen.getByLabelText('qty for 501'), { target: { value: '57' } })
+    click('Save changes')
+    await screen.findByText('✓ Changes saved')
+    click('Done')
+    await waitFor(() => expect(api.approveRun).toHaveBeenCalledTimes(1))
+    expect(api.approveRun.mock.calls[0][0].runId).toBe(7)
+  })
+
+  it('a fresh workspace sends no run_id; an ambiguous save (409) asks which instance, never guesses', async () => {
+    const { ApiError } = await import('./api')
+    const inst = (run_id: number, structure_label: string) => ({
+      run_id, structure_instance_id: `si_${run_id}`, template: 'G2 Expanded Inlet', inputs: {}, structure_label,
+      bid_item: '', sub_code: '', duplicated_from: null, created_at: '2026-10-04', eligible: true,
+      reason: 'approved', approved_at: null, approved_by: null, row_count: 2 })
+    api.listJobInstances.mockResolvedValue([inst(7, 'North'), inst(8, 'South')])
+    api.duplicateStructure.mockResolvedValue(9)
+    api.saveRun.mockRejectedValueOnce(new ApiError(409, 'This job has 2 saved structures of this type'))
+    await mount()
+    fireEvent.click(await screen.findByRole('button', { name: /generate detail/i }))
+    await waitFor(() => expect(api.saveRun).toHaveBeenCalledTimes(1))
+    expect(api.saveRun.mock.calls[0][5]).toBeNull()
+    const box = await screen.findByTestId('instance-choice')
+    expect(await within(box).findByRole('button', { name: 'Open North' })).toBeTruthy()
+    expect(within(box).getByRole('button', { name: 'Open South' })).toBeTruthy()
+    // Save as new: an explicit new instance, then a save aimed at exactly it.
+    api.saveRun.mockResolvedValueOnce(9)
+    fireEvent.click(within(box).getByRole('button', { name: 'Save as a new instance' }))
+    await waitFor(() => expect(api.saveRun).toHaveBeenCalledTimes(2))
+    // One atomic request: no separate duplicate call, no run_id, origin = 7.
+    expect(api.duplicateStructure).not.toHaveBeenCalled()
+    expect(api.saveRun.mock.calls[1][5]).toBeNull()
+    expect(api.saveRun.mock.calls[1][6]).toBe(7)
+    await waitFor(() => expect(screen.queryByTestId('instance-choice')).toBeNull())
+  })
+
+  it('an ambiguous save offers to open an existing instance instead', async () => {
+    const { ApiError } = await import('./api')
+    api.listJobInstances.mockResolvedValue([{ run_id: 7, structure_instance_id: 'si_7', template: 'G2 Expanded Inlet',
+      inputs: {}, structure_label: 'North', bid_item: '', sub_code: '', duplicated_from: null, created_at: '2026-10-04',
+      eligible: false, reason: 'not approved', approved_at: null, approved_by: null, row_count: null }])
+    api.loadHistory.mockResolvedValue(savedRun(null))
+    api.saveRun.mockRejectedValueOnce(new ApiError(409, 'ambiguous'))
+    await mount()
+    fireEvent.click(await screen.findByRole('button', { name: /generate detail/i }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open North' }))
+    await waitFor(() => expect(api.loadHistory).toHaveBeenCalledWith(7))
+    await waitFor(() => expect(screen.queryByTestId('instance-choice')).toBeNull())
+    expect(api.duplicateStructure).not.toHaveBeenCalled()
+  })
+
 })

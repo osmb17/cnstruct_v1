@@ -13,9 +13,35 @@ import io
 from datetime import date
 
 
+def _takeoff_maps(bars):
+    """Per-size bar count, linear feet and weight: the PDF material takeoff.
+
+    weight = lb/ft x cut length (ft) x qty, summed in barlist order.
+    """
+    from collections import defaultdict
+    from vistadetail.engine.hooks import BAR_WEIGHT_LB_FT
+    sz_qty: dict = defaultdict(int)
+    sz_lf: dict = defaultdict(float)
+    sz_wt: dict = defaultdict(float)
+    for b in bars:
+        sz_qty[b.size] += b.qty
+        sz_lf[b.size] += (b.length_in / 12.0) * b.qty
+        sz_wt[b.size] += BAR_WEIGHT_LB_FT.get(b.size, 0.0) * (b.length_in / 12.0) * b.qty
+    return sz_qty, sz_lf, sz_wt
+
+
+def takeoff_by_size(bars) -> list[dict]:
+    """The material takeoff as rows, smallest size first (same math as make_pdf)."""
+    sz_qty, sz_lf, sz_wt = _takeoff_maps(bars)
+    return [{"size": s, "bars": sz_qty[s], "lin_ft": sz_lf[s], "weight_lb": sz_wt[s]}
+            for s in sorted(sz_wt.keys(), key=lambda s: int(s.lstrip("#")))]
+
+
 def make_pdf(bars, template_name: str, job_info: dict | None = None,
              params_raw: dict | None = None, template=None,
-             business: dict | None = None) -> bytes:
+             business: dict | None = None, *, as_story: bool = False,
+             extra_meta: list[tuple[str, str]] | None = None,
+             shop_label: str = "", shop_subtitle: str | None = None):
     """
     Render a CNSTRUCT rebar barlist PDF (portrait letter, B&W).
 
@@ -28,6 +54,11 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     template      : BaseTemplate — provides human-readable field labels
     business      : dict  — the user's saved profile (business_name, logo,
                     address, city_state_zip, phone, email, website, license_no).
+    as_story      : return this structure's flowables instead of a finished
+                    document (the whole-job package, web/pdf_job.py, lays several
+                    out in one document with its own page templates).
+    extra_meta    : more (label, value) lines for the header's job block
+                    (structure label, bid item, sub code in a job package).
     """
     from reportlab.lib import colors as rc
     from reportlab.lib.pagesizes import landscape, letter
@@ -37,9 +68,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         BaseDocTemplate, Frame, Image as RLImage, KeepTogether, NextPageTemplate,
         PageBreak, PageTemplate, Paragraph, Spacer, Table, TableStyle,
     )
-    from collections import defaultdict as _dd
     from xml.sax.saxutils import escape as _esc
-    from vistadetail.engine.hooks import BAR_WEIGHT_LB_FT as _WLBFT
     from vistadetail.engine.calculator import barlist_total_weight_lb
     from web import bar_zones, diagram_gallery, diagram_gen
 
@@ -172,7 +201,8 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     if _name:
         meta_lines.append(f"<b><font color='#141414' size='8.5'>{_esc(_name)}</font></b>")
     for lbl, val in (("Project", project), ("Job #", job_num),
-                     ("Detailer", dtlr), ("Edited by", edited), ("Date", today)):
+                     ("Detailer", dtlr), ("Edited by", edited), ("Date", today),
+                     *(extra_meta or ())):
         if val:
             meta_lines.append(f"{lbl}  <font color='#141414'><b>{_esc(val)}</b></font>")
     contact = "  ·  ".join(x for x in [(biz.get("phone") or "").strip(),
@@ -460,13 +490,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
 
     # ── Material takeoff — small, left-aligned, hairlines only ──────────────
     weight_lb = barlist_total_weight_lb(bars)
-    sz_qty: dict = _dd(int)
-    sz_lf:  dict = _dd(float)
-    sz_wt:  dict = _dd(float)
-    for _b in bars:
-        sz_qty[_b.size] += _b.qty
-        sz_lf[_b.size]  += (_b.length_in / 12.0) * _b.qty
-        sz_wt[_b.size]  += _WLBFT.get(_b.size, 0.0) * (_b.length_in / 12.0) * _b.qty
+    sz_qty, sz_lf, sz_wt = _takeoff_maps(bars)
     sorted_sz = sorted(sz_wt.keys(), key=lambda s: int(s.lstrip("#")))
 
     wt_rows = [[Paragraph("SIZE", hdr_l), Paragraph("BARS", hdr_c),
@@ -519,8 +543,10 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                     or bar_zones.zone_map_all(template_name))
 
         sub = "  ·  ".join(x for x in (template_name, project, job_num) if x)
+        if shop_subtitle is not None:
+            sub = shop_subtitle
         sheets = _shop_pages(_gallery, bars, _zone_map_for, template_name,
-                             SHOP_W, SHOP_H, sub)
+                             SHOP_W, SHOP_H, sub, shop_label)
         elems.append(NextPageTemplate("shop"))
         elems.append(PageBreak())
         for i, sheet in enumerate(sheets):
@@ -528,5 +554,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                 elems.append(PageBreak())
             elems.append(sheet)
 
+    if as_story:
+        return elems
     doc.build(elems)
     return buf.getvalue()

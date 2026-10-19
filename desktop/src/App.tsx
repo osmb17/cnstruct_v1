@@ -34,6 +34,8 @@ import type { SelectorPath } from './templateGroups'
 import StructureSelector from './components/StructureSelector'
 import type { RaySeed } from './components/RayPanel'
 import HistoryPanel from './components/HistoryPanel'
+import JobPackagePanel from './components/JobPackagePanel'
+import InstanceChoice from './components/InstanceChoice'
 import RecentJobsMenu from './components/RecentJobsMenu'
 import DraftBanner, { type DraftCheck } from './components/DraftBanner'
 import {
@@ -178,13 +180,18 @@ export default function App() {
   const restoredSchema = useRef<string | null>(null)
   const [openingJob, setOpeningJob] = useState(false)
   useEffect(() => () => { classicRequest.current += 1 }, [])
+  // One history entry per structure change. Menu levels only replace the
+  // current entry (the route effect below), so the entry being left is first
+  // cleared of menu state and Back lands on the previous structure, closed.
   function selectClassicTemplate(name: string) {
-    writeWorkspaceRoute({ mode: 'classic', template: name }, 'push')
+    if (name !== selected) {
+      writeWorkspaceRoute({ mode: 'classic', template: selected }, 'replace')
+      writeWorkspaceRoute({ mode: 'classic', template: name }, 'push')
+    }
     setSelector(undefined)
     activateClassicTemplate(name)
   }
   function browseStructures(path: SelectorPath | undefined) {
-    writeWorkspaceRoute({ mode: 'classic', template: selected, selector: path }, 'push')
     setSelector(path)
   }
   function activateClassicTemplate(name: string) {
@@ -292,6 +299,11 @@ export default function App() {
 
   // Job history
   const [showHistory, setShowHistory] = useState(false)
+  const [jobPackage, setJobPackage] = useState<{ project: string; jobNumber: string } | null>(null)
+  // Generate could not be saved: several instances of this template in the job.
+  const [instanceChoice, setInstanceChoice] = useState<{
+    template: string; inputs: FormState; ji: Record<string, string>; res: GenerateResult } | null>(null)
+  const [instanceBusy, setInstanceBusy] = useState(false)
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([])
   // Recent jobs (top bar): who is signed in, which saved job is on screen,
   // and when this browser last opened/generated each saved job.
@@ -777,11 +789,12 @@ export default function App() {
   // a failed save never interrupts the barlist the user is looking at.
   function autoSave(template: string, inputs: FormState, ji: Record<string, string>, res: GenerateResult) {
     const identity = classicRequest.current
+    setInstanceChoice(null)
     saveRun(template, inputs, ji, {
       mark_count: res.mark_count,
       total_bars: res.total_bars,
       total_weight_lb: res.total_weight_lb,
-    }, res.source_run_id)
+    }, res.source_run_id, draftMeta.current.runId)
       .then((id) => {
         if (typeof id === 'number') {
           setRecentTouches(touchRecent(meId, id))
@@ -798,7 +811,41 @@ export default function App() {
           if (saved && draftMeta.current.runId === id) draftMeta.current.baseSavedAt = saved.created_at
         }).catch(() => {})
       })
-      .catch(() => {})
+      .catch((e) => {
+        // The one save failure worth interrupting for: this job holds several
+        // instances of the structure and the server will not guess which one
+        // this workspace is. Nothing was written.
+        if (e instanceof ApiError && e.status === 409 && identity === classicRequest.current) {
+          setInstanceChoice({ template, inputs, ji, res })
+        }
+      })
+  }
+
+  // "Save as a new instance" from the instance chooser: add an instance to
+  // the job explicitly, holding what is on screen. One request creates and
+  // fills the instance atomically, so a failure leaves no empty structure.
+  async function saveAsNewInstance(fromRunId: number) {
+    const pending = instanceChoice
+    if (!pending) return
+    setInstanceBusy(true)
+    try {
+      const newId = await saveRun(pending.template, pending.inputs, pending.ji, {
+        mark_count: pending.res.mark_count, total_bars: pending.res.total_bars,
+        total_weight_lb: pending.res.total_weight_lb,
+      }, pending.res.source_run_id, null, fromRunId)
+      setInstanceChoice(null)
+      setRecentTouches(touchRecent(meId, newId))
+      setCurrentRunId(newId)
+      draftMeta.current = { ...draftMeta.current, runId: newId, baseSavedAt: null,
+        baseline: { template: pending.template, values: pending.inputs,
+          project: pending.ji.Project ?? '', jobNo: pending.ji['Job #'] ?? '' } }
+      setDraftTick(t => t + 1)
+      listHistory().then(setHistoryEntries).catch(() => {})
+    } catch (e) {
+      setError(`Could not save as a new instance: ${(e as Error).message}`)
+    } finally {
+      setInstanceBusy(false)
+    }
   }
 
   async function openHistory() {
@@ -818,6 +865,7 @@ export default function App() {
     // job leaves what is on screen exactly as it was.
     setOpeningJob(true)
     setError(null)
+    setInstanceChoice(null)
     let run: Awaited<ReturnType<typeof loadHistory>>
     let pick: string
     let loadedSchema: Awaited<ReturnType<typeof fetchTemplateSchema>>
@@ -1099,6 +1147,7 @@ export default function App() {
           sourceRunId: res.source_run_id, sourceInputRevision: res.source_input_revision,
           reviewId, approvedBy: job.detailer || profile.detailer_name || '',
           summary: { mark_count: res.mark_count, total_bars: res.total_bars, total_weight_lb: res.total_weight_lb },
+          runId: draftMeta.current.runId,
         })
           .then(() => {
             if (identity !== classicRequest.current) return
@@ -1820,6 +1869,17 @@ export default function App() {
               )}
 
               {error && <div className="alert error">{error}</div>}
+              {instanceChoice && (
+                <InstanceChoice
+                  template={instanceChoice.template}
+                  project={instanceChoice.ji.Project ?? ''}
+                  jobNumber={instanceChoice.ji['Job #'] ?? ''}
+                  busy={instanceBusy}
+                  onOpen={(id) => { void onOpenRun(id) }}
+                  onSaveAsNew={(id) => { void saveAsNewInstance(id) }}
+                  onDismiss={() => setInstanceChoice(null)}
+                />
+              )}
 
               {(views.length > 0 || (pickedSel && stdTable)) && (
                 <div className="diagram-row">
@@ -2190,9 +2250,21 @@ export default function App() {
           entries={historyEntries}
           onOpen={onOpenRun}
           onDelete={onDeleteRun}
+          onPackage={(project, jobNumber) => { setShowHistory(false); setJobPackage({ project, jobNumber }) }}
           onClose={() => setShowHistory(false)}
         />
       ))}
+
+      {mode === 'classic' && jobPackage && (
+        <JobPackagePanel
+          project={jobPackage.project}
+          jobNumber={jobPackage.jobNumber}
+          detailer={job.detailer || profile.detailer_name || ''}
+          onOpen={(id) => { setJobPackage(null); onOpenRun(id) }}
+          onChanged={() => { listHistory().then(setHistoryEntries).catch(() => {}) }}
+          onClose={() => setJobPackage(null)}
+        />
+      )}
 
       {/* Orders opens from the avatar menu, so it renders over any mode
           (opening an order jumps to the generator). */}

@@ -3,65 +3,128 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import StructureSelector from './StructureSelector'
-import { gInletTypes, supportedSelectorPath, variantNameFor, type SelectorPath } from '../templateGroups'
+import {
+  expandTemplates, familyStructures, gInletTypes, groupTemplates, locateStructure, supportedSelectorPath,
+  variantNameFor, type SelectorPath,
+} from '../templateGroups'
 
+// The engine registry as of 3495e37 (GET /api/templates): 28 entries.
+const FULL = ['G2 Inlet', 'G2 Expanded Inlet', 'G2 Inlet Top', 'G2 Expanded Inlet Top', 'G Inlet', 'GT1 Inlet',
+  'GT2 Inlet', 'GT3 Inlet', 'GO Inlet', 'GDO Inlet', 'OS Inlet', 'OL Inlet', 'GOL Inlet', 'GT4 Inlet',
+  'Straight Headwall', 'L Headwall', 'Junction Structure', 'Concrete Pipe Collar', 'Pipe Encasement', 'Box Culvert',
+  'Double Box Culvert', 'Retaining Wall Type 1', 'Box Culvert Wingwall', 'Flat Slab', 'Slab on Grade',
+  'Circular Cage', 'Rectangular Cage', 'Catch Basin (Draft)']
 const registry = ['G Inlet', 'G2 Inlet', 'G2 Inlet Top', 'G2 Expanded Inlet', 'G2 Expanded Inlet Top', 'Straight Headwall']
-const leaves = [
-  ['G1', 'G1 Inlet'], ['G2', 'G2 Inlet'], ['G2', 'G2 Inlet Top'],
-  ['G2', 'G2 Expanded Inlet'], ['G2', 'G2 Expanded Inlet Top'],
-  ['G3', 'G3 Inlet'], ['G4', 'G4 Inlet'], ['G5', 'G5 Inlet'], ['G6', 'G6 Inlet'],
-]
 afterEach(cleanup)
 
-function Harness({ templates = registry, onSelect = vi.fn() }: { templates?: string[]; onSelect?: (name: string) => void }) {
+function Harness({ templates = registry, onSelect = vi.fn(), start = 'G2 Inlet' }:
+  { templates?: string[]; onSelect?: (name: string) => void; start?: string }) {
   const [path, setPath] = useState<SelectorPath | undefined>()
-  const [selected, setSelected] = useState('G2 Inlet')
+  const [selected, setSelected] = useState(start)
   return <StructureSelector templates={templates} selected={selected} path={path} onBrowse={setPath}
     onSelect={name => { onSelect(name); setSelected(name); setPath(undefined) }} />
 }
 
-const folders = () => within(screen.getByRole('navigation', { name: 'Structure selection' }))
+const menu = () => within(screen.getByRole('navigation', { name: 'Structure selection' }))
+const trigger = () => screen.getByRole('button', { name: /^Structure type:/ })
+const rowNames = () => menu().getAllByRole('listitem').map(li => li.textContent?.replace(/[✓•›]/g, '').trim())
 
-describe('supported structure folders', () => {
-  it.each(leaves)('selects supported %s leaf %s only at the final stage', (type, name) => {
+describe('hierarchical structure selector', () => {
+  it('shows the seven categories, then structures, then G2 variations', () => {
     const onSelect = vi.fn()
-    render(<Harness onSelect={onSelect} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Browse structures' }))
-    fireEvent.click(folders().getByRole('button', { name: 'G Inlets' }))
-    fireEvent.click(folders().getByRole('button', { name: type }))
+    render(<Harness templates={FULL} onSelect={onSelect} />)
+    fireEvent.click(trigger())
+    expect(rowNames()).toEqual(['G Inlets', 'GT Inlets', 'O Inlets', 'Headwalls & Walls', 'Culverts',
+      'Junction & Pipe', 'Slabs & Cages'])
+    fireEvent.click(menu().getByRole('button', { name: 'G Inlets' }))
+    expect(rowNames()).toEqual(['G1 Inlet', 'G2 Inlet', 'G3 Inlet', 'G4 Inlet', 'G5 Inlet', 'G6 Inlet'])
+    fireEvent.click(menu().getByRole('button', { name: 'G2 Inlet' }))
+    expect(rowNames()).toEqual(['G2', 'G2 Top', 'G2 Expanded', 'G2 Expanded Top'])
     expect(onSelect).not.toHaveBeenCalled()
-    fireEvent.click(folders().getByRole('button', { name }))
-    expect(onSelect).toHaveBeenCalledExactlyOnceWith(name)
+    fireEvent.click(menu().getByRole('button', { name: 'G2 Expanded Top' }))
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('G2 Expanded Inlet Top')
     expect(screen.queryByRole('navigation', { name: 'Structure selection' })).toBeNull()
-    expect((screen.getByLabelText('Structure type') as HTMLSelectElement).value).toBe(name)
+    expect(trigger().getAttribute('data-template')).toBe('G2 Expanded Inlet Top')
+    expect(screen.getByText('G Inlets › G2 Inlet')).toBeTruthy()
   })
 
-  it('does not put G siblings in the flat dropdown or invent unsupported tops', () => {
-    render(<Harness />)
-    expect(screen.queryByRole('option', { name: 'G2 Inlet Top' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Browse structures' }))
-    fireEvent.click(folders().getByRole('button', { name: 'G Inlets' }))
-    fireEvent.click(folders().getByRole('button', { name: 'G1' }))
-    expect(folders().getByRole('button', { name: 'G1 Inlet' })).toBeTruthy()
-    expect(screen.queryByText(/G1.*Top/i)).toBeNull()
+  it.each(['G1 Inlet', 'G3 Inlet', 'G4 Inlet', 'G5 Inlet', 'G6 Inlet'])(
+    'loads %s straight from level 2 (no invented variations)', name => {
+      const onSelect = vi.fn()
+      render(<Harness templates={FULL} onSelect={onSelect} />)
+      fireEvent.click(trigger())
+      fireEvent.click(menu().getByRole('button', { name: 'G Inlets' }))
+      fireEvent.click(menu().getByRole('button', { name }))
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(name)
+      expect(screen.queryByText(/Top/)).toBeNull()
+    })
+
+  it('every registry structure is reachable and none is added', () => {
+    const leaves = groupTemplates(expandTemplates(FULL))
+      .flatMap(group => familyStructures(group.label, FULL).flatMap(s => s.items))
+    expect(leaves.sort()).toEqual(expandTemplates(FULL).sort())
+    expect(groupTemplates(expandTemplates(FULL)).map(g => g.label)).not.toContain('Other')
+    const withVariations = groupTemplates(expandTemplates(FULL))
+      .flatMap(group => familyStructures(group.label, FULL).filter(s => s.items.length > 1).map(s => s.label))
+    expect(withVariations).toEqual(['G2 Inlet'])
   })
 
-  it('filters both types and leaves against available registry entries', () => {
+  it('selects non-G structures at level 2 with the existing names', () => {
+    const onSelect = vi.fn()
+    render(<Harness templates={FULL} onSelect={onSelect} />)
+    fireEvent.click(trigger())
+    fireEvent.click(menu().getByRole('button', { name: 'Slabs & Cages' }))
+    expect(rowNames()).toEqual(['Flat Slab', 'Slab on Grade', 'Circular Cage', 'Rectangular Cage'])
+    fireEvent.click(menu().getByRole('button', { name: 'Circular Cage' }))
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('Circular Cage')
+    expect(screen.getByText('Slabs & Cages')).toBeTruthy()
+  })
+
+  it('goes back one level at a time and marks the current structure', () => {
+    render(<Harness templates={FULL} start="G2 Inlet Top" />)
+    fireEvent.click(trigger())
+    expect(menu().getByRole('button', { name: 'G Inlets' }).className).toContain('is-current')
+    fireEvent.click(menu().getByRole('button', { name: 'G Inlets' }))
+    fireEvent.click(menu().getByRole('button', { name: 'G2 Inlet' }))
+    expect(menu().getByRole('button', { name: 'G2 Top' }).getAttribute('aria-current')).toBe('true')
+    fireEvent.click(menu().getByRole('button', { name: 'Back to G Inlets' }))
+    expect(rowNames()).toContain('G1 Inlet')
+    expect(document.activeElement?.textContent).toContain('G2 Inlet')    // focus returns to the row left
+    fireEvent.click(menu().getByRole('button', { name: 'Back to categories' }))
+    expect(rowNames()).toContain('Culverts')
+    expect(menu().queryByRole('button', { name: /^Back/ })).toBeNull()
+  })
+
+  it('is keyboard operable: focus moves into each level, Escape closes back to the trigger', () => {
+    render(<Harness templates={FULL} />)
+    trigger().focus()
+    fireEvent.click(trigger())
+    expect(document.activeElement?.textContent).toContain('G Inlets')
+    fireEvent.click(document.activeElement as HTMLElement)
+    expect(document.activeElement?.textContent).toContain('G1 Inlet')
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' })
+    expect(screen.queryByRole('navigation', { name: 'Structure selection' })).toBeNull()
+    expect(document.activeElement).toBe(trigger())
+    expect(trigger().getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('only offers the variations the registry has', () => {
+    render(<Harness templates={['G2 Inlet', 'G2 Inlet Top', 'Straight Headwall']} />)
+    fireEvent.click(trigger())
+    fireEvent.click(menu().getByRole('button', { name: 'G Inlets' }))
+    fireEvent.click(menu().getByRole('button', { name: 'G2 Inlet' }))
+    expect(rowNames()).toEqual(['G2', 'G2 Top'])
+  })
+
+  it('filters types and paths against available registry entries', () => {
     expect(gInletTypes(['G2 Inlet Top'])).toEqual([{ label: 'G2', items: ['G2 Inlet Top'] }])
     expect(gInletTypes([])).toEqual([])
-    expect(supportedSelectorPath({ family: 'G Inlets', type: 'G1' }, ['G2 Inlet Top']))
-      .toEqual({ family: 'G Inlets' })
+    expect(supportedSelectorPath({ family: 'G Inlets', type: 'G1' }, ['G2 Inlet Top'])).toEqual({ family: 'G Inlets' })
+    expect(supportedSelectorPath({ family: 'G Inlets', type: 'G2' }, ['G2 Inlet Top'])).toEqual({ family: 'G Inlets' })
+    expect(supportedSelectorPath({ family: 'G Inlets', type: 'G2' }, registry)).toEqual({ family: 'G Inlets', type: 'G2' })
     expect(supportedSelectorPath({ family: 'missing', type: 'G2' }, registry)).toEqual({})
-  })
-
-  it('keeps non-G shortcuts and family folders available', () => {
-    const onSelect = vi.fn()
-    render(<Harness onSelect={onSelect} />)
-    fireEvent.change(screen.getByLabelText('Structure type'), { target: { value: 'Straight Headwall' } })
-    expect(onSelect).toHaveBeenCalledWith('Straight Headwall')
-    fireEvent.click(screen.getByRole('button', { name: 'Browse structures' }))
-    fireEvent.click(folders().getByRole('button', { name: 'Headwalls & Walls' }))
-    expect(folders().getByRole('button', { name: 'Straight Headwall' })).toBeTruthy()
+    expect(locateStructure('G2 Expanded Inlet', FULL)?.structure.label).toBe('G2 Inlet')
+    expect(locateStructure('Box Culvert', FULL)?.family).toBe('Culverts')
   })
 
   it('preserves canonical and legacy alias resolution', () => {

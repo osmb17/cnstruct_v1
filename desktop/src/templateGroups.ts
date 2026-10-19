@@ -32,8 +32,49 @@ export function gInletTypes(names: string[]): TemplateGroup[] {
 export function supportedSelectorPath(path: SelectorPath | undefined, names: string[]): SelectorPath | undefined {
   if (!path) return undefined
   if (!groupTemplates(expandTemplates(names)).some(group => group.label === path.family)) return {}
-  if (path.family === 'G Inlets' && gInletTypes(names).some(type => type.label === path.type)) return path
+  // A third level exists only for a structure with more than one variation.
+  if (path.family && familyStructures(path.family, names).some(s => s.key === path.type && s.items.length > 1)) return path
   return { family: path.family }
+}
+
+// Selector levels: category → structure → variation. Display only: every
+// leaf is an existing registry/picker name, sent to the engine unchanged.
+export interface SelectorStructure {
+  key: string       // stable path key (cnType for the G family, e.g. "G2")
+  label: string     // shown at level 2, e.g. "G2 Inlet"
+  items: string[]   // picker names; more than one means a variation level
+}
+
+/** Level-2 structures of a category. Only the G family groups several
+ *  templates under one structure; everything else is one structure each. */
+export function familyStructures(family: string, names: string[]): SelectorStructure[] {
+  if (family === 'G Inlets') {
+    return gInletTypes(names).map(type => ({ key: type.label, label: `${type.label} Inlet`, items: type.items }))
+  }
+  const group = groupTemplates(expandTemplates(names)).find(g => g.label === family)
+  return (group?.items ?? []).map(name => ({ key: name, label: name, items: [name] }))
+}
+
+// Short level-3 labels for the variations that exist today (G2 only).
+const VARIATION_LABELS: Record<string, string> = {
+  'G2 Inlet': 'G2',
+  'G2 Inlet Top': 'G2 Top',
+  'G2 Expanded Inlet': 'G2 Expanded',
+  'G2 Expanded Inlet Top': 'G2 Expanded Top',
+}
+
+export function variationLabel(name: string): string {
+  return VARIATION_LABELS[name] ?? name
+}
+
+/** Where a picker name sits in the selector, for the "current" display. */
+export function locateStructure(name: string, names: string[]):
+  { family: string; structure: SelectorStructure } | undefined {
+  for (const group of groupTemplates(expandTemplates(names))) {
+    const structure = familyStructures(group.label, names).find(s => s.items.includes(name))
+    if (structure) return { family: group.label, structure }
+  }
+  return undefined
 }
 
 // The G family is ONE engine template ("G Inlet") with an `inlet_type` field,

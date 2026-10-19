@@ -69,6 +69,14 @@ _TABLES: dict[str, dict[str, str]] = {
         # "approved" id, set on Review & Correct -> Done). Both nullable.
         "source_run_id":   "TEXT",
         "approved_id":     "TEXT",
+        # Structure instance: a stable id per saved structure (rows from before
+        # it get "si-legacy-<id>", nothing is merged or moved), the origin of an
+        # explicitly added extra instance, and optional job-package labels.
+        "structure_instance_id": "TEXT",
+        "duplicated_from":       "TEXT",
+        "structure_label":       "TEXT",
+        "bid_item":              "TEXT",
+        "sub_code":              "TEXT",
     },
     "reviews": {
         "id":               "INTEGER PRIMARY KEY AUTOINCREMENT",
@@ -136,6 +144,11 @@ def _connect() -> sqlite3.Connection:
         for name, ddl in cols.items():
             if name not in have:
                 conn.execute(f'ALTER TABLE {table} ADD COLUMN "{name}" {ddl}')
+    # Stable instance ids for rows that predate them (idempotent; see api/db.py).
+    conn.execute("UPDATE runs SET structure_instance_id = 'si-legacy-' || id "
+                 "WHERE structure_instance_id IS NULL OR structure_instance_id = ''")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS runs_instance_idx ON runs "
+                 "(structure_instance_id) WHERE structure_instance_id IS NOT NULL")
     # One review row per Classic correction session (see save_review).
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS reviews_session_idx ON reviews "
                  "(session_key) WHERE session_key IS NOT NULL AND session_key <> ''")
@@ -151,6 +164,8 @@ def save_run(
     total_weight_lb: float,
     match_templates: list[str] | None = None,
     source_run_id: str | None = None,
+    run_id: int | None = None,
+    new_instance_from: int | None = None,
 ) -> int:
     """Upsert a run keyed on (template, project, job #).
 
@@ -159,37 +174,65 @@ def save_run(
     rather than stack near-duplicates. A different template or job key starts
     a new entry. `match_templates` may add retired display names so a
     legacy-named row is updated in place (and renamed to `template`) instead
-    of duplicated.
+    of duplicated. `run_id` only matters once the job holds an explicitly
+    added extra instance of the template (api.db.pick_saved_row).
+
+    `new_instance_from` (a saved row of this same job) adds a NEW instance
+    holding exactly these inputs in one INSERT: it either lands whole or not at
+    all, and no existing row (nor its approval) is touched.
     """
+    from api.db import AmbiguousStructure, new_instance_id, pick_saved_row
     ji = job_info or {}
     project, job_no, detailer = ji.get("Project", ""), ji.get("Job #", ""), ji.get("Detailer", "")
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     names = list(dict.fromkeys([template] + (match_templates or [])))
     with _connect() as conn:
-        row = conn.execute(
-            f"""SELECT id FROM runs
+        candidates = conn.execute(
+            f"""SELECT id, duplicated_from FROM runs
                 WHERE template IN ({', '.join('?' * len(names))})
                   AND project = ? AND job_number = ?
-                ORDER BY id DESC LIMIT 1""",
+                ORDER BY id DESC""",
             (*names, project, job_no),
-        ).fetchone()
-        if row is not None:
+        ).fetchall()
+        if new_instance_from is not None:
+            origin = conn.execute(
+                f"""SELECT structure_instance_id FROM runs WHERE id = ?
+                    AND template IN ({', '.join('?' * len(names))})
+                    AND project = ? AND job_number = ?""",
+                (int(new_instance_from), *names, project, job_no)).fetchone()
+            if origin is None:
+                raise AmbiguousStructure("The structure to add an instance of is not in this job")
+            cur = conn.execute(
+                """INSERT INTO runs
+                   (created_at, template, project, job_number, detailer,
+                    inputs_json, mark_count, total_bars, total_weight_lb, source_run_id,
+                    structure_instance_id, duplicated_from)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (now, template, project, job_no, detailer, json.dumps(inputs or {}),
+                 int(mark_count), int(total_bars), float(total_weight_lb), source_run_id,
+                 new_instance_id(), origin[0]),
+            )
+            return int(cur.lastrowid)
+        target = pick_saved_row(candidates, run_id)
+        if target is not None:
             conn.execute(
                 """UPDATE runs SET created_at = ?, template = ?, detailer = ?, inputs_json = ?,
                        mark_count = ?, total_bars = ?, total_weight_lb = ?,
                        source_run_id = COALESCE(?, source_run_id)
                    WHERE id = ?""",
                 (now, template, detailer, json.dumps(inputs or {}), int(mark_count),
-                 int(total_bars), float(total_weight_lb), source_run_id, int(row[0])),
+                 int(total_bars), float(total_weight_lb), source_run_id, target),
             )
-            return int(row[0])
+            return target
         cur = conn.execute(
             """INSERT INTO runs
                (created_at, template, project, job_number, detailer,
-                inputs_json, mark_count, total_bars, total_weight_lb, source_run_id)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                inputs_json, mark_count, total_bars, total_weight_lb, source_run_id,
+                structure_instance_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (now, template, project, job_no, detailer, json.dumps(inputs or {}),
-             int(mark_count), int(total_bars), float(total_weight_lb), source_run_id),
+             int(mark_count), int(total_bars), float(total_weight_lb), source_run_id,
+             new_instance_id()),
         )
         return int(cur.lastrowid)
 
@@ -200,9 +243,14 @@ def set_approved(run_id: int, approved_id: str) -> None:
         conn.execute("UPDATE runs SET approved_id = ? WHERE id = ?", (approved_id, int(run_id)))
 
 
+_RUN_LIST_COLS = ["id", "created_at", "template", "project", "job_number",
+                  "detailer", "mark_count", "total_bars", "total_weight_lb",
+                  "structure_instance_id", "structure_label", "bid_item", "sub_code",
+                  "duplicated_from"]
+
+
 def list_runs(limit: int = 200) -> list[dict[str, Any]]:
-    cols = ["id", "created_at", "template", "project", "job_number",
-            "detailer", "mark_count", "total_bars", "total_weight_lb"]
+    cols = _RUN_LIST_COLS
     with _connect() as conn:
         rows = conn.execute(
             # created_at first: an upserted old row must float to the top of
@@ -218,7 +266,8 @@ def load_run(run_id: int) -> dict[str, Any] | None:
         row = conn.execute(
             """SELECT id, created_at, template, project, job_number, detailer,
                       inputs_json, mark_count, total_bars, total_weight_lb,
-                      source_run_id, approved_id
+                      source_run_id, approved_id, structure_instance_id, structure_label,
+                      bid_item, sub_code, duplicated_from
                FROM runs WHERE id = ?""",
             (run_id,),
         ).fetchone()
@@ -235,7 +284,38 @@ def load_run(run_id: int) -> dict[str, Any] | None:
         "total_weight_lb": row[9],
         "source_run_id": row[10],
         "approved_id": row[11],
+        "structure_instance_id": row[12],
+        "structure_label": row[13] or "",
+        "bid_item": row[14] or "",
+        "sub_code": row[15] or "",
+        "duplicated_from": row[16],
     }
+
+
+def set_structure_meta(run_id: int, label: str, bid_item: str, sub_code: str) -> bool:
+    """Edit the job-package labels only; inputs, rows and approval are untouched."""
+    with _connect() as conn:
+        cur = conn.execute(
+            "UPDATE runs SET structure_label = ?, bid_item = ?, sub_code = ? WHERE id = ?",
+            (label, bid_item, sub_code, int(run_id)))
+        return cur.rowcount > 0
+
+
+def duplicate_run(run_id: int) -> int | None:
+    """Another instance of a saved structure in the same job (see api/db.py)."""
+    from api.db import new_instance_id
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    with _connect() as conn:
+        cur = conn.execute(
+            """INSERT INTO runs (created_at, template, project, job_number, detailer, inputs_json,
+                   mark_count, total_bars, total_weight_lb, source_run_id,
+                   structure_instance_id, duplicated_from, structure_label, bid_item, sub_code)
+               SELECT ?, template, project, job_number, detailer, inputs_json,
+                   mark_count, total_bars, total_weight_lb, source_run_id,
+                   ?, structure_instance_id, '', '', ''
+               FROM runs WHERE id = ?""",
+            (now, new_instance_id(), int(run_id)))
+        return int(cur.lastrowid) if cur.rowcount else None
 
 
 def delete_run(run_id: int) -> None:

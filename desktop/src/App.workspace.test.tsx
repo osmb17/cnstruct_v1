@@ -199,6 +199,17 @@ beforeEach(() => {
   api.fetchDiagram.mockResolvedValue(VIEWS)
 })
 
+// The structure trigger shows the loaded picker name; picking goes category → structure.
+function currentStructure(scope: { getByRole: typeof screen.getByRole } = screen) {
+  return scope.getByRole('button', { name: /^Structure type:/ }).getAttribute('data-template')
+}
+function pickStructure(category: string, structure: string) {
+  fireEvent.click(screen.getByRole('button', { name: /^Structure type:/ }))
+  const menu = within(screen.getByRole('navigation', { name: 'Structure selection' }))
+  fireEvent.click(menu.getByRole('button', { name: category }))
+  fireEvent.click(menu.getByRole('button', { name: structure }))
+}
+
 describe('mode switches preserve mounted workspaces', () => {
   it.each([
     ['PRO', false], ['Cut', false], ['PRO', true], ['Cut', true],
@@ -231,7 +242,7 @@ describe('mode switches preserve mounted workspaces', () => {
     expect(note.value).toBe('Unconfirmed quantity')
     expect((screen.getByLabelText('Note about these changes') as HTMLTextAreaElement).value).toBe('Check plan note 5')
     expect((screen.getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe(`6'-3"`)
-    expect((screen.getByLabelText('Structure type') as HTMLSelectElement).value).toBe(SCHEMA.name)
+    expect(currentStructure(screen)).toBe(SCHEMA.name)
     expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Bridge')
     expect((screen.getByPlaceholderText('Job #') as HTMLInputElement).value).toBe('42')
     if (!phone) expect(document.querySelector('.diagram-view-name')!.textContent).toBe('Isometric')
@@ -404,13 +415,13 @@ const G_REGISTRY = ['G2 Expanded Inlet', 'G Inlet', 'G2 Inlet', 'G2 Inlet Top', 
 const activeClassic = () => within(document.querySelector('.layout') as HTMLElement)
 const structureFolders = () => within(screen.getByRole('navigation', { name: 'Structure selection' }))
 function openG2Folder() {
-  fireEvent.click(screen.getByRole('button', { name: 'Browse structures' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Structure type:/ }))
   fireEvent.click(structureFolders().getByRole('button', { name: 'G Inlets' }))
-  fireEvent.click(structureFolders().getByRole('button', { name: 'G2' }))
+  fireEvent.click(structureFolders().getByRole('button', { name: 'G2 Inlet' }))
 }
 
 describe('G Inlet folder navigation', () => {
-  it.each([false, true])('browses and traverses folders without touching a Classic draft (phone=%s)', async phone => {
+  it.each([false, true])('browses menu levels without history entries or touching a Classic draft (phone=%s)', async phone => {
     api.phone = phone
     const calls = await import('./api')
     const pro = await import('./proApi')
@@ -426,33 +437,29 @@ describe('G Inlet folder navigation', () => {
     const qty = screen.getByLabelText('qty for BM1')
     await waitFor(() => expect(calls.saveRun).toHaveBeenCalledTimes(1))
     const push = vi.spyOn(window.history, 'pushState')
+    const entries = window.history.length
     openG2Folder()
-    expect((screen.getByLabelText('Structure type') as HTMLSelectElement).value).toBe(SCHEMA.name)
+    expect(currentStructure()).toBe(SCHEMA.name)
     expect(screen.getByLabelText('qty for BM1')).toBe(qty)
     expect(api.fetchTemplateSchema).toHaveBeenCalledTimes(1)
-    fireEvent.click(structureFolders().getByRole('button', { name: SCHEMA.name }))
+    // Re-picking the loaded structure just closes the menu.
+    fireEvent.click(structureFolders().getByRole('button', { name: 'G2 Expanded' }))
     expect(screen.queryByRole('navigation', { name: 'Structure selection' })).toBeNull()
-    await traverseHistory('back')
-    expect(structureFolders().getByRole('button', { name: 'G2 Inlet Top' })).toBeTruthy()
-    await traverseHistory('back')
-    expect(structureFolders().getByRole('button', { name: 'G2' })).toBeTruthy()
-    await traverseHistory('back')
-    expect(structureFolders().getByRole('button', { name: 'G Inlets' })).toBeTruthy()
-    for (let i = 0; i < 3; i++) await traverseHistory('forward')
-    expect(screen.queryByRole('navigation', { name: 'Structure selection' })).toBeNull()
+    expect(new URLSearchParams(window.location.search).has('cnSelect')).toBe(false)
+    expect(push).not.toHaveBeenCalled()
+    expect(window.history.length).toBe(entries)
+    push.mockRestore()
     expect(screen.getByLabelText('qty for BM1')).toBe(qty)
     expect((qty as HTMLInputElement).value).toBe('27')
     expect((screen.getByLabelText('Note about these changes') as HTMLInputElement).value).toBe('Still unconfirmed')
     expect((screen.getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe('6-3')
-    expect(push).toHaveBeenCalledTimes(4)
-    push.mockRestore()
     expect(api.generateBarlist).toHaveBeenCalledTimes(1)
     expect(calls.saveRun).toHaveBeenCalledTimes(1)
     for (const fn of [calls.approveRun, calls.saveReview, calls.assistantChat, calls.assistantProChat,
       calls.assistantExplain, calls.assistantExplainStream, pro.uploadProJob, pro.extractProJob]) expect(fn).not.toHaveBeenCalled()
   })
 
-  it.each([false, true])('retains visited G2 variants while Back to folders leaves the live workspace intact (phone=%s)', async phone => {
+  it.each([false, true])('retains visited G2 variants; one Back returns to the previous structure (phone=%s)', async phone => {
     api.phone = phone
     const calls = await import('./api')
     vi.mocked(calls.fetchTemplatesReady).mockResolvedValueOnce(G_REGISTRY)
@@ -466,24 +473,23 @@ describe('G Inlet folder navigation', () => {
     fireEvent.change(screen.getByLabelText('qty for BM1'), { target: { value: '28' } })
     const qty = screen.getByLabelText('qty for BM1')
     openG2Folder()
-    fireEvent.click(structureFolders().getByRole('button', { name: 'G2 Inlet Top' }))
+    fireEvent.click(structureFolders().getByRole('button', { name: 'G2 Top' }))
     await waitFor(() => expect((activeClassic().getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe(`5'-6"`))
     fireEvent.change(activeClassic().getByLabelText('X -- Exterior Width (ft)'), { target: { value: '9-0' } })
     await traverseHistory('back')
-    expect((activeClassic().getByLabelText('Structure type') as HTMLSelectElement).value).toBe('G2 Inlet Top')
-    expect((activeClassic().getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe('9-0')
-    fireEvent.click(structureFolders().getByRole('button', { name: SCHEMA.name }))
+    expect(currentStructure(activeClassic())).toBe(SCHEMA.name)
+    expect(screen.queryByRole('navigation', { name: 'Structure selection' })).toBeNull()
     expect(activeClassic().getByLabelText('qty for BM1')).toBe(qty)
     expect((qty as HTMLInputElement).value).toBe('28')
     expect((activeClassic().getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe('6-3')
     openG2Folder()
-    fireEvent.click(structureFolders().getByRole('button', { name: 'G2 Inlet Top' }))
+    fireEvent.click(structureFolders().getByRole('button', { name: 'G2 Top' }))
     expect((activeClassic().getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe('9-0')
     expect(api.fetchTemplateSchema).toHaveBeenCalledTimes(2)
     expect(api.generateBarlist).toHaveBeenCalledTimes(1)
   })
 
-  it('walks Classic > G Inlets > G2 > G2 Inlet Top and reverses it with Back/Forward', async () => {
+  it('walks Classic > G Inlets > G2 > G2 Top with one history entry and reverses it in one Back', async () => {
     const calls = await import('./api')
     const pro = await import('./proApi')
     vi.mocked(calls.fetchTemplatesReady).mockResolvedValueOnce(G_REGISTRY)
@@ -493,40 +499,40 @@ describe('G Inlet folder navigation', () => {
     const generated = api.generateBarlist.mock.calls.length
     const saved = vi.mocked(calls.saveRun).mock.calls.length
     const route = () => Object.fromEntries(new URLSearchParams(window.location.search))
-    fireEvent.click(screen.getByRole('button', { name: 'Browse structures' }))
+    const push = vi.spyOn(window.history, 'pushState')
+    const entries = window.history.length
+    // Menu levels replace the current entry (deep links still work).
+    fireEvent.click(screen.getByRole('button', { name: /^Structure type:/ }))
+    expect(route()).toMatchObject({ cnSelect: '1' })
     fireEvent.click(structureFolders().getByRole('button', { name: 'G Inlets' }))
     expect(route()).toMatchObject({ cnSelect: '1', cnFamily: 'G Inlets' })
-    fireEvent.click(structureFolders().getByRole('button', { name: 'G2' }))
+    fireEvent.click(structureFolders().getByRole('button', { name: 'G2 Inlet' }))
     expect(route()).toMatchObject({ cnFamily: 'G Inlets', cnType: 'G2' })
-    fireEvent.click(structureFolders().getByRole('button', { name: 'G2 Inlet Top' }))
-    await waitFor(() => expect((activeClassic().getByLabelText('Structure type') as HTMLSelectElement).value).toBe('G2 Inlet Top'))
+    fireEvent.click(structureFolders().getByRole('button', { name: 'Back to G Inlets' }))
+    fireEvent.click(structureFolders().getByRole('button', { name: 'G2 Inlet' }))
+    expect(push).not.toHaveBeenCalled()
+    expect(window.history.length).toBe(entries)
+    // Picking a different structure is the one meaningful entry.
+    fireEvent.click(structureFolders().getByRole('button', { name: 'G2 Top' }))
+    await waitFor(() => expect(currentStructure(activeClassic())).toBe('G2 Inlet Top'))
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(window.history.length).toBe(entries + 1)
     expect(route()).toMatchObject({ cnMode: 'classic', cnTemplate: 'G2 Inlet Top' })
     expect(route().cnSelect).toBeUndefined()
 
-    // Back: G2 Inlet Top -> G2 folder. The live workspace stays G2 Inlet Top.
+    // One Back: the previous structure, menu closed, input and result intact.
     await traverseHistory('back')
-    expect(route()).toMatchObject({ cnFamily: 'G Inlets', cnType: 'G2' })
-    expect(structureFolders().getByRole('button', { name: 'G2 Inlet Top' })).toBeTruthy()
-    expect((activeClassic().getByLabelText('Structure type') as HTMLSelectElement).value).toBe('G2 Inlet Top')
-    // Back: G2 -> G Inlets.
-    await traverseHistory('back')
-    expect(route().cnType).toBeUndefined()
-    expect(route()).toMatchObject({ cnFamily: 'G Inlets' })
-    expect(structureFolders().getByRole('button', { name: 'G2' })).toBeTruthy()
-    // Forward reverses both steps.
-    await traverseHistory('forward')
-    expect(route()).toMatchObject({ cnFamily: 'G Inlets', cnType: 'G2' })
-    expect(structureFolders().getByRole('button', { name: 'G2 Expanded Inlet Top' })).toBeTruthy()
-    await traverseHistory('forward')
+    expect(route()).toMatchObject({ cnTemplate: SCHEMA.name })
+    expect(route().cnSelect).toBeUndefined()
     expect(screen.queryByRole('navigation', { name: 'Structure selection' })).toBeNull()
-    expect((activeClassic().getByLabelText('Structure type') as HTMLSelectElement).value).toBe('G2 Inlet Top')
-
-    // Back to the original G2 Inlet workspace keeps its typed input and result.
-    for (let i = 0; i < 4; i++) await traverseHistory('back')
-    expect((activeClassic().getByLabelText('Structure type') as HTMLSelectElement).value).toBe(SCHEMA.name)
-    expect(screen.queryByRole('navigation', { name: 'Structure selection' })).toBeNull()
+    expect(currentStructure(activeClassic())).toBe(SCHEMA.name)
     fireEvent.click(activeClassic().getByRole('button', { name: 'Edit dimensions' }))
     expect((activeClassic().getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe('6-3')
+    // One Forward: back on G2 Inlet Top.
+    await traverseHistory('forward')
+    expect(currentStructure(activeClassic())).toBe('G2 Inlet Top')
+    expect(screen.queryByRole('navigation', { name: 'Structure selection' })).toBeNull()
+    push.mockRestore()
 
     expect(api.generateBarlist).toHaveBeenCalledTimes(generated)
     expect(calls.saveRun).toHaveBeenCalledTimes(saved)
@@ -543,7 +549,7 @@ describe('G Inlet folder navigation', () => {
     await mountApp()
     openG2Folder()
     await openSavedJob('Legacy')
-    await waitFor(() => expect((activeClassic().getByLabelText('Structure type') as HTMLSelectElement).value).toBe('G4 Inlet'))
+    await waitFor(() => expect(currentStructure(activeClassic())).toBe('G4 Inlet'))
     expect(screen.queryByRole('navigation', { name: 'Structure selection' })).toBeNull()
     await waitFor(() => expect(api.generateBarlist).toHaveBeenCalledWith(template, inputs))
     expect((activeClassic().getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Legacy')
@@ -555,10 +561,19 @@ describe('G Inlet folder navigation', () => {
     window.history.replaceState({}, '', '/?cnMode=classic&cnTemplate=G2+Expanded+Inlet&cnSelect=1&cnFamily=G+Inlets&cnType=G2&job=keep')
     const push = vi.spyOn(window.history, 'pushState')
     await mountApp()
-    expect(structureFolders().getByRole('button', { name: 'G2 Inlet Top' })).toBeTruthy()
+    expect(structureFolders().getByRole('button', { name: 'G2 Top' })).toBeTruthy()
     expect(new URLSearchParams(window.location.search).get('job')).toBe('keep')
     expect(api.generateBarlist).not.toHaveBeenCalled()
     expect(push).not.toHaveBeenCalled()
+    // Picking from the deep-linked menu: one entry, and Back lands on the
+    // previous structure with the menu closed.
+    fireEvent.click(structureFolders().getByRole('button', { name: 'G2 Top' }))
+    await waitFor(() => expect(currentStructure(activeClassic())).toBe('G2 Inlet Top'))
+    expect(push).toHaveBeenCalledTimes(1)
+    await traverseHistory('back')
+    expect(currentStructure(activeClassic())).toBe('G2 Expanded Inlet')
+    expect(screen.queryByRole('navigation', { name: 'Structure selection' })).toBeNull()
+    expect(new URLSearchParams(window.location.search).get('job')).toBe('keep')
     push.mockRestore()
   })
 })
@@ -609,19 +624,19 @@ describe('native browser navigation', () => {
     fireEvent.change(screen.getByLabelText('qty for BM1'), { target: { value: '33' } })
     const review = screen.getByLabelText('qty for BM1')
     const push = vi.spyOn(window.history, 'pushState')
-    fireEvent.change(screen.getByLabelText('Structure type'), { target: { value: 'Straight Headwall' } })
+    pickStructure('Headwalls & Walls', 'Straight Headwall')
     const active = () => within(document.querySelector('.layout') as HTMLElement)
     await waitFor(() => expect(api.fetchTemplateSchema).toHaveBeenCalledWith('Straight Headwall'))
     await waitFor(() => expect((active().getByLabelText('Pipe diameter (in)') as HTMLInputElement).value).toBe('24'))
     fireEvent.change(active().getByLabelText('Pipe diameter (in)'), { target: { value: '36' } })
     fireEvent.change(active().getByPlaceholderText('Project'), { target: { value: 'Other project' } })
     await traverseHistory('back')
-    expect((active().getByLabelText('Structure type') as HTMLSelectElement).value).toBe(SCHEMA.name)
+    expect(currentStructure(active())).toBe(SCHEMA.name)
     expect(active().getByLabelText('qty for BM1')).toBe(review)
     expect((review as HTMLInputElement).value).toBe('33')
     expect((active().getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Original project')
     await traverseHistory('forward')
-    expect((active().getByLabelText('Structure type') as HTMLSelectElement).value).toBe('Straight Headwall')
+    expect(currentStructure(active())).toBe('Straight Headwall')
     expect((active().getByLabelText('Pipe diameter (in)') as HTMLInputElement).value).toBe('36')
     expect((active().getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Other project')
     expect(api.generateBarlist).toHaveBeenCalledTimes(1)
@@ -637,7 +652,7 @@ describe('native browser navigation', () => {
     api.fetchTemplateSchema.mockResolvedValue({ name: 'Straight Headwall', version: '1',
       inputs: [{ ...SCHEMA.inputs[2], name: 'pipe_dia_in', label: 'Pipe diameter (in)', default: 24 }] })
     const view = await mountApp('Pipe diameter (in)')
-    expect((screen.getByLabelText('Structure type') as HTMLSelectElement).value).toBe('Straight Headwall')
+    expect(currentStructure(screen)).toBe('Straight Headwall')
     expect(new URLSearchParams(window.location.search).get('job')).toBe('J')
     expect(new URLSearchParams(window.location.search).get('checkout')).toBe('success')
     expect(window.location.hash).toBe('#drawing')
@@ -646,7 +661,7 @@ describe('native browser navigation', () => {
     localStorage.setItem('cnstruct.mode', 'cuts')
     await mountApp('Pipe diameter (in)')
     expect(screen.getByRole('tab', { name: 'Classic' }).getAttribute('aria-selected')).toBe('true')
-    expect((screen.getByLabelText('Structure type') as HTMLSelectElement).value).toBe('Straight Headwall')
+    expect(currentStructure(screen)).toBe('Straight Headwall')
     expect(api.generateBarlist).not.toHaveBeenCalled()
     expect(push).not.toHaveBeenCalled()
     push.mockRestore()
@@ -694,12 +709,12 @@ describe('native browser navigation', () => {
     fireEvent.change(screen.getByLabelText('qty for BM1'), { target: { value: '38' } })
     const late = deferred<TemplateSchema>()
     api.fetchTemplateSchema.mockReturnValueOnce(late.promise)
-    fireEvent.change(screen.getByLabelText('Structure type'), { target: { value: 'Straight Headwall' } })
+    pickStructure('Headwalls & Walls', 'Straight Headwall')
     await waitFor(() => expect(api.fetchTemplateSchema).toHaveBeenCalledWith('Straight Headwall'))
     await traverseHistory('back')
     await act(async () => late.resolve({ name: 'Straight Headwall', version: '1', inputs: [] }))
     const active = within(document.querySelector('.layout') as HTMLElement)
-    expect((active.getByLabelText('Structure type') as HTMLSelectElement).value).toBe(SCHEMA.name)
+    expect(currentStructure(active)).toBe(SCHEMA.name)
     expect((active.getByLabelText('qty for BM1') as HTMLInputElement).value).toBe('38')
     expect(active.getByLabelText('X -- Exterior Width (ft)')).toBeTruthy()
     expect(api.generateBarlist).toHaveBeenCalledTimes(1)
@@ -712,7 +727,7 @@ describe('native browser navigation', () => {
     fireEvent.click(within(markRow('BM1')).getByTitle('Ask Ray how this bar was derived'))
     await waitFor(() => expect(calls.assistantChat).toHaveBeenCalledTimes(1))
     expect(screen.getByRole('dialog', { name: /^Ray$/ })).toBeTruthy()
-    fireEvent.change(screen.getByLabelText('Structure type'), { target: { value: 'Straight Headwall' } })
+    pickStructure('Headwalls & Walls', 'Straight Headwall')
     expect(screen.queryByRole('dialog', { name: /^Ray$/ })).toBeNull()
     await traverseHistory('back')
     expect(screen.getByRole('dialog', { name: /^Ray$/ })).toBeTruthy()
@@ -863,8 +878,7 @@ describe('setup → detailing', () => {
     await generate()
     expect(formIsVisible()).toBe(false)
 
-    fireEvent.change(document.querySelector('select.template-select') as HTMLSelectElement,
-      { target: { value: 'Straight Headwall' } })
+    pickStructure('Headwalls & Walls', 'Straight Headwall')
 
     await waitFor(() => expect(formIsVisible()).toBe(true))
     expect(barlistPane()).toBeNull()
@@ -1262,7 +1276,7 @@ describe('Classic job request ownership', () => {
       else late.resolve(stage === 'history' ? jobA : stage === 'schema' ? SCHEMA : stage === 'diagram'
         ? [{ name: 'Job A diagram', image: PNG + 'A' }] : aResult)
     })
-    expect((screen.getByLabelText('Structure type') as HTMLSelectElement).value).toBe(jobB.template)
+    expect(currentStructure(screen)).toBe(jobB.template)
     expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Project B')
     expect((screen.getByPlaceholderText('Job #') as HTMLInputElement).value).toBe('B')
     if (!scenario.endsWith('-other')) {

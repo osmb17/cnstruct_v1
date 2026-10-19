@@ -5945,3 +5945,10 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 }
 
 .history-overlay { padding-top: max(80px, calc(var(--cn-draft-banner-bottom, 0px) + 16px)); }
+
+/* Generate could not be saved: pick which saved instance this is. */
+.alert.instance-choice { border: 1px solid #f5c26b; background: #fffaeb; color: inherit; }
+.alert.instance-choice p { margin: 4px 0; }
+.instance-choice-list { list-style: none; margin: 6px 0; padding: 0; }
+.instance-choice-list li { margin: 4px 0; }
+.instance-choice-actions { display: flex; gap: 8px; margin-top: 6px; }
