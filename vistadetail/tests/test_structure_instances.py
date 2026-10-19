@@ -171,3 +171,78 @@ def test_pick_saved_row_rules():
         db.pick_saved_row([(5, "si_a"), (3, None)], None)
     with pytest.raises(db.AmbiguousStructure):
         db.pick_saved_row([(5, "si_a"), (3, None)], 7)
+
+
+# ── Atomic "Save as a new instance" ───────────────────────────────────────────
+
+def _save_new(client, run, origin, inputs=None, job=JOB, expect=200):
+    body = {"template": TEMPLATE, "inputs": inputs or {}, "job_info": job,
+            "mark_count": run["mark_count"], "total_bars": run["total_bars"],
+            "total_weight_lb": run["total_weight_lb"], "source_run_id": run["source_run_id"],
+            "new_instance_from": origin}
+    r = client.post("/api/history", json=body)
+    assert r.status_code == expect, r.text
+    return r.json().get("id")
+
+
+def test_new_instance_is_created_and_filled_in_one_write(client, tmp_path):
+    run = _generate(client)
+    first = _save(client, run)
+    second = _save(client, run)
+    assert first == second
+    dup = client.post(f"/api/history/{first}/duplicate").json()["id"]   # job is now ambiguous
+    _save(client, run, expect=409)
+    approved = _approve(client, run, run_id=first)["approved_id"]
+    before = {r[0]: r for r in _rows(tmp_path)}
+
+    run2 = _generate(client, {"wall_height_ft": 6})
+    new = _save_new(client, run2, first, {"wall_height_ft": 6})
+    rows = {r[0]: r for r in _rows(tmp_path)}
+    assert new not in before and len(rows) == len(before) + 1
+    assert rows[new][5] == before[first][4]                  # duplicated_from = origin instance
+    assert rows[new][4] not in {r[4] for r in before.values()}
+    assert rows[new][6] is None                              # approval is not inherited
+    assert client.get(f"/api/history/{new}").json()["inputs"] == {"wall_height_ft": 6}
+    # Existing instances (and the approved one) are byte-for-byte untouched.
+    for rid, row in before.items():
+        assert rows[rid] == row
+    assert rows[first][6] == approved
+    assert client.get(f"/api/history/{first}").json()["approved"]["status"] == "current"
+    assert dup in rows
+
+
+def test_new_instance_conflicts_write_nothing(client, tmp_path):
+    run = _generate(client)
+    first = _save(client, run)
+    before = _rows(tmp_path)
+    _save_new(client, run, 424242, expect=409)                                  # unknown origin
+    _save_new(client, run, first, job={**JOB, "Job #": "OTHER"}, expect=409)    # origin in another job
+    assert _rows(tmp_path) == before
+
+
+def test_failure_during_input_persistence_leaves_no_structure(client, tmp_path, monkeypatch):
+    run = _generate(client)
+    first = _save(client, run)
+    before = _rows(tmp_path)
+
+    class _Boom(sqlite3.Connection):
+        def execute(self, sql, *a):
+            if sql.lstrip().upper().startswith("INSERT INTO RUNS"):
+                super().execute(sql, *a)                 # the row is written ...
+                raise sqlite3.OperationalError("disk I/O error")   # ... then the save fails
+            return super().execute(sql, *a)
+
+    real = sqlite3.connect
+    monkeypatch.setattr(history.sqlite3, "connect",
+                        lambda path, *a, **k: real(path, *a, factory=_Boom, **k))
+    with pytest.raises(sqlite3.OperationalError):
+        history.save_run(TEMPLATE, {"x": 1}, JOB, 1, 1, 1.0, new_instance_from=first)
+    monkeypatch.setattr(history.sqlite3, "connect", real)
+    assert _rows(tmp_path) == before                         # rolled back: no orphan structure
+
+
+def test_legacy_single_instance_save_is_unchanged(client, tmp_path):
+    run = _generate(client)
+    a = _save(client, run)
+    assert _save(client, run, {"wall_height_ft": 6}) == a
+    assert len(_rows(tmp_path)) == 1

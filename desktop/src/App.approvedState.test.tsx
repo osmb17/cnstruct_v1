@@ -305,8 +305,10 @@ describe('Phase 1A: persistent detailer-reviewed barlist', () => {
     api.saveRun.mockResolvedValueOnce(9)
     fireEvent.click(within(box).getByRole('button', { name: 'Save as a new instance' }))
     await waitFor(() => expect(api.saveRun).toHaveBeenCalledTimes(2))
-    expect(api.duplicateStructure).toHaveBeenCalledWith(7)
-    expect(api.saveRun.mock.calls[1][5]).toBe(9)
+    // One atomic request: no separate duplicate call, no run_id, origin = 7.
+    expect(api.duplicateStructure).not.toHaveBeenCalled()
+    expect(api.saveRun.mock.calls[1][5]).toBeNull()
+    expect(api.saveRun.mock.calls[1][6]).toBe(7)
     await waitFor(() => expect(screen.queryByTestId('instance-choice')).toBeNull())
   })
 

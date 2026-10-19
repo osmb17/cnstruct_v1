@@ -7,7 +7,7 @@ import {
   saveReview, listReviews, deleteReview, fetchMascot, fetchMe,
   fetchStandardTable, CAD_3D_TEMPLATES, CAD_TARGETS,
   fetchOrderLinks, createOrderLink, deleteOrderLink, fetchOrderFileBlob,
-  listOrders, loadOrder, setOrderStatus, deleteOrder, ApiError, getClassicEvidence, duplicateStructure,
+  listOrders, loadOrder, setOrderStatus, deleteOrder, ApiError, getClassicEvidence,
 } from './api'
 import type {
   DiagramView, DxfFlavor, ExportFormat, HistoryEntry, OrderFileMeta, OrderLink,
@@ -822,17 +822,17 @@ export default function App() {
   }
 
   // "Save as a new instance" from the instance chooser: add an instance to
-  // the job explicitly, then save what is on screen into exactly that one.
+  // the job explicitly, holding what is on screen. One request creates and
+  // fills the instance atomically, so a failure leaves no empty structure.
   async function saveAsNewInstance(fromRunId: number) {
     const pending = instanceChoice
     if (!pending) return
     setInstanceBusy(true)
     try {
-      const newId = await duplicateStructure(fromRunId)
-      await saveRun(pending.template, pending.inputs, pending.ji, {
+      const newId = await saveRun(pending.template, pending.inputs, pending.ji, {
         mark_count: pending.res.mark_count, total_bars: pending.res.total_bars,
         total_weight_lb: pending.res.total_weight_lb,
-      }, pending.res.source_run_id, newId)
+      }, pending.res.source_run_id, null, fromRunId)
       setInstanceChoice(null)
       setRecentTouches(touchRecent(meId, newId))
       setCurrentRunId(newId)

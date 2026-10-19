@@ -341,6 +341,9 @@ class SaveRunRequest(BaseModel):
     # only when the job holds several instances of the template (409 otherwise
     # ambiguous); single-instance jobs keep the (template, project, job #) upsert.
     run_id: Optional[int] = None
+    # "Save as a new instance": add a new instance of this job's structure
+    # (copied from this saved row) holding these inputs, in one atomic write.
+    new_instance_from: Optional[int] = None
 
 
 class ApproveRunRequest(GenerateRequest):
@@ -1689,13 +1692,13 @@ def history_save(req: SaveRunRequest, user: Optional[str] = Depends(require_user
             run_id = db.save_run(user, canonical, req.inputs, req.job_info,
                                  req.mark_count, req.total_bars, req.total_weight_lb,
                                  match_templates=match_names, source_run_id=req.source_run_id,
-                                 run_id=req.run_id)
+                                 run_id=req.run_id, new_instance_from=req.new_instance_from)
         else:
             from api import history
             run_id = history.save_run(canonical, req.inputs, req.job_info,
                                       req.mark_count, req.total_bars, req.total_weight_lb,
                                       match_templates=match_names, source_run_id=req.source_run_id,
-                                      run_id=req.run_id)
+                                      run_id=req.run_id, new_instance_from=req.new_instance_from)
     except db.AmbiguousStructure as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"id": run_id}

@@ -383,7 +383,8 @@ def pick_saved_row(candidates, run_id):
 
 
 def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_weight_lb,
-             match_templates=None, source_run_id=None, run_id=None) -> int:
+             match_templates=None, source_run_id=None, run_id=None,
+             new_instance_from=None) -> int:
     """Upsert keyed on (user, template, project, job #) — see api/history.py.
 
     Autosave fires on every Generate; same job updates its entry (and bumps
@@ -392,6 +393,10 @@ def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_
     place (renamed to `template`) instead of duplicated. `run_id` (the saved
     row the workspace came from) only matters once a job holds explicitly added
     extra instances of the template (see pick_saved_row).
+
+    `new_instance_from` (a saved row of this same job) adds a NEW instance
+    holding exactly these inputs in one INSERT: it either lands whole or not at
+    all, and no existing row (nor its approval) is touched.
     """
     from psycopg2.extras import Json
     ji = job_info or {}
@@ -404,7 +409,28 @@ def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_
                ORDER BY id DESC""",
             (user_id, names, project, job_no),
         )
-        target = pick_saved_row(cur.fetchall(), run_id)
+        candidates = cur.fetchall()
+        if new_instance_from is not None:
+            cur.execute(
+                """SELECT structure_instance_id FROM runs
+                   WHERE id = %s AND clerk_user_id = %s AND template = ANY(%s)
+                     AND project = %s AND job_number = %s""",
+                (int(new_instance_from), user_id, names, project, job_no),
+            )
+            origin = cur.fetchone()
+            if origin is None:
+                raise AmbiguousStructure("The structure to add an instance of is not in this job")
+            cur.execute(
+                """INSERT INTO runs (clerk_user_id, template, project, job_number, detailer,
+                       inputs, mark_count, total_bars, total_weight_lb, source_run_id,
+                       structure_instance_id, duplicated_from)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                (user_id, template, project, job_no, detailer, Json(inputs or {}),
+                 int(mark_count), int(total_bars), float(total_weight_lb), source_run_id,
+                 new_instance_id(), origin[0]),
+            )
+            return int(cur.fetchone()[0])
+        target = pick_saved_row(candidates, run_id)
         if target is not None:
             cur.execute(
                 """UPDATE runs SET created_at = now(), template = %s, detailer = %s, inputs = %s,

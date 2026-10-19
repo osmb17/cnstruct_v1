@@ -165,6 +165,7 @@ def save_run(
     match_templates: list[str] | None = None,
     source_run_id: str | None = None,
     run_id: int | None = None,
+    new_instance_from: int | None = None,
 ) -> int:
     """Upsert a run keyed on (template, project, job #).
 
@@ -175,8 +176,12 @@ def save_run(
     legacy-named row is updated in place (and renamed to `template`) instead
     of duplicated. `run_id` only matters once the job holds an explicitly
     added extra instance of the template (api.db.pick_saved_row).
+
+    `new_instance_from` (a saved row of this same job) adds a NEW instance
+    holding exactly these inputs in one INSERT: it either lands whole or not at
+    all, and no existing row (nor its approval) is touched.
     """
-    from api.db import new_instance_id, pick_saved_row
+    from api.db import AmbiguousStructure, new_instance_id, pick_saved_row
     ji = job_info or {}
     project, job_no, detailer = ji.get("Project", ""), ji.get("Job #", ""), ji.get("Detailer", "")
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -189,6 +194,25 @@ def save_run(
                 ORDER BY id DESC""",
             (*names, project, job_no),
         ).fetchall()
+        if new_instance_from is not None:
+            origin = conn.execute(
+                f"""SELECT structure_instance_id FROM runs WHERE id = ?
+                    AND template IN ({', '.join('?' * len(names))})
+                    AND project = ? AND job_number = ?""",
+                (int(new_instance_from), *names, project, job_no)).fetchone()
+            if origin is None:
+                raise AmbiguousStructure("The structure to add an instance of is not in this job")
+            cur = conn.execute(
+                """INSERT INTO runs
+                   (created_at, template, project, job_number, detailer,
+                    inputs_json, mark_count, total_bars, total_weight_lb, source_run_id,
+                    structure_instance_id, duplicated_from)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (now, template, project, job_no, detailer, json.dumps(inputs or {}),
+                 int(mark_count), int(total_bars), float(total_weight_lb), source_run_id,
+                 new_instance_id(), origin[0]),
+            )
+            return int(cur.lastrowid)
         target = pick_saved_row(candidates, run_id)
         if target is not None:
             conn.execute(

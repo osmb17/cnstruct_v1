@@ -610,13 +610,16 @@ export async function saveRun(
   // consults it when the job holds several instances of this template, and
   // refuses (409) rather than guessing when it is missing there.
   runId?: number | null,
+  // Add a NEW instance copied from this saved row, atomically with the save.
+  newInstanceFrom?: number | null,
 ): Promise<number> {
   const res = await fetch(`${BASE}/api/history`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
     body: JSON.stringify({ template, inputs, job_info: jobInfo, ...summary,
       ...(sourceRunId ? { source_run_id: sourceRunId } : {}),
-      ...(runId != null ? { run_id: runId } : {}) }),
+      ...(runId != null ? { run_id: runId } : {}),
+      ...(newInstanceFrom != null ? { new_instance_from: newInstanceFrom } : {}) }),
   })
   if (!res.ok) throw await apiError(res)
   return (await res.json()).id as number
