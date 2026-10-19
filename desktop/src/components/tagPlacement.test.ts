@@ -4,7 +4,7 @@
 // 584 x 612 canvas) and at a narrow canvas.
 import { describe, expect, it } from 'vitest'
 import {
-  placeTag, boxFor, nearestOnBox, segmentsCross, segmentCrossesRect, rectContains,
+  placeTag, boxFor, nearestOnBox, tailOnText, segmentsCross, segmentCrossesRect, rectContains,
   MIN_VISIBLE_LEADER_LENGTH, MIN_TAG_TARGET_CLEARANCE, MIN_ARROWHEAD_SIZE,
   LEADER_STROKE_PX, TAG_FONT_PX, TAG_GAP, OUT_PAD, OUT_PAD_NARROW, NARROW_CANVAS,
   type Rect, type Pt, type Scored,
@@ -245,5 +245,25 @@ describe('primitives', () => {
     expect(segmentCrossesRect({ x: 0, y: 0 }, { x: 20, y: 0 }, r)).toBe(false)
     // touching the edge from outside is not a crossing (a leader leaving its label)
     expect(segmentCrossesRect({ x: 0, y: 10 }, { x: 5, y: 10 }, r)).toBe(false)
+  })
+})
+
+describe('tailOnText', () => {
+  const box: Rect = { x: 100, y: 50, w: 96, h: 30 }
+  const lines: Rect[] = [{ x: 3, y: 2, w: 40, h: 12 }, { x: 3, y: 15, w: 62, h: 11 }]
+  it('meets the nearest text line, not the padded box edge', () => {
+    // target left of the label at the mark line's height: the tail is on the
+    // mark's left edge (x 103 - 1 halo), not the box edge at x 100
+    expect(tailOnText({ x: 40, y: 58 }, box, lines)).toEqual({ x: 102, y: 58 })
+    // target below-right: the spacing line's corner, inside the box
+    expect(tailOnText({ x: 300, y: 200 }, box, lines)).toEqual({ x: 166, y: 77 })
+    // target right of the label at mark height: the short mark line is
+    // farther than the longer spacing line's right end
+    const p = tailOnText({ x: 300, y: 58 }, box, lines)
+    expect(p).toEqual({ x: 166, y: 64 })
+  })
+  it('falls back to the box edge when no text was measured', () => {
+    expect(tailOnText({ x: 40, y: 58 }, box, undefined)).toEqual(nearestOnBox({ x: 40, y: 58 }, box))
+    expect(tailOnText({ x: 40, y: 58 }, box, [{ x: 0, y: 0, w: 0, h: 0 }])).toEqual({ x: 100, y: 58 })
   })
 })

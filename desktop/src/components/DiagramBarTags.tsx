@@ -33,7 +33,7 @@ import type { Bar } from '../types'
 import type { DiagramZone, TagLayout } from '../api'
 import { shortNote } from './tagText'
 import {
-  placeTag, nearestOnBox, rectContains, MIN_ARROWHEAD_SIZE, LEADER_STROKE_PX,
+  placeTag, nearestOnBox, tailOnText, rectContains, MIN_ARROWHEAD_SIZE, LEADER_STROKE_PX,
   MIN_VISIBLE_LEADER_LENGTH, MIN_TAG_TARGET_CLEARANCE, REACHES, NARROW_CANVAS, type Rect, type Pt,
 } from './tagPlacement'
 
@@ -81,6 +81,7 @@ interface Placed {
   tx: number          // leader landing: the anchor, or a clean run of its stroke
   ty: number
   labelElbowX?: number // H-H phone: horizontal connection beside the MK text
+  tailMeasured?: boolean // tail already set from the measured MK text
 }
 
 export const zoneKey = (b: Bar) => `${b.source_rule}|${b.rule_mark ?? ''}`
@@ -212,12 +213,35 @@ export function inkAlongSeg(g: InkGrid, a: Pt, b: Pt, cw: number, ch: number, sk
   return runs
 }
 
+/** The label's text lines (MK name, spacing) as boxes relative to its
+ *  top-left, in layout px. Empty when the browser gives no text geometry. */
+function measureTextLines(el: HTMLElement): Rect[] {
+  const out: Rect[] = []
+  try {
+    const base = el.getBoundingClientRect()
+    const sx = el.offsetWidth ? base.width / el.offsetWidth : 1
+    const sy = el.offsetHeight ? base.height / el.offsetHeight : 1
+    if (!(sx > 0 && sy > 0)) return out
+    for (const span of el.querySelectorAll('.bar-tag-mark, .bar-tag-family')) {
+      const range = document.createRange()
+      range.selectNodeContents(span)
+      const r = typeof range.getBoundingClientRect === 'function' ? range.getBoundingClientRect() : null
+      if (!r || !(r.width > 0) || !(r.height > 0)) continue
+      out.push({ x: (r.left - base.left) / sx, y: (r.top - base.top) / sy, w: r.width / sx, h: r.height / sy })
+    }
+  } catch { /* no text geometry: tails stay on the label box */ }
+  return out
+}
+
 export default function DiagramBarTags({
   bars, barZones, zones, tagLayout, barZonesAll, hoveredIndex, selectedIndex, showAll, onSelect, viewName,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const tagRefs = useRef<Map<number, HTMLDivElement>>(new Map())
   const sizes = useRef<Map<number, { w: number; h: number }>>(new Map())
+  // Each label's text lines, relative to its top-left, so a leader tail can
+  // meet the letters instead of the transparent, padded label box.
+  const textLines = useRef<Map<number, Rect[]>>(new Map())
   const [canvas, setBox] = useState({ w: 0, h: 0, ar: 0 })
   const [, remeasure] = useState(0)
   const [ink, setInk] = useState<InkGrid | null>(null)
@@ -231,6 +255,14 @@ export default function DiagramBarTags({
       const had = sizes.current.get(i)
       if (w && h && (!had || had.w !== w || had.h !== h)) {
         sizes.current.set(i, { w, h })
+        changed = true
+      }
+      const lines = measureTextLines(el)
+      const prev = textLines.current.get(i)
+      const key = (rs: Rect[] | undefined) => (rs ?? []).map((r) => [r.x, r.y, r.w, r.h]
+        .map((v) => Math.round(v * 2) / 2).join(',')).join(';')
+      if (key(lines) !== key(prev)) {
+        textLines.current.set(i, lines)
         changed = true
       }
     }
@@ -485,6 +517,7 @@ export default function DiagramBarTags({
         const fromRight = it.x < it.tx
         it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
         it.fy = it.y + text.top - rect.top + text.height / 2
+        it.tailMeasured = true
       }
     }
   }
@@ -524,6 +557,7 @@ export default function DiagramBarTags({
         const fromRight = it.x < it.tx
         it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
         it.fy = it.y + text.top - rect.top + text.height / 2
+        it.tailMeasured = true
       }
     }
   }
@@ -560,6 +594,7 @@ export default function DiagramBarTags({
         const fromRight = it.x < it.tx
         it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
         it.fy = it.y + text.top - rect.top + text.height / 2
+        it.tailMeasured = true
       }
     }
   }
@@ -614,6 +649,7 @@ export default function DiagramBarTags({
         const fromRight = it.x < it.tx
         it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
         it.fy = it.y + text.top - rect.top + text.height / 2
+        it.tailMeasured = true
       }
     }
   }
@@ -652,6 +688,7 @@ export default function DiagramBarTags({
         const fromRight = it.x < it.tx
         it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
         it.fy = it.y + text.top - rect.top + text.height / 2
+        it.tailMeasured = true
       }
     }
   }
@@ -703,6 +740,7 @@ export default function DiagramBarTags({
         const fromRight = it.x < it.tx
         it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
         it.fy = it.y + text.top - rect.top + text.height / 2
+        it.tailMeasured = true
       }
     }
   }
@@ -748,6 +786,7 @@ export default function DiagramBarTags({
         const fromRight = it.x < it.tx
         it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
         it.fy = it.y + text.top - rect.top + text.height / 2
+        it.tailMeasured = true
       }
     }
   }
@@ -784,6 +823,7 @@ export default function DiagramBarTags({
         const fromRight = it.x < it.tx
         it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
         it.fy = it.y + text.top - rect.top + text.height / 2
+        it.tailMeasured = true
       }
     }
   }
@@ -823,6 +863,7 @@ export default function DiagramBarTags({
         const fromRight = it.x < it.tx
         it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
         it.fy = it.y + text.top - rect.top + text.height / 2
+        it.tailMeasured = true
       }
     }
   }
@@ -859,6 +900,7 @@ export default function DiagramBarTags({
         const fromRight = it.x < it.tx
         it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
         it.fy = it.y + text.top - rect.top + text.height / 2
+        it.tailMeasured = true
       }
     }
   }
@@ -895,8 +937,23 @@ export default function DiagramBarTags({
         const fromRight = it.x < it.tx
         it.fx = it.x + (fromRight ? text.right - rect.left + 1 : text.left - rect.left - 1)
         it.fy = it.y + text.top - rect.top + text.height / 2
+        it.tailMeasured = true
       }
     }
+  }
+
+  // Every remaining tail starts on the label's visible text (the nearest of
+  // its lines), not on the padded, transparent label box, so the leader
+  // reads as attached to its MK name. Tails set by a measured composition
+  // above (elbow or measured MK edge) are already on the text. Unmeasured
+  // (first pass, or no layout as in jsdom) keeps the box edge.
+  for (const it of items) {
+    if (it.labelElbowX !== undefined || it.tailMeasured) continue
+    const lines = textLines.current.get(it.i)
+    if (!lines?.length) continue
+    const f = tailOnText({ x: it.tx, y: it.ty }, { x: it.x, y: it.y, w: it.w, h: it.h }, lines)
+    it.fx = f.x
+    it.fy = f.y
   }
 
   // With every tag up, "which one is this row?" has to be answered by contrast,
