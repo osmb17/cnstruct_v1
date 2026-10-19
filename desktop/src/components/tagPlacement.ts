@@ -162,21 +162,28 @@ export function nearestOnBox(p: Pt, r: Rect): Pt {
   }
 }
 
-/** Where a leader leaves its label: the point of the label's VISIBLE text
- *  nearest `p`. `lines` are the text lines' boxes relative to the label's
- *  top-left (one per line: mark, spacing). The label box itself is
- *  transparent and padded, and its lines are shorter than it, so a tail on
- *  the box edge stops short of the letters; on a line's box (grown by `pad`,
- *  the text halo) it meets them. No measured lines -> the box edge. */
-export function tailOnText(p: Pt, box: Rect, lines: Rect[] | undefined, pad = 1): Pt {
-  let best: Pt | null = null, bd = Infinity
-  for (const l of lines ?? []) {
-    if (!(l.w > 0 && l.h > 0)) continue
-    const q = nearestOnBox(p, { x: box.x + l.x - pad, y: box.y + l.y - pad, w: l.w + 2 * pad, h: l.h + 2 * pad })
-    const d = Math.hypot(q.x - p.x, q.y - p.y)
-    if (d < bd) { bd = d; best = q }
-  }
-  return best ?? nearestOnBox(p, box)
+/** Where a leader leaves its label: just off the bold MK mark. `lines` are
+ *  the label's measured text lines relative to its top-left, mark first,
+ *  then the spacing line. The tail stops `gap` px from the mark's letters
+ *  (close, not on them), on the mark's side facing the target. A target
+ *  below the mark is reached from the mark's left or right end; when that
+ *  shaft would run through the spacing line, it first runs level past the
+ *  spacing line's end (`elbowX`), like a hand note's shoulder. No measured
+ *  mark -> the label box edge, as before. */
+export function tailOnMark(p: Pt, box: Rect, lines: Rect[] | undefined, gap = 2):
+  Pt & { elbowX?: number } {
+  const m = lines?.[0]
+  if (!m || !(m.w > 0 && m.h > 0)) return nearestOnBox(p, box)
+  const mark = { x: box.x + m.x - gap, y: box.y + m.y - gap, w: m.w + 2 * gap, h: m.h + 2 * gap }
+  if (p.y <= mark.y + mark.h) return nearestOnBox(p, mark)        // level with or above the mark
+  const f = lines?.[1]
+  const fam = f && f.w > 0 && f.h > 0 ? { x: box.x + f.x, y: box.y + f.y, w: f.w, h: f.h } : null
+  const left = p.x < mark.x + mark.w / 2
+  const from = { x: left ? mark.x : mark.x + mark.w, y: mark.y + mark.h / 2 }
+  if (!fam || !segmentCrossesRect(from, p, fam)) return from
+  const elbowX = left ? Math.min(from.x, fam.x - gap) : Math.max(from.x, fam.x + fam.w + gap)
+  if (!segmentCrossesRect({ x: elbowX, y: from.y }, p, fam)) return { ...from, elbowX }
+  return nearestOnBox(p, mark)                                     // no clean way round: nearest mark edge
 }
 
 // Sixteen compass directions; the hint is inserted first and the rest are
