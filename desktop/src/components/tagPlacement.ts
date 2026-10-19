@@ -162,6 +162,23 @@ export function nearestOnBox(p: Pt, r: Rect): Pt {
   }
 }
 
+/** Where a leader leaves its label: the point of the label's VISIBLE text
+ *  nearest `p`. `lines` are the text lines' boxes relative to the label's
+ *  top-left (one per line: mark, spacing). The label box itself is
+ *  transparent and padded, and its lines are shorter than it, so a tail on
+ *  the box edge stops short of the letters; on a line's box (grown by `pad`,
+ *  the text halo) it meets them. No measured lines -> the box edge. */
+export function tailOnText(p: Pt, box: Rect, lines: Rect[] | undefined, pad = 1): Pt {
+  let best: Pt | null = null, bd = Infinity
+  for (const l of lines ?? []) {
+    if (!(l.w > 0 && l.h > 0)) continue
+    const q = nearestOnBox(p, { x: box.x + l.x - pad, y: box.y + l.y - pad, w: l.w + 2 * pad, h: l.h + 2 * pad })
+    const d = Math.hypot(q.x - p.x, q.y - p.y)
+    if (d < bd) { bd = d; best = q }
+  }
+  return best ?? nearestOnBox(p, box)
+}
+
 // Sixteen compass directions; the hint is inserted first and the rest are
 // ordered by how far they swing from it.
 const RING: [number, number][] = []
