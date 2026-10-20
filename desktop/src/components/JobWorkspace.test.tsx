@@ -1,0 +1,133 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { JobInstance } from '../api'
+
+const api = vi.hoisted(() => ({
+  listJobInstances: vi.fn(),
+  duplicateStructure: vi.fn(),
+  deleteHistory: vi.fn(),
+}))
+vi.mock('../api', () => api)
+
+import JobWorkspace from './JobWorkspace'
+
+const inst = (over: Partial<JobInstance>): JobInstance => ({
+  run_id: 1, structure_instance_id: 'si_a', template: 'G2 Expanded Inlet', inputs: {},
+  structure_label: '', bid_item: '', sub_code: '', duplicated_from: null, created_at: '2026-10-01',
+  eligible: false, reason: 'not approved: open it, Review & Correct, then Done',
+  approved_at: null, approved_by: null, row_count: null, ...over,
+})
+const JOB = [
+  inst({ run_id: 7, structure_label: 'North', eligible: true, reason: 'approved', approved_at: '2026-10-02', row_count: 4 }),
+  inst({ run_id: 8, structure_label: 'South', duplicated_from: 'si_a' }),
+  inst({ run_id: 9, template: 'Straight Headwall', approved_at: '2026-10-01',
+    reason: 'approval is out of date: the saved inputs changed after approval' }),
+]
+
+const props = (over: Partial<Parameters<typeof JobWorkspace>[0]> = {}) => ({
+  project: 'Demo', jobNumber: '1', template: 'G2 Expanded Inlet', currentRunId: 7, dirty: false,
+  refreshKey: 0, onOpen: vi.fn(), onAddStructure: vi.fn(), onExport: vi.fn(), onRemoved: vi.fn(), ...over,
+})
+
+beforeEach(() => {
+  api.listJobInstances.mockResolvedValue(JOB)
+  api.duplicateStructure.mockResolvedValue(10)
+  api.deleteHistory.mockResolvedValue(undefined)
+})
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks() })
+
+const row = async (id: number) => screen.findByTestId(`jw-${id}`)
+
+describe('JobWorkspace', () => {
+  it('asks for a job before listing anything', () => {
+    render(<JobWorkspace {...props({ project: '', jobNumber: ' ' })} />)
+    expect(screen.getByText(/Enter a Project and Job #/)).toBeTruthy()
+    expect(api.listJobInstances).not.toHaveBeenCalled()
+  })
+
+  it('opens the typed job once typing settles, and follows a job change', async () => {
+    const view = render(<JobWorkspace {...props({ project: 'Dem' })} />)
+    view.rerender(<JobWorkspace {...props()} />)
+    await row(7)
+    expect(api.listJobInstances).toHaveBeenCalledTimes(1)
+    expect(api.listJobInstances).toHaveBeenCalledWith('Demo', '1')
+    api.listJobInstances.mockResolvedValue([])
+    view.rerender(<JobWorkspace {...props({ jobNumber: '2', currentRunId: null })} />)
+    expect(await screen.findByText(/Nothing saved in this job yet/)).toBeTruthy()
+    expect(api.listJobInstances).toHaveBeenLastCalledWith('Demo', '2')
+  })
+
+  it('lists every structure with Draft / Approved / Re-approve and marks the open one', async () => {
+    render(<JobWorkspace {...props({ dirty: true })} />)
+    expect(within(await row(7)).getByText('Approved')).toBeTruthy()
+    expect(within(await row(8)).getByText('Draft')).toBeTruthy()
+    expect(within(await row(9)).getByText('Re-approve')).toBeTruthy()
+    expect(screen.getByText('3 structures · 1 approved')).toBeTruthy()
+    expect(within(await row(7)).getByText('open · unsaved')).toBeTruthy()
+    // Duplicate instances are told apart; the open one has no Open button.
+    expect(within(await row(8)).getByText('· #8')).toBeTruthy()
+    expect(within(await row(7)).queryByRole('button', { name: 'Open North' })).toBeNull()
+  })
+
+  it('switches structures through the app open path', async () => {
+    const p = props()
+    render(<JobWorkspace {...p} />)
+    fireEvent.click(within(await row(8)).getByRole('button', { name: 'Open South' }))
+    expect(p.onOpen).toHaveBeenCalledWith(8)
+  })
+
+  it('adds a structure, and duplicates an instance with the existing endpoint', async () => {
+    const p = props()
+    render(<JobWorkspace {...p} />)
+    fireEvent.click(screen.getByRole('button', { name: '+ Add structure' }))
+    expect(p.onAddStructure).toHaveBeenCalled()
+    api.listJobInstances.mockResolvedValue([...JOB, inst({ run_id: 10, duplicated_from: 'si_a' })])
+    fireEvent.click(within(await row(7)).getByRole('button', { name: 'Duplicate North' }))
+    expect(api.duplicateStructure).toHaveBeenCalledWith(7)
+    await row(10)
+  })
+
+  it('removes only after confirmation, warning about an approval', async () => {
+    const p = props()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<JobWorkspace {...p} />)
+    fireEvent.click(within(await row(7)).getByRole('button', { name: 'Remove North' }))
+    expect(confirm.mock.calls[0][0]).toMatch(/approved barlist/)
+    expect(api.deleteHistory).not.toHaveBeenCalled()
+    confirm.mockReturnValue(true)
+    fireEvent.click(within(await row(8)).getByRole('button', { name: 'Remove South' }))
+    await waitFor(() => expect(api.deleteHistory).toHaveBeenCalledWith(8))
+    expect(confirm.mock.calls[1][0]).not.toMatch(/approved barlist/)
+    await waitFor(() => expect(p.onRemoved).toHaveBeenCalledWith(8))
+  })
+
+  it('exports only once something is approved', async () => {
+    const p = props()
+    api.listJobInstances.mockResolvedValue([JOB[1]])
+    const view = render(<JobWorkspace {...p} />)
+    await row(8)
+    expect((screen.getByRole('button', { name: 'Job PDF…' }) as HTMLButtonElement).disabled).toBe(true)
+    api.listJobInstances.mockResolvedValue(JOB)
+    view.rerender(<JobWorkspace {...p} refreshKey={1} />)
+    await row(7)
+    fireEvent.click(screen.getByRole('button', { name: 'Job PDF…' }))
+    expect(p.onExport).toHaveBeenCalled()
+  })
+
+  it('warns that a fresh workspace of a structure already in the job would update it', async () => {
+    render(<JobWorkspace {...props({ currentRunId: null })} />)
+    expect((await screen.findByRole('note')).textContent).toMatch(/already has a saved G2 Expanded Inlet.*Duplicate/)
+  })
+
+  it('collapses and expands', async () => {
+    render(<JobWorkspace {...props()} />)
+    await row(7)
+    const head = screen.getByRole('button', { name: /This job/ })
+    fireEvent.click(head)
+    expect(head.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByTestId('jw-7')).toBeNull()
+    act(() => { fireEvent.click(head) })
+    expect(await row(7)).toBeTruthy()
+  })
+})

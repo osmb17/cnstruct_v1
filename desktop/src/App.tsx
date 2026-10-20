@@ -35,6 +35,7 @@ import StructureSelector from './components/StructureSelector'
 import type { RaySeed } from './components/RayPanel'
 import HistoryPanel from './components/HistoryPanel'
 import JobPackagePanel from './components/JobPackagePanel'
+import JobWorkspace from './components/JobWorkspace'
 import InstanceChoice from './components/InstanceChoice'
 import RecentJobsMenu from './components/RecentJobsMenu'
 import DraftBanner, { type DraftCheck } from './components/DraftBanner'
@@ -1701,6 +1702,17 @@ export default function App() {
             <input placeholder="Job #" value={job.jobNo}
               onChange={(e) => setJob({ ...job, jobNo: e.target.value })} />
           </div>
+
+          <JobWorkspace project={job.project} jobNumber={job.jobNo} template={selected}
+            currentRunId={currentRunId} dirty={needsDraft} refreshKey={historyEntries}
+            onOpen={onOpenRun}
+            onAddStructure={() => browseStructures({})}
+            onExport={() => setJobPackage({ project: job.project, jobNumber: job.jobNo })}
+            onRemoved={(id) => {
+              setRecentTouches(forgetRecent(meId, id))
+              if (currentRunId === id) setCurrentRunId(null)
+              listHistory().then(setHistoryEntries).catch(() => {})
+            }} />
 
           {stdTable && (
             <button className="btn-stdtable" onClick={() => setShowTable(true)}>
