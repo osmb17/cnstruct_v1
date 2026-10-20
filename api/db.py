@@ -206,6 +206,64 @@ TABLES: dict[str, dict[str, str]] = {
         "size_bytes":    "INTEGER NOT NULL DEFAULT 0",
         "data":          "BYTEA",
     },
+    # Bid Leads (leads/ package). Written ONLY by the scheduled scraper job;
+    # shared across all users (public bid data, scraped once). Identity is
+    # (agency, bid_number). Relevance columns are filled by Phase 2 scoring.
+    "bid_leads": {
+        "id":               "BIGSERIAL PRIMARY KEY",
+        "agency":           "TEXT NOT NULL",       # leads.config.Source.key
+        "bid_number":       "TEXT NOT NULL",
+        "title":            "TEXT NOT NULL DEFAULT ''",
+        "description":      "TEXT NOT NULL DEFAULT ''",
+        "posted_at":        "TIMESTAMPTZ",         # NULL = not parseable; see *_text
+        "posted_text":      "TEXT NOT NULL DEFAULT ''",   # as the portal printed it
+        "due_at":           "TIMESTAMPTZ",
+        "due_text":         "TEXT NOT NULL DEFAULT ''",
+        "source_url":       "TEXT NOT NULL DEFAULT ''",   # URL the data was read from
+        "prebid_info":      "TEXT NOT NULL DEFAULT ''",
+        "est_value":        "TEXT NOT NULL DEFAULT ''",
+        "status":           "TEXT NOT NULL DEFAULT ''",
+        "detail_url":       "TEXT NOT NULL DEFAULT ''",
+        "documents":        "JSONB NOT NULL DEFAULT '[]'",
+        "raw":              "JSONB NOT NULL DEFAULT '{}'",
+        "fingerprint":      "TEXT NOT NULL DEFAULT ''",
+        "first_seen_at":    "TIMESTAMPTZ NOT NULL DEFAULT now()",
+        "last_seen_at":     "TIMESTAMPTZ NOT NULL DEFAULT now()",
+        "last_changed_at":  "TIMESTAMPTZ NOT NULL DEFAULT now()",
+        "prefilter_score":  "INTEGER NOT NULL DEFAULT 0",
+        "prefilter_hits":   "JSONB NOT NULL DEFAULT '[]'",
+        "relevance_score":  "INTEGER",             # NULL = not scored
+        "relevance_reason": "TEXT NOT NULL DEFAULT ''",
+        "scope_size":       "TEXT NOT NULL DEFAULT ''",
+        "scored_fingerprint": "TEXT NOT NULL DEFAULT ''",  # rescore when it differs
+    },
+    # Audit trail of what changed on a lead between scrapes (addenda, due-date
+    # moves, status flips). diff = {field: {old, new}}.
+    "bid_lead_events": {
+        "id":         "BIGSERIAL PRIMARY KEY",
+        "lead_id":    "BIGINT NOT NULL",
+        "created_at": "TIMESTAMPTZ NOT NULL DEFAULT now()",
+        "kind":       "TEXT NOT NULL",   # new | changed | status | addendum | due_date
+        "diff":       "JSONB NOT NULL DEFAULT '{}'",
+    },
+    # One row per source per scheduled run: feeds the zero-result/count-drop
+    # alerts (leads/alerts.py) and shows when each portal last worked.
+    "bid_lead_runs": {
+        "id":            "BIGSERIAL PRIMARY KEY",
+        "source_key":    "TEXT NOT NULL",
+        "created_at":    "TIMESTAMPTZ NOT NULL DEFAULT now()",
+        "listing_count": "INTEGER NOT NULL DEFAULT 0",
+        "error":         "TEXT NOT NULL DEFAULT ''",    # '' = success
+        "actions":       "JSONB NOT NULL DEFAULT '{}'", # {insert, update, touch}
+    },
+    # Each user's own triage of a shared lead (Bid Leads tab).
+    "bid_lead_status": {
+        "clerk_user_id": "TEXT NOT NULL",
+        "lead_id":       "BIGINT NOT NULL",
+        "status":        "TEXT NOT NULL DEFAULT 'new'",  # new | reviewing | bidding | passed
+        "note":          "TEXT NOT NULL DEFAULT ''",
+        "updated_at":    "TIMESTAMPTZ NOT NULL DEFAULT now()",
+    },
 }
 
 _INDEXES = (
@@ -220,6 +278,11 @@ _INDEXES = (
     # ALTER-ed in); this pins id uniqueness for them. No-op on fresh installs.
     "CREATE UNIQUE INDEX IF NOT EXISTS order_links_id_idx ON order_links (id)",
     "CREATE INDEX IF NOT EXISTS order_files_order_idx ON order_files (order_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS bid_leads_identity_idx ON bid_leads (agency, bid_number)",
+    "CREATE INDEX IF NOT EXISTS bid_leads_due_idx ON bid_leads (due_at)",
+    "CREATE INDEX IF NOT EXISTS bid_lead_events_lead_idx ON bid_lead_events (lead_id, id DESC)",
+    "CREATE INDEX IF NOT EXISTS bid_lead_runs_source_idx ON bid_lead_runs (source_key, id DESC)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS bid_lead_status_idx ON bid_lead_status (clerk_user_id, lead_id)",
 )
 
 # One-off idempotent migrations, run after the ADD COLUMN pass. Keep each

@@ -1,0 +1,70 @@
+"""Load leads/config.toml into typed objects. Secrets never live here."""
+from __future__ import annotations
+
+import tomllib
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+CONFIG_PATH = Path(__file__).with_name("config.toml")
+
+
+@dataclass(frozen=True)
+class Source:
+    key: str            # stable slug; the dedupe namespace ("agency")
+    agency: str         # display name
+    platform: str       # adapter registry key
+    portal_id: str
+    verified: bool = False
+    notes: str = ""
+
+
+@dataclass(frozen=True)
+class Keywords:
+    positive: dict[str, int]
+    negative: tuple[str, ...]
+    min_score: int
+    strong_score: int
+
+
+@dataclass(frozen=True)
+class Config:
+    timezone: ZoneInfo
+    radius_miles: float
+    user_agent: str
+    request_delay_s: float
+    max_drop_fraction: float
+    keywords: Keywords
+    sources: tuple[Source, ...] = field(default_factory=tuple)
+
+    def enabled_sources(self, include_unverified: bool = False) -> list[Source]:
+        return [s for s in self.sources if s.verified or include_unverified]
+
+
+def load(path: Path = CONFIG_PATH) -> Config:
+    data = tomllib.loads(path.read_text())
+    kw = data["keywords"]
+    sources = tuple(Source(**s) for s in data.get("sources", []))
+    keys = [s.key for s in sources]
+    if len(keys) != len(set(keys)):
+        raise ValueError("duplicate source key in config")
+    return Config(
+        timezone=ZoneInfo(data["search"]["timezone"]),
+        radius_miles=float(data["search"]["radius_miles"]),
+        user_agent=data["politeness"]["user_agent"],
+        request_delay_s=float(data["politeness"]["request_delay_s"]),
+        max_drop_fraction=float(data["alerts"]["max_drop_fraction"]),
+        keywords=Keywords(
+            positive={k.lower(): int(v) for k, v in kw["positive"].items()},
+            negative=tuple(t.lower() for t in kw["negative"]["terms"]),
+            min_score=int(kw["min_score"]),
+            strong_score=int(kw["strong_score"]),
+        ),
+        sources=sources,
+    )
+
+
+@lru_cache(maxsize=1)
+def get() -> Config:
+    return load()

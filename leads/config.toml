@@ -1,0 +1,112 @@
+# Bid Leads configuration. No secrets here: DATABASE_URL and API keys come
+# from environment variables only.
+#
+# The run schedule lives in .github/workflows/bid-leads.yml (cron 17 10 * * *,
+# 3:17 AM Pacific); it is noted here so the config describes the whole job.
+
+[search]
+origin = "Santa Barbara, CA"
+radius_miles = 60
+timezone = "America/Los_Angeles"   # agency deadlines are local wall-clock times
+schedule = "daily 03:17 America/Los_Angeles (see workflow)"
+
+[politeness]
+user_agent = "CnstructBidLeads/0.1 (+https://cnstruct.io; daily public-bid check)"
+request_delay_s = 5.0
+
+[alerts]
+# Alert when a source that returned listings on its last good run returns none,
+# or when its count drops by more than this fraction (layout change signal).
+max_drop_fraction = 0.5
+
+# One row per agency portal. An adapter exists per PLATFORM, never per agency.
+# verified = false: skipped by the scheduled run until the portal ID is
+# confirmed against the live portal.
+[[sources]]
+key = "sb-county"
+agency = "County of Santa Barbara"
+platform = "planetbids"
+portal_id = "43874"
+verified = false
+notes = "ID given by Vista."
+
+[[sources]]
+key = "sb-city"
+agency = "City of Santa Barbara"
+platform = "planetbids"
+portal_id = "29959"
+verified = false
+notes = "ID given by Vista."
+
+[[sources]]
+key = "goleta"
+agency = "City of Goleta"
+platform = "planetbids"
+portal_id = "45299"
+verified = false
+notes = "From a bo-detail link on cityofgoleta.org (Train Depot project). Documents require vendor registration."
+
+[[sources]]
+key = "oxnard"
+agency = "City of Oxnard"
+platform = "planetbids"
+portal_id = "69575"
+verified = false
+notes = "From oxnard.gov purchasing page; city moved to PlanetBids in 2026."
+
+# Keyword pre-filter (term = weight). Tuned to over-include: a missed concrete
+# job costs a bid, an extra LLM score costs fractions of a cent.
+[keywords]
+min_score = 2
+strong_score = 4
+
+[keywords.positive]
+"reinforcing steel" = 5
+"rebar" = 5
+"reinforcement" = 3
+"division 03" = 5
+"division 3" = 3
+"03 20 00" = 5
+"03 30 00" = 5
+"cast-in-place" = 4
+"cast in place" = 4
+"concrete" = 3
+"foundation" = 2
+"footing" = 3
+"retaining wall" = 4
+"wingwall" = 4
+"headwall" = 4
+"culvert" = 4
+"box culvert" = 5
+"bridge" = 3
+"abutment" = 4
+"slab" = 2
+"shotcrete" = 3
+"storm drain" = 2
+"drainage" = 1
+"inlet" = 1
+"catch basin" = 2
+"structure" = 1
+"seawall" = 4
+"sound wall" = 3
+"pier" = 2
+"caisson" = 3
+"pile" = 2
+"vault" = 2
+"pump station" = 2
+"reservoir" = 2
+"tank" = 1
+"sidewalk" = 1
+"curb and gutter" = 1
+"ada ramp" = 1
+"seismic retrofit" = 3
+"creek" = 1
+"channel" = 1
+
+[keywords.negative]
+terms = [
+  "janitorial", "software", "consulting services", "professional services",
+  "audit", "insurance", "uniform", "landscape maintenance", "vehicle",
+  "printing", "strategic plan", "street sweeping", "hvac", "roofing", "re-roof",
+  "painting", "fire suppression", "lighting",
+]

@@ -70,3 +70,6 @@ static/shapes/*.af
 # source, and a checkout that restores it makes Affinity think the file is open
 # elsewhere.
 *.af~lock~
+
+# Bid Leads raw portal captures (curate real fixtures into leads/tests/fixtures/)
+leads_discovery/
