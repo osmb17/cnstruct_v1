@@ -129,3 +129,22 @@ def test_worker_isolates_a_failing_source_and_alerts(conn, monkeypatch):
         assert cur.fetchone()[0] == 2
         cur.execute("SELECT listing_count, error <> '' FROM bid_lead_runs ORDER BY id")
         assert cur.fetchall() == [(2, False), (0, True), (0, False)]
+
+
+def test_not_observed_fields_keep_stored_values(conn):
+    """A run that skipped a bid's detail page changes status but keeps the
+    stored description and documents."""
+    from leads import store
+    full = _bid(description="Scope text", documents=[{"name": "Specs", "url": "u1"}])
+    assert store.save(conn, full).action == "insert"
+    partial = _bid(status="Closed", description="", documents=[],
+                   not_observed=("description", "prebid_info", "est_value", "documents"))
+    plan = store.save(conn, partial)
+    assert (plan.event_kind, set(plan.changes)) == ("status", {"status"})
+    assert store.save(conn, partial).action == "touch"
+    conn.commit()
+    with conn.cursor() as cur:
+        cur.execute("SELECT status, description, documents::text FROM bid_leads")
+        status, desc, docs = cur.fetchone()
+    assert (status, desc) == ("Closed", "Scope text")
+    assert "u1" in docs

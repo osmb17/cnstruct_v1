@@ -23,6 +23,10 @@ TRACKED_FIELDS: tuple[str, ...] = (
 )
 
 
+# Identity, status, deadline and link must always be observed.
+_SKIPPABLE = frozenset(TRACKED_FIELDS) - {"title", "status", "due_at", "detail_url"}
+
+
 @dataclass
 class Bid:
     agency: str                          # config Source.key
@@ -40,8 +44,16 @@ class Bid:
     status: str = ""                     # verbatim portal status
     documents: list[dict[str, str]] = field(default_factory=list)  # [{name, url}]
     raw: dict[str, Any] = field(default_factory=dict)              # source record as received
+    # Tracked fields this scrape did not observe (e.g. a detail page that was
+    # not fetched). They are neither compared nor overwritten, so a partial
+    # scrape never reads as "description removed". Not stored.
+    not_observed: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        self.not_observed = tuple(self.not_observed)
+        bad = [f for f in self.not_observed if f not in _SKIPPABLE]
+        if bad:
+            raise ValueError(f"not_observed may only name optional tracked fields, got {bad}")
         self.bid_number = normalize_bid_number(self.bid_number)
         self.title = _clean(self.title)
         self.description = _clean(self.description)
@@ -88,7 +100,7 @@ def diff(old: dict[str, Any], new: Bid) -> dict[str, dict[str, Any]]:
     return {
         k: {"old": old.get(k), "new": cur[k]}
         for k in TRACKED_FIELDS
-        if _norm(old.get(k)) != _norm(cur[k])
+        if k not in new.not_observed and _norm(old.get(k)) != _norm(cur[k])
     }
 
 

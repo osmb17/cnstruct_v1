@@ -1,0 +1,136 @@
+{
+ "url": "https://api-external.prod.planetbids.com/papi/bid-details/146575",
+ "status": 200,
+ "body": {
+  "data": {
+   "type": "bid-details",
+   "id": "146575",
+   "attributes": {
+    "bidId": 146575,
+    "title": "Cat Canyon Creek Bridge No. 51P-500 Storm Damage Repairs in the 4th Supervisorial District",
+    "invitationNum": "25STM3 4N03",
+    "issueDate": "2026-09-24 18:24:31.763",
+    "stageId": 3,
+    "bidDueDate": "2026-10-20 14:00:00.000",
+    "bidResponseFormat": 1,
+    "bidType": 1,
+    "awardType": 2,
+    "awardDate": "",
+    "categoryIds": "237310",
+    "licenseReq": "",
+    "address1": "123 E. Anapamu St",
+    "address2": "",
+    "city": "Santa Barbara",
+    "legacyCounty": "Santa Barbara",
+    "zipCode": "93105",
+    "bidValidDuration": "",
+    "liquidatedDamages": "",
+    "estimatedValue": "",
+    "startDate": "",
+    "duration": "",
+    "bidBondFormat": 0,
+    "bidBond": 10,
+    "paymentBondFormat": 0,
+    "paymentBond": 100,
+    "performanceBondFormat": 0,
+    "performanceBond": 100,
+    "eBondContractId": "",
+    "preBidMeeting": 1,
+    "preBidMtgMandatory": 0,
+    "preBidMeetingDate": "2026-10-08T10:00:00",
+    "preBidMtgLocation": "",
+    "onlineQAndA": true,
+    "onlineQAndACutoffDate": "2026-10-16 14:00:00.000",
+    "contactNameAndPhone": "Contact Redacted 805-555-0100",
+    "contactEmail": "contact@example.invalid",
+    "bidsTo": "",
+    "ownerAgentInfo": "",
+    "scope": "<p>Storm damage repairs near the Cat Canyon Creek Bridge's embankment</p>",
+    "details": "<p></p>",
+    "notes": "<p></p>",
+    "specialNoticeIds": "",
+    "minorityReq": "",
+    "lineItemPrecision": 2,
+    "downloadCost": 0,
+    "requireDocumentTermsAndConditionsAcceptance": false,
+    "resultNotes": "",
+    "publicAwardNotes": "",
+    "cooperativeBid": false,
+    "piggybackable": false,
+    "preferences": "",
+    "restrictionType": 0,
+    "restrictTo": "",
+    "restrictToGroup": "",
+    "restrictToInclusive": false,
+    "byInvitation": false,
+    "hiddenFromVendors": false,
+    "archived": false,
+    "bidTemplateType": 2,
+    "displayProsBidders": true,
+    "displayPreBidMeetingAttendance": true,
+    "displayBidResults": true,
+    "displayBidResultsDetailLevel": 1,
+    "displayBidResultsVendorDetailLevel": 0,
+    "displayBidResultsStatus": 2,
+    "displayRanking": 2,
+    "displayAwards": false,
+    "displayAwardAmount": false,
+    "comment": "",
+    "usesLineItemsV2": false,
+    "companyId": 43874,
+    "stateName": "California",
+    "county": "Santa Barbara",
+    "stageStr": "Bidding",
+    "bidResponseFormatStr": "Electronic",
+    "restrictionTypeStr": "None",
+    "deptName": "Santa Barbara County Public Works",
+    "bidResponseTypes": [
+     {
+      "responseTypeId": 0,
+      "label": "Line Items",
+      "isFileType": false,
+      "required": true
+     },
+     {
+      "responseTypeId": 3,
+      "label": "Bid Book",
+      "isFileType": true,
+      "required": true,
+      "genAttachmentLabelId": 238113
+     }
+    ],
+    "lineItemsV2ResultsReleased": null
+   },
+   "relationships": {
+    "categories": {
+     "data": [
+      {
+       "type": "categories",
+       "id": "272478"
+      }
+     ]
+    },
+    "bidSpecialNotices": {
+     "data": []
+    }
+   }
+  },
+  "included": [
+   {
+    "type": "categories",
+    "id": "272478",
+    "attributes": {
+     "catId": 272478,
+     "companyId": 43874,
+     "categoryId": "237310",
+     "catType": "C",
+     "categoryName": "Highway, Street, and Bridge Construction"
+    }
+   }
+  ],
+  "meta": {
+   "serverTime": "2026-10-20 13:31:40.749",
+   "desiredEmVersion": ""
+  }
+ }
+}

@@ -1,0 +1,95 @@
+{
+ "url": "https://api-external.prod.planetbids.com/papi/bid-addenda?bid_id=146575",
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "type": "bid-addenda",
+    "id": "140764",
+    "attributes": {
+     "addendaId": 140764,
+     "addendaNum": "1",
+     "dateIssue": "2026-10-05 00:00:00.000",
+     "addendaTitle": "ADDENDUM NO. 1",
+     "addendaDesc": "Pre-bid Meeting Change",
+     "recalled": false,
+     "releaseDate": "2026-10-05 14:25:11.623",
+     "bidId": 146575
+    },
+    "relationships": {
+     "bidAddendumAttachments": {
+      "data": [
+       {
+        "type": "bid-addendum-attachments",
+        "id": "1627090"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "type": "bid-addenda",
+    "id": "141141",
+    "attributes": {
+     "addendaId": 141141,
+     "addendaNum": "3",
+     "dateIssue": "2026-10-15 00:00:00.000",
+     "addendaTitle": "Cat Canyon Creek Bridge No. 51P-500 ADDENDUM NO. 3",
+     "addendaDesc": "Addendum No 3 addresses questions received and feedback from the pre-bid job walk.  The Special Provisions and Notice To Bidders have been updated as a whole to 25STM3-4N03 SPECS_Rev1, due to minor changes throughout, listed on the addendum.  Line Items have been updated.",
+     "recalled": false,
+     "releaseDate": "2026-10-15 11:41:57.530",
+     "bidId": 146575
+    },
+    "relationships": {
+     "bidAddendumAttachments": {
+      "data": [
+       {
+        "type": "bid-addendum-attachments",
+        "id": "1634813"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "included": [
+   {
+    "type": "bid-addendum-attachments",
+    "id": "1627090",
+    "attributes": {
+     "attachmentId": 1627090,
+     "uploadedDate": "2026-10-05 14:25:10.790",
+     "fileTitle": "25STM3-4N03 Addendum No. 1.pdf",
+     "filename": "25STM3-4N03 Addendum No. 1.pdf",
+     "fileSize": 325800,
+     "serverFullPath": "files-prod01.planetbids.com/CoSantaBarbara/BMfiles/",
+     "serverFilename": "20261005142510791 25STM3-4N03 Addendum No. 1.pdf",
+     "attachmentType": 1,
+     "recalled": false,
+     "linkId": 140764,
+     "bidId": 146575
+    }
+   },
+   {
+    "type": "bid-addendum-attachments",
+    "id": "1634813",
+    "attributes": {
+     "attachmentId": 1634813,
+     "uploadedDate": "2026-10-15 11:41:56.577",
+     "fileTitle": "25STM3-4N03 Addendum No. 3.pdf",
+     "filename": "25STM3-4N03 Addendum No. 3.pdf",
+     "fileSize": 706588,
+     "serverFullPath": "files-prod01.planetbids.com/CoSantaBarbara/BMfiles/",
+     "serverFilename": "20261015114156576 25STM3-4N03 Addendum No. 3.pdf",
+     "attachmentType": 1,
+     "recalled": false,
+     "linkId": 141141,
+     "bidId": 146575
+    }
+   }
+  ],
+  "meta": {
+   "serverTime": "2026-10-20 13:31:58.654"
+  }
+ }
+}

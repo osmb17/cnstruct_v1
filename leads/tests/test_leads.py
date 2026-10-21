@@ -1,6 +1,6 @@
 """Bid Leads: schema/dedupe, change tracking, timestamps, pre-filter, config,
-adapter wiring and health alerts. No PlanetBids response shapes appear here:
-those tests come with real captured fixtures under fixtures/planetbids/."""
+adapter wiring and health alerts. PlanetBids response shapes are tested in
+test_planetbids.py against real captured fixtures under fixtures/planetbids/."""
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -155,11 +155,11 @@ def test_collect_attaches_source_url_as_evidence():
     assert all(b.source_url == "https://example.invalid/api?page=1" for b in bids)
 
 
-def test_planetbids_mapping_refuses_until_built_from_real_responses():
+def test_planetbids_parse_ignores_non_planetbids_responses():
+    """Real PlanetBids mapping tests live in test_planetbids.py."""
     conf = cfg.load()
     resp = RawResponse("u", 200, datetime.now(timezone.utc), "application/json", {})
-    with pytest.raises(NotImplementedError):
-        PlanetBidsAdapter(conf).parse(conf.sources[0], resp)
+    assert PlanetBidsAdapter(conf).parse(conf.sources[0], resp) == []
 
 
 # -- alerts ------------------------------------------------------------------

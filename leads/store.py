@@ -83,7 +83,8 @@ def save(conn, bid: Bid) -> WritePlan:
             assert existing is not None
             lead_id = existing["id"]
             if plan.action == "update":
-                names = [n for n in vals if n not in ("agency", "bid_number")]
+                skip = {"agency", "bid_number", *bid.not_observed}
+                names = [n for n in vals if n not in skip]
                 sets = ", ".join(f"{n} = %s" for n in names)
                 cur.execute(
                     f"UPDATE bid_leads SET {sets}, last_seen_at = now(), "
