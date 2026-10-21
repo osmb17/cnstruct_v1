@@ -44,6 +44,7 @@ def check_robots(url: str, user_agent: str) -> None:
 
 class Adapter(ABC):
     platform: str = ""
+    count_alerts: bool = True       # zero/drop alerts against the last good run
 
     def __init__(self, config: Config):
         self.config = config

@@ -15,9 +15,11 @@ class Source:
     key: str            # stable slug; the dedupe namespace ("agency")
     agency: str         # display name
     platform: str       # adapter registry key
-    portal_id: str
     verified: bool = False
     notes: str = ""
+    portal_id: str = ""             # PlanetBids portal; "" for mailbox sources
+    mailbox_query: str = ""         # mailbox sources: provider search query
+    quiet_days: int = 0             # mailbox sources: alert after this many days without a recognized alert
 
 
 @dataclass(frozen=True)

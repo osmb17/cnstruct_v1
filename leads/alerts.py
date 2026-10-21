@@ -7,7 +7,7 @@ the repo owner); the alert text goes to the log and the job summary.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 
@@ -16,12 +16,15 @@ class SourceRun:
     source_key: str
     count: int = 0
     error: str = ""                 # "" = fetched and parsed without raising
+    # (kind, message) the adapter raised without failing the run, e.g.
+    # unrecognized_email, quiet_mailbox.
+    warnings: list[tuple[str, str]] = field(default_factory=list)
 
 
 @dataclass
 class Alert:
     source_key: str
-    kind: str                       # error | zero_results | count_drop
+    kind: str                       # error | zero_results | count_drop | adapter warning kinds
     message: str
 
 
@@ -30,8 +33,13 @@ def check(run: SourceRun, previous_count: Optional[int], max_drop_fraction: floa
     (None when there is no history yet)."""
     if run.error:
         return [Alert(run.source_key, "error", run.error)]
+    warned = [Alert(run.source_key, k, m) for k, m in run.warnings]
     if previous_count is None or previous_count == 0:
-        return []
+        return warned
+    return warned + _count_alerts(run, previous_count, max_drop_fraction)
+
+
+def _count_alerts(run: SourceRun, previous_count: int, max_drop_fraction: float) -> list[Alert]:
     if run.count == 0:
         return [Alert(run.source_key, "zero_results",
                       f"0 listings (last good run had {previous_count}); layout or endpoint change?")]

@@ -148,3 +148,42 @@ def test_not_observed_fields_keep_stored_values(conn):
         status, desc, docs = cur.fetchone()
     assert (status, desc) == ("Closed", "Scope text")
     assert "u1" in docs
+
+
+def test_missing_deadline_and_status_keep_stored_values(conn):
+    """An email lead without stage/deadline touches the row and keeps both,
+    including the verbatim deadline text."""
+    from leads import store
+    assert store.save(conn, _bid()).action == "insert"
+    email = _bid(status="", due_at=None, due_text="", source_url="mailbox:p1",
+                 not_observed=("status", "due_at"))
+    assert store.save(conn, email).action == "touch"
+    assert store.save(conn, _bid(status="", due_at=None, due_text="", title="Renamed",
+                                 not_observed=("status", "due_at"))).event_kind == "changed"
+    conn.commit()
+    with conn.cursor() as cur:
+        cur.execute("SELECT status, due_at, due_text, title FROM bid_leads")
+        status, due_at, due_text, title = cur.fetchone()
+    assert (status, due_at, due_text, title) == ("Bidding", DUE, "11/04/2026 02:00 PM", "Renamed")
+    assert _events(conn) == ["new", "changed"]
+
+
+def test_message_ledger_round_trip(conn):
+    from leads import store
+    with conn.cursor() as cur:
+        cur.execute("DROP TABLE IF EXISTS bid_lead_messages")
+    conn.commit()
+    store.ensure_schema()
+    led = store.MessageLedger(conn)
+    meta = {"message_id": "m1@example.invalid", "provider_id": "p1", "received_at": DUE,
+            "sender": "s@example.invalid", "subject": "Synthetic", "raw_sha256": "0" * 64,
+            "evidence": {"bid_links": []}}
+    assert led.statuses("planetbids-email", ["m1@example.invalid"]) == {}
+    led.record("planetbids-email", meta, "unrecognized", "")
+    led.record("planetbids-email", meta, "parsed", "test")        # upsert, no duplicate
+    conn.commit()
+    assert led.statuses("planetbids-email", ["m1@example.invalid", "x"]) == {"m1@example.invalid": "parsed"}
+    assert led.last_recognized_at("planetbids-email") == DUE
+    with conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM bid_lead_messages")
+        assert cur.fetchone()[0] == 1

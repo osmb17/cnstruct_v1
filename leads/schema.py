@@ -23,8 +23,11 @@ TRACKED_FIELDS: tuple[str, ...] = (
 )
 
 
-# Identity, status, deadline and link must always be observed.
-_SKIPPABLE = frozenset(TRACKED_FIELDS) - {"title", "status", "due_at", "detail_url"}
+# Title and link are the minimum a source must observe. Everything else may be
+# reported as not observed (e.g. an email alert without a stage or deadline).
+_SKIPPABLE = frozenset(TRACKED_FIELDS) - {"title", "detail_url"}
+# Verbatim evidence that belongs to a tracked field: skipped together with it.
+EVIDENCE_OF = {"due_at": "due_text", "posted_at": "posted_text"}
 
 
 @dataclass
@@ -54,6 +57,9 @@ class Bid:
         bad = [f for f in self.not_observed if f not in _SKIPPABLE]
         if bad:
             raise ValueError(f"not_observed may only name optional tracked fields, got {bad}")
+        for f in self.not_observed:
+            if getattr(self, f) not in (None, "", []) or getattr(self, EVIDENCE_OF.get(f, f), "") not in (None, "", []):
+                raise ValueError(f"{f} is marked not_observed but has a value")
         self.bid_number = normalize_bid_number(self.bid_number)
         self.title = _clean(self.title)
         self.description = _clean(self.description)

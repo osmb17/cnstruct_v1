@@ -256,6 +256,22 @@ TABLES: dict[str, dict[str, str]] = {
         "error":         "TEXT NOT NULL DEFAULT ''",    # '' = success
         "actions":       "JSONB NOT NULL DEFAULT '{}'", # {insert, update, touch}
     },
+    # Mailbox sources: one row per email message seen, so repeated polling
+    # never re-alerts or re-processes. Metadata only; bodies are not stored.
+    "bid_lead_messages": {
+        "id":           "BIGSERIAL PRIMARY KEY",
+        "source_key":   "TEXT NOT NULL",
+        "message_id":   "TEXT NOT NULL",                 # RFC 5322 Message-ID
+        "provider_id":  "TEXT NOT NULL DEFAULT ''",      # e.g. Gmail message id
+        "received_at":  "TIMESTAMPTZ",
+        "sender":       "TEXT NOT NULL DEFAULT ''",
+        "subject":      "TEXT NOT NULL DEFAULT ''",
+        "raw_sha256":   "TEXT NOT NULL DEFAULT ''",
+        "status":       "TEXT NOT NULL DEFAULT ''",      # parsed | unrecognized | ignored
+        "kind":         "TEXT NOT NULL DEFAULT ''",      # recognizer's message kind
+        "evidence":     "JSONB NOT NULL DEFAULT '{}'",   # links found, recognizer notes
+        "processed_at": "TIMESTAMPTZ NOT NULL DEFAULT now()",
+    },
     # Each user's own triage of a shared lead (Bid Leads tab).
     "bid_lead_status": {
         "clerk_user_id": "TEXT NOT NULL",
@@ -283,6 +299,7 @@ _INDEXES = (
     "CREATE INDEX IF NOT EXISTS bid_lead_events_lead_idx ON bid_lead_events (lead_id, id DESC)",
     "CREATE INDEX IF NOT EXISTS bid_lead_runs_source_idx ON bid_lead_runs (source_key, id DESC)",
     "CREATE UNIQUE INDEX IF NOT EXISTS bid_lead_status_idx ON bid_lead_status (clerk_user_id, lead_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS bid_lead_messages_idx ON bid_lead_messages (source_key, message_id)",
 )
 
 # One-off idempotent migrations, run after the ADD COLUMN pass. Keep each

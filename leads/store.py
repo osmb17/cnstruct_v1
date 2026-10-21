@@ -9,7 +9,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from leads.schema import TRACKED_FIELDS, Bid, classify, diff
+from leads.schema import EVIDENCE_OF, TRACKED_FIELDS, Bid, classify, diff
 from leads.prefilter import prefilter
 
 # Stored alongside the tracked fields but not change-tracked themselves.
@@ -83,7 +83,7 @@ def save(conn, bid: Bid) -> WritePlan:
             assert existing is not None
             lead_id = existing["id"]
             if plan.action == "update":
-                skip = {"agency", "bid_number", *bid.not_observed}
+                skip = {"agency", "bid_number", *_unobserved(bid)}
                 names = [n for n in vals if n not in skip]
                 sets = ", ".join(f"{n} = %s" for n in names)
                 cur.execute(
@@ -93,12 +93,14 @@ def save(conn, bid: Bid) -> WritePlan:
                 )
             else:
                 # Evidence (source URL, verbatim deadline text) stays current
-                # even when nothing tracked changed.
+                # even when nothing tracked changed, unless it was not observed.
+                skip = _unobserved(bid)
+                names = [n for n in ("source_url", "posted_text", "due_text", "raw")
+                         if n not in skip]
                 cur.execute(
-                    "UPDATE bid_leads SET last_seen_at = now(), source_url = %s, "
-                    "posted_text = %s, due_text = %s, raw = %s WHERE id = %s",
-                    (vals["source_url"], vals["posted_text"], vals["due_text"],
-                     vals["raw"], lead_id),
+                    f"UPDATE bid_leads SET last_seen_at = now(), "
+                    f"{', '.join(f'{n} = %s' for n in names)} WHERE id = %s",
+                    [vals[n] for n in names] + [lead_id],
                 )
 
         if plan.event_kind:
@@ -107,6 +109,48 @@ def save(conn, bid: Bid) -> WritePlan:
                 (lead_id, plan.event_kind, json.dumps(plan.changes, default=str)),
             )
     return plan
+
+
+def _unobserved(bid: Bid) -> set[str]:
+    """Columns a write must leave alone: not-observed fields and their evidence."""
+    return {*bid.not_observed, *(EVIDENCE_OF[f] for f in bid.not_observed if f in EVIDENCE_OF)}
+
+
+class MessageLedger:
+    """Processed-message bookkeeping for mailbox sources (bid_lead_messages).
+    Writes share the caller's transaction, so a failed source run rolls back
+    its bids and its message marks together."""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+    def statuses(self, source_key: str, message_ids: list[str]) -> dict[str, str]:
+        if not message_ids:
+            return {}
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT message_id, status FROM bid_lead_messages "
+                        "WHERE source_key = %s AND message_id = ANY(%s)",
+                        (source_key, list(message_ids)))
+            return dict(cur.fetchall())
+
+    def record(self, source_key: str, meta: dict[str, Any], status: str, kind: str) -> None:
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO bid_lead_messages (source_key, message_id, provider_id, received_at, "
+                "sender, subject, raw_sha256, status, kind, evidence) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (source_key, message_id) DO UPDATE SET status = EXCLUDED.status, "
+                "kind = EXCLUDED.kind, evidence = EXCLUDED.evidence, processed_at = now()",
+                (source_key, meta["message_id"], meta.get("provider_id", ""), meta.get("received_at"),
+                 meta.get("sender", ""), meta.get("subject", ""), meta.get("raw_sha256", ""),
+                 status, kind, json.dumps(meta.get("evidence", {}), default=str)),
+            )
+
+    def last_recognized_at(self, source_key: str):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT max(received_at) FROM bid_lead_messages "
+                        "WHERE source_key = %s AND status = 'parsed'", (source_key,))
+            return cur.fetchone()[0]
 
 
 def last_good_count(conn, source_key: str) -> Optional[int]:

@@ -110,3 +110,15 @@ terms = [
   "printing", "strategic plan", "street sweeping", "hvac", "roofing", "re-roof",
   "painting", "fire suppression", "lighting",
 ]
+
+# PlanetBids notification emails (one mailbox for every portal above; each
+# message's bid link decides the agency). Disabled: no real notification has
+# been seen yet, so no recognizer exists. Needs LEADS_GMAIL_* env vars.
+[[sources]]
+key = "planetbids-email"
+agency = "PlanetBids notifications (Vista bid mailbox)"
+platform = "planetbids-email"
+verified = false
+mailbox_query = "label:bid-leads newer_than:30d"
+quiet_days = 14
+notes = "Enable only after a recognizer is built from genuine sample emails."

@@ -221,9 +221,10 @@ def test_detail_missing_next_run_does_not_blank_stored_values(adapter):
     assert plan_write(_stored(old), same).action == "touch"
 
 
-def test_not_observed_cannot_hide_identity_fields():
+@pytest.mark.parametrize("field", ["title", "detail_url"])
+def test_not_observed_cannot_hide_identity_fields(field):
     with pytest.raises(ValueError):
-        Bid(agency="a", bid_number="1", title="t", detail_url="u", not_observed=("status",))
+        Bid(agency="a", bid_number="1", title="t", detail_url="u", not_observed=(field,))
 
 
 def test_collect_wires_fetch_parse_normalize(adapter, monkeypatch):

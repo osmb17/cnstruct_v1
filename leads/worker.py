@@ -53,11 +53,15 @@ def run(dry_run: bool, include_unverified: bool, only: str | None = None) -> int
         if i:
             time.sleep(conf.request_delay_s)
         adapter = ADAPTERS[source.platform](conf)
+        if hasattr(adapter, "bind_ledger") and conn is not None:
+            from leads import store
+            adapter.bind_ledger(store.MessageLedger(conn))
         result = alerts.SourceRun(source.key)
         counts: dict[str, int] = {}
         try:
             bids = adapter.collect(source)
             result.count = len(bids)
+            result.warnings = list(getattr(adapter, "warnings", []))
             for bid in bids:
                 if conn is None:
                     print(f"{bid.agency}\t{bid.bid_number}\t{bid.due_at or bid.due_text}\t{bid.title}")
@@ -77,7 +81,7 @@ def run(dry_run: bool, include_unverified: bool, only: str | None = None) -> int
         previous = None
         if conn is not None:
             from leads import store
-            previous = store.last_good_count(conn, source.key)
+            previous = store.last_good_count(conn, source.key) if adapter.count_alerts else None
             store.record_run(conn, source.key, result.count, result.error, counts)
         fired += alerts.check(result, previous, conf.max_drop_fraction)
 
