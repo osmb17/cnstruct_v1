@@ -122,3 +122,34 @@ verified = false
 mailbox_query = "label:bid-leads newer_than:30d"
 quiet_days = 14
 notes = "Enable only after a recognizer is built from genuine sample emails."
+
+# ---------------------------------------------------------------------------
+# Active discovery (Caltrans). Official public sources, no login:
+#  - 24-Month Advertise Look Ahead: Tableau's standard CSV export of the
+#    public "Project List" view (planned projects with Caltrans' own quantity
+#    estimates, incl. Bar Reinforcing Steel in pounds).
+#  - CCOP All Projects: server-rendered list of currently advertised contracts.
+# verified = false until the first live collector run on the Mac is reviewed.
+[[sources]]
+key = "caltrans-lookahead"
+agency = "Caltrans (24-Month Advertise Look Ahead)"
+platform = "caltrans-lookahead"
+verified = false
+
+[[sources]]
+key = "caltrans-ccop"
+agency = "Caltrans (Contracting Opportunities Portal)"
+platform = "caltrans-ccop"
+verified = false
+
+# Primary territory for the initial dashboard. Sources may be read statewide;
+# leads are kept only when a listed county is one of these.
+[territory]
+counties = ["Santa Barbara", "San Luis Obispo", "Ventura"]
+notes = "Thousand Oaks and the US-101 corridor communities are inside Ventura/SB/SLO counties."
+
+# Contractor intelligence. Names only; roles on a project are recorded only
+# with public evidence (e.g. a Caltrans plan-holder list).
+[contractors]
+vista_customers = ["Granite Construction"]
+watchlist = ["Granite Construction"]

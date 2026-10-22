@@ -16,6 +16,30 @@ from leads.prefilter import prefilter
 _EVIDENCE_FIELDS = ("source_url", "posted_text", "due_text")
 
 
+# When two platforms list the same lead, the higher one owns the shared fields
+# (title, status, dates, link). Equal priority keeps the original behavior
+# (last writer updates). The Caltrans advertisement outranks the look-ahead
+# forecast; everything else is 0.
+SOURCE_PRIORITY = {"caltrans-ccop": 20, "caltrans-lookahead": 10}
+# Published quantities that matter to a rebar supplier. They live in the
+# per-source facts, not in tracked fields, so a change is recorded as its own
+# "quantity" event (whichever source owns the shared fields).
+WATCHED_QUANTITIES = ("bar_reinforcing_steel", "structural_concrete")
+
+
+def quantity_changes(old_facts: Optional[dict], new_facts: dict) -> dict[str, dict[str, Any]]:
+    if not old_facts:
+        return {}
+    def val(f, k):
+        return ((f.get("quantities") or {}).get(k) or {}).get("value")
+    return {k: {"old": val(old_facts, k), "new": val(new_facts, k)} for k in WATCHED_QUANTITIES
+            if val(old_facts, k) != val(new_facts, k)}
+
+
+def outranked(existing_primary: str, incoming: str) -> bool:
+    return SOURCE_PRIORITY.get(incoming, 0) < SOURCE_PRIORITY.get(existing_primary or "", 0)
+
+
 @dataclass
 class WritePlan:
     action: str                         # insert | update | touch
@@ -26,6 +50,8 @@ class WritePlan:
 def plan_write(existing: Optional[dict[str, Any]], bid: Bid) -> WritePlan:
     if existing is None:
         return WritePlan("insert", "new")
+    if outranked(existing.get("primary_platform", ""), bid.raw.get("platform", "")):
+        return WritePlan("touch")            # evidence goes to bid_lead_sources only
     if existing.get("fingerprint") == bid.fingerprint():
         return WritePlan("touch")
     changes = diff(existing, bid)
@@ -57,11 +83,13 @@ def _row_values(bid: Bid) -> dict[str, Any]:
     return vals
 
 
-def save(conn, bid: Bid) -> WritePlan:
-    """Upsert one bid and append an event when it is new or changed.
-    Caller commits (one transaction per source run)."""
+def save(conn, bid: Bid, source_key: str = "") -> WritePlan:
+    """Upsert one bid and append an event when it is new or changed, and keep
+    this source's own snapshot in bid_lead_sources. Caller commits (one
+    transaction per source run)."""
+    platform = bid.raw.get("platform", "")
     with conn.cursor() as cur:
-        cols = ("id", "fingerprint") + TRACKED_FIELDS
+        cols = ("id", "fingerprint", "primary_platform", "due_text") + TRACKED_FIELDS
         cur.execute(
             f"SELECT {', '.join(cols)} FROM bid_leads WHERE agency = %s AND bid_number = %s",
             bid.key,
@@ -71,6 +99,7 @@ def save(conn, bid: Bid) -> WritePlan:
         plan = plan_write(existing, bid)
         vals = _row_values(bid)
 
+        vals["primary_platform"] = platform
         if plan.action == "insert":
             names = list(vals)
             cur.execute(
@@ -82,6 +111,7 @@ def save(conn, bid: Bid) -> WritePlan:
         else:
             assert existing is not None
             lead_id = existing["id"]
+            demoted = outranked(existing.get("primary_platform", ""), platform)
             if plan.action == "update":
                 skip = {"agency", "bid_number", *_unobserved(bid)}
                 names = [n for n in vals if n not in skip]
@@ -95,11 +125,11 @@ def save(conn, bid: Bid) -> WritePlan:
                 # Evidence (source URL, verbatim deadline text) stays current
                 # even when nothing tracked changed, unless it was not observed.
                 skip = _unobserved(bid)
-                names = [n for n in ("source_url", "posted_text", "due_text", "raw")
-                         if n not in skip]
+                names = [] if demoted else [n for n in ("source_url", "posted_text", "due_text", "raw")
+                                            if n not in skip]
                 cur.execute(
-                    f"UPDATE bid_leads SET last_seen_at = now(), "
-                    f"{', '.join(f'{n} = %s' for n in names)} WHERE id = %s",
+                    "UPDATE bid_leads SET last_seen_at = now()"
+                    + "".join(f", {n} = %s" for n in names) + " WHERE id = %s",
                     [vals[n] for n in names] + [lead_id],
                 )
 
@@ -108,7 +138,53 @@ def save(conn, bid: Bid) -> WritePlan:
                 "INSERT INTO bid_lead_events (lead_id, kind, diff) VALUES (%s, %s, %s)",
                 (lead_id, plan.event_kind, json.dumps(plan.changes, default=str)),
             )
+        if source_key:
+            cur.execute("SELECT facts FROM bid_lead_sources WHERE lead_id = %s AND source_key = %s",
+                        (lead_id, source_key))
+            prev = cur.fetchone()
+            prev_facts = (json.loads(prev[0]) if isinstance(prev[0], str) else prev[0]) if prev else None
+            qchg = quantity_changes(prev_facts, bid.raw.get("facts", {}))
+            if qchg:
+                cur.execute("INSERT INTO bid_lead_events (lead_id, kind, diff) VALUES (%s, 'quantity', %s)",
+                            (lead_id, json.dumps(qchg, default=str)))
+                cur.execute("UPDATE bid_leads SET last_changed_at = now() WHERE id = %s", (lead_id,))
+            cur.execute(
+                "INSERT INTO bid_lead_sources (lead_id, source_key, platform, source_url, facts) "
+                "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (lead_id, source_key) DO UPDATE SET "
+                "platform = EXCLUDED.platform, source_url = EXCLUDED.source_url, "
+                "facts = EXCLUDED.facts, last_verified_at = now()",
+                (lead_id, source_key, platform, bid.source_url,
+                 json.dumps(bid.raw.get("facts", {}), default=str)),
+            )
     return plan
+
+
+def upsert_contractor(conn, name: str, is_customer: bool = False, watchlist: bool = False) -> int:
+    from leads.contractors import name_key
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO bid_contractors (name, name_key, is_customer, watchlist) VALUES (%s, %s, %s, %s) "
+            "ON CONFLICT (name_key) DO UPDATE SET is_customer = bid_contractors.is_customer OR EXCLUDED.is_customer, "
+            "watchlist = bid_contractors.watchlist OR EXCLUDED.watchlist RETURNING id",
+            (name.strip(), name_key(name), is_customer, watchlist))
+        return cur.fetchone()[0]
+
+
+def link_contractor(conn, lead_id: int, contractor_id: int, role: str, evidence_url: str,
+                    evidence_text: str = "", observed_at=None, source_key: str = "") -> None:
+    """Record a contractor's role on a lead. Requires public evidence."""
+    from leads.contractors import ROLES
+    if role not in ROLES:
+        raise ValueError(f"unknown contractor role {role!r}")
+    if not (evidence_url or "").startswith("https://"):
+        raise ValueError("a contractor role needs the public evidence URL")
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO bid_lead_contractors (lead_id, contractor_id, role, source_key, evidence_url, "
+            "evidence_text, observed_at) VALUES (%s, %s, %s, %s, %s, %s, %s) "
+            "ON CONFLICT (lead_id, contractor_id, role) DO UPDATE SET evidence_url = EXCLUDED.evidence_url, "
+            "evidence_text = EXCLUDED.evidence_text, observed_at = EXCLUDED.observed_at",
+            (lead_id, contractor_id, role, source_key, evidence_url, evidence_text, observed_at))
 
 
 def _unobserved(bid: Bid) -> set[str]:

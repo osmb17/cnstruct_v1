@@ -121,7 +121,7 @@ def test_config_loads_and_sources_resolve_to_adapters():
     assert conf.radius_miles == 60
     assert str(conf.timezone) == "America/Los_Angeles"
     assert {s.key for s in conf.sources} == {"sb-county", "sb-city", "goleta", "oxnard",
-                                             "planetbids-email"}
+                                             "planetbids-email", "caltrans-lookahead", "caltrans-ccop"}
     assert all(s.platform in ADAPTERS for s in conf.sources)
 
 

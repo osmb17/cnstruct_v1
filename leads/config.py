@@ -39,6 +39,9 @@ class Config:
     max_drop_fraction: float
     keywords: Keywords
     sources: tuple[Source, ...] = field(default_factory=tuple)
+    territory_counties: tuple[str, ...] = ()     # county names, e.g. "Santa Barbara"
+    vista_customers: tuple[str, ...] = ()        # existing customers (by company name)
+    contractor_watchlist: tuple[str, ...] = ()
 
     def enabled_sources(self, include_unverified: bool = False) -> list[Source]:
         return [s for s in self.sources if s.verified or include_unverified]
@@ -64,6 +67,9 @@ def load(path: Path = CONFIG_PATH) -> Config:
             strong_score=int(kw["strong_score"]),
         ),
         sources=sources,
+        territory_counties=tuple(data.get("territory", {}).get("counties", ())),
+        vista_customers=tuple(data.get("contractors", {}).get("vista_customers", ())),
+        contractor_watchlist=tuple(data.get("contractors", {}).get("watchlist", ())),
     )
 
 

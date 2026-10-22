@@ -81,7 +81,10 @@ class Bid:
         return {k: d[k] for k in TRACKED_FIELDS}
 
     def fingerprint(self) -> str:
-        blob = json.dumps({k: _norm(v) for k, v in self.tracked().items()}, sort_keys=True)
+        d = {k: _norm(v) for k, v in self.tracked().items()}
+        if self.due_at is None and self.due_text:
+            d["due_text_unparsed"] = self.due_text    # date-only deadlines (see diff)
+        blob = json.dumps(d, sort_keys=True)
         return hashlib.sha256(blob.encode()).hexdigest()
 
 
@@ -103,11 +106,18 @@ def diff(old: dict[str, Any], new: Bid) -> dict[str, dict[str, Any]]:
     """Tracked fields that differ between a stored row and a fresh scrape,
     as {field: {"old": ..., "new": ...}}. Empty dict = unchanged."""
     cur = new.tracked()
-    return {
+    changes = {
         k: {"old": old.get(k), "new": cur[k]}
         for k in TRACKED_FIELDS
         if k not in new.not_observed and _norm(old.get(k)) != _norm(cur[k])
     }
+    # A deadline published without a time (e.g. Caltrans "2026-11-18") has no
+    # timestamp on either side; its text is then the only evidence of a move.
+    if ("due_at" not in changes and "due_at" not in new.not_observed
+            and new.due_at is None and old.get("due_at") is None
+            and old.get("due_text") and new.due_text and old["due_text"] != new.due_text):
+        changes["due_at"] = {"old": old["due_text"], "new": new.due_text}
+    return changes
 
 
 def classify(changes: dict[str, dict[str, Any]]) -> str:

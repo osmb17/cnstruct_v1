@@ -236,6 +236,44 @@ TABLES: dict[str, dict[str, str]] = {
         "relevance_reason": "TEXT NOT NULL DEFAULT ''",
         "scope_size":       "TEXT NOT NULL DEFAULT ''",
         "scored_fingerprint": "TEXT NOT NULL DEFAULT ''",  # rescore when it differs
+        # Platform whose listing currently owns the shared fields (title, status,
+        # dates). A lower-priority source never overwrites them (leads/store.py).
+        "primary_platform": "TEXT NOT NULL DEFAULT ''",
+    },
+    # What each source said about a lead, kept per source so two listings of
+    # the same project (e.g. Caltrans look-ahead + advertisement) never
+    # overwrite each other's evidence.
+    "bid_lead_sources": {
+        "id":               "BIGSERIAL PRIMARY KEY",
+        "lead_id":          "BIGINT NOT NULL",
+        "source_key":       "TEXT NOT NULL",
+        "platform":         "TEXT NOT NULL DEFAULT ''",
+        "source_url":       "TEXT NOT NULL DEFAULT ''",
+        "facts":            "JSONB NOT NULL DEFAULT '{}'",  # source fields as published
+        "first_seen_at":    "TIMESTAMPTZ NOT NULL DEFAULT now()",
+        "last_verified_at": "TIMESTAMPTZ NOT NULL DEFAULT now()",
+    },
+    # Contractor intelligence. Only publicly available business information;
+    # a lead link always carries the URL of the public evidence.
+    "bid_contractors": {
+        "id":          "BIGSERIAL PRIMARY KEY",
+        "name":        "TEXT NOT NULL",
+        "name_key":    "TEXT NOT NULL",          # normalized for matching
+        "is_customer": "BOOLEAN NOT NULL DEFAULT FALSE",  # existing Vista customer
+        "watchlist":   "BOOLEAN NOT NULL DEFAULT FALSE",
+        "notes":       "TEXT NOT NULL DEFAULT ''",
+        "created_at":  "TIMESTAMPTZ NOT NULL DEFAULT now()",
+    },
+    "bid_lead_contractors": {
+        "id":            "BIGSERIAL PRIMARY KEY",
+        "lead_id":       "BIGINT NOT NULL",
+        "contractor_id": "BIGINT NOT NULL",
+        "role":          "TEXT NOT NULL",        # plan_holder | bidder | low_bidder | awarded
+        "source_key":    "TEXT NOT NULL DEFAULT ''",
+        "evidence_url":  "TEXT NOT NULL",
+        "evidence_text": "TEXT NOT NULL DEFAULT ''",
+        "observed_at":   "TIMESTAMPTZ",
+        "created_at":    "TIMESTAMPTZ NOT NULL DEFAULT now()",
     },
     # Audit trail of what changed on a lead between scrapes (addenda, due-date
     # moves, status flips). diff = {field: {old, new}}.
@@ -276,7 +314,7 @@ TABLES: dict[str, dict[str, str]] = {
     "bid_lead_status": {
         "clerk_user_id": "TEXT NOT NULL",
         "lead_id":       "BIGINT NOT NULL",
-        "status":        "TEXT NOT NULL DEFAULT 'new'",  # new | reviewing | bidding | passed
+        "status":        "TEXT NOT NULL DEFAULT 'new'",  # new | reviewed | interested | not_interested
         "note":          "TEXT NOT NULL DEFAULT ''",
         "updated_at":    "TIMESTAMPTZ NOT NULL DEFAULT now()",
     },
@@ -300,6 +338,9 @@ _INDEXES = (
     "CREATE INDEX IF NOT EXISTS bid_lead_runs_source_idx ON bid_lead_runs (source_key, id DESC)",
     "CREATE UNIQUE INDEX IF NOT EXISTS bid_lead_status_idx ON bid_lead_status (clerk_user_id, lead_id)",
     "CREATE UNIQUE INDEX IF NOT EXISTS bid_lead_messages_idx ON bid_lead_messages (source_key, message_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS bid_lead_sources_idx ON bid_lead_sources (lead_id, source_key)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS bid_contractors_key_idx ON bid_contractors (name_key)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS bid_lead_contractors_idx ON bid_lead_contractors (lead_id, contractor_id, role)",
 )
 
 # One-off idempotent migrations, run after the ADD COLUMN pass. Keep each

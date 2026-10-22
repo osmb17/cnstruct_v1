@@ -67,7 +67,7 @@ def run(dry_run: bool, include_unverified: bool, only: str | None = None) -> int
                     print(f"{bid.agency}\t{bid.bid_number}\t{bid.due_at or bid.due_text}\t{bid.title}")
                     continue
                 from leads import store
-                plan = store.save(conn, bid)
+                plan = store.save(conn, bid, source.key)
                 counts[plan.action] = counts.get(plan.action, 0) + 1
             if conn is not None:
                 conn.commit()
