@@ -73,3 +73,7 @@ static/shapes/*.af
 
 # Bid Leads raw portal captures (curate real fixtures into leads/tests/fixtures/)
 leads_discovery/
+
+# Bid Leads Gmail OAuth: never commit client secrets or saved tokens
+client_secret*.json
+gmail_oauth*.json

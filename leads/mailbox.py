@@ -50,6 +50,7 @@ class MailMessage:
     text: str                       # plain text (HTML converted), in memory only
     raw_sha256: str
     headers: dict[str, str] = field(default_factory=dict)  # From/To/Date/Subject/Message-ID only
+    links: list[str] = field(default_factory=list)          # http(s) href targets, in memory only
 
     @classmethod
     def from_bytes(cls, raw: bytes, provider_id: str = "",
@@ -65,6 +66,7 @@ class MailMessage:
             subject=str(msg.get("Subject") or "").strip(),
             text=_text(msg),
             raw_sha256=sha,
+            links=_links(msg),
             headers={k: str(msg.get(k)) for k in ("From", "To", "Date", "Subject", "Message-ID")
                      if msg.get(k) is not None},
         )
@@ -85,6 +87,27 @@ def _text(msg: EmailMessage) -> str:
         from leads.adapters.planetbids import html_text
         return html_text(content)
     return content
+
+
+def _links(msg: EmailMessage) -> list[str]:
+    part = msg.get_body(preferencelist=("html",))
+    if part is None:
+        return []
+    from html.parser import HTMLParser
+
+    found: dict[str, None] = {}
+
+    class _Hrefs(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            if tag == "a":
+                href = dict(attrs).get("href") or ""
+                if href.startswith(("https://", "http://")):
+                    found.setdefault(href, None)
+
+    p = _Hrefs(convert_charrefs=True)
+    p.feed(part.get_content())
+    p.close()
+    return list(found)
 
 
 Opener = Callable[[urllib.request.Request], Any]

@@ -1,11 +1,10 @@
 """PlanetBids email notifications as a bid source (platform "planetbids-email").
 
-STATUS: plumbing only. Mailbox reading, processed-message tracking, alerts and
-Bid construction are implemented; RECOGNIZERS is empty on purpose. No real
-PlanetBids notification has been seen yet, so no subject or body format is
-assumed. Until a recognizer built from a genuine sample is added, every
-message is recorded as "unrecognized" and raises an unrecognized_email alert
-(once per message); no bids are produced.
+STATUS: one recognizer, built from a genuine sample (County of Santa Barbara
+"Opportunity Alert" for bid 146656, received 2026-10-21; sanitized copy in
+leads/tests/fixtures/planetbids_email/). Every other message type (addenda,
+Q&A, reminders, anything else) is still recorded as "unrecognized" and raises
+an unrecognized_email alert once; no format is assumed for them.
 
 What is confirmed (PlanetBids vendor guide): new-bid alerts are sent to vendors
 whose categories match and contain "project name, invitation number, and a
@@ -36,7 +35,74 @@ log = logging.getLogger("cnstruct.leads.email")
 
 BID_LINK = re.compile(r"https://vendors\.planetbids\.com/portal/(\d+)/bo/bo-detail/(\d+)")
 Recognizer = Callable[[MailMessage], Optional[dict]]
-RECOGNIZERS: tuple[Recognizer, ...] = ()       # filled only from genuine samples
+PLANETBIDS_SENDER = "customercare@planetbids.com"
+_ALERT_PREFIX = "Opportunity Alert: "
+_NEW_OPPORTUNITY = re.compile(r"^(?P<agency>.+?) has a new bidding opportunity that may be of interest to you!$")
+_FIELD = re.compile(r"^(?P<name>Title|Posted|Submission Due Date): (?P<value>.+)$")
+_CATEGORY = re.compile(r"^(?P<code>\d{4,6}) - (?P<name>.+)$")
+# "October 27, 2026 2:00 PM (Pacific)": the only zone label seen. Others are
+# kept as text and left unparsed rather than guessed.
+_ALERT_TIME = re.compile(r"^(?P<month>[A-Z][a-z]+) (?P<day>\d{1,2}), (?P<year>\d{4}) "
+                         r"(?P<hour>\d{1,2}):(?P<minute>\d{2}) (?P<ampm>AM|PM) \(Pacific\)$")
+_MONTHS = {m: i for i, m in enumerate(
+    ["January", "February", "March", "April", "May", "June", "July", "August",
+     "September", "October", "November", "December"], start=1)}
+
+
+def parse_alert_time(text: str, tz) -> Optional[datetime]:
+    """'October 27, 2026 2:00 PM (Pacific)' -> aware datetime in tz; None when
+    the text differs from that shape or the wall time is ambiguous (DST)."""
+    m = _ALERT_TIME.match((text or "").strip())
+    if not m or m["month"] not in _MONTHS:
+        return None
+    hour = int(m["hour"]) % 12 + (12 if m["ampm"] == "PM" else 0)
+    if not 1 <= int(m["hour"]) <= 12:
+        return None
+    return parse_local(f"{m['year']}-{_MONTHS[m['month']]:02d}-{int(m['day']):02d} "
+                       f"{hour:02d}:{m['minute']}:00", tz)
+
+
+def recognize_opportunity_alert(msg: MailMessage) -> Optional[dict]:
+    """PlanetBids new-bid "Opportunity Alert". Strict: every structural marker
+    seen in the genuine sample must be present, or the message is not this kind.
+    Extracts only what the email states; no stage, description or documents."""
+    if msg.sender != PLANETBIDS_SENDER or not msg.subject.startswith(_ALERT_PREFIX):
+        return None
+    lines = [ln.strip() for ln in msg.text.splitlines()]
+    agency_name = next((m["agency"] for m in map(_NEW_OPPORTUNITY.match, lines) if m), None)
+    fields: dict[str, str] = {}
+    for m in filter(None, map(_FIELD.match, lines)):
+        fields.setdefault(m["name"], m["value"].strip())
+    links = find_bid_links("\n".join(msg.links))
+    if agency_name is None or not fields.get("Title") or len(links) != 1:
+        return None
+    title = fields["Title"]
+    # Subject = prefix + title [+ " (" + invitation number + ")"]. Verified on the
+    # sample against the portal listing (invitationNum 862462 for bid 146656).
+    rest = msg.subject[len(_ALERT_PREFIX):].strip()
+    if rest == title:
+        number = ""
+    elif rest.startswith(title + " (") and rest.endswith(")"):
+        number = rest[len(title) + 2:-1].strip()
+    else:
+        return None                       # subject and body disagree: do not guess
+    cats: list[dict[str, str]] = []
+    if "Notified Categories:" in lines:
+        for ln in lines[lines.index("Notified Categories:") + 1:]:
+            m = _CATEGORY.match(ln)
+            if not m:
+                break
+            cats.append({"code": m["code"], "name": m["name"]})
+    rec = {"kind": "opportunity_alert", "portal_id": links[0]["portal_id"],
+           "bid_id": links[0]["bid_id"], "title": title, "bid_number": number,
+           "agency_name": agency_name, "categories": cats}
+    for name, key in (("Posted", "posted_text"), ("Submission Due Date", "due_text")):
+        if fields.get(name):
+            rec[key] = fields[name]
+    return rec
+
+
+RECOGNIZERS: tuple[Recognizer, ...] = (recognize_opportunity_alert,)
 OPTIONAL_FIELDS = ("status", "due_at", "posted_at", "description", "prebid_info",
                    "est_value", "documents")
 
@@ -121,7 +187,8 @@ class PlanetBidsEmailAdapter(Adapter):
             prev = done.get(msg.message_id)
             if prev in ("parsed", "ignored"):
                 continue                       # already handled on an earlier poll
-            meta = {**msg.meta(), "evidence": {"bid_links": find_bid_links(msg.text)}}
+            meta = {**msg.meta(), "evidence": {
+                "bid_links": find_bid_links("\n".join([msg.text, *msg.links]))}}
             records = self.parse(source, resp)
             bid = None
             if records:
@@ -159,9 +226,13 @@ class PlanetBidsEmailAdapter(Adapter):
             raise ValueError(f"portal {record['portal_id']!r} is not a configured source")
         bid_id = int(record["bid_id"])
         due_text = record.get("due_text", "")
+        posted_text = record.get("posted_text", "")
         given = {k for k in OPTIONAL_FIELDS if record.get(k) not in (None, "", [])}
         if due_text:
-            given.add("due_at")
+            given.add("due_at")       # observed; due_at stays None if the text is unparseable
+        if posted_text:
+            given.add("posted_at")
+        tz = self.config.timezone
         return Bid(
             agency=agency.key,
             bid_number=record.get("bid_number") or f"PB-{bid_id}",
@@ -169,12 +240,18 @@ class PlanetBidsEmailAdapter(Adapter):
             detail_url=detail_page_url(agency, bid_id),
             source_url=f"mailbox:{msg.provider_id or msg.message_id}",
             description=record.get("description", ""),
-            due_at=parse_local(due_text, self.config.timezone) if due_text else None,
+            posted_at=parse_alert_time(posted_text, tz) if posted_text else None,
+            posted_text=posted_text,
+            due_at=parse_alert_time(due_text, tz) if due_text else None,
             due_text=due_text,
             status=record.get("status", ""),
             documents=record.get("documents", []),
             not_observed=tuple(f for f in OPTIONAL_FIELDS if f not in given),
             raw={"platform": "planetbids-email", "bid_id": bid_id, "kind": record.get("kind", ""),
+                 "agency_name": record.get("agency_name", ""),
+                 "categories": record.get("categories", []),
+                 "bid_number_source": "email subject" if record.get("bid_number") else
+                                      "planetbids bidId (no invitation number in subject)",
                  "message": {k: v for k, v in msg.meta().items() if k != "received_at"},
                  "received_at": msg.received_at.isoformat() if msg.received_at else None},
         )
