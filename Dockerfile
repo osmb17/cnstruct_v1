@@ -26,6 +26,7 @@ RUN pip install --no-cache-dir -r api/requirements-server.txt
 COPY api/ api/
 COPY vistadetail/ vistadetail/
 COPY web/ web/
+COPY leads/ leads/
 COPY static/ static/
 
 EXPOSE 8080

@@ -9,7 +9,7 @@ const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? ''
 // @clerk/clerk-react exposes window.Clerk; no session sends no header, which
 // the local dev backend (no CLERK_DOMAIN) accepts.
 type ClerkWindow = { Clerk?: { session?: { getToken: () => Promise<string | null> } } }
-async function authHeaders(): Promise<Record<string, string>> {
+export async function authHeaders(): Promise<Record<string, string>> {
   const clerk = (window as unknown as ClerkWindow).Clerk
   const token = clerk?.session ? await clerk.session.getToken() : null
   return token ? { Authorization: `Bearer ${token}` } : {}

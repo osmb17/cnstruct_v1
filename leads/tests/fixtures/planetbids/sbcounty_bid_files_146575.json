@@ -1,0 +1,62 @@
+{
+ "url": "https://api-external.prod.planetbids.com/papi/bid-downloadable-files?bid_id=146575",
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "type": "bid-downloadable-files",
+    "id": "645965",
+    "attributes": {
+     "downloadableFileId": 645965,
+     "fileTitle": "25STM3-4N03 PLAN SET -HALF SIZE",
+     "filename": "25STM3-4N03_PLAN SET - Half Size.pdf",
+     "fileSize": 486787,
+     "serverFullPath": "files-prod01.planetbids.com/CoSantaBarbara/BMfiles/",
+     "serverFilename": "20260924182245257 25STM3-4N03_PLAN SET - Half Size.pdf",
+     "sortLabel": "1",
+     "recalled": false,
+     "publiclyVisible": true,
+     "uploadedDate": "2026-09-24 18:22:45.257",
+     "bidId": 146575
+    }
+   },
+   {
+    "type": "bid-downloadable-files",
+    "id": "646311",
+    "attributes": {
+     "downloadableFileId": 646311,
+     "fileTitle": "25STM3-4N03 SPECS",
+     "filename": "25STM3-4N03 NTB_SP-signed.pdf",
+     "fileSize": 7825541,
+     "serverFullPath": "files-prod01.planetbids.com/CoSantaBarbara/BMfiles/",
+     "serverFilename": "20260928171616580 25STM3-4N03 NTB_SP-signed.pdf",
+     "sortLabel": "2",
+     "recalled": true,
+     "publiclyVisible": true,
+     "uploadedDate": "2026-09-28 17:16:16.580",
+     "bidId": 146575
+    }
+   },
+   {
+    "type": "bid-downloadable-files",
+    "id": "649587",
+    "attributes": {
+     "downloadableFileId": 649587,
+     "fileTitle": "25STM3-4N03 Staging Exihibit",
+     "filename": "25STM3-4N03_Staging Exhibit.pdf",
+     "fileSize": 13610685,
+     "serverFullPath": "files-prod01.planetbids.com/CoSantaBarbara/BMfiles/",
+     "serverFilename": "20261015121204195 25STM3-4N03_Staging Exhibit.pdf",
+     "sortLabel": "6",
+     "recalled": false,
+     "publiclyVisible": false,
+     "uploadedDate": "2026-10-15 12:12:04.197",
+     "bidId": 146575
+    }
+   }
+  ],
+  "meta": {
+   "serverTime": "2026-10-20 13:31:40.492"
+  }
+ }
+}

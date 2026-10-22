@@ -1,0 +1,94 @@
+{
+ "url": "https://api-external.prod.planetbids.com/papi/bids?bid_type_id=0&cid=43874&dept_id=0&due_date_from=&due_date_to=&keyword=&page=1&per_page=30&sort_by=&sort_order=-1&stage_id=0",
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "type": "bids",
+    "id": "146575",
+    "attributes": {
+     "bidId": 146575,
+     "issueDate": "2026-09-24 18:24:31.763",
+     "categoryIds": "237310",
+     "title": "Cat Canyon Creek Bridge No. 51P-500 Storm Damage Repairs in the 4th Supervisorial District",
+     "invitationNum": "25STM3 4N03",
+     "bidDueDate": "2026-10-20 14:00:00.000",
+     "stageId": 3,
+     "bidResponseFormat": 1,
+     "bidTemplateType": 2,
+     "bidTypeId": 1,
+     "byInvitation": false,
+     "companyId": 43874,
+     "stageStr": "Bidding",
+     "bidResponseFormatStr": "Electronic"
+    }
+   },
+   {
+    "type": "bids",
+    "id": "147316",
+    "attributes": {
+     "bidId": 147316,
+     "issueDate": "2026-10-14 17:01:27.260",
+     "categoryIds": "237310",
+     "title": "STORM DAMAGE REPAIR ARCH CULVERT PREVENTIVE MEASURES CALLE REAL AT CANADA DEL CORRAL",
+     "invitationNum": "25STM3-3N15",
+     "bidDueDate": "2026-10-29 14:00:00.000",
+     "stageId": 3,
+     "bidResponseFormat": 1,
+     "bidTemplateType": 2,
+     "bidTypeId": 1,
+     "byInvitation": false,
+     "companyId": 43874,
+     "stageStr": "Bidding",
+     "bidResponseFormatStr": "Electronic"
+    }
+   },
+   {
+    "type": "bids",
+    "id": "145103",
+    "attributes": {
+     "bidId": 145103,
+     "issueDate": "2026-08-14 15:12:26.253",
+     "categoryIds": "237110, 332311, 332312",
+     "title": "Ultra Filtration (UF) Cover Structure Project (Project No. UFSKDC)",
+     "invitationNum": "",
+     "bidDueDate": "2026-09-03 14:00:00.000",
+     "stageId": 4,
+     "bidResponseFormat": 2,
+     "bidTemplateType": 2,
+     "bidTypeId": 1,
+     "byInvitation": false,
+     "companyId": 43874,
+     "stageStr": "Closed",
+     "bidResponseFormatStr": "Paper"
+    }
+   },
+   {
+    "type": "bids",
+    "id": "144541",
+    "attributes": {
+     "bidId": 144541,
+     "issueDate": "2026-07-29 17:39:29.340",
+     "categoryIds": "237310",
+     "title": "MARIA YGNACIO BIKE PATH STORM REPAIRS 25STM3-2N04 IN THE 2ND SUPERVISORIAL DISTRICT",
+     "invitationNum": "25STM3-2N04",
+     "bidDueDate": "2026-08-20 17:00:00.000",
+     "stageId": 6,
+     "bidResponseFormat": 1,
+     "bidTemplateType": 2,
+     "bidTypeId": 1,
+     "byInvitation": false,
+     "companyId": 43874,
+     "stageStr": "Awarded",
+     "bidResponseFormatStr": "Electronic"
+    }
+   }
+  ],
+  "meta": {
+   "serverTime": "2026-10-20 13:31:31.393",
+   "desiredEmVersion": "",
+   "totalBids": 237,
+   "totalPages": 8
+  }
+ }
+}

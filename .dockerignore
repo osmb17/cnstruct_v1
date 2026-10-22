@@ -13,6 +13,8 @@ venv/
 build/
 dist/
 vistadetail/tests/
+leads/tests/
+leads_discovery/
 .pytest_cache/
 **/.pytest_cache/
 docs/
