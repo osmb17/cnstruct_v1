@@ -105,6 +105,10 @@ app = FastAPI(
     **({"docs_url": None, "redoc_url": None, "openapi_url": None} if IS_SERVER else {}),
 )
 
+# Vista Bids (internal opportunity dashboard): own router, admin-only on the server.
+from api.bids import router as _bids_router  # noqa: E402
+app.include_router(_bids_router)
+
 # CORS policy.
 #
 # Server deploys set CNSTRUCT_CORS_ORIGINS (comma-separated exact origins,

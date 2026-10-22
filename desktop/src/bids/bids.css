@@ -1,0 +1,38 @@
+/* Bid Search: lives in the shared .history-overlay/.history-modal shell
+   (App.css) and uses the app's existing tokens. */
+.vb-modal { width: min(1100px, 96vw); max-height: 88vh; overflow-y: auto; }
+.vb-intro { margin: 0 0 12px; }
+.vb-nav-btn svg { flex: none; }
+.vb-muted { color: var(--cn-ink-muted, var(--muted)); font-size: 0.85rem; margin: 0; }
+.vb-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; font-size: 0.85rem; }
+.vb-toolbar select { font: inherit; padding: 4px 6px; border: 1px solid var(--cn-rule, var(--line)); border-radius: 6px; background: var(--cn-sheet, #fff); }
+.vb-seg { display: inline-flex; border: 1px solid var(--cn-rule, var(--line)); border-radius: 6px; overflow: hidden; }
+.vb-seg button { font: inherit; font-size: 0.8rem; padding: 5px 10px; border: 0; border-right: 1px solid var(--cn-rule-light, var(--line-soft)); background: var(--cn-sheet, #fff); color: var(--cn-ink, var(--ink)); cursor: pointer; }
+.vb-seg button:last-child { border-right: 0; }
+.vb-seg button.vb-on { background: var(--cn-ink, var(--ink)); color: #fff; }
+.vb-seg button:disabled { opacity: 0.6; cursor: default; }
+.vb-group h2 { font-size: 1rem; margin: 20px 0 2px; }
+.vb-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 10px; }
+.vb-row { background: var(--cn-panel, var(--panel)); border: 1px solid var(--cn-rule-light, var(--line-soft)); border-left: 4px solid var(--cn-rule, var(--line)); border-radius: 8px; padding: 12px 14px; }
+.vb-row.vb-p-high { border-left-color: var(--cn-accent, #245e8f); }
+.vb-row-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.vb-title { font-size: 0.98rem; margin: 0; flex: 1 1 320px; }
+.vb-badge { font-size: 0.7rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--cn-rule, var(--line)); white-space: nowrap; }
+.vb-pri-high { background: var(--cn-accent, #245e8f); color: #fff; border-color: transparent; }
+.vb-pri-medium { background: var(--cn-selection, #eef3f8); color: var(--cn-accent, #245e8f); }
+.vb-pri-low { color: var(--cn-ink-muted, var(--muted)); }
+.vb-updated { color: var(--cn-warning, #8a5a00); border-color: currentColor; }
+.vb-meta { font-size: 0.8rem; color: var(--cn-ink-secondary, var(--muted)); margin-top: 2px; }
+.vb-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 16px; margin: 10px 0 6px; font-size: 0.83rem; }
+.vb-facts dt { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--cn-ink-muted, var(--muted)); }
+.vb-facts dd { margin: 0; }
+.vb-unknown { color: var(--cn-ink-muted, var(--muted)); font-style: italic; }
+.vb-why { font-size: 0.78rem; color: var(--cn-ink-secondary, var(--muted)); margin: 4px 0 8px; }
+.vb-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.vb-link { font-size: 0.82rem; color: var(--cn-accent, #245e8f); }
+.vb-more { font: inherit; font-size: 0.8rem; background: none; border: 0; color: var(--cn-ink-secondary, var(--muted)); cursor: pointer; text-decoration: underline; }
+.vb-detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--cn-rule-light, var(--line-soft)); font-size: 0.82rem; }
+.vb-detail p { margin: 0 0 6px; }
+.vb-contractors { margin: 0 0 6px; padding-left: 18px; }
+.vb-error { color: var(--cn-redline, #b3261e); font-size: 0.85rem; }
+@media (max-width: 640px) { .vb-seg button { padding: 5px 7px; } }

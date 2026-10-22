@@ -47,6 +47,7 @@ import { useDraftUser } from './lib/draftIdentity'
 import { forgetRecent, loadTouches, rankRecent, touchRecent, type RecentTouch } from './lib/recentJobs'
 import ArShare from './components/ArShare'
 import OrdersPanel from './components/OrdersPanel'
+import BidSearchPanel, { BidSearchButton } from './bids/BidSearchPanel'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
 import ModeSwitch, { type AppMode } from './components/ModeSwitch'
@@ -403,6 +404,7 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(IS_LAYOUT_PREVIEW)
   const [showFeedback, setShowFeedback] = useState(false)
   const [showBugs, setShowBugs] = useState(false)
+  const [showBids, setShowBids] = useState(false)
 
   // Only inactive workspaces live in this map. The active workspace continues
   // to use the existing state, provenance and safeguards above. Moving it in
@@ -1533,6 +1535,7 @@ export default function App() {
             onOpenJob={onOpenRun}
             onAllJobs={openHistory} />
         )}
+        <BidSearchButton isAdmin={isAdmin} compact={isPhone} onOpen={() => setShowBids(true)} />
         {/* Business Profile lives in the avatar menu. UserButton needs
             ClerkProvider; the dev layout preview renders <App/> without one,
             so it gets a small button (no avatar to hang it off). */}
@@ -2299,6 +2302,7 @@ export default function App() {
           single mode) and render over whatever screen is up. */}
       {showFeedback && <FeedbackReview onClose={() => setShowFeedback(false)} />}
       {showBugs && <BugList onClose={() => setShowBugs(false)} />}
+      {showBids && <BidSearchPanel onClose={() => setShowBids(false)} />}
     </div>
   )
 }
