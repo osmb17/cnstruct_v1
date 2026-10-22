@@ -2,9 +2,8 @@
 # a broken portal fails this job, never app.cnstruct.io.
 name: Bid Leads
 on:
-  schedule:
-    # 10:17 UTC = 3:17 AM Pacific (PDT) / 2:17 AM (PST): off-peak for the portals.
-    - cron: '17 10 * * *'
+  # Manual runs only. The daily schedule (cron '17 10 * * *', 3:17 AM Pacific)
+  # is re-added only after the Caltrans sources are verified in production.
   workflow_dispatch:
     inputs:
       dry_run:
