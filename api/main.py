@@ -343,6 +343,9 @@ def classic_evidence_get(evidence_id: str, user: Optional[str] = Depends(require
 
 class CageCalloutRequest(BaseModel):
     text: str
+    # The form's cover / top / bottom clearance, so a stated CAGE size can be
+    # offered back as an exact hole size. Optional; template defaults if absent.
+    current: Optional[dict[str, Any]] = None
 
 
 class SaveRunRequest(BaseModel):
@@ -649,13 +652,17 @@ def get_template(name: str) -> dict[str, Any]:
     try:
         from web import defaults as _defaults
         secondary = {f.name for f in _defaults.get_secondary_inputs(template)}
+        display_groups = _defaults.DISPLAY_GROUPS.get(template.name, {})
     except Exception:
         secondary = set()
+        display_groups = {}
 
     inputs = []
     for f in template.inputs:
         d = input_field_to_dict(f)
         d["advanced"] = f.name in secondary
+        if f.name in display_groups:            # form grouping only
+            d["group"] = display_groups[f.name]
         inputs.append(d)
 
     return {
@@ -778,7 +785,9 @@ def cage_callout(req: CageCalloutRequest) -> dict[str, Any]:
     text = (req.text or "").strip()
     if len(text) > 2000:
         raise HTTPException(status_code=413, detail="callout too long")
-    return parse_cage_lingo(text)
+    current = {k: v for k, v in (req.current or {}).items()
+               if k in ("cover_in", "top_clear_in", "bot_clear_in")}
+    return parse_cage_lingo(text, current=current)
 
 
 @app.post("/api/generate")

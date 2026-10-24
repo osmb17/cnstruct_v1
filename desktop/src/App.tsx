@@ -55,7 +55,7 @@ import ModeSwitch, { type AppMode } from './components/ModeSwitch'
 import CnstructPro from './components/CnstructPro'
 import CutPlanner from './components/CutPlanner'
 import { IS_LAYOUT_PREVIEW } from './lib/runtime'
-import { seedFormValues } from './lib/formSeed'
+import { formatFills, seedFormValues } from './lib/formSeed'
 import { makeCutImport, type CutImport } from './lib/cutHandoff'
 import {
   SPLIT_DEFAULT, SPLIT_STEP, clampSplit, isDetailing, readSplit, summarizeInputs, writeSplit,
@@ -254,6 +254,15 @@ export default function App() {
   const [raySeed, setRaySeed] = useState<RaySeed | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  // Circular Cage callout items still waiting for the detailer (cage vs hole
+  // size, "extra" rings, a value the customer did not give). Generate is held
+  // until they are settled so no barlist is shown as definitive before then.
+  const [calloutPending, setCalloutPending] = useState<string[]>([])
+  const [calloutFlagged, setCalloutFlagged] = useState<ReadonlySet<string>>(() => new Set())
+  const onCalloutPending = useCallback((titles: string[], fields: string[]) => {
+    setCalloutPending(titles)
+    setCalloutFlagged(new Set(fields))
+  }, [])
   // Classic workspace. Setup state = the input form owns the left column;
   // detailing state = a barlist exists, so the form folds into a one-line
   // summary and the drawing sits beside the barlist. The form is never
@@ -726,6 +735,7 @@ export default function App() {
 
   async function onGenerate() {
     if (!selected || openingJob) return
+    if (calloutPending.length > 0) return
     if (approval && !window.confirm(
       'This structure has a reviewed barlist' + (approval.at ? ` (approved ${approval.at.slice(0, 16).replace('T', ' ')})` : '') + '.\n\n'
       + 'Generate creates a NEW engine result. Your reviewed rows will not be carried over; '
@@ -1735,17 +1745,29 @@ export default function App() {
           )}
 
           {schema && selected && baseTemplate(selected) === 'Circular Cage' && (
-            <CageCallout onFill={(fills) => setValues((v) => ({ ...v, ...fills }))} />
+            <CageCallout
+              values={values}
+              onPendingChange={onCalloutPending}
+              labels={Object.fromEntries(schema.inputs.map((f) => [f.name, f.label]))}
+              onFill={(fills) => setValues((v) => ({ ...v, ...formatFills(schema.inputs, fills) }))} />
           )}
 
           {schema && (
             <DynamicForm fields={schema.inputs} values={values} onChange={onFieldChange}
+              flagged={calloutFlagged}
               layout={selected ? TEMPLATE_LAYOUTS[baseTemplate(selected)] : undefined} />
           )}
 
-          <button className="btn-generate" onClick={onGenerate} disabled={loading || !schema}>
+          <button className={'btn-generate' + (calloutPending.length > 0 ? ' is-held' : '')} onClick={onGenerate}
+            disabled={loading || !schema || calloutPending.length > 0}
+            title={calloutPending.length > 0 ? 'Confirm the Cage Callout items first' : undefined}>
             {loading ? 'Generating…' : 'Generate detail'}
           </button>
+          {calloutPending.length > 0 && (
+            <div className="generate-held" role="status">
+              Confirm the Cage Callout first: {calloutPending.join(', ')}
+            </div>
+          )}
 
 
         </aside>
@@ -1917,7 +1939,16 @@ export default function App() {
                       setViewIdx((idx + d + views.length) % views.length)
                     return (
                       <div className="diagram-wrap">
-                        <div className="diagram-stage"
+                        {/* Open Cage Callout questions: the drawing is still the
+                            live view of the inputs, but not a confirmed cage. */}
+                        {calloutPending.length > 0 && (
+                          <div className="diagram-unconfirmed" role="status"
+                               data-testid="diagram-unconfirmed"
+                               title={`Open: ${calloutPending.join(', ')}`}>
+                            Unconfirmed — review cage inputs
+                          </div>
+                        )}
+                        <div className={'diagram-stage' + (calloutPending.length > 0 ? ' is-unconfirmed' : '')}
                              onTouchStart={isPhone && multi ? (e) => {
                                const t = e.touches[0]
                                swipeStart.current = { x: t.clientX, y: t.clientY }
