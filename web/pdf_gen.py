@@ -49,7 +49,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     ----------
     bars          : list[BarRow]
     template_name : str
-    job_info      : dict  — Project, Job #, Detailer, Date
+    job_info      : dict  — Project, Unit, Job #, Detailer, Date
     params_raw    : dict  — raw input values (shown in the Dimensions strip)
     template      : BaseTemplate — provides human-readable field labels
     business      : dict  — the user's saved profile (business_name, logo,
@@ -143,6 +143,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     PAGE_W = 7.4 * inch
     ji      = job_info or {}
     project = (ji.get("Project") or "").strip()
+    unit    = (ji.get("Unit") or "").strip()
     job_num = (ji.get("Job #") or "").strip()
     dtlr    = (ji.get("Detailer") or "").strip()
     edited  = (ji.get("Edited by") or "").strip()
@@ -200,7 +201,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     meta_lines = []
     if _name:
         meta_lines.append(f"<b><font color='#141414' size='8.5'>{_esc(_name)}</font></b>")
-    for lbl, val in (("Project", project), ("Job #", job_num),
+    for lbl, val in (("Project", project), ("Unit", unit), ("Job #", job_num),
                      ("Detailer", dtlr), ("Edited by", edited), ("Date", today),
                      *(extra_meta or ())):
         if val:
@@ -542,7 +543,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
             return (bar_zones.zone_map_all(template_name, view_name)
                     or bar_zones.zone_map_all(template_name))
 
-        sub = "  ·  ".join(x for x in (template_name, project, job_num) if x)
+        sub = "  ·  ".join(x for x in (template_name, project, unit, job_num) if x)
         if shop_subtitle is not None:
             sub = shop_subtitle
         sheets = _shop_pages(_gallery, bars, _zone_map_for, template_name,

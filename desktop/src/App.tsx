@@ -78,7 +78,9 @@ const MODE_TITLES: Record<AppMode, string> = {
   cuts: 'Cut Plan: Tags to 60′ Stock',
 }
 
-type Job = { detailer: string; project: string; jobNo: string }
+// unit: the structure's unit name/number on the exports ("Unit 3", "G2-1").
+// Optional so drafts saved before it existed still load.
+type Job = { detailer: string; project: string; jobNo: string; unit?: string }
 type PendingRestore = { template: string; inputs: FormState; job: Job }
 
 // ID-card icon for the "Business Profile" item in the Clerk avatar menu.
@@ -281,7 +283,7 @@ export default function App() {
   const [booting, setBooting] = useState(true)
 
   // Job info (header fields; passed to PDF/Excel/XML export and history)
-  const [job, setJob] = useState<Job>({ detailer: '', project: '', jobNo: '' })
+  const [job, setJob] = useState<Job>({ detailer: '', project: '', jobNo: '', unit: '' })
 
   // Classic → Cut Plan: the current on-screen rows as cut tags, held here only
   // until CutPlanner has taken them (see lib/cutHandoff). In memory on purpose.
@@ -760,6 +762,7 @@ export default function App() {
     try {
       const jobInfo: Record<string, string> = {
         Project: job.project,
+        Unit: job.unit ?? '',
         'Job #': job.jobNo,
         Detailer: job.detailer,
       }
@@ -782,7 +785,7 @@ export default function App() {
   }
 
   const jobInfo = (): Record<string, string> => ({
-    Project: job.project, 'Job #': job.jobNo, Detailer: job.detailer,
+    Project: job.project, Unit: job.unit ?? '', 'Job #': job.jobNo, Detailer: job.detailer,
   })
 
   // Autosave: every successful Generate lands in Saved Jobs — no button.
@@ -916,7 +919,7 @@ export default function App() {
     setViewIdx(0)
     setSchema(null)
     setValues({})
-    setJob({ detailer: '', project: '', jobNo: '' })
+    setJob({ detailer: '', project: '', jobNo: '', unit: '' })
     setReviewing(false)
     setReviewId(null)
     setReviewNotice('')
@@ -945,7 +948,7 @@ export default function App() {
         : loadedSchema)
       setValues(run.inputs)
       setJob({ detailer: run.job_info.Detailer || '', project: run.job_info.Project || '',
-        jobNo: run.job_info['Job #'] || '' })
+        jobNo: run.job_info['Job #'] || '', unit: run.job_info.Unit || '' })
       setShowHistory(false)
       setOpeningJob(false)
       const res = await generateBarlist(run.template, run.inputs)
@@ -1042,7 +1045,7 @@ export default function App() {
       if (order.status === 'new') {
         setOrderStatus(id, 'opened').then(refreshOrders).catch(() => {})
       }
-      const restoredJob: Job = { detailer: job.detailer, project: order.project || '', jobNo: '' }
+      const restoredJob: Job = { detailer: job.detailer, project: order.project || '', jobNo: '', unit: '' }
       setShowOrders(false)
       // The panel can be opened from PRO / Cut Plan; an order always opens
       // into the generator.
@@ -1701,6 +1704,8 @@ export default function App() {
           <div className="job-row">
             <input placeholder="Project" value={job.project}
               onChange={(e) => setJob({ ...job, project: e.target.value })} />
+            <input placeholder="Unit" value={job.unit ?? ''} aria-label="Unit"
+              onChange={(e) => setJob({ ...job, unit: e.target.value })} />
             <input placeholder="Job #" value={job.jobNo}
               onChange={(e) => setJob({ ...job, jobNo: e.target.value })} />
           </div>

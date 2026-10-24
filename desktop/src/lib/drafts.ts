@@ -47,7 +47,7 @@ export interface ClassicDraft {
   baseline: DraftBaseline | null
   template: string
   values: FormState
-  job: { detailer: string; project: string; jobNo: string }
+  job: { detailer: string; project: string; jobNo: string; unit?: string }
   result: GenerateResult | null
   edited: boolean
   reviewId: number | null
