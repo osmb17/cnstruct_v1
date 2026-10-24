@@ -208,7 +208,8 @@ def make_release_xml(rows, params, template_name: str,
     barwgt_el = txt(release, "BarWgt", "0")       # patched after items are built
     totwgt_el = txt(release, "TotalWgt", "0")
     txt(release, "BidItem", str(ji.get("Bid Item") or ji.get("BidItem") or ""))
-    txt(release, "Structure", str(ji.get("Structure") or ""))
+    # aSa has no unit field; the unit IS the structure on a release.
+    txt(release, "Structure", str(ji.get("Structure") or ji.get("Unit") or ""))
     txt(release, "DateWanted", the_date)
     txt(release, "DetailerID", detailer)
     txt(release, "DateDetailed", f"{the_date}T00:00:00")
@@ -307,7 +308,8 @@ def make_xlsx(bars, template_name: str, job_info: dict | None = None) -> bytes:
         Font(bold=True, size=8, color=MUTE)
     ws.cell(row=2, column=1, value=template_name).font = Font(bold=True, size=16)
 
-    meta = [("Project", ji.get("Project", "")), ("Job #", ji.get("Job #", "")),
+    meta = [("Project", ji.get("Project", "")), ("Unit", ji.get("Unit", "")),
+            ("Job #", ji.get("Job #", "")),
             ("Detailer", ji.get("Detailer", "")),
             ("Date", str(ji.get("Date", "") or date.today()))]
     if ji.get("Edited by"):
