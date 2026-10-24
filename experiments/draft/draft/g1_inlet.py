@@ -33,6 +33,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from vistadetail.engine.bend_types import l_bar_legs, u_bar_legs
+
 from .g2_inlet import G2Bar
 from .headwall_section import _DB, _spread
 
@@ -152,7 +154,8 @@ def _place_aa(g: G1Inlet, rules: dict) -> None:
     r = _find(rules, "rule_g1_wall_bars", "VB")
     z_foot = SLAB_T - COV_SLAB + db3 / 2.0        # foot on the mat's cover plane
     if r:
-        leg, foot = float(r.leg_a_in or g.H + 3.0), float(r.leg_b_in or 12.0)
+        long_leg, short_leg = l_bar_legs(r)
+        leg, foot = float(long_leg or g.H + 3.0), float(short_leg or 12.0)
         cap = zt - COV
         b = G2Bar("VB", r.size, r.qty, r.length_in, "path", note='@ 6" OC')
         path = []
@@ -245,7 +248,8 @@ def _place_plan(g: G1Inlet, rules: dict) -> None:
     # TL: in the long walls, mid = L - 6 along x, 12" legs up the short walls.
     r = _find(rules, "rule_g1_wall_bars", "TL")
     if r:
-        mid, leg = float(r.leg_b_in or g.l_cl), float(r.leg_a_in or 12.0)
+        tail, body, _ = u_bar_legs(r)
+        mid, leg = float(body or g.l_cl), float(tail or 12.0)
         x0, x1 = (L - mid) / 2.0, (L + mid) / 2.0
         b = G2Bar("TL", r.size, r.qty, r.length_in, "lines", note='@ 6" OC, TOP 2\'-0"')
         for yc, s in ((yc_b, +1.0), (yc_t, -1.0)):
@@ -264,7 +268,8 @@ def _place_plan(g: G1Inlet, rules: dict) -> None:
     # TW: in the short walls, mid = W - 6 along y, 12" legs along the long walls.
     r = _find(rules, "rule_g1_wall_bars", "TW")
     if r:
-        mid, leg = float(r.leg_b_in or g.w_cl), float(r.leg_a_in or 12.0)
+        tail, body, _ = u_bar_legs(r)
+        mid, leg = float(body or g.w_cl), float(tail or 12.0)
         y0, y1 = (W - mid) / 2.0, (W + mid) / 2.0
         n = db4                                  # nest inside TL by one diameter
         b = G2Bar("TW", r.size, r.qty, r.length_in, "lines", note='@ 6" OC, TOP 2\'-0"')

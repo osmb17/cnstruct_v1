@@ -368,6 +368,12 @@ leg, so the letters have to be right.
 - **Type 13.** You narrowed it to B, C, K, O and R back in June, which is what I
   use. The generic chart also carries D, G and J. Is the narrow set the whole
   story for the work we do, or should the drawing show all of them?
+- **Type 17 (your 10-23 note).** Every L that was type 1 is now type 17 (C long
+  leg, B short leg) and every U with both tails 1'-0" or longer is type 17 (B, C,
+  D). Some L bars were never type 1: the G2 verticals and right-angle bars print
+  as type 8, and so do the junction 2'-0" x 2'-0" right angles and the hooked
+  slab mat bars. Should those be 17 as well? A U with one long and one short
+  tail (GT1 curb, 3'-0" and 0'-6") is still type 2.
 
 ---
 
