@@ -12,6 +12,8 @@ from __future__ import annotations
 import io
 from datetime import date
 
+from web.job_meta import clean_unit
+
 
 def _takeoff_maps(bars):
     """Per-size bar count, linear feet and weight: the PDF material takeoff.
@@ -143,7 +145,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     PAGE_W = 7.4 * inch
     ji      = job_info or {}
     project = (ji.get("Project") or "").strip()
-    unit    = (ji.get("Unit") or "").strip()
+    unit    = clean_unit(ji.get("Unit"))     # one printable line (web.job_meta)
     job_num = (ji.get("Job #") or "").strip()
     dtlr    = (ji.get("Detailer") or "").strip()
     edited  = (ji.get("Edited by") or "").strip()

@@ -147,8 +147,11 @@ interface DraftMeta {
   createdAt?: number
 }
 const freshDraftMeta = (): DraftMeta => ({ key: null, runId: null, baseSavedAt: null, baseline: null, approvedFp: null })
-const inputsFingerprint = (template: string, values: FormState, project: string, jobNo: string) =>
-  JSON.stringify([template, values, project.trim(), jobNo.trim()])
+// Unit is job metadata like Project and Job #: changing it alone is unsaved
+// work. A baseline from before the Unit field has none, which reads as ''.
+const inputsFingerprint = (template: string, values: FormState, project: string, jobNo: string,
+  unit?: string) =>
+  JSON.stringify([template, values, project.trim(), jobNo.trim(), (unit ?? '').trim()])
 
 export default function App() {
   const [entryRoute] = useState(() => readWorkspaceRoute(new URL(window.location.href),
@@ -561,7 +564,7 @@ export default function App() {
         setValues(seededValues)
         // Nothing typed yet: this is the clean state a draft is measured against.
         draftMeta.current = { ...freshDraftMeta(), baseline: { template: selected, values: seededValues,
-          project: jobRef.current.project, jobNo: jobRef.current.jobNo } }
+          project: jobRef.current.project, jobNo: jobRef.current.jobNo, unit: jobRef.current.unit ?? '' } }
         reviewDraftState.current = null
       })
       .catch((e) => { if (current()) setError(e.message) })
@@ -806,7 +809,8 @@ export default function App() {
           if (identity === classicRequest.current) {
             setCurrentRunId(id)
             draftMeta.current = { ...draftMeta.current, runId: id, baseSavedAt: null,
-              baseline: { template, values: inputs, project: ji.Project ?? '', jobNo: ji['Job #'] ?? '' } }
+              baseline: { template, values: inputs, project: ji.Project ?? '', jobNo: ji['Job #'] ?? '',
+                unit: ji.Unit ?? '' } }
             setDraftTick(t => t + 1)
           }
         }
@@ -843,7 +847,7 @@ export default function App() {
       setCurrentRunId(newId)
       draftMeta.current = { ...draftMeta.current, runId: newId, baseSavedAt: null,
         baseline: { template: pending.template, values: pending.inputs,
-          project: pending.ji.Project ?? '', jobNo: pending.ji['Job #'] ?? '' } }
+          project: pending.ji.Project ?? '', jobNo: pending.ji['Job #'] ?? '', unit: pending.ji.Unit ?? '' } }
       setDraftTick(t => t + 1)
       listHistory().then(setHistoryEntries).catch(() => {})
     } catch (e) {
@@ -903,7 +907,8 @@ export default function App() {
     setCurrentRunId(id)
     draftMeta.current = { ...freshDraftMeta(), runId: id,
       baseSavedAt: historyEntries.find(e => e.id === id)?.created_at ?? null,
-      baseline: { template: pick, values: run.inputs, project: run.job_info.Project || '', jobNo: run.job_info['Job #'] || '' } }
+      baseline: { template: pick, values: run.inputs, project: run.job_info.Project || '', jobNo: run.job_info['Job #'] || '',
+        unit: run.job_info.Unit || '' } }
     reviewDraftState.current = null
     setDraftCheck(null)
     setReviewSeed(null)
@@ -1248,8 +1253,8 @@ export default function App() {
   // Unsaved review corrections: changed rows not yet approved with the job.
   const reviewPending = !!result && (reviewChanges || (edited && !approval))
   const baseline = draftMeta.current.baseline
-  const inputsDirty = !!baseline && inputsFingerprint(selected, values, job.project, job.jobNo)
-    !== inputsFingerprint(baseline.template, baseline.values, baseline.project, baseline.jobNo)
+  const inputsDirty = !!baseline && inputsFingerprint(selected, values, job.project, job.jobNo, job.unit)
+    !== inputsFingerprint(baseline.template, baseline.values, baseline.project, baseline.jobNo, baseline.unit)
   const needsDraft = !!draftUser && !!selected && !!schema && (inputsDirty || reviewPending)
 
   function persistDraft(): 'ok' | 'none' | 'failed' {

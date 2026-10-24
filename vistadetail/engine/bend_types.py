@@ -558,3 +558,53 @@ def l_bar_legs(bar) -> tuple[float | None, float | None]:
     if a is None or b is None:
         return a, b
     return max(a, b), min(a, b)
+
+
+# ---------------------------------------------------------------------------
+# Review flags for U-bars the type 17 relabel deliberately leaves alone
+# (2026-10-24). Flags only: no bend type, letter, length or quantity moves.
+# ---------------------------------------------------------------------------
+
+MIXED_TAIL_REVIEW = (
+    "U-bar tails straddle 1'-0\" (one under, one at or over): kept as bend "
+    "type 2 -- type 17 needs both tails 1'-0\" or longer; confirm the bend type")
+
+_ABC_U_REVIEW = (
+    "U-bar second tail is written in column C (type 2 charts A, B, G), so the "
+    "type 17 relabel does not apply{length_note} -- confirm the representation "
+    "before it is relabelled")
+
+
+def _u_type(bar) -> bool:
+    bt = str(bar.bend_type or "").strip()
+    return bt == "2" or (not bt and (bar.shape or "").strip() == "U")
+
+
+def dane_bend_type_review(bar) -> str | None:
+    """The review reason for a U-bar the type 17 relabel leaves alone, or None.
+
+    * Mixed tails: a type 2 U (A, B, G) with one tail under 1'-0" and the other
+      at or over it. Dane's 10-23 note covers both-long (17) and both-short (2)
+      only, so this stays type 2 and is flagged rather than guessed.
+    * A/B/C U: a U whose second tail sits in C instead of G (the G Inlet G4/G6
+      wall horizontals). Same bar shape as the relabelled G1/G3/G5 bars, but
+      the representation -- and, where it applies, the cut length convention --
+      differs, so it is flagged rather than relabelled.
+    """
+    if not _u_type(bar):
+        return None
+    a, b, c, g = bar.leg_a_in, bar.leg_b_in, bar.leg_c_in, bar.leg_g_in
+    if bar.leg_d_in is not None or bar.leg_j_in is not None:
+        return None
+    if a is not None and b is not None and g is not None and c is None:
+        lo, hi = min(a, g), max(a, g)
+        if lo < TYPE17_MIN_TAIL_IN - _EPS <= hi:
+            return MIXED_TAIL_REVIEW
+        return None
+    if a is not None and b is not None and c is not None and g is None:
+        note = ""
+        if bar.length_in is not None and abs(float(bar.length_in) - (a + b + c)) < 0.01:
+            note = ("; its cut length is the out-to-out leg sum with no bend "
+                    "deduction, unlike the deducted type 17 U-bars")
+        return _ABC_U_REVIEW.format(length_note=note)
+    return None
