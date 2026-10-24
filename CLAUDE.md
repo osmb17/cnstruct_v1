@@ -188,6 +188,11 @@ type 17 with C = long leg, B = short leg, D blank; a U whose tails are both
 type 2. Cut length and weight do not move (`test_bend_type17.py` sweeps every
 template). Drawing code reads legs through `bend_types.u_bar_legs` /
 `l_bar_legs`, never `leg_a_in` directly, so either labelling draws the same.
+U-bars the relabel leaves alone on purpose get a review flag, never a guessed
+type (`bend_types.dane_bend_type_review`): mixed tails (one under 1'-0", one at
+or over, e.g. GT1 curb) and the G Inlet G4/G6 wall U-bars whose second tail is
+written in C. Unit is printed through `web.job_meta.clean_unit` (one line, no
+control characters) in PDF, XLSX, plain XML and aSa.
 
 ---
 

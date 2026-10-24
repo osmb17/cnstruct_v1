@@ -374,6 +374,12 @@ leg, so the letters have to be right.
   as type 8, and so do the junction 2'-0" x 2'-0" right angles and the hooked
   slab mat bars. Should those be 17 as well? A U with one long and one short
   tail (GT1 curb, 3'-0" and 0'-6") is still type 2.
+- **G Inlet G4 / G6 wall horizontals.** These are the same U as the G1/G3/G5
+  wall bars (1'-0" hooks each end), but the rule writes the second hook in C
+  rather than G and cuts them at the full out-to-out length (2'-5 3/4" + 2 x
+  1'-0" = 4'-5 3/4", no bend deduction), where the G1 bar is deducted. So they
+  are not moved to 17 yet; they print as before and carry a review flag. Which
+  cut length is right for these, and should they read 17 like the G1 bars?
 
 ---
 
