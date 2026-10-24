@@ -92,8 +92,10 @@ BEND_TYPE_DIMS: dict[str, list[str]] = {
     #       C=top horiz, D=diagonal, H=right vert drop, E=bottom tail, K=horiz at base.
     #       NO G column.
     "17": ["B", "C", "D"],
-    #       Simple U-channel / Z-bar: B=left vert, C=bottom horiz, D=right vert.
-    #       NO G column.
+    #       Square U: B=left leg, C=body, D=right leg (Dane's chart). NO A, NO G.
+    #       Dane, 2026-10-23: this is now the type for every right-angle bar
+    #       (L: C=long leg, B=short leg, D blank) and for U-bars whose tails
+    #       are 1'-0" or longer (B/D=tails, C=body). See to_dane_bend_type().
     "18": ["A", "B", "C", "J"],
     #       Hook-end L-bar: A=hook height, J=hook detail, B=long horizontal body,
     #       C=short vertical drop at right end. NO G column.
@@ -325,7 +327,7 @@ BEND_TYPE_DESC: dict[str, str] = {
           "bar as type 0 against the other curb profile",
     "14": "Trapezoidal bar angled sides (A, B, C, D, E, O, two H) — O=overall, C=bottom, B/D=diagonals, A/E=top legs, H=bottom tails",
     "16": "Stepped angled bar with foot (A, B, C, D, E, K, H) — NO G column",
-    "17": "Simple U-channel / Z-bar (B, C, D) — NO G column",
+    "17": "Square U / right-angle bar (B, C, D) — B, D=legs, C=body; an L leaves D blank (C=long leg, B=short leg) — NO A, NO G column",
     "18": "Hook-end L-bar (A, B, C, J) — A=hook height, J=hook detail, B=body, C=drop — NO G column",
     "19": "Double-stepped diagonal bar (B, C, D, two K, O) — O=overall, B/D=angled legs, C=middle horiz, K=step width each side — NO G column",
     "20": "Z/offset bar with angled body (B, C, D) — B=top vert, C=diagonal body, D=bottom drop — NO G column",
@@ -453,3 +455,106 @@ def validate_bar_row_dims(bend_type: str, populated: dict[str, Any]) -> list[str
                 f"(valid: {','.join(sorted(valid))})"
             )
     return warnings
+
+
+# ---------------------------------------------------------------------------
+# Type 17 relabel (Dane Rios, 2026-10-23)
+# ---------------------------------------------------------------------------
+# Rules still build right-angle bars as type 1 (A, B) and U-bars as type 2
+# (A, B, G). Dane's barlists call them differently:
+#   * L / right-angle bar          -> type 17, C = long leg, B = short leg,
+#                                     D blank   (G Inlet 302: B 1'-0", C 7'-3")
+#   * U-bar, tails >= 1'-0"        -> type 17, B and D = tails, C = body
+#                                     (G Inlet 400: B 1'-0", C 2'-6", D 1'-0")
+#   * U-bar, tails <  1'-0"        -> stays type 2 (A, B, G)
+# Out of scope on purpose: L-bars typed 8 (hooked mat bars, junction
+# right-angle bars, and the G2 family, whose blank type prints as 8). Dane's
+# note moves type 1, so those wait on his call rather than a guess here.
+# Only the labels move. The bends are the same 90-degree bends, so the cut
+# length, the bend deduction and the weight do not change.
+
+TYPE17_MIN_TAIL_IN = 12.0
+_EPS = 1e-6
+
+
+def _is_l_type1(bar) -> bool:
+    """A two-leg right-angle bar still labelled the old way.
+
+    Shape "L" with exactly the A and B legs. Type 1 is what the rules write;
+    one draft rule writes its L as type 2, which is the same bar. A hooked bar
+    (J or G populated, e.g. box culvert a-bars, the "Hook" e-bar) is a real
+    type 1 and is left alone.
+    """
+    return (
+        (bar.shape or "").strip() == "L"
+        and str(bar.bend_type or "").strip() in ("1", "2")
+        and bar.leg_a_in is not None and bar.leg_b_in is not None
+        and bar.leg_c_in is None and bar.leg_d_in is None
+        and bar.leg_g_in is None and bar.leg_j_in is None
+    )
+
+
+def _is_long_tail_u(bar) -> bool:
+    """A type 2 U-bar whose two tails (A and G) are both 1'-0" or longer.
+
+    A U with no bend type prints as type 2 (the shape default), so it counts.
+    """
+    bt = str(bar.bend_type or "").strip()
+    return (
+        (bt == "2" or (not bt and (bar.shape or "").strip() == "U"))
+        and bar.leg_a_in is not None and bar.leg_b_in is not None
+        and bar.leg_g_in is not None
+        and bar.leg_c_in is None and bar.leg_d_in is None and bar.leg_j_in is None
+        and min(bar.leg_a_in, bar.leg_g_in) >= TYPE17_MIN_TAIL_IN - _EPS
+    )
+
+
+def to_dane_bend_type(bar) -> bool:
+    """Relabel *bar* in place to Dane's 2026-10-23 bend types.
+
+    Returns True when the bar was relabelled. Idempotent: a bar already on
+    type 17, or one that matches neither pattern, is left exactly as it is.
+    Length, quantity and shape are never touched.
+    """
+    if _is_l_type1(bar):
+        a, b = float(bar.leg_a_in), float(bar.leg_b_in)
+        bar.bend_type = "17"
+        bar.leg_a_in = None
+        bar.leg_b_in = min(a, b)      # short leg
+        bar.leg_c_in = max(a, b)      # long leg
+        return True
+    if _is_long_tail_u(bar):
+        a, b, g = float(bar.leg_a_in), float(bar.leg_b_in), float(bar.leg_g_in)
+        bar.bend_type = "17"
+        bar.leg_a_in = None
+        bar.leg_g_in = None
+        bar.leg_b_in = a              # first tail
+        bar.leg_c_in = b              # body
+        bar.leg_d_in = g              # second tail
+        return True
+    return False
+
+
+def u_bar_legs(bar) -> tuple[float | None, float | None, float | None]:
+    """(tail, body, tail) of a U-bar, whichever way it is labelled.
+
+    Type 17 carries them as B, C, D; type 2 (and the older shapes) as A, B, G.
+    For drawing code, so a relabel cannot move a leg on a diagram.
+    """
+    if str(bar.bend_type or "").strip() == "17":
+        return bar.leg_b_in, bar.leg_c_in, bar.leg_d_in
+    return bar.leg_a_in, bar.leg_b_in, bar.leg_g_in
+
+
+def l_bar_legs(bar) -> tuple[float | None, float | None]:
+    """(long leg, short leg) of a right-angle bar, whichever way it is labelled.
+
+    Type 17 carries them as C (long) and B (short); the older type 1 / type 2
+    L carried them as A and B in whatever order the rule wrote them.
+    """
+    if str(bar.bend_type or "").strip() == "17":
+        return bar.leg_c_in, bar.leg_b_in
+    a, b = bar.leg_a_in, bar.leg_b_in
+    if a is None or b is None:
+        return a, b
+    return max(a, b), min(a, b)

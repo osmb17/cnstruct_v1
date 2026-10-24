@@ -26,6 +26,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+from vistadetail.engine.bend_types import l_bar_legs, u_bar_legs
+
 # bar size -> nominal diameter (in)
 SIZE_DIA = {"#3": 0.375, "#4": 0.500, "#5": 0.625, "#6": 0.750,
             "#7": 0.875, "#8": 1.000, "#9": 1.128, "#10": 1.270, "#11": 1.410}
@@ -373,10 +375,11 @@ def _box_culvert_geometry(bars, params_raw) -> Geometry3D:
 
     for r in by_rule.get("rule_bc_b_bars", []):
         g = BarGroup("B-wall", r.mark, r.size, 3, r.qty)
-        z0, z1 = clr + 1.0, clr + 1.0 + r.leg_b_in
+        tail, body, _ = u_bar_legs(r)
+        z0, z1 = clr + 1.0, clr + 1.0 + body
         per_wall = max(1, r.qty // 2)
         for (bx, sgn) in ((clr, +1.0), (W - clr, -1.0)):
-            leg = r.leg_a_in * sgn
+            leg = tail * sgn
             for y in _line(3, L - 3, per_wall):
                 g.polylines.append([(bx + leg, y, z1), (bx, y, z1),
                                     (bx, y, z0), (bx + leg, y, z0)])
@@ -423,7 +426,7 @@ def _box_culvert_geometry(bars, params_raw) -> Geometry3D:
     # wall (thin-wall/small-span boxes) can't poke outside the concrete.
     for r in by_rule.get("rule_bc_well_spreaders", []):
         g = BarGroup("WS-spreader", r.mark, r.size, 2, r.qty)
-        tail = min(r.leg_a_in or 6.0, 5.0)
+        tail = min(u_bar_legs(r)[0] or 6.0, 5.0)
         zc = zin_b + H / 2.0
         walls = [(clr, T2 - clr), (W - T2 + clr, W - clr)]      # per wall faces
         for (xa, xb), cnt in zip(walls, _distribute(r.qty, 2)):
@@ -497,8 +500,9 @@ def _junction_geometry(bars, params_raw) -> Geometry3D:
         top = "top" in (r.notes or "").lower() or "roof" in (r.notes or "").lower()
         is_u = r.shape == "U"
         z = (Htot - 3.0) if top else 3.0
-        leg_z = -(r.leg_a_in or 12.0) if top else (r.leg_a_in or 12.0)
-        run = r.leg_b_in if is_u else r.length_in
+        u_tail, u_body, _ = u_bar_legs(r)
+        leg_z = -(u_tail or 12.0) if top else (u_tail or 12.0)
+        run = u_body if is_u else r.length_in
         label = f"A-{'top' if top else 'bot'}-{'U' if is_u else 'str'}"
         color = 1 if not is_u else 30
         g = BarGroup(label, r.mark, r.size, color, r.qty)
@@ -540,8 +544,8 @@ def _junction_geometry(bars, params_raw) -> Geometry3D:
     # b-bars: U verticals at the exterior faces, legs lapping into the slabs
     for r in by_rule.get("rule_junc_b_bars", []):
         g = BarGroup("B-wall-U", r.mark, r.size, 3, r.qty)
-        leg = r.leg_a_in
-        z0, z1 = 3.0, 3.0 + r.leg_b_in
+        leg, body, _ = u_bar_legs(r)
+        z0, z1 = 3.0, 3.0 + body
         walls = [("y", 2.5, +1), ("y", Dy - 2.5, -1), ("x", 2.5, +1), ("x", W - 2.5, -1)]
         for (axis, c, sgn), cnt in zip(walls, _distribute(r.qty, 4)):
             for u in _line(t + 4, (W if axis == "y" else Dy) - t - 4, cnt):
@@ -782,11 +786,12 @@ def _headwall_geometry(bars, params_raw) -> Geometry3D:
     for r in by_rule.get("rule_hw_spreaders", []):        # WS across wall mats
         g = BarGroup("WS-wall", r.mark, r.size, 2, r.qty)
         zc = F + H * 0.55
+        ta, body, tg = u_bar_legs(r)
         for y in _line(6, L - 6, r.qty):
             g.polylines.append([
-                (wx0 + 2.5, y, zc - r.leg_a_in), (wx0 + 2.5, y, zc),
-                (wx0 + 2.5 + r.leg_b_in, y, zc),
-                (wx0 + 2.5 + r.leg_b_in, y, zc - r.leg_g_in)])
+                (wx0 + 2.5, y, zc - ta), (wx0 + 2.5, y, zc),
+                (wx0 + 2.5 + body, y, zc),
+                (wx0 + 2.5 + body, y, zc - tg)])
         groups.append(g)
 
     for r in by_rule.get("rule_hw_standees", []):         # ST type-27 in footing
@@ -890,12 +895,13 @@ def _double_box_geometry(bars, params_raw) -> Geometry3D:
         center = "center" in (r.notes or "").lower()
         g = BarGroup("DB-center" if center else "DB-outer", r.mark, r.size,
                      30 if center else 3, r.qty)
-        z0, z1 = clr + 1.0, clr + 1.0 + r.leg_b_in
+        tail, body, _ = u_bar_legs(r)
+        z0, z1 = clr + 1.0, clr + 1.0 + body
         per = max(1, r.qty // 2)
         walls = ([(cw0 + clr, +1.0), (cw1 - clr, -1.0)] if center
                  else [(clr, +1.0), (W - clr, -1.0)])
         for (bx, sgn) in walls:
-            leg = r.leg_a_in * sgn
+            leg = tail * sgn
             for y in _line(3, L - 3, per):
                 g.polylines.append([(bx + leg, y, z1), (bx, y, z1),
                                     (bx, y, z0), (bx + leg, y, z0)])
@@ -996,8 +1002,9 @@ def _wingwall_de_geometry(bars, params_raw) -> Geometry3D:
             continue
 
         if r.shape == "L":                           # base L: up-leg + foot
-            va = min(r.leg_a_in or 36.0, Htot - clr - 3.0)
-            fb = min(r.leg_b_in or 12.0, L / 2.0)
+            up, foot = l_bar_legs(r)
+            va = min(up or 36.0, Htot - clr - 3.0)
+            fb = min(foot or 12.0, L / 2.0)
             for y in _line(6, L - 6, r.qty):
                 g.polylines.append([(xf1, y, clr + va), (xf1, y, clr),
                                     (xf1 - fb, y, clr)])
@@ -1157,7 +1164,7 @@ def _wingwall_geometry(bars, params_raw) -> Geometry3D:
     spreaders = by_rule.get("rule_ww_abc_spreaders", [])
     for i, r in enumerate(sorted(spreaders, key=lambda b: -(b.leg_b_in or 0))):
         g = BarGroup(f"WSp-{r.mark or i}", r.mark, r.size, [2, 92, 210][i % 3], r.qty)
-        gap = r.leg_b_in
+        ta, gap, tg = u_bar_legs(r)
         zc = None                                # solve: back_x(z)-wx0-5 == gap
         if slope > 1e-9:
             zc = F + (T_base - 5.0 - gap) / slope
@@ -1165,9 +1172,9 @@ def _wingwall_geometry(bars, params_raw) -> Geometry3D:
             zc = F + H * (0.25 + 0.25 * (i % 3))
         for y in _line(6, L - 6, r.qty):
             g.polylines.append([
-                (wx0 + 2.5, y, zc - r.leg_a_in), (wx0 + 2.5, y, zc),
+                (wx0 + 2.5, y, zc - ta), (wx0 + 2.5, y, zc),
                 (wx0 + 2.5 + gap, y, zc),
-                (wx0 + 2.5 + gap, y, zc - r.leg_g_in)])
+                (wx0 + 2.5 + gap, y, zc - tg)])
         groups.append(g)
 
     for r in by_rule.get("rule_ww_abc_support_stirrups", []):   # T9 pins
@@ -1251,7 +1258,7 @@ def _g2_inlet_geometry(bars, params_raw, template="G2 Inlet",
         else:
             zlo, zhi = clr + 3, max(clr + 4, H * 0.5)
         zlo, zhi = min(zlo, zhi), max(zlo, zhi)
-        leg = r.leg_a_in or 12.0
+        leg = u_bar_legs(r)[0] or 12.0
         # distribute the qty across the 2 wall faces exactly (no rounding drop,
         # and no phantom course when qty is 0 on a very short inlet)
         faces = ((yin0 - clr, +1.0), (yin1 + clr, -1.0)) if x_dir else \
@@ -1273,8 +1280,9 @@ def _g2_inlet_geometry(bars, params_raw, template="G2 Inlet",
         grate = "grate" in (r.notes or "").lower()
         g = BarGroup("V-grate" if grate else "V-wall", r.mark, r.size,
                      4 if grate else 3, r.qty)
-        body = min(max(r.leg_a_in or 0, r.leg_b_in or 0) or H, H - 4.0)
-        tail = min(r.leg_a_in or 12, r.leg_b_in or 12)
+        long_leg, short_leg = l_bar_legs(r)
+        body = min(long_leg or H, H - 4.0)
+        tail = short_leg or 12
         off = clr + (3.0 if grate else 0.0)
         faces = [("y", yin0 - off, +1), ("y", yin1 + off, -1),
                  ("x", xin0 - off, +1), ("x", xin1 + off, -1)]
@@ -1306,9 +1314,10 @@ def _g2_inlet_geometry(bars, params_raw, template="G2 Inlet",
         g = BarGroup("AB-notch" if notch else "AB-slab", r.mark, r.size,
                      5 if notch else 210, r.qty)
         z = H - 2.5
-        tail = min(r.leg_a_in or 8.0, H - 4.0)
+        u_tail, u_body, _ = u_bar_legs(r)
+        tail = min(u_tail or 8.0, H - 4.0)
         y0 = 3.0
-        db = min(r.leg_b_in or (Y - 6), Y - y0 - 3.0)     # clamp span to depth
+        db = min(u_body or (Y - 6), Y - y0 - 3.0)     # clamp span to depth
         for x in _line(3, X - 3, r.qty):
             g.polylines.append([(x, y0, z - tail), (x, y0, z),
                                 (x, y0 + db, z),
@@ -1657,8 +1666,9 @@ def _boxy_inlet_geometry(bars, params_raw, template) -> Geometry3D:
     # -- vertical L-bars, split evenly over the four walls -------------------
     for r in verts:
         g = BarGroup("V-wall", r.mark, r.size, 3, r.qty)
-        body = min(r.leg_a_in or H, H - 2.0 - zsl)
-        foot = min(r.leg_b_in or 12.0, min(X, Y) / 2.0 - fx)
+        long_leg, short_leg = l_bar_legs(r)
+        body = min(long_leg or H, H - 2.0 - zsl)
+        foot = min(short_leg or 12.0, min(X, Y) / 2.0 - fx)
         # (wall normal axis, offset on that axis, direction the foot turns)
         faces = [("y", fx, +1.0), ("y", Y - fx, -1.0),
                  ("x", fx, +1.0), ("x", X - fx, -1.0)]
@@ -1684,7 +1694,7 @@ def _boxy_inlet_geometry(bars, params_raw, template) -> Geometry3D:
                      f"{'-top' if top else '-bel' if below else ''}",
                      r.mark, r.size,
                      (1 if top else 92) if x_dir else (5 if top else 4), r.qty)
-        leg = min(r.leg_a_in or 12.0, 18.0)
+        leg = min(u_bar_legs(r)[0] or 12.0, 18.0)
         if top:
             zlo, zhi = max(zsl + 4.0, H - 21.0), H - 4.0
         elif below:
@@ -1718,9 +1728,9 @@ def _boxy_inlet_geometry(bars, params_raw, template) -> Geometry3D:
             for z in _line(H + 2.0, max(H + 2.0, ztop), r.qty):
                 g.polylines.append([(xc, 3.0, z), (xc, 3.0 + span, z)])
         else:
-            body = min(max(r.leg_a_in or 0.0, r.leg_b_in or 0.0) or 24.0,
-                       ztop - zsl)
-            kick = min(r.leg_b_in or 6.0, T)
+            long_leg, short_leg = l_bar_legs(r)
+            body = min(long_leg or 24.0, ztop - zsl)
+            kick = min(short_leg or 6.0, T)
             for y in _line(4.0, Y - 4.0, r.qty):
                 g.polylines.append([(xc, y, ztop - body), (xc, y, ztop),
                                     (xc + kick, y, ztop)])
@@ -1736,8 +1746,8 @@ def _boxy_inlet_geometry(bars, params_raw, template) -> Geometry3D:
     if ext_rows:
         depth = float(params_raw.get("ext_depth_in") or 24.0)
         # channel interior width from the U-bar floor leg (bar + cover rule)
-        wi = next((r.leg_b_in for r in ext_rows
-                   if r.shape == "U" and r.leg_b_in), 30.0)
+        wi = next((u_bar_legs(r)[1] for r in ext_rows
+                   if r.shape == "U" and u_bar_legs(r)[1]), 30.0)
         wc = min(wi + 2.0 * T, X)                   # outer width, centered
         xc0, xc1 = (X - wc) / 2.0, (X + wc) / 2.0
         zfl = H - depth - T                         # top of channel floor slab
@@ -1746,7 +1756,7 @@ def _boxy_inlet_geometry(bars, params_raw, template) -> Geometry3D:
             n = note(r)
             if r.shape == "U":                       # channel cross-section
                 g = BarGroup("EXT-U", r.mark, r.size, 30, r.qty)
-                leg = min(r.leg_a_in or depth, H - 4.0 - (zfl + T + 2.0))
+                leg = min(u_bar_legs(r)[0] or depth, H - 4.0 - (zfl + T + 2.0))
                 zf = zfl + T + 2.0
                 for y in _line(Y + 3.0, Y + Lext - 3.0, r.qty):
                     g.polylines.append([
@@ -1754,8 +1764,9 @@ def _boxy_inlet_geometry(bars, params_raw, template) -> Geometry3D:
                         (xc1 - fx, y, zf), (xc1 - fx, y, zf + leg)])
             elif r.shape == "L":                     # wall horiz w/ box foot
                 g = BarGroup("EXT-horz", r.mark, r.size, 40, r.qty)
-                run = min(r.leg_b_in or Lext, Y + Lext - 3.0 - yl0)
-                foot = min(r.leg_a_in or 12.0, X / 2.0)
+                long_leg, short_leg = l_bar_legs(r)
+                run = min(long_leg or Lext, Y + Lext - 3.0 - yl0)
+                foot = min(short_leg or 12.0, X / 2.0)
                 for (xw, sgn), cnt in zip(((xc0 + fx, +1.0), (xc1 - fx, -1.0)),
                                           _distribute(r.qty, 2)):
                     for z in _line(zfl + T + 3.0, H - 3.0, cnt):
@@ -1804,8 +1815,8 @@ def _boxy_inlet_geometry(bars, params_raw, template) -> Geometry3D:
         faces += box_faces(0, 0, H, T, Y, H + curb_h)
     if Lext:
         depth = float(params_raw.get("ext_depth_in") or 24.0)
-        wi = next((r.leg_b_in for r in ext_rows
-                   if r.shape == "U" and r.leg_b_in), 30.0)
+        wi = next((u_bar_legs(r)[1] for r in ext_rows
+                   if r.shape == "U" and u_bar_legs(r)[1]), 30.0)
         wc = min(wi + 2.0 * T, X)
         xc0, xc1 = (X - wc) / 2.0, (X + wc) / 2.0
         zfl = H - depth - T
@@ -1934,14 +1945,15 @@ def _l_headwall_geometry(bars, params_raw) -> Geometry3D:
         g = BarGroup("WS-wall", r.mark, r.size, 92, r.qty)
         zw = F + H * 0.55
         nm, nr = split(r.qty)
+        ta, body, tg = u_bar_legs(r)
         for y in _line(6, L1 - 6, nm):
-            g.polylines.append([(C + 1.5, y, zw - r.leg_a_in), (C + 1.5, y, zw),
-                                (C + 1.5 + r.leg_b_in, y, zw),
-                                (C + 1.5 + r.leg_b_in, y, zw - r.leg_g_in)])
+            g.polylines.append([(C + 1.5, y, zw - ta), (C + 1.5, y, zw),
+                                (C + 1.5 + body, y, zw),
+                                (C + 1.5 + body, y, zw - tg)])
         for x in _line(6, L2 - 6, nr) if nr else []:
-            g.polylines.append([(x, C + 1.5, zw - r.leg_a_in), (x, C + 1.5, zw),
-                                (x, C + 1.5 + r.leg_b_in, zw),
-                                (x, C + 1.5 + r.leg_b_in, zw - r.leg_g_in)])
+            g.polylines.append([(x, C + 1.5, zw - ta), (x, C + 1.5, zw),
+                                (x, C + 1.5 + body, zw),
+                                (x, C + 1.5 + body, zw - tg)])
         groups.append(g)
     for r in by_rule.get("rule_lhw_st_bars", []):
         g = BarGroup("ST-ftg", r.mark, r.size, 40, r.qty)
@@ -1961,7 +1973,8 @@ def _l_headwall_geometry(bars, params_raw) -> Geometry3D:
         tow = "top-of-wall" in (r.notes or "").lower() or "tow" in (r.notes or "").lower()
         g = BarGroup("COR-tow" if tow else "COR-horiz", r.mark, r.size,
                      210 if tow else 141, r.qty)
-        la, lb = r.leg_a_in or 27.0, r.leg_b_in or 27.0
+        la, lb = l_bar_legs(r)
+        la, lb = la or 27.0, lb or 27.0
         zs = [Htot - 2.5] * r.qty if tow else _line(F + 5, Htot - 6, r.qty)
         for z in zs:
             g.polylines.append([(xc, min(3.0 + la, L1 - 2), z), (xc, yc, z),
@@ -2020,12 +2033,23 @@ _SLAB_DIMS = {
 def _bent_legs(r):
     """Engine bend dims for a hooked mat bar: (main B, [start leg A, end leg G]).
     None when the bar is not bent or its legs are unresolved (main only)."""
-    if (r.shape or "") not in ("U", "L") or not getattr(r, "leg_b_in", None) or not getattr(r, "leg_a_in", None):
+    shape = r.shape or ""
+    if shape == "U":
+        first, main, last = u_bar_legs(r)
+    elif shape == "L":
+        if str(r.bend_type or "").strip() == "17":
+            main, first = l_bar_legs(r)     # type 17: C the main run, B the turned leg
+        else:
+            first, main = r.leg_a_in, r.leg_b_in
+        last = None
+    else:
+        return None
+    if not main or not first:
         return None
     if "edge" in (r.source_rule or "").lower():
         return None     # edge returns turn horizontally round a corner; drawn as runs only (see run/B below)
-    legs = [r.leg_a_in] + ([r.leg_g_in] if (r.shape == "U" and getattr(r, "leg_g_in", None)) else [])
-    return r.leg_b_in, legs
+    legs = [first] + ([last] if last else [])
+    return main, legs
 
 
 def _hook_drop(bars, T, cover):

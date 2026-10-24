@@ -128,7 +128,7 @@ def test_hook_leg_from_depth_through_template_with_provenance():
 def test_rule_ignores_drawn_clears():
     """Switchboard section draws 2\" top / 3\" bottom clear; the rule stays depth - 6."""
     g1 = _rows(mats="double", slab_thickness_in=22, cover_in=3.0, mat_ends=mh.END_BOTH, hooked_edge_depth_in=22)[0]
-    assert g1.leg_a_in == 16
+    assert (g1.bend_type, g1.leg_b_in, g1.leg_d_in) == ("17", 16, 16)   # 1'-4" legs: type 17
 
 
 @pytest.mark.parametrize("depth", [6, 5.5, 3])
@@ -158,7 +158,7 @@ def test_straight_ignores_depth():
 def test_depth_rule_applies_to_both_mats_when_bottom_hooked():
     rows = _rows(mats="double", slab_thickness_in=22, mat_ends=mh.END_BOTH, hooked_edge_depth_in=22)
     g1 = [b for b in rows if b.source_rule == "rule_sog_long_bars"]
-    assert len(g1) == 1 and g1[0].qty == 8 and g1[0].leg_a_in == 16          # T&B identical
+    assert len(g1) == 1 and g1[0].qty == 8 and g1[0].leg_b_in == 16          # T&B identical (type 17 B)
 
 
 # ── explicit minimum count (drawing constraint, not a rule) ────────────────

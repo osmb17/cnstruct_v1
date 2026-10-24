@@ -180,6 +180,15 @@ bend_reduce("shape_4", "#5")  # 4 bends (closed hoop) → 6.0"
 
 Stock = sum of all leg dimensions − bend_reduce(shape, size)
 
+### Bend type 17 (Dane, 2026-10-23)
+Rules still write L-bars as type 1 (A, B) and U-bars as type 2 (A, B, G).
+`calculator._apply_dane_bend_types` relabels after the merge: a type 1 L becomes
+type 17 with C = long leg, B = short leg, D blank; a U whose tails are both
+>= 1'-0" becomes type 17 with B/D = tails, C = body. Shorter-tail U-bars stay
+type 2. Cut length and weight do not move (`test_bend_type17.py` sweeps every
+template). Drawing code reads legs through `bend_types.u_bar_legs` /
+`l_bar_legs`, never `leg_a_in` directly, so either labelling draws the same.
+
 ---
 
 ## Template Accuracy Status (as of 2026-07-05; re-date after next audit — all rows are Caltrans)

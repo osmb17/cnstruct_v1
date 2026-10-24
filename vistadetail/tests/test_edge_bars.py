@@ -39,9 +39,10 @@ def test_gmz_straight_control():
 def test_u_per_side_1s3():
     rows = _edge(edge_bars_per_side=1, edge_corner_continuity="required", edge_fab_form=eb.FORM_U,
                  edge_return_in=24, edge_return_provenance=eb.RET_DRAWING)
-    u = sorted(rows, key=lambda b: -b.leg_b_in)
-    assert [(b.qty, b.shape, b.bend_type, b.leg_a_in, b.leg_b_in, b.leg_g_in) for b in u] == \
-        [(2, "U", "2", 24, 96, 24), (2, "U", "2", 24, 43, 24)]
+    u = sorted(rows, key=lambda b: -b.leg_c_in)
+    # 2'-0" returns: type 17 (Dane 10-23), B/D = returns, C = run.
+    assert [(b.qty, b.shape, b.bend_type, b.leg_b_in, b.leg_c_in, b.leg_d_in) for b in u] == \
+        [(2, "U", "17", 24, 96, 24), (2, "U", "17", 24, 43, 24)]
     assert u[0].length_in == 96 + 48 - bend_reduce("shape_2", "#4")
     assert not any(b.review_flag for b in rows)
 

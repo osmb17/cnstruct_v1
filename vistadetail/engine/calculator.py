@@ -15,7 +15,7 @@ Flow:
 
 from __future__ import annotations
 
-from vistadetail.engine.bend_types import validate_bar_row_dims
+from vistadetail.engine.bend_types import to_dane_bend_type, validate_bar_row_dims
 from vistadetail.engine.claude_assistant import call_claude_for_notes
 from vistadetail.engine.gold_overrides import load_gold_override
 from vistadetail.engine.reasoning_logger import ReasoningLogger
@@ -99,6 +99,11 @@ def generate_barlist(
         all_bars = [b for b in all_bars if b.qty > 0]
 
     all_bars = _merge_identical(all_bars)
+
+    # ── 3-. Dane's bend types (2026-10-23) ────────────────────────────────
+    # Right-angle bars and long-tail U-bars are called type 17 (B, C, D).
+    # Relabel only: the bends, cut length and weight are unchanged.
+    _apply_dane_bend_types(all_bars, log)
 
     # ── 3a. Scale to the structure count ─────────────────────────────────
     # Rules build ONE unit. The multiplier is applied here, once, so every
@@ -485,6 +490,19 @@ def _apply_numeric_marks(bars: list[BarRow]) -> None:
         n = counters.get((size_num, straight), 0)
         bar.mark = ("S" if straight else "") + str(size_num * 100 + n)
         counters[(size_num, straight)] = n + 1
+
+
+def _apply_dane_bend_types(bars: list[BarRow], log: ReasoningLogger) -> int:
+    """Relabel right-angle and long-tail U-bars to type 17. Returns the count.
+
+    See ``bend_types.to_dane_bend_type``. Runs before the bend-dimension gate,
+    which then checks the new letters against the type 17 chart.
+    """
+    changed = [b for b in bars if to_dane_bend_type(b)]
+    if changed:
+        log.step(f"Bend type 17 (Dane 10-23): {len(changed)} row(s) relabelled "
+                 f"— {', '.join(b.mark or b.source_rule for b in changed)}")
+    return len(changed)
 
 
 def _apply_refs(bars: list[BarRow]) -> None:

@@ -1276,6 +1276,9 @@ export interface BendShapes {
   // that figure is the wrong picture (a ring is typed bend 10, but the type 10
   // figure is a D-shape half-circle hoop).
   path_first?: string[]
+  // Bend types whose own leg path beats the shape's: a type 17 bar is still
+  // shape "U" or "L", but its legs are lettered B, C, D rather than A, B, G.
+  type_first?: string[]
   // Where each dimension letter sits on its bend-type figure, as a fraction of
   // the image. The letters are drawn into the artwork; these say where to put
   // this bar's value so it lands beside the matching letter.
