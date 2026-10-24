@@ -7,6 +7,9 @@ interface Props {
   values: FormState
   onChange: (name: string, value: FormValue) => void
   layout?: TemplateLayout
+  /** Fields waiting for the detailer's confirmation (e.g. a Cage Callout
+   *  question): marked so a form value is never mistaken for a confirmed one. */
+  flagged?: ReadonlySet<string>
 }
 
 // Computed field (e.g. X Interior, H1). Read-only when it has no backing input;
@@ -146,12 +149,13 @@ function splitLabel(label: string, dropUnit: boolean): { name: string; aside: st
 
 // Render the right control for each field type. Values are kept as strings
 // (or booleans for checkboxes); the API + engine handle casting/validation.
-function Field({ field, value, onChange, label, aside: asideOverride }: {
+function Field({ field, value, onChange, label, aside: asideOverride, flagged = false }: {
   field: InputField
   value: FormValue
   onChange: (v: FormValue) => void
   label?: string
   aside?: string
+  flagged?: boolean
 }) {
   const id = `f_${field.name}`
   const kind = valueKind(field)
@@ -224,10 +228,11 @@ function Field({ field, value, onChange, label, aside: asideOverride }: {
   }
 
   return (
-    <div className={`field ${isBool ? 'field-inline' : ''}`} data-kind={kind}>
+    <div className={`field ${isBool ? 'field-inline' : ''}${flagged ? ' needs-confirm' : ''}`} data-kind={kind}>
       <label htmlFor={id} title={field.hint || undefined}>
         <EngineeringLabel label={shown} />
         {aside && <small className="field-aside">{aside}</small>}
+        {flagged && <small className="field-flag">to confirm</small>}
       </label>
       {unit ? (
         <span className="field-value">
@@ -241,21 +246,30 @@ function Field({ field, value, onChange, label, aside: asideOverride }: {
   )
 }
 
-export default function DynamicForm({ fields, values, onChange, layout }: Props) {
+export default function DynamicForm({ fields, values, onChange, layout, flagged }: Props) {
   const byName = new Map(fields.map((f) => [f.name, f]))
 
   const renderSections = (items: { field: InputField; label?: string; aside?: string; derived?: DerivedField; group: string; key: string }[]) => {
-    const geometry = items.filter((item) => item.derived || propertySection(item.field, item.group) === 'geometry')
-    const configuration = items.filter((item) => !item.derived && propertySection(item.field, item.group) === 'configuration')
+    // A field the schema groups as "Additional Configuration" gets its own
+    // section after Configuration (presentation only; the API sets the group).
+    const isAdditional = (item: (typeof items)[number]) =>
+      !item.derived && /^additional configuration$/i.test(item.group)
+    const geometry = items.filter((item) => !isAdditional(item)
+      && (item.derived || propertySection(item.field, item.group) === 'geometry'))
+    const configuration = items.filter((item) => !isAdditional(item) && !item.derived
+      && propertySection(item.field, item.group) === 'configuration')
+    const additional = items.filter(isAdditional)
     const renderItem = (item: (typeof items)[number]) => item.derived
       ? <DerivedFieldView key={item.key} field={item.derived} values={values} onChange={onChange} />
       : <Field key={item.key} field={item.field} label={item.label} aside={item.aside}
+          flagged={flagged?.has(item.field.name) ?? false}
           value={values[item.field.name] ?? ''} onChange={(v) => onChange(item.field.name, v)} />
     return ([
       ['Geometry', geometry],
       ['Configuration', configuration],
+      ['Additional Configuration', additional],
     ] as const).filter(([, sectionItems]) => sectionItems.length > 0).map(([name, sectionItems]) => (
-      <div key={name} className={`form-group form-group--${name.toLowerCase()}`}>
+      <div key={name} className={`form-group form-group--${name.toLowerCase().replace(/\s+/g, '-')}`}>
         <div className="form-group-label">{name}</div>
         <div className="form-grid">{sectionItems.map(renderItem)}</div>
       </div>

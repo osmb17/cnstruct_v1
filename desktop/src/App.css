@@ -4832,13 +4832,137 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
    saying what was read. Sits above the form so it fills the fields below. */
 .cage-callout { margin-bottom: 14px; }
 .cage-callout input { font-family: inherit; }
+.cage-callout textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 4.5em;
+  resize: vertical;
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #d2d2d7);
+  background: var(--panel, #fff);
+  color: var(--ink, #1d1d1f);
+}
+.cage-callout textarea:focus { outline: none; border-color: var(--accent); }
+.cage-callout-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0 6px;
+}
+.btn-callout-apply {
+  padding: 7px 14px;
+  background: var(--ink, #1d1d1f);
+  color: var(--panel, #fff);
+  border: 1px solid var(--ink, #1d1d1f);
+  border-radius: 0;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+}
+.btn-callout-apply:disabled { opacity: 0.45; cursor: default; }
+.cage-callout-hint { font-size: 11px; color: var(--muted, #6e6e73); }
 .cage-callout-receipt {
   font-size: 12px;
   line-height: 1.5;
   color: var(--muted, #6e6e73);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-.cage-callout-understood { font-weight: 500; }
-.cage-callout-leftover { opacity: 0.8; }
+.cage-callout-understood { font-weight: 500; color: var(--ink, #1d1d1f); }
+.cage-callout-understood { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.cage-callout-item b { font-weight: 600; }
+.cage-callout-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--ink, #1d1d1f);
+}
+.cage-callout-tag--confirm, .cage-callout-tag--missing { color: #a15c00; }
+.cage-callout-confirm {
+  border-left: 3px solid #e3a008;
+  padding: 4px 0 4px 8px;
+  color: var(--ink, #1d1d1f);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cage-callout-options { display: flex; flex-direction: column; gap: 4px; }
+.btn-callout-option {
+  text-align: left;
+  padding: 5px 8px;
+  background: var(--panel, #fff);
+  color: var(--ink, #1d1d1f);
+  border: 1px dashed var(--accent);
+  border-radius: 0;
+  font-size: 12px;
+  cursor: pointer;
+}
+.btn-callout-option:hover { background: #f4f4f4; }
+.cage-callout-resolved { font-weight: 500; }
+.cage-callout-error { color: #b42318; }
+.cage-callout-leftover, .cage-callout-notes { opacity: 0.85; }
+.cage-callout-pending {
+  font-weight: 600;
+  color: #a15c00;
+}
+.cage-callout-confirm.is-done { border-left-color: var(--line, #d4d4d4); opacity: 0.85; }
+.btn-callout-option:disabled { opacity: 0.5; cursor: default; }
+/* The Cage Callout textarea gets the full column: label above, box below. */
+.layout .cage-callout .field,
+.cage-callout .field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  border-bottom: none;
+  min-height: 0;
+}
+/* A form value that is waiting for a callout decision is not a confirmed one. */
+.field.needs-confirm { box-shadow: inset 3px 0 0 #e3a008; padding-left: 8px; }
+.field-flag {
+  margin-left: 6px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #a15c00;
+}
+/* Held by an open callout question: solid, so a sticky (phone) button never
+   lets the fields behind it show through. */
+.btn-generate.is-held:disabled,
+.layout .btn-generate.is-held:disabled { opacity: 1; background: #a3a3a3; border-color: #a3a3a3; }
+/* Preview diagram while Cage Callout questions are open: a badge and a light
+   wash. The drawing itself is untouched. */
+.diagram-unconfirmed {
+  display: table;
+  margin: 0 auto 6px;
+  padding: 3px 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #7a4500;
+  background: #fff6e0;
+  border: 1px solid #e3a008;
+  pointer-events: none;
+}
+.diagram-stage.is-unconfirmed .diagram-img { opacity: 0.6; }
+.generate-held {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #a15c00;
+}
 
 /* ═══════════════════════════════════════════════════════════════════════════
    CLASSIC VISUAL SYSTEM · SLICE 1 · SETUP STATE

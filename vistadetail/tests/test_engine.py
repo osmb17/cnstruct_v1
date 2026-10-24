@@ -6906,9 +6906,18 @@ class TestCageCallout:
         assert f["ring_schedule"] == "bal@12" and f["ring_bar_size"] == "#4"
 
     def test_feet_diameter_and_tall(self):
-        """The gold barlist's own title: 5ft tall, 3ft wide, rings 16oc."""
-        f = self._p("cage 5ft tall 3ft wide, 4 #5 verts, #5 rings @16oc, 2 braces")["fields"]
-        assert f["hole_diameter_ft"] == 3.0 and f["cage_depth_ft"] == 5.0
+        """The gold barlist's own title: 5ft tall, 3ft wide, rings 16oc.
+
+        Changed 2026-10-24 (Waldo: do not silently assume a cage size is the
+        hole size): a callout whose subject is the CAGE is no longer filled
+        into the hole fields. Both readings are offered, and the "hole size"
+        reading still reproduces the gold title exactly (3ft hole, 5ft deep).
+        """
+        r = self._p("cage 5ft tall 3ft wide, 4 #5 verts, #5 rings @16oc, 2 braces")
+        f = r["fields"]
+        assert "hole_diameter_ft" not in f and "cage_depth_ft" not in f
+        (item,) = [c for c in r["needs_confirmation"] if c["id"] == "cage_dims"]
+        assert item["options"][0]["fields"] == {"hole_diameter_ft": 3.0, "cage_depth_ft": 5.0}
         assert f["ring_schedule"] == "bal@16"
 
     def test_cover_and_a_depth_zone(self):
