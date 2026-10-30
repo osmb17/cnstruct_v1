@@ -2237,7 +2237,10 @@ def build_geometry(template_name: str, bars, params_raw: dict) -> Geometry3D:
     fn = LAYOUT_REGISTRY.get(template_name)
     if fn is None:
         raise Unsupported3DTemplate(template_name)
-    return fn(bars, params_raw)
+    # Layouts read legs in the rules' type 1 / type 2 letter layout. The
+    # barlist prints type 17 (B, C, D) for the same bars, so map them back.
+    from vistadetail.engine.bend_convention import geometric_legs
+    return fn([geometric_legs(b) for b in bars], params_raw)
 
 
 # ---------------------------------------------------------------------------

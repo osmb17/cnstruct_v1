@@ -106,8 +106,12 @@ export default function BendDiagram({ bar }: { bar: Bar }) {
   // the only option that shows THIS bar rather than a picture of its type.
   // Shape first, then bend type: a shape can mean different geometry under
   // different types (C is a hooked straight bar under type 1, a hairpin under
-  // type 11), so the type-keyed path is the tie-breaker.
-  const path = geo.paths?.[bar.shape] ?? (typeNum ? geo.paths?.[typeNum] : undefined)
+  // type 11), so the type-keyed path is the tie-breaker. Types listed in
+  // type_path_first (17) win outright: their rows keep shape U/L, whose paths
+  // are lettered A/B/G, but the values sit under B/C/D.
+  const typeFirst = !!typeNum && (geo.type_path_first?.includes(typeNum) ?? false)
+  const path = (typeFirst ? geo.paths?.[typeNum] : undefined)
+    ?? geo.paths?.[bar.shape] ?? (typeNum ? geo.paths?.[typeNum] : undefined)
 
   const hasFigure = !!typeNum && (geo.figures?.includes(typeNum) ?? false)
   const shape = geo.shapes[bar.shape]

@@ -16,6 +16,7 @@ Flow:
 from __future__ import annotations
 
 from vistadetail.engine.bend_types import validate_bar_row_dims
+from vistadetail.engine.bend_convention import apply_bend_type_convention
 from vistadetail.engine.claude_assistant import call_claude_for_notes
 from vistadetail.engine.gold_overrides import load_gold_override
 from vistadetail.engine.reasoning_logger import ReasoningLogger
@@ -99,6 +100,11 @@ def generate_barlist(
         all_bars = [b for b in all_bars if b.qty > 0]
 
     all_bars = _merge_identical(all_bars)
+
+    # ── 3. (cont.) Shop bend-type convention (Dane, 2026-10-23) ──────────
+    # Right-angle L-bars print as type 17; U-bars with tails of 1'-0" or more
+    # print as type 17 (B, C, D). Relabels letters only — no length changes.
+    apply_bend_type_convention(all_bars, log)
 
     # ── 3a. Scale to the structure count ─────────────────────────────────
     # Rules build ONE unit. The multiplier is applied here, once, so every

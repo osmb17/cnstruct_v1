@@ -191,6 +191,14 @@ BEND_PATHS: dict[str, list[dict]] = {
              {"letter": "B", "dx": 1, "dy": 0},
              {"letter": "G", "dx": 0, "dy": 1}],
 
+    # Type 17, square U-channel (Dane's chart: B leg, C body, D leg). Used for
+    # U-bars with tails of 1'-0" or more and for right-angle L-bars, where D is
+    # blank and the skipped leg leaves B (foot) + C (long leg). Drawn the same
+    # way up as "U" so a type-2 and a type-17 U look alike on screen.
+    "17":   [{"letter": "B", "dx": 0, "dy": -1},
+             {"letter": "C", "dx": 1, "dy": 0},
+             {"letter": "D", "dx": 0, "dy": 1}],
+
     # Bar with a hook at one or both ends (bend types 1 and 8). A leg with no
     # value is skipped, so the same path draws a plain L and a both-ends hook.
     "L":    [{"letter": "A", "dx": 0, "dy": -1},
@@ -236,6 +244,10 @@ BEND_PATHS: dict[str, list[dict]] = {
 # bend type, because that figure is the wrong picture. Ring bars are typed bend
 # 10, but the type 10 figure is a D-shape half-circle hoop.
 PATH_FIRST_SHAPES: tuple[str, ...] = ("Rng",)
+
+# Bend types whose own path beats the shape's path. Type 17 rows keep shape
+# "U"/"L", whose paths are lettered A/B/G; the type-17 values live in B/C/D.
+TYPE_PATH_FIRST: tuple[str, ...] = ("17",)
 
 
 def bend_path(shape: str) -> list[dict] | None:
@@ -616,6 +628,7 @@ def bend_shape_geometry() -> dict:
         "figure_versions": bend_figure_versions(),
         "paths": BEND_PATHS,
         "path_first": list(PATH_FIRST_SHAPES),
+        "type_path_first": list(TYPE_PATH_FIRST),
         "shapes": {
             name: {
                 "lettered": name in LETTERED_SHAPES,
