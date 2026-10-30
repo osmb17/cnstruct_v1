@@ -5811,3 +5811,137 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 
 /* Weekly Review: one line per changed field of a Classic correction. */
 .gc-diff .gc-change { display: block; }
+
+/* ── Recent jobs (desktop top bar, Classic) ─────────────────────────────── */
+.recent-jobs { position: relative; }
+.recent-jobs-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 9px;
+  font-family: var(--cn-font-app);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--cn-ink);
+  background: transparent;
+  border: 1px solid var(--cn-rule);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.recent-jobs-btn:hover, .recent-jobs-btn[aria-expanded="true"] { border-color: var(--cn-ink); }
+.recent-jobs-btn:focus-visible { outline: 2px solid var(--cn-accent); outline-offset: 1px; }
+.recent-jobs-caret { font-size: 0.65rem; color: var(--cn-ink-muted); }
+.recent-jobs-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 60;
+  width: 300px;
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  padding: 4px 0;
+  background: var(--cn-sheet);
+  border: 1px solid var(--cn-rule);
+  border-radius: 2px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.recent-job {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 1px;
+  width: 100%;
+  padding: 7px 12px;
+  text-align: left;
+  font-family: var(--cn-font-app);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--cn-rule-light);
+  cursor: pointer;
+}
+.recent-job:hover:not(:disabled), .recent-job:focus-visible { background: var(--cn-selection); outline: none; }
+.recent-job.is-current { cursor: default; box-shadow: inset 2px 0 0 var(--cn-accent); }
+.recent-job-name {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--cn-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recent-job-open {
+  align-self: center;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cn-accent);
+}
+.recent-job-meta {
+  grid-column: 1 / -1;
+  font-size: 0.74rem;
+  color: var(--cn-ink-secondary);   /* small text on white: muted grey is below 4.5:1 */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recent-jobs-empty { margin: 0; padding: 10px 12px; font-size: 0.8rem; color: var(--cn-ink-secondary); }
+.recent-jobs-all {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  font-family: var(--cn-font-app);
+  font-size: 0.8rem;
+  color: var(--cn-ink-secondary);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.recent-jobs-all:hover, .recent-jobs-all:focus-visible { color: var(--cn-ink); background: var(--cn-selection); outline: none; }
+
+/* ── Draft recovery strip (Classic, Phase 1E) ───────────────────────────── */
+.draft-banner {
+  /* Above full-screen overlays (z-index 1000), so recovery stays reachable
+     while the Caltrans table picker is open. Overlays start below it. */
+  position: relative;
+  z-index: 1001;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 20px;
+  background: var(--cn-panel);
+  border-bottom: 1px solid var(--cn-rule);
+  font-family: var(--cn-font-app);
+  font-size: 0.8rem;
+  color: var(--cn-ink);
+}
+.draft-line { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.draft-line.is-warning { color: var(--cn-warning); }
+.draft-line.is-meta { min-height: 22px; color: var(--cn-ink-secondary); }
+.draft-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draft-text strong { font-weight: 600; }
+.draft-btn {
+  flex: none;
+  min-height: 26px;
+  padding: 0 9px;
+  font-family: var(--cn-font-app);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--cn-ink);
+  background: transparent;
+  border: 1px solid var(--cn-rule);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.draft-btn:hover { border-color: var(--cn-ink); }
+.draft-btn:focus-visible { outline: 2px solid var(--cn-accent); outline-offset: 1px; }
+.draft-btn.is-primary { color: #fff; background: var(--cn-ink); border-color: var(--cn-ink); }
+.draft-btn.is-link { border: 0; padding: 0; font-weight: 500; color: var(--cn-ink-secondary); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 700px) {
+  .draft-banner { padding: 6px 12px; }
+  .draft-line { flex-wrap: wrap; }
+  .draft-text { white-space: normal; flex-basis: 100%; }
+}
+
+.history-overlay { padding-top: max(80px, calc(var(--cn-draft-banner-bottom, 0px) + 16px)); }

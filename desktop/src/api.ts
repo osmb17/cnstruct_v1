@@ -163,6 +163,20 @@ export async function fetchTemplatesReady(
   throw lastErr
 }
 
+// The stored engine run behind a Classic barlist (read-only). Used to check a
+// restored draft's run still exists and matches before approval or export.
+export interface ClassicSourceRecord {
+  id: string
+  kind: string
+  template: string
+  inputs: FormState
+  source_input_revision: string
+  engine_version: string
+}
+export async function getClassicEvidence(id: string): Promise<ClassicSourceRecord> {
+  return getJSON<ClassicSourceRecord>(`/api/classic/evidence/${encodeURIComponent(id)}`)
+}
+
 export async function fetchTemplateSchema(name: string): Promise<TemplateSchema> {
   return getJSON<TemplateSchema>(`/api/templates/${encodeURIComponent(name)}`)
 }
@@ -561,6 +575,23 @@ export interface HistoryRun {
   mark_count: number
   total_bars: number
   total_weight_lb: number
+  // The engine run behind this saved structure, and its latest detailer
+  // approval (Review & Correct -> Done). rows only when status is "current".
+  source_run_id?: string | null
+  approved?: ApprovedState | null
+}
+
+export type ApprovedStatus = 'current' | 'superseded' | 'inputs_changed' | 'engine_changed' | 'missing'
+
+export interface ApprovedState {
+  status: ApprovedStatus
+  approved_id: string
+  approved_at?: string | null
+  approved_by?: string | null
+  review_id?: number | null
+  source_run_id?: string
+  source_input_revision?: string
+  rows?: Bar[]
 }
 
 export async function saveRun(
@@ -568,14 +599,44 @@ export async function saveRun(
   inputs: FormState,
   jobInfo: Record<string, string>,
   summary: { mark_count: number; total_bars: number; total_weight_lb: number },
+  sourceRunId?: string,
 ): Promise<number> {
   const res = await fetch(`${BASE}/api/history`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-    body: JSON.stringify({ template, inputs, job_info: jobInfo, ...summary }),
+    body: JSON.stringify({ template, inputs, job_info: jobInfo, ...summary,
+      ...(sourceRunId ? { source_run_id: sourceRunId } : {}) }),
   })
   if (!res.ok) throw await apiError(res)
   return (await res.json()).id as number
+}
+
+// Review & Correct -> Done: persist the complete approved rows with the saved
+// structure. The server validates them exactly like an export (stale inputs /
+// engine version -> error) and never touches the engine's own result.
+export async function approveRun(req: {
+  template: string
+  inputs: FormState
+  jobInfo: Record<string, string>
+  bars: Bar[]
+  sourceRunId: string
+  sourceInputRevision?: string
+  reviewId?: number | null
+  approvedBy: string
+  summary: { mark_count: number; total_bars: number; total_weight_lb: number }
+}): Promise<{ id: number; approved_id: string }> {
+  const res = await fetch(`${BASE}/api/history/approve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({
+      template: req.template, inputs: req.inputs, job_info: req.jobInfo, call_ai: false,
+      bars: req.bars, edited_by: req.approvedBy,
+      source_run_id: req.sourceRunId, source_input_revision: req.sourceInputRevision,
+      review_id: req.reviewId ?? null, ...req.summary,
+    }),
+  })
+  if (!res.ok) throw await apiError(res)
+  return res.json()
 }
 
 export async function listHistory(): Promise<HistoryEntry[]> {

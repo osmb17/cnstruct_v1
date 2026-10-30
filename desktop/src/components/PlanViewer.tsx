@@ -265,6 +265,9 @@ export default function PlanViewer({
   // Escape cancels the current operation, then clears the selection.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // A mounted workspace may be hidden while the detailer uses another
+      // mode. Enter/Escape there must not commit or discard this plan's draft.
+      if (canvasRef.current?.closest('[hidden]')) return
       if (e.key === 'Enter' && chain.length && !noteDraft && pendingCal == null) {
         commitChain(); return
       }

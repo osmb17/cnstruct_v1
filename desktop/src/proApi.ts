@@ -19,14 +19,23 @@ async function clerkHeaders(): Promise<Record<string, string>> {
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
-// Shared API key for a hosted PRO backend (CNSTRUCT_API_KEY server-side).
-// Sent as X-API-Key on fetches; appended as ?api_key= on plain <a>/<img> URLs,
-// which cannot carry headers. Empty (local dev) sends nothing. Bundle-visible,
-// so it deters abuse rather than being a secret — see docs/DEPLOY_PRO.md.
+// Identity for the PRO backend is the signed-in user's Clerk session, sent as
+// a Bearer token on every call; PRO checks it and enforces job ownership.
+//
+// LEGACY, being removed: VITE_PRO_API_KEY was a shared key compiled into this
+// bundle (readable by anyone), so it never identified a user. It is still
+// sent while it is configured so this build keeps working against the PRO
+// release that predates Clerk auth; the auth-enabled PRO ignores it. Remove
+// VITE_PRO_API_KEY from the Vercel project once PRO is on Clerk auth — the
+// build then sends only the session token.
 const PRO_API_KEY = ((import.meta.env.VITE_PRO_API_KEY as string | undefined) ?? '').trim()
 
-function proHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  return PRO_API_KEY ? { 'X-API-Key': PRO_API_KEY, ...extra } : extra
+async function proHeaders(extra: Record<string, string> = {}): Promise<Record<string, string>> {
+  return {
+    ...(await clerkHeaders()),
+    ...(PRO_API_KEY ? { 'X-API-Key': PRO_API_KEY } : {}),
+    ...extra,
+  }
 }
 
 function withKey(url: string): string {
@@ -36,17 +45,21 @@ function withKey(url: string): string {
 
 // ── Signed job URLs ──────────────────────────────────────────────────────────
 // The sheet image, the xlsx export and artifact downloads are loaded by the
-// browser itself (<img src>, <a href>), which cannot carry a header — the whole
-// reason the shared key was appended to the URL and therefore had to ship in
-// this bundle, readable by anyone viewing source.
+// browser itself (<img src>, <a href>), which cannot carry a header.
 //
-// Instead the main API, which already verifies the Clerk session, mints a
-// signature for one job that expires in minutes. Tokens are cached per job so
-// opening a job costs one round trip, not one per page, and the browser still
-// loads sheet images straight from the PRO backend rather than through a proxy.
-interface JobToken { query: string; fetchedAt: number }
+// The PRO backend mints one read-only signature PER RESOURCE ("pages/3",
+// "download/barlist.csv", "export/xlsx"), only for the job's owner, valid
+// minutes and only for GET (GET /jobs/{id}/link-token). One round trip signs
+// every sheet rendered so far plus the downloads; a sheet rendered later has no
+// signature yet, fails to load, and the viewer re-mints (refreshJobToken).
+//
+// TRANSITION ONLY (delete with PRO_API_KEY): a PRO release that predates
+// owner-checked links has no link-token route; then the main API's retired
+// job-token route is tried (it now answers enabled=false) and, last, the
+// legacy key. Neither works against the auth-enabled PRO.
+interface JobToken { links?: Record<string, string>; query?: string; fetchedAt: number }
 const jobTokens = new Map<string, JobToken>()
-// The server signs for 15 minutes (api/pro_signing.py DEFAULT_TTL_SECONDS).
+// PRO signs for 15 minutes (src/pro_auth.py LINK_TTL_SECONDS).
 // Re-mint well inside that so a URL built from the cache always has time left.
 const TOKEN_REUSE_MS = 10 * 60 * 1000
 
@@ -64,26 +77,45 @@ export async function primeProJobToken(
 ): Promise<void> {
   const cached = jobTokens.get(jobId)
   if (!opts.force && cached && Date.now() - cached.fetchedAt < TOKEN_REUSE_MS) return
-  try {
-    const res = await fetch(
-      `${API_BASE}/api/pro/job-token/${encodeURIComponent(jobId)}`,
-      { headers: await clerkHeaders() },
-    )
-    if (!res.ok) return
-    const d = (await res.json()) as { enabled?: boolean; query?: string }
-    // enabled=false means no shared secret is configured; leaving the cache
-    // empty falls the URL builders back to the key, so PRO keeps working.
-    if (d.enabled && d.query) jobTokens.set(jobId, { query: d.query, fetchedAt: Date.now() })
-  } catch {
-    /* fall back to the key */
+  const sources = [
+    // Owner-checked, read-only link minted by PRO itself.
+    async () => fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/link-token`,
+      { headers: await proHeaders() }),
+    // Pre-auth PRO releases only: the main API's (now retired) signer.
+    async () => fetch(`${API_BASE}/api/pro/job-token/${encodeURIComponent(jobId)}`,
+      { headers: await clerkHeaders() }),
+  ]
+  for (const source of sources) {
+    try {
+      const res = await source()
+      if (!res.ok) continue
+      const d = (await res.json()) as { enabled?: boolean; links?: Record<string, string>; query?: string }
+      if (d.enabled && d.links) {
+        jobTokens.set(jobId, { links: d.links, fetchedAt: Date.now() })
+        return
+      }
+      if (d.enabled && d.query) {
+        jobTokens.set(jobId, { query: d.query, fetchedAt: Date.now() })
+        return
+      }
+    } catch {
+      /* try the next source; with none, the URL falls back to the legacy key */
+    }
   }
 }
 
-// Signature when we hold one for this job, otherwise the old key. Never both.
-function withJobAuth(url: string, jobId: string): string {
+// The signature for exactly this resource when we hold one; a job-wide legacy
+// query from a pre-auth release; otherwise the legacy key (only while
+// VITE_PRO_API_KEY is configured). Never more than one of them.
+function withJobAuth(url: string, jobId: string, resource: string): string {
   const tok = jobTokens.get(jobId)
-  if (!tok) return withKey(url)
-  return `${url}${url.includes('?') ? '&' : '?'}${tok.query}`
+  const add = (q: string) => `${url}${url.includes('?') ? '&' : '?'}${q}`
+  if (tok?.links) {
+    const q = tok.links[resource]
+    return q ? add(q) : url
+  }
+  if (tok?.query) return add(tok.query)
+  return withKey(url)
 }
 
 export class ProApiError extends Error {
@@ -204,7 +236,7 @@ export async function uploadProJob(file: File, opts: UploadProJobOpts = {}): Pro
   fd.append('ocr', opts.ocr ? 'true' : 'false')
   fd.append('pages', opts.pages ?? '')
   fd.append('extract', opts.extract === false ? 'false' : 'true')
-  const res = await fetch(`${PRO_BASE}/api/v1/jobs/upload`, { method: 'POST', headers: proHeaders(), body: fd })
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/upload`, { method: 'POST', headers: await proHeaders(), body: fd })
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<ProJob>
 }
@@ -215,26 +247,26 @@ export async function uploadProJob(file: File, opts: UploadProJobOpts = {}): Pro
 export async function extractProJob(jobId: string): Promise<ProJob> {
   const res = await fetch(
     `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/extract`,
-    { method: 'POST', headers: proHeaders() },
+    { method: 'POST', headers: await proHeaders() },
   )
   if (!res.ok) throw new ProApiError(res.status, await proErrorText(res))
   return res.json() as Promise<ProJob>
 }
 
 export async function getProJob(jobId: string): Promise<ProJob> {
-  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}`, { headers: proHeaders() })
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}`, { headers: await proHeaders() })
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<ProJob>
 }
 
 export async function listProJobs(limit = 20): Promise<ProJob[]> {
-  const res = await fetch(`${PRO_BASE}/api/v1/jobs?limit=${limit}`, { headers: proHeaders() })
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs?limit=${limit}`, { headers: await proHeaders() })
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<ProJob[]>
 }
 
 export async function getProArtifacts(jobId: string): Promise<ProArtifact[]> {
-  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/artifacts`, { headers: proHeaders() })
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/artifacts`, { headers: await proHeaders() })
   if (!res.ok) throw await proError(res)
   const data = (await res.json()) as { artifacts?: ProArtifact[] | null }
   // Defensive: a missing/null artifacts field must not white-screen the PRO
@@ -254,7 +286,7 @@ export interface ProProgressEvent {
 }
 
 export async function getProProgress(jobId: string): Promise<ProProgressEvent | null> {
-  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/progress`, { headers: proHeaders() })
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/progress`, { headers: await proHeaders() })
   if (!res.ok) throw await proError(res)
   const data = (await res.json()) as { latest_event?: ProProgressEvent | null }
   return data.latest_event ?? null
@@ -269,7 +301,7 @@ export async function getProAudit(jobId: string): Promise<unknown> {
   try {
     const res = await fetch(
       `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/download/audit.json`,
-      { headers: proHeaders() },
+      { headers: await proHeaders() },
     )
     return res.ok ? await res.json() : null
   } catch {
@@ -316,7 +348,7 @@ export async function getProEngineReview(jobId: string): Promise<ProEngineReview
   try {
     const res = await fetch(
       `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/engine-review`,
-      { headers: proHeaders() },
+      { headers: await proHeaders() },
     )
     if (!res.ok) return []
     const body = await res.json()
@@ -378,7 +410,7 @@ export async function reviewProRow(
 ): Promise<RowReviewResult> {
   const res = await fetch(
     `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows/${rowIdx}/review`,
-    { method: 'POST', headers: proHeaders({ 'content-type': 'application/json' }), body: JSON.stringify(body) },
+    { method: 'POST', headers: await proHeaders({ 'content-type': 'application/json' }), body: JSON.stringify(body) },
   )
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<RowReviewResult>
@@ -387,7 +419,7 @@ export async function reviewProRow(
 export async function clearProRowReview(jobId: string, rowIdx: number): Promise<void> {
   const res = await fetch(
     `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows/${rowIdx}/review`,
-    { method: 'DELETE', headers: proHeaders() },
+    { method: 'DELETE', headers: await proHeaders() },
   )
   if (!res.ok) throw await proError(res)
 }
@@ -409,7 +441,7 @@ export interface ProSheetIdentity {
 export async function getProSheets(jobId: string): Promise<ProSheetIdentity[]> {
   try {
     const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/sheets`,
-      { headers: proHeaders() })
+      { headers: await proHeaders() })
     if (!res.ok) return []
     const data = (await res.json()) as { sheets?: ProSheetIdentity[] }
     return data.sheets ?? []
@@ -421,7 +453,7 @@ export async function getProSheets(jobId: string): Promise<ProSheetIdentity[]> {
 export async function getProRows(
   jobId: string,
 ): Promise<{ total: number; rows: ProRow[]; engine_review?: ProEngineReview[] }> {
-  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows`, { headers: proHeaders() })
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows`, { headers: await proHeaders() })
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<{ total: number; rows: ProRow[]; engine_review?: ProEngineReview[] }>
 }
@@ -430,21 +462,23 @@ export async function getProRows(
 // "/api/v1/jobs/CN_.../download/barlist.csv") — resolve it against PRO_BASE.
 export function proArtifactUrl(downloadUrl: string): string {
   // download_url carries the job id: /api/v1/jobs/<id>/download/<name>
-  const jobId = decodeURIComponent(downloadUrl.split('/')[4] ?? '')
-  return withJobAuth(`${PRO_BASE}${downloadUrl}`, jobId)
+  const parts = downloadUrl.split('/')
+  const jobId = decodeURIComponent(parts[4] ?? '')
+  const name = decodeURIComponent(parts[6] ?? '')
+  return withJobAuth(`${PRO_BASE}${downloadUrl}`, jobId, `download/${name}`)
 }
 
 // Rendered page image (page is 1-based) — the source drawing for the
 // evidence-linked review view.
 export function proPageImageUrl(jobId: string, page: number): string {
   return withJobAuth(
-    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/pages/${page}`, jobId)
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/pages/${page}`, jobId, `pages/${page}`)
 }
 
 // On-the-fly Excel export of the barlist (openpyxl server-side).
 export function proXlsxUrl(jobId: string): string {
   return withJobAuth(
-    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/export/xlsx`, jobId)
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/export/xlsx`, jobId, 'export/xlsx')
 }
 
 // Override one field of one barlist row. Overrides persist in the job store
@@ -462,7 +496,7 @@ export async function overrideProRow(
 ): Promise<void> {
   const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows/${rowIdx}`, {
     method: 'PATCH',
-    headers: proHeaders({ 'Content-Type': 'application/json' }),
+    headers: await proHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ field, new_value: newValue, feed_to_gold: feedToGold, note }),
   })
   if (!res.ok) throw await proError(res)
@@ -505,7 +539,7 @@ export interface FeedbackCorrectionKey {
 }
 
 export async function listFeedback(): Promise<{ corrections: FeedbackCorrection[]; jobFeedback: JobFeedback[] }> {
-  const res = await fetch(`${PRO_BASE}/api/v1/feedback/corrections`, { headers: proHeaders() })
+  const res = await fetch(`${PRO_BASE}/api/v1/feedback/corrections`, { headers: await proHeaders() })
   if (!res.ok) throw await proError(res)
   const data = (await res.json()) as { corrections: FeedbackCorrection[]; job_feedback: JobFeedback[] }
   return { corrections: data.corrections, jobFeedback: data.job_feedback }
@@ -517,7 +551,7 @@ export async function triageFeedback(
 ): Promise<number> {
   const res = await fetch(`${PRO_BASE}/api/v1/feedback/corrections/triage`, {
     method: 'POST',
-    headers: proHeaders({ 'Content-Type': 'application/json' }),
+    headers: await proHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ items, status }),
   })
   if (!res.ok) throw await proError(res)
@@ -528,7 +562,7 @@ export async function triageFeedback(
 // Rebuild the retrieval corpus from the gold-triaged edits — the moment
 // approved feedback starts influencing future takeoffs.
 export async function rebuildFeedbackCorpus(): Promise<{ entries: number; corpus_path: string }> {
-  const res = await fetch(`${PRO_BASE}/api/v1/feedback/corpus/rebuild`, { method: 'POST', headers: proHeaders() })
+  const res = await fetch(`${PRO_BASE}/api/v1/feedback/corpus/rebuild`, { method: 'POST', headers: await proHeaders() })
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<{ entries: number; corpus_path: string }>
 }
@@ -554,7 +588,7 @@ export interface BugItem {
 
 export async function listBugs(status?: BugStatus): Promise<{ bugs: BugItem[]; open: number }> {
   const qs = status ? `?status=${status}` : ''
-  const res = await fetch(`${PRO_BASE}/api/v1/bugs${qs}`, { headers: proHeaders() })
+  const res = await fetch(`${PRO_BASE}/api/v1/bugs${qs}`, { headers: await proHeaders() })
   if (!res.ok) throw await proError(res)
   const data = (await res.json()) as { bugs: BugItem[]; open: number }
   return { bugs: data.bugs, open: data.open }
@@ -567,7 +601,7 @@ export async function setBugStatus(
 ): Promise<number> {
   const res = await fetch(`${PRO_BASE}/api/v1/bugs/status`, {
     method: 'POST',
-    headers: proHeaders({ 'Content-Type': 'application/json' }),
+    headers: await proHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ items, status, resolution }),
   })
   if (!res.ok) throw await proError(res)
@@ -578,7 +612,7 @@ export async function setBugStatus(
 // The customer's overall read on a barlist — "didn't feel good about this one" —
 // separate from per-row edits.
 export async function getJobFeedback(jobId: string): Promise<JobFeedback> {
-  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/feedback`, { headers: proHeaders() })
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/feedback`, { headers: await proHeaders() })
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<JobFeedback>
 }
@@ -590,7 +624,7 @@ export async function setJobFeedback(
 ): Promise<void> {
   const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/feedback`, {
     method: 'PUT',
-    headers: proHeaders({ 'Content-Type': 'application/json' }),
+    headers: await proHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ low_confidence: lowConfidence, comment }),
   })
   if (!res.ok) throw await proError(res)
@@ -600,7 +634,7 @@ export async function setJobFeedback(
 export async function acceptProRows(jobId: string, reviewedOnly: boolean): Promise<{ accepted: number }> {
   const res = await fetch(
     `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/accept?reviewed_only=${reviewedOnly}`,
-    { method: 'POST', headers: proHeaders() },
+    { method: 'POST', headers: await proHeaders() },
   )
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<{ accepted: number }>
@@ -641,7 +675,7 @@ import { sanitizeMarkups } from './lib/markup'
 export async function listProMarkups(jobId: string, page?: number): Promise<Markup[]> {
   const qs = page == null ? '' : `?page=${page}`
   const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/markups${qs}`,
-    { headers: proHeaders() })
+    { headers: await proHeaders() })
   if (!res.ok) throw await proError(res)
   const data = (await res.json()) as { markups?: unknown }
   return sanitizeMarkups(data.markups)
@@ -652,7 +686,7 @@ export async function saveProMarkup(jobId: string, m: Markup): Promise<void> {
     `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/markups/${encodeURIComponent(m.id)}`,
     {
       method: 'PUT',
-      headers: proHeaders({ 'Content-Type': 'application/json' }),
+      headers: await proHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         page: m.page, type: m.type, geometry: m.geometry,
         source: m.source, metadata: m.metadata,
@@ -665,7 +699,7 @@ export async function saveProMarkup(jobId: string, m: Markup): Promise<void> {
 export async function deleteProMarkup(jobId: string, markupId: string): Promise<void> {
   const res = await fetch(
     `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/markups/${encodeURIComponent(markupId)}`,
-    { method: 'DELETE', headers: proHeaders() },
+    { method: 'DELETE', headers: await proHeaders() },
   )
   if (!res.ok) throw await proError(res)
 }
@@ -673,7 +707,7 @@ export async function deleteProMarkup(jobId: string, markupId: string): Promise<
 export async function clearProMarkups(jobId: string, page: number): Promise<number> {
   const res = await fetch(
     `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/markups?page=${page}`,
-    { method: 'DELETE', headers: proHeaders() },
+    { method: 'DELETE', headers: await proHeaders() },
   )
   if (!res.ok) throw await proError(res)
   return ((await res.json()) as { deleted?: number }).deleted ?? 0
@@ -707,7 +741,7 @@ export interface ProPageInfo {
 export async function getProPageInfo(jobId: string, page: number): Promise<ProPageInfo> {
   const res = await fetch(
     `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/pages/${page}/info`,
-    { headers: proHeaders() },
+    { headers: await proHeaders() },
   )
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<ProPageInfo>
@@ -715,7 +749,7 @@ export async function getProPageInfo(jobId: string, page: number): Promise<ProPa
 
 export async function getProCalibrations(jobId: string): Promise<Record<number, ProCalibration>> {
   const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/calibration`,
-    { headers: proHeaders() })
+    { headers: await proHeaders() })
   if (!res.ok) throw await proError(res)
   const data = (await res.json()) as { pages?: Record<string, ProCalibration> }
   const out: Record<number, ProCalibration> = {}
@@ -730,7 +764,7 @@ export async function saveProCalibration(
     `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/calibration/${page}`,
     {
       method: 'PUT',
-      headers: proHeaders({ 'Content-Type': 'application/json' }),
+      headers: await proHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(cal),
     },
   )
@@ -743,7 +777,7 @@ export async function saveProCalibration(
 export async function clearProCalibration(jobId: string, page: number): Promise<void> {
   const res = await fetch(
     `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/calibration/${page}`,
-    { method: 'DELETE', headers: proHeaders() },
+    { method: 'DELETE', headers: await proHeaders() },
   )
   if (!res.ok) throw await proError(res)
 }

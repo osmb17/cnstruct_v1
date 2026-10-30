@@ -108,7 +108,10 @@ const api = vi.hoisted(() => ({
   generateBarlist: vi.fn(),
   fetchDiagram: vi.fn(),
   fetchTemplateSchema: vi.fn(),
+  phone: false,
 }))
+
+vi.mock('./lib/useIsPhone', () => ({ useIsPhone: () => api.phone }))
 
 vi.mock('./api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api')>()
@@ -129,10 +132,16 @@ vi.mock('./api', async (importOriginal) => {
     listReviews: vi.fn(async () => []),
     saveRun: vi.fn(async () => undefined),
     saveReview: vi.fn(async () => 1),
+    approveRun: vi.fn(async () => ({ id: 1, approved_id: 'appr-1' })),
     downloadExport: vi.fn(async () => undefined),
     downloadBarsExport: vi.fn(async () => undefined),
     fetchOrderLinks: vi.fn(async () => []),
     assistantStatus: vi.fn(async () => false),
+    assistantChat: vi.fn(async () => 'Saved conversation'),
+    assistantProChat: vi.fn(),
+    assistantExplain: vi.fn(),
+    assistantExplainStream: vi.fn(),
+    fetchCutPlanFromTags: vi.fn(),
     fetchBendShapes: vi.fn(async () => ({
       canvas: { w: 92, h: 54 },
       shapes: {},
@@ -144,7 +153,22 @@ vi.mock('./api', async (importOriginal) => {
 
 vi.mock('./proApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./proApi')>()
-  return { ...actual, proHealthOk: vi.fn(async () => false) }
+  return {
+    ...actual, proHealthOk: vi.fn(async () => false),
+    getProJob: vi.fn(async (job_id: string) => ({ job_id, status: 'completed', filename: 'Bridge.pdf', page_count: 1 })),
+    getProArtifacts: vi.fn(async () => []),
+    getProProgress: vi.fn(async () => null),
+    primeProJobToken: vi.fn(async () => undefined),
+    getProSheets: vi.fn(async () => []),
+    getProPageInfo: vi.fn(async () => null),
+    listProMarkups: vi.fn(async () => []),
+    getProCalibrations: vi.fn(async () => ({})),
+    getJobFeedback: vi.fn(async () => ({ low_confidence: false, comment: '' })),
+    loadProRowsWithReview: vi.fn(async () => ({ engineReview: [], rows: [
+      { _row_idx: 0, BarMark: 'PRO-1', BarSize: '#5', Quantity: 12, CutLength: '4-0', PageNumber: 1 },
+    ] })),
+    uploadProJob: vi.fn(), extractProJob: vi.fn(), overrideProRow: vi.fn(), reviewProRow: vi.fn(),
+  }
 })
 
 // jsdom has no layout: the tag placer refuses to run against a zero-sized box
@@ -165,12 +189,535 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+  window.history.replaceState({}, '', '/')
+  api.phone = false
   api.listHistory.mockResolvedValue([])
   sessionStorage.clear()
   localStorage.clear()
   api.fetchTemplateSchema.mockResolvedValue(SCHEMA)
   api.generateBarlist.mockResolvedValue(RESULT)
   api.fetchDiagram.mockResolvedValue(VIEWS)
+})
+
+describe('mode switches preserve mounted workspaces', () => {
+  it.each([
+    ['PRO', false], ['Cut', false], ['PRO', true], ['Cut', true],
+  ] as const)('keeps Classic corrections, notes and geometry through %s (phone=%s)', async (destination, phone) => {
+    api.phone = phone
+    const calls = await import('./api')
+    const pro = await import('./proApi')
+    await mountApp()
+    fireEvent.change(screen.getByLabelText('X -- Exterior Width (ft)'), { target: { value: `6'-3"` } })
+    fireEvent.change(screen.getByPlaceholderText('Project'), { target: { value: 'Bridge' } })
+    fireEvent.change(screen.getByPlaceholderText('Job #'), { target: { value: '42' } })
+    await generate()
+    if (!phone) fireEvent.click(screen.getByRole('button', { name: /next view: isometric/i }))
+    fireEvent.click(screen.getByRole('button', { name: /review & correct/i }))
+    let qty = screen.getByLabelText('qty for BM1') as HTMLInputElement
+    fireEvent.change(qty, { target: { value: '27' } })
+    qty = screen.getByLabelText('qty for BM1') as HTMLInputElement
+    fireEvent.click(screen.getByRole('button', { name: 'Review changes' }))
+    fireEvent.change(screen.getByLabelText('Note about these changes'), { target: { value: 'Check plan note 5' } })
+    fireEvent.click(screen.getByLabelText('Note for BM1'))
+    const note = screen.getByPlaceholderText('Why did BM1 need changing? (optional)') as HTMLTextAreaElement
+    fireEvent.change(note, { target: { value: 'Unconfirmed quantity' } })
+    await waitFor(() => expect(calls.saveRun).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('tab', { name: destination }))
+    expect(qty.closest('[hidden]')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /exit review/i })).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Classic' }))
+    expect(screen.getByLabelText('qty for BM1')).toBe(qty)
+    expect(qty.value).toBe('27')
+    expect(note.value).toBe('Unconfirmed quantity')
+    expect((screen.getByLabelText('Note about these changes') as HTMLTextAreaElement).value).toBe('Check plan note 5')
+    expect((screen.getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe(`6'-3"`)
+    expect((screen.getByLabelText('Structure type') as HTMLSelectElement).value).toBe(SCHEMA.name)
+    expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Bridge')
+    expect((screen.getByPlaceholderText('Job #') as HTMLInputElement).value).toBe('42')
+    if (!phone) expect(document.querySelector('.diagram-view-name')!.textContent).toBe('Isometric')
+    expect(api.generateBarlist).toHaveBeenCalledTimes(1)
+    expect(calls.saveRun).toHaveBeenCalledTimes(1)
+    for (const fn of [calls.approveRun, calls.saveReview, calls.assistantChat, calls.assistantExplain,
+      calls.assistantExplainStream, calls.assistantProChat, pro.uploadProJob, pro.extractProJob]) expect(fn).not.toHaveBeenCalled()
+  })
+
+  it('keeps Classic table selection and an open bend detail', async () => {
+    await mountApp()
+    await generate()
+    fireEvent.click(markRow('600'))
+    const table = document.querySelector('table.barlist')
+    fireEvent.click(screen.getByRole('tab', { name: 'PRO' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Classic' }))
+    expect(document.querySelector('table.barlist')).toBe(table)
+    expect(markRow('600').classList.contains('row-selected')).toBe(true)
+    expect(within(markRow('600')).getByTitle('Hide bend detail')).toBeTruthy()
+  })
+
+  it('preserves a partially selected standard table without applying its dimensions', async () => {
+    const calls = await import('./api')
+    vi.mocked(calls.fetchStandardTable).mockResolvedValueOnce({
+      template: SCHEMA.name, title: 'Standard dimensions', note: '', rows: [],
+      axes: [
+        { key: 'x', label: 'Width', field: 'x_ext_ft', fmt: 'str' },
+        { key: 'y', label: 'Depth', field: 'y_ext_ft', fmt: 'str' },
+      ], columns: [{ x: '6', y: '7', values: {} }],
+    })
+    await mountApp()
+    const cell = document.querySelector('.pick-cell')!
+    fireEvent.click(cell)
+    expect(cell.classList.contains('sel')).toBe(true)
+    for (const mode of ['PRO', 'Classic', 'Cut', 'Classic']) fireEvent.click(screen.getByRole('tab', { name: mode }))
+    expect(document.querySelector('.pick-cell')).toBe(cell)
+    expect(cell.classList.contains('sel')).toBe(true)
+    expect((screen.getByRole('button', { name: 'Use these dimensions' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe(`5'-6"`)
+    expect(api.generateBarlist).not.toHaveBeenCalled()
+  })
+
+  it('keeps a seeded PRO job and its unsaved row edit without reopening or extracting', async () => {
+    const pro = await import('./proApi')
+    vi.mocked(pro.listProMarkups).mockResolvedValueOnce([
+      { id: 'note-1', page: 1, type: 'note', geometry: { x: 50, y: 50 }, source: 'user', metadata: { text: 'Check anchorage' } },
+    ])
+    vi.mocked(pro.getProCalibrations).mockResolvedValueOnce({
+      1: { inches_per_page_px: 0.5, ref_page_px: 100, ref_inches: 50 },
+    })
+    window.history.replaceState({}, '', '/?job=PRO-JOB')
+    try {
+      await mountApp()
+      expect(pro.getProJob).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('tab', { name: 'PRO' }))
+      const mark = await screen.findByText('PRO-1', { selector: 'td span, td' })
+      fireEvent.click(mark.closest('tr')!)
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+      const qty = screen.getByLabelText('Qty') as HTMLInputElement
+      fireEvent.change(qty, { target: { value: '31' } })
+      fireEvent.change(screen.getByLabelText('Explanation (optional)'), { target: { value: 'Pending review' } })
+      const viewer = document.querySelector('.pro-view')
+      await screen.findByText('Check anchorage')
+      const scale = viewer!.querySelector('.plan-cal.ok')!
+      expect(scale.getAttribute('title')).toContain('over 100 page px')
+      fireEvent.click(screen.getByRole('tab', { name: 'Classic' }))
+      expect(qty.closest('[hidden]')).toBeTruthy()
+      fireEvent.click(screen.getByRole('tab', { name: 'PRO' }))
+      expect(document.querySelector('.pro-view')).toBe(viewer)
+      expect(screen.getByLabelText('Qty')).toBe(qty)
+      expect(qty.value).toBe('31')
+      expect((screen.getByLabelText('Explanation (optional)') as HTMLTextAreaElement).value).toBe('Pending review')
+      expect(screen.getByText('Check anchorage')).toBeTruthy()
+      expect(viewer!.querySelector('.plan-cal.ok')).toBe(scale)
+      expect(scale.getAttribute('title')).toContain('over 100 page px')
+      expect(pro.getProJob).toHaveBeenCalledTimes(1)
+      expect(pro.getProJob).toHaveBeenCalledWith('PRO-JOB')
+      expect(pro.loadProRowsWithReview).toHaveBeenCalledTimes(1)
+      expect(pro.listProMarkups).toHaveBeenCalledTimes(1)
+      expect(pro.getProCalibrations).toHaveBeenCalledTimes(1)
+      for (const fn of [pro.uploadProJob, pro.extractProJob, pro.overrideProRow, pro.reviewProRow]) expect(fn).not.toHaveBeenCalled()
+    } finally {
+      window.history.replaceState({}, '', '/')
+    }
+  })
+
+  it('keeps an in-flight Classic generation in Classic while PRO is active', async () => {
+    await mountApp()
+    const late = deferred<GenerateResult>()
+    api.generateBarlist.mockReturnValueOnce(late.promise)
+    fireEvent.click(screen.getByRole('button', { name: /generate detail/i }))
+    fireEvent.click(screen.getByRole('tab', { name: 'PRO' }))
+    await act(async () => late.resolve(RESULT))
+    expect(screen.getByRole('tab', { name: 'PRO' }).getAttribute('aria-selected')).toBe('true')
+    expect(document.querySelector('table.barlist')!.closest('[hidden]')).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'Classic' }))
+    expect(markRow('BM1')).toBeTruthy()
+    expect(api.generateBarlist).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets an already requested PRO job finish in PRO while Classic remains active', async () => {
+    const pro = await import('./proApi')
+    const late = deferred<Awaited<ReturnType<typeof pro.getProJob>>>()
+    vi.mocked(pro.getProJob).mockReturnValueOnce(late.promise)
+    window.history.replaceState({}, '', '/?job=PENDING')
+    try {
+      await mountApp()
+      fireEvent.click(screen.getByRole('tab', { name: 'PRO' }))
+      await waitFor(() => expect(pro.getProJob).toHaveBeenCalledWith('PENDING'))
+      fireEvent.click(screen.getByRole('tab', { name: 'Classic' }))
+      fireEvent.change(screen.getByPlaceholderText('Project'), { target: { value: 'Still Classic' } })
+      await act(async () => late.resolve({ job_id: 'PENDING', status: 'completed', page_count: 1 }))
+      await waitFor(() => expect(pro.loadProRowsWithReview).toHaveBeenCalledWith('PENDING'))
+      expect(screen.getByRole('tab', { name: 'Classic' }).getAttribute('aria-selected')).toBe('true')
+      expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Still Classic')
+      fireEvent.click(screen.getByRole('tab', { name: 'PRO' }))
+      expect(await screen.findByText('PRO-1', { selector: 'td span, td' })).toBeTruthy()
+      expect(pro.getProJob).toHaveBeenCalledTimes(1)
+      expect(pro.extractProJob).not.toHaveBeenCalled()
+    } finally {
+      window.history.replaceState({}, '', '/')
+    }
+  })
+
+  it('does not replay a previous Ask Ray request on return to Classic', async () => {
+    const calls = await import('./api')
+    await mountApp()
+    await generate()
+    fireEvent.click(within(markRow('BM1')).getByTitle('Ask Ray how this bar was derived'))
+    await waitFor(() => expect(calls.assistantChat).toHaveBeenCalledTimes(1))
+    for (const mode of ['PRO', 'Classic', 'Cut', 'Classic']) fireEvent.click(screen.getByRole('tab', { name: mode }))
+    expect(calls.assistantChat).toHaveBeenCalledTimes(1)
+    expect(api.generateBarlist).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps Cut tags and its computed plan through other modes', async () => {
+    const calls = await import('./api')
+    vi.mocked(calls.fetchCutPlanFromTags).mockResolvedValueOnce({
+      stock_len_ft: 60, stock_len: `60'-0"`, kerf_in: 0, total_weight_lb: 1, scrap_weight_lb: 0,
+      remnant_weight_lb: 0, remnant_min_in: 12, total_bars: 3, total_loads: 3, sizes: [], notes: [],
+    })
+    await mountApp()
+    fireEvent.click(screen.getByRole('tab', { name: 'Cut' }))
+    const tag = screen.getByLabelText('Tag or mark, row 1') as HTMLInputElement
+    fireEvent.change(tag, { target: { value: 'CUT-1' } })
+    fireEvent.change(screen.getByLabelText('Cut length, row 1'), { target: { value: '4-0' } })
+    fireEvent.change(screen.getByLabelText('Quantity, row 1'), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Build cut plan' }))
+    await waitFor(() => expect(document.querySelector('.cutplan')).toBeTruthy())
+    const output = document.querySelector('.cutplan')
+    for (const mode of ['Classic', 'PRO', 'Cut']) fireEvent.click(screen.getByRole('tab', { name: mode }))
+    expect(screen.getByLabelText('Tag or mark, row 1')).toBe(tag)
+    expect(tag.value).toBe('CUT-1')
+    expect(document.querySelector('.cutplan')).toBe(output)
+    expect(calls.fetchCutPlanFromTags).toHaveBeenCalledTimes(1)
+    expect(api.generateBarlist).not.toHaveBeenCalled()
+  })
+})
+
+async function traverseHistory(direction: 'back' | 'forward') {
+  await act(async () => {
+    await new Promise<void>(resolve => {
+      window.addEventListener('popstate', () => resolve(), { once: true })
+      window.history[direction]()
+    })
+  })
+}
+
+const G_REGISTRY = ['G2 Expanded Inlet', 'G Inlet', 'G2 Inlet', 'G2 Inlet Top', 'G2 Expanded Inlet Top', 'Straight Headwall']
+const activeClassic = () => within(document.querySelector('.layout') as HTMLElement)
+const structureFolders = () => within(screen.getByRole('navigation', { name: 'Structure selection' }))
+function openG2Folder() {
+  fireEvent.click(screen.getByRole('button', { name: 'Browse structures' }))
+  fireEvent.click(structureFolders().getByRole('button', { name: 'G Inlets' }))
+  fireEvent.click(structureFolders().getByRole('button', { name: 'G2' }))
+}
+
+describe('G Inlet folder navigation', () => {
+  it.each([false, true])('browses and traverses folders without touching a Classic draft (phone=%s)', async phone => {
+    api.phone = phone
+    const calls = await import('./api')
+    const pro = await import('./proApi')
+    vi.mocked(calls.fetchTemplatesReady).mockResolvedValueOnce(G_REGISTRY)
+    await mountApp()
+    fireEvent.change(screen.getByLabelText('X -- Exterior Width (ft)'), { target: { value: '6-3' } })
+    await generate()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit dimensions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review & correct' }))
+    fireEvent.change(screen.getByLabelText('qty for BM1'), { target: { value: '27' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Review changes' }))
+    fireEvent.change(screen.getByLabelText('Note about these changes'), { target: { value: 'Still unconfirmed' } })
+    const qty = screen.getByLabelText('qty for BM1')
+    await waitFor(() => expect(calls.saveRun).toHaveBeenCalledTimes(1))
+    const push = vi.spyOn(window.history, 'pushState')
+    openG2Folder()
+    expect((screen.getByLabelText('Structure type') as HTMLSelectElement).value).toBe(SCHEMA.name)
+    expect(screen.getByLabelText('qty for BM1')).toBe(qty)
+    expect(api.fetchTemplateSchema).toHaveBeenCalledTimes(1)
+    fireEvent.click(structureFolders().getByRole('button', { name: SCHEMA.name }))
+    expect(screen.queryByRole('navigation', { name: 'Structure selection' })).toBeNull()
+    await traverseHistory('back')
+    expect(structureFolders().getByRole('button', { name: 'G2 Inlet Top' })).toBeTruthy()
+    await traverseHistory('back')
+    expect(structureFolders().getByRole('button', { name: 'G2' })).toBeTruthy()
+    await traverseHistory('back')
+    expect(structureFolders().getByRole('button', { name: 'G Inlets' })).toBeTruthy()
+    for (let i = 0; i < 3; i++) await traverseHistory('forward')
+    expect(screen.queryByRole('navigation', { name: 'Structure selection' })).toBeNull()
+    expect(screen.getByLabelText('qty for BM1')).toBe(qty)
+    expect((qty as HTMLInputElement).value).toBe('27')
+    expect((screen.getByLabelText('Note about these changes') as HTMLInputElement).value).toBe('Still unconfirmed')
+    expect((screen.getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe('6-3')
+    expect(push).toHaveBeenCalledTimes(4)
+    push.mockRestore()
+    expect(api.generateBarlist).toHaveBeenCalledTimes(1)
+    expect(calls.saveRun).toHaveBeenCalledTimes(1)
+    for (const fn of [calls.approveRun, calls.saveReview, calls.assistantChat, calls.assistantProChat,
+      calls.assistantExplain, calls.assistantExplainStream, pro.uploadProJob, pro.extractProJob]) expect(fn).not.toHaveBeenCalled()
+  })
+
+  it.each([false, true])('retains visited G2 variants while Back to folders leaves the live workspace intact (phone=%s)', async phone => {
+    api.phone = phone
+    const calls = await import('./api')
+    vi.mocked(calls.fetchTemplatesReady).mockResolvedValueOnce(G_REGISTRY)
+    api.fetchTemplateSchema.mockImplementation(async name => name === 'G2 Inlet Top'
+      ? { ...SCHEMA, name, inputs: [{ ...SCHEMA.inputs[0], name: 'x_dim_ft' }] } : SCHEMA)
+    await mountApp()
+    fireEvent.change(screen.getByLabelText('X -- Exterior Width (ft)'), { target: { value: '6-3' } })
+    await generate()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit dimensions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review & correct' }))
+    fireEvent.change(screen.getByLabelText('qty for BM1'), { target: { value: '28' } })
+    const qty = screen.getByLabelText('qty for BM1')
+    openG2Folder()
+    fireEvent.click(structureFolders().getByRole('button', { name: 'G2 Inlet Top' }))
+    await waitFor(() => expect((activeClassic().getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe(`5'-6"`))
+    fireEvent.change(activeClassic().getByLabelText('X -- Exterior Width (ft)'), { target: { value: '9-0' } })
+    await traverseHistory('back')
+    expect((activeClassic().getByLabelText('Structure type') as HTMLSelectElement).value).toBe('G2 Inlet Top')
+    expect((activeClassic().getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe('9-0')
+    fireEvent.click(structureFolders().getByRole('button', { name: SCHEMA.name }))
+    expect(activeClassic().getByLabelText('qty for BM1')).toBe(qty)
+    expect((qty as HTMLInputElement).value).toBe('28')
+    expect((activeClassic().getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe('6-3')
+    openG2Folder()
+    fireEvent.click(structureFolders().getByRole('button', { name: 'G2 Inlet Top' }))
+    expect((activeClassic().getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe('9-0')
+    expect(api.fetchTemplateSchema).toHaveBeenCalledTimes(2)
+    expect(api.generateBarlist).toHaveBeenCalledTimes(1)
+  })
+
+  it('walks Classic > G Inlets > G2 > G2 Inlet Top and reverses it with Back/Forward', async () => {
+    const calls = await import('./api')
+    const pro = await import('./proApi')
+    vi.mocked(calls.fetchTemplatesReady).mockResolvedValueOnce(G_REGISTRY)
+    await mountApp()
+    fireEvent.change(screen.getByLabelText('X -- Exterior Width (ft)'), { target: { value: '6-3' } })
+    await generate()
+    const generated = api.generateBarlist.mock.calls.length
+    const saved = vi.mocked(calls.saveRun).mock.calls.length
+    const route = () => Object.fromEntries(new URLSearchParams(window.location.search))
+    fireEvent.click(screen.getByRole('button', { name: 'Browse structures' }))
+    fireEvent.click(structureFolders().getByRole('button', { name: 'G Inlets' }))
+    expect(route()).toMatchObject({ cnSelect: '1', cnFamily: 'G Inlets' })
+    fireEvent.click(structureFolders().getByRole('button', { name: 'G2' }))
+    expect(route()).toMatchObject({ cnFamily: 'G Inlets', cnType: 'G2' })
+    fireEvent.click(structureFolders().getByRole('button', { name: 'G2 Inlet Top' }))
+    await waitFor(() => expect((activeClassic().getByLabelText('Structure type') as HTMLSelectElement).value).toBe('G2 Inlet Top'))
+    expect(route()).toMatchObject({ cnMode: 'classic', cnTemplate: 'G2 Inlet Top' })
+    expect(route().cnSelect).toBeUndefined()
+
+    // Back: G2 Inlet Top -> G2 folder. The live workspace stays G2 Inlet Top.
+    await traverseHistory('back')
+    expect(route()).toMatchObject({ cnFamily: 'G Inlets', cnType: 'G2' })
+    expect(structureFolders().getByRole('button', { name: 'G2 Inlet Top' })).toBeTruthy()
+    expect((activeClassic().getByLabelText('Structure type') as HTMLSelectElement).value).toBe('G2 Inlet Top')
+    // Back: G2 -> G Inlets.
+    await traverseHistory('back')
+    expect(route().cnType).toBeUndefined()
+    expect(route()).toMatchObject({ cnFamily: 'G Inlets' })
+    expect(structureFolders().getByRole('button', { name: 'G2' })).toBeTruthy()
+    // Forward reverses both steps.
+    await traverseHistory('forward')
+    expect(route()).toMatchObject({ cnFamily: 'G Inlets', cnType: 'G2' })
+    expect(structureFolders().getByRole('button', { name: 'G2 Expanded Inlet Top' })).toBeTruthy()
+    await traverseHistory('forward')
+    expect(screen.queryByRole('navigation', { name: 'Structure selection' })).toBeNull()
+    expect((activeClassic().getByLabelText('Structure type') as HTMLSelectElement).value).toBe('G2 Inlet Top')
+
+    // Back to the original G2 Inlet workspace keeps its typed input and result.
+    for (let i = 0; i < 4; i++) await traverseHistory('back')
+    expect((activeClassic().getByLabelText('Structure type') as HTMLSelectElement).value).toBe(SCHEMA.name)
+    expect(screen.queryByRole('navigation', { name: 'Structure selection' })).toBeNull()
+    fireEvent.click(activeClassic().getByRole('button', { name: 'Edit dimensions' }))
+    expect((activeClassic().getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe('6-3')
+
+    expect(api.generateBarlist).toHaveBeenCalledTimes(generated)
+    expect(calls.saveRun).toHaveBeenCalledTimes(saved)
+    for (const fn of [calls.approveRun, calls.saveReview, calls.assistantChat, calls.assistantProChat,
+      calls.assistantExplain, calls.assistantExplainStream, pro.uploadProJob, pro.extractProJob]) expect(fn).not.toHaveBeenCalled()
+  })
+
+  it.each(['G Inlet', 'G4 Inlet'])('reopens a saved %s job through the existing alias/restore path', async template => {
+    const calls = await import('./api')
+    vi.mocked(calls.fetchTemplatesReady).mockResolvedValueOnce(G_REGISTRY)
+    api.listHistory.mockResolvedValue([{ id: 9, template, project: 'Legacy', created_at: '2026-10-15', total_bars: 1, total_weight_lb: 1 }])
+    const inputs = { x_ext_ft: '7', inlet_type: 'G4' }
+    api.loadHistory.mockResolvedValue({ template, inputs, job_info: { Project: 'Legacy' } })
+    await mountApp()
+    openG2Folder()
+    await openSavedJob('Legacy')
+    await waitFor(() => expect((activeClassic().getByLabelText('Structure type') as HTMLSelectElement).value).toBe('G4 Inlet'))
+    expect(screen.queryByRole('navigation', { name: 'Structure selection' })).toBeNull()
+    await waitFor(() => expect(api.generateBarlist).toHaveBeenCalledWith(template, inputs))
+    expect((activeClassic().getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Legacy')
+  })
+
+  it('restores a folder deep link without inventing history parents', async () => {
+    const calls = await import('./api')
+    vi.mocked(calls.fetchTemplatesReady).mockResolvedValueOnce(G_REGISTRY)
+    window.history.replaceState({}, '', '/?cnMode=classic&cnTemplate=G2+Expanded+Inlet&cnSelect=1&cnFamily=G+Inlets&cnType=G2&job=keep')
+    const push = vi.spyOn(window.history, 'pushState')
+    await mountApp()
+    expect(structureFolders().getByRole('button', { name: 'G2 Inlet Top' })).toBeTruthy()
+    expect(new URLSearchParams(window.location.search).get('job')).toBe('keep')
+    expect(api.generateBarlist).not.toHaveBeenCalled()
+    expect(push).not.toHaveBeenCalled()
+    push.mockRestore()
+  })
+})
+
+describe('native browser navigation', () => {
+  it.each([['PRO', false], ['Cut', false], ['PRO', true], ['Cut', true]] as const)(
+    'restores Classic drafts through Back/Forward from %s (phone=%s)', async (destination, phone) => {
+      api.phone = phone
+      const calls = await import('./api')
+      const pro = await import('./proApi')
+      await mountApp()
+      fireEvent.change(screen.getByLabelText('X -- Exterior Width (ft)'), { target: { value: '6-3' } })
+      await generate()
+      fireEvent.click(screen.getByRole('button', { name: 'Review & correct' }))
+      fireEvent.change(screen.getByLabelText('qty for BM1'), { target: { value: '29' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Review changes' }))
+      fireEvent.change(screen.getByLabelText('Note about these changes'), { target: { value: 'Draft note' } })
+      const review = screen.getByLabelText('qty for BM1')
+      await waitFor(() => expect(calls.saveRun).toHaveBeenCalledTimes(1))
+      const push = vi.spyOn(window.history, 'pushState')
+      fireEvent.click(screen.getByRole('tab', { name: destination }))
+      await traverseHistory('back')
+      expect(screen.getByRole('tab', { name: 'Classic' }).getAttribute('aria-selected')).toBe('true')
+      expect(screen.getByLabelText('qty for BM1')).toBe(review)
+      expect((review as HTMLInputElement).value).toBe('29')
+      expect((screen.getByLabelText('Note about these changes') as HTMLInputElement).value).toBe('Draft note')
+      expect((screen.getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe('6-3')
+      await traverseHistory('forward')
+      expect(screen.getByRole('tab', { name: destination }).getAttribute('aria-selected')).toBe('true')
+      expect(push).toHaveBeenCalledTimes(1)
+      push.mockRestore()
+      expect(api.generateBarlist).toHaveBeenCalledTimes(1)
+      expect(calls.saveRun).toHaveBeenCalledTimes(1)
+      for (const fn of [calls.approveRun, calls.saveReview, calls.assistantChat, calls.assistantProChat,
+        pro.uploadProJob, pro.extractProJob]) expect(fn).not.toHaveBeenCalled()
+    },
+  )
+
+  it('retains distinct Classic template workspaces including mounted review drafts', async () => {
+    const calls = await import('./api')
+    api.fetchTemplateSchema.mockImplementation(async name => name === 'Straight Headwall' ? {
+      name, version: '1', inputs: [{ ...SCHEMA.inputs[2], name: 'pipe_dia_in', label: 'Pipe diameter (in)', default: 24 }],
+    } : SCHEMA)
+    await mountApp()
+    fireEvent.change(screen.getByPlaceholderText('Project'), { target: { value: 'Original project' } })
+    await generate()
+    fireEvent.click(screen.getByRole('button', { name: 'Review & correct' }))
+    fireEvent.change(screen.getByLabelText('qty for BM1'), { target: { value: '33' } })
+    const review = screen.getByLabelText('qty for BM1')
+    const push = vi.spyOn(window.history, 'pushState')
+    fireEvent.change(screen.getByLabelText('Structure type'), { target: { value: 'Straight Headwall' } })
+    const active = () => within(document.querySelector('.layout') as HTMLElement)
+    await waitFor(() => expect(api.fetchTemplateSchema).toHaveBeenCalledWith('Straight Headwall'))
+    await waitFor(() => expect((active().getByLabelText('Pipe diameter (in)') as HTMLInputElement).value).toBe('24'))
+    fireEvent.change(active().getByLabelText('Pipe diameter (in)'), { target: { value: '36' } })
+    fireEvent.change(active().getByPlaceholderText('Project'), { target: { value: 'Other project' } })
+    await traverseHistory('back')
+    expect((active().getByLabelText('Structure type') as HTMLSelectElement).value).toBe(SCHEMA.name)
+    expect(active().getByLabelText('qty for BM1')).toBe(review)
+    expect((review as HTMLInputElement).value).toBe('33')
+    expect((active().getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Original project')
+    await traverseHistory('forward')
+    expect((active().getByLabelText('Structure type') as HTMLSelectElement).value).toBe('Straight Headwall')
+    expect((active().getByLabelText('Pipe diameter (in)') as HTMLInputElement).value).toBe('36')
+    expect((active().getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Other project')
+    expect(api.generateBarlist).toHaveBeenCalledTimes(1)
+    expect(api.fetchTemplateSchema).toHaveBeenCalledTimes(2)
+    expect(calls.approveRun).not.toHaveBeenCalled()
+    expect(push).toHaveBeenCalledTimes(1)
+    push.mockRestore()
+  })
+
+  it('restores the URL route on refresh without generating and preserves legacy job/query parameters', async () => {
+    const push = vi.spyOn(window.history, 'pushState')
+    window.history.replaceState({ auth: 'keep' }, '', '/?job=J&checkout=success&cnMode=classic&cnTemplate=Straight+Headwall#drawing')
+    api.fetchTemplateSchema.mockResolvedValue({ name: 'Straight Headwall', version: '1',
+      inputs: [{ ...SCHEMA.inputs[2], name: 'pipe_dia_in', label: 'Pipe diameter (in)', default: 24 }] })
+    const view = await mountApp('Pipe diameter (in)')
+    expect((screen.getByLabelText('Structure type') as HTMLSelectElement).value).toBe('Straight Headwall')
+    expect(new URLSearchParams(window.location.search).get('job')).toBe('J')
+    expect(new URLSearchParams(window.location.search).get('checkout')).toBe('success')
+    expect(window.location.hash).toBe('#drawing')
+    expect(window.history.state.auth).toBe('keep')
+    view.unmount()
+    localStorage.setItem('cnstruct.mode', 'cuts')
+    await mountApp('Pipe diameter (in)')
+    expect(screen.getByRole('tab', { name: 'Classic' }).getAttribute('aria-selected')).toBe('true')
+    expect((screen.getByLabelText('Structure type') as HTMLSelectElement).value).toBe('Straight Headwall')
+    expect(api.generateBarlist).not.toHaveBeenCalled()
+    expect(push).not.toHaveBeenCalled()
+    push.mockRestore()
+  })
+
+  it('keeps a legacy PRO job and its unsaved edit through Back and Forward', async () => {
+    const pro = await import('./proApi')
+    window.history.replaceState({}, '', '/?job=LEGACY&cnMode=pro')
+    await mountApp()
+    const mark = await screen.findByText('PRO-1', { selector: 'td span, td' })
+    fireEvent.click(mark.closest('tr')!)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    fireEvent.change(screen.getByLabelText('Qty'), { target: { value: '34' } })
+    const qty = screen.getByLabelText('Qty')
+    fireEvent.click(screen.getByRole('tab', { name: 'Classic' }))
+    await traverseHistory('back')
+    expect(screen.getByLabelText('Qty')).toBe(qty)
+    expect((qty as HTMLInputElement).value).toBe('34')
+    await traverseHistory('forward')
+    expect(screen.getByRole('tab', { name: 'Classic' }).getAttribute('aria-selected')).toBe('true')
+    expect(pro.getProJob).toHaveBeenCalledTimes(1)
+    expect(pro.getProJob).toHaveBeenCalledWith('LEGACY')
+    expect(pro.extractProJob).not.toHaveBeenCalled()
+    expect(pro.uploadProJob).not.toHaveBeenCalled()
+    expect(pro.overrideProRow).not.toHaveBeenCalled()
+  })
+
+  it('does not add history entries for typing, drawings, review edits or confirmations', async () => {
+    const push = vi.spyOn(window.history, 'pushState')
+    await mountApp()
+    fireEvent.change(screen.getByLabelText('X -- Exterior Width (ft)'), { target: { value: '6-0' } })
+    await generate()
+    fireEvent.click(screen.getByRole('button', { name: 'Review & correct' }))
+    fireEvent.change(screen.getByLabelText('qty for BM1'), { target: { value: '17' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    await screen.findByRole('button', { name: 'Review & correct' })
+    expect(push).not.toHaveBeenCalled()
+    push.mockRestore()
+  })
+
+  it('ignores a departed template response after Back restores a reviewed workspace', async () => {
+    await mountApp()
+    await generate()
+    fireEvent.click(screen.getByRole('button', { name: 'Review & correct' }))
+    fireEvent.change(screen.getByLabelText('qty for BM1'), { target: { value: '38' } })
+    const late = deferred<TemplateSchema>()
+    api.fetchTemplateSchema.mockReturnValueOnce(late.promise)
+    fireEvent.change(screen.getByLabelText('Structure type'), { target: { value: 'Straight Headwall' } })
+    await waitFor(() => expect(api.fetchTemplateSchema).toHaveBeenCalledWith('Straight Headwall'))
+    await traverseHistory('back')
+    await act(async () => late.resolve({ name: 'Straight Headwall', version: '1', inputs: [] }))
+    const active = within(document.querySelector('.layout') as HTMLElement)
+    expect((active.getByLabelText('Structure type') as HTMLSelectElement).value).toBe(SCHEMA.name)
+    expect((active.getByLabelText('qty for BM1') as HTMLInputElement).value).toBe('38')
+    expect(active.getByLabelText('X -- Exterior Width (ft)')).toBeTruthy()
+    expect(api.generateBarlist).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides a retained Ray portal and does not replay its question on Back', async () => {
+    const calls = await import('./api')
+    await mountApp()
+    await generate()
+    fireEvent.click(within(markRow('BM1')).getByTitle('Ask Ray how this bar was derived'))
+    await waitFor(() => expect(calls.assistantChat).toHaveBeenCalledTimes(1))
+    expect(screen.getByRole('dialog', { name: /^Ray$/ })).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Structure type'), { target: { value: 'Straight Headwall' } })
+    expect(screen.queryByRole('dialog', { name: /^Ray$/ })).toBeNull()
+    await traverseHistory('back')
+    expect(screen.getByRole('dialog', { name: /^Ray$/ })).toBeTruthy()
+    expect(calls.assistantChat).toHaveBeenCalledTimes(1)
+  })
 })
 
 afterEach(() => {
@@ -180,12 +727,18 @@ afterEach(() => {
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
-async function mountApp() {
+// Saved jobs are reopened from the desktop top-bar Recent menu (Phase 1D).
+async function openSavedJob(name: string) {
+  fireEvent.click(within(document.querySelector('header.topbar') as HTMLElement).getByRole('button', { name: /recent/i }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: new RegExp(name) }))
+}
+
+async function mountApp(label = 'X -- Exterior Width (ft)') {
   const { default: App } = await import('./App')
   const view = render(<App />)
   // The form only exists once the template's schema has landed, and the
   // drawing only after the debounced diagram render.
-  await screen.findByLabelText('X -- Exterior Width (ft)')
+  await screen.findByLabelText(label)
   await waitFor(() => expect(document.querySelector('img.diagram-img')).toBeTruthy())
   return view
 }
@@ -195,8 +748,8 @@ const formIsVisible = () => {
   const layout = document.querySelector('.layout') as HTMLElement
   return !!inputsPanel() && !layout.classList.contains('inputs-folded')
 }
-const drawingPane = () => document.querySelector('.ws-drawing') as HTMLElement | null
-const barlistPane = () => document.querySelector('.ws-barlist') as HTMLElement | null
+const drawingPane = () => document.querySelector('.layout')?.querySelector('.ws-drawing') as HTMLElement | null
+const barlistPane = () => document.querySelector('.layout')?.querySelector('.ws-barlist') as HTMLElement | null
 const tags = () => Array.from(document.querySelectorAll('.bar-tag')) as HTMLElement[]
 const tagFor = (mark: string) =>
   tags().find((t) => t.querySelector('.bar-tag-mark')!.textContent!.trim().endsWith(mark))!
@@ -342,7 +895,11 @@ describe('edit dimensions', () => {
       ...RESULT, source_inputs: inputs, source_run_id: 'run-B', source_input_revision: 'revision-B',
       bars: BARS.map((b, i) => ({ ...b, source_row_id: `B-${i}` })),
     }))
+    // Done persisted the reviewed rows, so Generate asks first (Phase 1A).
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     await generate()
+    expect(confirm).toHaveBeenCalledTimes(1)
+    confirm.mockRestore()
     const workspace = document.querySelector('.ws-bar') as HTMLElement
     fireEvent.click(within(workspace).getByRole('button', { name: /^export/i }))
     fireEvent.click(within(workspace).getByRole('menuitem', { name: 'CSV' }))
@@ -691,11 +1248,11 @@ describe('Classic job request ownership', () => {
       ? stage === 'generation' ? late.promise : aResult : bResult)
     api.fetchDiagram.mockImplementation(async (_name, inputs) => inputs.x_ext_ft === '7' && stage === 'diagram'
       ? late.promise : [{ name: 'Job B diagram', image: PNG + 'B' }])
-    fireEvent.click(screen.getByTitle('Project A · 1 bars · open this job'))
+    await openSavedJob('Project A')
     if (stage === 'schema') await waitFor(() => expect(api.fetchTemplateSchema).toHaveBeenCalledTimes(2))
     if (stage === 'generation') await waitFor(() => expect(api.generateBarlist).toHaveBeenCalled())
     if (stage === 'diagram') await waitFor(() => expect(api.fetchDiagram.mock.calls.some(call => call[1].x_ext_ft === '7')).toBe(true))
-    fireEvent.click(screen.getByTitle('Project B · 1 bars · open this job'))
+    await openSavedJob('Project B')
     await waitFor(() => expect(markRow('JOB-B')).toBeTruthy())
     await waitFor(() => expect(document.querySelector('img.diagram-img')?.getAttribute('src')).toBe(PNG + 'B'))
     fireEvent.click(screen.getByRole('button', { name: 'Review & correct' }))

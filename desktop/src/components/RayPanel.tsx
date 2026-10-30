@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { WorkspaceVisible } from '../lib/workspaceVisibility'
 import { createPortal } from 'react-dom'
 import type { ChatMessage } from '../api'
 import type { FormState } from '../types'
@@ -98,6 +99,7 @@ export default function RayPanel({
   template, inputs, resultNonce, hasResult, mascot, prevInputs, seed,
   hideDock = false, openSignal, context,
 }: Props) {
+  const visible = useContext(WorkspaceVisible)
   const [enabled, setEnabled] = useState<boolean | null>(null)
   // Ray lives in a right-side drawer: the barlist stays readable while he
   // talks about it, and a closed drawer costs nothing but the dock button.
@@ -156,22 +158,23 @@ export default function RayPanel({
 
   // Esc closes the drawer, the way every other overlay on the web does.
   useEffect(() => {
-    if (!open) return
+    if (!open || !visible) return
     const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     window.addEventListener('keydown', onEsc)
     return () => window.removeEventListener('keydown', onEsc)
-  }, [open])
+  }, [open, visible])
 
   // Opening clears the unread mark and moves focus into the drawer; closing
   // hands focus back to the dock button so the keyboard never lands nowhere.
   useEffect(() => {
+    if (!visible) return
     if (open) {
       setUnread(false)
       sectionRef.current?.focus()
     } else {
       fabRef.current?.focus()
     }
-  }, [open])
+  }, [open, visible])
 
   // Ray wrote something while shut → badge the dock button.
   useEffect(() => {
@@ -389,7 +392,7 @@ export default function RayPanel({
   // Portalled to <body> so no ancestor's transform/overflow can trap the fixed
   // positioning, and so the drawer overlays the barlist instead of shifting it.
   return createPortal(
-    <>
+    <div hidden={!visible} style={{ display: visible ? 'contents' : 'none' }}>
       {!hideDock && <button
         ref={fabRef}
         className={`ray-dock${open ? ' is-open' : ''}`}
@@ -439,7 +442,7 @@ export default function RayPanel({
           </div>
         )}
       </section>
-    </>,
+    </div>,
     document.body,
   )
 }
