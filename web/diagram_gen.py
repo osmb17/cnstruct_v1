@@ -2602,6 +2602,28 @@ def _diag_sound_wall() -> bytes:
     return _to_png(fig)
 
 
+def _cage_vert_count_for_drawing(live: dict) -> int:
+    """The V1 count the barlist uses, for the plan dots. A typed count wins;
+    a blank count with a spacing uses the engine's spacing rule. With neither,
+    generation refuses (422), so this only keeps a preview drawable."""
+    vc = live.get("vert_count")
+    if vc not in (None, ""):
+        return max(2, int(float(vc)))
+    sp = live.get("vert_spacing_in")
+    if sp not in (None, "") and float(sp) > 0:
+        from vistadetail.engine.rules.cage_rules import (
+            vert_centerline_diameter_in, vert_count_for_spacing)
+        try:
+            dc = vert_centerline_diameter_in(float(live.get("hole_diameter_ft", 3.0)),
+                                             float(live.get("cover_in", 3.0) or 3.0),
+                                             str(live.get("ring_bar_size", "#5")),
+                                             str(live.get("vert_bar_size", "#5")))
+            return max(2, vert_count_for_spacing(dc, float(sp)))
+        except ValueError:
+            pass
+    return 4   # drawing placeholder only; the barlist never assumes a count
+
+
 def _diag_circular_cage() -> bytes:
     """Circular Cage — live elevation + plan.
 
@@ -2615,7 +2637,7 @@ def _diag_circular_cage() -> bytes:
     top_c    = float(_LIVE_PARAMS.get("top_clear_in", 3.0))
     bot_c    = float(_LIVE_PARAMS.get("bot_clear_in", 3.0))
     sp_in    = float(_LIVE_PARAMS.get("ring_spacing_in", 16.0))
-    n_vert   = max(2, int(float(_LIVE_PARAMS.get("vert_count", 4))))
+    n_vert   = _cage_vert_count_for_drawing(_LIVE_PARAMS)
     ttype    = str(_LIVE_PARAMS.get("transverse_type", "T3 Rings"))
     rsize    = str(_LIVE_PARAMS.get("ring_bar_size", "#5"))
     braces   = int(float(_LIVE_PARAMS.get("brace_count", 2)))

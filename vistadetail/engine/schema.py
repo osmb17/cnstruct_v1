@@ -39,6 +39,8 @@ class InputField:
     hint: str = ""                       # shown as tooltip in Excel
     group: str = ""                      # optional section header (shown when group changes)
     optional: bool = False               # if True, a blank/missing value is allowed (→ None)
+    blank_is_none: bool = False          # a field the user CLEARED stays None (not the default);
+                                         # a field never sent still takes the default
 
     def _describe(self, v: Any) -> str:
         """Render a value the way the user typed it.

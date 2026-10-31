@@ -193,6 +193,18 @@ type (`bend_types.dane_bend_type_review`): mixed tails (one under 1'-0", one at
 or over, e.g. GT1 curb) and the G Inlet G4/G6 wall U-bars whose second tail is
 written in C. Unit is printed through `web.job_meta.clean_unit` (one line, no
 control characters) in PDF, XLSX, plain XML and aSa.
+Decisions 2026-10-30: type 8 stays 8; G4/G6 wall U-bars stay off 17; cage rack
+braces (circular G06 and rectangular) stay type 2 (`KEEP_BEND_TYPE_RULES`);
+GT1 curb U is left as written (Dane: symmetric U -- unverified against his
+barlist, so nothing moves); aSa type 17 L exports with D blank (receiving-side
+compatibility unverified); aSa Structure = Unit.
+
+Circular cage verticals: a typed `vert_count` is always kept. A cleared count
+(`blank_is_none`) with `vert_spacing_in` gives ceil(pi x D_cl / s), D_cl = ring
+OD - 2 x ring db - vert db; both typed and disagreeing = count kept + review
+flag; neither = 422, never assumed. Vertical length (depth - clearances) is
+PROVISIONAL. Ring count, spiral end turns (configurable, spiral only) and the
+T3 no-hook default are unchanged; T13 hook length stays review-flagged.
 
 ---
 

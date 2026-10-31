@@ -663,8 +663,9 @@ def _build_params(template, inputs: dict[str, Any]) -> dict[str, Any]:
         if f.name in inputs:
             val = inputs[f.name]
             if isinstance(val, str) and val.strip() == "":
-                # Blank input → fall back to the default (None for optional fields).
-                params_raw[f.name] = f.default
+                # Blank input → fall back to the default (None for optional fields),
+                # unless the field says a cleared value means "not given".
+                params_raw[f.name] = None if getattr(f, "blank_is_none", False) else f.default
                 continue
             if f.dtype == float and f.name.endswith("_ft") and isinstance(val, str):
                 parsed = parse_ft_in(val)
