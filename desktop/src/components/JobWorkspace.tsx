@@ -24,7 +24,7 @@ function isProtected(i: JobInstance): boolean {
 
 export const PROTECTED_REMOVE_HINT =
   "Approved structures can't be removed: their approved barlist is kept as the job record. " +
-  'Only drafts can be removed. Ask an admin if this one must go.'
+  'Only drafts can be removed.'
 
 const STATUS_LABEL: Record<JobStatus, string> = {
   approved: 'Approved', stale: 'Re-approve', draft: 'Draft',

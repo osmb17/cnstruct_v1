@@ -1921,32 +1921,23 @@ def export_job_pdf(req: JobPackageRequest, user: Optional[str] = Depends(require
 
 
 APPROVED_DELETE_REFUSED = ("This structure has an approved barlist (or one waiting for re-approval), "
-                           "so it can't be deleted. Ask an admin to remove it.")
-
-
-def _verified_admin(user: Optional[str]) -> bool:
-    """True only for a verified Clerk user id on the server-side allowlist
-    (CNSTRUCT_ADMIN_IDS). Token role claims and emails are NOT accepted here:
-    on this server a role can come from user-writable Clerk metadata, and an
-    email claim is not proof of a mailbox. With auth disabled (local, user is
-    None) nobody is admin."""
-    from api import auth
-    return bool(user) and user in auth.ADMIN_IDS
+                           "so it can't be deleted. Approved structures are kept for every user.")
 
 
 @app.delete("/api/history/{run_id}")
 def history_delete(run_id: int, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
     """Delete one of the caller's saved runs.
 
-    A run that carries a detailer approval -- current, or out of date and
-    waiting for re-approval -- is refused (409) unless the caller is a
-    verified admin. Drafts delete as before. Every delete path (Saved Jobs,
-    the job workspace, direct API calls) ends here.
+    A run that carries a detailer approval -- current, out of date and waiting
+    for re-approval, or whose approval record is missing -- is refused (409)
+    for every caller, admins included: there is no administrative removal
+    workflow yet. Drafts delete as before. Every delete path (Saved Jobs, the
+    job workspace, direct API calls) ends here.
     """
     from api import db
     from api import history
     run = db.load_run(user, run_id) if db.HAS_DB else history.load_run(run_id)
-    if run is not None and run.get("approved_id") and not _verified_admin(user):
+    if run is not None and run.get("approved_id"):
         raise HTTPException(status_code=409, detail=APPROVED_DELETE_REFUSED)
     if db.HAS_DB:
         db.delete_run(user, run_id)

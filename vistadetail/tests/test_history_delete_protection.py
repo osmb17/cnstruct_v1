@@ -1,14 +1,17 @@
 """
-Saved structures with a detailer approval cannot be deleted by ordinary users.
+Saved structures with a detailer approval cannot be deleted -- by anyone.
 
 * A draft (never approved) deletes as before.
 * A structure with an approval -- current, out of date (waiting for
   re-approval) or whose approval record is missing -- is refused with 409 on
   DELETE /api/history/{id}, the one endpoint behind Saved Jobs, the job
   workspace panel and direct API calls. Nothing is deleted.
-* The only override is a verified Clerk user id on the server-side allowlist
-  (CNSTRUCT_ADMIN_IDS). A token role claim, an allowlisted email or anything
-  the browser sends is not enough; with auth disabled nobody is admin.
+* There is no admin override yet: an allowlisted admin id, a token role claim,
+  an allowlisted email or anything the browser sends changes nothing.
+* The other endpoints that touch a saved structure cannot remove its approval:
+  saving over it keeps the approval pointer (it reads out of date, still
+  protected), label edits and review deletion leave it, and a duplicate is a
+  draft without the approval.
 * GET /api/jobs/package reports which structures are locked.
 
 Runs through the real API on an isolated SQLite store; the Postgres branch of
@@ -141,12 +144,12 @@ def test_client_supplied_admin_flags_are_ignored(client, tmp_path):
     assert rid in _ids(tmp_path)
 
 
-def test_verified_allowlisted_admin_can_delete_an_approved_structure(client, tmp_path, monkeypatch):
+def test_even_an_allowlisted_admin_cannot_delete_an_approved_structure(client, tmp_path, monkeypatch):
     rid = _approved_structure(client)
     monkeypatch.setattr(auth, "ADMIN_IDS", {"user_admin"})
-    _as_user("user_admin")
-    assert client.delete(f"/api/history/{rid}").status_code == 200
-    assert rid not in _ids(tmp_path)
+    _as_user("user_admin", role_admin=True)
+    assert client.delete(f"/api/history/{rid}").status_code == 409
+    assert rid in _ids(tmp_path)
 
 
 def test_with_auth_disabled_nobody_is_admin(client, tmp_path, monkeypatch):
@@ -154,6 +157,39 @@ def test_with_auth_disabled_nobody_is_admin(client, tmp_path, monkeypatch):
     monkeypatch.setattr(auth, "ADMIN_IDS", {"", "None"})
     assert client.delete(f"/api/history/{rid}").status_code == 409   # user is None locally
     assert rid in _ids(tmp_path)
+
+
+def _approved_id(tmp_path, rid):
+    with sqlite3.connect(tmp_path / "history.db") as conn:
+        return conn.execute("SELECT approved_id FROM runs WHERE id = ?", (rid,)).fetchone()[0]
+
+
+def test_saving_over_an_approved_structure_keeps_it_protected(client, tmp_path):
+    rid = _approved_structure(client)
+    before = _approved_id(tmp_path, rid)
+    _save(client, _generate(client, {"wall_height_ft": 9}), inputs={"wall_height_ft": 9}, run_id=rid)
+    assert _approved_id(tmp_path, rid) == before            # pointer kept, record append-only
+    assert client.delete(f"/api/history/{rid}").status_code == 409
+
+
+def test_label_edit_and_review_delete_leave_the_approval(client, tmp_path):
+    rid = _approved_structure(client)
+    before = _approved_id(tmp_path, rid)
+    r = client.patch(f"/api/history/{rid}/meta", json={"structure_label": "North", "bid_item": "7", "sub_code": "A"})
+    assert r.status_code == 200, r.text
+    client.delete("/api/reviews/1")                          # a review delete never touches runs
+    assert _approved_id(tmp_path, rid) == before
+    assert client.get(f"/api/history/{rid}").json()["approved"]["status"] == "current"
+    assert client.delete(f"/api/history/{rid}").status_code == 409
+
+
+def test_a_duplicate_is_a_deletable_draft_and_the_original_stays_locked(client, tmp_path):
+    rid = _approved_structure(client)
+    dup = client.post(f"/api/history/{rid}/duplicate").json()["id"]
+    assert _approved_id(tmp_path, dup) is None
+    assert client.delete(f"/api/history/{dup}").status_code == 200
+    assert client.delete(f"/api/history/{rid}").status_code == 409
+    assert rid in _ids(tmp_path) and dup not in _ids(tmp_path)
 
 
 def test_job_listing_reports_which_structures_are_locked(client):
