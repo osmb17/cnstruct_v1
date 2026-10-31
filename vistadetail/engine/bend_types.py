@@ -509,13 +509,25 @@ def _is_long_tail_u(bar) -> bool:
     )
 
 
+# Rules whose bars keep their bend type even when the shape would otherwise
+# be relabelled to 17 (decisions recorded 2026-10-30):
+#   rule_cage_rack_braces  -- the circular-cage (G06) rack brace stays type 2.
+#   rule_rect_cage_braces  -- the rectangular-cage rack brace is the same
+#                             shop item; kept on type 2 (production behaviour)
+#                             until Dane says otherwise.
+KEEP_BEND_TYPE_RULES = frozenset({"rule_cage_rack_braces", "rule_rect_cage_braces"})
+
+
 def to_dane_bend_type(bar) -> bool:
     """Relabel *bar* in place to Dane's 2026-10-23 bend types.
 
     Returns True when the bar was relabelled. Idempotent: a bar already on
     type 17, or one that matches neither pattern, is left exactly as it is.
-    Length, quantity and shape are never touched.
+    Length, quantity and shape are never touched. Bars from
+    KEEP_BEND_TYPE_RULES are never relabelled.
     """
+    if (getattr(bar, "source_rule", "") or "") in KEEP_BEND_TYPE_RULES:
+        return False
     if _is_l_type1(bar):
         a, b = float(bar.leg_a_in), float(bar.leg_b_in)
         bar.bend_type = "17"

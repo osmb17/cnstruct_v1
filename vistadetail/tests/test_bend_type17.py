@@ -131,13 +131,15 @@ def test_g_inlet_302_and_400_match_dane():
     assert vb.leg_c_in > vb.leg_b_in and vb.leg_a_in is None
 
 
-def test_cage_rack_brace_is_type_17():
-    """Deliberate re-baseline: the 2 x #4 rack brace (2'-5" top, 1'-0" legs,
-    the G06 drilled-pier brace) was type 2 A/B/G and is now type 17 B/C/D."""
+def test_cage_rack_brace_stays_type_2():
+    """Decision 2026-10-30: the G06 circular-cage rack brace (2 x #4,
+    2'-5" top, 1'-0" legs) stays bend type 2 A/B/G even though both tails are
+    1'-0" -- it is excluded from the type 17 relabel by rule."""
     bars = _rows("Circular Cage", cage_depth_ft=5.0, hole_diameter_ft=3.0)
     brace = next(b for b in bars if b.source_rule == "rule_cage_rack_braces")
-    assert (brace.qty, brace.size, brace.bend_type) == (2, "#4", "17")
-    assert (brace.leg_b_in, brace.leg_c_in, brace.leg_d_in) == (12.0, 29.0, 12.0)
+    assert (brace.qty, brace.size, brace.bend_type) == (2, "#4", "2")
+    assert (brace.leg_a_in, brace.leg_b_in, brace.leg_g_in) == (12.0, 29.0, 12.0)
+    assert brace.leg_c_in is None and brace.leg_d_in is None
     assert brace.length_in == pytest.approx(53.0)
 
 
