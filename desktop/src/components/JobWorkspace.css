@@ -54,3 +54,4 @@
 .jw-hint { margin: 8px 0 0; font-size: 0.75rem; }
 .jw-note { margin: 8px 0 0; font-size: 0.75rem; color: var(--cn-warning); }
 .jw-error { margin: 6px 0; font-size: 0.75rem; color: var(--cn-redline); }
+.jw-lock { margin: 4px 0 0; font-size: 0.7rem; flex-basis: 100%; }

@@ -16,6 +16,16 @@ function jobStatus(i: JobInstance): JobStatus {
   return i.approved_at || i.reason.startsWith('approval') ? 'stale' : 'draft'
 }
 
+/** Approved, or approved once and now waiting for re-approval: never removable
+ *  here. The server enforces the same rule for every delete path. */
+function isProtected(i: JobInstance): boolean {
+  return i.delete_protected ?? jobStatus(i) !== 'draft'
+}
+
+export const PROTECTED_REMOVE_HINT =
+  "Approved structures can't be removed: their approved barlist is kept as the job record. " +
+  'Only drafts can be removed. Ask an admin if this one must go.'
+
 const STATUS_LABEL: Record<JobStatus, string> = {
   approved: 'Approved', stale: 'Re-approve', draft: 'Draft',
 }
@@ -74,9 +84,9 @@ export default function JobWorkspace({ project, jobNumber, template, currentRunI
   }
 
   async function remove(i: JobInstance) {
+    if (isProtected(i)) return
     const what = i.structure_label || i.template
-    const warn = jobStatus(i) === 'approved' ? '\n\nIts approved barlist will no longer be in this job.' : ''
-    if (!window.confirm(`Remove "${what}" from this job?${warn}\n\nThis deletes the saved structure and cannot be undone.`)) return
+    if (!window.confirm(`Remove draft "${what}" from this job?\n\nThis deletes the saved structure and cannot be undone.`)) return
     setBusy(i.run_id)
     try { await deleteHistory(i.run_id); onRemoved(i.run_id); await load() }
     catch (e) { setError(`Could not remove: ${(e as Error).message}`) }
@@ -131,9 +141,15 @@ export default function JobWorkspace({ project, jobNumber, template, currentRunI
                         aria-label={`Duplicate ${name}`} title="Add another of this structure (copies its inputs; needs its own approval)">
                         Duplicate
                       </button>
-                      <button type="button" className="jw-remove" disabled={busy !== null}
-                        onClick={() => void remove(i)} aria-label={`Remove ${name}`}>Remove</button>
+                      {isProtected(i)
+                        ? <button type="button" className="jw-remove" disabled aria-label={`Remove ${name}`}
+                            aria-describedby={`jw-lock-${i.run_id}`} title={PROTECTED_REMOVE_HINT}>Remove</button>
+                        : <button type="button" className="jw-remove" disabled={busy !== null}
+                            onClick={() => void remove(i)} aria-label={`Remove ${name}`}>Remove</button>}
                     </div>
+                    {isProtected(i) && (
+                      <p id={`jw-lock-${i.run_id}`} className="jw-lock dim">{PROTECTED_REMOVE_HINT}</p>
+                    )}
                   </li>
                 )
               })}

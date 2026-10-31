@@ -88,18 +88,48 @@ describe('JobWorkspace', () => {
     await row(10)
   })
 
-  it('removes only after confirmation, warning about an approval', async () => {
+  it('removes a draft only after confirmation', async () => {
     const p = props()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<JobWorkspace {...p} />)
-    fireEvent.click(within(await row(7)).getByRole('button', { name: 'Remove North' }))
-    expect(confirm.mock.calls[0][0]).toMatch(/approved barlist/)
+    fireEvent.click(within(await row(8)).getByRole('button', { name: 'Remove South' }))
+    expect(confirm.mock.calls[0][0]).toMatch(/Remove draft "South"/)
     expect(api.deleteHistory).not.toHaveBeenCalled()
     confirm.mockReturnValue(true)
     fireEvent.click(within(await row(8)).getByRole('button', { name: 'Remove South' }))
     await waitFor(() => expect(api.deleteHistory).toHaveBeenCalledWith(8))
-    expect(confirm.mock.calls[1][0]).not.toMatch(/approved barlist/)
     await waitFor(() => expect(p.onRemoved).toHaveBeenCalledWith(8))
+  })
+
+  it.each([[7, 'North', 'approved'], [9, 'Straight Headwall', 'waiting for re-approval']])(
+    'never offers to remove structure %i (%s, %s) and says why', async (id, name) => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+      render(<JobWorkspace {...props()} />)
+      const r = await row(id)
+      const btn = within(r).getByRole('button', { name: `Remove ${name}` }) as HTMLButtonElement
+      expect(btn.disabled).toBe(true)
+      expect(within(r).getByText(/Approved structures can't be removed/)).toBeTruthy()
+      expect(btn.getAttribute('aria-describedby')).toBe(`jw-lock-${id}`)
+      fireEvent.click(btn)
+      expect(confirm).not.toHaveBeenCalled()
+      expect(api.deleteHistory).not.toHaveBeenCalled()
+      expect(within(await row(8)).queryByText(/Approved structures can't be removed/)).toBeNull()
+    })
+
+  it('follows the server lock when it is given, e.g. an approval whose record is missing', async () => {
+    api.listJobInstances.mockResolvedValue([inst({ run_id: 11, structure_label: 'East', delete_protected: true })])
+    render(<JobWorkspace {...props()} />)
+    expect((within(await row(11)).getByRole('button', { name: 'Remove East' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('shows the server refusal if a delete is rejected anyway', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    api.deleteHistory.mockRejectedValue(new Error("This structure has an approved barlist ... can't be deleted."))
+    const p = props()
+    render(<JobWorkspace {...p} />)
+    fireEvent.click(within(await row(8)).getByRole('button', { name: 'Remove South' }))
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', expect.stringMatching(/Could not remove: .*can't be deleted/))
+    expect(p.onRemoved).not.toHaveBeenCalled()
   })
 
   it('exports only once something is approved', async () => {
