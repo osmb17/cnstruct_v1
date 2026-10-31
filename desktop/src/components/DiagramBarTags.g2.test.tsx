@@ -19,14 +19,20 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   vi.stubGlobal('matchMedia', () => ({ matches: width === 375 }))
 })
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); rule505 = G2_INLET_505 })
+
+// G2 Inlet: MK505 is the outside right-angle bar (rule_g2_right_angle, the
+// corner line). G2 Inlet Top numbers its hoop MK505 instead (rule_g2_hoops).
+const G2_INLET_505 = 'rule_g2_right_angle'
+let rule505 = G2_INLET_505
+const ruleOf = (m: string) => (m === '505' ? rule505 : 'rule_g2_fixture')
 
 function capture(view: keyof typeof points, named = true) {
   const visible = marks.filter(m => view === 'C-C' || m !== '503')
   const props: Props = {
-    bars: visible.map(mark => ({ mark, source_rule: 'rule_g2_fixture', rule_mark: mark,
+    bars: visible.map(mark => ({ mark, source_rule: ruleOf(mark), rule_mark: mark,
       qty: 1, size: '#5', length: "5'-0\"", notes: '' })) as Props['bars'],
-    barZones: Object.fromEntries(visible.map(m => [`rule_g2_fixture|${m}`, [m, `bar ${m}`]])),
+    barZones: Object.fromEntries(visible.map(m => [`${ruleOf(m)}|${m}`, [m, `bar ${m}`]])),
     zones: Object.fromEntries(visible.map(m => {
       const [x, y] = points[view][marks.indexOf(m)]
       return [m, { x, y, kind: ['505', '502', '503', '506'].includes(m) ? 'vline' : 'dot' }]
@@ -49,11 +55,17 @@ function capture(view: keyof typeof points, named = true) {
 it('freezes approved C-C phone labels, angled line contact, and removal of the 503 gap', () => {
   width = 375
   const result = capture('C-C')
-  for (const [mark, shift, drop] of [['505', .019, 38], ['502', 0, 24]] as const) {
-    const [x, y] = points['C-C'][marks.indexOf(mark)]
-    const tx = x * width, ty = y * height + shift * height
-    expect(result[mark]).toEqual([tx + 32, ty + drop, tx + 32, ty + drop, tx, ty])
-  }
+  // 502: label 24px below its own line target, unchanged since approval.
+  const [x2, y2] = points['C-C'][marks.indexOf('502')]
+  expect(result['502']).toEqual([x2 * width + 32, y2 * height + 24, x2 * width + 32, y2 * height + 24, x2 * width, y2 * height])
+  // 505 (e3c701d, 2026-09-25): the tip lands on the corner bar line between
+  // two dots (0.055h below the anchor; checked against the rendered G2 Inlet
+  // C-C sheet: solid bar ink there), and the label sits 0.019h + 24px below
+  // the anchor. Exact values, not a looser check.
+  const [x5, y5] = points['C-C'][marks.indexOf('505')]
+  const tx = x5 * width
+  expect(result['505']).toEqual([tx + 32, y5 * height + .019 * height + 24, tx + 32, y5 * height + .019 * height + 24,
+    tx, y5 * height + .055 * height])
   expect(result['503'].slice(4)).toEqual([.60923 * width, .43292 * height])
 })
 
@@ -72,7 +84,27 @@ it('freezes approved H-H phone spacing and preserves each line/dot target', () =
   }
 })
 
-it.each(['C-C', 'H-H'] as const)('%s desktop equals the existing placer without mobile overrides', view => {
+it('H-H desktop equals the existing placer without mobile overrides', () => {
   width = 900
-  expect(capture(view)).toEqual(capture(view, false))
+  expect(capture('H-H')).toEqual(capture('H-H', false))
+})
+
+it('C-C desktop equals the existing placer except the 505 corner-line landing', () => {
+  width = 900
+  const named = capture('C-C'), plain = capture('C-C', false)
+  for (const m of Object.keys(plain)) if (m !== '505') expect(named[m]).toEqual(plain[m])
+  const [x5, y5] = points['C-C'][marks.indexOf('505')]
+  expect(named['505'].slice(0, 4)).toEqual(plain['505'].slice(0, 4))          // label unchanged
+  expect(named['505'].slice(4)).toEqual([x5 * width, y5 * height + .055 * height])
+})
+
+it('G2 Inlet Top hoop numbered 505 keeps the placer landing on its own ink (desktop and phone)', () => {
+  rule505 = 'rule_g2_hoops'
+  width = 900
+  expect(capture('C-C')).toEqual(capture('C-C', false))
+  width = 375
+  const [, y5] = points['C-C'][marks.indexOf('505')]
+  const phone = capture('C-C')
+  expect(phone['505'].slice(5)).not.toEqual([y5 * height + .055 * height])
+  expect(phone['505'][5]).toBeCloseTo(y5 * height, 6)
 })

@@ -47,6 +47,12 @@ const MOBILE_APPROACH: Record<string, Record<string, string>> = {
 }
 import { resolveLanding } from './leaderLanding'
 
+/** The G2 Inlet outside right-angle bar: the line target the C-C MK505
+ *  landing below was drawn for. */
+function isG2CornerRightAngle(bar: Bar): boolean {
+  return bar.source_rule === 'rule_g2_right_angle'
+}
+
 export interface Props {
   bars: Bar[]
   /** "source_rule|rule_mark" -> [zone name, note] */
@@ -399,9 +405,12 @@ export default function DiagramBarTags({
 
   // MK505 is a line target: land on clean bar ink between adjacent dots at
   // every viewport size without moving the label chosen by the placer.
+  // This is the G2 Inlet outside right-angle bar (corner line). Mark numbers
+  // differ per template -- G2 Inlet Top's MK505 is the hoop, and 0.055h below
+  // the hoop anchor is blank paper -- so key on the bar's rule, not its mark.
   if (viewName === 'Section C-C (D72B)') {
     for (const it of items) {
-      if (it.bar.source_rule?.startsWith('rule_g2_') && it.bar.mark === '505') {
+      if (isG2CornerRightAngle(it.bar) && it.bar.mark === '505') {
         it.tx = it.ax
         it.ty = it.ay + box.h * 0.055
       }
@@ -414,7 +423,7 @@ export default function DiagramBarTags({
       && window.matchMedia('(max-width: 559px)').matches) {
     for (const it of items) {
       if (!it.bar.source_rule?.startsWith('rule_g2_')) continue
-      if (it.bar.mark === '505' || it.bar.mark === '502') {
+      if ((it.bar.mark === '505' && isG2CornerRightAngle(it.bar)) || it.bar.mark === '502') {
         it.tx = it.ax
         if (it.bar.mark === '502') it.ty = it.ay
         it.x = it.tx + 32
