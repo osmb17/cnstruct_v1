@@ -1883,6 +1883,9 @@ def job_package_list(project: str = "", job_number: str = "",
             "created_at": run.get("created_at"), "eligible": ok, "reason": reason,
             "approved_at": approved.get("approved_at"), "approved_by": approved.get("approved_by"),
             "row_count": len(approved.get("rows") or []) if ok else None,
+            # Any approval record (current or out of date) locks the structure
+            # against deletion; history_delete enforces it server-side.
+            "delete_protected": bool(run.get("approved")),
         })
     return {"project": project, "job_number": job_number, "structures": out}
 
@@ -1917,14 +1920,28 @@ def export_job_pdf(req: JobPackageRequest, user: Optional[str] = Depends(require
                              "X-CNSTRUCT-Evidence-ID": record["id"]})
 
 
+APPROVED_DELETE_REFUSED = ("This structure has an approved barlist (or one waiting for re-approval), "
+                           "so it can't be deleted. Approved structures are kept for every user.")
+
+
 @app.delete("/api/history/{run_id}")
 def history_delete(run_id: int, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
-    """Delete one of the caller's saved runs."""
+    """Delete one of the caller's saved runs.
+
+    A run that carries a detailer approval -- current, out of date and waiting
+    for re-approval, or whose approval record is missing -- is refused (409)
+    for every caller, admins included: there is no administrative removal
+    workflow yet. Drafts delete as before. Every delete path (Saved Jobs, the
+    job workspace, direct API calls) ends here.
+    """
     from api import db
+    from api import history
+    run = db.load_run(user, run_id) if db.HAS_DB else history.load_run(run_id)
+    if run is not None and run.get("approved_id"):
+        raise HTTPException(status_code=409, detail=APPROVED_DELETE_REFUSED)
     if db.HAS_DB:
         db.delete_run(user, run_id)
     else:
-        from api import history
         history.delete_run(run_id)
     return {"ok": True}
 

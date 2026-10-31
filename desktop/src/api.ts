@@ -1514,6 +1514,8 @@ export interface JobInstance extends StructureMeta {
   approved_at: string | null
   approved_by: string | null
   row_count: number | null
+  /** Has an approval (current or awaiting re-approval): the server refuses to delete it. */
+  delete_protected?: boolean
 }
 
 export interface JobMarkMapping {

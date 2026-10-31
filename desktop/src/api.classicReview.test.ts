@@ -29,10 +29,18 @@ it('uses bound export plus evidence/candidates, never a new review endpoint or i
   expect(fetcher.mock.calls.map(call => call[0])).toEqual(['/api/export/csv', '/api/classic/evidence/export-1', '/api/classic/candidates'])
 })
 it.each([{ source_run_id: 'run-B' }, { source_input_revision: 'revision-B' },
-  { rows: [{ source_row_id: 'foreign', correction_id: 'delta-1' }] },
   { rows: [] }, { kind: 'source' }])('rejects mismatched evidence %j', async overrides => {
   setup(overrides)
   await expect(checkClassicCorrections('G2', {}, result, bars, {}, new AbortController().signal)).rejects.toThrow(/identity mismatch/)
+})
+// Since 4da05c2 ("never block Classic export on bend type or row identity")
+// the receipt only has to match the run, revision and row count, so a row
+// carrying another schedule's id reaches the correction check -- and is still
+// refused there: its correction does not belong to this schedule's row.
+it('rejects a correction attached to a foreign row', async () => {
+  setup({ rows: [{ source_row_id: 'foreign', correction_id: 'delta-1' }] })
+  await expect(checkClassicCorrections('G2', {}, result, bars, {}, new AbortController().signal))
+    .rejects.toThrow('Correction evidence does not match this schedule.')
 })
 it('confirmation uses exact server IDs and returns a verified reviewed candidate', async () => {
   const confirmed = { ...c, reviewed: true, review_state: 'HUMAN_CONFIRMED', candidate_state: 'REGRESSION_CANDIDATE' }

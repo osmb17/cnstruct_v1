@@ -328,3 +328,41 @@ describe('Phase 1A: persistent detailer-reviewed barlist', () => {
   })
 
 })
+
+describe('Job workspace panel', () => {
+  const inst = (run_id: number, structure_label: string, eligible: boolean) => ({
+    run_id, structure_instance_id: `si_${run_id}`, template: 'G2 Expanded Inlet', inputs: {}, structure_label,
+    bid_item: '', sub_code: '', duplicated_from: run_id === 8 ? 'si_7' : null, created_at: '2026-10-04', eligible,
+    reason: eligible ? 'approved' : 'not approved: open it, Review & Correct, then Done',
+    approved_at: null, approved_by: null, row_count: eligible ? 2 : null })
+
+  it('lists the typed job in the sidebar, opens a structure, and starts the job PDF', async () => {
+    api.listJobInstances.mockResolvedValue([inst(7, 'North', true), inst(8, 'South', false)])
+    api.loadHistory.mockResolvedValue(savedRun(null))
+    await mount()
+    expect(screen.getByText(/Enter a Project and Job #/)).toBeTruthy()
+    fireEvent.change(screen.getByPlaceholderText('Project'), { target: { value: 'Demo' } })
+    fireEvent.change(screen.getByPlaceholderText('Job #'), { target: { value: '1' } })
+    const panel = await screen.findByRole('region', { name: 'This job' })
+    expect(await within(panel).findByText('North')).toBeTruthy()
+    expect(api.listJobInstances).toHaveBeenLastCalledWith('Demo', '1')
+    expect(within(panel).getByText('Approved')).toBeTruthy()
+    expect(within(panel).getByText('Draft')).toBeTruthy()
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Open North' }))
+    await waitFor(() => expect(api.loadHistory).toHaveBeenCalledWith(7))
+
+    fireEvent.click(within(await screen.findByRole('region', { name: 'This job' })).getByRole('button', { name: 'Job PDF…' }))
+    expect(await screen.findByRole('dialog', { name: 'Job PDF' })).toBeTruthy()
+  })
+
+  it('Add structure keeps the job and opens the structure picker', async () => {
+    api.listJobInstances.mockResolvedValue([inst(7, 'North', true)])
+    await mount()
+    fireEvent.change(screen.getByPlaceholderText('Project'), { target: { value: 'Demo' } })
+    const panel = await screen.findByRole('region', { name: 'This job' })
+    fireEvent.click(within(panel).getByRole('button', { name: '+ Add structure' }))
+    expect(await screen.findByText('Structure categories')).toBeTruthy()
+    expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Demo')
+  })
+})
