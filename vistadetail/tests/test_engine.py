@@ -6776,6 +6776,72 @@ class TestRingLingo:
         assert "extra each end" in rings.notes
 
 
+class TestCageRingLap:
+    """The ring lap is the detailer's to set; the 3'-0" default is a
+    drilled-shaft convention and says so when it dominates a small ring.
+
+    Gold (cage.example.barlist.5ft.tall.3ft.wide.rings16oc) is a #5 ring on a
+    2'-6" OD, where 36" is 38% of the ring. A #3 tie on an 1'-6" OD pole base
+    is only 4'-8 1/2" around, so the same flat lap is 64% of it and inflates
+    the cut by 2'-0" a tie (UCSB pole base, Dane quoted a 1'-0" lap there,
+    2026-10-30)."""
+
+    @staticmethod
+    def _ring(**over):
+        tpl = TEMPLATE_REGISTRY["Circular Cage"]
+        raw = tpl.input_defaults()
+        raw.update(over)
+        bars = generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
+        return [b for b in bars if b.source_rule == "rule_cage_hoops_standard"][0]
+
+    def test_gold_cage_keeps_the_three_foot_lap_unflagged(self):
+        """The lap that every gold example was verified against is untouched."""
+        ring = self._ring(hole_diameter_ft=3.0, cage_depth_ft=5.0,
+                          ring_bar_size="#5", ring_spacing_in=16.0)
+        assert ring.leg_k_in == pytest.approx(36.0)
+        assert ring.length_in == pytest.approx(math.pi * 30 + 36)
+        assert "3'-0\" lap" in ring.notes
+        assert "Ring lap" not in (ring.review_flag or "")
+
+    def test_small_cage_default_lap_is_flagged_not_changed(self):
+        """Nothing moves silently: the number stays, the query is raised."""
+        ring = self._ring(hole_diameter_ft=2.0, cage_depth_ft=4.0,
+                          ring_bar_size="#3", ring_spacing_in=12.0)
+        assert ring.leg_k_in == pytest.approx(36.0)        # unchanged
+        assert "Ring lap 3'-0\" is 64% of the" in ring.review_flag
+        assert "drilled-shaft convention" in ring.review_flag
+
+    def test_a_typed_lap_is_used_as_given_and_clears_the_query(self):
+        ring = self._ring(hole_diameter_ft=2.0, cage_depth_ft=4.0,
+                          ring_bar_size="#3", ring_spacing_in=12.0,
+                          ring_lap_in=12.0)
+        assert ring.leg_k_in == pytest.approx(12.0)
+        assert ring.length_in == pytest.approx(math.pi * 18 + 12)
+        assert "1'-0\" lap" in ring.notes
+        assert "Ring lap" not in (ring.review_flag or "")
+
+    def test_a_typed_lap_also_overrides_on_a_gold_size_cage(self):
+        ring = self._ring(hole_diameter_ft=3.0, cage_depth_ft=5.0,
+                          ring_bar_size="#5", ring_spacing_in=16.0,
+                          ring_lap_in=24.0)
+        assert ring.leg_k_in == pytest.approx(24.0)
+        assert ring.length_in == pytest.approx(math.pi * 30 + 24)
+
+    def test_ucsb_pole_base_reproduces_danes_tie(self):
+        """UCSB 14' pole base: 24" round, #3 T13 ties, Dane's 1'-0" lap.
+
+        pi x 18 + 12 lap + 2 x 3" hooks = 74.5" = 6'-2 1/2".  Dane wrote the
+        ring itself as OD 1'-6" lap 1'-0" (5'-8 1/2" before the Note 1 hooks)."""
+        ring = self._ring(hole_diameter_ft=2.0, cage_depth_ft=4.0,
+                          ring_bar_size="#3", ring_spacing_in=12.0,
+                          transverse_type="T13 Rings", ring_lap_in=12.0)
+        from vistadetail.engine.hooks import bar_diameter
+        hook = max(6 * bar_diameter("#3"), 3.0)
+        assert ring.length_in == pytest.approx(math.pi * 18 + 12 + 2 * hook)
+        assert ring.length_ft_in == "6'-2 1/2\""
+        assert "Ring lap" not in (ring.review_flag or "")
+
+
 class TestBoxCulvertPavingNotch:
     """D80 Note 5: the #5 C-bar haunch stirrups exist only under a paving
     notch. The rule was written and left switched off; it is now asked as an
