@@ -97,7 +97,12 @@ def bend_reduce(shape: str, bar_size: str) -> float:
 
 # ---------------------------------------------------------------------------
 # Standard 90° hook — added length beyond straight bar (tail extension)
-# ACI 318-19 Table 25.3.2 — minimum tail extension for 90° hooks
+# ACI 318-19 Table 25.3.1 — standard hook geometry for DEVELOPMENT OF
+# DEFORMED BARS IN TENSION: the 90-degree hook's straight extension is 12db.
+# (Checked 2026-11-01. The table cited here before was 25.3.2, which is the
+# stirrup/tie/hoop table -- a different category with different extensions;
+# these values are 12db, so 25.3.1 is the right citation. The bars that use
+# this table are wall reinforcement, not stirrups or ties.)
 # Values shown are the hook addition per end (one end only)
 # ---------------------------------------------------------------------------
 
@@ -115,7 +120,20 @@ HOOK_90_ADD_IN: dict[str, float] = {
 
 # ---------------------------------------------------------------------------
 # Standard 180° hook — added length
-# ACI 318-19 Table 25.3.2 — 4db extension beyond bend, min 2.5 in
+#
+# UNVERIFIED — DO NOT TRUST FOR FABRICATION (reviewed 2026-11-01).
+# The stored values are exactly 8db (#3 = 3.0, #5 = 5.0, #8 = 8.0). That is
+# neither of the two quantities it could legitimately be:
+#   * ACI 318-19 Table 25.3.1 straight EXTENSION for a 180-degree hook is
+#     4db, not less than 2.5 in -- #3 would be 2.5", #5 would be 2.5".
+#   * CRSI "standard end hook" A/G, the FABRICATION leg that goes on a bar
+#     schedule, is larger again (#3 = 5", #5 = 7" -- see CRSI_HOOK_AG_180).
+# 8db sits between the two and matches no published table we can cite. It is
+# reachable: "std_180" is a selectable hook type (schema.HOOK_TYPES) and the
+# value is used BOTH as the cut-length addition and as the A leg of the
+# U-bar, so changing it would move real fabrication numbers. Left exactly as
+# written until Dane confirms which quantity the shop means; see
+# HOOK_UNVERIFIED_REVIEW below.
 # ---------------------------------------------------------------------------
 
 HOOK_180_ADD_IN: dict[str, float] = {
@@ -132,7 +150,16 @@ HOOK_180_ADD_IN: dict[str, float] = {
 
 # ---------------------------------------------------------------------------
 # Seismic / special hook (135° stirrup/tie hook)
-# ACI 318-19 Section 25.3.4
+#
+# UNVERIFIED AND UNREACHABLE (reviewed 2026-11-01).
+# ACI 318-19 Section 25.3.4 defines a seismic hook as a 135-degree bend (90
+# for circular hoops) with a straight extension of 6db, not less than 3 in.
+# That would be 3.0" for a #3, 3.0" for a #4 and 3.75" for a #5. The stored
+# values are 8db, which only coincides at #3. They are also unreachable:
+# "seismic" is not in schema.HOOK_TYPES, so no template can select it, and
+# the one place a 135-degree hook is actually fabricated (the T13 cage ring)
+# computes its own max(6db, 3") inline instead of reading this table.
+# Kept, unchanged, so the table is not silently resurrected with bad values.
 # ---------------------------------------------------------------------------
 
 HOOK_SEISMIC_ADD_IN: dict[str, float] = {
@@ -160,6 +187,78 @@ CRSI_HOOK_AG_90: dict[str, float] = {
     "#3": 6.0, "#4": 8.0, "#5": 10.0, "#6": 12.0, "#7": 14.0, "#8": 16.0,
     "#9": 19.0, "#10": 22.0, "#11": 24.0, "#14": 31.0, "#18": 41.0,
 }
+
+
+# ---------------------------------------------------------------------------
+# CRSI Table 7-2 "Standard Stirrup/Tie Hooks" — 29th ed., Errata Nov 2019,
+# pp. 7-11/7-12 (all grades and coatings EXCEPT galvanized).
+#
+# This is a DIFFERENT category from the end hooks above: these are the hooks
+# fabricated on stirrups, ties and hoops. Two distinct quantities per hook,
+# and they are not interchangeable:
+#   A_or_G      the detailing leg that goes in the A or G column of a bar
+#               schedule (out-to-out of bar)
+#   hook_length the amount a hook ADDS to the cut length
+# For a #3 135-degree hook those are 4 1/2" and 4 1/4" -- close, but not the
+# same number, and neither is the max(6db, 3") = 3.0" the T13 cage ring uses.
+# Reference data only: nothing reads these yet, so no cut length moves.
+# D is the finished bend diameter from the same table.
+# ---------------------------------------------------------------------------
+
+CRSI_STIRRUP_TIE_HOOK_135: dict[str, dict[str, float]] = {
+    # bar: D (finished bend dia), A_or_G, H, hook_length
+    "#3": {"D": 2.0,  "A_or_G": 4.5,  "H": 2.75, "hook_length": 4.25},
+    "#4": {"D": 2.5,  "A_or_G": 5.0,  "H": 3.0,  "hook_length": 4.75},
+    "#5": {"D": 3.25, "A_or_G": 6.0,  "H": 3.75, "hook_length": 6.0},
+    "#6": {"D": 4.5,  "A_or_G": 8.0,  "H": 4.5,  "hook_length": 7.75},
+    "#7": {"D": 5.25, "A_or_G": 9.0,  "H": 5.25, "hook_length": 8.75},
+    "#8": {"D": 6.0,  "A_or_G": 10.5, "H": 6.0,  "hook_length": 10.0},
+}
+
+CRSI_STIRRUP_TIE_HOOK_180: dict[str, dict[str, float]] = {
+    # bar: D (finished bend dia), A_or_G, J, hook_length
+    "#3": {"D": 2.0,  "A_or_G": 5.0,  "J": 2.75, "hook_length": 3.75},
+    "#4": {"D": 2.5,  "A_or_G": 5.5,  "J": 3.5,  "hook_length": 4.25},
+    "#5": {"D": 3.25, "A_or_G": 6.5,  "J": 4.5,  "hook_length": 4.75},
+    "#6": {"D": 4.5,  "A_or_G": 8.25, "J": 6.0,  "hook_length": 6.0},
+    "#7": {"D": 5.25, "A_or_G": 9.75, "J": 7.0,  "hook_length": 7.0},
+    "#8": {"D": 6.0,  "A_or_G": 11.0, "J": 8.0,  "hook_length": 8.0},
+}
+
+CRSI_STIRRUP_TIE_HOOK_90: dict[str, dict[str, float]] = {
+    # bar: D (finished bend dia), A_or_G.  The 90-degree table carries no
+    # hook-length column in CRSI Table 7-2.
+    "#3": {"D": 2.0,  "A_or_G": 4.5},
+    "#4": {"D": 2.5,  "A_or_G": 4.75},
+    "#5": {"D": 3.25, "A_or_G": 6.0},
+    "#6": {"D": 4.5,  "A_or_G": 12.0},
+    "#7": {"D": 5.25, "A_or_G": 14.0},
+    "#8": {"D": 6.0,  "A_or_G": 16.0},
+}
+
+# Attached to rows whose hook geometry is one of the unverified tables above.
+HOOK_UNVERIFIED_REVIEW = (
+    "Hook dimension unverified: the std_180 table is 8db, which is neither "
+    "the ACI 318-19 Table 25.3.1 extension (4db, min 2.5\") nor the CRSI "
+    "fabrication A/G. Confirm with Dane before this ships"
+)
+
+
+def crsi_stirrup_tie_hook(bar_size: str, angle: int = 135) -> dict[str, float]:
+    """CRSI Table 7-2 stirrup/tie hook row for a bar size and bend angle.
+
+    Returns the whole row so the caller has to pick deliberately between
+    ``A_or_G`` (the schedule leg) and ``hook_length`` (the cut-length add).
+    """
+    tbl = {90: CRSI_STIRRUP_TIE_HOOK_90,
+           135: CRSI_STIRRUP_TIE_HOOK_135,
+           180: CRSI_STIRRUP_TIE_HOOK_180}.get(angle)
+    if tbl is None:
+        raise ValueError(f"No CRSI stirrup/tie hook table for {angle} degrees")
+    row = tbl.get(bar_size)
+    if row is None:
+        raise ValueError(f"CRSI Table 7-2 covers #3-#8; got {bar_size!r}")
+    return dict(row)
 
 
 def crsi_hook_ag(bar_size: str, angle: int = 180) -> float:
@@ -250,12 +349,32 @@ def bar_diameter(bar_size: str) -> float:
     return d
 
 
+# Sizes the bend tables disagree about (reviewed 2026-11-01).
+#
+# BEND_REDUCTION carries #14 and #18 on every shape, so a #14 bar can be given
+# a bend deduction -- but BAR_DIAMETER_IN stops at #11, so bar_diameter() and
+# everything built on it (min_bend_diameter, the 6db/12db hook tables) raise
+# ValueError for those sizes. A #14 therefore computes a cut length happily
+# and then fails when the aSa export asks for its bend diameter.
+#
+# That is fail-loud, not a silent wrong number, so nothing is "corrected"
+# here. It is recorded because the two tables claim different domains.
+BEND_TABLE_DOMAIN_MISMATCH = frozenset({"#14", "#18"})
+
+
 def min_bend_diameter(bar_size: str, is_stirrup: bool = False) -> float:
     """Minimum inside bend diameter per ACI 318-19 Table 25.3.1.
 
     Stirrups/ties #3-#5: 4db
     All other #3-#8:     6db
     #9-#11:              8db
+
+    #14 and #18 are outside this function's domain and always have been: it
+    calls bar_diameter() first, and BAR_DIAMETER_IN stops at #11, so those
+    sizes raise ValueError rather than reaching the ``else`` branch. That is
+    the safe behaviour -- no unchecked number is shipped -- but BEND_REDUCTION
+    does carry #14/#18, so the two tables disagree about what sizes exist.
+    See BEND_TABLE_DOMAIN_MISMATCH (reviewed 2026-11-01).
     """
     db = bar_diameter(bar_size)
     size_num = int(bar_size.lstrip("#"))
@@ -264,6 +383,7 @@ def min_bend_diameter(bar_size: str, is_stirrup: bool = False) -> float:
     elif size_num <= 8:
         return 6.0 * db
     else:
+        # #9-#11 verified at 8db (#14/#18 never reach here; see docstring).
         return 8.0 * db
 
 

@@ -65,7 +65,28 @@ _GT_CFG: dict[str, dict] = {
     "GT1": dict(w_int=24.0, t_nom=6.0, mat_size="#5", mat_sp=5.0, vert_ext=2.0,
                 vert_mk="500", curb_mk="503",
                 curb_qty=50, curb_size="#5", curb_long_qty=4,
-                curb_legs=(36.0, 6.0, 6.0)),      # U: 3'-0" | 0'-6" | 0'-6"
+                # LEFT AS TRANSCRIBED -- do not "fix" without the sheet.
+                # Investigated 2026-11-01: every other type 2 U the engine
+                # emits is symmetrical, A = G, with the crosspiece in B
+                # (headwall and wingwall spreaders, box-culvert well
+                # spreaders, both cage rack braces -- 8 rows, no exceptions),
+                # and Dane described this bar as a "symmetrical U", which
+                # would make it 0'-6" | 3'-0" | 0'-6". But the letter order
+                # below is what TestGTInletDaneBarlists locks to his hand
+                # barlist (Job 1679817), and neither that barlist nor the
+                # D72D sheet is on disk to say which column held the 3'-0".
+                # Changing it would mean editing the lock on his list to
+                # match an inference, so it stays as written and carries the
+                # question in review instead.
+                curb_legs=(36.0, 6.0, 6.0),       # U: 3'-0" | 0'-6" | 0'-6"
+                curb_review=(
+                    "GT1 curb U letter order unconfirmed: every other type 2 "
+                    "U in the engine is symmetrical (legs in A and G, "
+                    "crosspiece in B) and Dane called this one a symmetrical "
+                    "U, which would make it 0'-6\" | 3'-0\" | 0'-6\". Written "
+                    "here as transcribed (3'-0\" in A). Cut length is the "
+                    "same either way; check the D72D sheet or Dane's "
+                    "original barlist for the column order")),
     "GT2": dict(w_int=36.0, t_nom=8.0, mat_size="#6", mat_sp=4.0, vert_ext=5.0,
                 vert_mk="600", curb_mk="400",
                 curb_qty=16, curb_size="#4", curb_long_qty=3,
@@ -275,6 +296,7 @@ def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
                     length_in=stock, shape="U", bend_type="2",
                     leg_a_in=a, leg_b_in=b, leg_g_in=g,
                     notes=f"Curb vert @6oc, splice to vertical (mk {cfg['curb_mk']})",
+                    review_flag=cfg.get("curb_review", ""),
                     source_rule=rule)
     else:                   # GT2: L-shape 3'-0" | 1'-7" (Type E curb face)
         a, b = legs

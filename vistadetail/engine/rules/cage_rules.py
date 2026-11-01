@@ -381,7 +381,15 @@ def rings_from_schedule(zones, run_in: float) -> list[tuple[int, float]]:
             for zi, (_, spacing) in enumerate(zones)]
 
 
-_T13_REVIEW    = "T13 hook dims (6db seismic hook) pending the drawn bend chart"
+_T13_REVIEW    = (
+    "T13 hook dims pending the drawn bend chart: the ring uses max(6db, 3\") "
+    "for BOTH the A/G leg and the cut-length add. CRSI Table 7-2 (29th ed.) "
+    "makes those two different numbers for a 135-degree stirrup/tie hook -- "
+    "#3 is A/G 4 1/2\" with a 4 1/4\" hook length -- and neither equals the "
+    "3\" in use. Confirm with Dane before this ships"
+)
+
+
 def _spiral_review(end_turns: float) -> str:
     """Spiral review flag naming the finishing turns this run actually used.
 
