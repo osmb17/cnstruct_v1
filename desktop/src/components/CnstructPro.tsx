@@ -25,8 +25,8 @@ import type { PageScale, ScaleSource } from '../lib/scale'
 import { pageScaleFromCalibration, pageScaleFromEntry, statusForSource, toCalibration } from '../lib/scale'
 import type { ReviewFilter } from '../lib/review'
 import {
-  DERIVED_FIELDS, REVIEWABLE_FIELDS, cellText, changedFields, matchesReviewFilter, nextUnreviewed,
-  reviewProgress, reviewStatusOf, stepRow,
+  DERIVED_FIELDS, REVIEWABLE_FIELDS, REVISABLE_FIELDS, cellText, changedFields, isRevisableField,
+  matchesReviewFilter, nextUnreviewed, reviewProgress, reviewStatusOf, revisionNotice, stepRow,
 } from '../lib/review'
 import type { EvidenceLink, RowLike, StructureRegion } from '../lib/evidence'
 import {
@@ -98,7 +98,8 @@ const EDIT_FIELDS: { key: string; label: string }[] = [
   { key: 'DimB', label: 'B' },
   { key: 'DimC', label: 'C' },
   { key: 'DimG', label: 'G' },
-  { key: 'CutLengthFinal', label: 'Length' },
+  // No cut length here: a length change is a customer revision (Review → Revise),
+  // which keeps the drawing value and keeps every cut length consistent.
   { key: 'Location', label: 'Location' },
 ]
 
@@ -352,6 +353,11 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   // Track B7 review surface.
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all')
   const [correcting, setCorrecting] = useState(false)
+  const [revising, setRevising] = useState(false)
+  // A draft belongs to the row it was opened on. Selecting another row hides
+  // it and blocks its save, so one row's values can never land on another.
+  const [rvRowIdx, setRvRowIdx] = useState<number | null>(null)
+  const draftIsForSelected = rvRowIdx != null && rvRowIdx === selectedIdx
   const [rvDraft, setRvDraft] = useState<Record<string, string>>({})
   const [reviewBusy, setReviewBusy] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -734,9 +740,12 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   // decision. Failures are surfaced, never swallowed: the row is re-read from
   // the server so the UI can't keep showing a change that did not persist.
 
-  async function submitReview(action: 'confirm' | 'correct', fields?: Record<string, string>) {
+  async function submitReview(action: 'confirm' | 'correct' | 'revise', fields?: Record<string, string>) {
     if (!job || selectedIdx == null) return
     setReviewBusy(true)
+    // A new attempt supersedes the last one's failure; a stale "Could not save"
+    // beside a save that succeeded would tell the reviewer the opposite of the truth.
+    setError(null)
     try {
       const res = await reviewProRow(job.job_id, selectedIdx, {
         action, fields, note: noteDraft.trim(),
@@ -745,10 +754,15 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
       // Say what the engine changed on the reviewer's behalf. A cut length that
       // moves silently after a size fix is exactly what an estimator needs to
       // see now, not discover in the shop.
-      setNotice(recalc.length
-        ? `Recalculated from the corrected bar size — ${recalc.map(([f, v]) => `${f} ${v}`).join(', ')}`
-        : null)
-      if (!res.banked) {
+      if (action === 'revise') {
+        setNotice(revisionNotice(res.changed, res.recalculated ?? {}))
+      } else {
+        setNotice(recalc.length
+          ? `Recalculated from the corrected bar size — ${recalc.map(([f, v]) => `${f} ${v}`).join(', ')}`
+          : null)
+      }
+      // A revision is deliberately never banked: it is not a reading correction.
+      if (!res.banked && action !== 'revise') {
         // The review persisted but the learning signal did not. Say so —
         // silently losing it is how the bank ended up with zero corrections.
         setError(`Review saved, but the correction log was not written`
@@ -757,10 +771,12 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
       const data = await getProRows(job.job_id)
       setRows(data.rows)
       setCorrecting(false)
+      setRevising(false)
       goNextUnreviewed(data.rows)
     } catch (e) {
       const detail = e instanceof Error && e.message ? ` (${e.message})` : ''
-      setError(`Could not save that ${action === 'confirm' ? 'confirmation' : 'correction'}${detail}. Nothing was changed.`)
+      const what = { confirm: 'confirmation', correct: 'correction', revise: 'revision' }[action]
+      setError(`Could not save that ${what}${detail}. Nothing was changed.`)
       if (job) getProRows(job.job_id).then((d) => setRows(d.rows)).catch(() => {})
     } finally {
       setReviewBusy(false)
@@ -772,11 +788,39 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     const d: Record<string, string> = {}
     for (const f of REVIEWABLE_FIELDS) d[f.key] = cellText(selectedRow[f.key])
     setRvDraft(d)
+    setRvRowIdx(selectedIdx)
+    setRevising(false)
     setCorrecting(true)
   }
 
-  function saveCorrection() {
+  function startRevising() {
     if (!selectedRow) return
+    const d: Record<string, string> = {}
+    for (const f of REVISABLE_FIELDS) d[f.key] = cellText(selectedRow[f.key])
+    setRvDraft(d)
+    setRvRowIdx(selectedIdx)
+    setNoteDraft('')
+    setCorrecting(false)
+    setRevising(true)
+  }
+
+  function saveRevision() {
+    if (!selectedRow || !draftIsForSelected) return
+    const changed = changedFields(selectedRow, rvDraft, isRevisableField)
+    if (!Object.keys(changed).length) {
+      setError('No values changed. A revision must change at least one value.')
+      return
+    }
+    if (!noteDraft.trim()) {
+      // It overrides the drawing: the record must say who asked and why.
+      setError('Say who requested this revision and why (e.g. "Carlos 10/30: verticals 48in").')
+      return
+    }
+    void submitReview('revise', changed)
+  }
+
+  function saveCorrection() {
+    if (!selectedRow || !draftIsForSelected) return
     const changed = changedFields(selectedRow, rvDraft)
     if (!Object.keys(changed).length) {
       // Nothing changed: that is a confirmation, not a correction. Say so
@@ -1675,9 +1719,12 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                         <span className="rv-progress-split mono">
                           <span className="is-confirmed">● {reviewStats.confirmed} confirmed</span>
                           <span className="is-corrected">● {reviewStats.corrected} corrected</span>
+                          {reviewStats.revised > 0 && (
+                            <span className="is-revised">● {reviewStats.revised} revised</span>
+                          )}
                         </span>
                         <span className="rv-filters">
-                          {(['all', 'unreviewed', 'confirmed', 'corrected'] as ReviewFilter[]).map((f) => (
+                          {(['all', 'unreviewed', 'confirmed', 'corrected', 'revised'] as ReviewFilter[]).map((f) => (
                             <button key={f}
                               className={`pro-filter-btn${reviewFilter === f ? ' is-active' : ''}`}
                               onClick={() => setReviewFilter(f)}>
@@ -1751,7 +1798,49 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                             rather than being taken to a separate form. */}
                         {!editing && (
                           <div className="rv-panel">
-                            {correcting ? (
+                            {revising && draftIsForSelected ? (
+                              <>
+                                <p className="rv-revise-intro">
+                                  Customer revision: changes what this job builds, not how the
+                                  drawing was read. The drawing value is kept on the export and the
+                                  change never trains the extractor. A bent bar's cut length is
+                                  withheld for engineering review.
+                                </p>
+                                <div className="rv-grid">
+                                  {REVISABLE_FIELDS.map((f) => {
+                                    const was = cellText(selectedRow[f.key])
+                                    const now = rvDraft[f.key] ?? ''
+                                    return (
+                                      <label key={f.key} className={now !== was ? 'is-changed' : ''}>
+                                        <span className="rv-label">{f.label}</span>
+                                        <input value={now}
+                                          placeholder={f.key === 'Length' ? 'e.g. 4-0 or 48in' : undefined}
+                                          onChange={(e) => setRvDraft((d) => ({ ...d, [f.key]: e.target.value }))} />
+                                        {now !== was && (
+                                          <span className="rv-was mono" title="Value on the drawing / extraction">
+                                            drawing {was || '—'}
+                                          </span>
+                                        )}
+                                      </label>
+                                    )
+                                  })}
+                                </div>
+                                <label className="rv-revise-note">
+                                  <span className="rv-label">Requested by / reason (required)</span>
+                                  <input value={noteDraft}
+                                    placeholder='e.g. "Carlos 10/30: verticals 48in"'
+                                    onChange={(e) => setNoteDraft(e.target.value)} />
+                                </label>
+                                <div className="rv-actions">
+                                  <button className="btn-source is-primary" onClick={saveRevision}
+                                    disabled={reviewBusy}>
+                                    {reviewBusy ? 'Saving…' : 'Save revision'}
+                                  </button>
+                                  <button className="btn-source" onClick={() => setRevising(false)}
+                                    disabled={reviewBusy}>Cancel</button>
+                                </div>
+                              </>
+                            ) : correcting && draftIsForSelected ? (
                               <>
                                 <div className="rv-grid">
                                   {REVIEWABLE_FIELDS.map((f) => {
@@ -1792,7 +1881,13 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                                   {reviewBusy ? 'Saving…' : 'Confirm'}
                                 </button>
                                 <button className="btn-source" onClick={startCorrecting}
-                                  disabled={reviewBusy}>Correct</button>
+                                  disabled={reviewBusy}
+                                  title="The extraction misread the drawing">Correct</button>
+                                <button className="btn-source" onClick={startRevising}
+                                  disabled={reviewBusy}
+                                  title="The customer wants something other than the drawing (e.g. a different length)">
+                                  Revise
+                                </button>
                                 <span className="rv-nav">
                                   <button className="btn-source" onClick={() => goStep(-1)}>‹ Prev</button>
                                   <button className="btn-source" onClick={() => goStep(1)}>Next ›</button>

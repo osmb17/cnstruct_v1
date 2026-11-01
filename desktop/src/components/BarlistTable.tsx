@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { Bar } from '../types'
+import type { ReviewStatus } from '../lib/review'
 import BendDiagram from './BendDiagram'
 
 interface Props {
@@ -12,7 +13,7 @@ interface Props {
   // Row indexes to mark as user-edited (asterisk on the mark).
   editedIndexes?: Set<number>
   /** Human review state per visible row, aligned with `bars`. */
-  reviewStatuses?: ('unreviewed' | 'confirmed' | 'corrected')[]
+  reviewStatuses?: ReviewStatus[]
   // When given, each row gets an "Ask Ray" button that asks how that specific
   // bar was derived. Omitted by callers that don't pair the table with Ray.
   onAskRay?: (bar: Bar) => void
@@ -153,6 +154,9 @@ export default function BarlistTable({
                 )}
                 {reviewStatuses?.[i] === 'corrected' && (
                   <span className="rv-dot is-corrected" title="Changed from Vista’s generated value">●</span>
+                )}
+                {reviewStatuses?.[i] === 'revised' && (
+                  <span className="rv-dot is-revised" title="Customer revision — differs from the drawing on purpose">●</span>
                 )}
                 {b.mark}
                 {editedIndexes?.has(i) && (

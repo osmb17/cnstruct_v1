@@ -9,7 +9,7 @@
 // those inputs stays owned by the engine, so a reviewer can never hand-edit a
 // cut length into disagreeing with the bar it was computed from.
 
-export type ReviewStatus = 'unreviewed' | 'confirmed' | 'corrected'
+export type ReviewStatus = 'unreviewed' | 'confirmed' | 'corrected' | 'revised'
 
 /**
  * A. Source interpretation — what the drawing says. Human-editable.
@@ -39,8 +39,25 @@ export const DERIVED_FIELDS: { key: string; label: string }[] = [
   { key: 'CutLengthFinal', label: 'Cut length' },
 ]
 
+/**
+ * C. A customer revision ("Carlos wants the verticals at 48in") changes what the
+ * job builds, not how the drawing was read, so it may also set the bar length.
+ * The backend keeps the drawing value, recomputes a straight bar's cut length,
+ * blanks a bent bar's and sends it to engineering review, and never lets a
+ * revision teach the extractor. Cut lengths are still never typed in by hand.
+ */
+export const REVISABLE_FIELDS: { key: string; label: string }[] = [
+  ...REVIEWABLE_FIELDS.slice(0, 3),
+  { key: 'Length', label: 'Length' },
+  ...REVIEWABLE_FIELDS.slice(3),
+]
+
 export function isEditableField(key: string): boolean {
   return REVIEWABLE_FIELDS.some((f) => f.key === key)
+}
+
+export function isRevisableField(key: string): boolean {
+  return REVISABLE_FIELDS.some((f) => f.key === key)
 }
 
 export function isDerivedField(key: string): boolean {
@@ -55,7 +72,7 @@ export function cellText(v: unknown): string {
 
 export function reviewStatusOf(row: Record<string, unknown>): ReviewStatus {
   const s = String(row?._review_status ?? '').trim()
-  return s === 'confirmed' || s === 'corrected' ? s : 'unreviewed'
+  return s === 'confirmed' || s === 'corrected' || s === 'revised' ? s : 'unreviewed'
 }
 
 /**
@@ -66,10 +83,11 @@ export function reviewStatusOf(row: Record<string, unknown>): ReviewStatus {
 export function changedFields(
   original: Record<string, unknown>,
   draft: Record<string, string>,
+  allowed: (key: string) => boolean = isEditableField,
 ): Record<string, string> {
   const out: Record<string, string> = {}
   for (const [key, value] of Object.entries(draft)) {
-    if (!isEditableField(key)) continue
+    if (!allowed(key)) continue
     if (value !== cellText(original[key])) out[key] = value
   }
   return out
@@ -80,6 +98,7 @@ export interface ReviewProgress {
   reviewed: number
   confirmed: number
   corrected: number
+  revised: number
   unreviewed: number
 }
 
@@ -87,22 +106,19 @@ export interface ReviewProgress {
 export function reviewProgress(rows: Record<string, unknown>[]): ReviewProgress {
   let confirmed = 0
   let corrected = 0
+  let revised = 0
   for (const r of rows ?? []) {
     const s = reviewStatusOf(r)
     if (s === 'confirmed') confirmed += 1
     else if (s === 'corrected') corrected += 1
+    else if (s === 'revised') revised += 1
   }
   const total = (rows ?? []).length
-  return {
-    total,
-    reviewed: confirmed + corrected,
-    confirmed,
-    corrected,
-    unreviewed: total - confirmed - corrected,
-  }
+  const reviewed = confirmed + corrected + revised
+  return { total, reviewed, confirmed, corrected, revised, unreviewed: total - reviewed }
 }
 
-export type ReviewFilter = 'all' | 'unreviewed' | 'confirmed' | 'corrected'
+export type ReviewFilter = 'all' | 'unreviewed' | 'confirmed' | 'corrected' | 'revised'
 
 export function matchesReviewFilter(
   row: Record<string, unknown>, filter: ReviewFilter,
@@ -141,4 +157,25 @@ export function stepRow(
   if (at < 0) return list[0]
   const next = at + delta
   return next >= 0 && next < list.length ? list[next] : null
+}
+
+/**
+ * What a saved revision did, in the estimator's words. The cut-length outcome
+ * is the part that matters on the shop floor: a straight bar now cuts at the
+ * revised length; a bent bar has NO cut length until engineering re-details it.
+ */
+export function revisionNotice(
+  changed: Record<string, { old_value: string; new_value: string }>,
+  recalculated: Record<string, string>,
+): string {
+  const parts = Object.entries(changed ?? {}).map(
+    ([f, v]) => `${f} ${v.old_value || '—'} → ${v.new_value}`)
+  let msg = `Revised ${parts.join(', ')} (drawing value kept on the export).`
+  if ('CutLengthFinal' in (recalculated ?? {})) {
+    const cut = recalculated.CutLengthFinal
+    msg += cut
+      ? ` Cut length is now ${cut}.`
+      : ' Bent bar: cut length withheld until engineering details the revised bar.'
+  }
+  return msg
 }

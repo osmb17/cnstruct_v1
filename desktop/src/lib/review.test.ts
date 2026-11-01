@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import type { ReviewFilter } from './review';
 import {
-  DERIVED_FIELDS, REVIEWABLE_FIELDS, changedFields, isDerivedField, isEditableField,
-  matchesReviewFilter, nextUnreviewed, reviewProgress, reviewStatusOf, stepRow,
+  DERIVED_FIELDS, REVIEWABLE_FIELDS, REVISABLE_FIELDS, changedFields, isDerivedField, isEditableField,
+  isRevisableField, matchesReviewFilter, nextUnreviewed, reviewProgress, reviewStatusOf, revisionNotice,
+  stepRow,
 } from './review';
 
 const row = (idx: number, status?: string, over: Record<string, unknown> = {}) => ({
@@ -91,20 +92,20 @@ describe('progress', () => {
   it('counts confirmed and corrected separately and never assumes review', () => {
     const rows = [row(0, 'confirmed'), row(1, 'corrected'), row(2), row(3, 'confirmed')];
     expect(reviewProgress(rows)).toEqual({
-      total: 4, reviewed: 3, confirmed: 2, corrected: 1, unreviewed: 1,
+      total: 4, reviewed: 3, confirmed: 2, corrected: 1, revised: 0, unreviewed: 1,
     });
   });
 
   it('a fresh extraction is zero reviewed', () => {
     const rows = [row(0), row(1), row(2)];
     expect(reviewProgress(rows)).toEqual({
-      total: 3, reviewed: 0, confirmed: 0, corrected: 0, unreviewed: 3,
+      total: 3, reviewed: 0, confirmed: 0, corrected: 0, revised: 0, unreviewed: 3,
     });
   });
 
   it('handles an empty barlist', () => {
     expect(reviewProgress([])).toEqual({
-      total: 0, reviewed: 0, confirmed: 0, corrected: 0, unreviewed: 0,
+      total: 0, reviewed: 0, confirmed: 0, corrected: 0, revised: 0, unreviewed: 0,
     });
   });
 });
@@ -154,5 +155,61 @@ describe('navigation', () => {
   it('falls back to the first row when the selection is not in the list', () => {
     // e.g. the filter changed under the reviewer.
     expect(stepRow([row(5), row(6)], 99, 1)?._row_idx).toBe(5);
+  });
+});
+
+// ── Customer revisions (UCSB: drawing 66in, Carlos asked for 48in) ──────────────
+
+describe('customer revisions', () => {
+  it('reads revised as its own reviewed state', () => {
+    expect(reviewStatusOf(row(0, 'revised'))).toBe('revised');
+    const p = reviewProgress([row(0, 'revised'), row(1, 'corrected'), row(2)]);
+    expect(p).toMatchObject({ total: 3, reviewed: 2, revised: 1, corrected: 1, unreviewed: 1 });
+    expect(matchesReviewFilter(row(0, 'revised'), 'revised' as ReviewFilter)).toBe(true);
+    expect(matchesReviewFilter(row(0, 'corrected'), 'revised' as ReviewFilter)).toBe(false);
+  });
+
+  it('a revision may set Length; a correction still may not', () => {
+    expect(isRevisableField('Length')).toBe(true);
+    expect(isEditableField('Length')).toBe(false);
+    for (const f of REVIEWABLE_FIELDS) expect(isRevisableField(f.key)).toBe(true);
+    expect(REVISABLE_FIELDS.map((f) => f.key)).toContain('Length');
+  });
+
+  it('cut lengths are never typed in, even in a revision', () => {
+    for (const f of ['CutLengthFinal', 'CutLength', 'FabricatorCutLength', 'DimA', 'DimB', 'BarShape']) {
+      expect(isRevisableField(f)).toBe(false);
+    }
+  });
+
+  it('changedFields keeps only the fields the action may change', () => {
+    const r = row(0, undefined, { Length: '5-6' });
+    const draft = { Length: '4-0', Quantity: '6', CutLengthFinal: '4-0' };
+    expect(changedFields(r, draft)).toEqual({});                       // correction: Length refused
+    expect(changedFields(r, draft, isRevisableField)).toEqual({ Length: '4-0' });
+  });
+
+  it('says a straight bar now cuts at the revised length', () => {
+    const msg = revisionNotice(
+      { Length: { old_value: '5-6', new_value: '4-0' } },
+      { CutLengthFinal: '4-0', CutLength: '4-0' },
+    );
+    expect(msg).toContain('Length 5-6 → 4-0');
+    expect(msg).toContain('drawing value kept');
+    expect(msg).toContain('Cut length is now 4-0');
+  });
+
+  it('says a bent bar has no cut length until engineering re-details it', () => {
+    const msg = revisionNotice(
+      { Length: { old_value: '5-8', new_value: '4-0' } },
+      { CutLengthFinal: '', NeedsReview: 'True' },
+    );
+    expect(msg).toContain('cut length withheld');
+    expect(msg).not.toContain('Cut length is now');
+  });
+
+  it('a revision that moves no cut length says nothing about one', () => {
+    expect(revisionNotice({ Quantity: { old_value: '6', new_value: '4' } }, {}))
+      .toBe('Revised Quantity 6 → 4 (drawing value kept on the export).');
   });
 });

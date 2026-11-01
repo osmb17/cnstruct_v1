@@ -4245,6 +4245,7 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .rv-dot { margin-right: 5px; font-size: 0.6rem; vertical-align: middle; }
 .rv-dot.is-confirmed { color: #16a34a; }
 .rv-dot.is-corrected { color: #d97706; }
+.rv-dot.is-revised { color: #7c3aed; }
 
 .rv-chip {
   padding: 1px 7px;
@@ -4257,6 +4258,7 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .rv-chip.is-unreviewed { background: #f1f5f9; color: #64748b; }
 .rv-chip.is-confirmed { background: #dcfce7; color: #15803d; }
 .rv-chip.is-corrected { background: #fef3c7; color: #b45309; }
+.rv-chip.is-revised { background: #ede9fe; color: #6d28d9; }
 
 .rv-panel { padding: 8px 10px; border-top: 1px solid var(--line); }
 .rv-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -4305,6 +4307,11 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .rv-progress-split { display: inline-flex; gap: 10px; font-size: 0.7rem; }
 .rv-progress-split .is-confirmed { color: #16a34a; }
 .rv-progress-split .is-corrected { color: #d97706; }
+.rv-progress-split .is-revised { color: #7c3aed; }
+/* Customer revision panel: says plainly that it is not a correction. */
+.rv-revise-intro { font-size: 0.72rem; color: #6d28d9; margin: 0 0 6px; line-height: 1.4; }
+.rv-revise-note { display: flex; flex-direction: column; gap: 2px; font-size: 0.72rem; margin-top: 6px; }
+.rv-revise-note input { padding: 4px 6px; font-size: 0.78rem; }
 .rv-filters { display: inline-flex; gap: 4px; margin-left: auto; }
 
 /* Non-error feedback — e.g. the derived values the engine refreshed after a
@@ -5742,6 +5749,7 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .classic-review-invalidation button { margin-left: 12px; background: none; border: 0; text-decoration: underline; color: inherit; cursor: pointer; }
 .review-source-selected { box-shadow: inset 2px 0 #66645f; }
 .mode-classic .rv-dot.is-corrected { color: #a34537; }
+.mode-classic .rv-dot.is-revised { color: #5b3f8c; }
 .mode-classic .rv-dot.is-confirmed { color: #66645f; }
 .classic-schedule-review { font-size: 11px; color: #66645f; padding: 7px 10px; margin: 0; border-bottom: 1px solid #d6d6d1; }
 /* Leave the existing Ray dock clear of review actions without moving it. */

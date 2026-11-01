@@ -381,7 +381,7 @@ export async function loadProRowsWithReview(
 
 export interface RowReviewResult {
   ok: boolean
-  status: 'confirmed' | 'corrected'
+  status: 'confirmed' | 'corrected' | 'revised'
   reviewed_at: string
   changed: Record<string, { old_value: string; new_value: string }>
   /** Derived values the engine refreshed as a consequence of the correction. */
@@ -402,7 +402,7 @@ export async function reviewProRow(
   jobId: string,
   rowIdx: number,
   body: {
-    action: 'confirm' | 'correct'
+    action: 'confirm' | 'correct' | 'revise'
     fields?: Record<string, string>
     note?: string
     corrector?: string
