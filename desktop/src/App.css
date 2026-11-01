@@ -1256,7 +1256,7 @@ input[type='checkbox'].field-input { min-height: 0; }
 
 .job-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1.4fr 1fr 1fr;
   gap: 10px;
   margin-top: 12px;
 }
@@ -5067,7 +5067,7 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 /* Same inputs, same state, same place in the panel. Visually a single quiet
    line of job metadata under the structure, not two more dimension boxes. */
 .layout .job-row {
-  grid-template-columns: 1.6fr 1fr;
+  grid-template-columns: 1.6fr 1fr 1fr;
   gap: 12px;
   margin: 2px 0 0;
 }

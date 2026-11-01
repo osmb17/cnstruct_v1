@@ -369,7 +369,7 @@ export async function downloadExport(
 
   const blob = await res.blob()
   const filename = filenameFromDisposition(res.headers.get('Content-Disposition'))
-    ?? `${template.replace(/\s+/g, '_')}_barlist.${format}`
+    ?? exportFilename(template, format, jobInfo)
 
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -501,6 +501,21 @@ function filenameFromDisposition(header: string | null): string | null {
   return m ? m[1] : null
 }
 
+// Mirrors api/main.py _safe_filename, for when the header is not readable:
+// <Job#>_<Unit>_<Template>.<ext>, an empty Job # or Unit left out, and the old
+// <Template>_barlist.<ext> when both are empty.
+const filenamePart = (s: string) =>
+  (s || '').trim().replace(/[^A-Za-z0-9._-]/g, '_').replace(/_+/g, '_').replace(/^[._]+|[._]+$/g, '')
+
+export function exportFilename(name: string, format: string, jobInfo: Record<string, string> = {}): string {
+  const ext = format === 'xml-asa' ? 'xml' : format
+  const suffix = format === 'xml-asa' ? 'asa_release' : 'barlist'
+  const lead = [filenamePart(jobInfo['Job #'] ?? ''), filenamePart(jobInfo.Unit ?? '')].filter(Boolean)
+  const base = filenamePart(name) || 'barlist'
+  if (!lead.length) return `${base}_${suffix}.${ext}`
+  return [...lead, base, ...(suffix === 'barlist' ? [] : [suffix])].join('_') + `.${ext}`
+}
+
 // ── CnstructPRO bridge: bars-based shop exports ──────────────────────────────
 // POST /api/export_bars/{format} — same writers as the exports above, but fed
 // an explicit bar list (e.g. a reviewed extraction) instead of a template run.
@@ -540,7 +555,7 @@ export async function downloadBarsExport(
 
   const blob = await res.blob()
   const filename = filenameFromDisposition(res.headers.get('Content-Disposition'))
-    ?? `${title.replace(/\s+/g, '_')}_barlist.${format}`
+    ?? exportFilename(title, format, jobInfo)
 
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -1276,6 +1291,9 @@ export interface BendShapes {
   // that figure is the wrong picture (a ring is typed bend 10, but the type 10
   // figure is a D-shape half-circle hoop).
   path_first?: string[]
+  // Bend types whose own leg path beats the shape's: a type 17 bar is still
+  // shape "U" or "L", but its legs are lettered B, C, D rather than A, B, G.
+  type_first?: string[]
   // Where each dimension letter sits on its bend-type figure, as a fraction of
   // the image. The letters are drawn into the artwork; these say where to put
   // this bar's value so it lands beside the matching letter.

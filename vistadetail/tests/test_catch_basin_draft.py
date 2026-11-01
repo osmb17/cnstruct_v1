@@ -48,7 +48,7 @@ def test_member_decomposition_and_candidate_formulas():
 
     # Yara defaults: 13'-2" x 7'-0" x 4'-9", floor #8@10, vert #8@10, horiz #6@12.
     ft = by_rule["rule_cb_floor_mat_transverse"]
-    assert (ft.qty, ft.size, ft.shape, ft.bend_type) == (32, "#8", "U", "2")
+    assert (ft.qty, ft.size, ft.shape, ft.bend_type) == (32, "#8", "U", "17")   # 2'-0" tails
     assert ft.length_ft_in == "11'-0\""      # matches Dane's sheet exactly
 
     fl = by_rule["rule_cb_floor_mat_longitudinal"]
@@ -56,7 +56,7 @@ def test_member_decomposition_and_candidate_formulas():
 
     wv = by_rule["rule_cb_wall_verticals"]
     assert (wv.qty, wv.size, wv.shape) == (100, "#8", "L")
-    assert wv.leg_a_in == 18.0 and wv.leg_b_in == 57.0
+    assert wv.bend_type == "17" and wv.leg_b_in == 18.0 and wv.leg_c_in == 57.0
 
     horiz = [b for b in bars if b.source_rule == "rule_cb_wall_horizontals"]
     assert len(horiz) == 2

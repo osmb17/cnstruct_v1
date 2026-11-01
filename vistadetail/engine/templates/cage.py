@@ -9,8 +9,10 @@ Generates:
   B1 — rack braces (#4 U, count input, shipping/handling)
 
 Formulas (re-verified 2026-07-14 against the gold barlist PDFs):
-  vert_length = hole_depth_in - top_clear - bot_clear   (defaults 3" + 3")
-  ring_OD     = hole_diameter_in - 2 × 3"
+  vert_length = hole_depth_in - top_clear - bot_clear   (defaults 3" + 3"; PROVISIONAL)
+  vert_qty    = vert_count input; if blank, ceil(pi x D_cl / vert_spacing_in),
+                D_cl = OD - 2 x ring db - vert db (never assumed when both blank)
+  ring_OD     = hole_diameter_in - 2 × cover_in (default 3")
   T3 ring     = π × OD + 36" lap                    (plain lap, gold)
   T13 ring    = π × OD + 36" lap + 2 × 6db hooks    (hooked lap)
   spiral      = J × π × OD, J = ceil(run/pitch) + 3 finishing turns
@@ -75,8 +77,19 @@ class CageTemplate(BaseTemplate):
             InputField(
                 "vert_count", float,
                 label="Number of Vertical Bars",
-                min=4.0, max=40.0, default=4.0,
-                hint="Count of vertical bars around cage perimeter (must be ≥ 4)",
+                min=4.0, max=40.0, default=4.0, optional=True, blank_is_none=True,
+                hint="Count of vertical bars around cage perimeter (must be ≥ 4). "
+                     "Always used when given. Leave blank only when the drawing "
+                     "gives a spacing instead (next field)",
+            ),
+            InputField(
+                "vert_spacing_in", float,
+                label="Vertical Bar Spacing around the cage (in, optional)",
+                min=1.0, max=36.0, default=None, optional=True,
+                hint="Centre-to-centre spacing of the verticals, measured on the "
+                     "bar-centerline circle. Used only when the count is blank: "
+                     "count = ceil(π × centerline dia ÷ spacing). If both are "
+                     "given and disagree, the count is kept and flagged",
             ),
             # ── Clearances ────────────────────────────────────────────────
             InputField(
@@ -132,6 +145,15 @@ class CageTemplate(BaseTemplate):
                 label="Ring Spacing / Spiral Pitch (in)",
                 min=3.0, max=18.0, default=16.0,
                 hint="Ring center-to-center spacing, or the spiral pitch",
+            ),
+            InputField(
+                "ring_lap_in", float,
+                label="Ring Lap (in, optional)",
+                min=3.0, max=48.0, default=None, optional=True, blank_is_none=True,
+                hint="Lap added to the ring circumference at the splice. Blank "
+                     "uses the 3'-0\" drilled-shaft default, which is flagged "
+                     "for review once it passes half the ring (small pole-base "
+                     "cages lap far shorter by hand)",
             ),
             InputField(
                 "spiral_end_turns", float,

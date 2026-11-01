@@ -79,7 +79,9 @@ const MODE_TITLES: Record<AppMode, string> = {
   cuts: 'Cut Plan: Tags to 60′ Stock',
 }
 
-type Job = { detailer: string; project: string; jobNo: string }
+// unit: the structure's unit name/number on the exports ("Unit 3", "G2-1").
+// Optional so drafts saved before it existed still load.
+type Job = { detailer: string; project: string; jobNo: string; unit?: string }
 type PendingRestore = { template: string; inputs: FormState; job: Job }
 
 // ID-card icon for the "Business Profile" item in the Clerk avatar menu.
@@ -146,8 +148,11 @@ interface DraftMeta {
   createdAt?: number
 }
 const freshDraftMeta = (): DraftMeta => ({ key: null, runId: null, baseSavedAt: null, baseline: null, approvedFp: null })
-const inputsFingerprint = (template: string, values: FormState, project: string, jobNo: string) =>
-  JSON.stringify([template, values, project.trim(), jobNo.trim()])
+// Unit is job metadata like Project and Job #: changing it alone is unsaved
+// work. A baseline from before the Unit field has none, which reads as ''.
+const inputsFingerprint = (template: string, values: FormState, project: string, jobNo: string,
+  unit?: string) =>
+  JSON.stringify([template, values, project.trim(), jobNo.trim(), (unit ?? '').trim()])
 
 export default function App() {
   const [entryRoute] = useState(() => readWorkspaceRoute(new URL(window.location.href),
@@ -282,7 +287,7 @@ export default function App() {
   const [booting, setBooting] = useState(true)
 
   // Job info (header fields; passed to PDF/Excel/XML export and history)
-  const [job, setJob] = useState<Job>({ detailer: '', project: '', jobNo: '' })
+  const [job, setJob] = useState<Job>({ detailer: '', project: '', jobNo: '', unit: '' })
 
   // Classic → Cut Plan: the current on-screen rows as cut tags, held here only
   // until CutPlanner has taken them (see lib/cutHandoff). In memory on purpose.
@@ -560,7 +565,7 @@ export default function App() {
         setValues(seededValues)
         // Nothing typed yet: this is the clean state a draft is measured against.
         draftMeta.current = { ...freshDraftMeta(), baseline: { template: selected, values: seededValues,
-          project: jobRef.current.project, jobNo: jobRef.current.jobNo } }
+          project: jobRef.current.project, jobNo: jobRef.current.jobNo, unit: jobRef.current.unit ?? '' } }
         reviewDraftState.current = null
       })
       .catch((e) => { if (current()) setError(e.message) })
@@ -761,6 +766,7 @@ export default function App() {
     try {
       const jobInfo: Record<string, string> = {
         Project: job.project,
+        Unit: job.unit ?? '',
         'Job #': job.jobNo,
         Detailer: job.detailer,
       }
@@ -783,7 +789,7 @@ export default function App() {
   }
 
   const jobInfo = (): Record<string, string> => ({
-    Project: job.project, 'Job #': job.jobNo, Detailer: job.detailer,
+    Project: job.project, Unit: job.unit ?? '', 'Job #': job.jobNo, Detailer: job.detailer,
   })
 
   // Autosave: every successful Generate lands in Saved Jobs — no button.
@@ -804,7 +810,8 @@ export default function App() {
           if (identity === classicRequest.current) {
             setCurrentRunId(id)
             draftMeta.current = { ...draftMeta.current, runId: id, baseSavedAt: null,
-              baseline: { template, values: inputs, project: ji.Project ?? '', jobNo: ji['Job #'] ?? '' } }
+              baseline: { template, values: inputs, project: ji.Project ?? '', jobNo: ji['Job #'] ?? '',
+                unit: ji.Unit ?? '' } }
             setDraftTick(t => t + 1)
           }
         }
@@ -841,7 +848,7 @@ export default function App() {
       setCurrentRunId(newId)
       draftMeta.current = { ...draftMeta.current, runId: newId, baseSavedAt: null,
         baseline: { template: pending.template, values: pending.inputs,
-          project: pending.ji.Project ?? '', jobNo: pending.ji['Job #'] ?? '' } }
+          project: pending.ji.Project ?? '', jobNo: pending.ji['Job #'] ?? '', unit: pending.ji.Unit ?? '' } }
       setDraftTick(t => t + 1)
       listHistory().then(setHistoryEntries).catch(() => {})
     } catch (e) {
@@ -901,7 +908,8 @@ export default function App() {
     setCurrentRunId(id)
     draftMeta.current = { ...freshDraftMeta(), runId: id,
       baseSavedAt: historyEntries.find(e => e.id === id)?.created_at ?? null,
-      baseline: { template: pick, values: run.inputs, project: run.job_info.Project || '', jobNo: run.job_info['Job #'] || '' } }
+      baseline: { template: pick, values: run.inputs, project: run.job_info.Project || '', jobNo: run.job_info['Job #'] || '',
+        unit: run.job_info.Unit || '' } }
     reviewDraftState.current = null
     setDraftCheck(null)
     setReviewSeed(null)
@@ -917,7 +925,7 @@ export default function App() {
     setViewIdx(0)
     setSchema(null)
     setValues({})
-    setJob({ detailer: '', project: '', jobNo: '' })
+    setJob({ detailer: '', project: '', jobNo: '', unit: '' })
     setReviewing(false)
     setReviewId(null)
     setReviewNotice('')
@@ -946,7 +954,7 @@ export default function App() {
         : loadedSchema)
       setValues(run.inputs)
       setJob({ detailer: run.job_info.Detailer || '', project: run.job_info.Project || '',
-        jobNo: run.job_info['Job #'] || '' })
+        jobNo: run.job_info['Job #'] || '', unit: run.job_info.Unit || '' })
       setShowHistory(false)
       setOpeningJob(false)
       const res = await generateBarlist(run.template, run.inputs)
@@ -1043,7 +1051,7 @@ export default function App() {
       if (order.status === 'new') {
         setOrderStatus(id, 'opened').then(refreshOrders).catch(() => {})
       }
-      const restoredJob: Job = { detailer: job.detailer, project: order.project || '', jobNo: '' }
+      const restoredJob: Job = { detailer: job.detailer, project: order.project || '', jobNo: '', unit: '' }
       setShowOrders(false)
       // The panel can be opened from PRO / Cut Plan; an order always opens
       // into the generator.
@@ -1246,8 +1254,8 @@ export default function App() {
   // Unsaved review corrections: changed rows not yet approved with the job.
   const reviewPending = !!result && (reviewChanges || (edited && !approval))
   const baseline = draftMeta.current.baseline
-  const inputsDirty = !!baseline && inputsFingerprint(selected, values, job.project, job.jobNo)
-    !== inputsFingerprint(baseline.template, baseline.values, baseline.project, baseline.jobNo)
+  const inputsDirty = !!baseline && inputsFingerprint(selected, values, job.project, job.jobNo, job.unit)
+    !== inputsFingerprint(baseline.template, baseline.values, baseline.project, baseline.jobNo, baseline.unit)
   const needsDraft = !!draftUser && !!selected && !!schema && (inputsDirty || reviewPending)
 
   function persistDraft(): 'ok' | 'none' | 'failed' {
@@ -1702,6 +1710,8 @@ export default function App() {
           <div className="job-row">
             <input placeholder="Project" value={job.project}
               onChange={(e) => setJob({ ...job, project: e.target.value })} />
+            <input placeholder="Unit" value={job.unit ?? ''} aria-label="Unit"
+              onChange={(e) => setJob({ ...job, unit: e.target.value })} />
             <input placeholder="Job #" value={job.jobNo}
               onChange={(e) => setJob({ ...job, jobNo: e.target.value })} />
           </div>

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from vistadetail.engine.bend_types import l_bar_legs
+
 from . import g1_inlet
 from .g2_inlet import G2Bar
 
@@ -36,7 +38,7 @@ def contract(inlet_type: str, bars) -> CurbContract:
         required = ("VB", "VC", "CH")
         assert set(required) <= set(marks), "G3 engine contract is incomplete"
         vc, vb = marks["VC"], marks["VB"]
-        if abs((vc.leg_a_in - vb.leg_a_in) - CURB_RISE) > 1e-6:
+        if abs((l_bar_legs(vc)[0] - l_bar_legs(vb)[0]) - CURB_RISE) > 1e-6:
             raise ValueError("G3 curb vertical must extend exactly 12 inches above VB")
         return CurbContract("G3", CURB_RISE, ("VC", "CH"), "VB")
     if inlet_type == "G5":

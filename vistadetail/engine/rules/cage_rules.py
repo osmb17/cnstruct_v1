@@ -381,7 +381,15 @@ def rings_from_schedule(zones, run_in: float) -> list[tuple[int, float]]:
             for zi, (_, spacing) in enumerate(zones)]
 
 
-_T13_REVIEW    = "T13 hook dims (6db seismic hook) pending the drawn bend chart"
+_T13_REVIEW    = (
+    "T13 hook dims pending the drawn bend chart: the ring uses max(6db, 3\") "
+    "for BOTH the A/G leg and the cut-length add. CRSI Table 7-2 (29th ed.) "
+    "makes those two different numbers for a 135-degree stirrup/tie hook -- "
+    "#3 is A/G 4 1/2\" with a 4 1/4\" hook length -- and neither equals the "
+    "3\" in use. Confirm with Dane before this ships"
+)
+
+
 def _spiral_review(end_turns: float) -> str:
     """Spiral review flag naming the finishing turns this run actually used.
 
@@ -402,9 +410,42 @@ def _cover_in(p: Params) -> float:
     return float(getattr(p, "cover_in", _COVER_IN))
 
 
+# Ring lap. The 3'-0" gold lap comes from drilled-shaft cages (the gold example
+# is a #5 ring on a 2'-6" OD, where 36" is 38% of the ring). On a small cage the
+# same flat lap is a large share of the whole ring -- a #3 tie on an 1'-6" OD is
+# 56.5" around, so 36" is 64% of it, and the cut comes out far above what the
+# shop laps by hand (Dane quoted 12" on exactly that tie, UCSB pole base,
+# 2026-10-30). The lap is now an input: when the detailer types one it is used
+# as given, and when it is left blank the gold 36" is kept but flagged for
+# review once it passes half the ring, rather than being applied silently.
+_LAP_REVIEW_SHARE = 0.50
+
+
+def _ring_lap_in(p: Params) -> float:
+    """The ring lap: the typed value, else the gold 3'-0"."""
+    typed = getattr(p, "ring_lap_in", None)
+    if typed is not None and float(typed) > 0:
+        return float(typed)
+    return _LAP_FT * 12
+
+
+def _lap_review(p: Params, OD_in: float) -> str:
+    """Flag a derived lap that is a large share of the ring it closes."""
+    if getattr(p, "ring_lap_in", None):
+        return ""                      # the detailer typed it; nothing to query
+    lap = _ring_lap_in(p)
+    circumference = _PI * OD_in
+    if circumference <= 0 or lap <= circumference * _LAP_REVIEW_SHARE:
+        return ""
+    return (f"Ring lap {fmt_inches(lap)} is {lap / circumference:.0%} of the "
+            f"{fmt_inches(circumference)} ring. The 3'-0\" default is the "
+            f"drilled-shaft convention; confirm the lap for this ring size "
+            f"(Ring Lap input)")
+
+
 def _ring_dims(p: Params) -> tuple[float, float]:
     OD_in = p.hole_diameter_ft * 12 - 2 * _cover_in(p)
-    ring_len = _PI * OD_in + _LAP_FT * 12
+    ring_len = _PI * OD_in + _ring_lap_in(p)
     return OD_in, ring_len
 
 
@@ -440,23 +481,123 @@ def transverse_spacings(p: Params) -> list[float]:
     return [float(p.ring_spacing_in)]
 
 
+# Vertical length: PROVISIONAL. depth − top clearance − bottom clearance is the
+# drilled-shaft gold convention (3" + 3"); it is not a universally validated
+# rule (piers use 2" + 3", projections/embedment are not modelled).
+_VERT_LEN_PROVISIONAL = ("PROVISIONAL: hole depth − top clearance − bottom clearance "
+                         "(drilled-shaft gold convention, not universally validated; "
+                         "no projection, embedment or splice modelled)")
+
+# A typed quantity that disagrees with a typed circumferential spacing.
+VERT_QTY_SPACING_CONFLICT = (
+    "vertical quantity {qty} disagrees with the {sp:g}\" circumferential spacing "
+    "({n} bars needed on the {dc:.2f}\" bar-centerline circle; {qty} gives "
+    "{actual:.2f}\" c-c) -- quantity kept as typed; confirm which governs")
+
+
+def _effective_ring_size(p: Params) -> str:
+    """The transverse bar size the H1 rule will actually use (a typed ring
+    schedule may state its own size)."""
+    size = str(p.ring_bar_size)
+    if str(getattr(p, "transverse_type", "T3 Rings")) == "Spiral":
+        return size
+    txt = str(getattr(p, "ring_schedule", "") or "").strip()
+    if txt:
+        try:
+            spec = _read_ring_schedule(txt)
+        except ValueError:
+            return size                 # H1 raises the schedule error itself
+        if spec.size:
+            return spec.size
+    return size
+
+
+def vert_centerline_diameter_in(hole_diameter_ft: float, cover_in: float,
+                                ring_bar_size: str, vert_bar_size: str) -> float:
+    """Diameter of the circle through the vertical bars' centres.
+
+    Ring OD = hole − 2 × cover (outside face of the ring). The verticals sit
+    inside the ring, so their centres are one ring diameter plus half a
+    vertical diameter in from the OD on each side:
+        D_cl = OD − 2·db_ring − db_vert
+    """
+    od = hole_diameter_ft * 12.0 - 2.0 * cover_in
+    return od - 2.0 * bar_diameter(ring_bar_size) - bar_diameter(vert_bar_size)
+
+
+def vert_count_for_spacing(centerline_dia_in: float, spacing_in: float) -> int:
+    """Fewest verticals whose centre-to-centre spacing, measured along the
+    centerline circle, does not exceed *spacing_in*: ceil(π·D_cl / s)."""
+    if spacing_in <= 0:
+        raise ValueError("vertical spacing must be more than 0")
+    if centerline_dia_in <= 0:
+        raise ValueError("cage is too small for any verticals (centerline diameter <= 0)")
+    return int(math.ceil(_PI * centerline_dia_in / spacing_in - 1e-9))
+
+
+def resolve_vert_count(p: Params) -> tuple[int, dict]:
+    """(quantity, facts) for V1.
+
+    * A typed quantity is always kept.
+    * With no quantity, a typed circumferential spacing sets it:
+      ceil(π·D_cl / s) on the bar-centerline circle.
+    * Both typed and disagreeing: quantity kept, conflict reported.
+    * Neither typed: ValueError -- a missing quantity is never invented.
+    """
+    typed = getattr(p, "vert_count", None)
+    sp = getattr(p, "vert_spacing_in", None)
+    facts: dict = {"source": None, "conflict": None}
+    if sp is not None and float(sp) > 0:
+        ring_size = _effective_ring_size(p)
+        dc = vert_centerline_diameter_in(float(p.hole_diameter_ft), float(_cover_in(p)),
+                                         ring_size, str(p.vert_bar_size))
+        n = vert_count_for_spacing(dc, float(sp))
+        facts.update(spacing_in=float(sp), centerline_dia_in=dc, from_spacing=n, ring_size=ring_size)
+        if typed is None:
+            facts["source"] = "spacing"
+            return n, facts
+        qty = int(typed)
+        if qty != n:
+            facts["conflict"] = VERT_QTY_SPACING_CONFLICT.format(
+                qty=qty, sp=float(sp), n=n, dc=dc, actual=_PI * dc / qty)
+        facts["source"] = "typed"
+        return qty, facts
+    if typed is None:
+        raise ValueError("Vertical bars: enter the Number of Vertical Bars or their "
+                         "spacing around the cage -- the quantity is not assumed")
+    facts["source"] = "typed"
+    return int(typed), facts
+
+
 def rule_cage_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """Verticals run the hole depth minus the top and bottom clearances."""
+    """Verticals run the hole depth minus the top and bottom clearances
+    (PROVISIONAL -- see _VERT_LEN_PROVISIONAL)."""
     depth_in = p.cage_depth_ft * 12
     bar_len  = _vert_len_in(p)
-    qty      = int(p.vert_count)
+    qty, facts = resolve_vert_count(p)
 
     log.step(
         f"Vert bars (V1): length = {depth_in:.1f} − {p.top_clear_in:g} top clr "
         f"− {p.bot_clear_in:g} bot clr = {bar_len:.1f} in = {fmt_inches(bar_len)}",
-        detail="hole depth − top clearance − bottom clearance (gold: 3 and 3)",
+        detail=_VERT_LEN_PROVISIONAL,
         source="CageRules",
     )
-    log.step(
-        f"Qty V1 = {qty}  (vert_count input)",
-        detail="set by drilled shaft design / detailing standard",
-        source="CageRules",
-    )
+    if facts["source"] == "spacing":
+        log.step(
+            f"Qty V1 = ceil(π × {facts['centerline_dia_in']:.3f} ÷ {facts['spacing_in']:g}) = {qty}",
+            detail=f"no quantity typed: from the {facts['spacing_in']:g}\" spacing on the "
+                   f"bar-centerline circle (OD − 2×{facts['ring_size']} ring − "
+                   f"{p.vert_bar_size} vert)",
+            source="CageRules",
+        )
+    else:
+        log.step(
+            f"Qty V1 = {qty}  (vert_count input)",
+            detail="set by drilled shaft design / detailing standard",
+            source="CageRules",
+        )
+    if facts["conflict"]:
+        log.warn(f"V1: {facts['conflict']}", source="CageRules")
     log.result("V1", f"{p.vert_bar_size} × {qty} @ {fmt_inches(bar_len)} [vert]",
                detail="longitudinal cage bars", source="CageRules")
 
@@ -468,6 +609,7 @@ def rule_cage_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
         shape="Str",
         notes="Cage verts, full depth less top and bottom clearance",
         source_rule="rule_cage_verticals",
+        review_flag=facts["conflict"] or "",
     )]
 
 
@@ -606,11 +748,15 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
         sched_note = (f"first {zone:g}\" @{zone_sp:g}oc then @{p.ring_spacing_in:g}\" oc"
                       if zone > 0 else f"@{p.ring_spacing_in:g}\" oc")
 
+    lap_in = _ring_lap_in(p)
+    lap_txt = fmt_inches(lap_in)
+    lap_flag = _lap_review(p, OD_in)
+
     if ttype == "T13 Rings":
         hook = max(6 * bar_diameter(ring_size), 3.0)
         length = ring_len + 2 * hook
         log.step(
-            f"T13 ring = π×{OD_in:.1f} + {_LAP_FT * 12:.0f} lap + 2×{hook:.2f} hooks "
+            f"T13 ring = π×{OD_in:.1f} + {lap_in:.0f} lap + 2×{hook:.2f} hooks "
             f"= {length:.1f} in = {fmt_inches(length)}",
             detail="lapped ring with 135° hooks, A=G=6db (ACI Table 25.3.2)",
             source="CageRules",
@@ -625,18 +771,18 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
             shape="Rng",
             bend_type="T13",
             leg_c_in=OD_in,             # C = diameter (T13 chart)
-            leg_k_in=_LAP_FT * 12,      # K = lap
+            leg_k_in=lap_in,            # K = lap
             leg_a_in=hook,              # A = hook
             leg_g_in=hook,              # G = hook
             notes=f"T13 rings {sched_note}, {fmt_inches(OD_in)} OD, "
-                  f"3'-0\" lap, hooked",
+                  f"{lap_txt} lap, hooked",
             source_rule="rule_cage_hoops_standard",
-            review_flag=_T13_REVIEW,
+            review_flag="; ".join(f for f in (_T13_REVIEW, lap_flag) if f),
         )]
 
     # T3 (default; matches every gold)
     log.step(
-        f"T3 ring = π×{OD_in:.1f} + {_LAP_FT * 12:.0f} lap = {ring_len:.1f} in"
+        f"T3 ring = π×{OD_in:.1f} + {lap_in:.0f} lap = {ring_len:.1f} in"
         f" = {fmt_inches(ring_len)}",
         detail="plain lapped ring, no hooks — gold",
         source="CageRules",
@@ -651,9 +797,10 @@ def rule_cage_hoops_standard(p: Params, log: ReasoningLogger) -> list[BarRow]:
         shape="Rng",
         bend_type="T3",
         leg_o_in=OD_in,                 # O = diameter (T3 chart)
-        leg_k_in=_LAP_FT * 12,          # K = lap
-        notes=f"T3 rings {sched_note}, {fmt_inches(OD_in)} OD, 3'-0\" lap",
+        leg_k_in=lap_in,                # K = lap
+        notes=f"T3 rings {sched_note}, {fmt_inches(OD_in)} OD, {lap_txt} lap",
         source_rule="rule_cage_hoops_standard",
+        review_flag=lap_flag,
     )]
 
 
@@ -846,15 +993,16 @@ def rule_validate_cage(p: Params, log: ReasoningLogger) -> list[BarRow]:
             source="Validator",
         )
 
-    if int(p.vert_count) < 4:
+    n_vert, _ = resolve_vert_count(p)
+    if n_vert < 4:
         log.warn(
-            f"Vert count {int(p.vert_count)} < 4 — practical cage minimum is 4 bars",
+            f"Vert count {n_vert} < 4 — practical cage minimum is 4 bars",
             detail="ACI 318-19 §18.8.5 (min bars for ductility)",
             source="Validator",
         )
     else:
         log.ok(
-            f"Vert count {int(p.vert_count)} ≥ 4  [ACI §18.8.5]",
+            f"Vert count {n_vert} ≥ 4  [ACI §18.8.5]",
             detail="ACI 318-19 §18.8.5",
             source="Validator",
         )
@@ -868,7 +1016,7 @@ def rule_validate_cage(p: Params, log: ReasoningLogger) -> list[BarRow]:
     else:
         log.ok(
             f"Ring OD {OD_in:.1f} in = {fmt_inches(OD_in)}  [geometry OK]",
-            detail="OD = hole_diameter_in − 2×3in cover",
+            detail=f"OD = hole_diameter_in − 2×{_cover_in(p):g}in cover",
             source="Validator",
         )
 

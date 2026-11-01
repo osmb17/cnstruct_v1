@@ -23,7 +23,8 @@ const TABS_PREFIX = 'cnstruct.draftTabs.v1:'
 const TAB_KEY = 'cnstruct.draftTab'
 const SIGN_OUT_KEY = 'cnstruct.draftSignOut.v1'
 
-export interface DraftBaseline { template: string; values: FormState; project: string; jobNo: string }
+// unit: optional so baselines saved before the Unit field still load ('' then).
+export interface DraftBaseline { template: string; values: FormState; project: string; jobNo: string; unit?: string }
 
 export interface ReviewDraftState {
   rows: unknown[]
@@ -47,7 +48,7 @@ export interface ClassicDraft {
   baseline: DraftBaseline | null
   template: string
   values: FormState
-  job: { detailer: string; project: string; jobNo: string }
+  job: { detailer: string; project: string; jobNo: string; unit?: string }
   result: GenerateResult | null
   edited: boolean
   reviewId: number | null

@@ -191,6 +191,15 @@ BEND_PATHS: dict[str, list[dict]] = {
              {"letter": "B", "dx": 1, "dy": 0},
              {"letter": "G", "dx": 0, "dy": 1}],
 
+    # Square U, bend type 17 (Dane 10-23): B up the left, C across, D down
+    # the right, the same staple orientation as "U" above. A right-angle bar
+    # is a type 17 with D blank, so the same walk draws it as B then C.
+    # Keyed by type and listed in TYPE_FIRST_PATHS: the U and L shapes keep
+    # their own A/B/G walks for the bars that are still type 2.
+    "17":   [{"letter": "B", "dx": 0, "dy": -1},
+             {"letter": "C", "dx": 1, "dy": 0},
+             {"letter": "D", "dx": 0, "dy": 1}],
+
     # Bar with a hook at one or both ends (bend types 1 and 8). A leg with no
     # value is skipped, so the same path draws a plain L and a both-ends hook.
     "L":    [{"letter": "A", "dx": 0, "dy": -1},
@@ -236,6 +245,11 @@ BEND_PATHS: dict[str, list[dict]] = {
 # bend type, because that figure is the wrong picture. Ring bars are typed bend
 # 10, but the type 10 figure is a D-shape half-circle hoop.
 PATH_FIRST_SHAPES: tuple[str, ...] = ("Rng",)
+
+# Bend types whose own path beats the shape's. A type 17 bar keeps shape "U" or
+# "L", but its letters are B/C/D, so the shape's A/B/G walk would draw it with
+# the legs in the wrong slots.
+TYPE_FIRST_PATHS: tuple[str, ...] = ("17",)
 
 
 def bend_path(shape: str) -> list[dict] | None:
@@ -480,7 +494,7 @@ FIGURE_WINS_OVER_VECTOR: tuple[str, ...] = ("0", "0B")
 
 
 FIGURE_LETTERS_DRAWN: tuple[str, ...] = (
-    "1", "2", "8", "10", "11", "13", "S6", "T14",
+    "1", "2", "8", "10", "11", "13", "17", "S6", "T14",
 )
 
 
@@ -497,6 +511,8 @@ BEND_FIGURE_ANCHORS: dict[str, dict[str, tuple[float, float]]] = {
     "1":  {"A": (0.085, 0.20), "J": (0.29, 0.46), "B": (0.50, 0.79), "G": (0.90, 0.22)},
     # Staple / U-bar.
     "2":  {"A": (0.16, 0.36), "B": (0.50, 0.77), "G": (0.82, 0.36)},
+    # Square U (B, C, D), drawn open at the top with the letters inside.
+    "17": {"B": (0.335, 0.37), "C": (0.50, 0.82), "D": (0.665, 0.37)},
     # Straight bar with an angled hook at each end (box culvert A/E bars).
     "8":  {"A": (0.125, 0.37), "B": (0.53, 0.32), "G": (0.865, 0.65)},
     # Trapezoidal bar. This artwork is bare line art with no letters drawn in,
@@ -616,6 +632,7 @@ def bend_shape_geometry() -> dict:
         "figure_versions": bend_figure_versions(),
         "paths": BEND_PATHS,
         "path_first": list(PATH_FIRST_SHAPES),
+        "type_first": list(TYPE_FIRST_PATHS),
         "shapes": {
             name: {
                 "lettered": name in LETTERED_SHAPES,

@@ -403,3 +403,48 @@ describe('Classic draft recovery', () => {
     expect(screen.queryByRole('heading', { name: 'Caltrans D80 test table' })).toBeNull()       // picker closed by restore
   })
 })
+
+// Unit (export header / filename) is job metadata like Project and Job #: a
+// change to it alone is unsaved work worth a draft, and it never touches the
+// inputs that drive the engine.
+describe('Classic draft recovery: Unit', () => {
+  const unitBox = () => screen.getByPlaceholderText('Unit') as HTMLInputElement
+
+  it('a Unit change alone is kept as a draft and comes back on restore', async () => {
+    await mountApp()
+    const gens = api.generateBarlist.mock.calls.length
+    fireEvent.change(unitBox(), { target: { value: 'Unit 3' } })
+    await waitForDraft(d => d.job.unit === 'Unit 3')
+    expect(api.generateBarlist.mock.calls.length).toBe(gens)      // no engine run from metadata
+    const d = stored().find(s => s.d.job.unit === 'Unit 3')!.d
+    expect(d.values).toEqual(d.baseline!.values)                 // inputs unchanged
+    leavePage()
+    await mountApp()
+    fireEvent.click(within(await banner()).getByRole('button', { name: 'Restore' }))
+    await waitFor(() => expect(unitBox().value).toBe('Unit 3'))
+  })
+
+  it('on a reopened saved job, typing a Unit is dirty and clearing it again is clean', async () => {
+    await mountApp()
+    await openSavedJob('Project A')
+    await waitFor(() => expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Project A'))
+    fireEvent.change(unitBox(), { target: { value: 'G2-1' } })
+    await waitForDraft(d => d.key === 'run-1' && d.job.unit === 'G2-1')
+    fireEvent.change(unitBox(), { target: { value: '' } })
+    await waitFor(() => expect(stored().some(s => s.d.key === 'run-1')).toBe(false), { timeout: 3000 })
+  })
+
+  it('a saved job that already has a Unit reopens clean, and a Unit edit is dirty', async () => {
+    api.loadHistory.mockImplementation(async (id: number) => {
+      const j = id === 1 ? JOB('Project A', '4521', '7') : JOB('Project B', '4522', '9')
+      return { ...j, job_info: { ...j.job_info, Unit: 'Unit 3' } }
+    })
+    await mountApp()
+    await openSavedJob('Project A')
+    await waitFor(() => expect(unitBox().value).toBe('Unit 3'))
+    await new Promise(r => setTimeout(r, 400))
+    expect(stored().some(s => s.d.key === 'run-1')).toBe(false)   // nothing unsaved
+    fireEvent.change(unitBox(), { target: { value: 'Unit 4' } })
+    await waitForDraft(d => d.key === 'run-1' && d.job.unit === 'Unit 4')
+  })
+})

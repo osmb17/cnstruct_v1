@@ -676,8 +676,9 @@ def _build_params(template, inputs: dict[str, Any]) -> dict[str, Any]:
         if f.name in inputs:
             val = inputs[f.name]
             if isinstance(val, str) and val.strip() == "":
-                # Blank input → fall back to the default (None for optional fields).
-                params_raw[f.name] = f.default
+                # Blank input → fall back to the default (None for optional fields),
+                # unless the field says a cleared value means "not given".
+                params_raw[f.name] = None if getattr(f, "blank_is_none", False) else f.default
                 continue
             if f.dtype == float and f.name.endswith("_ft") and isinstance(val, str):
                 parsed = parse_ft_in(val)
@@ -729,8 +730,37 @@ def _generate_bars(template, inputs: dict[str, Any], call_ai: bool = False):
     return bars, params_raw, log
 
 
-def _safe_filename(template_name: str, ext: str) -> str:
-    return f"{template_name.replace(' ', '_')}_barlist.{ext}"
+def _filename_part(text: str) -> str:
+    """One filename segment: letters, digits, '.', '-' and '_' only.
+
+    Job # and Unit are typed by the user and land inside a quoted
+    Content-Disposition header, so anything else (quotes, slashes, CR/LF)
+    becomes '_' rather than reaching the header or a path.
+    """
+    out = "".join(c if (c.isalnum() and c.isascii()) or c in ".-_" else "_"
+                  for c in str(text or "").strip())
+    while "__" in out:
+        out = out.replace("__", "_")
+    return out.strip("._")
+
+
+def _safe_filename(template_name: str, ext: str, job_info: dict | None = None,
+                   suffix: str = "barlist") -> str:
+    """<Job#>_<Unit>_<Template>[_<suffix>].<ext>, or the old
+    <Template>_<suffix>.<ext> when neither Job # nor Unit is given.
+
+    An empty Job # or Unit is simply left out, so "Unit 3" with no job number
+    gives Unit_3_G2_Inlet.pdf. The default "barlist" suffix only appears on
+    the old form; other suffixes (cutplan, asa_release) always appear.
+    """
+    ji = job_info or {}
+    lead = [p for p in (_filename_part(ji.get("Job #", "")),
+                        _filename_part(ji.get("Unit", ""))) if p]
+    name = _filename_part(template_name) or "barlist"
+    if not lead:
+        return f"{name}_{suffix}.{ext}"
+    tail = [] if suffix == "barlist" else [suffix]
+    return "_".join(lead + [name] + tail) + f".{ext}"
 
 
 @app.post("/api/cage/callout")
@@ -1173,7 +1203,7 @@ def export_cutplan(req: CutPlanRequest, user: Optional[str] = Depends(require_us
 
     buf = io.StringIO()
     csv.writer(buf).writerows(plan.to_rows())
-    filename = _safe_filename(_template.name, "csv").replace("_barlist.", "_cutplan.")
+    filename = _safe_filename(_template.name, "csv", req.job_info, suffix="cutplan")
     return _record_classic_export(req, Response(
         content=buf.getvalue(),
         media_type="text/csv",
@@ -1192,7 +1222,7 @@ def export_csv(req: GenerateRequest, user: Optional[str] = Depends(require_user)
 
     buf = io.StringIO()
     csv.writer(buf).writerows(barlist_to_rows(bars))
-    filename = _safe_filename(template.name, "csv")
+    filename = _safe_filename(template.name, "csv", req.job_info)
     return _record_classic_export(req, Response(
         content=buf.getvalue(),
         media_type="text/csv",
@@ -1217,7 +1247,7 @@ def export_pdf(req: GenerateRequest, user: Optional[str] = Depends(require_user)
     pdf_bytes = make_pdf(bars, template.name, job_info or None, params_raw, template,
                          business=business)
 
-    filename = _safe_filename(template.name, "pdf")
+    filename = _safe_filename(template.name, "pdf", job_info)
     return _record_classic_export(req, Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -1236,7 +1266,7 @@ def export_xml(req: GenerateRequest, user: Optional[str] = Depends(require_user)
     job_info = _stamp_edited({k: v for k, v in (req.job_info or {}).items() if v}, req)
     xml = make_xml(bars, template.name, job_info or None)
 
-    filename = _safe_filename(template.name, "xml")
+    filename = _safe_filename(template.name, "xml", job_info)
     return _record_classic_export(req, Response(
         content=xml,
         media_type="application/xml",
@@ -1255,7 +1285,7 @@ def export_xml_asa(req: GenerateRequest, user: Optional[str] = Depends(require_u
     job_info = _stamp_edited({k: v for k, v in (req.job_info or {}).items() if v}, req)
     xml = make_release_xml(bars, params_raw, template.name, job_info or None)
 
-    filename = f"{template.name.replace(' ', '_')}_asa_release.xml"
+    filename = _safe_filename(template.name, "xml", job_info, suffix="asa_release")
     return _record_classic_export(req, Response(
         content=xml,
         media_type="application/xml",
@@ -1274,7 +1304,7 @@ def export_xlsx(req: GenerateRequest, user: Optional[str] = Depends(require_user
     job_info = _stamp_edited({k: v for k, v in (req.job_info or {}).items() if v}, req)
     xlsx_bytes = make_xlsx(bars, template.name, job_info or None)
 
-    filename = _safe_filename(template.name, "xlsx")
+    filename = _safe_filename(template.name, "xlsx", job_info)
     return _record_classic_export(req, Response(
         content=xlsx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1391,7 +1421,7 @@ def export_bars(format: str, req: ExportBarsRequest) -> Response:
 
     name = req.title.strip() or "CnstructPRO"
     job_info = {k: v for k, v in (req.job_info or {}).items() if v}
-    filename = _safe_filename(name, format)
+    filename = _safe_filename(name, format, job_info)
 
     if format == "csv":
         buf = io.StringIO()
@@ -1417,7 +1447,7 @@ def export_bars(format: str, req: ExportBarsRequest) -> Response:
         )
     if format == "xml-asa":
         from web.exporters import make_release_xml
-        filename = f"{name.replace(' ', '_')}_asa_release.xml"
+        filename = _safe_filename(name, "xml", job_info, suffix="asa_release")
         return Response(
             content=make_release_xml(bars, None, name, job_info or None),
             media_type="application/xml",
@@ -1502,7 +1532,7 @@ def export_dxf(req: GenerateRequest, flavor: str = "modern") -> Response:
         )
     template, geo = _build_3d_geometry(req)
 
-    filename = _safe_filename(template.name, "dxf")
+    filename = _safe_filename(template.name, "dxf", req.job_info)
     return Response(
         content=make_dxf_bytes(geo, flavor),
         media_type="image/vnd.dxf",
@@ -1521,7 +1551,7 @@ def export_ifc(req: GenerateRequest) -> Response:
 
     from web.ifc_export import make_ifc_bytes
 
-    filename = _safe_filename(template.name, "ifc")
+    filename = _safe_filename(template.name, "ifc", req.job_info)
     return Response(
         content=make_ifc_bytes(geo),
         media_type="application/x-step",
@@ -1540,7 +1570,7 @@ def export_glb(req: GenerateRequest) -> Response:
 
     from web.glb_export import make_glb_bytes
 
-    filename = _safe_filename(template.name, "glb")
+    filename = _safe_filename(template.name, "glb", req.job_info)
     return Response(
         content=make_glb_bytes(geo),
         media_type="model/gltf-binary",

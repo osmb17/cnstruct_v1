@@ -180,6 +180,32 @@ bend_reduce("shape_4", "#5")  # 4 bends (closed hoop) → 6.0"
 
 Stock = sum of all leg dimensions − bend_reduce(shape, size)
 
+### Bend type 17 (Dane, 2026-10-23)
+Rules still write L-bars as type 1 (A, B) and U-bars as type 2 (A, B, G).
+`calculator._apply_dane_bend_types` relabels after the merge: a type 1 L becomes
+type 17 with C = long leg, B = short leg, D blank; a U whose tails are both
+>= 1'-0" becomes type 17 with B/D = tails, C = body. Shorter-tail U-bars stay
+type 2. Cut length and weight do not move (`test_bend_type17.py` sweeps every
+template). Drawing code reads legs through `bend_types.u_bar_legs` /
+`l_bar_legs`, never `leg_a_in` directly, so either labelling draws the same.
+U-bars the relabel leaves alone on purpose get a review flag, never a guessed
+type (`bend_types.dane_bend_type_review`): mixed tails (one under 1'-0", one at
+or over, e.g. GT1 curb) and the G Inlet G4/G6 wall U-bars whose second tail is
+written in C. Unit is printed through `web.job_meta.clean_unit` (one line, no
+control characters) in PDF, XLSX, plain XML and aSa.
+Decisions 2026-10-30: type 8 stays 8; G4/G6 wall U-bars stay off 17; cage rack
+braces (circular G06 and rectangular) stay type 2 (`KEEP_BEND_TYPE_RULES`);
+GT1 curb U is left as written (Dane: symmetric U -- unverified against his
+barlist, so nothing moves); aSa type 17 L exports with D blank (receiving-side
+compatibility unverified); aSa Structure = Unit.
+
+Circular cage verticals: a typed `vert_count` is always kept. A cleared count
+(`blank_is_none`) with `vert_spacing_in` gives ceil(pi x D_cl / s), D_cl = ring
+OD - 2 x ring db - vert db; both typed and disagreeing = count kept + review
+flag; neither = 422, never assumed. Vertical length (depth - clearances) is
+PROVISIONAL. Ring count, spiral end turns (configurable, spiral only) and the
+T3 no-hook default are unchanged; T13 hook length stays review-flagged.
+
 ---
 
 ## Template Accuracy Status (as of 2026-07-05; re-date after next audit — all rows are Caltrans)
