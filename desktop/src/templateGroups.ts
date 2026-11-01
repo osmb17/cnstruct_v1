@@ -11,6 +11,31 @@ export interface TemplateGroup {
   items: string[]
 }
 
+export interface SelectorPath { family?: string; type?: string }
+
+// Display hierarchy only: every leaf must also be available from the engine.
+const G_TYPES: TemplateGroup[] = [
+  { label: 'G1', items: ['G1 Inlet'] },
+  { label: 'G2', items: ['G2 Inlet', 'G2 Inlet Top', 'G2 Expanded Inlet', 'G2 Expanded Inlet Top'] },
+  { label: 'G3', items: ['G3 Inlet'] },
+  { label: 'G4', items: ['G4 Inlet'] },
+  { label: 'G5', items: ['G5 Inlet'] },
+  { label: 'G6', items: ['G6 Inlet'] },
+]
+
+export function gInletTypes(names: string[]): TemplateGroup[] {
+  const available = new Set(expandTemplates(names))
+  return G_TYPES.map(type => ({ ...type, items: type.items.filter(name => available.has(name)) }))
+    .filter(type => type.items.length > 0)
+}
+
+export function supportedSelectorPath(path: SelectorPath | undefined, names: string[]): SelectorPath | undefined {
+  if (!path) return undefined
+  if (!groupTemplates(expandTemplates(names)).some(group => group.label === path.family)) return {}
+  if (path.family === 'G Inlets' && gInletTypes(names).some(type => type.label === path.type)) return path
+  return { family: path.family }
+}
+
 // The G family is ONE engine template ("G Inlet") with an `inlet_type` field,
 // but detailers ask for a G1 or a G5, not "a G inlet, type 5". So the picker
 // lists each type and the type field rides along invisibly.

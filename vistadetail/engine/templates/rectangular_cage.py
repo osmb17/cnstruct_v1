@@ -101,6 +101,18 @@ class RectangularCageTemplate(BaseTemplate):
                 hint="Clear cover each side (gold: 3\" cast pier, 2\" formed pedestal)",
             ),
             InputField(
+                "top_clear_in", float,
+                label="Top Clear to Longs (in)",
+                min=0.0, max=12.0, default=3.0,
+                hint="Longs stop this far below the top of the cage (gold: 3\")",
+            ),
+            InputField(
+                "bot_clear_in", float,
+                label="Bottom Clear to Longs (in)",
+                min=0.0, max=12.0, default=3.0,
+                hint="Longs stop this far above the bottom of the cage (gold: 3\")",
+            ),
+            InputField(
                 "tie_ear_in", float,
                 label="Stirrup Hook Ears (in)",
                 min=0.0, max=8.0, default=4.0,

@@ -5,6 +5,7 @@ import './index.css'
 import App from './App.tsx'
 import Gated, { GatePreview } from './Gated'
 import ErrorBoundary from './ErrorBoundary'
+import DraftSignOutGuard from './components/DraftSignOutGuard'
 import OrderPage from './OrderPage'
 import ARPage from './ARPage'
 
@@ -107,6 +108,8 @@ if (orderMatch) {
           },
         }}
       >
+        {/* Deletes the signed-out user's Classic drafts (Phase 1E). */}
+        <DraftSignOutGuard />
         {/* Signed in: gate on the server-checked plan. Signed out: sign-in card. */}
         <SignedIn>
           <Gated />

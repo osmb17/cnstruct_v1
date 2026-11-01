@@ -3,11 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { UserButton } from '@clerk/clerk-react'
 import {
   fetchTemplatesReady, fetchTemplateSchema, fetchTemplateIndex, generateBarlist, fetchDiagram, DiagramSuperseded,
-  downloadExport, saveRun, listHistory, loadHistory, deleteHistory,
+  downloadExport, saveRun, approveRun, listHistory, loadHistory, deleteHistory,
   saveReview, listReviews, deleteReview, fetchMascot, fetchMe,
   fetchStandardTable, CAD_3D_TEMPLATES, CAD_TARGETS,
   fetchOrderLinks, createOrderLink, deleteOrderLink, fetchOrderFileBlob,
-  listOrders, loadOrder, setOrderStatus, deleteOrder,
+  listOrders, loadOrder, setOrderStatus, deleteOrder, ApiError, getClassicEvidence,
 } from './api'
 import type {
   DiagramView, DxfFlavor, ExportFormat, HistoryEntry, OrderFileMeta, OrderLink,
@@ -28,10 +28,21 @@ import FeedbackReview from './components/FeedbackReview'
 import BugList from './components/BugList'
 import RayPanel from './components/RayPanel'
 import {
-  groupTemplates, expandTemplates, variantSeed, variantNameFor, baseTemplate,
+  expandTemplates, variantSeed, variantNameFor, baseTemplate, supportedSelectorPath,
 } from './templateGroups'
+import type { SelectorPath } from './templateGroups'
+import StructureSelector from './components/StructureSelector'
 import type { RaySeed } from './components/RayPanel'
 import HistoryPanel from './components/HistoryPanel'
+import RecentJobsMenu from './components/RecentJobsMenu'
+import DraftBanner, { type DraftCheck } from './components/DraftBanner'
+import {
+  DRAFT_VERSION, currentTabId, deleteDraft, draftDownload, forkTabId, heartbeat, isTabLive,
+  listDrafts, newWorkspaceKey, releaseTab, storageKeyFor, writeDraft,
+  type DraftBaseline, type ReviewDraftState, type StoredDraft,
+} from './lib/drafts'
+import { useDraftUser } from './lib/draftIdentity'
+import { forgetRecent, loadTouches, rankRecent, touchRecent, type RecentTouch } from './lib/recentJobs'
 import ArShare from './components/ArShare'
 import OrdersPanel from './components/OrdersPanel'
 import StandardTablePicker from './components/StandardTablePicker'
@@ -46,6 +57,8 @@ import {
   SPLIT_DEFAULT, SPLIT_STEP, clampSplit, isDetailing, readSplit, summarizeInputs, writeSplit,
 } from './lib/workspace'
 import ProfilePanel from './components/ProfilePanel'
+import RetainedWorkspace from './components/RetainedWorkspace'
+import { readWorkspaceRoute, writeWorkspaceRoute } from './lib/navigation'
 import MascotIcon from './components/MascotIcon'
 import { useIsPhone } from './lib/useIsPhone'
 import MobileBarlist from './components/mobile/MobileBarlist'
@@ -111,35 +124,98 @@ const CORRECTIONS_MENU_ICON = (
   </svg>
 )
 
+// Why a saved structure's reviewed barlist was NOT restored on reopen. The
+// engine result is shown instead; the approval stays in the review history.
+const APPROVAL_NOT_RESTORED: Record<string, string> = {
+  superseded: 'This structure was regenerated after its barlist was reviewed, so the new engine result is shown. The earlier reviewed barlist is kept in the review history.',
+  inputs_changed: 'The saved inputs no longer match the reviewed barlist, so the engine result is shown. Review it again before exporting.',
+  engine_changed: 'Vista’s engine was updated after this barlist was reviewed, so the new engine result is shown. Review it again before exporting; the earlier reviewed barlist is kept in the review history.',
+  missing: 'The reviewed barlist for this structure could not be loaded, so the engine result is shown.',
+}
+
+interface DraftMeta {
+  key: string | null
+  runId: number | null
+  baseSavedAt: string | null
+  baseline: DraftBaseline | null
+  approvedFp: string | null
+  createdAt?: number
+}
+const freshDraftMeta = (): DraftMeta => ({ key: null, runId: null, baseSavedAt: null, baseline: null, approvedFp: null })
+const inputsFingerprint = (template: string, values: FormState, project: string, jobNo: string) =>
+  JSON.stringify([template, values, project.trim(), jobNo.trim()])
+
 export default function App() {
+  const [entryRoute] = useState(() => readWorkspaceRoute(new URL(window.location.href),
+    (['classic', 'pro', 'cuts'].includes(localStorage.getItem('cnstruct.mode') ?? '')
+      ? localStorage.getItem('cnstruct.mode') : 'classic') as AppMode))
   const [mode, setMode] = useState<AppMode>(
-    () => (localStorage.getItem('cnstruct.mode') as AppMode | null) ?? 'classic',
+    entryRoute.mode,
   )
-  function changeMode(m: AppMode) {
-    // Leaving PRO drops an order-seeded job so returning later starts clean.
-    if (m !== 'pro') setProSeedJobId(null)
+  const [selector, setSelector] = useState<SelectorPath | undefined>(entryRoute.selector)
+  function restoreMode(m: AppMode) {
+    if (m === 'pro') setProMounted(true)
     if (m === 'cuts') setCutsMounted(true)
     setMode(m)
     localStorage.setItem('cnstruct.mode', m)
+  }
+  function changeMode(m: AppMode) {
+    writeWorkspaceRoute({ mode: m, template: selected, selector }, 'push')
+    restoreMode(m)
   }
   // Cut Plan stays mounted (hidden) once opened: the tag table is typed by
   // hand and must survive a look at Classic, and a Send to Cut Plan that lands
   // on rows already there has to be able to ask before replacing them.
   const [cutsMounted, setCutsMounted] = useState(mode === 'cuts')
+  // Keep PRO's job, review drafts and plan tools owned by the same component.
+  // Lazy mount avoids starting PRO's requests before its first visit.
+  const [proMounted, setProMounted] = useState(mode === 'pro')
 
   const [templates, setTemplates] = useState<string[]>([])
   const [selected, setSelected] = useState<string>('')
+  const [classicNames, setClassicNames] = useState<string[]>([])
   const classicRequest = useRef(0)
   const restoredSchema = useRef<string | null>(null)
   const [openingJob, setOpeningJob] = useState(false)
   useEffect(() => () => { classicRequest.current += 1 }, [])
   function selectClassicTemplate(name: string) {
+    writeWorkspaceRoute({ mode: 'classic', template: name }, 'push')
+    setSelector(undefined)
+    activateClassicTemplate(name)
+  }
+  function browseStructures(path: SelectorPath | undefined) {
+    writeWorkspaceRoute({ mode: 'classic', template: selected, selector: path }, 'push')
+    setSelector(path)
+  }
+  function activateClassicTemplate(name: string) {
+    if (name === selected) return
+    persistRef.current()
+    if (selected) classicWorkspaces.current.set(selected, captureClassic())
+    setClassicNames(names => Array.from(new Set([...names, selected, name])).filter(Boolean))
     classicRequest.current += 1
     restoredSchema.current = null
     pendingRestore.current = null
     setOpeningJob(false)
     setLoading(false)
+    const saved = classicWorkspaces.current.get(name)
+    if (saved) {
+      classicWorkspaces.current.delete(name)
+      restoreClassic(saved)
+      skipRestoredSchema.current = !!saved.schema
+      skipRestoredTable.current = true
+      skipRestoredDiagram.current = saved.views.length > 0
+      skipRestoredReview.current = saved.resultNonce !== resultNonce
+    } else {
+      // A new workspace must not briefly mount the previous job's editors or
+      // seeded Ray question before its schema effect runs.
+      setSchema(null); setValues({}); setResult(null); setViews([]); setViewIdx(0)
+      setReviewing(false); setReviewId(null); setRaySeed(null); setApproval(null)
+      setDiagFull(false); setMarkSheet(false); setExportOpen(false)
+      draftMeta.current = freshDraftMeta(); reviewDraftState.current = null
+      setDraftCheck(null); setReviewSeed(null); setCurrentRunId(null)
+    }
     setSelected(name)
+    refreshDrafts()
   }
   // Find-by-sheet search (Dane 7-14): type a Caltrans page number or unit name
   // and pick the structure without knowing our template names.
@@ -149,6 +225,9 @@ export default function App() {
   const [values, setValues] = useState<FormState>({})
   const [result, setResult] = useState<GenerateResult | null>(null)
   const [reviewNotice, setReviewNotice] = useState('')
+  // The detailer-approved barlist on screen (persisted on Done, or restored
+  // when a saved structure is reopened). Generate asks before replacing it.
+  const [approval, setApproval] = useState<{ at?: string | null; by?: string | null } | null>(null)
   const reviewDraft = useRef(false)
   // Bumped on every fresh barlist so Ray drops a stale walkthrough.
   const [resultNonce, setResultNonce] = useState(0)
@@ -179,11 +258,11 @@ export default function App() {
   const [tagPinned, setTagPinned] = useState<number | null>(null)
   const [diagFull, setDiagFull] = useState(false)
   useEffect(() => {
-    if (!diagFull) return
+    if (!diagFull || mode !== 'classic') return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDiagFull(false) }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [diagFull])
+  }, [diagFull, mode])
   const [exporting, setExporting] = useState<ExportFormat | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
   const [show3D, setShow3D] = useState(false)
@@ -214,6 +293,11 @@ export default function App() {
   // Job history
   const [showHistory, setShowHistory] = useState(false)
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([])
+  // Recent jobs (top bar): who is signed in, which saved job is on screen,
+  // and when this browser last opened/generated each saved job.
+  const [meId, setMeId] = useState<string | null>(IS_LAYOUT_PREVIEW ? 'layout-preview' : null)
+  const [currentRunId, setCurrentRunId] = useState<number | null>(null)
+  const [recentTouches, setRecentTouches] = useState<RecentTouch[]>([])
 
   // Orders inbox: contractor submissions from the shareable order links.
   const [showOrders, setShowOrders] = useState(false)
@@ -239,6 +323,25 @@ export default function App() {
   const [edited, setEdited] = useState(false)
   const [reviewId, setReviewId] = useState<number | null>(null)
   const [reviewSaving, setReviewSaving] = useState(false)
+
+  // ── Draft recovery (Phase 1E) ────────────────────────────────────────────
+  // Unfinished Classic work is kept in this browser per signed-in user (see
+  // lib/drafts). draftMeta belongs to the active Classic workspace and travels
+  // with it through captureClassic/restoreClassic (Phase 1A).
+  const draftUser = useDraftUser()
+  const draftTab = useRef(currentTabId())
+  const draftMeta = useRef<DraftMeta>(freshDraftMeta())
+  const draftRevs = useRef(new Map<string, number>())
+  const reviewDraftState = useRef<ReviewDraftState | null>(null)
+  const restoringDraft = useRef(false)
+  const draftsReady = useRef(false)
+  const [draftTick, setDraftTick] = useState(0)
+  const [drafts, setDrafts] = useState<StoredDraft[]>([])
+  const [draftOtherTabs, setDraftOtherTabs] = useState(0)
+  const [draftWarning, setDraftWarning] = useState<string | null>(null)
+  const [draftCheck, setDraftCheck] = useState<(DraftCheck & { forResult: GenerateResult }) | null>(null)
+  const [reviewSeed, setReviewSeed] = useState<{ forResult: GenerateResult; draft: ReviewDraftState } | null>(null)
+  const persistRef = useRef<() => 'ok' | 'none' | 'failed'>(() => 'none')
   const [reviewExporting, setReviewExporting] = useState(false)
   const [showReviews, setShowReviews] = useState(false)
   const [reviewEntries, setReviewEntries] = useState<ReviewSummary[]>([])
@@ -289,23 +392,82 @@ export default function App() {
   const [showFeedback, setShowFeedback] = useState(false)
   const [showBugs, setShowBugs] = useState(false)
 
+  // Only inactive workspaces live in this map. The active workspace continues
+  // to use the existing state, provenance and safeguards above. Moving it in
+  // and out retains object identities; it neither regenerates nor clones bars.
+  const classicWorkspaces = useRef(new Map<string, ReturnType<typeof captureClassic>>())
+  const skipRestoredSchema = useRef(false)
+  const skipRestoredTable = useRef(false)
+  const skipRestoredDiagram = useRef(false)
+  const skipRestoredReview = useRef(false)
+  function captureClassic() {
+    return { schema, values, result, reviewNotice, approval, resultNonce, prevInputs,
+      raySeed, error, inputsOpen, views, viewIdx, tagPinned, diagFull, job, reviewing,
+      edited, reviewId, stdTable, showTable, pickedSel, markSheet, rayOpenSignal,
+      query, exportOpen, reviewDraft: reviewDraft.current, lastGenInputs: lastGenInputs.current,
+      draftMeta: { ...draftMeta.current }, reviewDraftState: reviewDraftState.current, draftCheck, reviewSeed }
+  }
+  function restoreClassic(s: ReturnType<typeof captureClassic>) {
+    setSchema(s.schema); setValues(s.values); setResult(s.result); setReviewNotice(s.reviewNotice)
+    setApproval(s.approval); setResultNonce(s.resultNonce); setPrevInputs(s.prevInputs)
+    setRaySeed(s.raySeed); setError(s.error); setInputsOpen(s.inputsOpen); setViews(s.views)
+    setViewIdx(s.viewIdx); setTagPinned(s.tagPinned); setTagHover(null); setDiagFull(s.diagFull)
+    setJob(s.job); setReviewing(s.reviewing); setEdited(s.edited); setReviewId(s.reviewId)
+    setStdTable(s.stdTable); setShowTable(s.showTable); setPickedSel(s.pickedSel)
+    setMarkSheet(s.markSheet); setRayOpenSignal(s.rayOpenSignal); setQuery(s.query)
+    setExportOpen(s.exportOpen); setReviewSaving(false); setReviewExporting(false)
+    reviewDraft.current = s.reviewDraft; lastGenInputs.current = s.lastGenInputs
+    draftMeta.current = { ...s.draftMeta }; reviewDraftState.current = s.reviewDraftState
+    setDraftCheck(s.draftCheck); setReviewSeed(s.reviewSeed); setCurrentRunId(s.draftMeta.runId)
+  }
+
+  // The listener calls the current render's handlers, never an old closure.
+  const traverse = useRef<(route: ReturnType<typeof readWorkspaceRoute>) => void>(() => {})
+  useEffect(() => {
+    const onPop = () => traverse.current(readWorkspaceRoute(new URL(window.location.href)))
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+  useEffect(() => {
+    traverse.current = route => {
+      const available = [...templates, ...expandTemplates(templates)]
+      const target = available.includes(route.template) ? route.template : templates[0]
+      // Folder traversal changes the selector only. Its template parameter is
+      // a refresh fallback, not permission to replace the live workspace.
+      if (!route.selector && target && target !== selected) activateClassicTemplate(variantNameFor(target, {}))
+      setSelector(supportedSelectorPath(route.selector, templates))
+      restoreMode(route.mode)
+    }
+  })
+  // Initial normalization and programmatic saved-job/template restoration
+  // replace the current entry. Typing and review changes never write history.
+  useEffect(() => {
+    writeWorkspaceRoute({ mode, template: selected || readWorkspaceRoute(new URL(window.location.href)).template, selector }, 'replace')
+  }, [mode, selected, selector])
+
   // Resolve admin status once. Any error (backend down, no auth) leaves the
   // admin tools hidden.
   useEffect(() => {
     if (IS_LAYOUT_PREVIEW) return
     let cancelled = false
     fetchMe()
-      .then((me) => { if (!cancelled) setIsAdmin(Boolean(me.is_admin)) })
+      .then((me) => { if (!cancelled) { setIsAdmin(Boolean(me.is_admin)); setMeId(me.user_id ?? null) } })
       .catch(() => { if (!cancelled) setIsAdmin(false) })
     return () => { cancelled = true }
   }, [])
+
+  useEffect(() => { setRecentTouches(loadTouches(meId)) }, [meId])
 
   // Load template list once (retries while the API comes up).
   useEffect(() => {
     fetchTemplatesReady()
       .then((t) => {
         setTemplates(t)
-        if (t.length) setSelected(t[0])
+        if (t.length) {
+          const requested = readWorkspaceRoute(new URL(window.location.href)).template || entryRoute.template
+          setSelected(variantNameFor([...t, ...expandTemplates(t)].includes(requested) ? requested : t[0], {}))
+          setSelector(path => supportedSelectorPath(path, t))
+        }
         // Fetch the mascot only once the API is up (templates loaded), so a
         // slow start doesn't leave us on the built-in fallback.
         fetchMascot().then(setMascot).catch(() => setMascot(null))
@@ -332,12 +494,13 @@ export default function App() {
       })
       .catch((e) => setError(`Cannot reach the calculation engine: ${e.message}`))
       .finally(() => setBooting(false))
-  }, [])
+  }, [entryRoute.template])
 
   // Load schema whenever the template changes. Seeds defaults, OR restores a
   // saved job's inputs (and regenerates) when one is being reopened.
   useEffect(() => {
     if (!selected) return
+    if (skipRestoredSchema.current) { skipRestoredSchema.current = false; return }
     if (restoredSchema.current === selected) {
       restoredSchema.current = null
       return
@@ -356,6 +519,7 @@ export default function App() {
     // behind "explain what changed".
     lastGenInputs.current = null
     setPrevInputs(null)
+    setApproval(null)
     fetchTemplateSchema(selected)
       .then((s) => {
         if (!current()) return
@@ -377,11 +541,12 @@ export default function App() {
         // so drop it from the form and set it here — leaving it visible would
         // let the picker and the dropdown disagree.
         const seed = variantSeed(selected)
-        if (seed) {
-          setValues({ ...seedFormValues(s.inputs), ...seed })
-        } else {
-          setValues(seedFormValues(s.inputs))
-        }
+        const seededValues = seed ? { ...seedFormValues(s.inputs), ...seed } : seedFormValues(s.inputs)
+        setValues(seededValues)
+        // Nothing typed yet: this is the clean state a draft is measured against.
+        draftMeta.current = { ...freshDraftMeta(), baseline: { template: selected, values: seededValues,
+          project: jobRef.current.project, jobNo: jobRef.current.jobNo } }
+        reviewDraftState.current = null
       })
       .catch((e) => { if (current()) setError(e.message) })
     return () => { active = false }
@@ -392,6 +557,7 @@ export default function App() {
   // way to fill these templates. Closing it does not re-pop (this effect only
   // re-runs on a template switch); the ▦ button reopens it on demand.
   useEffect(() => {
+    if (skipRestoredTable.current) { skipRestoredTable.current = false; return }
     setStdTable(null)
     setShowTable(false)
     setPickedSel(null)
@@ -420,6 +586,7 @@ export default function App() {
   // Live structure diagram: re-render shortly after the template or any input
   // changes (debounced so we don't hit the API on every keystroke).
   useEffect(() => {
+    if (skipRestoredDiagram.current) { skipRestoredDiagram.current = false; return }
     if (!selected || !schema || openingJob) return
     const identity = classicRequest.current
     let active = true
@@ -443,6 +610,7 @@ export default function App() {
   // A fresh barlist starts a fresh review session — stale drafts against the
   // old bars must not survive a regenerate (ReviewTable is keyed on the nonce).
   useEffect(() => {
+    if (skipRestoredReview.current) { skipRestoredReview.current = false; return }
     setReviewing(false)
     setReviewId(null)
   }, [resultNonce])
@@ -485,10 +653,12 @@ export default function App() {
   // review edit rewrites the rows in place — folding the panel under someone
   // who is mid-edit is exactly the surprise we're avoiding.
   function showResult(res: GenerateResult) {
+    draftMeta.current.approvedFp = null
     setResultNonce(n => n + 1)
     reviewDraft.current = false
     setResult(res)
     setEdited(false)
+    setApproval(null)
     setInputsOpen(false)
     // Selection is an index into the OLD bars. Carrying it over pins a tag on
     // whatever bar happens to land at that position in the new barlist.
@@ -535,6 +705,13 @@ export default function App() {
 
   async function onGenerate() {
     if (!selected || openingJob) return
+    if (approval && !window.confirm(
+      'This structure has a reviewed barlist' + (approval.at ? ` (approved ${approval.at.slice(0, 16).replace('T', ' ')})` : '') + '.\n\n'
+      + 'Generate creates a NEW engine result. Your reviewed rows will not be carried over; '
+      + 'the earlier approval stays in the review history.\n\nGenerate anyway?')) return
+    if (!approval && reviewPending && !window.confirm(
+      'This barlist has review corrections that are not approved yet.\n\n'
+      + 'Generate creates a NEW engine result and the corrections will not be carried over.\n\nGenerate anyway?')) return
     const identity = classicRequest.current
     setLoading(true)
     setResult(null)
@@ -563,6 +740,7 @@ export default function App() {
 
   async function onExport(format: ExportFormat, flavor?: DxfFlavor) {
     if (!selected) return
+    if (exportBlocked) { setError(`Export is unavailable: ${activeCheck?.message ?? ''}`); return }
     setExporting(format)
     setError(null)
     try {
@@ -598,12 +776,28 @@ export default function App() {
   // same job updates one entry instead of stacking duplicates. Best-effort:
   // a failed save never interrupts the barlist the user is looking at.
   function autoSave(template: string, inputs: FormState, ji: Record<string, string>, res: GenerateResult) {
+    const identity = classicRequest.current
     saveRun(template, inputs, ji, {
       mark_count: res.mark_count,
       total_bars: res.total_bars,
       total_weight_lb: res.total_weight_lb,
-    })
-      .then(() => listHistory().then(setHistoryEntries).catch(() => {}))
+    }, res.source_run_id)
+      .then((id) => {
+        if (typeof id === 'number') {
+          setRecentTouches(touchRecent(meId, id))
+          if (identity === classicRequest.current) {
+            setCurrentRunId(id)
+            draftMeta.current = { ...draftMeta.current, runId: id, baseSavedAt: null,
+              baseline: { template, values: inputs, project: ji.Project ?? '', jobNo: ji['Job #'] ?? '' } }
+            setDraftTick(t => t + 1)
+          }
+        }
+        return listHistory().then((entries) => {
+          setHistoryEntries(entries)
+          const saved = entries.find(e => e.id === id)
+          if (saved && draftMeta.current.runId === id) draftMeta.current.baseSavedAt = saved.created_at
+        }).catch(() => {})
+      })
       .catch(() => {})
   }
 
@@ -620,6 +814,48 @@ export default function App() {
     // Invalidate at selection time, before even the history request completes.
     const identity = ++classicRequest.current
     const current = () => identity === classicRequest.current
+    // Load the saved job BEFORE touching the workspace: a deleted or failing
+    // job leaves what is on screen exactly as it was.
+    setOpeningJob(true)
+    setError(null)
+    let run: Awaited<ReturnType<typeof loadHistory>>
+    let pick: string
+    let loadedSchema: Awaited<ReturnType<typeof fetchTemplateSchema>>
+    try {
+      run = await loadHistory(id)
+      if (!current()) return
+      pick = variantNameFor(run.template, run.inputs)
+      loadedSchema = await fetchTemplateSchema(pick)
+      if (!current()) return
+    } catch (e) {
+      if (!current()) return
+      setOpeningJob(false)
+      setLoading(false)
+      if (e instanceof ApiError && e.status === 404) {
+        setRecentTouches(forgetRecent(meId, id))
+        if (currentRunId === id) setCurrentRunId(null)
+        listHistory().then(setHistoryEntries).catch(() => {})
+        setError('That saved job was deleted or is no longer available.')
+      } else {
+        setError(`Could not open job: ${(e as Error).message}`)
+      }
+      return
+    }
+    if (persistRef.current() === 'failed' && !window.confirm(
+      'Your unsaved changes here could not be kept as a draft (browser storage problem).\n\nOpen the other job anyway and lose them?')) {
+      setOpeningJob(false)
+      return
+    }
+    setRecentTouches(touchRecent(meId, id))
+    setCurrentRunId(id)
+    draftMeta.current = { ...freshDraftMeta(), runId: id,
+      baseSavedAt: historyEntries.find(e => e.id === id)?.created_at ?? null,
+      baseline: { template: pick, values: run.inputs, project: run.job_info.Project || '', jobNo: run.job_info['Job #'] || '' } }
+    reviewDraftState.current = null
+    setDraftCheck(null)
+    setReviewSeed(null)
+    refreshDrafts()
+    setSelector(undefined)
     pendingRestore.current = null
     restoredSchema.current = null
     setOpeningJob(true)
@@ -634,6 +870,7 @@ export default function App() {
     setReviewing(false)
     setReviewId(null)
     setReviewNotice('')
+    setApproval(null)
     reviewDraft.current = false
     setEdited(false)
     setTagPinned(null)
@@ -647,11 +884,6 @@ export default function App() {
     setShowTable(false)
     setPickedSel(null)
     try {
-      const run = await loadHistory(id)
-      if (!current()) return
-      const pick = variantNameFor(run.template, run.inputs)
-      const loadedSchema = await fetchTemplateSchema(pick)
-      if (!current()) return
       const seed = variantSeed(pick)
       if (pick !== selected) {
         restoredSchema.current = pick
@@ -667,7 +899,22 @@ export default function App() {
       setShowHistory(false)
       setOpeningJob(false)
       const res = await generateBarlist(run.template, run.inputs)
-      if (current()) showResult(res)
+      if (!current()) return
+      showResult(res)
+      // Restore the detailer-approved rows, but only when they still belong to
+      // this structure's engine run, inputs and engine (checked server-side).
+      // Anything else shows the engine result and says why, never silently.
+      const ap = run.approved
+      if (ap?.status === 'current' && ap.rows && ap.source_run_id) {
+        setResult({ ...res, bars: ap.rows, source_run_id: ap.source_run_id,
+          source_input_revision: ap.source_input_revision })
+        setEdited(true)
+        setApproval({ at: ap.approved_at, by: ap.approved_by })
+        if (ap.review_id) setReviewId(ap.review_id)
+        setReviewNotice(`Reviewed barlist restored${ap.approved_at ? ` (approved ${ap.approved_at.slice(0, 16).replace('T', ' ')}${ap.approved_by ? ` by ${ap.approved_by}` : ''})` : ''}.`)
+      } else if (ap) {
+        setReviewNotice(APPROVAL_NOT_RESTORED[ap.status] ?? APPROVAL_NOT_RESTORED.missing)
+      }
     } catch (e) {
       if (current()) setError(`Could not open job: ${(e as Error).message}`)
     } finally {
@@ -678,6 +925,8 @@ export default function App() {
   async function onDeleteRun(id: number) {
     try {
       await deleteHistory(id)
+      setRecentTouches(forgetRecent(meId, id))
+      if (currentRunId === id) setCurrentRunId(null)
       setHistoryEntries(await listHistory())
     } catch (e) {
       setError(`Could not delete: ${(e as Error).message}`)
@@ -728,8 +977,7 @@ export default function App() {
       const job = await uploadProJob(new File([blob], file.filename, { type: 'application/pdf' }))
       setProSeedJobId(job.job_id)
       setShowOrders(false)
-      setMode('pro')
-      localStorage.setItem('cnstruct.mode', 'pro')
+      changeMode('pro')
     } catch (e) {
       setError(`Could not send to PRO: ${(e as Error).message}`)
     }
@@ -830,15 +1078,48 @@ export default function App() {
   // when nothing was changed, in which case we leave the result untouched
   // (avoids a needless nonce bump / Ray reset).
   function onDoneReview(bars: Bar[] | null) {
+    if (bars && exportBlocked) {
+      setResult((res) => (res ? { ...res, bars } : res))
+      setEdited(true)
+      setReviewNotice(`Your reviewed rows are on screen and kept in the draft, but approval is unavailable: ${activeCheck?.message ?? ''}`)
+      setReviewing(false)
+      return
+    }
     if (bars) {
       setResult((res) => (res ? { ...res, bars } : res))
       setEdited(true)
+      // Persist the approved rows with the saved structure, bound to the
+      // engine run they were reviewed against. The engine result itself is
+      // never overwritten.
+      const res = result
+      if (res?.source_run_id) {
+        const identity = classicRequest.current
+        approveRun({
+          template: selected, inputs: values, jobInfo: jobInfo(), bars,
+          sourceRunId: res.source_run_id, sourceInputRevision: res.source_input_revision,
+          reviewId, approvedBy: job.detailer || profile.detailer_name || '',
+          summary: { mark_count: res.mark_count, total_bars: res.total_bars, total_weight_lb: res.total_weight_lb },
+        })
+          .then(() => {
+            if (identity !== classicRequest.current) return
+            draftMeta.current.approvedFp = reviewDraftState.current?.fingerprint ?? null
+            setApproval({ at: new Date().toISOString(), by: job.detailer || profile.detailer_name || null })
+            setReviewNotice(n => (n.startsWith('Restored draft') ? '' : n))
+            listHistory().then(setHistoryEntries).catch(() => {})
+          })
+          .catch((e) => {
+            if (identity === classicRequest.current) {
+              setReviewNotice(`Your reviewed rows are on screen but could not be saved with the job: ${(e as Error).message}`)
+            }
+          })
+      }
     }
     setReviewing(false)
   }
 
   // A human-edited CSV uses the same source-bound export path as every format.
   async function onExportReviewed(bars: Bar[]) {
+    if (exportBlocked) { setError(`Export is unavailable: ${activeCheck?.message ?? ''}`); return }
     setReviewExporting(true)
     setError(null)
     try {
@@ -901,18 +1182,274 @@ export default function App() {
 
   // Detailing state: a generated barlist is the readiness signal, so the layout
   // can never disagree with what is on screen.
+  // ── Draft recovery controller (Phase 1E) ──────────────────────────────────
+  const jobRef = useRef(job)
+  jobRef.current = job
+  const resultRef = useRef(result)
+  resultRef.current = result
+  const activeCheck = draftCheck && draftCheck.forResult === result ? draftCheck : null
+  const exportBlocked = !!activeCheck && activeCheck.state !== 'valid'
+  const rds = reviewDraftState.current
+  const reviewChanges = !!rds && rds.changeCount > 0 && rds.fingerprint !== draftMeta.current.approvedFp
+  // Unsaved review corrections: changed rows not yet approved with the job.
+  const reviewPending = !!result && (reviewChanges || (edited && !approval))
+  const baseline = draftMeta.current.baseline
+  const inputsDirty = !!baseline && inputsFingerprint(selected, values, job.project, job.jobNo)
+    !== inputsFingerprint(baseline.template, baseline.values, baseline.project, baseline.jobNo)
+  const needsDraft = !!draftUser && !!selected && !!schema && (inputsDirty || reviewPending)
+
+  function persistDraft(): 'ok' | 'none' | 'failed' {
+    if (!draftUser || !draftsReady.current || restoringDraft.current) return 'none'
+    const meta = draftMeta.current
+    const ownKey = (key: string) => storageKeyFor(draftUser, key, draftTab.current)
+    const dropOwn = (key: string) => {
+      const sk = ownKey(key)
+      const rev = draftRevs.current.get(sk)
+      if (rev !== undefined && deleteDraft(sk, draftUser, rev)) draftRevs.current.delete(sk)
+    }
+    if (!needsDraft) {
+      // Everything on screen is saved on the server (or nothing was changed).
+      if (meta.key) { dropOwn(meta.key); meta.key = null; refreshDrafts() }
+      return 'none'
+    }
+    const key = meta.runId != null ? `run-${meta.runId}` : meta.key?.startsWith('new-') ? meta.key : newWorkspaceKey()
+    const now = Date.now()
+    const record = {
+      v: DRAFT_VERSION, user: draftUser, key, tab: draftTab.current,
+      createdAt: meta.createdAt ?? now, updatedAt: now,
+      baseRunId: meta.runId, baseSavedAt: meta.baseSavedAt, baseline: meta.baseline,
+      template: selected, values, job,
+      // The barlist and its engine-run identity; the engine log is not kept.
+      result: result ? { ...result, log: [] } : null,
+      edited, reviewId, reviewing,
+      review: rds && rds.changeCount > 0 ? rds : null,
+    }
+    let written = writeDraft(record, draftRevs.current.get(ownKey(key)))
+    if (!written.ok && written.reason === 'conflict') {
+      // Another window (a duplicated tab) wrote this draft: keep both.
+      draftTab.current = forkTabId()
+      heartbeat(draftUser, draftTab.current)
+      written = writeDraft({ ...record, tab: draftTab.current }, undefined)
+      if (written.ok) setDraftWarning('This draft was also changed in another window. Your changes in this window were kept as a separate draft.')
+    }
+    if (!written.ok) {
+      setDraftWarning(`Unsaved work here is not protected: ${written.message}`)
+      return 'failed'
+    }
+    draftRevs.current.set(written.storageKey, written.rev)
+    if (meta.key && meta.key !== key) dropOwn(meta.key)
+    meta.key = key
+    meta.createdAt = meta.createdAt ?? now
+    setDraftWarning(w => (w?.startsWith('Unsaved work here is not protected') ? null : w))
+    refreshDrafts()
+    return 'ok'
+  }
+  persistRef.current = persistDraft
+
+  function refreshDrafts() {
+    if (!draftUser) return
+    const mine = new Set<string>()
+    if (draftMeta.current.key) mine.add(storageKeyFor(draftUser, draftMeta.current.key, draftTab.current))
+    for (const ws of classicWorkspaces.current.values()) {
+      if (ws.draftMeta.key) mine.add(storageKeyFor(draftUser, ws.draftMeta.key, draftTab.current))
+    }
+    let otherTabs = 0
+    const list = listDrafts(draftUser).filter((s) => {
+      if (mine.has(s.storageKey)) return false
+      if (s.draft && s.draft.tab !== draftTab.current && isTabLive(draftUser, s.draft.tab)) { otherTabs++; return false }
+      return true
+    })
+    setDrafts(list)
+    setDraftOtherTabs(otherTabs)
+  }
+
+  const refreshRef = useRef(refreshDrafts)
+  useEffect(() => { refreshRef.current = refreshDrafts })
+  // Autosave (debounced), flush on hide/close, tab heartbeat, other tabs' writes.
+  useEffect(() => {
+    if (!draftUser) return
+    const t = setTimeout(() => persistRef.current(), 800)
+    return () => clearTimeout(t)
+  }, [draftUser, selected, schema, values, job, result, edited, approval, reviewing, reviewId, draftTick])
+  useEffect(() => {
+    if (!draftUser) return
+    heartbeat(draftUser, draftTab.current)
+    draftsReady.current = true
+    refreshRef.current()
+    const beat = setInterval(() => { heartbeat(draftUser, draftTab.current); refreshRef.current() }, 5000)
+    const flush = () => { persistRef.current() }
+    const onHide = () => { if (document.visibilityState === 'hidden') flush() }
+    const onPageHide = () => { flush(); releaseTab(draftUser, draftTab.current) }
+    const onStorage = (e: StorageEvent) => { if (!e.key || e.key.startsWith('cnstruct.draft')) refreshRef.current() }
+    window.addEventListener('pagehide', onPageHide)
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      clearInterval(beat)
+      window.removeEventListener('pagehide', onPageHide)
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [draftUser])
+  // Leaving the page with review corrections that are not approved yet.
+  useEffect(() => {
+    if (!reviewPending) return
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [reviewPending])
+
+  const currentJobDraft = currentRunId != null
+    ? drafts.find(d => d.draft?.key === `run-${currentRunId}`)?.storageKey ?? null : null
+  const bannerDrafts = drafts
+
+  async function validateRestored(res: GenerateResult) {
+    const invalid = (why: string) => ({ forResult: res, state: 'invalid' as const,
+      message: `Restored draft kept for inspection: ${why}. Approval and export are off. Download the draft, or generate a fresh barlist and re-apply the corrections.` })
+    if (!res.source_run_id) { setDraftCheck(invalid('it has no engine-run identity')); return }
+    setDraftCheck({ forResult: res, state: 'checking',
+      message: 'Checking the restored barlist against its engine run. Approval and export are off until this finishes.' })
+    try {
+      const source = await getClassicEvidence(res.source_run_id)
+      let why = ''
+      if (source.source_input_revision !== res.source_input_revision) why = 'its inputs no longer match the engine run'
+      else {
+        const fresh = await generateBarlist(source.template, source.inputs)
+        if (fresh.engine_version !== source.engine_version) why = 'the calculation engine changed after this barlist was generated'
+      }
+      setDraftCheck(c => (c && c.forResult !== res) ? c
+        : why ? invalid(why) : { forResult: res, state: 'valid', message: '' })
+    } catch (e) {
+      const gone = e instanceof ApiError && e.status === 404
+      setDraftCheck(c => (c && c.forResult !== res) ? c
+        : gone ? invalid('its engine run no longer exists')
+        : { forResult: res, state: 'unverified',
+            message: `The restored barlist could not be checked (${(e as Error).message}). Approval and export stay off until it is checked.` })
+    }
+  }
+
+  async function restoreDraft(s: StoredDraft) {
+    const d = s.draft
+    if (!d || !draftUser) return
+    if (d.tab !== draftTab.current && isTabLive(draftUser, d.tab)) {
+      setDraftWarning('That draft is open in another tab. Finish or close it there first.')
+      return
+    }
+    if (needsDraft) {
+      const kept = persistRef.current()
+      if (!window.confirm(kept === 'failed'
+        ? 'Your current unsaved work could NOT be kept as a draft (browser storage problem).\n\nReplace it with the selected draft anyway?'
+        : 'Replace the current workspace with this draft?\n\nYour current unsaved work stays saved as a separate draft.')) return
+    }
+    const identity = ++classicRequest.current
+    restoringDraft.current = true
+    let loaded: TemplateSchema
+    try {
+      loaded = await fetchTemplateSchema(d.template)
+    } catch (e) {
+      if (identity === classicRequest.current) {
+        setDraftWarning(`This draft can't be opened: its structure "${d.template}" is not available (${(e as Error).message}). Download it to keep its information.`)
+      }
+      restoringDraft.current = false
+      return
+    }
+    if (identity !== classicRequest.current) { restoringDraft.current = false; return }
+    // Adopt the draft into this tab (copy first, then remove the original).
+    let storageKey = s.storageKey
+    let rev = d.rev
+    if (d.tab !== draftTab.current) {
+      const copy = writeDraft({ ...d, tab: draftTab.current }, undefined)
+      if (!copy.ok) {
+        setDraftWarning(`This draft can't be opened here: ${copy.message}`)
+        restoringDraft.current = false
+        return
+      }
+      deleteDraft(s.storageKey, draftUser, d.rev)
+      storageKey = copy.storageKey
+      rev = copy.rev
+    }
+    draftRevs.current.set(storageKey, rev)
+    setSelector(undefined)
+    pendingRestore.current = null
+    setOpeningJob(false); setReviewSaving(false); setLoading(false); setError(null); setReviewNotice('')
+    setTagPinned(null); setTagHover(null); setViews([]); setViewIdx(0)
+    lastGenInputs.current = null; setPrevInputs(null); setRaySeed(null)
+    setStdTable(null); setShowTable(false); setPickedSel(null)
+    const seed = variantSeed(d.template)
+    if (d.template !== selected) {
+      restoredSchema.current = d.template
+      suppressAutoOpen.current = true
+    }
+    setSelected(d.template)
+    setSchema(seed ? { ...loaded, inputs: loaded.inputs.filter(f => !(f.name in seed)) } : loaded)
+    setValues(d.values)
+    setJob(d.job)
+    draftMeta.current = { key: d.key, runId: d.baseRunId, baseSavedAt: d.baseSavedAt, baseline: d.baseline,
+      approvedFp: null, createdAt: d.createdAt }
+    reviewDraftState.current = d.review
+    setCurrentRunId(d.baseRunId)
+    setApproval(null)
+    reviewDraft.current = !!d.review
+    if (d.result) {
+      const res = d.result
+      // Keep the restored review mode and review id (the nonce effect would reset them).
+      skipRestoredReview.current = true
+      setResultNonce(n => n + 1)
+      setResult(res)
+      setEdited(d.edited)
+      setInputsOpen(false)
+      setReviewId(d.reviewId)
+      setReviewing(d.reviewing)
+      setReviewSeed(d.review ? { forResult: res, draft: d.review } : null)
+      validateRestored(res)
+    } else {
+      setResult(null); setEdited(false); setInputsOpen(true); setReviewing(false)
+      setReviewId(d.reviewId); setReviewSeed(null); setDraftCheck(null)
+    }
+    if (d.baseRunId != null) {
+      const saved = historyEntries.find(e => e.id === d.baseRunId)
+      if (!saved) setReviewNotice('Restored draft. Its saved job is no longer in your saved jobs; nothing has been saved yet.')
+      else if (d.baseSavedAt && saved.created_at !== d.baseSavedAt) {
+        setReviewNotice(`Restored draft. The saved job was saved again (${saved.created_at}) after this draft began; nothing has been saved over it yet.`)
+      } else setReviewNotice('Restored draft. Nothing has been saved yet.')
+    } else setReviewNotice('Restored draft. Nothing has been saved yet.')
+    restoringDraft.current = false
+    refreshDrafts()
+  }
+
+  function discardDraft(s: StoredDraft) {
+    if (!draftUser) return
+    if (s.draft && s.draft.tab !== draftTab.current && isTabLive(draftUser, s.draft.tab)) {
+      setDraftWarning('That draft is open in another tab.')
+      return
+    }
+    if (!deleteDraft(s.storageKey, draftUser, s.draft?.rev)) setDraftWarning('The draft changed in another window and was not discarded.')
+    refreshDrafts()
+  }
+
+  function downloadDraft(s: StoredDraft) {
+    const { filename, body } = draftDownload(s)
+    const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
   const detailing = isDetailing(result)
 
   // The Caltrans sheets this structure is detailed from. The search index
   // already carries them per template; a variant entry (G1, G5 ...) falls
   // back to its base. Templates with no sheet show nothing rather than a
   // made-up reference.
-  const planRefs = useMemo(() => {
-    if (!selected) return []
-    const hit = tplIndex.find((e) => e.name === selected)
+  const planEntry = selected
+    ? tplIndex.find((e) => e.name === selected)
       ?? tplIndex.find((e) => e.name === baseTemplate(selected))
-    return hit?.plans ?? []
-  }, [tplIndex, selected])
+    : undefined
+  const planRefs = planEntry?.plans ?? []
 
   // What replaces the folded input form — the structure and the dimensions that
   // identify it, read straight off the template's own schema.
@@ -939,6 +1476,14 @@ export default function App() {
           </button>
         )}
         <span className="badge">Vista Steel</span>
+        {!isPhone && mode === 'classic' && (
+          <RecentJobsMenu
+            jobs={rankRecent(historyEntries, recentTouches)}
+            currentId={result ? currentRunId : null}
+            onOpenMenu={() => { listHistory().then(setHistoryEntries).catch(() => {}) }}
+            onOpenJob={onOpenRun}
+            onAllJobs={openHistory} />
+        )}
         {/* Business Profile lives in the avatar menu. UserButton needs
             ClerkProvider; the dev layout preview renders <App/> without one,
             so it gets a small button (no avatar to hang it off). */}
@@ -1009,7 +1554,11 @@ export default function App() {
         )}
       </header>
 
-      {mode === 'pro' && <CnstructPro seedJobId={proSeedJobId} mascot={mascot} />}
+      {proMounted && (
+        <div hidden={mode !== 'pro'} style={{ display: mode === 'pro' ? 'contents' : 'none' }}>
+          <CnstructPro seedJobId={proSeedJobId} mascot={mascot} />
+        </div>
+      )}
 
       {cutsMounted && (
         <div className="cuts-host" hidden={mode !== 'cuts'}>
@@ -1017,10 +1566,22 @@ export default function App() {
         </div>
       )}
 
+      {mode === 'classic' && draftUser && (
+        <DraftBanner drafts={bannerDrafts} currentJobDraft={currentJobDraft} otherTabCount={draftOtherTabs}
+          warning={draftWarning} onDismissWarning={() => setDraftWarning(null)}
+          check={activeCheck} onRetryCheck={() => { if (result) validateRestored(result) }}
+          onRestore={restoreDraft} onDownload={downloadDraft} onDiscard={discardDraft} />
+      )}
       {mode === 'classic' && reviewNotice && <div className="classic-review-invalidation" role="status">
         {reviewNotice}<button onClick={() => setReviewNotice('')} aria-label="Dismiss correction notice">Dismiss</button>
       </div>}
-      {mode === 'classic' && (
+      {Array.from(new Set([selected, ...classicNames])).map(name => (
+        <RetainedWorkspace key={name || 'initial'} current={name === selected}
+          visible={name === selected && mode === 'classic'}>
+          {name === selected ? <>
+      {/* Preserve local form buffers, review drafts, table state and Ray's
+          conversation when another workspace is visible. Inline display also
+          keeps layout/mobile CSS from overriding the hidden attribute. */}
       <div className={'layout'
         + (detailing ? ' is-detailing' : '')
         + (detailing && !inputsOpen ? ' inputs-folded' : '')}>
@@ -1036,18 +1597,8 @@ export default function App() {
               it comes from beneath it. The select is still the select; it is
               styled as a heading with a chevron rather than a form box. */}
           <div className="tpl-head">
-            <select
-              className="template-select"
-              value={selected}
-              onChange={(e) => selectClassicTemplate(e.target.value)}
-              aria-label="Structure type"
-            >
-              {groupTemplates(expandTemplates(templates)).map((g) => (
-                <optgroup key={g.label} label={g.label}>
-                  {g.items.map((t) => <option key={t} value={t}>{t}</option>)}
-                </optgroup>
-              ))}
-            </select>
+            <StructureSelector templates={templates} selected={selected} path={selector}
+              onBrowse={browseStructures} onSelect={selectClassicTemplate} />
             {planRefs.length > 0 && (
               <div className="tpl-plans" title="Caltrans Standard Plan sheets this structure is detailed from">
                 Caltrans {planRefs.join(', ')}
@@ -1121,23 +1672,6 @@ export default function App() {
             {loading ? 'Generating…' : 'Generate detail'}
           </button>
 
-          {!isPhone && historyEntries.length > 0 && (
-            <div className="side-jobs">
-              <label className="control-label">Saved Jobs</label>
-              {historyEntries.slice(0, 6).map((e) => (
-                <button key={e.id} className="side-job" onClick={() => onOpenRun(e.id)}
-                        title={`${e.project || 'No project'} · ${e.total_bars} bars · open this job`}>
-                  <span className="side-job-name">{e.template}</span>
-                  <span className="side-job-meta">
-                    {(e.job_number || e.project || 'no job #')} · {e.created_at.slice(0, 10)}
-                  </span>
-                </button>
-              ))}
-              <button className="side-jobs-all" onClick={openHistory}>
-                View all{historyEntries.length > 6 ? ` (${historyEntries.length})` : ''}
-              </button>
-            </div>
-          )}
 
         </aside>
 
@@ -1172,8 +1706,9 @@ export default function App() {
                   <button
                     className="btn-export-main"
                     onClick={() => setExportOpen((o) => !o)}
-                    disabled={exporting !== null || reviewing}
-                    title={reviewing ? 'Use Export reviewed CSV for the draft, or Done to export the updated schedule.' : undefined}
+                    disabled={exporting !== null || reviewing || exportBlocked}
+                    title={exportBlocked ? activeCheck?.message
+                      : reviewing ? 'Use Export reviewed CSV for the draft, or Done to export the updated schedule.' : undefined}
                     aria-haspopup="menu"
                     aria-expanded={exportOpen}
                   >
@@ -1465,6 +2000,12 @@ export default function App() {
                     key={resultNonce}
                     bars={result.bars}
                     onDraftChange={() => { reviewDraft.current = true }}
+                    initialDraft={reviewSeed && reviewSeed.forResult === result ? reviewSeed.draft : undefined}
+                    onDraftState={(state) => {
+                      if (resultRef.current !== result) return
+                      reviewDraftState.current = state
+                      setDraftTick(t => t + 1)
+                    }}
                     selectedRowId={tagPinned == null ? undefined : result.bars[tagPinned]?.source_row_id}
                     onSelectSource={id => {
                       const index = result.bars.findIndex(b => b.source_row_id === id)
@@ -1610,7 +2151,13 @@ export default function App() {
           })()}
         </main>
       </div>
+
+      {showTable && stdTable && (
+        <StandardTablePicker table={stdTable} onPick={onPickStandard} onClose={() => setShowTable(false)} />
       )}
+          </> : null}
+        </RetainedWorkspace>
+      ))}
 
       {showProfile && (
         <ProfilePanel
@@ -1666,9 +2213,6 @@ export default function App() {
         />
       )}
 
-      {mode === 'classic' && showTable && stdTable && (
-        <StandardTablePicker table={stdTable} onPick={onPickStandard} onClose={() => setShowTable(false)} />
-      )}
 
       {/* Correction log opens from the avatar menu, so it renders over any mode. */}
       {showReviews && (
