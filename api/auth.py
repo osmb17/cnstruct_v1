@@ -36,6 +36,11 @@ ADMIN_IDS = {i.strip() for i in os.environ.get("CNSTRUCT_ADMIN_IDS", "").split("
 # token). Falls back cleanly to id-based admin when the claim is absent.
 ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("CNSTRUCT_ADMIN_EMAILS", "").split(",") if e.strip()}
 
+if ADMIN_EMAILS:
+    logging.getLogger(__name__).warning(
+        "CNSTRUCT_ADMIN_EMAILS is ignored: admins are listed by Clerk user id in "
+        "CNSTRUCT_ADMIN_IDS or by a public-metadata role.")
+
 # Fail closed: never run a server with auth disabled.
 if IS_SERVER and not CLERK_DOMAIN:
     raise RuntimeError(
@@ -79,16 +84,25 @@ def _extract_email(claims: dict) -> Optional[str]:
 
 _ADMIN_ROLES = {"admin", "owner"}
 
+# Session-token claims that may carry an admin role. Both must be mapped from
+# the user's PUBLIC metadata in the Clerk session template (Dashboard ->
+# Sessions -> customize session token), e.g. {"metadata": "{{user.public_metadata}}"}.
+# Public metadata can only be written from the Clerk dashboard / backend API.
+# unsafe_metadata (user-writable from the browser) and top-level role/admin
+# claims are never read.
+_TRUSTED_ROLE_CLAIMS = ("public_metadata", "metadata")
+_warned_unsafe_claim = False
+
 
 def _extract_admin(claims: dict) -> bool:
-    """True if the Clerk session token marks this user as an admin.
-
-    Lets admins be managed entirely in the Clerk dashboard: set a user's Public
-    metadata to {"role": "admin"} and map it into the session token (Dashboard ->
-    Sessions -> customize session token), e.g. {"metadata": "{{user.public_metadata}}"}.
-    We accept several shapes so whichever mapping is used just works.
-    """
-    for container_key in ("public_metadata", "metadata", "unsafe_metadata"):
+    """True if the verified session token marks this user as an admin through
+    admin-controlled public metadata (see _TRUSTED_ROLE_CLAIMS)."""
+    global _warned_unsafe_claim
+    if "unsafe_metadata" in claims and not _warned_unsafe_claim:
+        _warned_unsafe_claim = True
+        log.warning("Session token carries unsafe_metadata; it is ignored for authorization. "
+                    "Map only user.public_metadata into the token.")
+    for container_key in _TRUSTED_ROLE_CLAIMS:
         meta = claims.get(container_key)
         if isinstance(meta, dict):
             role = meta.get("role") or meta.get("Role")
@@ -96,10 +110,7 @@ def _extract_admin(claims: dict) -> bool:
                 return True
             if meta.get("admin") is True:
                 return True
-    role = claims.get("role")
-    if isinstance(role, str) and role.strip().lower() in _ADMIN_ROLES:
-        return True
-    return claims.get("admin") is True
+    return False
 
 
 _jwks_client = None
@@ -201,15 +212,18 @@ def require_plan(plan: str = "pro"):
 
 def is_admin(user_id: Optional[str], email: Optional[str] = None,
              role_admin: bool = False) -> bool:
-    """Admin if the Clerk token marks the user admin (managed in Clerk), OR the
-    user id / email is allowlisted via env (bootstrap fallbacks)."""
-    if role_admin:
-        return True
-    if user_id and user_id in ADMIN_IDS:
-        return True
-    if email and email.strip().lower() in ADMIN_EMAILS:
-        return True
-    return False
+    """Admin only for a verified Clerk user (non-empty id) that is either on
+    the server-side allowlist (CNSTRUCT_ADMIN_IDS) or carries an admin role in
+    admin-controlled public metadata (role_admin, computed by require_user from
+    the verified token via _extract_admin -- never from request input).
+
+    Email addresses are ignored: an email claim is not proof of a verified
+    mailbox and depends on the session template. Admin also means the Pro plan
+    (effective_plan), so this is a billing boundary as well.
+    """
+    if not user_id:
+        return False
+    return user_id in ADMIN_IDS or role_admin is True
 
 
 def effective_plan(user_id: Optional[str], email: Optional[str] = None,
