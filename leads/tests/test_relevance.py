@@ -157,3 +157,59 @@ def test_no_llm_is_involved():
     src = (mod.__file__ or "")
     text = open(src).read()
     assert "anthropic" not in text.lower() and "requests" not in text.lower()
+
+
+# -- exclusion precedence (regressions from the 2026-11-03 fixture review) --------
+#
+# The excluded tier is the only one the dashboard hides by default, so a lead
+# reaching it wrongly is the most expensive error in this module. Each case
+# below was produced by an adversarial sweep over realistic agency wording and
+# was wrongly excluded before the precedence was split three ways:
+# structural scope > named work (WEAK) / physical construction > wording.
+
+@pytest.mark.parametrize("title,reason", [
+    ("Uniform sections of concrete channel lining", "'uniform' as an adjective, not uniforms"),
+    ("Food bank warehouse concrete floor slab", "'food' names the client, not the scope"),
+    ("Vehicle wash bay concrete slab and trench drain", "'vehicle' names the building's use"),
+    ("Catering kitchen grease interceptor vault replacement", "a vault is concrete work"),
+    ("Street sweeping and curb ramp construction", "a curb ramp is concrete work"),
+    ("Uniform concrete sidewalk replacement", "the scope says concrete"),
+    ("Towing services and concrete apron repair", "the scope says concrete"),
+])
+def test_named_work_is_never_excluded_by_wording(title, reason):
+    assert tier(title) != "excluded", f"{reason}: {reasons(title)}"
+
+
+def test_the_override_is_explained_not_silent():
+    """An estimator must be able to see why a janitorial-sounding lead was kept."""
+    why = reasons("Towing services and concrete apron repair")
+    assert "reads like fleet/street services" in why and "names concrete work" in why
+
+
+def test_a_facility_noun_does_not_rescue_a_services_contract():
+    """'district office' says where, not what: this is still janitorial."""
+    assert tier("Janitorial services for the district office") == "excluded"
+
+
+def test_maintenance_station_construction_stays_visible():
+    """The same facility noun in a real construction contract (a live Caltrans
+    advertisement, 05-1K680) must not fall to low or excluded."""
+    assert tier("Construct maintenance station.") == "unknown"
+
+
+def test_the_phrase_as_well_as_is_not_a_water_well():
+    """'\\bwell\\b' used to match the commonest filler phrase in English, which
+    handed every services contract a false work signal."""
+    assert tier("Janitorial services as well as window cleaning") == "excluded"
+    assert tier("Water well casing replacement") in ("likely", "unknown")
+
+
+@pytest.mark.parametrize("title", [
+    "Bridge painting and janitorial services contract",
+    "Insurance claim repairs to the Calle Real arch culvert",
+    "Water treatment plant software upgrade and clarifier structure rehabilitation",
+    "Appraisal services for right of way, bridge widening project",
+    "Feasibility study for a new box culvert",
+])
+def test_structural_scope_always_beats_non_construction_wording(title):
+    assert tier(title) == "likely", reasons(title)

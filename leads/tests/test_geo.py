@@ -137,3 +137,48 @@ def test_unusable_agency_place_does_not_invent_a_location():
 ])
 def test_within_treats_unknown_distance_as_undecided(distance, radius, expected):
     assert geo.within(distance, radius) is expected
+
+
+# -- distance math, checked against exact references ------------------------------
+
+def test_one_degree_of_latitude_is_the_sphere_value():
+    """On a sphere of this radius a degree of latitude is circumference/360.
+    Anchors the radius constant and the formula at once."""
+    d = geo.haversine_miles(geo.Point(34.0, -119.0), geo.Point(35.0, -119.0))
+    assert d == pytest.approx(2 * math.pi * geo.EARTH_RADIUS_MI / 360, abs=1e-3)
+
+
+def test_one_degree_of_longitude_shrinks_by_the_cosine_of_the_latitude():
+    d = geo.haversine_miles(geo.Point(34.0, -119.0), geo.Point(34.0, -118.0))
+    expected = 2 * math.pi * geo.EARTH_RADIUS_MI / 360 * math.cos(math.radians(34.0))
+    assert d == pytest.approx(expected, abs=1e-3)
+
+
+@pytest.mark.parametrize("a,b", [
+    ((34.4197, -119.7078), (34.4296, -119.8612)),       # Santa Barbara - Goleta
+    ((34.4197, -119.7078), (37.7749, -122.4194)),       # Santa Barbara - San Francisco
+])
+def test_haversine_agrees_with_the_spherical_law_of_cosines(a, b):
+    """An independent great-circle formula: agreement rules out an algebra slip
+    in the haversine implementation."""
+    pa, pb = geo.Point(*a), geo.Point(*b)
+    la, lb, dlon = math.radians(pa.lat), math.radians(pb.lat), math.radians(pb.lon - pa.lon)
+    cosine = geo.EARTH_RADIUS_MI * math.acos(
+        min(1.0, math.sin(la) * math.sin(lb) + math.cos(la) * math.cos(lb) * math.cos(dlon)))
+    assert geo.haversine_miles(pa, pb) == pytest.approx(cosine, abs=1e-3)
+
+
+def test_antipodal_points_do_not_overflow_the_arcsine():
+    """The min(1.0, h) clamp: without it floating point can push asin past 1."""
+    d = geo.haversine_miles(geo.Point(0.0, 0.0), geo.Point(0.0, 180.0))
+    assert d == pytest.approx(math.pi * geo.EARTH_RADIUS_MI, abs=1e-6)
+
+
+def test_vendored_dataset_puts_local_zips_where_they_belong():
+    """Two independently-known local separations, as a guard on the data file
+    (not just the formula): a swapped lat/lon column would fail these."""
+    sb = geo.zip_point("93101")
+    assert geo.haversine_miles(sb, geo.zip_point("93117")) == pytest.approx(8.8, abs=1.0)   # Goleta
+    assert geo.haversine_miles(sb, geo.zip_point("93013")) == pytest.approx(10.9, abs=1.0)  # Carpinteria
+    rec = geo.zip_record("93013")
+    assert rec.city == "Carpinteria" and rec.county == "Santa Barbara"
