@@ -497,8 +497,14 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         ("LEFTPADDING",   (0,0),(-1,-1), 2),
         ("RIGHTPADDING",  (0,0),(-1,-1), 2),
     ]))
-    elems.append(KeepTogether([Paragraph("MATERIAL TAKEOFF", sect_s),
-                               Spacer(1, 4), wt_tbl]))
+    _held = [b for b in bars if getattr(b, "length_withheld", False)]
+    _takeoff = [Paragraph("MATERIAL TAKEOFF", sect_s), Spacer(1, 4), wt_tbl]
+    if _held:   # withheld cut lengths contribute nothing above: say so, never imply complete
+        _takeoff += [Spacer(1, 3), Paragraph(
+            f"<b>Incomplete:</b> excludes {sum(b.qty for b in _held)} bar(s) in "
+            f"{len(_held)} row(s) whose cut length is WITHHELD pending review "
+            f"(marks {', '.join(b.mark for b in _held)}).", cell_l)]
+    elems.append(KeepTogether(_takeoff))
 
     # ── Shop drawings — every view, one landscape sheet each ────────────────
     # A barlist says what to bend; these say where it goes. Detailers and

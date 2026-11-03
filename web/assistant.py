@@ -418,7 +418,11 @@ def _bar_entries(bars) -> dict[tuple, dict]:
             "mark": str(b.mark),
             "size": str(b.size),
             "qty": int(b.qty or 0),
-            "length_in": round(float(b.length_in), 3) if b.length_in is not None else None,
+            # A withheld cut length (BarRow.length_withheld, stored as 0.0) is not a length:
+            # never hand the assistant 0'-0", report it as absent and say why.
+            "length_in": (None if getattr(b, "length_withheld", False)
+                          else round(float(b.length_in), 3) if b.length_in is not None else None),
+            "length_withheld": bool(getattr(b, "length_withheld", False)),
             "shape": str(getattr(b, "shape", "") or ""),
             "bend_type": str(getattr(b, "bend_type", "") or ""),
             "source_rule": rule,

@@ -61,7 +61,12 @@ def make_xml(bars, template_name: str, job_info: dict | None = None) -> str:
         bar_el.set("mark", b.mark)
         bar_el.set("size", b.size)
         bar_el.set("qty", str(b.qty))
-        bar_el.set("length_in", f"{b.length_in:.2f}")
+        if b.length_withheld:            # never a numeric 0 an importer could read as a length
+            bar_el.set("length_withheld", "true")
+            if b.review_flag:
+                bar_el.set("review_flag", b.review_flag)
+        else:
+            bar_el.set("length_in", f"{b.length_in:.2f}")
         bar_el.set("length", b.length_ft_in)
         bar_el.set("shape", b.shape)
         if b.bend_type:
@@ -171,6 +176,10 @@ def _asa_line_type(bar, bend_id: str, has_mark: bool) -> str:
     return "Heavy"
 
 
+class ReleaseWithheldError(ValueError):
+    """A row's cut length is withheld (BarRow.length_withheld); nothing is released."""
+
+
 def make_release_xml(rows, params, template_name: str,
                      job_info: dict | None = None) -> str:
     """Emit an aSa "ReleaseExchange" XML release for fabrication-shop import."""
@@ -219,6 +228,12 @@ def make_release_xml(rows, params, template_name: str,
     line_items = SubElement(release, "LineItems")
 
     total_wgt = 0
+    held = [b for b in rows if b.length_withheld]
+    if held:
+        raise ReleaseWithheldError(
+            "Release blocked, review required: cut length withheld for "
+            + "; ".join(f"mark {b.mark} ({b.qty} × {b.size})" for b in held)
+            + ". Resolve the flagged dimensions before releasing to the shop.")
     mark_ids: dict[tuple, int] = {}     # identical bent geometry shares a MarkID
     for num, b in enumerate(rows, start=1):
         size_num = int(b.size.lstrip("#"))
