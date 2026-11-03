@@ -6,6 +6,7 @@
 
 [search]
 origin = "Santa Barbara, CA"
+origin_zip = "93101"               # default ZIP for the dashboard's radius search
 radius_miles = 60
 timezone = "America/Los_Angeles"   # agency deadlines are local wall-clock times
 schedule = "daily 03:17 America/Los_Angeles (see workflow)"
@@ -27,6 +28,7 @@ key = "sb-county"
 agency = "County of Santa Barbara"
 platform = "planetbids"
 portal_id = "43874"
+agency_place = "Santa Barbara"   # the agency's own city, NOT the project site
 verified = false
 notes = "ID given by Vista."
 
@@ -35,6 +37,7 @@ key = "sb-city"
 agency = "City of Santa Barbara"
 platform = "planetbids"
 portal_id = "29959"
+agency_place = "Santa Barbara"   # the agency's own city, NOT the project site
 verified = false
 notes = "ID given by Vista."
 
@@ -43,6 +46,7 @@ key = "goleta"
 agency = "City of Goleta"
 platform = "planetbids"
 portal_id = "45299"
+agency_place = "Goleta"   # the agency's own city, NOT the project site
 verified = false
 notes = "From a bo-detail link on cityofgoleta.org (Train Depot project). Documents require vendor registration."
 
@@ -51,6 +55,7 @@ key = "oxnard"
 agency = "City of Oxnard"
 platform = "planetbids"
 portal_id = "69575"
+agency_place = "Oxnard"   # the agency's own city, NOT the project site
 verified = false
 notes = "From oxnard.gov purchasing page; city moved to PlanetBids in 2026."
 

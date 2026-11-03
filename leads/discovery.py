@@ -56,7 +56,7 @@ def reconcile(bids) -> list[dict]:
             "rebar_lb_published": r.rebar_lb, "structural_concrete_cy_published": r.structural_concrete_cy,
             "ranking": asdict(r), "facts": facts,
         })
-    tier_order = {"confirmed": 0, "likely": 1, "unknown": 2, "low": 3}
+    tier_order = {"confirmed": 0, "likely": 1, "unknown": 2, "low": 3, "excluded": 4}
     out.sort(key=lambda x: (tier_order[x["ranking"]["tier"]], -x["ranking"]["points"]))
     return out
 
@@ -98,7 +98,7 @@ def main(argv=None) -> int:
         rebar = f"{x['rebar_lb_published']:,} lb" if x["rebar_lb_published"] else "-"
         print(f"{x['ranking']['tier']:9} {x['ranking']['points']:3}  {x['project_id']:18} {x['county'][:16]:16} "
               f"{when:17} rebar {rebar:>11}  {x['title'][:60]}")
-    counts = {t: sum(1 for x in leads if x["ranking"]["tier"] == t) for t in ("confirmed", "likely", "unknown", "low")}
+    counts = {t: sum(1 for x in leads if x["ranking"]["tier"] == t) for t in ("confirmed", "likely", "unknown", "low", "excluded")}
     print(f"\n{len(leads)} leads in territory {counts}  ->  {path}")
     return 0
 

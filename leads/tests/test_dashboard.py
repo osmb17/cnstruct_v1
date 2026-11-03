@@ -143,7 +143,8 @@ def test_filters_and_counts():
     assert [v["id"] for v in dashboard.select(vs, "interested")] == [2]
     assert [v["id"] for v in dashboard.select(vs, "new")] == [1]
     assert {v["id"] for v in dashboard.select(vs, "all", county="ventura")} == {1}
-    assert dashboard.counts(vs) == {"new": 1, "reviewed": 1, "interested": 1, "not_interested": 1, "all": 4}
+    assert dashboard.counts(vs) == {"new": 1, "reviewed": 1, "interested": 1, "not_interested": 1,
+                                    "all": 4, "excluded": 0, "location_unknown": 4}
 
 
 def test_sorting():
@@ -234,3 +235,158 @@ def test_no_database_is_a_clear_503(client, monkeypatch):
     monkeypatch.setattr(db, "HAS_DB", False)
     r = c.get("/api/bids/opportunities")
     assert r.status_code == 503 and "DATABASE_URL" in r.json()["detail"]
+
+
+# -- original posting links ----------------------------------------------------------
+
+def test_advertised_lead_exposes_a_validated_project_page_link():
+    v = _view(BIDS["caltrans-ccop"]["05-1K680"])
+    official = v["links"]["official"]
+    assert official["url"] == v["official_url"] and official["is_project_page"]
+    assert official["kind"] == "advertisement" and v["links"]["official_missing_reason"] == ""
+
+
+def test_lookahead_only_lead_says_its_link_is_a_list_not_a_project_page():
+    v = _view(BIDS["caltrans-lookahead"]["07-2913A"])
+    assert v["links"]["official"]["kind"] == "list"
+    assert v["links"]["official"]["is_project_page"] is False
+
+
+def test_a_lead_whose_source_published_no_link_reports_none():
+    lead = _lead(BIDS["caltrans-lookahead"]["07-2913A"])
+    lead["detail_url"], lead["source_url"] = "", ""
+    lead["sources"] = [{**s, "source_url": ""} for s in lead["sources"]]
+    v = dashboard.build(lead, today=TODAY)
+    assert v["links"]["official"] is None and v["official_url"] == ""
+    assert v["links"]["official_missing_reason"]
+
+
+def test_a_malformed_link_is_never_passed_through_to_the_ui():
+    lead = _lead(BIDS["caltrans-lookahead"]["07-2913A"])
+    lead["detail_url"], lead["source_url"] = "javascript:alert(1)", "/relative/path"
+    lead["sources"] = [{**s, "source_url": "not a url"} for s in lead["sources"]]
+    v = dashboard.build(lead, today=TODAY)
+    assert v["links"]["official"] is None and v["links"]["sources"] == []
+
+
+def test_one_url_reported_by_both_sources_is_listed_once():
+    la, cc = BIDS["caltrans-lookahead"]["05-1K451"], BIDS["caltrans-ccop"]["05-1K451"]
+    lead = _lead(cc, la)
+    lead["sources"] = [{**s, "source_url": cc.source_url} for s in lead["sources"]]
+    v = dashboard.build(lead, today=TODAY)
+    assert len(v["links"]["sources"]) == 1
+    assert set(v["links"]["sources"][0]["platforms"]) == {"caltrans-ccop", "caltrans-lookahead"}
+
+
+# -- location, distance, radius ------------------------------------------------------
+
+def test_caltrans_county_lead_has_no_location_and_no_distance():
+    """Caltrans publishes a county, never a point: no coordinate is invented,
+    so the lead carries no distance rather than a misleading one."""
+    v = _view(BIDS["caltrans-lookahead"]["07-2913A"])
+    assert v["location"] is None and v["distance_miles"] is None
+
+
+def test_a_city_named_in_the_title_locates_the_lead():
+    lead = _lead(BIDS["caltrans-ccop"]["05-1K680"])
+    lead["title"] = "Bridge rail replacement in Carpinteria"
+    v = dashboard.build(lead, today=TODAY)
+    assert v["location"]["is_project_site"] and "Carpinteria" in v["location"]["label"]
+    assert v["location"]["basis"] == "listing_place"
+
+
+def test_distance_is_measured_from_the_searched_zip():
+    from leads import geo
+    lead = _lead(BIDS["caltrans-ccop"]["05-1K680"])
+    lead["title"] = "Storm drain work in Goleta"
+    views = dashboard.with_distance([dashboard.build(lead, today=TODAY)], geo.origin("93101"), 60)
+    assert 0 < views[0]["distance_miles"] < 20 and views[0]["within_radius"] is True
+
+
+def test_radius_filter_keeps_unlocated_leads_unless_asked_otherwise():
+    from leads import geo
+    near = _lead(BIDS["caltrans-ccop"]["05-1K680"], lead_id=11)
+    near["title"] = "Culvert repair in Goleta"
+    far = _lead(BIDS["caltrans-ccop"]["05-1K680"], lead_id=12)
+    far["title"] = "Bridge painting in Redding"
+    unknown = _lead(BIDS["caltrans-lookahead"]["07-2913A"], lead_id=13)
+    vs = [dashboard.build(x, today=TODAY) for x in (near, far, unknown)]
+    origin = geo.origin("93101")
+
+    kept = {v["id"] for v in dashboard.select(vs, origin=origin, radius_miles=60)}
+    assert kept == {11, 13}                 # near + unknown location
+    strict = {v["id"] for v in dashboard.select(vs, origin=origin, radius_miles=60,
+                                                include_unknown_location=False)}
+    assert strict == {11}
+    assert {v["id"] for v in dashboard.select(vs, origin=origin, radius_miles=500)} == {11, 12, 13}
+
+
+def test_distance_sort_puts_unknown_locations_last():
+    from leads import geo
+    near = _lead(BIDS["caltrans-ccop"]["05-1K680"], lead_id=21)
+    near["title"] = "Culvert repair in Goleta"
+    mid = _lead(BIDS["caltrans-ccop"]["05-1K680"], lead_id=22)
+    mid["title"] = "Culvert repair in Oxnard"
+    unknown = _lead(BIDS["caltrans-lookahead"]["07-2913A"], lead_id=23)
+    vs = [dashboard.build(x, today=TODAY) for x in (unknown, mid, near)]
+    order = [v["id"] for v in dashboard.select(vs, sort="distance", origin=geo.origin("93101"))]
+    assert order == [21, 22, 23]
+
+
+# -- relevance filtering -------------------------------------------------------------
+
+def test_excluded_leads_are_filtered_out_but_still_counted():
+    keep = _lead(BIDS["caltrans-ccop"]["05-1K680"], lead_id=31)
+    drop = _lead(BIDS["caltrans-ccop"]["05-1K680"], lead_id=32)
+    drop["title"] = "Janitorial services for the district office"
+    vs = [dashboard.build(x, today=TODAY) for x in (keep, drop)]
+    assert vs[1]["confidence"]["tier"] == "excluded"
+    assert [v["id"] for v in dashboard.select(vs, relevance="exclude_unrelated")] == [31]
+    assert [v["id"] for v in dashboard.select(vs, relevance="all")] == [31, 32]
+    assert dashboard.counts(vs)["excluded"] == 1
+
+
+def test_excluded_lead_is_capped_at_low_priority():
+    lead = _lead(BIDS["caltrans-ccop"]["05-1K680"])
+    lead["title"] = "Office supplies and stationery"
+    v = dashboard.build(lead, today=TODAY)
+    assert v["priority"]["label"] == "Low"
+    assert any("not construction work" in r for r in v["priority"]["reasons"])
+
+
+# -- API: ZIP / radius contract ------------------------------------------------------
+
+def test_zip_search_echoes_the_origin_and_defaults(client, monkeypatch):
+    c, _calls, auth = client
+    monkeypatch.setattr(auth, "CLERK_DOMAIN", "")
+    body = c.get("/api/bids/opportunities?zip=93101&radius_miles=60").json()
+    assert body["origin"] == {"zip": "93101", "label": "93101 Santa Barbara, Santa Barbara County"}
+    assert body["default_origin_zip"] == "93101" and body["default_radius_miles"] == 60
+
+
+@pytest.mark.parametrize("query,needle", [
+    ("zip=abcde", "5-digit ZIP"),
+    ("zip=10001", "not in the California ZIP dataset"),      # real ZIP, outside the data
+    ("zip=93101&radius_miles=0", "between 0 and 500"),
+    ("zip=93101&radius_miles=9000", "between 0 and 500"),
+    ("radius_miles=60", "a zip is required"),                # radius without an origin
+    ("sort=distance", "a zip is required"),
+])
+def test_bad_location_queries_are_422_with_a_reason(client, monkeypatch, query, needle):
+    c, _calls, auth = client
+    monkeypatch.setattr(auth, "CLERK_DOMAIN", "")
+    r = c.get(f"/api/bids/opportunities?{query}")
+    assert r.status_code == 422 and needle in r.json()["detail"]
+
+
+def test_zip_with_a_plus_four_is_accepted(client, monkeypatch):
+    c, _calls, auth = client
+    monkeypatch.setattr(auth, "CLERK_DOMAIN", "")
+    r = c.get("/api/bids/opportunities?zip=93101-1234")
+    assert r.status_code == 200 and r.json()["origin"]["zip"] == "93101"
+
+
+def test_unknown_relevance_filter_is_rejected_by_the_schema(client, monkeypatch):
+    c, _calls, auth = client
+    monkeypatch.setattr(auth, "CLERK_DOMAIN", "")
+    assert c.get("/api/bids/opportunities?relevance=bogus").status_code == 422

@@ -14,6 +14,7 @@ from datetime import date, datetime
 from typing import Any, Optional
 
 from leads import config as cfg
+from leads import geo, links as links_mod
 from leads.priority import priority
 from leads.rebar_score import rank
 
@@ -23,8 +24,9 @@ ROLE_LABELS = {"plan_holder": "Plan holder", "bidder": "Confirmed bidder",
 ADVERTISED_PLATFORMS = {"caltrans-ccop"}
 PLANNED_PLATFORMS = {"caltrans-lookahead"}
 _LEAD_COLS = ("id", "agency", "bid_number", "title", "description", "status", "detail_url",
-              "source_url", "due_at", "due_text", "posted_text", "est_value", "primary_platform",
-              "first_seen_at", "last_seen_at", "last_changed_at", "review_status", "reviewed_at")
+              "source_url", "documents", "due_at", "due_text", "posted_text", "est_value",
+              "primary_platform", "first_seen_at", "last_seen_at", "last_changed_at",
+              "review_status", "reviewed_at")
 
 
 # -- queries --------------------------------------------------------------------
@@ -34,7 +36,7 @@ def fetch(conn, user_id: str, lead_id: Optional[int] = None) -> list[dict[str, A
     with conn.cursor() as cur:
         cur.execute(
             "SELECT l.id, l.agency, l.bid_number, l.title, l.description, l.status, l.detail_url, "
-            "l.source_url, l.due_at, l.due_text, l.posted_text, l.est_value, l.primary_platform, "
+            "l.source_url, l.documents, l.due_at, l.due_text, l.posted_text, l.est_value, l.primary_platform, "
             "l.first_seen_at, l.last_seen_at, l.last_changed_at, COALESCE(s.status, 'new'), s.updated_at "
             "FROM bid_leads l LEFT JOIN bid_lead_status s ON s.lead_id = l.id AND s.clerk_user_id = %s"
             + (" WHERE l.id = %s" if lead_id is not None else "") + " ORDER BY l.id",
@@ -144,6 +146,16 @@ def build(lead: dict, conf=None, today: Optional[date] = None) -> dict[str, Any]
     p = priority(r, state, _date(key["date"]), key["kind"] or "", lead["title"],
                  lead["description"] or "", contractors, today)
 
+    source_by_key = {s.key: s for s in conf.sources}
+    src = source_by_key.get(lead["agency"])
+    located = geo.locate(lead["title"], lead["description"] or "",
+                         agency_place=src.agency_place if src else "",
+                         agency_label=src.agency if src else "")
+    lead_links = links_mod.collect(
+        lead["detail_url"], lead.get("primary_platform") or "",
+        [(s["source_url"], s["platform"]) for s in sources] + [(lead["source_url"], lead.get("primary_platform") or "")],
+        lead.get("documents") or [])
+
     reviewed_at = lead.get("reviewed_at")
     review = lead.get("review_status") or "new"
     changes = list(dict.fromkeys(e["kind"] for e in lead["events"]     # each kind once, in order
@@ -177,7 +189,13 @@ def build(lead: dict, conf=None, today: Optional[date] = None) -> dict[str, Any]
         "contractor_note": contractor_note,
         "review": {"status": review, "updated_at": reviewed_at.isoformat() if reviewed_at else None},
         "updated_since_review": bool(changes), "changes_since_review": changes,
-        "official_url": lead["detail_url"],
+        "location": _location_json(located),
+        # filled in by with_distance() when a search origin is given
+        "distance_miles": None, "within_radius": None,
+        "links": lead_links.as_json(),
+        # kept for existing consumers; "" when the source published no usable
+        # link (never a substituted search or portal-home URL)
+        "official_url": lead_links.official.url if lead_links.official else "",
         "official_url_kind": "advertisement" if state == "advertised" else "look-ahead list",
         "sources": [{"platform": s["platform"], "source_url": s["source_url"],
                      "last_verified_at": s["last_verified_at"].isoformat() if s["last_verified_at"] else None}
@@ -186,13 +204,62 @@ def build(lead: dict, conf=None, today: Optional[date] = None) -> dict[str, Any]
     }
 
 
+def _location_json(located) -> Optional[dict[str, Any]]:
+    if located is None:
+        return None
+    return {"label": located.label, "basis": located.basis,
+            "is_project_site": located.is_project_site, "evidence": located.evidence,
+            "precision_note": located.precision_note,
+            "lat": round(located.point.lat, 4), "lon": round(located.point.lon, 4)}
+
+
+def with_distance(views: list[dict], origin: Optional[geo.Origin],
+                  radius_miles: Optional[float] = None) -> list[dict]:
+    """Annotate each view with its distance from the search origin.
+
+    `distance_miles` is None whenever the lead's location is not established —
+    those leads are not given a distance, and `within_radius` stays None so a
+    caller can tell "outside the radius" from "nobody knows where this is".
+    """
+    for v in views:
+        loc = v.get("location")
+        point = geo.Point(loc["lat"], loc["lon"]) if loc else None
+        dist = round(geo.haversine_miles(origin.point, point), 1) if (origin and point) else None
+        v["distance_miles"] = dist
+        v["within_radius"] = geo.within(dist, radius_miles) if radius_miles else None
+    return views
+
+
 def select(views: list[dict], review: str = "all", county: Optional[str] = None,
-           sort: str = "relevance") -> list[dict]:
+           sort: str = "relevance", origin: Optional[geo.Origin] = None,
+           radius_miles: Optional[float] = None, include_unknown_location: bool = True,
+           relevance: str = "all") -> list[dict]:
+    """Filter and order the dashboard.
+
+    A radius filter never silently discards a lead whose location is unknown:
+    those are kept unless the caller sets include_unknown_location=False, and
+    the UI shows them as "location not published".
+    """
     out = [v for v in views if review in ("all", "", None) or v["review"]["status"] == review]
     if county:
         out = [v for v in out if v["county"] and county.lower() in v["county"].lower()]
+    if relevance == "exclude_unrelated":
+        out = [v for v in out if v["confidence"]["tier"] != "excluded"]
+    elif relevance not in ("all", "", None):
+        out = [v for v in out if v["confidence"]["tier"] == relevance]
+    with_distance(out, origin, radius_miles)
+    if radius_miles is not None:
+        out = [v for v in out if v["within_radius"] or
+               (v["within_radius"] is None and include_unknown_location)]
+    elif not include_unknown_location:
+        out = [v for v in out if v.get("location")]
+
     if sort == "deadline":
         out.sort(key=lambda v: (v["key_date"]["date"] is None, v["key_date"]["date"] or "", -v["priority"]["points"]))
+    elif sort == "distance":
+        # unknown distance last, then nearest first
+        out.sort(key=lambda v: (v["distance_miles"] is None, v["distance_miles"] or 0.0,
+                                -v["priority"]["points"]))
     else:
         order = {"High": 0, "Medium": 1, "Low": 2}
         out.sort(key=lambda v: (order[v["priority"]["label"]], -v["priority"]["points"],
@@ -205,4 +272,8 @@ def counts(views: list[dict]) -> dict[str, int]:
     for v in views:
         c[v["review"]["status"]] = c.get(v["review"]["status"], 0) + 1
     c["all"] = len(views)
+    # how many the relevance filter would hide, and how many have no location:
+    # shown in the UI so a filtered-out lead is always accounted for
+    c["excluded"] = sum(1 for v in views if v["confidence"]["tier"] == "excluded")
+    c["location_unknown"] = sum(1 for v in views if not v.get("location"))
     return c
