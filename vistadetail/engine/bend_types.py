@@ -518,6 +518,30 @@ def _is_long_tail_u(bar) -> bool:
 KEEP_BEND_TYPE_RULES = frozenset({"rule_cage_rack_braces", "rule_rect_cage_braces"})
 
 
+def type17_missing_letters(shape: str | None, populated: dict[str, Any]) -> list[str]:
+    """Required-letter check for Dane's type 17 (2026-10-23 convention).
+
+    Type 17 carries two layouts and only the bar shape tells them apart:
+    an L uses B = short leg, C = long leg with D intentionally blank; a U uses
+    B / D = tails and C = body. So D is required only on a U-shaped 17, and
+    B and C on either. Any other shape (or a blank one) is not judged: there
+    is no confirmed rule for it, so nothing is flagged. Returns warnings.
+    """
+    sh = (shape or "").strip()
+    if sh == "L":
+        required = ("B", "C")
+    elif sh == "U":
+        required = ("B", "C", "D")
+    else:
+        return []
+    have = {BARROW_LEG_LETTERS[a] for a, v in populated.items()
+            if a in BARROW_LEG_LETTERS and v is not None}
+    missing = [L for L in required if L not in have]
+    if not missing:
+        return []
+    return [f"bend type 17 {sh}-bar missing required col {','.join(missing)}"]
+
+
 def to_dane_bend_type(bar) -> bool:
     """Relabel *bar* in place to Dane's 2026-10-23 bend types.
 

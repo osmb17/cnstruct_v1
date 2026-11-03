@@ -135,3 +135,45 @@ def test_gate_skips_bars_without_bend_type():
 
     assert straight.review_flag == ""
     assert log.warnings == []
+
+
+# ── Type 17 required letters (Dane 2026-10-23: L = B short / C long, D blank;
+#    U = B/D tails, C body) ─────────────────────────────────────────────────
+
+from vistadetail.engine.bend_types import type17_missing_letters  # noqa: E402
+
+
+def test_type17_l_bar_with_blank_d_is_clean():
+    assert type17_missing_letters("L", {"leg_b_in": 12.0, "leg_c_in": 87.0, "leg_d_in": None}) == []
+
+
+def test_type17_u_bar_missing_d_is_flagged():
+    w = type17_missing_letters("U", {"leg_b_in": 12.0, "leg_c_in": 30.0, "leg_d_in": None})
+    assert w and "D" in w[0]
+
+
+def test_type17_u_bar_complete_is_clean():
+    assert type17_missing_letters("U", {"leg_b_in": 12.0, "leg_c_in": 30.0, "leg_d_in": 12.0}) == []
+
+
+def test_type17_l_bar_missing_long_leg_is_flagged():
+    w = type17_missing_letters("L", {"leg_b_in": 12.0})
+    assert w and "C" in w[0]
+
+
+def test_type17_unknown_shape_is_not_judged():
+    assert type17_missing_letters("", {"leg_b_in": 12.0}) == []
+    assert type17_missing_letters("C", {}) == []
+
+
+def test_gate_flags_malformed_u17_but_not_l17():
+    from vistadetail.engine.calculator import _validate_bend_dims
+    from vistadetail.engine.reasoning_logger import ReasoningLogger
+    from vistadetail.engine.schema import BarRow
+    u = BarRow(mark="U1", size="#5", qty=2, length_in=54.0, shape="U", bend_type="17",
+               leg_b_in=12.0, leg_c_in=30.0)
+    l = BarRow(mark="L1", size="#5", qty=2, length_in=99.0, shape="L", bend_type="17",
+               leg_b_in=12.0, leg_c_in=87.0)
+    _validate_bend_dims([u, l], ReasoningLogger(sheet=None))
+    assert "missing required col D" in (u.review_flag or "")
+    assert not l.review_flag

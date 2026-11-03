@@ -652,9 +652,17 @@ def duplicate_run(user_id, run_id):
         return int(row[0]) if row else None
 
 
-def delete_run(user_id, run_id) -> None:
+def delete_run(user_id, run_id) -> bool:
+    """Delete the caller's run only if it carries no approval, in one statement.
+
+    The approval condition lives in the DELETE itself so a structure approved
+    between the endpoint's check and this call is never removed (TOCTOU).
+    Returns True when a row was deleted.
+    """
     with _conn() as c, c.cursor() as cur:
-        cur.execute("DELETE FROM runs WHERE id = %s AND clerk_user_id = %s", (run_id, user_id))
+        cur.execute("DELETE FROM runs WHERE id = %s AND clerk_user_id = %s"
+                    " AND COALESCE(approved_id, '') = ''", (run_id, user_id))
+        return cur.rowcount > 0
 
 
 # ── Correction reviews (Dane's barlist corrections, classic + PRO) ────────────
