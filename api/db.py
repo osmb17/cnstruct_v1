@@ -652,9 +652,18 @@ def duplicate_run(user_id, run_id):
         return int(row[0]) if row else None
 
 
-def delete_run(user_id, run_id) -> None:
+def delete_run(user_id, run_id) -> bool:
+    """Delete one of the caller's DRAFT runs. Returns True only if a row went.
+
+    The approval guard lives in the statement, not only in the API's earlier
+    read: an approval committed after that read makes this a no-op.
+    """
     with _conn() as c, c.cursor() as cur:
-        cur.execute("DELETE FROM runs WHERE id = %s AND clerk_user_id = %s", (run_id, user_id))
+        cur.execute(
+            "DELETE FROM runs WHERE id = %s AND clerk_user_id = %s"
+            " AND (approved_id IS NULL OR approved_id = '')",
+            (run_id, user_id))
+        return bool(cur.rowcount and cur.rowcount > 0)
 
 
 # ── Correction reviews (Dane's barlist corrections, classic + PRO) ────────────

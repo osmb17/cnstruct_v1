@@ -318,9 +318,17 @@ def duplicate_run(run_id: int) -> int | None:
         return int(cur.lastrowid) if cur.rowcount else None
 
 
-def delete_run(run_id: int) -> None:
+def delete_run(run_id: int) -> bool:
+    """Delete a DRAFT run. Returns True only if a row was removed.
+
+    The approval check is part of the DELETE itself, so an approval written
+    between the caller's read and this statement still wins: the row stays.
+    """
     with _connect() as conn:
-        conn.execute("DELETE FROM runs WHERE id = ?", (run_id,))
+        cur = conn.execute(
+            "DELETE FROM runs WHERE id = ? AND (approved_id IS NULL OR approved_id = '')",
+            (run_id,))
+        return cur.rowcount > 0
 
 
 # ── Correction reviews (Dane's barlist corrections, classic + PRO) ────────────

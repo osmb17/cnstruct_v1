@@ -454,7 +454,36 @@ def validate_bar_row_dims(bend_type: str, populated: dict[str, Any]) -> list[str
                 f"col {letter}={val} invalid for bend type {bt} "
                 f"(valid: {','.join(sorted(valid))})"
             )
+    if bt == "17":
+        warnings.extend(_type17_required_legs(populated))
     return warnings
+
+
+def _type17_required_legs(populated: dict[str, Any]) -> list[str]:
+    """Required legs for Dane's type 17 (2026-10-23), from ``to_dane_bend_type``.
+
+    Both type-17 forms always carry B and C:
+      * L form  -- B = short leg, C = long leg, D intentionally BLANK;
+      * U form  -- B and D = tails, C = body.
+    So: B and C must be present, and when D is blank (L form) B must not
+    exceed C (a swapped short/long leg). D is never required, and the U form
+    has no leg ordering (a body may be shorter than its tails).
+
+    Only presence and ordering are checked; no value is changed.
+    """
+    b, c, d = populated.get("leg_b_in"), populated.get("leg_c_in"), populated.get("leg_d_in")
+    out: list[str] = []
+    if b is None:
+        out.append("bend type 17 needs B (short leg / first tail)")
+    if c is None:
+        out.append("bend type 17 needs C (long leg / body)")
+    if b is not None and c is not None and d is None:
+        try:
+            if float(b) > float(c):
+                out.append(f"bend type 17 L form: B={b} (short leg) exceeds C={c} (long leg)")
+        except (TypeError, ValueError):
+            out.append(f"bend type 17: B={b} / C={c} not numeric")
+    return out
 
 
 # ---------------------------------------------------------------------------

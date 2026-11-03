@@ -376,8 +376,18 @@ def min_bend_diameter(bar_size: str, is_stirrup: bool = False) -> float:
     does carry #14/#18, so the two tables disagree about what sizes exist.
     See BEND_TABLE_DOMAIN_MISMATCH (reviewed 2026-11-01).
     """
+    # Explicit refusal, independent of BAR_DIAMETER_IN: if #14/#18 diameters
+    # are ever added (e.g. for weights), these sizes must still not fall into
+    # the 8db branch below. ACI 318-19 Table 25.3.1 gives a larger diameter
+    # for #14/#18 and no shop rule for them is verified here (2026-11-03).
+    if bar_size in BEND_TABLE_DOMAIN_MISMATCH:
+        raise ValueError(
+            f"Bend diameter for {bar_size} is not supported: #14/#18 bends are "
+            f"outside the verified #3-#11 tables; detail them by hand")
     db = bar_diameter(bar_size)
     size_num = int(bar_size.lstrip("#"))
+    if size_num > 11:
+        raise ValueError(f"Bend diameter for {bar_size} is not supported (verified #3-#11 only)")
     if is_stirrup and size_num <= 5:
         return 4.0 * db
     elif size_num <= 8:

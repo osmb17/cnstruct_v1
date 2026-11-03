@@ -212,9 +212,97 @@ def test_postgres_path_checks_the_callers_own_row_before_deleting(client, monkey
     assert calls == [("load", "user_pg", 42)]
 
     monkeypatch.setattr(db, "load_run", lambda user, run_id: {"id": run_id, "approved_id": None})
+    # db.delete_run reports whether a draft row was actually removed.
+    monkeypatch.setattr(db, "delete_run", lambda user, run_id: calls.append(("delete", user, run_id)) or True)
     assert client.delete("/api/history/43").status_code == 200
     assert calls[-1] == ("delete", "user_pg", 43)
 
 
 def test_missing_run_keeps_the_old_no_op_delete(client):
     assert client.delete("/api/history/999999").status_code == 200
+
+
+# ── Time-of-check / time-of-use (Nov 3 audit) ───────────────────────────────
+# The API's read of approved_id is only a fast path. The DELETE statement
+# itself must refuse an approved row, so an approval that commits between the
+# read and the delete can never be lost.
+
+def test_approval_landing_after_the_check_still_blocks_delete(client, tmp_path, monkeypatch):
+    run = _generate(client)
+    rid = _save(client, run)
+    real_load = history.load_run
+
+    def stale_then_approve(run_id):
+        snapshot = real_load(run_id)          # caller sees a draft...
+        history.set_approved(run_id, "appr-race")   # ...then an approval commits
+        return snapshot
+    monkeypatch.setattr(history, "load_run", stale_then_approve)
+    r = client.delete(f"/api/history/{rid}")
+    monkeypatch.setattr(history, "load_run", real_load)
+    assert r.status_code == 409
+    assert rid in _ids(tmp_path)
+    assert history.load_run(rid)["approved_id"] == "appr-race"
+
+
+def test_stale_draft_read_cannot_delete_an_approved_row(client, tmp_path, monkeypatch):
+    rid = _approved_structure(client)
+    real_load = history.load_run
+    # A stale read that misses the approval entirely.
+    monkeypatch.setattr(history, "load_run",
+                        lambda run_id: {**(real_load(run_id) or {}), "approved_id": None})
+    assert client.delete(f"/api/history/{rid}").status_code == 409
+    monkeypatch.setattr(history, "load_run", real_load)
+    assert rid in _ids(tmp_path)
+
+
+def test_store_level_delete_refuses_approved_rows_directly(client, tmp_path):
+    approved = _approved_structure(client)
+    draft = client.post(f"/api/history/{approved}/duplicate").json()["id"]   # unapproved copy
+    assert draft != approved
+    assert history.delete_run(approved) is False
+    assert history.delete_run(draft) is True
+    assert approved in _ids(tmp_path) and draft not in _ids(tmp_path)
+
+
+def test_postgres_delete_statement_carries_the_approval_guard(monkeypatch):
+    seen = []
+
+    class Cur:
+        rowcount = 0
+        def execute(self, sql, params=None): seen.append((sql, params))
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    class Conn:
+        def cursor(self): return Cur()
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    from contextlib import contextmanager
+    monkeypatch.setattr(db, "_conn", contextmanager(lambda: (yield Conn())))
+    assert db.delete_run("user_x", 7) is False
+    sql, params = seen[0]
+    assert "clerk_user_id = %s" in sql and "approved_id IS NULL" in sql
+    assert params == (7, "user_x")
+
+
+def test_postgres_race_refuses_when_guarded_delete_removes_nothing(client, monkeypatch):
+    monkeypatch.setattr(db, "HAS_DB", True)
+    state = {"approved_id": None}
+
+    def load(user, run_id):
+        snap = {"id": run_id, "approved_id": state["approved_id"]}
+        state["approved_id"] = "appr-late"     # approval commits right after the read
+        return snap
+    monkeypatch.setattr(db, "load_run", load)
+    monkeypatch.setattr(db, "delete_run", lambda user, run_id: False)   # guard held
+    _as_user("user_pg")
+    assert client.delete("/api/history/44").status_code == 409
+
+
+def test_other_users_cannot_delete_and_missing_rows_stay_no_ops(client, monkeypatch):
+    monkeypatch.setattr(db, "HAS_DB", True)
+    monkeypatch.setattr(db, "load_run", lambda user, run_id: None)        # not theirs
+    monkeypatch.setattr(db, "delete_run", lambda user, run_id: False)
+    _as_user("intruder")
+    assert client.delete("/api/history/45").status_code == 200   # unchanged no-op contract

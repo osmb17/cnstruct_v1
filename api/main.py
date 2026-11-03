@@ -1971,10 +1971,14 @@ def history_delete(run_id: int, user: Optional[str] = Depends(require_user)) -> 
     run = db.load_run(user, run_id) if db.HAS_DB else history.load_run(run_id)
     if run is not None and run.get("approved_id"):
         raise HTTPException(status_code=409, detail=APPROVED_DELETE_REFUSED)
-    if db.HAS_DB:
-        db.delete_run(user, run_id)
-    else:
-        history.delete_run(run_id)
+    # The check above is only a fast path. The DELETE itself refuses an
+    # approved row, so an approval that lands between the read and the delete
+    # cannot be lost (time-of-check/time-of-use).
+    deleted = db.delete_run(user, run_id) if db.HAS_DB else history.delete_run(run_id)
+    if not deleted:
+        after = db.load_run(user, run_id) if db.HAS_DB else history.load_run(run_id)
+        if after is not None:
+            raise HTTPException(status_code=409, detail=APPROVED_DELETE_REFUSED)
     return {"ok": True}
 
 
