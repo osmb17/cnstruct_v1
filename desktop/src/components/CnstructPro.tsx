@@ -7,7 +7,7 @@ import {
   listProMarkups, saveProMarkup, deleteProMarkup, clearProMarkups,
   getProCalibrations, saveProCalibration, clearProCalibration, getProPageInfo, getProAudit,
   getProSheets,
-  reviewProRow,
+  reviewProRow, getProEvidenceAt, proReviewerId,
   loadProRowsWithReview, proSessionModel,
 } from '../proApi'
 import type { ProEngineReview, ProProgressEvent, ProSheetIdentity } from '../proApi'
@@ -33,6 +33,9 @@ import {
   evidenceCoverage, evidenceLinksFromRows, linkForEntity, structureRegionsFromAudit,
 } from '../lib/evidence'
 import ProRayPanel from './ProRayPanel'
+import { EvidenceLookupResult, EvidenceStatusPanel } from './EvidenceReview'
+import type { LookupState } from './EvidenceReview'
+import type { PagePoint } from '../lib/planCoords'
 import EngineReviewPanel from './EngineReviewPanel'
 import ProModelNotice from './ProModelNotice'
 import type { Bar, LegValue } from '../types'
@@ -360,6 +363,8 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   const draftIsForSelected = rvRowIdx != null && rvRowIdx === selectedIdx
   const [rvDraft, setRvDraft] = useState<Record<string, string>>({})
   const [reviewBusy, setReviewBusy] = useState(false)
+  const [lookup, setLookup] = useState<LookupState>({ state: 'idle' })
+  const lookupSeq = useRef(0)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [noteDraft, setNoteDraft] = useState('')
@@ -613,6 +618,42 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     setFocusNonce((n) => n + 1)
   }
 
+  /** Select a row from the drawing side and bring it into view. */
+  function selectRowFromDrawing(idx: number) {
+    setSelectedIdx(idx)
+    requestAnimationFrame(() => {
+      document.querySelector('table.barlist tr.is-selected')
+        ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    })
+  }
+
+  /**
+   * Drawing -> barlist for a click that hit no drawn box: ask the server which
+   * rows are recorded at that point (GET /evidence/at). Nothing is inferred
+   * from proximity here; an empty answer is shown as empty.
+   */
+  async function onDrawingPoint(page: number, p: PagePoint) {
+    if (!job) return
+    const seq = ++lookupSeq.current
+    setLookup({ state: 'loading', page })
+    try {
+      const res = await getProEvidenceAt(job.job_id, page, Math.round(p.x), Math.round(p.y), 4)
+      if (seq !== lookupSeq.current) return          // a newer click superseded this one
+      if (!res) { setLookup({ state: 'unsupported' }); return }
+      setLookup({ state: 'done', result: res })
+      if (res.hits.length) selectRowFromDrawing(res.hits[0].row_idx)
+    } catch (e) {
+      if (seq !== lookupSeq.current) return
+      setLookup({ state: 'error', message: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
+  function rowLabel(idx: number): string {
+    const r = rows?.find((x) => Number(x._row_idx) === idx)
+    if (!r) return `Row ${idx + 1}`
+    return `${String(r.BarMark ?? '') || `Row ${idx + 1}`} ${String(r.BarSize ?? '')} ×${String(r.Quantity ?? '')}`.trim()
+  }
+
   /** Drawing -> barlist: clicking an evidence box selects its row. */
   function onEvidenceSelect(link: EvidenceLink | null) {
     if (!link) return
@@ -749,6 +790,9 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     try {
       const res = await reviewProRow(job.job_id, selectedIdx, {
         action, fields, note: noteDraft.trim(),
+        // Who acted. The server stores it with a snapshot of the pipeline
+        // evidence the row had at that moment.
+        corrector: proReviewerId(),
       })
       const recalc = Object.entries(res.recalculated ?? {})
       // Say what the engine changed on the reviewer's behalf. A cut length that
@@ -1703,8 +1747,14 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                         structures={structureRegions}
                         selectedEntityId={selectedIdx == null ? null : String(selectedIdx)}
                         onEvidenceSelect={onEvidenceSelect}
+                        onDrawingPoint={onDrawingPoint}
                         focusNonce={focusNonce}
                       />
+                      <EvidenceLookupResult
+                        lookup={lookup.state === 'done' && lookup.result.job_id !== job?.job_id ? { state: 'idle' } : lookup}
+                        rowLabel={rowLabel}
+                        onSelectRow={selectRowFromDrawing}
+                        onClose={() => { lookupSeq.current++; setLookup({ state: 'idle' }) }} />
                     </div>
                   </div>
 
@@ -1791,6 +1841,9 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                             </span>
                           )}
                         </div>
+
+                        <EvidenceStatusPanel link={selectedLink} row={selectedRow}
+                          onGoPage={(p) => { setPageNum(p); setFocusNonce((n) => n + 1) }} />
 
                         {/* ── Review surface (B7) ──────────────────────────
                             Compact and inline: the drawing stays visible, so a

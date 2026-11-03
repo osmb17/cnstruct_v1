@@ -34,6 +34,8 @@ export type NormalizedBBox = [number, number, number, number]
  * reshaping the overlay model. Nothing may mark an AI row 'confirmed'
  * until a person actually confirms it.
  */
+export type EvidenceStatus = 'confirmed' | 'approximate' | 'missing'
+
 export type ReviewState = 'unreviewed' | 'confirmed' | 'corrected' | 'needs_review'
 
 /** One recorded region. A bar read from two places on the sheet has two. */
@@ -64,6 +66,22 @@ export interface EvidenceLink {
   evidence_text: string
   source: EvidenceSource
   review_state: ReviewState
+  /**
+   * How well the PIPELINE located this row — never a human decision.
+   * confirmed = an exact recorded box; approximate = text/page known or the box
+   * is ambiguous (point to the page, draw no exact highlight); missing = no
+   * drawing-read evidence.
+   */
+  evidence_status: EvidenceStatus
+  /** 'server' = the backend's row_evidence classification (PR #4);
+   *  'client' = derived here from BBox/EvidenceText on an older backend. */
+  evidence_status_source: 'server' | 'client'
+  evidence_reason: string
+  /** Boxes recorded on this page that the pipeline did NOT trust as exact.
+   *  Shown dashed as "possible", never as the row's evidence. */
+  candidates: EvidenceRegion[]
+  /** Other sheets that also carry a recorded location for this row. */
+  other_pages: number[]
   /** Free-form provenance (detail ref, confidence, region id...). */
   metadata?: Record<string, unknown>
 }
@@ -180,6 +198,46 @@ export interface RowLike {
   NeedsReview?: unknown
   /** JSON array of per-source entries, each possibly carrying its own bbox. */
   SourceEvidenceJson?: unknown
+  /** Server classification (VistaProgram src/row_evidence.py), when present. */
+  _evidence?: unknown
+}
+
+interface ServerLocation { page: number; bbox: number[]; exact: boolean; source: string; text: string }
+interface ServerEvidence { status: EvidenceStatus; reason: string; page: number | null; text: string; locations: ServerLocation[] }
+
+const STATUSES = new Set<EvidenceStatus>(['confirmed', 'approximate', 'missing'])
+
+/** Validate the server's `_evidence`; anything malformed is treated as absent. */
+export function parseServerEvidence(raw: unknown): ServerEvidence | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  if (!STATUSES.has(r.status as EvidenceStatus) || !Array.isArray(r.locations)) return null
+  const locations: ServerLocation[] = []
+  for (const l of r.locations) {
+    if (!l || typeof l !== 'object') continue
+    const o = l as Record<string, unknown>
+    const page = Number(o.page)
+    if (!Number.isInteger(page) || page < 1 || !Array.isArray(o.bbox)) continue
+    if (!parseRowBBox((o.bbox as unknown[]).join(','))) continue
+    locations.push({ page, bbox: (o.bbox as unknown[]).map(Number), exact: o.exact === true,
+      source: String(o.source ?? ''), text: String(o.text ?? '') })
+  }
+  const page = Number(r.page)
+  return { status: r.status as EvidenceStatus, reason: String(r.reason ?? ''),
+    page: Number.isInteger(page) && page >= 1 ? page : null, text: String(r.text ?? ''), locations }
+}
+
+function regionsFromLocations(
+  locs: ServerLocation[], size: Size | null | undefined,
+): EvidenceRegion[] {
+  const out: EvidenceRegion[] = []
+  locs.forEach((l, i) => {
+    const box = parseRowBBox(l.bbox.join(','))
+    const norm = box ? normalizeBBox(box, size) : null
+    if (!norm) return
+    out.push({ bbox_normalized: norm, source_kind: l.source || 'unknown', text: l.text, primary: i === 0 })
+  })
+  return out
 }
 
 function cell(v: unknown): string {
@@ -268,9 +326,54 @@ export function evidenceLinksFromRows(
     const idx = r._row_idx
     if (idx == null) continue
     const size = pageSizes[page]
-    const raw = parseRowBBox(r.BBox)
-    const primary = raw ? normalizeBBox(raw, size) : null
-    const regions = collectRegions(r, primary, size)
+    const server = parseServerEvidence(r._evidence)
+    let raw = parseRowBBox(r.BBox)
+    let primary: NormalizedBBox | null
+    let regions: EvidenceRegion[]
+    let candidates: EvidenceRegion[] = []
+    let otherPages: number[] = []
+    let status: EvidenceStatus
+    let reason: string
+    const extra: EvidenceLink[] = []
+    if (server) {
+      // The backend already applied ambiguity / page-mismatch / placeholder
+      // rules. Only its exact locations are drawn as this row's evidence.
+      const here = server.locations.filter((l) => l.page === page)
+      regions = regionsFromLocations(here.filter((l) => l.exact), size)
+      candidates = regionsFromLocations(here.filter((l) => !l.exact), size)
+        .map((c) => ({ ...c, primary: false }))
+      primary = regions[0]?.bbox_normalized ?? null
+      raw = here.some((l) => l.exact) ? raw : null
+      status = server.status
+      reason = server.reason
+      otherPages = [...new Set(server.locations.filter((l) => l.page !== page).map((l) => l.page))]
+        .sort((a, b) => a - b)
+      for (const p of otherPages) {
+        const there = server.locations.filter((l) => l.page === p)
+        const exact = regionsFromLocations(there.filter((l) => l.exact), pageSizes[p])
+        const cand = regionsFromLocations(there.filter((l) => !l.exact), pageSizes[p])
+          .map((c) => ({ ...c, primary: false }))
+        extra.push({
+          id: `ev_row_${idx}_p${p}`, page: p, entity_type: 'bar_record', entity_id: String(idx),
+          bbox_normalized: exact[0]?.bbox_normalized ?? null, regions: exact, candidates: cand,
+          evidence_text: there[0]?.text ?? '', source: 'ai',
+          review_state: isTruthy(r.NeedsReview) ? 'needs_review' : 'unreviewed',
+          evidence_status: server.status, evidence_status_source: 'server', evidence_reason: server.reason,
+          other_pages: [page, ...otherPages.filter((q) => q !== p)].sort((a, b) => a - b),
+          metadata: { secondary_sheet: true },
+        })
+      }
+    } else {
+      primary = raw ? normalizeBBox(raw, size) : null
+      regions = collectRegions(r, primary, size)
+      // Older backend: the client cannot see ambiguity flags, so a box is
+      // labelled as recorded, never upgraded beyond what the row states.
+      const hasBox = raw != null || regions.length > 0
+      status = hasBox ? 'confirmed' : cell(r.EvidenceText) ? 'approximate' : 'missing'
+      reason = hasBox ? 'drawing box recorded for this row'
+        : status === 'approximate' ? 'drawing text known; no box was recorded (page only)'
+          : 'no drawing evidence recorded for this row'
+    }
     out.push({
       id: `ev_row_${idx}`,
       page,
@@ -283,6 +386,11 @@ export function evidenceLinksFromRows(
       // Everything the pipeline produces is unreviewed until a person says
       // otherwise. B7 will set the other states; nothing here may.
       review_state: isTruthy(r.NeedsReview) ? 'needs_review' : 'unreviewed',
+      evidence_status: status,
+      evidence_status_source: server ? 'server' : 'client',
+      evidence_reason: reason,
+      candidates,
+      other_pages: otherPages,
       metadata: {
         bar_mark: cell(r.BarMark),
         bar_size: cell(r.BarSize),
@@ -295,6 +403,7 @@ export function evidenceLinksFromRows(
         region_count: regions.length,
       },
     })
+    out.push(...extra)
   }
   return out
 }
@@ -316,9 +425,10 @@ export function linkForEntity(links: EvidenceLink[], entityId: string): Evidence
 export function evidenceCoverage(links: EvidenceLink[]): {
   total: number; withBox: number; pages: number[];
 } {
+  // One row may have links on several sheets: count rows, not links.
   return {
-    total: links.length,
-    withBox: drawableLinks(links).length,
+    total: new Set(links.map((l) => l.entity_id)).size,
+    withBox: new Set(drawableLinks(links).map((l) => l.entity_id)).size,
     pages: [...new Set(links.map((l) => l.page))].sort((a, b) => a - b),
   }
 }

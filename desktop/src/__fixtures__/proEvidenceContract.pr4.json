@@ -1,0 +1,248 @@
+{
+ "evidence_at_hit": {
+  "candidates": [],
+  "hits": [
+   {
+    "area": 31500.0,
+    "evidence_status": "confirmed",
+    "row_idx": 0
+   }
+  ],
+  "job_id": "J",
+  "page": 1,
+  "page_only": [
+   1
+  ],
+  "x": 200.0,
+  "y": 340.0
+ },
+ "evidence_at_missing_job": {
+  "detail": "Job not found"
+ },
+ "evidence_at_page2": {
+  "candidates": [
+   {
+    "evidence_status": "approximate",
+    "row_idx": 2
+   }
+  ],
+  "hits": [],
+  "job_id": "J",
+  "page": 2,
+  "page_only": [],
+  "x": 15.0,
+  "y": 25.0
+ },
+ "review_response": {
+  "bank_error": null,
+  "banked": true,
+  "changed": {
+   "Quantity": {
+    "new_value": "7",
+    "old_value": "6"
+   }
+  },
+  "job_id": "J",
+  "ok": true,
+  "recalculated": {},
+  "row_idx": 0,
+  "row_key": "679d240085c88d812dd50b45144f31d0befa4f03",
+  "status": "corrected"
+ },
+ "rows": {
+  "engine_review": [],
+  "evidence_summary": {
+   "counts": {
+    "approximate": 2,
+    "confirmed": 1,
+    "missing": 1
+   },
+   "pages": [
+    1,
+    2,
+    3
+   ]
+  },
+  "job_id": "J",
+  "rows": [
+   {
+    "BBox": "110,325,700,45",
+    "BarMark": "500",
+    "BarSize": "#5",
+    "EvidenceText": "#5 @ 12\" O.C.",
+    "Location": "top mat",
+    "NeedsReviewReason": "",
+    "PageNumber": 1,
+    "Quantity": "7",
+    "SourceEvidenceJson": "[{\"source_kind\": \"plan\", \"text\": \"#5 @ 12\", \"bbox_xywh\": [40, 60, 80, 20], \"page\": 3}]",
+    "_evidence": {
+     "locations": [
+      {
+       "bbox": [
+        110.0,
+        325.0,
+        700.0,
+        45.0
+       ],
+       "exact": true,
+       "page": 1,
+       "source": "row_bbox",
+       "text": "#5 @ 12\" O.C."
+      },
+      {
+       "bbox": [
+        40.0,
+        60.0,
+        80.0,
+        20.0
+       ],
+       "exact": true,
+       "page": 3,
+       "source": "plan",
+       "text": "#5 @ 12"
+      }
+     ],
+     "page": 1,
+     "reason": "drawing box recorded for this row",
+     "status": "confirmed",
+     "text": "#5 @ 12\" O.C."
+    },
+    "_original": {
+     "Quantity": {
+      "ai_value": "6",
+      "by": "user"
+     }
+    },
+    "_overridden": true,
+    "_review_evidence": {
+     "pipeline": {
+      "locations": [
+       {
+        "bbox": [
+         110.0,
+         325.0,
+         700.0,
+         45.0
+        ],
+        "exact": true,
+        "page": 1,
+        "source": "row_bbox",
+        "text": "#5 @ 12\" O.C."
+       },
+       {
+        "bbox": [
+         40.0,
+         60.0,
+         80.0,
+         20.0
+        ],
+        "exact": true,
+        "page": 3,
+        "source": "plan",
+        "text": "#5 @ 12"
+       }
+      ],
+      "page": 1,
+      "reason": "drawing box recorded for this row",
+      "status": "confirmed",
+      "text": "#5 @ 12\" O.C."
+     },
+     "reviewer_location": null
+    },
+    "_review_note": "schedule",
+    "_review_status": "corrected",
+    "_reviewed_by": "user_123",
+    "_row_idx": 0
+   },
+   {
+    "BBox": "",
+    "BarMark": "501",
+    "BarSize": "#4",
+    "EvidenceText": "#4 @ 18in",
+    "Location": "bottom mat",
+    "NeedsReviewReason": "",
+    "PageNumber": 1,
+    "Quantity": 8,
+    "SourceEvidenceJson": "",
+    "_evidence": {
+     "locations": [],
+     "page": 1,
+     "reason": "drawing text known; no box was recorded (page only)",
+     "status": "approximate",
+     "text": "#4 @ 18in"
+    },
+    "_original": {},
+    "_overridden": false,
+    "_review_evidence": null,
+    "_review_note": null,
+    "_review_status": "unreviewed",
+    "_reviewed_by": null,
+    "_row_idx": 1
+   },
+   {
+    "BBox": "10,20,30,40",
+    "BarMark": "600",
+    "BarSize": "#6",
+    "EvidenceText": "#6",
+    "Location": "vertical",
+    "NeedsReviewReason": "engine_row_evidence_ambiguous",
+    "PageNumber": 2,
+    "Quantity": 10,
+    "SourceEvidenceJson": "",
+    "_evidence": {
+     "locations": [
+      {
+       "bbox": [
+        10.0,
+        20.0,
+        30.0,
+        40.0
+       ],
+       "exact": false,
+       "page": 2,
+       "source": "row_bbox",
+       "text": "#6"
+      }
+     ],
+     "page": 2,
+     "reason": "several drawing locations could govern this row",
+     "status": "approximate",
+     "text": "#6"
+    },
+    "_original": {},
+    "_overridden": false,
+    "_review_evidence": null,
+    "_review_note": null,
+    "_review_status": "unreviewed",
+    "_reviewed_by": null,
+    "_row_idx": 2
+   },
+   {
+    "BBox": "",
+    "BarMark": "AUTO-1",
+    "BarSize": "#4",
+    "EvidenceText": "4 #4 hoop",
+    "Location": "hoop",
+    "NeedsReviewReason": "",
+    "PageNumber": 2,
+    "Quantity": 4,
+    "SourceEvidenceJson": "",
+    "_evidence": {
+     "locations": [],
+     "page": 2,
+     "reason": "no drawing evidence recorded for this row",
+     "status": "missing",
+     "text": ""
+    },
+    "_original": {},
+    "_overridden": false,
+    "_review_evidence": null,
+    "_review_note": null,
+    "_review_status": "unreviewed",
+    "_reviewed_by": null,
+    "_row_idx": 3
+   }
+  ],
+  "total": 4
+ }
+}
