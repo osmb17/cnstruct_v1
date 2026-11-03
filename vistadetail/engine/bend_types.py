@@ -471,7 +471,12 @@ def _type17_required_legs(populated: dict[str, Any]) -> list[str]:
 
     Only presence and ordering are checked; no value is changed.
     """
-    b, c, d = populated.get("leg_b_in"), populated.get("leg_c_in"), populated.get("leg_d_in")
+    # Callers key legs either by BarRow attribute ("leg_b_in") or by letter
+    # ("B"); read both so a letter-keyed caller is not told its legs are absent.
+    def leg(letter: str) -> Any:
+        v = populated.get(f"leg_{letter.lower()}_in")
+        return populated.get(letter) if v is None else v
+    b, c, d = leg("B"), leg("C"), leg("D")
     out: list[str] = []
     if b is None:
         out.append("bend type 17 needs B (short leg / first tail)")

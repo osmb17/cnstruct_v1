@@ -40,6 +40,11 @@ class TestType17Gate:
     def test_missing_b_or_c_is_flagged(self, kw, needle):
         assert any(needle in w for w in validate_bar_row_dims("17", legs(**kw)))
 
+    def test_letter_keyed_callers_are_read_too(self):
+        assert validate_bar_row_dims("17", {"B": 12.0, "C": 87.0}) == []
+        assert any("exceeds C" in w for w in validate_bar_row_dims("17", {"B": 87.0, "C": 12.0}))
+        assert any("needs B" in w for w in validate_bar_row_dims("17", {"C": 87.0}))
+
     def test_swapped_l_legs_are_flagged(self):
         w = validate_bar_row_dims("17", legs(b=87.0, c=12.0))
         assert any("exceeds C" in x for x in w)
