@@ -73,6 +73,12 @@ interface Props {
   /** Fired when the user clicks an evidence box: drawing -> barlist. */
   onEvidenceSelect?: (link: EvidenceLink | null) => void
   /**
+   * Drawing -> barlist reverse lookup: fired with a PAGE-space point (rendered
+   * page pixels) when the Select tool clicks the sheet but hits no markup or
+   * evidence box. The caller asks the server which rows are recorded there.
+   */
+  onDrawingPoint?: (page: number, p: PagePoint) => void
+  /**
    * Bumped by the caller to request "show me this evidence": the viewer
    * centres it. A counter rather than the id, so asking twice re-centres.
    */
@@ -138,7 +144,7 @@ export default function PlanViewer({
   src, page, alt, calibration, onCalibrationChange,
   pageScale = null, onScaleEntry, pxPerPaperInch = null,
   markups = [], onMarkupCreate, onMarkupUpdate, onMarkupDelete, onClearPage,
-  evidence = [], structures = [], selectedEntityId = null, onEvidenceSelect, focusNonce = 0,
+  evidence = [], structures = [], selectedEntityId = null, onEvidenceSelect, onDrawingPoint, focusNonce = 0,
   children, onPageSize, loadingLabel, onRetryLoad,
 }: Props) {
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -199,6 +205,16 @@ export default function PlanViewer({
       const box = denormalizeBBox(region.bbox_normalized, pageSize)
       return box ? [{ link, region, box, key: `${link.id}_r${i}` }] : []
     }))
+    : []
+  // Boxes the pipeline recorded but did not trust as exact (ambiguous /
+  // mislocated). Drawn only for the selected row, dotted and inert, so they
+  // read as "possibly here" and can never be clicked as the row's evidence.
+  const candidateEvidence = pageSize
+    ? pageEvidence.filter((l) => l.entity_id === selectedEntityId)
+      .flatMap((link) => (link.candidates ?? []).flatMap((region, i) => {
+        const box = denormalizeBBox(region.bbox_normalized, pageSize)
+        return box ? [{ link, region, box, key: `${link.id}_c${i}` }] : []
+      }))
     : []
   const pageStructures = pageSize
     ? structureRegionsForPage(structures, page).flatMap((r) => {
@@ -362,7 +378,9 @@ export default function PlanViewer({
     const p = clampToPage(raw, pageSize)
 
     if (tool === 'select') {
-      setSelectedId(pickMarkup(pageMarkups, p, HIT_SLOP_SCREEN_PX / tf.scale)?.id ?? null)
+      const hit = pickMarkup(pageMarkups, p, HIT_SLOP_SCREEN_PX / tf.scale)?.id ?? null
+      setSelectedId(hit)
+      if (!hit) onDrawingPoint?.(page, p)
       return
     }
     if (tool === 'point') { emit('point', { x: p.x, y: p.y }); return }
@@ -710,6 +728,13 @@ export default function PlanViewer({
                     {region.text || link.evidence_text || 'AI evidence'}
                     {region.primary ? '' : ` — also read from ${region.source_kind}`}
                   </title>
+                </rect>
+              ))}
+              {layers.aiEvidence && candidateEvidence.map(({ region, box, key }) => (
+                <rect key={key} className="mk mk-ai-candidate"
+                  x={box.x} y={box.y} width={box.w} height={box.h}
+                  strokeWidth={2 * inv}>
+                  <title>{`Possible location (not confirmed by the extraction)${region.text ? `: ${region.text}` : ''}`}</title>
                 </rect>
               ))}
               {/* Saved markup */}
