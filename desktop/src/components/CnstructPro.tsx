@@ -1292,6 +1292,7 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     resetJobSentiment()
     getProJob(seedJobId)
       .then((created) => {
+        if (ctrl.signal.aborted) return
         seedPendingRef.current = false
         setReopen({ state: 'idle' })
         return followJob(created, ctrl)
@@ -1322,6 +1323,14 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
           setBusy(false)
         }
       })
+    // An unmount (StrictMode's dev double-mount included) aborts this run;
+    // forget the seed so the remount looks the job up again instead of
+    // waiting forever on the aborted request.
+    const seeded = seedJobId
+    return () => {
+      ctrl.abort()
+      if (seededRef.current === seeded) seededRef.current = null
+    }
     // followJob is stable in practice (state setters + refs); re-running on
     // seedJobId alone is the intended contract.
     // eslint-disable-next-line react-hooks/exhaustive-deps

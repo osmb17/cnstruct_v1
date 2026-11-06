@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // D9: a PRO job vanished on browser refresh because its id lived only in
 // React state. These tests drive the real component against a fake PRO API.
+import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import fixture from '../__fixtures__/proEvidenceContract.pr4.json'
@@ -40,7 +41,8 @@ async function mount(search: string) {
   const { default: CnstructPro } = await import('./CnstructPro')
   const { readProJobRoute } = await import('../lib/proJobRoute')
   const seed = readProJobRoute(new URL(window.location.href))?.job ?? null   // as App.tsx does
-  return render(<CnstructPro seedJobId={seed} />)
+  // StrictMode as in main.tsx: dev double-mounts effects (found in the browser).
+  return render(<StrictMode><CnstructPro seedJobId={seed} /></StrictMode>)
 }
 const params = () => new URL(window.location.href).searchParams
 const writes = () => calls.filter((c) => c.method !== 'GET')
