@@ -566,7 +566,7 @@ def _validate_bend_dims(bars: list[BarRow], log: ReasoningLogger) -> None:
             "leg_j_in": bar.leg_j_in,
             "leg_r_in": bar.leg_r_in,
         }
-        warnings = validate_bar_row_dims(bar.bend_type, populated)
+        warnings = validate_bar_row_dims(bar.bend_type, populated, shape=bar.shape)
         if not warnings:
             continue
         reason = "bend-dim mismatch: " + "; ".join(warnings)

@@ -408,7 +408,7 @@ class TestGInletDaneBarlists:
                 populated = {k: getattr(r, f"leg_{k.lower()}_in")
                              for k in ("A", "B", "C", "D", "G")
                              if getattr(r, f"leg_{k.lower()}_in", None) is not None}
-                bad = validate_bar_row_dims(r.bend_type, populated)
+                bad = validate_bar_row_dims(r.bend_type, populated, shape=r.shape)
                 assert not bad, f"{name} {r.size} bend {r.bend_type}: {bad}"
 
 
@@ -562,7 +562,7 @@ class TestGTInletDaneBarlists:
                 populated = {k: getattr(r, f"leg_{k.lower()}_in")
                              for k in ("A", "B", "C", "D", "G")
                              if getattr(r, f"leg_{k.lower()}_in", None) is not None}
-                bad = validate_bar_row_dims(r.bend_type, populated)
+                bad = validate_bar_row_dims(r.bend_type, populated, shape=r.shape)
                 assert not bad, f"{name} {r.size} bend {r.bend_type}: {bad}"
 
 
@@ -702,7 +702,7 @@ class TestGOInletDaneBarlists:
                 populated = {k: getattr(r, f"leg_{k.lower()}_in")
                              for k in ("A", "B", "C", "D", "G")
                              if getattr(r, f"leg_{k.lower()}_in", None) is not None}
-                bad = validate_bar_row_dims(r.bend_type, populated)
+                bad = validate_bar_row_dims(r.bend_type, populated, shape=r.shape)
                 assert not bad, f"{name} {r.size} bend {r.bend_type}: {bad}"
 
 
@@ -795,7 +795,7 @@ class TestOSInletDaneBarlist:
             populated = {k: getattr(r, f"leg_{k.lower()}_in")
                          for k in ("A", "B", "C", "D", "G")
                          if getattr(r, f"leg_{k.lower()}_in", None) is not None}
-            bad = validate_bar_row_dims(r.bend_type, populated)
+            bad = validate_bar_row_dims(r.bend_type, populated, shape=r.shape)
             assert not bad, f"OS {r.size} bend {r.bend_type}: {bad}"
 
     def test_os_is_not_gdo(self):
@@ -1022,7 +1022,7 @@ class TestOLGOLInlets:
                 populated = {k: getattr(r, f"leg_{k.lower()}_in")
                              for k in ("A", "B", "C", "D", "G")
                              if getattr(r, f"leg_{k.lower()}_in", None) is not None}
-                bad = validate_bar_row_dims(r.bend_type, populated)
+                bad = validate_bar_row_dims(r.bend_type, populated, shape=r.shape)
                 assert not bad, f"{name} {r.size} bend {r.bend_type}: {bad}"
 
 

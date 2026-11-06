@@ -413,7 +413,8 @@ BARROW_LEG_LETTERS: dict[str, str] = {
 }
 
 
-def validate_bar_row_dims(bend_type: str, populated: dict[str, Any]) -> list[str]:
+def validate_bar_row_dims(bend_type: str, populated: dict[str, Any],
+                          shape: str | None = None) -> list[str]:
     """
     Validate that only dimension columns valid for ``bend_type`` carry a value.
 
@@ -427,6 +428,10 @@ def validate_bar_row_dims(bend_type: str, populated: dict[str, Any]) -> list[str
         bend_type: Caltrans/CRSI bend type number or shop designation
                    (e.g. "2", "11", "S1", "T14"). Matched case-insensitively.
         populated: mapping of BarRow leg attribute name → value (None = empty).
+        shape:     the bar's shape (``BarRow.shape``). Only type 17 reads it: the
+                   shape says whether the bar is the L or the U form, and the
+                   legs are checked against that form (``type17_leg_warnings``).
+                   A type 17 call without a shape is flagged as form unknown.
 
     Returns:
         List of human-readable warning strings (empty list = clean).
@@ -455,39 +460,67 @@ def validate_bar_row_dims(bend_type: str, populated: dict[str, Any]) -> list[str
                 f"(valid: {','.join(sorted(valid))})"
             )
     if bt == "17":
-        warnings.extend(_type17_required_legs(populated))
+        warnings.extend(type17_leg_warnings(shape, populated))
     return warnings
 
 
-def _type17_required_legs(populated: dict[str, Any]) -> list[str]:
-    """Required legs for Dane's type 17 (2026-10-23), from ``to_dane_bend_type``.
+TYPE17_FORM_UNKNOWN = "bend type 17 form unknown"
 
-    Both type-17 forms always carry B and C:
-      * L form  -- B = short leg, C = long leg, D intentionally BLANK;
-      * U form  -- B and D = tails, C = body.
-    So: B and C must be present, and when D is blank (L form) B must not
-    exceed C (a swapped short/long leg). D is never required, and the U form
-    has no leg ordering (a body may be shorter than its tails).
 
-    Only presence and ordering are checked; no value is changed.
+def type17_form(shape: str | None) -> str | None:
+    """``"L"`` or ``"U"`` for a type 17 bar, from its shape definition; else None.
+
+    Type 17 has two forms (Dane 2026-10-23; chart text above): the L is two
+    legs at a right angle, the U is two tails on a body. ``to_dane_bend_type``
+    keeps the bar's shape when it relabels, so an L carries shape "L" and a U
+    shape "U" (every template, swept 2026-11-06). Any other shape -- blank,
+    "Str", "Hook", a gold row with no Shape -- names neither form: None.
+    The legs are never used to pick the form; they are checked against it.
     """
-    # Callers key legs either by BarRow attribute ("leg_b_in") or by letter
-    # ("B"); read both so a letter-keyed caller is not told its legs are absent.
+    s = str(shape or "").strip().upper()
+    return s if s in ("L", "U") else None
+
+
+def type17_leg_warnings(shape: str | None, populated: dict[str, Any]) -> list[str]:
+    """Required-leg check for bend type 17 (owner-approved rule, 2026-11-06).
+
+    * Both forms: B and C are present.
+    * U form (B, D = tails, C = body): D is present too. No leg ordering is
+      assumed -- a body may be shorter than its tails.
+    * L form (B = short leg, C = long leg): D is blank and B <= C.
+    * A shape that names neither form: flagged ``TYPE17_FORM_UNKNOWN`` for
+      review; the form is not guessed from which legs happen to be filled.
+
+    Flag only: returns review text and never changes a value. Legs may be keyed
+    by BarRow attribute ("leg_b_in") or by letter ("B").
+    """
     def leg(letter: str) -> Any:
         v = populated.get(f"leg_{letter.lower()}_in")
         return populated.get(letter) if v is None else v
     b, c, d = leg("B"), leg("C"), leg("D")
+    form = type17_form(shape)
     out: list[str] = []
+    if form is None:
+        out.append(f"{TYPE17_FORM_UNKNOWN}: shape {str(shape or '').strip() or '(blank)'!r} "
+                   "is neither L nor U; review which form this bar is")
+    first, second = {"L": ("short leg", "long leg"), "U": ("first tail", "body")}.get(
+        form or "", ("short leg / first tail", "long leg / body"))
+    where = f" {form} form" if form else ""
     if b is None:
-        out.append("bend type 17 needs B (short leg / first tail)")
+        out.append(f"bend type 17{where} needs B ({first})")
     if c is None:
-        out.append("bend type 17 needs C (long leg / body)")
-    if b is not None and c is not None and d is None:
-        try:
-            if float(b) > float(c):
-                out.append(f"bend type 17 L form: B={b} (short leg) exceeds C={c} (long leg)")
-        except (TypeError, ValueError):
-            out.append(f"bend type 17: B={b} / C={c} not numeric")
+        out.append(f"bend type 17{where} needs C ({second})")
+    if form == "U" and d is None:
+        out.append("bend type 17 U form needs D (second tail)")
+    if form == "L":
+        if d is not None:
+            out.append(f"bend type 17 L form must leave D blank (D={d}); an L has two legs")
+        if b is not None and c is not None:
+            try:
+                if float(b) > float(c):
+                    out.append(f"bend type 17 L form: B={b} (short leg) exceeds C={c} (long leg)")
+            except (TypeError, ValueError):
+                out.append(f"bend type 17: B={b} / C={c} not numeric")
     return out
 
 

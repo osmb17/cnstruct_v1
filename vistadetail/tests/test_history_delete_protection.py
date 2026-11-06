@@ -255,6 +255,36 @@ def test_stale_draft_read_cannot_delete_an_approved_row(client, tmp_path, monkey
     assert rid in _ids(tmp_path)
 
 
+def test_concurrent_approve_and_delete_never_lose_an_approved_row(client, tmp_path):
+    # Ported from PR #9: a real approve-vs-delete race on the store, five times.
+    import threading
+    for _ in range(5):
+        rid = _save(client, _generate(client))
+        barrier = threading.Barrier(2)
+        results = {}
+
+        def approve():
+            barrier.wait()
+            history.set_approved(rid, "appr-thread")
+
+        def delete():
+            barrier.wait()
+            results["deleted"] = history.delete_run(rid)
+
+        ts = [threading.Thread(target=approve), threading.Thread(target=delete)]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+        # Either the delete won (row gone, never approved) or the approval
+        # won (row kept). An approved row is never removed.
+        if results["deleted"]:
+            assert rid not in _ids(tmp_path)
+        else:
+            assert rid in _ids(tmp_path)
+            assert history.load_run(rid)["approved_id"] == "appr-thread"
+
+
 def test_store_level_delete_refuses_approved_rows_directly(client, tmp_path):
     approved = _approved_structure(client)
     draft = client.post(f"/api/history/{approved}/duplicate").json()["id"]   # unapproved copy
