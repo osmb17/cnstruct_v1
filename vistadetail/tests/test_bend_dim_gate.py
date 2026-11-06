@@ -177,3 +177,27 @@ def test_gate_flags_malformed_u17_but_not_l17():
     _validate_bend_dims([u, l], ReasoningLogger(sheet=None))
     assert "missing required col D" in (u.review_flag or "")
     assert not l.review_flag
+
+
+# ── consolidated from PR #10 (2026-11-06): the two checks #9 lacked ──────────
+
+def test_type17_reads_letter_keyed_legs():
+    # Callers that key legs by letter ("B") must not be told their legs are absent.
+    assert type17_missing_letters("U", {"B": 12.0, "C": 30.0, "D": 12.0}) == []
+    w = type17_missing_letters("U", {"B": 12.0, "C": 30.0})
+    assert w and "D" in w[0]
+
+
+def test_type17_l_bar_short_leg_longer_than_long_leg_is_flagged():
+    # Dane 2026-10-23: on an L-shaped 17, B is the short leg and C the long leg.
+    w = type17_missing_letters("L", {"leg_b_in": 87.0, "leg_c_in": 12.0, "leg_d_in": None})
+    assert w and "exceeds" in w[0]
+
+
+def test_type17_u_bar_has_no_leg_ordering():
+    # A U body may be shorter than its tails; no ordering rule is confirmed.
+    assert type17_missing_letters("U", {"leg_b_in": 30.0, "leg_c_in": 12.0, "leg_d_in": 30.0}) == []
+
+
+def test_type17_unknown_shape_is_not_judged():
+    assert type17_missing_letters("", {"B": 87.0}) == []

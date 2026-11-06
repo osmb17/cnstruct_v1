@@ -534,12 +534,21 @@ def type17_missing_letters(shape: str | None, populated: dict[str, Any]) -> list
         required = ("B", "C", "D")
     else:
         return []
-    have = {BARROW_LEG_LETTERS[a] for a, v in populated.items()
-            if a in BARROW_LEG_LETTERS and v is not None}
-    missing = [L for L in required if L not in have]
-    if not missing:
-        return []
-    return [f"bend type 17 {sh}-bar missing required col {','.join(missing)}"]
+    # Callers key legs by BarRow attribute ("leg_b_in") or by letter ("B"); read both.
+    legs = {BARROW_LEG_LETTERS.get(a, a): v for a, v in populated.items()
+            if v is not None and (a in BARROW_LEG_LETTERS or a in BARROW_LEG_LETTERS.values())}
+    missing = [L for L in required if L not in legs]
+    if missing:
+        return [f"bend type 17 {sh}-bar missing required col {','.join(missing)}"]
+    if sh == "L":
+        # B = short leg, C = long leg (Dane 2026-10-23): a swapped pair is flagged,
+        # never corrected. A U has no confirmed ordering (a body may be shorter).
+        try:
+            if float(legs["B"]) > float(legs["C"]):
+                return [f"bend type 17 L-bar: B={legs['B']} (short leg) exceeds C={legs['C']} (long leg)"]
+        except (TypeError, ValueError):
+            return [f"bend type 17 L-bar: B={legs['B']} / C={legs['C']} not numeric"]
+    return []
 
 
 def to_dane_bend_type(bar) -> bool:
