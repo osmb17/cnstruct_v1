@@ -365,7 +365,7 @@ def rule_junc_e_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="JE1", size=e_s, qty=qty, length_in=bar_len,
         shape="Str",
-        notes=f"Wall interior 'e' bars @{e_sp}\" oc",
+        notes=f"Wall verts 'e' bars @{e_sp}\" oc",
         source_rule="rule_junc_e_bars",
     )]
 
@@ -450,7 +450,7 @@ def rule_junc_b_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         leg_a_in=float(B),   # A dim — slab lap into bottom slab
         leg_b_in=body,       # B dim — vertical body (ts+Hb+bs-6)
         leg_g_in=float(B),   # G dim — slab lap into top slab
-        notes=f"Wall interior 'b' bars @{b_sp}\" oc",
+        notes=f"Wall verts 'b' bars @{b_sp}\" oc",
         source_rule="rule_junc_b_bars",
     )]
 

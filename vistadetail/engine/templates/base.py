@@ -57,6 +57,16 @@ class BaseTemplate(ABC):
         """
         return []
 
+    def order_rows(self, bars: list) -> list:
+        """Barlist order, applied once before marks are numbered.
+
+        Marks are positional (calculator._apply_numeric_marks), so this order
+        IS the mark numbering. Default: the order the rules emit. A template
+        overrides it only to match a sequence the shop asked for; the rows
+        themselves (qty, lengths, legs, bends) must come back untouched.
+        """
+        return bars
+
     def input_defaults(self) -> dict:
         """Return a dict of field name → default value for pre-filling the form."""
         return {f.name: f.default for f in self.inputs if f.default is not None}

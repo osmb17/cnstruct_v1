@@ -32,6 +32,22 @@ _B_DIMS = [
 ]
 
 
+# Barlist order, bottom of the structure to the top (Dane, 2026-09-14 markup of
+# the junction barlist: "invert -> walls -> roof, organize barlist to be all
+# items from bottom to top"). His hand numbers on that sheet fix the sequence of
+# these ten families: S405 invert 'a', S406 invert long., S407 wall 'e' verts,
+# S408 wall horiz (his wall section), S409 roof 'a', S410 roof inner long.,
+# S411 roof outer long.; each 'a' U-bar stays beside its straight bar and the
+# 'b' verts beside the 'e' verts. His sheet does NOT place the opening, manhole,
+# lateral, standee or spreader rows, so they keep their rule order after the
+# roof. See docs/junction_correction_audit_2026-09-13.md.
+_BOTTOM_TO_TOP = (
+    "JA2S", "JA2U", "JD1",           # invert: 'a' straight, 'a' U, long. EF
+    "JE1", "JB1", "JC1",             # walls: 'e' verts, 'b' verts, horizontals
+    "JA1S", "JA1U", "JL1", "JL2",    # roof: 'a' straight, 'a' U, inner/outer long.
+)
+
+
 class JunctionStructureTemplate(BaseTemplate):
 
     def __init__(self):
@@ -224,6 +240,12 @@ class JunctionStructureTemplate(BaseTemplate):
         if d_max / 12.0 > length_ft - 2.0:
             triggers.append("pipe_too_large_for_length")
         return triggers
+
+    def order_rows(self, bars):
+        """Invert, walls, roof, then every other row in rule order (stable)."""
+        rank = {m: i for i, m in enumerate(_BOTTOM_TO_TOP)}
+        rest = len(rank)
+        return sorted(bars, key=lambda b: rank.get(b.rule_mark or b.mark, rest))
 
 
 TEMPLATE = JunctionStructureTemplate()
