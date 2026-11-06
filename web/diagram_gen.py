@@ -6437,11 +6437,13 @@ def _sect_go_aa() -> bytes | None:
         # their horizontals are HLT/HLB, which is what he wrote on both walls.
         # Approaches per Dane's marked A-A (2026-09-13): wall dots and the
         # far vertical level from outside, the mat line and the end-on mat
-        # dot plumb from below.
+        # dot plumb from below. The floor-dot search stops short of the far
+        # wall's vertical (x 0.612) so S601 never lands on the corner dot the
+        # 400 line runs through, as on GDO B-B (2026-11-06).
         zn=[("wall_upper",   ("dot_in",   0.10, 0.60, 0.15, 0.80, 1, "from:left")),
             ("wall_lower",   ("dot_in",   0.10, 0.30, 0.15, 0.55, -1, "from:left")),
             ("wall_far",     ("vline",    0.612, 0.600, 0.014, "from:right")),
-            ("floor",        ("dot_in",   0.15, 0.22, 0.66, 0.27, -1, "from:below")),
+            ("floor",        ("dot_in",   0.15, 0.22, 0.595, 0.27, -1, "from:below")),
             ("floor_across", ("row_line", 0.26, 0.22, 0.60, 0.27, 0, "from:below"))])
 
 

@@ -1194,3 +1194,15 @@ class TestLHeadwallD89:
                        "S401": "front-face verts @12oc", "401": "back-face C-bars @12oc",
                        "S500": "d-bars @8oc", "400": "footing long",
                        "S400": "footing bottom transv @12oc"}
+
+
+@pytest.mark.parametrize("template,view", [("GO Inlet", "A-A"), ("GDO Inlet", "B-B")])
+def test_end_on_mat_dot_is_clear_of_the_vertical_bar_line(template, view):
+    """The S601 (end-on mat) leader must land on a mat dot the 400 vertical
+    line does not run through; otherwise it reads as a callout on the
+    vertical. GDO B-B already stops its floor-dot search short of the far
+    wall's vertical; GO A-A ran its search through it and picked the corner
+    dot under the 400 line (found 2026-11-06)."""
+    items, _ = _d72e_sheet(template, view)
+    assert items["400"]["ax"] - items["S601"]["ax"] > 8, (
+        items["S601"]["ax"], items["400"]["ax"])
