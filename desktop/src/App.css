@@ -3975,6 +3975,20 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .mk-ai-evidence:hover { fill: rgba(13, 148, 136, 0.20); }
 /* A corroborating region: the same bar was also read here. Fainter than the
    primary citation so the main evidence still leads. */
+/* A box the pipeline recorded but flagged as ambiguous: "possibly here".
+   Amber, sparse dots and inert so it never passes for confirmed evidence. */
+.mk-ai-candidate {
+  stroke: #d97706;
+  fill: none;
+  stroke-dasharray: 2 6;
+  pointer-events: none;
+}
+.ev-chip { display: inline-block; padding: 0 6px; border-radius: 8px; font-size: 11px; border: 1px solid currentColor; }
+.ev-chip.is-confirmed { color: #0f766e; }
+.ev-chip.is-approximate { color: #b45309; }
+.ev-chip.is-missing { color: #b91c1c; }
+.ev-detail { font-size: 12px; margin: 4px 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ev-detail .ev-original { color: #6b7280; }
 .mk-ai-evidence.is-corroborating {
   stroke: #5eead4;
   fill: rgba(13, 148, 136, 0.05);

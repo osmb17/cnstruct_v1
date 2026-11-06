@@ -63,6 +63,7 @@ import {
 import ProfilePanel from './components/ProfilePanel'
 import RetainedWorkspace from './components/RetainedWorkspace'
 import { readWorkspaceRoute, writeWorkspaceRoute } from './lib/navigation'
+import { readProJobRoute } from './lib/proJobRoute'
 import MascotIcon from './components/MascotIcon'
 import { useIsPhone } from './lib/useIsPhone'
 import MobileBarlist from './components/mobile/MobileBarlist'
@@ -330,7 +331,7 @@ export default function App() {
   // job after a reload, which would make the plan workspace's saved markup and
   // page scale unreachable — and the workspace un-shareable between reviewers.
   const [proSeedJobId, setProSeedJobId] = useState<string | null>(
-    () => new URLSearchParams(window.location.search).get('job'),
+    () => readProJobRoute(new URL(window.location.href))?.job ?? null,
   )
 
   // Review & correct (Dane's correction flywheel): edit the generated barlist

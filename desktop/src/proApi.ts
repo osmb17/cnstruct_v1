@@ -12,7 +12,16 @@ export const PRO_BASE = (import.meta.env.VITE_PRO_API_BASE as string | undefined
 // URLs below. Same resolution as api.ts: empty base means same-origin.
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? ''
 
-type ClerkWindow = { Clerk?: { session?: { getToken: () => Promise<string | null> } } }
+type ClerkWindow = { Clerk?: {
+  session?: { getToken: () => Promise<string | null> }
+  user?: { id?: string | null } | null
+} }
+
+/** Stable reviewer id for review provenance: the Clerk user id, or '' when
+ *  signed out. Never an email or name — the id is enough to audit who acted. */
+export function proReviewerId(): string {
+  return (window as unknown as ClerkWindow).Clerk?.user?.id ?? ''
+}
 async function clerkHeaders(): Promise<Record<string, string>> {
   const clerk = (window as unknown as ClerkWindow).Clerk
   const token = clerk?.session ? await clerk.session.getToken() : null
@@ -406,6 +415,10 @@ export async function reviewProRow(
     fields?: Record<string, string>
     note?: string
     corrector?: string
+    /** Where the reviewer checked the row (rendered page pixels). Provenance
+     *  only: the server stores it beside the pipeline evidence snapshot and
+     *  never turns it into the row's BBox. Ignored by servers before PR #4. */
+    evidence_location?: { page: number; bbox: [number, number, number, number] }
   },
 ): Promise<RowReviewResult> {
   const res = await fetch(
@@ -414,6 +427,71 @@ export async function reviewProRow(
   )
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<RowReviewResult>
+}
+
+// ── Evidence-linked review (VistaProgram src/row_evidence.py) ──────────────
+// Machine evidence status says how well the PIPELINE located a row on the
+// drawing. It is independent of the human review status: a 'confirmed'
+// evidence box is not a confirmed row.
+
+export type ProEvidenceStatus = 'confirmed' | 'approximate' | 'missing'
+
+export interface ProEvidenceLocation {
+  page: number
+  /** [x, y, w, h] in rendered page pixels (pages/page_NNN.png). */
+  bbox: [number, number, number, number]
+  /** Only exact locations may be drawn as the row's own evidence. */
+  exact: boolean
+  source: string
+  text: string
+}
+
+export interface ProRowEvidence {
+  status: ProEvidenceStatus
+  reason: string
+  page: number | null
+  text: string
+  locations: ProEvidenceLocation[]
+}
+
+export interface ProReviewEvidenceRecord {
+  pipeline: ProRowEvidence
+  reviewer_location: { page: number; bbox: [number, number, number, number]; source: 'reviewer' } | null
+}
+
+export interface ProEvidenceAt {
+  job_id: string
+  page: number
+  x: number
+  y: number
+  /** Rows whose exact box contains the point, smallest box first. */
+  hits: { row_idx: number; evidence_status: ProEvidenceStatus; area: number }[]
+  /** Rows with a box there the pipeline flagged as ambiguous. */
+  candidates: { row_idx: number; evidence_status: ProEvidenceStatus }[]
+  /** Rows with drawing text on this page but no box at all. */
+  page_only: number[]
+}
+
+/**
+ * Drawing -> barlist: which rows have recorded evidence at (x, y) on `page`
+ * (rendered page pixels). Returns null when the server predates the endpoint
+ * (404 on the route itself), so the UI can say so instead of guessing.
+ */
+export async function getProEvidenceAt(
+  jobId: string, page: number, x: number, y: number, pad = 0,
+): Promise<ProEvidenceAt | null> {
+  const q = new URLSearchParams({ page: String(page), x: String(x), y: String(y), pad: String(pad) })
+  const res = await fetch(
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/evidence/at?${q}`,
+    { headers: await proHeaders() },
+  )
+  if (res.status === 404) {
+    const body = await res.clone().json().catch(() => null) as { detail?: string } | null
+    // FastAPI's unknown-route 404 says "Not Found"; a missing job says "Job not found".
+    if (!body || body.detail === 'Not Found') return null
+  }
+  if (!res.ok) throw await proError(res)
+  return res.json() as Promise<ProEvidenceAt>
 }
 
 export async function clearProRowReview(jobId: string, rowIdx: number): Promise<void> {
