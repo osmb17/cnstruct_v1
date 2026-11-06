@@ -1194,3 +1194,124 @@ class TestLHeadwallD89:
                        "S401": "front-face verts @12oc", "401": "back-face C-bars @12oc",
                        "S500": "d-bars @8oc", "400": "footing long",
                        "S400": "footing bottom transv @12oc"}
+
+
+class TestOLSectionDD:
+    """OL Section D-D (D72A), registered 2026-11-06. D-D is the OS box cut
+    across the 3'-0" width, so the OS A-A reading carries over: 501 / 402
+    (length-wall horizontals) on the left-wall dots, 400 on the wall bar
+    line, S500 (3'-6" mat) on the in-page floor line and S501 (4'-0") on an
+    end-on dot. D-D draws no extension or pipe steel, so the extension rows
+    (502, S400, S401, S502, 503) and the width-wall rows (500, 401) carry no
+    mark here."""
+
+    VIEW = "Section D-D (D72A)"
+
+    @pytest.fixture(scope="class")
+    def dd(self):
+        from reportlab.lib.pagesizes import landscape, letter
+        from reportlab.lib.units import inch
+        t = TEMPLATE_REGISTRY["OL Inlet"]
+        raw = {f.name: f.default for f in t.inputs if f.default is not None}
+        with contextlib.redirect_stdout(io.StringIO()):
+            bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+        gallery = diagram_gallery.render_gallery(
+            t.name, diagram_gallery.add_diagram_annotations(raw))
+        view = next(v for v in gallery if v["name"] == self.VIEW)
+        zm = lambda vn: (bar_zones.zone_map_all(t.name, vn)
+                         or bar_zones.zone_map_all(t.name))
+        with contextlib.redirect_stdout(io.StringIO()):
+            pages = build_pages(gallery, bars, zm, t.name,
+                                landscape(letter)[0] - 1.1 * inch,
+                                landscape(letter)[1] - 1.1 * inch)
+        i = gallery.index(view)
+        page = [p for p in pages if isinstance(p, TaggedDiagram)][i]
+        page.wrap(0, 0)
+        return {it["bar"].mark: it for it in page._placed}, view["zones"], bars
+
+    def test_section_is_registered(self):
+        assert [n for n, _ in diagram_gen._SECTION_VIEW_FN["OL Inlet"]] == [self.VIEW]
+
+    def test_exactly_the_box_marks_in_the_page(self, dd):
+        items, _, _ = dd
+        assert set(items) == {"501", "402", "400", "S500", "S501"}
+
+    def test_kinds_zones_and_approaches(self, dd):
+        items, zones, _ = dd
+        zm = bar_zones.zone_map_all("OL Inlet", self.VIEW)
+        want = {"501": ("wall_upper", "dot", "left"), "402": ("wall_lower", "dot", "left"),
+                "400": ("wall_perimeter", "vline", "left"),
+                "S500": ("floor_across", "hline", "below"), "S501": ("floor", "dot", "below")}
+        for m, (zone, kind, frm) in want.items():
+            it = items[m]
+            assert zm[f"{it['bar'].source_rule}|{it['bar'].rule_mark}"][0][0] == zone, m
+            assert it["kind"] == kind and it["from"] == frm, m
+        assert set(zones) == {"wall_upper", "wall_lower", "wall_perimeter", "floor_across", "floor"}
+
+    def test_targets_on_the_drawn_steel(self, dd):
+        items, _, _ = dd
+        assert abs(items["501"]["ax"] - items["402"]["ax"]) < 4
+        assert items["501"]["ay"] > items["402"]["ay"] > items["400"]["ay"]
+        assert abs(items["S500"]["ay"] - items["S501"]["ay"]) < 4
+        x_lo = min(it["ax"] for it in items.values())
+        x_hi = max(it["ax"] for it in items.values())
+        span = x_hi - x_lo
+        assert x_lo + 0.3 * span < items["S500"]["ax"] < x_lo + 0.7 * span
+        assert items["S501"]["ax"] > items["S500"]["ax"]
+
+    def test_labels_agree_with_the_barlist(self, dd):
+        from web.pdf_shopdrawings import short_note
+        items, _, bars = dd
+        rows = {b.mark: b for b in bars}
+        got = {m: short_note(it["note"], it["bar"].notes) for m, it in items.items()}
+        assert got == {"501": "top 2' horiz #5 @6oc", "402": "below-top horiz @6oc",
+                       "400": "verts @6oc", "S500": "bottom mat 3'-6\" @5oc",
+                       "S501": "bottom mat 4'-0\" @5oc"}
+        assert "@6" in rows["402"].notes and "@5" in rows["S500"].notes
+        assert (rows["S500"].length_in, rows["S501"].length_in) == (42.0, 48.0)
+
+    def test_every_ol_row_is_mapped_explicitly(self):
+        # no row may fall back to an unintended zone: each is named, and the
+        # extension / pipe / width-wall rows are explicitly off
+        raw = bar_zones.BAR_ZONES["OL Inlet"]
+        off = {m for (_, m), spec in raw.items() if spec.get("*") is None}
+        assert off == {"HWT", "HWB", "EU", "ETL", "ETT", "EL", "EHS", "PO", "PH"}
+        t = TEMPLATE_REGISTRY["OL Inlet"]
+        raw_in = {f.name: f.default for f in t.inputs if f.default is not None}
+        raw_in["pipe_dia_in"] = 30
+        with contextlib.redirect_stdout(io.StringIO()):
+            bars = generate_barlist(t, raw_in, ReasoningLogger(sheet=None), call_ai=False)
+        assert {(b.source_rule, b.rule_mark) for b in bars} <= set(raw)
+
+
+class TestGOLNoInventedSection:
+    """GOL has no Section E-E base (no traced image, no parametric drawing)
+    and its box is still plan-derived. Until one exists and is reviewed, no
+    GOL section may be registered and no GOL row may be anchored."""
+
+    def test_no_gol_section_or_zones(self):
+        assert "GOL Inlet" not in diagram_gen._SECTION_VIEW_FN
+        assert "GOL Inlet" not in bar_zones.BAR_ZONES
+
+
+
+@pytest.mark.parametrize("ext_len", ["7", "10", "14", "21"])
+def test_ol_dd_anchors_sit_on_drawn_steel_clear_of_the_inlet(monkeypatch, ext_len):
+    """Every OL D-D anchor is on reinforcement ink: wall marks on the left
+    bar line / its dots, mat marks on the mat elevation. The vertical's run
+    clears the INLET stub crown (flow line 10" slab + 6" outlet rise + 3'-0"
+    at 1:12, plus the 13" stub) at every plan L, since T changes with L."""
+    got = {}
+    monkeypatch.setattr(diagram_gen, "zone",
+                        lambda ax, name, x, y, **kw: got.__setitem__(name, (x, y, kw.get("kind"))))
+    t_in = diagram_gen._ol_t_in(float(ext_len), 6.0)
+    diagram_gen._ol_box_section_dd_png(title="t", t_in=t_in, h_in=78.0,
+                                       ext_len_ft=float(ext_len))
+    assert set(got) == {"wall_upper", "wall_lower", "wall_perimeter", "floor_across", "floor"}
+    xb_l = diagram_gen._OS_CLEAR_IN + 0.5
+    assert got["wall_perimeter"][0] == pytest.approx(xb_l)
+    assert got["wall_upper"][0] == got["wall_lower"][0] == pytest.approx(xb_l - 1.6)
+    crown = diagram_gen._OS_SLAB_MIN_IN + 6.0 + 36.0 / 12.0 + 13.0
+    assert crown + 8.0 < got["wall_perimeter"][1] < got["wall_lower"][1] < got["wall_upper"][1]
+    y_mat = diagram_gen._OS_MAT_CLEAR_IN + 1.4
+    assert got["floor"][1] == got["floor_across"][1] == pytest.approx(y_mat)
