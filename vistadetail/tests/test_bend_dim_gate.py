@@ -163,9 +163,12 @@ def test_type17_l_bar_missing_long_leg_is_flagged():
     assert w and "C" in w[0]
 
 
-def test_type17_unknown_shape_is_not_judged():
-    assert type17_missing_letters("", {"leg_b_in": 12.0}) == []
-    assert type17_missing_letters("C", {}) == []
+@pytest.mark.parametrize("shape", ["", None, "Str", "Hook", "C"])
+def test_type17_unknown_shape_is_flagged_for_review(shape):
+    # Owner 2026-11-06: a shape that names neither form is flagged, never guessed.
+    w = type17_missing_letters(shape, {"leg_b_in": 12.0, "leg_c_in": 30.0})
+    assert w and w[0].startswith("bend type 17 form unknown")
+    assert len(w) == 1          # B and C present; D is not judged without a form
 
 
 def test_gate_flags_malformed_u17_but_not_l17():
@@ -201,8 +204,14 @@ def test_type17_u_bar_has_no_leg_ordering():
     assert type17_missing_letters("U", {"leg_b_in": 30.0, "leg_c_in": 12.0, "leg_d_in": 30.0}) == []
 
 
-def test_type17_unknown_shape_is_not_judged():
-    assert type17_missing_letters("", {"B": 87.0}) == []
+def test_type17_unknown_shape_form_is_never_inferred_from_d():
+    # D filled or blank, the form stays unknown and B / C are still required.
+    for legs in ({"B": 12.0, "C": 30.0, "D": 12.0}, {"B": 12.0, "C": 30.0}):
+        w = type17_missing_letters("", legs)
+        assert w[0].startswith("bend type 17 form unknown")
+        assert not any("L-bar" in x or "U-bar" in x for x in w)
+    w = type17_missing_letters("Str", {"B": 87.0})
+    assert w[0].startswith("bend type 17 form unknown") and "missing required col C" in w[1]
 
 
 # ── ported from 859e533 (PR #10 reference, 2026-11-06) ──────────────────────
@@ -226,6 +235,8 @@ def test_type17_u_bar_missing_d_is_never_read_as_a_swapped_l():
     ("L", dict(leg_c_in=87.0), "missing required col B"),
     ("L", dict(leg_b_in=87.0, leg_c_in=12.0), "exceeds"),
     ("L", dict(leg_b_in=12.0, leg_c_in=36.0, leg_d_in=12.0), "D blank"),
+    ("", dict(leg_b_in=12.0, leg_c_in=30.0, leg_d_in=12.0), "bend type 17 form unknown"),
+    ("Str", dict(leg_b_in=12.0, leg_c_in=87.0), "bend type 17 form unknown"),
 ])
 def test_type17_production_gate_flags_only_and_moves_nothing(shape, legs, needle):
     from vistadetail.engine.calculator import _validate_bend_dims
