@@ -1978,8 +1978,13 @@ def history_delete(run_id: int, user: Optional[str] = Depends(require_user)) -> 
     else:
         deleted = history.delete_run(run_id)
     if deleted is False:
+        # The guarded DELETE removed nothing. If the caller can still see the
+        # row, it is still there because it carries an approval, even when this
+        # re-read is as stale as the first one: refuse (409), never report "ok"
+        # for a row that was not deleted. A row the caller cannot see (another
+        # user's, or missing) keeps the old 200 no-op.
         after = db.load_run(user, run_id) if db.HAS_DB else history.load_run(run_id)
-        if after is not None and after.get("approved_id"):
+        if after is not None:
             raise HTTPException(status_code=409, detail=APPROVED_DELETE_REFUSED)
     return {"ok": True}
 

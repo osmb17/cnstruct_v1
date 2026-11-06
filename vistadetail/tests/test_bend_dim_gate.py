@@ -20,6 +20,8 @@ No API calls, no PDF rendering — pure deterministic, fast.
 
 from __future__ import annotations
 
+import pytest
+
 from vistadetail.engine.bend_types import validate_bar_row_dims
 from vistadetail.engine.calculator import _validate_bend_dims
 from vistadetail.engine.schema import BarRow
@@ -201,3 +203,40 @@ def test_type17_u_bar_has_no_leg_ordering():
 
 def test_type17_unknown_shape_is_not_judged():
     assert type17_missing_letters("", {"B": 87.0}) == []
+
+
+# ── ported from 859e533 (PR #10 reference, 2026-11-06) ──────────────────────
+# Owner convention 2026-11-06: L form = B and C, D blank, B <= C.
+
+def test_type17_l_bar_must_leave_d_blank():
+    w = type17_missing_letters("L", {"leg_b_in": 12.0, "leg_c_in": 36.0, "leg_d_in": 12.0})
+    assert w and any("D blank" in x for x in w)
+
+
+def test_type17_u_bar_missing_d_is_never_read_as_a_swapped_l():
+    w = type17_missing_letters("U", {"leg_b_in": 36.0, "leg_c_in": 12.0, "leg_d_in": None})
+    assert w and "D" in w[0] and not any("exceeds" in x for x in w)
+
+
+@pytest.mark.parametrize("shape,legs,needle", [
+    ("L", dict(leg_b_in=12.0, leg_c_in=87.0), None),
+    ("U", dict(leg_b_in=12.0, leg_c_in=30.0, leg_d_in=12.0), None),
+    ("U", dict(leg_b_in=14.0, leg_c_in=10.0, leg_d_in=14.0), None),       # short body is valid
+    ("U", dict(leg_b_in=12.0, leg_c_in=30.0), "missing required col D"),
+    ("L", dict(leg_c_in=87.0), "missing required col B"),
+    ("L", dict(leg_b_in=87.0, leg_c_in=12.0), "exceeds"),
+    ("L", dict(leg_b_in=12.0, leg_c_in=36.0, leg_d_in=12.0), "D blank"),
+])
+def test_type17_production_gate_flags_only_and_moves_nothing(shape, legs, needle):
+    from vistadetail.engine.calculator import _validate_bend_dims
+    from vistadetail.engine.reasoning_logger import ReasoningLogger
+    from vistadetail.engine.schema import BarRow
+    bar = BarRow(mark="X1", size="#5", qty=7, length_in=60.0, shape=shape, bend_type="17", **legs)
+    before = (bar.qty, bar.length_in, bar.shape, bar.bend_type, bar.leg_b_in, bar.leg_c_in, bar.leg_d_in)
+    _validate_bend_dims([bar], ReasoningLogger(sheet=None))
+    assert (bar.qty, bar.length_in, bar.shape, bar.bend_type,
+            bar.leg_b_in, bar.leg_c_in, bar.leg_d_in) == before      # flag only
+    if needle is None:
+        assert not bar.review_flag
+    else:
+        assert needle in (bar.review_flag or "")

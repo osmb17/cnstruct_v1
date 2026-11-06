@@ -524,8 +524,10 @@ def type17_missing_letters(shape: str | None, populated: dict[str, Any]) -> list
     Type 17 carries two layouts and only the bar shape tells them apart:
     an L uses B = short leg, C = long leg with D intentionally blank; a U uses
     B / D = tails and C = body. So D is required only on a U-shaped 17, and
-    B and C on either. Any other shape (or a blank one) is not judged: there
-    is no confirmed rule for it, so nothing is flagged. Returns warnings.
+    B and C on either; an L-shaped 17 must also leave D blank (owner
+    convention 2026-11-06). Any other shape (or a blank one) is not judged:
+    there is no confirmed rule for it, so nothing is flagged, and the form is
+    never inferred from whether D is filled. Returns warnings (flag only).
     """
     sh = (shape or "").strip()
     if sh == "L":
@@ -540,15 +542,20 @@ def type17_missing_letters(shape: str | None, populated: dict[str, Any]) -> list
     missing = [L for L in required if L not in legs]
     if missing:
         return [f"bend type 17 {sh}-bar missing required col {','.join(missing)}"]
+    out: list[str] = []
     if sh == "L":
+        # An L has two legs: D stays blank (owner convention 2026-11-06). A D on
+        # an L-shaped 17 is flagged, never dropped or moved.
+        if "D" in legs:
+            out.append(f"bend type 17 L-bar must leave D blank (D={legs['D']})")
         # B = short leg, C = long leg (Dane 2026-10-23): a swapped pair is flagged,
         # never corrected. A U has no confirmed ordering (a body may be shorter).
         try:
             if float(legs["B"]) > float(legs["C"]):
-                return [f"bend type 17 L-bar: B={legs['B']} (short leg) exceeds C={legs['C']} (long leg)"]
+                out.append(f"bend type 17 L-bar: B={legs['B']} (short leg) exceeds C={legs['C']} (long leg)")
         except (TypeError, ValueError):
-            return [f"bend type 17 L-bar: B={legs['B']} / C={legs['C']} not numeric"]
-    return []
+            out.append(f"bend type 17 L-bar: B={legs['B']} / C={legs['C']} not numeric")
+    return out
 
 
 def to_dane_bend_type(bar) -> bool:

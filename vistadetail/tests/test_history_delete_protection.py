@@ -311,3 +311,28 @@ def test_postgres_path_refuses_when_the_atomic_delete_finds_an_approval(client, 
     monkeypatch.setattr(db, "delete_run", delete)
     _as_user("user_pg")
     assert client.delete("/api/history/44").status_code == 409
+
+
+# ── ported from 859e533 (PR #10 reference, 2026-11-06) ──────────────────────
+
+def test_stale_draft_read_cannot_delete_an_approved_row(client, tmp_path, monkeypatch):
+    # Both reads miss the approval (a stale snapshot). The guarded DELETE still
+    # refuses the row, and the API must say so (409), never "ok" for a row that
+    # is still there.
+    rid = _approved_structure(client)
+    real_load = history.load_run
+    monkeypatch.setattr(history, "load_run",
+                        lambda run_id: {**(real_load(run_id) or {}), "approved_id": None})
+    assert client.delete(f"/api/history/{rid}").status_code == 409
+    monkeypatch.setattr(history, "load_run", real_load)
+    assert rid in _ids(tmp_path)
+
+
+def test_other_users_cannot_delete_and_missing_rows_stay_no_ops(client, monkeypatch):
+    # The stale-read 409 applies only to a row the caller can still see: another
+    # user's row (invisible to them) and a missing row keep the old 200 no-op.
+    monkeypatch.setattr(db, "HAS_DB", True)
+    monkeypatch.setattr(db, "load_run", lambda user, run_id: None)
+    monkeypatch.setattr(db, "delete_run", lambda user, run_id: False)
+    _as_user("intruder")
+    assert client.delete("/api/history/45").status_code == 200
