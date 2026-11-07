@@ -249,3 +249,13 @@ def _asa_to_inches(text: str) -> float:
     feet, _, inches = body.partition("-")
     total = int(feet) * 12 + int(inches or 0)
     return total + (int(quarters) * 0.25 if quarters else 0.0)
+
+
+def test_14_18_refused_even_if_diameter_table_is_extended(monkeypatch):
+    """#14/#18 must never fall into the 8db branch (ACI uses 10db; unconfirmed)."""
+    from vistadetail.engine import hooks
+    monkeypatch.setitem(hooks.BAR_DIAMETER_IN, "#14", 1.693)
+    monkeypatch.setitem(hooks.BAR_DIAMETER_IN, "#18", 2.257)
+    for size in ("#14", "#18"):
+        with pytest.raises(ValueError, match="Unsupported bent bar size"):
+            hooks.min_bend_diameter(size)

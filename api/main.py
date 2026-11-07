@@ -48,6 +48,7 @@ from vistadetail.engine.calculator import (
     generate_barlist,
 )
 from vistadetail.engine.reasoning_logger import ReasoningLogger
+from vistadetail.engine.bend_types import TYPE17_FORM_UNKNOWN
 from vistadetail.engine.templates import (
     TEMPLATE_NAMES,
     TEMPLATE_REGISTRY,
@@ -1740,6 +1741,24 @@ def history_save(req: SaveRunRequest, user: Optional[str] = Depends(require_user
     return {"id": run_id}
 
 
+def _approval_blockers(bars) -> str:
+    """Why these server-validated rows cannot be approved ("" = they can).
+
+    Owner decision 2026-11-06: a bend type 17 row whose shape names neither
+    form (L or U) blocks approval. Its legs cannot be read without the form,
+    so it must not be released on a flag alone. Every other review flag stays
+    advisory, and export is never blocked (the flag rides on the export).
+    The rows are never changed here.
+    """
+    marks = sorted({(b.mark or "").strip() or "(no mark)" for b in bars
+                    if TYPE17_FORM_UNKNOWN in (b.review_flag or "")})
+    if not marks:
+        return ""
+    return (f"Approval blocked: bend type 17 row(s) {', '.join(marks)} have a shape that is "
+            "neither L nor U, so the bend form is unknown. Set the shape to L or U (or change "
+            "the bend type), then approve again.")
+
+
 @app.post("/api/history/approve")
 def history_approve(req: ApproveRunRequest, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
     """Persist the detailer-approved barlist for a saved structure (Phase 1A).
@@ -1755,7 +1774,10 @@ def history_approve(req: ApproveRunRequest, user: Optional[str] = Depends(requir
     if req.bars is None or not req.source_run_id:
         raise HTTPException(status_code=422, detail="Approval needs the reviewed rows and their engine run")
     template = _resolve_template(req.template, req)
-    _export_rows(template, req, user)                       # validation only, raises 422
+    bars, _params = _export_rows(template, req, user)       # validation only, raises 422
+    blocked = _approval_blockers(bars)
+    if blocked:
+        raise HTTPException(status_code=422, detail=blocked)
     match_names = [template.name] + [old for old, new in TEMPLATE_ALIASES.items() if new == template.name]
     from api import history
     try:
@@ -1971,10 +1993,21 @@ def history_delete(run_id: int, user: Optional[str] = Depends(require_user)) -> 
     run = db.load_run(user, run_id) if db.HAS_DB else history.load_run(run_id)
     if run is not None and run.get("approved_id"):
         raise HTTPException(status_code=409, detail=APPROVED_DELETE_REFUSED)
+    # The check above gives the friendly early answer; the DELETE itself also
+    # refuses approved rows, so an approval landing in between is never lost.
     if db.HAS_DB:
-        db.delete_run(user, run_id)
+        deleted = db.delete_run(user, run_id)
     else:
-        history.delete_run(run_id)
+        deleted = history.delete_run(run_id)
+    if deleted is False:
+        # The guarded DELETE removed nothing. If the caller can still see the
+        # row, it is still there because it carries an approval, even when this
+        # re-read is as stale as the first one: refuse (409), never report "ok"
+        # for a row that was not deleted. A row the caller cannot see (another
+        # user's, or missing) keeps the old 200 no-op.
+        after = db.load_run(user, run_id) if db.HAS_DB else history.load_run(run_id)
+        if after is not None:
+            raise HTTPException(status_code=409, detail=APPROVED_DELETE_REFUSED)
     return {"ok": True}
 
 
