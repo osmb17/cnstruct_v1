@@ -217,7 +217,7 @@ def _box_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     cfg  = _CFG[label]
     h_size, h_sp, v_size, v_sp, _ = _table_c(label, p.y_dim_ft)
     verified  = cfg["verified"]
-    base_flag = None if verified else _PLAN_DERIVED
+    base_flag = "" if verified else _PLAN_DERIVED
     cage_h    = _cage_h_in(p, label)
     mat_size, mat_sp = cfg["mat_size"], cfg["mat_sp"]
     rows: list[BarRow] = []
