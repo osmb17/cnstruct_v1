@@ -897,6 +897,12 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_ol_box_bars", "HWB"): {"*": None, "Section B-B (D72A)": None},
         ("rule_ol_box_bars", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc"), "Section B-B (D72A)": None},
         ("rule_ol_box_bars", "HLB"): {"*": ("wall_lower", "below-top horiz @6\" oc"), "Section B-B (D72A)": None},
+        # DRAFT marks (owner 2026-11-08): no drawn steel to tag until Dane
+        # corrects them, so they carry no leader on either section.
+        ("rule_ol_pipe_bars", "VBC"): {"*": None, "Section B-B (D72A)": None},
+        ("rule_ol_pipe_bars", "EFC"): {"*": None, "Section B-B (D72A)": None},
+        ("rule_ol_pipe_bars", "EEH"): {"*": None, "Section B-B (D72A)": None},
+        ("rule_ol_pipe_bars", "EEV"): {"*": None, "Section B-B (D72A)": None},
         ("rule_ol_ext_bars", "EU"):  {"*": None, "Section B-B (D72A)": None},
         ("rule_ol_ext_bars", "ETL"): {"*": None, "Section B-B (D72A)": None},
         ("rule_ol_ext_bars", "ETT"): {"*": None, "Section B-B (D72A)": None},

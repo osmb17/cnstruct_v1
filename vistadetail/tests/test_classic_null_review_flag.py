@@ -68,7 +68,8 @@ def test_go_and_ol_absent_flags_are_empty_and_real_flags_stay():
     assert go["401"] == go["402"] == ""                       # GO: no GDO note
     assert gdo["401"] and gdo["402"]                          # GDO keeps its note
     # OL's own 6 flags kept, plus the Type 16 floor Z-bar (flagged pending Dane)
-    assert sum(1 for f in ol.values() if f) == 7
+    # and the four DRAFT marks (owner 2026-11-08), every one flagged
+    assert sum(1 for f in ol.values() if f) == 11
     assert all(f == "" for m, f in ol.items() if m in {"S500", "S501", "500", "501", "401", "402"})
     assert all(gol.values())                                  # GOL stays plan-derived
 

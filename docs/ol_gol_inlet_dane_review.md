@@ -234,3 +234,40 @@ the legs) is the vertical rise, so the notes' letters agree with the chart.
    although the real bends are shallower than 90°. Confirm the shop convention.
 6. **Low inlets.** When H + 6" − 2'-3" − 20" ≤ 0 (H ≤ 3'-5"), there is no rise
    and the bar isn't emitted; the reasoning log says why.
+
+## UPDATE 2026-11-08 — owner answers (for the Dane meeting)
+
+Decisions from the owner on the open OL items above, and what the engine now
+does about each.  Nothing here is Dane-confirmed; the point is to put real
+rows on the barlist, flagged, so he can correct them.
+
+| # | Open item | Decision | Engine |
+|---|---|---|---|
+| 1 | Vertical qty (his 25 vs our 32) | Emit 32, flag it | Unchanged qty 32; the flag now says it is deliberate and that his count decides |
+| 2 | Four marks not generated (mk504-507) | Do the best we can, flagged | **Emitted as DRAFT rows**, see below |
+| 3 | Type 19 leg letters (his H vs chart C) | The chart is right | No code change; we keep B, C, D, K, O |
+| 4 | Spliced-horizontal count | Flag it | EHS carries its own flag: the count is a fit to one number |
+| 5 | Barlists for OL and GOL | Later | Still the real fix; every DRAFT row is replaced by his numbers |
+| 6 | Extension bar model | Yes, keep it | U-bars @5, top slab @10 each way, longitudinals L + 15" unchanged (flags stay until his barlist) |
+
+**GOL box footprint.** The D72A TYPE GOL plan (page 228) dimensions
+`T | 2'-11 3/8" | T` along the curb, which confirms the 2'-11 3/8" interior in
+that direction.  It does not show the other direction; Section E-E's 4'-6"
+(question G1) is still open.
+
+### The four DRAFT marks (rule `*_pipe_bars`, emitted last)
+Dane's 7-31 barlist is not in this repo, so these are inferred from geometry
+the engine already holds and the D72A callouts.  Each carries a review flag
+starting `DRAFT`.  They are emitted from the last rule so no existing mark
+number moves (bar marks are numbered in emission order within a size).
+
+| Row | His mark | Basis (all inferred) |
+|---|---|---|
+| `VBC` | 504, bottom-right-corner verticals | 2 extra verticals at the extension-opening corners, same L-bar as the ring verticals |
+| `EFC` | 505, chamfer floor bars | Type 19 at 10 deg: K = 6" each end, B = D = ceil(K / cos 10) = 7", C = O - 2K, O = extension span, @5 along L; no bend deduction (shallow bends) |
+| `EEH` / `EEV` | 506 / 507, right-side section mats | Extension end-wall mat, #5 @5 each way (the GOL C-C callout reads `#5 @ 5 EACH WAY`): horizontals span the width, verticals the depth |
+
+**Questions these draft rows put to Dane:** how many corner verticals and at
+which corners; the real Type 19 legs and count; which wall the section mats
+sit on and their spacing; and whether a shallow Type 19 bend takes a
+deduction.  No drawn view tags any of them yet.

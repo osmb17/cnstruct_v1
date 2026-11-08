@@ -1477,7 +1477,9 @@ class TestOLSectionDD:
         # extension / pipe / width-wall rows are explicitly off
         raw = bar_zones.BAR_ZONES["OL Inlet"]
         off = {m for (_, m), spec in raw.items() if spec.get("*") is None}
-        assert off == {"HWT", "HWB", "EU", "ETL", "ETT", "EL", "EHS", "EZ", "PO", "PH"}
+        # + the four DRAFT marks (owner 2026-11-08): no drawn steel, so off here
+        assert off == {"HWT", "HWB", "EU", "ETL", "ETT", "EL", "EHS", "EZ", "PO", "PH",
+                       "VBC", "EFC", "EEH", "EEV"}
         t = TEMPLATE_REGISTRY["OL Inlet"]
         raw_in = {f.name: f.default for f in t.inputs if f.default is not None}
         raw_in["pipe_dia_in"] = 30

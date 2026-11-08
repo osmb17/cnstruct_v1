@@ -1006,9 +1006,9 @@ class TestOLGOLInlets:
 
     def test_ol_unresolved_marks_not_invented_or_announced(self, capsys):
         """Four marks on the reference barlist have an unconfirmed basis.
-        We emit nothing for them (a missing bar an estimator adds beats an
-        invented one), and the warning was removed at Waldo's request
-        (2026-09-25); the item is tracked in docs/ol_gol_inlet_dane_review.md."""
+        Since 2026-11-08 they ARE emitted, as flagged DRAFT rows (see
+        TestOLGOLDraftMarks); the 2026-09-25 rule that no loud "NOT generated"
+        warning is printed still holds."""
         self._rows("OL Inlet")
         assert "4 marks from the reference barlist are NOT generated" not in \
             capsys.readouterr().out
@@ -7229,3 +7229,66 @@ class TestOLGOLFloorZBar:
                     if "<BendID>16</BendID>" in i)
         dims = dict(re.findall(r"<DimID>([A-Z])</DimID>\s*<Length>([^<]*)<", item))
         assert dims == {"C": "1-8", "D": "5-1", "E": "1-3", "K": "3-1"}
+
+
+class TestOLGOLDraftMarks:
+    """Owner 2026-11-08: emit the four marks of Dane's 7-31 OL barlist whose
+    basis was never established, flagged, so he can correct them.  They are
+    inferred (no barlist in the repo): corner verticals (mk504), Type 19
+    chamfer floor bars (mk505), extension end-wall mat (mk506/507)."""
+
+    DRAFT = ("VBC", "EFC", "EEH", "EEV")
+
+    @staticmethod
+    def _rows(name="OL Inlet", **over):
+        tpl = TEMPLATE_REGISTRY[name]
+        raw = {f.name: str(f.default) for f in tpl.inputs}
+        raw.update({k: str(v) for k, v in over.items()})
+        return generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
+
+    @pytest.mark.parametrize("name", ["OL Inlet", "GOL Inlet"])
+    def test_four_draft_marks_are_emitted_and_flagged(self, name):
+        by = {r.rule_mark: r for r in self._rows(name)}
+        for m in self.DRAFT:
+            assert m in by, f"{name} draft mark {m} missing"
+            assert by[m].review_flag.startswith("DRAFT"), by[m].review_flag
+            assert "DRAFT" in by[m].notes
+
+    @pytest.mark.parametrize("pipe", [0, 30])
+    def test_drafts_come_last_so_no_existing_mark_is_renumbered(self, pipe):
+        """Bar marks are numbered in emission order, so the drafts must be the
+        last four rows, after the Z-bar and after any pipe rows (PO / PH)."""
+        marks = [r.rule_mark for r in self._rows(pipe_dia_in=pipe)]
+        assert marks[-4:] == list(self.DRAFT)
+        if pipe:
+            assert marks.index("PH") < marks.index("VBC")
+        assert marks.index("EZ") < marks.index("VBC")
+
+    def test_type19_chamfer_bar_geometry(self):
+        """K = 6", B = D = ceil(K / cos 10deg) = 7", C = O - 2K, stock B + C + D."""
+        r = {x.rule_mark: x for x in self._rows()}["EFC"]
+        assert r.bend_type == "19"
+        assert (r.leg_k_in, r.leg_b_in, r.leg_d_in) == (6.0, 7.0, 7.0)
+        assert r.leg_o_in == 30.0 and r.leg_c_in == 18.0          # 2'-6" span, T=6"
+        assert r.length_in == pytest.approx(7 + 18 + 7)
+        assert r.qty == 17                                          # floor(84/5) + 1
+
+    def test_end_wall_mat_is_number5_at_5_each_way(self):
+        by = {x.rule_mark: x for x in self._rows()}
+        assert (by["EEH"].size, by["EEH"].qty, by["EEH"].length_in) == ("#5", 5, 30.0)
+        assert (by["EEV"].size, by["EEV"].qty, by["EEV"].length_in) == ("#5", 7, 24.0)
+
+    def test_ring_verticals_stay_32_and_flagged(self):
+        """Owner 2026-11-08: emit 32 and flag it; Dane's 25 decides later."""
+        vb = {x.rule_mark: x for x in self._rows()}["VB"]
+        assert vb.qty == 32 and "32" in vb.review_flag
+
+    def test_spliced_horizontal_count_is_flagged_as_a_fit(self):
+        ehs = {x.rule_mark: x for x in self._rows()}["EHS"]
+        assert ehs.qty == 7 and "fit" in ehs.review_flag
+
+    def test_draft_marks_do_not_change_the_pre_existing_rows(self):
+        """Everything that was on the barlist before keeps its qty and length."""
+        by = {x.rule_mark: (x.qty, round(x.length_in, 3)) for x in self._rows()}
+        assert by["EZ"] == (7, 93.0)                                # 7'-9"
+        assert by["VB"] == (32, 100.0)                              # 8'-4"
