@@ -1956,6 +1956,15 @@ def _d80_row(span_ft: float, height_ft: float, cover_ft: int):
 _D80_LAYOUTS = {
     "small": {"B": [(0.510, 0.930)], "T1": (0.850, 0.862, 90), "T3": (0.850, 0.270, 90),
               "T2": (0.417, 0.042, 0), "S2": (0.603, 0.084, 0), "caption": (0.02, 0.16)},
+    # The plain small-span Complete Typical Section (no-haunch-bar base) also
+    # dimensions the INVERT a-bar's B: the upper of its two bottom dimension
+    # lines runs from the outer wall-bar line to the invert a-bar's end, the
+    # mirror of the roof's B. It was left blank; Dane wrote the B value on
+    # both (9-14 markup, HPSCAN_20260914044237792). The paving-notch base
+    # shares "small" but has no such slot, so it keeps the layout above.
+    "small-plain": {"B": [(0.510, 0.930), (0.498, 0.146)], "T1": (0.850, 0.862, 90),
+                    "T3": (0.850, 0.270, 90), "T2": (0.417, 0.042, 0),
+                    "S2": (0.603, 0.084, 0), "caption": (0.02, 0.16)},
     # 10-14 ft slots, traced on the Caltrans D80 "SPANS 10' THRU 14'" panel
     # (2026-09-19): top B runs from the roof a-bar's end line to the outside
     # face, bottom B likewise for the invert a-bar; S/4 runs from the centre
@@ -7717,7 +7726,7 @@ def _sect_box_culvert_typical() -> bytes | None:
     elif span_ft >= 10:
         filename, layout, zones = "typicalsectionsingleboxculvert10to14'.png", "10-14", None
     else:
-        filename, layout, zones = "Singleboxculvertdrawingnohaunchbar.png", "small", _D80_SMALL_SPAN_ZONES
+        filename, layout, zones = "Singleboxculvertdrawingnohaunchbar.png", "small-plain", _D80_SMALL_SPAN_ZONES
     # Live numbers in the blank slots; the bare trace only if the D80 table
     # has no row for the job (the section still ships, just undimensioned).
     return (_d80_live_png(filename, layout, span_ft, height_ft, cover_ft, zones=zones)
