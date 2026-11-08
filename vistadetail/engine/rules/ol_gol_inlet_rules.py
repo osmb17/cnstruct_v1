@@ -110,6 +110,92 @@ _EXT_SPLICE_IN: float = 24.0
 _PIPE_BAR_SIZE, _HOOP_SIZE = "#6", "#4"
 _PIPE_COVER_IN, _HOOP_LAP_IN = 3.0, 12.0
 
+# ---------------------------------------------------------------------------
+# Extension floor Z-bar -- bend Type 16 (Sections B-B OL / C-C GOL)
+#
+# The #5 @ 5 longitudinal in the sloped extension floor: it drops E into the
+# box wall (Note 5's 15" lap), runs up the 10%-min floor as the diagonal D and
+# turns up the far end wall as C.  Rules from the 2026-11 engineering notes
+# ("For GOL and OL, Section B-B and Section C-C ... type 16 bend z-bar"):
+#
+#   E   = 15" always                         (= Note 5's 15" min lap)
+#   C   = 1'-6" or 2'-0" ("whatever")        -> an input, default 1'-6"
+#   run = L + 3" - 3'-3"     ("from bottom") -> chart H (perpendicular to C/E)
+#   rise = H_inlet + 6"(top) - 2'-3" - 20"   -> chart K (parallel to C/E)
+#   D   = sqrt(run^2 + rise^2)
+#
+# The notes write the run as "H" and the inlet height as "H" too; the code
+# keeps them apart (zb_run / h_in).  With C and E vertical, the chart's H
+# (offset across the legs) is the horizontal run and K (offset along the
+# legs) is the vertical rise, so the notes' letters match the Type 16 chart.
+# BarRow has no H column, so the run rides in the notes; K, C, D, E are
+# columns and reach aSa.  The 2'-0" right angle the notes also mention is NOT
+# emitted: which bar family carries it is not established (Dane question).
+# ---------------------------------------------------------------------------
+_ZB_SIZE, _ZB_SP = "#5", 5.0          # "#5 @ 5" on the sloped floor
+_ZB_E_IN: float = 15.0                # E always 15" (Note 5 lap)
+_ZB_C_CHOICES: tuple[float, ...] = (18.0, 24.0)
+_ZB_RUN_ADD, _ZB_RUN_DED = 3.0, 39.0  # run = L + 3" - 3'-3"
+_ZB_TOP_ADD, _ZB_TOP_DED, _ZB_LOW_DED = 6.0, 27.0, 20.0  # rise = H + 6" - 2'-3" - 20"
+_ZB_REVIEW = (
+    "Type 16 Z-bar from the 2026-11 engineering notes; count = floor(extension "
+    "bar span / 5) + 1 (bottom-mat convention) and the run's L basis pending "
+    "Dane — see docs/ol_gol_inlet_dane_review.md")
+
+
+def zbar_dims(ext_len_in: float, h_in: float, c_in: float) -> dict[str, float]:
+    """Type 16 Z-bar legs for an OL/GOL extension floor (inches).
+
+    ``ext_len_in`` is the plan L, ``h_in`` the inlet height H, ``c_in`` the end
+    leg C (1'-6" or 2'-0").  Returns run (chart H), rise (chart K), D, C, E.
+    D is the exact hypotenuse; callers round it for fabrication.
+    """
+    run = ext_len_in + _ZB_RUN_ADD - _ZB_RUN_DED
+    rise = h_in + _ZB_TOP_ADD - _ZB_TOP_DED - _ZB_LOW_DED
+    return {"run": run, "rise": rise, "d": math.hypot(run, rise),
+            "c": c_in, "e": _ZB_E_IN}
+
+
+def _zbar_rows(p: Params, log: ReasoningLogger, label: str,
+               rule: str) -> list[BarRow]:
+    """The extension-floor Type 16 Z-bar, or nothing when it cannot exist."""
+    c_in = float(getattr(p, "zbar_c_in", _ZB_C_CHOICES[0]))
+    if not any(abs(c_in - v) < 1e-9 for v in _ZB_C_CHOICES):
+        log.warn(
+            f"{label} Z-bar skipped: C = {fmt_inches(c_in)} is not one of the "
+            f"documented end legs (1'-6\" or 2'-0\").", source=f"{label}ExtBars")
+        return []
+    z = zbar_dims(p.ext_len_in, p.h_in, c_in)
+    if z["run"] <= 0 or z["rise"] <= 0:
+        log.warn(
+            f"{label} Z-bar skipped: run L+3\"-3'-3\" = {fmt_inches(z['run'])}, "
+            f"rise H+6\"-2'-3\"-20\" = {fmt_inches(z['rise'])}; the Type 16 "
+            f"rules need both positive (H too low or L too short).",
+            source=f"{label}ExtBars")
+        return []
+    d_in = float(math.ceil(z["d"]))           # whole inch, like every bar here
+    stock = z["e"] + d_in + c_in - bend_reduce("shape_2", _ZB_SIZE)
+    qty = int(math.floor(p.ext_span / _ZB_SP)) + 1
+    log.step(
+        f"{label} floor Z-bar (Type 16) {_ZB_SIZE}@{_ZB_SP:.0f}: "
+        f"run(H) = L({fmt_inches(p.ext_len_in)}) + 3\" - 3'-3\" = "
+        f"{fmt_inches(z['run'])}; rise(K) = H({fmt_inches(p.h_in)}) + 6\" - "
+        f"2'-3\" - 20\" = {fmt_inches(z['rise'])}; D = sqrt(H^2 + K^2) = "
+        f"{z['d']:.2f}\" -> {fmt_inches(d_in)}; E {fmt_inches(z['e'])} + D + "
+        f"C {fmt_inches(c_in)} - 2 bends = {fmt_inches(stock)}; qty = "
+        f"floor({fmt_inches(p.ext_span)}/5)+1 = {qty}",
+        source=f"{label}ExtBars")
+    return [BarRow(
+        mark="EZ", size=_ZB_SIZE, qty=qty, length_in=stock, shape="Z",
+        bend_type="16", leg_c_in=c_in, leg_d_in=d_in, leg_e_in=z["e"],
+        leg_k_in=z["rise"],
+        notes=(f"Extension floor Z-bar @{_ZB_SP:.0f}oc (Type 16): "
+               f"H(=L+3\"-3'-3\"={fmt_inches(z['run'])}) "
+               f"K(=H+6\"-2'-3\"-20\"={fmt_inches(z['rise'])}) "
+               f"D=sqrt(H^2+K^2), E=15\" into box wall (Note 5)"),
+        source_rule=rule, review_flag=_ZB_REVIEW)]
+
+
 _PLAN_DERIVED = (
     "PLAN-DERIVED from D72A + Table C (D72G) — no verified barlist for "
     "OL/GOL yet; counts are best-effort, pending review"
@@ -339,6 +425,8 @@ def _ext_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         leg_b_in=splice_len - _CORNER_LEG,
         notes=f"Extension horizontal @{_TOP_SP:.0f}oc, splice + lap into box (Note 5)",
         source_rule=rule, review_flag=_PLAN_DERIVED))
+
+    rows.extend(_zbar_rows(p, log, label, rule))
 
     log.step(
         f"{label} extension (L={ext_in / 12:g}', depth {fmt_inches(depth)}): "

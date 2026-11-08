@@ -179,3 +179,52 @@ questions that block drawing one:
 4. Does the GOL extension get its own section (channel U-bars, top slab
    mat, longitudinals)? None of the extension rows has a drawn view on
    either OL or GOL yet.
+
+## UPDATE 2026-11-07 — extension floor Z-bar (bend Type 16)
+
+Source: the engineering notes "For GOL and OL, Section B-B and Section C-C,
+we have a type 16 bend z-bar" (two handwritten pages plus two sticky notes),
+checked against D72A Sections B-B (OL) and C-C (GOL).
+
+**Which bar it is.** On both sections, the bar is the `#5 @ 5` longitudinal in
+the sloped (10% min) extension floor:
+- it drops into the box wall for Note 5's 15" minimum lap (**E**),
+- runs up the slope (**D**),
+- and turns up the far end wall (**C**).
+
+The engine didn't generate this bar before. It now emits it as mark `EZ` on
+both OL and GOL.
+
+**Rules implemented as written:**
+
+| Leg | Rule | OL default (L=7', H=6'-6") |
+|---|---|---|
+| E | 15" always (= Note 5) | 1'-3" |
+| C | 1'-6" or 2'-0", "whatever". New input `zbar_c_in`, default 1'-6" | 1'-6" |
+| run (chart **H**) | L + 3" − 3'-3" ("from bottom") | 4'-0" |
+| rise (chart **K**) | H + 6" (top) − 2'-3" − 20" | 3'-1" |
+| D | √(run² + rise²), rounded up to the inch | 5'-1" (60.6") |
+| stock | E + D + C − 2 bends (#5) | 7'-7" |
+
+**A note on the letters.** The notes write both the run and the inlet height
+as "H"; the code keeps them separate. With C and E vertical, the Type 16
+chart's H (offset across the legs) is the horizontal run and K (offset along
+the legs) is the vertical rise, so the notes' letters agree with the chart.
+
+**Open — for Dane**
+1. **Which L the run uses.** D72A dimensions L from the box's outer face to
+   the end of the extension. At L = 7' the rule gives a 4'-0" run, but the Z
+   sketch says the run is "usually 20"". Is the L in "L + 3" − 3'-3"" the plan
+   L (7/10/14/21'), or another length?
+2. **Count.** We use floor(extension bar span / 5) + 1, the convention his
+   reference barlist confirmed for the box bottom mat. Confirm for the floor.
+3. **The 2'-0" right angle.** The notes mention "a 2' right angle on the Z
+   bar", and separately a bar of `L + 3" + 3" + 2' tail`. Which bar family
+   carries each? **Neither is emitted** until that's clear. The C = 2'-0"
+   choice already covers a 2'-0" end leg on the Z-bar itself.
+4. **H in the aSa file.** BarRow has no H column, so the run is printed in
+   the notes. C, D, E and K are exported. Does Pinnacle need H for a Type 16?
+5. **Bend deduction.** Both bends use the standard 90° deduction (2 × #5),
+   although the real bends are shallower than 90°. Confirm the shop convention.
+6. **Low inlets.** When H + 6" − 2'-3" − 20" ≤ 0 (H ≤ 3'-5"), there is no rise
+   and the bar isn't emitted; the reasoning log says why.
