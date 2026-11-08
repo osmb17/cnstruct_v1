@@ -71,7 +71,7 @@ function Harness({ onPending, onFillSpy }: { onPending: (p: string[]) => void; o
   const [values, setValues] = useState<Record<string, FormValue>>(START)
   return (
     <>
-      <CageCallout values={values} labels={LABELS} onPendingChange={onPending}
+      <CageCallout values={values} labels={LABELS} defaults={START} onPendingChange={onPending}
         onFill={(f) => { onFillSpy(f); setValues((v) => ({ ...v, ...f })) }} />
       {Object.keys(START).map((k) => (
         <input key={k} aria-label={`form ${k}`} value={String(values[k])}
@@ -212,6 +212,52 @@ describe('CageCallout', () => {
     fireEvent.click(apply)
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(onFill).not.toHaveBeenCalled()
+  })
+
+  it('a quantity typed before Apply is kept, not overwritten, and the conflict holds Generate', async () => {
+    const { onFill, run, form, lastPending } = setup()
+    fireEvent.change(form('vert_count'), { target: { value: '8' } })   // detailer typed 8
+    await run(EX8)                                                     // callout says 4
+    expect(form('vert_count').value).toBe('8')
+    expect(onFill.mock.calls[0][0]).not.toHaveProperty('vert_count')
+    const filled = screen.getByText(/Filled from callout/).parentElement!
+    expect(filled.textContent).not.toContain('Number of Vertical Bars')
+    const kept = screen.getByTestId('kept-vert_count')
+    expect(kept.textContent).toContain('The callout says 4; the form keeps your typed 8')
+    await waitFor(() => expect(lastPending()).toEqual(
+      ['Cage or hole size', 'Number of Vertical Bars (typed vs callout)']))
+    expect(form('ring_bar_size').value).toBe('#3')    // an untouched default is still filled
+  })
+
+  it.each([
+    ['Keep 8 (typed)', '8', /✓ Kept typed 8/],
+    ['Use 4 (callout)', '4', /✓ Applied callout 4/],
+  ])('the typed-vs-callout choice "%s" settles it', async (button, want, done) => {
+    const { run, form, lastPending } = setup()
+    fireEvent.change(form('vert_count'), { target: { value: '8' } })
+    await run(EX8)
+    fireEvent.click(screen.getByRole('button', { name: button }))
+    expect(form('vert_count').value).toBe(want)
+    expect(screen.getByText(done)).toBeTruthy()
+    await waitFor(() => expect(lastPending()).toEqual(['Cage or hole size']))
+  })
+
+  it('a typed value equal to the callout (4.0 vs 4) is not a conflict', async () => {
+    const { onFill, run, form } = setup()
+    fireEvent.change(form('vert_count'), { target: { value: '4.0' } })
+    await run(EX8)
+    expect(screen.queryByTestId('kept-vert_count')).toBeNull()
+    expect(onFill.mock.calls[0][0]).toHaveProperty('vert_count', '4')
+    expect(form('vert_count').value).toBe('4')
+  })
+
+  it('editing the kept field by hand after Apply settles the conflict', async () => {
+    const { run, form, lastPending } = setup()
+    fireEvent.change(form('vert_count'), { target: { value: '8' } })
+    await run(EX8)
+    fireEvent.change(form('vert_count'), { target: { value: '10' } })
+    await waitFor(() => expect(lastPending()).toEqual(['Cage or hole size']))
+    expect(form('vert_count').value).toBe('10')
   })
 
   it('clears the pending list when it unmounts (template switched away)', async () => {

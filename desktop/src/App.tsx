@@ -1749,6 +1749,8 @@ export default function App() {
               values={values}
               onPendingChange={onCalloutPending}
               labels={Object.fromEntries(schema.inputs.map((f) => [f.name, f.label]))}
+              defaults={seedFormValues(schema.inputs)}
+              formatFills={(fills) => formatFills(schema.inputs, fills)}
               onFill={(fills) => setValues((v) => ({ ...v, ...formatFills(schema.inputs, fills) }))} />
           )}
 

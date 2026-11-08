@@ -28,6 +28,13 @@ interface Props {
   values?: Record<string, FormValue>
   /** Field name -> form label, so the receipt names fields the way the form does. */
   labels?: Record<string, string>
+  /** Template defaults by field. A form value that differs from its default
+   *  was entered by the detailer; Apply never overwrites it with a different
+   *  callout value -- it keeps the typed value and asks which one governs. */
+  defaults?: Record<string, FormValue>
+  /** How the form shows a filled value (feet-inch fields read 2 as 2'-0"),
+   *  so a typed value is compared with the callout's in the same form. */
+  formatFills?: (fills: Record<string, FormValue>) => Record<string, FormValue>
   /** Open callout items (short labels) and the form fields they are about;
    *  both empty when nothing is waiting. Pass a stable function. */
   onPendingChange?: (pending: string[], fields: string[]) => void
@@ -47,15 +54,27 @@ function toFills(fields: Record<string, string | number>): Record<string, FormVa
   return fills
 }
 
-const shown = (v: FormValue | undefined) => (v === undefined || v === '' ? '' : String(v))
+const shown = (v: FormValue | undefined) => (v === undefined || v === null || v === '' ? '' : String(v))
+
+/** Same value as the form shows it: numerically for numbers ("6" == "6.0"). */
+function sameValue(a: string, b: string): boolean {
+  const x = Number(a), y = Number(b)
+  if (a.trim() !== '' && b.trim() !== '' && Number.isFinite(x) && Number.isFinite(y)) return x === y
+  return a.trim() === b.trim()
+}
+
+/** A typed form value the callout disagrees with: kept, not overwritten. */
+interface Kept { typed: string; callout: string }
 
 interface Item { key: string; title: string; fields: string[] }
 
-export default function CageCallout({ onFill, values = {}, labels = {}, onPendingChange }: Props) {
+export default function CageCallout({ onFill, values = {}, labels = {}, defaults = {}, formatFills = (f) => f,
+                                      onPendingChange }: Props) {
   const [text, setText] = useState('')
   const [result, setResult] = useState<CageCalloutResult | null>(null)
   const [error, setError] = useState('')
   const [resolved, setResolved] = useState<Record<string, string>>({})
+  const [kept, setKept] = useState<Record<string, Kept>>({})
   // Form values at the moment of Apply, for the fields the callout did NOT
   // fill: a later change to one of them is a decision made by hand.
   const [snapshot, setSnapshot] = useState<Record<string, string>>({})
@@ -80,7 +99,23 @@ export default function CageCallout({ onFill, values = {}, labels = {}, onPendin
       for (const c of r.needs_confirmation ?? []) for (const f of c.fields) snap[f] = shown(values[f])
       for (const m of r.missing ?? []) snap[m.field] = shown(values[m.field])
       const fills = toFills(r.fields)
+      // A value the detailer typed (not the template default) is never
+      // replaced by a different callout value: it is kept and offered as a
+      // choice, so a hand-entered quantity cannot disappear on Apply.
+      const keep: Record<string, Kept> = {}
+      const asShown = formatFills(fills)
+      for (const [k, v] of Object.entries(fills)) {
+        const cur = shown(values[k])
+        const typed = cur !== '' && !(k in defaults && sameValue(cur, shown(defaults[k])))
+        const callout = shown(asShown[k] ?? v)
+        if (typed && !sameValue(cur, callout) && !sameValue(cur, String(v))) {
+          keep[k] = { typed: cur, callout }
+          snap[k] = cur
+          delete fills[k]
+        }
+      }
       if (Object.keys(fills).length) onFill(fills)
+      setKept(keep)
       setSnapshot(snap)
       setResult(r)
       setResolved({})
@@ -97,7 +132,7 @@ export default function CageCallout({ onFill, values = {}, labels = {}, onPendin
     setResolved((r) => ({ ...r, [key]: how }))
   }
 
-  const filled = result ? Object.entries(result.fields) : []
+  const filled = result ? Object.entries(result.fields).filter(([k]) => !(k in kept)) : []
   const confirm = useMemo(() => result?.needs_confirmation ?? [], [result])
   const missing = useMemo(() => result?.missing ?? [], [result])
   const notes = result?.notes ?? []
@@ -105,7 +140,8 @@ export default function CageCallout({ onFill, values = {}, labels = {}, onPendin
   const items: Item[] = useMemo(() => [
     ...confirm.map((c) => ({ key: `confirm:${c.id}`, title: CONFIRM_TITLES[c.id] ?? 'Callout item', fields: c.fields })),
     ...missing.map((m) => ({ key: `missing:${m.field}`, title: labels[m.field] ?? m.label, fields: [m.field] })),
-  ], [confirm, missing, labels])
+    ...Object.keys(kept).map((f) => ({ key: `kept:${f}`, title: `${labels[f] ?? f} (typed vs callout)`, fields: [f] })),
+  ], [confirm, missing, kept, labels])
 
   const editedByHand = (it: Item) =>
     it.fields.length > 0 && it.fields.every((f) => shown(values[f]) !== snapshot[f])
@@ -228,6 +264,34 @@ export default function CageCallout({ onFill, values = {}, labels = {}, onPendin
                     <button type="button" className="btn-callout-option"
                       onClick={() => settle(key, `Confirmed ${formValue}`)}>
                       Confirm {formValue} for {label(m.field)}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+
+          {Object.entries(kept).map(([f, k]) => {
+            const key = `kept:${f}`
+            const done = status(items.find((it) => it.key === key)!)
+            return (
+              <div key={f} className={'cage-callout-confirm cage-callout-kept' + (done ? ' is-done' : '')}
+                data-testid={`kept-${f}`}>
+                <span className="cage-callout-tag cage-callout-tag--confirm">
+                  {done ? '✓ ' : 'Typed value kept · '}{label(f)}
+                </span>
+                <span>The callout says <b>{k.callout}</b>; the form keeps your typed <b>{k.typed}</b>. Which governs?</span>
+                {done ? (
+                  <div className="cage-callout-resolved">✓ {done}</div>
+                ) : (
+                  <div className="cage-callout-options">
+                    <button type="button" className="btn-callout-option"
+                      onClick={() => settle(key, `Kept typed ${k.typed}`)}>
+                      Keep {k.typed} (typed)
+                    </button>
+                    <button type="button" className="btn-callout-option"
+                      onClick={() => settle(key, `Applied callout ${k.callout}`, { [f]: k.callout })}>
+                      Use {k.callout} (callout)
                     </button>
                   </div>
                 )}
