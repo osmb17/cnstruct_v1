@@ -146,3 +146,36 @@ more likely to follow OL, its immediate sibling, but nothing confirms that.
    U-bar lines instead of two merged ones. The row merge keys on mark, which
    keeps them apart. Cosmetic, and it affects the whole GO/GT family, but a
    detailer would likely combine them.
+
+## Diagrams — 2026-11-06
+
+**OL Section D-D (D72A) is registered.** The parametric base built on
+2026-09-20 from the D72A D-D ink now ships with five bar marks, using the OS
+A-A anchor rules (D-D is the OS box cut across the 3'-0" width): 501 / 402
+(length-wall horizontals) on the left-wall dots, 400 on the wall bar line,
+S500 (3'-6" mat) on the in-page floor line, S501 (4'-0" mat) on an end-on
+dot. One OL-specific change: the left wall carries the INLET stub, so 400's
+target is the lowest run that clears the pipe crown and 402 stays a dot
+above it. Width-wall rows (500 / 401), every extension row (502, S400,
+S401, S502, 503) and the pipe-opening rows are explicitly OFF: D-D draws
+the extension opening and pipes as outline only, no steel. The base itself
+still needs Waldo's visual sign-off (it was parked for that); the draft PR
+is the review vehicle. Tests: `TestOLSectionDD`,
+`test_ol_dd_anchors_sit_on_drawn_steel_clear_of_the_inlet`.
+
+**GOL has no diagram, deliberately.** There is no traced GOL image in
+`static/diagrams/` and no parametric GOL section. `TestGOLNoInventedSection`
+keeps it that way until a base is drawn from the sheet and reviewed. Open
+questions that block drawing one:
+
+1. Which D72A section is the GOL box cut (Section E-E?), and is its steel
+   drawn the same as OS A-A / OL D-D (one vertical line per wall with a
+   1'-0" foot, horizontals end-on, mat in the page)?
+2. The GOL box footprint 3'-0" x 2'-11 3/8" is inferred (item 6 above).
+   A section drawn at that width would put the inference on a customer
+   drawing; confirm it first.
+3. GOL wall steel is #5 verticals @8 / #5 horizontals @6 per Table C.
+   Confirm against a GOL barlist before a drawing shows those spacings.
+4. Does the GOL extension get its own section (channel U-bars, top slab
+   mat, longitudinals)? None of the extension rows has a drawn view on
+   either OL or GOL yet.

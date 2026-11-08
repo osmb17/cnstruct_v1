@@ -6304,7 +6304,9 @@ def _plan_os() -> bytes | None:
 # the OUTLET (6" Max above the slab) and a full-height curb-side wall with
 # the face angle / curb support (no 7" curb opening). T is the engine's
 # OL rule (max(plan T by L, wall_thick_in)), imported, never re-derived.
-# NOT REGISTERED: base pending Waldo's visual approval (no zones, no marks).
+# Registered 2026-11-06 with the OS A-A anchor rules (the D-D cut is the OS
+# box): box rows only. The extension and pipe rows are not drawn on D-D, so
+# they are OFF here. Base still awaits Waldo's visual sign-off.
 _OL_OPEN_DROP_IN = 11.0      # extension opening top below the frame (plan: 11")
 _OL_EXT_W_IN = 24.0          # 2'-0" extension channel interior
 _OL_CHAMFER_IN = 5.0         # the 1:1 turns at the opening's outlet side
@@ -6321,9 +6323,9 @@ def _ol_t_in(ext_len_ft: float, wall_thick_in: float) -> float:
 def _ol_box_section_dd_png(*, title: str, t_in: float, h_in: float,
                            ext_len_ft: float, top_sp_in: float = 6.0,
                            below_sp_in: float = 6.0, mat_sp_in: float = 5.0,
-                           h_ft: float | None = None) -> bytes:
+                           h_ft: float | None = None, zones: bool = True) -> bytes:
     """D72A Section D-D for the OL, in inches. Reinforcement ink only where
-    the sheet draws it; no zones are registered here yet."""
+    the sheet draws it; anchors sit on that ink (OS A-A rules)."""
     W, T = _OS_W_INT_IN, float(t_in)
     slab = _OS_SLAB_MIN_IN
     y_slab_top = slab
@@ -6423,11 +6425,31 @@ def _ol_box_section_dd_png(*, title: str, t_in: float, h_in: float,
             ys.append(y); y -= below_sp_in
         ax.scatter([x] * len(ys), ys, s=26, color=_REBAR, zorder=6)
         return ys
-    wall_dots(xb_l - 1.6); wall_dots(xb_r + 1.6)
+    left_dots = wall_dots(xb_l - 1.6); wall_dots(xb_r + 1.6)
     xs, x = [], x_li + 3.0
     while x <= x_ri - 3.0 + 0.1:
         xs.append(x); x += mat_sp_in
     ax.scatter(xs, [y_mat] * len(xs), s=26, color=_REBAR, zorder=6)
+
+    # -- bar-mark anchors: the OS A-A placement (Waldo, 2026-09-20) on the
+    # left wall, which is the INLET wall here. Every anchor is a point of the
+    # steel just drawn.
+    if zones:
+        ld = left_dots
+        zone(ax, "wall_upper", xb_l - 1.6, ld[1], kind="dot", approach="left")
+        lower = [y for y in ld if y < y_top - _OS_TOP_ZONE_IN]
+        # Unlike the OS, this wall carries the INLET stub (and its label).
+        # The vertical's target is the lowest clean run between two dots
+        # that clears the pipe crown + label; 402 then sits on a dot at
+        # least one dot above that run (the OS choice when it already is).
+        crown = y_fl_l + ph + 8.0
+        pairs = [(k, (a + b) / 2) for k, (a, b) in enumerate(zip(lower, lower[1:])) if (a + b) / 2 > crown]
+        k_run, y_run = pairs[-1] if pairs else (len(lower) - 2, (lower[-2] + lower[-1]) / 2)
+        i_low = min(len(lower) - 1, max(0, len(lower) // 2 - 1), max(0, k_run - 1))
+        zone(ax, "wall_lower", xb_l - 1.6, lower[i_low], kind="dot", approach="left")
+        zone(ax, "wall_perimeter", xb_l, y_run, kind="vline", approach="left")
+        zone(ax, "floor_across", (xs[1] + xs[2]) / 2, y_mat, kind="hline", approach="below")
+        zone(ax, "floor", xs[-1], y_mat, kind="dot", approach="below")
 
     # -- dimensions -----------------------------------------------------------
     def dim_h(xa, xb, y, txt, fs=_FS_T, above=False):
@@ -8155,6 +8177,7 @@ _SECTION_VIEW_FN: dict[str, list] = {
     # per-type geometry on it) — see the note in _sect_gt_aa.
     "GO Inlet":          [("Section A-A (D72E)", _sect_go_aa)],
     "OS Inlet":          [("Section A-A (D72A)", _sect_os_aa)],
+    "OL Inlet":          [("Section D-D (D72A)", _sect_ol_dd)],
     "GDO Inlet":         [("Section B-B (D72E)", _sect_gdo_bb)],
     "GT1 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
     "GT2 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],

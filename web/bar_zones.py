@@ -881,6 +881,29 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_os_horizontals", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc"), "Standard Plan (D72A)": None},
         ("rule_os_horizontals", "HLB"): {"*": ("wall_lower", "below-top horiz @8\" oc"), "Standard Plan (D72A)": None},
     },
+    # OL Inlet (D72A) Section D-D: the OS box cut across the 3'-0" width
+    # (docs/ol_gol_inlet_dane_review.md: "dimensionally identical"), so the
+    # OS A-A reading carries over row for row: the 3'-6" length-wall
+    # horizontals (HLT/HLB) are the wall dots, the width-wall rows are not in
+    # the page, BM1 (3'-6") lies in the page, BM2 (4'-0") is end-on. D-D
+    # draws the extension opening and the pipes as outline only -- no
+    # extension or pipe steel -- so those rows carry no mark on it.
+    "OL Inlet": {
+        ("rule_ol_box_bars", "BM1"): {"*": ("floor_across", "bottom mat 3'-6\" @5\" oc, in the page")},
+        ("rule_ol_box_bars", "BM2"): {"*": ("floor", "bottom mat 4'-0\" @5\" oc, end-on")},
+        ("rule_ol_box_bars", "VB"):  {"*": ("wall_perimeter", "verts @6\" oc, 1' foot")},
+        ("rule_ol_box_bars", "HWT"): {"*": None},
+        ("rule_ol_box_bars", "HWB"): {"*": None},
+        ("rule_ol_box_bars", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc")},
+        ("rule_ol_box_bars", "HLB"): {"*": ("wall_lower", "below-top horiz @6\" oc")},
+        ("rule_ol_ext_bars", "EU"):  {"*": None},
+        ("rule_ol_ext_bars", "ETL"): {"*": None},
+        ("rule_ol_ext_bars", "ETT"): {"*": None},
+        ("rule_ol_ext_bars", "EL"):  {"*": None},
+        ("rule_ol_ext_bars", "EHS"): {"*": None},
+        ("rule_ol_pipe_bars", "PO"): {"*": None},
+        ("rule_ol_pipe_bars", "PH"): {"*": None},
+    },
     "GDO Inlet": {
         # PLAN SHEET: NO VISIBLE REINFORCEMENT = NO BAR MARK (2026-09-20),
         # same reading as the GO plan: every row explicitly OFF there.
