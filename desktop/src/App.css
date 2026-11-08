@@ -6168,3 +6168,15 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .instance-choice-list { list-style: none; margin: 6px 0; padding: 0; }
 .instance-choice-list li { margin: 4px 0; }
 .instance-choice-actions { display: flex; gap: 8px; margin-top: 6px; }
+
+/* The mark is a button (home -> structure templates); it must still read as the mark. */
+.topbar button.logo, .app .topbar button.logo {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--cn-font-app);
+  line-height: inherit;
+}
+.topbar button.logo:hover { opacity: 0.72; }
+.topbar button.logo:focus-visible { outline: 2px solid var(--cn-ink); outline-offset: 3px; border-radius: 2px; }

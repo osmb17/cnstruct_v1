@@ -273,3 +273,12 @@ describe('Bid Search (top bar)', () => {
     expect(topbar().getByRole('button', { name: /jobs and history/i })).toBeTruthy()   // phone Jobs untouched
   })
 })
+
+describe('CNSTRUCT mark (top bar)', () => {
+  it('is the way home: one click opens the structure templates', async () => {
+    await mountApp()
+    expect(screen.queryByRole('navigation', { name: 'Structure selection' })).toBeNull()
+    fireEvent.click(topbar().getByRole('button', { name: /back to the structure templates/i }))
+    expect(await screen.findByRole('navigation', { name: 'Structure selection' })).toBeTruthy()
+  })
+})
