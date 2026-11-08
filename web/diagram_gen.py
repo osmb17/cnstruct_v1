@@ -1946,6 +1946,32 @@ def _d80_row(span_ft: float, height_ft: float, cover_ft: int):
     return row
 
 
+def _fmt_dim(total_in) -> str:
+    """fmt_inches for a dimension written on a drawing, with the zero inch a
+    detailer writes before a bare fraction: 12.5" reads 1'-0 1/2", not
+    1'-1/2". (fmt_inches itself drops the 0; it also feeds barlists and
+    exports, so it is left alone and only the D80 drawings use this.)"""
+    import re
+    s = fmt_inches(total_in)
+    m = re.fullmatch(r"(\d+)'-(\d+/\d+)\"", s)
+    return f"{m.group(1)}'-0 {m.group(2)}\"" if m else s
+
+
+# The paving-notch D80 base (Singleboxculvertdrawings.png) is the same trace
+# as the plain small-span base, pixel for pixel in the slabs and walls, but
+# its bottom chain stops after T2: the S/2 dimension line and its right
+# extension line were not traced, so the S/2 value floated. These are the
+# plain base's own, measured off its ink (axes fractions, y up): the S/2 line
+# from the shared T2/S2 extension line to the cut end, and the extension line
+# down from the invert soffit. Keyed by file so the plain base, which draws
+# them itself, is never drawn over.
+_D80_BASE_MISSING_DIMS = {
+    "Singleboxculvertdrawings.png": {
+        "S2": dict(x0=0.456, x1=0.748, y=0.077, ext_x=0.748, ext_y=(0.235, 0.057)),
+    },
+}
+
+
 # Where each D80 base leaves its dimension slots blank, in axes fractions
 # (y up). The two 1679 x 1780 bases (plain small-span, small-span with the
 # paving notch) are the same trace; the 3508 x 4961 10-14 ft bases are a
@@ -1956,6 +1982,15 @@ def _d80_row(span_ft: float, height_ft: float, cover_ft: int):
 _D80_LAYOUTS = {
     "small": {"B": [(0.510, 0.930)], "T1": (0.850, 0.862, 90), "T3": (0.850, 0.270, 90),
               "T2": (0.417, 0.042, 0), "S2": (0.603, 0.084, 0), "caption": (0.02, 0.16)},
+    # The plain small-span Complete Typical Section (no-haunch-bar base) also
+    # dimensions the INVERT a-bar's B: the upper of its two bottom dimension
+    # lines runs from the outer wall-bar line to the invert a-bar's end, the
+    # mirror of the roof's B. It was left blank; Dane wrote the B value on
+    # both (9-14 markup, HPSCAN_20260914044237792). The paving-notch base
+    # shares "small" but has no such slot, so it keeps the layout above.
+    "small-plain": {"B": [(0.510, 0.930), (0.498, 0.146)], "T1": (0.850, 0.862, 90),
+                    "T3": (0.850, 0.270, 90), "T2": (0.417, 0.042, 0),
+                    "S2": (0.603, 0.084, 0), "caption": (0.02, 0.16)},
     # 10-14 ft slots, traced on the Caltrans D80 "SPANS 10' THRU 14'" panel
     # (2026-09-19): top B runs from the roof a-bar's end line to the outside
     # face, bottom B likewise for the invert a-bar; S/4 runs from the centre
@@ -2015,17 +2050,26 @@ def _d80_live_png(filename: str, layout: str, span_ft: float, height_ft: float,
 
     # B sits above its dimension line; the T's carry their letter with the value.
     for (bx, by) in L["B"]:
-        _val(bx, by, f"B = {fmt_inches(row['B'])}", fs=10)
+        _val(bx, by, f"B = {_fmt_dim(row['B'])}", fs=10)
     for key in ("T1", "T2", "T3"):
         x, y, rot = L[key]
-        _val(x, y, f"{key} = {fmt_inches(row[key])}", fs=9, rot=rot)
+        _val(x, y, f"{key} = {_fmt_dim(row[key])}", fs=9, rot=rot)
     x, y, rot = L["S2"]
-    _val(x, y, f"S/2 = {fmt_inches(span_ft * 6)}", fs=9, rot=rot)
+    _val(x, y, f"S/2 = {_fmt_dim(span_ft * 6)}", fs=9, rot=rot)
     if "S4" in L:
         x, y, rot = L["S4"]
-        _val(x, y, f"S/4 = {fmt_inches(span_ft * 3)}", fs=9, rot=rot)
+        _val(x, y, f"S/4 = {_fmt_dim(span_ft * 3)}", fs=9, rot=rot)
     for (x, y, rot, txt) in L.get("fixed", ()):
         _val(x, y, txt, fs=9, rot=rot)
+    # Dimension lines the base itself is missing (its value is written above
+    # in the same slot): the plain base's own ink, re-drawn where it belongs.
+    for d in _D80_BASE_MISSING_DIMS.get(filename, {}).values():
+        ax.plot([d["ext_x"], d["ext_x"]], list(d["ext_y"]), color="black",
+                lw=0.7, zorder=4, transform=ax.transAxes)
+        ax.annotate("", xy=(d["x0"], d["y"]), xytext=(d["x1"], d["y"]),
+                    xycoords="axes fraction", textcoords="axes fraction", zorder=4,
+                    arrowprops=dict(arrowstyle="<|-|>", color="black", lw=0.7,
+                                    mutation_scale=9, shrinkA=0, shrinkB=0))
 
     if legacy_zones:
         # ---- Bar-tag zones (small-span trace) ----
@@ -2047,9 +2091,9 @@ def _d80_live_png(filename: str, layout: str, span_ft: float, height_ft: float,
     # fixed text -- only span, height and cover are things a user can set.
     cx, cy = L["caption"]
     for i, (fld, lbl, txt, val) in enumerate((
-            ("span_ft",  "Span",        f"SPAN S = {fmt_inches(span_ft*12)}",
+            ("span_ft",  "Span",        f"SPAN S = {_fmt_dim(span_ft*12)}",
              _fmt_dim_value("span_ft", span_ft)),
-            ("height_ft", "Height",     f"H = {fmt_inches(height_ft*12)}",
+            ("height_ft", "Height",     f"H = {_fmt_dim(height_ft*12)}",
              _fmt_dim_value("height_ft", height_ft)),
             ("max_earth_cover_ft", "Max earth cover",
              f"Cover = {int(cover_ft)}'-0\"", f"{int(cover_ft)}"))):
@@ -7717,11 +7761,104 @@ def _sect_box_culvert_typical() -> bytes | None:
     elif span_ft >= 10:
         filename, layout, zones = "typicalsectionsingleboxculvert10to14'.png", "10-14", None
     else:
-        filename, layout, zones = "Singleboxculvertdrawingnohaunchbar.png", "small", _D80_SMALL_SPAN_ZONES
+        filename, layout, zones = "Singleboxculvertdrawingnohaunchbar.png", "small-plain", _D80_SMALL_SPAN_ZONES
     # Live numbers in the blank slots; the bare trace only if the D80 table
     # has no row for the job (the section still ships, just undimensioned).
     return (_d80_live_png(filename, layout, span_ft, height_ft, cover_ft, zones=zones)
             or _static_section_png(filename, zones=zones))
+
+
+# Clear-span dimension for the D80 invert bases that do not draw one (the V
+# base does). Pixel coordinates on the 1800 x 1200 bases, measured off the
+# ink: x of the LEFT and RIGHT inside wall faces, and y of the roof's
+# underside, where the inside faces begin. Drawn like the V base's own S
+# dimension: extension lines on the inside faces, the dimension line 29 px
+# under the label, arrowheads on the extension lines.
+_D80_INVERT_SPAN = {
+    "flat":        (621, 1142, 238),
+    "trapezoidal": (618, 1190, 227),
+    "sloped":      (632, 1216, 276),
+}
+_D80_INVERT_SPAN_LABEL_Y = 90          # where the S label always sat
+_D80_INVERT_SPAN_LINE_DY = 29          # V base: dimension line under its label
+
+
+def _box_invert_span_dim(ax, profile, text, hotspot):
+    """S between the inside wall faces. Positions are on the 1800 x 1200
+    base and go in as axes fractions, like every other invert label: the
+    base is thumbnailed before imshow, so its pixel (data) coordinates are
+    not the measured ones."""
+    xl, xr, y_under = _D80_INVERT_SPAN[profile]
+    y_lab = _D80_INVERT_SPAN_LABEL_Y
+    y_dim = y_lab + _D80_INVERT_SPAN_LINE_DY
+
+    def fx(x):
+        return x / 1800
+
+    def fy(y):
+        return 1 - y / 1200
+
+    ink = dict(color="black", lw=0.6, zorder=4, transform=ax.transAxes)
+    for x in (xl, xr):                                   # extension lines
+        ax.plot([fx(x), fx(x)], [fy(y_dim - 17), fy(y_under)], **ink)
+    ax.annotate("", xy=(fx(xl), fy(y_dim)), xytext=(fx(xr), fy(y_dim)),
+                xycoords="axes fraction", textcoords="axes fraction", zorder=4,
+                arrowprops=dict(arrowstyle="<|-|>", color="black", lw=0.6,
+                                mutation_scale=7, shrinkA=0, shrinkB=0))
+    _hot(ax, fx((xl + xr) / 2), fy(y_lab), text, hotspot, transform=ax.transAxes,
+         ha="center", va="center", fontsize=9, color=_LABEL,
+         bbox=dict(facecolor="white", edgecolor="none", pad=2))
+
+
+# Roof (T1) and wall (T2) thickness on the Invert Profile sheet (Waldo,
+# 2026-11-07: "on the big invert profile add T1, T2 and span"). Pixel
+# positions on the 1800 x 1200 bases, measured off the ink:
+#   hx      x of the base's own H / T3 dimension line (T1 continues it up)
+#   roof    (top, underside) y of the roof slab
+#   wall    (outer, inner) x of the LEFT wall's faces
+#   bottom  y of the box's underside under that wall
+# Same placement as the D80 Complete Typical Section: T1 in the vertical
+# chain with H and T3, T2 under the wall with its value below the line.
+_D80_INVERT_THICKNESS = {
+    "flat":        dict(hx=452, roof=(163, 239), wall=(545, 621), bottom=838),
+    "v":           dict(hx=566, roof=(227, 302), wall=(648, 722), bottom=906),
+    "trapezoidal": dict(hx=434, roof=(145, 229), wall=(534, 618), bottom=911),
+    "sloped":      dict(hx=451, roof=(192, 279), wall=(547, 632), bottom=948),
+}
+
+
+def _box_invert_thickness_dims(ax, profile, t1_in, t2_in):
+    """T1 up the left chain, T2 under the left wall (axes fractions)."""
+    g = _D80_INVERT_THICKNESS[profile]
+
+    def fx(x):
+        return x / 1800
+
+    def fy(y):
+        return 1 - y / 1200
+
+    ink = dict(color="black", lw=0.6, zorder=4, transform=ax.transAxes)
+    arrow = dict(arrowstyle="<|-|>", color="black", lw=0.6, mutation_scale=7,
+                 shrinkA=0, shrinkB=0)
+    lab = dict(transform=ax.transAxes, ha="center", va="center", fontsize=9,
+               color=_LABEL, zorder=6, bbox=dict(facecolor="white", edgecolor="none", pad=2))
+    # T1: extension line off the roof top, dimension on the H line
+    hx, (top, under) = g["hx"], g["roof"]
+    ax.plot([fx(hx - 15), fx(g["wall"][0] - 8)], [fy(top), fy(top)], **ink)
+    ax.annotate("", xy=(fx(hx), fy(top)), xytext=(fx(hx), fy(under)),
+                xycoords="axes fraction", textcoords="axes fraction", zorder=4,
+                arrowprops=arrow)
+    ax.text(fx(hx - 42), fy((top + under) / 2), f"T1 = {_fmt_dim(t1_in)}",
+            rotation=90, **lab)
+    # T2: under the left wall, outer face to inner face, value below
+    (xo, xi), bot = g["wall"], g["bottom"]
+    y_dim = bot + 60
+    for x in (xo, xi):
+        ax.plot([fx(x), fx(x)], [fy(bot + 8), fy(y_dim + 17)], **ink)
+    ax.annotate("", xy=(fx(xo), fy(y_dim)), xytext=(fx(xi), fy(y_dim)),
+                xycoords="axes fraction", textcoords="axes fraction", zorder=4,
+                arrowprops=arrow)
+    ax.text(fx((xo + xi) / 2), fy(y_dim + 34), f"T2 = {_fmt_dim(t2_in)}", **lab)
 
 
 def _annotate_box_invert(ax, profile):
@@ -7747,19 +7884,23 @@ def _annotate_box_invert(ax, profile):
     positions = {'flat': (410, 500, 410, 800),
                  'v': (525, 550, 450, 865),
                  'trapezoidal': (390, 520, 305, 870),
-                 'sloped': (410, 565, None, None)}
+                 'sloped': (410, 565, 409, 905)}
     hx, hy, tx, ty = positions[profile]
-    label(hx, hy, f'H = {fmt_inches(height * 12)}', 'height_ft', 90)
+    label(hx, hy, f'H = {_fmt_dim(height * 12)}', 'height_ft', 90)
     if tx is not None:
-        label(tx, ty, f'T3 = {fmt_inches(row["T3"])}', rotation=90)
-    label(960, 105 if profile == 'v' else 90,
-          f'S = {fmt_inches(span * 12)}', 'span_ft')
+        label(tx, ty, f'T3 = {_fmt_dim(row["T3"])}', rotation=90)
     if profile == 'v':
-        label(785, 655, f'S/4 Min\n{fmt_inches(span * 3)}', 'span_ft')
+        # the V base draws its own S dimension line and extension lines
+        label(960, 105, f'S = {_fmt_dim(span * 12)}', 'span_ft')
+    else:
+        _box_invert_span_dim(ax, profile, f'S = {_fmt_dim(span * 12)}',
+                             _hs('span_ft', value=_fmt_dim_value('span_ft', span)))
+    if profile == 'v':
+        label(785, 655, f'S/4 Min\n{_fmt_dim(span * 3)}', 'span_ft')
         label(960, 420, 'SLOPE 6:1')
     elif profile == 'trapezoidal':
-        label(667, 645, f'S/6 Min\n{fmt_inches(span * 2)}', 'span_ft')
-        label(905, 650, f'S/3\n{fmt_inches(span * 4)}', 'span_ft')
+        label(667, 645, f'S/6 Min\n{_fmt_dim(span * 2)}', 'span_ft')
+        label(905, 650, f'S/3\n{_fmt_dim(span * 4)}', 'span_ft')
         label(900, 430, 'SLOPE 4:1')
     elif profile == 'sloped':
         label(920, 660, 'SLOPE 48:1')
@@ -7785,6 +7926,15 @@ def _sect_box_culvert_invert() -> bytes | None:
     ax.axis('off')
     ax.set_title(f'{profile.upper()} INVERT — D80')
     _annotate_box_invert(ax, profile)
+    # T1 / T2 on this sheet only (the 2x2 alternative-inverts panels are too
+    # small for them, and that sheet is parked)
+    from vistadetail.engine.rules.box_culvert_rules import _bc_lookup
+    from vistadetail.engine.reasoning_logger import ReasoningLogger
+    row = _bc_lookup(int(float(_LIVE_PARAMS.get('span_ft', 8))),
+                     float(_LIVE_PARAMS.get('height_ft', 6)),
+                     int(_LIVE_PARAMS.get('max_earth_cover_ft', 10)),
+                     ReasoningLogger(sheet=None))
+    _box_invert_thickness_dims(ax, profile, row["T1"], row["T2"])
     return _to_png(fig)
 
 
@@ -7882,8 +8032,12 @@ _SECTION_VIEW_FN: dict[str, list] = {
     # the full D80 section and the selected invert reference to the gallery.
     "Box Culvert": [("Complete Typical Section (D80)", _sect_box_culvert_typical),
                     ("Paving Notch Detail — Live Dimensions (D80)", _sect_box_culvert_overlay),
-                    ("Invert Profile (D80)", _sect_box_culvert_invert),
-                    ("Alternative Inverts (D80)", _sect_box_culvert_alternative_inverts)],
+                    ("Invert Profile (D80)", _sect_box_culvert_invert)],
+    # The 2x2 "Alternative Inverts (D80)" sheet is parked, not deleted (Waldo,
+    # 2026-11-07: the Invert Profile page already shows the job's own invert,
+    # with S, T1, T2, H and T3). _sect_box_culvert_alternative_inverts stays
+    # intact; putting it back is appending this entry to the list above:
+    #   ("Alternative Inverts (D80)", _sect_box_culvert_alternative_inverts),
     "Retaining Wall Type 1": [("Stem Zones Reference (B3-1A)", _sect_b31a_reference)],
     "Double Box Culvert": [("Typical Section — Live Dimensions (D81)", _sect_double_box_overlay),
                            ("Complete Typical Section, 4–8 ft (D81)",
