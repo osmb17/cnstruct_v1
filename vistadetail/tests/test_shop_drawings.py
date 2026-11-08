@@ -53,7 +53,10 @@ class TestGallery:
         _t, _raw, _bars, gallery = junction
         assert sum(1 for v in gallery if v["kind"] == "section") >= 3
         assert [v["kind"] for v in gallery][0] == "detail"
-        assert [v["kind"] for v in gallery][-1] == "iso"
+        # the junction isometric is ON HOLD (diagram_gallery.ISO_ON_HOLD), so
+        # the package ends on its last section, with no iso page
+        assert "iso" not in [v["kind"] for v in gallery]
+        assert [v["kind"] for v in gallery][-1] == "section"
 
     def test_names_are_unique(self, junction):
         _t, _raw, _bars, gallery = junction
@@ -1205,6 +1208,28 @@ class TestLHeadwallD89:
                        "S500": "d-bars @8oc", "400": "footing long",
                        "S400": "footing bottom transv @12oc"}
 
+
+# ---------------------------------------------------------------------------
+# Isometrics on hold (Waldo, 2026-11-07)
+# ---------------------------------------------------------------------------
+
+def test_held_isometrics_are_out_of_the_gallery_but_still_render():
+    from web import iso_dispatch
+    from web.diagram_gallery import ISO_ON_HOLD
+    assert set(ISO_ON_HOLD) == set(iso_dispatch._DISPATCH)   # every iso is held
+    for name in ISO_ON_HOLD:
+        t = TEMPLATE_REGISTRY[name]
+        raw = diagram_gallery.add_diagram_annotations(t.input_defaults())
+        with contextlib.redirect_stdout(io.StringIO()):
+            gal = diagram_gallery.render_gallery(t.name, raw)
+            png = iso_dispatch.get_iso_live(t.name, raw)     # code kept
+        diagram_gen.take_hotspots(); diagram_gen.take_zones()
+        kinds = [v["kind"] for v in gal]
+        assert "iso" not in kinds, name
+        assert kinds, name                                    # 2D views remain
+        assert png and png[:8] == b"\x89PNG\r\n\x1a\n", name
+
+
 # ---------------------------------------------------------------------------
 # D80 Complete Typical Section: the invert a-bar's B is dimensioned too
 # ---------------------------------------------------------------------------
@@ -1388,3 +1413,227 @@ def test_plain_small_span_section_is_not_drawn_over(monkeypatch):
     _texts, arrows = _render_texts(monkeypatch, diagram_gen._sect_box_culvert_typical,
                                    span_ft=8, height_ft=6, max_earth_cover_ft=10, paving_notch="No")
     assert arrows == []
+
+
+# ---------------------------------------------------------------------------
+# G2 Inlet Top, Section C-C: the upper inlet only, cropped at a section break
+# (Waldo 2026-11-07/08). The G2 Expanded Inlet Top keeps its full C-C.
+# ---------------------------------------------------------------------------
+
+def _cc_view(name):
+    t = TEMPLATE_REGISTRY[name]
+    raw = t.input_defaults()
+    with contextlib.redirect_stdout(io.StringIO()):
+        bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+        gal = diagram_gallery.render_gallery(t.name, diagram_gallery.add_diagram_annotations(raw))
+    return t, bars, gal, next(v for v in gal if v["name"] == "Section C-C (D72B)")
+
+
+def _run_cc(monkeypatch, name):
+    """Run this C-C alone; return (png, texts written, zone data-y's)."""
+    import matplotlib.axes
+    texts, zone_ys = [], []
+    orig_text, orig_zone = matplotlib.axes.Axes.text, diagram_gen.zone
+
+    def spy_text(self, x, y, s, *a, **k):
+        texts.append(str(s))
+        return orig_text(self, x, y, s, *a, **k)
+
+    def spy_zone(ax, name, x, y, *a, **k):
+        zone_ys.append((name, y))
+        return orig_zone(ax, name, x, y, *a, **k)
+
+    monkeypatch.setattr(matplotlib.axes.Axes, "text", spy_text)
+    monkeypatch.setattr(diagram_gen, "zone", spy_zone)
+    monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS", TEMPLATE_REGISTRY[name].input_defaults())
+    fn = dict(diagram_gen._SECTION_VIEW_FN[name])["Section C-C (D72B)"]
+    png = fn()
+    diagram_gen.take_hotspots(); diagram_gen.take_zones()
+    assert png is not None
+    return png, texts, zone_ys
+
+
+def test_g2_top_cc_marks_every_bar_on_the_visible_part():
+    """Every bar the C-C zone map tags has a target, none under the cut."""
+    from web.pdf_shopdrawings import bar_tag_key
+    t, bars, gal, cc = _cc_view("G2 Inlet Top")
+    zm = bar_zones.zone_map_all(t.name, cc["name"]) or bar_zones.zone_map_all(t.name)
+    wanted = set()
+    for b in bars:
+        e = zm.get(bar_tag_key(b))
+        if e:
+            for zname, _note in (e if isinstance(e[0], (list, tuple)) else [e]):
+                wanted.add(zname)
+    assert wanted and wanted <= set(cc["zones"]), wanted - set(cc["zones"])
+
+
+def test_g2_top_cc_is_cropped_at_a_section_break(monkeypatch):
+    from PIL import Image
+    png, texts, zone_ys = _run_cc(monkeypatch, "G2 Inlet Top")
+    w, h = Image.open(io.BytesIO(png)).size
+    assert h < 0.5 * w, (w, h)               # the lower half is gone, not blank
+    cut = diagram_gen._G2_TOP_CC_CROP
+    assert zone_ys and all(y >= cut for _n, y in zone_ys), zone_ys
+    # the floor goes; Total H and the T | interior | T chain stay readable
+    assert not [s for s in texts if s.startswith('8" Max')]
+    assert [s for s in texts if s.startswith("Total H")]
+    assert [s for s in texts if s.startswith("T = ")]
+    assert len([s for s in texts if s.startswith(("T = ", "9\"", "4'"))]) >= 3
+
+
+def test_g2_expanded_top_cc_keeps_its_full_section(monkeypatch):
+    # owner 2026-11-08: the crop is the plain G2 Inlet Top's only
+    _png, texts, zone_ys = _run_cc(monkeypatch, "G2 Expanded Inlet Top")
+    assert [s for s in texts if s.startswith('8" Max')]
+    assert any(n == "floor" for n, _y in zone_ys)
+
+
+def test_section_break_line_draws_one_z_per_zigzag():
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots()
+    try:
+        diagram_gen._section_break_line(ax, 0.5, 0.0, 1.0, zigzags=(0.4,))
+        (line,) = ax.lines
+        ys = list(line.get_ydata())
+        assert ys[0] == ys[-1] == 0.5 and max(ys) > 0.5 > min(ys)
+        assert len(ys) == 6                  # x0, Z (4 points), x1
+    finally:
+        plt.close(fig)
+
+
+def test_standard_g2_cc_keeps_its_full_section():
+    # the crop is the Top's only: standard G2 C-C still draws and tags the floor
+    _t, _bars, _gal, cc = _cc_view("G2 Inlet")
+    assert {"floor", "floor_across", "wall_lower"} <= set(cc["zones"])
+    assert diagram_gen._SECTION_VIEW_FN["G2 Inlet"][0][1] is diagram_gen._sect_g2
+
+
+@pytest.mark.parametrize("name", ["G2 Inlet Top", "G2 Expanded Inlet Top"])
+def test_g2_top_hh_is_untouched(name):
+    sect = dict((n, fn) for n, fn in diagram_gen._SECTION_VIEW_FN[name])
+    fn = sect["Section H-H (D72B)"]
+    # G2 Inlet Top uses _sect_hh directly; the Expanded Top wraps it for Y Exp
+    assert fn is diagram_gen._sect_hh or "run" in getattr(fn, "__name__", "")
+
+
+class TestOLSectionDD:
+    """OL Section D-D (D72A), registered 2026-11-06. D-D is the OS box cut
+    across the 3'-0" width, so the OS A-A reading carries over: 501 / 402
+    (length-wall horizontals) on the left-wall dots, 400 on the wall bar
+    line, S500 (3'-6" mat) on the in-page floor line and S501 (4'-0") on an
+    end-on dot. D-D draws no extension or pipe steel, so the extension rows
+    (502, S400, S401, S502, 503) and the width-wall rows (500, 401) carry no
+    mark here."""
+
+    VIEW = "Section D-D (D72A)"
+
+    @pytest.fixture(scope="class")
+    def dd(self):
+        from reportlab.lib.pagesizes import landscape, letter
+        from reportlab.lib.units import inch
+        t = TEMPLATE_REGISTRY["OL Inlet"]
+        raw = {f.name: f.default for f in t.inputs if f.default is not None}
+        with contextlib.redirect_stdout(io.StringIO()):
+            bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+        gallery = diagram_gallery.render_gallery(
+            t.name, diagram_gallery.add_diagram_annotations(raw))
+        view = next(v for v in gallery if v["name"] == self.VIEW)
+        zm = lambda vn: (bar_zones.zone_map_all(t.name, vn)
+                         or bar_zones.zone_map_all(t.name))
+        with contextlib.redirect_stdout(io.StringIO()):
+            pages = build_pages(gallery, bars, zm, t.name,
+                                landscape(letter)[0] - 1.1 * inch,
+                                landscape(letter)[1] - 1.1 * inch)
+        i = gallery.index(view)
+        page = [p for p in pages if isinstance(p, TaggedDiagram)][i]
+        page.wrap(0, 0)
+        return {it["bar"].mark: it for it in page._placed}, view["zones"], bars
+
+    def test_section_is_registered(self):
+        assert [n for n, _ in diagram_gen._SECTION_VIEW_FN["OL Inlet"]] == [self.VIEW]
+
+    def test_exactly_the_box_marks_in_the_page(self, dd):
+        items, _, _ = dd
+        assert set(items) == {"501", "402", "400", "S500", "S501"}
+
+    def test_kinds_zones_and_approaches(self, dd):
+        items, zones, _ = dd
+        zm = bar_zones.zone_map_all("OL Inlet", self.VIEW)
+        want = {"501": ("wall_upper", "dot", "left"), "402": ("wall_lower", "dot", "left"),
+                "400": ("wall_perimeter", "vline", "left"),
+                "S500": ("floor_across", "hline", "below"), "S501": ("floor", "dot", "below")}
+        for m, (zone, kind, frm) in want.items():
+            it = items[m]
+            assert zm[f"{it['bar'].source_rule}|{it['bar'].rule_mark}"][0][0] == zone, m
+            assert it["kind"] == kind and it["from"] == frm, m
+        assert set(zones) == {"wall_upper", "wall_lower", "wall_perimeter", "floor_across", "floor"}
+
+    def test_targets_on_the_drawn_steel(self, dd):
+        items, _, _ = dd
+        assert abs(items["501"]["ax"] - items["402"]["ax"]) < 4
+        assert items["501"]["ay"] > items["402"]["ay"] > items["400"]["ay"]
+        assert abs(items["S500"]["ay"] - items["S501"]["ay"]) < 4
+        x_lo = min(it["ax"] for it in items.values())
+        x_hi = max(it["ax"] for it in items.values())
+        span = x_hi - x_lo
+        assert x_lo + 0.3 * span < items["S500"]["ax"] < x_lo + 0.7 * span
+        assert items["S501"]["ax"] > items["S500"]["ax"]
+
+    def test_labels_agree_with_the_barlist(self, dd):
+        from web.pdf_shopdrawings import short_note
+        items, _, bars = dd
+        rows = {b.mark: b for b in bars}
+        got = {m: short_note(it["note"], it["bar"].notes) for m, it in items.items()}
+        assert got == {"501": "top 2' horiz #5 @6oc", "402": "below-top horiz @6oc",
+                       "400": "verts @6oc", "S500": "bottom mat 3'-6\" @5oc",
+                       "S501": "bottom mat 4'-0\" @5oc"}
+        assert "@6" in rows["402"].notes and "@5" in rows["S500"].notes
+        assert (rows["S500"].length_in, rows["S501"].length_in) == (42.0, 48.0)
+
+    def test_every_ol_row_is_mapped_explicitly(self):
+        # no row may fall back to an unintended zone: each is named, and the
+        # extension / pipe / width-wall rows are explicitly off
+        raw = bar_zones.BAR_ZONES["OL Inlet"]
+        off = {m for (_, m), spec in raw.items() if spec.get("*") is None}
+        assert off == {"HWT", "HWB", "EU", "ETL", "ETT", "EL", "EHS", "PO", "PH"}
+        t = TEMPLATE_REGISTRY["OL Inlet"]
+        raw_in = {f.name: f.default for f in t.inputs if f.default is not None}
+        raw_in["pipe_dia_in"] = 30
+        with contextlib.redirect_stdout(io.StringIO()):
+            bars = generate_barlist(t, raw_in, ReasoningLogger(sheet=None), call_ai=False)
+        assert {(b.source_rule, b.rule_mark) for b in bars} <= set(raw)
+
+
+class TestGOLNoInventedSection:
+    """GOL has no Section E-E base (no traced image, no parametric drawing)
+    and its box is still plan-derived. Until one exists and is reviewed, no
+    GOL section may be registered and no GOL row may be anchored."""
+
+    def test_no_gol_section_or_zones(self):
+        assert "GOL Inlet" not in diagram_gen._SECTION_VIEW_FN
+        assert "GOL Inlet" not in bar_zones.BAR_ZONES
+
+
+
+@pytest.mark.parametrize("ext_len", ["7", "10", "14", "21"])
+def test_ol_dd_anchors_sit_on_drawn_steel_clear_of_the_inlet(monkeypatch, ext_len):
+    """Every OL D-D anchor is on reinforcement ink: wall marks on the left
+    bar line / its dots, mat marks on the mat elevation. The vertical's run
+    clears the INLET stub crown (flow line 10" slab + 6" outlet rise + 3'-0"
+    at 1:12, plus the 13" stub) at every plan L, since T changes with L."""
+    got = {}
+    monkeypatch.setattr(diagram_gen, "zone",
+                        lambda ax, name, x, y, **kw: got.__setitem__(name, (x, y, kw.get("kind"))))
+    t_in = diagram_gen._ol_t_in(float(ext_len), 6.0)
+    diagram_gen._ol_box_section_dd_png(title="t", t_in=t_in, h_in=78.0,
+                                       ext_len_ft=float(ext_len))
+    assert set(got) == {"wall_upper", "wall_lower", "wall_perimeter", "floor_across", "floor"}
+    xb_l = diagram_gen._OS_CLEAR_IN + 0.5
+    assert got["wall_perimeter"][0] == pytest.approx(xb_l)
+    assert got["wall_upper"][0] == got["wall_lower"][0] == pytest.approx(xb_l - 1.6)
+    crown = diagram_gen._OS_SLAB_MIN_IN + 6.0 + 36.0 / 12.0 + 13.0
+    assert crown + 8.0 < got["wall_perimeter"][1] < got["wall_lower"][1] < got["wall_upper"][1]
+    y_mat = diagram_gen._OS_MAT_CLEAR_IN + 1.4
+    assert got["floor"][1] == got["floor_across"][1] == pytest.approx(y_mat)

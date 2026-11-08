@@ -5585,8 +5585,18 @@ def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
                       callouts=None, inset: float = 0.0, figw: float = 8.0,
                       padl: float = 0.0, padr: float = 0.0,
                       zones=None, fs_scale: float = 1.0,
-                      snap_zones: bool = True) -> bytes | None:
+                      snap_zones: bool = True,
+                      crop_below: float | None = None,
+                      decorate=None) -> bytes | None:
     """Paint (x, y, text, fontsize, rotation) labels onto a plan base image.
+
+    ``crop_below`` (an image-height fraction) cuts the view there: the
+    figure stops just under that line (the same vertical scale as the full
+    view, so text and dots keep their size) and the base below it is painted
+    out. Bar-tag zones under the cut are dropped, so no leader points at
+    steel that is not drawn; the caller places its own labels for the cut
+    view. ``decorate(ax)`` draws extra linework (a break line, a dimension
+    chain moved up under the cut) over the base, in the same data coords.
 
     Labels sit BESIDE their dimension lines (Caltrans style), not boxed on top
     of them; every value reads horizontally (rot=0) unless a slot is too tight.
@@ -5618,10 +5628,23 @@ def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
     # the legend needs room below that again.
     pad = 0.16 if legend else 0.09
     span = 1.0 + padl + padr
-    fig, ax = plt.subplots(figsize=(figw * span, figw * (ih / iw + pad)))
+    fig_h = figw * (ih / iw + pad)
+    y_lo = -pad
+    if crop_below is not None:
+        # keep the full view's inches-per-unit, just show less of it
+        y_lo = crop_below - pad
+        fig_h *= (1.0 - y_lo) / (1.0 + pad)
+    fig, ax = plt.subplots(figsize=(figw * span, fig_h))
     ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
-    ax.set_xlim(-padl, 1 + padr); ax.set_ylim(-pad, 1); ax.axis("off")
+    ax.set_xlim(-padl, 1 + padr); ax.set_ylim(y_lo, 1); ax.axis("off")
     ax.set_title(title, fontsize=12, fontweight="bold", color=_LABEL, pad=8)
+    if crop_below is not None:
+        from matplotlib.patches import Rectangle as _Rect
+        ax.add_patch(_Rect((-padl - 0.01, y_lo - 0.01), span + 0.02,
+                           crop_below - y_lo + 0.01, facecolor="white",
+                           edgecolor="none", zorder=1))
+    if decorate is not None:
+        decorate(ax)
     # Data coords, not transAxes: the image sits at extent [0,1] so the
     # calibrated positions stay put even with the margins added around it.
     # A label may carry a 6th element: the hotspot spec that makes it clickable
@@ -5643,6 +5666,8 @@ def _plan_overlay_png(fname: str, title: str, labels, *, legend=None,
     if snap_zones:
         legacy = _on_bars(fname, legacy, inset=inset)
     zones = list(legacy) + _resolve_zone_specs(fname, specs, inset=inset)
+    if crop_below is not None:
+        zones = [z for z in zones if z[2] >= crop_below]
     for z in zones:
         zone(ax, z[0], z[1], z[2], kind=(z[3] if len(z) > 3 else None),
              approach=(z[4] if len(z) > 4 else None),
@@ -6279,7 +6304,9 @@ def _plan_os() -> bytes | None:
 # the OUTLET (6" Max above the slab) and a full-height curb-side wall with
 # the face angle / curb support (no 7" curb opening). T is the engine's
 # OL rule (max(plan T by L, wall_thick_in)), imported, never re-derived.
-# NOT REGISTERED: base pending Waldo's visual approval (no zones, no marks).
+# Registered 2026-11-06 with the OS A-A anchor rules (the D-D cut is the OS
+# box): box rows only. The extension and pipe rows are not drawn on D-D, so
+# they are OFF here. Base still awaits Waldo's visual sign-off.
 _OL_OPEN_DROP_IN = 11.0      # extension opening top below the frame (plan: 11")
 _OL_EXT_W_IN = 24.0          # 2'-0" extension channel interior
 _OL_CHAMFER_IN = 5.0         # the 1:1 turns at the opening's outlet side
@@ -6296,9 +6323,9 @@ def _ol_t_in(ext_len_ft: float, wall_thick_in: float) -> float:
 def _ol_box_section_dd_png(*, title: str, t_in: float, h_in: float,
                            ext_len_ft: float, top_sp_in: float = 6.0,
                            below_sp_in: float = 6.0, mat_sp_in: float = 5.0,
-                           h_ft: float | None = None) -> bytes:
+                           h_ft: float | None = None, zones: bool = True) -> bytes:
     """D72A Section D-D for the OL, in inches. Reinforcement ink only where
-    the sheet draws it; no zones are registered here yet."""
+    the sheet draws it; anchors sit on that ink (OS A-A rules)."""
     W, T = _OS_W_INT_IN, float(t_in)
     slab = _OS_SLAB_MIN_IN
     y_slab_top = slab
@@ -6398,11 +6425,31 @@ def _ol_box_section_dd_png(*, title: str, t_in: float, h_in: float,
             ys.append(y); y -= below_sp_in
         ax.scatter([x] * len(ys), ys, s=26, color=_REBAR, zorder=6)
         return ys
-    wall_dots(xb_l - 1.6); wall_dots(xb_r + 1.6)
+    left_dots = wall_dots(xb_l - 1.6); wall_dots(xb_r + 1.6)
     xs, x = [], x_li + 3.0
     while x <= x_ri - 3.0 + 0.1:
         xs.append(x); x += mat_sp_in
     ax.scatter(xs, [y_mat] * len(xs), s=26, color=_REBAR, zorder=6)
+
+    # -- bar-mark anchors: the OS A-A placement (Waldo, 2026-09-20) on the
+    # left wall, which is the INLET wall here. Every anchor is a point of the
+    # steel just drawn.
+    if zones:
+        ld = left_dots
+        zone(ax, "wall_upper", xb_l - 1.6, ld[1], kind="dot", approach="left")
+        lower = [y for y in ld if y < y_top - _OS_TOP_ZONE_IN]
+        # Unlike the OS, this wall carries the INLET stub (and its label).
+        # The vertical's target is the lowest clean run between two dots
+        # that clears the pipe crown + label; 402 then sits on a dot at
+        # least one dot above that run (the OS choice when it already is).
+        crown = y_fl_l + ph + 8.0
+        pairs = [(k, (a + b) / 2) for k, (a, b) in enumerate(zip(lower, lower[1:])) if (a + b) / 2 > crown]
+        k_run, y_run = pairs[-1] if pairs else (len(lower) - 2, (lower[-2] + lower[-1]) / 2)
+        i_low = min(len(lower) - 1, max(0, len(lower) // 2 - 1), max(0, k_run - 1))
+        zone(ax, "wall_lower", xb_l - 1.6, lower[i_low], kind="dot", approach="left")
+        zone(ax, "wall_perimeter", xb_l, y_run, kind="vline", approach="left")
+        zone(ax, "floor_across", (xs[1] + xs[2]) / 2, y_mat, kind="hline", approach="below")
+        zone(ax, "floor", xs[-1], y_mat, kind="dot", approach="below")
 
     # -- dimensions -----------------------------------------------------------
     def dim_h(xa, xb, y, txt, fs=_FS_T, above=False):
@@ -6600,11 +6647,36 @@ def _plan_l_headwall() -> bytes | None:
 # dimension column with three tick levels (top of wall / floor line / bottom of
 # slab) and a bottom arrow line under the drawing.
 
+def _section_break_line(ax, y: float, x0: float, x1: float, *, zigzags=(),
+                        amp: float = 0.016, half: float = 0.010) -> None:
+    """A long-break line across a cut section (data coords): straight, with
+    one Z at each x in ``zigzags`` -- the drafting sign that the part below
+    is not drawn, not that the concrete stops there."""
+    xs, ys = [x0], [y]
+    for c in sorted(zigzags):
+        xs += [c - half, c - half / 3, c + half / 3, c + half]
+        ys += [y, y + amp, y - amp, y]
+    xs.append(x1); ys.append(y)
+    ax.plot(xs, ys, color="black", lw=1.3, solid_joinstyle="miter", zorder=3)
+
+
+def _dim_chain(ax, y: float, xs, *, ext_top: float, ext_over: float = 0.012) -> None:
+    """A run of chained dimension lines at height ``y`` between the
+    consecutive ``xs``, with extension lines from ``ext_top`` down past it."""
+    for x in xs:
+        ax.plot([x, x], [ext_top, y - ext_over], color="black", lw=1.0, zorder=3)
+    for a, b in zip(xs, xs[1:]):
+        ax.annotate("", xy=(a, y), xytext=(b, y), zorder=3,
+                    arrowprops=dict(arrowstyle="<|-|>", color="black", lw=1.0,
+                                    mutation_scale=9, shrinkA=0, shrinkB=0))
+
+
 def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
                      interior: str, floor: str, hs_int=None,
                      extra_zones=None, anchors=None, height_field=None,
                      height_letter="H", height_text=None,
-                     height_prefill=None) -> bytes | None:
+                     height_prefill=None, crop_below=None,
+                     zone_overrides=None) -> bytes | None:
     """G-inlet section: live H on the right column, live T + fixed interior on
     the bottom row. ``hy``/``fy`` are (top, bottom) tick pairs for the H and
     floor segments; ``by`` the bottom arrow line; ``bx`` its three tick pairs."""
@@ -6643,6 +6715,28 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
         (mid(bx[1]), lo, interior, _FS_DIM, 0, hs_int),
         (mid(bx[2]), lo, T, _FS_T, 0, hs_t),      # named once, as on the plans
     ]
+    decorate = None
+    if crop_below is not None:
+        # Cut view (the G2 Inlet Top's C-C): the floor and its 8" Max go, H
+        # names the part still drawn (its line runs on into the break), and
+        # the T | interior | T chain moves up to sit just under the break.
+        dim_y = crop_below - 0.030
+        lo = dim_y - 0.030
+        top_h = hy[0]
+        labels = [
+            (RX, (top_h + crop_below) / 2, labels[0][2], _FS_DIM, 0, labels[0][5]),
+            (mid(bx[0]), lo, f"T = {T}", _FS_T, 0, hs_t),
+            (mid(bx[1]), lo, interior, _FS_DIM, 0, hs_int),
+            (mid(bx[2]), lo, T, _FS_T, 0, hs_t),
+        ]
+
+        def decorate(ax):
+            # one Z mid-interior (the textbook long break): a Z inside a wall
+            # would sit on its bar lines; the line runs on through Total H
+            _section_break_line(ax, crop_below, bx[0][0] - 0.025, 1.0 + _PLAN_PADR * 0.05,
+                                zigzags=(mid(bx[1]),))
+            _dim_chain(ax, dim_y, [bx[0][0], bx[0][1], bx[1][1], bx[2][1]],
+                       ext_top=crop_below - 0.012)
     # ---- Bar-tag zones ----
     # hy is the wall band, fy the floor band, and bx the three x segments
     # (left wall | interior | right wall), so the geometry is already declared
@@ -6680,8 +6774,15 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
     if anchors:
         zn = [(z[0], *anchors[z[0]]) if (len(z) == 3 and z[0] in anchors) else z
               for z in zn]
+    # ``zone_overrides`` swaps a named zone for another spec/point, by name,
+    # for one variation of a shared base (e.g. the G2 Tops' C-C, whose lower
+    # half is whited out): {name: (spec-or-x, ...)} as in extra_zones.
+    if zone_overrides:
+        zn = [(z[0], *zone_overrides[z[0]]) if z[0] in zone_overrides else z
+              for z in zn]
     return _plan_overlay_png(fname, title, labels,
-                             padl=0.04, padr=_PLAN_PADR, zones=zn)
+                             padl=0.04, padr=_PLAN_PADR, zones=zn,
+                             crop_below=crop_below, decorate=decorate)
 
 
 def _sect_g1() -> bytes | None:
@@ -6750,7 +6851,8 @@ def _sect_g3() -> bytes | None:
 
 
 def _sect_g2(*, height_field="wall_height_ft", height_letter="H",
-             height_text=None, height_prefill=None) -> bytes | None:
+             height_text=None, height_prefill=None,
+             crop_below=None, zone_overrides=None) -> bytes | None:
     """Section C-C: the pipe-penetration section shared by G2 and G4. Interior
     is the live X interior (2'-11 3/8" Min, or pipe OD + 3")."""
     t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9))
@@ -6822,7 +6924,8 @@ def _sect_g2(*, height_field="wall_height_ft", height_letter="H",
                      ("wall_upper",      ("dot_in", 0.70, 0.780, 0.75, 0.920, 1)),
                      ("wall_lower",      ("dot_in", 0.70, 0.300, 0.75, 0.560, -1)),
                      ("floor",           ("dot_in", 0.12, 0.270, 0.70, 0.310, 0)),
-                     ("floor_across",    ("hline",  0.640, 0.276, 0.010))])
+                     ("floor_across",    ("hline",  0.640, 0.276, 0.010))],
+        crop_below=crop_below, zone_overrides=zone_overrides)
 
 
 def _sect_g5() -> bytes | None:
@@ -8074,6 +8177,7 @@ _SECTION_VIEW_FN: dict[str, list] = {
     # per-type geometry on it) — see the note in _sect_gt_aa.
     "GO Inlet":          [("Section A-A (D72E)", _sect_go_aa)],
     "OS Inlet":          [("Section A-A (D72A)", _sect_os_aa)],
+    "OL Inlet":          [("Section D-D (D72A)", _sect_ol_dd)],
     "GDO Inlet":         [("Section B-B (D72E)", _sect_gdo_bb)],
     "GT1 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
     "GT2 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
@@ -8110,7 +8214,7 @@ def _exp_top_page(fn, **kw):
     return run
 
 
-def _sect_g2_top_cc() -> bytes | None:
+def _sect_g2_top_cc(*, crop: bool = True) -> bytes | None:
     """C-C on a Top (G2 Inlet Top and G2 Expanded Inlet Top): the traced
     section is the whole box, so its height slot is always Total H, from the
     engine's g2exptop_box_height() -- on the Expanded Top the same H_box that
@@ -8127,13 +8231,39 @@ def _sect_g2_top_cc() -> bytes | None:
     val = _fmt_dim_value("total_height_ft", h_box)
     return _sect_g2(height_field="total_height_ft", height_letter="Total H",
                     height_text=f"Total H\n{val}" if entered else "Total H",
-                    height_prefill=val if entered else "")
+                    height_prefill=val if entered else "",
+                    # crop=False is the G2 Expanded Inlet Top: its C-C keeps the
+                    # full section (owner, 2026-11-08: "G2 Inlet Top ONLY")
+                    crop_below=_G2_TOP_CC_CROP if crop else None,
+                    zone_overrides=_G2_TOP_CC_ZONES if crop else None)
+
+
+# The G2 Inlet Top is the UPPER inlet: its C-C shows the top slab, grate and
+# upper walls only (Waldo, 2026-11-07: "literally just put white on the
+# bottom half"; 2026-11-08: crop it, with a proper section break). The cut
+# sits just above the pipe opening (its outer ring tops out at y 0.641) and
+# below the lowest wall dots kept (right 0.686, left 0.697). The floor and
+# its 8" Max go with the lower half; Total H stays as a broken dimension and
+# the T / interior / T chain is redrawn just under the break line.
+_G2_TOP_CC_CROP = 0.665
+# Three marks whose standard-C-C targets sit in the whited half, moved to the
+# same bars higher up: 500 (horizontals below the top 2') to the lowest
+# visible right-wall dot; 502 (inside verticals) and S500 (grate-side
+# verticals) to their own lines above the white.
+_G2_TOP_CC_ZONES = {
+    # the #5 dot at y 0.686: the first small dot under the big #6 top-2'
+    # dots (0.771, 0.728); the spec finder does not pick the small dots up,
+    # so it is pinned on the ink at that dot's measured centre
+    "wall_lower":      (("ink", 0.7246, 0.6855, 0.01),),
+    "wall_bottom":     (("vline", 0.087, 0.740, 0.012),),
+    "wall_grate_side": (("vline", 0.718, 0.750, 0.012),),
+}
 
 
 # The Top is the same box (Waldo 2026-09-25: wire every G2 Expanded Inlet
 # section), so it gets the same four sections and the Standard Plan page.
 _SECTION_VIEW_FN["G2 Expanded Inlet Top"] = [
-    ("Section C-C (D72B)", _exp_top_page(_sect_g2_top_cc)),
+    ("Section C-C (D72B)", _exp_top_page(_sect_g2_top_cc, crop=False)),
     ("Section H-H (D72B)", _exp_top_page(_sect_hh)),
     ("Section G-G (D72B)", _exp_top_page(_sect_g_gg)),
     ("Section F-F (D72B)", _exp_top_page(_sect_g2_expanded)),
