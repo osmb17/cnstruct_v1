@@ -1194,3 +1194,80 @@ class TestLHeadwallD89:
                        "S401": "front-face verts @12oc", "401": "back-face C-bars @12oc",
                        "S500": "d-bars @8oc", "400": "footing long",
                        "S400": "footing bottom transv @12oc"}
+
+
+# ---------------------------------------------------------------------------
+# D80 drawing polish (2026-11-07): sloped T3 value, x'-0 1/2" formatting,
+# paving-notch S/2 dimension line
+# ---------------------------------------------------------------------------
+
+def _render_texts(monkeypatch, fn, **params):
+    """Texts and arrow annotations one D80 renderer draws."""
+    import matplotlib.axes
+    texts, arrows = [], []
+    orig_text, orig_ann = matplotlib.axes.Axes.text, matplotlib.axes.Axes.annotate
+
+    def spy_text(self, x, y, s, *a, **k):
+        texts.append(str(s))
+        return orig_text(self, x, y, s, *a, **k)
+
+    def spy_ann(self, text, xy, *a, **k):
+        arrows.append((tuple(xy), tuple(k.get("xytext") or ())))
+        return orig_ann(self, text, xy, *a, **k)
+
+    monkeypatch.setattr(matplotlib.axes.Axes, "text", spy_text)
+    monkeypatch.setattr(matplotlib.axes.Axes, "annotate", spy_ann)
+    monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS", dict(params))
+    assert fn() is not None
+    diagram_gen.take_hotspots(); diagram_gen.take_zones()
+    return texts, arrows
+
+
+@pytest.mark.parametrize("total,expect", [
+    (12.5, "1'-0 1/2\""), (24.5, "2'-0 1/2\""), (0.5, "0'-0 1/2\""),
+    (6.5, "0'-6 1/2\""), (12.0, "1'-0\""), (13.5, "1'-1 1/2\""), (36.25, "3'-0 1/4\""),
+])
+def test_drawing_dimensions_write_the_zero_inch(total, expect):
+    assert diagram_gen._fmt_dim(total) == expect
+
+
+@pytest.mark.parametrize("span,height", [(5, 3), (8, 6), (14, 9)])
+def test_sloped_invert_profile_shows_its_t3(monkeypatch, span, height):
+    from vistadetail.engine.rules.box_culvert_rules import _bc_lookup
+    with contextlib.redirect_stdout(io.StringIO()):
+        row = _bc_lookup(span, height, 10, ReasoningLogger(sheet=None))
+    texts, _ = _render_texts(monkeypatch, diagram_gen._sect_box_culvert_invert,
+                             span_ft=span, height_ft=height, max_earth_cover_ft=10,
+                             invert_profile="Sloped")
+    assert f"T3 = {diagram_gen._fmt_dim(row['T3'])}" in texts
+
+
+def test_no_d80_drawing_writes_a_bare_fraction_after_the_feet(monkeypatch):
+    """Every D80 row, every D80 drawing: no 1'-1/2" style values."""
+    import re as _re
+    from vistadetail.engine.rules.box_culvert_rules import _D80
+    bare = _re.compile(r"\d+'-\d+/\d+\"")
+    for (span, h, c) in sorted(_D80):
+        for fn, extra in ((diagram_gen._sect_box_culvert_typical, {}),
+                          (diagram_gen._sect_box_culvert_overlay, {"paving_notch": "Yes"}),
+                          (diagram_gen._sect_box_culvert_invert, {"invert_profile": "Flat"})):
+            texts, _ = _render_texts(monkeypatch, fn, span_ft=span, height_ft=h,
+                                     max_earth_cover_ft=c, **extra)
+            assert not [t for t in texts if bare.search(t)], (span, h, c)
+            import matplotlib.pyplot as plt
+            plt.close("all")
+
+
+def test_paving_notch_detail_draws_its_s2_dimension_line(monkeypatch):
+    s2 = diagram_gen._D80_BASE_MISSING_DIMS["Singleboxculvertdrawings.png"]["S2"]
+    texts, arrows = _render_texts(monkeypatch, diagram_gen._sect_box_culvert_overlay,
+                                  span_ft=8, height_ft=6, max_earth_cover_ft=10, paving_notch="Yes")
+    assert "S/2 = 4'-0\"" in texts
+    assert ((s2["x0"], s2["y"]), (s2["x1"], s2["y"])) in arrows
+
+
+def test_plain_small_span_section_is_not_drawn_over(monkeypatch):
+    # the plain base traces its own S/2 line; nothing is added on it
+    _texts, arrows = _render_texts(monkeypatch, diagram_gen._sect_box_culvert_typical,
+                                   span_ft=8, height_ft=6, max_earth_cover_ft=10, paving_notch="No")
+    assert arrows == []

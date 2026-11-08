@@ -1946,6 +1946,32 @@ def _d80_row(span_ft: float, height_ft: float, cover_ft: int):
     return row
 
 
+def _fmt_dim(total_in) -> str:
+    """fmt_inches for a dimension written on a drawing, with the zero inch a
+    detailer writes before a bare fraction: 12.5" reads 1'-0 1/2", not
+    1'-1/2". (fmt_inches itself drops the 0; it also feeds barlists and
+    exports, so it is left alone and only the D80 drawings use this.)"""
+    import re
+    s = fmt_inches(total_in)
+    m = re.fullmatch(r"(\d+)'-(\d+/\d+)\"", s)
+    return f"{m.group(1)}'-0 {m.group(2)}\"" if m else s
+
+
+# The paving-notch D80 base (Singleboxculvertdrawings.png) is the same trace
+# as the plain small-span base, pixel for pixel in the slabs and walls, but
+# its bottom chain stops after T2: the S/2 dimension line and its right
+# extension line were not traced, so the S/2 value floated. These are the
+# plain base's own, measured off its ink (axes fractions, y up): the S/2 line
+# from the shared T2/S2 extension line to the cut end, and the extension line
+# down from the invert soffit. Keyed by file so the plain base, which draws
+# them itself, is never drawn over.
+_D80_BASE_MISSING_DIMS = {
+    "Singleboxculvertdrawings.png": {
+        "S2": dict(x0=0.456, x1=0.748, y=0.077, ext_x=0.748, ext_y=(0.235, 0.057)),
+    },
+}
+
+
 # Where each D80 base leaves its dimension slots blank, in axes fractions
 # (y up). The two 1679 x 1780 bases (plain small-span, small-span with the
 # paving notch) are the same trace; the 3508 x 4961 10-14 ft bases are a
@@ -2015,17 +2041,26 @@ def _d80_live_png(filename: str, layout: str, span_ft: float, height_ft: float,
 
     # B sits above its dimension line; the T's carry their letter with the value.
     for (bx, by) in L["B"]:
-        _val(bx, by, f"B = {fmt_inches(row['B'])}", fs=10)
+        _val(bx, by, f"B = {_fmt_dim(row['B'])}", fs=10)
     for key in ("T1", "T2", "T3"):
         x, y, rot = L[key]
-        _val(x, y, f"{key} = {fmt_inches(row[key])}", fs=9, rot=rot)
+        _val(x, y, f"{key} = {_fmt_dim(row[key])}", fs=9, rot=rot)
     x, y, rot = L["S2"]
-    _val(x, y, f"S/2 = {fmt_inches(span_ft * 6)}", fs=9, rot=rot)
+    _val(x, y, f"S/2 = {_fmt_dim(span_ft * 6)}", fs=9, rot=rot)
     if "S4" in L:
         x, y, rot = L["S4"]
-        _val(x, y, f"S/4 = {fmt_inches(span_ft * 3)}", fs=9, rot=rot)
+        _val(x, y, f"S/4 = {_fmt_dim(span_ft * 3)}", fs=9, rot=rot)
     for (x, y, rot, txt) in L.get("fixed", ()):
         _val(x, y, txt, fs=9, rot=rot)
+    # Dimension lines the base itself is missing (its value is written above
+    # in the same slot): the plain base's own ink, re-drawn where it belongs.
+    for d in _D80_BASE_MISSING_DIMS.get(filename, {}).values():
+        ax.plot([d["ext_x"], d["ext_x"]], list(d["ext_y"]), color="black",
+                lw=0.7, zorder=4, transform=ax.transAxes)
+        ax.annotate("", xy=(d["x0"], d["y"]), xytext=(d["x1"], d["y"]),
+                    xycoords="axes fraction", textcoords="axes fraction", zorder=4,
+                    arrowprops=dict(arrowstyle="<|-|>", color="black", lw=0.7,
+                                    mutation_scale=9, shrinkA=0, shrinkB=0))
 
     if legacy_zones:
         # ---- Bar-tag zones (small-span trace) ----
@@ -2047,9 +2082,9 @@ def _d80_live_png(filename: str, layout: str, span_ft: float, height_ft: float,
     # fixed text -- only span, height and cover are things a user can set.
     cx, cy = L["caption"]
     for i, (fld, lbl, txt, val) in enumerate((
-            ("span_ft",  "Span",        f"SPAN S = {fmt_inches(span_ft*12)}",
+            ("span_ft",  "Span",        f"SPAN S = {_fmt_dim(span_ft*12)}",
              _fmt_dim_value("span_ft", span_ft)),
-            ("height_ft", "Height",     f"H = {fmt_inches(height_ft*12)}",
+            ("height_ft", "Height",     f"H = {_fmt_dim(height_ft*12)}",
              _fmt_dim_value("height_ft", height_ft)),
             ("max_earth_cover_ft", "Max earth cover",
              f"Cover = {int(cover_ft)}'-0\"", f"{int(cover_ft)}"))):
@@ -7747,19 +7782,19 @@ def _annotate_box_invert(ax, profile):
     positions = {'flat': (410, 500, 410, 800),
                  'v': (525, 550, 450, 865),
                  'trapezoidal': (390, 520, 305, 870),
-                 'sloped': (410, 565, None, None)}
+                 'sloped': (410, 565, 409, 905)}
     hx, hy, tx, ty = positions[profile]
-    label(hx, hy, f'H = {fmt_inches(height * 12)}', 'height_ft', 90)
+    label(hx, hy, f'H = {_fmt_dim(height * 12)}', 'height_ft', 90)
     if tx is not None:
-        label(tx, ty, f'T3 = {fmt_inches(row["T3"])}', rotation=90)
+        label(tx, ty, f'T3 = {_fmt_dim(row["T3"])}', rotation=90)
     label(960, 105 if profile == 'v' else 90,
-          f'S = {fmt_inches(span * 12)}', 'span_ft')
+          f'S = {_fmt_dim(span * 12)}', 'span_ft')
     if profile == 'v':
-        label(785, 655, f'S/4 Min\n{fmt_inches(span * 3)}', 'span_ft')
+        label(785, 655, f'S/4 Min\n{_fmt_dim(span * 3)}', 'span_ft')
         label(960, 420, 'SLOPE 6:1')
     elif profile == 'trapezoidal':
-        label(667, 645, f'S/6 Min\n{fmt_inches(span * 2)}', 'span_ft')
-        label(905, 650, f'S/3\n{fmt_inches(span * 4)}', 'span_ft')
+        label(667, 645, f'S/6 Min\n{_fmt_dim(span * 2)}', 'span_ft')
+        label(905, 650, f'S/3\n{_fmt_dim(span * 4)}', 'span_ft')
         label(900, 430, 'SLOPE 4:1')
     elif profile == 'sloped':
         label(920, 660, 'SLOPE 48:1')
