@@ -302,3 +302,80 @@ def test_single_structure_pdf_is_unchanged_by_the_story_mode():
     assert a == b
     story = make_pdf(bars, tpl.name, dict(JOB), params, tpl, as_story=True)
     assert isinstance(story, list) and story
+
+
+# ── cover summaries: instance numbering and weight tables ───────────────────
+
+def test_instance_titles_number_unlabelled_repeats_only():
+    from types import SimpleNamespace as NS
+    from web.pdf_job import instance_titles
+    s = lambda tpl, label="": NS(template_name=tpl, label=label)
+    assert instance_titles([s("G2 Inlet"), s("Straight Headwall"), s("G2 Inlet"), s("G2 Inlet", "North")]) == \
+        ["G2 Inlet (1 of 2)", "Straight Headwall", "G2 Inlet (2 of 2)", "North"]
+    assert instance_titles([s("G2 Inlet")]) == ["G2 Inlet"]
+    assert instance_titles([]) == []
+
+
+@pytest.fixture()
+def unlabelled_job(client):
+    """Two unlabelled G2 Inlets and a headwall with a bid item: the case where
+    two cover rows would otherwise read the same."""
+    out = []
+    g2 = _generate(client, "G2 Inlet")
+    first = _save(client, "G2 Inlet", g2)
+    _approve(client, "G2 Inlet", g2, g2["bars"], run_id=first)
+    second = client.post(f"/api/history/{first}/duplicate").json()["id"]
+    g2b = _generate(client, "G2 Inlet", {"wall_height_ft": 5})
+    _save(client, "G2 Inlet", g2b, {"wall_height_ft": 5}, run_id=second)
+    _approve(client, "G2 Inlet", g2b, g2b["bars"], run_id=second, inputs={"wall_height_ft": 5})
+    hw = _generate(client, "Straight Headwall")
+    third = _save(client, "Straight Headwall", hw)
+    _approve(client, "Straight Headwall", hw, hw["bars"], run_id=third)
+    assert client.patch(f"/api/history/{third}/meta",
+                        json={"structure_label": "", "bid_item": "046", "sub_code": ""}).status_code == 200
+    out = [first, second, third]
+    return out
+
+
+def _cover_text(client, order):
+    r = client.post("/api/export/job-pdf", json={"project": JOB["Project"], "job_number": JOB["Job #"],
+                                                 "run_ids": order})
+    assert r.status_code == 200, r.text
+    reader = pypdf.PdfReader(io.BytesIO(r.content))
+    return [p.extract_text() or "" for p in reader.pages]
+
+
+def test_job_pdf_cover_numbers_repeated_structures_and_sums_weights(client, unlabelled_job):
+    pages = _cover_text(client, unlabelled_job)
+    cover = pages[0]
+    preview = client.post("/api/jobs/package/preview", json={
+        "project": JOB["Project"], "job_number": JOB["Job #"], "run_ids": unlabelled_job}).json()
+    weights = [s["weight_lb"] for s in preview["structures"]]
+    total = sum(r["weight_lb"] for r in preview["takeoff"])
+
+    # Two unlabelled G2 Inlets are told apart everywhere the package names them.
+    assert "G2 Inlet (1 of 2)" in cover and "G2 Inlet (2 of 2)" in cover
+    body = "\n".join(pages[1:])
+    assert "1. G2 Inlet (1 of 2)" in body and "2. G2 Inlet (2 of 2)" in body
+    assert "3. Straight Headwall" in body
+
+    # Structure index total, weight by size per structure, weight by bid item:
+    # every total is the same takeoff the combined table already prints.
+    for heading in ("STRUCTURE INDEX", "COMBINED MATERIAL TAKEOFF", "WEIGHT BY SIZE", "WEIGHT BY BID ITEM"):
+        assert heading in cover, heading
+    assert f"{total:,.1f}" in cover
+    assert cover.count(f"{total:,.1f}") >= 3          # index total, combined total, by-size total
+    for w in weights:
+        assert f"{w:,.1f}" in cover
+    assert "046" in cover and "No bid item" in cover
+    g2_weight = weights[0] + weights[1]
+    assert f"{g2_weight:,.1f}" in cover                # the two unassigned G2s roll up together
+    assert f"{weights[2]:,.1f}" in cover
+
+
+def test_job_pdf_cover_leaves_out_bid_items_when_none_are_set(client, job):
+    for run_id in job["order"]:
+        client.patch(f"/api/history/{run_id}/meta", json={"structure_label": "X", "bid_item": "", "sub_code": ""})
+    cover = _cover_text(client, job["order"])[0]
+    assert "WEIGHT BY SIZE" in cover
+    assert "WEIGHT BY BID ITEM" not in cover

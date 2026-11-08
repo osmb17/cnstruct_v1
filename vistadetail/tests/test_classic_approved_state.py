@@ -72,6 +72,21 @@ def _bar(bars, mark):
     return next(b for b in bars if b["mark"] == mark)
 
 
+def _engine_release_that_changes_g2(monkeypatch):
+    """A new engine whose G2 barlist differs. A fingerprint change alone no
+    longer invalidates: the approved run is re-made on the new engine and is
+    only carried forward if identical (test_classic_revalidation.py)."""
+    from vistadetail.engine import calculator
+    real = calculator.generate_barlist
+
+    def changed(template, params_raw, log, **kw):
+        bars = real(template, params_raw, log, **kw)
+        bars[0].qty += 1
+        return bars
+    monkeypatch.setattr(classic_evidence, "engine_version", lambda: "newer-engine")
+    monkeypatch.setattr(calculator, "generate_barlist", changed)
+
+
 @pytest.fixture()
 def run(client):
     return _generate(client)
@@ -201,7 +216,7 @@ def test_engine_change_is_not_restored(client, run, monkeypatch):
     bars = [dict(b) for b in run["bars"]]
     _bar(bars, "501")["qty"] = 57
     _approve(client, run, bars)
-    monkeypatch.setattr(classic_evidence, "engine_version", lambda: "newer-engine")
+    _engine_release_that_changes_g2(monkeypatch)
     ap = _reopen(client, rid)["approved"]
     assert ap["status"] == "engine_changed" and "rows" not in ap
 
@@ -216,7 +231,7 @@ def test_h_stale_inputs_and_engine_are_refused(client, run, monkeypatch):
             "bars": bars, "source_run_id": run["source_run_id"],
             "source_input_revision": run["source_input_revision"]}
     assert client.post("/api/export/pdf", json=body).status_code == 422
-    monkeypatch.setattr(classic_evidence, "engine_version", lambda: "newer-engine")
+    _engine_release_that_changes_g2(monkeypatch)
     _approve(client, run, bars, expect=422)                                       # engine changed
     body["inputs"] = INPUTS
     assert client.post("/api/export/pdf", json=body).status_code == 422

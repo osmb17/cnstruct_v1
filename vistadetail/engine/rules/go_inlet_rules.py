@@ -195,7 +195,7 @@ def _go_horizontals(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]
         f"={below_crs} courses x 2 walls = {qty_below} per direction",
         source=f"{label}Horizontals")
 
-    flag = _GDO_BELOW_TOP_NOTE if label == "GDO" else None
+    flag = _GDO_BELOW_TOP_NOTE if label == "GDO" else ""
     for mark, mid, wall, mk_top, mk_bel in (
             ("HW", p.w_len, "width",  "501", "401"),
             ("HL", p.l_len, "length", "502", "402")):

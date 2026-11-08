@@ -16,7 +16,7 @@ Flow:
 from __future__ import annotations
 
 from vistadetail.engine.bend_types import (
-    dane_bend_type_review, to_dane_bend_type, validate_bar_row_dims,
+    dane_bend_type_review, to_dane_bend_type, type17_missing_letters, validate_bar_row_dims,
 )
 from vistadetail.engine.claude_assistant import call_claude_for_notes
 from vistadetail.engine.gold_overrides import load_gold_override
@@ -567,6 +567,8 @@ def _validate_bend_dims(bars: list[BarRow], log: ReasoningLogger) -> None:
             "leg_r_in": bar.leg_r_in,
         }
         warnings = validate_bar_row_dims(bar.bend_type, populated)
+        if str(bar.bend_type).strip() == "17":
+            warnings += type17_missing_letters(bar.shape, populated)
         if not warnings:
             continue
         reason = "bend-dim mismatch: " + "; ".join(warnings)

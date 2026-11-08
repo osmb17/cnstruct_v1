@@ -62,4 +62,20 @@ describe('RecentJobsMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: /recent/i }))
     expect(screen.getByText(/no saved jobs yet/i)).toBeTruthy()
   })
+
+  it('numbers two instances of one structure in one job, and only those', () => {
+    const job = { project: 'Ventura Blvd Storm Drain', job_number: 'VSD-2611' }
+    render(<RecentJobsMenu currentId={null} onOpenMenu={vi.fn()} onOpenJob={vi.fn()} onAllJobs={vi.fn()} jobs={[
+      { entry: entry(40, { ...job, template: 'G2 Inlet' }), touchedAt: null },
+      { entry: entry(39, { ...job, template: 'G2 Inlet' }), touchedAt: null },
+      { entry: entry(41, { ...job, template: 'Straight Headwall' }), touchedAt: null },
+      { entry: entry(7, { project: 'Other', job_number: 'VSD-2611', template: 'G2 Inlet' }), touchedAt: null },
+    ]} />)
+    fireEvent.click(screen.getByRole('button', { name: /recent/i }))
+    const metas = screen.getAllByRole('menuitem').slice(0, 4).map(i => i.querySelector('.recent-job-meta')!.textContent)
+    expect(metas[0]).toMatch(/^G2 Inlet · #40 · Job VSD-2611/)
+    expect(metas[1]).toMatch(/^G2 Inlet · #39 · Job VSD-2611/)
+    expect(metas[2]).toMatch(/^Straight Headwall · Job VSD-2611/)    // alone in its job: no number
+    expect(metas[3]).toMatch(/^G2 Inlet · Job VSD-2611/)             // another project: not a repeat
+  })
 })
