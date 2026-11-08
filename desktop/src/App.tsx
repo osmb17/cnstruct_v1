@@ -213,6 +213,13 @@ export default function App() {
   function browseStructures(path: SelectorPath | undefined) {
     setSelector(path)
   }
+  // The CNSTRUCT mark is the way home: from any mode it lands on Classic with
+  // the structure picker open at its top level (the menu the structure button
+  // opens), so the next click picks a template.
+  function goToTemplates() {
+    if (mode !== 'classic') changeMode('classic')
+    browseStructures({})
+  }
   function activateClassicTemplate(name: string) {
     if (name === selected) return
     persistRef.current()
@@ -1576,7 +1583,9 @@ export default function App() {
   return (
     <div className={`app mode-${mode}${isPhone ? ' is-phone' : ''}${isPhone && markSheet && tagPinned != null ? ' has-mark' : ''}`}>
       <header className="topbar">
-        <span className="logo">CNSTRUCT</span>
+        <button type="button" className="logo" onClick={goToTemplates}
+          aria-label="CNSTRUCT: back to the structure templates"
+          title="Back to the structure templates">CNSTRUCT</button>
         <span className="title">{MODE_TITLES[mode]}</span>
         <ModeSwitch mode={mode} onChange={changeMode} />
         {isPhone && mode === 'classic' && (
