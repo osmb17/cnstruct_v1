@@ -71,10 +71,16 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
     # MS-26108 gate-post sheet gives diameter, depth, vert count + size, ring
     # size, and the ring schedule -- nothing else.  Clearances, cover, spiral
     # turns and the four brace fields keep their defaults in Advanced.
+    # 2026-10-24 (Dane demo): the clearances, rings/spiral and brace shape
+    # come back out of Advanced into an "Additional Configuration" group
+    # (DISPLAY_GROUPS below). Cover, pitch, spiral turns, the legacy tight-zone
+    # pair and the brace count/legs/step stay in Advanced with their defaults.
     "Circular Cage":         ["description",
                               "hole_diameter_ft", "cage_depth_ft",
                               "vert_bar_size", "vert_count",
-                              "ring_bar_size", "ring_schedule"],
+                              "ring_bar_size", "ring_schedule",
+                              "top_clear_in", "bot_clear_in",
+                              "transverse_type", "brace_type"],
     "Rectangular Cage":      ["section_width_in", "section_depth_in", "cage_length_ft",
                               "long_bar_size", "long_count",
                               "tie_bar_size", "tie_spacing_in",
@@ -146,6 +152,18 @@ DIAGRAM_LABELS: dict[str, dict[str, str]] = {
     "Caltrans Headwall":     {"pipe_dia_in": "D", "wall_width_ft": "W"},
     "L Headwall":            {"wall_width_ft": "W", "wall_height_ft": "H"},
     "Box Culvert Wingwall":  {"wall_height_ft": "H", "wall_length_ft": "LOW"},
+}
+
+
+# Presentation-only group names the form shows a field under, overriding the
+# template's own (engine) group. Read by /api/templates/{name}; no engine use.
+DISPLAY_GROUPS: dict[str, dict[str, str]] = {
+    "Circular Cage": {
+        "top_clear_in":    "Additional Configuration",
+        "bot_clear_in":    "Additional Configuration",
+        "transverse_type": "Additional Configuration",
+        "brace_type":      "Additional Configuration",
+    },
 }
 
 

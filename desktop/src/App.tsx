@@ -55,7 +55,7 @@ import ModeSwitch, { type AppMode } from './components/ModeSwitch'
 import CnstructPro from './components/CnstructPro'
 import CutPlanner from './components/CutPlanner'
 import { IS_LAYOUT_PREVIEW } from './lib/runtime'
-import { seedFormValues } from './lib/formSeed'
+import { formatFills, seedFormValues } from './lib/formSeed'
 import { makeCutImport, type CutImport } from './lib/cutHandoff'
 import {
   SPLIT_DEFAULT, SPLIT_STEP, clampSplit, isDetailing, readSplit, summarizeInputs, writeSplit,
@@ -223,7 +223,7 @@ export default function App() {
     } else {
       // A new workspace must not briefly mount the previous job's editors or
       // seeded Ray question before its schema effect runs.
-      setSchema(null); setValues({}); setResult(null); setViews([]); setViewIdx(0)
+      setSchema(null); loadValues({}); setResult(null); setViews([]); setViewIdx(0)
       setReviewing(false); setReviewId(null); setRaySeed(null); setApproval(null)
       setDiagFull(false); setMarkSheet(false); setExportOpen(false)
       draftMeta.current = freshDraftMeta(); reviewDraftState.current = null
@@ -238,6 +238,17 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [schema, setSchema] = useState<TemplateSchema | null>(null)
   const [values, setValues] = useState<FormState>({})
+  // Fields the detailer edited by hand in this form, so Cage Callout's Apply
+  // keeps them even when the value equals the template default. Loading a
+  // whole form (template seed, saved run, order, draft) clears it.
+  const [editedFields, setEditedFields] = useState<Record<string, boolean>>({})
+  function loadValues(next: FormState) {
+    setValues(next)
+    setEditedFields({})
+  }
+  function markEdited(fields: Record<string, unknown>) {
+    setEditedFields((e) => ({ ...e, ...Object.fromEntries(Object.keys(fields).map((k) => [k, true])) }))
+  }
   const [result, setResult] = useState<GenerateResult | null>(null)
   const [reviewNotice, setReviewNotice] = useState('')
   // The detailer-approved barlist on screen (persisted on Done, or restored
@@ -254,6 +265,15 @@ export default function App() {
   const [raySeed, setRaySeed] = useState<RaySeed | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  // Circular Cage callout items still waiting for the detailer (cage vs hole
+  // size, "extra" rings, a value the customer did not give). Generate is held
+  // until they are settled so no barlist is shown as definitive before then.
+  const [calloutPending, setCalloutPending] = useState<string[]>([])
+  const [calloutFlagged, setCalloutFlagged] = useState<ReadonlySet<string>>(() => new Set())
+  const onCalloutPending = useCallback((titles: string[], fields: string[]) => {
+    setCalloutPending(titles)
+    setCalloutFlagged(new Set(fields))
+  }, [])
   // Classic workspace. Setup state = the input form owns the left column;
   // detailing state = a barlist exists, so the form folds into a one-line
   // summary and the drawing sits beside the barlist. The form is never
@@ -422,14 +442,14 @@ export default function App() {
   const skipRestoredDiagram = useRef(false)
   const skipRestoredReview = useRef(false)
   function captureClassic() {
-    return { schema, values, result, reviewNotice, approval, resultNonce, prevInputs,
+    return { schema, values, editedFields, result, reviewNotice, approval, resultNonce, prevInputs,
       raySeed, error, inputsOpen, views, viewIdx, tagPinned, diagFull, job, reviewing,
       edited, reviewId, stdTable, showTable, pickedSel, markSheet, rayOpenSignal,
       query, exportOpen, reviewDraft: reviewDraft.current, lastGenInputs: lastGenInputs.current,
       draftMeta: { ...draftMeta.current }, reviewDraftState: reviewDraftState.current, draftCheck, reviewSeed }
   }
   function restoreClassic(s: ReturnType<typeof captureClassic>) {
-    setSchema(s.schema); setValues(s.values); setResult(s.result); setReviewNotice(s.reviewNotice)
+    setSchema(s.schema); setValues(s.values); setEditedFields(s.editedFields); setResult(s.result); setReviewNotice(s.reviewNotice)
     setApproval(s.approval); setResultNonce(s.resultNonce); setPrevInputs(s.prevInputs)
     setRaySeed(s.raySeed); setError(s.error); setInputsOpen(s.inputsOpen); setViews(s.views)
     setViewIdx(s.viewIdx); setTagPinned(s.tagPinned); setTagHover(null); setDiagFull(s.diagFull)
@@ -551,7 +571,7 @@ export default function App() {
         const pr = pendingRestore.current
         if (pr && pr.template === selected) {
           pendingRestore.current = null
-          setValues(pr.inputs)
+          loadValues(pr.inputs)
           setJob(pr.job)
           generateBarlist(selected, pr.inputs)
             .then((res) => { if (current()) showResult(res) })
@@ -563,7 +583,7 @@ export default function App() {
         // let the picker and the dropdown disagree.
         const seed = variantSeed(selected)
         const seededValues = seed ? { ...seedFormValues(s.inputs), ...seed } : seedFormValues(s.inputs)
-        setValues(seededValues)
+        loadValues(seededValues)
         // Nothing typed yet: this is the clean state a draft is measured against.
         draftMeta.current = { ...freshDraftMeta(), baseline: { template: selected, values: seededValues,
           project: jobRef.current.project, jobNo: jobRef.current.jobNo, unit: jobRef.current.unit ?? '' } }
@@ -599,7 +619,7 @@ export default function App() {
   }, [selected])
 
   function onPickStandard(fills: Record<string, string>, selection: Record<string, number | string>) {
-    setValues((v) => ({ ...v, ...fills }))
+    setValues((v) => ({ ...v, ...fills })); markEdited(fills)
     setPickedSel(selection)
     setShowTable(false)
   }
@@ -665,7 +685,7 @@ export default function App() {
   }, [values, result])
 
   function onFieldChange(name: string, value: FormValue) {
-    setValues((v) => ({ ...v, [name]: value }))
+    setValues((v) => ({ ...v, [name]: value })); markEdited({ [name]: value })
   }
 
   // Every FRESH barlist (generate, reopen a saved job, open an order) hands the
@@ -726,6 +746,7 @@ export default function App() {
 
   async function onGenerate() {
     if (!selected || openingJob) return
+    if (calloutPending.length > 0) return
     if (approval && !window.confirm(
       'This structure has a reviewed barlist' + (approval.at ? ` (approved ${approval.at.slice(0, 16).replace('T', ' ')})` : '') + '.\n\n'
       + 'Generate creates a NEW engine result. Your reviewed rows will not be carried over; '
@@ -925,7 +946,7 @@ export default function App() {
     setViews([])
     setViewIdx(0)
     setSchema(null)
-    setValues({})
+    loadValues({})
     setJob({ detailer: '', project: '', jobNo: '', unit: '' })
     setReviewing(false)
     setReviewId(null)
@@ -953,7 +974,7 @@ export default function App() {
       setSchema(seed
         ? { ...loadedSchema, inputs: loadedSchema.inputs.filter(f => !(f.name in seed)) }
         : loadedSchema)
-      setValues(run.inputs)
+      loadValues(run.inputs)
       setJob({ detailer: run.job_info.Detailer || '', project: run.job_info.Project || '',
         jobNo: run.job_info['Job #'] || '', unit: run.job_info.Unit || '' })
       setShowHistory(false)
@@ -1058,7 +1079,7 @@ export default function App() {
       // into the generator.
       if (mode !== 'classic') changeMode('classic')
       if (order.template === selected && schema) {
-        setValues(order.inputs)
+        loadValues(order.inputs)
         setJob(restoredJob)
         setError(null)
         const res = await generateBarlist(order.template, order.inputs)
@@ -1443,7 +1464,7 @@ export default function App() {
     }
     setSelected(d.template)
     setSchema(seed ? { ...loaded, inputs: loaded.inputs.filter(f => !(f.name in seed)) } : loaded)
-    setValues(d.values)
+    loadValues(d.values)
     setJob(d.job)
     draftMeta.current = { key: d.key, runId: d.baseRunId, baseSavedAt: d.baseSavedAt, baseline: d.baseline,
       approvedFp: null, createdAt: d.createdAt }
@@ -1735,17 +1756,32 @@ export default function App() {
           )}
 
           {schema && selected && baseTemplate(selected) === 'Circular Cage' && (
-            <CageCallout onFill={(fills) => setValues((v) => ({ ...v, ...fills }))} />
+            <CageCallout
+              values={values}
+              edited={editedFields}
+              onPendingChange={onCalloutPending}
+              labels={Object.fromEntries(schema.inputs.map((f) => [f.name, f.label]))}
+              defaults={seedFormValues(schema.inputs)}
+              formatFills={(fills) => formatFills(schema.inputs, fills)}
+              onFill={(fills) => setValues((v) => ({ ...v, ...formatFills(schema.inputs, fills) }))} />
           )}
 
           {schema && (
             <DynamicForm fields={schema.inputs} values={values} onChange={onFieldChange}
+              flagged={calloutFlagged}
               layout={selected ? TEMPLATE_LAYOUTS[baseTemplate(selected)] : undefined} />
           )}
 
-          <button className="btn-generate" onClick={onGenerate} disabled={loading || !schema}>
+          <button className={'btn-generate' + (calloutPending.length > 0 ? ' is-held' : '')} onClick={onGenerate}
+            disabled={loading || !schema || calloutPending.length > 0}
+            title={calloutPending.length > 0 ? 'Confirm the Cage Callout items first' : undefined}>
             {loading ? 'Generating…' : 'Generate detail'}
           </button>
+          {calloutPending.length > 0 && (
+            <div className="generate-held" role="status">
+              Confirm the Cage Callout first: {calloutPending.join(', ')}
+            </div>
+          )}
 
 
         </aside>
@@ -1917,7 +1953,16 @@ export default function App() {
                       setViewIdx((idx + d + views.length) % views.length)
                     return (
                       <div className="diagram-wrap">
-                        <div className="diagram-stage"
+                        {/* Open Cage Callout questions: the drawing is still the
+                            live view of the inputs, but not a confirmed cage. */}
+                        {calloutPending.length > 0 && (
+                          <div className="diagram-unconfirmed" role="status"
+                               data-testid="diagram-unconfirmed"
+                               title={`Open: ${calloutPending.join(', ')}`}>
+                            Unconfirmed — review cage inputs
+                          </div>
+                        )}
+                        <div className={'diagram-stage' + (calloutPending.length > 0 ? ' is-unconfirmed' : '')}
                              onTouchStart={isPhone && multi ? (e) => {
                                const t = e.touches[0]
                                swipeStart.current = { x: t.clientX, y: t.clientY }
@@ -1941,7 +1986,7 @@ export default function App() {
                                 hotspots={view.hotspots}
                                 values={values}
                                 onCommit={(field, value) =>
-                                  setValues((v) => ({ ...v, [field]: value }))}
+                                  { setValues((v) => ({ ...v, [field]: value })); markEdited({ [field]: value }) }}
                               />
                             )}
                             {(() => {
