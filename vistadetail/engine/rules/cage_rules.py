@@ -48,7 +48,7 @@ from vistadetail.engine.schema import BarRow, Params, fmt_inches
 _PI = math.pi
 
 # Constants (gold-grounded; see docstring)
-_LAP_FT       = 3.0     # GOLD — 3'-0" ring lap on every example
+_LAP_FT       = 2.0     # 2'-0" default ring lap (Waldo, 2026-11-07); gold examples used 3'-0"
 _COVER_IN     = 3.0     # default only — cover_in input; GOLD OD = hole − 6"
 _BRACE_LEG_IN = 12.0    # default only — brace_leg_in input; Dane's cages use 24"
 _BRACE_BAR    = "#4"    # GOLD — braces are #4 on every example
@@ -410,19 +410,19 @@ def _cover_in(p: Params) -> float:
     return float(getattr(p, "cover_in", _COVER_IN))
 
 
-# Ring lap. The 3'-0" gold lap comes from drilled-shaft cages (the gold example
-# is a #5 ring on a 2'-6" OD, where 36" is 38% of the ring). On a small cage the
-# same flat lap is a large share of the whole ring -- a #3 tie on an 1'-6" OD is
-# 56.5" around, so 36" is 64% of it, and the cut comes out far above what the
-# shop laps by hand (Dane quoted 12" on exactly that tie, UCSB pole base,
-# 2026-10-30). The lap is now an input: when the detailer types one it is used
-# as given, and when it is left blank the gold 36" is kept but flagged for
-# review once it passes half the ring, rather than being applied silently.
+# Ring lap. The gold examples were detailed with a 3'-0" lap (drilled-shaft
+# cages: a #5 ring on a 2'-6" OD, where 36" is 38% of the ring). On a small cage
+# that flat lap is a large share of the whole ring -- a #3 tie on an 1'-6" OD is
+# 56.5" around, so 36" is 64% of it (Dane quoted 12" on exactly that tie, UCSB
+# pole base, 2026-10-30). The blank-input default is 2'-0" flat (Waldo,
+# 2026-11-07); a typed lap is used as given, so a job that really laps 3'-0"
+# types 36. A default that still passes half the ring (rings under about a
+# 1'-3" OD) is flagged for review rather than applied silently.
 _LAP_REVIEW_SHARE = 0.50
 
 
 def _ring_lap_in(p: Params) -> float:
-    """The ring lap: the typed value, else the gold 3'-0"."""
+    """The ring lap: the typed value, else the 2'-0" default."""
     typed = getattr(p, "ring_lap_in", None)
     if typed is not None and float(typed) > 0:
         return float(typed)
@@ -438,8 +438,8 @@ def _lap_review(p: Params, OD_in: float) -> str:
     if circumference <= 0 or lap <= circumference * _LAP_REVIEW_SHARE:
         return ""
     return (f"Ring lap {fmt_inches(lap)} is {lap / circumference:.0%} of the "
-            f"{fmt_inches(circumference)} ring. The 3'-0\" default is the "
-            f"drilled-shaft convention; confirm the lap for this ring size "
+            f"{fmt_inches(circumference)} ring. The {fmt_inches(lap)} default "
+            f"is a flat shop lap; confirm the lap for this ring size "
             f"(Ring Lap input)")
 
 

@@ -1365,8 +1365,8 @@ class TestCageRings:
         assert rule_cage_hoops_standard(p, log)[0].qty == 4
 
     def test_ring_OD_and_length(self, log):
-        """3ft hole → OD 2'-6\", stock = π×30 + 36 = 130.25\" (gold)."""
-        p = _cage_params(hole_diameter_ft=3.0)
+        """3ft hole → OD 2'-6\", stock = π×30 + 36 = 130.25\" (gold, typed 3'-0\" lap)."""
+        p = _cage_params(hole_diameter_ft=3.0, ring_lap_in=36.0)
         assert rule_cage_hoops_standard(p, log)[0].length_in == pytest.approx(
             _math.pi * 30.0 + 36.0, abs=0.01)
 
@@ -1390,12 +1390,12 @@ class TestCageTransverseOptions:
         assert rule_cage_verticals(p, log)[0].length_in == pytest.approx(55.0)
 
     def test_t3_default_dims(self, log):
-        """T3 carries O = OD and K = 36\" lap per the chart; no hooks."""
+        """T3 carries O = OD and K = the 2'-0\" default lap per the chart; no hooks."""
         p = _cage_params(hole_diameter_ft=3.0)
         r = rule_cage_hoops_standard(p, log)[0]
         assert r.bend_type == "T3"
         assert r.leg_o_in == pytest.approx(30.0)
-        assert r.leg_k_in == pytest.approx(36.0)
+        assert r.leg_k_in == pytest.approx(24.0)
         assert r.leg_a_in is None and r.leg_g_in is None
 
     def test_t13_hooked_ring(self, log):
@@ -1407,7 +1407,7 @@ class TestCageTransverseOptions:
         assert r.leg_c_in == pytest.approx(30.0)          # C = OD on T13 chart
         assert r.leg_a_in == pytest.approx(3.75)
         assert r.leg_g_in == pytest.approx(3.75)
-        assert r.length_in == pytest.approx(_math.pi * 30 + 36 + 2 * 3.75, abs=0.01)
+        assert r.length_in == pytest.approx(_math.pi * 30 + 24 + 2 * 3.75, abs=0.01)
         assert r.review_flag                               # hooks pending Dane
 
     def test_spiral(self, log):
@@ -1451,7 +1451,8 @@ class TestCageRackBraces:
         """Full gold: rings16oc PDF — 4 verts 4'-6\", 4 rings, 2 braces."""
         params = CAGE_TEMPLATE.input_defaults()
         params.update({"cage_depth_ft": 5.0, "hole_diameter_ft": 3.0,
-                       "vert_count": 4.0, "ring_spacing_in": 16.0})
+                       "vert_count": 4.0, "ring_spacing_in": 16.0,
+                       "ring_lap_in": 36.0})   # the gold PDF laps 3'-0"
         bars = generate_barlist(CAGE_TEMPLATE, params, log, call_ai=False)
         rule_map = {b.source_rule: b for b in bars}
         assert rule_map["rule_cage_verticals"].qty == 4
@@ -6794,22 +6795,39 @@ class TestCageRingLap:
         bars = generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
         return [b for b in bars if b.source_rule == "rule_cage_hoops_standard"][0]
 
-    def test_gold_cage_keeps_the_three_foot_lap_unflagged(self):
-        """The lap that every gold example was verified against is untouched."""
+    def test_blank_lap_defaults_to_two_feet_unflagged(self):
+        """Waldo, 2026-11-07: a blank Ring Lap is 2'-0\" flat."""
         ring = self._ring(hole_diameter_ft=3.0, cage_depth_ft=5.0,
                           ring_bar_size="#5", ring_spacing_in=16.0)
-        assert ring.leg_k_in == pytest.approx(36.0)
+        assert ring.leg_k_in == pytest.approx(24.0)
+        assert ring.length_in == pytest.approx(math.pi * 30 + 24)
+        assert "2'-0\" lap" in ring.notes
+        assert "Ring lap" not in (ring.review_flag or "")
+
+    def test_gold_cage_reproduces_with_a_typed_three_foot_lap(self):
+        """The gold examples were detailed at 3'-0\"; typing 36 gets them back."""
+        ring = self._ring(hole_diameter_ft=3.0, cage_depth_ft=5.0,
+                          ring_bar_size="#5", ring_spacing_in=16.0,
+                          ring_lap_in=36.0)
         assert ring.length_in == pytest.approx(math.pi * 30 + 36)
         assert "3'-0\" lap" in ring.notes
         assert "Ring lap" not in (ring.review_flag or "")
 
-    def test_small_cage_default_lap_is_flagged_not_changed(self):
-        """Nothing moves silently: the number stays, the query is raised."""
+    def test_small_pole_base_tie_takes_the_default_unflagged(self):
+        """#3 tie on a 1'-6\" OD (56.5\" around): 24\" is 42%, under the query line."""
         ring = self._ring(hole_diameter_ft=2.0, cage_depth_ft=4.0,
                           ring_bar_size="#3", ring_spacing_in=12.0)
-        assert ring.leg_k_in == pytest.approx(36.0)        # unchanged
-        assert "Ring lap 3'-0\" is 64% of the" in ring.review_flag
-        assert "drilled-shaft convention" in ring.review_flag
+        assert ring.leg_k_in == pytest.approx(24.0)
+        assert ring.length_in == pytest.approx(math.pi * 18 + 24)
+        assert "Ring lap" not in (ring.review_flag or "")
+
+    def test_tiny_ring_default_lap_is_flagged_not_changed(self):
+        """1'-6\" hole -> 1'-0\" OD, 37.7\" around: 24\" is 64%, so it is queried."""
+        ring = self._ring(hole_diameter_ft=1.5, cage_depth_ft=4.0,
+                          ring_bar_size="#3", ring_spacing_in=12.0)
+        assert ring.leg_k_in == pytest.approx(24.0)        # unchanged
+        assert "Ring lap 2'-0\" is 64% of the" in ring.review_flag
+        assert "flat shop lap" in ring.review_flag
 
     def test_a_typed_lap_is_used_as_given_and_clears_the_query(self):
         ring = self._ring(hole_diameter_ft=2.0, cage_depth_ft=4.0,
