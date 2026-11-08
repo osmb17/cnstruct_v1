@@ -1194,3 +1194,40 @@ class TestLHeadwallD89:
                        "S401": "front-face verts @12oc", "401": "back-face C-bars @12oc",
                        "S500": "d-bars @8oc", "400": "footing long",
                        "S400": "footing bottom transv @12oc"}
+
+# ---------------------------------------------------------------------------
+# D80 Complete Typical Section: the invert a-bar's B is dimensioned too
+# ---------------------------------------------------------------------------
+
+def _d80_texts(monkeypatch, fn, **params):
+    """Every text the D80 renderer writes, by running it with live params."""
+    import matplotlib.axes
+    seen = []
+    orig = matplotlib.axes.Axes.text
+
+    def spy(self, x, y, s, *a, **k):
+        seen.append(str(s))
+        return orig(self, x, y, s, *a, **k)
+
+    monkeypatch.setattr(matplotlib.axes.Axes, "text", spy)
+    monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS", dict(params))
+    assert fn() is not None
+    return seen
+
+
+def test_small_span_section_labels_both_b_dimensions(monkeypatch):
+    """Dane's 9-14 markup writes the B value on both the roof and the invert
+    dimension of the small-span D80 section; the invert one was blank."""
+    from vistadetail.engine.rules.box_culvert_rules import _D80
+    texts = _d80_texts(monkeypatch, diagram_gen._sect_box_culvert_typical,
+                       span_ft=8, height_ft=6, max_earth_cover_ft=10, paving_notch="No")
+    b = [t for t in texts if t.startswith("B = ")]
+    expect = f"B = {diagram_gen.fmt_inches(_D80[(8, 6, 10)]['B'])}"
+    assert b == [expect, expect]
+
+
+def test_paving_notch_detail_keeps_its_single_b(monkeypatch):
+    # its base has no invert B slot: a second label would float on blank paper
+    texts = _d80_texts(monkeypatch, diagram_gen._sect_box_culvert_overlay,
+                       span_ft=8, height_ft=6, max_earth_cover_ft=10, paving_notch="Yes")
+    assert sum(t.startswith("B = ") for t in texts) == 1
