@@ -3884,6 +3884,20 @@ def _diag_collar() -> bytes:
     return _to_png(fig)
 
 
+def _diag_rect_collar() -> bytes:
+    """Rectangular Concrete Collar (Draft): the full parametric review sheet
+    (Section A-A, side elevation, plan, bar details, barlist) drawn from the
+    same solve as the barlist. Falls back to template defaults when the call
+    carries no live params."""
+    from vistadetail.engine.templates import TEMPLATE_REGISTRY
+    from web.collar_sheet import render_rect_collar_sheet
+
+    t = TEMPLATE_REGISTRY["Rectangular Concrete Collar (Draft)"]
+    params = {f.name: f.default for f in t.inputs}
+    params.update({k: v for k, v in _LIVE_PARAMS.items() if v not in (None, "")})
+    return render_rect_collar_sheet(params, dpi=110)
+
+
 def _diag_d84_wingwall() -> bytes:
     """D84 Wingwall — Typical Layout matching Caltrans D84 standard.
     ELEVATION: tapered side profile (H at box face, toe at right).
@@ -8129,6 +8143,7 @@ _DIAGRAM_FN: dict[str, callable] = {
     "Circular Cage":           _diag_circular_cage,
     "Rectangular Cage":        _diag_rect_cage,
     "Concrete Pipe Collar":    _diag_collar,
+    "Rectangular Concrete Collar (Draft)": _diag_rect_collar,
     "Slab on Grade":           lambda: _diag_rect_plan_with_T("SLAB ON GRADE -- PLAN VIEW"),
     "Pipe Encasement":         _diag_pipe_encasement,
     "Junction Structure":      _diag_junction,
