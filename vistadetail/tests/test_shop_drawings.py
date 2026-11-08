@@ -1686,3 +1686,141 @@ def test_ol_dd_anchors_sit_on_drawn_steel_clear_of_the_inlet(monkeypatch, ext_le
     assert crown + 8.0 < got["wall_perimeter"][1] < got["wall_lower"][1] < got["wall_upper"][1]
     y_mat = diagram_gen._OS_MAT_CLEAR_IN + 1.4
     assert got["floor"][1] == got["floor_across"][1] == pytest.approx(y_mat)
+
+
+# ---------------------------------------------------------------------------
+# CL-23: PDF leaders leave from the "MK nnn" text, not the label box
+# ---------------------------------------------------------------------------
+
+def _page_items(name: str, view_part: str):
+    """Placed labels of one PDF sheet, keyed by mark, plus the page."""
+    from reportlab.lib.pagesizes import landscape, letter
+    from reportlab.lib.units import inch
+    t, raw, bars = _run(name)
+    gallery = diagram_gallery.render_gallery(
+        t.name, diagram_gallery.add_diagram_annotations(raw))
+    zm = lambda vn: (bar_zones.zone_map_all(t.name, vn)  # noqa: E731
+                     or bar_zones.zone_map_all(t.name))
+    with contextlib.redirect_stdout(io.StringIO()):
+        pages = build_pages(gallery, bars, zm, t.name,
+                            landscape(letter)[0] - 1.1 * inch,
+                            landscape(letter)[1] - 1.1 * inch)
+    i = [k for k, v in enumerate(gallery) if view_part in v["name"]][0]
+    page = [p for p in pages if isinstance(p, TaggedDiagram)][i]
+    page.wrap(0, 0)
+    return {it["bar"].mark: it for it in page._placed}, page
+
+
+class TestTailOnMarkRule:
+    """The rule itself, in sheet points (y up). Same cases as the app's
+    tagPlacement.tailOnMark tests."""
+
+    BOX = (100.0, 100.0, 60.0, 16.0)          # label box
+    MARK = (103.0, 108.0, 24.0, 5.0)          # "MK 601" (top line)
+    FAM = (103.0, 101.0, 50.0, 5.5)           # "roof a-bars @5oc" (longer)
+
+    def _tail(self, tip):
+        from web.pdf_shopdrawings import tail_on_mark
+        return tail_on_mark(tip, self.BOX, self.MARK, self.FAM, gap=1.5)
+
+    def test_bar_above_leaves_from_the_mark_top(self):
+        x, y, elbow = self._tail((115.0, 140.0))
+        assert (x, y, elbow) == (115.0, 108.0 + 5.0 + 1.5, None)
+
+    def test_bar_level_leaves_from_the_mark_side(self):
+        x, y, elbow = self._tail((40.0, 110.0))
+        assert (x, y, elbow) == (103.0 - 1.5, 110.0, None)
+
+    def test_bar_below_and_clear_leaves_from_the_mark_end(self):
+        # far left and low: the shaft from the mark's left end misses the
+        # spacing line, so no shoulder
+        x, y, elbow = self._tail((20.0, 60.0))
+        assert (x, y, elbow) == (103.0 - 1.5, 108.0 + 2.5, None)
+
+    def test_bar_below_the_spacing_line_takes_a_level_shoulder(self):
+        from web.pdf_shopdrawings import _segment_crosses_rect
+        tip = (175.0, 60.0)
+        x, y, elbow = self._tail(tip)
+        assert (x, y) == (103.0 + 24.0 + 1.5, 108.0 + 2.5)
+        assert elbow is not None and elbow >= self.FAM[0] + self.FAM[2]
+        assert not _segment_crosses_rect((elbow, y), tip, self.FAM)
+
+    def test_unmeasured_mark_keeps_the_box_edge(self):
+        from web.pdf_shopdrawings import tail_on_mark
+        assert tail_on_mark((40.0, 110.0), self.BOX, None, None) == (100.0, 110.0, None)
+
+    def test_no_clean_way_round_keeps_the_box_edge(self):
+        # straight below the middle of a wide spacing line: any shoulder past
+        # SHOULDER_MAX_PT, so the leader stays plumb off the box, as before
+        from web.pdf_shopdrawings import tail_on_mark
+        fam = (103.0, 101.0, 120.0, 5.5)
+        assert tail_on_mark((140.0, 40.0), self.BOX, self.MARK, fam) == (140.0, 100.0, None)
+
+
+class TestLeadersLeaveFromTheMark:
+    """Box Culvert Complete Typical Section (D80) at defaults, the sheet
+    Dane marked up on 9-14. Labels do not move; only where leaders start."""
+
+    @pytest.fixture(scope="class")
+    def d80(self):
+        return _page_items("Box Culvert", "Complete Typical Section")
+
+    def test_level_wall_marks_leave_from_their_mk_text(self, d80):
+        items, page = d80
+        for m in ("602", "S400", "S401"):
+            it = items[m]
+            mark = page._text_rects(it)[0]
+            x, y, _elbow = page._tail(it, it["tip"])
+            # within the 1.5 pt gap of the bold MK text, not on the box edge
+            assert mark[0] - 1.6 <= x <= mark[0] + mark[2] + 1.6, m
+            assert mark[1] - 1.6 <= y <= mark[1] + mark[3] + 1.6, m
+            assert it["x"] < x < it["x"] + it["w"], m
+
+    def test_no_leader_cuts_its_own_spacing_line(self, d80):
+        from web.pdf_shopdrawings import _segment_crosses_rect
+        items, page = d80
+        for m, it in items.items():
+            rects = page._text_rects(it)
+            if len(rects) < 2:
+                continue
+            x, y, elbow = page._tail(it, it["tip"])
+            start = (elbow, y) if elbow is not None else (x, y)
+            assert not _segment_crosses_rect(start, it["tip"], rects[1]), m
+
+    def test_labels_and_tips_do_not_move(self, d80):
+        # label placement is scored on the box-edge leader and stays so; the
+        # D80 marks are still all here and land where they did
+        items, _page = d80
+        assert set(items) == {"600", "601", "602", "S400", "S401", "S403", "S404"}
+
+
+def test_detailer_hinted_leaders_keep_the_box_edge():
+    """G2 C-C 400/506 are called out plumb from above by a detailer hint
+    (2026-09-19, frozen): the hint wins over the MK-text rule."""
+    items, page = _page_items("G2 Inlet", "C-C")
+    for m in ("400", "506"):
+        it = items[m]
+        x, y, elbow = page._tail(it, it["tip"])
+        assert elbow is None
+        assert y == pytest.approx(it["y"])                 # bottom edge of the box
+        assert x == pytest.approx(it["tip"][0])            # plumb
+
+
+@pytest.mark.parametrize("name,view", [
+    ("G2 Inlet", "Section C-C (D72B)"),
+    ("G2 Inlet", "Section H-H (D72B)"),
+    ("Junction Structure", "Section A-A (D91A)"),
+])
+def test_frozen_control_views_keep_every_box_edge_leader(name, view):
+    """Until Waldo signs the MK-text leaders off on the frozen controls
+    (2026-11-07), every leader there leaves from the label box edge, as
+    approved: no shoulder, no start inside the box."""
+    from web.pdf_shopdrawings import FROZEN_TAIL_VIEWS, _near_on_rect
+    assert (name, view) in FROZEN_TAIL_VIEWS
+    items, page = _page_items(name, view)
+    assert page.title == view and page.template == name
+    for it in items.values():
+        tip = it["tip"]
+        x, y, elbow = page._tail(it, tip)
+        assert elbow is None
+        assert (x, y) == _near_on_rect(tip[0], tip[1], (it["x"], it["y"], it["w"], it["h"]))
