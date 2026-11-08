@@ -1230,7 +1230,15 @@ class TestOLSectionDD:
         return {it["bar"].mark: it for it in page._placed}, view["zones"], bars
 
     def test_section_is_registered(self):
-        assert [n for n, _ in diagram_gen._SECTION_VIEW_FN["OL Inlet"]] == [self.VIEW]
+        # D-D first (the box), then B-B (the extension floor Z-bar, TestOLSectionBB)
+        assert [n for n, _ in diagram_gen._SECTION_VIEW_FN["OL Inlet"]] == [
+            self.VIEW, "Section B-B (D72A)"]
+
+    def test_floor_z_bar_is_not_on_d_d(self, dd):
+        items, zones, bars = dd
+        assert any(b.bend_type == "16" for b in bars)          # the engine emits it
+        assert not [m for m, it in items.items() if it["bar"].bend_type == "16"]
+        assert "ext_floor_slope" not in zones
 
     def test_exactly_the_box_marks_in_the_page(self, dd):
         items, _, _ = dd
@@ -1275,13 +1283,72 @@ class TestOLSectionDD:
         # extension / pipe / width-wall rows are explicitly off
         raw = bar_zones.BAR_ZONES["OL Inlet"]
         off = {m for (_, m), spec in raw.items() if spec.get("*") is None}
-        assert off == {"HWT", "HWB", "EU", "ETL", "ETT", "EL", "EHS", "PO", "PH"}
+        assert off == {"HWT", "HWB", "EU", "ETL", "ETT", "EL", "EHS", "EZ", "PO", "PH"}
         t = TEMPLATE_REGISTRY["OL Inlet"]
         raw_in = {f.name: f.default for f in t.inputs if f.default is not None}
         raw_in["pipe_dia_in"] = 30
         with contextlib.redirect_stdout(io.StringIO()):
             bars = generate_barlist(t, raw_in, ReasoningLogger(sheet=None), call_ai=False)
         assert {(b.source_rule, b.rule_mark) for b in bars} <= set(raw)
+
+
+class TestOLSectionBB:
+    """D72A Section B-B for the OL: the longitudinal cut through the box and
+    the sloped extension, drawn for the Type 16 floor Z-bar (EZ). The bar is
+    placed from ol_gol_inlet_rules.zbar_dims, so drawing and barlist agree;
+    every other OL row is explicitly off on this view."""
+    VIEW = "Section B-B (D72A)"
+
+    @pytest.fixture(scope="class")
+    def bb(self):
+        from reportlab.lib.pagesizes import landscape, letter
+        from reportlab.lib.units import inch
+        t = TEMPLATE_REGISTRY["OL Inlet"]
+        raw = {f.name: f.default for f in t.inputs if f.default is not None}
+        with contextlib.redirect_stdout(io.StringIO()):
+            bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+        gallery = diagram_gallery.render_gallery(
+            t.name, diagram_gallery.add_diagram_annotations(raw))
+        view = next(v for v in gallery if v["name"] == self.VIEW)
+        zm = lambda vn: (bar_zones.zone_map_all(t.name, vn)
+                         or bar_zones.zone_map_all(t.name))
+        with contextlib.redirect_stdout(io.StringIO()):
+            pages = build_pages(gallery, bars, zm, t.name,
+                                landscape(letter)[0] - 1.1 * inch,
+                                landscape(letter)[1] - 1.1 * inch)
+        i = gallery.index(view)
+        page = [p for p in pages if isinstance(p, TaggedDiagram)][i]
+        page.wrap(0, 0)
+        return {it["bar"].mark: it for it in page._placed}, view["zones"], bars
+
+    def test_only_the_z_bar_is_marked(self, bb):
+        items, zones, bars = bb
+        z = next(b for b in bars if b.bend_type == "16")
+        assert list(items) == [z.mark]
+        assert set(zones) == {"ext_floor_slope"}
+        it = items[z.mark]
+        assert it["kind"] == "hline" and it["from"] == "above"
+
+    def test_every_other_ol_row_is_off_on_b_b(self):
+        raw = bar_zones.BAR_ZONES["OL Inlet"]
+        on = {m for (_, m), spec in raw.items() if spec.get(self.VIEW) is not None}
+        assert on == {"EZ"}
+        assert all(self.VIEW in spec for spec in raw.values())
+
+    def test_drawing_uses_the_engine_bar(self, monkeypatch):
+        """The renderer asks the engine for the bar's legs; it never re-derives."""
+        from vistadetail.engine.rules import ol_gol_inlet_rules as r
+        seen = []
+        real = r.zbar_dims
+        monkeypatch.setattr(r, "zbar_dims", lambda *a, **k: seen.append(a) or real(*a, **k))
+        png = diagram_gen._ol_section_bb_png(title="B-B", t_in=6.0, h_in=78.0,
+                                             ext_len_ft=7.0, c_in=24.0, zones=False)
+        assert png and seen == [(84.0, 78.0, 24.0)]
+
+    def test_no_drawing_when_the_engine_emits_no_bar(self):
+        """H = 3'-0": rise <= 0, the engine skips the Z-bar; B-B draws nothing."""
+        assert diagram_gen._ol_section_bb_png(title="B-B", t_in=6.0, h_in=36.0,
+                                              ext_len_ft=7.0, zones=False) is None
 
 
 class TestGOLNoInventedSection:

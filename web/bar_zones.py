@@ -51,6 +51,7 @@ ZONE_LABELS: dict[str, str] = {
     # slabs
     "floor":            "bottom slab",
     "floor_across":     "bottom mat, the bars lying in the cut",
+    "ext_floor_slope":  "extension floor, sloped (Type 16 Z-bar)",
     "deck":             "top slab",
     "deck_soffit":      "top slab, soffit",
     # A slab course on a section is a row of dots with the in-plane bar drawn
@@ -889,20 +890,23 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     # draws the extension opening and the pipes as outline only -- no
     # extension or pipe steel -- so those rows carry no mark on it.
     "OL Inlet": {
-        ("rule_ol_box_bars", "BM1"): {"*": ("floor_across", "bottom mat 3'-6\" @5\" oc, in the page")},
-        ("rule_ol_box_bars", "BM2"): {"*": ("floor", "bottom mat 4'-0\" @5\" oc, end-on")},
-        ("rule_ol_box_bars", "VB"):  {"*": ("wall_perimeter", "verts @6\" oc, 1' foot")},
-        ("rule_ol_box_bars", "HWT"): {"*": None},
-        ("rule_ol_box_bars", "HWB"): {"*": None},
-        ("rule_ol_box_bars", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc")},
-        ("rule_ol_box_bars", "HLB"): {"*": ("wall_lower", "below-top horiz @6\" oc")},
-        ("rule_ol_ext_bars", "EU"):  {"*": None},
-        ("rule_ol_ext_bars", "ETL"): {"*": None},
-        ("rule_ol_ext_bars", "ETT"): {"*": None},
-        ("rule_ol_ext_bars", "EL"):  {"*": None},
-        ("rule_ol_ext_bars", "EHS"): {"*": None},
-        ("rule_ol_pipe_bars", "PO"): {"*": None},
-        ("rule_ol_pipe_bars", "PH"): {"*": None},
+        ("rule_ol_box_bars", "BM1"): {"*": ("floor_across", "bottom mat 3'-6\" @5\" oc, in the page"), "Section B-B (D72A)": None},
+        ("rule_ol_box_bars", "BM2"): {"*": ("floor", "bottom mat 4'-0\" @5\" oc, end-on"), "Section B-B (D72A)": None},
+        ("rule_ol_box_bars", "VB"):  {"*": ("wall_perimeter", "verts @6\" oc, 1' foot"), "Section B-B (D72A)": None},
+        ("rule_ol_box_bars", "HWT"): {"*": None, "Section B-B (D72A)": None},
+        ("rule_ol_box_bars", "HWB"): {"*": None, "Section B-B (D72A)": None},
+        ("rule_ol_box_bars", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc"), "Section B-B (D72A)": None},
+        ("rule_ol_box_bars", "HLB"): {"*": ("wall_lower", "below-top horiz @6\" oc"), "Section B-B (D72A)": None},
+        ("rule_ol_ext_bars", "EU"):  {"*": None, "Section B-B (D72A)": None},
+        ("rule_ol_ext_bars", "ETL"): {"*": None, "Section B-B (D72A)": None},
+        ("rule_ol_ext_bars", "ETT"): {"*": None, "Section B-B (D72A)": None},
+        ("rule_ol_ext_bars", "EL"):  {"*": None, "Section B-B (D72A)": None},
+        ("rule_ol_ext_bars", "EHS"): {"*": None, "Section B-B (D72A)": None},
+        # Type 16 floor Z-bar: drawn and tagged on B-B only; D-D does not cut it.
+        ("rule_ol_ext_bars", "EZ"):  {"*": None, "Section B-B (D72A)": ("ext_floor_slope",
+                                      "floor Z-bar #5 @5\" oc, Type 16")},
+        ("rule_ol_pipe_bars", "PO"): {"*": None, "Section B-B (D72A)": None},
+        ("rule_ol_pipe_bars", "PH"): {"*": None, "Section B-B (D72A)": None},
     },
     "GDO Inlet": {
         # PLAN SHEET: NO VISIBLE REINFORCEMENT = NO BAR MARK (2026-09-20),
