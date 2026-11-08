@@ -271,6 +271,9 @@ export default function DynamicForm({ fields, values, onChange, layout }: Props)
           return field ? [{ field, group: g.name, key: item }] : []
         }
         if ('kind' in item) {
+          // A derived field edits/reads a real input; without that input in
+          // the schema it would show a blank box that drives nothing.
+          if (item.field && !byName.has(item.field)) return []
           // A derived field is dimensional by definition in the current layout
           // contract; the placeholder field is used only for section typing.
           return [{ field: fields[0], derived: item, group: g.name, key: `d-${g.name}-${i}` }]
@@ -279,6 +282,13 @@ export default function DynamicForm({ fields, values, onChange, layout }: Props)
         return field ? [{ field, label: item.label, aside: item.aside, group: g.name, key: item.field }] : []
       }),
     )
+    // A layout never hides an input: any schema field it does not place (a new
+    // engine input the layout predates) still renders, after the laid-out ones.
+    const placed = new Set(layout.flatMap((g) => g.items.flatMap((item) =>
+      typeof item === 'string' ? [item] : 'kind' in item ? [] : [item.field])))
+    for (const field of fields) {
+      if (!placed.has(field.name)) items.push({ field, group: 'More', key: field.name })
+    }
     return (
       <div className="dynamic-form">{renderSections(items)}</div>
     )
