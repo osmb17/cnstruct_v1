@@ -38,6 +38,8 @@ import JobPackagePanel from './components/JobPackagePanel'
 import JobWorkspace from './components/JobWorkspace'
 import InstanceChoice from './components/InstanceChoice'
 import RecentJobsMenu from './components/RecentJobsMenu'
+import AccountMenu from './components/AccountMenu'
+import { companyLabel } from './lib/companyLabel'
 import DraftBanner, { type DraftCheck } from './components/DraftBanner'
 import {
   DRAFT_VERSION, currentTabId, deleteDraft, draftDownload, forkTabId, heartbeat, isTabLive,
@@ -48,7 +50,7 @@ import { useDraftUser } from './lib/draftIdentity'
 import { forgetRecent, loadTouches, rankRecent, touchRecent, type RecentTouch } from './lib/recentJobs'
 import ArShare from './components/ArShare'
 import OrdersPanel from './components/OrdersPanel'
-import BidSearchPanel, { BidSearchButton } from './bids/BidSearchPanel'
+import BidSearchPanel from './bids/BidSearchPanel'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
 import ModeSwitch, { type AppMode } from './components/ModeSwitch'
@@ -85,6 +87,14 @@ const MODE_TITLES: Record<AppMode, string> = {
 type Job = { detailer: string; project: string; jobNo: string; unit?: string }
 type PendingRestore = { template: string; inputs: FormState; job: Job }
 
+// Magnifier icon for the admin "Bid Search" item in the Clerk avatar menu.
+const BID_MENU_ICON = (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+    strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="7" cy="7" r="4.6" />
+    <path d="m10.4 10.4 3.4 3.4" />
+  </svg>
+)
 // ID-card icon for the "Business Profile" item in the Clerk avatar menu.
 const PROFILE_MENU_ICON = (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
@@ -424,6 +434,7 @@ export default function App() {
   // Business profile (name, company, logo) for export branding. Replaces the old
   // Detailer form field: seeded on boot, edited in the ProfilePanel modal.
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE)
+  const company = companyLabel(profile)
   const [showProfile, setShowProfile] = useState(false)
 
   // Admin tools (weekly review + bug list) live in the avatar menu; team-only.
@@ -1557,7 +1568,7 @@ export default function App() {
             Jobs
           </button>
         )}
-        <span className="badge">Vista Steel</span>
+        {company && <span className="badge" title={company}>{company}</span>}
         {!isPhone && mode === 'classic' && (
           <RecentJobsMenu
             jobs={rankRecent(historyEntries, recentTouches)}
@@ -1566,10 +1577,9 @@ export default function App() {
             onOpenJob={onOpenRun}
             onAllJobs={openHistory} />
         )}
-        <BidSearchButton isAdmin={isAdmin} compact={isPhone} onOpen={() => setShowBids(true)} />
         {/* Business Profile lives in the avatar menu. UserButton needs
             ClerkProvider; the dev layout preview renders <App/> without one,
-            so it gets a small button (no avatar to hang it off). */}
+            so it gets AccountMenu, a profile circle with the same items. */}
         {!IS_LAYOUT_PREVIEW ? (
           <UserButton afterSignOutUrl="/">
             <UserButton.MenuItems>
@@ -1588,6 +1598,15 @@ export default function App() {
                 labelIcon={CORRECTIONS_MENU_ICON}
                 onClick={openReviews}
               />
+              {/* Bid Search lives in the avatar menu (owner sketch 2026-11-07),
+                  on phones too: the one-row phone bar has no room for it. */}
+              {isAdmin && (
+                <UserButton.Action
+                  label="Bid Search"
+                  labelIcon={BID_MENU_ICON}
+                  onClick={() => setShowBids(true)}
+                />
+              )}
               {isAdmin && (
                 <UserButton.Action
                   label="Weekly review"
@@ -1605,35 +1624,16 @@ export default function App() {
             </UserButton.MenuItems>
           </UserButton>
         ) : (
-          <>
-            <button
-              className="profile-btn"
-              onClick={() => setShowProfile(true)}
-              title="Business profile: name, logo, and company details for your exports"
-            >
-              Profile
-            </button>
-            <button className="profile-btn" onClick={openOrders}
-              title="Contractor orders from your shareable order links">
-              Orders{newOrders > 0 ? ` (${newOrders} new)` : ''}
-            </button>
-            <button className="profile-btn" onClick={openReviews}
-              title="Every saved barlist correction and why, from Classic reviews and PRO edits">
-              Correction log
-            </button>
-            {isAdmin && (
-              <button className="profile-btn" onClick={() => setShowFeedback(true)}
-                title="Admin: weekly customer-feedback review">
-                Weekly review
-              </button>
-            )}
-            {isAdmin && (
-              <button className="profile-btn" onClick={() => setShowBugs(true)}
-                title="Admin: bug list">
-                Bug list
-              </button>
-            )}
-          </>
+          <AccountMenu items={[
+            { label: 'Business Profile', onSelect: () => setShowProfile(true) },
+            { label: newOrders > 0 ? `Orders (${newOrders} new)` : 'Orders', onSelect: openOrders },
+            { label: 'Correction log', onSelect: openReviews },
+            ...(isAdmin ? [{ label: 'Bid Search', onSelect: () => setShowBids(true) }] : []),
+            ...(isAdmin ? [
+              { label: 'Weekly review', onSelect: () => setShowFeedback(true) },
+              { label: 'Bug list', onSelect: () => setShowBugs(true) },
+            ] : []),
+          ]} />
         )}
       </header>
 
@@ -1674,26 +1674,36 @@ export default function App() {
             across the fold, and generation keeps reading exactly the same
             `values` — there is no second copy of the inputs anywhere. */}
         <aside className="panel inputs">
-          <label className="control-label control-label-hero">Structure</label>
-
-          {/* The structure header: the name as the panel's title, the sheets
-              it comes from beneath it. The select is still the select; it is
-              styled as a heading with a chevron rather than a form box. */}
-          <div className="tpl-head">
-            <StructureSelector templates={templates} selected={selected} path={selector}
-              onBrowse={browseStructures} onSelect={selectClassicTemplate} />
-            {planRefs.length > 0 && (
-              <div className="tpl-plans" title="Caltrans Standard Plan sheets this structure is detailed from">
-                Caltrans {planRefs.join(', ')}
-              </div>
-            )}
+          {/* Job first (owner sketch 2026-11-07): who the work is for, then
+              which structure. Same inputs and state as before, only moved. */}
+          <div className="job-section-label">Project / Job</div>
+          <div className="job-row">
+            <input placeholder="Project" value={job.project} aria-label="Project"
+              onChange={(e) => setJob({ ...job, project: e.target.value })} />
+            <input placeholder="Unit" value={job.unit ?? ''} aria-label="Unit"
+              onChange={(e) => setJob({ ...job, unit: e.target.value })} />
+            <input placeholder="Job #" value={job.jobNo} aria-label="Job number"
+              onChange={(e) => setJob({ ...job, jobNo: e.target.value })} />
           </div>
 
-          <div className="tpl-search">
+          <JobWorkspace project={job.project} jobNumber={job.jobNo} template={selected}
+            currentRunId={currentRunId} dirty={needsDraft} refreshKey={historyEntries}
+            onOpen={onOpenRun}
+            onAddStructure={() => browseStructures({})}
+            onExport={() => setJobPackage({ project: job.project, jobNumber: job.jobNo })}
+            onRemoved={(id) => {
+              setRecentTouches(forgetRecent(meId, id))
+              if (currentRunId === id) setCurrentRunId(null)
+              listHistory().then(setHistoryEntries).catch(() => {})
+            }} />
+
+          {/* Structure: the search line is the block's label, then the
+              category path and the name with its sheets on one line. */}
+          <div className="tpl-search tpl-search-lead">
             <input
               className="tpl-search-input"
               type="search"
-              placeholder='Find by Caltrans sheet or unit: "D89A", "B3-1", "G3"…'
+              placeholder="Find structure: D72B, B3-1, G3…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
@@ -1728,26 +1738,17 @@ export default function App() {
             )}
           </div>
 
-          <div className="job-section-label">Project / Job</div>
-          <div className="job-row">
-            <input placeholder="Project" value={job.project}
-              onChange={(e) => setJob({ ...job, project: e.target.value })} />
-            <input placeholder="Unit" value={job.unit ?? ''} aria-label="Unit"
-              onChange={(e) => setJob({ ...job, unit: e.target.value })} />
-            <input placeholder="Job #" value={job.jobNo}
-              onChange={(e) => setJob({ ...job, jobNo: e.target.value })} />
+          {/* The name is the block's title, its Caltrans sheets beside it.
+              The selector is unchanged; only its place in the panel moved. */}
+          <div className="tpl-head">
+            <StructureSelector templates={templates} selected={selected} path={selector}
+              onBrowse={browseStructures} onSelect={selectClassicTemplate} />
+            {planRefs.length > 0 && (
+              <div className="tpl-plans" title="Caltrans Standard Plan sheets this structure is detailed from">
+                Caltrans {planRefs.join(', ')}
+              </div>
+            )}
           </div>
-
-          <JobWorkspace project={job.project} jobNumber={job.jobNo} template={selected}
-            currentRunId={currentRunId} dirty={needsDraft} refreshKey={historyEntries}
-            onOpen={onOpenRun}
-            onAddStructure={() => browseStructures({})}
-            onExport={() => setJobPackage({ project: job.project, jobNumber: job.jobNo })}
-            onRemoved={(id) => {
-              setRecentTouches(forgetRecent(meId, id))
-              if (currentRunId === id) setCurrentRunId(null)
-              listHistory().then(setHistoryEntries).catch(() => {})
-            }} />
 
           {stdTable && (
             <button className="btn-stdtable" onClick={() => setShowTable(true)}>

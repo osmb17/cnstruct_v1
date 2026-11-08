@@ -46,6 +46,12 @@
      mode-dependent buttons are mounted before it. */
   margin-left: auto;
 }
+.topbar .badge {
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* ── Mode switch (Cnstruct / CnstructPRO) ────────────────────────── */
 .mode-switch {
@@ -5201,6 +5207,12 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   color: var(--cn-ink-muted);
 }
 
+/* Job info now opens the panel, so its label sits flush at the top, and the
+   structure search starts a new block below the job workspace line. */
+.layout .inputs > .job-section-label:first-child { margin-top: 0; }
+.layout .tpl-search-lead { margin-top: 18px; }
+.layout .tpl-search-lead + .tpl-head { margin-top: 8px; }
+
 /* ── Project / Job: metadata, not geometry ───────────────────────────────── */
 /* Same inputs, same state, same place in the panel. Visually a single quiet
    line of job metadata under the structure, not two more dimension boxes. */
@@ -5976,6 +5988,44 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   cursor: pointer;
 }
 .recent-jobs-btn:hover, .recent-jobs-btn[aria-expanded="true"] { border-color: var(--cn-ink); }
+
+/* Minimal top-bar icons (owner sketch 2026-11-07): a bare clock for Recent
+   and a profile circle, no boxes. Round hit area only shows on hover/open. */
+.recent-jobs-btn.recent-jobs-icon,
+.account-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  color: var(--cn-ink-secondary, var(--cn-ink));
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.account-circle { border: 1px solid var(--cn-rule); }
+.recent-jobs-btn.recent-jobs-icon:hover,
+.recent-jobs-btn.recent-jobs-icon[aria-expanded="true"],
+.account-circle:hover,
+.account-circle[aria-expanded="true"] { color: var(--cn-ink); background: var(--cn-rule-light, rgba(0, 0, 0, 0.06)); }
+.account-circle:focus-visible { outline: 2px solid var(--cn-accent); outline-offset: 1px; }
+.account-menu-list { width: 220px; }
+.account-menu-item {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  font-family: var(--cn-font-app);
+  font-size: 0.82rem;
+  text-align: left;
+  color: var(--cn-ink);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+.account-menu-item:hover, .account-menu-item:focus-visible { background: var(--cn-rule-light, rgba(0, 0, 0, 0.06)); outline: none; }
 .recent-jobs-btn:focus-visible { outline: 2px solid var(--cn-accent); outline-offset: 1px; }
 .recent-jobs-caret { font-size: 0.65rem; color: var(--cn-ink-muted); }
 .recent-jobs-menu {

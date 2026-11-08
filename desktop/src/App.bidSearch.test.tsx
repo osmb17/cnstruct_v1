@@ -208,6 +208,11 @@ function openRecent() {
   return screen.getAllByRole('menuitem')
 }
 
+function openBidSearch() {
+  fireEvent.click(topbar().getByRole('button', { name: 'Account menu' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Bid Search' }))
+}
+
 const bids = vi.hoisted(() => ({ listOpportunities: vi.fn(), setReview: vi.fn() }))
 vi.mock('./bids/bidsApi', () => bids)
 
@@ -234,13 +239,10 @@ describe('Bid Search (top bar)', () => {
     bids.setReview.mockResolvedValue(undefined)
   })
 
-  it('sits next to Recent jobs, opens the dashboard and saves a review', async () => {
+  it('lives in the account menu, opens the dashboard and saves a review', async () => {
     await mountApp()
-    const recent = topbar().getByRole('button', { name: /recent/i })
-    const bidBtn = topbar().getByRole('button', { name: 'Bid Search' })
-    const recentSlot = recent.closest('header.topbar > *') as HTMLElement
-    expect(recentSlot.nextElementSibling).toBe(bidBtn)                // placed beside Job History
-    fireEvent.click(bidBtn)
+    expect(topbar().queryByRole('button', { name: 'Bid Search' })).toBeNull()   // no box in the bar
+    openBidSearch()
     const dialog = await screen.findByRole('dialog', { name: 'Bid Search' })
     expect(await within(dialog).findByText('Construct maintenance station.')).toBeTruthy()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Reviewed' }))
@@ -252,7 +254,7 @@ describe('Bid Search (top bar)', () => {
   it('leaves Job History alone: separate records, Recent jobs still works', async () => {
     await mountApp()
     const before = api.listHistory.mock.calls.length
-    fireEvent.click(topbar().getByRole('button', { name: 'Bid Search' }))
+    openBidSearch()
     await screen.findByRole('dialog', { name: 'Bid Search' })
     expect(api.listHistory.mock.calls.length).toBe(before)          // no job-history traffic
     expect(screen.queryByRole('heading', { name: 'Saved Jobs' })).toBeNull()
@@ -262,11 +264,12 @@ describe('Bid Search (top bar)', () => {
       expect.stringContaining('Project A'), expect.stringContaining('Project B'), 'All saved jobs…'])
   })
 
-  it('stays available, icon-only, on phones', async () => {
+  it('stays available on phones, from the account menu', async () => {
     api.phone = true
     await mountApp()
-    const b = topbar().getByRole('button', { name: 'Bid Search' })
-    expect(b.textContent).toBe('')
+    expect(topbar().queryByRole('button', { name: 'Bid Search' })).toBeNull()   // the one-row bar stays one row
+    openBidSearch()
+    expect(await screen.findByRole('dialog', { name: 'Bid Search' })).toBeTruthy()
     expect(topbar().getByRole('button', { name: /jobs and history/i })).toBeTruthy()   // phone Jobs untouched
   })
 })
