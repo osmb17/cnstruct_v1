@@ -6279,7 +6279,9 @@ def _plan_os() -> bytes | None:
 # the OUTLET (6" Max above the slab) and a full-height curb-side wall with
 # the face angle / curb support (no 7" curb opening). T is the engine's
 # OL rule (max(plan T by L, wall_thick_in)), imported, never re-derived.
-# NOT REGISTERED: base pending Waldo's visual approval (no zones, no marks).
+# Registered 2026-11-06 with the OS A-A anchor rules (the D-D cut is the OS
+# box): box rows only. The extension and pipe rows are not drawn on D-D, so
+# they are OFF here. Base still awaits Waldo's visual sign-off.
 _OL_OPEN_DROP_IN = 11.0      # extension opening top below the frame (plan: 11")
 _OL_EXT_W_IN = 24.0          # 2'-0" extension channel interior
 _OL_CHAMFER_IN = 5.0         # the 1:1 turns at the opening's outlet side
@@ -6296,9 +6298,9 @@ def _ol_t_in(ext_len_ft: float, wall_thick_in: float) -> float:
 def _ol_box_section_dd_png(*, title: str, t_in: float, h_in: float,
                            ext_len_ft: float, top_sp_in: float = 6.0,
                            below_sp_in: float = 6.0, mat_sp_in: float = 5.0,
-                           h_ft: float | None = None) -> bytes:
+                           h_ft: float | None = None, zones: bool = True) -> bytes:
     """D72A Section D-D for the OL, in inches. Reinforcement ink only where
-    the sheet draws it; no zones are registered here yet."""
+    the sheet draws it; anchors sit on that ink (OS A-A rules)."""
     W, T = _OS_W_INT_IN, float(t_in)
     slab = _OS_SLAB_MIN_IN
     y_slab_top = slab
@@ -6398,11 +6400,31 @@ def _ol_box_section_dd_png(*, title: str, t_in: float, h_in: float,
             ys.append(y); y -= below_sp_in
         ax.scatter([x] * len(ys), ys, s=26, color=_REBAR, zorder=6)
         return ys
-    wall_dots(xb_l - 1.6); wall_dots(xb_r + 1.6)
+    left_dots = wall_dots(xb_l - 1.6); wall_dots(xb_r + 1.6)
     xs, x = [], x_li + 3.0
     while x <= x_ri - 3.0 + 0.1:
         xs.append(x); x += mat_sp_in
     ax.scatter(xs, [y_mat] * len(xs), s=26, color=_REBAR, zorder=6)
+
+    # -- bar-mark anchors: the OS A-A placement (Waldo, 2026-09-20) on the
+    # left wall, which is the INLET wall here. Every anchor is a point of the
+    # steel just drawn.
+    if zones:
+        ld = left_dots
+        zone(ax, "wall_upper", xb_l - 1.6, ld[1], kind="dot", approach="left")
+        lower = [y for y in ld if y < y_top - _OS_TOP_ZONE_IN]
+        # Unlike the OS, this wall carries the INLET stub (and its label).
+        # The vertical's target is the lowest clean run between two dots
+        # that clears the pipe crown + label; 402 then sits on a dot at
+        # least one dot above that run (the OS choice when it already is).
+        crown = y_fl_l + ph + 8.0
+        pairs = [(k, (a + b) / 2) for k, (a, b) in enumerate(zip(lower, lower[1:])) if (a + b) / 2 > crown]
+        k_run, y_run = pairs[-1] if pairs else (len(lower) - 2, (lower[-2] + lower[-1]) / 2)
+        i_low = min(len(lower) - 1, max(0, len(lower) // 2 - 1), max(0, k_run - 1))
+        zone(ax, "wall_lower", xb_l - 1.6, lower[i_low], kind="dot", approach="left")
+        zone(ax, "wall_perimeter", xb_l, y_run, kind="vline", approach="left")
+        zone(ax, "floor_across", (xs[1] + xs[2]) / 2, y_mat, kind="hline", approach="below")
+        zone(ax, "floor", xs[-1], y_mat, kind="dot", approach="below")
 
     # -- dimensions -----------------------------------------------------------
     def dim_h(xa, xb, y, txt, fs=_FS_T, above=False):
@@ -6453,6 +6475,136 @@ def _sect_ol_dd() -> bytes | None:
         ext, t_in, h_ft = 7.0, 6.0, 6.5
     return _ol_box_section_dd_png(title="SECTION D-D (D72A)", t_in=t_in, h_in=h_ft * 12.0,
                                   ext_len_ft=ext, h_ft=h_ft)
+
+
+# ---- OL Section B-B (D72A): the extension floor Z-bar ------------------------
+# The longitudinal cut through the box and the sloped extension. Drawn for one
+# bar: the Type 16 floor Z-bar (EZ), which lives here and NOT on D-D. Every
+# position of the bar comes from the engine (ol_gol_inlet_rules.zbar_dims), so
+# the drawing cannot disagree with the barlist; the concrete is placed around
+# it. Vertical frame: the rise rule "H + 6" - 2'-3" - 20"" fixes the low bend
+# 20" above a reference 6" under the box slab top (so the top of the structure
+# is slab top + H, as on D-D) and the high bend 2'-3" below the top.
+# L itself is NOT dimensioned: the run rule "L + 3" - 3'-3"" does not fit
+# D72A's L (box outer face to extension end) -- open question 1 in
+# docs/ol_gol_inlet_dane_review.md -- so the page dimensions the bar's own
+# run and rise instead of drawing an L that contradicts it.
+_OL_FLOOR_SLAB_IN = 7.0      # sloped extension floor, "7"" on B-B
+_OL_END_WALL_IN = 6.0        # "6"" end wall
+_OL_BAR_COVER_IN = 2.0
+
+
+def _ol_section_bb_png(*, title: str, t_in: float, h_in: float, ext_len_ft: float,
+                       c_in: float = 20.0, h_ft: float | None = None,
+                       zones: bool = True) -> bytes | None:
+    """D72A Section B-B for the OL, in inches: box outline + the sloped
+    extension, with the Type 16 floor Z-bar drawn to its engine dimensions."""
+    from vistadetail.engine.rules.ol_gol_inlet_rules import zbar_dims, _ZB_E_IN
+    z = zbar_dims(ext_len_ft * 12.0, h_in, c_in)
+    run, rise = z["run"], z["rise"]
+    if run <= 0 or rise <= 0:
+        return None                       # the engine emits no Z-bar either
+    W, T = 42.0, float(t_in)              # OL box interior 3'-6" (Section B-B)
+    slab = _OS_SLAB_MIN_IN
+    y_ref = slab - 6.0                    # rise reference: 6" under the slab top
+    y_slab_top = slab
+    y_top = y_slab_top + h_in
+    x_lo, x_li, x_ri, x_ro = 0.0, T, T + W, 2 * T + W
+
+    # the bar: E down the box wall, D up the floor, C up the end wall
+    x_e = x_ro - _OL_BAR_COVER_IN
+    y_lo = y_ref + 20.0
+    x_c, y_hi = x_e + run, y_lo + rise
+    pts = [(x_e, y_lo - _ZB_E_IN), (x_e, y_lo), (x_c, y_hi), (x_c, y_hi + c_in)]
+    # concrete placed around the bar
+    x_ew_i = x_c - _OL_BAR_COVER_IN       # end wall inner face
+    x_ew_o = x_ew_i + _OL_END_WALL_IN
+    slope = rise / run
+    def floor_top(x):                     # floor surface: bar + cover, on the slope
+        return y_lo + _OL_BAR_COVER_IN + slope * (x - x_e)
+    def floor_bot(x):
+        return floor_top(x) - _OL_FLOOR_SLAB_IN
+    top_slab = 6.0
+
+    fig_w = x_ew_o + 40
+    fig, ax = plt.subplots(figsize=(11.0, 11.0 * (y_top + 46) / fig_w))
+    ax.set_aspect("equal"); ax.axis("off")
+    ax.set_xlim(-14, x_ew_o + 26); ax.set_ylim(-30, y_top + 12)
+    ax.set_title(title, fontsize=12, fontweight="bold", color=_TITLE_CLR, pad=8)
+    lw_out = 2.2
+
+    # -- box (outline only; its steel is on Section D-D) -------------------
+    ax.plot([x_lo, x_ro], [0, 0], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_lo, x_lo], [0, y_top], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_li, x_li], [y_slab_top, y_top], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_li, x_ri], [y_slab_top, y_slab_top], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_ri, x_ri], [y_slab_top, y_top], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_ro, x_ro], [0, floor_bot(x_ro)], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_lo, x_li], [y_top, y_top], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.text((x_li + x_ri) / 2, (y_slab_top + y_top) / 2, "BOX\n(steel: Section D-D)",
+            ha="center", va="center", fontsize=9, color=_LABEL, style="italic", zorder=4)
+    # -- extension: top slab, sloped floor, end wall ------------------------
+    ax.plot([x_ri, x_ew_o], [y_top, y_top], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_ro, x_ew_i], [y_top - top_slab, y_top - top_slab], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_ro, x_ro], [floor_top(x_ro), y_top - top_slab], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_ro, x_ew_i], [floor_top(x_ro), floor_top(x_ew_i)], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_ro, x_ew_o], [floor_bot(x_ro), floor_bot(x_ew_o)], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_ew_i, x_ew_i], [floor_top(x_ew_i), y_top - top_slab], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_ew_o, x_ew_o], [floor_bot(x_ew_o), y_top], color=_OUTLINE, lw=lw_out, zorder=3)
+
+    # -- the Type 16 Z-bar ----------------------------------------------------
+    ax.plot(*zip(*pts), color=_REBAR, lw=2.6, solid_joinstyle="miter", zorder=6)
+    # transverse floor bars end-on, @5" along the slope (drawn, not tagged here)
+    n = max(2, int(math.hypot(run, rise) // 5.0))
+    for k in range(1, n):
+        f = k / n
+        ax.scatter([x_e + f * run], [y_lo + f * rise - 2.4], s=9, color=_REBAR, zorder=6)
+    if zones:
+        f = 0.30                          # clear of the D label (at 0.72)
+        zone(ax, "ext_floor_slope", x_e + f * run, y_lo + f * rise, kind="hline",
+             approach="above", segment=(x_e, y_lo, x_c, y_hi))
+
+    # -- dimensions: the bar's own, with their rules ---------------------------
+    def dim(p0, p1, txt, off, side):
+        ax.annotate("", p0, p1, arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+        ax.text((p0[0] + p1[0]) / 2 + off[0], (p0[1] + p1[1]) / 2 + off[1], txt,
+                ha=side, va="center", fontsize=9, color=_LABEL, fontweight="bold")
+    yd = -14.0
+    dim((x_e, yd), (x_c, yd), f"H = L + 3\" - 3'-3\" = {fmt_inches(run)}", (0, -3.5), "center")
+    for xg in (x_e, x_c):
+        ax.plot([xg, xg], [yd - 1.5, y_lo - _ZB_E_IN - 1.0 if xg == x_e else floor_bot(xg) - 1.0],
+                color=_DIM, lw=0.6)
+    xk = x_ew_o + 8.0
+    dim((xk, y_lo), (xk, y_hi), f"K = H + 6\" - 2'-3\" - 20\"\n= {fmt_inches(rise)}", (1.8, 0), "left")
+    for yg in (y_lo, y_hi):
+        ax.plot([x_c if yg == y_hi else x_e, xk + 1.5], [yg, yg], color=_DIM, lw=0.5, ls=(0, (3, 3)))
+    ax.text(x_ro + 2.5, y_lo - _ZB_E_IN / 2 - 2.0, f"E = {fmt_inches(_ZB_E_IN)}\n(Note 5 lap)",
+            ha="left", va="center", fontsize=8.5, color=_LABEL, zorder=7)
+    ax.text(x_c - 2.0, y_hi + c_in / 2, f"C = {fmt_inches(c_in)}", ha="right", va="center",
+            fontsize=8.5, color=_LABEL, zorder=7)
+    d_txt = f"D = \u221a(H\u00b2 + K\u00b2) = {fmt_inches(math.ceil(z['d']))}"
+    ang = math.atan(slope)
+    nx, ny = -math.sin(ang), math.cos(ang)          # unit normal, above the bar
+    ax.text(x_e + 0.72 * run + 4.5 * nx, y_lo + 0.72 * rise + 4.5 * ny, d_txt,
+            ha="center", va="bottom", fontsize=9, color=_LABEL, fontweight="bold",
+            rotation=math.degrees(ang), rotation_mode="anchor", zorder=7)
+    if h_ft is not None:
+        ax.annotate("", (-8.0, y_slab_top), (-8.0, y_top), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+        ax.text(-9.5, (y_slab_top + y_top) / 2, f"H = {fmt_inches(h_in)}", ha="right",
+                va="center", fontsize=_FS_DIM, color=_LABEL, fontweight="bold")
+    return _to_png(fig)
+
+
+def _sect_ol_bb() -> bytes | None:
+    try:
+        ext = float(_LIVE_PARAMS.get("ext_length_ft", 7.0))
+        t_in = _ol_t_in(ext, _LIVE_PARAMS.get("wall_thick_in", 6.0))
+        h_ft = float(_LIVE_PARAMS.get("y_dim_ft", 6.5))
+        c_in = float(_LIVE_PARAMS.get("zbar_c_in", 20.0))
+    except (TypeError, ValueError):
+        ext, t_in, h_ft, c_in = 7.0, 6.0, 6.5, 20.0
+    return _ol_section_bb_png(title="SECTION B-B (D72A)", t_in=t_in, h_in=h_ft * 12.0,
+                              ext_len_ft=ext, c_in=c_in, h_ft=h_ft)
 
 
 def _sect_os_aa() -> bytes | None:
@@ -8074,6 +8226,8 @@ _SECTION_VIEW_FN: dict[str, list] = {
     # per-type geometry on it) — see the note in _sect_gt_aa.
     "GO Inlet":          [("Section A-A (D72E)", _sect_go_aa)],
     "OS Inlet":          [("Section A-A (D72A)", _sect_os_aa)],
+    "OL Inlet":          [("Section D-D (D72A)", _sect_ol_dd),
+                          ("Section B-B (D72A)", _sect_ol_bb)],
     "GDO Inlet":         [("Section B-B (D72E)", _sect_gdo_bb)],
     "GT1 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
     "GT2 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],

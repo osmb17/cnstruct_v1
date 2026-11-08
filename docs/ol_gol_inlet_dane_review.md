@@ -146,3 +146,91 @@ more likely to follow OL, its immediate sibling, but nothing confirms that.
    U-bar lines instead of two merged ones. The row merge keys on mark, which
    keeps them apart. Cosmetic, and it affects the whole GO/GT family, but a
    detailer would likely combine them.
+
+## Diagrams — 2026-11-06
+
+**OL Section D-D (D72A) is registered.** The parametric base built on
+2026-09-20 from the D72A D-D ink now ships with five bar marks, using the OS
+A-A anchor rules (D-D is the OS box cut across the 3'-0" width): 501 / 402
+(length-wall horizontals) on the left-wall dots, 400 on the wall bar line,
+S500 (3'-6" mat) on the in-page floor line, S501 (4'-0" mat) on an end-on
+dot. One OL-specific change: the left wall carries the INLET stub, so 400's
+target is the lowest run that clears the pipe crown and 402 stays a dot
+above it. Width-wall rows (500 / 401), every extension row (502, S400,
+S401, S502, 503) and the pipe-opening rows are explicitly OFF: D-D draws
+the extension opening and pipes as outline only, no steel. The base itself
+still needs Waldo's visual sign-off (it was parked for that); the draft PR
+is the review vehicle. Tests: `TestOLSectionDD`,
+`test_ol_dd_anchors_sit_on_drawn_steel_clear_of_the_inlet`.
+
+**GOL has no diagram, deliberately.** There is no traced GOL image in
+`static/diagrams/` and no parametric GOL section. `TestGOLNoInventedSection`
+keeps it that way until a base is drawn from the sheet and reviewed. Open
+questions that block drawing one:
+
+1. Which D72A section is the GOL box cut (Section E-E?), and is its steel
+   drawn the same as OS A-A / OL D-D (one vertical line per wall with a
+   1'-0" foot, horizontals end-on, mat in the page)?
+2. The GOL box footprint 3'-0" x 2'-11 3/8" is inferred (item 6 above).
+   A section drawn at that width would put the inference on a customer
+   drawing; confirm it first.
+3. GOL wall steel is #5 verticals @8 / #5 horizontals @6 per Table C.
+   Confirm against a GOL barlist before a drawing shows those spacings.
+4. Does the GOL extension get its own section (channel U-bars, top slab
+   mat, longitudinals)? None of the extension rows has a drawn view on
+   either OL or GOL yet.
+
+## UPDATE 2026-11-07 — extension floor Z-bar (bend Type 16)
+
+Source: the engineering notes "For GOL and OL, Section B-B and Section C-C,
+we have a type 16 bend z-bar" (two handwritten pages plus two sticky notes),
+checked against D72A Sections B-B (OL) and C-C (GOL).
+
+**Which bar it is.** On both sections, the bar is the `#5 @ 5` longitudinal in
+the sloped (10% min) extension floor:
+- it drops into the box wall for Note 5's 15" minimum lap (**E**),
+- runs up the slope (**D**),
+- and turns up the far end wall (**C**).
+
+The engine didn't generate this bar before. It now emits it as mark `EZ` on
+both OL and GOL.
+
+**Rules implemented as written:**
+
+| Leg | Rule | OL default (L=7', H=6'-6") |
+|---|---|---|
+| E | 15" always (= Note 5) | 1'-3" |
+| C | 20" usually, or 2'-0" (Waldo 2026-11-07). Input `zbar_c_in`, default 20" | 1'-8" |
+| run (chart **H**) | L + 3" − 3'-3" ("from bottom") | 4'-0" |
+| rise (chart **K**) | H + 6" (top) − 2'-3" − 20" | 3'-1" |
+| D | √(run² + rise²), rounded up to the inch | 5'-1" (60.6") |
+| stock | E + D + C − 2 bends (#5) | 7'-9" |
+
+**A note on the letters.** The notes write both the run and the inlet height
+as "H"; the code keeps them separate. With C and E vertical, the Type 16
+chart's H (offset across the legs) is the horizontal run and K (offset along
+the legs) is the vertical rise, so the notes' letters agree with the chart.
+
+**Answered by Waldo 2026-11-07**
+- **"Usually 20"" was the tail, not the run.** E stays 15"; C is 20" usually, or 2'-0". This replaces the earlier 1'-6"/2'-0" choice, so question 1 below no longer has a 20" run to reconcile.
+- **Count:** keep floor(extension bar span / 5) + 1.
+- **Slope:** Waldo isn't sure. D72A marks the floor "10% **Min**", which is a minimum, so the steeper floor the rise rule gives (37" in 48" at L = 7', H = 6'-6") still complies. The rules stay as written and are flagged for Dane.
+- **The "L + 3" + 3" + 2' tail" bar:** this formula leaves out the right-angle legs drawn on the same sketch, so it isn't the bar's full length. It is still not emitted (see question 3).
+
+**Open — for Dane**
+1. **Which L the run uses.** D72A dimensions L from the box's outer face to
+   the end of the extension. At L = 7' the rule gives a 4'-0" run, but the Z
+   sketch says the run is "usually 20"". Is the L in "L + 3" − 3'-3"" the plan
+   L (7/10/14/21'), or another length?
+2. **Count.** We use floor(extension bar span / 5) + 1, the convention his
+   reference barlist confirmed for the box bottom mat. Confirm for the floor.
+3. **The 2'-0" right angle.** The notes mention "a 2' right angle on the Z
+   bar", and separately a bar of `L + 3" + 3" + 2' tail`. Which bar family
+   carries each? **Neither is emitted** until that's clear. The C = 2'-0"
+   choice already covers a 2'-0" end leg on the Z-bar itself.
+4. **H in the aSa file.** BarRow has no H column, so the run is printed in
+   the notes. C, D, E and K are exported. Does Pinnacle need H for a Type 16?
+5. **Bend deduction.** Both bends use the standard 90° deduction (2 × #5),
+   although the real bends are shallower than 90°. Confirm the shop convention.
+6. **Low inlets.** When H + 6" − 2'-3" − 20" ≤ 0 (H ≤ 3'-5"), there is no rise
+   and the bar isn't emitted; the reasoning log says why.
