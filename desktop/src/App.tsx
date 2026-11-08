@@ -35,7 +35,8 @@ import StructureSelector from './components/StructureSelector'
 import type { RaySeed } from './components/RayPanel'
 import HistoryPanel from './components/HistoryPanel'
 import JobPackagePanel from './components/JobPackagePanel'
-import JobWorkspace from './components/JobWorkspace'
+import JobWorkspace, { type UnsavedWork } from './components/JobWorkspace'
+import { unsavedForJob } from './lib/jobUnsaved'
 import InstanceChoice from './components/InstanceChoice'
 import RecentJobsMenu from './components/RecentJobsMenu'
 import AccountMenu from './components/AccountMenu'
@@ -417,11 +418,17 @@ export default function App() {
   // Touch paging of the drawing gallery: a horizontal swipe on the stage.
   const swipeStart = useRef<{ x: number; y: number } | null>(null)
   // Keep the active view's tab in sight in the phone's view strip, however the
-  // view was reached (tab, swipe, or the gallery reloading).
+  // view was reached (tab, swipe, or the gallery reloading). Scroll the strip
+  // sideways only: scrollIntoView also moved the PAGE to reach the strip below
+  // the fold, which on load pushed the draft banner off screen under the
+  // standard-table picker.
   useEffect(() => {
     if (!isPhone) return
-    document.querySelector('.m-view.is-active')
-      ?.scrollIntoView({ inline: 'center', block: 'nearest' })
+    const tab = document.querySelector<HTMLElement>('.m-view.is-active')
+    const strip = tab?.closest<HTMLElement>('.m-views')
+    if (!tab || !strip) return
+    const offset = tab.getBoundingClientRect().left - strip.getBoundingClientRect().left
+    strip.scrollLeft += offset - (strip.clientWidth - tab.offsetWidth) / 2
   }, [isPhone, viewIdx, views])
 
   // Caltrans standard-plan picker
@@ -456,7 +463,9 @@ export default function App() {
     return { schema, values, editedFields, result, reviewNotice, approval, resultNonce, prevInputs,
       raySeed, error, inputsOpen, views, viewIdx, tagPinned, diagFull, job, reviewing,
       edited, reviewId, stdTable, showTable, pickedSel, markSheet, rayOpenSignal,
-      query, exportOpen, reviewDraft: reviewDraft.current, lastGenInputs: lastGenInputs.current,
+      // The find-by-sheet text is transient: a search that switched structures
+      // would otherwise come back typed (and its menu open) on return.
+      query: '', exportOpen, reviewDraft: reviewDraft.current, lastGenInputs: lastGenInputs.current,
       draftMeta: { ...draftMeta.current }, reviewDraftState: reviewDraftState.current, draftCheck, reviewSeed }
   }
   function restoreClassic(s: ReturnType<typeof captureClassic>) {
@@ -1395,6 +1404,19 @@ export default function App() {
   const currentJobDraft = currentRunId != null
     ? drafts.find(d => d.draft?.key === `run-${currentRunId}`)?.storageKey ?? null : null
   const bannerDrafts = drafts
+  // This job's unsaved work outside the visible workspace, for the job panel
+  // and the workspace bar: background workspaces of this tab, then drafts kept
+  // in this browser. Read at render; the map is a ref but every switch renders.
+  const jobUnsaved = unsavedForJob({ project: job.project, jobNo: job.jobNo },
+    Array.from(classicWorkspaces.current, ([name, ws]) => ({
+      name, job: ws.job, draftKey: ws.draftMeta.key, runId: ws.draftMeta.runId, hasResult: !!ws.result,
+    })).filter(w => w.name !== selected),
+    bannerDrafts)
+  const jobUnsavedWork: UnsavedWork[] = jobUnsaved.map(u => ({
+    key: u.key, label: u.label, detail: u.detail, kind: u.kind,
+    onResume: () => { if (u.workspace) selectClassicTemplate(u.workspace); else if (u.stored) void restoreDraft(u.stored) },
+    onDiscard: u.stored ? () => discardDraft(u.stored!) : undefined,
+  }))
 
   async function validateRestored(res: GenerateResult) {
     const invalid = (why: string) => ({ forResult: res, state: 'invalid' as const,
@@ -1688,6 +1710,7 @@ export default function App() {
 
           <JobWorkspace project={job.project} jobNumber={job.jobNo} template={selected}
             currentRunId={currentRunId} dirty={needsDraft} refreshKey={historyEntries}
+            unsaved={jobUnsavedWork}
             onOpen={onOpenRun}
             onAddStructure={() => browseStructures({})}
             onExport={() => setJobPackage({ project: job.project, jobNumber: job.jobNo })}
@@ -1795,6 +1818,18 @@ export default function App() {
           {detailing && result && (
             <div className="ws-bar">
               <div className="ws-ident">
+                {/* Which job this barlist belongs to stays on screen once the
+                    form folds; it opens the job panel to move between its
+                    structures. */}
+                {(job.project.trim() || job.jobNo.trim()) && (
+                  <button type="button" className="ws-job"
+                    onClick={() => setInputsOpen(true)}
+                    title="Show this job's structures"
+                    aria-label={`Job ${[job.project.trim(), job.jobNo.trim()].filter(Boolean).join(', ')}: show its structures`}>
+                    {[job.project.trim(), job.jobNo.trim() && `Job ${job.jobNo.trim()}`].filter(Boolean).join(' · ')}
+                    {jobUnsaved.length > 0 && <span className="ws-job-unsaved"> · {jobUnsaved.length} unsaved</span>}
+                  </button>
+                )}
                 <span className="ws-structure">{selected}</span>
                 {summaryChips.map((c) => (
                   <span key={c.name} className="ws-chip">{c.text}</span>

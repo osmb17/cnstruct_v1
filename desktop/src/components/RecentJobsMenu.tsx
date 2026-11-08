@@ -53,6 +53,10 @@ export default function RecentJobsMenu({ jobs, currentId, onOpenMenu, onOpenJob,
     list[next].focus()
   }
 
+  const sameKey = (e: RecentJob['entry']) => `${e.project ?? ''}\u0000${e.job_number ?? ''}\u0000${e.template}`
+  const repeats = new Map<string, number>()
+  for (const { entry } of jobs) repeats.set(sameKey(entry), (repeats.get(sameKey(entry)) ?? 0) + 1)
+
   return (
     <div className="recent-jobs" ref={root} onKeyDown={onKeyDown}>
       {/* A bare clock (owner sketch 2026-11-07): no box, no label on screen;
@@ -73,7 +77,10 @@ export default function RecentJobsMenu({ jobs, currentId, onOpenMenu, onOpenJob,
             const isCurrent = entry.id === currentId
             const name = entry.project || entry.template
             const when = touchedAt != null ? relativeTime(touchedAt) : `saved ${savedDate(entry.created_at)}`
-            const meta = [entry.project ? entry.template : null,
+            // Two instances of one structure in one job read the same otherwise;
+            // number them the way the job panel does (#<saved id>).
+            const kind = repeats.get(sameKey(entry))! > 1 ? `${entry.template} · #${entry.id}` : entry.template
+            const meta = [entry.project ? kind : (kind !== entry.template ? `#${entry.id}` : null),
               entry.job_number ? `Job ${entry.job_number}` : null, when].filter(Boolean).join(' · ')
             return (
               <button key={entry.id} type="button" role="menuitem"
