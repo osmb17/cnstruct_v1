@@ -204,7 +204,8 @@ def solve_rect_collar(spec: RectCollarSpec) -> RectCollarSolution:
                f"outer ring {len(_ring_points(*outer, sl))}"
                + (f" + inner ring {len(pts) - len(_ring_points(*outer, sl))}" if inner else "")),
         source_rule="rule_rc_longitudinals",
-        review_flag=f"{_DRAFT} — longitudinal COUNT rule unconfirmed (CC-3)",
+        review_flag=(f"{_DRAFT} — longitudinal COUNT rule unconfirmed (CC-3): "
+                     "on Dane's Piru Canyon Rd collar this rule gives 44 where his barlist has 38"),
     ))
     placements["CL"] = Placement("CL", section_points=pts)
 

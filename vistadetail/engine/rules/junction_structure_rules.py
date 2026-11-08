@@ -89,6 +89,14 @@ _KNOWN_SPAN = sorted({k[1] for k in _D91B})
 # Structural parameter helper — standard (D91B) or custom mode
 # ---------------------------------------------------------------------------
 
+# Junction #37 (CL-10): the Note 12 manhole extras' quantity interpretation
+# (JME front/back x2 instead of x4 sides, new JML roof longitudinals) is not
+# confirmed by Dane, so both rows ship as DRAFT: shown and correctable, never
+# approvable or released to the shop until reviewed (schema.is_draft_row).
+_MH_EXTRAS_DRAFT = ("DRAFT - NEEDS ENGINEERING REVIEW: Note 12 manhole extras "
+                    "(JME front/back, JML roof longitudinals) quantity interpretation "
+                    "awaits Dane (CL-10). Strike and re-add the confirmed bars to approve.")
+
 def _get_struct_params(p: Params, log: ReasoningLogger) -> dict:
     """
     Return structural parameter dict for the rules.
@@ -870,12 +878,14 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
             shape="Str",
             notes=f"Extra roof 'a' bars at manhole, 3 each side (Note 12)",
             source_rule="rule_junc_hoops",
+            review_flag=_MH_EXTRAS_DRAFT,
         ))
         rows.append(BarRow(
             mark="JML", size="#4", qty=jml_qty, length_in=jml_len,
             shape="Str",
             notes=f"Extra roof long. @{_MH_LONG_EXTRA_SP_IN:.0f}\" oc at manhole, each side (Note 12)",
             source_rule="rule_junc_hoops",
+            review_flag=_MH_EXTRAS_DRAFT,
         ))
     if not has_mh and not has_side:
         log.ok(

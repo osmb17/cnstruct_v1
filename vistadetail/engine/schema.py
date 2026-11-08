@@ -259,3 +259,18 @@ def fmt_inches(total_in: float) -> str:
 def fmt_ft(ft: float) -> str:
     """Round to nearest 1/8-inch and format as feet-inches."""
     return fmt_inches(ft * 12)
+
+
+# ---- DRAFT / NEEDS ENGINEERING REVIEW rows (owner, 2026-11-08) --------------
+# A row whose review_flag starts with "DRAFT" carries unverified engineering
+# (inferred geometry, an open Dane question). It is shown, exported to PDF /
+# CSV / XLSX with its flag, and correctable in Review & Correct, but it can
+# NOT be approved or released to the shop (aSa) as fabrication data. A
+# detailer clears it by striking the row and adding the corrected bar.
+DRAFT_FLAG_PREFIX = "DRAFT"
+DRAFT_ENGINEERING = "DRAFT - NEEDS ENGINEERING REVIEW"
+
+
+def is_draft_row(bar) -> bool:
+    """True when the row's review flag marks it as unverified engineering."""
+    return (getattr(bar, "review_flag", "") or "").lstrip().upper().startswith(DRAFT_FLAG_PREFIX)

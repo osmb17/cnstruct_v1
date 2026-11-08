@@ -786,6 +786,11 @@ def _s6_total(gut: float) -> float:
     return legs_sum - bend_reduce("shape_4", _HP_BAR_SIZE)
 
 
+# T14 A (the closing tail) has no confirmed source: left blank, not in the
+# stock length (B-G and 3E+3 are Dane-confirmed). Kept visible as a question.
+_T14_A_OPEN = "T14 A (closing tail) unresolved: engineering question; A left blank."
+
+
 def _t14_notes(e: float) -> str:
     """Notes text for the HP2 (T14) notched hoop row.
 
@@ -797,7 +802,7 @@ def _t14_notes(e: float) -> str:
     """
     return (f"Notched hoops @5\" oc (T14)  "
             f"E(={fmt_inches(e)}) = Y_ext/2 - 18\"(grate) - 5\"(clr)  "
-            f"F={fmt_inches(_T14_F_IN)}")
+            f"F={fmt_inches(_T14_F_IN)}  A=open (engineering question)")
 
 
 def _t14_total(e: float) -> float:
@@ -1472,8 +1477,9 @@ def rule_g2exp_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
             leg_g_in=5.0,   # G = 5" top of the left box (fixed)
             notes=_t14_notes(e),
             source_rule="rule_g2exp_hoops",
-            review_flag=("T14 C = T and E floored to the inch, calibrated to Ds 8 J "
-                         "— verify next size") if exp_top else "",
+            review_flag=(("T14 C = T and E floored to the inch, calibrated to Ds 8 J "
+                          "— verify next size. ") if exp_top else "")
+                        + _T14_A_OPEN,
         ))
 
     return bars

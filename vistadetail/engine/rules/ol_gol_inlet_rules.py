@@ -163,7 +163,7 @@ _ZB_C_CHOICES: tuple[float, ...] = (20.0, 24.0)
 _ZB_RUN_ADD, _ZB_RUN_DED = 3.0, 39.0  # run = L + 3" - 3'-3"
 _ZB_TOP_ADD, _ZB_TOP_DED, _ZB_LOW_DED = 6.0, 27.0, 20.0  # rise = H + 6" - 2'-3" - 20"
 _ZB_REVIEW = (
-    "Type 16 Z-bar from the 2026-11 engineering notes (count confirmed by "
+    "DRAFT - NEEDS ENGINEERING REVIEW: Type 16 Z-bar from the 2026-11 engineering notes (count confirmed by "
     "Waldo 2026-11-07); run/rise rules pending Dane — see "
     "docs/ol_gol_inlet_dane_review.md")
 

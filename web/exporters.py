@@ -231,6 +231,13 @@ def make_release_xml(rows, params, template_name: str,
     line_items = SubElement(release, "LineItems")
 
     total_wgt = 0
+    from vistadetail.engine.schema import is_draft_row
+    drafts = [b for b in rows if is_draft_row(b)]
+    if drafts:
+        raise ReleaseWithheldError(
+            "Release blocked: DRAFT rows need engineering review before they go to the shop: "
+            + "; ".join(f"mark {b.mark} ({b.qty} × {b.size})" for b in drafts)
+            + ". Correct them in Review & Correct (strike and add the confirmed bar), then release.")
     held = [b for b in rows if b.length_withheld]
     if held:
         raise ReleaseWithheldError(
