@@ -6502,6 +6502,144 @@ def _sect_ol_dd() -> bytes | None:
                                   ext_len_ft=ext, h_ft=h_ft)
 
 
+# ---- GOL Section G-G (D72A) -------------------------------------------------
+# PROVISIONAL (2026-11-08), drawn from D72A page 228, Section G-G: the cut
+# ALONG the curb through the Type 24 grate. Shared with the OL D-D drawing
+# (same sheet, same conventions): the T | interior | T cut, the 10" Min slab,
+# the vertical bar line with its 1'-0" foot, the mat over the feet, the U-bar
+# corner symbol and the end-on wall horizontals. GOL-specific per the sheet:
+# the 2'-11 3/8" interior (the engine's _GOL_BOX_L_INT, Type 24 grate
+# direction), the grate seated on both walls, the 4:1 / 4:1 benching (D72F
+# General Note 8, not dimensioned on the sheet, drawn schematic), no pipe and
+# NO H dimension (G-G prints none). Which rows the cut shows comes from the
+# engine's own geometry: "length" is this 2'-11 3/8" direction, so the in-page
+# mat is BM2 (spans length), BM1 is end-on, and the walls cut here are the
+# width walls (HWT/HWB dots). Not modelled, so not drawn as steel: the Note 2
+# protection bar and the D74 curb support. Open items: GOL questions G1-G7
+# in docs/ol_gol_inlet_dane_review.md.
+_GOL_GRATE_THK_IN = 3.0      # drawn grate depth (illustrative, not dimensioned)
+_GOL_BENCH_RISE_IN = 4.5     # drawn benching rise at the walls (schematic)
+
+
+def _gol_section_gg_png(*, title: str, t_in: float, h_in: float,
+                        top_sp_in: float = 6.0, below_sp_in: float = 6.0,
+                        mat_sp_in: float = 5.0, zones: bool = True) -> bytes:
+    """D72A Section G-G for the GOL, in inches. Reinforcement ink only where
+    the sheet draws it; anchors sit on that ink (the OL D-D rules)."""
+    from vistadetail.engine.rules.ol_gol_inlet_rules import _GOL_BOX_L_INT
+    W, T = float(_GOL_BOX_L_INT), float(t_in)
+    slab = _OS_SLAB_MIN_IN
+    y_slab_top = slab
+    y_top = slab + h_in                        # wall top = seat of the grate
+    x_lo, x_li = 0.0, T
+    x_ri, x_ro = T + W, 2 * T + W
+
+    fig, ax = plt.subplots(figsize=(9.0, 9.0 * (y_top + 44) / (x_ro + 56)))
+    ax.set_aspect("equal"); ax.axis("off")
+    ax.set_xlim(-22, x_ro + 34); ax.set_ylim(-34, y_top + 14)
+    ax.set_title(title, fontsize=12, fontweight="bold", color=_TITLE_CLR, pad=8)
+    lw_out, lw_bar = 2.2, 1.9
+
+    # -- concrete outline: both walls full height, slab under ---------------
+    outline = [(x_lo, 0), (x_ro, 0), (x_ro, y_top), (x_ri, y_top), (x_ri, y_slab_top),
+               (x_li, y_slab_top), (x_li, y_top), (x_lo, y_top), (x_lo, 0)]
+    ax.plot(*zip(*outline), color=_OUTLINE, lw=lw_out, solid_joinstyle="miter", zorder=3)
+    for xa, xb in ((x_lo - 2, x_li + 2), (x_ri - 2, x_ro + 2)):       # optional const jt
+        xs_ = [xa + k * (xb - xa) / 8 for k in range(9)]
+        ys_ = [y_slab_top + (1.0 if k % 2 else -1.0) * 0.8 for k in range(9)]
+        ax.plot(xs_, ys_, color=_OUTLINE, lw=1.0, zorder=3)
+
+    # -- Type 24 grate seated on both walls (not steel, not in the barlist) --
+    g = _GOL_GRATE_THK_IN
+    ax.plot([x_li - 1.5, x_ri + 1.5, x_ri + 1.5, x_li - 1.5, x_li - 1.5],
+            [y_top + g, y_top + g, y_top, y_top, y_top + g], color=_OUTLINE, lw=1.4, zorder=3)
+    for xc in (x_li - 1.5, x_ri + 1.5):                     # face angles at the seats
+        ax.plot([xc, xc], [y_top, y_top - 3.0], color=_OUTLINE, lw=1.2, zorder=3)
+    ax.text((x_li + x_ri) / 2, y_top + g + 1.5, "TYPE 24 GRATE (TOP OF GRATE)", fontsize=8.5,
+            color=_LABEL, ha="center", va="bottom", zorder=4)
+
+    # -- 4:1 / 4:1 benching (schematic, D72F General Note 8) -----------------
+    xm = (x_li + x_ri) / 2
+    yb = y_slab_top + _GOL_BENCH_RISE_IN
+    ax.plot([x_li, xm, x_ri], [yb, y_slab_top + 0.6, yb],
+            color=_OUTLINE, lw=1.3, zorder=3)
+    ax.text((x_li + xm) / 2, (yb + y_slab_top) / 2 + 1.6, "4:1", fontsize=8.5, color=_LABEL,
+            ha="center", va="bottom", zorder=4)
+    ax.text((xm + x_ri) / 2, (yb + y_slab_top) / 2 + 1.6, "4:1", fontsize=8.5, color=_LABEL,
+            ha="center", va="bottom", zorder=4)
+
+    # -- reinforcement (the sheet's ink only) --------------------------------
+    y_mat = _OS_MAT_CLEAR_IN
+    xb_l = x_lo + _OS_CLEAR_IN + 0.5
+    xb_r = x_ro - _OS_CLEAR_IN - 0.5
+    for xb, sgn in ((xb_l, 1), (xb_r, -1)):            # verticals with 1'-0" foot
+        ax.plot([xb + sgn * 12.0, xb, xb], [y_mat, y_mat, y_top - _OS_CLEAR_IN],
+                color=_REBAR, lw=lw_bar, zorder=5)
+    y_mat = y_mat + 1.4                                 # mat ON TOP OF the feet
+    ax.plot([x_lo + 3.0, x_ro - 3.0], [y_mat, y_mat], color=_REBAR, lw=lw_bar, zorder=5)
+    for xc, sgn in ((xb_l, 1), (xb_r, -1)):            # top U-bar corner symbol
+        yt = y_top - _OS_CLEAR_IN
+        ax.plot([xc, xc + sgn * 1.6, xc + sgn * 3.2], [yt, yt - 1.8, yt], color=_REBAR, lw=1.3, zorder=5)
+
+    def wall_dots(x):
+        ys, y = [], y_top - _OS_CLEAR_IN - 1.5
+        while y > y_top - _OS_TOP_ZONE_IN:
+            ys.append(y); y -= top_sp_in
+        while y > y_slab_top + 1.5:
+            ys.append(y); y -= below_sp_in
+        ax.scatter([x] * len(ys), ys, s=26, color=_REBAR, zorder=6)
+        return ys
+    left_dots = wall_dots(xb_l - 1.6); wall_dots(xb_r + 1.6)
+    xs, x = [], x_li + 3.0
+    while x <= x_ri - 3.0 + 0.1:
+        xs.append(x); x += mat_sp_in
+    ax.scatter(xs, [y_mat] * len(xs), s=26, color=_REBAR, zorder=6)
+
+    # -- bar-mark anchors: every one a point of the steel just drawn ---------
+    if zones:
+        ld = left_dots
+        upper = [y for y in ld if y > y_top - _OS_TOP_ZONE_IN]
+        lower = [y for y in ld if y <= y_top - _OS_TOP_ZONE_IN]
+        zone(ax, "wall_upper", xb_l - 1.6, upper[min(1, len(upper) - 1)], kind="dot", approach="left")
+        zone(ax, "wall_lower", xb_l - 1.6, lower[len(lower) // 2], kind="dot", approach="left")
+        # the vertical: on the bar line between two lower dots, above the lower tag
+        k = max(0, len(lower) // 2 - 2)
+        zone(ax, "wall_perimeter", xb_l, (lower[k] + lower[k + 1]) / 2, kind="vline", approach="left")
+        zone(ax, "floor_across", (xs[1] + xs[2]) / 2, y_mat, kind="hline", approach="below")
+        zone(ax, "floor", xs[-1], y_mat, kind="dot", approach="below")
+
+    # -- dimensions (the sheet's: T | 2'-11 3/8" | T and the 10" Min slab) --
+    def dim_h(xa, xb, y, txt, fs=_FS_T):
+        ax.annotate("", (xa, y), (xb, y), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+        ax.text((xa + xb) / 2, y - 2.2, txt, ha="center", va="top", fontsize=fs,
+                color=_LABEL, fontweight="bold")
+    yd = -24.0
+    for xa, xb, txt in ((x_lo, x_li, f"T = {_in8(T)}"), (x_li, x_ri, _in8(W)), (x_ri, x_ro, f"T = {_in8(T)}")):
+        dim_h(xa, xb, yd, txt)
+    for xg in (x_lo, x_li, x_ri, x_ro):
+        ax.plot([xg, xg], [-1.5, yd - 1.5], color=_DIM, lw=0.6)
+    xd = x_ro + 12.0
+    for yg in (y_slab_top, 0.0):
+        ax.plot([x_ro + 1.5, xd + 4.0], [yg, yg], color=_DIM, lw=0.6)
+    ax.annotate("", (xd, 0.0), (xd, y_slab_top), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+    ax.text(xd + 1.8, y_slab_top / 2, "10\" Min", ha="left", va="center", fontsize=11,
+            color=_LABEL, fontweight="bold")
+    ax.text(x_ro + 2.0, y_top + 1.0, "PROVISIONAL\n(no H on D72A G-G)", fontsize=8,
+            color=_LABEL, style="italic", ha="left", va="bottom", zorder=4)
+    return _to_png(fig)
+
+
+def _sect_gol_gg() -> bytes | None:
+    try:
+        ext = float(_LIVE_PARAMS.get("ext_length_ft", 7.0))
+        t_in = _ol_t_in(ext, _LIVE_PARAMS.get("wall_thick_in", 6.0))
+        h_ft = float(_LIVE_PARAMS.get("y_dim_ft", 6.5))
+    except (TypeError, ValueError):
+        t_in, h_ft = 6.0, 6.5
+    return _gol_section_gg_png(title="SECTION G-G — TYPE GOL (D72A)", t_in=t_in,
+                               h_in=h_ft * 12.0)
+
+
 def _sect_os_aa() -> bytes | None:
     """D72A Section A-A for the OS inlet at the live T and H."""
     try:
@@ -8180,6 +8318,9 @@ _SECTION_VIEW_FN: dict[str, list] = {
     "GO Inlet":          [("Section A-A (D72E)", _sect_go_aa)],
     "OS Inlet":          [("Section A-A (D72A)", _sect_os_aa)],
     "OL Inlet":          [("Section D-D (D72A)", _sect_ol_dd)],
+    # PROVISIONAL (2026-11-08): G-G only. E-E waits on the box-size question
+    # (D72A says 4'-6" interior, the engine 3'-0"); C-C waits on the Z-bar.
+    "GOL Inlet":         [("Section G-G (D72A)", _sect_gol_gg)],
     "GDO Inlet":         [("Section B-B (D72E)", _sect_gdo_bb)],
     "GT1 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
     "GT2 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],

@@ -175,12 +175,13 @@ beforeAll(() => {
 const JOB = (project: string, jobNo: string, x: string) => ({
   template: SCHEMA.name,
   inputs: { x_ext_ft: x, y_ext_ft: '4', wall_thick_in: '9', grate_type: '24' },
-  job_info: { Project: project, 'Job #': jobNo, Detailer: 'D' },
+  // The API always returns Unit in job_info ('' when none was typed).
+  job_info: { Project: project, 'Job #': jobNo, Detailer: 'D', Unit: '' },
 })
 const SAVED = [
-  { id: 1, template: SCHEMA.name, project: 'Project A', job_number: '4521', detailer: 'D',
+  { id: 1, template: SCHEMA.name, project: 'Project A', job_number: '4521', detailer: 'D', unit: '',
     created_at: '2026-10-15 09:00', mark_count: 1, total_bars: 1, total_weight_lb: 1 },
-  { id: 2, template: SCHEMA.name, project: 'Project B', job_number: '4522', detailer: 'D',
+  { id: 2, template: SCHEMA.name, project: 'Project B', job_number: '4522', detailer: 'D', unit: '',
     created_at: '2026-10-14 09:00', mark_count: 1, total_bars: 1, total_weight_lb: 1 },
 ]
 
