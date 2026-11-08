@@ -33,6 +33,7 @@ VARIANTS: dict[str, list[dict]] = {
     "G2 Expanded Inlet": [{}, {"num_pipes": 1}],
     # The OL pipe-opening bars (PO/PH) only exist once a pipe diameter is set.
     "OL Inlet": [{}, {"pipe_dia_in": 30}],
+    "GOL Inlet": [{}, {"pipe_dia_in": 30}],
     # X == Y merges the X/Y horizontals into H1/H3; a non-square box (Ds 8 J
     # plan, 5'-8" x 6'-1") is what emits H2/H4.
     "G2 Expanded Inlet Top": [{}, {"y_dim_ft": 73 / 12}],

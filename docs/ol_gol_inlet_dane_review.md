@@ -179,3 +179,38 @@ questions that block drawing one:
 4. Does the GOL extension get its own section (channel U-bars, top slab
    mat, longitudinals)? None of the extension rows has a drawn view on
    either OL or GOL yet.
+
+## UPDATE 2026-11-08: GOL drawings against D72A (page 228, 2025 Standard Plans)
+
+GOL views on D72A: Plan TYPE GOL; Sections C-C (the counterpart of OL B-B,
+with the Z-bar), E-E (across the curb, the counterpart of OL D-D), F-F
+(extension, shared with OL) and G-G (along the curb, through the Type 24
+grate).
+
+**Drawn (provisional): Section G-G only.** Interior 2'-11 3/8" between T walls,
+grate on both walls, 4:1/4:1 benching (D72F General Note 8; drawn
+schematically, not dimensioned), 10" Min slab, no H (the sheet prints none).
+Rows tagged come from the engine's own geometry: "length" is the 2'-11 3/8"
+grate direction (`_GOL_BOX_L_INT`), so BM2 lies in the page, BM1 is end-on, and
+the cut walls are the width walls (HWT/HWB). VB is on both walls. The
+length-wall, extension and pipe rows are OFF on G-G.
+
+**Not drawn yet, on purpose:**
+- **E-E:** D72A dimensions the box **4'-6" interior** across the curb (the
+  dimension lines run between the inner faces). The engine models 3'-0"
+  (`_BOX_W_INT`), so drawing E-E would print a box the barlist doesn't
+  build. Item 6 above read 4'-6" as overall; the sheet says interior.
+- **C-C:** carries the Type 16 Z-bar, still open (questions 1-5 above).
+
+**Open for Dane (GOL):**
+- G1. Box size: 4'-6" interior across the curb x 2'-11 3/8" along it? This
+  changes the mat lengths, hoop lengths and counts.
+- G2. Top 2'-0" hoops: C-C and G-G print `#5 [ @ 5`, E-E prints `@ 6`. The
+  engine uses @6.
+- G3. Mat: C-C and G-G give #5 @5, E-E gives @6.
+- G4. The `#5 @ 5 EACH WAY` callout on GOL C-C points at the end wall. The
+  engine emits #4 @10 top-slab bars (ETL/ETT) shared with OL.
+- G5. Extension row EHS has no GOL view to sit on.
+- G6. L runs from the box's INNER face to the extension end; the 6" end
+  wall is outside L. (`diagram_gen` comments say "outer face".)
+- G7. Not modelled: the Note 2 ¾" plain protection bar and the D74 curb support.

@@ -1606,15 +1606,64 @@ class TestOLSectionDD:
         assert {(b.source_rule, b.rule_mark) for b in bars} <= set(raw)
 
 
-class TestGOLNoInventedSection:
-    """GOL has no Section E-E base (no traced image, no parametric drawing)
-    and its box is still plan-derived. Until one exists and is reviewed, no
-    GOL section may be registered and no GOL row may be anchored."""
+class TestGOLSectionGG:
+    """GOL Section G-G (D72A), PROVISIONAL 2026-11-08: the only GOL view.
+    E-E waits on the box-size question (D72A 4'-6" interior vs the engine's
+    3'-0") and C-C on the Z-bar, so neither may be registered yet."""
 
-    def test_no_gol_section_or_zones(self):
-        assert "GOL Inlet" not in diagram_gen._SECTION_VIEW_FN
-        assert "GOL Inlet" not in bar_zones.BAR_ZONES
+    def test_only_g_g_is_registered(self):
+        names = [n for n, _fn in diagram_gen._SECTION_VIEW_FN["GOL Inlet"]]
+        assert names == ["Section G-G (D72A)"]
 
+    @pytest.mark.parametrize("pipe", [0, 30])
+    def test_every_gol_row_is_mapped_explicitly(self, pipe):
+        t = TEMPLATE_REGISTRY["GOL Inlet"]
+        raw_in = {f.name: f.default for f in t.inputs if f.default is not None}
+        raw_in["pipe_dia_in"] = pipe
+        with contextlib.redirect_stdout(io.StringIO()):
+            bars = generate_barlist(t, raw_in, ReasoningLogger(sheet=None), call_ai=False)
+        table = bar_zones.BAR_ZONES["GOL Inlet"]
+        keys = {(b.source_rule, b.rule_mark) for b in bars}
+        assert keys <= set(table), keys - set(table)
+
+    def test_the_cut_shows_width_walls_and_the_length_mat_in_page(self):
+        # engine geometry, not a guess: "length" is the 2'-11 3/8" grate
+        # direction, which is the in-page extent of G-G
+        from vistadetail.engine.rules.ol_gol_inlet_rules import _GOL_BOX_L_INT
+        assert _GOL_BOX_L_INT == pytest.approx(35.375)
+        table = bar_zones.BAR_ZONES["GOL Inlet"]
+        on = {k[1]: v["*"][0] for k, v in table.items() if v["*"]}
+        assert on == {"BM1": "floor", "BM2": "floor_across", "VB": "wall_perimeter",
+                      "HWT": "wall_upper", "HWB": "wall_lower"}
+
+    @pytest.mark.parametrize("ext_len", ["7", "10"])
+    def test_every_anchor_sits_on_drawn_steel(self, monkeypatch, ext_len):
+        calls = []
+        orig = diagram_gen.zone
+
+        def spy(ax, name, x, y, *a, **k):
+            calls.append((name, x, y, k.get("kind")))
+            return orig(ax, name, x, y, *a, **k)
+
+        monkeypatch.setattr(diagram_gen, "zone", spy)
+        params = TEMPLATE_REGISTRY["GOL Inlet"].input_defaults()
+        params["ext_length_ft"] = ext_len
+        monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS", params)
+        assert diagram_gen._sect_gol_gg() is not None
+        diagram_gen.take_hotspots(); diagram_gen.take_zones()
+        t_in = diagram_gen._ol_t_in(float(ext_len), params.get("wall_thick_in", 6.0))
+        xb_l = diagram_gen._OS_CLEAR_IN + 0.5             # left bar line
+        y_mat = diagram_gen._OS_MAT_CLEAR_IN + 1.4        # mat elevation
+        got = {n: (x, y, kind) for n, x, y, kind in calls}
+        assert set(got) == {"wall_upper", "wall_lower", "wall_perimeter", "floor_across", "floor"}
+        for n in ("wall_upper", "wall_lower"):
+            assert got[n][0] == pytest.approx(xb_l - 1.6) and got[n][2] == "dot"
+        assert got["wall_perimeter"][0] == pytest.approx(xb_l)
+        for n in ("floor_across", "floor"):
+            assert got[n][1] == pytest.approx(y_mat)
+            assert t_in < got[n][0] < t_in + 35.375
+        # the top-2' tag is above the below-top tag, both on the wall
+        assert got["wall_upper"][1] > got["wall_lower"][1] > diagram_gen._OS_SLAB_MIN_IN
 
 
 @pytest.mark.parametrize("ext_len", ["7", "10", "14", "21"])

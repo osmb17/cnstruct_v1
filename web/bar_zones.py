@@ -904,6 +904,27 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_ol_pipe_bars", "PO"): {"*": None},
         ("rule_ol_pipe_bars", "PH"): {"*": None},
     },
+    # GOL Section G-G (D72A), PROVISIONAL 2026-11-08: the cut ALONG the curb.
+    # The engine's "length" is this 2'-11 3/8" grate direction
+    # (_GOL_BOX_L_INT), so BM2 (spans length) lies in the page, BM1 crosses
+    # it end-on, and the walls cut here are the WIDTH walls (HW* dots). The
+    # length walls run parallel to the cut and the extension is not on G-G.
+    "GOL Inlet": {
+        ("rule_gol_box_bars", "BM1"): {"*": ("floor", "bottom mat @5\" oc, end-on")},
+        ("rule_gol_box_bars", "BM2"): {"*": ("floor_across", "bottom mat @5\" oc, in the page")},
+        ("rule_gol_box_bars", "VB"):  {"*": ("wall_perimeter", "verts, 1' foot")},
+        ("rule_gol_box_bars", "HWT"): {"*": ("wall_upper", "top 2' horiz")},
+        ("rule_gol_box_bars", "HWB"): {"*": ("wall_lower", "below-top horiz")},
+        ("rule_gol_box_bars", "HLT"): {"*": None},
+        ("rule_gol_box_bars", "HLB"): {"*": None},
+        ("rule_gol_ext_bars", "EU"):  {"*": None},
+        ("rule_gol_ext_bars", "ETL"): {"*": None},
+        ("rule_gol_ext_bars", "ETT"): {"*": None},
+        ("rule_gol_ext_bars", "EL"):  {"*": None},
+        ("rule_gol_ext_bars", "EHS"): {"*": None},
+        ("rule_gol_pipe_bars", "PO"): {"*": None},
+        ("rule_gol_pipe_bars", "PH"): {"*": None},
+    },
     "GDO Inlet": {
         # PLAN SHEET: NO VISIBLE REINFORCEMENT = NO BAR MARK (2026-09-20),
         # same reading as the GO plan: every row explicitly OFF there.
