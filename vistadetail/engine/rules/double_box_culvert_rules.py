@@ -746,3 +746,18 @@ def rule_dbc_i_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
                         "(no table row, no corner bundle on the panel)",
         ),
     ]
+
+
+# ---------------------------------------------------------------------------
+# Page-1 section chart (Dane 2026-06-08: "roof / wall / invert thickness + B")
+# ---------------------------------------------------------------------------
+
+def d81_section_summary(p: Params) -> list[tuple[str, float]]:
+    """The D81 row a detailer checks against the plan, in inches: roof T1,
+    wall T2, invert T3 and both b-bar B legs (outer and center wall).  Same
+    lookup ``rule_dbc_validate`` uses."""
+    row, _ = _d81_lookup(int(p.span_ft), float(p.height_ft), int(p.max_earth_cover_ft))
+    return [("Roof T1", float(row["T1"])), ("Wall T2", float(row["T2"])),
+            ("Invert T3", float(row["T3"])),
+            ("B outer wall", float(row["B_in"])),
+            ("B center wall", float(row["Bm_in"]))]

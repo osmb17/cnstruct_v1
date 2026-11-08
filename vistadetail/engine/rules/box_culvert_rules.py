@@ -926,3 +926,17 @@ def rule_bc_validate(p: Params, logger: ReasoningLogger) -> list[BarRow]:
         )
 
     return []
+
+
+# ---------------------------------------------------------------------------
+# Page-1 section chart (Dane 2026-06-08: "roof / wall / invert thickness + B")
+# ---------------------------------------------------------------------------
+
+def d80_section_summary(p: Params) -> list[tuple[str, float]]:
+    """The D80 row a detailer checks against the plan, in inches: roof T1,
+    wall T2, invert T3 and the b-bar B leg.  Same lookup the bar rules use
+    (``_bc_lookup``), so the chart can never disagree with the barlist."""
+    row = _bc_lookup(int(p.span_ft), int(p.height_ft), int(p.max_earth_cover_ft),
+                     ReasoningLogger(sheet=None))
+    return [("Roof T1", float(row["T1"])), ("Wall T2", float(row["T2"])),
+            ("Invert T3", float(row["T3"])), ("B (b-bar leg)", float(row["B"]))]

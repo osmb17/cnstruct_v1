@@ -402,6 +402,25 @@ describe('Classic draft recovery', () => {
     await waitFor(() => expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Picker job'))
     expect(screen.queryByRole('heading', { name: 'Caltrans D80 test table' })).toBeNull()       // picker closed by restore
   })
+
+  it('on a phone, loading the drawing views never scrolls the page past the draft strip', async () => {
+    api.phone = true
+    seed({ key: 'new-phone', baseRunId: null, baseSavedAt: null, job: { detailer: '', project: 'Phone job', jobNo: '' } })
+    api.fetchStandardTable.mockResolvedValue({ template: SCHEMA.name, title: 'Caltrans D80 test table', note: '',
+      axes: [{ key: 'span', label: 'Span', field: 'x_ext_ft', fmt: 'str' }], rows: [{ key: 'r1', label: 'Bars' }],
+      columns: [{ span: 4, values: { r1: '#5' } }] })
+    api.fetchDiagram.mockResolvedValue([...VIEWS, { name: 'Isometric', image: PNG }])   // two views: the strip shows
+    const pageScroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    await mountApp()
+    await screen.findByRole('heading', { name: 'Caltrans D80 test table' })
+    await waitFor(() => expect(document.querySelector('.m-view.is-active')).toBeTruthy())
+    // The strip scrolls sideways itself; scrollIntoView (which also moves the
+    // page to reach a strip below the fold) is never used for it.
+    const intoView = vi.mocked(Element.prototype.scrollIntoView)
+    expect(intoView.mock.contexts.some(el => (el as Element).classList?.contains('m-view'))).toBe(false)
+    expect(pageScroll).not.toHaveBeenCalled()
+    expect((await banner()).textContent).toMatch(/Phone job/)
+  })
 })
 
 // Unit (export header / filename) is job metadata like Project and Job #: a

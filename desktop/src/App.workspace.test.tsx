@@ -646,6 +646,64 @@ describe('native browser navigation', () => {
     push.mockRestore()
   })
 
+  it('finding a structure by sheet mid-fill keeps the half-filled form (fix 93a0458)', async () => {
+    const calls = await import('./api')
+    vi.mocked(calls.fetchTemplateIndex).mockResolvedValueOnce([
+      { name: 'Straight Headwall', plans: ['D89A', 'D89B'], terms: ['headwall'] },
+    ])
+    api.fetchTemplateSchema.mockImplementation(async name => name === 'Straight Headwall' ? {
+      name, version: '1', inputs: [{ ...SCHEMA.inputs[2], name: 'pipe_dia_in', label: 'Pipe diameter (in)', default: 24 }],
+    } : SCHEMA)
+    await mountApp()
+    fireEvent.change(screen.getByLabelText('X -- Exterior Width (ft)'), { target: { value: `6'-3"` } })
+    fireEvent.change(screen.getByPlaceholderText('Project'), { target: { value: 'Half filled' } })
+    const search = screen.getByRole('searchbox', { name: /find structure/i })
+    fireEvent.change(search, { target: { value: 'd89a' } })
+    fireEvent.keyDown(search, { key: 'Enter' })
+    const active = () => within(document.querySelector('.layout') as HTMLElement)
+    await waitFor(() => expect(currentStructure(active())).toBe('Straight Headwall'))
+    await waitFor(() => expect(active().getByLabelText('Pipe diameter (in)')).toBeTruthy())
+    await traverseHistory('back')
+    expect(currentStructure(active())).toBe(SCHEMA.name)
+    expect((active().getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe(`6'-3"`)
+    expect((active().getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Half filled')
+    expect((active().getByRole('searchbox', { name: /find structure/i }) as HTMLInputElement).value).toBe('')  // no stale search on return
+    expect(api.generateBarlist).not.toHaveBeenCalled()
+  })
+
+  it('lists a half-filled structure of this job as unsaved and switches back to it', async () => {
+    api.fetchTemplateSchema.mockImplementation(async name => name === 'Straight Headwall' ? {
+      name, version: '1', inputs: [{ ...SCHEMA.inputs[2], name: 'pipe_dia_in', label: 'Pipe diameter (in)', default: 24 }],
+    } : SCHEMA)
+    await mountApp()
+    fireEvent.change(screen.getByPlaceholderText('Project'), { target: { value: 'Bridge' } })
+    fireEvent.change(screen.getByPlaceholderText('Job #'), { target: { value: '42' } })
+    fireEvent.change(screen.getByLabelText('X -- Exterior Width (ft)'), { target: { value: `6'-3"` } })
+    pickStructure('Headwalls & Walls', 'Straight Headwall')
+    const active = () => within(document.querySelector('.layout') as HTMLElement)
+    await waitFor(() => expect(active().getByLabelText('Pipe diameter (in)')).toBeTruthy())
+    expect((active().getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Bridge')   // same job carries over
+    const unsaved = within(await active().findByRole('list', { name: 'Unsaved work in this job' }))
+    expect(unsaved.getByText(SCHEMA.name, { exact: false }).textContent).toMatch(/not generated yet/)
+    fireEvent.click(unsaved.getByRole('button', { name: `Switch to unsaved ${SCHEMA.name}` }))
+    await waitFor(() => expect(currentStructure(active())).toBe(SCHEMA.name))
+    expect((active().getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe(`6'-3"`)
+    expect(api.generateBarlist).not.toHaveBeenCalled()
+  })
+
+  it('keeps the job on screen once the form folds, and opens the job panel from it', async () => {
+    await mountApp()
+    fireEvent.change(screen.getByPlaceholderText('Project'), { target: { value: 'Bridge' } })
+    fireEvent.change(screen.getByPlaceholderText('Job #'), { target: { value: '42' } })
+    await generate()
+    const jobLine = screen.getByRole('button', { name: 'Job Bridge, 42: show its structures' })
+    expect(jobLine.textContent).toBe('Bridge · Job 42')
+    expect(screen.getByRole('button', { name: /edit dimensions/i }).getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(jobLine)
+    expect(screen.getByRole('button', { name: /hide dimensions/i }).getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('region', { name: 'This job' })).toBeTruthy()
+  })
+
   it('restores the URL route on refresh without generating and preserves legacy job/query parameters', async () => {
     const push = vi.spyOn(window.history, 'pushState')
     window.history.replaceState({ auth: 'keep' }, '', '/?job=J&checkout=success&cnMode=classic&cnTemplate=Straight+Headwall#drawing')
