@@ -515,13 +515,19 @@ def _is_long_tail_u(bar) -> bool:
 #   rule_rect_cage_braces  -- the rectangular-cage rack brace is the same
 #                             shop item; kept on type 2 (production behaviour)
 #                             until Dane says otherwise.
-#   rule_g2_right_angle, rule_g2top_right_angle, rule_g2exptop_right_angle
-#                          -- G2 inlet outside right angles print as type 1
-#                             (A, B), not 17 (owner, 2026-11-08).
-KEEP_BEND_TYPE_RULES = frozenset({
-    "rule_cage_rack_braces", "rule_rect_cage_braces",
-    "rule_g2_right_angle", "rule_g2top_right_angle", "rule_g2exptop_right_angle",
-})
+KEEP_BEND_TYPE_RULES = frozenset({"rule_cage_rack_braces", "rule_rect_cage_braces"})
+
+# Rule families never relabelled to 17. G2 inlets (every rule_g2* rule, used
+# only by the four G2 templates): no type 17 anywhere on a G2 barlist; the
+# outside right angles and the 1'-0" hook-EE horizontals print as type 1
+# (owner, 2026-11-08).
+KEEP_BEND_TYPE_RULE_PREFIXES = ("rule_g2",)
+
+
+def keeps_bend_type(bar) -> bool:
+    """True when *bar*'s rule is excluded from the type 17 relabel."""
+    rule = getattr(bar, "source_rule", "") or ""
+    return rule in KEEP_BEND_TYPE_RULES or rule.startswith(KEEP_BEND_TYPE_RULE_PREFIXES)
 
 
 TYPE17_FORM_UNKNOWN = "bend type 17 form unknown"
@@ -580,7 +586,7 @@ def to_dane_bend_type(bar) -> bool:
     Length, quantity and shape are never touched. Bars from
     KEEP_BEND_TYPE_RULES are never relabelled.
     """
-    if (getattr(bar, "source_rule", "") or "") in KEEP_BEND_TYPE_RULES:
+    if keeps_bend_type(bar):
         return False
     if _is_l_type1(bar):
         a, b = float(bar.leg_a_in), float(bar.leg_b_in)

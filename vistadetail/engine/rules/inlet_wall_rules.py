@@ -498,34 +498,34 @@ def rule_g2_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     if abs(h1_len - h2_len) < 0.01:
         # H1 and H2 identical — one mark, doubled qty
         rows.append(BarRow(mark="H1", size="#6", qty=qty_top * 2, length_in=h1_len,
-                           shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_g_in=hook_in,
+                           shape="U", bend_type="1", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_g_in=hook_in,
                            notes="XY Horz Top 2ft @4oc, 1ft hook EE",
                            source_rule="rule_g2_horizontals"))
         log.step(f"H1/H2 identical (x_bar=y_bar) → merged to H1 qty={qty_top * 2}")
     else:
         rows.append(BarRow(mark="H1", size="#6", qty=qty_top, length_in=h1_len,
-                           shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_g_in=hook_in,
+                           shape="U", bend_type="1", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_g_in=hook_in,
                            notes="Y Horz Top 2ft @4oc, 1ft hook EE",
                            source_rule="rule_g2_horizontals"))
         rows.append(BarRow(mark="H2", size="#6", qty=qty_top, length_in=h2_len,
-                           shape="U", leg_a_in=hook_in, leg_b_in=p.x_bar, leg_g_in=hook_in,
+                           shape="U", bend_type="1", leg_a_in=hook_in, leg_b_in=p.x_bar, leg_g_in=hook_in,
                            notes="X Horz Top 2ft @4oc, 1ft hook EE",
                            source_rule="rule_g2_horizontals"))
 
     if abs(h3_len - h4_len) < 0.01:
         # H3 and H4 identical — one mark, doubled qty
         rows.append(BarRow(mark="H3", size=below_size, qty=qty_below * 2, length_in=h3_len,
-                           shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_g_in=hook_in,
+                           shape="U", bend_type="1", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_g_in=hook_in,
                            notes=f"XY Horz Below 2ft @{below_spacing:g}oc, 1ft hook EE",
                            source_rule="rule_g2_horizontals"))
         log.step(f"H3/H4 identical (x_bar=y_bar) → merged to H3 qty={qty_below * 2}")
     else:
         rows.append(BarRow(mark="H3", size=below_size, qty=qty_below, length_in=h3_len,
-                           shape="U", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_g_in=hook_in,
+                           shape="U", bend_type="1", leg_a_in=hook_in, leg_b_in=p.y_bar, leg_g_in=hook_in,
                            notes=f"Y Horz Below 2ft @{below_spacing:g}oc, 1ft hook EE",
                            source_rule="rule_g2_horizontals"))
         rows.append(BarRow(mark="H4", size=below_size, qty=qty_below, length_in=h4_len,
-                           shape="U", leg_a_in=hook_in, leg_b_in=p.x_bar, leg_g_in=hook_in,
+                           shape="U", bend_type="1", leg_a_in=hook_in, leg_b_in=p.x_bar, leg_g_in=hook_in,
                            notes=f"X Horz Below 2ft @{below_spacing:g}oc, 1ft hook EE",
                            source_rule="rule_g2_horizontals"))
     return rows
@@ -721,7 +721,7 @@ def rule_g2_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     return [
         BarRow(mark="PB1", size="#6", qty=qty_pb1, length_in=pb1_len,
-               shape="U", leg_a_in=_PIPE_BAR_LEG_IN, leg_b_in=span,
+               shape="U", bend_type="2", leg_a_in=_PIPE_BAR_LEG_IN, leg_b_in=span,
                leg_g_in=_PIPE_BAR_LEG_IN,
                notes=f"Pipe opening top & bottom, {pipe_wall} wall span, "
                      f"1'-2\" legs EE",
@@ -1062,7 +1062,7 @@ def rule_g2exp_horizontals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     def _row(mark: str, size: str, qty: float, span: float, axis: str,
              zone: str) -> BarRow:
         return BarRow(mark=mark, size=size, qty=qty, length_in=span + 2 * leg,
-                      shape="U", leg_a_in=leg, leg_b_in=span, leg_g_in=leg,
+                      shape="U", bend_type="1", leg_a_in=leg, leg_b_in=span, leg_g_in=leg,
                       notes=f"{axis} Horz {zone}, 1'-0\" legs EE",
                       source_rule="rule_g2exp_horizontals")
 
@@ -1189,7 +1189,7 @@ def rule_g2exp_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     return [
         BarRow(mark="PB1", size="#6", qty=qty_pb1, length_in=pb1_len,
-               shape="U", leg_a_in=_PIPE_BAR_LEG_IN, leg_b_in=span,
+               shape="U", bend_type="2", leg_a_in=_PIPE_BAR_LEG_IN, leg_b_in=span,
                leg_g_in=_PIPE_BAR_LEG_IN,
                notes=f"Pipe opening top & bottom, {pipe_wall} wall span, "
                      f"1'-2\" legs EE",

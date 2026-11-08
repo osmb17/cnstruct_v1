@@ -143,20 +143,57 @@ def test_cage_rack_brace_stays_type_2():
     assert brace.length_in == pytest.approx(53.0)
 
 
+_G2_TEMPLATES = ["G2 Inlet", "G2 Inlet Top", "G2 Expanded Inlet", "G2 Expanded Inlet Top"]
 _G2_RA_RULES = ("rule_g2_right_angle", "rule_g2top_right_angle", "rule_g2exptop_right_angle")
+_G2_HORZ_RULES = ("rule_g2_horizontals", "rule_g2exp_horizontals")
 
 
-@pytest.mark.parametrize("name", ["G2 Inlet", "G2 Inlet Top", "G2 Expanded Inlet Top"])
-def test_g2_right_angles_stay_type_1(name):
-    """Owner 2026-11-08: G2 outside right angles print as bend type 1 with the
-    legs in A (deck) and B (vert) -- never relabelled to 17, never the blank
-    L default (type 8)."""
-    ras = [b for b in _rows(name) if b.source_rule in _G2_RA_RULES]
-    assert ras, f"{name}: no right-angle rows"
+def _g2_cases():
+    """Each G2 template at its defaults, every choice flipped, and with pipes."""
+    for name in _G2_TEMPLATES:
+        tpl = TEMPLATE_REGISTRY[name]
+        base = tpl.input_defaults()
+        yield name, {}
+        for f in tpl.inputs:
+            for choice in (f.choices or []):
+                if str(base.get(f.name)) != choice:
+                    yield name, {f.name: choice}
+        if "num_pipes" in base:
+            yield name, {"num_pipes": 2}
+
+
+@pytest.mark.parametrize("name,inputs", list(_g2_cases()))
+def test_g2_barlists_have_no_type_17(name, inputs):
+    """Owner 2026-11-08: no type 17 anywhere on a G2 barlist."""
+    bars = _rows(name, **inputs)
+    assert [b.mark for b in bars if str(b.bend_type).strip() == "17"] == []
+
+
+@pytest.mark.parametrize("name", _G2_TEMPLATES)
+def test_g2_right_angles_and_horizontals_are_type_1(name):
+    """Owner 2026-11-08: the outside right angles (A = deck, B = vert) and the
+    1'-0" hook-EE horizontals (A, B = body, G) print as bend type 1."""
+    bars = _rows(name)
+    ras = [b for b in bars if b.source_rule in _G2_RA_RULES]
+    horz = [b for b in bars if b.source_rule in _G2_HORZ_RULES]
+    assert horz, f"{name}: no horizontal rows"
     for b in ras:
         assert (b.shape, b.bend_type) == ("L", "1")
         assert b.leg_a_in is not None and b.leg_b_in is not None
         assert b.leg_c_in is None and b.leg_d_in is None
+    for b in horz:
+        assert (b.shape, b.bend_type) == ("U", "1")
+        assert (b.leg_a_in, b.leg_g_in) == (12.0, 12.0) and b.leg_b_in
+        assert b.leg_c_in is None and b.leg_d_in is None
+
+
+@pytest.mark.parametrize("name", ["G2 Inlet", "G2 Expanded Inlet"])
+def test_g2_pipe_opening_u_bar_is_type_2(name):
+    """Owner 2026-11-08: the straight pipe-opening U (1'-2\" legs EE) is type 2."""
+    pb = [b for b in _rows(name, num_pipes=2)
+          if b.source_rule.endswith("pipe_bars") and b.shape == "U"]
+    assert pb and all(b.bend_type == "2" for b in pb)
+    assert all((b.leg_a_in, b.leg_g_in) == (14.0, 14.0) for b in pb)
 
 
 # ── engine-wide parity: nothing but the label and letters moves ─────────────

@@ -3361,8 +3361,8 @@ class TestG2ExpTopDs8JGold:
         assert len(bars) == 12
 
     def test_horizontals(self, bars):
-        y = self._one(bars, "rule_g2_horizontals", leg_c_in=67.0)
-        x = self._one(bars, "rule_g2_horizontals", leg_c_in=62.0)
+        y = self._one(bars, "rule_g2_horizontals", leg_b_in=67.0)
+        x = self._one(bars, "rule_g2_horizontals", leg_b_in=62.0)
         assert (y.size, y.qty, y.length_in) == ("#6", 12, pytest.approx(91.0))
         assert (x.size, x.qty, x.length_in) == ("#6", 12, pytest.approx(86.0))
 
@@ -5983,8 +5983,8 @@ class TestG2StandardGoldDs400:
         for note, span in (("Y Horz Top 2ft", y_ext - 6.0),
                            ("X Horz Top 2ft", x_ext - 6.0)):
             bar = _by_note(rows, note)
-            assert bar.leg_c_in == pytest.approx(span), f"{tag} {note}"
-            assert bar.leg_b_in == pytest.approx(12.0)
+            assert bar.leg_b_in == pytest.approx(span), f"{tag} {note}"
+            assert (bar.bend_type, bar.leg_a_in, bar.leg_g_in) == ("1", 12.0, 12.0)
             assert bar.size == "#6"
 
 
@@ -6014,15 +6014,15 @@ class TestG2StandardGoldGrate18:
         assert (a.qty, a.leg_b_in) == (5, pytest.approx(49.5))
         assert (b.qty, b.leg_b_in) == (4, pytest.approx(49.5))
         h6 = _by_note(rows, "Horz Top 2ft")
-        assert (h6.qty, h6.leg_c_in, h6.size) == (24, pytest.approx(48.0), "#6")
+        assert (h6.qty, h6.leg_b_in, h6.size) == (24, pytest.approx(48.0), "#6")
 
     def test_pipe_opening_bars(self, h_in):
         """4 #6 top/bottom bars + 4 #6 diagonals per pipe (2'-4"/1'-10"/2'-4")."""
         rows = _g2_std_bars(36, h_in, 9, "Type 18", pipes=2)
         top = _by_note(rows, "Pipe opening top & bottom")
         assert (top.qty, top.size) == (4, "#6")
-        assert top.leg_c_in == pytest.approx(48.0)
-        assert top.leg_b_in == pytest.approx(14.0)
+        assert top.leg_b_in == pytest.approx(48.0)
+        assert (top.bend_type, top.leg_a_in, top.leg_g_in) == ("2", 14.0, 14.0)
         diag = _by_note(rows, "Pipe opening diagonal")
         assert (diag.qty, diag.size) == (8, "#6")
         assert diag.leg_a_in == pytest.approx(28.0)
