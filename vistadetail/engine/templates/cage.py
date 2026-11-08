@@ -13,8 +13,8 @@ Formulas (re-verified 2026-07-14 against the gold barlist PDFs):
   vert_qty    = vert_count input; if blank, ceil(pi x D_cl / vert_spacing_in),
                 D_cl = OD - 2 x ring db - vert db (never assumed when both blank)
   ring_OD     = hole_diameter_in - 2 × cover_in (default 3")
-  T3 ring     = π × OD + 36" lap                    (plain lap, gold)
-  T13 ring    = π × OD + 36" lap + 2 × 6db hooks    (hooked lap)
+  T3 ring     = π × OD + lap (2'-0" default)       (plain lap)
+  T13 ring    = π × OD + lap + 2 × 6db hooks        (hooked lap)
   spiral      = J × π × OD, J = ceil(run/pitch) + 3 finishing turns
   ring_qty    = floor(vert_len / spacing) + 1
   braces      = brace_count × #4 U (top = OD - 1", legs = 12")
@@ -151,9 +151,9 @@ class CageTemplate(BaseTemplate):
                 label="Ring Lap (in, optional)",
                 min=3.0, max=48.0, default=None, optional=True, blank_is_none=True,
                 hint="Lap added to the ring circumference at the splice. Blank "
-                     "uses the 3'-0\" drilled-shaft default, which is flagged "
-                     "for review once it passes half the ring (small pole-base "
-                     "cages lap far shorter by hand)",
+                     "uses the 2'-0\" default, which is flagged for review "
+                     "once it passes half the ring. Type 36 for a 3'-0\" "
+                     "drilled-shaft lap",
             ),
             InputField(
                 "spiral_end_turns", float,
