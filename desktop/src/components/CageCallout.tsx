@@ -29,9 +29,13 @@ interface Props {
   /** Field name -> form label, so the receipt names fields the way the form does. */
   labels?: Record<string, string>
   /** Template defaults by field. A form value that differs from its default
-   *  was entered by the detailer; Apply never overwrites it with a different
-   *  callout value -- it keeps the typed value and asks which one governs. */
+   *  (typed, or loaded from a saved job) is the detailer's; Apply never
+   *  overwrites it with a different callout value -- it keeps the typed value
+   *  and asks which one governs. */
   defaults?: Record<string, FormValue>
+  /** Fields the detailer edited by hand in this form. An edited field is
+   *  protected the same way even when its value equals the default. */
+  edited?: Record<string, boolean>
   /** How the form shows a filled value (feet-inch fields read 2 as 2'-0"),
    *  so a typed value is compared with the callout's in the same form. */
   formatFills?: (fills: Record<string, FormValue>) => Record<string, FormValue>
@@ -68,8 +72,8 @@ interface Kept { typed: string; callout: string }
 
 interface Item { key: string; title: string; fields: string[] }
 
-export default function CageCallout({ onFill, values = {}, labels = {}, defaults = {}, formatFills = (f) => f,
-                                      onPendingChange }: Props) {
+export default function CageCallout({ onFill, values = {}, labels = {}, defaults = {}, edited = {},
+                                      formatFills = (f) => f, onPendingChange }: Props) {
   const [text, setText] = useState('')
   const [result, setResult] = useState<CageCalloutResult | null>(null)
   const [error, setError] = useState('')
@@ -99,14 +103,15 @@ export default function CageCallout({ onFill, values = {}, labels = {}, defaults
       for (const c of r.needs_confirmation ?? []) for (const f of c.fields) snap[f] = shown(values[f])
       for (const m of r.missing ?? []) snap[m.field] = shown(values[m.field])
       const fills = toFills(r.fields)
-      // A value the detailer typed (not the template default) is never
-      // replaced by a different callout value: it is kept and offered as a
-      // choice, so a hand-entered quantity cannot disappear on Apply.
+      // A value the detailer entered -- edited by hand (even to the default),
+      // or different from the template default (typed or from a saved job) --
+      // is never replaced by a different callout value: it is kept and offered
+      // as a choice, so a hand-entered quantity cannot disappear on Apply.
       const keep: Record<string, Kept> = {}
       const asShown = formatFills(fills)
       for (const [k, v] of Object.entries(fills)) {
         const cur = shown(values[k])
-        const typed = cur !== '' && !(k in defaults && sameValue(cur, shown(defaults[k])))
+        const typed = cur !== '' && (!!edited[k] || !(k in defaults && sameValue(cur, shown(defaults[k]))))
         const callout = shown(asShown[k] ?? v)
         if (typed && !sameValue(cur, callout) && !sameValue(cur, String(v))) {
           keep[k] = { typed: cur, callout }

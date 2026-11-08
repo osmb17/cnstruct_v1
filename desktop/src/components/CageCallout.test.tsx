@@ -66,25 +66,33 @@ const START: Record<string, FormValue> = {
   ring_bar_size: '#5', ring_schedule: '', vert_count: '4', brace_count: '2',
 }
 
-// A stand-in for the App: real form state, with an input to edit by hand.
-function Harness({ onPending, onFillSpy }: { onPending: (p: string[]) => void; onFillSpy: (f: Record<string, FormValue>) => void }) {
-  const [values, setValues] = useState<Record<string, FormValue>>(START)
+// A stand-in for the App: real form state, with an input to edit by hand that
+// records the field as edited (as App does). `initial` starts the form
+// somewhere other than the defaults with nothing edited, like a saved job.
+function Harness({ onPending, onFillSpy, initial = START }: {
+  onPending: (p: string[]) => void; onFillSpy: (f: Record<string, FormValue>) => void
+  initial?: Record<string, FormValue>
+}) {
+  const [values, setValues] = useState<Record<string, FormValue>>(initial)
+  const [edited, setEdited] = useState<Record<string, boolean>>({})
   return (
     <>
-      <CageCallout values={values} labels={LABELS} defaults={START} onPendingChange={onPending}
+      <CageCallout values={values} labels={LABELS} defaults={START} edited={edited} onPendingChange={onPending}
         onFill={(f) => { onFillSpy(f); setValues((v) => ({ ...v, ...f })) }} />
       {Object.keys(START).map((k) => (
         <input key={k} aria-label={`form ${k}`} value={String(values[k])}
-          onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))} />
+          onChange={(e) => {
+            setValues((v) => ({ ...v, [k]: e.target.value })); setEdited((x) => ({ ...x, [k]: true }))
+          }} />
       ))}
     </>
   )
 }
 
-function setup() {
+function setup(initial?: Record<string, FormValue>) {
   const onPending = vi.fn()
   const onFill = vi.fn()
-  render(<Harness onPending={onPending} onFillSpy={onFill} />)
+  render(<Harness onPending={onPending} onFillSpy={onFill} initial={initial} />)
   const box = screen.getByLabelText('Cage Callout')
   const apply = screen.getByRole('button', { name: 'Apply to Inputs' })
   const form = (k: string) => screen.getByLabelText(`form ${k}`) as HTMLInputElement
@@ -266,5 +274,65 @@ describe('CageCallout', () => {
     await waitFor(() => expect(lastPending()).toEqual(['Cage or hole size']))
     cleanup()
     expect(lastPending()).toEqual([])
+  })
+})
+
+// Which form values Apply to Inputs may replace. Protected: a field the
+// detailer edited (even to the default) OR one whose value differs from the
+// template default (typed, or loaded from a saved job). Callout EX8 says
+// ring size #3 and 4 verticals; the defaults are #5 and 4.
+describe('Apply to Inputs: protected values', () => {
+  beforeEach(() => { api.parseCageCallout.mockReset() })
+  afterEach(cleanup)
+
+  it('untouched default: the callout value applies', async () => {
+    const { onFill, run, form } = setup()
+    await run(EX8)
+    expect(onFill.mock.calls[0][0]).toHaveProperty('ring_bar_size', '#3')
+    expect(form('ring_bar_size').value).toBe('#3')
+    expect(screen.queryByTestId('kept-ring_bar_size')).toBeNull()
+  })
+
+  it('typed non-default: preserved', async () => {
+    const { onFill, run, form } = setup()
+    fireEvent.change(form('ring_bar_size'), { target: { value: '#4' } })
+    await run(EX8)
+    expect(form('ring_bar_size').value).toBe('#4')
+    expect(onFill.mock.calls[0][0]).not.toHaveProperty('ring_bar_size')
+    expect(screen.getByTestId('kept-ring_bar_size').textContent)
+      .toContain('The callout says #3; the form keeps your typed #4')
+  })
+
+  it('typed exactly the default: preserved', async () => {
+    const { onFill, run, form, lastPending } = setup()
+    fireEvent.change(form('ring_bar_size'), { target: { value: '' } })
+    fireEvent.change(form('ring_bar_size'), { target: { value: '#5' } })   // retyped the default
+    await run(EX8)
+    expect(form('ring_bar_size').value).toBe('#5')
+    expect(onFill.mock.calls[0][0]).not.toHaveProperty('ring_bar_size')
+    expect(screen.getByTestId('kept-ring_bar_size').textContent)
+      .toContain('The callout says #3; the form keeps your typed #5')
+    await waitFor(() => expect(lastPending()).toEqual(
+      ['Cage or hole size', 'Ring / Spiral Bar Size (typed vs callout)']))
+  })
+
+  it('saved-job non-default quantity (never edited here): preserved', async () => {
+    const { onFill, run, form } = setup({ ...START, vert_count: '8' })
+    await run(EX8)                                                     // callout says 4
+    expect(form('vert_count').value).toBe('8')
+    expect(onFill.mock.calls[0][0]).not.toHaveProperty('vert_count')
+    expect(screen.getByTestId('kept-vert_count').textContent)
+      .toContain('The callout says 4; the form keeps your typed 8')
+  })
+
+  it('explicitly confirmed replacement: allowed', async () => {
+    const { run, form, lastPending } = setup()
+    fireEvent.change(form('ring_bar_size'), { target: { value: '' } })
+    fireEvent.change(form('ring_bar_size'), { target: { value: '#5' } })
+    await run(EX8)
+    fireEvent.click(screen.getByRole('button', { name: 'Use #3 (callout)' }))
+    expect(form('ring_bar_size').value).toBe('#3')
+    expect(screen.getByText(/✓ Applied callout #3/)).toBeTruthy()
+    await waitFor(() => expect(lastPending()).toEqual(['Cage or hole size']))
   })
 })

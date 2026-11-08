@@ -175,3 +175,28 @@ describe('Circular Cage preview while callout questions are open', () => {
     await waitFor(() => expect(badge()).toBeNull())
   })
 })
+
+describe('Circular Cage: Apply to Inputs and values the detailer entered', () => {
+  const ringSize = () => document.getElementById('f_ring_bar_size') as HTMLSelectElement
+
+  it('keeps a ring size picked by hand even when it equals the template default', async () => {
+    await mountCage()
+    expect(ringSize().value).toBe('#5')                  // template default
+    fireEvent.change(ringSize(), { target: { value: '#4' } })
+    fireEvent.change(ringSize(), { target: { value: '#5' } })   // detailer settles on #5
+    fireEvent.change(screen.getByLabelText('Cage Callout'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to Inputs' }))   // callout says #3
+    expect((await screen.findByTestId('kept-ring_bar_size')).textContent)
+      .toContain('The callout says #3; the form keeps your typed #5')
+    expect(ringSize().value).toBe('#5')
+    expect(generateBtn().disabled).toBe(true)            // the conflict holds Generate
+  })
+
+  it('an untouched default is still filled from the callout', async () => {
+    await mountCage()
+    fireEvent.change(screen.getByLabelText('Cage Callout'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to Inputs' }))
+    await waitFor(() => expect(ringSize().value).toBe('#3'))
+    expect(screen.queryByTestId('kept-ring_bar_size')).toBeNull()
+  })
+})
