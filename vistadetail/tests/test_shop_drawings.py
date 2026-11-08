@@ -53,7 +53,10 @@ class TestGallery:
         _t, _raw, _bars, gallery = junction
         assert sum(1 for v in gallery if v["kind"] == "section") >= 3
         assert [v["kind"] for v in gallery][0] == "detail"
-        assert [v["kind"] for v in gallery][-1] == "iso"
+        # the junction isometric is ON HOLD (diagram_gallery.ISO_ON_HOLD), so
+        # the package ends on its last section, with no iso page
+        assert "iso" not in [v["kind"] for v in gallery]
+        assert [v["kind"] for v in gallery][-1] == "section"
 
     def test_names_are_unique(self, junction):
         _t, _raw, _bars, gallery = junction
@@ -1204,6 +1207,28 @@ class TestLHeadwallD89:
                        "S401": "front-face verts @12oc", "401": "back-face C-bars @12oc",
                        "S500": "d-bars @8oc", "400": "footing long",
                        "S400": "footing bottom transv @12oc"}
+
+
+# ---------------------------------------------------------------------------
+# Isometrics on hold (Waldo, 2026-11-07)
+# ---------------------------------------------------------------------------
+
+def test_held_isometrics_are_out_of_the_gallery_but_still_render():
+    from web import iso_dispatch
+    from web.diagram_gallery import ISO_ON_HOLD
+    assert set(ISO_ON_HOLD) == set(iso_dispatch._DISPATCH)   # every iso is held
+    for name in ISO_ON_HOLD:
+        t = TEMPLATE_REGISTRY[name]
+        raw = diagram_gallery.add_diagram_annotations(t.input_defaults())
+        with contextlib.redirect_stdout(io.StringIO()):
+            gal = diagram_gallery.render_gallery(t.name, raw)
+            png = iso_dispatch.get_iso_live(t.name, raw)     # code kept
+        diagram_gen.take_hotspots(); diagram_gen.take_zones()
+        kinds = [v["kind"] for v in gal]
+        assert "iso" not in kinds, name
+        assert kinds, name                                    # 2D views remain
+        assert png and png[:8] == b"\x89PNG\r\n\x1a\n", name
+
 
 # ---------------------------------------------------------------------------
 # D80 Complete Typical Section: the invert a-bar's B is dimensioned too
