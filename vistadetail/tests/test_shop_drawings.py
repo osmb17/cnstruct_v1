@@ -1556,9 +1556,9 @@ class TestOLSectionDD:
         return {it["bar"].mark: it for it in page._placed}, view["zones"], bars
 
     def test_section_is_registered(self):
-        # D-D first (the box), then B-B (the extension floor Z-bar, TestOLSectionBB)
+        # D-D first (the box), then the traced B-B and F-F (TestOLSectionBB/FF)
         assert [n for n, _ in diagram_gen._SECTION_VIEW_FN["OL Inlet"]] == [
-            self.VIEW, "Section B-B (D72A)"]
+            self.VIEW, "Section B-B (D72A)", "Section F-F (D72A)"]
 
     def test_floor_z_bar_is_not_on_d_d(self, dd):
         items, zones, bars = dd
@@ -1618,6 +1618,157 @@ class TestOLSectionDD:
         with contextlib.redirect_stdout(io.StringIO()):
             bars = generate_barlist(t, raw_in, ReasoningLogger(sheet=None), call_ai=False)
         assert {(b.source_rule, b.rule_mark) for b in bars} <= set(raw)
+
+
+def _ol_page(view_name, **overrides):
+    from reportlab.lib.pagesizes import landscape, letter
+    from reportlab.lib.units import inch
+    t = TEMPLATE_REGISTRY["OL Inlet"]
+    raw = {f.name: f.default for f in t.inputs if f.default is not None}
+    raw.update(overrides)
+    with contextlib.redirect_stdout(io.StringIO()):
+        bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+    gallery = diagram_gallery.render_gallery(
+        t.name, diagram_gallery.add_diagram_annotations(raw))
+    view = next(v for v in gallery if v["name"] == view_name)
+    zm = lambda vn: (bar_zones.zone_map_all(t.name, vn)
+                     or bar_zones.zone_map_all(t.name))
+    with contextlib.redirect_stdout(io.StringIO()):
+        pages = build_pages(gallery, bars, zm, t.name,
+                            landscape(letter)[0] - 1.1 * inch,
+                            landscape(letter)[1] - 1.1 * inch)
+    page = [p for p in pages if isinstance(p, TaggedDiagram)][gallery.index(view)]
+    page.wrap(0, 0)
+    return {it["bar"].mark: it for it in page._placed}, view, bars
+
+
+class TestOLSectionBB:
+    """OL Section B-B (D72A), TRACED 2026-11-08 (sectionb-bd72a.png). Cut
+    along the 3'-6" interior: S501 (4'-0" mat) in the page, S500 end-on, the
+    width-wall horizontals 500/401 on the left-wall dots, 400 on its bar line;
+    in the extension the floor Z-bar 504 on the sloped bar line and the
+    channel U-bars 502 on the floor dots. Top slab / end wall untagged (the
+    sheet and the engine disagree on where "#4 @ 10" goes)."""
+
+    VIEW = "Section B-B (D72A)"
+
+    @pytest.fixture(scope="class")
+    def bb(self):
+        return _ol_page(self.VIEW)
+
+    def test_uses_the_traced_base(self):
+        import inspect as _insp
+        assert "sectionb-bd72a.png" in _insp.getsource(diagram_gen._sect_ol_bb)
+        from pathlib import Path as _P
+        diagrams = _P(diagram_gen.__file__).parent.parent / "static" / "diagrams"
+        assert not (diagrams / "sectionb-bd73A.png").exists()   # wrong trace, removed
+
+    def test_exactly_these_marks(self, bb):
+        items, _, _ = bb
+        assert set(items) == {"500", "401", "400", "S500", "S501", "504", "502"}
+
+    def test_kinds_and_approaches(self, bb):
+        items, view, _ = bb
+        want = {"500": ("dot", "left"), "401": ("dot", "left"), "400": ("vline", "left"),
+                "S501": ("hline", "below"), "S500": ("dot", "below"),
+                "504": ("hline", "below"), "502": ("dot", "below")}
+        for m, (kind, frm) in want.items():
+            assert (items[m]["kind"], items[m]["from"]) == (kind, frm), m
+        assert set(view["zones"]) == {"wall_upper", "wall_lower", "wall_perimeter",
+                                      "floor_across", "floor", "ext_floor_slope",
+                                      "ext_floor_dots"}
+
+    def test_targets_on_the_drawn_steel(self, bb):
+        items, _, _ = bb
+        # left wall: top-2' dot above the lower dot, both on one column
+        assert abs(items["500"]["ax"] - items["401"]["ax"]) < 4
+        assert items["500"]["ay"] > items["401"]["ay"]
+        # box mat level, extension floor above it and to the right
+        assert abs(items["S500"]["ay"] - items["S501"]["ay"]) < 6
+        for m in ("504", "502"):
+            assert items[m]["ay"] > items["S500"]["ay"] + 40, m
+            assert items[m]["ax"] > items["S500"]["ax"], m
+
+    def test_l_and_t_are_live(self):
+        diagram_gen._LIVE_PARAMS.clear()
+        diagram_gen._LIVE_PARAMS.update({"ext_length_ft": 14, "wall_thick_in": 6})
+        try:
+            import inspect as _insp
+            src = _insp.getsource(diagram_gen._sect_ol_bb)
+            assert 'f"L = {_in8(ext * 12.0)}"' in src
+            assert diagram_gen._ol_live()[:2] == (14.0, 9.0)   # T follows L
+            assert diagram_gen._sect_ol_bb()
+        finally:
+            diagram_gen._LIVE_PARAMS.clear()
+
+
+class TestOLSectionFF:
+    """OL Section F-F (D72A), TRACED 2026-11-08 (sectionf-fd73A.png: drawn off
+    the D73A F-F, same steel as the D72A one). Across the channel: S502 on
+    the wall dots, 504 end-on on the floor dots, 502 on the U line."""
+
+    VIEW = "Section F-F (D72A)"
+
+    @pytest.fixture(scope="class")
+    def ff(self):
+        return _ol_page(self.VIEW)
+
+    def test_exactly_these_marks(self, ff):
+        items, view, _ = ff
+        assert set(items) == {"S502", "504", "502"}
+        assert set(view["zones"]) == {"ext_wall_dots", "ext_floor_dots", "ext_u_bar"}
+
+    def test_kinds_and_targets(self, ff):
+        items, _, _ = ff
+        assert (items["S502"]["kind"], items["S502"]["from"]) == ("dot", "left")
+        assert (items["504"]["kind"], items["504"]["from"]) == ("dot", "below")
+        assert (items["502"]["kind"], items["502"]["from"]) == ("hline", "below")
+        # the U line runs just under the floor dots
+        assert abs(items["502"]["ay"] - items["504"]["ay"]) < 8
+        assert items["S502"]["ax"] < items["502"]["ax"] < items["504"]["ax"]
+
+
+class TestOLGOLStandardPlan:
+    """OL / GOL Standard Plan (D72A), 2026-11-08: the PLAN TYPE OL / GOL cut
+    from the D72A sheet is the first page each template loads (as OS loads
+    its plan). The plan draws no steel, so it carries no tags; this job's
+    live L / T / H ride in the note block."""
+
+    @pytest.mark.parametrize("name,first_section", [("OL Inlet", "Section D-D (D72A)"),
+                                                    ("GOL Inlet", "Section G-G (D72A)")])
+    def test_plan_loads_first(self, name, first_section):
+        t = TEMPLATE_REGISTRY[name]
+        raw = {f.name: f.default for f in t.inputs if f.default is not None}
+        gallery = diagram_gallery.render_gallery(
+            name, diagram_gallery.add_diagram_annotations(raw))
+        names = [v["name"] for v in gallery]
+        assert names[:2] == ["Standard Plan (D72A)", first_section]
+        assert not gallery[0]["zones"]
+        assert bar_zones.zone_map_all(name, "Standard Plan (D72A)") == {}
+
+    @pytest.mark.parametrize("fn_name", ["_plan_ol", "_plan_gol"])
+    def test_each_plan_is_its_own_drawing_with_live_l_and_t(self, fn_name):
+        """OL and GOL are separate drawings (no shared base image) whose L
+        and T follow the form: changing either changes the picture."""
+        fn = getattr(diagram_gen, fn_name)
+        try:
+            diagram_gen._LIVE_PARAMS.clear()
+            diagram_gen._LIVE_PARAMS.update({"ext_length_ft": 7, "wall_thick_in": 6})
+            short = fn()
+            diagram_gen._LIVE_PARAMS.update({"ext_length_ft": 10})
+            longer = fn()       # L 10' -> T 9"
+        finally:
+            diagram_gen._LIVE_PARAMS.clear()
+        assert short and longer and short != longer
+
+    def test_plans_are_drawn_not_cut_from_sheet_images(self):
+        from pathlib import Path as _P
+        import inspect as _insp
+        diagrams = _P(diagram_gen.__file__).parent.parent / "static" / "diagrams"
+        assert not (diagrams / "OLinlet.png").exists()
+        assert not (diagrams / "GOLinlet.png").exists()
+        for fn in (diagram_gen._plan_ol, diagram_gen._plan_gol):
+            assert "_plan_overlay_png" not in _insp.getsource(fn)
 
 
 class TestGOLSectionGG:

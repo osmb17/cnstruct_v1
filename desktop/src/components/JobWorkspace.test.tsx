@@ -40,9 +40,10 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks() })
 const row = async (id: number) => screen.findByTestId(`jw-${id}`)
 
 describe('JobWorkspace', () => {
-  it('asks for a job before listing anything', () => {
-    render(<JobWorkspace {...props({ project: '', jobNumber: ' ' })} />)
-    expect(screen.getByText(/Enter a Project and Job #/)).toBeTruthy()
+  it('shows nothing and lists nothing until a job is typed', () => {
+    const { container } = render(<JobWorkspace {...props({ project: '', jobNumber: ' ' })} />)
+    expect(container.firstChild).toBeNull()
+    expect(screen.queryByText(/Enter a Project and Job #/)).toBeNull()
     expect(api.listJobInstances).not.toHaveBeenCalled()
   })
 

@@ -340,7 +340,7 @@ describe('Job workspace panel', () => {
     api.listJobInstances.mockResolvedValue([inst(7, 'North', true), inst(8, 'South', false)])
     api.loadHistory.mockResolvedValue(savedRun(null))
     await mount()
-    expect(screen.getByText(/Enter a Project and Job #/)).toBeTruthy()
+    expect(screen.queryByText(/Enter a Project and Job #/)).toBeNull()
     fireEvent.change(screen.getByPlaceholderText('Project'), { target: { value: 'Demo' } })
     fireEvent.change(screen.getByPlaceholderText('Job #'), { target: { value: '1' } })
     const panel = await screen.findByRole('region', { name: 'This job' })

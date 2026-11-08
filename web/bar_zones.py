@@ -52,6 +52,9 @@ ZONE_LABELS: dict[str, str] = {
     "floor":            "bottom slab",
     "floor_across":     "bottom mat, the bars lying in the cut",
     "ext_floor_slope":  "extension floor, sloped (Type 16 Z-bar)",
+    "ext_floor_dots":   "extension floor, bars end-on",
+    "ext_wall_dots":    "extension walls, longitudinals end-on",
+    "ext_u_bar":        "extension channel U-bar line",
     "deck":             "top slab",
     "deck_soffit":      "top slab, soffit",
     # A slab course on a section is a row of dots with the in-plane bar drawn
@@ -890,29 +893,48 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     # draws the extension opening and the pipes as outline only -- no
     # extension or pipe steel -- so those rows carry no mark on it.
     "OL Inlet": {
-        ("rule_ol_box_bars", "BM1"): {"*": ("floor_across", "bottom mat 3'-6\" @5\" oc, in the page"), "Section B-B (D72A)": None},
-        ("rule_ol_box_bars", "BM2"): {"*": ("floor", "bottom mat 4'-0\" @5\" oc, end-on"), "Section B-B (D72A)": None},
-        ("rule_ol_box_bars", "VB"):  {"*": ("wall_perimeter", "verts @6\" oc, 1' foot"), "Section B-B (D72A)": None},
-        ("rule_ol_box_bars", "HWT"): {"*": None, "Section B-B (D72A)": None},
-        ("rule_ol_box_bars", "HWB"): {"*": None, "Section B-B (D72A)": None},
-        ("rule_ol_box_bars", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc"), "Section B-B (D72A)": None},
-        ("rule_ol_box_bars", "HLB"): {"*": ("wall_lower", "below-top horiz @6\" oc"), "Section B-B (D72A)": None},
+        # Section B-B (D72A), TRACED 2026-11-08 (sectionb-bd72a.png): cut along
+        # the 3'-6" interior, so the 4'-0" mat (BM2) lies in the page, BM1 is
+        # end-on, and the cut walls are the WIDTH walls (HWT/HWB dots). The
+        # extension carries the floor Z-bar (bar line) and the channel U-bars
+        # (floor dots, end-on). Section F-F (D72A) cuts across the channel:
+        # EL on the wall dots, EZ end-on on the floor dots, EU on the U line.
+        # Extension top slab / end wall stay untagged on both: sheet vs engine
+        # disagree on which carries "#4 @ 10" (see diagram_gen._sect_ol_bb).
+        ("rule_ol_box_bars", "BM1"): {"*": ("floor_across", "bottom mat 3'-6\" @5\" oc, in the page"), "Standard Plan (D72A)": None,
+                                      "Section B-B (D72A)": ("floor", "bottom mat 3'-6\" @5\" oc, end-on"),
+                                      "Section F-F (D72A)": None},
+        ("rule_ol_box_bars", "BM2"): {"*": ("floor", "bottom mat 4'-0\" @5\" oc, end-on"), "Standard Plan (D72A)": None,
+                                      "Section B-B (D72A)": ("floor_across", "bottom mat 4'-0\" @5\" oc, in the page"),
+                                      "Section F-F (D72A)": None},
+        ("rule_ol_box_bars", "VB"):  {"*": ("wall_perimeter", "verts @6\" oc, 1' foot"), "Standard Plan (D72A)": None,
+                                      "Section F-F (D72A)": None},
+        ("rule_ol_box_bars", "HWT"): {"*": None, "Section B-B (D72A)": ("wall_upper", "top 2' horiz #5 @6\" oc")},
+        ("rule_ol_box_bars", "HWB"): {"*": None, "Section B-B (D72A)": ("wall_lower", "below-top horiz @6\" oc")},
+        ("rule_ol_box_bars", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc"), "Standard Plan (D72A)": None,
+                                      "Section B-B (D72A)": None, "Section F-F (D72A)": None},
+        ("rule_ol_box_bars", "HLB"): {"*": ("wall_lower", "below-top horiz @6\" oc"), "Standard Plan (D72A)": None,
+                                      "Section B-B (D72A)": None, "Section F-F (D72A)": None},
         # DRAFT marks (owner 2026-11-08): no drawn steel to tag until Dane
-        # corrects them, so they carry no leader on either section.
-        ("rule_ol_pipe_bars", "VBC"): {"*": None, "Section B-B (D72A)": None},
-        ("rule_ol_pipe_bars", "EFC"): {"*": None, "Section B-B (D72A)": None},
-        ("rule_ol_pipe_bars", "EEH"): {"*": None, "Section B-B (D72A)": None},
-        ("rule_ol_pipe_bars", "EEV"): {"*": None, "Section B-B (D72A)": None},
-        ("rule_ol_ext_bars", "EU"):  {"*": None, "Section B-B (D72A)": None},
-        ("rule_ol_ext_bars", "ETL"): {"*": None, "Section B-B (D72A)": None},
-        ("rule_ol_ext_bars", "ETT"): {"*": None, "Section B-B (D72A)": None},
-        ("rule_ol_ext_bars", "EL"):  {"*": None, "Section B-B (D72A)": None},
-        ("rule_ol_ext_bars", "EHS"): {"*": None, "Section B-B (D72A)": None},
-        # Type 16 floor Z-bar: drawn and tagged on B-B only; D-D does not cut it.
-        ("rule_ol_ext_bars", "EZ"):  {"*": None, "Section B-B (D72A)": ("ext_floor_slope",
-                                      "floor Z-bar #5 @5\" oc, Type 16")},
-        ("rule_ol_pipe_bars", "PO"): {"*": None, "Section B-B (D72A)": None},
-        ("rule_ol_pipe_bars", "PH"): {"*": None, "Section B-B (D72A)": None},
+        # corrects them, so they carry no leader on any section.
+        ("rule_ol_pipe_bars", "VBC"): {"*": None},
+        ("rule_ol_pipe_bars", "EFC"): {"*": None},
+        ("rule_ol_pipe_bars", "EEH"): {"*": None},
+        ("rule_ol_pipe_bars", "EEV"): {"*": None},
+        ("rule_ol_ext_bars", "EU"):  {"*": None,
+                                      "Section B-B (D72A)": ("ext_floor_dots", "channel U-bars #5 @5\" oc, end-on"),
+                                      "Section F-F (D72A)": ("ext_u_bar", "channel U-bars #5 @5\" oc")},
+        ("rule_ol_ext_bars", "ETL"): {"*": None},
+        ("rule_ol_ext_bars", "ETT"): {"*": None},
+        ("rule_ol_ext_bars", "EL"):  {"*": None,
+                                      "Section F-F (D72A)": ("ext_wall_dots", "ext longitudinals #5 @5\" oc")},
+        ("rule_ol_ext_bars", "EHS"): {"*": None},
+        # Type 16 floor Z-bar: in the page on B-B, end-on on F-F; D-D does not cut it.
+        ("rule_ol_ext_bars", "EZ"):  {"*": None,
+                                      "Section B-B (D72A)": ("ext_floor_slope", "floor Z-bar #5 @5\" oc, Type 16"),
+                                      "Section F-F (D72A)": ("ext_floor_dots", "floor Z-bar #5 @5\" oc, end-on")},
+        ("rule_ol_pipe_bars", "PO"): {"*": None},
+        ("rule_ol_pipe_bars", "PH"): {"*": None},
     },
     # GOL Section G-G (D72A), PROVISIONAL 2026-11-08: the cut ALONG the curb.
     # The engine's "length" is this 2'-11 3/8" grate direction
@@ -920,11 +942,11 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     # it end-on, and the walls cut here are the WIDTH walls (HW* dots). The
     # length walls run parallel to the cut and the extension is not on G-G.
     "GOL Inlet": {
-        ("rule_gol_box_bars", "BM1"): {"*": ("floor", "bottom mat @5\" oc, end-on")},
-        ("rule_gol_box_bars", "BM2"): {"*": ("floor_across", "bottom mat @5\" oc, in the page")},
-        ("rule_gol_box_bars", "VB"):  {"*": ("wall_perimeter", "verts, 1' foot")},
-        ("rule_gol_box_bars", "HWT"): {"*": ("wall_upper", "top 2' horiz")},
-        ("rule_gol_box_bars", "HWB"): {"*": ("wall_lower", "below-top horiz")},
+        ("rule_gol_box_bars", "BM1"): {"*": ("floor", "bottom mat @5\" oc, end-on"), "Standard Plan (D72A)": None},
+        ("rule_gol_box_bars", "BM2"): {"*": ("floor_across", "bottom mat @5\" oc, in the page"), "Standard Plan (D72A)": None},
+        ("rule_gol_box_bars", "VB"):  {"*": ("wall_perimeter", "verts, 1' foot"), "Standard Plan (D72A)": None},
+        ("rule_gol_box_bars", "HWT"): {"*": ("wall_upper", "top 2' horiz"), "Standard Plan (D72A)": None},
+        ("rule_gol_box_bars", "HWB"): {"*": ("wall_lower", "below-top horiz"), "Standard Plan (D72A)": None},
         ("rule_gol_box_bars", "HLT"): {"*": None},
         ("rule_gol_box_bars", "HLB"): {"*": None},
         ("rule_gol_ext_bars", "EU"):  {"*": None},
