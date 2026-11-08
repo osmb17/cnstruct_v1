@@ -563,6 +563,24 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         if bar.review_flag:
             ts.append(("BACKGROUND", (0,i),(-1,i), _WARN))
     tbl.setStyle(TableStyle(ts))
+    from vistadetail.engine.schema import is_draft_row
+    _drafts = [bar.mark for bar in bars if is_draft_row(bar)]
+    if _drafts:
+        # DRAFT / NEEDS ENGINEERING REVIEW rows: never fabrication-ready
+        _ban = Table([[Paragraph(
+            "<b>CONTAINS DRAFT ROWS - NOT FOR FABRICATION.</b> Marks "
+            + _esc(", ".join(dict.fromkeys(_drafts)))
+            + " (tinted, flagged DRAFT) carry unverified engineering and need review "
+            "before release.", ParagraphStyle("draftban", fontSize=8.5, leading=10.5,
+                                               textColor=rc.HexColor("#8a1c1c")))]],
+            colWidths=[sum(tbl._colWidths) if getattr(tbl, "_colWidths", None) else None])
+        _ban.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), rc.HexColor("#fde8e8")),
+                                  ("BOX", (0, 0), (-1, -1), 0.8, rc.HexColor("#8a1c1c")),
+                                  ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                                  ("TOPPADDING", (0, 0), (-1, -1), 3),
+                                  ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
+        elems.append(_ban)
+        elems.append(Spacer(1, 0.06*inch))
     elems.append(tbl)
     elems.append(Spacer(1, 0.16*inch))
 
@@ -599,8 +617,14 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         ("LEFTPADDING",   (0,0),(-1,-1), 2),
         ("RIGHTPADDING",  (0,0),(-1,-1), 2),
     ]))
-    elems.append(KeepTogether([Paragraph("MATERIAL TAKEOFF", sect_s),
-                               Spacer(1, 4), wt_tbl]))
+    _held = [b for b in bars if getattr(b, "length_withheld", False)]
+    _takeoff = [Paragraph("MATERIAL TAKEOFF", sect_s), Spacer(1, 4), wt_tbl]
+    if _held:   # withheld cut lengths contribute nothing above: say so, never imply complete
+        _takeoff += [Spacer(1, 3), Paragraph(
+            f"<b>Incomplete:</b> excludes {sum(b.qty for b in _held)} bar(s) in "
+            f"{len(_held)} row(s) whose cut length is WITHHELD pending review "
+            f"(marks {', '.join(b.mark for b in _held)}).", cell_l)]
+    elems.append(KeepTogether(_takeoff))
 
     # ── Shop drawings — every view, one landscape sheet each ────────────────
     # A barlist says what to bend; these say where it goes. Detailers and

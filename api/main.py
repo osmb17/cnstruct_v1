@@ -1293,7 +1293,11 @@ def export_xml_asa(req: GenerateRequest, user: Optional[str] = Depends(require_u
     from web.exporters import make_release_xml
 
     job_info = _stamp_edited({k: v for k, v in (req.job_info or {}).items() if v}, req)
-    xml = make_release_xml(bars, params_raw, template.name, job_info or None)
+    from web.exporters import ReleaseWithheldError
+    try:
+        xml = make_release_xml(bars, params_raw, template.name, job_info or None)
+    except ReleaseWithheldError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     filename = _safe_filename(template.name, "xml", job_info, suffix="asa_release")
     return _record_classic_export(req, Response(
@@ -1458,8 +1462,13 @@ def export_bars(format: str, req: ExportBarsRequest) -> Response:
     if format == "xml-asa":
         from web.exporters import make_release_xml
         filename = _safe_filename(name, "xml", job_info, suffix="asa_release")
+        from web.exporters import ReleaseWithheldError
+        try:
+            asa = make_release_xml(bars, None, name, job_info or None)
+        except ReleaseWithheldError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         return Response(
-            content=make_release_xml(bars, None, name, job_info or None),
+            content=asa,
             media_type="application/xml",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
@@ -1759,6 +1768,12 @@ def _approval_blockers(bars) -> str:
     advisory, and export is never blocked (the flag rides on the export).
     The rows are never changed here.
     """
+    from vistadetail.engine.schema import is_draft_row
+    drafts = sorted({(b.mark or "").strip() or "(no mark)" for b in bars if is_draft_row(b)})
+    if drafts:
+        return (f"Approval blocked: DRAFT row(s) {', '.join(drafts)} need engineering review "
+                "(unverified geometry or quantity). In Review & Correct, strike each DRAFT row "
+                "and add the confirmed bar, then approve again.")
     marks = sorted({(b.mark or "").strip() or "(no mark)" for b in bars
                     if TYPE17_FORM_UNKNOWN in (b.review_flag or "")})
     if not marks:

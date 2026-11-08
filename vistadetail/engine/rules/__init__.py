@@ -242,7 +242,22 @@ from vistadetail.engine.rules.catch_basin_rules import (
     rule_validate_catch_basin,
 )
 
+from vistadetail.engine.rules.rect_collar_rules import (
+    rule_rc_outer_u_bars,
+    rule_rc_inner_verticals,
+    rule_rc_inner_horizontals,
+    rule_rc_longitudinals,
+    rule_validate_rect_collar,
+)
+
 RULE_REGISTRY: dict = {
+    # Rectangular Concrete Collar (DRAFT)
+    "rule_rc_outer_u_bars":           rule_rc_outer_u_bars,
+    "rule_rc_inner_verticals":        rule_rc_inner_verticals,
+    "rule_rc_inner_horizontals":      rule_rc_inner_horizontals,
+    "rule_rc_longitudinals":          rule_rc_longitudinals,
+    "rule_validate_rect_collar":      rule_validate_rect_collar,
+
     # Catch Basin / Rectangular Utility Vault (DRAFT)
     "rule_cb_floor_mat_transverse":   rule_cb_floor_mat_transverse,
     "rule_cb_floor_mat_longitudinal": rule_cb_floor_mat_longitudinal,

@@ -214,3 +214,94 @@ length-wall, extension and pipe rows are OFF on G-G.
 - G6. L runs from the box's INNER face to the extension end; the 6" end
   wall is outside L. (`diagram_gen` comments say "outer face".)
 - G7. Not modelled: the Note 2 ¾" plain protection bar and the D74 curb support.
+## UPDATE 2026-11-07 — extension floor Z-bar (bend Type 16)
+
+Source: the engineering notes "For GOL and OL, Section B-B and Section C-C,
+we have a type 16 bend z-bar" (two handwritten pages plus two sticky notes),
+checked against D72A Sections B-B (OL) and C-C (GOL).
+
+**Which bar it is.** On both sections, the bar is the `#5 @ 5` longitudinal in
+the sloped (10% min) extension floor:
+- it drops into the box wall for Note 5's 15" minimum lap (**E**),
+- runs up the slope (**D**),
+- and turns up the far end wall (**C**).
+
+The engine didn't generate this bar before. It now emits it as mark `EZ` on
+both OL and GOL.
+
+**Rules implemented as written:**
+
+| Leg | Rule | OL default (L=7', H=6'-6") |
+|---|---|---|
+| E | 15" always (= Note 5) | 1'-3" |
+| C | 20" usually, or 2'-0" (Waldo 2026-11-07). Input `zbar_c_in`, default 20" | 1'-8" |
+| run (chart **H**) | L + 3" − 3'-3" ("from bottom") | 4'-0" |
+| rise (chart **K**) | H + 6" (top) − 2'-3" − 20" | 3'-1" |
+| D | √(run² + rise²), rounded up to the inch | 5'-1" (60.6") |
+| stock | E + D + C − 2 bends (#5) | 7'-9" |
+
+**A note on the letters.** The notes write both the run and the inlet height
+as "H"; the code keeps them separate. With C and E vertical, the Type 16
+chart's H (offset across the legs) is the horizontal run and K (offset along
+the legs) is the vertical rise, so the notes' letters agree with the chart.
+
+**Answered by Waldo 2026-11-07**
+- **"Usually 20"" was the tail, not the run.** E stays 15"; C is 20" usually, or 2'-0". This replaces the earlier 1'-6"/2'-0" choice, so question 1 below no longer has a 20" run to reconcile.
+- **Count:** keep floor(extension bar span / 5) + 1.
+- **Slope:** Waldo isn't sure. D72A marks the floor "10% **Min**", which is a minimum, so the steeper floor the rise rule gives (37" in 48" at L = 7', H = 6'-6") still complies. The rules stay as written and are flagged for Dane.
+- **The "L + 3" + 3" + 2' tail" bar:** this formula leaves out the right-angle legs drawn on the same sketch, so it isn't the bar's full length. It is still not emitted (see question 3).
+
+**Open — for Dane**
+1. **Which L the run uses.** D72A dimensions L from the box's outer face to
+   the end of the extension. At L = 7' the rule gives a 4'-0" run, but the Z
+   sketch says the run is "usually 20"". Is the L in "L + 3" − 3'-3"" the plan
+   L (7/10/14/21'), or another length?
+2. **Count.** We use floor(extension bar span / 5) + 1, the convention his
+   reference barlist confirmed for the box bottom mat. Confirm for the floor.
+3. **The 2'-0" right angle.** The notes mention "a 2' right angle on the Z
+   bar", and separately a bar of `L + 3" + 3" + 2' tail`. Which bar family
+   carries each? **Neither is emitted** until that's clear. The C = 2'-0"
+   choice already covers a 2'-0" end leg on the Z-bar itself.
+4. **H in the aSa file.** BarRow has no H column, so the run is printed in
+   the notes. C, D, E and K are exported. Does Pinnacle need H for a Type 16?
+5. **Bend deduction.** Both bends use the standard 90° deduction (2 × #5),
+   although the real bends are shallower than 90°. Confirm the shop convention.
+6. **Low inlets.** When H + 6" − 2'-3" − 20" ≤ 0 (H ≤ 3'-5"), there is no rise
+   and the bar isn't emitted; the reasoning log says why.
+
+## UPDATE 2026-11-08 — owner answers (for the Dane meeting)
+
+Decisions from the owner on the open OL items above, and what the engine now
+does about each.  Nothing here is Dane-confirmed; the point is to put real
+rows on the barlist, flagged, so he can correct them.
+
+| # | Open item | Decision | Engine |
+|---|---|---|---|
+| 1 | Vertical qty (his 25 vs our 32) | Emit 32, flag it | Unchanged qty 32; the flag now says it is deliberate and that his count decides |
+| 2 | Four marks not generated (mk504-507) | Do the best we can, flagged | **Emitted as DRAFT rows**, see below |
+| 3 | Type 19 leg letters (his H vs chart C) | The chart is right | No code change; we keep B, C, D, K, O |
+| 4 | Spliced-horizontal count | Flag it | EHS carries its own flag: the count is a fit to one number |
+| 5 | Barlists for OL and GOL | Later | Still the real fix; every DRAFT row is replaced by his numbers |
+| 6 | Extension bar model | Yes, keep it | U-bars @5, top slab @10 each way, longitudinals L + 15" unchanged (flags stay until his barlist) |
+
+**GOL box footprint.** The D72A TYPE GOL plan (page 228) dimensions
+`T | 2'-11 3/8" | T` along the curb, which confirms the 2'-11 3/8" interior in
+that direction.  It does not show the other direction; Section E-E's 4'-6"
+(question G1) is still open.
+
+### The four DRAFT marks (rule `*_pipe_bars`, emitted last)
+Dane's 7-31 barlist is not in this repo, so these are inferred from geometry
+the engine already holds and the D72A callouts.  Each carries a review flag
+starting `DRAFT`.  They are emitted from the last rule so no existing mark
+number moves (bar marks are numbered in emission order within a size).
+
+| Row | His mark | Basis (all inferred) |
+|---|---|---|
+| `VBC` | 504, bottom-right-corner verticals | 2 extra verticals at the extension-opening corners, same L-bar as the ring verticals |
+| `EFC` | 505, chamfer floor bars | Type 19 at 10 deg: K = 6" each end, B = D = ceil(K / cos 10) = 7", C = O - 2K, O = extension span, @5 along L; no bend deduction (shallow bends) |
+| `EEH` / `EEV` | 506 / 507, right-side section mats | Extension end-wall mat, #5 @5 each way (the GOL C-C callout reads `#5 @ 5 EACH WAY`): horizontals span the width, verticals the depth |
+
+**Questions these draft rows put to Dane:** how many corner verticals and at
+which corners; the real Type 19 legs and count; which wall the section mats
+sit on and their spacing; and whether a shallow Type 19 bend takes a
+deduction.  No drawn view tags any of them yet.

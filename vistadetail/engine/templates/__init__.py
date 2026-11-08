@@ -14,6 +14,7 @@ from vistadetail.engine.templates.cage import TEMPLATE as CAGE
 from vistadetail.engine.templates.rectangular_cage import TEMPLATE as RECT_CAGE
 from vistadetail.engine.templates.catch_basin import TEMPLATE as CATCH_BASIN
 from vistadetail.engine.templates.collar import TEMPLATE as COLLAR
+from vistadetail.engine.templates.rect_collar import TEMPLATE as RECT_COLLAR
 from vistadetail.engine.templates.slab_on_grade import TEMPLATE as SLAB_ON_GRADE
 from vistadetail.engine.templates.pipe_encasement import TEMPLATE as PIPE_ENCASEMENT
 from vistadetail.engine.templates.g2_expanded_inlet import TEMPLATE as G2_EXPANDED_INLET
@@ -58,6 +59,7 @@ TEMPLATE_REGISTRY: dict = {
     # ── Junction & Pipe ───────────────────────────────────────────────────────
     JUNCTION_STRUCTURE.name:     JUNCTION_STRUCTURE,
     COLLAR.name:                 COLLAR,
+    RECT_COLLAR.name:            RECT_COLLAR,
     PIPE_ENCASEMENT.name:        PIPE_ENCASEMENT,
     # ── Culverts & Walls ──────────────────────────────────────────────────────
     BOX_CULVERT.name:            BOX_CULVERT,
@@ -174,6 +176,7 @@ PLAN_INDEX: dict[str, dict[str, list[str]]] = {
     "Junction Structure":     {"plans": ["D91A", "D91B"], "terms": ["junction", "JS", "manhole box"]},
     "Box Culvert Wingwall":   {"plans": ["D84", "D85"], "terms": ["wingwall", "WW", "flared wall"]},
     "Concrete Pipe Collar":   {"plans": [], "terms": ["collar", "pipe collar"]},
+    "Rectangular Concrete Collar (Draft)": {"plans": [], "terms": ["rectangular collar", "collar block", "concrete collar"]},
     "Pipe Encasement":        {"plans": [], "terms": ["encasement", "concrete cap", "pipe cap"]},
     "Retaining Wall Type 1":  {"plans": ["B3-1A", "B3-1B", "B3-1C"],
                                "terms": ["retaining wall", "RW", "type 1", "cantilever wall"]},

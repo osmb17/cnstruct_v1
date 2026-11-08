@@ -273,7 +273,11 @@ class TestJunctionSectionAARoof:
     outer-course U-bar dots called out level from the right of each slab,
     the inner course and the seat ring plumb from below, the right slab's
     notes un-stacked. Targets are the frozen semantic ones; only the
-    approach hints and the placer's respect for them are under test."""
+    approach hints and the placer's respect for them are under test.
+
+    Bars are named by rule mark (JA1U roof 'a' U-bar, JA1S roof 'a' straight,
+    JL1/JL2 roof inner/outer long., JMH manhole ring): the printed mark is
+    positional and moved when the barlist went bottom-to-top (Dane 2026-09-14)."""
 
     @pytest.fixture(scope="class")
     def aa(self):
@@ -293,7 +297,7 @@ class TestJunctionSectionAARoof:
         page.wrap(0, 0)
         out = {}
         for it in page._placed:
-            out.setdefault(it["bar"].mark, []).append(it)
+            out.setdefault(it["bar"].rule_mark, []).append(it)
         for v in out.values():
             v.sort(key=lambda it: it["ax"])         # left slab first
         return out
@@ -307,23 +311,23 @@ class TestJunctionSectionAARoof:
         return it["y"] + it["h"] < it["ay"] and it["x"] < it["tip"][0] < it["x"] + it["w"]
 
     def test_u_bar_dots_level_from_the_right_of_each_slab(self, aa):
-        assert len(aa["401"]) == 2
-        for it in aa["401"]:
+        assert len(aa["JA1U"]) == 2
+        for it in aa["JA1U"]:
             assert it["kind"] == "dot" and it["from"] == "right"
             assert self._level_from_right(it)
 
     def test_inner_course_and_seat_ring_plumb_from_below(self, aa):
-        for it in aa["S404"]:
+        for it in aa["JL1"]:
             assert self._plumb_from_below(it), it["ax"]
-        assert self._plumb_from_below(aa["S401"][0])          # left slab
-        assert self._plumb_from_below(aa["602"][0])
+        assert self._plumb_from_below(aa["JA1S"][0])          # left slab
+        assert self._plumb_from_below(aa["JMH"][0])
 
     def test_right_slab_notes_are_not_stacked(self, aa):
-        s405, s401 = aa["S405"][1], aa["S401"][1]
+        s405, s401 = aa["JL2"][1], aa["JA1S"][1]
         assert self._level_from_right(s401)
-        assert s405["y"] > aa["401"][1]["y"]                    # above the U-bar note
+        assert s405["y"] > aa["JA1U"][1]["y"]                    # above the U-bar note
         boxes = [(it["x"], it["y"], it["w"], it["h"]) for it in
-                 (s405, aa["401"][1], s401)]
+                 (s405, aa["JA1U"][1], s401)]
         for a in boxes:
             for b in boxes:
                 if a is not b:
@@ -1552,7 +1556,15 @@ class TestOLSectionDD:
         return {it["bar"].mark: it for it in page._placed}, view["zones"], bars
 
     def test_section_is_registered(self):
-        assert [n for n, _ in diagram_gen._SECTION_VIEW_FN["OL Inlet"]] == [self.VIEW]
+        # D-D first (the box), then B-B (the extension floor Z-bar, TestOLSectionBB)
+        assert [n for n, _ in diagram_gen._SECTION_VIEW_FN["OL Inlet"]] == [
+            self.VIEW, "Section B-B (D72A)"]
+
+    def test_floor_z_bar_is_not_on_d_d(self, dd):
+        items, zones, bars = dd
+        assert any(b.bend_type == "16" for b in bars)          # the engine emits it
+        assert not [m for m, it in items.items() if it["bar"].bend_type == "16"]
+        assert "ext_floor_slope" not in zones
 
     def test_exactly_the_box_marks_in_the_page(self, dd):
         items, _, _ = dd
@@ -1597,7 +1609,9 @@ class TestOLSectionDD:
         # extension / pipe / width-wall rows are explicitly off
         raw = bar_zones.BAR_ZONES["OL Inlet"]
         off = {m for (_, m), spec in raw.items() if spec.get("*") is None}
-        assert off == {"HWT", "HWB", "EU", "ETL", "ETT", "EL", "EHS", "PO", "PH"}
+        # + the four DRAFT marks (owner 2026-11-08): no drawn steel, so off here
+        assert off == {"HWT", "HWB", "EU", "ETL", "ETT", "EL", "EHS", "EZ", "PO", "PH",
+                       "VBC", "EFC", "EEH", "EEV"}
         t = TEMPLATE_REGISTRY["OL Inlet"]
         raw_in = {f.name: f.default for f in t.inputs if f.default is not None}
         raw_in["pipe_dia_in"] = 30
