@@ -106,9 +106,9 @@ export default function JobWorkspace({ project, jobNumber, template, currentRunI
     finally { setBusy(null) }
   }
 
-  if (!hasJob) {
-    return <p className="jw-hint dim">Enter a Project and Job # to keep several structures together as one job.</p>
-  }
+  // No job typed yet: render nothing (owner 2026-11-08 removed the
+  // "Enter a Project and Job #" prompt; the Project / Job # fields speak for themselves).
+  if (!hasJob) return null
 
   const list = items ?? []
   const count = (tpl: string) => list.filter(i => i.template === tpl).length
