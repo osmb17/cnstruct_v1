@@ -108,14 +108,24 @@ class TestGallery:
 
         assert invert_section("Flat")["png"] != invert_section("V")["png"]
 
-    def test_single_box_gallery_includes_all_alternative_inverts(self):
+    def test_alternative_inverts_sheet_is_parked_not_deleted(self):
+        # Waldo, 2026-11-07: the Invert Profile page carries the job's own
+        # invert; the 2x2 sheet is out of the gallery (and the PDF) but its
+        # renderer is kept, so putting it back is one registry line.
         gallery = diagram_gallery.render_gallery("Box Culvert", {
             "span_ft": 8, "height_ft": 6, "max_earth_cover_ft": 10,
         })
-        alternatives = next(view for view in gallery
-                            if view["name"] == "Alternative Inverts (D80)")
-        assert alternatives["kind"] == "section"
-        assert alternatives["png"][:8] == b"\x89PNG\r\n\x1a\n"
+        names = [view["name"] for view in gallery]
+        assert "Alternative Inverts (D80)" not in names
+        assert "Invert Profile (D80)" in names
+        diagram_gen._LIVE_PARAMS = {"span_ft": 8, "height_ft": 6, "max_earth_cover_ft": 10}
+        try:
+            png = diagram_gen._sect_box_culvert_alternative_inverts()
+        finally:
+            diagram_gen._LIVE_PARAMS = {}
+            diagram_gen.take_hotspots()
+            diagram_gen.take_zones()
+        assert png[:8] == b"\x89PNG\r\n\x1a\n"
 
     @pytest.mark.parametrize('profile', ['Flat', 'V', 'Trapezoidal', 'Sloped'])
     def test_inverts_accept_string_form_values(self, profile):
@@ -124,7 +134,7 @@ class TestGallery:
             'invert_profile': profile,
         })
         views = {v['name']: v for v in gallery}
-        for name in ('Invert Profile (D80)', 'Alternative Inverts (D80)'):
+        for name in ('Invert Profile (D80)',):
             assert name in views
             spots = {s['field']: s['value'] for s in views[name]['hotspots']}
             assert spots['span_ft'] == "8'-0\""
@@ -1194,6 +1204,190 @@ class TestLHeadwallD89:
                        "S401": "front-face verts @12oc", "401": "back-face C-bars @12oc",
                        "S500": "d-bars @8oc", "400": "footing long",
                        "S400": "footing bottom transv @12oc"}
+
+# ---------------------------------------------------------------------------
+# D80 Complete Typical Section: the invert a-bar's B is dimensioned too
+# ---------------------------------------------------------------------------
+
+def _d80_texts(monkeypatch, fn, **params):
+    """Every text the D80 renderer writes, by running it with live params."""
+    import matplotlib.axes
+    seen = []
+    orig = matplotlib.axes.Axes.text
+
+    def spy(self, x, y, s, *a, **k):
+        seen.append(str(s))
+        return orig(self, x, y, s, *a, **k)
+
+    monkeypatch.setattr(matplotlib.axes.Axes, "text", spy)
+    monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS", dict(params))
+    assert fn() is not None
+    return seen
+
+
+def test_small_span_section_labels_both_b_dimensions(monkeypatch):
+    """Dane's 9-14 markup writes the B value on both the roof and the invert
+    dimension of the small-span D80 section; the invert one was blank."""
+    from vistadetail.engine.rules.box_culvert_rules import _D80
+    texts = _d80_texts(monkeypatch, diagram_gen._sect_box_culvert_typical,
+                       span_ft=8, height_ft=6, max_earth_cover_ft=10, paving_notch="No")
+    b = [t for t in texts if t.startswith("B = ")]
+    expect = f"B = {diagram_gen.fmt_inches(_D80[(8, 6, 10)]['B'])}"
+    assert b == [expect, expect]
+
+
+def test_paving_notch_detail_keeps_its_single_b(monkeypatch):
+    # its base has no invert B slot: a second label would float on blank paper
+    texts = _d80_texts(monkeypatch, diagram_gen._sect_box_culvert_overlay,
+                       span_ft=8, height_ft=6, max_earth_cover_ft=10, paving_notch="Yes")
+    assert sum(t.startswith("B = ") for t in texts) == 1
+
+# ---------------------------------------------------------------------------
+# D80 invert profiles: S is a real dimension (Waldo's note "Box culvert Span
+# diagram arrow"), drawn like the V base's own
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("profile", ["flat", "trapezoidal", "sloped"])
+def test_invert_span_is_dimensioned_between_the_inside_faces(profile):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    xl, xr, y_under = diagram_gen._D80_INVERT_SPAN[profile]
+    fig, ax = plt.subplots()
+    try:
+        diagram_gen._box_invert_span_dim(ax, profile, "S = 8'-0\"",
+                                         diagram_gen._hs("span_ft", value="8"))
+        # two extension lines, on the inside faces, reaching the roof soffit
+        xs = sorted(round(l.get_xdata()[0], 4) for l in ax.lines)
+        assert xs == [round(xl / 1800, 4), round(xr / 1800, 4)]
+        for l in ax.lines:
+            assert min(l.get_ydata()) == pytest.approx(1 - y_under / 1200)
+        # one double-headed dimension line between them
+        (arrow,) = [c for c in ax.texts if getattr(c, "arrow_patch", None) is not None]
+        assert sorted((arrow.xy[0], arrow.xyann[0])) == pytest.approx([xl / 1800, xr / 1800])
+        # the label sits over the middle of the span
+        (lab,) = [t for t in ax.texts if t.get_text().startswith("S = ")]
+        assert lab.get_position()[0] == pytest.approx((xl + xr) / 3600)
+    finally:
+        plt.close(fig)
+        diagram_gen._PENDING_TAGS.clear()
+
+
+def test_invert_span_stays_a_clickable_input_on_every_profile(monkeypatch):
+    # the span label was a hotspot before; it must stay one, V base included
+    for prof in ("Flat", "V", "Trapezoidal", "Sloped"):
+        monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS",
+                            dict(span_ft=8, height_ft=6, max_earth_cover_ft=10, invert_profile=prof))
+        assert diagram_gen._sect_box_culvert_invert() is not None
+        spots = diagram_gen.take_hotspots()
+        diagram_gen.take_zones()
+        assert any((s.get("field") or s.get("name")) == "span_ft" for s in spots), prof
+
+
+@pytest.mark.parametrize("profile", ["Flat", "V", "Trapezoidal", "Sloped"])
+@pytest.mark.parametrize("span,height,cover", [(5, 3, 10), (8, 6, 10), (14, 8, 20)])
+def test_invert_profile_sheet_carries_t1_t2_and_span(monkeypatch, profile, span, height, cover):
+    """Waldo, 2026-11-07: the Invert Profile page shows T1, T2 and S, with
+    the D80 values for the job (same row as its H and T3)."""
+    import io as _io, contextlib as _cl
+    import matplotlib.axes
+    from vistadetail.engine.rules.box_culvert_rules import _bc_lookup
+    with _cl.redirect_stdout(_io.StringIO()):
+        row = _bc_lookup(span, height, cover, ReasoningLogger(sheet=None))
+    seen = []
+    orig = matplotlib.axes.Axes.text
+
+    def spy(self, x, y, s, *a, **k):
+        seen.append(str(s))
+        return orig(self, x, y, s, *a, **k)
+
+    monkeypatch.setattr(matplotlib.axes.Axes, "text", spy)
+    monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS", dict(
+        span_ft=span, height_ft=height, max_earth_cover_ft=cover, invert_profile=profile))
+    assert diagram_gen._sect_box_culvert_invert() is not None
+    diagram_gen.take_hotspots(); diagram_gen.take_zones()
+    f = diagram_gen.fmt_inches
+    assert f"T1 = {f(row['T1'])}" in seen
+    assert f"T2 = {f(row['T2'])}" in seen
+    assert f"S = {f(span * 12)}" in seen
+    assert sum(t.startswith("T1 = ") for t in seen) == 1
+    assert sum(t.startswith("T2 = ") for t in seen) == 1
+
+# ---------------------------------------------------------------------------
+# D80 drawing polish (2026-11-07): sloped T3 value, x'-0 1/2" formatting,
+# paving-notch S/2 dimension line
+# ---------------------------------------------------------------------------
+
+def _render_texts(monkeypatch, fn, **params):
+    """Texts and arrow annotations one D80 renderer draws."""
+    import matplotlib.axes
+    texts, arrows = [], []
+    orig_text, orig_ann = matplotlib.axes.Axes.text, matplotlib.axes.Axes.annotate
+
+    def spy_text(self, x, y, s, *a, **k):
+        texts.append(str(s))
+        return orig_text(self, x, y, s, *a, **k)
+
+    def spy_ann(self, text, xy, *a, **k):
+        arrows.append((tuple(xy), tuple(k.get("xytext") or ())))
+        return orig_ann(self, text, xy, *a, **k)
+
+    monkeypatch.setattr(matplotlib.axes.Axes, "text", spy_text)
+    monkeypatch.setattr(matplotlib.axes.Axes, "annotate", spy_ann)
+    monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS", dict(params))
+    assert fn() is not None
+    diagram_gen.take_hotspots(); diagram_gen.take_zones()
+    return texts, arrows
+
+
+@pytest.mark.parametrize("total,expect", [
+    (12.5, "1'-0 1/2\""), (24.5, "2'-0 1/2\""), (0.5, "0'-0 1/2\""),
+    (6.5, "0'-6 1/2\""), (12.0, "1'-0\""), (13.5, "1'-1 1/2\""), (36.25, "3'-0 1/4\""),
+])
+def test_drawing_dimensions_write_the_zero_inch(total, expect):
+    assert diagram_gen._fmt_dim(total) == expect
+
+
+@pytest.mark.parametrize("span,height", [(5, 3), (8, 6), (14, 9)])
+def test_sloped_invert_profile_shows_its_t3(monkeypatch, span, height):
+    from vistadetail.engine.rules.box_culvert_rules import _bc_lookup
+    with contextlib.redirect_stdout(io.StringIO()):
+        row = _bc_lookup(span, height, 10, ReasoningLogger(sheet=None))
+    texts, _ = _render_texts(monkeypatch, diagram_gen._sect_box_culvert_invert,
+                             span_ft=span, height_ft=height, max_earth_cover_ft=10,
+                             invert_profile="Sloped")
+    assert f"T3 = {diagram_gen._fmt_dim(row['T3'])}" in texts
+
+
+def test_no_d80_drawing_writes_a_bare_fraction_after_the_feet(monkeypatch):
+    """Every D80 row, every D80 drawing: no 1'-1/2" style values."""
+    import re as _re
+    from vistadetail.engine.rules.box_culvert_rules import _D80
+    bare = _re.compile(r"\d+'-\d+/\d+\"")
+    for (span, h, c) in sorted(_D80):
+        for fn, extra in ((diagram_gen._sect_box_culvert_typical, {}),
+                          (diagram_gen._sect_box_culvert_overlay, {"paving_notch": "Yes"}),
+                          (diagram_gen._sect_box_culvert_invert, {"invert_profile": "Flat"})):
+            texts, _ = _render_texts(monkeypatch, fn, span_ft=span, height_ft=h,
+                                     max_earth_cover_ft=c, **extra)
+            assert not [t for t in texts if bare.search(t)], (span, h, c)
+            import matplotlib.pyplot as plt
+            plt.close("all")
+
+
+def test_paving_notch_detail_draws_its_s2_dimension_line(monkeypatch):
+    s2 = diagram_gen._D80_BASE_MISSING_DIMS["Singleboxculvertdrawings.png"]["S2"]
+    texts, arrows = _render_texts(monkeypatch, diagram_gen._sect_box_culvert_overlay,
+                                  span_ft=8, height_ft=6, max_earth_cover_ft=10, paving_notch="Yes")
+    assert "S/2 = 4'-0\"" in texts
+    assert ((s2["x0"], s2["y"]), (s2["x1"], s2["y"])) in arrows
+
+
+def test_plain_small_span_section_is_not_drawn_over(monkeypatch):
+    # the plain base traces its own S/2 line; nothing is added on it
+    _texts, arrows = _render_texts(monkeypatch, diagram_gen._sect_box_culvert_typical,
+                                   span_ft=8, height_ft=6, max_earth_cover_ft=10, paving_notch="No")
+    assert arrows == []
 
 
 # ---------------------------------------------------------------------------
