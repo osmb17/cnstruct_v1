@@ -515,7 +515,13 @@ def _is_long_tail_u(bar) -> bool:
 #   rule_rect_cage_braces  -- the rectangular-cage rack brace is the same
 #                             shop item; kept on type 2 (production behaviour)
 #                             until Dane says otherwise.
-KEEP_BEND_TYPE_RULES = frozenset({"rule_cage_rack_braces", "rule_rect_cage_braces"})
+#   rule_g2_right_angle, rule_g2top_right_angle, rule_g2exptop_right_angle
+#                          -- G2 inlet outside right angles print as type 1
+#                             (A, B), not 17 (owner, 2026-11-08).
+KEEP_BEND_TYPE_RULES = frozenset({
+    "rule_cage_rack_braces", "rule_rect_cage_braces",
+    "rule_g2_right_angle", "rule_g2top_right_angle", "rule_g2exptop_right_angle",
+})
 
 
 TYPE17_FORM_UNKNOWN = "bend type 17 form unknown"

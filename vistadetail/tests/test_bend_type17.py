@@ -143,6 +143,22 @@ def test_cage_rack_brace_stays_type_2():
     assert brace.length_in == pytest.approx(53.0)
 
 
+_G2_RA_RULES = ("rule_g2_right_angle", "rule_g2top_right_angle", "rule_g2exptop_right_angle")
+
+
+@pytest.mark.parametrize("name", ["G2 Inlet", "G2 Inlet Top", "G2 Expanded Inlet Top"])
+def test_g2_right_angles_stay_type_1(name):
+    """Owner 2026-11-08: G2 outside right angles print as bend type 1 with the
+    legs in A (deck) and B (vert) -- never relabelled to 17, never the blank
+    L default (type 8)."""
+    ras = [b for b in _rows(name) if b.source_rule in _G2_RA_RULES]
+    assert ras, f"{name}: no right-angle rows"
+    for b in ras:
+        assert (b.shape, b.bend_type) == ("L", "1")
+        assert b.leg_a_in is not None and b.leg_b_in is not None
+        assert b.leg_c_in is None and b.leg_d_in is None
+
+
 # ── engine-wide parity: nothing but the label and letters moves ─────────────
 
 def _cases():

@@ -677,7 +677,7 @@ def rule_g2_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="RA1", size="#5", qty=qty,
         length_in=deck_leg + vert_leg,
-        shape="L", leg_a_in=deck_leg, leg_b_in=vert_leg,
+        shape="L", bend_type="1", leg_a_in=deck_leg, leg_b_in=vert_leg,
         notes=note,
         source_rule="rule_g2_right_angle",
     )]
@@ -1612,7 +1612,7 @@ def rule_g2top_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="RA1", size="#5", qty=qty,
         length_in=deck_leg + vert_leg,
-        shape="L", leg_a_in=deck_leg, leg_b_in=vert_leg,
+        shape="L", bend_type="1", leg_a_in=deck_leg, leg_b_in=vert_leg,
         notes="Outside Right Angle @6oc",
         source_rule="rule_g2top_right_angle",
     )]
@@ -1798,7 +1798,7 @@ def rule_g2exptop_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
              f"qty=CEIL(({fmt_inches(p.y_exp_ext_in)}+7)/6)+2={qty_ra1}")
     bars = [BarRow(
         mark="RA1", size="#5", qty=qty_ra1, length_in=ra1_deck + vert,
-        shape="L", leg_a_in=ra1_deck, leg_b_in=vert,
+        shape="L", bend_type="1", leg_a_in=ra1_deck, leg_b_in=vert,
         notes="Outside right angle L1 @6oc",
         source_rule="rule_g2exptop_right_angle",
     )]
@@ -1810,7 +1810,7 @@ def rule_g2exptop_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
                  f"qty=(CEIL(({fmt_inches(p.x_ext_in)}+7)/6)+2)x2={qty_ra2}")
         bars.append(BarRow(
             mark="RA2", size="#5", qty=qty_ra2, length_in=ra2_deck + vert,
-            shape="L", leg_a_in=ra2_deck, leg_b_in=vert,
+            shape="L", bend_type="1", leg_a_in=ra2_deck, leg_b_in=vert,
             notes="Outside right angle L2 @6oc",
             source_rule="rule_g2exptop_right_angle",
             review_flag="RA2 deck = T calibrated to Ds 8 J (0'-10\") — verify next size",
