@@ -119,7 +119,8 @@ _PIPE_COVER_IN, _HOOP_LAP_IN = 3.0, 12.0
 # ("For GOL and OL, Section B-B and Section C-C ... type 16 bend z-bar"):
 #
 #   E   = 15" always                         (= Note 5's 15" min lap)
-#   C   = 1'-6" or 2'-0" ("whatever")        -> an input, default 1'-6"
+#   C   = 20" usual, or 2'-0" (Waldo 2026-11-07: "c is the 20"")
+#                                            -> an input, default 20"
 #   run = L + 3" - 3'-3"     ("from bottom") -> chart H (perpendicular to C/E)
 #   rise = H_inlet + 6"(top) - 2'-3" - 20"   -> chart K (parallel to C/E)
 #   D   = sqrt(run^2 + rise^2)
@@ -134,20 +135,20 @@ _PIPE_COVER_IN, _HOOP_LAP_IN = 3.0, 12.0
 # ---------------------------------------------------------------------------
 _ZB_SIZE, _ZB_SP = "#5", 5.0          # "#5 @ 5" on the sloped floor
 _ZB_E_IN: float = 15.0                # E always 15" (Note 5 lap)
-_ZB_C_CHOICES: tuple[float, ...] = (18.0, 24.0)
+_ZB_C_CHOICES: tuple[float, ...] = (20.0, 24.0)
 _ZB_RUN_ADD, _ZB_RUN_DED = 3.0, 39.0  # run = L + 3" - 3'-3"
 _ZB_TOP_ADD, _ZB_TOP_DED, _ZB_LOW_DED = 6.0, 27.0, 20.0  # rise = H + 6" - 2'-3" - 20"
 _ZB_REVIEW = (
-    "Type 16 Z-bar from the 2026-11 engineering notes; count = floor(extension "
-    "bar span / 5) + 1 (bottom-mat convention) and the run's L basis pending "
-    "Dane — see docs/ol_gol_inlet_dane_review.md")
+    "Type 16 Z-bar from the 2026-11 engineering notes (count confirmed by "
+    "Waldo 2026-11-07); run/rise rules pending Dane — see "
+    "docs/ol_gol_inlet_dane_review.md")
 
 
 def zbar_dims(ext_len_in: float, h_in: float, c_in: float) -> dict[str, float]:
     """Type 16 Z-bar legs for an OL/GOL extension floor (inches).
 
     ``ext_len_in`` is the plan L, ``h_in`` the inlet height H, ``c_in`` the end
-    leg C (1'-6" or 2'-0").  Returns run (chart H), rise (chart K), D, C, E.
+    leg C (20" or 2'-0").  Returns run (chart H), rise (chart K), D, C, E.
     D is the exact hypotenuse; callers round it for fabrication.
     """
     run = ext_len_in + _ZB_RUN_ADD - _ZB_RUN_DED
@@ -163,7 +164,7 @@ def _zbar_rows(p: Params, log: ReasoningLogger, label: str,
     if not any(abs(c_in - v) < 1e-9 for v in _ZB_C_CHOICES):
         log.warn(
             f"{label} Z-bar skipped: C = {fmt_inches(c_in)} is not one of the "
-            f"documented end legs (1'-6\" or 2'-0\").", source=f"{label}ExtBars")
+            f"documented end legs (20\" or 2'-0\").", source=f"{label}ExtBars")
         return []
     z = zbar_dims(p.ext_len_in, p.h_in, c_in)
     if z["run"] <= 0 or z["rise"] <= 0:
