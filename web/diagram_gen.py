@@ -5996,6 +5996,189 @@ def _sect_gt_aa() -> bytes | None:
                 "tandem bays, stove-bolted at the centre support"])
 
 
+# ── GT1-GT4 box sections (D72D), PROVISIONAL 2026-11-08 ───────────────────
+# D72D prints one reinforcement section per type, each cut ACROSS the curb:
+# GT1 B-B, GT2 C-C, GT3 D-D, GT4 E-E. Drawn clean in inches from the sheet
+# and the engine's own GT table (interior width, wall T, mat size/spacing),
+# so the box, mat and wall steel cannot drift from the barlist. The curb,
+# gutter apron, grate and W6x20 are SCHEMATIC (the sheet: "varies depending
+# on curb type") and carry no dimension of their own.
+#
+# The cut crosses the curb, so the walls it cuts are the two LENGTH walls:
+# their horizontals are HL (dots), the verticals VB (bar line + 1'-0" foot).
+# The short mat BM1 (interior + 2T - 6") lies in the page, BM2 is end-on.
+# Curb steel per type, as the sheet draws it and the engine writes it:
+#   GT1  U over the curb top (CV, #5, legs A/B/G) + "#4 ADD" longitudinals (CL)
+#   GT2  "#4 @ 6" L, 3'-0" down the wall and 1'-7" along the slope (CV)
+#        + "#4 Tot 3 ADD" (CL)
+#   GT3  "EXTEND WALL Reinf": the curb-side vertical runs H + 9" (CV) + CL dots
+#   GT4  short L, 2'-0" tail (CV, Dane) + "#4 Tot 3 ADD" (CL). The sheet prints
+#        "#4 @ 6" for this bar; the engine writes Dane's #5 (review doc item 5).
+_GT_SECTION: dict[str, dict] = {
+    "GT1": dict(cut="B-B", slab=8.0, curb="TYPE D SHOWN", grate=19.0, pipe="side"),
+    "GT2": dict(cut="C-C", slab=10.0, curb="TYPE E SHOWN", grate=19.0, pipe="round"),
+    "GT3": dict(cut="D-D", slab=8.0, curb="TYPE A SHOWN", grate=19.0, pipe="side"),
+    "GT4": dict(cut="E-E", slab=10.0, curb="TYPE A SHOWN", grate=25.0, pipe="round"),
+}
+_GT_CURB_RISE_IN = 6.0        # schematic curb above the grate-side wall top
+_GT_CLR_IN = 2.0              # wall cover to the bar line (D72F)
+
+
+def _gt_box_section_png(kind: str, *, t_in: float, h_in: float,
+                        zones: bool = True) -> bytes:
+    from vistadetail.engine.rules.gt_inlet_rules import _GT_CFG, _VERT_FOOT
+    cfg, sc = _GT_CFG[kind], _GT_SECTION[kind]
+    W, T, slab = float(cfg["w_int"]), float(t_in), sc["slab"]
+    mat_sp = float(cfg["mat_sp"])
+    y_st = slab                                  # slab top
+    y_top = slab + h_in                          # grate-side wall top (H)
+    y_curb = y_top + _GT_CURB_RISE_IN
+    x_lo, x_li, x_ri, x_ro = 0.0, T, T + W, 2 * T + W
+    x_cf = x_li + 4.0                            # curb face (schematic)
+
+    fig, ax = plt.subplots(figsize=(8.0, 8.0 * (y_curb + 46) / (x_ro + 70)))
+    ax.set_aspect("equal"); ax.axis("off")
+    ax.set_xlim(-34, x_ro + 40); ax.set_ylim(-22, y_curb + 16)
+    ax.set_title(f"SECTION {sc['cut']} — TYPE {kind} (D72D)", fontsize=12,
+                 fontweight="bold", color=_TITLE_CLR, pad=8)
+    lw_out, lw_bar = 2.2, 1.9
+
+    # -- concrete ----------------------------------------------------------
+    outline = [(x_lo, 0), (x_ro, 0), (x_ro, y_top), (x_ri, y_top), (x_ri, y_st),
+               (x_li, y_st), (x_li, y_top - 8.0), (x_cf, y_top - 8.0 + 1.0),
+               (x_cf, y_curb), (x_lo, y_curb), (x_lo, 0)]
+    ax.plot(*zip(*outline), color=_OUTLINE, lw=lw_out, solid_joinstyle="miter", zorder=3)
+    for xa, xb in ((x_lo - 2, x_li + 2), (x_ri - 2, x_ro + 2)):        # optional const jt
+        xs_ = [xa + k * (xb - xa) / 8 for k in range(9)]
+        ax.plot(xs_, [y_st + (0.8 if k % 2 else -0.8) for k in range(9)],
+                color=_OUTLINE, lw=1.0, zorder=3)
+    # gutter apron + grate, sloped as the sheet ("same slope as gutter")
+    y_g0, y_g1 = y_top - 1.5, y_top + 0.8
+    xg0 = x_ri + T - sc["grate"]
+    ax.plot([x_cf, xg0], [y_curb - 4.0, y_g0 + (y_g1 - y_g0) * 0.0], color=_OUTLINE, lw=1.6, zorder=3)
+    ax.plot([xg0, x_ro, x_ro, xg0, xg0], [y_g0, y_g1, y_g1 - 2.2, y_g0 - 2.2, y_g0],
+            color=_OUTLINE, lw=1.3, zorder=3)
+    ax.plot([x_li + 1.0, x_ri - 0.5], [y_top - 9.0, y_top - 6.5], color=_OUTLINE, lw=1.1,
+            ls=(0, (5, 3)), zorder=3)                                   # W6 x 20 (not steel)
+    ax.text(x_li + 0.45 * W, y_top - 10.5, "W6 x 20", fontsize=7.5, color=_LABEL,
+            ha="center", va="top", zorder=4)
+    ax.text(x_lo - 1.0, y_curb + 1.5, f"CURB — MATCH ADJACENT ({sc['curb']})",
+            fontsize=7.5, color=_LABEL, ha="left", va="bottom", style="italic", zorder=4)
+    # outlet: a side stub (GT1/GT3) or a round pipe in the far wall (GT2/GT4)
+    if sc["pipe"] == "side":
+        yb = y_st + 6.0
+        ax.plot([x_ro, x_ro + 14, x_ro + 14, x_ro], [yb, yb - 1.0, yb + 13.0, yb + 12.0],
+                color=_OUTLINE, lw=1.3, zorder=3)
+    else:
+        r = min(W * 0.32, 13.0)
+        ax.add_patch(plt.Circle((x_li + W * 0.62, y_st + 6.0 + r), r, fill=False,
+                                ec=_OUTLINE, lw=1.2, ls=(0, (5, 3)), zorder=3))
+    xm = (x_li + x_ri) / 2                                              # 4:1 benching
+    ax.plot([x_li, xm, x_ri], [y_st + 4.0, y_st + 0.6, y_st + 4.0], color=_OUTLINE, lw=1.2, zorder=3)
+
+    # -- wall + mat steel (engine spacings) --------------------------------
+    y_mat = 3.0
+    # bar lines just inside the cover, the horizontals OUTSIDE them (the sheet)
+    xb_l, xb_r = x_lo + _GT_CLR_IN + 1.6, x_ro - _GT_CLR_IN - 1.6
+    y_vtop_l = y_curb - _GT_CLR_IN if kind == "GT3" else y_top - 8.0 - _GT_CLR_IN
+    for xb, sgn, ytop in ((xb_l, 1, y_vtop_l), (xb_r, -1, y_top - _GT_CLR_IN)):
+        ax.plot([xb + sgn * _VERT_FOOT, xb, xb], [y_mat, y_mat, ytop],
+                color=_REBAR, lw=lw_bar, zorder=5)
+    y_mat += 1.4
+    ax.plot([x_lo + 3.0, x_ro - 3.0], [y_mat, y_mat], color=_REBAR, lw=lw_bar, zorder=5)
+
+    def wall_dots(x, ytop):
+        ys, y = [], ytop - 1.5
+        while y > y_st + 2.0:
+            ys.append(y); y -= 6.0
+        ax.scatter([x] * len(ys), ys, s=24, color=_REBAR, zorder=6)
+        return ys
+    wall_dots(xb_l - 1.4, y_top - 8.0 - _GT_CLR_IN)
+    rdots = wall_dots(xb_r + 1.4, y_top - _GT_CLR_IN)
+    xs, x = [], x_li + 2.0
+    while x <= x_ri - 2.0 + 0.1:
+        xs.append(x); x += mat_sp
+    ax.scatter(xs, [y_mat] * len(xs), s=24, color=_REBAR, zorder=6)
+
+    # -- curb steel ----------------------------------------------------------
+    yc = y_curb - _GT_CLR_IN
+    cl_pts = [(x_lo + 2.6, yc - 1.6), (x_cf - 1.6, yc - 1.6)]
+    if kind == "GT1":            # U over the wall top: 3'-0" leg inside, 6" outside
+        legs = cfg["curb_legs"]
+        xi, xo = x_li - 1.0, x_lo + 1.0
+        cv = [(xi, yc - legs[0]), (xi, yc), (xo, yc), (xo, yc - legs[2])]
+        cv_anchor = ((xi + xo) / 2, yc, "hline", "above")
+        cl_pts = [(xo + 1.3, yc - 1.4), (xi - 1.3, yc - 1.4)]
+    elif kind == "GT3":          # the extended wall vertical IS the curb bar
+        cv = None
+        cv_anchor = (xb_l, y_top + 1.0, "vline", "left")
+        ax.plot([xb_l, xb_l + 1.2], [yc, yc - 1.0], color=_REBAR, lw=lw_bar, zorder=5)
+    else:                        # GT2 / GT4: L, tail down the wall, leg on the slope
+        tail = cfg["curb_legs"][0] if kind == "GT2" else cfg["curb_tail_in"]
+        leg = cfg["curb_legs"][1] if kind == "GT2" else T + cfg["curb_leg_a_add"]
+        ang = math.atan2(-3.0, 19.0)
+        x0, y0 = x_lo + 1.4, yc
+        cv = [(x0, y0 - tail), (x0, y0),
+              (x0 + leg * math.cos(ang), y0 + leg * math.sin(ang))]
+        cv_anchor = (x0, y0 - tail * 0.45, "vline", "left")
+        cl_pts = [(x_lo + 3.4, yc - 1.8), (x_lo + 6.4, yc - 2.2), (x_lo + 9.4, yc - 2.6)]
+    if cv:
+        ax.plot(*zip(*cv), color=_REBAR, lw=lw_bar, solid_joinstyle="miter", zorder=5)
+    ax.scatter(*zip(*cl_pts), s=22, color=_REBAR, zorder=6)
+
+    if zones:
+        zone(ax, "wall_horiz", xb_r + 1.4, rdots[min(3, len(rdots) - 1)], kind="dot", approach="right")
+        k = len(rdots) // 2
+        zone(ax, "wall_vert", xb_r, (rdots[k] + rdots[k + 1]) / 2, kind="vline", approach="right")
+        zone(ax, "floor_across", (xs[1] + xs[2]) / 2, y_mat, kind="hline", approach="below")
+        # the end-on mat dot right of centre: its leader clears the W dimension text
+        zone(ax, "floor", xs[-2], y_mat, kind="dot", approach="below")
+        zone(ax, "curb_bar", cv_anchor[0], cv_anchor[1], kind=cv_anchor[2], approach=cv_anchor[3])
+        zone(ax, "curb_long", cl_pts[0][0], cl_pts[0][1], kind="dot", approach="left")
+
+    # -- dimensions: T | W | T, slab, H ---------------------------------------
+    def dim_h(xa, xb, y, txt):
+        ax.annotate("", (xa, y), (xb, y), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+        ax.text((xa + xb) / 2, y - 2.2, txt, ha="center", va="top", fontsize=_FS_T,
+                color=_LABEL, fontweight="bold")
+    yd = -12.0
+    for xa, xb, txt in ((x_lo, x_li, f"T = {_in8(T)}"), (x_li, x_ri, _in8(W)),
+                        (x_ri, x_ro, f"T = {_in8(T)}")):
+        dim_h(xa, xb, yd, txt)
+    for xg in (x_lo, x_li, x_ri, x_ro):
+        ax.plot([xg, xg], [-1.5, yd - 1.5], color=_DIM, lw=0.6)
+    # H up the LEFT (the right wall carries the tags), slab on the right
+    xh = x_lo - 10.0
+    for yg in (y_st, y_top):
+        ax.plot([xh - 3.0, x_lo - 1.5], [yg, yg], color=_DIM, lw=0.5)
+    ax.annotate("", (xh, y_st), (xh, y_top), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+    ax.text(xh - 1.8, (y_st + y_top) / 2, f"H = {fmt_inches(h_in)}", ha="right", va="center",
+            rotation=90, fontsize=_FS_DIM, color=_LABEL, fontweight="bold")
+    xs_ = x_ro + (20.0 if sc["pipe"] == "side" else 8.0)
+    for yg in (y_st, 0.0):
+        ax.plot([x_ro + 1.5, xs_ + 3.0], [yg, yg], color=_DIM, lw=0.5)
+    ax.annotate("", (xs_, 0.0), (xs_, y_st), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+    ax.text(xs_ + 1.8, y_st / 2, _in8(slab), ha="left", va="center", fontsize=9,
+            color=_LABEL, fontweight="bold")
+    ax.text(x_ro + 2.0, y_curb + 9.0, "PROVISIONAL — curb, apron and grate\nschematic; steel per engine",
+            fontsize=7.5, color=_LABEL, style="italic", ha="left", va="top")
+    return _to_png(fig)
+
+
+def _gt_section(kind: str):
+    def run() -> bytes | None:
+        from vistadetail.engine.rules.gt_inlet_rules import _GT_CFG
+        try:
+            t_in = max(float(_GT_CFG[kind]["t_nom"]),
+                       float(_LIVE_PARAMS.get("wall_thick_in", _GT_CFG[kind]["t_nom"])))
+            h_in = float(_LIVE_PARAMS.get("y_dim_ft", 6.5)) * 12.0
+        except (TypeError, ValueError):
+            return None
+        return _gt_box_section_png(kind, t_in=t_in, h_in=h_in)
+    run.__name__ = f"_sect_{kind.lower()}_box"
+    return run
+
+
 # ── GO / GDO (D72E) — Waldo's traces of the sheet's plan and section ──────
 # Both plans read the same way as the sheet: the grate-direction interior
 # (2'-11 3/8", the same Type 24 bay on both) stacks T / L / T down the right,
@@ -6936,6 +7119,203 @@ def _sect_gol_gg() -> bytes | None:
                                h_in=h_ft * 12.0)
 
 
+# ---- GOL Section C-C (D72A), PROVISIONAL 2026-11-08 ------------------------
+# The cut through the box and the sloped channel extension, parallel to G-G
+# (so the same 2'-11 3/8" box interior and the same WIDTH wall on the left).
+# Like the OL Z-bar page it replaces nothing: the Type 16 floor Z-bar is drawn
+# to the engine's own legs (zbar_dims) and the extension concrete is placed
+# around it, so the page cannot disagree with the barlist. The sheet's L is
+# NOT dimensioned: the run rule "L + 3" - 3'-3"" does not fit D72A's L (open
+# question 1, docs/ol_gol_inlet_dane_review.md); L rides in the legend.
+#
+# Ink drawn is the sheet's C-C ink only: box mat (line + end-on dots), the
+# left wall vertical with its 1'-0" foot and the wall dots, the right box
+# wall vertical under the floor, the Z-bar line with the channel U-bars
+# end-on beneath it, the top-slab dots and the end-wall bars.
+# Tagged: the box rows exactly as on G-G (same cut direction), EZ on the
+# sloped bar line, EU on the floor dots. NOT tagged: the top-slab dots and
+# the end wall -- the sheet calls them "#5 @ 5 EACH WAY", the engine reads
+# #4 @ 10 as the top slab (S400/S401) and the end-wall mat is a DRAFT row
+# (S503/S504). Same question as OL B-B; Dane's call.
+_GOL_CC_TOP_SLAB_IN = 6.0     # drawn top-slab depth; the sheet prints "Var"
+
+
+def _gol_section_cc_png(*, title: str, t_in: float, h_in: float, ext_len_ft: float,
+                        c_in: float = 20.0, top_sp_in: float = 5.0,
+                        below_sp_in: float = 6.0, mat_sp_in: float = 5.0,
+                        zones: bool = True) -> bytes | None:
+    from vistadetail.engine.rules.ol_gol_inlet_rules import (
+        _GOL_BOX_L_INT, _ZB_E_IN, zbar_dims)
+    z = zbar_dims(ext_len_ft * 12.0, h_in, c_in)
+    run, rise = z["run"], z["rise"]
+    if run <= 0 or rise <= 0:
+        return None                       # the engine emits no Z-bar either
+    W, T = float(_GOL_BOX_L_INT), float(t_in)
+    slab = _OS_SLAB_MIN_IN
+    y_slab_top, y_top = slab, slab + h_in
+    x_lo, x_li, x_ri, x_ro = 0.0, T, T + W, 2 * T + W
+    cov = _OL_BAR_COVER_IN
+    # the bar: E down the box wall, D up the floor, C up the end wall
+    x_e = x_ro - cov
+    y_lo = (slab - 6.0) + _ZB_LOW_DED_IN
+    x_c, y_hi = x_e + run, y_lo + rise
+    slope = rise / run
+    x_ew_i = x_c - cov
+    x_ew_o = x_ew_i + _OL_END_WALL_IN
+    y_ts = y_top - _GOL_CC_TOP_SLAB_IN
+
+    def floor_top(x):
+        return y_lo + cov + slope * (x - x_e)
+
+    def floor_bot(x):
+        return floor_top(x) - _OL_FLOOR_SLAB_IN
+
+    fig_w = x_ew_o + 44
+    fig, ax = plt.subplots(figsize=(11.0, 11.0 * (y_top + 50) / fig_w))
+    ax.set_aspect("equal"); ax.axis("off")
+    ax.set_xlim(-16, x_ew_o + 28); ax.set_ylim(-34, y_top + 12)
+    ax.set_title(title, fontsize=12, fontweight="bold", color=_TITLE_CLR, pad=8)
+    lw_out, lw_bar = 2.2, 1.9
+
+    # -- concrete: box + extension, one outline ------------------------------
+    outer = [(x_lo, 0), (x_ro, 0), (x_ro, floor_bot(x_ro)), (x_ew_o, floor_bot(x_ew_o)),
+             (x_ew_o, y_top), (x_lo, y_top), (x_lo, 0)]
+    ax.plot(*zip(*outer), color=_OUTLINE, lw=lw_out, solid_joinstyle="miter", zorder=3)
+    inner = [(x_li, y_ts), (x_li, y_slab_top), (x_ri, y_slab_top), (x_ri, floor_top(x_ri)),
+             (x_ew_i, floor_top(x_ew_i)), (x_ew_i, y_ts), (x_li, y_ts)]
+    ax.plot(*zip(*inner), color=_OUTLINE, lw=lw_out, solid_joinstyle="miter", zorder=3)
+    for xa, xb in ((x_lo - 2, x_li + 2), (x_ri - 2, x_ro + 2)):        # optional const jt
+        xs_ = [xa + k * (xb - xa) / 8 for k in range(9)]
+        ax.plot(xs_, [y_slab_top + (0.8 if k % 2 else -0.8) for k in range(9)],
+                color=_OUTLINE, lw=1.0, zorder=3)
+    # top of grate (Section G-G) as the sheet's dashed reference line
+    y_tg = y_top - 2.0
+    ax.plot([x_li, x_li + 0.55 * W], [y_tg - 10.0, y_tg - 10.0], color=_DIM, lw=0.9,
+            ls=(0, (6, 4)), zorder=3)
+    ax.text(x_li + 1.0, y_tg - 8.6, "TOP OF GRATE, SEE SECTION G-G", fontsize=7.5,
+            color=_LABEL, ha="left", va="bottom", zorder=4)
+    # the sheet's "2'-0" Min" from top of grate down to the floor at the box
+    xg2 = x_ri - 3.0
+    ax.annotate("", (xg2, floor_top(x_ri)), (xg2, y_tg - 10.0),
+                arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+    ax.text(xg2 - 1.2, (floor_top(x_ri) + y_tg - 10.0) / 2, "2'-0\" Min", rotation=90,
+            ha="right", va="center", fontsize=8.5, color=_LABEL, fontweight="bold")
+    # 4:1 / 4:1 benching in the box (schematic, General Note 8)
+    xm = (x_li + x_ri) / 2
+    yb = y_slab_top + _GOL_BENCH_RISE_IN
+    ax.plot([x_li, xm, x_ri], [yb, y_slab_top + 0.6, yb], color=_OUTLINE, lw=1.3, zorder=3)
+
+    # -- box steel (the sheet's C-C ink) -------------------------------------
+    y_mat = _OS_MAT_CLEAR_IN
+    xb_l = x_lo + _OS_CLEAR_IN + 0.5
+    xb_r = x_ro - _OS_CLEAR_IN - 0.5 - 1.6        # inside the Z-bar's E leg
+    ax.plot([xb_l + 12.0, xb_l, xb_l], [y_mat, y_mat, y_top - _OS_CLEAR_IN],
+            color=_REBAR, lw=lw_bar, zorder=5)
+    ax.plot([xb_r - 12.0, xb_r, xb_r], [y_mat, y_mat, floor_bot(x_ro) - 1.0],
+            color=_REBAR, lw=lw_bar, zorder=5)
+    y_mat += 1.4                                  # mat on top of the feet
+    ax.plot([x_lo + 3.0, x_ro - 3.0], [y_mat, y_mat], color=_REBAR, lw=lw_bar, zorder=5)
+    yt = y_top - _OS_CLEAR_IN                     # top U corner symbol
+    ax.plot([xb_l, xb_l + 1.6, xb_l + 3.2], [yt, yt - 1.8, yt], color=_REBAR, lw=1.3, zorder=5)
+    ys, y = [], y_top - _OS_CLEAR_IN - 1.5
+    while y > y_top - _OS_TOP_ZONE_IN:
+        ys.append(y); y -= top_sp_in
+    while y > y_slab_top + 1.5:
+        ys.append(y); y -= below_sp_in
+    left_dots = ys
+    ax.scatter([xb_l - 1.6] * len(ys), ys, s=26, color=_REBAR, zorder=6)
+    xs, x = [], x_li + 3.0
+    while x <= x_ri - 3.0 + 0.1:
+        xs.append(x); x += mat_sp_in
+    ax.scatter(xs, [y_mat] * len(xs), s=26, color=_REBAR, zorder=6)
+
+    # -- extension steel -----------------------------------------------------
+    pts = [(x_e, y_lo - _ZB_E_IN), (x_e, y_lo), (x_c, y_hi), (x_c, y_hi + c_in)]
+    ax.plot(*zip(*pts), color=_REBAR, lw=2.6, solid_joinstyle="miter", zorder=6)
+    n = max(2, int(math.hypot(run, rise) // 5.0))
+    fdots = [(x_e + k / n * run, y_lo + k / n * rise - 2.4) for k in range(1, n)]
+    ax.scatter(*zip(*fdots), s=22, color=_REBAR, zorder=6)
+    tdots, x = [], x_li + 2.5                    # top slab, untagged
+    while x <= x_ew_i - 1.0:
+        tdots.append(x); x += 5.0
+    ax.scatter(tdots, [y_top - _OS_CLEAR_IN] * len(tdots), s=18, color=_REBAR, zorder=6)
+    xw = x_ew_o - cov                            # end wall, untagged
+    ax.plot([xw, xw], [floor_bot(xw) + 2.0, y_top - _OS_CLEAR_IN], color=_REBAR, lw=1.4, zorder=5)
+    ew, y = [], y_top - _OS_CLEAR_IN - 4.0
+    while y > floor_top(x_ew_i) + 1.0:
+        ew.append(y); y -= 5.0
+    ax.scatter([xw - 1.4] * len(ew), ew, s=18, color=_REBAR, zorder=6)
+    ax.text(x_ew_o + 2.0, y_top - 3.0, "#5 @ 5 EACH WAY\n(sheet; not tagged —\nsee Dane question)",
+            fontsize=7.5, color=_LABEL, ha="left", va="top", style="italic", zorder=4)
+
+    # -- anchors -------------------------------------------------------------
+    if zones:
+        upper = [y for y in left_dots if y > y_top - _OS_TOP_ZONE_IN]
+        lower = [y for y in left_dots if y <= y_top - _OS_TOP_ZONE_IN]
+        zone(ax, "wall_upper", xb_l - 1.6, upper[min(1, len(upper) - 1)], kind="dot", approach="left")
+        zone(ax, "wall_lower", xb_l - 1.6, lower[len(lower) // 2], kind="dot", approach="left")
+        k = max(0, len(lower) // 2 - 2)
+        zone(ax, "wall_perimeter", xb_l, (lower[k] + lower[k + 1]) / 2, kind="vline", approach="left")
+        zone(ax, "floor_across", (xs[1] + xs[2]) / 2, y_mat, kind="hline", approach="below")
+        zone(ax, "floor", xs[len(xs) // 2], y_mat, kind="dot", approach="below")
+        f = 0.62
+        zone(ax, "ext_floor_slope", x_e + f * run, y_lo + f * rise, kind="hline",
+             approach="above", segment=(x_e, y_lo, x_c, y_hi))
+        fx, fy = fdots[max(0, len(fdots) // 4)]
+        zone(ax, "ext_floor_dots", fx, fy, kind="dot", approach="below")
+
+    # -- dimensions ----------------------------------------------------------
+    def dim_h(xa, xb, y, txt, fs=_FS_T):
+        ax.annotate("", (xa, y), (xb, y), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+        ax.text((xa + xb) / 2, y - 2.2, txt, ha="center", va="top", fontsize=fs,
+                color=_LABEL, fontweight="bold")
+    yd = -12.0
+    for xa, xb, txt in ((x_lo, x_li, f"T = {_in8(T)}"), (x_li, x_ri, _in8(W)),
+                        (x_ri, x_ro, f"T = {_in8(T)}")):
+        dim_h(xa, xb, yd, txt)
+    for xg in (x_lo, x_li, x_ri, x_ro):
+        ax.plot([xg, xg], [-1.5, yd - 1.5], color=_DIM, lw=0.6)
+    yz = -26.0
+    dim_h(x_e, x_c, yz, f"Z-bar run = L + 3\" - 3'-3\" = {fmt_inches(run)}", fs=9)
+    for xg in (x_e, x_c):
+        ax.plot([xg, xg], [yz - 1.5, (y_lo - _ZB_E_IN - 1.0) if xg == x_e else floor_bot(xg) - 1.0],
+                color=_DIM, lw=0.6, ls=(0, (3, 3)))
+    xk = x_ew_o + 9.0
+    ax.annotate("", (xk, y_lo), (xk, y_hi), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+    ax.text(xk + 1.8, (y_lo + y_hi) / 2, f"K = H + 6\" - 2'-3\" - 20\"\n= {fmt_inches(rise)}",
+            ha="left", va="center", fontsize=8.5, color=_LABEL, fontweight="bold")
+    for yg, xa in ((y_lo, x_e), (y_hi, x_c)):
+        ax.plot([xa, xk + 1.5], [yg, yg], color=_DIM, lw=0.5, ls=(0, (3, 3)))
+    ax.text(x_ro + 2.5, y_lo - _ZB_E_IN / 2 - 1.0, f"E = {fmt_inches(_ZB_E_IN)}\n(15\" Min, Note 5)",
+            ha="left", va="center", fontsize=8, color=_LABEL, zorder=7)
+    ax.text(x_c - 2.0, y_hi + c_in / 2, f"C = {fmt_inches(c_in)}", ha="right", va="center",
+            fontsize=8.5, color=_LABEL, zorder=7)
+    xd = -8.0
+    ax.annotate("", (xd, 0.0), (xd, y_slab_top), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+    ax.text(xd - 1.5, y_slab_top / 2, "10\" Min", ha="right", va="center", fontsize=9,
+            color=_LABEL, fontweight="bold")
+    ax.text(x_li + 1.0, y_top + 2.0,
+            f"PROVISIONAL — L = {_in8(ext_len_ft * 12.0)} (plan); Z-bar per engine, DRAFT",
+            fontsize=8, color=_LABEL, style="italic", ha="left", va="bottom", zorder=4)
+    return _to_png(fig)
+
+
+_ZB_LOW_DED_IN = 20.0      # the Z-bar's low bend sits 20" over the rise reference
+
+
+def _sect_gol_cc() -> bytes | None:
+    ext, t_in, h_ft, c_in = _ol_live()
+    return _gol_section_cc_png(title="SECTION C-C — TYPE GOL (D72A)", t_in=t_in,
+                               h_in=h_ft * 12.0, ext_len_ft=ext, c_in=c_in)
+
+
+def _sect_gol_ff() -> bytes | None:
+    """D72A prints ONE Section F-F, cut from both the OL and the GOL plan: the
+    traced OL page serves the GOL extension unchanged (same 2'-0" channel,
+    same T-by-L rule)."""
+    return _sect_ol_ff(title="SECTION F-F — TYPE GOL (D72A)")
+
+
 # ---- OL Section B-B (D72A): the extension floor Z-bar ------------------------
 # The longitudinal cut through the box and the sloped extension. Drawn for one
 # bar: the Type 16 floor Z-bar (EZ), which lives here and NOT on D-D. Every
@@ -7145,7 +7525,7 @@ def _sect_ol_bb() -> bytes | None:
 # the floor dots are the Z-bar (504) end-on, the bar line under them is the
 # channel U-bar (502). The top row is left untagged for the same top-slab
 # question as on B-B.
-def _sect_ol_ff() -> bytes | None:
+def _sect_ol_ff(title: str = "SECTION F-F — TYPE OL (D72A)") -> bytes | None:
     ext, t_in, _h_ft, _c = _ol_live()
     T = _in8(t_in)
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
@@ -7164,7 +7544,7 @@ def _sect_ol_ff() -> bytes | None:
         ("ext_u_bar",      ("hline",  0.405, 0.300, 0.02, "from:below")),
     ]
     return _plan_overlay_png(
-        "sectionf-fd73A.png", "SECTION F-F — TYPE OL (D72A)", labels, zones=zn,
+        "sectionf-fd73A.png", title, labels, zones=zn,
         padl=0.02, padr=0.04, fs_scale="auto",
         legend=[f"walls {T} (6\" at L=7', 9\" above)", "see Note 5"])
 
@@ -8850,14 +9230,21 @@ _SECTION_VIEW_FN: dict[str, list] = {
     "OL Inlet":          [("Section D-D (D72A)", _sect_ol_dd),
                           ("Section B-B (D72A)", _sect_ol_bb),
                           ("Section F-F (D72A)", _sect_ol_ff)],
-    # PROVISIONAL (2026-11-08): G-G only. E-E waits on the box-size question
-    # (D72A says 4'-6" interior, the engine 3'-0"); C-C waits on the Z-bar.
-    "GOL Inlet":         [("Section G-G (D72A)", _sect_gol_gg)],
+    # PROVISIONAL (2026-11-08): C-C (Z-bar per engine, DRAFT), F-F (the
+    # shared extension cut) and G-G, in sheet order. E-E waits on the box-size
+    # question (D72A says 4'-6" interior, the engine 3'-0").
+    "GOL Inlet":         [("Section C-C (D72A)", _sect_gol_cc),
+                          ("Section F-F (D72A)", _sect_gol_ff),
+                          ("Section G-G (D72A)", _sect_gol_gg)],
     "GDO Inlet":         [("Section B-B (D72E)", _sect_gdo_bb)],
-    "GT1 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
-    "GT2 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
-    "GT3 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
-    "GT4 Inlet":         [("Section A-A (D72D)", _sect_gt_aa)],
+    "GT1 Inlet":         [("Section A-A (D72D)", _sect_gt_aa),
+                          ("Section B-B (D72D)", _gt_section("GT1"))],
+    "GT2 Inlet":         [("Section A-A (D72D)", _sect_gt_aa),
+                          ("Section C-C (D72D)", _gt_section("GT2"))],
+    "GT3 Inlet":         [("Section A-A (D72D)", _sect_gt_aa),
+                          ("Section D-D (D72D)", _gt_section("GT3"))],
+    "GT4 Inlet":         [("Section A-A (D72D)", _sect_gt_aa),
+                          ("Section E-E (D72D)", _gt_section("GT4"))],
     # D91A prints these in sheet order, and the gallery follows it. Three of
     # the five are conditional and return None when the job does not have
     # them: the lateral collar (no side pipe), and the optional C-C (fill
