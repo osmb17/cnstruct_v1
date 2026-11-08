@@ -22,6 +22,7 @@ import pytest
 from vistadetail.engine.calculator import generate_barlist
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.rules.cage_lingo import parse_cage_lingo
+from vistadetail.engine.rules.cage_rules import _LAP_FT
 from vistadetail.engine.templates.cage import CageTemplate
 
 EX = {
@@ -307,11 +308,11 @@ def test_parsed_and_manual_inputs_give_identical_barlists(n):
 
 
 # Hand-checked from the engine's documented formulas (cage_rules docstring):
-# verts = depth - 3 - 3; ring OD = hole - 6; T3 ring = pi*OD + 36;
+# verts = depth - 3 - 3; ring OD = hole - 6; T3 ring = pi*OD + default lap;
 # first ring at the top; balance = floor((run - last top ring) / spacing).
 @pytest.mark.parametrize("n,v1,h1_qty,h1_size,h1_len,b1_len", [
-    (2, (6, "#6", 78.0),  3 + math.floor((78 - 10 / 3) / 9), "#4", math.pi * 30 + 36, 29 + 24),
-    (5, (6, "#6", 90.0),  3 + math.floor((90 - 6) / 12),     "#5", math.pi * 42 + 36, 41 + 24),
+    (2, (6, "#6", 78.0),  3 + math.floor((78 - 10 / 3) / 9), "#4", math.pi * 30 + _LAP_FT * 12, 29 + 24),
+    (5, (6, "#6", 90.0),  3 + math.floor((90 - 6) / 12),     "#5", math.pi * 42 + _LAP_FT * 12, 41 + 24),
 ])
 def test_hole_examples_hand_checked(n, v1, h1_qty, h1_size, h1_len, b1_len):
     rows = _roles(_p(n)["fields"])
