@@ -667,6 +667,7 @@ describe('native browser navigation', () => {
     expect(currentStructure(active())).toBe(SCHEMA.name)
     expect((active().getByLabelText('X -- Exterior Width (ft)') as HTMLInputElement).value).toBe(`6'-3"`)
     expect((active().getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Half filled')
+    expect((active().getByRole('searchbox', { name: /find structure/i }) as HTMLInputElement).value).toBe('')  // no stale search on return
     expect(api.generateBarlist).not.toHaveBeenCalled()
   })
 

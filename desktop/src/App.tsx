@@ -443,7 +443,9 @@ export default function App() {
     return { schema, values, result, reviewNotice, approval, resultNonce, prevInputs,
       raySeed, error, inputsOpen, views, viewIdx, tagPinned, diagFull, job, reviewing,
       edited, reviewId, stdTable, showTable, pickedSel, markSheet, rayOpenSignal,
-      query, exportOpen, reviewDraft: reviewDraft.current, lastGenInputs: lastGenInputs.current,
+      // The find-by-sheet text is transient: a search that switched structures
+      // would otherwise come back typed (and its menu open) on return.
+      query: '', exportOpen, reviewDraft: reviewDraft.current, lastGenInputs: lastGenInputs.current,
       draftMeta: { ...draftMeta.current }, reviewDraftState: reviewDraftState.current, draftCheck, reviewSeed }
   }
   function restoreClassic(s: ReturnType<typeof captureClassic>) {
