@@ -1388,3 +1388,106 @@ def test_plain_small_span_section_is_not_drawn_over(monkeypatch):
     _texts, arrows = _render_texts(monkeypatch, diagram_gen._sect_box_culvert_typical,
                                    span_ft=8, height_ft=6, max_earth_cover_ft=10, paving_notch="No")
     assert arrows == []
+
+
+# ---------------------------------------------------------------------------
+# G2 Inlet Top, Section C-C: the upper inlet only, cropped at a section break
+# (Waldo 2026-11-07/08). The G2 Expanded Inlet Top keeps its full C-C.
+# ---------------------------------------------------------------------------
+
+def _cc_view(name):
+    t = TEMPLATE_REGISTRY[name]
+    raw = t.input_defaults()
+    with contextlib.redirect_stdout(io.StringIO()):
+        bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+        gal = diagram_gallery.render_gallery(t.name, diagram_gallery.add_diagram_annotations(raw))
+    return t, bars, gal, next(v for v in gal if v["name"] == "Section C-C (D72B)")
+
+
+def _run_cc(monkeypatch, name):
+    """Run this C-C alone; return (png, texts written, zone data-y's)."""
+    import matplotlib.axes
+    texts, zone_ys = [], []
+    orig_text, orig_zone = matplotlib.axes.Axes.text, diagram_gen.zone
+
+    def spy_text(self, x, y, s, *a, **k):
+        texts.append(str(s))
+        return orig_text(self, x, y, s, *a, **k)
+
+    def spy_zone(ax, name, x, y, *a, **k):
+        zone_ys.append((name, y))
+        return orig_zone(ax, name, x, y, *a, **k)
+
+    monkeypatch.setattr(matplotlib.axes.Axes, "text", spy_text)
+    monkeypatch.setattr(diagram_gen, "zone", spy_zone)
+    monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS", TEMPLATE_REGISTRY[name].input_defaults())
+    fn = dict(diagram_gen._SECTION_VIEW_FN[name])["Section C-C (D72B)"]
+    png = fn()
+    diagram_gen.take_hotspots(); diagram_gen.take_zones()
+    assert png is not None
+    return png, texts, zone_ys
+
+
+def test_g2_top_cc_marks_every_bar_on_the_visible_part():
+    """Every bar the C-C zone map tags has a target, none under the cut."""
+    from web.pdf_shopdrawings import bar_tag_key
+    t, bars, gal, cc = _cc_view("G2 Inlet Top")
+    zm = bar_zones.zone_map_all(t.name, cc["name"]) or bar_zones.zone_map_all(t.name)
+    wanted = set()
+    for b in bars:
+        e = zm.get(bar_tag_key(b))
+        if e:
+            for zname, _note in (e if isinstance(e[0], (list, tuple)) else [e]):
+                wanted.add(zname)
+    assert wanted and wanted <= set(cc["zones"]), wanted - set(cc["zones"])
+
+
+def test_g2_top_cc_is_cropped_at_a_section_break(monkeypatch):
+    from PIL import Image
+    png, texts, zone_ys = _run_cc(monkeypatch, "G2 Inlet Top")
+    w, h = Image.open(io.BytesIO(png)).size
+    assert h < 0.5 * w, (w, h)               # the lower half is gone, not blank
+    cut = diagram_gen._G2_TOP_CC_CROP
+    assert zone_ys and all(y >= cut for _n, y in zone_ys), zone_ys
+    # the floor goes; Total H and the T | interior | T chain stay readable
+    assert not [s for s in texts if s.startswith('8" Max')]
+    assert [s for s in texts if s.startswith("Total H")]
+    assert [s for s in texts if s.startswith("T = ")]
+    assert len([s for s in texts if s.startswith(("T = ", "9\"", "4'"))]) >= 3
+
+
+def test_g2_expanded_top_cc_keeps_its_full_section(monkeypatch):
+    # owner 2026-11-08: the crop is the plain G2 Inlet Top's only
+    _png, texts, zone_ys = _run_cc(monkeypatch, "G2 Expanded Inlet Top")
+    assert [s for s in texts if s.startswith('8" Max')]
+    assert any(n == "floor" for n, _y in zone_ys)
+
+
+def test_section_break_line_draws_one_z_per_zigzag():
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots()
+    try:
+        diagram_gen._section_break_line(ax, 0.5, 0.0, 1.0, zigzags=(0.4,))
+        (line,) = ax.lines
+        ys = list(line.get_ydata())
+        assert ys[0] == ys[-1] == 0.5 and max(ys) > 0.5 > min(ys)
+        assert len(ys) == 6                  # x0, Z (4 points), x1
+    finally:
+        plt.close(fig)
+
+
+def test_standard_g2_cc_keeps_its_full_section():
+    # the crop is the Top's only: standard G2 C-C still draws and tags the floor
+    _t, _bars, _gal, cc = _cc_view("G2 Inlet")
+    assert {"floor", "floor_across", "wall_lower"} <= set(cc["zones"])
+    assert diagram_gen._SECTION_VIEW_FN["G2 Inlet"][0][1] is diagram_gen._sect_g2
+
+
+@pytest.mark.parametrize("name", ["G2 Inlet Top", "G2 Expanded Inlet Top"])
+def test_g2_top_hh_is_untouched(name):
+    sect = dict((n, fn) for n, fn in diagram_gen._SECTION_VIEW_FN[name])
+    fn = sect["Section H-H (D72B)"]
+    # G2 Inlet Top uses _sect_hh directly; the Expanded Top wraps it for Y Exp
+    assert fn is diagram_gen._sect_hh or "run" in getattr(fn, "__name__", "")
