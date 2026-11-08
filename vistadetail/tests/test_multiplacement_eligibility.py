@@ -64,7 +64,7 @@ def test_actual_lateral_fixture_audit_and_export_reject_eight_joins(monkeypatch)
 
     # Capture actual build_pages joins without altering or writing a PDF.
     monkeypatch.setattr(pdf_shopdrawings, "TaggedDiagram",
-                        lambda png, zones, tagged, w, h, name, subtitle: (name, tagged))
+                        lambda png, zones, tagged, w, h, name, subtitle, **_kw: (name, tagged))
     pages = pdf_shopdrawings.build_pages(gallery, bars, mapping, TEMPLATE, 700, 500)
     plan = dict(pages)["Plan & Section"]
     assert [zone for zone, bar, _ in plan if bar.rule_mark == "JA1U"] == [

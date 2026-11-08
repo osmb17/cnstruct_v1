@@ -1312,3 +1312,23 @@ def test_detailer_hinted_leaders_keep_the_box_edge():
         assert elbow is None
         assert y == pytest.approx(it["y"])                 # bottom edge of the box
         assert x == pytest.approx(it["tip"][0])            # plumb
+
+
+@pytest.mark.parametrize("name,view", [
+    ("G2 Inlet", "Section C-C (D72B)"),
+    ("G2 Inlet", "Section H-H (D72B)"),
+    ("Junction Structure", "Section A-A (D91A)"),
+])
+def test_frozen_control_views_keep_every_box_edge_leader(name, view):
+    """Until Waldo signs the MK-text leaders off on the frozen controls
+    (2026-11-07), every leader there leaves from the label box edge, as
+    approved: no shoulder, no start inside the box."""
+    from web.pdf_shopdrawings import FROZEN_TAIL_VIEWS, _near_on_rect
+    assert (name, view) in FROZEN_TAIL_VIEWS
+    items, page = _page_items(name, view)
+    assert page.title == view and page.template == name
+    for it in items.values():
+        tip = it["tip"]
+        x, y, elbow = page._tail(it, tip)
+        assert elbow is None
+        assert (x, y) == _near_on_rect(tip[0], tip[1], (it["x"], it["y"], it["w"], it["h"]))

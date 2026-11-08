@@ -154,6 +154,16 @@ def title_band(png: bytes) -> float:
 # the box edge instead: past this it reads as a second leader, not a shoulder.
 SHOULDER_MAX_PT = 30.0
 
+# The frozen control views (docs/drafting_decision_bank.md): their approved
+# box-edge leaders stay until Waldo signs off the MK-text version visually
+# (2026-11-07; open points there: Junction A-A upper S403 runs down the label
+# border, G2 H-H 400 doubles back). (template, view name).
+FROZEN_TAIL_VIEWS = frozenset({
+    ("G2 Inlet", "Section C-C (D72B)"),
+    ("G2 Inlet", "Section H-H (D72B)"),
+    ("Junction Structure", "Section A-A (D91A)"),
+})
+
 
 def _near_on_rect(px: float, py: float, r) -> tuple[float, float]:
     x, y, w, h = r
@@ -347,8 +357,9 @@ class TaggedDiagram(Flowable):
 
     def __init__(self, png: bytes, zones: dict, tagged: list[tuple],
                  width: float, height: float, title: str, subtitle: str = "",
-                 label: str = ""):
+                 label: str = "", template: str = ""):
         Flowable.__init__(self)
+        self.template = template
         self.png = png
         self.zones = zones or {}
         self.tagged = tagged            # [(zone_name, bar, note), ...]
@@ -407,7 +418,8 @@ class TaggedDiagram(Flowable):
         square the box-edge leader, so those keep it: the hint is the
         approved drawing, not a default. Side and quadrant hints only say
         where the label sits, so their leaders follow the MK-text rule."""
-        if it.get("from") in ("above", "below") or it.get("label"):
+        if ((self.template, self.title) in FROZEN_TAIL_VIEWS
+                or it.get("from") in ("above", "below") or it.get("label")):
             return (*_near_on_rect(tip[0], tip[1], (it["x"], it["y"], it["w"], it["h"])), None)
         rects = self._text_rects(it)
         return tail_on_mark(tip, (it["x"], it["y"], it["w"], it["h"]),
@@ -827,26 +839,37 @@ class TaggedDiagram(Flowable):
         for it in self._placed:
             x0, y0, w, h = it["x"], it["y"], it["w"], it["h"]
             ax, ay = it.get("tip", (it["ax"], it["ay"]))
-            # the label: white box so it stays readable over linework. Drawn
-            # before the leader, which now starts inside it at the MK text.
-            c.saveState()
-            c.setFillColor(rc.white)
-            c.setStrokeColor(rc.HexColor("#c8c8cc"))
-            c.setLineWidth(0.3)
-            c.roundRect(x0, y0, w, h, 1.5, stroke=1, fill=1)
-            c.restoreState()
             # leader leaves from the MK text (Dane, CL-23), with a level
             # shoulder first when the straight shaft would cut the spacing line
             fx, fy, elbow = self._tail(it, (ax, ay))
-            c.saveState()
-            c.setStrokeColor(_LEAD)
-            c.setLineWidth(self.LEADER_STROKE_PT)
-            if elbow is not None:
-                c.line(fx, fy, elbow, fy)
-                fx = elbow
-            c.line(fx, fy, ax, ay)
-            self._arrow(c, fx, fy, ax, ay)
-            c.restoreState()
+            on_edge = elbow is None and (fx, fy) == _near_on_rect(ax, ay, (x0, y0, w, h))
+
+            def box():
+                # the label: white box so it stays readable over linework
+                c.saveState()
+                c.setFillColor(rc.white)
+                c.setStrokeColor(rc.HexColor("#c8c8cc"))
+                c.setLineWidth(0.3)
+                c.roundRect(x0, y0, w, h, 1.5, stroke=1, fill=1)
+                c.restoreState()
+
+            def leader():
+                sx = fx
+                c.saveState()
+                c.setStrokeColor(_LEAD)
+                c.setLineWidth(self.LEADER_STROKE_PT)
+                if elbow is not None:
+                    c.line(fx, fy, elbow, fy)
+                    sx = elbow
+                c.line(sx, fy, ax, ay)
+                self._arrow(c, sx, fy, ax, ay)
+                c.restoreState()
+
+            # A box-edge leader is drawn under its box, exactly as before; a
+            # leader from the MK text starts inside the box, so the box goes
+            # first and the leader stays visible from the text.
+            for step in ((leader, box) if on_edge else (box, leader)):
+                step()
             c.saveState()
             c.setFillColor(_INK)
             ty = y0 + h - self._LEAD + 1.0
@@ -1027,5 +1050,6 @@ def build_pages(gallery, bars, zone_map_for, template_name: str,
                     tagged.append((zname, bar, note))
         pages.append(TaggedDiagram(view["png"], zones, tagged,
                                    frame_w, frame_h, view["name"], subtitle,
+                                   template=template_name,
                                    **({"label": label} if label else {})))
     return pages
