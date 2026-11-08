@@ -237,10 +237,13 @@ BEND_TYPE_DIMS: dict[str, list[str]] = {
     #       A=spiral height, B=OD, C=pitch, D=no. of turns top (finishing),
     #       E=no. of turns bottom (finishing), J=total turns.
     "T14": ["A", "B", "C", "D", "E", "F", "G"],
-    #       Notched stepped hoop — two nested rectangles (Vista shop designation):
-    #       Outer rect: G=outer top-left horiz, F=outer left vert, E=outer bottom, D=outer right vert.
-    #       Inner step: B=inner left vert (step width), C=inner top horiz, A=inner step height.
-    #       Fixed dims (confirmed by Dane): B=4" D=8" F=6" G=5". A and C are variable.
+    #       Notched stepped hoop (Vista shop designation). Walking the bar per
+    #       the T14 chart: A=closing tail at the bottom of the notch, B=inner
+    #       vertical, C=top of the taller (right) box, D=right side, E=full
+    #       bottom, F=shorter left side, G=top of the left box (runs past B).
+    #       Dane 5-8: outputs B..G, B=4" D=8" F=6" G=5" fixed, C=E-2", E variable;
+    #       D = F + 2" and E = C + 2" (the notch). A has no value yet (blank).
+    #       Pinnacle/aSa use the same letters.
     #       ⚠ This is the shape used for HP2 bar in G2 expanded inlets (shape="T14" in BarRow).
     #         NOT the same as Caltrans bend type 14 (trapezoidal bar in BEND_TYPE_DIMS["14"]).
     "T15": ["A", "G", "H", "O"],
