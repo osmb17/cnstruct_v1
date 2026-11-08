@@ -1006,9 +1006,9 @@ class TestOLGOLInlets:
 
     def test_ol_unresolved_marks_not_invented_or_announced(self, capsys):
         """Four marks on the reference barlist have an unconfirmed basis.
-        We emit nothing for them (a missing bar an estimator adds beats an
-        invented one), and the warning was removed at Waldo's request
-        (2026-09-25); the item is tracked in docs/ol_gol_inlet_dane_review.md."""
+        Since 2026-11-08 they ARE emitted, as flagged DRAFT rows (see
+        TestOLGOLDraftMarks); the 2026-09-25 rule that no loud "NOT generated"
+        warning is printed still holds."""
         self._rows("OL Inlet")
         assert "4 marks from the reference barlist are NOT generated" not in \
             capsys.readouterr().out
@@ -7185,3 +7185,150 @@ class TestRectCageEndClears:
         assert r["S600"].length_in == 57.0                  # 63 - 2 - 4
         r = self._rows(top_clear_in=2, bot_clear_in=3)
         assert r["S600"].length_in == 58.0                  # 63 - 2 - 3
+
+
+class TestOLGOLFloorZBar:
+    """Type 16 Z-bar in the sloped extension floor (D72A Sections B-B / C-C),
+    from the 2026-11 engineering notes: E = 15" (Note 5 lap), C = 1'-6" or
+    2'-0", run (chart H) = L + 3" - 3'-3", rise (chart K) = H + 6" - 2'-3" - 20",
+    D = sqrt(run^2 + rise^2) rounded up to the inch."""
+
+    @staticmethod
+    def _rows(name="OL Inlet", **over):
+        tpl = TEMPLATE_REGISTRY[name]
+        raw = {f.name: str(f.default) for f in tpl.inputs}
+        raw.update({k: str(v) for k, v in over.items()})
+        return generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
+
+    @staticmethod
+    def _z(rows):
+        z = [r for r in rows if r.bend_type == "16"]
+        assert len(z) == 1, f"expected one Type 16 row, got {len(z)}"
+        return z[0]
+
+    def test_dims_helper_keeps_the_two_hs_apart(self):
+        from vistadetail.engine.rules.ol_gol_inlet_rules import zbar_dims
+        z = zbar_dims(ext_len_in=84.0, h_in=78.0, c_in=20.0)
+        assert z["run"] == pytest.approx(48.0)      # 7'-0" + 3" - 3'-3"
+        assert z["rise"] == pytest.approx(37.0)     # 6'-6" + 6" - 2'-3" - 20"
+        assert z["d"] == pytest.approx(math.hypot(48.0, 37.0))
+        assert (z["c"], z["e"]) == (20.0, 15.0)
+
+    def test_ol_default(self):
+        """OL L=7', H=6'-6", T=6": D = ceil(60.6) = 5'-1", C 20", stock 7'-9"."""
+        z = self._z(self._rows())
+        assert (z.size, z.shape, z.bend_type) == ("#5", "Z", "16")
+        assert (z.leg_e_in, z.leg_d_in, z.leg_c_in, z.leg_k_in) == (15.0, 61.0, 20.0, 37.0)
+        assert z.length_in == pytest.approx(15 + 61 + 20 - 3.0)   # 2 bends #5
+        assert z.qty == 7                     # floor(2'-6" span / 5) + 1
+        assert "H(=L+3\"-3'-3\"=4'-0\")" in z.notes          # the run rides in notes
+        assert z.review_flag
+
+    def test_reference_case_h6_l7(self):
+        """The 7-31 reference geometry (H=6'-0", L=7'): rise 31", D 4'-10"."""
+        z = self._z(self._rows(y_dim_ft=6.0, ext_length_ft=7.0))
+        assert (z.leg_k_in, z.leg_d_in) == (31.0, 58.0)    # ceil(57.14)
+        assert z.length_in == pytest.approx(15 + 58 + 20 - 3.0)
+
+    def test_c_is_a_choice_not_hardcoded(self):
+        """C = 20" (usual) or 2'-0" (Waldo 2026-11-07); L=21' with T=9" widens the span."""
+        z = self._z(self._rows(ext_length_ft=21.0, zbar_c_in=24))
+        assert z.leg_c_in == 24.0
+        assert z.leg_d_in == 220.0                           # ceil(hypot(216, 37))
+        assert z.length_in == pytest.approx(15 + 220 + 24 - 3.0)
+        assert z.qty == 8                                    # 3'-0" span at T=9"
+
+    def test_gol_gets_the_same_bar(self):
+        """Section C-C: "same for OL" — GOL builds the identical Z-bar."""
+        ol, gol = self._z(self._rows("OL Inlet")), self._z(self._rows("GOL Inlet"))
+        assert (gol.leg_c_in, gol.leg_d_in, gol.leg_e_in, gol.leg_k_in,
+                gol.length_in) == (ol.leg_c_in, ol.leg_d_in, ol.leg_e_in,
+                                   ol.leg_k_in, ol.length_in)
+
+    def test_no_bar_when_the_rise_is_not_positive(self, capsys):
+        """H = 3'-0": 36 + 6 - 27 - 20 = -5" -> no Z-bar, a warning instead."""
+        rows = self._rows(y_dim_ft=3.0)
+        assert not [r for r in rows if r.bend_type == "16"]
+        assert "Z-bar skipped" in capsys.readouterr().out
+
+    def test_c_outside_the_two_choices_is_not_used(self, capsys):
+        """Float choices are not enforced upstream, so the rule refuses a C
+        that is neither 20" nor 2'-0" (e.g. the earlier 1'-6") instead of
+        building an unknown leg."""
+        rows = self._rows(zbar_c_in=18)
+        assert not [r for r in rows if r.bend_type == "16"]
+        assert "not one of the documented end legs" in capsys.readouterr().out
+
+    def test_asa_carries_c_d_e_k(self):
+        """aSa gets every Type 16 letter the bar has (no H column exists)."""
+        from web.exporters import make_release_xml
+        rows = self._rows()
+        tpl = TEMPLATE_REGISTRY["OL Inlet"]
+        xml = make_release_xml(rows, {}, tpl.name, {"Project": "Z"})
+        item = next(i for i in re.findall(r"<Item>.*?</Item>", xml, flags=re.S)
+                    if "<BendID>16</BendID>" in i)
+        dims = dict(re.findall(r"<DimID>([A-Z])</DimID>\s*<Length>([^<]*)<", item))
+        assert dims == {"C": "1-8", "D": "5-1", "E": "1-3", "K": "3-1"}
+
+
+class TestOLGOLDraftMarks:
+    """Owner 2026-11-08: emit the four marks of Dane's 7-31 OL barlist whose
+    basis was never established, flagged, so he can correct them.  They are
+    inferred (no barlist in the repo): corner verticals (mk504), Type 19
+    chamfer floor bars (mk505), extension end-wall mat (mk506/507)."""
+
+    DRAFT = ("VBC", "EFC", "EEH", "EEV")
+
+    @staticmethod
+    def _rows(name="OL Inlet", **over):
+        tpl = TEMPLATE_REGISTRY[name]
+        raw = {f.name: str(f.default) for f in tpl.inputs}
+        raw.update({k: str(v) for k, v in over.items()})
+        return generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
+
+    @pytest.mark.parametrize("name", ["OL Inlet", "GOL Inlet"])
+    def test_four_draft_marks_are_emitted_and_flagged(self, name):
+        by = {r.rule_mark: r for r in self._rows(name)}
+        for m in self.DRAFT:
+            assert m in by, f"{name} draft mark {m} missing"
+            assert by[m].review_flag.startswith("DRAFT"), by[m].review_flag
+            assert "DRAFT" in by[m].notes
+
+    @pytest.mark.parametrize("pipe", [0, 30])
+    def test_drafts_come_last_so_no_existing_mark_is_renumbered(self, pipe):
+        """Bar marks are numbered in emission order, so the drafts must be the
+        last four rows, after the Z-bar and after any pipe rows (PO / PH)."""
+        marks = [r.rule_mark for r in self._rows(pipe_dia_in=pipe)]
+        assert marks[-4:] == list(self.DRAFT)
+        if pipe:
+            assert marks.index("PH") < marks.index("VBC")
+        assert marks.index("EZ") < marks.index("VBC")
+
+    def test_type19_chamfer_bar_geometry(self):
+        """K = 6", B = D = ceil(K / cos 10deg) = 7", C = O - 2K, stock B + C + D."""
+        r = {x.rule_mark: x for x in self._rows()}["EFC"]
+        assert r.bend_type == "19"
+        assert (r.leg_k_in, r.leg_b_in, r.leg_d_in) == (6.0, 7.0, 7.0)
+        assert r.leg_o_in == 30.0 and r.leg_c_in == 18.0          # 2'-6" span, T=6"
+        assert r.length_in == pytest.approx(7 + 18 + 7)
+        assert r.qty == 17                                          # floor(84/5) + 1
+
+    def test_end_wall_mat_is_number5_at_5_each_way(self):
+        by = {x.rule_mark: x for x in self._rows()}
+        assert (by["EEH"].size, by["EEH"].qty, by["EEH"].length_in) == ("#5", 5, 30.0)
+        assert (by["EEV"].size, by["EEV"].qty, by["EEV"].length_in) == ("#5", 7, 24.0)
+
+    def test_ring_verticals_stay_32_and_flagged(self):
+        """Owner 2026-11-08: emit 32 and flag it; Dane's 25 decides later."""
+        vb = {x.rule_mark: x for x in self._rows()}["VB"]
+        assert vb.qty == 32 and "32" in vb.review_flag
+
+    def test_spliced_horizontal_count_is_flagged_as_a_fit(self):
+        ehs = {x.rule_mark: x for x in self._rows()}["EHS"]
+        assert ehs.qty == 7 and "fit" in ehs.review_flag
+
+    def test_draft_marks_do_not_change_the_pre_existing_rows(self):
+        """Everything that was on the barlist before keeps its qty and length."""
+        by = {x.rule_mark: (x.qty, round(x.length_in, 3)) for x in self._rows()}
+        assert by["EZ"] == (7, 93.0)                                # 7'-9"
+        assert by["VB"] == (32, 100.0)                              # 8'-4"

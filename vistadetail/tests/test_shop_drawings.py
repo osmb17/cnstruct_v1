@@ -1556,7 +1556,15 @@ class TestOLSectionDD:
         return {it["bar"].mark: it for it in page._placed}, view["zones"], bars
 
     def test_section_is_registered(self):
-        assert [n for n, _ in diagram_gen._SECTION_VIEW_FN["OL Inlet"]] == [self.VIEW]
+        # D-D first (the box), then B-B (the extension floor Z-bar, TestOLSectionBB)
+        assert [n for n, _ in diagram_gen._SECTION_VIEW_FN["OL Inlet"]] == [
+            self.VIEW, "Section B-B (D72A)"]
+
+    def test_floor_z_bar_is_not_on_d_d(self, dd):
+        items, zones, bars = dd
+        assert any(b.bend_type == "16" for b in bars)          # the engine emits it
+        assert not [m for m, it in items.items() if it["bar"].bend_type == "16"]
+        assert "ext_floor_slope" not in zones
 
     def test_exactly_the_box_marks_in_the_page(self, dd):
         items, _, _ = dd
@@ -1601,7 +1609,9 @@ class TestOLSectionDD:
         # extension / pipe / width-wall rows are explicitly off
         raw = bar_zones.BAR_ZONES["OL Inlet"]
         off = {m for (_, m), spec in raw.items() if spec.get("*") is None}
-        assert off == {"HWT", "HWB", "EU", "ETL", "ETT", "EL", "EHS", "PO", "PH"}
+        # + the four DRAFT marks (owner 2026-11-08): no drawn steel, so off here
+        assert off == {"HWT", "HWB", "EU", "ETL", "ETT", "EL", "EHS", "EZ", "PO", "PH",
+                       "VBC", "EFC", "EEH", "EEV"}
         t = TEMPLATE_REGISTRY["OL Inlet"]
         raw_in = {f.name: f.default for f in t.inputs if f.default is not None}
         raw_in["pipe_dia_in"] = 30

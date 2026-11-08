@@ -97,9 +97,33 @@ _CFG: dict[str, dict] = {
 }
 
 _VERT_QTY_REVIEW = (
-    "vertical qty = full perimeter ring; the 7-31 reference barlist shows 25 "
-    "where this gives 32, likely interrupted by the extension opening — "
-    "pending confirmation")
+    "vertical qty = full perimeter ring (32), emitted on purpose and flagged "
+    "(owner 2026-11-08); Dane's 7-31 barlist prints 25, likely interrupted by "
+    "the extension opening — his correction decides the final count")
+_EHS_REVIEW = (
+    "qty = floor(box width / 6) reproduces his printed 7 at L=7' but that is a "
+    "fit to one number, not an understood rule — flagged for Dane (owner "
+    "2026-11-08)")
+
+# ---------------------------------------------------------------------------
+# DRAFT marks (owner 2026-11-08: "do your best ... so we can get corrected")
+#
+# Dane's 7-31 OL barlist has four marks whose basis was never established:
+# mk504 the bottom-right-corner verticals, mk505 the chamfer floor bars (a
+# Type 19 at 10 degrees) and mk506/507 the two right-side section mats.  The
+# barlist itself is not in this repo, so these rows are BEST-EFFORT drafts
+# built only from geometry this engine already holds and the D72A callouts
+# ("#5 @ 5 EACH WAY" on the extension end wall).  Every one carries a review
+# flag.  They exist so Dane has something to correct; his numbers replace
+# these, not the other way round.
+# ---------------------------------------------------------------------------
+_DRAFT_REVIEW = (
+    "DRAFT best-effort mark (owner 2026-11-08): counts/lengths are inferred, "
+    "not from a barlist — Dane to correct")
+_JAMB_VERTS: int = 2                  # one bar each side of the extension opening
+_FLOOR_CHAMFER_K: float = 6.0         # horizontal step width each end (chart K)
+_FLOOR_CHAMFER_DEG: float = 10.0      # "10 degrees" (tracker, mk505)
+_END_WALL_SIZE, _END_WALL_SP = "#5", 5.0   # GOL C-C: "#5 @ 5 EACH WAY", end wall
 _GOL_BASIS_REVIEW = (
     "GOL cage still follows the box height; the OL reference barlist (same "
     "sheet, same family) follows H instead — pending confirmation")
@@ -109,6 +133,93 @@ _EXT_SPLICE_IN: float = 24.0
 # Pipe opening + hoops: 2 #6 opening bars, 2 #4 hoops at pipe + 6" OD, 1'-0" lap.
 _PIPE_BAR_SIZE, _HOOP_SIZE = "#6", "#4"
 _PIPE_COVER_IN, _HOOP_LAP_IN = 3.0, 12.0
+
+# ---------------------------------------------------------------------------
+# Extension floor Z-bar -- bend Type 16 (Sections B-B OL / C-C GOL)
+#
+# The #5 @ 5 longitudinal in the sloped extension floor: it drops E into the
+# box wall (Note 5's 15" lap), runs up the 10%-min floor as the diagonal D and
+# turns up the far end wall as C.  Rules from the 2026-11 engineering notes
+# ("For GOL and OL, Section B-B and Section C-C ... type 16 bend z-bar"):
+#
+#   E   = 15" always                         (= Note 5's 15" min lap)
+#   C   = 20" usual, or 2'-0" (Waldo 2026-11-07: "c is the 20"")
+#                                            -> an input, default 20"
+#   run = L + 3" - 3'-3"     ("from bottom") -> chart H (perpendicular to C/E)
+#   rise = H_inlet + 6"(top) - 2'-3" - 20"   -> chart K (parallel to C/E)
+#   D   = sqrt(run^2 + rise^2)
+#
+# The notes write the run as "H" and the inlet height as "H" too; the code
+# keeps them apart (zb_run / h_in).  With C and E vertical, the chart's H
+# (offset across the legs) is the horizontal run and K (offset along the
+# legs) is the vertical rise, so the notes' letters match the Type 16 chart.
+# BarRow has no H column, so the run rides in the notes; K, C, D, E are
+# columns and reach aSa.  The 2'-0" right angle the notes also mention is NOT
+# emitted: which bar family carries it is not established (Dane question).
+# ---------------------------------------------------------------------------
+_ZB_SIZE, _ZB_SP = "#5", 5.0          # "#5 @ 5" on the sloped floor
+_ZB_E_IN: float = 15.0                # E always 15" (Note 5 lap)
+_ZB_C_CHOICES: tuple[float, ...] = (20.0, 24.0)
+_ZB_RUN_ADD, _ZB_RUN_DED = 3.0, 39.0  # run = L + 3" - 3'-3"
+_ZB_TOP_ADD, _ZB_TOP_DED, _ZB_LOW_DED = 6.0, 27.0, 20.0  # rise = H + 6" - 2'-3" - 20"
+_ZB_REVIEW = (
+    "Type 16 Z-bar from the 2026-11 engineering notes (count confirmed by "
+    "Waldo 2026-11-07); run/rise rules pending Dane — see "
+    "docs/ol_gol_inlet_dane_review.md")
+
+
+def zbar_dims(ext_len_in: float, h_in: float, c_in: float) -> dict[str, float]:
+    """Type 16 Z-bar legs for an OL/GOL extension floor (inches).
+
+    ``ext_len_in`` is the plan L, ``h_in`` the inlet height H, ``c_in`` the end
+    leg C (20" or 2'-0").  Returns run (chart H), rise (chart K), D, C, E.
+    D is the exact hypotenuse; callers round it for fabrication.
+    """
+    run = ext_len_in + _ZB_RUN_ADD - _ZB_RUN_DED
+    rise = h_in + _ZB_TOP_ADD - _ZB_TOP_DED - _ZB_LOW_DED
+    return {"run": run, "rise": rise, "d": math.hypot(run, rise),
+            "c": c_in, "e": _ZB_E_IN}
+
+
+def _zbar_rows(p: Params, log: ReasoningLogger, label: str,
+               rule: str) -> list[BarRow]:
+    """The extension-floor Type 16 Z-bar, or nothing when it cannot exist."""
+    c_in = float(getattr(p, "zbar_c_in", _ZB_C_CHOICES[0]))
+    if not any(abs(c_in - v) < 1e-9 for v in _ZB_C_CHOICES):
+        log.warn(
+            f"{label} Z-bar skipped: C = {fmt_inches(c_in)} is not one of the "
+            f"documented end legs (20\" or 2'-0\").", source=f"{label}ExtBars")
+        return []
+    z = zbar_dims(p.ext_len_in, p.h_in, c_in)
+    if z["run"] <= 0 or z["rise"] <= 0:
+        log.warn(
+            f"{label} Z-bar skipped: run L+3\"-3'-3\" = {fmt_inches(z['run'])}, "
+            f"rise H+6\"-2'-3\"-20\" = {fmt_inches(z['rise'])}; the Type 16 "
+            f"rules need both positive (H too low or L too short).",
+            source=f"{label}ExtBars")
+        return []
+    d_in = float(math.ceil(z["d"]))           # whole inch, like every bar here
+    stock = z["e"] + d_in + c_in - bend_reduce("shape_2", _ZB_SIZE)
+    qty = int(math.floor(p.ext_span / _ZB_SP)) + 1
+    log.step(
+        f"{label} floor Z-bar (Type 16) {_ZB_SIZE}@{_ZB_SP:.0f}: "
+        f"run(H) = L({fmt_inches(p.ext_len_in)}) + 3\" - 3'-3\" = "
+        f"{fmt_inches(z['run'])}; rise(K) = H({fmt_inches(p.h_in)}) + 6\" - "
+        f"2'-3\" - 20\" = {fmt_inches(z['rise'])}; D = sqrt(H^2 + K^2) = "
+        f"{z['d']:.2f}\" -> {fmt_inches(d_in)}; E {fmt_inches(z['e'])} + D + "
+        f"C {fmt_inches(c_in)} - 2 bends = {fmt_inches(stock)}; qty = "
+        f"floor({fmt_inches(p.ext_span)}/5)+1 = {qty}",
+        source=f"{label}ExtBars")
+    return [BarRow(
+        mark="EZ", size=_ZB_SIZE, qty=qty, length_in=stock, shape="Z",
+        bend_type="16", leg_c_in=c_in, leg_d_in=d_in, leg_e_in=z["e"],
+        leg_k_in=z["rise"],
+        notes=(f"Extension floor Z-bar @{_ZB_SP:.0f}oc (Type 16): "
+               f"H(=L+3\"-3'-3\"={fmt_inches(z['run'])}) "
+               f"K(=H+6\"-2'-3\"-20\"={fmt_inches(z['rise'])}) "
+               f"D=sqrt(H^2+K^2), E=15\" into box wall (Note 5)"),
+        source_rule=rule, review_flag=_ZB_REVIEW)]
+
 
 _PLAN_DERIVED = (
     "PLAN-DERIVED from D72A + Table C (D72G) — no verified barlist for "
@@ -256,6 +367,7 @@ def _box_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
              f"perim={fmt_inches(perim)} -> qty={qty_v}, {leg_note} = "
              f"{fmt_inches(leg_v)}", source=f"{label}BoxBars")
 
+
     # Top band is ONE bar per course per direction (the U-bar wraps the
     # corners) -- the reference barlist prints 5 = floor(24/6)+1, not 8.
     top_qty   = int(math.floor(_TOP_ZONE_IN / _TOP_SP)) + 1
@@ -338,7 +450,9 @@ def _ext_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         shape="L", bend_type="1", leg_a_in=_CORNER_LEG,
         leg_b_in=splice_len - _CORNER_LEG,
         notes=f"Extension horizontal @{_TOP_SP:.0f}oc, splice + lap into box (Note 5)",
-        source_rule=rule, review_flag=_PLAN_DERIVED))
+        source_rule=rule, review_flag=_EHS_REVIEW))
+
+    rows.extend(_zbar_rows(p, log, label, rule))
 
     log.step(
         f"{label} extension (L={ext_in / 12:g}', depth {fmt_inches(depth)}): "
@@ -384,14 +498,76 @@ def _pipe_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
 
 
 def _pending_marks(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
-    """Emit NOTHING for marks whose basis is unconfirmed.
+    """DRAFT rows for the four marks Dane's 7-31 OL barlist has and we could
+    not derive (owner 2026-11-08: emit them flagged so he can correct them).
 
-    A missing bar an estimator adds beats an invented one — the same call the
-    catch basin draft makes.  The user-facing warning was removed at Waldo's
-    request (2026-09-25); the open item stays tracked in
-    docs/ol_gol_inlet_dane_review.md.
+    They are emitted from the LAST rule on purpose: bar marks are numbered in
+    emission order within a size, so anything added earlier would renumber
+    marks Dane and the shop sheets already use (402 -> 403, the Z-bar 504 ->
+    507).  Appended here, every existing mark keeps its number.
+
+    mk504 -> VBC  corner verticals at the extension opening
+    mk505 -> EFC  chamfer floor bars, Type 19 at 10 degrees
+    mk506/507 -> EEH / EEV  extension end-wall mat, #5 @5 each way
     """
-    return []
+    rule  = f"rule_{label.lower()}_pipe_bars"
+    ext_in, depth = p.ext_len_in, p.ext_depth
+    h_size, h_sp, v_size, v_sp, _ = _table_c(label, p.y_dim_ft)
+    cfg = _CFG[label]
+
+    # -- VBC: same L-bar as the ring verticals (see _box_bars) ---------------
+    cage_h = _cage_h_in(p, label)
+    ext    = cfg["vert_ext"]
+    leg_v  = cage_h + ext if ext is not None else cage_h - _VERT_TOP_CLEAR
+    stock_v = leg_v + _VERT_FOOT - bend_reduce("shape_1", v_size)
+    rows = [BarRow(
+        mark="VBC", size=v_size, qty=_JAMB_VERTS, length_in=stock_v, shape="L",
+        bend_type="1", leg_a_in=leg_v, leg_b_in=_VERT_FOOT,
+        notes=f"Verticals at the extension-opening corners, {_JAMB_VERTS} "
+              f"total, same bar as the ring verticals - DRAFT",
+        source_rule=rule, review_flag=_DRAFT_REVIEW)]
+
+    # -- EFC: Type 19, a step of K at each end of the extension width --------
+    k_in   = _FLOOR_CHAMFER_K
+    ang_in = float(math.ceil(k_in / math.cos(math.radians(_FLOOR_CHAMFER_DEG))))
+    o_in   = p.ext_span
+    c_in   = o_in - 2.0 * k_in
+    qty_fc = int(math.floor(ext_in / _EXT_WALL_SP)) + 1
+    rows.append(BarRow(
+        mark="EFC", size=_EXT_WALL_SIZE, qty=qty_fc,
+        length_in=ang_in + c_in + ang_in, shape="S", bend_type="19",
+        leg_b_in=ang_in, leg_c_in=c_in, leg_d_in=ang_in, leg_k_in=k_in,
+        leg_o_in=o_in,
+        notes=(f"Chamfer floor bars @{_EXT_WALL_SP:.0f}oc along L, Type 19 at "
+               f"{_FLOOR_CHAMFER_DEG:.0f}deg: O(={fmt_inches(o_in)}) "
+               f"K(={fmt_inches(k_in)}) B=D=K/cos{_FLOOR_CHAMFER_DEG:.0f}"
+               f"(={fmt_inches(ang_in)}) C=O-2K(={fmt_inches(c_in)}) - DRAFT"),
+        source_rule=rule, review_flag=_DRAFT_REVIEW))
+
+    # -- EEH / EEV: end-wall mat, #5 @5 each way (D72A GOL C-C callout) ------
+    qty_h = int(math.floor(depth / _END_WALL_SP)) + 1
+    qty_v = int(math.floor(p.ext_span / _END_WALL_SP)) + 1
+    rows.append(BarRow(
+        mark="EEH", size=_END_WALL_SIZE, qty=qty_h, length_in=p.ext_span,
+        shape="Str",
+        notes=f"Extension end-wall mat, horizontals @{_END_WALL_SP:.0f}oc, "
+              f"span the width - DRAFT",
+        source_rule=rule, review_flag=_DRAFT_REVIEW))
+    rows.append(BarRow(
+        mark="EEV", size=_END_WALL_SIZE, qty=qty_v, length_in=depth,
+        shape="Str",
+        notes=f"Extension end-wall mat, verticals @{_END_WALL_SP:.0f}oc, "
+              f"full depth - DRAFT",
+        source_rule=rule, review_flag=_DRAFT_REVIEW))
+
+    log.step(
+        f"{label} DRAFT marks (inferred, Dane to correct): {_JAMB_VERTS} corner "
+        f"verticals x {fmt_inches(stock_v)}; {qty_fc} Type 19 chamfer floor "
+        f"bars x {fmt_inches(ang_in + c_in + ang_in)} (K {fmt_inches(k_in)}, "
+        f"{_FLOOR_CHAMFER_DEG:.0f}deg); end-wall mat {qty_h} x "
+        f"{fmt_inches(p.ext_span)} + {qty_v} x {fmt_inches(depth)} "
+        f"@{_END_WALL_SP:.0f}oc", source=f"{label}PipeBars")
+    return rows
 
 
 # ===========================================================================
@@ -420,7 +596,7 @@ def rule_ol_ext_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 def rule_ol_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """OL pipe opening bars + hoops; also announces the unresolved marks."""
+    """OL pipe opening bars + hoops; then the DRAFT marks (see _pending_marks)."""
     return _pipe_bars(p, log, "OL") + _pending_marks(p, log, "OL")
 
 
@@ -450,5 +626,5 @@ def rule_gol_ext_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 def rule_gol_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """GOL pipe opening bars + hoops."""
-    return _pipe_bars(p, log, "GOL")
+    """GOL pipe opening bars + hoops; then the DRAFT marks (see _pending_marks)."""
+    return _pipe_bars(p, log, "GOL") + _pending_marks(p, log, "GOL")
