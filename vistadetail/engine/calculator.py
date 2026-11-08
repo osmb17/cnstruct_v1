@@ -114,7 +114,13 @@ def generate_barlist(
     # Dane, 8-11-26: his 4-unit list came back with 1-unit quantities.
     _apply_structure_count(all_bars, params, log)
 
-    # ── 3b. Assign numeric marks to bent bars (400-series, 500-series…) ──
+    # ── 3b. Template row order, then numeric marks (400-series, S400…) ───
+    # Marks are positional, so the order is fixed first. Reordering only
+    # permutes the list; a row's contents never change here.
+    ordered = template.order_rows(all_bars)
+    if sorted(map(id, ordered)) != sorted(map(id, all_bars)):
+        raise RuntimeError(f"{template.name}: order_rows must permute the rows, not change them")
+    all_bars = list(ordered)
     _apply_numeric_marks(all_bars)
 
     # ── 3c. Populate Ref column from source_rule lookup ──────────────────
