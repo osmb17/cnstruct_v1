@@ -239,6 +239,18 @@ describe('Phase 1A: persistent detailer-reviewed barlist', () => {
     expect(screen.queryByText(/Reviewed barlist restored/)).toBeNull()
   })
 
+  it('the CNSTRUCT mark unfolds a generated structure back to the template picker', async () => {
+    api.listHistory.mockResolvedValue([SAVED])
+    api.loadHistory.mockResolvedValue(savedRun({ status: 'current', approved_id: 'appr-1',
+      source_run_id: 'run-A', source_input_revision: 'rev-A', rows: approvedRows() }))
+    await mount()
+    await reopen()
+    await screen.findByRole('button', { name: 'Edit dimensions' })          // folded: picker hidden
+    fireEvent.click(screen.getByRole('button', { name: /back to the structure templates/i }))
+    expect(await screen.findByRole('button', { name: 'Hide dimensions' })).toBeTruthy()  // unfolded
+    expect(await screen.findByRole('navigation', { name: 'Structure selection' })).toBeTruthy()
+  })
+
   it('Generate over a reviewed barlist warns first; cancel keeps it, continue replaces it', async () => {
     api.listHistory.mockResolvedValue([SAVED])
     api.loadHistory.mockResolvedValue(savedRun({ status: 'current', approved_id: 'appr-1',

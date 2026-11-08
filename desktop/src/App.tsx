@@ -218,6 +218,9 @@ export default function App() {
   // opens), so the next click picks a template.
   function goToTemplates() {
     if (mode !== 'classic') changeMode('classic')
+    // A generated structure folds the input column (and with it the picker) into
+    // the summary header; unfold it or the open menu would be off screen.
+    setInputsOpen(true)
     browseStructures({})
   }
   function activateClassicTemplate(name: string) {
