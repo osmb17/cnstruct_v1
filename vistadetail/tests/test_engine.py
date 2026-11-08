@@ -1073,6 +1073,8 @@ class TestTableBWeights:
             params = dict(params, num_structures=1)
             rows = generate_barlist(TEMPLATE_REGISTRY[tpl_name], params,
                                     log, call_ai=False)
+            from vistadetail.engine.schema import is_draft_row
+            rows = [r for r in rows if not is_draft_row(r)]     # verified rows only
             ours = self._weight_lb(rows)
             expected = table_b_expected_lb(key, params["y_dim_ft"])
             assert expected, f"no Table B row for {key}"
@@ -7262,13 +7264,15 @@ class TestOLGOLFloorZBar:
     def test_asa_carries_c_d_e_k(self):
         """aSa gets every Type 16 letter the bar has (no H column exists)."""
         from web.exporters import make_release_xml
+        # DRAFT gate (2026-11-08): the Z-bar is unverified, so the shop
+        # release refuses it; the letters still reach the barlist row
+        from web.exporters import ReleaseWithheldError
         rows = self._rows()
         tpl = TEMPLATE_REGISTRY["OL Inlet"]
-        xml = make_release_xml(rows, {}, tpl.name, {"Project": "Z"})
-        item = next(i for i in re.findall(r"<Item>.*?</Item>", xml, flags=re.S)
-                    if "<BendID>16</BendID>" in i)
-        dims = dict(re.findall(r"<DimID>([A-Z])</DimID>\s*<Length>([^<]*)<", item))
-        assert dims == {"C": "1-8", "D": "5-1", "E": "1-3", "K": "3-1"}
+        with pytest.raises(ReleaseWithheldError, match="DRAFT"):
+            make_release_xml(rows, {}, tpl.name, {"Project": "Z"})
+        z = next(b for b in rows if b.bend_type == "16")
+        assert (z.leg_c_in, z.leg_e_in) == (20.0, 15.0)
 
 
 class TestOLGOLDraftMarks:

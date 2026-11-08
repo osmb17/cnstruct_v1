@@ -129,7 +129,8 @@ def test_wall_rows_say_verts_not_interior():
 def test_asa_release_lists_rows_in_barlist_order():
     from xml.etree import ElementTree as ET
     from web.exporters import make_release_xml
-    bars = _run(DANE_0914)
+    from vistadetail.engine.schema import is_draft_row
+    bars = [b for b in _run(DANE_0914) if not is_draft_row(b)]   # drafts never reach aSa
     xml = make_release_xml(bars, {}, JUNCTION, {"Job #": "T", "Unit": "JS-1"})
     ns = {"a": "http://www.rebarsoftware.com/xml"}
     items = ET.fromstring(xml.encode()).findall(".//a:Item", ns)
