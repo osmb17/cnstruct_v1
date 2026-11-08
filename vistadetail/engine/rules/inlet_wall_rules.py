@@ -1478,8 +1478,7 @@ def rule_g2exp_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
             notes=_t14_notes(e),
             source_rule="rule_g2exp_hoops",
             review_flag=(("T14 C = T and E floored to the inch, calibrated to Ds 8 J "
-                          "— verify next size. ") if exp_top else "")
-                        + _T14_A_OPEN,
+                          "— verify next size") if exp_top else ""),
         ))
 
     return bars

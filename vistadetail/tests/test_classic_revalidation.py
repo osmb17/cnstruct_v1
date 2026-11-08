@@ -63,6 +63,7 @@ def _structure(client, template, inputs=None, edit=None):
     bars = copy.deepcopy(run["bars"])
     if edit:
         edit(bars)
+    bars = [b for b in bars if not str(b.get("review_flag") or "").lstrip().upper().startswith("DRAFT")]   # DRAFT rows struck (DRAFT gate)
     r = client.post("/api/history/approve", json={**body, "run_id": rid, "bars": bars, "edited_by": "QA",
                                                   "source_input_revision": run["source_input_revision"]})
     assert r.status_code == 200, r.text

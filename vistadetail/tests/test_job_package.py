@@ -54,6 +54,8 @@ def _save(client, template, run, inputs=None, run_id=None, job=JOB):
 
 
 def _approve(client, template, run, bars, run_id=None, inputs=None, job=JOB):
+    # Review & Correct: DRAFT rows are struck before approval (DRAFT gate)
+    bars = [b for b in bars if not str(b.get("review_flag") or "").lstrip().upper().startswith("DRAFT")]
     body = {"template": template, "inputs": inputs or {}, "job_info": job, "bars": bars,
             "edited_by": "QA", "source_run_id": run["source_run_id"],
             "source_input_revision": run["source_input_revision"],
