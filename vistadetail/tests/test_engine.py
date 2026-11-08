@@ -3036,7 +3036,7 @@ class TestG2ExpInletHoops:
       HP1 (S6): gut=30\", stock=2*30+11.5=71.5\" (5'-11 4/8\"),
         qty=CEIL(yb/5)=CEIL(90/5)=18
       HP2 (T14 notched): E=25\", C=E-2=23\"
-        T14 fixed dims: B=4\"(fixed) C=E-2=23\"(var) D=8\"(fixed) E=25\"(notes) F=6\"(notes) G=5\"(fixed)
+        T14 chart letters: B=4\"(fixed) C=E-2=23\"(var) D=8\"(fixed) E=25\"(var) F=6\"(fixed) G=5\"(fixed)
         Leg mapping (corrected per Dane): leg_a=None leg_b=4\" leg_c=23\" leg_d=8\" leg_g=5\"
         Stock = B+C+D+E+F+G - 6×per_90(#5) = 4+23+8+25+6+5 - 7.5 = 71-7.5 = 63.5\"
         qty=2×CEIL(xb/5)=2×CEIL(62/5)=26
@@ -3096,41 +3096,37 @@ class TestG2ExpInletHoops:
         hp2 = next(b for b in bars if b.mark == "HP2")
         assert hp2.qty == 26
 
-    def test_hp2_leg_a_t14_b(self, p, log):
-        """HP2 A col → T14 B = 4\" (tab width, fixed — Dane Rios sketches 2026-05)."""
+    def test_hp2_legs_on_t14_chart_letters(self, p, log):
+        """Every T14 value sits under its own chart letter (Dane 5-8: outputs
+        B..G; Pinnacle uses the same letters). A, the closing tail, is blank.
+        E = 25\" here, so C = E - 2\" = 23\"."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_a_in == pytest.approx(4.0)
+        assert hp2.leg_a_in is None
+        assert (hp2.leg_b_in, hp2.leg_c_in, hp2.leg_d_in, hp2.leg_e_in,
+                hp2.leg_f_in, hp2.leg_g_in) == pytest.approx(
+            (4.0, 23.0, 8.0, 25.0, 6.0, 5.0))
 
-    def test_hp2_leg_b_t14_c(self, p, log):
-        """HP2 B col → T14 C = E-2\" = 25-2 = 23\" (variable top-of-notch span)."""
+    def test_hp2_notch_geometry_closes(self, p, log):
+        """The bigger side is 2\" bigger: D = F + 2\" and E = C + 2\"."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_b_in == pytest.approx(23.0)
+        assert hp2.leg_d_in - hp2.leg_f_in == pytest.approx(2.0)
+        assert hp2.leg_e_in - hp2.leg_c_in == pytest.approx(2.0)
 
-    def test_hp2_leg_c_t14_d(self, p, log):
-        """HP2 C col → T14 D = 8\" (full height, fixed — Dane Rios)."""
+    def test_hp2_c_varies_with_e(self, p, log):
+        """C (= E - 2\") and E follow notch_dim."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_c_in == pytest.approx(8.0)
+        assert hp2.leg_e_in == pytest.approx(p.notch_dim)
+        assert hp2.leg_c_in == pytest.approx(p.notch_dim - 2.0)
 
-    def test_hp2_leg_d_t14_e(self, p, log):
-        """HP2 D col → T14 E = notch_dim = 25\" (variable notch depth)."""
+    def test_hp2_notes_carry_e_and_f(self, p, log):
+        """Table/PDF/CSV/XLSX have no E or F column, so the notes carry both."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_d_in == pytest.approx(25.0)
-
-    def test_hp2_leg_g_fixed(self, p, log):
-        """HP2 G col → T14 G = 5\" (notch horizontal extent, fixed — Dane Rios)."""
-        bars = rule_g2exp_hoops(p, log)
-        hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_g_in == pytest.approx(5.0)
-
-    def test_hp2_b_varies_with_e(self, p, log):
-        """leg_b (T14 C = E-2) varies with notch_dim — E=25\" → C=23\"."""
-        bars = rule_g2exp_hoops(p, log)
-        hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_b_in == pytest.approx(p.notch_dim - 2.0)
+        assert "E" in hp2.notes and "2'-1\"" in hp2.notes
+        assert "F" in hp2.notes and "0'-6\"" in hp2.notes
 
 
 # ---------------------------------------------------------------------------
@@ -3403,11 +3399,16 @@ class TestG2ExpTopDs8JGold:
         assert b.leg_b_in == pytest.approx(20.0)
 
     def test_notched_hoops(self, bars):
-        """mk 502: 30 x T14, A 0'-4\" B 0'-10\" C 0'-8\" D 1'-1\" G 0'-5\"."""
+        """mk 502: 30 x T14, B 0'-4\" C 0'-10\" D 0'-8\" E 1'-1\" F 0'-6\" G 0'-5\".
+
+        The Ds 8 J sheet is a marked-up CNSTRUCT screenshot whose A/B/C/D/G
+        columns held these values one letter early; they now sit on the T14
+        chart letters (Dane 5-8), A blank."""
         b = self._one(bars, "rule_g2exp_hoops", shape="T14")
         assert b.qty == 30
-        assert (b.leg_a_in, b.leg_b_in, b.leg_c_in, b.leg_d_in, b.leg_g_in) == (
-            4.0, 10.0, 8.0, 13.0, 5.0)
+        assert b.leg_a_in is None
+        assert (b.leg_b_in, b.leg_c_in, b.leg_d_in, b.leg_e_in, b.leg_f_in,
+                b.leg_g_in) == (4.0, 10.0, 8.0, 13.0, 6.0, 5.0)
 
     def test_reg_hoops(self, bars):
         """mk 501: S6 legs 0'-5 1/2\" 2'-5\" 0'-6 1/2\" 2'-5\" 0'-5 1/2\"."""
@@ -3594,8 +3595,8 @@ class TestG2ExpandedGoldCorpus:
         # hoops: HP1 prints L1 (S6 B/D legs), HP2 prints E (T14 E column)
         assert bars["HP1"].leg_b_in == pytest.approx(gold["HP1"][1]), f"{sheet} HP1 L1"
         assert bars["HP1"].leg_d_in == pytest.approx(gold["HP1"][1]), f"{sheet} HP1 L1"
-        assert bars["HP2"].leg_d_in == pytest.approx(gold["HP2"][1]), f"{sheet} HP2 E"
-        assert bars["HP2"].leg_b_in == pytest.approx(gold["HP2"][1] - 2.0), f"{sheet} HP2 C"
+        assert bars["HP2"].leg_e_in == pytest.approx(gold["HP2"][1]), f"{sheet} HP2 E"
+        assert bars["HP2"].leg_c_in == pytest.approx(gold["HP2"][1] - 2.0), f"{sheet} HP2 C"
         # A/B bars: U-bar span + 8" tails
         for mark in ("A1", "B1", "A2", "B2"):
             assert bars[mark].leg_b_in == pytest.approx(gold[mark][1]), f"{sheet} {mark}"
