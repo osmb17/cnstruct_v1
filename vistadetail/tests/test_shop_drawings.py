@@ -1046,8 +1046,15 @@ class TestGTZeroMarks:
             gallery = diagram_gallery.render_gallery(
                 t.name, diagram_gallery.add_diagram_annotations(raw))
         names = [v["name"] for v in gallery]
-        assert names == list(self.VIEWS_OF[template]), names
-        for v in gallery:
+        # 2026-11-08: each type's own D72D box section follows the three
+        # no-steel views (TestGTBoxSections); the zero-mark rule holds for
+        # these three exactly as reviewed
+        n = len(self.VIEWS_OF[template])
+        assert names[:n] == list(self.VIEWS_OF[template]), names
+        assert len(names) == n + 1 and names[-1] in {
+            "Section B-B (D72D)", "Section C-C (D72D)",
+            "Section D-D (D72D)", "Section E-E (D72D)"}, names
+        for v in gallery[:n]:
             assert not (v.get("zones") or {}), (v["name"], v.get("zones"))
             assert v.get("png")
         # the live T / H slots stay on the plan; no zone can be added on a
@@ -1735,7 +1742,7 @@ class TestOLGOLStandardPlan:
     live L / T / H ride in the note block."""
 
     @pytest.mark.parametrize("name,first_section", [("OL Inlet", "Section D-D (D72A)"),
-                                                    ("GOL Inlet", "Section G-G (D72A)")])
+                                                    ("GOL Inlet", "Section C-C (D72A)")])
     def test_plan_loads_first(self, name, first_section):
         t = TEMPLATE_REGISTRY[name]
         raw = {f.name: f.default for f in t.inputs if f.default is not None}
@@ -1772,13 +1779,14 @@ class TestOLGOLStandardPlan:
 
 
 class TestGOLSectionGG:
-    """GOL Section G-G (D72A), PROVISIONAL 2026-11-08: the only GOL view.
-    E-E waits on the box-size question (D72A 4'-6" interior vs the engine's
-    3'-0") and C-C on the Z-bar, so neither may be registered yet."""
+    """GOL Section G-G (D72A), PROVISIONAL 2026-11-08. E-E still waits on the
+    box-size question (D72A 4'-6" interior vs the engine's 3'-0"), so it may
+    not be registered; C-C and F-F joined G-G on 2026-11-08 (2D coverage)."""
 
-    def test_only_g_g_is_registered(self):
+    def test_sheet_order_without_e_e(self):
         names = [n for n, _fn in diagram_gen._SECTION_VIEW_FN["GOL Inlet"]]
-        assert names == ["Section G-G (D72A)"]
+        assert names == ["Section C-C (D72A)", "Section F-F (D72A)", "Section G-G (D72A)"]
+        assert not any("E-E" in n for n in names)
 
     @pytest.mark.parametrize("pipe", [0, 30])
     def test_every_gol_row_is_mapped_explicitly(self, pipe):
@@ -2001,3 +2009,150 @@ def test_end_on_mat_dot_is_clear_of_the_vertical_bar_line(template, view):
     items, _ = _d72e_sheet(template, view)
     assert items["400"]["ax"] - items["S601"]["ax"] > 8, (
         items["S601"]["ax"], items["400"]["ax"])
+
+
+class TestGOLSectionsCCandFF:
+    """GOL Sections C-C and F-F (D72A), 2026-11-08 2D-coverage cycle 1.
+
+    C-C is drawn to the engine's Z-bar (zbar_dims), like the OL Z-bar page:
+    the page cannot disagree with the barlist. F-F is the one D72A F-F, cut
+    from both plans, so GOL reuses the traced OL page with its own title."""
+
+    @staticmethod
+    def _spy(monkeypatch, ext_len):
+        calls = {}
+        orig = diagram_gen.zone
+
+        def spy(ax, name, x, y, *a, **k):
+            calls[name] = (x, y, k.get("kind"), k.get("segment"))
+            return orig(ax, name, x, y, *a, **k)
+
+        monkeypatch.setattr(diagram_gen, "zone", spy)
+        params = TEMPLATE_REGISTRY["GOL Inlet"].input_defaults()
+        params["ext_length_ft"] = ext_len
+        monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS", params)
+        return calls, params
+
+    @pytest.mark.parametrize("ext_len", ["7", "10"])
+    def test_cc_anchors_sit_on_drawn_steel(self, monkeypatch, ext_len):
+        from vistadetail.engine.rules.ol_gol_inlet_rules import zbar_dims
+        got, params = self._spy(monkeypatch, ext_len)
+        assert diagram_gen._sect_gol_cc() is not None
+        diagram_gen.take_hotspots(); diagram_gen.take_zones()
+        assert set(got) == {"wall_upper", "wall_lower", "wall_perimeter", "floor_across",
+                            "floor", "ext_floor_slope", "ext_floor_dots"}
+        xb_l = diagram_gen._OS_CLEAR_IN + 0.5
+        assert got["wall_perimeter"][0] == pytest.approx(xb_l)
+        assert got["wall_upper"][1] > got["wall_lower"][1] > diagram_gen._OS_SLAB_MIN_IN
+        # the Z-bar tag lies ON the drawn bar, whose run/rise are the engine's
+        x, y, kind, seg = got["ext_floor_slope"]
+        x0, y0, x1, y1 = seg
+        z = zbar_dims(float(ext_len) * 12.0, float(params["y_dim_ft"]) * 12.0, 20.0)
+        assert (x1 - x0, y1 - y0) == (pytest.approx(z["run"]), pytest.approx(z["rise"]))
+        assert y == pytest.approx(y0 + (x - x0) * (y1 - y0) / (x1 - x0))
+        # the U-bar dots sit just under the Z-bar line
+        fx, fy = got["ext_floor_dots"][:2]
+        assert 0 < y0 + (fx - x0) * (y1 - y0) / (x1 - x0) - fy < 3.0
+
+    def test_cc_returns_none_when_the_engine_emits_no_z_bar(self):
+        assert diagram_gen._gol_section_cc_png(title="t", t_in=6.0, h_in=30.0,
+                                               ext_len_ft=7.0) is None
+
+    def test_ff_is_the_shared_d72a_cut(self, monkeypatch):
+        got, _ = self._spy(monkeypatch, "7")
+        assert diagram_gen._sect_gol_ff() is not None
+        diagram_gen.take_hotspots(); diagram_gen.take_zones()
+        assert set(got) == {"ext_wall_dots", "ext_floor_dots", "ext_u_bar"}
+
+    def test_zone_map_per_view(self):
+        def on(view):
+            return {k.split("|")[1]: v[0][0]
+                    for k, v in bar_zones.zone_map_all("GOL Inlet", view).items()}
+        assert on("Section C-C (D72A)") == {
+            "BM1": "floor", "BM2": "floor_across", "VB": "wall_perimeter",
+            "HWT": "wall_upper", "HWB": "wall_lower",
+            "EZ": "ext_floor_slope", "EU": "ext_floor_dots"}
+        assert on("Section F-F (D72A)") == {
+            "EL": "ext_wall_dots", "EZ": "ext_floor_dots", "EU": "ext_u_bar"}
+        # top slab, end wall and the inferred DRAFT rows carry no leader
+        for view in ("Section C-C (D72A)", "Section F-F (D72A)", "Section G-G (D72A)"):
+            assert not {"ETL", "ETT", "EHS", "VBC", "EFC", "EEH", "EEV"} & set(on(view))
+
+    @pytest.mark.parametrize("ext_len", ["7", "10"])
+    def test_pdf_ships_c_c_and_f_f_with_their_tags(self, ext_len):
+        t = TEMPLATE_REGISTRY["GOL Inlet"]
+        raw = t.input_defaults()
+        raw["ext_length_ft"] = ext_len
+        gallery = diagram_gallery.render_gallery(
+            "GOL Inlet", diagram_gallery.add_diagram_annotations(raw))
+        names = [v["name"] for v in gallery]
+        assert names == ["Standard Plan (D72A)", "Section C-C (D72A)",
+                         "Section F-F (D72A)", "Section G-G (D72A)"]
+        with contextlib.redirect_stdout(io.StringIO()):
+            bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+        from web.pdf_shopdrawings import build_pages
+        pages = build_pages(gallery, bars, lambda v: bar_zones.zone_map_all("GOL Inlet", v),
+                            "GOL Inlet", 10.0, 7.5)
+        tagged = {p.title: {b.rule_mark for _z, b, _n in p.tagged} for p in pages}
+        assert tagged["Section C-C (D72A)"] == {"BM1", "BM2", "VB", "HWT", "HWB", "EZ", "EU"}
+        assert tagged["Section F-F (D72A)"] == {"EL", "EZ", "EU"}
+
+
+class TestGTBoxSections:
+    """GT1-GT4 box sections (D72D), 2026-11-08 2D-coverage cycle 2: one
+    reinforcement section per type, cut across the curb. Box, mat and wall
+    steel come from the engine's GT table; every tag sits on drawn ink."""
+
+    CUTS = {"GT1": "B-B", "GT2": "C-C", "GT3": "D-D", "GT4": "E-E"}
+
+    @pytest.mark.parametrize("kind", ["GT1", "GT2", "GT3", "GT4"])
+    def test_each_type_registers_its_own_section_after_a_a(self, kind):
+        names = [n for n, _ in diagram_gen._SECTION_VIEW_FN[f"{kind} Inlet"]]
+        assert names == ["Section A-A (D72D)", f"Section {self.CUTS[kind]} (D72D)"]
+
+    @pytest.mark.parametrize("kind", ["GT1", "GT2", "GT3", "GT4"])
+    def test_anchors_sit_on_engine_geometry(self, monkeypatch, kind):
+        from vistadetail.engine.rules.gt_inlet_rules import _GT_CFG
+        got = {}
+        orig = diagram_gen.zone
+
+        def spy(ax, name, x, y, *a, **k):
+            got[name] = (x, y, k.get("kind"))
+            return orig(ax, name, x, y, *a, **k)
+
+        monkeypatch.setattr(diagram_gen, "zone", spy)
+        cfg = _GT_CFG[kind]
+        t, w = cfg["t_nom"], cfg["w_int"]
+        assert diagram_gen._gt_box_section_png(kind, t_in=t, h_in=78.0) is not None
+        diagram_gen.take_hotspots(); diagram_gen.take_zones()
+        assert set(got) == {"wall_horiz", "wall_vert", "floor_across", "floor",
+                            "curb_bar", "curb_long"}
+        x_ro = 2 * t + w
+        # wall steel inside the far (grate-side) wall, horizontals outside the verticals
+        assert x_ro - t < got["wall_vert"][0] < got["wall_horiz"][0] < x_ro
+        # mat in the slab, the end-on dots on the engine's spacing grid
+        assert got["floor"][1] == got["floor_across"][1] < diagram_gen._GT_SECTION[kind]["slab"]
+        assert (got["floor"][0] - t - 2.0) / cfg["mat_sp"] == pytest.approx(
+            round((got["floor"][0] - t - 2.0) / cfg["mat_sp"]))
+        # curb steel sits above the grate-side wall top, over the curb-side wall
+        assert got["curb_long"][1] > 78.0 + diagram_gen._GT_SECTION[kind]["slab"]
+        assert got["curb_long"][0] < t + 4.0
+
+    @pytest.mark.parametrize("kind", ["GT1", "GT2", "GT3", "GT4"])
+    def test_pdf_tags_every_row_but_the_width_wall_horizontals(self, kind):
+        name = f"{kind} Inlet"
+        t = TEMPLATE_REGISTRY[name]
+        raw = t.input_defaults()
+        gallery = diagram_gallery.render_gallery(
+            name, diagram_gallery.add_diagram_annotations(raw))
+        with contextlib.redirect_stdout(io.StringIO()):
+            bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+        from web.pdf_shopdrawings import build_pages
+        pages = build_pages(gallery, bars, lambda v: bar_zones.zone_map_all(name, v),
+                            name, 10.0, 7.5)
+        tagged = {p.title: {b.rule_mark for _z, b, _n in p.tagged} for p in pages}
+        assert tagged[f"Section {self.CUTS[kind]} (D72D)"] == {
+            "BM1", "BM2", "VB", "HL", "CV", "CL"}
+        # the three original GT views still draw no steel and carry no tag
+        for v in ("2D Detail", "Standard Plan (D72D)", "Section A-A (D72D)"):
+            assert not tagged.get(v)
