@@ -7159,18 +7159,18 @@ class TestOLGOLFloorZBar:
 
     def test_dims_helper_keeps_the_two_hs_apart(self):
         from vistadetail.engine.rules.ol_gol_inlet_rules import zbar_dims
-        z = zbar_dims(ext_len_in=84.0, h_in=78.0, c_in=18.0)
+        z = zbar_dims(ext_len_in=84.0, h_in=78.0, c_in=20.0)
         assert z["run"] == pytest.approx(48.0)      # 7'-0" + 3" - 3'-3"
         assert z["rise"] == pytest.approx(37.0)     # 6'-6" + 6" - 2'-3" - 20"
         assert z["d"] == pytest.approx(math.hypot(48.0, 37.0))
-        assert (z["c"], z["e"]) == (18.0, 15.0)
+        assert (z["c"], z["e"]) == (20.0, 15.0)
 
     def test_ol_default(self):
-        """OL L=7', H=6'-6", T=6": D = ceil(60.6) = 5'-1", stock 7'-7"."""
+        """OL L=7', H=6'-6", T=6": D = ceil(60.6) = 5'-1", C 20", stock 7'-9"."""
         z = self._z(self._rows())
         assert (z.size, z.shape, z.bend_type) == ("#5", "Z", "16")
-        assert (z.leg_e_in, z.leg_d_in, z.leg_c_in, z.leg_k_in) == (15.0, 61.0, 18.0, 37.0)
-        assert z.length_in == pytest.approx(15 + 61 + 18 - 3.0)   # 2 bends #5
+        assert (z.leg_e_in, z.leg_d_in, z.leg_c_in, z.leg_k_in) == (15.0, 61.0, 20.0, 37.0)
+        assert z.length_in == pytest.approx(15 + 61 + 20 - 3.0)   # 2 bends #5
         assert z.qty == 7                     # floor(2'-6" span / 5) + 1
         assert "H(=L+3\"-3'-3\"=4'-0\")" in z.notes          # the run rides in notes
         assert z.review_flag
@@ -7179,10 +7179,10 @@ class TestOLGOLFloorZBar:
         """The 7-31 reference geometry (H=6'-0", L=7'): rise 31", D 4'-10"."""
         z = self._z(self._rows(y_dim_ft=6.0, ext_length_ft=7.0))
         assert (z.leg_k_in, z.leg_d_in) == (31.0, 58.0)    # ceil(57.14)
-        assert z.length_in == pytest.approx(15 + 58 + 18 - 3.0)
+        assert z.length_in == pytest.approx(15 + 58 + 20 - 3.0)
 
     def test_c_is_a_choice_not_hardcoded(self):
-        """C = 1'-6" or 2'-0" ("either"); L=21' with T=9" widens the span."""
+        """C = 20" (usual) or 2'-0" (Waldo 2026-11-07); L=21' with T=9" widens the span."""
         z = self._z(self._rows(ext_length_ft=21.0, zbar_c_in=24))
         assert z.leg_c_in == 24.0
         assert z.leg_d_in == 220.0                           # ceil(hypot(216, 37))
@@ -7204,8 +7204,9 @@ class TestOLGOLFloorZBar:
 
     def test_c_outside_the_two_choices_is_not_used(self, capsys):
         """Float choices are not enforced upstream, so the rule refuses a C
-        that is neither 1'-6" nor 2'-0" instead of building an unknown leg."""
-        rows = self._rows(zbar_c_in=20)
+        that is neither 20" nor 2'-0" (e.g. the earlier 1'-6") instead of
+        building an unknown leg."""
+        rows = self._rows(zbar_c_in=18)
         assert not [r for r in rows if r.bend_type == "16"]
         assert "not one of the documented end legs" in capsys.readouterr().out
 
@@ -7218,4 +7219,4 @@ class TestOLGOLFloorZBar:
         item = next(i for i in re.findall(r"<Item>.*?</Item>", xml, flags=re.S)
                     if "<BendID>16</BendID>" in i)
         dims = dict(re.findall(r"<DimID>([A-Z])</DimID>\s*<Length>([^<]*)<", item))
-        assert dims == {"C": "1-6", "D": "5-1", "E": "1-3", "K": "3-1"}
+        assert dims == {"C": "1-8", "D": "5-1", "E": "1-3", "K": "3-1"}

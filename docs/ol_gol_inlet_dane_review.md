@@ -167,16 +167,22 @@ both OL and GOL.
 | Leg | Rule | OL default (L=7', H=6'-6") |
 |---|---|---|
 | E | 15" always (= Note 5) | 1'-3" |
-| C | 1'-6" or 2'-0", "whatever". New input `zbar_c_in`, default 1'-6" | 1'-6" |
+| C | 20" usually, or 2'-0" (Waldo 2026-11-07). Input `zbar_c_in`, default 20" | 1'-8" |
 | run (chart **H**) | L + 3" − 3'-3" ("from bottom") | 4'-0" |
 | rise (chart **K**) | H + 6" (top) − 2'-3" − 20" | 3'-1" |
 | D | √(run² + rise²), rounded up to the inch | 5'-1" (60.6") |
-| stock | E + D + C − 2 bends (#5) | 7'-7" |
+| stock | E + D + C − 2 bends (#5) | 7'-9" |
 
 **A note on the letters.** The notes write both the run and the inlet height
 as "H"; the code keeps them separate. With C and E vertical, the Type 16
 chart's H (offset across the legs) is the horizontal run and K (offset along
 the legs) is the vertical rise, so the notes' letters agree with the chart.
+
+**Answered by Waldo 2026-11-07**
+- **"Usually 20"" was the tail, not the run.** E stays 15"; C is 20" usually, or 2'-0". This replaces the earlier 1'-6"/2'-0" choice, so question 1 below no longer has a 20" run to reconcile.
+- **Count:** keep floor(extension bar span / 5) + 1.
+- **Slope:** Waldo isn't sure. D72A marks the floor "10% **Min**", which is a minimum, so the steeper floor the rise rule gives (37" in 48" at L = 7', H = 6'-6") still complies. The rules stay as written and are flagged for Dane.
+- **The "L + 3" + 3" + 2' tail" bar:** this formula leaves out the right-angle legs drawn on the same sketch, so it isn't the bar's full length. It is still not emitted (see question 3).
 
 **Open — for Dane**
 1. **Which L the run uses.** D72A dimensions L from the box's outer face to
