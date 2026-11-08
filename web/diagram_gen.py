@@ -6451,7 +6451,7 @@ _OL_BAR_COVER_IN = 2.0
 
 
 def _ol_section_bb_png(*, title: str, t_in: float, h_in: float, ext_len_ft: float,
-                       c_in: float = 18.0, h_ft: float | None = None,
+                       c_in: float = 20.0, h_ft: float | None = None,
                        zones: bool = True) -> bytes | None:
     """D72A Section B-B for the OL, in inches: box outline + the sloped
     extension, with the Type 16 floor Z-bar drawn to its engine dimensions."""
@@ -6556,9 +6556,9 @@ def _sect_ol_bb() -> bytes | None:
         ext = float(_LIVE_PARAMS.get("ext_length_ft", 7.0))
         t_in = _ol_t_in(ext, _LIVE_PARAMS.get("wall_thick_in", 6.0))
         h_ft = float(_LIVE_PARAMS.get("y_dim_ft", 6.5))
-        c_in = float(_LIVE_PARAMS.get("zbar_c_in", 18.0))
+        c_in = float(_LIVE_PARAMS.get("zbar_c_in", 20.0))
     except (TypeError, ValueError):
-        ext, t_in, h_ft, c_in = 7.0, 6.0, 6.5, 18.0
+        ext, t_in, h_ft, c_in = 7.0, 6.0, 6.5, 20.0
     return _ol_section_bb_png(title="SECTION B-B (D72A)", t_in=t_in, h_in=h_ft * 12.0,
                               ext_len_ft=ext, c_in=c_in, h_ft=h_ft)
 
