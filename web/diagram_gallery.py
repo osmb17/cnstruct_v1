@@ -111,8 +111,33 @@ def render_gallery(template_name: str,
     return views
 
 
+# Isometric views ON HOLD (Waldo, 2026-11-07): Classic's effort goes to
+# complete, accurate 2D sections first, and no isometric has been reviewed
+# against its standard plan or approved for the shop package. They are kept
+# out of the gallery -- so out of the app's view navigation AND the PDF shop
+# sheets -- without touching their code: web/iso_dispatch.get_iso_live and the
+# per-template *_iso.py renderers still work, and restoring one is deleting
+# its line here. Inventory and restore notes: docs/isometrics_on_hold.md.
+ISO_ON_HOLD: dict[str, str] = {
+    "L Headwall":            "not reviewed against D89A/D89B",
+    "Straight Headwall":     "not reviewed against D89A/D89B",
+    "Box Culvert":           "not reviewed against D80",
+    "Double Box Culvert":    "not reviewed against D81",
+    "Junction Structure":    "not reviewed against D91A/D91B",
+    "G2 Inlet":              "not reviewed against D72B",
+    "G2 Inlet Top":          "not reviewed against D72B",
+    "G2 Expanded Inlet":     "not reviewed against D72B/D72C",
+    "G2 Expanded Inlet Top": "not reviewed against D72B/D72C",
+    "Box Culvert Wingwall":  "not reviewed against D84/D85",
+    "Retaining Wall Type 1": "not reviewed against B3-1A/B/C",
+}
+
+
 def _render_iso(template_name: str, params_raw: dict[str, Any]) -> bytes | None:
-    """3D isometric PNG for the template + inputs, or None (no iso / render fail)."""
+    """3D isometric PNG for the template + inputs, or None (no iso / render
+    fail / the template's isometric is ON HOLD, see ISO_ON_HOLD)."""
+    if template_name in ISO_ON_HOLD:
+        return None
     try:
         from web import iso_dispatch
         return iso_dispatch.get_iso_live(template_name, params_raw)

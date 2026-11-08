@@ -518,6 +518,54 @@ def _is_long_tail_u(bar) -> bool:
 KEEP_BEND_TYPE_RULES = frozenset({"rule_cage_rack_braces", "rule_rect_cage_braces"})
 
 
+TYPE17_FORM_UNKNOWN = "bend type 17 form unknown"
+
+
+def type17_missing_letters(shape: str | None, populated: dict[str, Any]) -> list[str]:
+    """Required-letter check for Dane's type 17 (2026-10-23 convention).
+
+    Type 17 carries two layouts and only the bar shape tells them apart:
+    an L uses B = short leg, C = long leg with D intentionally blank; a U uses
+    B / D = tails and C = body. So D is required only on a U-shaped 17, and
+    B and C on either; an L-shaped 17 must also leave D blank (owner
+    convention 2026-11-06). Any other shape (blank, "Str", "Hook", a gold row
+    with no Shape) names neither form: it is flagged ``TYPE17_FORM_UNKNOWN`` for
+    review (owner 2026-11-06), and the form is never inferred from whether D is
+    filled. B and C, required by both forms, are still checked; D is not judged.
+    Returns warnings (flag only).
+    """
+    sh = (shape or "").strip()
+    out: list[str] = []
+    if sh == "L":
+        required = ("B", "C")
+    elif sh == "U":
+        required = ("B", "C", "D")
+    else:
+        required = ("B", "C")
+        out.append(f"{TYPE17_FORM_UNKNOWN}: shape {sh or '(blank)'!r} is neither L nor U; "
+                   "review which form this bar is")
+    # Callers key legs by BarRow attribute ("leg_b_in") or by letter ("B"); read both.
+    legs = {BARROW_LEG_LETTERS.get(a, a): v for a, v in populated.items()
+            if v is not None and (a in BARROW_LEG_LETTERS or a in BARROW_LEG_LETTERS.values())}
+    missing = [L for L in required if L not in legs]
+    if missing:
+        who = f"{sh}-bar" if sh in ("L", "U") else "bar"
+        return out + [f"bend type 17 {who} missing required col {','.join(missing)}"]
+    if sh == "L":
+        # An L has two legs: D stays blank (owner convention 2026-11-06). A D on
+        # an L-shaped 17 is flagged, never dropped or moved.
+        if "D" in legs:
+            out.append(f"bend type 17 L-bar must leave D blank (D={legs['D']})")
+        # B = short leg, C = long leg (Dane 2026-10-23): a swapped pair is flagged,
+        # never corrected. A U has no confirmed ordering (a body may be shorter).
+        try:
+            if float(legs["B"]) > float(legs["C"]):
+                out.append(f"bend type 17 L-bar: B={legs['B']} (short leg) exceeds C={legs['C']} (long leg)")
+        except (TypeError, ValueError):
+            out.append(f"bend type 17 L-bar: B={legs['B']} / C={legs['C']} not numeric")
+    return out
+
+
 def to_dane_bend_type(bar) -> bool:
     """Relabel *bar* in place to Dane's 2026-10-23 bend types.
 

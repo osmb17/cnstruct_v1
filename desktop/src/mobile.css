@@ -556,3 +556,7 @@
 .m-job-confirm { display: flex; }
 .m-job-confirm .m-job-del { font-size: 0.8rem; font-weight: 600; }
 .m-job-del.is-confirm { color: var(--cn-redline); }
+
+/* The job line stays off the one-row phone workspace bar; the job panel is one
+   tap away under Edit. */
+.app.is-phone.mode-classic .layout.is-detailing .ws-job { display: none; }

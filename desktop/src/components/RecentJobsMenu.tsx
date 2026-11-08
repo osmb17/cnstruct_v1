@@ -53,17 +53,21 @@ export default function RecentJobsMenu({ jobs, currentId, onOpenMenu, onOpenJob,
     list[next].focus()
   }
 
+  const sameKey = (e: RecentJob['entry']) => `${e.project ?? ''}\u0000${e.job_number ?? ''}\u0000${e.template}`
+  const repeats = new Map<string, number>()
+  for (const { entry } of jobs) repeats.set(sameKey(entry), (repeats.get(sameKey(entry)) ?? 0) + 1)
+
   return (
     <div className="recent-jobs" ref={root} onKeyDown={onKeyDown}>
-      <button ref={button} type="button" className="recent-jobs-btn" onClick={toggle}
-        aria-haspopup="menu" aria-expanded={open} title="Recently opened jobs">
-        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-          strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {/* A bare clock (owner sketch 2026-11-07): no box, no label on screen;
+          the accessible name still says what it is. */}
+      <button ref={button} type="button" className="recent-jobs-btn recent-jobs-icon" onClick={toggle}
+        aria-haspopup="menu" aria-expanded={open} aria-label="Recent jobs" title="Recent jobs">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+          strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="8" cy="8" r="6.2" />
           <path d="M8 4.6V8l2.4 1.5" />
         </svg>
-        Recent
-        <span className="recent-jobs-caret" aria-hidden="true">▾</span>
       </button>
       {open && (
         <div className="recent-jobs-menu" role="menu" aria-label="Recent jobs">
@@ -73,7 +77,10 @@ export default function RecentJobsMenu({ jobs, currentId, onOpenMenu, onOpenJob,
             const isCurrent = entry.id === currentId
             const name = entry.project || entry.template
             const when = touchedAt != null ? relativeTime(touchedAt) : `saved ${savedDate(entry.created_at)}`
-            const meta = [entry.project ? entry.template : null,
+            // Two instances of one structure in one job read the same otherwise;
+            // number them the way the job panel does (#<saved id>).
+            const kind = repeats.get(sameKey(entry))! > 1 ? `${entry.template} · #${entry.id}` : entry.template
+            const meta = [entry.project ? kind : (kind !== entry.template ? `#${entry.id}` : null),
               entry.job_number ? `Job ${entry.job_number}` : null, when].filter(Boolean).join(' · ')
             return (
               <button key={entry.id} type="button" role="menuitem"
