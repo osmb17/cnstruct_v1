@@ -189,7 +189,9 @@ describe('Circular Cage: Apply to Inputs and values the detailer entered', () =>
     expect((await screen.findByTestId('kept-ring_bar_size')).textContent)
       .toContain('The callout says #3; the form keeps your typed #5')
     expect(ringSize().value).toBe('#5')
-    expect(generateBtn().disabled).toBe(true)            // the conflict holds Generate
+    // The conflict holds Generate. The hold reaches App through CageCallout's
+    // onPendingChange effect, one render after the kept item appears: wait.
+    await waitFor(() => expect(generateBtn().disabled).toBe(true))
   })
 
   it('an untouched default is still filled from the callout', async () => {
