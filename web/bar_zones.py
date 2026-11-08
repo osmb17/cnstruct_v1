@@ -1110,6 +1110,7 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # strokes on any sheet yet (the plan's short stubs resolve onto the
         # pipe outline), so they carry no mark anywhere for now.
         ("rule_junc_hoops",          "JME"):  None,
+        ("rule_junc_hoops",          "JML"):  None,   # S603 extra roof longs; untagged until placed on the plan
         ("rule_junc_main_pipe_bars", "JD1B"): {
             "*": ("pipe_opening", "'a' bars above and below D1 @6\" oc"),
             "Section A-A (D91A)": None, "Section A-A Collar (D91A)": None},

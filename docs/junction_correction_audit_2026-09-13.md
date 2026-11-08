@@ -141,3 +141,12 @@ Total count unchanged (12 at the gold's inputs); six bars shorten from 7'-10"
 to 5'-6". Question for Dane: does the gold list one 12-bar row at 7'-10", or
 two rows? Until then the plan does not mark the verticals beside the ring,
 because the only record that could own that tag says 7'-10".
+
+## Resolved 2026-11-07: S603 / JME split (Waldo answered for Dane's 9-14 markup)
+Waldo confirmed that the manhole extras are separate rows and that every manhole gets them. The proposed split above is now in the engine:
+
+- **JME:** the extra roof a-bars FRONT and BACK. There are floor(36 / a_sp / 2) = 3 per side, × 2 = 6, at a-bar length outer_S − 6" (7'-10" at the 9-14 case). This is his "add 3 each side of manhole" at both 401 callouts ("add 6 extra bars").
+- **JML (new):** the extra roof LONGITUDINALS LEFT and RIGHT, his "S603 extra roof long @6oc". There are floor(36 / 6 / 2) = 3 per side, × 2 = 6, at the roof-longitudinal length: L − 6" (5'-6" at the 9-14 case), or outer_L − 24" in custom mode.
+- **Total:** at the gold inputs it is still 12 bars. The six left/right bars shorten from 7'-10" to 5'-6".
+- **Plan view:** JML is untagged on the plan for now (`bar_zones` → None). The verticals beside the ring can take its mark once the plan anchor is added.
+- **Still open:** the manhole rings 601/602. The engine emits one manhole ring row (JMH, #6 × 2, 42" OD); his markup's second ring mark has no rule yet.

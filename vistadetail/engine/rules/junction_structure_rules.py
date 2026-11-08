@@ -527,6 +527,7 @@ _WALL_HORIZ_SP_IN  = 12   # vertical spacing of horizontal wall bars (@12" per g
 _WALL_HORIZ_EXT_IN = 12   # wall horiz bars extend this far into top AND bottom slab (1'-0")
 _TS_INNER_SP_IN    = 9    # top-slab inner-face longitudinal spacing (@9" oc — Dane gold Piru Canyon 2025)
 _TS_OUTER_SP_IN    = 12   # top-slab outer-face longitudinal spacing (@12" oc — Dane gold Piru Canyon 2025)
+_MH_LONG_EXTRA_SP_IN = 6.0  # "S603 extra roof long @6oc" beside the manhole (Dane 9-14 plan)
 _SLAB_LONG_SP_IN   = 12   # bottom-slab longitudinal bar spacing, EF (@12" per D91A)
 _MH_SEAT_EXT_IN    = 18   # manhole seat extends 1'-6" each side of box on top slab
 _MH_OD_IN          = 42.0 # manhole hoop OD = 36" manhole + 3" each side (D91A)
@@ -729,13 +730,20 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
       Stock = π × OD + 3'-0" lap
       Generated only when side_pipe_dia_in != "None".
 
-    JME — Extra 'a' bars adjacent to manhole (same size as structure 'a' bars):
-      Per D91A Note 12: add bars = half the interrupted reinforcement, 1 each side.
+    JME — Extra 'a' bars beside the manhole, FRONT and BACK (Dane 9-14:
+      "add 3 each side of manhole" at both roof a-bar callouts; Waldo
+      2026-11-07: separate rows, on every manhole):
+      Per D91A Note 12: add bars = half the interrupted reinforcement.
       MH clear dia = _MH_OD_IN − 6" = 36"
-      Interrupted per side = floor(MH_clear / a_sp / 2)
-      Qty = interrupted × 4 sides (left/right/front/back of circular opening)
-      Length = outer_S − 6"  (they span the full outer span like A-bars)
-      Confirmed: Dane gold (a_sp=5"): floor(36/5/2)×4=3×4=12 #4 @ 7'-10" ✓
+      Per side = floor(MH_clear / a_sp / 2) = 3 at a_sp 5"
+      Qty = per side × 2 sides; size a_s; length = outer_S − 6" (a-bar span)
+    JML — Extra roof LONGITUDINALS beside the manhole, LEFT and RIGHT (his
+      "S603 extra roof long @6oc"). A bar left/right of the opening has to
+      run the longitudinal way, so it takes the roof-longitudinal length,
+      not the a-bar's (docs/junction_correction_audit_2026-09-13.md, S603).
+      Per side = floor(MH_clear / 6 / 2) = 3; Qty = per side × 2; #4;
+      length = the roof longitudinal length (standard L − 6", custom outer_L − 24").
+      At the gold case (a_sp 5") the total stays 12 (6 + 6), as before.
       Generated only when has_manhole = "yes".
 
     When has_manhole="no" and side_pipe_dia_in="None": returns [] (no hoops).
@@ -838,26 +846,37 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
         ))
 
     if has_mh:
-        # JME: additional A-bars around manhole opening per D91A Note 12.
-        # Size = a_s (same as structure A-bars).  Length = outer_S − 6" (spans full outer width).
-        # Qty: MH clear dia = _MH_OD_IN − 6 = 36"; interrupted = floor(36/a_sp/2); × 4 sides.
+        # Note 12 extras around the manhole, split by direction (Dane 9-14,
+        # Waldo 2026-11-07): JME front/back a-bars, JML left/right roof longs.
         mh_clear_dia = _MH_OD_IN - 6.0          # 42 − 6 = 36"
         jme_per_side = math.floor(mh_clear_dia / a_sp / 2)
-        jme_qty      = jme_per_side * 4
+        jme_qty      = jme_per_side * 2
         jme_len      = outer_S - 6.0             # outer_S − 3" cover each end
+        jml_per_side = math.floor(mh_clear_dia / _MH_LONG_EXTRA_SP_IN / 2)
+        jml_qty      = jml_per_side * 2
+        jml_len      = (L_in + 2 * t) - 24.0 if is_custom else L_in - 6.0
         log.step(
-            f"JME ({a_s}): MH_clear={mh_clear_dia:.0f}\" / {a_sp} / 2 = {jme_per_side}×4sides={jme_qty}  "
-            f"len=outer_S-6={outer_S:.0f}-6={jme_len:.1f}\"={fmt_inches(jme_len)}",
+            f"JME ({a_s}) front/back: MH_clear={mh_clear_dia:.0f}\" / {a_sp} / 2 = "
+            f"{jme_per_side}×2sides={jme_qty}  len=outer_S-6={fmt_inches(jme_len)};  "
+            f"JML (#4) left/right @{_MH_LONG_EXTRA_SP_IN:.0f}: {mh_clear_dia:.0f}/"
+            f"{_MH_LONG_EXTRA_SP_IN:.0f}/2 = {jml_per_side}×2sides={jml_qty}  "
+            f"len=roof long={fmt_inches(jml_len)}",
             source="JunctionRules",
         )
         log.result("JME", f"{a_s} × {jme_qty} @ {fmt_inches(jme_len)}", source="JunctionRules")
+        log.result("JML", f"#4 × {jml_qty} @ {fmt_inches(jml_len)}", source="JunctionRules")
         rows.append(BarRow(
             mark="JME", size=a_s, qty=jme_qty, length_in=jme_len,
             shape="Str",
-            notes=f"Extra '{a_s}' bars at manhole per Note 12",
+            notes=f"Extra roof 'a' bars at manhole, 3 each side (Note 12)",
             source_rule="rule_junc_hoops",
         ))
-
+        rows.append(BarRow(
+            mark="JML", size="#4", qty=jml_qty, length_in=jml_len,
+            shape="Str",
+            notes=f"Extra roof long. @{_MH_LONG_EXTRA_SP_IN:.0f}\" oc at manhole, each side (Note 12)",
+            source_rule="rule_junc_hoops",
+        ))
     if not has_mh and not has_side:
         log.ok(
             "No manhole and no side pipe — JMH/JPH/JME omitted (JDPH always generated).",

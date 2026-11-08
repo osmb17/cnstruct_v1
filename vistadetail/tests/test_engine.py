@@ -4098,11 +4098,14 @@ class TestJuncHoops:
         assert jme.size == "#4"   # a_s for Span=5' Cover=10' from D91B table
 
     def test_jme_qty_note12_formula(self, log):
-        """JME qty = floor(MH_clear/a_sp/2) × 4 sides = floor(36/5/2)×4 = 12."""
+        """JME (front/back a-bars) = floor(36/5/2)=3 per side × 2 = 6; JML
+        (left/right roof longs @6) = floor(36/6/2)=3 × 2 = 6. Total 12, as the
+        gold count, now split by direction (Dane 9-14, Waldo 2026-11-07)."""
         p   = _js_params({"has_manhole": "yes", "side_pipe_dia_in": "None"})
         bars = rule_junc_hoops(p, log)
         jme = next(b for b in bars if b.mark == "JME")
-        assert jme.qty == 12   # floor(36/5/2)=3 × 4 sides = 12 ✓
+        jml = next(b for b in bars if b.mark == "JML")
+        assert (jme.qty, jml.qty) == (6, 6)
 
     def test_jme_length_outer_s(self, log):
         """JME length = outer_S − 6 (spans full outer width, like A-bars)."""
@@ -4114,7 +4117,25 @@ class TestJuncHoops:
         jme = next(b for b in bars if b.mark == "JME")
         # outer_S = 84 + 2×8 = 100"; outer_S − 6 = 94" = 7'-10"
         assert jme.length_in == pytest.approx(94.0)
-        assert jme.qty == 12   # floor(36/5/2)×4 = 12 ✓ Dane gold
+        assert jme.qty == 6    # 3 each side, front and back (Dane 9-14)
+
+    def test_jml_runs_the_longitudinal_way(self, log):
+        """Dane 9-14 case (span 7', L 6', manhole): the left/right extras are
+        roof longitudinals at L − 6" = 5'-6", not 7'-10" a-bars ("S603")."""
+        p   = _js_params({"span_ft": "7.0", "length_ft": "6.0", "hb_ft": "7.0",
+                           "d1_in": "36", "d2_in": "48",
+                           "has_manhole": "yes", "side_pipe_dia_in": "None"})
+        bars = rule_junc_hoops(p, log)
+        jme = next(b for b in bars if b.mark == "JME")
+        jml = next(b for b in bars if b.mark == "JML")
+        assert (jme.size, jme.qty, jme.length_in) == ("#4", 6, 94.0)
+        assert (jml.size, jml.qty, jml.length_in) == ("#4", 6, 66.0)
+        assert "@6" in jml.notes
+
+    def test_no_manhole_no_extras(self, log):
+        p = _js_params({"has_manhole": "no", "side_pipe_dia_in": "None"})
+        marks = {b.mark for b in rule_junc_hoops(p, log)}
+        assert not marks & {"JME", "JML", "JMH"}
 
     def test_side_pipe_generates_jph(self, log):
         """side_pipe_dia_in=48 produces JPH."""
