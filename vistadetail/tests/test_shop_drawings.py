@@ -1824,3 +1824,15 @@ def test_frozen_control_views_keep_every_box_edge_leader(name, view):
         x, y, elbow = page._tail(it, tip)
         assert elbow is None
         assert (x, y) == _near_on_rect(tip[0], tip[1], (it["x"], it["y"], it["w"], it["h"]))
+
+
+@pytest.mark.parametrize("template,view", [("GO Inlet", "A-A"), ("GDO Inlet", "B-B")])
+def test_end_on_mat_dot_is_clear_of_the_vertical_bar_line(template, view):
+    """The S601 (end-on mat) leader must land on a mat dot the 400 vertical
+    line does not run through; otherwise it reads as a callout on the
+    vertical. GDO B-B already stops its floor-dot search short of the far
+    wall's vertical; GO A-A ran its search through it and picked the corner
+    dot under the 400 line (found 2026-11-06)."""
+    items, _ = _d72e_sheet(template, view)
+    assert items["400"]["ax"] - items["S601"]["ax"] > 8, (
+        items["S601"]["ax"], items["400"]["ax"])
