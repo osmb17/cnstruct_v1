@@ -398,11 +398,17 @@ export default function App() {
   // Touch paging of the drawing gallery: a horizontal swipe on the stage.
   const swipeStart = useRef<{ x: number; y: number } | null>(null)
   // Keep the active view's tab in sight in the phone's view strip, however the
-  // view was reached (tab, swipe, or the gallery reloading).
+  // view was reached (tab, swipe, or the gallery reloading). Scroll the strip
+  // sideways only: scrollIntoView also moved the PAGE to reach the strip below
+  // the fold, which on load pushed the draft banner off screen under the
+  // standard-table picker.
   useEffect(() => {
     if (!isPhone) return
-    document.querySelector('.m-view.is-active')
-      ?.scrollIntoView({ inline: 'center', block: 'nearest' })
+    const tab = document.querySelector<HTMLElement>('.m-view.is-active')
+    const strip = tab?.closest<HTMLElement>('.m-views')
+    if (!tab || !strip) return
+    const offset = tab.getBoundingClientRect().left - strip.getBoundingClientRect().left
+    strip.scrollLeft += offset - (strip.clientWidth - tab.offsetWidth) / 2
   }, [isPhone, viewIdx, views])
 
   // Caltrans standard-plan picker
