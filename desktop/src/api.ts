@@ -624,6 +624,8 @@ export interface HistoryEntry {
   structure_label?: string
   bid_item?: string
   sub_code?: string
+  // Unit typed with the job ('' when none); job_info.Unit on a loaded run.
+  unit?: string
 }
 
 export interface HistoryRun {
