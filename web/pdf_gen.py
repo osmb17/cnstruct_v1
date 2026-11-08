@@ -32,6 +32,73 @@ def _takeoff_maps(bars):
     return sz_qty, sz_lf, sz_wt
 
 
+# Input groups that only take effect while a yes/no mode switch is "yes".
+# Junction "Custom Structural Parameters" (use_custom_params): with the switch
+# at "no" the D91B table drives every bar and these fields keep their form
+# defaults, so printing them names bar sizes, standee and spreader counts that
+# produced nothing on the sheet. Dane struck exactly these off the 2026-09-14
+# junction printout.
+_MODE_GATED_GROUPS: dict[str, str] = {
+    "Custom Structural Parameters": "use_custom_params",
+}
+
+
+def _inactive_mode_fields(template, params_raw: dict) -> set[str]:
+    """Names of inputs whose mode switch is off, the switch included."""
+    off: set[str] = set()
+    for group, switch in _MODE_GATED_GROUPS.items():
+        if str(params_raw.get(switch) or "no").strip().lower() == "yes":
+            continue
+        off |= {f.name for f in template.inputs if f.group == group}
+    return off
+
+
+def page_one_inputs(template, params_raw: dict,
+                    skip: set[str] | None = None) -> list[tuple[str, str, str]]:
+    """(name, label, value) for every input the PDF lists beside the diagram.
+
+    Blank values, names in *skip*, and fields of a mode the user left off are
+    left out; everything else keeps template order.
+    """
+    skip = set(skip or ()) | _inactive_mode_fields(template, params_raw)
+    entries = []
+    for f in template.inputs:
+        if f.name in skip:
+            continue
+        val = params_raw.get(f.name)
+        if val is None or (isinstance(val, str) and not val.strip()):
+            continue
+        lbl = f.label or f.name.replace("_", " ").title()
+        fv = f"{val:g}" if isinstance(val, float) else str(val)
+        entries.append((f.name, lbl, fv))
+    return entries
+
+
+# Page-1 detail height floor (inches) per template. The cap below shrinks the
+# drawing as the barlist grows, and the side list can only ever raise it. The
+# Junction plan printed at 3.0" only because its side list carried the 18
+# inactive custom-mode fields; with those gone it would fall to 2.1" and its
+# Span/D1/D2/L/Hb labels -- the geometry Dane reads off this drawing -- with it.
+# The floor keeps the production scale; no other template moves.
+_DETAIL_MIN_H_IN: dict[str, float] = {
+    "Junction Structure": 3.0,
+}
+
+
+def detail_max_height_in(template_name: str, n_rows: int, side_rows: int) -> float:
+    """Height cap (inches) for the page-1 detail drawing.
+
+    n_rows    -- barlist rows; longer barlists get a shorter drawing so more of
+                 the list fits beside it on sheet 1.
+    side_rows -- rows the side column stacks (pairs when it runs two columns);
+                 the drawing may grow to the height that column takes anyway,
+                 each row being ~0.30" (label + value), up to 4.0".
+    """
+    tier = 3.9 if n_rows <= 6 else 3.0 if n_rows <= 9 else 2.1
+    side_h = min(4.0, side_rows * 0.30)
+    return max(tier, side_h, _DETAIL_MIN_H_IN.get(template_name, 0.0))
+
+
 def takeoff_by_size(bars) -> list[dict]:
     """The material takeoff as rows, smallest size first (same math as make_pdf)."""
     sz_qty, sz_lf, sz_wt = _takeoff_maps(bars)
@@ -299,16 +366,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         if str(params_raw.get("ring_schedule") or "").strip():
             _skip |= {"ring_spacing_in", "top_zone_len_in", "top_zone_spacing_in"}
 
-        entries = []
-        for f in template.inputs:
-            if f.name in _skip:
-                continue
-            val = params_raw.get(f.name)
-            if val is None or (isinstance(val, str) and not val.strip()):
-                continue
-            lbl = f.label or f.name.replace("_", " ").title()
-            fv  = f"{val:g}" if isinstance(val, float) else str(val)
-            entries.append((f.name, lbl, fv))
+        entries = page_one_inputs(template, params_raw, _skip)
 
         computed = []
         try:
@@ -392,11 +450,8 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                 _png_h = _struct.unpack('>I', _diag_png[20:24])[0]
             n = len(bars)
             SIDE_W = (2.6 if two_col else 1.7) * inch if side_flow else 0.0
-            MAX_H = (3.9 if n <= 6 else 3.0 if n <= 9 else 2.1) * inch
-            # The side list sets the height floor anyway — let the diagram
-            # use it (each stacked pair is ~2 lines ≈ 0.30").
-            side_h = ((len(side) + 1) // 2 if two_col else len(side)) * 0.30
-            MAX_H = max(MAX_H, min(4.0 * inch, side_h * inch))
+            side_rows = (len(side) + 1) // 2 if two_col else len(side)
+            MAX_H = detail_max_height_in(template_name, n, side_rows) * inch
             MAX_W = PAGE_W - SIDE_W
             if _png_w and _png_h:
                 ratio = _png_w / _png_h
