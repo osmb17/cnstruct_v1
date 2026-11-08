@@ -107,6 +107,9 @@ class Params:
 # BarRow — one entry in the generated bar list
 # ---------------------------------------------------------------------------
 
+LENGTH_WITHHELD_TEXT = "WITHHELD - REVIEW"   # shown instead of 0'-0" for an unresolved cut length
+
+
 @dataclass
 class BarRow:
     mark: str                           # e.g. "H1", "V1", "C1"
@@ -143,9 +146,16 @@ class BarRow:
     # ── Formatted accessors ──────────────────────────────────────────────
 
     @property
+    def length_withheld(self) -> bool:
+        """True when the rule could not establish a cut length (stored as 0.0, the
+        engine's existing 'unresolved run' convention). Such a row must never be
+        shown or released as a fabrication length; its review_flag says why."""
+        return not self.length_in or self.length_in <= 0
+
+    @property
     def length_ft_in(self) -> str:
-        """Return length as feet-inches string, e.g. 13'-6"."""
-        return fmt_inches(self.length_in)
+        """Return length as feet-inches string, e.g. 13'-6" (or the withheld label)."""
+        return LENGTH_WITHHELD_TEXT if self.length_withheld else fmt_inches(self.length_in)
 
     @property
     def leg_a_ft_in(self) -> str:
