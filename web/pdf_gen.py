@@ -39,6 +39,25 @@ def takeoff_by_size(bars) -> list[dict]:
             for s in sorted(sz_wt.keys(), key=lambda s: int(s.lstrip("#")))]
 
 
+def _section_chart(template_name: str, template, params_raw: dict) -> list[tuple[str, str]]:
+    """Table-driven section values printed on page 1 (Dane 06-08: the box
+    culvert's roof / wall / invert thickness and B).  The values come from the
+    same D80/D81 lookups the bar rules use, never a second copy of the table.
+    Any failure leaves the chart out rather than failing the PDF."""
+    try:
+        from vistadetail.engine.schema import fmt_inches as _fi
+        if template_name == "Box Culvert":
+            from vistadetail.engine.rules.box_culvert_rules import d80_section_summary as fn
+        elif template_name == "Double Box Culvert":
+            from vistadetail.engine.rules.double_box_culvert_rules import d81_section_summary as fn
+        else:
+            return []
+        p = template.parse_and_validate(params_raw)
+        return [(label, _fi(v)) for label, v in fn(p)]
+    except Exception:
+        return []
+
+
 def make_pdf(bars, template_name: str, job_info: dict | None = None,
              params_raw: dict | None = None, template=None,
              business: dict | None = None, *, as_story: bool = False,
@@ -323,6 +342,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                     computed.append((label, _fi(v)))
         except Exception:
             pass
+        computed += _section_chart(template_name, template, params_raw)
 
         # ── Diagram + side column ────────────────────────────────────────────
         # The live diagram already labels its own fields (X, T, ...), so the
