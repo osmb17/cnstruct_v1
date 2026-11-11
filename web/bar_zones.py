@@ -110,6 +110,10 @@ ZONE_LABELS: dict[str, str] = {
     "stem_lower":       "stem, lower zone",
     "stem_base":        "stem/footing junction",
     "stem_top":         "top of wall",
+    "stem_top_upper":   "top zone, upper bars in the hoop",
+    "stem_top_lower":   "top zone, lower bars in the hoop",
+    "wall_vert_endon":  "wall verticals, end-on in a plan cut",
+    "wall_horiz_line":  "wall horizontals, in a plan cut",
     "wall_face":        "wall face, in elevation",
     "wall_leg_1":       "L1 leg",
     "wall_leg_2":       "L2 leg",
@@ -1294,14 +1298,35 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                                      "wall spreader, 0'-10\" gap"),
 
         # -- D: full-height rectangle with the box cut through it ------------
-        ("rule_ww_type_d", "WDH"): ("wall_face",
-                                    "#4 @9 horizontals, both faces"),
-        ("rule_ww_type_d", "WDV"): ("wall_face",
-                                    "#4 @9 verticals, both faces, lap into the RCB slab"),
-        ("rule_ww_type_d", "WDB"): ("stem_base", "#5 Tot 6 at the base of the wall"),
-        ("rule_ww_type_d", "WDA"): ("stem_top", "2-#5 additional, top zone"),
-        ("rule_ww_type_d", "WD2"): ("stem_top", "#4 Tot 2, top zone"),
-        ("rule_ww_type_d", "WDO"): ("parapet", "#4 parapet hoops @9, top zone"),
+        # "*" is the live Type D Elevation. The D85 cuts (2026-11-10) follow
+        # the sheet's own leaders: B-B names the hoop, the upper-left dot
+        # (2-#5 ADDITIONAL), the lower-left dot (#4 Tot 2) and a base dot
+        # (#5 Tot 6); its note sends the wall steel to C-C, where the
+        # verticals are the end-on dots and the horizontals the face lines.
+        # B-B's base "#4 @ 9" is left untagged: no rule row is that bar
+        # unambiguously (WDV's slab lap, or a separate base bar?).
+        ("rule_ww_type_d", "WDH"): {
+            "*": ("wall_face", "#4 @9 horizontals, both faces"),
+            "Section B-B (D85)": None,
+            "Section C-C (D85)": ("wall_horiz_line", "#4 @9± horizontals, both faces")},
+        ("rule_ww_type_d", "WDV"): {
+            "*": ("wall_face", "#4 @9 verticals, both faces, lap into the RCB slab"),
+            "Section B-B (D85)": None,
+            "Section C-C (D85)": ("wall_vert_endon", "#4 @9± verticals, both faces")},
+        ("rule_ww_type_d", "WDB"): {
+            "*": ("stem_base", "#5 Tot 6 at the base of the wall"),
+            "Section C-C (D85)": None},
+        ("rule_ww_type_d", "WDA"): {
+            "*": ("stem_top", "2-#5 additional, top zone"),
+            "Section B-B (D85)": ("stem_top_upper", "2-#5 additional bars"),
+            "Section C-C (D85)": None},
+        ("rule_ww_type_d", "WD2"): {
+            "*": ("stem_top", "#4 Tot 2, top zone"),
+            "Section B-B (D85)": ("stem_top_lower", "#4 Tot 2"),
+            "Section C-C (D85)": None},
+        ("rule_ww_type_d", "WDO"): {
+            "*": ("parapet", "#4 parapet hoops @9, top zone"),
+            "Section C-C (D85)": None},
 
         # -- E: stepped wall, two panels (outside face and inside face) ------
         # The k and V bars are outside-face, the e and n bars inside-face,

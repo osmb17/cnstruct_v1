@@ -2195,6 +2195,22 @@ def _crop_to_ink(img, margin: float = 0.02):
         return img
 
 
+# D81 4'-8' typical section anchors, in fractions of the base CROPPED to its
+# ink. Shared by the live-dimension overlay and the plain 4-8 ft page, whose
+# two base PNGs are pixel-identical traces (checked 2026-11-10).
+_D81_ZONES = [
+    ("wall_face_out",  ("vline",  0.151, 0.55, 0.008, "from:left")),
+    ("wall_face_in",   ("vline",  0.187, 0.55, 0.008, "from:right")),
+    ("wall_perimeter", ("dot_in", 0.145, 0.30, 0.165, 0.75, "mid", "from:left")),
+    ("wall_center",    ("vline",  0.883, 0.55, 0.008, "from:left")),
+    ("deck_f_long",    ("hline",  0.556, 0.821, 0.008, "from:above")),
+    ("deck",           ("hline",  0.556, 0.792, 0.008, "from:below")),
+    ("deck_i",         ("dot_in", 0.44, 0.788, 0.76, 0.803, -1, "from:below")),
+    ("floor",          ("hline",  0.556, 0.214, 0.008, "from:above")),
+    ("floor_i",        ("dot_in", 0.40, 0.172, 0.76, 0.196, -1, "from:below")),
+]
+
+
 def _d81_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes | None:
     """Double box culvert typical section (half-section at the ℄ RCB): overlay
     live B / Bm / SPAN S / T1 / H / T3 onto the real D81 CNSTRUCT drawing, with
@@ -2324,17 +2340,9 @@ def _d81_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes |
         _dots = _find_dots(_hi)
     except Exception:
         _dots = None
-    _register_ink_zones(ax, img, [
-        ("wall_face_out",  ("vline",  0.151, 0.55, 0.008, "from:left")),
-        ("wall_face_in",   ("vline",  0.187, 0.55, 0.008, "from:right")),
-        ("wall_perimeter", ("dot_in", 0.145, 0.30, 0.165, 0.75, "mid", "from:left")),
-        ("wall_center",    ("vline",  0.883, 0.55, 0.008, "from:left")),
-        ("deck_f_long",    ("hline",  0.556, 0.821, 0.008, "from:above")),
-        ("deck",           ("hline",  0.556, 0.792, 0.008, "from:below")),
-        ("deck_i",         ("dot_in", 0.44, 0.788, 0.76, 0.803, -1, "from:below")),
-        ("floor",          ("hline",  0.556, 0.214, 0.008, "from:above")),
-        ("floor_i",        ("dot_in", 0.40, 0.172, 0.76, 0.196, -1, "from:below")),
-    ], frac=True, dots=_dots)
+    # frac=False: the image fills DATA [0,1] but the axes run -0.02..1.15 (the
+    # T1/T3 margin), so axes fractions would land every tip off its bar.
+    _register_ink_zones(ax, img, _D81_ZONES, frac=False, dots=_dots)
 
     # Fixed detailing dimensions off the D81 sheet — plan constants, NOT table
     # values: the two 1'-0" bar extensions (top left), the 6" fillet (bottom
@@ -9129,7 +9137,24 @@ def _sect_double_box_4_to_8() -> bytes | None:
         span_ft = 6.0
     if span_ft > 8:
         return None
-    return _static_section_png("Doubleboxculvertdrawing4to8'.png")
+    # Same trace as the live-dimension page, so the same anchors: the base is
+    # cropped to its ink (the frame _D81_ZONES is calibrated in) and the dots
+    # are found on a 2x load, as on that page.
+    from pathlib import Path as _Path
+    base = _Path(__file__).parent.parent / "static" / "diagrams" / "Doubleboxculvertdrawing4to8'.png"
+    if not base.exists():
+        return None
+    img = _crop_to_ink(_load_base_image(base))
+    try:
+        dots = _find_dots(_crop_to_ink(_load_base_image(base, max_px=3300)))
+    except Exception:
+        dots = None
+    ih, iw = img.shape[:2]
+    fig, ax = plt.subplots(figsize=(8.5, 8.5 * ih / iw))
+    ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
+    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+    _register_ink_zones(ax, img, _D81_ZONES, frac=True, dots=dots)
+    return _to_png(fig)
 
 
 def _sect_d84_type_a() -> bytes | None:
@@ -9165,6 +9190,231 @@ def _sect_d84_bb() -> bytes | None:
 
 def _sect_d84_cc() -> bytes | None:
     return _sect_d84_cut("sectionc-cboxculvertwingwall.png")
+
+
+# -- D85 Type D straight wingwall: Sections B-B and C-C (2026-11-10) ----------
+# PROVISIONAL vector redraws of the two Type D cuts D85 prints beside the
+# Type D Elevation (the live 2D detail). Only what D85 or the engine fixes is
+# drawn to size: wall 1'-0", base 2'-0", parapet hoop B=D=8" / C=E=1'-0"
+# (rule_ww_type_d, Dane 2026-08-08), "10\" Min" T3, 3" clr, bars @ 9" from the
+# rule. The RCB itself (S, T2, T3) is the adjacent box's and stays a letter,
+# as on the sheet. The RCB longitudinals D85 shows hooked into the wall are
+# box-list steel (carried on the box barlist), drawn for context, never tagged.
+_D85_WALL_T = 12.0        # rule_ww_type_d _D_WALL_T
+_D85_BASE_W = 24.0        # rule_ww_type_d _D_BASE_W
+_D85_T3_MIN = 10.0        # "10\" Min" (Section B-B)
+_D85_SP = 9.0             # "#4 @ 9± BOTH FACES BOTH WAYS"
+
+
+def _d85_type_d() -> bool:
+    return str(_LIVE_PARAMS.get("wingwall_type", "A")).upper() == "D"
+
+
+def _d85_dim(ax, a, b, at, txt, *, vertical=False, side=1.0, fs=9.5):
+    """A plain <-> dimension with its text beside the line."""
+    if vertical:
+        ax.annotate("", (at, a), (at, b),
+                    arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+        ax.text(at + side * 1.2, (a + b) / 2, txt, rotation=90, ha="center",
+                va="center", fontsize=fs, color=_LABEL, fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none"))
+    else:
+        ax.annotate("", (a, at), (b, at),
+                    arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
+        ax.text((a + b) / 2, at - side * 1.4, txt, ha="center",
+                va="top" if side > 0 else "bottom", fontsize=fs,
+                color=_LABEL, fontweight="bold")
+
+
+def _d85_section_bb_png(h_in: float, *, zones: bool = True) -> bytes:
+    """D85 Type D Section B-B: the wall cut square to its length, parapet hoop
+    with the top-zone bars at the top, the #5 Tot 6 in the base."""
+    T, Bw, t3 = _D85_WALL_T, _D85_BASE_W, _D85_T3_MIN
+    xl, xr = (Bw - T) / 2, (Bw + T) / 2           # stem faces, centred on the base
+    y_top = t3 + h_in
+    fig, ax = plt.subplots(figsize=(7.4, 7.4 * (y_top + 30) / (Bw + 92)))
+    ax.set_aspect("equal"); ax.axis("off")
+    ax.set_xlim(-30, Bw + 62); ax.set_ylim(-16, y_top + 14)
+    ax.set_title("SECTION B-B — TYPE D (D85)", fontsize=12, fontweight="bold",
+                 color=_TITLE_CLR, pad=8)
+    lw_out, lw_bar = 2.2, 1.7
+
+    # -- concrete: base + stem, the RCB to the right broken off ------------
+    outline = [(0, 0), (Bw, 0), (Bw, t3), (xr, t3), (xr, y_top), (xl, y_top),
+               (xl, t3), (0, t3), (0, 0)]
+    ax.fill(*zip(*outline), color=_CONCRETE, zorder=1)
+    ax.plot(*zip(*outline), color=_OUTLINE, lw=lw_out, solid_joinstyle="miter", zorder=3)
+    xb = Bw + 26.0                                 # RCB break
+    for xs0, y0, y1 in ((Bw, t3 - 8.0, t3), (xr, y_top - 14.0, y_top - 6.0)):  # invert / roof
+        ax.plot([xs0, xb], [y1, y1], color=_OUTLINE, lw=1.3, zorder=3)
+        ax.plot([xs0, xb], [y0, y0], color=_OUTLINE, lw=1.3, zorder=3)
+    ax.plot([xb, xb - 1.5, xb + 1.5, xb], [t3 - 9.0, (t3 + y_top) / 2 - 2,
+                                           (t3 + y_top) / 2 + 2, y_top - 5.0],
+            color=_OUTLINE, lw=1.0, zorder=3)
+    ax.text(xb + 2.5, (t3 + y_top) / 2, "RCB", fontsize=8, color=_LABEL,
+            ha="left", va="center", style="italic")
+    # RCB longitudinals hooked into parapet and footing -- box-list steel
+    for yb in (t3 - 4.0, y_top - 10.0):
+        ax.plot([xb - 2.0, xl + 3.0, xl + 3.0], [yb, yb, yb + (4.0 if yb < t3 else -4.0)],
+                color=_REBAR, lw=1.0, ls=(0, (4, 2)), zorder=4)
+    # below the roof stub: the sheet crops the title strip off the top
+    ax.annotate("LONGITUDINAL BARS IN\nRCB EXTENDED AND\nHOOKED INTO PARAPET\n"
+                "AND FOOTING\n(box barlist)", (xb - 6.0, y_top - 10.0), (xr + 4.0, y_top - 22.0),
+                fontsize=7.5, color=_LABEL, ha="left", va="top",
+                arrowprops=dict(arrowstyle="-|>", lw=0.7, color=_DIM))
+
+    # -- parapet hoop (WDO) + the top-zone bars ------------------------------
+    hx0, hx1 = xl + 2.0, xr - 2.0                  # B = D = 8"
+    hy1 = y_top - 2.0
+    hy0 = hy1 - 12.0                               # C = E = 1'-0"
+    ax.add_patch(mpatches.FancyBboxPatch((hx0, hy0), hx1 - hx0, hy1 - hy0,
+                 boxstyle="round,pad=0,rounding_size=1.2", fill=False,
+                 ec=_REBAR, lw=lw_bar, zorder=5))
+    ax.plot([hx1 - 1.6, hx1 - 1.6], [hy1, hy1 - 4.0], color=_REBAR, lw=lw_bar, zorder=5)  # tab
+    r_hi, r_lo = hy1 - 1.4, hy1 - 3.6
+    c_l, c_r = hx0 + 1.4, hx1 - 1.4
+    ax.scatter([c_l, c_r, c_l, c_r], [r_hi, r_hi, r_lo, r_lo], s=30,
+               color=_REBAR, zorder=6)
+
+    # -- base: #5 Tot 6 (4 low, 2 up in the stem) --------------------------
+    yb_line = 3.0
+    ax.plot([1.5, Bw - 1.5], [yb_line, yb_line], color=_REBAR, lw=lw_bar, zorder=5)
+    for xv in (xl + 1.5, xr - 1.5):                # bars rising out of the base
+        ax.plot([xv, xv], [yb_line, t3 + 6.0], color=_REBAR, lw=lw_bar, zorder=5)
+    low = [2.4, xl + 2.6, xr - 2.6, Bw - 2.4]
+    ax.scatter(low, [yb_line + 0.9] * 4, s=30, color=_REBAR, zorder=6)
+    up = [xl + 2.6, xr - 2.6]
+    ax.scatter(up, [t3 + 4.5] * 2, s=30, color=_REBAR, zorder=6)
+
+    if zones:
+        # The sheet's own leaders: "#4 [] @ 9" to the hoop's top run,
+        # "2-#5 ADDITIONAL BARS" to the UPPER left dot, "#4 Tot 2" to the
+        # LOWER left dot, "#5 Tot 6" to a base dot.
+        zone(ax, "parapet", (hx0 + hx1) / 2 + 1.0, hy1, kind="hline", approach="above")
+        zone(ax, "stem_top_upper", c_l, r_hi, kind="dot", approach="above-left")
+        zone(ax, "stem_top_lower", c_l, r_lo, kind="dot", approach="left")
+        zone(ax, "stem_base", low[-1], yb_line + 0.9, kind="dot", approach="below")
+
+    # -- dimensions ----------------------------------------------------------
+    _d85_dim(ax, 0, Bw, -6.0, "2'-0\"")
+    for xg in (0, Bw):
+        ax.plot([xg, xg], [-1.0, -7.5], color=_DIM, lw=0.6)
+    # wall thickness across the stem at mid-height: above it is the hoop's tag
+    ym = t3 + 0.5 * h_in
+    ax.annotate("", (xl, ym), (xr, ym),
+                arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM), zorder=4)
+    ax.text((xl + xr) / 2, ym + 1.0, "1'-0\"", ha="center", va="bottom", fontsize=9.5,
+            color=_LABEL, fontweight="bold", zorder=4)
+    ax.plot([-17.0, -1.0], [t3, t3], color=_DIM, lw=0.6)
+    ax.plot([-17.0, -1.0], [0, 0], color=_DIM, lw=0.6)
+    _d85_dim(ax, 0, t3, -14.0, "T3  10\" Min", vertical=True, side=-1.0, fs=8.5)
+    ax.text(-1.0, yb_line, "3\" Clr", fontsize=8, color=_LABEL, ha="right", va="center")
+    ax.text(Bw + 14.0, -6.0, "PROVISIONAL — RCB schematic;\nwall steel: see Section C-C",
+            fontsize=7.5, color=_LABEL, style="italic", ha="left", va="top")
+    return _to_png(fig)
+
+
+def _d85_section_cc_png(h_in: float, lol_in: float, *, zones: bool = True) -> bytes:
+    """D85 Type D Section C-C: a plan cut through the wall beside the box
+    opening, one wing each side; the wall's #4 @ 9± both faces both ways read
+    as the end-on verticals (dots) with the horizontals through them."""
+    T, sp = _D85_WALL_T, _D85_SP
+    S_d, T2_d, run = 30.0, 8.0, 26.0              # schematic RCB (letters only)
+    x_ol = 0.0                                    # left wing outer end
+    x_bl = x_ol + lol_in                          # left box wall outer face
+    x_il = x_bl + T2_d
+    x_ir = x_il + S_d
+    x_br = x_ir + T2_d
+    x_or = x_br + lol_in
+    fig, ax = plt.subplots(figsize=(9.6, 9.6 * (T + run + 40) / (x_or + 30)))
+    ax.set_aspect("equal"); ax.axis("off")
+    ax.set_xlim(-14, x_or + 14); ax.set_ylim(-26, T + run + 14)
+    ax.set_title("SECTION C-C — TYPE D (D85)", fontsize=12, fontweight="bold",
+                 color=_TITLE_CLR, pad=8)
+    lw_out, lw_bar = 2.0, 1.5
+    # wings + box walls running back (up the page) to a break
+    for xa, xb_ in ((x_ol, x_il), (x_ir, x_or)):
+        ax.fill([xa, xb_, xb_, xa], [0, 0, T, T], color=_CONCRETE, zorder=1)
+    for xa, xb_ in ((x_bl, x_il), (x_ir, x_br)):
+        ax.fill([xa, xb_, xb_, xa], [T, T, T + run, T + run], color=_CONCRETE, zorder=1)
+    ax.plot([x_ol, x_il, x_il], [0, 0, T + run], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_ol, x_ol, x_bl, x_bl], [0, T, T, T + run], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_or, x_ir, x_ir], [0, 0, T + run], color=_OUTLINE, lw=lw_out, zorder=3)
+    ax.plot([x_or, x_or, x_br, x_br], [0, T, T, T + run], color=_OUTLINE, lw=lw_out, zorder=3)
+    yb = T + run
+    ax.plot([x_bl - 3, x_il - 2, x_il + 2, x_ir - 2, x_ir + 2, x_br + 3],
+            [yb, yb, yb + 2.5, yb - 2.5, yb, yb], color=_OUTLINE, lw=1.0, zorder=3)
+
+    # -- wall steel: both faces, verticals end-on @ 9, horizontals through ---
+    y_faces = (2.0 + 0.6, T - 2.0 - 0.6)
+    dots_by_wing = []
+    for xa, xb_ in ((x_ol, x_bl), (x_br, x_or)):
+        n = int(math.floor((xb_ - xa - 4.0) / sp)) + 1
+        xs = [xa + 2.0 + i * sp for i in range(n)] if xa == x_ol else \
+             [xb_ - 2.0 - i * sp for i in range(n)][::-1]
+        for yf in y_faces:
+            x0_, x1_ = ((x_ol + 1.5, x_il - 1.5) if xa == x_ol
+                        else (x_ir + 1.5, x_or - 1.5))
+            ax.plot([x0_, x1_], [yf, yf], color=_REBAR, lw=lw_bar, zorder=5)
+            ax.scatter(xs, [yf + (0.9 if yf < T / 2 else -0.9)] * len(xs), s=16,
+                       color=_REBAR, zorder=6)
+        dots_by_wing.append(xs)
+    # RCB wall longitudinals, 2'-0" into the wing, R = 6" (box barlist)
+    for xw, sgn in ((x_bl + 2.0, -1), (x_il - 2.0, -1), (x_ir + 2.0, 1), (x_br - 2.0, 1)):
+        yh = y_faces[1] - 2.2 if abs(xw - x_bl) < 3 or abs(xw - x_br) < 3 else y_faces[1] - 3.2
+        ax.plot([xw, xw, xw + sgn * 24.0], [T + run - 2.0, yh, yh], color=_REBAR,
+                lw=1.0, ls=(0, (4, 2)), zorder=4)
+    ax.annotate("EXTEND ALL LONGITUDINAL BARS IN BOX\nWALLS 2'-0\" INTO WINGWALLS, R = 6\"\n"
+                "(box barlist)", (x_bl + 2.0, T + run * 0.6), (x_ol + 2.0, T + run + 2.0),
+                fontsize=7.5, color=_LABEL, ha="left", va="bottom",
+                arrowprops=dict(arrowstyle="-|>", lw=0.7, color=_DIM))
+    ax.text((x_il + x_ir) / 2, T + run * 0.45, "S", fontsize=11, color=_LABEL,
+            ha="center", va="center", fontweight="bold")
+
+    if zones:
+        xs_r = dots_by_wing[1]
+        # far end of the right wing: a leader from the right reaches the end
+        # vertical without running along the row
+        zone(ax, "wall_vert_endon", xs_r[-1], y_faces[0] + 0.9, kind="dot",
+             approach="below")
+        zone(ax, "wall_horiz_line", (xs_r[-1] + xs_r[-2]) / 2 if len(xs_r) > 1
+             else xs_r[-1] - 3.0, y_faces[1], kind="hline", approach="above")
+
+    # -- dimensions ----------------------------------------------------------
+    for xg in (x_ol, x_bl, x_br, x_or):
+        ax.plot([xg, xg], [-1.0, -10.0], color=_DIM, lw=0.6)
+    lol_txt = f"LOL = {fmt_inches(lol_in)}"
+    _d85_dim(ax, x_ol, x_bl, -8.0, lol_txt)
+    _d85_dim(ax, x_br, x_or, -8.0, lol_txt)
+    ax.text((x_ol + x_or) / 2, -19.0, "3'-6\" Min, 1.5 \"H\" Max each side",
+            fontsize=8, color=_LABEL, ha="center", va="top", style="italic")
+    ax.plot([x_or + 1.0, x_or + 8.0], [0, 0], color=_DIM, lw=0.6)
+    ax.plot([x_or + 1.0, x_or + 8.0], [T, T], color=_DIM, lw=0.6)
+    _d85_dim(ax, 0, T, x_or + 6.0, "1'-0\"", vertical=True)
+    return _to_png(fig)
+
+
+def _sect_d85_bb() -> bytes | None:
+    if not _d85_type_d():
+        return None
+    try:
+        h_in = float(_LIVE_PARAMS.get("wall_height_ft", 5.0)) * 12.0
+    except (TypeError, ValueError):
+        return None
+    return _d85_section_bb_png(h_in) if h_in > 0 else None
+
+
+def _sect_d85_cc() -> bytes | None:
+    if not _d85_type_d():
+        return None
+    try:
+        h_in = float(_LIVE_PARAMS.get("wall_height_ft", 5.0)) * 12.0
+        lol_in = float(_LIVE_PARAMS.get("wall_length_ft", 7.5)) * 12.0
+    except (TypeError, ValueError):
+        return None
+    if h_in <= 0 or lol_in <= 0:
+        return None
+    return _d85_section_cc_png(h_in, lol_in)
 
 
 def _plan_junc_cuts() -> bytes | None:
@@ -9208,6 +9458,9 @@ _SECTION_VIEW_FN: dict[str, list] = {
         ("Section A-A (D84)", _sect_d84_aa),
         ("Section B-B (D84)", _sect_d84_bb),
         ("Section C-C (D84)", _sect_d84_cc),
+        # D85 Type D cuts (the live 2D detail is its Elevation); D only.
+        ("Section B-B (D85)", _sect_d85_bb),
+        ("Section C-C (D85)", _sect_d85_cc),
     ],
     # The no-pipe plan rides as a second page: D72B prints the stub, the
     # engine models none, and both are worth having in front of you.
