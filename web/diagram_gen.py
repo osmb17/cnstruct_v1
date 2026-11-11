@@ -2201,13 +2201,17 @@ def _crop_to_ink(img, margin: float = 0.02):
 _D81_ZONES = [
     ("wall_face_out",  ("vline",  0.151, 0.55, 0.008, "from:left")),
     ("wall_face_in",   ("vline",  0.187, 0.55, 0.008, "from:right")),
-    ("wall_perimeter", ("dot_in", 0.145, 0.30, 0.165, 0.75, "mid", "from:left")),
+    # a dot in the lower third: at mid-height its leader ran alongside the
+    # outer b-bar's (wall_face_out, y 0.55) and grazed that tag
+    ("wall_perimeter", ("dot_in", 0.145, 0.28, 0.165, 0.42, "mid", "from:left")),
     ("wall_center",    ("vline",  0.883, 0.55, 0.008, "from:left")),
     ("deck_f_long",    ("hline",  0.556, 0.821, 0.008, "from:above")),
     ("deck",           ("hline",  0.556, 0.792, 0.008, "from:below")),
     ("deck_i",         ("dot_in", 0.44, 0.788, 0.76, 0.803, -1, "from:below")),
     ("floor",          ("hline",  0.556, 0.214, 0.008, "from:above")),
-    ("floor_i",        ("dot_in", 0.40, 0.172, 0.76, 0.196, -1, "from:below")),
+    # called from inside the barrel: from below, the leader crossed the Bm
+    # dimension and the tag landed on the SPAN S line
+    ("floor_i",        ("dot_in", 0.40, 0.172, 0.76, 0.196, -1, "from:above")),
 ]
 
 
@@ -2787,6 +2791,13 @@ def _diag_circular_cage() -> bytes:
             y = cage_b + (cage_t - cage_b) * (i / max(n_bands - 1, 1))
             ax.plot([cage_l, cage_r], [y, y], color=_OUTLINE, lw=1.5, zorder=5)
 
+    # Bar tags (2D coverage, 2026-11-11). Verticals: the elevation's left
+    # side bar, low. The rings / spiral are tagged on the PLAN's cage circle
+    # below (in elevation every way in to a ring crosses a vertical first).
+    # Rack braces are not drawn, so they carry no tag.
+    zone(ax, "cage_vert", cage_l, cage_b + 0.30 * (cage_t - cage_b),
+         kind="vline", approach="left")
+
     # Clearance ticks
     # Clearance callouts. The real gap (e.g. 3" of 6'-0") is too small to
     # dimension to scale — a <-> arrow collapses into an X — so mark the two
@@ -2817,6 +2828,7 @@ def _diag_circular_cage() -> bytes:
     ax.add_patch(mpatches.Circle((cx, cy), r, fill=False, ec=_OUTLINE, lw=1.4,
                                  linestyle=(0, (5, 3)), zorder=2))
     ax.add_patch(mpatches.Circle((cx, cy), r_cage, fc="none", ec=_OUTLINE, lw=2.0, zorder=3))
+    zone(ax, "cage_tie", cx - 0.7071 * r_cage, cy - 0.7071 * r_cage, approach="below-left")
     # NOTE: no vert-bar dots on the plan — the count is an input but their exact
     # placement around the ring is the detailer's call, so we don't imply it
     # (Waldo 7-17). The cage OD ring + the "N verts" count below say enough.
@@ -2903,6 +2915,12 @@ def _diag_rect_cage() -> bytes:
         for off in (0.06, 0.12):
             ax.plot([cage_l, cage_r], [cage_t - off, cage_t - off], color=_OUTLINE, lw=1.5, zorder=5)
 
+    # Bar tags (2D coverage, 2026-11-11): longs on the elevation's left face
+    # bar, low; stirrups on the SECTION's tie (below), where nothing lies
+    # between the tag and the bar. Rack braces are not drawn.
+    zone(ax, "cage_vert", cage_l, cage_b + 0.30 * (cage_t - cage_b),
+         kind="vline", approach="left")
+
     # End-clearance ticks + leader (same idiom as the circular cage)
     xt = x0 - 0.30
     for yy, edge in ((cage_t, H), (cage_b, 0.0)):
@@ -2930,6 +2948,9 @@ def _diag_rect_cage() -> bytes:
     ax.add_patch(mpatches.Rectangle((lft, bot), sw, sh, fill=False, ec=_OUTLINE, lw=1.6, zorder=2))
     ax.add_patch(mpatches.Rectangle((lft + cs, bot + cs), sw - 2 * cs, sh - 2 * cs,
                                     fill=False, ec=_OUTLINE, lw=2.0, zorder=4))
+    # upper part of the tie's left leg, called from above-left: level from
+    # the left, the tag sat on the elevation's "Length" text
+    zone(ax, "cage_tie", lft + cs, cy + 0.22 * sh, kind="vline", approach="above-left")
     # Hook ear at the top-right inner corner (where the closed tie laps)
     hx, hy = lft + sw - cs, bot + sh - cs
     es = min(0.30, ear * scale + 0.12)
@@ -3058,6 +3079,11 @@ def _diag_flat_slab() -> bytes:
     n_long = max(2, min(7, int(W_ft * 12 / sp_in) if sp_in else 4))
     n_short = max(3, min(12, int(L_ft * 12 / sp_in) if sp_in else 8))
     _rebar_grid(ax, 0, 0, L, W, nx=n_short, ny=n_long, margin=0.18)
+    # Bar tag on the plan grid: long bars (S1) are its horizontal lines.
+    # The short bars (S2) are tagged on Section A-A below, where the cut
+    # shows them end-on; on the plan's left line the tip met the A-A arrow.
+    _gdx = (L - 0.36) / max(n_short - 1, 1)
+    zone(ax, "mat_long", 0.18 + 0.5 * _gdx, W - 0.18, kind="hline", approach="above")
 
     _ext_dim_h(ax, 0, L, 0, -0.62, _aug_label("L"))
     _ext_dim_v(ax, 0, W, L, L + 0.7, _aug_label("W"))
@@ -3082,6 +3108,8 @@ def _diag_flat_slab() -> bytes:
     for i in range(n_short):
         bx = 0.25 + (L - 0.5) * (i / max(n_short - 1, 1))
         ax.plot(bx, bar_y, "o", color=_REBAR, ms=4.2, zorder=5)
+    # S2: the rightmost dot, called from the clear corner above-right
+    zone(ax, "mat_short", L - 0.25, bar_y, kind="dot", approach="above-right")
 
     _ext_dim_v(ax, sec_bot, sec_bot + ts, L, L + 0.7, _aug_label("T"))
     # Clearance callout: leader from the first bar down to the bottom face
@@ -3133,6 +3161,12 @@ def _diag_rect_plan_with_T(title="SLAB ON GRADE -- PLAN VIEW") -> bytes:
     _ext_dim_h(ax, 0, L, 0, -0.7, "L")
     _ext_dim_v(ax, 0, W, L, L + 0.7, "W")
     _callout(ax, L * 0.82, W * 0.15, "T", "thickness", angle=30, dist=0.85)
+    # Bar tags: the top grid line (bars along L) and the left one (bars
+    # across W), each tipped between two crossings of the other direction.
+    _gx = 0.2 + 0.5 * (L - 0.4) / 5          # between the first two verticals
+    _gy = 0.2 + 2.5 * (W - 0.4) / 4          # between two horizontals
+    zone(ax, "mat_long", _gx, W - 0.2, kind="hline", approach="above")
+    zone(ax, "mat_short", 0.2, _gy, kind="vline", approach="left")
 
     _axes_compass(ax, -0.9, -1.0)
     _title(ax, title)
@@ -3932,6 +3966,12 @@ def _diag_collar() -> bytes:
 
     _ext_dim_h(ax, 0, L, 0, -0.7, "L")
     _ext_dim_v(ax, 0, W, L, L + 0.7, "W")
+
+    # Bar tags (2D coverage, 2026-11-11). Long bars (C1) run along L, so they
+    # are the horizontal lines; short bars (C2) the vertical ones. Each tip
+    # sits on a drawn line, clear of the pipe and of the L / W dimensions.
+    zone(ax, "mat_long", 0.85, 3.7, kind="hline", approach="above")
+    zone(ax, "mat_short", 0.5, 2.1, kind="vline", approach="left")
 
     _axes_compass(ax, -0.9, -1.0)
     _title(ax, "CONCRETE PIPE COLLAR -- PLAN VIEW")
@@ -9234,7 +9274,7 @@ def _d85_section_bb_png(h_in: float, *, zones: bool = True) -> bytes:
     y_top = t3 + h_in
     fig, ax = plt.subplots(figsize=(7.4, 7.4 * (y_top + 30) / (Bw + 92)))
     ax.set_aspect("equal"); ax.axis("off")
-    ax.set_xlim(-30, Bw + 62); ax.set_ylim(-16, y_top + 14)
+    ax.set_xlim(-30, Bw + 62); ax.set_ylim(-20, y_top + 14)
     ax.set_title("SECTION B-B — TYPE D (D85)", fontsize=12, fontweight="bold",
                  color=_TITLE_CLR, pad=8)
     lw_out, lw_bar = 2.2, 1.7
@@ -9293,12 +9333,15 @@ def _d85_section_bb_png(h_in: float, *, zones: bool = True) -> bytes:
         zone(ax, "parapet", (hx0 + hx1) / 2 + 1.0, hy1, kind="hline", approach="above")
         zone(ax, "stem_top_upper", c_l, r_hi, kind="dot", approach="above-left")
         zone(ax, "stem_top_lower", c_l, r_lo, kind="dot", approach="left")
-        zone(ax, "stem_base", low[-1], yb_line + 0.9, kind="dot", approach="below")
+        zone(ax, "stem_base", low[-1], yb_line + 0.9, kind="dot", approach="below",
+             label_shift=-22.0)   # box clear of the 2'-0" extension line
 
     # -- dimensions ----------------------------------------------------------
-    _d85_dim(ax, 0, Bw, -6.0, "2'-0\"")
+    # Set well below the base: the "#5 Tot 6" tag hangs plumb under its dot,
+    # and a 6" offset put the dimension line across that leader.
+    _d85_dim(ax, 0, Bw, -13.0, "2'-0\"")
     for xg in (0, Bw):
-        ax.plot([xg, xg], [-1.0, -7.5], color=_DIM, lw=0.6)
+        ax.plot([xg, xg], [-1.0, -14.5], color=_DIM, lw=0.6)
     # wall thickness across the stem at mid-height: above it is the hoop's tag
     ym = t3 + 0.5 * h_in
     ax.annotate("", (xl, ym), (xr, ym),

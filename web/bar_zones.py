@@ -121,6 +121,11 @@ ZONE_LABELS: dict[str, str] = {
     "wall_leg_2_top":   "L2 leg, top of wall",
     "footing_toe":      "footing toe",
     "footing_heel":     "footing heel",
+    # flat mats and cages (field-practice templates, 2026-11-11)
+    "mat_long":         "mat bars along the length",
+    "mat_short":        "mat bars across the width",
+    "cage_vert":        "cage verticals / longs",
+    "cage_tie":         "cage rings / stirrups",
 }
 
 # ---------------------------------------------------------------------------
@@ -271,14 +276,19 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
             "Section A-A (D72B)": ("floor", "bottom mat 3'-6\" @9\" oc, end-on"),
             **{v: None for v in _G_PLAN_VIEWS},
         },
+        # The 2'-0" walls run PARALLEL to this cut (it crosses the 2' width),
+        # so their horizontals are beyond the cut and the sheet draws none:
+        # no mark. Only the 3' walls are in section (TL/HL dots).
         ("rule_g1_wall_bars",  "TW"):  {
             "*": ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
+            "Section A-A (D72B)": None,
             **{v: None for v in _G_PLAN_VIEWS}},
         ("rule_g1_wall_bars",  "TL"):  {
             "*": ("wall_upper", "top 2'-0\" horiz, 3' walls @6\" oc"),
             **{v: None for v in _G_PLAN_VIEWS}},
         ("rule_g1_wall_bars",  "HW"):  {
             "*": ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
+            "Section A-A (D72B)": None,
             **{v: None for v in _G_PLAN_VIEWS}},
         ("rule_g1_wall_bars",  "HL"):  {
             "*": ("wall_lower", "horiz below 2'-0\" @6\" oc, 3' walls"),
@@ -307,14 +317,19 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
             "Section B-B (D72B)": ("floor", "bottom mat 3'-6\" @9\" oc, end-on"),
             **{v: None for v in _G_PLAN_VIEWS},
         },
+        # The 2'-0" walls run PARALLEL to this cut (it crosses the 2' width),
+        # so their horizontals are beyond the cut and the sheet draws none:
+        # no mark. Only the 3' walls are in section (TL/HL dots).
         ("rule_g3_wall_bars",  "TW"):  {
             "*": ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
+            "Section B-B (D72B)": None,
             **{v: None for v in _G_PLAN_VIEWS}},
         ("rule_g3_wall_bars",  "TL"):  {
             "*": ("wall_upper", "top 2'-0\" horiz, 3' walls @6\" oc"),
             **{v: None for v in _G_PLAN_VIEWS}},
         ("rule_g3_wall_bars",  "HW"):  {
             "*": ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
+            "Section B-B (D72B)": None,
             **{v: None for v in _G_PLAN_VIEWS}},
         ("rule_g3_wall_bars",  "HL"):  {
             "*": ("wall_lower", "horiz below 2'-0\" @6\" oc, 3' walls"),
@@ -399,9 +414,16 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
             "*":                  ("floor", "bottom mat @9\" oc, across the 2' width"),
             "Section D-D (D72B)": ("floor", "bottom mat 3'-6\" @9\" oc, end-on"),
         },
-        ("rule_g5_wall_bars",  "TW"):  ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
+        # The 2'-0" walls run PARALLEL to this cut (it crosses the 2' width),
+        # so their horizontals are beyond the cut and the sheet draws none:
+        # no mark. Only the 3' walls are in section (TL/HL dots).
+        ("rule_g5_wall_bars",  "TW"):  {
+            "*": ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
+            "Section D-D (D72B)": None},
         ("rule_g5_wall_bars",  "TL"):  ("wall_upper", "top 2'-0\" horiz, 3' walls @6\" oc"),
-        ("rule_g5_wall_bars",  "HW"):  ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
+        ("rule_g5_wall_bars",  "HW"):  {
+            "*": ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
+            "Section D-D (D72B)": None},
         ("rule_g5_wall_bars",  "HL"):  ("wall_lower", "horiz below 2'-0\" @6\" oc, 3' walls"),
         ("rule_g5_wall_bars",  "VB"):  ("wall_perimeter",
                                         "verticals all around @6\" oc, 1' foot"),
@@ -1367,8 +1389,42 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_ww_type_e", "WCL"):  ("cutoff_wall", "2-#4 @12 max at the cutoff wall"),
 
         # -- shared by D and E ----------------------------------------------
-        ("rule_ww_de_common", "WCK"): ("cutoff_wall",
-                                       "'k' bars to the cutoff wall @12, 3'-0\""),
+        # D85 leaders the 'k' bars only on the Type E longitudinal sections.
+        # The Type D cuts draw no cutoff wall (B-B is the wall and base, C-C
+        # a plan through the wall), so no k bar is on them: no mark.
+        ("rule_ww_de_common", "WCK"): {
+            "*": ("cutoff_wall", "'k' bars to the cutoff wall @12, 3'-0\""),
+            "Section B-B (D85)": None,
+            "Section C-C (D85)": None},
+    },
+    # -- Field-practice templates (2026-11-11) -------------------------------
+    # Each draws its own schematic from the engine's geometry, one view. The
+    # tags name what is drawn; nothing here confirms the ASSUMPTION constants
+    # behind the counts. Not drawn = no mark: the cage rack braces.
+    # Pipe Encasement stays untagged: its drawing shows round dashed hoops and
+    # no longitudinals, while the engine bends rectangular hoops (Type T1), so
+    # a tag would name a shape the shop is not bending.
+    "Concrete Pipe Collar": {
+        ("rule_collar_long_bars",  "C1"): ("mat_long",  "long bars @9\" oc, along L"),
+        ("rule_collar_short_bars", "C2"): ("mat_short", "short bars @9\" oc, across W"),
+    },
+    "Flat Slab": {
+        ("rule_slab_long_bars",  "S1"): ("mat_long",  "long bars, each way"),
+        ("rule_slab_short_bars", "S2"): ("mat_short", "short bars, each way"),
+    },
+    "Slab on Grade": {
+        ("rule_sog_long_bars",  "G1"): ("mat_long",  "long bars, each way"),
+        ("rule_sog_short_bars", "G2"): ("mat_short", "short bars, each way"),
+    },
+    "Circular Cage": {
+        ("rule_cage_verticals",      "V1"): ("cage_vert", "cage verticals"),
+        ("rule_cage_hoops_standard", "H1"): ("cage_tie",  "rings / spiral"),
+        ("rule_cage_rack_braces",    "B1"): None,
+    },
+    "Rectangular Cage": {
+        ("rule_rect_cage_longs",  "L1"): ("cage_vert", "cage longs"),
+        ("rule_rect_cage_ties",   "T1"): ("cage_tie",  "closed stirrups"),
+        ("rule_rect_cage_braces", "B1"): None,
     },
 }
 
