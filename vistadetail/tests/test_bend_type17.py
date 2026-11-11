@@ -82,7 +82,8 @@ def test_untyped_u_prints_as_2_so_it_converts():
     dict(shape="C", bend_type="1", leg_a_in=8.0, leg_b_in=107.0, leg_j_in=6.0),
     # retaining wall e-bar: body + standard hook
     dict(shape="Hook", bend_type="1", leg_a_in=131.0, leg_g_in=9.0),
-    # type 8 L (mat hooks, junction right angles): waits on Dane, not moved here
+    # a type 8 L is never relabelled here (the box culvert field-bent b-bar
+    # still writes one); Junction right angles left type 8 on 2026-11-10
     dict(shape="L", bend_type="8", leg_a_in=24.0, leg_b_in=24.0),
     dict(shape="L", bend_type="", leg_a_in=12.0, leg_b_in=63.0),
 ])

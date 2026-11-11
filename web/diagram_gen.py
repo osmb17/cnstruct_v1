@@ -9001,8 +9001,11 @@ def _box_invert_thickness_dims(ax, profile, t1_in, t2_in):
     ax.annotate("", xy=(fx(hx), fy(top)), xytext=(fx(hx), fy(under)),
                 xycoords="axes fraction", textcoords="axes fraction", zorder=4,
                 arrowprops=arrow)
-    ax.text(fx(hx - 42), fy((top + under) / 2), f"T1 = {_fmt_dim(t1_in)}",
-            rotation=90, **lab)
+    # Horizontal (Dane 2026-11-10: T1, H and T3 read sideways). T1's extent
+    # is short and close to the wall, so its text sits just LEFT of its
+    # dimension line rather than across it (centred, it ran into the wall).
+    ax.text(fx(hx - 8), fy((top + under) / 2), f"T1 = {_fmt_dim(t1_in)}",
+            **dict(lab, ha="right"))
     # T2: under the left wall, outer face to inner face, value below
     (xo, xi), bot = g["wall"], g["bottom"]
     y_dim = bot + 60
@@ -9039,9 +9042,9 @@ def _annotate_box_invert(ax, profile):
                  'trapezoidal': (390, 520, 305, 870),
                  'sloped': (410, 565, 409, 905)}
     hx, hy, tx, ty = positions[profile]
-    label(hx, hy, f'H = {_fmt_dim(height * 12)}', 'height_ft', 90)
+    label(hx, hy, f'H = {_fmt_dim(height * 12)}', 'height_ft')     # horizontal (Dane 2026-11-10)
     if tx is not None:
-        label(tx, ty, f'T3 = {_fmt_dim(row["T3"])}', rotation=90)
+        label(tx, ty, f'T3 = {_fmt_dim(row["T3"])}')               # horizontal (Dane 2026-11-10)
     if profile == 'v':
         # the V base draws its own S dimension line and extension lines
         label(960, 105, f'S = {_fmt_dim(span * 12)}', 'span_ft')
@@ -9322,18 +9325,21 @@ _G2_TOP_CC_ZONES = {
 }
 
 
-# The Top is the same box (Waldo 2026-09-25: wire every G2 Expanded Inlet
-# section), so it gets the same four sections and the Standard Plan page.
+# The Top is the same box (Waldo 2026-09-25), so it shares the Expanded
+# sections -- except F-F. Dane, 2026-11-10: H-H applies to both Tops, G-G to
+# the Expanded Top only, and F-F applies to both but needs NO shop drawing.
+# The F-F renderer is untouched; putting the page back is re-adding
+#   ("Section F-F (D72B)", _exp_top_page(_sect_g2_expanded)),
 _SECTION_VIEW_FN["G2 Expanded Inlet Top"] = [
     ("Section C-C (D72B)", _exp_top_page(_sect_g2_top_cc, crop=False)),
     ("Section H-H (D72B)", _exp_top_page(_sect_hh)),
     ("Section G-G (D72B)", _exp_top_page(_sect_g_gg)),
-    ("Section F-F (D72B)", _exp_top_page(_sect_g2_expanded)),
 ]
 
 # G2 Inlet Top is the same box as G2 Inlet (Waldo 2026-09-28), so it gets the
 # same two sections: C-C (height slot = Total H, as on the Expanded Top) and
 # H-H. The plain Top has no Y Expanded, so no _exp_top_page wrapper.
+# Dane, 2026-11-10: no G-G here (Expanded Top only) and no F-F page.
 _SECTION_VIEW_FN["G2 Inlet Top"] = [
     ("Section C-C (D72B)", _sect_g2_top_cc),
     ("Section H-H (D72B)", _sect_hh),

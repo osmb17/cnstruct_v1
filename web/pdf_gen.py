@@ -510,8 +510,8 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
 
     # ── Barlist — hairline table, only the leg columns actually used ────────
     _ALL_LEGS = [("A", "leg_a_in"), ("B", "leg_b_in"), ("C", "leg_c_in"),
-                 ("D", "leg_d_in"), ("G", "leg_g_in"), ("J", "leg_j_in"),
-                 ("K", "leg_k_in"), ("O", "leg_o_in")]
+                 ("D", "leg_d_in"), ("G", "leg_g_in"), ("H", "leg_h_in"),
+                 ("J", "leg_j_in"), ("K", "leg_k_in"), ("O", "leg_o_in")]
     legs = [(k, a) for k, a in _ALL_LEGS
             if any(getattr(b, a, None) for b in bars)]
     has_bnd = any(b.bend_type for b in bars)

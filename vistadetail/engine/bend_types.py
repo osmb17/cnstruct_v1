@@ -398,9 +398,8 @@ def validate_bar_dims(bend_type: str, **leg_kwargs) -> list[str]:
 # Bend-dimension gate (lives upstream in RebarGenerator; vendored copies inherit it)
 # ---------------------------------------------------------------------------
 # Full BarRow leg attribute → bend-chart letter mapping.
-# BarRow stores A,B,C,D,E,F,G,J,K,O,R as explicit columns; H is not a BarRow
-# column (per the module docstring, H lives in notes until BarRow gains it),
-# so H is never column-validated here.
+# BarRow stores A,B,C,D,E,F,G,H,J,K,O,R as explicit columns. H joined on
+# 2026-11-10 (Dane asked for H and K on the Type 16 Z-bar).
 BARROW_LEG_LETTERS: dict[str, str] = {
     "leg_a_in": "A",
     "leg_b_in": "B",
@@ -411,6 +410,7 @@ BARROW_LEG_LETTERS: dict[str, str] = {
     "leg_g_in": "G",
     "leg_o_in": "O",
     "leg_k_in": "K",
+    "leg_h_in": "H",
     "leg_j_in": "J",
     "leg_r_in": "R",
 }

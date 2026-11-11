@@ -1181,6 +1181,11 @@ _JRA_REVIEW = (
     "right angles: @9 course taken across the opening OD (pipe + 6\"), the "
     "same basis as the Note 12 bars — confirm it is not the full wall"
 )
+_JRA_BEND_REVIEW = (
+    "bend type 17 by the 2026-10-23 right-angle rule (Dane 2026-11-10: not "
+    "Type 8; Type 2 or 17) — confirm 17 vs 2 with the rest of the Junction "
+    "barlist"
+)
 _JRV_REVIEW = (
     "opening verticals: 3 each side per Waldo; #4 and the plain Hb length are "
     "assumed — the note gives the count but not the size or a lap"
@@ -1233,12 +1238,16 @@ def rule_junc_right_angle_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
                        source="JunctionRules")
             rows.append(BarRow(
                 mark=f"{mk}R", size=_JRA_SIZE, qty=qty, length_in=stock,
-                shape="L", bend_type="8",
+                # Dane 2026-11-10: a right angle is never Type 8 (Type 2 or
+                # 17). Written as the type 1 L every rule writes, so the
+                # 2026-10-23 relabel makes it 17 (B = C = 2'-0", D blank);
+                # 17 vs 2 stays flagged until Dane finishes this barlist.
+                shape="L", bend_type="1",
                 leg_a_in=_JRA_LEG_IN, leg_b_in=_JRA_LEG_IN,
                 notes=f"Right angles at {label} opening @9oc, top and bottom",
                 ref="Caltrans D91A — Section D-D",
                 source_rule="rule_junc_right_angle_bars",
-                review_flag=_JRA_REVIEW,
+                review_flag=f"{_JRA_REVIEW}; {_JRA_BEND_REVIEW}",
             ))
         else:
             log.ok(f"{mk}R: {label}={fmt_inches(d_in)} is within a foot of "

@@ -401,3 +401,40 @@ Small ones on otherwise confirmed templates.
 
 Thanks Dane. Anything you answer, I replace the guess with your rule and the
 flag comes off that row.
+
+---
+
+## Round of 2026-11-10 — what your last notes changed, and what is still yours
+
+**Done from your notes (no answer needed):**
+
+- **G2 horizontals.** Every G2, G2 Expanded and both Tops horizontal is a U with
+  1'-0" legs on each end, bend Type 17 (your 10-23 rule for U-bars whose legs
+  are 1'-0" or longer). None is Type 1. Checked through the barlist, PDF and aSa.
+- **G2 Top sections.** Both Tops keep H-H (the approved drawing, unchanged). Only
+  the Expanded Top shows G-G. No F-F page on either Top.
+- **OL / GOL Type 16 floor Z-bar.** H and K now print as their own columns
+  (H 4'-0", K 3'-1" at L = 7', H = 6'-6") on screen, in the PDF and in aSa, from
+  the same formulas as before. The bar is still marked DRAFT, so it cannot be
+  approved or released until you confirm it.
+- **Junction right angles (JD1R / JD2R, the 2'-0" x 2'-0" bars at the pipe
+  openings).** No longer Type 8. They are now Type 17 with B = C = 2'-0". The
+  cut length (3'-11") did not move.
+- **D80 invert drawing.** T1, H and T3 now read horizontally. Nothing else on the
+  page moved.
+
+**Still your call:**
+
+1. **Junction right angles: 17 or 2?** I used 17 because your 10-23 note made 17
+   the type for every right-angle bar. They carry a review note until you finish
+   the rest of the Junction barlist.
+2. **Type 16 letters.** Our chart notes describe H as the right-side drop and K
+   as the horizontal at the base. The OL/GOL Z-bar reads them the other way
+   round: H = the horizontal run (L + 3" - 3'-3"), K = the vertical rise
+   (H + 6" - 2'-3" - 20"). Which way does your Type 16 chart put H and K? Until
+   you say, the barlist has no Type 16 bend sketch, so it does not draw a guess.
+3. **Box culvert field-bent b-bar.** When the roof tail is "left straight", the
+   wall b-bar goes out as an L marked Type 8. Is that a right angle you also
+   want as 17 (or 2), or is it a real Type 8?
+4. **GT4 curb bar.** D72D Section E-E prints "#4 @ 6"; your GT4 note gave a #5
+   with a 2'-0" tail. Which size?

@@ -11,7 +11,7 @@ import type { ReviewDetail, ReviewRowIn, ReviewSummary } from '../api'
 // the diff lines read the same regardless of source.
 const FIELD_LABELS: Record<string, string> = {
   mark: 'Mark', size: 'Size', qty: 'Qty', length: 'Length', shape: 'Shape',
-  bend: 'Bend #', a: 'A', b: 'B', c: 'C', d: 'D', g: 'G', j: 'J', k: 'K',
+  bend: 'Bend #', a: 'A', b: 'B', c: 'C', d: 'D', g: 'G', h: 'H', j: 'J', k: 'K',
   o: 'O', notes: 'Notes',
   BarMark: 'Mark', BarSize: 'Size', Quantity: 'Qty', BendChartType: 'Type',
   DimA: 'A', DimB: 'B', DimC: 'C', DimG: 'G', CutLengthFinal: 'Length',

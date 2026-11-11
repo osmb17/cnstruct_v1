@@ -82,7 +82,7 @@ function proRowToBar(r: ProRow): Bar {
       c: legFromCell(r.DimC),
       d: EMPTY_LEG, e: EMPTY_LEG, f: EMPTY_LEG,
       g: legFromCell(r.DimG),
-      o: EMPTY_LEG, k: EMPTY_LEG, j: EMPTY_LEG, r: EMPTY_LEG,
+      o: EMPTY_LEG, k: EMPTY_LEG, j: EMPTY_LEG, r: EMPTY_LEG, h: EMPTY_LEG,
     },
     notes: cellStr(r.Location),
     ref: cellStr(r.GoverningDetailRef),

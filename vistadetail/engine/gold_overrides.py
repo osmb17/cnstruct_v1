@@ -165,7 +165,7 @@ def _row_to_barrow(row: dict) -> BarRow | None:
         if any(ord(char) < 32 or ord(char) == 127 for char in row.get(column, "")):
             raise ValueError(f"{column}: control characters are not permitted")
     legs = {}
-    for letter in "ABCDEFGJKOR":
+    for letter in "ABCDEFGHJKOR":
         raw = row.get(f"Leg {letter}", "").strip()
         legs[f"leg_{letter.lower()}_in"] = _dimension(raw, f"Leg {letter}") if raw else None
     review = row.get("Review Flag", "").strip()

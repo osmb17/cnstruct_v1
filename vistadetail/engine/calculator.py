@@ -573,6 +573,7 @@ def _validate_bend_dims(bars: list[BarRow], log: ReasoningLogger) -> None:
             "leg_g_in": bar.leg_g_in,
             "leg_o_in": bar.leg_o_in,
             "leg_k_in": bar.leg_k_in,
+            "leg_h_in": bar.leg_h_in,
             "leg_j_in": bar.leg_j_in,
             "leg_r_in": bar.leg_r_in,
         }
@@ -643,7 +644,7 @@ def _merge_identical(bars: list[BarRow]) -> list[BarRow]:
             _leg(bar.leg_a_in), _leg(bar.leg_b_in), _leg(bar.leg_c_in),
             _leg(bar.leg_d_in), _leg(bar.leg_g_in),
             _leg(bar.leg_j_in), _leg(bar.leg_k_in), _leg(bar.leg_o_in),
-            _leg(bar.leg_e_in), _leg(bar.leg_f_in), _leg(bar.leg_r_in),
+            _leg(bar.leg_e_in), _leg(bar.leg_f_in), _leg(bar.leg_r_in), _leg(bar.leg_h_in),
             bar.source_rule, bar.rule_mark, bar.ref, bar.notes, bar.review_flag,
         )
         if key in seen:
