@@ -11,11 +11,11 @@ import type { ReviewRowIn } from '../api'
 
 type FieldKey =
   | 'mark' | 'size' | 'qty' | 'length' | 'shape' | 'bend'
-  | 'a' | 'b' | 'c' | 'd' | 'g' | 'j' | 'k' | 'o' | 'notes'
+  | 'a' | 'b' | 'c' | 'd' | 'g' | 'h' | 'j' | 'k' | 'o' | 'notes'
 
 const FIELD_KEYS: FieldKey[] = [
   'mark', 'size', 'qty', 'length', 'shape', 'bend',
-  'a', 'b', 'c', 'd', 'g', 'j', 'k', 'o', 'notes',
+  'a', 'b', 'c', 'd', 'g', 'h', 'j', 'k', 'o', 'notes',
 ]
 const LEG_KEYS = ['a', 'b', 'c', 'd', 'g'] as const
 const OPT_KEYS = ['h', 'j', 'k', 'o'] as const
