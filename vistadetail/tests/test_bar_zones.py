@@ -26,7 +26,13 @@ VARIANTS: dict[str, list[dict]] = {
     "G Inlet": [{"inlet_type": t} for t in ("G1", "G3", "G4", "G5", "G6")],
     # A/B/C share one rule family, D and E each have their own, so all three
     # have to render or two thirds of the table goes unchecked.
-    "Box Culvert Wingwall": [{"wingwall_type": t} for t in ("A", "B", "C", "D", "E")],
+    "Box Culvert Wingwall": [{"wingwall_type": t} for t in ("A", "B", "C", "D", "E")] + [
+        # Type E at the table's top: the most step-cut groups each family
+        # reaches (11 k/e, 10 V/n; 10 m for a multiple box).
+        {"wingwall_type": "E", "wall_height_ft": 14.0, "wall_length_ft": 24.0},
+        {"wingwall_type": "E", "wall_height_ft": 14.0, "wall_length_ft": 20.0},
+        {"wingwall_type": "E", "wall_height_ft": 14.0, "wall_length_ft": 20.0,
+         "box_config": "Multiple"}],
     # Pipe bars only exist once a pipe is asked for, so the default barlist
     # never exercised them and PB1/PB2 sat undeclared.
     "G2 Inlet": [{}, {"num_pipes": 1}],
