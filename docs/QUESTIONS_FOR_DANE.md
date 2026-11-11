@@ -475,3 +475,25 @@ Which drawn line is the k bar, which is the e bar, and which is the hoop?
 the D85 Type D Elevation, and for Type E it is the longitudinal section, but the
 page is titled "Typical Section" for every type. OK to retitle it per type
 ("Type D Elevation", "Type E Longitudinal Section")? This is naming only.
+
+**ENC-1. Pipe encasement steel: three pieces or one closed hoop?** Your Route 118
+(Sand Canyon to Balcom Canyon) barlist bends, per 9" of pipe:
+- one straight #5 top bar, 3'-8";
+- two #5 L-bars, 1'-0" x 2'-5", one down each side.
+
+That is 315 + 630 bars over 234 ft, open at the bottom. The longitudinals are 165 #4 x 20'-0" with
+2'-0" splices ("#4 Total 11" on the section).
+
+Our template writes one closed rectangular hoop instead: Type T1, 3'-4" x 3'-4" for a 44" x 44"
+section with 2" cover, 312 of them, plus 12 longitudinal positions.
+
+Is the three-piece cage (top bar + two L's, nothing under the pipe) your standard for
+encasements, or was Route 118 a special case? Until you say, the encasement drawing has no
+bar tags: we won't draw or tag a closed hoop your own barlist doesn't bend.
+
+**RW-D1. Retaining Wall Type 1 stem-footing dowel.** Our barlist carries a straight dowel
+(CW7) the size and spacing of the c-bars: footing embed + 35db/45db lap. B3-1's section
+draws no separate straight dowel. The only back-face bar entering the footing is the
+hooked one (R = 9"), which we read as the c-bar foot. Is the dowel a separate bar
+that B3-1 just doesn't draw, or is the hooked bar the dowel, with the c-bar lapping it?
+The drawing leaves CW7 untagged until you say.

@@ -80,10 +80,8 @@ class TestExplicitNoMark:
         assert {"TL", "HL"} <= tagged[view]          # the 3' walls are in section
         assert not {"TW", "HW"} & tagged[view]
 
-    def test_k_bars_not_on_the_type_d_cuts(self):
-        e = bar_zones.BAR_ZONES["Box Culvert Wingwall"][("rule_ww_de_common", "WCK")]
-        assert e["Section B-B (D85)"] is None and e["Section C-C (D85)"] is None
-        assert e["*"][0] == "cutoff_wall"           # Type E sections keep it
+    def test_k_to_cutoff_bars_untagged_until_identified(self):
+        assert bar_zones.BAR_ZONES["Box Culvert Wingwall"][("rule_ww_de_common", "WCK")] is None
 
 
 class TestLeaderFixes:
@@ -119,3 +117,143 @@ class TestLeaderFixes:
         for view in ("Typical Section — Live Dimensions (D81)",
                      "Complete Typical Section, 4–8 ft (D81)"):
             assert len(tagged[view]) == 9
+
+
+# ---------------------------------------------------------------------------
+# Cycle 2 (2026-11-11, after the #55 release)
+# ---------------------------------------------------------------------------
+class TestTypeEPerStepAnchors:
+    """Each step-cut group (WEk/WEV/WEe/WEn suffix j) has its own anchor, on a
+    drawn bar in its own step band, instead of six marks sharing one point."""
+
+    WW = "Box Culvert Wingwall"
+
+    @pytest.mark.parametrize("over", [{}, {"wall_height_ft": 5.0},
+                                      {"wall_height_ft": 12.0, "wall_length_ft": 16.0},
+                                      {"box_config": "Multiple"}])
+    def test_every_step_mark_tagged_on_its_own_ink(self, over):
+        gallery, tagged = _gallery_and_pages(self.WW, wingwall_type="E", **over)
+        v = gallery[0]
+        from vistadetail.engine.templates import TEMPLATE_REGISTRY
+        from vistadetail.engine.calculator import generate_barlist
+        from vistadetail.engine.reasoning_logger import ReasoningLogger
+        import contextlib, io
+        t = TEMPLATE_REGISTRY[self.WW]
+        raw = {f.name: f.default for f in t.inputs if f.default is not None}
+        raw.update(wingwall_type="E", **over)
+        with contextlib.redirect_stdout(io.StringIO()):
+            bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+        step = {b.rule_mark for b in bars if b.rule_mark[:3] in ("WEk", "WEV", "WEe", "WEn", "WEm")}
+        assert step and step <= tagged[v["name"]]
+        table = bar_zones.zone_map_all(self.WW, v["name"])
+        zones = set()
+        for b in bars:
+            if b.rule_mark in step:
+                z = table[f"{b.source_rule}|{b.rule_mark}"]
+                z = z[0] if isinstance(z[0], str) else z[0][0]
+                assert _ink_near(v["png"], v["zones"][z]), (b.rule_mark, z)
+                zones.add(z)
+        # one zone per mark: no two step groups share a tip
+        assert len(zones) == len(step)
+
+    def test_groups_follow_the_engine_numbering(self):
+        # WEk1 is the longest k group (the bottom band), so its anchor is the
+        # lowest of the k anchors; WEV1 the tallest verticals, at the box face.
+        gallery, _ = _gallery_and_pages(self.WW, wingwall_type="E")
+        z = gallery[0]["zones"]
+        hs = [z[f"e_out_h{j}"]["y"] for j in range(1, 7)]
+        vs = [z[f"e_out_v{j}"]["x"] for j in range(1, 7)]
+        assert hs == sorted(hs, reverse=True)      # y down: j=1 lowest on the page
+        assert vs == sorted(vs)                    # j=1 nearest the box face
+
+    def test_top_bars_point_at_the_drawn_top_bars(self):
+        gallery, tagged = _gallery_and_pages(self.WW, wingwall_type="E")
+        v = gallery[0]
+        assert "WET" in tagged[v["name"]]
+        z = v["zones"]["stem_top"]
+        assert _ink_near(v["png"], z)
+        assert z["x"] < v["zones"]["e_in_h1"]["x"]  # the outside panel, not the inside
+
+
+class TestTypeDElevationGrid:
+    WW = "Box Culvert Wingwall"
+
+    def test_verticals_and_horizontals_have_their_own_lines(self):
+        gallery, tagged = _gallery_and_pages(self.WW, wingwall_type="D")
+        v = gallery[0]
+        assert {"WDV", "WDH"} <= tagged[v["name"]]
+        gv, gh = v["zones"]["grid_vert"], v["zones"]["grid_horiz"]
+        assert (gv["x"], gv["y"]) != (gh["x"], gh["y"])
+        assert gv["from"] == "above" and gh["from"] == "left"
+        assert _ink_near(v["png"], gv) and _ink_near(v["png"], gh)
+
+
+class TestRetainingWallFaces:
+    """B3-1 typical section: the earth-face c-bars and the front-face verts
+    are tipped on their OWN bar lines, each called from its own side."""
+
+    @pytest.mark.parametrize("case", ["case_1", "case_2", "case_3"])
+    def test_faces_on_their_own_lines(self, case):
+        gallery, tagged = _gallery_and_pages("Retaining Wall Type 1", wall_case=case)
+        v = gallery[0]
+        air, earth = v["zones"]["stem_face_air"], v["zones"]["stem_face_earth"]
+        assert air["from"] == "left" and earth["from"] == "right"
+        assert _ink_near(v["png"], air, r=2) and _ink_near(v["png"], earth, r=2)
+        # c-bars on the back face: clearly right of the front bar line
+        assert earth["x"] - air["x"] > 0.03
+        table = bar_zones.zone_map_all("Retaining Wall Type 1", v["name"])
+        names = {e[0] if isinstance(e[0], str) else e[0][0] for e in table.values() if e}
+        assert {"stem_face_air", "stem_face_earth"} <= names
+
+
+# ---------------------------------------------------------------------------
+# Leader regression checks (2026-11-11): final tips on drawn ink, and a
+# collision ratchet. Counts may only go DOWN; raise one only with a reason.
+# ---------------------------------------------------------------------------
+from vistadetail.tests._leader_checks import collisions, placed_pages, tips_off_ink  # noqa: E402
+
+
+class TestLeaderInkAndCollisions:
+    @pytest.mark.parametrize("case", ["case_1", "case_2", "case_3"])
+    def test_retaining_wall_every_tip_on_its_bar_no_collisions(self, case):
+        pages = placed_pages("Retaining Wall Type 1", wall_case=case)
+        assert pages
+        for v, p in pages:
+            assert tips_off_ink(p) == [], v["name"]
+            assert collisions(p) == set(), v["name"]
+
+    @pytest.mark.parametrize("over", [{}, {"wall_height_ft": 5.0, "wall_length_ft": 7.5}])
+    def test_type_d_pages_clean(self, over):
+        pages = placed_pages("Box Culvert Wingwall", wingwall_type="D", **over)
+        assert {v["name"] for v, _ in pages} == {
+            "Typical Section", "Section B-B (D85)", "Section C-C (D85)"}
+        for v, p in pages:
+            assert tips_off_ink(p) == [], v["name"]
+            assert collisions(p) == set(), v["name"]
+
+    def test_type_d_elevation_tags_only_drawn_bars(self):
+        _g, tagged = _gallery_and_pages("Box Culvert Wingwall", wingwall_type="D")
+        assert tagged["Typical Section"] == {"WDV", "WDH", "WDB"}
+        assert {"WDA", "WD2", "WDO"} <= tagged["Section B-B (D85)"]
+
+    # (overrides, collision budget). main @ 8758e31 had 29 at the defaults.
+    TYPE_E = [({}, 4), ({"wall_height_ft": 5.0}, 4),
+              ({"wall_height_ft": 12.0, "wall_length_ft": 16.0}, 10),
+              ({"box_config": "Multiple"}, 4)]
+
+    @pytest.mark.parametrize("over, budget", TYPE_E)
+    def test_type_e_collision_ratchet_and_ink(self, over, budget):
+        [(v, p)] = placed_pages("Box Culvert Wingwall", wingwall_type="E", **over)
+        assert len(collisions(p)) <= budget
+        # Known open: the cutoff 2-#4 (WCL) tip, whose drawn bar in the
+        # cutoff block is not identified. Nothing else.
+        assert len(tips_off_ink(p)) <= 1
+
+    @pytest.mark.parametrize("name, over", [
+        ("Concrete Pipe Collar", {}), ("Flat Slab", {}), ("Slab on Grade", {}),
+        ("Circular Cage", {}), ("Circular Cage", {"transverse_type": "Spiral"}),
+        ("Rectangular Cage", {})])
+    def test_field_templates_clean(self, name, over):
+        for v, p in placed_pages(name, **over):
+            assert tips_off_ink(p) == [], (name, v["name"])
+            assert collisions(p) == set(), (name, v["name"])

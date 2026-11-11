@@ -4290,7 +4290,9 @@ def _diag_wingwall_type_d() -> bytes:
     # ── Callouts ────────────────────────────────────────────────────────────
     ax.annotate("#4 @ 9± BOTH\nFACES BOTH WAYS",
                 xy=(box_l * 0.45, H_wall * 0.72),
-                xytext=(0.3, H_wall + 1.55),
+                # below the title band the shop sheet trims (at H + 1.55 the
+                # text was cut off and only its leader showed)
+                xytext=(box_l * 0.30, H_wall + 0.45),
                 fontsize=8, color=_LABEL, fontweight="bold", ha="left", va="bottom",
                 arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.9,
                                 connectionstyle="arc3,rad=-0.25"), zorder=9)
@@ -4304,14 +4306,23 @@ def _diag_wingwall_type_d() -> bytes:
             fontsize=9, color=_LABEL, fontweight="bold", alpha=0.16, zorder=1)
 
     # ---- Bar-tag zones ----
-    # Elevation of the whole wall with the box opening cut through it. The
-    # horizontals and verticals both run over the entire face, so they share
-    # wall_face and are told apart by their notes rather than by position.
+    # Elevation of the whole wall with the box opening cut through it.
+    # Horizontals and verticals each get their own grid line (2026-11-11;
+    # they used to share one point and read as the same bar): a vertical
+    # called from above its top end, a horizontal from beyond its left end,
+    # both tipped between two crossings.
     zone(ax, "wall_face",   Wtot * 0.20, H_wall * 0.55)
-    zone(ax, "stem_base",   Wtot * 0.30, 0.10)
-    zone(ax, "stem_top",    Wtot * 0.62, H_wall * 0.94)
-    zone(ax, "parapet",     Wtot * 0.74, H_wall * 0.86)
-    zone(ax, "cutoff_wall", Wtot * 0.80, -0.55)
+    zone(ax, "grid_vert", 2 * Wtot / nx, (ny - 1.5) * H_wall / ny,
+         kind="vline", approach="above")
+    zone(ax, "grid_horiz", 0.5 * Wtot / nx, (ny - 2) * H_wall / ny,
+         kind="hline", approach="left")
+    # "#5 Tot 6" at the base: the drawn #5 line at mid-depth of the base
+    # strip (its old point sat on the concrete fill under it).
+    zone(ax, "stem_base",   Wtot * 0.30, by * 0.5, kind="hline", approach="below")
+    # The top-zone bars (2-#5, #4 Tot 2, parapet hoops) are not drawn on this
+    # elevation (they are tagged on Section B-B), and no cutoff wall is drawn
+    # either, so stem_top / parapet / cutoff_wall are no longer registered:
+    # their tips sat on the concrete fill and on blank paper (2026-11-11).
 
     ax.set_xlim(-1.7, Wtot + 1.7)
     ax.set_ylim(-1.5, H_wall + 2.3)
@@ -4362,6 +4373,92 @@ def _e_env_x(y: float, shelves) -> float:
         if lvl >= y - 1e-9:
             xr = x1
     return xr
+
+
+def _e_step_groups(h_in: float, low_in: float, sp_in: float, *, horizontal: bool):
+    """Positions (inches) of each step-cut group, in the engine's mark order.
+
+    Mirrors wingwall_rules._e_stepped_rows: bars at i * sp, cut to the 1.5:1
+    step envelope, grouped by cut length, longest first -- so group j is the
+    engine's mark suffix j (WEk1 = the longest k bars, the bottom band; WEV1 =
+    the tallest verticals, at the box face). Uses the engine's own envelope
+    functions so the drawing cannot number a step differently from the
+    barlist. Returns [] when the engine helpers are unavailable.
+    """
+    try:
+        from vistadetail.engine.rules.wingwall_rules import (
+            _BOX_LAP, _E_MIN_BAR, _e_env_h as _eh, _e_env_x as _ex)
+    except Exception:
+        return []
+    groups: dict[float, list[float]] = {}
+    n = math.floor((h_in if horizontal else low_in) / sp_in) + 1
+    for i in range(n):
+        pos = i * sp_in
+        raw = _ex(pos, h_in, low_in) if horizontal else _eh(pos, h_in)
+        if raw < _E_MIN_BAR:
+            continue
+        groups.setdefault(math.ceil(raw + _BOX_LAP), []).append(pos)
+    return [groups[k] for k in sorted(groups, reverse=True)]
+
+
+def _e_step_zones(ax, ox: float, H: float, LOW: float, shelves, prefix: str,
+                  sp_h: float | None, sp_v: float | None) -> None:
+    """One anchor per step-cut group on a Type E panel, each tipped on a bar
+    the panel actually drew in that group's step band (horizontals near their
+    step-cut end, called from beyond it; verticals near their top, from
+    above). Zone names: <prefix>_h<j> / <prefix>_v<j>."""
+    cov = 0.18
+    h_in, low_in = H * 12.0, LOW * 12.0
+    riser = H / max(1, math.ceil(H / 1.5))
+    tread = 1.5 * riser
+    nh = max(3, int(round(H / 0.9)))
+    drawn_h = [j * H / nh for j in range(1, nh)]
+    nv = max(3, int(round(LOW / 1.2)))
+    drawn_v = [i * LOW / nv for i in range(1, nv)]
+    if sp_h:
+        for j, ys in enumerate(_e_step_groups(h_in, low_in, sp_h, horizontal=True), 1):
+            bands = {math.floor((h_in - y) / (riser * 12.0) + 1e-9) for y in ys}
+            ok = [yh for yh in drawn_h
+                  if math.floor((H - yh) / riser + 1e-9) in bands
+                  and _e_env_x(yh, shelves) > 2 * cov + 0.4]
+            ym = sorted(ys)[len(ys) // 2] / 12.0
+            if not ok:
+                # The schematic's evenly spaced lines miss this group's band:
+                # draw the group's own bar where the engine puts it, so the
+                # tag lands on the bar it names, not on a neighbouring step's.
+                ym = min(max(ym, cov), H - cov)
+                xr = _e_env_x(ym, shelves)
+                if xr <= 2 * cov + 0.4:
+                    continue
+                ax.plot([ox + cov, ox + xr - cov], [ym, ym], color=_REBAR, lw=0.9,
+                        ls="--" if prefix == "e_in" else "-", zorder=4)
+                ok = [ym]
+            yh = min(ok, key=lambda v: abs(v - ym))
+            # Every horizontal starts at the box face, so it is called from
+            # there: a level leader from the left, between the face and the
+            # first vertical. From the right, the leaders crossed the
+            # verticals' leaders in the void over the slope.
+            zone(ax, f"{prefix}_h{j}", ox + cov + 0.30, yh,
+                 kind="hline", approach="left")
+    if sp_v:
+        for j, xs in enumerate(_e_step_groups(h_in, low_in, sp_v, horizontal=False), 1):
+            treads = {math.floor(x / (tread * 12.0) + 1e-9) for x in xs}
+            ok = [xv for xv in drawn_v
+                  if math.floor(xv / tread + 1e-9) in treads
+                  and _e_env_h(xv, shelves) > cov + 0.6]
+            xm = sorted(xs)[len(xs) // 2] / 12.0
+            if not ok:
+                # same as above: e.g. the single vertical at the toe end
+                xm = min(max(xm, cov), LOW - cov)
+                hv = _e_env_h(xm, shelves)
+                if hv <= cov + 0.6:
+                    continue
+                ax.plot([ox + xm, ox + xm], [-0.6, hv - cov], color=_REBAR, lw=0.9,
+                        zorder=4)
+                ok = [xm]
+            xv = min(ok, key=lambda v: abs(v - xm))
+            zone(ax, f"{prefix}_v{j}", ox + xv, _e_env_h(xv, shelves) - cov - 0.30,
+                 kind="vline", approach="above")
 
 
 def _e_panel(ax, ox: float, H: float, LOW: float, shelves, top, riser, face: str):
@@ -4454,8 +4551,9 @@ def _diag_wingwall_type_e() -> bytes:
                 arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
     ax.text(LOW * 0.55, H + 1.30, "\"k\" BARS\nTO CUTOFF WALL",
             ha="center", va="bottom", fontsize=7, color=_LABEL, fontweight="bold")
+    # set up and left, clear of the column of per-step 'k' tags below it
     ax.annotate("#5 ALONG TOP\nOF WALL, Tot 2", xy=(0.5, H - 0.15),
-                xytext=(-3.0, H * 0.66), fontsize=7, color=_LABEL, fontweight="bold",
+                xytext=(-3.75, H + 1.05), fontsize=6.3, color=_LABEL, fontweight="bold",
                 ha="left", va="center",
                 arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
     ax.annotate("#4 @ 12 FOR 4'-8'\nSPANS; EXTEND FROM\nRCB FOR 10'-14'.",
@@ -4482,11 +4580,13 @@ def _diag_wingwall_type_e() -> bytes:
     ax.annotate("SLOPE 1½:1 OR AS\nDIRECTED BY ENGINEER.\n"
                 "STEPS VARIABLE 1'-0\"\nTO 1'-6\".",
                 xy=(ox_in + 0.22 * LOW, H * 0.74),
-                xytext=(ox_in - 5.0, H * 0.90), fontsize=6.2, color=_LABEL,
+                xytext=(ox_in - 6.6, H * 0.98), fontsize=6.2, color=_LABEL,
                 ha="left", va="center",
                 arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    # Sheet callouts sit at the far side of the gap: the inside face's
+    # per-step tags are called from the box face, just left of the panel.
     ax.annotate("\"L\" BARS", xy=(ox_in + LOW * 0.34, H * 0.42),
-                xytext=(ox_in - 5.0, H * 0.40), fontsize=7, color=_LABEL,
+                xytext=(ox_in - 6.6, H * 0.22), fontsize=7, color=_LABEL,
                 fontweight="bold", ha="left", va="center",
                 arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
     ax.annotate("\"e\" BARS;\nEXTEND #4 @ 12\nFROM RCB",
@@ -4518,11 +4618,46 @@ def _diag_wingwall_type_e() -> bytes:
     # which is exactly how the rules name them. The slope, parapet and cutoff
     # points reuse the spots this renderer already annotates.
     zone(ax, "wall_face_out", LOW * 0.45,             H * 0.50)
-    zone(ax, "cutoff_wall",   ox_in + LOW * 0.72,     0.20)
-    zone(ax, "wall_slope",    ox_in + LOW * 0.34,     H * 0.42)
+    # Per-step anchors (2026-11-11): every step-cut group has its own tip in
+    # its own step band, instead of all six marks sharing one point. Spacings
+    # are the engine's: k from the Type E table, V and e @12, n/m = the RCB
+    # 'a' bars (half spacing for 10'-14' spans).
+    sp_k = sp_nm = None
+    try:
+        from vistadetail.engine.rules.wingwall_rules import lookup_type_e_row
+        sp_k = float(lookup_type_e_row(H)["k_spacing_in"])
+    except Exception:
+        pass
+    try:
+        from vistadetail.engine.rules.box_culvert_rules import _bc_lookup
+        from vistadetail.engine.reasoning_logger import ReasoningLogger as _RL
+        _span = int(float(_LIVE_PARAMS.get("box_span_ft", 8)))
+        _rcb = _bc_lookup(_span, int(float(_LIVE_PARAMS.get("box_height_ft", 6))),
+                          int(float(_LIVE_PARAMS.get("max_earth_cover_ft", 10))),
+                          _RL(sheet=None))
+        sp_nm = float(_rcb["a_sp"]) if _span <= 8 else float(_rcb["a_sp"]) / 2.0
+    except Exception:
+        pass
+    _e_step_zones(ax, 0.0, H, LOW, shelves, "e_out", sp_k, 12.0)
+    _e_step_zones(ax, ox_in, H, LOW, shelves, "e_in", 12.0, sp_nm)
+    zone(ax, "cutoff_wall",   ox_in + LOW * 0.72,     0.20, approach="below")
+    # 'L' bars: on the inside panel's drawn slope bar, near the toe, called
+    # from the clear side above it (the old point was in the concrete).
+    _xt = _e_env_x(0.05, shelves)
+    _t = 0.80
+    zone(ax, "wall_slope", ox_in + 0.15 + _t * (_xt - 0.15 - 0.15),
+         (H - 0.18) + _t * (0.2 - (H - 0.18)), approach="below-right")
+    # #4 hoops at the cutoff: the hoop rectangle drawn in the outside panel's
+    # cutoff block (the renderer's own "#4 hoop Typ" note points at it).
+    zone(ax, "cutoff_hoop", -1.4 + 0.6, -0.5, kind="vline", approach="below-left")
     zone(ax, "wall_face_in",  ox_in + LOW * 0.52,     H * 0.60)
     zone(ax, "parapet",       ox_in + LOW * 0.82,     H * 0.30)
-    zone(ax, "stem_top",      ox_in + LOW * 0.30,     H * 0.96)
+    # "#5 along top, Tot 2" is drawn on the OUTSIDE panel only (two lines
+    # following the top, cov+0.06 / cov+0.20 below it): tip on the outer one
+    # over the first tread. It used to point at air over the inside panel.
+    _t0 = shelves[0]
+    zone(ax, "stem_top", 0.5 * (_t0[0] + _t0[1]), _t0[2] - 0.18 - 0.06,
+         kind="hline", approach="above")
 
     ax.set_xlim(-3.8, ox_in + LOW + 5.2)
     ax.set_ylim(-4.2, H + 3.6)
@@ -4986,14 +5121,33 @@ def _b3_1_section_png(case: int, H_in: float) -> bytes | None:
     # The LEFT stem face is vertical and carries the FG mark, so it is the
     # exposed face; the battered RIGHT face is the earth face, which is the
     # tension side and where the primary c-bars run.
-    zone(ax, "stem_face_air",   0.362, 0.600)
-    zone(ax, "stem_face_earth", 0.437, 0.600)
-    zone(ax, "stem_upper",      0.400, 0.740)     # ZONE 1 on the sheet
-    zone(ax, "stem_lower",      0.400, 0.400)     # ZONE 2
-    zone(ax, "stem_base",       0.400, 0.290)     # stem/footing junction
+    #
+    # The two faces resolve on the base's own bar lines (2026-11-11). The old
+    # face points (0.362 / 0.437) were axes fractions registered as data
+    # coords on an axes 1.13x wider than the image, so both sat ~0.05 left:
+    # the earth-face c-bar tip snapped to the FRONT bar line. Image fractions
+    # are data coords here: front bar line ~0.428, back (c-bar) line ~0.486
+    # at 60% height. Each face is called from its own side.
+    #
+    # Zone 1 / Zone 2 horizontals (EF) resolve on a FRONT-face dot in their
+    # own zone (the front dot column sits at x ~0.434; zone 1 is above
+    # ~0.62). The footing longitudinals "Tot 4 at stem" resolve on the
+    # footing-top dot under the stem's back face (x ~0.523, y ~0.246). Their
+    # old points were in blank paper left of the stem, and the zone 2 and
+    # footing tags crossed. Same positions on the B3-1A and B3-1B bases.
+    _register_ink_zones(ax, img, [
+        ("stem_face_air",   ("vline", 0.428, 0.600, 0.006, "from:left")),
+        ("stem_face_earth", ("vline", 0.486, 0.600, 0.004, "from:right")),
+        ("stem_upper",      ("ink",   0.434, 0.784, 0.008, "from:left")),
+        ("stem_lower",      ("ink",   0.434, 0.479, 0.008, "from:left")),
+        ("stem_base",       ("ink",   0.523, 0.246, 0.008, "from:above-right")),
+        # toe / heel top mats: the bar lines just under the footing top face
+        # (toe y ~0.253, heel y ~0.249); the old points missed them
+        ("footing_toe",     ("hline", 0.300, 0.253, 0.006, "from:left")),
+        ("footing_heel",    ("hline", 0.800, 0.249, 0.006, "from:above")),
+    ], frac=False)
+    # Unchanged (their tips land via the placer's snap; not re-verified).
     zone(ax, "wall_mid",        0.400, 0.500)     # between the stem curtains
-    zone(ax, "footing_toe",     0.285, 0.240)
-    zone(ax, "footing_heel",    0.600, 0.240)
     zone(ax, "floor",           0.470, 0.200)     # footing bottom mat, full width
     return _to_png(fig)
 

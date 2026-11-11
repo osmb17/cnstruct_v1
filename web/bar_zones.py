@@ -121,6 +121,12 @@ ZONE_LABELS: dict[str, str] = {
     "wall_leg_2_top":   "L2 leg, top of wall",
     "footing_toe":      "footing toe",
     "footing_heel":     "footing heel",
+    "grid_vert":        "mat verticals, in elevation",
+    "cutoff_hoop":      "cutoff wall hoop",
+    "grid_horiz":       "mat horizontals, in elevation",
+    # D85 Type E: one anchor per step-cut group (out/in face, h/v, group j)
+    **{f"e_{f}_{d}{j}": f"Type E {f}side face, {'horizontal' if d == 'h' else 'vertical'} group {j}"
+       for f in ("out", "in") for d in ("h", "v") for j in range(1, 13)},
     # flat mats and cages (field-practice templates, 2026-11-11)
     "mat_long":         "mat bars along the length",
     "mat_short":        "mat bars across the width",
@@ -495,9 +501,12 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                             "footing longitudinal at the stem, Tot 4"),
         ("rule_ct_rw_toe_heel",   "CW6L"): ("floor",
                                             "footing longitudinal @11\" oc, both mats"),
-        ("rule_ct_rw_dowels",     "CW7"):  ("stem_base",
-                                            "stem-footing dowels @11\" oc, "
-                                            "embed 1'-1\" + 35db lap"),
+        # B3-1 draws no separate straight stem-footing dowel: the only bar
+        # entering the footing from the back face is the hooked one (R = 9"),
+        # the c-bar foot. The engine's CW7 is a straight embed + lap bar, so
+        # there is no ink to point at; no tag until Dane says which drawn bar
+        # it is (QUESTIONS_FOR_DANE RW-D1). Its old tip sat on blank paper.
+        ("rule_ct_rw_dowels",     "CW7"):  None,
         # e-bars band the expansion joints and the ends of the wall. A typical
         # section is a cut through the middle of a bay, so there is no end in
         # this view to point at. Untagged on purpose, not missed.
@@ -1328,56 +1337,45 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # B-B's base "#4 @ 9" is left untagged: no rule row is that bar
         # unambiguously (WDV's slab lap, or a separate base bar?).
         ("rule_ww_type_d", "WDH"): {
-            "*": ("wall_face", "#4 @9 horizontals, both faces"),
+            "*": ("grid_horiz", "#4 @9 horizontals, both faces"),
             "Section B-B (D85)": None,
             "Section C-C (D85)": ("wall_horiz_line", "#4 @9± horizontals, both faces")},
         ("rule_ww_type_d", "WDV"): {
-            "*": ("wall_face", "#4 @9 verticals, both faces, lap into the RCB slab"),
+            "*": ("grid_vert", "#4 @9 verticals, both faces, lap into the RCB slab"),
             "Section B-B (D85)": None,
             "Section C-C (D85)": ("wall_vert_endon", "#4 @9± verticals, both faces")},
         ("rule_ww_type_d", "WDB"): {
             "*": ("stem_base", "#5 Tot 6 at the base of the wall"),
             "Section C-C (D85)": None},
         ("rule_ww_type_d", "WDA"): {
-            "*": ("stem_top", "2-#5 additional, top zone"),
+            "*": None,   # not drawn on the elevation; tagged on B-B
             "Section B-B (D85)": ("stem_top_upper", "2-#5 additional bars"),
             "Section C-C (D85)": None},
         ("rule_ww_type_d", "WD2"): {
-            "*": ("stem_top", "#4 Tot 2, top zone"),
+            "*": None,   # not drawn on the elevation; tagged on B-B
             "Section B-B (D85)": ("stem_top_lower", "#4 Tot 2"),
             "Section C-C (D85)": None},
         ("rule_ww_type_d", "WDO"): {
-            "*": ("parapet", "#4 parapet hoops @9, top zone"),
+            "*": None,   # not drawn on the elevation; tagged on B-B
+            "Section B-B (D85)": ("parapet", "#4 parapet hoops @9, top zone"),
             "Section C-C (D85)": None},
 
         # -- E: stepped wall, two panels (outside face and inside face) ------
         # The k and V bars are outside-face, the e and n bars inside-face,
-        # which is how the rules already name them. Each family is step-cut
-        # into six shelves, so the six rows of each share one zone.
-        ("rule_ww_type_e", "WEk1"): ("wall_face_out", "'k' bars @8\" oc, step 1"),
-        ("rule_ww_type_e", "WEk2"): ("wall_face_out", "'k' bars @8\" oc, step 2"),
-        ("rule_ww_type_e", "WEk3"): ("wall_face_out", "'k' bars @8\" oc, step 3"),
-        ("rule_ww_type_e", "WEk4"): ("wall_face_out", "'k' bars @8\" oc, step 4"),
-        ("rule_ww_type_e", "WEk5"): ("wall_face_out", "'k' bars @8\" oc, step 5"),
-        ("rule_ww_type_e", "WEk6"): ("wall_face_out", "'k' bars @8\" oc, step 6"),
-        ("rule_ww_type_e", "WEV1"): ("wall_face_out", "#4 @12 verticals, step 1"),
-        ("rule_ww_type_e", "WEV2"): ("wall_face_out", "#4 @12 verticals, step 2"),
-        ("rule_ww_type_e", "WEV3"): ("wall_face_out", "#4 @12 verticals, step 3"),
-        ("rule_ww_type_e", "WEV4"): ("wall_face_out", "#4 @12 verticals, step 4"),
-        ("rule_ww_type_e", "WEV5"): ("wall_face_out", "#4 @12 verticals, step 5"),
-        ("rule_ww_type_e", "WEV6"): ("wall_face_out", "#4 @12 verticals, step 6"),
-        ("rule_ww_type_e", "WEe1"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 1"),
-        ("rule_ww_type_e", "WEe2"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 2"),
-        ("rule_ww_type_e", "WEe3"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 3"),
-        ("rule_ww_type_e", "WEe4"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 4"),
-        ("rule_ww_type_e", "WEe5"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 5"),
-        ("rule_ww_type_e", "WEe6"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 6"),
-        ("rule_ww_type_e", "WEn1"): ("wall_face_in", "'n' bars #6@5\", step 1"),
-        ("rule_ww_type_e", "WEn2"): ("wall_face_in", "'n' bars #6@5\", step 2"),
-        ("rule_ww_type_e", "WEn3"): ("wall_face_in", "'n' bars #6@5\", step 3"),
-        ("rule_ww_type_e", "WEn4"): ("wall_face_in", "'n' bars #6@5\", step 4"),
-        ("rule_ww_type_e", "WEn5"): ("wall_face_in", "'n' bars #6@5\", step 5"),
-        ("rule_ww_type_e", "WEn6"): ("wall_face_in", "'n' bars #6@5\", step 6"),
+        # which is how the rules already name them.
+        # One entry per step-cut group, each on its own step (2026-11-11).
+        # Suffix j = the engine's group j (longest first); an unsuffixed mark
+        # is the single-group case. Notes carry no spacing: k spacing follows
+        # the Type E table by H, n/m follow the RCB 'a' bars.
+        # Group counts reach 11 (k, e) and 10 (V, n, m) inside the Type E
+        # table's range (H <= 14'); test_bar_zones sweeps those extremes.
+        **{("rule_ww_type_e", f"{mk}{j}"): (f"{zp}{j}", f"{txt}, group {j}")
+           for mk, zp, txt, top in (("WEk", "e_out_h", "'k' bars, step-cut", 11),
+                                    ("WEV", "e_out_v", "#4 @12 verticals, step-cut", 10),
+                                    ("WEe", "e_in_h", "inside 'b'/'e' bars, step-cut", 11),
+                                    ("WEn", "e_in_v", "'n' bars (= RCB 'a'), step-cut", 10),
+                                    ("WEm", "e_in_v", "'m' bars (= RCB 'a'), step-cut", 10))
+           for j in range(1, top + 1)},
         ("rule_ww_type_e", "WEL"):  ("wall_slope",
                                      "concentrated 'L' bars along the 1.5:1 slope"),
         ("rule_ww_type_e", "WET"):  ("stem_top", "#5 along the top of wall, Tot 2"),
@@ -1385,17 +1383,22 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # WALL at the base, right beside the 2-#4. PARAPET is the band at the
         # top of that same view, so the rule's "hoops" are not parapet hoops --
         # type D's WDO is (its Section B-B is a cut through the parapet).
-        ("rule_ww_type_e", "WEO"):  ("cutoff_wall", "#4 hoops @12 max, at the cutoff"),
+        ("rule_ww_type_e", "WEO"):  ("cutoff_hoop", "#4 hoops @12 max, at the cutoff"),
+        # Multiple box only: "extra #4 @ 12 Tot 3" into the ADJOINING box
+        # section. The live drawing is the single-box section, which does not
+        # show the adjoining box, so there is nothing to point at.
+        ("rule_ww_type_e", "WEX"):  None,
         ("rule_ww_type_e", "WCL"):  ("cutoff_wall", "2-#4 @12 max at the cutoff wall"),
 
         # -- shared by D and E ----------------------------------------------
         # D85 leaders the 'k' bars only on the Type E longitudinal sections.
         # The Type D cuts draw no cutoff wall (B-B is the wall and base, C-C
         # a plan through the wall), so no k bar is on them: no mark.
-        ("rule_ww_de_common", "WCK"): {
-            "*": ("cutoff_wall", "'k' bars to the cutoff wall @12, 3'-0\""),
-            "Section B-B (D85)": None,
-            "Section C-C (D85)": None},
+        # Untagged everywhere (2026-11-11). D85 leaders the 'k' bars only on
+        # the Type E longitudinal sections, and which line in the drawn
+        # cutoff block is the k-to-cutoff bar is not identified: its old tip
+        # landed on no bar. The Type D drawings show no cutoff wall at all.
+        ("rule_ww_de_common", "WCK"): None,
     },
     # -- Field-practice templates (2026-11-11) -------------------------------
     # Each draws its own schematic from the engine's geometry, one view. The
