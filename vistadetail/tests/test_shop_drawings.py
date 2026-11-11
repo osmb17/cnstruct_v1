@@ -2156,3 +2156,161 @@ class TestGTBoxSections:
         # the three original GT views still draw no steel and carry no tag
         for v in ("2D Detail", "Standard Plan (D72D)", "Section A-A (D72D)"):
             assert not tagged.get(v)
+
+
+# ---------------------------------------------------------------------------
+# Wingwall D85 Type D cuts, D84 zero-steel pages, D81 4-8 ft section
+# (2D-coverage sprint, 2026-11-10)
+# ---------------------------------------------------------------------------
+def _ink_near(png: bytes, z: dict, r: int = 4) -> bool:
+    """A zone (0..1 of the saved png, y down) sits on dark drawn pixels."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(Image.open(io.BytesIO(png)).convert("L"))
+    h, w = a.shape
+    px, py = int(round(z["x"] * (w - 1))), int(round(z["y"] * (h - 1)))
+    win = a[max(0, py - r):py + r + 1, max(0, px - r):px + r + 1]
+    return bool((win < 110).any())
+
+
+def _gallery_and_pages(name: str, **over):
+    t = TEMPLATE_REGISTRY[name]
+    raw = {f.name: f.default for f in t.inputs if f.default is not None}
+    raw.update(over)
+    gallery = diagram_gallery.render_gallery(
+        name, diagram_gallery.add_diagram_annotations(raw))
+    with contextlib.redirect_stdout(io.StringIO()):
+        bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+    pages = build_pages(gallery, bars, lambda v: bar_zones.zone_map_all(name, v),
+                        name, 10.0, 7.5)
+    tagged = {p.title: {b.rule_mark for _z, b, _n in p.tagged} for p in pages}
+    return gallery, tagged
+
+
+class TestWingwallD85TypeDSections:
+    """D85 Type D Sections B-B and C-C: provisional vector redraws; the tags
+    follow the sheet's own leaders and sit on the engine's geometry."""
+
+    WW = "Box Culvert Wingwall"
+    TYPE_D = dict(wingwall_type="D", wall_height_ft=5.0, wall_length_ft=7.5)
+
+    def test_registered_after_the_d84_pages(self):
+        names = [n for n, _ in diagram_gen._SECTION_VIEW_FN[self.WW]]
+        assert names[-2:] == ["Section B-B (D85)", "Section C-C (D85)"]
+
+    @pytest.mark.parametrize("kind", ["A", "B", "C", "E"])
+    def test_type_d_only(self, kind):
+        gallery, _ = _gallery_and_pages(self.WW, wingwall_type=kind)
+        names = {v["name"] for v in gallery}
+        assert not names & {"Section B-B (D85)", "Section C-C (D85)"}
+
+    def test_bb_anchors_on_engine_geometry(self, monkeypatch):
+        got = {}
+        orig = diagram_gen.zone
+
+        def spy(ax, name, x, y, *a, **k):
+            got[name] = (x, y, k.get("kind"))
+            return orig(ax, name, x, y, *a, **k)
+
+        monkeypatch.setattr(diagram_gen, "zone", spy)
+        h = 60.0
+        assert diagram_gen._d85_section_bb_png(h) is not None
+        diagram_gen.take_hotspots(); diagram_gen.take_zones()
+        assert set(got) == {"parapet", "stem_top_upper", "stem_top_lower", "stem_base"}
+        T, Bw, t3 = 12.0, 24.0, 10.0
+        xl, xr, y_top = (Bw - T) / 2, (Bw + T) / 2, t3 + h
+        # the hoop's top run, 2" cover (rule_ww_type_d: B = D = 8")
+        assert got["parapet"][1] == pytest.approx(y_top - 2.0)
+        assert got["parapet"][2] == "hline"
+        # 2-#5 above #4 Tot 2, both inside the 8" hoop, same left column
+        up, lo = got["stem_top_upper"], got["stem_top_lower"]
+        assert up[0] == lo[0] and xl + 2.0 < up[0] < xr - 2.0
+        assert y_top - 14.0 < lo[1] < up[1] < y_top - 2.0
+        # #5 Tot 6: a dot in the base, under T3
+        assert 0.0 < got["stem_base"][1] < t3 and got["stem_base"][2] == "dot"
+
+    def test_cc_anchors_on_the_engine_spacing(self, monkeypatch):
+        got = {}
+        orig = diagram_gen.zone
+
+        def spy(ax, name, x, y, *a, **k):
+            got[name] = (x, y, k.get("kind"))
+            return orig(ax, name, x, y, *a, **k)
+
+        monkeypatch.setattr(diagram_gen, "zone", spy)
+        lol = 90.0
+        assert diagram_gen._d85_section_cc_png(60.0, lol) is not None
+        diagram_gen.take_hotspots(); diagram_gen.take_zones()
+        assert set(got) == {"wall_vert_endon", "wall_horiz_line"}
+        assert got["wall_vert_endon"][2] == "dot"
+        assert got["wall_horiz_line"][2] == "hline"
+        # both inside the 1'-0" wall
+        for _n, (_x, y, _k) in got.items():
+            assert 0.0 < y < 12.0
+
+    def test_every_anchor_lands_on_ink(self):
+        gallery, _ = _gallery_and_pages(self.WW, **self.TYPE_D)
+        views = {v["name"]: v for v in gallery}
+        for name in ("Section B-B (D85)", "Section C-C (D85)"):
+            v = views[name]
+            assert v["zones"], name
+            for zn, z in v["zones"].items():
+                assert _ink_near(v["png"], z), (name, zn, z)
+
+    def test_pdf_tags(self):
+        _, tagged = _gallery_and_pages(self.WW, **self.TYPE_D)
+        assert tagged["Section B-B (D85)"] == {"WDO", "WDA", "WD2", "WDB"}
+        assert tagged["Section C-C (D85)"] == {"WDH", "WDV"}
+
+
+class TestWingwallD84ZeroSteelPages:
+    """D84's A/B elevations and A-A/B-B/C-C draw no wingwall-rule steel, so
+    they are recorded as zero-mark views, not left as untagged gaps."""
+
+    VIEWS = ("Type A Elevation (D84)", "Type B Elevation (D84)",
+             "Section A-A (D84)", "Section B-B (D84)", "Section C-C (D84)")
+
+    def test_policy_says_zero(self):
+        from web import view_policy
+        for v in self.VIEWS:
+            pol = view_policy.resolve("Box Culvert Wingwall", v, "section")
+            assert pol.explicit and not pol.supports_bar_marks, v
+
+    def test_no_type_c_elevation_page(self):
+        # D84 prints END ELEVATIONs for Types A and B only; Type C is in PLAN.
+        names = [n for n, _ in diagram_gen._SECTION_VIEW_FN["Box Culvert Wingwall"]]
+        assert not any("Type C" in n for n in names)
+
+    @pytest.mark.parametrize("kind", ["A", "B"])
+    def test_pdf_carries_no_tag_on_them(self, kind):
+        _, tagged = _gallery_and_pages("Box Culvert Wingwall", wingwall_type=kind)
+        for v in self.VIEWS:
+            assert not tagged.get(v), v
+
+
+class TestDoubleBoxD81Sections:
+    """The 4-8 ft Complete Typical Section is the same trace as the live-
+    dimension page, so it takes the same nine anchors; the live hatched
+    'Typical Section' is a zero-mark overview, like D80's."""
+
+    DB = "Double Box Culvert"
+    ALL = {"DA1", "DA2", "DB1", "DB2", "DE1", "DF1", "DH1", "DI1", "DI2"}
+
+    def test_both_traced_pages_tag_every_family_on_ink(self):
+        gallery, tagged = _gallery_and_pages(self.DB, span_ft="6")
+        views = {v["name"]: v for v in gallery}
+        for name in ("Typical Section — Live Dimensions (D81)",
+                     "Complete Typical Section, 4–8 ft (D81)"):
+            v = views[name]
+            assert len(v["zones"]) == 9, name
+            for zn, z in v["zones"].items():
+                assert _ink_near(v["png"], z), (name, zn, z)
+            assert tagged[name] == self.ALL, name
+
+    def test_live_overview_is_zero_mark(self):
+        _, tagged = _gallery_and_pages(self.DB, span_ft="6")
+        assert not tagged.get("Typical Section")
+
+    def test_4_to_8_page_absent_over_8ft(self):
+        gallery, _ = _gallery_and_pages(self.DB, span_ft="10")
+        assert "Complete Typical Section, 4–8 ft (D81)" not in {v["name"] for v in gallery}

@@ -107,6 +107,27 @@ VIEW_POLICY[("Straight Headwall", "*", "Elevation & Section")] = _zero(
 VIEW_POLICY[("L Headwall", "*", "Plan & Section")] = _zero(
     "L-headwall plan: no independently identifiable reinforcement")
 
+# -- Double Box Culvert / Box Culvert Wingwall (2026-11-10) ---------------
+# The live D81 "Typical Section" is the same hatched overview as D80's: one
+# continuous schematic bar line per face, a/b/e/f not separable.
+VIEW_POLICY[("Double Box Culvert", "*", "Typical Section")] = _zero(
+    "hatched overview section: schematic bar lines, families not separable")
+# D84 prints no wingwall stem steel: the A/B end elevations show concrete and
+# the box outline only; A-A and B-B draw the box-end junction steel (#5 @ 8,
+# #8 Tot 7, #6 @ 4 ...) that no wingwall rule emits; C-C says "Reinforcing
+# steel in wingwall not shown for clarity". The engine's A/B/C rows are the
+# B3-1A stem families, tagged on the live Typical Section.
+for _s, _why in (
+        ("Type A Elevation (D84)", "end elevation: concrete and box outline only"),
+        ("Type B Elevation (D84)", "end elevation: concrete and box outline only"),
+        ("Section A-A (D84)", "box-end junction steel, not a wingwall rule's"),
+        ("Section B-B (D84)", "box-end junction steel, not a wingwall rule's"),
+        ("Section C-C (D84)", "D84: wingwall steel not shown for clarity")):
+    VIEW_POLICY[("Box Culvert Wingwall", "*", _s)] = _zero(_why)
+for _s in ("Section B-B (D85)", "Section C-C (D85)"):
+    VIEW_POLICY[("Box Culvert Wingwall", "*", _s)] = _marks(
+        "D85 Type D reinforcement section")
+
 _ISO = ViewPolicy(False, NONE, "isometric = structure/orientation view")
 _DEFAULT = ViewPolicy(True, UNREVIEWED, "not yet reviewed; Phase 1 default",
                       explicit=False)
