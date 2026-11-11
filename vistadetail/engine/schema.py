@@ -129,6 +129,7 @@ class BarRow:
     leg_g_in: float | None = None       # bend chart G dimension
     leg_o_in: float | None = None       # bend chart O dimension
     leg_k_in: float | None = None       # bend chart K dimension
+    leg_h_in: float | None = None       # bend chart H dimension (Type 16 run; UI/PDF/aSa, not CSV)
     leg_j_in: float | None = None       # bend chart J dimension
     leg_r_in: float | None = None       # bend chart R dimension / inside radius (UI/PDF only)
     notes: str = ""
@@ -192,6 +193,10 @@ class BarRow:
     @property
     def leg_k_ft_in(self) -> str:
         return fmt_inches(self.leg_k_in) if self.leg_k_in is not None else ""
+
+    @property
+    def leg_h_ft_in(self) -> str:
+        return fmt_inches(self.leg_h_in) if self.leg_h_in is not None else ""
 
     @property
     def leg_j_ft_in(self) -> str:

@@ -1345,6 +1345,7 @@ class ExportBarIn(BaseModel):
     leg_g: str = ""
     leg_j: str = ""
     leg_k: str = ""
+    leg_h: str = ""
     leg_o: str = ""
     notes: str = ""
     ref: str = ""
@@ -1387,7 +1388,7 @@ def _bars_from_payload(items: list[ExportBarIn]):
             # must reject the request, not silently become None in a shop row.
             legs = {}
             invalid = False
-            for letter in "abcdgjko":
+            for letter in "abcdghjko":
                 raw = getattr(b, f"leg_{letter}").strip()
                 value = None
                 if raw:

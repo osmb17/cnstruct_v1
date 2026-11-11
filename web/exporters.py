@@ -77,7 +77,7 @@ def make_xml(bars, template_name: str, job_info: dict | None = None) -> str:
         for attr, val in (
             ("leg_a_in", b.leg_a_in), ("leg_b_in", b.leg_b_in), ("leg_c_in", b.leg_c_in),
             ("leg_d_in", b.leg_d_in), ("leg_g_in", b.leg_g_in), ("leg_j_in", b.leg_j_in),
-            ("leg_k_in", b.leg_k_in), ("leg_o_in", b.leg_o_in),
+            ("leg_h_in", b.leg_h_in), ("leg_k_in", b.leg_k_in), ("leg_o_in", b.leg_o_in),
         ):
             if val:
                 bar_el.set(attr, f"{val:.2f}")
@@ -129,7 +129,7 @@ _ASA_GRADE = "A706/60"
 # (DimID, BarRow attr) in aSa bend-chart order
 _ASA_LEGS = [("A", "leg_a_in"), ("B", "leg_b_in"), ("C", "leg_c_in"),
              ("D", "leg_d_in"), ("E", "leg_e_in"), ("F", "leg_f_in"),
-             ("G", "leg_g_in"), ("J", "leg_j_in"), ("K", "leg_k_in"),
+             ("G", "leg_g_in"), ("H", "leg_h_in"), ("J", "leg_j_in"), ("K", "leg_k_in"),
              ("O", "leg_o_in")]
 
 
@@ -347,8 +347,8 @@ def make_xlsx(bars, template_name: str, job_info: dict | None = None) -> bytes:
 
     # ── Barlist table — only leg columns actually used ───────────────────────
     _ALL_LEGS = [("A", "leg_a_in"), ("B", "leg_b_in"), ("C", "leg_c_in"),
-                 ("D", "leg_d_in"), ("G", "leg_g_in"), ("J", "leg_j_in"),
-                 ("K", "leg_k_in"), ("O", "leg_o_in")]
+                 ("D", "leg_d_in"), ("G", "leg_g_in"), ("H", "leg_h_in"),
+                 ("J", "leg_j_in"), ("K", "leg_k_in"), ("O", "leg_o_in")]
     legs = [(k, a) for k, a in _ALL_LEGS
             if any(getattr(b, a, None) for b in bars)]
     has_bnd = any(b.bend_type for b in bars)

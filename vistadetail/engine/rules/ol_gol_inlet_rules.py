@@ -153,8 +153,9 @@ _PIPE_COVER_IN, _HOOP_LAP_IN = 3.0, 12.0
 # keeps them apart (zb_run / h_in).  With C and E vertical, the chart's H
 # (offset across the legs) is the horizontal run and K (offset along the
 # legs) is the vertical rise, so the notes' letters match the Type 16 chart.
-# BarRow has no H column, so the run rides in the notes; K, C, D, E are
-# columns and reach aSa.  The 2'-0" right angle the notes also mention is NOT
+# H (run) and K (rise) are both columns since 2026-11-10 (Dane asked for H
+# and K outputs); with C, D and E they reach the UI, PDF and aSa. The notes
+# keep the formulas.  The 2'-0" right angle the notes also mention is NOT
 # emitted: which bar family carries it is not established (Dane question).
 # ---------------------------------------------------------------------------
 _ZB_SIZE, _ZB_SP = "#5", 5.0          # "#5 @ 5" on the sloped floor
@@ -213,7 +214,7 @@ def _zbar_rows(p: Params, log: ReasoningLogger, label: str,
     return [BarRow(
         mark="EZ", size=_ZB_SIZE, qty=qty, length_in=stock, shape="Z",
         bend_type="16", leg_c_in=c_in, leg_d_in=d_in, leg_e_in=z["e"],
-        leg_k_in=z["rise"],
+        leg_h_in=z["run"], leg_k_in=z["rise"],
         notes=(f"Extension floor Z-bar @{_ZB_SP:.0f}oc (Type 16): "
                f"H(=L+3\"-3'-3\"={fmt_inches(z['run'])}) "
                f"K(=H+6\"-2'-3\"-20\"={fmt_inches(z['rise'])}) "

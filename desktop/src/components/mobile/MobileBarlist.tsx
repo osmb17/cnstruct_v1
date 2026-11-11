@@ -19,7 +19,7 @@ interface Props {
   onAskRay?: (bar: Bar) => void
 }
 
-const LEG_KEYS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'j', 'k', 'o', 'r'] as const
+const LEG_KEYS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'o', 'r'] as const
 
 export default function MobileBarlist({ bars, selectedIndex, onSelect, onAskRay }: Props) {
   const [expanded, setExpanded] = useState<Set<number>>(new Set())

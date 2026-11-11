@@ -57,7 +57,7 @@ export function askRayQuestion(b: Bar): string {
 const LEG_KEYS = ['a', 'b', 'c', 'd', 'g'] as const
 // Extra bend-chart dimensions shown only when at least one bar uses them
 // (e.g. a-bars carry J = hook tail; ring/hoop bars carry O = diameter, K = lap).
-const OPT_KEYS = ['j', 'k', 'o'] as const
+const OPT_KEYS = ['h', 'j', 'k', 'o'] as const
 
 export default function BarlistTable({
   bars, onRowClick, selectedIndex, editedIndexes, reviewStatuses, onAskRay, onRefClick,

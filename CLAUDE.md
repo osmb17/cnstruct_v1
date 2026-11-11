@@ -193,7 +193,7 @@ type (`bend_types.dane_bend_type_review`): mixed tails (one under 1'-0", one at
 or over, e.g. GT1 curb) and the G Inlet G4/G6 wall U-bars whose second tail is
 written in C. Unit is printed through `web.job_meta.clean_unit` (one line, no
 control characters) in PDF, XLSX, plain XML and aSa.
-Decisions 2026-10-30: type 8 stays 8; G4/G6 wall U-bars stay off 17; cage rack
+Decisions 2026-10-30: type 8 stays 8 (2026-11-10, Dane: a right angle is never type 8 -- Junction JD1R/JD2R now write type 1 and relabel to 17, flagged 17-vs-2; the box culvert field-bent b-bar is still 8, unreviewed); G4/G6 wall U-bars stay off 17; cage rack
 braces (circular G06 and rectangular) stay type 2 (`KEEP_BEND_TYPE_RULES`);
 GT1 curb U is left as written (Dane: symmetric U -- unverified against his
 barlist, so nothing moves); aSa type 17 L exports with D blank (receiving-side
@@ -295,7 +295,7 @@ Open accuracy questions remain in these files. Current rules and validation gate
 - `ReasoningLogger()` requires the sheet arg in smoke tests: `ReasoningLogger(sheet=None)`
 - `fmt_inches(None)` returns `""`; guard with `if x is not None`
 - `choices` fields always validate as strings even for int/float dtypes
-- `to_row()` (CSV/Excel) emits A, B, C, D, G, J, K, O. Only `leg_e_in`, `leg_f_in` and `leg_r_in` are UI/PDF-only — moving a dimension into one of those three drops it from the CSV
+- `to_row()` (CSV/Excel) emits A, B, C, D, G, J, K, O. Only `leg_e_in`, `leg_f_in`, `leg_h_in` (Type 16 run, also in aSa) and `leg_r_in` are UI/PDF-only — moving a dimension into one of those three drops it from the CSV
 - After changing `to_row()` column count, update `TestBarRowToRow::test_to_row_length`
 - The "Advanced" expander appears when any field is missing from PRIMARY_INPUTS
 - New rule gives "unknown rule": you registered in one registry but not the other

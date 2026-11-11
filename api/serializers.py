@@ -184,6 +184,7 @@ def bar_row_to_dict(b: BarRow) -> dict[str, Any]:
             "g": {"in": b.leg_g_in, "fmt": b.leg_g_ft_in},
             "o": {"in": b.leg_o_in, "fmt": b.leg_o_ft_in},
             "k": {"in": b.leg_k_in, "fmt": b.leg_k_ft_in},
+            "h": {"in": b.leg_h_in, "fmt": b.leg_h_ft_in},
             "j": {"in": b.leg_j_in, "fmt": b.leg_j_ft_in},
             "r": {"in": b.leg_r_in, "fmt": b.leg_r_ft_in},
         },
@@ -230,10 +231,10 @@ def bar_row_from_dict(d: dict[str, Any]) -> BarRow:
     if isinstance(d.get("qty"), (bool, dict, list)) or d.get("qty") is None:
         raise ValueError("qty: expected a positive integer")
     legs = d.get("legs")
-    if not isinstance(legs, dict) or set(legs) - set("abcdefgokjr"):
+    if not isinstance(legs, dict) or set(legs) - set("abcdefghokjr"):
         raise ValueError("legs: expected named bend dimensions")
     edits = d.get("edit_fields", {})
-    if not isinstance(edits, dict) or set(edits) - {"length", *"abcdefgokjr"}:
+    if not isinstance(edits, dict) or set(edits) - {"length", *"abcdefghokjr"}:
         raise ValueError("edit_fields: unsupported field")
     if any(not isinstance(v, str) or any(unicodedata.category(c) in {"Cc", "Cs"} for c in v) for v in edits.values()):
         raise ValueError("edit_fields: expected dimension text")
@@ -271,7 +272,7 @@ def bar_row_from_dict(d: dict[str, Any]) -> BarRow:
            "Length": edits.get("length", raw(d.get("length_in"), "length_in")),
            "Shape": d["shape"], "Bend #": d.get("bend_type", ""),
            "Notes": d.get("notes", ""), "Ref": d.get("ref", "")}
-    for letter in "abcdefgokjr":
+    for letter in "abcdefghokjr":
         value = legs.get(letter)
         if isinstance(value, dict):
             if "in" not in value:
