@@ -438,3 +438,40 @@ flag comes off that row.
    want as 17 (or 2), or is it a real Type 8?
 4. **GT4 curb bar.** D72D Section E-E prints "#4 @ 6"; your GT4 note gave a #5
    with a 2'-0" tail. Which size?
+
+---
+
+## Wingwall drawings (D84 / D85) — 2026-11-11
+
+These came out of drawing the D84 and D85 pages. None of them changes a bar
+today; each one decides whether a page gets bar tags or stays plain.
+
+**WW-1. Type C end elevation.** D84 draws an end elevation for Types A and B
+only; Type C appears in plan. Is a Type C wingwall's end elevation the same as
+Type A's (flared and sloping)? If yes, the app reuses the Type A view with a
+Type C title. Until then there is no Type C elevation page.
+
+**WW-2. Box-end steel on D84 Sections A-A and B-B.** Those cuts show the steel
+where the wingwall meets the box: #5 @ 8 hoops, #5 Cont Tot 4, #4 @ 12, #8 Tot 7,
+#5 @ 6, #5 Tot 2, #6 @ 4, and Detail X (#4 Tot 3, #4 @ 12). Our A/B/C barlist
+carries none of these bars. Do they go on the wingwall barlist, or on the box
+culvert's? The pages ship untagged until you say.
+
+**WW-3. D85 Type D Section B-B, the bottom "#4 @ 9".** Is that the bent foot of
+the #4 @ 9 verticals that "lap into the RCB slab", or a separate base bar? If it
+is separate, our Type D barlist is missing it. It is the one untagged bar on that
+page.
+
+**WW-4. D85 Type E Half Section A-A / End Elevation.** We could not read which
+drawn bar each leader points at, so this page is not drawn yet:
+- the "k" BARS leader lands on a vertical line, but our k bars are horizontals;
+- on the end elevation, "e BARS" lands on a vertical, but our e bars are the
+  inside-face horizontals;
+- "2-#4 [ ] @ 12 Max" and "#4 HOOPS @ 12 Max" point into the same corner.
+
+Which drawn line is the k bar, which is the e bar, and which is the hoop?
+
+**WW-5. Page name for the main wingwall view.** For Type D the live drawing *is*
+the D85 Type D Elevation, and for Type E it is the longitudinal section, but the
+page is titled "Typical Section" for every type. OK to retitle it per type
+("Type D Elevation", "Type E Longitudinal Section")? This is naming only.
