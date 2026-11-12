@@ -4418,7 +4418,8 @@ def _e_step_groups(h_in: float, low_in: float, sp_in: float, *, horizontal: bool
 
 
 def _e_step_zones(ax, ox: float, H: float, LOW: float, shelves, prefix: str,
-                  sp_h: float | None, sp_v: float | None) -> None:
+                  sp_h: float | None, sp_v: float | None, *,
+                  pick: str = "median", min_gap: float | None = None) -> None:
     """One anchor per step-cut group on a Type E panel, each tipped on a bar
     the panel actually drew in that group's step band (horizontals near their
     step-cut end, called from beyond it; verticals near their top, from
@@ -4431,13 +4432,21 @@ def _e_step_zones(ax, ox: float, H: float, LOW: float, shelves, prefix: str,
     drawn_h = [j * H / nh for j in range(1, nh)]
     nv = max(3, int(round(LOW / 1.2)))
     drawn_v = [i * LOW / nv for i in range(1, nv)]
+    _prev_y = None                      # last chosen tip (min_gap spacing)
     if sp_h:
-        for j, ys in enumerate(_e_step_groups(h_in, low_in, sp_h, horizontal=True), 1):
+        _hg = list(enumerate(_e_step_groups(h_in, low_in, sp_h, horizontal=True), 1))
+        if min_gap:
+            _hg.sort(key=lambda g: -max(g[1]))      # top of the column first
+        for j, ys in _hg:
             bands = {math.floor((h_in - y) / (riser * 12.0) + 1e-9) for y in ys}
             ok = [yh for yh in drawn_h
                   if math.floor((H - yh) / riser + 1e-9) in bands
                   and _e_env_x(yh, shelves) > 2 * cov + 0.4]
             ym = sorted(ys)[len(ys) // 2] / 12.0
+            if ok and pick == "band":
+                # the drawn line nearest the middle of the group's top band:
+                # evenly spaced tips (used where the sheet has room for them)
+                ym = H - (min(bands) + 0.5) * riser
             if not ok:
                 # The schematic's evenly spaced lines miss this group's band:
                 # draw the group's own bar where the engine puts it, so the
@@ -4449,7 +4458,14 @@ def _e_step_zones(ax, ox: float, H: float, LOW: float, shelves, prefix: str,
                 ax.plot([ox + cov, ox + xr - cov], [ym, ym], color=_REBAR, lw=0.9,
                         ls="--" if prefix == "e_in" else "-", zorder=4)
                 ok = [ym]
-            yh = min(ok, key=lambda v: abs(v - ym))
+            if min_gap and _prev_y is not None:
+                # keep a tag-height between neighbouring tips when the band
+                # has a line that allows it (still a drawn bar of this group)
+                _far = [v for v in ok if _prev_y - v >= min_gap]
+                yh = min(_far or ok, key=lambda v: abs(v - ym))
+            else:
+                yh = min(ok, key=lambda v: abs(v - ym))
+            _prev_y = yh
             # Every horizontal starts at the box face, so it is called from
             # there: a level leader from the left, between the face and the
             # first vertical. From the right, the leaders crossed the
@@ -4678,6 +4694,121 @@ def _diag_wingwall_type_e() -> bytes:
     ax.set_xlim(-3.8, ox_in + LOW + 5.2)
     ax.set_ylim(-4.2, H + 3.6)
     _title(ax, "WINGWALL — TYPE E STEPPED (D85, SINGLE BOX CULVERT)")
+    return _to_png(fig)
+
+
+def _e_spacings(H: float):
+    """(k spacing, n/m spacing) in inches, exactly as the Type E rule reads
+    them; None where the lookup is unavailable."""
+    sp_k = sp_nm = None
+    try:
+        from vistadetail.engine.rules.wingwall_rules import lookup_type_e_row
+        sp_k = float(lookup_type_e_row(H)["k_spacing_in"])
+    except Exception:
+        pass
+    try:
+        from vistadetail.engine.rules.box_culvert_rules import _bc_lookup
+        from vistadetail.engine.reasoning_logger import ReasoningLogger as _RL
+        _span = int(float(_LIVE_PARAMS.get("box_span_ft", 8)))
+        _rcb = _bc_lookup(_span, int(float(_LIVE_PARAMS.get("box_height_ft", 6))),
+                          int(float(_LIVE_PARAMS.get("max_earth_cover_ft", 10))),
+                          _RL(sheet=None))
+        sp_nm = float(_rcb["a_sp"]) if _span <= 8 else float(_rcb["a_sp"]) / 2.0
+    except Exception:
+        pass
+    return sp_k, sp_nm
+
+
+def _diag_wingwall_type_e_face(face: str) -> bytes | None:
+    """PROTOTYPE (2026-11-11, not registered): one D85 Type E longitudinal
+    section per sheet, ``face`` "outside" or "inside", at full sheet width.
+
+    Same panel, same per-step anchors, same callouts as the combined
+    two-panel drawing (_diag_wingwall_type_e), only one face per page: the
+    vertical scale roughly doubles, so one two-line tag per 1'-6" riser
+    stacks level. No bar, mark, quantity or dimension differs from the
+    combined view; only the layout does.
+    """
+    if str(_LIVE_PARAMS.get("wingwall_type", "")).upper() != "E":
+        return None
+    H   = float(_LIVE_PARAMS.get("wall_height_ft", 8.0))
+    LOW = max(float(_LIVE_PARAMS.get("wall_length_ft", 12.0)), 2.0)
+    shelves, top, riser, tread = _e_step_profile(H, LOW)
+    xl, xr = -6.5, LOW + 7.0                # tag column left, callouts right
+    yb, yt = -4.2, H + 3.6
+    fig, ax = _fig(w=11.0, h=11.0 * (yt - yb) / (xr - xl))
+    _e_panel(ax, 0.0, H, LOW, shelves, top, riser, face=face)
+    A = dict(arrowprops=dict(arrowstyle="->", color=_DIM, lw=0.8))
+    sp_k, sp_nm = _e_spacings(H)
+    # one two-line tag (~21 pt) in drawing feet, on a sheet whose body is
+    # ~470 pt tall for the (yt - yb) feet this figure spans
+    _gap = 21.0 * (yt - yb) / 470.0
+    if face == "outside":
+        ax.annotate("#4\n@ 12±", xy=(0.6, H - 0.3), xytext=(-0.3, H + 1.30),
+                    fontsize=7, color=_LABEL, fontweight="bold", ha="center",
+                    va="bottom", **A)
+        ax.text(LOW * 0.55, H + 1.30, "\"k\" BARS\nTO CUTOFF WALL", ha="center",
+                va="bottom", fontsize=7, color=_LABEL, fontweight="bold")
+        ax.annotate("#5 ALONG TOP\nOF WALL, Tot 2", xy=(0.5, H - 0.15),
+                    xytext=(-4.6, H + 1.55), fontsize=6.3, color=_LABEL,
+                    fontweight="bold", ha="left", va="center", **A)
+        ax.annotate("#4 @ 12 FOR 4'-8'\nSPANS; EXTEND FROM\nRCB FOR 10'-14'.",
+                    xy=(LOW * 0.85, _e_env_h(LOW * 0.85, shelves) * 0.5),
+                    xytext=(LOW + 1.4, H * 0.62), fontsize=6.3, color=_LABEL,
+                    ha="left", va="center", **A)
+        ax.annotate("#4 @ 12 Max", xy=(LOW * 0.30, -0.6), xytext=(LOW * 0.40, -1.7),
+                    fontsize=6.5, color=_LABEL, ha="left", va="center", **A)
+        ax.annotate("#4 hoop Typ", xy=(-0.5, -0.6), xytext=(-2.8, -1.7),
+                    fontsize=6.5, color=_LABEL, ha="left", va="center", **A)
+        _e_step_zones(ax, 0.0, H, LOW, shelves, "e_out", sp_k, 12.0, min_gap=_gap)
+        _t0 = shelves[0]
+        zone(ax, "stem_top", 0.5 * (_t0[0] + _t0[1]), _t0[2] - 0.18 - 0.06,
+             kind="hline", approach="above")
+        zone(ax, "cutoff_hoop", -1.4 + 0.6, -0.5, approach="below-left")   # exactly on the drawn hoop edge
+        title = "OUTSIDE FACE"
+    else:
+        # kept below H + 1.9: the shop sheet trims the title band above it
+        ax.text(LOW * 0.30, H + 0.55, "\"b\" BARS and\n\"e\" BARS\n@ 12 Max",
+                ha="center", va="bottom", fontsize=6.6, color=_LABEL, fontweight="bold")
+        ax.text(LOW * 0.78, H + 0.95, "IN FIRST TWO STEPS, \"b\" BARS and \"e\" BARS\n"
+                "CONTINUED FROM BOX AT SAME SPACING", ha="center", va="bottom",
+                fontsize=6.2, color=_LABEL)
+        # the left side is the per-step tag column: sheet callouts go right
+        ax.annotate("SLOPE 1½:1 OR AS\nDIRECTED BY ENGINEER.\n"
+                    "STEPS VARIABLE 1'-0\"\nTO 1'-6\".",
+                    xy=(0.22 * LOW + 0.9, _e_env_h(0.22 * LOW + 0.9, shelves) - 0.2),
+                    xytext=(LOW + 1.4, H * 0.95), fontsize=6.2, color=_LABEL,
+                    ha="left", va="center", **A)
+        ax.annotate("\"L\" BARS", xy=(LOW * 0.34, H * 0.42), xytext=(LOW + 1.4, H * 0.45),
+                    fontsize=7, color=_LABEL, fontweight="bold", ha="left", va="center", **A)
+        ax.annotate("\"e\" BARS;\nEXTEND #4 @ 12\nFROM RCB",
+                    xy=(LOW * 0.82, _e_env_h(LOW * 0.82, shelves) * 0.6),
+                    xytext=(LOW + 1.4, H * 0.72), fontsize=6.3, color=_LABEL,
+                    ha="left", va="center", **A)
+        ax.annotate("EXTEND #4 @ 12\nFROM RCB INVERT", xy=(LOW * 0.72, 0.2),
+                    xytext=(LOW + 1.4, H * 0.25), fontsize=6.3, color=_LABEL,
+                    ha="left", va="center", **A)
+        ax.annotate("\"n\" BARS = RCB \"a\" BARS\n(½ spacing for 10'-14' spans)",
+                    xy=(LOW * 0.55, -0.55), xytext=(LOW + 1.4, H * 0.06),
+                    fontsize=6.3, color=_LABEL, ha="left", va="top", **A)
+        ax.annotate("EXTEND CUTOFF\nBACK 2 STEPS,\nSEE NOTE 1", xy=(0.2, -0.9),
+                    xytext=(-2.0, -2.0), fontsize=6.3, color=_LABEL, ha="left",
+                    va="top", **A)
+        ax.text(LOW + 1.4, H + 1.0, "SEE NOTE 3", ha="left", va="center",
+                fontsize=6.5, color=_LABEL)
+        _e_step_zones(ax, 0.0, H, LOW, shelves, "e_in", 12.0, sp_nm, min_gap=_gap)
+        _xt = _e_env_x(0.05, shelves)
+        _t = 0.80
+        zone(ax, "wall_slope", 0.15 + _t * (_xt - 0.30), (H - 0.18) + _t * (0.2 - (H - 0.18)),
+             approach="below-right")
+        title = "INSIDE FACE"
+    # the riser dimension sits just past the first step: on the left it
+    # stood in the per-step tag column
+    _dim_v(ax, H - riser, H, shelves[0][1] + 0.45, "1'-6\"", fontsize=6.5)
+    _dim_v(ax, 0.0, H, LOW + 6.0, "H", fontsize=10)
+    ax.set_xlim(xl, xr)
+    ax.set_ylim(yb, yt)
+    _title(ax, f"WINGWALL — TYPE E STEPPED (D85) — LONGITUDINAL SECTION, {title}")
     return _to_png(fig)
 
 
