@@ -99,6 +99,7 @@ describe('FrontDeskPanel', () => {
     expect(parseBendDims('')).toEqual({})
     expect(parseBendDims('A=12, B')).toBeNull()
     expect(parseBendDims('A=4\'-0"')).toBeNull()     // feet-inches is not guessed
+    expect(parseBendDims('A=12, a=14')).toBeNull()    // a repeated letter is not silently replaced
   })
 
   it('lets the reviewer mark a line bent with its shape and dims, and blocks a bad dims entry', async () => {
@@ -121,6 +122,38 @@ describe('FrontDeskPanel', () => {
     await waitFor(() => expect(api.editOrder).toHaveBeenCalled())
     const item = (vi.mocked(api.editOrder).mock.calls[0][2].items as Record<string, unknown>[])[0]
     expect(item).toMatchObject({ quantity: 24, straight: false, shape_code: '17', bend_dims_in: { A: 12, B: 48 } })
+  })
+
+  it('shows no bend example for straight bars and keeps (and marks) dims a straight bar already has', async () => {
+    const item = (n: number, straight: boolean | null, dims: Record<string, number>) => ({
+      line_no: n, quantity: 10, bar_size: '#4', grade: '60', length_in: 240, length_text: `20'-0"`,
+      straight, shape_code: null, bend_dims_in: dims, mark: null, notes: null, raw_text: 'synthetic' })
+    const withItems: Order = { ...order, draft: { ...order.draft,
+      items: [item(1, true, {}), item(2, true, { A: 12 }), item(3, false, {})] } }
+    vi.mocked(api.intakeText).mockResolvedValue(withItems)
+    vi.mocked(api.editOrder).mockResolvedValue(withItems)
+    render(<FrontDeskPanel onClose={() => {}} />)
+    fireEvent.change(screen.getByLabelText('Order text'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByText('Create draft'))
+    await waitFor(() => screen.getByTestId('fd-review'))
+    const d1 = screen.getByLabelText('Bend dims line 1') as HTMLInputElement
+    expect(d1.value).toBe('')
+    expect(d1.placeholder).toBe('n/a (straight)')               // no misleading example
+    expect(d1.disabled).toBe(true)
+    const d2 = screen.getByLabelText('Bend dims line 2') as HTMLInputElement
+    expect(d2.value).toBe('A=12')                               // kept, not dropped
+    expect(d2.disabled).toBe(false)
+    expect(d2.getAttribute('aria-invalid')).toBe('true')
+    const d3 = screen.getByLabelText('Bend dims line 3') as HTMLInputElement
+    expect(d3.placeholder).toBe('e.g. A=12, B=48')
+    expect(d3.disabled).toBe(false)
+    // marking a straight bar bent never clears its dims
+    fireEvent.change(screen.getByLabelText('Bend line 2'), { target: { value: 'bent' } })
+    expect((screen.getByLabelText('Bend dims line 2') as HTMLInputElement).value).toBe('A=12')
+    expect(screen.getByLabelText('Bend dims line 2').getAttribute('aria-invalid')).toBe('false')
+    // and switching to straight keeps them visible
+    fireEvent.change(screen.getByLabelText('Bend line 3'), { target: { value: 'straight' } })
+    expect((screen.getByLabelText('Bend dims line 3') as HTMLInputElement).disabled).toBe(true)
   })
 
   it('says so plainly when Front Desk is not enabled on the server', async () => {
