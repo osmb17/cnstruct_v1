@@ -2215,6 +2215,21 @@ _D81_ZONES = [
 ]
 
 
+def _d81_floor_i_on_dot(ax, img, dots, *, frac: bool) -> None:
+    """Re-register the invert i-bar anchor so its arrow ends ON the dot.
+
+    The sheet's dot-edge offset (pdf_shopdrawings DOT_EDGE_PT, shared by every
+    sheet) is sized for typical section dots; the D81 i-bar dots are about
+    half that, so the tip stopped in the air above the dot. Registering the
+    same resolved centre with no dot kind ends the arrow at the centre, on
+    the dot, without touching the shared constant (2026-11-11)."""
+    from web import ink_anchors as _ia
+    spec = dict(_D81_ZONES)["floor_i"]
+    pt = _ia.resolve(img, dots, spec)
+    if pt is not None:
+        zone(ax, "floor_i", pt[0], pt[1], frac=frac, approach=_ia.approach_of(spec))
+
+
 def _d81_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes | None:
     """Double box culvert typical section (half-section at the ℄ RCB): overlay
     live B / Bm / SPAN S / T1 / H / T3 onto the real D81 CNSTRUCT drawing, with
@@ -2347,6 +2362,7 @@ def _d81_section_png(span_ft: float, height_ft: float, cover_ft: int) -> bytes |
     # frac=False: the image fills DATA [0,1] but the axes run -0.02..1.15 (the
     # T1/T3 margin), so axes fractions would land every tip off its bar.
     _register_ink_zones(ax, img, _D81_ZONES, frac=False, dots=_dots)
+    _d81_floor_i_on_dot(ax, img, _dots, frac=False)
 
     # Fixed detailing dimensions off the D81 sheet — plan constants, NOT table
     # values: the two 1'-0" bar extensions (top left), the 6" fillet (bottom
@@ -9348,6 +9364,7 @@ def _sect_double_box_4_to_8() -> bytes | None:
     ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
     ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
     _register_ink_zones(ax, img, _D81_ZONES, frac=True, dots=dots)
+    _d81_floor_i_on_dot(ax, img, dots, frac=True)
     return _to_png(fig)
 
 
