@@ -1040,9 +1040,13 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     setError(null)
     try {
       const title = (job.filename || 'CnstructPRO').replace(/\.pdf$/i, '')
-      // Rows already carry every saved override, so the gold CSV is simply the
-      // corrected list under a GOLD title — review it, then export.
-      await downloadBarsExport(format, rows.map(rowToShopBar), gold ? `${title} GOLD` : title, {
+      // Re-read the rows from the backend first: a clearance approval or withdrawal
+      // (here, in another tab, or by another reviewer) changes which cuts are released,
+      // and the file must match the backend's fabrication status, not this screen's copy.
+      // Rows carry every saved override, so the gold CSV is simply the corrected
+      // list under a GOLD title — review it, then export.
+      const fresh = await refreshRows(job.job_id)
+      await downloadBarsExport(format, fresh.map(rowToShopBar), gold ? `${title} GOLD` : title, {
         Project: title,
         'Job #': job.job_id,
       })

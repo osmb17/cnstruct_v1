@@ -406,4 +406,30 @@ describe('ClearanceApprovalPanel: history, withdrawal and refresh', () => {
     expect(screen.getByTestId('clearance-history-row').lastElementChild!.textContent).toBe(
       'Superseded: the engineering inputs changed')
   })
+
+  it('a cage confirmation does not carry over to a recalculated cage', async () => {
+    let server = payload([item()])
+    const calls = backend(() => server)
+    const { rerender } = await show(1)
+    const u = userEvent.setup()
+    await u.type(await screen.findByLabelText('Top clearance for P1, inches'), '3')
+    await u.type(screen.getByLabelText('Top clearance for P1, enter again'), '3')
+    await u.type(screen.getByLabelText('Reason for the top clearance of P1'), 'Shop standard')
+    const form = screen.getByTestId('clearance-form-top_clear_in')
+    await u.click(within(form).getByRole('checkbox'))
+    expect((within(form).getByRole('checkbox') as HTMLInputElement).checked).toBe(true)
+    // the barlist is reloaded after a recalculation elsewhere: the cage now has another fingerprint
+    server = payload([item({ calc_fingerprint: 'fp-B', extent: { ...item().extent, value: 12 } })])
+    rerender(<ClearanceApprovalPanel jobId="J1" rowsVersion={2} onRowsChanged={async () => undefined} />)
+    await waitFor(() => expect(screen.getByTestId('clearance-dim-cage_depth_ft').textContent).toContain('12 ft'))
+    const box = within(screen.getByTestId('clearance-form-top_clear_in')).getByRole('checkbox') as HTMLInputElement
+    expect(box.checked).toBe(false)
+    await u.click(within(screen.getByTestId('clearance-form-top_clear_in')).getByRole('button', { name: 'Approve top clearance' }))
+    expect(screen.getByTestId('clearance-msg-top_clear_in').textContent).toBe(
+      'Cage P1 was recalculated since you confirmed it. Check the values above and confirm again.')
+    expect(posts(calls)).toHaveLength(0)
+    // confirming the new calculation sends the new fingerprint
+    await u.click(box)
+    expect(box.checked).toBe(true)
+  })
 })

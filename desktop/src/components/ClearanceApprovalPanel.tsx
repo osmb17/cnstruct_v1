@@ -28,8 +28,18 @@ const SOURCE_LABEL: Record<string, string> = {
   inferred: 'Inferred',
 }
 
-interface Draft { value: string; again: string; reason: string; confirmed: boolean; revokeReason: string }
-const EMPTY: Draft = { value: '', again: '', reason: '', confirmed: false, revokeReason: '' }
+/**
+ * `confirmedFor` is the calc_fingerprint of the cage the reviewer was looking at
+ * when they ticked the confirmation. If a reload brings a different fingerprint
+ * (the cage was recalculated), the box shows unticked and must be ticked again:
+ * a confirmation never carries over to a calculation the reviewer has not seen.
+ */
+interface Draft { value: string; again: string; reason: string; confirmedFor: string | null; revokeReason: string }
+const EMPTY: Draft = { value: '', again: '', reason: '', confirmedFor: null, revokeReason: '' }
+
+function isConfirmed(d: Draft, it: ProClearanceItem): boolean {
+  return d.confirmedFor !== null && d.confirmedFor === it.calc_fingerprint
+}
 interface Msg { kind: 'ok' | 'held' | 'error'; text: string }
 
 function inches(v: number | string | null | undefined): string {
@@ -159,7 +169,7 @@ export default function ClearanceApprovalPanel({
         })
         // What the reviewer confirmed was the calculation on screen. If that changed,
         // the confirmation is gone with it: they look again and confirm again.
-        if (stale) edit(key, { confirmed: false })
+        if (stale) edit(key, { confirmedFor: null })
         if (stale || e.status === 403 || e.status === 404) await load()
       } else {
         say(key, {
@@ -184,7 +194,14 @@ export default function ClearanceApprovalPanel({
     if (value === null) return say(key, { kind: 'error', text: `Enter the ${name} in inches.` })
     if (num(d.again) !== value) return say(key, { kind: 'error', text: 'Enter the same value twice to confirm it.' })
     if (d.reason.trim().length < 3) return say(key, { kind: 'error', text: 'Give the reason: where this value comes from.' })
-    if (!d.confirmed) return say(key, { kind: 'error', text: `Confirm that this is for cage ${cageName(it)}.` })
+    if (!isConfirmed(d, it)) {
+      // Either never ticked, or ticked for a calculation that has since been replaced.
+      const text = d.confirmedFor
+        ? `Cage ${cageName(it)} was recalculated since you confirmed it. Check the values above and confirm again.`
+        : `Confirm that this is for cage ${cageName(it)}.`
+      edit(key, { confirmedFor: null })
+      return say(key, { kind: 'error', text })
+    }
     const request_id = (requestIds.current[key] ??= newRequestId())
     return settle(
       key,
@@ -319,8 +336,8 @@ export default function ClearanceApprovalPanel({
                         placeholder="Reason: where this value comes from" value={d.reason}
                         onChange={(e) => edit(key, { reason: e.target.value })} />
                       <label>
-                        <input type="checkbox" checked={d.confirmed}
-                          onChange={(e) => edit(key, { confirmed: e.target.checked })} />
+                        <input type="checkbox" checked={isConfirmed(d, it)}
+                          onChange={(e) => edit(key, { confirmedFor: e.target.checked ? it.calc_fingerprint : null })} />
                         {' '}I confirm this is the actual {name} for cage {cageName(it)}:{' '}
                         {it.bar.quantity} × {it.bar.size} {it.family_label.toLowerCase()}.
                       </label>

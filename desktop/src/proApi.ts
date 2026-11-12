@@ -531,7 +531,11 @@ export async function getProSheets(jobId: string): Promise<ProSheetIdentity[]> {
 export async function getProRows(
   jobId: string,
 ): Promise<{ total: number; rows: ProRow[]; engine_review?: ProEngineReview[] }> {
-  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows`, { headers: await proHeaders() })
+  // no-store: the backend applies clearance approvals when it serves rows, so a
+  // cached copy could show a cut as withheld after release, or released after withdrawal.
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows`, {
+    headers: await proHeaders(), cache: 'no-store',
+  })
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<{ total: number; rows: ProRow[]; engine_review?: ProEngineReview[] }>
 }
