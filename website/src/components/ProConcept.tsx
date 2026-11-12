@@ -327,7 +327,7 @@ export default function ProConcept({ pro }: { pro: ProDemo }) {
                     <table className="w-full border-collapse text-left font-mono text-xs">
                       <thead>
                         <tr className="border-b border-white/15 text-white/65">
-                          {["Mark", "Size", "Qty", "Length", "Notes"].map((h) => (
+                          {["Mark", "Size", "Qty", "Length"].map((h) => (
                             <th key={h} scope="col" className="px-3 py-2 font-medium">
                               {h}
                             </th>
@@ -345,7 +345,6 @@ export default function ProConcept({ pro }: { pro: ProDemo }) {
                             <td className="px-3 py-2">{r.size}</td>
                             <td className="px-3 py-2">{r.qty}</td>
                             <td className="whitespace-nowrap px-3 py-2">{r.length}</td>
-                            <td className="px-3 py-2 text-white/65">{r.notes}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -379,7 +378,6 @@ export default function ProConcept({ pro }: { pro: ProDemo }) {
                             <span className="text-white">
                               {r.mark} · {r.qty} × {r.size} @ {r.length}
                             </span>
-                            <span className="block text-white/65">{r.notes}</span>
                             {r.flag ? (
                               <span className="mt-1.5 block rounded border border-white/25 px-2 py-1 text-white/80">
                                 Review flag: {r.flag}

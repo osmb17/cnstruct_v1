@@ -26,7 +26,6 @@ export interface DemoRow {
   bend: string;
   /** Bar-shape art from the app's Type column (file in public/demo). */
   shapeSrc: string;
-  notes: string;
   /** Engine review flag, empty when the row carries none. */
   flag: string;
 }

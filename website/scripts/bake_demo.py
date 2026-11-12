@@ -118,7 +118,17 @@ def _shape_file(uri: str | None) -> str:
         raw = (base64.b64decode(body) if ";base64" in head
                else urllib.parse.unquote(body).encode())
         fn = f"shape-{len(_SHAPE_FILES) + 1}.{ext}"
-        (OUT_IMG / fn).write_bytes(raw)
+        if ext == "png":
+            # Re-encode pixels only: drops tool/version text and colour
+            # profiles the source art carries. The picture is unchanged.
+            from PIL import Image
+            img = Image.open(io.BytesIO(raw))
+            img.load()
+            clean = Image.new(img.mode, img.size)
+            clean.putdata(list(img.getdata()))
+            clean.save(OUT_IMG / fn, optimize=True)
+        else:
+            (OUT_IMG / fn).write_bytes(raw)
         _SHAPE_FILES[uri] = f"/demo/{fn}"
     return _SHAPE_FILES[uri]
 
@@ -140,7 +150,6 @@ def _rows(bars, bar_row_to_dict):
             "shape": d["shape"],
             "bend": str(d["bend_num"] or ""),
             "shapeSrc": _shape_file(d["shape_uri"]),
-            "notes": _site(d["notes"]),
             # The engine's flag text is an internal engineering note, so the
             # public site only says THAT the row is flagged, never why.
             "flag": PUBLIC_FLAG if d["review_flag"] else "",

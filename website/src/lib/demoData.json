@@ -44,7 +44,6 @@
      "shape": "Str",
      "bend": "",
      "shapeSrc": "/demo/shape-1.png",
-     "notes": "Y Bottom Mat @5oc",
      "flag": ""
     },
     {
@@ -55,7 +54,6 @@
      "shape": "Str",
      "bend": "",
      "shapeSrc": "/demo/shape-1.png",
-     "notes": "X Bottom Mat @5oc",
      "flag": ""
     },
     {
@@ -66,7 +64,6 @@
      "shape": "U",
      "bend": "17",
      "shapeSrc": "/demo/shape-2.png",
-     "notes": "Y Horz Top 2ft @4oc, 1ft hook EE",
      "flag": ""
     },
     {
@@ -77,7 +74,6 @@
      "shape": "U",
      "bend": "17",
      "shapeSrc": "/demo/shape-2.png",
-     "notes": "X Horz Top 2ft @4oc, 1ft hook EE",
      "flag": ""
     },
     {
@@ -88,7 +84,6 @@
      "shape": "U",
      "bend": "17",
      "shapeSrc": "/demo/shape-2.png",
-     "notes": "Y Horz Below 2ft @5oc, 1ft hook EE",
      "flag": ""
     },
     {
@@ -99,7 +94,6 @@
      "shape": "U",
      "bend": "17",
      "shapeSrc": "/demo/shape-2.png",
-     "notes": "X Horz Below 2ft @5oc, 1ft hook EE",
      "flag": ""
     },
     {
@@ -110,7 +104,6 @@
      "shape": "L",
      "bend": "8",
      "shapeSrc": "/demo/shape-3.png",
-     "notes": "Verts @5oc, 12\" slab tail (bend over 10\" after 1st pour)",
      "flag": ""
     },
     {
@@ -121,7 +114,6 @@
      "shape": "L",
      "bend": "8",
      "shapeSrc": "/demo/shape-3.png",
-     "notes": "Verts @5oc, grate side, 12\" slab tail, no bend at top",
      "flag": ""
     },
     {
@@ -132,7 +124,6 @@
      "shape": "U",
      "bend": "2",
      "shapeSrc": "/demo/shape-2.png",
-     "notes": "A Bars @5oc, 8\" U-tails",
      "flag": ""
     },
     {
@@ -143,7 +134,6 @@
      "shape": "U",
      "bend": "2",
      "shapeSrc": "/demo/shape-2.png",
-     "notes": "B Bars @6oc, 8\" U-tails",
      "flag": ""
     },
     {
@@ -154,7 +144,6 @@
      "shape": "L",
      "bend": "8",
      "shapeSrc": "/demo/shape-3.png",
-     "notes": "Outside Right Angle @6oc",
      "flag": ""
     },
     {
@@ -165,7 +154,6 @@
      "shape": "S6",
      "bend": "S6",
      "shapeSrc": "/demo/shape-4.png",
-     "notes": "Hoops @5oc, S6 bend",
      "flag": ""
     }
    ],
@@ -227,7 +215,6 @@
      "shape": "Str",
      "bend": "",
      "shapeSrc": "/demo/shape-1.png",
-     "notes": "Trans footing @12\" oc",
      "flag": ""
     },
     {
@@ -238,7 +225,6 @@
      "shape": "Str",
      "bend": "",
      "shapeSrc": "/demo/shape-1.png",
-     "notes": "D bars @8\" oc (no-pipe)",
      "flag": ""
     },
     {
@@ -249,7 +235,6 @@
      "shape": "Str",
      "bend": "",
      "shapeSrc": "/demo/shape-1.png",
-     "notes": "Long footing (no-pipe)",
      "flag": ""
     },
     {
@@ -260,7 +245,6 @@
      "shape": "Str",
      "bend": "",
      "shapeSrc": "/demo/shape-1.png",
-     "notes": "Vert wall bar (no-pipe)",
      "flag": ""
     },
     {
@@ -271,7 +255,6 @@
      "shape": "C",
      "bend": "11",
      "shapeSrc": "/demo/shape-5.png",
-     "notes": "C-bar @12\" oc",
      "flag": ""
     },
     {
@@ -282,7 +265,6 @@
      "shape": "Str",
      "bend": "",
      "shapeSrc": "/demo/shape-1.png",
-     "notes": "Long wall",
      "flag": ""
     },
     {
@@ -293,7 +275,6 @@
      "shape": "Str",
      "bend": "",
      "shapeSrc": "/demo/shape-1.png",
-     "notes": "Top of wall #5 Tot 3",
      "flag": ""
     },
     {
@@ -304,7 +285,6 @@
      "shape": "U",
      "bend": "2",
      "shapeSrc": "/demo/shape-2.png",
-     "notes": "Wall spreader",
      "flag": ""
     },
     {
@@ -315,7 +295,6 @@
      "shape": "S",
      "bend": "27",
      "shapeSrc": "/demo/shape-6.png",
-     "notes": "Mat standee mk400",
      "flag": ""
     }
    ],
@@ -386,7 +365,6 @@
      "shape": "C",
      "bend": "1",
      "shapeSrc": "/demo/shape-7.png",
-     "notes": "Invert a-bars @5.0\" oc",
      "flag": ""
     },
     {
@@ -397,7 +375,6 @@
      "shape": "C",
      "bend": "1",
      "shapeSrc": "/demo/shape-7.png",
-     "notes": "Roof a-bars @5.0\" oc",
      "flag": ""
     },
     {
@@ -408,7 +385,6 @@
      "shape": "U",
      "bend": "17",
      "shapeSrc": "/demo/shape-2.png",
-     "notes": "Wall b-bars @4.5\" oc",
      "flag": ""
     },
     {
@@ -419,7 +395,6 @@
      "shape": "Str",
      "bend": "",
      "shapeSrc": "/demo/shape-1.png",
-     "notes": "Vertical e-bars @7.5\" oc",
      "flag": ""
     },
     {
@@ -430,7 +405,6 @@
      "shape": "Str",
      "bend": "",
      "shapeSrc": "/demo/shape-1.png",
-     "notes": "Wall horizontal bars #4 @12\" oc",
      "flag": ""
     },
     {
@@ -441,7 +415,6 @@
      "shape": "Str",
      "bend": "",
      "shapeSrc": "/demo/shape-1.png",
-     "notes": "Roof horizontal bars #4 @12\" oc",
      "flag": ""
     },
     {
@@ -452,7 +425,6 @@
      "shape": "Str",
      "bend": "",
      "shapeSrc": "/demo/shape-1.png",
-     "notes": "Invert i-bars #4 @12\" oc top & bottom, plus 3 extra each side",
      "flag": ""
     },
     {
@@ -463,7 +435,6 @@
      "shape": "Str",
      "bend": "",
      "shapeSrc": "/demo/shape-1.png",
-     "notes": "Roof i-bars #4 @12\" oc top & bottom, plus D80 table 'i' bars (Note 4)",
      "flag": ""
     },
     {
@@ -474,7 +445,6 @@
      "shape": "U",
      "bend": "2",
      "shapeSrc": "/demo/shape-2.png",
-     "notes": "Wall spreader U-bars @≈7\" oc  (6\" tails, 8\" gut)",
      "flag": "The engine marked this bar for reviewer confirmation."
     }
    ],
@@ -555,7 +525,6 @@
     "shape": "Str",
     "bend": "",
     "shapeSrc": "/demo/shape-1.png",
-    "notes": "Cage verts, full depth less top and bottom clearance",
     "flag": ""
    },
    {
@@ -566,7 +535,6 @@
     "shape": "Rng",
     "bend": "T3",
     "shapeSrc": "/demo/shape-8.png",
-    "notes": "T3 rings @12\" oc, 2'-6\" OD, 2'-0\" lap",
     "flag": ""
    },
    {
@@ -577,7 +545,6 @@
     "shape": "U",
     "bend": "2",
     "shapeSrc": "/demo/shape-2.png",
-    "notes": "Rack braces, 1'-0\" legs",
     "flag": "The engine marked this bar for reviewer confirmation."
    }
   ],

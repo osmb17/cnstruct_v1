@@ -16,19 +16,20 @@ const pill = (on: boolean) =>
     ? "rounded-lg bg-ink px-3.5 py-1.5 text-sm font-semibold text-white"
     : "rounded-lg border border-line px-3.5 py-1.5 text-sm font-medium text-muted transition-colors hover:border-line-strong hover:text-ink";
 
-/** One bar: its final values, with the bar's note on a second line. */
+/** One bar: its final barlist values. */
 function Row({ r, delay }: { r: DemoRow; delay: number }) {
+  const cell = r.flag ? "px-1.5 pt-2 sm:px-2" : "px-1.5 py-2 sm:px-2";
   return (
     <>
       <tr
         style={{ animationDelay: `${delay}ms` }}
-        className="demo-row text-ink"
+        className={`demo-row text-ink ${r.flag ? "" : "border-b border-line-soft"}`}
       >
-        <td className="px-1.5 pt-2 font-semibold sm:px-2">{r.mark}</td>
-        <td className="px-1.5 pt-2 sm:px-2">{r.size}</td>
-        <td className="px-1.5 pt-2 sm:px-2">{r.qty}</td>
-        <td className="whitespace-nowrap px-1.5 pt-2 sm:px-2">{r.length}</td>
-        <td className="px-1.5 pt-2 sm:px-2">
+        <td className={`${cell} font-semibold`}>{r.mark}</td>
+        <td className={cell}>{r.size}</td>
+        <td className={cell}>{r.qty}</td>
+        <td className={`${cell} whitespace-nowrap`}>{r.length}</td>
+        <td className={cell}>
           {r.shapeSrc ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -39,21 +40,20 @@ function Row({ r, delay }: { r: DemoRow; delay: number }) {
             />
           ) : null}
         </td>
-        <td className="px-1.5 pt-2 sm:px-2">{r.bend || "Str"}</td>
+        <td className={cell}>{r.bend || "Str"}</td>
       </tr>
-      <tr
-        style={{ animationDelay: `${delay}ms` }}
-        className="demo-row border-b border-line-soft"
-      >
-        <td colSpan={6} className="px-1.5 pb-2 pt-0.5 text-[0.7rem] text-muted sm:px-2">
-          {r.notes}
-          {r.flag ? (
-            <span className="ml-2 rounded border border-line-strong px-1.5 py-0.5 text-[0.65rem] text-ink">
+      {r.flag ? (
+        <tr
+          style={{ animationDelay: `${delay}ms` }}
+          className="demo-row border-b border-line-soft"
+        >
+          <td colSpan={6} className="px-1.5 pb-2 pt-1 sm:px-2">
+            <span className="rounded border border-line-strong px-1.5 py-0.5 text-[0.65rem] text-ink">
               Review flag
             </span>
-          ) : null}
-        </td>
-      </tr>
+          </td>
+        </tr>
+      ) : null}
     </>
   );
 }
