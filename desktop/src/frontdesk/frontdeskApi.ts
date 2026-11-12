@@ -75,6 +75,8 @@ export interface SourceRecord {
   body: string
   added_at: string
   added_by: string
+  /** What to show for who added it (e.g. "Owner"); the raw id is never displayed. */
+  added_by_label?: string
   attachments: SourceFile[]
 }
 export interface NewSource {
@@ -88,6 +90,8 @@ export interface NewSource {
 }
 export interface AuditEvent {
   seq: number; at: string; actor: string; action: string
+  /** What to show for the actor (e.g. "Owner"); the raw id is never displayed. */
+  actor_label?: string
   from_status: string | null; to_status: string | null
   details: Record<string, unknown>
 }

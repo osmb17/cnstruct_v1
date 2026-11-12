@@ -31,8 +31,15 @@ function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
+/** "2026-11-13T08:05:00-08:00" -> "2026-11-13 08:05 (-08:00)"; free text as typed. */
+function fmtWhen(v: string): string {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?([+-]\d{2}:\d{2}|Z)?$/.exec(v)
+  return m ? `${m[1]} ${m[2]}${m[3] ? ` (${m[3] === 'Z' ? 'UTC' : m[3]})` : ''}` : v
+}
+
 function when(s: SourceRecord): string {
-  return s.occurred_at ? s.occurred_at : `added ${s.added_at.slice(0, 16).replace('T', ' ')}`
+  if (s.occurred_at) return (s.first && s.channel === 'email' ? 'sent ' : '') + fmtWhen(s.occurred_at)
+  return `added ${s.added_at.slice(0, 16).replace('T', ' ')}`
 }
 
 export function KindBadge({ s }: { s: Pick<SourceRecord, 'content_kind' | 'summary_by'> }) {
@@ -144,7 +151,7 @@ function History({ events }: { events: AuditEvent[] }) {
           <li key={e.seq}>
             <span className="fd-h-at">{e.at.slice(0, 16).replace('T', ' ')}</span>{' '}
             <b>{ACTION_LABEL[e.action] ?? e.action}</b>{' '}
-            <span className="fd-h-actor">by {e.actor}</span>
+            <span className="fd-h-actor">by {e.actor_label ?? 'Staff user'}</span>
             {e.action === 'source_added' && d.channel && (
               <span> · {CHANNEL_LABEL[d.channel] ?? d.channel} ({d.content_kind})</span>
             )}
