@@ -88,6 +88,7 @@
 .fd-items .fd-col-dims input { min-width: 120px; }
 .fd-items select { font: inherit; font-size: 0.82rem; padding: 3px 4px; border: 1px solid var(--cn-rule-light, #e5e2db); border-radius: 4px; background: var(--cn-sheet, #fff); }
 .fd-items input.fd-invalid { border-color: var(--cn-redline, #b3261e); background: #fdf0ef; }
+.fd-items input:disabled { background: transparent; border-color: transparent; color: var(--cn-muted, #8a8a8a); }
 .fd-raw { color: var(--cn-ink-secondary, #4a4a4a); font-family: var(--cn-font-tech, monospace); font-size: 0.78rem; min-width: 180px; }
 .fd-link { font: inherit; font-size: 0.85rem; background: none; border: 0; color: var(--cn-accent, #245e8f); cursor: pointer; padding: 4px 0 0; text-decoration: underline; }
 

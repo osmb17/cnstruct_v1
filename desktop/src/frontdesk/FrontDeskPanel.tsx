@@ -50,14 +50,17 @@ const ITEM_COLS: { key: keyof Item; label: string; num?: boolean }[] = [
   { key: 'notes', label: 'Notes' },
 ]
 
-/** "A=12, B=48" (inches) -> {A: 12, B: 48}; null if any part does not read. */
+/** "A=12, B=48" (inches) -> {A: 12, B: 48}; null if any part does not read
+ *  or a letter repeats (the second value would silently replace the first). */
 export function parseBendDims(text: string): Record<string, number> | null {
   const out: Record<string, number> = {}
   const parts = text.split(/[,;]+/).map((p) => p.trim()).filter(Boolean)
   for (const p of parts) {
     const m = /^([A-Za-z])\s*=\s*(\d+(?:\.\d+)?)$/.exec(p)
     if (!m) return null
-    out[m[1].toUpperCase()] = Number(m[2])
+    const k = m[1].toUpperCase()
+    if (k in out) return null
+    out[k] = Number(m[2])
   }
   return out
 }
@@ -235,11 +238,24 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
                       </Fragment>
                     ))}
                     <td className="fd-col-dims">
-                      <input aria-label={`Bend dims line ${it.line_no}`} placeholder="A=12, B=48"
-                        className={badDims.includes(idx) ? 'fd-invalid' : ''}
-                        aria-invalid={badDims.includes(idx)}
-                        value={dimsDraft[idx] ?? dimsText(it.bend_dims_in)}
-                        onChange={(e) => setDims(idx, e.target.value)} />
+                      {(() => {
+                        // Straight bars have no bend geometry: no example text and
+                        // nothing to type. Values a straight bar already carries stay
+                        // visible and editable (never dropped) and are marked.
+                        const text = dimsDraft[idx] ?? dimsText(it.bend_dims_in)
+                        const straight = it.straight === true
+                        const conflict = straight && text.trim() !== ''
+                        return (
+                          <input aria-label={`Bend dims line ${it.line_no}`}
+                            placeholder={straight ? 'n/a (straight)' : 'e.g. A=12, B=48'}
+                            disabled={straight && !conflict}
+                            title={conflict ? 'Straight bars have no bend dimensions: clear these or mark the bar bent.' : undefined}
+                            className={badDims.includes(idx) || conflict ? 'fd-invalid' : ''}
+                            aria-invalid={badDims.includes(idx) || conflict}
+                            value={text}
+                            onChange={(e) => setDims(idx, e.target.value)} />
+                        )
+                      })()}
                     </td>
                     <td className="fd-raw">{it.raw_text ?? ''}</td>
                   </tr>
