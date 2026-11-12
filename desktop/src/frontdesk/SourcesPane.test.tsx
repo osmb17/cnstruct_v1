@@ -43,7 +43,7 @@ const DRAWING = src({ source_id: 'src_dwg', first: false, channel: 'document', b
 beforeEach(() => {
   vi.mocked(api.listSources).mockResolvedValue([FIRST, CALL, NOTES, DRAWING])
   vi.mocked(api.getAudit).mockResolvedValue([
-    { seq: 1, at: '2030-01-01T08:00:00+00:00', actor: 'u', action: 'received', from_status: null, to_status: 'received', details: {} },
+    { seq: 1, at: '2030-01-01T08:00:00+00:00', actor: 'user_RAWID123', actor_label: 'Owner', action: 'received', from_status: null, to_status: 'received', details: {} },
     { seq: 4, at: '2030-01-02T10:20:00+00:00', actor: 'u', action: 'source_added', from_status: 'needs_review',
       to_status: 'needs_review', details: { channel: 'phone', content_kind: 'verbatim' } },
     { seq: 5, at: '2030-01-02T10:25:00+00:00', actor: 'u', action: 'edited', from_status: 'needs_review',
@@ -152,5 +152,32 @@ describe('Request type in the review header', () => {
     fireEvent.change(sel, { target: { value: 'order' } })
     fireEvent.change(sel, { target: { value: '' } })
     expect((screen.getByText('Save corrections') as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('people and times on the timeline', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks() })
+  it('shows the friendly actor label, never the raw id', async () => {
+    vi.mocked(api.listSources).mockResolvedValue([FIRST])
+    vi.mocked(api.getAudit).mockResolvedValue([
+      { seq: 1, at: '2030-01-01T08:00:00+00:00', actor: 'user_RAWID123', actor_label: 'Owner', action: 'received',
+        from_status: null, to_status: 'received', details: {} },
+      { seq: 2, at: '2030-01-01T08:01:00+00:00', actor: 'user_OTHER9', action: 'edited',
+        from_status: null, to_status: null, details: {} },
+    ])
+    render(<SourcesPane order={order} />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'History' }))
+    const h = screen.getByLabelText('Review history').textContent ?? ''
+    expect(h).toContain('by Owner')
+    expect(h).toContain('by Staff user')                         // no label from the server: still no id
+    expect(h).not.toMatch(/user_/)
+  })
+
+  it('shows the email\u2019s own sent time when the server has it', async () => {
+    vi.mocked(api.listSources).mockResolvedValue([{ ...FIRST, occurred_at: '2026-11-13T08:05:00-08:00' }])
+    vi.mocked(api.getAudit).mockResolvedValue([])
+    render(<SourcesPane order={order} />)
+    await screen.findByRole('tab', { name: /1\. Email/ })
+    expect(screen.getByTestId('fd-source').textContent).toContain('sent 2026-11-13 08:05 (-08:00)')
   })
 })
