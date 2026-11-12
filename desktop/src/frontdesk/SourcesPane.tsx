@@ -1,0 +1,250 @@
+// Source & Communication History for one order: every original customer
+// communication (read-only, exactly as supplied) and the review history.
+// Adding a source never changes the draft: the reviewer reads it and saves
+// corrections (with a reason) if the order changed.
+import { useEffect, useState } from 'react'
+import { addSourceFile, addSourceText, downloadAttachment, getAudit, listSources } from './frontdeskApi'
+import type { AuditEvent, NewSource, Order, SourceRecord } from './frontdeskApi'
+
+const CHANNEL_LABEL: Record<string, string> = {
+  email: 'Email', phone: 'Phone call', text: 'Text message', document: 'Document / drawing',
+  other: 'Other', form: 'CNSTRUCT form',
+}
+const READ_LABEL: Record<string, string> = { read: 'read', not_read: 'NOT READ: open it', unsupported: 'not readable: open it' }
+const ACTION_LABEL: Record<string, string> = {
+  received: 'Received', extracted: 'Fields read automatically', validated: 'Checked',
+  edited: 'Corrected', approved: 'Approved', rejected: 'Rejected', ready_for_entry: 'Marked ready for entry',
+  source_added: 'Source added',
+}
+
+/** Choices in the add form: text channels paste, file channels upload. */
+const ADD_KINDS = [
+  { key: 'phone', label: 'Phone call transcript or notes', channel: 'phone', file: false },
+  { key: 'text', label: 'Text message', channel: 'text', file: false },
+  { key: 'email-text', label: 'Email (paste the text)', channel: 'email', file: false },
+  { key: 'email-file', label: 'Email file (.eml)', channel: 'email', file: true },
+  { key: 'document', label: 'RFQ document or drawing (file)', channel: 'document', file: true },
+  { key: 'other', label: 'Other', channel: 'other', file: false },
+] as const
+
+function errText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e)
+}
+
+function when(s: SourceRecord): string {
+  return s.occurred_at ? s.occurred_at : `added ${s.added_at.slice(0, 16).replace('T', ' ')}`
+}
+
+export function KindBadge({ s }: { s: Pick<SourceRecord, 'content_kind' | 'summary_by'> }) {
+  if (s.content_kind === 'verbatim') return <span className="fd-kind fd-kind-verbatim">Verbatim</span>
+  if (s.content_kind === 'summary') {
+    return <span className="fd-kind fd-kind-summary" title="Not the customer's exact words">
+      Summary by {s.summary_by}
+    </span>
+  }
+  return <span className="fd-kind fd-kind-unknown" title="Pasted at intake without saying whether it is word for word">
+    Not stated if verbatim
+  </span>
+}
+
+function AddSource({ orderId, onAdded }: { orderId: string; onAdded: (s: SourceRecord) => void }) {
+  const [kindKey, setKindKey] = useState<string>('phone')
+  const [content, setContent] = useState<'' | 'verbatim' | 'summary'>('')
+  const [summaryBy, setSummaryBy] = useState('')
+  const [occurred, setOccurred] = useState('')
+  const [participants, setParticipants] = useState('')
+  const [subject, setSubject] = useState('')
+  const [body, setBody] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const kind = ADD_KINDS.find((k) => k.key === kindKey) ?? ADD_KINDS[0]
+  const isEml = kind.key === 'email-file'
+  // An .eml is the email itself: verbatim, with its own date and people.
+  const effContent = isEml ? 'verbatim' : content
+  const ready = !busy && effContent !== '' && (effContent !== 'summary' || summaryBy.trim() !== '')
+    && (kind.file ? file !== null : body.trim() !== '')
+
+  async function submit() {
+    setBusy(true); setError(null)
+    const meta: NewSource = {
+      channel: kind.channel, content_kind: effContent as 'verbatim' | 'summary',
+      summary_by: effContent === 'summary' ? summaryBy.trim() : null,
+      occurred_at: occurred.trim() || null, participants: participants.trim() || null,
+      subject: subject.trim() || null, body,
+    }
+    try {
+      onAdded(kind.file && file ? await addSourceFile(orderId, file, meta) : await addSourceText(orderId, meta))
+    } catch (e) {
+      setError(errText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="fd-add-source" aria-label="Add a source">
+      <label><span>What is it?</span>
+        <select aria-label="Source type" value={kindKey} onChange={(e) => { setKindKey(e.target.value); setFile(null) }}>
+          {ADD_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+        </select>
+      </label>
+      {!isEml && (
+        <fieldset className="fd-kind-pick">
+          <legend>Is this the customer's exact words?</legend>
+          <label><input type="radio" name="fd-content" checked={content === 'verbatim'}
+            onChange={() => setContent('verbatim')} /> Yes, verbatim (word for word)</label>
+          <label><input type="radio" name="fd-content" checked={content === 'summary'}
+            onChange={() => setContent('summary')} /> No, a summary or notes</label>
+          {content === 'summary' && (
+            <input aria-label="Summary written by" placeholder="Written by (e.g. Dane's notes, phone system AI)"
+              value={summaryBy} onChange={(e) => setSummaryBy(e.target.value)} />
+          )}
+        </fieldset>
+      )}
+      {!isEml && (
+        <div className="fd-add-meta">
+          <input aria-label="When" placeholder="When (as stated, e.g. 2026-11-12 10:15)" value={occurred}
+            onChange={(e) => setOccurred(e.target.value)} />
+          <input aria-label="Participants" placeholder="Who (e.g. Jo at Example Builders; Dane)"
+            value={participants} onChange={(e) => setParticipants(e.target.value)} />
+          {kind.channel === 'email' && (
+            <input aria-label="Subject" placeholder="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
+          )}
+        </div>
+      )}
+      {kind.file ? (
+        <input aria-label="Source file" type="file" accept={isEml ? '.eml,message/rfc822' : undefined}
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+      ) : (
+        <textarea aria-label="Source text" rows={6} placeholder="Paste it exactly as you have it"
+          value={body} onChange={(e) => setBody(e.target.value)} />
+      )}
+      {kind.file && !isEml && (
+        <textarea aria-label="Source note" rows={2} placeholder="Optional note (what this file is)"
+          value={body} onChange={(e) => setBody(e.target.value)} />
+      )}
+      <p className="fd-hint">Kept read-only as given. The order fields do not change: correct them yourself if needed.</p>
+      <button type="button" className="fd-primary" disabled={!ready} onClick={submit}>
+        {busy ? 'Adding…' : 'Add to this order'}
+      </button>
+      {error && <p className="fd-error" role="alert">{error}</p>}
+    </div>
+  )
+}
+
+function History({ events }: { events: AuditEvent[] }) {
+  if (events.length === 0) return <p className="fd-empty">No history yet.</p>
+  return (
+    <ol className="fd-history" aria-label="Review history">
+      {events.map((e) => {
+        const d = e.details as { reason?: string; changes?: { field: string }[]; channel?: string;
+          content_kind?: string; note?: string }
+        return (
+          <li key={e.seq}>
+            <span className="fd-h-at">{e.at.slice(0, 16).replace('T', ' ')}</span>{' '}
+            <b>{ACTION_LABEL[e.action] ?? e.action}</b>{' '}
+            <span className="fd-h-actor">by {e.actor}</span>
+            {e.action === 'source_added' && d.channel && (
+              <span> · {CHANNEL_LABEL[d.channel] ?? d.channel} ({d.content_kind})</span>
+            )}
+            {d.changes && d.changes.length > 0 && (
+              <div className="fd-h-fields">Changed: {d.changes.map((c) => c.field).join(', ')}</div>
+            )}
+            {d.reason && <div className="fd-h-reason">“{d.reason}”</div>}
+            {d.note && <div className="fd-h-reason">“{d.note}”</div>}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+export default function SourcesPane({ order }: { order: Order }) {
+  const [sources, setSources] = useState<SourceRecord[]>([])
+  const [events, setEvents] = useState<AuditEvent[]>([])
+  const [selected, setSelected] = useState<string>('first')
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const oid = order.order_id
+
+  async function reload(select?: string) {
+    try {
+      const [s, a] = await Promise.all([listSources(oid), getAudit(oid)])
+      setSources(s); setEvents(a)
+      if (select) setSelected(select)
+    } catch (e) {
+      setError(errText(e))
+    }
+  }
+  // The parent keys this pane by order id, so a new order starts fresh at its
+  // first message; a saved correction (new version) refreshes the history.
+  useEffect(() => {
+    let live = true
+    Promise.all([listSources(oid), getAudit(oid)])
+      .then(([s, a]) => { if (live) { setSources(s); setEvents(a) } })
+      .catch((e) => { if (live) setError(errText(e)) })
+    return () => { live = false }
+  }, [oid, order.version])
+
+  const cur = sources.find((s) => s.source_id === selected)
+  const firstAtts = order.draft.source.attachments
+  return (
+    <aside className="fd-original" aria-label="Sources and history">
+      <h4>Sources &amp; history <span className="fd-ro">originals are read-only</span></h4>
+      <div className="fd-src-tabs" role="tablist" aria-label="Sources">
+        {sources.map((s, i) => (
+          <button key={s.source_id} type="button" role="tab" aria-selected={selected === s.source_id && !adding}
+            className={selected === s.source_id && !adding ? 'fd-on' : ''}
+            onClick={() => { setSelected(s.source_id); setAdding(false) }}>
+            {i + 1}. {CHANNEL_LABEL[s.channel] ?? s.channel}
+            {s.content_kind === 'summary' && <span className="fd-tab-sum"> · summary</span>}
+          </button>
+        ))}
+        <button type="button" role="tab" aria-selected={selected === 'history' && !adding}
+          className={selected === 'history' && !adding ? 'fd-on' : ''}
+          onClick={() => { setSelected('history'); setAdding(false) }}>History</button>
+        <button type="button" className="fd-link fd-add-btn" onClick={() => setAdding(true)}>+ Add source</button>
+      </div>
+      {error && <p className="fd-error" role="alert">{error}</p>}
+      {adding ? (
+        <AddSource orderId={oid} onAdded={(s) => { setAdding(false); void reload(s.source_id) }} />
+      ) : selected === 'history' ? (
+        <History events={events} />
+      ) : cur ? (
+        <div className="fd-src" data-testid="fd-source">
+          <div className="fd-src-meta">
+            <b>{CHANNEL_LABEL[cur.channel] ?? cur.channel}</b> · {when(cur)} <KindBadge s={cur} />
+            {cur.participants && <div className="fd-src-who">{cur.participants}</div>}
+          </div>
+          {cur.content_kind === 'summary' && (
+            <p className="fd-src-warn">This is a summary, not the customer's exact words. Check anything important with the customer.</p>
+          )}
+          {cur.subject && <p className="fd-subject">{cur.subject}</p>}
+          {(cur.first ? firstAtts.length > 0 : cur.attachments.length > 0) && (
+            <ul className="fd-atts">
+              {cur.first
+                ? firstAtts.map((a) => (
+                  <li key={a.index} className={a.read_status === 'read' ? 'fd-att-read' : 'fd-att-unread'}>
+                    <button type="button" className="fd-link" onClick={() => { downloadAttachment(oid, a).catch((e) => setError(errText(e))) }}>
+                      {a.filename ?? `attachment ${a.index}`}
+                    </button>
+                    <span className={a.read_status === 'read' ? 'fd-read' : 'fd-unread'}>
+                      {' '}{a.read_status ? READ_LABEL[a.read_status] : ''}{a.read_note ? ` (${a.read_note})` : ''}
+                    </span>
+                  </li>))
+                : cur.attachments.map((a) => (
+                  <li key={a.index} className="fd-att-unread">
+                    <button type="button" className="fd-link" onClick={() => { downloadAttachment(oid, a).catch((e) => setError(errText(e))) }}>
+                      {a.filename ?? `file ${a.index}`}
+                    </button>
+                    <span className="fd-unread"> not read automatically: open it</span>
+                  </li>))}
+            </ul>
+          )}
+          {cur.body && <pre className="fd-raw-text">{cur.body}</pre>}
+        </div>
+      ) : null}
+    </aside>
+  )
+}

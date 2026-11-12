@@ -8,6 +8,7 @@ import * as api from './frontdeskApi'
 vi.mock('./frontdeskApi', () => ({
   listOrders: vi.fn(), getOrder: vi.fn(), intakeText: vi.fn(), intakeEml: vi.fn(),
   editOrder: vi.fn(), downloadAttachment: vi.fn(),
+  listSources: vi.fn(), getAudit: vi.fn(), addSourceText: vi.fn(), addSourceFile: vi.fn(),
 }))
 
 // Shape mirrors the server's order out (synthetic data).
@@ -36,9 +37,19 @@ const order: Order = {
   },
 }
 
+// GET /orders/{id}/sources for `order`: its first message only
+const firstSource = {
+  source_id: 'first', first: true, channel: 'email' as const, content_kind: 'verbatim' as const,
+  summary_by: null, occurred_at: null, participants: null, subject: order.draft.source.subject,
+  body: order.draft.source.raw_text as string, added_at: '2030-01-01T08:00:00+00:00', added_by: 'u',
+  attachments: [],
+}
+
 beforeEach(() => {
   vi.mocked(api.listOrders).mockResolvedValue([])
   vi.mocked(api.intakeText).mockResolvedValue(order)
+  vi.mocked(api.listSources).mockResolvedValue([firstSource])
+  vi.mocked(api.getAudit).mockResolvedValue([])
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -53,7 +64,7 @@ describe('FrontDeskPanel', () => {
     expect(within(review).getByText('Order has no rebar items.')).toBeTruthy()
     expect(within(review).getByText(/barlist-scan\.pdf was not read automatically/)).toBeTruthy()
     // the unread attachment is listed and marked, and stays downloadable
-    expect(within(review).getByText('barlist-scan.pdf')).toBeTruthy()
+    expect(await within(review).findByText('barlist-scan.pdf')).toBeTruthy()
     expect(within(review).getByText(/NOT READ/)).toBeTruthy()
   })
 
@@ -168,7 +179,7 @@ describe('FrontDeskPanel', () => {
     fireEvent.click(screen.getByText('Create draft'))
     const review = await screen.findByTestId('fd-review')
     const raw = order.draft.source.raw_text as string
-    expect(review.querySelector('pre.fd-raw-text')?.textContent).toBe(raw)
+    await waitFor(() => expect(review.querySelector('pre.fd-raw-text')?.textContent).toBe(raw))
     const editable = Array.from(review.querySelectorAll('input, textarea, select')) as HTMLInputElement[]
     expect(editable.some((el) => el.value === raw || el.value.includes('From: Dana'))).toBe(false)
     expect(editable.some((el) => el.value === 'barlist-scan.pdf' || el.value === order.draft.source.subject)).toBe(false)
