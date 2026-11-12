@@ -257,3 +257,17 @@ class TestLeaderInkAndCollisions:
         for v, p in placed_pages(name, **over):
             assert tips_off_ink(p) == [], (name, v["name"])
             assert collisions(p) == set(), (name, v["name"])
+
+
+class TestD81InvertIBarTip:
+    """D81 MK S403 (invert i-bars): the arrow ends on its dot (2026-11-11)."""
+
+    def test_tip_on_the_dot_both_pages(self):
+        pages = placed_pages("Double Box Culvert")
+        assert len(pages) == 2
+        for v, p in pages:
+            mk = [it["lines"][0][0] for it in p._placed if it["bar"].rule_mark == "DI2"]
+            assert mk, v["name"]
+            # r=1: on the dot itself, not beside it
+            assert not set(mk) & set(tips_off_ink(p, r=1)), v["name"]
+            assert collisions(p) == set(), v["name"]
