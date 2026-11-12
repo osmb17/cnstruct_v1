@@ -1,0 +1,142 @@
+// Front Desk API client (PRO backend, /api/v1/admin/frontdesk). Admin-only:
+// the server allows these routes only for Vista staff with a Front Desk role,
+// and registers them only when CNSTRUCT_FRONTDESK_ENABLED=1. Nothing here
+// replies to a customer or submits an order anywhere.
+import { PRO_BASE, ProApiError, proErrorText, proHeaders } from '../proApi'
+
+const BASE = `${PRO_BASE}/api/v1/admin/frontdesk/orders`
+
+export type Severity = 'error' | 'review'
+export interface Issue { code: string; severity: Severity; field: string; message: string }
+
+export interface Attachment {
+  index: number
+  filename: string | null
+  content_type: string | null
+  size_bytes: number | null
+  sha256: string | null
+  read_status: 'read' | 'not_read' | 'unsupported' | null
+  read_note: string | null
+  text_chars: number | null
+}
+
+export interface Item {
+  line_no: number
+  quantity: number | null
+  bar_size: string | null
+  grade: string | null
+  length_in: number | null
+  length_text: string | null
+  straight: boolean | null
+  shape_code: string | null
+  bend_dims_in: Record<string, number>
+  mark: string | null
+  notes: string | null
+  raw_text: string | null
+}
+
+export interface Draft {
+  source: {
+    kind: string; source_ref: string | null; received_at: string | null
+    raw_text: string | null; subject: string | null; attachments: Attachment[]
+  }
+  customer: { name: string | null; account_number: string | null }
+  contact: { name: string | null; phone: string | null; email: string | null }
+  project: { job_name: string | null; job_number: string | null; po_number: string | null }
+  fulfillment: {
+    method: 'delivery' | 'pickup' | null; requested_date: string | null
+    requested_date_text: string | null; time_window: string | null
+    address: string | null; site_contact: string | null
+  }
+  items: Item[]
+  special_instructions: string | null
+  provenance: Record<string, { method: string; evidence?: string | null; actor?: string | null }>
+}
+
+export interface Order {
+  order_id: string
+  status: string
+  version: number
+  draft: Draft
+  issues: Issue[]
+  created_at: string
+  updated_at: string
+  created_by: string
+}
+
+/** One row of GET /orders: a summary, not the whole order. */
+export interface OrderSummary {
+  order_id: string
+  status: string
+  version: number
+  customer: string | null
+  job: string | null
+  items: number
+  errors: number
+  reviews: number
+  updated_at: string
+}
+
+export type SourceKind = 'email' | 'message' | 'phone_transcript'
+export type Editable = 'customer' | 'contact' | 'project' | 'fulfillment' | 'items' | 'special_instructions'
+
+async function check<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    if (res.status === 404 && res.url.endsWith('/orders')) {
+      throw new ProApiError(404, 'Front Desk is not enabled on this server.')
+    }
+    throw new ProApiError(res.status, await proErrorText(res))
+  }
+  return (await res.json()) as T
+}
+
+export async function listOrders(): Promise<OrderSummary[]> {
+  const res = await fetch(BASE, { headers: await proHeaders() })
+  return (await check<{ orders: OrderSummary[] }>(res)).orders
+}
+
+export async function getOrder(id: string): Promise<Order> {
+  return check<Order>(await fetch(`${BASE}/${encodeURIComponent(id)}`, { headers: await proHeaders() }))
+}
+
+/** A pasted order: email text, a message, or a phone-call transcript. */
+export async function intakeText(kind: SourceKind, text: string): Promise<Order> {
+  const res = await fetch(BASE, {
+    method: 'POST',
+    headers: await proHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ source_kind: kind, text }),
+  })
+  return check<Order>(res)
+}
+
+/** A raw .eml file saved from the mail client: body and attachments. */
+export async function intakeEml(file: File): Promise<Order> {
+  const fd = new FormData()
+  fd.append('file', file)
+  const res = await fetch(`${BASE}/email`, { method: 'POST', headers: await proHeaders(), body: fd })
+  return check<Order>(res)
+}
+
+/** Save corrections. `changes` replaces whole sections; `reason` goes in the audit log. */
+export async function editOrder(id: string, expectedVersion: number,
+  changes: Partial<Record<Editable, unknown>>, reason: string): Promise<Order> {
+  const res = await fetch(`${BASE}/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: await proHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ expected_version: expectedVersion, changes, reason: reason || null }),
+  })
+  return check<Order>(res)
+}
+
+/** Download an original attachment (never opened inline). */
+export async function downloadAttachment(id: string, a: Attachment): Promise<void> {
+  const res = await fetch(`${BASE}/${encodeURIComponent(id)}/attachments/${a.index}`,
+    { headers: await proHeaders() })
+  if (!res.ok) throw new ProApiError(res.status, await proErrorText(res))
+  const url = URL.createObjectURL(await res.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = a.filename || `attachment-${a.index}`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}

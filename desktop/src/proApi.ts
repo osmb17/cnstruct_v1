@@ -39,7 +39,7 @@ async function clerkHeaders(): Promise<Record<string, string>> {
 // build then sends only the session token.
 const PRO_API_KEY = ((import.meta.env.VITE_PRO_API_KEY as string | undefined) ?? '').trim()
 
-async function proHeaders(extra: Record<string, string> = {}): Promise<Record<string, string>> {
+export async function proHeaders(extra: Record<string, string> = {}): Promise<Record<string, string>> {
   return {
     ...(await clerkHeaders()),
     ...(PRO_API_KEY ? { 'X-API-Key': PRO_API_KEY } : {}),
@@ -136,7 +136,7 @@ export class ProApiError extends Error {
   }
 }
 
-async function proErrorText(res: Response): Promise<string> {
+export async function proErrorText(res: Response): Promise<string> {
   try {
     const body = await res.json()
     return body.detail ?? `${res.status} ${res.statusText}`

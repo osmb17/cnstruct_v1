@@ -52,6 +52,7 @@ import { forgetRecent, loadTouches, rankRecent, touchRecent, type RecentTouch } 
 import ArShare from './components/ArShare'
 import OrdersPanel from './components/OrdersPanel'
 import BidSearchPanel from './bids/BidSearchPanel'
+import FrontDeskPanel from './frontdesk/FrontDeskPanel'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
 import ModeSwitch, { type AppMode } from './components/ModeSwitch'
@@ -94,6 +95,14 @@ const BID_MENU_ICON = (
     strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <circle cx="7" cy="7" r="4.6" />
     <path d="m10.4 10.4 3.4 3.4" />
+  </svg>
+)
+// Inbox icon for the admin-only "Front Desk" item (order drafts from email).
+const FRONTDESK_MENU_ICON = (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+    strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 9.5 4 3h8l2 6.5V13H2z" />
+    <path d="M2 9.5h3.5l1 1.5h3l1-1.5H14" />
   </svg>
 )
 // ID-card icon for the "Business Profile" item in the Clerk avatar menu.
@@ -460,6 +469,7 @@ export default function App() {
   const [showFeedback, setShowFeedback] = useState(false)
   const [showBugs, setShowBugs] = useState(false)
   const [showBids, setShowBids] = useState(false)
+  const [showFrontDesk, setShowFrontDesk] = useState(false)
 
   // Only inactive workspaces live in this map. The active workspace continues
   // to use the existing state, provenance and safeguards above. Moving it in
@@ -1643,6 +1653,13 @@ export default function App() {
               )}
               {isAdmin && (
                 <UserButton.Action
+                  label="Front Desk"
+                  labelIcon={FRONTDESK_MENU_ICON}
+                  onClick={() => setShowFrontDesk(true)}
+                />
+              )}
+              {isAdmin && (
+                <UserButton.Action
                   label="Weekly review"
                   labelIcon={REVIEW_MENU_ICON}
                   onClick={() => setShowFeedback(true)}
@@ -1663,6 +1680,7 @@ export default function App() {
             { label: newOrders > 0 ? `Orders (${newOrders} new)` : 'Orders', onSelect: openOrders },
             { label: 'Correction log', onSelect: openReviews },
             ...(isAdmin ? [{ label: 'Bid Search', onSelect: () => setShowBids(true) }] : []),
+            ...(isAdmin ? [{ label: 'Front Desk', onSelect: () => setShowFrontDesk(true) }] : []),
             ...(isAdmin ? [
               { label: 'Weekly review', onSelect: () => setShowFeedback(true) },
               { label: 'Bug list', onSelect: () => setShowBugs(true) },
@@ -2419,6 +2437,8 @@ export default function App() {
       {showFeedback && <FeedbackReview onClose={() => setShowFeedback(false)} />}
       {showBugs && <BugList onClose={() => setShowBugs(false)} />}
       {showBids && <BidSearchPanel onClose={() => setShowBids(false)} />}
+      {/* admin-only, fails closed with isAdmin; the PRO server enforces it again */}
+      {showFrontDesk && isAdmin && <FrontDeskPanel onClose={() => setShowFrontDesk(false)} />}
     </div>
   )
 }
