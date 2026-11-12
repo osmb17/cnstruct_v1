@@ -62,6 +62,8 @@ export interface Order {
   created_at: string
   updated_at: string
   created_by: string
+  approved_by: string | null   // shown only; this screen has no approval step
+  approved_at: string | null
 }
 
 /** One row of GET /orders: a summary, not the whole order. */

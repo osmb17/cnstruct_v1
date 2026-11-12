@@ -2,7 +2,7 @@
 // order DRAFT; missing or doubtful details are flagged; an admin reviews and
 // corrects it. This screen never replies to a customer and never submits an
 // order to Pinnacle (the server has no such route for it to call).
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import type { Draft, Item, Order, OrderSummary, SourceKind } from './frontdeskApi'
 import { downloadAttachment, editOrder, getOrder, intakeEml, intakeText, listOrders } from './frontdeskApi'
 import './frontdesk.css'
@@ -50,6 +50,22 @@ const ITEM_COLS: { key: keyof Item; label: string; num?: boolean }[] = [
   { key: 'notes', label: 'Notes' },
 ]
 
+/** "A=12, B=48" (inches) -> {A: 12, B: 48}; null if any part does not read. */
+export function parseBendDims(text: string): Record<string, number> | null {
+  const out: Record<string, number> = {}
+  const parts = text.split(/[,;]+/).map((p) => p.trim()).filter(Boolean)
+  for (const p of parts) {
+    const m = /^([A-Za-z])\s*=\s*(\d+(?:\.\d+)?)$/.exec(p)
+    if (!m) return null
+    out[m[1].toUpperCase()] = Number(m[2])
+  }
+  return out
+}
+
+function dimsText(d: Record<string, number>): string {
+  return Object.entries(d).map(([k, v]) => `${k}=${v}`).join(', ')
+}
+
 function blankItem(n: number): Item {
   return { line_no: n, quantity: null, bar_size: null, grade: null, length_in: null,
     length_text: null, straight: null, shape_code: null, bend_dims_in: {}, mark: null,
@@ -61,7 +77,10 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => { setDraft(order.draft); setReason(''); setError(null) }, [order])
+  // bend dims are typed as text; a row whose text does not read blocks saving
+  const [dimsDraft, setDimsDraft] = useState<Record<number, string>>({})
+  const badDims = Object.entries(dimsDraft).filter(([, t]) => parseBendDims(t) === null).map(([i]) => Number(i))
+  useEffect(() => { setDraft(order.draft); setReason(''); setError(null); setDimsDraft({}) }, [order])
 
   const errors = order.issues.filter((i) => i.severity === 'error')
   const reviews = order.issues.filter((i) => i.severity === 'review')
@@ -73,6 +92,17 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
   function setMethod(value: string) {
     setDraft((d) => ({ ...d, fulfillment: { ...d.fulfillment,
       method: value === '' ? null : (value as 'delivery' | 'pickup') } }))
+  }
+  function setStraight(idx: number, value: string) {
+    setDraft((d) => ({ ...d, items: d.items.map((it, i) => i !== idx ? it
+      : { ...it, straight: value === '' ? null : value === 'straight' }) }))
+  }
+  function setDims(idx: number, text: string) {
+    setDimsDraft((m) => ({ ...m, [idx]: text }))
+    const parsed = parseBendDims(text)
+    if (parsed !== null) {
+      setDraft((d) => ({ ...d, items: d.items.map((it, i) => i !== idx ? it : { ...it, bend_dims_in: parsed }) }))
+    }
   }
   function setItem(idx: number, key: keyof Item, raw: string, num?: boolean) {
     setDraft((d) => {
@@ -109,31 +139,17 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
   }
 
   const src = draft.source
-  return (
-    <div className="fd-review" data-testid="fd-review">
-      <header className="fd-review-head">
-        <h3>{orderTitle(order)}</h3>
-        <span className={`fd-status fd-st-${order.status}`}>{STATUS_LABEL[order.status] ?? order.status}</span>
-      </header>
-
-      <section className="fd-flags" aria-label="Flags">
-        {errors.length === 0 && reviews.length === 0 && <p className="fd-ok">No missing information flagged.</p>}
-        {errors.map((i) => (
-          <p key={`${i.code}-${i.field}`} className="fd-flag fd-flag-error"><b>Missing / wrong:</b> {i.message}</p>
-        ))}
-        {reviews.map((i) => (
-          <p key={`${i.code}-${i.field}`} className="fd-flag fd-flag-review"><b>Check:</b> {i.message}</p>
-        ))}
-      </section>
-
-      <section className="fd-grid">
-        {FIELDS.map((f) => (
-          <label key={`${f.section}.${f.key}`}>
-            <span>{f.label}</span>
-            <input value={((draft[f.section] as unknown as Record<string, string | null>)[f.key]) ?? ''}
-              onChange={(e) => setField(f.section, f.key, e.target.value)} />
-          </label>
-        ))}
+  const group = (sections: Section[], title: string) => (
+    <fieldset className="fd-card fd-fields">
+      <legend>{title}</legend>
+      {FIELDS.filter((f) => sections.includes(f.section)).map((f) => (
+        <label key={`${f.section}.${f.key}`}>
+          <span>{f.label}</span>
+          <input value={((draft[f.section] as unknown as Record<string, string | null>)[f.key]) ?? ''}
+            onChange={(e) => setField(f.section, f.key, e.target.value)} />
+        </label>
+      ))}
+      {sections.includes('fulfillment') && (
         <label>
           <span>Delivery / pickup</span>
           <select value={draft.fulfillment.method ?? ''} onChange={(e) => setMethod(e.target.value)}>
@@ -142,52 +158,115 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
             <option value="pickup">Pickup</option>
           </select>
         </label>
-      </section>
+      )}
+    </fieldset>
+  )
 
-      <section>
-        <h4>Items</h4>
-        <table className="fd-items">
-          <thead><tr><th>#</th>{ITEM_COLS.map((c) => <th key={c.key}>{c.label}</th>)}<th>As written</th></tr></thead>
-          <tbody>
-            {draft.items.map((it, idx) => (
-              <tr key={idx}>
-                <td>{it.line_no}</td>
-                {ITEM_COLS.map((c) => (
-                  <td key={c.key}>
-                    <input aria-label={`${c.label} line ${it.line_no}`}
-                      value={(it[c.key] as string | number | null) ?? ''}
-                      onChange={(e) => setItem(idx, c.key, e.target.value, c.num)} />
-                  </td>
+  // Two grid columns of the workspace: the draft being reviewed, and the
+  // email exactly as received (read-only). display: contents keeps both
+  // inside one testable element.
+  return (
+    <div className="fd-review" data-testid="fd-review">
+      <section className="fd-draft" aria-label="Order draft">
+        <header className="fd-review-head">
+          <div className="fd-review-title">
+            <h3>{orderTitle(order)}</h3>
+            <span className={`fd-status fd-st-${order.status}`}>{STATUS_LABEL[order.status] ?? order.status}</span>
+          </div>
+          <div className="fd-save">
+            <input placeholder="Why (goes in the audit log)" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <button type="button" className="fd-primary" disabled={!changed || busy || badDims.length > 0} onClick={save}>
+              {busy ? 'Saving…' : 'Save corrections'}
+            </button>
+          </div>
+          {error && <p className="fd-error" role="alert">{error}</p>}
+        </header>
+
+        <section className="fd-card fd-flags" aria-label="Flags">
+          <h4>{errors.length + reviews.length === 0 ? 'Nothing flagged'
+            : `${errors.length} missing · ${reviews.length} to check`}</h4>
+          {errors.length === 0 && reviews.length === 0 && <p className="fd-ok">No missing information flagged.</p>}
+          {errors.map((i) => (
+            <p key={`${i.code}-${i.field}`} className="fd-flag fd-flag-error"><b>Missing / wrong:</b> {i.message}</p>
+          ))}
+          {reviews.map((i) => (
+            <p key={`${i.code}-${i.field}`} className="fd-flag fd-flag-review"><b>Check:</b> {i.message}</p>
+          ))}
+        </section>
+
+        <div className="fd-field-groups">
+          {group(['customer', 'contact'], 'Customer & contact')}
+          {group(['project'], 'Job')}
+          {group(['fulfillment'], 'Delivery')}
+        </div>
+
+        <section className="fd-card fd-items-card">
+          <h4>Items <span className="fd-count">{draft.items.length}</span></h4>
+          <div className="fd-items-scroll">
+            <table className="fd-items">
+              <thead><tr><th>#</th>{ITEM_COLS.slice(0, 4).map((c) => <th key={c.key}>{c.label}</th>)}
+                <th>Bend</th>{ITEM_COLS.slice(4).map((c) => <th key={c.key}>{c.label}</th>)}
+                <th>Bend dims (in)</th><th>As written</th></tr></thead>
+              <tbody>
+                {draft.items.length === 0 && (
+                  <tr><td colSpan={ITEM_COLS.length + 4} className="fd-empty">No items read. Add the lines from the order below.</td></tr>
+                )}
+                {draft.items.map((it, idx) => (
+                  <tr key={idx}>
+                    <td>{it.line_no}</td>
+                    {ITEM_COLS.map((c, ci) => (
+                      <Fragment key={c.key}>
+                        {ci === 4 && (
+                          <td className="fd-col-bend">
+                            <select aria-label={`Bend line ${it.line_no}`}
+                              value={it.straight === null ? '' : it.straight ? 'straight' : 'bent'}
+                              onChange={(e) => setStraight(idx, e.target.value)}>
+                              <option value="">Not stated</option>
+                              <option value="straight">Straight</option>
+                              <option value="bent">Bent</option>
+                            </select>
+                          </td>
+                        )}
+                        <td className={`fd-col-${c.key}`}>
+                          <input aria-label={`${c.label} line ${it.line_no}`}
+                            value={(it[c.key] as string | number | null) ?? ''}
+                            onChange={(e) => setItem(idx, c.key, e.target.value, c.num)} />
+                        </td>
+                      </Fragment>
+                    ))}
+                    <td className="fd-col-dims">
+                      <input aria-label={`Bend dims line ${it.line_no}`} placeholder="A=12, B=48"
+                        className={badDims.includes(idx) ? 'fd-invalid' : ''}
+                        aria-invalid={badDims.includes(idx)}
+                        value={dimsDraft[idx] ?? dimsText(it.bend_dims_in)}
+                        onChange={(e) => setDims(idx, e.target.value)} />
+                    </td>
+                    <td className="fd-raw">{it.raw_text ?? ''}</td>
+                  </tr>
                 ))}
-                <td className="fd-raw">{it.raw_text ?? ''}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <button type="button" className="fd-link"
-          onClick={() => setDraft((d) => ({ ...d, items: [...d.items, blankItem(d.items.length + 1)] }))}>
-          + Add line
-        </button>
+              </tbody>
+            </table>
+          </div>
+          <button type="button" className="fd-link"
+            onClick={() => setDraft((d) => ({ ...d, items: [...d.items, blankItem(d.items.length + 1)] }))}>
+            + Add line
+          </button>
+        </section>
+
+        <label className="fd-card fd-wide">
+          <span>Special instructions</span>
+          <textarea rows={2} value={draft.special_instructions ?? ''}
+            onChange={(e) => setDraft((d) => ({ ...d, special_instructions: e.target.value || null }))} />
+        </label>
       </section>
 
-      <label className="fd-wide">
-        <span>Special instructions</span>
-        <textarea rows={2} value={draft.special_instructions ?? ''}
-          onChange={(e) => setDraft((d) => ({ ...d, special_instructions: e.target.value || null }))} />
-      </label>
-
-      <div className="fd-save">
-        <input placeholder="Why (goes in the audit log)" value={reason} onChange={(e) => setReason(e.target.value)} />
-        <button type="button" disabled={!changed || busy} onClick={save}>{busy ? 'Saving…' : 'Save corrections'}</button>
-        {error && <span className="fd-error" role="alert">{error}</span>}
-      </div>
-
-      <section className="fd-source">
-        <h4>As received{src.subject ? `: ${src.subject}` : ''}</h4>
+      <aside className="fd-original" aria-label="Original email">
+        <h4>Original email <span className="fd-ro">read-only</span></h4>
+        {src.subject && <p className="fd-subject">{src.subject}</p>}
         {src.attachments.length > 0 && (
           <ul className="fd-atts">
             {src.attachments.map((a) => (
-              <li key={a.index}>
+              <li key={a.index} className={a.read_status === 'read' ? 'fd-att-read' : 'fd-att-unread'}>
                 <button type="button" className="fd-link" onClick={() => { downloadAttachment(order.order_id, a).catch((e) => setError(errText(e))) }}>
                   {a.filename ?? `attachment ${a.index}`}
                 </button>
@@ -199,7 +278,7 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
           </ul>
         )}
         <pre className="fd-raw-text">{src.raw_text ?? ''}</pre>
-      </section>
+      </aside>
     </div>
   )
 }
@@ -232,55 +311,54 @@ export default function FrontDeskPanel({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fd-overlay" role="dialog" aria-label="Front Desk">
-      <div className="fd-panel">
-        <header className="fd-head">
-          <h2>Front Desk <small>admin: drafts only, nothing is sent</small></h2>
-          <button type="button" onClick={onClose} aria-label="Close">×</button>
-        </header>
-        <div className="fd-body">
-          <aside className="fd-side">
-            <div className="fd-intake">
-              <select value={kind} onChange={(e) => setKind(e.target.value as SourceKind)} aria-label="Source">
-                {KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
-              </select>
-              <textarea rows={6} placeholder="Paste the customer's order here" value={text}
-                onChange={(e) => setText(e.target.value)} aria-label="Order text" />
-              <div className="fd-intake-actions">
-                <button type="button" disabled={busy || !text.trim()}
-                  onClick={() => run(() => intakeText(kind, text))}>Create draft</button>
-                <label className="fd-file">
-                  Upload .eml
-                  <input type="file" accept=".eml,message/rfc822" hidden disabled={busy}
-                    onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run(() => intakeEml(f)) }} />
-                </label>
-              </div>
-              {error && <p className="fd-error" role="alert">{error}</p>}
+    <div className="fd-workspace" role="dialog" aria-label="Front Desk">
+      <header className="fd-head">
+        <h2>Front Desk</h2>
+        <span className="fd-head-note">Admin · order drafts only · nothing is sent to customers or Pinnacle</span>
+        <button type="button" className="fd-close" onClick={onClose} aria-label="Close">Close</button>
+      </header>
+      <div className="fd-body">
+        <aside className="fd-side" aria-label="Inbox">
+          <div className="fd-intake">
+            <h4>New order</h4>
+            <select value={kind} onChange={(e) => setKind(e.target.value as SourceKind)} aria-label="Source">
+              {KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+            </select>
+            <textarea rows={5} placeholder="Paste the customer's order here" value={text}
+              onChange={(e) => setText(e.target.value)} aria-label="Order text" />
+            <div className="fd-intake-actions">
+              <button type="button" className="fd-primary" disabled={busy || !text.trim()}
+                onClick={() => run(() => intakeText(kind, text))}>Create draft</button>
+              <label className="fd-file">
+                Upload .eml
+                <input type="file" accept=".eml,message/rfc822" hidden disabled={busy}
+                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run(() => intakeEml(f)) }} />
+              </label>
             </div>
-            <ul className="fd-list">
-              {orders.length === 0 && <li className="fd-empty">No drafts yet.</li>}
-              {orders.map((o) => (
-                <li key={o.order_id}>
-                  <button type="button" className={selected?.order_id === o.order_id ? 'fd-on' : ''}
-                    onClick={() => { getOrder(o.order_id).then(setSelected).catch((e) => setError(errText(e))) }}>
-                    <span className="fd-li-title">{o.customer || o.job || o.order_id}</span>
-                    <span className="fd-li-meta">
-                      {STATUS_LABEL[o.status] ?? o.status}
-                      {o.errors > 0 ? ` · ${o.errors} missing` : ''}
-                      {o.reviews > 0 ? ` · ${o.reviews} to check` : ''} · {o.items} line{o.items === 1 ? '' : 's'}
-                      {' · '}{o.updated_at.slice(0, 10)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </aside>
-          <main className="fd-main">
-            {selected
-              ? <ReviewPane order={selected} onSaved={(o) => { setSelected(o); void refresh() }} />
-              : <p className="fd-empty">Paste an order or upload a saved email (.eml) to create a draft, or pick one from the list.</p>}
-          </main>
-        </div>
+            {error && <p className="fd-error" role="alert">{error}</p>}
+          </div>
+          <h4 className="fd-list-head">Drafts <span className="fd-count">{orders.length}</span></h4>
+          <ul className="fd-list">
+            {orders.length === 0 && <li className="fd-empty">No drafts yet.</li>}
+            {orders.map((o) => (
+              <li key={o.order_id}>
+                <button type="button" className={selected?.order_id === o.order_id ? 'fd-on' : ''}
+                  onClick={() => { getOrder(o.order_id).then(setSelected).catch((e) => setError(errText(e))) }}>
+                  <span className="fd-li-title">{o.customer || o.job || o.order_id}</span>
+                  <span className="fd-li-meta">
+                    {STATUS_LABEL[o.status] ?? o.status}
+                    {o.errors > 0 ? ` · ${o.errors} missing` : ''}
+                    {o.reviews > 0 ? ` · ${o.reviews} to check` : ''} · {o.items} line{o.items === 1 ? '' : 's'}
+                    {' · '}{o.updated_at.slice(0, 10)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
+        {selected
+          ? <ReviewPane order={selected} onSaved={(o) => { setSelected(o); void refresh() }} />
+          : <p className="fd-empty fd-placeholder">Paste an order or upload a saved email (.eml) to create a draft, or pick one from the list.</p>}
       </div>
     </div>
   )

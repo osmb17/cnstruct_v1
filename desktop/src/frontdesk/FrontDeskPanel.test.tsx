@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import FrontDeskPanel from './FrontDeskPanel'
+import FrontDeskPanel, { parseBendDims } from './FrontDeskPanel'
 import type { Order } from './frontdeskApi'
 import * as api from './frontdeskApi'
 
@@ -14,6 +14,7 @@ vi.mock('./frontdeskApi', () => ({
 const order: Order = {
   order_id: 'fd_abc', status: 'needs_review', version: 2,
   created_at: '2030-01-01T08:00:00+00:00', updated_at: '2030-01-01T08:00:00+00:00', created_by: 'u',
+  approved_by: null, approved_at: null,
   issues: [
     { code: 'items_missing', severity: 'error', field: 'items', message: 'Order has no rebar items.' },
     { code: 'attachment_not_read', severity: 'review', field: 'source.attachments[0]',
@@ -92,10 +93,52 @@ describe('FrontDeskPanel', () => {
     expect(api.getOrder).toHaveBeenCalledWith('fd_abc')
   })
 
+  it('reads bend dimensions as inches and refuses anything it cannot read', () => {
+    expect(parseBendDims('A=12, B=48')).toEqual({ A: 12, B: 48 })
+    expect(parseBendDims('a = 6.5; g=4')).toEqual({ A: 6.5, G: 4 })
+    expect(parseBendDims('')).toEqual({})
+    expect(parseBendDims('A=12, B')).toBeNull()
+    expect(parseBendDims('A=4\'-0"')).toBeNull()     // feet-inches is not guessed
+  })
+
+  it('lets the reviewer mark a line bent with its shape and dims, and blocks a bad dims entry', async () => {
+    vi.mocked(api.editOrder).mockResolvedValue(order)
+    render(<FrontDeskPanel onClose={() => {}} />)
+    fireEvent.change(screen.getByLabelText('Order text'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByText('Create draft'))
+    await waitFor(() => screen.getByTestId('fd-review'))
+    fireEvent.click(screen.getByText('+ Add line'))
+    fireEvent.change(screen.getByLabelText('Qty line 1'), { target: { value: '24' } })
+    fireEvent.change(screen.getByLabelText('Bend line 1'), { target: { value: 'bent' } })
+    fireEvent.change(screen.getByLabelText('Shape line 1'), { target: { value: '17' } })
+    const save = screen.getByText('Save corrections') as HTMLButtonElement
+    fireEvent.change(screen.getByLabelText('Bend dims line 1'), { target: { value: 'A=12, B' } })
+    expect(save.disabled).toBe(true)                          // unreadable dims: no save
+    expect(screen.getByLabelText('Bend dims line 1').getAttribute('aria-invalid')).toBe('true')
+    fireEvent.change(screen.getByLabelText('Bend dims line 1'), { target: { value: 'A=12, B=48' } })
+    expect(save.disabled).toBe(false)
+    fireEvent.click(save)
+    await waitFor(() => expect(api.editOrder).toHaveBeenCalled())
+    const item = (vi.mocked(api.editOrder).mock.calls[0][2].items as Record<string, unknown>[])[0]
+    expect(item).toMatchObject({ quantity: 24, straight: false, shape_code: '17', bend_dims_in: { A: 12, B: 48 } })
+  })
+
   it('says so plainly when Front Desk is not enabled on the server', async () => {
     vi.mocked(api.listOrders).mockRejectedValue(new Error('Front Desk is not enabled on this server.'))
     render(<FrontDeskPanel onClose={() => {}} />)
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/not enabled/))
+  })
+
+  it('shows the received email read-only: no field holds the source text or attachments', async () => {
+    render(<FrontDeskPanel onClose={() => {}} />)
+    fireEvent.change(screen.getByLabelText('Order text'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByText('Create draft'))
+    const review = await screen.findByTestId('fd-review')
+    const raw = order.draft.source.raw_text as string
+    expect(review.querySelector('pre.fd-raw-text')?.textContent).toBe(raw)
+    const editable = Array.from(review.querySelectorAll('input, textarea, select')) as HTMLInputElement[]
+    expect(editable.some((el) => el.value === raw || el.value.includes('From: Dana'))).toBe(false)
+    expect(editable.some((el) => el.value === 'barlist-scan.pdf' || el.value === order.draft.source.subject)).toBe(false)
   })
 
   it('has no send, reply or submit action anywhere', async () => {
