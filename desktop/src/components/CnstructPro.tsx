@@ -39,6 +39,7 @@ import { EvidenceLookupResult, EvidenceStatusPanel } from './EvidenceReview'
 import type { LookupState } from './EvidenceReview'
 import type { PagePoint } from '../lib/planCoords'
 import EngineReviewPanel from './EngineReviewPanel'
+import ClearanceApprovalPanel from './ClearanceApprovalPanel'
 import ProModelNotice from './ProModelNotice'
 import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
@@ -1576,6 +1577,12 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
 
           {error && <div className="alert error">{error}</div>}
           {rows && <EngineReviewPanel items={engineReview} hasBars={rows.length > 0} />}
+          {/* PRO engineering clearance approval. The backend decides what is released; after
+              every decision the rows are reloaded so the table and exports show its answer. */}
+          {rows && job && (
+            <ClearanceApprovalPanel key={job.job_id} jobId={job.job_id} rowsVersion={rows}
+              onRowsChanged={() => refreshRows(job.job_id)} />
+          )}
           {notice && (
             <div className="alert notice">
               {notice}
