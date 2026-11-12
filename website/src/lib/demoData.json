@@ -1,6 +1,6 @@
 {
  "meta": {
-  "engineCommit": "11286d6",
+  "engineCommit": "7e040f7",
   "generated": "2026-11-12"
  },
  "classic": [
@@ -745,7 +745,7 @@
      },
      "notes": "Wall spreader U-bars @≈7\" oc  (6\" tails, 8\" gut)",
      "ref": "Caltrans D80: wall spreader bars",
-     "flag": "WS1 spacing (~7\" OC) for L=20': verify other lengths",
+     "flag": "The engine marked this bar for reviewer confirmation.",
      "why": [
       "WS1 (#4 U-bar spreader): qty=floor(240/7)+2=36  gut=8.0\"  tails=2×6.0\"  deduct(shape_2,#4)=2.0\"  stock=18.0\"",
       "WS1: #4 x 36 @ 1'-6\""
@@ -881,7 +881,7 @@
     },
     "notes": "Rack braces, 1'-0\" legs",
     "ref": "Circular cage: rack braces",
-    "flag": "rack brace top=OD-1\"/legs=12\" generalized from 3ft-hole golds: pending review",
+    "flag": "The engine marked this bar for reviewer confirmation.",
     "why": [
      "Rack braces (B1): top = OD − 1\" = 2'-5\", legs = 1'-0\" × 2, stock = 4'-5\"",
      "B1: #4 × 2 @ 4'-5\" [rack brace]"

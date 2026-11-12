@@ -389,7 +389,7 @@ export default function ProConcept({ pro }: { pro: ProDemo }) {
                             <span className="block text-white/65">{r.notes}</span>
                             {r.flag ? (
                               <span className="mt-1.5 block rounded border border-white/25 px-2 py-1 text-white/80">
-                                Engine review flag: {r.flag}
+                                Review flag: {r.flag}
                               </span>
                             ) : null}
                           </span>

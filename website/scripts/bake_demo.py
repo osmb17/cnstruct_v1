@@ -51,6 +51,9 @@ PRO_INPUTS = {
 }
 
 
+PUBLIC_FLAG = "The engine marked this bar for reviewer confirmation."
+
+
 def _ft_in(feet: float) -> str:
     total = round(float(feet) * 12 * 16) / 16
     ft, inch = divmod(total, 12)
@@ -169,7 +172,9 @@ def _rows(bars, lines, bar_row_to_dict):
             "legs": {k.upper(): v["fmt"] for k, v in d["legs"].items() if v["in"]},
             "notes": _site(d["notes"]),
             "ref": _site(d["ref"]),
-            "flag": _site(d["review_flag"]),
+            # The engine's flag text is an internal engineering note, so the
+            # public site only says THAT the row is flagged, never why.
+            "flag": PUBLIC_FLAG if d["review_flag"] else "",
             "why": [_site(w) for w in _why(b.rule_mark, marks, secs)],
         })
     return rows
@@ -240,7 +245,9 @@ def main() -> None:
             "totalWeightLb": round(m.barlist_total_weight_lb(bars)),
         }
 
-    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
+    # Last commit that touched the engine/API/renderers, not the website.
+    commit = subprocess.run(["git", "log", "-1", "--format=%h", "--",
+                             "vistadetail", "api", "web"], cwd=ROOT,
                             capture_output=True, text=True).stdout.strip()
     data = {
         "meta": {"engineCommit": commit,
