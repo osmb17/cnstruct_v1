@@ -237,17 +237,17 @@ class TestLeaderInkAndCollisions:
         assert {"WDA", "WD2", "WDO"} <= tagged["Section B-B (D85)"]
 
     # (overrides, collision budget). main @ 8758e31 had 29 at the defaults.
-    TYPE_E = [({}, 4), ({"wall_height_ft": 5.0}, 4),
+    TYPE_E = [({}, 3), ({"wall_height_ft": 5.0}, 3),
               ({"wall_height_ft": 12.0, "wall_length_ft": 16.0}, 10),
-              ({"box_config": "Multiple"}, 4)]
+              ({"box_config": "Multiple"}, 3)]
 
     @pytest.mark.parametrize("over, budget", TYPE_E)
     def test_type_e_collision_ratchet_and_ink(self, over, budget):
         [(v, p)] = placed_pages("Box Culvert Wingwall", wingwall_type="E", **over)
         assert len(collisions(p)) <= budget
-        # Known open: the cutoff 2-#4 (WCL) tip, whose drawn bar in the
-        # cutoff block is not identified. Nothing else.
-        assert len(tips_off_ink(p)) <= 1
+        # Every Type E tip on a drawn bar (WCL / WCK are untagged: the
+        # longitudinal sections do not draw them).
+        assert tips_off_ink(p) == []
 
     @pytest.mark.parametrize("name, over", [
         ("Concrete Pipe Collar", {}), ("Flat Slab", {}), ("Slab on Grade", {}),
@@ -257,3 +257,37 @@ class TestLeaderInkAndCollisions:
         for v, p in placed_pages(name, **over):
             assert tips_off_ink(p) == [], (name, v["name"])
             assert collisions(p) == set(), (name, v["name"])
+
+
+# ---------------------------------------------------------------------------
+# Cycle 3 (2026-11-11, after the #56 release)
+# ---------------------------------------------------------------------------
+class TestCycle3:
+    def test_wcl_untagged_not_drawn_on_the_longitudinal_sections(self):
+        assert bar_zones.BAR_ZONES["Box Culvert Wingwall"][("rule_ww_type_e", "WCL")] is None
+
+    def test_d81_invert_i_bar_tip_on_the_dot(self):
+        for v, p in placed_pages("Double Box Culvert"):
+            # r=1: the arrow ends on the dot itself, not beside it
+            mk = [it["lines"][0][0] for it in p._placed
+                  if it["bar"].rule_mark == "DI2"]
+            assert mk, v["name"]
+            assert not set(mk) & set(tips_off_ink(p, r=1)), v["name"]
+            assert collisions(p) == set(), v["name"]
+
+    @pytest.mark.parametrize("name", ["GT1 Inlet", "GT2 Inlet", "GT3 Inlet", "GT4 Inlet"])
+    def test_gt_box_sections_clean(self, name):
+        pages = placed_pages(name)
+        assert pages
+        for v, p in pages:
+            assert tips_off_ink(p) == [], v["name"]
+            assert collisions(p) == set(), v["name"]
+
+    @pytest.mark.parametrize("name, view, narrow", [
+        ("GT1 Inlet", "Section B-B (D72D)", True),
+        ("GT3 Inlet", "Section D-D (D72D)", True),
+        ("GT2 Inlet", "Section C-C (D72D)", False)])
+    def test_gt_end_on_mat_called_from_inside_a_narrow_box(self, name, view, narrow):
+        gallery, _ = _gallery_and_pages(name)
+        z = next(v for v in gallery if v["name"] == view)["zones"]["floor"]
+        assert z["from"] == ("above" if narrow else "below")

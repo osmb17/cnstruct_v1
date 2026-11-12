@@ -1388,7 +1388,11 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # section. The live drawing is the single-box section, which does not
         # show the adjoining box, so there is nothing to point at.
         ("rule_ww_type_e", "WEX"):  None,
-        ("rule_ww_type_e", "WCL"):  ("cutoff_wall", "2-#4 @12 max at the cutoff wall"),
+        # "2-#4 [] @ 12 Max" is leadered only on D85's Type E END ELEVATION
+        # (the half section blocked on WW-4). The longitudinal sections this
+        # page draws call out only the hoop, "#4 @ 12 Max" and "#4 @ 12" in the
+        # cutoff, so there is no drawn WCL to point at: no tag (2026-11-11).
+        ("rule_ww_type_e", "WCL"):  None,
 
         # -- shared by D and E ----------------------------------------------
         # D85 leaders the 'k' bars only on the Type E longitudinal sections.
