@@ -351,13 +351,6 @@ export default function ProConcept({ pro }: { pro: ProDemo }) {
                       </tbody>
                     </table>
                   </div>
-                  <ul className="mt-3 space-y-1 font-mono text-[0.7rem] text-white/65">
-                    {pro.rows.map((r) => (
-                      <li key={r.mark} className="break-words">
-                        {r.mark}: {r.why.find((w) => w.includes("=") && w.includes(r.length)) ?? r.why[0]}
-                      </li>
-                    ))}
-                  </ul>
                   <p className="mt-3 font-mono text-[0.7rem] text-white/65">
                     {pro.totalBars} bars · {pro.totalWeightLb} lb. Calculated by
                     the CNSTRUCT Classic engine ({pro.template} template) from

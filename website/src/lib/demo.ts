@@ -5,6 +5,9 @@
  * CNSTRUCT Classic engine (same code path as the app's generate + PDF export).
  * Do not hand-edit the JSON: re-run the script instead, so the homepage can
  * never show a number the product would not produce.
+ *
+ * This data ships to the browser. It carries final barlist values and drawing
+ * sheets only: no formulas, reasoning lines, rule ids or code checks.
  */
 import raw from "./demoData.json";
 
@@ -16,7 +19,6 @@ export interface DemoInput {
 
 export interface DemoRow {
   mark: string;
-  ruleMark: string;
   size: string;
   qty: number;
   length: string;
@@ -24,13 +26,9 @@ export interface DemoRow {
   bend: string;
   /** Bar-shape art from the app's Type column (file in public/demo). */
   shapeSrc: string;
-  legs: Record<string, string>;
   notes: string;
-  ref: string;
   /** Engine review flag, empty when the row carries none. */
   flag: string;
-  /** The engine's own reasoning lines for this bar, verbatim. */
-  why: string[];
 }
 
 export interface DemoSheet {
@@ -44,7 +42,6 @@ export interface ClassicDemo {
   id: string;
   template: string;
   plan: string;
-  templateVersion: string;
   inputs: DemoInput[];
   rows: DemoRow[];
   totalBars: number;
@@ -54,10 +51,8 @@ export interface ClassicDemo {
 
 export interface ProDemo {
   template: string;
-  templateVersion: string;
   inputs: DemoInput[];
   rows: DemoRow[];
-  checks: string[];
   totalBars: number;
   totalWeightLb: number;
 }

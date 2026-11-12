@@ -3,11 +3,16 @@
 Runs the same code paths the app uses (api.main generate + PDF export) for a
 few structures at their default inputs and writes:
 
-  website/src/lib/demoData.json       barlists, inputs, reasoning lines
+  website/src/lib/demoData.json       inputs and final barlist values
   website/public/demo/<id>-<n>.png    shop-drawing sheets from the PDF export
 
 Nothing here is hand-typed: every number on the homepage demo comes from this
 run. Re-run after an engine change so the site never drifts from the product.
+
+PUBLIC OUTPUT ONLY. Everything written here ships to the browser, so it holds
+final barlist values and drawing sheets and nothing else. Never add the
+engine's reasoning log, formulas, intermediate values, rule ids, code checks
+or review-flag text: the calculation logic is proprietary and stays private.
 
     cd <repo root>
     python website/scripts/bake_demo.py        # needs the API venv + pdftoppm
@@ -98,37 +103,6 @@ def _inputs(template, params, m, only=None):
     return out
 
 
-def _sections(lines):
-    secs, cur = [], []
-    for _, tag, msg, _, _ in lines:
-        tag, msg = tag.strip(), msg.strip()
-        if tag == "────":
-            if cur:
-                secs.append(cur)
-            cur = []
-        elif msg and tag in ("CALC", "OUT", "✓ OK", "WARN"):
-            cur.append((tag, msg))
-    if cur:
-        secs.append(cur)
-    return secs
-
-
-def _why(rule_mark, all_marks, secs):
-    """The engine's own reasoning lines for one bar."""
-    pat = re.compile(rf"(?<![A-Za-z0-9]){re.escape(rule_mark)}(?![A-Za-z0-9])")
-    others = [re.compile(rf"(?<![A-Za-z0-9]){re.escape(o)}(?![A-Za-z0-9])")
-              for o in all_marks if o != rule_mark]
-    for sec in secs:
-        if "relabelled" in " ".join(msg for _, msg in sec):
-            continue
-        if not any(pat.search(msg) for _, msg in sec):
-            continue
-        keep = [msg for tag, msg in sec
-                if pat.search(msg) or not any(o.search(msg) for o in others)]
-        return [k.lstrip("→ ").strip() for k in keep]
-    return []
-
-
 _SHAPE_FILES: dict[str, str] = {}
 
 
@@ -154,28 +128,22 @@ def _site(text: str) -> str:
     return re.sub(r"\s*—\s*", ": ", text or "")
 
 
-def _rows(bars, lines, bar_row_to_dict):
-    secs = _sections(lines)
-    marks = [b.rule_mark for b in bars]
+def _rows(bars, bar_row_to_dict):
     rows = []
     for b in bars:
         d = bar_row_to_dict(b)
         rows.append({
             "mark": d["mark"],
-            "ruleMark": d["rule_mark"],
             "size": d["size"],
             "qty": d["qty"],
             "length": d["length"],
             "shape": d["shape"],
             "bend": str(d["bend_num"] or ""),
             "shapeSrc": _shape_file(d["shape_uri"]),
-            "legs": {k.upper(): v["fmt"] for k, v in d["legs"].items() if v["in"]},
             "notes": _site(d["notes"]),
-            "ref": _site(d["ref"]),
             # The engine's flag text is an internal engineering note, so the
             # public site only says THAT the row is flagged, never why.
             "flag": PUBLIC_FLAG if d["review_flag"] else "",
-            "why": [_site(w) for w in _why(b.rule_mark, marks, secs)],
         })
     return rows
 
@@ -223,9 +191,8 @@ def main() -> None:
                 "id": demo_id,
                 "template": t.name,
                 "plan": plan,
-                "templateVersion": str(getattr(t, "version", "")),
                 "inputs": _inputs(t, params, m),
-                "rows": _rows(bars, log.get_lines(), bar_row_to_dict),
+                "rows": _rows(bars, bar_row_to_dict),
                 "totalBars": sum(b.qty for b in bars),
                 "totalWeightLb": round(m.barlist_total_weight_lb(bars)),
                 "sheets": _sheets(pdf, demo_id, [v["name"] for v in gallery]),
@@ -233,14 +200,10 @@ def main() -> None:
 
         t = m._resolve_template("Circular Cage")
         bars, params, log = m._generate_bars(t, PRO_INPUTS)
-        lines = log.get_lines()
         pro = {
             "template": t.name,
-            "templateVersion": str(getattr(t, "version", "")),
             "inputs": _inputs(t, params, m, only=set(PRO_INPUTS)),
-            "rows": _rows(bars, lines, bar_row_to_dict),
-            "checks": [_site(msg.strip()) for _, tag, msg, _, _ in lines
-                       if tag.strip() == "✓ OK"],
+            "rows": _rows(bars, bar_row_to_dict),
             "totalBars": sum(b.qty for b in bars),
             "totalWeightLb": round(m.barlist_total_weight_lb(bars)),
         }
