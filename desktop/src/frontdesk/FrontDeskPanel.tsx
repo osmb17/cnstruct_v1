@@ -4,7 +4,8 @@
 // order to Pinnacle (the server has no such route for it to call).
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import type { Draft, Item, Order, OrderSummary, SourceKind } from './frontdeskApi'
-import { downloadAttachment, editOrder, getOrder, intakeEml, intakeText, listOrders } from './frontdeskApi'
+import { editOrder, getOrder, intakeEml, intakeText, listOrders } from './frontdeskApi'
+import SourcesPane from './SourcesPane'
 import './frontdesk.css'
 
 const KINDS: { key: SourceKind; label: string }[] = [
@@ -16,7 +17,6 @@ const STATUS_LABEL: Record<string, string> = {
   received: 'Received', extracted: 'Extracted', needs_review: 'Needs review',
   approved: 'Approved', ready_for_entry: 'Ready for entry', rejected: 'Rejected',
 }
-const READ_LABEL = { read: 'read', not_read: 'NOT READ', unsupported: 'NOT READ' }
 
 function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
@@ -96,6 +96,15 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
     setDraft((d) => ({ ...d, fulfillment: { ...d.fulfillment,
       method: value === '' ? null : (value as 'delivery' | 'pickup') } }))
   }
+  function setType(v: '' | 'rfq' | 'order') {
+    setDraft((d) => {
+      const n = { ...d }
+      // "not clear" on an older draft that never had the field: leave it absent (no change)
+      if (v === '' && order.draft.request_type === undefined) delete n.request_type
+      else n.request_type = v === '' ? null : v
+      return n
+    })
+  }
   function setStraight(idx: number, value: string) {
     setDraft((d) => ({ ...d, items: d.items.map((it, i) => i !== idx ? it
       : { ...it, straight: value === '' ? null : value === 'straight' }) }))
@@ -133,6 +142,9 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
       if (draft.special_instructions !== order.draft.special_instructions) {
         changes.special_instructions = draft.special_instructions
       }
+      if ((draft.request_type ?? null) !== (order.draft.request_type ?? null)) {
+        changes.request_type = draft.request_type ?? null
+      }
       onSaved(await editOrder(order.order_id, order.version, changes, reason))
     } catch (e) {
       setError(errText(e))
@@ -141,7 +153,6 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
     }
   }
 
-  const src = draft.source
   const group = (sections: Section[], title: string) => (
     <fieldset className="fd-card fd-fields">
       <legend>{title}</legend>
@@ -175,6 +186,15 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
           <div className="fd-review-title">
             <h3>{orderTitle(order)}</h3>
             <span className={`fd-status fd-st-${order.status}`}>{STATUS_LABEL[order.status] ?? order.status}</span>
+            <label className="fd-type">
+              <span>Type</span>
+              <select aria-label="Request type" value={draft.request_type ?? ''}
+                onChange={(e) => setType(e.target.value as '' | 'rfq' | 'order')}>
+                <option value="">Not clear yet</option>
+                <option value="rfq">RFQ (quote request)</option>
+                <option value="order">Order</option>
+              </select>
+            </label>
           </div>
           <div className="fd-save">
             <input placeholder="Why (goes in the audit log)" value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -276,25 +296,7 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
         </label>
       </section>
 
-      <aside className="fd-original" aria-label="Original email">
-        <h4>Original email <span className="fd-ro">read-only</span></h4>
-        {src.subject && <p className="fd-subject">{src.subject}</p>}
-        {src.attachments.length > 0 && (
-          <ul className="fd-atts">
-            {src.attachments.map((a) => (
-              <li key={a.index} className={a.read_status === 'read' ? 'fd-att-read' : 'fd-att-unread'}>
-                <button type="button" className="fd-link" onClick={() => { downloadAttachment(order.order_id, a).catch((e) => setError(errText(e))) }}>
-                  {a.filename ?? `attachment ${a.index}`}
-                </button>
-                <span className={a.read_status === 'read' ? 'fd-read' : 'fd-unread'}>
-                  {' '}{a.read_status ? READ_LABEL[a.read_status] : ''}{a.read_note ? ` (${a.read_note})` : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <pre className="fd-raw-text">{src.raw_text ?? ''}</pre>
-      </aside>
+      <SourcesPane key={order.order_id} order={order} />
     </div>
   )
 }

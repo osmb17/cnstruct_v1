@@ -51,6 +51,45 @@ export interface Draft {
   items: Item[]
   special_instructions: string | null
   provenance: Record<string, { method: string; evidence?: string | null; actor?: string | null }>
+  /** 'rfq' = quote request, 'order' = purchase, null = not clear yet (absent on older drafts). */
+  request_type?: RequestType
+}
+
+export type RequestType = 'rfq' | 'order' | null
+
+// ── Source & Communication History ───────────────────────────────────────────
+export type SourceChannel = 'email' | 'phone' | 'text' | 'document' | 'other' | 'form'
+/** verbatim = the customer's own words; summary = someone's account of them
+ *  (summary_by says who/what wrote it); not_stated = pasted at intake without saying. */
+export type ContentKind = 'verbatim' | 'summary' | 'not_stated'
+export interface SourceFile { index: number; filename: string | null; content_type: string | null; size_bytes: number | null; sha256: string | null }
+export interface SourceRecord {
+  source_id: string
+  first: boolean
+  channel: SourceChannel
+  content_kind: ContentKind
+  summary_by: string | null
+  occurred_at: string | null
+  participants: string | null
+  subject: string | null
+  body: string
+  added_at: string
+  added_by: string
+  attachments: SourceFile[]
+}
+export interface NewSource {
+  channel: Exclude<SourceChannel, 'form'>
+  content_kind: 'verbatim' | 'summary'
+  body?: string
+  summary_by?: string | null
+  occurred_at?: string | null
+  participants?: string | null
+  subject?: string | null
+}
+export interface AuditEvent {
+  seq: number; at: string; actor: string; action: string
+  from_status: string | null; to_status: string | null
+  details: Record<string, unknown>
 }
 
 export interface Order {
@@ -81,6 +120,7 @@ export interface OrderSummary {
 
 export type SourceKind = 'email' | 'message' | 'phone_transcript'
 export type Editable = 'customer' | 'contact' | 'project' | 'fulfillment' | 'items' | 'special_instructions'
+  | 'request_type'
 
 async function check<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -130,8 +170,40 @@ export async function editOrder(id: string, expectedVersion: number,
   return check<Order>(res)
 }
 
+/** Every source on the order: the first message, then each added one. */
+export async function listSources(id: string): Promise<SourceRecord[]> {
+  const res = await fetch(`${BASE}/${encodeURIComponent(id)}/sources`, { headers: await proHeaders() })
+  return (await check<{ sources: SourceRecord[] }>(res)).sources
+}
+
+/** A pasted transcript / text message / email text / note, exactly as given. */
+export async function addSourceText(id: string, src: NewSource): Promise<SourceRecord> {
+  const res = await fetch(`${BASE}/${encodeURIComponent(id)}/sources`, {
+    method: 'POST',
+    headers: await proHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(src),
+  })
+  return check<SourceRecord>(res)
+}
+
+/** A further .eml (channel 'email') or a document / drawing, kept byte-for-byte. */
+export async function addSourceFile(id: string, file: File, meta: NewSource): Promise<SourceRecord> {
+  const fd = new FormData()
+  fd.append('file', file)
+  for (const [k, v] of Object.entries(meta)) if (v !== undefined && v !== null && v !== '') fd.append(k, String(v))
+  const res = await fetch(`${BASE}/${encodeURIComponent(id)}/sources/file`,
+    { method: 'POST', headers: await proHeaders(), body: fd })
+  return check<SourceRecord>(res)
+}
+
+/** Review history: who did what, when (no customer content beyond what was edited). */
+export async function getAudit(id: string): Promise<AuditEvent[]> {
+  const res = await fetch(`${BASE}/${encodeURIComponent(id)}/audit`, { headers: await proHeaders() })
+  return (await check<{ events: AuditEvent[] }>(res)).events
+}
+
 /** Download an original attachment (never opened inline). */
-export async function downloadAttachment(id: string, a: Attachment): Promise<void> {
+export async function downloadAttachment(id: string, a: { index: number; filename: string | null }): Promise<void> {
   const res = await fetch(`${BASE}/${encodeURIComponent(id)}/attachments/${a.index}`,
     { headers: await proHeaders() })
   if (!res.ok) throw new ProApiError(res.status, await proErrorText(res))
