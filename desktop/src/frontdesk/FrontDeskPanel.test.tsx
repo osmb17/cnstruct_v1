@@ -9,6 +9,7 @@ vi.mock('./frontdeskApi', () => ({
   listOrders: vi.fn(), getOrder: vi.fn(), intakeText: vi.fn(), intakeEml: vi.fn(),
   editOrder: vi.fn(), downloadAttachment: vi.fn(),
   listSources: vi.fn(), getAudit: vi.fn(), addSourceText: vi.fn(), addSourceFile: vi.fn(),
+  listProTakeoffs: vi.fn().mockResolvedValue([]), sendToProTakeoff: vi.fn(),
 }))
 
 // Shape mirrors the server's order out (synthetic data).
@@ -46,6 +47,7 @@ const firstSource = {
 }
 
 beforeEach(() => {
+  vi.mocked(api.listProTakeoffs).mockResolvedValue([])
   vi.mocked(api.listOrders).mockResolvedValue([])
   vi.mocked(api.intakeText).mockResolvedValue(order)
   vi.mocked(api.listSources).mockResolvedValue([firstSource])
@@ -191,6 +193,9 @@ describe('FrontDeskPanel', () => {
     fireEvent.click(screen.getByText('Create draft'))
     await waitFor(() => screen.getByTestId('fd-review'))
     const buttons = screen.getAllByRole('button').map((b) => b.textContent ?? '')
-    expect(buttons.some((t) => /send|reply|submit|pinnacle|approve/i.test(t))).toBe(false)
+    // "Send to PRO Takeoff" is the one internal hand-off (a PDF into a new PRO
+    // job, sheets only); nothing reaches a customer or Pinnacle.
+    const outward = buttons.filter((t) => t !== 'Send to PRO Takeoff')
+    expect(outward.some((t) => /send|reply|submit|pinnacle|approve/i.test(t))).toBe(false)
   })
 })

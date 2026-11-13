@@ -154,3 +154,14 @@
 .fd-h-at, .fd-h-actor { color: var(--cn-ink-muted, #7a7a7a); }
 .fd-h-fields { color: var(--cn-ink-secondary, #4a4a4a); margin-top: 2px; }
 .fd-h-reason { font-style: italic; margin-top: 2px; }
+
+/* Send to PRO Takeoff: under a PDF attachment */
+.fd-pro-send, .fd-pro-link { margin: 6px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fd-pro-send .fd-hint { display: inline; }
+.fd-pro-link { padding: 6px 8px; border: 1px solid var(--cn-rule-light, #e5e2db); border-radius: 6px;
+  background: var(--cn-sheet, #fff); font-size: 0.78rem; }
+.fd-pro-badge { font-weight: 600; }
+.fd-pro-rendered, .fd-pro-completed { color: var(--cn-accent, #245e8f); }
+.fd-pro-failed, .fd-pro-missing { color: var(--cn-redline, #b3261e); }
+.fd-pro-meta { color: var(--cn-ink-muted, #7a7a7a); }
+.fd-pro-open { text-decoration: none; margin-left: auto; }
