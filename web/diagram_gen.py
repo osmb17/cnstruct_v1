@@ -5998,11 +5998,72 @@ def _plan_std_g(fname: str, type_label: str, *, t_min: float = 6.0,
                              padl=_PLAN_PADL, padr=_PLAN_PADR)
 
 
-def _plan_g1() -> bytes | None:
-    return _plan_std_g("g1w:pipedrawing.png", "TYPE G1 (D72B)", slots=dict(
-        rt=0.910, rm=0.560, rb=0.212,
-        by=0.015, bl=0.115, bm=0.322, br=0.532,
-        hx=0.052, hy=0.560))
+def _plan_g1(pipe: bool = True) -> bytes | None:
+    """D72B PLAN, TYPE G1, drawn from the Caltrans sheet's own linework
+    (web/d72b_plan_g1_trace.py; plan-view trial 2026-11-13, replacing the
+    label overlay on the traced g1w:pipedrawing.png). Live: T (four slots,
+    wall_thick_in) moves each wall's outer face by T - 6"; H is a note.
+    The 2'-0" x 2'-11 3/8" interior is the sheet's. No steel is drawn, so
+    nothing is registered (view_policy: D72B plans carry no marks).
+    ``pipe=False`` is the "No Pipe" page: the same drawing without the
+    outlet stub (the sheet draws G1 with the pipe only)."""
+    from web import d72b_plan_g1_trace as TR
+    t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 6.0)))
+    H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 6.5)) * 12.0)
+    T = _in8(t_in)
+    S_PT = 33.74 / 24.0                     # sheet points per inch across the 2'-0"
+    dT = (t_in - 6.0) * S_PT
+    XLO, XLI, XRI, XRO = 67.93, 76.36, 110.1, 118.53
+    YTO, YTI, YBI, YBO = 81.1, 85.67, 143.13, 147.7
+    K = 10.0
+    def P(x, y):
+        if x < XLI - 0.05: x -= dT
+        elif x > XRI + 0.05: x += dT
+        if y < YTI - 0.05: y -= dT
+        elif y > YBI + 0.05: y += dT
+        return (x * K, y * K)
+    def PP(pts): return [P(x, y) for x, y in pts]
+    title = "STANDARD PLAN — TYPE G1 (D72B)" if pipe else "STANDARD PLAN — TYPE G1, NO PIPE (D72B)"
+    x0, x1, y0, y1 = XLO - dT, XRO + dT, YTO - dT, YBO + dT
+    fig, ax = _pl_setup((x1 - x0 + 70) * K, (y1 - y0 + 46) * K, title)
+    ax.set_xlim((x0 - 28) * K, (x1 + 42) * K); ax.set_ylim((y1 + 24) * K, (y0 - 22) * K)
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
+    hs_h = _hs("y_dim_ft", label="H (depth)")
+    # -- concrete tint, then the sheet's linework ------------------------------------
+    _pl_fill(ax, [P(XLO, YTO), P(XRO, YTO), P(XRO, YBO), P(XLO, YBO)])
+    _pl_fill(ax, [P(XLI, YTI), P(XRI, YTI), P(XRI, YBI), P(XLI, YBI)], color="white", z=1.5)
+    keep = (lambda pts: True) if pipe else (lambda pts: max(p[0] for p in pts) <= 119.0)
+    for pts in TR.LINES:
+        if not keep(pts): continue
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        outline = max(xs) - min(xs) > 40 or max(ys) - min(ys) > 50
+        _pl_ln(ax, PP(pts), _PL_LW if outline else _PL_MED)
+    for pts in TR.HIDDEN:
+        if keep(pts):
+            _pl_ln(ax, PP(pts), _PL_HID, ls=_PL_DASH)
+    ax.text(*P(93.0, 115.5), "GRATE\nTYPE 24", ha="center", va="center", fontsize=_PL_FS + 1,
+            color=_LABEL, linespacing=1.3, zorder=6)
+    # -- section cut A-A, as the sheet places it ---------------------------------------
+    for cx, stem_x in ((x0 - 13.0, x0), (x1 + 13.0, x1)):
+        cx_u, cy_u = cx * K, 114.0 * K
+        _pl_marker(ax, cx_u, cy_u, "A", [(cx_u, cy_u), (stem_x * K, cy_u)], "u")
+    # -- dimensions, at the sheet's dimension-line positions --------------------------
+    FS = 10.0
+    for y in (YTO, YTI, YBI, YBO): _pl_ext(ax, [P(x1 + 1.5, y), P(x1 + 36.0, y)])
+    xd = (x1 + 34.0) * K
+    _pl_dim_v(ax, xd, P(0, YTO)[1], P(0, YTI)[1], f"T = {T}", hs_t, outside=True, side=-1, fs=FS)
+    _pl_dim_v(ax, xd, P(0, YTI)[1], P(0, YBI)[1], "2'-11⅜\"", side=-1, fs=FS)
+    _pl_dim_v(ax, xd, P(0, YBI)[1], P(0, YBO)[1], f"T = {T}", hs_t, outside=True, side=-1, fs=FS)
+    for x in (XLO, XLI, XRI, XRO): _pl_ext(ax, [P(x, y1 + 1.5), P(x, y1 + 11.5)])
+    yd = P(0, y1 + 9.5)[1]
+    _pl_dim_h(ax, P(XLO, 0)[0], P(XLI, 0)[0], yd, f"T = {T}", hs_t, outside=True, fs=FS)
+    _pl_dim_h(ax, P(XLI, 0)[0], P(XRI, 0)[0], yd, "2'-0\"", fs=FS)
+    _pl_dim_h(ax, P(XRI, 0)[0], P(XRO, 0)[0], yd, f"T = {T}", hs_t, outside=True, fs=FS)
+    # -- H is a depth: a note on the box, not a plan dimension --------------------------
+    _hot(ax, *P(XLO, y0 - 12.0), f"H = {H} (DEPTH)", hs_h, ha="left", va="top", fontsize=FS,
+         fontweight="bold", color=_LABEL, zorder=6, path_effects=_pl_halo())
+    _pl_leader(ax, P(XLO + 4.0, y0 - 7.5), P(XLO + 4.0, y0 - 0.2))
+    return _to_png(fig)
 
 
 def _plan_g3() -> bytes | None:
@@ -8512,10 +8573,7 @@ def _sect_g_gg() -> bytes | None:
 # version is the sheet as printed, and a detailer wants both in front of them.
 
 def _plan_g1_nopipe() -> bytes | None:
-    return _plan_std_g("g1nopipedrawing.png", "TYPE G1, NO PIPE (D72B)", slots=dict(
-        rt=0.909, rm=0.561, rb=0.214,
-        by=0.015, bl=0.084, bm=0.303, br=0.522,
-        hx=0.090, hy=0.561))
+    return _plan_g1(pipe=False)
 
 
 def _plan_g3_nopipe() -> bytes | None:
