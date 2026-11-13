@@ -218,3 +218,44 @@ export async function downloadAttachment(id: string, a: { index: number; filenam
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+// ── Send to PRO Takeoff ──────────────────────────────────────────────────────
+/** PRO's own job status, read live. Front Desk never reads the job's bars. */
+export interface ProJobStatus {
+  status: string        // queued | processing | rendered | completed | failed | missing
+  label: string
+  message: string | null
+  page_count: number | null
+  updated_at: string | null
+}
+/** The permanent link between this order, one original attachment and a PRO job. */
+export interface ProLink {
+  link_id: string
+  order_id: string
+  attachment_idx: number
+  attachment_sha256: string
+  filename: string | null
+  /** linked = the PRO job's input matched the attachment's SHA-256. */
+  status: 'pending' | 'linked' | 'failed'
+  pro_job_id: string | null
+  pro_input_sha256: string | null
+  requested_by: string
+  requested_by_label?: string
+  requested_at: string
+  finished_at: string | null
+  failure: string | null
+  pro: ProJobStatus | null
+}
+
+export async function listProTakeoffs(id: string): Promise<ProLink[]> {
+  const res = await fetch(`${BASE}/${encodeURIComponent(id)}/pro-takeoffs`, { headers: await proHeaders() })
+  return (await check<{ links: ProLink[] }>(res)).links
+}
+
+/** Upload this original PDF into a new PRO job (sheets only: no AI extraction).
+ *  A repeat returns the existing link (`existing: true`). */
+export async function sendToProTakeoff(id: string, index: number): Promise<{ link: ProLink; existing: boolean }> {
+  const res = await fetch(`${BASE}/${encodeURIComponent(id)}/attachments/${index}/pro-takeoff`,
+    { method: 'POST', headers: await proHeaders() })
+  return check<{ link: ProLink; existing: boolean }>(res)
+}

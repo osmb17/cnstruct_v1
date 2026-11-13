@@ -3,8 +3,10 @@
 // Adding a source never changes the draft: the reviewer reads it and saves
 // corrections (with a reason) if the order changed.
 import { useEffect, useState } from 'react'
-import { addSourceFile, addSourceText, downloadAttachment, getAudit, listSources } from './frontdeskApi'
-import type { AuditEvent, NewSource, Order, SourceRecord } from './frontdeskApi'
+import { addSourceFile, addSourceText, downloadAttachment, getAudit, listProTakeoffs, listSources } from './frontdeskApi'
+import type { AuditEvent, NewSource, Order, ProLink, SourceRecord } from './frontdeskApi'
+import { ProTakeoffAction } from './ProTakeoff'
+import { PRO_BUSY } from './proTakeoffLinks'
 
 const CHANNEL_LABEL: Record<string, string> = {
   email: 'Email', phone: 'Phone call', text: 'Text message', document: 'Document / drawing',
@@ -15,6 +17,8 @@ const ACTION_LABEL: Record<string, string> = {
   received: 'Received', extracted: 'Fields read automatically', validated: 'Checked',
   edited: 'Corrected', approved: 'Approved', rejected: 'Rejected', ready_for_entry: 'Marked ready for entry',
   source_added: 'Source added',
+  pro_takeoff_requested: 'Sent to PRO Takeoff', pro_takeoff_linked: 'Linked to PRO job (SHA-256 verified)',
+  pro_takeoff_failed: 'PRO Takeoff not linked',
 }
 
 /** Choices in the add form: text channels paste, file channels upload. */
@@ -146,7 +150,7 @@ function History({ events }: { events: AuditEvent[] }) {
     <ol className="fd-history" aria-label="Review history">
       {events.map((e) => {
         const d = e.details as { reason?: string; changes?: { field: string }[]; channel?: string;
-          content_kind?: string; note?: string }
+          content_kind?: string; note?: string; pro_job_id?: string | null; failure?: string }
         return (
           <li key={e.seq}>
             <span className="fd-h-at">{e.at.slice(0, 16).replace('T', ' ')}</span>{' '}
@@ -158,6 +162,8 @@ function History({ events }: { events: AuditEvent[] }) {
             {d.changes && d.changes.length > 0 && (
               <div className="fd-h-fields">Changed: {d.changes.map((c) => c.field).join(', ')}</div>
             )}
+            {e.action.startsWith('pro_takeoff') && d.pro_job_id && <span> · PRO job {d.pro_job_id}</span>}
+            {e.action === 'pro_takeoff_failed' && d.failure && <div className="fd-h-reason">{d.failure}</div>}
             {d.reason && <div className="fd-h-reason">“{d.reason}”</div>}
             {d.note && <div className="fd-h-reason">“{d.note}”</div>}
           </li>
@@ -173,6 +179,8 @@ export default function SourcesPane({ order }: { order: Order }) {
   const [selected, setSelected] = useState<string>('first')
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [links, setLinks] = useState<ProLink[]>([])
+  const [linkTick, setLinkTick] = useState(0)
   const oid = order.order_id
 
   async function reload(select?: string) {
@@ -193,6 +201,26 @@ export default function SourcesPane({ order }: { order: Order }) {
       .catch((e) => { if (live) setError(errText(e)) })
     return () => { live = false }
   }, [oid, order.version])
+
+  // Linked PRO jobs and their live status; re-read while a job is still
+  // rendering, and after every send (and its audit entries).
+  useEffect(() => {
+    let live = true
+    listProTakeoffs(oid)
+      .then((l) => { if (live) setLinks(l) })
+      .catch((e) => { if (live) setError(errText(e)) })
+    if (linkTick > 0) getAudit(oid).then((a) => { if (live) setEvents(a) }).catch(() => {})
+    return () => { live = false }
+  }, [oid, linkTick])
+  const moving = links.some((l) => l.status === 'pending' || (l.pro && PRO_BUSY.has(l.pro.status)))
+  useEffect(() => {
+    if (!moving) return
+    const t = setTimeout(() => setLinkTick((n) => n + 1), 5000)
+    return () => clearTimeout(t)
+  }, [moving, links])
+  const proAction = (a: { index: number; filename: string | null; content_type: string | null }) => (
+    <ProTakeoffAction orderId={oid} att={a} links={links} onChanged={() => setLinkTick((n) => n + 1)} />
+  )
 
   const cur = sources.find((s) => s.source_id === selected)
   const firstAtts = order.draft.source.attachments
@@ -239,6 +267,7 @@ export default function SourcesPane({ order }: { order: Order }) {
                     <span className={a.read_status === 'read' ? 'fd-read' : 'fd-unread'}>
                       {' '}{a.read_status ? READ_LABEL[a.read_status] : ''}{a.read_note ? ` (${a.read_note})` : ''}
                     </span>
+                    {proAction(a)}
                   </li>))
                 : cur.attachments.map((a) => (
                   <li key={a.index} className="fd-att-unread">
@@ -246,6 +275,7 @@ export default function SourcesPane({ order }: { order: Order }) {
                       {a.filename ?? `file ${a.index}`}
                     </button>
                     <span className="fd-unread"> not read automatically: open it</span>
+                    {proAction(a)}
                   </li>))}
             </ul>
           )}

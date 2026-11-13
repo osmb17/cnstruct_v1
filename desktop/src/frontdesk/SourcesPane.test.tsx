@@ -10,6 +10,7 @@ vi.mock('./frontdeskApi', () => ({
   listOrders: vi.fn(), getOrder: vi.fn(), intakeText: vi.fn(), intakeEml: vi.fn(),
   editOrder: vi.fn(), downloadAttachment: vi.fn(),
   listSources: vi.fn(), getAudit: vi.fn(), addSourceText: vi.fn(), addSourceFile: vi.fn(),
+  listProTakeoffs: vi.fn().mockResolvedValue([]), sendToProTakeoff: vi.fn(),
 }))
 
 // Synthetic order + sources (shapes mirror the server).
@@ -41,6 +42,8 @@ const DRAWING = src({ source_id: 'src_dwg', first: false, channel: 'document', b
   attachments: [{ index: 3, filename: 'RFQ-drawing.pdf', content_type: 'application/pdf', size_bytes: 10, sha256: 'x' }] })
 
 beforeEach(() => {
+  vi.mocked(api.listProTakeoffs).mockResolvedValue([])
+  vi.mocked(api.downloadAttachment).mockResolvedValue()
   vi.mocked(api.listSources).mockResolvedValue([FIRST, CALL, NOTES, DRAWING])
   vi.mocked(api.getAudit).mockResolvedValue([
     { seq: 1, at: '2030-01-01T08:00:00+00:00', actor: 'user_RAWID123', actor_label: 'Owner', action: 'received', from_status: null, to_status: 'received', details: {} },
