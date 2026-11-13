@@ -982,10 +982,14 @@ class TestOSStandardPlan:
         finally:
             diagram_gen._LIVE_PARAMS.clear()
         assert png and len(png) > 10_000
-        # the label list itself is the contract: three T's per chain plus the interior
+        # the dimension calls themselves are the contract: two live T's per
+        # chain (four in all) plus the fixed interior and the clickable H.
+        # (Vector redraw 2026-11-13: the T's are _pl_dim_* calls, no longer
+        # overlay label tuples.)
         src = inspect.getsource(diagram_gen._plan_os)
-        assert src.count("T, _FS_T, 0, hs_t") == 4
+        assert src.count("T, hs_t, outside=True") == 4
         assert "3'-6\\\"" in src and "3'-0\\\"" in src and '"H (depth)"' in src
+        assert "_plan_overlay_png" not in src
 
     def test_section_aa_unchanged(self):
         items, _ = _d72e_sheet("OS Inlet", "Section A-A")

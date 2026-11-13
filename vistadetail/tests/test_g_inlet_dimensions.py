@@ -55,7 +55,10 @@ def test_live_dimensions_follow_edits_across_views(kind, capture):
         for values in capture.values():
             values.clear()
         assert d.get_plan_view_live('G Inlet', params) == b'png'
-        assert f'H = {d._in8(height)}\n(depth)' in capture['text']
+        # the plan's H note, in either layout (one line '(DEPTH)' on the
+        # vector-drawn plans since 2026-11-13, two lines on the overlays)
+        assert any(' '.join(t.lower().split()) == f'h = {d._in8(height)} (depth)'
+                   for t in capture['text'])
         assert f'T = {d._in8(thickness)}' in capture['text']
         if kind == 'G4':
             assert d._in8(length) in capture['text']
