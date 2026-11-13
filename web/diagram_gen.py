@@ -6121,14 +6121,45 @@ def _plan_g4() -> bytes | None:
         padl=_PLAN_PADL, padr=_PLAN_PADR, zones=zn, legend=[f"L1 = {L}"])
 
 
-def _plan_gt(fname: str, gt: str, *, t_nom: float, lc, hy: float = 0.20,
-             mark_zones: bool = True) -> bytes | None:
-    """GT PLAN (D72D): tandem grate bays, no middle wall. Unlike the G-type
-    plans the dimension column runs down the LEFT here (T / interior width / T);
-    the bottom row is T / 2'-11 3/8" / 3'-5 3/8" / T on every GT base (measured
-    identical across gt1/gt3/gt4 to within 0.001). ``lc`` is that base's four
-    left-column tick levels; the interior width comes from the engine's own
-    fixed-geometry table so the label can never drift from the barlist."""
+# Per-type levels for the vector GT plans, in the pixels of the traced bases
+# they replace (gt1..gt4.png, all drawn 1600 px wide with the same x layout):
+#   yo   outer face, top and bottom          yi0  inner face of the back wall
+#   yg   top edge of the grate frame         yb   inner face of the front wall
+#   yn   top of the centre notch in the back wall (None: no notch)
+#   full / dash_full   lines the sheet runs the whole width (curb and slab edges)
+#   legs  the inner end-wall faces above the grate: (style, y_from, y_to) runs
+#   side / mid  the centre support's two flanges and its web above the grate:
+#               (y_top, dashed?)
+_GT_PLAN = {
+    "GT1": dict(yo=(96, 523), yi0=167, yg=235, yb=453, yn=107, full=(), dash_full=(),
+                legs=(("-", 172, 235),), side=(188, False), mid=(107, True), grate="GRATE\nTYPE 18"),
+    "GT2": dict(yo=(100, 655), yi0=170, yg=378, yb=588, yn=112, full=(237, 378), dash_full=(),
+                legs=(("--", 170, 378),), side=(190, True), mid=(112, True), grate=None),
+    "GT3": dict(yo=(97, 523), yi0=168, yg=168, yb=453, yn=None, full=(150, 168), dash_full=(115,),
+                legs=(), side=(120, False), mid=(120, False), grate=None),
+    "GT4": dict(yo=(102, 655), yi0=171, yg=308, yb=588, yn=114, full=(223, 292, 310), dash_full=(),
+                legs=(("-", 171, 223), ("-", 245, 308)), side=(192, True), mid=(114, True),
+                grate=None),
+}
+
+
+def _plan_gt(gt: str, *, t_nom: float, mark_zones: bool = True) -> bytes | None:
+    """GT PLAN (D72D), drawn as vector linework (plan-view trial 2026-11-13;
+    before that, label overlays on the traced gt1..gt4.png, whose pixels the
+    coordinates here are): tandem grate bays, no middle wall. The box, the
+    hidden back-wall face with its centre notch, the curb / slab edges, the
+    grate frame with its end angles, bolt holes, centre support and the two
+    latch plates.
+
+    Dimensions: T / interior width / T down the left, T / 2'-11 3/8" /
+    3'-5 3/8" / T across the bottom. The interior width comes from the
+    engine's own fixed-geometry table so the label can never drift from the
+    barlist.
+
+    The plan draws no bar, so it registers no zone (NO VISIBLE REINFORCEMENT =
+    NO BAR MARK). ``mark_zones`` is the review gate the reviewed types pass as
+    False; there is no steel linework here for a True to anchor to."""
+    g = _GT_PLAN[gt]
     t_in = max(t_nom, float(_LIVE_PARAMS.get("wall_thick_in", t_nom)))
     T = _in8(t_in)
     H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 6.5)) * 12.0)
@@ -6137,64 +6168,102 @@ def _plan_gt(fname: str, gt: str, *, t_nom: float, lc, hy: float = 0.20,
         w_int = _GT_CFG[gt]["w_int"]
     except Exception:
         w_int = 24.0
-    LX = -_PLAN_PADL * 0.52                       # left margin, horizontal
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
-    # Only the first slot names T; the other three are bare values, same as the
-    # G2/G4 base. All stay clickable.
-    labels = [
-        (LX, (lc[0] + lc[1]) / 2, f"T = {T}", _FS_T, 0, hs_t),
-        (LX, (lc[1] + lc[2]) / 2, _in8(w_int), _FS_DIM, 0),
-        (LX, (lc[2] + lc[3]) / 2, T, _FS_T, 0, hs_t),
-        ((0.165 + 0.219) / 2, 0.014, T, _FS_T, 0, hs_t),
-        ((0.219 + 0.535) / 2, 0.014, "2'-11 3/8\"", _FS_DIM, 0),
-        ((0.535 + 0.906) / 2, 0.014, "3'-5 3/8\"", _FS_DIM, 0),
-        ((0.906 + 0.960) / 2, 0.014, T, _FS_T, 0, hs_t),
-    ]
-    # ---- Bar-tag zones ----
-    # The dimension slots already declare the box: lc is the four left-column
-    # tick levels (outside / inside / inside / outside of the two long walls),
-    # and the bottom row's ticks fix the two end walls at x 0.165-0.219 and
-    # 0.906-0.960. A GT box is long in x, so the "length walls" are the long
-    # top and bottom ones and the "width walls" are the two ends.
-    #
-    # No curb point: this base does not draw one, and the curb bars already
-    # have a home on the 2D detail. A guess here would be worse than no tag.
-    mid_y = (lc[1] + lc[2]) / 2
-    # The trace draws the outline, the hidden wall edge, the grate frame
-    # with its bolt holes and the grate text; no bar. A reviewed type
-    # registers nothing (NO VISIBLE REINFORCEMENT = NO BAR MARK).
-    zn = [
-        ("wall_short",     (0.165 + 0.219) / 2, mid_y),          # end walls
-        ("wall_perimeter", (0.906 + 0.960) / 2, mid_y),          # verts, all round
-        ("wall_long",      0.380,               (lc[0] + lc[1]) / 2),
-        ("floor",          0.330,               lc[1] - (lc[1] - lc[2]) * 0.78),
-    ] if mark_zones else []
-    return _plan_overlay_png(
-        fname, f"STANDARD PLAN — TYPE {gt} (D72D)", labels, zones=zn,
-        callouts=[(LX, hy, f"H = {H}\n(depth)", _FS_CALLOUT, 0.10, hy,
-                   _hs("y_dim_ft", label="H (depth)"))],
-        padl=_PLAN_PADL, padr=0.04)
+    hs_h = _hs("y_dim_ft", label="H (depth)")
+    (Y0, Y1), YI, YG, YB = g["yo"], g["yi0"], g["yg"], g["yb"]
+    X0, XI, XM, XJ, X1 = 497, 564, 957, 1417, 1484     # outer, inner, bay split, inner, outer
+    FS = 10.0
+    y_top, y_bot = Y0 - 96, Y1 + 138
+    fig, ax = _pl_setup(1250, y_bot - y_top, f"STANDARD PLAN — TYPE {gt} (D72D)")
+    ax.set_xlim(345, 1595); ax.set_ylim(y_bot, y_top)
+    # -- box, and the grate opening inside it ------------------------------------
+    outline = [(X0, Y0), (X1, Y0), (X1, Y1), (X0, Y1)]
+    _pl_fill(ax, outline)
+    _pl_fill(ax, [(531, YG), (1450, YG), (1450, YB), (531, YB)], color="white", z=1.5)
+    _pl_ln(ax, outline + [outline[0]])
+    # -- curb / slab edges the sheet runs the full width ---------------------------
+    for yy in g["full"]:
+        _pl_ln(ax, [(X0, yy), (X1, yy)], _PL_MED)
+    for yy in g["dash_full"]:
+        _pl_ln(ax, [(X0 + 8, yy), (X1, yy)], _PL_HID, ls=_PL_DASH)
+    # -- hidden back-wall face, stepping up round the centre notch ------------------
+    if g["yn"] is not None:
+        _pl_ln(ax, [(XI, YI), (XM, YI)], _PL_HID, ls=_PL_DASH)
+        _pl_ln(ax, [(1023, YI), (XJ, YI)], _PL_HID, ls=_PL_DASH)
+        _pl_ln(ax, [(XM, YI), (XM, g["yn"]), (1023, g["yn"]), (1023, YI)], _PL_MED)
+    for ls, ya, yb_ in g["legs"]:                     # inner end-wall faces above the grate
+        for xx in (XI, XJ):
+            if ls == "--":
+                _pl_ln(ax, [(xx, ya), (xx, yb_)], _PL_HID, ls=_PL_DASH)
+            else:
+                _pl_ln(ax, [(xx, ya), (xx, yb_)], _PL_MED)
+    # -- centre support: two flanges and the web, running out past the front wall ----
+    y_foot = Y1 - 11
+    (ys, s_dash), (ym, m_dash) = g["side"], g["mid"]
+    for xx in (XM, 1023):
+        if s_dash:
+            _pl_ln(ax, [(xx, ys), (xx, YG)], _PL_HID, ls=_PL_DASH)
+            _pl_ln(ax, [(xx, YG), (xx, y_foot)], 1.5)
+        else:
+            _pl_ln(ax, [(xx, ys), (xx, y_foot)], 1.5)
+    if m_dash:
+        _pl_ln(ax, [(990, ym), (990, YG)], 2.4, ls=(0, (9, 3.5)))
+        _pl_ln(ax, [(990, YG), (990, y_foot)], 2.4, z=3.8)    # over the latch plates
+    else:
+        _pl_ln(ax, [(990, ym), (990, y_foot)], 2.4, z=3.8)
+        _pl_ln(ax, [(XM, ym), (1023, ym)], 1.5)
+    _pl_ln(ax, [(XM, y_foot), (1023, y_foot)], 1.5)
+    # -- grate frame: end angles, front and curb-side edges, bolt holes --------------
+    _pl_ln(ax, [(531, YG), (1450, YG)], 2.4, ls=(0, (13, 3)))
+    _pl_ln(ax, [(531, YG), (531, YB), (1450, YB), (1450, YG)], 2.6)
+    for xx in (XI, XJ):
+        _pl_ln(ax, [(xx, YG), (xx, YB)], 1.5)
+    for xx in (548, 972, 1008, 1433):
+        for yy in (YG + 44, YB - 43):
+            ax.add_patch(plt.Circle((xx, yy), 7.5, fc="white", ec=_OUTLINE, lw=1.5, zorder=4))
+    # -- the two latch plates across the centre support --------------------------------
+    for xa, xb, dy in ((890, 1090, 69), (850, 1130, 34)):
+        yt = YB - dy
+        _pl_fill(ax, [(xa, yt), (xb, yt), (xb - 4, yt + 12), (xa + 4, yt + 12)], color="white", z=3.5)
+        _pl_ln(ax, [(xa, yt), (xb, yt), (xb - 4, yt + 12), (xa + 4, yt + 12), (xa, yt)], 1.3, z=3.6)
+    if g["grate"]:
+        ax.text(725, (YG + YB) / 2 - 4, g["grate"], ha="center", va="center", fontsize=FS,
+                color=_LABEL, linespacing=1.3, zorder=6)
+    # -- dimensions --------------------------------------------------------------------
+    for yy in (Y0, YI, YB, Y1):
+        _pl_ext(ax, [(X0 - 8, yy), (414, yy)])
+    _pl_dim_v(ax, 430, Y0, YI, T, hs_t, outside=True, fs=FS)
+    _pl_dim_v(ax, 430, YI, YB, _in8(w_int), fs=FS)
+    _pl_dim_v(ax, 430, YB, Y1, T, hs_t, outside=True, fs=FS)
+    yd = Y1 + 96
+    for xx in (X0, XI, XM, XJ, X1):
+        _pl_ext(ax, [(xx, Y1 + 8), (xx, yd + 16)])
+    _pl_dim_h(ax, X0, XI, yd, T, hs_t, outside=True, fs=FS)
+    _pl_dim_h(ax, XI, XM, yd, "2'-11⅜\"", fs=FS)
+    _pl_dim_h(ax, XM, XJ, yd, "3'-5⅜\"", fs=FS)
+    _pl_dim_h(ax, XJ, X1, yd, T, hs_t, outside=True, fs=FS)
+    # -- H is a depth: a note on the box, not a plan dimension ---------------------------
+    _hot(ax, 590, Y0 - 64, f"H = {H} (DEPTH)", hs_h, ha="left", va="top", fontsize=FS,
+         fontweight="bold", color=_LABEL, zorder=6, path_effects=_pl_halo())
+    _pl_leader(ax, (640, Y0 - 38), (640, Y0 - 1))
+    return _to_png(fig)
 
 
 def _plan_gt1() -> bytes | None:
-    return _plan_gt("gt1.png", "GT1", t_nom=6.0, mark_zones=False,
-                    lc=(0.961, 0.858, 0.449, 0.347))
+    return _plan_gt("GT1", t_nom=6.0, mark_zones=False)
 
 
 def _plan_gt2() -> bytes | None:
-    # Same left column as GT4 — both are the 3'-0" interior body.
-    return _plan_gt("gt2.png", "GT2", t_nom=8.0, mark_zones=False,
-                    lc=(0.961, 0.877, 0.373, 0.289), hy=0.16)
+    # Same body as GT4 — both are the 3'-0" interior.
+    return _plan_gt("GT2", t_nom=8.0, mark_zones=False)
 
 
 def _plan_gt3() -> bytes | None:
-    return _plan_gt("gt3.png", "GT3", t_nom=6.0, mark_zones=False,
-                    lc=(0.959, 0.857, 0.449, 0.347))
+    return _plan_gt("GT3", t_nom=6.0, mark_zones=False)
 
 
 def _plan_gt4() -> bytes | None:
-    return _plan_gt("gt4.png", "GT4", t_nom=8.0, mark_zones=False,
-                    lc=(0.960, 0.877, 0.374, 0.291), hy=0.16)
+    return _plan_gt("GT4", t_nom=8.0, mark_zones=False)
 
 
 def _sect_gt_aa() -> bytes | None:
