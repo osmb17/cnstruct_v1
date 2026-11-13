@@ -1667,9 +1667,12 @@ class TestOLSectionBB:
     def bb(self):
         return _ol_page(self.VIEW)
 
-    def test_uses_the_traced_base(self):
+    def test_uses_the_sheet_linework(self):
+        # 2026-11-13: drawn from the D72A sheet's own vector paths (replacing
+        # the traced sectionb-bd72a.png overlay); the D73A trace stays gone
         import inspect as _insp
-        assert "sectionb-bd72a.png" in _insp.getsource(diagram_gen._sect_ol_bb)
+        assert "d72a_ol_sections_trace" in _insp.getsource(diagram_gen._sect_ol_bb)
+        assert "_plan_overlay_png" not in _insp.getsource(diagram_gen._sect_ol_bb)
         from pathlib import Path as _P
         diagrams = _P(diagram_gen.__file__).parent.parent / "static" / "diagrams"
         assert not (diagrams / "sectionb-bd73A.png").exists()   # wrong trace, removed

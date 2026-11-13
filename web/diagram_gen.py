@@ -7481,14 +7481,120 @@ def _ol_box_section_dd_png(*, title: str, t_in: float, h_in: float,
 
 
 def _sect_ol_dd() -> bytes | None:
+    """OL Section D-D (D72A), from the sheet's own linework
+    (web/d72a_ol_sections_trace.DD; 2026-11-13, replacing the hand-drawn
+    _ol_box_section_dd_png page). Live: T moves the wall faces, H opens a band
+    in the wall run below the top 2'-0" zone, end-on bars re-spaced from the
+    rule spacings; dimensions at the sheet's own positions. The sheet prints
+    no H on D-D; it is added at the right as on A-A (clickable). Anchors: the
+    same five as the OS A-A reading (501 / 402 on the left-wall dots, 400 on
+    the bar line, S500 on the mat run, S501 on a mat dot)."""
+    from web.d72a_ol_sections_trace import DD as TR
     try:
         ext = float(_LIVE_PARAMS.get("ext_length_ft", 7.0))
         t_in = _ol_t_in(ext, _LIVE_PARAMS.get("wall_thick_in", 6.0))
         h_ft = float(_LIVE_PARAMS.get("y_dim_ft", 6.5))
     except (TypeError, ValueError):
         ext, t_in, h_ft = 7.0, 6.0, 6.5
-    return _ol_box_section_dd_png(title="SECTION D-D (D72A)", t_in=t_in, h_in=h_ft * 12.0,
-                                  ext_len_ft=ext, h_ft=h_ft)
+    h_in = h_ft * 12.0
+    XLO, XLI, XRI, XRO = 247.42, 253.74, 291.70, 298.02
+    Y_TOP, Y_GRADE, Y_SLAB, Y_BOT = 429.27, 433.49, 482.67, 493.21
+    S_PT = (XRI - XLI) / 36.0
+    H_SHEET = (Y_SLAB - Y_GRADE) / S_PT
+    dT = (t_in - 6.0) * S_PT
+    dH = (h_in - H_SHEET) * S_PT
+    Y_BAND = 472.5
+    K = 10.0
+    def P(x, y):
+        if x < XLI - 0.05: x -= dT
+        elif x > XRI + 0.05: x += dT
+        if y > Y_BAND: y += dH
+        return (x * K, y * K)
+    def PP(pts):
+        # a path that straddles the band is stretched only if it is vertical
+        # (wall faces, bar lines); anything else there is the inlet / outlet
+        # stub or the benching, which sits at the floor and moves with it
+        ys = [p[1] for p in pts]; xs = [p[0] for p in pts]
+        stub = (min(xs) < XLI - 0.5 or max(xs) > XRI + 0.5) and max(ys) > 452.0 and max(xs) - min(xs) > 0.6
+        if stub or (min(ys) < Y_BAND < max(ys) and max(xs) - min(xs) > 0.6):
+            return [((x - dT if x < XLI - 0.05 else x + dT if x > XRI + 0.05 else x) * K,
+                     (y + dH) * K) for x, y in pts]
+        return [P(x, y) for x, y in pts]
+    x0, x1, y0, y1 = XLO - dT, XRO + dT, Y_TOP, Y_BOT + dH
+    fig, ax = _pl_setup((x1 - x0 + 108) * K, (y1 - y0 + 66) * K, "SECTION D-D — TYPE OL (D72A)")
+    ax.set_xlim((x0 - 52) * K, (x1 + 56) * K); ax.set_ylim((y1 + 30) * K, (y0 - 36) * K)
+    _pl_fill(ax, [P(XLO, Y_TOP), P(XLI, Y_TOP), P(XLI, Y_SLAB), P(XRI, Y_SLAB), P(XRI, 445.4),
+                  P(XRO, 445.4), P(XRO, Y_BOT), P(XLO, Y_BOT)])
+    for pts in TR["lines"]:
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        _pl_ln(ax, PP(pts), _PL_LW if (max(xs) - min(xs) > 30 or max(ys) - min(ys) > 30) else _PL_MED)
+    for pts in TR["hidden"]:
+        _pl_ln(ax, PP(pts), _PL_HID, ls=_PL_DASH)
+    def bar(pts):
+        ax.plot([q[0] for q in pts], [q[1] for q in pts], color=_REBAR, lw=1.9,
+                solid_capstyle="round", solid_joinstyle="round", zorder=5)
+    def dots(pts):
+        ax.scatter([q[0] for q in pts], [q[1] for q in pts], s=24, color=_REBAR,
+                   edgecolors="white", linewidths=0.5, zorder=6)
+    for pts in TR["bars"]:
+        bar(PP(pts))
+    # end-on bars: left wall re-spaced (top 2'-0" @6, then @6 to the slab),
+    # the curb-side wall and the mat as the sheet places them
+    ys, y = [], 430.87
+    while y < 430.87 + 24.0 * S_PT - 0.1:
+        ys.append(y); y += 6.0 * S_PT
+    while y < Y_SLAB + dH - 1.5:
+        ys.append(y); y += 6.0 * S_PT
+    xl = P(249.85, 0)[0]
+    dots([(xl, yy * K) for yy in ys])
+    dots([P(x, y) for x, y in TR["dots"] if x > 251.5])
+    mat = sorted(x for x, y in TR["dots"] if y > 486.0)
+    xs_bar = P(250.65, 0)[0]
+    zone(ax, "wall_upper", xl, ys[1] * K, kind="dot", approach="left")
+    lower = [yy for yy in ys if yy > 430.87 + 24.0 * S_PT]
+    i = min(len(lower) - 1, max(0, len(lower) // 2 - 1))
+    zone(ax, "wall_lower", xl, lower[i] * K, kind="dot", approach="left")
+    y_run = (lower[i + 1] + lower[i + 2]) / 2 if len(lower) > i + 2 else (lower[i] + lower[-1]) / 2
+    zone(ax, "wall_perimeter", xs_bar, y_run * K, kind="vline", approach="left")
+    c = len(mat) // 2
+    zone(ax, "floor_across", *P((mat[c - 1] + mat[c]) / 2, 488.0), kind="hline", approach="below")
+    zone(ax, "floor", *P(mat[-1], 487.19), kind="dot", approach="below")
+    # -- dimensions, at the sheet's own positions ------------------------------------
+    FS = 11.0
+    T = _in8(t_in)
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
+    for x in (XLI, 289.58): _pl_ext(ax, [P(x, 426.4), P(x, 405.5)])
+    _pl_dim_h(ax, P(XLI, 0)[0], P(289.58, 0)[0], 408.23 * K, "2'-10\"", fs=FS)
+    _pl_dim_h(ax, P(266.39, 0)[0], P(XRI, 0)[0], 449.98 * K, "2'-0\"", fs=FS)
+    for x in (XLO, XLI, XRI, XRO): _pl_ext(ax, [(P(x, 0)[0], (y1 + 1.5) * K), (P(x, 0)[0], (y1 + 20.0) * K)])
+    yd = (y1 + 17.5) * K
+    _pl_dim_h(ax, P(XLO, 0)[0], P(XLI, 0)[0], yd, T, hs_t, outside=True, fs=FS)
+    _pl_dim_h(ax, P(XLI, 0)[0], P(XRI, 0)[0], yd, "3'-0\"", fs=FS)
+    _pl_dim_h(ax, P(XRI, 0)[0], P(XRO, 0)[0], yd, T, hs_t, outside=True, fs=FS)
+    xd = P(326.71, 0)[0]
+    Yv = lambda y: P(0, y)[1]
+    for y, xa in ((Y_SLAB, 299.6), (Y_BOT, 299.6), (478.95, 294.8), (Y_TOP, XRO + 1.5), (Y_GRADE, XRO + 1.5)):
+        _pl_ext(ax, [P(xa, y), P(342.0, y)])
+    _pl_dim_v(ax, xd, Yv(459.1), Yv(478.95), "6\" MAX", outside=True, side=1, fs=FS)
+    _pl_dim_v(ax, xd, Yv(Y_SLAB), Yv(Y_BOT), "10\" MIN", side=1, fs=FS)
+    xh = P(340.0, 0)[0]
+    _pl_dim_v(ax, xh, Yv(Y_GRADE), Yv(Y_SLAB), f"H = {fmt_inches(h_in)}",
+              _hs("y_dim_ft", label="H", value=_fmt_dim_value("y_dim_ft", h_ft)), side=1, fs=FS)
+    _pl_dim_v(ax, xh, Yv(Y_TOP), Yv(Y_GRADE), "4\"", outside=True, side=-1, fs=FS)
+    # -- slopes and the names the section needs -----------------------------------------
+    for x, y, txt in ((283.0, 441.0, "1:1"), (278.5, 467.0, "1:1"), (276.0, 476.2, "1:12 MIN")):
+        ax.text(*P(x, y), txt, fontsize=9.5, style="italic", color=_LABEL, ha="center", va="bottom",
+                zorder=6, path_effects=_pl_halo())
+    for x, y, txt in ((237.0, 466.0, "INLET"), (309.0, 469.5, "OUTLET")):   # the stubs ride with the floor
+        ax.text(P(x, 0)[0], (y + dH) * K, txt, fontsize=9.5, color=_LABEL, ha="center", va="center",
+                zorder=6, path_effects=_pl_halo())
+    _pl_text(ax, *P(XLI - 16.0, 409.0), ["¼\" CHECKERED PL", "COVER AND FRAME"], ha="right", fs=10)
+    _pl_leader(ax, P(XLI - 15.4, 412.2), P(XLI - 13.0, 412.2), P(XLI + 1.0, 429.0))
+    _pl_text(ax, *P(XRO + 8.0, 409.0), ["CURB SUPPORT"], fs=10)
+    _pl_leader(ax, P(XRO + 7.4, 411.0), P(XRO + 5.5, 411.0), P(296.0, 433.5))
+    _pl_text(ax, *P(XLO - 7.0, Y_SLAB + 4.0), ["OPTIONAL", "CONST JT"], ha="right", fs=10)
+    _pl_leader(ax, P(XLO - 6.4, Y_SLAB + 5.5), P(XLO - 4.5, Y_SLAB + 5.5), P(XLO - 1.0, Y_SLAB + 0.3))
+    return _to_png(fig)
 
 
 # ---- GOL Section G-G (D72A) -------------------------------------------------
@@ -7986,77 +8092,156 @@ def _sect_ol_bb_zbar() -> bytes | None:
 # the engine reads #4 @ 10 as the top slab (S400/S401). That is Dane's call.
 # Coordinates are fractions of the ink-cropped base, y up.
 def _sect_ol_bb() -> bytes | None:
-    ext, t_in, _h_ft, c_in = _ol_live()
-    T = _in8(t_in)
-    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
-    labels = [
-        (0.4925, 0.972, f"L = {_in8(ext * 12.0)}", _FS_DIM, 0,
-         _hs("ext_length_ft", label="L (extension length)", value=f"{ext:g}")),
-        (0.3935, 0.892, T, _FS_T, 0, hs_t),
-        (0.6255, 0.892, "VARIES", _FS_T, 0),
-        (0.8575, 0.892, "6\"", _FS_T, 0),
-        (0.990, 0.657, "2'-0\"", _FS_T, 0),
-        (0.715, 0.432, "7\"", _FS_T, 0),
-        (0.585, 0.552, "10% Min", _FS_T * 0.9, 5.4),
-        (0.512, 0.343, "15\" Min", _FS_T * 0.9, 0),
-        (-0.012, 0.218, "10\" Min", _FS_T * 0.9, 0),
-        (0.127, 0.022, T, _FS_T, 0, hs_t),
-        (0.2605, 0.022, _in8(_ol_rules._OL_BOX_L_INT), _FS_DIM, 0),
-        (0.3935, 0.022, T, _FS_T, 0, hs_t),
-    ]
-    zn = [
-        ("wall_upper",      ("dot_in",   0.10, 0.62, 0.15, 0.70, 0, "from:left")),
-        ("wall_lower",      ("dot_in",   0.10, 0.44, 0.15, 0.50, 0, "from:left")),
-        ("wall_perimeter",  ("vline",    0.131, 0.420, 0.014, "from:left")),
-        ("floor_across",    ("row_line", 0.13, 0.20, 0.39, 0.25, 1, "from:below")),
-        ("floor",           ("dot_in",   0.13, 0.20, 0.39, 0.25, -2, "from:below")),
-        ("ext_floor_slope", ("row_line", 0.42, 0.44, 0.85, 0.53, 15, "from:below")),
-        ("ext_floor_dots",  ("dot_in",   0.42, 0.44, 0.85, 0.53, 8, "from:below")),
-    ]
-    try:
-        z = _ol_rules.zbar_dims(ext * 12.0, _h_ft * 12.0, c_in)
-        zb = (f"floor Z-bar: H {fmt_inches(z['run'])}, K {fmt_inches(z['rise'])}, "
-              f"C {fmt_inches(c_in)}")
-    except Exception:
-        zb = "floor Z-bar per barlist"
-    return _plan_overlay_png(
-        "sectionb-bd72a.png", "SECTION B-B — TYPE OL (D72A)", labels, zones=zn,
-        padl=0.05, padr=0.06, fs_scale="auto",
-        legend=[f"walls {T}", zb, "Note 5: 15\" Min into box"])
-
-
-# ---- OL Section F-F (D72A), TRACED: sectionf-fd73A.png ----------------------
-# The cut ACROSS the channel extension. The trace was drawn off the D73A
-# (precast) F-F, but its steel is the D72A F-F's bar for bar (#5 @ 5 all
-# around); only the optional construction joint is missing, so it serves the
-# CIP OL. Live values: T (the sheet's 6" (L=7') / 9" (L>7')) and the 2'-0"
-# channel width; 6", 2" Clr, 4" and Var are the sheet's own text.
-# Tagged: the wall dots are the extension longitudinals (S502, both walls),
-# the floor dots are the Z-bar (504) end-on, the bar line under them is the
-# channel U-bar (502). The top row is left untagged for the same top-slab
-# question as on B-B.
-def _sect_ol_ff(title: str = "SECTION F-F — TYPE OL (D72A)") -> bytes | None:
+    """OL Section B-B (D72A), from the sheet's own linework
+    (web/d72a_ol_sections_trace.BB; 2026-11-13, replacing the label overlay
+    on the traced sectionb-bd72a.png). Live: T moves the three wall faces,
+    L scales the extension about the box's inner wall; H keeps the sheet's
+    proportions, as the traced page did. Anchors: the 2026-11-08 reading --
+    500 / 401 on the left-wall dots, 400 on its bar line, S501 on the mat
+    run, S500 on a mat dot, 504 on the sloped Z-bar line, 502 on a sloped
+    floor dot."""
+    from web.d72a_ol_sections_trace import BB as TR
     ext, t_in, _h_ft, _c = _ol_live()
     T = _in8(t_in)
+    XLO, XLI, XRI, XRO, XEE, XEO = 247.42, 253.74, 298.02, 304.35, 386.59, 392.91
+    Y_TOP, Y_SLAB, Y_BOT = 261.21, 316.50, 327.05
+    S_PT = (XRI - XLI) / 42.0
+    dT = (t_in - 6.0) * S_PT
+    kL = (ext * 12.0 * S_PT) / (XEE - XRO)
+    K = 10.0
+    def P(x, y):
+        if x > XRO + 0.05:
+            x = XRO + (x - XRO) * kL
+        if x < XLI - 0.05: x -= dT
+        elif XRI + 0.05 < x < XRO + 0.05 + 1e-6: pass
+        if x > XRI + 0.05: x += dT
+        if x > XRO + (XEE - XRO) * kL + 0.05: x += dT
+        return (x * K, y * K)
+    def PP(pts): return [P(x, y) for x, y in pts]
+    x0, x1, y0, y1 = XLO - dT, P(XEO, 0)[0] / K, Y_TOP, Y_BOT
+    fig, ax = _pl_setup((x1 - x0 + 96) * K, (y1 - y0 + 78) * K, "SECTION B-B — TYPE OL (D72A)")
+    ax.set_xlim((x0 - 52) * K, (x1 + 44) * K); ax.set_ylim((y1 + 34) * K, (y0 - 44) * K)
+    _pl_fill(ax, [P(XLO, Y_TOP), P(XLI, Y_TOP), P(XLI, Y_SLAB), P(XRI, Y_SLAB), P(XRI, 262.79),
+                  P(XRO, 262.79), P(XRO, 301.09), P(XEO, 292.23), P(XEO, Y_TOP), P(XEE, Y_TOP),
+                  P(XEE, 286.51), P(XRO, 295.37), P(XRO, Y_BOT), P(XLO, Y_BOT)])
+    for pts in TR["lines"]:
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        _pl_ln(ax, PP(pts), _PL_LW if (max(xs) - min(xs) > 30 or max(ys) - min(ys) > 30) else _PL_MED)
+    for pts in TR["hidden"]:
+        _pl_ln(ax, PP(pts), _PL_HID, ls=_PL_DASH)
+    def bar(pts):
+        ax.plot([q[0] for q in pts], [q[1] for q in pts], color=_REBAR, lw=1.9,
+                solid_capstyle="round", solid_joinstyle="round", zorder=5)
+    for pts in TR["bars"]:
+        bar(PP(pts))
+    dpts = [P(x, y) for x, y in TR["dots"]]
+    ax.scatter([q[0] for q in dpts], [q[1] for q in dpts], s=24, color=_REBAR,
+               edgecolors="white", linewidths=0.5, zorder=6)
+    left = sorted(y for x, y in TR["dots"] if abs(x - 249.85) < 0.5)
+    mat = sorted(x for x, y in TR["dots"] if abs(y - 321.02) < 0.5)
+    slope = sorted((x, y) for x, y in TR["dots"] if 305 < x < 386 and 288 < y < 298)
+    zone(ax, "wall_upper", *P(249.85, left[1]), kind="dot", approach="left")
+    zone(ax, "wall_lower", *P(249.85, left[5]), kind="dot", approach="left")
+    zone(ax, "wall_perimeter", *P(250.66, (left[6] + left[7]) / 2), kind="vline", approach="left")
+    c = len(mat) // 2
+    zone(ax, "floor_across", *P((mat[c - 1] + mat[c]) / 2, 321.83), kind="hline", approach="below")
+    zone(ax, "floor", *P(mat[-2], 321.02), kind="dot", approach="below")
+    sx, sy = slope[len(slope) // 2]
+    nx, ny = slope[len(slope) // 2 + 1]
+    zone(ax, "ext_floor_slope", *P((sx + nx) / 2, 298.88 - (298.88 - 289.97) * ((sx + nx) / 2 - 300.77) / (389.94 - 300.77)),
+         kind="hline", approach="below")
+    zone(ax, "ext_floor_dots", *P(nx, ny), kind="dot", approach="below")
+    # -- dimensions ------------------------------------------------------------------------
+    FS = 11.0
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
-    labels = [
-        (0.030, 0.754, "6\"", _FS_T, 90),
-        (0.150, 0.880, "2\" Clr", _FS_T * 0.9, 90),
-        (0.906, 0.770, "4\"", _FS_T, 0),
-        (0.906, 0.690, "Var", _FS_T, 0),
-        (0.297, 0.022, T, _FS_T, 0, hs_t),
-        (0.506, 0.022, _in8(_ol_rules._EXT_W_INT), _FS_DIM, 0),
-        (0.715, 0.022, T, _FS_T, 0, hs_t),
-    ]
-    zn = [
-        ("ext_wall_dots",  ("dot_in", 0.28, 0.36, 0.33, 0.41, 0, "from:left")),
-        ("ext_floor_dots", ("dot_in", 0.36, 0.29, 0.66, 0.33, 3, "from:below")),
-        ("ext_u_bar",      ("hline",  0.405, 0.300, 0.02, "from:below")),
-    ]
-    return _plan_overlay_png(
-        "sectionf-fd73A.png", title, labels, zones=zn,
-        padl=0.02, padr=0.04, fs_scale="auto",
-        legend=[f"walls {T} (6\" at L=7', 9\" above)", "see Note 5"])
+    Xp = lambda x: P(x, 0)[0]
+    for x in (XLI, XEE): _pl_ext(ax, [(Xp(x), 259.6 * K), (Xp(x), 234.5 * K)])
+    _pl_dim_h(ax, Xp(XLI), Xp(XEE), 237.72 * K, f"L = {_in8(ext * 12.0)}",
+              _hs("ext_length_ft", label="L (extension length)", value=f"{ext:g}"), fs=FS)
+    for x in (XRI, XRO, XEO): _pl_ext(ax, [(Xp(x), 259.6 * K), (Xp(x), 245.0 * K)])
+    _pl_dim_h(ax, Xp(XRI), Xp(XRO), 248.04 * K, T, hs_t, outside=True, fs=FS)
+    _pl_dim_h(ax, Xp(XRO), Xp(XEE), 248.04 * K, "VARIES", fs=FS)
+    _pl_dim_h(ax, Xp(XEE), Xp(XEO), 248.04 * K, T, hs_t, outside=True, fs=FS)
+    for x in (XLO, XLI, XRI, XRO): _pl_ext(ax, [(Xp(x), (Y_BOT + 1.5) * K), (Xp(x), 349.5 * K)])
+    _pl_dim_h(ax, Xp(XLO), Xp(XLI), 346.9 * K, T, hs_t, outside=True, fs=FS)
+    _pl_dim_h(ax, Xp(XLI), Xp(XRI), 346.9 * K, "3'-6\"", fs=FS)
+    _pl_dim_h(ax, Xp(XRI), Xp(XRO), 346.9 * K, T, hs_t, outside=True, fs=FS)
+    Yv = lambda y: y * K
+    for y in (Y_TOP, 286.51): _pl_ext(ax, [(Xp(XEO) + 15, Yv(y)), (Xp(XEO) + 170, Yv(y))])
+    _pl_dim_v(ax, Xp(XEO) + 155, Yv(Y_TOP), Yv(286.51), "2'-0\"", side=1, fs=FS)
+    for y in (306.3, 318.7): _pl_ext(ax, [(Xp(XRO) + 12, Yv(y)), (Xp(314.14) + 20, Yv(y))])
+    _pl_dim_v(ax, Xp(314.14), Yv(306.3), Yv(318.7), "7\"", outside=True, side=1, fs=FS)
+    for y in (Y_SLAB, Y_BOT): _pl_ext(ax, [(Xp(XLO) - 15, Yv(y)), (Xp(XLO) - 160, Yv(y))])
+    _pl_dim_v(ax, Xp(XLO) - 150, Yv(Y_SLAB), Yv(Y_BOT), "10\" MIN", outside=True, side=-1, fs=FS)
+    _pl_text(ax, Xp(XRO) + 130, Yv(303.5), ["15\" MIN"], fs=10)
+    _pl_leader(ax, (Xp(XRO) + 124, Yv(305.8)), (Xp(XRO) + 110, Yv(305.8)), (Xp(XRO) + 3, Yv(301.3)))
+    ax.text(*P(345.0, 284.5), "10% MIN", fontsize=9.5, style="italic", color=_LABEL, ha="center",
+            va="bottom", rotation=4.5, zorder=6, path_effects=_pl_halo())
+    for x, y, txt in ((265.0, 307.0, "4:1"), (289.0, 307.0, "4:1")):
+        ax.text(*P(x, y), txt, fontsize=9.5, style="italic", color=_LABEL, ha="center", va="bottom",
+                zorder=6, path_effects=_pl_halo())
+    ax.text(*P(275.9, 305.0), "INLET", fontsize=9.5, color=_LABEL, ha="center", va="center", zorder=6,
+            path_effects=_pl_halo())
+    _pl_text(ax, Xp(XLI) - 160, Yv(240.0), ["¼\" CHECKERED PL", "COVER AND FRAME"], ha="right", fs=10)
+    _pl_leader(ax, (Xp(XLI) - 154, Yv(243.4)), (Xp(XLI) - 130, Yv(243.4)), (Xp(XLI) + 20, Yv(260.8)))
+    _pl_text(ax, Xp(XRO) + 115, Yv(321.0), ["OPTIONAL", "CONST JT"], fs=10)
+    _pl_leader(ax, (Xp(XRO) + 109, Yv(322.5)), (Xp(XRO) + 90, Yv(322.5)), (Xp(XRO) + 2, Yv(316.8)))
+    return _to_png(fig)
+
+
+def _sect_ol_ff(title: str = "SECTION F-F — TYPE OL (D72A)") -> bytes | None:
+    """OL Section F-F (D72A), from the sheet's own linework
+    (web/d72a_ol_sections_trace.FF; 2026-11-13, replacing the label overlay
+    on the traced sectionf-fd73A.png). Live: T moves the two wall faces; the
+    2'-0" interior is the engine's. Anchors as 2026-11-08: S502 on the wall
+    dots, 504 end-on on the floor dots, 502 on the U-bar's bottom run."""
+    from web.d72a_ol_sections_trace import FF as TR
+    ext, t_in, _h_ft, _c = _ol_live()
+    T = _in8(t_in)
+    XLO, XLI, XRI, XRO = 397.68, 404.0, 429.31, 435.63
+    S_PT = (XRI - XLI) / 24.0
+    dT = (t_in - 6.0) * S_PT
+    K = 10.0
+    def P(x, y):
+        if x < XLI - 0.05: x -= dT
+        elif x > XRI + 0.05: x += dT
+        return (x * K, y * K)
+    def PP(pts): return [P(x, y) for x, y in pts]
+    x0, x1, y0, y1 = XLO - dT, XRO + dT, 348.19, 384.56
+    fig, ax = _pl_setup((x1 - x0 + 110) * K, (y1 - y0 + 60) * K, title)
+    ax.set_xlim((x0 - 58) * K, (x1 + 52) * K); ax.set_ylim((y1 + 34) * K, (y0 - 26) * K)
+    _pl_fill(ax, [P(XLO, 348.19), P(XLI, 348.19), P(XLI, 378.24), P(XRI, 378.24), P(XRI, 359.26),
+                  P(XRO, 359.26), P(XRO, 384.56), P(XLO, 384.56)])
+    _pl_fill(ax, [P(XLI, 354.52), P(XRI, 353.03), P(XRI, 378.24), P(XLI, 378.24)], color="white", z=1.5)
+    for pts in TR["lines"]:
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        _pl_ln(ax, PP(pts), _PL_LW if (max(xs) - min(xs) > 20 or max(ys) - min(ys) > 20) else _PL_MED)
+    for pts in TR["hidden"]:
+        _pl_ln(ax, PP(pts), _PL_HID, ls=_PL_DASH)
+    for pts in TR["bars"]:
+        ax.plot([q[0] for q in PP(pts)], [q[1] for q in PP(pts)], color=_REBAR, lw=1.9,
+                solid_capstyle="round", solid_joinstyle="round", zorder=5)
+    dpts = [P(x, y) for x, y in TR["dots"]]
+    ax.scatter([q[0] for q in dpts], [q[1] for q in dpts], s=24, color=_REBAR,
+               edgecolors="white", linewidths=0.5, zorder=6)
+    zone(ax, "ext_wall_dots", *P(401.46, 370.52), kind="dot", approach="left")
+    zone(ax, "ext_u_bar", *P(409.1, 381.59), kind="hline", approach="below")
+    zone(ax, "ext_floor_dots", *P(421.72, 380.67), kind="dot", approach="below")
+    FS = 11.0
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
+    Xp = lambda x: P(x, 0)[0]
+    for x in (XLO, XLI, XRI, XRO): _pl_ext(ax, [(Xp(x), 386.1 * K), (Xp(x), 399.5 * K)])
+    _pl_dim_h(ax, Xp(XLO), Xp(XLI), 396.93 * K, T, hs_t, outside=True, fs=FS)
+    _pl_dim_h(ax, Xp(XLI), Xp(XRI), 396.93 * K, "2'-0\"", fs=FS)
+    _pl_dim_h(ax, Xp(XRI), Xp(XRO), 396.93 * K, T, hs_t, outside=True, fs=FS)
+    for y in (348.19, 354.52): _pl_ext(ax, [(Xp(XLO) - 15, y * K), (Xp(XLO) - 120, y * K)])
+    _pl_dim_v(ax, Xp(XLO) - 110, 348.19 * K, 354.52 * K, "6\"", outside=True, side=-1, fs=FS)
+    for y in (348.19, 352.41, 358.73): _pl_ext(ax, [(Xp(XRO) + 15, y * K), (Xp(XRO) + 150, y * K)])
+    _pl_dim_v(ax, Xp(XRO) + 140, 348.19 * K, 352.41 * K, "4\"", outside=True, side=1, fs=FS)
+    _pl_dim_v(ax, Xp(XRO) + 140, 352.41 * K, 358.73 * K, "VAR", outside=True, side=1, fs=FS)
+    _pl_text(ax, Xp(XLO) - 28, 338.0 * K, ["OPTIONAL", "CONST JT"], ha="right", fs=10)
+    _pl_leader(ax, (Xp(XLO) - 22, 341.5 * K), (Xp(XLO) - 14, 341.5 * K), (Xp(XLO) + 5, 354.9 * K))
+    return _to_png(fig)
 
 
 
