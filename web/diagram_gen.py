@@ -6601,169 +6601,124 @@ def _os_box_section_png(*, title: str, t_in: float, h_in: float,
                         top_sp_in: float = 6.0, below_sp_in: float = 8.0,
                         mat_sp_in: float = 6.0, h_field: str = "y_dim_ft",
                         h_ft: float | None = None, zones: bool = True) -> bytes:
-    """The D72A box section, in inches, with the reinforcement ink only.
+    """D72A Section A-A, drawn from the Caltrans sheet's own linework
+    (web/d72a_section_aa_trace.py, extracted from the 2025 plan PDF on
+    2026-11-13 after the owner rejected a restyle of the hand-drawn version).
 
-    Restyled 2026-11-13 (plan-view trial, owner asked for this section): same
-    geometry, steel and bar-mark anchors as the 2026-09-20 drawing, now in the
-    _pl_* drafting style -- tinted cut concrete, three line weights, hairline
-    dimensions, and the sheet's non-steel notes on straight leaders. Bar
-    callouts stay with the tags (one per zone); the sheet's cross-references
-    are not printed."""
-    W, T = _OS_W_INT_IN, float(t_in)
-    slab = _OS_SLAB_MIN_IN
-    y_slab_top = slab
-    y_grade = slab + h_in                      # gutter grade line, top of H
-    y_top = y_grade + _OS_RIM_IN               # top of box (frame top)
-    x_lo, x_li = 0.0, T                        # left wall outer / inner face
-    x_ri, x_ro = T + W, 2 * T + W              # right (curb-side) wall faces
-    y_rwall_top = y_grade - _OS_CURB_OPEN_IN   # curb opening: wall stops here
+    The sheet is replayed in its own coordinates (PDF points, y down):
+    the concrete, cover frame, face angle, benching, outlet stub, break
+    lines and the four reinforcement paths are the sheet's, point for
+    point. Two things are live: T moves each wall's outer face (and
+    everything outboard of it) by T - 6", and H opens a band in the wall
+    run below the top 2'-0" zone by H - the sheet's H. End-on bars are
+    re-spaced from the spacings (top_sp / below_sp / mat_sp), and every
+    dimension is re-set from the sheet's own dimension-line positions.
+    The sheet's notes are not printed except the three the drawing needs
+    to read (cover and frame, face angle, optional const jt) and the 4:1 /
+    1:1 slopes; bar names come from the tags."""
+    from web import d72a_section_aa_trace as TR
+    S_PT = 38.0 / 36.0                        # sheet points per inch (3'-0" = 37.95 pt)
+    T_SHEET, H_SHEET = 6.0, (313.29 - 264.12) / S_PT
+    dT = (float(t_in) - T_SHEET) * S_PT       # extra wall, each side
+    dH = (float(h_in) - H_SHEET) * S_PT       # extra height, opened at the band
+    Y_BAND = 288.0                            # a clean run on both walls (between dots)
+    X_LI, X_RI = 96.28, 134.23                # the sheet's inner faces
+    K = 8.0                                   # canvas units per sheet point
 
-    # The model stays in inches (y up); Q sheet units per inch puts it on the
-    # same canvas scale the _pl_* helpers were sized for (y down).
-    Q, ML, MR, MT, MB = 11.0, 30.0, 32.0, 17.0, 27.0
-    X = lambda x: (ML + x) * Q
-    Y = lambda y: (y_top + MT - y) * Q
-    P = lambda x, y: (X(x), Y(y))
-    FS = 11.5
-    fig, ax = _pl_setup((ML + x_ro + MR) * Q, (MT + y_top + MB) * Q, title)
-    lw_bar = 1.9
+    def P(x, y):
+        if x < X_LI - 0.05: x -= dT
+        elif x > X_RI + 0.05: x += dT
+        if y > Y_BAND: y += dH
+        return (x * K, y * K)
+    def PP(pts): return [P(x, y) for x, y in pts]
 
-    # -- cut concrete: walls and slab, tinted ---------------------------------
-    outline = [(x_lo, 0), (x_ro, 0), (x_ro, y_rwall_top), (x_ri, y_rwall_top),
-               (x_ri, y_slab_top), (x_li, y_slab_top), (x_li, y_top), (x_lo, y_top)]
-    _pl_fill(ax, [P(*pt) for pt in outline])
-    _pl_ln(ax, [P(*pt) for pt in outline + [outline[0]]])
-    # curb-side wall outer face continues up to the frame over the opening
-    _pl_ln(ax, [P(x_ro, y_rwall_top), P(x_ro, y_top)])
-    # break lines at the slab top on both walls (the optional construction joint)
-    for xa, xb in ((x_lo - 2, x_li + 2), (x_ri - 2, x_ro + 2)):
-        _pl_ln(ax, [P(xa + k * (xb - xa) / 8, y_slab_top + (1.0 if k % 2 else -1.0) * 0.8)
-                    for k in range(9)], 0.9)
+    x_lo, x_ro = 89.95 - dT, 140.56 + dT
+    y_top, y_grade, y_rwall, y_slab, y_bot = 259.9, 264.12, 270.48, 313.29 + dH, 323.84 + dH
+    fig, ax = _pl_setup(1100, (y_bot + 24 - 232) * K, title)
+    ax.set_xlim((x_lo - 30) * K, (x_ro + 50) * K); ax.set_ylim((y_bot + 24) * K, 232 * K)
 
-    # -- cover and frame (casting, not steel) -------------------------------
-    lip = (W - _OS_COVER_OPEN_IN) / 2.0
-    _pl_ln(ax, [P(x_li - 2, y_top), P(x_li + lip, y_top)])
-    _pl_ln(ax, [P(x_ri - lip, y_top), P(x_ro + 2, y_top)])
-    _pl_ln(ax, [P(x_li + lip, y_top - 0.6), P(x_ri - lip, y_top - 0.6)], _PL_MED)
-    _pl_ln(ax, [P(x_li + lip, y_top - 1.4), P(x_ri - lip, y_top - 1.4)], 0.8)
-    for xc in (x_li + lip, x_ri - lip):
-        _pl_ln(ax, [P(xc, y_top - 1.4), P(xc, y_top)], _PL_MED)
-    # face angle at the curb side, with its 1:1 chamfer under the frame
-    _pl_ln(ax, [P(x_ri, y_top - 1.4), P(x_ri, y_top - 5.0), P(x_ri + 2.5, y_top - 7.5)], _PL_MED)
-    _pl_ln(ax, [P(x_ri - 6.0, y_rwall_top), P(x_ri, y_rwall_top)], 0.9)
-    _pl_ln(ax, [P(x_ri, y_rwall_top), P(x_ri - 3.0, y_rwall_top + 3.0)], 0.9)
-
-    # -- outlet through the curb-side wall and the benching (geometry) ------
-    # The sheet shows the outlet stub leaving through the curb-side wall at
-    # the floor, its invert at the slab top; the channel falls to it at 4:1
-    # with a 1:1 turn at the wall ("6" Max" is the drop there).
-    y_out_top = y_slab_top + 12.0
-    x_stub = x_ro + 9.0
-    _pl_fill(ax, [P(x_ri, y_slab_top), P(x_stub, y_slab_top), P(x_stub, y_out_top),
-                  P(x_ri, y_out_top)], color="white", z=2)
-    _pl_ln(ax, [P(x_ri, y_slab_top), P(x_stub, y_slab_top)], _PL_MED)
-    _pl_ln(ax, [P(x_ri, y_out_top), P(x_stub, y_out_top)], _PL_MED)
-    _pl_ln(ax, [P(x_stub + 0.8 * math.sin(k * math.pi / 6), y_slab_top + k)
-                for k in range(0, 13)], 0.9)
-    y_bench_l = y_slab_top + 14.0
-    _pl_ln(ax, [P(x_li, y_bench_l), P(x_ri - 5.0, y_bench_l - (W - 5.0) / 4.0),
-                P(x_ri, y_out_top)], _PL_MED)
-    _pl_ln(ax, [P(x_li, y_bench_l - 5.0), P(x_ri, y_bench_l - 5.0 - W / 4.0)], _PL_MED)
-    ax.text(X((x_li + x_ri) / 2), Y(y_bench_l - 1.0), "4:1", fontsize=9.5, color=_LABEL,
-            style="italic", ha="center", va="bottom", zorder=4)
-    ax.text(X(x_ri - 7.0), Y(y_out_top + 1.0), "1:1", fontsize=9.5, color=_LABEL,
-            style="italic", ha="right", va="bottom", zorder=4)
-
-    # -- reinforcement ------------------------------------------------------
-    def bar(pts, lw=lw_bar):
-        ax.plot([X(q[0]) for q in pts], [Y(q[1]) for q in pts], color=_REBAR, lw=lw,
+    # -- concrete tint under the sheet's outline --------------------------------
+    _pl_fill(ax, [P(89.95, 259.9), P(96.28, 259.9), P(96.28, 313.29), P(140.56, 313.29),
+                  P(140.56, 323.84), P(89.95, 323.84)])
+    _pl_fill(ax, [P(134.23, 274.79), P(140.56, 274.79), P(140.56, 290.47), P(134.23, 290.47)])
+    _pl_fill(ax, [P(132.12, 264.89), P(140.56, 264.89), P(140.56, 274.79), P(134.23, 274.79),
+                  P(134.23, 276.02), P(132.12, 274.79)])
+    # -- the sheet's linework -------------------------------------------------------
+    for pts in TR.LINES:
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        long = max(xs) - min(xs) > 20 or max(ys) - min(ys) > 20
+        _pl_ln(ax, PP(pts), _PL_LW if long else _PL_MED)
+    # -- reinforcement: the sheet's bar paths, end-on bars re-spaced ----------------
+    def bar(pts):
+        ax.plot([q[0] for q in pts], [q[1] for q in pts], color=_REBAR, lw=1.9,
                 solid_capstyle="round", solid_joinstyle="round", zorder=5)
+    for pts in TR.BARS:
+        bar(PP(pts))
     def dots(pts):
-        ax.scatter([X(q[0]) for q in pts], [Y(q[1]) for q in pts], s=24, color=_REBAR,
+        ax.scatter([q[0] for q in pts], [q[1] for q in pts], s=26, color=_REBAR,
                    edgecolors="white", linewidths=0.5, zorder=6)
-    y_mat = _OS_MAT_CLEAR_IN                   # bottom mat / vertical feet level
-    xb_l = x_lo + _OS_CLEAR_IN + 0.5           # left wall bar line
-    xb_r = x_ro - _OS_CLEAR_IN - 0.5           # right wall bar line
-    # verticals: bar line up the wall with a 1'-0" foot turned into the
-    # slab; the feet sit at the mat clear, UNDER the mat bar
-    bar([(xb_l + 12.0, y_mat), (xb_l, y_mat), (xb_l, y_top - _OS_CLEAR_IN)])
-    bar([(xb_r - 12.0, y_mat), (xb_r, y_mat), (xb_r, y_rwall_top - _OS_CLEAR_IN)])
-    # bottom mat, the in-page bars: interior + 2T - 6 (3" clear each end),
-    # laid ON TOP OF the vertical feet as the sheet draws it
-    y_mat = y_mat + 1.4
-    bar([(x_lo + 3.0, y_mat), (x_ro - 3.0, y_mat)])
-    # the top U-bar corner legs, the small hook symbol the sheet draws
-    for xc, sgn in ((xb_l, 1), (xb_r, -1)):
-        yt = (y_top if sgn == 1 else y_rwall_top) - _OS_CLEAR_IN
-        bar([(xc, yt), (xc + sgn * 1.6, yt - 1.8), (xc + sgn * 3.2, yt)], 1.3)
-    # wall horizontals end-on: @top_sp in the top 2'-0", @below_sp below it
-    def wall_dots(x, y_wall_top):
-        ys, y = [], y_wall_top - _OS_CLEAR_IN - 1.5
-        while y > y_wall_top - _OS_TOP_ZONE_IN:
-            ys.append(y); y -= top_sp_in
-        while y > y_slab_top + 1.5:
-            ys.append(y); y -= below_sp_in
-        dots([(x, yy) for yy in ys])
+    def wall_dots(x, y0, y_end):
+        # y runs in FINAL sheet coords (the band already opened), so only x
+        # goes through P; the right wall stops where the outlet stub starts
+        ys, y = [], y0
+        while y < y0 + 24.0 * S_PT - 0.1:
+            ys.append(y); y += top_sp_in * S_PT
+        while y < y_end:
+            ys.append(y); y += below_sp_in * S_PT
+        dots([(P(x, 0)[0], yy * K) for yy in ys])
         return ys
-    left_dots = wall_dots(xb_l - 1.6, y_top)
-    wall_dots(xb_r + 1.6, y_rwall_top)
-    # the end-on mat bars along the in-page bar
-    xs = []
-    x = x_li + 3.0
-    while x <= x_ri - 3.0 + 0.1:
-        xs.append(x); x += mat_sp_in
-    dots([(xx, y_mat) for xx in xs])
+    left = wall_dots(92.38, 261.5, 313.29 + dH - 1.5)
+    wall_dots(137.73, 275.09, 290.47 + dH - 1.0)
+    xm, mat = 93.88, []
+    while xm <= 136.1:
+        mat.append(xm); xm += mat_sp_in * S_PT
+    dots([P(x, 317.81) for x in mat])
 
-    # -- bar-mark anchors (Waldo, 2026-09-20), on the steel just drawn -----
-    # Left wall: the top-zone family on the SECOND dot from the top, the
-    # below-top family on a lower dot well clear of it, the vertical on a
-    # clean run of the bar line between two lower dots. Floor: the in-page
-    # mat bar on a clean run between dots (the bar ABOVE the vertical tails,
-    # never a tail), the end-on mat on a right-side dot. All from outside.
+    # -- bar-mark anchors (Waldo, 2026-09-20): same five, on the steel ---------------
     if zones:
-        ld = left_dots
-        zone(ax, "wall_upper", X(xb_l - 1.6), Y(ld[1]), kind="dot", approach="left")
-        lower = [y for y in ld if y < y_top - _OS_TOP_ZONE_IN]
-        i_low = min(len(lower) - 1, max(0, len(lower) // 2 - 1))
-        zone(ax, "wall_lower", X(xb_l - 1.6), Y(lower[i_low]), kind="dot", approach="left")
-        y_run = (lower[i_low + 1] + lower[i_low + 2]) / 2 if len(lower) > i_low + 2 else (lower[i_low] + lower[-1]) / 2
-        zone(ax, "wall_perimeter", X(xb_l), Y(y_run), kind="vline", approach="left")
-        zone(ax, "floor_across", X((xs[1] + xs[2]) / 2), Y(y_mat), kind="hline", approach="below")
-        zone(ax, "floor", X(xs[-1]), Y(y_mat), kind="dot", approach="below")
+        xl, xv = P(92.38, 0)[0], P(93.19, 0)[0]
+        zone(ax, "wall_upper", xl, left[1] * K, kind="dot", approach="left")
+        lower = [y for y in left if y > 261.5 + 24.0 * S_PT]
+        i = min(len(lower) - 1, max(0, len(lower) // 2 - 1))
+        zone(ax, "wall_lower", xl, lower[i] * K, kind="dot", approach="left")
+        y_run = (lower[i + 1] + lower[i + 2]) / 2 if len(lower) > i + 2 else (lower[i] + lower[-1]) / 2
+        zone(ax, "wall_perimeter", xv, y_run * K, kind="vline", approach="left")
+        c = len(mat) // 2                     # the run between the two centre dots
+        xd, yd = P((mat[c - 1] + mat[c]) / 2, 318.62)
+        zone(ax, "floor_across", xd, yd, kind="hline", approach="below")
+        xd, yd = P(mat[-1], 317.81); zone(ax, "floor", xd, yd, kind="dot", approach="below")
 
-    # -- dimensions -----------------------------------------------------------
-    yd = -17.0                                  # room under the slab for the mat callouts
-    for xg in (x_lo, x_li, x_ri, x_ro):
-        _pl_ext(ax, [P(xg, -1.5), P(xg, yd - 1.8)])
-    _pl_dim_h(ax, X(x_lo), X(x_li), Y(yd), _in8(T), outside=True, fs=FS)
-    _pl_dim_h(ax, X(x_li), X(x_ri), Y(yd), "3'-0\"", fs=FS)
-    _pl_dim_h(ax, X(x_ri), X(x_ro), Y(yd), _in8(T), outside=True, fs=FS)
-    for xg in (x_li + lip, x_ri - lip):
-        _pl_ext(ax, [P(xg, y_top + 1.2), P(xg, y_top + 9.6)])
-    _pl_dim_h(ax, X(x_li + lip), X(x_ri - lip), Y(y_top + 8.0), "2'-10\"", fs=FS)
-    xd = x_ro + 18.0
-    for yg in (y_top, y_grade, y_slab_top, 0.0):
-        _pl_ext(ax, [P(x_ro + (3.2 if yg == y_top else 1.5), yg), P(xd + 1.8, yg)])
-    _pl_dim_v(ax, X(xd), Y(y_top), Y(y_grade), "4\"", outside=True, side=1, fs=FS)
-    spot = (_hs(h_field, label="H", value=_fmt_dim_value(h_field, h_ft))
-            if h_ft is not None else None)
-    _pl_dim_v(ax, X(xd), Y(y_grade), Y(y_slab_top), f"H = {fmt_inches(h_in)}", spot, side=1, fs=FS)
-    _pl_dim_v(ax, X(xd), Y(y_slab_top), Y(0.0), "10\" MIN", side=1, fs=FS)
-    # the curb opening, grade down to the top of the curb-side wall
-    xo = x_ro + 6.0
-    _pl_ext(ax, [P(x_ro + 1.5, y_rwall_top), P(xo + 1.8, y_rwall_top)])
-    _pl_dim_v(ax, X(xo), Y(y_grade), Y(y_rwall_top), "7\" MAX", side=1, fs=9.5)
-    ax.text(X(x_ro + 1.6), Y(y_out_top + 1.6), "6\" MAX", fontsize=9.5, color=_LABEL,
-            ha="left", va="bottom", zorder=6, path_effects=_pl_halo())
-    # -- the sheet's non-steel notes (bar callouts are the tags' job) -------------
-    _pl_text(ax, X(-4.0), Y(y_top + 13.0), ["¼\" CHECKERED PL", "COVER AND FRAME"],
-             ha="right", fs=10)
-    _pl_leader(ax, P(-3.4, y_top + 10.2), P(-1.8, y_top + 10.2), P(x_li + 1.2, y_top + 0.3))
-    _pl_text(ax, X(x_ro + 4.0), Y(y_top + 13.0), ["FACE ANGLE"], fs=10)
-    _pl_leader(ax, P(x_ro + 3.4, y_top + 11.9), P(x_ro + 1.8, y_top + 11.9),
-               P(x_ri + 0.5, y_top - 3.2))
-    _pl_text(ax, X(-6.0), Y(y_slab_top - 3.0), ["OPTIONAL", "CONST JT"], ha="right", fs=10)
-    _pl_leader(ax, P(-5.4, y_slab_top - 4.2), P(-4.0, y_slab_top - 4.2), P(x_lo - 1.2, y_slab_top - 0.4))
+    # -- dimensions, at the sheet's own dimension-line positions ---------------------
+    FS = 11.0
+    T = _in8(float(t_in))
+    for x in (96.28, 132.12): _pl_ext(ax, [P(x, 257.0), P(x, 241.5)])
+    _pl_dim_h(ax, P(96.28, 0)[0], P(132.12, 0)[0], 243.58 * K, "2'-10\"", fs=FS)
+    for x in (89.95, 96.28, 134.23, 140.56): _pl_ext(ax, [P(x, 325.4), P(x, 343.5)])
+    yb = P(0, 341.41)[1]
+    _pl_dim_h(ax, P(89.95, 0)[0], P(96.28, 0)[0], yb, T, outside=True, fs=FS)
+    _pl_dim_h(ax, P(96.28, 0)[0], P(134.23, 0)[0], yb, "3'-0\"", fs=FS)
+    _pl_dim_h(ax, P(134.23, 0)[0], P(140.56, 0)[0], yb, T, outside=True, fs=FS)
+    for y, x0 in ((259.9, 140.56), (264.12, 141.6), (270.48, 141.8), (313.29, 135.8),
+                  (323.84, 142.1), (309.58, 148.0)):
+        _pl_ext(ax, [P(x0, y), P(178.4, y)])
+    xA, xB, xC = P(155.76, 0)[0], P(161.83, 0)[0], P(176.8, 0)[0]
+    Yv = lambda y: P(0, y)[1]
+    _pl_dim_v(ax, xA, Yv(259.9), Yv(264.12), "4\"", outside=True, side=-1, fs=FS)
+    _pl_dim_v(ax, xB, Yv(264.12), Yv(270.48), "7\" MAX", outside=True, side=1, fs=FS)
+    _pl_dim_v(ax, xA, Yv(309.58), Yv(313.29), "6\" MAX", outside=True, side=-1, fs=FS)
+    _pl_dim_v(ax, xB, Yv(313.29), Yv(323.84), "10\" MIN", side=1, fs=FS)
+    spot = (_hs(h_field, label="H", value=_fmt_dim_value(h_field, h_ft)) if h_ft is not None else None)
+    _pl_dim_v(ax, xC, Yv(264.12), Yv(313.29), f"H = {fmt_inches(h_in)}", spot, side=1, fs=FS)
+    # -- slopes and the three notes the section needs ------------------------------------
+    for x, y, txt in ((113.0, 292.0, "4:1"), (126.6, 292.2, "1:1"), (124.7, 268.0, "1:1")):
+        ax.text(*P(x, y), txt, fontsize=10, style="italic", color=_LABEL, ha="center",
+                va="bottom", zorder=6, path_effects=_pl_halo())
+    _pl_text(ax, *P(86.0, 244.0), ["¼\" CHECKERED PL", "COVER AND FRAME"], ha="right", fs=10)
+    _pl_leader(ax, P(86.6, 247.2), P(88.4, 247.2), P(96.6, 259.6))
+    _pl_text(ax, *P(145.0, 238.0), ["FACE ANGLE"], fs=10)
+    _pl_leader(ax, P(144.4, 240.3), P(142.6, 240.3), P(139.9, 262.4))
+    _pl_text(ax, *P(85.0, 316.5), ["OPTIONAL", "CONST JT"], ha="right", fs=10)
+    _pl_leader(ax, P(85.6, 318.2), P(87.4, 318.2), P(90.6, 313.6))
     return _to_png(fig)
 
 
