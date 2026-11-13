@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "check:showcase": "node scripts/check-showcase.mjs",
+    "prebuild": "node scripts/check-showcase.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
