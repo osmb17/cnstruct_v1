@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import type { ProDemo } from "@/lib/demo";
 
 /**
- * CNSTRUCT PRO concept walkthrough: plan upload, reinforcement interpretation,
+ * CNSTRUCT PRO walkthrough: plan upload, reinforcement interpretation,
  * calculated barlist, human review.
  *
- * This is a CONCEPT section and says so on the page. The plan sheet is drawn
- * here as an SVG (it is not a real job) and nothing is uploaded or interpreted
- * in the browser. The barlist in steps 3 and 4 is real: scripts/bake_demo.py
+ * The page presents PRO as an existing product (owner decision, 2026-11-12).
+ * The walkthrough itself is still a demonstration and says so: the plan sheet
+ * is drawn here as an SVG (it is not a real job) and nothing is uploaded or
+ * interpreted in the browser. The barlist in steps 3 and 4 is real: scripts/bake_demo.py
  * runs the Classic Circular Cage template on the values the sheet calls out.
  */
 
@@ -192,23 +193,17 @@ export default function ProConcept({ pro }: { pro: ProDemo }) {
       <div aria-hidden="true" className="bg-grid-dark pointer-events-none absolute inset-0 opacity-60" />
       <div className="reveal relative mx-auto max-w-6xl px-5 py-20 text-white sm:px-8 sm:py-24">
         <div className="max-w-2xl">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-mono text-xs uppercase tracking-widest text-steel">
-              CNSTRUCT PRO
-            </span>
-            <span className="rounded-full border border-white/25 px-3 py-1 font-mono text-[0.7rem] uppercase tracking-wider text-white/80">
-              Concept preview · In development
-            </span>
-          </div>
+          <span className="font-mono text-xs uppercase tracking-widest text-steel">
+            CNSTRUCT PRO
+          </span>
           <h2 id="pro-heading" className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
             From engineering plans to a reviewed barlist.
           </h2>
           <p className="mt-4 text-lg text-white/65">
-            CNSTRUCT PRO is in development. It is intended to start from the
-            engineering plans instead of typed dimensions: upload a plan, let
-            PRO interpret the reinforcement, calculate the barlist, and put it
-            in front of a person for review. The walkthrough below shows the
-            intended workflow.
+            CNSTRUCT PRO starts from the engineering plans instead of typed
+            dimensions: upload a plan, let PRO interpret the reinforcement,
+            calculate the barlist, and put it in front of a person for review.
+            The walkthrough below shows the workflow.
           </p>
         </div>
 
@@ -412,10 +407,9 @@ export default function ProConcept({ pro }: { pro: ProDemo }) {
         </div>
 
         <p className="mt-4 max-w-3xl font-mono text-[0.7rem] leading-relaxed text-white/65">
-          Concept demonstration. The sheet is drawn for this page and is not a
-          real project. Plan interpretation is in development and is not a
-          production feature. The barlist shown is calculated by the CNSTRUCT
-          Classic engine from the values called out on the sheet.
+          Demonstration. The sheet is drawn for this page and is not a real
+          project. The barlist shown is calculated by the CNSTRUCT Classic
+          engine from the values called out on the sheet.
         </p>
       </div>
     </section>
