@@ -6746,7 +6746,7 @@ def _pl_dim_h(ax, x0, x1, y, text, spot=None, *, outside=False, fs=_PL_FS, pad=2
         ax.text((x0 + x1) / 2, y - 5, text, **kw)
 
 
-def _pl_dim_v(ax, x, y0, y1, text, *, outside=False, fs=_PL_FS, pad=24.0, side=-1):
+def _pl_dim_v(ax, x, y0, y1, text, spot=None, *, outside=False, fs=_PL_FS, pad=24.0, side=-1):
     if outside:
         _pl_ln(ax, [(x, y0 - pad), (x, y0)], _PL_THIN, color=_DIM)
         _pl_ln(ax, [(x, y1), (x, y1 + pad)], _PL_THIN, color=_DIM)
@@ -6754,8 +6754,12 @@ def _pl_dim_v(ax, x, y0, y1, text, *, outside=False, fs=_PL_FS, pad=24.0, side=-
     else:
         _pl_ln(ax, [(x, y0), (x, y1)], _PL_THIN, color=_DIM)
         _pl_tri(ax, (x, y0), "u"); _pl_tri(ax, (x, y1), "d")
-    ax.text(x + side * 6, (y0 + y1) / 2, text, rotation=90, ha="right" if side < 0 else "left",
-            va="center", fontsize=fs, color=_LABEL, zorder=6, path_effects=_pl_halo())
+    kw = dict(rotation=90, ha="right" if side < 0 else "left", va="center", fontsize=fs,
+              color=_LABEL, zorder=6, path_effects=_pl_halo())
+    if spot:
+        _hot(ax, x + side * 6, (y0 + y1) / 2, text, spot, fontweight="bold", **kw)
+    else:
+        ax.text(x + side * 6, (y0 + y1) / 2, text, **kw)
 
 
 def _pl_ext(ax, pts):
@@ -7005,12 +7009,17 @@ def _plan_gol() -> bytes | None:
 
 
 def _plan_os() -> bytes | None:
-    """D72A Plan, TYPE OS, on the traced base static/diagrams/OSinlet.png
-    (cover frame, adjacent curb, outlet pipe, blank dimension slots). The
-    plan draws no reinforcement, so it registers NO zones: every OS row is
-    off here and Section A-A carries the callouts. Slots measured on the
-    base: T | 3'-0" | T across the bottom (dim line y 0.148), T | 3'-6" | T
-    up the left column (dim line x 0.143)."""
+    """D72A PLAN, TYPE OS, drawn as vector linework (plan-view trial
+    2026-11-13; before that it was label overlays on the traced
+    static/diagrams/OSinlet.png, and the coordinates below are that trace's
+    own pixels). The box, the three-line cover frame with its handhole notch,
+    the adjacent curb down the right side with the 4" R opening returns, the
+    hidden inner wall face under the curb and the outlet pipe stub.
+
+    The plan draws no reinforcement, so it registers NO zones: every OS row is
+    off here and Section A-A carries the callouts. Live: T (four slots, all
+    writing wall_thick_in) and the H depth note (writes y_dim_ft). 3'-0" and
+    3'-6" are the sheet's fixed interior."""
     try:
         t_in = float(_LIVE_PARAMS.get("wall_thick_in", 6.0))
         h_ft = float(_LIVE_PARAMS.get("y_dim_ft", 6.5))
@@ -7018,24 +7027,74 @@ def _plan_os() -> bytes | None:
         t_in, h_ft = 6.0, 6.5
     T = _in8(t_in)
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
-    # slots measured on the rendered base frame: box outer x 0.366..0.886,
-    # inner faces x 0.430/0.819; outer y 0.298..0.895, inner faces y
-    # 0.363/0.827; dim chains at x 0.116 (left) and y 0.052 (bottom)
-    LX, BY = 0.131, 0.118
-    labels = [
-        (LX, 0.861, T, _FS_T, 0, hs_t),
-        (LX, 0.595, "3'-6\"", _FS_DIM, 90),
-        (LX, 0.330, T, _FS_T, 0, hs_t),
-        (0.398, BY, T, _FS_T, 0, hs_t),
-        (0.625, BY, "3'-0\"", _FS_DIM, 0),
-        (0.853, BY, T, _FS_T, 0, hs_t),
-    ]
-    return _plan_overlay_png(
-        "OSinlet.png", "STANDARD PLAN — TYPE OS (D72A)", labels, zones=[],
-        callouts=[(-_PLAN_PADL * 0.52, 0.46, f"H = {fmt_inches(h_ft * 12)}\n(depth)", _FS_CALLOUT,
-                   0.372, 0.46, _hs("y_dim_ft", label="H (depth)"))],
-        padl=_PLAN_PADL, padr=_PLAN_PADR * 0.5, fs_scale="auto",
-        legend=["1/4\" checkered plate cover and frame; adjacent Type A or B curb"])
+    hs_h = _hs("y_dim_ft", label="H (depth)")
+    # This drawing is as tall as it is wide, so the letter sheet fits it by
+    # height and prints it smaller than OL/GOL: the text is set larger to
+    # come out the same size on paper.
+    FS = 11.5
+    fig, ax = _pl_setup(1200, 1190, "STANDARD PLAN — TYPE OS (D72A)")
+    ax.set_xlim(450, 1650); ax.set_ylim(1280, 90)
+    XO, XI, XJ, XC = 704, 792, 1313, 1400      # outer / inner faces; XC = curb back
+    YO, YI, YJ, YB = 201, 287, 888, 974
+    # -- box outline ---------------------------------------------------------
+    outline = [(XO, YO), (XC, YO), (XC, YB), (XO, YB)]
+    _pl_fill(ax, outline)
+    # -- adjacent curb down the right side, broken at both ends ---------------
+    _pl_fill(ax, [(1292, 185), (XC, 150), (XC, 1090), (1292, 1125)], color="white", z=2)
+    _pl_ln(ax, [(1292, 185), (1292, 1125)], _PL_MED)
+    _pl_ln(ax, [(1379, 157), (1379, 1097)], _PL_MED)
+    _pl_ln(ax, [(XC, 150), (XC, 1090)], _PL_MED)
+    _pl_zig(ax, (1292, 185), (XC, 150)); _pl_zig(ax, (1292, 1125), (XC, 1090))
+    _pl_ln(ax, outline + [outline[0]])
+    # -- cover frame: three lines, mitred corners, handhole notch -------------
+    _pl_fill(ax, [(760, 257), (1283, 257), (1283, 918), (760, 918)], color="white", z=1.5)
+    for x0, y0, x1, y1 in ((760, 257, 1283, 918), (776, 272, 1268, 903), (792, 287, 1252, 888)):
+        _pl_ln(ax, [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], _PL_MED)
+    for (xa, ya), (xb, yb) in (((760, 257), (792, 287)), ((1283, 257), (1252, 287)),
+                               ((1283, 918), (1252, 888)), ((760, 918), (792, 888))):
+        _pl_ln(ax, [(xa, ya), (xb, yb)], _PL_MED)
+    _pl_ln(ax, [(993, 287), (993, 316), (1051, 316), (1051, 287)], _PL_MED)
+    # -- curb opening: the frame edge runs out to a 4" R return, both ends ----
+    ang = np.linspace(0.0, math.pi / 2, 16)
+    for y_edge, sgn in ((YI, -1), (YJ, 1)):
+        cy = y_edge + sgn * 52
+        _pl_ln(ax, [(1252, y_edge), (1348, y_edge)]
+               + [(1348 + 52 * math.sin(t), cy - sgn * 52 * math.cos(t)) for t in ang], _PL_MED)
+        yt = y_edge + sgn * 43            # face-angle anchor ticks beside the return
+        _pl_ln(ax, [(1330, yt - 3.5), (1235, yt - 3.5), (1235, yt + 3.5), (1330, yt + 3.5)], 1.0)
+        _pl_ln(ax, [(1367, yt - 3.5), (XC, yt - 3.5)], 1.0)
+        _pl_ln(ax, [(1367, yt + 3.5), (XC, yt + 3.5)], 1.0)
+    # -- hidden inner wall face under the curb ---------------------------------
+    _pl_ln(ax, [(XJ, YI + 12), (XJ, YJ - 12)], _PL_HID, ls=_PL_DASH)
+    # -- outlet pipe stub ---------------------------------------------------------
+    from matplotlib.patches import Arc
+    _pl_ln(ax, [(1303, 459), (1458, 459)], _PL_MED); _pl_ln(ax, [(1303, 716), (1458, 716)], _PL_MED)
+    ax.add_patch(Arc((1458, 587.5), 16, 257, theta1=-90, theta2=90, ec=_OUTLINE,
+                     lw=_PL_MED, zorder=3))
+    ax.add_patch(Arc((1458, 587.5), 16, 257, theta1=90, theta2=270, ec=_OUTLINE,
+                     lw=0.7, zorder=3, ls="--"))
+    # -- dimensions: T | 3'-6" | T up the left, T | 3'-0" | T across the bottom ---
+    for yg in (YO, YI, YJ, YB):
+        _pl_ext(ax, [(XO - 8, yg), (584, yg)])
+    _pl_dim_v(ax, 600, YO, YI, T, hs_t, outside=True, fs=FS)
+    _pl_dim_v(ax, 600, YI, YJ, "3'-6\"", fs=FS)
+    _pl_dim_v(ax, 600, YJ, YB, T, hs_t, outside=True, fs=FS)
+    for xg in (XO, XI):
+        _pl_ext(ax, [(xg, YB + 8), (xg, 1216)])
+    for xg in (XJ, XC):
+        _pl_ext(ax, [(xg, 1136), (xg, 1216)])
+    _pl_dim_h(ax, XO, XI, 1200, T, hs_t, outside=True, fs=FS)
+    _pl_dim_h(ax, XI, XJ, 1200, "3'-0\"", fs=FS)
+    _pl_dim_h(ax, XJ, XC, 1200, T, hs_t, outside=True, fs=FS)
+    # -- notes ---------------------------------------------------------------------
+    _hot(ax, 716, 128, f"H = {fmt_inches(h_ft * 12)} (DEPTH)", hs_h, ha="left", va="top",
+         fontsize=FS, fontweight="bold", color=_LABEL, zorder=6, path_effects=_pl_halo())
+    _pl_leader(ax, (760, 158), (760, YO - 1))
+    _pl_text(ax, 930, 552, ["¼\" CHECKERED PL", "COVER AND FRAME"], fs=FS)
+    _pl_leader(ax, (924, 584), (906, 584), (778, 700))
+    _pl_text(ax, 1474, 796, ["ADJACENT", "TYPE A OR", "TYPE B CURB"], fs=FS)
+    _pl_leader(ax, (1469, 808), (1452, 808), (XC + 1, 850))
+    return _to_png(fig)
 
 
 # ---- OL Section D-D (D72A) --------------------------------------------------
