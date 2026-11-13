@@ -22,9 +22,10 @@ from web.glb_export import make_glb_bytes
 from web.rebar3d import build_geometry, check_geometry
 
 OUT = ROOT / "website" / "public" / "models"
-OUT.mkdir(parents=True, exist_ok=True)
 
-# filename -> (template, inputs); None = template defaults
+# filename -> (template, inputs); None = template defaults.
+# vistadetail/tests/test_website_showcase_sync.py re-runs these and fails if
+# the committed models, captions or homepage demo data no longer match.
 BAKES = {
     "box-culvert.glb": ("Box Culvert", {
         "span_ft": "8", "height_ft": "6", "barrel_length_ft": "20",
@@ -33,17 +34,30 @@ BAKES = {
     "headwall.glb": ("Straight Headwall", None),
 }
 
-for fname, (tpl_name, raw) in BAKES.items():
+
+def engine_bars(tpl_name, raw):
+    """Run the engine for one showcase structure -> (bars, resolved inputs)."""
     tpl = TEMPLATE_REGISTRY[tpl_name]
     if raw is None:
         raw = {f.name: str(f.default) if f.default is not None else ""
                for f in tpl.inputs}
     bars = generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
-    geo = build_geometry(tpl_name, bars, raw)
-    problems = check_geometry(geo, bars)
-    if problems:
-        raise SystemExit(f"{tpl_name}: geometry check failed: {problems}")
-    data = make_glb_bytes(geo)
-    (OUT / fname).write_bytes(data)
-    print(f"{fname}: {len(data)/1024:.0f} KB, {len(bars)} marks, "
-          f"{sum(b.qty for b in bars)} bars")
+    return bars, raw
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    for fname, (tpl_name, raw) in BAKES.items():
+        bars, raw = engine_bars(tpl_name, raw)
+        geo = build_geometry(tpl_name, bars, raw)
+        problems = check_geometry(geo, bars)
+        if problems:
+            raise SystemExit(f"{tpl_name}: geometry check failed: {problems}")
+        data = make_glb_bytes(geo)
+        (OUT / fname).write_bytes(data)
+        print(f"{fname}: {len(data)/1024:.0f} KB, {len(bars)} marks, "
+              f"{sum(b.qty for b in bars)} bars")
+
+
+if __name__ == "__main__":
+    main()

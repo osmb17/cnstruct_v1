@@ -2,6 +2,8 @@ import Nav from "@/components/Nav";
 import Hero from "@/components/Hero";
 import ProductShowcase from "@/components/ProductShowcase";
 import StandardsStrip from "@/components/StandardsStrip";
+import ProConcept from "@/components/ProConcept";
+import { DEMO } from "@/lib/demo";
 import Problem from "@/components/Problem";
 import HowItWorks from "@/components/HowItWorks";
 import ThreeD from "@/components/ThreeD";
@@ -26,6 +28,7 @@ export default function Home() {
         <Hero />
         <ProductShowcase />
         <StandardsStrip />
+        <ProConcept pro={DEMO.pro} />
         <Problem />
         <HowItWorks />
         <ThreeD />
