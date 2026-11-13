@@ -6,6 +6,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import type { Draft, Item, Order, OrderSummary, SourceKind } from './frontdeskApi'
 import { editOrder, getOrder, intakeEml, intakeText, listOrders } from './frontdeskApi'
 import SourcesPane from './SourcesPane'
+import AiReadPanel from './AiReadPanel'
 import './frontdesk.css'
 
 const KINDS: { key: SourceKind; label: string }[] = [
@@ -86,7 +87,8 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
   useEffect(() => { setDraft(order.draft); setReason(''); setError(null); setDimsDraft({}) }, [order])
 
   const errors = order.issues.filter((i) => i.severity === 'error')
-  const reviews = order.issues.filter((i) => i.severity === 'review')
+  // Page readings are shown in full in the AI reading panel, not repeated as flags.
+  const reviews = order.issues.filter((i) => i.severity === 'review' && i.code !== 'attachment_reading')
   const changed = JSON.stringify(draft) !== JSON.stringify(order.draft)
 
   function setField(section: Section, key: string, value: string) {
@@ -205,6 +207,9 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
           {error && <p className="fd-error" role="alert">{error}</p>}
         </header>
 
+        <AiReadPanel key={order.order_id} order={order}
+          onChanged={() => { getOrder(order.order_id).then(onSaved).catch((e) => setError(errText(e))) }} />
+
         <section className="fd-card fd-flags" aria-label="Flags">
           <h4>{errors.length + reviews.length === 0 ? 'Nothing flagged'
             : `${errors.length} missing · ${reviews.length} to check`}</h4>
@@ -212,8 +217,8 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
           {errors.map((i) => (
             <p key={`${i.code}-${i.field}`} className="fd-flag fd-flag-error"><b>Missing / wrong:</b> {i.message}</p>
           ))}
-          {reviews.map((i) => (
-            <p key={`${i.code}-${i.field}`} className="fd-flag fd-flag-review"><b>Check:</b> {i.message}</p>
+          {reviews.map((i, n) => (
+            <p key={`${i.code}-${i.field}-${n}`} className="fd-flag fd-flag-review"><b>Check:</b> {i.message}</p>
           ))}
         </section>
 

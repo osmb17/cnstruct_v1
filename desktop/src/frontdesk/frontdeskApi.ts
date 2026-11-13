@@ -53,7 +53,56 @@ export interface Draft {
   provenance: Record<string, { method: string; evidence?: string | null; actor?: string | null }>
   /** 'rfq' = quote request, 'order' = purchase, null = not clear yet (absent on older drafts). */
   request_type?: RequestType
+  /** How many assemblies are asked for, each with where it was read. Never multiplied. */
+  requested_counts?: { count: string | null; what: string | null; where: string | null; evidence: string | null }[]
+  /** What each attachment page says (AI page reader): suggestions, never approved data. */
+  attachment_readings?: PageReading[]
+  /** Outcome of the latest AI read: what was and was NOT read. */
+  ai_read?: AiReadSummary
 }
+
+// ── AI page reading ──────────────────────────────────────────────────────────
+export interface PageReading {
+  attachment: string; attachment_index: number; page: number; pages: number
+  kind: string; summary: string | null; method: string; model: string | null
+  parties: { role: string; name: string; phone: string | null; evidence: string | null }[]
+  project: { name: string | null; number: string | null; site: string | null; evidence: string | null }
+  request: { type: string | null; evidence: string | null }
+  assemblies: {
+    name: string | null; count: number | null; count_evidence: string | null
+    /** qty is PER the unit named in `per`; it is never multiplied by `count`. */
+    reinforcement: { text: string; qty: number | null; per: 'assembly' | 'job' | 'unclear'; bar_size: string | null; note: string | null }[]
+    dimensions: { label: string | null; value: string }[]
+  }[]
+  printed_totals: { text: string }[]
+  delivery: { method: string | null; address: string | null; date: string | null; evidence: string | null }
+  unreadable: { what: string; where: string | null }[]
+  conflicts: { text: string }[]
+  reduced_resolution?: boolean
+  sheet_in?: [number, number]
+  from_cache?: boolean
+}
+export interface PagesNotRead { attachment_index: number; filename: string; pages: (number | string)[]; reason: string }
+export interface AiReadSummary {
+  status?: AiReadState; job_id?: string; finished_at?: string; model?: string | null
+  pages_read?: { attachment_index: number; filename: string; page: number }[]
+  pages_new?: number; pages_cached?: number; pages_not_read?: PagesNotRead[]
+  failed_pages?: { attachment_index: number; filename: string; page: number; reason: string }[]
+  reasons?: string[]; cost_usd?: number; max_pages?: number
+}
+export type AiReadState = 'queued' | 'reading' | 'completed' | 'needs_review' | 'failed'
+export interface AiReadJob {
+  job_id: string; order_id: string; status: AiReadState; trigger: 'auto' | 'manual'; force: boolean
+  pages_new: number; pages_cached: number; pages_failed: number; cost_usd: number; note: string | null
+  created_at: string; started_at: string | null; finished_at: string | null
+}
+export interface AiReadEstimate {
+  pages: { attachment_index: number; filename: string; page: number; of: number; why: string[]; large_sheet: boolean }[]
+  pages_stored: number; pages_to_read: number; pages_not_read: PagesNotRead[]
+  estimated_cost_usd: number; max_pages: number
+  budget: { daily_usd: number; spent_today_usd: number; remaining_usd: number; pages_affordable: number }
+}
+export interface AiReadStatus { enabled: boolean; job: AiReadJob | null; estimate: AiReadEstimate }
 
 export type RequestType = 'rfq' | 'order' | null
 
@@ -245,6 +294,24 @@ export interface ProLink {
   finished_at: string | null
   failure: string | null
   pro: ProJobStatus | null
+}
+
+/** The latest AI read of this draft and what a new one would do and roughly cost. No model call. */
+export async function getAiRead(id: string, force = false): Promise<AiReadStatus> {
+  const res = await fetch(`${BASE}/${encodeURIComponent(id)}/ai-read${force ? '?force=true' : ''}`,
+    { headers: await proHeaders() })
+  return check<AiReadStatus>(res)
+}
+
+/** Queue an AI read after the person has seen the estimate. `force` re-reads stored pages;
+ *  `pages` ({attachment index: [page numbers]}) reads only those. */
+export async function startAiRead(id: string, opts: { force?: boolean; pages?: Record<string, number[]> } = {}):
+Promise<{ job: AiReadJob; existing: boolean }> {
+  const res = await fetch(`${BASE}/${encodeURIComponent(id)}/ai-read`, {
+    method: 'POST', headers: await proHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ confirmed: true, force: !!opts.force, pages: opts.pages ?? null }),
+  })
+  return check<{ job: AiReadJob; existing: boolean }>(res)
 }
 
 export async function listProTakeoffs(id: string): Promise<ProLink[]> {

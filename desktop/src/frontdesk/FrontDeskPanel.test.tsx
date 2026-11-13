@@ -10,6 +10,10 @@ vi.mock('./frontdeskApi', () => ({
   editOrder: vi.fn(), downloadAttachment: vi.fn(),
   listSources: vi.fn(), getAudit: vi.fn(), addSourceText: vi.fn(), addSourceFile: vi.fn(),
   listProTakeoffs: vi.fn().mockResolvedValue([]), sendToProTakeoff: vi.fn(),
+  getAiRead: vi.fn().mockResolvedValue({ enabled: false, job: null, estimate: {
+    pages: [], pages_stored: 0, pages_to_read: 0, pages_not_read: [], estimated_cost_usd: 0, max_pages: 8,
+    budget: { daily_usd: 3, spent_today_usd: 0, remaining_usd: 3, pages_affordable: 30 } } }),
+  startAiRead: vi.fn(),
 }))
 
 // Shape mirrors the server's order out (synthetic data).
