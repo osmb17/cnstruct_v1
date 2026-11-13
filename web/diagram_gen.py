@@ -6598,55 +6598,87 @@ def _go_dims(unit: str):
     return _in8(t_in), t_in, w_int, l_int, H
 
 
-def _plan_go_gdo(fname: str, unit: str, *, rc, rx: float, bx, by: float,
-                 hy: float, zn) -> bytes | None:
-    """``rc`` is the right column's four tick levels (outside / inside /
-    inside / outside of the two width walls) at x=``rx``; ``bx`` the bottom
-    row's four ticks. Values hang beside the lines, Caltrans style."""
+def _plan_go_sheet(unit: str) -> bytes | None:
+    """D72E PLAN, TYPE GO / GDO, drawn from the Caltrans sheet's own linework
+    (web/d72e_plan_go_trace.py; plan-view trial 2026-11-13, replacing the
+    label overlays on goinlet.png / gdo.png). Live: T moves the wall faces;
+    the interior is the engine's fixed W x 2'-11 3/8"; H is a note. The
+    sheet's four feature names ride on straight leaders without their
+    "Typ" / "when used with curb" tails; no legend. No steel, no zones
+    (view_policy: D72E plan, no steel drawn)."""
+    from web.d72e_plan_go_trace import PLANS
+    TR = PLANS[unit]
     T, t_in, w_int, l_int, H = _go_dims(unit)
+    XLO, XLI, XRI, XRO = TR["x"]; YTO, YTI, YBI, YBO = TR["y"]
+    S_PT = (XRI - XLI) / w_int
+    dT = (t_in - 6.0) * S_PT
+    K = 10.0
+    def P(x, y):
+        if x < XLI - 0.05: x -= dT
+        elif x > XRI + 0.05: x += dT
+        if y < YTI - 0.05: y -= dT
+        elif y > YBI + 0.05: y += dT
+        return (x * K, y * K)
+    def PP(pts): return [P(x, y) for x, y in pts]
+    x0, x1, y0, y1 = XLO - dT, XRO + dT, YTO - dT, YBO + dT
+    fig, ax = _pl_setup((x1 - x0 + 110) * K, (y1 - y0 + 58) * K, f"STANDARD PLAN — TYPE {unit} (D72E)")
+    ax.set_xlim((x0 - 62) * K, (x1 + 48) * K); ax.set_ylim((y1 + 30) * K, (y0 - 28) * K)
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
-    RX = 1.0 + _PLAN_PADR * 0.10
-    labels = [
-        (RX, (rc[0] + rc[1]) / 2, f"T = {T}", _FS_T, 0, hs_t),
-        (RX, (rc[1] + rc[2]) / 2, _in8(l_int), _FS_DIM, 0),
-        (RX, (rc[2] + rc[3]) / 2, T, _FS_T, 0, hs_t),
-        ((bx[0] + bx[1]) / 2, by, T, _FS_T, 0, hs_t),
-        ((bx[1] + bx[2]) / 2, by, _in8(w_int), _FS_DIM, 0),
-        ((bx[2] + bx[3]) / 2, by, T, _FS_T, 0, hs_t),
-    ]
-    LX = -_PLAN_PADL * 0.52
-    return _plan_overlay_png(
-        fname, f"STANDARD PLAN — TYPE {unit} (D72E)", labels, zones=zn,
-        callouts=[(LX, hy, f"H = {H}\n(depth)", _FS_CALLOUT, bx[0] + 0.03, hy,
-                   _hs("y_dim_ft", label="H (depth)"))],
-        padl=_PLAN_PADL, padr=_PLAN_PADR, fs_scale="auto",
-        legend=["Grate Type 24; adjacent curb one side"])
+    _pl_fill(ax, [P(XLO, YTO), P(XRO, YTO), P(XRO, YBO), P(XLO, YBO)])
+    _pl_fill(ax, [P(XLI, YTI), P(XRI, YTI), P(XRI, YBI), P(XLI, YBI)], color="white", z=1.5)
+    for pts in TR["lines"]:
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        _pl_ln(ax, PP(pts), _PL_LW if (max(xs) - min(xs) > 40 or max(ys) - min(ys) > 50) else _PL_MED)
+    for pts in TR["hidden"]:
+        _pl_ln(ax, PP(pts), _PL_HID, ls=_PL_DASH)
+    ax.text(*P(XLI + 25.7, 152.0), "GRATE\nTYPE 24", ha="center", va="center", fontsize=_PL_FS,
+            color=_LABEL, linespacing=1.3, zorder=6)
+    # Zone names the GO/GDO rows fall back to ("*") are registered here as the
+    # overlay did, so every mapped name exists on some view; view_policy still
+    # zeroes the plan (no steel drawn), so none of them ever carries a tag.
+    xm, ym = (XLI + XRI) / 2, (YTI + YBI) / 2
+    for name, (zx, zy) in (("wall_top", (xm, (YTO + YTI) / 2)), ("wall_bottom", (xm, (YBI + YBO) / 2)),
+                           ("wall_right", ((XRI + XRO) / 2, ym)), ("wall_left", ((XLO + XLI) / 2, ym)),
+                           ("wall_perimeter", ((XRI + XRO) / 2, (YTO + YTI) / 2)), ("floor", (xm - 12.0, ym + 8.0))):
+        zone(ax, name, *P(zx, zy))
+    yc = P(0, 151.0)[1]
+    for cx, sx in ((x0 - 13.0, x0), (x1 + 13.0, x1)):
+        _pl_marker(ax, cx * K, yc, TR["letter"], [(cx * K, yc), (sx * K, yc)], "u")
+    # -- the sheet's feature names, on straight leaders to the sheet's own tips --
+    for text, (tx, ty), side in TR["notes"]:
+        tip = P(tx, ty)
+        if side == "left-top":
+            at = ((x0 - 8.0) * K, (y0 - 14.0) * K); _pl_text(ax, at[0] - 15, at[1] - 10, [text], ha="right", fs=9.5)
+        elif side == "top":
+            at = (P(tx, 0)[0] + 60, (y0 - 14.0) * K); _pl_text(ax, at[0] + 10, at[1] - 10, [text], fs=9.5)
+        elif side == "left":
+            at = ((x0 - 8.0) * K, tip[1] - 60); _pl_text(ax, at[0] - 15, at[1] - 10, [text], ha="right", fs=9.5)
+        else:
+            at = ((x0 - 8.0) * K, (y1 + 10.0) * K); _pl_text(ax, at[0] - 15, at[1] - 10, [text], ha="right", fs=9.5)
+        _pl_leader(ax, at, tip)
+    FS = 10.0
+    for y in (YTO, YTI, YBI, YBO): _pl_ext(ax, [P(x1 + 1.5, y), P(x1 + 38.0, y)])
+    xd = (x1 + 36.0) * K
+    _pl_dim_v(ax, xd, P(0, YTO)[1], P(0, YTI)[1], f"T = {T}", hs_t, outside=True, side=-1, fs=FS)
+    _pl_dim_v(ax, xd, P(0, YTI)[1], P(0, YBI)[1], _in8(l_int), side=-1, fs=FS)
+    _pl_dim_v(ax, xd, P(0, YBI)[1], P(0, YBO)[1], f"T = {T}", hs_t, outside=True, side=-1, fs=FS)
+    for x in (XLO, XLI, XRI, XRO): _pl_ext(ax, [(P(x, 0)[0], (y1 + 16.0) * K), (P(x, 0)[0], (y1 + 26.0) * K)])
+    yd = (y1 + 24.0) * K
+    _pl_dim_h(ax, P(XLO, 0)[0], P(XLI, 0)[0], yd, f"T = {T}", hs_t, outside=True, fs=FS)
+    _pl_dim_h(ax, P(XLI, 0)[0], P(XRI, 0)[0], yd, _in8(w_int), fs=FS)
+    _pl_dim_h(ax, P(XRI, 0)[0], P(XRO, 0)[0], yd, f"T = {T}", hs_t, outside=True, fs=FS)
+    _hot(ax, (x1 + 2.0) * K, (y0 - 20.0) * K, f"H = {H} (DEPTH)", _hs("y_dim_ft", label="H (depth)"),
+         ha="right", va="top", fontsize=FS, fontweight="bold", color=_LABEL, zorder=6, path_effects=_pl_halo())
+    _pl_leader(ax, ((x1 - 4.0) * K, (y0 - 15.5) * K), ((x1 - 4.0) * K, (y0 - 0.2) * K))
+    return _to_png(fig)
 
 
 def _plan_go() -> bytes | None:
-    return _plan_go_gdo(
-        "goinlet.png", "GO",
-        rc=(0.885, 0.800, 0.305, 0.220), rx=0.95,
-        bx=(0.040, 0.115, 0.530, 0.610), by=0.018, hy=0.55,
-        zn=[("wall_top",       0.400, 0.840),      # HW, top width wall
-            ("wall_bottom",    0.400, 0.285),      # HW, bottom width wall
-            ("wall_right",     0.570, 0.550),      # HL, length wall, pipe side
-            ("wall_left",      0.145, 0.550),      # HL, curb side
-            ("wall_perimeter", 0.570, 0.840),      # verticals, corner
-            ("floor",          0.330, 0.620)])     # mat, seen through the grate
+    return _plan_go_sheet("GO")
 
 
 def _plan_gdo() -> bytes | None:
-    return _plan_go_gdo(
-        "gdo.png", "GDO",
-        rc=(0.820, 0.755, 0.340, 0.270), rx=0.955,
-        bx=(0.040, 0.100, 0.650, 0.705), by=0.018, hy=0.55,
-        zn=[("wall_top",       0.450, 0.785),
-            ("wall_bottom",    0.450, 0.305),
-            ("wall_right",     0.680, 0.550),
-            ("wall_left",      0.120, 0.550),
-            ("wall_perimeter", 0.680, 0.785),
-            ("floor",          0.330, 0.500)])
+    return _plan_go_sheet("GDO")
 
 
 def _sect_go_gdo(fname: str, unit: str, cut: str, *, bx, by: float, hx: float,
