@@ -7590,8 +7590,8 @@ def _sect_ol_dd() -> bytes | None:
     for x, y, txt in ((283.0, 441.0, "1:1"), (278.5, 467.0, "1:1"), (276.0, 476.2, "1:12 MIN")):
         ax.text(*P(x, y), txt, fontsize=9.5, style="italic", color=_LABEL, ha="center", va="bottom",
                 zorder=6, path_effects=_pl_halo())
-    for x, y, txt in ((237.0, 466.0, "INLET"), (309.0, 469.5, "OUTLET")):   # the stubs ride with the floor
-        ax.text(P(x, 0)[0], (y + dH) * K, txt, fontsize=9.5, color=_LABEL, ha="center", va="center",
+    for x, y, txt, ha in ((228.0, 464.0, "INLET", "right"), (314.0, 471.5, "OUTLET", "left")):   # ride with the floor
+        ax.text(P(x, 0)[0], (y + dH) * K, txt, fontsize=9.5, color=_LABEL, ha=ha, va="center",
                 zorder=6, path_effects=_pl_halo())
     _pl_text(ax, *P(XLI - 16.0, 409.0), ["¼\" CHECKERED PL", "COVER AND FRAME"], ha="right", fs=10)
     _pl_leader(ax, P(XLI - 15.4, 412.2), P(XLI - 13.0, 412.2), P(XLI + 1.0, 429.0))
@@ -7815,17 +7815,21 @@ def _sect_gol_gg() -> bytes | None:
     _pl_dim_h(ax, Xp(XLI), Xp(XRI), yd, "2'-11⅜\"", fs=FS)
     _pl_dim_h(ax, Xp(XRI), Xp(XRO), yd, T, hs_t, outside=True, fs=FS)
     Yv = lambda y: P(0, y)[1]
-    for y in (Y_SLAB, Y_BOT): _pl_ext(ax, [(Xp(XRO) + 12, Yv(y)), (Xp(XRO) + 130, Yv(y))])
-    _pl_dim_v(ax, Xp(XRO) + 120, Yv(Y_SLAB), Yv(Y_BOT), "10\" MIN", outside=True, side=1, fs=FS)
-    _pl_ext(ax, [(Xp(XRO) + 12, Y_FRAME * K), (Xp(XRO) + 160, Y_FRAME * K)])
-    _pl_dim_v(ax, Xp(XRO) + 150, Y_FRAME * K, Yv(257.7), "5\" MAX", outside=True, side=1, fs=FS)
+    # the sheet's own extension lines: 10" MIN at x 703.8..714.1, 5" MAX at x 715.5
+    for y in (Y_SLAB, Y_BOT): _pl_ext(ax, [(Xp(XRO) + 15, Yv(y)), (Xp(714.1) + 25, Yv(y))])
+    _pl_dim_v(ax, Xp(712.52), Yv(Y_SLAB), Yv(Y_BOT), "10\" MIN", outside=True, side=1, fs=FS)
+    _pl_dim_v(ax, Xp(715.47), Y_FRAME * K, Yv(257.7), "5\" MAX", outside=True, side=1, fs=FS)
+    _pl_ext(ax, [(Xp(724.31), Y_FRAME * K), (Xp(715.47) + 12, Y_FRAME * K)])
+    _pl_ext(ax, [(Xp(XRO) + 15, Yv(257.7)), (Xp(715.47) + 12, Yv(257.7))])
     for x, y, txt in ((667.0, 278.0, "4:1"), (687.0, 278.0, "4:1")):
         ax.text(*P(x, y), txt, fontsize=9.5, style="italic", color=_LABEL, ha="center", va="bottom",
                 zorder=6, path_effects=_pl_halo())
-    _pl_text(ax, Xp(XLO) - 20, Yv(Y_SLAB) + 20, ["OPTIONAL", "CONST JT"], ha="right", fs=10)
-    _pl_leader(ax, (Xp(XLO) - 14, Yv(Y_SLAB) + 32), (Xp(XLO) - 6, Yv(Y_SLAB) + 32), (Xp(XLO) + 4, Yv(Y_SLAB) + 3))
-    _pl_text(ax, Xp(XRO) + 20, Y_FRAME * K - 70, ["GRATE TYPE 24"], fs=10)
-    _pl_leader(ax, (Xp(XRO) + 14, Y_FRAME * K - 58), (Xp(XRO) + 6, Y_FRAME * K - 58), (Xp(XRO) - 30, Y_FRAME * K + 3))
+    _pl_text(ax, Xp(XLO) - 60, Yv(Y_SLAB) + 40, ["OPTIONAL", "CONST JT"], ha="right", fs=10)
+    _pl_leader(ax, (Xp(XLO) - 54, Yv(Y_SLAB) + 52), (Xp(XLO) - 40, Yv(Y_SLAB) + 52), (Xp(XLO) - 2, Yv(Y_SLAB) + 3))
+    _pl_text(ax, Xp(XLO) - 60, Y_FRAME * K - 70, ["TOP OF GRATE"], ha="right", fs=10)
+    _pl_leader(ax, (Xp(XLO) - 54, Y_FRAME * K - 58), (Xp(XLO) - 40, Y_FRAME * K - 58), (Xp(XLI) + 40, Y_FRAME * K + 1))
+    _pl_text(ax, Xp(XRO) + 60, Y_FRAME * K - 110, ["ADJACENT CURB"], fs=10)
+    _pl_leader(ax, (Xp(XRO) + 54, Y_FRAME * K - 98), (Xp(XRO) + 40, Y_FRAME * K - 98), (Xp(710.0), Y_FRAME * K - 1))
     return _to_png(fig)
 
 
