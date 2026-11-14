@@ -8745,35 +8745,113 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
 
 
 def _sect_g1() -> bytes | None:
-    # Placement follows Waldo's marked-up G1 A-A (2026-09-11), every mark on
-    # the LEFT wall: 401 (TL, above 2') at the fourth dot down, 301 (HL, below
-    # 2') at the fifth, 302 (VB) on the vertical near the foot. A-A is the cut
-    # across the 2'-0" width, so the 2'-6" mat bars lie IN the page as the
-    # floor line and the 3'-6" ones cross it as the four dots; his (2-6) and
-    # (3-6) arrows land on the line and on a dot, and so do these.
-    # Dot columns x 0.191 (left) / 0.613 (right); floor row y 0.262.
-    return _section_overlay(
-        "g1A-Adrawing.png", "SECTION A-A — TYPE G1 (D72B)",
-        hy=(0.935, 0.303), fy=(0.303, 0.205), by=0.052,
-        bx=((0.159, 0.242), (0.242, 0.571), (0.571, 0.653)),
-        interior="2'-0\"", floor="8\"",
-        anchors={
-            "curb":           (0.191, 0.893),   # top dot, left wall
-            "wall_left":      (0.191, 0.617),   # on the vertical, left wall
-            "wall_right":     (0.613, 0.756),   # right wall dot
-        },
-        # Waldo's targets resolved on the ink, the G3 B-B treatment
-        # (2026-09-19): the left wall's bar line runs at x 0.202 with its
-        # dots at 0.191; the floor bar line at y 0.253 with the mat dots at
-        # 0.262. S401 takes the row-end dot nearest its note, its box nudged
-        # off the dimension extension line with the leader kept plumb.
-        # Waldo (2026-09-19): 401 on the second dot from the top, 301 on the
-        # dot immediately above 302, so the three left callouts space out.
-        extra_zones=[("wall_upper",     ("dot_in", 0.18, 0.81, 0.205, 0.84, 0, "from:left")),
-                     ("wall_lower",     ("dot_in", 0.18, 0.39, 0.205, 0.42, 0, "from:left")),
-                     ("wall_perimeter", ("vline",  0.202, 0.335, 0.008, "from:left")),
-                     ("floor",          ("dot_in", 0.30, 0.25, 0.62, 0.275, -1, "from:below", "label:+32")),
-                     ("floor_across",   ("hline",  0.300, 0.253, 0.008, "from:below"))])
+    """G1 Section A-A (D72B), from the sheet's own linework
+    (web/d72b_g_sections_trace.G1AA; 2026-11-14, replacing the label overlay
+    on the traced g1A-Adrawing.png). Live: T moves the wall faces, H opens a
+    band in the wall run below the top 2'-0" zone (bars stretch point by
+    point; the outlet stub rides with the floor); end-on bars re-spaced from
+    the rule spacings. Anchors keep Waldo's 2026-09-19 reading: 401 on the
+    second left-wall dot from the top, 301 on the dot just above 302's
+    landing, 302 on the left bar line, S400 on the mat run, S401 on the
+    mat's right-end dot."""
+    from web.d72b_g_sections_trace import G1AA as TR
+    t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 6.0)))
+    try:
+        h_ft = float(_LIVE_PARAMS.get("y_dim_ft") or 6.5)
+    except (TypeError, ValueError):
+        h_ft = 6.5
+    h_in = h_ft * 12.0
+    XLO, XLI, XRI, XRO = 87.22, 95.65, 129.39, 137.82
+    Y_TOP, Y_SLAB, Y_BOT, Y_RW = 202.15, 274.84, 286.08, 247.53
+    S_PT = (XRI - XLI) / 24.0
+    H_SHEET = (Y_SLAB - Y_TOP) / S_PT          # the sheet's 6'-6" Max box
+    dT = (t_in - 6.0) * S_PT
+    dH = (h_in - H_SHEET) * S_PT
+    Y_BAND = 238.5                             # clean wall run, above the outlet
+    K = 10.0
+    def P(x, y):
+        if x < XLI - 0.05: x -= dT
+        elif x > XRI + 0.05: x += dT
+        if y > Y_BAND: y += dH
+        return (x * K, y * K)
+    def PP(pts):
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        stub = min(xs) > XRO - 0.3 and max(xs) > XRO + 0.3 and min(ys) > 240.0 and max(ys) < 276.0
+        if stub:                               # the outlet stub rides with the floor
+            return [((x + dT) * K, (y + dH) * K) for x, y in pts]
+        return [P(x, y) for x, y in pts]
+    x0, x1, y0, y1 = XLO - dT, XRO + dT, Y_TOP, Y_BOT + dH
+    fig, ax = _pl_setup((x1 - x0 + 96) * K, (y1 - y0 + 60) * K, "SECTION A-A — TYPE G1 (D72B)")
+    ax.set_xlim((x0 - 46) * K, (x1 + 50) * K); ax.set_ylim((y1 + 30) * K, (y0 - 30) * K)
+    # concrete: left wall + slab, and the curb-side wall only ABOVE the
+    # outlet opening (its stub leaves at the floor; the sheet draws no wall
+    # face through it)
+    _pl_fill(ax, [P(XLO, Y_TOP), P(XLI, Y_TOP), P(XLI, Y_SLAB), P(XRI, Y_SLAB), P(XRI, Y_BOT), P(XLO, Y_BOT)])
+    _pl_fill(ax, [P(XRI, Y_SLAB), P(XRO, Y_SLAB), P(XRO, Y_BOT), P(XRI, Y_BOT)])
+    _pl_fill(ax, [P(XRI, Y_RW), P(XRO, Y_RW), (P(XRO, 0)[0], (248.12 + dH) * K), (P(XRI, 0)[0], (247.14 + dH) * K)])
+    def is_stub(pts):
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        return min(xs) > XRO - 0.3 and max(xs) > XRO + 0.3 and min(ys) > 240.0 and max(ys) < 276.0
+    for pts in TR["lines"]:
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        if is_stub(pts):
+            _pl_ln(ax, PP(pts), _PL_LW, z=3.5); continue
+        _pl_ln(ax, PP(pts), _PL_LW if (max(xs) - min(xs) > 30 or max(ys) - min(ys) > 30) else _PL_MED)
+    for pts in TR["hidden"]:
+        _pl_ln(ax, PP(pts), _PL_HID, ls=_PL_DASH)
+    def dots(pts):
+        ax.scatter([q[0] for q in pts], [q[1] for q in pts], s=24, color=_REBAR,
+                   edgecolors="white", linewidths=0.5, zorder=6)
+    for pts in TR["bars"]:
+        ax.plot([P(x, y)[0] for x, y in pts], [P(x, y)[1] for x, y in pts], color=_REBAR, lw=1.9,
+                solid_capstyle="round", solid_joinstyle="round", zorder=5)
+    def wall_dots(x_sheet, y0, y_end, sp_top, sp_below):
+        ys, y = [], y0
+        while y < y0 + 24.0 * S_PT - 0.1:
+            ys.append(y); y += sp_top * S_PT
+        while y < y_end:
+            ys.append(y); y += sp_below * S_PT
+        dots([(P(x_sheet, 0)[0], yy * K) for yy in ys])
+        return ys
+    left = wall_dots(90.46, 206.81, Y_SLAB + dH - 1.5, 6.0, 6.0)
+    wall_dots(133.81, 206.81, Y_RW + dH - 1.0, 6.0, 6.0)
+    mat = sorted(x for x, y in TR["dots"] if y > 278.0)
+    dots([P(x, 279.46) for x in mat])
+    xl = P(90.46, 0)[0]
+    zone(ax, "wall_upper", xl, left[1] * K, kind="dot", approach="left")
+    lower = [yy for yy in left if yy > 206.81 + 24.0 * S_PT]
+    # 302 lands on the bar line between two dots low on the wall; 301 is the
+    # dot immediately above that landing (Waldo 2026-09-19)
+    j = max(1, len(lower) - 2)
+    y_run = (lower[j - 1] + lower[j]) / 2
+    zone(ax, "wall_lower", xl, lower[j - 1] * K, kind="dot", approach="left")
+    zone(ax, "wall_perimeter", P(91.53, 0)[0], y_run * K, kind="vline", approach="left")
+    c = len(mat) // 2
+    zone(ax, "floor_across", *P((mat[c - 1] + mat[c]) / 2, 280.54), kind="hline", approach="below")
+    zone(ax, "floor", *P(mat[-1], 279.46), kind="dot", approach="below", label_shift=32.0)
+    # -- dimensions at the sheet's own positions ----------------------------------------
+    FS = 11.0
+    T = _in8(t_in)
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
+    Xp = lambda x: P(x, 0)[0]; Yv = lambda y: P(0, y)[1]
+    for x in (XLO, XLI, XRI, XRO): _pl_ext(ax, [(Xp(x), (y1 + 1.5) * K), (Xp(x), (y1 + 20.0) * K)])
+    yd = (y1 + 17.5) * K
+    _pl_dim_h(ax, Xp(XLO), Xp(XLI), yd, f"T = {T}", hs_t, outside=True, fs=FS)
+    _pl_dim_h(ax, Xp(XLI), Xp(XRI), yd, "2'-0\"", fs=FS)
+    _pl_dim_h(ax, Xp(XRI), Xp(XRO), yd, T, hs_t, outside=True, fs=FS)
+    for y, xa in ((Y_TOP, 139.4), (Y_SLAB, 131.0), (Y_BOT, 139.4)): _pl_ext(ax, [P(xa, y), P(172.0, y)])
+    xh = Xp(167.99)
+    _pl_dim_v(ax, xh, Yv(Y_TOP), Yv(Y_SLAB), f"H = {fmt_inches(h_in)}",
+              _hs("y_dim_ft", label="H", value=_fmt_dim_value("y_dim_ft", h_ft)), side=1, fs=FS)
+    _pl_dim_v(ax, xh, Yv(Y_SLAB), Yv(Y_BOT), "8\"", outside=True, side=1, fs=FS)
+    _pl_ext(ax, [P(132.9, 269.88), P(162.5, 269.88)]); _pl_ext(ax, [P(133.0, 248.2), P(162.5, 248.2)])
+    _pl_dim_v(ax, Xp(160.24), Yv(248.2), Yv(269.88), "6\" MAX", side=-1, fs=9.5)
+    for x, y, txt in ((112.0, 251.0, "4:1"), (121.5, 248.5, "1:1")):
+        ax.text(*P(x, y), txt, fontsize=9.5, style="italic", color=_LABEL, ha="center", va="bottom",
+                zorder=6, path_effects=_pl_halo())
+    _pl_text(ax, Xp(XLO) - 60, Yv(Y_SLAB) + 30, ["OPTIONAL", "CONST JT"], ha="right", fs=10)
+    _pl_leader(ax, (Xp(XLO) - 54, Yv(Y_SLAB) + 42), (Xp(XLO) - 40, Yv(Y_SLAB) + 42), (Xp(XLO) - 2, Yv(Y_SLAB) + 3))
+    return _to_png(fig)
 
 
 def _sect_g3() -> bytes | None:
