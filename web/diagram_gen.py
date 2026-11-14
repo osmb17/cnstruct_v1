@@ -7515,7 +7515,10 @@ def _sect_ol_dd() -> bytes | None:
         # (wall faces, bar lines); anything else there is the inlet / outlet
         # stub or the benching, which sits at the floor and moves with it
         ys = [p[1] for p in pts]; xs = [p[0] for p in pts]
-        stub = (min(xs) < XLI - 0.5 or max(xs) > XRI + 0.5) and max(ys) > 452.0 and max(xs) - min(xs) > 0.6
+        # the inlet / outlet stubs (every path reaching outside the wall faces
+        # below the frame) and the wall faces they meet ride with the floor as
+        # one rigid group: the stubs sit at the floor on the sheet (y >= 452)
+        stub = (min(xs) < XLI - 0.5 or max(xs) > XRI + 0.5) and max(ys) > 452.0
         if stub or (min(ys) < Y_BAND < max(ys) and max(xs) - min(xs) > 0.6):
             return [((x - dT if x < XLI - 0.05 else x + dT if x > XRI + 0.05 else x) * K,
                      (y + dH) * K) for x, y in pts]
@@ -7525,6 +7528,9 @@ def _sect_ol_dd() -> bytes | None:
     ax.set_xlim((x0 - 52) * K, (x1 + 56) * K); ax.set_ylim((y1 + 30) * K, (y0 - 36) * K)
     _pl_fill(ax, [P(XLO, Y_TOP), P(XLI, Y_TOP), P(XLI, Y_SLAB), P(XRI, Y_SLAB), P(XRI, 445.4),
                   P(XRO, 445.4), P(XRO, Y_BOT), P(XLO, Y_BOT)])
+    for xa, xb, ya, yb in ((XLO - 8.0, XLI, 454.76, 474.57), (XRI, XRO + 8.0, 461.9, 481.56)):
+        _pl_fill(ax, [(P(xa, 0)[0], (ya + dH) * K), (P(xb, 0)[0], (ya + dH) * K),
+                      (P(xb, 0)[0], (yb + dH) * K), (P(xa, 0)[0], (yb + dH) * K)], color="white", z=1.5)
     for pts in TR["lines"]:
         xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
         _pl_ln(ax, PP(pts), _PL_LW if (max(xs) - min(xs) > 30 or max(ys) - min(ys) > 30) else _PL_MED)
@@ -7537,7 +7543,7 @@ def _sect_ol_dd() -> bytes | None:
         ax.scatter([q[0] for q in pts], [q[1] for q in pts], s=24, color=_REBAR,
                    edgecolors="white", linewidths=0.5, zorder=6)
     for pts in TR["bars"]:
-        bar(PP(pts))
+        bar([P(x, y) for x, y in pts])      # point by point: foot + vertical in one path
     # end-on bars: left wall re-spaced (top 2'-0" @6, then @6 to the slab),
     # the curb-side wall and the mat as the sheet places them
     ys, y = [], 430.87
@@ -7782,9 +7788,13 @@ def _sect_gol_gg() -> bytes | None:
         ax.scatter([q[0] for q in pts], [q[1] for q in pts], s=24, color=_REBAR,
                    edgecolors="white", linewidths=0.5, zorder=6)
     for pts in TR["bars"]:
-        ax.plot([q[0] for q in PP(pts)], [q[1] for q in PP(pts)], color=_REBAR, lw=1.9,
+        # bars stretch point by point (the U-bar is foot + vertical in one path)
+        ax.plot([P(x, y)[0] for x, y in pts], [P(x, y)[1] for x, y in pts], color=_REBAR, lw=1.9,
                 solid_capstyle="round", solid_joinstyle="round", zorder=5)
     def wall_dots(x_sheet, y0):
+        # FINAL frame (sheet y with the H band already opened): the wall's bar
+        # line straddles the band and is drawn moved by dH below it, so the
+        # dots run on the same final y as that line
         ys, y = [], y0
         while y < y0 + 24.0 * S_PT - 0.1:
             ys.append(y); y += 6.0 * S_PT
@@ -7800,6 +7810,9 @@ def _sect_gol_gg() -> bytes | None:
     lower = [yy for yy in left if yy > 248.65 + 24.0 * S_PT]
     i = min(len(lower) - 1, max(0, len(lower) // 2 - 1))
     zone(ax, "wall_lower", xl, lower[i] * K, kind="dot", approach="left")
+    # the vertical's run: the bar line's drawn extent is 248.47 .. 293.0 on
+    # the sheet, i.e. 248.47 .. 293.0 + dH once the band is opened; pick a
+    # run between two dots that lies inside that extent
     y_run = (lower[i + 1] + lower[i + 2]) / 2 if len(lower) > i + 2 else (lower[i] + lower[-1]) / 2
     zone(ax, "wall_perimeter", P(655.53, 0)[0], y_run * K, kind="vline", approach="left")
     c = len(mat) // 2
