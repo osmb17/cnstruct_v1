@@ -17,6 +17,43 @@ interface Props {
   hotspots: DiagramHotspot[]
   values: FormState
   onCommit: (field: string, value: FormValue) => void
+  // Per-field limits from the template schema: a drag clamps to min/max and,
+  // where the field is a choice list (OL's L = 7/10/14/21), snaps to the
+  // nearest choice. Missing entries just mean no clamp.
+  limits?: Record<string, { min: number | null; max: number | null; choices: string[] | null }>
+}
+
+/** What a drag of `deltaPx` along the dimension line (whose drawn length is
+ *  `spanPx`) means for the field, in the field's own unit, snapped to 1/8"
+ *  (or to the nearest choice) and clamped to the schema limits. Returns null
+ *  when the hotspot has no drag spec or the current value cannot be read. */
+export function dragToFieldValue(
+  spot: DiagramHotspot, deltaPx: number, spanPx: number, values: FormState,
+  limits?: Props['limits'],
+): FormValue | null {
+  if (!spot.drag || spanPx <= 0) return null
+  const inchesPerPx = spot.drag.inches / spanPx
+  const dIn = deltaPx * inchesPerPx
+  const isIn = spot.field.endsWith('_in')
+  const cur = isIn ? parseFloat(String(values[spot.field] ?? ''))
+    : (parseFtInFeet(String(values[spot.field] ?? '')) ?? NaN) * 12
+  if (!Number.isFinite(cur)) return null
+  let nextIn = spot.mode === 'interior' ? cur + dIn : cur + dIn
+  nextIn = Math.round(nextIn * 8) / 8                         // 1/8" steps
+  const lim = limits?.[spot.field]
+  if (lim?.choices && lim.choices.length) {
+    // choice fields are in the field's own unit (ft for *_ft)
+    const unit = isIn ? 1 : 12
+    const want = nextIn / unit
+    const best = lim.choices.map(Number).filter(Number.isFinite)
+      .reduce((a, b) => Math.abs(b - want) < Math.abs(a - want) ? b : a)
+    return String(best)
+  }
+  const unit = isIn ? 1 : 12
+  let v = nextIn / unit
+  if (lim?.min != null) v = Math.max(lim.min, v)
+  if (lim?.max != null) v = Math.min(lim.max, v)
+  return isIn ? String(Math.round(v * 8) / 8) : fmtInches(v * 12)
 }
 
 const wallThickIn = (v: FormState): number => {
@@ -89,10 +126,55 @@ export function hotspotToFieldValue(
   return fmtInches(spot.mode === 'interior' ? inches + 2 * wallThickIn(values) : inches)
 }
 
-export default function DiagramHotspots({ hotspots, values, onCommit }: Props) {
+export default function DiagramHotspots({ hotspots, values, onCommit, limits }: Props) {
   const [active, setActive] = useState<number | null>(null)
   const [draft, setDraft] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
+  // A drag in progress: which hotspot, where it started, and the live value
+  // shown while the pointer moves. Commit happens on release; the drawing
+  // then redraws through the same debounced path a typed edit uses.
+  const [drag, setDrag] = useState<{ i: number; startX: number; startY: number; preview: string } | null>(null)
+  const canvasRef = useRef<HTMLDivElement | null>(null)
+
+  function spanPx(spot: DiagramHotspot, el: HTMLElement): number {
+    // the dimension line's drawn length, in the pointer's pixels
+    const r = el.getBoundingClientRect()
+    const d = spot.drag!
+    return d.axis === 'x' ? Math.abs(d.x1 - d.x0) * r.width : Math.abs(d.y1 - d.y0) * r.height
+  }
+
+  function dragDelta(spot: DiagramHotspot, ev: { clientX: number; clientY: number }, start: { startX: number; startY: number }): number {
+    const d = spot.drag!
+    const raw = d.axis === 'x' ? ev.clientX - start.startX : ev.clientY - start.startY
+    // sign: moving the pointer toward the line's far end grows the value
+    const dir = d.axis === 'x' ? Math.sign(d.x1 - d.x0) : Math.sign(d.y1 - d.y0)
+    return raw * (dir || 1)
+  }
+
+  function onPointerDown(i: number, ev: React.PointerEvent<HTMLButtonElement>) {
+    const spot = hotspots[i]
+    if (!spot.drag) return
+    canvasRef.current = ev.currentTarget.parentElement as HTMLDivElement
+    ev.currentTarget.setPointerCapture(ev.pointerId)
+    setDrag({ i, startX: ev.clientX, startY: ev.clientY, preview: spot.value })
+  }
+
+  function onPointerMove(ev: React.PointerEvent<HTMLButtonElement>) {
+    if (!drag || !canvasRef.current) return
+    const spot = hotspots[drag.i]
+    const next = dragToFieldValue(spot, dragDelta(spot, ev, drag), spanPx(spot, canvasRef.current), values, limits)
+    if (next != null) setDrag({ ...drag, preview: String(next) })
+  }
+
+  function onPointerUp(ev: React.PointerEvent<HTMLButtonElement>) {
+    if (!drag || !canvasRef.current) return
+    const spot = hotspots[drag.i]
+    const moved = Math.abs(ev.clientX - drag.startX) + Math.abs(ev.clientY - drag.startY)
+    const next = dragToFieldValue(spot, dragDelta(spot, ev, drag), spanPx(spot, canvasRef.current), values, limits)
+    setDrag(null)
+    if (moved < 3) { open(drag.i); return }            // a click, not a drag: type it
+    if (next != null && String(next) !== String(values[spot.field] ?? '')) onCommit(spot.field, next)
+  }
 
   // Close the editor if the page changes underneath it.
   useEffect(() => { setActive(null) }, [hotspots])
@@ -124,11 +206,28 @@ export default function DiagramHotspots({ hotspots, values, onCommit }: Props) {
             width: `${h.w * 100}%`,
             height: `${h.h * 100}%`,
           }}
-          title={`Click to edit ${h.label}`}
+          title={h.drag ? `Drag or click to edit ${h.label}` : `Click to edit ${h.label}`}
           aria-label={`Edit ${h.label}, currently ${h.value}`}
-          onClick={() => open(i)}
+          data-draggable={h.drag ? (h.drag.axis === 'x' ? 'x' : 'y') : undefined}
+          onClick={h.drag ? undefined : () => open(i)}
+          onPointerDown={h.drag ? (e) => onPointerDown(i, e) : undefined}
+          onPointerMove={h.drag ? onPointerMove : undefined}
+          onPointerUp={h.drag ? onPointerUp : undefined}
+          onPointerCancel={h.drag ? () => setDrag(null) : undefined}
         />
       ))}
+
+      {drag != null && (
+        <div
+          className="diagram-hotspot-drag"
+          style={{
+            left: `${(hotspots[drag.i].x + hotspots[drag.i].w / 2) * 100}%`,
+            top: `${hotspots[drag.i].y * 100}%`,
+          }}
+        >
+          {hotspots[drag.i].label}: {drag.preview}
+        </div>
+      )}
 
       {active != null && (
         <div

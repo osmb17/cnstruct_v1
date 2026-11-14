@@ -1674,6 +1674,22 @@ table.barlist .shape-img {
   border-color: var(--accent, #2563eb);
   outline: none;
 }
+.diagram-hotspot[data-draggable="x"] { cursor: ew-resize; touch-action: none; }
+.diagram-hotspot[data-draggable="y"] { cursor: ns-resize; touch-action: none; }
+.diagram-hotspot-drag {
+  position: absolute;
+  z-index: 8;
+  transform: translate(-50%, -110%);
+  padding: 4px 8px;
+  background: var(--panel, #fff);
+  border: 1px solid var(--accent, #2563eb);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
 .diagram-hotspot-editor {
   position: absolute;
   z-index: 8;

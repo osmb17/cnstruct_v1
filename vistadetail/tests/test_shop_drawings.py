@@ -1667,9 +1667,12 @@ class TestOLSectionBB:
     def bb(self):
         return _ol_page(self.VIEW)
 
-    def test_uses_the_traced_base(self):
+    def test_uses_the_sheet_linework(self):
+        # 2026-11-13: drawn from the D72A sheet's own vector paths (replacing
+        # the traced sectionb-bd72a.png overlay); the D73A trace stays gone
         import inspect as _insp
-        assert "sectionb-bd72a.png" in _insp.getsource(diagram_gen._sect_ol_bb)
+        assert "d72a_ol_sections_trace" in _insp.getsource(diagram_gen._sect_ol_bb)
+        assert "_plan_overlay_png" not in _insp.getsource(diagram_gen._sect_ol_bb)
         from pathlib import Path as _P
         diagrams = _P(diagram_gen.__file__).parent.parent / "static" / "diagrams"
         assert not (diagrams / "sectionb-bd73A.png").exists()   # wrong trace, removed
@@ -1815,32 +1818,29 @@ class TestGOLSectionGG:
 
     @pytest.mark.parametrize("ext_len", ["7", "10"])
     def test_every_anchor_sits_on_drawn_steel(self, monkeypatch, ext_len):
-        calls = []
-        orig = diagram_gen.zone
-
-        def spy(ax, name, x, y, *a, **k):
-            calls.append((name, x, y, k.get("kind")))
-            return orig(ax, name, x, y, *a, **k)
-
-        monkeypatch.setattr(diagram_gen, "zone", spy)
+        """2026-11-13: G-G replays the D72A sheet (web/d72a_ol_sections_trace.GG),
+        so the anchors are checked on the rendered ink rather than against the
+        old inch-frame constants: the two wall dots and the vertical on the
+        left wall (upper above lower above the run), the mat tags on the mat."""
+        import numpy as _np
+        from PIL import Image as _Image
         params = TEMPLATE_REGISTRY["GOL Inlet"].input_defaults()
         params["ext_length_ft"] = ext_len
         monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS", params)
-        assert diagram_gen._sect_gol_gg() is not None
-        diagram_gen.take_hotspots(); diagram_gen.take_zones()
-        t_in = diagram_gen._ol_t_in(float(ext_len), params.get("wall_thick_in", 6.0))
-        xb_l = diagram_gen._OS_CLEAR_IN + 0.5             # left bar line
-        y_mat = diagram_gen._OS_MAT_CLEAR_IN + 1.4        # mat elevation
-        got = {n: (x, y, kind) for n, x, y, kind in calls}
-        assert set(got) == {"wall_upper", "wall_lower", "wall_perimeter", "floor_across", "floor"}
-        for n in ("wall_upper", "wall_lower"):
-            assert got[n][0] == pytest.approx(xb_l - 1.6) and got[n][2] == "dot"
-        assert got["wall_perimeter"][0] == pytest.approx(xb_l)
-        for n in ("floor_across", "floor"):
-            assert got[n][1] == pytest.approx(y_mat)
-            assert t_in < got[n][0] < t_in + 35.375
-        # the top-2' tag is above the below-top tag, both on the wall
-        assert got["wall_upper"][1] > got["wall_lower"][1] > diagram_gen._OS_SLAB_MIN_IN
+        png = diagram_gen._sect_gol_gg()
+        assert png is not None
+        diagram_gen.take_hotspots(); zones = diagram_gen.take_zones()
+        assert set(zones) == {"wall_upper", "wall_lower", "wall_perimeter", "floor_across", "floor"}
+        im = _np.asarray(_Image.open(io.BytesIO(png)).convert("L")); H, W = im.shape
+        for n, z in zones.items():
+            x, y = int(z["x"] * W), int(z["y"] * H)
+            assert im[max(0, y - 4):y + 5, max(0, x - 4):x + 5].min() < 140, (n, "off ink")
+        assert zones["wall_upper"]["kind"] == zones["wall_lower"]["kind"] == "dot"
+        assert zones["wall_perimeter"]["kind"] == "vline"
+        assert abs(zones["wall_upper"]["x"] - zones["wall_lower"]["x"]) < 0.01
+        assert zones["wall_upper"]["y"] < zones["wall_lower"]["y"] < zones["wall_perimeter"]["y"]
+        assert abs(zones["floor"]["y"] - zones["floor_across"]["y"]) < 0.01
+        assert zones["wall_perimeter"]["x"] < zones["floor_across"]["x"] < zones["floor"]["x"]
 
 
 @pytest.mark.parametrize("ext_len", ["7", "10", "14", "21"])

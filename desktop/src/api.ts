@@ -1395,6 +1395,11 @@ export interface DiagramHotspot {
   y: number
   w: number
   h: number
+  // Present only when this view DRAWS a dimension line for the field: the
+  // line's two ends in 0..1 of the PNG and the inches it spans, so a pointer
+  // drag can be turned into inches. A view with no such line for the field
+  // has no drag and the label stays click-to-type.
+  drag?: { axis: 'x' | 'y'; inches: number; x0: number; y0: number; x1: number; y1: number }
 }
 
 // A named point on a rendered diagram, in 0..1 of the PNG. The backend records
