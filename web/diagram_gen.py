@@ -7518,21 +7518,39 @@ def _sect_ol_dd() -> bytes | None:
         # the inlet / outlet stubs (every path reaching outside the wall faces
         # below the frame) and the wall faces they meet ride with the floor as
         # one rigid group: the stubs sit at the floor on the sheet (y >= 452)
-        stub = (min(xs) < XLI - 0.5 or max(xs) > XRI + 0.5) and max(ys) > 452.0
-        if stub or (min(ys) < Y_BAND < max(ys) and max(xs) - min(xs) > 0.6):
+        stub = (min(xs) < XLI - 0.3 or max(xs) > XRI + 0.3) and min(ys) > 452.0 and max(ys) < 484.0
+        if stub:                                   # rides with the floor, whole
             return [((x - dT if x < XLI - 0.05 else x + dT if x > XRI + 0.05 else x) * K,
                      (y + dH) * K) for x, y in pts]
-        return [P(x, y) for x, y in pts]
+        return [P(x, y) for x, y in pts]           # everything else: point by point
     x0, x1, y0, y1 = XLO - dT, XRO + dT, Y_TOP, Y_BOT + dH
     fig, ax = _pl_setup((x1 - x0 + 108) * K, (y1 - y0 + 66) * K, "SECTION D-D — TYPE OL (D72A)")
     ax.set_xlim((x0 - 52) * K, (x1 + 56) * K); ax.set_ylim((y1 + 30) * K, (y0 - 36) * K)
     _pl_fill(ax, [P(XLO, Y_TOP), P(XLI, Y_TOP), P(XLI, Y_SLAB), P(XRI, Y_SLAB), P(XRI, 445.4),
                   P(XRO, 445.4), P(XRO, Y_BOT), P(XLO, Y_BOT)])
-    for xa, xb, ya, yb in ((XLO - 8.0, XLI, 454.76, 474.57), (XRI, XRO + 8.0, 461.9, 481.56)):
-        _pl_fill(ax, [(P(xa, 0)[0], (ya + dH) * K), (P(xb, 0)[0], (ya + dH) * K),
-                      (P(xb, 0)[0], (yb + dH) * K), (P(xa, 0)[0], (yb + dH) * K)], color="white", z=1.5)
+    # The pipe stubs: the sheet draws each as a few strokes that only read
+    # as a box together with its wavy break end. They are drawn here as ONE
+    # closed outline each from the sheet's own corners, riding with the
+    # floor, and the trace's stub strokes are skipped. Inlet through the
+    # left wall (x 240.8 .. 253.74, y 454.8 .. 474.6), outlet through the
+    # right (x 291.7 .. 304.6, y 461.9 .. 481.6); both ends drawn open where
+    # the sheet breaks them.
+    # The pipe stubs are drawn exactly as the sheet draws them (short
+    # break-ended strokes that sit BEHIND the continuous wall face), riding
+    # with the floor. Nothing is closed or added: the sheet's own strokes
+    # read as a pipe because the wall face runs across their mouth.
+    def is_stub(pts):
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        return (min(xs) < XLO - 0.3 or max(xs) > XRO + 0.3) and 452.0 < min(ys) and max(ys) < 484.0 \
+            and not (min(xs) <= XLO + 0.3 and max(xs) >= XRO - 0.3)
     for pts in TR["lines"]:
         xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        if is_stub(pts):
+            # the sheet's pen is as heavy on the pipe as on the walls; its
+            # wavy-end strokes stop a point short of the straight edges and
+            # read as one outline only at that weight
+            _pl_ln(ax, PP(pts), _PL_LW, z=3.5)
+            continue
         _pl_ln(ax, PP(pts), _PL_LW if (max(xs) - min(xs) > 30 or max(ys) - min(ys) > 30) else _PL_MED)
     for pts in TR["hidden"]:
         _pl_ln(ax, PP(pts), _PL_HID, ls=_PL_DASH)
@@ -8245,6 +8263,15 @@ def _sect_ol_bb() -> bytes | None:
         _pl_ln(ax, PP(pts), _PL_LW if (max(xs) - min(xs) > 30 or max(ys) - min(ys) > 30) else _PL_MED)
     for pts in TR["hidden"]:
         _pl_ln(ax, PP(pts), _PL_HID, ls=_PL_DASH)
+    # the sheet draws each pipe stub as a few strokes that read as a box
+    # only with its wavy break ends; close each outline on the sheet's own
+    # corners so it reads as one piece (inlet 239.6..253.74 x 454.8..474.6,
+    # outlet 291.7..306.0 x 461.9..481.6; the open end keeps the break)
+    for (xa, ya), (xb, yb), (xc, yc) in (((XLI, 455.56), (240.8, 454.76), (241.17, 473.69)),
+                                          ((XLI, 474.57), (241.17, 473.69), (240.8, 454.76)),
+                                          ((XRI, 461.89), (304.27, 462.63), (304.63, 481.56)),
+                                          ((XRI, 480.76), (304.63, 481.56), (304.27, 462.63))):
+        _pl_ln(ax, PP([(xa, ya), (xb, yb)]), _PL_MED)
     def bar(pts):
         ax.plot([q[0] for q in pts], [q[1] for q in pts], color=_REBAR, lw=1.9,
                 solid_capstyle="round", solid_joinstyle="round", zorder=5)
