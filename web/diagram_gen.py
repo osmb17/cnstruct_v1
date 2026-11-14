@@ -7549,13 +7549,18 @@ def _sect_ol_dd() -> bytes | None:
     dots([(xl, yy * K) for yy in ys])
     dots([P(x, y) for x, y in TR["dots"] if x > 251.5])
     mat = sorted(x for x, y in TR["dots"] if y > 486.0)
-    xs_bar = P(250.65, 0)[0]
+    xs_bar = P(250.65, 0)[0] + 0.0     # the sheet's left vertical bar path (x 250.65)
     zone(ax, "wall_upper", xl, ys[1] * K, kind="dot", approach="left")
     lower = [yy for yy in ys if yy > 430.87 + 24.0 * S_PT]
     i = min(len(lower) - 1, max(0, len(lower) // 2 - 1))
     zone(ax, "wall_lower", xl, lower[i] * K, kind="dot", approach="left")
-    y_run = (lower[i + 1] + lower[i + 2]) / 2 if len(lower) > i + 2 else (lower[i] + lower[-1]) / 2
-    zone(ax, "wall_perimeter", xs_bar, y_run * K, kind="vline", approach="left")
+    # the vertical's run: the sheet draws the left bar line only above the
+    # inlet crown (x 250.65, to y 455.4) and again as the foot stub below it
+    # (x 251.73, y 474.4 .. 488.3, the mat level). The stub is the one run
+    # that is drawn at every H and sits below every wall dot, so the 400
+    # tag lands there (the 2026-11-06 reading: wall marks stack 501 / 402 /
+    # 400 top-down on the left wall).
+    zone(ax, "wall_perimeter", P(251.73, 0)[0], (481.0 + dH) * K, kind="vline", approach="left")
     c = len(mat) // 2
     zone(ax, "floor_across", *P((mat[c - 1] + mat[c]) / 2, 488.0), kind="hline", approach="below")
     zone(ax, "floor", *P(mat[-1], 487.19), kind="dot", approach="below")
@@ -7725,14 +7730,103 @@ def _gol_section_gg_png(*, title: str, t_in: float, h_in: float,
 
 
 def _sect_gol_gg() -> bytes | None:
+    """GOL Section G-G (D72A), from the sheet's own linework
+    (web/d72a_ol_sections_trace.GG; 2026-11-13, replacing the hand-drawn
+    _gol_section_gg_png page, which stays for its inch-frame anchor test).
+    Live: T moves the wall faces, H opens a band in the wall run (the sheet
+    prints no H on G-G; none is added -- the box height is on C-C's sheet
+    E-E, still unregistered); end-on bars re-spaced from the rule spacings.
+    Anchors: the 2026-11-08 reading -- wall_upper / wall_lower on the
+    left-wall dots, wall_perimeter on the left bar line, floor_across on the
+    mat run, floor on a mat dot."""
+    from web.d72a_ol_sections_trace import GG as TR
     try:
         ext = float(_LIVE_PARAMS.get("ext_length_ft", 7.0))
         t_in = _ol_t_in(ext, _LIVE_PARAMS.get("wall_thick_in", 6.0))
         h_ft = float(_LIVE_PARAMS.get("y_dim_ft", 6.5))
     except (TypeError, ValueError):
         t_in, h_ft = 6.0, 6.5
-    return _gol_section_gg_png(title="SECTION G-G — TYPE GOL (D72A)", t_in=t_in,
-                               h_in=h_ft * 12.0)
+    h_in = h_ft * 12.0
+    XLO, XLI, XRI, XRO = 652.29, 658.62, 695.92, 702.24
+    Y_FRAME, Y_SLAB, Y_BOT = 242.84, 287.65, 298.19
+    S_PT = (XRI - XLI) / 35.375
+    # the sheet draws the box at its own height; H is measured frame top to
+    # slab top like the OS A-A (4" rim included in the sheet's 44.8 pt)
+    H_SHEET = (Y_SLAB - Y_FRAME) / S_PT - 4.0
+    dT = (t_in - 6.0) * S_PT
+    dH = (h_in - H_SHEET) * S_PT
+    Y_BAND = 276.5
+    K = 10.0
+    def P(x, y):
+        if x < XLI - 0.05: x -= dT
+        elif x > XRI + 0.05: x += dT
+        if y > Y_BAND: y += dH
+        return (x * K, y * K)
+    def PP(pts):
+        ys = [p[1] for p in pts]; xs = [p[0] for p in pts]
+        if min(ys) < Y_BAND < max(ys) and max(xs) - min(xs) > 0.6:
+            return [((x - dT if x < XLI - 0.05 else x + dT if x > XRI + 0.05 else x) * K,
+                     (y + dH) * K) for x, y in pts]
+        return [P(x, y) for x, y in pts]
+    x0, x1, y0, y1 = XLO - dT, XRO + dT, Y_FRAME, Y_BOT + dH
+    fig, ax = _pl_setup((x1 - x0 + 96) * K, (y1 - y0 + 58) * K, "SECTION G-G — TYPE GOL (D72A)")
+    ax.set_xlim((x0 - 48) * K, (x1 + 48) * K); ax.set_ylim((y1 + 30) * K, (y0 - 28) * K)
+    _pl_fill(ax, [P(XLO, 247.05), P(XLI, 247.05), P(XLI, Y_SLAB), P(XRI, Y_SLAB), P(XRI, 247.05),
+                  P(XRO, 247.05), P(XRO, Y_BOT), P(XLO, Y_BOT)])
+    for pts in TR["lines"]:
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        _pl_ln(ax, PP(pts), _PL_LW if (max(xs) - min(xs) > 30 or max(ys) - min(ys) > 30) else _PL_MED)
+    for pts in TR["hidden"]:
+        _pl_ln(ax, PP(pts), _PL_HID, ls=_PL_DASH)
+    def dots(pts):
+        ax.scatter([q[0] for q in pts], [q[1] for q in pts], s=24, color=_REBAR,
+                   edgecolors="white", linewidths=0.5, zorder=6)
+    for pts in TR["bars"]:
+        ax.plot([q[0] for q in PP(pts)], [q[1] for q in PP(pts)], color=_REBAR, lw=1.9,
+                solid_capstyle="round", solid_joinstyle="round", zorder=5)
+    def wall_dots(x_sheet, y0):
+        ys, y = [], y0
+        while y < y0 + 24.0 * S_PT - 0.1:
+            ys.append(y); y += 6.0 * S_PT
+        while y < Y_SLAB + dH - 1.5:
+            ys.append(y); y += 6.0 * S_PT
+        dots([(P(x_sheet, 0)[0], yy * K) for yy in ys])
+        return ys
+    left = wall_dots(654.72, 248.65); wall_dots(699.81, 248.65)
+    mat = sorted(x for x, y in TR["dots"] if y > 290.0)
+    dots([P(x, 292.17) for x in mat])
+    xl = P(654.72, 0)[0]
+    zone(ax, "wall_upper", xl, left[1] * K, kind="dot", approach="left")
+    lower = [yy for yy in left if yy > 248.65 + 24.0 * S_PT]
+    i = min(len(lower) - 1, max(0, len(lower) // 2 - 1))
+    zone(ax, "wall_lower", xl, lower[i] * K, kind="dot", approach="left")
+    y_run = (lower[i + 1] + lower[i + 2]) / 2 if len(lower) > i + 2 else (lower[i] + lower[-1]) / 2
+    zone(ax, "wall_perimeter", P(655.53, 0)[0], y_run * K, kind="vline", approach="left")
+    c = len(mat) // 2
+    zone(ax, "floor_across", *P((mat[c - 1] + mat[c]) / 2, 292.98), kind="hline", approach="below")
+    zone(ax, "floor", *P(mat[-1], 292.17), kind="dot", approach="below")
+    FS = 11.0
+    T = _in8(t_in)
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
+    Xp = lambda x: P(x, 0)[0]
+    for x in (XLO, XLI, XRI, XRO): _pl_ext(ax, [(Xp(x), (y1 + 1.5) * K), (Xp(x), (y1 + 21.0) * K)])
+    yd = (y1 + 19.0) * K
+    _pl_dim_h(ax, Xp(XLO), Xp(XLI), yd, T, hs_t, outside=True, fs=FS)
+    _pl_dim_h(ax, Xp(XLI), Xp(XRI), yd, "2'-11⅜\"", fs=FS)
+    _pl_dim_h(ax, Xp(XRI), Xp(XRO), yd, T, hs_t, outside=True, fs=FS)
+    Yv = lambda y: P(0, y)[1]
+    for y in (Y_SLAB, Y_BOT): _pl_ext(ax, [(Xp(XRO) + 12, Yv(y)), (Xp(XRO) + 130, Yv(y))])
+    _pl_dim_v(ax, Xp(XRO) + 120, Yv(Y_SLAB), Yv(Y_BOT), "10\" MIN", outside=True, side=1, fs=FS)
+    _pl_ext(ax, [(Xp(XRO) + 12, Y_FRAME * K), (Xp(XRO) + 160, Y_FRAME * K)])
+    _pl_dim_v(ax, Xp(XRO) + 150, Y_FRAME * K, Yv(257.7), "5\" MAX", outside=True, side=1, fs=FS)
+    for x, y, txt in ((667.0, 278.0, "4:1"), (687.0, 278.0, "4:1")):
+        ax.text(*P(x, y), txt, fontsize=9.5, style="italic", color=_LABEL, ha="center", va="bottom",
+                zorder=6, path_effects=_pl_halo())
+    _pl_text(ax, Xp(XLO) - 20, Yv(Y_SLAB) + 20, ["OPTIONAL", "CONST JT"], ha="right", fs=10)
+    _pl_leader(ax, (Xp(XLO) - 14, Yv(Y_SLAB) + 32), (Xp(XLO) - 6, Yv(Y_SLAB) + 32), (Xp(XLO) + 4, Yv(Y_SLAB) + 3))
+    _pl_text(ax, Xp(XRO) + 20, Y_FRAME * K - 70, ["GRATE TYPE 24"], fs=10)
+    _pl_leader(ax, (Xp(XRO) + 14, Y_FRAME * K - 58), (Xp(XRO) + 6, Y_FRAME * K - 58), (Xp(XRO) - 30, Y_FRAME * K + 3))
+    return _to_png(fig)
 
 
 # ---- GOL Section C-C (D72A), PROVISIONAL 2026-11-08 ------------------------
@@ -7920,6 +8014,11 @@ _ZB_LOW_DED_IN = 20.0      # the Z-bar's low bend sits 20" over the rise referen
 
 
 def _sect_gol_cc() -> bytes | None:
+    """GOL C-C stays the engine-drawn page (box + sloped channel with the
+    Z-bar, PROVISIONAL 2026-11-08): the D72A sheet's own C-C is the box's
+    lower part only -- its channel is on E-E, unregistered until the box-size
+    question is answered -- so a sheet replay would drop the EZ / EU tags.
+    Not redrawn in the 2026-11-13 sections batch for that reason."""
     ext, t_in, h_ft, c_in = _ol_live()
     return _gol_section_cc_png(title="SECTION C-C — TYPE GOL (D72A)", t_in=t_in,
                                h_in=h_ft * 12.0, ext_len_ft=ext, c_in=c_in)
