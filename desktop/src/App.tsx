@@ -2051,6 +2051,8 @@ export default function App() {
                               <DiagramHotspots
                                 hotspots={view.hotspots}
                                 values={values}
+                                limits={schema ? Object.fromEntries(schema.inputs.map((f) =>
+                                  [f.name, { min: f.min, max: f.max, choices: f.choices }])) : undefined}
                                 onCommit={(field, value) =>
                                   { setValues((v) => ({ ...v, [field]: value })); markEdited({ [field]: value }) }}
                               />

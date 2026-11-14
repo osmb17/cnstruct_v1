@@ -5722,7 +5722,7 @@ def _collect_hotspots(fig, tagged) -> None:
             return
         for art, spot, txt in tagged:
             bb = art.get_window_extent(renderer=rend)
-            _HOTSPOTS.append({
+            rec = {
                 "value": txt.split("=", 1)[-1].split("\n", 1)[0].strip()
                          if "=" in txt else txt.split("\n", 1)[0].strip(),
                 **spot,          # an explicit value in the spec wins
@@ -5730,7 +5730,23 @@ def _collect_hotspots(fig, tagged) -> None:
                 "y": float(max(0.0, 1 - (bb.y1 - y0) / H)),
                 "w": float((bb.x1 - bb.x0) / W),
                 "h": float((bb.y1 - bb.y0) / H),
-            })
+            }
+            # A dimension the drawing really draws for this field can be
+            # dragged: the renderer attached the dimension line's two ends
+            # (data coords) and the inches it spans, so the app can turn a
+            # pointer delta into inches. A view with no such line for the
+            # field gets no drag -- the label stays click-to-type only.
+            dl = getattr(art, "_cn_dimline", None)
+            if dl:
+                (ax0, ay0), (ax1, ay1), inches, axis = dl
+                tr = art.axes.transData
+                px0, py0 = tr.transform((ax0, ay0)); px1, py1 = tr.transform((ax1, ay1))
+                rec["drag"] = {
+                    "axis": axis, "inches": float(inches),
+                    "x0": float((px0 - x0) / W), "y0": float(1 - (py0 - y0) / H),
+                    "x1": float((px1 - x0) / W), "y1": float(1 - (py1 - y0) / H),
+                }
+            _HOTSPOTS.append(rec)
     except Exception:
         pass          # a page without hotspots still renders fine
 
@@ -6928,7 +6944,10 @@ def _pl_dim_h(ax, x0, x1, y, text, spot=None, *, outside=False, fs=_PL_FS, pad=2
     kw = dict(ha="center", va="bottom", fontsize=fs, color=_LABEL, zorder=6,
               path_effects=_pl_halo())
     if spot:
-        _hot(ax, (x0 + x1) / 2, y - 5, text, spot, fontweight="bold", **kw)
+        art = _hot(ax, (x0 + x1) / 2, y - 5, text, spot, fontweight="bold", **kw)
+        inches = _dim_text_inches(spot.get("value"), text)
+        if inches is not None:
+            art._cn_dimline = ((x0, y), (x1, y), inches, "x")
     else:
         ax.text((x0 + x1) / 2, y - 5, text, **kw)
 
@@ -6944,9 +6963,31 @@ def _pl_dim_v(ax, x, y0, y1, text, spot=None, *, outside=False, fs=_PL_FS, pad=2
     kw = dict(rotation=90, ha="right" if side < 0 else "left", va="center", fontsize=fs,
               color=_LABEL, zorder=6, path_effects=_pl_halo())
     if spot:
-        _hot(ax, x + side * 6, (y0 + y1) / 2, text, spot, fontweight="bold", **kw)
+        art = _hot(ax, x + side * 6, (y0 + y1) / 2, text, spot, fontweight="bold", **kw)
+        inches = _dim_text_inches(spot.get("value"), text)
+        if inches is not None:
+            # y runs DOWN the sheet: y0 is the top end of the line
+            art._cn_dimline = ((x, y0), (x, y1), inches, "y")
     else:
         ax.text(x + side * 6, (y0 + y1) / 2, text, **kw)
+
+
+def _dim_text_inches(spec_value, text: str):
+    """Inches a drawn dimension label stands for, or None if it cannot be read
+    (VARIES, a note). ``spec_value`` is the hotspot's prefilled value when the
+    renderer set one (feet for *_ft fields); ``text`` is the drawn label."""
+    import re as _re
+    t = text.split("=", 1)[-1].strip() if "=" in text else text.strip()
+    t = t.replace("⅛", " 1/8").replace("¼", " 1/4").replace("⅜", " 3/8").replace("½", " 1/2") \
+         .replace("⅝", " 5/8").replace("¾", " 3/4").replace("⅞", " 7/8")
+    m = _re.match(r"^\s*(?:(\d+)'\s*-?\s*)?(\d+)?(?:\s+(\d+)/(\d+))?\s*\"?\s*$", t)
+    if not m or not any(m.groups()):
+        return None
+    ft, inch, num, den = m.groups()
+    v = (float(ft) if ft else 0.0) * 12.0 + (float(inch) if inch else 0.0)
+    if num and den:
+        v += float(num) / float(den)
+    return v if v > 0 else None
 
 
 def _pl_ext(ax, pts):
@@ -7569,6 +7610,10 @@ def _sect_ol_dd() -> bytes | None:
         ys.append(y); y += 6.0 * S_PT
     while y < Y_SLAB + dH - 1.5:
         ys.append(y); y += 6.0 * S_PT
+    # the wall is cut by the inlet pipe (sheet y 454.8 .. 474.6, riding with
+    # the floor): no horizontal bar runs through the opening, so no dot there
+    in_pipe = lambda yy: 454.76 + dH - 1.0 < yy < 474.57 + dH + 1.0
+    ys = [yy for yy in ys if not in_pipe(yy)]
     xl = P(249.85, 0)[0]
     dots([(xl, yy * K) for yy in ys])
     dots([P(x, y) for x, y in TR["dots"] if x > 251.5])
