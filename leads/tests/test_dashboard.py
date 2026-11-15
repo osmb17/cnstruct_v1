@@ -174,9 +174,14 @@ def test_collector_runs_about_daily_and_backs_off_after_a_failure():
     assert bc.start() is False                                           # no database here
 
 
-def test_only_verified_sources_are_collected_automatically():
-    keys = {s.key for s in cfg.load().enabled_sources()}
-    assert keys == {"caltrans-lookahead", "caltrans-ccop"}
+def test_only_sources_that_can_run_here_are_collected_automatically():
+    from api import bid_collector as bc
+    conf = cfg.load()
+    assert bc.runnable_keys(conf, {}) == {"caltrans-lookahead", "caltrans-ccop"}      # no mailbox yet
+    mail = {k: "x" for k in ("LEADS_GMAIL_CLIENT_ID", "LEADS_GMAIL_CLIENT_SECRET", "LEADS_GMAIL_REFRESH_TOKEN")}
+    assert bc.runnable_keys(conf, mail) == {"caltrans-lookahead", "caltrans-ccop", "planetbids-email"}
+    # the bot-walled portal scrapers stay off
+    assert not any(s.verified for s in conf.sources if s.platform == "planetbids")
 
 
 def test_review_status_values_are_validated():

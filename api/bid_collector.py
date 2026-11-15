@@ -44,6 +44,23 @@ def is_due(last_ok: Optional[datetime], last_try: Optional[datetime], now: datet
     return last_try is None or now - last_try >= RETRY_AFTER
 
 
+BROWSER_PLATFORMS = frozenset({"planetbids"})     # need a real browser; not in the API image
+EMAIL_PLATFORMS = frozenset({"planetbids-email"})
+
+
+def runnable_keys(conf=None, env=os.environ) -> set[str]:
+    """Verified sources this process can actually collect. A portal that needs
+    a browser never runs here, and the email source runs only once the bid
+    mailbox credentials are configured, so a missing setup is skipped quietly
+    and does not log a failed run every day."""
+    from leads import config as cfg
+    from leads.mailbox import ENV_KEYS
+    conf = conf or cfg.get()
+    have_mail = all(env.get(k, "").strip() for k in ENV_KEYS)
+    return {s.key for s in conf.enabled_sources()
+            if s.platform not in BROWSER_PLATFORMS and (s.platform not in EMAIL_PLATFORMS or have_mail)}
+
+
 def _last_runs(conn) -> tuple[Optional[datetime], Optional[datetime]]:
     with conn.cursor() as cur:
         cur.execute("SELECT max(created_at) FILTER (WHERE error = ''), max(created_at) FROM bid_lead_runs")
@@ -67,7 +84,7 @@ def collect_if_due(now: Optional[datetime] = None) -> str:
         try:
             if not is_due(*_last_runs(c), now):    # it finished while we waited for the lock
                 return "fresh"
-            code = worker.run(dry_run=False, include_unverified=False)
+            code = worker.run(dry_run=False, include_unverified=False, keys=runnable_keys())
             return "ran" if code == 0 else "alerts"
         finally:
             with c.cursor() as cur:
