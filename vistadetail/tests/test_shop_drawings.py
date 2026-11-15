@@ -102,18 +102,19 @@ class TestGallery:
         assert notch["png"] != complete_section(span_ft=12, height_ft=10, paving_notch="Yes")["png"]
 
     def test_single_box_invert_page_is_the_flat_invert_only(self):
-        # Owner, 2026-11-14: only the flat invert is live; every picker value
-        # draws the same flat page
-        def invert_section(profile):
+        # Owner, 2026-11-14: only the flat invert is live and the Invert
+        # Profile picker is gone; an old saved job that still carries one
+        # loads and draws the same flat page
+        assert "invert_profile" not in {f.name for f in TEMPLATE_REGISTRY["Box Culvert"].inputs}
+
+        def invert_section(**extra):
             gallery = diagram_gallery.render_gallery("Box Culvert", {
-                "span_ft": 8, "height_ft": 6, "max_earth_cover_ft": 10,
-                "invert_profile": profile,
-            })
+                "span_ft": 8, "height_ft": 6, "max_earth_cover_ft": 10, **extra})
             return next(view for view in gallery if view["name"] == "Invert Profile (D80)")
 
-        flat = invert_section("Flat")["png"]
-        for profile in ("V", "Trapezoidal", "Sloped"):
-            assert invert_section(profile)["png"] == flat, profile
+        flat = invert_section()
+        assert flat["name"] == "Invert Profile (D80)"
+        assert invert_section(invert_profile="V")["png"] == flat["png"]
 
     def test_alternative_inverts_sheet_is_parked_not_deleted(self):
         # Waldo, 2026-11-07: the Invert Profile page carries the job's own
@@ -134,11 +135,9 @@ class TestGallery:
             diagram_gen.take_zones()
         assert png[:8] == b"\x89PNG\r\n\x1a\n"
 
-    @pytest.mark.parametrize('profile', ['Flat', 'V', 'Trapezoidal', 'Sloped'])
-    def test_inverts_accept_string_form_values(self, profile):
+    def test_inverts_accept_string_form_values(self):
         gallery = diagram_gallery.render_gallery('Box Culvert', {
             'span_ft': '8', 'height_ft': '6', 'max_earth_cover_ft': '10',
-            'invert_profile': profile,
         })
         views = {v['name']: v for v in gallery}
         for name in ('Invert Profile (D80)',):
@@ -1306,7 +1305,7 @@ def test_invert_span_is_dimensioned_between_the_inside_faces(monkeypatch, span, 
 
     monkeypatch.setattr(diagram_gen, "_pl_dim_h", spy)
     monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS", dict(
-        span_ft=span, height_ft=height, max_earth_cover_ft=10, invert_profile=profile))
+        span_ft=span, height_ft=height, max_earth_cover_ft=10))
     assert diagram_gen._sect_box_culvert_invert() is not None
     spots = diagram_gen.take_hotspots(); diagram_gen.take_zones()
     g = diagram_gen._inv_geometry(profile.lower(), span, height)
@@ -1322,20 +1321,18 @@ def test_invert_span_is_dimensioned_between_the_inside_faces(monkeypatch, span, 
     assert h["drag"]["axis"] == "y" and h["drag"]["inches"] == pytest.approx(height * 12)
 
 
-def test_invert_span_stays_a_clickable_input_on_every_profile(monkeypatch):
-    # the span label was a hotspot before; it must stay one, V base included
-    for prof in ("Flat", "V", "Trapezoidal", "Sloped"):
-        monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS",
-                            dict(span_ft=8, height_ft=6, max_earth_cover_ft=10, invert_profile=prof))
-        assert diagram_gen._sect_box_culvert_invert() is not None
-        spots = diagram_gen.take_hotspots()
-        diagram_gen.take_zones()
-        assert any((s.get("field") or s.get("name")) == "span_ft" for s in spots), prof
+def test_invert_span_stays_a_clickable_input(monkeypatch):
+    # the span label was a hotspot before; it must stay one
+    monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS",
+                        dict(span_ft=8, height_ft=6, max_earth_cover_ft=10))
+    assert diagram_gen._sect_box_culvert_invert() is not None
+    spots = diagram_gen.take_hotspots()
+    diagram_gen.take_zones()
+    assert any((s.get("field") or s.get("name")) == "span_ft" for s in spots)
 
 
-@pytest.mark.parametrize("profile", ["Flat", "V", "Trapezoidal", "Sloped"])
 @pytest.mark.parametrize("span,height,cover", [(5, 3, 10), (8, 6, 10), (14, 8, 20)])
-def test_invert_profile_sheet_carries_t1_t2_and_span(monkeypatch, profile, span, height, cover):
+def test_invert_profile_sheet_carries_t1_t2_and_span(monkeypatch, span, height, cover):
     """Waldo, 2026-11-07: the Invert Profile page shows T1, T2 and S, with
     the D80 values for the job (same row as its H and T3)."""
     import io as _io, contextlib as _cl
@@ -1352,7 +1349,7 @@ def test_invert_profile_sheet_carries_t1_t2_and_span(monkeypatch, profile, span,
 
     monkeypatch.setattr(matplotlib.axes.Axes, "text", spy)
     monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS", dict(
-        span_ft=span, height_ft=height, max_earth_cover_ft=cover, invert_profile=profile))
+        span_ft=span, height_ft=height, max_earth_cover_ft=cover))
     assert diagram_gen._sect_box_culvert_invert() is not None
     diagram_gen.take_hotspots(); diagram_gen.take_zones()
     f = diagram_gen.fmt_inches
@@ -1398,13 +1395,12 @@ def test_drawing_dimensions_write_the_zero_inch(total, expect):
 
 
 @pytest.mark.parametrize("span,height", [(5, 3), (8, 6), (14, 9)])
-def test_sloped_invert_profile_shows_its_t3(monkeypatch, span, height):
+def test_invert_profile_shows_its_t3(monkeypatch, span, height):
     from vistadetail.engine.rules.box_culvert_rules import _bc_lookup
     with contextlib.redirect_stdout(io.StringIO()):
         row = _bc_lookup(span, height, 10, ReasoningLogger(sheet=None))
     texts, _ = _render_texts(monkeypatch, diagram_gen._sect_box_culvert_invert,
-                             span_ft=span, height_ft=height, max_earth_cover_ft=10,
-                             invert_profile="Sloped")
+                             span_ft=span, height_ft=height, max_earth_cover_ft=10)
     assert f"T3 = {diagram_gen._fmt_dim(row['T3'])}" in texts
 
 
@@ -1416,7 +1412,7 @@ def test_no_d80_drawing_writes_a_bare_fraction_after_the_feet(monkeypatch):
     for (span, h, c) in sorted(_D80):
         for fn, extra in ((diagram_gen._sect_box_culvert_typical, {}),
                           (diagram_gen._sect_box_culvert_overlay, {"paving_notch": "Yes"}),
-                          (diagram_gen._sect_box_culvert_invert, {"invert_profile": "Flat"})):
+                          (diagram_gen._sect_box_culvert_invert, {})):
             texts, _ = _render_texts(monkeypatch, fn, span_ft=span, height_ft=h,
                                      max_earth_cover_ft=c, **extra)
             assert not [t for t in texts if bare.search(t)], (span, h, c)

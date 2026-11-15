@@ -10709,8 +10709,8 @@ def _sect_box_culvert_invert() -> bytes | None:
     from vistadetail.engine.rules.box_culvert_rules import _bc_lookup
     from vistadetail.engine.reasoning_logger import ReasoningLogger
     # Owner, 2026-11-14: only the FLAT invert is live; the V / trapezoidal /
-    # sloped sketches are not offered, so the page draws flat whatever the
-    # invert_profile picker says (_inv_geometry still knows the other three).
+    # sloped sketches are not offered and the invert_profile input is gone
+    # (_inv_geometry still knows the other three).
     profile = "flat"
     try:
         span = float(_LIVE_PARAMS.get("span_ft", 8))

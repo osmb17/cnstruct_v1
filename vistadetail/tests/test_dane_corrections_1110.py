@@ -176,8 +176,7 @@ def test_junction_has_no_type_8(manhole):
 
 # -- 5. D80 invert labels -------------------------------------------------------
 
-@pytest.mark.parametrize("profile", ["Flat", "V", "Sloped", "Trapezoidal"])
-def test_d80_invert_t1_h_t3_read_horizontally(monkeypatch, profile):
+def test_d80_invert_t1_h_t3_read_horizontally(monkeypatch):
     from matplotlib.axes import Axes
     from web import diagram_gen
     seen = {}
@@ -191,7 +190,6 @@ def test_d80_invert_t1_h_t3_read_horizontally(monkeypatch, profile):
 
     monkeypatch.setattr(Axes, "text", spy)
     params = TEMPLATE_REGISTRY["Box Culvert"].input_defaults()
-    params["invert_profile"] = profile
     monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS", params)
     assert diagram_gen._sect_box_culvert_invert() is not None
     diagram_gen.take_hotspots(); diagram_gen.take_zones()
