@@ -125,6 +125,26 @@ def _section_chart(template_name: str, template, params_raw: dict) -> list[tuple
         return []
 
 
+def _trim_to_ink(png: bytes, pad_frac: float = 0.03) -> bytes:
+    """The PNG cropped to its drawn content plus a small margin; the original
+    when it cannot be read or is blank."""
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(png)).convert("RGB")
+        gray = im.convert("L").point(lambda v: 255 if v < 245 else 0)
+        box = gray.getbbox()
+        if not box:
+            return png
+        w, h = im.size
+        px, py = int(w * pad_frac), int(h * pad_frac)
+        box = (max(0, box[0] - px), max(0, box[1] - py), min(w, box[2] + px), min(h, box[3] + py))
+        out = io.BytesIO()
+        im.crop(box).save(out, format="PNG")
+        return out.getvalue()
+    except Exception:
+        return png
+
+
 def make_pdf(bars, template_name: str, job_info: dict | None = None,
              params_raw: dict | None = None, template=None,
              business: dict | None = None, *, as_story: bool = False,
@@ -356,7 +376,11 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     # Every drawing this structure has, in sheet order: the page-1 detail is the
     # first of them, and the marked-up shop sheets at the back are the whole set.
     _params_diag = diagram_gallery.add_diagram_annotations(params_raw or {})
-    _gallery = diagram_gallery.render_gallery(template_name, _params_diag)
+    # the export set: an old 2D detail a sheet page now covers is left out,
+    # and page 1 shows the first drawing the export keeps (2026-11-15)
+    _gallery = diagram_gallery.export_views(
+        template_name, diagram_gallery.render_gallery(template_name, _params_diag))
+    _headline = diagram_gallery.export_headline(_gallery)
 
     if params_raw and template:
         # Fields the header already says, or that a filled-in ring schedule
@@ -406,12 +430,20 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         # The live diagram already labels its own fields (X, T, ...), so the
         # PDF only lists what the drawing does NOT show: the remaining inputs
         # and the computed geometry, stacked quietly to the left.
-        _diag_png = next((v["png"] for v in _gallery
-                          if v["kind"] == "detail"), None)
+        _diag_png = _headline["png"] if _headline else None
+        if _diag_png and _headline.get("kind") != "detail":
+            # a sheet page carries wide margins for its tags; page 1 has no
+            # tags, so it gets the drawing trimmed to its ink
+            _diag_png = _trim_to_ink(_diag_png)
         if _diag_png:
-            shown = set(getattr(diagram_gen, "_FIELD_LABELS", {})
-                        .get(diagram_gen.diagram_key(template_name, _params_diag),
-                             {}).keys())
+            # the fields the page-1 drawing labels itself: the 2D detail's
+            # label table, or the clickable values of the sheet page shown
+            if _headline.get("kind") == "detail":
+                shown = set(getattr(diagram_gen, "_FIELD_LABELS", {})
+                            .get(diagram_gen.diagram_key(template_name, _params_diag),
+                                 {}).keys())
+            else:
+                shown = {h.get("field") for h in (_headline.get("hotspots") or [])}
             side = ([(l, v) for f, l, v in entries if f not in shown]
                     + computed)
 
