@@ -2700,183 +2700,224 @@ def _cage_vert_count_for_drawing(live: dict) -> int:
 
 
 def _diag_circular_cage() -> bytes:
-    """Circular Cage — live elevation + plan.
+    """Circular Cage — live elevation + plan, in the sheet pages' pen weights
+    (2026-11-14 glow-up; owner: "a little glow up to the circular cages" and
+    "add in visuals for z and u rack braces").
 
-    Left: elevation of the cage in the hole — verts inset by cover, transverse
-    steel drawn per type (T3/T13 rings as bands, spiral as a helix), top and
-    bottom clearances ticked, depth dimension.
-    Right: plan — hole circle, cage OD circle, the actual number of vert dots.
+    Elevation (N.T.S.: depth and diameter are scaled apart so a deep, narrow
+    cage still reads): the hole dashed over a concrete tint, the two side
+    verticals you see in elevation (Waldo 7-18), every ring where the
+    barlist places it (or the spiral as a helix), the rack braces drawn the
+    way the engine bends them -- the U-bar as a top run with its legs down
+    the verticals, the Z-bar as two flats and a 45 degree crank (C = H x
+    sqrt 2) with its tail -- and the optional bottom J-hook. Plan: the hole,
+    the cage ring at OD = hole - 2 x cover, the braces crossing it. No
+    vertical-bar dots on the plan (their placement is the detailer's call,
+    Waldo 7-17). Depth and Hole Dia drag; the clearances, cover, brace leg
+    and each ring zone are click-to-edit.
     """
-    depth_ft = float(_LIVE_PARAMS.get("cage_depth_ft", 5.0))
-    dia_ft   = float(_LIVE_PARAMS.get("hole_diameter_ft", 3.0))
-    top_c    = float(_LIVE_PARAMS.get("top_clear_in", 3.0))
-    bot_c    = float(_LIVE_PARAMS.get("bot_clear_in", 3.0))
-    sp_in    = float(_LIVE_PARAMS.get("ring_spacing_in", 16.0))
-    n_vert   = _cage_vert_count_for_drawing(_LIVE_PARAMS)
-    ttype    = str(_LIVE_PARAMS.get("transverse_type", "T3 Rings"))
-    rsize    = str(_LIVE_PARAMS.get("ring_bar_size", "#5"))
-    braces   = int(float(_LIVE_PARAMS.get("brace_count", 2)))
+    P_ = _LIVE_PARAMS
+    def num(k, d):
+        try:
+            v = P_.get(k, d)
+            return float(d if v in (None, "") else v)
+        except (TypeError, ValueError):
+            return float(d)
+    depth_ft, dia_ft = num("cage_depth_ft", 5.0), num("hole_diameter_ft", 3.0)
+    top_c, bot_c = num("top_clear_in", 3.0), num("bot_clear_in", 3.0)
+    cover = num("cover_in", 3.0)
+    sp_in = num("ring_spacing_in", 16.0)
+    n_vert = _cage_vert_count_for_drawing(P_)
+    ttype = str(P_.get("transverse_type", "T3 Rings"))
+    rsize = str(P_.get("ring_bar_size", "#5"))
+    braces = max(0, int(num("brace_count", 2)))
+    btype = str(P_.get("brace_type", "U-bar"))
+    b_leg = num("brace_leg_in", 12.0)
+    b_fac = num("brace_step_factor", 0.25)
+    hook = str(P_.get("vert_hook", "None")) == "180 J-hook bottom"
+    hook_leg = num("vert_hook_leg_in", 0.0)
 
-    depth_in = depth_ft * 12
-    dia_in   = dia_ft * 12
-    OD_in    = dia_in - 6.0            # 2 x 3" cover (gold)
+    depth_in, dia_in = depth_ft * 12.0, dia_ft * 12.0
+    OD_in = max(dia_in - 2.0 * cover, 1.0)
+    run_in = max(depth_in - top_c - bot_c, 1.0)
 
-    # Elevation drawing space: height fixed, width from aspect (clamped).
-    H = 4.6
-    Wd = max(1.3, min(3.4, H * dia_in / max(depth_in, 1.0)))
-    x0 = 0.0
-    cover_dx = Wd * (3.0 / max(dia_in, 1.0))
-    vt = H * (top_c / max(depth_in, 1.0))       # top clearance in drawing units
-    vb = H * (bot_c / max(depth_in, 1.0))
-    cage_l, cage_r = x0 + cover_dx, x0 + Wd - cover_dx
-    cage_t, cage_b = H - vt, vb
+    # -- canvas: elevation height fixed, width from the cage's aspect (clamped) --
+    EH = 900.0
+    EW = max(260.0, min(640.0, EH * dia_in / max(depth_in, 1.0)))
+    sy, sx = EH / max(depth_in, 1.0), EW / max(dia_in, 1.0)
+    ex0, ey0 = 300.0, 170.0                        # hole's top-left corner
+    PR = 300.0                                     # plan: hole radius
+    pcx, pcy = ex0 + EW + 640.0, ey0 + EH / 2.0
+    W, Hc = pcx + PR + 300.0, ey0 + EH + 330.0
+    fig, ax = _pl_setup(W, Hc, "CIRCULAR CAGE — ELEVATION AND PLAN")
+    X = lambda xi: ex0 + xi * sx                  # inches across the hole -> canvas
+    Y = lambda yi: ey0 + yi * sy                  # inches down from the top -> canvas
 
-    fig, ax = _fig(8.6, 6.0)
-    ax.set_xlim(-1.7, Wd + 6.4)
-    ax.set_ylim(-2.05, H + 1.35)
+    # -- elevation: hole --------------------------------------------------------
+    xl_h, xr_h, yt_h, yb_h = X(0), X(dia_in), Y(0), Y(depth_in)
+    _pl_fill(ax, [(xl_h, yt_h), (xr_h, yt_h), (xr_h, yb_h), (xl_h, yb_h)])
+    _pl_ln(ax, [(xl_h, yt_h), (xr_h, yt_h), (xr_h, yb_h), (xl_h, yb_h), (xl_h, yt_h)], _PL_MED, ls=_PL_DASH)
+    cl, cr = X(cover), X(dia_in - cover)
+    ct, cb = Y(top_c), Y(depth_in - bot_c)
+    bar = dict(color=_REBAR, solid_capstyle="round", solid_joinstyle="round")
+    for vx in (cl, cr):
+        ax.plot([vx, vx], [ct, cb], lw=2.6, zorder=5, **bar)
+    if hook:                                       # 180 J-hook at the bottom
+        r = max(10.0, 2.5 * 0.625 * sx)
+        leg = (hook_leg if hook_leg > 0 else 6.0) * sy
+        for vx, d in ((cl, 1), (cr, -1)):
+            th = [math.pi * k / 16 for k in range(17)]
+            ax.plot([vx + d * r - d * r * math.cos(t) for t in th], [cb + r * math.sin(t) for t in th],
+                    lw=2.6, zorder=5, **bar)
+            ax.plot([vx + 2 * d * r] * 2, [cb, cb - leg], lw=2.6, zorder=5, **bar)
 
-    # Hole (dashed — excavation, not formed)
-    ax.add_patch(mpatches.Rectangle((x0, 0), Wd, H, fill=False, ec=_OUTLINE,
-                                    lw=1.4, linestyle=(0, (5, 3)), zorder=2))
-    # Cage sides: the two longitudinal bars you actually see in elevation. The
-    # interior verts sit behind the rings and aren't drawn — dropping them
-    # declutters the grid look and matches a real shop elevation (Waldo 7-18).
-    for vx in (cage_l, cage_r):
-        ax.plot([vx, vx], [cage_b, cage_t], color=_REBAR, lw=2.2, zorder=4)
-
-    # Transverse steel — true ring positions, so the tight top zone reads as
-    # a tight cluster instead of an evenly-spread stack.  Positions come from
-    # the same placement the barlist counts from, so the drawing and the
-    # quantity cannot disagree.
-    run_in  = max(depth_in - top_c - bot_c, 1.0)
-    sched   = str(_LIVE_PARAMS.get("ring_schedule", "") or "").strip()
-    ring_ys: list[float] = []
-    zone_of: list[int] = []
+    # -- transverse steel where the barlist places it --------------------------
+    sched = str(P_.get("ring_schedule", "") or "").strip()
+    ring_ys, zone_of, zones = [], [], [(None, sp_in)]
     try:
-        from vistadetail.engine.rules.cage_rules import (
-            parse_ring_schedule, ring_positions)
+        from vistadetail.engine.rules.cage_rules import parse_ring_schedule, ring_positions
         if sched:
             zones = parse_ring_schedule(sched)
         else:
-            zone_len = float(_LIVE_PARAMS.get("top_zone_len_in", 0.0))
-            zone_sp  = float(_LIVE_PARAMS.get("top_zone_spacing_in", 3.0))
-            if zone_len > 0:
-                zones = [(int(zone_len // zone_sp) + 1, zone_sp), (None, sp_in)]
-            else:
-                zones = [(None, sp_in)]
+            zl, zs = num("top_zone_len_in", 0.0), num("top_zone_spacing_in", 3.0)
+            zones = [(int(zl // zs) + 1, zs), (None, sp_in)] if zl > 0 else [(None, sp_in)]
         for pos_in, _sp, zi in ring_positions(zones, run_in):
-            if pos_in > run_in + 1e-6:
-                continue                       # schedule overruns the cage
-            ring_ys.append(cage_t - (cage_t - cage_b) * (pos_in / run_in))
-            zone_of.append(zi)
+            if pos_in <= run_in + 1e-6:
+                ring_ys.append(Y(top_c + pos_in)); zone_of.append(zi)
     except Exception:
-        ring_ys = []                           # unreadable schedule — fall back
-
-    n_bands = max(2, min(16, int(run_in / max(sp_in, 1.0)) + 1))
+        ring_ys = []
     if ttype == "Spiral":
-        # Helix: slanted lines front, dashed return lines back
-        step = (cage_t - cage_b) / n_bands
-        for i in range(n_bands):
-            y = cage_b + i * step
-            ax.plot([cage_l, cage_r], [y, y + step * 0.55], color=_OUTLINE, lw=1.5, zorder=5)
-            ax.plot([cage_r, cage_l], [y + step * 0.55, y + step], color=_OUTLINE,
-                    lw=0.8, alpha=0.45, linestyle=(0, (4, 3)), zorder=3)
-    elif ring_ys:
-        # Clean single ring lines (the faint shadow line under each read as a
-        # blurry double — removed, Waldo 7-18), drawn where they really land.
-        for y in ring_ys:
-            ax.plot([cage_l, cage_r], [y, y], color=_OUTLINE, lw=1.5, zorder=5)
-        # Bracket + count for each zone, off the right edge of the cage
-        for zi in sorted(set(zone_of)):
-            ys = [y for y, z in zip(ring_ys, zone_of) if z == zi]
-            if len(ys) < 1:
-                continue
-            n, sp = len(ys), zones[zi][1]
-            xb = cage_r + 0.16
-            ax.plot([xb, xb], [min(ys), max(ys)], color=_DIM, lw=0.9, zorder=6)
-            for yy in (min(ys), max(ys)):
-                ax.plot([xb - 0.05, xb + 0.05], [yy, yy], color=_DIM, lw=0.9, zorder=6)
-            # Clickable: editing a zone rewrites just that zone of the
-            # schedule string, so the drawing is an input, not only a picture.
-            _hot(ax, xb + 0.10, (min(ys) + max(ys)) / 2, f"{n}@{sp:g}",
-                 _hs("ring_schedule", mode="zone", label=f"Zone {zi + 1}",
-                     zone_index=zi),
-                 color=_DIM, fontsize=7.5, ha="left", va="center", zorder=6)
+        n = max(2, min(40, int(run_in / max(sp_in, 1.0))))
+        step = (cb - ct) / n
+        for i in range(n):
+            y = ct + i * step
+            ax.plot([cl, cr], [y, y + step * 0.5], lw=1.7, zorder=4, **bar)
+            ax.plot([cr, cl], [y + step * 0.5, y + step], color=_REBAR, lw=1.0, ls=_PL_DASH,
+                    alpha=0.55, zorder=3)
     else:
-        for i in range(n_bands):
-            y = cage_b + (cage_t - cage_b) * (i / max(n_bands - 1, 1))
-            ax.plot([cage_l, cage_r], [y, y], color=_OUTLINE, lw=1.5, zorder=5)
-
-    # Bar tags (2D coverage, 2026-11-11). Verticals: the elevation's left
-    # side bar, low. The rings / spiral are tagged on the PLAN's cage circle
-    # below (in elevation every way in to a ring crosses a vertical first).
-    # Rack braces are not drawn, so they carry no tag.
-    zone(ax, "cage_vert", cage_l, cage_b + 0.30 * (cage_t - cage_b),
-         kind="vline", approach="left")
-
-    # Clearance ticks
-    # Clearance callouts. The real gap (e.g. 3" of 6'-0") is too small to
-    # dimension to scale — a <-> arrow collapses into an X — so mark the two
-    # faces with short ticks and label the gap with a leader off to the side.
-    xt = x0 - 0.30
-    for yy, cc, edge in ((cage_t, top_c, H), (cage_b, bot_c, 0.0)):
-        for yv in (edge, yy):                       # tick at hole face + cage end
-            ax.plot([xt - 0.12, xt + 0.12], [yv, yv], color=_DIM, lw=1.1, zorder=4)
-        ax.plot([xt, xt], [edge, yy], color=_DIM, lw=0.9, zorder=4)
-        ylab = edge + (0.5 if edge == 0.0 else -0.5)   # push label into open space
-        ax.annotate(f'{cc:g}" clr', xy=(xt, (edge + yy) / 2), xytext=(x0 - 1.05, ylab),
-                    ha="center", va="center", fontsize=7.5, color=_LABEL,
-                    arrowprops=dict(arrowstyle="-", color=_DIM, lw=0.7),
-                    bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="none", alpha=0.95))
-
-    # Depth + diameter dims (use the name, not the phi symbol — Waldo 7-17)
-    _ext_dim_v(ax, 0, H, x0 + Wd, x0 + Wd + 0.62, _aug_label("Depth"))
-    # below=True + extra drop so the "Hole Dia" label clears the dim line
-    # instead of crowding it (Waldo: label sat right on top of the arrow).
-    _ext_dim_h(ax, x0, x0 + Wd, 0, -0.75, _aug_label("Hole Dia"), below=True)
-    ax.text(x0 + Wd / 2, H + 0.42, "ELEVATION", ha="center", va="bottom",
-            fontsize=8, color=_LABEL, fontweight="bold")
-
-    # ── Plan (right) ─────────────────────────────────────────────────────
-    r = 1.55
-    cx, cy = Wd + 3.7, H / 2 + 0.15
-    r_cage = r * OD_in / max(dia_in, 1.0)
-    ax.add_patch(mpatches.Circle((cx, cy), r, fill=False, ec=_OUTLINE, lw=1.4,
-                                 linestyle=(0, (5, 3)), zorder=2))
-    ax.add_patch(mpatches.Circle((cx, cy), r_cage, fc="none", ec=_OUTLINE, lw=2.0, zorder=3))
-    zone(ax, "cage_tie", cx - 0.7071 * r_cage, cy - 0.7071 * r_cage, approach="below-left")
-    # NOTE: no vert-bar dots on the plan — the count is an input but their exact
-    # placement around the ring is the detailer's call, so we don't imply it
-    # (Waldo 7-17). The cage OD ring + the "N verts" count below say enough.
-    # OD dimension across the cage circle
-    ax.annotate("", xy=(cx + r_cage, cy), xytext=(cx - r_cage, cy),
-                arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.9, mutation_scale=8))
-    ax.text(cx, cy - 0.24, f"OD {_ftin(OD_in / 12)}", ha="center", va="top",
-            fontsize=7.5, color=_LABEL,
-            bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.9))
-    ax.text(cx, cy + r + 0.34, "PLAN", ha="center", va="bottom",
-            fontsize=8, color=_LABEL, fontweight="bold")
-    ax.text(cx, cy + r + 0.02, f"{n_vert} verts", ha="center", va="bottom",
-            fontsize=7, color="#666")
-
-    # Callout line
-    trans = ("Spiral" if ttype == "Spiral" else ttype.replace(" Rings", " rings"))
-    unit = "pitch" if ttype == "Spiral" else "oc"
+        ys = ring_ys or [ct + (cb - ct) * i / max(int(run_in / max(sp_in, 1.0)), 1)
+                         for i in range(int(run_in / max(sp_in, 1.0)) + 1)]
+        for y in ys:
+            ax.plot([cl, cr], [y, y], lw=1.7, zorder=4, **bar)
+    # each ring zone: a bracket off the cage and its count @ spacing, click to edit
     if ttype != "Spiral" and ring_ys:
-        # Say the schedule that was actually drawn, not a spacing field the
-        # schedule superseded.
-        _z = ", ".join(f'{sum(1 for q in zone_of if q == zi)}@{zones[zi][1]:g}"'
-                       for zi in sorted(set(zone_of)))
-        note = f'{trans} {rsize} {_z}'
+        xb = xr_h + 34.0
+        for zi in sorted(set(zone_of)):
+            zy = [y for y, z in zip(ring_ys, zone_of) if z == zi]
+            _pl_ln(ax, [(xb, min(zy)), (xb, max(zy))], _PL_THIN, color=_DIM)
+            for yy in (min(zy), max(zy)):
+                _pl_ln(ax, [(xb - 8, yy), (xb + 8, yy)], _PL_THIN, color=_DIM)
+                _pl_ext(ax, [(cr + 6, yy), (xb - 10, yy)])
+            _hot(ax, xb + 14, (min(zy) + max(zy)) / 2, f'{len(zy)} @ {zones[zi][1]:g}"',
+                 _hs("ring_schedule", mode="zone", label=f"Zone {zi + 1}", zone_index=zi),
+                 ha="left", va="center", fontsize=10, color=_LABEL, fontweight="bold",
+                 zorder=6, path_effects=_pl_halo())
+
+    # -- rack braces, bent as the engine bends them ----------------------------
+    brace_lab = None
+    # a brace sits in a gap between two rings (on a ring it reads as a thick ring)
+    rys = sorted(ring_ys)
+    gaps = [((p_ + q_) / 2, q_ - p_) for p_, q_ in zip(rys, rys[1:]) if q_ - p_ > 40]
+    if gaps and ttype != "Spiral":
+        g_ = min(gaps, key=lambda g: abs(g[0] - (ct + 0.33 * (cb - ct))))
+        y_br = g_[0] - 0.22 * g_[1]
     else:
-        note = f'{trans} {rsize} @ {sp_in:g}" {unit}'
-    note += f'   ·   {braces} rack brace{"s" if braces != 1 else ""}'
-    ax.text((x0 + Wd + cx) / 2 - 0.4, -1.75, note, ha="center", va="center",
-            fontsize=8, color=_LABEL, fontweight="bold")
+        y_br = ct + (cb - ct) * 0.30
+    if braces:
+        inset = 7.0                                    # sit just inside the verticals
+        bl, br = cl + inset, cr - inset
+        if btype == "Z-bar":
+            from vistadetail.engine.rules.cage_rules import z_brace_dims
+            zd = z_brace_dims(OD_in - 1.0, b_leg, run_in, b_fac)
+            hs_, hx = zd["H"] * sy, min(zd["H"] * sx, (br - bl) * 0.8)
+            y1 = y_br
+            y2 = min(y1 + hs_, cb - 20)
+            xm = (bl + br) / 2
+            pts = [(bl, y1), (xm - hx / 2, y1), (xm + hx / 2, y2), (br, y2), (br, min(y2 + zd["K"] * sy, cb))]
+            ax.plot([p[0] for p in pts], [p[1] for p in pts], lw=2.2, zorder=6, **bar)
+            # the crank: H, and C = H x sqrt 2 (the a^2 + b^2 = c^2 leg)
+            xs_ = xm - hx / 2 - 22
+            _pl_ext(ax, [(xm + hx / 2 - 6, y2), (xs_ - 10, y2)])
+            _junc_fixed(_pl_dim_v, ax, xs_, y1, y2, f"H = {fmt_inches(zd['H'])}", spot=None,
+                        side=-1, fs=9.5, outside=(y2 - y1) < 60)
+            ax.text(xm + 12, (y1 + y2) / 2 - 8, f"C = H\u221a2\n= {fmt_inches(zd['C'])}", ha="left",
+                    va="center", fontsize=9.5, color=_LABEL, zorder=7, linespacing=1.15,
+                    path_effects=_pl_halo())
+            brace_lab = ((bl + xm - hx / 2) / 2, y1)
+        else:
+            yb = y_br
+            leg = min(b_leg * sy, (cb - yb) * 0.9)
+            pts = [(bl, yb + leg), (bl, yb), (br, yb), (br, yb + leg)]
+            ax.plot([p[0] for p in pts], [p[1] for p in pts], lw=2.2, zorder=6, **bar)
+            xd = xl_h - 40
+            _pl_ext(ax, [(bl - 6, yb), (xd - 10, yb)]); _pl_ext(ax, [(bl - 6, yb + leg), (xd - 10, yb + leg)])
+            lv = fmt_inches(b_leg)
+            _junc_fixed(_pl_dim_v, ax, xd, yb, yb + leg, f"LEG = {lv}",
+                        spot=_hs("brace_leg_in", label="Brace leg", value=f"{b_leg:g}"),
+                        side=-1, fs=9.5, outside=leg < 60)
+            brace_lab = ((bl + br) / 2, yb)
+        # steel is named by its bar tag (cage_brace), not a feature label
 
-    _axes_compass(ax, -1.35, -1.0)
-    _title(ax, "CIRCULAR CAGE -- ELEVATION + PLAN")
+    # -- elevation dimensions ----------------------------------------------------
+    hv = _fmt_dim_value("cage_depth_ft", depth_ft)
+    _pl_ext(ax, [(xr_h + 6, yt_h), (xr_h + 210, yt_h)]); _pl_ext(ax, [(xr_h + 6, yb_h), (xr_h + 210, yb_h)])
+    _pl_dim_v(ax, xr_h + 200, yt_h, yb_h, f"DEPTH = {fmt_inches(depth_in)}",
+              _hs("cage_depth_ft", label="Depth", value=hv), side=1, fs=11.0)
+    dv = _fmt_dim_value("hole_diameter_ft", dia_ft)
+    _pl_ext(ax, [(xl_h, yb_h + 6), (xl_h, yb_h + 100)]); _pl_ext(ax, [(xr_h, yb_h + 6), (xr_h, yb_h + 100)])
+    _pl_dim_h(ax, xl_h, xr_h, yb_h + 90, f"HOLE DIA = {fmt_inches(dia_in)}",
+              _hs("hole_diameter_ft", label="Hole Dia", value=dv), fs=11.0)
+    xc_ = xl_h - 40
+    for (ya, yb_, val, fld, lab) in ((yt_h, ct, top_c, "top_clear_in", "Top clear"),
+                                     (cb, yb_h, bot_c, "bot_clear_in", "Bottom clear")):
+        _pl_ext(ax, [(xc_ - 10, ya), (cl - 6, ya)]); _pl_ext(ax, [(xc_ - 10, yb_), (cl - 6, yb_)])
+        _junc_fixed(_pl_dim_v, ax, xc_, ya, yb_, f'{val:g}" CLR',
+                    spot=_hs(fld, label=lab, value=f"{val:g}"), side=-1, fs=9.5, outside=True)
+    ax.text((xl_h + xr_h) / 2, yt_h - 95, "ELEVATION (N.T.S.)", ha="center", va="bottom",
+            fontsize=11, color=_LABEL, fontweight="bold")
+    zone(ax, "cage_vert", cl, ct + 0.62 * (cb - ct), kind="vline", approach="left")
 
+    # -- plan --------------------------------------------------------------------
+    rc = PR * OD_in / max(dia_in, 1.0)
+    th = [2 * math.pi * k / 120 for k in range(121)]
+    ax.add_patch(plt.Circle((pcx, pcy), PR, fc=_PL_FILL, ec="none", zorder=1))
+    _pl_ln(ax, [(pcx + PR * math.cos(t), pcy + PR * math.sin(t)) for t in th], _PL_MED, ls=_PL_DASH)
+    ax.plot([pcx + rc * math.cos(t) for t in th], [pcy + rc * math.sin(t) for t in th],
+            lw=2.4, zorder=5, **bar)
+    if braces:
+        rb = PR * (OD_in - 1.0) / max(dia_in, 1.0) / 2.0 * 2.0 - 4.0
+        for k in range(braces):
+            a = math.radians(45.0 + 180.0 * k / braces)
+            ax.plot([pcx - rb * math.cos(a), pcx + rb * math.cos(a)],
+                    [pcy - rb * math.sin(a), pcy + rb * math.sin(a)], lw=2.0, zorder=5, **bar)
+    _pl_ext(ax, [(pcx - rc, pcy - 40), (pcx - rc, pcy - PR - 70)])
+    _pl_ext(ax, [(pcx + rc, pcy - 40), (pcx + rc, pcy - PR - 70)])
+    _pl_dim_h(ax, pcx - rc, pcx + rc, pcy - PR - 60, f"RING OD = {fmt_inches(OD_in)}", fs=10.5)
+    ca = math.radians(-20.0)
+    _pl_ext(ax, [(pcx + rc * math.cos(ca), pcy + rc * math.sin(ca)), (pcx + (PR + 90) * math.cos(ca), pcy + (PR + 90) * math.sin(ca))])
+    _hot(ax, pcx + (PR + 96) * math.cos(ca), pcy + (PR + 96) * math.sin(ca), f'{cover:g}" COVER',
+         _hs("cover_in", label="Cover", value=f"{cover:g}"), ha="left", va="center", fontsize=10,
+         color=_LABEL, zorder=6, path_effects=_pl_halo())
+    for rr, d in ((PR, "l"), (rc, "r")):
+        _pl_tri(ax, (pcx + rr * math.cos(ca), pcy + rr * math.sin(ca)), d)
+    ax.text(pcx, pcy + PR + 70, f"PLAN — {n_vert} VERTS", ha="center", va="top", fontsize=11,
+            color=_LABEL, fontweight="bold")
+    zone(ax, "cage_tie", pcx + rc * math.cos(math.radians(135)), pcy + rc * math.sin(math.radians(135)),
+         approach="below-left")
+    if braces and brace_lab is not None:
+        zone(ax, "cage_brace", brace_lab[0], brace_lab[1], kind="hline", approach="above")
+
+    # -- one line saying what was drawn ----------------------------------------
+    trans = "Spiral" if ttype == "Spiral" else ttype.replace(" Rings", " rings")
+    if ttype != "Spiral" and ring_ys:
+        zz = ", ".join(f'{sum(1 for q in zone_of if q == zi)} @ {zones[zi][1]:g}"' for zi in sorted(set(zone_of)))
+        note = f"{trans} {rsize} {zz}"
+    else:
+        note = f'{trans} {rsize} @ {sp_in:g}" {"pitch" if ttype == "Spiral" else "oc"}'
+    if braces:
+        note += f'   ·   {braces} {btype} rack brace{"s" if braces != 1 else ""}'
+    ax.text(W / 2, Hc - 60, note, ha="center", va="center", fontsize=11, color=_LABEL,
+            fontweight="bold")
     return _to_png(fig)
 
 

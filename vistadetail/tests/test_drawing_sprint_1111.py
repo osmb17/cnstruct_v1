@@ -18,8 +18,10 @@ FIELD = [
     ("Concrete Pipe Collar", {}, {"C1", "C2"}, set()),
     ("Flat Slab", {}, {"S1", "S2"}, set()),
     ("Slab on Grade", {}, {"G1", "G2"}, set()),
-    ("Circular Cage", {}, {"V1", "H1"}, {"B1"}),
-    ("Circular Cage", {"transverse_type": "Spiral"}, {"V1", "H1"}, {"B1"}),
+    # 2026-11-14: the circular cage draws its rack brace (U or Z) and tags it
+    ("Circular Cage", {}, {"V1", "H1", "B1"}, set()),
+    ("Circular Cage", {"transverse_type": "Spiral"}, {"V1", "H1", "B1"}, set()),
+    ("Circular Cage", {"brace_type": "Z-bar"}, {"V1", "H1", "B1"}, set()),
     ("Rectangular Cage", {}, {"L1", "T1"}, {"B1"}),
 ]
 
@@ -49,13 +51,22 @@ class TestFieldTemplateTags:
             assert _ink_near(v["png"], v["zones"][zname]), (name, zname)
 
     def test_braces_are_a_decision_not_a_gap(self):
-        for name, key in (("Circular Cage", ("rule_cage_rack_braces", "B1")),
-                          ("Rectangular Cage", ("rule_rect_cage_braces", "B1"))):
-            assert key in bar_zones.BAR_ZONES[name]
-            assert bar_zones.BAR_ZONES[name][key] is None
+        # Rectangular Cage draws no brace, so its B1 is an explicit no-tag;
+        # the Circular Cage draws its U / Z brace (2026-11-14) and tags it.
+        key = ("rule_rect_cage_braces", "B1")
+        assert key in bar_zones.BAR_ZONES["Rectangular Cage"]
+        assert bar_zones.BAR_ZONES["Rectangular Cage"][key] is None
+        assert bar_zones.BAR_ZONES["Circular Cage"][("rule_cage_rack_braces", "B1")][0] == "cage_brace"
+
+    @pytest.mark.parametrize("btype", ["U-bar", "Z-bar"])
+    def test_circular_cage_brace_is_drawn_and_tagged(self, btype):
+        _g, tagged = _gallery_and_pages("Circular Cage", brace_type=btype)
+        (view,) = [v for v in _g if v["name"] == "Elevation & Plan"]
+        assert _ink_near(view["png"], view["zones"]["cage_brace"])
+        assert "B1" in tagged["Elevation & Plan"]
 
     def test_new_zone_names_have_labels(self):
-        for z in ("mat_long", "mat_short", "cage_vert", "cage_tie"):
+        for z in ("mat_long", "mat_short", "cage_vert", "cage_tie", "cage_brace"):
             assert z in bar_zones.ZONE_LABELS
 
     def test_pipe_encasement_stays_untagged(self):
