@@ -2115,32 +2115,34 @@ class TestGTBoxSections:
         assert names == ["Section A-A (D72D)", f"Section {self.CUTS[kind]} (D72D)"]
 
     @pytest.mark.parametrize("kind", ["GT1", "GT2", "GT3", "GT4"])
-    def test_anchors_sit_on_engine_geometry(self, monkeypatch, kind):
+    def test_anchors_sit_on_the_sheet_steel(self, monkeypatch, kind):
+        """2026-11-14: the cut replays the D72D sheet's own linework, so the
+        anchors are checked on the rendered ink (through render_gallery, the
+        path the app and the PDF use) at the nominal T / H and at a thick,
+        tall box: every tag on steel, the wall tags in the grate-side wall
+        (the right one), the mat tags in the slab."""
         from vistadetail.engine.rules.gt_inlet_rules import _GT_CFG
-        got = {}
-        orig = diagram_gen.zone
-
-        def spy(ax, name, x, y, *a, **k):
-            got[name] = (x, y, k.get("kind"))
-            return orig(ax, name, x, y, *a, **k)
-
-        monkeypatch.setattr(diagram_gen, "zone", spy)
-        cfg = _GT_CFG[kind]
-        t, w = cfg["t_nom"], cfg["w_int"]
-        assert diagram_gen._gt_box_section_png(kind, t_in=t, h_in=78.0) is not None
-        diagram_gen.take_hotspots(); diagram_gen.take_zones()
-        assert set(got) == {"wall_horiz", "wall_vert", "floor_across", "floor",
-                            "curb_bar", "curb_long"}
-        x_ro = 2 * t + w
-        # wall steel inside the far (grate-side) wall, horizontals outside the verticals
-        assert x_ro - t < got["wall_vert"][0] < got["wall_horiz"][0] < x_ro
-        # mat in the slab, the end-on dots on the engine's spacing grid
-        assert got["floor"][1] == got["floor_across"][1] < diagram_gen._GT_SECTION[kind]["slab"]
-        assert (got["floor"][0] - t - 2.0) / cfg["mat_sp"] == pytest.approx(
-            round((got["floor"][0] - t - 2.0) / cfg["mat_sp"]))
-        # curb steel sits above the grate-side wall top, over the curb-side wall
-        assert got["curb_long"][1] > 78.0 + diagram_gen._GT_SECTION[kind]["slab"]
-        assert got["curb_long"][0] < t + 4.0
+        name = f"{kind} Inlet"
+        t = TEMPLATE_REGISTRY[name]
+        for T, H in ((None, None), (_GT_CFG[kind]["t_nom"] + 2, 10.0)):
+            raw = t.input_defaults()
+            if T is not None:
+                raw.update(wall_thick_in=T, y_dim_ft=H)
+            gal = diagram_gallery.render_gallery(name, diagram_gallery.add_diagram_annotations(raw))
+            v = next(x for x in gal if x["name"] == f"Section {self.CUTS[kind]} (D72D)")
+            z = v["zones"]
+            assert set(z) == {"wall_horiz", "wall_vert", "floor_across", "floor",
+                              "curb_bar", "curb_long"}
+            assert {z["wall_horiz"]["kind"], z["wall_vert"]["kind"], z["floor"]["kind"],
+                    z["floor_across"]["kind"], z["curb_long"]["kind"]} == {"dot", "vline", "hline"}
+            for n, zz in z.items():
+                assert _ink_near(v["png"], zz), (kind, T, H, n)
+            # wall steel in the far (grate-side) wall; curb steel on the curb side, up top
+            assert z["wall_vert"]["x"] > 0.5 and z["wall_horiz"]["x"] > z["wall_vert"]["x"]
+            assert z["curb_long"]["x"] < 0.5 and z["curb_long"]["y"] < z["wall_horiz"]["y"]
+            # the mat below the wall tags, its run and its dot on the same row
+            assert z["floor"]["y"] > z["wall_horiz"]["y"]
+            assert abs(z["floor"]["y"] - z["floor_across"]["y"]) < 0.01
 
     @pytest.mark.parametrize("kind", ["GT1", "GT2", "GT3", "GT4"])
     def test_pdf_tags_every_row_but_the_width_wall_horizontals(self, kind):

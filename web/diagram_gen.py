@@ -6395,20 +6395,28 @@ def _plan_gt4() -> bytes | None:
 
 
 def _sect_gt_aa() -> bytes | None:
-    """Section A-A (D72D): the grate-seat / top-slab detail shared by the GT
-    types — tandem bays either side of the centre support. The base carries no
-    dimension slots at all, so this page is a reference only; T and H are given
-    in the legend rather than painted on the drawing."""
+    """Section A-A (D72D): the grate-seat detail shared by the GT types, the
+    tandem bays either side of the W6x20 centre support, from the sheet's own
+    linework (web/d72d_gt_sections_trace.GTAA; 2026-11-14, replacing the
+    traced sectionaaGT.png). No steel is cut here, so no zones; the sheet
+    carries no T or H on this detail, so they stay in the legend."""
+    from web.d72d_gt_sections_trace import GTAA as TR
     t_in = float(_LIVE_PARAMS.get("wall_thick_in", 6.0))
     H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 6.5)) * 12.0)
-    # No zones: this base carries no dimension slots, so there is nothing to
-    # calibrate an anchor against. Guessed coordinates on an uncalibrated
-    # drawing would be worse than no tags at all.
-    return _plan_overlay_png(
-        "sectionaaGT.png", "SECTION A-A — GT GRATE SEAT (D72D)", [],
-        padl=0.02, padr=0.02,
-        legend=[f"T = {_in8(t_in)}", f"H = {H}",
-                "tandem bays, stove-bolted at the centre support"])
+    K = 10.0
+    xs = [x for pts in TR["lines"] for x, _ in pts]; ys = [y for pts in TR["lines"] for _, y in pts]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    fig, ax = _pl_setup((x1 - x0 + 30) * K, (y1 - y0 + 44) * K, "SECTION A-A — GT GRATE SEAT (D72D)")
+    ax.set_xlim((x0 - 15) * K, (x1 + 15) * K); ax.set_ylim((y1 + 22) * K, (y0 - 22) * K)
+    for pts in TR["lines"]:
+        px = [p[0] for p in pts]; py = [p[1] for p in pts]
+        _pl_ln(ax, [(x * K, y * K) for x, y in pts],
+               _PL_LW if (max(px) - min(px) > 30 or max(py) - min(py) > 30) else _PL_MED)
+    for pts in TR["hidden"]:
+        _pl_ln(ax, [(x * K, y * K) for x, y in pts], _PL_HID, ls=_PL_DASH)
+    _pl_text(ax, (x0 + 2) * K, (y1 + 14) * K,
+             [f"T = {_in8(t_in)}   H = {H}", "W6x20 centre support, tandem bays"], ha="left", fs=10)
+    return _to_png(fig)
 
 
 # ── GT1-GT4 box sections (D72D), PROVISIONAL 2026-11-08 ───────────────────
@@ -6435,148 +6443,161 @@ _GT_SECTION: dict[str, dict] = {
     "GT3": dict(cut="D-D", slab=8.0, curb="TYPE A SHOWN", grate=19.0, pipe="side"),
     "GT4": dict(cut="E-E", slab=10.0, curb="TYPE A SHOWN", grate=25.0, pipe="round"),
 }
-_GT_CURB_RISE_IN = 6.0        # schematic curb above the grate-side wall top
-_GT_CLR_IN = 2.0              # wall cover to the bar line (D72F)
+# Per-cut geometry read off the D72D sheet (web/d72d_gt_sections_trace.py),
+# PDF points. x = the four wall faces; y = (grate-side wall top, slab top,
+# slab bottom); ylt = curb-side wall top; rw = where the outlet opening starts
+# in the grate-side wall (GT1/GT3; None = pipe through the floor); band = a
+# clean wall run for the H stretch; bars = the two wall bar lines; dots =
+# (curb-side column x, first y, grate-side column x, first y, lower pitch);
+# mat = (bar y, dot y); h_ext = the H / slab dimension column; out = the
+# 6" Max column; curb = (curb_bar anchor, curb_long dot) on the sheet's own
+# curb steel.
+_GT_SHEET: dict[str, dict] = {
+    "GT1": dict(trace="GT1BB", x=(279.54, 287.98, 321.72, 330.15), y=(201.76, 277.24, 288.49),
+                ylt=197.07, rw=249.54, band=243.0, bars=(283.87, 325.06),
+                dots=(282.79, 203.97, 326.14, 203.97, 11.01), mat=(282.94, 281.86),
+                h_ext=365.04, out=(353.6, 251.82, 272.29, '6" MAX'), dim_y=308.64,
+                curb=(("hline", 288.6, 201.39, "above"), (284.93, 202.58))),
+    "GT2": dict(trace="GT2CC", x=(269.87, 278.30, 328.91, 337.34), y=(382.38, 457.15, 471.20),
+                ylt=388.70, rw=None, band=419.0, bars=(274.18, 333.03),
+                dots=(273.11, 402.19, 334.10, 385.75, 8.69), mat=(464.25, 463.17),
+                h_ext=369.96, out=(354.96, 431.77, 452.93, '6" MAX'), dim_y=491.35,
+                curb=(("vline", 272.04, 405.0, "left"), (286.17, 390.94))),
+    "GT3": dict(trace="GT3DD", x=(439.64, 448.07, 481.81, 490.24), y=(201.62, 277.10, 288.34),
+                ylt=196.90, rw=249.39, band=243.0, bars=(443.95, 485.15),
+                dots=(442.83, 208.45, 486.23, 203.83, 11.01), mat=(282.79, 281.71),
+                h_ext=525.13, out=(513.69, 250.34, 272.14, '6" MAX'), dim_y=308.49,
+                curb=(("vline", 442.3, 203.9, "left"), (439.79, 200.29))),
+    "GT4": dict(trace="GT4EE", x=(441.62, 450.06, 500.66, 509.10), y=(384.05, 454.81, 468.87),
+                ylt=386.37, rw=None, band=417.0, bars=(445.93, 504.78),
+                dots=(444.86, 399.86, 505.86, 392.00, 8.69), mat=(461.91, 460.84),
+                h_ext=541.72, out=(524.48, 431.51, 450.59, '6" MAX'), dim_y=489.02,
+                curb=(("vline", 443.8, 399.0, "left"), (455.15, 388.74))),
+}
 
 
 def _gt_box_section_png(kind: str, *, t_in: float, h_in: float,
                         zones: bool = True) -> bytes:
-    from vistadetail.engine.rules.gt_inlet_rules import _GT_CFG, _VERT_FOOT
-    cfg, sc = _GT_CFG[kind], _GT_SECTION[kind]
-    W, T, slab = float(cfg["w_int"]), float(t_in), sc["slab"]
-    mat_sp = float(cfg["mat_sp"])
-    y_st = slab                                  # slab top
-    y_top = slab + h_in                          # grate-side wall top (H)
-    y_curb = y_top + _GT_CURB_RISE_IN
-    x_lo, x_li, x_ri, x_ro = 0.0, T, T + W, 2 * T + W
-    x_cf = x_li + 4.0                            # curb face (schematic)
-
-    fig, ax = plt.subplots(figsize=(8.0, 8.0 * (y_curb + 46) / (x_ro + 70)))
-    ax.set_aspect("equal"); ax.axis("off")
-    ax.set_xlim(-34, x_ro + 40); ax.set_ylim(-22, y_curb + 16)
-    ax.set_title(f"SECTION {sc['cut']} — TYPE {kind} (D72D)", fontsize=12,
-                 fontweight="bold", color=_TITLE_CLR, pad=8)
-    lw_out, lw_bar = 2.2, 1.9
-
-    # -- concrete ----------------------------------------------------------
-    outline = [(x_lo, 0), (x_ro, 0), (x_ro, y_top), (x_ri, y_top), (x_ri, y_st),
-               (x_li, y_st), (x_li, y_top - 8.0), (x_cf, y_top - 8.0 + 1.0),
-               (x_cf, y_curb), (x_lo, y_curb), (x_lo, 0)]
-    ax.plot(*zip(*outline), color=_OUTLINE, lw=lw_out, solid_joinstyle="miter", zorder=3)
-    for xa, xb in ((x_lo - 2, x_li + 2), (x_ri - 2, x_ro + 2)):        # optional const jt
-        xs_ = [xa + k * (xb - xa) / 8 for k in range(9)]
-        ax.plot(xs_, [y_st + (0.8 if k % 2 else -0.8) for k in range(9)],
-                color=_OUTLINE, lw=1.0, zorder=3)
-    # gutter apron + grate, sloped as the sheet ("same slope as gutter")
-    y_g0, y_g1 = y_top - 1.5, y_top + 0.8
-    xg0 = x_ri + T - sc["grate"]
-    ax.plot([x_cf, xg0], [y_curb - 4.0, y_g0 + (y_g1 - y_g0) * 0.0], color=_OUTLINE, lw=1.6, zorder=3)
-    ax.plot([xg0, x_ro, x_ro, xg0, xg0], [y_g0, y_g1, y_g1 - 2.2, y_g0 - 2.2, y_g0],
-            color=_OUTLINE, lw=1.3, zorder=3)
-    ax.plot([x_li + 1.0, x_ri - 0.5], [y_top - 9.0, y_top - 6.5], color=_OUTLINE, lw=1.1,
-            ls=(0, (5, 3)), zorder=3)                                   # W6 x 20 (not steel)
-    ax.text(x_li + 0.45 * W, y_top - 10.5, "W6 x 20", fontsize=7.5, color=_LABEL,
-            ha="center", va="top", zorder=4)
-    ax.text(x_lo - 1.0, y_curb + 1.5, f"CURB — MATCH ADJACENT ({sc['curb']})",
-            fontsize=7.5, color=_LABEL, ha="left", va="bottom", style="italic", zorder=4)
-    # outlet: a side stub (GT1/GT3) or a round pipe in the far wall (GT2/GT4)
-    if sc["pipe"] == "side":
-        yb = y_st + 6.0
-        ax.plot([x_ro, x_ro + 14, x_ro + 14, x_ro], [yb, yb - 1.0, yb + 13.0, yb + 12.0],
-                color=_OUTLINE, lw=1.3, zorder=3)
+    """GT1 B-B / GT2 C-C / GT3 D-D / GT4 E-E from the D72D sheet's own
+    linework (2026-11-14, replacing the engine-drawn provisional sections).
+    T moves the wall faces, H opens a band in the wall run (bars stretch
+    point by point; the GT1/GT3 outlet stub and the GT2/GT4 pipe ride with
+    the floor), end-on wall bars re-spaced at 6" over the top 2'-0" and the
+    sheet's lower pitch below. The six tag anchors keep the 2026-11-08
+    reading: wall steel on the grate-side wall, the mat on its run and an
+    end-on dot, the curb bar and the "ADD" longitudinals on the curb."""
+    from web import d72d_gt_sections_trace as _tr
+    from vistadetail.engine.rules.gt_inlet_rules import _GT_CFG
+    G = _GT_SHEET[kind]; TR = getattr(_tr, G["trace"]); sc = _GT_SECTION[kind]
+    W_in = float(_GT_CFG[kind]["w_int"])
+    XLO, XLI, XRI, XRO = G["x"]; Y_TOP, Y_SLAB, Y_BOT = G["y"]; YLT = G["ylt"]
+    S_PT = (XRI - XLI) / W_in
+    H_SHEET = (Y_SLAB - Y_TOP) / S_PT
+    dT = (float(t_in) - 6.0) * S_PT
+    dH = (float(h_in) - H_SHEET) * S_PT
+    Y_BAND = G["band"]; rw = G["rw"]
+    K = 10.0
+    def P(x, y):
+        if x < XLI - 0.05: x -= dT
+        elif x > XRI + 0.05: x += dT
+        if y > Y_BAND: y += dH
+        return (x * K, y * K)
+    def is_stub(pts):
+        if rw is None: return False
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        return min(xs) > XRO - 0.3 and max(xs) > XRO + 0.3 and Y_TOP + 30 < min(ys) and max(ys) < Y_SLAB + 1
+    def PP(pts):
+        if is_stub(pts):
+            return [((x + dT) * K, (y + dH) * K) for x, y in pts]
+        return [P(x, y) for x, y in pts]
+    x0, x1, y0, y1 = XLO - dT, XRO + dT, min(YLT, Y_TOP) - 6.0, Y_BOT + dH
+    fig, ax = _pl_setup((x1 - x0 + 96) * K, (y1 - y0 + 60) * K,
+                        f"SECTION {sc['cut']} — TYPE {kind} (D72D)")
+    ax.set_xlim((x0 - 46) * K, (x1 + 50) * K); ax.set_ylim((y1 + 30) * K, (y0 - 30) * K)
+    # concrete
+    _pl_fill(ax, [P(XLO, YLT), P(XLI, YLT), P(XLI, Y_SLAB), P(XRI, Y_SLAB), P(XRI, Y_BOT), P(XLO, Y_BOT)])
+    _pl_fill(ax, [P(XRI, Y_SLAB), P(XRO, Y_SLAB), P(XRO, Y_BOT), P(XRI, Y_BOT)])
+    if rw is None:
+        _pl_fill(ax, [P(XRI, Y_TOP), P(XRO, Y_TOP), P(XRO, Y_SLAB), P(XRI, Y_SLAB)])
     else:
-        r = min(W * 0.32, 13.0)
-        ax.add_patch(plt.Circle((x_li + W * 0.62, y_st + 6.0 + r), r, fill=False,
-                                ec=_OUTLINE, lw=1.2, ls=(0, (5, 3)), zorder=3))
-    xm = (x_li + x_ri) / 2                                              # 4:1 benching
-    ax.plot([x_li, xm, x_ri], [y_st + 4.0, y_st + 0.6, y_st + 4.0], color=_OUTLINE, lw=1.2, zorder=3)
-
-    # -- wall + mat steel (engine spacings) --------------------------------
-    y_mat = 3.0
-    # bar lines just inside the cover, the horizontals OUTSIDE them (the sheet)
-    xb_l, xb_r = x_lo + _GT_CLR_IN + 1.6, x_ro - _GT_CLR_IN - 1.6
-    y_vtop_l = y_curb - _GT_CLR_IN if kind == "GT3" else y_top - 8.0 - _GT_CLR_IN
-    for xb, sgn, ytop in ((xb_l, 1, y_vtop_l), (xb_r, -1, y_top - _GT_CLR_IN)):
-        ax.plot([xb + sgn * _VERT_FOOT, xb, xb], [y_mat, y_mat, ytop],
-                color=_REBAR, lw=lw_bar, zorder=5)
-    y_mat += 1.4
-    ax.plot([x_lo + 3.0, x_ro - 3.0], [y_mat, y_mat], color=_REBAR, lw=lw_bar, zorder=5)
-
-    def wall_dots(x, ytop):
-        ys, y = [], ytop - 1.5
-        while y > y_st + 2.0:
-            ys.append(y); y -= 6.0
-        ax.scatter([x] * len(ys), ys, s=24, color=_REBAR, zorder=6)
+        _pl_fill(ax, [P(XRI, Y_TOP), P(XRO, Y_TOP), P(XRO, rw), P(XRI, rw)])
+    def glyph(pts):
+        # lettering the word mask missed: short strokes clear of the box
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        small = max(xs) - min(xs) < 12 and max(ys) - min(ys) < 12
+        return small and (max(xs) < XLO - 2.0 or min(xs) > XRO + (12.0 if rw else 2.5)
+                          or max(ys) < min(YLT, Y_TOP) - 0.5)
+    for pts in TR["lines"]:
+        if glyph(pts):
+            continue
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        if is_stub(pts):
+            _pl_ln(ax, PP(pts), _PL_LW, z=3.5); continue
+        _pl_ln(ax, PP(pts), _PL_LW if (max(xs) - min(xs) > 30 or max(ys) - min(ys) > 30) else _PL_MED)
+    for pts in TR["hidden"]:
+        if not glyph(pts):
+            _pl_ln(ax, PP(pts), _PL_HID, ls=_PL_DASH)
+    def dots(pts):
+        ax.scatter([q[0] for q in pts], [q[1] for q in pts], s=24, color=_REBAR,
+                   edgecolors="white", linewidths=0.5, zorder=6)
+    for pts in TR["bars"]:
+        if len(pts) >= 7 and max(p[0] for p in pts) - min(p[0] for p in pts) > 15:
+            continue                       # the sheet's detail bubble, not steel
+        if glyph(pts):
+            continue                       # a thick arrowhead / letter stroke off the box
+        ax.plot([P(x, y)[0] for x, y in pts], [P(x, y)[1] for x, y in pts], color=_REBAR, lw=1.9,
+                solid_capstyle="round", solid_joinstyle="round", zorder=5)
+    xl_d, yl_d, xr_d, yr_d, pitch_low = G["dots"]
+    def wall_dots(x_sheet, y_first, y_end):
+        # 6" over the top 2'-0", the sheet's lower pitch below, run straight
+        # down the DRAWN wall to y_end (the column is re-spaced, so the H
+        # stretch never opens a gap between two dots)
+        ys, y = [], y_first
+        while y < y_end:
+            ys.append(y)
+            y += 6.0 * S_PT if y < y_first + 24.0 * S_PT - 0.1 else pitch_low
+        dots([(P(x_sheet, 0)[0], yy * K) for yy in ys])
         return ys
-    wall_dots(xb_l - 1.4, y_top - 8.0 - _GT_CLR_IN)
-    rdots = wall_dots(xb_r + 1.4, y_top - _GT_CLR_IN)
-    xs, x = [], x_li + 2.0
-    while x <= x_ri - 2.0 + 0.1:
-        xs.append(x); x += mat_sp
-    ax.scatter(xs, [y_mat] * len(xs), s=24, color=_REBAR, zorder=6)
-
-    # -- curb steel ----------------------------------------------------------
-    yc = y_curb - _GT_CLR_IN
-    cl_pts = [(x_lo + 2.6, yc - 1.6), (x_cf - 1.6, yc - 1.6)]
-    if kind == "GT1":            # U over the wall top: 3'-0" leg inside, 6" outside
-        legs = cfg["curb_legs"]
-        xi, xo = x_li - 1.0, x_lo + 1.0
-        cv = [(xi, yc - legs[0]), (xi, yc), (xo, yc), (xo, yc - legs[2])]
-        cv_anchor = ((xi + xo) / 2, yc, "hline", "above")
-        cl_pts = [(xo + 1.3, yc - 1.4), (xi - 1.3, yc - 1.4)]
-    elif kind == "GT3":          # the extended wall vertical IS the curb bar
-        cv = None
-        cv_anchor = (xb_l, y_top + 1.0, "vline", "left")
-        ax.plot([xb_l, xb_l + 1.2], [yc, yc - 1.0], color=_REBAR, lw=lw_bar, zorder=5)
-    else:                        # GT2 / GT4: L, tail down the wall, leg on the slope
-        tail = cfg["curb_legs"][0] if kind == "GT2" else cfg["curb_tail_in"]
-        leg = cfg["curb_legs"][1] if kind == "GT2" else T + cfg["curb_leg_a_add"]
-        ang = math.atan2(-3.0, 19.0)
-        x0, y0 = x_lo + 1.4, yc
-        cv = [(x0, y0 - tail), (x0, y0),
-              (x0 + leg * math.cos(ang), y0 + leg * math.sin(ang))]
-        cv_anchor = (x0, y0 - tail * 0.45, "vline", "left")
-        cl_pts = [(x_lo + 3.4, yc - 1.8), (x_lo + 6.4, yc - 2.2), (x_lo + 9.4, yc - 2.6)]
-    if cv:
-        ax.plot(*zip(*cv), color=_REBAR, lw=lw_bar, solid_joinstyle="miter", zorder=5)
-    ax.scatter(*zip(*cl_pts), s=22, color=_REBAR, zorder=6)
-
+    left = wall_dots(xl_d, yl_d, Y_SLAB + dH - 1.5)
+    right = wall_dots(xr_d, yr_d, (rw if rw is not None else Y_SLAB) + dH - 1.0)
+    extra = [(x, y) for x, y in TR["dots"] if abs(x - xl_d) > 0.8 and abs(x - xr_d) > 0.8 and y < G["mat"][1] - 2.0]
+    dots([P(x, y) for x, y in extra])
+    mat = sorted(x for x, y in TR["dots"] if abs(y - G["mat"][1]) < 0.5)
+    dots([P(x, G["mat"][1]) for x in mat])
+    # -- anchors (the right wall carries the wall tags, as reviewed) ----------------
     if zones:
-        zone(ax, "wall_horiz", xb_r + 1.4, rdots[min(3, len(rdots) - 1)], kind="dot", approach="right")
-        k = len(rdots) // 2
-        zone(ax, "wall_vert", xb_r, (rdots[k] + rdots[k + 1]) / 2, kind="vline", approach="right")
-        zone(ax, "floor_across", (xs[1] + xs[2]) / 2, y_mat, kind="hline", approach="below")
-        # the end-on mat dot right of centre: its leader clears the W dimension text
-        zone(ax, "floor", xs[-2], y_mat, kind="dot", approach="below")
-        zone(ax, "curb_bar", cv_anchor[0], cv_anchor[1], kind=cv_anchor[2], approach=cv_anchor[3])
-        zone(ax, "curb_long", cl_pts[0][0], cl_pts[0][1], kind="dot", approach="left")
-
-    # -- dimensions: T | W | T, slab, H ---------------------------------------
-    def dim_h(xa, xb, y, txt):
-        ax.annotate("", (xa, y), (xb, y), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
-        ax.text((xa + xb) / 2, y - 2.2, txt, ha="center", va="top", fontsize=_FS_T,
-                color=_LABEL, fontweight="bold")
-    yd = -12.0
-    for xa, xb, txt in ((x_lo, x_li, f"T = {_in8(T)}"), (x_li, x_ri, _in8(W)),
-                        (x_ri, x_ro, f"T = {_in8(T)}")):
-        dim_h(xa, xb, yd, txt)
-    for xg in (x_lo, x_li, x_ri, x_ro):
-        ax.plot([xg, xg], [-1.5, yd - 1.5], color=_DIM, lw=0.6)
-    # H up the LEFT (the right wall carries the tags), slab on the right
-    xh = x_lo - 10.0
-    for yg in (y_st, y_top):
-        ax.plot([xh - 3.0, x_lo - 1.5], [yg, yg], color=_DIM, lw=0.5)
-    ax.annotate("", (xh, y_st), (xh, y_top), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
-    ax.text(xh - 1.8, (y_st + y_top) / 2, f"H = {fmt_inches(h_in)}", ha="right", va="center",
-            rotation=90, fontsize=_FS_DIM, color=_LABEL, fontweight="bold")
-    xs_ = x_ro + (20.0 if sc["pipe"] == "side" else 8.0)
-    for yg in (y_st, 0.0):
-        ax.plot([x_ro + 1.5, xs_ + 3.0], [yg, yg], color=_DIM, lw=0.5)
-    ax.annotate("", (xs_, 0.0), (xs_, y_st), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
-    ax.text(xs_ + 1.8, y_st / 2, _in8(slab), ha="left", va="center", fontsize=9,
-            color=_LABEL, fontweight="bold")
-    ax.text(x_ro + 2.0, y_curb + 9.0, "PROVISIONAL — curb, apron and grate\nschematic; steel per engine",
-            fontsize=7.5, color=_LABEL, style="italic", ha="left", va="top")
+        xr = P(xr_d, 0)[0]; rb = P(G["bars"][1], 0)[0]
+        zone(ax, "wall_horiz", xr, right[min(3, len(right) - 1)] * K, kind="dot", approach="right")
+        k = max(1, len(right) // 2)
+        zone(ax, "wall_vert", rb, (right[k - 1] + right[k]) / 2 * K, kind="vline", approach="right")
+        c = len(mat) // 2
+        zone(ax, "floor_across", *P((mat[c - 1] + mat[c]) / 2, G["mat"][0]), kind="hline", approach="below")
+        zone(ax, "floor", *P(mat[min(c + 1, len(mat) - 1)], G["mat"][1]), kind="dot", approach="below")
+        (ck, cx, cy, capp), (lx, ly) = G["curb"]
+        zone(ax, "curb_bar", *P(cx, cy), kind=ck, approach=capp)
+        zone(ax, "curb_long", *P(lx, ly), kind="dot", approach="left")
+    # -- dimensions at the sheet's own positions ------------------------------------------
+    FS = 11.0
+    T = _in8(float(t_in))
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
+    Xp = lambda x: P(x, 0)[0]; Yv = lambda y: P(0, y)[1]
+    yd = G["dim_y"] + dH
+    for x in (XLO, XLI, XRI, XRO): _pl_ext(ax, [(Xp(x), (y1 + 1.5) * K), (Xp(x), (yd + 2.0) * K)])
+    _pl_dim_h(ax, Xp(XLO), Xp(XLI), yd * K, f"T = {T}", hs_t, outside=True, fs=FS)
+    _pl_dim_h(ax, Xp(XLI), Xp(XRI), yd * K, _in8(W_in), fs=FS)
+    _pl_dim_h(ax, Xp(XRI), Xp(XRO), yd * K, T, hs_t, outside=True, fs=FS)
+    xh_s = G["h_ext"]
+    for y in (Y_TOP, Y_SLAB, Y_BOT): _pl_ext(ax, [P(XRO + 1.5, y), P(xh_s + 4.0, y)])
+    xh = Xp(xh_s)
+    _pl_dim_v(ax, xh, Yv(Y_TOP), Yv(Y_SLAB), f"H = {fmt_inches(float(h_in))}",
+              _hs("y_dim_ft", label="H", value=_fmt_dim_value("y_dim_ft", float(h_in) / 12.0)),
+              side=1, fs=FS)
+    _pl_dim_v(ax, xh, Yv(Y_SLAB), Yv(Y_BOT), _in8(sc["slab"]), outside=True, side=1, fs=FS)
+    xo, ya, yb2, txt = G["out"]
+    _pl_ext(ax, [P(XRO + 1.5, ya), P(xo + 3.0, ya)]); _pl_ext(ax, [P(XRO + 1.5, yb2), P(xo + 3.0, yb2)])
+    _pl_dim_v(ax, Xp(xo), Yv(ya), Yv(yb2), txt, side=-1, fs=9.5)
+    _pl_text(ax, Xp(XLO) - 60, Yv(Y_SLAB) + 30, ["OPTIONAL", "CONST JT"], ha="right", fs=10)
+    _pl_leader(ax, (Xp(XLO) - 54, Yv(Y_SLAB) + 42), (Xp(XLO) - 40, Yv(Y_SLAB) + 42), (Xp(XLO) - 2, Yv(Y_SLAB) + 3))
     return _to_png(fig)
 
 
@@ -8445,47 +8466,18 @@ def _sect_os_aa() -> bytes | None:
 
 
 def _sect_go_aa() -> bytes | None:
-    return _sect_go_gdo(
-        "gogdosectiona-a.png", "GO", "A-A",
-        bx=(0.090, 0.170, 0.585, 0.665), by=0.018, hx=0.94,
-        h_top=0.775, h_fl=0.285, h_bot=0.185,
-        batter=(0.150, 0.962), slot_b=(0.180, 0.905), var=(0.365, 0.800),
-        six=(0.905, 0.395),
-        # Waldo's corrected A-A (2026-09-13): the top-2' horizontals on the
-        # upper wall dots, the below-2' ones on the lower dots, the VERTICALS
-        # on the wall's bar line (the old point sat in air mid-interior), the
-        # two mats split into the floor line and a floor dot. A-A spans the
-        # 2'-8" width, so the walls it cuts are the grate-direction walls and
-        # their horizontals are HLT/HLB, which is what he wrote on both walls.
-        # Approaches per Dane's marked A-A (2026-09-13): wall dots and the
-        # far vertical level from outside, the mat line and the end-on mat
-        # dot plumb from below. The floor-dot search stops short of the far
-        # wall's vertical (x 0.612) so S601 never lands on the corner dot the
-        # 400 line runs through, as on GDO B-B (2026-11-06).
-        zn=[("wall_upper",   ("dot_in",   0.10, 0.60, 0.15, 0.80, 1, "from:left")),
-            ("wall_lower",   ("dot_in",   0.10, 0.30, 0.15, 0.55, -1, "from:left")),
-            ("wall_far",     ("vline",    0.612, 0.600, 0.014, "from:right")),
-            ("floor",        ("dot_in",   0.15, 0.22, 0.595, 0.27, -1, "from:below")),
-            ("floor_across", ("row_line", 0.26, 0.22, 0.60, 0.27, 0, "from:below"))])
+    """GO Section A-A (D72E) from the sheet's own linework (2026-11-14; the
+    label overlay on gogdosectiona-a.png is retired). Anchors keep the
+    2026-09-20 reading: 501 / 402 on the curb-side wall dots, 400 on the far
+    wall's bar line, S600 on the mat run, S601 on an end-on mat dot."""
+    return _sect_g_sheet("GO")
 
 
 def _sect_gdo_bb() -> bytes | None:
-    return _sect_go_gdo(
-        "sectionb-bgogdo.png", "GDO", "B-B",
-        bx=(0.070, 0.130, 0.685, 0.745), by=0.018, hx=0.94,
-        h_top=0.780, h_fl=0.285, h_bot=0.180,
-        batter=(0.120, 0.965), slot_b=(0.135, 0.905), var=(0.300, 0.800),
-        # Same reading as GO A-A: B-B cuts the two short end walls (the ones
-        # at the ends of its 4'-9" extent), so the dots are HLT/HLB, as
-        # Waldo's corrected B-B has them.
-        # Approaches per Dane's marked B-B (2026-09-13): the wall dots and
-        # the far vertical called out level from outside their walls, the
-        # mat line and the end-on mat dot plumb from below the slab.
-        zn=[("wall_upper",   ("dot_in",   0.08, 0.60, 0.12, 0.80, 1, "from:left")),
-            ("wall_lower",   ("dot_in",   0.08, 0.28, 0.12, 0.55, -1, "from:left")),
-            ("wall_far",     ("vline",    0.703, 0.600, 0.014, "from:right")),
-            ("floor",        ("dot_in",   0.13, 0.22, 0.68, 0.27, -1, "from:below")),
-            ("floor_across", ("row_line", 0.13, 0.22, 0.68, 0.27, 0, "from:below"))])
+    """GDO Section B-B (D72E) from the sheet's own linework (2026-11-14; the
+    label overlay on sectionb-bgogdo.png is retired). Same reading as GO
+    A-A (frozen 2026-09-19)."""
+    return _sect_g_sheet("GDO")
 
 
 def _yexp_source() -> tuple[str, float, str]:
@@ -8877,6 +8869,30 @@ _G_SECT = {
                tags=dict(wall_upper=("R", 1), wall_lower=("L", -1), wall_perimeter=("Rline", "low"),
                          curb=("curbdot", 536.81, 236.04), curb_splice=("typed", 533.9, 241.6),
                          floor=("matR",), floor_across=("matrun",))),
+    # D72E GO / GDO (web/d72e_go_sections_trace.py): the same cut, wider
+    # interiors; w_in is the interior the sheet is scaled on, pitch_low the
+    # sheet's wall-dot pitch below the top 2'-0". Anchors per the frozen
+    # 2026-09-19/20 reading: wall_upper / wall_lower on the curb-side (left)
+    # wall dots, wall_far on the far wall's bar line, the mats on the floor
+    # run and an end-on dot short of the far wall's corner dot.
+    "GO": dict(trace="GOAA", module="d72e_go_sections_trace", title="SECTION A-A — TYPE GO (D72E)",
+               x=(98.77, 107.20, 152.18, 160.62), y=(300.17, 371.48, 385.54), rw=344.18, ylt=292.96,
+               stub_x=160.62, band=333.0, bars=(103.15, 155.53), w_in=32.0, pitch_low=12.51,
+               dots=(102.07, 302.08, 156.60, 301.58), mat=(378.58, 377.50),
+               h_ext=(190.46, (300.17, 371.48, 385.54)), out=(180.83, 342.78, 366.53, '6" MAX'),
+               slab_txt='10"',
+               # the mat run is read near the curb-side wall so the two mat tags
+               # (run / end-on dot) stay apart on a 2'-8" floor
+               tags=dict(wall_upper=("L", 1), wall_lower=("L", -1), wall_far=("Rline", "mid"),
+                         floor=("matR2",), floor_across=("matrunL",))),
+    "GDO": dict(trace="GDOBB", module="d72e_go_sections_trace", title="SECTION B-B — TYPE GDO (D72E)",
+                x=(273.40, 281.83, 361.96, 370.39), y=(299.66, 371.48, 385.54), rw=344.18, ylt=292.45,
+                stub_x=370.39, band=331.0, bars=(277.78, 365.31), w_in=57.0, pitch_low=8.43,
+                dots=(276.70, 301.58, 366.38, 301.58), mat=(378.58, 377.50),
+                h_ext=(400.23, (299.66, 371.48, 385.54)), out=(389.52, 345.44, 366.53, '6" MAX'),
+                slab_txt='10"',
+                tags=dict(wall_upper=("L", 1), wall_lower=("L", -1), wall_far=("Rline", "mid"),
+                          floor=("matR2",), floor_across=("matrun",))),
     "G6": dict(trace="G6EE", title="SECTION E-E — TYPE G6 (D72B)",
                x=(676.85, 685.29, 719.03, 727.46), y=(264.05, 337.90, 349.14), rw=None, ylt=261.8,
                stub_x=None, band=300.0, bars=(681.17, 722.37),
@@ -8893,8 +8909,10 @@ def _sect_g_sheet(gt: str) -> bytes | None:
     faces, H opens a band in the wall run, the outlet stub (G3, G5) rides with
     the floor, end-on bars re-spaced from the rule spacings. The anchors keep
     each cut's approved reading (see _G_SECT[..]["tags"])."""
-    from web import d72b_g_sections_trace as _tr
-    G = _G_SECT[gt]; TR = getattr(_tr, G["trace"])
+    import importlib
+    G = _G_SECT[gt]
+    TR = getattr(importlib.import_module("web." + G.get("module", "d72b_g_sections_trace")), G["trace"])
+    W_IN = float(G.get("w_in", 24.0))
     t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 6.0)))
     try:
         h_ft = float(_LIVE_PARAMS.get("y_dim_ft") or 6.5)
@@ -8902,11 +8920,12 @@ def _sect_g_sheet(gt: str) -> bytes | None:
         h_ft = 6.5
     h_in = h_ft * 12.0
     XLO, XLI, XRI, XRO = G["x"]; Y_TOP, Y_SLAB, Y_BOT = G["y"]
-    S_PT = (XRI - XLI) / 24.0
+    S_PT = (XRI - XLI) / W_IN
     H_SHEET = (Y_SLAB - Y_TOP) / S_PT
     dT = (t_in - 6.0) * S_PT
     dH = (h_in - H_SHEET) * S_PT
     Y_BAND = G["band"]
+    PITCH_LOW = float(G.get("pitch_low", 6.0 * S_PT))
     K = 10.0
     def P(x, y):
         if x < XLI - 0.05: x -= dT
@@ -8954,11 +8973,13 @@ def _sect_g_sheet(gt: str) -> bytes | None:
         ax.plot([P(x, y)[0] for x, y in pts], [P(x, y)[1] for x, y in pts], color=_REBAR, lw=1.9,
                 solid_capstyle="round", solid_joinstyle="round", zorder=5)
     def wall_dots(x_sheet, y_first, y_end):
+        # 6" over the top 2'-0", the cut's lower pitch below, run straight
+        # down the DRAWN wall to y_end (the column is re-spaced, so the H
+        # stretch never opens a gap between two dots)
         ys, y = [], y_first
-        while y < y_first + 24.0 * S_PT - 0.1:
-            ys.append(y); y += 6.0 * S_PT
         while y < y_end:
-            ys.append(y); y += 6.0 * S_PT
+            ys.append(y)
+            y += 6.0 * S_PT if y < y_first + 24.0 * S_PT - 0.1 else PITCH_LOW
         dots([(P(x_sheet, 0)[0], yy * K) for yy in ys])
         return ys
     xl_d, yl_d, xr_d, yr_d = G["dots"]
@@ -8972,8 +8993,8 @@ def _sect_g_sheet(gt: str) -> bytes | None:
     # -- anchors ----------------------------------------------------------------------
     xl, xr = P(xl_d, 0)[0], P(xr_d, 0)[0]
     lb, rb = P(G["bars"][0], 0)[0], P(G["bars"][1], 0)[0]
-    lower_l = [yy for yy in left if yy > yl_d + 24.0 * S_PT]
-    lower_r = [yy for yy in right if yy > yr_d + 24.0 * S_PT]
+    lower_l = [yy for yy in left if yy > yl_d + 24.0 * S_PT + 0.5]
+    lower_r = [yy for yy in right if yy > yr_d + 24.0 * S_PT + 0.5]
     def col(side): return (xl, left) if side == "L" else (xr, right)
     for name, spec in G["tags"].items():
         kind = spec[0]
@@ -9003,9 +9024,13 @@ def _sect_g_sheet(gt: str) -> bytes | None:
             zone(ax, name, *P(spec[1], spec[2]))
         elif kind == "matR":
             zone(ax, name, *P(mat[-1], G["mat"][1]), kind="dot", approach="below", label_shift=24.0)
+        elif kind == "matR2":
+            zone(ax, name, *P(mat[-2], G["mat"][1]), kind="dot", approach="below", label_shift=24.0)
         elif kind == "matrun":
             c = len(mat) // 2
             zone(ax, name, *P((mat[c - 1] + mat[c]) / 2, G["mat"][0]), kind="hline", approach="below")
+        elif kind == "matrunL":
+            zone(ax, name, *P((mat[1] + mat[2]) / 2, G["mat"][0]), kind="hline", approach="below")
     # -- dimensions at the sheet's own positions ------------------------------------------
     FS = 11.0
     T = _in8(t_in)
@@ -9014,14 +9039,14 @@ def _sect_g_sheet(gt: str) -> bytes | None:
     for x in (XLO, XLI, XRI, XRO): _pl_ext(ax, [(Xp(x), (y1 + 1.5) * K), (Xp(x), (y1 + 20.0) * K)])
     yd = (y1 + 17.5) * K
     _pl_dim_h(ax, Xp(XLO), Xp(XLI), yd, f"T = {T}", hs_t, outside=True, fs=FS)
-    _pl_dim_h(ax, Xp(XLI), Xp(XRI), yd, "2'-0\"", fs=FS)
+    _pl_dim_h(ax, Xp(XLI), Xp(XRI), yd, _in8(W_IN), fs=FS)
     _pl_dim_h(ax, Xp(XRI), Xp(XRO), yd, T, hs_t, outside=True, fs=FS)
     xh_s, (yt, ys_, yb) = G["h_ext"]
     for y in (yt, ys_, yb): _pl_ext(ax, [P(XRO + 1.5, y), P(xh_s + 4.0, y)])
     xh = Xp(xh_s)
     _pl_dim_v(ax, xh, Yv(yt), Yv(ys_), f"H = {fmt_inches(h_in)}",
               _hs("y_dim_ft", label="H", value=_fmt_dim_value("y_dim_ft", h_ft)), side=1, fs=FS)
-    _pl_dim_v(ax, xh, Yv(ys_), Yv(yb), "8\"", outside=True, side=1, fs=FS)
+    _pl_dim_v(ax, xh, Yv(ys_), Yv(yb), G.get("slab_txt", '8"'), outside=True, side=1, fs=FS)
     if G["out"]:
         xo, ya, yb2, txt = G["out"]
         _pl_ext(ax, [P(XRO + 1.5, ya), P(xo + 3.0, ya)]); _pl_ext(ax, [P(XRO + 1.5, yb2), P(xo + 3.0, yb2)])

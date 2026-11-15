@@ -162,8 +162,20 @@ def rendered():
             _log(name, spec)
         return orig_reg(ax, img, specs, frac=frac)
 
+    # Sheet-replay drawers (the D72E GO / GDO sections and the other
+    # linework replays) place their anchors on the sheet's own vectors and
+    # say what they sit on through zone(..., kind=): the same statement an
+    # ink spec makes, so it counts the same way.
+    orig_zone = diagram_gen.zone
+
+    def spy_zone(ax, name, x, y, *a, **k):
+        if k.get("kind") in _KIND:
+            _log(name, (k["kind"],))
+        return orig_zone(ax, name, x, y, *a, **k)
+
     diagram_gen._resolve_zone_specs = spy_specs
     diagram_gen._register_ink_zones = spy_reg
+    diagram_gen.zone = spy_zone
     try:
         for name, cases in CASES.items():
             current["t"] = name
@@ -172,6 +184,7 @@ def rendered():
     finally:
         diagram_gen._resolve_zone_specs = orig_specs
         diagram_gen._register_ink_zones = orig_reg
+        diagram_gen.zone = orig_zone
     out["kinds"] = kinds
     return out
 
