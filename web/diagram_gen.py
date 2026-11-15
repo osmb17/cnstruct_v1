@@ -10704,13 +10704,14 @@ def _inv_geometry(profile: str, span_ft: float, height_ft: float) -> dict:
 
 
 def _sect_box_culvert_invert() -> bytes | None:
-    """D80 Invert Profile, the job's invert as the sheet's ALTERNATIVE INVERTS
-    sketch draws it, at the job's S and H, with S, H, T1, T2 and T3."""
+    """D80 Invert Profile: the sheet's FLAT INVERT sketch (ALTERNATIVE
+    INVERTS) at the job's S and H, with S, H, T1, T2 and T3."""
     from vistadetail.engine.rules.box_culvert_rules import _bc_lookup
     from vistadetail.engine.reasoning_logger import ReasoningLogger
-    profile = str(_LIVE_PARAMS.get("invert_profile", "Flat")).strip().lower()
-    if profile not in ("flat", "v", "trapezoidal", "sloped"):
-        profile = "flat"
+    # Owner, 2026-11-14: only the FLAT invert is live; the V / trapezoidal /
+    # sloped sketches are not offered, so the page draws flat whatever the
+    # invert_profile picker says (_inv_geometry still knows the other three).
+    profile = "flat"
     try:
         span = float(_LIVE_PARAMS.get("span_ft", 8))
         height = float(_LIVE_PARAMS.get("height_ft", 6))

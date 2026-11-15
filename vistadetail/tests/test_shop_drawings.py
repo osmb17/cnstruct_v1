@@ -101,7 +101,9 @@ class TestGallery:
         notch = complete_section(span_ft=12, height_ft=8, paving_notch="Yes")
         assert notch["png"] != complete_section(span_ft=12, height_ft=10, paving_notch="Yes")["png"]
 
-    def test_single_box_invert_reference_follows_its_picker(self):
+    def test_single_box_invert_page_is_the_flat_invert_only(self):
+        # Owner, 2026-11-14: only the flat invert is live; every picker value
+        # draws the same flat page
         def invert_section(profile):
             gallery = diagram_gallery.render_gallery("Box Culvert", {
                 "span_ft": 8, "height_ft": 6, "max_earth_cover_ft": 10,
@@ -109,7 +111,9 @@ class TestGallery:
             })
             return next(view for view in gallery if view["name"] == "Invert Profile (D80)")
 
-        assert invert_section("Flat")["png"] != invert_section("V")["png"]
+        flat = invert_section("Flat")["png"]
+        for profile in ("V", "Trapezoidal", "Sloped"):
+            assert invert_section(profile)["png"] == flat, profile
 
     def test_alternative_inverts_sheet_is_parked_not_deleted(self):
         # Waldo, 2026-11-07: the Invert Profile page carries the job's own
@@ -1287,13 +1291,12 @@ def test_paving_notch_detail_keeps_its_single_b(monkeypatch):
 # diagram arrow"), drawn like the V base's own
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("profile", ["Flat", "V", "Trapezoidal", "Sloped"])
 @pytest.mark.parametrize("span,height", [(4, 3), (8, 6), (14, 10)])
-def test_invert_span_is_dimensioned_between_the_inside_faces(monkeypatch, profile, span, height):
-    """2026-11-14: the Invert Profile rebuilds the sheet's ALTERNATIVE INVERTS
-    sketch at the job's S and H; S is one dimension between the inside wall
-    faces, H runs soffit to the invert elevation, and the floor keeps its
-    sheet slope at every span."""
+def test_invert_span_is_dimensioned_between_the_inside_faces(monkeypatch, span, height):
+    """2026-11-14: the Invert Profile rebuilds the sheet's FLAT INVERT sketch
+    at the job's S and H (flat only, owner 2026-11-14); S is one dimension
+    between the inside wall faces, H runs soffit to the invert elevation."""
+    profile = "Flat"
     seen = []
     orig = diagram_gen._pl_dim_h
 
@@ -1311,10 +1314,8 @@ def test_invert_span_is_dimensioned_between_the_inside_faces(monkeypatch, profil
     assert s_dim[0] == pytest.approx(g["XL"] * 10) and s_dim[1] == pytest.approx(g["XR"] * 10)
     assert g["XR"] - g["XL"] == pytest.approx(span * 12 * diagram_gen._INV_S_PT)
     assert g["YE"] - g["YS"] == pytest.approx(height * 12 * diagram_gen._INV_S_PT)
-    slope = {"flat": None, "v": 6.0, "trapezoidal": 4.0, "sloped": 48.0}[profile.lower()]
-    if slope:
-        (x0, y0), (x1, y1) = g["floor"][0], g["floor"][1]
-        assert abs(x1 - x0) / abs(y1 - y0) == pytest.approx(slope)
+    (x0, y0), (x1, y1) = g["floor"][0], g["floor"][-1]
+    assert y0 == y1 == g["YE"]                                  # a flat floor
     # H stays a clickable input, draggable along its dimension line (the
     # hotspot list accumulates outside a gallery render: read the newest)
     h = [s_ for s_ in spots if s_["field"] == "height_ft"][-1]
