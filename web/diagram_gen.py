@@ -10498,19 +10498,6 @@ def _sect_box_culvert_overlay() -> bytes | None:
                             int(_LIVE_PARAMS.get('max_earth_cover_ft', 10)))
 
 
-def _sect_b31a_reference() -> bytes | None:
-    if str(_LIVE_PARAMS.get('wall_case', 'case_1')).lower() != 'case_1':
-        return None
-    return _static_section_png('caltransstandardplans2025B3-1adiagramdrawing1.png')
-
-
-def _sect_wingwall_b31a_reference() -> bytes | None:
-    if (str(_LIVE_PARAMS.get('wingwall_type', 'A')).upper() not in {'A', 'B', 'C'}
-            or str(_LIVE_PARAMS.get('load_case', '1')) != '1'):
-        return None
-    return _static_section_png('caltransstandardplans2025B3-1adiagramdrawing1.png')
-
-
 # Clear-span dimension for the D80 invert bases that do not draw one (the V
 # base does). Pixel coordinates on the 1800 x 1200 bases, measured off the
 # ink: x of the LEFT and RIGHT inside wall faces, and y of the roof's
@@ -10846,267 +10833,346 @@ def _sect_box_culvert_alternative_inverts() -> bytes | None:
     return _to_png(fig)
 
 
+# ── WINGWALL pages from the D84 / D85 / B3-1A sheets' own linework (2026-11-14) ──
+# web/d84_d85_wingwall_trace.py replaces the traced wingwall PNGs (owner,
+# 2026-11-14: "fully redraw them"). Each page replays one sheet view point for
+# point: the heavy concrete outline, the lighter linework, hidden lines, the
+# steel and its end-on bars. The sheet's dimensions are re-set on its own
+# dimension lines; the job's H and L print where the sheet writes "H" / "L"
+# (click to edit, no drag: these views are not drawn to the job's size).
+# Feature names ride on straight leaders; bar notes do not (the tags name
+# the bars, on the pages that carry them).
+
+# Sheet symbols that are not the structure: section-cut flags and the BO-1
+# bubble on the END ELEVATION (with the bubble's leader and a slope hatch),
+# the "#4 [] @ 12" shape icon beside Section B-B. Boxes in sheet points.
+_WW_DROP = {
+    "ENDEL": ((233.0, 253.0, 168.0, 186.0), (266.0, 288.0, 169.0, 186.0),
+              (320.0, 343.0, 147.0, 164.0), (165.0, 182.0, 142.0, 158.0),
+              (184.0, 211.5, 146.0, 147.2), (336.0, 338.0, 168.0, 174.0)),
+    "BB84": ((485.5, 487.0, 321.0, 331.5),),
+    # B3-1A: the dashed "details elsewhere" circle at the top of wall, the
+    # live-load surcharge line, the symbols table's bundle icon
+    "B31A": ((109.0, 133.0, 90.0, 114.0), (125.0, 173.0, 90.5, 91.5),
+             (191.0, 221.0, 180.0, 185.0)),
+}
+# the END ELEVATION's #4 Tot 2 at the footing is steel, drawn heavy on the sheet
+_WW_TO_BARS = {"ENDEL": ((292.0, 310.5, 229.0, 230.2),)}
+
+
+def _ww_trace(key: str) -> dict:
+    from web import d84_d85_wingwall_trace as _tr
+    return _ww_clean(key, getattr(_tr, key))
+
+
+def _ww_clean(key: str, TR: dict) -> dict:
+    """Drop what the sheet draws that is not the structure: the boxed
+    symbols above, and every arrowhead / ground-hatch tick, which the sheet
+    strokes as a cluster of tiny lines (two or more strokes under 3.5 pt
+    touching each other). A lone short stroke is a real corner and stays."""
+    def inside(p, boxes):
+        return any(all(b[0] <= x <= b[1] and b[2] <= y <= b[3] for x, y in p) for b in boxes)
+
+    drop, to_bars = _WW_DROP.get(key, ()), _WW_TO_BARS.get(key, ())
+    out = {k: [p for p in TR[k] if not inside(p, drop)] for k in ("heavy", "lines", "hidden", "bars")}
+    out["bars"] += [p for k in ("heavy", "lines") for p in out[k] if inside(p, to_bars)]
+    for k in ("heavy", "lines"):
+        out[k] = [p for p in out[k] if not inside(p, to_bars)]
+    # tiny-stroke clusters
+    small = []
+    for k in ("heavy", "lines", "hidden"):
+        for i, p in enumerate(out[k]):
+            xs = [q[0] for q in p]; ys = [q[1] for q in p]
+            if math.hypot(max(xs) - min(xs), max(ys) - min(ys)) < 3.5:
+                small.append((k, i, (min(xs) - 0.4, max(xs) + 0.4, min(ys) - 0.4, max(ys) + 0.4)))
+    parent = list(range(len(small)))
+
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]; a = parent[a]
+        return a
+    for a in range(len(small)):
+        for b in range(a + 1, len(small)):
+            A, B = small[a][2], small[b][2]
+            if A[0] <= B[1] and B[0] <= A[1] and A[2] <= B[3] and B[2] <= A[3]:
+                parent[find(a)] = find(b)
+    sizes = {}
+    for a in range(len(small)):
+        sizes[find(a)] = sizes.get(find(a), 0) + 1
+    gone = {(small[a][0], small[a][1]) for a in range(len(small)) if sizes[find(a)] >= 2}
+    for k in ("heavy", "lines", "hidden"):
+        out[k] = [p for i, p in enumerate(out[k]) if (k, i) not in gone]
+    out["dots"] = [d for d in TR["dots"] if not inside([(d[0], d[1])], drop)]
+    return out
+
+
+def _ww_sheet_png(key: str, title: str, *, dims=(), names=(), texts=(), zones=(),
+                  pad=(30, 30, 26, 30)) -> bytes:
+    """Replay one wingwall sheet view. ``dims``: ("h"|"v", a, b, at, text,
+    spot, ext, kw) in sheet points; ``names``: (lines, text xy, leader start,
+    leader tip, ha); ``texts``: (lines, xy, ha, fs); ``zones``: (name, kind,
+    xy, approach, label_shift)."""
+    TR = _ww_trace(key)
+    K = 10.0
+    P = lambda x, y: (x * K, y * K)
+    pts = [q for k in ("lines", "heavy", "bars", "hidden") for p in TR[k] for q in p]
+    xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    fig, ax = _pl_setup((x1 - x0 + pad[0] + pad[1]) * K, (y1 - y0 + pad[2] + pad[3]) * K, title)
+    ax.set_xlim((x0 - pad[0]) * K, (x1 + pad[1]) * K)
+    ax.set_ylim((y1 + pad[3]) * K, (y0 - pad[2]) * K)
+    for p in TR["heavy"]:
+        _pl_ln(ax, [P(*q) for q in p], _PL_LW)
+    for p in TR["lines"]:
+        _pl_ln(ax, [P(*q) for q in p], _PL_MED)
+    for p in TR["hidden"]:
+        _pl_ln(ax, [P(*q) for q in p], _PL_HID, ls=_PL_DASH)
+    for p in TR["bars"]:
+        q = [P(*a) for a in p]
+        ax.plot([a for a, _ in q], [b for _, b in q], color=_REBAR, lw=1.6,
+                solid_capstyle="round", solid_joinstyle="round", zorder=5)
+    for x, y, r in TR["dots"]:      # end-on bars at the sheet's own size
+        ax.add_patch(plt.Circle(P(x, y), max(r, 0.6) * K, fc=_REBAR, ec="none", zorder=6))
+    for kind, a, b, at, txt, spot, ext, kw in dims:
+        for e in ext:
+            _pl_ext(ax, [P(*e[0]), P(*e[1])])
+        if kind == "h":
+            _junc_fixed(_pl_dim_h, ax, a * K, b * K, at * K, txt, spot=spot, **kw)
+        else:
+            _junc_fixed(_pl_dim_v, ax, at * K, a * K, b * K, txt, spot=spot, **kw)
+    for lines_, txy, lstart, tip, ha in names:
+        _pl_text(ax, *P(*txy), lines_, ha=ha, fs=9.5)
+        if tip:
+            _pl_leader(ax, P(*lstart), P(*tip))
+    for lines_, txy, ha, fs in texts:
+        _pl_text(ax, *P(*txy), lines_, ha=ha, fs=fs)
+    for name, kind, xy, frm, shift in zones:
+        zone(ax, name, *P(*xy), kind=kind, approach=frm, label_shift=shift)
+    return _to_png(fig)
+
+
+def _ww_e(*pairs):
+    """Extension lines as ((x0, y0), (x1, y1)) pairs."""
+    return tuple(pairs)
+
+
+def _ww_h_ft() -> float | None:
+    try:
+        return float(_LIVE_PARAMS.get("wall_height_ft", 8.0))
+    except (TypeError, ValueError):
+        return None
+
+
+def _ww_l_ft() -> float | None:
+    try:
+        return float(_LIVE_PARAMS.get("wall_length_ft", 12.0))
+    except (TypeError, ValueError):
+        return None
+
+
+def _ww_type() -> str:
+    return str(_LIVE_PARAMS.get("wingwall_type", "A")).upper()
+
+
+def _ww_endel_png(kind: str) -> bytes:
+    h = _ww_h_ft(); L = _ww_l_ft()
+    hv = _fmt_dim_value("wall_height_ft", h) if h else "H"
+    lv = _fmt_dim_value("wall_length_ft", L) if L else "L"
+    dims = (
+        ("v", 146.7, 223.9, 262.4, f"WINGWALL H = {_fmt_dim(h * 12)}" if h else 'WINGWALL "H"',
+         _hs("wall_height_ft", label="Wall height", value=hv) if h else None,
+         _ww_e(((275.5, 146.7), (260.8, 146.7)), ((285.5, 223.9), (260.8, 223.9))), dict(side=-1, fs=10.0)),
+        ("h", 301.2, 392.6, 122.0, f"L = {_fmt_dim(L * 12)}" if L else '"L"',
+         _hs("wall_length_ft", label="Wall length", value=lv) if L else None,
+         _ww_e(((301.2, 120.5), (301.2, 136.9)), ((392.6, 120.5), (392.6, 136.9))), dict(fs=10.0)),
+        ("h", 375.0, 392.6, 132.6, "3'-0\" MIN", None, _ww_e(((375.0, 131.1), (375.0, 144.3))), dict(fs=8.5)),
+        ("v", 143.8, 146.7, 314.0, '6"', None,
+         _ww_e(((306.1, 146.7), (315.6, 146.7)), ((306.1, 143.8), (315.6, 143.8))), dict(outside=True, side=1, fs=8.5)),
+        ("v", 181.2, 194.2, 328.5, "2'-0\" MIN", None, (), dict(side=1, fs=8.5)),
+        ("v", 204.6, 210.4, 279.4, "1'-0\"", None, (), dict(outside=True, side=-1, fs=8.5)),
+        ("v", 201.5, 230.7, 382.9, "5'-0\" MAX", None,
+         _ww_e(((375.5, 201.5), (384.4, 201.5)), ((336.7, 230.7), (384.4, 230.7))), dict(side=1, fs=8.5)),
+        ("h", 301.2, 310.0, 238.8, "1'-6\"", None,
+         _ww_e(((301.2, 233.1), (301.2, 240.4)), ((310.0, 232.0), (310.0, 240.4))), dict(outside=True, fs=8.5)),
+    )
+    names = ((["PARAPET"], (288.0, 110.0), (293.0, 116.5), (297.5, 138.3), "left"),
+             (["FG"], (264.0, 121.5), (267.0, 127.5), (288.0, 145.0), "left"))
+    texts = ((["TYPE A"], (190.0, 244.0), "center", 10.5), (["TYPE B"], (350.0, 244.0), "center", 10.5))
+    return _ww_sheet_png("ENDEL", f"END ELEVATION — TYPE {kind} (D84)", dims=dims, names=names,
+                         texts=texts, pad=(10, 14, 30, 22))
+
+
 def _sect_d84_type_a() -> bytes | None:
-    return (_static_section_png("typeaonlyboxculvertwingwall.png")
-            if str(_LIVE_PARAMS.get("wingwall_type", "A")).upper() == "A" else None)
+    return _ww_endel_png("A") if _ww_type() == "A" else None
 
 
 def _sect_d84_type_b() -> bytes | None:
-    return (_static_section_png("typebonlyboxculvertwingwall.png")
-            if str(_LIVE_PARAMS.get("wingwall_type", "A")).upper() == "B" else None)
+    return _ww_endel_png("B") if _ww_type() == "B" else None
 
 
 def _sect_d84_abc_reference() -> bytes | None:
-    """D84 A/B/C layout and cuts; D/E use their own live D85 detail."""
-    if str(_LIVE_PARAMS.get("wingwall_type", "A")).upper() not in {"A", "B", "C"}:
+    """D84 TYPICAL LAYOUT (elevation over plan), for the straight A/B/C types;
+    D/E use their own live D85 detail."""
+    if _ww_type() not in {"A", "B", "C"}:
         return None
-    return _static_section_png("typeabboxculvertwingwall.png")
+    h = _ww_h_ft(); L = _ww_l_ft()
+    lv = _fmt_dim_value("wall_length_ft", L) if L else "L"
+    dims = (
+        ("h", 642.2, 717.8, 165.4, f"LENGTH OF WINGWALL L = {_fmt_dim(L * 12)}" if L else 'LENGTH OF WINGWALL "L"',
+         _hs("wall_length_ft", label="Wall length", value=lv) if L else None,
+         _ww_e(((642.2, 163.8), (642.2, 191.1)), ((717.8, 163.8), (717.8, 172.2))), dict(fs=9.5)),
+        ("v", 178.3, 193.5, 633.2, "1'-0\" MIN", None, _ww_e(((631.7, 193.5), (639.9, 193.5))), dict(side=-1, fs=8.5)),
+        ("v", 196.8, 210.9, 633.2, f"H + 6\" MAX = {_fmt_dim(h * 12 + 6)}" if h else 'H + 6" MAX', None,
+         _ww_e(((631.7, 196.8), (639.9, 196.8)), ((631.7, 210.9), (639.9, 210.9))), dict(side=-1, fs=8.5)),
+    )
+    names = ((["TOE OF", "SLOPE"], (644.4, 168.0), (647.0, 175.5), (643.4, 192.8), "left"),
+             (["TOP OF", "WALL"], (670.9, 168.0), (674.0, 175.5), (676.0, 186.0), "left"),
+             (["TOP OF", "FOOTING"], (721.0, 203.0), (720.6, 207.5), (717.9, 210.9), "left"),
+             (["WALL LOL"], (606.0, 255.5), (626.0, 258.0), (641.6, 264.1), "left"),
+             (["OPTIONAL", "FOOTING LINES"], (612.0, 232.0), (636.0, 239.0), (646.0, 249.0), "left"))
+    texts = ((["ELEVATION"], (674.0, 225.0), "center", 10.5), (["PLAN"], (680.0, 278.5), "center", 10.5),
+             (["F"], (649.1, 216.5), "center", 9.0), (["F"], (675.8, 217.3), "center", 9.0),
+             (["F"], (700.8, 217.7), "center", 9.0),
+             (["B"], (647.2, 253.4), "center", 9.0), (["B"], (680.7, 252.6), "center", 9.0),
+             (["B"], (723.7, 251.9), "center", 9.0), (["C"], (647.2, 273.5), "center", 9.0),
+             (["C"], (680.7, 264.4), "center", 9.0), (["C"], (723.7, 264.9), "center", 9.0))
+    return _ww_sheet_png("LAYOUT", "TYPICAL LAYOUT — TYPES A, B AND C (D84)", dims=dims, names=names,
+                         texts=texts, pad=(40, 26, 16, 14))
 
 
-def _sect_d84_cut(filename: str) -> bytes | None:
-    if str(_LIVE_PARAMS.get("wingwall_type", "A")).upper() not in {"A", "B", "C"}:
-        return None
-    return _static_section_png(filename)
+def _d84_cut_live() -> bool:
+    return _ww_type() in {"A", "B", "C"}
 
 
 def _sect_d84_aa() -> bytes | None:
-    return _sect_d84_cut("sectiona-aboxculvertwingwall.png")
+    if not _d84_cut_live():
+        return None
+    dims = (
+        ("h", 473.1, 491.0, 88.5, "1'-0\"", None,
+         _ww_e(((473.1, 86.9), (473.1, 94.8)), ((491.0, 86.9), (491.0, 94.1))), dict(fs=9.0)),
+        ("h", 473.1, 491.1, 132.1, "1'-0\"", None,
+         _ww_e(((473.1, 130.5), (473.1, 141.0)), ((491.1, 130.5), (491.1, 141.0))), dict(fs=9.0)),
+        ("v", 143.4, 161.4, 516.9, "1'-0\" MIN", None,
+         _ww_e(((493.4, 143.4), (518.4, 143.4)), ((506.9, 161.4), (518.4, 161.4))), dict(side=1, fs=8.5)),
+        ("v", 161.4, 197.4, 516.9, "3'-0\" MAX", None, _ww_e(((506.9, 197.4), (518.4, 197.4))), dict(side=1, fs=8.5)),
+        ("h", 473.1, 504.5, 220.7, "1'-9\"", None,
+         _ww_e(((473.1, 213.0), (473.1, 222.3)), ((504.5, 213.0), (504.5, 222.3))), dict(fs=9.0)),
+    )
+    names = ((["CONCRETE BARRIER", "(OPTIONAL, TYPE B CASE 1)"], (506.0, 100.0), (505.5, 103.2), (497.0, 106.0), "left"),
+             (["FG"], (537.0, 149.0), (537.2, 152.0), (531.0, 161.0), "left"),
+             (["WALL LOL"], (452.0, 80.0), (469.0, 82.5), (473.1, 92.0), "left"))
+    return _ww_sheet_png("AA84", "SECTION A-A (D84)", dims=dims, names=names, pad=(22, 8, 16, 16))
 
 
 def _sect_d84_bb() -> bytes | None:
-    return _sect_d84_cut("sectionb-bboxculvertwingwall.png")
+    if not _d84_cut_live():
+        return None
+    dims = (("h", 509.5, 525.7, 343.4, "1'-0\"", None,
+             _ww_e(((509.5, 335.3), (509.5, 344.9)), ((525.7, 335.3), (525.7, 344.9))), dict(fs=9.5)),)
+    names = ((["RCB"], (488.0, 268.0), (493.0, 271.0), (500.0, 276.0), "left"),
+             (["CUTOFF WALL"], (528.0, 338.0), None, None, "left"))
+    return _ww_sheet_png("BB84", "SECTION B-B (D84)", dims=dims, names=names, pad=(10, 24, 12, 14))
 
 
 def _sect_d84_cc() -> bytes | None:
-    return _sect_d84_cut("sectionc-cboxculvertwingwall.png")
+    if not _d84_cut_live():
+        return None
+    dims = (
+        ("h", 446.2, 464.1, 380.7, "1'-0\"", None,
+         _ww_e(((446.2, 379.1), (446.2, 387.0)), ((464.1, 379.1), (464.1, 386.3))), dict(fs=9.0)),
+        ("v", 435.6, 453.6, 490.0, "1'-0\" MIN", None,
+         _ww_e(((466.5, 435.6), (491.6, 435.6)), ((477.5, 453.6), (491.6, 453.6))), dict(side=1, fs=8.5)),
+    )
+    names = ((["CONCRETE BARRIER", "(OPTIONAL)"], (476.0, 396.5), (475.5, 399.5), (468.0, 402.0), "left"),
+             (["FG"], (506.0, 446.0), (506.0, 449.0), (499.0, 453.5), "left"),
+             (["INSIDE FACE", "OF WINGWALL"], (475.0, 480.0), (474.5, 483.0), (467.0, 482.0), "left"))
+    return _ww_sheet_png("CC84", "SECTION C-C (CASE 1) (D84)", dims=dims, names=names, pad=(10, 40, 14, 12))
 
 
-# -- D85 Type D straight wingwall: Sections B-B and C-C (2026-11-10) ----------
-# PROVISIONAL vector redraws of the two Type D cuts D85 prints beside the
-# Type D Elevation (the live 2D detail). Only what D85 or the engine fixes is
-# drawn to size: wall 1'-0", base 2'-0", parapet hoop B=D=8" / C=E=1'-0"
-# (rule_ww_type_d, Dane 2026-08-08), "10\" Min" T3, 3" clr, bars @ 9" from the
-# rule. The RCB itself (S, T2, T3) is the adjacent box's and stays a letter,
-# as on the sheet. The RCB longitudinals D85 shows hooked into the wall are
-# box-list steel (carried on the box barlist), drawn for context, never tagged.
-_D85_WALL_T = 12.0        # rule_ww_type_d _D_WALL_T
-_D85_BASE_W = 24.0        # rule_ww_type_d _D_BASE_W
-_D85_T3_MIN = 10.0        # "10\" Min" (Section B-B)
-_D85_SP = 9.0             # "#4 @ 9± BOTH FACES BOTH WAYS"
+def _ww_b31a_png() -> bytes:
+    dims = (
+        ("h", 118.1, 125.4, 87.9, "T", None, (), dict(outside=True, fs=9.5)),
+        ("v", 105.4, 314.5, 74.4, "DESIGN H", None,
+         _ww_e(((86.9, 105.4), (72.8, 105.4)), ((89.0, 314.5), (72.8, 314.5))), dict(side=-1, fs=9.5)),
+        ("v", 98.6, 209.0, 89.0, "ZONE 1", None,
+         _ww_e(((116.5, 98.6), (87.4, 98.6)), ((118.7, 209.0), (87.4, 209.0))), dict(side=-1, fs=9.5)),
+        ("v", 209.0, 314.5, 89.0, "ZONE 2", None, (), dict(side=-1, fs=9.5)),
+        ("h", 73.1, 118.1, 375.9, "C", None, (), dict(fs=9.5)),
+        ("h", 118.2, 209.2, 375.9, "B", None, (), dict(fs=9.5)),
+        ("h", 73.1, 209.2, 383.3, "W", None,
+         _ww_e(((73.1, 352.9), (73.1, 384.9)), ((209.2, 361.4), (209.2, 385.6)), ((118.1, 369.4), (118.1, 378.1))), dict(fs=9.5)),
+    )
+    names = ((["LOL"], (102.0, 84.0), (110.0, 88.0), (118.1, 98.0), "left"),
+             (["FG"], (54.0, 293.0), None, None, "left"),
+             (["FG"], (188.0, 100.0), None, None, "left"),
+             (["VERTICAL", "EXT FACE"], (93.0, 132.0), (110.0, 136.0), (118.0, 140.0), "left"),
+             (["BATTERED", "BACK FACE"], (146.0, 154.0), (145.5, 157.0), (131.0, 160.0), "left"),
+             (["R=9\""], (120.0, 324.5), None, None, "left"))
+    return _ww_sheet_png("B31A", "STEM ZONES — TYPICAL SECTION (B3-1A)", dims=dims, names=names,
+                         pad=(30, 14, 18, 46))
 
 
+def _sect_b31a_reference() -> bytes | None:
+    if str(_LIVE_PARAMS.get('wall_case', 'case_1')).lower() != 'case_1':
+        return None
+    return _ww_b31a_png()
+
+
+def _sect_wingwall_b31a_reference() -> bytes | None:
+    if (_ww_type() not in {'A', 'B', 'C'}
+            or str(_LIVE_PARAMS.get('load_case', '1')) != '1'):
+        return None
+    return _ww_b31a_png()
+
+
+# -- D85 Type D straight wingwall: Sections B-B and C-C ------------------------
+# Replayed from D85 (2026-11-14), replacing the provisional vector redraws.
+# The anchors keep the 2026-11-10 reading on the sheet's own bars: the
+# parapet hoop on its top run, the 2-#5 additional bars over the #4 Tot 2 in
+# the hoop's left column, the #5 Tot 6 a dot in the base (called plumb from
+# below, clear of the dimension); on C-C a wingwall vertical end-on and a
+# horizontal run, both in the wing clear of the box's extended bars.
 def _d85_type_d() -> bool:
-    return str(_LIVE_PARAMS.get("wingwall_type", "A")).upper() == "D"
-
-
-def _d85_dim(ax, a, b, at, txt, *, vertical=False, side=1.0, fs=9.5):
-    """A plain <-> dimension with its text beside the line."""
-    if vertical:
-        ax.annotate("", (at, a), (at, b),
-                    arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
-        ax.text(at + side * 1.2, (a + b) / 2, txt, rotation=90, ha="center",
-                va="center", fontsize=fs, color=_LABEL, fontweight="bold",
-                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none"))
-    else:
-        ax.annotate("", (a, at), (b, at),
-                    arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
-        ax.text((a + b) / 2, at - side * 1.4, txt, ha="center",
-                va="top" if side > 0 else "bottom", fontsize=fs,
-                color=_LABEL, fontweight="bold")
-
-
-def _d85_section_bb_png(h_in: float, *, zones: bool = True) -> bytes:
-    """D85 Type D Section B-B: the wall cut square to its length, parapet hoop
-    with the top-zone bars at the top, the #5 Tot 6 in the base."""
-    T, Bw, t3 = _D85_WALL_T, _D85_BASE_W, _D85_T3_MIN
-    xl, xr = (Bw - T) / 2, (Bw + T) / 2           # stem faces, centred on the base
-    y_top = t3 + h_in
-    fig, ax = plt.subplots(figsize=(7.4, 7.4 * (y_top + 30) / (Bw + 92)))
-    ax.set_aspect("equal"); ax.axis("off")
-    ax.set_xlim(-30, Bw + 62); ax.set_ylim(-20, y_top + 14)
-    ax.set_title("SECTION B-B — TYPE D (D85)", fontsize=12, fontweight="bold",
-                 color=_TITLE_CLR, pad=8)
-    lw_out, lw_bar = 2.2, 1.7
-
-    # -- concrete: base + stem, the RCB to the right broken off ------------
-    outline = [(0, 0), (Bw, 0), (Bw, t3), (xr, t3), (xr, y_top), (xl, y_top),
-               (xl, t3), (0, t3), (0, 0)]
-    ax.fill(*zip(*outline), color=_CONCRETE, zorder=1)
-    ax.plot(*zip(*outline), color=_OUTLINE, lw=lw_out, solid_joinstyle="miter", zorder=3)
-    xb = Bw + 26.0                                 # RCB break
-    for xs0, y0, y1 in ((Bw, t3 - 8.0, t3), (xr, y_top - 14.0, y_top - 6.0)):  # invert / roof
-        ax.plot([xs0, xb], [y1, y1], color=_OUTLINE, lw=1.3, zorder=3)
-        ax.plot([xs0, xb], [y0, y0], color=_OUTLINE, lw=1.3, zorder=3)
-    ax.plot([xb, xb - 1.5, xb + 1.5, xb], [t3 - 9.0, (t3 + y_top) / 2 - 2,
-                                           (t3 + y_top) / 2 + 2, y_top - 5.0],
-            color=_OUTLINE, lw=1.0, zorder=3)
-    ax.text(xb + 2.5, (t3 + y_top) / 2, "RCB", fontsize=8, color=_LABEL,
-            ha="left", va="center", style="italic")
-    # RCB longitudinals hooked into parapet and footing -- box-list steel
-    for yb in (t3 - 4.0, y_top - 10.0):
-        ax.plot([xb - 2.0, xl + 3.0, xl + 3.0], [yb, yb, yb + (4.0 if yb < t3 else -4.0)],
-                color=_REBAR, lw=1.0, ls=(0, (4, 2)), zorder=4)
-    # below the roof stub: the sheet crops the title strip off the top
-    ax.annotate("LONGITUDINAL BARS IN\nRCB EXTENDED AND\nHOOKED INTO PARAPET\n"
-                "AND FOOTING\n(box barlist)", (xb - 6.0, y_top - 10.0), (xr + 4.0, y_top - 22.0),
-                fontsize=7.5, color=_LABEL, ha="left", va="top",
-                arrowprops=dict(arrowstyle="-|>", lw=0.7, color=_DIM))
-
-    # -- parapet hoop (WDO) + the top-zone bars ------------------------------
-    hx0, hx1 = xl + 2.0, xr - 2.0                  # B = D = 8"
-    hy1 = y_top - 2.0
-    hy0 = hy1 - 12.0                               # C = E = 1'-0"
-    ax.add_patch(mpatches.FancyBboxPatch((hx0, hy0), hx1 - hx0, hy1 - hy0,
-                 boxstyle="round,pad=0,rounding_size=1.2", fill=False,
-                 ec=_REBAR, lw=lw_bar, zorder=5))
-    ax.plot([hx1 - 1.6, hx1 - 1.6], [hy1, hy1 - 4.0], color=_REBAR, lw=lw_bar, zorder=5)  # tab
-    r_hi, r_lo = hy1 - 1.4, hy1 - 3.6
-    c_l, c_r = hx0 + 1.4, hx1 - 1.4
-    ax.scatter([c_l, c_r, c_l, c_r], [r_hi, r_hi, r_lo, r_lo], s=30,
-               color=_REBAR, zorder=6)
-
-    # -- base: #5 Tot 6 (4 low, 2 up in the stem) --------------------------
-    yb_line = 3.0
-    ax.plot([1.5, Bw - 1.5], [yb_line, yb_line], color=_REBAR, lw=lw_bar, zorder=5)
-    for xv in (xl + 1.5, xr - 1.5):                # bars rising out of the base
-        ax.plot([xv, xv], [yb_line, t3 + 6.0], color=_REBAR, lw=lw_bar, zorder=5)
-    low = [2.4, xl + 2.6, xr - 2.6, Bw - 2.4]
-    ax.scatter(low, [yb_line + 0.9] * 4, s=30, color=_REBAR, zorder=6)
-    up = [xl + 2.6, xr - 2.6]
-    ax.scatter(up, [t3 + 4.5] * 2, s=30, color=_REBAR, zorder=6)
-
-    if zones:
-        # The sheet's own leaders: "#4 [] @ 9" to the hoop's top run,
-        # "2-#5 ADDITIONAL BARS" to the UPPER left dot, "#4 Tot 2" to the
-        # LOWER left dot, "#5 Tot 6" to a base dot.
-        zone(ax, "parapet", (hx0 + hx1) / 2 + 1.0, hy1, kind="hline", approach="above")
-        zone(ax, "stem_top_upper", c_l, r_hi, kind="dot", approach="above-left")
-        zone(ax, "stem_top_lower", c_l, r_lo, kind="dot", approach="left")
-        zone(ax, "stem_base", low[-1], yb_line + 0.9, kind="dot", approach="below",
-             label_shift=-22.0)   # box clear of the 2'-0" extension line
-
-    # -- dimensions ----------------------------------------------------------
-    # Set well below the base: the "#5 Tot 6" tag hangs plumb under its dot,
-    # and a 6" offset put the dimension line across that leader.
-    _d85_dim(ax, 0, Bw, -13.0, "2'-0\"")
-    for xg in (0, Bw):
-        ax.plot([xg, xg], [-1.0, -14.5], color=_DIM, lw=0.6)
-    # wall thickness across the stem at mid-height: above it is the hoop's tag
-    ym = t3 + 0.5 * h_in
-    ax.annotate("", (xl, ym), (xr, ym),
-                arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM), zorder=4)
-    ax.text((xl + xr) / 2, ym + 1.0, "1'-0\"", ha="center", va="bottom", fontsize=9.5,
-            color=_LABEL, fontweight="bold", zorder=4)
-    ax.plot([-17.0, -1.0], [t3, t3], color=_DIM, lw=0.6)
-    ax.plot([-17.0, -1.0], [0, 0], color=_DIM, lw=0.6)
-    _d85_dim(ax, 0, t3, -14.0, "T3  10\" Min", vertical=True, side=-1.0, fs=8.5)
-    ax.text(-1.0, yb_line, "3\" Clr", fontsize=8, color=_LABEL, ha="right", va="center")
-    ax.text(Bw + 14.0, -6.0, "PROVISIONAL — RCB schematic;\nwall steel: see Section C-C",
-            fontsize=7.5, color=_LABEL, style="italic", ha="left", va="top")
-    return _to_png(fig)
-
-
-def _d85_section_cc_png(h_in: float, lol_in: float, *, zones: bool = True) -> bytes:
-    """D85 Type D Section C-C: a plan cut through the wall beside the box
-    opening, one wing each side; the wall's #4 @ 9± both faces both ways read
-    as the end-on verticals (dots) with the horizontals through them."""
-    T, sp = _D85_WALL_T, _D85_SP
-    S_d, T2_d, run = 30.0, 8.0, 26.0              # schematic RCB (letters only)
-    x_ol = 0.0                                    # left wing outer end
-    x_bl = x_ol + lol_in                          # left box wall outer face
-    x_il = x_bl + T2_d
-    x_ir = x_il + S_d
-    x_br = x_ir + T2_d
-    x_or = x_br + lol_in
-    fig, ax = plt.subplots(figsize=(9.6, 9.6 * (T + run + 40) / (x_or + 30)))
-    ax.set_aspect("equal"); ax.axis("off")
-    ax.set_xlim(-14, x_or + 14); ax.set_ylim(-26, T + run + 14)
-    ax.set_title("SECTION C-C — TYPE D (D85)", fontsize=12, fontweight="bold",
-                 color=_TITLE_CLR, pad=8)
-    lw_out, lw_bar = 2.0, 1.5
-    # wings + box walls running back (up the page) to a break
-    for xa, xb_ in ((x_ol, x_il), (x_ir, x_or)):
-        ax.fill([xa, xb_, xb_, xa], [0, 0, T, T], color=_CONCRETE, zorder=1)
-    for xa, xb_ in ((x_bl, x_il), (x_ir, x_br)):
-        ax.fill([xa, xb_, xb_, xa], [T, T, T + run, T + run], color=_CONCRETE, zorder=1)
-    ax.plot([x_ol, x_il, x_il], [0, 0, T + run], color=_OUTLINE, lw=lw_out, zorder=3)
-    ax.plot([x_ol, x_ol, x_bl, x_bl], [0, T, T, T + run], color=_OUTLINE, lw=lw_out, zorder=3)
-    ax.plot([x_or, x_ir, x_ir], [0, 0, T + run], color=_OUTLINE, lw=lw_out, zorder=3)
-    ax.plot([x_or, x_or, x_br, x_br], [0, T, T, T + run], color=_OUTLINE, lw=lw_out, zorder=3)
-    yb = T + run
-    ax.plot([x_bl - 3, x_il - 2, x_il + 2, x_ir - 2, x_ir + 2, x_br + 3],
-            [yb, yb, yb + 2.5, yb - 2.5, yb, yb], color=_OUTLINE, lw=1.0, zorder=3)
-
-    # -- wall steel: both faces, verticals end-on @ 9, horizontals through ---
-    y_faces = (2.0 + 0.6, T - 2.0 - 0.6)
-    dots_by_wing = []
-    for xa, xb_ in ((x_ol, x_bl), (x_br, x_or)):
-        n = int(math.floor((xb_ - xa - 4.0) / sp)) + 1
-        xs = [xa + 2.0 + i * sp for i in range(n)] if xa == x_ol else \
-             [xb_ - 2.0 - i * sp for i in range(n)][::-1]
-        for yf in y_faces:
-            x0_, x1_ = ((x_ol + 1.5, x_il - 1.5) if xa == x_ol
-                        else (x_ir + 1.5, x_or - 1.5))
-            ax.plot([x0_, x1_], [yf, yf], color=_REBAR, lw=lw_bar, zorder=5)
-            ax.scatter(xs, [yf + (0.9 if yf < T / 2 else -0.9)] * len(xs), s=16,
-                       color=_REBAR, zorder=6)
-        dots_by_wing.append(xs)
-    # RCB wall longitudinals, 2'-0" into the wing, R = 6" (box barlist)
-    for xw, sgn in ((x_bl + 2.0, -1), (x_il - 2.0, -1), (x_ir + 2.0, 1), (x_br - 2.0, 1)):
-        yh = y_faces[1] - 2.2 if abs(xw - x_bl) < 3 or abs(xw - x_br) < 3 else y_faces[1] - 3.2
-        ax.plot([xw, xw, xw + sgn * 24.0], [T + run - 2.0, yh, yh], color=_REBAR,
-                lw=1.0, ls=(0, (4, 2)), zorder=4)
-    ax.annotate("EXTEND ALL LONGITUDINAL BARS IN BOX\nWALLS 2'-0\" INTO WINGWALLS, R = 6\"\n"
-                "(box barlist)", (x_bl + 2.0, T + run * 0.6), (x_ol + 2.0, T + run + 2.0),
-                fontsize=7.5, color=_LABEL, ha="left", va="bottom",
-                arrowprops=dict(arrowstyle="-|>", lw=0.7, color=_DIM))
-    ax.text((x_il + x_ir) / 2, T + run * 0.45, "S", fontsize=11, color=_LABEL,
-            ha="center", va="center", fontweight="bold")
-
-    if zones:
-        xs_r = dots_by_wing[1]
-        # far end of the right wing: a leader from the right reaches the end
-        # vertical without running along the row
-        zone(ax, "wall_vert_endon", xs_r[-1], y_faces[0] + 0.9, kind="dot",
-             approach="below")
-        zone(ax, "wall_horiz_line", (xs_r[-1] + xs_r[-2]) / 2 if len(xs_r) > 1
-             else xs_r[-1] - 3.0, y_faces[1], kind="hline", approach="above")
-
-    # -- dimensions ----------------------------------------------------------
-    for xg in (x_ol, x_bl, x_br, x_or):
-        ax.plot([xg, xg], [-1.0, -10.0], color=_DIM, lw=0.6)
-    lol_txt = f"LOL = {fmt_inches(lol_in)}"
-    _d85_dim(ax, x_ol, x_bl, -8.0, lol_txt)
-    _d85_dim(ax, x_br, x_or, -8.0, lol_txt)
-    ax.text((x_ol + x_or) / 2, -19.0, "3'-6\" Min, 1.5 \"H\" Max each side",
-            fontsize=8, color=_LABEL, ha="center", va="top", style="italic")
-    ax.plot([x_or + 1.0, x_or + 8.0], [0, 0], color=_DIM, lw=0.6)
-    ax.plot([x_or + 1.0, x_or + 8.0], [T, T], color=_DIM, lw=0.6)
-    _d85_dim(ax, 0, T, x_or + 6.0, "1'-0\"", vertical=True)
-    return _to_png(fig)
+    return _ww_type() == "D"
 
 
 def _sect_d85_bb() -> bytes | None:
     if not _d85_type_d():
         return None
-    try:
-        h_in = float(_LIVE_PARAMS.get("wall_height_ft", 5.0)) * 12.0
-    except (TypeError, ValueError):
-        return None
-    return _d85_section_bb_png(h_in) if h_in > 0 else None
+    dims = (
+        ("h", 661.73, 682.42, 228.0, "2'-0\"", None,
+         _ww_e(((661.73, 223.5), (661.73, 229.6)), ((682.42, 223.5), (682.42, 229.6))), dict(fs=9.5)),
+        ("v", 205.66, 212.73, 652.0, "T3", None,
+         _ww_e(((650.5, 205.66), (666.5, 205.66)), ((650.5, 212.73), (661.0, 212.73))), dict(outside=True, side=-1, fs=9.0)),
+        ("v", 212.73, 222.53, 652.0, '10" MIN', None, _ww_e(((650.5, 222.53), (661.0, 222.53))), dict(side=-1, fs=8.5)),
+        ("v", 219.70, 222.53, 658.0, '3" CLR', None, _ww_e(((656.5, 219.70), (664.0, 219.70))), dict(outside=True, side=-1, fs=8.0)),
+    )
+    names = ((["RCB"], (700.0, 196.0), None, None, "left"),)
+    zones = (("parapet", "hline", (671.6, 161.03), None, None),
+             ("stem_top_upper", "dot", (669.28, 161.84), None, None),
+             ("stem_top_lower", "dot", (669.28, 163.44), None, None),
+             ("stem_base", "dot", (673.99, 218.82), "below", -22.0))
+    return _ww_sheet_png("BB85", "SECTION B-B — TYPE D (D85)", dims=dims, names=names, zones=zones,
+                         pad=(18, 12, 10, 16))
 
 
 def _sect_d85_cc() -> bytes | None:
     if not _d85_type_d():
         return None
-    try:
-        h_in = float(_LIVE_PARAMS.get("wall_height_ft", 5.0)) * 12.0
-        lol_in = float(_LIVE_PARAMS.get("wall_length_ft", 7.5)) * 12.0
-    except (TypeError, ValueError):
-        return None
-    if h_in <= 0 or lol_in <= 0:
-        return None
-    return _d85_section_cc_png(h_in, lol_in)
+    h = _ww_h_ft()
+    dims = (
+        ("h", 642.2, 671.8, 297.1, "3'-6\" MIN", None,
+         _ww_e(((642.2, 286.5), (642.2, 298.7)), ((671.8, 286.5), (671.8, 298.7))), dict(fs=9.0)),
+        ("h", 700.8, 749.5, 263.9, f'1.5 "H" MAX = {_fmt_dim(h * 18)}' if h else '1.5 "H" MAX', None,
+         _ww_e(((700.8, 262.3), (700.8, 274.0)), ((749.5, 261.2), (749.5, 274.0))), dict(fs=9.0)),
+        ("h", 664.1, 667.5, 269.4, '3"', None, _ww_e(((664.1, 267.4), (664.1, 276.8))), dict(outside=True, fs=8.5)),
+    )
+    names = ((["R=6\""], (706.0, 294.0), (707.0, 296.5), (699.0, 284.6), "left"),
+             (["BOX WALL"], (674.0, 247.5), None, None, "center"))
+    zones = (("wall_vert_endon", "dot", (627.76, 283.41), None, None),
+             ("wall_horiz_line", "hline", (631.0, 281.39), None, None))
+    return _ww_sheet_png("CC85", "SECTION C-C — TYPE D (D85)", dims=dims, names=names, zones=zones,
+                         pad=(8, 8, 14, 16))
 
 
 def _plan_junc_cuts() -> bytes | None:

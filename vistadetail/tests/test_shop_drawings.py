@@ -2199,8 +2199,8 @@ def _gallery_and_pages(name: str, **over):
 
 
 class TestWingwallD85TypeDSections:
-    """D85 Type D Sections B-B and C-C: provisional vector redraws; the tags
-    follow the sheet's own leaders and sit on the engine's geometry."""
+    """D85 Type D Sections B-B and C-C: the sheet's own linework (2026-11-14);
+    the tags follow the sheet's leaders onto its drawn bars."""
 
     WW = "Box Culvert Wingwall"
     TYPE_D = dict(wingwall_type="D", wall_height_ft=5.0, wall_length_ft=7.5)
@@ -2215,49 +2215,32 @@ class TestWingwallD85TypeDSections:
         names = {v["name"] for v in gallery}
         assert not names & {"Section B-B (D85)", "Section C-C (D85)"}
 
-    def test_bb_anchors_on_engine_geometry(self, monkeypatch):
-        got = {}
-        orig = diagram_gen.zone
+    def _zones(self, name):
+        gallery, _ = _gallery_and_pages(self.WW, **self.TYPE_D)
+        return next(v for v in gallery if v["name"] == name)["zones"]
 
-        def spy(ax, name, x, y, *a, **k):
-            got[name] = (x, y, k.get("kind"))
-            return orig(ax, name, x, y, *a, **k)
+    def test_bb_anchors_on_the_sheet_steel(self):
+        # 2026-11-14: B-B replays D85's own linework; the anchors are read
+        # off the rendered page (0..1 of the png, y down)
+        z = self._zones("Section B-B (D85)")
+        assert set(z) == {"parapet", "stem_top_upper", "stem_top_lower", "stem_base"}
+        assert z["parapet"]["kind"] == "hline"
+        # 2-#5 over the #4 Tot 2, same left column of the parapet hoop,
+        # both under the hoop's top run
+        up, lo = z["stem_top_upper"], z["stem_top_lower"]
+        assert up["kind"] == lo["kind"] == "dot"
+        assert up["x"] == pytest.approx(lo["x"]) and up["x"] < z["parapet"]["x"]
+        assert z["parapet"]["y"] < up["y"] < lo["y"]
+        # #5 Tot 6: a dot in the base, far below the parapet
+        assert z["stem_base"]["kind"] == "dot" and z["stem_base"]["y"] > lo["y"] + 0.4
 
-        monkeypatch.setattr(diagram_gen, "zone", spy)
-        h = 60.0
-        assert diagram_gen._d85_section_bb_png(h) is not None
-        diagram_gen.take_hotspots(); diagram_gen.take_zones()
-        assert set(got) == {"parapet", "stem_top_upper", "stem_top_lower", "stem_base"}
-        T, Bw, t3 = 12.0, 24.0, 10.0
-        xl, xr, y_top = (Bw - T) / 2, (Bw + T) / 2, t3 + h
-        # the hoop's top run, 2" cover (rule_ww_type_d: B = D = 8")
-        assert got["parapet"][1] == pytest.approx(y_top - 2.0)
-        assert got["parapet"][2] == "hline"
-        # 2-#5 above #4 Tot 2, both inside the 8" hoop, same left column
-        up, lo = got["stem_top_upper"], got["stem_top_lower"]
-        assert up[0] == lo[0] and xl + 2.0 < up[0] < xr - 2.0
-        assert y_top - 14.0 < lo[1] < up[1] < y_top - 2.0
-        # #5 Tot 6: a dot in the base, under T3
-        assert 0.0 < got["stem_base"][1] < t3 and got["stem_base"][2] == "dot"
-
-    def test_cc_anchors_on_the_engine_spacing(self, monkeypatch):
-        got = {}
-        orig = diagram_gen.zone
-
-        def spy(ax, name, x, y, *a, **k):
-            got[name] = (x, y, k.get("kind"))
-            return orig(ax, name, x, y, *a, **k)
-
-        monkeypatch.setattr(diagram_gen, "zone", spy)
-        lol = 90.0
-        assert diagram_gen._d85_section_cc_png(60.0, lol) is not None
-        diagram_gen.take_hotspots(); diagram_gen.take_zones()
-        assert set(got) == {"wall_vert_endon", "wall_horiz_line"}
-        assert got["wall_vert_endon"][2] == "dot"
-        assert got["wall_horiz_line"][2] == "hline"
-        # both inside the 1'-0" wall
-        for _n, (_x, y, _k) in got.items():
-            assert 0.0 < y < 12.0
+    def test_cc_anchors_in_the_wing(self):
+        z = self._zones("Section C-C (D85)")
+        assert set(z) == {"wall_vert_endon", "wall_horiz_line"}
+        assert z["wall_vert_endon"]["kind"] == "dot"
+        assert z["wall_horiz_line"]["kind"] == "hline"
+        # both in the wing, left of the box wall (clear of its extended bars)
+        assert all(v["x"] < 0.3 for v in z.values())
 
     def test_every_anchor_lands_on_ink(self):
         gallery, _ = _gallery_and_pages(self.WW, **self.TYPE_D)
