@@ -1492,8 +1492,9 @@ def test_g2_top_cc_is_cropped_at_a_section_break(monkeypatch):
     png, texts, zone_ys = _run_cc(monkeypatch, "G2 Inlet Top")
     w, h = Image.open(io.BytesIO(png)).size
     assert h < 0.5 * w, (w, h)               # the lower half is gone, not blank
-    cut = diagram_gen._G2_TOP_CC_CROP
-    assert zone_ys and all(y >= cut for _n, y in zone_ys), zone_ys
+    # 2026-11-14: sheet replay; zones in canvas units (sheet pt x 10, y down)
+    cut = diagram_gen._G2_TOP_CC_CUT * 10.0
+    assert zone_ys and all(y <= cut for _n, y in zone_ys), zone_ys
     # the floor goes; Total H and the T | interior | T chain stay readable
     assert not [s for s in texts if s.startswith('8" Max')]
     assert [s for s in texts if s.startswith("Total H")]
@@ -1527,15 +1528,16 @@ def test_standard_g2_cc_keeps_its_full_section():
     # the crop is the Top's only: standard G2 C-C still draws and tags the floor
     _t, _bars, _gal, cc = _cc_view("G2 Inlet")
     assert {"floor", "floor_across", "wall_lower"} <= set(cc["zones"])
-    assert diagram_gen._SECTION_VIEW_FN["G2 Inlet"][0][1] is diagram_gen._sect_g2
+    # 2026-11-14: G2 C-C replays the D72B sheet (_sect_g2_cc_sheet)
+    assert diagram_gen._SECTION_VIEW_FN["G2 Inlet"][0][1] is diagram_gen._sect_g2_cc_sheet
 
 
 @pytest.mark.parametrize("name", ["G2 Inlet Top", "G2 Expanded Inlet Top"])
 def test_g2_top_hh_is_untouched(name):
     sect = dict((n, fn) for n, fn in diagram_gen._SECTION_VIEW_FN[name])
     fn = sect["Section H-H (D72B)"]
-    # G2 Inlet Top uses _sect_hh directly; the Expanded Top wraps it for Y Exp
-    assert fn is diagram_gen._sect_hh or "run" in getattr(fn, "__name__", "")
+    # G2 Inlet Top uses the sheet H-H directly; the Expanded Top wraps it for Y Exp
+    assert fn is diagram_gen._sect_hh_sheet or "run" in getattr(fn, "__name__", "")
 
 
 class TestOLSectionDD:

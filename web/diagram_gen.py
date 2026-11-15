@@ -9254,6 +9254,346 @@ def _sect_g_gg() -> bytes | None:
         legend=["3\" fillet, 1\" chamfer"])
 
 
+# ── G2 / G4 SECTIONS C-C, H-H, G-G, F-F from the D72B sheet (2026-11-14) ─────
+# web/d72b_g2_sections_trace.py, replayed like the G3 / G5 / G6 cuts (owner,
+# 2026-11-14: "lets try on g2"). C-C is live: T moves the wall faces, H opens
+# a band in the wall run (dragged on its dimension), the wall dot columns are
+# re-filled at the sheet's lower pitch so the stretch never leaves a gap.
+# H-H, G-G and F-F are the corner details, fixed geometry; T and L2 print
+# their values (click to edit). Every zone keeps the reading of the approved
+# overlays (Waldo's C-C / H-H / G-G markups, 2026-09-12/13; D72B F-F
+# callouts, 2026-09-27). The G2 Tops run the same pages (owner, 2026-11-14:
+# "and g2 expanded and their tops too"); the G2 Inlet Top C-C keeps its
+# upper-half crop. The traced-overlay drawers (_sect_g2, _sect_hh, _sect_g_gg,
+# _sect_g2_expanded) stay below, unregistered.
+
+def _g2_trace(key: str) -> dict:
+    from web import d72b_g2_sections_trace as _tr
+    return getattr(_tr, key)
+
+
+def _g2_sheet_png(key: str, title: str, P, *, fill=(), dims=(), names=(), zones=(),
+                  extent=None, cols=(), pad=(34, 40, 22, 26), PP=None, cut=None) -> bytes:
+    """Replay one G2 sheet view through the map ``P`` (sheet pt -> canvas).
+    ``dims``: ("h"|"v", a, b, at, text, spot, ext, kw) in sheet points, ``ext``
+    as ((x0, y0), (x1, y1)) pairs; ``names``: (lines, text xy, leader pts...);
+    ``zones``: (name, kind, sheet xy, approach, label_shift); ``cols``: wall
+    dot columns (x, pitch) re-filled after the map opens a gap in them. ``PP``
+    maps a whole path when a part must move as one (the C-C pipe). ``cut``
+    = (sheet y, x0, x1, zigzag xs): nothing below y is drawn, a long-break
+    line closes the section there (the G2 Inlet Top C-C)."""
+    TR = _g2_trace(key)
+    K = 10.0
+    if PP is None:
+        PP = lambda p: [P(*q) for q in p]
+    pts = [q for k in ("lines", "bars", "hidden") for p in TR[k] for q in p]
+    if extent is None:
+        mp = [P(*q) for q in pts]
+        extent = (min(a for a, _ in mp) / K, max(a for a, _ in mp) / K,
+                  min(b for _, b in mp) / K, max(b for _, b in mp) / K)
+    x0, x1, y0, y1 = extent
+    fig, ax = _pl_setup((x1 - x0 + pad[0] + pad[1]) * K, (y1 - y0 + pad[2] + pad[3]) * K, title)
+    ax.set_xlim((x0 - pad[0]) * K, (x1 + pad[1]) * K)
+    ax.set_ylim((y1 + pad[3]) * K, (y0 - pad[2]) * K)
+    for poly in fill:
+        _pl_fill(ax, [P(*q) for q in poly])
+    for p in TR["lines"]:
+        xs = [q[0] for q in p]; ys = [q[1] for q in p]
+        long_ = max(xs) - min(xs) > 20 or max(ys) - min(ys) > 20
+        _pl_ln(ax, PP(p), _PL_LW if long_ else _PL_MED)
+    for p in TR["hidden"]:
+        _pl_ln(ax, PP(p), _PL_HID, ls=_PL_DASH)
+    for p in TR["bars"]:
+        q = PP(p)
+        ax.plot([a for a, _ in q], [b for _, b in q], color=_REBAR, lw=1.8,
+                solid_capstyle="round", solid_joinstyle="round", zorder=5)
+    dots = [P(x, y) for x, y in TR["dots"]]
+    for cx, pitch in cols:              # re-fill a stretched wall column
+        col = sorted(d for (sx, _), d in zip(TR["dots"], dots) if abs(sx - cx) < 0.8)
+        gap = pitch * K
+        for (ax_, ay), (_bx, by) in zip(col, col[1:]):
+            n = int((by - ay) / gap + 0.35)
+            dots += [(ax_, ay + (by - ay) * i / n) for i in range(1, n)]
+        # a shrunk wall pushes the lower dots onto the upper ones: keep one
+        keep, last = [], None
+        for d in sorted((d for d in dots if abs(d[0] - P(cx, 0.0)[0]) < 0.8 * K), key=lambda d: d[1]):
+            if last is None or d[1] - last >= 3.0 * K:
+                keep.append(d); last = d[1]
+        dots = [d for d in dots if abs(d[0] - P(cx, 0.0)[0]) >= 0.8 * K] + keep
+    if cut is not None:                 # no half dot at the break
+        dots = [d for d in dots if d[1] < P(cut[1], cut[0])[1] - 2.0 * K]
+    for x, y in dots:
+        ax.add_patch(plt.Circle((x, y), 0.62 * K, fc=_REBAR, ec="none", zorder=6))
+    if cut is not None:
+        yc, cx0, cx1, zz = cut
+        top_ = (y0 - pad[2]) * K
+        keep = plt.Rectangle(((x0 - pad[0]) * K, top_), (x1 - x0 + pad[0] + pad[1]) * K,
+                             P(cx0, yc)[1] - top_, transform=ax.transData)
+        for art in list(ax.lines) + list(ax.patches) + list(ax.collections):
+            art.set_clip_path(keep)
+        _section_break_line(ax, P(cx0, yc)[1], P(cx0, yc)[0] - 1.5 * K, P(cx1, yc)[0] + 1.5 * K,
+                            zigzags=[P(z, yc)[0] for z in zz], amp=0.9 * K, half=0.8 * K)
+    for kind, a, b, at, txt, spot, ext, kw in dims:
+        for e in ext:
+            _pl_ext(ax, [P(*e[0]), P(*e[1])])
+        fn = _junc_fixed if not kw.pop("drag", False) else (lambda f, *z, spot=None, **k: f(*z, spot, **k))
+        if kw.pop("open_end", False):
+            # a dimension that runs on past a break: one arrow, at the top
+            xa, ya = P(at, a); _xb, yb = P(at, b)
+            _pl_ln(ax, [(xa, ya), (xa, yb)], _PL_THIN, color=_DIM)
+            _pl_tri(ax, (xa, ya), "u")
+            tk = dict(rotation=90, ha="left", va="center", fontsize=kw.get("fs", _PL_FS), color=_LABEL,
+                      zorder=6, path_effects=_pl_halo(), fontweight="bold")
+            if spot:
+                _hot(ax, xa + 6, (ya + yb) / 2, txt, spot, **tk)
+            else:
+                ax.text(xa + 6, (ya + yb) / 2, txt, **tk)
+            continue
+        if kind == "h":
+            fn(_pl_dim_h, ax, P(a, at)[0], P(b, at)[0], P(a, at)[1], txt, spot=spot, **kw)
+        else:
+            fn(_pl_dim_v, ax, P(at, a)[0], P(at, a)[1], P(at, b)[1], txt, spot=spot, **kw)
+    for lines_, txy, *lead in names:
+        _pl_text(ax, *P(*txy), lines_, ha="left", fs=9.5)
+        if lead:
+            _pl_leader(ax, *[P(*q) for q in lead])
+    for name, kind, xy, frm, shift in zones:
+        zone(ax, name, *P(*xy), kind=kind, approach=frm, label_shift=shift)
+    return _to_png(fig)
+
+
+def _g2_e(*pairs):
+    return tuple(pairs)
+
+
+# The G2 Inlet Top C-C is the UPPER inlet only (Waldo 2026-11-07/08: crop it,
+# with a proper section break): the cut runs just above the pipe opening and
+# below the lowest wall dots kept; the T | interior | T chain sits under it.
+_G2_TOP_CC_CUT = 289.6
+
+
+def _sect_g2_cc_sheet(*, height_field: str = "wall_height_ft", top: bool = False,
+                      crop: bool = False) -> bytes | None:
+    """Section C-C (D72B), G2 / G4 / Expanded G2: the box across the X
+    interior with the pipe, from the sheet. T and H live (H drags).
+
+    ``top``: a G2 Top, whose height slot is Total H from the engine's
+    g2exptop_box_height() (printed "Total H" + value only when entered,
+    Waldo 2026-09-26). ``crop``: the G2 Inlet Top's upper half only."""
+    XLO, XLI, XRI, XRO = 370.43, 378.86, 435.29, 443.73
+    Y_TOP, Y_SLAB, Y_BOT, BAND = 257.47, 326.47, 340.53, 293.0
+    t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9) or 9)
+    x_ext = float(_LIVE_PARAMS.get("x_dim_ft", 5.5) or 5.5) * 12.0
+    if top:
+        from vistadetail.engine.rules.inlet_wall_rules import g2exptop_box_height
+        h_ft, entered = g2exptop_box_height(_LIVE_PARAMS.get("total_height_ft"),
+                                            float(_LIVE_PARAMS.get("wall_height_ft") or 0.0))
+        height_field = "total_height_ft"
+        top_val = _fmt_dim_value("total_height_ft", h_ft)
+        if not h_ft or h_ft <= 0:          # nothing typed yet: draw a usual box
+            h_ft = 6.0
+        h_text = f"Total H\n{top_val}" if entered else "Total H"
+        h_spot = _hs("total_height_ft", label="Total H", value=top_val if entered else "")
+    else:
+        try:
+            h_ft = float(_LIVE_PARAMS.get(height_field) or 6.5)
+        except (TypeError, ValueError):
+            h_ft = 6.5
+        h_text = f"H = {fmt_inches(h_ft * 12.0)}"
+        h_spot = _hs(height_field, label="H", value=_fmt_dim_value(height_field, h_ft))
+    w_in = max(x_ext - 2 * t_in, 35.375)
+    S = (XRI - XLI) / w_in                       # sheet pt per inch at the job's interior
+    dT = t_in * S - (XLI - XLO)
+    # a short box shrinks no further than keeps the slab under the stretch band
+    dH = 0.0 if crop else max(h_ft * 12.0 * S - (Y_SLAB - Y_TOP), BAND + 8.0 - Y_SLAB)
+    K = 10.0
+
+    def P(x, y):
+        if x < XLI - 0.05:
+            x -= dT
+        elif x > XRI + 0.05:
+            x += dT
+        if y > BAND:
+            y += dH
+        return (x * K, y * K)
+    T = _in8(t_in)
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
+    YC = _G2_TOP_CC_CUT + 10.0 if crop else 360.29          # the T | interior | T chain
+    Y_EXT = _G2_TOP_CC_CUT + 1.5 if crop else 342.1
+    chain = (
+        ("h", XLO, XLI, YC, f"T = {T}", hs_t,
+         _g2_e(((XLO, Y_EXT), (XLO, YC + 1.6)), ((XLI, Y_EXT if crop else 328.05), (XLI, YC + 1.6))),
+         dict(outside=True, fs=10.5)),
+        ("h", XLI, XRI, YC, _in8(w_in) if x_ext - 2 * t_in >= 35.375 else "2'-11 3/8\" MIN",
+         _hs("x_dim_ft", mode="interior", label="X interior"),
+         (), dict(fs=10.5)),
+        ("h", XRI, XRO, YC, T, hs_t,
+         _g2_e(((XRO, Y_EXT), (XRO, YC + 1.6)), ((XRI, Y_EXT if crop else 328.05), (XRI, YC + 1.6))),
+         dict(outside=True, fs=10.5)),
+    )
+    if crop:
+        # Total H runs on past the break: one arrow, at the top
+        dims = (("v", Y_TOP, _G2_TOP_CC_CUT + 6.0, 470.0, h_text, h_spot,
+                 _g2_e(((404.2, Y_TOP), (471.6, Y_TOP))), dict(side=1, fs=11.0, open_end=True)),) + chain
+        zones_drop = {"floor", "floor_across"}
+    else:
+        dims = (
+        ("v", Y_TOP, Y_SLAB, 484.0, h_text, h_spot,
+         _g2_e(((404.2, Y_TOP), (485.6, Y_TOP)), ((436.9, Y_SLAB), (485.6, Y_SLAB))),
+         dict(side=1, fs=11.0, drag=True)),
+        ("v", Y_SLAB, Y_BOT, 484.0, '10"', None, _g2_e(((445.3, Y_BOT), (485.6, Y_BOT))),
+         dict(side=1, outside=True, fs=10.0)),
+        ("v", 322.25, Y_SLAB, 470.0, '8" Max', None, _g2_e(((408.65, 322.25), (471.6, 322.25))),
+         dict(side=1, outside=True, fs=9.5)),
+        ) + chain
+        zones_drop = set()
+    names = () if crop else ((["OPTIONAL", "CONST JT"], (334.0, 345.0), (352.0, 346.5), (370.8, 327.3)),)
+    fill = ([(370.43, 258.03), (400.97, 258.03), (400.97, 259.43), (401.6, 265.37), (401.6, 269.17),
+             (400.27, 270.5), (382.03, 270.5), (378.86, 273.67), (378.86, 326.47), (435.29, 326.47),
+             (435.29, 261.82), (435.92, 255.75), (442.95, 255.01), (443.73, 255.7), (443.73, 340.53),
+             (370.43, 340.53)],)
+    zones = (("deck", "dot", (385.97, 260.56), "above", None),
+             ("gutter", "dot", (391.8, 268.57), None, None),
+             ("grate_level", "vline", (398.38, 264.6), "above", None),
+             ("corner_outside", "vline", (372.54, 281.0), None, None),
+             ("wall_bottom", "vline", (375.59, 311.0), None, None),
+             ("wall_upper", "dot", (440.49, 263.59), None, None),
+             ("wall_grate_side", "vline", (439.41, 296.0), "right", None),
+             ("wall_lower", "dot", (440.49, 317.64), None, None),
+             ("floor", "dot", (410.68, 332.5), "left", None),
+             ("floor_across", "hline", (421.0, 333.57), None, None))
+    # the pipe opening rides down whole with the floor (it straddles the
+    # band); on a box shorter than the sheet's it shrinks about its invert so
+    # it stays clear of the deck (the sheet draws no pipe size)
+    PIPE_TOP, PIPE_INV, PIPE_X = 289.93, 323.6, 407.08
+    f = min(1.0, max(0.25, (PIPE_INV + dH - 273.5) / (PIPE_INV - PIPE_TOP)))
+
+    if crop:
+        # the marks whose standard targets fall under the cut move to the
+        # same bars higher up (as the frozen crop did): 500 to the lowest
+        # visible right-wall dot, the two verticals to their own lines
+        moved = {"wall_lower": (440.49, 284.19), "wall_bottom": (375.59, 283.0),
+                 "wall_grate_side": (439.41, 281.6)}
+        zones = tuple((n, k, moved.get(n, xy), a, ls) for n, k, xy, a, ls in zones
+                      if n not in zones_drop)
+
+    def PP(p):
+        if all(389.0 <= x <= 425.5 for x, _ in p) and min(y for _, y in p) > 289.0:
+            return [((PIPE_X + (x - PIPE_X) * f) * K, (PIPE_INV + (y - PIPE_INV) * f + dH) * K)
+                    for x, y in p]
+        return [P(*q) for q in p]
+    return _g2_sheet_png("G2CC", "SECTION C-C — TYPE G2 OR G4 (D72B)", P, fill=fill, dims=dims,
+                         names=names, zones=zones, cols=((373.8, 16.31), (440.49, 16.32)),
+                         pad=(36, 56, 6 if crop else 16, 14 if crop else 30), PP=PP,
+                         extent=(XLO - dT, XRO + dT, 251.3, _G2_TOP_CC_CUT + 12.0) if crop else None,
+                         cut=(_G2_TOP_CC_CUT, XLO, XRO, (374.6, 439.6)) if crop else None)
+
+
+def _g2_fixed(x, y):
+    return (x * 10.0, y * 10.0)
+
+
+def _sect_hh_sheet() -> bytes | None:
+    """Section H-H (D72B): the standard G2 / G4 corner along L1, as drawn.
+    T prints the job's value (click to edit); L1 stays a letter (the engine
+    has no L1 for the standard inlet)."""
+    t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9) or 9)
+    dims = (
+        ("v", 418.41, 443.71, 471.25, '12"', None,
+         _g2_e(((435.2, 418.41), (472.8, 418.41)), ((436.2, 443.71), (472.8, 443.71))), dict(side=1, fs=10.0)),
+        ("h", 383.65, 404.73, 412.74, '10"', None,
+         _g2_e(((383.65, 411.2), (383.65, 428.4)), ((404.73, 411.2), (404.73, 426.3))), dict(fs=10.0)),
+        ("v", 418.41, 421.48, 369.51, '2"', None,
+         _g2_e(((367.9, 418.41), (372.3, 418.41)), ((367.9, 421.48), (390.7, 421.48))), dict(side=-1, outside=True, fs=9.5)),
+        ("h", 373.90, 378.11, 444.53, '2"', None, (), dict(outside=True, fs=9.5)),
+        ("h", 373.90, 390.78, 508.14, f"T = {_in8(t_in)}", _hs("wall_thick_in", label="T (wall thickness)"),
+         _g2_e(((373.9, 499.2), (373.9, 509.7)), ((390.78, 499.2), (390.78, 509.7))), dict(fs=10.5)),
+        ("h", 390.78, 434.60, 508.14, "L1", None, _g2_e(((434.6, 473.8), (434.6, 509.7))), dict(fs=10.5)),
+    )
+    names = ((["3\" FILLET"], (402.0, 456.0), (401.5, 455.0), (394.5, 447.2)),
+             (["1\" CHAMFER"], (440.0, 450.0), (439.5, 449.0), (433.8, 442.6)))
+    fill = ([(373.9, 418.41), (433.66, 418.41), (434.6, 427.31), (434.6, 441.6), (432.49, 443.71),
+             (397.11, 443.71), (390.78, 450.04), (390.78, 497.6), (373.9, 497.6)],)
+    zones = (("deck", "dot", (416.58, 423.47), None, None),
+             ("gutter", "dot", (416.57, 439.49), None, None),
+             ("grate_level", "vline", (430.38, 432.0), None, None),
+             ("wall_upper", "dot", (381.05, 457.44), None, None),
+             ("wall_bottom", "vline", (383.65, 468.0), None, None),
+             ("corner_outside", "vline", (378.11, 466.0), None, None),
+             ("wall_lower", "dot", (381.05, 493.33), None, None))
+    return _g2_sheet_png("G2HH", "SECTION H-H — TYPE G2 OR G4 (D72B)", _g2_fixed, fill=fill, dims=dims,
+                         names=names, zones=zones, pad=(14, 46, 10, 14))
+
+
+def _sect_g_gg_sheet() -> bytes | None:
+    """Section G-G (D72B): the expanded G2 / G4 corner along L2. T and L2
+    print the job's values (click to edit); covers and the 1'-0" slab are
+    the sheet's."""
+    t_in = float(_LIVE_PARAMS.get("wall_thick_in", 9) or 9)
+    _yf, _yv, _yl = _yexp_source()
+    L2 = max((_yv * 12.0 - 2 * t_in - 35.375) / 2.0, 0)
+    dims = (
+        ("v", 380.92, 406.22, 337.40, "1'-0\"", None,
+         _g2_e(((318.0, 380.92), (339.0, 380.92)), ((316.8, 406.22), (339.0, 406.22))), dict(side=1, fs=10.0)),
+        ("v", 380.92, 385.14, 223.56, '2"', None,
+         _g2_e(((222.0, 380.92), (226.6, 380.92)), ((222.0, 385.14), (233.6, 385.14))), dict(side=-1, outside=True, fs=9.5)),
+        ("h", 228.17, 232.39, 412.92, '2"', None, (), dict(outside=True, fs=9.5)),
+        ("h", 312.03, 315.20, 417.99, '1 1/2"', None,
+         _g2_e(((312.03, 402.4), (312.03, 419.6)), ((315.2, 409.7), (315.2, 419.6))), dict(outside=True, fs=9.5)),
+        ("v", 402.00, 406.22, 329.03, '2"', None, _g2_e(((312.5, 402.0), (330.6, 402.0))),
+         dict(side=-1, outside=True, fs=9.5)),
+        ("h", 228.17, 245.06, 503.21, f"T = {_in8(t_in)}", _hs("wall_thick_in", label="T (wall thickness)"),
+         _g2_e(((228.17, 494.3), (228.17, 504.8)), ((245.06, 494.3), (245.06, 504.8))), dict(fs=10.5)),
+        ("h", 245.06, 315.20, 503.21, f"L2 = {_in8(L2)}", _hs(_yf, mode="interior", label=_yl),
+         _g2_e(((315.2, 419.6), (315.2, 504.8))), dict(fs=10.5)),
+    )
+    names = ((["3\" FILLET"], (256.0, 422.0), (255.5, 421.0), (248.5, 409.6)),
+             (["1\" CHAMFER"], (318.0, 398.0), (317.5, 397.5), (314.3, 405.1)))
+    fill = ([(228.17, 380.92), (308.87, 380.92), (308.87, 389.82), (315.2, 389.82), (315.2, 404.12), (313.1, 406.22),
+             (251.39, 406.22), (245.06, 412.55), (245.06, 492.67), (228.17, 492.67)],)
+    zones = (("deck", "dot", (267.66, 388.23), None, None),
+             ("gutter", "dot", (278.27, 399.9), None, None),
+             ("grate_level", "vline", (312.03, 397.4), None, None),
+             ("wall_upper", "dot", (235.32, 416.76), None, None),
+             ("wall_bottom", "vline", (237.93, 443.0), None, None),
+             ("corner_outside", "vline", (232.39, 443.0), None, None),
+             ("wall_grate_side", "vline", (237.93, 462.0), None, None),
+             ("wall_lower", "dot", (235.32, 488.55), None, None))
+    return _g2_sheet_png("G2GG", "SECTION G-G — EXPANDED TYPE G2 OR G4 (D72B)", _g2_fixed, fill=fill,
+                         dims=dims, names=names, zones=zones, pad=(14, 30, 12, 14))
+
+
+def _sect_g2_expanded_sheet() -> bytes | None:
+    """Section F-F (D72B): the expanded G2 / G4 corner across, as drawn; the
+    10" A-bar offsets, the 12" slab and the 2" cover are the sheet's."""
+    dims = (
+        ("v", 452.21, 469.07, 596.23, '12"', None,
+         _g2_e(((580.6, 452.21), (597.8, 452.21)), ((569.3, 469.07), (597.8, 469.07))), dict(side=1, fs=10.0)),
+        ("h", 513.28, 527.34, 447.24, '10"', None,
+         _g2_e(((513.28, 445.7), (513.28, 459.6)), ((527.34, 445.7), (527.34, 458.2))), dict(fs=10.0)),
+        ("h", 558.44, 572.50, 445.84, '10"', None,
+         _g2_e(((558.44, 444.3), (558.44, 458.2)), ((572.5, 444.3), (572.5, 459.6))), dict(fs=10.0)),
+        ("h", 506.78, 509.59, 480.52, '2"', None, (), dict(outside=True, fs=9.5)),
+    )
+    fill = ([(506.78, 452.21), (579.0, 452.21), (579.0, 509.07), (567.76, 509.07), (567.76, 469.07),
+             (518.03, 469.07), (518.03, 509.07), (506.78, 509.07)],)
+    zones = (("deck", "dot", (543.01, 455.58), "above", None),
+             ("grate_level", "hline", (550.1, 458.33), "above", None),
+             ("expanded_strip", "hline", (536.0, 464.91), None, None),
+             ("gutter", "dot", (527.47, 466.26), "below", None),
+             ("wall_left", "vline", (513.29, 486.0), None, None),
+             ("wall_upper", "dot", (511.56, 478.23), "left", None),
+             ("wall_left_lower", "dot", (511.56, 502.16), "left", None),
+             ("wall_right", "dot", (574.23, 478.23), "right", None),
+             ("wall_top", "vline", (509.59, 470.0), None, None),
+             ("wall_grate_side", "vline", (513.29, 496.0), None, None),
+             ("wall_bottom", "vline", (572.49, 485.0), "left", None),
+             ("wall_lower", "dot", (574.23, 502.16), "right", None),
+             ("corner_outside", "vline", (576.19, 492.0), "right", None))
+    return _g2_sheet_png("G2FF", "SECTION F-F — EXPANDED TYPE G2 OR G4 (D72B)", _g2_fixed, fill=fill,
+                         dims=dims, zones=zones, pad=(14, 34, 14, 12))
+
+
 # ── The no-pipe plans ────────────────────────────────────────────────────────
 # D72B draws every G plan with a pipe stub, but the engine models no pipe for
 # G1/G3/G5 -- there is no pipe input on the template and no pipe bar in the
@@ -11226,17 +11566,17 @@ _SECTION_VIEW_FN: dict[str, list] = {
                           ("Section A-A (D72B)", _sect_g1)],
     "G3 Inlet":          [("Standard Plan, No Pipe (D72B)", _plan_g3_nopipe),
                           ("Section B-B (D72B)", _sect_g3)],
-    "G2 Inlet":          [("Section C-C (D72B)", _sect_g2),
-                          ("Section H-H (D72B)", _sect_hh)],
-    "G4 Inlet":          [("Section C-C (D72B)", lambda: _sect_g2(height_field="y_dim_ft")),
-                          ("Section H-H (D72B)", _sect_hh)],
+    "G2 Inlet":          [("Section C-C (D72B)", _sect_g2_cc_sheet),
+                          ("Section H-H (D72B)", _sect_hh_sheet)],
+    "G4 Inlet":          [("Section C-C (D72B)", lambda: _sect_g2_cc_sheet(height_field="y_dim_ft")),
+                          ("Section H-H (D72B)", _sect_hh_sheet)],
     "G5 Inlet":          [("Standard Plan, No Pipe (D72B)", _plan_g5_nopipe),
                           ("Section D-D (D72B)", _sect_g5)],
     "G6 Inlet":          [("Section E-E (D72B)", _sect_g6)],
-    "G2 Expanded Inlet": [("Section C-C (D72B)", _sect_g2),
-                            ("Section H-H (D72B)", _sect_hh),
-                            ("Section G-G (D72B)", _sect_g_gg),
-                            ("Section F-F (D72B)", _sect_g2_expanded)],
+    "G2 Expanded Inlet": [("Section C-C (D72B)", _sect_g2_cc_sheet),
+                            ("Section H-H (D72B)", _sect_hh_sheet),
+                            ("Section G-G (D72B)", _sect_g_gg_sheet),
+                            ("Section F-F (D72B)", _sect_g2_expanded_sheet)],
     # The grate-seat detail is shared across the GT types (one base, no
     # per-type geometry on it) — see the note in _sect_gt_aa.
     "GO Inlet":          [("Section A-A (D72E)", _sect_go_aa)],
@@ -11340,11 +11680,11 @@ _G2_TOP_CC_ZONES = {
 # sections -- except F-F. Dane, 2026-11-10: H-H applies to both Tops, G-G to
 # the Expanded Top only, and F-F applies to both but needs NO shop drawing.
 # The F-F renderer is untouched; putting the page back is re-adding
-#   ("Section F-F (D72B)", _exp_top_page(_sect_g2_expanded)),
+#   ("Section F-F (D72B)", _exp_top_page(_sect_g2_expanded_sheet)),
 _SECTION_VIEW_FN["G2 Expanded Inlet Top"] = [
-    ("Section C-C (D72B)", _exp_top_page(_sect_g2_top_cc, crop=False)),
-    ("Section H-H (D72B)", _exp_top_page(_sect_hh)),
-    ("Section G-G (D72B)", _exp_top_page(_sect_g_gg)),
+    ("Section C-C (D72B)", _exp_top_page(_sect_g2_cc_sheet, top=True)),
+    ("Section H-H (D72B)", _exp_top_page(_sect_hh_sheet)),
+    ("Section G-G (D72B)", _exp_top_page(_sect_g_gg_sheet)),
 ]
 
 # G2 Inlet Top is the same box as G2 Inlet (Waldo 2026-09-28), so it gets the
@@ -11352,8 +11692,8 @@ _SECTION_VIEW_FN["G2 Expanded Inlet Top"] = [
 # H-H. The plain Top has no Y Expanded, so no _exp_top_page wrapper.
 # Dane, 2026-11-10: no G-G here (Expanded Top only) and no F-F page.
 _SECTION_VIEW_FN["G2 Inlet Top"] = [
-    ("Section C-C (D72B)", _sect_g2_top_cc),
-    ("Section H-H (D72B)", _sect_hh),
+    ("Section C-C (D72B)", lambda: _sect_g2_cc_sheet(top=True, crop=True)),
+    ("Section H-H (D72B)", _sect_hh_sheet),
 ]
 
 

@@ -90,7 +90,7 @@ def test_h_h_page_is_the_same_drawing_on_both_tops():
     from web import diagram_gen
     fns = {n: dict(diagram_gen._SECTION_VIEW_FN[n])["Section H-H (D72B)"]
            for n in ("G2 Inlet", "G2 Inlet Top")}
-    assert fns["G2 Inlet"] is fns["G2 Inlet Top"] is diagram_gen._sect_hh
+    assert fns["G2 Inlet"] is fns["G2 Inlet Top"] is diagram_gen._sect_hh_sheet   # D72B replay, 2026-11-14
 
 
 def test_g2_expanded_inlet_keeps_its_f_f():
