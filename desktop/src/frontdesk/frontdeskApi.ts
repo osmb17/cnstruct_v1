@@ -268,6 +268,20 @@ export async function downloadAttachment(id: string, a: { index: number; filenam
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+/** A local blob URL for an attached PDF, for the in-app viewer. Refuses
+ *  anything whose first bytes are not a PDF header; the blob is always typed
+ *  application/pdf so the browser can never treat it as a web page. The
+ *  caller revokes the URL. */
+export async function fetchAttachmentPdf(id: string, index: number): Promise<string> {
+  const res = await fetch(`${BASE}/${encodeURIComponent(id)}/attachments/${index}`,
+    { headers: await proHeaders() })
+  if (!res.ok) throw new ProApiError(res.status, await proErrorText(res))
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  const head = String.fromCharCode(...bytes.slice(0, 1024))
+  if (!head.includes('%PDF-')) throw new Error('This file is not a PDF, so it is not shown here. Download it instead.')
+  return URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+}
+
 // ── Send to PRO Takeoff ──────────────────────────────────────────────────────
 /** PRO's own job status, read live. Front Desk never reads the job's bars. */
 export interface ProJobStatus {

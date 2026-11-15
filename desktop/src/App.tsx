@@ -1613,6 +1613,21 @@ export default function App() {
           </button>
         )}
         {company && <span className="badge" title={company}>{company}</span>}
+        {/* Vista staff tools sit beside Recent (owner 2026-11-15). Icons only,
+            desktop only: the phone bar stays one row and keeps them in the
+            account menu. The servers enforce admin again on every call. */}
+        {!isPhone && isAdmin && (
+          <>
+            <button type="button" className="recent-jobs-btn recent-jobs-icon" onClick={() => setShowBids(true)}
+              aria-label="Bid Search" title="Bid Search: public projects that may need rebar">
+              {BID_MENU_ICON}
+            </button>
+            <button type="button" className="recent-jobs-btn recent-jobs-icon" onClick={() => setShowFrontDesk(true)}
+              aria-label="Front Desk" title="Front Desk: quote requests and orders from email">
+              {FRONTDESK_MENU_ICON}
+            </button>
+          </>
+        )}
         {!isPhone && mode === 'classic' && (
           <RecentJobsMenu
             jobs={rankRecent(historyEntries, recentTouches)}
@@ -2440,7 +2455,8 @@ export default function App() {
       {showBugs && <BugList onClose={() => setShowBugs(false)} />}
       {showBids && <BidSearchPanel onClose={() => setShowBids(false)} />}
       {/* admin-only, fails closed with isAdmin; the PRO server enforces it again */}
-      {showFrontDesk && isAdmin && <FrontDeskPanel onClose={() => setShowFrontDesk(false)} />}
+      {showFrontDesk && isAdmin && <FrontDeskPanel onClose={() => setShowFrontDesk(false)}
+        onHome={() => { setShowFrontDesk(false); goToTemplates() }} />}
     </div>
   )
 }
