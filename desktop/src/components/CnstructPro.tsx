@@ -63,6 +63,17 @@ function legFromCell(raw: unknown): LegValue {
   return { in: inches, fmt: fmtInches(inches) }
 }
 
+// PRO writes bend code "0" for "no chart" (its schema: straight bars; rings and
+// ties carry it too). The Bar is read in Classic's vocabulary, where "0" is a
+// custom detail, the G-inlet curb dowel, whose artwork beats every drawing in
+// the bend detail; a bar with no bend type is blank there, as Classic prints a
+// straight bar. Classic's type 0 comes only from its G Inlet rules, which PRO
+// does not run. The CSV and the shop export keep PRO's own value.
+function classicBendCode(v: unknown): string {
+  const s = cellStr(v)
+  return s === '0' ? '' : s
+}
+
 // `geo` is the bar-shape geometry for the Type column's picture; null keeps
 // every shape as its name.
 function proRowToBar(r: ProRow, geo: BendShapes | null = null): Bar {
@@ -74,10 +85,10 @@ function proRowToBar(r: ProRow, geo: BendShapes | null = null): Bar {
     length_in: lenIn,
     length: lenIn ? fmtInches(lenIn) : lenRaw,
     shape: cellStr(r.BarShape) || 'Str',
-    bend_type: cellStr(r.BendType),
+    bend_type: classicBendCode(r.BendType),
     // Classic's line art for a released bar ('' keeps the name; lib/proShape).
     shape_uri: proShapeUri(r, geo),
-    bend_num: cellStr(r.BendChartType) || cellStr(r.BendType),
+    bend_num: classicBendCode(r.BendChartType) || classicBendCode(r.BendType),
     legs: {
       a: legFromCell(r.DimA),
       b: legFromCell(r.DimB),

@@ -2,7 +2,7 @@
  "engine_review": [],
  "evidence_summary": {
   "counts": {
-   "approximate": 14,
+   "approximate": 15,
    "confirmed": 0,
    "missing": 0
   },
@@ -935,7 +935,73 @@
    "_reviewed_at": null,
    "_reviewed_by": null,
    "_row_idx": 13
+  },
+  {
+   "BBox": "",
+   "BarMark": 415,
+   "BarShape": "ring",
+   "BarSize": "#4",
+   "BendChartType": "0",
+   "BendType": "ring",
+   "Confidence": "",
+   "ConflictCount": "",
+   "ConflictSummary": "",
+   "CutLength": "",
+   "CutLengthFinal": "",
+   "CutLengthRaw": "",
+   "Description": "",
+   "DimA": "",
+   "DimB": "",
+   "DimC": "",
+   "DimG": "",
+   "EngineGeometryJson": "",
+   "EstimatedCutLength": "8-4",
+   "EvidenceText": "#4 ring",
+   "FabricatorCutLength": "",
+   "FieldProvenanceJson": "",
+   "GoverningDetailRef": "",
+   "HookLeft": "",
+   "HookRight": "",
+   "JipDeduction": "",
+   "JobID": "J",
+   "Length": "",
+   "Location": "ring row",
+   "NeedsReview": true,
+   "NeedsReviewReason": "ring_lap_unconfirmed: no lap is stated on the drawing \u2014 cut length withheld",
+   "PageNumber": 1,
+   "PlanViewRef": "",
+   "Quantity": 6,
+   "ResolvedFromSource": "",
+   "SectionRef": "",
+   "SourceDetails": "",
+   "SourceEvidenceCount": "",
+   "SourceEvidenceJson": "",
+   "Spacing": "",
+   "StructureDimensions": "",
+   "StructureKey": "",
+   "StructureLabel": "",
+   "StructureRef": "",
+   "_evidence": {
+    "locations": [],
+    "page": 1,
+    "reason": "drawing text known; no box was recorded (page only)",
+    "status": "approximate",
+    "text": "#4 ring"
+   },
+   "_fabrication": {
+    "estimate": "8-4",
+    "label": "ESTIMATE / NOT FOR FABRICATION",
+    "status": "restricted"
+   },
+   "_original": {},
+   "_overridden": false,
+   "_review_evidence": null,
+   "_review_note": null,
+   "_review_status": "unreviewed",
+   "_reviewed_at": null,
+   "_reviewed_by": null,
+   "_row_idx": 14
   }
  ],
- "total": 14
+ "total": 15
 }
