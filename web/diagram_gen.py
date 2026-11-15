@@ -9553,117 +9553,169 @@ def _junc_side_pipe_in() -> float | None:
         return None
 
 
-# Both A-A bases are the same drawing; the collar variant is taller because it
-# carries Note 14's thickened-collar detail and its 12" Min under the invert.
+# ── D91A JUNCTION sections, from the sheet's own linework (2026-11-14) ────────
+# web/d91a_junction_sections_trace.py replaces the traced section PNGs. Every
+# view replays the sheet's concrete, steel and end-on bars point for point;
+# the tag anchors keep the approved readings (Waldo's corrected sheets
+# 2026-09-13/18/19, roof composition A) on the same bars of the sheet.
 #
-# The D1/D2 values sit BELOW the sheet's own letters on the same dimension
-# line rather than replacing them: the letter is what the plan reads by, and
-# a white box big enough to bury a rotated letter is a box big enough to bury
-# the linework beside it.
-# deck / floor / pipe / mh are the y of a drawn bar, not of a concrete face.
-_JUNC_AA_COORDS = {
-    False: dict(d2=0.380, d1=0.380, deck=0.936, floor=0.241, pipe=0.876,
-                mh=0.919),
-    True:  dict(d2=0.430, d1=0.430, deck=0.941, floor=0.310, pipe=0.884,
-                mh=0.926),
-}
+# C-C is the one cut whose dimensions all measure the box, so it is live: t
+# moves the outer faces (the outer curtain rides with them), SPAN opens a band
+# at the centreline, Hb a band under the lateral, ts / bs move the outer slab
+# faces, and the end-on bars are re-spaced along every stretched run. The
+# other cuts are the sheet's fixed geometry: their live values (D1, D2, the
+# lateral D, B) print on the sheet's own dimension lines and stay
+# click-to-edit, never drag -- dragging a line that does not move would lie.
+
+_JK = 10.0          # canvas units per sheet point
+
+
+def _junc_trace(key: str) -> dict:
+    from web import d91a_junction_sections_trace as _tr
+    return getattr(_tr, key)
+
+
+def _junc_canvas(TR, P, title, pad=(46, 58, 30, 40)):
+    pts = [P(x, y) for k in ("lines", "bars") for p in TR[k] for x, y in p]
+    xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    fig, ax = _pl_setup((x1 - x0) + (pad[0] + pad[1]) * _JK,
+                        (y1 - y0) + (pad[2] + pad[3]) * _JK, title)
+    ax.set_xlim(x0 - pad[0] * _JK, x1 + pad[1] * _JK)
+    ax.set_ylim(y1 + pad[3] * _JK, y0 - pad[2] * _JK)
+    return fig, ax
+
+
+def _junc_draw(ax, TR, P, *, tints=(), whites=(), dots=None):
+    """Concrete tint, the sheet's outline, hidden lines, steel and end-on bars.
+    ``dots`` (canvas point, sheet radius) overrides the trace's own when a
+    view re-spaces them; radius >= 0.7 pt is a #6 ring, drawn heavier."""
+    for poly in tints:
+        _pl_fill(ax, [P(x, y) for x, y in poly])
+    for poly in whites:
+        _pl_fill(ax, [P(x, y) for x, y in poly], color="white", z=1.5)
+    for p in TR["lines"]:
+        xs = [q[0] for q in p]; ys = [q[1] for q in p]
+        big = max(max(xs) - min(xs), max(ys) - min(ys)) > 25
+        _pl_ln(ax, [P(x, y) for x, y in p], _PL_LW if big else _PL_MED)
+    for p in TR["hidden"]:
+        _pl_ln(ax, [P(x, y) for x, y in p], _PL_HID, ls=_PL_DASH)
+    for p in TR.get("breaks", ()):
+        _pl_ln(ax, [P(x, y) for x, y in p], _PL_HID)
+    for p in TR["bars"]:
+        q = [P(x, y) for x, y in p]
+        ax.plot([a for a, _ in q], [b for _, b in q], color=_REBAR, lw=1.7,
+                solid_capstyle="round", solid_joinstyle="round", zorder=5)
+    ds = dots if dots is not None else [(P(x, y), r) for x, y, r in TR["dots"]]
+    for ring in (False, True):
+        sel = [c for c, r in ds if (r >= 0.7) == ring]
+        if sel:
+            ax.scatter([c[0] for c in sel], [c[1] for c in sel], s=44 if ring else 20,
+                       color=_REBAR, edgecolors="white", linewidths=0.5, zorder=6)
+
+
+def _junc_fixed(dim_fn, ax, *a, spot=None, **kw):
+    """A dimension on fixed sheet geometry: the value is click-to-edit but
+    carries no drag spec (the line it sits on does not move)."""
+    n = len(_PENDING_TAGS)
+    dim_fn(ax, *a, spot, **kw)
+    if spot and len(_PENDING_TAGS) > n:
+        _PENDING_TAGS[-1][0].__dict__.pop("_cn_dimline", None)
+
+
+def _junc_values_line(ax, x, y, parts):
+    _pl_text(ax, x, y, ["   ".join(parts)], fs=10)
+
+
+# Both A-A pages are the same sheet cut; the collar page (only when a custom
+# section is thinner than Note 14's 8") draws the optional thickened collar
+# solid instead of hidden and names it.
+_JUNC_AA_TINT = [
+    [(315.11, 98.18), (346.6, 98.18), (346.6, 100.43), (352.17, 100.43), (352.17, 109.43),
+     (320.73, 109.43), (320.73, 102.68), (315.11, 102.68)],
+    [(392.7, 100.43), (398.33, 100.43), (398.33, 98.18), (414.41, 98.18), (414.41, 110.32),
+     (407.66, 110.32), (407.66, 109.43), (392.7, 109.43)],
+    [(320.73, 182.3), (407.66, 177.8), (407.66, 180.93), (414.41, 183.4), (414.41, 188.26),
+     (315.11, 193.4), (315.11, 189.05), (320.73, 189.05)],
+]
+_JUNC_AA_COLLAR = [(315.11, 193.4), (315.11, 197.52), (332.2, 196.6), (336.5, 192.3)]
 
 
 def _sect_junc_aa(collar: bool = False) -> bytes | None:
-    """Section A-A: the cut along the main line, through both pipe walls.
+    """Section A-A (D91A), along the main line through both pipe walls, from
+    the sheet's own linework. D1 / D2 print on the sheet's dimension lines
+    (click to edit); t / ts / bs have no dimension line on this cut, so they
+    read as values under it.
 
-    D1 and D2 are the live ones here -- they are the two inputs this section
-    exists to show. t / ts / bs have no dimension line on A-A (they are
-    dimensioned on C-C), so they read in the note block rather than being
-    painted onto linework that never measured them.
-    """
-    c = _JUNC_AA_COORDS[bool(collar)]
+    Anchors, on the sheet's bars (Waldo 2026-09-13 / 09-18, roof composition A
+    2026-09-19): each slab course is a row of 'a' bar dots with the
+    longitudinal drawn through them. Roof: outer-course U-bar dot level from
+    the right of each slab, the outer longitudinal from the quadrant beside
+    it, the inner course plumb from below (left slab) / level from the right
+    (right slab), the seat ring plumb from below. Invert: inner course from
+    above, outer course from below. D2 ring top-left, D1 ring at the invert's
+    right end."""
+    TR = _junc_trace("AA")
     row = _junc_row()
-    d1 = _in8(float(_LIVE_PARAMS.get("d1_in", 36)))
-    d2 = _in8(float(_LIVE_PARAMS.get("d2_in", 48)))
-    labels = [
-        (0.160, c["d2"], d2, _FS_T, 90,
-         _hs("d2_in", label="D2 (outlet pipe)", value=d2)),
-        (0.849, c["d1"], d1, _FS_T, 90,
-         _hs("d1_in", label="D1 (inlet pipe)", value=d1)),
-    ]
-    # ---- Bar-tag zones ----
-    # Every anchor is a bar this base actually draws, taken from its own dot
-    # centres (see _bar_dots) rather than from the concrete outline: the roof
-    # and invert mats, the heavy bars above the two pipe openings, and the
-    # manhole seat. _on_bars re-snaps them, so a re-export that shifts the
-    # drawing corrects itself.
-    #
-    # The wall curtains are NOT here. This cut runs along the main line and
-    # draws the D1/D2 walls in section without dotting their verticals -- the
-    # only steel shown in them is where they meet the slabs. 'e', 'b' and the
-    # wall longitudinals tag on C-C, which draws both curtains as dot columns.
-    #
-    # Waldo's corrected A-A (2026-09-13, re-marked 2026-09-18) separates the
-    # slab families that the old single "deck"/"floor" point lumped together.
-    # Each course is a row of dots with the in-plane bar drawn THROUGH them,
-    # so a course carries two distinct targets. WHICH family is which follows
-    # from the cut: A-A runs along the main line, i.e. along the LENGTH, so
-    #   - the 'a' bars run across the SPAN, across the cut: they are the DOTS
-    #     (14 of them per course at a_sp; rule_junc_a_bars counts them along
-    #     the length), and
-    #   - the slab longitudinals run along the LENGTH, in the page: they are
-    #     the LINE drawn through those dots (5/8/16 bars project to one line).
-    # The 2026-09-18 markup corrects the earlier reading, which had the two
-    # swapped. The rings are the heavy dots at the wall ends; the manhole
-    # rings sit at the roof gap.
-    #   roof  outer course (top row)    : 'a' U-bar dots  /  outer long line
-    #         inner course (lower row)  : 'a' straight dots / inner long line
-    #   invert outer course (bottom row): 'a' U-bar dots  /  long EF line
-    #          inner course (top row)   : 'a' straight dots / long EF line
-    # Both sides of the manhole carry all four roof families (…_2 = the
-    # second place), as on Waldo's sheet.
-    zn = [
-        # ROOF, composition A (Waldo, 2026-09-19, docs/drafting_decision_bank
-        # .md): the notes sit OUTSIDE the slabs with level or plumb leaders.
-        # Outer-course U-bar dot called out level from the right of each
-        # slab, the outer long from the quadrant beside it (its end sits on
-        # a dot, so a level leader would run along the row); inner course
-        # (straight 'a' dots + inner long) and the manhole seat ring plumb
-        # from below, out of the 8" Typ dimension; the right slab's notes
-        # un-stacked, the 'a' dots level.
-        # The outer-course 'a' dot is the last regular one before the ring
-        # at the slab's manhole end: the note comes from the right, so the
-        # end nearest it (a leader from the right to a mid-row dot would run
-        # along the row it names).
-        ("deck_outer_bar",    ("dot_in",   0.34, 0.92, 0.445, 0.97, -1, "from:right")),
-        ("deck_outer_long",   ("row_line", 0.34, 0.92, 0.49, 0.97, 3, "from:below-right")),
-        ("deck_inner_bar",    ("dot_in",   0.34, 0.86, 0.49, 0.91, 1, "from:below")),
-        ("deck_inner_long_2", ("row_line", 0.34, 0.86, 0.49, 0.91, 3, "from:below")),
-        ("deck_outer_bar_2",  ("dot_in",   0.69, 0.92, 0.78, 0.97, -1, "from:right")),
-        ("deck_outer_long_2", ("row_line", 0.69, 0.92, 0.78, 0.97, 1, "from:above-right")),
-        ("deck_inner_bar_2",  ("dot_in",   0.69, 0.86, 0.78, 0.91, -1, "from:right")),
-        ("deck_inner_long",   ("row_line", 0.69, 0.86, 0.78, 0.91, 1, "from:below")),
-        # INVERT: straight 'a' and the longitudinal on the top course from
-        # above (inside the box, open paper), the U-bar line and the
-        # longitudinal again on the bottom course from below.
-        ("floor_inner_bar",   ("dot_in",   0.35, 0.22, 0.62, 0.30, "mid", "from:above")),
-        ("floor_inner_long",  ("row_line", 0.35, 0.22, 0.62, 0.30, 1, "from:above-left")),
-        ("floor_outer_bar",   ("dot_in",   0.35, 0.16, 0.60, 0.225, "mid", "from:below")),
-        ("floor_outer_long",  ("row_line", 0.35, 0.16, 0.60, 0.225, 1, "from:below-left")),
-        ("pipe_opening",      ("dot_in",   0.74, 0.19, 0.80, 0.30, -1, "from:below-right")),  # D1 ring
-        ("pipe_opening_2",    ("dot_in",   0.31, 0.92, 0.34, 0.97, 0, "from:above-left")),   # D2 ring
-        ("manhole",           ("dot_in",   0.68, 0.86, 0.72, 0.97, 0, "from:below")),   # seat ring, plumb from under the gap
-    ]
-    legend = [f"t = {_in8(row['t'])}", f"ts = {_in8(row['ts'])}",
-              f"bs = {_in8(row['bs'])}"]
-    if collar:
-        # Note 14: a thickened collar is one of the two ways to reach the 8"
-        # minimum at a connection, and its width is set by the pipe it wraps.
-        d_max = max(float(_LIVE_PARAMS.get("d1_in", 36)),
-                    float(_LIVE_PARAMS.get("d2_in", 48)))
-        legend.append(f"Note 14: collar width ≥ D/2 = {_in8(d_max / 2.0)}")
-    base = ("sectiona-ajunctionstructureoptionalcollar.png" if collar
-            else "sectiona-ajunctionstructure.png")
+    d1v = float(_LIVE_PARAMS.get("d1_in", 36)); d2v = float(_LIVE_PARAMS.get("d2_in", 48))
+    d1, d2 = _in8(d1v), _in8(d2v)
+    P = lambda x, y: (x * _JK, y * _JK)
     title = ("SECTION A-A — OPTIONAL THICKENED COLLAR (D91A)" if collar
              else "SECTION A-A — JUNCTION STRUCTURE (D91A)")
-    return _plan_overlay_png(base, title, labels, padl=0.04, padr=0.04,
-                             zones=zn, legend=legend, fs_scale="auto")
+    fig, ax = _junc_canvas(TR, P, title, pad=(40, 52, 30, 60))
+    tints = list(_JUNC_AA_TINT)
+    if collar:
+        tints.append(_JUNC_AA_COLLAR)
+    if collar:
+        TRd = dict(TR, hidden=[h for h in TR["hidden"]
+                               if not (min(q[1] for q in h) > 189.0 and max(q[0] for q in h) < 340)])
+        _junc_draw(ax, TRd, P, tints=tints)
+        _pl_ln(ax, [P(*q) for q in _JUNC_AA_COLLAR], _PL_MED)
+    else:
+        _junc_draw(ax, TR, P, tints=tints)
+    # -- dimensions at the sheet's own positions ----------------------------
+    _junc_fixed(_pl_dim_v, ax, 283.07 * _JK, 109.43 * _JK, 182.3 * _JK, f"D2 = {d2}",
+                spot=_hs("d2_in", label="D2 (outlet pipe)", value=d2), fs=11.0, side=-1)
+    for y in (115.95, 177.8):
+        _pl_ext(ax, [P(415.9, y), P(430.4, y)])
+    _junc_fixed(_pl_dim_v, ax, 427.39 * _JK, 115.95 * _JK, 177.8 * _JK, f"D1 = {d1}",
+                spot=_hs("d1_in", label="D1 (inlet pipe)", value=d1), fs=11.0, side=1)
+    _pl_dim_h(ax, 315.11 * _JK, 320.73 * _JK, 120.35 * _JK, '8" TYP', outside=True, fs=9.5)
+    _pl_dim_h(ax, 372.46 * _JK, 407.66 * _JK, 142.42 * _JK, '28" MIN', fs=9.5)
+    _pl_ext(ax, [P(293.8, 197.52), P(314.0, 197.52)])
+    _pl_dim_v(ax, 298.22 * _JK, 189.05 * _JK, 197.52 * _JK, '6" MIN', outside=True, fs=9.0, side=-1)
+    _pl_text(ax, *P(331.0, 164.5), ["FL"], fs=9.5)
+    _pl_text(ax, *P(398.5, 165.5), ["FL"], fs=9.5)
+    _pl_text(ax, *P(372.5, 88.0), ["MANHOLE SEAT"], ha="center", fs=9.5)
+    _pl_leader(ax, P(366.0, 92.0), P(352.6, 99.9))
+    _pl_leader(ax, P(379.0, 92.0), P(392.3, 99.9))
+    if collar:
+        _pl_text(ax, *P(318.0, 201.5), ["OPTIONAL THICKENED COLLAR"], fs=9.5)
+    vals = [f"t = {_in8(row['t'])}", f"ts = {_in8(row['ts'])}", f"bs = {_in8(row['bs'])}"]
+    if collar:
+        d_max = max(d1v, d2v)
+        vals.append(f"collar width ≥ D/2 = {_in8(d_max / 2.0)}")
+    _junc_values_line(ax, *P(262.0, 226.0 if collar else 222.0), vals)
+    # -- anchors ----------------------------------------------------------------
+    for name, x, y, kind, frm in (
+        ("deck_outer_bar",    341.03, 101.19, "dot",   "right"),
+        ("deck_outer_long",   332.28, 101.83, "hline", "below-right"),
+        ("deck_inner_bar",    323.53, 107.25, "dot",   "below"),
+        ("deck_inner_long_2", 345.91, 106.61, "hline", "below"),
+        ("deck_outer_bar_2",  410.56, 101.08, "dot",   "right"),
+        ("deck_outer_long_2", 407.60, 101.83, "hline", "above-right"),
+        ("deck_inner_bar_2",  406.03, 107.36, "dot",   "right"),
+        ("deck_inner_long",   397.90, 106.62, "hline", "below"),
+        ("floor_inner_bar",   363.93, 182.22, "dot",   "above"),
+        ("floor_inner_long",  333.60, 184.49, "hline", "above-left"),
+        ("floor_outer_bar",   364.00, 188.72, "dot",   "below"),
+        ("floor_outer_long",  333.60, 189.59, "hline", "below-left"),
+        ("pipe_opening",      409.33, 184.92, "dot",   "below-right"),
+        ("pipe_opening_2",    318.42, 100.52, "dot",   "above-left"),
+        ("manhole",           396.28, 103.14, "dot",   "below"),
+    ):
+        zone(ax, name, *P(x, y), kind=kind, approach=frm)
+    return _to_png(fig)
 
 
 # D91B Note 14: "Minimum thickness around pipe connections shall be 8". Wall
@@ -9687,81 +9739,151 @@ def _sect_junc_aa_collar() -> bytes | None:
     return _sect_junc_aa(collar=True)
 
 
-def _sect_junc_cc() -> bytes | None:
-    """Section C-C: the transverse cut through the box and the lateral.
+def _junc_respace(pts, pitch):
+    """Even end-on bars between the first and last of a stretched run, at
+    about the sheet's own pitch (never fewer than the sheet drew)."""
+    if len(pts) < 2:
+        return pts
+    (x0, y0), (x1, y1) = pts[0], pts[-1]
+    L = math.hypot(x1 - x0, y1 - y0)
+    n = max(len(pts) - 1, int(round(L / pitch)))
+    return [(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n) for i in range(n + 1)]
 
-    Every dimension on this one is live -- t / SPAN / t across the bottom,
-    ts / Hb / bs down the right, and B (the 'b' bar slab lap) at both slabs.
-    """
+
+# C-C sheet geometry (points): outer / inner wall faces, the slab faces, the
+# centreline the SPAN band opens at, the run under the lateral the Hb band
+# opens at, and the mid-thickness lines the outer curtain is told apart by.
+_CC_X = (330.93, 339.93, 409.68, 418.68)
+_CC_Y = (266.65, 275.65, 350.94, 359.97)
+_CC_XC, _CC_YB = 374.81, 340.0
+_CC_S = (409.68 - 339.93) / 48.0      # the sheet's 4'-0" span
+
+
+def _sect_junc_cc() -> bytes | None:
+    """Section C-C (D91A), the transverse cut through the box and the lateral,
+    from the sheet's own linework. Live: t, SPAN, Hb, ts, bs (see the block
+    comment above); B is the lap, printed on the sheet's two B lines.
+
+    Anchors keep Waldo's corrected C-C (2026-09-13): the in-page 'a' bars are
+    the slab LINES, the longitudinals their end-on DOTS; on the right wall the
+    inner curtain is 'e', the outer 'b' (each its bar line), the wall
+    longitudinals a low dot of the inner column; the lateral's bars a dot of
+    its upper row."""
+    TR = _junc_trace("CC")
     row = _junc_row()
-    span = _fmt_dim_value("span_ft", float(_LIVE_PARAMS.get("span_ft", 5.0)))
-    hb   = _fmt_dim_value("hb_ft", float(_LIVE_PARAMS.get("hb_ft", 5.5)))
-    T, TS, BS, B = (_in8(row["t"]), _in8(row["ts"]),
-                    _in8(row["bs"]), _in8(row["B"]))
-    hs_t  = _junc_hs(row, "custom_t_in",  "t (wall thickness)",  T)
-    hs_ts = _junc_hs(row, "custom_ts_in", "ts (top slab)",       TS)
-    hs_bs = _junc_hs(row, "custom_bs_in", "bs (bottom slab)",    BS)
-    hs_B  = _junc_hs(row, "custom_B_in",  "B (slab lap)",        B)
-    RX = 1.0 + _PLAN_PADR * 0.42
-    labels = [
-        # B, at the top and bottom slab laps (arrow lines y 0.939 / 0.150)
-        (0.625, 0.968, f"B = {B}", _FS_T, 0, hs_B),
-        (0.608, 0.113, f"B = {B}", _FS_T, 0, hs_B),
-        # bottom chain: t | SPAN | t, hanging under the dimension line. Its
-        # ticks are at x 0.282 / 0.317 / 0.642 / 0.679.
-        (0.283, 0.012, f"t = {T}", _FS_T, 0, hs_t),
-        (0.480, 0.012, f"SPAN = {span}", _FS_DIM, 0,
-         _hs("span_ft", label="Span", value=span)),
-        (0.668, 0.012, T, _FS_T, 0, hs_t),
-        # right column: ts (y 0.866-0.804) | Hb (0.787-0.313) | bs (0.296-0.235)
-        (RX, 0.835, f"ts = {TS}", _FS_T, 0, hs_ts),
-        (RX, 0.550, f"Hb = {hb}", _FS_DIM, 0,
-         _hs("hb_ft", label="Hb (inside height)", value=hb)),
-        (RX, 0.265, f"bs = {BS}", _FS_T, 0, hs_bs),
-    ]
-    # ---- Bar-tag zones ----
-    # This is the cut that draws everything as dots, so every anchor is one.
-    # The right wall carries two clean curtain columns -- inner face x 0.656,
-    # outer x 0.672, both dotted at six heights -- which is what makes 'e' and
-    # 'b' separable here and nowhere else. Roof mats run at y 0.844 / 0.827,
-    # invert at 0.276 / 0.256, and the lateral's own bars slope in at the left.
-    #
-    # D1 and D2 are cut by A-A, not by this section, so neither pipe_opening
-    # is registered: the only pipe on this page is the lateral.
-    #
-    # Waldo's corrected C-C (2026-09-13): same course split as A-A for the
-    # slabs; on the right wall the inner curtain is 'e' and the outer 'b' --
-    # each is the bar LINE through its dot column, and the wall longitudinals
-    # (the dots themselves) take a dot of the inner column low down.
-    zn = [
-        ("deck_outer_bar",   ("row_line", 0.28, 0.835, 0.68, 0.86, 0, "from:above")),
-        ("deck_outer_long",  ("dot_in",   0.28, 0.835, 0.68, 0.86, -1, "from:above")),
-        ("deck_inner_bar",   ("row_line", 0.28, 0.815, 0.68, 0.835, -2, "from:below")),
-        ("deck_inner_long",  ("dot_in",   0.28, 0.815, 0.68, 0.835, 0, "from:below")),
-        ("floor_inner_bar",  ("row_line", 0.28, 0.265, 0.68, 0.29, 0, "from:above")),
-        ("floor_inner_long", ("dot_in",   0.28, 0.265, 0.68, 0.29, -1, "from:above")),
-        ("floor_outer_bar",  ("row_line", 0.28, 0.245, 0.68, 0.265, -2, "from:below")),
-        ("wall_face_in",     ("vline",    0.656, 0.560, 0.006)),
-        ("wall_face_out",    ("vline",    0.672, 0.500, 0.006)),
-        ("wall_top",         ("dot_in",   0.645, 0.30, 0.665, 0.42, -1)),
-        ("pipe_opening_lateral", ("dot_in", 0.16, 0.60, 0.29, 0.68, 2)),
-    ]
-    return _plan_overlay_png(
-        "sectionc-cjunctionstructure.png",
-        "SECTION C-C — JUNCTION STRUCTURE (D91A)", labels,
-        padl=0.04, padr=_PLAN_PADR, fs_scale="auto", zones=zn,
-        legend=[f"a bars {row.get('a_s', '#4')} @ {int(row.get('a_sp', 6))}\"",
-                "Span 4'-0\" Min, Hb 5'-6\" Min"])
+    try:
+        span_ft = float(_LIVE_PARAMS.get("span_ft", 5.0) or 5.0)
+        hb_ft = float(_LIVE_PARAMS.get("hb_ft", 5.5) or 5.5)
+    except (TypeError, ValueError):
+        span_ft, hb_ft = 5.0, 5.5
+    XLO, XLI, XRI, XRO = _CC_X; YTO, YTI, YBI, YBO = _CC_Y
+    S = _CC_S
+    dT = (row["t"] - (XLI - XLO) / S) * S
+    dTS = (row["ts"] - (YTI - YTO) / S) * S
+    dBS = (row["bs"] - (YBO - YBI) / S) * S
+    dSP = (span_ft * 12.0 - 48.0) * S
+    dH = (hb_ft * 12.0 - (YBI - YTI) / S) * S
+    XLM, XRM = (XLO + XLI) / 2, (XRI + XRO) / 2
+    YTM, YBM = (YTO + YTI) / 2, (YBI + YBO) / 2
+
+    def P(x, y):
+        X = x - (dT if x < XLM else 0.0) + (dSP if x > _CC_XC else 0.0) + (dT if x > XRM else 0.0)
+        Y = y - (dTS if y < YTM else 0.0) + (dH if y > _CC_YB else 0.0) + (dBS if y > YBM else 0.0)
+        return (X * _JK, Y * _JK)
+
+    span = _fmt_dim_value("span_ft", span_ft)
+    hb = _fmt_dim_value("hb_ft", hb_ft)
+    T, TS, BS, B = (_in8(row["t"]), _in8(row["ts"]), _in8(row["bs"]), _in8(row["B"]))
+    fig, ax = _junc_canvas(TR, P, "SECTION C-C — JUNCTION STRUCTURE (D91A)", pad=(30, 70, 36, 50))
+    # -- end-on bars: the slab rows and the wall columns re-spaced -------------
+    def grp(sel):
+        return sorted([(x, y, r) for x, y, r in TR["dots"] if sel(x, y)],
+                      key=lambda d: (d[0], d[1]))
+    rows = {
+        "top_out": (grp(lambda x, y: abs(y - 269.85) < 0.6), 11.4),
+        "top_in":  (grp(lambda x, y: abs(y - 272.35) < 0.4 and x > 335), 8.7),
+        "bot_in":  (grp(lambda x, y: abs(y - 353.9) < 0.4 and x > 337), 11.4),
+        "bot_out": (grp(lambda x, y: abs(y - 356.83) < 0.4), 11.4),
+        "col_in":  (sorted(grp(lambda x, y: abs(x - 412.91) < 0.2 and 280 < y < 345), key=lambda d: d[1]), 11.4),
+        "col_out": (sorted(grp(lambda x, y: abs(x - 416.1) < 0.2 and 280 < y < 345), key=lambda d: d[1]), 11.4),
+        "low_l":   (sorted(grp(lambda x, y: abs(x - 333.33) < 0.2 and 335 < y < 350), key=lambda d: d[1]), 8.7),
+        "low_r":   (sorted(grp(lambda x, y: abs(x - 338.17) < 0.2 and 335 < y < 350), key=lambda d: d[1]), 8.7),
+    }
+    used = {(x, y) for g, _ in rows.values() for x, y, _r in g}
+    placed = {}
+    dots = []
+    for key, (g, pitch) in rows.items():
+        pts = _junc_respace([P(x, y) for x, y, _r in g], pitch * _JK)
+        placed[key] = pts
+        dots += [(p, g[0][2]) for p in pts]
+    dots += [(P(x, y), r) for x, y, r in TR["dots"] if (x, y) not in used]
+    tints = [[(XLO, YTO), (XRO, YTO), (XRO, YBO), (XLO, YBO)]]
+    whites = [[(XLI, YTI), (XRI, YTI), (XRI, YBI), (XLI, YBI)],
+              [(XLO - 0.4, 302.6), (XLI, 303.2), (XLI, 327.9), (XLO - 0.4, 327.1)]]
+    _junc_draw(ax, TR, P, tints=tints, whites=whites, dots=dots)
+    # -- dimensions at the sheet's own positions ------------------------------
+    Xp = lambda x: P(x, 300.0)[0]; Yp = lambda y: P(375.0, y)[1]
+    hs_t = _junc_hs(row, "custom_t_in", "t (wall thickness)", T)
+    hs_ts = _junc_hs(row, "custom_ts_in", "ts (top slab)", TS)
+    hs_bs = _junc_hs(row, "custom_bs_in", "bs (bottom slab)", BS)
+    hs_B = _junc_hs(row, "custom_B_in", "B (slab lap)", B)
+    FS = 11.0
+    # the t | SPAN | t chain sits a little lower than the sheet's (386.97) so
+    # the invert note called from below fits between the box and the chain
+    yd = Yp(396.0)
+    for x in (XLO, XLI, XRI, XRO):
+        _pl_ext(ax, [(Xp(x), Yp(YBO) + 15), (Xp(x), yd + 22)])
+    _pl_dim_h(ax, Xp(XLO), Xp(XLI), yd, f"t = {T}", hs_t, outside=True, fs=FS)
+    _pl_dim_h(ax, Xp(XLI), Xp(XRI), yd, f"SPAN = {span}", _hs("span_ft", label="Span", value=span), fs=FS)
+    _pl_dim_h(ax, Xp(XRI), Xp(XRO), yd, T, hs_t, outside=True, fs=FS)
+    xr = Xp(461.63)
+    for y in (YTO, YTI, YBI, YBO):
+        _pl_ext(ax, [(Xp(XRO) + 15, Yp(y)), (xr + 8, Yp(y))])
+    _pl_dim_v(ax, xr, Yp(YTO), Yp(YTI), f"ts = {TS}", hs_ts, outside=True, side=1, fs=FS)
+    _pl_dim_v(ax, xr, Yp(YTI), Yp(YBI), f"Hb = {hb}",
+              _hs("hb_ft", label="Hb (inside height)", value=hb), side=1, fs=FS)
+    _pl_dim_v(ax, xr, Yp(YBI), Yp(YBO), f"bs = {BS}", hs_bs, outside=True, side=1, fs=FS)
+    for yb, ye in ((255.7, (252.3, 264.9)), (372.6, (362.4, 376.3))):
+        for x in (394.91, 417.11):
+            _pl_ext(ax, [(Xp(x), Yp(ye[0])), (Xp(x), Yp(ye[1]))])
+        _junc_fixed(_pl_dim_h, ax, Xp(394.91), Xp(417.11), Yp(yb), f"B = {B}", spot=hs_B, fs=10.0)
+    for y in (303.15, 328.06):
+        _pl_ext(ax, [(Xp(342.6), Yp(y)), (Xp(361.6), Yp(y))])
+    for ya, yb_ in ((275.65, 303.15), (328.06, 350.94)):
+        _pl_dim_v(ax, Xp(358.82), Yp(ya), Yp(yb_), '10" MIN', side=1, fs=9.0)
+    _pl_text(ax, *P(351.8, 315.0), ["FL"], fs=9.5)
+    _pl_text(ax, Xp(XLO), yd + 46, ["SPAN 4'-0\" MIN   Hb 5'-6\" MIN"], fs=9.5)
+    # -- anchors ----------------------------------------------------------------
+    mid = lambda a, b: ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    to, ti, bi, bo = placed["top_out"], placed["top_in"], placed["bot_in"], placed["bot_out"]
+    ci, co = placed["col_in"], placed["col_out"]
+    k = max(1, len(ci) // 2)
+    zone(ax, "deck_outer_bar", mid(to[1], to[2])[0], Yp(268.95), kind="hline", approach="above")
+    # the outer-course longitudinal: the last dot clear of the B lap
+    # dimension, so the note called from above does not land on B
+    xb = Xp(394.91) - 14.0 * _JK
+    zone(ax, "deck_outer_long", *max((p for p in to if p[0] < xb), key=lambda p: p[0]),
+         kind="dot", approach="above")
+    zone(ax, "deck_inner_bar", mid(ti[-3], ti[-2])[0], Yp(273.32), kind="hline", approach="below")
+    zone(ax, "deck_inner_long", *ti[0], kind="dot", approach="below")
+    zone(ax, "floor_inner_bar", mid(bi[0], bi[1])[0], Yp(353.22), kind="hline", approach="above")
+    zone(ax, "floor_inner_long", *bi[-1], kind="dot", approach="above")
+    c = len(bo) // 2
+    zone(ax, "floor_outer_bar", mid(bo[c - 2], bo[c - 1])[0], Yp(357.68), kind="hline", approach="below")
+    zone(ax, "wall_face_in", Xp(411.93), mid(ci[k - 1], ci[k])[1], kind="vline")
+    zone(ax, "wall_face_out", Xp(417.11), mid(co[min(k, len(co) - 2)], co[min(k, len(co) - 2) + 1])[1], kind="vline")
+    zone(ax, "wall_top", *ci[-2], kind="dot")
+    zone(ax, "pipe_opening_lateral", *P(316.8, 299.89), kind="dot")
+    return _to_png(fig)
 
 
 def _sect_junc_cc_optional() -> bytes | None:
-    """Section C-C (OPTIONAL): the thickened lateral connection.
-
-    Two gates, both from the sheet. It details a LATERAL coming into the wall,
-    so with no side pipe there is nothing for it to detail; and it is annotated
-    "Maximum fill height = 10.0'", so it drops off the gallery above that
-    rather than offering a detail the plan does not allow.
-    """
+    """Section C-C (OPTIONAL), the thickened lateral connection, from the
+    sheet's own linework. Two gates, both from the sheet: it details a
+    LATERAL, so no side pipe means no page, and it is good to a 10'-0" fill
+    only. The stirrup cages it draws are not modelled by the engine
+    (docs/junction_dane_review.md item 2), so nothing tags them; the invert
+    courses and the lateral's own bars tag as on C-C."""
     if _junc_side_pipe_in() is None:
         return None
     try:
@@ -9770,157 +9892,142 @@ def _sect_junc_cc_optional() -> bytes | None:
         cover = 10.0
     if cover > 10.0:
         return None
+    TR = _junc_trace("CCO")
     row = _junc_row()
     B = _in8(row["B"])
-    # B's leader is a slanted one on this detail, so its value reads
-    # horizontally in the clear beside it rather than riding the line.
-    labels = [
-        (0.345, 0.480, f"B = {B}", _FS_T, 0,
-         _junc_hs(row, "custom_B_in", "B (slab lap)", B)),
-    ]
-    # The lateral enters at the left; the box's own roof and invert run off to
-    # the right. The stirrup cages this section is drawn for (#4 @ 4, #6 @ 4
-    # Tot 5, #4 Tot 2) are not modelled by the engine -- see
-    # docs/junction_dane_review.md item 2 -- so nothing tags them yet.
-    # The invert mat and the lateral's own bars are dotted; the top slab on
-    # this detail is drawn as concrete with the stirrup cage over it and no
-    # bar dots at all, so "deck" is not registered -- the roof mat tags on
-    # A-A and C-C, which draw it.
-    # Same course split as C-C for the invert (the roof shows only a corner
-    # here, so no roof anchors); the lateral's wall bars are the sloped row.
-    zn = [
-        ("floor_inner_bar",      ("row_line", 0.45, 0.22, 0.90, 0.27, 2, "from:above")),
-        ("floor_inner_long",     ("dot_in",   0.45, 0.22, 0.90, 0.27, -1, "from:above")),
-        ("floor_outer_bar",      ("row_line", 0.45, 0.10, 0.90, 0.16, -2, "from:below")),
-        ("pipe_opening_lateral", ("dot_in",   0.05, 0.62, 0.42, 0.74, 3)),
-    ]
-    return _plan_overlay_png(
-        "sectionc-coptionaljunctionstructure.png",
-        "SECTION C-C (OPTIONAL) — JUNCTION STRUCTURE (D91A)", labels,
-        padl=0.04, padr=0.04, fs_scale="auto", zones=zn,
-        legend=["max fill height 10'-0\"",
-                "reinforcement not shown: see Section C-C"])
+    P = lambda x, y: (x * _JK, y * _JK)
+    fig, ax = _junc_canvas(TR, P, "SECTION C-C (OPTIONAL) — JUNCTION STRUCTURE (D91A)", pad=(36, 34, 30, 40))
+    tints = [[(355.5, 419.1), (422.9, 419.1), (422.9, 430.4), (366.7, 430.4), (366.7, 444.5),
+              (314.1, 440.8), (314.9, 429.6), (355.5, 432.4)],
+             [(312.2, 467.8), (356.3, 470.8), (422.9, 470.8), (422.9, 486.6), (355.5, 486.6),
+              (355.5, 482.1), (311.4, 479.0)]]
+    _junc_draw(ax, TR, P, tints=tints)
+    # B, the lap, on the sheet's slanted line; value reads beside it
+    _pl_ln(ax, [P(340.27, 442.67), P(338.39, 469.59)], _PL_THIN, color=_DIM)
+    _pl_tri(ax, P(340.27, 442.67), "u"); _pl_tri(ax, P(338.39, 469.59), "d")
+    kw = dict(ha="right", va="center", fontsize=10.0, color=_LABEL, zorder=6,
+              path_effects=_pl_halo())
+    hs_B = _junc_hs(row, "custom_B_in", "B (slab lap)", B)
+    if hs_B:
+        _hot(ax, *P(336.6, 456.0), f"B = {B}", hs_B, fontweight="bold", **kw)
+    else:
+        ax.text(*P(336.6, 456.0), f"B = {B}", fontweight="bold", **kw)
+    _pl_ext(ax, [P(369.1, 444.43), P(381.6, 444.43)])
+    _pl_dim_v(ax, 379.24 * _JK, 430.35 * _JK, 444.43 * _JK, '10" MIN', side=1, fs=9.0)
+    _pl_text(ax, *P(313.0, 492.0), ["MAXIMUM FILL HEIGHT 10'-0\""], fs=9.5)
+    for name, x, y, kind, frm in (
+        ("floor_inner_bar",      390.50, 473.10, "hline", "above"),
+        ("floor_inner_long",     413.96, 473.92, "dot",   "above"),
+        ("floor_outer_bar",      399.95, 484.30, "hline", "below"),
+        ("pipe_opening_lateral", 333.00, 439.64, "dot",   None),
+    ):
+        zone(ax, name, *P(x, y), kind=kind, approach=frm)
+    return _to_png(fig)
 
 
 def _sect_junc_bb() -> bytes | None:
-    """Section B-B: the collar poured around the lateral pipe. Only drawn when
-    a lateral exists -- with no side pipe there is nothing to collar."""
+    """Section B-B (D91A), the collar poured around the lateral pipe, from the
+    sheet's own linework. Only drawn when a lateral exists. The pipe OD is the
+    live value (click to edit); 9 1/2" and 10" are the sheet's collar
+    constants. No bar anchors: which lateral family each collar bar is cannot
+    be read off the sheet without a correction sheet."""
     d = _junc_side_pipe_in()
     if d is None:
         return None
+    TR = _junc_trace("BB")
     D = _in8(d)
     hs_d = _hs("side_pipe_dia_in", label="Lateral pipe diameter", value=D)
-    RX = 1.0 + _PLAN_PADR * 0.42
-    od = f"PIPE OD\n(D = {D})"
-    labels = [
-        # top chain: 9 1/2" | PIPE OD | 9 1/2", hanging under the dimension
-        # line -- above it the two-line OD label runs into the page title.
-        (0.122, 0.865, "9 1/2\"", _FS_T, 0),
-        (0.393, 0.865, od, _FS_DIM, 0, hs_d),
-        (0.663, 0.865, "9 1/2\"", _FS_T, 0),
-        # right column: 10" | PIPE OD | 10"
-        (RX, 0.690, "10\"", _FS_T, 0),
-        (RX, 0.408, od, _FS_DIM, 0, hs_d),
-        (RX, 0.125, "10\"", _FS_T, 0),
-    ]
+    P = lambda x, y: (x * _JK, y * _JK)
+    fig, ax = _junc_canvas(TR, P, "SECTION B-B — LATERAL PIPE COLLAR (D91A)", pad=(24, 46, 40, 34))
+    pipe = [(620.3, 297.9), (660.9, 297.9), (660.9, 318.1), (655.0, 332.4), (640.6, 338.4),
+            (626.3, 332.5), (620.4, 318.1)]
+    _junc_draw(ax, TR, P, tints=[[(603.2, 281.0), (677.7, 281.0), (677.7, 355.2), (603.2, 355.2)]],
+               whites=[pipe])
+    for x, y1 in ((603.12, 276.5), (620.16, 296.0), (660.68, 296.0), (677.59, 277.8)):
+        _pl_ext(ax, [P(x, 262.0), P(x, y1)])
+    yt = 264.32 * _JK
+    _pl_dim_h(ax, 603.12 * _JK, 620.16 * _JK, yt, '9 1/2"', fs=10.0)
+    _junc_fixed(_pl_dim_h, ax, 620.16 * _JK, 660.68 * _JK, yt, f"PIPE OD (D = {D})", spot=hs_d, fs=10.0)
+    _pl_dim_h(ax, 660.68 * _JK, 677.59 * _JK, yt, '9 1/2"', fs=10.0)
+    for y in (281.07, 297.82, 338.26, 355.27):
+        _pl_ext(ax, [P(679.9, y), P(700.5, y)])
+    xr = 698.4 * _JK
+    _pl_dim_v(ax, xr, 281.07 * _JK, 297.82 * _JK, '10"', side=1, fs=10.0)
+    _junc_fixed(_pl_dim_v, ax, xr, 297.82 * _JK, 338.26 * _JK, f"PIPE OD (D = {D})", spot=hs_d, side=1, fs=10.0)
+    _pl_dim_v(ax, xr, 338.26 * _JK, 355.27 * _JK, '10"', side=1, fs=10.0)
     c = _LIVE_PARAMS.get("lateral_offset_c_in")
-    legend = []
-    legend.insert(0, f"C = {_in8(float(c))}" if c not in (None, "", "None")
-                  else "C not specified: lateral runs into the wall")
-    # The #5 verticals flanking the pipe are the collar steel a lateral-opening
-    # tag belongs on; the pipe centre is a void.
-    # No bar anchors on B-B: the collar trace shows the pipe, wall dot
-    # columns and hooked slab bars, but which of the lateral families each
-    # stroke is cannot be read off it without a correction sheet -- three
-    # bars used to share one typed point here. Geometry page until then.
-    zn: list = []
-    return _plan_overlay_png(
-        "sectionb-bjunctionstructure.png",
-        "SECTION B-B — LATERAL PIPE COLLAR (D91A)", labels,
-        padl=0.04, padr=_PLAN_PADR, legend=legend, fs_scale="auto",
-        zones=zn)
+    _junc_values_line(ax, *P(603.2, 361.0),
+                      [f"C = {_in8(float(c))}" if c not in (None, "", "None")
+                       else "C not specified: lateral runs into the wall"])
+    return _to_png(fig)
 
 
 def _sect_junc_dd() -> bytes | None:
-    """Section D-D: the manhole seat, roof slab down to the invert.
-
-    Only drawn when the structure has a manhole -- with no manhole there is no
-    seat to detail. The sheet's own 8" is the seat step and stays as printed;
-    ts, bs and the manhole hoop read in the note block, because this cut has
-    no dimension line for any of them.
-    """
+    """Section D-D (D91A), the manhole seat, roof down to the invert, from the
+    sheet's own linework. Only drawn when the structure has a manhole. The
+    sheet's 8" is the wall at the seat. Course split as A-A / C-C; the
+    vertical bar at the seat is drawn but carries no mark (its identity is
+    an open question: manhole seat bar vs the D1/D2 opening bar 403)."""
     if not str(_LIVE_PARAMS.get("has_manhole", "yes")).strip().lower() == "yes":
         return None
+    TR = _junc_trace("DD")
     row = _junc_row()
-    # ---- Bar-tag zones ----
-    # Roof mat and its seat bars at the top (courses y 0.914 / 0.863), the
-    # right-angle leg turning down at the seat (0.497, 0.785), and the invert
-    # mat at the bottom (0.143 / 0.085). The wall between them is drawn broken,
-    # with no steel on it, so no wall zone is registered.
-    #
-    # Course split as on A-A/C-C. The vertical bar at the seat (dot 0.497,
-    # 0.785) is NOT registered: our title calls this the manhole seat and
-    # Waldo's hand sketch of the same cut calls that bar the D1/D2 opening
-    # bar (403) -- an open question, so no mark rather than a disputed one.
-    zn = [
-        ("deck_outer_bar",   ("row_line", 0.30, 0.90, 0.53, 0.94, 0, "from:above")),
-        ("deck_outer_long",  ("dot_in",   0.30, 0.90, 0.53, 0.94, -1, "from:above")),
-        ("deck_inner_bar",   ("row_line", 0.30, 0.84, 0.53, 0.89, 0, "from:below")),
-        ("deck_inner_long",  ("dot_in",   0.30, 0.84, 0.53, 0.89, -1, "from:below")),
-        ("floor_inner_bar",  ("row_line", 0.10, 0.12, 0.53, 0.17, 1, "from:above")),
-        ("floor_inner_long", ("dot_in",   0.10, 0.12, 0.53, 0.17, 0, "from:above")),
-        ("floor_outer_bar",  ("row_line", 0.10, 0.07, 0.53, 0.11, -2, "from:below")),
-    ]
-    return _plan_overlay_png(
-        "sectiond-djunctionstructure.png",
-        "SECTION D-D — MANHOLE SEAT (D91A)", [],
-        padl=0.04, padr=0.04, fs_scale="auto",
-        zones=zn,
-        legend=[f"ts = {_in8(row['ts'])}", f"bs = {_in8(row['bs'])}",
-                "Seat reinforcement identity unresolved; mark withheld"])
+    P = lambda x, y: (x * _JK, y * _JK)
+    fig, ax = _junc_canvas(TR, P, "SECTION D-D — MANHOLE SEAT (D91A)", pad=(30, 36, 30, 40))
+    tints = [[(495.1, 388.0), (538.9, 388.0), (538.9, 415.0), (579.6, 415.0), (579.6, 421.8),
+              (528.8, 421.8), (528.8, 401.5), (503.5, 401.5), (503.5, 391.4), (495.1, 391.4)],
+             [(484.2, 484.7), (528.8, 484.7), (528.8, 464.5), (579.6, 464.5), (579.6, 471.2),
+              (538.9, 471.2), (538.9, 498.2), (484.2, 498.2)]]
+    _junc_draw(ax, TR, P, tints=tints)
+    for y in (438.04, 448.21):        # the wall's break, as the sheet draws it
+        _pl_ln(ax, [P(522.9, y), P(552.3, y)], _PL_THIN)
+        _pl_ln(ax, [P(558.4, y), P(579.5, y)], _PL_THIN)
+    _pl_dim_h(ax, 528.82 * _JK, 538.94 * _JK, 411.96 * _JK, '8"', outside=True, fs=10.0)
+    _junc_values_line(ax, *P(484.0, 503.0), [f"ts = {_in8(row['ts'])}", f"bs = {_in8(row['bs'])}"])
+    for name, x, y, kind, frm in (
+        ("deck_outer_bar",   519.54, 393.20, "hline", "above"),
+        ("deck_outer_long",  533.69, 392.11, "dot",   "above"),
+        ("deck_inner_bar",   517.03, 397.30, "hline", "below"),
+        ("deck_inner_long",  531.19, 398.51, "dot",   "below"),
+        ("floor_inner_bar",  507.59, 488.90, "hline", "above"),
+        ("floor_inner_long", 493.44, 487.83, "dot",   "above"),
+        ("floor_outer_bar",  517.03, 494.00, "hline", "below"),
+    ):
+        zone(ax, name, *P(x, y), kind=kind, approach=frm)
+    return _to_png(fig)
 
 
 def _sect_junc_ee() -> bytes | None:
-    """Section E-E: the wall in elevation at the lateral opening.
-
-    The only cut that shows the opening reinforcement as a family -- the hoop
-    around the pipe, the stirrups top and bottom, and the additional "b"/"e"
-    bundles each side. Needs a lateral to exist.
-    """
+    """Section E-E (D91A), the wall in elevation at the lateral opening, from
+    the sheet's own linework: the hoop around the opening, the stirrups above
+    and below it, the additional bars each side. Needs a lateral. An
+    elevation cannot separate the two curtains, so 'e' / 'b' keep tagging on
+    C-C; only the hoop, a stirrup and an additional bar are registered."""
     d = _junc_side_pipe_in()
     if d is None:
         return None
+    TR = _junc_trace("EE")
     row = _junc_row()
     D = _in8(d)
-    labels = [
-        # Inside the opening, which is the one piece of clear space on the page
-        # and the only live dimension this cut carries.
-        (0.428, 0.500, f"D = {D}", _FS_DIM, 0,
-         _hs("side_pipe_dia_in", label="Lateral pipe diameter", value=D)),
-    ]
-    # ---- Bar-tag zones ----
-    # An ELEVATION cannot separate the two curtains -- near and far face land
-    # on the same point -- so 'e' and 'b' keep tagging on C-C and only the
-    # families this view can honestly name are registered: the wall
-    # longitudinals along the top, and the hoop on the opening itself. The
-    # anchor sits on the drawn hoop line, left of centre; the middle of the
-    # circle is a void.
-    # E-E is the wall in elevation at the lateral: the hoop is the ring round
-    # the opening, the stirrups are the hooked verticals above and below it,
-    # the Note 12 additional bars are the doubled verticals each side. Wall
-    # longitudinals would read as horizontal lines across the face and the
-    # trace draws none, so JC1 carries no mark here (bar_zones).
-    zn = [
-        ("pipe_opening_lateral", ("ink",   0.400, 0.688, 0.015)),   # ring, top
-        ("lateral_stirrup",      ("vline", 0.400, 0.780, 0.015)),   # above the ring
-        ("lateral_add_bar",      ("vline", 0.258, 0.500, 0.015)),   # beside the ring
-    ]
-    return _plan_overlay_png(
-        "sectione-ejunctionstructure.png",
-        "SECTION E-E — LATERAL OPENING (D91A)", labels,
-        padl=0.04, padr=0.04, fs_scale="auto",
-        zones=zn,
-        legend=[f"t = {_in8(row['t'])}", "9\" Min to the opening"])
+    P = lambda x, y: (x * _JK, y * _JK)
+    fig, ax = _junc_canvas(TR, P, "SECTION E-E — LATERAL OPENING (D91A)", pad=(24, 30, 30, 40))
+    opening = [(519.4, 140.3), (553.2, 140.3), (553.2, 153.8), (548.5, 163.1), (537.1, 167.2),
+               (525.3, 164.0), (519.5, 155.2), (519.4, 153.8)]
+    _junc_draw(ax, TR, P, tints=[[(500.3, 105.2), (599.6, 105.2), (599.6, 195.2), (500.3, 200.4)]],
+               whites=[opening])
+    kw = dict(ha="center", va="center", fontsize=11.0, color=_LABEL, zorder=7,
+              path_effects=_pl_halo(), fontweight="bold")
+    _hot(ax, *P(536.3, 150.0), f"D = {D}",
+         _hs("side_pipe_dia_in", label="Lateral pipe diameter", value=D), **kw)
+    _pl_dim_h(ax, 505.93 * _JK, 519.43 * _JK, 154.59 * _JK, '9" MIN', fs=9.0)
+    _pl_text(ax, *P(553.5, 171.0), ["FL"], fs=9.5)
+    _junc_values_line(ax, *P(500.3, 205.0), [f"t = {_in8(row['t'])}"])
+    ring = next(p for p in TR["bars"] if len(p) > 30)
+    top = min(ring, key=lambda q: q[1] + 0.02 * abs(q[0] - 530.0))
+    zone(ax, "pipe_opening_lateral", *P(*top), kind="hline")
+    zone(ax, "lateral_stirrup", *P(529.5, 122.0), kind="vline")
+    zone(ax, "lateral_add_bar", *P(517.9, 154.0), kind="vline")
+    return _to_png(fig)
 
 
 def _static_section_png(filename: str, zones=None) -> bytes | None:
