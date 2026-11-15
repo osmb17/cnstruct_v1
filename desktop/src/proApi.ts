@@ -459,6 +459,33 @@ export interface ProReviewEvidenceRecord {
   reviewer_location: { page: number; bbox: [number, number, number, number]; source: 'reviewer' } | null
 }
 
+// ── Review note split for display (VistaProgram src/review_reason_view.py) ──
+// GET /rows `_review_reason`: one summary line, then every clause of
+// NeedsReviewReason verbatim and in order, then the row's ConflictSummary and
+// the why of each FieldProvenanceJson field. null on a row with no note; absent
+// on an API before VistaProgram PR #57. NeedsReviewReason itself is unchanged.
+
+export interface ProReviewReasonItem {
+  /** withholding, estimate, open_input, company_standard, question, engine,
+   *  evidence, approval, checks, note, conflict, field (more may be added). */
+  kind: string
+  text: string
+}
+
+export interface ProReviewReason {
+  summary: string
+  details: ProReviewReasonItem[]
+}
+
+// GET /rows `_fabrication`: fabrication approval, a state separate from
+// review. Accept flagged clears NeedsReview, never this.
+export interface ProFabrication {
+  status: 'restricted' | 'unrestricted'
+  label: string | null
+  /** The engine length of a restricted row: an estimate, never a cut length. */
+  estimate: string | null
+}
+
 export interface ProEvidenceAt {
   job_id: string
   page: number

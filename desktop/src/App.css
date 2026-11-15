@@ -723,6 +723,27 @@ table.barlist.pro-compact { width: 100%; }
   border-radius: 7px;
   padding: 7px 10px;
 }
+/* Review flag (ReviewReasonFlag): one line, the estimate, the note under Details. */
+.pro-flag-line, .pro-flag-items li { overflow-wrap: anywhere; }
+.pro-flag-estimate { margin-top: 4px; font-weight: 700; }
+.pro-flag-details { margin-top: 6px; }
+.pro-flag-details > summary { cursor: pointer; font-weight: 600; }
+.pro-flag-items { margin: 6px 0 0; padding-left: 20px; }
+.pro-flag-items li + li { margin-top: 4px; }
+/* A category tag, not part of the clause: the clause text stays verbatim. */
+.pro-flag-kind {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
 .pro-evidence-note { margin-top: 10px; font-size: 0.76rem; color: var(--muted); font-style: italic; }
 
 /* ── Inline correction (override) editing ────────────────── */
