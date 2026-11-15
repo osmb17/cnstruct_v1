@@ -62,3 +62,32 @@ it('moves an interior slot one for one, and never steps a schedule zone or a bla
   expect(stepFieldValue(Z, 1, { ring_schedule: '7@12' }, lim)).toBeNull()
   expect(stepFieldValue(H, 1, { y_dim_ft: '' }, lim)).toBeNull()
 })
+
+// Sideways drag on a value with no drawn line (2026-11-15): 1" per 8 px, one
+// choice per 40 px, same snap / clamp as a line drag.
+import { scrubToFieldValue, SCRUB_PX_PER_INCH, SCRUB_PX_PER_CHOICE } from './hotspotValues'
+const Depth: DiagramHotspot = { field: 'y_dim_ft', mode: 'direct', label: 'Depth', value: `6'-6" (DEPTH)`, x: 0, y: 0, w: 1, h: 1 }
+const Cover: DiagramHotspot = { field: 'max_earth_cover_ft', mode: 'direct', label: 'Max earth cover', value: '10', x: 0, y: 0, w: 1, h: 1 }
+const climits = { ...lim, max_earth_cover_ft: { min: null, max: null, choices: ['10', '20'] } }
+
+it('scrubs a line-less value sideways, 1" per step', () => {
+  expect(scrubToFieldValue(Depth, 12 * SCRUB_PX_PER_INCH, { y_dim_ft: `6'-6"` }, lim)).toBe(`7'-6"`)
+  expect(scrubToFieldValue(Depth, -3 * SCRUB_PX_PER_INCH, { y_dim_ft: `6'-6"` }, lim)).toBe(`6'-3"`)
+  expect(scrubToFieldValue(T, 2 * SCRUB_PX_PER_INCH, { wall_thick_in: '9' }, lim)).toBe('11')
+  expect(scrubToFieldValue(T, 99 * SCRUB_PX_PER_INCH, { wall_thick_in: '9' }, lim)).toBe('12')
+})
+it('scrubs a choice field one choice per step and never past the ends', () => {
+  expect(scrubToFieldValue(Cover, SCRUB_PX_PER_CHOICE, { max_earth_cover_ft: '10' }, climits)).toBe('20')
+  expect(scrubToFieldValue(Cover, 5 * SCRUB_PX_PER_CHOICE, { max_earth_cover_ft: '10' }, climits)).toBe('20')
+  expect(scrubToFieldValue(Cover, -SCRUB_PX_PER_CHOICE, { max_earth_cover_ft: '20' }, climits)).toBe('10')
+})
+it('does not scrub a schedule zone or a blank value', () => {
+  expect(scrubToFieldValue(Z, 80, { ring_schedule: '7@12' }, lim)).toBeNull()
+  expect(scrubToFieldValue(Depth, 80, { y_dim_ft: '' }, lim)).toBeNull()
+})
+
+it('a drag lands on whole inches', () => {
+  // 78" over 600 px: 37 px = 4.81" -> 5" -> 6'-11"
+  expect(dragToFieldValue(H, 37, 600, { y_dim_ft: `6'-6"` }, lim)).toBe(`6'-11"`)
+  expect(scrubToFieldValue(Depth, 13, { y_dim_ft: `6'-6"` }, lim)).toBe(`6'-8"`)
+})

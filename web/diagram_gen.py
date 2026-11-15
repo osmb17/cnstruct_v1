@@ -119,6 +119,39 @@ def _fig(w=6.0, h=5.0):
     return fig, ax
 
 
+def _spot_inches(spot: dict, text: str = ""):
+    """Inches a clickable label stands for: its prefilled value (feet-inch on
+    *_ft fields, inches on *_in), else the value written on the label's last
+    line. None for anything that is not a length (a schedule zone, VARIES)."""
+    if not spot or spot.get("mode") == "zone":
+        return None
+    v = str(spot.get("value") or "").strip()
+    if v:
+        try:
+            if spot.get("field", "").endswith("_in") and "'" not in v:
+                f = float(v.rstrip('"'))
+                return f if f > 0 else None
+        except ValueError:
+            pass
+        got = _dim_text_inches(None, v)
+        if got is not None:
+            return got
+    return _dim_text_inches(None, str(text).splitlines()[-1]) if text else None
+
+
+def _drag_on(art, p0, p1, spot: dict, text: str = "", axis: str = "x") -> None:
+    """Make a clickable dimension label draggable along the line it labels
+    (p0 -> p1, data coordinates of its own axes). Same spec the sheet-page
+    dimensions carry (_pl_dim_h / _pl_dim_v); the app turns a pointer drag
+    along the line into inches at the line's own scale. A label whose value
+    is not a length stays click-only."""
+    if art is None:
+        return
+    inches = _spot_inches(spot, text)
+    if inches is not None and (p0 != p1):
+        art._cn_dimline = (p0, p1, inches, axis)
+
+
 def _rect(ax, x, y, w, h, fc=_CONCRETE, ec=_OUTLINE, lw=1.5, zorder=2, hatch=None):
     kw = dict(linewidth=lw, edgecolor=ec, facecolor=fc, zorder=zorder)
     if hatch:
@@ -143,9 +176,11 @@ def _dim_h(ax, x1, x2, y, label, gap=0.22, fontsize=9, ext_len=0.12, below=False
     _draw = _hot if spot else (lambda a, *r, **k: a.text(*r, **k))
     _ty, _va = ((y - gap, "top") if below else (y + gap, "bottom"))
     _args = (ax, mid, _ty, label) + ((spot,) if spot else ())
-    _draw(*_args, ha="center", va=_va, fontsize=fontsize,
-          color=_LABEL, fontweight="bold",
-          bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.92))
+    art = _draw(*_args, ha="center", va=_va, fontsize=fontsize,
+                color=_LABEL, fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.92))
+    if spot:
+        _drag_on(art, (x1, y), (x2, y), spot, label, "x")
 
 
 def _dim_v(ax, y1, y2, x, label, gap=0.22, fontsize=9, ext_len=0.12, spot=None):
@@ -160,9 +195,11 @@ def _dim_v(ax, y1, y2, x, label, gap=0.22, fontsize=9, ext_len=0.12, spot=None):
     mid = (y1 + y2) / 2
     _draw = _hot if spot else (lambda a, *r, **k: a.text(*r, **k))
     _args = (ax, x + gap, mid, label) + ((spot,) if spot else ())
-    _draw(*_args, ha="left", va="center", fontsize=fontsize,
-          color=_LABEL, fontweight="bold",
-          bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.92))
+    art = _draw(*_args, ha="left", va="center", fontsize=fontsize,
+                color=_LABEL, fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.92))
+    if spot:
+        _drag_on(art, (x, y1), (x, y2), spot, label, "y")
 
 
 def _ext_dim_h(ax, x1, x2, obj_y, dim_y, label, fontsize=9, below=False, spot=None):
@@ -525,12 +562,12 @@ def _diag_g2_inlet() -> bytes:
                                 mutation_scale=10, shrinkA=0, shrinkB=0))
     ax.plot([0,  0],  [OY, arr_y], color=_DIM, lw=0.5)
     ax.plot([OX, OX], [OY, arr_y], color=_DIM, lw=0.5)
-    _hot(ax, OX / 2, arr_y + 0.28,
-         f"X{_DIM_VALUES.get('X', '') and chr(10) + _DIM_VALUES['X']}",
-         _hs("x_dim_ft", label="X exterior",
-             value=_fmt_dim_value("x_dim_ft", _x_ft_live)),
-         ha="center", va="bottom", fontsize=12,
-         color=_LABEL, fontweight="bold")
+    _sx = _hs("x_dim_ft", label="X exterior", value=_fmt_dim_value("x_dim_ft", _x_ft_live))
+    _art = _hot(ax, OX / 2, arr_y + 0.28,
+                f"X{_DIM_VALUES.get('X', '') and chr(10) + _DIM_VALUES['X']}", _sx,
+                ha="center", va="bottom", fontsize=12,
+                color=_LABEL, fontweight="bold")
+    _drag_on(_art, (0, arr_y), (OX, arr_y), _sx, axis="x")
 
     # ── Y dimension — arrow line on left, "Y" label to the left ───────────
     arr_x = -0.75
@@ -539,12 +576,13 @@ def _diag_g2_inlet() -> bytes:
                                 mutation_scale=10, shrinkA=0, shrinkB=0))
     ax.plot([arr_x, 0],  [0,  0],  color=_DIM, lw=0.5)
     ax.plot([arr_x, 0],  [OY, OY], color=_DIM, lw=0.5)
-    _hot(ax, arr_x - 0.30, OY / 2, f"Y{_y_val}",
-         _hs("y_dim_ft", label="Y exterior",
-             value=(_fmt_dim_value("y_dim_ft", float(_y_user))
-                    if _y_user is not None else _y_val.strip())),
-         ha="right", va="center", fontsize=12,
-         color=_LABEL, fontweight="bold")
+    _sy = _hs("y_dim_ft", label="Y exterior",
+              value=(_fmt_dim_value("y_dim_ft", float(_y_user))
+                     if _y_user is not None else _y_val.strip()))
+    _art = _hot(ax, arr_x - 0.30, OY / 2, f"Y{_y_val}", _sy,
+                ha="right", va="center", fontsize=12,
+                color=_LABEL, fontweight="bold")
+    _drag_on(_art, (arr_x, 0), (arr_x, OY), _sy, axis="y")
 
     # ── Inside Y Dimension (right) ────────────────────────────────────────
     iy_x = OX + 0.55
@@ -556,10 +594,11 @@ def _diag_g2_inlet() -> bytes:
     ax.text(iy_x + 0.18, T + IY * 0.60, "Inside Y\nDimension",
             ha="left", va="center", fontsize=8.5, color=_LABEL, fontweight="bold")
     _iy_note, _ix_note = _interior_notes(_x_ft_live, _y_user, _t_in_live)
-    _interior_label(ax, iy_x + 0.18, T + IY * 0.28, _iy_note,
-         _hs("y_dim_ft", mode="interior", label="Y interior",
-             value=_g2_int_y(_y_ext_ft_live, _y_user, _t_in_live)),
-         ha="left", va="center", fontsize=7, color=_DIM)
+    _siy = _hs("y_dim_ft", mode="interior", label="Y interior",
+               value=_g2_int_y(_y_ext_ft_live, _y_user, _t_in_live))
+    _art = _interior_label(ax, iy_x + 0.18, T + IY * 0.28, _iy_note, _siy,
+                           ha="left", va="center", fontsize=7, color=_DIM)
+    _drag_on(_art, (iy_x, T), (iy_x, T + IY), _siy, axis="y")
 
     # ── Inside X Dimension (bottom) ───────────────────────────────────────
     ix_y = -0.85
@@ -570,10 +609,11 @@ def _diag_g2_inlet() -> bytes:
     ax.plot([T + IX, T + IX], [0, ix_y], color=_DIM, lw=0.4)
     ax.text(T + IX / 2, ix_y - 0.22, "Inside X Dimension",
             ha="center", va="top", fontsize=8.5, color=_LABEL, fontweight="bold")
-    _interior_label(ax, T + IX / 2, ix_y - 0.58, _ix_note,
-         _hs("x_dim_ft", mode="interior", label="X interior",
-             value=_in8(_int_x_live) if _int_x_live > 0 else ""),
-         ha="center", va="top", fontsize=7, color=_DIM)
+    _six = _hs("x_dim_ft", mode="interior", label="X interior",
+               value=_in8(_int_x_live) if _int_x_live > 0 else "")
+    _art = _interior_label(ax, T + IX / 2, ix_y - 0.58, _ix_note, _six,
+                           ha="center", va="top", fontsize=7, color=_DIM)
+    _drag_on(_art, (T, ix_y), (T + IX, ix_y), _six, axis="x")
 
     # ── T labels: right side vertical (top and bottom wall thickness) ─────
     # T repeats on all four walls, so the value rides only the first label and
@@ -585,10 +625,10 @@ def _diag_g2_inlet() -> bytes:
         ax.annotate("", xy=(tr_x, y1), xytext=(tr_x, y0),
                     arrowprops=dict(arrowstyle="<->", color=_DIM, lw=0.8,
                                    mutation_scale=7, shrinkA=0, shrinkB=0))
-        _hot(ax, tr_x + 0.16, (y0 + y1) / 2, _t_lbl if i == 0 else _t_val,
-             _hs("wall_thick_in", label="Wall thickness",
-                 value=f"{_t_in_live:g}"),
-             ha="left", va="center", fontsize=8.5, color=_LABEL, fontweight="bold")
+        _st = _hs("wall_thick_in", label="Wall thickness", value=f"{_t_in_live:g}")
+        _art = _hot(ax, tr_x + 0.16, (y0 + y1) / 2, _t_lbl if i == 0 else _t_val, _st,
+                    ha="left", va="center", fontsize=8.5, color=_LABEL, fontweight="bold")
+        _drag_on(_art, (tr_x, y0), (tr_x, y1), _st, axis="y")
 
     # ── T labels: bottom horizontal (left and right wall thickness) ───────
     bt_y = -0.28
@@ -1192,9 +1232,11 @@ def _cad_dim_h(ax, x1, x2, y, label, *, ext=None, fs=9.5, spot=None):
                 arrowprops=dict(arrowstyle="<->", color=_OUTLINE, lw=0.8,
                                 mutation_scale=9, shrinkA=0, shrinkB=0))
     _d = _hot if spot else (lambda a, *r, **k: a.text(*r, **k))
-    _d(*((ax, (x1 + x2) / 2, y + 0.06, label) + ((spot,) if spot else ())),
-       ha="center", va="bottom",
-            fontsize=fs, color=_OUTLINE, zorder=7)
+    art = _d(*((ax, (x1 + x2) / 2, y + 0.06, label) + ((spot,) if spot else ())),
+             ha="center", va="bottom",
+             fontsize=fs, color=_OUTLINE, zorder=7)
+    if spot:
+        _drag_on(art, (x1, y), (x2, y), spot, label, "x")
 
 
 def _cad_dim_v(ax, y1, y2, x, label, *, ext=None, fs=9.5, side="left", voff=0.0, rot=90, spot=None):
@@ -1207,9 +1249,11 @@ def _cad_dim_v(ax, y1, y2, x, label, *, ext=None, fs=9.5, side="left", voff=0.0,
     lx = (x - 0.12) if side == "left" else (x + 0.12)
     ha = "right" if side == "left" else "left"
     _d = _hot if spot else (lambda a, *r, **k: a.text(*r, **k))
-    _d(*((ax, lx, (y1 + y2) / 2 + voff, label) + ((spot,) if spot else ())),
-       ha=ha, va="center", rotation=rot,
-            fontsize=fs, color=_OUTLINE, zorder=7)
+    art = _d(*((ax, lx, (y1 + y2) / 2 + voff, label) + ((spot,) if spot else ())),
+             ha=ha, va="center", rotation=rot,
+             fontsize=fs, color=_OUTLINE, zorder=7)
+    if spot:
+        _drag_on(art, (x, y1), (x, y2), spot, label, "y")
 
 
 def _hw_front_elevation_png(L: float, H: float, F: float, pipe_qty: int,
@@ -3350,7 +3394,7 @@ def _diag_junction() -> bytes:
                  weight="bold", color=_LABEL, box=False, spot=None):
             _d = _hot if spot else (lambda a, *r, **k: a.text(*r, **k))
             _a = (ax, x, y, txt) + ((spot,) if spot else ())
-            _d(*_a, transform=ax.transAxes, ha=ha, va=va, rotation=rot,
+            return _d(*_a, transform=ax.transAxes, ha=ha, va=va, rotation=rot,
                     fontsize=fs, color=color, fontweight=weight, zorder=7,
                     rotation_mode="anchor",
                     bbox=(dict(boxstyle="round,pad=0.15", fc="white", ec="none",
@@ -3376,8 +3420,9 @@ def _diag_junction() -> bytes:
         for xx in (0.375, 0.655):
             ax.plot([xx, xx], [0.705, 0.892], transform=ax.transAxes,
                     color=_DIM, lw=0.7, zorder=6)
-        _lab(0.515, 0.930, f"Span\n{span}", fs=11,
-             spot=_hs("span_ft", label="Span", value=span))
+        _ssp = _hs("span_ft", label="Span", value=span)
+        _drag_on(_lab(0.515, 0.930, f"Span\n{span}", fs=11, spot=_ssp),
+                 (0.375, 0.892), (0.655, 0.892), _ssp, axis="x")
 
         # ── Hb + Max Earth Cover notes (top-left corner) ─────────────────────
         _lab(0.035, 0.945, f"Hb = {hb}\nMax Cover = {cover}", fs=9,
@@ -7007,7 +7052,7 @@ def _pl_dim_h(ax, x0, x1, y, text, spot=None, *, outside=False, fs=_PL_FS, pad=2
               path_effects=_pl_halo())
     if spot:
         art = _hot(ax, (x0 + x1) / 2, y - 5, text, spot, fontweight="bold", **kw)
-        inches = _dim_text_inches(spot.get("value"), text)
+        inches = _dim_text_inches(spot.get("value"), text) or _spot_inches(spot, text)
         if inches is not None:
             art._cn_dimline = ((x0, y), (x1, y), inches, "x")
     else:
@@ -7026,7 +7071,7 @@ def _pl_dim_v(ax, x, y0, y1, text, spot=None, *, outside=False, fs=_PL_FS, pad=2
               color=_LABEL, zorder=6, path_effects=_pl_halo())
     if spot:
         art = _hot(ax, x + side * 6, (y0 + y1) / 2, text, spot, fontweight="bold", **kw)
-        inches = _dim_text_inches(spot.get("value"), text)
+        inches = _dim_text_inches(spot.get("value"), text) or _spot_inches(spot, text)
         if inches is not None:
             # y runs DOWN the sheet: y0 is the top end of the line
             art._cn_dimline = ((x, y0), (x, y1), inches, "y")
@@ -10122,12 +10167,13 @@ def _junc_draw(ax, TR, P, *, tints=(), whites=(), dots=None):
 
 
 def _junc_fixed(dim_fn, ax, *a, spot=None, **kw):
-    """A dimension on fixed sheet geometry: the value is click-to-edit but
-    carries no drag spec (the line it sits on does not move)."""
-    n = len(_PENDING_TAGS)
+    """A dimension on fixed sheet geometry. Until 2026-11-15 its value was
+    click-only; the owner wants every value draggable ("not just a - +, be
+    able to drag to increase"), so the drag spec is kept: dragging along the
+    line scrubs the value at the line's own scale (the app floors that scale
+    so a short line is not over-sensitive) and the page redraws with the new
+    number, the geometry staying the sheet's."""
     dim_fn(ax, *a, spot, **kw)
-    if spot and len(_PENDING_TAGS) > n:
-        _PENDING_TAGS[-1][0].__dict__.pop("_cn_dimline", None)
 
 
 def _junc_values_line(ax, x, y, parts):
