@@ -101,15 +101,20 @@ class TestGallery:
         notch = complete_section(span_ft=12, height_ft=8, paving_notch="Yes")
         assert notch["png"] != complete_section(span_ft=12, height_ft=10, paving_notch="Yes")["png"]
 
-    def test_single_box_invert_reference_follows_its_picker(self):
-        def invert_section(profile):
+    def test_single_box_invert_page_is_the_flat_invert_only(self):
+        # Owner, 2026-11-14: only the flat invert is live and the Invert
+        # Profile picker is gone; an old saved job that still carries one
+        # loads and draws the same flat page
+        assert "invert_profile" not in {f.name for f in TEMPLATE_REGISTRY["Box Culvert"].inputs}
+
+        def invert_section(**extra):
             gallery = diagram_gallery.render_gallery("Box Culvert", {
-                "span_ft": 8, "height_ft": 6, "max_earth_cover_ft": 10,
-                "invert_profile": profile,
-            })
+                "span_ft": 8, "height_ft": 6, "max_earth_cover_ft": 10, **extra})
             return next(view for view in gallery if view["name"] == "Invert Profile (D80)")
 
-        assert invert_section("Flat")["png"] != invert_section("V")["png"]
+        flat = invert_section()
+        assert flat["name"] == "Invert Profile (D80)"
+        assert invert_section(invert_profile="V")["png"] == flat["png"]
 
     def test_alternative_inverts_sheet_is_parked_not_deleted(self):
         # Waldo, 2026-11-07: the Invert Profile page carries the job's own
@@ -130,11 +135,9 @@ class TestGallery:
             diagram_gen.take_zones()
         assert png[:8] == b"\x89PNG\r\n\x1a\n"
 
-    @pytest.mark.parametrize('profile', ['Flat', 'V', 'Trapezoidal', 'Sloped'])
-    def test_inverts_accept_string_form_values(self, profile):
+    def test_inverts_accept_string_form_values(self):
         gallery = diagram_gallery.render_gallery('Box Culvert', {
             'span_ft': '8', 'height_ft': '6', 'max_earth_cover_ft': '10',
-            'invert_profile': profile,
         })
         views = {v['name']: v for v in gallery}
         for name in ('Invert Profile (D80)',):
@@ -1287,46 +1290,49 @@ def test_paving_notch_detail_keeps_its_single_b(monkeypatch):
 # diagram arrow"), drawn like the V base's own
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("profile", ["flat", "trapezoidal", "sloped"])
-def test_invert_span_is_dimensioned_between_the_inside_faces(profile):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    xl, xr, y_under = diagram_gen._D80_INVERT_SPAN[profile]
-    fig, ax = plt.subplots()
-    try:
-        diagram_gen._box_invert_span_dim(ax, profile, "S = 8'-0\"",
-                                         diagram_gen._hs("span_ft", value="8"))
-        # two extension lines, on the inside faces, reaching the roof soffit
-        xs = sorted(round(l.get_xdata()[0], 4) for l in ax.lines)
-        assert xs == [round(xl / 1800, 4), round(xr / 1800, 4)]
-        for l in ax.lines:
-            assert min(l.get_ydata()) == pytest.approx(1 - y_under / 1200)
-        # one double-headed dimension line between them
-        (arrow,) = [c for c in ax.texts if getattr(c, "arrow_patch", None) is not None]
-        assert sorted((arrow.xy[0], arrow.xyann[0])) == pytest.approx([xl / 1800, xr / 1800])
-        # the label sits over the middle of the span
-        (lab,) = [t for t in ax.texts if t.get_text().startswith("S = ")]
-        assert lab.get_position()[0] == pytest.approx((xl + xr) / 3600)
-    finally:
-        plt.close(fig)
-        diagram_gen._PENDING_TAGS.clear()
+@pytest.mark.parametrize("span,height", [(4, 3), (8, 6), (14, 10)])
+def test_invert_span_is_dimensioned_between_the_inside_faces(monkeypatch, span, height):
+    """2026-11-14: the Invert Profile rebuilds the sheet's FLAT INVERT sketch
+    at the job's S and H (flat only, owner 2026-11-14); S is one dimension
+    between the inside wall faces, H runs soffit to the invert elevation."""
+    profile = "Flat"
+    seen = []
+    orig = diagram_gen._pl_dim_h
+
+    def spy(ax, x0, x1, y, text, spot=None, **k):
+        seen.append((x0, x1, text))
+        return orig(ax, x0, x1, y, text, spot, **k)
+
+    monkeypatch.setattr(diagram_gen, "_pl_dim_h", spy)
+    monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS", dict(
+        span_ft=span, height_ft=height, max_earth_cover_ft=10))
+    assert diagram_gen._sect_box_culvert_invert() is not None
+    spots = diagram_gen.take_hotspots(); diagram_gen.take_zones()
+    g = diagram_gen._inv_geometry(profile.lower(), span, height)
+    (s_dim,) = [d for d in seen if d[2].startswith("S = ")]
+    assert s_dim[0] == pytest.approx(g["XL"] * 10) and s_dim[1] == pytest.approx(g["XR"] * 10)
+    assert g["XR"] - g["XL"] == pytest.approx(span * 12 * diagram_gen._INV_S_PT)
+    assert g["YE"] - g["YS"] == pytest.approx(height * 12 * diagram_gen._INV_S_PT)
+    (x0, y0), (x1, y1) = g["floor"][0], g["floor"][-1]
+    assert y0 == y1 == g["YE"]                                  # a flat floor
+    # H stays a clickable input, draggable along its dimension line (the
+    # hotspot list accumulates outside a gallery render: read the newest)
+    h = [s_ for s_ in spots if s_["field"] == "height_ft"][-1]
+    assert h["drag"]["axis"] == "y" and h["drag"]["inches"] == pytest.approx(height * 12)
 
 
-def test_invert_span_stays_a_clickable_input_on_every_profile(monkeypatch):
-    # the span label was a hotspot before; it must stay one, V base included
-    for prof in ("Flat", "V", "Trapezoidal", "Sloped"):
-        monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS",
-                            dict(span_ft=8, height_ft=6, max_earth_cover_ft=10, invert_profile=prof))
-        assert diagram_gen._sect_box_culvert_invert() is not None
-        spots = diagram_gen.take_hotspots()
-        diagram_gen.take_zones()
-        assert any((s.get("field") or s.get("name")) == "span_ft" for s in spots), prof
+def test_invert_span_stays_a_clickable_input(monkeypatch):
+    # the span label was a hotspot before; it must stay one
+    monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS",
+                        dict(span_ft=8, height_ft=6, max_earth_cover_ft=10))
+    assert diagram_gen._sect_box_culvert_invert() is not None
+    spots = diagram_gen.take_hotspots()
+    diagram_gen.take_zones()
+    assert any((s.get("field") or s.get("name")) == "span_ft" for s in spots)
 
 
-@pytest.mark.parametrize("profile", ["Flat", "V", "Trapezoidal", "Sloped"])
 @pytest.mark.parametrize("span,height,cover", [(5, 3, 10), (8, 6, 10), (14, 8, 20)])
-def test_invert_profile_sheet_carries_t1_t2_and_span(monkeypatch, profile, span, height, cover):
+def test_invert_profile_sheet_carries_t1_t2_and_span(monkeypatch, span, height, cover):
     """Waldo, 2026-11-07: the Invert Profile page shows T1, T2 and S, with
     the D80 values for the job (same row as its H and T3)."""
     import io as _io, contextlib as _cl
@@ -1343,7 +1349,7 @@ def test_invert_profile_sheet_carries_t1_t2_and_span(monkeypatch, profile, span,
 
     monkeypatch.setattr(matplotlib.axes.Axes, "text", spy)
     monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS", dict(
-        span_ft=span, height_ft=height, max_earth_cover_ft=cover, invert_profile=profile))
+        span_ft=span, height_ft=height, max_earth_cover_ft=cover))
     assert diagram_gen._sect_box_culvert_invert() is not None
     diagram_gen.take_hotspots(); diagram_gen.take_zones()
     f = diagram_gen.fmt_inches
@@ -1389,13 +1395,12 @@ def test_drawing_dimensions_write_the_zero_inch(total, expect):
 
 
 @pytest.mark.parametrize("span,height", [(5, 3), (8, 6), (14, 9)])
-def test_sloped_invert_profile_shows_its_t3(monkeypatch, span, height):
+def test_invert_profile_shows_its_t3(monkeypatch, span, height):
     from vistadetail.engine.rules.box_culvert_rules import _bc_lookup
     with contextlib.redirect_stdout(io.StringIO()):
         row = _bc_lookup(span, height, 10, ReasoningLogger(sheet=None))
     texts, _ = _render_texts(monkeypatch, diagram_gen._sect_box_culvert_invert,
-                             span_ft=span, height_ft=height, max_earth_cover_ft=10,
-                             invert_profile="Sloped")
+                             span_ft=span, height_ft=height, max_earth_cover_ft=10)
     assert f"T3 = {diagram_gen._fmt_dim(row['T3'])}" in texts
 
 
@@ -1407,7 +1412,7 @@ def test_no_d80_drawing_writes_a_bare_fraction_after_the_feet(monkeypatch):
     for (span, h, c) in sorted(_D80):
         for fn, extra in ((diagram_gen._sect_box_culvert_typical, {}),
                           (diagram_gen._sect_box_culvert_overlay, {"paving_notch": "Yes"}),
-                          (diagram_gen._sect_box_culvert_invert, {"invert_profile": "Flat"})):
+                          (diagram_gen._sect_box_culvert_invert, {})):
             texts, _ = _render_texts(monkeypatch, fn, span_ft=span, height_ft=h,
                                      max_earth_cover_ft=c, **extra)
             assert not [t for t in texts if bare.search(t)], (span, h, c)
@@ -1487,8 +1492,9 @@ def test_g2_top_cc_is_cropped_at_a_section_break(monkeypatch):
     png, texts, zone_ys = _run_cc(monkeypatch, "G2 Inlet Top")
     w, h = Image.open(io.BytesIO(png)).size
     assert h < 0.5 * w, (w, h)               # the lower half is gone, not blank
-    cut = diagram_gen._G2_TOP_CC_CROP
-    assert zone_ys and all(y >= cut for _n, y in zone_ys), zone_ys
+    # 2026-11-14: sheet replay; zones in canvas units (sheet pt x 10, y down)
+    cut = diagram_gen._G2_TOP_CC_CUT * 10.0
+    assert zone_ys and all(y <= cut for _n, y in zone_ys), zone_ys
     # the floor goes; Total H and the T | interior | T chain stay readable
     assert not [s for s in texts if s.startswith('8" Max')]
     assert [s for s in texts if s.startswith("Total H")]
@@ -1522,15 +1528,16 @@ def test_standard_g2_cc_keeps_its_full_section():
     # the crop is the Top's only: standard G2 C-C still draws and tags the floor
     _t, _bars, _gal, cc = _cc_view("G2 Inlet")
     assert {"floor", "floor_across", "wall_lower"} <= set(cc["zones"])
-    assert diagram_gen._SECTION_VIEW_FN["G2 Inlet"][0][1] is diagram_gen._sect_g2
+    # 2026-11-14: G2 C-C replays the D72B sheet (_sect_g2_cc_sheet)
+    assert diagram_gen._SECTION_VIEW_FN["G2 Inlet"][0][1] is diagram_gen._sect_g2_cc_sheet
 
 
 @pytest.mark.parametrize("name", ["G2 Inlet Top", "G2 Expanded Inlet Top"])
 def test_g2_top_hh_is_untouched(name):
     sect = dict((n, fn) for n, fn in diagram_gen._SECTION_VIEW_FN[name])
     fn = sect["Section H-H (D72B)"]
-    # G2 Inlet Top uses _sect_hh directly; the Expanded Top wraps it for Y Exp
-    assert fn is diagram_gen._sect_hh or "run" in getattr(fn, "__name__", "")
+    # G2 Inlet Top uses the sheet H-H directly; the Expanded Top wraps it for Y Exp
+    assert fn is diagram_gen._sect_hh_sheet or "run" in getattr(fn, "__name__", "")
 
 
 class TestOLSectionDD:
@@ -2045,18 +2052,18 @@ class TestGOLSectionsCCandFF:
         diagram_gen.take_hotspots(); diagram_gen.take_zones()
         assert set(got) == {"wall_upper", "wall_lower", "wall_perimeter", "floor_across",
                             "floor", "ext_floor_slope", "ext_floor_dots"}
-        xb_l = diagram_gen._OS_CLEAR_IN + 0.5
-        assert got["wall_perimeter"][0] == pytest.approx(xb_l)
-        assert got["wall_upper"][1] > got["wall_lower"][1] > diagram_gen._OS_SLAB_MIN_IN
-        # the Z-bar tag lies ON the drawn bar, whose run/rise are the engine's
+        # 2026-11-14: the D72A sheet replay, canvas units (sheet pt x 10, y down)
+        assert got["wall_perimeter"][0] < got["floor"][0]          # the left wall's bar line
+        assert got["wall_upper"][1] < got["wall_lower"][1] < got["floor"][1]
+        # the Z-bar tag lies ON the drawn bar, which climbs at the engine's rise / run
         x, y, kind, seg = got["ext_floor_slope"]
         x0, y0, x1, y1 = seg
         z = zbar_dims(float(ext_len) * 12.0, float(params["y_dim_ft"]) * 12.0, 20.0)
-        assert (x1 - x0, y1 - y0) == (pytest.approx(z["run"]), pytest.approx(z["rise"]))
+        assert (y0 - y1) / (x1 - x0) == pytest.approx(z["rise"] / z["run"], rel=0.12)
         assert y == pytest.approx(y0 + (x - x0) * (y1 - y0) / (x1 - x0))
         # the U-bar dots sit just under the Z-bar line
         fx, fy = got["ext_floor_dots"][:2]
-        assert 0 < y0 + (fx - x0) * (y1 - y0) / (x1 - x0) - fy < 3.0
+        assert 0 < fy - (y0 + (fx - x0) * (y1 - y0) / (x1 - x0)) < 30.0
 
     def test_cc_returns_none_when_the_engine_emits_no_z_bar(self):
         assert diagram_gen._gol_section_cc_png(title="t", t_in=6.0, h_in=30.0,
@@ -2115,32 +2122,34 @@ class TestGTBoxSections:
         assert names == ["Section A-A (D72D)", f"Section {self.CUTS[kind]} (D72D)"]
 
     @pytest.mark.parametrize("kind", ["GT1", "GT2", "GT3", "GT4"])
-    def test_anchors_sit_on_engine_geometry(self, monkeypatch, kind):
+    def test_anchors_sit_on_the_sheet_steel(self, monkeypatch, kind):
+        """2026-11-14: the cut replays the D72D sheet's own linework, so the
+        anchors are checked on the rendered ink (through render_gallery, the
+        path the app and the PDF use) at the nominal T / H and at a thick,
+        tall box: every tag on steel, the wall tags in the grate-side wall
+        (the right one), the mat tags in the slab."""
         from vistadetail.engine.rules.gt_inlet_rules import _GT_CFG
-        got = {}
-        orig = diagram_gen.zone
-
-        def spy(ax, name, x, y, *a, **k):
-            got[name] = (x, y, k.get("kind"))
-            return orig(ax, name, x, y, *a, **k)
-
-        monkeypatch.setattr(diagram_gen, "zone", spy)
-        cfg = _GT_CFG[kind]
-        t, w = cfg["t_nom"], cfg["w_int"]
-        assert diagram_gen._gt_box_section_png(kind, t_in=t, h_in=78.0) is not None
-        diagram_gen.take_hotspots(); diagram_gen.take_zones()
-        assert set(got) == {"wall_horiz", "wall_vert", "floor_across", "floor",
-                            "curb_bar", "curb_long"}
-        x_ro = 2 * t + w
-        # wall steel inside the far (grate-side) wall, horizontals outside the verticals
-        assert x_ro - t < got["wall_vert"][0] < got["wall_horiz"][0] < x_ro
-        # mat in the slab, the end-on dots on the engine's spacing grid
-        assert got["floor"][1] == got["floor_across"][1] < diagram_gen._GT_SECTION[kind]["slab"]
-        assert (got["floor"][0] - t - 2.0) / cfg["mat_sp"] == pytest.approx(
-            round((got["floor"][0] - t - 2.0) / cfg["mat_sp"]))
-        # curb steel sits above the grate-side wall top, over the curb-side wall
-        assert got["curb_long"][1] > 78.0 + diagram_gen._GT_SECTION[kind]["slab"]
-        assert got["curb_long"][0] < t + 4.0
+        name = f"{kind} Inlet"
+        t = TEMPLATE_REGISTRY[name]
+        for T, H in ((None, None), (_GT_CFG[kind]["t_nom"] + 2, 10.0)):
+            raw = t.input_defaults()
+            if T is not None:
+                raw.update(wall_thick_in=T, y_dim_ft=H)
+            gal = diagram_gallery.render_gallery(name, diagram_gallery.add_diagram_annotations(raw))
+            v = next(x for x in gal if x["name"] == f"Section {self.CUTS[kind]} (D72D)")
+            z = v["zones"]
+            assert set(z) == {"wall_horiz", "wall_vert", "floor_across", "floor",
+                              "curb_bar", "curb_long"}
+            assert {z["wall_horiz"]["kind"], z["wall_vert"]["kind"], z["floor"]["kind"],
+                    z["floor_across"]["kind"], z["curb_long"]["kind"]} == {"dot", "vline", "hline"}
+            for n, zz in z.items():
+                assert _ink_near(v["png"], zz), (kind, T, H, n)
+            # wall steel in the far (grate-side) wall; curb steel on the curb side, up top
+            assert z["wall_vert"]["x"] > 0.5 and z["wall_horiz"]["x"] > z["wall_vert"]["x"]
+            assert z["curb_long"]["x"] < 0.5 and z["curb_long"]["y"] < z["wall_horiz"]["y"]
+            # the mat below the wall tags, its run and its dot on the same row
+            assert z["floor"]["y"] > z["wall_horiz"]["y"]
+            assert abs(z["floor"]["y"] - z["floor_across"]["y"]) < 0.01
 
     @pytest.mark.parametrize("kind", ["GT1", "GT2", "GT3", "GT4"])
     def test_pdf_tags_every_row_but_the_width_wall_horizontals(self, kind):
@@ -2192,8 +2201,8 @@ def _gallery_and_pages(name: str, **over):
 
 
 class TestWingwallD85TypeDSections:
-    """D85 Type D Sections B-B and C-C: provisional vector redraws; the tags
-    follow the sheet's own leaders and sit on the engine's geometry."""
+    """D85 Type D Sections B-B and C-C: the sheet's own linework (2026-11-14);
+    the tags follow the sheet's leaders onto its drawn bars."""
 
     WW = "Box Culvert Wingwall"
     TYPE_D = dict(wingwall_type="D", wall_height_ft=5.0, wall_length_ft=7.5)
@@ -2208,49 +2217,32 @@ class TestWingwallD85TypeDSections:
         names = {v["name"] for v in gallery}
         assert not names & {"Section B-B (D85)", "Section C-C (D85)"}
 
-    def test_bb_anchors_on_engine_geometry(self, monkeypatch):
-        got = {}
-        orig = diagram_gen.zone
+    def _zones(self, name):
+        gallery, _ = _gallery_and_pages(self.WW, **self.TYPE_D)
+        return next(v for v in gallery if v["name"] == name)["zones"]
 
-        def spy(ax, name, x, y, *a, **k):
-            got[name] = (x, y, k.get("kind"))
-            return orig(ax, name, x, y, *a, **k)
+    def test_bb_anchors_on_the_sheet_steel(self):
+        # 2026-11-14: B-B replays D85's own linework; the anchors are read
+        # off the rendered page (0..1 of the png, y down)
+        z = self._zones("Section B-B (D85)")
+        assert set(z) == {"parapet", "stem_top_upper", "stem_top_lower", "stem_base"}
+        assert z["parapet"]["kind"] == "hline"
+        # 2-#5 over the #4 Tot 2, same left column of the parapet hoop,
+        # both under the hoop's top run
+        up, lo = z["stem_top_upper"], z["stem_top_lower"]
+        assert up["kind"] == lo["kind"] == "dot"
+        assert up["x"] == pytest.approx(lo["x"]) and up["x"] < z["parapet"]["x"]
+        assert z["parapet"]["y"] < up["y"] < lo["y"]
+        # #5 Tot 6: a dot in the base, far below the parapet
+        assert z["stem_base"]["kind"] == "dot" and z["stem_base"]["y"] > lo["y"] + 0.4
 
-        monkeypatch.setattr(diagram_gen, "zone", spy)
-        h = 60.0
-        assert diagram_gen._d85_section_bb_png(h) is not None
-        diagram_gen.take_hotspots(); diagram_gen.take_zones()
-        assert set(got) == {"parapet", "stem_top_upper", "stem_top_lower", "stem_base"}
-        T, Bw, t3 = 12.0, 24.0, 10.0
-        xl, xr, y_top = (Bw - T) / 2, (Bw + T) / 2, t3 + h
-        # the hoop's top run, 2" cover (rule_ww_type_d: B = D = 8")
-        assert got["parapet"][1] == pytest.approx(y_top - 2.0)
-        assert got["parapet"][2] == "hline"
-        # 2-#5 above #4 Tot 2, both inside the 8" hoop, same left column
-        up, lo = got["stem_top_upper"], got["stem_top_lower"]
-        assert up[0] == lo[0] and xl + 2.0 < up[0] < xr - 2.0
-        assert y_top - 14.0 < lo[1] < up[1] < y_top - 2.0
-        # #5 Tot 6: a dot in the base, under T3
-        assert 0.0 < got["stem_base"][1] < t3 and got["stem_base"][2] == "dot"
-
-    def test_cc_anchors_on_the_engine_spacing(self, monkeypatch):
-        got = {}
-        orig = diagram_gen.zone
-
-        def spy(ax, name, x, y, *a, **k):
-            got[name] = (x, y, k.get("kind"))
-            return orig(ax, name, x, y, *a, **k)
-
-        monkeypatch.setattr(diagram_gen, "zone", spy)
-        lol = 90.0
-        assert diagram_gen._d85_section_cc_png(60.0, lol) is not None
-        diagram_gen.take_hotspots(); diagram_gen.take_zones()
-        assert set(got) == {"wall_vert_endon", "wall_horiz_line"}
-        assert got["wall_vert_endon"][2] == "dot"
-        assert got["wall_horiz_line"][2] == "hline"
-        # both inside the 1'-0" wall
-        for _n, (_x, y, _k) in got.items():
-            assert 0.0 < y < 12.0
+    def test_cc_anchors_in_the_wing(self):
+        z = self._zones("Section C-C (D85)")
+        assert set(z) == {"wall_vert_endon", "wall_horiz_line"}
+        assert z["wall_vert_endon"]["kind"] == "dot"
+        assert z["wall_horiz_line"]["kind"] == "hline"
+        # both in the wing, left of the box wall (clear of its extended bars)
+        assert all(v["x"] < 0.3 for v in z.values())
 
     def test_every_anchor_lands_on_ink(self):
         gallery, _ = _gallery_and_pages(self.WW, **self.TYPE_D)

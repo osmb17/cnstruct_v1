@@ -18,8 +18,10 @@ FIELD = [
     ("Concrete Pipe Collar", {}, {"C1", "C2"}, set()),
     ("Flat Slab", {}, {"S1", "S2"}, set()),
     ("Slab on Grade", {}, {"G1", "G2"}, set()),
-    ("Circular Cage", {}, {"V1", "H1"}, {"B1"}),
-    ("Circular Cage", {"transverse_type": "Spiral"}, {"V1", "H1"}, {"B1"}),
+    # 2026-11-14: the circular cage draws its rack brace (U or Z) and tags it
+    ("Circular Cage", {}, {"V1", "H1", "B1"}, set()),
+    ("Circular Cage", {"transverse_type": "Spiral"}, {"V1", "H1", "B1"}, set()),
+    ("Circular Cage", {"brace_type": "Z-bar"}, {"V1", "H1", "B1"}, set()),
     ("Rectangular Cage", {}, {"L1", "T1"}, {"B1"}),
 ]
 
@@ -49,13 +51,22 @@ class TestFieldTemplateTags:
             assert _ink_near(v["png"], v["zones"][zname]), (name, zname)
 
     def test_braces_are_a_decision_not_a_gap(self):
-        for name, key in (("Circular Cage", ("rule_cage_rack_braces", "B1")),
-                          ("Rectangular Cage", ("rule_rect_cage_braces", "B1"))):
-            assert key in bar_zones.BAR_ZONES[name]
-            assert bar_zones.BAR_ZONES[name][key] is None
+        # Rectangular Cage draws no brace, so its B1 is an explicit no-tag;
+        # the Circular Cage draws its U / Z brace (2026-11-14) and tags it.
+        key = ("rule_rect_cage_braces", "B1")
+        assert key in bar_zones.BAR_ZONES["Rectangular Cage"]
+        assert bar_zones.BAR_ZONES["Rectangular Cage"][key] is None
+        assert bar_zones.BAR_ZONES["Circular Cage"][("rule_cage_rack_braces", "B1")][0] == "cage_brace"
+
+    @pytest.mark.parametrize("btype", ["U-bar", "Z-bar"])
+    def test_circular_cage_brace_is_drawn_and_tagged(self, btype):
+        _g, tagged = _gallery_and_pages("Circular Cage", brace_type=btype)
+        (view,) = [v for v in _g if v["name"] == "Elevation & Plan"]
+        assert _ink_near(view["png"], view["zones"]["cage_brace"])
+        assert "B1" in tagged["Elevation & Plan"]
 
     def test_new_zone_names_have_labels(self):
-        for z in ("mat_long", "mat_short", "cage_vert", "cage_tie"):
+        for z in ("mat_long", "mat_short", "cage_vert", "cage_tie", "cage_brace"):
             assert z in bar_zones.ZONE_LABELS
 
     def test_pipe_encasement_stays_untagged(self):
@@ -106,11 +117,17 @@ class TestLeaderFixes:
         assert "WDB" in tagged["Section B-B (D85)"]
 
     def test_d81_invert_i_bars_called_from_the_barrel(self):
-        spec = dict(diagram_gen._D81_ZONES)
-        assert spec["floor_i"][-1] == "from:above"
-        lo, hi = spec["wall_perimeter"][2], spec["wall_perimeter"][4]
-        # the longitudinal's dot stays clear of the outer b-bar tip (y 0.55)
-        assert hi < spec["wall_face_out"][2] - 0.1 and lo < hi
+        # 2026-11-14: the D81 typical sections replay the sheet; the reading
+        # is checked on the rendered zones (0..1 of the png, y down)
+        from web import diagram_gallery
+        for span in (8, 12):
+            gal = diagram_gallery.render_gallery("Double Box Culvert", {
+                "span_ft": span, "height_ft": 6, "max_earth_cover_ft": 10})
+            z = next(v for v in gal if v["name"] == "Typical Section — Live Dimensions (D81)")["zones"]
+            assert z["floor_i"]["from"] == "above"
+            # the longitudinal's dot stays clear of the outer b-bar tip, low
+            # on the wall
+            assert z["wall_perimeter"]["y"] > z["wall_face_out"]["y"] + 0.1
 
     def test_d81_pages_still_tag_all_nine(self):
         _g, tagged = _gallery_and_pages("Double Box Culvert")

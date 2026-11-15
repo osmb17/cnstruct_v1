@@ -132,6 +132,7 @@ ZONE_LABELS: dict[str, str] = {
     "mat_short":        "mat bars across the width",
     "cage_vert":        "cage verticals / longs",
     "cage_tie":         "cage rings / stirrups",
+    "cage_brace":       "cage rack braces",
 }
 
 # ---------------------------------------------------------------------------
@@ -1422,7 +1423,10 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
     "Circular Cage": {
         ("rule_cage_verticals",      "V1"): ("cage_vert", "cage verticals"),
         ("rule_cage_hoops_standard", "H1"): ("cage_tie",  "rings / spiral"),
-        ("rule_cage_rack_braces",    "B1"): None,
+        # 2026-11-14: the elevation draws the rack brace as bent (U or Z),
+        # so it carries a tag on its top run (owner: "add in visuals for z
+        # and u rack braces"). The Rectangular Cage still draws none.
+        ("rule_cage_rack_braces",    "B1"): ("cage_brace", "rack braces"),
     },
     "Rectangular Cage": {
         ("rule_rect_cage_longs",  "L1"): ("cage_vert", "cage longs"),

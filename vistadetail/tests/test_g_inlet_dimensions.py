@@ -70,7 +70,9 @@ def test_live_dimensions_follow_edits_across_views(kind, capture):
         assert len(h_spots) == 1
         assert h_spots[0]['field'] == 'y_dim_ft'
         assert h_spots[0]['value'] == d._fmt_dim_value('y_dim_ft', height/12)
-        assert 'H' in capture['text']  # approved symbolic section annotation
+        # the section's H: the bare letter on the overlays, 'H = value' on the
+        # sheet-drawn sections (2026-11-14)
+        assert any(t == 'H' or t.startswith('H = ') for t in capture['text'])
         assert f'T = {d._in8(thickness)}' in capture['text']
 
 

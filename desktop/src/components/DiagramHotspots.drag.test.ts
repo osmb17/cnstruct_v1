@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { dragToFieldValue } from './DiagramHotspots'
+import { dragToFieldValue } from './hotspotValues'
 import type { DiagramHotspot } from '../api'
 
 const H: DiagramHotspot = {
@@ -34,4 +34,31 @@ it('snaps a choice field to the nearest choice', () => {
 })
 it('is null without a drag spec', () => {
   expect(dragToFieldValue({ ...H, drag: undefined }, 10, 100, { y_dim_ft: `6'-6"` }, lim)).toBeNull()
+})
+
+// Step buttons (2026-11-14): one click = one increment, same snap / clamp as a drag.
+import { stepFieldValue } from './hotspotValues'
+const X: DiagramHotspot = { field: 'x_dim_ft', mode: 'interior', label: 'X interior', value: `4'-0"`, x: 0, y: 0, w: 1, h: 1 }
+const Z: DiagramHotspot = { field: 'ring_schedule', mode: 'zone', zone_index: 0, label: 'Zone', value: '7@12', x: 0, y: 0, w: 1, h: 1 }
+
+it('steps a feet field by 1" (Shift: 1\'-0"), clamped to the range', () => {
+  expect(stepFieldValue(H, 1, { y_dim_ft: `6'-6"` }, lim)).toBe(`6'-7"`)
+  expect(stepFieldValue(H, -1, { y_dim_ft: `6'-6"` }, lim)).toBe(`6'-5"`)
+  expect(stepFieldValue(H, 1, { y_dim_ft: `6'-6"` }, lim, true)).toBe(`7'-6"`)
+  expect(stepFieldValue(H, 1, { y_dim_ft: `20'-0"` }, lim)).toBeNull()
+})
+it('steps an inch field by 1" (Shift: 3")', () => {
+  expect(stepFieldValue(T, 1, { wall_thick_in: '9' }, lim)).toBe('10')
+  expect(stepFieldValue(T, -1, { wall_thick_in: '9' }, lim, true)).toBe('6')
+  expect(stepFieldValue(T, -1, { wall_thick_in: '6' }, lim)).toBeNull()
+})
+it('walks a choice field to the next choice', () => {
+  expect(stepFieldValue(L, 1, { ext_length_ft: '7' }, lim)).toBe('10')
+  expect(stepFieldValue(L, -1, { ext_length_ft: '10' }, lim)).toBe('7')
+  expect(stepFieldValue(L, 1, { ext_length_ft: '21' }, lim)).toBeNull()
+})
+it('moves an interior slot one for one, and never steps a schedule zone or a blank', () => {
+  expect(stepFieldValue(X, 1, { x_dim_ft: `5'-6"`, wall_thick_in: '9' }, lim)).toBe(`5'-7"`)
+  expect(stepFieldValue(Z, 1, { ring_schedule: '7@12' }, lim)).toBeNull()
+  expect(stepFieldValue(H, 1, { y_dim_ft: '' }, lim)).toBeNull()
 })
