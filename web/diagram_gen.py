@@ -8115,14 +8115,137 @@ _ZB_LOW_DED_IN = 20.0      # the Z-bar's low bend sits 20" over the rise referen
 
 
 def _sect_gol_cc() -> bytes | None:
-    """GOL C-C stays the engine-drawn page (box + sloped channel with the
-    Z-bar, PROVISIONAL 2026-11-08): the D72A sheet's own C-C is the box's
-    lower part only -- its channel is on E-E, unregistered until the box-size
-    question is answered -- so a sheet replay would drop the EZ / EU tags.
-    Not redrawn in the 2026-11-13 sections batch for that reason."""
+    """GOL Section C-C (D72A) from the sheet's own linework (2026-11-14,
+    owner: "Redraw both"; replacing the engine-drawn PROVISIONAL page):
+    the box across the 2'-11 3/8" interior with the sloped channel. Live:
+    T moves the box walls, H stretches the box (the channel floor's low end
+    rides down with it, its high end stays at the end wall -- the engine's
+    K = H + 6" - 2'-3" - 20" grows the same way), L stretches the channel.
+    The Type 16 Z-bar is the sheet's own bar with the engine's E and C legs,
+    and K / the Z-bar run print the engine's values (zbar_dims), so the
+    page and the barlist cannot disagree. Anchors keep the 2026-11-08
+    reading: 501 / 402 on the left-wall dots, 400 on its bar line, the mat
+    run and a mat dot, EZ on the Z-bar slope, EU on a channel dot."""
+    from web.d72a_gol_cc_trace import GOLCC as TR
+    from vistadetail.engine.rules.ol_gol_inlet_rules import zbar_dims, _ZB_E_IN
     ext, t_in, h_ft, c_in = _ol_live()
-    return _gol_section_cc_png(title="SECTION C-C — TYPE GOL (D72A)", t_in=t_in,
-                               h_in=h_ft * 12.0, ext_len_ft=ext, c_in=c_in)
+    z = zbar_dims(ext * 12.0, h_ft * 12.0, c_in)
+    if z["run"] <= 0 or z["rise"] <= 0:
+        return None                       # the engine emits no Z-bar either
+    XLO, XLI, XRI, XRO, XEI, XEO = 475.25, 481.58, 518.87, 525.20, 576.47, 582.79
+    Y_TOP, Y_SLAB, Y_BOT, BAND = 256.84, 315.35, 325.90, 293.0
+    LOW, HIGH = (522.59, 298.02), (579.92, 284.44)        # the Z-bar's two bends
+    S = (XRI - XLI) / 35.375
+    dT = t_in * S - (XLI - XLO)
+    dH = max(h_ft * 12.0 * S - (Y_SLAB - Y_TOP), -10.0)
+    kL = max(0.2, (ext * 12.0 * S - dT - (XRO - XLI)) / (XEI - XRO))
+    K = 10.0
+
+    def P(x, y):
+        if x > XRO + 0.05:
+            x = XRO + (x - XRO) * kL
+        if x < XLI - 0.05:
+            x -= dT
+        elif x > XRI + 0.05:
+            x += dT
+        if y > BAND:
+            y += dH
+        return (x * K, y * K)
+
+    def dotmap(x, y):
+        # channel U-bars along the slope: the drop shrinks to nothing at the end wall
+        if LOW[0] - 0.5 < x < HIGH[0] + 0.5 and y > 283.0 and abs(x - 522.77) > 0.3:
+            f = min(1.0, max(0.0, (x - LOW[0]) / (HIGH[0] - LOW[0])))
+            return (P(x, 0.0)[0], (y + dH * (1.0 - f)) * K)
+        return P(x, y)
+
+    def PP(p):
+        q = [P(*a) for a in p]
+        if len(p) == 6 and abs(p[0][0] - 521.97) < 0.1:       # the Z-bar: engine E and C legs
+            q[0] = (q[0][0], q[1][1] + _ZB_E_IN * S * K)
+            q[-1] = (q[-1][0], q[-2][1] - c_in * S * K)
+        return q
+    T = _in8(t_in)
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
+    lv = _fmt_dim_value("ext_length_ft", ext)
+    hv = _fmt_dim_value("y_dim_ft", h_ft)
+    xl_, xh_ = P(*LOW)[0] / K, P(*HIGH)[0] / K           # bends, mapped (for the engine dims)
+    ylo, yhi = P(*LOW)[1] / K, P(*HIGH)[1] / K
+    inv = lambda X: X                                      # dims below take mapped x where noted
+    dims = (
+        ("h", XLI, XEI, 239.6, f"L = {fmt_inches(ext * 12.0)}", _hs("ext_length_ft", label="L", value=lv),
+         _g2_e(((XLI, 238.0), (XLI, 262.0)), ((XEI, 238.0), (XEI, 262.0))), dict(fs=10.5, drag=True)),
+        ("h", XEI, XEO, 239.6, '6"', None, _g2_e(((XEO, 238.0), (XEO, 256.0))), dict(outside=True, fs=9.5)),
+        ("v", Y_TOP, 282.20, 593.6, "2'-0\"", None,
+         _g2_e(((584.0, Y_TOP), (595.2, Y_TOP)), ((578.0, 282.2), (595.2, 282.2))), dict(side=1, fs=9.5)),
+        ("v", 270.4, 295.85, 514.4, "2'-0\" MIN", None,
+         _g2_e(((506.0, 295.85), (518.5, 295.85)),), dict(side=-1, fs=9.0)),
+        ("v", 302.3, Y_SLAB, 537.1, '15" MIN', None,
+         _g2_e(((523.5, 302.3), (538.7, 302.3)), ((526.0, Y_SLAB), (538.7, Y_SLAB))), dict(side=1, fs=9.0)),
+        ("v", Y_TOP, Y_SLAB, 463.0, f"H = {fmt_inches(h_ft * 12.0)}", _hs("y_dim_ft", label="H", value=hv),
+         _g2_e(((461.4, Y_TOP), (474.0, Y_TOP)), ((461.4, Y_SLAB), (474.0, Y_SLAB))), dict(side=-1, fs=10.5, drag=True)),
+        ("v", Y_SLAB, Y_BOT, 463.0, '10" MIN', None, _g2_e(((461.4, Y_BOT), (474.0, Y_BOT))),
+         dict(side=-1, outside=True, fs=9.0)),
+        ("h", XLO, XLI, 346.0, f"T = {T}", hs_t,
+         _g2_e(((XLO, 327.5), (XLO, 347.6)), ((XLI, 316.9), (XLI, 347.6))), dict(outside=True, fs=10.0)),
+        ("h", XLI, XRI, 346.0, "2'-11 3/8\"", None, (), dict(fs=10.0)),
+        ("h", XRI, XRO, 346.0, T, hs_t,
+         _g2_e(((XRI, 316.9), (XRI, 347.6)), ((XRO, 327.5), (XRO, 347.6))), dict(outside=True, fs=10.0)),
+    )
+    names = ((["TOP OF GRATE"], (530.0, 266.0), (529.0, 268.6), (521.0, 270.4)),
+             (["OPTIONAL", "CONST JT"], (530.0, 318.2), (529.5, 319.4), (523.5, 316.0)))
+    zones = (("wall_upper", "dot", (477.68, 264.56), "left", None),
+             ("wall_lower", "dot", (477.68, 299.95), "left", None),
+             ("wall_perimeter", "vline", (478.49, 305.0), "left", None),
+             ("floor_across", "hline", (497.0, 320.68), "below", None),
+             ("floor", "dot", (509.77, 319.87), "below", None))
+    png_extra = []
+
+    def extra(ax):
+        # the top-of-grate line, the 4:1 invert, and the engine's K and run on the Z-bar's bends
+        _pl_ln(ax, [P(483.0, 270.4), P(531.0, 270.4)], _PL_HID, ls=_PL_DASH)
+        for x_, y_ in ((490.5, 301.0), (509.5, 301.0)):
+            ax.text(*P(x_, y_), "4:1", ha="center", va="bottom", fontsize=9, color=_LABEL,
+                    zorder=6, path_effects=_pl_halo())
+        xk = P(XEO, 0)[0] + 16.0 * K
+        for yy in (yhi, ylo):
+            _pl_ext(ax, [(xh_ * K if yy == yhi else xl_ * K, yy * K), (xk + 1.6 * K, yy * K)])
+        _junc_fixed(_pl_dim_v, ax, xk, yhi * K, ylo * K,
+                    f"K = H + 6\" - 2'-3\" - 20\" = {fmt_inches(z['rise'])}", spot=None, side=1, fs=9.5)
+        yr = P(0, 336.0)[1]
+        for xx in (xl_, xh_):
+            _pl_ext(ax, [(xx * K, (ylo if xx == xl_ else yhi) * K + 1.0 * K), (xx * K, yr + 1.6 * K)])
+        _junc_fixed(_pl_dim_h, ax, xl_ * K, xh_ * K, yr,
+                    f"H = L + 3\" - 3'-3\" = {fmt_inches(z['run'])}", spot=None, fs=9.5)
+        # D, the sloped leg, by the barlist's rule: D = sqrt(H^2 + K^2), whole inch up
+        (ax_, ay_), (bx_, by_) = (xl_ * K, ylo * K), (xh_ * K, yhi * K)
+        dx_, dy_ = bx_ - ax_, by_ - ay_
+        Ln = math.hypot(dx_, dy_) or 1.0
+        nx_, ny_ = -dy_ / Ln, dx_ / Ln                        # the outside of the slope
+        off = 11.0 * K
+        p0 = (ax_ + nx_ * off, ay_ + ny_ * off); p1 = (bx_ + nx_ * off, by_ + ny_ * off)
+        for (qx, qy), (rx, ry) in (((ax_, ay_), p0), ((bx_, by_), p1)):
+            _pl_ext(ax, [(qx + nx_ * 3.0 * K, qy + ny_ * 3.0 * K), (rx + nx_ * 1.6 * K, ry + ny_ * 1.6 * K)])
+        ax.annotate("", xy=p0, xytext=p1, zorder=4,
+                    arrowprops=dict(arrowstyle="<|-|>", color=_DIM, lw=_PL_THIN,
+                                    mutation_scale=9, shrinkA=0, shrinkB=0))
+        ang = math.degrees(math.atan2(-dy_, dx_))
+        mx, my = (p0[0] + p1[0]) / 2 + nx_ * 1.8 * K, (p0[1] + p1[1]) / 2 + ny_ * 1.8 * K
+        ax.text(mx, my, f"D = \u221a(H\u00b2 + K\u00b2) = {fmt_inches(math.ceil(z['d']))}",
+                rotation=ang, rotation_mode="anchor", ha="center", va="top", fontsize=9.5,
+                color=_LABEL, fontweight="bold", zorder=6, path_effects=_pl_halo())
+        cx, cy = P(580.54, 0)[0], (yhi - c_in * S / 2.0) * K
+        _hot(ax, cx - 1.6 * K, cy, f"C = {fmt_inches(c_in)}",
+             _hs("zbar_c_in", label="Z-bar C", value=str(int(c_in))),
+             ha="right", va="center", fontsize=9.5, color=_LABEL, zorder=7, path_effects=_pl_halo())
+        f = 0.30
+        zone(ax, "ext_floor_slope", (xl_ + f * (xh_ - xl_)) * K, (ylo + f * (yhi - ylo)) * K,
+             kind="hline", approach="above", segment=(xl_ * K, ylo * K, xh_ * K, yhi * K))
+        mid = (548.9, 292.73)
+        zone(ax, "ext_floor_dots", *dotmap(*mid), kind="dot", approach="below")
+    return _g2_sheet_png("GOLCC", "SECTION C-C — TYPE GOL (D72A)", P, TR=TR, dotmap=dotmap, PP=PP,
+                         dims=dims, names=names, zones=zones, cols=((477.68, 9.78),),
+                         pad=(30, 70, 30, 34), post=extra)
 
 
 def _sect_gol_ff() -> bytes | None:
@@ -9273,7 +9396,8 @@ def _g2_trace(key: str) -> dict:
 
 
 def _g2_sheet_png(key: str, title: str, P, *, fill=(), dims=(), names=(), zones=(),
-                  extent=None, cols=(), pad=(34, 40, 22, 26), PP=None, cut=None) -> bytes:
+                  extent=None, cols=(), pad=(34, 40, 22, 26), PP=None, cut=None,
+                  TR=None, dotmap=None, post=None) -> bytes:
     """Replay one G2 sheet view through the map ``P`` (sheet pt -> canvas).
     ``dims``: ("h"|"v", a, b, at, text, spot, ext, kw) in sheet points, ``ext``
     as ((x0, y0), (x1, y1)) pairs; ``names``: (lines, text xy, leader pts...);
@@ -9282,7 +9406,7 @@ def _g2_sheet_png(key: str, title: str, P, *, fill=(), dims=(), names=(), zones=
     maps a whole path when a part must move as one (the C-C pipe). ``cut``
     = (sheet y, x0, x1, zigzag xs): nothing below y is drawn, a long-break
     line closes the section there (the G2 Inlet Top C-C)."""
-    TR = _g2_trace(key)
+    TR = TR if TR is not None else _g2_trace(key)
     K = 10.0
     if PP is None:
         PP = lambda p: [P(*q) for q in p]
@@ -9307,7 +9431,7 @@ def _g2_sheet_png(key: str, title: str, P, *, fill=(), dims=(), names=(), zones=
         q = PP(p)
         ax.plot([a for a, _ in q], [b for _, b in q], color=_REBAR, lw=1.8,
                 solid_capstyle="round", solid_joinstyle="round", zorder=5)
-    dots = [P(x, y) for x, y in TR["dots"]]
+    dots = [(dotmap or P)(x, y) for x, y in TR["dots"]]
     for cx, pitch in cols:              # re-fill a stretched wall column
         col = sorted(d for (sx, _), d in zip(TR["dots"], dots) if abs(sx - cx) < 0.8)
         gap = pitch * K
@@ -9357,6 +9481,8 @@ def _g2_sheet_png(key: str, title: str, P, *, fill=(), dims=(), names=(), zones=
         _pl_text(ax, *P(*txy), lines_, ha="left", fs=9.5)
         if lead:
             _pl_leader(ax, *[P(*q) for q in lead])
+    if post is not None:
+        post(ax)
     for name, kind, xy, frm, shift in zones:
         zone(ax, name, *P(*xy), kind=kind, approach=frm, label_shift=shift)
     return _to_png(fig)
@@ -10477,7 +10603,8 @@ def _box_drag_as(spot_field_inches: float):
 
 
 def _box_half_png(key: str, *, span_ft: float, height_ft: float, vals: dict, live: bool,
-                  title: str, notch: bool = False, zones=(), cover_ft=None) -> bytes:
+                  title: str, notch: bool = False, zones=(), cover_ft=None,
+                  extra_dims=(), notes=()) -> bytes:
     """One D80 / D81 half section replayed from the sheet. ``vals`` carries the
     table values (T1, T2, T3, B, Bm); ``live`` stretches S and H and writes the
     job's numbers (False: the sheet's letters at the sheet's size). ``zones``
@@ -10573,7 +10700,10 @@ def _box_half_png(key: str, *, span_ft: float, height_ft: float, vals: dict, liv
     ax.scatter([d[0] for d in dots], [d[1] for d in dots], s=20, color=_REBAR,
                edgecolors="white", linewidths=0.5, zorder=6)
     # -- dimensions -------------------------------------------------------------
-    for d in _BOX_DIMS[key](G, vals, span_ft, height_ft, live):
+    for txt_, (nx, ny), fs_ in notes:
+        ax.text(*P(nx, ny), txt_, ha="center", va="center", fontsize=fs_, color=_LABEL,
+                zorder=6, path_effects=_pl_halo())
+    for d in list(_BOX_DIMS[key](G, vals, span_ft, height_ft, live)) + list(extra_dims):
         kind = d[0]
         if kind == "h":
             _, xa_, xb2, yy, txt, spot, kw, ext = d
@@ -10827,6 +10957,46 @@ def _sect_double_box_4_to_8() -> bytes | None:
     return _box_half_png("D48", span_ft=span_ft, height_ft=height_ft, vals={}, live=False,
                          title="COMPLETE TYPICAL SECTION, SPANS 4'-8' (D81)",
                          zones=_BOX_ZONES["D48"])
+
+
+# The PAVING NOTCH DETAIL page (D80): the 4'-8' half section with the notch
+# drawn solid, at the job's S and H (the old page also used the small-span
+# trace at every span), plus the notch's own sheet dimensions -- 1'-0" from
+# the roof top to the notch, 1'-0" of notch, its 6" and the 1:1 below. The
+# seven anchors keep the old page's names (bar_zones "*" routing) on the
+# sheet's bars: the roof a-bar line, a lower roof dot (f), the invert a-bar
+# line, the wall curtains, a wall dot (h) and an inner-column dot (spreaders).
+_BOX_NOTCH_ZONES = [
+    ("deck",           "hline", (289.88, 360.86, 348.0, 360.86, 0.62), "above"),
+    ("deck_soffit",    "dot",   "dot:r/roof/1:-1", "below"),   # clear of S/4
+    ("floor",          "hline", (293.4, 463.19, 348.09, 463.19, 0.50), "above"),
+    ("wall_face_out",  "vline", (290.46, 361.98, 290.46, 466.98, 0.62), "left"),
+    ("wall_face_in",   "vline", (296.08, 360.58, 296.08, 469.92, 0.52), "right"),
+    ("wall_perimeter", "dot",   "dot:c/wall/0:-2", "left"),
+    ("wall_mid",       "dot",   "dot:c/wall/1:-1", "right"),
+]
+
+
+def _sect_box_culvert_notch() -> bytes | None:
+    """D80 PAVING NOTCH DETAIL from the sheet's own linework (2026-11-14,
+    replacing the traced Singleboxculvertdrawings overlay). Only for a job
+    with a paving notch."""
+    if str(_LIVE_PARAMS.get("paving_notch", "No")).strip().lower() not in {"yes", "true", "1"}:
+        return None
+    span_ft, height_ft, cover_ft = _box_params()
+    vals = _box_d80_vals(span_ft, height_ft, cover_ft)
+    extra = [
+        _bd("v", 241.22, 356.35, 378.85, "1'-0\"",
+            ext=((356.35, (239.65, 284.35)), (378.85, (239.65, 273.1))), side=-1, fs=10.0),
+        _bd("v", 241.22, 378.85, 401.34, "1'-0\"",
+            ext=((401.34, (239.65, 273.1)),), side=-1, fs=10.0),
+        _bd("h", 275.46, 286.71, 372.76, '6"',
+            ext=((275.46, (371.2, 378.6)), (286.71, (371.2, 376.5))), outside=True, fs=10.0),
+    ]
+    return _box_half_png("S48", span_ft=span_ft, height_ft=height_ft, vals=vals or {},
+                         live=vals is not None, title="PAVING NOTCH DETAIL (D80)", notch=True,
+                         zones=_BOX_NOTCH_ZONES, cover_ft=cover_ft, extra_dims=extra,
+                         notes=(("1:1", (278.6, 409.6), 9.5),))
 
 
 def _sect_box_culvert_overlay() -> bytes | None:
@@ -11535,7 +11705,7 @@ _SECTION_VIEW_FN: dict[str, list] = {
     # The interactive 2D detail is a parameterized half-section. These restore
     # the full D80 section and the selected invert reference to the gallery.
     "Box Culvert": [("Complete Typical Section (D80)", _sect_box_culvert_typical),
-                    ("Paving Notch Detail — Live Dimensions (D80)", _sect_box_culvert_overlay),
+                    ("Paving Notch Detail — Live Dimensions (D80)", _sect_box_culvert_notch),
                     ("Invert Profile (D80)", _sect_box_culvert_invert)],
     # The 2x2 "Alternative Inverts (D80)" sheet is parked, not deleted (Waldo,
     # 2026-11-07: the Invert Profile page already shows the job's own invert,

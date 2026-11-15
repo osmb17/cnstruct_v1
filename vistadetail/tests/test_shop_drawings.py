@@ -2052,18 +2052,18 @@ class TestGOLSectionsCCandFF:
         diagram_gen.take_hotspots(); diagram_gen.take_zones()
         assert set(got) == {"wall_upper", "wall_lower", "wall_perimeter", "floor_across",
                             "floor", "ext_floor_slope", "ext_floor_dots"}
-        xb_l = diagram_gen._OS_CLEAR_IN + 0.5
-        assert got["wall_perimeter"][0] == pytest.approx(xb_l)
-        assert got["wall_upper"][1] > got["wall_lower"][1] > diagram_gen._OS_SLAB_MIN_IN
-        # the Z-bar tag lies ON the drawn bar, whose run/rise are the engine's
+        # 2026-11-14: the D72A sheet replay, canvas units (sheet pt x 10, y down)
+        assert got["wall_perimeter"][0] < got["floor"][0]          # the left wall's bar line
+        assert got["wall_upper"][1] < got["wall_lower"][1] < got["floor"][1]
+        # the Z-bar tag lies ON the drawn bar, which climbs at the engine's rise / run
         x, y, kind, seg = got["ext_floor_slope"]
         x0, y0, x1, y1 = seg
         z = zbar_dims(float(ext_len) * 12.0, float(params["y_dim_ft"]) * 12.0, 20.0)
-        assert (x1 - x0, y1 - y0) == (pytest.approx(z["run"]), pytest.approx(z["rise"]))
+        assert (y0 - y1) / (x1 - x0) == pytest.approx(z["rise"] / z["run"], rel=0.12)
         assert y == pytest.approx(y0 + (x - x0) * (y1 - y0) / (x1 - x0))
         # the U-bar dots sit just under the Z-bar line
         fx, fy = got["ext_floor_dots"][:2]
-        assert 0 < y0 + (fx - x0) * (y1 - y0) / (x1 - x0) - fy < 3.0
+        assert 0 < fy - (y0 + (fx - x0) * (y1 - y0) / (x1 - x0)) < 30.0
 
     def test_cc_returns_none_when_the_engine_emits_no_z_bar(self):
         assert diagram_gen._gol_section_cc_png(title="t", t_in=6.0, h_in=30.0,
