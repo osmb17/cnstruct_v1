@@ -1,0 +1,1774 @@
+{
+ "anchors": {
+  "0": {
+   "A": [
+    0.355,
+    0.62
+   ]
+  },
+  "0B": {
+   "A": [
+    0.395,
+    0.6
+   ]
+  },
+  "1": {
+   "A": [
+    0.085,
+    0.2
+   ],
+   "B": [
+    0.5,
+    0.79
+   ],
+   "G": [
+    0.9,
+    0.22
+   ],
+   "J": [
+    0.29,
+    0.46
+   ]
+  },
+  "10": {
+   "A": [
+    0.07,
+    0.71
+   ],
+   "B": [
+    0.48,
+    0.12
+   ],
+   "C": [
+    0.92,
+    0.7
+   ],
+   "O": [
+    0.5,
+    0.87
+   ],
+   "R": [
+    0.62,
+    0.55
+   ]
+  },
+  "11": {
+   "A": [
+    0.31,
+    0.3
+   ],
+   "B": [
+    0.12,
+    0.45
+   ],
+   "C": [
+    0.17,
+    0.78
+   ],
+   "D": [
+    0.63,
+    0.84
+   ],
+   "J": [
+    0.21,
+    0.39
+   ],
+   "O": [
+    0.56,
+    0.15
+   ],
+   "R": [
+    0.25,
+    0.61
+   ]
+  },
+  "13": {
+   "B": [
+    0.22,
+    0.39
+   ],
+   "C": [
+    0.17,
+    0.73
+   ],
+   "D": [
+    0.59,
+    0.76
+   ],
+   "G": [
+    0.9,
+    0.64
+   ],
+   "J": [
+    0.73,
+    0.65
+   ],
+   "K": [
+    0.28,
+    0.13
+   ],
+   "O": [
+    0.55,
+    0.88
+   ],
+   "R": [
+    0.28,
+    0.58
+   ]
+  },
+  "14": {
+   "A": [
+    0.135,
+    0.4
+   ],
+   "B": [
+    0.3,
+    0.53
+   ],
+   "C": [
+    0.507,
+    0.585
+   ],
+   "D": [
+    0.715,
+    0.53
+   ],
+   "E": [
+    0.865,
+    0.4
+   ],
+   "O": [
+    0.507,
+    0.3
+   ]
+  },
+  "17": {
+   "B": [
+    0.335,
+    0.37
+   ],
+   "C": [
+    0.5,
+    0.82
+   ],
+   "D": [
+    0.665,
+    0.37
+   ]
+  },
+  "2": {
+   "A": [
+    0.16,
+    0.36
+   ],
+   "B": [
+    0.5,
+    0.77
+   ],
+   "G": [
+    0.82,
+    0.36
+   ]
+  },
+  "8": {
+   "A": [
+    0.125,
+    0.37
+   ],
+   "B": [
+    0.53,
+    0.32
+   ],
+   "G": [
+    0.865,
+    0.65
+   ]
+  },
+  "S6": {
+   "A": [
+    0.89,
+    0.5
+   ],
+   "B": [
+    0.44,
+    0.09
+   ],
+   "C": [
+    0.11,
+    0.5
+   ],
+   "D": [
+    0.45,
+    0.91
+   ],
+   "G": [
+    0.61,
+    0.5
+   ]
+  },
+  "T14": {
+   "B": [
+    0.55,
+    0.24
+   ],
+   "C": [
+    0.63,
+    0.04
+   ],
+   "D": [
+    0.88,
+    0.45
+   ],
+   "E": [
+    0.49,
+    0.87
+   ],
+   "F": [
+    0.086,
+    0.55
+   ],
+   "G": [
+    0.32,
+    0.28
+   ]
+  }
+ },
+ "bend_types": {
+  "0": {
+   "desc": "Custom detail (G-inlet curb splice dowel) \u2014 A is the live vertical leg; the 2\" cover, 2\" offset and 6\" diagonal are fixed on the sheet",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ]
+  },
+  "0B": {
+   "desc": "Custom detail (G-inlet curb splice dowel, curved curb face) \u2014 same bar as type 0 against the other curb profile",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ]
+  },
+  "1": {
+   "desc": "Straight bar with hooks both ends (A, B, G, J)",
+   "dims": [
+    "A",
+    "B",
+    "G",
+    "J"
+   ]
+  },
+  "10": {
+   "desc": "D-shape half-circle hoop (A, B, C, R, O)",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "R",
+    "O"
+   ]
+  },
+  "11": {
+   "desc": "L/hook bar (A, B, C, D, R, J, O) \u2014 NO G column",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "R",
+    "J",
+    "O"
+   ]
+  },
+  "12": {
+   "desc": "Angled/tapered bar with hook end (A, B, C, D, E, K, H, J) \u2014 NO G column",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "K",
+    "H",
+    "J"
+   ]
+  },
+  "13": {
+   "desc": "2-leg 90\u00b0 L-bend with hook foot (B, C, K, O, R) \u2014 B=long sloped leg up battered stem, C=90\u00b0 hook foot into footing (1'-3\" fixed for R=9\"), K=batter offset at top of bar (height-dependent), O=overall out-to-out cut length, R=9\" inside bend radius",
+   "dims": [
+    "B",
+    "C",
+    "K",
+    "O",
+    "R"
+   ]
+  },
+  "14": {
+   "desc": "Trapezoidal bar angled sides (A, B, C, D, E, O, two H) \u2014 O=overall, C=bottom, B/D=diagonals, A/E=top legs, H=bottom tails",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "H",
+    "O"
+   ]
+  },
+  "16": {
+   "desc": "Stepped angled bar with foot (A, B, C, D, E, K, H) \u2014 NO G column",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "K",
+    "H"
+   ]
+  },
+  "17": {
+   "desc": "Square U / right-angle bar (B, C, D) \u2014 B, D=legs, C=body; an L leaves D blank (C=long leg, B=short leg) \u2014 NO A, NO G column",
+   "dims": [
+    "B",
+    "C",
+    "D"
+   ]
+  },
+  "18": {
+   "desc": "Hook-end L-bar (A, B, C, J) \u2014 A=hook height, J=hook detail, B=body, C=drop \u2014 NO G column",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "J"
+   ]
+  },
+  "19": {
+   "desc": "Double-stepped diagonal bar (B, C, D, two K, O) \u2014 O=overall, B/D=angled legs, C=middle horiz, K=step width each side \u2014 NO G column",
+   "dims": [
+    "B",
+    "C",
+    "D",
+    "K",
+    "O"
+   ]
+  },
+  "2": {
+   "desc": "U-bar open top (A, B, G)",
+   "dims": [
+    "A",
+    "B",
+    "G"
+   ]
+  },
+  "20": {
+   "desc": "Z/offset bar with angled body (B, C, D) \u2014 B=top vert, C=diagonal body, D=bottom drop \u2014 NO G column",
+   "dims": [
+    "B",
+    "C",
+    "D"
+   ]
+  },
+  "21": {
+   "desc": "Hook-end straight bar (A, B, C, J) \u2014 A=hook loop, J=hook detail, B=short horiz at base, C=long body \u2014 NO G column",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "J"
+   ]
+  },
+  "22": {
+   "desc": "Complex S-curve bar hooks both ends (A, B, C, D, E, F, G, H, J, K) \u2014 K=H\u2082 hook radius; O=overall in notes",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "J",
+    "K"
+   ]
+  },
+  "23": {
+   "desc": "S-curve bar one hook end (A, B, C, D, E, F, G, H, K, O) \u2014 K=H\u2082 S-curve height; O=overall",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "K",
+    "O"
+   ]
+  },
+  "24": {
+   "desc": "Hook-both-ends straight bar rounded loops (A, B, G, J) \u2014 A=left loop, J=left detail, B=body, G=right hook",
+   "dims": [
+    "A",
+    "B",
+    "G",
+    "J"
+   ]
+  },
+  "25": {
+   "desc": "3D trapezoidal/pyramidal bar isometric (B, C, D, E, F) \u2014 D=top width, C/E=heights, B=diagonal, F=foot \u2014 NO G column",
+   "dims": [
+    "B",
+    "C",
+    "D",
+    "E",
+    "F"
+   ]
+  },
+  "26": {
+   "desc": "Standee U-bar chair isometric (B, C, D, E, F) \u2014 B=left foot, C=left leg, D=top, E=right leg, F=right foot \u2014 NO G column",
+   "dims": [
+    "B",
+    "C",
+    "D",
+    "E",
+    "F"
+   ]
+  },
+  "27": {
+   "desc": "S-bar standee 4-bend symmetric (B, C, D, E, F) \u2014 B=F outer legs, C=E inner legs, D=body span \u2014 NO G column",
+   "dims": [
+    "B",
+    "C",
+    "D",
+    "E",
+    "F"
+   ]
+  },
+  "29": {
+   "desc": "Stepped offset bar (A, B, C, D, G, H, K, O) \u2014 O=overall, A=left tail, B=upper horiz, H=step height, K=step width, C=transition, D=lower horiz, G=right leg",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "G",
+    "H",
+    "K",
+    "O"
+   ]
+  },
+  "3": {
+   "desc": "Complex stirrup 10-dim (A\u2013H, J, O)",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "J",
+    "O"
+   ]
+  },
+  "30": {
+   "desc": "Double-angled offset bar (B, C, D, H, K, O) \u2014 O=overall, B=left leg, H=center step, C=lower-left diag, D=right section, K=bottom tail \u2014 NO G column",
+   "dims": [
+    "B",
+    "C",
+    "D",
+    "H",
+    "K",
+    "O"
+   ]
+  },
+  "31": {
+   "desc": "W-shape double-valley bar (B, C, D, E, F, H, K) \u2014 H/K=vert legs, B/F=upper horiz, C/E=diagonals, D=bottom span \u2014 NO G column",
+   "dims": [
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "H",
+    "K"
+   ]
+  },
+  "32": {
+   "desc": "U-channel angled legs with hooked tops (B, C, D, two K) \u2014 B/D=angled legs, C=bottom span, K=hook offset each side \u2014 NO G column",
+   "dims": [
+    "B",
+    "C",
+    "D",
+    "K"
+   ]
+  },
+  "33": {
+   "desc": "Stepped offset bar upward step (A, B, C, D, G, H, K, O) \u2014 same dims as type 29, step goes up; O=overall, A=left tail, B=vert, H/K=step, C=diag, D=horiz, G=right drop",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "G",
+    "H",
+    "K",
+    "O"
+   ]
+  },
+  "4": {
+   "desc": "Complex stirrup 9-dim (A\u2013H, O)",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "O"
+   ]
+  },
+  "5": {
+   "desc": "Complex shape (A, B, C, D, J, H, G, O)",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "J",
+    "H",
+    "G",
+    "O"
+   ]
+  },
+  "6": {
+   "desc": "Complex shape (A, B, C, D, G, H, O)",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "G",
+    "H",
+    "O"
+   ]
+  },
+  "7": {
+   "desc": "Complex multi-segment (A, C, D, E, H, G, two K, J, O)",
+   "dims": [
+    "A",
+    "C",
+    "D",
+    "E",
+    "H",
+    "G",
+    "K",
+    "J",
+    "O"
+   ]
+  },
+  "8": {
+   "desc": "Straight bar angled end hooks (A, B, G)",
+   "dims": [
+    "A",
+    "B",
+    "G"
+   ]
+  },
+  "9": {
+   "desc": "Curved/arc bar (B, O, R, H)",
+   "dims": [
+    "B",
+    "O",
+    "R",
+    "H"
+   ]
+  },
+  "S1": {
+   "desc": "U-bar with angled hooked ends (A, B, C, D, G, H) \u2014 H=left hook height, A=left angled leg, B=left vert, C=bottom span, D=right vert, G=right angled leg",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "G",
+    "H"
+   ]
+  },
+  "S10": {
+   "desc": "U-bar inner top O dimension with outward legs (A, O, G, H) \u2014 A=left top leg, O=inner top width, G=right top leg, H=height \u2014 minimal dims",
+   "dims": [
+    "A",
+    "G",
+    "H",
+    "O"
+   ]
+  },
+  "S11": {
+   "desc": "U-bar inner top O dimension with flat outward legs (A, O, G, H) \u2014 A=left top leg outward, O=inner top gap, G=right top leg outward, H=height \u2014 similar to S10 flatter top",
+   "dims": [
+    "A",
+    "G",
+    "H",
+    "O"
+   ]
+  },
+  "S12": {
+   "desc": "Double rectangular figure-8 hoop two connected hoops (A, B, C, D, E, F, G) \u2014 B=left top, C=left hook, D=bottom span, E=right hook, F=right top, A/G=inner dividers",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G"
+   ]
+  },
+  "S2": {
+   "desc": "U-bar squared left corner stepped right end (A, B, C, D, G, H) \u2014 H=hook height, A=left inner diag, B=left vert 90\u00b0, C=bottom span, D=right vert w/shoulder, G=right hook",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "G",
+    "H"
+   ]
+  },
+  "S3": {
+   "desc": "Closed rect hoop angled hooks both top corners (A, B, C, D, G, H) \u2014 H=hook height, A=left top angled hook, B=left vert, C=bottom span, D=right vert, G=right top angled hook",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "G",
+    "H"
+   ]
+  },
+  "S4": {
+   "desc": "U-bar top legs turned outward 90\u00b0 (A, B, C, D, G) \u2014 A=left top horiz outward, B=left vert, C=bottom span, D=right vert, G=right top horiz outward \u2014 NO H",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "G"
+   ]
+  },
+  "S5": {
+   "desc": "U-bar top legs turned inward 90\u00b0 bracket shape (A, B, C, D, G) \u2014 A=left top horiz inward, B=left vert, C=bottom span, D=right vert, G=right top horiz inward \u2014 NO H",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "G"
+   ]
+  },
+  "S6": {
+   "desc": "Closed rect hoop open top ends stirrup (A, B, C, D, G) \u2014 A=left top leg, B=left vert, C=bottom span, D=right vert, G=right top leg \u2014 NO H",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "G"
+   ]
+  },
+  "S7": {
+   "desc": "U-bar loop left end small hook right (A, B, C, D, G, J) \u2014 A=left loop, B=left vert, C=bottom span, D=right vert, J=right hook width, G=right hook tail \u2014 NO H",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "G",
+    "J"
+   ]
+  },
+  "S8": {
+   "desc": "U-bar full loops both ends (A, B, C, D, G, J) \u2014 A=left loop, B=left vert, C=bottom span, D=right vert, J=right hook width, G=right hook tail \u2014 NO H",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "G",
+    "J"
+   ]
+  },
+  "S9": {
+   "desc": "U-bar full rounded loops both top ends no J (A, B, C, D, G) \u2014 A=left loop, B=left vert, C=bottom span, D=right vert, G=right loop \u2014 NO H NO J",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "G"
+   ]
+  },
+  "SP1": {
+   "desc": "",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "J"
+   ]
+  },
+  "SPI": {
+   "desc": "Continuous spiral (A, B, C, D, E, J) \u2014 A=height, B=OD, C=pitch, D=turns top, E=turns bottom, J=total turns",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "J"
+   ]
+  },
+  "T1": {
+   "desc": "Closed rect hoop diagonal clipped corner (A, B, C, D, E, G) \u2014 B=top, C=left, D=bottom, E=right, G=inner top width, A=diagonal cut length",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "G"
+   ]
+  },
+  "T10": {
+   "desc": "",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "G"
+   ]
+  },
+  "T11": {
+   "desc": "",
+   "dims": [
+    "A",
+    "B",
+    "G"
+   ]
+  },
+  "T12": {
+   "desc": "",
+   "dims": [
+    "A",
+    "B",
+    "G",
+    "J"
+   ]
+  },
+  "T13": {
+   "desc": "",
+   "dims": [
+    "A",
+    "C",
+    "G",
+    "K"
+   ]
+  },
+  "T14": {
+   "desc": "",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G"
+   ]
+  },
+  "T15": {
+   "desc": "",
+   "dims": [
+    "A",
+    "G",
+    "H",
+    "O"
+   ]
+  },
+  "T2": {
+   "desc": "Closed rect hoop small hook tab top-right (A, B, C, D, E, G) \u2014 B=top, G=inner top short, A=right hook tail, C=left, D=bottom, E=right",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "G"
+   ]
+  },
+  "T3": {
+   "desc": "Circular ring hoop with lap splice (A, G, K, O) \u2014 O=diameter, G=inner hook, A=hook detail, K=lap length",
+   "dims": [
+    "A",
+    "G",
+    "K",
+    "O"
+   ]
+  },
+  "T4": {
+   "desc": "Diamond/rhombus hoop 135\u00b0 max bend (A, B, C, D, E, G, H, K) \u2014 K=overall width, H=overall height, B/C/D/E=sides, G=inner width, A=inner diagonal",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "G",
+    "H",
+    "K"
+   ]
+  },
+  "T5": {
+   "desc": "Straight bar loop left L-hook right (A, B, G, J) \u2014 A=left loop height, J=left hook detail, B=long horiz body, G=right L-hook drop",
+   "dims": [
+    "A",
+    "B",
+    "G",
+    "J"
+   ]
+  },
+  "T6": {
+   "desc": "Closed rect hoop two top tabs internal cross dims (A, B, C, D, E, G, H) \u2014 A=left top tab, E=right top tab, B=left, D=right, C=bottom, G=internal width, H=internal height",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "G",
+    "H"
+   ]
+  },
+  "T7": {
+   "desc": "Trapezoidal hoop diagonal cut with extension tab (A, B, C, D, E, G, K) \u2014 E=top short, K=right tab, G=left hook, A=left upper, B=left, C=bottom, D=right angled",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "G",
+    "K"
+   ]
+  },
+  "T8": {
+   "desc": "Trapezoidal hoop diagonal cut extension tab and internal dims (A, B, C, D, E, G, H, K) \u2014 like T7 plus G=internal width, H=internal height",
+   "dims": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "G",
+    "H",
+    "K"
+   ]
+  },
+  "T9": {
+   "desc": "",
+   "dims": [
+    "A",
+    "B",
+    "G"
+   ]
+  }
+ },
+ "canvas": {
+  "h": 54,
+  "w": 92
+ },
+ "figure_letters_drawn": [
+  "1",
+  "2",
+  "8",
+  "10",
+  "11",
+  "13",
+  "17",
+  "S6",
+  "T14"
+ ],
+ "figure_versions": {
+  "0": "7a67a29a20",
+  "0B": "c7592cd7bd",
+  "1": "46e5ca3cca",
+  "10": "2b641f2fec",
+  "11": "5c01d1bb06",
+  "12": "8dd89631c3",
+  "13": "ee9cac61b6",
+  "14": "dd86c1e1ba",
+  "16": "94428bb947",
+  "17": "0ca3f92822",
+  "18": "b0f68daaee",
+  "19": "7fc2465088",
+  "2": "0c15557c9c",
+  "20": "b100ac450b",
+  "21": "f82c1f9eaf",
+  "3": "c9e434f4a7",
+  "4": "5b2a319d62",
+  "5": "26a9c5e3c8",
+  "6": "40f24ffe27",
+  "7": "37097cccc3",
+  "8": "fd427d0e1a",
+  "9": "482d002693",
+  "S6": "591554331f",
+  "T14": "9dcfad87f3"
+ },
+ "figure_wins": [
+  "0",
+  "0B"
+ ],
+ "figures": [
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "10",
+  "11",
+  "12",
+  "13",
+  "14",
+  "16",
+  "17",
+  "18",
+  "19",
+  "20",
+  "21",
+  "S6",
+  "T14",
+  "0",
+  "0B"
+ ],
+ "path_first": [
+  "Rng"
+ ],
+ "paths": {
+  "1": [
+   {
+    "dx": 0,
+    "dy": -1,
+    "letter": "A"
+   },
+   {
+    "dx": 1,
+    "dy": 0,
+    "letter": "B"
+   },
+   {
+    "dx": 0,
+    "dy": 1,
+    "letter": "G"
+   }
+  ],
+  "17": [
+   {
+    "dx": 0,
+    "dy": -1,
+    "letter": "B"
+   },
+   {
+    "dx": 1,
+    "dy": 0,
+    "letter": "C"
+   },
+   {
+    "dx": 0,
+    "dy": 1,
+    "letter": "D"
+   }
+  ],
+  "27": [
+   {
+    "dx": -0.6,
+    "dy": -0.8,
+    "letter": "B"
+   },
+   {
+    "dx": 0,
+    "dy": -1,
+    "letter": "C"
+   },
+   {
+    "dx": 1,
+    "dy": 0,
+    "letter": "D"
+   },
+   {
+    "dx": 0,
+    "dy": 1,
+    "letter": "E"
+   },
+   {
+    "dx": 0.6,
+    "dy": 0.8,
+    "letter": "F"
+   }
+  ],
+  "Hook": [
+   {
+    "dx": 0,
+    "dy": -1,
+    "letter": "A"
+   },
+   {
+    "dx": 1,
+    "dy": 0,
+    "letter": "B"
+   },
+   {
+    "dx": 0,
+    "dy": 1,
+    "letter": "G"
+   }
+  ],
+  "L": [
+   {
+    "dx": 0,
+    "dy": -1,
+    "letter": "A"
+   },
+   {
+    "dx": 1,
+    "dy": 0,
+    "letter": "B"
+   },
+   {
+    "dx": 0,
+    "dy": 1,
+    "letter": "G"
+   }
+  ],
+  "Rect": [
+   {
+    "dx": 1,
+    "dy": 0,
+    "letter": "B"
+   },
+   {
+    "dx": 0,
+    "dy": 1,
+    "letter": "E"
+   },
+   {
+    "dx": -1,
+    "dy": 0,
+    "letter": "D"
+   },
+   {
+    "dx": 0,
+    "dy": -1,
+    "letter": "C"
+   }
+  ],
+  "Rng": [
+   {
+    "dx": 0,
+    "dy": 0,
+    "kind": "diameter",
+    "letter": "O"
+   },
+   {
+    "dx": 0,
+    "dy": 0,
+    "kind": "side",
+    "letter": "K"
+   }
+  ],
+  "Str": [
+   {
+    "dx": 1,
+    "dy": 0,
+    "letter": "A",
+    "use_length": true
+   }
+  ],
+  "U": [
+   {
+    "dx": 0,
+    "dy": -1,
+    "letter": "A"
+   },
+   {
+    "dx": 1,
+    "dy": 0,
+    "letter": "B"
+   },
+   {
+    "dx": 0,
+    "dy": 1,
+    "letter": "G"
+   }
+  ]
+ },
+ "shapes": {
+  "C": {
+   "lettered": false,
+   "segments": [
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      12,
+      11,
+      63.0,
+      11
+     ]
+    },
+    {
+     "kind": "arc",
+     "letter": null,
+     "pts": [
+      63.0,
+      27.0,
+      16.0,
+      270,
+      360
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      79,
+      27.0,
+      79,
+      42
+     ]
+    }
+   ]
+  },
+  "Hook": {
+   "lettered": false,
+   "segments": [
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      9,
+      18.9,
+      83,
+      18.9
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      9,
+      18.9,
+      9,
+      45
+     ]
+    }
+   ]
+  },
+  "Hoop": {
+   "lettered": false,
+   "segments": [
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      15,
+      14,
+      71.19999999999999,
+      14
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      15,
+      14,
+      15,
+      40
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      15,
+      40,
+      55.199999999999996,
+      40
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      55.199999999999996,
+      40,
+      55.199999999999996,
+      21
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      71.19999999999999,
+      14,
+      71.19999999999999,
+      26
+     ]
+    }
+   ]
+  },
+  "L": {
+   "lettered": false,
+   "segments": [
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      9,
+      18.9,
+      83,
+      18.9
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      9,
+      18.9,
+      9,
+      45
+     ]
+    }
+   ]
+  },
+  "L13": {
+   "lettered": false,
+   "segments": [
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      34,
+      9,
+      23,
+      37
+     ]
+    },
+    {
+     "kind": "quad",
+     "letter": null,
+     "pts": [
+      23,
+      37,
+      20,
+      45,
+      29,
+      45
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      29,
+      45,
+      83,
+      45
+     ]
+    }
+   ]
+  },
+  "Rect": {
+   "lettered": false,
+   "segments": [
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      13,
+      15,
+      79,
+      15
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      79,
+      15,
+      79,
+      39
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      79,
+      39,
+      13,
+      39
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      13,
+      39,
+      13,
+      15
+     ]
+    }
+   ]
+  },
+  "Rng": {
+   "lettered": false,
+   "segments": [
+    {
+     "kind": "circle",
+     "letter": null,
+     "pts": [
+      46.0,
+      27.0,
+      18.0
+     ]
+    }
+   ]
+  },
+  "S": {
+   "lettered": false,
+   "segments": [
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      28,
+      14,
+      64,
+      14
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      64,
+      14,
+      64,
+      33
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      64,
+      33,
+      76,
+      45
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      28,
+      14,
+      28,
+      33
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      28,
+      33,
+      40,
+      45
+     ]
+    }
+   ]
+  },
+  "S6": {
+   "lettered": false,
+   "segments": [
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      11,
+      12,
+      81,
+      12
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      81,
+      12,
+      81,
+      42
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      81,
+      42,
+      11,
+      42
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      11,
+      42,
+      11,
+      12
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      72,
+      16,
+      72,
+      48
+     ]
+    }
+   ]
+  },
+  "Str": {
+   "lettered": true,
+   "segments": [
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      9,
+      23.76,
+      83,
+      23.76
+     ]
+    }
+   ]
+  },
+  "T14": {
+   "lettered": false,
+   "segments": [
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      44,
+      10,
+      83,
+      10
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      83,
+      10,
+      83,
+      44
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      83,
+      44,
+      9,
+      44
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      9,
+      44,
+      9,
+      23
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      9,
+      23,
+      55,
+      23
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      55,
+      23,
+      55,
+      29
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      55,
+      29,
+      44,
+      29
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      44,
+      29,
+      44,
+      10
+     ]
+    }
+   ]
+  },
+  "T2": {
+   "lettered": true,
+   "segments": [
+    {
+     "kind": "line",
+     "letter": "B",
+     "pts": [
+      17,
+      14,
+      75,
+      14
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": "C",
+     "pts": [
+      17,
+      14,
+      17,
+      40
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": "D",
+     "pts": [
+      17,
+      40,
+      75,
+      40
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": "E",
+     "pts": [
+      75,
+      40,
+      75,
+      14
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": "G",
+     "pts": [
+      75,
+      19,
+      63,
+      19
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": "A",
+     "pts": [
+      63,
+      19,
+      63,
+      27
+     ]
+    }
+   ]
+  },
+  "T9": {
+   "lettered": true,
+   "segments": [
+    {
+     "kind": "line",
+     "letter": "A",
+     "pts": [
+      40,
+      36,
+      22,
+      18
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": "B",
+     "pts": [
+      22,
+      18,
+      74,
+      18
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": "G",
+     "pts": [
+      74,
+      18,
+      74,
+      44
+     ]
+    }
+   ]
+  },
+  "U": {
+   "lettered": true,
+   "segments": [
+    {
+     "kind": "line",
+     "letter": "B",
+     "pts": [
+      15,
+      13,
+      77,
+      13
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": "A",
+     "pts": [
+      15,
+      13,
+      15,
+      45
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": "G",
+     "pts": [
+      77,
+      13,
+      77,
+      45
+     ]
+    }
+   ]
+  },
+  "Z": {
+   "lettered": false,
+   "segments": [
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      13,
+      14,
+      35,
+      28.0
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      35,
+      28.0,
+      55,
+      28.0
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      55,
+      28.0,
+      79,
+      37
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      35,
+      19.0,
+      35,
+      28.0
+     ]
+    },
+    {
+     "kind": "line",
+     "letter": null,
+     "pts": [
+      55,
+      28.0,
+      55,
+      37.0
+     ]
+    }
+   ]
+  }
+ },
+ "type_first": [
+  "17"
+ ]
+}

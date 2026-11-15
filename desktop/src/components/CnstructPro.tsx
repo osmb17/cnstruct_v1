@@ -14,8 +14,8 @@ import { readProJobRoute, writeProJobRoute } from '../lib/proJobRoute'
 import type { ProJobRoute } from '../lib/proJobRoute'
 import type { ProEngineReview, ProProgressEvent, ProSheetIdentity } from '../proApi'
 import type { ProJob, ProArtifact, ProRow } from '../proApi'
-import { downloadBarsExport, saveReview } from '../api'
-import type { ReviewRowIn, ShopBarIn } from '../api'
+import { downloadBarsExport, fetchBendShapes, saveReview } from '../api'
+import type { BendShapes, ReviewRowIn, ShopBarIn } from '../api'
 import { getJobFeedback, setJobFeedback } from '../proApi'
 import BarlistTable from './BarlistTable'
 import PlanViewer from './PlanViewer'
@@ -42,6 +42,7 @@ import EngineReviewPanel from './EngineReviewPanel'
 import ProModelNotice from './ProModelNotice'
 import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
+import { proCutLength, proShapeUri } from '../lib/proShape'
 
 const MODELS = [
   { value: 'claude-sonnet-4-5-20250929', label: 'Claude Sonnet 4.5' },
@@ -62,10 +63,10 @@ function legFromCell(raw: unknown): LegValue {
   return { in: inches, fmt: fmtInches(inches) }
 }
 
-function proRowToBar(r: ProRow): Bar {
-  const lenRaw = cellStr(r.CutLengthFinal) || cellStr(r.CutLength)
-  const lenFt = parseFtInFeet(lenRaw || null)
-  const lenIn = lenFt != null && lenFt > 0 ? lenFt * 12 : 0
+// `geo` is the bar-shape geometry for the Type column's picture; null keeps
+// every shape as its name.
+function proRowToBar(r: ProRow, geo: BendShapes | null = null): Bar {
+  const { raw: lenRaw, inches: lenIn } = proCutLength(r)
   return {
     mark: cellStr(r.BarMark),
     size: cellStr(r.BarSize),
@@ -74,7 +75,8 @@ function proRowToBar(r: ProRow): Bar {
     length: lenIn ? fmtInches(lenIn) : lenRaw,
     shape: cellStr(r.BarShape) || 'Str',
     bend_type: cellStr(r.BendType),
-    shape_uri: '',
+    // Classic's line art for a released bar ('' keeps the name; lib/proShape).
+    shape_uri: proShapeUri(r, geo),
     bend_num: cellStr(r.BendChartType) || cellStr(r.BendType),
     legs: {
       a: legFromCell(r.DimA),
@@ -324,6 +326,17 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   }, [job?.job_id])
   const [artifacts, setArtifacts] = useState<ProArtifact[]>([])
   const [rows, setRows] = useState<ProRow[] | null>(null)
+  // Geometry for the Type column's pictures (/api/bend-shapes). Asked for once
+  // rows exist; fetchBendShapes keeps it for the session and drops a failed
+  // request, so a blip is retried on the next rows load. Until it arrives, or
+  // if it never does, every shape keeps its name, as before.
+  const [bendGeo, setBendGeo] = useState<BendShapes | null>(null)
+  useEffect(() => {
+    if (bendGeo || !rows?.length) return
+    let live = true
+    fetchBendShapes().then((g) => { if (live) setBendGeo(g) }, () => {})
+    return () => { live = false }
+  }, [rows, bendGeo])
   // Cages withheld from fabrication. Kept apart from rows: they are review
   // items, never bars, and never count as extracted or approved.
   const [engineReview, setEngineReview] = useState<ProEngineReview[]>([])
@@ -1878,7 +1891,7 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                       </div>
                     )}
                     <BarlistTable
-                      bars={visibleRows.map(proRowToBar)}
+                      bars={visibleRows.map((r) => proRowToBar(r, bendGeo))}
                       onRowClick={(i) => selectRow(visibleRows[i])}
                       selectedIndex={visibleRows.findIndex((r) => Number(r._row_idx) === selectedIdx)}
                       editedIndexes={new Set(
