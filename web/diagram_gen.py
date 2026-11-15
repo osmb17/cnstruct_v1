@@ -10652,35 +10652,169 @@ def _annotate_box_invert(ax, profile):
         label(920, 660, 'SLOPE 48:1')
 
 
+# ── D80 INVERT PROFILE from the sheet's ALTERNATIVE INVERTS (2026-11-14) ──────
+# The D80 sheet draws the four inverts (flat, V, trapezoidal, sloped) as one
+# box sketch with a different floor: barrel faces 45 pt apart, walls / slabs
+# 6.56 pt, 0.7 pt soffit fillets, construction joints dashed under the
+# soffit and 5.6 pt above the invert in the right wall, the invert bar with
+# its hook drawn on the V and the trapezoid. The page rebuilds that sketch at
+# the job's S and H (the floor's depth follows S, so the 6:1 / 4:1 / 48:1
+# slopes stay true); the slab and wall thicknesses stay the sheet's
+# schematic size and T1 / T2 / T3 print from the D80 table. Every value
+# reads horizontally (Dane, 2026-11-10).
+
+_INV_S_PT = 45.0 / 96.0       # the sketch's barrel is S = 8'-0"
+_INV_T_PT = 6.56              # its wall / slab thickness, as drawn
+_INV_FILLET = 0.7
+_INV_JT = 5.62                # right-wall construction joint above the invert
+
+
+def _inv_geometry(profile: str, span_ft: float, height_ft: float) -> dict:
+    """Sheet-unit geometry of one invert sketch at the job's S and H:
+    inside faces XL / XR, outer faces, top / soffit, the floor polyline
+    (left face -> right face), the invert elevation (its low point) and the
+    box bottom under it (sloped on the sloped invert)."""
+    S = span_ft * 12.0 * _INV_S_PT
+    H = height_ft * 12.0 * _INV_S_PT
+    T = _INV_T_PT
+    XL, XR = 0.0, S
+    YT, YS = 0.0, T
+    YE = YS + H                                   # invert elevation (low point)
+    if profile == "v":
+        d = (S / 2.0) / 6.0
+        floor = [(XL, YE - d), (S / 2.0, YE), (XR, YE - d)]
+        bottom = [(XL - T, YE + T), (XR + T, YE + T)]
+        low = (S / 2.0, YE)
+    elif profile == "trapezoidal":
+        d = (S / 3.0) / 4.0
+        floor = [(XL, YE - d), (S / 3.0, YE), (2 * S / 3.0, YE), (XR, YE - d)]
+        bottom = [(XL - T, YE + T), (XR + T, YE + T)]
+        low = (S / 3.0, YE)
+    elif profile == "sloped":
+        d = S / 48.0
+        floor = [(XL, YE - d), (XR, YE)]
+        bottom = [(XL - T, YE - d + T * 0.95), (XR + T, YE + T)]
+        low = (XR, YE)
+    else:
+        floor = [(XL, YE), (XR, YE)]
+        bottom = [(XL - T, YE + T), (XR + T, YE + T)]
+        low = (S / 2.0, YE)
+    return dict(S=S, H=H, T=T, XL=XL, XR=XR, XOL=XL - T, XOR=XR + T, YT=YT, YS=YS,
+                YE=YE, floor=floor, bottom=bottom, low=low)
+
+
 def _sect_box_culvert_invert() -> bytes | None:
-    """D80 invert reference selected by the diagram-only invert profile."""
-    profile = str(_LIVE_PARAMS.get("invert_profile", "Flat")).strip().lower()
-    files = {
-        "flat": "flatinvertsingleboxculvert.png",
-        "v": "Vinvertsingleboxculvert.png",
-        "sloped": "slopedinvertsingleboxculvert.png",
-        "trapezoidal": "trapezoidalinvertsingleboxculvert.png",
-    }
-    from pathlib import Path
-    if profile not in files:
-        profile = 'flat'
-    base = Path(__file__).parent.parent / 'static' / 'diagrams' / files[profile]
-    if not base.exists():
-        return None
-    fig, ax = plt.subplots(figsize=(10, 7))
-    ax.imshow(_load_base_image(base), aspect='equal')
-    ax.axis('off')
-    ax.set_title(f'{profile.upper()} INVERT — D80')
-    _annotate_box_invert(ax, profile)
-    # T1 / T2 on this sheet only (the 2x2 alternative-inverts panels are too
-    # small for them, and that sheet is parked)
+    """D80 Invert Profile, the job's invert as the sheet's ALTERNATIVE INVERTS
+    sketch draws it, at the job's S and H, with S, H, T1, T2 and T3."""
     from vistadetail.engine.rules.box_culvert_rules import _bc_lookup
     from vistadetail.engine.reasoning_logger import ReasoningLogger
-    row = _bc_lookup(int(float(_LIVE_PARAMS.get('span_ft', 8))),
-                     float(_LIVE_PARAMS.get('height_ft', 6)),
-                     int(_LIVE_PARAMS.get('max_earth_cover_ft', 10)),
-                     ReasoningLogger(sheet=None))
-    _box_invert_thickness_dims(ax, profile, row["T1"], row["T2"])
+    profile = str(_LIVE_PARAMS.get("invert_profile", "Flat")).strip().lower()
+    if profile not in ("flat", "v", "trapezoidal", "sloped"):
+        profile = "flat"
+    try:
+        span = float(_LIVE_PARAMS.get("span_ft", 8))
+        height = float(_LIVE_PARAMS.get("height_ft", 6))
+        cover = int(float(_LIVE_PARAMS.get("max_earth_cover_ft", 10)))
+    except (TypeError, ValueError):
+        span, height, cover = 8.0, 6.0, 10
+    row = _bc_lookup(int(span), height, cover, ReasoningLogger(sheet=None))
+    g = _inv_geometry(profile, span, height)
+    K = 10.0
+    P = lambda x, y: (x * K, y * K)
+    T, XL, XR, XOL, XOR, YT, YS, YE = (g[k] for k in ("T", "XL", "XR", "XOL", "XOR", "YT", "YS", "YE"))
+    (bx0, by0), (bx1, by1) = g["bottom"]
+    w = XOR - XOL; h = max(by0, by1) - YT
+    fig, ax = _pl_setup((w + 80) * K, (h + 60) * K, f"{profile.upper()} INVERT — D80")
+    ax.set_xlim((XOL - 52) * K, (XOR + 28) * K); ax.set_ylim((max(by0, by1) + 30) * K, (YT - 30) * K)
+    fl = g["floor"]
+    # concrete: the box, less the barrel above the floor
+    _pl_fill(ax, [P(XOL, YT), P(XOR, YT), P(bx1, by1), P(bx0, by0)])
+    barrel = [P(XL, YS + _INV_FILLET), P(XL + _INV_FILLET, YS), P(XR - _INV_FILLET, YS),
+              P(XR, YS + _INV_FILLET)] + [P(*q) for q in reversed(fl)]
+    _pl_fill(ax, barrel, color="white", z=1.5)
+    # outline, as the sheet draws it
+    _pl_ln(ax, [P(XOL, YT), P(XOR, YT)])
+    _pl_ln(ax, [P(XOL, YT), P(bx0, by0)])
+    _pl_ln(ax, [P(XOR, YT), P(bx1, by1)])
+    _pl_ln(ax, [P(bx0, by0), P(bx1, by1)])
+    _pl_ln(ax, [P(XL, YS + _INV_FILLET), P(XL + _INV_FILLET, YS), P(XR - _INV_FILLET, YS),
+                P(XR, YS + _INV_FILLET)])
+    _pl_ln(ax, [P(XL, YS + _INV_FILLET), P(*fl[0])])
+    _pl_ln(ax, [P(XR, YS + _INV_FILLET), P(*fl[-1])])
+    _pl_ln(ax, [P(*q) for q in fl])
+    # construction joints: dashed under the soffit, in the right wall above the invert
+    for xa, xb in ((XOL, XL), (XR, XOR)):
+        _pl_ln(ax, [P(xa, YS + _INV_FILLET), P(xb, YS + _INV_FILLET)], _PL_MED, ls=_PL_DASH)
+    _pl_ln(ax, [P(XR, fl[-1][1] - _INV_JT), P(XOR, fl[-1][1] - _INV_JT)], _PL_MED)
+    if profile != "flat":
+        _pl_ln(ax, [P(XOL, fl[0][1]), P(XL, fl[0][1])], _PL_MED)
+    # the invert bar the sheet draws on the V and the trapezoid (hook at the
+    # left wall, two bars lapping at the low point)
+    if profile in ("v", "trapezoidal"):
+        yb = YE + 1.69
+        xm = g["low"][0]
+        hook = [P(XL + 0.76, yb + 3.0), P(XL - 3.2, yb + 3.0), P(XL - 4.7, yb + 1.45), P(XL - 3.1, yb),
+                P(xm - 1.4, yb)]
+        for pts in (hook, [P(xm + 1.7, yb), P(XOR - 1.9, yb)]):
+            ax.plot([p[0] for p in pts], [p[1] for p in pts], color=_REBAR, lw=1.7,
+                    solid_capstyle="round", solid_joinstyle="round", zorder=5)
+    ax.add_patch(plt.Circle(P(*g["low"]), 0.55 * K, fc="white", ec=_OUTLINE, lw=0.8, zorder=6))
+    # -- dimensions (values horizontal) ------------------------------------------------
+    FS = 10.5
+    lab = dict(ha="right", va="center", fontsize=FS, color=_LABEL, zorder=6, path_effects=_pl_halo())
+    xd = XOL - 8.0
+    yb_low = by1 if profile == "sloped" else by0
+    for y in (YT, YS):
+        _pl_ext(ax, [P(xd - 1.6, y), P(XOL - 1.6, y)])
+    # the invert elevation and the bottom under it, carried from the low point
+    _pl_ext(ax, [P(xd - 1.6, YE), P((XOL if profile == "flat" else g["low"][0]) - 1.2, YE)])
+    _pl_ext(ax, [P(xd - 1.6, yb_low), P((XOR - 2.0) if profile == "sloped" else (XOL - 1.6), yb_low)])
+    ax.plot([P(xd, YT)[0]] * 2, [P(0, YT)[1], P(0, yb_low)[1]], color=_DIM, lw=_PL_THIN, zorder=2)
+    for y, d_ in ((YT, "d"), (YS, "u"), (YS, "d"), (YE, "u"), (YE, "d"), (yb_low, "u")):
+        _pl_tri(ax, P(xd, y), d_)
+    ax.text(*P(xd - 1.5, (YT + YS) / 2), f"T1 = {_fmt_dim(row['T1'])}", **lab)
+    hv = _fmt_dim_value("height_ft", height)
+    art = _hot(ax, *P(xd - 1.5, (YS + YE) / 2), f"H = {_fmt_dim(height * 12)}",
+               _hs("height_ft", label="Height", value=hv), fontweight="bold", **lab)
+    art._cn_dimline = (P(xd, YS), P(xd, YE), height * 12.0, "y")
+    ax.text(*P(xd - 1.5, (YE + yb_low) / 2), f"T3 = {_fmt_dim(row['T3'])}", **lab)
+    # S across the top, between the inside faces
+    ys_ = YT - 8.4
+    for x in (XL, XR):
+        _pl_ext(ax, [P(x, YS - 1.4), P(x, ys_ - 1.6)])
+    sv = _fmt_dim_value("span_ft", span)
+    _pl_dim_h(ax, XL * K, XR * K, ys_ * K, f"S = {_fmt_dim(span * 12)}",
+              _hs("span_ft", label="Span", value=sv), fs=FS)
+    # T2 under the left wall, value below its line
+    yt2 = max(by0, by1) + 9.0
+    for x in (XOL, XL):
+        _pl_ext(ax, [P(x, by0 + 1.6), P(x, yt2 + 1.6)])
+    _pl_dim_h(ax, XOL * K, XL * K, yt2 * K, "", outside=True)
+    ax.text(*P((XOL + XL) / 2, yt2 + 4.6), f"T2 = {_fmt_dim(row['T2'])}",
+            ha="center", va="center", fontsize=FS, color=_LABEL, zorder=6, path_effects=_pl_halo())
+    # the profile's own slope and offsets, as the sheet writes them
+    note = dict(ha="center", va="center", fontsize=9.5, color=_LABEL, zorder=6, path_effects=_pl_halo())
+    if profile == "v":
+        _pl_dim_h(ax, XL * K, (XL + g["S"] / 4.0) * K, (YE - 9.0) * K, "", fs=9)
+        _hot(ax, *P(XL + g["S"] / 8.0, YE - 13.5), f"S/4 MIN {_fmt_dim(span * 3)}",
+             _hs("span_ft", label="Span", value=sv), **note)
+        ax.text(*P(XR - g["S"] / 4.0, YE - g["S"] / 12.0 - 10.0), "SLOPE 6:1", **note)
+    elif profile == "trapezoidal":
+        _pl_dim_h(ax, (g["S"] / 3.0) * K, (2 * g["S"] / 3.0) * K, (YE - 10.0) * K, "", fs=9)
+        _hot(ax, *P(g["S"] / 2.0, YE - 14.0), f"S/3 {_fmt_dim(span * 4)}",
+             _hs("span_ft", label="Span", value=sv), **note)
+        _hot(ax, *P(g["S"] / 6.0, YE - 9.5), f"S/6 MIN\n{_fmt_dim(span * 2)}",
+             _hs("span_ft", label="Span", value=sv), **note)
+        ax.text(*P(5 * g["S"] / 6.0, YE - g["S"] / 12.0 - 10.0), "SLOPE 4:1", **note)
+    elif profile == "sloped":
+        ax.text(*P(g["S"] * 0.55, YE - 8.0), "SLOPE 48:1", **note)
+    lx, ly = g["low"]
+    if profile == "sloped":
+        _pl_text(ax, *P(lx - 12.0, ly - 7.0), ["INVERT ELEV"], ha="right", fs=9)
+        _pl_leader(ax, P(lx - 11.6, ly - 5.4), P(lx - 0.5, ly - 0.45))
+    else:
+        _pl_text(ax, *P(lx + 6.0, ly - 9.0), ["INVERT ELEV"], fs=9)
+        _pl_leader(ax, P(lx + 5.6, ly - 7.4), P(lx + 0.45, ly - 0.5))
     return _to_png(fig)
 
 

@@ -1287,30 +1287,38 @@ def test_paving_notch_detail_keeps_its_single_b(monkeypatch):
 # diagram arrow"), drawn like the V base's own
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("profile", ["flat", "trapezoidal", "sloped"])
-def test_invert_span_is_dimensioned_between_the_inside_faces(profile):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    xl, xr, y_under = diagram_gen._D80_INVERT_SPAN[profile]
-    fig, ax = plt.subplots()
-    try:
-        diagram_gen._box_invert_span_dim(ax, profile, "S = 8'-0\"",
-                                         diagram_gen._hs("span_ft", value="8"))
-        # two extension lines, on the inside faces, reaching the roof soffit
-        xs = sorted(round(l.get_xdata()[0], 4) for l in ax.lines)
-        assert xs == [round(xl / 1800, 4), round(xr / 1800, 4)]
-        for l in ax.lines:
-            assert min(l.get_ydata()) == pytest.approx(1 - y_under / 1200)
-        # one double-headed dimension line between them
-        (arrow,) = [c for c in ax.texts if getattr(c, "arrow_patch", None) is not None]
-        assert sorted((arrow.xy[0], arrow.xyann[0])) == pytest.approx([xl / 1800, xr / 1800])
-        # the label sits over the middle of the span
-        (lab,) = [t for t in ax.texts if t.get_text().startswith("S = ")]
-        assert lab.get_position()[0] == pytest.approx((xl + xr) / 3600)
-    finally:
-        plt.close(fig)
-        diagram_gen._PENDING_TAGS.clear()
+@pytest.mark.parametrize("profile", ["Flat", "V", "Trapezoidal", "Sloped"])
+@pytest.mark.parametrize("span,height", [(4, 3), (8, 6), (14, 10)])
+def test_invert_span_is_dimensioned_between_the_inside_faces(monkeypatch, profile, span, height):
+    """2026-11-14: the Invert Profile rebuilds the sheet's ALTERNATIVE INVERTS
+    sketch at the job's S and H; S is one dimension between the inside wall
+    faces, H runs soffit to the invert elevation, and the floor keeps its
+    sheet slope at every span."""
+    seen = []
+    orig = diagram_gen._pl_dim_h
+
+    def spy(ax, x0, x1, y, text, spot=None, **k):
+        seen.append((x0, x1, text))
+        return orig(ax, x0, x1, y, text, spot, **k)
+
+    monkeypatch.setattr(diagram_gen, "_pl_dim_h", spy)
+    monkeypatch.setattr(diagram_gen, "_LIVE_PARAMS", dict(
+        span_ft=span, height_ft=height, max_earth_cover_ft=10, invert_profile=profile))
+    assert diagram_gen._sect_box_culvert_invert() is not None
+    spots = diagram_gen.take_hotspots(); diagram_gen.take_zones()
+    g = diagram_gen._inv_geometry(profile.lower(), span, height)
+    (s_dim,) = [d for d in seen if d[2].startswith("S = ")]
+    assert s_dim[0] == pytest.approx(g["XL"] * 10) and s_dim[1] == pytest.approx(g["XR"] * 10)
+    assert g["XR"] - g["XL"] == pytest.approx(span * 12 * diagram_gen._INV_S_PT)
+    assert g["YE"] - g["YS"] == pytest.approx(height * 12 * diagram_gen._INV_S_PT)
+    slope = {"flat": None, "v": 6.0, "trapezoidal": 4.0, "sloped": 48.0}[profile.lower()]
+    if slope:
+        (x0, y0), (x1, y1) = g["floor"][0], g["floor"][1]
+        assert abs(x1 - x0) / abs(y1 - y0) == pytest.approx(slope)
+    # H stays a clickable input, draggable along its dimension line (the
+    # hotspot list accumulates outside a gallery render: read the newest)
+    h = [s_ for s_ in spots if s_["field"] == "height_ft"][-1]
+    assert h["drag"]["axis"] == "y" and h["drag"]["inches"] == pytest.approx(height * 12)
 
 
 def test_invert_span_stays_a_clickable_input_on_every_profile(monkeypatch):
