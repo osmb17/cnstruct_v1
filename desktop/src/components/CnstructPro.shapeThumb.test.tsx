@@ -10,10 +10,18 @@ import geoFixture from '../__fixtures__/bendShapes.4417eec.json'
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } })
 
+// Bodies the page POSTs to Classic's /api/export_bars/<format>.
+let exportBodies: { bars: Record<string, unknown>[] }[] = []
+
 function fakeApis(bendShapes: () => Response) {
-  vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+  exportBodies = []
+  vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const path = new URL(String(input instanceof Request ? input.url : input), 'http://127.0.0.1:8081').pathname
     if (path === '/api/bend-shapes') return bendShapes()
+    if (path.startsWith('/api/export_bars/')) {
+      exportBodies.push(JSON.parse(String(init?.body)))
+      return new Response('Mark,Size\n', { headers: { 'Content-Type': 'text/csv' } })
+    }
     if (path === '/api/v1/health') return json({ ok: true })
     if (path === '/api/v1/jobs/J') return json({ job_id: 'J', status: 'completed', filename: 'plans.pdf', page_count: 1 })
     if (path === '/api/v1/jobs/J/rows') return json(rowsFixture)
@@ -128,6 +136,38 @@ describe('PRO barlist Type column', () => {
     expect(detail.textContent).not.toMatch(/bend type 0|custom detail/i)
     // A blank chart falls back to BendType, as it always has ("ring" here).
     expect(bendCell('415').textContent).not.toBe('0')
+  })
+
+  // A PRO straight bar is Classic's "Str" bar, which has no bend type: Classic
+  // prints a straight bar's Bend # blank and exports it that way (aSa BendID
+  // blank, not "00"). PRO's own spellings ("straight", chart "0") must not leak.
+  it('every straight spelling has a blank Bend #, as Classic prints Str', async () => {
+    fakeApis(() => json(geoFixture))
+    await mount()
+    await waitFor(() => expect(typeCell('404').querySelector('img.shape-img')).not.toBeNull())
+    for (const mark of ['402', '404', '406', '414']) expect(bendCell(mark).textContent).toBe('')
+    // Bent rows keep their bend type, and so does a "straight" row with a bend chart.
+    expect(bendCell('405').textContent).toBe('2')
+    expect(bendCell('413').textContent).toBe('2')
+  })
+
+  it('exports a straight bar to the shop as Classic\'s Str with no bend type', async () => {
+    fakeApis(() => json(geoFixture))
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} }))
+    await mount()
+    await waitFor(() => expect(typeCell('404').querySelector('img.shape-img')).not.toBeNull())
+    fireEvent.click(document.querySelector('button.btn-export-main')!)
+    fireEvent.click(Array.from(document.querySelectorAll('button.export-item')).find((b) => b.textContent === 'CSV')!)
+    await waitFor(() => expect(exportBodies).toHaveLength(1))
+    const sent = Object.fromEntries(exportBodies[0].bars.map((b) => [b.mark, b]))
+    for (const mark of ['402', '404', '406', '414']) {
+      expect(sent[mark]).toMatchObject({ shape: 'Str', bend_type: '' })
+    }
+    // Everything else goes out as before.
+    expect(sent['405']).toMatchObject({ shape: 'u_bar', bend_type: '2', leg_a: '1-0', leg_b: '4-2', leg_g: '1-0' })
+    expect(sent['413']).toMatchObject({ shape: 'straight', bend_type: '2' })
+    expect(sent['409']).toMatchObject({ shape: 'ring', bend_type: 'T13' })
+    expect(sent['404']).toMatchObject({ length: '12-6', leg_b: '12-6' })
   })
 
   it('keeps every shape as text when the bar-shape geometry cannot load', async () => {

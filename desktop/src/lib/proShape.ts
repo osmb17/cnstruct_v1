@@ -44,9 +44,12 @@ function released(row: ProRow): boolean {
   return proCutLength(row).inches > 0
 }
 
-// No bend to develop, so the cut length IS the bar: mirrors VistaProgram
-// derived_recalc._is_straight. "str" is the Classic spelling hand-written rows use.
-function isStraight(row: ProRow): boolean {
+/**
+ * A straight bar by PRO's own rule (VistaProgram derived_recalc._is_straight):
+ * no bend to develop, so its cut length IS the bar. Such a row is Classic's
+ * "Str" bar. "str" is the Classic spelling hand-written rows use.
+ */
+export function proIsStraight(row: ProRow): boolean {
   const shape = cell(row.BarShape).toLowerCase()
   const chart = cell(row.BendChartType).toLowerCase()
   return ['', 'straight', 'str'].includes(shape) && ['', '0', 'straight'].includes(chart)
@@ -102,7 +105,7 @@ function svgUri(segments: BendSegment[], canvas: { w: number; h: number } | unde
  */
 export function proShapeUri(row: ProRow, geo: BendShapes | null): string {
   if (!geo?.shapes || !released(row)) return ''
-  const straight = isStraight(row)
+  const straight = proIsStraight(row)
   const key = straight ? 'Str' : PICTURE[cell(row.BarShape).toLowerCase()]
   const segments = key ? geo.shapes[key]?.segments : undefined
   if (!segments?.length) return ''

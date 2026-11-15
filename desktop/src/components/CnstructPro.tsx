@@ -42,7 +42,7 @@ import EngineReviewPanel from './EngineReviewPanel'
 import ProModelNotice from './ProModelNotice'
 import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
-import { proCutLength, proShapeUri } from '../lib/proShape'
+import { proCutLength, proIsStraight, proShapeUri } from '../lib/proShape'
 
 const MODELS = [
   { value: 'claude-sonnet-4-5-20250929', label: 'Claude Sonnet 4.5' },
@@ -66,12 +66,19 @@ function legFromCell(raw: unknown): LegValue {
 // PRO writes bend code "0" for "no chart" (its schema: straight bars; rings and
 // ties carry it too). The Bar is read in Classic's vocabulary, where "0" is a
 // custom detail, the G-inlet curb dowel, whose artwork beats every drawing in
-// the bend detail; a bar with no bend type is blank there, as Classic prints a
-// straight bar. Classic's type 0 comes only from its G Inlet rules, which PRO
-// does not run. The CSV and the shop export keep PRO's own value.
+// the bend detail; a bar with no bend type is blank there. Classic's type 0
+// comes only from its G Inlet rules, which PRO does not run.
 function classicBendCode(v: unknown): string {
   const s = cellStr(v)
   return s === '0' ? '' : s
+}
+
+// A PRO straight bar is Classic's "Str" bar, which has no bend type: Classic
+// prints its Bend # blank and exports it that way (aSa BendID blank, not "00").
+// The barlist.csv keeps PRO's own spelling.
+function classicBendType(r: ProRow): string {
+  if (proIsStraight(r)) return ''
+  return classicBendCode(r.BendChartType) || classicBendCode(r.BendType)
 }
 
 // `geo` is the bar-shape geometry for the Type column's picture; null keeps
@@ -85,10 +92,10 @@ function proRowToBar(r: ProRow, geo: BendShapes | null = null): Bar {
     length_in: lenIn,
     length: lenIn ? fmtInches(lenIn) : lenRaw,
     shape: cellStr(r.BarShape) || 'Str',
-    bend_type: classicBendCode(r.BendType),
+    bend_type: proIsStraight(r) ? '' : classicBendCode(r.BendType),
     // Classic's line art for a released bar ('' keeps the name; lib/proShape).
     shape_uri: proShapeUri(r, geo),
-    bend_num: classicBendCode(r.BendChartType) || classicBendCode(r.BendType),
+    bend_num: classicBendType(r),
     legs: {
       a: legFromCell(r.DimA),
       b: legFromCell(r.DimB),
@@ -199,13 +206,16 @@ function cellStr(v: unknown): string {
 // Map one extraction row onto the classic engine's bars-export payload. The
 // server re-validates (size/qty/length) and rejects unusable rows by mark.
 function rowToShopBar(r: ProRow): ShopBarIn {
+  // A straight bar goes out as Classic's "Str" with no bend type, the way
+  // Classic exports its own; every other row keeps PRO's values.
+  const straight = proIsStraight(r)
   return {
     mark: cellStr(r.BarMark),
     size: cellStr(r.BarSize),
     qty: Math.round(Number(r.Quantity) || 0),
     length: cellStr(r.CutLengthFinal) || cellStr(r.CutLength),
-    shape: cellStr(r.BarShape),
-    bend_type: cellStr(r.BendChartType) || cellStr(r.BendType),
+    shape: straight ? 'Str' : cellStr(r.BarShape),
+    bend_type: straight ? '' : cellStr(r.BendChartType) || cellStr(r.BendType),
     leg_a: cellStr(r.DimA),
     leg_b: cellStr(r.DimB),
     leg_c: cellStr(r.DimC),
