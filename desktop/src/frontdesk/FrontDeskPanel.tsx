@@ -7,6 +7,8 @@ import type { Draft, Item, Order, OrderSummary, SourceKind } from './frontdeskAp
 import { editOrder, getOrder, intakeEml, intakeText, listOrders } from './frontdeskApi'
 import SourcesPane from './SourcesPane'
 import AiReadPanel from './AiReadPanel'
+import PdfViewer from './PdfViewer'
+import type { DocRef } from './docRef'
 import './frontdesk.css'
 
 const KINDS: { key: SourceKind; label: string }[] = [
@@ -77,6 +79,10 @@ function blankItem(n: number): Item {
 }
 
 function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => void }) {
+  // The open document remembers its draft, so picking another draft closes it.
+  const [docFor, setDocFor] = useState<{ oid: string; doc: DocRef } | null>(null)
+  const doc = docFor && docFor.oid === order.order_id ? docFor.doc : null
+  const setDoc = (d: DocRef | null) => setDocFor(d ? { oid: order.order_id, doc: d } : null)
   const [draft, setDraft] = useState<Draft>(order.draft)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -207,7 +213,7 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
           {error && <p className="fd-error" role="alert">{error}</p>}
         </header>
 
-        <AiReadPanel key={order.order_id} order={order}
+        <AiReadPanel key={order.order_id} order={order} onView={setDoc}
           onChanged={() => { getOrder(order.order_id).then(onSaved).catch((e) => setError(errText(e))) }} />
 
         <section className="fd-card fd-flags" aria-label="Flags">
@@ -301,13 +307,15 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
         </label>
       </section>
 
-      <SourcesPane key={order.order_id} order={order} />
+      <SourcesPane key={order.order_id} order={order} onView={setDoc} />
+      {doc && <PdfViewer orderId={order.order_id} doc={doc} onClose={() => setDoc(null)} />}
     </div>
   )
 }
 
 // ── intake + list ─────────────────────────────────────────────────────────────
-export default function FrontDeskPanel({ onClose }: { onClose: () => void }) {
+export default function FrontDeskPanel({ onClose, onHome }: { onClose: () => void; onHome?: () => void }) {
+  const [adding, setAdding] = useState(false)
   const [orders, setOrders] = useState<OrderSummary[]>([])
   const [selected, setSelected] = useState<Order | null>(null)
   const [kind, setKind] = useState<SourceKind>('email')
@@ -336,13 +344,18 @@ export default function FrontDeskPanel({ onClose }: { onClose: () => void }) {
   return (
     <div className="fd-workspace" role="dialog" aria-label="Front Desk">
       <header className="fd-head">
+        <button type="button" className="logo fd-logo" onClick={onHome ?? onClose}
+          aria-label="CNSTRUCT: back to Classic" title="Back to Classic">CNSTRUCT</button>
         <h2>Front Desk</h2>
         <span className="fd-head-note">Admin · order drafts only · nothing is sent to customers or Pinnacle</span>
         <button type="button" className="fd-close" onClick={onClose} aria-label="Close">Close</button>
       </header>
       <div className="fd-body">
         <aside className="fd-side" aria-label="Inbox">
-          <div className="fd-intake">
+          {orders.length > 0 && !adding && (
+            <button type="button" className="fd-new" onClick={() => setAdding(true)}>+ New draft from pasted text or .eml</button>
+          )}
+          <div className="fd-intake" hidden={orders.length > 0 && !adding}>
             <h4>New order</h4>
             <select value={kind} onChange={(e) => setKind(e.target.value as SourceKind)} aria-label="Source">
               {KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
@@ -367,12 +380,15 @@ export default function FrontDeskPanel({ onClose }: { onClose: () => void }) {
               <li key={o.order_id}>
                 <button type="button" className={selected?.order_id === o.order_id ? 'fd-on' : ''}
                   onClick={() => { getOrder(o.order_id).then(setSelected).catch((e) => setError(errText(e))) }}>
-                  <span className="fd-li-title">{o.customer || o.job || o.order_id}</span>
+                  <span className={`fd-li-title${o.customer || o.job ? '' : ' fd-li-unnamed'}`}>
+                    {o.customer || o.job || 'Customer not read yet'}
+                  </span>
                   <span className="fd-li-meta">
                     {STATUS_LABEL[o.status] ?? o.status}
                     {o.errors > 0 ? ` · ${o.errors} missing` : ''}
                     {o.reviews > 0 ? ` · ${o.reviews} to check` : ''} · {o.items} line{o.items === 1 ? '' : 's'}
                     {' · '}{o.updated_at.slice(0, 10)}
+                    {o.customer || o.job ? '' : ` · ${o.order_id.slice(-6)}`}
                   </span>
                 </button>
               </li>

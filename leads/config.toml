@@ -19,6 +19,11 @@ request_delay_s = 5.0
 # or when its count drops by more than this fraction (layout change signal).
 max_drop_fraction = 0.5
 
+# 2026-11-15: every PlanetBids portal now answers automated browsers with an
+# AWS WAF bot check (document status 202, API calls blocked), so the four
+# portal rows below cannot be collected and stay unverified. We do not work
+# around the check. PlanetBids reaches Bid Search through its own vendor
+# alert emails instead: see the "planetbids-email" source.
 # One row per agency portal. An adapter exists per PLATFORM, never per agency.
 # verified = false: skipped by the scheduled run until the portal ID is
 # confirmed against the live portal.
@@ -112,16 +117,16 @@ terms = [
 ]
 
 # PlanetBids notification emails (one mailbox for every portal above; each
-# message's bid link decides the agency). Disabled: no real notification has
-# been seen yet, so no recognizer exists. Needs LEADS_GMAIL_* env vars.
+# message's bid link decides the agency). Needs LEADS_GMAIL_* env vars
+# (read-only Gmail); without them the daily collector skips this source.
 [[sources]]
 key = "planetbids-email"
 agency = "PlanetBids notifications (Vista bid mailbox)"
 platform = "planetbids-email"
-verified = false
-mailbox_query = "label:bid-leads newer_than:30d"
+verified = true
+mailbox_query = "from:customercare@planetbids.com newer_than:30d"
 quiet_days = 14
-notes = "Enable only after a recognizer is built from genuine sample emails."
+notes = "Opportunity Alert recognizer built from a genuine sample (2026-10-21). Selected by sender, so it needs no Gmail label or filter. Collected only where LEADS_GMAIL_* is set."
 
 # ---------------------------------------------------------------------------
 # Active discovery (Caltrans). Official public sources, no login:
@@ -129,18 +134,19 @@ notes = "Enable only after a recognizer is built from genuine sample emails."
 #    public "Project List" view (planned projects with Caltrans' own quantity
 #    estimates, incl. Bar Reinforcing Steel in pounds).
 #  - CCOP All Projects: server-rendered list of currently advertised contracts.
-# verified = false until the first live collector run on the Mac is reviewed.
+# Verified 2026-11-15: both ran clean in production on 2026-10-22 and
+# 2026-11-15 (owner-approved), so the daily collector includes them.
 [[sources]]
 key = "caltrans-lookahead"
 agency = "Caltrans (24-Month Advertise Look Ahead)"
 platform = "caltrans-lookahead"
-verified = false
+verified = true
 
 [[sources]]
 key = "caltrans-ccop"
 agency = "Caltrans (Contracting Opportunities Portal)"
 platform = "caltrans-ccop"
-verified = false
+verified = true
 
 # Primary territory for the initial dashboard. Sources may be read statewide;
 # leads are kept only when a listed county is one of these.

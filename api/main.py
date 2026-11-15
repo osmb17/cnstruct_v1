@@ -508,6 +508,12 @@ def _init_db_on_startup() -> None:
         except Exception as exc:  # don't take the API down on a migration hiccup
             import logging
             logging.getLogger("cnstruct").warning("DB init failed: %s", exc)
+    try:                                 # daily Bid Search refresh; never blocks boot
+        from api import bid_collector
+        bid_collector.start()
+    except Exception as exc:
+        import logging
+        logging.getLogger("cnstruct").warning("bid collector not started: %s", exc)
 
 
 @app.get("/api/health")

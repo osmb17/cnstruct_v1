@@ -153,6 +153,37 @@ def test_sorting():
         ["2026-11-18", "2026-12-03", "2027-04-27", "2028-08-02"]
 
 
+def test_value_sort_puts_the_biggest_rebar_job_first():
+    vs = dashboard.select(_views(), sort="value")
+    lbs = [v["rebar"]["pounds"] or 0 for v in vs]
+    assert lbs == sorted(lbs, reverse=True) and lbs[0] > 0
+    unknown = [v["structural_concrete_cy"] or 0 for v in vs if not v["rebar"]["pounds"]]
+    assert unknown == sorted(unknown, reverse=True)   # no rebar published: more concrete first
+
+
+def test_collector_runs_about_daily_and_backs_off_after_a_failure():
+    from api import bid_collector as bc
+    now = NOW
+    h = lambda n: now - timedelta(hours=n)                               # noqa: E731
+    assert bc.is_due(None, None, now)                                    # never collected
+    assert not bc.is_due(h(2), h(2), now)                                # fresh
+    assert bc.is_due(h(21), h(21), now)                                  # a day old
+    assert not bc.is_due(h(30), h(1), now)                               # failed an hour ago: wait
+    assert bc.is_due(h(30), h(4), now)
+    assert bc.enabled({}) and not bc.enabled({"CNSTRUCT_BIDS_AUTOCOLLECT": "0"})
+    assert bc.start() is False                                           # no database here
+
+
+def test_only_sources_that_can_run_here_are_collected_automatically():
+    from api import bid_collector as bc
+    conf = cfg.load()
+    assert bc.runnable_keys(conf, {}) == {"caltrans-lookahead", "caltrans-ccop"}      # no mailbox yet
+    mail = {k: "x" for k in ("LEADS_GMAIL_CLIENT_ID", "LEADS_GMAIL_CLIENT_SECRET", "LEADS_GMAIL_REFRESH_TOKEN")}
+    assert bc.runnable_keys(conf, mail) == {"caltrans-lookahead", "caltrans-ccop", "planetbids-email"}
+    # the bot-walled portal scrapers stay off
+    assert not any(s.verified for s in conf.sources if s.platform == "planetbids")
+
+
 def test_review_status_values_are_validated():
     with pytest.raises(ValueError):
         dashboard.set_review(None, "u", 1, "bidding")
@@ -181,6 +212,7 @@ def client(monkeypatch):
     monkeypatch.setattr(dashboard, "fetch", lambda c, user, lead_id=None:
                         calls.setdefault("fetch", []).append(user) or
                         ([_lead(BIDS["caltrans-ccop"]["05-1K680"], lead_id=7)] if lead_id in (None, 7) else []))
+    monkeypatch.setattr(dashboard, "last_collected", lambda c: "2026-11-15T18:18:07+00:00")
     monkeypatch.setattr(dashboard, "set_review", lambda c, user, lid, st:
                         calls.setdefault("review", []).append((user, lid, st)) or lid == 7)
     return TestClient(app), calls, auth
@@ -217,6 +249,9 @@ def test_local_mode_and_review_round_trip(client, monkeypatch):
     r = c.get("/api/bids/opportunities?review=all&sort=deadline")
     assert r.status_code == 200 and r.json()["opportunities"][0]["display_id"] == "05-1K6804"
     assert r.json()["counts"]["all"] == 1 and r.json()["counties"] == ["San Luis Obispo"]
+    assert r.json()["last_collected_at"].startswith("2026-11-15")
+    assert c.get("/api/bids/opportunities").status_code == 200           # default sort: value
+    assert c.get("/api/bids/opportunities?sort=profit").status_code == 422
     assert c.put("/api/bids/opportunities/7/review", json={"status": "interested"}).json() == \
         {"id": 7, "review": "interested"}
     assert calls["review"] == [("local", 7, "interested")]
