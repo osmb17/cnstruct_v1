@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DiagramHotspot } from '../api'
 import type { FormState, FormValue } from '../types'
-import { dragToFieldValue, hotspotToFieldValue, stepFieldValue, type HotspotLimits } from './hotspotValues'
+import { dragToFieldValue, hotspotToFieldValue, scrubToFieldValue, stepFieldValue, type HotspotLimits } from './hotspotValues'
 
 interface Props {
   hotspots: DiagramHotspot[]
@@ -22,6 +22,10 @@ interface Props {
   // nearest choice. Missing entries just mean no clamp.
   limits?: HotspotLimits
 }
+
+// A drag along a dimension line maps inches at the line's own scale, but a
+// line shorter than this counts as this long (2026-11-15).
+const MIN_DRAG_SPAN_PX = 140
 
 export default function DiagramHotspots({ hotspots, values, onCommit, limits }: Props) {
   const [active, setActive] = useState<number | null>(null)
@@ -34,10 +38,13 @@ export default function DiagramHotspots({ hotspots, values, onCommit, limits }: 
   const canvasRef = useRef<HTMLDivElement | null>(null)
 
   function spanPx(spot: DiagramHotspot, el: HTMLElement): number {
-    // the dimension line's drawn length, in the pointer's pixels
+    // the dimension line's drawn length, in the pointer's pixels, floored so
+    // a short line (a 9" T on a small pane) is not over-sensitive: at most
+    // the whole value per MIN_DRAG_SPAN_PX of drag
     const r = el.getBoundingClientRect()
     const d = spot.drag!
-    return d.axis === 'x' ? Math.abs(d.x1 - d.x0) * r.width : Math.abs(d.y1 - d.y0) * r.height
+    const len = d.axis === 'x' ? Math.abs(d.x1 - d.x0) * r.width : Math.abs(d.y1 - d.y0) * r.height
+    return Math.max(len, MIN_DRAG_SPAN_PX)
   }
 
   function dragDelta(spot: DiagramHotspot, ev: { clientX: number; clientY: number }, start: { startX: number; startY: number }): number {
@@ -48,26 +55,36 @@ export default function DiagramHotspots({ hotspots, values, onCommit, limits }: 
     return raw * (dir || 1)
   }
 
+  // Every value drags (owner, 2026-11-15: "be able to drag to increase"):
+  // along its drawn dimension line when the drawing has one, else sideways
+  // as a scrubber. A press that does not move is still a click: type it.
+  function nextValue(spot: DiagramHotspot, ev: { clientX: number; clientY: number },
+                     start: { startX: number; startY: number }): FormValue | null {
+    if (spot.drag && canvasRef.current) {
+      return dragToFieldValue(spot, dragDelta(spot, ev, start), spanPx(spot, canvasRef.current), values, limits)
+    }
+    return scrubToFieldValue(spot, ev.clientX - start.startX, values, limits)
+  }
+
   function onPointerDown(i: number, ev: React.PointerEvent<HTMLButtonElement>) {
     const spot = hotspots[i]
-    if (!spot.drag) return
+    if (spot.mode === 'zone') return
     canvasRef.current = ev.currentTarget.parentElement as HTMLDivElement
     ev.currentTarget.setPointerCapture(ev.pointerId)
     setDrag({ i, startX: ev.clientX, startY: ev.clientY, preview: spot.value })
   }
 
   function onPointerMove(ev: React.PointerEvent<HTMLButtonElement>) {
-    if (!drag || !canvasRef.current) return
-    const spot = hotspots[drag.i]
-    const next = dragToFieldValue(spot, dragDelta(spot, ev, drag), spanPx(spot, canvasRef.current), values, limits)
+    if (!drag) return
+    const next = nextValue(hotspots[drag.i], ev, drag)
     if (next != null) setDrag({ ...drag, preview: String(next) })
   }
 
   function onPointerUp(ev: React.PointerEvent<HTMLButtonElement>) {
-    if (!drag || !canvasRef.current) return
+    if (!drag) return
     const spot = hotspots[drag.i]
     const moved = Math.abs(ev.clientX - drag.startX) + Math.abs(ev.clientY - drag.startY)
-    const next = dragToFieldValue(spot, dragDelta(spot, ev, drag), spanPx(spot, canvasRef.current), values, limits)
+    const next = nextValue(spot, ev, drag)
     setDrag(null)
     if (moved < 3) { open(drag.i); return }            // a click, not a drag: type it
     if (next != null && String(next) !== String(values[spot.field] ?? '')) onCommit(spot.field, next)
@@ -103,14 +120,14 @@ export default function DiagramHotspots({ hotspots, values, onCommit, limits }: 
             width: `${h.w * 100}%`,
             height: `${h.h * 100}%`,
           }}
-          title={h.drag ? `Drag or click to edit ${h.label}` : `Click to edit ${h.label}`}
+          title={h.mode === 'zone' ? `Click to edit ${h.label}` : `Drag or click to edit ${h.label}`}
           aria-label={`Edit ${h.label}, currently ${h.value}`}
-          data-draggable={h.drag ? (h.drag.axis === 'x' ? 'x' : 'y') : undefined}
-          onClick={h.drag ? undefined : () => open(i)}
-          onPointerDown={h.drag ? (e) => onPointerDown(i, e) : undefined}
-          onPointerMove={h.drag ? onPointerMove : undefined}
-          onPointerUp={h.drag ? onPointerUp : undefined}
-          onPointerCancel={h.drag ? () => setDrag(null) : undefined}
+          data-draggable={h.mode === 'zone' ? undefined : (h.drag?.axis === 'y' ? 'y' : 'x')}
+          onClick={h.mode === 'zone' ? () => open(i) : undefined}
+          onPointerDown={h.mode === 'zone' ? undefined : (e) => onPointerDown(i, e)}
+          onPointerMove={h.mode === 'zone' ? undefined : onPointerMove}
+          onPointerUp={h.mode === 'zone' ? undefined : onPointerUp}
+          onPointerCancel={h.mode === 'zone' ? undefined : () => setDrag(null)}
         />
       )).flatMap((btn, i) => {
         const h = hotspots[i]

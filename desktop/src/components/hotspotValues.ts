@@ -12,7 +12,7 @@ import { fmtInches, parseFtInFeet } from '../lib/fmt'
 export type HotspotLimits = Record<string, { min: number | null; max: number | null; choices: string[] | null }>
 
 /** What a drag of `deltaPx` along the dimension line (whose drawn length is
- *  `spanPx`) means for the field, in the field's own unit, snapped to 1/8"
+ *  `spanPx`) means for the field, in the field's own unit, snapped to whole inches
  *  (or to the nearest choice) and clamped to the schema limits. Returns null
  *  when the hotspot has no drag spec or the current value cannot be read. */
 export function dragToFieldValue(
@@ -24,7 +24,8 @@ export function dragToFieldValue(
   const dIn = deltaPx * inchesPerPx
   const cur = currentInches(spot.field, values)
   if (!Number.isFinite(cur)) return null
-  return settleInches(spot.field, cur + dIn, limits)
+  // a drag lands on whole inches (2026-11-15); typing keeps any fraction
+  return settleInches(spot.field, Math.round(cur + dIn), limits)
 }
 
 /** The field's current value in inches (feet-inch text for *_ft fields,
@@ -53,6 +54,36 @@ function settleInches(field: string, nextIn: number, limits?: HotspotLimits): Fo
   if (lim?.min != null) v = Math.max(lim.min, v)
   if (lim?.max != null) v = Math.min(lim.max, v)
   return isIn ? String(Math.round(v * 8) / 8) : fmtInches(v * 12)
+}
+
+/** Pixels of sideways drag per inch on a value with no drawn line to drag
+ *  along (a DEPTH note, a cover callout): 1" every 8 px. A choice field
+ *  (Max Earth Cover 10 / 20, Z-bar C 20 / 24) moves one choice per
+ *  SCRUB_PX_PER_CHOICE. */
+export const SCRUB_PX_PER_INCH = 8
+export const SCRUB_PX_PER_CHOICE = 40
+
+/** A sideways drag of `deltaPx` on a value with no drawn line: the same snap
+ *  and clamp as a line drag, at a fixed rate. Null for a schedule zone or a
+ *  blank / unreadable value (there is nothing to drag from). */
+export function scrubToFieldValue(
+  spot: DiagramHotspot, deltaPx: number, values: FormState,
+  limits?: HotspotLimits,
+): FormValue | null {
+  if (spot.mode === 'zone') return null
+  const cur = currentInches(spot.field, values)
+  if (!Number.isFinite(cur)) return null
+  const isIn = spot.field.endsWith('_in')
+  const lim = limits?.[spot.field]
+  if (lim?.choices && lim.choices.length) {
+    const unit = isIn ? 1 : 12
+    const opts = lim.choices.map(Number).filter(Number.isFinite).sort((a, b) => a - b)
+    const now = cur / unit
+    let i = opts.reduce((best, c, k) => Math.abs(c - now) < Math.abs(opts[best] - now) ? k : best, 0)
+    i = Math.min(opts.length - 1, Math.max(0, i + Math.round(deltaPx / SCRUB_PX_PER_CHOICE)))
+    return String(opts[i])
+  }
+  return settleInches(spot.field, Math.round(cur + deltaPx / SCRUB_PX_PER_INCH), limits)
 }
 
 /** One click of a dimension's step button: 1" (``big``: 1'-0" on a feet
