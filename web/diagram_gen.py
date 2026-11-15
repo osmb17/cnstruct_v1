@@ -8854,37 +8854,185 @@ def _sect_g1() -> bytes | None:
     return _to_png(fig)
 
 
+# Per-cut geometry for the single-box D72B sections drawn from the sheet
+# (web/d72b_g_sections_trace.py). x = (outer L, inner L, inner R, outer R),
+# y = (frame top, slab top, slab bottom); rw = the curb-side wall top where an
+# outlet stub leaves (None: no stub); band = a clean wall run for the H
+# stretch; bars = (left bar line x, right bar line x); dots = (left column x,
+# first dot y, right column x, first dot y); mat = (bar y, dot y); tags = the
+# anchor reading for this cut (which column / line each named zone sits on).
+_G_SECT = {
+    "G3": dict(trace="G3BB", title="SECTION B-B — TYPE G3 (D72B)",
+               x=(228.88, 237.31, 271.05, 279.49), y=(233.57, 306.95, 318.20), rw=279.65, ylt=246.4,
+               stub_x=279.49, band=272.0, bars=(233.19, 274.40),
+               dots=(232.12, 238.31, 275.47, 233.69), mat=(312.65, 311.57),
+               h_ext=(309.65, (233.57, 306.95, 318.20)), out=(299.31, 278.0, 302.1, '6" MAX'),
+               tags=dict(wall_upper=("R", 1), wall_lower=("L", -1), wall_perimeter=("Rline", "low"),
+                         wall_left=("Lline", "mid"), curb=("Ldot0",), floor=("matR",), floor_across=("matrun",))),
+    "G5": dict(trace="G5DD", title="SECTION D-D — TYPE G5 (D72B)",
+               x=(523.92, 532.35, 566.09, 574.53), y=(231.00, 304.99, 316.24), rw=277.33, ylt=232.4,
+               stub_x=574.53, band=270.0, bars=(528.23, 569.44),
+               dots=(527.16, 245.30, 570.51, 231.73), mat=(310.69, 309.61),
+               h_ext=(604.69, (231.00, 304.99, 316.24)), out=(595.36, 288.9, 300.0, '6" MAX'),
+               tags=dict(wall_upper=("R", 1), wall_lower=("L", -1), wall_perimeter=("Rline", "low"),
+                         curb=("curbdot", 536.81, 236.04), curb_splice=("typed", 533.9, 241.6),
+                         floor=("matR",), floor_across=("matrun",))),
+    "G6": dict(trace="G6EE", title="SECTION E-E — TYPE G6 (D72B)",
+               x=(676.85, 685.29, 719.03, 727.46), y=(264.05, 337.90, 349.14), rw=None, ylt=261.8,
+               stub_x=None, band=300.0, bars=(681.17, 722.37),
+               dots=(680.09, 271.10, 723.44, 267.06), mat=(343.59, 342.51),
+               h_ext=(748.01, (264.05, 337.90, 349.14)), out=(739.3, 322.8, 333.9, '6"'),
+               tags=dict(wall_upper=("L", 1), wall_right=("Rline", "mid"), floor=("matR",), floor_across=("matrun",))),
+}
+
+
+def _sect_g_sheet(gt: str) -> bytes | None:
+    """G3 B-B / G5 D-D / G6 E-E (D72B), from the sheet's own linework
+    (2026-11-14, replacing the label overlays on the traced g3B-B / g5sectiond-d
+    / g6sectione-e PNGs). Same mechanics as _sect_g1: T moves the wall
+    faces, H opens a band in the wall run, the outlet stub (G3, G5) rides with
+    the floor, end-on bars re-spaced from the rule spacings. The anchors keep
+    each cut's approved reading (see _G_SECT[..]["tags"])."""
+    from web import d72b_g_sections_trace as _tr
+    G = _G_SECT[gt]; TR = getattr(_tr, G["trace"])
+    t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 6.0)))
+    try:
+        h_ft = float(_LIVE_PARAMS.get("y_dim_ft") or 6.5)
+    except (TypeError, ValueError):
+        h_ft = 6.5
+    h_in = h_ft * 12.0
+    XLO, XLI, XRI, XRO = G["x"]; Y_TOP, Y_SLAB, Y_BOT = G["y"]
+    S_PT = (XRI - XLI) / 24.0
+    H_SHEET = (Y_SLAB - Y_TOP) / S_PT
+    dT = (t_in - 6.0) * S_PT
+    dH = (h_in - H_SHEET) * S_PT
+    Y_BAND = G["band"]
+    K = 10.0
+    def P(x, y):
+        if x < XLI - 0.05: x -= dT
+        elif x > XRI + 0.05: x += dT
+        if y > Y_BAND: y += dH
+        return (x * K, y * K)
+    def is_stub(pts):
+        if G["stub_x"] is None: return False
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        return min(xs) > G["stub_x"] - 0.3 and max(xs) > G["stub_x"] + 0.3 and Y_TOP + 30 < min(ys) and max(ys) < Y_SLAB + 1
+    def PP(pts):
+        if is_stub(pts):
+            return [((x + dT) * K, (y + dH) * K) for x, y in pts]
+        return [P(x, y) for x, y in pts]
+    x0, x1, y0, y1 = XLO - dT, XRO + dT, Y_TOP - (14.0 if gt == "G6" else 0.0), Y_BOT + dH
+    fig, ax = _pl_setup((x1 - x0 + 96) * K, (y1 - y0 + 60) * K, G["title"])
+    ax.set_xlim((x0 - 46) * K, (x1 + 50) * K); ax.set_ylim((y1 + 30) * K, (y0 - 30) * K)
+    # concrete: both walls to the slab, the curb-side wall only above the outlet opening
+    rw = G["rw"]; YLT = G["ylt"]
+    if rw is None:
+        _pl_fill(ax, [P(XLO, YLT), P(XLI, YLT), P(XLI, Y_SLAB), P(XRI, Y_SLAB), P(XRI, Y_TOP),
+                      P(XRO, Y_TOP), P(XRO, Y_BOT), P(XLO, Y_BOT)])
+    else:
+        _pl_fill(ax, [P(XLO, YLT), P(XLI, YLT), P(XLI, Y_SLAB), P(XRI, Y_SLAB), P(XRI, Y_BOT), P(XLO, Y_BOT)])
+        _pl_fill(ax, [P(XRI, Y_SLAB), P(XRO, Y_SLAB), P(XRO, Y_BOT), P(XRI, Y_BOT)])
+        _pl_fill(ax, [P(XRI, Y_TOP), P(XRO, Y_TOP), P(XRO, rw), P(XRI, rw)])
+    def glyph(pts):
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        return max(xs) < XLO - 2.0 and max(xs) - min(xs) < 12 and max(ys) - min(ys) < 12
+    for pts in TR["lines"]:
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        if glyph(pts):
+            continue                       # lettering the word mask missed
+        if is_stub(pts):
+            _pl_ln(ax, PP(pts), _PL_LW, z=3.5); continue
+        _pl_ln(ax, PP(pts), _PL_LW if (max(xs) - min(xs) > 30 or max(ys) - min(ys) > 30) else _PL_MED)
+    for pts in TR["hidden"]:
+        _pl_ln(ax, PP(pts), _PL_HID, ls=_PL_DASH)
+    def dots(pts):
+        ax.scatter([q[0] for q in pts], [q[1] for q in pts], s=24, color=_REBAR,
+                   edgecolors="white", linewidths=0.5, zorder=6)
+    for pts in TR["bars"]:
+        if len(pts) >= 7 and max(p[0] for p in pts) - min(p[0] for p in pts) > 15:
+            continue                       # the sheet's detail bubble, not steel
+        ax.plot([P(x, y)[0] for x, y in pts], [P(x, y)[1] for x, y in pts], color=_REBAR, lw=1.9,
+                solid_capstyle="round", solid_joinstyle="round", zorder=5)
+    def wall_dots(x_sheet, y_first, y_end):
+        ys, y = [], y_first
+        while y < y_first + 24.0 * S_PT - 0.1:
+            ys.append(y); y += 6.0 * S_PT
+        while y < y_end:
+            ys.append(y); y += 6.0 * S_PT
+        dots([(P(x_sheet, 0)[0], yy * K) for yy in ys])
+        return ys
+    xl_d, yl_d, xr_d, yr_d = G["dots"]
+    left = wall_dots(xl_d, yl_d, Y_SLAB + dH - 1.5)
+    right = wall_dots(xr_d, yr_d, (rw if rw is not None else Y_SLAB) + dH - 1.0)
+    # the curb-top dots the sheet draws beside the fillet / dowel (G5, G6) stay as drawn
+    extra = [(x, y) for x, y in TR["dots"] if abs(x - xl_d) > 1.0 and abs(x - xr_d) > 1.0 and y < G["mat"][1] - 2.0]
+    dots([P(x, y) for x, y in extra])
+    mat = sorted(x for x, y in TR["dots"] if abs(y - G["mat"][1]) < 0.5)
+    dots([P(x, G["mat"][1]) for x in mat])
+    # -- anchors ----------------------------------------------------------------------
+    xl, xr = P(xl_d, 0)[0], P(xr_d, 0)[0]
+    lb, rb = P(G["bars"][0], 0)[0], P(G["bars"][1], 0)[0]
+    lower_l = [yy for yy in left if yy > yl_d + 24.0 * S_PT]
+    lower_r = [yy for yy in right if yy > yr_d + 24.0 * S_PT]
+    def col(side): return (xl, left) if side == "L" else (xr, right)
+    for name, spec in G["tags"].items():
+        kind = spec[0]
+        if kind in ("L", "R"):
+            x, ys = col(kind); i = spec[1]
+            zone(ax, name, x, ys[i] * K, kind="dot", approach="left" if kind == "L" else "right")
+        elif kind in ("Lline", "Rline"):
+            side = kind[0]
+            # the bar line between two end-on dots below the top band; at a
+            # short H the lower run may hold one dot or none, then use the
+            # whole column (the line is continuous either way)
+            ys = lower_l if side == "L" else lower_r
+            if len(ys) < 2:
+                ys = left if side == "L" else right
+            if spec[1] == "low":
+                j = max(1, len(ys) - 2)
+            else:
+                j = max(1, len(ys) // 2)
+            y_run = (ys[j - 1] + ys[j]) / 2 if len(ys) > 1 else ys[0] + 1.5 * S_PT
+            zone(ax, name, lb if side == "L" else rb, y_run * K, kind="vline",
+                 approach="left" if side == "L" else "right")
+        elif kind == "Ldot0":
+            zone(ax, name, xl, left[0] * K, kind="dot", approach="left")
+        elif kind == "curbdot":
+            zone(ax, name, *P(spec[1], spec[2]), kind="dot", approach="above")
+        elif kind == "typed":
+            zone(ax, name, *P(spec[1], spec[2]))
+        elif kind == "matR":
+            zone(ax, name, *P(mat[-1], G["mat"][1]), kind="dot", approach="below", label_shift=24.0)
+        elif kind == "matrun":
+            c = len(mat) // 2
+            zone(ax, name, *P((mat[c - 1] + mat[c]) / 2, G["mat"][0]), kind="hline", approach="below")
+    # -- dimensions at the sheet's own positions ------------------------------------------
+    FS = 11.0
+    T = _in8(t_in)
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
+    Xp = lambda x: P(x, 0)[0]; Yv = lambda y: P(0, y)[1]
+    for x in (XLO, XLI, XRI, XRO): _pl_ext(ax, [(Xp(x), (y1 + 1.5) * K), (Xp(x), (y1 + 20.0) * K)])
+    yd = (y1 + 17.5) * K
+    _pl_dim_h(ax, Xp(XLO), Xp(XLI), yd, f"T = {T}", hs_t, outside=True, fs=FS)
+    _pl_dim_h(ax, Xp(XLI), Xp(XRI), yd, "2'-0\"", fs=FS)
+    _pl_dim_h(ax, Xp(XRI), Xp(XRO), yd, T, hs_t, outside=True, fs=FS)
+    xh_s, (yt, ys_, yb) = G["h_ext"]
+    for y in (yt, ys_, yb): _pl_ext(ax, [P(XRO + 1.5, y), P(xh_s + 4.0, y)])
+    xh = Xp(xh_s)
+    _pl_dim_v(ax, xh, Yv(yt), Yv(ys_), f"H = {fmt_inches(h_in)}",
+              _hs("y_dim_ft", label="H", value=_fmt_dim_value("y_dim_ft", h_ft)), side=1, fs=FS)
+    _pl_dim_v(ax, xh, Yv(ys_), Yv(yb), "8\"", outside=True, side=1, fs=FS)
+    if G["out"]:
+        xo, ya, yb2, txt = G["out"]
+        _pl_ext(ax, [P(XRO + 1.5, ya), P(xo + 3.0, ya)]); _pl_ext(ax, [P(XRO + 1.5, yb2), P(xo + 3.0, yb2)])
+        _pl_dim_v(ax, Xp(xo), Yv(ya), Yv(yb2), txt, side=-1, fs=9.5)
+    _pl_text(ax, Xp(XLO) - 60, Yv(Y_SLAB) + 30, ["OPTIONAL", "CONST JT"], ha="right", fs=10)
+    _pl_leader(ax, (Xp(XLO) - 54, Yv(Y_SLAB) + 42), (Xp(XLO) - 40, Yv(Y_SLAB) + 42), (Xp(XLO) - 2, Yv(Y_SLAB) + 3))
+    return _to_png(fig)
+
+
 def _sect_g3() -> bytes | None:
-    # Placement per Dane's marked-up G3 B-B (2026-08-30): 401 (top 2') into
-    # the RIGHT wall, 301 (below 2') into the LEFT, 302 (verticals, not curb
-    # side) on the right vertical below the top course. The curb is the left
-    # wall, so 303 (curb-side verticals) is the left vertical and CH (the
-    # curb horizontals) is the dot up in the curb itself. Same cut as G1's
-    # A-A, so the mat splits the same way: 2'-6" bars are the floor line,
-    # 3'-6" bars the dots. Dot columns x 0.105 (left) / 0.574 (right);
-    # curb dots (0.071, 0.933) and (0.105, 0.862); floor row y 0.240.
-    return _section_overlay(
-        "g3B-Bdrawing.png", "SECTION B-B — TYPE G3 (D72B)",
-        hy=(0.904, 0.279), fy=(0.279, 0.184), by=0.053,
-        bx=((0.070, 0.162), (0.162, 0.526), (0.526, 0.618)),
-        interior="2'-0\"", floor="8\"",
-        # Waldo's G3 markup (2026-09-12) confirms the walls and moves 301 to
-        # the LOWEST left dot, just above the floor: marks go down the wall
-        # as their numbers do -- 401 at the top, 302 mid, 301 at the foot.
-        anchors={
-            "wall_right":     (0.574, 0.701),   # right wall dot
-        },
-        # The same targets, resolved on the ink so each carries its kind and
-        # approach (PROPOSED 2026-09-19): bar lines at x 0.117 (curb wall)
-        # and 0.562 (right wall) with their dots beside them, the floor bar
-        # line at y 0.231 with the mat dots just above it.
-        extra_zones=[("wall_upper",     ("dot_in", 0.56, 0.82, 0.59, 0.85, 0, "from:right")),
-                     ("wall_lower",     ("dot_in", 0.09, 0.36, 0.12, 0.39, 0, "from:left")),
-                     ("wall_perimeter", ("vline",  0.562, 0.605, 0.008, "from:right")),
-                     ("wall_left",      ("vline",  0.117, 0.617, 0.008, "from:left")),
-                     ("curb",           ("dot_in", 0.06, 0.92, 0.085, 0.945, 0, "from:left")),
-                     ("floor",          ("dot_in", 0.20, 0.225, 0.60, 0.255, -1, "from:below", "label:+24")),
-                     ("floor_across",   ("hline",  0.315, 0.231, 0.008, "from:below"))])
+    return _sect_g_sheet("G3")
 
 
 def _sect_g2(*, height_field="wall_height_ft", height_letter="H",
@@ -8966,55 +9114,11 @@ def _sect_g2(*, height_field="wall_height_ft", height_letter="H",
 
 
 def _sect_g5() -> bytes | None:
-    # Same reading as G3: 401 right wall, 301 left, 302 on the right vertical.
-    # The curb is the left wall again, with two things in it: CH, the curb
-    # horizontals, are the dots inside the curb block, and 303, the offset
-    # splice dowel, is the diagonal bar running from the wall vertical up
-    # into the curb (x 0.114 -> 0.187 over y 0.78 -> 0.84). Dot columns
-    # x 0.076 (left) / 0.561 (right); curb dots (0.095, 0.860) and
-    # (0.186, 0.860); floor row y 0.238.
-    return _section_overlay(
-        "g5sectiond-d.png", "SECTION D-D — TYPE G5 (D72B)",
-        hy=(0.902, 0.278), fy=(0.278, 0.183), by=0.052,
-        bx=((0.040, 0.134), (0.134, 0.512), (0.512, 0.607)),
-        interior="2'-0\"", floor="8\"",
-        # Waldo's G5 markup (2026-09-12): 401 at the fourth right dot, 302 at
-        # the foot of the right vertical, 301 at the LOWEST left dot. "As
-        # marks go down so should the dots": 401 high, 302 mid, 301 low.
-        anchors={
-            "wall_left":      (0.076, 0.610),   # left vertical, between dots
-            "curb_splice":    (0.150, 0.810),   # 303 CS, on the dowel (diagonal)
-            "wall_right":     (0.562, 0.761),   # right wall dot
-        },
-        # The same targets as Waldo's markup, resolved on the ink so each
-        # carries its kind (dot tips stop at the dot edge, line tips land on
-        # a clean run) and its approach (PROPOSED 2026-09-19): the right
-        # wall's bar line runs at x 0.550 with its dots just right of it, the
-        # floor bar line at y 0.228 with the mat dots just above it.
-        extra_zones=[("wall_upper",     ("dot_in", 0.55, 0.68, 0.575, 0.71, 0, "from:right")),
-                     ("wall_lower",     ("dot_in", 0.06, 0.36, 0.09, 0.385, 0, "from:left")),
-                     ("wall_perimeter", ("vline",  0.550, 0.592, 0.008, "from:right")),
-                     ("curb",           ("dot_in", 0.17, 0.85, 0.20, 0.87, 0, "from:above")),
-                     ("floor",          ("dot_in", 0.35, 0.225, 0.45, 0.25, 0, "from:below")),
-                     ("floor_across",   ("hline",  0.170, 0.228, 0.008, "from:below")),
-                     ("curb_splice",    0.150, 0.810)])
+    return _sect_g_sheet("G5")
 
 
 def _sect_g6() -> bytes | None:
-    # E-E is cut across the 2'-0" width: both LONG walls in section (bar
-    # line at x 0.096 / 0.616, dots beside it), the floor bar line at
-    # y 0.207 with the mat dots just above it. No top slab, hoop or pipe
-    # steel is drawn, so those families carry no mark here. (PROPOSED
-    # 2026-09-19.)
-    return _section_overlay(
-        "g6sectione-e.png", "SECTION E-E — TYPE G6 (D72B)",
-        hy=(0.805, 0.250), fy=(0.250, 0.166), by=0.050,
-        bx=((0.042, 0.149), (0.149, 0.574), (0.574, 0.680)),
-        interior="2'-0\"", floor="8\"",
-        extra_zones=[("wall_upper",   ("dot_in", 0.07, 0.44, 0.095, 0.47, 0, "from:left")),
-                     ("wall_right",   ("vline",  0.616, 0.50, 0.008, "from:right")),
-                     ("floor",        ("dot_in", 0.20, 0.20, 0.62, 0.23, -1, "from:below")),
-                     ("floor_across", ("hline",  0.215, 0.207, 0.008, "from:below"))])
+    return _sect_g_sheet("G6")
 
 
 def _sect_g2_expanded() -> bytes | None:
