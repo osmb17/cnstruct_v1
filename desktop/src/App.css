@@ -1690,6 +1690,47 @@ table.barlist .shape-img {
   white-space: nowrap;
   pointer-events: none;
 }
+/* Step buttons beside an editable dimension: hidden until its label is
+   hovered or focused (always shown on touch screens), one increment a click. */
+.diagram-hotspot-steps {
+  position: absolute;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 3px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.diagram-hotspot-steps.is-tall { flex-direction: column; justify-content: center; }
+.diagram-hotspot:hover + .diagram-hotspot-steps,
+.diagram-hotspot:focus-visible + .diagram-hotspot-steps,
+.diagram-hotspot.is-open + .diagram-hotspot-steps,
+.diagram-hotspot-steps:hover,
+.diagram-hotspot-steps:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .diagram-hotspot-steps { opacity: 1; pointer-events: auto; }
+}
+.diagram-hotspot-step {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--accent, #2563eb);
+  border-radius: 5px;
+  background: var(--panel, #fff);
+  color: var(--accent, #2563eb);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+.diagram-hotspot-step:hover:not(:disabled) { background: var(--accent, #2563eb); color: #fff; }
+.diagram-hotspot-step:disabled { opacity: 0.35; cursor: default; }
 .diagram-hotspot-editor {
   position: absolute;
   z-index: 8;
