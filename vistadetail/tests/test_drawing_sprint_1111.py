@@ -254,7 +254,12 @@ class TestLeaderInkAndCollisions:
         assert {"WDA", "WD2", "WDO"} <= tagged["Section B-B (D85)"]
 
     # (overrides, collision budget). main @ 8758e31 had 29 at the defaults.
-    TYPE_E = [({}, 4), ({"wall_height_ft": 5.0}, 4),
+    # 5 ft: 5, not 4 (raised 2026-11-15, owner's OK). The 4 was counted with
+    # matplotlib 3.9.4; the pinned test env (requirements-test.lock, 3.11.2)
+    # lays the same sheet out with 5. Each anchor moves a few hundredths of a
+    # point between the two, enough to flip three tag placements. Same drawing,
+    # no leader moved; production installs matplotlib unpinned.
+    TYPE_E = [({}, 4), ({"wall_height_ft": 5.0}, 5),
               ({"wall_height_ft": 12.0, "wall_length_ft": 16.0}, 10),
               ({"box_config": "Multiple"}, 4)]
 
