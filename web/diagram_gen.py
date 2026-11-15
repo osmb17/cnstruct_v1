@@ -10077,17 +10077,423 @@ _D80_SMALL_SPAN_ZONES = [
 ]
 
 
+# ── D80 / D81 TYPICAL SECTIONS from the sheet's own linework (2026-11-14) ─────
+# web/d80_d81_box_sections_trace.py. Each sheet prints two half sections
+# (spans 4'-8' and 10'-14'); the drawer picks the one the span belongs to and
+# replays it point for point. Live: S opens a band in the slab run (the
+# centreline / centre wall rides with it), H a band in the wall run; end-on
+# bars are re-spaced along every stretched run. The sheet draws the wall and
+# slab thicknesses schematically (not to the span's scale), so they stay as
+# drawn and T1 / T2 / T3, B and Bm print from the D80 / D81 tables on the
+# sheet's own dimension lines. The paving notch (D80 Note 5), dashed on the
+# sheet, is drawn solid only when the job has one.
+
+_BOX_VIEWS = {
+    "S48":   dict(wall="L", XO=286.71, XI=299.83, XC=348.00, YT=356.35, YS=369.47,
+                  YI=((299.83, 459.44), (348.00, 459.44)), XB=330.0, YB=438.0, SPT=1.0,
+                  half=True),
+    "S1014": dict(wall="R", XO=490.00, XI=477.63, XC=410.15, YT=338.95, YS=349.63,
+                  YI=((410.15, 470.52), (477.63, 470.52)), XB=440.0, YB=412.0,
+                  SPT=67.48 / 72.0, half=True),
+    "D48":   dict(wall="L", XO=92.28, XI=100.72, XCW=190.69, XC=193.50, YT=394.03,
+                  YS=402.00, YI=((100.72, 490.10), (190.69, 491.97)), XB=146.0, YB=446.0,
+                  SPT=89.97 / 96.0, half=False),
+    "D1014": dict(wall="R", XO=452.70, XI=442.58, XCW=316.62, XC=313.62, YT=388.44,
+                  YS=398.19, YI=((316.62, 506.15), (442.58, 503.53)), XB=380.0, YB=452.0,
+                  SPT=125.96 / 144.0, half=False),
+}
+
+_BOX_TINT = {
+    "S48":   ([(286.71, 356.35), (348.0, 356.35), (348.0, 369.47), (301.24, 369.47), (299.83, 370.88),
+               (299.83, 459.44), (348.0, 459.44), (348.0, 472.29), (286.71, 472.29)], None),
+    "S1014": ([(490.0, 338.95), (410.15, 338.95), (410.15, 349.63), (476.78, 349.63), (477.63, 350.48),
+               (477.63, 470.52), (410.15, 470.52), (410.15, 482.89), (490.0, 482.89)], None),
+    "D48":   ([(92.28, 394.03), (193.5, 394.03), (193.5, 501.89), (92.28, 499.72)],
+              [(100.72, 402.7), (101.42, 402.0), (189.98, 402.0), (190.69, 402.7), (190.69, 491.97),
+               (100.72, 490.1)]),
+    "D1014": ([(313.62, 388.44), (452.7, 388.44), (452.7, 513.44), (313.62, 516.34)],
+              [(316.62, 398.75), (317.18, 398.19), (442.02, 398.19), (442.58, 398.75),
+               (442.58, 503.53), (316.62, 506.15)]),
+}
+_BOX_NOTCH_TINT = {
+    "S48":   [(275.46, 378.85), (286.71, 378.85), (286.71, 412.59), (275.46, 401.34)],
+    "S1014": [(490.0, 352.45), (496.75, 352.45), (496.75, 365.94), (490.0, 372.69)],
+}
+
+
+def _box_trace(key: str) -> dict:
+    from web import d80_d81_box_sections_trace as _tr
+    return getattr(_tr, key)
+
+
+def _box_drag_as(spot_field_inches: float):
+    """Re-scale the last drawn dimension's drag spec: an S/2 line edits the
+    whole span, so one line-length of drag is a full span, not S/2."""
+    if _PENDING_TAGS:
+        art = _PENDING_TAGS[-1][0]
+        dl = getattr(art, "_cn_dimline", None)
+        if dl:
+            art._cn_dimline = (dl[0], dl[1], spot_field_inches, dl[3])
+
+
+def _box_half_png(key: str, *, span_ft: float, height_ft: float, vals: dict, live: bool,
+                  title: str, notch: bool = False, zones=(), cover_ft=None) -> bytes:
+    """One D80 / D81 half section replayed from the sheet. ``vals`` carries the
+    table values (T1, T2, T3, B, Bm); ``live`` stretches S and H and writes the
+    job's numbers (False: the sheet's letters at the sheet's size). ``zones``
+    is a list of (name, kind, (x, y) sheet point or 'dot:<group>:<index>',
+    approach)."""
+    TR = _box_trace(key)
+    G = _BOX_VIEWS[key]
+    S = G["SPT"]
+    (xa, ya), (xb_, yb_) = G["YI"]
+    yi_at = lambda x: ya + (yb_ - ya) * (x - xa) / (xb_ - xa)
+    span_in, h_in = span_ft * 12.0, height_ft * 12.0
+    if live:
+        if G["half"]:
+            dS = span_in / 2.0 * S - abs(G["XC"] - G["XI"])
+        else:
+            dS = span_in * S - abs(G["XCW"] - G["XI"])
+        dH = h_in * S - (yi_at(G["XI"]) - G["YS"])
+    else:
+        dS = dH = 0.0
+    K = 10.0
+    XB, YB = G["XB"], G["YB"]
+
+    def P(x, y):
+        return ((x + (dS if x > XB else 0.0)) * K, (y + (dH if y > YB else 0.0)) * K)
+
+    use_notch = notch and bool(TR["notch_lines"])
+    lines = TR["lines"] + (TR["notch_lines"] if use_notch else [])
+    bars = TR["bars"] + (TR["notch_bars"] if use_notch else [])
+    pts = [P(x, y) for p in lines + bars for x, y in p]
+    xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    padl = 70 if (G["wall"] == "R" and not G["half"]) else 46
+    padr = 30 if (G["wall"] == "R" and not G["half"]) else 64
+    fig, ax = _pl_setup((x1 - x0) + (padl + padr) * K, (y1 - y0) + 80 * K, title)
+    ax.set_xlim(x0 - padl * K, x1 + padr * K); ax.set_ylim(y1 + 46 * K, y0 - 34 * K)
+    outer, inner = _BOX_TINT[key]
+    _pl_fill(ax, [P(*q) for q in outer])
+    if inner:
+        _pl_fill(ax, [P(*q) for q in inner], color="white", z=1.5)
+    if use_notch and key in _BOX_NOTCH_TINT:
+        _pl_fill(ax, [P(*q) for q in _BOX_NOTCH_TINT[key]])
+    for p in lines:
+        px = [q[0] for q in p]; py = [q[1] for q in p]
+        big = max(max(px) - min(px), max(py) - min(py)) > 25
+        _pl_ln(ax, [P(*q) for q in p], _PL_LW if big else _PL_MED)
+    for p in TR["hidden"]:
+        _pl_ln(ax, [P(*q) for q in p], _PL_HID, ls=_PL_DASH)
+    for p in bars:
+        q = [P(*a) for a in p]
+        ax.plot([a for a, _ in q], [b for _, b in q], color=_REBAR, lw=1.7,
+                solid_capstyle="round", solid_joinstyle="round", zorder=5)
+    # -- end-on bars: slab rows and wall columns re-spaced across the bands ----
+    xl, xr = sorted((G["XI"], G.get("XCW", G["XC"])))
+    wall_x = sorted((G["XO"], G["XI"]))
+    cw = (sorted((G["XCW"], G["XC"])) if "XCW" in G else None)
+    slope = (yb_ - ya) / (xb_ - xa)
+    # rows of a slab cluster on y (less the invert's 48:1 slope), columns of a
+    # wall on x; a new row / column starts at a gap over 1.4 pt
+    raw: dict = {}
+    loose = []
+    for x, y in TR["dots"] + (TR["notch_dots"] if use_notch else []):
+        if xl + 0.6 < x < xr - 0.6:
+            row = "roof" if y < (G["YS"] + yi_at(x)) / 2 else "inv"
+            r = y - (slope * (x - xa) if row == "inv" else 0.0)
+            raw.setdefault(("r", row), []).append((r, x, y))
+        elif wall_x[0] - 0.2 <= x <= wall_x[1] + 0.2 and G["YS"] + 1.5 < y < yi_at(x) - 1.5:
+            raw.setdefault(("c", "wall"), []).append((x, x, y))
+        elif cw and cw[0] - 0.3 <= x <= cw[1] + 0.3 and G["YS"] + 1.5 < y < yi_at(x) - 1.5:
+            raw.setdefault(("c", "centre"), []).append((x, x, y))
+        else:
+            loose.append((x, y))
+    groups: dict = {}
+    for (kind_, name_), items in raw.items():
+        items.sort()
+        n, prev = 0, None
+        for r, x, y in items:
+            if prev is not None and r - prev > 1.4:
+                n += 1
+            prev = r
+            groups.setdefault((kind_, name_, n), []).append((x, y))
+    placed = {}
+    dots = [P(x, y) for x, y in loose]
+    for gk, g in groups.items():
+        g.sort(key=lambda q: q[0] if gk[0] == "r" else q[1])
+        if len(g) >= 2 and live:
+            gaps = sorted(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(g, g[1:]))
+            pitch = gaps[len(gaps) // 2] * K
+            pts_ = _junc_respace([P(*q) for q in g], pitch)
+        else:
+            pts_ = [P(*q) for q in g]
+        placed[gk] = pts_
+        dots += pts_
+    ax.scatter([d[0] for d in dots], [d[1] for d in dots], s=20, color=_REBAR,
+               edgecolors="white", linewidths=0.5, zorder=6)
+    # -- dimensions -------------------------------------------------------------
+    for d in _BOX_DIMS[key](G, vals, span_ft, height_ft, live):
+        kind = d[0]
+        if kind == "h":
+            _, xa_, xb2, yy, txt, spot, kw, ext = d
+            for x_, (e0, e1) in ext:
+                _pl_ext(ax, [P(x_, e0), P(x_, e1)])
+            _pl_dim_h(ax, P(xa_, yy)[0], P(xb2, yy)[0], P(xa_, yy)[1], txt, spot, **kw)
+        elif kind == "v":
+            _, xx, ya_, yb2, txt, spot, kw, ext = d
+            for y_, (e0, e1) in ext:
+                _pl_ext(ax, [P(e0, y_), P(e1, y_)])
+            _pl_dim_v(ax, P(xx, ya_)[0], P(xx, ya_)[1], P(xx, yb2)[1], txt, spot, **kw)
+        if live and spot and spot.get("field") == "span_ft" and G["half"]:
+            _box_drag_as(span_in)
+    if cover_ft is not None and live:
+        _hot(ax, x0 - padl * K + 20, y1 + 30 * K, f"Max Earth Cover = {int(cover_ft)}'-0\"",
+             _hs("max_earth_cover_ft", label="Max earth cover", value=str(int(cover_ft))),
+             ha="left", va="top", fontsize=10, color=_LABEL, fontweight="bold", zorder=6)
+    # -- anchors ------------------------------------------------------------------
+    def find(spec):
+        if isinstance(spec, tuple) and len(spec) == 5:     # (x0, y0, x1, y1, t) on a bar
+            ax_, ay_ = P(spec[0], spec[1]); bx_, by_ = P(spec[2], spec[3]); t = spec[4]
+            return (ax_ + (bx_ - ax_) * t, ay_ + (by_ - ay_) * t)
+        if isinstance(spec, tuple):
+            return P(*spec)
+        _, grp, idx = spec.split(":")
+        kind_, name_, sel = grp.split("/")
+        cand = [v for k, v in placed.items() if k[0] == kind_ and k[1] == name_]
+        cand.sort(key=lambda g: g[0][1] if kind_ == "r" else g[0][0])
+        g = cand[int(sel)]
+        return g[int(idx)]
+    for name, kind, spec, frm, *extra in zones:
+        x, y = find(spec)
+        zone(ax, name, x, y, kind=kind, approach=frm,
+             label_shift=(extra[0] if extra else None))
+    return _to_png(fig)
+
+
+def _bd(kind, a, b, c, txt, spot=None, ext=(), **kw):
+    return (kind, a, b, c, txt, spot, kw, ext)
+
+
+def _box_dims_s48(G, v, span_ft, height_ft, live):
+    L = lambda k: (f"{k} = {_fmt_dim(v[k])}" if live else k)
+    sp = _fmt_dim_value("span_ft", span_ft); hv = _fmt_dim_value("height_ft", height_ft)
+    hs_s = _hs("span_ft", label="Span", value=sp) if live else None
+    hs_h = _hs("height_ft", label="Height", value=hv) if live else None
+    return [
+        _bd("h", 290.46, 323.22, 351.15, L("B"), ext=((290.46, (349.6, 359.6)), (323.22, (349.6, 357.7))), fs=10.0),
+        _bd("v", 360.24, 356.35, 369.47, L("T1"), ext=((356.35, (350.4, 361.8)), (369.47, (350.4, 361.8))), outside=True, side=1, fs=10.0),
+        _bd("v", 360.24, 459.44, 472.29, L("T3"), ext=((459.44, (350.4, 361.8)), (472.29, (350.4, 361.8))), outside=True, side=1, fs=10.0),
+        _bd("v", 340.0, 369.47, 459.44, f"H = {_fmt_dim(height_ft * 12)}" if live else "H", hs_h, side=-1, fs=10.5),
+        _bd("h", 290.46, 323.42, 491.42, L("B"), ext=((290.46, (469.3, 493.0)), (323.42, (471.2, 493.0))), fs=10.0),
+        _bd("h", 286.71, 299.82, 500.04, L("T2"), ext=((286.71, (474.7, 501.6)), (299.82, (492.4, 501.6))), outside=True, fs=10.0),
+        _bd("h", 299.82, 348.0, 500.04, f"S/2 = {_fmt_dim(span_ft * 6)}" if live else "S/2", hs_s,
+            ext=((348.0, (474.7, 501.6)),), fs=10.5),
+        _bd("h", 299.83, 322.28, 382.16, f"S/4 = {_fmt_dim(span_ft * 3)}" if live else "S/4",
+            ext=((322.28, (367.4, 383.7)),), fs=9.0),
+        _bd("v", 276.45, 448.2, 459.44, '6"', ext=((448.2, (274.9, 284.4)), (459.44, (274.9, 284.4))), outside=True, side=-1, fs=9.5),
+    ]
+
+
+def _box_dims_s1014(G, v, span_ft, height_ft, live):
+    L = lambda k: (f"{k} = {_fmt_dim(v[k])}" if live else k)
+    sp = _fmt_dim_value("span_ft", span_ft); hv = _fmt_dim_value("height_ft", height_ft)
+    hs_s = _hs("span_ft", label="Span", value=sp) if live else None
+    hs_h = _hs("height_ft", label="Height", value=hv) if live else None
+    return [
+        _bd("h", 448.39, 487.75, 329.03, L("B"), ext=((448.39, (327.5, 338.1)), (487.75, (327.5, 339.1))), fs=10.0),
+        _bd("v", 400.22, 338.95, 349.63, L("T1"), ext=((338.95, (398.6, 407.6)), (349.63, (398.6, 407.6))), outside=True, side=-1, fs=10.0),
+        _bd("v", 398.99, 470.52, 482.89, L("T3"), ext=((470.52, (397.4, 408.6)), (482.89, (397.4, 408.6))), outside=True, side=-1, fs=10.0),
+        _bd("v", 420.0, 349.63, 470.52, f"H = {_fmt_dim(height_ft * 12)}" if live else "H", hs_h, side=1, fs=10.5),
+        _bd("h", 443.59, 487.75, 493.87, L("B"), ext=((443.59, (484.4, 495.4)), (487.75, (483.3, 495.4))), fs=10.0),
+        _bd("h", 410.15, 477.66, 504.75, f"S/2 = {_fmt_dim(span_ft * 6)}" if live else "S/2", hs_s,
+            ext=((410.15, (487.3, 506.3)), (477.66, (495.8, 506.3))), fs=10.5),
+        _bd("h", 477.66, 490.0, 504.75, L("T2"), ext=((490.0, (487.3, 506.3)),), outside=True, fs=10.0),
+        _bd("h", 443.89, 477.63, 382.16, f"S/4 = {_fmt_dim(span_ft * 3)}" if live else "S/4",
+            ext=((443.89, (348.3, 383.7)),), fs=9.0),
+        _bd("v", 501.5, 463.77, 470.52, '6"', ext=((463.77, (492.4, 503.9)), (470.52, (492.4, 503.9))), outside=True, side=1, fs=9.5),
+    ]
+
+
+def _box_dims_d48(G, v, span_ft, height_ft, live):
+    L = lambda k: (f"{k} = {_fmt_dim(v[k])}" if live else k)
+    sp = _fmt_dim_value("span_ft", span_ft); hv = _fmt_dim_value("height_ft", height_ft)
+    hs_s = _hs("span_ft", label="Span", value=sp) if live else None
+    hs_h = _hs("height_ft", label="Height", value=hv) if live else None
+    ex_r = lambda y: (y, (195.9, 205.8))
+    return [
+        _bd("h", 94.16, 123.64, 387.29, L("B"), ext=((94.16, (385.7, 395.0)), (123.64, (385.7, 394.0))), fs=10.0),
+        _bd("h", 171.95, 193.5, 387.29, L("Bm"), ext=((171.95, (385.7, 394.0)), (193.5, (385.7, 391.7))), fs=10.0),
+        _bd("v", 204.22, 394.03, 402.0, L("T1"), ext=(ex_r(394.03), ex_r(402.0)), outside=True, side=1, fs=10.0),
+        _bd("v", 204.22, 402.0, 491.97, f"H = {_fmt_dim(height_ft * 12)}" if live else "H", hs_h,
+            ext=(ex_r(491.97),), side=1, fs=10.5),
+        _bd("v", 204.22, 491.97, 501.89, L("T3"), ext=(ex_r(501.89),), outside=True, side=1, fs=10.0),
+        _bd("h", 94.16, 125.02, 506.5, L("B"), ext=((94.16, (497.2, 508.1)), (125.02, (499.2, 508.1))), fs=10.0),
+        _bd("h", 171.95, 193.5, 508.73, L("Bm"), ext=((171.95, (500.2, 510.3)),), fs=10.0),
+        _bd("h", 92.28, 100.72, 522.1, L("T2"), ext=((92.28, (502.1, 523.7)), (100.72, (507.5, 523.7))), outside=True, fs=10.0),
+        _bd("h", 100.72, 190.69, 522.1, f"SPAN S = {_fmt_dim(span_ft * 12)}" if live else "SPAN, S", hs_s,
+            ext=((190.69, (510.0, 523.7)),), fs=10.5),
+        _bd("h", 190.69, 193.5, 522.1, '3"', ext=((193.5, (514.0, 523.7)),), outside=True, fs=9.5),
+        _bd("h", 100.72, 123.21, 427.64, "S/4", ext=((123.21, (401.6, 429.2)),), fs=9.0),
+        _bd("h", 168.19, 190.69, 427.64, "S/4", ext=((168.19, (401.6, 429.2)),), fs=9.0),
+        _bd("v", 83.0, 484.47, 490.1, '6"', ext=((484.47, (82.3, 89.9)), (490.1, (82.3, 89.9))), outside=True, side=-1, fs=9.5),
+    ]
+
+
+def _box_dims_d1014(G, v, span_ft, height_ft, live):
+    L = lambda k: (f"{k} = {_fmt_dim(v[k])}" if live else k)
+    sp = _fmt_dim_value("span_ft", span_ft); hv = _fmt_dim_value("height_ft", height_ft)
+    hs_s = _hs("span_ft", label="Span", value=sp) if live else None
+    hs_h = _hs("height_ft", label="Height", value=hv) if live else None
+    ex_l = lambda y: (y, (300.6, 311.3))
+    return [
+        _bd("h", 423.97, 451.2, 380.53, L("B"), ext=((423.97, (379.0, 388.3)), (451.2, (379.0, 389.5))), fs=10.0),
+        _bd("h", 313.62, 341.44, 382.58, L("Bm"), ext=((341.44, (381.0, 387.5)),), fs=10.0),
+        _bd("v", 302.14, 388.44, 398.19, L("T1"), ext=(ex_l(388.44), ex_l(398.19)), outside=True, side=-1, fs=10.0),
+        _bd("v", 302.14, 398.19, 506.15, f"H = {_fmt_dim(height_ft * 12)}" if live else "H", hs_h,
+            ext=(ex_l(506.15),), side=-1, fs=10.5),
+        _bd("v", 302.14, 506.15, 516.34, L("T3"), ext=(ex_l(516.34),), outside=True, side=-1, fs=10.0),
+        _bd("h", 423.97, 451.2, 520.53, L("B"), ext=((423.97, (514.9, 522.1)), (451.2, (513.3, 522.1))), fs=10.0),
+        _bd("h", 313.62, 341.4, 523.23, L("Bm"), ext=((341.4, (516.3, 524.8)),), fs=10.0),
+        # the sheet runs this chain inside the barrel (y 461.07); with the
+        # job's numbers written on it the text covered the wall bars, so it
+        # hangs under the box instead
+        _bd("h", 316.62, 442.58, 533.0, f"SPAN S = {_fmt_dim(span_ft * 12)}" if live else "SPAN, S", hs_s,
+            ext=((316.62, (507.5, 534.6)), (442.58, (505.0, 534.6))), fs=10.5),
+        _bd("h", 442.58, 452.7, 533.0, L("T2"), ext=((452.7, (515.0, 534.6)),), outside=True, fs=10.0),
+        _bd("h", 313.62, 316.62, 533.0, '3"', ext=((313.62, (518.0, 534.6)),), outside=True, fs=9.5),
+        _bd("h", 316.62, 348.11, 421.59, "S/4", ext=((348.11, (398.1, 423.2)),), fs=9.0),
+        _bd("h", 411.09, 442.58, 421.59, "S/4", ext=((411.09, (398.7, 423.2)),), fs=9.0),
+        _bd("v", 466.0, 499.03, 503.53, '6"', ext=((499.03, (455.9, 467.5)), (503.53, (455.9, 467.5))), outside=True, side=1, fs=9.5),
+    ]
+
+
+_BOX_DIMS = {"S48": _box_dims_s48, "S1014": _box_dims_s1014,
+             "D48": _box_dims_d48, "D1014": _box_dims_d1014}
+
+# Anchors per view: (zone, kind, sheet point or "dot:<r|c>/<group>/<n>:<i>",
+# approach). D80 4'-8' keeps Waldo's corrected reading (2026-09-13): the
+# hooked 'a' bars are the slab LINES, the i-bars the slab DOTS, the wall 'b'
+# (outer) and 'e' (inner) curtains the two wall LINES, the wall longitudinal
+# a dot of the outer column; approaches per Dane's 2026-09-13 markup. The
+# 10'-14' single box stays unanchored until it is audited (as before).
+_BOX_ZONES = {
+    "S48": [
+        ("deck_outer_bar",   "hline", (289.88, 360.86, 348.0, 360.86, 0.62), "above"),
+        ("deck_outer_long",  "dot",   "dot:r/roof/0:-1", "below"),
+        ("floor_inner_bar",  "hline", (293.4, 463.19, 348.09, 463.19, 0.50), "above"),
+        ("floor_outer_long", "dot",   "dot:r/inv/1:-1", "below"),
+        ("wall_face_out",    "vline", (290.46, 361.98, 290.46, 466.98, 0.52), "left"),
+        ("wall_face_in",     "vline", (296.08, 360.58, 296.08, 469.92, 0.52), "right"),
+        ("wall_perimeter",   "dot",   "dot:c/wall/0:-2", "left"),
+    ],
+    # D81: the nine of the corrected 4'-8' sheet (2026-11-10/11): the long
+    # 'f' bar the roof's top line, the 'a' bars its lower line, the roof
+    # i-bars a dot of the lower row clear of Bm, the invert 'a' its upper
+    # line, the invert i-bars a dot of its lower row called from the barrel
+    # with the arrow ON the dot (no dot-edge stop: they are half-size); the
+    # wall b / e curtains, the longitudinal low on the outer column, the
+    # centre wall its bar line.
+    "D48": [
+        ("wall_face_out",  "vline", (94.16, 397.34, 94.16, 495.57, 0.4), "left"),
+        ("wall_face_in",   "vline", (98.84, 395.09, 98.84, 497.61, 0.4), "right"),
+        ("wall_perimeter", "dot",   "dot:c/wall/0:-2", "left"),
+        ("wall_center",    "vline", (192.56, 395.22, 192.56, 499.59, 0.5), "left"),
+        ("deck_f_long",    "hline", (94.37, 395.44, 193.5, 395.44, 0.46), "above"),
+        ("deck",           "hline", (95.39, 400.13, 193.51, 400.13, 0.46), "below"),
+        ("deck_i",         "dot",   "dot:r/roof/1:-5", "below"),
+        ("floor",          "hline", (96.14, 491.84, 193.5, 493.92, 0.46), "above"),
+        ("floor_i",        None,    "dot:r/inv/1:-3", "above"),
+    ],
+    "D1014": [
+        ("wall_face_out",  "vline", (451.2, 391.82, 451.2, 510.12, 0.4), "right"),
+        ("wall_face_in",   "vline", (444.08, 390.18, 444.08, 511.88, 0.4), "left"),
+        ("wall_perimeter", "dot",   "dot:c/wall/1:-2", "right"),
+        ("wall_center",    "vline", (315.12, 390.18, 315.12, 513.18, 0.5), "right"),
+        ("deck_f_long",    "hline", (313.62, 389.57, 451.2, 389.57, 0.5), "above"),
+        ("deck",           "hline", (313.62, 396.69, 450.65, 396.69, 0.5), "below"),
+        ("deck_i",         "dot",   "dot:r/roof/1:4", "below"),
+        ("floor",          "hline", (313.62, 507.72, 450.63, 504.86, 0.5), "above"),
+        ("floor_i",        None,    "dot:r/inv/1:3", "above"),
+    ],
+}
+
+
+def _box_d80_vals(span_ft, height_ft, cover_ft):
+    row = _d80_row(span_ft, height_ft, cover_ft)
+    if row is None:
+        return None
+    return {k: float(row[k]) for k in ("T1", "T2", "T3", "B")}
+
+
+def _box_d81_vals(span_ft, height_ft, cover_ft):
+    try:
+        from vistadetail.engine.rules.double_box_culvert_rules import _D81_TABLE
+    except Exception:
+        return None
+    ck = 20 if cover_ft > 10 else 10
+    row = _D81_TABLE.get((int(span_ft), int(height_ft), ck))
+    if row is None:
+        cands = [k for k in _D81_TABLE if k[0] == int(span_ft) and k[2] == ck]
+        if cands:
+            row = _D81_TABLE[min(cands, key=lambda k: abs(k[1] - height_ft))]
+    if row is None:
+        return None
+    return {"T1": float(row["T1"]), "T2": float(row["T2"]), "T3": float(row["T3"]),
+            "B": float(row["B_in"]), "Bm": float(row["Bm_in"])}
+
+
+def _box_params():
+    def _num(key, default):
+        try:
+            return float(_LIVE_PARAMS.get(key, default))
+        except (TypeError, ValueError):
+            return default
+    return _num("span_ft", 8.0), _num("height_ft", 6.0), int(_num("max_earth_cover_ft", 10))
+
+
+def _sect_box_culvert_typical() -> bytes | None:
+    """D80 Typical Section from the sheet's own linework: the 4'-8' half
+    section below a 10 ft span, the 10'-14' one from 10 ft. The paving notch
+    is drawn solid when the job has one (the sheet dashes it as optional)."""
+    span_ft, height_ft, cover_ft = _box_params()
+    vals = _box_d80_vals(span_ft, height_ft, cover_ft)
+    notch = str(_LIVE_PARAMS.get("paving_notch", "No")).strip().lower() in {"yes", "true", "1"}
+    key = "S1014" if span_ft >= 10 else "S48"
+    live = vals is not None
+    return _box_half_png(key, span_ft=span_ft, height_ft=height_ft, vals=vals or {},
+                         live=live, title="COMPLETE TYPICAL SECTION (D80)", notch=notch,
+                         zones=_BOX_ZONES.get(key, ()), cover_ft=cover_ft)
+
+
+def _sect_double_box_overlay() -> bytes | None:
+    """D81 Typical Section with the job's numbers, from the sheet's own
+    linework: the 4'-8' half section to an 8 ft span, the 10'-14' one above."""
+    span_ft, height_ft, cover_ft = _box_params()
+    vals = _box_d81_vals(span_ft, height_ft, cover_ft)
+    key = "D1014" if span_ft > 8 else "D48"
+    return _box_half_png(key, span_ft=span_ft, height_ft=height_ft, vals=vals or {},
+                         live=vals is not None,
+                         title="TYPICAL SECTION — DOUBLE BOX CULVERT (D81)",
+                         zones=_BOX_ZONES[key], cover_ft=cover_ft)
+
+
+def _sect_double_box_4_to_8() -> bytes | None:
+    """D81's own 4'-8' typical section as the sheet prints it (letters, sheet
+    size), for spans through 8 ft; same anchors as the live page."""
+    span_ft, height_ft, cover_ft = _box_params()
+    if span_ft > 8:
+        return None
+    return _box_half_png("D48", span_ft=span_ft, height_ft=height_ft, vals={}, live=False,
+                         title="COMPLETE TYPICAL SECTION, SPANS 4'-8' (D81)",
+                         zones=_BOX_ZONES["D48"])
+
+
 def _sect_box_culvert_overlay() -> bytes | None:
     # This older base depicts the paving notch; never show it for a plain box.
     if str(_LIVE_PARAMS.get('paving_notch', 'No')).strip().lower() not in {'yes', 'true', '1'}:
         return None
     return _d80_section_png(float(_LIVE_PARAMS.get('span_ft', 8)),
-                            float(_LIVE_PARAMS.get('height_ft', 6)),
-                            int(_LIVE_PARAMS.get('max_earth_cover_ft', 10)))
-
-
-def _sect_double_box_overlay() -> bytes | None:
-    return _d81_section_png(float(_LIVE_PARAMS.get('span_ft', 8)),
                             float(_LIVE_PARAMS.get('height_ft', 6)),
                             int(_LIVE_PARAMS.get('max_earth_cover_ft', 10)))
 
@@ -10103,36 +10509,6 @@ def _sect_wingwall_b31a_reference() -> bytes | None:
             or str(_LIVE_PARAMS.get('load_case', '1')) != '1'):
         return None
     return _static_section_png('caltransstandardplans2025B3-1adiagramdrawing1.png')
-
-
-def _sect_box_culvert_typical() -> bytes | None:
-    """Full D80 typical section selected by the clear span.
-
-    The small-span and 10–14 ft D80 section bases are different. A paving
-    notch is a separate fabrication choice and takes precedence whenever it is
-    selected. Keep this full section as a gallery page in addition to the
-    interactive half-detail so a detailer can see both walls and the complete
-    roof/invert assembly.
-    """
-    def _num(key, default):
-        try:
-            return float(_LIVE_PARAMS.get(key, default))
-        except (TypeError, ValueError):
-            return default
-    span_ft = _num("span_ft", 8.0)
-    height_ft = _num("height_ft", 6.0)
-    cover_ft = int(_num("max_earth_cover_ft", 10))
-    paving_notch = str(_LIVE_PARAMS.get("paving_notch", "No")).strip().lower()
-    if paving_notch in {"yes", "true", "1"}:
-        filename, layout, zones = "typicalsectionsingleboxculver10to14'pavementnotch.png", "10-14", None
-    elif span_ft >= 10:
-        filename, layout, zones = "typicalsectionsingleboxculvert10to14'.png", "10-14", None
-    else:
-        filename, layout, zones = "Singleboxculvertdrawingnohaunchbar.png", "small-plain", _D80_SMALL_SPAN_ZONES
-    # Live numbers in the blank slots; the bare trace only if the D80 table
-    # has no row for the job (the section still ships, just undimensioned).
-    return (_d80_live_png(filename, layout, span_ft, height_ft, cover_ft, zones=zones)
-            or _static_section_png(filename, zones=zones))
 
 
 # Clear-span dimension for the D80 invert bases that do not draw one (the V
@@ -10332,35 +10708,6 @@ def _sect_box_culvert_alternative_inverts() -> bytes | None:
     fig.suptitle("SINGLE BOX CULVERT (D80) — ALTERNATIVE INVERTS",
                  fontsize=13, color=_LABEL, fontweight="bold", y=0.98)
     fig.tight_layout(rect=(0, 0, 1, 0.95), pad=0.4)
-    return _to_png(fig)
-
-
-def _sect_double_box_4_to_8() -> bytes | None:
-    """D81's separate full typical section applies only through an 8 ft span."""
-    try:
-        span_ft = float(_LIVE_PARAMS.get("span_ft", 6.0))
-    except (TypeError, ValueError):
-        span_ft = 6.0
-    if span_ft > 8:
-        return None
-    # Same trace as the live-dimension page, so the same anchors: the base is
-    # cropped to its ink (the frame _D81_ZONES is calibrated in) and the dots
-    # are found on a 2x load, as on that page.
-    from pathlib import Path as _Path
-    base = _Path(__file__).parent.parent / "static" / "diagrams" / "Doubleboxculvertdrawing4to8'.png"
-    if not base.exists():
-        return None
-    img = _crop_to_ink(_load_base_image(base))
-    try:
-        dots = _find_dots(_crop_to_ink(_load_base_image(base, max_px=3300)))
-    except Exception:
-        dots = None
-    ih, iw = img.shape[:2]
-    fig, ax = plt.subplots(figsize=(8.5, 8.5 * ih / iw))
-    ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=0)
-    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
-    _register_ink_zones(ax, img, _D81_ZONES, frac=True, dots=dots)
-    _d81_floor_i_on_dot(ax, img, dots, frac=True)
     return _to_png(fig)
 
 

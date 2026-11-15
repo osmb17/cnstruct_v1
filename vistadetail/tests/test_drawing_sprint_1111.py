@@ -106,11 +106,17 @@ class TestLeaderFixes:
         assert "WDB" in tagged["Section B-B (D85)"]
 
     def test_d81_invert_i_bars_called_from_the_barrel(self):
-        spec = dict(diagram_gen._D81_ZONES)
-        assert spec["floor_i"][-1] == "from:above"
-        lo, hi = spec["wall_perimeter"][2], spec["wall_perimeter"][4]
-        # the longitudinal's dot stays clear of the outer b-bar tip (y 0.55)
-        assert hi < spec["wall_face_out"][2] - 0.1 and lo < hi
+        # 2026-11-14: the D81 typical sections replay the sheet; the reading
+        # is checked on the rendered zones (0..1 of the png, y down)
+        from web import diagram_gallery
+        for span in (8, 12):
+            gal = diagram_gallery.render_gallery("Double Box Culvert", {
+                "span_ft": span, "height_ft": 6, "max_earth_cover_ft": 10})
+            z = next(v for v in gal if v["name"] == "Typical Section — Live Dimensions (D81)")["zones"]
+            assert z["floor_i"]["from"] == "above"
+            # the longitudinal's dot stays clear of the outer b-bar tip, low
+            # on the wall
+            assert z["wall_perimeter"]["y"] > z["wall_face_out"]["y"] + 0.1
 
     def test_d81_pages_still_tag_all_nine(self):
         _g, tagged = _gallery_and_pages("Double Box Culvert")
