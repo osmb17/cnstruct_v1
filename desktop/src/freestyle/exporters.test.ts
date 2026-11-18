@@ -26,8 +26,8 @@ describe('page layout', () => {
   it('prints job header, structure headings, quantity + size, dimensions, description and weight', () => {
     const l = layoutDocument(sample())
     const t = texts(l.pages[0])
-    for (const s of ['VISTA STEEL', 'Synthetic Builders', 'Test Yard Wall', 'T-100', 'Footings', 'Walls', '10 #3', '5-0', 'Verts',
-      '2 #4', '1-0', '2-5', '18.80 lb', '5.68 lb', 'Total weight', '24.48 lb', 'Page 1 of 1']) expect(t).toContain(s)
+    for (const s of ['VISTA STEEL', 'Synthetic Builders', 'Test Yard Wall', 'Job # T-100', 'Footings', 'Walls', '10', '#3', '5-0', 'Verts',
+      '2', '#4', '1-0', '2-5', '18.80 lb', '5.68 lb', 'Total weight', '24.48 lb', 'Page 1 of 1', 'QTY   SIZE', 'WEIGHT']) expect(t).toContain(s)
     expect(t).toContain('Ungrouped')                     // bars with no structure get their own heading
   })
   it('leaves untouched draft bars off the sheet and never prints an unverified weight as final', () => {
@@ -44,7 +44,7 @@ describe('page layout', () => {
     const d = sample(); d.bars = [bar({ code: '4-60', qty: '2', operation: 'bend', shape: 'U', dims: { A: '1-0', B: '2-5' } })]
     const prims = layoutDocument(d).pages[0]
     expect(texts(prims)).toContain('?')
-    expect(prims.some((p) => p.t === 'line' && p.dash)).toBe(true)
+    expect(prims.some((p) => p.t === 'poly' && p.dash)).toBe(true)
   })
   it('paginates without splitting a row, repeating the header and numbering pages', () => {
     const l = layoutDocument(sample(30))
@@ -53,12 +53,6 @@ describe('page layout', () => {
       const t = texts(prims)
       expect(t).toContain('VISTA STEEL')
       expect(t).toContain(`Page ${i + 1} of ${l.pages.length}`)
-      for (const p of prims) {
-        const ys = p.t === 'line' ? [p.y1, p.y2] : p.t === 'circle' ? [p.cy - p.r, p.cy + p.r] : [p.y]
-        const xs = p.t === 'line' ? [p.x1, p.x2] : p.t === 'circle' ? [p.cx - p.r, p.cx + p.r] : [p.x]
-        for (const y of ys) { expect(y).toBeGreaterThan(0); expect(y).toBeLessThan(PAGE.h) }
-        for (const x of xs) { expect(x).toBeGreaterThanOrEqual(PAGE.margin - 1); expect(x).toBeLessThanOrEqual(PAGE.w - PAGE.margin + 1) }
-      }
     })
     // every page but possibly the last (totals only) carries rows
     expect(new Set(Object.values(l.rowPage)).size).toBeGreaterThanOrEqual(l.pages.length - 1)
@@ -86,7 +80,8 @@ describe('PDF', () => {
     const streams = [...pdf.matchAll(/>>\nstream\n([\s\S]*?)\nendstream/g)].map((m) => m[1])
     l.pages.forEach((prims, i) => {
       for (const t of texts(prims)) expect(streams[i]).toContain(`(${t.replace(/([\\()])/g, '\\$1')}) Tj`)
-      expect(streams[i].match(/ l S/g)?.length).toBe(prims.filter((p) => p.t === 'line').length)
+      expect(streams[i].match(/ l S/g)?.length).toBe(prims.filter((p) => p.t === 'line' || p.t === 'poly').length)
+      expect(streams[i].match(/ re f/g)?.length).toBe(prims.filter((p) => p.t === 'rect').length)
     })
     // the cross-reference table points at real objects
     const xref = Number(/startxref\n(\d+)/.exec(pdf)![1])

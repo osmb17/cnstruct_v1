@@ -20,8 +20,15 @@ function pageStream(prims: Prim[]): string {
       ops.push(`${p.gray ? '0.42' : '0'} g BT /${p.bold ? 'F2' : 'F1'} ${n(p.size)} Tf ${n(x)} ${n(y(p.y))} Td (${esc(p.text)}) Tj ET`)
       continue
     }
-    const pen = `${'gray' in p && p.gray ? '0.42' : '0'} G ${n(p.w)} w ${p.dash ? '[3 2] 0 d' : '[] 0 d'}`
-    if (p.t === 'line') {
+    if (p.t === 'rect') {
+      ops.push(`${n(p.shade)} g ${n(p.x)} ${n(y(p.y + p.h))} ${n(p.w)} ${n(p.h)} re f`)
+      continue
+    }
+    const pen = `${'gray' in p && p.gray ? '0.7' : '0'} G ${n(p.w)} w ${'dash' in p && p.dash ? '[4 3] 0 d' : '[] 0 d'}`
+    if (p.t === 'poly') {
+      // round joins and caps, as the preview draws them
+      ops.push(`${pen} 1 j 1 J ${p.pts.map((q, i) => `${n(q[0])} ${n(y(q[1]))} ${i ? 'l' : 'm'}`).join(' ')} S 0 j 0 J`)
+    } else if (p.t === 'line') {
       ops.push(`${pen} ${n(p.x1)} ${n(y(p.y1))} m ${n(p.x2)} ${n(y(p.y2))} l S`)
     } else {
       const k = 0.5523 * p.r, cx = p.cx, cy = y(p.cy), r = p.r

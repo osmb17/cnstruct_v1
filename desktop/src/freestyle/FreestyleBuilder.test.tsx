@@ -46,7 +46,7 @@ describe('FreestyleBuilder', () => {
     expect(screen.getByTestId('fs-weight').textContent).toBe('18.80 lb')
     expect(screen.getByTestId('fs-entry-status').textContent).toBe('Validated')
     type('Description / placement', 'Verts')
-    for (const t of ['Synthetic Builders', '10 #3', '5-0', 'Verts', '18.80 lb']) expect(preview().getAllByText(t).length).toBeGreaterThan(0)
+    for (const t of ['Synthetic Builders', '10', '#3', '5-0', 'Verts', '18.80 lb']) expect(preview().getAllByText(t).length).toBeGreaterThan(0)
     type('Quantity', '20')
     expect(preview().getAllByText('37.60 lb').length).toBeGreaterThan(0)   // quantity -> weight, no export needed
   })

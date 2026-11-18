@@ -34,8 +34,9 @@ const metaOf = (j: Job): Meta => ({
 })
 
 // ── the bar being entered ────────────────────────────────────────────────────
-function BarEntry({ e, doc, onChange, onCommit, focusKey }: {
+function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }: {
   e: EvaluatedBar; doc: BarlistDoc; onChange: (patch: Partial<Bar>) => void; onCommit: () => void; focusKey: number
+  index: number; count: number; onStep: (by: number) => void
 }) {
   const bar = e.bar
   const codeRef = useRef<HTMLInputElement>(null)
@@ -49,7 +50,7 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey }: {
   const structRef = useRef<HTMLInputElement>(null)
   const typedStructure = () => (structRef.current?.value ?? structureName).trim()
   const shapes = searchShapes('')
-  const drawing = useMemo(() => drawBar(e, { x: 0, y: 0, w: 360, h: 150 }, 15), [e])
+  const drawing = useMemo(() => drawBar(e, { x: 24, y: 16, w: 512, h: 196 }, 21), [e])
   const weightText = e.weight === null ? 'pending'
     : `${formatWeight(e.weight)} lb${e.weightFinal ? '' : ' (estimate, needs review)'}`
 
@@ -60,9 +61,29 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey }: {
       if (typedStructure() !== structureName) onChange({ structureId: `name:${typedStructure()}` })
       onCommit()
     }}>
-      <svg className="fs-live" viewBox="0 0 360 150" role="img" aria-label="Live bar drawing">
-        <Prims prims={drawing} />
-      </svg>
+      <div className="fs-stage">
+        <div className="fs-stage-top">
+          <span className="fs-stage-id">
+            {e.size !== null ? `#${e.size}` : 'Bar'}{e.grade !== null ? ` Gr ${e.grade}` : ''} · {e.spec.bendType ? `T${e.spec.bendType} ` : ''}{e.spec.name}
+          </span>
+          <span className="fs-stage-nav">
+            <button type="button" aria-label="Previous bar" disabled={index <= 0} onClick={() => onStep(-1)}>‹</button>
+            <span>Bar {index + 1} of {count}</span>
+            <button type="button" aria-label="Next bar" disabled={index >= count - 1} onClick={() => onStep(1)}>›</button>
+          </span>
+          <span className={`fs-status fs-st-${e.status}`} data-testid="fs-entry-status">{STATUS_LABEL[e.status]}</span>
+        </div>
+        <svg className="fs-live" viewBox="0 0 560 230" role="img" aria-label="Live bar drawing">
+          <Prims prims={drawing} />
+        </svg>
+        <div className="fs-stage-foot">
+          <span><i>Cut</i> <b>{e.cut16 !== null ? formatFeetInches(e.cut16) : '-'}</b>
+            {e.spec.bends !== null && e.deduction16 ? <em>less {e.deduction16 / 16}" bend deduction</em> : null}
+            {e.cutSource === 'manual' ? <em>entered by hand</em> : null}</span>
+          <span className="fs-stage-weight"><i>Weight</i> <b data-testid="fs-weight">{weightText}</b>
+            {e.unitWeight !== null && e.weightEach !== null && <em>{e.unitWeight} lb/ft · {formatWeight(e.weightEach)} lb each</em>}</span>
+        </div>
+      </div>
       <div className="fs-fields">
         <label className="fs-f fs-w1">
           <span>Bar code</span>
@@ -105,16 +126,13 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey }: {
             {show(`dim.${d.key}`, !!bar.dims[d.key])}
           </label>
         ))}
-        <label className="fs-f fs-w1">
-          <span>Cut length{e.cutSource === 'manual' || e.spec.bends === null ? ' (by hand)' : ''}</span>
-          {e.spec.bends === null
-            ? <input value={bar.manualCut} placeholder="8-0" onChange={(ev) => onChange({ manualCut: ev.target.value })} />
-            : <output className="fs-out">{e.cut16 !== null ? formatFeetInches(e.cut16) : '-'}</output>}
-          {e.spec.bends !== null && e.deduction16 ? (
-            <span className="fs-msg">less {e.deduction16 / 16}" bend deduction</span>
-          ) : null}
-          {show('cut', e.spec.bends === null ? !!bar.manualCut : true)}
-        </label>
+        {e.spec.bends === null && (
+          <label className="fs-f fs-w1">
+            <span>Cut length (by hand)</span>
+            <input value={bar.manualCut} placeholder="8-0" onChange={(ev) => onChange({ manualCut: ev.target.value })} />
+            {show('cut', !!bar.manualCut)}
+          </label>
+        )}
         <label className="fs-f fs-w2">
           <span>Structure</span>
           <input key={`${bar.id}:${structureName}`} ref={structRef} defaultValue={structureName} list="fs-structs"
@@ -130,18 +148,11 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey }: {
           <span>Mark (optional)</span>
           <input value={bar.mark} onChange={(ev) => onChange({ mark: ev.target.value })} />
         </label>
-        <div className="fs-f fs-w2 fs-weight">
-          <span>Weight</span>
-          <output className="fs-out" data-testid="fs-weight">{weightText}</output>
-          {e.unitWeight !== null && e.weightEach !== null && (
-            <span className="fs-msg">{e.unitWeight} lb/ft · {formatWeight(e.weightEach)} lb each</span>
-          )}
-        </div>
       </div>
+      {e.spec.bends !== null && show('cut', true)}
       {show('shape', true)}
       <p className="fs-note">{e.spec.note}</p>
       <div className="fs-entry-actions">
-        <span className={`fs-status fs-st-${e.status}`} data-testid="fs-entry-status">{STATUS_LABEL[e.status]}</span>
         <label className="fs-approve" title={canApprove(e) ? '' : 'Only a complete, verified bar can be approved.'}>
           <input type="checkbox" checked={e.status === 'approved'} disabled={!canApprove(e)}
             onChange={(ev) => onChange({ approved: ev.target.checked })} />
@@ -168,9 +179,9 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
   const [error, setError] = useState<string | null>(null)
   const [saveState, setSaveState] = useState<'saved' | 'dirty' | 'saving' | 'error'>('saved')
   const [editJob, setEditJob] = useState(false)
-  const [zoom, setZoom] = useState(1)
+  const [zoom, setZoom] = useState(0)                       // 0 = fit the panel; 1 = print size
   const [summary, setSummary] = useState(false)
-  const [split, setSplit] = useState(46)                     // editor width, percent
+  const [split, setSplit] = useState(44)                     // editor width, percent
   const [pane, setPane] = useState<'edit' | 'preview'>('edit')   // small screens
   const [viewing, setViewing] = useState<{ rev: number; doc: BarlistDoc } | null>(null)
   const metaRef = useRef<Meta | null>(null)
@@ -295,11 +306,22 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
     setSaveState('dirty')
   }
 
+  const stepBar = (by: number) => {
+    const i = evals.findIndex((e) => e.bar.id === selected)
+    const next = evals[i + by]
+    if (next) setSelected(next.bar.id)
+  }
+  // Keep the selected bar in view on the page, without moving the editor.
+  useEffect(() => {
+    if (selected) document.querySelector(`[data-fs-row="${selected}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  }, [selected])
+
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
-      if (!(ev.metaKey || ev.ctrlKey)) return
+      if (!(ev.metaKey || ev.ctrlKey || ev.altKey)) return
       const k = ev.key.toLowerCase()
       if (k === 'z') { ev.preventDefault(); step(ev.shiftKey ? 'redo' : 'undo') }
+      else if (ev.altKey && (k === 'arrowup' || k === 'arrowdown')) { ev.preventDefault(); stepBar(k === 'arrowup' ? -1 : 1) }
       else if (k === 'd' && current) { ev.preventDefault(); addBar(current.bar.id, true) }
     }
     window.addEventListener('keydown', onKey)
@@ -418,7 +440,8 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
             <>
               {current
                 ? <BarEntry e={current} doc={doc} focusKey={focusKey} onChange={(p) => patchBar(current.bar.id, p)}
-                    onCommit={() => addBar(current.bar.id)} />
+                    onCommit={() => addBar(current.bar.id)} index={evals.findIndex((x) => x.bar.id === current.bar.id)}
+                    count={evals.length} onStep={stepBar} />
                 : <p className="fs-card fs-muted">Select a bar below, or add one.</p>}
               <div className="fs-tablebar">
                 <button type="button" className="fs-primary" onClick={() => addBar()}>+ Add bar</button>
@@ -501,15 +524,18 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
         <section className="fs-preview" aria-label="Barlist preview">
           <div className="fs-previewbar">
             <label>Zoom <select value={zoom} onChange={(ev) => setZoom(Number(ev.target.value))}>
-              {[0.6, 0.8, 1, 1.25, 1.5].map((z) => <option key={z} value={z}>{Math.round(z * 100)}%</option>)}
+              <option value={0}>Fit width</option>
+              {[0.75, 1, 1.25, 1.5].map((z) => <option key={z} value={z}>{Math.round(z * 100)}%{z === 1 ? ' (print size)' : ''}</option>)}
             </select></label>
             <label><input type="checkbox" checked={summary} onChange={(ev) => setSummary(ev.target.checked)} /> Weight summary page</label>
             <span className="fs-muted">{layout?.pages.length ?? 0} page{layout?.pages.length === 1 ? '' : 's'}</span>
           </div>
           <div className="fs-pages">
             {layout?.pages.map((prims, i) => (
-              <div key={i} className="fs-pagewrap" style={{ width: `${zoom * 100}%` }}>
-                <PageSvg prims={prims} width={PAGE.w} height={PAGE.h} label={`Barlist page ${i + 1}`} />
+              <div key={i} className="fs-pagewrap" style={zoom ? { width: `${816 * zoom}px` } : undefined}>
+                <PageSvg prims={prims} width={PAGE.w} height={PAGE.h} label={`Barlist page ${i + 1}`}
+                  rows={layout.rows.filter((r) => r.page === i)} selected={viewing ? null : selected}
+                  onSelect={viewing ? undefined : setSelected} />
               </div>
             ))}
           </div>
