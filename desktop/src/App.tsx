@@ -56,6 +56,7 @@ import FrontDeskPanel from './frontdesk/FrontDeskPanel'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
 import ModeSwitch, { type AppMode } from './components/ModeSwitch'
+import { TOOL_NAMES } from './lib/toolNames'
 import CnstructPro from './components/CnstructPro'
 import CutPlanner from './components/CutPlanner'
 import { IS_LAYOUT_PREVIEW } from './lib/runtime'
@@ -1600,7 +1601,12 @@ export default function App() {
           aria-label="CNSTRUCT: back to the structure templates"
           title="Back to the structure templates">CNSTRUCT</button>
         <span className="title">{MODE_TITLES[mode]}</span>
-        <ModeSwitch mode={mode} onChange={changeMode} />
+        {/* Front Desk is offered only to Vista staff, and only on desktop: the
+            phone bar stays one row and keeps it in the account menu. */}
+        <ModeSwitch mode={mode} onChange={changeMode} launchers={!isPhone && isAdmin ? [{
+          id: 'front-desk', label: TOOL_NAMES.frontDesk, onOpen: () => setShowFrontDesk(true),
+          title: 'Front Desk: quote requests and orders from email',
+        }] : []} />
         {isPhone && mode === 'classic' && (
           <button type="button" className="m-jobs-btn" onClick={openHistory}
             aria-label="Jobs and history" title="Saved jobs">
@@ -1613,7 +1619,8 @@ export default function App() {
           </button>
         )}
         {company && <span className="badge" title={company}>{company}</span>}
-        {/* Vista staff tools sit beside Recent (owner 2026-11-15). Icons only,
+        {/* Bid Search sits beside Recent (owner 2026-11-15); Front Desk moved to
+            the tool launcher with the other tools (2026-11-18). Icon only,
             desktop only: the phone bar stays one row and keeps them in the
             account menu. The servers enforce admin again on every call. */}
         {!isPhone && isAdmin && (
@@ -1621,10 +1628,6 @@ export default function App() {
             <button type="button" className="recent-jobs-btn recent-jobs-icon" onClick={() => setShowBids(true)}
               aria-label="Bid Search" title="Bid Search: public projects that may need rebar">
               {BID_MENU_ICON}
-            </button>
-            <button type="button" className="recent-jobs-btn recent-jobs-icon" onClick={() => setShowFrontDesk(true)}
-              aria-label="Front Desk" title="Front Desk: quote requests and orders from email">
-              {FRONTDESK_MENU_ICON}
             </button>
           </>
         )}

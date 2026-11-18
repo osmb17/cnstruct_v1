@@ -345,7 +345,7 @@ export default function FrontDeskPanel({ onClose, onHome }: { onClose: () => voi
     <div className="fd-workspace" role="dialog" aria-label="Front Desk">
       <header className="fd-head">
         <button type="button" className="logo fd-logo" onClick={onHome ?? onClose}
-          aria-label="CNSTRUCT: back to Classic" title="Back to Classic">CNSTRUCT</button>
+          aria-label="CNSTRUCT: back to Caltrans Structures" title="Back to Caltrans Structures">CNSTRUCT</button>
         <h2>Front Desk</h2>
         <span className="fd-head-note">Admin · order drafts only · nothing is sent to customers or Pinnacle</span>
         <button type="button" className="fd-close" onClick={onClose} aria-label="Close">Close</button>
