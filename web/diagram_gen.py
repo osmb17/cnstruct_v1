@@ -6656,6 +6656,74 @@ def _ring_lower_half(ring, n=24):
     return [(cx - a * math.cos(math.pi * i / n), cy + b * math.sin(math.pi * i / n)) for i in range(n + 1)]
 
 
+def _round_bends(TR, key="bars", max_chord=4.5):
+    """A copy of the trace with every bar bend drawn as the sheet draws it.
+
+    The sheets draw a bend as a small arc between its two legs. The traces
+    hold only that arc's two ends, so a replay drew the chord: a 45-degree
+    cut at every corner (Dane, 2026-11-18: "hexagon-shaped bends"). A chord
+    is told from real steel by what the sheet does at a bend: it is short
+    (``max_chord`` sheet points), shorter than the leg on each side, and
+    turns off one leg by the angle it turns onto the next, so one circle
+    touches both legs at its two ends. That circle's arc replaces it.
+
+    Both ends stay where they are. The legs are the path's own neighbours,
+    or the ends of the other strokes the bend joins (D72B H-H draws leg,
+    bend, leg as three strokes). Anything else is left exactly as traced: a
+    long sloped leg, a lopsided crank, a square corner, the straight side
+    between two bends, a many-sided ring."""
+    bars = TR.get(key) or ()
+    ends = []                                 # (stroke, its end point, the next point in)
+    for k, p in enumerate(bars):
+        if len(p) >= 2:
+            ends += [(k, p[0], p[1]), (k, p[-1], p[-2])]
+
+    def joined(pt, own):
+        return [far for k, end, far in ends
+                if k != own and abs(end[0] - pt[0]) <= 0.05 and abs(end[1] - pt[1]) <= 0.05]
+
+    def arc(a, b, far_a, far_b):
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        la = math.hypot(a[0] - far_a[0], a[1] - far_a[1])
+        lb = math.hypot(far_b[0] - b[0], far_b[1] - b[1])
+        if not (0 < L <= max_chord and L < 0.95 * min(la, lb)):
+            return None
+        ux, uy = (a[0] - far_a[0]) / la, (a[1] - far_a[1]) / la       # along the first leg, into the bend
+        vx, vy = (far_b[0] - b[0]) / lb, (far_b[1] - b[1]) / lb       # along the second leg, out of it
+        cx, cy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+        t1 = math.atan2(ux * cy - uy * cx, ux * cx + uy * cy)         # the turn off the first leg
+        t2 = math.atan2(cx * vy - cy * vx, cx * vx + cy * vy)         # the turn onto the second
+        if (t1 * t2 <= 0 or abs(t1 - t2) > math.radians(6)
+                or not math.radians(20) <= abs(t1) <= math.radians(80)):
+            return None
+        r = L / (2 * math.sin(abs(t1)))
+        s = 1.0 if t1 > 0 else -1.0
+        ox, oy = a[0] - s * uy * r, a[1] + s * ux * r                 # centre, on the bend's side of the leg
+        a0 = math.atan2(a[1] - oy, a[0] - ox)
+        n = max(8, int(math.ceil(abs(2 * t1) / math.radians(7.5))))
+        return [(round(ox + r * math.cos(a0 + 2 * t1 * i / n), 3),
+                 round(oy + r * math.sin(a0 + 2 * t1 * i / n), 3)) for i in range(1, n)]
+
+    new, found = [], False
+    for k, p in enumerate(bars):
+        out = list(p[:1])
+        for i in range(len(p) - 1):
+            a, b = p[i], p[i + 1]
+            before = [p[i - 1]] if i > 0 else joined(a, k)
+            after = [p[i + 2]] if i + 2 < len(p) else joined(b, k)
+            mid = next((m for m in (arc(a, b, x, y) for x in before for y in after) if m), None)
+            if mid:
+                out += mid
+                found = True
+            out.append(b)
+        new.append(out)
+    if not found:
+        return TR
+    res = dict(TR)
+    res[key] = new
+    return res
+
+
 # Per-cut geometry read off the D72D sheet (web/d72d_gt_sections_trace.py),
 # PDF points. x = the four wall faces; y = (grate-side wall top, slab top,
 # slab bottom); ylt = curb-side wall top; rw = where the outlet opening starts
@@ -9606,7 +9674,7 @@ def _sect_g_gg() -> bytes | None:
 
 def _g2_trace(key: str) -> dict:
     from web import d72b_g2_sections_trace as _tr
-    return _round_pipes(getattr(_tr, key))
+    return _round_bends(_round_pipes(getattr(_tr, key)))
 
 
 def _g2_sheet_png(key: str, title: str, P, *, fill=(), dims=(), names=(), zones=(),
