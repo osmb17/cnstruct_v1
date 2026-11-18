@@ -1,0 +1,520 @@
+// Freestyle Barlist Builder (Vista staff): type bars, watch the barlist form.
+//
+// Left: the job, the bar being entered (with its live drawing) and the table
+// of bars. Right: the finished barlist, page for page as it will print. Both
+// read barModel.ts and layout.ts, so there is one source for every number and
+// every line. Nothing here contacts a customer or sends anything to Pinnacle.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type Bar, type BarlistDoc, type EvaluatedBar, type JobInfo, type ShapeId, JOB_REQUIRED, STATUS_LABEL,
+  blankBar, barCodeSuggestions, canApprove, emptyDoc, evaluateBar, formatFeetInches, formatShop, formatWeight,
+  jobReady, markConflicts, newId, searchShapes,
+} from './barModel'
+import { drawBar } from './barDrawing'
+import { PAGE, layoutDocument } from './layout'
+import { buildCsv, buildPdf, download } from './exporters'
+import { PageSvg, Prims } from './PrimSvg'
+import {
+  type Job, type JobSummary, addRevision, createJob, deleteJob, getJob, getRevision, listJobs, saveJob,
+} from './freestyleApi'
+import './freestyle.css'
+
+const JOB_LABEL: Record<keyof JobInfo, string> = {
+  customer: 'Customer', job_name: 'Job name', job_number: 'Job number', ship_to: 'Ship-to address',
+  reference: 'Customer / billing reference', date: 'Date', detailer: 'Detailer', notes: 'Notes',
+}
+const today = () => new Date().toISOString().slice(0, 10)
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const fileName = (doc: BarlistDoc) =>
+  ([doc.job.job_number, doc.job.job_name].filter(Boolean).join(' ').replace(/[^A-Za-z0-9 ._-]+/g, '').trim() || 'barlist')
+
+type Meta = Pick<Job, 'id' | 'version' | 'status' | 'updated_at' | 'updated_by' | 'revisions'>
+const metaOf = (j: Job): Meta => ({
+  id: j.id, version: j.version, status: j.status, updated_at: j.updated_at, updated_by: j.updated_by, revisions: j.revisions,
+})
+
+// ── the bar being entered ────────────────────────────────────────────────────
+function BarEntry({ e, doc, onChange, onCommit, focusKey }: {
+  e: EvaluatedBar; doc: BarlistDoc; onChange: (patch: Partial<Bar>) => void; onCommit: () => void; focusKey: number
+}) {
+  const bar = e.bar
+  const codeRef = useRef<HTMLInputElement>(null)
+  useEffect(() => { codeRef.current?.focus(); codeRef.current?.select() }, [bar.id, focusKey])
+  const issue = (field: string) => e.issues.find((i) => i.field === field)
+  const show = (field: string, touched: boolean) => {
+    const i = issue(field)
+    return i && (touched || i.severity === 'review') ? <span className={`fs-msg fs-${i.severity}`}>{i.message}</span> : null
+  }
+  const structureName = doc.structures.find((s) => s.id === bar.structureId)?.name ?? ''
+  const structRef = useRef<HTMLInputElement>(null)
+  const typedStructure = () => (structRef.current?.value ?? structureName).trim()
+  const shapes = searchShapes('')
+  const drawing = useMemo(() => drawBar(e, { x: 0, y: 0, w: 360, h: 150 }, 15), [e])
+  const weightText = e.weight === null ? 'pending'
+    : `${formatWeight(e.weight)} lb${e.weightFinal ? '' : ' (estimate, needs review)'}`
+
+  return (
+    <form className="fs-entry" aria-label="Bar entry" onSubmit={(ev) => {
+      ev.preventDefault()
+      // Enter can arrive while the structure box still has focus: keep what was typed.
+      if (typedStructure() !== structureName) onChange({ structureId: `name:${typedStructure()}` })
+      onCommit()
+    }}>
+      <svg className="fs-live" viewBox="0 0 360 150" role="img" aria-label="Live bar drawing">
+        <Prims prims={drawing} />
+      </svg>
+      <div className="fs-fields">
+        <label className="fs-f fs-w1">
+          <span>Bar code</span>
+          <input ref={codeRef} value={bar.code} list="fs-codes" placeholder="3-60" autoComplete="off"
+            aria-invalid={!!issue('code') && !!bar.code} onChange={(ev) => onChange({ code: ev.target.value })} />
+          {show('code', !!bar.code)}
+        </label>
+        <label className="fs-f fs-w1">
+          <span>Operation</span>
+          <select value={bar.operation} onChange={(ev) => {
+            const operation = ev.target.value as Bar['operation']
+            onChange({ operation, shape: operation === 'shear' ? 'straight' : bar.shape === 'straight' ? 'U' : bar.shape })
+          }}>
+            <option value="shear">Shear (straight)</option>
+            <option value="bend">Bend</option>
+          </select>
+        </label>
+        <label className="fs-f fs-w1">
+          <span>Quantity</span>
+          <input value={bar.qty} inputMode="numeric" placeholder="0" aria-invalid={!!issue('qty') && !!bar.qty}
+            onChange={(ev) => onChange({ qty: ev.target.value })} />
+          {show('qty', !!bar.qty)}
+        </label>
+        {bar.operation === 'bend' && (
+          <label className="fs-f fs-w2">
+            <span>Bend type</span>
+            <select value={e.spec.id} onChange={(ev) => onChange({ shape: ev.target.value as ShapeId })}>
+              {shapes.map((s) => (
+                <option key={s.id} value={s.id}>{s.bendType ? `${s.bendType} - ` : ''}{s.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {e.spec.dims.map((d) => (
+          <label key={d.key} className="fs-f fs-w1">
+            <span>{bar.operation === 'shear' ? 'Shear length' : d.label}</span>
+            <input value={bar.dims[d.key] ?? ''} placeholder={d.hint} autoComplete="off"
+              aria-invalid={!!issue(`dim.${d.key}`) && !!bar.dims[d.key]}
+              onChange={(ev) => onChange({ dims: { ...bar.dims, [d.key]: ev.target.value } })} />
+            {show(`dim.${d.key}`, !!bar.dims[d.key])}
+          </label>
+        ))}
+        <label className="fs-f fs-w1">
+          <span>Cut length{e.cutSource === 'manual' || e.spec.bends === null ? ' (by hand)' : ''}</span>
+          {e.spec.bends === null
+            ? <input value={bar.manualCut} placeholder="8-0" onChange={(ev) => onChange({ manualCut: ev.target.value })} />
+            : <output className="fs-out">{e.cut16 !== null ? formatFeetInches(e.cut16) : '-'}</output>}
+          {e.spec.bends !== null && e.deduction16 ? (
+            <span className="fs-msg">less {e.deduction16 / 16}" bend deduction</span>
+          ) : null}
+          {show('cut', e.spec.bends === null ? !!bar.manualCut : true)}
+        </label>
+        <label className="fs-f fs-w2">
+          <span>Structure</span>
+          <input key={`${bar.id}:${structureName}`} ref={structRef} defaultValue={structureName} list="fs-structs"
+            placeholder="Footings, Walls ... (optional)"
+            onBlur={() => { if (typedStructure() !== structureName) onChange({ structureId: `name:${typedStructure()}` }) }} />
+        </label>
+        <label className="fs-f fs-w3">
+          <span>Description / placement</span>
+          <input value={bar.description} placeholder="Verts, @12oc long. wall ..."
+            onChange={(ev) => onChange({ description: ev.target.value })} />
+        </label>
+        <label className="fs-f fs-w1">
+          <span>Mark (optional)</span>
+          <input value={bar.mark} onChange={(ev) => onChange({ mark: ev.target.value })} />
+        </label>
+        <div className="fs-f fs-w2 fs-weight">
+          <span>Weight</span>
+          <output className="fs-out" data-testid="fs-weight">{weightText}</output>
+          {e.unitWeight !== null && e.weightEach !== null && (
+            <span className="fs-msg">{e.unitWeight} lb/ft · {formatWeight(e.weightEach)} lb each</span>
+          )}
+        </div>
+      </div>
+      {show('shape', true)}
+      <p className="fs-note">{e.spec.note}</p>
+      <div className="fs-entry-actions">
+        <span className={`fs-status fs-st-${e.status}`} data-testid="fs-entry-status">{STATUS_LABEL[e.status]}</span>
+        <label className="fs-approve" title={canApprove(e) ? '' : 'Only a complete, verified bar can be approved.'}>
+          <input type="checkbox" checked={e.status === 'approved'} disabled={!canApprove(e)}
+            onChange={(ev) => onChange({ approved: ev.target.checked })} />
+          Approved for fabrication
+        </label>
+        <button type="submit" className="fs-primary" disabled={e.status === 'incomplete' || e.status === 'draft'}>
+          Add next bar (Enter)
+        </button>
+      </div>
+      <datalist id="fs-codes">{barCodeSuggestions().map((c) => <option key={c} value={c} />)}</datalist>
+      <datalist id="fs-structs">{doc.structures.map((s) => <option key={s.id} value={s.name} />)}</datalist>
+    </form>
+  )
+}
+
+// ── workspace ────────────────────────────────────────────────────────────────
+export default function FreestyleBuilder({ onClose, userName }: { onClose: () => void; userName?: string }) {
+  const [jobs, setJobs] = useState<JobSummary[] | null>(null)
+  const [ed, setEd] = useState<{ doc: BarlistDoc; undo: BarlistDoc[]; redo: BarlistDoc[] } | null>(null)
+  const doc = ed?.doc ?? null
+  const [meta, setMeta] = useState<Meta | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [focusKey, setFocusKey] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const [saveState, setSaveState] = useState<'saved' | 'dirty' | 'saving' | 'error'>('saved')
+  const [editJob, setEditJob] = useState(false)
+  const [zoom, setZoom] = useState(1)
+  const [summary, setSummary] = useState(false)
+  const [split, setSplit] = useState(46)                     // editor width, percent
+  const [pane, setPane] = useState<'edit' | 'preview'>('edit')   // small screens
+  const [viewing, setViewing] = useState<{ rev: number; doc: BarlistDoc } | null>(null)
+  const metaRef = useRef<Meta | null>(null)
+  useEffect(() => { metaRef.current = meta }, [meta])
+  const saving = useRef(false)
+
+  const refresh = useCallback(() => { listJobs().then(setJobs).catch((e) => setError(errText(e))) }, [])
+  useEffect(() => { refresh() }, [refresh])
+
+  /** Every edit goes through here: one undo step, and the job is marked unsaved. */
+  const setDoc = useCallback((next: BarlistDoc | ((d: BarlistDoc) => BarlistDoc)) => {
+    setEd((cur) => {
+      if (!cur) return cur
+      const value = typeof next === 'function' ? next(cur.doc) : next
+      return value === cur.doc ? cur : { doc: value, undo: [...cur.undo.slice(-99), cur.doc], redo: [] }
+    })
+    setSaveState('dirty')
+  }, [])
+
+  // Autosave: a short pause after the last edit, once the job has its four required fields.
+  useEffect(() => {
+    if (!doc || saveState !== 'dirty' || !jobReady(doc.job) || viewing) return
+    const t = setTimeout(async () => {
+      if (saving.current) return
+      saving.current = true
+      setSaveState('saving')
+      try {
+        const m = metaRef.current
+        const saved = m ? await saveJob(m.id, doc, m.version) : await createJob(doc)
+        setMeta(metaOf(saved))
+        setSaveState((s) => (s === 'saving' ? 'saved' : s))
+        setError(null)
+      } catch (e) {
+        setSaveState('error'); setError(errText(e))
+      } finally { saving.current = false }
+    }, 900)
+    return () => clearTimeout(t)
+  }, [doc, saveState, viewing])
+
+  const shown = viewing?.doc ?? doc
+  const layout = useMemo(() => (shown ? layoutDocument(shown, { summary }) : null), [shown, summary])
+  const evals = useMemo(() => (doc ? doc.bars.map(evaluateBar) : []), [doc])
+  const conflicts = useMemo(() => markConflicts(evals), [evals])
+  const current = evals.find((e) => e.bar.id === selected) ?? null
+
+  function open(job: Job) {
+    setEd({ doc: job.doc, undo: [], redo: [] }); setMeta(metaOf(job)); setSaveState('saved'); setViewing(null)
+    setSelected(job.doc.bars[job.doc.bars.length - 1]?.id ?? null); setEditJob(false)
+  }
+  function startNew() {
+    const d = emptyDoc(today())
+    d.job.detailer = userName ?? ''
+    setEd({ doc: d, undo: [], redo: [] }); setMeta(null); setSaveState('saved'); setSelected(null); setViewing(null); setEditJob(true)
+  }
+
+  const patchBar = (id: string, patch: Partial<Bar>) => setDoc((d) => {
+    let structures = d.structures
+    const p = { ...patch }
+    // The structure field carries a typed name: reuse the structure or create it.
+    if (typeof p.structureId === 'string' && p.structureId.startsWith('name:')) {
+      const name = p.structureId.slice(5)
+      const found = structures.find((s) => s.name.toLowerCase() === name.toLowerCase())
+      if (!name) p.structureId = null
+      else if (found) p.structureId = found.id
+      else { const s = { id: newId('st'), name }; structures = [...structures, s]; p.structureId = s.id }
+    }
+    return {
+      ...d, structures,
+      bars: d.bars.map((b) => {
+        if (b.id !== id) return b
+        const next = { ...b, ...p }
+        // Any change to what gets fabricated withdraws an approval: it must be given again.
+        const changed = (['code', 'operation', 'qty', 'shape', 'manualCut'] as const).some((k) => k in patch && patch[k] !== b[k])
+          || ('dims' in patch)
+        if (changed && !('approved' in patch)) next.approved = false
+        if ('approved' in patch) {
+          next.approvedBy = patch.approved ? (userName ?? 'staff') : undefined
+          next.approvedAt = patch.approved ? new Date().toISOString() : undefined
+        }
+        return next
+      }),
+    }
+  })
+  /** Add after bar `afterId` (or at the end). The new bar keeps the previous
+   *  bar's code and structure, read from the latest document. */
+  const addBar = (afterId?: string, copy = false) => {
+    const id = newId('bar')
+    setDoc((d) => {
+      const found = afterId ? d.bars.findIndex((b) => b.id === afterId) : -1
+      const i = found >= 0 ? found : d.bars.length - 1
+      const prev = d.bars[i]
+      const bar: Bar = copy && prev
+        ? { ...prev, id, approved: false, approvedBy: undefined, approvedAt: undefined, mark: '' }
+        : { ...blankBar(prev), id }
+      const bars = [...d.bars]
+      bars.splice(i + 1, 0, bar)
+      return { ...d, bars }
+    })
+    setSelected(id); setFocusKey((k) => k + 1)
+  }
+  const removeBar = (id: string) => { setDoc((d) => ({ ...d, bars: d.bars.filter((b) => b.id !== id) })); if (selected === id) setSelected(null) }
+  const moveBar = (id: string, by: number) => setDoc((d) => {
+    const i = d.bars.findIndex((b) => b.id === id), j = i + by
+    if (i < 0 || j < 0 || j >= d.bars.length) return d
+    const bars = [...d.bars]; [bars[i], bars[j]] = [bars[j], bars[i]]
+    return { ...d, bars }
+  })
+  const moveStructure = (id: string, by: number) => setDoc((d) => {
+    const i = d.structures.findIndex((s) => s.id === id), j = i + by
+    if (i < 0 || j < 0 || j >= d.structures.length) return d
+    const structures = [...d.structures]; [structures[i], structures[j]] = [structures[j], structures[i]]
+    return { ...d, structures }
+  })
+  const step = (dir: 'undo' | 'redo') => {
+    setEd((cur) => {
+      if (!cur) return cur
+      const from = dir === 'undo' ? cur.undo : cur.redo
+      if (!from.length) return cur
+      const doc = from[from.length - 1], rest = from.slice(0, -1)
+      return dir === 'undo' ? { doc, undo: rest, redo: [...cur.redo, cur.doc] } : { doc, undo: [...cur.undo, cur.doc], redo: rest }
+    })
+    setSaveState('dirty')
+  }
+
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (!(ev.metaKey || ev.ctrlKey)) return
+      const k = ev.key.toLowerCase()
+      if (k === 'z') { ev.preventDefault(); step(ev.shiftKey ? 'redo' : 'undo') }
+      else if (k === 'd' && current) { ev.preventDefault(); addBar(current.bar.id, true) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  async function approveList() {
+    if (!meta || !doc) return
+    try { setMeta(metaOf(await addRevision(meta.id, 'approved', meta.version))); refresh() } catch (e) { setError(errText(e)) }
+  }
+  async function exportPdf() {
+    if (!shown || !layout) return
+    download(`${fileName(shown)}.pdf`, buildPdf(layout, fileName(shown)), 'application/pdf')
+    // Keep a record of exactly what was exported (not for an old revision being viewed).
+    if (meta && !viewing && saveState === 'saved') {
+      try { setMeta(metaOf(await addRevision(meta.id, 'exported', meta.version))) } catch (e) { setError(errText(e)) }
+    }
+  }
+
+  // ── job list ───────────────────────────────────────────────────────────────
+  if (!doc) {
+    return (
+      <div className="fs-workspace" role="dialog" aria-label="Barlist Builder">
+        <header className="fs-head">
+          <button type="button" className="fs-logo" onClick={onClose} aria-label="CNSTRUCT: back to Classic">CNSTRUCT</button>
+          <h2>Barlist Builder</h2>
+          <span className="fs-head-note">Freestyle barlists · Vista staff</span>
+          <button type="button" className="fs-btn" onClick={onClose}>Close</button>
+        </header>
+        <div className="fs-jobs">
+          <button type="button" className="fs-primary" onClick={startNew}>New barlist</button>
+          {error && <p className="fs-error" role="alert">{error}</p>}
+          {!jobs && !error && <p className="fs-muted">Loading saved barlists...</p>}
+          {jobs && jobs.length === 0 && <p className="fs-muted">No saved barlists yet.</p>}
+          <ul className="fs-joblist">
+            {(jobs ?? []).map((j) => (
+              <li key={j.id}>
+                <button type="button" className="fs-job" onClick={() => { getJob(j.id).then(open).catch((e) => setError(errText(e))) }}>
+                  <b>{j.title || 'Untitled barlist'}</b>
+                  <span>{[j.customer, j.job_number && `#${j.job_number}`].filter(Boolean).join(' · ')}</span>
+                  <span className="fs-muted">{j.bars} bar{j.bars === 1 ? '' : 's'} · {j.status} · edited {j.updated_at.slice(0, 10)} by {j.updated_by}</span>
+                </button>
+                <button type="button" className="fs-link" onClick={() => {
+                  getJob(j.id).then((full) => createJob({ ...full.doc, job: { ...full.doc.job, job_name: `${full.doc.job.job_name} (copy)` },
+                    bars: full.doc.bars.map((b) => ({ ...b, approved: false, approvedBy: undefined, approvedAt: undefined })) }))
+                    .then(refresh).catch((e) => setError(errText(e)))
+                }}>Duplicate</button>
+                <button type="button" className="fs-link fs-danger" onClick={() => {
+                  if (window.confirm(`Delete "${j.title || 'Untitled barlist'}" and its revisions? This cannot be undone.`)) {
+                    deleteJob(j.id).then(refresh).catch((e) => setError(errText(e)))
+                  }
+                }}>Delete</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    )
+  }
+
+  // ── editor ─────────────────────────────────────────────────────────────────
+  const ready = jobReady(doc.job)
+  const listed = evals.filter((e) => e.status !== 'draft')
+  const allApproved = listed.length > 0 && listed.every((e) => e.status === 'approved')
+  const readOnly = !!viewing
+  return (
+    <div className={`fs-workspace fs-pane-${pane}`} role="dialog" aria-label="Barlist Builder">
+      <header className="fs-head">
+        <button type="button" className="fs-logo" onClick={onClose} aria-label="CNSTRUCT: back to Classic">CNSTRUCT</button>
+        <button type="button" className="fs-link" onClick={() => { setEd(null); refresh() }}>All barlists</button>
+        <h2>{doc.job.job_name || 'New barlist'}</h2>
+        <span className={`fs-status fs-st-${meta?.status ?? 'draft'}`}>{meta?.status ?? 'not saved'}</span>
+        <span className="fs-head-note" data-testid="fs-save">
+          {!ready ? 'Fill in the job to start saving' : saveState === 'saved' ? `Saved${meta ? ` · edited by ${meta.updated_by}` : ''}`
+            : saveState === 'saving' ? 'Saving...' : saveState === 'error' ? 'Not saved' : 'Unsaved changes'}
+        </span>
+        <div className="fs-switch" role="tablist" aria-label="Edit or preview">
+          <button type="button" role="tab" aria-selected={pane === 'edit'} onClick={() => setPane('edit')}>Edit</button>
+          <button type="button" role="tab" aria-selected={pane === 'preview'} onClick={() => setPane('preview')}>Preview</button>
+        </div>
+        <button type="button" className="fs-btn" onClick={() => step('undo')} disabled={!ed?.undo.length}>Undo</button>
+        <button type="button" className="fs-btn" onClick={() => step('redo')} disabled={!ed?.redo.length}>Redo</button>
+        <button type="button" className="fs-btn" disabled={!layout?.evals.length}
+          onClick={() => download(`${fileName(shown as BarlistDoc)}.csv`, buildCsv(shown as BarlistDoc, layout!), 'text/csv')}>CSV</button>
+        <button type="button" className="fs-primary" disabled={!layout?.evals.length} onClick={() => void exportPdf()}>Export PDF</button>
+      </header>
+      {error && <p className="fs-error fs-bar" role="alert">{error}</p>}
+      {viewing && (
+        <p className="fs-bar fs-viewing">Viewing revision {viewing.rev} as it was saved. It cannot be edited.{' '}
+          <button type="button" className="fs-link" onClick={() => setViewing(null)}>Back to the working copy</button></p>
+      )}
+      <div className="fs-body" style={{ gridTemplateColumns: `${split}% 6px minmax(0, 1fr)` }}>
+        <section className="fs-editor" aria-label="Editor">
+          {(!ready || editJob) ? (
+            <fieldset className="fs-card fs-jobform" disabled={readOnly}>
+              <legend>Job</legend>
+              {(Object.keys(JOB_LABEL) as (keyof JobInfo)[]).map((k) => (
+                <label key={k} className={`fs-f ${k === 'ship_to' || k === 'notes' ? 'fs-w3' : 'fs-w2'}`}>
+                  <span>{JOB_LABEL[k]}{JOB_REQUIRED.includes(k) ? ' *' : ''}</span>
+                  <input value={doc.job[k]} type={k === 'date' ? 'date' : 'text'}
+                    onChange={(ev) => setDoc((d) => ({ ...d, job: { ...d.job, [k]: ev.target.value } }))} />
+                </label>
+              ))}
+              {ready
+                ? <button type="button" className="fs-btn" onClick={() => setEditJob(false)}>Done</button>
+                : <p className="fs-muted">Customer, job name, job number and ship-to open the bar entry.</p>}
+            </fieldset>
+          ) : (
+            <p className="fs-card fs-jobline">
+              <b>{doc.job.customer}</b> · {doc.job.job_name} · #{doc.job.job_number} · {doc.job.ship_to}{' '}
+              <button type="button" className="fs-link" onClick={() => setEditJob(true)}>Edit job</button>
+            </p>
+          )}
+
+          {ready && !readOnly && (
+            <>
+              {current
+                ? <BarEntry e={current} doc={doc} focusKey={focusKey} onChange={(p) => patchBar(current.bar.id, p)}
+                    onCommit={() => addBar(current.bar.id)} />
+                : <p className="fs-card fs-muted">Select a bar below, or add one.</p>}
+              <div className="fs-tablebar">
+                <button type="button" className="fs-primary" onClick={() => addBar()}>+ Add bar</button>
+                <span className="fs-muted">{listed.length} bar{listed.length === 1 ? '' : 's'} · verified weight {formatWeight(layout?.totals.final ?? 0)} lb</span>
+                <button type="button" className="fs-btn" disabled={!allApproved || !meta || saveState !== 'saved' || meta.status === 'approved'}
+                  title={allApproved ? '' : 'Every bar must be approved first.'} onClick={() => void approveList()}>
+                  {meta?.status === 'approved' ? 'Barlist approved' : 'Approve barlist'}
+                </button>
+              </div>
+              <div className="fs-tablewrap">
+                <table className="fs-table">
+                  <thead><tr><th>Mark</th><th>Qty</th><th>Code</th><th>Shape</th><th>Dimensions</th><th>Cut</th>
+                    <th>Structure</th><th>Description</th><th>Weight</th><th>Status</th><th /></tr></thead>
+                  <tbody>
+                    {evals.length === 0 && <tr><td colSpan={11} className="fs-muted">No bars yet. Add the first one.</td></tr>}
+                    {evals.map((e) => (
+                      <tr key={e.bar.id} className={e.bar.id === selected ? 'fs-on' : ''} onClick={() => setSelected(e.bar.id)}>
+                        <td title={conflicts[e.bar.id]} className={conflicts[e.bar.id] ? 'fs-conflict' : ''}>
+                          {e.bar.mark.trim() || layout?.marks[e.bar.id] || ''}</td>
+                        <td>{e.bar.qty}</td><td>{e.bar.code}</td>
+                        <td>{e.spec.bendType ? `T${e.spec.bendType} ` : ''}{e.spec.id === 'straight' ? 'Straight' : e.spec.id}</td>
+                        <td>{e.spec.dims.map((d) => `${d.key} ${e.dims16[d.key] != null ? formatShop(e.dims16[d.key] as number) : '?'}`).join('  ')}</td>
+                        <td>{e.cut16 !== null ? formatShop(e.cut16) : ''}</td>
+                        <td>{doc.structures.find((s) => s.id === e.bar.structureId)?.name ?? ''}</td>
+                        <td className="fs-desc">{e.bar.description}</td>
+                        <td>{e.weight !== null ? `${formatWeight(e.weight)}${e.weightFinal ? '' : ' est.'}` : ''}</td>
+                        <td><span className={`fs-status fs-st-${e.status}`}>{STATUS_LABEL[e.status]}</span></td>
+                        <td className="fs-rowact" onClick={(ev) => ev.stopPropagation()}>
+                          <button type="button" aria-label={`Move bar ${e.bar.code} up`} onClick={() => moveBar(e.bar.id, -1)}>↑</button>
+                          <button type="button" aria-label={`Move bar ${e.bar.code} down`} onClick={() => moveBar(e.bar.id, 1)}>↓</button>
+                          <button type="button" aria-label={`Duplicate bar ${e.bar.code}`} onClick={() => addBar(e.bar.id, true)}>Dup</button>
+                          <button type="button" aria-label={`Delete bar ${e.bar.code}`} onClick={() => removeBar(e.bar.id)}>Del</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {Object.keys(conflicts).length > 0 && <p className="fs-msg fs-review">{Object.values(conflicts)[0]}</p>}
+              {doc.structures.length > 0 && (
+                <div className="fs-card fs-structs">
+                  <h4>Structures (print order)</h4>
+                  {doc.structures.map((s) => (
+                    <div key={s.id}>
+                      <input aria-label={`Structure name ${s.name}`} value={s.name}
+                        onChange={(ev) => setDoc((d) => ({ ...d, structures: d.structures.map((x) => (x.id === s.id ? { ...x, name: ev.target.value } : x)) }))} />
+                      <button type="button" aria-label={`Move ${s.name} up`} onClick={() => moveStructure(s.id, -1)}>↑</button>
+                      <button type="button" aria-label={`Move ${s.name} down`} onClick={() => moveStructure(s.id, 1)}>↓</button>
+                      <button type="button" aria-label={`Remove structure ${s.name}`} onClick={() => setDoc((d) => ({
+                        ...d, structures: d.structures.filter((x) => x.id !== s.id),
+                        bars: d.bars.map((b) => (b.structureId === s.id ? { ...b, structureId: null } : b)),
+                      }))}>Remove</button>
+                    </div>
+                  ))}
+                  <p className="fs-muted">Removing a structure keeps its bars; they move to Ungrouped.</p>
+                </div>
+              )}
+              {meta && meta.revisions.length > 0 && (
+                <div className="fs-card fs-structs">
+                  <h4>Revisions</h4>
+                  {meta.revisions.map((r) => (
+                    <div key={r.rev}>
+                      <span>Rev {r.rev} · {r.kind} · {r.created_at.slice(0, 16).replace('T', ' ')} · {r.created_by}</span>
+                      <button type="button" className="fs-link" onClick={() => {
+                        getRevision(meta.id, r.rev).then((v) => setViewing({ rev: v.rev, doc: v.doc })).catch((e) => setError(errText(e)))
+                      }}>View</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </section>
+        <div className="fs-divider" role="separator" aria-label="Resize panels" onPointerDown={(ev) => {
+          const body = (ev.currentTarget.parentElement as HTMLElement).getBoundingClientRect()
+          const move = (m: PointerEvent) => setSplit(Math.max(25, Math.min(75, ((m.clientX - body.left) / body.width) * 100)))
+          const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up) }
+          window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+        }} />
+        <section className="fs-preview" aria-label="Barlist preview">
+          <div className="fs-previewbar">
+            <label>Zoom <select value={zoom} onChange={(ev) => setZoom(Number(ev.target.value))}>
+              {[0.6, 0.8, 1, 1.25, 1.5].map((z) => <option key={z} value={z}>{Math.round(z * 100)}%</option>)}
+            </select></label>
+            <label><input type="checkbox" checked={summary} onChange={(ev) => setSummary(ev.target.checked)} /> Weight summary page</label>
+            <span className="fs-muted">{layout?.pages.length ?? 0} page{layout?.pages.length === 1 ? '' : 's'}</span>
+          </div>
+          <div className="fs-pages">
+            {layout?.pages.map((prims, i) => (
+              <div key={i} className="fs-pagewrap" style={{ width: `${zoom * 100}%` }}>
+                <PageSvg prims={prims} width={PAGE.w} height={PAGE.h} label={`Barlist page ${i + 1}`} />
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  )
+}

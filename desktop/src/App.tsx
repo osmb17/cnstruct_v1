@@ -53,6 +53,7 @@ import ArShare from './components/ArShare'
 import OrdersPanel from './components/OrdersPanel'
 import BidSearchPanel from './bids/BidSearchPanel'
 import FrontDeskPanel from './frontdesk/FrontDeskPanel'
+import FreestyleBuilder from './freestyle/FreestyleBuilder'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
 import ModeSwitch, { type AppMode } from './components/ModeSwitch'
@@ -470,6 +471,7 @@ export default function App() {
   const [showBugs, setShowBugs] = useState(false)
   const [showBids, setShowBids] = useState(false)
   const [showFrontDesk, setShowFrontDesk] = useState(false)
+  const [showFreestyle, setShowFreestyle] = useState(false)
 
   // Only inactive workspaces live in this map. The active workspace continues
   // to use the existing state, provenance and safeguards above. Moving it in
@@ -1622,6 +1624,13 @@ export default function App() {
               aria-label="Bid Search" title="Bid Search: public projects that may need rebar">
               {BID_MENU_ICON}
             </button>
+            <button type="button" className="recent-jobs-btn recent-jobs-icon" onClick={() => setShowFreestyle(true)}
+              aria-label="Barlist Builder" title="Barlist Builder: type bars, get a barlist">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2 4h12M2 8h7M2 12h12" /><path d="M11 6.5v3h3" />
+              </svg>
+            </button>
             <button type="button" className="recent-jobs-btn recent-jobs-icon" onClick={() => setShowFrontDesk(true)}
               aria-label="Front Desk" title="Front Desk: quote requests and orders from email">
               {FRONTDESK_MENU_ICON}
@@ -2455,6 +2464,8 @@ export default function App() {
       {showBugs && <BugList onClose={() => setShowBugs(false)} />}
       {showBids && <BidSearchPanel onClose={() => setShowBids(false)} />}
       {/* admin-only, fails closed with isAdmin; the PRO server enforces it again */}
+      {/* admin-only while it is new; the Classic API enforces staff on every call */}
+      {showFreestyle && isAdmin && <FreestyleBuilder onClose={() => setShowFreestyle(false)} />}
       {showFrontDesk && isAdmin && <FrontDeskPanel onClose={() => setShowFrontDesk(false)}
         onHome={() => { setShowFrontDesk(false); goToTemplates() }} />}
     </div>

@@ -1,0 +1,100 @@
+/* Freestyle Barlist Builder. A white work surface on the app background,
+   CNSTRUCT's own tokens (index.css --cn-*), square-ish controls, no decoration:
+   the bar drawing and the printed page are the two things that should stand out. */
+.fs-workspace { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column;
+  background: var(--cn-app-bg, #efeeea); color: var(--cn-ink, #1a1a1a); font-family: var(--cn-font-app, system-ui); font-size: 0.86rem; }
+.fs-head { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--cn-sheet, #fff);
+  border-bottom: 1px solid var(--cn-rule, #c9c6bf); }
+.fs-head h2 { margin: 0; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
+.fs-head-note { flex: 1; font-size: 0.78rem; color: var(--cn-ink-muted, #7a7a7a); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs-logo { padding: 0; border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 0.86rem; font-weight: 800;
+  letter-spacing: 0.06em; color: var(--cn-ink, #1a1a1a); }
+.fs-btn, .fs-primary { font: inherit; font-size: 0.82rem; padding: 5px 11px; border-radius: 3px; cursor: pointer;
+  border: 1px solid var(--cn-rule, #c9c6bf); background: var(--cn-sheet, #fff); color: var(--cn-ink, #1a1a1a); white-space: nowrap; }
+.fs-primary { font-weight: 600; border-color: var(--cn-ink, #1a1a1a); background: var(--cn-ink, #1a1a1a); color: #fff; }
+.fs-btn:disabled, .fs-primary:disabled { opacity: 0.4; cursor: default; }
+.fs-link { font: inherit; font-size: 0.8rem; padding: 0; border: 0; background: none; cursor: pointer; text-decoration: underline;
+  color: var(--cn-accent, #245e8f); }
+.fs-danger { color: var(--cn-danger, #9b2c2c); }
+.fs-muted { color: var(--cn-ink-muted, #7a7a7a); font-size: 0.8rem; }
+.fs-error { color: var(--cn-danger, #9b2c2c); margin: 0; }
+.fs-bar { margin: 0; padding: 6px 16px; background: var(--cn-sheet, #fff); border-bottom: 1px solid var(--cn-rule-light, #e5e2db); }
+.fs-viewing { background: #fff8e6; }
+.fs-switch { display: none; }
+
+.fs-jobs { padding: 20px; max-width: 760px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.fs-joblist { list-style: none; margin: 0; padding: 0; width: 100%; }
+.fs-joblist li { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--cn-rule-light, #e5e2db); }
+.fs-job { flex: 1; display: flex; flex-direction: column; gap: 2px; text-align: left; font: inherit; padding: 9px 4px; border: 0; background: none; cursor: pointer; }
+.fs-job:hover { background: var(--cn-selection, rgba(36, 94, 143, 0.08)); }
+
+.fs-body { flex: 1; min-height: 0; display: grid; }
+.fs-editor, .fs-preview { min-height: 0; overflow: auto; }
+.fs-editor { padding: 12px 10px 24px 16px; display: flex; flex-direction: column; gap: 10px; }
+.fs-divider { cursor: col-resize; background: var(--cn-rule-light, #e5e2db); }
+.fs-divider:hover { background: var(--cn-rule, #c9c6bf); }
+.fs-card, .fs-entry { background: var(--cn-sheet, #fff); border: 1px solid var(--cn-rule-light, #e5e2db); border-radius: 4px; padding: 10px 12px; margin: 0; }
+.fs-jobline { line-height: 1.5; }
+.fs-jobform { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 10px; }
+.fs-jobform legend, .fs-structs h4 { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--cn-ink-secondary, #4a4a4a); margin: 0 0 4px; padding: 0; }
+.fs-jobform > p, .fs-jobform > button { grid-column: 1 / -1; justify-self: start; margin: 0; }
+
+/* the live drawing is the largest thing in the editor */
+.fs-live { display: block; width: 100%; max-height: 210px; background: #fff; border-bottom: 1px solid var(--cn-rule-light, #e5e2db); margin-bottom: 10px; }
+.fs-fields { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 10px; }
+.fs-f { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fs-w1 { grid-column: span 2; } .fs-w2 { grid-column: span 3; } .fs-w3 { grid-column: 1 / -1; }
+.fs-f > span:first-child { font-size: 0.7rem; color: var(--cn-ink-secondary, #4a4a4a); }
+.fs-f input, .fs-f select, .fs-structs input { font: inherit; padding: 5px 7px; border: 1px solid var(--cn-rule, #c9c6bf); border-radius: 3px;
+  background: #fff; min-width: 0; width: 100%; box-sizing: border-box; }
+.fs-f input:focus, .fs-f select:focus { outline: 2px solid var(--cn-accent, #245e8f); outline-offset: -1px; }
+.fs-f input[aria-invalid="true"] { border-color: var(--cn-danger, #9b2c2c); }
+.fs-out { padding: 5px 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fs-msg { font-size: 0.72rem; color: var(--cn-ink-muted, #7a7a7a); }
+.fs-msg.fs-error { color: var(--cn-danger, #9b2c2c); }
+.fs-msg.fs-review { color: var(--cn-warning, #8a5a00); }
+.fs-note { margin: 8px 0 0; font-size: 0.74rem; color: var(--cn-ink-muted, #7a7a7a); }
+.fs-entry-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.fs-approve { display: flex; align-items: center; gap: 5px; flex: 1; font-size: 0.8rem; }
+.fs-status { font-size: 0.68rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--cn-rule, #c9c6bf); white-space: nowrap; text-transform: capitalize; }
+.fs-st-incomplete { color: var(--cn-danger, #9b2c2c); border-color: currentColor; }
+.fs-st-needs_review, .fs-st-review { color: var(--cn-warning, #8a5a00); border-color: currentColor; }
+.fs-st-validated { color: var(--cn-accent, #245e8f); border-color: currentColor; }
+.fs-st-approved { color: #1d6b3a; border-color: currentColor; }
+
+.fs-tablebar { display: flex; align-items: center; gap: 12px; }
+.fs-tablebar .fs-muted { flex: 1; }
+.fs-tablewrap { overflow-x: auto; background: var(--cn-sheet, #fff); border: 1px solid var(--cn-rule-light, #e5e2db); border-radius: 4px; }
+.fs-table { border-collapse: collapse; width: 100%; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.fs-table th { text-align: left; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--cn-ink-secondary, #4a4a4a);
+  padding: 6px 8px; border-bottom: 1px solid var(--cn-rule, #c9c6bf); white-space: nowrap; }
+.fs-table td { padding: 5px 8px; border-bottom: 1px solid var(--cn-rule-light, #e5e2db); white-space: nowrap; }
+.fs-table tbody tr { cursor: pointer; }
+.fs-table tbody tr:hover { background: var(--cn-selection, rgba(36, 94, 143, 0.06)); }
+.fs-table tr.fs-on { background: var(--cn-selection, rgba(36, 94, 143, 0.1)); box-shadow: inset 3px 0 0 var(--cn-accent, #245e8f); }
+.fs-desc { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.fs-conflict { color: var(--cn-warning, #8a5a00); font-weight: 700; }
+.fs-rowact button, .fs-structs button { font: inherit; font-size: 0.72rem; padding: 1px 6px; margin-left: 3px; border: 1px solid var(--cn-rule, #c9c6bf);
+  border-radius: 3px; background: #fff; cursor: pointer; }
+.fs-structs > div { display: flex; align-items: center; gap: 4px; margin: 4px 0; }
+.fs-structs > div > span { flex: 1; font-size: 0.8rem; }
+
+.fs-preview { display: flex; flex-direction: column; background: #d9d7d1; }
+.fs-previewbar { display: flex; align-items: center; gap: 16px; padding: 6px 14px; background: var(--cn-panel, #fbfaf7);
+  border-bottom: 1px solid var(--cn-rule, #c9c6bf); font-size: 0.8rem; }
+.fs-previewbar .fs-muted { margin-left: auto; }
+.fs-pages { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.fs-pagewrap { flex: none; max-width: none; }
+.fs-page { display: block; width: 100%; height: auto; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25); }
+
+@media (max-width: 860px) {
+  .fs-switch { display: inline-flex; }
+  .fs-switch button { font: inherit; font-size: 0.78rem; padding: 4px 10px; border: 1px solid var(--cn-rule, #c9c6bf); background: #fff; }
+  .fs-switch button[aria-selected="true"] { background: var(--cn-ink, #1a1a1a); color: #fff; }
+  .fs-body { grid-template-columns: minmax(0, 1fr) !important; }
+  .fs-divider { display: none; }
+  .fs-pane-edit .fs-preview, .fs-pane-preview .fs-editor { display: none; }
+  .fs-head-note { display: none; }
+  .fs-fields, .fs-jobform { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fs-w1, .fs-w2 { grid-column: span 1; }
+}
