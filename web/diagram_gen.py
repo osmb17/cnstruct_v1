@@ -6529,6 +6529,133 @@ _GT_SECTION: dict[str, dict] = {
     "GT3": dict(cut="D-D", slab=8.0, curb="TYPE A SHOWN", grate=19.0, pipe="side"),
     "GT4": dict(cut="E-E", slab=10.0, curb="TYPE A SHOWN", grate=25.0, pipe="round"),
 }
+# ── Pipe openings as smooth curves (owner, 2026-11-18) ───────────────────────
+# "each pipe inlet outlet lets just make it a simple circle ... instead of the
+# edges these ones have". The sheets stroke a pipe opening as a polygon: an
+# octagon, or solid upper / dashed lower halves of two concentric ones. Each
+# such ring is fitted on its own vertices (which lie on the true curve) and
+# redrawn as a smooth arc over the same angular run, so it keeps its size,
+# place, solid / dashed split and whatever stretch or ride the page applies.
+# A circle stays a circle; the one skewed opening (Junction E-E, where the
+# lateral meets the wall at an angle) stays the oval the sheet draws, smooth.
+# Only concrete linework with a 5+ vertex ring qualifies: steel, fillets,
+# bends and callout bubbles (all too small, too coarse or in "bars") are left.
+
+def _fit_ring(pts):
+    """(cx, cy, a, b): the axis-aligned circle (a == b) or oval through a
+    polygon's vertices, or None when they are not on one."""
+    n = len(pts)
+    if n < 4:
+        return None
+    mx = sum(p[0] for p in pts) / n; my = sum(p[1] for p in pts) / n
+    u = [p[0] - mx for p in pts]; v = [p[1] - my for p in pts]
+    suu = sum(a * a for a in u); svv = sum(b * b for b in v); suv = sum(a * b for a, b in zip(u, v))
+    det = suu * svv - suv * suv
+    if abs(det) > 1e-9:
+        r1 = 0.5 * (sum(a ** 3 for a in u) + sum(a * b * b for a, b in zip(u, v)))
+        r2 = 0.5 * (sum(b ** 3 for b in v) + sum(b * a * a for a, b in zip(u, v)))
+        cx = (r1 * svv - r2 * suv) / det + mx
+        cy = (r2 * suu - r1 * suv) / det + my
+        rs = [math.hypot(p[0] - cx, p[1] - cy) for p in pts]
+        r = sum(rs) / n
+        if r > 0 and max(abs(x - r) for x in rs) < 0.012 * r:
+            return (float(cx), float(cy), float(r), float(r))
+    if n < 8:
+        return None
+    # axis-aligned oval: A x^2 + C y^2 + D x + E y = 1 about the vertices'
+    # mean (centred, so the solve is well conditioned), least squares
+    import numpy as _np
+    M = _np.array([[x * x, y * y, x, y] for x, y in zip(u, v)], dtype=float)
+    try:
+        A, C, D, E = _np.linalg.lstsq(M, _np.ones(n), rcond=None)[0]
+    except Exception:
+        return None
+    if abs(A) < 1e-12 or abs(C) < 1e-12:
+        return None
+    F = 1 + D * D / (4 * A) + E * E / (4 * C)
+    if F / A <= 0 or F / C <= 0:
+        return None
+    cx, cy = mx - D / (2 * A), my - E / (2 * C)
+    a, b = math.sqrt(F / A), math.sqrt(F / C)
+    if max(abs(math.hypot((x - cx) / a, (y - cy) / b) - 1) for x, y in pts) > 0.03:
+        return None
+    return (float(cx), float(cy), float(a), float(b))
+
+
+def _ring_sweep(pts, ring):
+    cx, cy, a, b = ring
+    t = [math.atan2((y - cy) / b, (x - cx) / a) for x, y in pts]
+    s = 0.0
+    for t0, t1 in zip(t, t[1:]):
+        s += (t1 - t0 + math.pi) % (2 * math.pi) - math.pi
+    return t[0], s
+
+
+def _on_ring(pts, ring, tol=0.025):
+    cx, cy, a, b = ring
+    return all(abs(math.hypot((x - cx) / a, (y - cy) / b) - 1) < tol for x, y in pts)
+
+
+def _pipe_rings(TR, keys=("lines", "hidden", "heavy")):
+    """The pipe openings a trace draws: [(cx, cy, a, b), ...], one per ring
+    size (an opening drawn as two concentric rings gives two)."""
+    rings = []
+    for k in keys:
+        for p in TR.get(k, ()):
+            if len(p) < 5:
+                continue
+            ring = _fit_ring(p)
+            if ring is None:
+                continue
+            cx, cy, a, b = ring
+            if not (5.0 <= min(a, b) and max(a, b) <= 30.0 and 0.6 <= b / a <= 1.67):
+                continue
+            seg = max(math.hypot(q[0] - p_[0], q[1] - p_[1]) for p_, q in zip(p, p[1:]))
+            if seg < 0.25 * min(a, b):
+                continue                      # finely sampled: already a smooth curve
+            if abs(_ring_sweep(p, ring)[1]) < math.radians(150):
+                continue
+            if any(abs(cx - r[0]) < 0.8 and abs(cy - r[1]) < 0.8 and abs(a - r[2]) < 0.4
+                   and abs(b - r[3]) < 0.4 for r in rings):
+                continue
+            if abs(a - b) < 0.04 * max(a, b):
+                a = b = (a + b) / 2.0
+            rings.append((cx, cy, a, b))
+    return rings
+
+
+def _round_pipes(TR, keys=("lines", "hidden", "heavy")):
+    """A copy of the trace with every pipe-opening polygon redrawn as a
+    smooth arc of its fitted ring (same start, same run, same direction)."""
+    rings = _pipe_rings(TR, keys)
+    if not rings:
+        return TR
+    out = dict(TR)
+    for k in keys:
+        if k not in TR:
+            continue
+        new = []
+        for p in TR[k]:
+            ring = next((r for r in rings if len(p) >= 3 and _on_ring(p, r)), None)
+            if ring is None:
+                new.append(p)
+                continue
+            cx, cy, a, b = ring
+            t0, s = _ring_sweep(p, ring)
+            n = max(12, int(math.ceil(abs(s) / math.radians(3.0))))
+            new.append([(round(cx + a * math.cos(t0 + s * i / n), 3),
+                         round(cy + b * math.sin(t0 + s * i / n), 3)) for i in range(n + 1)])
+        out[k] = new
+    return out
+
+
+def _ring_lower_half(ring, n=24):
+    """The lower half of a ring, left to right through its bottom (y down):
+    the edge a white mask under a solid pipe bottom follows."""
+    cx, cy, a, b = ring
+    return [(cx - a * math.cos(math.pi * i / n), cy + b * math.sin(math.pi * i / n)) for i in range(n + 1)]
+
+
 # Per-cut geometry read off the D72D sheet (web/d72d_gt_sections_trace.py),
 # PDF points. x = the four wall faces; y = (grate-side wall top, slab top,
 # slab bottom); ylt = curb-side wall top; rw = where the outlet opening starts
@@ -6574,7 +6701,7 @@ def _gt_box_section_png(kind: str, *, t_in: float, h_in: float,
     end-on dot, the curb bar and the "ADD" longitudinals on the curb."""
     from web import d72d_gt_sections_trace as _tr
     from vistadetail.engine.rules.gt_inlet_rules import _GT_CFG
-    G = _GT_SHEET[kind]; TR = getattr(_tr, G["trace"]); sc = _GT_SECTION[kind]
+    G = _GT_SHEET[kind]; TR = _round_pipes(getattr(_tr, G["trace"])); sc = _GT_SECTION[kind]
     W_in = float(_GT_CFG[kind]["w_int"])
     XLO, XLI, XRI, XRO = G["x"]; Y_TOP, Y_SLAB, Y_BOT = G["y"]; YLT = G["ylt"]
     S_PT = (XRI - XLI) / W_in
@@ -8509,7 +8636,8 @@ def _sect_ol_bb() -> bytes | None:
     500 / 401 on the left-wall dots, 400 on its bar line, S501 on the mat
     run, S500 on a mat dot, 504 on the sloped Z-bar line, 502 on a sloped
     floor dot."""
-    from web.d72a_ol_sections_trace import BB as TR
+    from web.d72a_ol_sections_trace import BB as _BB
+    TR = _round_pipes(_BB)                    # the outlet pipe as a true circle
     ext, t_in, _h_ft, _c = _ol_live()
     T = _in8(t_in)
     XLO, XLI, XRI, XRO, XEE, XEO = 247.42, 253.74, 298.02, 304.35, 386.59, 392.91
@@ -9120,7 +9248,7 @@ def _sect_g_sheet(gt: str) -> bytes | None:
     each cut's approved reading (see _G_SECT[..]["tags"])."""
     import importlib
     G = _G_SECT[gt]
-    TR = getattr(importlib.import_module("web." + G.get("module", "d72b_g_sections_trace")), G["trace"])
+    TR = _round_pipes(getattr(importlib.import_module("web." + G.get("module", "d72b_g_sections_trace")), G["trace"]))
     W_IN = float(G.get("w_in", 24.0))
     t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 6.0)))
     try:
@@ -9478,7 +9606,7 @@ def _sect_g_gg() -> bytes | None:
 
 def _g2_trace(key: str) -> dict:
     from web import d72b_g2_sections_trace as _tr
-    return getattr(_tr, key)
+    return _round_pipes(getattr(_tr, key))
 
 
 def _g2_sheet_png(key: str, title: str, P, *, fill=(), dims=(), names=(), zones=(),
@@ -10124,7 +10252,14 @@ _JK = 10.0          # canvas units per sheet point
 
 def _junc_trace(key: str) -> dict:
     from web import d91a_junction_sections_trace as _tr
-    return getattr(_tr, key)
+    return _round_pipes(getattr(_tr, key))
+
+
+def _junc_pipe_ring(key: str):
+    """The fitted ring of the pipe opening a junction cut draws (raw trace)."""
+    from web import d91a_junction_sections_trace as _tr
+    rings = _pipe_rings(getattr(_tr, key))
+    return rings[0] if rings else None
 
 
 def _junc_canvas(TR, P, title, pad=(46, 58, 30, 40)):
@@ -10492,8 +10627,10 @@ def _sect_junc_bb() -> bytes | None:
     hs_d = _hs("side_pipe_dia_in", label="Lateral pipe diameter", value=D)
     P = lambda x, y: (x * _JK, y * _JK)
     fig, ax = _junc_canvas(TR, P, "SECTION B-B — LATERAL PIPE COLLAR (D91A)", pad=(24, 46, 40, 34))
-    pipe = [(620.3, 297.9), (660.9, 297.9), (660.9, 318.1), (655.0, 332.4), (640.6, 338.4),
-            (626.3, 332.5), (620.4, 318.1)]
+    ring = _junc_pipe_ring("BB")
+    pipe = ([(620.3, 297.9), (660.9, 297.9)] + list(reversed(_ring_lower_half(ring))) if ring else
+            [(620.3, 297.9), (660.9, 297.9), (660.9, 318.1), (655.0, 332.4), (640.6, 338.4),
+             (626.3, 332.5), (620.4, 318.1)])
     _junc_draw(ax, TR, P, tints=[[(603.2, 281.0), (677.7, 281.0), (677.7, 355.2), (603.2, 355.2)]],
                whites=[pipe])
     for x, y1 in ((603.12, 276.5), (620.16, 296.0), (660.68, 296.0), (677.59, 277.8)):
@@ -10564,8 +10701,10 @@ def _sect_junc_ee() -> bytes | None:
     D = _in8(d)
     P = lambda x, y: (x * _JK, y * _JK)
     fig, ax = _junc_canvas(TR, P, "SECTION E-E — LATERAL OPENING (D91A)", pad=(24, 30, 30, 40))
-    opening = [(519.4, 140.3), (553.2, 140.3), (553.2, 153.8), (548.5, 163.1), (537.1, 167.2),
-               (525.3, 164.0), (519.5, 155.2), (519.4, 153.8)]
+    ring = _junc_pipe_ring("EE")
+    opening = ([(519.4, 140.3), (553.2, 140.3)] + list(reversed(_ring_lower_half(ring))) if ring else
+               [(519.4, 140.3), (553.2, 140.3), (553.2, 153.8), (548.5, 163.1), (537.1, 167.2),
+                (525.3, 164.0), (519.5, 155.2), (519.4, 153.8)])
     _junc_draw(ax, TR, P, tints=[[(500.3, 105.2), (599.6, 105.2), (599.6, 195.2), (500.3, 200.4)]],
                whites=[opening])
     kw = dict(ha="center", va="center", fontsize=11.0, color=_LABEL, zorder=7,
