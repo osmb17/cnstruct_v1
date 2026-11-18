@@ -161,6 +161,13 @@ def test_value_sort_puts_the_biggest_rebar_job_first():
     assert unknown == sorted(unknown, reverse=True)   # no rebar published: more concrete first
 
 
+def test_value_sort_never_puts_a_low_job_above_a_medium_one_on_a_tie():
+    low = {"id": 1, "rebar": {"pounds": None}, "structural_concrete_cy": None, "review": {"status": "new"},
+           "county": None, "priority": {"label": "Low", "points": 35}, "key_date": {"date": "2026-11-18"}}
+    med = {**low, "id": 2, "priority": {"label": "Medium", "points": 30}, "key_date": {"date": "2026-12-02"}}
+    assert [v["id"] for v in dashboard.select([low, med], sort="value")] == [2, 1]
+
+
 def test_collector_runs_about_daily_and_backs_off_after_a_failure():
     from api import bid_collector as bc
     now = NOW

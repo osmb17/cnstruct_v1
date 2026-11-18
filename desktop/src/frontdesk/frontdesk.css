@@ -189,7 +189,12 @@
 
 /* ── 2026-11-15: way home, document viewer, calmer list and readings ── */
 .fd-head { align-items: center; }
-.fd-logo { flex: none; }
+/* The app's wordmark rules are scoped to its top bar, which Front Desk covers,
+   so the mark is styled here to match it. */
+.fd-logo { flex: none; padding: 0; border: 0; background: transparent; cursor: pointer;
+  font-family: var(--cn-font-app, system-ui); font-size: 0.86rem; font-weight: 800; letter-spacing: 0.06em;
+  color: var(--cn-ink, #1a1a1a); }
+.fd-logo:focus-visible { outline: 2px solid var(--cn-accent, #245e8f); outline-offset: 3px; }
 .fd-new { margin: 10px 12px 0; padding: 7px 10px; font: inherit; font-size: 0.82rem; text-align: left; cursor: pointer;
   color: var(--cn-accent, #245e8f); background: none; border: 1px dashed var(--cn-rule, #c9c6bf); border-radius: 6px; }
 .fd-new:hover { border-color: var(--cn-accent, #245e8f); }
