@@ -1,4 +1,4 @@
-"""Freestyle Barlist Builder API: saved jobs and their immutable revisions.
+"""Barlist Inputter API: saved jobs and their immutable revisions.
 
 Internal to Vista: every route requires Vista staff (same rule as Vista Bids);
 jobs are shared among staff and `owner` only records who created one.

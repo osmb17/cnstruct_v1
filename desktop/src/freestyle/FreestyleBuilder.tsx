@@ -1,4 +1,4 @@
-// Freestyle Barlist Builder (Vista staff): type bars, watch the barlist form.
+// Barlist Inputter (Vista staff): type bars, watch the barlist form.
 //
 // Left: the job, the bar being entered (with its live drawing) and the table
 // of bars. Right: the finished barlist, page for page as it will print. Both
@@ -344,10 +344,10 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
   // ── job list ───────────────────────────────────────────────────────────────
   if (!doc) {
     return (
-      <div className="fs-workspace" role="dialog" aria-label="Barlist Builder">
+      <div className="fs-workspace" role="dialog" aria-label="Barlist Inputter">
         <header className="fs-head">
           <button type="button" className="fs-logo" onClick={onClose} aria-label="CNSTRUCT: back to Classic">CNSTRUCT</button>
-          <h2>Barlist Builder</h2>
+          <h2>Barlist Inputter</h2>
           <span className="fs-head-note">Freestyle barlists · Vista staff</span>
           <button type="button" className="fs-btn" onClick={onClose}>Close</button>
         </header>
@@ -388,7 +388,7 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
   const allApproved = listed.length > 0 && listed.every((e) => e.status === 'approved')
   const readOnly = !!viewing
   return (
-    <div className={`fs-workspace fs-pane-${pane}`} role="dialog" aria-label="Barlist Builder">
+    <div className={`fs-workspace fs-pane-${pane}`} role="dialog" aria-label="Barlist Inputter">
       <header className="fs-head">
         <button type="button" className="fs-logo" onClick={onClose} aria-label="CNSTRUCT: back to Classic">CNSTRUCT</button>
         <button type="button" className="fs-link" onClick={() => { setEd(null); refresh() }}>All barlists</button>

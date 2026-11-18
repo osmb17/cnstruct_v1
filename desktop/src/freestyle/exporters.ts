@@ -1,4 +1,4 @@
-// Freestyle Barlist Builder: PDF and CSV.
+// Barlist Inputter: PDF and CSV.
 //
 // The PDF is written directly from the page primitives the preview shows:
 // vector lines, circles and text in the standard Helvetica fonts. Nothing is
@@ -60,7 +60,7 @@ export function buildPdf(layout: Layout, title: string): Uint8Array {
   }
   objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`
   objs[pagesId - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`
-  const info = add(`<< /Title (${esc(title)}) /Producer (CNSTRUCT Freestyle Barlist Builder) >>`)
+  const info = add(`<< /Title (${esc(title)}) /Producer (CNSTRUCT Barlist Inputter) >>`)
 
   let out = '%PDF-1.4\n'
   const offsets: number[] = []

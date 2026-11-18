@@ -1625,7 +1625,7 @@ export default function App() {
               {BID_MENU_ICON}
             </button>
             <button type="button" className="recent-jobs-btn recent-jobs-icon" onClick={() => setShowFreestyle(true)}
-              aria-label="Barlist Builder" title="Barlist Builder: type bars, get a barlist">
+              aria-label="Barlist Inputter" title="Barlist Inputter: type bars, get a barlist">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
                 strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M2 4h12M2 8h7M2 12h12" /><path d="M11 6.5v3h3" />

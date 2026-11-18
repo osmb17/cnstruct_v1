@@ -1,4 +1,4 @@
-// Freestyle Barlist Builder: the printed barlist as pages of primitives.
+// Barlist Inputter: the printed barlist as pages of primitives.
 //
 // The sheet follows the barlists Vista Steel already sends out: the company
 // and delivery details at the top, then for each bar the quantity and size,

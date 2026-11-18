@@ -1,4 +1,4 @@
-"""Freestyle Barlist Builder persistence API (api/freestyle.py), on the SQLite store."""
+"""Barlist Inputter persistence API (api/freestyle.py), on the SQLite store."""
 from __future__ import annotations
 
 import copy

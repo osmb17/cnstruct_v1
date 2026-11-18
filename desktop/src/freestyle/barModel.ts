@@ -1,4 +1,4 @@
-// Freestyle Barlist Builder: the bar model.
+// Barlist Inputter: the bar model.
 //
 // One place for everything a bar's numbers depend on: the bar code, length
 // notation, the shapes that are verified, cut length, weight, and the status

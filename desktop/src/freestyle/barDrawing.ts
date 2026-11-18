@@ -1,4 +1,4 @@
-// Freestyle Barlist Builder: drawings as data.
+// Barlist Inputter: drawings as data.
 //
 // A bar drawing, and a whole barlist page, is a flat list of primitives in
 // points. The on-screen preview paints them as SVG and the PDF writer paints
