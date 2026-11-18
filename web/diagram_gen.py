@@ -9646,17 +9646,26 @@ def _g2_sheet_png(key: str, title: str, P, *, fill=(), dims=(), names=(), zones=
         ax.plot([a for a, _ in q], [b for _, b in q], color=_REBAR, lw=1.8,
                 solid_capstyle="round", solid_joinstyle="round", zorder=5)
     dots = [(dotmap or P)(x, y) for x, y in TR["dots"]]
+    tagged = [P(*xy) for _n, kind, xy, *_ in zones if kind == "dot"]
     for cx, pitch in cols:              # re-fill a stretched wall column
         col = sorted(d for (sx, _), d in zip(TR["dots"], dots) if abs(sx - cx) < 0.8)
         gap = pitch * K
         for (ax_, ay), (_bx, by) in zip(col, col[1:]):
             n = int((by - ay) / gap + 0.35)
             dots += [(ax_, ay + (by - ay) * i / n) for i in range(1, n)]
-        # a shrunk wall pushes the lower dots onto the upper ones: keep one
-        keep, last = [], None
+        # a shrunk wall pushes the lower dots onto the upper ones: keep one,
+        # and when a tag points at one of the pair, keep that one (a short,
+        # wide box hid the below-2'-0" bar its tag points at, 2026-11-18)
+        keep, last, last_tag = [], None, False
         for d in sorted((d for d in dots if abs(d[0] - P(cx, 0.0)[0]) < 0.8 * K), key=lambda d: d[1]):
-            if last is None or d[1] - last >= 3.0 * K:
-                keep.append(d); last = d[1]
+            tag = any(abs(d[0] - tx) < 0.8 * K and abs(d[1] - ty) < 0.3 * K for tx, ty in tagged)
+            if last is None or d[1] - last >= 3.0 * K or (tag and last_tag):
+                keep.append(d)
+            elif tag:
+                keep[-1] = d                # the tagged bar stays, its neighbour goes
+            else:
+                continue
+            last, last_tag = d[1], tag
         dots = [d for d in dots if abs(d[0] - P(cx, 0.0)[0]) >= 0.8 * K] + keep
     if cut is not None:                 # no half dot at the break
         dots = [d for d in dots if d[1] < P(cut[1], cut[0])[1] - 2.0 * K]

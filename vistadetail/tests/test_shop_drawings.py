@@ -2310,3 +2310,41 @@ class TestDoubleBoxD81Sections:
     def test_4_to_8_page_absent_over_8ft(self):
         gallery, _ = _gallery_and_pages(self.DB, span_ft="10")
         assert "Complete Typical Section, 4–8 ft (D81)" not in {v["name"] for v in gallery}
+
+
+class TestG2SectionCCShortWideBox:
+    """A short, wide G2 / G4 box squeezes the C-C wall: the lower bars fold
+    up onto the top-2'-0" rows and the page keeps one dot per pair. The dot
+    a tag points at must be the one kept (2026-11-18: the below-2'-0"
+    horizontals tag pointed at bare concrete at H 4'-0", X 7'-0")."""
+
+    CASES = [
+        ("G2 Inlet", {"wall_height_ft": 4.0, "x_dim_ft": 7.0}),
+        ("G2 Inlet", {"wall_height_ft": 3.0, "x_dim_ft": 10.0}),
+        ("G2 Inlet", {"wall_height_ft": 6.5, "x_dim_ft": 10.0}),
+        ("G2 Expanded Inlet", {"wall_height_ft": 4.0, "x_dim_ft": 7.0}),
+        ("G Inlet", {"inlet_type": "G4", "y_dim_ft": 4.0, "x_dim_ft": 7.0}),
+    ]
+
+    @staticmethod
+    def _cc(name, over, view="Section C-C (D72B)"):
+        t = TEMPLATE_REGISTRY[name]
+        raw = t.input_defaults()
+        raw.update(over)
+        gal = diagram_gallery.render_gallery(name, diagram_gallery.add_diagram_annotations(raw))
+        return next(v for v in gal if v["name"] == view)
+
+    @pytest.mark.parametrize("name, over, view", [c + ("Section C-C (D72B)",) for c in CASES] + [
+        # GOL C-C runs the same column code: its tagged dot is not the lowest
+        ("GOL Inlet", {"y_dim_ft": 3.5, "ext_length_ft": 7.0}, "Section C-C (D72A)"),
+    ])
+    def test_every_tag_lands_on_a_drawn_bar(self, name, over, view):
+        v = self._cc(name, over, view)
+        for zn, z in v["zones"].items():
+            assert _ink_near(v["png"], z), (name, over, zn)
+
+    @pytest.mark.parametrize("name, over", CASES)
+    def test_the_lower_wall_tag_stays_below_the_upper_one(self, name, over):
+        z = self._cc(name, over)["zones"]
+        assert z["wall_lower"]["x"] == pytest.approx(z["wall_upper"]["x"])
+        assert z["wall_lower"]["y"] > z["wall_upper"]["y"] + 0.05
