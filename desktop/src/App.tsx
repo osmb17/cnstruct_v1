@@ -56,7 +56,7 @@ import FrontDeskPanel from './frontdesk/FrontDeskPanel'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
 import ModeSwitch, { type AppMode } from './components/ModeSwitch'
-import { TOOL_NAMES } from './lib/toolNames'
+import { toolLaunchers } from './lib/toolLaunchers'
 import CnstructPro from './components/CnstructPro'
 import CutPlanner from './components/CutPlanner'
 import { IS_LAYOUT_PREVIEW } from './lib/runtime'
@@ -1601,12 +1601,9 @@ export default function App() {
           aria-label="CNSTRUCT: back to the structure templates"
           title="Back to the structure templates">CNSTRUCT</button>
         <span className="title">{MODE_TITLES[mode]}</span>
-        {/* Front Desk is offered only to Vista staff, and only on desktop: the
-            phone bar stays one row and keeps it in the account menu. */}
-        <ModeSwitch mode={mode} onChange={changeMode} launchers={!isPhone && isAdmin ? [{
-          id: 'front-desk', label: TOOL_NAMES.frontDesk, onOpen: () => setShowFrontDesk(true),
-          title: 'Front Desk: quote requests and orders from email',
-        }] : []} />
+        {/* Who sees which tool is decided in lib/toolLaunchers.ts. */}
+        <ModeSwitch mode={mode} onChange={changeMode}
+          launchers={toolLaunchers({ isAdmin, isPhone }, { frontDesk: () => setShowFrontDesk(true) })} />
         {isPhone && mode === 'classic' && (
           <button type="button" className="m-jobs-btn" onClick={openHistory}
             aria-label="Jobs and history" title="Saved jobs">
