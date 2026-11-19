@@ -2,7 +2,7 @@
 // order DRAFT; missing or doubtful details are flagged; an admin reviews and
 // corrects it. This screen never replies to a customer and never submits an
 // order to Pinnacle (the server has no such route for it to call).
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import type { Draft, Item, Order, OrderSummary, SourceKind } from './frontdeskApi'
 import { editOrder, getOrder, intakeEml, intakeText, listOrders } from './frontdeskApi'
 import SourcesPane from './SourcesPane'
@@ -90,7 +90,15 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
   // bend dims are typed as text; a row whose text does not read blocks saving
   const [dimsDraft, setDimsDraft] = useState<Record<number, string>>({})
   const badDims = Object.entries(dimsDraft).filter(([, t]) => parseBendDims(t) === null).map(([i]) => Number(i))
-  useEffect(() => { setDraft(order.draft); setReason(''); setError(null); setDimsDraft({}) }, [order])
+  // Start over when a DIFFERENT order object arrives (another draft, a save, a
+  // reload). Not on mount: the state above already starts from this order, and
+  // a reset landing a moment after mount would wipe an edit made in between.
+  const shown = useRef(order)
+  useEffect(() => {
+    if (shown.current === order) return
+    shown.current = order
+    setDraft(order.draft); setReason(''); setError(null); setDimsDraft({})
+  }, [order])
 
   const errors = order.issues.filter((i) => i.severity === 'error')
   // Page readings are shown in full in the AI reading panel, not repeated as flags.

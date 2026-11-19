@@ -1,0 +1,38 @@
+# The complete frontend suite (desktop/), on GitHub's runners.
+#
+# Until 2026-11-19 these tests ran only on a developer machine. When that
+# machine was overloaded the suite stalled and a pull request could not be
+# validated at all. This job is the consistent check: type check, then every
+# vitest file.
+#
+# Not run here: `npm run lint`. main carries known lint errors in files this
+# job should not block on; add lint once they are cleared.
+name: Frontend tests
+on:
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/frontend-tests.yml'
+  workflow_dispatch:
+concurrency:
+  group: frontend-tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - name: Type check
+        run: npx tsc -b --noEmit
+      - name: Tests
+        run: npm test
