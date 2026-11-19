@@ -57,7 +57,7 @@ export default function BugList({ onClose }: Props) {
       merged.push(...pro.value.bugs.map((b) => ({ ...b, origin: 'pro' as const })))
     }
     setError(classic.status === 'rejected'
-      ? `Classic bugs failed to load: ${(classic.reason as Error).message}`
+      ? `Caltrans Structures bugs failed to load: ${(classic.reason as Error).message}`
       : null)
     setProOffline(pro.status === 'rejected')
     setBugs(merged)

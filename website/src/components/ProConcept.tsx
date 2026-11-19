@@ -28,7 +28,7 @@ const STEPS = [
   {
     n: "03",
     title: "Calculate the barlist",
-    body: "The proposed values run through the same calculation engine as CNSTRUCT Classic.",
+    body: "The proposed values run through the same calculation engine as CNSTRUCT Caltrans Structures.",
   },
   {
     n: "04",
@@ -347,7 +347,7 @@ export default function ProConcept({ pro }: { pro: ProDemo }) {
                   </div>
                   <p className="mt-3 font-mono text-[0.7rem] text-white/65">
                     {pro.totalBars} bars · {pro.totalWeightLb} lb. Calculated by
-                    the CNSTRUCT Classic engine ({pro.template} template) from
+                    the CNSTRUCT Caltrans Structures engine ({pro.template} template) from
                     the values on the sheet.
                   </p>
                 </div>
@@ -408,8 +408,8 @@ export default function ProConcept({ pro }: { pro: ProDemo }) {
 
         <p className="mt-4 max-w-3xl font-mono text-[0.7rem] leading-relaxed text-white/65">
           Demonstration. The sheet is drawn for this page and is not a real
-          project. The barlist shown is calculated by the CNSTRUCT Classic
-          engine from the values called out on the sheet.
+          project. The barlist shown is calculated by the CNSTRUCT Caltrans
+          Structures engine from the values called out on the sheet.
         </p>
       </div>
     </section>

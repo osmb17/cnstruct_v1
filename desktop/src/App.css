@@ -6237,3 +6237,12 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 }
 .topbar button.logo:hover { opacity: 0.72; }
 .topbar button.logo:focus-visible { outline: 2px solid var(--cn-ink); outline-offset: 3px; border-radius: 2px; }
+
+/* ── Tool launcher (2026-11-18): the mode tabs plus tools that open over the
+   workspace, in one strip. A hairline separates the two kinds. ── */
+.app .mode-switch, .mode-switch { display: inline-flex; align-items: stretch; }
+.mode-switch-tabs { display: inline-flex; align-items: stretch; }
+.app .mode-switch-btn.mode-switch-launch { margin-left: 10px; padding-left: 14px; border-left: 1px solid var(--cn-rule, #c9c6bf); border-radius: 0; }
+.tool-short { display: none; }
+.app.is-phone .tool-full { display: none; }
+.app.is-phone .tool-short { display: inline; }
