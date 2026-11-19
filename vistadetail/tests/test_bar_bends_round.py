@@ -166,3 +166,38 @@ def test_section_h_h_changes_only_at_its_six_bends(monkeypatch):
     far = [(x, y) for x, y in zip(xs, ys)
            if min(math.hypot(x - px(bx), y - py(by)) for bx, by in bends) > reach]
     assert not far
+
+
+# ── Every other sheet replay (owner, 2026-11-19: "do the rest") ─────────────
+# Rounded on the PLACED bars at save time (_round_drawn_bends), so piecewise
+# page stretches and point-count tests in the drawers see the trace as traced.
+
+@pytest.mark.parametrize("name, view, over", [
+    ("GOL Inlet", "Section C-C (D72A)", {}),
+    ("OL Inlet", "Section B-B (D72A)", {}),
+    ("GT2 Inlet", "Section C-C (D72D)", {}),
+    ("G Inlet", "Section E-E (D72B)", {"inlet_type": "G6"}),
+    ("Junction Structure", "Section C-C (D91A)", {}),
+    ("Box Culvert Wingwall", "Section A-A (D84)", {"wingwall_type": "A"}),
+])
+def test_other_sheet_pages_round_their_bends_and_move_nothing(monkeypatch, name, view, over):
+    from PIL import Image
+    after = _view(name, view, **over)
+    monkeypatch.setattr(dg, "_round_drawn_bends", lambda fig: None)
+    before = _view(name, view, **over)
+    assert after["png"] != before["png"]
+    assert Image.open(io.BytesIO(after["png"])).size == Image.open(io.BytesIO(before["png"])).size
+    assert {k: (z["x"], z["y"]) for k, z in after["zones"].items()} == \
+           {k: (z["x"], z["y"]) for k, z in before["zones"].items()}
+    assert [(h["field"], h["x"], h["y"]) for h in after["hotspots"]] == \
+           [(h["field"], h["x"], h["y"]) for h in before["hotspots"]]
+
+
+def test_app_drawn_pages_are_not_touched():
+    import matplotlib.pyplot as plt
+    fig, ax = dg._pl_setup(100, 100, "T")
+    fig._cn_bend_k = None
+    ax.plot([10, 2, 0, 0], [0, 0, 2, 10], color=dg._REBAR)
+    dg._round_drawn_bends(fig)
+    assert len(ax.lines[0].get_xydata()) == 4
+    plt.close(fig)

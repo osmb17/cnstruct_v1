@@ -79,7 +79,7 @@ export default function FeedbackReview({ onClose }: Props) {
       jf.push(...pro.value.jobFeedback)
     }
     setError(classic.status === 'rejected'
-      ? `Classic corrections failed to load: ${(classic.reason as Error).message}`
+      ? `Caltrans Structures corrections failed to load: ${(classic.reason as Error).message}`
       : null)
     setProOffline(pro.status === 'rejected')
     setCorrections(merged)
@@ -339,7 +339,7 @@ export default function FeedbackReview({ onClose }: Props) {
             onClick={rebuild}
             disabled={busy || proOffline}
             title={proOffline
-              ? 'Needs the CnstructPRO backend: the corpus teaches the PDF extractor. Classic gold corrections are tracked in docs/, per convention.'
+              ? 'Needs the CnstructPRO backend: the corpus teaches the PDF extractor. Caltrans Structures gold corrections are tracked in docs/, per convention.'
               : undefined}
           >
             {busy ? 'Working…' : 'Rebuild retrieval corpus'}

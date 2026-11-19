@@ -57,6 +57,7 @@ import FreestyleBuilder from './freestyle/FreestyleBuilder'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
 import ModeSwitch, { type AppMode } from './components/ModeSwitch'
+import { toolLaunchers } from './lib/toolLaunchers'
 import CnstructPro from './components/CnstructPro'
 import CutPlanner from './components/CutPlanner'
 import { IS_LAYOUT_PREVIEW } from './lib/runtime'
@@ -1602,7 +1603,9 @@ export default function App() {
           aria-label="CNSTRUCT: back to the structure templates"
           title="Back to the structure templates">CNSTRUCT</button>
         <span className="title">{MODE_TITLES[mode]}</span>
-        <ModeSwitch mode={mode} onChange={changeMode} />
+        {/* Who sees which tool is decided in lib/toolLaunchers.ts. */}
+        <ModeSwitch mode={mode} onChange={changeMode}
+          launchers={toolLaunchers({ isAdmin, isPhone }, { frontDesk: () => setShowFrontDesk(true) })} />
         {isPhone && mode === 'classic' && (
           <button type="button" className="m-jobs-btn" onClick={openHistory}
             aria-label="Jobs and history" title="Saved jobs">
@@ -1615,7 +1618,8 @@ export default function App() {
           </button>
         )}
         {company && <span className="badge" title={company}>{company}</span>}
-        {/* Vista staff tools sit beside Recent (owner 2026-11-15). Icons only,
+        {/* Bid Search sits beside Recent (owner 2026-11-15); Front Desk moved to
+            the tool launcher with the other tools (2026-11-18). Icon only,
             desktop only: the phone bar stays one row and keeps them in the
             account menu. The servers enforce admin again on every call. */}
         {!isPhone && isAdmin && (
@@ -1624,16 +1628,14 @@ export default function App() {
               aria-label="Bid Search" title="Bid Search: public projects that may need rebar">
               {BID_MENU_ICON}
             </button>
+            {/* Barlist Inputter: staff-only pilot entry. It is deliberately NOT in
+                the tool launcher until the owner approves the pilot. */}
             <button type="button" className="recent-jobs-btn recent-jobs-icon" onClick={() => setShowFreestyle(true)}
               aria-label="Barlist Inputter" title="Barlist Inputter: type bars, get a barlist">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
                 strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M2 4h12M2 8h7M2 12h12" /><path d="M11 6.5v3h3" />
               </svg>
-            </button>
-            <button type="button" className="recent-jobs-btn recent-jobs-icon" onClick={() => setShowFrontDesk(true)}
-              aria-label="Front Desk" title="Front Desk: quote requests and orders from email">
-              {FRONTDESK_MENU_ICON}
             </button>
           </>
         )}

@@ -104,7 +104,7 @@ export default function ReviewsPanel({ entries, onDelete, onClose }: Props) {
               <div key={e.id} className="rv-entry">
                 <button className="rv-row" onClick={() => toggle(e.id)}>
                   <span className={`rv-source rv-source-${e.source}`}>
-                    {e.source === 'pro' ? 'PRO' : 'Classic'}
+                    {e.source === 'pro' ? 'PRO' : 'Caltrans Structures'}
                   </span>
                   <span className="rv-template">{e.template || '—'}</span>
                   <span className="rv-meta dim">
