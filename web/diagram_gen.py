@@ -382,6 +382,7 @@ def _to_png(fig, dpi: int = 200) -> bytes:
     soft. 200 puts it at 1417x1349 for about 15 KB more, and it is sharper on a
     2x display inline as well.
     """
+    _round_drawn_bends(fig)
     _collect_zones(fig)          # every view funnels through here
     if _PENDING_TAGS:
         _collect_hotspots(fig, _PENDING_TAGS)
@@ -2794,6 +2795,7 @@ def _diag_circular_cage() -> bytes:
     pcx, pcy = ex0 + EW + 640.0, ey0 + EH / 2.0
     W, Hc = pcx + PR + 300.0, ey0 + EH + 330.0
     fig, ax = _pl_setup(W, Hc, "CIRCULAR CAGE — ELEVATION AND PLAN")
+    fig._cn_bend_k = None             # drawn by the app, not a sheet replay
     X = lambda xi: ex0 + xi * sx                  # inches across the hole -> canvas
     Y = lambda yi: ey0 + yi * sy                  # inches down from the top -> canvas
 
@@ -6656,6 +6658,33 @@ def _ring_lower_half(ring, n=24):
     return [(cx - a * math.cos(math.pi * i / n), cy + b * math.sin(math.pi * i / n)) for i in range(n + 1)]
 
 
+def _round_drawn_bends(fig) -> None:
+    """Every sheet replay's bar bends as arcs, rounded where the page drew
+    them (Dane, 2026-11-18; owner: "do the rest"). Done on the placed bars,
+    not on the trace: a page stretches its sheet piecewise, so a bend whose
+    two ends move apart is no longer a symmetric chord and stays as drawn,
+    and a drawer that sorts paths by their point count sees the trace as
+    traced. Pages that are not sheet replays (``_cn_bend_k`` None or unset)
+    are left alone."""
+    k = getattr(fig, "_cn_bend_k", None)
+    if not k:
+        return
+    rebar = matplotlib.colors.to_hex(_REBAR)
+    for ax in fig.axes:
+        lines = [l for l in ax.lines
+                 if matplotlib.colors.to_hex(l.get_color()) == rebar
+                 and str(l.get_linestyle()) in ("-", "solid") and len(l.get_xydata()) >= 2]
+        if not lines:
+            continue
+        bars = [[(float(x), float(y)) for x, y in l.get_xydata()] for l in lines]
+        out = _round_bends({"bars": bars}, max_chord=4.5 * k)
+        if out["bars"] is bars:
+            continue
+        for l, p0, p1 in zip(lines, bars, out["bars"]):
+            if len(p1) != len(p0):
+                l.set_data([q[0] for q in p1], [q[1] for q in p1])
+
+
 def _round_bends(TR, key="bars", max_chord=4.5):
     """A copy of the trace with every bar bend drawn as the sheet draws it.
 
@@ -7097,6 +7126,7 @@ def _os_box_section_png(*, title: str, t_in: float, h_in: float,
     x_lo, x_ro = 89.95 - dT, 140.56 + dT
     y_top, y_grade, y_rwall, y_slab, y_bot = 259.9, 264.12, 270.48, 313.29 + dH, 323.84 + dH
     fig, ax = _pl_setup(1100, (y_bot + 24 - 232) * K, title)
+    fig._cn_bend_k = K
     ax.set_xlim((x_lo - 30) * K, (x_ro + 50) * K); ax.set_ylim((y_bot + 24) * K, 232 * K)
 
     # -- concrete tint under the sheet's outline --------------------------------
@@ -7210,6 +7240,7 @@ def _pl_halo():
 
 def _pl_setup(w: float, h: float, title: str):
     fig, ax = plt.subplots(figsize=(11.0, 11.0 * h / w))
+    fig._cn_bend_k = 10.0             # sheet replays: 10 canvas units per sheet point
     ax.set_xlim(0, w); ax.set_ylim(h, 0); ax.set_aspect("equal"); ax.axis("off")
     ax.set_title(title, fontsize=12, fontweight="bold", color=_TITLE_CLR, pad=8)
     return fig, ax
