@@ -137,13 +137,13 @@ export const SHAPES: Record<ShapeId, ShapeSpec> = {
   L: {
     id: 'L', name: 'L bar (one 90° bend)', bendType: '1', search: '1 l bar right angle 90 hook', bends: 1, verified: true,
     dims: [{ key: 'A', label: 'A leg', hint: '1-0' }, { key: 'B', label: 'B leg', hint: '4-0' }],
-    note: 'Cut length = A + B less the shop deduction for one 90° bend. Legs are out-to-out.',
+    note: 'Cut length = A + B less the shop deduction for one 90° bend. Legs are out-to-out. Shop check pending: some Caltrans Structures sheets cut bent bars at the plain sum of the legs.',
   },
   U: {
     id: 'U', name: 'U bar (two 90° bends)', bendType: '2', search: '2 u bar hairpin rack brace', bends: 2, verified: true,
     dims: [{ key: 'A', label: 'A leg', hint: '1-0' }, { key: 'B', label: 'B body', hint: '2-5' },
       { key: 'G', label: 'G leg', hint: '1-0' }],
-    note: 'Cut length = A + B + G less the shop deduction for two 90° bends. Legs are out-to-out.',
+    note: 'Cut length = A + B + G less the shop deduction for two 90° bends. Legs are out-to-out. Shop check pending: some Caltrans Structures sheets cut bent bars at the plain sum of the legs.',
   },
   ring: {
     id: 'ring', name: 'Circular hoop (preview only)', bendType: null, search: 'ring hoop circle circular tie', bends: null,
