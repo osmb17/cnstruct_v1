@@ -18,15 +18,21 @@ interface Props {
   onDismissWarning: () => void
   check: DraftCheck | null
   onRetryCheck: () => void
+  /** Listed inside the saved-jobs list instead of as a strip over the page. */
+  inline?: boolean
   onRestore: (d: StoredDraft) => void
   onDownload: (d: StoredDraft) => void
   onDiscard: (d: StoredDraft) => void
 }
 
-// Compact recovery strip above the Classic workspace (Phase 1E). Lists
-// unfinished work kept in this browser; never restores anything by itself.
+// Unfinished work kept in this browser; never restores anything by itself.
+// Since 2026-11-20 (owner) the list lives in the saved-jobs history (`inline`):
+// a structure that was started and not finished is found there, not in a
+// strip across the top of the page. Over the page it only ever carries a
+// warning that needs to be seen (a draft that could not be stored, a restored
+// barlist that failed its check).
 export default function DraftBanner({ drafts, currentJobDraft, otherTabCount, warning, onDismissWarning,
-  check, onRetryCheck, onRestore, onDownload, onDiscard }: Props) {
+  check, onRetryCheck, onRestore, onDownload, onDiscard, inline = false }: Props) {
   const [expanded, setExpanded] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   // Publish where the strip ends so full-screen pickers (the Caltrans table
@@ -34,6 +40,7 @@ export default function DraftBanner({ drafts, currentJobDraft, otherTabCount, wa
   useLayoutEffect(() => {
     const el = root.current
     const doc = document.documentElement
+    if (inline) return
     if (!el) { doc.style.removeProperty('--cn-draft-banner-bottom'); return }
     const publish = () => doc.style.setProperty('--cn-draft-banner-bottom', `${Math.round(el.getBoundingClientRect().bottom)}px`)
     publish()
@@ -49,11 +56,12 @@ export default function DraftBanner({ drafts, currentJobDraft, otherTabCount, wa
   const ordered = currentJobDraft
     ? [...drafts.filter(d => d.storageKey === currentJobDraft), ...drafts.filter(d => d.storageKey !== currentJobDraft)]
     : drafts
-  const shown = expanded ? ordered : ordered.slice(0, 1)
+  const shown = expanded || inline ? ordered : ordered.slice(0, 1)
   if (!ordered.length && !warning && !check && !otherTabCount) return null
 
   return (
-    <div ref={root} className="draft-banner" role="region" aria-label="Unsaved drafts">
+    <div ref={root} className={'draft-banner' + (inline ? ' is-inline' : '')} role="region"
+      aria-label={inline ? 'Not finished' : 'Draft warnings'}>
       {warning && (
         <div className="draft-line is-warning" role="alert">
           <span className="draft-text">{warning}</span>
@@ -78,13 +86,13 @@ export default function DraftBanner({ drafts, currentJobDraft, otherTabCount, wa
           <div key={s.storageKey} className="draft-line">
             <span className="draft-text">
               {d ? <>
-                <strong>{isJob ? 'Unsaved changes to this job' : 'Unsaved draft'}</strong>
+                <strong>{isJob ? 'Unsaved changes to this job' : 'Not finished'}</strong>
                 {' · '}{draftName(d)}{meta ? ` · ${meta}` : ''}{corrections}
               </> : <>
                 <strong>Draft can’t be opened.</strong> {s.reason}
               </>}
             </span>
-            {d && <button type="button" className="draft-btn is-primary" onClick={() => onRestore(s)}>Restore</button>}
+            {d && <button type="button" className="draft-btn is-primary" onClick={() => onRestore(s)}>Open</button>}
             <button type="button" className="draft-btn" onClick={() => onDownload(s)}
               title="Download this draft as a file">Download</button>
             <button type="button" className="draft-btn" onClick={() => {
@@ -93,9 +101,9 @@ export default function DraftBanner({ drafts, currentJobDraft, otherTabCount, wa
           </div>
         )
       })}
-      {(ordered.length > 1 || otherTabCount > 0) && (
+      {((ordered.length > 1 && !inline) || otherTabCount > 0) && (
         <div className="draft-line is-meta">
-          {ordered.length > 1 && (
+          {ordered.length > 1 && !inline && (
             <button type="button" className="draft-btn is-link" onClick={() => setExpanded(e => !e)}
               aria-expanded={expanded}>
               {expanded ? 'Show fewer' : `${ordered.length - 1} more draft${ordered.length - 1 === 1 ? '' : 's'}`}

@@ -47,9 +47,10 @@ import {
   DRAFT_VERSION, currentTabId, deleteDraft, draftDownload, forkTabId, heartbeat, isTabLive,
   listDrafts, newWorkspaceKey, releaseTab, storageKeyFor, writeDraft,
   type DraftBaseline, type ReviewDraftState, type StoredDraft,
+  draftName,
 } from './lib/drafts'
 import { useDraftUser } from './lib/draftIdentity'
-import { forgetRecent, loadTouches, rankRecent, touchRecent, type RecentTouch } from './lib/recentJobs'
+import { forgetRecent, loadTouches, rankRecent, relativeTime, touchRecent, type RecentTouch } from './lib/recentJobs'
 import ArShare from './components/ArShare'
 import OrdersPanel from './components/OrdersPanel'
 import BidSearchPanel from './bids/BidSearchPanel'
@@ -1459,6 +1460,14 @@ export default function App() {
       name, job: ws.job, draftKey: ws.draftMeta.key, runId: ws.draftMeta.runId, hasResult: !!ws.result,
     })).filter(w => w.name !== selected),
     bannerDrafts)
+  // Started and not finished: listed in the saved-jobs history (owner,
+  // 2026-11-20), never in a strip over the page.
+  const unfinishedList = (bannerDrafts.length > 0 || draftOtherTabs > 0) ? (
+    <DraftBanner inline drafts={bannerDrafts} currentJobDraft={currentJobDraft} otherTabCount={draftOtherTabs}
+      warning={null} onDismissWarning={() => {}} check={null} onRetryCheck={() => {}}
+      onRestore={(s) => { setShowHistory(false); void restoreDraft(s) }}
+      onDownload={downloadDraft} onDiscard={discardDraft} />
+  ) : null
   const jobUnsavedWork: UnsavedWork[] = jobUnsaved.map(u => ({
     key: u.key, label: u.label, detail: u.detail, kind: u.kind,
     onResume: () => { if (u.workspace) selectClassicTemplate(u.workspace); else if (u.stored) void restoreDraft(u.stored) },
@@ -1660,6 +1669,14 @@ export default function App() {
             currentId={result ? currentRunId : null}
             onOpenMenu={() => { listHistory().then(setHistoryEntries).catch(() => {}) }}
             onOpenJob={onOpenRun}
+            // Never-saved work only: a draft of a saved job is reached from
+            // that job's own row, so it is not listed twice here.
+            unfinished={bannerDrafts.filter(s => s.draft && s.draft.baseRunId == null).map(s => ({
+              key: s.storageKey, name: draftName(s.draft!),
+              meta: [s.draft!.job.project ? s.draft!.template : null, s.draft!.job.jobNo ? `Job ${s.draft!.job.jobNo}` : null,
+                `edited ${relativeTime(s.draft!.updatedAt)}`].filter(Boolean).join(' · '),
+              onOpen: () => { void restoreDraft(s) },
+            }))}
             onAllJobs={openHistory} />
         )}
         {/* Business Profile lives in the avatar menu. UserButton needs
@@ -1743,7 +1760,7 @@ export default function App() {
       )}
 
       {mode === 'classic' && draftUser && (
-        <DraftBanner drafts={bannerDrafts} currentJobDraft={currentJobDraft} otherTabCount={draftOtherTabs}
+        <DraftBanner drafts={[]} otherTabCount={0}
           warning={draftWarning} onDismissWarning={() => setDraftWarning(null)}
           check={activeCheck} onRetryCheck={() => { if (result) validateRestored(result) }}
           onRestore={restoreDraft} onDownload={downloadDraft} onDiscard={discardDraft} />
@@ -2432,6 +2449,7 @@ export default function App() {
           onOpen={onOpenRun}
           onDelete={onDeleteRun}
           onClose={() => setShowHistory(false)}
+          unfinished={unfinishedList}
         />
       ) : (
         <HistoryPanel
@@ -2440,6 +2458,7 @@ export default function App() {
           onDelete={onDeleteRun}
           onPackage={(project, jobNumber) => { setShowHistory(false); setJobPackage({ project, jobNumber }) }}
           onClose={() => setShowHistory(false)}
+          unfinished={unfinishedList}
         />
       ))}
 
