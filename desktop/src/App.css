@@ -6269,3 +6269,39 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .recent-jobs-btn { position: relative; }
 .recent-jobs-dot { position: absolute; top: 2px; right: 1px; width: 7px; height: 7px; border-radius: 50%; background: #b54708; }
 .recent-jobs-unfinished { color: #b54708; border-bottom: 1px solid var(--cn-rule, #c9c6bf); }
+/* ── Home mark and the input form's edge tab ──────────────────────────────── */
+.home-icon { flex: none; margin-right: 6px; vertical-align: -2px; }
+/* The house and the mark stay on one line, on a phone bar too. */
+.topbar button.logo, .fd-logo { display: inline-flex; align-items: center; white-space: nowrap; }
+.topbar button.logo .home-icon, .fd-logo .home-icon { vertical-align: 0; }
+
+/* The tab hangs on the boundary between the form and the workspace: the left
+   screen edge while the form is folded, the form's right edge while open. */
+.layout { position: relative; }
+.ws-edge-tab {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 5;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid var(--cn-rule);
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+  background: var(--cn-panel);
+  color: var(--cn-ink-secondary);
+  cursor: pointer;
+}
+.ws-edge-tab.is-open { left: 380px; }
+.ws-edge-tab:hover, .ws-edge-tab:focus-visible { color: var(--cn-ink); border-color: var(--cn-ink); }
+.ws-edge-tab:focus-visible { outline: 2px solid var(--cn-ink); outline-offset: 2px; }
+/* Narrow windows stack the form above the workspace, so there is no side
+   boundary: the tab stays on the left edge, near the top. */
+@media (max-width: 860px) {
+  .ws-edge-tab, .ws-edge-tab.is-open { left: 0; top: 96px; transform: none; }
+}
