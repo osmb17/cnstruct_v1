@@ -12,5 +12,5 @@ export function toolLaunchers(who: { isAdmin: boolean; isPhone: boolean }, open:
     id: 'front-desk', label: TOOL_NAMES.frontDesk, onOpen: open.frontDesk,
     title: 'Front Desk: quote requests and orders from email',
   }]
-  // Barlist Inputter is added here, for staff, once its pilot is released.
+  // Bar Entry is added here, for staff, once its pilot is released.
 }

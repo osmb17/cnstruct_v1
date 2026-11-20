@@ -16,12 +16,12 @@ export function ProLinkStatus({ link }: { link: ProLink }) {
   const st = link.pro?.status ?? ''
   return (
     <div className="fd-pro-link" data-testid="fd-pro-link">
-      <span className={`fd-pro-badge fd-pro-${st || 'none'}`}>PRO: {link.pro?.label ?? 'status unavailable'}</span>
+      <span className={`fd-pro-badge fd-pro-${st || 'none'}`}>Takeoff: {link.pro?.label ?? 'status unavailable'}</span>
       {link.pro?.page_count ? <span className="fd-pro-meta"> · {link.pro.page_count} sheet(s)</span> : null}
       <span className="fd-pro-meta"> · job {link.pro_job_id} · sent by {link.requested_by_label ?? 'Staff user'}{' '}
         {link.requested_at.slice(0, 16).replace('T', ' ')} · SHA-256 verified</span>
       {href && (
-        <a className="fd-primary fd-pro-open" href={href} target="_blank" rel="noopener noreferrer">Open in PRO</a>
+        <a className="fd-primary fd-pro-open" href={href} target="_blank" rel="noopener noreferrer">Open in Takeoff</a>
       )}
     </div>
   )
@@ -59,10 +59,10 @@ export function ProTakeoffAction({ orderId, att, links, onChanged }: {
   return (
     <div className="fd-pro-send">
       <button type="button" className="fd-primary" disabled={busy || !!pending} onClick={send}
-        title="Uploads this original PDF into a new PRO job. Sheets only: no AI extraction starts.">
-        {busy || pending ? 'Sending to PRO…' : 'Send to PRO Takeoff'}
+        title="Uploads this original PDF into a new Takeoff job. Sheets only: no AI extraction starts.">
+        {busy || pending ? 'Sending to Takeoff…' : 'Send to Takeoff'}
       </button>
-      <span className="fd-hint"> Sheets only. No AI extraction starts; the estimator starts it in PRO.</span>
+      <span className="fd-hint"> Sheets only. No AI extraction starts; the estimator starts it in Takeoff.</span>
       {lastFailed && !busy && !pending && (
         <p className="fd-error">Last attempt not linked: {lastFailed.failure}</p>
       )}

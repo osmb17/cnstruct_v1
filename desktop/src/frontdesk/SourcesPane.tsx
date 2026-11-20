@@ -18,8 +18,8 @@ const ACTION_LABEL: Record<string, string> = {
   received: 'Received', extracted: 'Fields read automatically', validated: 'Checked',
   edited: 'Corrected', approved: 'Approved', rejected: 'Rejected', ready_for_entry: 'Marked ready for entry',
   source_added: 'Source added',
-  pro_takeoff_requested: 'Sent to PRO Takeoff', pro_takeoff_linked: 'Linked to PRO job (SHA-256 verified)',
-  pro_takeoff_failed: 'PRO Takeoff not linked',
+  pro_takeoff_requested: 'Sent to Takeoff', pro_takeoff_linked: 'Linked to Takeoff job (SHA-256 verified)',
+  pro_takeoff_failed: 'Takeoff not linked',
 }
 
 /** Choices in the add form: text channels paste, file channels upload. */
@@ -163,7 +163,7 @@ function History({ events }: { events: AuditEvent[] }) {
             {d.changes && d.changes.length > 0 && (
               <div className="fd-h-fields">Changed: {d.changes.map((c) => c.field).join(', ')}</div>
             )}
-            {e.action.startsWith('pro_takeoff') && d.pro_job_id && <span> · PRO job {d.pro_job_id}</span>}
+            {e.action.startsWith('pro_takeoff') && d.pro_job_id && <span> · Takeoff job {d.pro_job_id}</span>}
             {e.action === 'pro_takeoff_failed' && d.failure && <div className="fd-h-reason">{d.failure}</div>}
             {d.reason && <div className="fd-h-reason">“{d.reason}”</div>}
             {d.note && <div className="fd-h-reason">“{d.note}”</div>}

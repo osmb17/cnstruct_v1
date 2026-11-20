@@ -8,7 +8,7 @@ import { TOOL_NAMES } from '../lib/toolNames'
 export type AppMode = 'classic' | 'pro' | 'cuts'
 
 /** A tool that opens over the workspace instead of switching it (Front Desk,
- *  and Barlist Inputter once its pilot is released). The caller decides who
+ *  and Bar Entry once its pilot is released). The caller decides who
  *  sees it: pass a launcher only to people allowed to open that tool. */
 export interface ToolLauncher { id: string; label: string; short?: string; title: string; onOpen: () => void }
 
@@ -19,8 +19,8 @@ interface Props {
 }
 
 const TABS: { id: AppMode; label: string; short?: string; title: string }[] = [
-  { id: 'classic', label: TOOL_NAMES.classic, short: 'Structures', title: 'Caltrans Structures: pick a standard-plan structure and get its barlist' },
-  { id: 'pro', label: TOOL_NAMES.pro, title: 'PRO: upload structural drawings and review the extracted barlist' },
+  { id: 'classic', label: TOOL_NAMES.classic, title: 'Standards: pick a standard-plan structure and get its barlist' },
+  { id: 'pro', label: TOOL_NAMES.pro, title: 'Takeoff: upload structural drawings and review the extracted barlist' },
   { id: 'cuts', label: TOOL_NAMES.cuts, title: "CUT: turn fabrication tags into a cutting plan from 60' stock" },
 ]
 

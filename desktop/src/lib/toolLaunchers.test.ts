@@ -11,8 +11,8 @@ describe('who sees which restricted tool', () => {
     expect(labels(false, true)).toEqual([])
   })
   it('staff on a phone open it from the account menu, so the bar stays one row', () => { expect(labels(true, true)).toEqual([]) })
-  it('Barlist Inputter is not offered to anyone before its pilot is released', () => {
-    for (const a of [true, false]) for (const p of [true, false]) expect(labels(a, p)).not.toContain('Barlist Inputter')
+  it('Bar Entry is not offered to anyone before its pilot is released', () => {
+    for (const a of [true, false]) for (const p of [true, false]) expect(labels(a, p)).not.toContain('Bar Entry')
   })
   it('opens the tool it names', () => {
     toolLaunchers({ isAdmin: true, isPhone: false }, open)[0].onOpen()
