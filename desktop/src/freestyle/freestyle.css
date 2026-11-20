@@ -132,3 +132,12 @@
 @media print { .fs-rowsel, .fs-rowhit { display: none; } }
 
 .fs-stage-foot em.fs-pending { color: var(--cn-warning, #8a5a00); font-weight: 600; }
+
+/* bar table grouped like the sheet */
+.fs-table tr.fs-group td { background: #fff; padding: 9px 8px 4px; border-bottom: 1px solid var(--fs-ink); cursor: default; }
+.fs-table tr.fs-group:hover { background: #fff; }
+.fs-table tr.fs-group b { font-size: 12.5px; }
+.fs-table tr.fs-group span { float: right; font-size: 11px; color: var(--fs-mute); }
+.fs-keys { margin: 0; padding: 0 14px 10px; font-size: 10.5px; color: var(--fs-mute); }
+.fs-keys kbd { font: inherit; font-size: 10px; padding: 0 4px; margin: 0 3px 0 10px; border: 1px solid var(--fs-line); border-radius: 2px; background: var(--fs-soft); color: var(--fs-ink); }
+.fs-keys kbd:first-child { margin-left: 0; }

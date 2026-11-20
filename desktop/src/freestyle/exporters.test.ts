@@ -27,7 +27,7 @@ describe('page layout', () => {
     const l = layoutDocument(sample())
     const t = texts(l.pages[0])
     for (const s of ['VISTA STEEL', 'Synthetic Builders', 'Test Yard Wall', 'Job # T-100', 'Footings', 'Walls', '10', '#3', '5-0', 'Verts',
-      '2', '#4', '1-0', '2-5', '18.80 lb', 'est. 5.68 lb', 'cut 4-3 or 4-5: confirm', 'Total weight', 'Page 1 of 1', 'QTY   SIZE', 'WEIGHT']) expect(t).toContain(s)
+      '2', '#4', '1-0', '2-5', '18.80 lb', 'est. 5.68 lb', '4-3', 'or 4-5', 'confirm cut', 'Total weight', 'Page 1 of 1', 'QTY   SIZE', 'WEIGHT']) expect(t).toContain(s)
     expect(t).toContain('Ungrouped')                     // bars with no structure get their own heading
   })
   it('leaves untouched draft bars off the sheet and never prints an unverified weight as final', () => {

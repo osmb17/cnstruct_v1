@@ -4,7 +4,7 @@
 // of bars. Right: the finished barlist, page for page as it will print. Both
 // read barModel.ts and layout.ts, so there is one source for every number and
 // every line. Nothing here contacts a customer or sends anything to Pinnacle.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type Bar, type BarlistDoc, type EvaluatedBar, type JobInfo, type ShapeId, JOB_REQUIRED, SHOP_CONFIRMED, STATUS_LABEL,
   blankBar, barCodeSuggestions, canApprove, emptyDoc, evaluateBar, formatFeetInches, formatShop, formatWeight,
@@ -168,6 +168,7 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
           Add next bar (Enter)
         </button>
       </div>
+      <p className="fs-keys"><kbd>Enter</kbd> next bar <kbd>Ctrl/⌘ D</kbd> duplicate <kbd>Alt ↑ ↓</kbd> previous / next bar <kbd>Ctrl/⌘ Z</kbd> undo</p>
       <datalist id="fs-codes">{barCodeSuggestions().map((c) => <option key={c} value={c} />)}</datalist>
       <datalist id="fs-structs">{doc.structures.map((s) => <option key={s.id} value={s.name} />)}</datalist>
     </form>
@@ -232,6 +233,16 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
   const evals = useMemo(() => (doc ? doc.bars.map((b) => evaluateBar(b)) : []), [doc])
   const conflicts = useMemo(() => markConflicts(evals), [evals])
   const current = evals.find((e) => e.bar.id === selected) ?? null
+  // The table lists bars the way the sheet prints them: by structure, in the
+  // structures' order, then anything ungrouped.
+  const groups = useMemo(() => {
+    if (!doc) return []
+    const known = new Set(doc.structures.map((s) => s.id))
+    const key = (e: EvaluatedBar) => (e.bar.structureId && known.has(e.bar.structureId) ? e.bar.structureId : null)
+    return [...doc.structures.map((s) => ({ id: s.id as string | null, name: s.name })), { id: null, name: doc.structures.length ? 'Ungrouped' : '' }]
+      .map((g) => ({ ...g, bars: evals.filter((e) => key(e) === g.id) })).filter((g) => g.bars.length)
+  }, [doc, evals])
+  const ordered = useMemo(() => groups.flatMap((g) => g.bars), [groups])
 
   function open(job: Job) {
     setEd({ doc: job.doc, undo: [], redo: [] }); setMeta(metaOf(job)); setSaveState('saved'); setViewing(null)
@@ -290,8 +301,11 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
   }
   const removeBar = (id: string) => { setDoc((d) => ({ ...d, bars: d.bars.filter((b) => b.id !== id) })); if (selected === id) setSelected(null) }
   const moveBar = (id: string, by: number) => setDoc((d) => {
-    const i = d.bars.findIndex((b) => b.id === id), j = i + by
-    if (i < 0 || j < 0 || j >= d.bars.length) return d
+    const i = d.bars.findIndex((b) => b.id === id)
+    if (i < 0) return d
+    let j = i + by
+    while (j >= 0 && j < d.bars.length && d.bars[j].structureId !== d.bars[i].structureId) j += by
+    if (j < 0 || j >= d.bars.length) return d
     const bars = [...d.bars]; [bars[i], bars[j]] = [bars[j], bars[i]]
     return { ...d, bars }
   })
@@ -313,8 +327,8 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
   }
 
   const stepBar = (by: number) => {
-    const i = evals.findIndex((e) => e.bar.id === selected)
-    const next = evals[i + by]
+    const i = ordered.findIndex((e) => e.bar.id === selected)
+    const next = ordered[i + by]
     if (next) setSelected(next.bar.id)
   }
   // Keep the selected bar in view on the page, without moving the editor.
@@ -446,8 +460,8 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
             <>
               {current
                 ? <BarEntry e={current} doc={doc} focusKey={focusKey} onChange={(p) => patchBar(current.bar.id, p)}
-                    onCommit={() => addBar(current.bar.id)} index={evals.findIndex((x) => x.bar.id === current.bar.id)}
-                    count={evals.length} onStep={stepBar} />
+                    onCommit={() => addBar(current.bar.id)} index={ordered.findIndex((x) => x.bar.id === current.bar.id)}
+                    count={ordered.length} onStep={stepBar} />
                 : <p className="fs-card fs-muted">Select a bar below, or add one.</p>}
               <div className="fs-tablebar">
                 <button type="button" className="fs-primary" onClick={() => addBar()}>+ Add bar</button>
@@ -463,7 +477,18 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
                     <th>Structure</th><th>Description</th><th>Weight</th><th>Status</th><th /></tr></thead>
                   <tbody>
                     {evals.length === 0 && <tr><td colSpan={11} className="fs-muted">No bars yet. Add the first one.</td></tr>}
-                    {evals.map((e) => (
+                    {groups.map((g) => (
+                      <Fragment key={g.id ?? 'ungrouped'}>
+                        {g.name && (
+                          <tr className="fs-group">
+                            <td colSpan={11}>
+                              <b>{g.name}</b>
+                              <span>{g.bars.length} bar{g.bars.length === 1 ? '' : 's'} · verified {formatWeight(
+                                g.bars.reduce((a, e) => (e.weight !== null && e.weightFinal ? a + e.weight : a), 0))} lb</span>
+                            </td>
+                          </tr>
+                        )}
+                        {g.bars.map((e) => (
                       <tr key={e.bar.id} className={e.bar.id === selected ? 'fs-on' : ''} onClick={() => setSelected(e.bar.id)}>
                         <td title={conflicts[e.bar.id]} className={conflicts[e.bar.id] ? 'fs-conflict' : ''}>
                           {e.bar.mark.trim() || layout?.marks[e.bar.id] || ''}</td>
@@ -482,6 +507,8 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
                           <button type="button" aria-label={`Delete bar ${e.bar.code}`} onClick={() => removeBar(e.bar.id)}>Del</button>
                         </td>
                       </tr>
+                        ))}
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>

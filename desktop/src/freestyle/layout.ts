@@ -14,8 +14,8 @@ import { type Prim, drawBar, printable, textWidth, wrapText } from './barDrawing
 export const PAGE = { w: 612, h: 792, margin: 42 }           // US Letter, points
 const L = PAGE.margin, R = PAGE.w - PAGE.margin
 // Columns: quantity + size | bar | placement | cut | weight
-const COL = { qty: L + 4, draw: 112, drawW: 188, desc: 310, descW: 136, cut: 494, weight: R - 4 }
-const ROW = { straight: 36, bent: 54, ring: 76 }
+const COL = { qty: L + 4, draw: 104, drawW: 204, desc: 318, descW: 126, cut: 498, weight: R - 4 }
+const ROW = { straight: 36, bent: 62, ring: 80 }
 const HEAD_H = 24
 const FIRST_TOP = 148                                         // body start under the full header
 const NEXT_TOP = 84                                           // body start under the slim header
@@ -85,25 +85,28 @@ function row(e: EvaluatedBar, mark: string, y: number, h: number): Prim[] {
   // Quantity and size lead the row, as large as the references print them.
   const qty = `${e.qty ?? '?'}`
   const base = mid + (h >= ROW.bent ? 4.5 : 2.5)
-  txt(out, COL.qty, base, qty, 13, { bold: true })
-  txt(out, COL.qty + Math.max(26, textWidth(qty, 13, true) + 7), base, e.size !== null ? `#${e.size}` : '#?', 13)
+  txt(out, COL.qty, base, qty, 14, { bold: true })
+  txt(out, COL.qty + Math.max(27, textWidth(qty, 14, true) + 7), base, e.size !== null ? `#${e.size}` : '#?', 14)
   const sub = [mark && `mk ${mark}`, e.grade !== null && e.grade !== 60 && `Gr ${e.grade}`,
     e.spec.bendType && `T${e.spec.bendType}`].filter(Boolean).join('  ')
   if (sub) txt(out, COL.qty, mid + (h >= ROW.bent ? 16 : 14), sub, 6.5, { gray: true })
-  out.push(...drawBar(e, { x: COL.draw, y: y + 2, w: COL.drawW, h: h - 4 }, 10.5))
+  out.push(...drawBar(e, { x: COL.draw, y: y + 2, w: COL.drawW, h: h - 4 }, 11))
   const lines = wrapText(e.bar.description, 10, COL.descW, h >= ROW.bent ? 4 : 2)
   const top = mid + 3.5 - ((lines.length - 1) * 11.5) / 2
   lines.forEach((ln, i) => txt(out, COL.desc, top + i * 11.5, ln, 10))
   // Cut, then weight last. Only a verified weight is printed as a plain number.
-  if (e.cut16 !== null && !e.cutPending) txt(out, COL.cut, mid + 3.5, formatShop(e.cut16), 9.5, { anchor: 'end', gray: !e.weightFinal })
+  if (e.cut16 !== null && !e.cutPending) txt(out, COL.cut, mid + 3.5, formatShop(e.cut16), 10, { anchor: 'end', gray: !e.weightFinal })
+  if (e.cut16 !== null && e.cutPending && e.cutPlain16 !== null) {
+    // The shop has not said which rule applies: print both lengths, neither as the answer.
+    txt(out, COL.cut, mid - 3, formatShop(e.cut16), 9.5, { anchor: 'end', gray: true })
+    txt(out, COL.cut, mid + 8, `or ${formatShop(e.cutPlain16)}`, 9.5, { anchor: 'end', gray: true })
+    txt(out, COL.cut, mid + 17, 'confirm cut', 6.5, { anchor: 'end', gray: true })
+  }
   if (e.weight !== null && e.weightFinal) {
     txt(out, COL.weight, mid + 3.5, `${formatWeight(e.weight)} lb`, 10, { anchor: 'end' })
   } else {
     txt(out, COL.weight, mid + (e.weight !== null ? -1 : 3.5), STATUS_LABEL[e.status].toUpperCase(), 6.5, { anchor: 'end', gray: true })
     if (e.weight !== null) txt(out, COL.weight, mid + 9, `est. ${formatWeight(e.weight)} lb`, 7.5, { anchor: 'end', gray: true })
-    if (e.cutPending && e.cutPlain16 !== null && e.cut16 !== null) {
-      txt(out, COL.weight, mid + 18, `cut ${formatShop(e.cut16)} or ${formatShop(e.cutPlain16)}: confirm`, 7.5, { anchor: 'end', gray: true })
-    }
   }
   out.push({ t: 'line', x1: L, y1: y + h, x2: R, y2: y + h, w: RULE, gray: true })
   return out
