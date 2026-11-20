@@ -41,11 +41,11 @@ _SCHEMA = (
     "customer TEXT, job_number TEXT, status TEXT, version INTEGER, doc TEXT, created_at TEXT, "
     "updated_at TEXT, updated_by TEXT)",
     "CREATE TABLE IF NOT EXISTS freestyle_revisions (job_id TEXT, rev INTEGER, kind TEXT, "
-    "status TEXT, doc TEXT, created_at TEXT, created_by TEXT, PRIMARY KEY (job_id, rev))",
+    "status TEXT, doc TEXT, created_at TEXT, created_by TEXT, note TEXT, PRIMARY KEY (job_id, rev))",
 )
 _JOB_COLS = ("id", "title", "customer", "job_number", "status", "version", "doc",
              "created_at", "updated_at", "updated_by")
-_REV_COLS = ("rev", "kind", "status", "created_at", "created_by")
+_REV_COLS = ("rev", "kind", "status", "created_at", "created_by", "note")
 _ready = set()          # stores whose tables this process has already ensured
 
 
@@ -74,6 +74,13 @@ def _ensure(tx: _Tx, key: str) -> None:
     if key not in _ready:
         for stmt in _SCHEMA:
             tx.run(stmt)
+        # A table made before `note` existed gains the column; a new table already has it.
+        if tx._qmark:
+            cols = [r[1] for r in tx.run("PRAGMA table_info(freestyle_revisions)").fetchall()]
+            if "note" not in cols:
+                tx.run("ALTER TABLE freestyle_revisions ADD COLUMN note TEXT")
+        else:
+            tx.run("ALTER TABLE freestyle_revisions ADD COLUMN IF NOT EXISTS note TEXT")
         _ready.add(key)
 
 
@@ -175,6 +182,7 @@ class SaveRequest(BaseModel):
 class RevisionRequest(BaseModel):
     kind: str
     expected_version: int
+    note: Optional[str] = None      # the unit label, for a unit_approved snapshot
 
 
 @router.get("/jobs")
@@ -234,8 +242,13 @@ def save_job(job_id: str, req: SaveRequest, user: str = Depends(vista_staff)):
 @router.post("/jobs/{job_id}/revisions")
 def add_revision(job_id: str, req: RevisionRequest, user: str = Depends(vista_staff)):
     _check_id(job_id)
-    if req.kind not in ("approved", "exported"):
-        raise HTTPException(status_code=422, detail='kind must be "approved" or "exported"')
+    # "unit_approved" snapshots the job when ONE fabrication unit is approved (note = the
+    # unit label). Like "exported" it leaves the job's own status alone.
+    if req.kind not in ("approved", "exported", "unit_approved"):
+        raise HTTPException(status_code=422, detail='kind must be "approved", "exported" or "unit_approved"')
+    note = (req.note or "").strip()[:200]
+    if req.kind == "unit_approved" and not note:
+        raise HTTPException(status_code=422, detail="a unit_approved revision needs the unit label in note")
     approve = req.kind == "approved"
     with _tx() as tx:
         job = _load(tx, job_id)
@@ -253,8 +266,9 @@ def add_revision(job_id: str, req: RevisionRequest, user: str = Depends(vista_st
             raise HTTPException(status_code=409, detail=STALE)
         rev = tx.run("SELECT COALESCE(MAX(rev), 0) + 1 FROM freestyle_revisions WHERE job_id = %s",
                      (job_id,)).fetchone()[0]
-        tx.run("INSERT INTO freestyle_revisions (job_id, rev, kind, status, doc, created_at, created_by) "
-               "VALUES (%s, %s, %s, %s, %s, %s, %s)", (job_id, rev, req.kind, status, job["doc"], now, user))
+        tx.run("INSERT INTO freestyle_revisions (job_id, rev, kind, status, doc, created_at, created_by, note) "
+               "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+               (job_id, rev, req.kind, status, job["doc"], now, user, note))
         return _full(tx, job_id)
 
 
@@ -262,12 +276,12 @@ def add_revision(job_id: str, req: RevisionRequest, user: str = Depends(vista_st
 def get_revision(job_id: str, rev: int, user: str = Depends(vista_staff)):
     _check_id(job_id)
     with _tx() as tx:
-        row = tx.run("SELECT rev, kind, status, created_at, created_by, doc FROM freestyle_revisions "
+        row = tx.run("SELECT rev, kind, status, created_at, created_by, note, doc FROM freestyle_revisions "
                      "WHERE job_id = %s AND rev = %s", (job_id, rev)).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="revision not found")
     out = dict(zip(_REV_COLS, row), job_id=job_id)
-    out["doc"] = json.loads(row[5])
+    out["doc"] = json.loads(row[6])
     return out
 
 

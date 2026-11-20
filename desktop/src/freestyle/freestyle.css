@@ -169,3 +169,28 @@
 .fs-table tr.fs-unit .fs-status { margin-left: 8px; float: none; opacity: 1; }
 .fs-table tr.fs-unit button { float: right; height: 22px; padding: 0 8px; font: inherit; font-size: 11px; border: 1px solid #fff; border-radius: 2px; background: #fff; color: var(--fs-ink); cursor: pointer; }
 .fs-table tr.fs-unit button:disabled { opacity: 0.4; cursor: default; }
+
+/* Phones and narrow windows: every control stays reachable, nothing runs off
+   the side. Layout only: the same controls, wrapped. (Last in the file so it
+   wins over the desktop sizes above.) */
+@media (max-width: 860px) {
+  .fs-head { flex-wrap: wrap; height: auto; padding: 6px 10px; row-gap: 6px; }
+  .fs-head h2 { max-width: 100%; flex: 1 1 100%; order: 5; font-size: 13px; }
+  .fs-previewbar { flex-wrap: wrap; height: auto; padding: 6px 10px; gap: 6px 14px; }
+  .fs-previewbar label { white-space: nowrap; }
+  .fs-previewbar .fs-muted { margin-left: 0; }
+  .fs-pages { padding: 10px; }
+  .fs-stage-top { flex-wrap: wrap; row-gap: 4px; }
+  .fs-stage-foot { flex-wrap: wrap; gap: 4px 16px; }
+  .fs-stage-foot b { font-size: 15px; }
+  .fs-stage-weight { text-align: left; }
+  .fs-stage-foot em { white-space: normal; }
+  .fs-fields .fs-w1 { width: calc(33.333% - 7px); }
+  .fs-fields .fs-w2 { width: calc(50% - 5px); }
+  .fs-fields .fs-w3 { flex: 1 1 100%; }
+  .fs-entry-actions { flex-wrap: wrap; }
+  .fs-tablebar { flex-wrap: wrap; }
+  .fs-table tr.fs-unit td { white-space: normal; }
+  .fs-table tr.fs-unit input { width: 150px; margin: 3px 6px 3px 0; }
+  .fs-table tr.fs-unit button { float: none; margin-left: 6px; }
+}

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import sqlite3
 
 import pytest
@@ -156,11 +157,11 @@ def test_approve_snapshots_and_a_later_edit_reopens_the_job(client):
     approved = r.json()
     assert (approved["status"], approved["version"], approved["doc"]) == ("approved", 2, DOC)
     assert approved["revisions"] == [{"rev": 1, "kind": "approved", "status": "approved",
-                                      "created_at": approved["updated_at"], "created_by": "local"}]
+                                      "created_at": approved["updated_at"], "created_by": "local", "note": ""}]
     snap = client.get(f"{url}/revisions/1")
     original = snap.content
     assert snap.json() == {"job_id": job["id"], "rev": 1, "kind": "approved", "status": "approved",
-                           "created_at": approved["updated_at"], "created_by": "local", "doc": DOC}
+                           "created_at": approved["updated_at"], "created_by": "local", "note": "", "doc": DOC}
 
     # the same doc saved again stays approved
     same = client.put(url, json={"doc": DOC, "expected_version": 2}).json()
@@ -190,7 +191,7 @@ def test_exported_revision_leaves_status_and_version(client):
     out = client.post(f"{url}/revisions", json={"kind": "exported", "expected_version": 2}).json()
     assert (out["status"], out["version"]) == ("review", 2)
     assert out["revisions"] == [{"rev": 1, "kind": "exported", "status": "review",
-                                 "created_at": out["revisions"][0]["created_at"], "created_by": "local"}]
+                                 "created_at": out["revisions"][0]["created_at"], "created_by": "local", "note": ""}]
 
 
 def test_revisions_are_numbered_listed_newest_first_and_carry_no_docs(client):
@@ -296,3 +297,68 @@ def test_every_route_is_staff_gated():
     from api.bids import vista_staff
     for route in freestyle.router.routes:
         assert any(d.call is vista_staff for d in route.dependant.dependencies), route.path
+
+
+# ── one unit's approval is recoverable after another unit changes ────────────
+def _unit_doc(a_len="5-0", b_len="6-0", a_approved=False):
+    bar = lambda bid, unit, length, ok: {"id": bid, "unit": unit, "code": "3-60", "qty": "4", "operation": "shear",  # noqa: E731
+                                         "shape": "straight", "dims": {"L": length}, "approved": ok}
+    return {"job": {"job_name": "Two unit job", "customer": "Synthetic Builders", "job_number": "T-9"},
+            "bars": [bar("a1", "DI-1", a_len, a_approved), bar("b1", "DI-2", b_len, False)],
+            "unitInfo": {"DI-1": {"approvedBy": "local", "approvedAt": "2026-11-19T10:00:00+00:00"}} if a_approved else {}}
+
+
+def test_a_unit_approval_snapshot_survives_changes_to_another_unit(client):
+    job = _create(client, _unit_doc())
+    approved_doc = _unit_doc(a_approved=True)                       # unit DI-1 approved, DI-2 untouched
+    job = client.put(f"{URL}/{job['id']}", json={"doc": approved_doc, "expected_version": job["version"]}).json()
+    r = client.post(f"{URL}/{job['id']}/revisions",
+                    json={"kind": "unit_approved", "note": "DI-1", "expected_version": job["version"]})
+    assert r.status_code == 200
+    job = r.json()
+    assert job["status"] == "draft"                                 # approving one unit does not approve the job
+    assert [(v["rev"], v["kind"], v["note"]) for v in job["revisions"]] == [(1, "unit_approved", "DI-1")]
+
+    # another unit changes, twice; then even the approved unit is edited later
+    for doc in (_unit_doc(b_len="7-0", a_approved=True), _unit_doc(b_len="9-9", a_approved=True),
+                _unit_doc(a_len="1-0", b_len="9-9")):
+        job = client.put(f"{URL}/{job['id']}", json={"doc": doc, "expected_version": job["version"]}).json()
+    assert job["doc"]["bars"][0]["dims"] == {"L": "1-0"}
+
+    snap = client.get(f"{URL}/{job['id']}/revisions/1").json()
+    assert snap["doc"] == approved_doc                              # exactly what was approved, unit DI-1 included
+    assert (snap["kind"], snap["note"]) == ("unit_approved", "DI-1")
+    assert snap["doc"]["bars"][0]["dims"] == {"L": "5-0"} and snap["doc"]["bars"][0]["approved"] is True
+
+
+def test_each_unit_gets_its_own_snapshot_and_a_label_is_required(client):
+    job = _create(client, _unit_doc(a_approved=True))
+    job = client.post(f"{URL}/{job['id']}/revisions",
+                      json={"kind": "unit_approved", "note": "DI-1", "expected_version": job["version"]}).json()
+    job = client.post(f"{URL}/{job['id']}/revisions",
+                      json={"kind": "unit_approved", "note": "DI-2", "expected_version": job["version"]}).json()
+    assert [(v["rev"], v["note"]) for v in job["revisions"]] == [(2, "DI-2"), (1, "DI-1")]
+    bad = client.post(f"{URL}/{job['id']}/revisions", json={"kind": "unit_approved", "expected_version": job["version"]})
+    assert bad.status_code == 422 and "unit label" in bad.json()["detail"]
+    assert client.post(f"{URL}/{job['id']}/revisions",
+                       json={"kind": "delete", "expected_version": job["version"]}).status_code == 422
+    assert len(client.get(f"{URL}/{job['id']}").json()["revisions"]) == 2      # nothing written by the refusals
+
+
+def test_a_revisions_table_made_before_the_note_column_keeps_working(client, tmp_path):
+    # the table as the first pilot build created it: no `note` column, one revision already in it
+    conn = sqlite3.connect(str(tmp_path / "freestyle.db"))
+    conn.execute("CREATE TABLE freestyle_jobs (id TEXT PRIMARY KEY, owner TEXT, title TEXT, customer TEXT, job_number TEXT, "
+                 "status TEXT, version INTEGER, doc TEXT, created_at TEXT, updated_at TEXT, updated_by TEXT)")
+    conn.execute("CREATE TABLE freestyle_revisions (job_id TEXT, rev INTEGER, kind TEXT, status TEXT, doc TEXT, "
+                 "created_at TEXT, created_by TEXT, PRIMARY KEY (job_id, rev))")
+    jid = "fs_0123456789abcdef"
+    conn.execute("INSERT INTO freestyle_jobs VALUES (?, 'local', 't', 'c', 'n', 'draft', 3, ?, 'x', 'x', 'local')", (jid, json.dumps(DOC)))
+    conn.execute("INSERT INTO freestyle_revisions VALUES (?, 1, 'exported', 'draft', ?, 'x', 'local')", (jid, json.dumps(DOC)))
+    conn.commit()
+    conn.close()
+    job = client.get(f"{URL}/{jid}").json()
+    assert [(v["rev"], v["kind"], v["note"]) for v in job["revisions"]] == [(1, "exported", None)]
+    job = client.post(f"{URL}/{jid}/revisions", json={"kind": "unit_approved", "note": "DI-1", "expected_version": 3}).json()
+    assert [(v["rev"], v["note"]) for v in job["revisions"]] == [(2, "DI-1"), (1, None)]
+    assert client.get(f"{URL}/{jid}/revisions/1").json()["doc"] == DOC          # the old snapshot is untouched

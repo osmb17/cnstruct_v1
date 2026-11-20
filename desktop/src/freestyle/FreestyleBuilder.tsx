@@ -213,6 +213,8 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
   const [zoom, setZoom] = useState(0)                       // 0 = fit the panel; 1 = print size
   const [summary, setSummary] = useState(false)
   const [unitPages, setUnitPages] = useState(true)
+  const [onlyUnit, setOnlyUnit] = useState<string | null>(null)   // print one unit by itself
+  const unitSnapshots = useRef<string[]>([])                       // units approved since the last save
   const [split, setSplit] = useState(44)                     // editor width, percent
   const [pane, setPane] = useState<'edit' | 'preview'>('edit')   // small screens
   const [viewing, setViewing] = useState<{ rev: number; doc: BarlistDoc } | null>(null)
@@ -242,7 +244,10 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
       setSaveState('saving')
       try {
         const m = metaRef.current
-        const saved = m ? await saveJob(m.id, doc, m.version) : await createJob(doc)
+        let saved = m ? await saveJob(m.id, doc, m.version) : await createJob(doc)
+        // A unit approved in this edit gets its own immutable snapshot of the job as
+        // approved, so its fabrication sheet can be recovered whatever changes later.
+        for (const unit of unitSnapshots.current.splice(0)) saved = await addRevision(saved.id, 'unit_approved', saved.version, unit)
         setMeta(metaOf(saved))
         setSaveState((s) => (s === 'saving' ? 'saved' : s))
         setError(null)
@@ -254,8 +259,9 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
   }, [doc, saveState, viewing])
 
   const shown = viewing?.doc ?? doc
-  const layout = useMemo(() => (shown ? layoutDocument(shown, { summary, unitPages }) : null), [shown, summary, unitPages])
+  const layout = useMemo(() => (shown ? layoutDocument(shown, { summary, unitPages, onlyUnit }) : null), [shown, summary, unitPages, onlyUnit])
   const evals = useMemo(() => (doc ? doc.bars.map((b) => evaluateBar(b)) : []), [doc])
+  const shownUnits = useMemo(() => [...new Set((shown?.bars ?? []).map((b) => (b.unit ?? '').trim()).filter(Boolean))], [shown])
   const conflicts = useMemo(() => markConflicts(evals), [evals])
   const current = evals.find((e) => e.bar.id === selected) ?? null
   // The table lists bars the way the sheet prints them: by structure, in the
@@ -344,7 +350,8 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
   const setUnitInfo = (unit: string, patch: { type?: string; dims?: string }) =>
     setDoc((d) => ({ ...d, unitInfo: { ...d.unitInfo, [unit]: { ...d.unitInfo?.[unit], ...patch } } }))
   /** Approve one unit: its own bars only, and only when every one of them can be. */
-  const approveUnit = (unit: string) => setDoc((d) => {
+  const approveUnit = (unit: string) => { unitSnapshots.current.push(unit); applyUnitApproval(unit) }
+  const applyUnitApproval = (unit: string) => setDoc((d) => {
     const mine = d.bars.filter((b) => (b.unit ?? '').trim() === unit)
     if (!mine.length || !mine.map((b) => evaluateBar(b)).filter((e) => e.status !== 'draft').every(canApprove)) return d
     const at = new Date().toISOString(), by = userName ?? 'staff'
@@ -476,7 +483,7 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
       {error && <p className="fs-error fs-bar" role="alert">{error}</p>}
       {viewing && (
         <p className="fs-bar fs-viewing">Viewing revision {viewing.rev} as it was saved. It cannot be edited.{' '}
-          <button type="button" className="fs-link" onClick={() => setViewing(null)}>Back to the working copy</button></p>
+          <button type="button" className="fs-link" onClick={() => { setViewing(null); setOnlyUnit(null) }}>Back to the working copy</button></p>
       )}
       <div className="fs-body" style={{ gridTemplateColumns: `${split}% 6px minmax(0, 1fr)` }}>
         <section className="fs-editor" aria-label="Editor">
@@ -602,9 +609,9 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
                   <h4>Revisions</h4>
                   {meta.revisions.map((r) => (
                     <div key={r.rev}>
-                      <span>Rev {r.rev} · {r.kind} · {r.created_at.slice(0, 16).replace('T', ' ')} · {r.created_by}</span>
+                      <span>Rev {r.rev} · {r.kind === 'unit_approved' ? `unit ${r.note} approved` : r.kind} · {r.created_at.slice(0, 16).replace('T', ' ')} · {r.created_by}</span>
                       <button type="button" className="fs-link" onClick={() => {
-                        getRevision(meta.id, r.rev).then((v) => setViewing({ rev: v.rev, doc: v.doc })).catch((e) => setError(errText(e)))
+                        getRevision(meta.id, r.rev).then((v) => { setViewing({ rev: v.rev, doc: v.doc }); setOnlyUnit(v.kind === 'unit_approved' && v.note ? v.note : null) }).catch((e) => setError(errText(e)))
                       }}>View</button>
                     </div>
                   ))}
@@ -626,6 +633,13 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
               {[0.75, 1, 1.25, 1.5].map((z) => <option key={z} value={z}>{Math.round(z * 100)}%{z === 1 ? ' (print size)' : ''}</option>)}
             </select></label>
             <label><input type="checkbox" checked={summary} onChange={(ev) => setSummary(ev.target.checked)} /> Weight summary page</label>
+            {shownUnits.length > 0 && (
+              <label>Print{' '}
+                <select aria-label="Units to print" value={onlyUnit ?? ''} onChange={(ev) => setOnlyUnit(ev.target.value || null)}>
+                  <option value="">All units</option>
+                  {shownUnits.map((u) => <option key={u} value={u}>Unit {u} only</option>)}
+                </select></label>
+            )}
             <label>Units{' '}
               <select aria-label="Unit printing" value={unitPages ? 'pages' : 'compact'} onChange={(ev) => setUnitPages(ev.target.value === 'pages')}>
                 <option value="pages">One unit per page</option>

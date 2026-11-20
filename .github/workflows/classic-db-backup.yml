@@ -59,6 +59,18 @@ jobs:
         run: |
           echo "## Classic database backup FAILED" >> "$GITHUB_STEP_SUMMARY"
           tail -c 600 "$RUNNER_TEMP/report.json" >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Prove the encryption round trip (pull requests; nothing is stored)
+        if: env.STORE != 'true'
+        run: |
+          PASS=$(openssl rand -hex 24); export PASS      # one-off, never leaves this step
+          f=$(ls "$RUNNER_TEMP"/classic/classic_*.json.gz)
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PASS -in "$f" -out "$RUNNER_TEMP/proof.enc"
+          if cmp -s "$f" "$RUNNER_TEMP/proof.enc"; then echo "encryption did not change the file"; exit 1; fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PASS -in "$RUNNER_TEMP/proof.enc" -out "$RUNNER_TEMP/proof.json.gz"
+          cmp "$f" "$RUNNER_TEMP/proof.json.gz"
+          python tools/classic_db_backup.py verify "$RUNNER_TEMP/proof.json.gz"
+          rm -f "$RUNNER_TEMP"/proof.*
+          echo "- encryption round trip: ok (one-off passphrase, nothing stored)" >> "$GITHUB_STEP_SUMMARY"
       - name: Encrypt the verified copy
         if: env.STORE == 'true'
         env:

@@ -34,6 +34,7 @@ describe('FreestyleBuilder', () => {
     api.listJobs.mockResolvedValue([])
     api.createJob.mockImplementation(async (doc: BarlistDoc) => job(doc, 1))
     api.saveJob.mockImplementation(async (_id: string, doc: BarlistDoc, v: number) => job(doc, v + 1))
+    api.addRevision.mockImplementation(async (_id: string, _kind: string, v: number) => job({ ...({} as BarlistDoc) }, v))
   })
   afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -118,6 +119,12 @@ describe('FreestyleBuilder', () => {
     expect(screen.getByTestId('fs-unit-state-DI-1').textContent).toBe('Approved')
     expect(screen.getByTestId('fs-unit-state-DI-2').textContent).toBe('Needs review')
     expect((screen.getByRole('button', { name: 'Approve barlist' }) as HTMLButtonElement).disabled).toBe(true)
+    // the approved unit gets its own immutable snapshot, labelled with the unit; the other unit gets none
+    await waitFor(() => expect(api.addRevision).toHaveBeenCalledTimes(1), { timeout: 3000 })
+    expect(api.addRevision.mock.calls[0].slice(1)).toEqual(['unit_approved', 1, 'DI-1'])
+    const savedDoc = (api.createJob.mock.calls[0]?.[0] ?? api.saveJob.mock.calls.at(-1)?.[1]) as BarlistDoc
+    expect(savedDoc.bars.filter((b) => b.unit === 'DI-1').every((b) => b.approved)).toBe(true)
+    expect(savedDoc.bars.filter((b) => b.unit === 'DI-2').some((b) => b.approved)).toBe(false)
   })
 
   it('editing an approved bar withdraws the approval', async () => {

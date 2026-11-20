@@ -139,4 +139,29 @@ describe('fabrication units', () => {
     d.bars = d.bars.map((b) => (loose(b) ? { ...b, approved: false } : b))
     expect(state('Loose bars')).toBe('ready')
   })
+
+  it("a unit's approved fabrication sheet is recovered unchanged from its snapshot after another unit changes", () => {
+    // DI-1 holds only straight bars here, so it can be approved; this is the job as saved at that moment.
+    const snapshot = sampleDoc('units')
+    snapshot.bars = snapshot.bars.filter((b) => b.unit !== 'DI-1' || b.operation === 'shear')
+      .map((b) => (b.unit === 'DI-1' ? { ...b, approved: true, approvedBy: 'tester', approvedAt: '2026-11-19T10:00:00Z' } : b))
+    snapshot.unitInfo = { ...snapshot.unitInfo, 'DI-1': { ...snapshot.unitInfo?.['DI-1'], approvedBy: 'tester', approvedAt: '2026-11-19T10:00:00Z' } }
+    const frozen = JSON.parse(JSON.stringify(snapshot)) as typeof snapshot        // what the server keeps
+    const approvedSheet = layoutDocument(frozen, { onlyUnit: 'DI-1' })
+    expect(approvedSheet.approved).toBe(true)
+    expect(texts(approvedSheet.pages[0]).some((t) => t.startsWith('APPROVED 2026-11-19 by tester'))).toBe(true)
+    expect(texts(approvedSheet.pages[0])).not.toContain('DRAFT: not approved for fabrication')
+    expect(approvedSheet.pages.flatMap(texts).some((t) => /DI-2|DI-4A|Loose bars/.test(t))).toBe(false)   // one unit, nothing else
+    const pdfBefore = buildPdf(approvedSheet, 'DI-1')
+
+    // the working copy moves on: another unit is edited, a third is deleted, a bar is added elsewhere
+    const working = JSON.parse(JSON.stringify(snapshot)) as typeof snapshot
+    working.bars = working.bars.filter((b) => b.unit !== 'DI-4A').map((b) => (b.unit === 'DI-2' ? { ...b, qty: '99', dims: { ...b.dims, L: '9-9' } } : b))
+    expect(layoutDocument(working, { onlyUnit: 'DI-1' }).pages).toEqual(approvedSheet.pages)      // untouched unit prints the same
+    // even if DI-1 itself is later edited and loses its approval, the snapshot still gives the approved sheet
+    working.bars = working.bars.map((b) => (b.unit === 'DI-1' ? { ...b, qty: '1', approved: false } : b))
+    expect(layoutDocument(working, { onlyUnit: 'DI-1' }).approved).toBe(false)
+    expect(Array.from(buildPdf(layoutDocument(frozen, { onlyUnit: 'DI-1' }), 'DI-1'))).toEqual(Array.from(pdfBefore))
+  })
 })
+
