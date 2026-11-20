@@ -113,6 +113,8 @@ def test_short_top_clamps_the_band_to_the_wall(label):
     assert short["HWT"].qty == 4 and short["HLT"].qty == 4    # 2 courses x 2 walls
     assert "HWB" not in short and "HLB" not in short
     assert "clamped" in short["HWT"].review_flag
+    assert "top 2ft" not in short["HWT"].notes and "under 2ft" in short["HWT"].notes
+    assert "top 2ft" in full["HWT"].notes
     for m in ("HWT", "HLT"):
         assert _bar(short[m])[2:] == _bar(full[m])[2:]
         assert short[m].size == full[m].size
