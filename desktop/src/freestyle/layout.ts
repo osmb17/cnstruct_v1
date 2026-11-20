@@ -14,9 +14,10 @@ import { type Prim, drawBar, printable, textWidth, wrapText } from './barDrawing
 export const PAGE = { w: 612, h: 792, margin: 42 }           // US Letter, points
 const L = PAGE.margin, R = PAGE.w - PAGE.margin
 // Columns: quantity + size | bar | placement | cut | weight
-const COL = { qty: L + 4, draw: 104, drawW: 204, desc: 318, descW: 126, cut: 498, weight: R - 4 }
-const ROW = { straight: 36, bent: 62, ring: 80 }
+const COL = { qty: L + 4, draw: 104, drawW: 200, desc: 314, descW: 122, cut: 486, weight: R - 4 }
+const ROW = { straight: 40, bent: 64, ring: 84 }
 const HEAD_H = 24
+const UNIT_H = 30
 const FIRST_TOP = 148                                         // body start under the full header
 const NEXT_TOP = 84                                           // body start under the slim header
 const BOTTOM = PAGE.h - 46
@@ -39,7 +40,7 @@ const txt = (out: Prim[], x: number, y: number, text: string, size: number, o: T
 
 function columnHeads(out: Prim[], y: number): void {
   out.push({ t: 'rect', x: L, y, w: R - L, h: 15, shade: 0.94 })
-  const h = (x: number, s: string, o: TextOpts = {}) => txt(out, x, y + 10.5, s, 7, { gray: true, ...o })
+  const h = (x: number, s: string, o: TextOpts = {}) => txt(out, x, y + 10.8, s, 8, { gray: true, ...o })
   h(COL.qty, 'QTY   SIZE'); h(COL.draw + COL.drawW / 2, 'BAR', { anchor: 'middle' }); h(COL.desc, 'PLACEMENT')
   h(COL.cut, 'CUT', { anchor: 'end' }); h(COL.weight, 'WEIGHT', { anchor: 'end' })
 }
@@ -48,18 +49,18 @@ function fullHeader(doc: BarlistDoc, approved: boolean): Prim[] {
   const j = doc.job
   const out: Prim[] = []
   txt(out, L, 56, 'VISTA STEEL', 22, { bold: true })
-  txt(out, L + 1, 69, 'BARLIST', 8.5, { gray: true })
-  if (!approved) txt(out, L, 84, 'DRAFT: not approved for fabrication', 8.5, { gray: true })
+  txt(out, L + 1, 70, 'BARLIST', 9.5, { gray: true })
+  if (!approved) txt(out, L, 85, 'DRAFT: not approved for fabrication', 9.5, { bold: true })
   // delivery block, top right (as on the hand barlists)
   const bx = 372
-  const pairs: [string, string[]][] = [['Date', [j.date || '-']], ['Deliver to', wrapText(j.ship_to || '-', 9.5, R - bx - 52, 3)],
+  const pairs: [string, string[]][] = [['Date', [j.date || '-']], ['Deliver to', wrapText(j.ship_to || '-', 10, R - bx - 52, 3)],
     ['For', [j.customer || '-']]]
   if (j.detailer.trim()) pairs.push(['Detailer', [j.detailer]])
   if (j.reference.trim()) pairs.push(['Ref', [j.reference]])
   let y = 46
   for (const [k, lines] of pairs) {
-    txt(out, bx, y, k, 7.5, { gray: true })
-    lines.forEach((ln, i) => txt(out, bx + 52, y + i * 11.5, ln, 9.5))
+    txt(out, bx, y, k, 8.5, { gray: true })
+    lines.forEach((ln, i) => txt(out, bx + 52, y + i * 11.5, ln, 10))
     y += 12.5 + (lines.length - 1) * 11.5
   }
   out.push({ t: 'line', x1: L, y1: 100, x2: R, y2: 100, w: 1.4 })
@@ -73,7 +74,7 @@ function slimHeader(doc: BarlistDoc): Prim[] {
   const out: Prim[] = []
   txt(out, L, 46, 'VISTA STEEL', 12, { bold: true })
   txt(out, L + 92, 46, [doc.job.job_name, doc.job.job_number && `Job # ${doc.job.job_number}`].filter(Boolean).join('   '), 10)
-  txt(out, R, 46, 'continued', 8, { anchor: 'end', gray: true })
+  txt(out, R, 46, 'continued', 9, { anchor: 'end', gray: true })
   out.push({ t: 'line', x1: L, y1: 54, x2: R, y2: 54, w: 1 })
   columnHeads(out, NEXT_TOP - 21)
   return out
@@ -84,29 +85,32 @@ function row(e: EvaluatedBar, mark: string, y: number, h: number): Prim[] {
   const mid = y + h / 2
   // Quantity and size lead the row, as large as the references print them.
   const qty = `${e.qty ?? '?'}`
-  const base = mid + (h >= ROW.bent ? 4.5 : 2.5)
-  txt(out, COL.qty, base, qty, 14, { bold: true })
-  txt(out, COL.qty + Math.max(27, textWidth(qty, 14, true) + 7), base, e.size !== null ? `#${e.size}` : '#?', 14)
-  const sub = [mark && `mk ${mark}`, e.grade !== null && e.grade !== 60 && `Gr ${e.grade}`,
-    e.spec.bendType && `T${e.spec.bendType}`].filter(Boolean).join('  ')
-  if (sub) txt(out, COL.qty, mid + (h >= ROW.bent ? 16 : 14), sub, 6.5, { gray: true })
-  out.push(...drawBar(e, { x: COL.draw, y: y + 2, w: COL.drawW, h: h - 4 }, 11))
-  const lines = wrapText(e.bar.description, 10, COL.descW, h >= ROW.bent ? 4 : 2)
-  const top = mid + 3.5 - ((lines.length - 1) * 11.5) / 2
-  lines.forEach((ln, i) => txt(out, COL.desc, top + i * 11.5, ln, 10))
+  const tall = h >= ROW.bent
+  const base = mid + (tall ? 1 : -1)
+  txt(out, COL.qty, base, qty, 16, { bold: true })
+  txt(out, COL.qty + Math.max(30, textWidth(qty, 16, true) + 8), base, e.size !== null ? `#${e.size}` : '#?', 16, { bold: true })
+  // Shape, bend type, mark and (when not Grade 60) the grade, in one readable line.
+  const shape = e.spec.id === 'straight' ? 'Straight' : e.spec.id === 'ring' ? 'Hoop' : `${e.spec.id} bar`
+  const sub = [shape + (e.spec.bendType ? ` T${e.spec.bendType}` : ''), mark && `mk ${mark}`,
+    e.grade !== null && e.grade !== 60 && `Gr ${e.grade}`].filter(Boolean).join('  ')
+  txt(out, COL.qty, base + 13, sub, 8.5)
+  out.push(...drawBar(e, { x: COL.draw, y: y + 2, w: COL.drawW, h: h - 4 }, 12))
+  const lines = wrapText(e.bar.description, 10.5, COL.descW, tall ? 4 : 2)
+  const top = mid + 3.5 - ((lines.length - 1) * 12) / 2
+  lines.forEach((ln, i) => txt(out, COL.desc, top + i * 12, ln, 10.5))
   // Cut, then weight last. Only a verified weight is printed as a plain number.
-  if (e.cut16 !== null && !e.cutPending) txt(out, COL.cut, mid + 3.5, formatShop(e.cut16), 10, { anchor: 'end', gray: !e.weightFinal })
+  if (e.cut16 !== null && !e.cutPending) txt(out, COL.cut, mid + 3.5, formatShop(e.cut16), 11, { anchor: 'end', bold: e.weightFinal || undefined, gray: !e.weightFinal })
   if (e.cut16 !== null && e.cutPending && e.cutPlain16 !== null) {
     // The shop has not said which rule applies: print both lengths, neither as the answer.
-    txt(out, COL.cut, mid - 3, formatShop(e.cut16), 9.5, { anchor: 'end', gray: true })
-    txt(out, COL.cut, mid + 8, `or ${formatShop(e.cutPlain16)}`, 9.5, { anchor: 'end', gray: true })
-    txt(out, COL.cut, mid + 17, 'confirm cut', 6.5, { anchor: 'end', gray: true })
+    txt(out, COL.cut, mid - 5, formatShop(e.cut16), 10.5, { anchor: 'end' })
+    txt(out, COL.cut, mid + 7, `or ${formatShop(e.cutPlain16)}`, 10.5, { anchor: 'end' })
+    txt(out, COL.cut, mid + 18, 'confirm cut', 8, { anchor: 'end', gray: true })
   }
   if (e.weight !== null && e.weightFinal) {
-    txt(out, COL.weight, mid + 3.5, `${formatWeight(e.weight)} lb`, 10, { anchor: 'end' })
+    txt(out, COL.weight, mid + 3.5, `${formatWeight(e.weight)} lb`, 11, { anchor: 'end' })
   } else {
-    txt(out, COL.weight, mid + (e.weight !== null ? -1 : 3.5), STATUS_LABEL[e.status].toUpperCase(), 6.5, { anchor: 'end', gray: true })
-    if (e.weight !== null) txt(out, COL.weight, mid + 9, `est. ${formatWeight(e.weight)} lb`, 7.5, { anchor: 'end', gray: true })
+    txt(out, COL.weight, mid + (e.weight !== null ? -2 : 3.5), STATUS_LABEL[e.status].toUpperCase(), 8, { anchor: 'end' })
+    if (e.weight !== null) txt(out, COL.weight, mid + 10, `est. ${formatWeight(e.weight)} lb`, 9, { anchor: 'end', gray: true })
   }
   out.push({ t: 'line', x1: L, y1: y + h, x2: R, y2: y + h, w: RULE, gray: true })
   return out
@@ -114,53 +118,71 @@ function row(e: EvaluatedBar, mark: string, y: number, h: number): Prim[] {
 
 const rowHeight = (e: EvaluatedBar) => (e.spec.id === 'ring' ? ROW.ring : e.spec.id === 'straight' ? ROW.straight : ROW.bent)
 
-export function layoutDocument(doc: BarlistDoc, opts: { summary?: boolean } = {}): Layout {
+export function layoutDocument(doc: BarlistDoc, opts: { summary?: boolean; unitPages?: boolean } = {}): Layout {
   const evals = doc.bars.map((b) => evaluateBar(b)).filter((e) => e.status !== 'draft')
   const marks = suggestMarks(evals)
   const tot = totals(evals, doc.structures)
   const approved = evals.length > 0 && evals.every((e) => e.status === 'approved')
   const known = (id: string | null) => (doc.structures.some((s) => s.id === id) ? id : null)
-  const groups = [...doc.structures.map((s) => ({ name: s.name, id: s.id as string | null })),
+  const verified = (bars: EvaluatedBar[]) => bars.reduce((a, e) => (e.weight !== null && e.weightFinal ? roundWeight(a + e.weight) : a), 0)
+  const byStructure = (bars: EvaluatedBar[]) => [...doc.structures.map((s) => ({ name: s.name, id: s.id as string | null })),
     { name: doc.structures.length ? 'Ungrouped' : '', id: null }]
-    .map((g) => ({ ...g, bars: evals.filter((e) => known(e.bar.structureId) === g.id) }))
-    .filter((g) => g.bars.length)
+    .map((g) => ({ ...g, bars: bars.filter((e) => known(e.bar.structureId) === g.id) })).filter((g) => g.bars.length)
+  // Units, in the order they first appear. A job with no unit labels prints as one list.
+  const unitOf = (e: EvaluatedBar) => (e.bar.unit ?? '').trim()
+  const unitNames = [...new Set(evals.map(unitOf))]
+  const hasUnits = unitNames.some(Boolean)
+  const units = unitNames.map((name) => ({ name, bars: evals.filter((e) => unitOf(e) === name) }))
 
   const bodies: Prim[][] = [[]]
   const rows: RowBox[] = []
   let y = FIRST_TOP
+  const top = () => (bodies.length === 1 ? FIRST_TOP : NEXT_TOP)
   const need = (h: number) => {
     if (y + h > BOTTOM) { bodies.push([]); y = NEXT_TOP }
   }
   const page = () => bodies[bodies.length - 1]
-  for (const g of groups) {
-    need((g.name ? HEAD_H : 0) + rowHeight(g.bars[0]))       // a heading never sits alone at a page foot
-    if (g.name) {
-      const sub = g.bars.reduce((a, e) => (e.weight !== null && e.weightFinal ? roundWeight(a + e.weight) : a), 0)
-      txt(page(), L, y + 16, g.name, 11.5, { bold: true })
-      txt(page(), COL.weight, y + 16, `${formatWeight(sub)} lb`, 8.5, { anchor: 'end', gray: true })
-      page().push({ t: 'line', x1: L, y1: y + HEAD_H - 2, x2: R, y2: y + HEAD_H - 2, w: 0.9 })
-      y += HEAD_H
+  units.forEach((u, ui) => {
+    const groups = byStructure(u.bars)
+    if (hasUnits) {
+      // Each fabrication unit is its own list: it starts a page (opts.unitPages) or at least a clear band.
+      if (opts.unitPages && ui > 0 && y > top()) { bodies.push([]); y = NEXT_TOP }
+      need(UNIT_H + (groups[0].name ? HEAD_H : 0) + rowHeight(groups[0].bars[0]))
+      page().push({ t: 'rect', x: L, y: y + 2, w: R - L, h: UNIT_H - 8, shade: 0.12 })
+      page().push({ t: 'text', x: L + 8, y: y + 17.5, text: printable(u.name ? `UNIT  ${u.name}` : 'NO UNIT LABEL'), size: 12.5, anchor: 'start', bold: true, white: true })
+      page().push({ t: 'text', x: COL.weight - 4, y: y + 17, text: `${u.bars.length} bar${u.bars.length === 1 ? '' : 's'}   ${formatWeight(verified(u.bars))} lb verified`,
+        size: 9.5, anchor: 'end', white: true })
+      y += UNIT_H
     }
-    for (const e of g.bars) {
-      const h = rowHeight(e)
-      need(h)
-      page().push(...row(e, e.bar.mark.trim() || marks[e.bar.id] || '', y, h))
-      rows.push({ id: e.bar.id, page: bodies.length - 1, y, h })
-      y += h
+    for (const g of groups) {
+      need((g.name ? HEAD_H : 0) + rowHeight(g.bars[0]))     // a heading never sits alone at a page foot
+      if (g.name) {
+        txt(page(), L, y + 16, g.name, 12, { bold: true })
+        txt(page(), COL.weight, y + 16, `${formatWeight(verified(g.bars))} lb`, 9.5, { anchor: 'end', gray: true })
+        page().push({ t: 'line', x1: L, y1: y + HEAD_H - 2, x2: R, y2: y + HEAD_H - 2, w: 0.9 })
+        y += HEAD_H
+      }
+      for (const e of g.bars) {
+        const h = rowHeight(e)
+        need(h)
+        page().push(...row(e, e.bar.mark.trim() || marks[e.bar.id] || '', y, h))
+        rows.push({ id: e.bar.id, page: bodies.length - 1, y, h })
+        y += h
+      }
+      y += 6
     }
-    y += 6
-  }
+  })
 
   // Total: verified weight only; anything else is named, never added in.
   const notes = [tot.estimated > 0 && `${formatWeight(tot.estimated)} lb estimated (needs review) not included`,
     tot.pending > 0 && `${tot.pending} bar${tot.pending === 1 ? '' : 's'} without a weight yet`].filter(Boolean) as string[]
-  need(40 + notes.length * 10)
+  need(42 + notes.length * 11)
   y += 6
   page().push({ t: 'line', x1: COL.desc, y1: y, x2: R, y2: y, w: 1.4 })
   txt(page(), COL.desc, y + 19, 'Total weight', 12, { bold: true })
   txt(page(), COL.weight, y + 19, `${formatWeight(tot.final)} lb`, 14, { anchor: 'end', bold: true })
   page().push({ t: 'line', x1: COL.desc, y1: y + 27, x2: R, y2: y + 27, w: 0.6 })
-  notes.forEach((n, i) => txt(page(), COL.weight, y + 38 + i * 10, n, 7.5, { anchor: 'end', gray: true }))
+  notes.forEach((n, i) => txt(page(), COL.weight, y + 39 + i * 11, n, 8.5, { anchor: 'end', gray: true }))
 
   if (opts.summary) {
     bodies.push([])
@@ -187,10 +209,10 @@ export function layoutDocument(doc: BarlistDoc, opts: { summary?: boolean } = {}
   const first = fullHeader(doc, approved)
   const slim = slimHeader(doc)
   const pages = bodies.map((body, i) => {
-    const head = i === 0 ? first : (opts.summary && i === bodies.length - 1 ? slim.filter((p) => p.t !== 'rect' && !(p.t === 'text' && p.size === 7)) : slim)
+    const head = i === 0 ? first : (opts.summary && i === bodies.length - 1 ? slim.filter((p) => p.t !== 'rect' && !(p.t === 'text' && p.size === 8 && p.gray)) : slim)
     const foot: Prim[] = []
-    txt(foot, L, PAGE.h - 26, [doc.job.job_number, doc.job.job_name].filter(Boolean).join('  '), 8, { gray: true })
-    txt(foot, R, PAGE.h - 26, `Page ${i + 1} of ${bodies.length}`, 8, { anchor: 'end', gray: true })
+    txt(foot, L, PAGE.h - 26, [doc.job.job_number, doc.job.job_name].filter(Boolean).join('  '), 9, { gray: true })
+    txt(foot, R, PAGE.h - 26, `Page ${i + 1} of ${bodies.length}`, 9, { anchor: 'end', gray: true })
     return [...head, ...body, ...foot]
   })
   return { pages, rows, rowPage: Object.fromEntries(rows.map((r) => [r.id, r.page])), evals, marks, totals: tot, approved }

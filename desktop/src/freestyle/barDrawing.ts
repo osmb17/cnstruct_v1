@@ -14,7 +14,7 @@ export type Prim =
   | { t: 'circle'; cx: number; cy: number; r: number; w: number; dash?: boolean }
   /** A flat tint behind text (column heads). `shade` is 0 (black) to 1 (white). */
   | { t: 'rect'; x: number; y: number; w: number; h: number; shade: number }
-  | { t: 'text'; x: number; y: number; text: string; size: number; anchor: Anchor; bold?: boolean; gray?: boolean }
+  | { t: 'text'; x: number; y: number; text: string; size: number; anchor: Anchor; bold?: boolean; gray?: boolean; white?: boolean }
 
 // Helvetica advance widths (1/1000 em) for ASCII 32..126, from the Adobe core
 // font metrics. Used to wrap text and to place middle/end-anchored text in the
@@ -34,7 +34,7 @@ export function printable(s: string): string {
 
 // Helvetica-Bold widths for the characters bold text is right-aligned with
 // (weights and totals). Other bold text is left-aligned, where width is unused.
-const HELV_BOLD: Record<string, number> = { ' ': 278, '.': 278, ',': 278, l: 278, b: 611, '0': 556, '1': 556, '2': 556,
+const HELV_BOLD: Record<string, number> = { ' ': 278, '.': 278, ',': 278, '-': 333, '/': 278, '?': 611, l: 278, b: 611, '0': 556, '1': 556, '2': 556,
   '3': 556, '4': 556, '5': 556, '6': 556, '7': 556, '8': 556, '9': 556 }
 
 export function textWidth(text: string, size: number, bold = false): number {
@@ -78,7 +78,7 @@ export function drawBar(e: EvaluatedBar, box: Box, size = 10): Prim[] {
   const label = (key: string) => (e.dims16[key] != null ? formatShop(e.dims16[key] as number) : '?')
   const missing = (...keys: string[]) => keys.some((k) => e.dims16[k] == null)
   const text = (x: number, y: number, s: string, anchor: Anchor, gray = false, sz = size) =>
-    out.push({ t: 'text', x, y, text: s, size: sz, anchor, gray })
+    out.push({ t: 'text', x, y, text: s, size: sz, anchor, gray, bold: !gray || undefined })   // dimensions print bold
   const cx = box.x + box.w / 2
   const cy = box.y + box.h / 2
   const FULL = 20 * 12 * 16                                  // a 20 ft straight bar spans the box
@@ -119,8 +119,8 @@ export function drawBar(e: EvaluatedBar, box: Box, size = 10): Prim[] {
   const r = Math.min((box.h - size * 3.4) / 2, box.w * 0.2)
   const ry = cy + size * 0.1
   out.push({ t: 'circle', cx, cy: ry, r, w: stroke, dash: missing('OD') || undefined })
-  text(cx, ry - r - gap, `${label('OD')} OD`, 'middle')
-  text(cx + r + gap + 2, ry + size * 0.35, `${label('LAP')} Lap`, 'start', false, size * 0.9)
-  text(cx, ry + r + size * 0.95, 'preview: not verified', 'middle', true, size * 0.75)
+  text(cx, ry - r - gap, `${label('OD')} OD`, 'middle', true)
+  text(cx + r + gap + 2, ry + size * 0.35, `${label('LAP')} Lap`, 'start', true, size * 0.9)
+  text(cx, ry + r + size * 0.95, 'preview: not verified', 'middle', true, size * 0.8)
   return out
 }

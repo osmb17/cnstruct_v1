@@ -26,7 +26,7 @@ export function Prims({ prims }: { prims: Prim[] }) {
         }
         return (
           <text key={i} x={p.x} y={p.y} fontSize={p.size} textAnchor={p.anchor} fontFamily={FONT}
-            fontWeight={p.bold ? 700 : 400} fill={p.gray ? '#6b6b6b' : '#000'}>{p.text}</text>
+            fontWeight={p.bold ? 700 : 400} fill={p.white ? '#fff' : p.gray ? '#6b6b6b' : '#000'}>{p.text}</text>
         )
       })}
     </>

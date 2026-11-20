@@ -141,3 +141,14 @@
 .fs-keys { margin: 0; padding: 0 14px 10px; font-size: 10.5px; color: var(--fs-mute); }
 .fs-keys kbd { font: inherit; font-size: 10px; padding: 0 4px; margin: 0 3px 0 10px; border: 1px solid var(--fs-line); border-radius: 2px; background: var(--fs-soft); color: var(--fs-ink); }
 .fs-keys kbd:first-child { margin-left: 0; }
+
+/* 2026-11-19 design round: stronger entry fields, units */
+.fs-f > span:first-child { font-size: 10.5px; font-weight: 650; color: var(--fs-ink); letter-spacing: 0.05em; }
+.fs-f input, .fs-f select, .fs-structs input { height: 32px; font-size: 14px; border-color: #bdbab3; }
+.fs-fields { gap: 10px 10px; padding: 12px 14px 6px; }
+.fs-fields .fs-w1 { width: 104px; }
+.fs-table tr.fs-unit td { background: var(--fs-ink); color: #fff; padding: 5px 8px; cursor: default; }
+.fs-table tr.fs-unit b { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
+.fs-table tr.fs-unit span { float: right; font-size: 11px; opacity: 0.8; }
+.fs-table:focus { outline: 2px solid var(--fs-accent); outline-offset: -2px; }
+.fs-table { font-size: 12.5px; }

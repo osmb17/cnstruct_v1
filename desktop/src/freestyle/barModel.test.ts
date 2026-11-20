@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  type Bar, blankBar, canApprove, evaluateBar, formatFeetInches, formatShop, markConflicts, parseBarCode, parseLength,
+  type Bar, blankBar, canApprove, codeConfirmed, evaluateBar, formatFeetInches, formatShop, markConflicts, parseBarCode, parseLength,
   suggestMarks, totals,
 } from './barModel'
 
@@ -16,6 +16,15 @@ describe('bar codes', () => {
     const r = parseBarCode(code)
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.error.length).toBeGreaterThan(10)
+  })
+})
+
+describe('confirmed bar codes', () => {
+  it('3-60 is confirmed; every other code is read the same way but marked catalog pending', () => {
+    expect(codeConfirmed('3-60')).toBe(true)
+    expect(codeConfirmed(' 3-60 ')).toBe(true)
+    for (const c of ['4-60', '3-40', '5-60', '']) expect(codeConfirmed(c)).toBe(false)
+    expect(parseBarCode('4-60')).toEqual({ ok: true, value: { size: 4, grade: 60 } })   // still usable, just not confirmed
   })
 })
 
@@ -55,7 +64,7 @@ describe('cut length and weight', () => {
     expect(e.cut16).toBe((12 + 29 + 12 - 2) * 16)         // 4'-3"
     expect(formatFeetInches(e.cut16 as number)).toBe('4\'-3"')
     expect(e.weight).toBe(5.68)                           // 2 x 4.25 ft x 0.668
-    expect(evaluateBar(e.bar, { bentCut: true, barCode: false }).status).toBe('validated')   // once the shop confirms the rule
+    expect(evaluateBar(e.bar, { bentCut: true }).status).toBe('validated')   // once the shop confirms the rule
   })
   it('until the shop confirms the bent-bar rule, an L or U bar shows both lengths and cannot be approved', () => {
     for (const shape of ['L', 'U'] as const) {

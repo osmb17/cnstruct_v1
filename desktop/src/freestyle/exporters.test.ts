@@ -124,7 +124,9 @@ describe('CSV', () => {
     expect(rows[2][col('cut_rule')]).toBe('NOT CONFIRMED: deduction or plain sum')
     expect(rows[2][col('status')]).toBe('Needs review')
     expect(rows[1][col('cut_rule')]).toBe('confirmed')
-    expect(rows[1][col('bar_code_convention')]).toMatch(/not confirmed/)
+    expect(rows[1][col('bar_code_convention')]).toBe('confirmed')                       // 3-60
+    expect(rows[2][col('bar_code_convention')]).toMatch(/catalog pending/)              // 4-60
+    expect(rows[0][0]).toBe('unit')
     expect(rows[3][col('cut_source')]).toBe('manual')
     expect(rows[3][col('weight_is_final')]).toBe('no (estimate)')
     expect(rows[3][col('description')]).toBe("'=SUM(A1)")

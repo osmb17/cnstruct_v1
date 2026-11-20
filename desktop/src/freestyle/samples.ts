@@ -27,11 +27,31 @@ function conventionQuestion(d: BarlistDoc): BarlistDoc {
   return d
 }
 
-export function sampleDoc(kind: 'sparse' | 'headwall' | 'dense' | 'question'): BarlistDoc {
+/** One customer job with several fabrication units, each its own list. */
+function multiUnit(d: BarlistDoc): BarlistDoc {
+  d.job = { ...d.job, customer: 'Synthetic Builders Inc.', job_name: 'Sample Road Drainage Tops', job_number: 'T-210',
+    ship_to: '1 Example Way, Testville CA 90000', detailer: 'Sample Detailer' }
+  d.structures = [{ id: 'top', name: 'Top slab' }, { id: 'wall', name: 'Walls' }, { id: 'extra', name: 'Additional bars' }]
+  const unit = (label: string, n: number, long: string, short: string) => [
+    bar({ id: `${label}-1`, unit: label, structureId: 'top', code: '3-60', qty: String(8 + n), dims: { L: long }, description: 'Top mat long way @6oc' }),
+    bar({ id: `${label}-2`, unit: label, structureId: 'top', code: '3-60', qty: String(10 + n), dims: { L: short }, description: 'Top mat short way @6oc' }),
+    bar({ id: `${label}-3`, unit: label, structureId: 'wall', code: '4-60', qty: String(12 + 2 * n), operation: 'bend', shape: 'L',
+      dims: { A: '1-0', B: `${3 + n}-6` }, description: 'Wall verts, hook into top' }),
+    bar({ id: `${label}-4`, unit: label, structureId: 'wall', code: '4-60', qty: '4', operation: 'bend', shape: 'U',
+      dims: { A: '1-0', B: short, G: '1-0' }, description: 'Opening trim U bars' }),
+  ]
+  d.bars = [...unit('DI-1', 0, '5-6', '3-9'), ...unit('DI-2', 1, '6-0', '3-9'), ...unit('DI-4A', 2, '6-6', '4-3'),
+    bar({ id: 'x1', unit: 'Loose bars', structureId: 'extra', code: '4-60', qty: '13', dims: { L: '22-0' },
+      description: 'Additional straight bars. Placement not specified: confirm with the contractor' })]
+  return d
+}
+
+export function sampleDoc(kind: 'sparse' | 'headwall' | 'dense' | 'question' | 'units'): BarlistDoc {
   const d = emptyDoc('2026-11-18')
   d.job = { ...d.job, customer: 'Synthetic Builders Inc.', job_name: 'Test Yard Pole Bases', job_number: 'T-100',
     ship_to: '1 Example Way, Testville CA 90000', detailer: 'Sample Detailer' }
   if (kind === 'question') return conventionQuestion(d)
+  if (kind === 'units') return multiUnit(d)
   if (kind === 'sparse') {
     d.structures = [{ id: 'a', name: 'Pole base cages' }, { id: 'b', name: 'Footings' }]
     d.bars = [

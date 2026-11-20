@@ -15,8 +15,8 @@ const round = (v: unknown): unknown =>
     : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, round(x)])) : v
 const out = process.env.FREESTYLE_SAMPLES_DIR
 
-describe.each(['sparse', 'headwall', 'dense', 'question'] as const)('%s barlist', (kind) => {
-  const layout = layoutDocument(sampleDoc(kind), { summary: kind === 'dense' })
+describe.each(['sparse', 'headwall', 'dense', 'question', 'units'] as const)('%s barlist', (kind) => {
+  const layout = layoutDocument(sampleDoc(kind), { summary: kind === 'dense', unitPages: kind === 'units' })
 
   it('draws the same sheet as before', () => {
     expect(round(layout.pages)).toMatchSnapshot()
@@ -65,4 +65,39 @@ it('a dense list spans several pages and later pages hold more rows', () => {
   expect(l.pages.length).toBeGreaterThanOrEqual(3)
   const perPage = l.pages.map((_, i) => l.rows.filter((r) => r.page === i).length)
   expect(perPage[1]).toBeGreaterThanOrEqual(perPage[0])
+})
+
+describe('fabrication units', () => {
+  const doc = sampleDoc('units')
+  const texts = (prims: ReturnType<typeof layoutDocument>['pages'][number]) => prims.filter((p) => p.t === 'text').map((p) => (p as { text: string }).text)
+
+  it('each unit is its own list on its own page, under its own label', () => {
+    const l = layoutDocument(doc, { unitPages: true })
+    expect(l.pages).toHaveLength(4)
+    ;['UNIT  DI-1', 'UNIT  DI-2', 'UNIT  DI-4A', 'UNIT  Loose bars'].forEach((label, i) => {
+      expect(texts(l.pages[i])).toContain(label)
+      for (const other of ['UNIT  DI-1', 'UNIT  DI-2', 'UNIT  DI-4A', 'UNIT  Loose bars'].filter((x) => x !== label)) {
+        expect(texts(l.pages[i])).not.toContain(other)
+      }
+    })
+    for (const r of l.rows) expect(r.page).toBe(['DI-1', 'DI-2', 'DI-4A', 'Loose bars'].indexOf(doc.bars.find((b) => b.id === r.id)!.unit as string))
+  })
+
+  it('without page breaks the units still print as separate labelled bands, in order', () => {
+    const l = layoutDocument(doc)
+    const order = l.pages.flatMap(texts).filter((t) => t.startsWith('UNIT  '))
+    expect(order).toEqual(['UNIT  DI-1', 'UNIT  DI-2', 'UNIT  DI-4A', 'UNIT  Loose bars'])
+  })
+
+  it('a job with no unit labels prints exactly as before: no unit band', () => {
+    expect(layoutDocument(sampleDoc('sparse')).pages.flatMap(texts).some((t) => t.startsWith('UNIT'))).toBe(false)
+  })
+
+  it('the unit travels in the CSV', async () => {
+    const { buildCsv } = await import('./exporters')
+    const lines = buildCsv(doc, layoutDocument(doc)).trim().split('\r\n')
+    expect(lines[0].startsWith('unit,mark,qty')).toBe(true)
+    expect(lines[1].startsWith('DI-1,')).toBe(true)
+    expect(lines[lines.length - 1].startsWith('Loose bars,')).toBe(true)
+  })
 })

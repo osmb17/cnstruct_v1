@@ -3,7 +3,7 @@
 // The PDF is written directly from the page primitives the preview shows:
 // vector lines, circles and text in the standard Helvetica fonts. Nothing is
 // rasterised and nothing is laid out a second time.
-import { type BarlistDoc, SHOP_CONFIRMED, STATUS_LABEL, formatFeetInches } from './barModel'
+import { type BarlistDoc, STATUS_LABEL, codeConfirmed, formatFeetInches } from './barModel'
 import { type Prim, printable, textWidth } from './barDrawing'
 import { type Layout, PAGE } from './layout'
 
@@ -17,7 +17,7 @@ function pageStream(prims: Prim[]): string {
     if (p.t === 'text') {
       const w = textWidth(p.text, p.size, p.bold)
       const x = p.anchor === 'middle' ? p.x - w / 2 : p.anchor === 'end' ? p.x - w : p.x
-      ops.push(`${p.gray ? '0.42' : '0'} g BT /${p.bold ? 'F2' : 'F1'} ${n(p.size)} Tf ${n(x)} ${n(y(p.y))} Td (${esc(p.text)}) Tj ET`)
+      ops.push(`${p.white ? '1' : p.gray ? '0.42' : '0'} g BT /${p.bold ? 'F2' : 'F1'} ${n(p.size)} Tf ${n(x)} ${n(y(p.y))} Td (${esc(p.text)}) Tj ET`)
       continue
     }
     if (p.t === 'rect') {
@@ -85,18 +85,19 @@ const cell = (v: string | number | null): string => {
  *  CSV: it is not an import format for Pinnacle, aSa or any other system. */
 export function buildCsv(doc: BarlistDoc, layout: Layout): string {
   const dimKeys = ['L', 'A', 'B', 'G', 'OD', 'LAP']
-  const head = ['mark', 'qty', 'bar_code', 'size', 'grade', 'operation', 'shape', 'bend_type',
+  const head = ['unit', 'mark', 'qty', 'bar_code', 'size', 'grade', 'operation', 'shape', 'bend_type',
     ...dimKeys.map((k) => `dim_${k}_in`), 'cut_length_in', 'cut_length', 'cut_source', 'bend_deduction_in',
     'cut_plain_sum_in', 'cut_rule', 'bar_code_convention',
     'structure', 'description', 'unit_weight_lb_ft', 'weight_lb', 'weight_is_final', 'status']
   const inches = (v: number | null | undefined) => (v == null ? '' : String(v / 16))
   const rows = layout.evals.map((e) => [
+    (e.bar.unit ?? '').trim(),
     e.bar.mark.trim() || layout.marks[e.bar.id] || '', e.qty, e.bar.code.trim(), e.size !== null ? `#${e.size}` : '', e.grade,
     e.bar.operation, e.spec.id, e.spec.bendType,
     ...dimKeys.map((k) => inches(e.dims16[k])), inches(e.cut16), e.cut16 !== null ? formatFeetInches(e.cut16) : '',
     e.cutSource, inches(e.deduction16), inches(e.cutPlain16),
     e.cutPending ? 'NOT CONFIRMED: deduction or plain sum' : e.cutSource === 'manual' ? 'entered by hand' : 'confirmed',
-    SHOP_CONFIRMED.barCode ? 'confirmed' : 'proposed size-grade reading; not confirmed',
+    codeConfirmed(e.bar.code) ? 'confirmed' : 'read as size-grade; code catalog pending',
     doc.structures.find((s) => s.id === e.bar.structureId)?.name ?? '',
     e.bar.description, e.unitWeight, e.weight, e.weight !== null ? (e.weightFinal ? 'yes' : 'no (estimate)') : '',
     STATUS_LABEL[e.status],

@@ -6,8 +6,8 @@
 // every line. Nothing here contacts a customer or sends anything to Pinnacle.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  type Bar, type BarlistDoc, type EvaluatedBar, type JobInfo, type ShapeId, JOB_REQUIRED, SHOP_CONFIRMED, STATUS_LABEL,
-  blankBar, barCodeSuggestions, canApprove, emptyDoc, evaluateBar, formatFeetInches, formatShop, formatWeight,
+  type Bar, type BarlistDoc, type EvaluatedBar, type JobInfo, type ShapeId, JOB_REQUIRED, STATUS_LABEL,
+  blankBar, barCodeSuggestions, canApprove, codeConfirmed, emptyDoc, evaluateBar, formatFeetInches, formatShop, formatWeight,
   jobReady, markConflicts, newId, searchShapes,
 } from './barModel'
 import { drawBar } from './barDrawing'
@@ -136,6 +136,11 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
             {show('cut', !!bar.manualCut)}
           </label>
         )}
+        <label className="fs-f fs-w1">
+          <span>Unit</span>
+          <input value={bar.unit ?? ''} list="fs-units" placeholder="DI-3" autoComplete="off"
+            onChange={(ev) => onChange({ unit: ev.target.value })} />
+        </label>
         <label className="fs-f fs-w2">
           <span>Structure</span>
           <input key={`${bar.id}:${structureName}`} ref={structRef} defaultValue={structureName} list="fs-structs"
@@ -153,8 +158,8 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
         </label>
       </div>
       {e.spec.bends !== null && show('cut', true)}
-      {!SHOP_CONFIRMED.barCode && (
-        <span className="fs-msg">Bar codes are read as size-grade (3-60 = #3 Grade 60). This reading is proposed, not yet confirmed by the shop.</span>
+      {e.size !== null && !codeConfirmed(bar.code) && (
+        <span className="fs-msg" data-testid="fs-code-note">Code {bar.code.trim()} is read as #{e.size} Grade {e.grade}. Only 3-60 is confirmed so far; the rest of the shop's code catalog is pending.</span>
       )}
       {show('shape', true)}
       <p className="fs-note">{e.spec.note}</p>
@@ -168,8 +173,9 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
           Add next bar (Enter)
         </button>
       </div>
-      <p className="fs-keys"><kbd>Enter</kbd> next bar <kbd>Ctrl/⌘ D</kbd> duplicate <kbd>Alt ↑ ↓</kbd> previous / next bar <kbd>Ctrl/⌘ Z</kbd> undo</p>
+      <p className="fs-keys"><kbd>Enter</kbd> next bar <kbd>Ctrl/⌘ D</kbd> duplicate <kbd>Alt ↑ ↓</kbd> previous / next bar (or ↑ ↓ in the table, Enter to edit) <kbd>Ctrl/⌘ Z</kbd> undo</p>
       <datalist id="fs-codes">{barCodeSuggestions().map((c) => <option key={c} value={c} />)}</datalist>
+      <datalist id="fs-units">{[...new Set(doc.bars.map((b) => (b.unit ?? '').trim()).filter(Boolean))].map((u) => <option key={u} value={u} />)}</datalist>
       <datalist id="fs-structs">{doc.structures.map((s) => <option key={s.id} value={s.name} />)}</datalist>
     </form>
   )
@@ -188,6 +194,7 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
   const [editJob, setEditJob] = useState(false)
   const [zoom, setZoom] = useState(0)                       // 0 = fit the panel; 1 = print size
   const [summary, setSummary] = useState(false)
+  const [unitPages, setUnitPages] = useState(true)
   const [split, setSplit] = useState(44)                     // editor width, percent
   const [pane, setPane] = useState<'edit' | 'preview'>('edit')   // small screens
   const [viewing, setViewing] = useState<{ rev: number; doc: BarlistDoc } | null>(null)
@@ -229,7 +236,7 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
   }, [doc, saveState, viewing])
 
   const shown = viewing?.doc ?? doc
-  const layout = useMemo(() => (shown ? layoutDocument(shown, { summary }) : null), [shown, summary])
+  const layout = useMemo(() => (shown ? layoutDocument(shown, { summary, unitPages }) : null), [shown, summary, unitPages])
   const evals = useMemo(() => (doc ? doc.bars.map((b) => evaluateBar(b)) : []), [doc])
   const conflicts = useMemo(() => markConflicts(evals), [evals])
   const current = evals.find((e) => e.bar.id === selected) ?? null
@@ -239,8 +246,15 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
     if (!doc) return []
     const known = new Set(doc.structures.map((s) => s.id))
     const key = (e: EvaluatedBar) => (e.bar.structureId && known.has(e.bar.structureId) ? e.bar.structureId : null)
-    return [...doc.structures.map((s) => ({ id: s.id as string | null, name: s.name })), { id: null, name: doc.structures.length ? 'Ungrouped' : '' }]
-      .map((g) => ({ ...g, bars: evals.filter((e) => key(e) === g.id) })).filter((g) => g.bars.length)
+    const unitOf = (e: EvaluatedBar) => (e.bar.unit ?? '').trim()
+    const unitNames = [...new Set(evals.map(unitOf))]
+    const hasUnits = unitNames.some(Boolean)
+    return unitNames.flatMap((unit) => {
+      const inUnit = evals.filter((e) => unitOf(e) === unit)
+      return [...doc.structures.map((s) => ({ id: s.id as string | null, name: s.name })), { id: null, name: doc.structures.length ? 'Ungrouped' : '' }]
+        .map((g) => ({ ...g, bars: inUnit.filter((e) => key(e) === g.id) })).filter((g) => g.bars.length)
+        .map((g, i) => ({ ...g, key: `${unit}|${g.id ?? ''}`, unit: hasUnits && i === 0 ? (unit || 'No unit label') : null, unitBars: inUnit.length }))
+    })
   }, [doc, evals])
   const ordered = useMemo(() => groups.flatMap((g) => g.bars), [groups])
 
@@ -304,7 +318,7 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
     const i = d.bars.findIndex((b) => b.id === id)
     if (i < 0) return d
     let j = i + by
-    while (j >= 0 && j < d.bars.length && d.bars[j].structureId !== d.bars[i].structureId) j += by
+    while (j >= 0 && j < d.bars.length && (d.bars[j].structureId !== d.bars[i].structureId || (d.bars[j].unit ?? '') !== (d.bars[i].unit ?? ''))) j += by
     if (j < 0 || j >= d.bars.length) return d
     const bars = [...d.bars]; [bars[i], bars[j]] = [bars[j], bars[i]]
     return { ...d, bars }
@@ -472,13 +486,19 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
                 </button>
               </div>
               <div className="fs-tablewrap">
-                <table className="fs-table">
+                <table className="fs-table" tabIndex={0} aria-label="Bars" onKeyDown={(ev) => {
+                  if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); stepBar(ev.key === 'ArrowDown' ? 1 : -1) }
+                  else if (ev.key === 'Enter') { ev.preventDefault(); setFocusKey((k) => k + 1) }
+                }}>
                   <thead><tr><th>Mark</th><th>Qty</th><th>Code</th><th>Shape</th><th>Dimensions</th><th>Cut</th>
                     <th>Structure</th><th>Description</th><th>Weight</th><th>Status</th><th /></tr></thead>
                   <tbody>
                     {evals.length === 0 && <tr><td colSpan={11} className="fs-muted">No bars yet. Add the first one.</td></tr>}
                     {groups.map((g) => (
-                      <Fragment key={g.id ?? 'ungrouped'}>
+                      <Fragment key={g.key}>
+                        {g.unit && (
+                          <tr className="fs-unit"><td colSpan={11}><b>Unit {g.unit}</b><span>{g.unitBars} bar{g.unitBars === 1 ? '' : 's'}</span></td></tr>
+                        )}
                         {g.name && (
                           <tr className="fs-group">
                             <td colSpan={11}>
@@ -561,6 +581,7 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
               {[0.75, 1, 1.25, 1.5].map((z) => <option key={z} value={z}>{Math.round(z * 100)}%{z === 1 ? ' (print size)' : ''}</option>)}
             </select></label>
             <label><input type="checkbox" checked={summary} onChange={(ev) => setSummary(ev.target.checked)} /> Weight summary page</label>
+            <label><input type="checkbox" checked={unitPages} onChange={(ev) => setUnitPages(ev.target.checked)} /> Each unit on its own page</label>
             <span className="fs-muted">{layout?.pages.length ?? 0} page{layout?.pages.length === 1 ? '' : 's'}</span>
           </div>
           <div className="fs-pages">

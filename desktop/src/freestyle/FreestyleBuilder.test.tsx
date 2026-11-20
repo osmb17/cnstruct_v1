@@ -41,6 +41,7 @@ describe('FreestyleBuilder', () => {
     await newJob()
     type('Bar code', '3-60'); type('Quantity', '10')
     expect(screen.queryByLabelText('A leg')).toBeNull()                  // no bend fields for a sheared bar
+    expect(screen.queryByTestId('fs-code-note')).toBeNull()               // 3-60 is a confirmed code
     type('Shear length', '5-0')
     expect(within(screen.getByLabelText('Live bar drawing')).getByText('5-0')).toBeTruthy()
     expect(screen.getByTestId('fs-weight').textContent).toBe('18.80 lb')
@@ -67,7 +68,7 @@ describe('FreestyleBuilder', () => {
     expect(screen.getByTestId('fs-entry-status').textContent).toBe('Needs review')
     expect((screen.getByLabelText('Approved for fabrication') as HTMLInputElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Approve barlist' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText(/proposed, not yet confirmed by the shop/)).toBeTruthy()      // the 3-60 reading
+    expect(screen.getByTestId('fs-code-note').textContent).toMatch(/Only 3-60 is confirmed/)   // 4-60 is not in the confirmed catalog yet
   })
 
   it('an unverified shape can be previewed but not approved, and blocks approving the barlist', async () => {

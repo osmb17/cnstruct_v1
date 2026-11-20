@@ -23,12 +23,17 @@ export const BAR_CODE_CONVENTION = 'size-grade (proposed, pending shop confirmat
  *  bentCut: Caltrans Structures cuts bent bars two ways. Of the L and U rows
  *  its templates produce, 62 are "sum of the legs less the shop bend
  *  deduction" and 51 are the plain sum of the legs (see engineRows.test.ts).
- *  Until the shop says which applies to a freehand bar, an L or U bar shows
- *  both lengths, stays flagged and cannot be approved for fabrication.
  *
- *  barCode: "3-60" read as #3 Grade 60 is a proposal, shown as such. */
-export interface ShopRules { bentCut: boolean; barCode: boolean }
-export const SHOP_CONFIRMED: ShopRules = { bentCut: false, barCode: false }
+ *  Until the shop says which applies to a freehand bar, an L or U bar shows
+ *  both lengths, stays flagged and cannot be approved for fabrication. */
+export interface ShopRules { bentCut: boolean }
+export const SHOP_CONFIRMED: ShopRules = { bentCut: false }
+
+/** Bar codes the shop has confirmed. "3-60" is #3 Grade 60 stock rebar (owner,
+ *  2026-11-19). The rest of the code catalog is still pending: any other code
+ *  is read the same way (size-grade) and labelled as not yet in the catalog. */
+export const CONFIRMED_BAR_CODES: readonly string[] = ['3-60']
+export const codeConfirmed = (code: string): boolean => CONFIRMED_BAR_CODES.includes(code.trim().replace(/\s+/g, '').replace(/^#/, ''))
 export const GRADES = [40, 60, 75, 80, 100] as const
 
 /** Weight in lb/ft. Source: vistadetail/engine/hooks.py BAR_WEIGHT_LB_FT (the
@@ -183,6 +188,7 @@ export interface Bar {
   dims: Record<string, string>       // as typed, by dimension key
   manualCut: string                  // as typed; used only where no verified rule exists
   structureId: string | null
+  unit?: string                      // the fabrication unit this bar belongs to, as the contractor labels it
   description: string
   mark: string
   approved: boolean
@@ -213,7 +219,7 @@ export function emptyDoc(today: string): BarlistDoc {
 export function blankBar(prev?: Bar): Bar {
   return {
     id: newId('bar'), code: prev?.code ?? '', operation: 'shear', qty: '', shape: 'straight', dims: {}, manualCut: '',
-    structureId: prev?.structureId ?? null, description: '', mark: '', approved: false,
+    structureId: prev?.structureId ?? null, unit: prev?.unit ?? '', description: '', mark: '', approved: false,
   }
 }
 
