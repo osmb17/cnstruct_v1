@@ -53,11 +53,12 @@ interface Props {
   onOpen: (runId: number) => void
   onAddStructure: () => void
   onExport: () => void
+  onUnits?: () => void        // open the job's unit list (one barlist and PDF per unit)
   onRemoved: (runId: number) => void
 }
 
 export default function JobWorkspace({ project, jobNumber, template, currentRunId, dirty, refreshKey,
-  unsaved = [], onOpen, onAddStructure, onExport, onRemoved }: Props) {
+  unsaved = [], onOpen, onAddStructure, onExport, onUnits, onRemoved }: Props) {
   const [open, setOpen] = useState(true)
   // Results are keyed by the job they were fetched for, so a list (or error)
   // from the previous Project / Job # never shows under a new one.
@@ -142,6 +143,7 @@ export default function JobWorkspace({ project, jobNumber, template, currentRunI
                 return (
                   <li key={i.run_id} className={current ? 'jw-item jw-current' : 'jw-item'} data-testid={`jw-${i.run_id}`}>
                     <div className="jw-name">
+                      {i.unit && <span className="jw-unit">{i.unit}</span>}
                       {name}
                       {count(i.template) > 1 && <span className="dim"> · #{i.run_id}</span>}
                       {current && <span className="jw-here">{dirty ? 'open · unsaved' : 'open'}</span>}
@@ -203,6 +205,12 @@ export default function JobWorkspace({ project, jobNumber, template, currentRunI
           )}
           <div className="jw-foot">
             <button type="button" onClick={onAddStructure}>+ Add structure</button>
+            {onUnits && (
+              <button type="button" onClick={onUnits}
+                title="This job by unit: one barlist, approval and PDF per unit">
+                Units…
+              </button>
+            )}
             <button type="button" disabled={approved === 0} onClick={onExport}
               title={approved === 0 ? 'Approve at least one structure first' : 'Choose approved structures for one PDF'}>
               Job PDF…

@@ -1735,6 +1735,19 @@ def head_shared_model(token: str) -> Response:
 
 # ── Job history ──────────────────────────────────────────────────────────────
 
+def _job_declares_units(user: Optional[str], job_info: Optional[dict]) -> bool:
+    """True when this save's job (Project + Job #) has a unit roster with units
+    in it, which switches the save to the unit-scoped rule (api/job_units.py).
+    Jobs without a roster keep the (template, Project, Job #) upsert exactly."""
+    from api import job_units
+    ji = job_info or {}
+    project, job_no = ji.get("Project", "") or "", ji.get("Job #", "") or ""
+    if not project.strip() and not job_no.strip():
+        return False
+    roster, _rev = job_units.load(user, project, job_no)
+    return job_units.declares_units(roster)
+
+
 @app.post("/api/history")
 def history_save(req: SaveRunRequest, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
     """Save a generated barlist to history (scoped per user on the server).
@@ -1749,18 +1762,21 @@ def history_save(req: SaveRunRequest, user: Optional[str] = Depends(require_user
     match_names = [canonical] + [old for old, new in TEMPLATE_ALIASES.items() if new == canonical]
 
     from api import db
+    by_unit = _job_declares_units(user, req.job_info)
     try:
         if db.HAS_DB:
             run_id = db.save_run(user, canonical, req.inputs, req.job_info,
                                  req.mark_count, req.total_bars, req.total_weight_lb,
                                  match_templates=match_names, source_run_id=req.source_run_id,
-                                 run_id=req.run_id, new_instance_from=req.new_instance_from)
+                                 run_id=req.run_id, new_instance_from=req.new_instance_from,
+                                 by_unit=by_unit)
         else:
             from api import history
             run_id = history.save_run(canonical, req.inputs, req.job_info,
                                       req.mark_count, req.total_bars, req.total_weight_lb,
                                       match_templates=match_names, source_run_id=req.source_run_id,
-                                      run_id=req.run_id, new_instance_from=req.new_instance_from)
+                                      run_id=req.run_id, new_instance_from=req.new_instance_from,
+                                      by_unit=by_unit)
     except db.AmbiguousStructure as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"id": run_id}
@@ -1811,17 +1827,18 @@ def history_approve(req: ApproveRunRequest, user: Optional[str] = Depends(requir
         raise HTTPException(status_code=422, detail=blocked)
     match_names = [template.name] + [old for old, new in TEMPLATE_ALIASES.items() if new == template.name]
     from api import history
+    by_unit = _job_declares_units(user, req.job_info)
     try:
         # Resolve which saved instance this is before recording the approval,
         # so an ambiguous save leaves no orphan approval behind.
         if db.HAS_DB:
             run_id = db.save_run(user, template.name, req.inputs, req.job_info, req.mark_count,
                                  req.total_bars, req.total_weight_lb, match_templates=match_names,
-                                 source_run_id=req.source_run_id, run_id=req.run_id)
+                                 source_run_id=req.source_run_id, run_id=req.run_id, by_unit=by_unit)
         else:
             run_id = history.save_run(template.name, req.inputs, req.job_info, req.mark_count,
                                       req.total_bars, req.total_weight_lb, match_templates=match_names,
-                                      source_run_id=req.source_run_id, run_id=req.run_id)
+                                      source_run_id=req.source_run_id, run_id=req.run_id, by_unit=by_unit)
     except db.AmbiguousStructure as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     approved = evidence.approve(user, req._evidence, req.bars,
@@ -1963,6 +1980,7 @@ def job_package_list(project: str = "", job_number: str = "",
         out.append({
             "run_id": run["id"], "structure_instance_id": run.get("structure_instance_id"),
             "template": run["template"], "inputs": run.get("inputs") or {},
+            "unit": (run.get("job_info") or {}).get("Unit") or "",
             "structure_label": run.get("structure_label") or "", "bid_item": run.get("bid_item") or "",
             "sub_code": run.get("sub_code") or "", "duplicated_from": run.get("duplicated_from"),
             "created_at": run.get("created_at"), "eligible": ok, "reason": reason,
@@ -2003,6 +2021,109 @@ def export_job_pdf(req: JobPackageRequest, user: Optional[str] = Depends(require
     return Response(content=pdf_bytes, media_type="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="{stem}_job_barlist.pdf"',
                              "X-CNSTRUCT-Evidence-ID": record["id"]})
+
+
+# ── Units of a job ────────────────────────────────────────────────────────────
+
+class JobRosterRequest(BaseModel):
+    """Replace a job's unit roster (units, manual-bar sections, source)."""
+    project: str = ""
+    job_number: str = ""
+    roster: dict[str, Any] = {}
+    revision: int = 0
+
+
+class UnitPdfRequest(BaseModel):
+    """One saved structure of a job, exported as its unit's own PDF."""
+    project: str = ""
+    job_number: str = ""
+    run_id: int
+    detailer: str = ""
+
+
+def _job_unit_board(user: Optional[str], project: str, job_number: str) -> dict[str, Any]:
+    from api import job_units
+    roster, revision = job_units.load(user, project, job_number)
+    runs = [run for run in (_load_structure(user, int(r["id"]))
+                            for r in _job_runs(user, project, job_number)) if run is not None]
+    runs.sort(key=lambda r: int(r["id"]))
+    return {"project": project, "job_number": job_number, "revision": revision,
+            "roster": roster, **job_units.board(roster, runs)}
+
+
+@app.get("/api/jobs/units")
+def job_units_get(project: str = "", job_number: str = "",
+                  user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """A job by unit: each unit's structures and approval state, the manual-bar
+    sections, the source pointer and the optional summary."""
+    return _job_unit_board(user, project, job_number)
+
+
+@app.put("/api/jobs/units")
+def job_units_put(req: JobRosterRequest, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Store the roster. Touches no saved structure and no approval."""
+    from api import job_units
+    if not req.project.strip() and not req.job_number.strip():
+        raise HTTPException(status_code=422, detail="A unit list needs a Project or Job #")
+    try:
+        job_units.save(user, req.project, req.job_number, req.roster, req.revision)
+    except job_units.RosterError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except job_units.StaleRoster as exc:
+        raise HTTPException(status_code=409, detail="This job's unit list was changed somewhere else. "
+                            "Reload it, then make the change again.") from exc
+    return _job_unit_board(user, req.project, req.job_number)
+
+
+@app.post("/api/export/unit-pdf")
+def export_unit_pdf(req: UnitPdfRequest, user: Optional[str] = Depends(require_user)) -> Response:
+    """One unit's own fabrication PDF: exactly the rows approved for that saved
+    structure, with its own bar marks (nothing is renumbered or merged with
+    another unit). Refused unless the approval is current. Writes a
+    "unit_export" audit record."""
+    from api import classic_evidence as evidence, job_package
+    from api import profile as profile_store
+    from web.pdf_gen import make_pdf
+
+    run = _load_structure(user, req.run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail=f"No run with id {req.run_id}")
+    ji = run.get("job_info") or {}
+    if (ji.get("Project") or "") != req.project or (ji.get("Job #") or "") != req.job_number:
+        raise HTTPException(status_code=422, detail="That structure belongs to a different job")
+    ok, reason = job_package.eligibility(run)
+    if not ok:
+        raise HTTPException(status_code=422, detail=f"No PDF for this unit yet: {reason}")
+    approved = run["approved"]
+    template = _resolve_template(run["template"])
+    try:
+        bars, record = evidence.resolve(
+            user, template.name, run["inputs"], approved["source_run_id"],
+            approved["source_input_revision"], approved["rows"],
+            context={"Project": req.project, "Job #": req.job_number})
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise HTTPException(status_code=422, detail=f"No PDF for this unit: {exc}") from exc
+    params = record.get("source_params")
+    if params is None:
+        params = _build_params(template, run["inputs"])
+    business = profile_store.get_profile(user)
+    job_info = {"Project": req.project, "Unit": ji.get("Unit") or "", "Job #": req.job_number,
+                "Detailer": req.detailer.strip() or business.get("detailer_name") or ""}
+    job_info = {k: v for k, v in job_info.items() if v}
+    pdf_bytes = make_pdf(bars, template.name, job_info or None, params, template, business=business)
+    sha = hashlib.sha256(pdf_bytes).hexdigest()
+    body = {"run_id": int(run["id"]), "structure_instance_id": run.get("structure_instance_id"),
+            "unit": ji.get("Unit") or "", "template": template.name,
+            "approved_id": approved["approved_id"], "source_run_id": approved["source_run_id"],
+            "row_count": len(bars)}
+    record_id = evidence.digest(["unit_export", body, sha])
+    evidence.append(user, [evidence.event(
+        "unit_export", id=record_id, job={"Project": req.project, "Job #": req.job_number},
+        artifact_sha256=sha, media_type="application/pdf", **body)])
+    filename = _safe_filename(template.name, "pdf", job_info)
+    return Response(content=pdf_bytes, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"',
+                             "X-CNSTRUCT-Evidence-ID": record_id})
 
 
 APPROVED_DELETE_REFUSED = ("This structure has an approved barlist (or one waiting for re-approval), "

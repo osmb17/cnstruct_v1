@@ -35,6 +35,7 @@ import StructureSelector from './components/StructureSelector'
 import type { RaySeed } from './components/RayPanel'
 import HistoryPanel from './components/HistoryPanel'
 import JobPackagePanel from './components/JobPackagePanel'
+import JobUnitsPanel from './components/JobUnitsPanel'
 import JobWorkspace, { type UnsavedWork } from './components/JobWorkspace'
 import { unsavedForJob } from './lib/jobUnsaved'
 import InstanceChoice from './components/InstanceChoice'
@@ -359,6 +360,7 @@ export default function App() {
   // Job history
   const [showHistory, setShowHistory] = useState(false)
   const [jobPackage, setJobPackage] = useState<{ project: string; jobNumber: string } | null>(null)
+  const [jobUnits, setJobUnits] = useState<{ project: string; jobNumber: string } | null>(null)
   // Generate could not be saved: several instances of this template in the job.
   const [instanceChoice, setInstanceChoice] = useState<{
     template: string; inputs: FormState; ji: Record<string, string>; res: GenerateResult } | null>(null)
@@ -1759,6 +1761,7 @@ export default function App() {
             onOpen={onOpenRun}
             onAddStructure={() => browseStructures({})}
             onExport={() => setJobPackage({ project: job.project, jobNumber: job.jobNo })}
+            onUnits={() => setJobUnits({ project: job.project, jobNumber: job.jobNo })}
             onRemoved={(id) => {
               setRecentTouches(forgetRecent(meId, id))
               if (currentRunId === id) setCurrentRunId(null)
@@ -2408,6 +2411,23 @@ export default function App() {
           onClose={() => setShowHistory(false)}
         />
       ))}
+
+      {mode === 'classic' && jobUnits && (
+        <JobUnitsPanel
+          project={jobUnits.project}
+          jobNumber={jobUnits.jobNumber}
+          detailer={job.detailer || profile.detailer_name || ''}
+          refreshKey={historyEntries}
+          onOpen={(id) => { setJobUnits(null); onOpenRun(id) }}
+          onStartUnit={(label) => {
+            // Only the label moves: the server keeps a unit's save on that
+            // unit's own row, so the structure open now is never overwritten.
+            setJobUnits(null)
+            setJob(j => ({ ...j, project: jobUnits.project, jobNo: jobUnits.jobNumber, unit: label }))
+          }}
+          onClose={() => setJobUnits(null)}
+        />
+      )}
 
       {mode === 'classic' && jobPackage && (
         <JobPackagePanel
