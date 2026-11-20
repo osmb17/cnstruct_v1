@@ -1072,6 +1072,32 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                               "below-top horiz @6\" oc, end walls"),
                                         "Standard Plan (D72E)": None},
     },
+    # The DRAFT tops (2026-11-20): each is the whole unit's section stopped
+    # at the top of the existing box, so the cut walls read as on the whole
+    # unit -- HLT on the band dots, HLB on the below-top dots, VB on the far
+    # wall's line (OS: the perimeter line). The width-wall rows are not in
+    # the page. There is no mat and no slab on a top.
+    "GO Inlet Top": {
+        ("rule_gotop_verticals",   "VB"):  {"*": ("wall_far", "verticals @6\" oc, straight (DRAFT)")},
+        ("rule_gotop_horizontals", "HWT"): {"*": None},
+        ("rule_gotop_horizontals", "HWB"): {"*": None},
+        ("rule_gotop_horizontals", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc, end walls")},
+        ("rule_gotop_horizontals", "HLB"): {"*": ("wall_lower", "below-top horiz @9\" oc, end walls")},
+    },
+    "GDO Inlet Top": {
+        ("rule_gdotop_verticals",   "VB"):  {"*": ("wall_far", "verticals @6\" oc, straight (DRAFT)")},
+        ("rule_gdotop_horizontals", "HWT"): {"*": None},
+        ("rule_gdotop_horizontals", "HWB"): {"*": None},
+        ("rule_gdotop_horizontals", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc, end walls")},
+        ("rule_gdotop_horizontals", "HLB"): {"*": ("wall_lower", "below-top horiz @6\" oc, end walls")},
+    },
+    "OS Inlet Top": {
+        ("rule_ostop_verticals",   "VB"):  {"*": ("wall_perimeter", "verts @6\" oc, straight (DRAFT)")},
+        ("rule_ostop_horizontals", "HWT"): {"*": None},
+        ("rule_ostop_horizontals", "HWB"): {"*": None},
+        ("rule_ostop_horizontals", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc")},
+        ("rule_ostop_horizontals", "HLB"): {"*": ("wall_lower", "below-top horiz @8\" oc")},
+    },
     # GT1 (D72D), reviewed 2026-09-20: NO VISIBLE REINFORCEMENT = NO BAR
     # MARK. The 2D Detail draws shaded walls, the curb band and the grates;
     # the D72D trace draws the outline, hidden edge, grate frame and text;
