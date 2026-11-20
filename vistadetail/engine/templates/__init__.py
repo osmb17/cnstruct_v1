@@ -31,6 +31,9 @@ from vistadetail.engine.templates.gt2_inlet import TEMPLATE as GT2_INLET
 from vistadetail.engine.templates.gt3_inlet import TEMPLATE as GT3_INLET
 from vistadetail.engine.templates.go_inlet import TEMPLATE as GO_INLET
 from vistadetail.engine.templates.gdo_inlet import TEMPLATE as GDO_INLET
+from vistadetail.engine.templates.gdo_inlet_top import TEMPLATE as GDO_INLET_TOP
+from vistadetail.engine.templates.go_inlet_top import TEMPLATE as GO_INLET_TOP
+from vistadetail.engine.templates.os_inlet_top import TEMPLATE as OS_INLET_TOP
 from vistadetail.engine.templates.os_inlet import TEMPLATE as OS_INLET
 from vistadetail.engine.templates.ol_inlet import TEMPLATE as OL_INLET
 from vistadetail.engine.templates.gol_inlet import TEMPLATE as GOL_INLET
@@ -49,6 +52,10 @@ TEMPLATE_REGISTRY: dict = {
     GT3_INLET.name:              GT3_INLET,
     GO_INLET.name:               GO_INLET,
     GDO_INLET.name:              GDO_INLET,
+    # DRAFT — tops by themselves; no barlist yet (every row review-flagged)
+    GDO_INLET_TOP.name:          GDO_INLET_TOP,
+    GO_INLET_TOP.name:           GO_INLET_TOP,
+    OS_INLET_TOP.name:           OS_INLET_TOP,
     OS_INLET.name:               OS_INLET,
     OL_INLET.name:               OL_INLET,
     GOL_INLET.name:              GOL_INLET,
@@ -160,6 +167,13 @@ PLAN_INDEX: dict[str, dict[str, list[str]]] = {
     "GDO Inlet":              {"plans": ["D72E", "D73E"],
                                "terms": ["GDO", "grate double opening",
                                          "gutter inlet", "Type 24 grate"]},
+    "GO Inlet Top":           {"plans": ["D72E"],
+                               "terms": ["GO top", "inlet top", "grate opening"]},
+    "OS Inlet Top":           {"plans": ["D72A"],
+                               "terms": ["OS top", "inlet top", "opening inlet"]},
+    "GDO Inlet Top":          {"plans": ["D72E"],
+                               "terms": ["GDO top", "inlet top",
+                                         "grate double opening"]},
     "GT3 Inlet":              {"plans": ["D72D", "D73D"],
                                "terms": ["GT3", "grate top", "gutter inlet",
                                          "gutter depression"]},

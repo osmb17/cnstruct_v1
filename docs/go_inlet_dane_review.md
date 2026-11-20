@@ -65,3 +65,52 @@ horizontals 401/402.
    `zone / spacing` with no fencepost; the below-top tier uses
    `floor(run/sp) + 1`. The two tiers therefore count differently — confirm
    that is intended before trusting a non-nominal height.
+
+## UPDATE 2026-11-20 — GDO / GO / OS Inlet Top (DRAFT, no barlist)
+
+Dane asked for a GDO top by itself, with an interior that can be changed.
+Three new picker entries now exist as drafts: **GDO Inlet Top**, **GO Inlet
+Top** and **OS Inlet Top**. The whole units are untouched (a test pins their
+nominal rows).
+
+**What a top emits.** The whole unit's wall steel over the top's own height,
+no bottom mat: top 2'-0" horizontals #5 @6oc, below-top #4 (GDO @6oc, GO
+@9oc, OS @8oc), U-bars with 1'-0" corner legs, bar length = interior + 2T − 6".
+The rows come out of the whole unit's own rule; at the plan interior and
+H ≥ 2'-0" they are the whole-unit rows bar for bar (test).
+
+**Inputs.** Interior width and length (defaults = the plan interior), T,
+height (top of existing box to top of grade), vertical lap, number of tops.
+
+**Every row is flagged DRAFT**, so it cannot be approved or released to aSa.
+No drawing is registered for any of the three.
+
+**Open for Dane — this is what turns a draft into a real template:**
+
+1. **Which bars make up a top?** Only wall horizontals and verticals are
+   emitted. The G2 top also has A/B bars, right angles and hoops; nothing on
+   D72E / D72A or his barlists shows those for these units, so none are
+   emitted.
+2. **Verticals.** Shape (straight, or an L like the G2 top's inside
+   verticals?), how far they lap into the existing box, and top cover. The lap
+   is an input with no default; blank = no vertical row, and the log says so.
+   Count stays the whole unit's round(perimeter / 6) + 2.
+3. **Tops under 2'-0".** The 2'-0" band is clamped to the wall: one course per
+   full 6", no below-top tier (the G2 shallow-box rule, not confirmed here).
+   Is that right, and does a short top still get #5?
+4. **Changed interiors.** Lengths follow the entered interior. Does the count
+   or bar size change when the interior or grate changes (double grate, T
+   other than 6")?
+5. **Height.** Is "top of existing box to top of grade" the dimension he
+   orders a top by?
+6. **OS cage basis.** The OS whole unit measures its cage over H + 4" rim +
+   10" slab. The OS top has no slab, so it runs over the top's height alone.
+
+A barlist for one top of each type, at any size, answers most of these.
+
+**Not built, and why:** GT1-GT4 and G3/G5 tops (the curb steel is pinned to
+whole-unit counts and its place on a top is unknown), G1 top (same wall
+pattern, held until the picker's G-inlet tree is settled), OL/GOL tops (one
+rule mixes mat, verticals and horizontals; the GOL box size and cage basis
+are still open in docs/ol_gol_inlet_dane_review.md), and the "modified" G2
+top (thinner wall and a grate arrangement the G2 top does not model).
