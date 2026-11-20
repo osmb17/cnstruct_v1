@@ -9,7 +9,7 @@ from fastapi import HTTPException, Request     # module level: the fake dependen
 
 URL = "/api/freestyle/jobs"
 DOC = {
-    "job": {"job_name": "Piru Creek Headwall", "customer": "Granite", "job_number": "SB3151"},
+    "job": {"job_name": "Test Creek Headwall", "customer": "Synthetic Builders", "job_number": "T-3151"},
     "bars": [{"mark": "A1", "size": "#5", "qty": 12, "length": "8'-9\""},
              {"mark": "B1", "size": "#4", "qty": 4, "note": "café ½\""}],
     "settings": {"nested": [1, 2.5, None, True]},
@@ -59,7 +59,7 @@ def test_create_list_get_round_trip(client):
     assert job["created_at"] == job["updated_at"] and job["created_at"].endswith("+00:00")
     assert client.get(f"{URL}/{job['id']}").json() == job
     assert client.get(URL).json() == {"jobs": [{
-        "id": job["id"], "title": "Piru Creek Headwall", "customer": "Granite", "job_number": "SB3151",
+        "id": job["id"], "title": "Test Creek Headwall", "customer": "Synthetic Builders", "job_number": "T-3151",
         "status": "draft", "version": 1, "updated_at": job["updated_at"], "updated_by": "local", "bars": 2}]}
 
 
