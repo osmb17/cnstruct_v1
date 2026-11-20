@@ -321,3 +321,108 @@ def test_pick_unit_row_refuses_to_choose_between_two_rows_of_one_unit():
         job_units.pick_unit_row(rows, None, "DI 1")
     assert job_units.pick_unit_row(rows, 1, "DI 1") == ("update", 1)
     assert job_units.pick_unit_row(rows, 1, "DI 2") == ("insert", "si_b")
+
+
+# ── Owner checklist, 2026-11-19 ───────────────────────────────────────────────
+
+def test_unit_labels_are_kept_exactly_as_written(client):
+    """Case, hyphens and inner spacing are the contractor's: never normalized,
+    and two labels that differ only in those stay two units."""
+    labels = ("DS9-m", "DS9-M", "DS 9-m", "Ds9 - m", "9m (north)")
+    board = _declare(client, labels)
+    assert [u["label"] for u in board["units"]] == list(labels)
+    rid, _ = _save(client, "DS9-m", A)
+    board = _board(client)
+    assert [s["run_id"] for s in _unit(board, "DS9-m")["structures"]] == [rid]
+    assert all(_unit(board, x)["structures"] == [] for x in labels[1:])
+    assert client.get(f"/api/history/{rid}").json()["job_info"]["Unit"] == "DS9-m"
+
+
+def test_re_approving_one_unit_writes_a_new_approval_for_that_unit_only(client):
+    _declare(client)
+    one, run1 = _save(client, "DI 1", A)
+    two, run2 = _save(client, "DI 2", B)
+    a1 = _approve(client, "DI 1", A, run1, one)["approved_id"]
+    a2 = _approve(client, "DI 2", B, run2, two)["approved_id"]
+
+    changed = {"wall_width_ft": 12.0, "wall_height_ft": 6.0}
+    _, run2b = _save(client, "DI 2", changed, run_id=two)
+    a2b = _approve(client, "DI 2", changed, run2b, two)["approved_id"]
+
+    assert a2b != a2
+    assert client.get(f"/api/history/{one}").json()["approved"]["approved_id"] == a1
+    board = _board(client)
+    assert [_unit(board, x)["state"] for x in ("DI 1", "DI 2")] == ["approved", "approved"]
+    assert _unit(board, "DI 2")["structures"][0]["weight_lb"] == pytest.approx(
+        run2b["total_weight_lb"], abs=0.5)
+
+
+def test_an_unsupported_variant_gets_no_geometry_bars_or_weight(client):
+    """A unit whose structure no generator covers is kept as written, with
+    nothing generated for it: no structure, no rows, no weight, no PDF."""
+    r = _put(client, {"units": [
+        {"label": "DI 1"},
+        {"label": "DI 7", "structure": "Type X Mod (double grate); OD 60\"x48\", T 6\", H 11\"",
+         "open_items": ["No verified generator for this top"]}]}, 0)
+    assert r.status_code == 200, r.text
+    one, run1 = _save(client, "DI 1", A)
+    _approve(client, "DI 1", A, run1, one)
+    board = _board(client)
+    mod = _unit(board, "DI 7")
+    assert mod["state"] == "unresolved" and mod["structures"] == [] and mod["template"] == ""
+    assert mod["structure"].startswith("Type X Mod")          # kept as written
+    assert "No verified generator for this top" in mod["open_items"]
+    entry = next(p for p in board["summary"]["per_unit"] if p["label"] == "DI 7")
+    assert entry["bars"] is None and entry["weight_lb"] is None
+    assert board["summary"]["approved_weight_lb"] == pytest.approx(run1["total_weight_lb"], abs=0.5)
+    assert board["summary"]["complete"] is False
+    assert len(client.get("/api/history").json()["runs"]) == 1  # nothing was created for DI 7
+
+
+def test_nothing_is_counted_twice(client):
+    """Manual bars assigned to a unit stay out of that unit's barlist and out
+    of the approved total; the approved total is the sum of the unit lines."""
+    _declare(client, sections=[{**EXTRA, "unit": "DI 1"}])
+    one, run1 = _save(client, "DI 1", A)
+    two, run2 = _save(client, "DI 2", B)
+    _approve(client, "DI 1", A, run1, one)
+    _approve(client, "DI 2", B, run2, two)
+    board = _board(client)
+    s = board["summary"]
+    assert _unit(board, "DI 1")["structures"][0]["weight_lb"] == pytest.approx(
+        run1["total_weight_lb"], abs=0.5)                      # 191 lb of manual bars not added
+    lines = [p for p in s["per_unit"] if p["weight_lb"] is not None]
+    assert s["approved_weight_lb"] == pytest.approx(sum(p["weight_lb"] for p in lines), abs=0.2)
+    assert s["approved_bars"] == sum(p["bars"] for p in lines) == run1["total_bars"] + run2["total_bars"]
+    assert s["approved_bars"] == sum(t["bars"] for t in s["approved_takeoff"])
+    assert (s["manual_bars"], s["manual_weight_lb"]) == (13, pytest.approx(191.0, abs=0.1))
+    assert board["sections"][0]["unit"] == "DI 1"
+
+
+def test_summary_leaves_out_a_unit_whose_approval_went_stale(client):
+    _declare(client, ("DI 1", "DI 2"))
+    one, run1 = _save(client, "DI 1", A)
+    two, run2 = _save(client, "DI 2", B)
+    _approve(client, "DI 1", A, run1, one)
+    _approve(client, "DI 2", B, run2, two)
+    assert _board(client)["summary"]["complete"] is True
+    _save(client, "DI 2", {"wall_width_ft": 12.0, "wall_height_ft": 6.0}, run_id=two)
+    s = _board(client)["summary"]
+    assert (s["approved"], s["needs_review"], s["complete"]) == (1, 1, False)
+    assert s["approved_weight_lb"] == pytest.approx(run1["total_weight_lb"], abs=0.5)
+    assert _unit_pdf(client, two).status_code == 422          # no PDF from a stale approval
+
+
+def test_a_unit_pdf_holds_only_that_units_rows(client):
+    _declare(client)
+    one, run1 = _save(client, "DI 1", A)
+    two, run2 = _save(client, "DI 2", B)
+    _approve(client, "DI 1", A, run1, one)
+    _approve(client, "DI 2", B, run2, two)
+    from api import classic_evidence as evidence
+    ids = [_unit_pdf(client, r).headers["X-CNSTRUCT-Evidence-ID"] for r in (one, two)]
+    records = [evidence.read(None, i, "unit_export")[0] for i in ids]
+    assert [(r["unit"], r["run_id"], r["row_count"]) for r in records] == [
+        ("DI 1", one, len(run1["bars"])), ("DI 2", two, len(run2["bars"]))]
+    assert records[0]["approved_id"] != records[1]["approved_id"]
+    assert records[0]["artifact_sha256"] != records[1]["artifact_sha256"]
