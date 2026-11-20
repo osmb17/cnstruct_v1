@@ -68,7 +68,7 @@ import {
 } from './lib/workspace'
 import ProfilePanel from './components/ProfilePanel'
 import RetainedWorkspace from './components/RetainedWorkspace'
-import { readWorkspaceRoute, writeWorkspaceRoute } from './lib/navigation'
+import { readWorkspaceRoute, writeWorkspaceRoute, readPanelRoute, pushPanelRoute } from './lib/navigation'
 import { readProJobRoute } from './lib/proJobRoute'
 import MascotIcon from './components/MascotIcon'
 import { useIsPhone } from './lib/useIsPhone'
@@ -193,7 +193,9 @@ export default function App() {
     localStorage.setItem('cnstruct.mode', m)
   }
   function changeMode(m: AppMode) {
-    writeWorkspaceRoute({ mode: m, template: selected, selector }, 'push')
+    // Picking a tool leaves Front Desk in the same history step.
+    writeWorkspaceRoute({ mode: m, template: selected, selector }, 'push', true)
+    setShowFrontDesk(false)
     restoreMode(m)
   }
   // Cut Plan stays mounted (hidden) once opened: the tag table is typed by
@@ -472,7 +474,11 @@ export default function App() {
   const [showFeedback, setShowFeedback] = useState(false)
   const [showBugs, setShowBugs] = useState(false)
   const [showBids, setShowBids] = useState(false)
-  const [showFrontDesk, setShowFrontDesk] = useState(false)
+  // Front Desk is a step in the browser's history (cnPanel), so Back, Forward
+  // and a refresh all agree with what is on screen.
+  const [showFrontDesk, setShowFrontDesk] = useState(() => readPanelRoute(new URL(window.location.href)) === 'frontdesk')
+  const openFrontDesk = () => { pushPanelRoute('frontdesk'); setShowFrontDesk(true) }
+  const closeFrontDesk = () => { pushPanelRoute(null); setShowFrontDesk(false) }
   // Front Desk opens under the top bar, so it needs to know where the bar ends.
   const topbarRef = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
@@ -521,7 +527,11 @@ export default function App() {
   // The listener calls the current render's handlers, never an old closure.
   const traverse = useRef<(route: ReturnType<typeof readWorkspaceRoute>) => void>(() => {})
   useEffect(() => {
-    const onPop = () => traverse.current(readWorkspaceRoute(new URL(window.location.href)))
+    const onPop = () => {
+      const url = new URL(window.location.href)
+      setShowFrontDesk(readPanelRoute(url) === 'frontdesk')
+      traverse.current(readWorkspaceRoute(url))
+    }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
@@ -1612,14 +1622,14 @@ export default function App() {
   return (
     <div className={`app mode-${mode}${isPhone ? ' is-phone' : ''}${isPhone && markSheet && tagPinned != null ? ' has-mark' : ''}`}>
       <header className="topbar" ref={topbarRef}>
-        <button type="button" className="logo" onClick={() => { setShowFrontDesk(false); goToTemplates() }}
+        <button type="button" className="logo" onClick={() => { closeFrontDesk(); goToTemplates() }}
           aria-label="CNSTRUCT: back to the structure templates"
           title="Back to the structure templates"><HomeIcon />CNSTRUCT</button>
         {MODE_TITLES[mode] && <span className="title">{MODE_TITLES[mode]}</span>}
         {/* Who sees which tool is decided in lib/toolLaunchers.ts. */}
         {/* Picking a tool leaves Front Desk: it sits under this bar like a tab. */}
-        <ModeSwitch mode={mode} onChange={(m) => { setShowFrontDesk(false); changeMode(m) }}
-          launchers={toolLaunchers({ isAdmin, isPhone }, { frontDesk: () => setShowFrontDesk(true) }, { frontDesk: showFrontDesk })} />
+        <ModeSwitch mode={mode} onChange={changeMode}
+          launchers={toolLaunchers({ isAdmin, isPhone }, { frontDesk: openFrontDesk }, { frontDesk: showFrontDesk })} />
         {isPhone && mode === 'classic' && (
           <button type="button" className="m-jobs-btn" onClick={openHistory}
             aria-label="Jobs and history" title="Saved jobs">
@@ -1686,7 +1696,7 @@ export default function App() {
                 <UserButton.Action
                   label="Front Desk"
                   labelIcon={FRONTDESK_MENU_ICON}
-                  onClick={() => setShowFrontDesk(true)}
+                  onClick={openFrontDesk}
                 />
               )}
               {isAdmin && (
@@ -1711,7 +1721,7 @@ export default function App() {
             { label: newOrders > 0 ? `Orders (${newOrders} new)` : 'Orders', onSelect: openOrders },
             { label: 'Correction log', onSelect: openReviews },
             ...(isAdmin ? [{ label: 'Bid Search', onSelect: () => setShowBids(true) }] : []),
-            ...(isAdmin ? [{ label: 'Front Desk', onSelect: () => setShowFrontDesk(true) }] : []),
+            ...(isAdmin ? [{ label: 'Front Desk', onSelect: openFrontDesk }] : []),
             ...(isAdmin ? [
               { label: 'Weekly review', onSelect: () => setShowFeedback(true) },
               { label: 'Bug list', onSelect: () => setShowBugs(true) },
@@ -2491,8 +2501,8 @@ export default function App() {
       {showBugs && <BugList onClose={() => setShowBugs(false)} />}
       {showBids && <BidSearchPanel onClose={() => setShowBids(false)} />}
       {/* admin-only, fails closed with isAdmin; the PRO server enforces it again */}
-      {showFrontDesk && isAdmin && <FrontDeskPanel embedded={!isPhone} onClose={() => setShowFrontDesk(false)}
-        onHome={() => { setShowFrontDesk(false); goToTemplates() }} />}
+      {showFrontDesk && isAdmin && <FrontDeskPanel embedded={!isPhone} onClose={closeFrontDesk}
+        onHome={() => { closeFrontDesk(); goToTemplates() }} />}
     </div>
   )
 }
