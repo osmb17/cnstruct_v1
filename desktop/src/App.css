@@ -6249,6 +6249,9 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 
 /* ── Home mark and the input form's edge tab ──────────────────────────────── */
 .home-icon { flex: none; margin-right: 6px; vertical-align: -2px; }
+/* The house and the mark stay on one line, on a phone bar too. */
+.topbar button.logo, .fd-logo { display: inline-flex; align-items: center; white-space: nowrap; }
+.topbar button.logo .home-icon, .fd-logo .home-icon { vertical-align: 0; }
 
 /* The tab hangs on the boundary between the form and the workspace: the left
    screen edge while the form is folded, the form's right edge while open. */
