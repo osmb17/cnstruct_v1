@@ -3,6 +3,7 @@
 // corrects it. This screen never replies to a customer and never submits an
 // order to Pinnacle (the server has no such route for it to call).
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import HomeIcon from '../components/HomeIcon'
 import type { Draft, Item, Order, OrderSummary, SourceKind } from './frontdeskApi'
 import { editOrder, getOrder, intakeEml, intakeText, listOrders } from './frontdeskApi'
 import SourcesPane from './SourcesPane'
@@ -322,7 +323,7 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
 }
 
 // ── intake + list ─────────────────────────────────────────────────────────────
-export default function FrontDeskPanel({ onClose, onHome }: { onClose: () => void; onHome?: () => void }) {
+export default function FrontDeskPanel({ onClose, onHome, embedded = false }: { onClose: () => void; onHome?: () => void; embedded?: boolean }) {
   const [adding, setAdding] = useState(false)
   const [orders, setOrders] = useState<OrderSummary[]>([])
   const [selected, setSelected] = useState<Order | null>(null)
@@ -350,13 +351,17 @@ export default function FrontDeskPanel({ onClose, onHome }: { onClose: () => voi
   }
 
   return (
-    <div className="fd-workspace" role="dialog" aria-label="Front Desk">
+    <div className={'fd-workspace' + (embedded ? ' is-embedded' : '')} role={embedded ? 'region' : 'dialog'} aria-label="Front Desk">
+      {/* Embedded, the app's own top bar stays above: it already carries the
+          mark, the Front Desk tab and the way to every other tool. */}
       <header className="fd-head">
-        <button type="button" className="logo fd-logo" onClick={onHome ?? onClose}
-          aria-label="CNSTRUCT: back to Standards" title="Back to Standards">CNSTRUCT</button>
-        <h2>Front Desk</h2>
+        {!embedded && (
+          <button type="button" className="logo fd-logo" onClick={onHome ?? onClose}
+            aria-label="CNSTRUCT: back to Standards" title="Back to Standards"><HomeIcon />CNSTRUCT</button>
+        )}
+        {!embedded && <h2>Front Desk</h2>}
         <span className="fd-head-note">Admin · order drafts only · nothing is sent to customers or Pinnacle</span>
-        <button type="button" className="fd-close" onClick={onClose} aria-label="Close">Close</button>
+        {!embedded && <button type="button" className="fd-close" onClick={onClose} aria-label="Close">Close</button>}
       </header>
       <div className="fd-body">
         <aside className="fd-side" aria-label="Inbox">
