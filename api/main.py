@@ -110,7 +110,7 @@ app = FastAPI(
 from api.bids import router as _bids_router  # noqa: E402
 app.include_router(_bids_router)
 
-# Barlist Inputter (saved jobs + revisions): own router, Vista staff only.
+# Bar Entry (saved jobs + revisions): own router, Vista staff only.
 from api.freestyle import router as _freestyle_router  # noqa: E402
 app.include_router(_freestyle_router)
 

@@ -1,5 +1,5 @@
-"""Export the straight, L and U rows that every Caltrans Structures template
-produces at its default inputs, for the Barlist Inputter's parity test.
+"""Export the straight, L and U rows that every Standards template
+produces at its default inputs, for the Bar Entry's parity test.
 
     MPLBACKEND=Agg python tools/export_engine_bar_rows.py desktop/src/freestyle/__fixtures__/engineBarRows.json
 

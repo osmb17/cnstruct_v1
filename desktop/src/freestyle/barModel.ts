@@ -1,4 +1,4 @@
-// Barlist Inputter: the bar model.
+// Bar Entry: the bar model.
 //
 // One place for everything a bar's numbers depend on: the bar code, length
 // notation, the shapes that are verified, cut length, weight, and the status
@@ -20,7 +20,7 @@ export const BAR_CODE_CONVENTION = 'size-grade (proposed, pending shop confirmat
 /** What the shop has confirmed. Both are FALSE until Dane says otherwise; flip
  *  one here (and nowhere else) when he does.
  *
- *  bentCut: Caltrans Structures cuts bent bars two ways. Of the L and U rows
+ *  bentCut: Standards cuts bent bars two ways. Of the L and U rows
  *  its templates produce, 62 are "sum of the legs less the shop bend
  *  deduction" and 51 are the plain sum of the legs (see engineRows.test.ts).
  *

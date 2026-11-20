@@ -1,4 +1,4 @@
-"""Independent backup of the Classic (Caltrans Structures) database, with a restore drill.
+"""Independent backup of the Classic (Standards) database, with a restore drill.
 
 The Classic database is Neon Postgres, reached only from the Fly app. Until
 this script existed its only protection was whatever history Neon keeps. This

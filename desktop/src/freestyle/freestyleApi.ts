@@ -1,4 +1,4 @@
-// Barlist Inputter: saved jobs and revisions (Classic API, Vista staff only).
+// Bar Entry: saved jobs and revisions (Classic API, Vista staff only).
 // The server stores the document as it is given; every number on a barlist
 // comes from barModel.ts, never from the server.
 import { API_BASE, ApiError, authHeaders } from '../api'

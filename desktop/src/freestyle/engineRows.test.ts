@@ -1,4 +1,4 @@
-// Real barlist rows from every Caltrans Structures template (default inputs,
+// Real barlist rows from every Standards template (default inputs,
 // exported by tools/export_engine_bar_rows.py), entered into the Inputter.
 //
 // What this pins down, and what it exposes:
@@ -26,7 +26,7 @@ const enter = (r: Row): Bar => ({
 })
 const cutIn = (r: Row) => (evaluateBar(enter(r)).cut16 as number) / 16
 
-describe('Inputter against real Caltrans Structures rows', () => {
+describe('Inputter against real Standards rows', () => {
   it('covers a real spread of templates and shapes', () => {
     expect(new Set(all.map((r) => r.template)).size).toBeGreaterThanOrEqual(20)
     for (const k of ['straight', 'L', 'U']) expect(all.filter((r) => r.kind === k).length).toBeGreaterThan(20)

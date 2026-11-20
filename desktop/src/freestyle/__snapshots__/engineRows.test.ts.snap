@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`Inputter against real Caltrans Structures rows > OPEN QUESTION: where the engine uses the plain sum of legs, the Inputter is shorter by the bend deduction 1`] = `
+exports[`Inputter against real Standards rows > OPEN QUESTION: where the engine uses the plain sum of legs, the Inputter is shorter by the bend deduction 1`] = `
 [
   "Box Culvert Wingwall",
   "Catch Basin (Draft)",

@@ -9,9 +9,9 @@ const bar = (p: Partial<Bar>): Bar => ({ ...blankBar(), ...p })
  *  which rule a freehand L or U bar should follow. */
 function conventionQuestion(d: BarlistDoc): BarlistDoc {
   d.job = { ...d.job, customer: 'Vista Steel (internal)', job_name: 'Question for the shop: bent-bar cut length', job_number: 'Q-1',
-    ship_to: 'Not a job. Examples from Caltrans Structures at default inputs.', detailer: '' }
-  d.structures = [{ id: 'ded', name: 'Caltrans Structures cuts these at the legs LESS the bend deduction' },
-    { id: 'sum', name: 'Caltrans Structures cuts these at the PLAIN SUM of the legs' }]
+    ship_to: 'Not a job. Examples from Standards at default inputs.', detailer: '' }
+  d.structures = [{ id: 'ded', name: 'Standards cuts these at the legs LESS the bend deduction' },
+    { id: 'sum', name: 'Standards cuts these at the PLAIN SUM of the legs' }]
   const u = (id: string, structureId: string, code: string, qty: string, a: string, b: string, g: string, description: string) =>
     bar({ id, structureId, code, qty, operation: 'bend', shape: 'U', dims: { A: a, B: b, G: g }, description })
   const l = (id: string, structureId: string, code: string, qty: string, a: string, b: string, description: string) =>
