@@ -6,7 +6,7 @@
 // every line. Nothing here contacts a customer or sends anything to Pinnacle.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  type Bar, type BarlistDoc, type EvaluatedBar, type JobInfo, type ShapeId, JOB_REQUIRED, STATUS_LABEL,
+  type Bar, type BarlistDoc, type EvaluatedBar, type JobInfo, type ShapeId, JOB_REQUIRED, SHOP_CONFIRMED, STATUS_LABEL,
   blankBar, barCodeSuggestions, canApprove, emptyDoc, evaluateBar, formatFeetInches, formatShop, formatWeight,
   jobReady, markConflicts, newId, searchShapes,
 } from './barModel'
@@ -79,6 +79,9 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
         <div className="fs-stage-foot">
           <span><i>Cut</i> <b>{e.cut16 !== null ? formatFeetInches(e.cut16) : '-'}</b>
             {e.spec.bends !== null && e.deduction16 ? <em>less {e.deduction16 / 16}" bend deduction</em> : null}
+            {e.cutPending && e.cutPlain16 !== null ? (
+              <em className="fs-pending" data-testid="fs-cut-pending">or {formatFeetInches(e.cutPlain16)} as the plain sum: not confirmed</em>
+            ) : null}
             {e.cutSource === 'manual' ? <em>entered by hand</em> : null}</span>
           <span className="fs-stage-weight"><i>Weight</i> <b data-testid="fs-weight">{weightText}</b>
             {e.unitWeight !== null && e.weightEach !== null && <em>{e.unitWeight} lb/ft · {formatWeight(e.weightEach)} lb each</em>}</span>
@@ -150,6 +153,9 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
         </label>
       </div>
       {e.spec.bends !== null && show('cut', true)}
+      {!SHOP_CONFIRMED.barCode && (
+        <span className="fs-msg">Bar codes are read as size-grade (3-60 = #3 Grade 60). This reading is proposed, not yet confirmed by the shop.</span>
+      )}
       {show('shape', true)}
       <p className="fs-note">{e.spec.note}</p>
       <div className="fs-entry-actions">
@@ -223,7 +229,7 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
 
   const shown = viewing?.doc ?? doc
   const layout = useMemo(() => (shown ? layoutDocument(shown, { summary }) : null), [shown, summary])
-  const evals = useMemo(() => (doc ? doc.bars.map(evaluateBar) : []), [doc])
+  const evals = useMemo(() => (doc ? doc.bars.map((b) => evaluateBar(b)) : []), [doc])
   const conflicts = useMemo(() => markConflicts(evals), [evals])
   const current = evals.find((e) => e.bar.id === selected) ?? null
 

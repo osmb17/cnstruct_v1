@@ -1,0 +1,86 @@
+# Daily independent backup of the Classic (Caltrans Structures) database.
+#
+# Runs tools/classic_db_backup.py: dump every table in one read-only snapshot,
+# verify the copy, then restore it into a throwaway schema inside a
+# transaction that is rolled back (production data is never changed). The
+# verified copy is encrypted and kept as a workflow artifact for 30 days:
+# off the database provider and off any one person's computer.
+#
+# Failure reporting: any failed step fails the run, and GitHub notifies the
+# repository owner. The run summary says which step failed.
+#
+# Setup (once, by the owner): add the repository secret
+# CLASSIC_BACKUP_PASSPHRASE. Without it a scheduled run refuses to store an
+# unencrypted copy and fails, so a missing setup cannot go unnoticed.
+#
+# To read a stored backup: download the artifact, then
+#   openssl enc -d -aes-256-cbc -pbkdf2 -in classic_*.json.gz.enc -out classic.json.gz
+#   python tools/classic_db_backup.py verify classic.json.gz
+name: Classic database backup
+on:
+  schedule:
+    - cron: '23 11 * * *'          # 3:23 AM Pacific, after the nightly quiet period
+  workflow_dispatch:
+  pull_request:                     # proof only: dump, verify, drill; nothing is stored
+    paths:
+      - 'tools/classic_db_backup.py'
+      - '.github/workflows/classic-db-backup.yml'
+concurrency: classic-db-backup
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      STORE: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Dump, verify and restore drill
+        run: |
+          python tools/classic_db_backup.py backup --dest "$RUNNER_TEMP/classic" > "$RUNNER_TEMP/report.json"
+          python - "$RUNNER_TEMP/report.json" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          r = json.loads(open(sys.argv[1]).read().strip().splitlines()[-1])
+          print("## Classic database backup:", r["status"])
+          print("- rows:", r.get("rows"), "in", len(r.get("tables", {})), "tables")
+          print("- file check:", "ok" if r.get("verify_problems") == [] else r.get("verify_problems"))
+          print("- restore drill:", r.get("drill"))
+          if r["status"] != "ok":
+              print("- FAILED at step:", r.get("step"), "-", r.get("error"))
+          PY
+      - name: Report a failed backup
+        if: failure()
+        run: |
+          echo "## Classic database backup FAILED" >> "$GITHUB_STEP_SUMMARY"
+          tail -c 600 "$RUNNER_TEMP/report.json" >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Encrypt the verified copy
+        if: env.STORE == 'true'
+        env:
+          PASSPHRASE: ${{ secrets.CLASSIC_BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$PASSPHRASE" ]; then
+            echo "CLASSIC_BACKUP_PASSPHRASE is not set: refusing to store an unencrypted database copy." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/out"
+          for f in "$RUNNER_TEMP"/classic/classic_*.json.gz; do
+            openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PASSPHRASE -in "$f" -out "$RUNNER_TEMP/out/$(basename "$f").enc"
+          done
+          cp "$RUNNER_TEMP/classic/backup_log.jsonl" "$RUNNER_TEMP/out/"
+      - name: Remove the unencrypted copy
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/classic"
+      - name: Store off-site (30 days)
+        if: env.STORE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: classic-db-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/out
+          retention-days: 30
+          if-no-files-found: error

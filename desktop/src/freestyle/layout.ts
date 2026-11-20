@@ -95,12 +95,15 @@ function row(e: EvaluatedBar, mark: string, y: number, h: number): Prim[] {
   const top = mid + 3.5 - ((lines.length - 1) * 11.5) / 2
   lines.forEach((ln, i) => txt(out, COL.desc, top + i * 11.5, ln, 10))
   // Cut, then weight last. Only a verified weight is printed as a plain number.
-  if (e.cut16 !== null) txt(out, COL.cut, mid + 3.5, formatShop(e.cut16), 9.5, { anchor: 'end', gray: !e.weightFinal })
+  if (e.cut16 !== null && !e.cutPending) txt(out, COL.cut, mid + 3.5, formatShop(e.cut16), 9.5, { anchor: 'end', gray: !e.weightFinal })
   if (e.weight !== null && e.weightFinal) {
     txt(out, COL.weight, mid + 3.5, `${formatWeight(e.weight)} lb`, 10, { anchor: 'end' })
   } else {
     txt(out, COL.weight, mid + (e.weight !== null ? -1 : 3.5), STATUS_LABEL[e.status].toUpperCase(), 6.5, { anchor: 'end', gray: true })
     if (e.weight !== null) txt(out, COL.weight, mid + 9, `est. ${formatWeight(e.weight)} lb`, 7.5, { anchor: 'end', gray: true })
+    if (e.cutPending && e.cutPlain16 !== null && e.cut16 !== null) {
+      txt(out, COL.weight, mid + 18, `cut ${formatShop(e.cut16)} or ${formatShop(e.cutPlain16)}: confirm`, 7.5, { anchor: 'end', gray: true })
+    }
   }
   out.push({ t: 'line', x1: L, y1: y + h, x2: R, y2: y + h, w: RULE, gray: true })
   return out
@@ -109,7 +112,7 @@ function row(e: EvaluatedBar, mark: string, y: number, h: number): Prim[] {
 const rowHeight = (e: EvaluatedBar) => (e.spec.id === 'ring' ? ROW.ring : e.spec.id === 'straight' ? ROW.straight : ROW.bent)
 
 export function layoutDocument(doc: BarlistDoc, opts: { summary?: boolean } = {}): Layout {
-  const evals = doc.bars.map(evaluateBar).filter((e) => e.status !== 'draft')
+  const evals = doc.bars.map((b) => evaluateBar(b)).filter((e) => e.status !== 'draft')
   const marks = suggestMarks(evals)
   const tot = totals(evals, doc.structures)
   const approved = evals.length > 0 && evals.every((e) => e.status === 'approved')

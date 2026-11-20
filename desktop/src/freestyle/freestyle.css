@@ -130,3 +130,5 @@
   .fs-fields .fs-w1 { width: calc(33% - 6px); } .fs-fields .fs-w2 { width: calc(50% - 4px); }
 }
 @media print { .fs-rowsel, .fs-rowhit { display: none; } }
+
+.fs-stage-foot em.fs-pending { color: var(--cn-warning, #8a5a00); font-weight: 600; }

@@ -60,8 +60,14 @@ describe('FreestyleBuilder', () => {
     expect(screen.getByTestId('fs-weight').textContent).toBe('pending')
     type('G leg', '1-0')
     expect(live.queryByText('?')).toBeNull()
-    expect(screen.getByTestId('fs-weight').textContent).toBe('5.68 lb')
+    expect(screen.getByTestId('fs-weight').textContent).toBe('5.68 lb (estimate, needs review)')
     expect(screen.getByText(/less 2" bend deduction/)).toBeTruthy()
+    // the shop has not confirmed the bent-bar rule: both lengths show and approval is blocked
+    expect(screen.getByTestId('fs-cut-pending').textContent).toMatch(/4'-5" as the plain sum: not confirmed/)
+    expect(screen.getByTestId('fs-entry-status').textContent).toBe('Needs review')
+    expect((screen.getByLabelText('Approved for fabrication') as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Approve barlist' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/proposed, not yet confirmed by the shop/)).toBeTruthy()      // the 3-60 reading
   })
 
   it('an unverified shape can be previewed but not approved, and blocks approving the barlist', async () => {

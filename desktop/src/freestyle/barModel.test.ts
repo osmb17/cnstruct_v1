@@ -55,7 +55,24 @@ describe('cut length and weight', () => {
     expect(e.cut16).toBe((12 + 29 + 12 - 2) * 16)         // 4'-3"
     expect(formatFeetInches(e.cut16 as number)).toBe('4\'-3"')
     expect(e.weight).toBe(5.68)                           // 2 x 4.25 ft x 0.668
-    expect(e.status).toBe('validated')
+    expect(evaluateBar(e.bar, { bentCut: true, barCode: false }).status).toBe('validated')   // once the shop confirms the rule
+  })
+  it('until the shop confirms the bent-bar rule, an L or U bar shows both lengths and cannot be approved', () => {
+    for (const shape of ['L', 'U'] as const) {
+      const dims: Record<string, string> = shape === 'L' ? { A: '1-0', B: '4-0' } : { A: '1-0', B: '2-5', G: '1-0' }
+      const e = evaluateBar(bar({ code: '4-60', qty: '2', operation: 'bend', shape, dims, approved: true }))
+      expect(e.cutPending).toBe(true)
+      expect(e.cutPlain16).toBe((e.cut16 as number) + (e.deduction16 as number))     // the two candidate lengths
+      expect(e.status).toBe('needs_review')                // the approved flag is ignored
+      expect(canApprove(e)).toBe(false)
+      expect(e.weightFinal).toBe(false)                    // so it never enters the verified total
+      const msg = e.issues.find((i) => i.field === 'cut')?.message ?? ''
+      expect(msg).toContain(formatFeetInches(e.cut16 as number))
+      expect(msg).toContain(formatFeetInches(e.cutPlain16 as number))
+      expect(msg).toMatch(/cannot be approved for fabrication/)
+    }
+    const straight = evaluateBar(bar({ code: '4-60', qty: '2', dims: { L: '5-0' }, approved: true }))
+    expect([straight.cutPending, straight.cutPlain16, straight.status]).toEqual([false, null, 'approved'])   // straight bars are unaffected
   })
   it('L bar uses the one-bend deduction for its size', () => {
     const e = evaluateBar(bar({ code: '5-60', qty: '1', operation: 'bend', shape: 'L', dims: { A: '1-0', B: '4-0' } }))
@@ -110,7 +127,7 @@ describe('marks and totals', () => {
   const other = bar({ code: '4-60', qty: '2', dims: { L: '6-0' } })
   const five = bar({ code: '5-60', qty: '1', dims: { L: '5-0' } })
   it('identical bars share a mark; a different length or size never does', () => {
-    const evals = [a, same, other, five].map(evaluateBar)
+    const evals = [a, same, other, five].map((b) => evaluateBar(b))
     const m = suggestMarks(evals)
     expect(m[a.id]).toBe('401')
     expect(m[same.id]).toBe('401')
@@ -118,15 +135,15 @@ describe('marks and totals', () => {
     expect(m[five.id]).toBe('501')
   })
   it('keeps a typed mark and warns when it is reused for a different bar', () => {
-    const evals = [{ ...a, mark: 'A' }, { ...other, mark: 'A' }, { ...same, mark: 'A' }].map(evaluateBar)
+    const evals = [{ ...a, mark: 'A' }, { ...other, mark: 'A' }, { ...same, mark: 'A' }].map((b) => evaluateBar(b))
     expect(Object.keys(markConflicts(evals))).toHaveLength(3)
-    expect(markConflicts([{ ...a, mark: 'A' }, { ...same, mark: 'A' }].map(evaluateBar))).toEqual({})
-    expect(suggestMarks([{ ...a, mark: '401' }, other].map(evaluateBar))[other.id]).toBe('402')   // skips a taken number
+    expect(markConflicts([{ ...a, mark: 'A' }, { ...same, mark: 'A' }].map((b) => evaluateBar(b)))).toEqual({})
+    expect(suggestMarks([{ ...a, mark: '401' }, other].map((b) => evaluateBar(b)))[other.id]).toBe('402')   // skips a taken number
   })
   it('totals add verified weight only and name the rest', () => {
     const ring = bar({ code: '5-60', qty: '8', operation: 'bend', shape: 'ring', dims: { OD: '2-6', LAP: '3-0' }, manualCut: '10-0' })
     const missing = bar({ code: '4-60', qty: '2', dims: {} })
-    const t = totals([a, five, ring, missing, blankBar()].map(evaluateBar), [])
+    const t = totals([a, five, ring, missing, blankBar()].map((b) => evaluateBar(b)), [])
     expect(t.final).toBe(11.9)                            // 6.68 (#4, 2 x 5 ft) + 5.22 (#5, 1 x 5 ft)
     expect(t.estimated).toBe(83.44)
     expect(t.pending).toBe(1)

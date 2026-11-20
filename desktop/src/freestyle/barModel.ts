@@ -16,6 +16,19 @@ export const SIXTEENTHS_PER_FOOT = 12 * SIXTEENTHS_PER_INCH
 // PROPOSED convention, not yet confirmed by the shop: "<size>-<grade>", so
 // "3-60" is a #3 bar in Grade 60. It is defined only here; change it here.
 export const BAR_CODE_CONVENTION = 'size-grade (proposed, pending shop confirmation)'
+
+/** What the shop has confirmed. Both are FALSE until Dane says otherwise; flip
+ *  one here (and nowhere else) when he does.
+ *
+ *  bentCut: Caltrans Structures cuts bent bars two ways. Of the L and U rows
+ *  its templates produce, 62 are "sum of the legs less the shop bend
+ *  deduction" and 51 are the plain sum of the legs (see engineRows.test.ts).
+ *  Until the shop says which applies to a freehand bar, an L or U bar shows
+ *  both lengths, stays flagged and cannot be approved for fabrication.
+ *
+ *  barCode: "3-60" read as #3 Grade 60 is a proposal, shown as such. */
+export interface ShopRules { bentCut: boolean; barCode: boolean }
+export const SHOP_CONFIRMED: ShopRules = { bentCut: false, barCode: false }
 export const GRADES = [40, 60, 75, 80, 100] as const
 
 /** Weight in lb/ft. Source: vistadetail/engine/hooks.py BAR_WEIGHT_LB_FT (the
@@ -220,6 +233,8 @@ export interface EvaluatedBar {
   cut16: number | null
   cutSource: 'calculated' | 'manual' | null
   deduction16: number | null
+  cutPlain16: number | null                  // bent bars: the plain sum of the legs, for comparison
+  cutPending: boolean                        // the cut rule for this bar is not confirmed by the shop
   unitWeight: number | null                  // lb/ft
   weightEach: number | null                  // lb, one bar
   weight: number | null                      // lb, the whole entry
@@ -239,7 +254,7 @@ export function isUntouched(b: Bar): boolean {
     && Object.values(b.dims).every((v) => !v.trim())
 }
 
-export function evaluateBar(bar: Bar): EvaluatedBar {
+export function evaluateBar(bar: Bar, rules: ShopRules = SHOP_CONFIRMED): EvaluatedBar {
   const spec = SHAPES[bar.operation === 'shear' ? 'straight' : bar.shape === 'straight' ? 'U' : bar.shape]
   const issues: Issue[] = []
   const err = (field: string, message: string) => issues.push({ field, severity: 'error', message })
@@ -266,6 +281,8 @@ export function evaluateBar(bar: Bar): EvaluatedBar {
   let cut16: number | null = null
   let cutSource: EvaluatedBar['cutSource'] = null
   let deduction16: number | null = null
+  let cutPlain16: number | null = null
+  let cutPending = false
   if (spec.bends !== null) {
     if (dimsDone && size !== null) {
       deduction16 = spec.bends === 0 ? 0 : BEND_DEDUCT_16[spec.bends][size]
@@ -274,6 +291,12 @@ export function evaluateBar(bar: Bar): EvaluatedBar {
       else { cut16 = sum - deduction16; cutSource = 'calculated' }
       // A leg shorter than the bend it starts cannot be made.
       if (spec.bends > 0) {
+        cutPlain16 = sum
+        if (!rules.bentCut && cut16 !== null) {
+          cutPending = true
+          review('cut', `Cut length not confirmed by the shop: ${formatFeetInches(cut16)} with the bend deduction, `
+            + `${formatFeetInches(sum)} as the plain sum of the legs. It cannot be approved for fabrication until the rule is confirmed.`)
+        }
         const per = BEND_DEDUCT_16[1][size]
         for (const d of spec.dims) {
           if ((dims16[d.key] as number) < per * 2) review(`dim.${d.key}`, `${d.label} is very short for a #${size} bend: confirm it can be bent.`)
@@ -298,7 +321,7 @@ export function evaluateBar(bar: Bar): EvaluatedBar {
 
   const hasError = issues.some((i) => i.severity === 'error')
   const hasReview = issues.some((i) => i.severity === 'review')
-  const verified = spec.verified && cutSource === 'calculated'
+  const verified = spec.verified && cutSource === 'calculated' && !cutPending
   let status: BarStatus
   if (isUntouched(bar)) status = 'draft'
   else if (hasError) status = 'incomplete'
@@ -306,7 +329,7 @@ export function evaluateBar(bar: Bar): EvaluatedBar {
   else status = bar.approved ? 'approved' : 'validated'
 
   return {
-    bar, spec, size, grade, qty, dims16, cut16, cutSource, deduction16, unitWeight, weightEach, weight,
+    bar, spec, size, grade, qty, dims16, cut16, cutSource, deduction16, cutPlain16, cutPending, unitWeight, weightEach, weight,
     weightFinal: verified && !hasError, issues, status,
   }
 }

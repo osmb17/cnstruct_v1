@@ -27,7 +27,7 @@ describe('page layout', () => {
     const l = layoutDocument(sample())
     const t = texts(l.pages[0])
     for (const s of ['VISTA STEEL', 'Synthetic Builders', 'Test Yard Wall', 'Job # T-100', 'Footings', 'Walls', '10', '#3', '5-0', 'Verts',
-      '2', '#4', '1-0', '2-5', '18.80 lb', '5.68 lb', 'Total weight', '24.48 lb', 'Page 1 of 1', 'QTY   SIZE', 'WEIGHT']) expect(t).toContain(s)
+      '2', '#4', '1-0', '2-5', '18.80 lb', 'est. 5.68 lb', 'cut 4-3 or 4-5: confirm', 'Total weight', 'Page 1 of 1', 'QTY   SIZE', 'WEIGHT']) expect(t).toContain(s)
     expect(t).toContain('Ungrouped')                     // bars with no structure get their own heading
   })
   it('leaves untouched draft bars off the sheet and never prints an unverified weight as final', () => {
@@ -59,10 +59,20 @@ describe('page layout', () => {
   })
   it('adds the weight summary page on request', () => {
     const l = layoutDocument(sample(), { summary: true })
-    expect(texts(l.pages[l.pages.length - 1])).toEqual(expect.arrayContaining(['Weight by bar size', 'Weight by structure', '#3', '#4']))
+    expect(texts(l.pages[l.pages.length - 1])).toEqual(expect.arrayContaining(['Weight by bar size', 'Weight by structure', '#3']))
+  })
+  it('an unconfirmed bent bar keeps the sheet a draft and stays out of the total, even if flagged approved', () => {
+    const d = sample(); d.bars = d.bars.slice(0, 2).map((b) => ({ ...b, approved: true }))
+    const l = layoutDocument(d)
+    expect(l.approved).toBe(false)
+    const t = texts(l.pages[0])
+    expect(t).toContain('DRAFT: not approved for fabrication')
+    expect(t).toContain('NEEDS REVIEW')
+    expect(l.totals.final).toBe(18.8)                        // the straight bar only
+    expect(l.totals.estimated).toBe(5.68)
   })
   it('is approved only when every listed bar is approved', () => {
-    const d = sample(); d.bars = d.bars.slice(0, 2).map((b) => ({ ...b, approved: true }))
+    const d = sample(); d.bars = d.bars.slice(0, 1).map((b) => ({ ...b, approved: true }))
     const l = layoutDocument(d)
     expect(l.approved).toBe(true)
     expect(texts(l.pages[0])).not.toContain('DRAFT: not approved for fabrication')
@@ -109,6 +119,12 @@ describe('CSV', () => {
     expect(rows[1][col('status')]).toBe('Validated')
     expect(rows[2][col('bend_deduction_in')]).toBe('2')
     expect(rows[2][col('dim_B_in')]).toBe('29')
+    expect(rows[2][col('cut_length_in')]).toBe('51')
+    expect(rows[2][col('cut_plain_sum_in')]).toBe('53')
+    expect(rows[2][col('cut_rule')]).toBe('NOT CONFIRMED: deduction or plain sum')
+    expect(rows[2][col('status')]).toBe('Needs review')
+    expect(rows[1][col('cut_rule')]).toBe('confirmed')
+    expect(rows[1][col('bar_code_convention')]).toMatch(/not confirmed/)
     expect(rows[3][col('cut_source')]).toBe('manual')
     expect(rows[3][col('weight_is_final')]).toBe('no (estimate)')
     expect(rows[3][col('description')]).toBe("'=SUM(A1)")

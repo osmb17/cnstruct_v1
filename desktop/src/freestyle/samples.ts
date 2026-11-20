@@ -3,10 +3,35 @@ import { type Bar, type BarlistDoc, blankBar, emptyDoc } from './barModel'
 
 const bar = (p: Partial<Bar>): Bar => ({ ...blankBar(), ...p })
 
-export function sampleDoc(kind: 'sparse' | 'headwall' | 'dense'): BarlistDoc {
+/** The question for the shop, as a barlist: real bent bars from Caltrans
+ *  Structures (default inputs), grouped by how that tool cuts them today. Each
+ *  row prints both candidate lengths, because the Inputter does not yet know
+ *  which rule a freehand L or U bar should follow. */
+function conventionQuestion(d: BarlistDoc): BarlistDoc {
+  d.job = { ...d.job, customer: 'Vista Steel (internal)', job_name: 'Question for the shop: bent-bar cut length', job_number: 'Q-1',
+    ship_to: 'Not a job. Examples from Caltrans Structures at default inputs.', detailer: '' }
+  d.structures = [{ id: 'ded', name: 'Caltrans Structures cuts these at the legs LESS the bend deduction' },
+    { id: 'sum', name: 'Caltrans Structures cuts these at the PLAIN SUM of the legs' }]
+  const u = (id: string, structureId: string, code: string, qty: string, a: string, b: string, g: string, description: string) =>
+    bar({ id, structureId, code, qty, operation: 'bend', shape: 'U', dims: { A: a, B: b, G: g }, description })
+  const l = (id: string, structureId: string, code: string, qty: string, a: string, b: string, description: string) =>
+    bar({ id, structureId, code, qty, operation: 'bend', shape: 'L', dims: { A: a, B: b }, description })
+  d.bars = [
+    u('q1', 'ded', '4-60', '14', '1-0', '5-10', '1-0', 'Junction Structure, mark 400. Today: 7-8'),
+    l('q2', 'ded', '5-60', '40', '6-8', '1-0', 'GT1 Inlet, mark 500. Today: 7-6 1/2'),
+    u('q3', 'ded', '6-60', '110', '3-7', '7-0', '3-7', 'Box Culvert, mark 602. Today: 13-10'),
+    u('q4', 'sum', '6-60', '12', '1-0', '4-0', '1-0', 'G2 Inlet, mark 600. Today: 6-0'),
+    l('q5', 'sum', '4-60', '16', '7-9', '4-9', 'L Headwall, mark 400. Today: 12-6'),
+    u('q6', 'sum', '4-60', '2', '1-6', '2-3', '1-6', 'Rectangular Cage, mark 401. Today: 5-3'),
+  ]
+  return d
+}
+
+export function sampleDoc(kind: 'sparse' | 'headwall' | 'dense' | 'question'): BarlistDoc {
   const d = emptyDoc('2026-11-18')
   d.job = { ...d.job, customer: 'Synthetic Builders Inc.', job_name: 'Test Yard Pole Bases', job_number: 'T-100',
     ship_to: '1 Example Way, Testville CA 90000', detailer: 'Sample Detailer' }
+  if (kind === 'question') return conventionQuestion(d)
   if (kind === 'sparse') {
     d.structures = [{ id: 'a', name: 'Pole base cages' }, { id: 'b', name: 'Footings' }]
     d.bars = [

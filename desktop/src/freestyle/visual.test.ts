@@ -15,7 +15,7 @@ const round = (v: unknown): unknown =>
     : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, round(x)])) : v
 const out = process.env.FREESTYLE_SAMPLES_DIR
 
-describe.each(['sparse', 'headwall', 'dense'] as const)('%s barlist', (kind) => {
+describe.each(['sparse', 'headwall', 'dense', 'question'] as const)('%s barlist', (kind) => {
   const layout = layoutDocument(sampleDoc(kind), { summary: kind === 'dense' })
 
   it('draws the same sheet as before', () => {
