@@ -9480,7 +9480,7 @@ def _sect_g_sheet(gt: str, *, top: bool = False, h_field: str = "y_dim_ft",
             continue                       # lettering the word mask missed
         if top and (is_stub(pts)
                     or (min(ys) > Y_BAND - 2.0 and min(xs) > XLI - 0.5 and max(xs) < XRI + 0.5)
-                    or (min(xs) > XRI - 0.5 and G["rw"] is not None and min(ys) > G["rw"] - 3.0)):
+                    or (min(xs) > XRI - 0.5 and G["rw"] is not None and min(ys) > G["rw"] - 4.0)):
             continue                       # outlet pipe and stub, floor benching: the box below
         if is_stub(pts):
             _pl_ln(ax, PP(pts), _PL_LW, z=3.5); continue
