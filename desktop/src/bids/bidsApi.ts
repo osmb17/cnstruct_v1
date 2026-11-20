@@ -4,7 +4,7 @@ import { API_BASE, ApiError, authHeaders } from '../api'
 
 export type ReviewStatus = 'new' | 'reviewed' | 'interested' | 'not_interested'
 export type ReviewFilter = ReviewStatus | 'all'
-export type SortKey = 'relevance' | 'deadline' | 'distance'
+export type SortKey = 'value' | 'relevance' | 'deadline' | 'distance'
 export type RelevanceFilter = 'all' | 'exclude_unrelated' | 'confirmed' | 'likely' | 'unknown' | 'low' | 'excluded'
 
 export interface Link {
@@ -78,6 +78,7 @@ export interface OpportunityList {
   opportunities: Opportunity[]
   counts: Record<ReviewFilter | 'excluded' | 'location_unknown', number>
   counties: string[]
+  last_collected_at?: string | null   // last collector run that finished without an error
   origin: { zip: string; label: string } | null
   default_origin_zip: string
   default_radius_miles: number

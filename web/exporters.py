@@ -63,7 +63,12 @@ def make_xml(bars, template_name: str, job_info: dict | None = None) -> str:
         bar_el.set("mark", b.mark)
         bar_el.set("size", b.size)
         bar_el.set("qty", str(b.qty))
-        bar_el.set("length_in", f"{b.length_in:.2f}")
+        if b.length_withheld:            # never a numeric 0 an importer could read as a length
+            bar_el.set("length_withheld", "true")
+            if b.review_flag:
+                bar_el.set("review_flag", b.review_flag)
+        else:
+            bar_el.set("length_in", f"{b.length_in:.2f}")
         bar_el.set("length", b.length_ft_in)
         bar_el.set("shape", b.shape)
         if b.bend_type:
@@ -72,7 +77,7 @@ def make_xml(bars, template_name: str, job_info: dict | None = None) -> str:
         for attr, val in (
             ("leg_a_in", b.leg_a_in), ("leg_b_in", b.leg_b_in), ("leg_c_in", b.leg_c_in),
             ("leg_d_in", b.leg_d_in), ("leg_g_in", b.leg_g_in), ("leg_j_in", b.leg_j_in),
-            ("leg_k_in", b.leg_k_in), ("leg_o_in", b.leg_o_in),
+            ("leg_h_in", b.leg_h_in), ("leg_k_in", b.leg_k_in), ("leg_o_in", b.leg_o_in),
         ):
             if val:
                 bar_el.set(attr, f"{val:.2f}")
@@ -124,7 +129,7 @@ _ASA_GRADE = "A706/60"
 # (DimID, BarRow attr) in aSa bend-chart order
 _ASA_LEGS = [("A", "leg_a_in"), ("B", "leg_b_in"), ("C", "leg_c_in"),
              ("D", "leg_d_in"), ("E", "leg_e_in"), ("F", "leg_f_in"),
-             ("G", "leg_g_in"), ("J", "leg_j_in"), ("K", "leg_k_in"),
+             ("G", "leg_g_in"), ("H", "leg_h_in"), ("J", "leg_j_in"), ("K", "leg_k_in"),
              ("O", "leg_o_in")]
 
 
@@ -171,6 +176,10 @@ def _asa_line_type(bar, bend_id: str, has_mark: bool) -> str:
     if (bar.shape or "").strip().upper() in ("S", "S6", "T9", "T14", "RNG", "RECT"):
         return "Light"
     return "Heavy"
+
+
+class ReleaseWithheldError(ValueError):
+    """A row's cut length is withheld (BarRow.length_withheld); nothing is released."""
 
 
 def make_release_xml(rows, params, template_name: str,
@@ -222,6 +231,19 @@ def make_release_xml(rows, params, template_name: str,
     line_items = SubElement(release, "LineItems")
 
     total_wgt = 0
+    from vistadetail.engine.schema import is_draft_row
+    drafts = [b for b in rows if is_draft_row(b)]
+    if drafts:
+        raise ReleaseWithheldError(
+            "Release blocked: DRAFT rows need engineering review before they go to the shop: "
+            + "; ".join(f"mark {b.mark} ({b.qty} × {b.size})" for b in drafts)
+            + ". Correct them in Review & Correct (strike and add the confirmed bar), then release.")
+    held = [b for b in rows if b.length_withheld]
+    if held:
+        raise ReleaseWithheldError(
+            "Release blocked, review required: cut length withheld for "
+            + "; ".join(f"mark {b.mark} ({b.qty} × {b.size})" for b in held)
+            + ". Resolve the flagged dimensions before releasing to the shop.")
     mark_ids: dict[tuple, int] = {}     # identical bent geometry shares a MarkID
     for num, b in enumerate(rows, start=1):
         size_num = int(b.size.lstrip("#"))
@@ -325,8 +347,8 @@ def make_xlsx(bars, template_name: str, job_info: dict | None = None) -> bytes:
 
     # ── Barlist table — only leg columns actually used ───────────────────────
     _ALL_LEGS = [("A", "leg_a_in"), ("B", "leg_b_in"), ("C", "leg_c_in"),
-                 ("D", "leg_d_in"), ("G", "leg_g_in"), ("J", "leg_j_in"),
-                 ("K", "leg_k_in"), ("O", "leg_o_in")]
+                 ("D", "leg_d_in"), ("G", "leg_g_in"), ("H", "leg_h_in"),
+                 ("J", "leg_j_in"), ("K", "leg_k_in"), ("O", "leg_o_in")]
     legs = [(k, a) for k, a in _ALL_LEGS
             if any(getattr(b, a, None) for b in bars)]
     has_bnd = any(b.bend_type for b in bars)

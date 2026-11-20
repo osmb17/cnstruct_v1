@@ -1006,9 +1006,9 @@ class TestOLGOLInlets:
 
     def test_ol_unresolved_marks_not_invented_or_announced(self, capsys):
         """Four marks on the reference barlist have an unconfirmed basis.
-        We emit nothing for them (a missing bar an estimator adds beats an
-        invented one), and the warning was removed at Waldo's request
-        (2026-09-25); the item is tracked in docs/ol_gol_inlet_dane_review.md."""
+        Since 2026-11-08 they ARE emitted, as flagged DRAFT rows (see
+        TestOLGOLDraftMarks); the 2026-09-25 rule that no loud "NOT generated"
+        warning is printed still holds."""
         self._rows("OL Inlet")
         assert "4 marks from the reference barlist are NOT generated" not in \
             capsys.readouterr().out
@@ -1073,6 +1073,8 @@ class TestTableBWeights:
             params = dict(params, num_structures=1)
             rows = generate_barlist(TEMPLATE_REGISTRY[tpl_name], params,
                                     log, call_ai=False)
+            from vistadetail.engine.schema import is_draft_row
+            rows = [r for r in rows if not is_draft_row(r)]     # verified rows only
             ours = self._weight_lb(rows)
             expected = table_b_expected_lb(key, params["y_dim_ft"])
             assert expected, f"no Table B row for {key}"
@@ -1365,8 +1367,8 @@ class TestCageRings:
         assert rule_cage_hoops_standard(p, log)[0].qty == 4
 
     def test_ring_OD_and_length(self, log):
-        """3ft hole → OD 2'-6\", stock = π×30 + 36 = 130.25\" (gold)."""
-        p = _cage_params(hole_diameter_ft=3.0)
+        """3ft hole → OD 2'-6\", stock = π×30 + 36 = 130.25\" (gold, typed 3'-0\" lap)."""
+        p = _cage_params(hole_diameter_ft=3.0, ring_lap_in=36.0)
         assert rule_cage_hoops_standard(p, log)[0].length_in == pytest.approx(
             _math.pi * 30.0 + 36.0, abs=0.01)
 
@@ -1390,12 +1392,12 @@ class TestCageTransverseOptions:
         assert rule_cage_verticals(p, log)[0].length_in == pytest.approx(55.0)
 
     def test_t3_default_dims(self, log):
-        """T3 carries O = OD and K = 36\" lap per the chart; no hooks."""
+        """T3 carries O = OD and K = the 2'-0\" default lap per the chart; no hooks."""
         p = _cage_params(hole_diameter_ft=3.0)
         r = rule_cage_hoops_standard(p, log)[0]
         assert r.bend_type == "T3"
         assert r.leg_o_in == pytest.approx(30.0)
-        assert r.leg_k_in == pytest.approx(36.0)
+        assert r.leg_k_in == pytest.approx(24.0)
         assert r.leg_a_in is None and r.leg_g_in is None
 
     def test_t13_hooked_ring(self, log):
@@ -1407,7 +1409,7 @@ class TestCageTransverseOptions:
         assert r.leg_c_in == pytest.approx(30.0)          # C = OD on T13 chart
         assert r.leg_a_in == pytest.approx(3.75)
         assert r.leg_g_in == pytest.approx(3.75)
-        assert r.length_in == pytest.approx(_math.pi * 30 + 36 + 2 * 3.75, abs=0.01)
+        assert r.length_in == pytest.approx(_math.pi * 30 + 24 + 2 * 3.75, abs=0.01)
         assert r.review_flag                               # hooks pending Dane
 
     def test_spiral(self, log):
@@ -1451,7 +1453,8 @@ class TestCageRackBraces:
         """Full gold: rings16oc PDF — 4 verts 4'-6\", 4 rings, 2 braces."""
         params = CAGE_TEMPLATE.input_defaults()
         params.update({"cage_depth_ft": 5.0, "hole_diameter_ft": 3.0,
-                       "vert_count": 4.0, "ring_spacing_in": 16.0})
+                       "vert_count": 4.0, "ring_spacing_in": 16.0,
+                       "ring_lap_in": 36.0})   # the gold PDF laps 3'-0"
         bars = generate_barlist(CAGE_TEMPLATE, params, log, call_ai=False)
         rule_map = {b.source_rule: b for b in bars}
         assert rule_map["rule_cage_verticals"].qty == 4
@@ -3036,7 +3039,7 @@ class TestG2ExpInletHoops:
       HP1 (S6): gut=30\", stock=2*30+11.5=71.5\" (5'-11 4/8\"),
         qty=CEIL(yb/5)=CEIL(90/5)=18
       HP2 (T14 notched): E=25\", C=E-2=23\"
-        T14 fixed dims: B=4\"(fixed) C=E-2=23\"(var) D=8\"(fixed) E=25\"(notes) F=6\"(notes) G=5\"(fixed)
+        T14 chart letters: B=4\"(fixed) C=E-2=23\"(var) D=8\"(fixed) E=25\"(var) F=6\"(fixed) G=5\"(fixed)
         Leg mapping (corrected per Dane): leg_a=None leg_b=4\" leg_c=23\" leg_d=8\" leg_g=5\"
         Stock = B+C+D+E+F+G - 6×per_90(#5) = 4+23+8+25+6+5 - 7.5 = 71-7.5 = 63.5\"
         qty=2×CEIL(xb/5)=2×CEIL(62/5)=26
@@ -3096,41 +3099,37 @@ class TestG2ExpInletHoops:
         hp2 = next(b for b in bars if b.mark == "HP2")
         assert hp2.qty == 26
 
-    def test_hp2_leg_a_t14_b(self, p, log):
-        """HP2 A col → T14 B = 4\" (tab width, fixed — Dane Rios sketches 2026-05)."""
+    def test_hp2_legs_on_t14_chart_letters(self, p, log):
+        """Every T14 value sits under its own chart letter (Dane 5-8: outputs
+        B..G; Pinnacle uses the same letters). A, the closing tail, is blank.
+        E = 25\" here, so C = E - 2\" = 23\"."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_a_in == pytest.approx(4.0)
+        assert hp2.leg_a_in is None
+        assert (hp2.leg_b_in, hp2.leg_c_in, hp2.leg_d_in, hp2.leg_e_in,
+                hp2.leg_f_in, hp2.leg_g_in) == pytest.approx(
+            (4.0, 23.0, 8.0, 25.0, 6.0, 5.0))
 
-    def test_hp2_leg_b_t14_c(self, p, log):
-        """HP2 B col → T14 C = E-2\" = 25-2 = 23\" (variable top-of-notch span)."""
+    def test_hp2_notch_geometry_closes(self, p, log):
+        """The bigger side is 2\" bigger: D = F + 2\" and E = C + 2\"."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_b_in == pytest.approx(23.0)
+        assert hp2.leg_d_in - hp2.leg_f_in == pytest.approx(2.0)
+        assert hp2.leg_e_in - hp2.leg_c_in == pytest.approx(2.0)
 
-    def test_hp2_leg_c_t14_d(self, p, log):
-        """HP2 C col → T14 D = 8\" (full height, fixed — Dane Rios)."""
+    def test_hp2_c_varies_with_e(self, p, log):
+        """C (= E - 2\") and E follow notch_dim."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_c_in == pytest.approx(8.0)
+        assert hp2.leg_e_in == pytest.approx(p.notch_dim)
+        assert hp2.leg_c_in == pytest.approx(p.notch_dim - 2.0)
 
-    def test_hp2_leg_d_t14_e(self, p, log):
-        """HP2 D col → T14 E = notch_dim = 25\" (variable notch depth)."""
+    def test_hp2_notes_carry_e_and_f(self, p, log):
+        """Table/PDF/CSV/XLSX have no E or F column, so the notes carry both."""
         bars = rule_g2exp_hoops(p, log)
         hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_d_in == pytest.approx(25.0)
-
-    def test_hp2_leg_g_fixed(self, p, log):
-        """HP2 G col → T14 G = 5\" (notch horizontal extent, fixed — Dane Rios)."""
-        bars = rule_g2exp_hoops(p, log)
-        hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_g_in == pytest.approx(5.0)
-
-    def test_hp2_b_varies_with_e(self, p, log):
-        """leg_b (T14 C = E-2) varies with notch_dim — E=25\" → C=23\"."""
-        bars = rule_g2exp_hoops(p, log)
-        hp2 = next(b for b in bars if b.mark == "HP2")
-        assert hp2.leg_b_in == pytest.approx(p.notch_dim - 2.0)
+        assert "E" in hp2.notes and "2'-1\"" in hp2.notes
+        assert "F" in hp2.notes and "0'-6\"" in hp2.notes
 
 
 # ---------------------------------------------------------------------------
@@ -3403,11 +3402,16 @@ class TestG2ExpTopDs8JGold:
         assert b.leg_b_in == pytest.approx(20.0)
 
     def test_notched_hoops(self, bars):
-        """mk 502: 30 x T14, A 0'-4\" B 0'-10\" C 0'-8\" D 1'-1\" G 0'-5\"."""
+        """mk 502: 30 x T14, B 0'-4\" C 0'-10\" D 0'-8\" E 1'-1\" F 0'-6\" G 0'-5\".
+
+        The Ds 8 J sheet is a marked-up CNSTRUCT screenshot whose A/B/C/D/G
+        columns held these values one letter early; they now sit on the T14
+        chart letters (Dane 5-8), A blank."""
         b = self._one(bars, "rule_g2exp_hoops", shape="T14")
         assert b.qty == 30
-        assert (b.leg_a_in, b.leg_b_in, b.leg_c_in, b.leg_d_in, b.leg_g_in) == (
-            4.0, 10.0, 8.0, 13.0, 5.0)
+        assert b.leg_a_in is None
+        assert (b.leg_b_in, b.leg_c_in, b.leg_d_in, b.leg_e_in, b.leg_f_in,
+                b.leg_g_in) == (4.0, 10.0, 8.0, 13.0, 6.0, 5.0)
 
     def test_reg_hoops(self, bars):
         """mk 501: S6 legs 0'-5 1/2\" 2'-5\" 0'-6 1/2\" 2'-5\" 0'-5 1/2\"."""
@@ -3594,8 +3598,8 @@ class TestG2ExpandedGoldCorpus:
         # hoops: HP1 prints L1 (S6 B/D legs), HP2 prints E (T14 E column)
         assert bars["HP1"].leg_b_in == pytest.approx(gold["HP1"][1]), f"{sheet} HP1 L1"
         assert bars["HP1"].leg_d_in == pytest.approx(gold["HP1"][1]), f"{sheet} HP1 L1"
-        assert bars["HP2"].leg_d_in == pytest.approx(gold["HP2"][1]), f"{sheet} HP2 E"
-        assert bars["HP2"].leg_b_in == pytest.approx(gold["HP2"][1] - 2.0), f"{sheet} HP2 C"
+        assert bars["HP2"].leg_e_in == pytest.approx(gold["HP2"][1]), f"{sheet} HP2 E"
+        assert bars["HP2"].leg_c_in == pytest.approx(gold["HP2"][1] - 2.0), f"{sheet} HP2 C"
         # A/B bars: U-bar span + 8" tails
         for mark in ("A1", "B1", "A2", "B2"):
             assert bars[mark].leg_b_in == pytest.approx(gold[mark][1]), f"{sheet} {mark}"
@@ -4098,11 +4102,14 @@ class TestJuncHoops:
         assert jme.size == "#4"   # a_s for Span=5' Cover=10' from D91B table
 
     def test_jme_qty_note12_formula(self, log):
-        """JME qty = floor(MH_clear/a_sp/2) × 4 sides = floor(36/5/2)×4 = 12."""
+        """JME (front/back a-bars) = floor(36/5/2)=3 per side × 2 = 6; JML
+        (left/right roof longs @6) = floor(36/6/2)=3 × 2 = 6. Total 12, as the
+        gold count, now split by direction (Dane 9-14, Waldo 2026-11-07)."""
         p   = _js_params({"has_manhole": "yes", "side_pipe_dia_in": "None"})
         bars = rule_junc_hoops(p, log)
         jme = next(b for b in bars if b.mark == "JME")
-        assert jme.qty == 12   # floor(36/5/2)=3 × 4 sides = 12 ✓
+        jml = next(b for b in bars if b.mark == "JML")
+        assert (jme.qty, jml.qty) == (6, 6)
 
     def test_jme_length_outer_s(self, log):
         """JME length = outer_S − 6 (spans full outer width, like A-bars)."""
@@ -4114,7 +4121,25 @@ class TestJuncHoops:
         jme = next(b for b in bars if b.mark == "JME")
         # outer_S = 84 + 2×8 = 100"; outer_S − 6 = 94" = 7'-10"
         assert jme.length_in == pytest.approx(94.0)
-        assert jme.qty == 12   # floor(36/5/2)×4 = 12 ✓ Dane gold
+        assert jme.qty == 6    # 3 each side, front and back (Dane 9-14)
+
+    def test_jml_runs_the_longitudinal_way(self, log):
+        """Dane 9-14 case (span 7', L 6', manhole): the left/right extras are
+        roof longitudinals at L − 6" = 5'-6", not 7'-10" a-bars ("S603")."""
+        p   = _js_params({"span_ft": "7.0", "length_ft": "6.0", "hb_ft": "7.0",
+                           "d1_in": "36", "d2_in": "48",
+                           "has_manhole": "yes", "side_pipe_dia_in": "None"})
+        bars = rule_junc_hoops(p, log)
+        jme = next(b for b in bars if b.mark == "JME")
+        jml = next(b for b in bars if b.mark == "JML")
+        assert (jme.size, jme.qty, jme.length_in) == ("#4", 6, 94.0)
+        assert (jml.size, jml.qty, jml.length_in) == ("#4", 6, 66.0)
+        assert "@6" in jml.notes
+
+    def test_no_manhole_no_extras(self, log):
+        p = _js_params({"has_manhole": "no", "side_pipe_dia_in": "None"})
+        marks = {b.mark for b in rule_junc_hoops(p, log)}
+        assert not marks & {"JME", "JML", "JMH"}
 
     def test_side_pipe_generates_jph(self, log):
         """side_pipe_dia_in=48 produces JPH."""
@@ -6794,22 +6819,39 @@ class TestCageRingLap:
         bars = generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
         return [b for b in bars if b.source_rule == "rule_cage_hoops_standard"][0]
 
-    def test_gold_cage_keeps_the_three_foot_lap_unflagged(self):
-        """The lap that every gold example was verified against is untouched."""
+    def test_blank_lap_defaults_to_two_feet_unflagged(self):
+        """Waldo, 2026-11-07: a blank Ring Lap is 2'-0\" flat."""
         ring = self._ring(hole_diameter_ft=3.0, cage_depth_ft=5.0,
                           ring_bar_size="#5", ring_spacing_in=16.0)
-        assert ring.leg_k_in == pytest.approx(36.0)
+        assert ring.leg_k_in == pytest.approx(24.0)
+        assert ring.length_in == pytest.approx(math.pi * 30 + 24)
+        assert "2'-0\" lap" in ring.notes
+        assert "Ring lap" not in (ring.review_flag or "")
+
+    def test_gold_cage_reproduces_with_a_typed_three_foot_lap(self):
+        """The gold examples were detailed at 3'-0\"; typing 36 gets them back."""
+        ring = self._ring(hole_diameter_ft=3.0, cage_depth_ft=5.0,
+                          ring_bar_size="#5", ring_spacing_in=16.0,
+                          ring_lap_in=36.0)
         assert ring.length_in == pytest.approx(math.pi * 30 + 36)
         assert "3'-0\" lap" in ring.notes
         assert "Ring lap" not in (ring.review_flag or "")
 
-    def test_small_cage_default_lap_is_flagged_not_changed(self):
-        """Nothing moves silently: the number stays, the query is raised."""
+    def test_small_pole_base_tie_takes_the_default_unflagged(self):
+        """#3 tie on a 1'-6\" OD (56.5\" around): 24\" is 42%, under the query line."""
         ring = self._ring(hole_diameter_ft=2.0, cage_depth_ft=4.0,
                           ring_bar_size="#3", ring_spacing_in=12.0)
-        assert ring.leg_k_in == pytest.approx(36.0)        # unchanged
-        assert "Ring lap 3'-0\" is 64% of the" in ring.review_flag
-        assert "drilled-shaft convention" in ring.review_flag
+        assert ring.leg_k_in == pytest.approx(24.0)
+        assert ring.length_in == pytest.approx(math.pi * 18 + 24)
+        assert "Ring lap" not in (ring.review_flag or "")
+
+    def test_tiny_ring_default_lap_is_flagged_not_changed(self):
+        """1'-6\" hole -> 1'-0\" OD, 37.7\" around: 24\" is 64%, so it is queried."""
+        ring = self._ring(hole_diameter_ft=1.5, cage_depth_ft=4.0,
+                          ring_bar_size="#3", ring_spacing_in=12.0)
+        assert ring.leg_k_in == pytest.approx(24.0)        # unchanged
+        assert "Ring lap 2'-0\" is 64% of the" in ring.review_flag
+        assert "flat shop lap" in ring.review_flag
 
     def test_a_typed_lap_is_used_as_given_and_clears_the_query(self):
         ring = self._ring(hole_diameter_ft=2.0, cage_depth_ft=4.0,
@@ -6972,9 +7014,18 @@ class TestCageCallout:
         assert f["ring_schedule"] == "bal@12" and f["ring_bar_size"] == "#4"
 
     def test_feet_diameter_and_tall(self):
-        """The gold barlist's own title: 5ft tall, 3ft wide, rings 16oc."""
-        f = self._p("cage 5ft tall 3ft wide, 4 #5 verts, #5 rings @16oc, 2 braces")["fields"]
-        assert f["hole_diameter_ft"] == 3.0 and f["cage_depth_ft"] == 5.0
+        """The gold barlist's own title: 5ft tall, 3ft wide, rings 16oc.
+
+        Changed 2026-10-24 (Waldo: do not silently assume a cage size is the
+        hole size): a callout whose subject is the CAGE is no longer filled
+        into the hole fields. Both readings are offered, and the "hole size"
+        reading still reproduces the gold title exactly (3ft hole, 5ft deep).
+        """
+        r = self._p("cage 5ft tall 3ft wide, 4 #5 verts, #5 rings @16oc, 2 braces")
+        f = r["fields"]
+        assert "hole_diameter_ft" not in f and "cage_depth_ft" not in f
+        (item,) = [c for c in r["needs_confirmation"] if c["id"] == "cage_dims"]
+        assert item["options"][0]["fields"] == {"hole_diameter_ft": 3.0, "cage_depth_ft": 5.0}
         assert f["ring_schedule"] == "bal@16"
 
     def test_cover_and_a_depth_zone(self):
@@ -7136,3 +7187,152 @@ class TestRectCageEndClears:
         assert r["S600"].length_in == 57.0                  # 63 - 2 - 4
         r = self._rows(top_clear_in=2, bot_clear_in=3)
         assert r["S600"].length_in == 58.0                  # 63 - 2 - 3
+
+
+class TestOLGOLFloorZBar:
+    """Type 16 Z-bar in the sloped extension floor (D72A Sections B-B / C-C),
+    from the 2026-11 engineering notes: E = 15" (Note 5 lap), C = 1'-6" or
+    2'-0", run (chart H) = L + 3" - 3'-3", rise (chart K) = H + 6" - 2'-3" - 20",
+    D = sqrt(run^2 + rise^2) rounded up to the inch."""
+
+    @staticmethod
+    def _rows(name="OL Inlet", **over):
+        tpl = TEMPLATE_REGISTRY[name]
+        raw = {f.name: str(f.default) for f in tpl.inputs}
+        raw.update({k: str(v) for k, v in over.items()})
+        return generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
+
+    @staticmethod
+    def _z(rows):
+        z = [r for r in rows if r.bend_type == "16"]
+        assert len(z) == 1, f"expected one Type 16 row, got {len(z)}"
+        return z[0]
+
+    def test_dims_helper_keeps_the_two_hs_apart(self):
+        from vistadetail.engine.rules.ol_gol_inlet_rules import zbar_dims
+        z = zbar_dims(ext_len_in=84.0, h_in=78.0, c_in=20.0)
+        assert z["run"] == pytest.approx(48.0)      # 7'-0" + 3" - 3'-3"
+        assert z["rise"] == pytest.approx(37.0)     # 6'-6" + 6" - 2'-3" - 20"
+        assert z["d"] == pytest.approx(math.hypot(48.0, 37.0))
+        assert (z["c"], z["e"]) == (20.0, 15.0)
+
+    def test_ol_default(self):
+        """OL L=7', H=6'-6", T=6": D = ceil(60.6) = 5'-1", C 20", stock 7'-9"."""
+        z = self._z(self._rows())
+        assert (z.size, z.shape, z.bend_type) == ("#5", "Z", "16")
+        assert (z.leg_e_in, z.leg_d_in, z.leg_c_in, z.leg_k_in) == (15.0, 61.0, 20.0, 37.0)
+        assert z.length_in == pytest.approx(15 + 61 + 20 - 3.0)   # 2 bends #5
+        assert z.qty == 7                     # floor(2'-6" span / 5) + 1
+        assert "H(=L+3\"-3'-3\"=4'-0\")" in z.notes          # the run rides in notes
+        assert z.review_flag
+
+    def test_reference_case_h6_l7(self):
+        """The 7-31 reference geometry (H=6'-0", L=7'): rise 31", D 4'-10"."""
+        z = self._z(self._rows(y_dim_ft=6.0, ext_length_ft=7.0))
+        assert (z.leg_k_in, z.leg_d_in) == (31.0, 58.0)    # ceil(57.14)
+        assert z.length_in == pytest.approx(15 + 58 + 20 - 3.0)
+
+    def test_c_is_a_choice_not_hardcoded(self):
+        """C = 20" (usual) or 2'-0" (Waldo 2026-11-07); L=21' with T=9" widens the span."""
+        z = self._z(self._rows(ext_length_ft=21.0, zbar_c_in=24))
+        assert z.leg_c_in == 24.0
+        assert z.leg_d_in == 220.0                           # ceil(hypot(216, 37))
+        assert z.length_in == pytest.approx(15 + 220 + 24 - 3.0)
+        assert z.qty == 8                                    # 3'-0" span at T=9"
+
+    def test_gol_gets_the_same_bar(self):
+        """Section C-C: "same for OL" — GOL builds the identical Z-bar."""
+        ol, gol = self._z(self._rows("OL Inlet")), self._z(self._rows("GOL Inlet"))
+        assert (gol.leg_c_in, gol.leg_d_in, gol.leg_e_in, gol.leg_k_in,
+                gol.length_in) == (ol.leg_c_in, ol.leg_d_in, ol.leg_e_in,
+                                   ol.leg_k_in, ol.length_in)
+
+    def test_no_bar_when_the_rise_is_not_positive(self, capsys):
+        """H = 3'-0": 36 + 6 - 27 - 20 = -5" -> no Z-bar, a warning instead."""
+        rows = self._rows(y_dim_ft=3.0)
+        assert not [r for r in rows if r.bend_type == "16"]
+        assert "Z-bar skipped" in capsys.readouterr().out
+
+    def test_c_outside_the_two_choices_is_not_used(self, capsys):
+        """Float choices are not enforced upstream, so the rule refuses a C
+        that is neither 20" nor 2'-0" (e.g. the earlier 1'-6") instead of
+        building an unknown leg."""
+        rows = self._rows(zbar_c_in=18)
+        assert not [r for r in rows if r.bend_type == "16"]
+        assert "not one of the documented end legs" in capsys.readouterr().out
+
+    def test_asa_carries_c_d_e_k(self):
+        """aSa gets every Type 16 letter the bar has (no H column exists)."""
+        from web.exporters import make_release_xml
+        # DRAFT gate (2026-11-08): the Z-bar is unverified, so the shop
+        # release refuses it; the letters still reach the barlist row
+        from web.exporters import ReleaseWithheldError
+        rows = self._rows()
+        tpl = TEMPLATE_REGISTRY["OL Inlet"]
+        with pytest.raises(ReleaseWithheldError, match="DRAFT"):
+            make_release_xml(rows, {}, tpl.name, {"Project": "Z"})
+        z = next(b for b in rows if b.bend_type == "16")
+        assert (z.leg_c_in, z.leg_e_in) == (20.0, 15.0)
+
+
+class TestOLGOLDraftMarks:
+    """Owner 2026-11-08: emit the four marks of Dane's 7-31 OL barlist whose
+    basis was never established, flagged, so he can correct them.  They are
+    inferred (no barlist in the repo): corner verticals (mk504), Type 19
+    chamfer floor bars (mk505), extension end-wall mat (mk506/507)."""
+
+    DRAFT = ("VBC", "EFC", "EEH", "EEV")
+
+    @staticmethod
+    def _rows(name="OL Inlet", **over):
+        tpl = TEMPLATE_REGISTRY[name]
+        raw = {f.name: str(f.default) for f in tpl.inputs}
+        raw.update({k: str(v) for k, v in over.items()})
+        return generate_barlist(tpl, raw, ReasoningLogger(sheet=None), call_ai=False)
+
+    @pytest.mark.parametrize("name", ["OL Inlet", "GOL Inlet"])
+    def test_four_draft_marks_are_emitted_and_flagged(self, name):
+        by = {r.rule_mark: r for r in self._rows(name)}
+        for m in self.DRAFT:
+            assert m in by, f"{name} draft mark {m} missing"
+            assert by[m].review_flag.startswith("DRAFT"), by[m].review_flag
+            assert "DRAFT" in by[m].notes
+
+    @pytest.mark.parametrize("pipe", [0, 30])
+    def test_drafts_come_last_so_no_existing_mark_is_renumbered(self, pipe):
+        """Bar marks are numbered in emission order, so the drafts must be the
+        last four rows, after the Z-bar and after any pipe rows (PO / PH)."""
+        marks = [r.rule_mark for r in self._rows(pipe_dia_in=pipe)]
+        assert marks[-4:] == list(self.DRAFT)
+        if pipe:
+            assert marks.index("PH") < marks.index("VBC")
+        assert marks.index("EZ") < marks.index("VBC")
+
+    def test_type19_chamfer_bar_geometry(self):
+        """K = 6", B = D = ceil(K / cos 10deg) = 7", C = O - 2K, stock B + C + D."""
+        r = {x.rule_mark: x for x in self._rows()}["EFC"]
+        assert r.bend_type == "19"
+        assert (r.leg_k_in, r.leg_b_in, r.leg_d_in) == (6.0, 7.0, 7.0)
+        assert r.leg_o_in == 30.0 and r.leg_c_in == 18.0          # 2'-6" span, T=6"
+        assert r.length_in == pytest.approx(7 + 18 + 7)
+        assert r.qty == 17                                          # floor(84/5) + 1
+
+    def test_end_wall_mat_is_number5_at_5_each_way(self):
+        by = {x.rule_mark: x for x in self._rows()}
+        assert (by["EEH"].size, by["EEH"].qty, by["EEH"].length_in) == ("#5", 5, 30.0)
+        assert (by["EEV"].size, by["EEV"].qty, by["EEV"].length_in) == ("#5", 7, 24.0)
+
+    def test_ring_verticals_stay_32_and_flagged(self):
+        """Owner 2026-11-08: emit 32 and flag it; Dane's 25 decides later."""
+        vb = {x.rule_mark: x for x in self._rows()}["VB"]
+        assert vb.qty == 32 and "32" in vb.review_flag
+
+    def test_spliced_horizontal_count_is_flagged_as_a_fit(self):
+        ehs = {x.rule_mark: x for x in self._rows()}["EHS"]
+        assert ehs.qty == 7 and "fit" in ehs.review_flag
+
+    def test_draft_marks_do_not_change_the_pre_existing_rows(self):
+        """Everything that was on the barlist before keeps its qty and length."""
+        by = {x.rule_mark: (x.qty, round(x.length_in, 3)) for x in self._rows()}
+        assert by["EZ"] == (7, 93.0)                                # 7'-9"
+        assert by["VB"] == (32, 100.0)                              # 8'-4"

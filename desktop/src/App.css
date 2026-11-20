@@ -46,6 +46,12 @@
      mode-dependent buttons are mounted before it. */
   margin-left: auto;
 }
+.topbar .badge {
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* ── Mode switch (Cnstruct / CnstructPRO) ────────────────────────── */
 .mode-switch {
@@ -1668,6 +1674,63 @@ table.barlist .shape-img {
   border-color: var(--accent, #2563eb);
   outline: none;
 }
+.diagram-hotspot[data-draggable="x"] { cursor: ew-resize; touch-action: none; }
+.diagram-hotspot[data-draggable="y"] { cursor: ns-resize; touch-action: none; }
+.diagram-hotspot-drag {
+  position: absolute;
+  z-index: 8;
+  transform: translate(-50%, -110%);
+  padding: 4px 8px;
+  background: var(--panel, #fff);
+  border: 1px solid var(--accent, #2563eb);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* Step buttons beside an editable dimension: hidden until its label is
+   hovered or focused (always shown on touch screens), one increment a click. */
+.diagram-hotspot-steps {
+  position: absolute;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 3px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.diagram-hotspot-steps.is-tall { flex-direction: column; justify-content: center; }
+.diagram-hotspot:hover + .diagram-hotspot-steps,
+.diagram-hotspot:focus-visible + .diagram-hotspot-steps,
+.diagram-hotspot.is-open + .diagram-hotspot-steps,
+.diagram-hotspot-steps:hover,
+.diagram-hotspot-steps:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .diagram-hotspot-steps { opacity: 1; pointer-events: auto; }
+}
+.diagram-hotspot-step {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--accent, #2563eb);
+  border-radius: 5px;
+  background: var(--panel, #fff);
+  color: var(--accent, #2563eb);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+.diagram-hotspot-step:hover:not(:disabled) { background: var(--accent, #2563eb); color: #fff; }
+.diagram-hotspot-step:disabled { opacity: 0.35; cursor: default; }
 .diagram-hotspot-editor {
   position: absolute;
   z-index: 8;
@@ -3975,6 +4038,20 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .mk-ai-evidence:hover { fill: rgba(13, 148, 136, 0.20); }
 /* A corroborating region: the same bar was also read here. Fainter than the
    primary citation so the main evidence still leads. */
+/* A box the pipeline recorded but flagged as ambiguous: "possibly here".
+   Amber, sparse dots and inert so it never passes for confirmed evidence. */
+.mk-ai-candidate {
+  stroke: #d97706;
+  fill: none;
+  stroke-dasharray: 2 6;
+  pointer-events: none;
+}
+.ev-chip { display: inline-block; padding: 0 6px; border-radius: 8px; font-size: 11px; border: 1px solid currentColor; }
+.ev-chip.is-confirmed { color: #0f766e; }
+.ev-chip.is-approximate { color: #b45309; }
+.ev-chip.is-missing { color: #b91c1c; }
+.ev-detail { font-size: 12px; margin: 4px 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ev-detail .ev-original { color: #6b7280; }
 .mk-ai-evidence.is-corroborating {
   stroke: #5eead4;
   fill: rgba(13, 148, 136, 0.05);
@@ -4557,6 +4634,26 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   flex: 1 1 auto;
   min-width: 0;
 }
+/* The job this barlist belongs to, above the structure name once the form
+   folds: a quiet link that reopens the job panel. Full row so the structure
+   and its chips keep their own line. */
+.ws-job {
+  flex-basis: 100%;
+  padding: 0;
+  font-family: var(--cn-font-app, inherit);
+  font-size: 0.72rem;
+  color: var(--cn-ink-muted, var(--muted));
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ws-job:hover { color: var(--cn-accent, var(--accent)); text-decoration: underline; }
+.ws-job:focus-visible { outline: 2px solid var(--cn-accent, var(--accent)); outline-offset: 1px; }
+.ws-job-unsaved { color: var(--cn-warning); }
 .ws-structure {
   font-family: var(--mono);
   font-size: 0.76rem;
@@ -4839,13 +4936,137 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
    saying what was read. Sits above the form so it fills the fields below. */
 .cage-callout { margin-bottom: 14px; }
 .cage-callout input { font-family: inherit; }
+.cage-callout textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 4.5em;
+  resize: vertical;
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #d2d2d7);
+  background: var(--panel, #fff);
+  color: var(--ink, #1d1d1f);
+}
+.cage-callout textarea:focus { outline: none; border-color: var(--accent); }
+.cage-callout-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0 6px;
+}
+.btn-callout-apply {
+  padding: 7px 14px;
+  background: var(--ink, #1d1d1f);
+  color: var(--panel, #fff);
+  border: 1px solid var(--ink, #1d1d1f);
+  border-radius: 0;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+}
+.btn-callout-apply:disabled { opacity: 0.45; cursor: default; }
+.cage-callout-hint { font-size: 11px; color: var(--muted, #6e6e73); }
 .cage-callout-receipt {
   font-size: 12px;
   line-height: 1.5;
   color: var(--muted, #6e6e73);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-.cage-callout-understood { font-weight: 500; }
-.cage-callout-leftover { opacity: 0.8; }
+.cage-callout-understood { font-weight: 500; color: var(--ink, #1d1d1f); }
+.cage-callout-understood { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.cage-callout-item b { font-weight: 600; }
+.cage-callout-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--ink, #1d1d1f);
+}
+.cage-callout-tag--confirm, .cage-callout-tag--missing { color: #a15c00; }
+.cage-callout-confirm {
+  border-left: 3px solid #e3a008;
+  padding: 4px 0 4px 8px;
+  color: var(--ink, #1d1d1f);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cage-callout-options { display: flex; flex-direction: column; gap: 4px; }
+.btn-callout-option {
+  text-align: left;
+  padding: 5px 8px;
+  background: var(--panel, #fff);
+  color: var(--ink, #1d1d1f);
+  border: 1px dashed var(--accent);
+  border-radius: 0;
+  font-size: 12px;
+  cursor: pointer;
+}
+.btn-callout-option:hover { background: #f4f4f4; }
+.cage-callout-resolved { font-weight: 500; }
+.cage-callout-error { color: #b42318; }
+.cage-callout-leftover, .cage-callout-notes { opacity: 0.85; }
+.cage-callout-pending {
+  font-weight: 600;
+  color: #a15c00;
+}
+.cage-callout-confirm.is-done { border-left-color: var(--line, #d4d4d4); opacity: 0.85; }
+.btn-callout-option:disabled { opacity: 0.5; cursor: default; }
+/* The Cage Callout textarea gets the full column: label above, box below. */
+.layout .cage-callout .field,
+.cage-callout .field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  border-bottom: none;
+  min-height: 0;
+}
+/* A form value that is waiting for a callout decision is not a confirmed one. */
+.field.needs-confirm { box-shadow: inset 3px 0 0 #e3a008; padding-left: 8px; }
+.field-flag {
+  margin-left: 6px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #a15c00;
+}
+/* Held by an open callout question: solid, so a sticky (phone) button never
+   lets the fields behind it show through. */
+.btn-generate.is-held:disabled,
+.layout .btn-generate.is-held:disabled { opacity: 1; background: #a3a3a3; border-color: #a3a3a3; }
+/* Preview diagram while Cage Callout questions are open: a badge and a light
+   wash. The drawing itself is untouched. */
+.diagram-unconfirmed {
+  display: table;
+  margin: 0 auto 6px;
+  padding: 3px 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #7a4500;
+  background: #fff6e0;
+  border: 1px solid #e3a008;
+  pointer-events: none;
+}
+.diagram-stage.is-unconfirmed .diagram-img { opacity: 0.6; }
+.generate-held {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #a15c00;
+}
 
 /* ═══════════════════════════════════════════════════════════════════════════
    CLASSIC VISUAL SYSTEM · SLICE 1 · SETUP STATE
@@ -5062,6 +5283,12 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   text-transform: uppercase;
   color: var(--cn-ink-muted);
 }
+
+/* Job info now opens the panel, so its label sits flush at the top, and the
+   structure search starts a new block below the job workspace line. */
+.layout .inputs > .job-section-label:first-child { margin-top: 0; }
+.layout .tpl-search-lead { margin-top: 18px; }
+.layout .tpl-search-lead + .tpl-head { margin-top: 8px; }
 
 /* ── Project / Job: metadata, not geometry ───────────────────────────────── */
 /* Same inputs, same state, same place in the panel. Visually a single quiet
@@ -5838,6 +6065,44 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   cursor: pointer;
 }
 .recent-jobs-btn:hover, .recent-jobs-btn[aria-expanded="true"] { border-color: var(--cn-ink); }
+
+/* Minimal top-bar icons (owner sketch 2026-11-07): a bare clock for Recent
+   and a profile circle, no boxes. Round hit area only shows on hover/open. */
+.recent-jobs-btn.recent-jobs-icon,
+.account-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  color: var(--cn-ink-secondary, var(--cn-ink));
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.account-circle { border: 1px solid var(--cn-rule); }
+.recent-jobs-btn.recent-jobs-icon:hover,
+.recent-jobs-btn.recent-jobs-icon[aria-expanded="true"],
+.account-circle:hover,
+.account-circle[aria-expanded="true"] { color: var(--cn-ink); background: var(--cn-rule-light, rgba(0, 0, 0, 0.06)); }
+.account-circle:focus-visible { outline: 2px solid var(--cn-accent); outline-offset: 1px; }
+.account-menu-list { width: 220px; }
+.account-menu-item {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  font-family: var(--cn-font-app);
+  font-size: 0.82rem;
+  text-align: left;
+  color: var(--cn-ink);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+.account-menu-item:hover, .account-menu-item:focus-visible { background: var(--cn-rule-light, rgba(0, 0, 0, 0.06)); outline: none; }
 .recent-jobs-btn:focus-visible { outline: 2px solid var(--cn-accent); outline-offset: 1px; }
 .recent-jobs-caret { font-size: 0.65rem; color: var(--cn-ink-muted); }
 .recent-jobs-menu {
@@ -5960,3 +6225,24 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .instance-choice-list { list-style: none; margin: 6px 0; padding: 0; }
 .instance-choice-list li { margin: 4px 0; }
 .instance-choice-actions { display: flex; gap: 8px; margin-top: 6px; }
+
+/* The mark is a button (home -> structure templates); it must still read as the mark. */
+.topbar button.logo, .app .topbar button.logo {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--cn-font-app);
+  line-height: inherit;
+}
+.topbar button.logo:hover { opacity: 0.72; }
+.topbar button.logo:focus-visible { outline: 2px solid var(--cn-ink); outline-offset: 3px; border-radius: 2px; }
+
+/* ── Tool launcher (2026-11-18): the mode tabs plus tools that open over the
+   workspace, in one strip. A hairline separates the two kinds. ── */
+.app .mode-switch, .mode-switch { display: inline-flex; align-items: stretch; }
+.mode-switch-tabs { display: inline-flex; align-items: stretch; }
+.app .mode-switch-btn.mode-switch-launch { margin-left: 10px; padding-left: 14px; border-left: 1px solid var(--cn-rule, #c9c6bf); border-radius: 0; }
+.tool-short { display: none; }
+.app.is-phone .tool-full { display: none; }
+.app.is-phone .tool-short { display: inline; }

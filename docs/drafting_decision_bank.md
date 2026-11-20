@@ -191,6 +191,34 @@ drawings are frozen as controls, not "improved".
   WIP (S401 @12 on 6 faces, S402/S403 counts) are review-flagged
   proposals and must not be treated as approved output.
 
+### 2026-11-07 · All PDF shop sheets · leaders leave from the MK text (CL-23) · controls exempt, rest PENDING WALDO
+
+- Dane (9-18 arrow sheet `reviews/dane-diagram-corrections/dane_new_arrows_2026-09-18.pdf`,
+  9-20 twice): a leader runs from the "MK nnn" text, like a hand note. The
+  app does this since 0dcad4e (2026-10-19, `tagPlacement.tailOnMark`); the
+  PDF still left from the label box edge.
+- Rule (`web/pdf_shopdrawings.py` `tail_on_mark`, same cases as the app):
+  bar level with or above the mark -> leave from the MK text's facing side;
+  bar below -> from the MK text's left/right end, with a level shoulder past
+  the spacing line when the straight shaft would cut it. PDF-only addition:
+  when the bar is nearly straight below, the shoulder runs just far enough
+  to clear the spacing line's corner (<= 30 pt); otherwise the old box-edge
+  leader is kept. Label placement, landings and arrowheads are unchanged.
+- Kept on the box edge: detailer plumb call-outs (`from:above` /
+  `from:below`, e.g. G2 C-C 400/506) and label nudges, since those were set
+  to square the box-edge leader.
+- CONTROL VIEWS UNCHANGED (Waldo, 2026-11-07): G2 C-C, G2 H-H and Junction
+  A-A keep their approved box-edge leaders (`FROZEN_TAIL_VIEWS`); their
+  sheets render pixel-identical to origin/main. The MK-text version of
+  those three is shown for a later visual pick, not applied. Open points
+  from that review: Junction A-A upper S403 runs down its label border;
+  G2 H-H 400 doubles back past the label. Passing the crossing/ink checks
+  is not approval. Before/after renders:
+  `reviews/classic_dev_2026-11-07/CL23_pdf_leaders_from_mk/` (frozen views
+  in `frozen_views/`).
+- Guards: `TestTailOnMarkRule`, `TestLeadersLeaveFromTheMark`,
+  `test_detailer_hinted_leaders_keep_the_box_edge`.
+
 ## Rejected rule candidates (evidence)
 
 - Global leader endpoint standoff (2026-09-18): fixed the blobs but made heads

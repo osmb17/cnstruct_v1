@@ -7,9 +7,11 @@ import {
   listProMarkups, saveProMarkup, deleteProMarkup, clearProMarkups,
   getProCalibrations, saveProCalibration, clearProCalibration, getProPageInfo, getProAudit,
   getProSheets,
-  reviewProRow,
-  loadProRowsWithReview, proSessionModel,
+  reviewProRow, getProEvidenceAt, proReviewerId,
+  loadProRowsWithReview, proSessionModel, ProApiError,
 } from '../proApi'
+import { readProJobRoute, writeProJobRoute } from '../lib/proJobRoute'
+import type { ProJobRoute } from '../lib/proJobRoute'
 import type { ProEngineReview, ProProgressEvent, ProSheetIdentity } from '../proApi'
 import type { ProJob, ProArtifact, ProRow } from '../proApi'
 import { downloadBarsExport, saveReview } from '../api'
@@ -33,6 +35,9 @@ import {
   evidenceCoverage, evidenceLinksFromRows, linkForEntity, structureRegionsFromAudit,
 } from '../lib/evidence'
 import ProRayPanel from './ProRayPanel'
+import { EvidenceLookupResult, EvidenceStatusPanel } from './EvidenceReview'
+import type { LookupState } from './EvidenceReview'
+import type { PagePoint } from '../lib/planCoords'
 import EngineReviewPanel from './EngineReviewPanel'
 import ProModelNotice from './ProModelNotice'
 import type { Bar, LegValue } from '../types'
@@ -77,7 +82,7 @@ function proRowToBar(r: ProRow): Bar {
       c: legFromCell(r.DimC),
       d: EMPTY_LEG, e: EMPTY_LEG, f: EMPTY_LEG,
       g: legFromCell(r.DimG),
-      o: EMPTY_LEG, k: EMPTY_LEG, j: EMPTY_LEG, r: EMPTY_LEG,
+      o: EMPTY_LEG, k: EMPTY_LEG, j: EMPTY_LEG, r: EMPTY_LEG, h: EMPTY_LEG,
     },
     notes: cellStr(r.Location),
     ref: cellStr(r.GoverningDetailRef),
@@ -360,6 +365,8 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   const draftIsForSelected = rvRowIdx != null && rvRowIdx === selectedIdx
   const [rvDraft, setRvDraft] = useState<Record<string, string>>({})
   const [reviewBusy, setReviewBusy] = useState(false)
+  const [lookup, setLookup] = useState<LookupState>({ state: 'idle' })
+  const lookupSeq = useRef(0)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [noteDraft, setNoteDraft] = useState('')
@@ -613,6 +620,42 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     setFocusNonce((n) => n + 1)
   }
 
+  /** Select a row from the drawing side and bring it into view. */
+  function selectRowFromDrawing(idx: number) {
+    setSelectedIdx(idx)
+    requestAnimationFrame(() => {
+      document.querySelector('table.barlist tr.is-selected')
+        ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    })
+  }
+
+  /**
+   * Drawing -> barlist for a click that hit no drawn box: ask the server which
+   * rows are recorded at that point (GET /evidence/at). Nothing is inferred
+   * from proximity here; an empty answer is shown as empty.
+   */
+  async function onDrawingPoint(page: number, p: PagePoint) {
+    if (!job) return
+    const seq = ++lookupSeq.current
+    setLookup({ state: 'loading', page })
+    try {
+      const res = await getProEvidenceAt(job.job_id, page, Math.round(p.x), Math.round(p.y), 4)
+      if (seq !== lookupSeq.current) return          // a newer click superseded this one
+      if (!res) { setLookup({ state: 'unsupported' }); return }
+      setLookup({ state: 'done', result: res })
+      if (res.hits.length) selectRowFromDrawing(res.hits[0].row_idx)
+    } catch (e) {
+      if (seq !== lookupSeq.current) return
+      setLookup({ state: 'error', message: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
+  function rowLabel(idx: number): string {
+    const r = rows?.find((x) => Number(x._row_idx) === idx)
+    if (!r) return `Row ${idx + 1}`
+    return `${String(r.BarMark ?? '') || `Row ${idx + 1}`} ${String(r.BarSize ?? '')} ×${String(r.Quantity ?? '')}`.trim()
+  }
+
   /** Drawing -> barlist: clicking an evidence box selects its row. */
   function onEvidenceSelect(link: EvidenceLink | null) {
     if (!link) return
@@ -749,6 +792,9 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     try {
       const res = await reviewProRow(job.job_id, selectedIdx, {
         action, fields, note: noteDraft.trim(),
+        // Who acted. The server stores it with a snapshot of the pipeline
+        // evidence the row had at that moment.
+        corrector: proReviewerId(),
       })
       const recalc = Object.entries(res.recalculated ?? {})
       // Say what the engine changed on the reviewer's behalf. A cut length that
@@ -1217,9 +1263,23 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   // Order-attachment handoff: the App already uploaded the PDF and started the
   // job; look it up and follow it like a local extract.
   const seededRef = useRef<string | null>(null)
+  // Refresh / shared link: the sheet and row the URL names for the seeded
+  // job, applied once its rows are in. Captured at mount, before the URL is
+  // rewritten for the live workspace.
+  const restoreRef = useRef<ProJobRoute | null>((() => {
+    const r = readProJobRoute(new URL(window.location.href))
+    return r && r.job === seedJobId ? r : null
+  })())
+  // True while a seeded job is being looked up: the URL keeps naming it until
+  // the API answers, so an early render with no job does not erase it.
+  const seedPendingRef = useRef(Boolean(seedJobId))
+  const [reopen, setReopen] = useState<{ state: 'idle' | 'loading' | 'missing' | 'error'; detail?: string }>(
+    { state: 'idle' })
   useEffect(() => {
     if (!seedJobId || seededRef.current === seedJobId) return
     seededRef.current = seedJobId
+    seedPendingRef.current = true
+    setReopen({ state: 'loading' })
     pollAbort.current?.abort()
     const ctrl = new AbortController()
     pollAbort.current = ctrl
@@ -1231,11 +1291,31 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     setProgress(null)
     resetJobSentiment()
     getProJob(seedJobId)
-      .then((created) => followJob(created, ctrl))
+      .then((created) => {
+        if (ctrl.signal.aborted) return
+        seedPendingRef.current = false
+        setReopen({ state: 'idle' })
+        return followJob(created, ctrl)
+      })
       .catch((e) => {
         // An aborted poll isn't an error to show: StrictMode's double-mount
         // (and any re-seed) cancels the superseded run's controller.
-        if (!ctrl.signal.aborted) setError((e as Error).message)
+        if (ctrl.signal.aborted) return
+        if (seedPendingRef.current) {
+          seedPendingRef.current = false
+          restoreRef.current = null
+          if (e instanceof ProApiError && (e.status === 404 || e.status === 403)) {
+            // Deleted, or another account's job: the API will not say which.
+            // Drop it from the URL so a refresh lands on a clean upload page.
+            writeProJobRoute(null)
+            setReopen({ state: 'missing' })
+          } else {
+            // Network / server trouble: keep the URL so a refresh retries.
+            setReopen({ state: 'error', detail: (e as Error).message })
+          }
+          return
+        }
+        setError((e as Error).message)
       })
       .finally(() => {
         if (!ctrl.signal.aborted) {
@@ -1243,10 +1323,46 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
           setBusy(false)
         }
       })
+    // An unmount (StrictMode's dev double-mount included) aborts this run;
+    // forget the seed so the remount looks the job up again instead of
+    // waiting forever on the aborted request.
+    const seeded = seedJobId
+    return () => {
+      ctrl.abort()
+      if (seededRef.current === seeded) seededRef.current = null
+    }
     // followJob is stable in practice (state setters + refs); re-running on
     // seedJobId alone is the intended contract.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedJobId])
+
+  // Keep the URL naming the open job, its sheet and its selected row, so a
+  // refresh reopens the same place. Replace-only; see lib/proJobRoute.
+  const openJobId = job?.job_id ?? null
+  useEffect(() => {
+    if (!openJobId) {
+      if (!seedPendingRef.current) writeProJobRoute(null)
+      return
+    }
+    writeProJobRoute({ job: openJobId, page: pageNum, row: selectedIdx ?? undefined })
+  }, [openJobId, pageNum, selectedIdx])
+
+  // Restore the sheet/row from the URL once the seeded job has loaded. Only
+  // selection and navigation: nothing is confirmed, accepted or edited.
+  const jobStatus = job?.status
+  useEffect(() => {
+    const want = restoreRef.current
+    if (!want || !openJobId || openJobId !== want.job) return
+    if (rows === null && jobStatus !== 'rendered') return
+    restoreRef.current = null
+    const hit = want.row === undefined ? undefined
+      : rows?.find((r) => Number(r._row_idx) === want.row)
+    if (hit) { selectRow(hit); return }
+    const pages = Number(job?.page_count ?? 0)
+    if (want.page !== undefined && (!pages || want.page <= pages)) setPageNum(want.page)
+    // selectRow is stable for this purpose; restore runs once per seed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openJobId, rows, jobStatus])
 
   // Two states: an upload-focused empty state (no job yet), then a results
   // workspace once a job exists — the uploader collapses to a compact source
@@ -1265,6 +1381,21 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
               backend even when it's running. Use Chrome, or a hosted backend URL.
             </>
           )}
+        </div>
+      )}
+
+      {!inWorkspace && reopen.state === 'loading' && (
+        <div className="alert notice" role="status">Reopening your job…</div>
+      )}
+      {!inWorkspace && reopen.state === 'missing' && (
+        <div className="alert warn" role="alert">
+          That job couldn't be opened. It may have been deleted, or it belongs to a
+          different account. Upload a plan set to start a new job.
+        </div>
+      )}
+      {!inWorkspace && reopen.state === 'error' && (
+        <div className="alert error" role="alert">
+          Couldn't reopen your job ({reopen.detail}). Refresh the page to try again.
         </div>
       )}
 
@@ -1703,8 +1834,14 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                         structures={structureRegions}
                         selectedEntityId={selectedIdx == null ? null : String(selectedIdx)}
                         onEvidenceSelect={onEvidenceSelect}
+                        onDrawingPoint={onDrawingPoint}
                         focusNonce={focusNonce}
                       />
+                      <EvidenceLookupResult
+                        lookup={lookup.state === 'done' && lookup.result.job_id !== job?.job_id ? { state: 'idle' } : lookup}
+                        rowLabel={rowLabel}
+                        onSelectRow={selectRowFromDrawing}
+                        onClose={() => { lookupSeq.current++; setLookup({ state: 'idle' }) }} />
                     </div>
                   </div>
 
@@ -1791,6 +1928,9 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                             </span>
                           )}
                         </div>
+
+                        <EvidenceStatusPanel link={selectedLink} row={selectedRow}
+                          onGoPage={(p) => { setPageNum(p); setFocusNonce((n) => n + 1) }} />
 
                         {/* ── Review surface (B7) ──────────────────────────
                             Compact and inline: the drawing stays visible, so a

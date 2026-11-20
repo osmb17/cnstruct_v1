@@ -1,0 +1,554 @@
+{
+ "meta": {
+  "engineCommit": "7e040f7",
+  "generated": "2026-11-12"
+ },
+ "classic": [
+  {
+   "id": "g2-inlet",
+   "template": "G2 Inlet",
+   "plan": "D72B",
+   "inputs": [
+    {
+     "name": "x_dim_ft",
+     "label": "X · Exterior Width",
+     "value": "5'-6\""
+    },
+    {
+     "name": "wall_height_ft",
+     "label": "Wall Height",
+     "value": "4'-0\""
+    },
+    {
+     "name": "wall_thick_in",
+     "label": "Wall Thickness",
+     "value": "9\""
+    },
+    {
+     "name": "grate_type",
+     "label": "Grate Type",
+     "value": "Type 24"
+    },
+    {
+     "name": "num_structures",
+     "label": "Number of Structures",
+     "value": "1"
+    }
+   ],
+   "rows": [
+    {
+     "mark": "S500",
+     "size": "#5",
+     "qty": 12,
+     "length": "4'-0\"",
+     "shape": "Str",
+     "bend": "",
+     "shapeSrc": "/demo/shape-1.png",
+     "flag": ""
+    },
+    {
+     "mark": "S501",
+     "size": "#5",
+     "qty": 10,
+     "length": "5'-0\"",
+     "shape": "Str",
+     "bend": "",
+     "shapeSrc": "/demo/shape-1.png",
+     "flag": ""
+    },
+    {
+     "mark": "600",
+     "size": "#6",
+     "qty": 12,
+     "length": "6'-0\"",
+     "shape": "U",
+     "bend": "17",
+     "shapeSrc": "/demo/shape-2.png",
+     "flag": ""
+    },
+    {
+     "mark": "601",
+     "size": "#6",
+     "qty": 12,
+     "length": "7'-0\"",
+     "shape": "U",
+     "bend": "17",
+     "shapeSrc": "/demo/shape-2.png",
+     "flag": ""
+    },
+    {
+     "mark": "500",
+     "size": "#5",
+     "qty": 14,
+     "length": "6'-0\"",
+     "shape": "U",
+     "bend": "17",
+     "shapeSrc": "/demo/shape-2.png",
+     "flag": ""
+    },
+    {
+     "mark": "501",
+     "size": "#5",
+     "qty": 14,
+     "length": "7'-0\"",
+     "shape": "U",
+     "bend": "17",
+     "shapeSrc": "/demo/shape-2.png",
+     "flag": ""
+    },
+    {
+     "mark": "502",
+     "size": "#5",
+     "qty": 26,
+     "length": "6'-3\"",
+     "shape": "L",
+     "bend": "8",
+     "shapeSrc": "/demo/shape-3.png",
+     "flag": ""
+    },
+    {
+     "mark": "503",
+     "size": "#5",
+     "qty": 20,
+     "length": "5'-5\"",
+     "shape": "L",
+     "bend": "8",
+     "shapeSrc": "/demo/shape-3.png",
+     "flag": ""
+    },
+    {
+     "mark": "504",
+     "size": "#5",
+     "qty": 6,
+     "length": "5'-5 1/2\"",
+     "shape": "U",
+     "bend": "2",
+     "shapeSrc": "/demo/shape-2.png",
+     "flag": ""
+    },
+    {
+     "mark": "400",
+     "size": "#4",
+     "qty": 5,
+     "length": "5'-5 1/2\"",
+     "shape": "U",
+     "bend": "2",
+     "shapeSrc": "/demo/shape-2.png",
+     "flag": ""
+    },
+    {
+     "mark": "505",
+     "size": "#5",
+     "qty": 10,
+     "length": "5'-10\"",
+     "shape": "L",
+     "bend": "8",
+     "shapeSrc": "/demo/shape-3.png",
+     "flag": ""
+    },
+    {
+     "mark": "506",
+     "size": "#5",
+     "qty": 10,
+     "length": "5'-7 1/2\"",
+     "shape": "S6",
+     "bend": "S6",
+     "shapeSrc": "/demo/shape-4.png",
+     "flag": ""
+    }
+   ],
+   "totalBars": 151,
+   "totalWeightLb": 981,
+   "sheets": [
+    {
+     "name": "Plan & Section",
+     "src": "/demo/g2-inlet-1.png",
+     "w": 1344,
+     "h": 1040
+    },
+    {
+     "name": "Section C-C (D72B)",
+     "src": "/demo/g2-inlet-2.png",
+     "w": 1344,
+     "h": 1040
+    },
+    {
+     "name": "Section H-H (D72B)",
+     "src": "/demo/g2-inlet-3.png",
+     "w": 1344,
+     "h": 1040
+    }
+   ]
+  },
+  {
+   "id": "headwall",
+   "template": "Straight Headwall",
+   "plan": "D89A",
+   "inputs": [
+    {
+     "name": "wall_width_ft",
+     "label": "Wall Length L",
+     "value": "8'-0\""
+    },
+    {
+     "name": "wall_height_ft",
+     "label": "Wall Height H",
+     "value": "5'-0\""
+    },
+    {
+     "name": "loading_case",
+     "label": "Standard Plan (D89A / D89B)",
+     "value": "D89A"
+    },
+    {
+     "name": "num_structures",
+     "label": "Number of Headwalls",
+     "value": "1"
+    }
+   ],
+   "rows": [
+    {
+     "mark": "S400",
+     "size": "#4",
+     "qty": 9,
+     "length": "5'-0\"",
+     "shape": "Str",
+     "bend": "",
+     "shapeSrc": "/demo/shape-1.png",
+     "flag": ""
+    },
+    {
+     "mark": "S500",
+     "size": "#5",
+     "qty": 13,
+     "length": "5'-0\"",
+     "shape": "Str",
+     "bend": "",
+     "shapeSrc": "/demo/shape-1.png",
+     "flag": ""
+    },
+    {
+     "mark": "S401",
+     "size": "#4",
+     "qty": 16,
+     "length": "7'-6\"",
+     "shape": "Str",
+     "bend": "",
+     "shapeSrc": "/demo/shape-1.png",
+     "flag": ""
+    },
+    {
+     "mark": "S402",
+     "size": "#4",
+     "qty": 9,
+     "length": "6'-7\"",
+     "shape": "Str",
+     "bend": "",
+     "shapeSrc": "/demo/shape-1.png",
+     "flag": ""
+    },
+    {
+     "mark": "400",
+     "size": "#4",
+     "qty": 9,
+     "length": "8'-0\"",
+     "shape": "C",
+     "bend": "11",
+     "shapeSrc": "/demo/shape-5.png",
+     "flag": ""
+    },
+    {
+     "mark": "S403",
+     "size": "#4",
+     "qty": 14,
+     "length": "7'-8\"",
+     "shape": "Str",
+     "bend": "",
+     "shapeSrc": "/demo/shape-1.png",
+     "flag": ""
+    },
+    {
+     "mark": "S501",
+     "size": "#5",
+     "qty": 3,
+     "length": "7'-8\"",
+     "shape": "Str",
+     "bend": "",
+     "shapeSrc": "/demo/shape-1.png",
+     "flag": ""
+    },
+    {
+     "mark": "401",
+     "size": "#4",
+     "qty": 6,
+     "length": "1'-3\"",
+     "shape": "U",
+     "bend": "2",
+     "shapeSrc": "/demo/shape-2.png",
+     "flag": ""
+    },
+    {
+     "mark": "402",
+     "size": "#4",
+     "qty": 6,
+     "length": "3'-11\"",
+     "shape": "S",
+     "bend": "27",
+     "shapeSrc": "/demo/shape-6.png",
+     "flag": ""
+    }
+   ],
+   "totalBars": 85,
+   "totalWeightLb": 382,
+   "sheets": [
+    {
+     "name": "Elevation & Section",
+     "src": "/demo/headwall-1.png",
+     "w": 1344,
+     "h": 1042
+    },
+    {
+     "name": "Typical Section (D89)",
+     "src": "/demo/headwall-2.png",
+     "w": 1344,
+     "h": 1042
+    }
+   ]
+  },
+  {
+   "id": "box-culvert",
+   "template": "Box Culvert",
+   "plan": "D80",
+   "inputs": [
+    {
+     "name": "span_ft",
+     "label": "Span",
+     "value": "8'-0\""
+    },
+    {
+     "name": "height_ft",
+     "label": "Height",
+     "value": "6'-0\""
+    },
+    {
+     "name": "barrel_length_ft",
+     "label": "Length",
+     "value": "20'-0\""
+    },
+    {
+     "name": "max_earth_cover_ft",
+     "label": "Max Earth Cover",
+     "value": "10'-0\""
+    },
+    {
+     "name": "invert_profile",
+     "label": "Invert Profile",
+     "value": "Flat"
+    },
+    {
+     "name": "b_bar_roof_tail",
+     "label": "Wall b-bar roof tail",
+     "value": "U-bar (shop bent)"
+    },
+    {
+     "name": "num_structures",
+     "label": "Number of Culverts",
+     "value": "1"
+    }
+   ],
+   "rows": [
+    {
+     "mark": "600",
+     "size": "#6",
+     "qty": 50,
+     "length": "9'-11\"",
+     "shape": "C",
+     "bend": "1",
+     "shapeSrc": "/demo/shape-7.png",
+     "flag": ""
+    },
+    {
+     "mark": "601",
+     "size": "#6",
+     "qty": 50,
+     "length": "9'-11\"",
+     "shape": "C",
+     "bend": "1",
+     "shapeSrc": "/demo/shape-7.png",
+     "flag": ""
+    },
+    {
+     "mark": "602",
+     "size": "#6",
+     "qty": 110,
+     "length": "13'-10\"",
+     "shape": "U",
+     "bend": "17",
+     "shapeSrc": "/demo/shape-2.png",
+     "flag": ""
+    },
+    {
+     "mark": "S400",
+     "size": "#4",
+     "qty": 66,
+     "length": "7'-0\"",
+     "shape": "Str",
+     "bend": "",
+     "shapeSrc": "/demo/shape-1.png",
+     "flag": ""
+    },
+    {
+     "mark": "S401",
+     "size": "#4",
+     "qty": 32,
+     "length": "19'-6\"",
+     "shape": "Str",
+     "bend": "",
+     "shapeSrc": "/demo/shape-1.png",
+     "flag": ""
+    },
+    {
+     "mark": "S402",
+     "size": "#4",
+     "qty": 22,
+     "length": "8'-11\"",
+     "shape": "Str",
+     "bend": "",
+     "shapeSrc": "/demo/shape-1.png",
+     "flag": ""
+    },
+    {
+     "mark": "S403",
+     "size": "#4",
+     "qty": 26,
+     "length": "19'-6\"",
+     "shape": "Str",
+     "bend": "",
+     "shapeSrc": "/demo/shape-1.png",
+     "flag": ""
+    },
+    {
+     "mark": "S404",
+     "size": "#4",
+     "qty": 31,
+     "length": "19'-6\"",
+     "shape": "Str",
+     "bend": "",
+     "shapeSrc": "/demo/shape-1.png",
+     "flag": ""
+    },
+    {
+     "mark": "400",
+     "size": "#4",
+     "qty": 36,
+     "length": "1'-6\"",
+     "shape": "U",
+     "bend": "2",
+     "shapeSrc": "/demo/shape-2.png",
+     "flag": "The engine marked this bar for reviewer confirmation."
+    }
+   ],
+   "totalBars": 423,
+   "totalWeightLb": 5410,
+   "sheets": [
+    {
+     "name": "Typical Section",
+     "src": "/demo/box-culvert-1.png",
+     "w": 1344,
+     "h": 1040
+    },
+    {
+     "name": "Complete Typical Section (D80)",
+     "src": "/demo/box-culvert-2.png",
+     "w": 1344,
+     "h": 1040
+    },
+    {
+     "name": "Invert Profile (D80)",
+     "src": "/demo/box-culvert-3.png",
+     "w": 1344,
+     "h": 1040
+    }
+   ]
+  }
+ ],
+ "pro": {
+  "template": "Circular Cage",
+  "inputs": [
+   {
+    "name": "cage_depth_ft",
+    "label": "Hole Depth",
+    "value": "10'-0\""
+   },
+   {
+    "name": "hole_diameter_ft",
+    "label": "Hole Diameter",
+    "value": "3'-0\""
+   },
+   {
+    "name": "vert_bar_size",
+    "label": "Vertical Bar Size",
+    "value": "#6"
+   },
+   {
+    "name": "vert_count",
+    "label": "Number of Vertical Bars",
+    "value": "8"
+   },
+   {
+    "name": "cover_in",
+    "label": "Side Clearance / Cover",
+    "value": "3\""
+   },
+   {
+    "name": "transverse_type",
+    "label": "Rings / Spiral",
+    "value": "T3 Rings"
+   },
+   {
+    "name": "ring_bar_size",
+    "label": "Ring / Spiral Bar Size",
+    "value": "#4"
+   },
+   {
+    "name": "ring_spacing_in",
+    "label": "Ring Spacing / Spiral Pitch",
+    "value": "12\""
+   }
+  ],
+  "rows": [
+   {
+    "mark": "S600",
+    "size": "#6",
+    "qty": 8,
+    "length": "9'-6\"",
+    "shape": "Str",
+    "bend": "",
+    "shapeSrc": "/demo/shape-1.png",
+    "flag": ""
+   },
+   {
+    "mark": "400",
+    "size": "#4",
+    "qty": 10,
+    "length": "9'-10 1/4\"",
+    "shape": "Rng",
+    "bend": "T3",
+    "shapeSrc": "/demo/shape-8.png",
+    "flag": ""
+   },
+   {
+    "mark": "401",
+    "size": "#4",
+    "qty": 2,
+    "length": "4'-5\"",
+    "shape": "U",
+    "bend": "2",
+    "shapeSrc": "/demo/shape-2.png",
+    "flag": "The engine marked this bar for reviewer confirmation."
+   }
+  ],
+  "totalBars": 20,
+  "totalWeightLb": 186
+ }
+}

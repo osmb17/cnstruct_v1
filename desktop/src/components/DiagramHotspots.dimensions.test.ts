@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { hotspotToFieldValue } from './DiagramHotspots'
+import { hotspotToFieldValue } from './hotspotValues'
 import type { DiagramHotspot } from '../api'
 const thickness: DiagramHotspot = { field: 'wall_thick_in', mode: 'direct', label: 'T', value: '9"', x: 0, y: 0, w: 1, h: 1 }
 it.each([

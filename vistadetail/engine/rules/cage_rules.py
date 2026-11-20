@@ -48,7 +48,7 @@ from vistadetail.engine.schema import BarRow, Params, fmt_inches
 _PI = math.pi
 
 # Constants (gold-grounded; see docstring)
-_LAP_FT       = 3.0     # GOLD — 3'-0" ring lap on every example
+_LAP_FT       = 2.0     # 2'-0" default ring lap (Waldo, 2026-11-07); gold examples used 3'-0"
 _COVER_IN     = 3.0     # default only — cover_in input; GOLD OD = hole − 6"
 _BRACE_LEG_IN = 12.0    # default only — brace_leg_in input; Dane's cages use 24"
 _BRACE_BAR    = "#4"    # GOLD — braces are #4 on every example
@@ -410,19 +410,19 @@ def _cover_in(p: Params) -> float:
     return float(getattr(p, "cover_in", _COVER_IN))
 
 
-# Ring lap. The 3'-0" gold lap comes from drilled-shaft cages (the gold example
-# is a #5 ring on a 2'-6" OD, where 36" is 38% of the ring). On a small cage the
-# same flat lap is a large share of the whole ring -- a #3 tie on an 1'-6" OD is
-# 56.5" around, so 36" is 64% of it, and the cut comes out far above what the
-# shop laps by hand (Dane quoted 12" on exactly that tie, UCSB pole base,
-# 2026-10-30). The lap is now an input: when the detailer types one it is used
-# as given, and when it is left blank the gold 36" is kept but flagged for
-# review once it passes half the ring, rather than being applied silently.
+# Ring lap. The gold examples were detailed with a 3'-0" lap (drilled-shaft
+# cages: a #5 ring on a 2'-6" OD, where 36" is 38% of the ring). On a small cage
+# that flat lap is a large share of the whole ring -- a #3 tie on an 1'-6" OD is
+# 56.5" around, so 36" is 64% of it (Dane quoted 12" on exactly that tie, UCSB
+# pole base, 2026-10-30). The blank-input default is 2'-0" flat (Waldo,
+# 2026-11-07); a typed lap is used as given, so a job that really laps 3'-0"
+# types 36. A default that still passes half the ring (rings under about a
+# 1'-3" OD) is flagged for review rather than applied silently.
 _LAP_REVIEW_SHARE = 0.50
 
 
 def _ring_lap_in(p: Params) -> float:
-    """The ring lap: the typed value, else the gold 3'-0"."""
+    """The ring lap: the typed value, else the 2'-0" default."""
     typed = getattr(p, "ring_lap_in", None)
     if typed is not None and float(typed) > 0:
         return float(typed)
@@ -438,8 +438,8 @@ def _lap_review(p: Params, OD_in: float) -> str:
     if circumference <= 0 or lap <= circumference * _LAP_REVIEW_SHARE:
         return ""
     return (f"Ring lap {fmt_inches(lap)} is {lap / circumference:.0%} of the "
-            f"{fmt_inches(circumference)} ring. The 3'-0\" default is the "
-            f"drilled-shaft convention; confirm the lap for this ring size "
+            f"{fmt_inches(circumference)} ring. The {fmt_inches(lap)} default "
+            f"is a flat shop lap; confirm the lap for this ring size "
             f"(Ring Lap input)")
 
 
@@ -601,6 +601,9 @@ def rule_cage_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     log.result("V1", f"{p.vert_bar_size} × {qty} @ {fmt_inches(bar_len)} [vert]",
                detail="longitudinal cage bars", source="CageRules")
 
+    if str(getattr(p, "vert_hook", "None")) == "180 J-hook bottom":
+        return [_vert_jhook_row(p, log, bar_len, qty)]
+
     return [BarRow(
         mark="V1",
         size=p.vert_bar_size,
@@ -611,6 +614,50 @@ def rule_cage_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
         source_rule="rule_cage_verticals",
         review_flag=facts["conflict"] or "",
     )]
+
+
+_JHOOK_SHAPE_UNCONFIRMED = (
+    "bend type not assigned: chart Type 1 is a straight bar with 180° hooks at BOTH ends "
+    "(A, G, J); a single bottom J-hook is not confirmed as Type 1")
+_JHOOK_CUT_UNVERIFIED = (
+    "cut length withheld: no confirmed 180° bend deduction (shape_1 is a 90° table) and "
+    "chart note 1 says A is not out-to-out on 180° hooks")
+_JHOOK_DIM_UNRESOLVED = (
+    "hook dimension not on the drawing ('STANDARD 180° J-HOOK' only); CRSI A/G, ACI 4db and "
+    "estimator values are not established as the same dimension")
+
+
+def _vert_jhook_drawn_leg_in(p: Params) -> float | None:
+    """Hook leg A as drawn, or None. No default: an undrawn leg stays unresolved."""
+    drawn = float(getattr(p, "vert_hook_leg_in", 0.0) or 0.0)
+    return drawn if drawn > 0 else None
+
+
+def _vert_jhook_row(p: Params, log: ReasoningLogger, main_in: float, qty: int) -> BarRow:
+    """V1 with a 180° J-hook at the bottom. Representation only, never fabrication-ready:
+
+    * the hooked bar, its qty and its known straight body B (depth − clearances) are kept;
+    * a drawn hook leg is recorded as A with drawing provenance, an undrawn one stays blank;
+    * the cut length is WITHHELD (0.0 -> BarRow.length_withheld) on both paths until the
+      180° deduction and the single-hook shape convention are confirmed;
+    * no bend type is claimed (chart Type 1 is two-hook).
+    """
+    leg = _vert_jhook_drawn_leg_in(p)
+    parts = [f"vertical 180° J-hook: {_JHOOK_CUT_UNVERIFIED}"]
+    if leg is None:
+        parts.append(_JHOOK_DIM_UNRESOLVED)
+    parts.append(_JHOOK_SHAPE_UNCONFIRMED)
+    flag = "; ".join(parts) + ". Review required before fabrication"
+    a_txt = f"A(={fmt_inches(leg)}, drawing)" if leg is not None else "A unresolved"
+    log.warn(flag, source="CageRules")
+    log.result("V1", f"{p.vert_bar_size} × {qty} @ (withheld) [vert, 180° J-hook]",
+               detail=f"B = {fmt_inches(main_in)}; {a_txt}", source="CageRules")
+    return BarRow(
+        mark="V1", size=p.vert_bar_size, qty=qty, length_in=0.0,
+        shape="Hook", bend_type="", leg_a_in=leg, leg_b_in=main_in,
+        notes=f"Cage verts, 180° J-hook bottom: B(={fmt_inches(main_in)}), {a_txt}; cut length withheld",
+        source_rule="rule_cage_verticals", review_flag=flag,
+    )
 
 
 # ---------------------------------------------------------------------------

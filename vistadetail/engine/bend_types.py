@@ -237,10 +237,13 @@ BEND_TYPE_DIMS: dict[str, list[str]] = {
     #       A=spiral height, B=OD, C=pitch, D=no. of turns top (finishing),
     #       E=no. of turns bottom (finishing), J=total turns.
     "T14": ["A", "B", "C", "D", "E", "F", "G"],
-    #       Notched stepped hoop — two nested rectangles (Vista shop designation):
-    #       Outer rect: G=outer top-left horiz, F=outer left vert, E=outer bottom, D=outer right vert.
-    #       Inner step: B=inner left vert (step width), C=inner top horiz, A=inner step height.
-    #       Fixed dims (confirmed by Dane): B=4" D=8" F=6" G=5". A and C are variable.
+    #       Notched stepped hoop (Vista shop designation). Walking the bar per
+    #       the T14 chart: A=closing tail at the bottom of the notch, B=inner
+    #       vertical, C=top of the taller (right) box, D=right side, E=full
+    #       bottom, F=shorter left side, G=top of the left box (runs past B).
+    #       Dane 5-8: outputs B..G, B=4" D=8" F=6" G=5" fixed, C=E-2", E variable;
+    #       D = F + 2" and E = C + 2" (the notch). A has no value yet (blank).
+    #       Pinnacle/aSa use the same letters.
     #       ⚠ This is the shape used for HP2 bar in G2 expanded inlets (shape="T14" in BarRow).
     #         NOT the same as Caltrans bend type 14 (trapezoidal bar in BEND_TYPE_DIMS["14"]).
     "T15": ["A", "G", "H", "O"],
@@ -395,9 +398,8 @@ def validate_bar_dims(bend_type: str, **leg_kwargs) -> list[str]:
 # Bend-dimension gate (lives upstream in RebarGenerator; vendored copies inherit it)
 # ---------------------------------------------------------------------------
 # Full BarRow leg attribute → bend-chart letter mapping.
-# BarRow stores A,B,C,D,E,F,G,J,K,O,R as explicit columns; H is not a BarRow
-# column (per the module docstring, H lives in notes until BarRow gains it),
-# so H is never column-validated here.
+# BarRow stores A,B,C,D,E,F,G,H,J,K,O,R as explicit columns. H joined on
+# 2026-11-10 (Dane asked for H and K on the Type 16 Z-bar).
 BARROW_LEG_LETTERS: dict[str, str] = {
     "leg_a_in": "A",
     "leg_b_in": "B",
@@ -408,6 +410,7 @@ BARROW_LEG_LETTERS: dict[str, str] = {
     "leg_g_in": "G",
     "leg_o_in": "O",
     "leg_k_in": "K",
+    "leg_h_in": "H",
     "leg_j_in": "J",
     "leg_r_in": "R",
 }
@@ -516,6 +519,54 @@ def _is_long_tail_u(bar) -> bool:
 #                             shop item; kept on type 2 (production behaviour)
 #                             until Dane says otherwise.
 KEEP_BEND_TYPE_RULES = frozenset({"rule_cage_rack_braces", "rule_rect_cage_braces"})
+
+
+TYPE17_FORM_UNKNOWN = "bend type 17 form unknown"
+
+
+def type17_missing_letters(shape: str | None, populated: dict[str, Any]) -> list[str]:
+    """Required-letter check for Dane's type 17 (2026-10-23 convention).
+
+    Type 17 carries two layouts and only the bar shape tells them apart:
+    an L uses B = short leg, C = long leg with D intentionally blank; a U uses
+    B / D = tails and C = body. So D is required only on a U-shaped 17, and
+    B and C on either; an L-shaped 17 must also leave D blank (owner
+    convention 2026-11-06). Any other shape (blank, "Str", "Hook", a gold row
+    with no Shape) names neither form: it is flagged ``TYPE17_FORM_UNKNOWN`` for
+    review (owner 2026-11-06), and the form is never inferred from whether D is
+    filled. B and C, required by both forms, are still checked; D is not judged.
+    Returns warnings (flag only).
+    """
+    sh = (shape or "").strip()
+    out: list[str] = []
+    if sh == "L":
+        required = ("B", "C")
+    elif sh == "U":
+        required = ("B", "C", "D")
+    else:
+        required = ("B", "C")
+        out.append(f"{TYPE17_FORM_UNKNOWN}: shape {sh or '(blank)'!r} is neither L nor U; "
+                   "review which form this bar is")
+    # Callers key legs by BarRow attribute ("leg_b_in") or by letter ("B"); read both.
+    legs = {BARROW_LEG_LETTERS.get(a, a): v for a, v in populated.items()
+            if v is not None and (a in BARROW_LEG_LETTERS or a in BARROW_LEG_LETTERS.values())}
+    missing = [L for L in required if L not in legs]
+    if missing:
+        who = f"{sh}-bar" if sh in ("L", "U") else "bar"
+        return out + [f"bend type 17 {who} missing required col {','.join(missing)}"]
+    if sh == "L":
+        # An L has two legs: D stays blank (owner convention 2026-11-06). A D on
+        # an L-shaped 17 is flagged, never dropped or moved.
+        if "D" in legs:
+            out.append(f"bend type 17 L-bar must leave D blank (D={legs['D']})")
+        # B = short leg, C = long leg (Dane 2026-10-23): a swapped pair is flagged,
+        # never corrected. A U has no confirmed ordering (a body may be shorter).
+        try:
+            if float(legs["B"]) > float(legs["C"]):
+                out.append(f"bend type 17 L-bar: B={legs['B']} (short leg) exceeds C={legs['C']} (long leg)")
+        except (TypeError, ValueError):
+            out.append(f"bend type 17 L-bar: B={legs['B']} / C={legs['C']} not numeric")
+    return out
 
 
 def to_dane_bend_type(bar) -> bool:

@@ -216,10 +216,10 @@ def test_unparseable_deadline_keeps_text_and_counts_as_observed(conf, source):
 
 # -- only the labelled mailbox is read -------------------------------------------
 
-def test_only_the_configured_label_query_is_requested(conf, source):
+def test_only_the_configured_sender_query_is_requested(conf, source):
     a = _adapter(conf, [])
     a.collect(source)
-    assert a.mailbox.queries == ["label:bid-leads newer_than:30d"]
+    assert a.mailbox.queries == ["from:customercare@planetbids.com newer_than:30d"]
 
     urls = []
 
@@ -243,6 +243,6 @@ def test_only_the_configured_label_query_is_requested(conf, source):
                             "LEADS_GMAIL_REFRESH_TOKEN": "r"}, opener=opener)
     (msg,) = box.fetch(source.mailbox_query)
     q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(urls[1]).query))
-    assert q["q"] == "label:bid-leads newer_than:30d"
+    assert q["q"] == "from:customercare@planetbids.com newer_than:30d"
     assert [u.split("?")[0].rsplit("/", 1)[-1] for u in urls[2:]] == ["g1"]   # only listed ids fetched
     assert recognize_opportunity_alert(msg)["bid_id"] == "146656"

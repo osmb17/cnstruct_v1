@@ -55,17 +55,25 @@ def _by_rule(rows, rule):
 # ── bend types ───────────────────────────────────────────────────────────────
 
 def test_type_8_bars_stay_type_8_everywhere(monkeypatch):
-    """Every row the engine types 8 is still 8 after the type 17 pass."""
+    """Every row the engine types 8 is still 8 after the type 17 pass.
+
+    2026-11-10: Junction right angles no longer write type 8 (Dane: a right
+    angle is never type 8), so the box culvert's field-bent b-bar (roof tail
+    left straight) is the remaining type 8 row; it is run explicitly so the
+    check never passes vacuously."""
     seen = 0
-    for name, tpl in TEMPLATE_REGISTRY.items():
+    cases = [(n, t, dict(t.input_defaults())) for n, t in TEMPLATE_REGISTRY.items()]
+    bc = TEMPLATE_REGISTRY["Box Culvert"]
+    cases.append(("Box Culvert", bc, {**bc.input_defaults(), "b_bar_roof_tail": "Straight (field bent)"}))
+    for name, tpl, raw in cases:
         with monkeypatch.context() as m:
             m.setattr(calculator, "load_gold_override", lambda *a: None)
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
-                    rows = generate_barlist(tpl, dict(tpl.input_defaults()),
+                    rows = generate_barlist(tpl, dict(raw),
                                             ReasoningLogger(sheet=None), call_ai=False)
                     m.setattr(calculator, "_apply_dane_bend_types", lambda bars, log: 0)
-                    old = generate_barlist(tpl, dict(tpl.input_defaults()),
+                    old = generate_barlist(tpl, dict(raw),
                                            ReasoningLogger(sheet=None), call_ai=False)
             except (ValueError, RuntimeError):
                 continue

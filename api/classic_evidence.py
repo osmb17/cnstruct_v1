@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import logging
+import os
 from pathlib import Path
 from uuid import uuid4
 
@@ -139,6 +140,81 @@ def engine_version():
                    for p in files})
 
 
+# ── Carrying an engine run across an engine release ─────────────────────────
+# engine_version() fingerprints every engine file, so any engine edit (one
+# template's barlist order, say) used to make every approval in every template
+# stale. What an approval actually vouches for is the rows the detailer
+# reviewed, and those came from one engine run: template + inputs -> params ->
+# rows. So when the fingerprint has moved, re-run THAT structure on the current
+# engine. Only if the template version, the parsed params and every row (in
+# order, every field: marks, sizes, qty, lengths, legs, bend types, notes,
+# review flags, rule identity) come back identical is the run still current.
+# Each structure is checked on its own inputs; nothing is inferred from other
+# structures or sample cases. Anything else (a differing row, a run that cannot
+# be re-run, any error, failing to record the check) keeps the old answer.
+#
+# The check is recorded as an append-only `revalidation` event, and nothing
+# reads those records to decide anything: every decision is a fresh re-run.
+# Source and approval records are never modified, so rolling back to code
+# without this check simply restores the strict fingerprint comparison.
+
+REVALIDATION_ENV = "CLASSIC_APPROVAL_REVALIDATION"   # "off" = fingerprint only
+
+
+def _rerun(source):
+    """("unchanged" | "changed" | "not_checkable", detail) for one source run."""
+    from api.main import _build_params   # lazy: api.main imports this module
+    from vistadetail.engine.calculator import generate_barlist
+    from vistadetail.engine.reasoning_logger import ReasoningLogger
+    from vistadetail.engine.templates import TEMPLATE_REGISTRY
+
+    template = TEMPLATE_REGISTRY.get(source["template"])
+    if template is None:
+        return "not_checkable", "template is not registered under this name"
+    if source.get("params") is None:
+        return "not_checkable", "engine run has no stored parameters"
+    if getattr(template, "version", None) != source.get("template_version"):
+        return "changed", "template version changed"
+    params = _build_params(template, source["inputs"])
+    if json.loads(encode(params)) != source["params"]:
+        return "changed", "the saved inputs now give different parameters"
+    bars = generate_barlist(template, params, ReasoningLogger(None), call_ai=False)
+    old = [source["rows"][rid] for rid in source["row_order"]]
+    new = json.loads(encode([asdict(b) for b in bars]))
+    if len(new) != len(old):
+        return "changed", f"{len(old)} rows became {len(new)}"
+    for i, (was, now) in enumerate(zip(old, new)):
+        if was != now:
+            fields = sorted(k for k in was.keys() | now.keys() if was.get(k) != now.get(k))
+            return "changed", f"row {i + 1} ({was.get('rule_mark') or was.get('mark')}): {', '.join(fields)}"
+    return "unchanged", f"all {len(new)} rows identical"
+
+
+def revalidate(owner, source):
+    """The `revalidation` record when `source` was made on an earlier engine
+    and the current engine still makes exactly the same run; otherwise None
+    (the caller then treats the engine as changed, as before)."""
+    if os.environ.get(REVALIDATION_ENV, "on").strip().lower() in {"off", "0", "false", "no"}:
+        return None
+    current = engine_version()
+    try:
+        outcome, detail = _rerun(source)
+    except Exception as exc:   # any failure keeps the strict answer
+        log.warning("Classic revalidation of %s could not run: %r", source.get("id"), exc)
+        outcome, detail = "not_checkable", f"re-run failed: {type(exc).__name__}"
+    record = event("revalidation",
+                   id=digest(["revalidation", source["id"], source["engine_version"], current, outcome]),
+                   source_run_id=source["id"], template=source["template"],
+                   from_engine_version=source["engine_version"], to_engine_version=current,
+                   outcome=outcome, detail=detail)
+    try:
+        append(owner, [record])
+    except Exception:
+        log.exception("Classic revalidation of %s could not be recorded", source["id"])
+        return None
+    return record if outcome == "unchanged" else None
+
+
 def snapshot(owner, template, inputs, bars, *, params=None, template_version=None):
     run_id = str(uuid4())
     revision = digest({"template": template, "inputs": inputs})
@@ -165,8 +241,11 @@ def resolve(owner, template, inputs, run_id, revision, submitted, *, editor=None
         raise ValueError("Stale correction: source input revision does not match; regenerate and review")
     if source["template"] != template:
         raise ValueError("Source template mismatch")
+    revalidation = None
     if source["engine_version"] != engine_version():
-        raise ValueError("Source engine version changed; regenerate and review")
+        revalidation = revalidate(owner, source)
+        if revalidation is None:
+            raise ValueError("Source engine version changed; regenerate and review")
     # Export whatever the user submits. Rows are matched to the engine run by
     # source_row_id; rows that don't match (added, duplicated, or from another
     # run) are exported as user-added rows with a review flag, and deleted
@@ -246,6 +325,9 @@ def resolve(owner, template, inputs, run_id, revision, submitted, *, editor=None
                      source_run_id=run_id, source_input_revision=revision,
                      rows=states, removed_source_row_ids=[r for r in source["row_order"] if r not in seen],
                      job_context=None, source_params=source.get("params"))
+    if revalidation is not None:
+        # Export on a later engine: say which check let it through.
+        evidence["revalidation_id"] = revalidation["id"]
     return bars, evidence
 
 
@@ -319,7 +401,9 @@ def approved_state(owner, approved_id, inputs, current_source_run_id):
     status: "current"         restore these rows
             "superseded"      the structure was regenerated after approval
             "inputs_changed"  saved inputs no longer match the approved run
-            "engine_changed"  the engine changed since; export would refuse it
+            "engine_changed"  the engine changed since and no longer makes the
+                              same run for these inputs; export would refuse it
+                              ("current" + "revalidated" when it still does)
             "missing"         the approval or its engine run is unavailable
     Rows are returned only when current: anything else is never presented as
     the structure's barlist.
@@ -338,9 +422,17 @@ def approved_state(owner, approved_id, inputs, current_source_run_id):
         return {**meta, "status": "superseded"}
     if a["source_input_revision"] != digest({"template": a.get("template"), "inputs": inputs or {}}):
         return {**meta, "status": "inputs_changed"}
-    if not read(owner, a["source_run_id"], "source"):
+    sources = read(owner, a["source_run_id"], "source")
+    if not sources:
         return {**meta, "status": "missing"}
     if a.get("engine_version") != engine_version():
-        return {**meta, "status": "engine_changed"}
+        # Carried forward only when the current engine re-makes this exact
+        # engine run (see revalidate); the approval record itself is unchanged.
+        revalidation = (revalidate(owner, sources[0])
+                        if a.get("engine_version") == sources[0]["engine_version"] else None)
+        if revalidation is None:
+            return {**meta, "status": "engine_changed"}
+        meta["revalidated"] = {k: revalidation[k] for k in
+                               ("id", "from_engine_version", "to_engine_version", "detail")}
     return {**meta, "status": "current", "rows": a["rows"], "row_states": a.get("row_states", []),
             "removed_source_row_ids": a.get("removed_source_row_ids", [])}

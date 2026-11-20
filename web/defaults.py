@@ -61,7 +61,7 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
                               "standee_base_in", "standee_spacing_in",
                               "loading_case", "num_structures"],
     "Box Culvert":           ["span_ft", "height_ft", "barrel_length_ft",
-                              "max_earth_cover_ft", "invert_profile", "b_bar_roof_tail",
+                              "max_earth_cover_ft", "b_bar_roof_tail",
                               "num_structures"],
     "Double Box Culvert":    ["span_ft", "height_ft", "max_earth_cover_ft",
                               "barrel_length_ft", "num_structures"],
@@ -71,10 +71,16 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
     # MS-26108 gate-post sheet gives diameter, depth, vert count + size, ring
     # size, and the ring schedule -- nothing else.  Clearances, cover, spiral
     # turns and the four brace fields keep their defaults in Advanced.
+    # 2026-10-24 (Dane demo): the clearances, rings/spiral and brace shape
+    # come back out of Advanced into an "Additional Configuration" group
+    # (DISPLAY_GROUPS below). Cover, pitch, spiral turns, the legacy tight-zone
+    # pair and the brace count/legs/step stay in Advanced with their defaults.
     "Circular Cage":         ["description",
                               "hole_diameter_ft", "cage_depth_ft",
                               "vert_bar_size", "vert_count",
-                              "ring_bar_size", "ring_schedule"],
+                              "ring_bar_size", "ring_schedule",
+                              "top_clear_in", "bot_clear_in",
+                              "transverse_type", "brace_type"],
     "Rectangular Cage":      ["section_width_in", "section_depth_in", "cage_length_ft",
                               "long_bar_size", "long_count",
                               "tie_bar_size", "tie_spacing_in",
@@ -83,6 +89,11 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
                               "has_confinement_zone"],
     "Concrete Pipe Collar":  ["collar_length_ft", "collar_width_ft",
                               "bar_size", "spacing_in", "cover_in"],
+    "Rectangular Concrete Collar (Draft)": [
+                              "collar_width_ft", "collar_height_ft", "collar_length_ft",
+                              "pipe_od_in", "bar_size", "spacing_in", "long_spacing_in", "cover_in",
+                              "end_cover_in", "inner_layer", "wall_min_in",
+                              "pipe_clear_in", "end_bars_per_end"],
     "Slab on Grade":         ["structure_family",
                               "slab_length_ft", "slab_width_ft", "slab_thickness_in",
                               "bar_size", "spacing_in", "cover_in", "mats",
@@ -139,6 +150,8 @@ DIAGRAM_LABELS: dict[str, dict[str, str]] = {
     "Flat Slab":             {"slab_length_ft": "L", "slab_width_ft": "W", "slab_thickness_in": "T"},
     "Circular Cage":         {"hole_diameter_ft": "phi", "cage_depth_ft": "D"},
     "Concrete Pipe Collar":  {"collar_length_ft": "L", "collar_width_ft": "W"},
+    "Rectangular Concrete Collar (Draft)": {"collar_width_ft": "W", "collar_height_ft": "H",
+                              "collar_length_ft": "L"},
     "Slab on Grade":         {"slab_length_ft": "L", "slab_width_ft": "W", "slab_thickness_in": "T"},
     "Pipe Encasement":       {"encasement_length_ft": "L", "encasement_width_in": "W", "encasement_height_in": "H"},
     "Junction Structure":    {"span_ft": "Span", "length_ft": "Length", "hb_ft": "HB"},
@@ -146,6 +159,18 @@ DIAGRAM_LABELS: dict[str, dict[str, str]] = {
     "Caltrans Headwall":     {"pipe_dia_in": "D", "wall_width_ft": "W"},
     "L Headwall":            {"wall_width_ft": "W", "wall_height_ft": "H"},
     "Box Culvert Wingwall":  {"wall_height_ft": "H", "wall_length_ft": "LOW"},
+}
+
+
+# Presentation-only group names the form shows a field under, overriding the
+# template's own (engine) group. Read by /api/templates/{name}; no engine use.
+DISPLAY_GROUPS: dict[str, dict[str, str]] = {
+    "Circular Cage": {
+        "top_clear_in":    "Additional Configuration",
+        "bot_clear_in":    "Additional Configuration",
+        "transverse_type": "Additional Configuration",
+        "brace_type":      "Additional Configuration",
+    },
 }
 
 

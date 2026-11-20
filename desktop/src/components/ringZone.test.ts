@@ -1,6 +1,6 @@
 // Editing a ring zone by clicking it on the cage elevation.
 import { describe, it, expect } from 'vitest'
-import { rewriteScheduleZone } from './DiagramHotspots'
+import { rewriteScheduleZone } from './hotspotValues'
 
 describe('rewriteScheduleZone', () => {
   it('changes only the zone that was clicked', () => {

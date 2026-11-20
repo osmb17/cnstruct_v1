@@ -42,7 +42,7 @@ class ReviewRequest(BaseModel):
 
 @router.get("/opportunities")
 def list_opportunities(review: str = "all", county: Optional[str] = None,
-                       sort: Literal["relevance", "deadline", "distance"] = "relevance",
+                       sort: Literal["value", "relevance", "deadline", "distance"] = "value",
                        zip_code: Optional[str] = Query(None, alias="zip"),
                        radius_miles: Optional[float] = None,
                        include_unknown_location: bool = True,
@@ -75,13 +75,15 @@ def list_opportunities(review: str = "all", county: Optional[str] = None,
                             detail="a zip is required to filter or sort by distance")
     with db._conn() as c:
         views = [dashboard.build(l) for l in dashboard.fetch(c, user)]
+        collected = dashboard.last_collected(c)
     counties = sorted({part.strip() for v in views if v["county"] for part in v["county"].split(",")})
     selected = dashboard.select(views, review, county, sort, origin, radius_miles,
                                 include_unknown_location, relevance)
     conf = cfg.get()
     return {"opportunities": selected, "counts": dashboard.counts(views), "counties": counties,
             "origin": {"zip": origin.zip, "label": origin.label} if origin else None,
-            "default_origin_zip": conf.origin_zip, "default_radius_miles": conf.radius_miles}
+            "default_origin_zip": conf.origin_zip, "default_radius_miles": conf.radius_miles,
+            "last_collected_at": collected}
 
 
 @router.get("/opportunities/{lead_id}")

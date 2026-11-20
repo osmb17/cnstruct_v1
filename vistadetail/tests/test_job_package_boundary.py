@@ -56,6 +56,7 @@ def _structure(client, template, extra_rows=0):
                 row["source_rule"], row["rule_mark"] = "", ""
                 row["mark"], row["qty"] = f"{tag}{n}", 1
                 bars.append(row)
+    bars = [b for b in bars if not str(b.get("review_flag") or "").lstrip().upper().startswith("DRAFT")]   # DRAFT rows struck (DRAFT gate)
     r = client.post("/api/history/approve", json={
         **body, "bars": bars, "edited_by": "QA", "source_input_revision": run["source_input_revision"]})
     assert r.status_code == 200, r.text

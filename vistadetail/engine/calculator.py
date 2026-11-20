@@ -16,7 +16,7 @@ Flow:
 from __future__ import annotations
 
 from vistadetail.engine.bend_types import (
-    dane_bend_type_review, to_dane_bend_type, validate_bar_row_dims,
+    dane_bend_type_review, to_dane_bend_type, type17_missing_letters, validate_bar_row_dims,
 )
 from vistadetail.engine.claude_assistant import call_claude_for_notes
 from vistadetail.engine.gold_overrides import load_gold_override
@@ -114,7 +114,13 @@ def generate_barlist(
     # Dane, 8-11-26: his 4-unit list came back with 1-unit quantities.
     _apply_structure_count(all_bars, params, log)
 
-    # ── 3b. Assign numeric marks to bent bars (400-series, 500-series…) ──
+    # ── 3b. Template row order, then numeric marks (400-series, S400…) ───
+    # Marks are positional, so the order is fixed first. Reordering only
+    # permutes the list; a row's contents never change here.
+    ordered = template.order_rows(all_bars)
+    if sorted(map(id, ordered)) != sorted(map(id, all_bars)):
+        raise RuntimeError(f"{template.name}: order_rows must permute the rows, not change them")
+    all_bars = list(ordered)
     _apply_numeric_marks(all_bars)
 
     # ── 3c. Populate Ref column from source_rule lookup ──────────────────
@@ -386,6 +392,10 @@ _REF_MAP: dict[str, str] = {
     "rule_rect_cage_ties":             "Rect cage — closed ties",
     "rule_rect_cage_braces":           "Rect cage — rack braces",
     # ── Concrete Pipe Collar ─────────────────────────────────────────────
+    "rule_rc_outer_u_bars":      "Rect collar detail — outer U-bars T&B",
+    "rule_rc_inner_verticals":   "Rect collar detail — inner-face verticals",
+    "rule_rc_inner_horizontals": "Rect collar detail — inner-face horizontals",
+    "rule_rc_longitudinals":     "Rect collar detail — longitudinals",
     "rule_collar_long_bars":    "Pipe collar — longitudinal bars",
     "rule_collar_short_bars":   "Pipe collar — transverse bars",
     # ── Slab on Grade ────────────────────────────────────────────────────
@@ -563,10 +573,13 @@ def _validate_bend_dims(bars: list[BarRow], log: ReasoningLogger) -> None:
             "leg_g_in": bar.leg_g_in,
             "leg_o_in": bar.leg_o_in,
             "leg_k_in": bar.leg_k_in,
+            "leg_h_in": bar.leg_h_in,
             "leg_j_in": bar.leg_j_in,
             "leg_r_in": bar.leg_r_in,
         }
         warnings = validate_bar_row_dims(bar.bend_type, populated)
+        if str(bar.bend_type).strip() == "17":
+            warnings += type17_missing_letters(bar.shape, populated)
         if not warnings:
             continue
         reason = "bend-dim mismatch: " + "; ".join(warnings)
@@ -631,7 +644,7 @@ def _merge_identical(bars: list[BarRow]) -> list[BarRow]:
             _leg(bar.leg_a_in), _leg(bar.leg_b_in), _leg(bar.leg_c_in),
             _leg(bar.leg_d_in), _leg(bar.leg_g_in),
             _leg(bar.leg_j_in), _leg(bar.leg_k_in), _leg(bar.leg_o_in),
-            _leg(bar.leg_e_in), _leg(bar.leg_f_in), _leg(bar.leg_r_in),
+            _leg(bar.leg_e_in), _leg(bar.leg_f_in), _leg(bar.leg_r_in), _leg(bar.leg_h_in),
             bar.source_rule, bar.rule_mark, bar.ref, bar.notes, bar.review_flag,
         )
         if key in seen:

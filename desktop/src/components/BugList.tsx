@@ -57,7 +57,7 @@ export default function BugList({ onClose }: Props) {
       merged.push(...pro.value.bugs.map((b) => ({ ...b, origin: 'pro' as const })))
     }
     setError(classic.status === 'rejected'
-      ? `Classic bugs failed to load: ${(classic.reason as Error).message}`
+      ? `Standards bugs failed to load: ${(classic.reason as Error).message}`
       : null)
     setProOffline(pro.status === 'rejected')
     setBugs(merged)
@@ -162,7 +162,7 @@ export default function BugList({ onClose }: Props) {
         <>
         {proOffline && (
           <p className="dim gc-pro-offline">
-            CnstructPRO backend offline, so extraction (PRO) bugs aren't shown.
+            Takeoff backend offline, so extraction (Takeoff) bugs aren't shown.
             Classic bugs below are live.
           </p>
         )}
@@ -217,10 +217,10 @@ export default function BugList({ onClose }: Props) {
                   <span
                     className="gc-chip"
                     title={items[0].origin === 'pro'
-                      ? 'From a CnstructPRO extraction'
+                      ? 'From a Takeoff extraction'
                       : 'From Review & correct (classic)'}
                   >
-                    {items[0].origin === 'pro' ? 'PRO' : 'CLASSIC'}
+                    {items[0].origin === 'pro' ? 'TAKEOFF' : 'STANDARDS'}
                   </span>
                   <span className="gc-job-meta mono dim">{jobId}</span>
                 </div>

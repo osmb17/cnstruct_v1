@@ -98,17 +98,56 @@ export async function saveProfile(profile: Profile): Promise<Profile> {
 // A circular-cage callout in shop lingo -> the form fields it fills. The
 // engine owns the reader; this just hands the text over and applies what
 // comes back. `understood` is the one-line receipt shown under the box.
+export interface CageCalloutOption {
+  label: string
+  fields: Record<string, string | number>
+}
+export interface CageCalloutConfirm {
+  id: string
+  fields: string[]
+  message: string
+  options: CageCalloutOption[]
+}
+export interface CageCalloutMissing {
+  field: string
+  label: string
+  message: string
+}
+// Structured ring schedule: top / middle / bottom zones as the callout said
+// them. `engine_schedule` is the terse form the engine places, or null when
+// the engine cannot place this layout (then Ring Schedule is not filled).
+export interface CageRingPlan {
+  bar_size: string | null
+  top: { count: number; within_in?: number; spacing_in?: number; extra?: boolean } | null
+  middle: { spacing_in?: number; evenly_spaced_count?: number; count?: number } | null
+  bottom: { count: number; within_in?: number } | null
+  extra_each_end: number
+  zones: [number | null, number][] | null
+  engine_schedule: string | null
+  representable: boolean
+  unplaceable: string[]
+  total_rings?: number
+  /** A confirmation id that must be settled before the schedule is used. */
+  pending?: string
+}
 export interface CageCalloutResult {
   fields: Record<string, string | number>
   understood: string[]
   unparsed: string
+  // Older API builds omit these; the box treats them as empty.
+  needs_confirmation?: CageCalloutConfirm[]
+  missing?: CageCalloutMissing[]
+  notes?: string[]
+  ring_plan?: CageRingPlan | null
 }
 
-export async function parseCageCallout(text: string): Promise<CageCalloutResult> {
+export async function parseCageCallout(
+  text: string, current?: Record<string, number>,
+): Promise<CageCalloutResult> {
   const res = await fetch(`${BASE}/api/cage/callout`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify(current ? { text, current } : { text }),
   })
   if (!res.ok) throw await apiError(res)
   return (await res.json()) as CageCalloutResult
@@ -585,6 +624,8 @@ export interface HistoryEntry {
   structure_label?: string
   bid_item?: string
   sub_code?: string
+  // Unit typed with the job ('' when none); job_info.Unit on a loaded run.
+  unit?: string
 }
 
 export interface HistoryRun {
@@ -1354,6 +1395,11 @@ export interface DiagramHotspot {
   y: number
   w: number
   h: number
+  // Present only when this view DRAWS a dimension line for the field: the
+  // line's two ends in 0..1 of the PNG and the inches it spans, so a pointer
+  // drag can be turned into inches. A view with no such line for the field
+  // has no drag and the label stays click-to-type.
+  drag?: { axis: 'x' | 'y'; inches: number; x0: number; y0: number; x1: number; y1: number }
 }
 
 // A named point on a rendered diagram, in 0..1 of the PNG. The backend records

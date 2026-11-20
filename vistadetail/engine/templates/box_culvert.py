@@ -62,13 +62,10 @@ class BoxCulvertTemplate(BaseTemplate):
                      "corners per D80 Note 5. Only when the plan calls a "
                      "paving notch",
             ),
-            InputField(
-                "invert_profile", str, label="Invert Profile",
-                choices=["Flat", "V", "Sloped", "Trapezoidal"], default="Flat",
-                group="Geometry",
-                hint="Selects the D80 invert reference shown in the drawing gallery; "
-                     "verify its geometry and reinforcement on the contract plans.",
-            ),
+            # "invert_profile" (Flat / V / Sloped / Trapezoidal) was removed
+            # 2026-11-14 (owner): the Invert Profile page is the flat invert
+            # only. Saved jobs that still carry it load fine (unknown inputs
+            # are ignored by parse_and_validate).
             InputField(
                 "b_bar_roof_tail", str, label="Wall b-bar roof tail",
                 choices=["U-bar (shop bent)", "Straight (field bent)"],

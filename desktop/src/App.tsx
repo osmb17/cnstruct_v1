@@ -35,9 +35,12 @@ import StructureSelector from './components/StructureSelector'
 import type { RaySeed } from './components/RayPanel'
 import HistoryPanel from './components/HistoryPanel'
 import JobPackagePanel from './components/JobPackagePanel'
-import JobWorkspace from './components/JobWorkspace'
+import JobWorkspace, { type UnsavedWork } from './components/JobWorkspace'
+import { unsavedForJob } from './lib/jobUnsaved'
 import InstanceChoice from './components/InstanceChoice'
 import RecentJobsMenu from './components/RecentJobsMenu'
+import AccountMenu from './components/AccountMenu'
+import { companyLabel } from './lib/companyLabel'
 import DraftBanner, { type DraftCheck } from './components/DraftBanner'
 import {
   DRAFT_VERSION, currentTabId, deleteDraft, draftDownload, forkTabId, heartbeat, isTabLive,
@@ -48,14 +51,16 @@ import { useDraftUser } from './lib/draftIdentity'
 import { forgetRecent, loadTouches, rankRecent, touchRecent, type RecentTouch } from './lib/recentJobs'
 import ArShare from './components/ArShare'
 import OrdersPanel from './components/OrdersPanel'
-import BidSearchPanel, { BidSearchButton } from './bids/BidSearchPanel'
+import BidSearchPanel from './bids/BidSearchPanel'
+import FrontDeskPanel from './frontdesk/FrontDeskPanel'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
 import ModeSwitch, { type AppMode } from './components/ModeSwitch'
+import { toolLaunchers } from './lib/toolLaunchers'
 import CnstructPro from './components/CnstructPro'
 import CutPlanner from './components/CutPlanner'
 import { IS_LAYOUT_PREVIEW } from './lib/runtime'
-import { seedFormValues } from './lib/formSeed'
+import { formatFills, seedFormValues } from './lib/formSeed'
 import { makeCutImport, type CutImport } from './lib/cutHandoff'
 import {
   SPLIT_DEFAULT, SPLIT_STEP, clampSplit, isDetailing, readSplit, summarizeInputs, writeSplit,
@@ -63,6 +68,7 @@ import {
 import ProfilePanel from './components/ProfilePanel'
 import RetainedWorkspace from './components/RetainedWorkspace'
 import { readWorkspaceRoute, writeWorkspaceRoute } from './lib/navigation'
+import { readProJobRoute } from './lib/proJobRoute'
 import MascotIcon from './components/MascotIcon'
 import { useIsPhone } from './lib/useIsPhone'
 import MobileBarlist from './components/mobile/MobileBarlist'
@@ -73,9 +79,10 @@ import './App.css'
 // After App.css on purpose: the phone rules win ties on equal specificity.
 import './mobile.css'
 
+// Standards has no subtitle: the tool tabs already name it.
 const MODE_TITLES: Record<AppMode, string> = {
-  classic: 'Rebar Detail Generator',
-  pro: 'PRO: Upload & Extract',
+  classic: '',
+  pro: 'Takeoff: Upload & Extract',
   cuts: 'Cut Plan: Tags to 60′ Stock',
 }
 
@@ -84,6 +91,22 @@ const MODE_TITLES: Record<AppMode, string> = {
 type Job = { detailer: string; project: string; jobNo: string; unit?: string }
 type PendingRestore = { template: string; inputs: FormState; job: Job }
 
+// Magnifier icon for the admin "Bid Search" item in the Clerk avatar menu.
+const BID_MENU_ICON = (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+    strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="7" cy="7" r="4.6" />
+    <path d="m10.4 10.4 3.4 3.4" />
+  </svg>
+)
+// Inbox icon for the admin-only "Front Desk" item (order drafts from email).
+const FRONTDESK_MENU_ICON = (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+    strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 9.5 4 3h8l2 6.5V13H2z" />
+    <path d="M2 9.5h3.5l1 1.5h3l1-1.5H14" />
+  </svg>
+)
 // ID-card icon for the "Business Profile" item in the Clerk avatar menu.
 const PROFILE_MENU_ICON = (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
@@ -201,6 +224,16 @@ export default function App() {
   function browseStructures(path: SelectorPath | undefined) {
     setSelector(path)
   }
+  // The CNSTRUCT mark is the way home: from any mode it lands on Classic with
+  // the structure picker open at its top level (the menu the structure button
+  // opens), so the next click picks a template.
+  function goToTemplates() {
+    if (mode !== 'classic') changeMode('classic')
+    // A generated structure folds the input column (and with it the picker) into
+    // the summary header; unfold it or the open menu would be off screen.
+    setInputsOpen(true)
+    browseStructures({})
+  }
   function activateClassicTemplate(name: string) {
     if (name === selected) return
     persistRef.current()
@@ -222,7 +255,7 @@ export default function App() {
     } else {
       // A new workspace must not briefly mount the previous job's editors or
       // seeded Ray question before its schema effect runs.
-      setSchema(null); setValues({}); setResult(null); setViews([]); setViewIdx(0)
+      setSchema(null); loadValues({}); setResult(null); setViews([]); setViewIdx(0)
       setReviewing(false); setReviewId(null); setRaySeed(null); setApproval(null)
       setDiagFull(false); setMarkSheet(false); setExportOpen(false)
       draftMeta.current = freshDraftMeta(); reviewDraftState.current = null
@@ -237,6 +270,17 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [schema, setSchema] = useState<TemplateSchema | null>(null)
   const [values, setValues] = useState<FormState>({})
+  // Fields the detailer edited by hand in this form, so Cage Callout's Apply
+  // keeps them even when the value equals the template default. Loading a
+  // whole form (template seed, saved run, order, draft) clears it.
+  const [editedFields, setEditedFields] = useState<Record<string, boolean>>({})
+  function loadValues(next: FormState) {
+    setValues(next)
+    setEditedFields({})
+  }
+  function markEdited(fields: Record<string, unknown>) {
+    setEditedFields((e) => ({ ...e, ...Object.fromEntries(Object.keys(fields).map((k) => [k, true])) }))
+  }
   const [result, setResult] = useState<GenerateResult | null>(null)
   const [reviewNotice, setReviewNotice] = useState('')
   // The detailer-approved barlist on screen (persisted on Done, or restored
@@ -253,6 +297,15 @@ export default function App() {
   const [raySeed, setRaySeed] = useState<RaySeed | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  // Circular Cage callout items still waiting for the detailer (cage vs hole
+  // size, "extra" rings, a value the customer did not give). Generate is held
+  // until they are settled so no barlist is shown as definitive before then.
+  const [calloutPending, setCalloutPending] = useState<string[]>([])
+  const [calloutFlagged, setCalloutFlagged] = useState<ReadonlySet<string>>(() => new Set())
+  const onCalloutPending = useCallback((titles: string[], fields: string[]) => {
+    setCalloutPending(titles)
+    setCalloutFlagged(new Set(fields))
+  }, [])
   // Classic workspace. Setup state = the input form owns the left column;
   // detailing state = a barlist exists, so the form folds into a one-line
   // summary and the drawing sits beside the barlist. The form is never
@@ -330,7 +383,7 @@ export default function App() {
   // job after a reload, which would make the plan workspace's saved markup and
   // page scale unreachable — and the workspace un-shareable between reviewers.
   const [proSeedJobId, setProSeedJobId] = useState<string | null>(
-    () => new URLSearchParams(window.location.search).get('job'),
+    () => readProJobRoute(new URL(window.location.href))?.job ?? null,
   )
 
   // Review & correct (Dane's correction flywheel): edit the generated barlist
@@ -386,11 +439,17 @@ export default function App() {
   // Touch paging of the drawing gallery: a horizontal swipe on the stage.
   const swipeStart = useRef<{ x: number; y: number } | null>(null)
   // Keep the active view's tab in sight in the phone's view strip, however the
-  // view was reached (tab, swipe, or the gallery reloading).
+  // view was reached (tab, swipe, or the gallery reloading). Scroll the strip
+  // sideways only: scrollIntoView also moved the PAGE to reach the strip below
+  // the fold, which on load pushed the draft banner off screen under the
+  // standard-table picker.
   useEffect(() => {
     if (!isPhone) return
-    document.querySelector('.m-view.is-active')
-      ?.scrollIntoView({ inline: 'center', block: 'nearest' })
+    const tab = document.querySelector<HTMLElement>('.m-view.is-active')
+    const strip = tab?.closest<HTMLElement>('.m-views')
+    if (!tab || !strip) return
+    const offset = tab.getBoundingClientRect().left - strip.getBoundingClientRect().left
+    strip.scrollLeft += offset - (strip.clientWidth - tab.offsetWidth) / 2
   }, [isPhone, viewIdx, views])
 
   // Caltrans standard-plan picker
@@ -403,6 +462,7 @@ export default function App() {
   // Business profile (name, company, logo) for export branding. Replaces the old
   // Detailer form field: seeded on boot, edited in the ProfilePanel modal.
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE)
+  const company = companyLabel(profile)
   const [showProfile, setShowProfile] = useState(false)
 
   // Admin tools (weekly review + bug list) live in the avatar menu; team-only.
@@ -411,6 +471,7 @@ export default function App() {
   const [showFeedback, setShowFeedback] = useState(false)
   const [showBugs, setShowBugs] = useState(false)
   const [showBids, setShowBids] = useState(false)
+  const [showFrontDesk, setShowFrontDesk] = useState(false)
 
   // Only inactive workspaces live in this map. The active workspace continues
   // to use the existing state, provenance and safeguards above. Moving it in
@@ -421,14 +482,16 @@ export default function App() {
   const skipRestoredDiagram = useRef(false)
   const skipRestoredReview = useRef(false)
   function captureClassic() {
-    return { schema, values, result, reviewNotice, approval, resultNonce, prevInputs,
+    return { schema, values, editedFields, result, reviewNotice, approval, resultNonce, prevInputs,
       raySeed, error, inputsOpen, views, viewIdx, tagPinned, diagFull, job, reviewing,
       edited, reviewId, stdTable, showTable, pickedSel, markSheet, rayOpenSignal,
-      query, exportOpen, reviewDraft: reviewDraft.current, lastGenInputs: lastGenInputs.current,
+      // The find-by-sheet text is transient: a search that switched structures
+      // would otherwise come back typed (and its menu open) on return.
+      query: '', exportOpen, reviewDraft: reviewDraft.current, lastGenInputs: lastGenInputs.current,
       draftMeta: { ...draftMeta.current }, reviewDraftState: reviewDraftState.current, draftCheck, reviewSeed }
   }
   function restoreClassic(s: ReturnType<typeof captureClassic>) {
-    setSchema(s.schema); setValues(s.values); setResult(s.result); setReviewNotice(s.reviewNotice)
+    setSchema(s.schema); setValues(s.values); setEditedFields(s.editedFields); setResult(s.result); setReviewNotice(s.reviewNotice)
     setApproval(s.approval); setResultNonce(s.resultNonce); setPrevInputs(s.prevInputs)
     setRaySeed(s.raySeed); setError(s.error); setInputsOpen(s.inputsOpen); setViews(s.views)
     setViewIdx(s.viewIdx); setTagPinned(s.tagPinned); setTagHover(null); setDiagFull(s.diagFull)
@@ -550,7 +613,7 @@ export default function App() {
         const pr = pendingRestore.current
         if (pr && pr.template === selected) {
           pendingRestore.current = null
-          setValues(pr.inputs)
+          loadValues(pr.inputs)
           setJob(pr.job)
           generateBarlist(selected, pr.inputs)
             .then((res) => { if (current()) showResult(res) })
@@ -562,7 +625,7 @@ export default function App() {
         // let the picker and the dropdown disagree.
         const seed = variantSeed(selected)
         const seededValues = seed ? { ...seedFormValues(s.inputs), ...seed } : seedFormValues(s.inputs)
-        setValues(seededValues)
+        loadValues(seededValues)
         // Nothing typed yet: this is the clean state a draft is measured against.
         draftMeta.current = { ...freshDraftMeta(), baseline: { template: selected, values: seededValues,
           project: jobRef.current.project, jobNo: jobRef.current.jobNo, unit: jobRef.current.unit ?? '' } }
@@ -598,7 +661,7 @@ export default function App() {
   }, [selected])
 
   function onPickStandard(fills: Record<string, string>, selection: Record<string, number | string>) {
-    setValues((v) => ({ ...v, ...fills }))
+    setValues((v) => ({ ...v, ...fills })); markEdited(fills)
     setPickedSel(selection)
     setShowTable(false)
   }
@@ -664,7 +727,7 @@ export default function App() {
   }, [values, result])
 
   function onFieldChange(name: string, value: FormValue) {
-    setValues((v) => ({ ...v, [name]: value }))
+    setValues((v) => ({ ...v, [name]: value })); markEdited({ [name]: value })
   }
 
   // Every FRESH barlist (generate, reopen a saved job, open an order) hands the
@@ -725,6 +788,7 @@ export default function App() {
 
   async function onGenerate() {
     if (!selected || openingJob) return
+    if (calloutPending.length > 0) return
     if (approval && !window.confirm(
       'This structure has a reviewed barlist' + (approval.at ? ` (approved ${approval.at.slice(0, 16).replace('T', ' ')})` : '') + '.\n\n'
       + 'Generate creates a NEW engine result. Your reviewed rows will not be carried over; '
@@ -924,7 +988,7 @@ export default function App() {
     setViews([])
     setViewIdx(0)
     setSchema(null)
-    setValues({})
+    loadValues({})
     setJob({ detailer: '', project: '', jobNo: '', unit: '' })
     setReviewing(false)
     setReviewId(null)
@@ -952,7 +1016,7 @@ export default function App() {
       setSchema(seed
         ? { ...loadedSchema, inputs: loadedSchema.inputs.filter(f => !(f.name in seed)) }
         : loadedSchema)
-      setValues(run.inputs)
+      loadValues(run.inputs)
       setJob({ detailer: run.job_info.Detailer || '', project: run.job_info.Project || '',
         jobNo: run.job_info['Job #'] || '', unit: run.job_info.Unit || '' })
       setShowHistory(false)
@@ -1029,7 +1093,7 @@ export default function App() {
     try {
       if (!(await proHealthOk())) {
         setProAvailable(false)
-        setError('CnstructPRO backend is not reachable right now.')
+        setError('The Takeoff backend is not reachable right now.')
         return
       }
       const blob = await fetchOrderFileBlob(orderId, file.id)
@@ -1038,7 +1102,7 @@ export default function App() {
       setShowOrders(false)
       changeMode('pro')
     } catch (e) {
-      setError(`Could not send to PRO: ${(e as Error).message}`)
+      setError(`Could not send to Takeoff: ${(e as Error).message}`)
     }
   }
 
@@ -1057,7 +1121,7 @@ export default function App() {
       // into the generator.
       if (mode !== 'classic') changeMode('classic')
       if (order.template === selected && schema) {
-        setValues(order.inputs)
+        loadValues(order.inputs)
         setJob(restoredJob)
         setError(null)
         const res = await generateBarlist(order.template, order.inputs)
@@ -1362,6 +1426,19 @@ export default function App() {
   const currentJobDraft = currentRunId != null
     ? drafts.find(d => d.draft?.key === `run-${currentRunId}`)?.storageKey ?? null : null
   const bannerDrafts = drafts
+  // This job's unsaved work outside the visible workspace, for the job panel
+  // and the workspace bar: background workspaces of this tab, then drafts kept
+  // in this browser. Read at render; the map is a ref but every switch renders.
+  const jobUnsaved = unsavedForJob({ project: job.project, jobNo: job.jobNo },
+    Array.from(classicWorkspaces.current, ([name, ws]) => ({
+      name, job: ws.job, draftKey: ws.draftMeta.key, runId: ws.draftMeta.runId, hasResult: !!ws.result,
+    })).filter(w => w.name !== selected),
+    bannerDrafts)
+  const jobUnsavedWork: UnsavedWork[] = jobUnsaved.map(u => ({
+    key: u.key, label: u.label, detail: u.detail, kind: u.kind,
+    onResume: () => { if (u.workspace) selectClassicTemplate(u.workspace); else if (u.stored) void restoreDraft(u.stored) },
+    onDiscard: u.stored ? () => discardDraft(u.stored!) : undefined,
+  }))
 
   async function validateRestored(res: GenerateResult) {
     const invalid = (why: string) => ({ forResult: res, state: 'invalid' as const,
@@ -1442,7 +1519,7 @@ export default function App() {
     }
     setSelected(d.template)
     setSchema(seed ? { ...loaded, inputs: loaded.inputs.filter(f => !(f.name in seed)) } : loaded)
-    setValues(d.values)
+    loadValues(d.values)
     setJob(d.job)
     draftMeta.current = { key: d.key, runId: d.baseRunId, baseSavedAt: d.baseSavedAt, baseline: d.baseline,
       approvedFp: null, createdAt: d.createdAt }
@@ -1521,9 +1598,13 @@ export default function App() {
   return (
     <div className={`app mode-${mode}${isPhone ? ' is-phone' : ''}${isPhone && markSheet && tagPinned != null ? ' has-mark' : ''}`}>
       <header className="topbar">
-        <span className="logo">CNSTRUCT</span>
-        <span className="title">{MODE_TITLES[mode]}</span>
-        <ModeSwitch mode={mode} onChange={changeMode} />
+        <button type="button" className="logo" onClick={goToTemplates}
+          aria-label="CNSTRUCT: back to the structure templates"
+          title="Back to the structure templates">CNSTRUCT</button>
+        {MODE_TITLES[mode] && <span className="title">{MODE_TITLES[mode]}</span>}
+        {/* Who sees which tool is decided in lib/toolLaunchers.ts. */}
+        <ModeSwitch mode={mode} onChange={changeMode}
+          launchers={toolLaunchers({ isAdmin, isPhone }, { frontDesk: () => setShowFrontDesk(true) })} />
         {isPhone && mode === 'classic' && (
           <button type="button" className="m-jobs-btn" onClick={openHistory}
             aria-label="Jobs and history" title="Saved jobs">
@@ -1535,7 +1616,19 @@ export default function App() {
             Jobs
           </button>
         )}
-        <span className="badge">Vista Steel</span>
+        {company && <span className="badge" title={company}>{company}</span>}
+        {/* Bid Search sits beside Recent (owner 2026-11-15); Front Desk moved to
+            the tool launcher with the other tools (2026-11-18). Icon only,
+            desktop only: the phone bar stays one row and keeps them in the
+            account menu. The servers enforce admin again on every call. */}
+        {!isPhone && isAdmin && (
+          <>
+            <button type="button" className="recent-jobs-btn recent-jobs-icon" onClick={() => setShowBids(true)}
+              aria-label="Bid Search" title="Bid Search: public projects that may need rebar">
+              {BID_MENU_ICON}
+            </button>
+          </>
+        )}
         {!isPhone && mode === 'classic' && (
           <RecentJobsMenu
             jobs={rankRecent(historyEntries, recentTouches)}
@@ -1544,10 +1637,9 @@ export default function App() {
             onOpenJob={onOpenRun}
             onAllJobs={openHistory} />
         )}
-        <BidSearchButton isAdmin={isAdmin} compact={isPhone} onOpen={() => setShowBids(true)} />
         {/* Business Profile lives in the avatar menu. UserButton needs
             ClerkProvider; the dev layout preview renders <App/> without one,
-            so it gets a small button (no avatar to hang it off). */}
+            so it gets AccountMenu, a profile circle with the same items. */}
         {!IS_LAYOUT_PREVIEW ? (
           <UserButton afterSignOutUrl="/">
             <UserButton.MenuItems>
@@ -1566,6 +1658,22 @@ export default function App() {
                 labelIcon={CORRECTIONS_MENU_ICON}
                 onClick={openReviews}
               />
+              {/* Bid Search lives in the avatar menu (owner sketch 2026-11-07),
+                  on phones too: the one-row phone bar has no room for it. */}
+              {isAdmin && (
+                <UserButton.Action
+                  label="Bid Search"
+                  labelIcon={BID_MENU_ICON}
+                  onClick={() => setShowBids(true)}
+                />
+              )}
+              {isAdmin && (
+                <UserButton.Action
+                  label="Front Desk"
+                  labelIcon={FRONTDESK_MENU_ICON}
+                  onClick={() => setShowFrontDesk(true)}
+                />
+              )}
               {isAdmin && (
                 <UserButton.Action
                   label="Weekly review"
@@ -1583,35 +1691,17 @@ export default function App() {
             </UserButton.MenuItems>
           </UserButton>
         ) : (
-          <>
-            <button
-              className="profile-btn"
-              onClick={() => setShowProfile(true)}
-              title="Business profile: name, logo, and company details for your exports"
-            >
-              Profile
-            </button>
-            <button className="profile-btn" onClick={openOrders}
-              title="Contractor orders from your shareable order links">
-              Orders{newOrders > 0 ? ` (${newOrders} new)` : ''}
-            </button>
-            <button className="profile-btn" onClick={openReviews}
-              title="Every saved barlist correction and why, from Classic reviews and PRO edits">
-              Correction log
-            </button>
-            {isAdmin && (
-              <button className="profile-btn" onClick={() => setShowFeedback(true)}
-                title="Admin: weekly customer-feedback review">
-                Weekly review
-              </button>
-            )}
-            {isAdmin && (
-              <button className="profile-btn" onClick={() => setShowBugs(true)}
-                title="Admin: bug list">
-                Bug list
-              </button>
-            )}
-          </>
+          <AccountMenu items={[
+            { label: 'Business Profile', onSelect: () => setShowProfile(true) },
+            { label: newOrders > 0 ? `Orders (${newOrders} new)` : 'Orders', onSelect: openOrders },
+            { label: 'Correction log', onSelect: openReviews },
+            ...(isAdmin ? [{ label: 'Bid Search', onSelect: () => setShowBids(true) }] : []),
+            ...(isAdmin ? [{ label: 'Front Desk', onSelect: () => setShowFrontDesk(true) }] : []),
+            ...(isAdmin ? [
+              { label: 'Weekly review', onSelect: () => setShowFeedback(true) },
+              { label: 'Bug list', onSelect: () => setShowBugs(true) },
+            ] : []),
+          ]} />
         )}
       </header>
 
@@ -1652,26 +1742,37 @@ export default function App() {
             across the fold, and generation keeps reading exactly the same
             `values` — there is no second copy of the inputs anywhere. */}
         <aside className="panel inputs">
-          <label className="control-label control-label-hero">Structure</label>
-
-          {/* The structure header: the name as the panel's title, the sheets
-              it comes from beneath it. The select is still the select; it is
-              styled as a heading with a chevron rather than a form box. */}
-          <div className="tpl-head">
-            <StructureSelector templates={templates} selected={selected} path={selector}
-              onBrowse={browseStructures} onSelect={selectClassicTemplate} />
-            {planRefs.length > 0 && (
-              <div className="tpl-plans" title="Caltrans Standard Plan sheets this structure is detailed from">
-                Caltrans {planRefs.join(', ')}
-              </div>
-            )}
+          {/* Job first (owner sketch 2026-11-07): who the work is for, then
+              which structure. Same inputs and state as before, only moved. */}
+          <div className="job-section-label">Project / Job</div>
+          <div className="job-row">
+            <input placeholder="Project" value={job.project} aria-label="Project"
+              onChange={(e) => setJob({ ...job, project: e.target.value })} />
+            <input placeholder="Unit" value={job.unit ?? ''} aria-label="Unit"
+              onChange={(e) => setJob({ ...job, unit: e.target.value })} />
+            <input placeholder="Job #" value={job.jobNo} aria-label="Job number"
+              onChange={(e) => setJob({ ...job, jobNo: e.target.value })} />
           </div>
 
-          <div className="tpl-search">
+          <JobWorkspace project={job.project} jobNumber={job.jobNo} template={selected}
+            currentRunId={currentRunId} dirty={needsDraft} refreshKey={historyEntries}
+            unsaved={jobUnsavedWork}
+            onOpen={onOpenRun}
+            onAddStructure={() => browseStructures({})}
+            onExport={() => setJobPackage({ project: job.project, jobNumber: job.jobNo })}
+            onRemoved={(id) => {
+              setRecentTouches(forgetRecent(meId, id))
+              if (currentRunId === id) setCurrentRunId(null)
+              listHistory().then(setHistoryEntries).catch(() => {})
+            }} />
+
+          {/* Structure: the search line is the block's label, then the
+              category path and the name with its sheets on one line. */}
+          <div className="tpl-search tpl-search-lead">
             <input
               className="tpl-search-input"
               type="search"
-              placeholder='Find by Caltrans sheet or unit: "D89A", "B3-1", "G3"…'
+              placeholder="Find structure: D72B, B3-1, G3…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
@@ -1706,26 +1807,17 @@ export default function App() {
             )}
           </div>
 
-          <div className="job-section-label">Project / Job</div>
-          <div className="job-row">
-            <input placeholder="Project" value={job.project}
-              onChange={(e) => setJob({ ...job, project: e.target.value })} />
-            <input placeholder="Unit" value={job.unit ?? ''} aria-label="Unit"
-              onChange={(e) => setJob({ ...job, unit: e.target.value })} />
-            <input placeholder="Job #" value={job.jobNo}
-              onChange={(e) => setJob({ ...job, jobNo: e.target.value })} />
+          {/* The name is the block's title, its Caltrans sheets beside it.
+              The selector is unchanged; only its place in the panel moved. */}
+          <div className="tpl-head">
+            <StructureSelector templates={templates} selected={selected} path={selector}
+              onBrowse={browseStructures} onSelect={selectClassicTemplate} />
+            {planRefs.length > 0 && (
+              <div className="tpl-plans" title="Caltrans Standard Plan sheets this structure is detailed from">
+                Caltrans {planRefs.join(', ')}
+              </div>
+            )}
           </div>
-
-          <JobWorkspace project={job.project} jobNumber={job.jobNo} template={selected}
-            currentRunId={currentRunId} dirty={needsDraft} refreshKey={historyEntries}
-            onOpen={onOpenRun}
-            onAddStructure={() => browseStructures({})}
-            onExport={() => setJobPackage({ project: job.project, jobNumber: job.jobNo })}
-            onRemoved={(id) => {
-              setRecentTouches(forgetRecent(meId, id))
-              if (currentRunId === id) setCurrentRunId(null)
-              listHistory().then(setHistoryEntries).catch(() => {})
-            }} />
 
           {stdTable && (
             <button className="btn-stdtable" onClick={() => setShowTable(true)}>
@@ -1734,17 +1826,32 @@ export default function App() {
           )}
 
           {schema && selected && baseTemplate(selected) === 'Circular Cage' && (
-            <CageCallout onFill={(fills) => setValues((v) => ({ ...v, ...fills }))} />
+            <CageCallout
+              values={values}
+              edited={editedFields}
+              onPendingChange={onCalloutPending}
+              labels={Object.fromEntries(schema.inputs.map((f) => [f.name, f.label]))}
+              defaults={seedFormValues(schema.inputs)}
+              formatFills={(fills) => formatFills(schema.inputs, fills)}
+              onFill={(fills) => setValues((v) => ({ ...v, ...formatFills(schema.inputs, fills) }))} />
           )}
 
           {schema && (
             <DynamicForm fields={schema.inputs} values={values} onChange={onFieldChange}
+              flagged={calloutFlagged}
               layout={selected ? TEMPLATE_LAYOUTS[baseTemplate(selected)] : undefined} />
           )}
 
-          <button className="btn-generate" onClick={onGenerate} disabled={loading || !schema}>
+          <button className={'btn-generate' + (calloutPending.length > 0 ? ' is-held' : '')} onClick={onGenerate}
+            disabled={loading || !schema || calloutPending.length > 0}
+            title={calloutPending.length > 0 ? 'Confirm the Cage Callout items first' : undefined}>
             {loading ? 'Generating…' : 'Generate detail'}
           </button>
+          {calloutPending.length > 0 && (
+            <div className="generate-held" role="status">
+              Confirm the Cage Callout first: {calloutPending.join(', ')}
+            </div>
+          )}
 
 
         </aside>
@@ -1757,6 +1864,18 @@ export default function App() {
           {detailing && result && (
             <div className="ws-bar">
               <div className="ws-ident">
+                {/* Which job this barlist belongs to stays on screen once the
+                    form folds; it opens the job panel to move between its
+                    structures. */}
+                {(job.project.trim() || job.jobNo.trim()) && (
+                  <button type="button" className="ws-job"
+                    onClick={() => setInputsOpen(true)}
+                    title="Show this job's structures"
+                    aria-label={`Job ${[job.project.trim(), job.jobNo.trim()].filter(Boolean).join(', ')}: show its structures`}>
+                    {[job.project.trim(), job.jobNo.trim() && `Job ${job.jobNo.trim()}`].filter(Boolean).join(' · ')}
+                    {jobUnsaved.length > 0 && <span className="ws-job-unsaved"> · {jobUnsaved.length} unsaved</span>}
+                  </button>
+                )}
                 <span className="ws-structure">{selected}</span>
                 {summaryChips.map((c) => (
                   <span key={c.name} className="ws-chip">{c.text}</span>
@@ -1916,7 +2035,16 @@ export default function App() {
                       setViewIdx((idx + d + views.length) % views.length)
                     return (
                       <div className="diagram-wrap">
-                        <div className="diagram-stage"
+                        {/* Open Cage Callout questions: the drawing is still the
+                            live view of the inputs, but not a confirmed cage. */}
+                        {calloutPending.length > 0 && (
+                          <div className="diagram-unconfirmed" role="status"
+                               data-testid="diagram-unconfirmed"
+                               title={`Open: ${calloutPending.join(', ')}`}>
+                            Unconfirmed — review cage inputs
+                          </div>
+                        )}
+                        <div className={'diagram-stage' + (calloutPending.length > 0 ? ' is-unconfirmed' : '')}
                              onTouchStart={isPhone && multi ? (e) => {
                                const t = e.touches[0]
                                swipeStart.current = { x: t.clientX, y: t.clientY }
@@ -1939,8 +2067,10 @@ export default function App() {
                               <DiagramHotspots
                                 hotspots={view.hotspots}
                                 values={values}
+                                limits={schema ? Object.fromEntries(schema.inputs.map((f) =>
+                                  [f.name, { min: f.min, max: f.max, choices: f.choices }])) : undefined}
                                 onCommit={(field, value) =>
-                                  setValues((v) => ({ ...v, [field]: value }))}
+                                  { setValues((v) => ({ ...v, [field]: value })); markEdited({ [field]: value }) }}
                               />
                             )}
                             {(() => {
@@ -2325,6 +2455,9 @@ export default function App() {
       {showFeedback && <FeedbackReview onClose={() => setShowFeedback(false)} />}
       {showBugs && <BugList onClose={() => setShowBugs(false)} />}
       {showBids && <BidSearchPanel onClose={() => setShowBids(false)} />}
+      {/* admin-only, fails closed with isAdmin; the PRO server enforces it again */}
+      {showFrontDesk && isAdmin && <FrontDeskPanel onClose={() => setShowFrontDesk(false)}
+        onHome={() => { setShowFrontDesk(false); goToTemplates() }} />}
     </div>
   )
 }

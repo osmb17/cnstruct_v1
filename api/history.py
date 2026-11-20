@@ -77,6 +77,8 @@ _TABLES: dict[str, dict[str, str]] = {
         "structure_label":       "TEXT",
         "bid_item":              "TEXT",
         "sub_code":              "TEXT",
+        # Unit as typed with the job (see api/db.py); NULL on older rows.
+        "unit":                  "TEXT",
     },
     "reviews": {
         "id":               "INTEGER PRIMARY KEY AUTOINCREMENT",
@@ -181,9 +183,10 @@ def save_run(
     holding exactly these inputs in one INSERT: it either lands whole or not at
     all, and no existing row (nor its approval) is touched.
     """
-    from api.db import AmbiguousStructure, new_instance_id, pick_saved_row
+    from api.db import AmbiguousStructure, job_unit, new_instance_id, pick_saved_row
     ji = job_info or {}
     project, job_no, detailer = ji.get("Project", ""), ji.get("Job #", ""), ji.get("Detailer", "")
+    unit = job_unit(ji)
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     names = list(dict.fromkeys([template] + (match_templates or [])))
     with _connect() as conn:
@@ -206,11 +209,11 @@ def save_run(
                 """INSERT INTO runs
                    (created_at, template, project, job_number, detailer,
                     inputs_json, mark_count, total_bars, total_weight_lb, source_run_id,
-                    structure_instance_id, duplicated_from)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    structure_instance_id, duplicated_from, unit)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (now, template, project, job_no, detailer, json.dumps(inputs or {}),
                  int(mark_count), int(total_bars), float(total_weight_lb), source_run_id,
-                 new_instance_id(), origin[0]),
+                 new_instance_id(), origin[0], unit or ""),
             )
             return int(cur.lastrowid)
         target = pick_saved_row(candidates, run_id)
@@ -218,21 +221,22 @@ def save_run(
             conn.execute(
                 """UPDATE runs SET created_at = ?, template = ?, detailer = ?, inputs_json = ?,
                        mark_count = ?, total_bars = ?, total_weight_lb = ?,
-                       source_run_id = COALESCE(?, source_run_id)
+                       source_run_id = COALESCE(?, source_run_id),
+                       unit = COALESCE(?, unit)
                    WHERE id = ?""",
                 (now, template, detailer, json.dumps(inputs or {}), int(mark_count),
-                 int(total_bars), float(total_weight_lb), source_run_id, target),
+                 int(total_bars), float(total_weight_lb), source_run_id, unit, target),
             )
             return target
         cur = conn.execute(
             """INSERT INTO runs
                (created_at, template, project, job_number, detailer,
                 inputs_json, mark_count, total_bars, total_weight_lb, source_run_id,
-                structure_instance_id)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                structure_instance_id, unit)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (now, template, project, job_no, detailer, json.dumps(inputs or {}),
              int(mark_count), int(total_bars), float(total_weight_lb), source_run_id,
-             new_instance_id()),
+             new_instance_id(), unit or ""),
         )
         return int(cur.lastrowid)
 
@@ -246,7 +250,7 @@ def set_approved(run_id: int, approved_id: str) -> None:
 _RUN_LIST_COLS = ["id", "created_at", "template", "project", "job_number",
                   "detailer", "mark_count", "total_bars", "total_weight_lb",
                   "structure_instance_id", "structure_label", "bid_item", "sub_code",
-                  "duplicated_from"]
+                  "duplicated_from", "unit"]
 
 
 def list_runs(limit: int = 200) -> list[dict[str, Any]]:
@@ -258,7 +262,10 @@ def list_runs(limit: int = 200) -> list[dict[str, Any]]:
             f"SELECT {', '.join(cols)} FROM runs ORDER BY created_at DESC, id DESC LIMIT ?",
             (limit,),
         ).fetchall()
-    return [dict(zip(cols, row)) for row in rows]
+    out = [dict(zip(cols, row)) for row in rows]
+    for r in out:
+        r["unit"] = r["unit"] or ""     # NULL on rows saved before the column
+    return out
 
 
 def load_run(run_id: int) -> dict[str, Any] | None:
@@ -267,7 +274,7 @@ def load_run(run_id: int) -> dict[str, Any] | None:
             """SELECT id, created_at, template, project, job_number, detailer,
                       inputs_json, mark_count, total_bars, total_weight_lb,
                       source_run_id, approved_id, structure_instance_id, structure_label,
-                      bid_item, sub_code, duplicated_from
+                      bid_item, sub_code, duplicated_from, unit
                FROM runs WHERE id = ?""",
             (run_id,),
         ).fetchone()
@@ -277,7 +284,8 @@ def load_run(run_id: int) -> dict[str, Any] | None:
         "id": row[0],
         "created_at": row[1],
         "template": row[2],
-        "job_info": {"Project": row[3], "Job #": row[4], "Detailer": row[5]},
+        "job_info": {"Project": row[3], "Job #": row[4], "Detailer": row[5],
+                     "Unit": row[17] or ""},
         "inputs": json.loads(row[6] or "{}"),
         "mark_count": row[7],
         "total_bars": row[8],
@@ -309,18 +317,22 @@ def duplicate_run(run_id: int) -> int | None:
         cur = conn.execute(
             """INSERT INTO runs (created_at, template, project, job_number, detailer, inputs_json,
                    mark_count, total_bars, total_weight_lb, source_run_id,
-                   structure_instance_id, duplicated_from, structure_label, bid_item, sub_code)
+                   structure_instance_id, duplicated_from, structure_label, bid_item, sub_code,
+                   unit)
                SELECT ?, template, project, job_number, detailer, inputs_json,
                    mark_count, total_bars, total_weight_lb, source_run_id,
-                   ?, structure_instance_id, '', '', ''
+                   ?, structure_instance_id, '', '', '', unit
                FROM runs WHERE id = ?""",
             (now, new_instance_id(), int(run_id)))
         return int(cur.lastrowid) if cur.rowcount else None
 
 
-def delete_run(run_id: int) -> None:
+def delete_run(run_id: int) -> bool:
+    """Delete a run only if it carries no approval (atomic; see api/db.py)."""
     with _connect() as conn:
-        conn.execute("DELETE FROM runs WHERE id = ?", (run_id,))
+        cur = conn.execute("DELETE FROM runs WHERE id = ? AND COALESCE(approved_id, '') = ''",
+                           (int(run_id),))
+        return cur.rowcount > 0
 
 
 # ── Correction reviews (Dane's barlist corrections, classic + PRO) ────────────

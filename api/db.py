@@ -127,6 +127,10 @@ TABLES: dict[str, dict[str, str]] = {
         "structure_label":       "TEXT",
         "bid_item":              "TEXT",
         "sub_code":              "TEXT",
+        # Unit as typed with the job ("Unit 3", "G2-1"); stored raw, cleaned
+        # by web.job_meta.clean_unit only when printed. NULL on rows saved
+        # before the column existed reads as "".
+        "unit":                  "TEXT",
     },
     "reviews": {
         "id":               "BIGSERIAL PRIMARY KEY",
@@ -478,7 +482,18 @@ def new_instance_id() -> str:
 
 _RUN_COLS = ("id", "created_at", "template", "project", "job_number", "detailer",
              "mark_count", "total_bars", "total_weight_lb", "structure_instance_id",
-             "structure_label", "bid_item", "sub_code", "duplicated_from")
+             "structure_label", "bid_item", "sub_code", "duplicated_from", "unit")
+
+
+def job_unit(job_info) -> str | None:
+    """The Unit a save carries (shared by the Postgres and SQLite stores).
+
+    None when the request has no "Unit" key at all, so an update keeps the
+    stored value (COALESCE) instead of blanking it; "" when the user cleared
+    it. Stored as typed: clean_unit runs on output, not here.
+    """
+    unit = (job_info or {}).get("Unit")
+    return None if unit is None else str(unit)
 
 
 def pick_saved_row(candidates, run_id):
@@ -522,6 +537,7 @@ def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_
     from psycopg2.extras import Json
     ji = job_info or {}
     project, job_no, detailer = ji.get("Project", ""), ji.get("Job #", ""), ji.get("Detailer", "")
+    unit = job_unit(ji)
     names = list(dict.fromkeys([template] + list(match_templates or [])))
     with _conn() as c, c.cursor() as cur:
         cur.execute(
@@ -544,11 +560,11 @@ def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_
             cur.execute(
                 """INSERT INTO runs (clerk_user_id, template, project, job_number, detailer,
                        inputs, mark_count, total_bars, total_weight_lb, source_run_id,
-                       structure_instance_id, duplicated_from)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                       structure_instance_id, duplicated_from, unit)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
                 (user_id, template, project, job_no, detailer, Json(inputs or {}),
                  int(mark_count), int(total_bars), float(total_weight_lb), source_run_id,
-                 new_instance_id(), origin[0]),
+                 new_instance_id(), origin[0], unit or ""),
             )
             return int(cur.fetchone()[0])
         target = pick_saved_row(candidates, run_id)
@@ -556,20 +572,21 @@ def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_
             cur.execute(
                 """UPDATE runs SET created_at = now(), template = %s, detailer = %s, inputs = %s,
                        mark_count = %s, total_bars = %s, total_weight_lb = %s,
-                       source_run_id = COALESCE(%s, source_run_id)
+                       source_run_id = COALESCE(%s, source_run_id),
+                       unit = COALESCE(%s, unit)
                    WHERE id = %s AND clerk_user_id = %s""",
                 (template, detailer, Json(inputs or {}), int(mark_count), int(total_bars),
-                 float(total_weight_lb), source_run_id, target, user_id),
+                 float(total_weight_lb), source_run_id, unit, target, user_id),
             )
             return target
         cur.execute(
             """INSERT INTO runs (clerk_user_id, template, project, job_number, detailer,
                    inputs, mark_count, total_bars, total_weight_lb, source_run_id,
-                   structure_instance_id)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                   structure_instance_id, unit)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
             (user_id, template, project, job_no, detailer, Json(inputs or {}),
              int(mark_count), int(total_bars), float(total_weight_lb), source_run_id,
-             new_instance_id()),
+             new_instance_id(), unit or ""),
         )
         return int(cur.fetchone()[0])
 
@@ -587,7 +604,8 @@ def list_runs(user_id, limit: int = 200):
             # created_at first so an upserted old row floats to the top.
             """SELECT id, to_char(created_at, 'YYYY-MM-DD HH24:MI'), template, project,
                       job_number, detailer, mark_count, total_bars, total_weight_lb,
-                      structure_instance_id, structure_label, bid_item, sub_code, duplicated_from
+                      structure_instance_id, structure_label, bid_item, sub_code, duplicated_from,
+                      COALESCE(unit, '')
                FROM runs WHERE clerk_user_id = %s
                ORDER BY created_at DESC, id DESC LIMIT %s""",
             (user_id, limit),
@@ -601,7 +619,7 @@ def load_run(user_id, run_id):
             """SELECT id, to_char(created_at, 'YYYY-MM-DD HH24:MI'), template, project,
                       job_number, detailer, inputs, mark_count, total_bars, total_weight_lb,
                       source_run_id, approved_id, structure_instance_id, structure_label,
-                      bid_item, sub_code, duplicated_from
+                      bid_item, sub_code, duplicated_from, unit
                FROM runs WHERE id = %s AND clerk_user_id = %s""",
             (run_id, user_id),
         )
@@ -613,7 +631,8 @@ def load_run(user_id, run_id):
         inputs = json.loads(inputs or "{}")
     return {
         "id": row[0], "created_at": row[1], "template": row[2],
-        "job_info": {"Project": row[3], "Job #": row[4], "Detailer": row[5]},
+        "job_info": {"Project": row[3], "Job #": row[4], "Detailer": row[5],
+                     "Unit": row[17] or ""},
         "inputs": inputs or {},
         "mark_count": row[7], "total_bars": row[8], "total_weight_lb": row[9],
         "source_run_id": row[10], "approved_id": row[11],
@@ -641,10 +660,11 @@ def duplicate_run(user_id, run_id):
         cur.execute(
             """INSERT INTO runs (clerk_user_id, template, project, job_number, detailer, inputs,
                    mark_count, total_bars, total_weight_lb, source_run_id,
-                   structure_instance_id, duplicated_from, structure_label, bid_item, sub_code)
+                   structure_instance_id, duplicated_from, structure_label, bid_item, sub_code,
+                   unit)
                SELECT clerk_user_id, template, project, job_number, detailer, inputs,
                    mark_count, total_bars, total_weight_lb, source_run_id,
-                   %s, structure_instance_id, '', '', ''
+                   %s, structure_instance_id, '', '', '', unit
                FROM runs WHERE id = %s AND clerk_user_id = %s RETURNING id""",
             (new_instance_id(), int(run_id), user_id),
         )
@@ -652,9 +672,17 @@ def duplicate_run(user_id, run_id):
         return int(row[0]) if row else None
 
 
-def delete_run(user_id, run_id) -> None:
+def delete_run(user_id, run_id) -> bool:
+    """Delete the caller's run only if it carries no approval, in one statement.
+
+    The approval condition lives in the DELETE itself so a structure approved
+    between the endpoint's check and this call is never removed (TOCTOU).
+    Returns True when a row was deleted.
+    """
     with _conn() as c, c.cursor() as cur:
-        cur.execute("DELETE FROM runs WHERE id = %s AND clerk_user_id = %s", (run_id, user_id))
+        cur.execute("DELETE FROM runs WHERE id = %s AND clerk_user_id = %s"
+                    " AND COALESCE(approved_id, '') = ''", (run_id, user_id))
+        return cur.rowcount > 0
 
 
 # ── Correction reviews (Dane's barlist corrections, classic + PRO) ────────────

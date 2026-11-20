@@ -11,7 +11,7 @@ import type { ReviewDetail, ReviewRowIn, ReviewSummary } from '../api'
 // the diff lines read the same regardless of source.
 const FIELD_LABELS: Record<string, string> = {
   mark: 'Mark', size: 'Size', qty: 'Qty', length: 'Length', shape: 'Shape',
-  bend: 'Bend #', a: 'A', b: 'B', c: 'C', d: 'D', g: 'G', j: 'J', k: 'K',
+  bend: 'Bend #', a: 'A', b: 'B', c: 'C', d: 'D', g: 'G', h: 'H', j: 'J', k: 'K',
   o: 'O', notes: 'Notes',
   BarMark: 'Mark', BarSize: 'Size', Quantity: 'Qty', BendChartType: 'Type',
   DimA: 'A', DimB: 'B', DimC: 'C', DimG: 'G', CutLengthFinal: 'Length',
@@ -96,7 +96,7 @@ export default function ReviewsPanel({ entries, onDelete, onClose }: Props) {
         {entries.length === 0 ? (
           <p className="empty-hint">
             No reviews yet. Generate a barlist and use Review &amp; correct (or edit
-            rows in PRO); every correction and its explanation lands here.
+            rows in Takeoff); every correction and its explanation lands here.
           </p>
         ) : (
           <div className="rv-list">
@@ -104,7 +104,7 @@ export default function ReviewsPanel({ entries, onDelete, onClose }: Props) {
               <div key={e.id} className="rv-entry">
                 <button className="rv-row" onClick={() => toggle(e.id)}>
                   <span className={`rv-source rv-source-${e.source}`}>
-                    {e.source === 'pro' ? 'PRO' : 'Classic'}
+                    {e.source === 'pro' ? 'Takeoff' : 'Standards'}
                   </span>
                   <span className="rv-template">{e.template || '—'}</span>
                   <span className="rv-meta dim">

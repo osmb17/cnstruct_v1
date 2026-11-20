@@ -743,6 +743,7 @@ _HP_BAR_SIZE   = "#5"
 # Notched hoop (T14) geometry constants — confirmed by Dane Rios
 _NOTCH_GRATE_HALF_WIDTH = 18.0   # 3'-0" standard grate ÷ 2
 _NOTCH_CLEARANCE_IN     =  5.0   # clearance from grate edge to notch hoop
+_T14_F_IN               =  6.0   # T14 F, shorter left side (Dane 5-8, fixed)
 
 # ── D72G Table C band ────────────────────────────────────────────────────────
 # Table C - WALL REINFORCEMENT is split into two bands, and the band picks the
@@ -783,6 +784,25 @@ def _s6_total(gut: float) -> float:
     from vistadetail.engine.hooks import bend_reduce
     legs_sum = _HP_TAIL_HOOK + gut + _HP_TAIL_PLAIN + gut + _HP_TAIL_HOOK
     return legs_sum - bend_reduce("shape_4", _HP_BAR_SIZE)
+
+
+# T14 A (the closing tail) has no confirmed source: left blank, not in the
+# stock length (B-G and 3E+3 are Dane-confirmed). Kept visible as a question.
+_T14_A_OPEN = "T14 A (closing tail) unresolved: engineering question; A left blank."
+
+
+def _t14_notes(e: float) -> str:
+    """Notes text for the HP2 (T14) notched hoop row.
+
+    The on-screen table, PDF barlist, CSV and XLSX have no E or F column
+    (only aSa carries every letter), so the variable E and the fixed F
+    reach the shop through this text there. E is shown with its formula in
+    Dane's var(=value) style; C is left to its own column because its rule
+    differs between the box (E - 2") and the expanded top (= T).
+    """
+    return (f"Notched hoops @5\" oc (T14)  "
+            f"E(={fmt_inches(e)}) = Y_ext/2 - 18\"(grate) - 5\"(clr)  "
+            f"F={fmt_inches(_T14_F_IN)}  A=open (engineering question)")
 
 
 def _t14_total(e: float) -> float:
@@ -1434,8 +1454,8 @@ def rule_g2exp_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
             # Box: TWO notch strips (grate centred in Y_exp), each @5" oc across xb
             qty_notch = 2 * _ceil(p.x_bar / 5.0) * n
         hp2_total = _t14_total(e)
-        # T14 fixed legs: B=4", D=8", F=6", G=5"
-        # Display mapping (A,B,C,D,G columns): A=B=4, B=C=E-2, C=D=8, D=E, G=5
+        # T14 fixed legs: B=4", D=8", F=6", G=5". Each value sits on its own
+        # chart letter (Dane 5-8: "outputs B, C, D, E, F, G"); A stays blank.
         log.step(
             f"HP2 notch (L2 direction): qty = {qty_notch} (2 strips × @5oc across xb)  "
             f"E(={fmt_inches(e)}) = Y_exp/2-18\"-5\"  C={fmt_inches(c)}  "
@@ -1444,18 +1464,21 @@ def rule_g2exp_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
         bars.append(BarRow(
             mark="HP2", size="#5", qty=qty_notch, length_in=hp2_total,
             shape="T14",
-            # T14 dims: B=4" C=E-2" D=8" E=notch_dim F=6" G=5" — confirmed by Dane Rios sketches
-            # Display mapping → barlist columns (A | B | C | D | G):
-            leg_a_in=4.0,   # A col → T14 B = 4\" (tab width, fixed)
-            leg_b_in=c,     # B col → T14 C = E-2\" (variable top-of-notch span)
-            leg_c_in=8.0,   # C col → T14 D = 8\" (full height, fixed)
-            leg_d_in=e,     # D col → T14 E = notch depth (variable)
-            leg_g_in=5.0,   # G col → T14 G = 5\" (notch horizontal extent, fixed)
-            # T14 F = 6\" (shorter right leg) — fixed, no barlist column slot
-            notes="Notched hoops @5\" oc (T14)  F=6\"",
+            # T14 chart letters, walking the bar: A closing tail (blank, no
+            # source yet), B inner vertical, C top of the taller box, D right
+            # side, E full bottom, F shorter left side, G top of the left box.
+            # aSa (Pinnacle uses the same letters) exports every one of these.
+            leg_a_in=None,
+            leg_b_in=4.0,   # B = 4" inner vertical (fixed, Dane 5-8)
+            leg_c_in=c,     # C = E - 2" (box); = T on the expanded top
+            leg_d_in=8.0,   # D = 8" right side (fixed) = F + 2"
+            leg_e_in=e,     # E = Y_ext/2 - 18" - 5" (variable)
+            leg_f_in=_T14_F_IN,  # F = 6" left side (fixed)
+            leg_g_in=5.0,   # G = 5" top of the left box (fixed)
+            notes=_t14_notes(e),
             source_rule="rule_g2exp_hoops",
-            review_flag=("T14 C = T and E floored to the inch, calibrated to Ds 8 J "
-                         "— verify next size") if exp_top else "",
+            review_flag=(("T14 C = T and E floored to the inch, calibrated to Ds 8 J "
+                          "— verify next size") if exp_top else ""),
         ))
 
     return bars

@@ -115,7 +115,7 @@ describe('Vista Bids dashboard', () => {
     await screen.findByTestId('opp-1')
     fireEvent.click(screen.getByRole('tab', { name: /^Interested/ }))
     await waitFor(() => expect(listMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ review: 'interested', county: '', sort: 'relevance' })))
+      expect.objectContaining({ review: 'interested', county: '', sort: 'value' })))
     fireEvent.change(screen.getByLabelText(/County/), { target: { value: 'Ventura' } })
     await waitFor(() => expect(listMock).toHaveBeenLastCalledWith(
       expect.objectContaining({ review: 'interested', county: 'Ventura' })))

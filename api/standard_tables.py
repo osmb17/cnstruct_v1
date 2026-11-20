@@ -46,7 +46,6 @@ def _box_culvert(_name: str = "") -> dict[str, Any]:
                 "T1": _in(d["T1"]), "T2": _in(d["T2"]), "T3": _in(d["T3"]),
                 "a": _bars(d["a_s"], d["a_sp"]), "b": _bars(d["b_s"], d["b_sp"]),
                 "e": _bars(d["e_s"], d["e_sp"]), "B": _in(d["B"]),
-                "lblf": f"{d['lblf']} lb/lf",
             },
         })
     return {
@@ -61,7 +60,9 @@ def _box_culvert(_name: str = "") -> dict[str, Any]:
             {"key": "T1", "label": "Roof Slab"}, {"key": "T2", "label": "Wall"},
             {"key": "T3", "label": "Invert Slab"}, {"key": "a", "label": "a bars (slabs)"},
             {"key": "b", "label": "b bars (walls)"}, {"key": "e", "label": "e bars (walls vert)"},
-            {"key": "B", "label": "Dim B"}, {"key": "lblf", "label": "Weight"},
+            # No weight row: Dane 06-05 asked for it out of the selection
+            # popup (it is a plan reference, not something the shop picks by).
+            {"key": "B", "label": "Dim B"},
         ],
         "columns": columns,
     }

@@ -175,12 +175,13 @@ beforeAll(() => {
 const JOB = (project: string, jobNo: string, x: string) => ({
   template: SCHEMA.name,
   inputs: { x_ext_ft: x, y_ext_ft: '4', wall_thick_in: '9', grate_type: '24' },
-  job_info: { Project: project, 'Job #': jobNo, Detailer: 'D' },
+  // The API always returns Unit in job_info ('' when none was typed).
+  job_info: { Project: project, 'Job #': jobNo, Detailer: 'D', Unit: '' },
 })
 const SAVED = [
-  { id: 1, template: SCHEMA.name, project: 'Project A', job_number: '4521', detailer: 'D',
+  { id: 1, template: SCHEMA.name, project: 'Project A', job_number: '4521', detailer: 'D', unit: '',
     created_at: '2026-10-15 09:00', mark_count: 1, total_bars: 1, total_weight_lb: 1 },
-  { id: 2, template: SCHEMA.name, project: 'Project B', job_number: '4522', detailer: 'D',
+  { id: 2, template: SCHEMA.name, project: 'Project B', job_number: '4522', detailer: 'D', unit: '',
     created_at: '2026-10-14 09:00', mark_count: 1, total_bars: 1, total_weight_lb: 1 },
 ]
 
@@ -401,6 +402,25 @@ describe('Classic draft recovery', () => {
     fireEvent.click(within(b).getByRole('button', { name: 'Restore' }))
     await waitFor(() => expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Picker job'))
     expect(screen.queryByRole('heading', { name: 'Caltrans D80 test table' })).toBeNull()       // picker closed by restore
+  })
+
+  it('on a phone, loading the drawing views never scrolls the page past the draft strip', async () => {
+    api.phone = true
+    seed({ key: 'new-phone', baseRunId: null, baseSavedAt: null, job: { detailer: '', project: 'Phone job', jobNo: '' } })
+    api.fetchStandardTable.mockResolvedValue({ template: SCHEMA.name, title: 'Caltrans D80 test table', note: '',
+      axes: [{ key: 'span', label: 'Span', field: 'x_ext_ft', fmt: 'str' }], rows: [{ key: 'r1', label: 'Bars' }],
+      columns: [{ span: 4, values: { r1: '#5' } }] })
+    api.fetchDiagram.mockResolvedValue([...VIEWS, { name: 'Isometric', image: PNG }])   // two views: the strip shows
+    const pageScroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    await mountApp()
+    await screen.findByRole('heading', { name: 'Caltrans D80 test table' })
+    await waitFor(() => expect(document.querySelector('.m-view.is-active')).toBeTruthy())
+    // The strip scrolls sideways itself; scrollIntoView (which also moves the
+    // page to reach a strip below the fold) is never used for it.
+    const intoView = vi.mocked(Element.prototype.scrollIntoView)
+    expect(intoView.mock.contexts.some(el => (el as Element).classList?.contains('m-view'))).toBe(false)
+    expect(pageScroll).not.toHaveBeenCalled()
+    expect((await banner()).textContent).toMatch(/Phone job/)
   })
 })
 

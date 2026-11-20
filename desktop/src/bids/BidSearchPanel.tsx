@@ -153,7 +153,7 @@ export function BidSearchButton({ isAdmin, compact, onOpen }: { isAdmin: boolean
 export default function BidSearchPanel({ onClose }: { onClose: () => void }) {
   const [filter, setFilter] = useState<ReviewFilter>('all')
   const [county, setCounty] = useState('')
-  const [sort, setSort] = useState<SortKey>('relevance')
+  const [sort, setSort] = useState<SortKey>('value')
   const [reload, setReload] = useState(0)
   const [data, setData] = useState<OpportunityList | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -179,7 +179,7 @@ export default function BidSearchPanel({ onClose }: { onClose: () => void }) {
     e.preventDefault()
     const next = zipDraft.trim()
     setZip(next)
-    if (!next && sort === 'distance') setSort('relevance')
+    if (!next && sort === 'distance') setSort('value')
   }
 
   const review = async (o: Opportunity, status: ReviewStatus) => {
@@ -226,7 +226,8 @@ export default function BidSearchPanel({ onClose }: { onClose: () => void }) {
         </label>
         <label>Sort{' '}
           <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-            <option value="relevance">Relevance</option>
+            <option value="value">Biggest rebar job</option>
+            <option value="relevance">Priority</option>
             <option value="deadline">Date</option>
             <option value="distance" disabled={!zip}>Distance{zip ? '' : ' (enter a ZIP)'}</option>
           </select>
@@ -254,7 +255,7 @@ export default function BidSearchPanel({ onClose }: { onClose: () => void }) {
         <button type="submit" className="vb-apply">Apply</button>
         {zip && (
           <button type="button" className="vb-apply" onClick={() => { setZipDraft(''); setZip('')
-            if (sort === 'distance') setSort('relevance') }}>Clear</button>
+            if (sort === 'distance') setSort('value') }}>Clear</button>
         )}
         <label className="vb-check">
           <input type="checkbox" checked={includeUnknown}
@@ -270,6 +271,14 @@ export default function BidSearchPanel({ onClose }: { onClose: () => void }) {
       {data && relevance === 'exclude_unrelated' && (data.counts.excluded ?? 0) > 0 && (
         <p className="vb-muted">{data.counts.excluded} listing{data.counts.excluded === 1 ? '' : 's'} hidden
           as not construction work — switch Scope to "Everything found" to see them.</p>
+      )}
+      {data && (
+        <p className="vb-muted vb-collected" data-testid="vb-collected">
+          {data.last_collected_at
+            ? `Last collected ${data.last_collected_at.slice(0, 10)}. Refreshes about once a day: Caltrans lists and PlanetBids alert emails.`
+            : 'Never collected.'}
+          {sort === 'value' && ' Ranked by published rebar tonnage, then structural concrete: a size ranking, not a profit figure.'}
+        </p>
       )}
       {error && <p className="vb-error" role="alert">{error}</p>}
       {!data && !error && <p className="vb-muted">Loading…</p>}

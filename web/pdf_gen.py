@@ -32,11 +32,117 @@ def _takeoff_maps(bars):
     return sz_qty, sz_lf, sz_wt
 
 
+# Input groups that only take effect while a yes/no mode switch is "yes".
+# Junction "Custom Structural Parameters" (use_custom_params): with the switch
+# at "no" the D91B table drives every bar and these fields keep their form
+# defaults, so printing them names bar sizes, standee and spreader counts that
+# produced nothing on the sheet. Dane struck exactly these off the 2026-09-14
+# junction printout.
+_MODE_GATED_GROUPS: dict[str, str] = {
+    "Custom Structural Parameters": "use_custom_params",
+}
+
+
+def _inactive_mode_fields(template, params_raw: dict) -> set[str]:
+    """Names of inputs whose mode switch is off, the switch included."""
+    off: set[str] = set()
+    for group, switch in _MODE_GATED_GROUPS.items():
+        if str(params_raw.get(switch) or "no").strip().lower() == "yes":
+            continue
+        off |= {f.name for f in template.inputs if f.group == group}
+    return off
+
+
+def page_one_inputs(template, params_raw: dict,
+                    skip: set[str] | None = None) -> list[tuple[str, str, str]]:
+    """(name, label, value) for every input the PDF lists beside the diagram.
+
+    Blank values, names in *skip*, and fields of a mode the user left off are
+    left out; everything else keeps template order.
+    """
+    skip = set(skip or ()) | _inactive_mode_fields(template, params_raw)
+    entries = []
+    for f in template.inputs:
+        if f.name in skip:
+            continue
+        val = params_raw.get(f.name)
+        if val is None or (isinstance(val, str) and not val.strip()):
+            continue
+        lbl = f.label or f.name.replace("_", " ").title()
+        fv = f"{val:g}" if isinstance(val, float) else str(val)
+        entries.append((f.name, lbl, fv))
+    return entries
+
+
+# Page-1 detail height floor (inches) per template. The cap below shrinks the
+# drawing as the barlist grows, and the side list can only ever raise it. The
+# Junction plan printed at 3.0" only because its side list carried the 18
+# inactive custom-mode fields; with those gone it would fall to 2.1" and its
+# Span/D1/D2/L/Hb labels -- the geometry Dane reads off this drawing -- with it.
+# The floor keeps the production scale; no other template moves.
+_DETAIL_MIN_H_IN: dict[str, float] = {
+    "Junction Structure": 3.0,
+}
+
+
+def detail_max_height_in(template_name: str, n_rows: int, side_rows: int) -> float:
+    """Height cap (inches) for the page-1 detail drawing.
+
+    n_rows    -- barlist rows; longer barlists get a shorter drawing so more of
+                 the list fits beside it on sheet 1.
+    side_rows -- rows the side column stacks (pairs when it runs two columns);
+                 the drawing may grow to the height that column takes anyway,
+                 each row being ~0.30" (label + value), up to 4.0".
+    """
+    tier = 3.9 if n_rows <= 6 else 3.0 if n_rows <= 9 else 2.1
+    side_h = min(4.0, side_rows * 0.30)
+    return max(tier, side_h, _DETAIL_MIN_H_IN.get(template_name, 0.0))
+
+
 def takeoff_by_size(bars) -> list[dict]:
     """The material takeoff as rows, smallest size first (same math as make_pdf)."""
     sz_qty, sz_lf, sz_wt = _takeoff_maps(bars)
     return [{"size": s, "bars": sz_qty[s], "lin_ft": sz_lf[s], "weight_lb": sz_wt[s]}
             for s in sorted(sz_wt.keys(), key=lambda s: int(s.lstrip("#")))]
+
+
+def _section_chart(template_name: str, template, params_raw: dict) -> list[tuple[str, str]]:
+    """Table-driven section values printed on page 1 (Dane 06-08: the box
+    culvert's roof / wall / invert thickness and B).  The values come from the
+    same D80/D81 lookups the bar rules use, never a second copy of the table.
+    Any failure leaves the chart out rather than failing the PDF."""
+    try:
+        from vistadetail.engine.schema import fmt_inches as _fi
+        if template_name == "Box Culvert":
+            from vistadetail.engine.rules.box_culvert_rules import d80_section_summary as fn
+        elif template_name == "Double Box Culvert":
+            from vistadetail.engine.rules.double_box_culvert_rules import d81_section_summary as fn
+        else:
+            return []
+        p = template.parse_and_validate(params_raw)
+        return [(label, _fi(v)) for label, v in fn(p)]
+    except Exception:
+        return []
+
+
+def _trim_to_ink(png: bytes, pad_frac: float = 0.03) -> bytes:
+    """The PNG cropped to its drawn content plus a small margin; the original
+    when it cannot be read or is blank."""
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(png)).convert("RGB")
+        gray = im.convert("L").point(lambda v: 255 if v < 245 else 0)
+        box = gray.getbbox()
+        if not box:
+            return png
+        w, h = im.size
+        px, py = int(w * pad_frac), int(h * pad_frac)
+        box = (max(0, box[0] - px), max(0, box[1] - py), min(w, box[2] + px), min(h, box[3] + py))
+        out = io.BytesIO()
+        im.crop(box).save(out, format="PNG")
+        return out.getvalue()
+    except Exception:
+        return png
 
 
 def make_pdf(bars, template_name: str, job_info: dict | None = None,
@@ -270,7 +376,11 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     # Every drawing this structure has, in sheet order: the page-1 detail is the
     # first of them, and the marked-up shop sheets at the back are the whole set.
     _params_diag = diagram_gallery.add_diagram_annotations(params_raw or {})
-    _gallery = diagram_gallery.render_gallery(template_name, _params_diag)
+    # the export set: an old 2D detail a sheet page now covers is left out,
+    # and page 1 shows the first drawing the export keeps (2026-11-15)
+    _gallery = diagram_gallery.export_views(
+        template_name, diagram_gallery.render_gallery(template_name, _params_diag))
+    _headline = diagram_gallery.export_headline(_gallery)
 
     if params_raw and template:
         # Fields the header already says, or that a filled-in ring schedule
@@ -280,16 +390,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         if str(params_raw.get("ring_schedule") or "").strip():
             _skip |= {"ring_spacing_in", "top_zone_len_in", "top_zone_spacing_in"}
 
-        entries = []
-        for f in template.inputs:
-            if f.name in _skip:
-                continue
-            val = params_raw.get(f.name)
-            if val is None or (isinstance(val, str) and not val.strip()):
-                continue
-            lbl = f.label or f.name.replace("_", " ").title()
-            fv  = f"{val:g}" if isinstance(val, float) else str(val)
-            entries.append((f.name, lbl, fv))
+        entries = page_one_inputs(template, params_raw, _skip)
 
         computed = []
         try:
@@ -323,17 +424,26 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                     computed.append((label, _fi(v)))
         except Exception:
             pass
+        computed += _section_chart(template_name, template, params_raw)
 
         # ── Diagram + side column ────────────────────────────────────────────
         # The live diagram already labels its own fields (X, T, ...), so the
         # PDF only lists what the drawing does NOT show: the remaining inputs
         # and the computed geometry, stacked quietly to the left.
-        _diag_png = next((v["png"] for v in _gallery
-                          if v["kind"] == "detail"), None)
+        _diag_png = _headline["png"] if _headline else None
+        if _diag_png and _headline.get("kind") != "detail":
+            # a sheet page carries wide margins for its tags; page 1 has no
+            # tags, so it gets the drawing trimmed to its ink
+            _diag_png = _trim_to_ink(_diag_png)
         if _diag_png:
-            shown = set(getattr(diagram_gen, "_FIELD_LABELS", {})
-                        .get(diagram_gen.diagram_key(template_name, _params_diag),
-                             {}).keys())
+            # the fields the page-1 drawing labels itself: the 2D detail's
+            # label table, or the clickable values of the sheet page shown
+            if _headline.get("kind") == "detail":
+                shown = set(getattr(diagram_gen, "_FIELD_LABELS", {})
+                            .get(diagram_gen.diagram_key(template_name, _params_diag),
+                                 {}).keys())
+            else:
+                shown = {h.get("field") for h in (_headline.get("hotspots") or [])}
             side = ([(l, v) for f, l, v in entries if f not in shown]
                     + computed)
 
@@ -372,11 +482,8 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                 _png_h = _struct.unpack('>I', _diag_png[20:24])[0]
             n = len(bars)
             SIDE_W = (2.6 if two_col else 1.7) * inch if side_flow else 0.0
-            MAX_H = (3.9 if n <= 6 else 3.0 if n <= 9 else 2.1) * inch
-            # The side list sets the height floor anyway — let the diagram
-            # use it (each stacked pair is ~2 lines ≈ 0.30").
-            side_h = ((len(side) + 1) // 2 if two_col else len(side)) * 0.30
-            MAX_H = max(MAX_H, min(4.0 * inch, side_h * inch))
+            side_rows = (len(side) + 1) // 2 if two_col else len(side)
+            MAX_H = detail_max_height_in(template_name, n, side_rows) * inch
             MAX_W = PAGE_W - SIDE_W
             if _png_w and _png_h:
                 ratio = _png_w / _png_h
@@ -435,8 +542,8 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
 
     # ── Barlist — hairline table, only the leg columns actually used ────────
     _ALL_LEGS = [("A", "leg_a_in"), ("B", "leg_b_in"), ("C", "leg_c_in"),
-                 ("D", "leg_d_in"), ("G", "leg_g_in"), ("J", "leg_j_in"),
-                 ("K", "leg_k_in"), ("O", "leg_o_in")]
+                 ("D", "leg_d_in"), ("G", "leg_g_in"), ("H", "leg_h_in"),
+                 ("J", "leg_j_in"), ("K", "leg_k_in"), ("O", "leg_o_in")]
     legs = [(k, a) for k, a in _ALL_LEGS
             if any(getattr(b, a, None) for b in bars)]
     has_bnd = any(b.bend_type for b in bars)
@@ -488,6 +595,24 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         if bar.review_flag:
             ts.append(("BACKGROUND", (0,i),(-1,i), _WARN))
     tbl.setStyle(TableStyle(ts))
+    from vistadetail.engine.schema import is_draft_row
+    _drafts = [bar.mark for bar in bars if is_draft_row(bar)]
+    if _drafts:
+        # DRAFT / NEEDS ENGINEERING REVIEW rows: never fabrication-ready
+        _ban = Table([[Paragraph(
+            "<b>CONTAINS DRAFT ROWS - NOT FOR FABRICATION.</b> Marks "
+            + _esc(", ".join(dict.fromkeys(_drafts)))
+            + " (tinted, flagged DRAFT) carry unverified engineering and need review "
+            "before release.", ParagraphStyle("draftban", fontSize=8.5, leading=10.5,
+                                               textColor=rc.HexColor("#8a1c1c")))]],
+            colWidths=[sum(tbl._colWidths) if getattr(tbl, "_colWidths", None) else None])
+        _ban.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), rc.HexColor("#fde8e8")),
+                                  ("BOX", (0, 0), (-1, -1), 0.8, rc.HexColor("#8a1c1c")),
+                                  ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                                  ("TOPPADDING", (0, 0), (-1, -1), 3),
+                                  ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
+        elems.append(_ban)
+        elems.append(Spacer(1, 0.06*inch))
     elems.append(tbl)
     elems.append(Spacer(1, 0.16*inch))
 
@@ -524,8 +649,14 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         ("LEFTPADDING",   (0,0),(-1,-1), 2),
         ("RIGHTPADDING",  (0,0),(-1,-1), 2),
     ]))
-    elems.append(KeepTogether([Paragraph("MATERIAL TAKEOFF", sect_s),
-                               Spacer(1, 4), wt_tbl]))
+    _held = [b for b in bars if getattr(b, "length_withheld", False)]
+    _takeoff = [Paragraph("MATERIAL TAKEOFF", sect_s), Spacer(1, 4), wt_tbl]
+    if _held:   # withheld cut lengths contribute nothing above: say so, never imply complete
+        _takeoff += [Spacer(1, 3), Paragraph(
+            f"<b>Incomplete:</b> excludes {sum(b.qty for b in _held)} bar(s) in "
+            f"{len(_held)} row(s) whose cut length is WITHHELD pending review "
+            f"(marks {', '.join(b.mark for b in _held)}).", cell_l)]
+    elems.append(KeepTogether(_takeoff))
 
     # ── Shop drawings — every view, one landscape sheet each ────────────────
     # A barlist says what to bend; these say where it goes. Detailers and

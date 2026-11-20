@@ -401,3 +401,99 @@ Small ones on otherwise confirmed templates.
 
 Thanks Dane. Anything you answer, I replace the guess with your rule and the
 flag comes off that row.
+
+---
+
+## Round of 2026-11-10 — what your last notes changed, and what is still yours
+
+**Done from your notes (no answer needed):**
+
+- **G2 horizontals.** Every G2, G2 Expanded and both Tops horizontal is a U with
+  1'-0" legs on each end, bend Type 17 (your 10-23 rule for U-bars whose legs
+  are 1'-0" or longer). None is Type 1. Checked through the barlist, PDF and aSa.
+- **G2 Top sections.** Both Tops keep H-H (the approved drawing, unchanged). Only
+  the Expanded Top shows G-G. No F-F page on either Top.
+- **OL / GOL Type 16 floor Z-bar.** H and K now print as their own columns
+  (H 4'-0", K 3'-1" at L = 7', H = 6'-6") on screen, in the PDF and in aSa, from
+  the same formulas as before. The bar is still marked DRAFT, so it cannot be
+  approved or released until you confirm it.
+- **Junction right angles (JD1R / JD2R, the 2'-0" x 2'-0" bars at the pipe
+  openings).** No longer Type 8. They are now Type 17 with B = C = 2'-0". The
+  cut length (3'-11") did not move.
+- **D80 invert drawing.** T1, H and T3 now read horizontally. Nothing else on the
+  page moved.
+
+**Still your call:**
+
+1. **Junction right angles: 17 or 2?** I used 17 because your 10-23 note made 17
+   the type for every right-angle bar. They carry a review note until you finish
+   the rest of the Junction barlist.
+2. **Type 16 letters.** Our chart notes describe H as the right-side drop and K
+   as the horizontal at the base. The OL/GOL Z-bar reads them the other way
+   round: H = the horizontal run (L + 3" - 3'-3"), K = the vertical rise
+   (H + 6" - 2'-3" - 20"). Which way does your Type 16 chart put H and K? Until
+   you say, the barlist has no Type 16 bend sketch, so it does not draw a guess.
+3. **Box culvert field-bent b-bar.** When the roof tail is "left straight", the
+   wall b-bar goes out as an L marked Type 8. Is that a right angle you also
+   want as 17 (or 2), or is it a real Type 8?
+4. **GT4 curb bar.** D72D Section E-E prints "#4 @ 6"; your GT4 note gave a #5
+   with a 2'-0" tail. Which size?
+
+---
+
+## Wingwall drawings (D84 / D85) — 2026-11-11
+
+These came out of drawing the D84 and D85 pages. None of them changes a bar
+today; each one decides whether a page gets bar tags or stays plain.
+
+**WW-1. Type C end elevation.** D84 draws an end elevation for Types A and B
+only; Type C appears in plan. Is a Type C wingwall's end elevation the same as
+Type A's (flared and sloping)? If yes, the app reuses the Type A view with a
+Type C title. Until then there is no Type C elevation page.
+
+**WW-2. Box-end steel on D84 Sections A-A and B-B.** Those cuts show the steel
+where the wingwall meets the box: #5 @ 8 hoops, #5 Cont Tot 4, #4 @ 12, #8 Tot 7,
+#5 @ 6, #5 Tot 2, #6 @ 4, and Detail X (#4 Tot 3, #4 @ 12). Our A/B/C barlist
+carries none of these bars. Do they go on the wingwall barlist, or on the box
+culvert's? The pages ship untagged until you say.
+
+**WW-3. D85 Type D Section B-B, the bottom "#4 @ 9".** Is that the bent foot of
+the #4 @ 9 verticals that "lap into the RCB slab", or a separate base bar? If it
+is separate, our Type D barlist is missing it. It is the one untagged bar on that
+page.
+
+**WW-4. D85 Type E Half Section A-A / End Elevation.** We could not read which
+drawn bar each leader points at, so this page is not drawn yet:
+- the "k" BARS leader lands on a vertical line, but our k bars are horizontals;
+- on the end elevation, "e BARS" lands on a vertical, but our e bars are the
+  inside-face horizontals;
+- "2-#4 [ ] @ 12 Max" and "#4 HOOPS @ 12 Max" point into the same corner.
+
+Which drawn line is the k bar, which is the e bar, and which is the hoop?
+
+**WW-5. Page name for the main wingwall view.** For Type D the live drawing *is*
+the D85 Type D Elevation, and for Type E it is the longitudinal section, but the
+page is titled "Typical Section" for every type. OK to retitle it per type
+("Type D Elevation", "Type E Longitudinal Section")? This is naming only.
+
+**ENC-1. Pipe encasement steel: three pieces or one closed hoop?** Your Route 118
+(Sand Canyon to Balcom Canyon) barlist bends, per 9" of pipe:
+- one straight #5 top bar, 3'-8";
+- two #5 L-bars, 1'-0" x 2'-5", one down each side.
+
+That is 315 + 630 bars over 234 ft, open at the bottom. The longitudinals are 165 #4 x 20'-0" with
+2'-0" splices ("#4 Total 11" on the section).
+
+Our template writes one closed rectangular hoop instead: Type T1, 3'-4" x 3'-4" for a 44" x 44"
+section with 2" cover, 312 of them, plus 12 longitudinal positions.
+
+Is the three-piece cage (top bar + two L's, nothing under the pipe) your standard for
+encasements, or was Route 118 a special case? Until you say, the encasement drawing has no
+bar tags: we won't draw or tag a closed hoop your own barlist doesn't bend.
+
+**RW-D1. Retaining Wall Type 1 stem-footing dowel.** Our barlist carries a straight dowel
+(CW7) the size and spacing of the c-bars: footing embed + 35db/45db lap. B3-1's section
+draws no separate straight dowel. The only back-face bar entering the footing is the
+hooked one (R = 9"), which we read as the c-bar foot. Is the dowel a separate bar
+that B3-1 just doesn't draw, or is the hooked bar the dowel, with the c-bar lapping it?
+The drawing leaves CW7 untagged until you say.

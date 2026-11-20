@@ -48,6 +48,7 @@ from vistadetail.engine.calculator import (
     generate_barlist,
 )
 from vistadetail.engine.reasoning_logger import ReasoningLogger
+from vistadetail.engine.bend_types import TYPE17_FORM_UNKNOWN
 from vistadetail.engine.templates import (
     TEMPLATE_NAMES,
     TEMPLATE_REGISTRY,
@@ -342,6 +343,9 @@ def classic_evidence_get(evidence_id: str, user: Optional[str] = Depends(require
 
 class CageCalloutRequest(BaseModel):
     text: str
+    # The form's cover / top / bottom clearance, so a stated CAGE size can be
+    # offered back as an exact hole size. Optional; template defaults if absent.
+    current: Optional[dict[str, Any]] = None
 
 
 class SaveRunRequest(BaseModel):
@@ -504,6 +508,12 @@ def _init_db_on_startup() -> None:
         except Exception as exc:  # don't take the API down on a migration hiccup
             import logging
             logging.getLogger("cnstruct").warning("DB init failed: %s", exc)
+    try:                                 # daily Bid Search refresh; never blocks boot
+        from api import bid_collector
+        bid_collector.start()
+    except Exception as exc:
+        import logging
+        logging.getLogger("cnstruct").warning("bid collector not started: %s", exc)
 
 
 @app.get("/api/health")
@@ -648,13 +658,17 @@ def get_template(name: str) -> dict[str, Any]:
     try:
         from web import defaults as _defaults
         secondary = {f.name for f in _defaults.get_secondary_inputs(template)}
+        display_groups = _defaults.DISPLAY_GROUPS.get(template.name, {})
     except Exception:
         secondary = set()
+        display_groups = {}
 
     inputs = []
     for f in template.inputs:
         d = input_field_to_dict(f)
         d["advanced"] = f.name in secondary
+        if f.name in display_groups:            # form grouping only
+            d["group"] = display_groups[f.name]
         inputs.append(d)
 
     return {
@@ -777,7 +791,9 @@ def cage_callout(req: CageCalloutRequest) -> dict[str, Any]:
     text = (req.text or "").strip()
     if len(text) > 2000:
         raise HTTPException(status_code=413, detail="callout too long")
-    return parse_cage_lingo(text)
+    current = {k: v for k, v in (req.current or {}).items()
+               if k in ("cover_in", "top_clear_in", "bot_clear_in")}
+    return parse_cage_lingo(text, current=current)
 
 
 @app.post("/api/generate")
@@ -1283,7 +1299,11 @@ def export_xml_asa(req: GenerateRequest, user: Optional[str] = Depends(require_u
     from web.exporters import make_release_xml
 
     job_info = _stamp_edited({k: v for k, v in (req.job_info or {}).items() if v}, req)
-    xml = make_release_xml(bars, params_raw, template.name, job_info or None)
+    from web.exporters import ReleaseWithheldError
+    try:
+        xml = make_release_xml(bars, params_raw, template.name, job_info or None)
+    except ReleaseWithheldError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     filename = _safe_filename(template.name, "xml", job_info, suffix="asa_release")
     return _record_classic_export(req, Response(
@@ -1331,6 +1351,7 @@ class ExportBarIn(BaseModel):
     leg_g: str = ""
     leg_j: str = ""
     leg_k: str = ""
+    leg_h: str = ""
     leg_o: str = ""
     notes: str = ""
     ref: str = ""
@@ -1373,7 +1394,7 @@ def _bars_from_payload(items: list[ExportBarIn]):
             # must reject the request, not silently become None in a shop row.
             legs = {}
             invalid = False
-            for letter in "abcdgjko":
+            for letter in "abcdghjko":
                 raw = getattr(b, f"leg_{letter}").strip()
                 value = None
                 if raw:
@@ -1448,8 +1469,13 @@ def export_bars(format: str, req: ExportBarsRequest) -> Response:
     if format == "xml-asa":
         from web.exporters import make_release_xml
         filename = _safe_filename(name, "xml", job_info, suffix="asa_release")
+        from web.exporters import ReleaseWithheldError
+        try:
+            asa = make_release_xml(bars, None, name, job_info or None)
+        except ReleaseWithheldError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         return Response(
-            content=make_release_xml(bars, None, name, job_info or None),
+            content=asa,
             media_type="application/xml",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
@@ -1740,6 +1766,30 @@ def history_save(req: SaveRunRequest, user: Optional[str] = Depends(require_user
     return {"id": run_id}
 
 
+def _approval_blockers(bars) -> str:
+    """Why these server-validated rows cannot be approved ("" = they can).
+
+    Owner decision 2026-11-06: a bend type 17 row whose shape names neither
+    form (L or U) blocks approval. Its legs cannot be read without the form,
+    so it must not be released on a flag alone. Every other review flag stays
+    advisory, and export is never blocked (the flag rides on the export).
+    The rows are never changed here.
+    """
+    from vistadetail.engine.schema import is_draft_row
+    drafts = sorted({(b.mark or "").strip() or "(no mark)" for b in bars if is_draft_row(b)})
+    if drafts:
+        return (f"Approval blocked: DRAFT row(s) {', '.join(drafts)} need engineering review "
+                "(unverified geometry or quantity). In Review & Correct, strike each DRAFT row "
+                "and add the confirmed bar, then approve again.")
+    marks = sorted({(b.mark or "").strip() or "(no mark)" for b in bars
+                    if TYPE17_FORM_UNKNOWN in (b.review_flag or "")})
+    if not marks:
+        return ""
+    return (f"Approval blocked: bend type 17 row(s) {', '.join(marks)} have a shape that is "
+            "neither L nor U, so the bend form is unknown. Set the shape to L or U (or change "
+            "the bend type), then approve again.")
+
+
 @app.post("/api/history/approve")
 def history_approve(req: ApproveRunRequest, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
     """Persist the detailer-approved barlist for a saved structure (Phase 1A).
@@ -1755,7 +1805,10 @@ def history_approve(req: ApproveRunRequest, user: Optional[str] = Depends(requir
     if req.bars is None or not req.source_run_id:
         raise HTTPException(status_code=422, detail="Approval needs the reviewed rows and their engine run")
     template = _resolve_template(req.template, req)
-    _export_rows(template, req, user)                       # validation only, raises 422
+    bars, _params = _export_rows(template, req, user)       # validation only, raises 422
+    blocked = _approval_blockers(bars)
+    if blocked:
+        raise HTTPException(status_code=422, detail=blocked)
     match_names = [template.name] + [old for old, new in TEMPLATE_ALIASES.items() if new == template.name]
     from api import history
     try:
@@ -1971,10 +2024,21 @@ def history_delete(run_id: int, user: Optional[str] = Depends(require_user)) -> 
     run = db.load_run(user, run_id) if db.HAS_DB else history.load_run(run_id)
     if run is not None and run.get("approved_id"):
         raise HTTPException(status_code=409, detail=APPROVED_DELETE_REFUSED)
+    # The check above gives the friendly early answer; the DELETE itself also
+    # refuses approved rows, so an approval landing in between is never lost.
     if db.HAS_DB:
-        db.delete_run(user, run_id)
+        deleted = db.delete_run(user, run_id)
     else:
-        history.delete_run(run_id)
+        deleted = history.delete_run(run_id)
+    if deleted is False:
+        # The guarded DELETE removed nothing. If the caller can still see the
+        # row, it is still there because it carries an approval, even when this
+        # re-read is as stale as the first one: refuse (409), never report "ok"
+        # for a row that was not deleted. A row the caller cannot see (another
+        # user's, or missing) keeps the old 200 no-op.
+        after = db.load_run(user, run_id) if db.HAS_DB else history.load_run(run_id)
+        if after is not None:
+            raise HTTPException(status_code=409, detail=APPROVED_DELETE_REFUSED)
     return {"ok": True}
 
 
