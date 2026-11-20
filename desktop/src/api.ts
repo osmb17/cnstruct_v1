@@ -1624,10 +1624,15 @@ async function jobPackageError(res: Response): Promise<Error> {
   return new ApiError(res.status, typeof detail === 'string' ? detail : `${res.status} ${res.statusText}`)
 }
 
-export interface JobPackageRequest { project: string; jobNumber: string; runIds: number[]; detailer?: string }
+export interface JobPackageRequest {
+  project: string; jobNumber: string; runIds: number[]; detailer?: string
+  /** Who the package is for; typed at export and printed on the cover. */
+  customer?: string; shipTo?: string
+}
 
 const jobPackageBody = (r: JobPackageRequest) => JSON.stringify({
   project: r.project, job_number: r.jobNumber, run_ids: r.runIds, detailer: r.detailer ?? '',
+  customer: r.customer ?? '', ship_to: r.shipTo ?? '',
 })
 
 export async function listJobInstances(project: string, jobNumber: string): Promise<JobInstance[]> {

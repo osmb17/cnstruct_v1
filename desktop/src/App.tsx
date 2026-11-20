@@ -359,7 +359,7 @@ export default function App() {
 
   // Job history
   const [showHistory, setShowHistory] = useState(false)
-  const [jobPackage, setJobPackage] = useState<{ project: string; jobNumber: string } | null>(null)
+  const [jobPackage, setJobPackage] = useState<{ project: string; jobNumber: string; ids?: number[] } | null>(null)
   // Generate could not be saved: several instances of this template in the job.
   const [instanceChoice, setInstanceChoice] = useState<{
     template: string; inputs: FormState; ji: Record<string, string>; res: GenerateResult } | null>(null)
@@ -1426,6 +1426,13 @@ export default function App() {
   const currentJobDraft = currentRunId != null
     ? drafts.find(d => d.draft?.key === `run-${currentRunId}`)?.storageKey ?? null : null
   const bannerDrafts = drafts
+  // Unfinished work is not asked about on open: it waits at the top of Saved
+  // Jobs, where opening one closes the list and restores it.
+  const unfinishedWork = draftUser && (bannerDrafts.length > 0 || draftOtherTabs > 0) ? (
+    <DraftBanner part="drafts" drafts={bannerDrafts} currentJobDraft={currentJobDraft} otherTabCount={draftOtherTabs}
+      warning={null} onDismissWarning={() => {}} check={null} onRetryCheck={() => {}}
+      onRestore={(d) => { setShowHistory(false); void restoreDraft(d) }} onDownload={downloadDraft} onDiscard={discardDraft} />
+  ) : null
   // This job's unsaved work outside the visible workspace, for the job panel
   // and the workspace bar: background workspaces of this tab, then drafts kept
   // in this browser. Read at render; the map is a ref but every switch renders.
@@ -1635,6 +1642,7 @@ export default function App() {
             currentId={result ? currentRunId : null}
             onOpenMenu={() => { listHistory().then(setHistoryEntries).catch(() => {}) }}
             onOpenJob={onOpenRun}
+            unfinished={draftUser ? bannerDrafts.length : 0}
             onAllJobs={openHistory} />
         )}
         {/* Business Profile lives in the avatar menu. UserButton needs
@@ -1718,7 +1726,7 @@ export default function App() {
       )}
 
       {mode === 'classic' && draftUser && (
-        <DraftBanner drafts={bannerDrafts} currentJobDraft={currentJobDraft} otherTabCount={draftOtherTabs}
+        <DraftBanner part="notices" drafts={[]} otherTabCount={0}
           warning={draftWarning} onDismissWarning={() => setDraftWarning(null)}
           check={activeCheck} onRetryCheck={() => { if (result) validateRestored(result) }}
           onRestore={restoreDraft} onDownload={downloadDraft} onDiscard={discardDraft} />
@@ -2398,6 +2406,7 @@ export default function App() {
           entries={historyEntries}
           onOpen={onOpenRun}
           onDelete={onDeleteRun}
+          unfinished={unfinishedWork}
           onClose={() => setShowHistory(false)}
         />
       ) : (
@@ -2405,7 +2414,8 @@ export default function App() {
           entries={historyEntries}
           onOpen={onOpenRun}
           onDelete={onDeleteRun}
-          onPackage={(project, jobNumber) => { setShowHistory(false); setJobPackage({ project, jobNumber }) }}
+          onPackage={(project, jobNumber, ids) => { setShowHistory(false); setJobPackage({ project, jobNumber, ids }) }}
+          unfinished={unfinishedWork}
           onClose={() => setShowHistory(false)}
         />
       ))}
@@ -2414,6 +2424,7 @@ export default function App() {
         <JobPackagePanel
           project={jobPackage.project}
           jobNumber={jobPackage.jobNumber}
+          initialIds={jobPackage.ids}
           detailer={job.detailer || profile.detailer_name || ''}
           onOpen={(id) => { setJobPackage(null); onOpenRun(id) }}
           onChanged={() => { listHistory().then(setHistoryEntries).catch(() => {}) }}

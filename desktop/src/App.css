@@ -6246,3 +6246,26 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .tool-short { display: none; }
 .app.is-phone .tool-full { display: none; }
 .app.is-phone .tool-short { display: inline; }
+
+/* ── Saved Jobs: tick rows, export a job ──────────────────────────────────── */
+.history-pick { width: 28px; }
+.history-pick input { width: 16px; height: 16px; cursor: pointer; }
+.history-project { font-weight: 600; }
+.history-table tr.is-picked td { background: var(--cn-app-bg, #efeeea); }
+.history-pickbar {
+  position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px;
+  margin-top: 10px; padding: 10px 0 2px; background: var(--panel);
+  border-top: 1px solid var(--line); font-size: 0.85rem;
+}
+.history-pickbar .history-pick-why { color: #b54708; flex: 1; }
+.history-pickbar > span:first-child { font-weight: 600; margin-right: auto; }
+.history-pickbar .history-pick-why + .btn-open { margin-left: 0; }
+.history-pickbar .btn-open { padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); cursor: pointer; font: inherit; font-size: 0.82rem; }
+.history-pickbar .history-export { background: var(--cn-ink, #1a1a1a); border-color: var(--cn-ink, #1a1a1a); color: #fff; }
+.history-pickbar .history-export:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Unfinished work, listed above the saved jobs instead of asked about. */
+.draft-banner.in-history { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 6px; }
+.draft-banner.in-history .draft-heading { margin: 0; padding: 8px 12px 0; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.recent-jobs-btn { position: relative; }
+.recent-jobs-dot { position: absolute; top: 2px; right: 1px; width: 7px; height: 7px; border-radius: 50%; background: #b54708; }
+.recent-jobs-unfinished { color: #b54708; border-bottom: 1px solid var(--cn-rule, #c9c6bf); }
