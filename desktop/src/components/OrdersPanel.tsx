@@ -174,9 +174,9 @@ export default function OrdersPanel({
                             </button>
                             {proAvailable && (
                               <button className="order-file-chip order-file-pro"
-                                title="Extract this PDF with CnstructPRO"
+                                title="Extract this PDF with Takeoff"
                                 onClick={() => onSendToPro(o.id, f)}>
-                                → PRO
+                                → Takeoff
                               </button>
                             )}
                           </span>

@@ -79,9 +79,10 @@ import './App.css'
 // After App.css on purpose: the phone rules win ties on equal specificity.
 import './mobile.css'
 
+// Standards has no subtitle: the tool tabs already name it.
 const MODE_TITLES: Record<AppMode, string> = {
-  classic: 'Rebar Detail Generator',
-  pro: 'PRO: Upload & Extract',
+  classic: '',
+  pro: 'Takeoff: Upload & Extract',
   cuts: 'Cut Plan: Tags to 60′ Stock',
 }
 
@@ -1092,7 +1093,7 @@ export default function App() {
     try {
       if (!(await proHealthOk())) {
         setProAvailable(false)
-        setError('CnstructPRO backend is not reachable right now.')
+        setError('The Takeoff backend is not reachable right now.')
         return
       }
       const blob = await fetchOrderFileBlob(orderId, file.id)
@@ -1101,7 +1102,7 @@ export default function App() {
       setShowOrders(false)
       changeMode('pro')
     } catch (e) {
-      setError(`Could not send to PRO: ${(e as Error).message}`)
+      setError(`Could not send to Takeoff: ${(e as Error).message}`)
     }
   }
 
@@ -1600,7 +1601,7 @@ export default function App() {
         <button type="button" className="logo" onClick={goToTemplates}
           aria-label="CNSTRUCT: back to the structure templates"
           title="Back to the structure templates">CNSTRUCT</button>
-        <span className="title">{MODE_TITLES[mode]}</span>
+        {MODE_TITLES[mode] && <span className="title">{MODE_TITLES[mode]}</span>}
         {/* Who sees which tool is decided in lib/toolLaunchers.ts. */}
         <ModeSwitch mode={mode} onChange={changeMode}
           launchers={toolLaunchers({ isAdmin, isPhone }, { frontDesk: () => setShowFrontDesk(true) })} />
