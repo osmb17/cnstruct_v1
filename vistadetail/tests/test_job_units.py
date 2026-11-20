@@ -103,7 +103,7 @@ def test_a_unit_with_no_structure_is_unresolved_not_guessed(client):
     board = _declare(client, ("DI 1",))
     u = _unit(board, "DI 1")
     assert u["state"] == "unresolved" and u["structures"] == []
-    assert any("must be confirmed" in t for t in u["open_items"])
+    assert any("nothing is assumed" in t for t in u["open_items"])
     assert board["summary"]["unresolved"] == 1 and board["summary"]["approved_weight_lb"] == 0
 
 

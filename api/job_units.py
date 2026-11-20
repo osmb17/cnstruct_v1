@@ -376,8 +376,7 @@ def board(roster: dict[str, Any], runs: list[dict[str, Any]]) -> dict[str, Any]:
         structures = [_structure(r) for r in by_unit.get(u["label"], [])]
         open_items = list(u["open_items"])
         if not structures:
-            open_items.insert(0, "No structure generated: structure variation and dimensions "
-                                 "must be confirmed from the documents first")
+            open_items.insert(0, "No structure generated yet: nothing is assumed for this unit")
         units.append({**u, "declared": True, "structures": structures,
                       "state": _unit_state(structures), "open_items": open_items})
     for label in sorted(k for k in by_unit if k and k not in declared):

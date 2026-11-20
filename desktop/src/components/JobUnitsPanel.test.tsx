@@ -33,7 +33,7 @@ const BOARD: JobUnitBoard = {
       run_id: 12, structure_instance_id: 'si_b', status: 'draft', row_count: null, weight_lb: null, takeoff: [],
       reason: 'not approved: open it, Review & Correct, then Done', saved_bars: 22, saved_weight_lb: 71.4 })] },
     { ...ROSTER.units[2], declared: true, state: 'unresolved', structures: [],
-      open_items: ['No structure generated: structure variation and dimensions must be confirmed from the documents first'] },
+      open_items: ['No structure generated yet: nothing is assumed for this unit'] },
   ],
   no_unit: [],
   sections: [{ ...ROSTER.sections[0], route_label: 'Manual bars, to be entered in Barlist Inputter',
@@ -91,7 +91,7 @@ describe('JobUnitsPanel', () => {
     expect(within(screen.getByTestId('ju-unit-DI 2')).getByText('Needs review')).toBeTruthy()
     const three = screen.getByTestId('ju-unit-DI 3')
     expect(within(three).getByText('Unresolved')).toBeTruthy()
-    expect(within(three).getByText(/must be confirmed from the documents/)).toBeTruthy()
+    expect(within(three).getByText(/nothing is assumed for this unit/)).toBeTruthy()
     expect(screen.getByTestId('ju-counts').textContent).toMatch(/3 units.*1 approved.*1 need review.*1 unresolved/)
   })
 
