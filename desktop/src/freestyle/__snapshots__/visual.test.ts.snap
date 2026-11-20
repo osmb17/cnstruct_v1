@@ -9903,7 +9903,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "y": 137.8,
     },
     {
-      "h": 22,
+      "h": 35,
       "shade": 0.12,
       "t": "rect",
       "w": 528,
@@ -9921,10 +9921,19 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "y": 165.5,
     },
     {
+      "anchor": "start",
+      "size": 9.5,
+      "t": "text",
+      "text": "Drop inlet top, Type A   5'-6" x 3'-9" opening",
+      "white": true,
+      "x": 50,
+      "y": 178.5,
+    },
+    {
       "anchor": "end",
       "size": 9.5,
       "t": "text",
-      "text": "4 bars   30.64 lb verified",
+      "text": "NEEDS REVIEW   4 bars   30.64 lb verified",
       "white": true,
       "x": 562,
       "y": 165,
@@ -9936,7 +9945,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "Top slab",
       "x": 42,
-      "y": 194,
+      "y": 207,
     },
     {
       "anchor": "end",
@@ -9945,15 +9954,15 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "30.64 lb",
       "x": 566,
-      "y": 194,
+      "y": 207,
     },
     {
       "t": "line",
       "w": 0.9,
       "x1": 42,
       "x2": 570,
-      "y1": 200,
-      "y2": 200,
+      "y1": 213,
+      "y2": 213,
     },
     {
       "anchor": "start",
@@ -9962,7 +9971,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "8",
       "x": 46,
-      "y": 221,
+      "y": 234,
     },
     {
       "anchor": "start",
@@ -9971,7 +9980,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "#3",
       "x": 76,
-      "y": 221,
+      "y": 234,
     },
     {
       "anchor": "start",
@@ -9979,18 +9988,18 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "Straight  mk 301",
       "x": 46,
-      "y": 234,
+      "y": 247,
     },
     {
       "dash": undefined,
       "pts": [
         [
           174,
-          228.6,
+          241.6,
         ],
         [
           234,
-          228.6,
+          241.6,
         ],
       ],
       "t": "poly",
@@ -10004,7 +10013,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "5-6",
       "x": 204,
-      "y": 222.2,
+      "y": 235.2,
     },
     {
       "anchor": "start",
@@ -10012,7 +10021,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "Top mat long way @6oc",
       "x": 314,
-      "y": 225.5,
+      "y": 238.5,
     },
     {
       "anchor": "end",
@@ -10022,7 +10031,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "5-6",
       "x": 486,
-      "y": 225.5,
+      "y": 238.5,
     },
     {
       "anchor": "end",
@@ -10030,7 +10039,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "16.54 lb",
       "x": 566,
-      "y": 225.5,
+      "y": 238.5,
     },
     {
       "gray": true,
@@ -10038,8 +10047,8 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "w": 0.35,
       "x1": 42,
       "x2": 570,
-      "y1": 242,
-      "y2": 242,
+      "y1": 255,
+      "y2": 255,
     },
     {
       "anchor": "start",
@@ -10048,7 +10057,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "10",
       "x": 46,
-      "y": 261,
+      "y": 274,
     },
     {
       "anchor": "start",
@@ -10057,7 +10066,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "#3",
       "x": 76,
-      "y": 261,
+      "y": 274,
     },
     {
       "anchor": "start",
@@ -10065,18 +10074,18 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "Straight  mk 302",
       "x": 46,
-      "y": 274,
+      "y": 287,
     },
     {
       "dash": undefined,
       "pts": [
         [
           174,
-          268.6,
+          281.6,
         ],
         [
           234,
-          268.6,
+          281.6,
         ],
       ],
       "t": "poly",
@@ -10090,7 +10099,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "3-9",
       "x": 204,
-      "y": 262.2,
+      "y": 275.2,
     },
     {
       "anchor": "start",
@@ -10098,7 +10107,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "Top mat short way @6oc",
       "x": 314,
-      "y": 265.5,
+      "y": 278.5,
     },
     {
       "anchor": "end",
@@ -10108,7 +10117,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "3-9",
       "x": 486,
-      "y": 265.5,
+      "y": 278.5,
     },
     {
       "anchor": "end",
@@ -10116,7 +10125,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "14.10 lb",
       "x": 566,
-      "y": 265.5,
+      "y": 278.5,
     },
     {
       "gray": true,
@@ -10124,8 +10133,8 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "w": 0.35,
       "x1": 42,
       "x2": 570,
-      "y1": 282,
-      "y2": 282,
+      "y1": 295,
+      "y2": 295,
     },
     {
       "anchor": "start",
@@ -10134,7 +10143,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "Walls",
       "x": 42,
-      "y": 304,
+      "y": 317,
     },
     {
       "anchor": "end",
@@ -10143,15 +10152,15 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "0.00 lb",
       "x": 566,
-      "y": 304,
+      "y": 317,
     },
     {
       "t": "line",
       "w": 0.9,
       "x1": 42,
       "x2": 570,
-      "y1": 310,
-      "y2": 310,
+      "y1": 323,
+      "y2": 323,
     },
     {
       "anchor": "start",
@@ -10160,7 +10169,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "12",
       "x": 46,
-      "y": 345,
+      "y": 358,
     },
     {
       "anchor": "start",
@@ -10169,7 +10178,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "#4",
       "x": 76,
-      "y": 345,
+      "y": 358,
     },
     {
       "anchor": "start",
@@ -10177,22 +10186,22 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "L bar T1  mk 401",
       "x": 46,
-      "y": 358,
+      "y": 371,
     },
     {
       "dash": undefined,
       "pts": [
         [
           171.15,
-          369.8,
+          382.8,
         ],
         [
           171.15,
-          335,
+          348,
         ],
         [
           292.95,
-          335,
+          348,
         ],
       ],
       "t": "poly",
@@ -10206,7 +10215,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "3-6",
       "x": 232.05,
-      "y": 328.6,
+      "y": 341.6,
     },
     {
       "anchor": "end",
@@ -10216,7 +10225,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "1-0",
       "x": 165.75,
-      "y": 356.6,
+      "y": 369.6,
     },
     {
       "anchor": "start",
@@ -10224,7 +10233,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "Wall verts, hook into top",
       "x": 314,
-      "y": 347.5,
+      "y": 360.5,
     },
     {
       "anchor": "end",
@@ -10232,7 +10241,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "4-5",
       "x": 486,
-      "y": 339,
+      "y": 352,
     },
     {
       "anchor": "end",
@@ -10240,7 +10249,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "or 4-6",
       "x": 486,
-      "y": 351,
+      "y": 364,
     },
     {
       "anchor": "end",
@@ -10249,7 +10258,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "confirm cut",
       "x": 486,
-      "y": 362,
+      "y": 375,
     },
     {
       "anchor": "end",
@@ -10257,7 +10266,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "NEEDS REVIEW",
       "x": 566,
-      "y": 342,
+      "y": 355,
     },
     {
       "anchor": "end",
@@ -10266,7 +10275,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "est. 35.40 lb",
       "x": 566,
-      "y": 354,
+      "y": 367,
     },
     {
       "gray": true,
@@ -10274,8 +10283,8 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "w": 0.35,
       "x1": 42,
       "x2": 570,
-      "y1": 376,
-      "y2": 376,
+      "y1": 389,
+      "y2": 389,
     },
     {
       "anchor": "start",
@@ -10284,7 +10293,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "4",
       "x": 46,
-      "y": 409,
+      "y": 422,
     },
     {
       "anchor": "start",
@@ -10293,7 +10302,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "#4",
       "x": 76,
-      "y": 409,
+      "y": 422,
     },
     {
       "anchor": "start",
@@ -10301,26 +10310,26 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "U bar T2  mk 402",
       "x": 46,
-      "y": 422,
+      "y": 435,
     },
     {
       "dash": undefined,
       "pts": [
         [
           162.1,
-          427.57,
+          440.57,
         ],
         [
           162.1,
-          405.23,
+          418.23,
         ],
         [
           245.9,
-          405.23,
+          418.23,
         ],
         [
           245.9,
-          427.57,
+          440.57,
         ],
       ],
       "t": "poly",
@@ -10334,7 +10343,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "3-9",
       "x": 204,
-      "y": 398.83,
+      "y": 411.83,
     },
     {
       "anchor": "end",
@@ -10344,7 +10353,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "1-0",
       "x": 156.7,
-      "y": 420.6,
+      "y": 433.6,
     },
     {
       "anchor": "start",
@@ -10354,7 +10363,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "1-0",
       "x": 251.3,
-      "y": 420.6,
+      "y": 433.6,
     },
     {
       "anchor": "start",
@@ -10362,7 +10371,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "Opening trim U bars",
       "x": 314,
-      "y": 411.5,
+      "y": 424.5,
     },
     {
       "anchor": "end",
@@ -10370,7 +10379,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "5-7",
       "x": 486,
-      "y": 403,
+      "y": 416,
     },
     {
       "anchor": "end",
@@ -10378,7 +10387,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "or 5-9",
       "x": 486,
-      "y": 415,
+      "y": 428,
     },
     {
       "anchor": "end",
@@ -10387,7 +10396,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "confirm cut",
       "x": 486,
-      "y": 426,
+      "y": 439,
     },
     {
       "anchor": "end",
@@ -10395,7 +10404,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "NEEDS REVIEW",
       "x": 566,
-      "y": 406,
+      "y": 419,
     },
     {
       "anchor": "end",
@@ -10404,7 +10413,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "est. 14.92 lb",
       "x": 566,
-      "y": 418,
+      "y": 431,
     },
     {
       "gray": true,
@@ -10412,8 +10421,8 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "w": 0.35,
       "x1": 42,
       "x2": 570,
-      "y1": 440,
-      "y2": 440,
+      "y1": 453,
+      "y2": 453,
     },
     {
       "anchor": "start",
@@ -10523,7 +10532,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "y": 73.8,
     },
     {
-      "h": 22,
+      "h": 35,
       "shade": 0.12,
       "t": "rect",
       "w": 528,
@@ -10541,10 +10550,19 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "y": 101.5,
     },
     {
+      "anchor": "start",
+      "size": 9.5,
+      "t": "text",
+      "text": "Drop inlet top, Type A   6'-0" x 3'-9" opening",
+      "white": true,
+      "x": 50,
+      "y": 114.5,
+    },
+    {
       "anchor": "end",
       "size": 9.5,
       "t": "text",
-      "text": "4 bars   35.81 lb verified",
+      "text": "NEEDS REVIEW   4 bars   35.81 lb verified",
       "white": true,
       "x": 562,
       "y": 101,
@@ -10556,7 +10574,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "Top slab",
       "x": 42,
-      "y": 130,
+      "y": 143,
     },
     {
       "anchor": "end",
@@ -10565,15 +10583,15 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "35.81 lb",
       "x": 566,
-      "y": 130,
+      "y": 143,
     },
     {
       "t": "line",
       "w": 0.9,
       "x1": 42,
       "x2": 570,
-      "y1": 136,
-      "y2": 136,
+      "y1": 149,
+      "y2": 149,
     },
     {
       "anchor": "start",
@@ -10582,7 +10600,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "9",
       "x": 46,
-      "y": 157,
+      "y": 170,
     },
     {
       "anchor": "start",
@@ -10591,7 +10609,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "#3",
       "x": 76,
-      "y": 157,
+      "y": 170,
     },
     {
       "anchor": "start",
@@ -10599,18 +10617,18 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "Straight  mk 303",
       "x": 46,
-      "y": 170,
+      "y": 183,
     },
     {
       "dash": undefined,
       "pts": [
         [
           174,
-          164.6,
+          177.6,
         ],
         [
           234,
-          164.6,
+          177.6,
         ],
       ],
       "t": "poly",
@@ -10624,7 +10642,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "6-0",
       "x": 204,
-      "y": 158.2,
+      "y": 171.2,
     },
     {
       "anchor": "start",
@@ -10632,7 +10650,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "Top mat long way @6oc",
       "x": 314,
-      "y": 161.5,
+      "y": 174.5,
     },
     {
       "anchor": "end",
@@ -10642,7 +10660,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "6-0",
       "x": 486,
-      "y": 161.5,
+      "y": 174.5,
     },
     {
       "anchor": "end",
@@ -10650,7 +10668,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "20.30 lb",
       "x": 566,
-      "y": 161.5,
+      "y": 174.5,
     },
     {
       "gray": true,
@@ -10658,8 +10676,8 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "w": 0.35,
       "x1": 42,
       "x2": 570,
-      "y1": 178,
-      "y2": 178,
+      "y1": 191,
+      "y2": 191,
     },
     {
       "anchor": "start",
@@ -10668,7 +10686,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "11",
       "x": 46,
-      "y": 197,
+      "y": 210,
     },
     {
       "anchor": "start",
@@ -10677,7 +10695,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "#3",
       "x": 76,
-      "y": 197,
+      "y": 210,
     },
     {
       "anchor": "start",
@@ -10685,18 +10703,18 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "Straight  mk 302",
       "x": 46,
-      "y": 210,
+      "y": 223,
     },
     {
       "dash": undefined,
       "pts": [
         [
           174,
-          204.6,
+          217.6,
         ],
         [
           234,
-          204.6,
+          217.6,
         ],
       ],
       "t": "poly",
@@ -10710,7 +10728,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "3-9",
       "x": 204,
-      "y": 198.2,
+      "y": 211.2,
     },
     {
       "anchor": "start",
@@ -10718,7 +10736,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "Top mat short way @6oc",
       "x": 314,
-      "y": 201.5,
+      "y": 214.5,
     },
     {
       "anchor": "end",
@@ -10728,7 +10746,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "3-9",
       "x": 486,
-      "y": 201.5,
+      "y": 214.5,
     },
     {
       "anchor": "end",
@@ -10736,7 +10754,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "15.51 lb",
       "x": 566,
-      "y": 201.5,
+      "y": 214.5,
     },
     {
       "gray": true,
@@ -10744,8 +10762,8 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "w": 0.35,
       "x1": 42,
       "x2": 570,
-      "y1": 218,
-      "y2": 218,
+      "y1": 231,
+      "y2": 231,
     },
     {
       "anchor": "start",
@@ -10754,7 +10772,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "Walls",
       "x": 42,
-      "y": 240,
+      "y": 253,
     },
     {
       "anchor": "end",
@@ -10763,15 +10781,15 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "0.00 lb",
       "x": 566,
-      "y": 240,
+      "y": 253,
     },
     {
       "t": "line",
       "w": 0.9,
       "x1": 42,
       "x2": 570,
-      "y1": 246,
-      "y2": 246,
+      "y1": 259,
+      "y2": 259,
     },
     {
       "anchor": "start",
@@ -10780,7 +10798,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "14",
       "x": 46,
-      "y": 281,
+      "y": 294,
     },
     {
       "anchor": "start",
@@ -10789,7 +10807,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "#4",
       "x": 76,
-      "y": 281,
+      "y": 294,
     },
     {
       "anchor": "start",
@@ -10797,22 +10815,22 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "L bar T1  mk 403",
       "x": 46,
-      "y": 294,
+      "y": 307,
     },
     {
       "dash": undefined,
       "pts": [
         [
           162.1,
-          303.94,
+          316.94,
         ],
         [
           162.1,
-          272.86,
+          285.86,
         ],
         [
           302,
-          272.86,
+          285.86,
         ],
       ],
       "t": "poly",
@@ -10826,7 +10844,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "4-6",
       "x": 232.05,
-      "y": 266.46,
+      "y": 279.46,
     },
     {
       "anchor": "end",
@@ -10836,7 +10854,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "1-0",
       "x": 156.7,
-      "y": 292.6,
+      "y": 305.6,
     },
     {
       "anchor": "start",
@@ -10844,7 +10862,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "Wall verts, hook into top",
       "x": 314,
-      "y": 283.5,
+      "y": 296.5,
     },
     {
       "anchor": "end",
@@ -10852,7 +10870,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "5-5",
       "x": 486,
-      "y": 275,
+      "y": 288,
     },
     {
       "anchor": "end",
@@ -10860,7 +10878,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "or 5-6",
       "x": 486,
-      "y": 287,
+      "y": 300,
     },
     {
       "anchor": "end",
@@ -10869,7 +10887,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "confirm cut",
       "x": 486,
-      "y": 298,
+      "y": 311,
     },
     {
       "anchor": "end",
@@ -10877,7 +10895,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "NEEDS REVIEW",
       "x": 566,
-      "y": 278,
+      "y": 291,
     },
     {
       "anchor": "end",
@@ -10886,7 +10904,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "est. 50.66 lb",
       "x": 566,
-      "y": 290,
+      "y": 303,
     },
     {
       "gray": true,
@@ -10894,8 +10912,8 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "w": 0.35,
       "x1": 42,
       "x2": 570,
-      "y1": 312,
-      "y2": 312,
+      "y1": 325,
+      "y2": 325,
     },
     {
       "anchor": "start",
@@ -10904,7 +10922,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "4",
       "x": 46,
-      "y": 345,
+      "y": 358,
     },
     {
       "anchor": "start",
@@ -10913,7 +10931,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "#4",
       "x": 76,
-      "y": 345,
+      "y": 358,
     },
     {
       "anchor": "start",
@@ -10921,26 +10939,26 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "U bar T2  mk 402",
       "x": 46,
-      "y": 358,
+      "y": 371,
     },
     {
       "dash": undefined,
       "pts": [
         [
           162.1,
-          363.57,
+          376.57,
         ],
         [
           162.1,
-          341.23,
+          354.23,
         ],
         [
           245.9,
-          341.23,
+          354.23,
         ],
         [
           245.9,
-          363.57,
+          376.57,
         ],
       ],
       "t": "poly",
@@ -10954,7 +10972,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "3-9",
       "x": 204,
-      "y": 334.83,
+      "y": 347.83,
     },
     {
       "anchor": "end",
@@ -10964,7 +10982,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "1-0",
       "x": 156.7,
-      "y": 356.6,
+      "y": 369.6,
     },
     {
       "anchor": "start",
@@ -10974,7 +10992,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "1-0",
       "x": 251.3,
-      "y": 356.6,
+      "y": 369.6,
     },
     {
       "anchor": "start",
@@ -10982,7 +11000,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "Opening trim U bars",
       "x": 314,
-      "y": 347.5,
+      "y": 360.5,
     },
     {
       "anchor": "end",
@@ -10990,7 +11008,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "5-7",
       "x": 486,
-      "y": 339,
+      "y": 352,
     },
     {
       "anchor": "end",
@@ -10998,7 +11016,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "or 5-9",
       "x": 486,
-      "y": 351,
+      "y": 364,
     },
     {
       "anchor": "end",
@@ -11007,7 +11025,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "confirm cut",
       "x": 486,
-      "y": 362,
+      "y": 375,
     },
     {
       "anchor": "end",
@@ -11015,7 +11033,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "NEEDS REVIEW",
       "x": 566,
-      "y": 342,
+      "y": 355,
     },
     {
       "anchor": "end",
@@ -11024,7 +11042,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "t": "text",
       "text": "est. 14.92 lb",
       "x": 566,
-      "y": 354,
+      "y": 367,
     },
     {
       "gray": true,
@@ -11032,8 +11050,8 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "w": 0.35,
       "x1": 42,
       "x2": 570,
-      "y1": 376,
-      "y2": 376,
+      "y1": 389,
+      "y2": 389,
     },
     {
       "anchor": "start",
@@ -11164,7 +11182,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "anchor": "end",
       "size": 9.5,
       "t": "text",
-      "text": "4 bars   43.62 lb verified",
+      "text": "NEEDS REVIEW   4 bars   43.62 lb verified",
       "white": true,
       "x": 562,
       "y": 101,
@@ -11784,7 +11802,7 @@ exports[`units barlist > draws the same sheet as before 1`] = `
       "anchor": "end",
       "size": 9.5,
       "t": "text",
-      "text": "1 bar   191.05 lb verified",
+      "text": "DRAFT   1 bar   191.05 lb verified",
       "white": true,
       "x": 562,
       "y": 101,

@@ -43,6 +43,10 @@ function multiUnit(d: BarlistDoc): BarlistDoc {
   d.bars = [...unit('DI-1', 0, '5-6', '3-9'), ...unit('DI-2', 1, '6-0', '3-9'), ...unit('DI-4A', 2, '6-6', '4-3'),
     bar({ id: 'x1', unit: 'Loose bars', structureId: 'extra', code: '4-60', qty: '13', dims: { L: '22-0' },
       description: 'Additional straight bars. Placement not specified: confirm with the contractor' })]
+  // Entered from the (synthetic) contract documents. DI-4A has none on purpose:
+  // a unit with no verified type or dimensions prints its label and nothing more.
+  d.unitInfo = { 'DI-1': { type: 'Drop inlet top, Type A', dims: "5'-6\" x 3'-9\" opening" },
+    'DI-2': { type: 'Drop inlet top, Type A', dims: "6'-0\" x 3'-9\" opening" } }
   return d
 }
 

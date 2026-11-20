@@ -6,8 +6,8 @@
 // weight are added at the right, weight last. A row is never split across
 // pages; later pages carry a slim header so they hold more rows.
 import {
-  type BarlistDoc, type EvaluatedBar, STATUS_LABEL, type Totals, evaluateBar, formatShop, formatWeight,
-  roundWeight, suggestMarks, totals,
+  type BarlistDoc, type EvaluatedBar, STATUS_LABEL, type Totals, UNIT_STATE_LABEL, evaluateBar, formatShop, formatWeight,
+  roundWeight, suggestMarks, totals, unitState,
 } from './barModel'
 import { type Prim, drawBar, printable, textWidth, wrapText } from './barDrawing'
 
@@ -142,17 +142,30 @@ export function layoutDocument(doc: BarlistDoc, opts: { summary?: boolean; unitP
     if (y + h > BOTTOM) { bodies.push([]); y = NEXT_TOP }
   }
   const page = () => bodies[bodies.length - 1]
+  const groupsHeight = (gs: ReturnType<typeof byStructure>) =>
+    gs.reduce((a, g) => a + (g.name ? HEAD_H : 0) + g.bars.reduce((x, e) => x + rowHeight(e), 0) + 6, 0)
   units.forEach((u, ui) => {
     const groups = byStructure(u.bars)
     if (hasUnits) {
-      // Each fabrication unit is its own list: it starts a page (opts.unitPages) or at least a clear band.
+      const info = doc.unitInfo?.[u.name] ?? {}
+      const about = [info.type, info.dims].map((v) => (v ?? '').trim()).filter(Boolean).join('   ')
+      const bandH = about ? UNIT_H + 13 : UNIT_H
+      const whole = bandH + groupsHeight(groups)
+      // One unit per page when asked. In compact mode units share pages, but a
+      // unit that fits on a page is never split across two, and its band and
+      // closing rule keep its boundary plain.
       if (opts.unitPages && ui > 0 && y > top()) { bodies.push([]); y = NEXT_TOP }
-      need(UNIT_H + (groups[0].name ? HEAD_H : 0) + rowHeight(groups[0].bars[0]))
-      page().push({ t: 'rect', x: L, y: y + 2, w: R - L, h: UNIT_H - 8, shade: 0.12 })
+      else if (!opts.unitPages && y + whole > BOTTOM && whole <= BOTTOM - NEXT_TOP && y > top()) { bodies.push([]); y = NEXT_TOP }
+      need(bandH + (groups[0].name ? HEAD_H : 0) + rowHeight(groups[0].bars[0]))
+      const state = unitState(u.bars)
+      page().push({ t: 'rect', x: L, y: y + 2, w: R - L, h: bandH - 8, shade: 0.12 })
       page().push({ t: 'text', x: L + 8, y: y + 17.5, text: printable(u.name ? `UNIT  ${u.name}` : 'NO UNIT LABEL'), size: 12.5, anchor: 'start', bold: true, white: true })
-      page().push({ t: 'text', x: COL.weight - 4, y: y + 17, text: `${u.bars.length} bar${u.bars.length === 1 ? '' : 's'}   ${formatWeight(verified(u.bars))} lb verified`,
-        size: 9.5, anchor: 'end', white: true })
-      y += UNIT_H
+      if (about) page().push({ t: 'text', x: L + 8, y: y + 30.5, text: printable(about), size: 9.5, anchor: 'start', white: true })
+      const stamp = state === 'approved' && info.approvedAt ? `APPROVED ${info.approvedAt.slice(0, 10)}${info.approvedBy ? ` by ${info.approvedBy}` : ''}`
+        : UNIT_STATE_LABEL[state === 'ready' ? 'draft' : state].toUpperCase()
+      page().push({ t: 'text', x: COL.weight - 4, y: y + 17, size: 9.5, anchor: 'end', white: true,
+        text: printable(`${stamp}   ${u.bars.length} bar${u.bars.length === 1 ? '' : 's'}   ${formatWeight(verified(u.bars))} lb verified`) })
+      y += bandH
     }
     for (const g of groups) {
       need((g.name ? HEAD_H : 0) + rowHeight(g.bars[0]))     // a heading never sits alone at a page foot
@@ -170,6 +183,10 @@ export function layoutDocument(doc: BarlistDoc, opts: { summary?: boolean; unitP
         y += h
       }
       y += 6
+    }
+    if (hasUnits && !opts.unitPages) {
+      page().push({ t: 'line', x1: L, y1: y, x2: R, y2: y, w: 1.4 })
+      y += 12
     }
   })
 

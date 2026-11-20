@@ -100,4 +100,43 @@ describe('fabrication units', () => {
     expect(lines[1].startsWith('DI-1,')).toBe(true)
     expect(lines[lines.length - 1].startsWith('Loose bars,')).toBe(true)
   })
+
+  it('a unit header carries the source label and only the type and dimensions that were entered', () => {
+    const l = layoutDocument(doc, { unitPages: true })
+    expect(texts(l.pages[0])).toEqual(expect.arrayContaining(['UNIT  DI-1', "Drop inlet top, Type A   5'-6\" x 3'-9\" opening"]))
+    const p3 = texts(l.pages[2])
+    expect(p3).toContain('UNIT  DI-4A')
+    expect(p3.some((t) => /Drop inlet|opening/.test(t))).toBe(false)          // nothing invented for a unit with no details
+  })
+
+  it('compact mode shares pages but never splits a unit that fits on one, and closes each unit with a rule', () => {
+    const compact = layoutDocument(doc)
+    const pages = layoutDocument(doc, { unitPages: true })
+    expect(compact.pages.length).toBeLessThan(pages.pages.length)
+    const pageOf = (label: string) => new Set(compact.rows.filter((r) => doc.bars.find((b) => b.id === r.id)!.unit === label).map((r) => r.page))
+    for (const label of ['DI-1', 'DI-2', 'DI-4A', 'Loose bars']) expect(pageOf(label).size).toBe(1)
+    // a heavy rule under every unit, and every unit keeps its own band
+    const closers = compact.pages.flat().filter((p) => p.t === 'line' && p.w === 1.4 && p.x1 === 42 && p.x2 === 570).length
+    expect(closers).toBeGreaterThanOrEqual(4)
+    expect(compact.pages.flatMap(texts).filter((t) => t.startsWith('UNIT  '))).toHaveLength(4)
+    if (out) { mkdirSync(out, { recursive: true }); writeFileSync(`${out}/freestyle_units_compact.pdf`, buildPdf(compact, 'units compact')) }
+  })
+
+  it("each unit's state comes from its own bars: approving one unit does not approve another", async () => {
+    const { unitState, evaluateBar } = await import('./barModel')
+    const d = sampleDoc('units')
+    const loose = (b: (typeof d.bars)[number]) => b.unit === 'Loose bars'
+    d.bars = d.bars.map((b) => (loose(b) ? { ...b, approved: true } : b))
+    d.unitInfo = { ...d.unitInfo, 'Loose bars': { approvedBy: 'tester', approvedAt: '2026-11-19T10:00:00Z' } }
+    const state = (label: string) => unitState(d.bars.filter((b) => b.unit === label).map((b) => evaluateBar(b)))
+    expect(state('Loose bars')).toBe('approved')
+    expect(state('DI-1')).toBe('needs_review')                               // its bent bars are still unconfirmed
+    const l = layoutDocument(d, { unitPages: true })
+    expect(texts(l.pages[3]).some((t) => t.startsWith('APPROVED 2026-11-19 by tester'))).toBe(true)
+    expect(texts(l.pages[0]).some((t) => t.startsWith('NEEDS REVIEW   4 bars'))).toBe(true)
+    expect(l.approved).toBe(false)                                           // the job is not approved because one unit is
+    // editing the approved unit's bar withdraws only that unit's approval
+    d.bars = d.bars.map((b) => (loose(b) ? { ...b, approved: false } : b))
+    expect(state('Loose bars')).toBe('ready')
+  })
 })

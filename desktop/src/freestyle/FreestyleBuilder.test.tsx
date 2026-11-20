@@ -100,6 +100,26 @@ describe('FreestyleBuilder', () => {
     await waitFor(() => expect(screen.getByTestId('fs-save').textContent).toMatch(/^Saved/))
   })
 
+  it('review reasons sit behind one indicator, and a unit is approved on its own', async () => {
+    await newJob()
+    type('Bar code', '3-60'); type('Quantity', '4'); type('Shear length', '6-0'); type('Unit', 'DI-1')
+    expect(screen.getByTestId('fs-why').textContent).toMatch(/How this bar is calculated/)     // nothing to review
+    expect(screen.getByTestId('fs-unit-state-DI-1').textContent).toBe('Ready to approve')
+    fireEvent.submit(screen.getByLabelText('Bar entry'))
+    type('Bar code', '4-60'); type('Quantity', '2'); type('Operation', 'bend'); type('A leg', '1-0'); type('B body', '2-5'); type('G leg', '1-0')
+    type('Unit', 'DI-2')
+    const why = screen.getByTestId('fs-why')
+    expect(why.querySelector('summary')!.textContent).toMatch(/Needs review.*two possible lengths/)
+    expect(why.textContent).toMatch(/cannot be approved for fabrication yet/)                  // the full reason is there on request
+    expect(screen.getByTestId('fs-unit-state-DI-2').textContent).toBe('Needs review')
+    const approve = screen.getAllByRole('button', { name: 'Approve unit' })
+    expect(approve.map((b) => (b as HTMLButtonElement).disabled)).toEqual([false, true])        // DI-1 can be approved, DI-2 cannot
+    fireEvent.click(approve[0])
+    expect(screen.getByTestId('fs-unit-state-DI-1').textContent).toBe('Approved')
+    expect(screen.getByTestId('fs-unit-state-DI-2').textContent).toBe('Needs review')
+    expect((screen.getByRole('button', { name: 'Approve barlist' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('editing an approved bar withdraws the approval', async () => {
     await newJob()
     type('Bar code', '3-60'); type('Quantity', '4'); type('Shear length', '6-0')

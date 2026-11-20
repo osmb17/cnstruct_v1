@@ -7,7 +7,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type Bar, type BarlistDoc, type EvaluatedBar, type JobInfo, type ShapeId, JOB_REQUIRED, STATUS_LABEL,
-  blankBar, barCodeSuggestions, canApprove, codeConfirmed, emptyDoc, evaluateBar, formatFeetInches, formatShop, formatWeight,
+  UNIT_STATE_LABEL, blankBar, barCodeSuggestions, canApprove, codeConfirmed, emptyDoc, isUntouched, unitState, evaluateBar, formatFeetInches, formatShop, formatWeight,
   jobReady, markConflicts, newId, searchShapes,
 } from './barModel'
 import { drawBar } from './barDrawing'
@@ -157,12 +157,30 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
           <input value={bar.mark} onChange={(ev) => onChange({ mark: ev.target.value })} />
         </label>
       </div>
-      {e.spec.bends !== null && show('cut', true)}
-      {e.size !== null && !codeConfirmed(bar.code) && (
-        <span className="fs-msg" data-testid="fs-code-note">Code {bar.code.trim()} is read as #{e.size} Grade {e.grade}. Only 3-60 is confirmed so far; the rest of the shop's code catalog is pending.</span>
-      )}
-      {show('shape', true)}
-      <p className="fs-note">{e.spec.note}</p>
+      {(() => {
+        // One line says what state the bar is in; the reasons open on request,
+        // so they never push the entry fields around.
+        const reviews = e.issues.filter((i) => i.severity === 'review')
+        const codeNote = e.size !== null && !codeConfirmed(bar.code)
+        const cutError = e.issues.find((i) => i.field === 'cut' && i.severity === 'error')
+        return (
+          <>
+            {cutError && <span className="fs-msg fs-error">{cutError.message}</span>}
+            <details className="fs-why" data-testid="fs-why">
+              <summary>
+                {reviews.length > 0
+                  ? <><b className="fs-why-flag">Needs review</b> {e.cutPending ? 'Cut length not confirmed: two possible lengths shown above.' : 'Not approvable yet.'} <u>Why</u></>
+                  : <>How this bar is calculated{codeNote ? ' · code catalog pending' : ''} <u>Details</u></>}
+              </summary>
+              {reviews.map((i) => <p key={i.field + i.message} className="fs-msg fs-review">{i.message}</p>)}
+              {codeNote && (
+                <p className="fs-msg" data-testid="fs-code-note">Code {bar.code.trim()} is read as #{e.size} Grade {e.grade}. Only 3-60 is confirmed so far; the rest of the shop's code catalog is pending.</p>
+              )}
+              <p className="fs-msg">{e.spec.note}</p>
+            </details>
+          </>
+        )
+      })()}
       <div className="fs-entry-actions">
         <label className="fs-approve" title={canApprove(e) ? '' : 'Only a complete, verified bar can be approved.'}>
           <input type="checkbox" checked={e.status === 'approved'} disabled={!canApprove(e)}
@@ -253,7 +271,7 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
       const inUnit = evals.filter((e) => unitOf(e) === unit)
       return [...doc.structures.map((s) => ({ id: s.id as string | null, name: s.name })), { id: null, name: doc.structures.length ? 'Ungrouped' : '' }]
         .map((g) => ({ ...g, bars: inUnit.filter((e) => key(e) === g.id) })).filter((g) => g.bars.length)
-        .map((g, i) => ({ ...g, key: `${unit}|${g.id ?? ''}`, unit: hasUnits && i === 0 ? (unit || 'No unit label') : null, unitBars: inUnit.length }))
+        .map((g, i) => ({ ...g, key: `${unit}|${g.id ?? ''}`, unit: hasUnits && i === 0 ? unit : null, unitEvals: inUnit }))
     })
   }, [doc, evals])
   const ordered = useMemo(() => groups.flatMap((g) => g.bars), [groups])
@@ -322,6 +340,19 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
     if (j < 0 || j >= d.bars.length) return d
     const bars = [...d.bars]; [bars[i], bars[j]] = [bars[j], bars[i]]
     return { ...d, bars }
+  })
+  const setUnitInfo = (unit: string, patch: { type?: string; dims?: string }) =>
+    setDoc((d) => ({ ...d, unitInfo: { ...d.unitInfo, [unit]: { ...d.unitInfo?.[unit], ...patch } } }))
+  /** Approve one unit: its own bars only, and only when every one of them can be. */
+  const approveUnit = (unit: string) => setDoc((d) => {
+    const mine = d.bars.filter((b) => (b.unit ?? '').trim() === unit)
+    if (!mine.length || !mine.map((b) => evaluateBar(b)).filter((e) => e.status !== 'draft').every(canApprove)) return d
+    const at = new Date().toISOString(), by = userName ?? 'staff'
+    return {
+      ...d,
+      bars: d.bars.map((b) => ((b.unit ?? '').trim() === unit && !isUntouched(b) ? { ...b, approved: true, approvedBy: by, approvedAt: at } : b)),
+      unitInfo: { ...d.unitInfo, [unit]: { ...d.unitInfo?.[unit], approvedBy: by, approvedAt: at } },
+    }
   })
   const moveStructure = (id: string, by: number) => setDoc((d) => {
     const i = d.structures.findIndex((s) => s.id === id), j = i + by
@@ -497,7 +528,21 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
                     {groups.map((g) => (
                       <Fragment key={g.key}>
                         {g.unit && (
-                          <tr className="fs-unit"><td colSpan={11}><b>Unit {g.unit}</b><span>{g.unitBars} bar{g.unitBars === 1 ? '' : 's'}</span></td></tr>
+                          <tr className="fs-unit">
+                            <td colSpan={11}>
+                              <b>Unit {g.unit || '(no label)'}</b>
+                              <input aria-label={`Structure type for unit ${g.unit}`} placeholder="Structure type / variation (from the documents)"
+                                value={doc.unitInfo?.[g.unit]?.type ?? ''} onChange={(ev) => setUnitInfo(g.unit as string, { type: ev.target.value })} />
+                              <input aria-label={`Identifying dimensions for unit ${g.unit}`} placeholder="Identifying dimensions"
+                                value={doc.unitInfo?.[g.unit]?.dims ?? ''} onChange={(ev) => setUnitInfo(g.unit as string, { dims: ev.target.value })} />
+                              <span className={`fs-status fs-st-${unitState(g.unitEvals)}`} data-testid={`fs-unit-state-${g.unit}`}>{UNIT_STATE_LABEL[unitState(g.unitEvals)]}</span>
+                              <button type="button" disabled={unitState(g.unitEvals) !== 'ready'}
+                                title={unitState(g.unitEvals) === 'ready' ? '' : 'Every bar in this unit must be complete and verified first.'}
+                                onClick={() => approveUnit(g.unit as string)}>
+                                {unitState(g.unitEvals) === 'approved' ? 'Unit approved' : 'Approve unit'}
+                              </button>
+                            </td>
+                          </tr>
                         )}
                         {g.name && (
                           <tr className="fs-group">
@@ -581,7 +626,11 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
               {[0.75, 1, 1.25, 1.5].map((z) => <option key={z} value={z}>{Math.round(z * 100)}%{z === 1 ? ' (print size)' : ''}</option>)}
             </select></label>
             <label><input type="checkbox" checked={summary} onChange={(ev) => setSummary(ev.target.checked)} /> Weight summary page</label>
-            <label><input type="checkbox" checked={unitPages} onChange={(ev) => setUnitPages(ev.target.checked)} /> Each unit on its own page</label>
+            <label>Units{' '}
+              <select aria-label="Unit printing" value={unitPages ? 'pages' : 'compact'} onChange={(ev) => setUnitPages(ev.target.value === 'pages')}>
+                <option value="pages">One unit per page</option>
+                <option value="compact">Compact (units share pages)</option>
+              </select></label>
             <span className="fs-muted">{layout?.pages.length ?? 0} page{layout?.pages.length === 1 ? '' : 's'}</span>
           </div>
           <div className="fs-pages">

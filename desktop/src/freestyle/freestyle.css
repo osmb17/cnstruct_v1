@@ -152,3 +152,20 @@
 .fs-table tr.fs-unit span { float: right; font-size: 11px; opacity: 0.8; }
 .fs-table:focus { outline: 2px solid var(--fs-accent); outline-offset: -2px; }
 .fs-table { font-size: 12.5px; }
+
+/* review reasons on demand; unit header controls */
+.fs-why { margin: 2px 14px 0; font-size: 12px; }
+.fs-why > summary { cursor: pointer; list-style: none; padding: 5px 0; color: var(--fs-mute); }
+.fs-why > summary::-webkit-details-marker { display: none; }
+.fs-why > summary u { color: var(--fs-accent); margin-left: 4px; }
+.fs-why-flag { display: inline-block; margin-right: 6px; padding: 2px 7px; border-radius: 2px; font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase;
+  background: #fbf2dc; color: var(--cn-warning, #8a5a00); }
+.fs-why p { margin: 0 0 4px; }
+.fs-entry > .fs-msg.fs-error { display: block; padding: 2px 14px; }
+.fs-table tr.fs-unit td { display: table-cell; white-space: nowrap; }
+.fs-table tr.fs-unit input { height: 22px; margin-left: 8px; padding: 0 6px; font: inherit; font-size: 11.5px; width: 210px; border: 1px solid #5a5a5a; border-radius: 2px;
+  background: #2a2a2a; color: #fff; }
+.fs-table tr.fs-unit input::placeholder { color: #9a9a9a; }
+.fs-table tr.fs-unit .fs-status { margin-left: 8px; float: none; opacity: 1; }
+.fs-table tr.fs-unit button { float: right; height: 22px; padding: 0 8px; font: inherit; font-size: 11px; border: 1px solid #fff; border-radius: 2px; background: #fff; color: var(--fs-ink); cursor: pointer; }
+.fs-table tr.fs-unit button:disabled { opacity: 0.4; cursor: default; }

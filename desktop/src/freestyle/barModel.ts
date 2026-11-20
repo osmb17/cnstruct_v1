@@ -201,7 +201,25 @@ export interface JobInfo {
   customer: string; job_name: string; job_number: string; ship_to: string
   reference: string; date: string; detailer: string; notes: string
 }
-export interface BarlistDoc { schema: 1; job: JobInfo; structures: Structure[]; bars: Bar[] }
+/** What the detailer recorded about one fabrication unit. `type` and `dims`
+ *  are entered from the contractor's documents (never generated); the approval
+ *  stamp belongs to this unit alone. */
+export interface UnitInfo { type?: string; dims?: string; approvedBy?: string; approvedAt?: string }
+export interface BarlistDoc { schema: 1; job: JobInfo; structures: Structure[]; bars: Bar[]; unitInfo?: Record<string, UnitInfo> }
+
+export type UnitState = 'draft' | 'needs_review' | 'ready' | 'approved'
+export const UNIT_STATE_LABEL: Record<UnitState, string> = {
+  draft: 'Draft', needs_review: 'Needs review', ready: 'Ready to approve', approved: 'Approved',
+}
+/** A unit's state comes only from its own bars: approved when every one of
+ *  them is approved, ready when every one could be, otherwise held back. */
+export function unitState(bars: EvaluatedBar[]): UnitState {
+  const listed = bars.filter((e) => e.status !== 'draft')
+  if (!listed.length) return 'draft'
+  if (listed.every((e) => e.status === 'approved')) return 'approved'
+  if (listed.every((e) => canApprove(e))) return 'ready'
+  return listed.some((e) => e.status === 'needs_review' || e.status === 'incomplete') ? 'needs_review' : 'draft'
+}
 
 export const JOB_REQUIRED: (keyof JobInfo)[] = ['customer', 'job_name', 'job_number', 'ship_to']
 export const jobReady = (j: JobInfo): boolean => JOB_REQUIRED.every((k) => j[k].trim() !== '')
@@ -300,8 +318,8 @@ export function evaluateBar(bar: Bar, rules: ShopRules = SHOP_CONFIRMED): Evalua
         cutPlain16 = sum
         if (!rules.bentCut && cut16 !== null) {
           cutPending = true
-          review('cut', `Cut length not confirmed by the shop: ${formatFeetInches(cut16)} with the bend deduction, `
-            + `${formatFeetInches(sum)} as the plain sum of the legs. It cannot be approved for fabrication until the rule is confirmed.`)
+          review('cut', `Cut length not confirmed: ${formatFeetInches(cut16)} with the bend deduction, ${formatFeetInches(sum)} as the plain sum of the legs. `
+            + 'The rule depends on the bend type and the shop\'s bend rules are still pending, so this bar cannot be approved for fabrication yet.')
         }
         const per = BEND_DEDUCT_16[1][size]
         for (const d of spec.dims) {
