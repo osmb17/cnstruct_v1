@@ -1732,7 +1732,13 @@ export interface JobRoster {
   units: RosterUnit[]
   sections: RosterSection[]
   source: RosterSource
+  /** Who the job is for, typed by a person. */
+  customer?: string
 }
+
+/** One input of a saved structure, as entered, with the field's own label. */
+export interface UnitDim { field: string; label: string; text: string }
+export interface UnitDims { size: UnitDim[]; height: UnitDim[]; thickness: UnitDim[] }
 
 export interface TakeoffRow { size: string; bars: number; lin_ft: number; weight_lb: number }
 
@@ -1741,6 +1747,7 @@ export interface UnitStructure {
   structure_instance_id: string
   template: string
   structure_label: string
+  dims?: UnitDims
   status: 'approved' | 'stale' | 'draft'
   reason: string
   approved_at: string | null
@@ -1793,6 +1800,7 @@ export interface JobUnitBoard {
   no_unit: UnitStructure[]
   sections: BoardSection[]
   source: RosterSource
+  customer?: string
   summary: JobUnitSummary
 }
 
@@ -1824,6 +1832,40 @@ export async function exportUnitPdf(project: string, jobNumber: string, runId: n
   if (!res.ok) throw await apiError(res)
   const blob = await res.blob()
   const filename = filenameFromDisposition(res.headers.get('Content-Disposition')) ?? 'unit_barlist.pdf'
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+  return filename
+}
+
+/** Relabel a unit (the label only): its structures and approvals follow it. */
+export async function renameJobUnit(project: string, jobNumber: string, unit: string, newLabel: string,
+  revision: number): Promise<JobUnitBoard> {
+  const res = await fetch(`${BASE}/api/jobs/units/rename`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ project, job_number: jobNumber, unit, new_label: newLabel, revision }),
+  })
+  if (!res.ok) throw await apiError(res)
+  return res.json()
+}
+
+/** Download ONE XML holding the selected units, each with its own rows and marks. */
+export async function exportUnitsXml(project: string, jobNumber: string, runIds: number[],
+  detailer = ''): Promise<string> {
+  const res = await fetch(`${BASE}/api/export/units-xml`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ project, job_number: jobNumber, run_ids: runIds, detailer }),
+  })
+  if (!res.ok) throw await apiError(res)
+  const blob = await res.blob()
+  const filename = filenameFromDisposition(res.headers.get('Content-Disposition')) ?? 'units.xml'
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url

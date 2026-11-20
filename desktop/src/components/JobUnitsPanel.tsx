@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ApiError, exportUnitPdf, getJobUnits, saveJobRoster } from '../api'
-import type { BoardUnit, JobRoster, JobUnitBoard, ManualBar, UnitState, UnitStructure } from '../api'
+import { ApiError, exportUnitPdf, exportUnitsXml, getJobUnits, renameJobUnit, saveJobRoster } from '../api'
+import type { BoardUnit, JobRoster, JobUnitBoard, ManualBar, UnitDim, UnitState, UnitStructure } from '../api'
 import { feetInches } from '../lib/feetInches'
 import './JobUnitsPanel.css'
 
@@ -30,6 +30,11 @@ const STRUCT_LABEL: Record<UnitStructure['status'], string> = {
 }
 const SIZES = ['#3', '#4', '#5', '#6', '#7', '#8', '#9', '#10', '#11']
 
+// A structure's own inputs of one kind, as entered ("X 4'-8\" · Y 4'-8\"").
+// One value needs no field label; several keep theirs so they can be told apart.
+const dimText = (dims: UnitDim[] | undefined) => (!dims || dims.length === 0 ? '—'
+  : dims.length === 1 ? dims[0].text : dims.map(d => `${d.label} ${d.text}`).join(' · '))
+
 const lb = (n: number) => `${n.toLocaleString(undefined, { maximumFractionDigits: 1 })} lb`
 
 export default function JobUnitsPanel({ project, jobNumber, detailer, refreshKey, onOpen, onStartUnit, onClose }: Props) {
@@ -40,6 +45,10 @@ export default function JobUnitsPanel({ project, jobNumber, detailer, refreshKey
   const [unitDraft, setUnitDraft] = useState({ label: '', structure: '' })
   const [barDraft, setBarDraft] = useState({ label: '', qty: '', size: '#4', feet: '', inches: '', grade: '', unit: '' })
   const [source, setSource] = useState<{ order: string; subject: string } | null>(null)
+  const [customer, setCustomer] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState<{ unit: string; label: string } | null>(null)
+  // Structures ticked for the one-XML export, in the order they were ticked.
+  const [picked, setPicked] = useState<number[]>([])
 
   // keepMessage: a reload forced by a refused save must not erase why.
   const load = useCallback(async (keepMessage = false) => {
@@ -119,6 +128,39 @@ export default function JobUnitsPanel({ project, jobNumber, detailer, refreshKey
     } }, () => setSource(null))
   }
 
+  function saveCustomer() {
+    if (!board || customer === null) return
+    void store({ ...board.roster, customer: customer.trim() }, () => setCustomer(null))
+  }
+
+  async function rename() {
+    if (!board || !renaming) return
+    const label = renaming.label.trim()
+    if (!label || label === renaming.unit) { setRenaming(null); return }
+    setBusy(true); setDone(null)
+    try {
+      setBoard(await renameJobUnit(project, jobNumber, renaming.unit, label, board.revision))
+      setError(null); setRenaming(null)
+    } catch (e) {
+      const stale = e instanceof ApiError && e.status === 409
+      setError(stale ? (e as Error).message : `Could not rename: ${(e as Error).message}`)
+      if (stale) void load(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function unitsXml() {
+    setBusy(true); setDone(null)
+    try {
+      setDone(`Downloaded ${await exportUnitsXml(project, jobNumber, picked, detailer)}`); setError(null)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function unitPdf(s: UnitStructure) {
     setBusy(true); setDone(null)
     try {
@@ -157,6 +199,26 @@ export default function JobUnitsPanel({ project, jobNumber, detailer, refreshKey
               <span className="ju-state ju-unresolved">{sum.unresolved} unresolved</span>
             </p>
 
+            <section className="ju-source" aria-label="Customer">
+              <h3>Customer</h3>
+              {customer === null ? (
+                <p>
+                  {board.customer ? <strong>{board.customer}</strong> : <span className="dim">No customer name on this job.</span>}
+                  <button type="button" className="ju-link" onClick={() => setCustomer(board.customer ?? '')}>
+                    {board.customer ? 'Edit' : 'Add'}
+                  </button>
+                </p>
+              ) : (
+                <div className="ju-form">
+                  <input aria-label="Customer name" placeholder="Customer name" value={customer} maxLength={120}
+                    onChange={(e) => setCustomer(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') saveCustomer() }} />
+                  <button type="button" disabled={busy} onClick={saveCustomer}>Save</button>
+                  <button type="button" onClick={() => setCustomer(null)}>Cancel</button>
+                </div>
+              )}
+            </section>
+
             <section className="ju-source" aria-label="Source">
               <h3>Source</h3>
               {source === null ? (
@@ -192,13 +254,38 @@ export default function JobUnitsPanel({ project, jobNumber, detailer, refreshKey
                 {board.units.map(u => (
                   <li key={u.label} className={`ju-unit ju-unit-${u.state}`} data-testid={`ju-unit-${u.label}`}>
                     <div className="ju-unit-head">
-                      <span className="ju-label">{u.label}</span>
+                      {renaming?.unit === u.label ? (
+                        <span className="ju-form ju-rename">
+                          <input aria-label={`New label for ${u.label}`} value={renaming.label} maxLength={60} autoFocus
+                            onChange={(e) => setRenaming({ unit: u.label, label: e.target.value })}
+                            onKeyDown={(e) => { if (e.key === 'Enter') void rename(); if (e.key === 'Escape') setRenaming(null) }} />
+                          <button type="button" disabled={busy} onClick={() => void rename()}>Save label</button>
+                          <button type="button" onClick={() => setRenaming(null)}>Cancel</button>
+                        </span>
+                      ) : (
+                        <>
+                          <span className="ju-label">{u.label}</span>
+                          <button type="button" className="ju-link" aria-label={`Edit label of ${u.label}`}
+                            title="Changes the label only: the structure and its approval stay as they are"
+                            onClick={() => setRenaming({ unit: u.label, label: u.label })}>Edit label</button>
+                        </>
+                      )}
                       {u.structure && <span className="dim">{u.structure}</span>}
                       <span className={`ju-state ju-${u.state}`}>{STATE_LABEL[u.state]}</span>
                     </div>
                     {u.structures.map(s => (
                       <div className="ju-structure" key={s.run_id} data-testid={`ju-structure-${s.run_id}`}>
+                        <input type="checkbox" checked={picked.includes(s.run_id)} disabled={s.status !== 'approved'}
+                          aria-label={`Include ${u.label} ${s.template} in the XML`}
+                          title={s.status === 'approved' ? 'Include in the one-XML export' : `Not exportable yet: ${s.reason}`}
+                          onChange={(e) => setPicked(p => (e.target.checked
+                            ? [...p, s.run_id] : p.filter(id => id !== s.run_id)))} />
                         <span className="ju-tpl">{s.structure_label || s.template}</span>
+                        <span className="ju-dims" data-testid={`ju-dims-${s.run_id}`}>
+                          <span><em>Size</em> {dimText(s.dims?.size)}</span>
+                          <span><em>Height</em> {dimText(s.dims?.height)}</span>
+                          <span><em>Wall</em> {dimText(s.dims?.thickness)}</span>
+                        </span>
                         <span className={`ju-state ju-${s.status === 'approved' ? 'approved' : 'needs_review'}`}
                           title={s.reason}>{STRUCT_LABEL[s.status]}</span>
                         <span className="dim ju-numbers">
@@ -236,6 +323,15 @@ export default function JobUnitsPanel({ project, jobNumber, detailer, refreshKey
                   </li>
                 ))}
               </ul>
+              <div className="ju-export" data-testid="ju-export">
+                <span className="dim">
+                  {picked.length === 0 ? 'Tick approved units to export them together.'
+                    : `${picked.length} selected. One XML, each unit with its own rows and marks.`}
+                </span>
+                <button type="button" disabled={busy || picked.length === 0} onClick={() => void unitsXml()}>
+                  Export selected as one XML
+                </button>
+              </div>
               {board.no_unit.length > 0 && (
                 <p className="ju-flag" data-testid="ju-no-unit">
                   {board.no_unit.length} saved structure{board.no_unit.length === 1 ? '' : 's'} in this job

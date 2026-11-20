@@ -53,3 +53,9 @@
   .job-units .ju-actions, .job-units .ju-unit-head .ju-state { margin-left: 0; }
   .job-units .ju-bars { display: block; overflow-x: auto; }
 }
+
+.job-units .ju-dims { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 0.8rem; }
+.job-units .ju-dims em { font-style: normal; color: var(--ink-dim, #667085); margin-right: 3px; }
+.job-units .ju-rename { margin-top: 0; flex: 1 1 260px; }
+.job-units .ju-export { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 10px; font-size: 0.8rem; }
+.job-units .ju-export .dim { margin-right: auto; }

@@ -426,3 +426,144 @@ def test_a_unit_pdf_holds_only_that_units_rows(client):
         ("DI 1", one, len(run1["bars"])), ("DI 2", two, len(run2["bars"]))]
     assert records[0]["approved_id"] != records[1]["approved_id"]
     assert records[0]["artifact_sha256"] != records[1]["artifact_sha256"]
+
+
+# ── Dane's call notes (2026-11-20): dimensions, labels, one XML, customer ─────
+
+def test_each_structure_shows_its_own_size_and_height_as_entered(client):
+    _declare(client)
+    _save(client, "DI 1", A)
+    _save(client, "DI 2", B)
+    board = _board(client)
+    one = _unit(board, "DI 1")["structures"][0]["dims"]
+    two = _unit(board, "DI 2")["structures"][0]["dims"]
+    assert [d["text"] for d in one["size"]] == ["8'-0\""] and [d["text"] for d in one["height"]] == ["5'-0\""]
+    assert [d["text"] for d in two["size"]] == ["10'-0\""] and [d["text"] for d in two["height"]] == ["6'-0\""]
+    assert one["size"][0]["label"] and one["size"][0]["field"] == "wall_width_ft"
+    # This structure has no wall-thickness input: nothing is invented for it.
+    assert one["thickness"] == []
+
+
+def test_dims_never_invent_a_value_the_inputs_do_not_hold():
+    assert job_units.structure_dims("No Such Structure", {"wall_height_ft": 5}) == {
+        "size": [], "height": [], "thickness": []}
+    # An input the save did not carry reads the template's own default (the
+    # value the engine generated with), and a field with no default stays out.
+    from vistadetail.engine.templates import TEMPLATE_REGISTRY
+    fields = {f.name: f for f in TEMPLATE_REGISTRY[TEMPLATE].inputs}
+    dims = job_units.structure_dims(TEMPLATE, {"wall_height_ft": "", "wall_width_ft": None})
+    assert [d["field"] for d in dims["height"]] == (
+        ["wall_height_ft"] if fields["wall_height_ft"].default not in (None, "") else [])
+    top = job_units.structure_dims("G2 Inlet Top", {"x_dim_ft": 5.5})
+    assert [d["label"] for d in top["size"]][0] == "X" and top["size"][0]["text"] == "5'-6\""
+    assert "total_height_ft" not in [d["field"] for d in top["height"]]      # optional, no default
+    # The form saves feet fields as typed text; they read the same as numbers.
+    typed = job_units.structure_dims("G2 Inlet Top", {"x_dim_ft": "7'-2\"", "wall_height_ft": "1'-8\"",
+                                                      "wall_thick_in": 10, "y_dim_ft": "not a length"})
+    assert [(d["label"], d["text"]) for d in typed["size"]] == [("X", "7'-2\"")]
+    assert typed["height"][0]["text"] == "1'-8\"" and typed["thickness"][0]["text"] == '10"'
+
+
+def _rename(client, unit, new_label, revision):
+    return client.post("/api/jobs/units/rename", json={
+        "project": PROJECT, "job_number": JOB_NO, "unit": unit, "new_label": new_label, "revision": revision})
+
+
+def test_renaming_a_unit_moves_its_structure_and_keeps_its_approval(client):
+    rev = _declare(client, sections=[{**EXTRA, "unit": "DI 1"}])["revision"]
+    one, run1 = _save(client, "DI 1", A)
+    two, _ = _save(client, "DI 2", B)
+    approved_id = _approve(client, "DI 1", A, run1, one)["approved_id"]
+    r = _rename(client, "DI 1", "DS-4 Lt", rev)
+    assert r.status_code == 200, r.text
+    board = r.json()
+    assert [u["label"] for u in board["units"]] == ["DS-4 Lt", "DI 2", "DI 3"]
+    renamed = _unit(board, "DS-4 Lt")
+    assert renamed["state"] == "approved" and renamed["structures"][0]["run_id"] == one
+    assert board["sections"][0]["unit"] == "DS-4 Lt"
+    assert _unit(board, "DI 2")["structures"][0]["run_id"] == two
+    run = client.get(f"/api/history/{one}").json()
+    assert run["job_info"]["Unit"] == "DS-4 Lt" and run["approved"]["approved_id"] == approved_id
+    assert _unit_pdf(client, one).status_code == 200
+
+
+def test_a_rename_never_merges_two_units(client):
+    rev = _declare(client)["revision"]
+    _save(client, "DI 1", A)
+    _save(client, "DI 2", B)
+    r = _rename(client, "DI 1", "DI 2", rev)
+    assert r.status_code == 422 and "already in this job" in r.json()["detail"]
+    assert _rename(client, "DI 1", "  ", rev).status_code == 422
+    assert _rename(client, "DI 9", "DI 10", rev).status_code == 404
+    assert _rename(client, "DI 1", "DI 1a", rev + 5).status_code == 409
+    board = _board(client)
+    assert [u["label"] for u in board["units"]] == ["DI 1", "DI 2", "DI 3"]
+    assert len(_unit(board, "DI 1")["structures"]) == 1
+
+
+def _units_xml(client, run_ids):
+    return client.post("/api/export/units-xml", json={"project": PROJECT, "job_number": JOB_NO,
+                                                      "run_ids": run_ids})
+
+
+def test_selected_units_export_as_one_xml_each_with_its_own_rows(client):
+    from xml.etree import ElementTree as ET
+    board = _declare(client)
+    assert _put(client, {**board["roster"], "customer": "Sample Contractor"}, board["revision"]).status_code == 200
+    one, run1 = _save(client, "DI 1", A)
+    two, run2 = _save(client, "DI 2", B)
+    _approve(client, "DI 1", A, run1, one)
+    _approve(client, "DI 2", B, run2, two)
+    r = _units_xml(client, [two, one])
+    assert r.status_code == 200, r.text
+    assert "2_units.xml" in r.headers["Content-Disposition"] and r.headers["X-CNSTRUCT-Evidence-ID"]
+    root = ET.fromstring(r.text)
+    assert root.tag == "job_barlists" and root.get("units") == "2"
+    assert root.get("customer") == "Sample Contractor" and root.get("job_num") == JOB_NO
+    lists = root.findall("barlist")
+    assert [b.find("job").get("unit") for b in lists] == ["DI 2", "DI 1"]      # the order selected
+    for el, run in zip(lists, (run2, run1)):
+        assert [(b.get("mark"), b.get("qty")) for b in el.findall("bar")] == [
+            (b["mark"], str(b["qty"])) for b in run["bars"]]
+        assert el.find("takeoff").get("total_bars") == str(sum(b["qty"] for b in run["bars"]))
+    # Each unit is the same element its own XML export writes: nothing merged.
+    assert len(root.findall("./barlist/takeoff")) == 2 and root.find("takeoff") is None
+
+
+def test_one_xml_is_refused_while_any_selected_unit_is_not_approved(client):
+    _declare(client)
+    one, run1 = _save(client, "DI 1", A)
+    two, _ = _save(client, "DI 2", B)
+    _approve(client, "DI 1", A, run1, one)
+    r = _units_xml(client, [one, two])
+    assert r.status_code == 422
+    assert "DI 2 " in r.json()["detail"] and "DI 1 " not in r.json()["detail"]
+    assert _units_xml(client, []).status_code == 422
+    assert _units_xml(client, [one, one]).status_code == 422
+    assert _units_xml(client, [one]).status_code == 200
+
+
+def test_the_single_unit_xml_is_unchanged_by_the_shared_writer():
+    from types import SimpleNamespace
+    from web.exporters import make_units_xml, make_xml
+    bar = SimpleNamespace(mark="A1", size="#4", qty=3, length_in=120.0, length_ft_in="10'-0\"", shape="Str",
+                          bend_type="", length_withheld=False, review_flag="", notes="",
+                          leg_a_in=None, leg_b_in=None, leg_c_in=None, leg_d_in=None, leg_g_in=None,
+                          leg_j_in=None, leg_h_in=None, leg_k_in=None, leg_o_in=None)
+    single = make_xml([bar], TEMPLATE, {"Project": PROJECT, "Unit": "DI 1"})
+    assert single.startswith('<?xml version="1.0" ?>\n<barlist ')
+    both = make_units_xml([([bar], TEMPLATE, {"Unit": "DI 1"}), ([bar], TEMPLATE, {"Unit": "DI 2"})],
+                          {"Project": PROJECT, "Customer": ""})
+    assert both.count("<barlist ") == 2 and "customer=" not in both
+
+
+def test_the_customer_name_is_kept_on_the_job_and_changes_no_unit(client):
+    board = _declare(client)
+    assert board["customer"] == ""
+    one, run1 = _save(client, "DI 1", A)
+    _approve(client, "DI 1", A, run1, one)
+    r = _put(client, {**board["roster"], "customer": "  Sample\nContractor "}, board["revision"])
+    assert r.status_code == 200, r.text
+    assert r.json()["customer"] == "Sample Contractor" == _board(client)["customer"]
+    assert _unit(_board(client), "DI 1")["state"] == "approved"
+    assert _put(client, {**board["roster"], "customer": "x" * 121}, r.json()["revision"]).status_code == 422

@@ -26,6 +26,7 @@ approves anything.
 from __future__ import annotations
 
 import json
+import re
 from types import SimpleNamespace
 from typing import Any
 
@@ -175,7 +176,29 @@ def clean_roster(raw: Any) -> dict[str, Any]:
         "attachments": attachments,
         "note": _text(src.get("note"), 400, "source note"),
     }
-    return {"version": VERSION, "units": units, "sections": sections, "source": source}
+    return {"version": VERSION, "units": units, "sections": sections, "source": source,
+            # Who the job is for, as the shop names them. Typed by a person,
+            # never read from a document here.
+            "customer": _text(raw.get("customer"), 120, "customer name")}
+
+
+def rename_unit(roster: dict[str, Any], old: str, new: str) -> dict[str, Any]:
+    """The roster with unit `old` relabelled `new`, the manual-bar sections
+    that named it following along. A unit that is only on saved structures
+    (not declared) leaves the roster as it is. Raises RosterError when `new`
+    is empty or already a unit of this job: two units are never merged by a
+    rename."""
+    old, new = unit_key(old), unit_key(new)
+    if not new:
+        raise RosterError("the new unit label is empty")
+    labels = [u["label"] for u in roster.get("units") or []]
+    if new != old and new in labels:
+        raise RosterError(f'unit "{new}" is already in this job')
+    return clean_roster({
+        **roster,
+        "units": [{**u, "label": new} if u["label"] == old else u for u in roster.get("units") or []],
+        "sections": [{**s, "unit": new} if s["unit"] == old else s for s in roster.get("sections") or []],
+    })
 
 
 def empty_roster() -> dict[str, Any]:
@@ -251,6 +274,31 @@ def save(owner: str | None, project: str, job_number: str, roster: dict[str, Any
             conn.execute("UPDATE job_rosters SET roster_json = ?, revision = revision + 1 "
                          "WHERE project = ? AND job_number = ?", (doc, project, job_number))
     return int(revision) + 1
+
+
+def rename_unit_rows(owner: str | None, project: str, job_number: str, old: str, new: str) -> int:
+    """Relabel the saved structures of unit `old` in this job; returns how
+    many. Only the Unit text moves: inputs, rows and approvals are untouched
+    (Unit is not part of an approval)."""
+    old = unit_key(old)
+    from api import db
+    if db.HAS_DB:
+        with db._conn() as c, c.cursor() as cur:
+            cur.execute("SELECT id, COALESCE(unit, '') FROM runs WHERE clerk_user_id = %s "
+                        "AND COALESCE(project, '') = %s AND COALESCE(job_number, '') = %s",
+                        (owner, project, job_number))
+            ids = [int(i) for i, u in cur.fetchall() if unit_key(u) == old]
+            for i in ids:
+                cur.execute("UPDATE runs SET unit = %s WHERE id = %s AND clerk_user_id = %s", (new, i, owner))
+        return len(ids)
+    from api import history
+    with history._connect() as conn:
+        rows = conn.execute("SELECT id, COALESCE(unit, '') FROM runs WHERE COALESCE(project, '') = ? "
+                            "AND COALESCE(job_number, '') = ?", (project, job_number)).fetchall()
+        ids = [int(i) for i, u in rows if unit_key(u) == old]
+        for i in ids:
+            conn.execute("UPDATE runs SET unit = ? WHERE id = ?", (new, i))
+    return len(ids)
 
 
 # ── Which saved row a unit's save lands on ────────────────────────────────────
@@ -329,6 +377,79 @@ def bar_open_items(bar: dict[str, Any]) -> list[str]:
     return out
 
 
+_DIM_SKIP = ("spacing", "cover", "clear", "hook", "lap", "zone", "leg", "return", "foot", "ear",
+             "offset", "below", "above", "min_", "custom")
+_DIM_KINDS = (
+    ("thickness", ("thick",)),
+    ("height", ("height", "design_h", "hb_ft", "cage_depth")),
+    ("size", ("x_dim", "y_dim", "y_expanded", "width", "length", "span", "diameter", "l2_ft",
+              "section_depth", "pipe_dia", "pipe_od", "d1_in", "d2_in")),
+)
+
+
+def _dim_text(name: str, value: Any) -> str | None:
+    from vistadetail.engine.schema import fmt_inches
+    from vistadetail.engine.units import parse_ft_in
+    # The form saves a feet field the way it was typed (5'-6"); the same
+    # parser the generator uses reads it here. Unreadable text shows nothing.
+    if isinstance(value, str) and name.endswith("_ft"):
+        value = parse_ft_in(value)
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
+    if v <= 0:
+        return None
+    if name.endswith("_ft"):
+        return fmt_inches(v * 12.0)
+    if name.endswith("_in"):
+        return f'{v:g}"' if v < 24 else fmt_inches(v)     # a thickness reads 9", a pipe 4'-0"
+    return None
+
+
+def _dim_label(field) -> str:
+    """The short name of an input: "X -- Exterior Width (ft)" reads "X"."""
+    label = re.split(r"\s+(?:--|—)\s+", str(getattr(field, "label", "") or field.name))[0]
+    for unit in ("(ft)", "(in)"):
+        label = label.replace(unit, "")
+    return label.strip() or field.name
+
+
+def structure_dims(template_name: str, inputs: dict[str, Any] | None) -> dict[str, list[dict[str, str]]]:
+    """A saved structure's size, height and wall thickness: each is the list
+    of that structure's own input fields of that kind, with the field's own
+    short label and the value it was generated with. Nothing is computed
+    here; a structure with no such input gets an empty list."""
+    from vistadetail.engine.templates import TEMPLATE_REGISTRY
+    out: dict[str, list[dict[str, str]]] = {"size": [], "height": [], "thickness": []}
+    template = TEMPLATE_REGISTRY.get(template_name)
+    if template is None:
+        return out
+    inputs = inputs or {}
+    for field in template.inputs:
+        name = field.name
+        if any(k in name for k in _DIM_SKIP):
+            continue
+        # The field's own label decides first: several inlets carry their
+        # height in a field NAMED y_dim_ft and labelled "H".
+        label = _dim_label(field)
+        if re.search(r"height|^H\b", label):
+            kind = "height"
+        elif re.search(r"thick|^T\b", label, re.I):
+            kind = "thickness"
+        else:
+            kind = next((k for k, keys in _DIM_KINDS if any(key in name for key in keys)), None)
+        if kind is None:
+            continue
+        # An input the save did not carry was generated at the template's own
+        # default, so that is the value this structure was built with.
+        value = inputs[name] if inputs.get(name) not in (None, "") else getattr(field, "default", None)
+        text = _dim_text(name, value)
+        if text:
+            out[kind].append({"field": name, "label": label, "text": text})
+    return out
+
+
 def _structure(run: dict[str, Any]) -> dict[str, Any]:
     from api import job_package
     ok, reason = job_package.eligibility(run)
@@ -340,6 +461,7 @@ def _structure(run: dict[str, Any]) -> dict[str, Any]:
         "structure_instance_id": run.get("structure_instance_id"),
         "template": run["template"],
         "structure_label": run.get("structure_label") or "",
+        "dims": structure_dims(run["template"], run.get("inputs")),
         "status": "approved" if ok else ("stale" if run.get("approved") else "draft"),
         "reason": reason,
         "approved_at": approved.get("approved_at"), "approved_by": approved.get("approved_by"),
@@ -439,4 +561,5 @@ def board(roster: dict[str, Any], runs: list[dict[str, Any]]) -> dict[str, Any]:
         "note": "Summary only. Fabrication uses each unit's own approved barlist.",
     }
     return {"units": units, "no_unit": no_unit, "sections": sections,
-            "source": roster.get("source") or {}, "summary": summary}
+            "source": roster.get("source") or {}, "customer": roster.get("customer") or "",
+            "summary": summary}

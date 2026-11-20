@@ -10,7 +10,11 @@ const structure = (over: Partial<UnitStructure>): UnitStructure => ({
   run_id: 1, structure_instance_id: 'si_a', template: 'G2 Inlet Top', structure_label: '',
   status: 'approved', reason: 'approved', approved_at: '2026-11-01', approved_by: 'QA', row_count: 7,
   takeoff: [{ size: '#4', bars: 20, lin_ft: 90, weight_lb: 60.1 }], weight_lb: 60.1,
-  saved_bars: 20, saved_weight_lb: 60.1, ...over,
+  saved_bars: 20, saved_weight_lb: 60.1,
+  dims: { size: [{ field: 'x_dim_ft', label: 'X', text: "4'-8\"" }, { field: 'y_dim_ft', label: 'Y', text: "4'-8\"" }],
+    height: [{ field: 'wall_height_ft', label: 'Height', text: "1'-8\"" }],
+    thickness: [{ field: 'wall_thick_in', label: 'Wall', text: '0\'-10"' }] },
+  ...over,
 })
 
 const ROSTER = {
@@ -41,6 +45,7 @@ const BOARD: JobUnitBoard = {
     open_items: ['Not assigned to a unit'],
     bars: [{ ...ROSTER.sections[0].bars[0], weight_lb: 191, open_items: ['grade not stated', 'no bar mark assigned'] }] }],
   source: ROSTER.source,
+  customer: 'Sample Contractor',
   summary: {
     units: 3, approved: 1, needs_review: 1, unresolved: 1, complete: false,
     per_unit: [{ label: 'DI 1', state: 'approved', bars: 20, weight_lb: 60.1 },
@@ -61,6 +66,10 @@ beforeEach(() => {
   respond = (c) => {
     if (c.url.startsWith('/api/jobs/units?')) return Response.json(BOARD)
     if (c.url === '/api/jobs/units') return Response.json({ ...BOARD, revision: BOARD.revision + 1, roster: c.body.roster })
+    if (c.url === '/api/jobs/units/rename') return Response.json({ ...BOARD, revision: BOARD.revision + 1,
+      units: BOARD.units.map(u => (u.label === c.body.unit ? { ...u, label: c.body.new_label } : u)) })
+    if (c.url === '/api/export/units-xml') return new Response('<job_barlists/>', {
+      headers: { 'Content-Disposition': 'attachment; filename="T-1001_Sample_1_units.xml"' } })
     if (c.url === '/api/export/unit-pdf') return new Response('%PDF', {
       headers: { 'Content-Disposition': 'attachment; filename="T-1001_DI_1_G2_Inlet_Top.pdf"' } })
     return new Response('nope', { status: 500 })
@@ -160,6 +169,60 @@ describe('JobUnitsPanel', () => {
     await screen.findByTestId('ju-unit-DI 3')
     fireEvent.click(screen.getByRole('button', { name: 'Add a structure to DI 3' }))
     expect(props.onStartUnit).toHaveBeenCalledWith('DI 3')
+  })
+
+  it('shows size, height and wall thickness for each structure, as entered', async () => {
+    open()
+    const dims = await screen.findByTestId('ju-dims-11')
+    expect(dims.textContent).toContain(`Size X 4'-8" · Y 4'-8"`)
+    expect(dims.textContent).toContain(`Height 1'-8"`)
+    expect(dims.textContent).toContain(`Wall 0'-10"`)
+  })
+
+  it('shows a dash, never a guess, where a structure has no such input', async () => {
+    respond = () => Response.json({ ...BOARD, units: [{ ...BOARD.units[0],
+      structures: [structure({ run_id: 11, dims: { size: [], height: [], thickness: [] } })] }] })
+    open()
+    expect((await screen.findByTestId('ju-dims-11')).textContent).toBe('Size —Height —Wall —')
+  })
+
+  it('edits a unit label in place and sends only the label', async () => {
+    open()
+    await screen.findByTestId('ju-unit-DI 2')
+    fireEvent.click(screen.getByRole('button', { name: 'Edit label of DI 2' }))
+    fireEvent.change(screen.getByLabelText('New label for DI 2'), { target: { value: 'DS-4 Lt' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save label' }))
+    await screen.findByTestId('ju-unit-DS-4 Lt')
+    const sent = calls.find(c => c.url === '/api/jobs/units/rename')!
+    expect(sent.body).toEqual({ project: 'Sample Rd Storm Drain', job_number: 'T-1001', unit: 'DI 2',
+      new_label: 'DS-4 Lt', revision: 3 })
+    expect(calls.some(c => c.method === 'PUT')).toBe(false)
+  })
+
+  it('exports the ticked approved units as one XML and cannot tick a draft', async () => {
+    open()
+    await screen.findByTestId('ju-unit-DI 1')
+    const exportBtn = screen.getByRole('button', { name: 'Export selected as one XML' }) as HTMLButtonElement
+    expect(exportBtn.disabled).toBe(true)
+    expect((screen.getByLabelText('Include DI 2 G2 Inlet Top in the XML') as HTMLInputElement).disabled).toBe(true)
+    fireEvent.click(screen.getByLabelText('Include DI 1 G2 Inlet Top in the XML'))
+    fireEvent.click(exportBtn)
+    await screen.findByText(/Downloaded T-1001_Sample_1_units.xml/)
+    const sent = calls.find(c => c.url === '/api/export/units-xml')!
+    expect(sent.body).toEqual({ project: 'Sample Rd Storm Drain', job_number: 'T-1001', run_ids: [11], detailer: 'QA' })
+  })
+
+  it('shows the customer name and saves an edit to it without touching the units', async () => {
+    open()
+    const section = await screen.findByRole('region', { name: 'Customer' })
+    expect(within(section).getByText('Sample Contractor')).toBeTruthy()
+    fireEvent.click(within(section).getByRole('button', { name: 'Edit' }))
+    fireEvent.change(screen.getByLabelText('Customer name'), { target: { value: 'Sample Builders' } })
+    fireEvent.click(within(section).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.some(c => c.method === 'PUT')).toBe(true))
+    const put = calls.find(c => c.method === 'PUT')!
+    expect(put.body.roster.customer).toBe('Sample Builders')
+    expect(put.body.roster.units).toEqual(ROSTER.units)
   })
 
   it('formats lengths in feet and inches', () => {

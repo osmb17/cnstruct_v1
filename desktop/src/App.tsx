@@ -264,6 +264,30 @@ export default function App() {
     setSelected(name)
     refreshDrafts()
   }
+  // Another unit of the SAME structure starts clean (Dane, 2026-11-20): the
+  // form goes back to the structure's defaults and the previous unit's
+  // barlist, review and saved-row link are dropped from the workspace, so
+  // nothing of the unit just finished is carried into the next one. The
+  // previous unit itself is untouched: it is already saved on its own row.
+  function startCleanUnit(unit: string, project = job.project, jobNo = job.jobNo) {
+    persistRef.current()
+    classicRequest.current += 1
+    pendingRestore.current = null
+    const nextJob = { ...job, project, jobNo, unit }
+    setJob(nextJob)
+    setLoading(false); setOpeningJob(false); setError(null); setReviewNotice('')
+    setResult(null); setViews([]); setViewIdx(0); setEdited(false); setInputsOpen(true)
+    setReviewing(false); setReviewId(null); setRaySeed(null); setApproval(null)
+    setTagPinned(null); setTagHover(null); setDiagFull(false); setMarkSheet(false); setExportOpen(false)
+    lastGenInputs.current = null; setPrevInputs(null)
+    reviewDraft.current = false; reviewDraftState.current = null
+    setDraftCheck(null); setReviewSeed(null); setCurrentRunId(null)
+    const seed = variantSeed(selected)
+    const seededValues = schema ? { ...seedFormValues(schema.inputs), ...(seed ?? {}) } : {}
+    loadValues(seededValues)
+    draftMeta.current = { ...freshDraftMeta(), baseline: { template: selected, values: seededValues,
+      project, jobNo, unit } }
+  }
   // Find-by-sheet search (Dane 7-14): type a Caltrans page number or unit name
   // and pick the structure without knowing our template names.
   const [tplIndex, setTplIndex] = useState<TemplateIndexEntry[]>([])
@@ -1754,6 +1778,13 @@ export default function App() {
             <input placeholder="Job #" value={job.jobNo} aria-label="Job number"
               onChange={(e) => setJob({ ...job, jobNo: e.target.value })} />
           </div>
+          {selected && (result || currentRunId !== null) && (
+            <button type="button" className="job-next-unit"
+              title="Keeps Project and Job #, clears the Unit, the inputs and the barlist on screen. The unit you just finished stays saved."
+              onClick={() => startCleanUnit('')}>
+              Next unit: clean form
+            </button>
+          )}
 
           <JobWorkspace project={job.project} jobNumber={job.jobNo} template={selected}
             currentRunId={currentRunId} dirty={needsDraft} refreshKey={historyEntries}
@@ -2420,10 +2451,11 @@ export default function App() {
           refreshKey={historyEntries}
           onOpen={(id) => { setJobUnits(null); onOpenRun(id) }}
           onStartUnit={(label) => {
-            // Only the label moves: the server keeps a unit's save on that
-            // unit's own row, so the structure open now is never overwritten.
+            // The label moves and the form starts clean. The server keeps a
+            // unit's save on that unit's own row, so the structure open now
+            // is never overwritten.
             setJobUnits(null)
-            setJob(j => ({ ...j, project: jobUnits.project, jobNo: jobUnits.jobNumber, unit: label }))
+            startCleanUnit(label, jobUnits.project, jobUnits.jobNumber)
           }}
           onClose={() => setJobUnits(null)}
         />

@@ -2126,6 +2126,118 @@ def export_unit_pdf(req: UnitPdfRequest, user: Optional[str] = Depends(require_u
                              "X-CNSTRUCT-Evidence-ID": record_id})
 
 
+class UnitRenameRequest(BaseModel):
+    """Relabel one unit of a job (the label only)."""
+    project: str = ""
+    job_number: str = ""
+    unit: str = ""
+    new_label: str = Field(default="", max_length=60)
+    revision: int = 0
+
+
+@app.post("/api/jobs/units/rename")
+def job_units_rename(req: UnitRenameRequest, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Change a unit's label on the job's unit list and on that unit's saved
+    structures. Inputs, rows and approvals are untouched. Refused when the new
+    label is already a unit of this job: a rename never merges two units."""
+    from api import job_units
+    board = _job_unit_board(user, req.project, req.job_number)
+    old, new = job_units.unit_key(req.unit), job_units.unit_key(req.new_label)
+    labels = [u["label"] for u in board["units"]]
+    if not old or old not in labels:
+        raise HTTPException(status_code=404, detail=f'No unit "{old}" in this job')
+    if not new:
+        raise HTTPException(status_code=422, detail="The new unit label is empty")
+    if new == old:
+        return board
+    if new in labels:
+        raise HTTPException(status_code=422, detail=f'Unit "{new}" is already in this job. '
+                            "Two units are not merged by renaming one.")
+    try:
+        roster = job_units.rename_unit(board["roster"], old, new)
+        if roster != board["roster"] or req.revision != board["revision"]:
+            job_units.save(user, req.project, req.job_number, roster, req.revision)
+    except job_units.RosterError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except job_units.StaleRoster as exc:
+        raise HTTPException(status_code=409, detail="This job's unit list was changed somewhere else. "
+                            "Reload it, then make the change again.") from exc
+    job_units.rename_unit_rows(user, req.project, req.job_number, old, new)
+    return _job_unit_board(user, req.project, req.job_number)
+
+
+class UnitsXmlRequest(BaseModel):
+    """Several saved structures of one job, exported together as one XML."""
+    project: str = ""
+    job_number: str = ""
+    run_ids: list[int] = Field(default_factory=list, max_length=200)
+    detailer: str = ""
+
+
+@app.post("/api/export/units-xml")
+def export_units_xml(req: UnitsXmlRequest, user: Optional[str] = Depends(require_user)) -> Response:
+    """ONE XML holding the selected units of a job. Each unit is its own
+    <barlist>: exactly its approved rows with its own bar marks, in the order
+    selected; nothing is merged or renumbered across units. Refused, naming
+    every problem, unless each selected structure's approval is current.
+    Writes a "units_export" audit record."""
+    from api import classic_evidence as evidence, job_package, job_units
+    from api import profile as profile_store
+    from web.exporters import make_units_xml
+
+    if not req.run_ids:
+        raise HTTPException(status_code=422, detail="Pick at least one unit to export")
+    if len(set(req.run_ids)) != len(req.run_ids):
+        raise HTTPException(status_code=422, detail="A structure is selected twice")
+    detailer = req.detailer.strip() or profile_store.get_profile(user).get("detailer_name") or ""
+    units, bodies, problems = [], [], []
+    for run_id in req.run_ids:
+        run = _load_structure(user, run_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail=f"No run with id {run_id}")
+        ji = run.get("job_info") or {}
+        if (ji.get("Project") or "") != req.project or (ji.get("Job #") or "") != req.job_number:
+            raise HTTPException(status_code=422, detail="A selected structure belongs to a different job")
+        name = " ".join(x for x in (ji.get("Unit") or "", run["template"]) if x)
+        ok, reason = job_package.eligibility(run)
+        if not ok:
+            problems.append(f"{name}: {reason}")
+            continue
+        approved = run["approved"]
+        template = _resolve_template(run["template"])
+        try:
+            bars, _record = evidence.resolve(
+                user, template.name, run["inputs"], approved["source_run_id"],
+                approved["source_input_revision"], approved["rows"],
+                context={"Project": req.project, "Job #": req.job_number})
+        except (ValueError, TypeError, OverflowError) as exc:
+            problems.append(f"{name}: {exc}")
+            continue
+        info = {"Project": req.project, "Unit": ji.get("Unit") or "", "Job #": req.job_number,
+                "Detailer": detailer}
+        units.append((bars, template.name, {k: v for k, v in info.items() if v}))
+        bodies.append({"run_id": int(run["id"]), "structure_instance_id": run.get("structure_instance_id"),
+                       "unit": ji.get("Unit") or "", "template": template.name,
+                       "approved_id": approved["approved_id"], "source_run_id": approved["source_run_id"],
+                       "row_count": len(bars)})
+    if problems:
+        raise HTTPException(status_code=422, detail="No XML: not every selected unit is approved. "
+                            + "; ".join(problems))
+    roster, _rev = job_units.load(user, req.project, req.job_number)
+    job = {"Project": req.project, "Job #": req.job_number, "Customer": roster.get("customer") or "",
+           "Detailer": detailer}
+    xml = make_units_xml(units, job)
+    sha = hashlib.sha256(xml.encode("utf-8")).hexdigest()
+    record_id = evidence.digest(["units_export", bodies, sha])
+    evidence.append(user, [evidence.event(
+        "units_export", id=record_id, job={"Project": req.project, "Job #": req.job_number},
+        artifact_sha256=sha, media_type="application/xml", units=bodies)])
+    stem = "_".join(x for x in (_filename_part(req.job_number), _filename_part(req.project)) if x) or "job"
+    return Response(content=xml, media_type="application/xml",
+                    headers={"Content-Disposition": f'attachment; filename="{stem}_{len(units)}_units.xml"',
+                             "X-CNSTRUCT-Evidence-ID": record_id})
+
+
 APPROVED_DELETE_REFUSED = ("This structure has an approved barlist (or one waiting for re-approval), "
                            "so it can't be deleted. Approved structures are kept for every user.")
 

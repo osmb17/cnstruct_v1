@@ -6246,3 +6246,5 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .tool-short { display: none; }
 .app.is-phone .tool-full { display: none; }
 .app.is-phone .tool-short { display: inline; }
+
+.job-next-unit { align-self: flex-start; margin: 4px 0 0; font: inherit; font-size: 0.8rem; padding: 3px 9px; cursor: pointer; }
