@@ -1,5 +1,6 @@
 """
-Shared builder for the DRAFT inlet tops (GDO, GO, OS Inlet Top).
+Shared builder for the DRAFT inlet tops (GDO, GO, OS, G1, G3, G5, G6,
+GT1-GT4, OL, GOL Inlet Top).
 
 One top = the whole unit's wall cage built on an existing box, no bottom mat,
 interior entered by the detailer.  DRAFT: no barlist or standard detail exists
@@ -18,6 +19,7 @@ class InletTopDraftTemplate(BaseTemplate):
         super().__init__()
         cfg = TOP_CFG[label]
         key = label.lower()
+        src = cfg.get("int_src", cfg["sheet"])
         self.name = f"{label} Inlet Top"
         self.version = "0.1"
         self.description = (
@@ -29,14 +31,14 @@ class InletTopDraftTemplate(BaseTemplate):
         self.inputs = [
             InputField("int_width_ft", float, label="Interior Width (ft)",
                        min=1.0, max=12.0, default=cfg["w_int"] / 12.0,
-                       hint=f"Inside face to inside face. {cfg['sheet']}: "
+                       hint=f"Inside face to inside face. {src}: "
                             f"{fmt_inches(cfg['w_int'])}."),
             InputField("int_length_ft", float, label="Interior Length (ft)",
                        min=1.0, max=12.0, default=cfg["l_int"] / 12.0,
-                       hint=f"Inside face to inside face. {cfg['sheet']}: "
+                       hint=f"Inside face to inside face. {src}: "
                             f"{fmt_inches(cfg['l_int'])}."),
             InputField("wall_thick_in", float, label="T -- Wall Thickness (in)",
-                       min=6.0, max=12.0, default=cfg["t_nom"],
+                       min=cfg.get("t_min", 6.0), max=12.0, default=cfg["t_nom"],
                        hint=f"{cfg['t_nom']:.0f}\" standard per {cfg['sheet']}."),
             InputField("wall_height_ft", float, label="Height",
                        min=0.5, max=8.0, default=2.0,
@@ -55,4 +57,4 @@ class InletTopDraftTemplate(BaseTemplate):
             f"rule_{key}top_geometry",
             f"rule_{key}top_verticals",
             f"rule_{key}top_horizontals",
-        ]
+        ] + ([f"rule_{key}top_curb"] if "extra" in cfg else [])

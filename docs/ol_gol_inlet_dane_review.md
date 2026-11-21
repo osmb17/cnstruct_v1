@@ -305,3 +305,15 @@ number moves (bar marks are numbered in emission order within a size).
 which corners; the real Type 19 legs and count; which wall the section mats
 sit on and their spacing; and whether a shallow Type 19 bend takes a
 deduction.  No drawn view tags any of them yet.
+
+### OL / GOL Inlet Top (DRAFT, 2026-11-20)
+
+Draft templates for an OL or GOL top by itself on an existing box (the
+shared inlet-top builder): the BOX walls' own rows over the top's height
+(#5 @6 top 2'-0", Table C below; verticals per Table C, withheld until a
+lap into the existing box is entered), every row DRAFT.  Open:
+
+| # | Question | Why it matters |
+|---|---|---|
+| T1 | The extension's steel is NOT in a top's list | The top page (OL D-D = the OS box; GOL C-C) draws the channel as the sheet does, but no channel U-bars, longitudinals, top slab or Z-bar are emitted: nothing says how a top's extension is reinforced |
+| T2 | OL top at exactly 2'-0" prints one below-top course (2 bars/direction) | The whole unit's `floor(run / sp) + 1` form at zero run; kept as the whole unit's row, flagged |
