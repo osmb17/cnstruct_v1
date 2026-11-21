@@ -1925,6 +1925,10 @@ class JobPackageRequest(BaseModel):
     job_number: str = ""
     run_ids: list[int] = []
     detailer: str = ""
+    # Who the package is for. Typed at export, printed on the cover, never
+    # generated or looked up.
+    customer: str = ""
+    ship_to: str = ""
 
 
 def _job_runs(user: Optional[str], project: str, job_number: str) -> list[dict[str, Any]]:
@@ -1993,12 +1997,14 @@ def export_job_pdf(req: JobPackageRequest, user: Optional[str] = Depends(require
     with job-wide bar marks. Writes a "job_export" audit record."""
     from api import classic_evidence as evidence, job_package
     from api import profile as profile_store
+    from web.job_meta import clean_unit
     from web.pdf_job import make_job_pdf
 
     package = _build_job_package(req, user)
     business = profile_store.get_profile(user)
     job_info = {"Project": req.project, "Job #": req.job_number,
-                "Detailer": req.detailer.strip() or business.get("detailer_name") or ""}
+                "Detailer": req.detailer.strip() or business.get("detailer_name") or "",
+                "Customer": clean_unit(req.customer), "Ship to": clean_unit(req.ship_to)}
     pdf_bytes = make_job_pdf(package, job_info, business=business)
     record = job_package.audit_record(package, hashlib.sha256(pdf_bytes).hexdigest(), "application/pdf")
     evidence.append(user, [record])

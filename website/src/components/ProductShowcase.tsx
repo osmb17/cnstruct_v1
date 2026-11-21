@@ -20,7 +20,7 @@ export default function ProductShowcase() {
           <span className="h-3 w-3 rounded-full bg-[#e1e1e1]" />
           <span className="h-3 w-3 rounded-full bg-[#e1e1e1]" />
           <span className="ml-3 font-mono text-xs text-muted">
-            CNSTRUCT · Rebar Detail Generator
+            CNSTRUCT
           </span>
           <span className="ml-auto hidden items-center gap-1.5 sm:flex">
             {EXPORT_FORMATS.map((f) => (

@@ -212,7 +212,7 @@ function pickStructure(category: string, structure: string) {
 
 describe('mode switches preserve mounted workspaces', () => {
   it.each([
-    ['PRO', false], ['CUT', false], ['PRO', true], ['CUT', true],
+    ['Takeoff', false], ['CUT', false], ['Takeoff', true], ['CUT', true],
   ] as const)('keeps Classic corrections, notes and geometry through %s (phone=%s)', async (destination, phone) => {
     api.phone = phone
     const calls = await import('./api')
@@ -236,7 +236,7 @@ describe('mode switches preserve mounted workspaces', () => {
     fireEvent.click(screen.getByRole('tab', { name: destination }))
     expect(qty.closest('[hidden]')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /exit review/i })).toBeNull()
-    fireEvent.click(screen.getByRole('tab', { name: 'Caltrans Structures' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Standards' }))
     expect(screen.getByLabelText('qty for BM1')).toBe(qty)
     expect(qty.value).toBe('27')
     expect(note.value).toBe('Unconfirmed quantity')
@@ -257,8 +257,8 @@ describe('mode switches preserve mounted workspaces', () => {
     await generate()
     fireEvent.click(markRow('600'))
     const table = document.querySelector('table.barlist')
-    fireEvent.click(screen.getByRole('tab', { name: 'PRO' }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Caltrans Structures' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Takeoff' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Standards' }))
     expect(document.querySelector('table.barlist')).toBe(table)
     expect(markRow('600').classList.contains('row-selected')).toBe(true)
     expect(within(markRow('600')).getByTitle('Hide bend detail')).toBeTruthy()
@@ -277,7 +277,7 @@ describe('mode switches preserve mounted workspaces', () => {
     const cell = document.querySelector('.pick-cell')!
     fireEvent.click(cell)
     expect(cell.classList.contains('sel')).toBe(true)
-    for (const mode of ['PRO', 'Caltrans Structures', 'CUT', 'Caltrans Structures']) fireEvent.click(screen.getByRole('tab', { name: mode }))
+    for (const mode of ['Takeoff', 'Standards', 'CUT', 'Standards']) fireEvent.click(screen.getByRole('tab', { name: mode }))
     expect(document.querySelector('.pick-cell')).toBe(cell)
     expect(cell.classList.contains('sel')).toBe(true)
     expect((screen.getByRole('button', { name: 'Use these dimensions' }) as HTMLButtonElement).disabled).toBe(true)
@@ -297,7 +297,7 @@ describe('mode switches preserve mounted workspaces', () => {
     try {
       await mountApp()
       expect(pro.getProJob).not.toHaveBeenCalled()
-      fireEvent.click(screen.getByRole('tab', { name: 'PRO' }))
+      fireEvent.click(screen.getByRole('tab', { name: 'Takeoff' }))
       const mark = await screen.findByText('PRO-1', { selector: 'td span, td' })
       fireEvent.click(mark.closest('tr')!)
       fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
@@ -308,9 +308,9 @@ describe('mode switches preserve mounted workspaces', () => {
       await screen.findByText('Check anchorage')
       const scale = viewer!.querySelector('.plan-cal.ok')!
       expect(scale.getAttribute('title')).toContain('over 100 page px')
-      fireEvent.click(screen.getByRole('tab', { name: 'Caltrans Structures' }))
+      fireEvent.click(screen.getByRole('tab', { name: 'Standards' }))
       expect(qty.closest('[hidden]')).toBeTruthy()
-      fireEvent.click(screen.getByRole('tab', { name: 'PRO' }))
+      fireEvent.click(screen.getByRole('tab', { name: 'Takeoff' }))
       expect(document.querySelector('.pro-view')).toBe(viewer)
       expect(screen.getByLabelText('Qty')).toBe(qty)
       expect(qty.value).toBe('31')
@@ -334,11 +334,11 @@ describe('mode switches preserve mounted workspaces', () => {
     const late = deferred<GenerateResult>()
     api.generateBarlist.mockReturnValueOnce(late.promise)
     fireEvent.click(screen.getByRole('button', { name: /generate detail/i }))
-    fireEvent.click(screen.getByRole('tab', { name: 'PRO' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Takeoff' }))
     await act(async () => late.resolve(RESULT))
-    expect(screen.getByRole('tab', { name: 'PRO' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tab', { name: 'Takeoff' }).getAttribute('aria-selected')).toBe('true')
     expect(document.querySelector('table.barlist')!.closest('[hidden]')).toBeTruthy()
-    fireEvent.click(screen.getByRole('tab', { name: 'Caltrans Structures' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Standards' }))
     expect(markRow('BM1')).toBeTruthy()
     expect(api.generateBarlist).toHaveBeenCalledTimes(1)
   })
@@ -350,15 +350,15 @@ describe('mode switches preserve mounted workspaces', () => {
     window.history.replaceState({}, '', '/?job=PENDING')
     try {
       await mountApp()
-      fireEvent.click(screen.getByRole('tab', { name: 'PRO' }))
+      fireEvent.click(screen.getByRole('tab', { name: 'Takeoff' }))
       await waitFor(() => expect(pro.getProJob).toHaveBeenCalledWith('PENDING'))
-      fireEvent.click(screen.getByRole('tab', { name: 'Caltrans Structures' }))
+      fireEvent.click(screen.getByRole('tab', { name: 'Standards' }))
       fireEvent.change(screen.getByPlaceholderText('Project'), { target: { value: 'Still Classic' } })
       await act(async () => late.resolve({ job_id: 'PENDING', status: 'completed', page_count: 1 }))
       await waitFor(() => expect(pro.loadProRowsWithReview).toHaveBeenCalledWith('PENDING'))
-      expect(screen.getByRole('tab', { name: 'Caltrans Structures' }).getAttribute('aria-selected')).toBe('true')
+      expect(screen.getByRole('tab', { name: 'Standards' }).getAttribute('aria-selected')).toBe('true')
       expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Still Classic')
-      fireEvent.click(screen.getByRole('tab', { name: 'PRO' }))
+      fireEvent.click(screen.getByRole('tab', { name: 'Takeoff' }))
       expect(await screen.findByText('PRO-1', { selector: 'td span, td' })).toBeTruthy()
       expect(pro.getProJob).toHaveBeenCalledTimes(1)
       expect(pro.extractProJob).not.toHaveBeenCalled()
@@ -373,7 +373,7 @@ describe('mode switches preserve mounted workspaces', () => {
     await generate()
     fireEvent.click(within(markRow('BM1')).getByTitle('Ask Ray how this bar was derived'))
     await waitFor(() => expect(calls.assistantChat).toHaveBeenCalledTimes(1))
-    for (const mode of ['PRO', 'Caltrans Structures', 'CUT', 'Caltrans Structures']) fireEvent.click(screen.getByRole('tab', { name: mode }))
+    for (const mode of ['Takeoff', 'Standards', 'CUT', 'Standards']) fireEvent.click(screen.getByRole('tab', { name: mode }))
     expect(calls.assistantChat).toHaveBeenCalledTimes(1)
     expect(api.generateBarlist).toHaveBeenCalledTimes(1)
   })
@@ -393,7 +393,7 @@ describe('mode switches preserve mounted workspaces', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Build cut plan' }))
     await waitFor(() => expect(document.querySelector('.cutplan')).toBeTruthy())
     const output = document.querySelector('.cutplan')
-    for (const mode of ['Caltrans Structures', 'PRO', 'CUT']) fireEvent.click(screen.getByRole('tab', { name: mode }))
+    for (const mode of ['Standards', 'Takeoff', 'CUT']) fireEvent.click(screen.getByRole('tab', { name: mode }))
     expect(screen.getByLabelText('Tag or mark, row 1')).toBe(tag)
     expect(tag.value).toBe('CUT-1')
     expect(document.querySelector('.cutplan')).toBe(output)
@@ -579,7 +579,7 @@ describe('G Inlet folder navigation', () => {
 })
 
 describe('native browser navigation', () => {
-  it.each([['PRO', false], ['CUT', false], ['PRO', true], ['CUT', true]] as const)(
+  it.each([['Takeoff', false], ['CUT', false], ['Takeoff', true], ['CUT', true]] as const)(
     'restores Classic drafts through Back/Forward from %s (phone=%s)', async (destination, phone) => {
       api.phone = phone
       const calls = await import('./api')
@@ -596,7 +596,7 @@ describe('native browser navigation', () => {
       const push = vi.spyOn(window.history, 'pushState')
       fireEvent.click(screen.getByRole('tab', { name: destination }))
       await traverseHistory('back')
-      expect(screen.getByRole('tab', { name: 'Caltrans Structures' }).getAttribute('aria-selected')).toBe('true')
+      expect(screen.getByRole('tab', { name: 'Standards' }).getAttribute('aria-selected')).toBe('true')
       expect(screen.getByLabelText('qty for BM1')).toBe(review)
       expect((review as HTMLInputElement).value).toBe('29')
       expect((screen.getByLabelText('Note about these changes') as HTMLInputElement).value).toBe('Draft note')
@@ -718,7 +718,7 @@ describe('native browser navigation', () => {
     view.unmount()
     localStorage.setItem('cnstruct.mode', 'cuts')
     await mountApp('Pipe diameter (in)')
-    expect(screen.getByRole('tab', { name: 'Caltrans Structures' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tab', { name: 'Standards' }).getAttribute('aria-selected')).toBe('true')
     expect(currentStructure(screen)).toBe('Straight Headwall')
     expect(api.generateBarlist).not.toHaveBeenCalled()
     expect(push).not.toHaveBeenCalled()
@@ -734,12 +734,12 @@ describe('native browser navigation', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
     fireEvent.change(screen.getByLabelText('Qty'), { target: { value: '34' } })
     const qty = screen.getByLabelText('Qty')
-    fireEvent.click(screen.getByRole('tab', { name: 'Caltrans Structures' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Standards' }))
     await traverseHistory('back')
     expect(screen.getByLabelText('Qty')).toBe(qty)
     expect((qty as HTMLInputElement).value).toBe('34')
     await traverseHistory('forward')
-    expect(screen.getByRole('tab', { name: 'Caltrans Structures' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tab', { name: 'Standards' }).getAttribute('aria-selected')).toBe('true')
     expect(pro.getProJob).toHaveBeenCalledTimes(1)
     expect(pro.getProJob).toHaveBeenCalledWith('LEGACY')
     expect(pro.extractProJob).not.toHaveBeenCalled()
@@ -868,7 +868,7 @@ describe('setup state', () => {
     await mountApp()
     expect(document.querySelector('.app')!.classList.contains('mode-classic')).toBe(true)
 
-    fireEvent.click(screen.getByRole('tab', { name: 'PRO' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Takeoff' }))
     expect(document.querySelector('.app')!.classList.contains('mode-pro')).toBe(true)
     expect(document.querySelector('.app')!.classList.contains('mode-classic')).toBe(false)
 

@@ -6246,3 +6246,62 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .tool-short { display: none; }
 .app.is-phone .tool-full { display: none; }
 .app.is-phone .tool-short { display: inline; }
+
+/* ── Saved Jobs: tick rows, export a job ──────────────────────────────────── */
+.history-pick { width: 28px; }
+.history-pick input { width: 16px; height: 16px; cursor: pointer; }
+.history-project { font-weight: 600; }
+.history-table tr.is-picked td { background: var(--cn-app-bg, #efeeea); }
+.history-pickbar {
+  position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px;
+  margin-top: 10px; padding: 10px 0 2px; background: var(--panel);
+  border-top: 1px solid var(--line); font-size: 0.85rem;
+}
+.history-pickbar .history-pick-why { color: #b54708; flex: 1; }
+.history-pickbar > span:first-child { font-weight: 600; margin-right: auto; }
+.history-pickbar .history-pick-why + .btn-open { margin-left: 0; }
+.history-pickbar .btn-open { padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); cursor: pointer; font: inherit; font-size: 0.82rem; }
+.history-pickbar .history-export { background: var(--cn-ink, #1a1a1a); border-color: var(--cn-ink, #1a1a1a); color: #fff; }
+.history-pickbar .history-export:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Unfinished work, listed above the saved jobs instead of asked about. */
+.draft-banner.in-history { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 6px; }
+.draft-banner.in-history .draft-heading { margin: 0; padding: 8px 12px 0; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.recent-jobs-btn { position: relative; }
+.recent-jobs-dot { position: absolute; top: 2px; right: 1px; width: 7px; height: 7px; border-radius: 50%; background: #b54708; }
+.recent-jobs-unfinished { color: #b54708; border-bottom: 1px solid var(--cn-rule, #c9c6bf); }
+/* ── Home mark and the input form's edge tab ──────────────────────────────── */
+.home-icon { flex: none; margin-right: 6px; vertical-align: -2px; }
+/* The house and the mark stay on one line, on a phone bar too. */
+.topbar button.logo, .fd-logo { display: inline-flex; align-items: center; white-space: nowrap; }
+.topbar button.logo .home-icon, .fd-logo .home-icon { vertical-align: 0; }
+
+/* The tab hangs on the boundary between the form and the workspace: the left
+   screen edge while the form is folded, the form's right edge while open. */
+.layout { position: relative; }
+.ws-edge-tab {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 5;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid var(--cn-rule);
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+  background: var(--cn-panel);
+  color: var(--cn-ink-secondary);
+  cursor: pointer;
+}
+.ws-edge-tab.is-open { left: 380px; }
+.ws-edge-tab:hover, .ws-edge-tab:focus-visible { color: var(--cn-ink); border-color: var(--cn-ink); }
+.ws-edge-tab:focus-visible { outline: 2px solid var(--cn-ink); outline-offset: 2px; }
+/* Narrow windows stack the form above the workspace, so there is no side
+   boundary: the tab stays on the left edge, near the top. */
+@media (max-width: 860px) {
+  .ws-edge-tab, .ws-edge-tab.is-open { left: 0; top: 96px; transform: none; }
+}

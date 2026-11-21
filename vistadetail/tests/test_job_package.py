@@ -381,3 +381,23 @@ def test_job_pdf_cover_leaves_out_bid_items_when_none_are_set(client, job):
     cover = _cover_text(client, job["order"])[0]
     assert "WEIGHT BY SIZE" in cover
     assert "WEIGHT BY BID ITEM" not in cover
+
+
+def test_job_pdf_cover_prints_customer_and_ship_to_only_when_given(client, job):
+    body = _package_body(job)
+    plain = client.post("/api/export/job-pdf", json=body)
+    assert plain.status_code == 200, plain.text
+    cover = pypdf.PdfReader(io.BytesIO(plain.content)).pages[0].extract_text() or ""
+    assert "Customer" not in cover and "Ship to" not in cover
+
+    # A pasted address arrives with line breaks; the cover prints one line.
+    r = client.post("/api/export/job-pdf", json={**body, "customer": "  Synthetic Builders Inc ",
+                                                 "ship_to": "100 Example Rd\nTestville, CA"})
+    assert r.status_code == 200, r.text
+    cover = pypdf.PdfReader(io.BytesIO(r.content)).pages[0].extract_text() or ""
+    assert "Synthetic Builders Inc" in cover
+    assert "100 Example Rd Testville, CA" in cover
+    # Customer details label the package; they never change which bars are in it.
+    assert len(r.content) != len(plain.content)
+    assert client.post("/api/jobs/package/preview", json={**body, "customer": "X"}).json() == \
+        client.post("/api/jobs/package/preview", json=body).json()
