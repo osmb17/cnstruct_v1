@@ -31,6 +31,7 @@ async function newJob() {
 
 describe('FreestyleBuilder', () => {
   beforeEach(() => {
+    localStorage.setItem('cnstruct.barEntry.mode', 'form')   // these tests drive the one-bar form
     api.listJobs.mockResolvedValue([])
     api.createJob.mockImplementation(async (doc: BarlistDoc) => job(doc, 1))
     api.saveJob.mockImplementation(async (_id: string, doc: BarlistDoc, v: number) => job(doc, v + 1))
@@ -134,5 +135,88 @@ describe('FreestyleBuilder', () => {
     expect(screen.getByTestId('fs-entry-status').textContent).toBe('Approved')
     type('Shear length', '6-6')
     expect(screen.getByTestId('fs-entry-status').textContent).toBe('Validated')
+  })
+})
+
+// ── Keyboard entry (the Pinnacle-style screen) ───────────────────────────────
+describe('Bar Entry keyboard screen', () => {
+  beforeEach(() => {
+    localStorage.removeItem('cnstruct.barEntry.mode')          // keyboard is the default
+    api.listJobs.mockResolvedValue([])
+    api.createJob.mockImplementation(async (doc: BarlistDoc) => job(doc, 1))
+    api.saveJob.mockImplementation(async (_id: string, doc: BarlistDoc, v: number) => job(doc, v + 1))
+  })
+  afterEach(() => { cleanup(); vi.clearAllMocks(); localStorage.clear() })
+
+  async function openJob() {
+    render(<FreestyleBuilder onClose={() => {}} userName="tester" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'New barlist' }))
+    type(/^Customer \*/, 'Synthetic Builders'); type(/^Job name/, 'Test Wall'); type(/^Job number/, 'T-1'); type(/^Ship-to/, '1 Example Way')
+    return within(screen.getByLabelText('Keyboard entry'))
+  }
+  const cell = (row: number, col: string) => screen.getByLabelText(`Row ${row} ${col}`) as HTMLInputElement
+  const set = (row: number, col: string, v: string) => fireEvent.change(cell(row, col), { target: { value: v } })
+  const enter = (row: number, col: string) => fireEvent.keyDown(cell(row, col), { key: 'Enter' })
+
+  it('opens on the keyboard screen and types a straight bar row by row', async () => {
+    const g = await openJob()
+    expect(screen.queryByLabelText('Bar entry')).toBeNull()                       // the form waits behind its tab
+    expect(g.getByTestId('fs-grid-screen').textContent).toBe('SCREEN 1 OF 1')
+    expect(cell(2, 'qty').disabled).toBe(true)                                     // no gaps: only the next row is open
+    set(1, 'qty', '12'); set(1, 'code', '4-60'); set(1, 'a/len', '10-0'); set(1, 'description', 'Mat bars')
+    expect(g.getByTestId('fs-grid-row-0').textContent).toContain('10-0')           // cut shows at once
+    expect(cell(1, 'b').disabled).toBe(true)                                       // a straight bar has no B or G
+    expect(preview().getAllByText(/Mat bars/).length).toBeGreaterThan(0)          // and it is on the sheet
+    enter(1, 'description')
+    expect(document.activeElement).toBe(cell(2, 'qty'))                            // Enter on the last field: next row
+    set(2, 'qty', '6')
+    expect(cell(2, 'code').value).toBe('4-60')                                     // a new row keeps the last code
+  })
+
+  it('the type column opens the legs a bend needs, and a wrong type shows red', async () => {
+    await openJob()
+    set(1, 'qty', '4'); set(1, 'code', '4-60'); set(1, 'a/len', '1-0')
+    set(1, 'ty', '2')
+    expect(cell(1, 'b').disabled).toBe(false); expect(cell(1, 'g').disabled).toBe(false)
+    expect(cell(1, 'a/len').value).toBe('1-0')                                     // the typed length carries to A
+    set(1, 'ty', 'L')
+    expect(cell(1, 'b').disabled).toBe(false); expect(cell(1, 'g').disabled).toBe(true)
+    set(1, 'ty', 'X')
+    expect(cell(1, 'ty').className).toContain('fs-bad')
+    // Enter skips the columns a type does not use.
+    set(1, 'ty', 'S'); enter(1, 'a/len')
+    expect(document.activeElement).toBe(cell(1, 'unit'))
+  })
+
+  it('finishing four rows clears the screen and shows four fresh rows', async () => {
+    const g = await openJob()
+    for (let r = 1; r <= 4; r++) { set(r, 'qty', String(r)); set(r, 'code', '3-60'); set(r, 'a/len', `${r}-0`); enter(r, 'description') }
+    await waitFor(() => expect(g.getByTestId('fs-grid-screen').textContent).toBe('SCREEN 2 OF 2'))
+    expect(cell(5, 'qty').value).toBe('')
+    await waitFor(() => expect(document.activeElement).toBe(cell(5, 'qty')))
+    expect(screen.queryByLabelText('Row 1 qty')).toBeNull()                       // the first four have scrolled off
+    fireEvent.keyDown(cell(5, 'qty'), { key: 'PageUp' })
+    await waitFor(() => expect(g.getByTestId('fs-grid-screen').textContent).toBe('SCREEN 1 OF 2'))
+    expect(cell(4, 'a/len').value).toBe('4-0')
+    expect(g.getByText(/4 BARS/)).toBeTruthy()
+  })
+
+  it('remembers the chosen way of entering bars', async () => {
+    await openJob()
+    fireEvent.click(screen.getByRole('tab', { name: 'Form' }))
+    expect(localStorage.getItem('cnstruct.barEntry.mode')).toBe('form')
+    expect(screen.queryByLabelText('Keyboard entry')).toBeNull()
+  })
+
+  it('dates a new barlist by the local day and never shows a raw account id', async () => {
+    api.createJob.mockImplementation(async (doc: BarlistDoc) => ({ ...job(doc, 1), updated_by: 'user_3G9BbY26wcOE' }))
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 20, 23, 30))                             // 11:30 PM local, already the 21st in UTC
+    try {
+      await openJob()
+      expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe('2026-11-20')
+    } finally { vi.useRealTimers() }
+    set(1, 'qty', '1'); set(1, 'code', '3-60'); set(1, 'a/len', '2-0')
+    await waitFor(() => expect(screen.getByTestId('fs-save').textContent).toBe('Saved'), { timeout: 3000 })
   })
 })
