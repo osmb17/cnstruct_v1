@@ -6248,6 +6248,3 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .app.is-phone .tool-short { display: inline; }
 
 .job-next-unit { align-self: flex-start; margin: 4px 0 0; font: inherit; font-size: 0.8rem; padding: 3px 9px; cursor: pointer; }
-
-/* The not-finished list inside the saved-jobs history: no strip, no stacking. */
-.draft-banner.is-inline { position: static; z-index: auto; padding: 4px 0 10px; margin-bottom: 8px; background: none; }

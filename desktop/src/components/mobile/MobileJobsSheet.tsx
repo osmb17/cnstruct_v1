@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import type { HistoryEntry } from '../../api'
 
@@ -12,13 +11,11 @@ interface Props {
   onOpen: (id: number) => void
   onDelete: (id: number) => void
   onClose: () => void
-  /** Work started and not finished (kept in this browser), listed first. */
-  unfinished?: ReactNode
 }
 
 function norm(s: string) { return s.toLowerCase().replace(/\s+/g, ' ').trim() }
 
-export default function MobileJobsSheet({ entries, onOpen, onDelete, onClose, unfinished }: Props) {
+export default function MobileJobsSheet({ entries, onOpen, onDelete, onClose }: Props) {
   const [q, setQ] = useState('')
   const [confirmId, setConfirmId] = useState<number | null>(null)
 
@@ -51,7 +48,6 @@ export default function MobileJobsSheet({ entries, onOpen, onDelete, onClose, un
           onChange={(e) => setQ(e.target.value)}
           aria-label="Search saved jobs"
         />
-        {unfinished}
         {entries.length === 0 ? (
           <p className="empty-hint">No saved jobs yet. Every barlist you generate is saved here automatically.</p>
         ) : shown.length === 0 ? (

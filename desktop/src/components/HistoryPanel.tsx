@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import type { HistoryEntry } from '../api'
 
 interface Props {
@@ -8,11 +7,9 @@ interface Props {
   // Whole-job PDF for the row's Project + Job # (optional; desktop only).
   onPackage?: (project: string, jobNumber: string) => void
   onClose: () => void
-  /** Work started and not finished (kept in this browser), listed first. */
-  unfinished?: ReactNode
 }
 
-export default function HistoryPanel({ entries, onOpen, onDelete, onPackage, onClose, unfinished }: Props) {
+export default function HistoryPanel({ entries, onOpen, onDelete, onPackage, onClose }: Props) {
   return (
     <div className="history-overlay" onClick={onClose}>
       <div className="history-modal" onClick={(e) => e.stopPropagation()}>
@@ -20,8 +17,6 @@ export default function HistoryPanel({ entries, onOpen, onDelete, onPackage, onC
           <h2>Saved Jobs</h2>
           <button className="history-close" onClick={onClose} aria-label="Close">×</button>
         </div>
-
-        {unfinished}
 
         {entries.length === 0 ? (
           <p className="empty-hint">No saved jobs yet. Every barlist you generate is saved here automatically.</p>

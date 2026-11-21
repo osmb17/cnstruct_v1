@@ -231,21 +231,7 @@ function leavePage() {
   act2(() => { window.dispatchEvent(new Event('pagehide')) })
   cleanup()
 }
-// Unfinished work is listed in the saved-jobs history (owner, 2026-11-20), not
-// in a strip over the page: open the history, then read the list there.
-const noStrip = () => expect(screen.queryByRole('region', { name: 'Unsaved drafts' })).toBeNull()
-async function banner() {
-  noStrip()
-  const open = screen.queryByRole('region', { name: 'Not finished' })
-  if (open) return open
-  const phone = screen.queryByRole('button', { name: 'Jobs and history' })
-  if (phone) fireEvent.click(phone)
-  else {
-    fireEvent.click(topbar().getByRole('button', { name: /recent/i }))
-    fireEvent.click(await screen.findByRole('menuitem', { name: /All saved jobs/ }))
-  }
-  return screen.findByRole('region', { name: 'Not finished' })
-}
+const banner = () => screen.findByRole('region', { name: 'Unsaved drafts' })
 async function generateNow() {
   fireEvent.click(screen.getByRole('button', { name: /generate detail/i }))
   await screen.findByRole('button', { name: /edit dimensions/i })
@@ -278,9 +264,9 @@ describe('Classic draft recovery', () => {
 
     await mountApp()                                          // same tab after refresh
     const b = await banner()
-    expect(b.textContent).toMatch(/Not finished/)
+    expect(b.textContent).toMatch(/Unsaved draft/)
     expect(b.textContent).toMatch(/1 review change/)
-    fireEvent.click(within(b).getByRole('button', { name: 'Open' }))
+    fireEvent.click(within(b).getByRole('button', { name: 'Restore' }))
     await waitFor(() => expect((screen.getByLabelText('qty for BM1') as HTMLInputElement).value).toBe('17'))
     expect((document.querySelector('.ws-table') as HTMLElement).style.display).toBe('')   // back in review mode
     await waitFor(() => expect(document.querySelector('img.diagram-img')).toBeTruthy())   // drawing re-rendered
@@ -298,7 +284,7 @@ describe('Classic draft recovery', () => {
     leavePage()
     sessionStorage.clear()                                    // browser restart
     await mountApp()
-    fireEvent.click(within(await banner()).getByRole('button', { name: 'Open' }))
+    fireEvent.click(within(await banner()).getByRole('button', { name: 'Restore' }))
     await waitFor(() => expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Night shift'))
     const tab = sessionStorage.getItem('cnstruct.draftTab')
     expect(stored().map(s => s.d.tab)).toEqual([tab])          // adopted by this tab, original removed
@@ -316,7 +302,7 @@ describe('Classic draft recovery', () => {
     const b = await banner()
     await waitFor(() => expect(b.textContent).toMatch(/Unsaved changes to this job/))
     const saves = api.saveRun.mock.calls.length
-    fireEvent.click(within(b).getByRole('button', { name: 'Open' }))
+    fireEvent.click(within(b).getByRole('button', { name: 'Restore' }))
     await waitFor(() => expect((screen.getByPlaceholderText('Job #') as HTMLInputElement).value).toBe('4521-B'))
     expect(api.saveRun.mock.calls.length).toBe(saves)
   })
@@ -334,7 +320,7 @@ describe('Classic draft recovery', () => {
     // Now job B has unsaved work too: restoring A must ask first.
     fireEvent.change(screen.getByPlaceholderText('Job #'), { target: { value: 'B-rev' } })
     vi.mocked(window.confirm).mockReturnValueOnce(false)
-    fireEvent.click(within(b).getByRole('button', { name: 'Open' }))
+    fireEvent.click(within(b).getByRole('button', { name: 'Restore' }))
     expect(window.confirm).toHaveBeenCalled()
     expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Project B')
     await waitForDraft(d => d.key === 'run-2' && d.job.jobNo === 'B-rev')   // both kept
@@ -348,7 +334,7 @@ describe('Classic draft recovery', () => {
     await mountApp()
     const b = await banner()
     expect(b.textContent).toMatch(/1 draft is open in another tab/)
-    expect(within(b).queryByRole('button', { name: 'Open' })).toBeNull()
+    expect(within(b).queryByRole('button', { name: 'Restore' })).toBeNull()
     await openSavedJob('Project A')
     await waitFor(() => expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Project A'))
     fireEvent.change(screen.getByPlaceholderText('Job #'), { target: { value: 'mine' } })
@@ -380,7 +366,7 @@ describe('Classic draft recovery', () => {
     await mountApp()
     const b = await banner()
     expect(b.textContent).toMatch(/can’t be opened/)
-    expect(within(b).queryByRole('button', { name: 'Open' })).toBeNull()
+    expect(within(b).queryByRole('button', { name: 'Restore' })).toBeNull()
     expect(stored().map(s => s.k)).toEqual([storageKeyFor(USER, 'run-2', 'old-tab')])   // expired one gone
     fireEvent.click(within(b).getByRole('button', { name: 'Download' }))
     expect(urls).toHaveLength(1)
@@ -397,13 +383,13 @@ describe('Classic draft recovery', () => {
     await mountApp()
     arrange()
     if (_label === 'missing run') api.getClassicEvidence.mockRejectedValue(new ApiError(404, 'Evidence not found'))
-    fireEvent.click(within(await banner()).getByRole('button', { name: 'Open' }))
+    fireEvent.click(within(await banner()).getByRole('button', { name: 'Restore' }))
     expect(await screen.findByText(why, undefined, { timeout: 3000 })).toBeTruthy()
     expect((document.querySelector('.btn-export-main') as HTMLButtonElement).disabled).toBe(true)
     await waitForDraft(d => d.result?.source_run_id === 'run-old')             // still kept
   })
 
-  it('opens unfinished work from the history while the Caltrans table picker is open', async () => {
+  it('keeps the recovery strip usable while the Caltrans table picker is open', async () => {
     seed({ key: 'new-pick', baseRunId: null, baseSavedAt: null, job: { detailer: '', project: 'Picker job', jobNo: '' } })
     api.fetchStandardTable.mockResolvedValue({ template: SCHEMA.name, title: 'Caltrans D80 test table', note: '',
       axes: [{ key: 'span', label: 'Span', field: 'x_ext_ft', fmt: 'str' }], rows: [{ key: 'r1', label: 'Bars' }],
@@ -412,12 +398,13 @@ describe('Classic draft recovery', () => {
     expect(await screen.findByRole('heading', { name: 'Caltrans D80 test table' })).toBeTruthy()   // picker open
     const b = await banner()
     expect(b.textContent).toMatch(/Picker job/)
-    fireEvent.click(within(b).getByRole('button', { name: 'Open' }))
+    expect(document.documentElement.style.getPropertyValue('--cn-draft-banner-bottom')).toMatch(/px$/)
+    fireEvent.click(within(b).getByRole('button', { name: 'Restore' }))
     await waitFor(() => expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Picker job'))
     expect(screen.queryByRole('heading', { name: 'Caltrans D80 test table' })).toBeNull()       // picker closed by restore
   })
 
-  it('on a phone, loading the drawing views never scrolls the page, and unfinished work is in Jobs', async () => {
+  it('on a phone, loading the drawing views never scrolls the page past the draft strip', async () => {
     api.phone = true
     seed({ key: 'new-phone', baseRunId: null, baseSavedAt: null, job: { detailer: '', project: 'Phone job', jobNo: '' } })
     api.fetchStandardTable.mockResolvedValue({ template: SCHEMA.name, title: 'Caltrans D80 test table', note: '',
@@ -440,21 +427,6 @@ describe('Classic draft recovery', () => {
 // Unit (export header / filename) is job metadata like Project and Job #: a
 // change to it alone is unsaved work worth a draft, and it never touches the
 // inputs that drive the engine.
-describe('Unfinished work lives in history, not in a strip', () => {
-  it('shows no strip over the page and lists never-saved work in the Recent menu', async () => {
-    seed({ key: 'new-recent', baseRunId: null, baseSavedAt: null, job: { detailer: '', project: 'Started job', jobNo: '' } })
-    await mountApp()
-    await waitFor(() => expect(screen.getByPlaceholderText('Project')).toBeTruthy())
-    noStrip()
-    expect(screen.queryByText(/Started job/)).toBeNull()                 // nothing about it on the page itself
-    fireEvent.click(topbar().getByRole('button', { name: /recent/i }))
-    const item = await screen.findByRole('menuitem', { name: /Started job/ })
-    expect(item.textContent).toMatch(/Not finished/)
-    fireEvent.click(item)
-    await waitFor(() => expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Started job'))
-  })
-})
-
 describe('Classic draft recovery: Unit', () => {
   const unitBox = () => screen.getByPlaceholderText('Unit') as HTMLInputElement
 
@@ -468,7 +440,7 @@ describe('Classic draft recovery: Unit', () => {
     expect(d.values).toEqual(d.baseline!.values)                 // inputs unchanged
     leavePage()
     await mountApp()
-    fireEvent.click(within(await banner()).getByRole('button', { name: 'Open' }))
+    fireEvent.click(within(await banner()).getByRole('button', { name: 'Restore' }))
     await waitFor(() => expect(unitBox().value).toBe('Unit 3'))
   })
 
