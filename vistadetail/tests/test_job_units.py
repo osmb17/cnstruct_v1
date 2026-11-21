@@ -508,8 +508,7 @@ def _units_xml(client, run_ids):
 
 def test_selected_units_export_as_one_xml_each_with_its_own_rows(client):
     from xml.etree import ElementTree as ET
-    board = _declare(client)
-    assert _put(client, {**board["roster"], "customer": "Sample Contractor"}, board["revision"]).status_code == 200
+    _declare(client)
     one, run1 = _save(client, "DI 1", A)
     two, run2 = _save(client, "DI 2", B)
     _approve(client, "DI 1", A, run1, one)
@@ -519,7 +518,8 @@ def test_selected_units_export_as_one_xml_each_with_its_own_rows(client):
     assert "2_units.xml" in r.headers["Content-Disposition"] and r.headers["X-CNSTRUCT-Evidence-ID"]
     root = ET.fromstring(r.text)
     assert root.tag == "job_barlists" and root.get("units") == "2"
-    assert root.get("customer") == "Sample Contractor" and root.get("job_num") == JOB_NO
+    # The customer is typed once, on the job PDF export; it is not repeated here.
+    assert root.get("customer") is None and root.get("job_num") == JOB_NO
     lists = root.findall("barlist")
     assert [b.find("job").get("unit") for b in lists] == ["DI 2", "DI 1"]      # the order selected
     for el, run in zip(lists, (run2, run1)):
@@ -556,14 +556,3 @@ def test_the_single_unit_xml_is_unchanged_by_the_shared_writer():
                           {"Project": PROJECT, "Customer": ""})
     assert both.count("<barlist ") == 2 and "customer=" not in both
 
-
-def test_the_customer_name_is_kept_on_the_job_and_changes_no_unit(client):
-    board = _declare(client)
-    assert board["customer"] == ""
-    one, run1 = _save(client, "DI 1", A)
-    _approve(client, "DI 1", A, run1, one)
-    r = _put(client, {**board["roster"], "customer": "  Sample\nContractor "}, board["revision"])
-    assert r.status_code == 200, r.text
-    assert r.json()["customer"] == "Sample Contractor" == _board(client)["customer"]
-    assert _unit(_board(client), "DI 1")["state"] == "approved"
-    assert _put(client, {**board["roster"], "customer": "x" * 121}, r.json()["revision"]).status_code == 422

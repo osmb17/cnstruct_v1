@@ -137,4 +137,30 @@ describe('JobPackagePanel', () => {
     await waitFor(() => expect(calls.filter(c => c.url.startsWith('/api/jobs/package?'))).toHaveLength(2))
     expect(onChanged).toHaveBeenCalled()
   })
+
+  it('starts from the structures ticked in History and prints who the job is for', async () => {
+    localStorage.clear()
+    renderPanel({ initialIds: [2, 3] })
+    await screen.findByTestId('jp-row-1')
+    expect((screen.getByRole('checkbox', { name: 'Include G2-1' }) as HTMLInputElement).checked).toBe(false)
+    // Run 2 is ticked; run 3 was ticked in History too but is not approved, so it stays out.
+    expect(screen.getAllByRole('checkbox', { name: 'Include Straight Headwall' }).map((c) => (c as HTMLInputElement).checked)).toEqual([true, false])
+    fireEvent.change(screen.getByLabelText('Customer'), { target: { value: 'Synthetic Builders Inc' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Preview marks' }))
+    await screen.findByTestId('jp-preview')
+    // Who it is for never changes the marks, so typing it keeps the preview.
+    fireEvent.change(screen.getByLabelText('Ship to'), { target: { value: '100 Example Rd' } })
+    const exportBtn = screen.getByRole('button', { name: 'Export job PDF' }) as HTMLButtonElement
+    expect(exportBtn.disabled).toBe(false)
+    fireEvent.click(exportBtn)
+    await screen.findByText(/^Downloaded/)
+    expect(calls.find(c => c.url === '/api/export/job-pdf')!.body).toMatchObject({
+      run_ids: [2], customer: 'Synthetic Builders Inc', ship_to: '100 Example Rd' })
+    // The same job asks once: the next export of it starts filled in.
+    cleanup()
+    renderPanel()
+    await screen.findByTestId('jp-row-1')
+    expect((screen.getByLabelText('Customer') as HTMLInputElement).value).toBe('Synthetic Builders Inc')
+    localStorage.clear()
+  })
 })

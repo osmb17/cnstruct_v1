@@ -1,15 +1,44 @@
+import { useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { HistoryEntry } from '../api'
 
 interface Props {
   entries: HistoryEntry[]
   onOpen: (id: number) => void
   onDelete: (id: number) => void
-  // Whole-job PDF for the row's Project + Job # (optional; desktop only).
-  onPackage?: (project: string, jobNumber: string) => void
+  // Whole-job PDF for the ticked structures of one job (optional; desktop only).
+  onPackage?: (project: string, jobNumber: string, runIds: number[]) => void
+  /** Work that was started and not saved, listed above the saved jobs. */
+  unfinished?: ReactNode
   onClose: () => void
 }
 
-export default function HistoryPanel({ entries, onOpen, onDelete, onPackage, onClose }: Props) {
+/** What the ticked rows can become. One job is a Project + Job #, the same
+ *  rule the server applies; rows from two jobs are never combined. */
+export function packageChoice(entries: HistoryEntry[], picked: Set<number>):
+  { ok: true; project: string; jobNumber: string; ids: number[] } | { ok: false; reason: string } {
+  const rows = entries.filter((e) => picked.has(e.id))
+  if (rows.length === 0) return { ok: false, reason: '' }
+  const [first] = rows
+  if (!first.project && !first.job_number) return { ok: false, reason: 'Add a project or job number to export these as a job.' }
+  if (rows.some((e) => e.project !== first.project || e.job_number !== first.job_number)) {
+    return { ok: false, reason: 'Pick structures from one job. These are from different projects or job numbers.' }
+  }
+  return { ok: true, project: first.project, jobNumber: first.job_number, ids: rows.map((e) => e.id) }
+}
+
+export default function HistoryPanel({ entries, onOpen, onDelete, onPackage, unfinished, onClose }: Props) {
+  const [picked, setPicked] = useState<Set<number>>(new Set())
+  // A deleted row cannot stay ticked.
+  const live = useMemo(() => new Set(entries.filter((e) => picked.has(e.id)).map((e) => e.id)), [entries, picked])
+  const choice = packageChoice(entries, live)
+  const toggle = (id: number) => setPicked((prev) => {
+    const next = new Set(prev)
+    if (next.has(id)) next.delete(id); else next.add(id)
+    return next
+  })
+  const rowName = (e: HistoryEntry) => [e.project, e.template, e.job_number && `Job #${e.job_number}`].filter(Boolean).join(', ')
+
   return (
     <div className="history-overlay" onClick={onClose}>
       <div className="history-modal" onClick={(e) => e.stopPropagation()}>
@@ -18,16 +47,19 @@ export default function HistoryPanel({ entries, onOpen, onDelete, onPackage, onC
           <button className="history-close" onClick={onClose} aria-label="Close">×</button>
         </div>
 
+        {unfinished}
+
         {entries.length === 0 ? (
           <p className="empty-hint">No saved jobs yet. Every barlist you generate is saved here automatically.</p>
         ) : (
           <table className="history-table">
             <thead>
               <tr>
-                <th>Date</th>
-                <th>Structure</th>
+                {onPackage && <th aria-label="Select"></th>}
                 <th>Project</th>
+                <th>Structure</th>
                 <th>Job #</th>
+                <th>Date</th>
                 <th>Bars</th>
                 <th>Weight</th>
                 <th></th>
@@ -35,19 +67,21 @@ export default function HistoryPanel({ entries, onOpen, onDelete, onPackage, onC
             </thead>
             <tbody>
               {entries.map((e) => (
-                <tr key={e.id}>
-                  <td className="dim">{e.created_at}</td>
+                <tr key={e.id} className={live.has(e.id) ? 'is-picked' : ''}>
+                  {onPackage && (
+                    <td className="history-pick">
+                      <input type="checkbox" aria-label={`Select ${rowName(e)}`}
+                        checked={live.has(e.id)} onChange={() => toggle(e.id)} />
+                    </td>
+                  )}
+                  <td className="history-project">{e.project || '—'}</td>
                   <td>{e.template}{e.structure_label ? <span className="dim"> · {e.structure_label}</span> : null}</td>
-                  <td>{e.project || '—'}</td>
                   <td>{e.job_number || '—'}</td>
+                  <td className="dim">{e.created_at}</td>
                   <td className="num">{e.total_bars}</td>
                   <td className="mono">{e.total_weight_lb.toLocaleString()} lb</td>
                   <td className="history-actions">
                     <button className="btn-open" onClick={() => onOpen(e.id)}>Open</button>
-                    {onPackage && (e.project || e.job_number) ? (
-                      <button className="btn-open" onClick={() => onPackage(e.project, e.job_number)}
-                        title="Export several structures of this job as one PDF">Job PDF</button>
-                    ) : null}
                     <button className="btn-del" onClick={() => {
                       const job = [e.template, e.project, e.job_number && `Job #${e.job_number}`]
                         .filter(Boolean).join(' · ')
@@ -58,6 +92,19 @@ export default function HistoryPanel({ entries, onOpen, onDelete, onPackage, onC
               ))}
             </tbody>
           </table>
+        )}
+
+        {onPackage && live.size > 0 && (
+          <div className="history-pickbar" role="status">
+            <span>{live.size} selected</span>
+            {!choice.ok && choice.reason && <span className="history-pick-why">{choice.reason}</span>}
+            <button type="button" className="btn-open" onClick={() => setPicked(new Set())}>Clear</button>
+            <button type="button" className="btn-open history-export" disabled={!choice.ok}
+              onClick={() => { if (choice.ok) onPackage(choice.project, choice.jobNumber, choice.ids) }}
+              title="Export the selected structures as one job PDF, with customer and ship-to">
+              Export job PDF
+            </button>
+          </div>
         )}
       </div>
     </div>

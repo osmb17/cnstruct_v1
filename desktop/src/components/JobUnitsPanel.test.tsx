@@ -45,7 +45,6 @@ const BOARD: JobUnitBoard = {
     open_items: ['Not assigned to a unit'],
     bars: [{ ...ROSTER.sections[0].bars[0], weight_lb: 191, open_items: ['grade not stated', 'no bar mark assigned'] }] }],
   source: ROSTER.source,
-  customer: 'Sample Contractor',
   summary: {
     units: 3, approved: 1, needs_review: 1, unresolved: 1, complete: false,
     per_unit: [{ label: 'DI 1', state: 'approved', bars: 20, weight_lb: 60.1 },
@@ -210,19 +209,6 @@ describe('JobUnitsPanel', () => {
     await screen.findByText(/Downloaded T-1001_Sample_1_units.xml/)
     const sent = calls.find(c => c.url === '/api/export/units-xml')!
     expect(sent.body).toEqual({ project: 'Sample Rd Storm Drain', job_number: 'T-1001', run_ids: [11], detailer: 'QA' })
-  })
-
-  it('shows the customer name and saves an edit to it without touching the units', async () => {
-    open()
-    const section = await screen.findByRole('region', { name: 'Customer' })
-    expect(within(section).getByText('Sample Contractor')).toBeTruthy()
-    fireEvent.click(within(section).getByRole('button', { name: 'Edit' }))
-    fireEvent.change(screen.getByLabelText('Customer name'), { target: { value: 'Sample Builders' } })
-    fireEvent.click(within(section).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(calls.some(c => c.method === 'PUT')).toBe(true))
-    const put = calls.find(c => c.method === 'PUT')!
-    expect(put.body.roster.customer).toBe('Sample Builders')
-    expect(put.body.roster.units).toEqual(ROSTER.units)
   })
 
   it('formats lengths in feet and inches', () => {

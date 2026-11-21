@@ -176,10 +176,7 @@ def clean_roster(raw: Any) -> dict[str, Any]:
         "attachments": attachments,
         "note": _text(src.get("note"), 400, "source note"),
     }
-    return {"version": VERSION, "units": units, "sections": sections, "source": source,
-            # Who the job is for, as the shop names them. Typed by a person,
-            # never read from a document here.
-            "customer": _text(raw.get("customer"), 120, "customer name")}
+    return {"version": VERSION, "units": units, "sections": sections, "source": source}
 
 
 def rename_unit(roster: dict[str, Any], old: str, new: str) -> dict[str, Any]:
@@ -561,5 +558,4 @@ def board(roster: dict[str, Any], runs: list[dict[str, Any]]) -> dict[str, Any]:
         "note": "Summary only. Fabrication uses each unit's own approved barlist.",
     }
     return {"units": units, "no_unit": no_unit, "sections": sections,
-            "source": roster.get("source") or {}, "customer": roster.get("customer") or "",
-            "summary": summary}
+            "source": roster.get("source") or {}, "summary": summary}

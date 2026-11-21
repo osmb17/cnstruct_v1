@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { readWorkspaceRoute, writeWorkspaceRoute } from './navigation'
+import { pushPanelRoute, readPanelRoute, readWorkspaceRoute, writeWorkspaceRoute } from './navigation'
 
 afterEach(() => { vi.restoreAllMocks(); window.history.replaceState({}, '', '/') })
 
@@ -58,5 +58,31 @@ describe('workspace History API boundary', () => {
     expect(readWorkspaceRoute(new URL('https://cnstruct.test/?cnMode=bad'), 'cuts').mode).toBe('cuts')
     expect(readWorkspaceRoute(new URL('https://cnstruct.test/?cnMode=classic&cnTemplate=G2%20Inlet')))
       .toEqual({ mode: 'classic', template: 'G2 Inlet' })
+  })
+})
+
+describe('panel history steps', () => {
+  const here = () => new URL(window.location.href)
+  it('opening and leaving Front Desk are each one step, and repeats write nothing', () => {
+    window.history.replaceState({}, '', '/?cnMode=classic&cnTemplate=G2+Inlet')
+    const push = vi.spyOn(window.history, 'pushState')
+    pushPanelRoute('frontdesk'); pushPanelRoute('frontdesk')
+    expect(readPanelRoute(here())).toBe('frontdesk')
+    expect(here().searchParams.get('cnTemplate')).toBe('G2 Inlet')
+    pushPanelRoute(null); pushPanelRoute(null)
+    expect(readPanelRoute(here())).toBeNull()
+    expect(push).toHaveBeenCalledTimes(2)
+  })
+  it('picking a tool leaves the panel in the same step; a plain route write keeps it', () => {
+    window.history.replaceState({}, '', '/?cnMode=classic&cnPanel=frontdesk')
+    writeWorkspaceRoute({ mode: 'classic', template: '' }, 'replace')
+    expect(readPanelRoute(here())).toBe('frontdesk')
+    const push = vi.spyOn(window.history, 'pushState')
+    writeWorkspaceRoute({ mode: 'classic', template: '' }, 'push', true)
+    expect(readPanelRoute(here())).toBeNull()
+    expect(push).toHaveBeenCalledTimes(1)
+  })
+  it('ignores a panel name it does not know', () => {
+    expect(readPanelRoute(new URL('http://x/?cnPanel=admin'))).toBeNull()
   })
 })

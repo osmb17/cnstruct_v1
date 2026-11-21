@@ -49,23 +49,23 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
-describe('Send to PRO Takeoff', () => {
+describe('Send to Takeoff', () => {
   it('offers the action only on PDF attachments and sends once', async () => {
     vi.mocked(api.listProTakeoffs).mockResolvedValueOnce([]).mockResolvedValue([link({})])
     let resolve: (v: { link: ProLink; existing: boolean }) => void = () => {}
     vi.mocked(api.sendToProTakeoff).mockReturnValue(new Promise((r) => { resolve = r }))
     render(<SourcesPane order={order} />)
-    const btns = await screen.findAllByRole('button', { name: 'Send to PRO Takeoff' })
+    const btns = await screen.findAllByRole('button', { name: 'Send to Takeoff' })
     expect(btns).toHaveLength(1)                                // the .txt has none
     expect(screen.getByText(/No AI extraction starts/)).toBeTruthy()
     fireEvent.click(btns[0])
-    const sending = screen.getByRole('button', { name: /Sending to PRO/ }) as HTMLButtonElement
+    const sending = screen.getByRole('button', { name: /Sending to Takeoff/ }) as HTMLButtonElement
     expect(sending.disabled).toBe(true)
     fireEvent.click(sending)                                    // a double click does nothing more
     expect(api.sendToProTakeoff).toHaveBeenCalledTimes(1)
     expect(api.sendToProTakeoff).toHaveBeenCalledWith('fd_syn', 0)
     resolve({ link: link({}), existing: false })
-    const open = await screen.findByRole('link', { name: 'Open in PRO' }) as HTMLAnchorElement
+    const open = await screen.findByRole('link', { name: 'Open in Takeoff' }) as HTMLAnchorElement
     expect(open.getAttribute('href')).toBe('/?cnMode=pro&job=20301101_080000_S-1_cages_ab12')
     expect(open.target).toBe('_blank')
     expect(screen.getByTestId('fd-pro-link').textContent).toContain('Sheets ready')
@@ -78,22 +78,22 @@ describe('Send to PRO Takeoff', () => {
       label: 'Waiting to render sheets', message: null, page_count: null, updated_at: null } })])
     render(<SourcesPane order={order} />)
     expect(await screen.findByText(/Waiting to render sheets/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Send to PRO Takeoff' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Send to Takeoff' })).toBeNull()
     cleanup()
     vi.mocked(api.listProTakeoffs).mockResolvedValue([link({ status: 'failed', pro: null,
       failure: 'sha256_mismatch: the PRO job input does not match the attachment' })])
     render(<SourcesPane order={order} />)
     expect(await screen.findByText(/Last attempt not linked: sha256_mismatch/)).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'Open in PRO' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Open in Takeoff' })).toBeNull()
   })
 
   it('reports a server refusal and keeps the button', async () => {
     vi.mocked(api.listProTakeoffs).mockResolvedValue([])
     vi.mocked(api.sendToProTakeoff).mockRejectedValue(new Error('Front Desk access is not enabled for this account.'))
     render(<SourcesPane order={order} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Send to PRO Takeoff' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Send to Takeoff' }))
     expect((await screen.findByRole('alert')).textContent).toContain('not enabled')
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Send to PRO Takeoff' })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send to Takeoff' })).toBeTruthy())
   })
 
   it('never builds a PRO link from an unsafe job id', () => {

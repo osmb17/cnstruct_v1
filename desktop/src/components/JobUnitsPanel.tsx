@@ -45,7 +45,6 @@ export default function JobUnitsPanel({ project, jobNumber, detailer, refreshKey
   const [unitDraft, setUnitDraft] = useState({ label: '', structure: '' })
   const [barDraft, setBarDraft] = useState({ label: '', qty: '', size: '#4', feet: '', inches: '', grade: '', unit: '' })
   const [source, setSource] = useState<{ order: string; subject: string } | null>(null)
-  const [customer, setCustomer] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<{ unit: string; label: string } | null>(null)
   // Structures ticked for the one-XML export, in the order they were ticked.
   const [picked, setPicked] = useState<number[]>([])
@@ -128,11 +127,6 @@ export default function JobUnitsPanel({ project, jobNumber, detailer, refreshKey
     } }, () => setSource(null))
   }
 
-  function saveCustomer() {
-    if (!board || customer === null) return
-    void store({ ...board.roster, customer: customer.trim() }, () => setCustomer(null))
-  }
-
   async function rename() {
     if (!board || !renaming) return
     const label = renaming.label.trim()
@@ -198,26 +192,6 @@ export default function JobUnitsPanel({ project, jobNumber, detailer, refreshKey
               <span className="ju-state ju-needs_review">{sum.needs_review} need review</span>
               <span className="ju-state ju-unresolved">{sum.unresolved} unresolved</span>
             </p>
-
-            <section className="ju-source" aria-label="Customer">
-              <h3>Customer</h3>
-              {customer === null ? (
-                <p>
-                  {board.customer ? <strong>{board.customer}</strong> : <span className="dim">No customer name on this job.</span>}
-                  <button type="button" className="ju-link" onClick={() => setCustomer(board.customer ?? '')}>
-                    {board.customer ? 'Edit' : 'Add'}
-                  </button>
-                </p>
-              ) : (
-                <div className="ju-form">
-                  <input aria-label="Customer name" placeholder="Customer name" value={customer} maxLength={120}
-                    onChange={(e) => setCustomer(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') saveCustomer() }} />
-                  <button type="button" disabled={busy} onClick={saveCustomer}>Save</button>
-                  <button type="button" onClick={() => setCustomer(null)}>Cancel</button>
-                </div>
-              )}
-            </section>
 
             <section className="ju-source" aria-label="Source">
               <h3>Source</h3>

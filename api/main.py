@@ -1938,6 +1938,10 @@ class JobPackageRequest(BaseModel):
     job_number: str = ""
     run_ids: list[int] = []
     detailer: str = ""
+    # Who the package is for. Typed at export, printed on the cover, never
+    # generated or looked up.
+    customer: str = ""
+    ship_to: str = ""
 
 
 def _job_runs(user: Optional[str], project: str, job_number: str) -> list[dict[str, Any]]:
@@ -2007,12 +2011,14 @@ def export_job_pdf(req: JobPackageRequest, user: Optional[str] = Depends(require
     with job-wide bar marks. Writes a "job_export" audit record."""
     from api import classic_evidence as evidence, job_package
     from api import profile as profile_store
+    from web.job_meta import clean_unit
     from web.pdf_job import make_job_pdf
 
     package = _build_job_package(req, user)
     business = profile_store.get_profile(user)
     job_info = {"Project": req.project, "Job #": req.job_number,
-                "Detailer": req.detailer.strip() or business.get("detailer_name") or ""}
+                "Detailer": req.detailer.strip() or business.get("detailer_name") or "",
+                "Customer": clean_unit(req.customer), "Ship to": clean_unit(req.ship_to)}
     pdf_bytes = make_job_pdf(package, job_info, business=business)
     record = job_package.audit_record(package, hashlib.sha256(pdf_bytes).hexdigest(), "application/pdf")
     evidence.append(user, [record])
@@ -2181,7 +2187,7 @@ def export_units_xml(req: UnitsXmlRequest, user: Optional[str] = Depends(require
     selected; nothing is merged or renumbered across units. Refused, naming
     every problem, unless each selected structure's approval is current.
     Writes a "units_export" audit record."""
-    from api import classic_evidence as evidence, job_package, job_units
+    from api import classic_evidence as evidence, job_package
     from api import profile as profile_store
     from web.exporters import make_units_xml
 
@@ -2223,9 +2229,7 @@ def export_units_xml(req: UnitsXmlRequest, user: Optional[str] = Depends(require
     if problems:
         raise HTTPException(status_code=422, detail="No XML: not every selected unit is approved. "
                             + "; ".join(problems))
-    roster, _rev = job_units.load(user, req.project, req.job_number)
-    job = {"Project": req.project, "Job #": req.job_number, "Customer": roster.get("customer") or "",
-           "Detailer": detailer}
+    job = {"Project": req.project, "Job #": req.job_number, "Detailer": detailer}
     xml = make_units_xml(units, job)
     sha = hashlib.sha256(xml.encode("utf-8")).hexdigest()
     record_id = evidence.digest(["units_export", bodies, sha])
