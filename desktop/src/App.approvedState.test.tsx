@@ -201,13 +201,27 @@ describe('Phase 1A: persistent detailer-reviewed barlist', () => {
     expect(req.bars.map((b: Bar) => [b.mark, b.qty])).toEqual([['501', 57], ['S500', 15]])
   })
 
-  it('no edits: Done stores nothing', async () => {
+  it('no edits: Done approves the barlist as generated, against its own run', async () => {
+    // Owner 2026-11-21: a barlist right the first time counts as approved.
     await mount()
     fireEvent.click(await screen.findByRole('button', { name: /generate detail/i }))
     await openReview()
     click('Done')
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Review & Correct' })).toBeNull())
-    expect(api.approveRun).not.toHaveBeenCalled()
+    await waitFor(() => expect(api.approveRun).toHaveBeenCalledTimes(1))
+    const req = api.approveRun.mock.calls[0][0]
+    expect(req.sourceRunId).toBe(RESULT.source_run_id)
+    expect(req.bars.map((b: Bar) => [b.mark, b.qty])).toEqual(RESULT.bars.map((b: Bar) => [b.mark, b.qty]))
+  })
+
+  it('no edits on an already approved barlist: Done does not approve it again', async () => {
+    await mount()
+    fireEvent.click(await screen.findByRole('button', { name: /generate detail/i }))
+    await openReview(); click('Done')
+    await waitFor(() => expect(api.approveRun).toHaveBeenCalledTimes(1))
+    await openReview(); click('Done')
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Review & Correct' })).toBeNull())
+    expect(api.approveRun).toHaveBeenCalledTimes(1)
   })
 
   it('reopen restores the approved rows and exports them against their own engine run', async () => {

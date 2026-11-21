@@ -1226,7 +1226,17 @@ export default function App() {
   // Done shows the edits instead of the engine's original rows. bars is null
   // when nothing was changed, in which case we leave the result untouched
   // (avoids a needless nonce bump / Ray reset).
+  //
+  // Done with no edits approves the barlist as generated (owner 2026-11-21):
+  // a structure that was right the first time can go into a job PDF like an
+  // edited one. The engine rows are approved against their own run; the
+  // server's gates (DRAFT rows, stale runs) apply exactly as for an edit.
   function onDoneReview(bars: Bar[] | null) {
+    if (!bars && !exportBlocked && !approval && result?.bars?.length) {
+      approveReviewed(result.bars, false)
+      setReviewing(false)
+      return
+    }
     if (bars && exportBlocked) {
       setResult((res) => (res ? { ...res, bars } : res))
       setEdited(true)
@@ -1237,9 +1247,16 @@ export default function App() {
     if (bars) {
       setResult((res) => (res ? { ...res, bars } : res))
       setEdited(true)
-      // Persist the approved rows with the saved structure, bound to the
-      // engine run they were reviewed against. The engine result itself is
-      // never overwritten.
+      approveReviewed(bars, true)
+    }
+    setReviewing(false)
+  }
+
+  /** Persist the approved rows with the saved structure, bound to the engine
+   *  run they were reviewed against. The engine result itself is never
+   *  overwritten. `edited` false = approved as generated. */
+  function approveReviewed(bars: Bar[], edited: boolean) {
+    {
       const res = result
       if (res?.source_run_id) {
         const identity = classicRequest.current
@@ -1259,12 +1276,13 @@ export default function App() {
           })
           .catch((e) => {
             if (identity === classicRequest.current) {
-              setReviewNotice(`Your reviewed rows are on screen but could not be saved with the job: ${(e as Error).message}`)
+              setReviewNotice(edited
+                ? `Your reviewed rows are on screen but could not be saved with the job: ${(e as Error).message}`
+                : `This barlist could not be approved as generated: ${(e as Error).message}`)
             }
           })
       }
     }
-    setReviewing(false)
   }
 
   // A human-edited CSV uses the same source-bound export path as every format.
