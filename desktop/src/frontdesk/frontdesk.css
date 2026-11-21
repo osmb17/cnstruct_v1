@@ -214,3 +214,8 @@
 .fd-pdf-head { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--cn-rule-light, #e5e2db); }
 .fd-pdf-name { flex: 1; min-width: 0; font-size: 0.86rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fd-pdf-frame { flex: 1; width: 100%; border: 0; background: #525659; }
+
+/* Embedded (desktop): Front Desk sits under the app's top bar like any other
+   tool, so the bar and its tabs stay in reach. */
+.fd-workspace.is-embedded { top: var(--cn-topbar-bottom, 0px); z-index: 40; }
+.fd-workspace.is-embedded .fd-head { padding: 6px 20px; }

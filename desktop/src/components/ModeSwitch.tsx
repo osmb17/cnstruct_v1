@@ -10,7 +10,7 @@ export type AppMode = 'classic' | 'pro' | 'cuts'
 /** A tool that opens over the workspace instead of switching it (Front Desk,
  *  and Bar Entry once its pilot is released). The caller decides who
  *  sees it: pass a launcher only to people allowed to open that tool. */
-export interface ToolLauncher { id: string; label: string; short?: string; title: string; onOpen: () => void }
+export interface ToolLauncher { id: string; label: string; short?: string; title: string; onOpen: () => void; active?: boolean }
 
 interface Props {
   mode: AppMode
@@ -29,6 +29,9 @@ const Label = ({ label, short }: { label: string; short?: string }) => (short ? 
 ) : <>{label}</>)
 
 export default function ModeSwitch({ mode, onChange, launchers = [] }: Props) {
+  // A launcher that is open owns the highlight: two lit tabs would say two
+  // tools are on screen.
+  const launched = launchers.some((l) => l.active)
   return (
     <nav className="mode-switch" aria-label="CNSTRUCT tools">
       <div role="tablist" aria-label="Application mode" className="mode-switch-tabs">
@@ -40,7 +43,7 @@ export default function ModeSwitch({ mode, onChange, launchers = [] }: Props) {
             aria-selected={mode === t.id}
             aria-label={t.label}
             title={t.title}
-            className={`mode-switch-btn${mode === t.id ? ' is-active' : ''}`}
+            className={`mode-switch-btn${mode === t.id && !launched ? ' is-active' : ''}`}
             onClick={() => onChange(t.id)}
           >
             <Label label={t.label} short={t.short} />
@@ -49,7 +52,8 @@ export default function ModeSwitch({ mode, onChange, launchers = [] }: Props) {
       </div>
       {launchers.map((l) => (
         <button key={l.id} type="button" aria-label={l.label} title={l.title}
-          className="mode-switch-btn mode-switch-launch" onClick={l.onOpen}>
+          aria-pressed={l.active ? true : undefined}
+          className={`mode-switch-btn mode-switch-launch${l.active ? ' is-active' : ''}`} onClick={l.onOpen}>
           <Label label={l.label} short={l.short} />
         </button>
       ))}
