@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { HistoryEntry } from '../../api'
 
 // Phone history surface. Same saved-job data and the same open/delete handlers
@@ -10,12 +11,14 @@ interface Props {
   entries: HistoryEntry[]
   onOpen: (id: number) => void
   onDelete: (id: number) => void
+  /** Work that was started and not saved, listed above the saved jobs. */
+  unfinished?: ReactNode
   onClose: () => void
 }
 
 function norm(s: string) { return s.toLowerCase().replace(/\s+/g, ' ').trim() }
 
-export default function MobileJobsSheet({ entries, onOpen, onDelete, onClose }: Props) {
+export default function MobileJobsSheet({ entries, onOpen, onDelete, unfinished, onClose }: Props) {
   const [q, setQ] = useState('')
   const [confirmId, setConfirmId] = useState<number | null>(null)
 
@@ -40,6 +43,7 @@ export default function MobileJobsSheet({ entries, onOpen, onDelete, onClose }: 
           <h2>Jobs</h2>
           <button type="button" className="m-jobs-close" onClick={onClose} aria-label="Close">×</button>
         </div>
+        {unfinished}
         <input
           className="m-jobs-search"
           type="search"

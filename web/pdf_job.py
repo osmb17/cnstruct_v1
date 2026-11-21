@@ -175,7 +175,8 @@ def make_job_pdf(package, job_info: dict | None = None, business: dict | None = 
     meta = []
     if (biz.get("business_name") or "").strip():
         meta.append(f"<b><font color='#141414' size='8.5'>{_esc(biz['business_name'].strip())}</font></b>")
-    for lbl, val in (("Project", project), ("Job #", job_no), ("Detailer", ji.get("Detailer", "")),
+    for lbl, val in (("Customer", ji.get("Customer", "")), ("Project", project), ("Job #", job_no),
+                     ("Ship to", ji.get("Ship to", "")), ("Detailer", ji.get("Detailer", "")),
                      ("Date", today)):
         if val:
             meta.append(f"{lbl}  <font color='#141414'><b>{_esc(str(val))}</b></font>")
