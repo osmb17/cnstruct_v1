@@ -53,6 +53,14 @@ def _inactive_mode_fields(template, params_raw: dict) -> set[str]:
     return off
 
 
+# Dane, 2026-11-20 (owner: "the input blocks should be coming off every
+# structure's barlist"): the sheet goes straight from the title and drawing to
+# the bar table. The inputs and computed geometry are no longer printed beside
+# the page-1 drawing, for any structure; the app, the drawings and the saved
+# job still carry them. page_one_inputs stays: it decides which inputs count.
+PRINT_INPUTS_BLOCK = False
+
+
 def page_one_inputs(template, params_raw: dict,
                     skip: set[str] | None = None) -> list[tuple[str, str, str]]:
     """(name, label, value) for every input the PDF lists beside the diagram.
@@ -424,7 +432,9 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                     computed.append((label, _fi(v)))
         except Exception:
             pass
-        computed += _section_chart(template_name, template, params_raw)
+        _chart = _section_chart(template_name, template, params_raw)
+        if PRINT_INPUTS_BLOCK:
+            computed += _chart
 
         # ── Diagram + side column ────────────────────────────────────────────
         # The live diagram already labels its own fields (X, T, ...), so the
@@ -444,8 +454,13 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                                  {}).keys())
             else:
                 shown = {h.get("field") for h in (_headline.get("hotspots") or [])}
-            side = ([(l, v) for f, l, v in entries if f not in shown]
-                    + computed)
+            _would_list = ([(l, v) for f, l, v in entries if f not in shown]
+                           + computed + ([] if PRINT_INPUTS_BLOCK else _chart))
+            side = _would_list if PRINT_INPUTS_BLOCK else []
+            # The drawing keeps the size it had beside the column, so taking
+            # the column off never rescales a sheet Dane has already checked.
+            _size_rows = ((len(_would_list) + 1) // 2 if len(_would_list) > 7
+                          else len(_would_list))
 
             def _side_cell(l, v):
                 return Paragraph(
@@ -482,8 +497,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                 _png_h = _struct.unpack('>I', _diag_png[20:24])[0]
             n = len(bars)
             SIDE_W = (2.6 if two_col else 1.7) * inch if side_flow else 0.0
-            side_rows = (len(side) + 1) // 2 if two_col else len(side)
-            MAX_H = detail_max_height_in(template_name, n, side_rows) * inch
+            MAX_H = detail_max_height_in(template_name, n, _size_rows) * inch
             MAX_W = PAGE_W - SIDE_W
             if _png_w and _png_h:
                 ratio = _png_w / _png_h
@@ -521,10 +535,10 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         else:
             # No diagram for this template — fall back to the inline strips.
             strip_rows = []
-            if entries:
+            if entries and PRINT_INPUTS_BLOCK:
                 strip_rows.append([Paragraph("DIMENSIONS", sect_s),
                                    _pairs_paragraph([(l, v) for _, l, v in entries])])
-            if computed:
+            if computed and PRINT_INPUTS_BLOCK:
                 strip_rows.append([Paragraph("COMPUTED", sect_s),
                                    _pairs_paragraph(computed)])
             if strip_rows:
@@ -546,7 +560,10 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                  ("J", "leg_j_in"), ("K", "leg_k_in"), ("O", "leg_o_in")]
     legs = [(k, a) for k, a in _ALL_LEGS
             if any(getattr(b, a, None) for b in bars)]
-    has_bnd = any(b.bend_type for b in bars)
+    # The bend type the app shows: the rule's own, else the shape's chart
+    # default (Dane 2026-11-21: "It's also not showing what bend type").
+    from web.shapes import bend_num
+    has_bnd = any(bend_num(b) for b in bars)
 
     W_MARK, W_SIZE, W_QTY, W_LEN = 0.50*inch, 0.42*inch, 0.38*inch, 0.62*inch
     W_BND = 0.36*inch if has_bnd else 0.0
@@ -573,7 +590,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
              Paragraph(str(bar.qty), cell_c),
              Paragraph(bar.length_ft_in, cell_c),
              _sketch(bar, W_SHAPE - 8, 0.30*inch)]
-            + ([Paragraph(bar.bend_type or "", cell_c)] if has_bnd else [])
+            + ([Paragraph(_esc(bend_num(bar)), cell_c)] if has_bnd else [])
             + [Paragraph(_fdim(getattr(bar, a, None)), cell_c) for _, a in legs]
             + [Paragraph(_esc(bar.notes or ""), cell_l)])
 

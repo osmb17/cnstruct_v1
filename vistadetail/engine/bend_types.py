@@ -487,10 +487,15 @@ def _is_l_type1(bar) -> bool:
     one draft rule writes its L as type 2, which is the same bar. A hooked bar
     (J or G populated, e.g. box culvert a-bars, the "Hook" e-bar) is a real
     type 1 and is left alone.
+
+    An L written with no bend type is the same right angle (owner 2026-11-20:
+    it printed blank, and the app's chart default for it was Type 8, which
+    Dane ruled out on 2026-11-10). It relabels to 17 like the rest. An L
+    written as Type 8 on purpose (the box culvert field-bent b-bar) is not.
     """
     return (
         (bar.shape or "").strip() == "L"
-        and str(bar.bend_type or "").strip() in ("1", "2")
+        and str(bar.bend_type or "").strip() in ("", "1", "2")
         and bar.leg_a_in is not None and bar.leg_b_in is not None
         and bar.leg_c_in is None and bar.leg_d_in is None
         and bar.leg_g_in is None and bar.leg_j_in is None
@@ -581,6 +586,12 @@ def to_dane_bend_type(bar) -> bool:
         return False
     if _is_l_type1(bar):
         a, b = float(bar.leg_a_in), float(bar.leg_b_in)
+        # Type 17 orders the legs by length (B short, C long), which loses which
+        # leg the rule meant as the foot, the deck leg or the return. Drawings
+        # need that, so the rule's order is kept on the bar for them. It is a
+        # plain attribute, not a dataclass field: barlists, exports and the
+        # approval digests (dataclasses.asdict) never see it.
+        bar._l_as_written = (a, b)
         bar.bend_type = "17"
         bar.leg_a_in = None
         bar.leg_b_in = min(a, b)      # short leg
@@ -607,6 +618,19 @@ def u_bar_legs(bar) -> tuple[float | None, float | None, float | None]:
     if str(bar.bend_type or "").strip() == "17":
         return bar.leg_b_in, bar.leg_c_in, bar.leg_d_in
     return bar.leg_a_in, bar.leg_b_in, bar.leg_g_in
+
+
+def l_legs_as_written(bar) -> tuple[float | None, float | None]:
+    """(A, B) of a right-angle bar in the order its rule wrote them.
+
+    For drawing code that needs a leg's role (foot and body, deck leg and wall
+    leg, main leg and return) rather than which is longer. A bar relabelled to
+    type 17 carries its rule's order; any other L reads A and B as written.
+    """
+    kept = getattr(bar, "_l_as_written", None)
+    if kept is not None:
+        return kept
+    return bar.leg_a_in, bar.leg_b_in
 
 
 def l_bar_legs(bar) -> tuple[float | None, float | None]:
