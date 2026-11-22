@@ -200,32 +200,42 @@
 .fs-modes button { font: inherit; font-size: 12px; height: 24px; padding: 0 10px; border: 1px solid var(--fs-line); background: #fff; cursor: pointer; border-radius: 2px; }
 .fs-modes button[aria-selected="true"] { background: var(--fs-ink); border-color: var(--fs-ink); color: #fff; font-weight: 600; }
 .fs-modes .fs-muted { margin-left: 6px; }
-.fs-grid { --g-bg: #0b1fa8; --g-ink: #f2f2f2; --g-dim: #9fb0ff; --g-hi: #ffe14d;
-  margin: 8px 14px 12px; padding: 10px 12px 8px; background: var(--g-bg); color: var(--g-ink);
-  font-family: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; letter-spacing: 0.01em; overflow-x: auto;
-  border: 2px solid #c7cdf5; outline: 1px solid var(--g-bg); }
-.fs-grid-top, .fs-grid-foot { display: flex; justify-content: space-between; gap: 12px; color: var(--g-dim); font-size: 11px; }
-.fs-grid-top { border-bottom: 1px solid var(--g-dim); padding-bottom: 6px; margin-bottom: 6px; }
-.fs-grid-foot { border-top: 1px solid var(--g-dim); padding-top: 6px; margin-top: 6px; flex-wrap: wrap; }
-.fs-grid-head, .fs-grid-row { display: grid; align-items: center; column-gap: 6px;
-  grid-template-columns: 1.8em 3em 3.8em 2em 4.4em 4.4em 4.4em 3.6em minmax(5em, 1fr) 5.4em 4.4em 2.4em; min-width: 45em; column-gap: 4px; }
-.fs-grid-head { color: var(--g-dim); font-size: 11px; padding: 2px 0 4px; }
+/* Keyboard entry: same field language as the job details above it (uppercase
+   ink labels, white inputs on a hairline border, accent focus). The four-rows-
+   a-screen behaviour stays; only the paint changed (owner, 2026-11-22: "lets
+   not make it blue"). */
+.fs-grid { margin: 8px 14px 12px; padding: 10px 0 8px; background: #fff; color: var(--fs-ink);
+  font-family: var(--cn-font-app, system-ui); font-size: 13px; font-variant-numeric: tabular-nums; overflow-x: auto;
+  border-top: 1px solid var(--fs-line); border-bottom: 1px solid var(--fs-line); }
+.fs-grid-top, .fs-grid-foot { display: flex; justify-content: space-between; gap: 12px; color: var(--fs-mute); font-size: 10.5px;
+  text-transform: uppercase; letter-spacing: 0.05em; }
+.fs-grid-top { font-weight: 650; color: var(--fs-ink); padding-bottom: 8px; }
+.fs-grid-top [data-testid="fs-grid-screen"] { font-weight: 400; color: var(--fs-mute); }
+.fs-grid-foot { padding-top: 8px; margin-top: 4px; flex-wrap: wrap; }
+.fs-grid-head, .fs-grid-row { display: grid; align-items: center;
+  grid-template-columns: 1.8em 3.4em 4.2em 2.6em 5em 5em 5em 4em minmax(6em, 1fr) 5.6em 4.6em 2.8em; min-width: 50em; column-gap: 6px; }
+.fs-grid-head { padding: 0 0 4px; }
+/* Column widths are in em, so the head keeps the rows' font size and only its labels shrink. */
+.fs-grid-head > span { font-size: 10.5px; font-weight: 650; letter-spacing: 0.05em; color: var(--fs-ink); padding-left: 8px; }
+.fs-grid-head > .fs-gc-n, .fs-grid-head > .fs-gc-cut, .fs-grid-head > .fs-gc-lb { padding-left: 0; }
+.fs-grid-head > .fs-gc-n { text-align: right; }
 .fs-grid-row { padding: 3px 0; }
-.fs-grid-row.fs-on .fs-gc-n { color: var(--g-hi); }
-.fs-grid-row .fs-gc-n { color: var(--g-dim); text-align: right; }
-.fs-grid-row input { min-width: 0; width: 100%; box-sizing: border-box; height: 24px; padding: 0 4px; font: inherit; color: var(--g-hi);
-  background: transparent; border: 0; border-bottom: 1px dashed var(--g-dim); border-radius: 0; }
+.fs-grid-row .fs-gc-n { color: var(--fs-mute); text-align: right; font-size: 12px; }
+.fs-grid-row.fs-on .fs-gc-n { color: var(--fs-accent); font-weight: 650; }
+.fs-grid-row input { min-width: 0; width: 100%; box-sizing: border-box; height: 32px; padding: 0 7px; font: inherit; font-size: 14px;
+  color: var(--fs-ink); background: #fff; border: 1px solid #bdbab3; border-radius: 2px; }
 .fs-grid-row input.fs-gc-code, .fs-grid-row input.fs-gc-type { text-transform: uppercase; }
-.fs-grid-row input:focus { outline: none; background: var(--g-hi); color: var(--g-bg); border-bottom-color: var(--g-hi); }
-.fs-grid-row input:disabled { border-bottom-color: transparent; }
-.fs-grid-row input.fs-bad { color: #ff8a8a; border-bottom: 1px solid #ff8a8a; }
-.fs-grid-row input.fs-bad:focus { background: #ff8a8a; color: var(--g-bg); }
-.fs-grid-row.fs-closed { opacity: 0.35; }
+.fs-grid-row input:focus { outline: 2px solid var(--fs-accent); outline-offset: -1px; border-color: var(--fs-accent); }
+.fs-grid-row input:disabled { background: var(--fs-soft); border-color: var(--fs-line); }
+.fs-grid-row input.fs-bad { border-color: var(--cn-danger, #9b2c2c); color: var(--cn-danger, #9b2c2c); }
+.fs-grid-row input.fs-bad:focus { outline-color: var(--cn-danger, #9b2c2c); }
+.fs-grid-row.fs-closed { opacity: 0.45; }
 .fs-gc-cut, .fs-gc-lb { text-align: right; white-space: nowrap; }
-.fs-gc-st { text-align: center; font-size: 11px; }
-.fs-gst-validated, .fs-gst-approved { color: #8dffa6; }
-.fs-gst-needs_review { color: var(--g-hi); }
-.fs-gst-incomplete { color: #ff8a8a; }
+.fs-grid-row .fs-gc-cut, .fs-grid-row .fs-gc-lb { font-size: 13px; }
+.fs-gc-st { text-align: center; font-size: 10.5px; font-weight: 650; letter-spacing: 0.04em; }
+.fs-gst-validated, .fs-gst-approved { color: var(--cn-success, #2f6b3a); }
+.fs-gst-needs_review { color: var(--cn-warning, #8a5a00); }
+.fs-gst-incomplete { color: var(--cn-danger, #9b2c2c); }
 /* A new screen: the old rows clear and the next four draw in, like the terminal. */
 .fs-grid-new { animation: fs-grid-clear 220ms steps(4, end); }
 @keyframes fs-grid-clear { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
