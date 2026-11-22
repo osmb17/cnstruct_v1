@@ -1,63 +1,78 @@
+/* Structure picker: drawn in the form's own language (owner, 2026-11-22: the
+   monospace capitals boxed menu "looks a little out of place"). The path and
+   the menu title read like the GEOMETRY / CONFIGURATION section labels; rows
+   read like field labels; no box, hairline rules between rows. */
 .structure-selector { min-width: 0; }
 .structure-current-path {
   margin-bottom: 2px;
   color: var(--cn-ink-muted, var(--muted));
-  font: 0.68rem var(--mono);
-  letter-spacing: 0.04em;
+  font-family: var(--cn-font-app, inherit);
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 .structure-selector .structure-current { display: block; width: 100%; text-align: left; }
 
-.structure-folders { margin: 8px 0 12px; border: 1px solid var(--line); background: var(--panel); }
+.structure-folders { margin: 6px 0 14px; border: 0; background: transparent; }
 .structure-menu-head {
   display: grid;
-  grid-template-columns: minmax(64px, auto) 1fr 44px;
+  grid-template-columns: auto 1fr 32px;
   align-items: center;
-  border-bottom: 1px solid var(--line);
+  column-gap: 0;
+  padding: 0 0 4px;
+  border-bottom: 1px solid var(--cn-ink, var(--ink));      /* same object line as GEOMETRY */
 }
 .structure-back, .structure-close {
-  min-height: 40px;
-  padding: 0 10px;
+  min-height: 28px;
+  padding: 0;
   border: 0;
   background: transparent;
-  color: var(--ink);
-  font: 0.74rem var(--mono);
+  color: var(--cn-ink-secondary, var(--ink));
+  font-family: var(--cn-font-app, inherit);
+  font-size: 0.78rem;
   cursor: pointer;
 }
-.structure-back { text-align: left; text-decoration: underline; }
-.structure-close { font-size: 1.1rem; }
+.structure-back { text-align: left; margin-right: 12px; padding-right: 12px; border-right: 1px solid var(--cn-rule-light, var(--line)); }
+.structure-back:hover, .structure-close:hover { color: var(--cn-ink, var(--ink)); }
+.structure-close { font-size: 1rem; line-height: 1; text-align: right; }
 .structure-menu-title {
   overflow: hidden;
-  font: 700 0.72rem var(--mono);
-  letter-spacing: 0.04em;
-  text-align: center;
+  font-family: var(--cn-font-app, inherit);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: left;
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
+  color: var(--cn-ink-secondary, var(--ink));
 }
 .structure-folder-rows { max-height: min(60vh, 420px); margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-.structure-folder-rows li + li { border-top: 1px solid var(--line-soft, var(--line)); }
+.structure-folder-rows li { border-bottom: 1px solid var(--cn-rule-light, var(--line-soft, var(--line))); }
 .structure-folder-rows button {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
+  min-height: 34px;
+  padding: 6px 4px 6px 10px;
   border: 0;
-  border-left: 3px solid transparent;
+  border-left: 2px solid transparent;
   background: transparent;
-  color: var(--ink);
-  font: 0.8rem var(--mono);
-  letter-spacing: 0.02em;
+  color: var(--cn-ink, var(--ink));
+  font-family: var(--cn-font-app, inherit);
+  font-size: 0.85rem;
+  font-weight: 400;
+  letter-spacing: 0;
   text-align: left;
-  text-transform: uppercase;
+  text-transform: none;
   cursor: pointer;
 }
-.structure-folder-rows button:hover { background: var(--panel-alt, #f2f2f2); }
-.structure-folder-rows button.is-current { border-left-color: var(--accent); font-weight: 700; }
-.structure-row-mark { flex: none; color: var(--muted); }
+.structure-folder-rows button:hover { background: var(--cn-app-bg, #f4f3ef); }
+.structure-folder-rows button.is-current { border-left-color: var(--cn-ink, var(--accent)); font-weight: 600; }
+.structure-row-mark { flex: none; color: var(--cn-ink-muted, var(--muted)); font-size: 0.8rem; }
 .structure-selector button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (max-width: 700px) {
   .structure-back, .structure-close, .structure-folder-rows button { min-height: 44px; }
