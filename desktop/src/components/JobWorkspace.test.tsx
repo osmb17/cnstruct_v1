@@ -151,6 +151,16 @@ describe('JobWorkspace', () => {
     expect((await screen.findByRole('note')).textContent).toMatch(/already has a saved G2 Expanded Inlet.*Duplicate/)
   })
 
+  it('shows each structure under its unit label and opens the unit list', async () => {
+    api.listJobInstances.mockResolvedValue([inst({ run_id: 7, unit: 'DI 4' }), inst({ run_id: 8, duplicated_from: 'si_a' })])
+    const p = props({ onUnits: vi.fn() })
+    render(<JobWorkspace {...p} />)
+    expect(within(await row(7)).getByText('DI 4')).toBeTruthy()
+    expect((await row(8)).querySelector('.jw-unit')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Units…' }))
+    expect(p.onUnits).toHaveBeenCalledTimes(1)
+  })
+
   it('collapses and expands', async () => {
     render(<JobWorkspace {...props()} />)
     await row(7)

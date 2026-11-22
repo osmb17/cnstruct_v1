@@ -204,7 +204,11 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
 }
 
 // ── workspace ────────────────────────────────────────────────────────────────
-export default function FreestyleBuilder({ onClose, userName }: { onClose: () => void; userName?: string }) {
+export default function FreestyleBuilder({ onClose, userName, openJobId }: {
+  onClose: () => void; userName?: string
+  /** Open this saved job straight away (e.g. one the unit list just created). */
+  openJobId?: string | null
+}) {
   const [jobs, setJobs] = useState<JobSummary[] | null>(null)
   const [ed, setEd] = useState<{ doc: BarlistDoc; undo: BarlistDoc[]; redo: BarlistDoc[] } | null>(null)
   const doc = ed?.doc ?? null
@@ -295,6 +299,14 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
     setEd({ doc: job.doc, undo: [], redo: [] }); setMeta(metaOf(job)); setSaveState('saved'); setViewing(null)
     setSelected(job.doc.bars[job.doc.bars.length - 1]?.id ?? null); setEditJob(false)
   }
+  // Asked to open one job (from the unit list): load it once, as a click on its row would.
+  const opened = useRef<string | null>(null)
+  useEffect(() => {
+    if (!openJobId || opened.current === openJobId) return
+    opened.current = openJobId
+    getJob(openJobId).then(open).catch((e) => setError(errText(e)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openJobId])
   function startNew() {
     const d = emptyDoc(today())
     d.job.detailer = userName ?? ''

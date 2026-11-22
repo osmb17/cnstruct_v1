@@ -4,6 +4,7 @@ import {
   JobPackageBlocked,
 } from '../api'
 import type { JobInstance, JobPackagePreview, JobPackageProblem, StructureMeta } from '../api'
+import { recallCustomer, rememberCustomer } from '../lib/jobCustomer'
 import './JobPackagePanel.css'
 
 // Whole-job PDF: pick which saved structures of one job (Project + Job #) go in
@@ -26,17 +27,6 @@ type Meta = Record<number, StructureMeta>
 
 const sameIds = (a: number[], b: number[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
-// Customer and ship-to are remembered per job in this browser, so the second
-// export of a job does not ask for them again. A convenience only: the panel
-// works the same when storage is unavailable.
-const customerKey = (project: string, jobNumber: string) => `cnstruct.jobCustomer:${project}|${jobNumber}`
-function recallCustomer(project: string, jobNumber: string): { customer: string; shipTo: string } {
-  try {
-    const v = JSON.parse(localStorage.getItem(customerKey(project, jobNumber)) ?? 'null')
-    return { customer: typeof v?.customer === 'string' ? v.customer : '', shipTo: typeof v?.shipTo === 'string' ? v.shipTo : '' }
-  } catch { return { customer: '', shipTo: '' } }
-}
-
 export default function JobPackagePanel({ project, jobNumber, detailer, initialIds, onOpen, onChanged, onClose }: Props) {
   // Read once: the ticks from History seed the first load, never a reload.
   const initial = useRef(initialIds)
@@ -44,7 +34,7 @@ export default function JobPackagePanel({ project, jobNumber, detailer, initialI
   function editWho(patch: Partial<typeof who>) {
     const next = { ...who, ...patch }
     setWho(next)
-    try { localStorage.setItem(customerKey(project, jobNumber), JSON.stringify(next)) } catch { /* not kept */ }
+    rememberCustomer(project, jobNumber, next)
   }
   const [instances, setInstances] = useState<JobInstance[] | null>(null)
   const [order, setOrder] = useState<number[]>([])

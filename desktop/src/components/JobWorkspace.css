@@ -63,3 +63,4 @@
 .jw-unsaved-status { color: var(--cn-warning); border-style: dashed; }
 .jw-unsaved-count { color: var(--cn-warning); }
 .jw-unsaved-detail { font-size: 0.72rem; }
+.jw-unit { font-weight: 700; margin-right: 6px; }

@@ -197,6 +197,18 @@ TABLES: dict[str, dict[str, str]] = {
         "inputs":     "JSONB",
         "created_at": "TIMESTAMPTZ NOT NULL DEFAULT now()",
     },
+    # A job's unit roster (api/job_units.py): the units by the contractor's own
+    # labels, manual-bar sections and the pointer to the Front Desk order. One
+    # row per (owner, Project, Job #); `revision` refuses stale saves.
+    "job_rosters": {
+        "id":            "BIGSERIAL PRIMARY KEY",
+        "clerk_user_id": "TEXT NOT NULL DEFAULT ''",
+        "project":       "TEXT NOT NULL DEFAULT ''",
+        "job_number":    "TEXT NOT NULL DEFAULT ''",
+        "roster":        "TEXT NOT NULL DEFAULT '{}'",
+        "revision":      "INTEGER NOT NULL DEFAULT 0",
+        "updated_at":    "TIMESTAMPTZ NOT NULL DEFAULT now()",
+    },
     # PDF attachments on contractor orders (plan sheets). Stored inline in
     # Postgres — low volume, hard-capped per order (api/orders.py), and it
     # keeps the stack S3-free. Revisit if attachment volume ever grows.
@@ -325,6 +337,8 @@ TABLES: dict[str, dict[str, str]] = {
 }
 
 _INDEXES = (
+    "CREATE UNIQUE INDEX IF NOT EXISTS job_rosters_job_idx ON job_rosters "
+    "(clerk_user_id, project, job_number)",
     "CREATE INDEX IF NOT EXISTS runs_user_idx ON runs (clerk_user_id, id DESC)",
     "CREATE INDEX IF NOT EXISTS reviews_user_idx ON reviews (clerk_user_id, id DESC)",
     "CREATE UNIQUE INDEX IF NOT EXISTS reviews_session_idx ON reviews (clerk_user_id, session_key) "
@@ -520,7 +534,7 @@ def pick_saved_row(candidates, run_id):
 
 def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_weight_lb,
              match_templates=None, source_run_id=None, run_id=None,
-             new_instance_from=None) -> int:
+             new_instance_from=None, by_unit=False) -> int:
     """Upsert keyed on (user, template, project, job #) — see api/history.py.
 
     Autosave fires on every Generate; same job updates its entry (and bumps
@@ -533,6 +547,10 @@ def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_
     `new_instance_from` (a saved row of this same job) adds a NEW instance
     holding exactly these inputs in one INSERT: it either lands whole or not at
     all, and no existing row (nor its approval) is touched.
+
+    `by_unit` (the job declares units, api/job_units.py) replaces the upsert
+    key for a save that carries a Unit: it may only update a row of that same
+    unit, and starts a new instance otherwise (job_units.pick_unit_row).
     """
     from psycopg2.extras import Json
     ji = job_info or {}
@@ -567,7 +585,29 @@ def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_
                  new_instance_id(), origin[0], unit or ""),
             )
             return int(cur.fetchone()[0])
-        target = pick_saved_row(candidates, run_id)
+        if by_unit and unit is not None:
+            from api.job_units import pick_unit_row
+            cur.execute(
+                """SELECT id, structure_instance_id, COALESCE(unit, '') FROM runs
+                   WHERE clerk_user_id = %s AND template = ANY(%s) AND project = %s AND job_number = %s
+                   ORDER BY id DESC""",
+                (user_id, names, project, job_no),
+            )
+            action, ref = pick_unit_row(cur.fetchall(), run_id, unit)
+            if action == "insert":
+                cur.execute(
+                    """INSERT INTO runs (clerk_user_id, template, project, job_number, detailer,
+                           inputs, mark_count, total_bars, total_weight_lb, source_run_id,
+                           structure_instance_id, duplicated_from, unit)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                    (user_id, template, project, job_no, detailer, Json(inputs or {}),
+                     int(mark_count), int(total_bars), float(total_weight_lb), source_run_id,
+                     new_instance_id(), ref, unit),
+                )
+                return int(cur.fetchone()[0])
+            target = ref
+        else:
+            target = pick_saved_row(candidates, run_id)
         if target is not None:
             cur.execute(
                 """UPDATE runs SET created_at = now(), template = %s, detailer = %s, inputs = %s,

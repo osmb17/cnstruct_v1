@@ -125,6 +125,14 @@ _TABLES: dict[str, dict[str, str]] = {
         "label":      "TEXT",
         "created_at": "TEXT",
     },
+    # A job's unit roster (api/job_units.py), one row per (Project, Job #).
+    "job_rosters": {
+        "id":          "INTEGER PRIMARY KEY AUTOINCREMENT",
+        "project":     "TEXT",
+        "job_number":  "TEXT",
+        "roster_json": "TEXT",
+        "revision":    "INTEGER",
+    },
     "order_files": {
         "id":           "INTEGER PRIMARY KEY AUTOINCREMENT",
         "order_id":     "INTEGER",
@@ -168,6 +176,7 @@ def save_run(
     source_run_id: str | None = None,
     run_id: int | None = None,
     new_instance_from: int | None = None,
+    by_unit: bool = False,
 ) -> int:
     """Upsert a run keyed on (template, project, job #).
 
@@ -182,6 +191,8 @@ def save_run(
     `new_instance_from` (a saved row of this same job) adds a NEW instance
     holding exactly these inputs in one INSERT: it either lands whole or not at
     all, and no existing row (nor its approval) is touched.
+
+    `by_unit`: see api.db.save_run (a unit's save only updates that unit's row).
     """
     from api.db import AmbiguousStructure, job_unit, new_instance_id, pick_saved_row
     ji = job_info or {}
@@ -216,7 +227,31 @@ def save_run(
                  new_instance_id(), origin[0], unit or ""),
             )
             return int(cur.lastrowid)
-        target = pick_saved_row(candidates, run_id)
+        if by_unit and unit is not None:
+            from api.job_units import pick_unit_row
+            unit_rows = conn.execute(
+                f"""SELECT id, structure_instance_id, COALESCE(unit, '') FROM runs
+                    WHERE template IN ({', '.join('?' * len(names))})
+                      AND project = ? AND job_number = ?
+                    ORDER BY id DESC""",
+                (*names, project, job_no),
+            ).fetchall()
+            action, ref = pick_unit_row(unit_rows, run_id, unit)
+            if action == "insert":
+                cur = conn.execute(
+                    """INSERT INTO runs
+                       (created_at, template, project, job_number, detailer,
+                        inputs_json, mark_count, total_bars, total_weight_lb, source_run_id,
+                        structure_instance_id, duplicated_from, unit)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (now, template, project, job_no, detailer, json.dumps(inputs or {}),
+                     int(mark_count), int(total_bars), float(total_weight_lb), source_run_id,
+                     new_instance_id(), ref, unit),
+                )
+                return int(cur.lastrowid)
+            target = ref
+        else:
+            target = pick_saved_row(candidates, run_id)
         if target is not None:
             conn.execute(
                 """UPDATE runs SET created_at = ?, template = ?, detailer = ?, inputs_json = ?,

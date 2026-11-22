@@ -35,6 +35,7 @@ import StructureSelector from './components/StructureSelector'
 import type { RaySeed } from './components/RayPanel'
 import HistoryPanel from './components/HistoryPanel'
 import JobPackagePanel from './components/JobPackagePanel'
+import JobUnitsPanel from './components/JobUnitsPanel'
 import HomeIcon from './components/HomeIcon'
 import JobWorkspace, { type UnsavedWork } from './components/JobWorkspace'
 import { unsavedForJob } from './lib/jobUnsaved'
@@ -269,6 +270,30 @@ export default function App() {
     setSelected(name)
     refreshDrafts()
   }
+  // Another unit of the SAME structure starts clean (Dane, 2026-11-20): the
+  // form goes back to the structure's defaults and the previous unit's
+  // barlist, review and saved-row link are dropped from the workspace, so
+  // nothing of the unit just finished is carried into the next one. The
+  // previous unit itself is untouched: it is already saved on its own row.
+  function startCleanUnit(unit: string, project = job.project, jobNo = job.jobNo) {
+    persistRef.current()
+    classicRequest.current += 1
+    pendingRestore.current = null
+    const nextJob = { ...job, project, jobNo, unit }
+    setJob(nextJob)
+    setLoading(false); setOpeningJob(false); setError(null); setReviewNotice('')
+    setResult(null); setViews([]); setViewIdx(0); setEdited(false); setInputsOpen(true)
+    setReviewing(false); setReviewId(null); setRaySeed(null); setApproval(null)
+    setTagPinned(null); setTagHover(null); setDiagFull(false); setMarkSheet(false); setExportOpen(false)
+    lastGenInputs.current = null; setPrevInputs(null)
+    reviewDraft.current = false; reviewDraftState.current = null
+    setDraftCheck(null); setReviewSeed(null); setCurrentRunId(null)
+    const seed = variantSeed(selected)
+    const seededValues = schema ? { ...seedFormValues(schema.inputs), ...(seed ?? {}) } : {}
+    loadValues(seededValues)
+    draftMeta.current = { ...freshDraftMeta(), baseline: { template: selected, values: seededValues,
+      project, jobNo, unit } }
+  }
   // Find-by-sheet search (Dane 7-14): type a Caltrans page number or unit name
   // and pick the structure without knowing our template names.
   const [tplIndex, setTplIndex] = useState<TemplateIndexEntry[]>([])
@@ -365,6 +390,7 @@ export default function App() {
   // Job history
   const [showHistory, setShowHistory] = useState(false)
   const [jobPackage, setJobPackage] = useState<{ project: string; jobNumber: string; ids?: number[] } | null>(null)
+  const [jobUnits, setJobUnits] = useState<{ project: string; jobNumber: string } | null>(null)
   // Generate could not be saved: several instances of this template in the job.
   const [instanceChoice, setInstanceChoice] = useState<{
     template: string; inputs: FormState; ji: Record<string, string>; res: GenerateResult } | null>(null)
@@ -485,6 +511,8 @@ export default function App() {
   const [showBugs, setShowBugs] = useState(false)
   const [showBids, setShowBids] = useState(false)
   const [showFreestyle, setShowFreestyle] = useState(false)
+  // A Bar Entry job to open when Bar Entry is shown from the unit list.
+  const [freestyleJob, setFreestyleJob] = useState<string | null>(null)
   // Front Desk is a step in the browser's history (cnPanel), so Back, Forward
   // and a refresh all agree with what is on screen.
   const [showFrontDesk, setShowFrontDesk] = useState(() => readPanelRoute(new URL(window.location.href)) === 'frontdesk')
@@ -1829,6 +1857,13 @@ export default function App() {
             <input placeholder="Job #" value={job.jobNo} aria-label="Job number"
               onChange={(e) => setJob({ ...job, jobNo: e.target.value })} />
           </div>
+          {selected && (result || currentRunId !== null) && (
+            <button type="button" className="job-next-unit"
+              title="Keeps Project and Job #, clears the Unit, the inputs and the barlist on screen. The unit you just finished stays saved."
+              onClick={() => startCleanUnit('')}>
+              Next unit: clean form
+            </button>
+          )}
 
           <JobWorkspace project={job.project} jobNumber={job.jobNo} template={selected}
             currentRunId={currentRunId} dirty={needsDraft} refreshKey={historyEntries}
@@ -1836,6 +1871,7 @@ export default function App() {
             onOpen={onOpenRun}
             onAddStructure={() => browseStructures({})}
             onExport={() => setJobPackage({ project: job.project, jobNumber: job.jobNo })}
+            onUnits={() => setJobUnits({ project: job.project, jobNumber: job.jobNo })}
             onRemoved={(id) => {
               setRecentTouches(forgetRecent(meId, id))
               if (currentRunId === id) setCurrentRunId(null)
@@ -2508,6 +2544,26 @@ export default function App() {
         />
       ))}
 
+      {mode === 'classic' && jobUnits && (
+        <JobUnitsPanel
+          project={jobUnits.project}
+          jobNumber={jobUnits.jobNumber}
+          detailer={job.detailer || profile.detailer_name || ''}
+          refreshKey={historyEntries}
+          onOpen={(id) => { setJobUnits(null); onOpenRun(id) }}
+          onStartUnit={(label) => {
+            // The label moves and the form starts clean. The server keeps a
+            // unit's save on that unit's own row, so the structure open now
+            // is never overwritten.
+            setJobUnits(null)
+            startCleanUnit(label, jobUnits.project, jobUnits.jobNumber)
+          }}
+          onClose={() => setJobUnits(null)}
+          // Bar Entry is Vista staff only; the Classic API checks it again.
+          onOpenBarEntry={isAdmin ? (jobId) => { setJobUnits(null); setFreestyleJob(jobId); setShowFreestyle(true) } : undefined}
+        />
+      )}
+
       {mode === 'classic' && jobPackage && (
         <JobPackagePanel
           project={jobPackage.project}
@@ -2556,7 +2612,8 @@ export default function App() {
       {showBids && <BidSearchPanel onClose={() => setShowBids(false)} />}
       {/* admin-only, fails closed with isAdmin; the PRO server enforces it again */}
       {/* admin-only while it is new; the Classic API enforces staff on every call */}
-      {showFreestyle && isAdmin && <FreestyleBuilder onClose={() => setShowFreestyle(false)} />}
+      {showFreestyle && isAdmin && <FreestyleBuilder openJobId={freestyleJob}
+        onClose={() => { setShowFreestyle(false); setFreestyleJob(null) }} />}
       {showFrontDesk && isAdmin && <FrontDeskPanel embedded={!isPhone} onClose={closeFrontDesk}
         onHome={() => { closeFrontDesk(); goToTemplates() }} />}
     </div>
