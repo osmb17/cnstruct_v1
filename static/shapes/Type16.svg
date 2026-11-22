@@ -1,34 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="660" height="410" viewBox="0 0 330 205">
-  <!-- Bend type 16: the Section B-B Z-bar (OL/GOL extension floor bar).
-       Two parallel legs, C on top and E at the bottom, joined by the inclined
-       leg D: it reads as the letter Z. H is the run of D, K its rise.
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="390" viewBox="0 0 340 195">
+  <!-- Bend type 16 Z-bar, drawn as the SCS "Typical Bar Bends" chart draws
+       type 16 (data/standards/typicalbarbends.pdf) without the hook foot
+       (A, B) on the left: C the top leg, D the inclined leg, E the bottom
+       leg, H the vertical rise of D, K its horizontal run.
        Letter centres are the anchors in web/shapes.py BEND_FIGURE_ANCHORS["16"];
        move both together. -->
-  <rect width="330" height="205" fill="#fff"/>
+  <rect width="340" height="195" fill="#fff"/>
   <g fill="none" stroke="#000" stroke-linecap="round">
     <!-- extension lines -->
     <g stroke-width="1.6">
-      <line x1="64" y1="60" x2="32" y2="60"/>
-      <line x1="134" y1="140" x2="32" y2="140"/>
-      <line x1="140" y1="148" x2="140" y2="186"/>
-      <line x1="230" y1="68" x2="230" y2="186"/>
+      <line x1="190" y1="50" x2="306" y2="50"/>
+      <line x1="175" y1="60" x2="175" y2="173"/>
+      <line x1="265" y1="148" x2="265" y2="173"/>
     </g>
     <!-- dimension lines, broken for the letter -->
     <g stroke-width="2.2">
-      <line x1="40" y1="60" x2="40" y2="87"/>
-      <line x1="40" y1="113" x2="40" y2="140"/>
-      <line x1="140" y1="178" x2="172" y2="178"/>
-      <line x1="198" y1="178" x2="230" y2="178"/>
+      <line x1="295" y1="50" x2="295" y2="82"/>
+      <line x1="295" y1="108" x2="295" y2="140"/>
+      <line x1="175" y1="165" x2="207" y2="165"/>
+      <line x1="233" y1="165" x2="265" y2="165"/>
     </g>
     <!-- the bar -->
-    <polyline points="70,60 230,60 140,140 300,140" stroke-width="7" stroke-linejoin="round"/>
+    <polyline points="30,50 175,50 265,140 325,140" stroke-width="7" stroke-linejoin="round"/>
   </g>
   <g font-family="Arial, Helvetica, sans-serif" font-size="22" text-anchor="middle"
      dominant-baseline="central" fill="#000">
-    <text x="150" y="28">C</text>
-    <text x="213" y="98">D</text>
-    <text x="270" y="160">E</text>
-    <text x="185" y="178">H</text>
-    <text x="40" y="100">K</text>
+    <text x="100" y="22">C</text>
+    <text x="252" y="80">D</text>
+    <text x="310" y="158">E</text>
+    <text x="295" y="95">H</text>
+    <text x="220" y="165">K</text>
   </g>
 </svg>

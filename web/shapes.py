@@ -374,13 +374,13 @@ def shape_segments(shape: str) -> list[dict]:
         segs.append(_ln(44, 29, 44, 10))   # step riser
 
     elif shape == "Z":
-        # Z-bar: two parallel legs joined by an inclined leg, the way the bar
-        # reads in Section B-B (bend type 16, OL/GOL floor bar) and on the
-        # cage Z rack brace (type 30): a literal Z. Unlettered (Z is not in
-        # LETTERED_SHAPES); the two types letter their legs differently.
-        xl, xr = m + 4, W - m - 4
+        # Z-bar, as the bar-bend chart draws type 16 without its hook foot:
+        # a top leg, an inclined leg down to the right, a bottom leg running
+        # on. The same outline serves the cage Z rack brace (type 30: two
+        # flats and a diagonal). Unlettered (Z is not in LETTERED_SHAPES).
+        xl, xr = m + 2, W - m - 2
         yt, yb = m + 4, H - m - 4
-        xd0, xd1 = xr - 22, xl + 22           # inclined leg, top-right to bottom-left
+        xd0, xd1 = xl + 32, xr - 18           # inclined leg, top-left to bottom-right
         segs.append(_ln(xl, yt, xd0, yt))      # top leg
         segs.append(_ln(xd0, yt, xd1, yb))     # inclined leg
         segs.append(_ln(xd1, yb, xr, yb))      # bottom leg
@@ -522,11 +522,12 @@ BEND_FIGURE_ANCHORS: dict[str, dict[str, tuple[float, float]]] = {
     "1":  {"A": (0.085, 0.20), "J": (0.29, 0.46), "B": (0.50, 0.79), "G": (0.90, 0.22)},
     # Staple / U-bar.
     "2":  {"A": (0.16, 0.36), "B": (0.50, 0.77), "G": (0.82, 0.36)},
-    # Section B-B Z-bar (Type16.svg): C top leg, D inclined, E bottom leg,
-    # H the run of D, K its rise. Letter centres read off the SVG's own
-    # coordinates (330 x 205), so they are exact rather than read by eye.
-    "16": {"C": (0.455, 0.137), "D": (0.645, 0.478), "E": (0.818, 0.780),
-           "H": (0.561, 0.868), "K": (0.121, 0.488)},
+    # Z-bar (Type16.svg), drawn as the chart draws type 16 without its hook
+    # foot: C top leg, D inclined, E bottom leg, H the vertical rise, K the
+    # horizontal run. Letter centres read off the SVG's own coordinates
+    # (340 x 195), so they are exact rather than read by eye.
+    "16": {"C": (0.294, 0.113), "D": (0.741, 0.410), "E": (0.912, 0.810),
+           "H": (0.868, 0.487), "K": (0.647, 0.846)},
     # Square U (B, C, D), drawn open at the top with the letters inside.
     "17": {"B": (0.335, 0.37), "C": (0.50, 0.82), "D": (0.665, 0.37)},
     # Straight bar with an angled hook at each end (box culvert A/E bars).
