@@ -61,7 +61,7 @@ import StandardRefSlice from './components/StandardRefSlice'
 import ModeSwitch, { type AppMode } from './components/ModeSwitch'
 import { toolLaunchers } from './lib/toolLaunchers'
 import CnstructPro from './components/CnstructPro'
-import ProJobsTray from './components/ProJobsTray'
+import { ProJobToasts, useProJobs } from './components/ProJobsTray'
 import CutPlanner from './components/CutPlanner'
 import { IS_LAYOUT_PREVIEW } from './lib/runtime'
 import { formatFills, seedFormValues } from './lib/formSeed'
@@ -469,6 +469,8 @@ export default function App() {
   // sheet, Ray loses its corner dock). Same data, same handlers, same
   // selection index; nothing here is rendered at tablet or desktop width.
   const isPhone = useIsPhone()
+  // Takeoff jobs, watched for the one job history menu and its toasts.
+  const proJobs = useProJobs(proAvailable && !isPhone, mode === 'pro')
   const [rayOpenSignal, setRayOpenSignal] = useState(0)
   // The mark sheet is for a tag tapped ON THE DRAWING, where there is no row
   // to read. A card tapped in the schedule pins its tag but keeps the sheet
@@ -1722,20 +1724,22 @@ export default function App() {
             </button>
           </>
         )}
-        {/* Takeoff jobs run on the server; this tray finds them again from
-            any tab and says when a barlist is ready. */}
-        {!isPhone && proAvailable && (
-          <ProJobsTray onOpenJob={openProJob} takeoffVisible={mode === 'pro' && !showFrontDesk} />
-        )}
-        {!isPhone && mode === 'classic' && (
+        {/* One job history (owner 2026-11-22): Takeoff jobs, Standards saved
+            jobs and, for staff, Bar Entry barlists, behind one clock on every
+            tab. Takeoff jobs still run on the server; their "ready" toasts show
+            whatever tab is up. */}
+        {!isPhone && (
           <RecentJobsMenu
             jobs={rankRecent(historyEntries, recentTouches)}
-            currentId={result ? currentRunId : null}
+            currentId={mode === 'classic' && result ? currentRunId : null}
             onOpenMenu={() => { listHistory().then(setHistoryEntries).catch(() => {}) }}
-            onOpenJob={onOpenRun}
+            onOpenJob={(id) => { if (mode !== 'classic' || showFrontDesk || showFreestyle) changeMode('classic'); onOpenRun(id) }}
             unfinished={draftUser ? bannerDrafts.length : 0}
-            onAllJobs={openHistory} />
+            onAllJobs={() => { if (mode !== 'classic' || showFrontDesk || showFreestyle) changeMode('classic'); openHistory() }}
+            takeoff={proAvailable ? { state: proJobs, takeoffVisible: mode === 'pro' && !showFrontDesk && !showFreestyle, onOpen: openProJob } : undefined}
+            barEntry={isAdmin ? { onOpen: (id) => { setFreestyleJob(id); openBarEntry() }, onAll: () => { setFreestyleJob(null); openBarEntry() } } : undefined} />
         )}
+        {!isPhone && proAvailable && <ProJobToasts state={proJobs} onOpen={openProJob} />}
         {/* Business Profile lives in the avatar menu. UserButton needs
             ClerkProvider; the dev layout preview renders <App/> without one,
             so it gets AccountMenu, a profile circle with the same items. */}

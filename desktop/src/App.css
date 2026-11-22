@@ -6324,6 +6324,12 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 @keyframes pro-jobs-pulse { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .pro-jobs-count { animation: none; } }
 .pro-jobs-menu { width: 340px; }
+/* One job history (2026-11-22): Takeoff, Standards and Bar Entry in one menu. */
+.job-history-menu { width: 360px; max-height: min(78vh, 640px); overflow-y: auto; }
+.job-history-head { padding: 10px 12px 4px; font-family: var(--cn-font-app); font-size: 0.64rem; font-weight: 600;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--cn-ink-muted); border-top: 1px solid var(--cn-rule-light, var(--line)); }
+.job-history-head:first-child { border-top: 0; }
+.recent-jobs .recent-jobs-btn { position: relative; }
 .pro-jobs-head {
   padding: 6px 12px 7px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em;
   text-transform: uppercase; color: var(--cn-ink-secondary); border-bottom: 1px solid var(--cn-rule-light);

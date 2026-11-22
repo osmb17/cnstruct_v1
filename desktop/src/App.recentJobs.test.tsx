@@ -125,6 +125,11 @@ vi.mock('./api', async (importOriginal) => {
   }
 })
 
+// The job history lists Bar Entry barlists for staff; never let that reach the network here.
+vi.mock('./freestyle/freestyleApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./freestyle/freestyleApi')>()),
+  listJobs: vi.fn(async () => []),
+}))
 vi.mock('./proApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./proApi')>()
   return {
@@ -212,13 +217,13 @@ describe('Recent jobs (desktop top bar)', () => {
     await mountApp()
     let items = openRecent()
     expect(items.map(i => i.textContent)).toEqual([
-      expect.stringContaining('Project A'), expect.stringContaining('Project B'), 'All saved jobs…'])
+      expect.stringContaining('Project A'), expect.stringContaining('Project B'), 'All saved jobs…', 'All barlists…'])
     fireEvent.click(items[1])
     await waitFor(() => expect(api.generateBarlist).toHaveBeenCalledWith(SCHEMA.name, JOB('Project B', '4522', '9').inputs))
     await waitFor(() => expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Project B'))
     await screen.findByRole('button', { name: /edit dimensions/i })
     items = openRecent()
-    expect(items).toHaveLength(3)                                   // no duplicate entry
+    expect(items).toHaveLength(4)                                   // no duplicate entry (+ All barlists…)
     expect(items[0].textContent).toContain('Project B')
     expect(items[0].textContent).toContain('Job 4522')
     expect(items[0].getAttribute('aria-current')).toBe('true')
@@ -238,7 +243,7 @@ describe('Recent jobs (desktop top bar)', () => {
     expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Bridge')
     expect(screen.getByRole('button', { name: /edit dimensions/i })).toBeTruthy()
     await waitFor(() => expect(openRecent().map(i => i.textContent)).toEqual([
-      expect.stringContaining('Project B'), 'All saved jobs…']))
+      expect.stringContaining('Project B'), 'All saved jobs…', 'All barlists…']))
   })
 
   it('works while the inputs are folded and replaces the old sidebar block', async () => {
@@ -259,7 +264,7 @@ describe('Recent jobs (desktop top bar)', () => {
 
   it('opens the existing saved-jobs list from "All saved jobs…"', async () => {
     await mountApp()
-    fireEvent.click(openRecent().at(-1)!)
+    fireEvent.click(openRecent().find((i) => i.textContent === 'All saved jobs…')!)
     expect(await screen.findByRole('heading', { name: 'Saved Jobs' })).toBeTruthy()
   })
 
