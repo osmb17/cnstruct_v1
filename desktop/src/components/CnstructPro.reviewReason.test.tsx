@@ -54,7 +54,7 @@ describe('PRO selected bar: review flag', () => {
     const lineEl = await openBar(served.rows, 0)
     const summary = (tie._review_reason as { summary: string }).summary
     expect(lineEl.textContent).toBe(`⚠ ${summary}`)
-    expect(screen.getByTestId('review-flag-estimate').textContent).toBe('Estimate 7-1: NOT FOR FABRICATION')
+    expect(screen.getByTestId('review-flag-estimate').textContent).toBe(`Estimate 7'-1": NOT FOR FABRICATION`)
     const details = screen.getByTestId('review-flag-details') as HTMLDetailsElement
     expect(details.open).toBe(false)
     expect(within(details).getAllByRole('listitem')).toHaveLength(6)

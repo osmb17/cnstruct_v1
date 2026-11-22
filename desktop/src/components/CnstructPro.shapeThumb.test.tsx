@@ -79,7 +79,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(null, '', '/') })
 
 describe('PRO barlist Type column', () => {
-  it('draws released bars and leaves withheld ones as text', async () => {
+  it('draws bars, held bent bars without numbers, held straight rows as text', async () => {
     fakeApis(() => json(geoFixture))
     await mount()
     await waitFor(() => expect(typeCell('404').querySelector('img.shape-img')).not.toBeNull())
@@ -90,15 +90,18 @@ describe('PRO barlist Type column', () => {
     // A released U-bar: its picture, no length on it.
     expect(textsDrawnIn(typeCell('405'))).toEqual([])
 
-    // Withheld bars keep today's text and carry no picture, so no length.
-    for (const [mark, name] of [['400', 'Tie'], ['406', 'straight'], ['407', 'u_bar']]) {
+    // A held U-bar: its picture, never a number on it.
+    expect(typeCell('407').querySelector('img')).not.toBeNull()
+    expect(textsDrawnIn(typeCell('407'))).toEqual([])
+    // A held straight row (maybe an unmodelled J-hook) and a bare "Tie" keep text.
+    for (const [mark, name] of [['400', 'Tie'], ['406', 'straight']]) {
       const td = typeCell(mark)
       expect(td.querySelector('img')).toBeNull()
       expect(td.textContent).toBe(name)
     }
-    // A shape with no faithful picture keeps its name.
-    expect(typeCell('411').querySelector('img')).toBeNull()
-    expect(typeCell('411').textContent).toBe('spiral')
+    // A spiral is drawn as a coil, with no number.
+    expect(typeCell('411').querySelector('img')).not.toBeNull()
+    expect(textsDrawnIn(typeCell('411'))).toEqual([])
   })
 
   // PRO writes bend chart "0" for "no chart" (VistaProgram schema: straight

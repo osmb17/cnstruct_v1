@@ -60,7 +60,7 @@ describe('ReviewReasonFlag: one line, details one click away', () => {
   it('shows the estimate outside Details, marked not for fabrication', () => {
     showFlag(tie)
     const estimate = screen.getByTestId('review-flag-estimate')
-    expect(estimate.textContent).toBe('Estimate 7-1: NOT FOR FABRICATION')
+    expect(estimate.textContent).toBe(`Estimate 7'-1": NOT FOR FABRICATION`)
     expect(estimate.closest('details')).toBeNull()
   })
 
@@ -86,7 +86,7 @@ describe('ReviewReasonFlag: the whole note whenever the split could hide somethi
     expect(line()).toBe(`⚠ ${note(tie)}`)
     expect(detailsEl()).toBeNull()
     // The estimate line reads _fabrication, which that API already serves.
-    expect(screen.getByTestId('review-flag-estimate').textContent).toBe('Estimate 7-1: NOT FOR FABRICATION')
+    expect(screen.getByTestId('review-flag-estimate').textContent).toBe(`Estimate 7'-1": NOT FOR FABRICATION`)
   })
 
   it('a split that does not carry every clause of the note shows the whole note', () => {

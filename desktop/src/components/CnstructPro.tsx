@@ -45,6 +45,7 @@ import ProModelNotice from './ProModelNotice'
 import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
 import { proCutLength, proIsStraight, proShapeUri } from '../lib/proShape'
+import { proRowStatus } from '../lib/proRowStatus'
 
 const MODELS = [
   { value: 'claude-sonnet-4-5-20250929', label: 'Claude Sonnet 4.5' },
@@ -87,12 +88,18 @@ function classicBendType(r: ProRow): string {
 // every shape as its name.
 function proRowToBar(r: ProRow, geo: BendShapes | null = null): Bar {
   const { raw: lenRaw, inches: lenIn } = proCutLength(r)
+  const fab = proRowStatus(r)
   return {
+    // READY / HELD at a glance; a held bar's estimate stays out of `length`.
+    fab_status: fab.status,
+    length_estimate: fab.estimate,
+    hold_reason: fab.reason,
     mark: cellStr(r.BarMark),
     size: cellStr(r.BarSize),
     qty: Math.round(Number(r.Quantity) || 0),
-    length_in: lenIn,
-    length: lenIn ? fmtInches(lenIn) : lenRaw,
+    // A held bar never shows a cut length, even one an older API left in.
+    length_in: fab.status === 'held' ? 0 : lenIn,
+    length: fab.status === 'held' ? '' : (lenIn ? fmtInches(lenIn) : lenRaw),
     shape: cellStr(r.BarShape) || 'Str',
     bend_type: proIsStraight(r) ? '' : classicBendCode(r.BendType),
     // Classic's line art for a released bar ('' keeps the name; lib/proShape).
@@ -1978,6 +1985,9 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
                           <span>
                             Mark {String(selectedRow.BarMark ?? '—')} · {String(selectedRow.BarSize ?? '')} · {String(selectedRow.Quantity ?? '')}×
                             {selectedRow._overridden === true && <span className="pro-edited-chip">edited</span>}
+                            {proRowStatus(selectedRow).status === 'held'
+                              ? <span className="fab-chip is-held" data-testid="detail-fab-chip">Held</span>
+                              : <span className="fab-chip is-ready" data-testid="detail-fab-chip">Ready</span>}
                           </span>
                           {!editing ? (
                             <span className="pro-edit-actions">
@@ -2209,9 +2219,13 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
 
                         {/* One plain line, the estimate, the whole note under Details.
                             Keyed by row so each bar opens with Details closed. */}
-                        {flaggedReason(selectedRow) && (
+                        {/* Also on a bar still held after "Accept flagged": the hold
+                            and its estimate outlive the review flag. */}
+                        {(flaggedReason(selectedRow) || proRowStatus(selectedRow).status === 'held') && (
                           <ReviewReasonFlag key={String(selectedRow._row_idx)}
-                            row={selectedRow} note={flaggedReason(selectedRow)} />
+                            row={selectedRow}
+                            note={flaggedReason(selectedRow) || cellStr(selectedRow.NeedsReviewReason)
+                              || proRowStatus(selectedRow).reason} />
                         )}
                         {!editing && !selBox && (
                           <div className="pro-evidence-note">

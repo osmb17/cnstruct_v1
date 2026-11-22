@@ -50,6 +50,12 @@ export interface Bar {
   // The rule's own name (V1, HP1, BM1). `mark` is assigned positionally by the
   // engine, so it is not stable; this is what diagram bar tags key on.
   rule_mark?: string
+  // PRO only (Classic never sets these): fabrication status at a glance.
+  // A held bar's engine length rides in `length_estimate`, never in `length`,
+  // so it can never print as a cut length.
+  fab_status?: 'ready' | 'held'
+  length_estimate?: string
+  hold_reason?: string
 }
 
 export interface LogLine {

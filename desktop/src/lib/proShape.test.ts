@@ -72,10 +72,10 @@ describe('PRO Type column: a released straight bar', () => {
   })
 })
 
-describe('PRO Type column: a withheld bar is never drawn', () => {
-  // A withheld bar must not look like it has a fabrication length. It keeps
-  // the shape's name, as today: a picture would claim a confirmed bar, and a
-  // "straight" withheld row can be a J-hook vertical the engine did not model.
+describe('PRO Type column: a withheld bar never carries a length', () => {
+  // A withheld bent bar is drawn as bare line art, never with a number, so it
+  // cannot read as a cut length. A withheld STRAIGHT row keeps its name: it
+  // can be a J-hook vertical the engine did not model.
   it('the J-hook vertical written as a straight row, estimate 9-6', () => {
     expect(row('406')._fabrication).toMatchObject({ status: 'restricted', estimate: '9-6' })
     expect(proShapeUri(row('406'), geo)).toBe('')
@@ -85,13 +85,13 @@ describe('PRO Type column: a withheld bar is never drawn', () => {
     expect(proShapeUri(row('400'), geo)).toBe('')
   })
 
-  it('a restricted U-bar, even with all its legs', () => {
-    expect(proShapeUri(row('407'), geo)).toBe('')
+  it('a restricted U-bar is its picture, with no number on it', () => {
+    expect(drawing(proShapeUri(row('407'), geo))).toEqual({ paths: U, texts: [] })
   })
 
   it('a restricted row that still carries a cut length (an API that does not blank it)', () => {
     const r = row('407', { CutLength: '6-0', CutLengthFinal: '6-0' })
-    expect(proShapeUri(r, geo)).toBe('')
+    expect(drawing(proShapeUri(r, geo))).toEqual({ paths: U, texts: [] })
     const s = row('406', { CutLength: '9-6', CutLengthFinal: '9-6' })
     expect(proShapeUri(s, geo)).toBe('')
   })
@@ -129,12 +129,28 @@ describe('PRO Type column: other released shapes', () => {
   })
 })
 
+describe('PRO Type column: spiral and Z-bar', () => {
+  it('a spiral is a coil, with no number on it, released or held', () => {
+    const coil = drawing(proShapeUri(row('411'), geo))
+    expect(coil.texts).toEqual([])
+    expect(coil.paths.length).toBe(10)                  // five turns, two strokes each
+    const held = row('411', { CutLength: '', CutLengthFinal: '',
+      _fabrication: { status: 'restricted', label: 'ESTIMATE / NOT FOR FABRICATION', estimate: '270-11' } })
+    expect(drawing(proShapeUri(held, geo))).toEqual(coil)
+  })
+
+  it('a Z-bar is the Classic "Z", with no number on it', () => {
+    const z = drawing(proShapeUri(row('405', { BarShape: 'z_bar', BendChartType: '30' }), geo))
+    expect(z.texts).toEqual([])
+    expect(z.paths.length).toBe(geo.shapes.Z.segments.length)
+  })
+})
+
 describe('PRO Type column: keeps the text', () => {
   it('for shapes it has no faithful picture of', () => {
     // "Tie" alone does not say rectangular or circular.
     expect(proShapeUri(row('402', { BarShape: 'Tie' }), geo)).toBe('')
-    expect(proShapeUri(row('411'), geo)).toBe('')        // spiral
-    for (const shape of ['hooked', 'c_bar', 'standee', 'z_bar', 'hoop', 'unknown']) {
+    for (const shape of ['hooked', 'c_bar', 'standee', 'hoop', 'unknown']) {
       expect(proShapeUri(row('404', { BarShape: shape }), geo)).toBe('')
     }
   })

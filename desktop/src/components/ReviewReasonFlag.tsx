@@ -12,7 +12,8 @@
 // exactly the clauses of this row's note. An older API, a malformed split or
 // one that disagrees with the note shows the whole note, as before.
 
-import type { ProFabrication, ProReviewReason, ProReviewReasonItem } from '../proApi'
+import type { ProReviewReason, ProReviewReasonItem, ProRow } from '../proApi'
+import { proHeldEstimate } from '../lib/proRowStatus'
 
 type RowRec = Record<string, unknown>
 
@@ -57,12 +58,8 @@ function reviewReasonOf(row: RowRec): ProReviewReason | null {
   return { summary, details }
 }
 
-/** The engine length of a bar held from fabrication, or '' (GET /rows `_fabrication`). */
-function heldEstimate(row: RowRec): string {
-  const f = row._fabrication as Partial<ProFabrication> | null | undefined
-  if (!f || typeof f !== 'object' || f.status !== 'restricted') return ''
-  return typeof f.estimate === 'string' ? f.estimate.trim() : ''
-}
+/** The engine length of a bar held from fabrication, feet-inches, or ''. */
+const heldEstimate = (row: RowRec): string => proHeldEstimate(row as ProRow)
 
 /** `note` is the flag text the panel showed before the split (the whole note). */
 export function ReviewReasonFlag({ row, note }: { row: RowRec; note: string }) {

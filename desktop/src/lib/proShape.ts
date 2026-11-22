@@ -13,10 +13,11 @@ import { fmtInches, parseFtInFeet } from './fmt'
 // own generate call (no endpoint renders one for a PRO row) and is a fixed
 // picture that cannot carry a straight bar's length.
 //
-// Only a RELEASED bar is drawn. A withheld bar keeps its shape's name, as
-// before: it must not look like it has a fabrication length, and its shape is
-// not confirmed either (PRO writes an unmodelled J-hook vertical as a
-// "straight" row and withholds its length).
+// A withheld (held) bent bar is drawn too, as bare line art: the picture says
+// which bar it is, and it never carries a number, so it cannot read as a cut
+// length. A held STRAIGHT row keeps its name: "straight" is also what PRO
+// writes for a bar whose printed bend it does not model (a J-hook vertical),
+// so a straight picture would claim a shape PRO has not confirmed.
 
 // Pandas writes an empty cell as "nan".
 function cell(v: unknown): string {
@@ -65,6 +66,26 @@ const PICTURE: Record<string, string> = {
   right_angle: 'L', l: 'L',
   closed_tie: 'Rect', rect: 'Rect',
   ring: 'Rng', rng: 'Rng',
+  // Two parallel legs joined by an inclined leg (web/shapes.py "Z").
+  z_bar: 'Z', z: 'Z',
+}
+
+// A continuous spiral has no Classic picture (Classic has no spiral shape in
+// its geometry), so it is drawn here: a coil seen from the side, on the same
+// 92 x 54 canvas and in the same line as the other pictures.
+const SPIRAL_SHAPES = new Set(['spiral', 'spi', 'sp1'])
+function spiralSegments(): BendSegment[] {
+  const segs: BendSegment[] = []
+  const turns = 5
+  const x0 = 14, x1 = 78, yt = 12, yb = 42
+  const pitch = (x1 - x0) / turns
+  for (let i = 0; i < turns; i++) {
+    const a = x0 + i * pitch
+    // front stroke down-right, back stroke up-right: a helix in elevation
+    segs.push({ kind: 'line', pts: [a, yt, a + pitch / 2, yb], letter: null })
+    segs.push({ kind: 'line', pts: [a + pitch / 2, yb, a + pitch, yt], letter: null })
+  }
+  return segs
 }
 
 const INK = '#1a1d23'                 // web/shapes.py _svg_fallback line colour
@@ -104,10 +125,15 @@ function svgUri(segments: BendSegment[], canvas: { w: number; h: number } | unde
  * shape's name. `geo` is the /api/bend-shapes payload; null until it loads.
  */
 export function proShapeUri(row: ProRow, geo: BendShapes | null): string {
-  if (!geo?.shapes || !released(row)) return ''
+  if (!geo?.shapes) return ''
+  const isReleased = released(row)
   const straight = proIsStraight(row)
-  const key = straight ? 'Str' : PICTURE[cell(row.BarShape).toLowerCase()]
-  const segments = key ? geo.shapes[key]?.segments : undefined
+  if (straight && !isReleased) return ''
+  const shape = cell(row.BarShape).toLowerCase()
+  const segments = SPIRAL_SHAPES.has(shape)
+    ? spiralSegments()
+    : geo.shapes[straight ? 'Str' : PICTURE[shape]]?.segments
   if (!segments?.length) return ''
+  // Only a released straight bar carries a number: its cut length.
   return svgUri(segments, geo.canvas, straight ? fmtInches(proCutLength(row).inches) : '')
 }

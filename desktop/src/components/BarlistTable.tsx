@@ -93,11 +93,14 @@ export default function BarlistTable({
     return <div className="empty-hint">No bars generated.</div>
   }
   const optKeys = OPT_KEYS.filter((k) => bars.some((b) => b.legs[k]?.fmt))
+  // PRO rows carry a READY / HELD status; Classic rows never do, so Classic
+  // gets no Status column and renders exactly as before.
+  const showStatus = bars.some((b) => b.fab_status)
   const efCols = efKeys(bars)
   // expander | Mark | Size | Qty | Length | Type | Bend # = 7, then the leg
   // columns, the optional bend-chart columns, Notes, and Ref / Ask Ray when
   // those are wired up. Must stay exact or the detail panel leaves a gap.
-  const colSpan = 7 + LEG_KEYS.length + efCols.length + optKeys.length + 1
+  const colSpan = 7 + (showStatus ? 1 : 0) + LEG_KEYS.length + efCols.length + optKeys.length + 1
     + (onRefClick ? 1 : 0) + (onAskRay ? 1 : 0)
   const toggle = (i: number) => setExpanded((prev) => {
     const next = new Set(prev)
@@ -114,6 +117,7 @@ export default function BarlistTable({
             <th className="col-size">Size</th>
             <th className="col-qty">Qty</th>
             <th className="col-length">Length</th>
+            {showStatus && <th className="col-status">Status</th>}
             <th>Type</th>
             <th className="col-bend">Bend #</th>
             {LEG_KEYS.map((k) => (
@@ -180,7 +184,30 @@ export default function BarlistTable({
               </td>
               <td className="mono col-size">{b.size}</td>
               <td className="mono num col-qty">{b.qty}</td>
-              <td className="mono col-length">{b.length}</td>
+              <td className="mono col-length">
+                {b.fab_status === 'held' && !b.length ? (
+                  b.length_estimate ? (
+                    <span className="len-estimate" title="Estimate from the engine, not for fabrication">
+                      {b.length_estimate}
+                      <span className="len-estimate-tag">estimate</span>
+                    </span>
+                  ) : <span className="len-none" title="No cut length yet">—</span>
+                ) : b.length}
+              </td>
+              {showStatus && (
+                <td className="col-status">
+                  {b.fab_status === 'held' ? (
+                    <>
+                      <span className="fab-chip is-held">Held</span>
+                      {b.hold_reason && (
+                        <span className="hold-reason" title={b.hold_reason}>{b.hold_reason}</span>
+                      )}
+                    </>
+                  ) : b.fab_status === 'ready' ? (
+                    <span className="fab-chip is-ready">Ready</span>
+                  ) : null}
+                </td>
+              )}
               <td className="col-shape">
                 {b.shape_uri ? (
                   <img className="shape-img" src={b.shape_uri} alt={b.shape} title={b.shape} />
@@ -200,14 +227,14 @@ export default function BarlistTable({
               {optKeys.map((k) => (
                 <td key={k} className="mono dim">{b.legs[k]?.fmt || ''}</td>
               ))}
-              <td className="col-notes">{b.notes}</td>
+              <td className="col-notes" title={b.notes || undefined}>{b.notes}</td>
               {onRefClick && (
                 <td className="col-ref">
                   {b.ref ? (
                     <button
                       type="button"
                       className="ref-pill"
-                      title={`Show every bar governed by ${b.ref}`}
+                      title={`${b.ref}: show every bar governed by it`}
                       onClick={(e) => { e.stopPropagation(); onRefClick(b.ref) }}
                     >
                       {b.ref}

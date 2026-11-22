@@ -728,6 +728,34 @@ table.barlist.pro-compact { width: 100%; }
 .pro-flag-estimate { margin-top: 4px; font-weight: 700; }
 .pro-flag-details { margin-top: 6px; }
 .pro-flag-details > summary { cursor: pointer; font-weight: 600; }
+
+/* PRO barlist: READY / HELD at a glance (BarlistTable Status column, row
+   detail head). A held bar's engine length prints as a labelled estimate,
+   never as a cut length. Classic rows carry no status and render as before. */
+.fab-chip {
+  display: inline-block; margin-left: 6px;
+  font-size: 0.66rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 1px 7px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap;
+}
+table.barlist .fab-chip { margin-left: 0; }
+.fab-chip.is-ready { color: #166534; background: #dcfce7; border-color: #bbf7d0; }
+.fab-chip.is-held  { color: #92400e; background: #fef3c7; border-color: #fde68a; }
+table.barlist th.col-status, table.barlist td.col-status { text-align: left; min-width: 170px; max-width: 300px; }
+table.barlist .hold-reason {
+  display: block; margin-top: 3px;
+  font-size: 0.72rem; line-height: 1.25; color: #78350f;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 290px;
+}
+table.barlist .len-estimate { color: #92400e; font-style: italic; white-space: nowrap; }
+table.barlist .len-estimate-tag {
+  display: block; font-style: normal; font-family: inherit;
+  font-size: 0.6rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #b45309;
+}
+table.barlist .len-none { color: var(--muted); }
+/* Notes and Ref were cramped: give notes room, keep a long ref to one pill. */
+.ws-barlist table.barlist .col-notes { min-width: 180px; }
+table.barlist td.col-ref .ref-pill { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+
 .pro-flag-items { margin: 6px 0 0; padding-left: 20px; }
 .pro-flag-items li + li { margin-top: 4px; }
 /* A category tag, not part of the clause: the clause text stays verbatim. */
