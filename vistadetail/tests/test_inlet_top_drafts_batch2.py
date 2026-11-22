@@ -2,7 +2,7 @@
 
 Same builder as the GDO/GO/OS tops: each runs the whole unit's own wall
 rule over the top's height and interior, no bottom mat, every row DRAFT,
-verticals withheld until a lap is entered. Values here are synthetic.
+verticals the G2 top's straight H + 1'-0" (2026-11-22). Values here are synthetic.
 """
 import contextlib
 import io
@@ -97,10 +97,14 @@ def test_vertical_count_rule_is_the_whole_units(label):
 
 
 @pytest.mark.parametrize("label", LABELS)
-def test_verticals_are_withheld_until_the_lap_is_entered(label):
-    bars, log = _top(label)
-    assert "VB" not in bars
-    assert "Verticals NOT generated" in log
+def test_verticals_default_to_the_g2_top_lap(label):
+    """No lap entered: the G2 Inlet Top's grate-side vertical, straight
+    H + 1'-0" (owner, 2026-11-22: build the tops like the G2 top)."""
+    bars, log = _top(label, wall_height_ft=2.0)
+    vb = bars["VB"]
+    assert vb.shape == "Str" and vb.length_in == 24.0 + 12.0
+    assert is_draft_row(vb) and "G2 Inlet Top" in vb.review_flag
+    assert "NOT generated" not in log
 
 
 @pytest.mark.parametrize("label", BAND_UNITS)
@@ -136,10 +140,14 @@ def test_gt_tops_carry_the_curb_rows_the_whole_unit_emits():
         for m in marks:
             assert _bar(bars[m]) == _bar(unit[m]), (label, m)
             assert is_draft_row(bars[m])
-    # GT3's curb vertical is a full-height extended wall vertical: withheld
-    bars, log = _top("GT3", vert_lap_in=12)
-    assert "CL" in bars and "CV" not in bars
-    assert "curb vertical CV NOT generated" in log
+    # GT3's curb vertical is a full-height extended wall vertical (H + 9" leg,
+    # 1'-0" foot into the slab): on a top the foot becomes the lap, straight
+    bars, log = _top("GT3", wall_height_ft=2.0)
+    unit, _ = _run("GT3 Inlet", y_dim_ft=2.0)
+    cv = bars["CV"]
+    assert cv.shape == "Str" and cv.bend_type == "" and cv.length_in == 33.0 + 12.0
+    assert cv.qty == unit["CV"].qty          # the whole unit leg is H + 9" = 2'-9"
+    assert is_draft_row(cv) and "NOT generated" not in log
 
 
 @pytest.mark.parametrize("label", LABELS)
