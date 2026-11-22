@@ -35,7 +35,7 @@ function fakeApi() {
     }
     if (path === '/api/v1/jobs') return json(listed)
     if (path.endsWith('/progress')) return json({ latest_event: { stage: 'extracting', message: 'Extracting page 1 of 1…', pct: 40, page_current: 1, page_total: 1 } })
-    if (path.endsWith('/rows')) return json({ job_id: JOB, rows: [] })
+    if (path.endsWith('/rows')) return json({ job_id: JOB, rows: rowsBody })
     if (path.endsWith('/artifacts')) return json({ artifacts: [] })
     if (path.endsWith('/markups') || path.endsWith('/calibration')) return json([])
     if (path.endsWith('/sheets')) return json({ sheets: [] })
@@ -45,6 +45,7 @@ function fakeApi() {
   }))
 }
 let pendingHold = false
+let rowsBody: Record<string, unknown>[] = []
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = () => {}
@@ -55,6 +56,7 @@ beforeEach(() => {
   holdNextJobGet = null
   pendingHold = false
   listed = []
+  rowsBody = []
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(null, '', '/') })
 
@@ -69,8 +71,11 @@ describe('Takeoff extraction runs in the background', () => {
     await waitFor(() => expect(calls.some((c) => c.path.endsWith('/extract'))).toBe(true))
     await waitFor(() => expect(holdNextJobGet).not.toBeNull())
 
-    // Extraction is running on the server; New upload is available.
-    expect(await screen.findByText(/this runs on the server/i)).toBeTruthy()
+    // Extraction is running on the server: a quiet chip, the sheet still on
+    // screen, no progress panel in front of it. New upload is available.
+    await waitFor(() => expect(document.querySelector('.pro-bg-chip')?.textContent).toMatch(/^Barlist · /))
+    expect(document.querySelector('.pro-progress')).toBeNull()
+    expect(document.querySelector('.plan-canvas img')).not.toBeNull()
     const newUpload = screen.getByRole('button', { name: /new upload/i }) as HTMLButtonElement
     expect(newUpload.disabled).toBe(false)
     fireEvent.click(newUpload)
@@ -82,6 +87,37 @@ describe('Takeoff extraction runs in the background', () => {
     expect(screen.getByText(/upload bid plans/i)).toBeTruthy()
     expect(document.querySelector('.alert.error')).toBeNull()
     expect(calls.filter((c) => c.path.endsWith('/extract'))).toHaveLength(1)
+  })
+
+  it('keeps the same sheet viewer, page and on-screen sheet while the barlist generates and arrives', async () => {
+    fakeApi()
+    jobState = { ...jobState, page_count: 2 }
+    rowsBody = [{ _row_idx: 0, BarMark: 'V1', BarSize: '#5', Quantity: 8, PageNumber: 1 }]
+    const { default: CnstructPro } = await import('./CnstructPro')
+    render(<CnstructPro seedJobId={JOB} />)
+    const gen = await screen.findByRole('button', { name: /generate barlist/i })
+    fireEvent.click(await screen.findByRole('button', { name: /next sheet/i }))
+    await waitFor(() => expect(document.querySelector('.plan-canvas img')?.getAttribute('alt')).toBe('Sheet page 2'))
+    const img = document.querySelector('.plan-canvas img')
+
+    pendingHold = true
+    fireEvent.click(gen)
+    await waitFor(() => expect(holdNextJobGet).not.toBeNull())
+    // Mid-extraction: same <img> node (viewer not remounted), still sheet 2,
+    // and paging still works.
+    expect(document.querySelector('.plan-canvas img')).toBe(img)
+    expect(img?.getAttribute('alt')).toBe('Sheet page 2')
+    expect(screen.getByRole('button', { name: /prev sheet/i })).toHaveProperty('disabled', false)
+    expect(document.querySelector('.pro-bg-chip')).not.toBeNull()
+    expect(document.querySelector('.pro-progress')).toBeNull()
+
+    // Barlist arrives. Its only bars are on sheet 1; the user stays on 2.
+    jobState = { ...jobState, status: 'completed' }
+    await act(async () => { holdNextJobGet?.release(); await new Promise((r) => setTimeout(r, 30)) })
+    await waitFor(() => expect(document.querySelector('.pro-list')).not.toBeNull())
+    expect(document.querySelector('.plan-canvas img')).toBe(img)
+    expect(img?.getAttribute('alt')).toBe('Sheet page 2')
+    expect(document.querySelector('.pro-bg-chip')).toBeNull()
   })
 
   it('reopens the same job when the tray asks again (seed nonce)', async () => {

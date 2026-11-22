@@ -6359,3 +6359,22 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   color: var(--cn-ink-secondary); padding: 2px 4px;
 }
 .pro-bg-note { color: var(--cn-ink-secondary); }
+
+/* ── Background extraction: quiet inline chip (source bar) ──
+   Extraction runs for minutes while the sheets stay open, so its progress is
+   a small chip, not a panel in front of the drawing. */
+.pro-bg-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--bg);
+  font-size: 0.72rem; color: var(--muted); white-space: nowrap;
+}
+.pro-bg-chip-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent); animation: pro-jobs-pulse 1.6s ease-in-out infinite;
+}
+.pro-bg-chip-pct { min-width: 2.5em; text-align: right; }
+@media (prefers-reduced-motion: reduce) { .pro-bg-chip-dot { animation: none; } }
+
+/* Sheets on their own (before the barlist, or while it generates). */
+.pro-review.is-sheet-only { grid-template-columns: minmax(0, 1fr); }

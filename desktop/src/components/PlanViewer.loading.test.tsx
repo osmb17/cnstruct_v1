@@ -78,15 +78,47 @@ describe('PlanViewer sheet loading state', () => {
     }
   })
 
-  it('shows loading until the image loads, and again for a new src until that loads', () => {
+  it('shows loading until the image loads, and again for a new sheet until that loads', () => {
     const { rerender, container } = render(<PlanViewer {...base} src="https://pro.test/p1?sig=a" />)
     expect(screen.getByText('Loading sheet 1 of 1…')).toBeTruthy()
     fireEvent.load(container.querySelector('img')!)
     expect(screen.queryByText('Loading sheet 1 of 1…')).toBeNull()
-    rerender(<PlanViewer {...base} src="https://pro.test/p1?sig=b" />)
-    expect(screen.getByText('Loading sheet 1 of 1…')).toBeTruthy()
+    rerender(<PlanViewer {...base} page={2} loadingLabel="Loading sheet 2 of 2…" src="https://pro.test/p2?sig=a" />)
+    expect(screen.getByText('Loading sheet 2 of 2…')).toBeTruthy()
     fireEvent.load(container.querySelector('img')!)
+    expect(screen.queryByText('Loading sheet 2 of 2…')).toBeNull()
+  })
+
+  it('a re-signed URL for the same sheet keeps the drawing, zoom and an in-progress measurement', () => {
+    vi.stubGlobal('PointerEvent', MouseEvent)
+    const onMarkupCreate = vi.fn()
+    const { rerender, container } = render(
+      <PlanViewer {...base} src="https://pro.test/p1?sig=a" onMarkupCreate={onMarkupCreate} />)
+    const canvas = container.querySelector('.plan-canvas')!
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      x: 0, y: 0, left: 0, top: 0, width: 1000, height: 1000, right: 1000, bottom: 1000, toJSON() {},
+    })
+    const loadImg = () => {
+      const img = container.querySelector('img')!
+      Object.defineProperties(img, { naturalWidth: { value: 1000, configurable: true }, naturalHeight: { value: 1000, configurable: true } })
+      fireEvent.load(img)
+    }
+    loadImg()
+    const zoomPct = () => container.querySelector('.plan-zoom-pct')!.textContent
+    const fitted = zoomPct()
+    fireEvent.click(screen.getByTitle('Zoom in'))
+    const zoomed = zoomPct()
+    expect(zoomed).not.toBe(fitted)
+    fireEvent.click(screen.getByRole('button', { name: 'Count' }))
+    fireEvent.pointerDown(canvas, { button: 0, clientX: 500, clientY: 500 })
+    expect(screen.getByText('1 placed')).toBeTruthy()
+
+    // Token re-mint (status change / timer): same sheet, new signature.
+    rerender(<PlanViewer {...base} src="https://pro.test/p1?sig=b" onMarkupCreate={onMarkupCreate} />)
     expect(screen.queryByText('Loading sheet 1 of 1…')).toBeNull()
+    loadImg()
+    expect(zoomPct()).toBe(zoomed)
+    expect(screen.getByText('1 placed')).toBeTruthy()
   })
 
   it('a failed sheet shows the retry state instead of spinning forever', () => {

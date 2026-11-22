@@ -132,6 +132,11 @@ const PIPELINE_STAGES = [
   { key: 'calculating', label: 'Calculate' },
 ]
 
+/** Short label for the inline extraction chip: the stage, never a guess. */
+function stageLabel(stage: string | undefined): string {
+  return PIPELINE_STAGES.find((s) => s.key === stage)?.label ?? 'Queued'
+}
+
 // Best-effort client-side PDF page count — no pdf.js dependency. Prefers the
 // linearization dict's /N (exact), else the page-tree /Count. Returns null
 // rather than guessing when neither parses; the count is informational only.
@@ -338,6 +343,11 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
   const [filter, setFilter] = useState<RowFilter>('all')
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
   const [pageNum, setPageNum] = useState<number>(1)
+  // The sheet the user was on when a barlist they watched arrived. Rows narrow
+  // the sheet list to pages that carry bars; without this, a user reading a
+  // page with no bars would be thrown to the first barlist page mid-look.
+  const [keptPage, setKeptPage] = useState<{ jobId: string; page: number } | null>(null)
+  const activePageRef = useRef(1)
   // Sheet scale is per page and lives with the job on screen. Stored against
   // canonical page-space distance, so zoom/pan/resize never disturb it.
   const [calByPage, setCalByPage] = useState<Record<number, Calibration | null>>({})
@@ -529,9 +539,14 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
         return Array.from({ length: n }, (_, i) => i + 1)
       }
     }
+    const n = Number(job?.page_count ?? 0)
+    if (keptPage && keptPage.jobId === job?.job_id && (!n || keptPage.page <= n)) {
+      seen.add(keptPage.page)
+    }
     return Array.from(seen).sort((a, b) => a - b)
-  }, [rows, job?.page_count])
+  }, [rows, job?.page_count, job?.job_id, keptPage])
   const activePage = docPages.includes(pageNum) ? pageNum : (docPages[0] ?? 1)
+  activePageRef.current = activePage
 
   // Paper size for the page on screen. Needed before a stated architectural
   // scale can be converted into a measuring basis, and cached per page since
@@ -1193,6 +1208,12 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
       setFilter('all')
       setSelectedIdx(null)
       setRowNotes({})
+      // Watched here from Generate Barlist: the barlist lands beside the sheet
+      // the user is on. A job opened cold (tray, reload) starts on the
+      // barlist's first page as before.
+      if (created.status !== 'completed') {
+        setKeptPage({ jobId: final.job_id, page: activePageRef.current })
+      }
       await refreshRows(final.job_id)
     } else if (final.status === 'failed') {
       setError(final.error || final.message || 'Extraction failed.')
@@ -1403,6 +1424,12 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
   // is running (render-only jobs stop at rendering_pdf → rendered).
   const extracting = extractionStarted
     || (progress != null && progress.stage !== 'rendering_pdf' && progress.stage !== 'rendered')
+  const jobRunning = job?.status === 'queued' || job?.status === 'processing'
+  // Sheets exist once preparation has finished; during extraction they are
+  // the same sheets, so the viewer stays up while the server works.
+  const showSheets = job != null && docPages.length > 0
+    && (!jobRunning || extracting)
+  const hasList = rows != null && rows.length > 0
 
   return (
     <main className="panel pro-view">
@@ -1558,6 +1585,17 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
             {job.status === 'completed' && (
               <button className="btn-source" onClick={refreshJob} disabled={busy || saving}>Refresh</button>
             )}
+            {jobRunning && extracting && (
+              <span className="pro-bg-chip" role="status"
+                title="Generating the barlist on the server. Keep working on the sheets; it appears beside them when ready. Takeoff jobs (top bar) tracks it too.">
+                <span className="pro-bg-chip-dot" aria-hidden="true" />
+                <span className="pro-bg-chip-text mono">
+                  Barlist · {stageLabel(progress?.stage)}
+                  {progress?.page_total ? ` ${progress.page_current ?? '—'}/${progress.page_total}` : ''}
+                </span>
+                <span className="pro-bg-chip-pct mono">{progress?.pct ?? 0}%</span>
+              </span>
+            )}
             {/* Extraction runs on the server; leaving the job only stops
                 watching it here. Preparation stays locked: it is short and
                 the upload must finish before there is a job to come back to. */}
@@ -1568,57 +1606,25 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
             </button>
           </div>
 
-          {(job.status === 'queued' || job.status === 'processing') && (
+          {/* Preparation (upload + render) is short and there is nothing to
+              look at until it finishes, so it keeps the card. Extraction does
+              not: it runs on the server for minutes while the sheets are open,
+              so its progress is the small chip in the source bar and the
+              Takeoff jobs tray, never a panel in front of the drawing. */}
+          {(job.status === 'queued' || job.status === 'processing') && !extracting && (
             <div className="pro-panel pro-progress">
               <div className="pro-progress-top">
                 <span className="pro-progress-msg mono">
-                  {extracting
-                    ? (progress?.message || job.message || 'Queued…')
-                    : `Preparing sheets in ${job.filename ?? 'your plan set'}…`}
+                  {`Preparing sheets in ${job.filename ?? 'your plan set'}…`}
                 </span>
-                {progress?.page_total ? (
-                  <span className="pro-progress-pages mono">
-                    page {progress.page_current ?? '—'} / {progress.page_total}
-                  </span>
-                ) : null}
                 <span className="pro-progress-pct mono">{progress?.pct ?? 0}%</span>
               </div>
               <div className="pro-bar-track">
                 <div className="pro-bar-fill" style={{ width: `${Math.max(2, progress?.pct ?? 2)}%` }} />
               </div>
-              {/* The extraction stage strip belongs to Generate Barlist. During
-                  preparation the backend only renders, so listing Extract /
-                  Resolve refs / Calculate would claim work that is not
-                  running. */}
-              {extracting && (
-                <div className="pro-prep-note pro-bg-note">
-                  This runs on the server. You can start a new upload, open
-                  another job or switch tabs; Takeoff jobs (top bar) shows its
-                  progress and tells you when the barlist is ready.
-                </div>
-              )}
-              {!extracting && (
-                <div className="pro-prep-note">
-                  Reading your plan set. Generate Barlist stays yours to press
-                  once the sheets are open.
-                </div>
-              )}
-              <div className="pro-steps" hidden={!extracting}>
-                {PIPELINE_STAGES.map((s, i) => {
-                  const cur = PIPELINE_STAGES.findIndex((x) => x.key === progress?.stage)
-                  const state =
-                    progress?.stage === 'done' || (cur >= 0 && i < cur)
-                      ? ' done'
-                      : cur === i
-                        ? ' active'
-                        : ''
-                  return (
-                    <span key={s.key} className={`pro-step${state}`}>
-                      <span className="pro-step-dot" />
-                      {s.label}
-                    </span>
-                  )
-                })}
+              <div className="pro-prep-note">
+                Reading your plan set. Generate Barlist stays yours to press
+                once the sheets are open.
               </div>
             </div>
           )}
@@ -1632,53 +1638,13 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
             </div>
           )}
 
-          {/* Sheets rendered, nothing extracted yet. The barlist half of the
-              workspace has no data to show, so this is the sheet viewer on its
-              own — page through the set, decide what is worth reading, then
-              press Generate Barlist. */}
+          {/* Sheets rendered, nothing extracted yet: the sheet workspace
+              below is the viewer on its own — page through the set, decide
+              what is worth reading, then press Generate Barlist. */}
           {job.status === 'rendered' && !rows && (
-            <div className="pro-panel">
-              <div className="pro-sheets-ready mono">
-                {job.page_count ?? 0} sheet{(job.page_count ?? 0) === 1 ? '' : 's'} ready.
-                Review them, then generate the barlist.
-              </div>
-              <div className="pro-doc">
-                {docPages.length > 1 && (
-                  <SheetSidebar
-                    sheets={sheets}
-                    activePage={activePage}
-                    onSelect={setPageNum}
-                    collapsed={sheetsCollapsed}
-                    onToggleCollapsed={() => setSheetsCollapsed((v) => !v)}
-                  />
-                )}
-                <div className="pro-doc-main">
-                  <div className="sheet-context">
-                    <span className="sheet-context-where mono">{pageContext}</span>
-                    <span className="sheet-context-nav">
-                      <button className="btn-source" onClick={() => goSheet(-1)}
-                        disabled={docPages.indexOf(activePage) <= 0}>‹ Prev sheet</button>
-                      <button className="btn-source" onClick={() => goSheet(1)}
-                        disabled={docPages.indexOf(activePage) >= docPages.length - 1}>Next sheet ›</button>
-                    </span>
-                  </div>
-                  <PlanViewer
-                    src={sheetImageUrl(activePage)}
-                    page={activePage}
-                    loadingLabel={`Loading sheet ${activePage} of ${docPages.length}…`}
-                    calibration={calByPage[activePage] ?? null}
-                    onCalibrationChange={setPageCalibration}
-                    pageScale={scaleByPage[activePage] ?? null}
-                    onScaleEntry={setPageScaleEntry}
-                    pxPerPaperInch={pxPerInchByPage[activePage] ?? null}
-                    markups={markups}
-                    onMarkupCreate={onMarkupCreate}
-                    onMarkupUpdate={onMarkupUpdate}
-                    onMarkupDelete={onMarkupDelete}
-                    onClearPage={onClearPage}
-                  />
-                </div>
-              </div>
+            <div className="pro-sheets-ready mono">
+              {job.page_count ?? 0} sheet{(job.page_count ?? 0) === 1 ? '' : 's'} ready.
+              Review them, then generate the barlist.
             </div>
           )}
 
@@ -1831,14 +1797,24 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
                 </div>
               )}
 
-              {rows.length === 0 ? (
+              {rows.length === 0 && (
                 <div className="empty-hint">
                   {engineReview.length > 0
                     ? 'No fabrication rows: every cage on this job was withheld for detailer review (see above).'
                     : 'No bars extracted for this job.'}
                 </div>
-              ) : (
-                <div className="pro-review">
+              )}
+            </>
+          )}
+
+          {/* ONE sheet workspace for the whole life of the job: sheets ready,
+              barlist generating, barlist ready. It sits in the same place in
+              the tree in every state so React keeps the same PlanViewer —
+              zoom, pan, page and any markup in progress survive the barlist
+              arriving. Splitting it per state remounted the viewer and made
+              the drawing vanish behind a progress card for minutes. */}
+          {showSheets && (
+                <div className={`pro-review${hasList ? '' : ' is-sheet-only'}`}>
                   <div className="pro-doc">
                     {docPages.length > 1 && (
                       <SheetSidebar
@@ -1894,6 +1870,7 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
                     </div>
                   </div>
 
+                  {rows && rows.length > 0 && (
                   <div className="pro-list">
                     {/* Review progress + filter. AI rows never count as
                         reviewed, so this always starts at 0. */}
@@ -2187,14 +2164,13 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
                       </div>
                     )}
                   </div>
+                  )}
                 </div>
               )}
 
-              {rows.length > 0 && (
+              {rows && rows.length > 0 && (
                 <ProRayPanel job={job} rows={rows} sheetByPage={sheetByPage} mascot={mascot} />
               )}
-            </>
-          )}
         </>
       )}
 
