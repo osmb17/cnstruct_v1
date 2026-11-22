@@ -40,7 +40,7 @@ const BOARD: JobUnitBoard = {
       open_items: ['No structure generated yet: nothing is assumed for this unit'] },
   ],
   no_unit: [],
-  sections: [{ ...ROSTER.sections[0], route_label: 'Manual bars, to be entered in Barlist Inputter',
+  sections: [{ ...ROSTER.sections[0], route_label: 'Manual bars, to be entered in Bar Entry',
     state: 'needs_review', weight_lb: 191, takeoff: [{ size: '#4', bars: 13, lin_ft: 286, weight_lb: 191 }],
     open_items: ['Not assigned to a unit'],
     bars: [{ ...ROSTER.sections[0].bars[0], weight_lb: 191, open_items: ['grade not stated', 'no bar mark assigned'] }] }],
@@ -120,10 +120,10 @@ describe('JobUnitsPanel', () => {
     expect(screen.queryByRole('button', { name: /approve/i })).toBeNull()
   })
 
-  it('keeps the extra bars in their own flagged section, marked for Barlist Inputter', async () => {
+  it('keeps the extra bars in their own flagged section, marked for Bar Entry', async () => {
     open()
     const section = await screen.findByTestId('ju-section-Additional #4 straight bars')
-    expect(within(section).getByText('Manual bars, to be entered in Barlist Inputter')).toBeTruthy()
+    expect(within(section).getByText('Manual bars, to be entered in Bar Entry')).toBeTruthy()
     expect(within(section).getByText("22'-0\"")).toBeTruthy()
     expect(within(section).getByText('grade not stated; no bar mark assigned')).toBeTruthy()
     expect(within(section).getByText('Not assigned to a unit')).toBeTruthy()
@@ -209,6 +209,67 @@ describe('JobUnitsPanel', () => {
     await screen.findByText(/Downloaded T-1001_Sample_1_units.xml/)
     const sent = calls.find(c => c.url === '/api/export/units-xml')!
     expect(sent.body).toEqual({ project: 'Sample Rd Storm Drain', job_number: 'T-1001', run_ids: [11], detailer: 'QA' })
+  })
+
+  describe('manual bars and Bar Entry', () => {
+    const FS_ID = 'fs_0123456789abcdef'
+    const fsJob = (approved: boolean) => ({ id: FS_ID, title: 'Sample Rd Storm Drain', customer: '', job_number: 'T-1001',
+      status: 'draft', version: 1, created_at: '', updated_at: '', updated_by: 'QA', revisions: [],
+      doc: { schema: 1, job: {}, structures: [], bars: [{ id: 'b1', approved }] } })
+
+    it('sends a section to Bar Entry as proposals, then keeps only the link', async () => {
+      const base = respond
+      respond = (c) => (c.url === '/api/freestyle/jobs' && c.method === 'POST' ? Response.json(fsJob(false), { status: 201 }) : base(c))
+      const onOpenBarEntry = vi.fn()
+      open({ onOpenBarEntry })
+      fireEvent.click(await screen.findByRole('button', { name: 'Send Additional #4 straight bars to Bar Entry' }))
+      await screen.findByText(/Sent 1 bar to Bar Entry for review/)
+      const created = calls.find(c => c.url === '/api/freestyle/jobs' && c.method === 'POST')!
+      expect(created.body.doc.bars).toHaveLength(1)
+      expect(created.body.doc.bars[0]).toMatchObject({ code: '4', qty: '13', dims: { L: '22-0' }, approved: false,
+        proposedBy: 'Units list' })
+      expect(created.body.doc.job).toMatchObject({ job_name: 'Sample Rd Storm Drain', job_number: 'T-1001' })
+      const put = calls.find(c => c.method === 'PUT')!
+      expect(put.body.roster.sections[0].bar_entry_job).toBe(FS_ID)
+      expect(put.body.roster.sections[0].bars).toEqual(ROSTER.sections[0].bars)     // the bars stay as stated
+      expect(put.body.roster.units).toEqual(ROSTER.units)
+    })
+
+    it('takes the new Bar Entry job back out when the link cannot be kept', async () => {
+      const base = respond
+      respond = (c) => {
+        if (c.url === '/api/freestyle/jobs' && c.method === 'POST') return Response.json(fsJob(false), { status: 201 })
+        if (c.method === 'PUT') return Response.json({ detail: "This job's unit list was changed somewhere else." }, { status: 409 })
+        if (c.method === 'DELETE') return Response.json({ deleted: true })
+        return base(c)
+      }
+      open({ onOpenBarEntry: vi.fn() })
+      fireEvent.click(await screen.findByRole('button', { name: 'Send Additional #4 straight bars to Bar Entry' }))
+      await waitFor(() => expect(calls.some(c => c.method === 'DELETE' && c.url === `/api/freestyle/jobs/${FS_ID}`)).toBe(true))
+      expect((await screen.findByRole('alert')).textContent).toMatch(/changed somewhere else/)
+    })
+
+    it('shows what Bar Entry says about a linked section and opens it there', async () => {
+      const linked = { ...BOARD, roster: { ...ROSTER, sections: [{ ...ROSTER.sections[0], bar_entry_job: FS_ID }] },
+        sections: [{ ...BOARD.sections[0], bar_entry_job: FS_ID }] }
+      respond = (c) => (c.url === `/api/freestyle/jobs/${FS_ID}` ? Response.json(fsJob(true)) : Response.json(linked))
+      const onOpenBarEntry = vi.fn()
+      open({ onOpenBarEntry })
+      const state = await screen.findByTestId('ju-bar-entry-Additional #4 straight bars')
+      await waitFor(() => expect(state.textContent).toBe('Approved in Bar Entry (1 of 1)'))
+      expect(screen.queryByRole('button', { name: 'Send Additional #4 straight bars to Bar Entry' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Remove section Additional #4 straight bars' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Open Additional #4 straight bars in Bar Entry' }))
+      expect(onOpenBarEntry).toHaveBeenCalledWith(FS_ID)
+    })
+
+    it('offers no Bar Entry hand-off to someone who cannot use Bar Entry', async () => {
+      open()
+      const section = await screen.findByTestId('ju-section-Additional #4 straight bars')
+      expect(within(section).queryByRole('button', { name: /Bar Entry/ })).toBeNull()
+      expect(within(section).getByText('Bar Entry is for Vista staff')).toBeTruthy()
+      expect(calls.some(c => c.url.startsWith('/api/freestyle'))).toBe(false)
+    })
   })
 
   it('formats lengths in feet and inches', () => {

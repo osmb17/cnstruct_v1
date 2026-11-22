@@ -2,12 +2,16 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError, exportUnitPdf, exportUnitsXml, getJobUnits, renameJobUnit, saveJobRoster } from '../api'
 import type { BoardUnit, JobRoster, JobUnitBoard, ManualBar, UnitDim, UnitState, UnitStructure } from '../api'
 import { feetInches } from '../lib/feetInches'
+import { recallCustomer } from '../lib/jobCustomer'
+import { sectionToBarEntry } from '../lib/unitsToBarEntry'
+import { createJob, deleteJob, getJob } from '../freestyle/freestyleApi'
+import type { Job as BarEntryJob } from '../freestyle/freestyleApi'
 import './JobUnitsPanel.css'
 
 // A job by unit. The units are listed by the labels the contractor's
 // documents use; each one keeps its own structure, approval and PDF, and
 // nothing here approves anything. Bars no verified generator makes sit in
-// their own section, marked for Barlist Inputter, with what the documents
+// their own section, marked for Bar Entry, with what the documents
 // leave unstated shown as flags. The summary is optional reading: fabrication
 // uses each unit's own approved barlist.
 
@@ -20,6 +24,8 @@ interface Props {
   /** Put this unit's label in the workspace so the next structure is saved to it. */
   onStartUnit: (label: string) => void
   onClose: () => void
+  /** Open Bar Entry on one of its jobs. Absent = this user cannot use Bar Entry. */
+  onOpenBarEntry?: (jobId: string) => void
 }
 
 const STATE_LABEL: Record<UnitState, string> = {
@@ -35,9 +41,20 @@ const SIZES = ['#3', '#4', '#5', '#6', '#7', '#8', '#9', '#10', '#11']
 const dimText = (dims: UnitDim[] | undefined) => (!dims || dims.length === 0 ? '—'
   : dims.length === 1 ? dims[0].text : dims.map(d => `${d.label} ${d.text}`).join(' · '))
 
+/** What a linked Bar Entry job says about these bars, read from Bar Entry itself. */
+function barEntryState(job: BarEntryJob | 'missing' | undefined): string {
+  if (job === undefined) return 'Sent to Bar Entry'
+  if (job === 'missing') return 'Sent to Bar Entry, but that job was deleted there'
+  const mine = job.doc.bars
+  const approved = mine.filter(b => b.approved).length
+  return approved === mine.length && mine.length > 0
+    ? `Approved in Bar Entry (${approved} of ${mine.length})`
+    : `In Bar Entry for review: ${approved} of ${mine.length} approved`
+}
+
 const lb = (n: number) => `${n.toLocaleString(undefined, { maximumFractionDigits: 1 })} lb`
 
-export default function JobUnitsPanel({ project, jobNumber, detailer, refreshKey, onOpen, onStartUnit, onClose }: Props) {
+export default function JobUnitsPanel({ project, jobNumber, detailer, refreshKey, onOpen, onStartUnit, onClose, onOpenBarEntry }: Props) {
   const [board, setBoard] = useState<JobUnitBoard | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -46,6 +63,8 @@ export default function JobUnitsPanel({ project, jobNumber, detailer, refreshKey
   const [barDraft, setBarDraft] = useState({ label: '', qty: '', size: '#4', feet: '', inches: '', grade: '', unit: '' })
   const [source, setSource] = useState<{ order: string; subject: string } | null>(null)
   const [renaming, setRenaming] = useState<{ unit: string; label: string } | null>(null)
+  // Bar Entry jobs the manual sections were sent to, as Bar Entry has them now.
+  const [sent, setSent] = useState<Record<string, BarEntryJob | 'missing'>>({})
   // Structures ticked for the one-XML export, in the order they were ticked.
   const [picked, setPicked] = useState<number[]>([])
 
@@ -61,19 +80,64 @@ export default function JobUnitsPanel({ project, jobNumber, detailer, refreshKey
 
   useEffect(() => { void load() }, [load, refreshKey])
 
-  async function store(next: JobRoster, clear?: () => void) {
-    if (!board) return
+  // Read each linked Bar Entry job, so the section says what happened there.
+  const links = (board?.sections ?? []).map(s => s.bar_entry_job ?? '').filter(Boolean).join(',')
+  useEffect(() => {
+    if (!onOpenBarEntry || !links) return
+    let live = true
+    for (const id of links.split(',')) {
+      getJob(id).then(j => { if (live) setSent(m => ({ ...m, [id]: j })) })
+        .catch(e => { if (live && e instanceof ApiError && e.status === 404) setSent(m => ({ ...m, [id]: 'missing' })) })
+    }
+    return () => { live = false }
+  }, [links, onOpenBarEntry])
+
+  async function store(next: JobRoster, clear?: () => void): Promise<boolean> {
+    if (!board) return false
     setBusy(true); setDone(null)
     try {
       setBoard(await saveJobRoster(project, jobNumber, next, board.revision))
       setError(null); clear?.()
+      return true
     } catch (e) {
       const stale = e instanceof ApiError && e.status === 409
       setError(stale ? (e as Error).message : `Could not save: ${(e as Error).message}`)
       if (stale) void load(true)
+      return false
     } finally {
       setBusy(false)
     }
+  }
+
+  /** Make a Bar Entry job of one section's bars, then keep the link here. The
+   *  bars go as proposals: nothing is approved, and what the documents do not
+   *  state stays unstated there too. */
+  async function sendToBarEntry(label: string) {
+    if (!board || !onOpenBarEntry) return
+    const section = board.roster.sections.find(s => s.label === label)
+    if (!section || section.bar_entry_job) return
+    const { customer, shipTo } = recallCustomer(project, jobNumber)
+    const { doc, refused } = sectionToBarEntry(section, { project, jobNumber, customer, shipTo, detailer },
+      new Date().toISOString().slice(0, 10))
+    if (doc.bars.length === 0) { setError(`Nothing could be sent. ${refused.join('. ')}.`); return }
+    setBusy(true); setDone(null)
+    let job: BarEntryJob
+    try {
+      job = await createJob(doc)
+    } catch (e) {
+      setBusy(false); setError(`Bar Entry did not take the bars: ${(e as Error).message}`); return
+    }
+    const linked = await store({ ...board.roster, sections: board.roster.sections.map(s =>
+      (s.label === label ? { ...s, bar_entry_job: job.id } : s)) })
+    if (!linked) {
+      // The unit list could not keep the link: take the new job back out so
+      // the same bars are never in Bar Entry twice without a way back here.
+      await deleteJob(job.id).catch(() => {})
+      return
+    }
+    setSent(m => ({ ...m, [job.id]: job }))
+    setDone(`Sent ${doc.bars.length} bar${doc.bars.length === 1 ? '' : 's'} to Bar Entry for review.`
+      + (refused.length ? ` Not sent: ${refused.join('; ')}.` : ''))
   }
 
   function addUnit() {
@@ -359,8 +423,29 @@ export default function JobUnitsPanel({ project, jobNumber, detailer, refreshKey
                   )}
                   <div className="ju-unit-foot">
                     <span className="dim">Nominal weight {lb(s.weight_lb)}, not approved</span>
-                    <button type="button" className="ju-remove" disabled={busy} onClick={() => removeSection(s.label)}
-                      aria-label={`Remove section ${s.label}`}>Remove</button>
+                    {s.bar_entry_job ? (
+                      <>
+                        <span className="ju-route" data-testid={`ju-bar-entry-${s.label}`}>
+                          {barEntryState(sent[s.bar_entry_job])}
+                        </span>
+                        {onOpenBarEntry && sent[s.bar_entry_job] !== 'missing' && (
+                          <button type="button" onClick={() => onOpenBarEntry(s.bar_entry_job!)}
+                            aria-label={`Open ${s.label} in Bar Entry`}>Open in Bar Entry</button>
+                        )}
+                      </>
+                    ) : onOpenBarEntry ? (
+                      <button type="button" disabled={busy} onClick={() => void sendToBarEntry(s.label)}
+                        aria-label={`Send ${s.label} to Bar Entry`}
+                        title="Makes a Bar Entry job of these bars for review. Nothing is approved.">
+                        Send to Bar Entry
+                      </button>
+                    ) : (
+                      <span className="dim">Bar Entry is for Vista staff</span>
+                    )}
+                    {!s.bar_entry_job && (
+                      <button type="button" className="ju-remove" disabled={busy} onClick={() => removeSection(s.label)}
+                        aria-label={`Remove section ${s.label}`}>Remove</button>
+                    )}
                   </div>
                 </div>
               ))}

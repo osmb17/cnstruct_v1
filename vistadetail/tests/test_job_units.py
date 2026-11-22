@@ -270,7 +270,7 @@ def test_extra_bars_stay_in_their_own_flagged_section(client):
     board = _declare(client, sections=[EXTRA])
     (section,) = board["sections"]
     assert section["label"] == EXTRA["label"]
-    assert section["route_label"] == "Manual bars, to be entered in Barlist Inputter"
+    assert section["route_label"] == "Manual bars, to be entered in Bar Entry"
     assert section["state"] == "needs_review"
     (bar,) = section["bars"]
     assert (bar["qty"], bar["size"], bar["length_in"]) == (13, "#4", 264.0)
@@ -280,6 +280,25 @@ def test_extra_bars_stay_in_their_own_flagged_section(client):
     assert "Not assigned to a unit" in section["open_items"]
     # 13 bars x 22 ft x 0.668 lb/ft
     assert section["weight_lb"] == pytest.approx(191.0, abs=0.1)
+
+
+def test_a_section_keeps_only_the_link_to_its_bar_entry_job(client):
+    board = _declare(client, sections=[EXTRA])
+    assert board["sections"][0]["bar_entry_job"] == ""
+    roster = board["roster"]
+    linked = {**roster, "sections": [{**roster["sections"][0], "bar_entry_job": "fs_0123456789abcdef"}]}
+    r = _put(client, linked, board["revision"])
+    assert r.status_code == 200, r.text
+    (section,) = r.json()["sections"]
+    assert section["bar_entry_job"] == "fs_0123456789abcdef"
+    # The bars, their open items and the review state stay as they were: the
+    # link does not approve anything here.
+    assert section["state"] == "needs_review" and section["bars"][0]["grade"] is None
+    revision = r.json()["revision"]
+    for bad in ("fs_123", "../x", 7):
+        wrong = {**roster, "sections": [{**roster["sections"][0], "bar_entry_job": bad}]}
+        r = _put(client, wrong, revision)
+        assert r.status_code == 422 and "Bar Entry" in r.json()["detail"]
 
 
 def test_extra_bars_belong_to_no_units_barlist(client):

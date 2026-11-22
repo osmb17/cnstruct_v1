@@ -11,8 +11,9 @@ The roster is typed from the contractor's documents and holds
     or assumed for those: they are listed as unresolved);
   - sections of manual bars (bars the customer asked for that no verified
     generator produces). They are recorded here with what is and is not
-    stated, marked "to be entered in Barlist Inputter", and stop there:
-    nothing in this module sends them anywhere or approves them;
+    stated, marked "to be entered in Bar Entry". This module never approves
+    them; once a person sends a section to Bar Entry, only the link to that
+    Bar Entry job is kept here (`bar_entry_job`);
   - where the request came from (a Front Desk order id, the email subject and
     the attachment fingerprints). Front Desk keeps the email, the files and
     the extraction evidence; this is only the pointer back to it.
@@ -39,9 +40,10 @@ MAX_BARS = 200
 MAX_OPEN_ITEMS = 20
 
 BARLIST_INPUTTER = "barlist_inputter"
-ROUTE_LABEL = {BARLIST_INPUTTER: "Manual bars, to be entered in Barlist Inputter"}
+ROUTE_LABEL = {BARLIST_INPUTTER: "Manual bars, to be entered in Bar Entry"}
 
 _BAR_SIZES = tuple(f"#{n}" for n in (3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 18))
+_BAR_ENTRY_ID = re.compile(r"^fs_[0-9a-f]{16}$")      # api/freestyle.py job ids
 
 
 class RosterError(ValueError):
@@ -151,8 +153,13 @@ def clean_roster(raw: Any) -> dict[str, Any]:
         route = s.get("route") or BARLIST_INPUTTER
         if route not in ROUTE_LABEL:
             raise RosterError(f'section "{label}": unknown route {route!r}')
+        # The Bar Entry job these bars were sent to, once they were. Only the
+        # link is kept here: the bars, their review and approval live there.
+        link = s.get("bar_entry_job") or ""
+        if not isinstance(link, str) or (link and not _BAR_ENTRY_ID.match(link)):
+            raise RosterError(f'section "{label}": not a Bar Entry job id')
         sections.append({
-            "label": label, "route": route, "unit": unit,
+            "label": label, "route": route, "unit": unit, "bar_entry_job": link,
             "bars": [_bar(b, f'section "{label}" bar {k}') for k, b in enumerate(bars_in, 1)],
             "open_items": _open_items(s.get("open_items"), f'section "{label}" open items'),
         })

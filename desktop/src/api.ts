@@ -1722,6 +1722,8 @@ export interface RosterSection {
   unit: string
   bars: ManualBar[]
   open_items: string[]
+  /** The Bar Entry job these bars were sent to ('' = not sent). */
+  bar_entry_job?: string
 }
 
 export interface RosterSource {

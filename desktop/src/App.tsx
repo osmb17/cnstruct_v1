@@ -502,6 +502,8 @@ export default function App() {
   const [showBugs, setShowBugs] = useState(false)
   const [showBids, setShowBids] = useState(false)
   const [showFreestyle, setShowFreestyle] = useState(false)
+  // A Bar Entry job to open when Bar Entry is shown from the unit list.
+  const [freestyleJob, setFreestyleJob] = useState<string | null>(null)
   // Front Desk is a step in the browser's history (cnPanel), so Back, Forward
   // and a refresh all agree with what is on screen.
   const [showFrontDesk, setShowFrontDesk] = useState(() => readPanelRoute(new URL(window.location.href)) === 'frontdesk')
@@ -2525,6 +2527,8 @@ export default function App() {
             startCleanUnit(label, jobUnits.project, jobUnits.jobNumber)
           }}
           onClose={() => setJobUnits(null)}
+          // Bar Entry is Vista staff only; the Classic API checks it again.
+          onOpenBarEntry={isAdmin ? (jobId) => { setJobUnits(null); setFreestyleJob(jobId); setShowFreestyle(true) } : undefined}
         />
       )}
 
@@ -2576,7 +2580,8 @@ export default function App() {
       {showBids && <BidSearchPanel onClose={() => setShowBids(false)} />}
       {/* admin-only, fails closed with isAdmin; the PRO server enforces it again */}
       {/* admin-only while it is new; the Classic API enforces staff on every call */}
-      {showFreestyle && isAdmin && <FreestyleBuilder onClose={() => setShowFreestyle(false)} />}
+      {showFreestyle && isAdmin && <FreestyleBuilder openJobId={freestyleJob}
+        onClose={() => { setShowFreestyle(false); setFreestyleJob(null) }} />}
       {showFrontDesk && isAdmin && <FrontDeskPanel embedded={!isPhone} onClose={closeFrontDesk}
         onHome={() => { closeFrontDesk(); goToTemplates() }} />}
     </div>
