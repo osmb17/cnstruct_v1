@@ -1846,8 +1846,13 @@ def rule_g2exptop_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     (see rule_g2exptop_geometry; box height = Total Height).
 
     H_box <= 8'-0" — #5 @ 5\", Dane's 7-9-26 redraft (Ds 13 A):
-      V1 inside: L, 10\" foot + (H + 6\"), qty = (CEIL(X/5) + CEIL(Y/5)) x 2
-      V2 grate:  straight H + 6\",          qty = CEIL(Y/5) + 1
+      V1 inside: L, 10\" foot + (H + 1'-0\"), qty = (CEIL(X/5) + CEIL(Y/5)) x 2
+      V2 grate:  straight H + 6\",            qty = CEIL(Y/5) + 1
+      The V1 leg is H + 1'-0\" by the owner's decision of 2026-11-20, from
+      Dane's email that day ("2ft 6in tail if height is 1ft 6in"). It departs
+      from Ds 13 A, which drew 4'-6\" at H = 4'-0\" (H + 6\"): the two sheets
+      do not agree on one rule, so the row stays flagged. He named the inside
+      verts only; the grate verts keep H + 6\".
     8'-0" < H_box <= 20'-0" — #6 @ 4.5\", Dane's Ds 8 J (2026-09-25):
       one bar per 4.5\" around the exterior,
       total = (CEIL(X/4.5) + CEIL(Y/4.5)) x 2
@@ -1874,23 +1879,26 @@ def rule_g2exptop_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
         log.step(f"V1 inside: {total} − {per_x} = {qty_v1}, "
                  f"L {fmt_inches(foot)} foot + H+12\"={fmt_inches(body)}")
         body_txt = "1'-0\""
+        body_v1 = body
         flag = "Table C H>8' verts (Ds 8 J split, grate = CEIL(X/4.5)) — verify next size"
     else:
         size, sp, body = "#5", 5.0, h_in + 6.0
+        body_v1 = h_in + 12.0
         qty_v1 = (math.ceil(p.x_ext_in / 5.0) + math.ceil(p.y_exp_ext_in / 5.0)) * 2 * n
         qty_v2 = (math.ceil(p.y_ext_in / 5.0) + 1) * n
         log.step(f"V1 inside #5 @5oc: (CEIL({fmt_inches(p.x_ext_in)}/5) + "
                  f"CEIL({fmt_inches(p.y_exp_ext_in)}/5))×2×{n} = {qty_v1}, "
-                 f"L {fmt_inches(foot)} + H+6\"={fmt_inches(body)}")
+                 f"L {fmt_inches(foot)} + H+1'-0\"={fmt_inches(body_v1)}")
         log.step(f"V2 grate #5 @5oc: (CEIL({fmt_inches(p.y_ext_in)}/5)+1)×{n} = {qty_v2}, "
                  f"straight H+6\"={fmt_inches(body)}")
         body_txt = "6\""
-        flag = "Table C H<=8' verts (7-9-26 redraft fenceposts) — verify next size"
+        flag = ("Table C H<=8' verts (7-9-26 redraft fenceposts) — verify next size; "
+                "inside leg H+1'-0\" per Dane 2026-11-20 (his 7-9-26 sheet drew H+6\")")
 
     sp_txt = f"{sp:g}"
     return [
-        BarRow(mark="V1", size=size, qty=qty_v1, length_in=foot + body,
-               shape="L", leg_a_in=foot, leg_b_in=body,
+        BarRow(mark="V1", size=size, qty=qty_v1, length_in=foot + body_v1,
+               shape="L", leg_a_in=foot, leg_b_in=body_v1,
                notes=f"Inside verts @{sp_txt}oc, {fmt_inches(foot)} foot",
                source_rule="rule_g2exptop_verticals", review_flag=flag),
         BarRow(mark="V2", size=size, qty=qty_v2, length_in=body,

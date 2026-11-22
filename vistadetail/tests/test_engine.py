@@ -3186,12 +3186,23 @@ class TestG2ExpInletTopVerticals:
         assert sum(b.qty for b in bars) == 66
 
     def test_v1_length_tracks_height(self, p, log):
-        """Box <= 8': V1 vertical leg = H+6\" (H=71\" -> 77\" + 10\" foot)."""
+        """Box <= 8': V1 vertical leg = H+1'-0\" (H=71\" -> 83\" + 10\" foot).
+        H+1'-0\" since 2026-11-20 (Dane's email); it was H+6\"."""
         bars = rule_g2exptop_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
         assert v1.size == "#5"
-        assert v1.leg_b_in == pytest.approx(77.0)
-        assert v1.length_in == pytest.approx(87.0)
+        assert v1.leg_b_in == pytest.approx(83.0)
+        assert v1.length_in == pytest.approx(93.0)
+
+    def test_short_top_matches_danes_2026_11_20_email(self, log):
+        """His one stated case: height 1'-6\" -> 2'-6\" leg. The grate verts,
+        which he did not mention, stay H+6\" = 2'-0\"."""
+        bars = rule_g2exptop_verticals(_g2exptop_params(wall_height_ft=1.5), log)
+        v1 = next(b for b in bars if b.mark == "V1")
+        v2 = next(b for b in bars if b.mark == "V2")
+        assert (v1.leg_a_in, v1.leg_b_in) == (pytest.approx(10.0), pytest.approx(30.0))
+        assert v2.length_in == pytest.approx(24.0)
+        assert "2026-11-20" in v1.review_flag
 
     @pytest.mark.parametrize("total, size, body", [
         (None, "#5", 28.0),     # blank -> H (1'-10") picks the <= 8' row
@@ -3295,11 +3306,14 @@ class TestG2ExpTopDaneRedraftGold:
         assert b.length_in == pytest.approx(86.0)
 
     def test_inside_verts(self, bars):
-        """Box <= 8' (Table C lower row): 56 x #5 L, 0'-10\" foot + 4'-6\" (H+6)."""
+        """Box <= 8' (Table C lower row): 56 x #5 L, 0'-10\" foot + 5'-0\" (H+1'-0\").
+        KNOWN DEPARTURE from this redraft, which drew the leg 4'-6\" (H+6\"):
+        the owner chose H+1'-0\" on 2026-11-20 from Dane's email of that day
+        (2'-6\" at H=1'-6\"). Size, count and foot still match the redraft."""
         b = self._one(bars, "rule_g2exptop_verticals", shape="L")
         assert (b.size, b.qty) == ("#5", 56)
-        assert _aw(b) == (pytest.approx(10.0), pytest.approx(54.0))
-        assert b.length_in == pytest.approx(64.0)
+        assert _aw(b) == (pytest.approx(10.0), pytest.approx(60.0))
+        assert b.length_in == pytest.approx(70.0)
 
     def test_grate_verts_straight_unmarked(self, bars):
         """15 x #5 straight 4'-6\"; straight bars carry an S-series mark."""
