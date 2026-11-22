@@ -6,7 +6,13 @@ import { useEffect, useState } from 'react'
 import { downloadAttachment, fetchAttachmentPdf } from './frontdeskApi'
 import type { DocRef } from './docRef'
 
-export default function PdfViewer({ orderId, doc, onClose }: { orderId: string; doc: DocRef; onClose: () => void }) {
+export default function PdfViewer({ orderId, doc, onClose, onMarkup }: {
+  orderId: string
+  doc: DocRef
+  onClose: () => void
+  /** Given only while Markup is on: "Mark up" next to Download. */
+  onMarkup?: (d: DocRef) => void
+}) {
   const [url, setUrl] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const name = doc.filename ?? `attachment ${doc.index}`
@@ -34,6 +40,11 @@ export default function PdfViewer({ orderId, doc, onClose }: { orderId: string; 
           onClick={() => { downloadAttachment(orderId, doc).catch((e) => setError(e instanceof Error ? e.message : String(e))) }}>
           Download
         </button>
+        {onMarkup && (
+          <button type="button" className="fd-link" onClick={() => onMarkup({ index: doc.index, filename: doc.filename })}>
+            Mark up
+          </button>
+        )}
         <button type="button" className="fd-close" onClick={onClose} aria-label="Close document">Close</button>
       </header>
       {error && <p className="fd-error" role="alert">{error}</p>}

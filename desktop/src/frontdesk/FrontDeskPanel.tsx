@@ -5,10 +5,11 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import HomeIcon from '../components/HomeIcon'
 import type { Draft, Item, Order, OrderSummary, SourceKind } from './frontdeskApi'
-import { editOrder, getOrder, intakeEml, intakeText, listOrders } from './frontdeskApi'
+import { editOrder, getOrder, intakeEml, intakeText, listOrders, markupEnabled } from './frontdeskApi'
 import SourcesPane from './SourcesPane'
 import AiReadPanel from './AiReadPanel'
 import PdfViewer from './PdfViewer'
+import MarkupView, { markupBundleUsable } from './markup/MarkupView'
 import type { DocRef } from './docRef'
 import './frontdesk.css'
 
@@ -24,6 +25,16 @@ const STATUS_LABEL: Record<string, string> = {
 
 function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
+}
+
+/** Whether to offer Mark up: false when the server says Markup is off or the check fails (no error text). */
+async function probeMarkup(): Promise<boolean> {
+  try {
+    return (await markupEnabled()) === true
+  } catch (e) {
+    console.warn('Front Desk: the Markup check failed, so Mark up stays hidden.', e)
+    return false
+  }
 }
 
 function orderTitle(o: Order): string {
@@ -79,11 +90,15 @@ function blankItem(n: number): Item {
     notes: null, raw_text: null }
 }
 
-function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => void }) {
+function ReviewPane({ order, onSaved, markup }: { order: Order; onSaved: (o: Order) => void; markup: boolean }) {
   // The open document remembers its draft, so picking another draft closes it.
   const [docFor, setDocFor] = useState<{ oid: string; doc: DocRef } | null>(null)
   const doc = docFor && docFor.oid === order.order_id ? docFor.doc : null
   const setDoc = (d: DocRef | null) => setDocFor(d ? { oid: order.order_id, doc: d } : null)
+  // The attachment open in Markup, over the whole workspace; it remembers its draft the same way.
+  const [markupFor, setMarkupFor] = useState<{ oid: string; doc: DocRef } | null>(null)
+  const marking = markupFor && markupFor.oid === order.order_id ? markupFor.doc : null
+  const onMarkup = markup ? (d: DocRef) => setMarkupFor({ oid: order.order_id, doc: d }) : undefined
   const [draft, setDraft] = useState<Draft>(order.draft)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -316,8 +331,13 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
         </label>
       </section>
 
-      <SourcesPane key={order.order_id} order={order} onView={setDoc} />
-      {doc && <PdfViewer orderId={order.order_id} doc={doc} onClose={() => setDoc(null)} />}
+      <SourcesPane key={order.order_id} order={order} onView={setDoc} onMarkup={onMarkup} />
+      {/* The viewer steps aside while Markup is open (one PDF view, one Esc) and comes back after. */}
+      {doc && !marking && <PdfViewer orderId={order.order_id} doc={doc} onClose={() => setDoc(null)} onMarkup={onMarkup} />}
+      {marking && (
+        <MarkupView key={`${order.order_id}:${marking.index}`} orderId={order.order_id} index={marking.index}
+          filename={marking.filename} onClose={() => setMarkupFor(null)} />
+      )}
     </div>
   )
 }
@@ -331,6 +351,18 @@ export default function FrontDeskPanel({ onClose, onHome, embedded = false }: { 
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Mark up shows only when the bundle address is safe to frame and the server
+  // has Markup on. One probe per panel (the promise is kept, so a StrictMode
+  // re-run of the effect reuses it).
+  const [markupOn, setMarkupOn] = useState(false)
+  const markupProbe = useRef<Promise<boolean> | null>(null)
+  useEffect(() => {
+    if (!markupBundleUsable()) return
+    let live = true
+    markupProbe.current ??= probeMarkup()
+    void markupProbe.current.then((on) => { if (live) setMarkupOn(on) })
+    return () => { live = false }
+  }, [])
 
   const refresh = useCallback(async () => {
     try { setOrders(await listOrders()); setError(null) } catch (e) { setError(errText(e)) }
@@ -409,7 +441,7 @@ export default function FrontDeskPanel({ onClose, onHome, embedded = false }: { 
           </ul>
         </aside>
         {selected
-          ? <ReviewPane order={selected} onSaved={(o) => { setSelected(o); void refresh() }} />
+          ? <ReviewPane order={selected} markup={markupOn} onSaved={(o) => { setSelected(o); void refresh() }} />
           : <p className="fd-empty fd-placeholder">Paste an order or upload a saved email (.eml) to create a draft, or pick one from the list.</p>}
       </div>
     </div>

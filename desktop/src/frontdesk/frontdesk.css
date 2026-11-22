@@ -219,3 +219,28 @@
    tool, so the bar and its tabs stay in reach. */
 .fd-workspace.is-embedded { top: var(--cn-topbar-bottom, 0px); z-index: 40; }
 .fd-workspace.is-embedded .fd-head { padding: 6px 20px; }
+
+/* Markup (Open PDF Studio in a frame): fills the whole Front Desk workspace,
+   over the inbox, the draft and Front Desk's own header, until Close. The
+   workspace is position: fixed, so it is the containing block. */
+.fd-markup { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column;
+  background: var(--cn-app-bg, #efeeea); }
+.fd-markup:focus { outline: none; }
+.fd-markup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 16px;
+  background: var(--cn-sheet, #fff); border-bottom: 1px solid var(--cn-rule, #c9c6bf); font-size: 0.82rem; }
+.fd-markup-title { font-weight: 700; letter-spacing: 0.02em; }
+.fd-markup-name { font-weight: 600; min-width: 0; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fd-markup-order { color: var(--cn-ink-muted, #7a7a7a); }
+.fd-markup-kept { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #e6f2e8; color: #2f7a3b; }
+.fd-markup-saved { color: var(--cn-ink-secondary, #4a4a4a); }
+.fd-markup-notice { padding: 2px 8px; border-radius: 6px; }
+.fd-markup-fout { background: #fdf0ef; color: var(--cn-redline, #b3261e); }
+.fd-markup-waarschuwing { background: #fbf5e8; color: var(--cn-warning, #8a5a00); }
+.fd-markup-succes { background: #e6f2e8; color: #2f7a3b; }
+.fd-markup-info { background: #e8f0fe; color: #1a4fa0; }
+.fd-markup-head .fd-close { margin-left: auto; }
+.fd-markup-head .fd-close:disabled { opacity: 0.6; cursor: default; }
+.fd-markup-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: #1e1e1e; }
+.fd-markup-credit { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 3px 16px; font-size: 0.72rem;
+  color: var(--cn-ink-muted, #7a7a7a); background: var(--cn-sheet, #fff); border-top: 1px solid var(--cn-rule-light, #e5e2db); }
+.fd-markup-credit a { color: var(--cn-accent, #245e8f); }

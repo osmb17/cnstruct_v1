@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The in-app document viewer only ever shows a real PDF, from a local blob.
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../proApi', () => ({
@@ -39,6 +39,24 @@ describe('PdfViewer', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/not a PDF/)
     expect(document.querySelector('iframe')).toBeNull()
     expect(URL.createObjectURL).not.toHaveBeenCalled()
+  })
+
+  it('offers Mark up next to Download only when given onMarkup', async () => {
+    vi.stubGlobal('fetch', respond('%PDF-1.7 synthetic'))
+    const frameShown = () => waitFor(() => { if (!document.querySelector('iframe')) throw new Error('no frame yet') })
+    const onMarkup = vi.fn()
+    const { unmount } = render(<PdfViewer orderId="fd_1" doc={{ index: 2, filename: 'cage.pdf', page: 3 }}
+      onClose={() => {}} onMarkup={onMarkup} />)
+    await frameShown()
+    const markup = screen.getByRole('button', { name: 'Mark up' })
+    expect(screen.getByRole('button', { name: 'Download' }).nextElementSibling).toBe(markup)
+    fireEvent.click(markup)
+    expect(onMarkup).toHaveBeenCalledWith({ index: 2, filename: 'cage.pdf' })
+    unmount()
+
+    render(<PdfViewer orderId="fd_1" doc={{ index: 2, filename: 'cage.pdf' }} onClose={() => {}} />)
+    await frameShown()
+    expect(screen.queryByRole('button', { name: 'Mark up' })).toBeNull()
   })
 
   it('offers View only for PDFs', () => {

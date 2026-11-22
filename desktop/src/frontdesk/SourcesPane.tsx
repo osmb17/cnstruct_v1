@@ -174,7 +174,12 @@ function History({ events }: { events: AuditEvent[] }) {
   )
 }
 
-export default function SourcesPane({ order, onView }: { order: Order; onView?: (d: DocRef) => void }) {
+export default function SourcesPane({ order, onView, onMarkup }: {
+  order: Order
+  onView?: (d: DocRef) => void
+  /** Given only while Markup is on: "Mark up" next to View on PDF rows. */
+  onMarkup?: (d: DocRef) => void
+}) {
   const [sources, setSources] = useState<SourceRecord[]>([])
   const [events, setEvents] = useState<AuditEvent[]>([])
   const [selected, setSelected] = useState<string>('first')
@@ -222,6 +227,11 @@ export default function SourcesPane({ order, onView }: { order: Order; onView?: 
   const proAction = (a: { index: number; filename: string | null; content_type: string | null }) => (
     <ProTakeoffAction orderId={oid} att={a} links={links} onChanged={() => setLinkTick((n) => n + 1)} />
   )
+  const markupAction = (a: { index: number; filename: string | null; content_type: string | null }, name: string) =>
+    onMarkup && isPdf(a) ? (
+      <button type="button" className="fd-view" aria-label={`Mark up ${name}`}
+        onClick={() => onMarkup({ index: a.index, filename: a.filename })}>Mark up</button>
+    ) : null
 
   const cur = sources.find((s) => s.source_id === selected)
   const firstAtts = order.draft.source.attachments
@@ -269,6 +279,7 @@ export default function SourcesPane({ order, onView }: { order: Order; onView?: 
                       <button type="button" className="fd-view" aria-label={`View ${a.filename ?? `attachment ${a.index}`}`}
                         onClick={() => onView({ index: a.index, filename: a.filename })}>View</button>
                     )}
+                    {markupAction(a, a.filename ?? `attachment ${a.index}`)}
                     <span className={a.read_status === 'read' ? 'fd-read' : 'fd-unread'}>
                       {' '}{a.read_status ? READ_LABEL[a.read_status] : ''}{a.read_note ? ` (${a.read_note})` : ''}
                     </span>
@@ -283,6 +294,7 @@ export default function SourcesPane({ order, onView }: { order: Order; onView?: 
                       <button type="button" className="fd-view" aria-label={`View ${a.filename ?? `file ${a.index}`}`}
                         onClick={() => onView({ index: a.index, filename: a.filename })}>View</button>
                     )}
+                    {markupAction(a, a.filename ?? `file ${a.index}`)}
                     <span className="fd-unread"> not read automatically: open it</span>
                     {proAction(a)}
                   </li>))}

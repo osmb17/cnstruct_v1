@@ -9,6 +9,8 @@ import * as api from './frontdeskApi'
 vi.mock('./frontdeskApi', () => ({
   downloadAttachment: vi.fn(), listSources: vi.fn(), getAudit: vi.fn(),
   addSourceText: vi.fn(), addSourceFile: vi.fn(), listProTakeoffs: vi.fn(), sendToProTakeoff: vi.fn(),
+  markupEnabled: vi.fn().mockResolvedValue(false), getMarkedCopies: vi.fn(), fetchMarkedBytes: vi.fn(),
+  saveMarkedVersion: vi.fn(),
 }))
 
 // Synthetic RFQ with one PDF drawing and one text file.

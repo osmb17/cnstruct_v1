@@ -15,6 +15,8 @@ vi.mock('./frontdeskApi', () => ({
     pages: [], pages_stored: 0, pages_to_read: 0, pages_not_read: [], estimated_cost_usd: 0, max_pages: 8,
     budget: { daily_usd: 3, spent_today_usd: 0, remaining_usd: 3, pages_affordable: 30 } } }),
   startAiRead: vi.fn(),
+  markupEnabled: vi.fn().mockResolvedValue(false), getMarkedCopies: vi.fn(), fetchMarkedBytes: vi.fn(),
+  saveMarkedVersion: vi.fn(),
 }))
 
 // Synthetic order + sources (shapes mirror the server).
@@ -126,6 +128,34 @@ describe('SourcesPane', () => {
     fireEvent.click(screen.getByText('Add to this order'))
     await waitFor(() => expect(api.addSourceFile).toHaveBeenCalled())
     expect(vi.mocked(api.addSourceFile).mock.calls[0][2]).toMatchObject({ channel: 'email', content_kind: 'verbatim' })
+  })
+})
+
+describe('Mark up on attachments', () => {
+  const SHEET = { index: 0, filename: 'sheet.pdf', content_type: 'application/pdf', size_bytes: 9,
+    sha256: 'a'.repeat(64), read_status: 'not_read' as const, read_note: null, text_chars: 0 }
+  const NOTE = { ...SHEET, index: 1, filename: 'notes.txt', content_type: 'text/plain' }
+  const withAtts: Order = { ...order, draft: { ...order.draft,
+    source: { ...order.draft.source, attachments: [SHEET, NOTE] } } }
+
+  it('offers Mark up next to View on PDF rows, only when the panel passes onMarkup', async () => {
+    const onMarkup = vi.fn()
+    const { unmount } = render(<SourcesPane order={withAtts} onView={() => {}} onMarkup={onMarkup} />)
+    const btn = await screen.findByRole('button', { name: 'Mark up sheet.pdf' })
+    expect(btn.textContent).toBe('Mark up')
+    expect(btn.previousElementSibling?.textContent).toBe('View')
+    expect(screen.queryByRole('button', { name: 'Mark up notes.txt' })).toBeNull()   // PDFs only
+    fireEvent.click(btn)
+    expect(onMarkup).toHaveBeenCalledWith({ index: 0, filename: 'sheet.pdf' })
+    // A drawing added later as its own source has it too.
+    fireEvent.click(screen.getByRole('tab', { name: /4\. Document/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mark up RFQ-drawing.pdf' }))
+    expect(onMarkup).toHaveBeenLastCalledWith({ index: 3, filename: 'RFQ-drawing.pdf' })
+    unmount()
+
+    render(<SourcesPane order={withAtts} onView={() => {}} />)
+    await screen.findByRole('button', { name: 'View sheet.pdf' })
+    expect(screen.queryByRole('button', { name: /Mark up/ })).toBeNull()
   })
 })
 
