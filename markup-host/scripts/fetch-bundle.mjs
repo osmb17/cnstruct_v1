@@ -55,12 +55,12 @@ export function checkSource(dir, pin) {
   return problems
 }
 
-export async function main() {
-  const pin = readPin(PIN_PATH)
-  const work = mkdtempSync(join(tmpdir(), 'ops-bundle-'))
-  const target = join('dist', 'ops', pin.version)
+// Fetch, check and unpack. Throws on any problem. The temporary download is removed on every path.
+export async function fetchBundle(pin, { fetchFn = fetch, tmpRoot = tmpdir(), distRoot = 'dist' } = {}) {
+  const work = mkdtempSync(join(tmpRoot, 'ops-bundle-'))
+  const target = join(distRoot, 'ops', pin.version)
   try {
-    const res = await fetch(pin.url, { redirect: 'follow' })
+    const res = await fetchFn(pin.url, { redirect: 'follow' })
     if (!res.ok) throw new Error(`download failed: HTTP ${res.status}`)
     const archive = join(work, pin.asset)
     writeFileSync(archive, Buffer.from(await res.arrayBuffer()))
@@ -68,18 +68,28 @@ export async function main() {
     if (actual !== pin.sha256) throw new Error(`archive checksum ${actual} does not match the pin`)
     rmSync(target, { recursive: true, force: true })
     mkdirSync(target, { recursive: true })
-    execFileSync('tar', ['-xzf', archive, '-C', target], { stdio: 'inherit' })
-    const problems = [...(await verifyManifest(target)), ...checkSource(target, pin)]
-    if (!existsSync(join(target, 'index.html'))) problems.push('missing: index.html')
-    if (problems.length) throw new Error(problems.join('\n'))
+    try {
+      execFileSync('tar', ['-xzf', archive, '-C', target], { stdio: 'inherit' })
+      const problems = [...(await verifyManifest(target)), ...checkSource(target, pin)]
+      if (!existsSync(join(target, 'index.html'))) problems.push('missing: index.html')
+      if (problems.length) throw new Error(problems.join('\n'))
+    } catch (err) {
+      rmSync(target, { recursive: true, force: true })
+      throw err
+    }
     const count = readFileSync(join(target, 'MANIFEST.sha256'), 'utf8').split('\n').filter((l) => l.trim()).length
-    console.log(`verified ${count} files for Open PDF Studio ${pin.version}`)
-  } catch (err) {
-    rmSync(target, { recursive: true, force: true })
-    console.error(String(err.message || err))
-    process.exit(1)
+    return `verified ${count} files for Open PDF Studio ${pin.version}`
   } finally {
     rmSync(work, { recursive: true, force: true })
+  }
+}
+
+export async function main() {
+  try {
+    console.log(await fetchBundle(readPin(PIN_PATH)))
+  } catch (err) {
+    console.error(String(err.message || err))
+    process.exitCode = 1
   }
 }
 

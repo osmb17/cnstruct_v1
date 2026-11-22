@@ -4,7 +4,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
-import { readPin, verifyManifest, checkSource } from './fetch-bundle.mjs'
+import { readdirSync } from 'node:fs'
+import { readPin, verifyManifest, checkSource, fetchBundle } from './fetch-bundle.mjs'
 
 const sha = (s) => createHash('sha256').update(s).digest('hex')
 
@@ -57,3 +58,18 @@ test('checkSource passes a matching bron.json', () => {
 test('readPin accepts a valid pin', () => { assert.equal(readPin(writePin()).version, '2026.48.2') })
 test('readPin refuses a short checksum', () => { assert.throws(() => readPin(writePin({ sha256: 'abc' }))) })
 test('readPin refuses a short commit', () => { assert.throws(() => readPin(writePin({ commit: 'abc' }))) })
+
+test('fetchBundle removes the temporary download when the checksum does not match', async () => {
+  const tmpRoot = mkdtempSync(join(tmpdir(), 'tmproot-'))
+  const distRoot = mkdtempSync(join(tmpdir(), 'distroot-'))
+  const fetchFn = async () => ({ ok: true, arrayBuffer: async () => new TextEncoder().encode('not the real archive').buffer })
+  await assert.rejects(fetchBundle(pin(), { fetchFn, tmpRoot, distRoot }), /does not match the pin/)
+  assert.deepEqual(readdirSync(tmpRoot), [])
+  assert.deepEqual(readdirSync(distRoot), [])
+})
+test('fetchBundle removes the temporary download when the download fails', async () => {
+  const tmpRoot = mkdtempSync(join(tmpdir(), 'tmproot-'))
+  const fetchFn = async () => ({ ok: false, status: 404 })
+  await assert.rejects(fetchBundle(pin(), { fetchFn, tmpRoot, distRoot: tmpRoot }), /HTTP 404/)
+  assert.deepEqual(readdirSync(tmpRoot), [])
+})
