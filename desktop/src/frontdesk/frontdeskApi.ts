@@ -301,6 +301,9 @@ export interface ProLink {
   /** linked = the PRO job's input matched the attachment's SHA-256. */
   status: 'pending' | 'linked' | 'failed'
   pro_job_id: string | null
+  /** The marked copy and version sent, or null when the original was sent. */
+  source_copy: number | null
+  source_version: number | null
   pro_input_sha256: string | null
   requested_by: string
   requested_by_label?: string
@@ -333,10 +336,68 @@ export async function listProTakeoffs(id: string): Promise<ProLink[]> {
   return (await check<{ links: ProLink[] }>(res)).links
 }
 
-/** Upload this original PDF into a new PRO job (sheets only: no AI extraction).
+/** Upload this attachment's PDF into a new PRO job (sheets only: no AI extraction).
+ *  `source` sends a marked copy version instead of the original.
  *  A repeat returns the existing link (`existing: true`). */
-export async function sendToProTakeoff(id: string, index: number): Promise<{ link: ProLink; existing: boolean }> {
-  const res = await fetch(`${BASE}/${encodeURIComponent(id)}/attachments/${index}/pro-takeoff`,
+export async function sendToProTakeoff(id: string, index: number, source?: { copy: number; version: number }):
+Promise<{ link: ProLink; existing: boolean }> {
+  const q = source ? `?copy=${source.copy}&version=${source.version}` : ''
+  const res = await fetch(`${BASE}/${encodeURIComponent(id)}/attachments/${index}/pro-takeoff${q}`,
     { method: 'POST', headers: await proHeaders() })
   return check<{ link: ProLink; existing: boolean }>(res)
+}
+
+// ── Marked copies (Markup view) ──────────────────────────────────────────────
+export interface MarkedVersion {
+  version: number; base_version: number; sha256: string; size_bytes: number
+  saved_by: string; saved_by_label: string; saved_at: string
+}
+export interface MarkedCopy {
+  copy: number; label: string
+  forked_from_copy: number | null; forked_from_version: number | null
+  created_at: string; versions: MarkedVersion[]
+}
+export interface MarkedCopies {
+  original: { filename: string | null; size_bytes: number; sha256: string }
+  copies: MarkedCopy[]
+}
+export interface MarkedSave { copy: number; version: number; conflict: boolean; label: string }
+
+const MARKED_ENABLED = `${PRO_BASE}/api/v1/admin/frontdesk/marked-copies/enabled`
+const markedBase = (id: string, index: number) =>
+  `${BASE}/${encodeURIComponent(id)}/attachments/${index}/marked-copies`
+
+/** Whether this server has marked copies on. Not routed through `check`: a 404 means "off", not an error. */
+export async function markupEnabled(): Promise<boolean> {
+  const res = await fetch(MARKED_ENABLED, { headers: await proHeaders() })
+  if (res.status === 404) return false
+  if (!res.ok) throw new ProApiError(res.status, await proErrorText(res))
+  return true
+}
+
+export async function getMarkedCopies(id: string, index: number): Promise<MarkedCopies> {
+  const res = await fetch(markedBase(id, index), { headers: await proHeaders() })
+  return check<MarkedCopies>(res)
+}
+
+/** The PDF bytes of a marked copy version (no copy = the server's default, the original).
+ *  Refuses anything whose first bytes are not a PDF header. */
+export async function fetchMarkedBytes(id: string, index: number, copy?: number, version?: number): Promise<ArrayBuffer> {
+  const q = copy === undefined ? '' : `?copy=${copy}${version === undefined ? '' : `&version=${version}`}`
+  const res = await fetch(`${markedBase(id, index)}/file${q}`, { headers: await proHeaders() })
+  if (!res.ok) throw new ProApiError(res.status, await proErrorText(res))
+  const buf = await res.arrayBuffer()
+  const head = String.fromCharCode(...new Uint8Array(buf, 0, Math.min(1024, buf.byteLength)))
+  if (!head.includes('%PDF-')) throw new Error('This file is not a PDF, so it is not shown here. Download it instead.')
+  return buf
+}
+
+/** Save the estimator's markups as a new version of a marked copy. `conflict`
+ *  means the copy moved on and the server kept this as a new copy. */
+export async function saveMarkedVersion(id: string, index: number, copy: number, baseVersion: number,
+  bytes: ArrayBuffer): Promise<MarkedSave> {
+  const res = await fetch(`${markedBase(id, index)}/${copy}/versions?base_version=${baseVersion}`, {
+    method: 'POST', headers: await proHeaders({ 'Content-Type': 'application/pdf' }), body: bytes,
+  })
+  return check<MarkedSave>(res)
 }

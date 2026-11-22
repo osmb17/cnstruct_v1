@@ -38,6 +38,7 @@ const FIRST: SourceRecord = {
 const link = (o: Partial<ProLink>): ProLink => ({
   link_id: 'pl_1', order_id: 'fd_syn', attachment_idx: 0, attachment_sha256: 'a'.repeat(64),
   filename: 'S-1 cages.pdf', status: 'linked', pro_job_id: '20301101_080000_S-1_cages_ab12',
+  source_copy: null, source_version: null,
   pro_input_sha256: 'a'.repeat(64), requested_by: 'user_RAWID', requested_by_label: 'Owner',
   requested_at: '2030-01-01T09:00:00-08:00', finished_at: '2030-01-01T09:00:01-08:00', failure: null,
   pro: { status: 'rendered', label: 'Sheets ready - start extraction in PRO', message: null,
