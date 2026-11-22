@@ -7249,16 +7249,18 @@ class TestOLGOLFloorZBar:
         """OL L=7', H=6'-6", T=6": D = ceil(60.6) = 5'-1", C 20", stock 7'-9"."""
         z = self._z(self._rows())
         assert (z.size, z.shape, z.bend_type) == ("#5", "Z", "16")
-        assert (z.leg_e_in, z.leg_d_in, z.leg_c_in, z.leg_k_in) == (15.0, 61.0, 20.0, 37.0)
+        assert (z.leg_e_in, z.leg_d_in, z.leg_c_in) == (15.0, 61.0, 20.0)
+        assert (z.leg_h_in, z.leg_k_in) == (37.0, 48.0)      # chart: H rise, K run
         assert z.length_in == pytest.approx(15 + 61 + 20 - 3.0)   # 2 bends #5
         assert z.qty == 7                     # floor(2'-6" span / 5) + 1
-        assert "H(=L+3\"-3'-3\"=4'-0\")" in z.notes          # the run rides in notes
+        assert "K(=L+3\"-3'-3\"=4'-0\")" in z.notes          # the run is K
+        assert "H(=H+6\"-2'-3\"-20\"=3'-1\")" in z.notes     # the rise is H
         assert z.review_flag
 
     def test_reference_case_h6_l7(self):
         """The 7-31 reference geometry (H=6'-0", L=7'): rise 31", D 4'-10"."""
         z = self._z(self._rows(y_dim_ft=6.0, ext_length_ft=7.0))
-        assert (z.leg_k_in, z.leg_d_in) == (31.0, 58.0)    # ceil(57.14)
+        assert (z.leg_h_in, z.leg_d_in) == (31.0, 58.0)    # rise 31", ceil(57.14)
         assert z.length_in == pytest.approx(15 + 58 + 20 - 3.0)
 
     def test_c_is_a_choice_not_hardcoded(self):
@@ -7272,9 +7274,9 @@ class TestOLGOLFloorZBar:
     def test_gol_gets_the_same_bar(self):
         """Section C-C: "same for OL" — GOL builds the identical Z-bar."""
         ol, gol = self._z(self._rows("OL Inlet")), self._z(self._rows("GOL Inlet"))
-        assert (gol.leg_c_in, gol.leg_d_in, gol.leg_e_in, gol.leg_k_in,
+        assert (gol.leg_c_in, gol.leg_d_in, gol.leg_e_in, gol.leg_h_in, gol.leg_k_in,
                 gol.length_in) == (ol.leg_c_in, ol.leg_d_in, ol.leg_e_in,
-                                   ol.leg_k_in, ol.length_in)
+                                   ol.leg_h_in, ol.leg_k_in, ol.length_in)
 
     def test_no_bar_when_the_rise_is_not_positive(self, capsys):
         """H = 3'-0": 36 + 6 - 27 - 20 = -5" -> no Z-bar, a warning instead."""

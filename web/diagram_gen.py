@@ -8527,13 +8527,13 @@ def _gol_section_cc_png(*, title: str, t_in: float, h_in: float, ext_len_ft: flo
     for xg in (x_lo, x_li, x_ri, x_ro):
         ax.plot([xg, xg], [-1.5, yd - 1.5], color=_DIM, lw=0.6)
     yz = -26.0
-    dim_h(x_e, x_c, yz, f"Z-bar run = L + 3\" - 3'-3\" = {fmt_inches(run)}", fs=9)
+    dim_h(x_e, x_c, yz, f"Z-bar K = L + 3\" - 3'-3\" = {fmt_inches(run)}", fs=9)
     for xg in (x_e, x_c):
         ax.plot([xg, xg], [yz - 1.5, (y_lo - _ZB_E_IN - 1.0) if xg == x_e else floor_bot(xg) - 1.0],
                 color=_DIM, lw=0.6, ls=(0, (3, 3)))
     xk = x_ew_o + 9.0
     ax.annotate("", (xk, y_lo), (xk, y_hi), arrowprops=dict(arrowstyle="<->", lw=0.9, color=_DIM))
-    ax.text(xk + 1.8, (y_lo + y_hi) / 2, f"K = H + 6\" - 2'-3\" - 20\"\n= {fmt_inches(rise)}",
+    ax.text(xk + 1.8, (y_lo + y_hi) / 2, f"Z-bar H = H + 6\" - 2'-3\" - 20\"\n= {fmt_inches(rise)}",
             ha="left", va="center", fontsize=8.5, color=_LABEL, fontweight="bold")
     for yg, xa in ((y_lo, x_e), (y_hi, x_c)):
         ax.plot([xa, xk + 1.5], [yg, yg], color=_DIM, lw=0.5, ls=(0, (3, 3)))
@@ -8560,9 +8560,9 @@ def _sect_gol_cc(*, top: bool = False) -> bytes | None:
     the box across the 2'-11 3/8" interior with the sloped channel. Live:
     T moves the box walls, H stretches the box (the channel floor's low end
     rides down with it, its high end stays at the end wall -- the engine's
-    K = H + 6" - 2'-3" - 20" grows the same way), L stretches the channel.
+    Z-bar H = H + 6" - 2'-3" - 20" grows the same way), L stretches the channel.
     The Type 16 Z-bar is the sheet's own bar with the engine's E and C legs,
-    and K / the Z-bar run print the engine's values (zbar_dims), so the
+    and its H (rise) / K (run) print the engine's values (zbar_dims), so the
     page and the barlist cannot disagree. Anchors keep the 2026-11-08
     reading: 501 / 402 on the left-wall dots, 400 on its bar line, the mat
     run and a mat dot, EZ on the Z-bar slope, EU on a channel dot.
@@ -8675,12 +8675,12 @@ def _sect_gol_cc(*, top: bool = False) -> bytes | None:
         for yy in (yhi, ylo):
             _pl_ext(ax, [(xh_ * K if yy == yhi else xl_ * K, yy * K), (xk + 1.6 * K, yy * K)])
         _junc_fixed(_pl_dim_v, ax, xk, yhi * K, ylo * K,
-                    f"K = H + 6\" - 2'-3\" - 20\" = {fmt_inches(z['rise'])}", spot=None, side=1, fs=9.5)
+                    f"Z-bar H = H + 6\" - 2'-3\" - 20\" = {fmt_inches(z['rise'])}", spot=None, side=1, fs=9.5)
         yr = P(0, 336.0)[1]
         for xx in (xl_, xh_):
             _pl_ext(ax, [(xx * K, (ylo if xx == xl_ else yhi) * K + 1.0 * K), (xx * K, yr + 1.6 * K)])
         _junc_fixed(_pl_dim_h, ax, xl_ * K, xh_ * K, yr,
-                    f"H = L + 3\" - 3'-3\" = {fmt_inches(z['run'])}", spot=None, fs=9.5)
+                    f"Z-bar K = L + 3\" - 3'-3\" = {fmt_inches(z['run'])}", spot=None, fs=9.5)
         # D, the sloped leg, by the barlist's rule: D = sqrt(H^2 + K^2), whole inch up
         (ax_, ay_), (bx_, by_) = (xl_ * K, ylo * K), (xh_ * K, yhi * K)
         dx_, dy_ = bx_ - ax_, by_ - ay_
@@ -8873,12 +8873,12 @@ def _ol_section_bb_png(*, title: str, t_in: float, h_in: float, ext_len_ft: floa
         ax.text((p0[0] + p1[0]) / 2 + off[0], (p0[1] + p1[1]) / 2 + off[1], txt,
                 ha=side, va="center", fontsize=9, color=_LABEL, fontweight="bold")
     yd = -14.0
-    dim((x_e, yd), (x_c, yd), f"H = L + 3\" - 3'-3\" = {fmt_inches(run)}", (0, -3.5), "center")
+    dim((x_e, yd), (x_c, yd), f"Z-bar K = L + 3\" - 3'-3\" = {fmt_inches(run)}", (0, -3.5), "center")
     for xg in (x_e, x_c):
         ax.plot([xg, xg], [yd - 1.5, y_lo - _ZB_E_IN - 1.0 if xg == x_e else floor_bot(xg) - 1.0],
                 color=_DIM, lw=0.6)
     xk = x_ew_o + 8.0
-    dim((xk, y_lo), (xk, y_hi), f"K = H + 6\" - 2'-3\" - 20\"\n= {fmt_inches(rise)}", (1.8, 0), "left")
+    dim((xk, y_lo), (xk, y_hi), f"Z-bar H = H + 6\" - 2'-3\" - 20\"\n= {fmt_inches(rise)}", (1.8, 0), "left")
     for yg in (y_lo, y_hi):
         ax.plot([x_c if yg == y_hi else x_e, xk + 1.5], [yg, yg], color=_DIM, lw=0.5, ls=(0, (3, 3)))
     ax.text(x_ro + 2.5, y_lo - _ZB_E_IN / 2 - 2.0, f"E = {fmt_inches(_ZB_E_IN)}\n(Note 5 lap)",

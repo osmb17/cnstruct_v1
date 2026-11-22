@@ -173,7 +173,10 @@ def zbar_dims(ext_len_in: float, h_in: float, c_in: float) -> dict[str, float]:
     """Type 16 Z-bar legs for an OL/GOL extension floor (inches).
 
     ``ext_len_in`` is the plan L, ``h_in`` the inlet height H, ``c_in`` the end
-    leg C (20" or 2'-0").  Returns run (chart H), rise (chart K), D, C, E.
+    leg C (20" or 2'-0").  Returns run (chart K), rise (chart H), D, C, E.
+    The letters follow the bar-bend chart's Type 16: H is the vertical rise of
+    the inclined leg, K its horizontal run (owner, 2026-11-22: "follow the
+    chart"; until then the run was written to H and the rise to K).
     D is the exact hypotenuse; callers round it for fabrication.
     """
     run = ext_len_in + _ZB_RUN_ADD - _ZB_RUN_DED
@@ -204,8 +207,8 @@ def _zbar_rows(p: Params, log: ReasoningLogger, label: str,
     qty = int(math.floor(p.ext_span / _ZB_SP)) + 1
     log.step(
         f"{label} floor Z-bar (Type 16) {_ZB_SIZE}@{_ZB_SP:.0f}: "
-        f"run(H) = L({fmt_inches(p.ext_len_in)}) + 3\" - 3'-3\" = "
-        f"{fmt_inches(z['run'])}; rise(K) = H({fmt_inches(p.h_in)}) + 6\" - "
+        f"run(K) = L({fmt_inches(p.ext_len_in)}) + 3\" - 3'-3\" = "
+        f"{fmt_inches(z['run'])}; rise(H) = H({fmt_inches(p.h_in)}) + 6\" - "
         f"2'-3\" - 20\" = {fmt_inches(z['rise'])}; D = sqrt(H^2 + K^2) = "
         f"{z['d']:.2f}\" -> {fmt_inches(d_in)}; E {fmt_inches(z['e'])} + D + "
         f"C {fmt_inches(c_in)} - 2 bends = {fmt_inches(stock)}; qty = "
@@ -214,10 +217,11 @@ def _zbar_rows(p: Params, log: ReasoningLogger, label: str,
     return [BarRow(
         mark="EZ", size=_ZB_SIZE, qty=qty, length_in=stock, shape="Z",
         bend_type="16", leg_c_in=c_in, leg_d_in=d_in, leg_e_in=z["e"],
-        leg_h_in=z["run"], leg_k_in=z["rise"],
+        # Chart letters: H = vertical rise, K = horizontal run.
+        leg_h_in=z["rise"], leg_k_in=z["run"],
         notes=(f"Extension floor Z-bar @{_ZB_SP:.0f}oc (Type 16): "
-               f"H(=L+3\"-3'-3\"={fmt_inches(z['run'])}) "
-               f"K(=H+6\"-2'-3\"-20\"={fmt_inches(z['rise'])}) "
+               f"K(=L+3\"-3'-3\"={fmt_inches(z['run'])}) "
+               f"H(=H+6\"-2'-3\"-20\"={fmt_inches(z['rise'])}) "
                f"D=sqrt(H^2+K^2), E=15\" into box wall (Note 5)"),
         source_rule=rule, review_flag=_ZB_REVIEW)]
 

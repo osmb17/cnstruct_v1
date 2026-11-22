@@ -317,3 +317,14 @@ lap into the existing box is entered), every row DRAFT.  Open:
 |---|---|---|
 | T1 | The extension's steel is NOT in a top's list | The top page (OL D-D = the OS box; GOL C-C) draws the channel as the sheet does, but no channel U-bars, longitudinals, top slab or Z-bar are emitted: nothing says how a top's extension is reinforced |
 | T2 | OL top at exactly 2'-0" prints one below-top course (2 bars/direction) | The whole unit's `floor(run / sp) + 1` form at zero run; kept as the whole unit's row, flagged |
+
+## UPDATE 2026-11-22 — Type 16 H and K follow the chart
+
+Owner decision ("follow the chart", pointing at the SCS Typical Bar Bends
+Type 16): the Z-bar's **H is the vertical rise** (H + 6" - 2'-3" - 20") and
+**K is the horizontal run** (L + 3" - 3'-3"). Until now the engine wrote the
+run to H and the rise to K. The values, D and the cut length are unchanged;
+only which column carries which moved, in the barlist, the notes, the CSV
+(K), aSa (H and K) and the Section B-B / C-C dimension labels ("Z-bar H",
+"Z-bar K", so they cannot be read as the inlet height H). The Type 16 bend
+sketch (static/shapes/Type16.svg) is drawn like the chart without its hook foot.

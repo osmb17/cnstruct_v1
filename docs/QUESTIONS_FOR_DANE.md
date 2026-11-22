@@ -428,11 +428,13 @@ flag comes off that row.
 1. **Junction right angles: 17 or 2?** I used 17 because your 10-23 note made 17
    the type for every right-angle bar. They carry a review note until you finish
    the rest of the Junction barlist.
-2. **Type 16 letters.** Our chart notes describe H as the right-side drop and K
-   as the horizontal at the base. The OL/GOL Z-bar reads them the other way
-   round: H = the horizontal run (L + 3" - 3'-3"), K = the vertical rise
-   (H + 6" - 2'-3" - 20"). Which way does your Type 16 chart put H and K? Until
-   you say, the barlist has no Type 16 bend sketch, so it does not draw a guess.
+2. **Type 16 letters. DECIDED by the owner 2026-11-22: follow the chart.**
+   H is the vertical rise (H + 6" - 2'-3" - 20"), K the horizontal run
+   (L + 3" - 3'-3"), as the SCS Typical Bar Bends chart letters Type 16. The
+   OL/GOL Z-bar, its notes, the Section B-B / C-C labels and the new Type 16
+   bend sketch all use these letters now (before, the run was H and the rise
+   K). Cut length and D did not move. Dane: please confirm this matches the
+   chart your shop uses.
 3. **Box culvert field-bent b-bar.** When the roof tail is "left straight", the
    wall b-bar goes out as an L marked Type 8. Is that a right angle you also
    want as 17 (or 2), or is it a real Type 8?

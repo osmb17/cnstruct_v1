@@ -117,8 +117,9 @@ def test_z_bar_carries_h_and_k_from_the_unchanged_formulas(name, lengths):
         ez = [b for b in _bars(name, ext_length_ft=L) if b.rule_mark == "EZ"][0]
         z = zbar_dims(float(L) * 12.0, float(raw["y_dim_ft"]) * 12.0, ez.leg_c_in)
         assert ez.bend_type == "16"
-        assert ez.leg_h_in == pytest.approx(z["run"])
-        assert ez.leg_k_in == pytest.approx(z["rise"])
+        # Chart letters (owner, 2026-11-22): H = vertical rise, K = horizontal run.
+        assert ez.leg_h_in == pytest.approx(z["rise"])
+        assert ez.leg_k_in == pytest.approx(z["run"])
         # cut length did not move: E + ceil(D) + C - two bends
         assert ez.length_in == pytest.approx(
             z["e"] + math.ceil(z["d"]) + ez.leg_c_in - bend_reduce("shape_2", ez.size))
@@ -131,7 +132,8 @@ def test_h_reaches_the_api_payload_and_the_asa_mapping():
     bars = _bars("OL Inlet")
     ez = [b for b in bars if b.rule_mark == "EZ"][0]
     d = bar_to_dict(ez)
-    assert d["legs"]["h"]["fmt"] == "4'-0\"" and d["legs"]["k"]["fmt"] == "3'-1\""
+    # Chart letters (owner, 2026-11-22): H = rise 3'-1", K = run 4'-0".
+    assert d["legs"]["h"]["fmt"] == "3'-1\"" and d["legs"]["k"]["fmt"] == "4'-0\""
     assert ("H", "leg_h_in") in _ASA_LEGS
     # aSa refuses DRAFT rows outright; check the mapping on a cleared copy
     import copy
@@ -139,8 +141,8 @@ def test_h_reaches_the_api_payload_and_the_asa_mapping():
     clear.review_flag = ""
     t = TEMPLATE_REGISTRY["OL Inlet"]
     xml = make_release_xml([clear], t.input_defaults(), t.name)
-    assert re.search(r"<DimID>H</DimID>\s*<Length>4-0</Length>", xml)
-    assert re.search(r"<DimID>K</DimID>\s*<Length>3-1</Length>", xml)
+    assert re.search(r"<DimID>H</DimID>\s*<Length>3-1</Length>", xml)
+    assert re.search(r"<DimID>K</DimID>\s*<Length>4-0</Length>", xml)
 
 
 def test_h_is_a_bend_chart_letter_for_type_16_only_where_populated():
