@@ -47,6 +47,13 @@ VARIANTS: dict[str, list[dict]] = {
     # pipe is asked for, so the default barlist never emitted them and the
     # pipe_opening_lateral zones read as stale.
     "Junction Structure": [{}, {"side_pipe_dia_in": "24"}],
+    # The DRAFT tops emit their vertical row only once a lap into the
+    # existing box is entered (never assumed).
+    "GO Inlet Top":  [{}, {"vert_lap_in": 24}],
+    "GDO Inlet Top": [{}, {"vert_lap_in": 24}],
+    "OS Inlet Top":  [{}, {"vert_lap_in": 24}],
+    **{f"{g} Inlet Top": [{}, {"vert_lap_in": 24}]
+       for g in ("G1", "G3", "G5", "G6", "GT1", "GT2", "GT3", "GT4", "OL", "GOL")},
 }
 
 

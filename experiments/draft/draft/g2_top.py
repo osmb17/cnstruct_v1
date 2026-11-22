@@ -30,6 +30,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from vistadetail.engine.bend_types import l_legs_as_written
+
 from .g2_inlet import COV, G2Bar, _DB, _spread
 
 DECK_T = 12.0              # D72B SECTION H-H. Not an engine value.
@@ -145,9 +147,10 @@ def _place_hh(g: G2Top, rules: dict) -> None:
         b.path = [("M", xl_bar, 0.0), ("L", xl_bar, z_top - COV)]
         b.anchors = {"body_mid": (xl_bar, (z_top - COV) * 0.55)}
         g.cc_bars.append(b)
-        over = float(r.leg_b_in or 0) - (z_top - COV)
+        body = float(l_legs_as_written(r)[1] or 0)
+        over = body - (z_top - COV)
         g.flags.append(
-            f'V1: body {float(r.leg_b_in):g}" plus a 10" foot, against {z_top - COV:g}" '
+            f'V1: body {body:g}" plus a 10" foot, against {z_top - COV:g}" '
             "of wall above the joint. Drawn joint to top cover; the "
             f'{over:g}" overrun and the foot are not drawn. Whether they dowel '
             "into the existing box or H excludes the deck is not stated.")
@@ -198,7 +201,7 @@ def _place_hh(g: G2Top, rules: dict) -> None:
     # (Waldo's 2026-08-16 call, review-flagged). Drawn to the engine.
     r = _find(rules, "rule_g2top_right_angle", "RA1")
     if r:
-        deck_leg, vert_leg = float(r.leg_a_in), float(r.leg_b_in)
+        deck_leg, vert_leg = (float(v) for v in l_legs_as_written(r))
         z_leg = z_top - COV
         z_bot = max(0.0, z_leg - vert_leg)
         b = G2Bar("RA1", r.size, r.qty, r.length_in, "path", note='@ 6" OC')
@@ -264,7 +267,7 @@ def _place_plan(g: G2Top, rules: dict) -> None:
     xi0, xi1, yi0, yi1 = T, X - T, T, Y - T
     r = _find(rules, "rule_g2top_right_angle", "RA1")
     if r:
-        leg = min(float(r.leg_a_in), g.x_in)
+        leg = min(float(l_legs_as_written(r)[0]), g.x_in)
         b = G2Bar("RA1", r.size, r.qty, r.length_in, "lines", note='@ 6" OC')
         for (cx, cy, sx, sy) in ((xi0, yi0, 1, 1), (xi1, yi0, -1, 1),
                                  (xi1, yi1, -1, -1), (xi0, yi1, 1, -1)):

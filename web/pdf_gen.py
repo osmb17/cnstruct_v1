@@ -53,6 +53,14 @@ def _inactive_mode_fields(template, params_raw: dict) -> set[str]:
     return off
 
 
+# Dane, 2026-11-20 (owner: "the input blocks should be coming off every
+# structure's barlist"): the sheet goes straight from the title and drawing to
+# the bar table. The inputs and computed geometry are no longer printed beside
+# the page-1 drawing, for any structure; the app, the drawings and the saved
+# job still carry them. page_one_inputs stays: it decides which inputs count.
+PRINT_INPUTS_BLOCK = False
+
+
 def page_one_inputs(template, params_raw: dict,
                     skip: set[str] | None = None) -> list[tuple[str, str, str]]:
     """(name, label, value) for every input the PDF lists beside the diagram.
@@ -123,6 +131,26 @@ def _section_chart(template_name: str, template, params_raw: dict) -> list[tuple
         return [(label, _fi(v)) for label, v in fn(p)]
     except Exception:
         return []
+
+
+def _trim_to_ink(png: bytes, pad_frac: float = 0.03) -> bytes:
+    """The PNG cropped to its drawn content plus a small margin; the original
+    when it cannot be read or is blank."""
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(png)).convert("RGB")
+        gray = im.convert("L").point(lambda v: 255 if v < 245 else 0)
+        box = gray.getbbox()
+        if not box:
+            return png
+        w, h = im.size
+        px, py = int(w * pad_frac), int(h * pad_frac)
+        box = (max(0, box[0] - px), max(0, box[1] - py), min(w, box[2] + px), min(h, box[3] + py))
+        out = io.BytesIO()
+        im.crop(box).save(out, format="PNG")
+        return out.getvalue()
+    except Exception:
+        return png
 
 
 def make_pdf(bars, template_name: str, job_info: dict | None = None,
@@ -356,7 +384,11 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
     # Every drawing this structure has, in sheet order: the page-1 detail is the
     # first of them, and the marked-up shop sheets at the back are the whole set.
     _params_diag = diagram_gallery.add_diagram_annotations(params_raw or {})
-    _gallery = diagram_gallery.render_gallery(template_name, _params_diag)
+    # the export set: an old 2D detail a sheet page now covers is left out,
+    # and page 1 shows the first drawing the export keeps (2026-11-15)
+    _gallery = diagram_gallery.export_views(
+        template_name, diagram_gallery.render_gallery(template_name, _params_diag))
+    _headline = diagram_gallery.export_headline(_gallery)
 
     if params_raw and template:
         # Fields the header already says, or that a filled-in ring schedule
@@ -400,20 +432,35 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                     computed.append((label, _fi(v)))
         except Exception:
             pass
-        computed += _section_chart(template_name, template, params_raw)
+        _chart = _section_chart(template_name, template, params_raw)
+        if PRINT_INPUTS_BLOCK:
+            computed += _chart
 
         # ── Diagram + side column ────────────────────────────────────────────
         # The live diagram already labels its own fields (X, T, ...), so the
         # PDF only lists what the drawing does NOT show: the remaining inputs
         # and the computed geometry, stacked quietly to the left.
-        _diag_png = next((v["png"] for v in _gallery
-                          if v["kind"] == "detail"), None)
+        _diag_png = _headline["png"] if _headline else None
+        if _diag_png and _headline.get("kind") != "detail":
+            # a sheet page carries wide margins for its tags; page 1 has no
+            # tags, so it gets the drawing trimmed to its ink
+            _diag_png = _trim_to_ink(_diag_png)
         if _diag_png:
-            shown = set(getattr(diagram_gen, "_FIELD_LABELS", {})
-                        .get(diagram_gen.diagram_key(template_name, _params_diag),
-                             {}).keys())
-            side = ([(l, v) for f, l, v in entries if f not in shown]
-                    + computed)
+            # the fields the page-1 drawing labels itself: the 2D detail's
+            # label table, or the clickable values of the sheet page shown
+            if _headline.get("kind") == "detail":
+                shown = set(getattr(diagram_gen, "_FIELD_LABELS", {})
+                            .get(diagram_gen.diagram_key(template_name, _params_diag),
+                                 {}).keys())
+            else:
+                shown = {h.get("field") for h in (_headline.get("hotspots") or [])}
+            _would_list = ([(l, v) for f, l, v in entries if f not in shown]
+                           + computed + ([] if PRINT_INPUTS_BLOCK else _chart))
+            side = _would_list if PRINT_INPUTS_BLOCK else []
+            # The drawing keeps the size it had beside the column, so taking
+            # the column off never rescales a sheet Dane has already checked.
+            _size_rows = ((len(_would_list) + 1) // 2 if len(_would_list) > 7
+                          else len(_would_list))
 
             def _side_cell(l, v):
                 return Paragraph(
@@ -450,8 +497,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                 _png_h = _struct.unpack('>I', _diag_png[20:24])[0]
             n = len(bars)
             SIDE_W = (2.6 if two_col else 1.7) * inch if side_flow else 0.0
-            side_rows = (len(side) + 1) // 2 if two_col else len(side)
-            MAX_H = detail_max_height_in(template_name, n, side_rows) * inch
+            MAX_H = detail_max_height_in(template_name, n, _size_rows) * inch
             MAX_W = PAGE_W - SIDE_W
             if _png_w and _png_h:
                 ratio = _png_w / _png_h
@@ -489,10 +535,10 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         else:
             # No diagram for this template — fall back to the inline strips.
             strip_rows = []
-            if entries:
+            if entries and PRINT_INPUTS_BLOCK:
                 strip_rows.append([Paragraph("DIMENSIONS", sect_s),
                                    _pairs_paragraph([(l, v) for _, l, v in entries])])
-            if computed:
+            if computed and PRINT_INPUTS_BLOCK:
                 strip_rows.append([Paragraph("COMPUTED", sect_s),
                                    _pairs_paragraph(computed)])
             if strip_rows:
@@ -514,7 +560,15 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                  ("J", "leg_j_in"), ("K", "leg_k_in"), ("O", "leg_o_in")]
     legs = [(k, a) for k, a in _ALL_LEGS
             if any(getattr(b, a, None) for b in bars)]
-    has_bnd = any(b.bend_type for b in bars)
+    # E and F sit between D and G, and only when a notched hoop is listed.
+    from web.shapes import ef_legs
+    _d = max([i + 1 for i, (k, _) in enumerate(legs) if k in ("A", "B", "C", "D")] or [0])
+    legs = legs[:_d] + [(k, a) for k, a in ef_legs(bars)
+                        if any(getattr(b, a, None) for b in bars)] + legs[_d:]
+    # The bend type the app shows: the rule's own, else the shape's chart
+    # default (Dane 2026-11-21: "It's also not showing what bend type").
+    from web.shapes import bend_num
+    has_bnd = any(bend_num(b) for b in bars)
 
     W_MARK, W_SIZE, W_QTY, W_LEN = 0.50*inch, 0.42*inch, 0.38*inch, 0.62*inch
     W_BND = 0.36*inch if has_bnd else 0.0
@@ -541,7 +595,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
              Paragraph(str(bar.qty), cell_c),
              Paragraph(bar.length_ft_in, cell_c),
              _sketch(bar, W_SHAPE - 8, 0.30*inch)]
-            + ([Paragraph(bar.bend_type or "", cell_c)] if has_bnd else [])
+            + ([Paragraph(_esc(bend_num(bar)), cell_c)] if has_bnd else [])
             + [Paragraph(_fdim(getattr(bar, a, None)), cell_c) for _, a in legs]
             + [Paragraph(_esc(bar.notes or ""), cell_l)])
 

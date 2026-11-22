@@ -7,6 +7,7 @@ import { addSourceFile, addSourceText, downloadAttachment, getAudit, listProTake
 import type { AuditEvent, NewSource, Order, ProLink, SourceRecord } from './frontdeskApi'
 import { ProTakeoffAction } from './ProTakeoff'
 import { PRO_BUSY } from './proTakeoffLinks'
+import { isPdf, type DocRef } from './docRef'
 
 const CHANNEL_LABEL: Record<string, string> = {
   email: 'Email', phone: 'Phone call', text: 'Text message', document: 'Document / drawing',
@@ -17,8 +18,8 @@ const ACTION_LABEL: Record<string, string> = {
   received: 'Received', extracted: 'Fields read automatically', validated: 'Checked',
   edited: 'Corrected', approved: 'Approved', rejected: 'Rejected', ready_for_entry: 'Marked ready for entry',
   source_added: 'Source added',
-  pro_takeoff_requested: 'Sent to PRO Takeoff', pro_takeoff_linked: 'Linked to PRO job (SHA-256 verified)',
-  pro_takeoff_failed: 'PRO Takeoff not linked',
+  pro_takeoff_requested: 'Sent to Takeoff', pro_takeoff_linked: 'Linked to Takeoff job (SHA-256 verified)',
+  pro_takeoff_failed: 'Takeoff not linked',
 }
 
 /** Choices in the add form: text channels paste, file channels upload. */
@@ -162,7 +163,7 @@ function History({ events }: { events: AuditEvent[] }) {
             {d.changes && d.changes.length > 0 && (
               <div className="fd-h-fields">Changed: {d.changes.map((c) => c.field).join(', ')}</div>
             )}
-            {e.action.startsWith('pro_takeoff') && d.pro_job_id && <span> · PRO job {d.pro_job_id}</span>}
+            {e.action.startsWith('pro_takeoff') && d.pro_job_id && <span> · Takeoff job {d.pro_job_id}</span>}
             {e.action === 'pro_takeoff_failed' && d.failure && <div className="fd-h-reason">{d.failure}</div>}
             {d.reason && <div className="fd-h-reason">“{d.reason}”</div>}
             {d.note && <div className="fd-h-reason">“{d.note}”</div>}
@@ -173,7 +174,7 @@ function History({ events }: { events: AuditEvent[] }) {
   )
 }
 
-export default function SourcesPane({ order }: { order: Order }) {
+export default function SourcesPane({ order, onView }: { order: Order; onView?: (d: DocRef) => void }) {
   const [sources, setSources] = useState<SourceRecord[]>([])
   const [events, setEvents] = useState<AuditEvent[]>([])
   const [selected, setSelected] = useState<string>('first')
@@ -264,6 +265,10 @@ export default function SourcesPane({ order }: { order: Order }) {
                     <button type="button" className="fd-link" onClick={() => { downloadAttachment(oid, a).catch((e) => setError(errText(e))) }}>
                       {a.filename ?? `attachment ${a.index}`}
                     </button>
+                    {onView && isPdf(a) && (
+                      <button type="button" className="fd-view" aria-label={`View ${a.filename ?? `attachment ${a.index}`}`}
+                        onClick={() => onView({ index: a.index, filename: a.filename })}>View</button>
+                    )}
                     <span className={a.read_status === 'read' ? 'fd-read' : 'fd-unread'}>
                       {' '}{a.read_status ? READ_LABEL[a.read_status] : ''}{a.read_note ? ` (${a.read_note})` : ''}
                     </span>
@@ -274,6 +279,10 @@ export default function SourcesPane({ order }: { order: Order }) {
                     <button type="button" className="fd-link" onClick={() => { downloadAttachment(oid, a).catch((e) => setError(errText(e))) }}>
                       {a.filename ?? `file ${a.index}`}
                     </button>
+                    {onView && isPdf(a) && (
+                      <button type="button" className="fd-view" aria-label={`View ${a.filename ?? `file ${a.index}`}`}
+                        onClick={() => onView({ index: a.index, filename: a.filename })}>View</button>
+                    )}
                     <span className="fd-unread"> not read automatically: open it</span>
                     {proAction(a)}
                   </li>))}

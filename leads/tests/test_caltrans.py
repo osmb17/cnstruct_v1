@@ -54,10 +54,10 @@ def _stored(bid, **kw):
 
 # -- registry / config ---------------------------------------------------------
 
-def test_registered_and_not_yet_enabled(conf):
+def test_registered_and_enabled_for_the_daily_collector(conf):
     assert ADAPTERS["caltrans-lookahead"] is CaltransLookaheadAdapter
     assert ADAPTERS["caltrans-ccop"] is CaltransCcopAdapter
-    assert not _src(conf, "caltrans-lookahead").verified and not _src(conf, "caltrans-ccop").verified
+    assert _src(conf, "caltrans-lookahead").verified and _src(conf, "caltrans-ccop").verified
     assert conf.territory_counties == ("Santa Barbara", "San Luis Obispo", "Ventura")
 
 

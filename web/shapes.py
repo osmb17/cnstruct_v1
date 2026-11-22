@@ -90,6 +90,20 @@ _SHAPE_BEND_DEFAULT: dict[str, str] = {
 }
 
 
+# Bends whose chart carries E and F (Dane 2026-11-21, notched hoops: "You need
+# input E and F", shown "only when it's for that bend"). Other rows keep their
+# E/F values off the printed barlist as before (headwall and wingwall rows use
+# them for internal geometry), so the columns are gated on the bend, not on
+# whether a value exists.
+EF_COLUMN_SHAPES = frozenset({"T14"})
+_EF_LEGS = [("E", "leg_e_in"), ("F", "leg_f_in")]
+
+
+def ef_legs(bars) -> list:
+    """[("E", "leg_e_in"), ("F", "leg_f_in")] when a notched hoop is listed, else []."""
+    return list(_EF_LEGS) if any((b.shape or "").strip() in EF_COLUMN_SHAPES for b in bars) else []
+
+
 def bend_num(bar) -> str:
     """Return the Bend # string to display for *bar*.
 

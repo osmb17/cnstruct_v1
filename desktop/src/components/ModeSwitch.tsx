@@ -1,35 +1,62 @@
+// The CNSTRUCT tool launcher in the header: one strip, one visual language.
+//
+// Product names are defined here and nowhere else. They are what people see;
+// the ids ('classic', 'pro', 'cuts') are internal and stay as they are in
+// URLs, saved drafts and the API.
+import { TOOL_NAMES } from '../lib/toolNames'
+
 export type AppMode = 'classic' | 'pro' | 'cuts'
+
+/** A tool that opens over the workspace instead of switching it (Front Desk,
+ *  and Bar Entry once its pilot is released). The caller decides who
+ *  sees it: pass a launcher only to people allowed to open that tool. */
+export interface ToolLauncher { id: string; label: string; short?: string; title: string; onOpen: () => void; active?: boolean }
 
 interface Props {
   mode: AppMode
   onChange: (mode: AppMode) => void
+  launchers?: ToolLauncher[]
 }
 
-const TABS: { id: AppMode; label: string; title: string }[] = [
-  { id: 'classic', label: 'Classic', title: 'Manual input: generate a barlist from a structure' },
-  { id: 'pro', label: 'PRO', title: 'Upload and extract from a bid PDF' },
-  { id: 'cuts', label: 'Cut', title: "Enter fabrication tags and optimise them into 60' stock" },
+const TABS: { id: AppMode; label: string; short?: string; title: string }[] = [
+  { id: 'classic', label: TOOL_NAMES.classic, title: 'Standards: pick a standard-plan structure and get its barlist' },
+  { id: 'pro', label: TOOL_NAMES.pro, title: 'Takeoff: upload structural drawings and review the extracted barlist' },
+  { id: 'cuts', label: TOOL_NAMES.cuts, title: "CUT: turn fabrication tags into a cutting plan from 60' stock" },
 ]
 
-// Segmented pill toggle in the header: the manual-input engine ("Classic"),
-// the upload-a-PDF pipeline ("PRO"), and the standalone tag-to-cutting-plan
-// optimizer ("Cut").
-export default function ModeSwitch({ mode, onChange }: Props) {
+const Label = ({ label, short }: { label: string; short?: string }) => (short ? (
+  <><span className="tool-full">{label}</span><span className="tool-short" aria-hidden="true">{short}</span></>
+) : <>{label}</>)
+
+export default function ModeSwitch({ mode, onChange, launchers = [] }: Props) {
+  // A launcher that is open owns the highlight: two lit tabs would say two
+  // tools are on screen.
+  const launched = launchers.some((l) => l.active)
   return (
-    <div className="mode-switch" role="tablist" aria-label="Application mode">
-      {TABS.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          role="tab"
-          aria-selected={mode === t.id}
-          title={t.title}
-          className={`mode-switch-btn${mode === t.id ? ' is-active' : ''}`}
-          onClick={() => onChange(t.id)}
-        >
-          {t.label}
+    <nav className="mode-switch" aria-label="CNSTRUCT tools">
+      <div role="tablist" aria-label="Application mode" className="mode-switch-tabs">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={mode === t.id}
+            aria-label={t.label}
+            title={t.title}
+            className={`mode-switch-btn${mode === t.id && !launched ? ' is-active' : ''}`}
+            onClick={() => onChange(t.id)}
+          >
+            <Label label={t.label} short={t.short} />
+          </button>
+        ))}
+      </div>
+      {launchers.map((l) => (
+        <button key={l.id} type="button" aria-label={l.label} title={l.title}
+          aria-pressed={l.active ? true : undefined}
+          className={`mode-switch-btn mode-switch-launch${l.active ? ' is-active' : ''}`} onClick={l.onOpen}>
+          <Label label={l.label} short={l.short} />
         </button>
       ))}
-    </div>
+    </nav>
   )
 }

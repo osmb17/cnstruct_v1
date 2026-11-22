@@ -37,6 +37,12 @@ Follow [Mission](MISSION.md) and [Repo Health](REPO_HEALTH.md).
 - Reassess the old standard-plans-page request: table picking/search exists;
   decide whether a separate browsing page solves an unmet need.
 
+- Homepage tool collection: present Caltrans Structures, PRO, CUT, Front Desk
+  and Barlist Inputter as one CNSTRUCT set of tools, each with a short
+  description. Show a tool only to people allowed to use it and only once it
+  is released (Front Desk is staff-only; Barlist Inputter waits for its
+  pilot). Names come from `desktop/src/lib/toolNames.ts`. Requested 2026-11-18.
+
 ## LATER
 
 - Greenbook and additional standards; common engineer-designed structures.

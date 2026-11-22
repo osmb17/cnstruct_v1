@@ -5,6 +5,16 @@ on:
   push:
     branches:
       - main
+    # Screens, the marketing site and docs ship through Vercel; a merge that
+    # changes only those does not rebuild the backend or rerun its tests
+    # (2026-11-21, Actions minutes). The head check below keeps a backend
+    # change from being skipped when such a merge lands right after it.
+    paths-ignore:
+      - 'desktop/**'
+      - 'website/**'
+      - 'docs/**'
+      - '**/*.md'
+      - '.github/workflows/frontend-tests.yml'
 
 # Release ordering. Whole runs queue in push order, so a newer commit's tests
 # can no longer finish first and let an older commit deploy last (2026-11-07:
@@ -48,8 +58,20 @@ jobs:
           echo "main=$head run=$GITHUB_SHA"
           if [ "$head" = "$GITHUB_SHA" ]; then
             echo "current=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A newer main commit that changes only screens, site or docs starts
+          # no deploy run of its own, so this run must still ship the backend.
+          # Deploy when everything the backend is built from is the same at
+          # main's head as here; otherwise the newer backend commit's run ships.
+          git fetch --no-tags --depth=1 origin "$head"
+          if git diff --quiet "$GITHUB_SHA" "$head" -- . \
+               ':(exclude)desktop' ':(exclude)website' ':(exclude)docs' \
+               ':(exclude)*.md' ':(exclude).github/workflows/frontend-tests.yml'; then
+            echo "::notice::main moved to $head with screen/site/docs changes only; deploying $GITHUB_SHA's backend."
+            echo "current=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::Skipping deploy: $GITHUB_SHA is no longer main's head ($head); that commit's run deploys instead."
+            echo "::notice::Skipping deploy: main's head ($head) has newer backend changes; that commit's run deploys instead."
           fi
       - uses: superfly/flyctl-actions/setup-flyctl@master
         if: steps.head.outputs.current == 'true'

@@ -223,6 +223,7 @@ from vistadetail.engine.rules.go_inlet_rules import (
     rule_gdo_validate, rule_gdo_geometry, rule_gdo_bottom_mat,
     rule_gdo_verticals, rule_gdo_horizontals,
 )
+from vistadetail.engine.rules.inlet_top_draft_rules import TOP_RULES
 from vistadetail.engine.rules.os_inlet_rules import (
     rule_os_validate, rule_os_geometry, rule_os_bottom_mat,
     rule_os_verticals, rule_os_horizontals,
@@ -489,6 +490,8 @@ RULE_REGISTRY: dict = {
     "rule_gdo_bottom_mat":           rule_gdo_bottom_mat,
     "rule_gdo_verticals":            rule_gdo_verticals,
     "rule_gdo_horizontals":          rule_gdo_horizontals,
+    # GDO / GO / OS Inlet Top — DRAFT, whole-unit wall steel over the top
+    **TOP_RULES,
     # OS Inlet (D72A)
     "rule_os_validate":              rule_os_validate,
     "rule_os_geometry":              rule_os_geometry,

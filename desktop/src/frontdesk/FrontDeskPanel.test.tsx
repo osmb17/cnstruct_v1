@@ -197,9 +197,20 @@ describe('FrontDeskPanel', () => {
     fireEvent.click(screen.getByText('Create draft'))
     await waitFor(() => screen.getByTestId('fd-review'))
     const buttons = screen.getAllByRole('button').map((b) => b.textContent ?? '')
-    // "Send to PRO Takeoff" is the one internal hand-off (a PDF into a new PRO
+    // "Send to Takeoff" is the one internal hand-off (a PDF into a new PRO
     // job, sheets only); nothing reaches a customer or Pinnacle.
-    const outward = buttons.filter((t) => t !== 'Send to PRO Takeoff')
+    const outward = buttons.filter((t) => t !== 'Send to Takeoff')
     expect(outward.some((t) => /send|reply|submit|pinnacle|approve/i.test(t))).toBe(false)
+  })
+
+  it('embedded under the app bar, leaves the mark and the way out to that bar', () => {
+    const { unmount } = render(<FrontDeskPanel onClose={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Front Desk' })).toBeTruthy()
+    unmount()
+    render(<FrontDeskPanel embedded onClose={() => {}} />)
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /back to Standards/ })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Front Desk' }).className).toContain('is-embedded')
   })
 })

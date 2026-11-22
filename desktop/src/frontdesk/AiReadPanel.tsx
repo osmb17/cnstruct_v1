@@ -4,6 +4,7 @@
 // nothing is multiplied, approved or sent from this panel.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getAiRead, startAiRead } from './frontdeskApi'
+import type { DocRef } from './docRef'
 import type { AiReadEstimate, AiReadState, AiReadStatus, Order, PageReading } from './frontdeskApi'
 
 const STATE_LABEL: Record<AiReadState, string> = {
@@ -18,7 +19,7 @@ function money(n: number): string {
   return `$${n.toFixed(2)}`
 }
 
-export function ReadingCard({ r }: { r: PageReading }) {
+export function ReadingCard({ r, onView }: { r: PageReading; onView?: (d: DocRef) => void }) {
   const who = r.parties.filter((p) => p.name)
   const proj = [r.project.name, r.project.number && `no. ${r.project.number}`, r.project.site].filter(Boolean)
   return (
@@ -31,8 +32,17 @@ export function ReadingCard({ r }: { r: PageReading }) {
             Large sheet{r.sheet_in ? ` ${r.sheet_in[0]} x ${r.sheet_in[1]} in` : ''}: small text may be missed
           </span>
         )}
+        {onView && (
+          <button type="button" className="fd-view" aria-label={`View ${r.attachment} page ${r.page}`}
+            onClick={() => onView({ index: r.attachment_index, filename: r.attachment, page: r.page })}>View page</button>
+        )}
       </h5>
       {r.summary && <p className="fd-ai-summary">{r.summary}</p>}
+      {/* The page that states how many to make opens by itself; a reference
+          sheet (no count) stays folded so it does not bury the request. */}
+      <details className="fd-ai-more" open={r.assemblies.some((a) => a.count != null)}>
+      <summary>{r.assemblies.length} detail{r.assemblies.length === 1 ? '' : 's'} on this page
+        {r.unreadable.length + r.conflicts.length > 0 ? ` · ${r.unreadable.length + r.conflicts.length} to double-check` : ''}</summary>
       {who.length > 0 && (
         <p><b>Names on the page:</b> {who.map((p) => `${p.role}: ${p.name}${p.phone ? ` (${p.phone})` : ''}`).join('; ')}</p>
       )}
@@ -77,11 +87,12 @@ export function ReadingCard({ r }: { r: PageReading }) {
       {r.conflicts.length > 0 && (
         <p className="fd-ai-uncertain"><b>Conflicts on the page:</b> {r.conflicts.map((c) => c.text).join(' ')}</p>
       )}
+      </details>
     </article>
   )
 }
 
-export default function AiReadPanel({ order, onChanged }: { order: Order; onChanged: () => void }) {
+export default function AiReadPanel({ order, onChanged, onView }: { order: Order; onChanged: () => void; onView?: (d: DocRef) => void }) {
   const oid = order.order_id
   const [st, setSt] = useState<AiReadStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -193,7 +204,7 @@ export default function AiReadPanel({ order, onChanged }: { order: Order; onChan
           {f.filename} page {f.page} could not be read. Use Read again to retry.
         </p>
       ))}
-      {readings.map((r) => <ReadingCard key={`${r.attachment_index}:${r.page}`} r={r} />)}
+      {readings.map((r) => <ReadingCard key={`${r.attachment_index}:${r.page}`} r={r} onView={onView} />)}
       {st?.enabled && !running && !confirm && (
         <div className="fd-ai-actions">
           <button type="button" className="fd-primary" onClick={() => void ask(readings.length > 0)}>

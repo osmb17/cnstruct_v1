@@ -189,7 +189,10 @@ class TestGt1CurbLetterOrder:
                     continue
                 if (b.leg_a_in or 0.0) != (b.leg_g_in or 0.0):
                     offenders.append((name, b.source_rule))
-        assert offenders == [("GT1 Inlet", "rule_gt1_curb")], offenders
+        # the GT1 Inlet Top (DRAFT, 2026-11-20) carries the GT1 curb U as the
+        # whole unit emits it, so it is the same bar, not a second offender
+        assert offenders == [("GT1 Inlet", "rule_gt1_curb"),
+                             ("GT1 Inlet Top", "rule_gt1top_curb")], offenders
 
 
 # ── aSa export: type 17 letters, Unit/Structure, theoretical vs cut ─────────

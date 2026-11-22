@@ -1072,6 +1072,107 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                               "below-top horiz @6\" oc, end walls"),
                                         "Standard Plan (D72E)": None},
     },
+    # The DRAFT tops (2026-11-20): each is the whole unit's section stopped
+    # at the top of the existing box, so the cut walls read as on the whole
+    # unit -- HLT on the band dots, HLB on the below-top dots, VB on the far
+    # wall's line (OS: the perimeter line). The width-wall rows are not in
+    # the page. There is no mat and no slab on a top.
+    "GO Inlet Top": {
+        ("rule_gotop_verticals",   "VB"):  {"*": ("wall_far", "verticals @6\" oc, straight (DRAFT)")},
+        ("rule_gotop_horizontals", "HWT"): {"*": None},
+        ("rule_gotop_horizontals", "HWB"): {"*": None},
+        ("rule_gotop_horizontals", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc, end walls")},
+        ("rule_gotop_horizontals", "HLB"): {"*": ("wall_lower", "below-top horiz @9\" oc, end walls")},
+    },
+    "GDO Inlet Top": {
+        ("rule_gdotop_verticals",   "VB"):  {"*": ("wall_far", "verticals @6\" oc, straight (DRAFT)")},
+        ("rule_gdotop_horizontals", "HWT"): {"*": None},
+        ("rule_gdotop_horizontals", "HWB"): {"*": None},
+        ("rule_gdotop_horizontals", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc, end walls")},
+        ("rule_gdotop_horizontals", "HLB"): {"*": ("wall_lower", "below-top horiz @6\" oc, end walls")},
+    },
+    "OS Inlet Top": {
+        ("rule_ostop_verticals",   "VB"):  {"*": ("wall_perimeter", "verts @6\" oc, straight (DRAFT)")},
+        ("rule_ostop_horizontals", "HWT"): {"*": None},
+        ("rule_ostop_horizontals", "HWB"): {"*": None},
+        ("rule_ostop_horizontals", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc")},
+        ("rule_ostop_horizontals", "HLB"): {"*": ("wall_lower", "below-top horiz @8\" oc")},
+    },
+    # The second batch of DRAFT tops (2026-11-20), read as their whole units'
+    # sections: G1/G3/G5 A-A/B-B/D-D cut the 2'-0" width, so the 3' walls
+    # are in section (TL on the band dots, HL below, VB on the bar line); the
+    # G6 E-E is one tier (W2 on the wall dots, VB on the far wall's line);
+    # the GT cuts carry the wall tags on the grate-side wall and the curb
+    # rows on the curb; OL D-D is the OS box; GOL C-C reads the width walls.
+    # No mat, no slab on a top.
+    "G1 Inlet Top": {
+        ("rule_g1top_verticals",   "VB"): {"*": ("wall_perimeter", "verts #3 @6\" oc, straight (DRAFT)")},
+        ("rule_g1top_horizontals", "TW"): {"*": None},
+        ("rule_g1top_horizontals", "TL"): {"*": ("wall_upper", "top 2' horiz #4 @6\" oc, 3' walls")},
+        ("rule_g1top_horizontals", "HW"): {"*": None},
+        ("rule_g1top_horizontals", "HL"): {"*": ("wall_lower", "below-top horiz #3 @6\" oc, 3' walls")},
+    },
+    "G3 Inlet Top": {
+        ("rule_g3top_verticals",   "VB"): {"*": ("wall_perimeter", "verts #3 @6\" oc, straight (DRAFT)")},
+        ("rule_g3top_horizontals", "TW"): {"*": None},
+        ("rule_g3top_horizontals", "TL"): {"*": ("wall_upper", "top 2' horiz #4 @6\" oc, 3' walls")},
+        ("rule_g3top_horizontals", "HW"): {"*": None},
+        ("rule_g3top_horizontals", "HL"): {"*": ("wall_lower", "below-top horiz #3 @6\" oc, 3' walls")},
+    },
+    "G5 Inlet Top": {
+        ("rule_g5top_verticals",   "VB"): {"*": ("wall_perimeter", "verts #3 @6\" oc, straight (DRAFT)")},
+        ("rule_g5top_horizontals", "TW"): {"*": None},
+        ("rule_g5top_horizontals", "TL"): {"*": ("wall_upper", "top 2' horiz #4 @6\" oc, 3' walls")},
+        ("rule_g5top_horizontals", "HW"): {"*": None},
+        ("rule_g5top_horizontals", "HL"): {"*": ("wall_lower", "below-top horiz #3 @6\" oc, 3' walls")},
+    },
+    "G6 Inlet Top": {
+        ("rule_g6top_verticals",   "VB"): {"*": ("wall_right", "verts #4 @12\" oc, straight (DRAFT)")},
+        ("rule_g6top_horizontals", "W1"): {"*": None},
+        ("rule_g6top_horizontals", "W2"): {"*": ("wall_upper", "wall horiz #4 @12\" oc, long walls")},
+    },
+    "GT1 Inlet Top": {
+        ("rule_gt1top_verticals",   "VB"): {"*": ("wall_vert", "verts #5 @6\" oc, straight (DRAFT)")},
+        ("rule_gt1top_horizontals", "HW"): {"*": None},
+        ("rule_gt1top_horizontals", "HL"): {"*": ("wall_horiz", "length-wall horiz #5 @6\" oc")},
+        ("rule_gt1top_curb",        "CV"): {"*": ("curb_bar", "curb bar @6\" oc (DRAFT)")},
+        ("rule_gt1top_curb",        "CL"): {"*": ("curb_long", "curb longitudinals (DRAFT)")},
+    },
+    "GT2 Inlet Top": {
+        ("rule_gt2top_verticals",   "VB"): {"*": ("wall_vert", "verts #5 @6\" oc, straight (DRAFT)")},
+        ("rule_gt2top_horizontals", "HW"): {"*": None},
+        ("rule_gt2top_horizontals", "HL"): {"*": ("wall_horiz", "length-wall horiz #5 @6\" oc")},
+        ("rule_gt2top_curb",        "CV"): {"*": ("curb_bar", "curb bar @6\" oc (DRAFT)")},
+        ("rule_gt2top_curb",        "CL"): {"*": ("curb_long", "curb longitudinals (DRAFT)")},
+    },
+    "GT3 Inlet Top": {
+        ("rule_gt3top_verticals",   "VB"): {"*": ("wall_vert", "verts #5 @6\" oc, straight (DRAFT)")},
+        ("rule_gt3top_horizontals", "HW"): {"*": None},
+        ("rule_gt3top_horizontals", "HL"): {"*": ("wall_horiz", "length-wall horiz #5 @6\" oc")},
+        # GT3's curb vertical is withheld on a top (extended wall vertical): no row
+        ("rule_gt3top_curb",        "CL"): {"*": ("curb_long", "curb longitudinals (DRAFT)")},
+    },
+    "GT4 Inlet Top": {
+        ("rule_gt4top_verticals",   "VB"): {"*": ("wall_vert", "verts #5 @6\" oc, straight (DRAFT)")},
+        ("rule_gt4top_horizontals", "HW"): {"*": None},
+        ("rule_gt4top_horizontals", "HL"): {"*": ("wall_horiz", "length-wall horiz #5 @6\" oc")},
+        ("rule_gt4top_curb",        "CV"): {"*": ("curb_bar", "curb bar @6\" oc (DRAFT)")},
+        ("rule_gt4top_curb",        "CL"): {"*": ("curb_long", "curb longitudinals (DRAFT)")},
+    },
+    "OL Inlet Top": {
+        ("rule_oltop_verticals",   "VB"):  {"*": ("wall_perimeter", "verts @6\" oc, straight (DRAFT)")},
+        ("rule_oltop_horizontals", "HWT"): {"*": None},
+        ("rule_oltop_horizontals", "HWB"): {"*": None},
+        ("rule_oltop_horizontals", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc")},
+        ("rule_oltop_horizontals", "HLB"): {"*": ("wall_lower", "below-top horiz #4 @6\" oc")},
+    },
+    "GOL Inlet Top": {
+        ("rule_goltop_verticals",   "VB"):  {"*": ("wall_perimeter", "verts #5 @8\" oc, straight (DRAFT)")},
+        ("rule_goltop_horizontals", "HWT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc")},
+        ("rule_goltop_horizontals", "HWB"): {"*": ("wall_lower", "below-top horiz #5 @6\" oc")},
+        ("rule_goltop_horizontals", "HLT"): {"*": None},
+        ("rule_goltop_horizontals", "HLB"): {"*": None},
+    },
     # GT1 (D72D), reviewed 2026-09-20: NO VISIBLE REINFORCEMENT = NO BAR
     # MARK. The 2D Detail draws shaded walls, the curb band and the grates;
     # the D72D trace draws the outline, hidden edge, grate frame and text;

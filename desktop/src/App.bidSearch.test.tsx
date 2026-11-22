@@ -239,9 +239,15 @@ describe('Bid Search (top bar)', () => {
     bids.setReview.mockResolvedValue(undefined)
   })
 
-  it('lives in the account menu, opens the dashboard and saves a review', async () => {
+  it('opens from its icon beside Recent', async () => {
     await mountApp()
-    expect(topbar().queryByRole('button', { name: 'Bid Search' })).toBeNull()   // no box in the bar
+    expect(topbar().getByRole('button', { name: 'Front Desk' })).toBeTruthy()
+    fireEvent.click(topbar().getByRole('button', { name: 'Bid Search' }))
+    expect(await screen.findByRole('dialog', { name: 'Bid Search' })).toBeTruthy()
+  })
+
+  it('also lives in the account menu, opens the dashboard and saves a review', async () => {
+    await mountApp()
     openBidSearch()
     const dialog = await screen.findByRole('dialog', { name: 'Bid Search' })
     expect(await within(dialog).findByText('Construct maintenance station.')).toBeTruthy()

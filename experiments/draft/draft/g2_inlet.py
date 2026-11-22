@@ -35,6 +35,8 @@ from dataclasses import dataclass, field
 
 from vistadetail.engine.schema import fmt_inches
 
+from vistadetail.engine.bend_types import l_legs_as_written
+
 from .headwall_section import _DB, _spread
 
 # D72B SECTION C-C. Not an engine value: the engine carries no slab thickness.
@@ -226,8 +228,9 @@ def _place_cc(g: G2Inlet, rules: dict) -> None:
             continue
         db = _DB.get(r.size, 0.625)
         x_bar = (wall_x1 - COV - db / 2.0) if inward > 0 else (wall_x0 + COV + db / 2.0)
-        tail = float(r.leg_a_in or 12.0)
-        leg = float(r.leg_b_in or H)
+        _a, _b = l_legs_as_written(r)
+        tail = float(_a or 12.0)
+        leg = float(_b or H)
         z_foot = z_bm2 + _DB.get("#5", 0.625) + db / 2.0
         z_top = z_foot + leg
         b = G2Bar(gid, r.size, r.qty, r.length_in, "path",
@@ -278,8 +281,9 @@ def _place_plan(g: G2Inlet, rules: dict) -> None:
     # clamped to the walls they run along.
     r = _find(rules, "rule_g2_right_angle", "RA1")
     if r:
-        la = min(float(r.leg_a_in or 28.0), X - COV)
-        lb = min(float(r.leg_b_in or 42.0), Y - COV)
+        _a, _b = l_legs_as_written(r)
+        la = min(float(_a or 28.0), X - COV)
+        lb = min(float(_b or 42.0), Y - COV)
         c = COV + _DB.get(r.size, 0.625) / 2.0
         b = G2Bar("RA1", r.size, r.qty, r.length_in, "lines", note='@ 6" OC')
         for (cx, cy), (sx, sy) in (((0, 0), (1, 1)), ((X, 0), (-1, 1)),
