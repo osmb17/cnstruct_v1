@@ -60,6 +60,7 @@ import StandardRefSlice from './components/StandardRefSlice'
 import ModeSwitch, { type AppMode } from './components/ModeSwitch'
 import { toolLaunchers } from './lib/toolLaunchers'
 import CnstructPro from './components/CnstructPro'
+import ProJobsTray from './components/ProJobsTray'
 import CutPlanner from './components/CutPlanner'
 import { IS_LAYOUT_PREVIEW } from './lib/runtime'
 import { formatFills, seedFormValues } from './lib/formSeed'
@@ -389,6 +390,14 @@ export default function App() {
   const [proSeedJobId, setProSeedJobId] = useState<string | null>(
     () => readProJobRoute(new URL(window.location.href))?.job ?? null,
   )
+  // Bumped per tray request so reopening the job last seeded still reopens it.
+  const [proSeedNonce, setProSeedNonce] = useState(0)
+  function openProJob(jobId: string) {
+    setProSeedJobId(jobId)
+    setProSeedNonce((n) => n + 1)
+    setShowOrders(false)
+    changeMode('pro')
+  }
 
   // Review & correct (Dane's correction flywheel): edit the generated barlist
   // against the reviewed one, store the (original, corrected, note) pairs, and
@@ -1672,6 +1681,11 @@ export default function App() {
             </button>
           </>
         )}
+        {/* Takeoff jobs run on the server; this tray finds them again from
+            any tab and says when a barlist is ready. */}
+        {!isPhone && proAvailable && (
+          <ProJobsTray onOpenJob={openProJob} takeoffVisible={mode === 'pro' && !showFrontDesk} />
+        )}
         {!isPhone && mode === 'classic' && (
           <RecentJobsMenu
             jobs={rankRecent(historyEntries, recentTouches)}
@@ -1751,7 +1765,7 @@ export default function App() {
 
       {proMounted && (
         <div hidden={mode !== 'pro'} style={{ display: mode === 'pro' ? 'contents' : 'none' }}>
-          <CnstructPro seedJobId={proSeedJobId} mascot={mascot} />
+          <CnstructPro seedJobId={proSeedJobId} seedNonce={proSeedNonce} mascot={mascot} />
         </div>
       )}
 
