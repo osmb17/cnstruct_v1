@@ -37,6 +37,7 @@ import {
 } from '../lib/evidence'
 import ProRayPanel from './ProRayPanel'
 import { EvidenceLookupResult, EvidenceStatusPanel } from './EvidenceReview'
+import { ReviewReasonFlag } from './ReviewReasonFlag'
 import type { LookupState } from './EvidenceReview'
 import type { PagePoint } from '../lib/planCoords'
 import EngineReviewPanel from './EngineReviewPanel'
@@ -2206,8 +2207,11 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
                           </dl>
                         )}
 
+                        {/* One plain line, the estimate, the whole note under Details.
+                            Keyed by row so each bar opens with Details closed. */}
                         {flaggedReason(selectedRow) && (
-                          <div className="pro-evidence-flag">⚠ {flaggedReason(selectedRow)}</div>
+                          <ReviewReasonFlag key={String(selectedRow._row_idx)}
+                            row={selectedRow} note={flaggedReason(selectedRow)} />
                         )}
                         {!editing && !selBox && (
                           <div className="pro-evidence-note">

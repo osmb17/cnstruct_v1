@@ -1,0 +1,251 @@
+{
+ "rows": {
+  "engine_review": [],
+  "evidence_summary": {
+   "counts": {
+    "approximate": 4,
+    "confirmed": 0,
+    "missing": 0
+   },
+   "pages": [
+    1
+   ]
+  },
+  "job_id": "J",
+  "rows": [
+   {
+    "BBox": "",
+    "BarMark": 400,
+    "BarShape": "Tie",
+    "BarSize": "#4",
+    "BendChartType": "",
+    "ConflictSummary": "",
+    "CutLength": "",
+    "CutLengthFinal": "",
+    "DimA": "",
+    "DimB": "",
+    "DimC": "",
+    "DimG": "",
+    "EstimatedCutLength": "7-1",
+    "EvidenceText": "#4 TIES @ 6\"",
+    "FieldProvenanceJson": "",
+    "GoverningDetailRef": "9/S9",
+    "Location": "pier cage ties",
+    "NeedsReview": true,
+    "NeedsReviewReason": "missing_or_bad_cut_length zero_length unverified_dimension: cover_in deferred to detail 9/S9, not in hand; tie_ear_in deferred to detail 9/S9, not in hand \u2014 cut length withheld until these dimensions are verified; count, size, spacing, shape and legs stay for review | ESTIMATE / NOT FOR FABRICATION: 7-1 is the engine length built on unverified dimensions (cover_in, tie_ear_in); it may change once they are verified | engine: closed tie emitted as T1/T2; per-leg chart mapping pending the bend chart | unresolved: cover_in \u2014 governed by detail 9/S9, which is not in hand; company standard 3.0 used provisionally, not a verified design value | company_standard: brace_leg_in \u2014 rack brace legs are a shop default | investigation (conflict): Is the tie ear length set by detail 9/S9?",
+    "PageNumber": 1,
+    "Quantity": 6,
+    "_evidence": {
+     "locations": [],
+     "page": 1,
+     "reason": "drawing text known; no box was recorded (page only)",
+     "status": "approximate",
+     "text": "#4 TIES @ 6\""
+    },
+    "_fabrication": {
+     "estimate": "7-1",
+     "label": "ESTIMATE / NOT FOR FABRICATION",
+     "status": "restricted"
+    },
+    "_original": {},
+    "_overridden": false,
+    "_review_evidence": null,
+    "_review_note": null,
+    "_review_reason": {
+     "details": [
+      {
+       "kind": "withholding",
+       "text": "missing_or_bad_cut_length zero_length unverified_dimension: cover_in deferred to detail 9/S9, not in hand; tie_ear_in deferred to detail 9/S9, not in hand \u2014 cut length withheld until these dimensions are verified; count, size, spacing, shape and legs stay for review"
+      },
+      {
+       "kind": "estimate",
+       "text": "ESTIMATE / NOT FOR FABRICATION: 7-1 is the engine length built on unverified dimensions (cover_in, tie_ear_in); it may change once they are verified"
+      },
+      {
+       "kind": "engine",
+       "text": "engine: closed tie emitted as T1/T2; per-leg chart mapping pending the bend chart"
+      },
+      {
+       "kind": "open_input",
+       "text": "unresolved: cover_in \u2014 governed by detail 9/S9, which is not in hand; company standard 3.0 used provisionally, not a verified design value"
+      },
+      {
+       "kind": "company_standard",
+       "text": "company_standard: brace_leg_in \u2014 rack brace legs are a shop default"
+      },
+      {
+       "kind": "question",
+       "text": "investigation (conflict): Is the tie ear length set by detail 9/S9?"
+      }
+     ],
+     "summary": "unverified_dimension: cover_in deferred to detail 9/S9, not in hand; tie_ear_in deferred to detail 9/S9, not in hand"
+    },
+    "_review_status": "unreviewed",
+    "_reviewed_at": null,
+    "_reviewed_by": null,
+    "_row_idx": 0
+   },
+   {
+    "BBox": "",
+    "BarMark": 401,
+    "BarShape": "Tie",
+    "BarSize": "#3",
+    "BendChartType": "",
+    "ConflictSummary": "PDF comment (reviewer, 20220816) not applied: \"Make the bars 48 long\"",
+    "CutLength": "",
+    "CutLengthFinal": "",
+    "DimA": "",
+    "DimB": "",
+    "DimC": "",
+    "DimG": "",
+    "EstimatedCutLength": "",
+    "EvidenceText": "(3) #3 TIES",
+    "FieldProvenanceJson": "{\"length\": {\"source\": \"withheld\", \"unused_calculation\": \"9-0\", \"why\": \"the callout names 'TIES', but no shape was drawn or read\"}, \"quantity\": {\"source\": \"printed\", \"value\": 3, \"evidence\": \"(3) #3 TIES\"}}",
+    "GoverningDetailRef": "",
+    "Location": "pole base",
+    "NeedsReview": true,
+    "NeedsReviewReason": "missing_structure_ref placeholder_bar_mark pdf_comment_pending",
+    "PageNumber": 1,
+    "Quantity": 3,
+    "_evidence": {
+     "locations": [],
+     "page": 1,
+     "reason": "drawing text known; no box was recorded (page only)",
+     "status": "approximate",
+     "text": "(3) #3 TIES"
+    },
+    "_fabrication": {
+     "estimate": null,
+     "label": "ESTIMATE / NOT FOR FABRICATION",
+     "status": "restricted"
+    },
+    "_original": {},
+    "_overridden": false,
+    "_review_evidence": null,
+    "_review_note": null,
+    "_review_reason": {
+     "details": [
+      {
+       "kind": "withholding",
+       "text": "missing_structure_ref placeholder_bar_mark pdf_comment_pending"
+      },
+      {
+       "kind": "conflict",
+       "text": "PDF comment (reviewer, 20220816) not applied: \"Make the bars 48 long\""
+      },
+      {
+       "kind": "field",
+       "text": "length: the callout names 'TIES', but no shape was drawn or read"
+      }
+     ],
+     "summary": "pdf_comment_pending: a PDF comment disputes this row's printed length; the printed value stands but is not cut-ready until its authority is resolved"
+    },
+    "_review_status": "unreviewed",
+    "_reviewed_at": null,
+    "_reviewed_by": null,
+    "_row_idx": 1
+   },
+   {
+    "BBox": "",
+    "BarMark": 402,
+    "BarShape": "Str",
+    "BarSize": "#4",
+    "BendChartType": "",
+    "ConflictSummary": "",
+    "CutLength": "8-0",
+    "CutLengthFinal": "8-0",
+    "DimA": "",
+    "DimB": "",
+    "DimC": "",
+    "DimG": "",
+    "EstimatedCutLength": "",
+    "EvidenceText": "(6) #4 VERT",
+    "FieldProvenanceJson": "",
+    "GoverningDetailRef": "",
+    "Location": "verticals",
+    "NeedsReview": false,
+    "NeedsReviewReason": "",
+    "PageNumber": 1,
+    "Quantity": 6,
+    "_evidence": {
+     "locations": [],
+     "page": 1,
+     "reason": "drawing text known; no box was recorded (page only)",
+     "status": "approximate",
+     "text": "(6) #4 VERT"
+    },
+    "_fabrication": {
+     "estimate": null,
+     "label": null,
+     "status": "unrestricted"
+    },
+    "_original": {},
+    "_overridden": false,
+    "_review_evidence": null,
+    "_review_note": null,
+    "_review_reason": null,
+    "_review_status": "unreviewed",
+    "_reviewed_at": null,
+    "_reviewed_by": null,
+    "_row_idx": 2
+   },
+   {
+    "BBox": "",
+    "BarMark": 403,
+    "BarShape": "Str",
+    "BarSize": "#4",
+    "BendChartType": "",
+    "ConflictSummary": "",
+    "CutLength": "4-6",
+    "CutLengthFinal": "4-6",
+    "DimA": "",
+    "DimB": "",
+    "DimC": "",
+    "DimG": "",
+    "EstimatedCutLength": "",
+    "EvidenceText": "#4 @ 12\" E.W.",
+    "FieldProvenanceJson": "",
+    "GoverningDetailRef": "",
+    "Location": "switchboard pad",
+    "NeedsReview": true,
+    "NeedsReviewReason": "placeholder_bar_mark Switchboard pad: no PRO solver for its hooked double mat | engine: mat bars listed as drawn; hooks not modelled",
+    "PageNumber": 1,
+    "Quantity": 6,
+    "_evidence": {
+     "locations": [],
+     "page": 1,
+     "reason": "drawing text known; no box was recorded (page only)",
+     "status": "approximate",
+     "text": "#4 @ 12\" E.W."
+    },
+    "_fabrication": {
+     "estimate": null,
+     "label": null,
+     "status": "unrestricted"
+    },
+    "_original": {},
+    "_overridden": false,
+    "_review_evidence": null,
+    "_review_note": null,
+    "_review_reason": {
+     "details": [
+      {
+       "kind": "note",
+       "text": "placeholder_bar_mark Switchboard pad: no PRO solver for its hooked double mat"
+      },
+      {
+       "kind": "engine",
+       "text": "engine: mat bars listed as drawn; hooks not modelled"
+      }
+     ],
+     "summary": "placeholder_bar_mark Switchboard pad: no PRO solver for its hooked double mat"
+    },
+    "_review_status": "unreviewed",
+    "_reviewed_at": null,
+    "_reviewed_by": null,
+    "_row_idx": 3
+   }
+  ],
+  "total": 4
+ }
+}
