@@ -139,25 +139,32 @@ const GROUPS: TemplateGroup[] = [
     label: 'G Inlets',
     items: [
       'G1 Inlet',
+      'G1 Inlet Top',
       'G2 Inlet',
       'G2 Inlet Top',
       'G2 Expanded Inlet',
       'G2 Expanded Inlet Top',
       'G3 Inlet',
+      'G3 Inlet Top',
       'G4 Inlet',
       'G5 Inlet',
+      'G5 Inlet Top',
       'G6 Inlet',
+      'G6 Inlet Top',
     ],
   },
   {
     label: 'GT Inlets',
-    items: ['GT1 Inlet', 'GT2 Inlet', 'GT3 Inlet', 'GT4 Inlet'],
+    items: [
+      'GT1 Inlet', 'GT1 Inlet Top', 'GT2 Inlet', 'GT2 Inlet Top',
+      'GT3 Inlet', 'GT3 Inlet Top', 'GT4 Inlet', 'GT4 Inlet Top',
+    ],
   },
   {
     label: 'O Inlets',
     items: [
-      'OS Inlet', 'OS Inlet Top', 'OL Inlet', 'GO Inlet', 'GO Inlet Top',
-      'GDO Inlet', 'GDO Inlet Top', 'GOL Inlet',
+      'OS Inlet', 'OS Inlet Top', 'OL Inlet', 'OL Inlet Top', 'GO Inlet',
+      'GO Inlet Top', 'GDO Inlet', 'GDO Inlet Top', 'GOL Inlet', 'GOL Inlet Top',
     ],
   },
   {
