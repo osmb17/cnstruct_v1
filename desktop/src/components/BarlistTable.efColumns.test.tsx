@@ -5,7 +5,7 @@ import BarlistTable, { efKeys } from './BarlistTable'
 import type { Bar } from '../types'
 
 const empty = { in: null, fmt: '' }
-function bar(over: Partial<Bar> & { legs?: Partial<Bar['legs']> }): Bar {
+function bar(over: Omit<Partial<Bar>, 'legs'> & { legs?: Partial<Bar['legs']> }): Bar {
   const legs = { a: empty, b: empty, c: empty, d: empty, e: empty, f: empty, g: empty,
     o: empty, k: empty, j: empty, r: empty, ...(over.legs || {}) } as Bar['legs']
   return { mark: '500', size: '#5', qty: 4, length_in: 60, length: "5'-0\"", shape: 'U',
