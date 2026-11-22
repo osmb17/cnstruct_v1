@@ -8,11 +8,13 @@ interface Props {
   onOpenMenu: () => void
   onOpenJob: (id: number) => void
   onAllJobs: () => void
+  /** Work started and not saved; it is listed in Saved Jobs. */
+  unfinished?: number
 }
 
 // Top-bar "Recent" button + dropdown (desktop, Classic). The list itself is
 // ranked by lib/recentJobs; this component only renders and handles focus.
-export default function RecentJobsMenu({ jobs, currentId, onOpenMenu, onOpenJob, onAllJobs }: Props) {
+export default function RecentJobsMenu({ jobs, currentId, onOpenMenu, onOpenJob, onAllJobs, unfinished = 0 }: Props) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -68,9 +70,16 @@ export default function RecentJobsMenu({ jobs, currentId, onOpenMenu, onOpenJob,
           <circle cx="8" cy="8" r="6.2" />
           <path d="M8 4.6V8l2.4 1.5" />
         </svg>
+        {unfinished > 0 && <span className="recent-jobs-dot" aria-hidden="true" />}
       </button>
       {open && (
         <div className="recent-jobs-menu" role="menu" aria-label="Recent jobs">
+          {unfinished > 0 && (
+            <button type="button" role="menuitem" className="recent-jobs-all recent-jobs-unfinished"
+              onClick={() => { close(false); onAllJobs() }}>
+              {unfinished} not finished. Open in Saved Jobs…
+            </button>
+          )}
           {jobs.length === 0 ? (
             <p className="recent-jobs-empty">No saved jobs yet. Generated barlists appear here.</p>
           ) : jobs.map(({ entry, touchedAt }) => {

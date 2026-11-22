@@ -70,7 +70,9 @@ def test_total_height_boundaries_pick_table_c_row(label, total, row):
     assert _row_of(verts) == row, label
     body = H_IN + (12.0 if row == HIGH else 6.0)
     assert verts["V2"].length_in == pytest.approx(body)
-    assert verts["V1"].leg_b_in == pytest.approx(body)
+    from vistadetail.engine.bend_types import l_legs_as_written
+    assert l_legs_as_written(verts["V1"])[1] == pytest.approx(body)
+    assert verts["V1"].bend_type == "17"              # every right angle prints as type 17
     over_limit = any("20'-0\" limit" in w for w in warns)
     assert over_limit == (total * 12 > 240 + 1e-6), label
 

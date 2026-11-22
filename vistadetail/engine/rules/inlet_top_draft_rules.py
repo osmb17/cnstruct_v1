@@ -248,6 +248,8 @@ def _horizontals(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         rows = [r for r in rows if band(r.mark)]
         for r in rows:
             r.qty = cfg.get("band_qty", lambda c: c * 2)(courses)
+            # the whole unit's note says "top 2ft"; this wall is shorter than that
+            r.notes = r.notes.replace("Horizontal top 2ft", f"Horizontal, wall {fmt_inches(h_in)} (under 2ft)")
         flag += (". Top under 2'-0\": band clamped to the wall, one course "
                  "per full 6\" (not confirmed for this unit)")
         log.step(

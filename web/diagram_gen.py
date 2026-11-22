@@ -7409,7 +7409,11 @@ def _pl_dim_h(ax, x0, x1, y, text, spot=None, *, outside=False, fs=_PL_FS, pad=2
         ax.text((x0 + x1) / 2, y - 5, text, **kw)
 
 
-def _pl_dim_v(ax, x, y0, y1, text, spot=None, *, outside=False, fs=_PL_FS, pad=24.0, side=-1):
+def _pl_dim_v(ax, x, y0, y1, text, spot=None, *, outside=False, fs=_PL_FS, pad=24.0, side=-1,
+              rotation=90):
+    """Vertical dimension. ``rotation=0`` writes the label level, beside the
+    line, for a chain of short segments whose upright labels would run into
+    each other (Dane, 2026-11-19, Expanded G2 plan)."""
     if outside:
         _pl_ln(ax, [(x, y0 - pad), (x, y0)], _PL_THIN, color=_DIM)
         _pl_ln(ax, [(x, y1), (x, y1 + pad)], _PL_THIN, color=_DIM)
@@ -7417,7 +7421,7 @@ def _pl_dim_v(ax, x, y0, y1, text, spot=None, *, outside=False, fs=_PL_FS, pad=2
     else:
         _pl_ln(ax, [(x, y0), (x, y1)], _PL_THIN, color=_DIM)
         _pl_tri(ax, (x, y0), "u"); _pl_tri(ax, (x, y1), "d")
-    kw = dict(rotation=90, ha="right" if side < 0 else "left", va="center", fontsize=fs,
+    kw = dict(rotation=rotation, ha="right" if side < 0 else "left", va="center", fontsize=fs,
               color=_LABEL, zorder=6, path_effects=_pl_halo())
     if spot:
         art = _hot(ax, x + side * 6, (y0 + y1) / 2, text, spot, fontweight="bold", **kw)
@@ -9173,9 +9177,10 @@ def _plan_g2_expanded() -> bytes | None:
         return (x * K, y * K)
     def PP(pts): return [P(x, y) for x, y in pts]
     x0, x1 = XLO - dT, XRO + dX + dT
+    R_LBL = 28.0      # room right of the dimension chain for its level labels
     y0, y1 = YTO - dT, YBO + 2 * dY + dT
-    fig, ax = _pl_setup((x1 - x0 + 92) * K, (y1 - y0 + 52) * K, "STANDARD PLAN — EXPANDED TYPE G2 OR G4 (D72B)")
-    ax.set_xlim((x0 - 50) * K, (x1 + 42) * K); ax.set_ylim((y1 + 26) * K, (y0 - 26) * K)
+    fig, ax = _pl_setup((x1 - x0 + 92 + R_LBL) * K, (y1 - y0 + 52) * K, "STANDARD PLAN — EXPANDED TYPE G2 OR G4 (D72B)")
+    ax.set_xlim((x0 - 50) * K, (x1 + 42 + R_LBL) * K); ax.set_ylim((y1 + 26) * K, (y0 - 26) * K)
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
     _pl_fill(ax, [P(XLO, YTO), P(XRO, YTO), P(XRO, YBO), P(XLO, YBO)])
     _pl_fill(ax, [P(XLI, YL2T), P(XRI, YL2T), P(XRI, YL2B), P(XLI, YL2B)], color="white", z=1.5)
@@ -9196,14 +9201,21 @@ def _plan_g2_expanded() -> bytes | None:
     _pl_marker(ax, gx, (y0 - 17.0) * K, "G", [(gx, (y0 - 17.0) * K + 19), (gx, (y0 - 5.0) * K)], "r")
     _pl_marker(ax, gx, (y1 + 5.2) * K, "G", [(gx, (y1 + 5.2) * K - 19), (gx, (y1 + 0.5) * K)], "r")
     FS = 10.0
-    for y in (YTO, YL2T, YGT, YGB, YL2B, YBO): _pl_ext(ax, [P(x1 + 1.5, y), P(x1 + 36.0, y)])
-    xd = (x1 + 34.0) * K
+    # x1 already carries the T and X growth, so these are placed directly:
+    # through P() they were pushed out a second time, past the chain.
     Yv = lambda y: P(0, y)[1]
-    _pl_dim_v(ax, xd, Yv(YTO), Yv(YL2T), f"T = {T}", hs_t, outside=True, side=-1, fs=FS)
-    _pl_dim_v(ax, xd, Yv(YL2T), Yv(YGT), f"L2 = {_in8(L2)}", outside=True, side=-1, fs=FS)
-    _pl_dim_v(ax, xd, Yv(YGT), Yv(YGB), "2'-11⅜\"", side=-1, fs=FS)
-    _pl_dim_v(ax, xd, Yv(YGB), Yv(YL2B), f"L2 = {_in8(L2)}", outside=True, side=-1, fs=FS)
-    _pl_dim_v(ax, xd, Yv(YL2B), Yv(YBO), f"T = {T}", hs_t, outside=True, side=-1, fs=FS)
+    for y in (YTO, YL2T, YGT, YGB, YL2B, YBO):
+        _pl_ext(ax, [((x1 + 1.5) * K, Yv(y)), ((x1 + 36.0) * K, Yv(y))])
+    xd = (x1 + 34.0) * K
+    # Five short segments in one chain: upright labels ran into each other
+    # (Dane, 2026-11-19), so this chain is written level, one label per gap,
+    # outside the line where nothing else is drawn (the F / H / C section
+    # marks sit between the wall and the line).
+    _pl_dim_v(ax, xd, Yv(YTO), Yv(YL2T), f"T = {T}", hs_t, outside=True, side=1, fs=FS, rotation=0)
+    _pl_dim_v(ax, xd, Yv(YL2T), Yv(YGT), f"L2 = {_in8(L2)}", outside=True, side=1, fs=FS, rotation=0)
+    _pl_dim_v(ax, xd, Yv(YGT), Yv(YGB), "2'-11⅜\"", side=1, fs=FS, rotation=0)
+    _pl_dim_v(ax, xd, Yv(YGB), Yv(YL2B), f"L2 = {_in8(L2)}", outside=True, side=1, fs=FS, rotation=0)
+    _pl_dim_v(ax, xd, Yv(YL2B), Yv(YBO), f"T = {T}", hs_t, outside=True, side=1, fs=FS, rotation=0)
     # the sheet's tall left dimension: the expanded interior Y, live
     for y in (YL2T, YL2B): _pl_ext(ax, [P(XLI - 1.5, y), ((x0 - 38.0) * K, P(0, y)[1])])
     _pl_dim_v(ax, (x0 - 34.0) * K, Yv(YL2T), Yv(YL2B), _in8(yexp_int),

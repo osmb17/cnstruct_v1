@@ -18,4 +18,9 @@ describe('who sees which restricted tool', () => {
     toolLaunchers({ isAdmin: true, isPhone: false }, open)[0].onOpen()
     expect(open.frontDesk).toHaveBeenCalledTimes(1)
   })
+  it('marks Front Desk as the open tool only while it is open', () => {
+    const who = { isAdmin: true, isPhone: false }
+    expect(toolLaunchers(who, open)[0].active).toBe(false)
+    expect(toolLaunchers(who, open, { frontDesk: true })[0].active).toBe(true)
+  })
 })

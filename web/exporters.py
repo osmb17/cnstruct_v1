@@ -351,7 +351,7 @@ def make_xlsx(bars, template_name: str, job_info: dict | None = None) -> bytes:
                  ("J", "leg_j_in"), ("K", "leg_k_in"), ("O", "leg_o_in")]
     legs = [(k, a) for k, a in _ALL_LEGS
             if any(getattr(b, a, None) for b in bars)]
-    has_bnd = any(b.bend_type for b in bars)
+    has_bnd = any(bend_num(b) for b in bars)   # same as the app: rule's type, else the shape's
 
     cols = (["Mark", "Size", "Qty", "Length", "Shape"]
             + (["Bend #"] if has_bnd else [])

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { announceProJobsChanged } from '../lib/proJobsWatch'
 import {
   proHealthOk, uploadProJob, pollProJob, getProArtifacts, getProRows, extractProJob,
   proArtifactUrl, proPageImageUrl, proXlsxUrl, overrideProRow, acceptProRows,
@@ -226,8 +227,11 @@ function rowCitesRef(r: ProRow, ref: string): boolean {
 
 // seedJobId: a PRO job started elsewhere (an order attachment sent to PRO) —
 // adopted on mount so the handoff lands straight in the results workspace.
-export default function CnstructPro({ seedJobId = null, mascot = null }: {
+export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = null }: {
   seedJobId?: string | null
+  /** Bumped by the Takeoff jobs tray so asking for the same job again (after
+   *  leaving it for a new upload) reopens it. */
+  seedNonce?: number
   mascot?: string | null
 }) {
   const [backendOk, setBackendOk] = useState<boolean | null>(null)
@@ -1127,6 +1131,9 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   function reset() {
     pollAbort.current?.abort()
     stopProgressPolling()
+    setBusy(false)
+    setExtractionStarted(false)
+    setPrepPhase('idle')
     setProgress(null)
     setFileMeta(null)
     fileRef.current = null
@@ -1170,10 +1177,17 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   async function followJob(created: ProJob, ctrl: AbortController) {
     setJob(created)
     startProgressPolling(created.job_id)
+    // Extraction runs on the server's worker queue, not in this tab. Leaving
+    // the job (New upload, or opening another from the jobs tray) aborts this
+    // poll only; a poll answer that lands after that must not pull the user
+    // back onto the job they left.
+    const adopt = (j: ProJob) => { if (!ctrl.signal.aborted) setJob(j) }
     const final = created.status === 'completed' || created.status === 'rendered'
       ? created
-      : await pollProJob(created.job_id, setJob, { signal: ctrl.signal })
+      : await pollProJob(created.job_id, adopt, { signal: ctrl.signal })
+    if (ctrl.signal.aborted) return
     const art = await getProArtifacts(final.job_id)
+    if (ctrl.signal.aborted) return
     setArtifacts(art)
     if (final.status === 'completed') {
       setFilter('all')
@@ -1199,12 +1213,17 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     setProgress(null)
     try {
       const started = await extractProJob(job.job_id)
+      announceProJobsChanged()
       await followJob(started, ctrl)
     } catch (e) {
-      setError((e as Error).message)
+      if (!ctrl.signal.aborted) setError((e as Error).message)
     } finally {
-      stopProgressPolling()
-      setBusy(false)
+      // Aborted = the user moved on while the server keeps extracting; the
+      // workspace now belongs to whatever they opened next.
+      if (!ctrl.signal.aborted) {
+        stopProgressPolling()
+        setBusy(false)
+      }
     }
   }
 
@@ -1233,16 +1252,21 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     setProgress(null)
     try {
       const created = await uploadProJob(f, { extract: false, model: proSessionModel() })
+      announceProJobsChanged()
       setPrepPhase('preparing')
       await followJob(created, ctrl)
       setPrepPhase('idle')
     } catch (e) {
-      setError((e as Error).message)
-      setPrepPhase('error')
+      if (!ctrl.signal.aborted) {
+        setError((e as Error).message)
+        setPrepPhase('error')
+      }
     } finally {
       preparingRef.current = false
-      stopProgressPolling()
-      setBusy(false)
+      if (!ctrl.signal.aborted) {
+        stopProgressPolling()
+        setBusy(false)
+      }
     }
   }
 
@@ -1275,9 +1299,10 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   const seedPendingRef = useRef(Boolean(seedJobId))
   const [reopen, setReopen] = useState<{ state: 'idle' | 'loading' | 'missing' | 'error'; detail?: string }>(
     { state: 'idle' })
+  const seedKey = seedJobId ? `${seedJobId}#${seedNonce}` : null
   useEffect(() => {
-    if (!seedJobId || seededRef.current === seedJobId) return
-    seededRef.current = seedJobId
+    if (!seedJobId || !seedKey || seededRef.current === seedKey) return
+    seededRef.current = seedKey
     seedPendingRef.current = true
     setReopen({ state: 'loading' })
     pollAbort.current?.abort()
@@ -1289,6 +1314,11 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     setEngineReview([])
     setArtifacts([])
     setProgress(null)
+    setExtractionStarted(false)
+    setPrepPhase('idle')
+    setFilter('all')
+    setSelectedIdx(null)
+    setRowNotes({})
     resetJobSentiment()
     getProJob(seedJobId)
       .then((created) => {
@@ -1326,7 +1356,7 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     // An unmount (StrictMode's dev double-mount included) aborts this run;
     // forget the seed so the remount looks the job up again instead of
     // waiting forever on the aborted request.
-    const seeded = seedJobId
+    const seeded = seedKey
     return () => {
       ctrl.abort()
       if (seededRef.current === seeded) seededRef.current = null
@@ -1334,7 +1364,7 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
     // followJob is stable in practice (state setters + refs); re-running on
     // seedJobId alone is the intended contract.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seedJobId])
+  }, [seedKey])
 
   // Keep the URL naming the open job, its sheet and its selected row, so a
   // refresh reopens the same place. Replace-only; see lib/proJobRoute.
@@ -1368,6 +1398,11 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
   // workspace once a job exists — the uploader collapses to a compact source
   // bar and the barlist becomes the hero.
   const inWorkspace = job !== null
+  // A job reopened from the tray or a reload did not start here, so
+  // extractionStarted is false. Any stage past rasterising means the extractor
+  // is running (render-only jobs stop at rendering_pdf → rendered).
+  const extracting = extractionStarted
+    || (progress != null && progress.stage !== 'rendering_pdf' && progress.stage !== 'rendered')
 
   return (
     <main className="panel pro-view">
@@ -1523,14 +1558,21 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
             {job.status === 'completed' && (
               <button className="btn-source" onClick={refreshJob} disabled={busy || saving}>Refresh</button>
             )}
-            <button className="btn-source" onClick={reset} disabled={busy}>New upload</button>
+            {/* Extraction runs on the server; leaving the job only stops
+                watching it here. Preparation stays locked: it is short and
+                the upload must finish before there is a job to come back to. */}
+            <button className="btn-source" onClick={reset}
+              disabled={busy && !(extracting && (job.status === 'queued' || job.status === 'processing'))}
+              title={extracting && busy ? 'The barlist keeps generating on the server. Find it again under Takeoff jobs.' : undefined}>
+              New upload
+            </button>
           </div>
 
           {(job.status === 'queued' || job.status === 'processing') && (
             <div className="pro-panel pro-progress">
               <div className="pro-progress-top">
                 <span className="pro-progress-msg mono">
-                  {extractionStarted
+                  {extracting
                     ? (progress?.message || job.message || 'Queued…')
                     : `Preparing sheets in ${job.filename ?? 'your plan set'}…`}
                 </span>
@@ -1548,13 +1590,20 @@ export default function CnstructPro({ seedJobId = null, mascot = null }: {
                   preparation the backend only renders, so listing Extract /
                   Resolve refs / Calculate would claim work that is not
                   running. */}
-              {!extractionStarted && (
+              {extracting && (
+                <div className="pro-prep-note pro-bg-note">
+                  This runs on the server. You can start a new upload, open
+                  another job or switch tabs; Takeoff jobs (top bar) shows its
+                  progress and tells you when the barlist is ready.
+                </div>
+              )}
+              {!extracting && (
                 <div className="pro-prep-note">
                   Reading your plan set. Generate Barlist stays yours to press
                   once the sheets are open.
                 </div>
               )}
-              <div className="pro-steps" hidden={!extractionStarted}>
+              <div className="pro-steps" hidden={!extracting}>
                 {PIPELINE_STAGES.map((s, i) => {
                   const cur = PIPELINE_STAGES.findIndex((x) => x.key === progress?.stage)
                   const state =

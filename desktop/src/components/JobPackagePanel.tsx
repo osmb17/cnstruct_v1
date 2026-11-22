@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   listJobInstances, previewJobPackage, exportJobPdf, setStructureMeta, duplicateStructure,
   JobPackageBlocked,
@@ -15,6 +15,8 @@ interface Props {
   project: string
   jobNumber: string
   detailer: string
+  /** Structures ticked in History: only these start included. */
+  initialIds?: number[]
   onOpen: (runId: number) => void
   onChanged?: () => void
   onClose: () => void
@@ -24,7 +26,26 @@ type Meta = Record<number, StructureMeta>
 
 const sameIds = (a: number[], b: number[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
-export default function JobPackagePanel({ project, jobNumber, detailer, onOpen, onChanged, onClose }: Props) {
+// Customer and ship-to are remembered per job in this browser, so the second
+// export of a job does not ask for them again. A convenience only: the panel
+// works the same when storage is unavailable.
+const customerKey = (project: string, jobNumber: string) => `cnstruct.jobCustomer:${project}|${jobNumber}`
+function recallCustomer(project: string, jobNumber: string): { customer: string; shipTo: string } {
+  try {
+    const v = JSON.parse(localStorage.getItem(customerKey(project, jobNumber)) ?? 'null')
+    return { customer: typeof v?.customer === 'string' ? v.customer : '', shipTo: typeof v?.shipTo === 'string' ? v.shipTo : '' }
+  } catch { return { customer: '', shipTo: '' } }
+}
+
+export default function JobPackagePanel({ project, jobNumber, detailer, initialIds, onOpen, onChanged, onClose }: Props) {
+  // Read once: the ticks from History seed the first load, never a reload.
+  const initial = useRef(initialIds)
+  const [who, setWho] = useState(() => recallCustomer(project, jobNumber))
+  function editWho(patch: Partial<typeof who>) {
+    const next = { ...who, ...patch }
+    setWho(next)
+    try { localStorage.setItem(customerKey(project, jobNumber), JSON.stringify(next)) } catch { /* not kept */ }
+  }
   const [instances, setInstances] = useState<JobInstance[] | null>(null)
   const [order, setOrder] = useState<number[]>([])
   const [included, setIncluded] = useState<Set<number>>(new Set())
@@ -50,7 +71,7 @@ export default function JobPackagePanel({ project, jobNumber, detailer, onOpen, 
       })
       setIncluded(prev => {
         const eligible = list.filter(i => i.eligible).map(i => i.run_id)
-        if (!keepSelection) return new Set(eligible)
+        if (!keepSelection) return new Set(initial.current ? eligible.filter(id => initial.current!.includes(id)) : eligible)
         return new Set(eligible.filter(id => prev.has(id)))
       })
       setError(null)
@@ -120,7 +141,7 @@ export default function JobPackagePanel({ project, jobNumber, detailer, onOpen, 
     }
   }
 
-  const req = () => ({ project, jobNumber, runIds: selected, detailer })
+  const req = () => ({ project, jobNumber, runIds: selected, detailer, customer: who.customer, shipTo: who.shipTo })
 
   function blocked(e: unknown, what: string) {
     if (e instanceof JobPackageBlocked) { setProblems(e.problems); setError(null) }
@@ -163,6 +184,18 @@ export default function JobPackagePanel({ project, jobNumber, detailer, onOpen, 
           Choose the approved structures to include and their order. Bar marks are renumbered across the
           whole job for this PDF only; saved and approved structures are not changed.
         </p>
+
+        {/* Printed on the cover as typed. Optional: a blank line prints nothing. */}
+        <div className="jp-who">
+          <label>Customer
+            <input className="jp-meta" value={who.customer} onChange={(e) => editWho({ customer: e.target.value })}
+              placeholder="Contractor or company" />
+          </label>
+          <label>Ship to
+            <input className="jp-meta" value={who.shipTo} onChange={(e) => editWho({ shipTo: e.target.value })}
+              placeholder="Jobsite or delivery address" />
+          </label>
+        </div>
 
         {error && <p className="jp-error" role="alert">{error}</p>}
 

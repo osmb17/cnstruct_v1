@@ -6246,3 +6246,112 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .tool-short { display: none; }
 .app.is-phone .tool-full { display: none; }
 .app.is-phone .tool-short { display: inline; }
+
+/* ── Saved Jobs: tick rows, export a job ──────────────────────────────────── */
+.history-pick { width: 28px; }
+.history-pick input { width: 16px; height: 16px; cursor: pointer; }
+.history-project { font-weight: 600; }
+.history-table tr.is-picked td { background: var(--cn-app-bg, #efeeea); }
+.history-pickbar {
+  position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px;
+  margin-top: 10px; padding: 10px 0 2px; background: var(--panel);
+  border-top: 1px solid var(--line); font-size: 0.85rem;
+}
+.history-pickbar .history-pick-why { color: #b54708; flex: 1; }
+.history-pickbar > span:first-child { font-weight: 600; margin-right: auto; }
+.history-pickbar .history-pick-why + .btn-open { margin-left: 0; }
+.history-pickbar .btn-open { padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); cursor: pointer; font: inherit; font-size: 0.82rem; }
+.history-pickbar .history-export { background: var(--cn-ink, #1a1a1a); border-color: var(--cn-ink, #1a1a1a); color: #fff; }
+.history-pickbar .history-export:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Unfinished work, listed above the saved jobs instead of asked about. */
+.draft-banner.in-history { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 6px; }
+.draft-banner.in-history .draft-heading { margin: 0; padding: 8px 12px 0; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.recent-jobs-btn { position: relative; }
+.recent-jobs-dot { position: absolute; top: 2px; right: 1px; width: 7px; height: 7px; border-radius: 50%; background: #b54708; }
+.recent-jobs-unfinished { color: #b54708; border-bottom: 1px solid var(--cn-rule, #c9c6bf); }
+/* ── Home mark and the input form's edge tab ──────────────────────────────── */
+.home-icon { flex: none; margin-right: 6px; vertical-align: -2px; }
+/* The house and the mark stay on one line, on a phone bar too. */
+.topbar button.logo, .fd-logo { display: inline-flex; align-items: center; white-space: nowrap; }
+.topbar button.logo .home-icon, .fd-logo .home-icon { vertical-align: 0; }
+
+/* The tab hangs on the boundary between the form and the workspace: the left
+   screen edge while the form is folded, the form's right edge while open. */
+.layout { position: relative; }
+.ws-edge-tab {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 5;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid var(--cn-rule);
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+  background: var(--cn-panel);
+  color: var(--cn-ink-secondary);
+  cursor: pointer;
+}
+.ws-edge-tab.is-open { left: 380px; }
+.ws-edge-tab:hover, .ws-edge-tab:focus-visible { color: var(--cn-ink); border-color: var(--cn-ink); }
+.ws-edge-tab:focus-visible { outline: 2px solid var(--cn-ink); outline-offset: 2px; }
+/* Narrow windows stack the form above the workspace, so there is no side
+   boundary: the tab stays on the left edge, near the top. */
+@media (max-width: 860px) {
+  .ws-edge-tab, .ws-edge-tab.is-open { left: 0; top: 96px; transform: none; }
+}
+
+/* Takeoff jobs tray (top bar). Extraction runs on the PRO worker queue; the
+   tray lists the user's jobs from any tab and raises a toast when one ends. */
+.pro-jobs-tray { position: relative; }
+.pro-jobs-btn { position: relative; }
+.pro-jobs-count {
+  position: absolute; top: -3px; right: -5px;
+  min-width: 15px; height: 15px; padding: 0 3px;
+  font-size: 0.62rem; font-weight: 700; line-height: 15px; text-align: center;
+  color: #fff; background: var(--cn-accent); border-radius: 8px;
+  animation: pro-jobs-pulse 1.6s ease-in-out infinite;
+}
+@keyframes pro-jobs-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .pro-jobs-count { animation: none; } }
+.pro-jobs-menu { width: 340px; }
+.pro-jobs-head {
+  padding: 6px 12px 7px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--cn-ink-secondary); border-bottom: 1px solid var(--cn-rule-light);
+}
+.pro-job-status {
+  align-self: center; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--cn-ink-secondary);
+}
+.pro-job-status.is-queued, .pro-job-status.is-processing { color: #b54708; }
+.pro-job-status.is-completed { color: #067647; }
+.pro-job-status.is-failed { color: #b42318; }
+.pro-job-bar {
+  grid-column: 1 / -1; display: block; height: 3px; margin-top: 4px;
+  background: var(--cn-rule-light); border-radius: 2px; overflow: hidden;
+}
+.pro-job-bar > span { display: block; height: 100%; background: var(--cn-accent); transition: width 0.4s ease; }
+.pro-jobs-toasts {
+  position: fixed; right: 20px; bottom: 20px; z-index: 80;
+  display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 32px));
+}
+.pro-jobs-toast {
+  display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px;
+  background: var(--cn-sheet); border: 1px solid var(--cn-rule); border-left: 3px solid #067647;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14); font-family: var(--cn-font-app);
+}
+.pro-jobs-toast.is-failed { border-left-color: #b42318; }
+.pro-jobs-toast.is-rendered { border-left-color: var(--cn-accent); }
+.pro-jobs-toast-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 0.8rem; }
+.pro-jobs-toast-text strong { font-size: 0.84rem; color: var(--cn-ink); }
+.pro-jobs-toast-text span { color: var(--cn-ink-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pro-jobs-toast-x {
+  border: 0; background: transparent; font-size: 1.1rem; line-height: 1; cursor: pointer;
+  color: var(--cn-ink-secondary); padding: 2px 4px;
+}
+.pro-bg-note { color: var(--cn-ink-secondary); }
