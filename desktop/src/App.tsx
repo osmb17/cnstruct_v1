@@ -199,6 +199,7 @@ export default function App() {
     // Picking a tool leaves Front Desk in the same history step.
     writeWorkspaceRoute({ mode: m, template: selected, selector }, 'push', true)
     setShowFrontDesk(false)
+    setShowFreestyle(false); setFreestyleJob(null)
     restoreMode(m)
   }
   // Cut Plan stays mounted (hidden) once opened: the tag table is typed by
@@ -516,21 +517,23 @@ export default function App() {
   // Front Desk is a step in the browser's history (cnPanel), so Back, Forward
   // and a refresh all agree with what is on screen.
   const [showFrontDesk, setShowFrontDesk] = useState(() => readPanelRoute(new URL(window.location.href)) === 'frontdesk')
-  const openFrontDesk = () => { pushPanelRoute('frontdesk'); setShowFrontDesk(true) }
+  const openFrontDesk = () => { setShowFreestyle(false); setFreestyleJob(null); pushPanelRoute('frontdesk'); setShowFrontDesk(true) }
+  // Bar Entry is a tool tab: opening it leaves Front Desk; any tool tab leaves it.
+  const openBarEntry = () => { if (showFrontDesk) closeFrontDesk(); setShowFreestyle(true) }
   const closeFrontDesk = () => { pushPanelRoute(null); setShowFrontDesk(false) }
-  // Front Desk opens under the top bar, so it needs to know where the bar ends.
+  // Front Desk and Bar Entry open under the top bar, so they need to know where the bar ends.
   const topbarRef = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const el = topbarRef.current
     const doc = document.documentElement
-    if (!showFrontDesk || !el) return
+    if (!(showFrontDesk || showFreestyle) || !el) return
     const publish = () => doc.style.setProperty('--cn-topbar-bottom', `${Math.round(el.getBoundingClientRect().bottom)}px`)
     publish()
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(publish) : null
     ro?.observe(el)
     window.addEventListener('resize', publish)
     return () => { ro?.disconnect(); window.removeEventListener('resize', publish); doc.style.removeProperty('--cn-topbar-bottom') }
-  }, [showFrontDesk])
+  }, [showFrontDesk, showFreestyle])
 
   // Only inactive workspaces live in this map. The active workspace continues
   // to use the existing state, provenance and safeguards above. Moving it in
@@ -1693,7 +1696,8 @@ export default function App() {
         {/* Who sees which tool is decided in lib/toolLaunchers.ts. */}
         {/* Picking a tool leaves Front Desk: it sits under this bar like a tab. */}
         <ModeSwitch mode={mode} onChange={changeMode}
-          launchers={toolLaunchers({ isAdmin, isPhone }, { frontDesk: openFrontDesk }, { frontDesk: showFrontDesk })} />
+          launchers={toolLaunchers({ isAdmin, isPhone }, { frontDesk: openFrontDesk, barEntry: openBarEntry },
+            { frontDesk: showFrontDesk, barEntry: showFreestyle })} />
         {isPhone && mode === 'classic' && (
           <button type="button" className="m-jobs-btn" onClick={openHistory}
             aria-label="Jobs and history" title="Saved jobs">
@@ -1715,15 +1719,6 @@ export default function App() {
             <button type="button" className="recent-jobs-btn recent-jobs-icon" onClick={() => setShowBids(true)}
               aria-label="Bid Search" title="Bid Search: public projects that may need rebar">
               {BID_MENU_ICON}
-            </button>
-            {/* Bar Entry: staff-only pilot entry. It is deliberately NOT in
-                the tool launcher until the owner approves the pilot. */}
-            <button type="button" className="recent-jobs-btn recent-jobs-icon" onClick={() => setShowFreestyle(true)}
-              aria-label="Bar Entry" title="Bar Entry: type bars, get a barlist">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M2 4h12M2 8h7M2 12h12" /><path d="M11 6.5v3h3" />
-              </svg>
             </button>
           </>
         )}
@@ -2616,7 +2611,7 @@ export default function App() {
       {showBids && <BidSearchPanel onClose={() => setShowBids(false)} />}
       {/* admin-only, fails closed with isAdmin; the PRO server enforces it again */}
       {/* admin-only while it is new; the Classic API enforces staff on every call */}
-      {showFreestyle && isAdmin && <FreestyleBuilder openJobId={freestyleJob}
+      {showFreestyle && isAdmin && <FreestyleBuilder openJobId={freestyleJob} embedded={!isPhone}
         onClose={() => { setShowFreestyle(false); setFreestyleJob(null) }} />}
       {showFrontDesk && isAdmin && <FrontDeskPanel embedded={!isPhone} onClose={closeFrontDesk}
         onHome={() => { closeFrontDesk(); goToTemplates() }} />}
