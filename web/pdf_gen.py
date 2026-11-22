@@ -560,6 +560,11 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
                  ("J", "leg_j_in"), ("K", "leg_k_in"), ("O", "leg_o_in")]
     legs = [(k, a) for k, a in _ALL_LEGS
             if any(getattr(b, a, None) for b in bars)]
+    # E and F sit between D and G, and only when a notched hoop is listed.
+    from web.shapes import ef_legs
+    _d = max([i + 1 for i, (k, _) in enumerate(legs) if k in ("A", "B", "C", "D")] or [0])
+    legs = legs[:_d] + [(k, a) for k, a in ef_legs(bars)
+                        if any(getattr(b, a, None) for b in bars)] + legs[_d:]
     # The bend type the app shows: the rule's own, else the shape's chart
     # default (Dane 2026-11-21: "It's also not showing what bend type").
     from web.shapes import bend_num

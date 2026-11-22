@@ -42,7 +42,7 @@ export function askRayQuestion(b: Bar): string {
     `length ${b.length}`,
     b.bend_num || b.bend_type ? `bend type ${b.bend_num || b.bend_type}` : null,
   ].filter(Boolean).join(', ')
-  const legs = (['a', 'b', 'c', 'd', 'g'] as const)
+  const legs = (['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const)
     .map((k) => (b.legs[k]?.fmt ? `${k.toUpperCase()}=${b.legs[k]!.fmt}` : null))
     .filter(Boolean).join(', ')
   return (
@@ -55,6 +55,15 @@ export function askRayQuestion(b: Bar): string {
 }
 
 const LEG_KEYS = ['a', 'b', 'c', 'd', 'g'] as const
+// E and F print between D and G, only when a notched hoop (T14) is on the list
+// (Dane 2026-11-21: "You need input E and F", "only when it's for that bend").
+// Headwall and wingwall rows keep E/F for internal geometry; they stay hidden.
+export const EF_COLUMN_SHAPES = ['T14']
+const EF_KEYS = ['e', 'f'] as const
+export function efKeys(bars: Bar[]): ('e' | 'f')[] {
+  if (!bars.some((b) => EF_COLUMN_SHAPES.includes((b.shape || '').trim()))) return []
+  return EF_KEYS.filter((k) => bars.some((b) => b.legs[k]?.fmt))
+}
 // Extra bend-chart dimensions shown only when at least one bar uses them
 // (e.g. a-bars carry J = hook tail; ring/hoop bars carry O = diameter, K = lap).
 const OPT_KEYS = ['h', 'j', 'k', 'o'] as const
@@ -84,10 +93,11 @@ export default function BarlistTable({
     return <div className="empty-hint">No bars generated.</div>
   }
   const optKeys = OPT_KEYS.filter((k) => bars.some((b) => b.legs[k]?.fmt))
+  const efCols = efKeys(bars)
   // expander | Mark | Size | Qty | Length | Type | Bend # = 7, then the leg
   // columns, the optional bend-chart columns, Notes, and Ref / Ask Ray when
   // those are wired up. Must stay exact or the detail panel leaves a gap.
-  const colSpan = 7 + LEG_KEYS.length + optKeys.length + 1
+  const colSpan = 7 + LEG_KEYS.length + efCols.length + optKeys.length + 1
     + (onRefClick ? 1 : 0) + (onAskRay ? 1 : 0)
   const toggle = (i: number) => setExpanded((prev) => {
     const next = new Set(prev)
@@ -106,7 +116,12 @@ export default function BarlistTable({
             <th className="col-length">Length</th>
             <th>Type</th>
             <th className="col-bend">Bend #</th>
-            {LEG_KEYS.map((k) => <th key={k}>{k.toUpperCase()}</th>)}
+            {LEG_KEYS.map((k) => (
+              <Fragment key={k}>
+                {k === 'g' && efCols.map((e) => <th key={e}>{e.toUpperCase()}</th>)}
+                <th>{k.toUpperCase()}</th>
+              </Fragment>
+            ))}
             {optKeys.map((k) => <th key={k}>{k.toUpperCase()}</th>)}
             <th className="col-notes">Notes</th>
             {onRefClick && <th className="col-ref">Ref</th>}
@@ -175,7 +190,12 @@ export default function BarlistTable({
               </td>
               <td className="mono col-bend">{b.bend_num || b.bend_type}</td>
               {LEG_KEYS.map((k) => (
-                <td key={k} className="mono dim">{b.legs[k]?.fmt || ''}</td>
+                <Fragment key={k}>
+                  {k === 'g' && efCols.map((e) => (
+                    <td key={e} className="mono dim">{b.legs[e]?.fmt || ''}</td>
+                  ))}
+                  <td className="mono dim">{b.legs[k]?.fmt || ''}</td>
+                </Fragment>
               ))}
               {optKeys.map((k) => (
                 <td key={k} className="mono dim">{b.legs[k]?.fmt || ''}</td>
