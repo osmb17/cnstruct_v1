@@ -155,7 +155,10 @@ const GROUPS: TemplateGroup[] = [
   },
   {
     label: 'O Inlets',
-    items: ['OS Inlet', 'OL Inlet', 'GO Inlet', 'GDO Inlet', 'GOL Inlet'],
+    items: [
+      'OS Inlet', 'OS Inlet Top', 'OL Inlet', 'GO Inlet', 'GO Inlet Top',
+      'GDO Inlet', 'GDO Inlet Top', 'GOL Inlet',
+    ],
   },
   {
     label: 'Headwalls & Walls',

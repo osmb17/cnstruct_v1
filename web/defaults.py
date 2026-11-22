@@ -24,6 +24,12 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
     "GT4 Inlet":             ["y_dim_ft", "wall_thick_in", "num_structures"],
     "GO Inlet":              ["y_dim_ft", "wall_thick_in", "num_structures"],
     "GDO Inlet":             ["y_dim_ft", "wall_thick_in", "num_structures"],
+    "GDO Inlet Top":         ["int_width_ft", "int_length_ft", "wall_thick_in",
+                              "wall_height_ft", "vert_lap_in", "num_structures"],
+    "GO Inlet Top":          ["int_width_ft", "int_length_ft", "wall_thick_in",
+                              "wall_height_ft", "vert_lap_in", "num_structures"],
+    "OS Inlet Top":          ["int_width_ft", "int_length_ft", "wall_thick_in",
+                              "wall_height_ft", "vert_lap_in", "num_structures"],
     # box_height_ft is deliberately NOT inline for the OS: the cage is derived
     # from H (H + 4" rim + 10" min slab, D72A Section A-A) and the field is
     # only an override for a thicker-than-minimum slab, so it lives in Advanced.
@@ -136,6 +142,9 @@ DIAGRAM_LABELS: dict[str, dict[str, str]] = {
     "GT4 Inlet":             {"y_dim_ft": "H", "wall_thick_in": "T"},
     "GO Inlet":              {"y_dim_ft": "H", "wall_thick_in": "T"},
     "GDO Inlet":             {"y_dim_ft": "H", "wall_thick_in": "T"},
+    "GDO Inlet Top":         {"wall_height_ft": "H", "wall_thick_in": "T"},
+    "GO Inlet Top":          {"wall_height_ft": "H", "wall_thick_in": "T"},
+    "OS Inlet Top":          {"wall_height_ft": "H", "wall_thick_in": "T"},
     "OS Inlet":              {"y_dim_ft": "H", "box_height_ft": "Box H (override)",
                               "wall_thick_in": "T"},
     "OL Inlet":              {"ext_length_ft": "L", "y_dim_ft": "H",

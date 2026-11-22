@@ -1,0 +1,58 @@
+"""
+Shared builder for the DRAFT inlet tops (GDO, GO, OS Inlet Top).
+
+One top = the whole unit's wall cage built on an existing box, no bottom mat,
+interior entered by the detailer.  DRAFT: no barlist or standard detail exists
+for any of these tops; every row is review-flagged and cannot be approved or
+released.  Rules: vistadetail/engine/rules/inlet_top_draft_rules.py.
+"""
+
+from __future__ import annotations
+from vistadetail.engine.rules.inlet_top_draft_rules import TOP_CFG
+from vistadetail.engine.schema import InputField, fmt_inches
+from vistadetail.engine.templates.base import BaseTemplate
+
+
+class InletTopDraftTemplate(BaseTemplate):
+    def __init__(self, label: str, what: str):
+        super().__init__()
+        cfg = TOP_CFG[label]
+        key = label.lower()
+        self.name = f"{label} Inlet Top"
+        self.version = "0.1"
+        self.description = (
+            f"DRAFT -- top of a Caltrans {cfg['sheet']} Type {label} inlet "
+            f"({what}) by itself, on an existing box: wall horizontals and "
+            f"verticals, no bottom mat. Whole-unit {label} wall steel over "
+            f"the top's height; pending review."
+        )
+        self.inputs = [
+            InputField("int_width_ft", float, label="Interior Width (ft)",
+                       min=1.0, max=12.0, default=cfg["w_int"] / 12.0,
+                       hint=f"Inside face to inside face. {cfg['sheet']}: "
+                            f"{fmt_inches(cfg['w_int'])}."),
+            InputField("int_length_ft", float, label="Interior Length (ft)",
+                       min=1.0, max=12.0, default=cfg["l_int"] / 12.0,
+                       hint=f"Inside face to inside face. {cfg['sheet']}: "
+                            f"{fmt_inches(cfg['l_int'])}."),
+            InputField("wall_thick_in", float, label="T -- Wall Thickness (in)",
+                       min=6.0, max=12.0, default=cfg["t_nom"],
+                       hint=f"{cfg['t_nom']:.0f}\" standard per {cfg['sheet']}."),
+            InputField("wall_height_ft", float, label="Height",
+                       min=0.5, max=8.0, default=2.0,
+                       hint="Top of existing box to top of grade."),
+            InputField("vert_lap_in", float,
+                       label="Vertical Lap into Existing Box (in)",
+                       min=0.0, max=60.0, default=None, optional=True,
+                       hint="Not on the standard. Blank = the vertical row is "
+                            "left off and the log says so."),
+            InputField("num_structures", int, label="Number of Tops",
+                       min=1, max=50, default=1,
+                       hint="Multiply the bar list by this count"),
+        ]
+        self.rules = [
+            f"rule_{key}top_validate",
+            f"rule_{key}top_geometry",
+            f"rule_{key}top_verticals",
+            f"rule_{key}top_horizontals",
+        ]
