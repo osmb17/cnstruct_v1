@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { UserButton } from '@clerk/clerk-react'
 import {
   fetchTemplatesReady, fetchTemplateSchema, fetchTemplateIndex, generateBarlist, fetchDiagram, DiagramSuperseded,
-  downloadExport, saveRun, approveRun, listHistory, loadHistory, deleteHistory,
+  downloadExport, saveRun, approveRun, listHistory, loadHistory, deleteHistory, assignJob,
   saveReview, listReviews, deleteReview, fetchMascot, fetchMe,
   fetchStandardTable, CAD_3D_TEMPLATES, CAD_TARGETS,
   fetchOrderLinks, createOrderLink, deleteOrderLink, fetchOrderFileBlob,
@@ -2539,6 +2539,10 @@ export default function App() {
           onOpen={onOpenRun}
           onDelete={onDeleteRun}
           onPackage={(project, jobNumber, ids) => { setShowHistory(false); setJobPackage({ project, jobNumber, ids }) }}
+          onAssignJob={async (ids, project, jobNumber) => {
+            await assignJob(ids, project, jobNumber)
+            setHistoryEntries(await listHistory())
+          }}
           unfinished={unfinishedWork}
           onClose={() => setShowHistory(false)}
         />

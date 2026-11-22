@@ -1880,6 +1880,44 @@ def history_set_meta(run_id: int, req: StructureMetaRequest,
     return {"id": run_id, "structure_label": vals[0], "bid_item": vals[1], "sub_code": vals[2]}
 
 
+class AssignJobRequest(BaseModel):
+    """Name unnamed saved structures so they can be exported together as a job."""
+    run_ids: list[int] = Field(default_factory=list, max_length=200)
+    project: str = Field(default="", max_length=120)
+    job_number: str = Field(default="", max_length=60)
+
+
+@app.post("/api/history/assign-job")
+def history_assign_job(req: AssignJobRequest,
+                       user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
+    """Set Project and Job # on saved structures that have neither. A structure
+    that already belongs to a job is refused, never moved; nothing changes
+    unless every listed structure can be named."""
+    from api import db
+    from web.job_meta import clean_unit
+    project, job_number = clean_unit(req.project), clean_unit(req.job_number)
+    if not project and not job_number:
+        raise HTTPException(status_code=422, detail="Type a Project or Job #")
+    if not req.run_ids or len(set(req.run_ids)) != len(req.run_ids):
+        raise HTTPException(status_code=422, detail="List each saved structure once")
+    for run_id in req.run_ids:
+        run = _load_structure(user, run_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail=f"No run with id {run_id}")
+        ji = run.get("job_info") or {}
+        if (ji.get("Project") or "") or (ji.get("Job #") or ""):
+            raise HTTPException(status_code=409, detail=(
+                f"{run.get('template', 'This structure')} already belongs to a job; "
+                "only unnamed structures can be named here"))
+    for run_id in req.run_ids:
+        if db.HAS_DB:
+            db.assign_job(user, run_id, project, job_number)
+        else:
+            from api import history
+            history.assign_job(run_id, project, job_number)
+    return {"project": project, "job_number": job_number, "run_ids": req.run_ids}
+
+
 @app.post("/api/history/{run_id}/duplicate")
 def history_duplicate(run_id: int, user: Optional[str] = Depends(require_user)) -> dict[str, Any]:
     """Add another instance of a saved structure to its job (e.g. a second G2

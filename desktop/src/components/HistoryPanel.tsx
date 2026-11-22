@@ -8,6 +8,8 @@ interface Props {
   onDelete: (id: number) => void
   // Whole-job PDF for the ticked structures of one job (optional; desktop only).
   onPackage?: (project: string, jobNumber: string, runIds: number[]) => void
+  /** Give unnamed structures a Project / Job # so they can be packaged. */
+  onAssignJob?: (runIds: number[], project: string, jobNumber: string) => Promise<void>
   /** Work that was started and not saved, listed above the saved jobs. */
   unfinished?: ReactNode
   onClose: () => void
@@ -16,19 +18,32 @@ interface Props {
 /** What the ticked rows can become. One job is a Project + Job #, the same
  *  rule the server applies; rows from two jobs are never combined. */
 export function packageChoice(entries: HistoryEntry[], picked: Set<number>):
-  { ok: true; project: string; jobNumber: string; ids: number[] } | { ok: false; reason: string } {
+  { ok: true; project: string; jobNumber: string; ids: number[] }
+  | { ok: false; reason: string; needsNames?: boolean; ids?: number[] } {
   const rows = entries.filter((e) => picked.has(e.id))
   if (rows.length === 0) return { ok: false, reason: '' }
   const [first] = rows
-  if (!first.project && !first.job_number) return { ok: false, reason: 'Add a project or job number to export these as a job.' }
+  const unnamed = (e: HistoryEntry) => !e.project && !e.job_number
+  if (rows.every(unnamed)) {
+    return { ok: false, reason: 'Add a project or job number to export these as a job.',
+             needsNames: true, ids: rows.map((e) => e.id) }
+  }
+  if (rows.some(unnamed)) {
+    return { ok: false, reason: 'Some of these have no project or job number. Pick only unnamed ones to name them together, or open each one to set it.' }
+  }
   if (rows.some((e) => e.project !== first.project || e.job_number !== first.job_number)) {
     return { ok: false, reason: 'Pick structures from one job. These are from different projects or job numbers.' }
   }
   return { ok: true, project: first.project, jobNumber: first.job_number, ids: rows.map((e) => e.id) }
 }
 
-export default function HistoryPanel({ entries, onOpen, onDelete, onPackage, unfinished, onClose }: Props) {
+export default function HistoryPanel({ entries, onOpen, onDelete, onPackage, onAssignJob, unfinished, onClose }: Props) {
   const [picked, setPicked] = useState<Set<number>>(new Set())
+  // Names typed for unnamed structures, right where the export is blocked.
+  const [newProject, setNewProject] = useState('')
+  const [newJob, setNewJob] = useState('')
+  const [naming, setNaming] = useState(false)
+  const [nameError, setNameError] = useState('')
   // A deleted row cannot stay ticked.
   const live = useMemo(() => new Set(entries.filter((e) => picked.has(e.id)).map((e) => e.id)), [entries, picked])
   const choice = packageChoice(entries, live)
@@ -97,13 +112,40 @@ export default function HistoryPanel({ entries, onOpen, onDelete, onPackage, unf
         {onPackage && live.size > 0 && (
           <div className="history-pickbar" role="status">
             <span>{live.size} selected</span>
-            {!choice.ok && choice.reason && <span className="history-pick-why">{choice.reason}</span>}
+            {!choice.ok && choice.needsNames && onAssignJob ? (
+              <span className="history-pick-names">
+                <input aria-label="Project for the selected structures" placeholder="Project" value={newProject}
+                  maxLength={120} onChange={(ev) => { setNewProject(ev.target.value); setNameError('') }} />
+                <input aria-label="Job # for the selected structures" placeholder="Job #" value={newJob}
+                  maxLength={60} onChange={(ev) => { setNewJob(ev.target.value); setNameError('') }} />
+                {nameError && <span className="history-pick-why">{nameError}</span>}
+              </span>
+            ) : (!choice.ok && choice.reason && <span className="history-pick-why">{choice.reason}</span>)}
             <button type="button" className="btn-open" onClick={() => setPicked(new Set())}>Clear</button>
-            <button type="button" className="btn-open history-export" disabled={!choice.ok}
-              onClick={() => { if (choice.ok) onPackage(choice.project, choice.jobNumber, choice.ids) }}
-              title="Export the selected structures as one job PDF, with customer and ship-to">
-              Export job PDF
-            </button>
+            {!choice.ok && choice.needsNames && onAssignJob ? (
+              <button type="button" className="btn-open history-export"
+                disabled={naming || (!newProject.trim() && !newJob.trim())}
+                title="Save this Project / Job # on the selected structures, then export them as one job PDF"
+                onClick={async () => {
+                  const project = newProject.trim(), jobNumber = newJob.trim()
+                  const ids = choice.ids ?? []
+                  setNaming(true); setNameError('')
+                  try {
+                    await onAssignJob(ids, project, jobNumber)
+                    onPackage(project, jobNumber, ids)
+                  } catch (err) {
+                    setNameError(err instanceof Error ? err.message : 'Could not save the names.')
+                  } finally { setNaming(false) }
+                }}>
+                {naming ? 'Saving…' : 'Name and export job PDF'}
+              </button>
+            ) : (
+              <button type="button" className="btn-open history-export" disabled={!choice.ok}
+                onClick={() => { if (choice.ok) onPackage(choice.project, choice.jobNumber, choice.ids) }}
+                title="Export the selected structures as one job PDF, with customer and ship-to">
+                Export job PDF
+              </button>
+            )}
           </div>
         )}
       </div>

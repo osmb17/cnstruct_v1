@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import HistoryPanel from './HistoryPanel'
 import type { HistoryEntry } from '../api'
 
@@ -88,5 +88,55 @@ describe('Saved Jobs selection', () => {
       unfinished={<p>Not finished: G2 Inlet</p>} />)
     expect(screen.getByText('Not finished: G2 Inlet')).toBeTruthy()
     expect(screen.queryByRole('checkbox')).toBeNull()          // no export without the job PDF handler
+  })
+
+  describe('naming unnamed structures right in the list', () => {
+    const unnamed: HistoryEntry[] = [
+      ...rows,
+      { ...job, id: 46, template: 'G2 Inlet Top', project: '', job_number: '' },
+    ]
+    const mountNaming = (onAssignJob = vi.fn().mockResolvedValue(undefined), onPackage = vi.fn()) => {
+      render(<HistoryPanel entries={unnamed} onOpen={vi.fn()} onDelete={vi.fn()} onPackage={onPackage}
+        onAssignJob={onAssignJob} onClose={vi.fn()} />)
+      return { onAssignJob, onPackage }
+    }
+    const nameBtn = () => screen.getByRole('button', { name: 'Name and export job PDF' }) as HTMLButtonElement
+
+    it('offers Project and Job # fields, then names and exports in one click', async () => {
+      const { onAssignJob, onPackage } = mountNaming()
+      tick(/Flat Slab/); tick(/G2 Inlet Top/)
+      expect(nameBtn().disabled).toBe(true)                    // nothing typed yet
+      fireEvent.change(screen.getByLabelText('Project for the selected structures'), { target: { value: ' Main St ' } })
+      fireEvent.change(screen.getByLabelText('Job # for the selected structures'), { target: { value: '512' } })
+      expect(nameBtn().disabled).toBe(false)
+      fireEvent.click(nameBtn())
+      await waitFor(() => expect(onPackage).toHaveBeenCalledWith('Main St', '512', [45, 46]))
+      expect(onAssignJob).toHaveBeenCalledWith([45, 46], 'Main St', '512')
+    })
+
+    it('a Job # alone is enough', async () => {
+      const { onPackage } = mountNaming()
+      tick(/Flat Slab/)
+      fireEvent.change(screen.getByLabelText('Job # for the selected structures'), { target: { value: '77' } })
+      fireEvent.click(nameBtn())
+      await waitFor(() => expect(onPackage).toHaveBeenCalledWith('', '77', [45]))
+    })
+
+    it('shows the server refusal and does not export', async () => {
+      const { onPackage } = mountNaming(vi.fn().mockRejectedValue(new Error('already belongs to a job')))
+      tick(/Flat Slab/)
+      fireEvent.change(screen.getByLabelText('Project for the selected structures'), { target: { value: 'P' } })
+      fireEvent.click(nameBtn())
+      expect(await screen.findByText('already belongs to a job')).toBeTruthy()
+      expect(onPackage).not.toHaveBeenCalled()
+    })
+
+    it('never names a mix of named and unnamed structures', () => {
+      mountNaming()
+      tick(/Flat Slab/); tick(/Box Culvert/)
+      expect(screen.queryByLabelText('Project for the selected structures')).toBeNull()
+      expect(screen.getByText(/Some of these have no project or job number/)).toBeTruthy()
+      expect(exportBtn().disabled).toBe(true)
+    })
   })
 })

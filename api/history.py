@@ -344,6 +344,18 @@ def set_structure_meta(run_id: int, label: str, bid_item: str, sub_code: str) ->
         return cur.rowcount > 0
 
 
+def assign_job(run_id: int, project: str, job_number: str) -> bool:
+    """Give an unnamed saved structure its Project and Job #. Only a run with
+    neither set changes, so a structure is never moved from one job to another
+    (and never out of a unit list); inputs, rows and approval are untouched."""
+    with _connect() as conn:
+        cur = conn.execute(
+            """UPDATE runs SET project = ?, job_number = ?
+               WHERE id = ? AND COALESCE(project, '') = '' AND COALESCE(job_number, '') = ''""",
+            (project, job_number, int(run_id)))
+        return cur.rowcount > 0
+
+
 def duplicate_run(run_id: int) -> int | None:
     """Another instance of a saved structure in the same job (see api/db.py)."""
     from api.db import new_instance_id

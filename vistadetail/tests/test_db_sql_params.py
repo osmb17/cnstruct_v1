@@ -151,6 +151,7 @@ class TestEveryOtherWriter:
         db.load_run("user_1", 1)
         db.save_run("user_1", "G Inlet", {}, {"Project": "P", "Job #": "1"}, 1, 1, 1.0, run_id=1)
         db.set_structure_meta("user_1", 1, "HW-1", "045", "B")
+        db.assign_job("user_1", 1, "P", "1")
         db.duplicate_run("user_1", 1)
         db.delete_run("user_1", 1)
         # Every structure-instance statement is scoped to the caller.
