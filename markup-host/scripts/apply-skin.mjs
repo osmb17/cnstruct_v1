@@ -16,31 +16,56 @@ const ORANGE = /#(?:D97706|EA580C|B45309|F59E0B)(?:[0-9a-f]{2})?(?![0-9a-f])|rgb
 const SKIN_LINK = /<link\b[^>]*href="\.\/cnstruct-skin\.css"[^>]*>/i
 const STYLESHEET_LINK = /<link\b(?=[^>]*\brel="stylesheet")[^>]*>/gi
 
-// Declarations of the rule whose selector list contains [data-theme=default] (quoted or not).
-function defaultRuleBody(cssText) {
+// Declaration text of every rule whose selector list has [data-theme=default] (quoted or not) as an item.
+// Returns null when there is no such rule.
+function defaultDeclarations(cssText) {
+  const css = cssText.replace(/\/\*[\s\S]*?\*\//g, '')
+  const bodies = []
   const re = /([^{}]+)\{([^{}]*)\}/g
-  for (let m; (m = re.exec(cssText));) {
-    if (/\[data-theme=(["']?)default\1\]/.test(m[1])) return m[2]
+  for (let m; (m = re.exec(css));) {
+    const items = m[1].split(',').map((x) => x.trim())
+    if (items.some((x) => /^\[data-theme=(["']?)default\1\]$/.test(x))) bodies.push(m[2])
   }
-  return null
+  return bodies.length ? bodies.join(';') : null
 }
 
-export function orangeVariables(cssText) {
-  const body = defaultRuleBody(cssText)
-  if (body === null) return []
-  const names = []
-  for (const decl of body.split(';')) {
+function themeVariables(declarations) {
+  const out = []
+  for (const decl of declarations.split(';')) {
     const i = decl.indexOf(':')
     if (i < 0) continue
     const name = decl.slice(0, i).trim()
-    if (name.startsWith('--theme-') && ORANGE.test(decl.slice(i + 1))) names.push(name)
+    if (name.startsWith('--theme-')) out.push({ name, value: decl.slice(i + 1) })
   }
-  return names
+  return out
 }
 
+export function orangeVariables(cssText) {
+  const body = defaultDeclarations(cssText)
+  if (body === null) return []
+  return themeVariables(body).filter((v) => ORANGE.test(v.value)).map((v) => v.name)
+}
+
+// Names set inside the skin's Default block only (not in comments or other rules).
 export function uncovered(bundleCss, skinCss) {
-  const set = new Set([...skinCss.matchAll(/(--theme-[\w-]+)\s*:/g)].map((m) => m[1]))
+  const set = new Set(themeVariables(defaultDeclarations(skinCss) ?? '').map((v) => v.name))
   return orangeVariables(bundleCss).filter((name) => !set.has(name))
+}
+
+// Fail closed: throw unless the bundle has a Default rule with orange variables, all of which the skin sets.
+export function checkSkinCoverage(bundleDir, skinCss) {
+  const assets = join(bundleDir, 'assets')
+  const files = readdirSync(assets).filter((f) => f.endsWith('.css'))
+  const bundleCss = files.map((f) => readFileSync(join(assets, f), 'utf8')).join('\n')
+  if (defaultDeclarations(bundleCss) === null) {
+    throw new Error('no [data-theme=default] rule found in the bundle CSS: re-check the skin for this release')
+  }
+  const orange = orangeVariables(bundleCss)
+  if (!orange.length) {
+    throw new Error('the Default theme rule has no orange variables: re-check the skin for this release')
+  }
+  const missing = uncovered(bundleCss, skinCss)
+  if (missing.length) throw new Error(`the skin does not cover these orange variables: ${missing.join(', ')}`)
 }
 
 export function applySkin(bundleDir, skinDir) {
@@ -69,11 +94,7 @@ export function main() {
   try {
     const { version } = readPin(PIN_PATH)
     const bundleDir = join(DIST_ROOT, version)
-    const assets = join(bundleDir, 'assets')
-    const cssFile = readdirSync(assets).find((f) => /^index-.*\.css$/.test(f))
-    if (!cssFile) throw new Error('no assets/index-*.css in the bundle')
-    const missing = uncovered(readFileSync(join(assets, cssFile), 'utf8'), readFileSync(join(SKIN_DIR, 'cnstruct-skin.css'), 'utf8'))
-    if (missing.length) throw new Error(`the skin does not cover these orange variables: ${missing.join(', ')}`)
+    checkSkinCoverage(bundleDir, readFileSync(join(SKIN_DIR, 'cnstruct-skin.css'), 'utf8'))
     applySkin(bundleDir, SKIN_DIR)
     console.log(`applied the cnstruct skin to Open PDF Studio ${version}`)
   } catch (err) {

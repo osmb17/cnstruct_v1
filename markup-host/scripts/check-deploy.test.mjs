@@ -39,7 +39,7 @@ function badHeaders() {
 }
 
 // Fake fetch: index.html gets `indexHeaders`; the wasm gets `wasmType`; other files are plain.
-function fakeFetch(indexHeaders, { wasmType = 'application/wasm', tamper = {}, extra = {} } = {}) {
+function fakeFetch(indexHeaders, { wasmType = 'application/wasm', tamper = {}, extra = {}, manifest = MANIFEST } = {}) {
   const served = { ...EXTRA, ...extra }
   return async (url) => {
     const u = String(url)
@@ -54,7 +54,7 @@ function fakeFetch(indexHeaders, { wasmType = 'application/wasm', tamper = {}, e
       if (u === PREFIX + rel) return rel in served && served[rel] !== null ? reply(served[rel]) : reply('', {}, 404)
     }
     if (u === PREFIX + 'pdfjs/web/wasm/openjpeg.wasm') return reply('wasm', { 'content-type': wasmType })
-    if (u === PREFIX + 'MANIFEST.sha256') return reply(MANIFEST)
+    if (u === PREFIX + 'MANIFEST.sha256') return reply(manifest)
     const rel = u.startsWith(PREFIX) ? u.slice(PREFIX.length) : null
     if (rel && rel in FILES) return reply(tamper[rel] ?? FILES[rel])
     return reply('', {}, 404)
@@ -103,4 +103,11 @@ test('a skin css that does not match the integrity in index.html is reported', a
   const extra = { 'cnstruct-skin.css': 'other{}' }
   const problems = await checkDeploy(BASE, fakeFetch(goodHeaders(), { extra }))
   assert.ok(problems.includes('cnstruct-skin.css does not match its integrity hash'))
+})
+
+test('index.html is not hashed against the manifest, even when the manifest lists the original', async () => {
+  // Few entries, so the sample covers every one of them, index.html included.
+  const original = '<html>original, before the skin link</html>'
+  const manifest = [`${sha(original)}  index.html`, `${sha(FILES['assets/f0.js'])}  assets/f0.js`].join('\n') + '\n'
+  assert.deepEqual(await checkDeploy(BASE, fakeFetch(goodHeaders(), { manifest })), [])
 })

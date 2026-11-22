@@ -5,7 +5,7 @@ import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { applySkin, orangeVariables, uncovered } from './apply-skin.mjs'
+import { applySkin, checkSkinCoverage, orangeVariables, uncovered } from './apply-skin.mjs'
 
 const SKIN_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'skin')
 const skinCss = readFileSync(join(SKIN_DIR, 'cnstruct-skin.css'), 'utf8')
@@ -126,4 +126,55 @@ test('applySkin throws when index.html has no stylesheet link', () => {
     writeFileSync(join(dir, 'index.html'), '<html><head></head></html>')
     assert.throws(() => applySkin(dir, SKIN_DIR), /stylesheet/)
   } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the skin sets the ruled accent, active and 3D colours', () => {
+  const decl = (name) => new RegExp(`${name}:\\s*([^;]+);`).exec(skinCss)?.[1]
+  assert.equal(decl('--theme-accent'), '#5590c8')
+  assert.equal(decl('--theme-active'), '#5590c8')
+  assert.equal(decl('--theme-accent-hover'), '#4a84bb')
+  assert.match(skinCss, /\.threed-activate\s*\{\s*background:\s*#5590c8;\s*border-color:\s*#4a84bb;/)
+})
+
+test('uncovered ignores a variable that only appears in a comment or another rule', () => {
+  const skin = '/* --theme-hover: #fff; */ [data-theme="default"]{--theme-accent:#5590c8} .x{--theme-b:#000}'
+  assert.deepEqual(uncovered(BUNDLE_CSS, skin), ['--theme-hover', '--theme-a', '--theme-b', '--theme-c'])
+})
+
+test('orangeVariables unions every rule that has [data-theme=default] as a selector item', () => {
+  const css = ':root,[data-theme=default]{--theme-a:#D97706}.x [data-theme=default]{--theme-no:#D97706}[data-theme=default],.y{--theme-b:#EA580C}'
+  assert.deepEqual(orangeVariables(css), ['--theme-a', '--theme-b'])
+})
+
+function bundleWithCss(files) {
+  const dir = mkdtempSync(join(tmpdir(), 'cov-'))
+  mkdirSync(join(dir, 'assets'))
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, 'assets', name), text)
+  return dir
+}
+
+test('checkSkinCoverage fails closed when no Default rule is found', () => {
+  const dir = bundleWithCss({ 'index-A.css': ':root,[data-theme=charcoal]{--theme-accent:#D97706}' })
+  try { assert.throws(() => checkSkinCoverage(dir, skinCss), /no \[data-theme=default\] rule/) }
+  finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('checkSkinCoverage fails closed when the Default rule has zero orange variables', () => {
+  const dir = bundleWithCss({ 'index-A.css': ':root,[data-theme=default]{--theme-accent:#123456}' })
+  try { assert.throws(() => checkSkinCoverage(dir, skinCss), /no orange variables/) }
+  finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('checkSkinCoverage reads every stylesheet, not just the first, and names uncovered variables', () => {
+  const dir = bundleWithCss({
+    'index-AAAA.css': 'a{color:red}',
+    'index-ZZZZ.css': ':root,[data-theme=default]{--theme-accent:#D97706;--theme-new-glow:#F59E0B40}',
+  })
+  try { assert.throws(() => checkSkinCoverage(dir, skinCss), /--theme-new-glow/) }
+  finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('checkSkinCoverage passes when the skin covers everything', () => {
+  const dir = bundleWithCss({ 'index-A.css': ':root,[data-theme=default]{--theme-accent:#D97706;--theme-border:rgba(217, 119, 6, .25)}' })
+  try { checkSkinCoverage(dir, skinCss) } finally { rmSync(dir, { recursive: true, force: true }) }
 })
