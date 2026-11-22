@@ -120,6 +120,23 @@ describe('Takeoff extraction runs in the background', () => {
     expect(document.querySelector('.pro-bg-chip')).toBeNull()
   })
 
+  it('a job reopened mid-extraction from the URL keeps the sheet the user moved to when the barlist lands', async () => {
+    fakeApi()
+    window.history.replaceState(null, '', `/?cnMode=pro&job=${JOB}&proPage=1`)
+    jobState = { ...jobState, status: 'processing', page_count: 2 }
+    rowsBody = [{ _row_idx: 0, BarMark: 'V1', BarSize: '#5', Quantity: 8, PageNumber: 1 }]
+    const { default: CnstructPro } = await import('./CnstructPro')
+    render(<CnstructPro seedJobId={JOB} />)
+    await waitFor(() => expect(document.querySelector('.pro-bg-chip')).not.toBeNull())
+    fireEvent.click(await screen.findByRole('button', { name: /next sheet/i }))
+    await waitFor(() => expect(document.querySelector('.plan-canvas img')?.getAttribute('alt')).toBe('Sheet page 2'))
+
+    // The job's own poll (2 s) picks up completion.
+    jobState = { ...jobState, status: 'completed' }
+    await waitFor(() => expect(document.querySelector('.pro-list')).not.toBeNull(), { timeout: 6000 })
+    expect(document.querySelector('.plan-canvas img')?.getAttribute('alt')).toBe('Sheet page 2')
+  }, 15000)
+
   it('reopens the same job when the tray asks again (seed nonce)', async () => {
     fakeApi()
     jobState = { ...jobState, status: 'completed' }

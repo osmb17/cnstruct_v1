@@ -409,11 +409,16 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
 
   function startProgressPolling(jobId: string) {
     stopProgressPolling()
-    progressTimer.current = setInterval(() => {
+    const tick = () => {
       getProProgress(jobId)
         .then((ev) => { if (ev) setProgress(ev) })
         .catch(() => {})
-    }, 1200)
+    }
+    // Ask once straight away: a job reopened mid-extraction only knows it is
+    // extracting (sheets up, quiet chip) from its progress, and waiting a full
+    // interval showed the preparation card in front of the sheets meanwhile.
+    tick()
+    progressTimer.current = setInterval(tick, 1200)
   }
 
   useEffect(() => () => stopProgressPolling(), [])
@@ -1398,32 +1403,44 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
     writeProJobRoute({ job: openJobId, page: pageNum, row: selectedIdx ?? undefined })
   }, [openJobId, pageNum, selectedIdx])
 
-  // Restore the sheet/row from the URL once the seeded job has loaded. Only
-  // selection and navigation: nothing is confirmed, accepted or edited.
-  const jobStatus = job?.status
-  useEffect(() => {
-    const want = restoreRef.current
-    if (!want || !openJobId || openJobId !== want.job) return
-    if (rows === null && jobStatus !== 'rendered') return
-    restoreRef.current = null
-    const hit = want.row === undefined ? undefined
-      : rows?.find((r) => Number(r._row_idx) === want.row)
-    if (hit) { selectRow(hit); return }
-    const pages = Number(job?.page_count ?? 0)
-    if (want.page !== undefined && (!pages || want.page <= pages)) setPageNum(want.page)
-    // selectRow is stable for this purpose; restore runs once per seed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openJobId, rows, jobStatus])
-
-  // Two states: an upload-focused empty state (no job yet), then a results
-  // workspace once a job exists — the uploader collapses to a compact source
-  // bar and the barlist becomes the hero.
-  const inWorkspace = job !== null
   // A job reopened from the tray or a reload did not start here, so
   // extractionStarted is false. Any stage past rasterising means the extractor
   // is running (render-only jobs stop at rendering_pdf → rendered).
   const extracting = extractionStarted
     || (progress != null && progress.stage !== 'rendering_pdf' && progress.stage !== 'rendered')
+
+  // Restore the sheet/row from the URL once the seeded job has loaded. Only
+  // selection and navigation: nothing is confirmed, accepted or edited.
+  // The sheet is restored as soon as sheets are on screen (that includes a
+  // job reopened mid-extraction); the row waits for the barlist. Restoring
+  // the sheet only when rows arrived threw a user who had moved on to another
+  // sheet during extraction back to the one in the URL at load time.
+  const jobStatus = job?.status
+  useEffect(() => {
+    const want = restoreRef.current
+    if (!want || !openJobId || openJobId !== want.job) return
+    if (rows === null && jobStatus !== 'rendered' && !extracting) return
+    if (want.page !== undefined) {
+      const pages = Number(job?.page_count ?? 0)
+      if (!pages || want.page <= pages) setPageNum(want.page)
+      restoreRef.current = { ...want, page: undefined }
+    }
+    if (rows === null) {
+      if (want.row === undefined) restoreRef.current = null
+      return
+    }
+    restoreRef.current = null
+    const hit = want.row === undefined ? undefined
+      : rows.find((r) => Number(r._row_idx) === want.row)
+    if (hit) selectRow(hit)
+    // selectRow is stable for this purpose; restore runs once per seed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openJobId, rows, jobStatus, extracting])
+
+  // Two states: an upload-focused empty state (no job yet), then a results
+  // workspace once a job exists — the uploader collapses to a compact source
+  // bar and the barlist becomes the hero.
+  const inWorkspace = job !== null
   const jobRunning = job?.status === 'queued' || job?.status === 'processing'
   // Sheets exist once preparation has finished; during extraction they are
   // the same sheets, so the viewer stays up while the server works.
