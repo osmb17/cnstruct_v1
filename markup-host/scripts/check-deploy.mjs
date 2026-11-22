@@ -1,4 +1,4 @@
-// Check a deployed copy of the bundle host: security headers, wasm type, and file hashes.
+// Check a deployed copy of the bundle host: security headers, wasm type, and file hashes, and the cnstruct skin.
 // Run:  node markup-host/scripts/check-deploy.mjs https://cnstruct-markup.vercel.app/
 import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'
@@ -37,6 +37,15 @@ export async function checkDeploy(baseUrl, fetchImpl = fetch) {
     }
   }
 
+  const getOrReport = async (rel, message) => {
+    try {
+      const res = await fetchImpl(prefix + rel)
+      if (res.ok) return res
+    } catch { /* reported below */ }
+    problems.push(message)
+    return null
+  }
+
   const index = await get('index.html')
   if (index) {
     const csp = index.headers.get('content-security-policy') ?? ''
@@ -52,6 +61,17 @@ export async function checkDeploy(baseUrl, fetchImpl = fetch) {
     if (index.headers.get('cache-control') !== 'no-cache') problems.push('index.html Cache-Control is not no-cache')
   }
 
+  // index.html is edited by apply-skin, so it is checked here instead of against the manifest.
+  const linkTag = index ? /<link\b[^>]*href="\.\/cnstruct-skin\.css"[^>]*>/i.exec(await index.text()) : null
+  if (index && !linkTag) problems.push('index.html does not link cnstruct-skin.css')
+  const skin = await getOrReport('cnstruct-skin.css', 'cnstruct-skin.css missing')
+  if (skin && linkTag) {
+    const expected = /integrity="sha384-([^"]+)"/.exec(linkTag[0])?.[1]
+    const actual = createHash('sha384').update(Buffer.from(await skin.arrayBuffer())).digest('base64')
+    if (actual !== expected) problems.push('cnstruct-skin.css does not match its integrity hash')
+  }
+  await getOrReport('MODIFICATIONS.txt', 'MODIFICATIONS.txt missing')
+
   const wasm = await get('pdfjs/web/wasm/openjpeg.wasm')
   if (wasm) {
     const type = (wasm.headers.get('content-type') ?? '').split(';')[0].trim()
@@ -63,7 +83,7 @@ export async function checkDeploy(baseUrl, fetchImpl = fetch) {
     const entries = []
     for (const line of (await manifest.text()).split('\n')) {
       const m = /^([0-9a-f]{64}) {2}(.+)$/.exec(line)
-      if (m && m[2] !== 'MANIFEST.sha256') entries.push({ hash: m[1], rel: m[2] })
+      if (m && m[2] !== 'MANIFEST.sha256' && m[2] !== 'index.html') entries.push({ hash: m[1], rel: m[2] })
     }
     if (!entries.length) problems.push('MANIFEST.sha256 lists no files')
     entries.sort((a, b) => (a.rel < b.rel ? -1 : 1))

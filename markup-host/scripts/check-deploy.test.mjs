@@ -16,7 +16,12 @@ const GOOD_CSP =
 
 const FILES = {}
 for (let i = 0; i < 8; i++) FILES[`assets/f${i}.js`] = `file ${i}`
-FILES['index.html'] = '<html></html>'
+const SKIN_CSS = 'skin{}'
+const skinHash = (css) => createHash('sha384').update(css).digest('base64')
+const indexWith = (hash) =>
+  `<html><link rel="stylesheet" href="./cnstruct-skin.css" integrity="sha384-${hash}" crossorigin="anonymous"></html>`
+// index.html and the skin files are served on their own (index.html is edited after the manifest was made).
+const EXTRA = { 'index.html': indexWith(skinHash(SKIN_CSS)), 'cnstruct-skin.css': SKIN_CSS, 'MODIFICATIONS.txt': 'mods' }
 FILES['THIRD-PARTY-NOTICES.txt'] = 'notices'
 const MANIFEST = Object.entries(FILES).map(([p, b]) => `${sha(b)}  ${p}`).join('\n') + '\n'
 
@@ -34,7 +39,8 @@ function badHeaders() {
 }
 
 // Fake fetch: index.html gets `indexHeaders`; the wasm gets `wasmType`; other files are plain.
-function fakeFetch(indexHeaders, { wasmType = 'application/wasm', tamper = {} } = {}) {
+function fakeFetch(indexHeaders, { wasmType = 'application/wasm', tamper = {}, extra = {} } = {}) {
+  const served = { ...EXTRA, ...extra }
   return async (url) => {
     const u = String(url)
     const reply = (body, headers = {}, status = 200) => ({
@@ -43,7 +49,10 @@ function fakeFetch(indexHeaders, { wasmType = 'application/wasm', tamper = {} } 
       arrayBuffer: async () => Buffer.from(body),
       text: async () => String(body),
     })
-    if (u === PREFIX + 'index.html') return reply(FILES['index.html'], indexHeaders)
+    if (u === PREFIX + 'index.html') return reply(served['index.html'], indexHeaders)
+    for (const rel of ['cnstruct-skin.css', 'MODIFICATIONS.txt']) {
+      if (u === PREFIX + rel) return rel in served && served[rel] !== null ? reply(served[rel]) : reply('', {}, 404)
+    }
     if (u === PREFIX + 'pdfjs/web/wasm/openjpeg.wasm') return reply('wasm', { 'content-type': wasmType })
     if (u === PREFIX + 'MANIFEST.sha256') return reply(MANIFEST)
     const rel = u.startsWith(PREFIX) ? u.slice(PREFIX.length) : null
@@ -66,7 +75,7 @@ test('missing sandbox, wrong frame-ancestors, sniffing and wasm type are each re
 
 test('a sampled file whose bytes differ from the manifest is reported', async () => {
   // Every file except index.html (served separately) comes back with different bytes.
-  const tamper = Object.fromEntries(Object.keys(FILES).filter((p) => p !== 'index.html').map((p) => [p, 'changed']))
+  const tamper = Object.fromEntries(Object.keys(FILES).map((p) => [p, 'changed']))
   const problems = await checkDeploy(BASE, fakeFetch(goodHeaders(), { tamper }))
   assert.ok(problems.some((p) => p.startsWith('hash mismatch: ')))
 })
@@ -75,4 +84,23 @@ test('a missing deploy reports the failing URL status', async () => {
   const none = async () => ({ ok: false, status: 404, headers: { get: () => null }, arrayBuffer: async () => Buffer.alloc(0), text: async () => '' })
   const problems = await checkDeploy(BASE, none)
   assert.ok(problems.some((p) => p.includes('404')))
+})
+
+test('an index.html that does not link the skin is reported', async () => {
+  const extra = { 'index.html': '<html></html>' }
+  const problems = await checkDeploy(BASE, fakeFetch(goodHeaders(), { extra }))
+  assert.ok(problems.includes('index.html does not link cnstruct-skin.css'))
+})
+
+test('a missing skin css or MODIFICATIONS.txt is reported', async () => {
+  const extra = { 'cnstruct-skin.css': null, 'MODIFICATIONS.txt': null }
+  const problems = await checkDeploy(BASE, fakeFetch(goodHeaders(), { extra }))
+  assert.ok(problems.includes('cnstruct-skin.css missing'))
+  assert.ok(problems.includes('MODIFICATIONS.txt missing'))
+})
+
+test('a skin css that does not match the integrity in index.html is reported', async () => {
+  const extra = { 'cnstruct-skin.css': 'other{}' }
+  const problems = await checkDeploy(BASE, fakeFetch(goodHeaders(), { extra }))
+  assert.ok(problems.includes('cnstruct-skin.css does not match its integrity hash'))
 })

@@ -1,5 +1,5 @@
 {
-  "buildCommand": "node scripts/fetch-bundle.mjs",
+  "buildCommand": "node scripts/fetch-bundle.mjs && node scripts/apply-skin.mjs",
   "outputDirectory": "dist",
   "headers": [
     {
