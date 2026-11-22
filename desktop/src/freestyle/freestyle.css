@@ -194,3 +194,39 @@
   .fs-table tr.fs-unit input { width: 150px; margin: 3px 6px 3px 0; }
   .fs-table tr.fs-unit button { float: none; margin-left: 6px; }
 }
+
+/* ── Keyboard entry: the shop terminal's blue screen, four rows at a time ── */
+.fs-modes { display: flex; align-items: center; gap: 6px; padding: 8px 14px 0; }
+.fs-modes button { font: inherit; font-size: 12px; height: 24px; padding: 0 10px; border: 1px solid var(--fs-line); background: #fff; cursor: pointer; border-radius: 2px; }
+.fs-modes button[aria-selected="true"] { background: var(--fs-ink); border-color: var(--fs-ink); color: #fff; font-weight: 600; }
+.fs-modes .fs-muted { margin-left: 6px; }
+.fs-grid { --g-bg: #0b1fa8; --g-ink: #f2f2f2; --g-dim: #9fb0ff; --g-hi: #ffe14d;
+  margin: 8px 14px 12px; padding: 10px 12px 8px; background: var(--g-bg); color: var(--g-ink);
+  font-family: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; letter-spacing: 0.01em; overflow-x: auto;
+  border: 2px solid #c7cdf5; outline: 1px solid var(--g-bg); }
+.fs-grid-top, .fs-grid-foot { display: flex; justify-content: space-between; gap: 12px; color: var(--g-dim); font-size: 11px; }
+.fs-grid-top { border-bottom: 1px solid var(--g-dim); padding-bottom: 6px; margin-bottom: 6px; }
+.fs-grid-foot { border-top: 1px solid var(--g-dim); padding-top: 6px; margin-top: 6px; flex-wrap: wrap; }
+.fs-grid-head, .fs-grid-row { display: grid; align-items: center; column-gap: 6px;
+  grid-template-columns: 1.8em 3em 3.8em 2em 4.4em 4.4em 4.4em 3.6em minmax(5em, 1fr) 5.4em 4.4em 2.4em; min-width: 45em; column-gap: 4px; }
+.fs-grid-head { color: var(--g-dim); font-size: 11px; padding: 2px 0 4px; }
+.fs-grid-row { padding: 3px 0; }
+.fs-grid-row.fs-on .fs-gc-n { color: var(--g-hi); }
+.fs-grid-row .fs-gc-n { color: var(--g-dim); text-align: right; }
+.fs-grid-row input { min-width: 0; width: 100%; box-sizing: border-box; height: 24px; padding: 0 4px; font: inherit; color: var(--g-hi);
+  background: transparent; border: 0; border-bottom: 1px dashed var(--g-dim); border-radius: 0; }
+.fs-grid-row input.fs-gc-code, .fs-grid-row input.fs-gc-type { text-transform: uppercase; }
+.fs-grid-row input:focus { outline: none; background: var(--g-hi); color: var(--g-bg); border-bottom-color: var(--g-hi); }
+.fs-grid-row input:disabled { border-bottom-color: transparent; }
+.fs-grid-row input.fs-bad { color: #ff8a8a; border-bottom: 1px solid #ff8a8a; }
+.fs-grid-row input.fs-bad:focus { background: #ff8a8a; color: var(--g-bg); }
+.fs-grid-row.fs-closed { opacity: 0.35; }
+.fs-gc-cut, .fs-gc-lb { text-align: right; white-space: nowrap; }
+.fs-gc-st { text-align: center; font-size: 11px; }
+.fs-gst-validated, .fs-gst-approved { color: #8dffa6; }
+.fs-gst-needs_review { color: var(--g-hi); }
+.fs-gst-incomplete { color: #ff8a8a; }
+/* A new screen: the old rows clear and the next four draw in, like the terminal. */
+.fs-grid-new { animation: fs-grid-clear 220ms steps(4, end); }
+@keyframes fs-grid-clear { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .fs-grid-new { animation: none; } }

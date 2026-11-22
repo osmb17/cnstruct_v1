@@ -17,13 +17,17 @@ import { PageSvg, Prims } from './PrimSvg'
 import {
   type Job, type JobSummary, addRevision, createJob, deleteJob, getJob, getRevision, listJobs, saveJob,
 } from './freestyleApi'
+import QuickGrid from './QuickGrid'
 import './freestyle.css'
 
 const JOB_LABEL: Record<keyof JobInfo, string> = {
   customer: 'Customer', job_name: 'Job name', job_number: 'Job number', ship_to: 'Ship-to address',
   reference: 'Customer / billing reference', date: 'Date', detailer: 'Detailer', notes: 'Notes',
 }
-const today = () => new Date().toISOString().slice(0, 10)
+// The local calendar date: toISOString is UTC, which is already tomorrow on a California evening.
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+// Saved jobs record the account id; show a person's name, never a raw id.
+const editedBy = (who: string) => (/^user_[A-Za-z0-9]+$/.test(who.trim()) ? '' : who.trim())
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const fileName = (doc: BarlistDoc) =>
   ([doc.job.job_number, doc.job.job_name].filter(Boolean).join(' ').replace(/[^A-Za-z0-9 ._-]+/g, '').trim() || 'barlist')
@@ -217,6 +221,11 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
   const unitSnapshots = useRef<string[]>([])                       // units approved since the last save
   const [split, setSplit] = useState(44)                     // editor width, percent
   const [pane, setPane] = useState<'edit' | 'preview'>('edit')   // small screens
+  // Keyboard (the Pinnacle-style screen) or the full form for one bar. Remembered per browser.
+  const [mode, setModeState] = useState<'keyboard' | 'form'>(() => {
+    try { return localStorage.getItem('cnstruct.barEntry.mode') === 'form' ? 'form' : 'keyboard' } catch { return 'keyboard' }
+  })
+  const setMode = (m: 'keyboard' | 'form') => { setModeState(m); try { localStorage.setItem('cnstruct.barEntry.mode', m) } catch { /* not kept */ } }
   const [viewing, setViewing] = useState<{ rev: number; doc: BarlistDoc } | null>(null)
   const metaRef = useRef<Meta | null>(null)
   useEffect(() => { metaRef.current = meta }, [meta])
@@ -467,7 +476,7 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
         <h2>{doc.job.job_name || 'New barlist'}</h2>
         <span className={`fs-status fs-st-${meta?.status ?? 'draft'}`}>{meta?.status ?? 'not saved'}</span>
         <span className="fs-head-note" data-testid="fs-save">
-          {!ready ? 'Fill in the job to start saving' : saveState === 'saved' ? `Saved${meta ? ` · edited by ${meta.updated_by}` : ''}`
+          {!ready ? 'Fill in the job to start saving' : saveState === 'saved' ? `Saved${meta && editedBy(meta.updated_by) ? ` · edited by ${editedBy(meta.updated_by)}` : ''}`
             : saveState === 'saving' ? 'Saving...' : saveState === 'error' ? 'Not saved' : 'Unsaved changes'}
         </span>
         <div className="fs-switch" role="tablist" aria-label="Edit or preview">
@@ -510,7 +519,18 @@ export default function FreestyleBuilder({ onClose, userName }: { onClose: () =>
 
           {ready && !readOnly && (
             <>
-              {current
+              <div className="fs-modes" role="tablist" aria-label="How to enter bars">
+                <button type="button" role="tab" aria-selected={mode === 'keyboard'} onClick={() => setMode('keyboard')}>Keyboard</button>
+                <button type="button" role="tab" aria-selected={mode === 'form'} onClick={() => setMode('form')}>Form</button>
+                <span className="fs-muted">{mode === 'keyboard' ? 'Type bars row by row. Open Form to see one bar in full and approve it.' : 'One bar in full, with its drawing and approval.'}</span>
+              </div>
+              {mode === 'keyboard' ? (
+                <QuickGrid bars={doc.bars} selected={selected} onSelect={setSelected}
+                  onPatch={patchBar}
+                  onCreate={(id, patch) => {
+                    setDoc((d) => ({ ...d, bars: [...d.bars, { ...blankBar(d.bars[d.bars.length - 1]), ...patch, id }] }))
+                  }} />
+              ) : current
                 ? <BarEntry e={current} doc={doc} focusKey={focusKey} onChange={(p) => patchBar(current.bar.id, p)}
                     onCommit={() => addBar(current.bar.id)} index={ordered.findIndex((x) => x.bar.id === current.bar.id)}
                     count={ordered.length} onStep={stepBar} />
