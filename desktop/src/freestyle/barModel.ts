@@ -1,0 +1,444 @@
+// Bar Entry: the bar model.
+//
+// One place for everything a bar's numbers depend on: the bar code, length
+// notation, the shapes that are verified, cut length, weight, and the status
+// that decides whether a bar may be approved. The editor, the live preview,
+// the PDF and the CSV all read the result of evaluateBar(); none of them
+// computes a number of its own.
+//
+// Lengths are whole sixteenths of an inch (integers) from parsing to output,
+// so no value on a barlist ever comes from floating-point formatting.
+
+export const SIXTEENTHS_PER_INCH = 16
+export const SIXTEENTHS_PER_FOOT = 12 * SIXTEENTHS_PER_INCH
+
+// ── Bar code ────────────────────────────────────────────────────────────────
+// PROPOSED convention, not yet confirmed by the shop: "<size>-<grade>", so
+// "3-60" is a #3 bar in Grade 60. It is defined only here; change it here.
+export const BAR_CODE_CONVENTION = 'size-grade (proposed, pending shop confirmation)'
+
+/** What the shop has confirmed. Both are FALSE until Dane says otherwise; flip
+ *  one here (and nowhere else) when he does.
+ *
+ *  bentCut: Standards cuts bent bars two ways. Of the L and U rows
+ *  its templates produce, 62 are "sum of the legs less the shop bend
+ *  deduction" and 51 are the plain sum of the legs (see engineRows.test.ts).
+ *
+ *  Until the shop says which applies to a freehand bar, an L or U bar shows
+ *  both lengths, stays flagged and cannot be approved for fabrication. */
+export interface ShopRules { bentCut: boolean }
+export const SHOP_CONFIRMED: ShopRules = { bentCut: false }
+
+/** Bar codes the shop has confirmed. "3-60" is #3 Grade 60 stock rebar (owner,
+ *  2026-11-19). The rest of the code catalog is still pending: any other code
+ *  is read the same way (size-grade) and labelled as not yet in the catalog. */
+export const CONFIRMED_BAR_CODES: readonly string[] = ['3-60']
+export const codeConfirmed = (code: string): boolean => CONFIRMED_BAR_CODES.includes(code.trim().replace(/\s+/g, '').replace(/^#/, ''))
+export const GRADES = [40, 60, 75, 80, 100] as const
+
+/** Weight in lb/ft. Source: vistadetail/engine/hooks.py BAR_WEIGHT_LB_FT (the
+ *  table Classic prints barlists from; ASTM A615 nominal weights). */
+export const BAR_WEIGHT_LB_FT: Record<number, number> = {
+  3: 0.376, 4: 0.668, 5: 1.043, 6: 1.502, 7: 2.044, 8: 2.67, 9: 3.4, 10: 4.303, 11: 5.313,
+}
+export const WEIGHT_SOURCE = 'CNSTRUCT shop table (ASTM A615 nominal lb/ft)'
+
+/** Inches deducted from the sum of the legs, in sixteenths. Source:
+ *  vistadetail/engine/hooks.py BEND_REDUCTION shape_1 (one 90 degree bend) and
+ *  shape_2 (two), the Vista Steel shop table Classic already uses. */
+const BEND_DEDUCT_16: Record<1 | 2, Record<number, number>> = {
+  1: { 3: 12, 4: 16, 5: 24, 6: 32, 7: 36, 8: 48, 9: 52, 10: 64, 11: 72 },
+  2: { 3: 24, 4: 32, 5: 48, 6: 64, 7: 72, 8: 96, 9: 104, 10: 128, 11: 144 },
+}
+
+export interface BarCode { size: number; grade: number }
+export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string }
+
+export function parseBarCode(text: string): Parsed<BarCode> {
+  const t = text.trim()
+  if (!t) return { ok: false, error: 'Enter a bar code such as 3-60 (#3, Grade 60).' }
+  const m = /^#?(\d{1,2})\s*-\s*(\d{2,3})$/.exec(t)
+  if (!m) return { ok: false, error: `"${t}" is not a bar code. Use size-grade, for example 4-60.` }
+  const size = Number(m[1]), grade = Number(m[2])
+  if (!(size in BAR_WEIGHT_LB_FT)) {
+    return { ok: false, error: `#${size} is not set up (sizes available: #3 to #11).` }
+  }
+  if (!(GRADES as readonly number[]).includes(grade)) {
+    return { ok: false, error: `Grade ${grade} is not set up (grades available: ${GRADES.join(', ')}).` }
+  }
+  return { ok: true, value: { size, grade } }
+}
+
+export const barCodeSuggestions = (): string[] =>
+  Object.keys(BAR_WEIGHT_LB_FT).map((s) => `${s}-60`)
+
+// ── Lengths ─────────────────────────────────────────────────────────────────
+// Accepted: 5-0, 7-6, 0-8.5, 5-6 1/2, 4'-6", 4' 6", 6", 8.5, 8 1/2.
+// A bare number is inches. Everything must land on a sixteenth of an inch.
+const INCH = String.raw`(\d+(?:\.\d+)?)(?:\s+(\d+)\/(\d+))?|(\d+)\/(\d+)`
+
+function inchesTo16(whole: string | undefined, num: string | undefined, den: string | undefined,
+  onlyNum?: string, onlyDen?: string): number | null {
+  const frac = (a: string, b: string) => (Number(a) * SIXTEENTHS_PER_INCH) / Number(b)
+  if (Number(onlyDen ?? den ?? 1) === 0) return null
+  const v = onlyNum !== undefined && onlyDen !== undefined
+    ? frac(onlyNum, onlyDen)
+    : Number(whole) * SIXTEENTHS_PER_INCH + (num !== undefined && den !== undefined ? frac(num, den) : 0)
+  // Number("8.5") * 16 is exact for any value that sits on a sixteenth.
+  return Number.isInteger(v) ? v : null
+}
+
+export function parseLength(text: string): Parsed<number> {
+  const t = text.trim().replace(/[′’]/g, "'").replace(/[″”]/g, '"')
+  if (!t) return { ok: false, error: 'Missing.' }
+  const off = { ok: false as const, error: `"${t}" is not on a 1/16 inch. Enter it to the nearest sixteenth.` }
+  const bad = { ok: false as const, error: `"${t}" is not a length. Use 5-6, 5'-6", 6" or inches.` }
+  let m = new RegExp(String.raw`^(\d+)\s*(?:'\s*-?|-)\s*(?:${INCH})\s*"?$`).exec(t)        // 5-6, 5'-6", 5' 6"
+  if (m) {
+    const inch = inchesTo16(m[2], m[3], m[4], m[5], m[6])
+    if (inch === null) return off
+    if (inch >= SIXTEENTHS_PER_FOOT) return { ok: false, error: `"${t}": inches must be under 12 after the feet.` }
+    return positive(Number(m[1]) * SIXTEENTHS_PER_FOOT + inch)
+  }
+  m = /^(\d+)\s*'$/.exec(t)                                                                // 5'
+  if (m) return positive(Number(m[1]) * SIXTEENTHS_PER_FOOT)
+  m = new RegExp(String.raw`^(?:${INCH})\s*(?:"|in\.?)?$`).exec(t)                         // 6", 8.5, 8 1/2
+  if (m) {
+    const inch = inchesTo16(m[1], m[2], m[3], m[4], m[5])
+    return inch === null ? off : positive(inch)
+  }
+  return bad
+}
+
+function positive(v: number): Parsed<number> {
+  return v > 0 ? { ok: true, value: v } : { ok: false, error: 'A length must be more than zero.' }
+}
+
+function inchText(rem16: number): string {
+  const whole = Math.floor(rem16 / SIXTEENTHS_PER_INCH)
+  let num = rem16 % SIXTEENTHS_PER_INCH, den = SIXTEENTHS_PER_INCH
+  if (num === 0) return String(whole)
+  while (num % 2 === 0) { num /= 2; den /= 2 }
+  return whole ? `${whole} ${num}/${den}` : `${num}/${den}`
+}
+
+/** Shop notation as written on Vista barlists: 5-6, 0-8 1/2. */
+export function formatShop(v16: number): string {
+  return `${Math.floor(v16 / SIXTEENTHS_PER_FOOT)}-${inchText(v16 % SIXTEENTHS_PER_FOOT)}`
+}
+
+/** 5'-6", 0'-8 1/2". */
+export function formatFeetInches(v16: number): string {
+  return `${Math.floor(v16 / SIXTEENTHS_PER_FOOT)}'-${inchText(v16 % SIXTEENTHS_PER_FOOT)}"`
+}
+
+// ── Shapes ──────────────────────────────────────────────────────────────────
+export type ShapeId = 'straight' | 'L' | 'U' | 'ring'
+export interface DimSpec { key: string; label: string; hint: string }
+export interface ShapeSpec {
+  id: ShapeId
+  name: string
+  bendType: string | null          // shop bend number printed on the list
+  search: string                   // what the bend-type search matches
+  dims: DimSpec[]
+  bends: 0 | 1 | 2 | null          // 90 degree bends with a verified deduction; null = no verified rule
+  verified: boolean
+  note: string
+}
+
+export const SHAPES: Record<ShapeId, ShapeSpec> = {
+  straight: {
+    id: 'straight', name: 'Straight', bendType: null, search: 'straight shear str', bends: 0, verified: true,
+    dims: [{ key: 'L', label: 'Length', hint: '5-0' }],
+    note: 'Cut length is the entered length.',
+  },
+  L: {
+    id: 'L', name: 'L bar (one 90° bend)', bendType: '1', search: '1 l bar right angle 90 hook', bends: 1, verified: true,
+    dims: [{ key: 'A', label: 'A leg', hint: '1-0' }, { key: 'B', label: 'B leg', hint: '4-0' }],
+    note: 'Cut length = A + B less the shop deduction for one 90° bend. Legs are out-to-out.',
+  },
+  U: {
+    id: 'U', name: 'U bar (two 90° bends)', bendType: '2', search: '2 u bar hairpin rack brace', bends: 2, verified: true,
+    dims: [{ key: 'A', label: 'A leg', hint: '1-0' }, { key: 'B', label: 'B body', hint: '2-5' },
+      { key: 'G', label: 'G leg', hint: '1-0' }],
+    note: 'Cut length = A + B + G less the shop deduction for two 90° bends. Legs are out-to-out.',
+  },
+  ring: {
+    id: 'ring', name: 'Circular hoop (preview only)', bendType: null, search: 'ring hoop circle circular tie', bends: null,
+    verified: false,
+    dims: [{ key: 'OD', label: 'Outside diameter', hint: '2-6' }, { key: 'LAP', label: 'Lap', hint: '3-0' }],
+    note: 'Not a verified shape yet: the drawing is a preview and the cut length must be entered by hand and reviewed.',
+  },
+}
+export const SHAPE_ORDER: ShapeId[] = ['straight', 'L', 'U', 'ring']
+
+export function searchShapes(q: string): ShapeSpec[] {
+  const t = q.trim().toLowerCase()
+  const all = SHAPE_ORDER.filter((s) => s !== 'straight').map((s) => SHAPES[s])
+  return t ? all.filter((s) => `${s.name} ${s.search}`.toLowerCase().includes(t)) : all
+}
+
+// ── Document ────────────────────────────────────────────────────────────────
+export interface Bar {
+  id: string
+  code: string                       // as typed, e.g. "3-60"
+  operation: 'shear' | 'bend'
+  qty: string                        // as typed
+  shape: ShapeId
+  dims: Record<string, string>       // as typed, by dimension key
+  manualCut: string                  // as typed; used only where no verified rule exists
+  structureId: string | null
+  unit?: string                      // the fabrication unit this bar belongs to, as the contractor labels it
+  description: string
+  mark: string
+  approved: boolean
+  approvedBy?: string
+  approvedAt?: string
+  proposedBy?: string                // set when another tool proposed this bar; never auto-approved
+}
+export interface Structure { id: string; name: string }
+export interface JobInfo {
+  customer: string; job_name: string; job_number: string; ship_to: string
+  reference: string; date: string; detailer: string; notes: string
+}
+/** What the detailer recorded about one fabrication unit. `type` and `dims`
+ *  are entered from the contractor's documents (never generated); the approval
+ *  stamp belongs to this unit alone. */
+export interface UnitInfo { type?: string; dims?: string; approvedBy?: string; approvedAt?: string }
+export interface BarlistDoc { schema: 1; job: JobInfo; structures: Structure[]; bars: Bar[]; unitInfo?: Record<string, UnitInfo> }
+
+export type UnitState = 'draft' | 'needs_review' | 'ready' | 'approved'
+export const UNIT_STATE_LABEL: Record<UnitState, string> = {
+  draft: 'Draft', needs_review: 'Needs review', ready: 'Ready to approve', approved: 'Approved',
+}
+/** A unit's state comes only from its own bars: approved when every one of
+ *  them is approved, ready when every one could be, otherwise held back. */
+export function unitState(bars: EvaluatedBar[]): UnitState {
+  const listed = bars.filter((e) => e.status !== 'draft')
+  if (!listed.length) return 'draft'
+  if (listed.every((e) => e.status === 'approved')) return 'approved'
+  if (listed.every((e) => canApprove(e))) return 'ready'
+  return listed.some((e) => e.status === 'needs_review' || e.status === 'incomplete') ? 'needs_review' : 'draft'
+}
+
+export const JOB_REQUIRED: (keyof JobInfo)[] = ['customer', 'job_name', 'job_number', 'ship_to']
+export const jobReady = (j: JobInfo): boolean => JOB_REQUIRED.every((k) => j[k].trim() !== '')
+
+let seq = 0
+export const newId = (p: string): string => `${p}_${Date.now().toString(36)}${(seq++).toString(36)}`
+
+export function emptyDoc(today: string): BarlistDoc {
+  return {
+    schema: 1, structures: [], bars: [],
+    job: { customer: '', job_name: '', job_number: '', ship_to: '', reference: '', date: today, detailer: '', notes: '' },
+  }
+}
+
+export function blankBar(prev?: Bar): Bar {
+  return {
+    id: newId('bar'), code: prev?.code ?? '', operation: 'shear', qty: '', shape: 'straight', dims: {}, manualCut: '',
+    structureId: prev?.structureId ?? null, unit: prev?.unit ?? '', description: '', mark: '', approved: false,
+  }
+}
+
+// ── Evaluation ──────────────────────────────────────────────────────────────
+export type BarStatus = 'draft' | 'incomplete' | 'needs_review' | 'validated' | 'approved'
+export const STATUS_LABEL: Record<BarStatus, string> = {
+  draft: 'Draft', incomplete: 'Incomplete', needs_review: 'Needs review', validated: 'Validated', approved: 'Approved',
+}
+export interface Issue { field: string; severity: 'error' | 'review'; message: string }
+export interface EvaluatedBar {
+  bar: Bar
+  spec: ShapeSpec
+  size: number | null
+  grade: number | null
+  qty: number | null
+  dims16: Record<string, number | null>     // parsed dimensions; null = missing or invalid
+  cut16: number | null
+  cutSource: 'calculated' | 'manual' | null
+  deduction16: number | null
+  cutPlain16: number | null                  // bent bars: the plain sum of the legs, for comparison
+  cutPending: boolean                        // the cut rule for this bar is not confirmed by the shop
+  unitWeight: number | null                  // lb/ft
+  weightEach: number | null                  // lb, one bar
+  weight: number | null                      // lb, the whole entry
+  weightFinal: boolean                       // false = estimate from a hand-entered cut length
+  issues: Issue[]
+  status: BarStatus
+}
+
+/** Pounds, rounded half-up to 0.01. Totals add the rounded entry weights, so a
+ *  printed total always equals the sum of the printed rows. */
+export function roundWeight(lb: number): number {
+  return Math.round((lb + Number.EPSILON) * 100) / 100
+}
+
+export function isUntouched(b: Bar): boolean {
+  return !b.code.trim() && !b.qty.trim() && !b.manualCut.trim() && !b.description.trim()
+    && Object.values(b.dims).every((v) => !v.trim())
+}
+
+export function evaluateBar(bar: Bar, rules: ShopRules = SHOP_CONFIRMED): EvaluatedBar {
+  const spec = SHAPES[bar.operation === 'shear' ? 'straight' : bar.shape === 'straight' ? 'U' : bar.shape]
+  const issues: Issue[] = []
+  const err = (field: string, message: string) => issues.push({ field, severity: 'error', message })
+  const review = (field: string, message: string) => issues.push({ field, severity: 'review', message })
+
+  const code = parseBarCode(bar.code)
+  if (!code.ok) err('code', code.error)
+  const size = code.ok ? code.value.size : null
+  const grade = code.ok ? code.value.grade : null
+
+  let qty: number | null = null
+  if (!bar.qty.trim()) err('qty', 'Quantity is missing.')
+  else if (!/^\d+$/.test(bar.qty.trim()) || Number(bar.qty) <= 0) err('qty', 'Quantity must be a whole number above zero.')
+  else qty = Number(bar.qty)
+
+  const dims16: Record<string, number | null> = {}
+  for (const d of spec.dims) {
+    const p = parseLength(bar.dims[d.key] ?? '')
+    dims16[d.key] = p.ok ? p.value : null
+    if (!p.ok) err(`dim.${d.key}`, `${d.label}: ${(bar.dims[d.key] ?? '').trim() ? p.error : 'missing.'}`)
+  }
+  const dimsDone = spec.dims.every((d) => dims16[d.key] !== null)
+
+  let cut16: number | null = null
+  let cutSource: EvaluatedBar['cutSource'] = null
+  let deduction16: number | null = null
+  let cutPlain16: number | null = null
+  let cutPending = false
+  if (spec.bends !== null) {
+    if (dimsDone && size !== null) {
+      deduction16 = spec.bends === 0 ? 0 : BEND_DEDUCT_16[spec.bends][size]
+      const sum = spec.dims.reduce((a, d) => a + (dims16[d.key] as number), 0)
+      if (sum - deduction16 <= 0) err('cut', 'These legs are shorter than the bend deduction: check the dimensions.')
+      else { cut16 = sum - deduction16; cutSource = 'calculated' }
+      // A leg shorter than the bend it starts cannot be made.
+      if (spec.bends > 0) {
+        cutPlain16 = sum
+        if (!rules.bentCut && cut16 !== null) {
+          cutPending = true
+          review('cut', `Cut length not confirmed: ${formatFeetInches(cut16)} with the bend deduction, ${formatFeetInches(sum)} as the plain sum of the legs. `
+            + 'The rule depends on the bend type and the shop\'s bend rules are still pending, so this bar cannot be approved for fabrication yet.')
+        }
+        const per = BEND_DEDUCT_16[1][size]
+        for (const d of spec.dims) {
+          if ((dims16[d.key] as number) < per * 2) review(`dim.${d.key}`, `${d.label} is very short for a #${size} bend: confirm it can be bent.`)
+        }
+      }
+    }
+  } else {
+    // No verified rule: a hand-entered cut length, always subject to review.
+    const p = parseLength(bar.manualCut)
+    if (p.ok) { cut16 = p.value; cutSource = 'manual' } else {
+      err('cut', bar.manualCut.trim() ? `Cut length: ${p.error}` : 'Cut length: enter it by hand (no verified rule for this shape).')
+    }
+    review('shape', `${spec.name}: geometry and cut length are not verified. It cannot be approved for fabrication.`)
+  }
+
+  const unitWeight = size !== null ? BAR_WEIGHT_LB_FT[size] : null
+  let weightEach: number | null = null, weight: number | null = null
+  if (cut16 !== null && unitWeight !== null) {
+    weightEach = roundWeight((cut16 / SIXTEENTHS_PER_FOOT) * unitWeight)
+    if (qty !== null) weight = roundWeight(qty * (cut16 / SIXTEENTHS_PER_FOOT) * unitWeight)
+  }
+
+  const hasError = issues.some((i) => i.severity === 'error')
+  const hasReview = issues.some((i) => i.severity === 'review')
+  const verified = spec.verified && cutSource === 'calculated' && !cutPending
+  let status: BarStatus
+  if (isUntouched(bar)) status = 'draft'
+  else if (hasError) status = 'incomplete'
+  else if (!verified || hasReview) status = 'needs_review'
+  else status = bar.approved ? 'approved' : 'validated'
+
+  return {
+    bar, spec, size, grade, qty, dims16, cut16, cutSource, deduction16, cutPlain16, cutPending, unitWeight, weightEach, weight,
+    weightFinal: verified && !hasError, issues, status,
+  }
+}
+
+/** True only when the bar's numbers are complete, verified and unflagged. */
+export const canApprove = (e: EvaluatedBar): boolean => e.status === 'validated' || e.status === 'approved'
+
+// ── Marks ───────────────────────────────────────────────────────────────────
+/** What makes two entries the same bar to the bender. */
+export function signature(e: EvaluatedBar): string | null {
+  if (e.size === null || e.grade === null || e.cut16 === null) return null
+  const dims = e.spec.dims.map((d) => `${d.key}=${e.dims16[d.key] ?? '?'}`).join(',')
+  return `${e.size}|${e.grade}|${e.spec.id}|${dims}|${e.cut16}`
+}
+
+/** Shop-style marks: bar size then a running number (401, 402 ... for #4).
+ *  Identical bars share a mark; a typed mark is always kept. */
+export function suggestMarks(evals: EvaluatedBar[]): Record<string, string> {
+  const out: Record<string, string> = {}
+  const bySig = new Map<string, string>()
+  const used = new Set(evals.map((e) => e.bar.mark.trim()).filter(Boolean))
+  const next: Record<number, number> = {}
+  for (const e of evals) {
+    const sig = signature(e)
+    if (!sig || e.size === null) continue
+    const typed = e.bar.mark.trim()
+    if (typed) { if (!bySig.has(sig)) bySig.set(sig, typed); continue }
+    let mark = bySig.get(sig)
+    if (!mark) {
+      do { next[e.size] = (next[e.size] ?? 0) + 1; mark = `${e.size}${String(next[e.size]).padStart(2, '0')}` } while (used.has(mark))
+      used.add(mark); bySig.set(sig, mark)
+    }
+    out[e.bar.id] = mark
+  }
+  return out
+}
+
+/** A mark used for two different bars: bar ids -> message. */
+export function markConflicts(evals: EvaluatedBar[]): Record<string, string> {
+  const seen = new Map<string, string | null>()
+  const clash = new Set<string>()
+  for (const e of evals) {
+    const m = e.bar.mark.trim()
+    if (!m) continue
+    const sig = signature(e)
+    if (seen.has(m) && seen.get(m) !== sig) clash.add(m)
+    else seen.set(m, sig)
+  }
+  const out: Record<string, string> = {}
+  for (const e of evals) {
+    const m = e.bar.mark.trim()
+    if (m && clash.has(m)) out[e.bar.id] = `Mark ${m} is used for a different bar elsewhere in this job.`
+  }
+  return out
+}
+
+// ── Totals ──────────────────────────────────────────────────────────────────
+export interface Totals {
+  final: number                     // validated + approved entries only
+  estimated: number                 // hand-entered cut lengths, not in `final`
+  pending: number                   // entries with no weight yet
+  bySize: Record<string, number>
+  byStructure: Record<string, number>
+  byGrade: Record<string, number>
+  straight: number
+  bent: number
+}
+
+export function totals(evals: EvaluatedBar[], structures: Structure[]): Totals {
+  const t: Totals = { final: 0, estimated: 0, pending: 0, bySize: {}, byStructure: {}, byGrade: {}, straight: 0, bent: 0 }
+  const name = (id: string | null) => structures.find((s) => s.id === id)?.name ?? 'Ungrouped'
+  const add = (o: Record<string, number>, k: string, v: number) => { o[k] = roundWeight((o[k] ?? 0) + v) }
+  for (const e of evals) {
+    if (e.status === 'draft') continue
+    if (e.weight === null) { t.pending += 1; continue }
+    if (!e.weightFinal) { t.estimated = roundWeight(t.estimated + e.weight); continue }
+    t.final = roundWeight(t.final + e.weight)
+    add(t.bySize, `#${e.size}`, e.weight)
+    add(t.byStructure, name(e.bar.structureId), e.weight)
+    add(t.byGrade, `Grade ${e.grade}`, e.weight)
+    if (e.spec.id === 'straight') t.straight = roundWeight(t.straight + e.weight)
+    else t.bent = roundWeight(t.bent + e.weight)
+  }
+  return t
+}
+
+export const formatWeight = (lb: number): string =>
+  lb.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })

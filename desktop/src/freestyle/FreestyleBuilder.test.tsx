@@ -1,0 +1,138 @@
+// @vitest-environment jsdom
+// The editor end to end with the server mocked: job first, then bars; the
+// preview follows every edit; nothing unverified can be approved.
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BarlistDoc } from './barModel'
+
+const api = vi.hoisted(() => ({
+  listJobs: vi.fn(), getJob: vi.fn(), createJob: vi.fn(), saveJob: vi.fn(), addRevision: vi.fn(), getRevision: vi.fn(), deleteJob: vi.fn(),
+}))
+vi.mock('./freestyleApi', () => api)
+
+import FreestyleBuilder from './FreestyleBuilder'
+
+const job = (doc: BarlistDoc, version: number, status = 'draft') => ({
+  id: 'fs_0123456789abcdef', title: doc.job.job_name, customer: doc.job.customer, job_number: doc.job.job_number, status, version,
+  doc, created_at: '2026-11-18T00:00:00+00:00', updated_at: '2026-11-18T00:00:00+00:00', updated_by: 'tester', revisions: [],
+})
+const type = (label: RegExp | string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const preview = () => within(screen.getByLabelText('Barlist preview'))
+
+async function newJob() {
+  render(<FreestyleBuilder onClose={() => {}} userName="tester" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'New barlist' }))
+  expect(screen.queryByLabelText('Bar entry')).toBeNull()                // bars wait for the job
+  type(/^Customer \*/, 'Synthetic Builders'); type(/^Job name/, 'Test Wall'); type(/^Job number/, 'T-1')
+  expect(screen.queryByRole('button', { name: '+ Add bar' })).toBeNull()
+  type(/^Ship-to/, '1 Example Way')
+  fireEvent.click(screen.getByRole('button', { name: '+ Add bar' }))
+}
+
+describe('FreestyleBuilder', () => {
+  beforeEach(() => {
+    api.listJobs.mockResolvedValue([])
+    api.createJob.mockImplementation(async (doc: BarlistDoc) => job(doc, 1))
+    api.saveJob.mockImplementation(async (_id: string, doc: BarlistDoc, v: number) => job(doc, v + 1))
+    api.addRevision.mockImplementation(async (_id: string, _kind: string, v: number) => job({ ...({} as BarlistDoc) }, v))
+  })
+  afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+  it('a straight 3-60 bar shows its length, weight last, and appears on the sheet at once', async () => {
+    await newJob()
+    type('Bar code', '3-60'); type('Quantity', '10')
+    expect(screen.queryByLabelText('A leg')).toBeNull()                  // no bend fields for a sheared bar
+    expect(screen.queryByTestId('fs-code-note')).toBeNull()               // 3-60 is a confirmed code
+    type('Shear length', '5-0')
+    expect(within(screen.getByLabelText('Live bar drawing')).getByText('5-0')).toBeTruthy()
+    expect(screen.getByTestId('fs-weight').textContent).toBe('18.80 lb')
+    expect(screen.getByTestId('fs-entry-status').textContent).toBe('Validated')
+    type('Description / placement', 'Verts')
+    for (const t of ['Synthetic Builders', '10', '#3', '5-0', 'Verts', '18.80 lb']) expect(preview().getAllByText(t).length).toBeGreaterThan(0)
+    type('Quantity', '20')
+    expect(preview().getAllByText('37.60 lb').length).toBeGreaterThan(0)   // quantity -> weight, no export needed
+  })
+
+  it('a U bar reveals only its dimensions and redraws as they are typed', async () => {
+    await newJob()
+    type('Bar code', '4-60'); type('Quantity', '2'); type('Operation', 'bend')
+    type('A leg', '1-0'); type('B body', '2-5')
+    const live = within(screen.getByLabelText('Live bar drawing'))
+    expect(live.getByText('?')).toBeTruthy()                             // G is still missing, and says so
+    expect(screen.getByTestId('fs-weight').textContent).toBe('pending')
+    type('G leg', '1-0')
+    expect(live.queryByText('?')).toBeNull()
+    expect(screen.getByTestId('fs-weight').textContent).toBe('5.68 lb (estimate, needs review)')
+    expect(screen.getByText(/less 2" bend deduction/)).toBeTruthy()
+    // the shop has not confirmed the bent-bar rule: both lengths show and approval is blocked
+    expect(screen.getByTestId('fs-cut-pending').textContent).toMatch(/4'-5" as the plain sum: not confirmed/)
+    expect(screen.getByTestId('fs-entry-status').textContent).toBe('Needs review')
+    expect((screen.getByLabelText('Approved for fabrication') as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Approve barlist' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByTestId('fs-code-note').textContent).toMatch(/Only 3-60 is confirmed/)   // 4-60 is not in the confirmed catalog yet
+  })
+
+  it('an unverified shape can be previewed but not approved, and blocks approving the barlist', async () => {
+    await newJob()
+    type('Bar code', '5-60'); type('Quantity', '8'); type('Operation', 'bend'); type('Bend type', 'ring')
+    type('Outside diameter', '2-6'); type('Lap', '3-0'); type(/^Cut length/, '10-10')
+    expect(screen.getByTestId('fs-entry-status').textContent).toBe('Needs review')
+    expect((screen.getByLabelText('Approved for fabrication') as HTMLInputElement).disabled).toBe(true)
+    expect(screen.getByTestId('fs-weight').textContent).toMatch(/estimate, needs review/)
+    expect((screen.getByRole('button', { name: 'Approve barlist' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(preview().getByText('NEEDS REVIEW')).toBeTruthy()
+  })
+
+  it('adds, duplicates and deletes bars, undoes, and saves the job by itself', async () => {
+    await newJob()
+    type('Bar code', '3-60'); type('Quantity', '4'); type('Shear length', '6-0')
+    fireEvent.submit(screen.getByLabelText('Bar entry'))                 // Enter: next bar, same code
+    expect((screen.getByLabelText('Bar code') as HTMLInputElement).value).toBe('3-60')
+    const rows = () => screen.getAllByRole('row').length - 1
+    expect(rows()).toBe(2)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Duplicate bar 3-60' })[0])
+    expect(rows()).toBe(3)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Delete bar 3-60' })[0])
+    expect(rows()).toBe(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(rows()).toBe(3)
+    await waitFor(() => expect(api.createJob).toHaveBeenCalledTimes(1), { timeout: 3000 })
+    expect(api.createJob.mock.calls[0][0].job.customer).toBe('Synthetic Builders')
+    await waitFor(() => expect(screen.getByTestId('fs-save').textContent).toMatch(/^Saved/))
+  })
+
+  it('review reasons sit behind one indicator, and a unit is approved on its own', async () => {
+    await newJob()
+    type('Bar code', '3-60'); type('Quantity', '4'); type('Shear length', '6-0'); type('Unit', 'DI-1')
+    expect(screen.getByTestId('fs-why').textContent).toMatch(/How this bar is calculated/)     // nothing to review
+    expect(screen.getByTestId('fs-unit-state-DI-1').textContent).toBe('Ready to approve')
+    fireEvent.submit(screen.getByLabelText('Bar entry'))
+    type('Bar code', '4-60'); type('Quantity', '2'); type('Operation', 'bend'); type('A leg', '1-0'); type('B body', '2-5'); type('G leg', '1-0')
+    type('Unit', 'DI-2')
+    const why = screen.getByTestId('fs-why')
+    expect(why.querySelector('summary')!.textContent).toMatch(/Needs review.*two possible lengths/)
+    expect(why.textContent).toMatch(/cannot be approved for fabrication yet/)                  // the full reason is there on request
+    expect(screen.getByTestId('fs-unit-state-DI-2').textContent).toBe('Needs review')
+    const approve = screen.getAllByRole('button', { name: 'Approve unit' })
+    expect(approve.map((b) => (b as HTMLButtonElement).disabled)).toEqual([false, true])        // DI-1 can be approved, DI-2 cannot
+    fireEvent.click(approve[0])
+    expect(screen.getByTestId('fs-unit-state-DI-1').textContent).toBe('Approved')
+    expect(screen.getByTestId('fs-unit-state-DI-2').textContent).toBe('Needs review')
+    expect((screen.getByRole('button', { name: 'Approve barlist' }) as HTMLButtonElement).disabled).toBe(true)
+    // the approved unit gets its own immutable snapshot, labelled with the unit; the other unit gets none
+    await waitFor(() => expect(api.addRevision).toHaveBeenCalledTimes(1), { timeout: 3000 })
+    expect(api.addRevision.mock.calls[0].slice(1)).toEqual(['unit_approved', 1, 'DI-1'])
+    const savedDoc = (api.createJob.mock.calls[0]?.[0] ?? api.saveJob.mock.calls.at(-1)?.[1]) as BarlistDoc
+    expect(savedDoc.bars.filter((b) => b.unit === 'DI-1').every((b) => b.approved)).toBe(true)
+    expect(savedDoc.bars.filter((b) => b.unit === 'DI-2').some((b) => b.approved)).toBe(false)
+  })
+
+  it('editing an approved bar withdraws the approval', async () => {
+    await newJob()
+    type('Bar code', '3-60'); type('Quantity', '4'); type('Shear length', '6-0')
+    fireEvent.click(screen.getByLabelText('Approved for fabrication'))
+    expect(screen.getByTestId('fs-entry-status').textContent).toBe('Approved')
+    type('Shear length', '6-6')
+    expect(screen.getByTestId('fs-entry-status').textContent).toBe('Validated')
+  })
+})
