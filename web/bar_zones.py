@@ -1149,7 +1149,7 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_gt3top_verticals",   "VB"): {"*": ("wall_vert", "verts #5 @6\" oc, straight (DRAFT)")},
         ("rule_gt3top_horizontals", "HW"): {"*": None},
         ("rule_gt3top_horizontals", "HL"): {"*": ("wall_horiz", "length-wall horiz #5 @6\" oc")},
-        # GT3's curb vertical is withheld on a top (extended wall vertical): no row
+        ("rule_gt3top_curb",        "CV"): {"*": ("curb_bar", "curb vert @6\" oc, straight (DRAFT)")},
         ("rule_gt3top_curb",        "CL"): {"*": ("curb_long", "curb longitudinals (DRAFT)")},
     },
     "GT4 Inlet Top": {
