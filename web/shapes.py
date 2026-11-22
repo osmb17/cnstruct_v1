@@ -374,19 +374,16 @@ def shape_segments(shape: str) -> list[dict]:
         segs.append(_ln(44, 29, 44, 10))   # step riser
 
     elif shape == "Z":
-        # Bend type 30 — double-angled offset (Z) bar, per the type 30 chart
-        # sketch: B diagonal down, C flat run, D diagonal down to the far end.
-        # H = the vertical step over C, K = the step at the D end, O = overall.
+        # Z-bar: two parallel legs joined by an inclined leg, the way the bar
+        # reads in Section B-B (bend type 16, OL/GOL floor bar) and on the
+        # cage Z rack brace (type 30): a literal Z. Unlettered (Z is not in
+        # LETTERED_SHAPES); the two types letter their legs differently.
         xl, xr = m + 4, W - m - 4
-        yt, yb = m + 5, H - m - 8
-        step = 14.0
-        x1 = xl + 22           # bottom of the B diagonal (point C)
-        x2 = xr - 24           # start of the D diagonal (point K)
-        segs.append(_ln(xl, yt, x1, yt + step))    # B — left diagonal down
-        segs.append(_ln(x1, yt + step, x2, yt + step))  # C — flat run
-        segs.append(_ln(x2, yt + step, xr, yb))    # D — right diagonal down
-        segs.append(_ln(x1, yt + step - 9, x1, yt + step))   # H — step tick
-        segs.append(_ln(x2, yt + step, x2, yt + step + 9))   # K — tail tick
+        yt, yb = m + 4, H - m - 4
+        xd0, xd1 = xr - 22, xl + 22           # inclined leg, top-right to bottom-left
+        segs.append(_ln(xl, yt, xd0, yt))      # top leg
+        segs.append(_ln(xd0, yt, xd1, yb))     # inclined leg
+        segs.append(_ln(xd1, yb, xr, yb))      # bottom leg
 
     elif shape == "T2":
         # Closed rectangular hoop with a short hook tab inside the top-right
@@ -475,7 +472,7 @@ def _svg_fallback(shape: str) -> str:
 # bend type we have a file for, with no per-shape reconciliation needed.
 #
 # Keyed by BEND TYPE (the number in the Bend # column), not by shape name.
-_FIGURE_RE = re.compile(r"^Type(\d+)\.png$")
+_FIGURE_RE = re.compile(r"^Type(\d+)\.(?:png|svg)$")
 
 # Figures for shapes that have no numeric bend type, so no Type<N>.png. Keyed by
 # shape name; the value is a filename in static/shapes. An explicit dict rather
@@ -508,7 +505,7 @@ FIGURE_WINS_OVER_VECTOR: tuple[str, ...] = ("0", "0B")
 
 
 FIGURE_LETTERS_DRAWN: tuple[str, ...] = (
-    "1", "2", "8", "10", "11", "13", "17", "S6", "T14",
+    "1", "2", "8", "10", "11", "13", "16", "17", "S6", "T14",
 )
 
 
@@ -525,6 +522,11 @@ BEND_FIGURE_ANCHORS: dict[str, dict[str, tuple[float, float]]] = {
     "1":  {"A": (0.085, 0.20), "J": (0.29, 0.46), "B": (0.50, 0.79), "G": (0.90, 0.22)},
     # Staple / U-bar.
     "2":  {"A": (0.16, 0.36), "B": (0.50, 0.77), "G": (0.82, 0.36)},
+    # Section B-B Z-bar (Type16.svg): C top leg, D inclined, E bottom leg,
+    # H the run of D, K its rise. Letter centres read off the SVG's own
+    # coordinates (330 x 205), so they are exact rather than read by eye.
+    "16": {"C": (0.455, 0.137), "D": (0.645, 0.478), "E": (0.818, 0.780),
+           "H": (0.561, 0.868), "K": (0.121, 0.488)},
     # Square U (B, C, D), drawn open at the top with the letters inside.
     "17": {"B": (0.335, 0.37), "C": (0.50, 0.82), "D": (0.665, 0.37)},
     # Straight bar with an angled hook at each end (box culvert A/E bars).
@@ -566,9 +568,9 @@ BEND_FIGURE_ANCHORS: dict[str, dict[str, tuple[float, float]]] = {
 def bend_figure_types() -> list[str]:
     """Bend-type numbers that have a ready-made figure, low to high."""
     nums = []
-    for p in _SHAPES_DIR.glob("Type*.png"):
+    for p in _SHAPES_DIR.glob("Type*.*"):
         m = _FIGURE_RE.match(p.name)
-        if m:
+        if m and m.group(1) not in nums:      # a .svg and a .png: one figure
             nums.append(m.group(1))
     keys = sorted(nums, key=int)
     # Shape-keyed figures ride the same list and the same endpoint. A key can
@@ -595,6 +597,12 @@ def bend_figure_versions() -> dict[str, str]:
     return out
 
 
+def figure_media_type(data: bytes) -> str:
+    """image/svg+xml for an SVG figure, else image/png."""
+    head = data[:256].lstrip()
+    return "image/svg+xml" if head.startswith((b"<svg", b"<?xml")) else "image/png"
+
+
 def bend_figure_bytes(bend_type: str) -> bytes | None:
     """PNG bytes for a bend type's figure, or None if there is no file.
 
@@ -608,7 +616,10 @@ def bend_figure_bytes(bend_type: str) -> bytes | None:
         # from the caller, so the key being arbitrary text is harmless.
         name = SHAPE_FIGURE_FILES[bend_type]
     elif bend_type.isdigit():
-        name = f"Type{bend_type}.png"
+        # A drawn SVG beats the PNG of the same type: it is vector line art
+        # that stays sharp at any size (Type16.svg, the Section B-B Z-bar).
+        svg = f"Type{bend_type}.svg"
+        name = svg if (_SHAPES_DIR / svg).is_file() else f"Type{bend_type}.png"
     else:
         return None
     path = _SHAPES_DIR / name

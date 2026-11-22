@@ -885,7 +885,7 @@ def bend_shapes(request: Request, response: Response) -> Any:
 
 @app.get("/api/bend-figure/{bend_type}")
 def bend_figure(bend_type: str, request: Request, v: str = "") -> Response:
-    """The bar-bend chart figure for one bend type, as a PNG.
+    """The bar-bend chart figure for one bend type, as a PNG (or SVG).
 
     Fetched lazily when a row is expanded rather than bundled into
     /api/bend-shapes: there are 20 of these and they total roughly 800KB, so
@@ -909,7 +909,7 @@ def bend_figure(bend_type: str, request: Request, v: str = "") -> Response:
     headers = {"Cache-Control": cache, "ETag": etag}
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=headers)
-    return Response(content=png, media_type="image/png", headers=headers)
+    return Response(content=png, media_type=_shapes.figure_media_type(png), headers=headers)
 
 
 def _render_iso(template_name: str, params_raw: dict[str, Any]) -> bytes | None:
