@@ -139,3 +139,46 @@ def test_height_cap_floor_is_junction_only():
     assert detail_max_height_in("Box Culvert", 20, 30) == 4.0
     # A floor never lowers a taller cap.
     assert detail_max_height_in(JUNCTION, 4, 0) == 3.9
+
+
+# ── No inputs block on any barlist (Dane 2026-11-20) ─────────────────────────
+# "Let's also get rid of the this info in the corner of the page ... All the
+# info under g2 expanded inlet top and above mark size qty length and shape."
+# The owner applied it to every structure's barlist.
+
+@pytest.mark.parametrize("name", ["G2 Expanded Inlet Top", "Box Culvert", "Straight Headwall", JUNCTION])
+def test_page_one_has_no_inputs_block(name):
+    pypdf = pytest.importorskip("pypdf")
+    from web.pdf_gen import make_pdf
+    t = TEMPLATE_REGISTRY[name]
+    raw = {f.name: f.default for f in t.inputs if f.default is not None}
+    if name == JUNCTION:
+        raw.update(DANE_0914)
+    with contextlib.redirect_stdout(io.StringIO()):
+        bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+        pdf = make_pdf(bars, t.name, {"Project": "T"}, raw, t)
+    page1 = pypdf.PdfReader(io.BytesIO(pdf)).pages[0].extract_text().upper()
+    head, _, _ = page1.partition("MARK")
+    for label in ("X EXT", "Y EXT", "H ADJ", "GUT", "NUMBER OF", "DIMENSIONS", "COMPUTED", "GRATE TYPE"):
+        assert label not in head, (name, label)
+    assert "MARK" in page1 and "QTY" in page1                    # the table is still there
+
+
+# ── Bend type column (Dane 2026-11-21: "It's also not showing what bend type") ──
+# The PDF printed only a rule's explicit bend_type, so L, U and S6 rows came out
+# blank while the app showed 8 / 2 / S6. It now prints what the app prints.
+
+def test_pdf_bend_column_matches_the_app():
+    pypdf = pytest.importorskip("pypdf")
+    from web.pdf_gen import make_pdf
+    from web.shapes import bend_num
+    t = TEMPLATE_REGISTRY["G2 Inlet Top"]
+    raw = {f.name: f.default for f in t.inputs if f.default is not None}
+    with contextlib.redirect_stdout(io.StringIO()):
+        bars = generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
+        pdf = make_pdf(bars, t.name, {"Project": "T"}, raw, t)
+    text = " ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(pdf)).pages)
+    shown = {bend_num(b) for b in bars if bend_num(b)}
+    assert any(not (b.bend_type or "").strip() and bend_num(b) for b in bars)   # the case that was blank
+    for code in shown:
+        assert code in text, code

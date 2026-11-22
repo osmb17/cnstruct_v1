@@ -85,17 +85,14 @@ def test_d81_summary_has_both_b_legs():
     ("Double Box Culvert", ["ROOF T1", "WALL T2", "INVERT T3",
                             "B OUTER WALL", "B CENTER WALL"]),
 ])
-def test_pdf_page1_prints_the_chart(client, name, labels):
-    text = _page1_text(client, name)
+def test_pdf_page1_no_longer_prints_the_chart(client, name, labels):
+    """The chart left page 1 with the rest of the dimensions section on
+    2026-11-20 (Dane: everything between the title and the bar table; the
+    owner applied it to every structure, this chart included). The lookups
+    above still pin its values for the app and the bar rules."""
+    head = _page1_text(client, name).partition("MARK")[0]
     for label in labels:
-        assert label in text, f"{name}: {label} missing from page 1"
-
-
-def test_pdf_page1_values_box_culvert_default(client):
-    """S=8', H=6', cover 10': T1 9 1/2", T2 8 1/2", T3 8 1/2", B 3'-7"."""
-    text = _page1_text(client, "Box Culvert")
-    for v in ("0'-9 1/2\"", "0'-8 1/2\"", "3'-7\""):
-        assert v in text
+        assert label not in head, f"{name}: {label} still on page 1"
 
 
 def test_other_templates_get_no_chart(client):

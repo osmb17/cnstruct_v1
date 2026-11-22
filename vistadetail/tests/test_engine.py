@@ -3239,6 +3239,21 @@ def _g2exptop_bars(raw_overrides):
     return generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
 
 
+def _aw(bar):
+    """(A, B) as the rule wrote them. Since 2026-11-20 every right-angle L
+    prints as Dane's type 17 (B short, C long); the gold sheets these tests
+    pin were written in the rule's A/B order, which the bar still carries."""
+    from vistadetail.engine.bend_types import l_legs_as_written
+    a, b = l_legs_as_written(bar)
+    return a, b
+
+
+def _one_aw(bars, src, leg_a):
+    found = [b for b in bars if b.source_rule == src and _aw(b)[0] == leg_a]
+    assert len(found) == 1, f"{src} A={leg_a}: {len(found)} rows"
+    return found[0]
+
+
 def _g2exptop_one(bars, src, **match):
     found = [b for b in bars if b.source_rule == src
              and all(getattr(b, k) == v for k, v in match.items())]
@@ -3283,7 +3298,7 @@ class TestG2ExpTopDaneRedraftGold:
         """Box <= 8' (Table C lower row): 56 x #5 L, 0'-10\" foot + 4'-6\" (H+6)."""
         b = self._one(bars, "rule_g2exptop_verticals", shape="L")
         assert (b.size, b.qty) == ("#5", 56)
-        assert (b.leg_a_in, b.leg_b_in) == (pytest.approx(10.0), pytest.approx(54.0))
+        assert _aw(b) == (pytest.approx(10.0), pytest.approx(54.0))
         assert b.length_in == pytest.approx(64.0)
 
     def test_grate_verts_straight_unmarked(self, bars):
@@ -3308,15 +3323,15 @@ class TestG2ExpTopDaneRedraftGold:
 
     def test_right_angle_l1(self, bars):
         """RA1: 15 x #5 L, deck = gut 2'-5\", vert = H - 2\" (Ds 8 J rule)."""
-        b = self._one(bars, "rule_g2exptop_right_angle", leg_a_in=29.0)
+        b = _one_aw(bars, "rule_g2exptop_right_angle", 29.0)
         assert b.qty == 15
-        assert b.leg_b_in == pytest.approx(46.0)
+        assert _aw(b)[1] == pytest.approx(46.0)
 
     def test_right_angle_l2(self, bars):
         """RA2: 30 x #5 L, deck = T 0'-10\", vert = H - 2\" (Ds 8 J rule)."""
-        b = self._one(bars, "rule_g2exptop_right_angle", leg_a_in=10.0)
+        b = _one_aw(bars, "rule_g2exptop_right_angle", 10.0)
         assert b.qty == 30
-        assert b.leg_b_in == pytest.approx(46.0)
+        assert _aw(b)[1] == pytest.approx(46.0)
 
     def test_reg_hoops(self, bars):
         """HP1: 15 x #5 S6, stock 2 x gut + 11.5 = 5'-9 1/2\"."""
@@ -3369,7 +3384,7 @@ class TestG2ExpTopDs8JGold:
         """mk 505: 50 x #6 L, 0'-10\" + 2'-10\"."""
         b = self._one(bars, "rule_g2exptop_verticals", shape="L")
         assert (b.size, b.qty) == ("#6", 50)
-        assert (b.leg_a_in, b.leg_b_in) == (pytest.approx(10.0), pytest.approx(34.0))
+        assert _aw(b) == (pytest.approx(10.0), pytest.approx(34.0))
 
     def test_grate_verts(self, bars):
         """mk S500: 16 x #6 straight 2'-10\"."""
@@ -3391,15 +3406,15 @@ class TestG2ExpTopDs8JGold:
 
     def test_right_angle_l1(self, bars):
         """mk 503: deck 2'-5\", vert 1'-8\" (H - 2\")."""
-        b = self._one(bars, "rule_g2exptop_right_angle", leg_a_in=29.0)
-        assert b.leg_b_in == pytest.approx(20.0)
+        b = _one_aw(bars, "rule_g2exptop_right_angle", 29.0)
+        assert _aw(b)[1] == pytest.approx(20.0)
         assert b.qty == 16
 
     def test_right_angle_l2(self, bars):
         """mk 504 (RA): 30 x 0'-10\" + 1'-8\"."""
-        b = self._one(bars, "rule_g2exptop_right_angle", leg_a_in=10.0)
+        b = _one_aw(bars, "rule_g2exptop_right_angle", 10.0)
         assert b.qty == 30
-        assert b.leg_b_in == pytest.approx(20.0)
+        assert _aw(b)[1] == pytest.approx(20.0)
 
     def test_notched_hoops(self, bars):
         """mk 502: 30 x T14, B 0'-4\" C 0'-10\" D 0'-8\" E 1'-1\" F 0'-6\" G 0'-5\".
@@ -5956,10 +5971,10 @@ class TestG2StandardGoldDs400:
         rows = _g2_std_bars(x_int, h_in, 9, "Type 24")
         v1 = _g2_vert(rows, "V1")
         v2 = _g2_vert(rows, "V2")
-        assert v1.leg_b_in == pytest.approx(h_in + 15.0), f"{tag} V1 wall leg"
-        assert v2.leg_b_in == pytest.approx(h_in + 5.0), f"{tag} V2 wall leg"
-        assert v1.leg_a_in == pytest.approx(12.0)
-        assert v2.leg_a_in == pytest.approx(12.0)
+        assert _aw(v1)[1] == pytest.approx(h_in + 15.0), f"{tag} V1 wall leg"
+        assert _aw(v2)[1] == pytest.approx(h_in + 5.0), f"{tag} V2 wall leg"
+        assert _aw(v1)[0] == pytest.approx(12.0)
+        assert _aw(v2)[0] == pytest.approx(12.0)
 
     def test_hoops(self, tag, x_int, h_in):
         """Hoop L1 = X_int + T - grate - 5, qty CEIL(y_bar/5); 9/9 sheets."""
@@ -6024,8 +6039,8 @@ class TestG2StandardGoldGrate18:
 
     def test_vertical_legs(self, h_in):
         rows = _g2_std_bars(36, h_in, 9, "Type 18", pipes=2)
-        assert _g2_vert(rows, "V1").leg_b_in == pytest.approx(h_in + 15.0)
-        assert _g2_vert(rows, "V2").leg_b_in == pytest.approx(h_in + 5.0)
+        assert _aw(_g2_vert(rows, "V1"))[1] == pytest.approx(h_in + 15.0)
+        assert _aw(_g2_vert(rows, "V2"))[1] == pytest.approx(h_in + 5.0)
 
     def test_h_independent_families(self, h_in):
         """Hoops, right angles, A/B and the top-2ft course are H-independent:
@@ -6127,8 +6142,8 @@ class TestG2InletTopVerticalsAndRA:
     def test_inside_vert_has_10in_tail_and_h_plus_1ft_body(self, bars):
         v1 = next(b for b in bars if b.source_rule == "rule_g2top_verticals"
                   and b.shape == "L")
-        assert v1.leg_a_in == pytest.approx(10.0)
-        assert v1.leg_b_in == pytest.approx(96.0)      # H + 12"
+        assert _aw(v1)[0] == pytest.approx(10.0)
+        assert _aw(v1)[1] == pytest.approx(96.0)      # H + 12"
         assert v1.length_in == pytest.approx(104.5)    # 10 + 96 - 1.5 bend
         assert v1.qty == 28
 
@@ -6169,29 +6184,29 @@ class TestG2RightAngleShortWall:
     def test_uncapped_wall_keeps_2_5_x_l1(self):
         """X_int=72 -> L1=4'-4", 1.5xL1=6'-6"; a 7'-0" wall clears it."""
         ra = self._std_ra(72, 84)
-        assert ra.leg_a_in == pytest.approx(52.0)      # top leg = L1
-        assert ra.leg_b_in == pytest.approx(78.0)      # 1.5 x L1
+        assert _aw(ra)[0] == pytest.approx(52.0)      # top leg = L1
+        assert _aw(ra)[1] == pytest.approx(78.0)      # 1.5 x L1
         assert ra.length_in == pytest.approx(130.0)
 
     def test_short_wall_cuts_vertical_to_h_minus_2(self):
         """Same box on a 4'-0" wall: vertical leg is 3'-10", top leg unchanged."""
         ra = self._std_ra(72, 48)
-        assert ra.leg_a_in == pytest.approx(52.0)      # top leg still L1
-        assert ra.leg_b_in == pytest.approx(46.0)      # 48 - 2
+        assert _aw(ra)[0] == pytest.approx(52.0)      # top leg still L1
+        assert _aw(ra)[1] == pytest.approx(46.0)      # 48 - 2
         assert ra.length_in == pytest.approx(98.0)
 
     def test_boundary_is_strict(self):
         """ds400.ex2: H = 1.5 x L1 exactly, and the gold prints no cap."""
         ra = self._std_ra(60, 60)                      # L1=40, 1.5xL1=60, H=60
-        assert ra.leg_b_in == pytest.approx(60.0)
+        assert _aw(ra)[1] == pytest.approx(60.0)
         assert ra.length_in == pytest.approx(100.0)    # 2.5 x L1, per the sheet
 
     def test_vertical_never_exceeds_wall(self):
         """Sweep the boundary: the leg tracks 1.5xL1, then the wall."""
         for h_in in (24.0, 48.0, 72.0, 78.0, 96.0):
             ra = self._std_ra(72, h_in)
-            assert ra.leg_b_in <= h_in, f"H={h_in}"
-            assert ra.leg_b_in == pytest.approx(min(78.0, h_in - 2.0)
+            assert _aw(ra)[1] <= h_in, f"H={h_in}"
+            assert _aw(ra)[1] == pytest.approx(min(78.0, h_in - 2.0)
                                                 if h_in < 78.0 else 78.0)
 
     def test_expanded_box_caps_both_directions(self):
