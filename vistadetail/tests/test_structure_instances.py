@@ -246,3 +246,46 @@ def test_legacy_single_instance_save_is_unchanged(client, tmp_path):
     a = _save(client, run)
     assert _save(client, run, {"wall_height_ft": 6}) == a
     assert len(_rows(tmp_path)) == 1
+
+
+NO_JOB = {"Project": "", "Job #": "", "Detailer": ""}
+
+
+def test_assign_job_names_unnamed_structures_and_keeps_approval(client, tmp_path):
+    run = _generate(client)
+    rid = _save(client, run, job=NO_JOB)
+    body = {"template": TEMPLATE, "inputs": {}, "job_info": NO_JOB, "bars": run["bars"],
+            "edited_by": "QA", "source_run_id": run["source_run_id"],
+            "source_input_revision": run["source_input_revision"],
+            "mark_count": run["mark_count"], "total_bars": run["total_bars"],
+            "total_weight_lb": run["total_weight_lb"], "run_id": rid}
+    assert client.post("/api/history/approve", json=body).status_code == 200
+    r = client.post("/api/history/assign-job",
+                    json={"run_ids": [rid], "project": " North\tlot ", "job_number": "J-7"})
+    assert r.status_code == 200, r.text
+    assert r.json()["project"] == "North lot"               # one clean line
+    loaded = client.get(f"/api/history/{rid}").json()
+    assert (loaded["job_info"]["Project"], loaded["job_info"]["Job #"]) == ("North lot", "J-7")
+    assert loaded["approved"]["status"] == "current"        # naming never touches the approval
+
+
+def test_assign_job_never_moves_a_named_structure(client, tmp_path):
+    run = _generate(client)
+    named = _save(client, run)                              # JOB: already in a job
+    unnamed = _save(client, _generate(client, {"wall_height_ft": 5}), job=NO_JOB,
+                    inputs={"wall_height_ft": 5})
+    before = _rows(tmp_path)
+    r = client.post("/api/history/assign-job",
+                    json={"run_ids": [unnamed, named], "project": "Elsewhere"})
+    assert r.status_code == 409, r.text
+    assert _rows(tmp_path) == before                        # all or nothing: the unnamed one is untouched too
+
+
+def test_assign_job_needs_a_name_and_real_runs(client):
+    rid = _save(client, _generate(client), job=NO_JOB)
+    assert client.post("/api/history/assign-job",
+                       json={"run_ids": [rid], "project": "  ", "job_number": ""}).status_code == 422
+    assert client.post("/api/history/assign-job",
+                       json={"run_ids": [rid, rid], "project": "P"}).status_code == 422
+    assert client.post("/api/history/assign-job",
+                       json={"run_ids": [424242], "project": "P"}).status_code == 404

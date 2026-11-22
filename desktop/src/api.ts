@@ -1682,6 +1682,18 @@ export async function setStructureMeta(runId: number, meta: StructureMeta): Prom
   if (!res.ok) throw await apiError(res)
 }
 
+// Name unnamed saved structures (no Project and no Job # yet) so they can be
+// exported together as one job. The server refuses a structure that already
+// belongs to a job, so this never moves work between jobs.
+export async function assignJob(runIds: number[], project: string, jobNumber: string): Promise<void> {
+  const res = await fetch(`${BASE}/api/history/assign-job`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ run_ids: runIds, project, job_number: jobNumber }),
+  })
+  if (!res.ok) throw await apiError(res)
+}
+
 // "Add another instance": a new saved structure of the same template in the
 // same job, with copied inputs and no approval. Returns the new run id.
 export async function duplicateStructure(runId: number): Promise<number> {
