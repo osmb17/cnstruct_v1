@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RecentJob } from '../lib/recentJobs'
 import { relativeTime, savedDate } from '../lib/recentJobs'
+import { ProJobRows, type ProJobsState } from './ProJobsTray'
+import { listJobs as listBarlists, type JobSummary } from '../freestyle/freestyleApi'
 
 interface Props {
   jobs: RecentJob[]
@@ -10,12 +12,19 @@ interface Props {
   onAllJobs: () => void
   /** Work started and not saved; it is listed in Saved Jobs. */
   unfinished?: number
+  /** Takeoff jobs in the same menu (one job history, owner 2026-11-22). */
+  takeoff?: { state: ProJobsState; takeoffVisible: boolean; onOpen: (jobId: string) => void }
+  /** Bar Entry barlists in the same menu (staff only). */
+  barEntry?: { onOpen: (jobId: string) => void; onAll: () => void }
 }
 
 // Top-bar "Recent" button + dropdown (desktop, Classic). The list itself is
 // ranked by lib/recentJobs; this component only renders and handles focus.
-export default function RecentJobsMenu({ jobs, currentId, onOpenMenu, onOpenJob, onAllJobs, unfinished = 0 }: Props) {
+export default function RecentJobsMenu({ jobs, currentId, onOpenMenu, onOpenJob, onAllJobs, unfinished = 0, takeoff, barEntry }: Props) {
   const [open, setOpen] = useState(false)
+  const [barlists, setBarlists] = useState<JobSummary[] | null>(null)
+  const running = takeoff?.state.running.length ?? 0
+  const sectioned = !!(takeoff || barEntry)
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
 
@@ -35,6 +44,8 @@ export default function RecentJobsMenu({ jobs, currentId, onOpenMenu, onOpenJob,
     setOpen(next)
     if (next) {
       onOpenMenu()
+      takeoff?.state.refresh()
+      if (barEntry) listBarlists().then(setBarlists).catch(() => setBarlists([]))
       requestAnimationFrame(() => items()[0]?.focus())
     }
   }
@@ -64,16 +75,24 @@ export default function RecentJobsMenu({ jobs, currentId, onOpenMenu, onOpenJob,
       {/* A bare clock (owner sketch 2026-11-07): no box, no label on screen;
           the accessible name still says what it is. */}
       <button ref={button} type="button" className="recent-jobs-btn recent-jobs-icon" onClick={toggle}
-        aria-haspopup="menu" aria-expanded={open} aria-label="Recent jobs" title="Recent jobs">
+        aria-haspopup="menu" aria-expanded={open} aria-label="Recent jobs"
+        title={running ? `Job history: ${running} Takeoff job${running > 1 ? 's' : ''} running` : sectioned ? 'Job history' : 'Recent jobs'}>
         <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor"
           strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="8" cy="8" r="6.2" />
           <path d="M8 4.6V8l2.4 1.5" />
         </svg>
-        {unfinished > 0 && <span className="recent-jobs-dot" aria-hidden="true" />}
+        {running > 0 && <span className="pro-jobs-count">{running}</span>}
+        {unfinished > 0 && !running && <span className="recent-jobs-dot" aria-hidden="true" />}
       </button>
       {open && (
-        <div className="recent-jobs-menu" role="menu" aria-label="Recent jobs">
+        <div className={'recent-jobs-menu' + (sectioned ? ' job-history-menu' : '')} role="menu" aria-label="Recent jobs">
+          {takeoff && (<>
+            <div className="job-history-head">Takeoff</div>
+            <ProJobRows state={takeoff.state} takeoffVisible={takeoff.takeoffVisible}
+              onOpen={(id) => { close(false); takeoff.onOpen(id) }} />
+          </>)}
+          {sectioned && <div className="job-history-head">Standards</div>}
           {unfinished > 0 && (
             <button type="button" role="menuitem" className="recent-jobs-all recent-jobs-unfinished"
               onClick={() => { close(false); onAllJobs() }}>
@@ -107,6 +126,25 @@ export default function RecentJobsMenu({ jobs, currentId, onOpenMenu, onOpenJob,
             onClick={() => { close(false); onAllJobs() }}>
             All saved jobs…
           </button>
+          {barEntry && (<>
+            <div className="job-history-head">Bar Entry</div>
+            {barlists === null ? <p className="recent-jobs-empty">Loading…</p>
+              : barlists.length === 0 ? <p className="recent-jobs-empty">No barlists yet.</p>
+              : barlists.slice(0, 4).map((b) => (
+                <button key={b.id} type="button" role="menuitem" className="recent-job"
+                  onClick={() => { close(false); barEntry.onOpen(b.id) }}>
+                  <span className="recent-job-name">{b.title || b.customer || 'Untitled barlist'}</span>
+                  <span className="recent-job-meta">
+                    {[b.customer && b.title ? b.customer : null, b.job_number ? `Job ${b.job_number}` : null,
+                      `${b.bars} bar${b.bars === 1 ? '' : 's'}`, b.status, `saved ${savedDate(b.updated_at)}`].filter(Boolean).join(' · ')}
+                  </span>
+                </button>
+              ))}
+            <button type="button" role="menuitem" className="recent-jobs-all"
+              onClick={() => { close(false); barEntry.onAll() }}>
+              All barlists…
+            </button>
+          </>)}
         </div>
       )}
     </div>

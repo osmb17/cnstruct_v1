@@ -204,8 +204,11 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
 }
 
 // ── workspace ────────────────────────────────────────────────────────────────
-export default function FreestyleBuilder({ onClose, userName, openJobId }: {
+export default function FreestyleBuilder({ onClose, userName, openJobId, embedded = false }: {
   onClose: () => void; userName?: string
+  /** Shown as a tool tab under the CNSTRUCT bar: the bar's tabs do the
+   *  navigating, so the overlay's own logo and Close step aside. */
+  embedded?: boolean
   /** Open this saved job straight away (e.g. one the unit list just created). */
   openJobId?: string | null
 }) {
@@ -437,12 +440,12 @@ export default function FreestyleBuilder({ onClose, userName, openJobId }: {
   // ── job list ───────────────────────────────────────────────────────────────
   if (!doc) {
     return (
-      <div className="fs-workspace" role="dialog" aria-label="Bar Entry">
+      <div className={'fs-workspace' + (embedded ? ' is-embedded' : '')} role={embedded ? 'region' : 'dialog'} aria-label="Bar Entry">
         <header className="fs-head">
-          <button type="button" className="fs-logo" onClick={onClose} aria-label="CNSTRUCT: back to Classic">CNSTRUCT</button>
+          {!embedded && <button type="button" className="fs-logo" onClick={onClose} aria-label="CNSTRUCT: back to Classic">CNSTRUCT</button>}
           <h2>Bar Entry</h2>
           <span className="fs-head-note">Freestyle barlists · Vista staff</span>
-          <button type="button" className="fs-btn" onClick={onClose}>Close</button>
+          {!embedded && <button type="button" className="fs-btn" onClick={onClose}>Close</button>}
         </header>
         <div className="fs-jobs">
           <button type="button" className="fs-primary" onClick={startNew}>New barlist</button>
@@ -481,9 +484,9 @@ export default function FreestyleBuilder({ onClose, userName, openJobId }: {
   const allApproved = listed.length > 0 && listed.every((e) => e.status === 'approved')
   const readOnly = !!viewing
   return (
-    <div className={`fs-workspace fs-pane-${pane}`} role="dialog" aria-label="Bar Entry">
+    <div className={`fs-workspace fs-pane-${pane}${embedded ? ' is-embedded' : ''}`} role={embedded ? 'region' : 'dialog'} aria-label="Bar Entry">
       <header className="fs-head">
-        <button type="button" className="fs-logo" onClick={onClose} aria-label="CNSTRUCT: back to Classic">CNSTRUCT</button>
+        {!embedded && <button type="button" className="fs-logo" onClick={onClose} aria-label="CNSTRUCT: back to Classic">CNSTRUCT</button>}
         <button type="button" className="fs-link" onClick={() => { setEd(null); refresh() }}>All barlists</button>
         <h2>{doc.job.job_name || 'New barlist'}</h2>
         <span className={`fs-status fs-st-${meta?.status ?? 'draft'}`}>{meta?.status ?? 'not saved'}</span>

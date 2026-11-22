@@ -240,3 +240,6 @@
 .fs-grid-new { animation: fs-grid-clear 220ms steps(4, end); }
 @keyframes fs-grid-clear { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) { .fs-grid-new { animation: none; } }
+
+/* Bar Entry as a tool tab: it opens under the CNSTRUCT bar, like Front Desk. */
+.fs-workspace.is-embedded { top: var(--cn-topbar-bottom, 0px); z-index: 40; }

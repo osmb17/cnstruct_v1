@@ -98,15 +98,29 @@ describe('Takeoff extraction runs in the background', () => {
   })
 })
 
-describe('Takeoff jobs tray', () => {
+describe('Takeoff jobs in the one job history', () => {
+  async function mountHistory(onOpenJob: (id: string) => void) {
+    const { useProJobs, ProJobToasts } = await import('./ProJobsTray')
+    const { default: RecentJobsMenu } = await import('./RecentJobsMenu')
+    function Harness() {
+      const state = useProJobs(true, false)
+      return (<>
+        <RecentJobsMenu jobs={[]} currentId={null} onOpenMenu={() => {}} onOpenJob={() => {}} onAllJobs={() => {}}
+          takeoff={{ state, takeoffVisible: false, onOpen: onOpenJob }} />
+        <ProJobToasts state={state} onOpen={onOpenJob} />
+      </>)
+    }
+    render(<Harness />)
+  }
+
   it('shows running jobs and announces one that finishes with a one-click open', async () => {
     fakeApi()
     listed = [{ job_id: JOB, status: 'processing', filename: 'synthetic-cage.pdf' }]
-    const { default: ProJobsTray } = await import('./ProJobsTray')
     const { announceProJobsChanged } = await import('../lib/proJobsWatch')
     const onOpenJob = vi.fn()
-    render(<ProJobsTray onOpenJob={onOpenJob} takeoffVisible={false} />)
-    const btn = await screen.findByRole('button', { name: /takeoff jobs, 1 running/i })
+    await mountHistory(onOpenJob)
+    const btn = await screen.findByRole('button', { name: /recent jobs/i })
+    await waitFor(() => expect(btn.getAttribute('title')).toMatch(/1 Takeoff job running/))
 
     fireEvent.click(btn)
     expect(await screen.findByText(/extracting page 1 of 1/i)).toBeTruthy()
@@ -117,17 +131,18 @@ describe('Takeoff jobs tray', () => {
     expect(await screen.findByText(/barlist ready/i)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /open barlist/i }))
     expect(onOpenJob).toHaveBeenCalledWith(JOB)
-    // Read-only: the tray never starts or extracts anything.
+    // Read-only: the history never starts or extracts anything.
     expect(calls.filter((c) => c.method !== 'GET')).toEqual([])
   })
 
   it('does not announce jobs that were already finished on first load', async () => {
     fakeApi()
     listed = [{ job_id: JOB, status: 'completed', filename: 'synthetic-cage.pdf' }]
-    const { default: ProJobsTray } = await import('./ProJobsTray')
     const { announceProJobsChanged } = await import('../lib/proJobsWatch')
-    render(<ProJobsTray onOpenJob={() => {}} takeoffVisible={false} />)
-    await screen.findByRole('button', { name: /^takeoff jobs$/i })
+    await mountHistory(() => {})
+    const btn = await screen.findByRole('button', { name: /recent jobs/i })
+    await waitFor(() => expect(calls.some((c) => c.method === 'GET')).toBe(true))
+    expect(btn.getAttribute('title')).toBe('Job history')
     await act(async () => { announceProJobsChanged(); await new Promise((r) => setTimeout(r, 20)) })
     expect(screen.queryByText(/barlist ready/i)).toBeNull()
   })
