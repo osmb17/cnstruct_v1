@@ -10,7 +10,8 @@ import type { MarkedCopies, Order, SourceRecord } from '../frontdeskApi'
 import * as api from '../frontdeskApi'
 import FrontDeskPanel from '../FrontDeskPanel'
 import { MarkupBridge } from './bridge'
-import { MARKUP_BUNDLE_URL, frameSrc } from './config'
+import { MARKUP_BUNDLE_URL, frameSrc, markupBundleUsable } from './config'
+import { guardLeave } from './leaveGuard'
 import MarkupView from './MarkupView'
 
 // The bundle address and version are build settings; each test sets its own.
@@ -297,21 +298,21 @@ describe('MarkupView', () => {
     await fromApp({ id: 1, soort: 'open', bestand: REF })
     await fromApp({ id: 2, soort: 'opslaan', bestand: REF, bytes: pdf('markup') })
     expect(replyTo(post, 2)?.[0]).toMatchObject({ ok: true })
-    expect(head.getByText(/^Saved \d{2}:\d{2} · marked copy, version 1$/)).toBeTruthy()
+    expect(head.getByText(/^Saved \d{2}:\d{2} · marked copy, version 2$/)).toBeTruthy()
 
     // Someone else saved first: the save is kept as a separate copy, and the header says so.
     vi.mocked(api.saveMarkedVersion).mockResolvedValueOnce({ copy: 2, version: 1, conflict: true,
       label: 'sheet.pdf (conflict 2030-01-05)' })
     await fromApp({ id: 3, soort: 'opslaan', bestand: REF, bytes: pdf('markup 2') })
-    expect(head.getByText(/^Saved \d{2}:\d{2} as a separate copy \(someone else saved first\): sheet\.pdf \(conflict 2030-01-05\), version 1$/))
+    expect(head.getByText(/^Saved \d{2}:\d{2} as a separate copy \(someone else saved first\): sheet\.pdf \(conflict 2030-01-05\), version 2$/))
       .toBeTruthy()
-    expect(head.queryByText(/marked copy, version 1/)).toBeNull()             // only the last save
+    expect(head.queryByText(/marked copy, version 2/)).toBeNull()             // only the last save
 
     // Later saves go to that copy.
     vi.mocked(api.saveMarkedVersion).mockResolvedValueOnce({ copy: 2, version: 2, conflict: false,
       label: 'sheet.pdf (conflict 2030-01-05)' })
     await fromApp({ id: 4, soort: 'opslaan', bestand: REF, bytes: pdf('markup 3') })
-    expect(head.getByText(/^Saved \d{2}:\d{2} · sheet\.pdf \(conflict 2030-01-05\), version 2$/)).toBeTruthy()
+    expect(head.getByText(/^Saved \d{2}:\d{2} · sheet\.pdf \(conflict 2030-01-05\), version 3$/)).toBeTruthy()
 
     // The app's notices: errors as an alert, the rest as status.
     await fromApp({ id: 5, soort: 'melding', tekst: 'Could not open sheet.pdf', toon: 'fout' })
@@ -516,5 +517,107 @@ describe('Mark up entry points', () => {
     await waitFor(() => expect(api.listSources).toHaveBeenCalledWith('o2'))
     await screen.findByRole('button', { name: 'Mark up sheet.pdf' })
     expect(api.markupEnabled).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Markup: leaving, reload and modal (fix round 1)', () => {
+  const unloadPrevented = () => {
+    const e = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(e)
+    return e.defaultPrevented
+  }
+
+  it('warns on reload or tab close only while markups may be unsaved', async () => {
+    vi.useFakeTimers()
+    try {
+      const { post } = view()
+      expect(unloadPrevented()).toBe(false)                                  // nothing open yet
+      await fromApp({ id: 1, soort: 'geopend', bestand: REF })
+      expect(unloadPrevented()).toBe(true)                                   // not asked yet: unknown
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+      const [first] = asks(post, 'pdf_list_tabs')
+      await fromApp({ antwoord: first.id, ok: true, waarde: tabs(false) })
+      expect(unloadPrevented()).toBe(false)                                  // all saved
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+      const second = asks(post, 'pdf_list_tabs')[1]
+      await fromApp({ antwoord: second.id, ok: true, waarde: tabs(true) })
+      expect(unloadPrevented()).toBe(true)                                   // modified tabs
+      cleanup()
+      expect(unloadPrevented()).toBe(false)                                  // the listener left with the view
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a refused save replaces the "Saved" line with the reason', async () => {
+    view()
+    const head = header()
+    await fromApp({ id: 1, soort: 'open', bestand: REF })
+    await fromApp({ id: 2, soort: 'opslaan', bestand: REF, bytes: pdf('markup') })
+    expect(head.getByText(/^Saved \d{2}:\d{2} · marked copy, version 2$/)).toBeTruthy()
+    vi.mocked(api.saveMarkedVersion).mockRejectedValueOnce(new Error('Storage is nearly full; nothing was saved'))
+    await fromApp({ id: 3, soort: 'opslaan', bestand: REF, bytes: pdf('markup 2') })
+    expect(head.queryByText(/^Saved /)).toBeNull()
+    expect(head.getByRole('alert').textContent).toBe('Not saved: Storage is nearly full; nothing was saved')
+  })
+
+  it('refuses cnstruct.io hosts, and http on this computer when the page is https', () => {
+    for (const url of ['https://cnstruct.io/ops/1/', 'https://markup.cnstruct.io/ops/1/', 'https://APP.CNSTRUCT.IO/ops/1/']) {
+      expect(markupBundleUsable(url)).toBe(false)
+    }
+    const prod = { origin: 'https://app.cnstruct.io', protocol: 'https:' }
+    expect(markupBundleUsable('http://localhost:4173/ops/1/', prod)).toBe(false)
+    expect(markupBundleUsable('http://127.0.0.1:4173/ops/1/', prod)).toBe(false)
+    expect(markupBundleUsable(BUNDLE, prod)).toBe(true)
+    expect(markupBundleUsable('http://localhost:4173/ops/1/')).toBe(true)          // a dev page on http
+  })
+
+  it('makes everything under the overlay inert while open', async () => {
+    render(<FrontDeskPanel onClose={() => {}} />)
+    await openOrder()
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark up sheet.pdf' }))
+    const covered = ['.fd-head', '.fd-side', '.fd-draft', '.fd-original'].map((q) => document.querySelector(q) as Element)
+    for (const el of covered) expect(el.hasAttribute('inert')).toBe(true)
+    const markup = screen.getByRole('dialog', { name: 'Markup' })
+    expect(markup.hasAttribute('inert')).toBe(false)
+    expect(markup.closest('[inert]')).toBeNull()
+    fireEvent.click(within(markup).getByRole('button', { name: 'Close Markup' }))
+    for (const el of covered) expect(el.hasAttribute('inert')).toBe(false)
+  })
+
+  it('swapping to another document asks the open one first', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<FrontDeskPanel onClose={() => {}} />)
+    await openOrder()
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark up sheet.pdf' }))
+    const post = capture()
+    await fromApp({ id: 1, soort: 'geopend', bestand: REF })
+    // Any remaining swap (an order in the list, another attachment) runs through the guard.
+    const swap = vi.fn()
+    act(() => guardLeave(swap))
+    const [check] = asks(post, 'pdf_list_tabs')
+    await fromApp({ antwoord: check.id, ok: true, waarde: tabs(true) })
+    expect(confirm).toHaveBeenCalledWith(UNSAVED)
+    expect(swap).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'Markup' })).toBeTruthy()
+  })
+
+  it('opening Markup again gets a fresh bridge (R30)', async () => {
+    render(<FrontDeskPanel onClose={() => {}} />)
+    await openOrder()
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark up sheet.pdf' }))
+    const oldWin = markupFrame().contentWindow
+    const oldPost = capture()
+    await fromApp({ id: 1, soort: 'open', bestand: REF })                   // the first bridge tracks a base
+    expect(replyTo(oldPost, 1)?.[0]).toMatchObject({ ok: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Close Markup' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Markup' })).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Mark up sheet.pdf' }))
+    const post = capture()
+    expect(markupFrame().contentWindow === oldWin).toBe(false)               // a new frame
+    // The new bridge knows nothing of the old one: a save before its own open is refused.
+    await fromApp({ id: 2, soort: 'opslaan', bestand: REF, bytes: pdf('markup') })
+    expect(replyTo(post, 2)?.[0]).toMatchObject({ ok: false, fout: 'Open this file before saving it.' })
+    expect(api.saveMarkedVersion).not.toHaveBeenCalled()
   })
 })

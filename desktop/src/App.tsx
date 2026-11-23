@@ -55,6 +55,7 @@ import ArShare from './components/ArShare'
 import OrdersPanel from './components/OrdersPanel'
 import BidSearchPanel from './bids/BidSearchPanel'
 import FrontDeskPanel from './frontdesk/FrontDeskPanel'
+import { guardLeave, leaveCheckActive } from './frontdesk/markup/leaveGuard'
 import FreestyleBuilder from './freestyle/FreestyleBuilder'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
@@ -196,10 +197,12 @@ export default function App() {
     localStorage.setItem('cnstruct.mode', m)
   }
   function changeMode(m: AppMode) {
-    // Picking a tool leaves Front Desk in the same history step.
-    writeWorkspaceRoute({ mode: m, template: selected, selector }, 'push', true)
-    setShowFrontDesk(false)
-    restoreMode(m)
+    // Picking a tool leaves Front Desk in the same history step (after an open Markup says yes).
+    guardLeave(() => {
+      writeWorkspaceRoute({ mode: m, template: selected, selector }, 'push', true)
+      setShowFrontDesk(false)
+      restoreMode(m)
+    })
   }
   // Cut Plan stays mounted (hidden) once opened: the tag table is typed by
   // hand and must survive a look at Classic, and a Send to Cut Plan that lands
@@ -419,10 +422,12 @@ export default function App() {
   // Bumped per tray request so reopening the job last seeded still reopens it.
   const [proSeedNonce, setProSeedNonce] = useState(0)
   function openProJob(jobId: string) {
-    setProSeedJobId(jobId)
-    setProSeedNonce((n) => n + 1)
-    setShowOrders(false)
-    changeMode('pro')
+    guardLeave(() => {
+      setProSeedJobId(jobId)
+      setProSeedNonce((n) => n + 1)
+      setShowOrders(false)
+      changeMode('pro')
+    })
   }
 
   // Review & correct (Dane's correction flywheel): edit the generated barlist
@@ -517,7 +522,14 @@ export default function App() {
   // and a refresh all agree with what is on screen.
   const [showFrontDesk, setShowFrontDesk] = useState(() => readPanelRoute(new URL(window.location.href)) === 'frontdesk')
   const openFrontDesk = () => { pushPanelRoute('frontdesk'); setShowFrontDesk(true) }
-  const closeFrontDesk = () => { pushPanelRoute(null); setShowFrontDesk(false) }
+  const leaveFrontDesk = () => { pushPanelRoute(null); setShowFrontDesk(false) }
+  // Every way out of Front Desk asks an open Markup view first (unsaved markups).
+  const closeFrontDesk = () => guardLeave(leaveFrontDesk)
+  const frontDeskHome = () => guardLeave(() => { leaveFrontDesk(); goToTemplates() })
+  // Where Front Desk was, so Back/Forward can return there while Markup decides.
+  const frontDeskHref = useRef('')
+  useEffect(() => { if (showFrontDesk) frontDeskHref.current = window.location.href })
+  const allowedPop = useRef(false)
   // Front Desk opens under the top bar, so it needs to know where the bar ends.
   const topbarRef = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
@@ -568,6 +580,13 @@ export default function App() {
   useEffect(() => {
     const onPop = () => {
       const url = new URL(window.location.href)
+      // Back/Forward out of Front Desk with Markup open: stay (re-push Front Desk), ask, then go.
+      if (allowedPop.current) allowedPop.current = false
+      else if (leaveCheckActive() && readPanelRoute(url) !== 'frontdesk' && frontDeskHref.current) {
+        window.history.pushState(window.history.state, '', frontDeskHref.current)
+        guardLeave(() => { allowedPop.current = true; window.history.back() })
+        return
+      }
       setShowFrontDesk(readPanelRoute(url) === 'frontdesk')
       traverse.current(readWorkspaceRoute(url))
     }
@@ -1686,7 +1705,7 @@ export default function App() {
   return (
     <div className={`app mode-${mode}${isPhone ? ' is-phone' : ''}${isPhone && markSheet && tagPinned != null ? ' has-mark' : ''}`}>
       <header className="topbar" ref={topbarRef}>
-        <button type="button" className="logo" onClick={() => { closeFrontDesk(); goToTemplates() }}
+        <button type="button" className="logo" onClick={frontDeskHome}
           aria-label="CNSTRUCT: back to the structure templates"
           title="Back to the structure templates"><HomeIcon />CNSTRUCT</button>
         {MODE_TITLES[mode] && <span className="title">{MODE_TITLES[mode]}</span>}
@@ -2619,7 +2638,7 @@ export default function App() {
       {showFreestyle && isAdmin && <FreestyleBuilder openJobId={freestyleJob}
         onClose={() => { setShowFreestyle(false); setFreestyleJob(null) }} />}
       {showFrontDesk && isAdmin && <FrontDeskPanel embedded={!isPhone} onClose={closeFrontDesk}
-        onHome={() => { closeFrontDesk(); goToTemplates() }} />}
+        onHome={frontDeskHome} />}
     </div>
   )
 }

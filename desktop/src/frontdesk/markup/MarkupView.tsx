@@ -6,13 +6,14 @@
 // is never changed. Close (or Esc in this header) asks the app for unsaved
 // markups first. The header also has Send to Takeoff (original by default, or
 // the marked copy's latest version), its copies read again after each save.
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { fetchMarkedBytes, getMarkedCopies, listProTakeoffs, saveMarkedVersion } from '../frontdeskApi'
 import type { MarkedCopies, MarkedSave, ProLink } from '../frontdeskApi'
 import { ProTakeoffAction } from '../ProTakeoff'
-import { MarkupBridge, refFor } from './bridge'
+import { MarkupBridge, refFor, toBridgeVersion } from './bridge'
 import type { BridgeApi } from './bridge'
-import { MARKUP_BUNDLE_URL, MARKUP_OPS_VERSION, OPS_SOURCE_URL, bundleOrigin, frameSrc } from './config'
+import { MARKUP_BUNDLE_URL, MARKUP_OPS_VERSION, OPS_SOURCE_URL, bundleOrigin, frameSrc, markupBundleUsable } from './config'
+import { setLeaveCheck } from './leaveGuard'
 
 /** Exactly this: the app keeps its own storage (Dane's settings) and nothing more. Never `credentialless`. */
 const SANDBOX = 'allow-scripts allow-same-origin allow-downloads allow-modals'
@@ -20,23 +21,10 @@ const UNSAVED = 'You have unsaved markups. Close anyway?'
 const NO_ANSWER = 'Markup did not answer, so it could not check for unsaved markups. Close anyway?'
 /** How long Close waits for the app to list its tabs before asking the user. */
 const CLOSE_CHECK_MS = 5_000
+/** How often an open document is asked for unsaved tabs, for the reload / tab-close warning. */
+const DIRTY_POLL_MS = 10_000
 const OPS_REPO = OPS_SOURCE_URL.split('/tree/')[0]
 const VERSION = /^[0-9A-Za-z][0-9A-Za-z._-]*$/
-
-/** Whether `url` may be framed: an absolute https address, or http on this
- *  computer (localhost, 127.0.0.1); never cnstruct's own origin, which an
- *  empty or relative URL would resolve to. */
-export function markupBundleUsable(url: string = MARKUP_BUNDLE_URL): boolean {
-  let u: URL
-  try {
-    u = new URL(url)
-  } catch {
-    return false
-  }
-  if (u.username || u.password || u.origin === window.location.origin) return false
-  if (u.protocol === 'https:') return true
-  return u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1')
-}
 
 /** The OPS version: the configured one, else the bundle path's /ops/<version>/; null when neither reads. */
 function opsVersion(bundleUrl: string): string | null {
@@ -47,11 +35,30 @@ function opsVersion(bundleUrl: string): string | null {
 
 const two = (n: number) => String(n).padStart(2, '0')
 
-/** The header's "last save": when, and where it went. */
+/** The header's "last save": when, and where it went. Versions are numbered
+ *  as the app's own version list shows them: the original is 1, so stored
+ *  version k is version k+1 (R29). */
 function saveText(r: MarkedSave, at: Date): string {
   const time = `${two(at.getHours())}:${two(at.getMinutes())}`
-  if (r.conflict) return `Saved ${time} as a separate copy (someone else saved first): ${r.label}, version ${r.version}`
-  return r.copy === 1 ? `Saved ${time} · marked copy, version ${r.version}` : `Saved ${time} · ${r.label}, version ${r.version}`
+  const v = toBridgeVersion(r.version)
+  if (r.conflict) return `Saved ${time} as a separate copy (someone else saved first): ${r.label}, version ${v}`
+  return r.copy === 1 ? `Saved ${time} · marked copy, version ${v}` : `Saved ${time} · ${r.label}, version ${v}`
+}
+
+/** While Markup covers the workspace, everything under it is inert (no Tab, no
+ *  click): each covered element beside the view's ancestors up to the workspace. */
+function inertUnder(view: HTMLElement): () => void {
+  const workspace = view.closest('.fd-workspace')
+  const made: Element[] = []
+  if (!workspace) return () => {}
+  for (let el: Element = view; el !== workspace && el.parentElement; el = el.parentElement) {
+    for (const sib of Array.from(el.parentElement.children)) {
+      if (sib === el || sib.hasAttribute('inert')) continue
+      sib.setAttribute('inert', '')
+      made.push(sib)
+    }
+  }
+  return () => { for (const el of made) el.removeAttribute('inert') }
 }
 
 /** Whether the app has unsaved changes in any tab ('unknown' when it does not answer in time or refuses). */
@@ -93,6 +100,8 @@ export default function MarkupView({ orderId, index, filename, onClose }: {
   const bridgeRef = useRef<MarkupBridge | null>(null)
   const openedRef = useRef(false)
   const closingRef = useRef(false)
+  // The last answer about unsaved tabs, for the reload / tab-close warning.
+  const dirtyRef = useRef<'clean' | 'unsaved' | 'unknown'>('unknown')
   const [closing, setClosing] = useState(false)
   const [lastSave, setLastSave] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ text: string; tone: string } | null>(null)
@@ -104,6 +113,7 @@ export default function MarkupView({ orderId, index, filename, onClose }: {
   const [savedTick, setSavedTick] = useState(0)
 
   useEffect(() => { viewRef.current?.focus() }, [])
+  useLayoutEffect(() => (viewRef.current ? inertUnder(viewRef.current) : undefined), [])
 
   useEffect(() => {
     let live = true
@@ -135,7 +145,14 @@ export default function MarkupView({ orderId, index, filename, onClose }: {
       bytes: (t, version) => (version === null
         ? fetchMarkedBytes(t.orderId, t.index)
         : fetchMarkedBytes(t.orderId, t.index, t.copy, version)),
-      save: (t, base, bytes) => saveMarkedVersion(t.orderId, t.index, t.copy, base, bytes),
+      // A refused save replaces the last "Saved …" line: that save is no longer the latest word.
+      save: (t, base, bytes) => saveMarkedVersion(t.orderId, t.index, t.copy, base, bytes).catch((e: unknown) => {
+        if (live) {
+          setLastSave(null)
+          setNotice({ text: `Not saved: ${e instanceof Error ? e.message : String(e)}`, tone: 'fout' })
+        }
+        throw e
+      }),
     }
     const bridge: MarkupBridge = new MarkupBridge({
       frame: () => frameRef.current?.contentWindow ?? null,
@@ -170,29 +187,61 @@ export default function MarkupView({ orderId, index, filename, onClose }: {
       })
     }
     window.addEventListener('message', onMessage)
+    // Reload, tab close or typing an address: the browser's own warning while markups may be unsaved.
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (!openedRef.current || dirtyRef.current === 'clean') return
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onUnload)
+    let polling = false
+    const poll = setInterval(() => {
+      if (!openedRef.current || polling || closingRef.current) return
+      polling = true
+      void unsavedTabs(bridge).then((state) => { polling = false; if (live) dirtyRef.current = state })
+    }, DIRTY_POLL_MS)
     return () => {
       live = false
+      clearInterval(poll)
+      window.removeEventListener('beforeunload', onUnload)
       window.removeEventListener('message', onMessage)
       bridgeRef.current = null
       openedRef.current = false
     }
   }, [usable, bundleUrl, orderId, index])
 
-  async function close() {
-    if (closingRef.current) return
+  /** Whether the view may go: nothing open, every tab saved, or the user says so. Close, Esc
+   *  and every way out of Front Desk (the leave guard) ask through here. */
+  async function mayLeave(): Promise<boolean> {
     const bridge = bridgeRef.current
-    if (!bridge || !openedRef.current) {
-      onClose()
-      return
-    }
+    if (!bridge || !openedRef.current) return true
     closingRef.current = true
     setClosing(true)
-    const state = await unsavedTabs(bridge)
-    closingRef.current = false
-    setClosing(false)
-    if (bridgeRef.current !== bridge) return            // closed some other way meanwhile
-    if (state === 'clean' || window.confirm(state === 'unsaved' ? UNSAVED : NO_ANSWER)) onClose()
+    let state: 'clean' | 'unsaved' | 'unknown'
+    try {
+      state = await unsavedTabs(bridge)
+    } finally {
+      closingRef.current = false
+      setClosing(false)
+    }
+    if (bridgeRef.current !== bridge) return true      // already gone
+    dirtyRef.current = state
+    return state === 'clean' || window.confirm(state === 'unsaved' ? UNSAVED : NO_ANSWER)
   }
+
+  async function close() {
+    if (closingRef.current) return
+    if (!bridgeRef.current || !openedRef.current) {
+      onClose()                                       // nothing open: close at once
+      return
+    }
+    if (await mayLeave()) onClose()
+  }
+
+  // Leaving Front Desk (tool tabs, logo, jobs tray, Back/Forward, another attachment) asks here first.
+  const mayLeaveRef = useRef(mayLeave)
+  useEffect(() => { mayLeaveRef.current = mayLeave })
+  useEffect(() => setLeaveCheck(() => (closingRef.current ? Promise.resolve(false) : mayLeaveRef.current())), [])
 
   /** Close and Esc both come here; nothing they do may end as an unhandled rejection. */
   function requestClose() {

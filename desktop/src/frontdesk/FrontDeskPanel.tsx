@@ -9,7 +9,9 @@ import { editOrder, getOrder, intakeEml, intakeText, listOrders, markupEnabled }
 import SourcesPane from './SourcesPane'
 import AiReadPanel from './AiReadPanel'
 import PdfViewer from './PdfViewer'
-import MarkupView, { markupBundleUsable } from './markup/MarkupView'
+import MarkupView from './markup/MarkupView'
+import { MARKUP_BUNDLE_URL, markupBundleUsable } from './markup/config'
+import { guardLeave } from './markup/leaveGuard'
 import type { DocRef } from './docRef'
 import './frontdesk.css'
 
@@ -98,7 +100,10 @@ function ReviewPane({ order, onSaved, markup }: { order: Order; onSaved: (o: Ord
   // The attachment open in Markup, over the whole workspace; it remembers its draft the same way.
   const [markupFor, setMarkupFor] = useState<{ oid: string; doc: DocRef } | null>(null)
   const marking = markupFor && markupFor.oid === order.order_id ? markupFor.doc : null
-  const onMarkup = markup ? (d: DocRef) => setMarkupFor({ oid: order.order_id, doc: d }) : undefined
+  // Swapping one open Markup for another goes through the same unsaved check as leaving.
+  const onMarkup = markup
+    ? (d: DocRef) => guardLeave(() => setMarkupFor({ oid: order.order_id, doc: d }))
+    : undefined
   const [draft, setDraft] = useState<Draft>(order.draft)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -357,7 +362,7 @@ export default function FrontDeskPanel({ onClose, onHome, embedded = false }: { 
   const [markupOn, setMarkupOn] = useState(false)
   const markupProbe = useRef<Promise<boolean> | null>(null)
   useEffect(() => {
-    if (!markupBundleUsable()) return
+    if (!markupBundleUsable(MARKUP_BUNDLE_URL)) return
     let live = true
     markupProbe.current ??= probeMarkup()
     void markupProbe.current.then((on) => { if (live) setMarkupOn(on) })
@@ -424,7 +429,7 @@ export default function FrontDeskPanel({ onClose, onHome, embedded = false }: { 
             {orders.map((o) => (
               <li key={o.order_id}>
                 <button type="button" className={selected?.order_id === o.order_id ? 'fd-on' : ''}
-                  onClick={() => { getOrder(o.order_id).then(setSelected).catch((e) => setError(errText(e))) }}>
+                  onClick={() => guardLeave(() => { getOrder(o.order_id).then(setSelected).catch((e) => setError(errText(e))) })}>
                   <span className={`fd-li-title${o.customer || o.job ? '' : ' fd-li-unnamed'}`}>
                     {o.customer || o.job || 'Customer not read yet'}
                   </span>
