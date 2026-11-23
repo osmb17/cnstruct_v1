@@ -13,7 +13,10 @@ const FULL = ['G2 Inlet', 'G2 Expanded Inlet', 'G2 Inlet Top', 'G2 Expanded Inle
   'GT2 Inlet', 'GT3 Inlet', 'GO Inlet', 'GDO Inlet', 'OS Inlet', 'OL Inlet', 'GOL Inlet', 'GT4 Inlet',
   'Straight Headwall', 'L Headwall', 'Junction Structure', 'Concrete Pipe Collar', 'Pipe Encasement', 'Box Culvert',
   'Double Box Culvert', 'Retaining Wall Type 1', 'Box Culvert Wingwall', 'Flat Slab', 'Slab on Grade',
-  'Circular Cage', 'Rectangular Cage', 'Catch Basin (Draft)']
+  'Circular Cage', 'Rectangular Cage', 'Catch Basin (Draft)',
+  // the DRAFT tops (2026-11-20/22), each listed under the inlet it caps
+  'G1 Inlet Top', 'G3 Inlet Top', 'G5 Inlet Top', 'G6 Inlet Top', 'GT1 Inlet Top', 'GT2 Inlet Top',
+  'GT3 Inlet Top', 'GT4 Inlet Top', 'GO Inlet Top', 'GDO Inlet Top', 'OS Inlet Top', 'OL Inlet Top', 'GOL Inlet Top']
 const registry = ['G Inlet', 'G2 Inlet', 'G2 Inlet Top', 'G2 Expanded Inlet', 'G2 Expanded Inlet Top', 'Straight Headwall']
 afterEach(cleanup)
 
@@ -48,16 +51,40 @@ describe('hierarchical structure selector', () => {
     expect(screen.getByText('G Inlets › G2 Inlet')).toBeTruthy()
   })
 
-  it.each(['G1 Inlet', 'G3 Inlet', 'G4 Inlet', 'G5 Inlet', 'G6 Inlet'])(
-    'loads %s straight from level 2 (no invented variations)', name => {
-      const onSelect = vi.fn()
-      render(<Harness templates={FULL} onSelect={onSelect} />)
-      fireEvent.click(trigger())
-      fireEvent.click(menu().getByRole('button', { name: 'G Inlets' }))
-      fireEvent.click(menu().getByRole('button', { name }))
-      expect(onSelect).toHaveBeenCalledExactlyOnceWith(name)
-      expect(screen.queryByText(/Top/)).toBeNull()
-    })
+  it('loads G4 Inlet straight from level 2 (no invented variations)', () => {
+    const onSelect = vi.fn()
+    render(<Harness templates={FULL} onSelect={onSelect} />)
+    fireEvent.click(trigger())
+    fireEvent.click(menu().getByRole('button', { name: 'G Inlets' }))
+    fireEvent.click(menu().getByRole('button', { name: 'G4 Inlet' }))
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('G4 Inlet')
+  })
+
+  it.each([
+    ['G Inlets', 'G1 Inlet', 'G1'], ['G Inlets', 'G3 Inlet', 'G3'], ['G Inlets', 'G5 Inlet', 'G5'],
+    ['G Inlets', 'G6 Inlet', 'G6'], ['GT Inlets', 'GT1 Inlet', 'GT1'], ['GT Inlets', 'GT4 Inlet', 'GT4'],
+    ['O Inlets', 'OS Inlet', 'OS'], ['O Inlets', 'GDO Inlet', 'GDO'], ['O Inlets', 'GOL Inlet', 'GOL'],
+  ])('%s > %s offers the inlet and its Top, like G2', (family, structure, short) => {
+    const onSelect = vi.fn()
+    render(<Harness templates={FULL} onSelect={onSelect} />)
+    fireEvent.click(trigger())
+    fireEvent.click(menu().getByRole('button', { name: family }))
+    expect(rowNames()).not.toContain(`${structure} Top`)
+    fireEvent.click(menu().getByRole('button', { name: structure }))
+    expect(rowNames()).toEqual([short, `${short} Top`])
+    fireEvent.click(menu().getByRole('button', { name: `${short} Top` }))
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(`${structure} Top`)
+  })
+
+  it('lists one row per inlet in GT and O Inlets', () => {
+    render(<Harness templates={FULL} />)
+    fireEvent.click(trigger())
+    fireEvent.click(menu().getByRole('button', { name: 'GT Inlets' }))
+    expect(rowNames()).toEqual(['GT1 Inlet', 'GT2 Inlet', 'GT3 Inlet', 'GT4 Inlet'])
+    fireEvent.click(menu().getByRole('button', { name: 'Back to categories' }))
+    fireEvent.click(menu().getByRole('button', { name: 'O Inlets' }))
+    expect(rowNames()).toEqual(['OS Inlet', 'OL Inlet', 'GO Inlet', 'GDO Inlet', 'GOL Inlet'])
+  })
 
   it('every registry structure is reachable and none is added', () => {
     const leaves = groupTemplates(expandTemplates(FULL))
@@ -66,7 +93,8 @@ describe('hierarchical structure selector', () => {
     expect(groupTemplates(expandTemplates(FULL)).map(g => g.label)).not.toContain('Other')
     const withVariations = groupTemplates(expandTemplates(FULL))
       .flatMap(group => familyStructures(group.label, FULL).filter(s => s.items.length > 1).map(s => s.label))
-    expect(withVariations).toEqual(['G2 Inlet'])
+    expect(withVariations).toEqual(['G1 Inlet', 'G2 Inlet', 'G3 Inlet', 'G5 Inlet', 'G6 Inlet',
+      'GT1 Inlet', 'GT2 Inlet', 'GT3 Inlet', 'GT4 Inlet', 'OS Inlet', 'OL Inlet', 'GO Inlet', 'GDO Inlet', 'GOL Inlet'])
   })
 
   it('selects non-G structures at level 2 with the existing names', () => {
