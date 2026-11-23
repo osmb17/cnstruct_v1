@@ -15,14 +15,19 @@
 // bridge handed out are answered. Numbering: bridge version 1 is the
 // contractor's original; bridge version k+1 is the copy's stored version k.
 //
-// Per ref the bridge tracks what the next save builds on: the stored version
-// it last opened for editing or saved. Opening an older version (`versie`)
-// is read-only and blocks the ref's saves until the current version is
-// opened again (code versie_alleen_lezen). When the server keeps a save as a
-// conflict copy, the reply names the new copy's ref and this ref's later
-// saves go to that copy: the app keeps saving under the ref it opened (its
-// writeBinaryFile ignores the reply) and tells the user "Later saves go to
-// that copy". Saves are never reserved (vergrendeld: false).
+// Per ref the bridge tracks what the next save builds on. The app loads a
+// ref's document once per tab: a later `open` of the same ref switches to the
+// open tab without reloading it (tabs.js createTab, loadPDFIfNeeded), so the
+// first editable open sets the base and from then on only the ref's own saves
+// move it; a later open without `versie` only clears the read-only block.
+// Worst case after a real close and reopen: a spurious conflict copy, never
+// an overwrite. Opening an older version (`versie`) is read-only and blocks
+// the ref's saves until the current version is opened again (code
+// versie_alleen_lezen). When the server keeps a save as a conflict copy, the
+// reply names the new copy's ref and this ref stays on that copy for the
+// bridge's life (open, versies and saves): the app keeps saving under the ref
+// it opened (its writeBinaryFile ignores the reply) and tells the user "Later
+// saves go to that copy". Saves are never reserved (vergrendeld: false).
 import type { MarkedCopies, MarkedSave } from '../frontdeskApi'
 
 /** One copy of one attachment; copy 1 is the main copy. */
@@ -78,10 +83,13 @@ class Refusal extends Error {
 interface RefState {
   /** The copy this ref names. */
   target: DocTarget
-  /** Where its saves go: the named copy, or the conflict copy a save moved them to. */
+  /** Where its saves go: the named copy, or (for the bridge's life) the conflict copy a save moved them to. */
   saveCopy: number
-  /** The stored version the next save builds on (0 = the original); null until opened for editing. */
+  /** The stored version the next save builds on (0 = the original); null until opened for editing
+   *  (a conflict copy's ref starts on the version that created it). */
   base: number | null
+  /** The app opened this ref for editing; its tab may still be open, and a re-open does not reload it. */
+  opened: boolean
   /** An older version was opened read-only after the current one. */
   readOnly: boolean
 }
@@ -241,40 +249,46 @@ export class MarkupBridge {
     throw unknownFile()
   }
 
-  /** Hand out a ref; a new one starts with `base` (null = not opened for editing yet). */
+  /** Hand out a ref; a new one starts with `base` (null = nothing to build on until it is opened). */
   private mint(target: DocTarget, base: number | null = null): string {
     const ref = refFor(target)
-    if (!this.refs.has(ref)) this.refs.set(ref, { target: { ...target }, saveCopy: target.copy, base, readOnly: false })
+    if (!this.refs.has(ref)) {
+      this.refs.set(ref, { target: { ...target }, saveCopy: target.copy, base, opened: false, readOnly: false })
+    }
     return ref
   }
 
-  private async copyOf(target: DocTarget) {
-    const summary = await this.api.summary(target)
-    const copy = summary.copies.find((c) => c.copy === target.copy)
-    return {
-      copy,
-      naam: copy?.label ?? mainName(summary, target.index),
-      stored: copy ? copy.versions.map((v) => v.version) : [],
-    }
+  /** The ref's name and the stored versions of the copy its saves go to. The name is always the
+   *  ref's own copy's: the app keys its tab on `opds-host://<ref>/<naam>`, and a new name would
+   *  open a second tab instead of switching to the open one. */
+  private async describe(s: RefState) {
+    const summary = await this.api.summary(s.target)
+    const own = summary.copies.find((c) => c.copy === s.target.copy)
+    const saves = summary.copies.find((c) => c.copy === s.saveCopy)
+    return { naam: own?.label ?? mainName(summary, s.target.index), versions: saves?.versions ?? [] }
   }
 
-  /** The copy's latest version, or the original before its first save; editable. */
+  /** The current version of the copy the ref saves to (the original before its first save), editable. */
   private async openCurrent({ ref, s }: Known): Promise<Answer> {
-    const { naam, stored } = await this.copyOf(s.target)
-    const latest = stored.length ? Math.max(...stored) : null
-    const bytes = await this.api.bytes(s.target, latest)
-    s.saveCopy = s.target.copy
-    s.base = latest ?? 0
+    const { naam, versions } = await this.describe(s)
+    const latest = versions.length ? Math.max(...versions.map((v) => v.version)) : null
+    const bytes = await this.api.bytes({ ...s.target, copy: s.saveCopy }, latest)
+    // Only the first editable open sets the base: later the app switches to its open tab
+    // without reloading it, so that tab is still built on the tracked version.
+    if (!s.opened) {
+      s.base = latest ?? 0
+      s.opened = true
+    }
     s.readOnly = false
     return withBytes({ bestand: ref, naam, versie: toBridgeVersion(latest), alleen_lezen: false }, bytes)
   }
 
-  /** One version from the version list, read-only. */
+  /** One version from the ref's version list, read-only. */
   private async openVersion({ ref, s }: Known, versie: number): Promise<Answer> {
-    const { naam, stored } = await this.copyOf(s.target)
+    const { naam, versions } = await this.describe(s)
     const v = fromBridgeVersion(versie)
-    if (v !== null && !stored.includes(v)) throw invalidVersion()
-    const bytes = await this.api.bytes(s.target, v)
+    if (v !== null && !versions.some((x) => x.version === v)) throw invalidVersion()
+    const bytes = await this.api.bytes({ ...s.target, copy: s.saveCopy }, v)
     s.readOnly = true
     return withBytes({ bestand: ref, naam, versie, alleen_lezen: true }, bytes)
   }
@@ -298,12 +312,12 @@ export class MarkupBridge {
     }
   }
 
-  /** The original as version 1, then the copy's saves. */
+  /** The original as version 1, then the saves of the copy the ref saves to. */
   private async versions({ s }: Known) {
-    const { copy } = await this.copyOf(s.target)
+    const { versions } = await this.describe(s)
     return [
       { version: 1, modified: null, author: 'Original' },
-      ...(copy?.versions ?? []).map((v) => ({ version: toBridgeVersion(v.version), modified: v.saved_at, author: v.saved_by_label })),
+      ...versions.map((v) => ({ version: toBridgeVersion(v.version), modified: v.saved_at, author: v.saved_by_label })),
     ]
   }
 

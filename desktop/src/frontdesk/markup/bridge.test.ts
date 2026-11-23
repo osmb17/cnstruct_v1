@@ -27,8 +27,9 @@ function copyWith(copy: number, label: string, saves: number | [string, string][
   }
 }
 
-/** In-memory stand-in for the marked-copy routes, numbered like the server:
- *  a copy's first save has base 0; a base behind the latest makes a conflict copy. */
+/** In-memory stand-in for the marked-copy routes, decided like the server (marked_copies.py save()):
+ *  a copy's first save has base 0; a base behind the latest (0 included) makes a conflict copy;
+ *  a base below 0 or above the latest is refused. */
 function fakeServer(copies: MarkedCopy[] = []) {
   const api = {
     summary: vi.fn(async (_t: DocTarget): Promise<MarkedCopies> => ({
@@ -41,7 +42,7 @@ function fakeServer(copies: MarkedCopy[] = []) {
       let copy = copies.find((c) => c.copy === t.copy)
       const latest = copy ? copy.versions.length : 0
       if (!copy && (t.copy !== 1 || base !== 0)) throw new Error('No such marked copy.')
-      if (copy && (base < 1 || base > latest)) throw new Error('Unknown base version.')
+      if (copy && (base < 0 || base > latest)) throw new Error('Unknown base version.')
       const conflict = !!copy && base < latest
       if (!copy || conflict) {
         copy = { copy: copies.length + 1, label: copy ? `${copy.label} (conflict 2030-01-05)` : 'sheet.pdf',
@@ -281,10 +282,116 @@ describe('MarkupBridge', () => {
     expect(server.api.save).toHaveBeenLastCalledWith(T(1), 2, expect.any(ArrayBuffer))
     expect(main.msg).toMatchObject({ ok: true, waarde: { bestand: REF, versie: 4, conflict: false } })
 
-    // Opening the main copy again puts the ref back on it.
+    // Opening "sheet.pdf" again only switches the app to that tab: it still saves to copy 2.
     await b.send('open', { bestand: REF })
-    await b.send('opslaan', { bestand: REF, bytes: pdf('tab b on main') })
-    expect(server.api.save).toHaveBeenLastCalledWith(T(1), 3, expect.any(ArrayBuffer))
+    const still = await b.send('opslaan', { bestand: REF, bytes: pdf('tab b once more') })
+    expect(server.api.save).toHaveBeenLastCalledWith(T(2), 2, expect.any(ArrayBuffer))
+    expect(still.msg).toMatchObject({ ok: true, waarde: { bestand: 'fd:o:0:2', versie: 4, conflict: false } })
+    expect(server.copies.map((c) => [c.copy, c.versions.length])).toEqual([[1, 3], [2, 3]])
+  })
+
+  it('a re-open after another session saved still makes the next save a conflict copy', async () => {
+    // The app switches back to its open tab without reloading it, so that tab is still built on version 1.
+    const server = fakeServer([copyWith(1, 'sheet.pdf', 1)])
+    const dane = setup(server)
+    const owner = setup(server)
+    await dane.send('open', { bestand: REF })
+    await owner.send('open', { bestand: REF })
+    await owner.send('opslaan', { bestand: REF, bytes: pdf('owner markup') })
+
+    const reopened = await dane.send('open', { bestand: REF })
+    expect(reopened.msg).toMatchObject({ ok: true,
+      waarde: { bestand: REF, naam: 'sheet.pdf', versie: 3, alleen_lezen: false } })
+    const r = await dane.send('opslaan', { bestand: REF, bytes: pdf('dane markup') })
+    expect(server.api.save).toHaveBeenLastCalledWith(T(1), 1, expect.any(ArrayBuffer))
+    expect(r.msg).toMatchObject({ ok: true, waarde: { bestand: 'fd:o:0:2', conflict: true } })
+    expect(server.copies.map((c) => [c.copy, c.versions.length])).toEqual([[1, 2], [2, 1]])
+  })
+
+  it('opening the current version again after a read-only refusal keeps the tracked base', async () => {
+    const server = fakeServer([copyWith(1, 'sheet.pdf', 1)])
+    const dane = setup(server)
+    const owner = setup(server)
+    await dane.send('open', { bestand: REF })
+    await owner.send('open', { bestand: REF })
+    await owner.send('opslaan', { bestand: REF, bytes: pdf('owner markup') })
+
+    await dane.send('open', { bestand: REF, versie: 1 })
+    const refused = await dane.send('opslaan', { bestand: REF, bytes: pdf('dane markup') })
+    expect(refused.msg).toMatchObject({ ok: false, code: 'versie_alleen_lezen' })
+    // The app's advice: "Open the current version again to save".
+    await dane.send('open', { bestand: REF })
+    const r = await dane.send('opslaan', { bestand: REF, bytes: pdf('dane markup') })
+    expect(server.api.save).toHaveBeenLastCalledWith(T(1), 1, expect.any(ArrayBuffer))
+    expect(r.msg).toMatchObject({ ok: true, waarde: { bestand: 'fd:o:0:2', conflict: true } })
+  })
+
+  it('after a conflict, a re-open keeps the ref on the conflict copy', async () => {
+    const server = fakeServer([copyWith(1, 'sheet.pdf', 1)])
+    const dane = setup(server)
+    const owner = setup(server)
+    await dane.send('open', { bestand: REF })
+    await owner.send('open', { bestand: REF })
+    await owner.send('opslaan', { bestand: REF, bytes: pdf('owner markup') })
+    await dane.send('opslaan', { bestand: REF, bytes: pdf('dane markup') })
+
+    // Open serves the conflict copy's current version, under the tab's own name.
+    const reopened = await dane.send('open', { bestand: REF })
+    expect(server.api.bytes).toHaveBeenLastCalledWith(T(2), 1)
+    expect(reopened.msg).toMatchObject({ ok: true,
+      waarde: { bestand: REF, naam: 'sheet.pdf', versie: 2, alleen_lezen: false } })
+    expect(text(bytesOf(reopened.msg.waarde))).toBe('%PDF-1.7 copy 2 v1')
+    // Its version list is the conflict copy's, and an older version comes from there too.
+    const versies = await dane.send('versies', { bestand: REF })
+    expect(versies.msg.waarde).toEqual([
+      { version: 1, modified: null, author: 'Original' },
+      { version: 2, modified: '2030-01-05T09:00:00-08:00', author: 'Estimator' },
+    ])
+    const older = await dane.send('open', { bestand: REF, versie: 2 })
+    expect(server.api.bytes).toHaveBeenLastCalledWith(T(2), 1)
+    expect(older.msg).toMatchObject({ ok: true, waarde: { bestand: REF, versie: 2, alleen_lezen: true } })
+    // Saves go to the conflict copy, on its tracked base.
+    await dane.send('open', { bestand: REF })
+    const r = await dane.send('opslaan', { bestand: REF, bytes: pdf('dane more') })
+    expect(server.api.save).toHaveBeenLastCalledWith(T(2), 1, expect.any(ArrayBuffer))
+    expect(r.msg).toMatchObject({ ok: true, waarde: { bestand: 'fd:o:0:2', versie: 3, conflict: false } })
+    expect(server.copies.map((c) => [c.copy, c.versions.length])).toEqual([[1, 2], [2, 2]])
+  })
+
+  it('a conflict copy opened from the list for the first time builds on its latest version', async () => {
+    // The app has no tab for the conflict copy's own ref yet, so this open does load it.
+    const server = fakeServer([copyWith(1, 'sheet.pdf', 1)])
+    const a = setup(server)
+    const b = setup(server)
+    await a.send('open', { bestand: REF })
+    await b.send('open', { bestand: REF })
+    await a.send('opslaan', { bestand: REF, bytes: pdf('tab a') })
+    await b.send('opslaan', { bestand: REF, bytes: pdf('tab b') })
+    await b.send('opslaan', { bestand: REF, bytes: pdf('tab b again') })
+
+    await b.send('lijst')
+    const opened = await b.send('open', { bestand: 'fd:o:0:2' })
+    expect(server.api.bytes).toHaveBeenLastCalledWith(T(2), 2)
+    expect(opened.msg).toMatchObject({ ok: true,
+      waarde: { bestand: 'fd:o:0:2', naam: 'sheet.pdf (conflict 2030-01-05)', versie: 3, alleen_lezen: false } })
+    await b.send('opslaan', { bestand: 'fd:o:0:2', bytes: pdf('second tab') })
+    expect(server.api.save).toHaveBeenLastCalledWith(T(2), 2, expect.any(ArrayBuffer))
+    expect(server.copies.map((c) => [c.copy, c.versions.length])).toEqual([[1, 2], [2, 3]])
+  })
+
+  it('two tabs on the original before the first save: the second save becomes copy 2', async () => {
+    const server = fakeServer()
+    const a = setup(server)
+    const b = setup(server)
+    await a.send('open', { bestand: REF })
+    await b.send('open', { bestand: REF })
+    await a.send('opslaan', { bestand: REF, bytes: pdf('tab a') })
+
+    const r = await b.send('opslaan', { bestand: REF, bytes: pdf('tab b') })
+    expect(server.api.save).toHaveBeenLastCalledWith(T(1), 0, expect.any(ArrayBuffer))
+    expect(r.msg).toMatchObject({ ok: true, waarde: { bestand: 'fd:o:0:2',
+      naam: 'sheet.pdf (conflict 2030-01-05)', versie: 2, conflict: true } })
+    expect(server.copies.map((c) => [c.copy, c.versions.length])).toEqual([[1, 1], [2, 1]])
   })
 
   it('save failure replies ok:false with the API text', async () => {
