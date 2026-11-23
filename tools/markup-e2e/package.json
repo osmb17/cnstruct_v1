@@ -1,0 +1,12 @@
+{
+  "name": "markup-e2e",
+  "private": true,
+  "description": "Headless end-to-end check for Front Desk Markup (local stack, synthetic data, system Chrome).",
+  "type": "module",
+  "scripts": {
+    "check": "node markup-e2e.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.59.1"
+  }
+}
