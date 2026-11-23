@@ -12,11 +12,11 @@ describe('ProModelNotice (shown before a PDF is chosen)', () => {
   })
 
   it('makes the Sonnet testing override impossible to miss', () => {
-    render(<ProModelNotice model="claude-sonnet-4-5-20250929" />)
+    render(<ProModelNotice model="claude-sonnet-5-5" />)
     const el = screen.getByTestId('pro-upload-model')
     expect(el.className).toContain('alert warn')
     expect(el.textContent).toContain('Testing override')
-    expect(el.textContent).toContain('Claude Sonnet 4.5')
+    expect(el.textContent).toContain('Claude Sonnet 5.5')
     expect(el.textContent).toContain('?pro_model=default')
   })
 })
