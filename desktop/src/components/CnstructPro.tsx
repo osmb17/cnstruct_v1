@@ -45,7 +45,7 @@ import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
 
 const MODELS = [
-  { value: 'claude-sonnet-4-5-20250929', label: 'Claude Sonnet 4.5' },
+  { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
   { value: 'claude-sonnet-4-6', label: 'Claude 4.6' },
   { value: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
 ]
