@@ -301,9 +301,10 @@ export interface ProLink {
   /** linked = the PRO job's input matched the attachment's SHA-256. */
   status: 'pending' | 'linked' | 'failed'
   pro_job_id: string | null
-  /** The marked copy and version sent, or null when the original was sent. */
-  source_copy: number | null
-  source_version: number | null
+  /** The marked copy and version sent (storage numbers), or null when the original was sent.
+   *  Today's live backend omits both: read them with `?? null`, so such a link is the original's. */
+  source_copy?: number | null
+  source_version?: number | null
   pro_input_sha256: string | null
   requested_by: string
   requested_by_label?: string
@@ -348,9 +349,10 @@ Promise<{ link: ProLink; existing: boolean }> {
 }
 
 // ── Marked copies (Markup view) ──────────────────────────────────────────────
+/** One stored save. Who saved it arrives only as a label, never a raw user id (R28). */
 export interface MarkedVersion {
   version: number; base_version: number; sha256: string; size_bytes: number
-  saved_by: string; saved_by_label: string; saved_at: string
+  saved_by_label: string; saved_at: string
 }
 export interface MarkedCopy {
   copy: number; label: string

@@ -4,10 +4,12 @@
 // marked-copy routes, so the app itself never calls cnstruct's API. A save
 // stores a new version of a marked copy; the contractor's original attachment
 // is never changed. Close (or Esc in this header) asks the app for unsaved
-// markups first.
+// markups first. The header also has Send to Takeoff (original by default, or
+// the marked copy's latest version), its copies read again after each save.
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { fetchMarkedBytes, getMarkedCopies, saveMarkedVersion } from '../frontdeskApi'
-import type { MarkedSave } from '../frontdeskApi'
+import { fetchMarkedBytes, getMarkedCopies, listProTakeoffs, saveMarkedVersion } from '../frontdeskApi'
+import type { MarkedCopies, MarkedSave, ProLink } from '../frontdeskApi'
+import { ProTakeoffAction } from '../ProTakeoff'
 import { MarkupBridge, refFor } from './bridge'
 import type { BridgeApi } from './bridge'
 import { MARKUP_BUNDLE_URL, MARKUP_OPS_VERSION, OPS_SOURCE_URL, bundleOrigin, frameSrc } from './config'
@@ -94,8 +96,33 @@ export default function MarkupView({ orderId, index, filename, onClose }: {
   const [closing, setClosing] = useState(false)
   const [lastSave, setLastSave] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ text: string; tone: string } | null>(null)
+  // Send to Takeoff in the header: links re-read after each send, copies after each save.
+  const [links, setLinks] = useState<ProLink[] | null>(null)
+  const [linksError, setLinksError] = useState<string | null>(null)
+  const [linkTick, setLinkTick] = useState(0)
+  const [marked, setMarked] = useState<MarkedCopies | null>(null)
+  const [savedTick, setSavedTick] = useState(0)
 
   useEffect(() => { viewRef.current?.focus() }, [])
+
+  useEffect(() => {
+    let live = true
+    listProTakeoffs(orderId)
+      .then((l) => { if (live) { setLinks(l); setLinksError(null) } })
+      .catch((e: unknown) => { if (live) setLinksError(e instanceof Error ? e.message : String(e)) })
+    return () => { live = false }
+  }, [orderId, linkTick])
+
+  // A failed read keeps the copies read before (versions are never removed; the original stays the default).
+  useEffect(() => {
+    let live = true
+    getMarkedCopies(orderId, index)
+      .then((m) => { if (live) setMarked(m) })
+      .catch((e: unknown) => {
+        if (live) console.warn('Markup: could not read the marked copies, so Send to Takeoff offers the original only.', e)
+      })
+    return () => { live = false }
+  }, [orderId, index, savedTick])
 
   // The bridge and its message listener live exactly as long as the frame.
   useEffect(() => {
@@ -127,7 +154,11 @@ export default function MarkupView({ orderId, index, filename, onClose }: {
           })
         },
         notice(text, tone) { if (live) setNotice({ text, tone }) },
-        saved(result) { if (live) setLastSave(saveText(result, new Date())) },
+        saved(result) {
+          if (!live) return
+          setLastSave(saveText(result, new Date()))
+          setSavedTick((n) => n + 1)
+        },
       },
       first: { orderId, index, copy: 1 },
     })
@@ -190,6 +221,13 @@ export default function MarkupView({ orderId, index, filename, onClose }: {
           <span className={`fd-markup-notice fd-markup-${notice.tone}`} role={notice.tone === 'fout' ? 'alert' : 'status'}>
             {notice.text}
           </span>
+        )}
+        {links ? (
+          // Markup only opens PDFs (its entry points check), so this row is one.
+          <ProTakeoffAction orderId={orderId} att={{ index, filename, content_type: 'application/pdf' }} links={links}
+            marked={marked} onChanged={() => setLinkTick((n) => n + 1)} />
+        ) : linksError && (
+          <span className="fd-markup-notice fd-markup-fout" title={linksError}>Takeoff status could not be read</span>
         )}
         <button type="button" className="fd-close" aria-label="Close Markup" disabled={closing} onClick={requestClose}>
           {closing ? 'Checking…' : 'Close'}

@@ -331,7 +331,7 @@ function ReviewPane({ order, onSaved, markup }: { order: Order; onSaved: (o: Ord
         </label>
       </section>
 
-      <SourcesPane key={order.order_id} order={order} onView={setDoc} onMarkup={onMarkup} />
+      <SourcesPane key={order.order_id} order={order} onView={setDoc} onMarkup={onMarkup} markupOpen={marking !== null} />
       {/* The viewer steps aside while Markup is open (one PDF view, one Esc) and comes back after. */}
       {doc && !marking && <PdfViewer orderId={order.order_id} doc={doc} onClose={() => setDoc(null)} onMarkup={onMarkup} />}
       {marking && (

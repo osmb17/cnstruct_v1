@@ -3,8 +3,8 @@
 // Adding a source never changes the draft: the reviewer reads it and saves
 // corrections (with a reason) if the order changed.
 import { useEffect, useState } from 'react'
-import { addSourceFile, addSourceText, downloadAttachment, getAudit, listProTakeoffs, listSources } from './frontdeskApi'
-import type { AuditEvent, NewSource, Order, ProLink, SourceRecord } from './frontdeskApi'
+import { addSourceFile, addSourceText, downloadAttachment, getAudit, getMarkedCopies, listProTakeoffs, listSources } from './frontdeskApi'
+import type { AuditEvent, MarkedCopies, NewSource, Order, ProLink, SourceRecord } from './frontdeskApi'
 import { ProTakeoffAction } from './ProTakeoff'
 import { PRO_BUSY } from './proTakeoffLinks'
 import { isPdf, type DocRef } from './docRef'
@@ -174,11 +174,13 @@ function History({ events }: { events: AuditEvent[] }) {
   )
 }
 
-export default function SourcesPane({ order, onView, onMarkup }: {
+export default function SourcesPane({ order, onView, onMarkup, markupOpen = false }: {
   order: Order
   onView?: (d: DocRef) => void
   /** Given only while Markup is on: "Mark up" next to View on PDF rows. */
   onMarkup?: (d: DocRef) => void
+  /** The Markup view is open over this order; when it closes the marked copies are read again. */
+  markupOpen?: boolean
 }) {
   const [sources, setSources] = useState<SourceRecord[]>([])
   const [events, setEvents] = useState<AuditEvent[]>([])
@@ -187,7 +189,16 @@ export default function SourcesPane({ order, onView, onMarkup }: {
   const [error, setError] = useState<string | null>(null)
   const [links, setLinks] = useState<ProLink[]>([])
   const [linkTick, setLinkTick] = useState(0)
+  // Each shown PDF's marked copies (Markup on only), for Send to Takeoff's choice.
+  const [marked, setMarked] = useState<Record<number, MarkedCopies>>({})
   const oid = order.order_id
+  const markupOn = onMarkup !== undefined
+  // Markup's header can send to Takeoff too: when it closes, read the links (and their audit) again.
+  const [wasMarkupOpen, setWasMarkupOpen] = useState(markupOpen)
+  if (wasMarkupOpen !== markupOpen) {
+    setWasMarkupOpen(markupOpen)
+    if (!markupOpen) setLinkTick((n) => n + 1)
+  }
 
   async function reload(select?: string) {
     try {
@@ -224,8 +235,26 @@ export default function SourcesPane({ order, onView, onMarkup }: {
     const t = setTimeout(() => setLinkTick((n) => n + 1), 5000)
     return () => clearTimeout(t)
   }, [moving, links])
+  const cur = sources.find((s) => s.source_id === selected)
+  const firstAtts = order.draft.source.attachments
+  const shownPdfs = (cur ? (cur.first ? firstAtts : cur.attachments) : []).filter(isPdf).map((a) => a.index).join(',')
+  // Read when a source's PDFs are shown and again when Markup closes (its saves add versions).
+  // A failed read keeps what was read before: versions are never removed, and the original stays the default.
+  useEffect(() => {
+    if (!markupOn || markupOpen || shownPdfs === '') return
+    let live = true
+    for (const index of shownPdfs.split(',').map(Number)) {
+      getMarkedCopies(oid, index)
+        .then((m) => { if (live) setMarked((prev) => ({ ...prev, [index]: m })) })
+        .catch((e: unknown) => {
+          if (live) console.warn('Front Desk: could not read the marked copies, so Send to Takeoff offers the original only.', e)
+        })
+    }
+    return () => { live = false }
+  }, [oid, markupOn, markupOpen, shownPdfs])
   const proAction = (a: { index: number; filename: string | null; content_type: string | null }) => (
-    <ProTakeoffAction orderId={oid} att={a} links={links} onChanged={() => setLinkTick((n) => n + 1)} />
+    <ProTakeoffAction orderId={oid} att={a} links={links} marked={markupOn ? marked[a.index] ?? null : null}
+      onChanged={() => setLinkTick((n) => n + 1)} />
   )
   const markupAction = (a: { index: number; filename: string | null; content_type: string | null }, name: string) =>
     onMarkup && isPdf(a) ? (
@@ -233,8 +262,6 @@ export default function SourcesPane({ order, onView, onMarkup }: {
         onClick={() => onMarkup({ index: a.index, filename: a.filename })}>Mark up</button>
     ) : null
 
-  const cur = sources.find((s) => s.source_id === selected)
-  const firstAtts = order.draft.source.attachments
   return (
     <aside className="fd-original" aria-label="Sources and history">
       <h4>Sources &amp; history <span className="fd-ro">originals are read-only</span></h4>

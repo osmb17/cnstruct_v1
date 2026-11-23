@@ -22,7 +22,7 @@ function copyWith(copy: number, label: string, saves: number | [string, string][
     created_at: list[0]?.[1] ?? '2030-01-01T09:00:00-08:00',
     versions: list.map(([by, at], i) => ({
       version: i + 1, base_version: i, sha256: 'b'.repeat(64), size_bytes: 9,
-      saved_by: 'user_e', saved_by_label: by, saved_at: at,
+      saved_by_label: by, saved_at: at,
     })),
   }
 }
@@ -52,7 +52,7 @@ function fakeServer(copies: MarkedCopy[] = []) {
       }
       const version = copy.versions.length + 1
       copy.versions.push({ version, base_version: conflict ? 0 : base, sha256: 'c'.repeat(64),
-        size_bytes: bytes.byteLength, saved_by: 'user_e', saved_by_label: 'Estimator',
+        size_bytes: bytes.byteLength, saved_by_label: 'Estimator',
         saved_at: '2030-01-05T09:00:00-08:00' })
       return { copy: copy.copy, version, conflict, label: copy.label }
     }),

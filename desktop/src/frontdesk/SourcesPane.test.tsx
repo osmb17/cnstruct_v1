@@ -49,6 +49,8 @@ const DRAWING = src({ source_id: 'src_dwg', first: false, channel: 'document', b
 
 beforeEach(() => {
   vi.mocked(api.listProTakeoffs).mockResolvedValue([])
+  vi.mocked(api.getMarkedCopies).mockResolvedValue({ original: { filename: 'sheet.pdf', size_bytes: 9, sha256: 'a'.repeat(64) },
+    copies: [] })                                     // read only while Markup is on (Send to Takeoff's choice)
   vi.mocked(api.downloadAttachment).mockResolvedValue()
   vi.mocked(api.listSources).mockResolvedValue([FIRST, CALL, NOTES, DRAWING])
   vi.mocked(api.getAudit).mockResolvedValue([

@@ -44,7 +44,7 @@ const NO_COPIES: MarkedCopies = { original, copies: [] }
 const savedTimes = (n: number): MarkedCopies => ({ original, copies: [{
   copy: 1, label: 'sheet.pdf', forked_from_copy: null, forked_from_version: null, created_at: '2030-01-01T09:00:00-08:00',
   versions: Array.from({ length: n }, (_, i) => ({ version: i + 1, base_version: i, sha256: 'b'.repeat(64),
-    size_bytes: 9, saved_by: 'user_e', saved_by_label: 'Estimator', saved_at: '2030-01-01T09:00:00-08:00' })),
+    size_bytes: 9, saved_by_label: 'Estimator', saved_at: '2030-01-01T09:00:00-08:00' })),
 }] })
 /** pdf_list_tabs as the app answers it. */
 const tabs = (modified: boolean) => ({ ok: true, activeIndex: 0, tabs: [
@@ -170,7 +170,7 @@ describe('MarkupView', () => {
     await fromApp({ id: 1, soort: 'open', bestand: REF }, { origin: 'https://evil.test' })
     await fromApp({ id: 2, soort: 'open', bestand: REF }, { source: window })
     expect(post).not.toHaveBeenCalled()
-    expect(api.getMarkedCopies).not.toHaveBeenCalled()
+    expect(api.getMarkedCopies).toHaveBeenCalledTimes(1)                    // only the header's own read (Send to Takeoff)
 
     await fromApp({ id: 3, soort: 'open', bestand: REF })
     expect(api.getMarkedCopies).toHaveBeenCalledWith('o', 0)
@@ -324,6 +324,36 @@ describe('MarkupView', () => {
     expect(head.queryByText('Ready')).toBeNull()
   })
 
+  it('has Send to Takeoff in its header, re-read after each save and not on every render', async () => {
+    const WARNING = "Takeoff will read Vista's markups as part of the drawing, and text notes as revision requests."
+    vi.mocked(api.sendToProTakeoff).mockResolvedValue({ link: {} as never, existing: false })
+    view()
+    const head = header()
+    await act(async () => { await settle() })
+    expect(api.listProTakeoffs).toHaveBeenCalledWith('o')
+    expect(head.getByRole('button', { name: 'Send to Takeoff' })).toBeTruthy()
+    expect(head.queryByRole('radio')).toBeNull()                             // nothing saved yet: the original only
+    // A re-render (a notice) reads nothing again.
+    const reads = vi.mocked(api.getMarkedCopies).mock.calls.length
+    const linkReads = vi.mocked(api.listProTakeoffs).mock.calls.length
+    await fromApp({ id: 1, soort: 'melding', tekst: 'Ready', toon: 'info' })
+    expect(api.getMarkedCopies).toHaveBeenCalledTimes(reads)
+    expect(api.listProTakeoffs).toHaveBeenCalledTimes(linkReads)
+    // The app opens the file (the bridge reads the copies for itself), then saves: the header reads them again.
+    await fromApp({ id: 2, soort: 'open', bestand: REF })
+    expect(head.queryByRole('radio')).toBeNull()
+    vi.mocked(api.getMarkedCopies).mockResolvedValue(savedTimes(1))
+    await fromApp({ id: 3, soort: 'opslaan', bestand: REF, bytes: pdf('markup') })
+    const marked = await head.findByRole('radio', { name: 'Marked copy (version 2)' })
+    expect((head.getByRole('radio', { name: 'Original' }) as HTMLInputElement).checked).toBe(true)
+    expect(head.queryByText(WARNING)).toBeNull()
+    fireEvent.click(marked)
+    expect(head.getByText(WARNING)).toBeTruthy()
+    fireEvent.click(head.getByRole('button', { name: 'Send to Takeoff' }))
+    await waitFor(() => expect(api.sendToProTakeoff).toHaveBeenCalledWith('o', 0, { copy: 1, version: 1 }))
+    await waitFor(() => expect(api.listProTakeoffs).toHaveBeenCalledTimes(linkReads + 1))   // re-read after the send
+  })
+
   it('shows "Markup is Open PDF Studio 2026.48.2 (LGPL-3.0-or-later)" with source and notices links', () => {
     const check = (line: string, source: string) => {
       const { unmount } = render(<MarkupView orderId="o" index={0} filename="sheet.pdf" onClose={() => {}} />)
@@ -457,6 +487,23 @@ describe('Mark up entry points', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close Markup' }))
     expect(await screen.findByRole('dialog', { name: 'Document viewer' })).toBeTruthy()
     expect(screen.queryByRole('dialog', { name: 'Markup' })).toBeNull()
+  })
+
+  it('closing Markup re-reads the marked copies for Send to Takeoff', async () => {
+    render(<FrontDeskPanel onClose={() => {}} />)
+    await openOrder()
+    const pane = screen.getByRole('complementary', { name: 'Sources and history' })
+    await waitFor(() => expect(api.getMarkedCopies).toHaveBeenCalledWith('o', 0))
+    expect(within(pane).queryByRole('radio')).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark up sheet.pdf' }))
+    await act(async () => { await settle() })
+    // Saved (and perhaps sent from the header) while open: on close the pane reads copies and links again.
+    vi.mocked(api.getMarkedCopies).mockResolvedValue(savedTimes(2))
+    const linkReads = vi.mocked(api.listProTakeoffs).mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Close Markup' }))
+    expect(await within(pane).findByRole('radio', { name: 'Marked copy (version 3)' })).toBeTruthy()
+    expect((within(pane).getByRole('radio', { name: 'Original' }) as HTMLInputElement).checked).toBe(true)
+    await waitFor(() => expect(api.listProTakeoffs).toHaveBeenCalledTimes(linkReads + 1))
   })
 
   it('probes markupEnabled once per panel', async () => {
