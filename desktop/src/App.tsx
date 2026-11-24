@@ -83,12 +83,7 @@ import './App.css'
 // After App.css on purpose: the phone rules win ties on equal specificity.
 import './mobile.css'
 
-// Standards has no subtitle: the tool tabs already name it.
-const MODE_TITLES: Record<AppMode, string> = {
-  classic: '',
-  pro: 'Takeoff: Upload & Extract',
-  cuts: 'Cut Plan: Tags to 60′ Stock',
-}
+// No subtitle next to the logo: the tool tabs already name each tool.
 
 // unit: the structure's unit name/number on the exports ("Unit 3", "G2-1").
 // Optional so drafts saved before it existed still load.
@@ -1694,7 +1689,6 @@ export default function App() {
         <button type="button" className="logo" onClick={() => { closeFrontDesk(); goToTemplates() }}
           aria-label="CNSTRUCT: back to the structure templates"
           title="Back to the structure templates"><HomeIcon />CNSTRUCT</button>
-        {MODE_TITLES[mode] && <span className="title">{MODE_TITLES[mode]}</span>}
         {/* Who sees which tool is decided in lib/toolLaunchers.ts. */}
         {/* Picking a tool leaves Front Desk: it sits under this bar like a tab. */}
         <ModeSwitch mode={mode} onChange={changeMode}
