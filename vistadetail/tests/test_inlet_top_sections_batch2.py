@@ -26,7 +26,7 @@ _TOPS = [
     ("G6 Inlet Top", "Section E-E (D72B)", ("G Inlet", {"inlet_type": "G6"}), "wall_upper", "wall_right", 2),
     ("GT1 Inlet Top", "Section B-B (D72D)", ("GT1 Inlet", {}), "wall_horiz", "wall_vert", 4),   # HL VB CV CL
     ("GT2 Inlet Top", "Section C-C (D72D)", ("GT2 Inlet", {}), "wall_horiz", "wall_vert", 4),
-    ("GT3 Inlet Top", "Section D-D (D72D)", ("GT3 Inlet", {}), "wall_horiz", "wall_vert", 3),   # CV withheld
+    ("GT3 Inlet Top", "Section D-D (D72D)", ("GT3 Inlet", {}), "wall_horiz", "wall_vert", 4),   # CV straight (G2 top lap)
     ("GT4 Inlet Top", "Section E-E (D72D)", ("GT4 Inlet", {}), "wall_horiz", "wall_vert", 4),
     ("OL Inlet Top", "Section D-D (D72A)", ("OL Inlet", {}), "wall_upper", "wall_perimeter", 3),
     ("GOL Inlet Top", "Section C-C (D72A)", ("GOL Inlet", {}), "wall_upper", "wall_perimeter", 3),

@@ -3,7 +3,8 @@ Shared builder for the DRAFT inlet tops (GDO, GO, OS, G1, G3, G5, G6,
 GT1-GT4, OL, GOL Inlet Top).
 
 One top = the whole unit's wall cage built on an existing box, no bottom mat,
-interior entered by the detailer.  DRAFT: no barlist or standard detail exists
+interior entered by the detailer, laid out like the G2 Inlet Top (verticals
+H + 1'-0", horizontals with 1'-0" legs EE).  DRAFT: no barlist or standard detail exists
 for any of these tops; every row is review-flagged and cannot be approved or
 released.  Rules: vistadetail/engine/rules/inlet_top_draft_rules.py.
 """
@@ -24,9 +25,10 @@ class InletTopDraftTemplate(BaseTemplate):
         self.version = "0.1"
         self.description = (
             f"DRAFT -- top of a Caltrans {cfg['sheet']} Type {label} inlet "
-            f"({what}) by itself, on an existing box: wall horizontals and "
-            f"verticals, no bottom mat. Whole-unit {label} wall steel over "
-            f"the top's height; pending review."
+            f"({what}) by itself, on an existing box, built like the G2 Inlet "
+            f"Top: horizontals with 1'-0\" legs EE and straight verticals "
+            f"H + 1'-0\", no bottom mat, no deck steel (the grate or cover "
+            f"closes the opening). Whole-unit {label} wall schedule; pending review."
         )
         self.inputs = [
             InputField("int_width_ft", float, label="Interior Width (ft)",
@@ -45,9 +47,10 @@ class InletTopDraftTemplate(BaseTemplate):
                        hint="Top of existing box to top of grade."),
             InputField("vert_lap_in", float,
                        label="Vertical Lap into Existing Box (in)",
-                       min=0.0, max=60.0, default=None, optional=True,
-                       hint="Not on the standard. Blank = the vertical row is "
-                            "left off and the log says so."),
+                       min=0.0, max=60.0, default=12.0, optional=True,
+                       hint="12\" = the G2 Inlet Top's verticals (H + 1'-0\"). "
+                            "Not on the standard for this unit; change it if "
+                            "the job calls another lap."),
             InputField("num_structures", int, label="Number of Tops",
                        min=1, max=50, default=1,
                        hint="Multiply the bar list by this count"),

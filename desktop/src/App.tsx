@@ -62,7 +62,7 @@ import StandardRefSlice from './components/StandardRefSlice'
 import ModeSwitch, { type AppMode } from './components/ModeSwitch'
 import { toolLaunchers } from './lib/toolLaunchers'
 import CnstructPro from './components/CnstructPro'
-import ProJobsTray from './components/ProJobsTray'
+import { ProJobToasts, useProJobs } from './components/ProJobsTray'
 import CutPlanner from './components/CutPlanner'
 import { IS_LAYOUT_PREVIEW } from './lib/runtime'
 import { formatFills, seedFormValues } from './lib/formSeed'
@@ -84,12 +84,7 @@ import './App.css'
 // After App.css on purpose: the phone rules win ties on equal specificity.
 import './mobile.css'
 
-// Standards has no subtitle: the tool tabs already name it.
-const MODE_TITLES: Record<AppMode, string> = {
-  classic: '',
-  pro: 'Takeoff: Upload & Extract',
-  cuts: 'Cut Plan: Tags to 60′ Stock',
-}
+// No subtitle next to the logo: the tool tabs already name each tool.
 
 // unit: the structure's unit name/number on the exports ("Unit 3", "G2-1").
 // Optional so drafts saved before it existed still load.
@@ -197,10 +192,12 @@ export default function App() {
     localStorage.setItem('cnstruct.mode', m)
   }
   function changeMode(m: AppMode) {
-    // Picking a tool leaves Front Desk in the same history step (after an open Markup says yes).
+    // Picking a tool leaves Front Desk and Bar Entry in the same history step
+    // (after an open Markup says yes).
     guardLeave(() => {
       writeWorkspaceRoute({ mode: m, template: selected, selector }, 'push', true)
       setShowFrontDesk(false)
+      setShowFreestyle(false); setFreestyleJob(null)
       restoreMode(m)
     })
   }
@@ -473,6 +470,8 @@ export default function App() {
   // sheet, Ray loses its corner dock). Same data, same handlers, same
   // selection index; nothing here is rendered at tablet or desktop width.
   const isPhone = useIsPhone()
+  // Takeoff jobs, watched for the one job history menu and its toasts.
+  const proJobs = useProJobs(proAvailable && !isPhone, mode === 'pro')
   const [rayOpenSignal, setRayOpenSignal] = useState(0)
   // The mark sheet is for a tag tapped ON THE DRAWING, where there is no row
   // to read. A card tapped in the schedule pins its tag but keeps the sheet
@@ -521,28 +520,34 @@ export default function App() {
   // Front Desk is a step in the browser's history (cnPanel), so Back, Forward
   // and a refresh all agree with what is on screen.
   const [showFrontDesk, setShowFrontDesk] = useState(() => readPanelRoute(new URL(window.location.href)) === 'frontdesk')
-  const openFrontDesk = () => { pushPanelRoute('frontdesk'); setShowFrontDesk(true) }
+  const openFrontDesk = () => { setShowFreestyle(false); setFreestyleJob(null); pushPanelRoute('frontdesk'); setShowFrontDesk(true) }
   const leaveFrontDesk = () => { pushPanelRoute(null); setShowFrontDesk(false) }
   // Every way out of Front Desk asks an open Markup view first (unsaved markups).
   const closeFrontDesk = () => guardLeave(leaveFrontDesk)
   const frontDeskHome = () => guardLeave(() => { leaveFrontDesk(); goToTemplates() })
+  // Bar Entry is a tool tab: opening it leaves Front Desk, like any tool tab.
+  // Bar Entry opens only once an open Markup says yes, never over a "no".
+  const openBarEntry = () => guardLeave(() => {
+    if (showFrontDesk) leaveFrontDesk()
+    setShowFreestyle(true)
+  })
   // Where Front Desk was, so Back/Forward can return there while Markup decides.
   const frontDeskHref = useRef('')
   useEffect(() => { if (showFrontDesk) frontDeskHref.current = window.location.href })
   const allowedPop = useRef(false)
-  // Front Desk opens under the top bar, so it needs to know where the bar ends.
+  // Front Desk and Bar Entry open under the top bar, so they need to know where the bar ends.
   const topbarRef = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const el = topbarRef.current
     const doc = document.documentElement
-    if (!showFrontDesk || !el) return
+    if (!(showFrontDesk || showFreestyle) || !el) return
     const publish = () => doc.style.setProperty('--cn-topbar-bottom', `${Math.round(el.getBoundingClientRect().bottom)}px`)
     publish()
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(publish) : null
     ro?.observe(el)
     window.addEventListener('resize', publish)
     return () => { ro?.disconnect(); window.removeEventListener('resize', publish); doc.style.removeProperty('--cn-topbar-bottom') }
-  }, [showFrontDesk])
+  }, [showFrontDesk, showFreestyle])
 
   // Only inactive workspaces live in this map. The active workspace continues
   // to use the existing state, provenance and safeguards above. Moving it in
@@ -1708,11 +1713,11 @@ export default function App() {
         <button type="button" className="logo" onClick={frontDeskHome}
           aria-label="CNSTRUCT: back to the structure templates"
           title="Back to the structure templates"><HomeIcon />CNSTRUCT</button>
-        {MODE_TITLES[mode] && <span className="title">{MODE_TITLES[mode]}</span>}
         {/* Who sees which tool is decided in lib/toolLaunchers.ts. */}
         {/* Picking a tool leaves Front Desk: it sits under this bar like a tab. */}
         <ModeSwitch mode={mode} onChange={changeMode}
-          launchers={toolLaunchers({ isAdmin, isPhone }, { frontDesk: openFrontDesk }, { frontDesk: showFrontDesk })} />
+          launchers={toolLaunchers({ isAdmin, isPhone }, { frontDesk: openFrontDesk, barEntry: openBarEntry },
+            { frontDesk: showFrontDesk, barEntry: showFreestyle })} />
         {isPhone && mode === 'classic' && (
           <button type="button" className="m-jobs-btn" onClick={openHistory}
             aria-label="Jobs and history" title="Saved jobs">
@@ -1735,31 +1740,26 @@ export default function App() {
               aria-label="Bid Search" title="Bid Search: public projects that may need rebar">
               {BID_MENU_ICON}
             </button>
-            {/* Bar Entry: staff-only pilot entry. It is deliberately NOT in
-                the tool launcher until the owner approves the pilot. */}
-            <button type="button" className="recent-jobs-btn recent-jobs-icon" onClick={() => setShowFreestyle(true)}
-              aria-label="Bar Entry" title="Bar Entry: type bars, get a barlist">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M2 4h12M2 8h7M2 12h12" /><path d="M11 6.5v3h3" />
-              </svg>
-            </button>
           </>
         )}
-        {/* Takeoff jobs run on the server; this tray finds them again from
-            any tab and says when a barlist is ready. */}
-        {!isPhone && proAvailable && (
-          <ProJobsTray onOpenJob={openProJob} takeoffVisible={mode === 'pro' && !showFrontDesk} />
-        )}
-        {!isPhone && mode === 'classic' && (
+        {/* One job history (owner 2026-11-22): Takeoff jobs, Standards saved
+            jobs and, for staff, Bar Entry barlists, behind one clock on every
+            tab. Takeoff jobs still run on the server; their "ready" toasts show
+            whatever tab is up. */}
+        {!isPhone && (
           <RecentJobsMenu
             jobs={rankRecent(historyEntries, recentTouches)}
-            currentId={result ? currentRunId : null}
+            currentId={mode === 'classic' && result ? currentRunId : null}
             onOpenMenu={() => { listHistory().then(setHistoryEntries).catch(() => {}) }}
-            onOpenJob={onOpenRun}
+            // Each exit runs whole only after an open Markup says yes (guardLeave),
+            // so a "no" neither loads a job nor opens a panel behind Front Desk.
+            onOpenJob={(id) => guardLeave(() => { if (mode !== 'classic' || showFrontDesk || showFreestyle) changeMode('classic'); onOpenRun(id) })}
             unfinished={draftUser ? bannerDrafts.length : 0}
-            onAllJobs={openHistory} />
+            onAllJobs={() => guardLeave(() => { if (mode !== 'classic' || showFrontDesk || showFreestyle) changeMode('classic'); openHistory() })}
+            takeoff={proAvailable ? { state: proJobs, takeoffVisible: mode === 'pro' && !showFrontDesk && !showFreestyle, onOpen: openProJob } : undefined}
+            barEntry={isAdmin ? { onOpen: (id) => guardLeave(() => { setFreestyleJob(id); openBarEntry() }), onAll: () => guardLeave(() => { setFreestyleJob(null); openBarEntry() }) } : undefined} />
         )}
+        {!isPhone && proAvailable && <ProJobToasts state={proJobs} onOpen={openProJob} />}
         {/* Business Profile lives in the avatar menu. UserButton needs
             ClerkProvider; the dev layout preview renders <App/> without one,
             so it gets AccountMenu, a profile circle with the same items. */}
@@ -2635,7 +2635,7 @@ export default function App() {
       {showBids && <BidSearchPanel onClose={() => setShowBids(false)} />}
       {/* admin-only, fails closed with isAdmin; the PRO server enforces it again */}
       {/* admin-only while it is new; the Classic API enforces staff on every call */}
-      {showFreestyle && isAdmin && <FreestyleBuilder openJobId={freestyleJob}
+      {showFreestyle && isAdmin && <FreestyleBuilder openJobId={freestyleJob} embedded={!isPhone}
         onClose={() => { setShowFreestyle(false); setFreestyleJob(null) }} />}
       {showFrontDesk && isAdmin && <FrontDeskPanel embedded={!isPhone} onClose={closeFrontDesk}
         onHome={frontDeskHome} />}

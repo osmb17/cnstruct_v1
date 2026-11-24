@@ -180,10 +180,24 @@ vi.mock('./frontdesk/FrontDeskPanel', async () => {
     },
   }
 })
-vi.mock('./components/ProJobsTray', () => ({
-  default: ({ onOpenJob }: { onOpenJob: (id: string) => void }) => (
-    <button type="button" onClick={() => onOpenJob('job_1')}>Open tray job</button>
+// The recent-jobs menu behind the clock: one button per way it can leave Front Desk.
+vi.mock('./components/RecentJobsMenu', () => ({
+  default: ({ onOpenJob, onAllJobs, takeoff, barEntry }: {
+    onOpenJob: (id: number) => void
+    onAllJobs: () => void
+    takeoff?: { onOpen: (id: string) => void }
+    barEntry?: { onOpen: (id: string) => void }
+  }) => (
+    <div>
+      <button type="button" onClick={() => onOpenJob(7)}>Open recent job</button>
+      <button type="button" onClick={onAllJobs}>All jobs</button>
+      {takeoff && <button type="button" onClick={() => takeoff.onOpen('job_1')}>Open Takeoff job</button>}
+      {barEntry && <button type="button" onClick={() => barEntry.onOpen('fj_1')}>Open Bar Entry job</button>}
+    </div>
   ),
+}))
+vi.mock('./freestyle/FreestyleBuilder', () => ({
+  default: () => <div role="region" aria-label="Bar Entry stub" />,
 }))
 
 beforeEach(() => {
@@ -209,14 +223,16 @@ const topbar = () => within(document.querySelector('header.topbar') as HTMLEleme
 const frontDeskShown = () => screen.queryByRole('region', { name: 'Front Desk stub' }) !== null
 const settle = () => act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve() })
 
-/** One exit: refused first (Front Desk stays, address unchanged), then allowed. */
-async function exitIsGuarded(leave: () => void) {
+/** One exit: refused first (Front Desk stays, address unchanged, nothing
+ *  else happened: `refused`), then allowed. */
+async function exitIsGuarded(leave: () => void, refused: () => void = () => {}) {
   fd.answer = false
   leave()
   await settle()
   expect(fd.asked).toBe(1)
   expect(frontDeskShown()).toBe(true)
   expect(new URL(window.location.href).searchParams.get('cnPanel')).toBe('frontdesk')
+  refused()
   fd.answer = true
   leave()
   await waitFor(() => expect(frontDeskShown()).toBe(false))
@@ -234,10 +250,35 @@ describe('Leaving Front Desk with Markup open', () => {
     await exitIsGuarded(() => fireEvent.click(topbar().getByRole('button', { name: /back to the structure templates/ })))
   })
 
-  it('the Takeoff jobs tray asks first', async () => {
+  it('a Takeoff job from the recent-jobs menu asks first', async () => {
     await mountApp()
-    const tray = await screen.findByRole('button', { name: 'Open tray job' })
-    await exitIsGuarded(() => fireEvent.click(tray))
+    const open = await screen.findByRole('button', { name: 'Open Takeoff job' })
+    await exitIsGuarded(() => fireEvent.click(open))
+  })
+
+  it('a saved job from the recent-jobs menu loads only after a yes', async () => {
+    api.loadHistory.mockRejectedValue(new Error('gone'))   // a failing load leaves the screen as it was
+    await mountApp()
+    const open = screen.getByRole('button', { name: 'Open recent job' })
+    await exitIsGuarded(() => fireEvent.click(open), () => expect(api.loadHistory).not.toHaveBeenCalled())
+    await waitFor(() => expect(api.loadHistory).toHaveBeenCalledWith(7))
+  })
+
+  it('All jobs opens the history only after a yes', async () => {
+    await mountApp()
+    await settle()
+    const before = api.listHistory.mock.calls.length
+    const all = screen.getByRole('button', { name: 'All jobs' })
+    await exitIsGuarded(() => fireEvent.click(all), () => expect(api.listHistory.mock.calls.length).toBe(before))
+    await waitFor(() => expect(api.listHistory.mock.calls.length).toBeGreaterThan(before))
+  })
+
+  it('a Bar Entry job from the recent-jobs menu opens only after a yes', async () => {
+    await mountApp()
+    const open = screen.getByRole('button', { name: 'Open Bar Entry job' })
+    const barEntryShown = () => screen.queryByRole('region', { name: 'Bar Entry stub' }) !== null
+    await exitIsGuarded(() => fireEvent.click(open), () => expect(barEntryShown()).toBe(false))
+    expect(barEntryShown()).toBe(true)
   })
 
   it('Back asks first, keeps Front Desk on a no, and leaves on a yes', async () => {

@@ -126,6 +126,11 @@ vi.mock('./api', async (importOriginal) => {
   }
 })
 
+// The job history lists Bar Entry barlists for staff; never let that reach the network here.
+vi.mock('./freestyle/freestyleApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./freestyle/freestyleApi')>()),
+  listJobs: vi.fn(async () => []),
+}))
 vi.mock('./proApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./proApi')>()
   return {
@@ -267,7 +272,7 @@ describe('Bid Search (top bar)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     const items = openRecent()
     expect(items.map(i => i.textContent)).toEqual([
-      expect.stringContaining('Project A'), expect.stringContaining('Project B'), 'All saved jobs…'])
+      expect.stringContaining('Project A'), expect.stringContaining('Project B'), 'All saved jobs…', 'All barlists…'])
   })
 
   it('stays available on phones, from the account menu', async () => {

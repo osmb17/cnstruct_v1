@@ -223,7 +223,7 @@ export interface UploadProJobOpts {
 // select a model, and nothing falls back to Sonnet on its own.
 export const PRO_OPUS_MODEL = 'claude-opus-5-5'
 export const PRO_DEFAULT_MODEL = PRO_OPUS_MODEL
-export const PRO_SONNET_TEST_MODEL = 'claude-sonnet-4-5-20250929'
+export const PRO_SONNET_TEST_MODEL = 'claude-sonnet-5-5'
 const PRO_MODEL_KEY = 'cnstruct.proModel'
 
 export function proSessionModel(search: string = window.location.search): string {
