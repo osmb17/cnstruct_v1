@@ -3311,7 +3311,10 @@ class TestG2ExpTopDaneRedraftGold:
         the owner chose H+1'-0\" on 2026-11-20 from Dane's email of that day
         (2'-6\" at H=1'-6\"). Size, count and foot still match the redraft."""
         b = self._one(bars, "rule_g2exptop_verticals", shape="L")
-        assert (b.size, b.qty) == ("#5", 56)
+        # Count: Dane 2026-11-25 (A3, "just make it plus 2"): perimeter less
+        # the 3'-0" grate, @5", + 2 = (272 - 36)/5 -> 48 + 2 = 50.  The redraft
+        # printed 56 (CEIL(X/5)+CEIL(Y/5))x2; his newer rule replaces it.
+        assert (b.size, b.qty) == ("#5", 50)
         assert _aw(b) == (pytest.approx(10.0), pytest.approx(60.0))
         assert b.length_in == pytest.approx(70.0)
 
@@ -3329,10 +3332,13 @@ class TestG2ExpTopDaneRedraftGold:
         assert b.length_in == pytest.approx(79.5)
 
     def test_b_bars_pair_a(self, bars):
-        """B: 9 x #4, same geometry as A (qty pairs A)."""
+        """B: #4, same geometry as A.  Count per the plan @12 (Dane 2026-11-25,
+        H1 "follow plan"): MAX(2,ROUND(29/6)) + MAX(2,ROUND(E/6)) = 5 + 2 = 7.
+        The redraft paired B with A (9)."""
         a = self._one(bars, "rule_g2exp_ab_bars", rule_mark="A1")
         b = self._one(bars, "rule_g2exp_ab_bars", rule_mark="B1")
-        assert b.qty == a.qty == 9
+        assert a.qty == 9
+        assert b.qty == 7
         assert b.length_in == pytest.approx(a.length_in)
 
     def test_right_angle_l1(self, bars):
@@ -3484,7 +3490,7 @@ class TestG2ExpTopVerified5x8:
             ("#6", 48, 93.0, "L"),      # 601 inside verts 0'-10" + 6'-11"
             ("#6", 16, 83.0, "Str"),    # S600 grate verts 6'-11"
             ("#5", 9, 79.5, "U"),       # 501 A (X)
-            ("#4", 9, 79.5, "U"),       # 400 B (X)
+            ("#4", 7, 79.5, "U"),       # 400 B (X): plan @12 count (Dane 2026-11-25), was 9
             ("#5", 6, 79.5, "U"),       # 502 A (Y)
             ("#4", 5, 79.5, "U"),       # 401 B (Y)
             ("#5", 15, 99.0, "L"),      # 503 RA L1 2'-6" + 5'-9"

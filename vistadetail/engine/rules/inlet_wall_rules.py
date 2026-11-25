@@ -744,6 +744,10 @@ _HP_BAR_SIZE   = "#5"
 _NOTCH_GRATE_HALF_WIDTH = 18.0   # 3'-0" standard grate ÷ 2
 _NOTCH_CLEARANCE_IN     =  5.0   # clearance from grate edge to notch hoop
 _T14_F_IN               =  6.0   # T14 F, shorter left side (Dane 5-8, fixed)
+# T14 C on the box = E - 2".  Dane's note of 2026-11-25 (H5, mark 501) says
+# "E - 3\" = C", but his own 31 gold sheets (TestG2ExpandedGoldCorpus) all
+# print E - 2" (E = 1'-3" -> C = 1'-1").  Kept at E - 2" until he settles it.
+_T14_C_OFF_IN           =  2.0
 
 # ── D72G Table C band ────────────────────────────────────────────────────────
 # Table C - WALL REINFORCEMENT is split into two bands, and the band picks the
@@ -936,7 +940,7 @@ def rule_g2exp_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     gut_dim   = round(x_inside + t - (grate_ded + 5.0), 4)  # round to eliminate FP noise
     # E = Y_exp_ext/2 − grate_half_width(18") − clearance(5") per Dane Rios
     notch_dim   = y_exp_ext / 2.0 - _NOTCH_GRATE_HALF_WIDTH - _NOTCH_CLEARANCE_IN
-    notch_c_dim = notch_dim - 2.0   # C = E − 2" (top of T14 notched hoop)
+    notch_c_dim = notch_dim - _T14_C_OFF_IN   # C = E − 2" (gold; Dane 11-25 note says E − 3", open)
 
     # B leg = exterior span − 4.5" (2¼" end cover each side), same convention as
     # the standard G2 (y_ext−4.5) and Dane's 7-9-26 Top redraft (x_ext−4.5).
@@ -1319,11 +1323,18 @@ def rule_g2exp_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         span = p.x_ext_in - 4.5
         total = span + 2 * _AB_TAIL_IN
         qty_a = math.ceil(p.gut_dim / 5.0) + (math.ceil(p.notch_dim / 5.0) if p.notch_dim > 0 else 0)
-        qty_b = qty_a       # redraft pairs B with A (9 & 9) — not the /6 count
+        # B: Dane 2026-11-25 (H1) "follow plan": D72C Table 2 runs B #4 @ 12,
+        # not paired with A as the 7-9-26 redraft did.  Counted the way the
+        # Expanded Inlet box counts its "@12oc" B bars (31-sheet gold):
+        # MAX(2, ROUND(L1/6)) over the gut + MAX(2, ROUND(E/6)) over the notch.
+        qty_b = max(2, _round_half_up(p.gut_dim / 6.0)) + (
+            max(2, _round_half_up(p.notch_dim / 6.0)) if p.notch_dim > 0 else 0)
         log.step(f"A bars: CEIL({fmt_inches(p.gut_dim)}/5)+CEIL({fmt_inches(max(p.notch_dim,0))}/5) "
                  f"= {qty_a}, span X_ext−4.5\"={fmt_inches(span)} + 8\" tails")
-        log.step(f"B bars: qty pairs A = {qty_b} @6oc")
-        flag = "A/B single-row model + B-pairs-A qty per the 7-9-26 redraft — verify next size"
+        log.step(f"B bars (plan, Dane 2026-11-25): MAX(2,ROUND({fmt_inches(p.gut_dim)}/6))"
+                 f" + MAX(2,ROUND({fmt_inches(max(p.notch_dim,0))}/6)) = {qty_b}")
+        flag = ("A/B single-row model per the 7-9-26 redraft; B count per the plan @12 "
+                "(Dane 2026-11-25, was paired with A) — verify next size")
         # Ds 8 J (Dane 2026-09-25) adds a second pair spanning Y, counted over
         # the gut: A = CEIL(L1/5) (6), B = CEIL(L1/6) (5), Y_ext − 4½" + 8" tails.
         span_y  = p.y_ext_in - 4.5
@@ -1447,7 +1458,7 @@ def rule_g2exp_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     if p.notch_dim > 0:
         e   = p.notch_dim                              # E = notch depth (variable)
-        c   = getattr(p, "notch_c_dim", e - 2.0)      # C = E − 2" (top notch span)
+        c   = getattr(p, "notch_c_dim", e - _T14_C_OFF_IN)   # C = E − 2" (box)
         if exp_top:
             qty_notch = (math.ceil(p.x_ext_in / 5.0) + 1) * 2 * n
         else:
@@ -1812,6 +1823,10 @@ def rule_g2exptop_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
         return []
     n = p.n_struct
     h_in = p.wall_height_ft * 12.0
+    # Dane 2026-11-25 (A5) wrote "when the height exceeds 1.5 L1 you start
+    # using that as the vertical".  Not applied: H - 2" is what all three of
+    # his top sheets print (redraft H 4'-0", Ds 8 J H 1'-10", verified 5'-11"),
+    # and capping at 1.5 L1 either way breaks one of them.  Open with Dane.
     vert = h_in - 2.0
 
     ra1_deck = p.gut_dim
@@ -1884,10 +1899,15 @@ def rule_g2exptop_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     else:
         size, sp, body = "#5", 5.0, h_in + 6.0
         body_v1 = h_in + 12.0
-        qty_v1 = (math.ceil(p.x_ext_in / 5.0) + math.ceil(p.y_exp_ext_in / 5.0)) * 2 * n
+        # Dane 2026-11-25 (A3): all around except the grate side: the whole
+        # perimeter less the 3'-0" grate, @5" on center, plus 2 (5'-8" x 6'-8"
+        # -> (296 - 36)/5 + 2 = 54; was (CEIL(X/5)+CEIL(Y/5))x2 = 60).
+        perim_v1 = 2.0 * (p.x_ext_in + p.y_exp_ext_in) - 2.0 * _NOTCH_GRATE_HALF_WIDTH
+        qty_v1 = (math.ceil(perim_v1 / 5.0 - 1e-9) + 2) * n
         qty_v2 = (math.ceil(p.y_ext_in / 5.0) + 1) * n
-        log.step(f"V1 inside #5 @5oc: (CEIL({fmt_inches(p.x_ext_in)}/5) + "
-                 f"CEIL({fmt_inches(p.y_exp_ext_in)}/5))×2×{n} = {qty_v1}, "
+        log.step(f"V1 inside #5 @5oc: (2×({fmt_inches(p.x_ext_in)} + "
+                 f"{fmt_inches(p.y_exp_ext_in)}) − 3'-0\"(grate))/5 + 2 = {qty_v1 // n}"
+                 f"{f' ×{n}' if n > 1 else ''}, "
                  f"L {fmt_inches(foot)} + H+1'-0\"={fmt_inches(body_v1)}")
         log.step(f"V2 grate #5 @5oc: (CEIL({fmt_inches(p.y_ext_in)}/5)+1)×{n} = {qty_v2}, "
                  f"straight H+6\"={fmt_inches(body)}")
