@@ -7,8 +7,12 @@ import type {
 } from '../proApi'
 
 /**
- * PRO only. Engineering clearance approval for cage verticals / longitudinals
- * whose end clearance is not on the drawing (VistaProgram docs/CLEARANCE_APPROVAL.md).
+ * PRO only. Releases held cage rows through an authorized reviewer's decision
+ * (VistaProgram docs/CLEARANCE_APPROVAL.md):
+ *  - verticals / longitudinals whose end clearance is not on the drawing (enter the value);
+ *  - a circular-cage spiral whose drawing prints finishing turns different from Vista's
+ *    standard (pick the drawing value or the standard);
+ *  - rack braces whose legs / count are shop estimates (enter the leg, confirm the count).
  *
  * Rules this component keeps:
  *  - It never decides that a cut is approved. "Released" is shown only when the
@@ -19,11 +23,35 @@ import type {
  *    backend, so a stale row can never be left looking approved.
  */
 
-const FIELD_NAME: Record<string, string> = { top_clear_in: 'Top clearance', bot_clear_in: 'Bottom clearance' }
+const FIELD_NAME: Record<string, string> = {
+  top_clear_in: 'Top clearance', bot_clear_in: 'Bottom clearance',
+  spiral_end_turns: 'Finishing turns each end', brace_leg_in: 'Brace leg', brace_count: 'Brace count',
+}
+const FIELD_UNIT: Record<string, string> = {
+  top_clear_in: 'in', bot_clear_in: 'in', spiral_end_turns: 'turns', brace_leg_in: 'in', brace_count: 'bars',
+}
+
+function nameOf(c: { field: string; label?: string }): string {
+  return c.label ?? FIELD_NAME[c.field] ?? c.field
+}
+
+function unitOf(c: { field: string; unit?: string }): string {
+  return c.unit ?? FIELD_UNIT[c.field] ?? 'in'
+}
+
+/** A value in its field's own unit: inches, turns, or a bar count. */
+function shown(v: number | string | null | undefined, unit: string): string {
+  if (v === null || v === undefined || v === '') return '—'
+  if (unit === 'turns') return `${v} turn${Number(v) === 1 ? '' : 's'}`
+  if (unit === 'bars') return `${v}`
+  return `${v}"`
+}
 
 const SOURCE_LABEL: Record<string, string> = {
   drawing: 'On the drawing',
   company_default: 'Company default, not on the drawing',
+  shop_convention: 'Vista standard',
+  shop_default: 'Shop default (shown)',
   unresolved: 'Unresolved',
   inferred: 'Inferred',
 }
@@ -76,10 +104,13 @@ function decisionStatus(d: ProClearanceDecision, state: ProClearanceState): stri
 
 function fieldNote(c: ProClearanceDimension): string {
   if (!c.needs_approval) return c.verbatim || c.source_ref || ''
-  if (c.state === 'approved') return `Approved ${inches(c.approved_value_in)} by ${c.decided_by} at ${c.decided_at}`
+  const u = unitOf(c)
+  if (c.state === 'approved') return `Approved ${shown(c.approved_value_in, u)} by ${c.decided_by} at ${c.decided_at}`
   if (c.state === 'superseded') return 'An earlier approval no longer applies: the engineering inputs changed'
   if (c.state === 'revoked') return `Approval withdrawn by ${c.decided_by} at ${c.decided_at}`
-  return `Engine assumed ${inches(c.engine_default_in)}. Needs approval.`
+  if (c.engine_default_in !== undefined) return `Engine assumed ${inches(c.engine_default_in)}. Needs approval.`
+  if (c.kind === 'choose') return 'The drawing and Vista\'s standard differ. Needs a decision.'
+  return `${c.why || 'Shop estimate, not on the drawing'}. Needs approval.`
 }
 
 export default function ClearanceApprovalPanel({
@@ -132,8 +163,8 @@ export default function ClearanceApprovalPanel({
   if (loadError) {
     return (
       <section className="alert warn pro-clearance" aria-label="Engineering clearance approval">
-        <strong>Clearance approvals could not be loaded.</strong>
-        <div>{loadError} Cuts that depend on an assumed clearance stay withheld.</div>
+        <strong>Held-row approvals could not be loaded.</strong>
+        <div>{loadError} Held cuts stay withheld.</div>
         <button type="button" className="btn-source" onClick={() => void load()}>Retry</button>
       </section>
     )
@@ -162,7 +193,7 @@ export default function ClearanceApprovalPanel({
         say(key, {
           kind: 'error',
           text: e.status === 403
-            ? 'You are not authorized to approve engineering clearances. Nothing was recorded.'
+            ? 'You are not authorized to release held rows. Nothing was recorded.'
             : stale
               ? `${e.message} Nothing was recorded. The latest state is shown below.`
               : `${e.message} Nothing was recorded.`,
@@ -189,10 +220,18 @@ export default function ClearanceApprovalPanel({
   function approve(it: ProClearanceItem, c: ProClearanceDimension) {
     const key = `${it.structure_key}|${it.family}|${c.field}`
     const d = draftOf(key)
-    const name = (FIELD_NAME[c.field] ?? c.field).toLowerCase()
+    const name = nameOf(c).toLowerCase()
+    const kind = c.kind ?? 'enter'
     const value = num(d.value)
-    if (value === null) return say(key, { kind: 'error', text: `Enter the ${name} in inches.` })
-    if (num(d.again) !== value) return say(key, { kind: 'error', text: 'Enter the same value twice to confirm it.' })
+    if (value === null) {
+      const text = kind === 'choose' ? `Pick the ${name} for this job.`
+        : kind === 'confirm' ? `Tick the ${name} shown to confirm it.`
+        : `Enter the ${name}${unitOf(c) === 'in' ? ' in inches' : ''}.`
+      return say(key, { kind: 'error', text })
+    }
+    // A picked or confirmed value is one of the backend's own options; a typed value is typed twice.
+    const again = kind === 'enter' ? num(d.again) : value
+    if (again !== value) return say(key, { kind: 'error', text: 'Enter the same value twice to confirm it.' })
     if (d.reason.trim().length < 3) return say(key, { kind: 'error', text: 'Give the reason: where this value comes from.' })
     if (!isConfirmed(d, it)) {
       // Either never ticked, or ticked for a calculation that has since been replaced.
@@ -207,7 +246,7 @@ export default function ClearanceApprovalPanel({
       key,
       () => approveProClearance(jobId, {
         structure_key: it.structure_key, family: it.family, field: c.field as ProClearanceField,
-        value_in: value, confirm_value_in: num(d.again), confirm_structure_ref: cageName(it),
+        value_in: value, confirm_value_in: again, confirm_structure_ref: cageName(it),
         reason: d.reason.trim(), calc_fingerprint: it.calc_fingerprint,
         expected_head_id: c.head_id ?? null, request_id,
       }),
@@ -241,23 +280,23 @@ export default function ClearanceApprovalPanel({
   const waiting = state.items.length - released
 
   return (
-    <section className="alert warn pro-clearance" aria-label="Engineering clearance approval">
+    <section className="alert warn pro-clearance" aria-label="Held rows to release">
       <strong>
         {waiting > 0
-          ? `${waiting} bar famil${waiting === 1 ? 'y is' : 'ies are'} withheld on an end clearance the drawing does not state`
-          : 'End clearance approvals'}
+          ? `${waiting} held row${waiting === 1 ? '' : 's'} waiting on a reviewer`
+          : 'Held rows: all released'}
       </strong>
       <div data-testid="clearance-reviewer">
         {state.can_approve
-          ? `You can approve the actual clearance for each cage. Your sign-in (${state.reviewer?.id ?? 'verified user'}) and the time are recorded by the server.`
-          : 'You can see what is withheld, but you are not authorized to approve engineering clearances.'}
-        {' '}Accept flagged does not approve a clearance.
+          ? `Decide each held value below. The backend recalculates the cut and releases it only if every check passes. Your sign-in (${state.reviewer?.id ?? 'verified user'}) and the time are recorded by the server.`
+          : 'You can see what is held, but you are not authorized to release held rows.'}
+        {' '}Accept flagged does not release a held row.
       </div>
 
       {state.items.map((it) => {
         const dims: Array<ProClearanceDimension & { label: string; isExtent?: boolean }> = [
-          { ...it.extent, label: 'Cage extent', isExtent: true },
-          ...it.clearances.map((c) => ({ ...c, label: FIELD_NAME[c.field] ?? c.field })),
+          ...(it.extent ? [{ ...it.extent, label: 'Cage extent', isExtent: true }] : []),
+          ...it.clearances.map((c) => ({ ...c, label: nameOf(c) })),
         ]
         return (
           <div key={`${it.structure_key}|${it.family}`} className="pro-clearance-item" data-testid="clearance-item">
@@ -286,7 +325,7 @@ export default function ClearanceApprovalPanel({
                 {dims.map((c) => (
                   <tr key={c.field} data-testid={`clearance-dim-${c.field}`}>
                     <td>{c.label}</td>
-                    <td>{c.isExtent ? `${c.value ?? '—'} ft` : inches(c.value)}</td>
+                    <td>{c.isExtent ? `${c.value ?? '—'} ft` : shown(c.value, unitOf(c))}</td>
                     <td className={`pro-clearance-src-${c.source}`}>{SOURCE_LABEL[c.source] ?? c.source}</td>
                     <td>{fieldNote(c)}</td>
                   </tr>
@@ -296,7 +335,7 @@ export default function ClearanceApprovalPanel({
             <div>Drawing evidence: {it.evidence.text || 'none recorded on this row'}</div>
             {it.other_restrictions.length > 0 && (
               <div data-testid="clearance-other-restrictions">
-                Also restricted: {it.other_restrictions.join(', ')}. Approving a clearance does not resolve this.
+                Also restricted: {it.other_restrictions.join(', ')}. A decision here does not resolve this.
               </div>
             )}
 
@@ -304,13 +343,15 @@ export default function ClearanceApprovalPanel({
               const key = `${it.structure_key}|${it.family}|${c.field}`
               const d = draftOf(key)
               const msg = messages[key]
-              const name = (FIELD_NAME[c.field] ?? c.field).toLowerCase()
+              const name = nameOf(c).toLowerCase()
+              const kind = c.kind ?? 'enter'
+              const unit = unitOf(c)
               const working = busy === key
               return (
                 <div key={c.field} className="pro-clearance-form" data-testid={`clearance-form-${c.field}`}>
                   {state.can_approve && c.state === 'approved' && (
                     <div>
-                      <span>{FIELD_NAME[c.field]}: approved {inches(c.approved_value_in)}. </span>
+                      <span>{nameOf(c)}: approved {shown(c.approved_value_in, unit)}. </span>
                       <input aria-label={`Reason for withdrawing the ${name} approval for ${cageName(it)}`}
                         placeholder="Reason for withdrawing" value={d.revokeReason}
                         onChange={(e) => edit(key, { revokeReason: e.target.value })} />
@@ -323,27 +364,49 @@ export default function ClearanceApprovalPanel({
                   {state.can_approve && c.state !== 'approved' && (
                     <div>
                       <div>
-                        Approve the <strong>{name}</strong> for cage <strong>{cageName(it)}</strong>.
-                        The drawing does not state it.
+                        {kind === 'choose'
+                          ? <>Pick the <strong>{name}</strong> for cage <strong>{cageName(it)}</strong> on this job.</>
+                          : kind === 'confirm'
+                            ? <>Confirm the <strong>{name}</strong> for cage <strong>{cageName(it)}</strong>. A different count needs a re-run.</>
+                            : <>Approve the <strong>{name}</strong> for cage <strong>{cageName(it)}</strong>.
+                              {c.engine_default_in !== undefined ? ' The drawing does not state it.' : ` Shown: ${shown(c.value, unit)}. Confirm it or enter the corrected value.`}</>}
                       </div>
-                      <input type="number" step="0.25" min={state.limits.min_in} max={state.limits.max_in}
-                        aria-label={`${FIELD_NAME[c.field]} for ${cageName(it)}, inches`} placeholder="Clearance, inches"
-                        value={d.value} onChange={(e) => edit(key, { value: e.target.value })} />
-                      <input type="number" step="0.25" min={state.limits.min_in} max={state.limits.max_in}
-                        aria-label={`${FIELD_NAME[c.field]} for ${cageName(it)}, enter again`} placeholder="Enter it again"
-                        value={d.again} onChange={(e) => edit(key, { again: e.target.value })} />
+                      {kind === 'enter' ? (
+                        <>
+                          <input type="number" step="0.25" min={c.min ?? state.limits.min_in} max={c.max ?? state.limits.max_in}
+                            aria-label={`${nameOf(c)} for ${cageName(it)}, ${unit === 'in' ? 'inches' : unit}`}
+                            placeholder={`${nameOf(c)}, ${unit === 'in' ? 'inches' : unit}`}
+                            value={d.value} onChange={(e) => edit(key, { value: e.target.value })} />
+                          <input type="number" step="0.25" min={c.min ?? state.limits.min_in} max={c.max ?? state.limits.max_in}
+                            aria-label={`${nameOf(c)} for ${cageName(it)}, enter again`} placeholder="Enter it again"
+                            value={d.again} onChange={(e) => edit(key, { again: e.target.value })} />
+                        </>
+                      ) : (
+                        <div role="radiogroup" aria-label={`${nameOf(c)} for ${cageName(it)}`}>
+                          {(c.options ?? []).map((o) => (
+                            <label key={o.value} className="pro-held-option" data-testid={`held-option-${c.field}-${o.source}`}>
+                              <input type={kind === 'choose' ? 'radio' : 'checkbox'} name={key}
+                                checked={num(d.value) === o.value}
+                                onChange={(e) => edit(key, { value: e.target.checked ? String(o.value) : '' })} />
+                              {' '}{o.label}
+                              <span className="pro-clearance-src"> · {SOURCE_LABEL[o.source] ?? o.source}</span>
+                              {o.evidence ? <span className="muted"> · {o.evidence}</span> : null}
+                            </label>
+                          ))}
+                        </div>
+                      )}
                       <input aria-label={`Reason for the ${name} of ${cageName(it)}`}
                         placeholder="Reason: where this value comes from" value={d.reason}
                         onChange={(e) => edit(key, { reason: e.target.value })} />
                       <label>
                         <input type="checkbox" checked={isConfirmed(d, it)}
                           onChange={(e) => edit(key, { confirmedFor: e.target.checked ? it.calc_fingerprint : null })} />
-                        {' '}I confirm this is the actual {name} for cage {cageName(it)}:{' '}
+                        {' '}I confirm this {name} is right for cage {cageName(it)}:{' '}
                         {it.bar.quantity} × {it.bar.size} {it.family_label.toLowerCase()}.
                       </label>
                       <button type="button" className="btn-source" disabled={working}
                         onClick={() => void approve(it, c)}>
-                        {working ? 'Sending…' : `Approve ${name}`}
+                        {working ? 'Sending…' : kind === 'choose' ? `Use this ${name}` : `Approve ${name}`}
                       </button>
                     </div>
                   )}
@@ -381,8 +444,8 @@ export default function ClearanceApprovalPanel({
                   <td>{d.decided_at}</td>
                   <td>
                     {d.action === 'approve'
-                      ? `Approve ${(FIELD_NAME[d.field] ?? d.field).toLowerCase()} ${inches(d.value_in)}`
-                      : `Withdraw ${(FIELD_NAME[d.field] ?? d.field).toLowerCase()}`}
+                      ? `Approve ${nameOf(d).toLowerCase()} ${shown(d.value_in, unitOf(d))}`
+                      : `Withdraw ${nameOf(d).toLowerCase()}`}
                   </td>
                   <td>{d.structure_key.split('|')[1] || d.structure_key}</td>
                   <td>{d.reviewer_id}</td>

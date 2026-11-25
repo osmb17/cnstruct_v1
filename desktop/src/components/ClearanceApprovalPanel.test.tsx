@@ -124,7 +124,7 @@ describe('ClearanceApprovalPanel: what it shows', () => {
     expect(screen.getByTestId('clearance-dim-bot_clear_in').textContent).toContain('On the drawing')
     expect(screen.getByTestId('clearance-dim-cage_depth_ft').textContent).toContain('On the drawing')
     expect(screen.getByText('Drawing evidence: VERTICAL REBAR 6#6')).toBeTruthy()
-    expect(screen.getByText(/Accept flagged does not approve a clearance/)).toBeTruthy()
+    expect(screen.getByText(/Accept flagged does not release a held row/)).toBeTruthy()
     // only the missing clearance can be approved
     expect(screen.queryByLabelText('Bottom clearance for P1, inches')).toBeNull()
   })
@@ -139,7 +139,7 @@ describe('ClearanceApprovalPanel: what it shows', () => {
   it('a reviewer who is not authorized sees the item and has no way to approve it', async () => {
     backend(() => payload([item()], { can_approve: false, reviewer: null }))
     await show()
-    expect((await screen.findByTestId('clearance-reviewer')).textContent).toContain('not authorized to approve')
+    expect((await screen.findByTestId('clearance-reviewer')).textContent).toContain('not authorized to release held rows')
     expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull()
     expect(screen.queryByRole('spinbutton')).toBeNull()
     expect(screen.getByTestId('clearance-status').textContent).toContain('Cut withheld')
@@ -148,7 +148,7 @@ describe('ClearanceApprovalPanel: what it shows', () => {
   it('shows an unknown state as unknown when the approvals cannot be loaded', async () => {
     backend(() => refuse(500, 'boom'))
     await show()
-    expect(await screen.findByText('Clearance approvals could not be loaded.')).toBeTruthy()
+    expect(await screen.findByText('Held-row approvals could not be loaded.')).toBeTruthy()
     expect(screen.getByText(/stay withheld/)).toBeTruthy()
     expect(screen.queryByText(/released/i)).toBeNull()
   })
@@ -220,7 +220,7 @@ describe('ClearanceApprovalPanel: approving', () => {
     })
     const { onRowsChanged } = await show()
     expect((await screen.findByTestId('clearance-other-restrictions')).textContent).toContain(
-      'Approving a clearance does not resolve this')
+      'A decision here does not resolve this')
     await fill('Top clearance', '3')
     expect((await screen.findByTestId('clearance-msg-top_clear_in')).textContent).toBe(
       'Approval recorded. The cut is still withheld: pdf_comment_pending: this row is also restricted for another reason.')
@@ -298,7 +298,7 @@ describe('ClearanceApprovalPanel: refusals and failures', () => {
     await show()
     await fill('Top clearance', '3')
     expect((await screen.findByTestId('clearance-msg-top_clear_in')).textContent).toBe(
-      'You are not authorized to approve engineering clearances. Nothing was recorded.')
+      'You are not authorized to release held rows. Nothing was recorded.')
     expect(screen.getByTestId('clearance-status').textContent).toContain('Cut withheld')
   })
 
@@ -419,7 +419,7 @@ describe('ClearanceApprovalPanel: history, withdrawal and refresh', () => {
     await u.click(within(form).getByRole('checkbox'))
     expect((within(form).getByRole('checkbox') as HTMLInputElement).checked).toBe(true)
     // the barlist is reloaded after a recalculation elsewhere: the cage now has another fingerprint
-    server = payload([item({ calc_fingerprint: 'fp-B', extent: { ...item().extent, value: 12 } })])
+    server = payload([item({ calc_fingerprint: 'fp-B', extent: { ...item().extent!, value: 12 } })])
     rerender(<ClearanceApprovalPanel jobId="J1" rowsVersion={2} onRowsChanged={async () => undefined} />)
     await waitFor(() => expect(screen.getByTestId('clearance-dim-cage_depth_ft').textContent).toContain('12 ft'))
     const box = within(screen.getByTestId('clearance-form-top_clear_in')).getByRole('checkbox') as HTMLInputElement

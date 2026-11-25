@@ -82,8 +82,8 @@ describe('PRO workspace: clearance approval integration', () => {
   it('mounts the approval panel for the open job, read-only until the reviewer acts', async () => {
     fakeApi()
     await mount()
-    const panel = await screen.findByRole('region', { name: 'Engineering clearance approval' })
-    expect(within(panel).getByText(/withheld on an end clearance the drawing does not state/)).toBeTruthy()
+    const panel = await screen.findByRole('region', { name: 'Held rows to release' })
+    expect(within(panel).getByText(/1 held row waiting on a reviewer/)).toBeTruthy()
     expect(within(panel).getByRole('button', { name: 'Approve top clearance' })).toBeTruthy()
     expect(calls.filter((c) => c.method !== 'GET')).toEqual([])
   })
@@ -91,7 +91,7 @@ describe('PRO workspace: clearance approval integration', () => {
   it('the shop export re-reads the rows and carries the backend cut, not the screen copy', async () => {
     fakeApi()
     await mount()
-    await screen.findByRole('region', { name: 'Engineering clearance approval' })
+    await screen.findByRole('region', { name: 'Held rows to release' })
     const rowsReadsBefore = calls.filter((c) => c.path === `/api/v1/jobs/${OWN}/rows`).length
     // A reviewer approved the clearance elsewhere: the backend now serves the released cut.
     backendCut = '9-6'
@@ -108,7 +108,7 @@ describe('PRO workspace: clearance approval integration', () => {
     backendCut = '9-6'
     fakeApi()
     await mount()
-    await screen.findByRole('region', { name: 'Engineering clearance approval' })
+    await screen.findByRole('region', { name: 'Held rows to release' })
     backendCut = ''
     fireEvent.click(screen.getByRole('button', { name: /^Export/ }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }))

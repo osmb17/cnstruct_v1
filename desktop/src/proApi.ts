@@ -874,7 +874,23 @@ export async function clearProCalibration(jobId: string, page: number): Promise<
 
 export type ProClearanceSource = 'drawing' | 'company_default' | 'unresolved' | 'inferred'
 export type ProClearanceFieldState = 'stated' | 'missing' | 'approved' | 'superseded' | 'revoked'
-export type ProClearanceField = 'top_clear_in' | 'bot_clear_in'
+export type ProClearanceField =
+  | 'top_clear_in' | 'bot_clear_in'                          // end clearances (inches)
+  | 'spiral_end_turns'                                       // spiral finishing turns each end (turns)
+  | 'brace_leg_in' | 'brace_count'                           // rack braces (inches, bars)
+
+/** How a held value is decided: type a value in range, pick one shown option, or confirm the one shown. */
+export type ProHeldKind = 'enter' | 'choose' | 'confirm'
+
+export interface ProHeldOption {
+  value: number
+  /** drawing = printed on the drawing; shop_convention = Vista's confirmed rule; shop_default = shown estimate. */
+  source: 'drawing' | 'shop_convention' | 'shop_default' | string
+  label: string
+  rule_id?: string | null
+  class?: string | null
+  evidence?: string | null
+}
 
 export interface ProClearanceDimension {
   field: string
@@ -891,6 +907,17 @@ export interface ProClearanceDimension {
   approved_value_in?: number | null
   decided_by?: string | null
   decided_at?: string | null
+  /** Held-value fields (spiral turns, brace legs / count). Clearances carry them too. */
+  label?: string
+  kind?: ProHeldKind
+  unit?: 'in' | 'turns' | 'bars' | string
+  min?: number
+  max?: number
+  options?: ProHeldOption[]
+  value_origin?: string | null
+  rule_id?: string | null
+  why?: string | null
+  printed?: { value: number | null; class?: string | null; evidence?: string | null } | null
 }
 
 export interface ProClearanceItem {
@@ -903,7 +930,8 @@ export interface ProClearanceItem {
   row_idx: number | null
   bar: { mark: string | null; size: string | null; quantity: number | null; shape: string }
   estimated_length: string | null
-  extent: ProClearanceDimension
+  /** The cage extent a clearance is measured from; null for spiral / brace items. */
+  extent: ProClearanceDimension | null
   clearances: ProClearanceDimension[]
   evidence: { text: string | null; bbox: string | null; page: number | null; review_reasons: string[] }
   other_restrictions: string[]
