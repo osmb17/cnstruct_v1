@@ -140,16 +140,20 @@ def _go_validate(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
 
 
 def _go_bottom_mat(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
-    """Bottom mat #6 @4oc, straight, each way."""
+    """Bottom mat #6 @4oc, straight, each way.
+
+    One rule for every box inlet (owner 2026-11-26, D1): bars 3" clear of
+    each outside face, count = floor(crossing bar length / spacing) + 1.
+    Same 11/10 (GO) and 11/16 (GDO) as Dane's sheets; the old
+    ceil(L_int/4)+2 form only agreed at the plan interior."""
     rule = f"rule_{label.lower()}_bottom_mat"
-    l_int = getattr(p, "l_int_in", _GO_L_INT)
-    qty_short = math.ceil(l_int / _MAT_SP) + 2
-    qty_long  = math.floor(p.w_len / _MAT_SP) + 1
+    qty_short = math.floor(p.l_len / _MAT_SP + 1e-9) + 1
+    qty_long  = math.floor(p.w_len / _MAT_SP + 1e-9) + 1
 
     log.step(
-        f"{label} bottom mat @{_MAT_SP:.0f}oc: spans-width qty = "
-        f"ceil({l_int:.2f}/{_MAT_SP:.0f})+2 = {qty_short}; spans-length "
-        f"qty = floor({p.w_len:.0f}/{_MAT_SP:.0f})+1 = {qty_long}",
+        f"{label} bottom mat @{_MAT_SP:.0f}oc (one rule, 3\" clr each side): "
+        f"spans-width qty = floor({fmt_inches(p.l_len)}/{_MAT_SP:.0f})+1 = {qty_short}; "
+        f"spans-length qty = floor({fmt_inches(p.w_len)}/{_MAT_SP:.0f})+1 = {qty_long}",
         source=f"{label}BottomMat")
     log.result("BM1", f"{_MAT_SIZE} x {qty_short} @ {fmt_inches(p.w_len)}",
                "Bottom mat, spans width", source=f"{label}BottomMat")

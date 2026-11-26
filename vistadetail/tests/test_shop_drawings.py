@@ -941,8 +941,9 @@ class TestOSSectionAA:
         assert "@8" in rows["402"].notes and "@6" in rows["501"].notes
         # the engineering rows are the Dane-verified ones (H 6'-6", T 6")
         assert (rows["400"].qty, rows["400"].length_in) == (32, 98.0)
-        assert (rows["S500"].qty, rows["S500"].length_in) == (8, 42.0)
-        assert (rows["S501"].qty, rows["S501"].length_in) == (7, 48.0)
+        # mats: one count rule for every box inlet (owner 2026-11-26), 9 / 8
+        assert (rows["S500"].qty, rows["S500"].length_in) == (9, 42.0)
+        assert (rows["S501"].qty, rows["S501"].length_in) == (8, 48.0)
 
 
 class TestOSStandardPlan:
