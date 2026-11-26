@@ -374,19 +374,16 @@ def shape_segments(shape: str) -> list[dict]:
         segs.append(_ln(44, 29, 44, 10))   # step riser
 
     elif shape == "Z":
-        # Bend type 30 — double-angled offset (Z) bar, per the type 30 chart
-        # sketch: B diagonal down, C flat run, D diagonal down to the far end.
-        # H = the vertical step over C, K = the step at the D end, O = overall.
+        # Z-bar as the shop draws it (owner, 2026-11-26): a low flat leg, a
+        # slant up, and a high flat leg. The legs stay parallel; the slant is
+        # the offset between them.
         xl, xr = m + 4, W - m - 4
-        yt, yb = m + 5, H - m - 8
-        step = 14.0
-        x1 = xl + 22           # bottom of the B diagonal (point C)
-        x2 = xr - 24           # start of the D diagonal (point K)
-        segs.append(_ln(xl, yt, x1, yt + step))    # B — left diagonal down
-        segs.append(_ln(x1, yt + step, x2, yt + step))  # C — flat run
-        segs.append(_ln(x2, yt + step, xr, yb))    # D — right diagonal down
-        segs.append(_ln(x1, yt + step - 9, x1, yt + step))   # H — step tick
-        segs.append(_ln(x2, yt + step, x2, yt + step + 9))   # K — tail tick
+        y_lo, y_hi = H - m - 12, m + 10
+        x1 = xl + (xr - xl) * 0.30     # end of the low leg
+        x2 = xl + (xr - xl) * 0.48     # start of the high leg
+        segs.append(_ln(xl, y_lo, x1, y_lo))   # low flat leg
+        segs.append(_ln(x1, y_lo, x2, y_hi))   # slant (the offset)
+        segs.append(_ln(x2, y_hi, xr, y_hi))   # high flat leg
 
     elif shape == "T2":
         # Closed rectangular hoop with a short hook tab inside the top-right
