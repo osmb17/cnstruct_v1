@@ -137,7 +137,7 @@ class TestInputFieldValidate:
     def test_validate_choices_invalid(self):
         """Passing a value not in choices should raise ValueError."""
         field = InputField("bar_size", str, choices=["#4", "#5", "#6"])
-        with pytest.raises(ValueError, match="not in"):
+        with pytest.raises(ValueError, match="is not one of the choices"):
             field.validate("#99")
 
     def test_validate_choices_valid(self):
@@ -147,13 +147,13 @@ class TestInputFieldValidate:
     def test_validate_range_below_min(self):
         """Value below min should raise ValueError."""
         field = InputField("spacing", float, min=6.0, max=18.0)
-        with pytest.raises(ValueError, match="< min"):
+        with pytest.raises(ValueError, match="is too small"):
             field.validate(3.0)
 
     def test_validate_range_above_max(self):
         """Value above max should raise ValueError."""
         field = InputField("spacing", float, min=6.0, max=18.0)
-        with pytest.raises(ValueError, match="> max"):
+        with pytest.raises(ValueError, match="is too big"):
             field.validate(24.0)
 
     def test_validate_range_at_boundary(self):
@@ -3894,7 +3894,7 @@ class TestShallowG2Box:
         field = [f for f in TEMPLATE_REGISTRY[name].inputs
                  if f.name == "wall_height_ft"][0]
         assert field.min == 1.0
-        with pytest.raises(ValueError, match="< min"):
+        with pytest.raises(ValueError, match="is too small"):
             field.validate(0.9)
 
 

@@ -42,6 +42,11 @@ function EditableDerivedField({ field, values, onChange }: {
   const auto = field.compute(values)
   const [buf, setBuf] = useState(auto)
   const focused = useRef(false)
+  // Only a value the user TYPED is written back. Tabbing through used to
+  // commit the box's old number on blur: a wall typo (36") left X Interior
+  // holding 4'-0", and leaving it rebuilt X Exterior as 4'-0" + 2 x 36" =
+  // 10'-0" (live, 2026-11-25).
+  const typed = useRef(false)
   useEffect(() => {
     if (!focused.current) setBuf(auto)
   }, [auto])
@@ -53,10 +58,12 @@ function EditableDerivedField({ field, values, onChange }: {
         type="text"
         placeholder={`e.g. 5'-6"`}
         value={buf}
-        onFocus={() => { focused.current = true }}
-        onChange={(e) => setBuf(e.target.value)}
+        onFocus={() => { focused.current = true; typed.current = false; setBuf(auto) }}
+        onChange={(e) => { typed.current = true; setBuf(e.target.value) }}
         onBlur={(e) => {
           focused.current = false
+          if (!typed.current) { setBuf(auto); return }
+          typed.current = false
           onChange(field.field!, field.toField!(e.target.value, values))
         }}
       />
