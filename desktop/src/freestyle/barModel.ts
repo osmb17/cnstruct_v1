@@ -36,6 +36,22 @@ export const CONFIRMED_BAR_CODES: readonly string[] = ['3-60']
 export const codeConfirmed = (code: string): boolean => CONFIRMED_BAR_CODES.includes(code.trim().replace(/\s+/g, '').replace(/^#/, ''))
 export const GRADES = [40, 60, 75, 80, 100] as const
 
+/** Every bar code as a pick-list entry (owner 2026-11-25: "a list of all the
+ *  options, not only expect the customer to know our codes"). Grade 60 first,
+ *  the shop's stock grade, then the others; #3 to #11 in each. */
+export interface CodeOption { value: string; label: string; confirmed: boolean }
+export function barCodeOptions(): CodeOption[] {
+  const out: CodeOption[] = []
+  for (const grade of [60, ...GRADES.filter((g) => g !== 60)]) {
+    for (let size = 3; size <= 11; size++) {
+      const value = `${size}-${grade}`
+      const confirmed = CONFIRMED_BAR_CODES.includes(value)
+      out.push({ value, label: `#${size} bar, Grade ${grade} (${value})${confirmed ? '' : ' · catalog pending'}`, confirmed })
+    }
+  }
+  return out
+}
+
 /** Weight in lb/ft. Source: vistadetail/engine/hooks.py BAR_WEIGHT_LB_FT (the
  *  table Classic prints barlists from; ASTM A615 nominal weights). */
 export const BAR_WEIGHT_LB_FT: Record<number, number> = {
