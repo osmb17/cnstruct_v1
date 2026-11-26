@@ -106,7 +106,8 @@ _GT_CFG: dict[str, dict] = {
     # T + 10/11 at any T we run; A follows Waldo's rule (see review doc).
     "GT4": dict(w_int=36.0, t_nom=8.0, mat_size="#6", mat_sp=4.0, vert_ext=5.0,
                 curb_size="#5", curb_long_qty=3, curb_long_size="#4",
-                curb_leg_a_add=11.0,          # A = T + 11" (leg in the curb)
+                curb_leg_a_add=11.0,          # (retired 2026-11-25, see curb_leg_a)
+                curb_leg_a=24.0,              # Dane 2026-11-25 (E5): "just make the right angle 2x2'"
                 curb_tail_in=24.0),           # B = 2'-0" vertical tail (Dane)
 }
 
@@ -265,7 +266,9 @@ def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         return [cv, cl]
 
     if "curb_leg_a_add" in cfg:   # GT4: A = T + add (in curb), B = vert tail
-        a = p.t_in + cfg["curb_leg_a_add"]
+        # Dane 2026-11-25 (E5): a fixed 2'-0" x 2'-0" right angle; the old
+        # A = T + 11" (Waldo) stays only if no fixed leg is configured.
+        a = cfg.get("curb_leg_a", p.t_in + cfg["curb_leg_a_add"])
         b = cfg["curb_tail_in"]
         qty = math.floor(p.l_len / 6.0) + 1
         stock = a + b - bend_reduce("shape_1", cfg["curb_size"])
@@ -277,8 +280,8 @@ def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         cl = BarRow(mark="CL", size=cfg.get("curb_long_size", "#4"),
                     qty=cfg["curb_long_qty"], length_in=p.l_len, shape="Str",
                     notes="Longitudinal in curb", source_rule=rule)
-        log.step(f"{label} curb vert: A = T + {cfg['curb_leg_a_add']:.0f}\" = "
-                 f"{fmt_inches(a)} (sits in curb), B = {fmt_inches(b)} "
+        log.step(f"{label} curb vert: A = {fmt_inches(a)} (sits in curb; 2'-0\" x 2'-0\" "
+                 f"right angle, Dane 2026-11-25), B = {fmt_inches(b)} "
                  f"(vertical tail), qty=floor({fmt_inches(p.l_len)}/6)+1={qty}",
                  source=f"{label}Curb")
         log.result("CV", f"{cv.size} x {cv.qty} @ {fmt_inches(cv.length_in)}",

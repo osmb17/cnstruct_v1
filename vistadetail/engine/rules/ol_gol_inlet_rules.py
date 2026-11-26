@@ -63,7 +63,10 @@ from vistadetail.engine.schema import BarRow, Params, fmt_inches
 # ---------------------------------------------------------------------------
 _BOX_W_INT: float = 36.0        # 3'-0" box interior, both types
 _OL_BOX_L_INT: float = 42.0     # 3'-6" (Section D-D, matches OS)
-_GOL_BOX_L_INT: float = 35.375  # 2'-11 3/8" Type 24 grate direction
+# GOL box: Dane 2026-11-25 (D8) "follow dimensions, it's 3'-6" by 2'-10"".
+# Was 3'-0" x 2'-11 3/8" (the Type 24 grate direction off D72A).
+_GOL_BOX_W_INT: float = 42.0    # 3'-6"
+_GOL_BOX_L_INT: float = 34.0    # 2'-10"
 _EXT_W_INT: float = 24.0        # 2'-0" extension interior width
 _CORNER_LEG: float = 12.0       # 1'-0" corner return on horizontal U-bars
 _VERT_FOOT: float = 12.0        # 1'-0" foot on vertical L-bars
@@ -91,7 +94,7 @@ _CFG: dict[str, dict] = {
     "OL":  dict(box_l_int=_OL_BOX_L_INT,  lengths=(7.0, 10.0, 14.0, 21.0),
                 cage_basis="H", vert_ext=11.0, mat_size="#5", mat_sp=5.0,
                 verified=True),
-    "GOL": dict(box_l_int=_GOL_BOX_L_INT, lengths=(7.0, 10.0),
+    "GOL": dict(box_l_int=_GOL_BOX_L_INT, box_w_int=_GOL_BOX_W_INT, lengths=(7.0, 10.0),
                 cage_basis="box", vert_ext=None, mat_size="#5", mat_sp=5.0,
                 verified=False),
 }
@@ -252,7 +255,8 @@ def _geometry(p: Params, log: ReasoningLogger, label: str) -> None:
     t_in    = max(_plan_t_in(ext_len),
                   float(getattr(p, "wall_thick_in", _plan_t_in(ext_len))))
 
-    w_len   = math.ceil(_BOX_W_INT + 2.0 * t_in - 6.0)
+    w_int   = cfg.get("box_w_int", _BOX_W_INT)
+    w_len   = math.ceil(w_int + 2.0 * t_in - 6.0)
     l_len   = math.ceil(cfg["box_l_int"] + 2.0 * t_in - 6.0)
     ext_span = math.ceil(_EXT_W_INT + 2.0 * t_in - 6.0)
 
@@ -267,7 +271,7 @@ def _geometry(p: Params, log: ReasoningLogger, label: str) -> None:
     setattr(p, "n_struct", 1)   # rules build PER UNIT; calculator applies n
 
     log.step(
-        f"{label} geometry: box interior {fmt_inches(_BOX_W_INT)} x "
+        f"{label} geometry: box interior {fmt_inches(w_int)} x "
         f"{fmt_inches(cfg['box_l_int'])}, extension L={ext_len:g}' x "
         f"{fmt_inches(_EXT_W_INT)} interior, T={t_in:.0f}\" "
         f"(plan: 6\" at L=7', 9\" above). Box height {fmt_inches(box_h)} "

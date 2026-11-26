@@ -1821,10 +1821,10 @@ class TestGOLSectionGG:
         assert keys <= set(table), keys - set(table)
 
     def test_the_cut_shows_width_walls_and_the_length_mat_in_page(self):
-        # engine geometry, not a guess: "length" is the 2'-11 3/8" grate
-        # direction, which is the in-page extent of G-G
+        # engine geometry, not a guess: "length" is the grate direction,
+        # the in-page extent of G-G; 2'-10" since Dane 2026-11-25 (was 2'-11 3/8")
         from vistadetail.engine.rules.ol_gol_inlet_rules import _GOL_BOX_L_INT
-        assert _GOL_BOX_L_INT == pytest.approx(35.375)
+        assert _GOL_BOX_L_INT == pytest.approx(34.0)
         table = bar_zones.BAR_ZONES["GOL Inlet"]
         on = {k[1]: v["*"][0] for k, v in table.items() if v["*"]}
         assert on == {"BM1": "floor", "BM2": "floor_across", "VB": "wall_perimeter",

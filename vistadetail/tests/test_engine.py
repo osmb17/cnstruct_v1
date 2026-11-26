@@ -526,32 +526,27 @@ class TestGTInletDaneBarlists:
         hl = f(size="#5", note_contains="length walls")
         assert (hw.qty, hw.length_in) == (30, 67.0)
         assert (hl.qty, hl.length_in) == (30, 108.0)
-        # Curb vert (Dane 7-26 + Waldo): L-bar, A = T + 11" sitting in the
-        # curb, B = 2'-0" vertical tail, @6oc.  A tracks wall thickness, NOT
-        # inlet height.  Stock = 19 + 24 - 1.5 bend.
+        # Curb vert: Dane 2026-11-25 (E5) "just make the right angle 2x2'":
+        # 2'-0" in the curb x 2'-0" vertical tail, @6oc (was A = T + 11").
+        # Stock = 24 + 24 - 1.5 bend.
         cv = f(size="#5", note_contains="Curb vert")
         # Type 17 (Dane 10-23) labels by length: B = short leg, C = long leg.
-        assert (cv.qty, cv.leg_b_in, cv.leg_c_in) == (15, 19.0, 24.0)
-        assert (cv.length_in, cv.shape, cv.bend_type) == (41.5, "L", "17")
+        assert (cv.qty, cv.leg_b_in, cv.leg_c_in) == (15, 24.0, 24.0)
+        assert (cv.length_in, cv.shape, cv.bend_type) == (46.5, "L", "17")
         # Curb longitudinals: D73D Section E-E "#4 Tot 3 ADD"
         cl = f(size="#4", note_contains="Longitudinal in curb")
         assert (cl.qty, cl.length_in, cl.shape) == (3, 87.0, "Str")
 
-    def test_gt4_curb_vert_a_tracks_wall_thickness(self):
-        """A is wall-thickness driven (T + 11"), so it must move with T and
-        stay independent of H -- the bug Waldo caught 2026-07-26."""
-        thick = self._rows("GT4 Inlet", 12.0)
-        cv = self._find(thick, size="#5", note_contains="Curb vert")
-        # Type 17 labels by length: the in-curb leg (23") is B, the tail C.
-        assert cv.leg_b_in == 23.0          # 12 + 11
-        assert cv.leg_c_in == 24.0          # tail unchanged
-        # And A must not scale with height: same T, taller inlet, same A.
-        tpl = TEMPLATE_REGISTRY["GT4 Inlet"]
-        tall = generate_barlist(
-            tpl, {"y_dim_ft": 5.0, "wall_thick_in": 12.0, "num_structures": 1},
-            ReasoningLogger(sheet=None), call_ai=False)
-        cv_tall = self._find(tall, size="#5", note_contains="Curb vert")
-        assert cv_tall.leg_b_in == 23.0
+    def test_gt4_curb_vert_is_a_fixed_2x2_right_angle(self):
+        """Dane 2026-11-25 (E5): 2'-0" x 2'-0" at any T and H (it used to be
+        A = T + 11", Waldo 2026-07-26)."""
+        for t_in, h_ft in ((12.0, 6.5), (12.0, 5.0), (8.0, 6.5)):
+            tpl = TEMPLATE_REGISTRY["GT4 Inlet"]
+            rows = generate_barlist(
+                tpl, {"y_dim_ft": h_ft, "wall_thick_in": t_in, "num_structures": 1},
+                ReasoningLogger(sheet=None), call_ai=False)
+            cv = self._find(rows, size="#5", note_contains="Curb vert")
+            assert (cv.leg_b_in, cv.leg_c_in) == (24.0, 24.0), (t_in, h_ft)
 
     def test_gt_inlets_no_bend_warnings(self):
         """Every GT1/GT2/GT3/GT4 bar must satisfy the bend-dim gate."""

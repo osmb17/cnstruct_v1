@@ -177,7 +177,8 @@ for _lbl in ("GT1", "GT2", "GT3", "GT4"):
 for _lbl in ("OL", "GOL"):
     _tc = _ol._TABLE_C[_lbl]["low"]           # a top is never over 8'-0"
     TOP_CFG[_lbl] = dict(
-        sheet="D72A", w_int=_ol._BOX_W_INT, l_int=_ol._CFG[_lbl]["box_l_int"], t_nom=6.0,
+        sheet="D72A", w_int=_ol._CFG[_lbl].get("box_w_int", _ol._BOX_W_INT),
+        l_int=_ol._CFG[_lbl]["box_l_int"], t_nom=6.0,
         cover=(f"D72A plan Type {_lbl}: the box is closed by its "
                + ("checkered plate cover and frame" if _lbl == "OL" else "Type 24 grate and frame")
                + "; the extension's top slab is not part of a top (Dane question T1)"),
@@ -269,6 +270,42 @@ def _validate(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     return []
 
 
+def _override(p: Params) -> tuple[str, float] | None:
+    """(size, spacing) when the engineer entered both, else None (Dane D4)."""
+    size = getattr(p, "wall_bar_size", None)
+    sp = getattr(p, "wall_bar_sp_in", None)
+    if size and sp:
+        return str(size), float(sp)
+    return None
+
+
+_OVERRIDE_FLAG = ("Engineer's wall bar size / spacing entered for this top "
+                  "(Dane 2026-11-25): one tier at that size and spacing, "
+                  "check it against the job's drawing")
+
+
+def _override_horizontals(p: Params, log: ReasoningLogger, label: str,
+                          size: str, sp: float) -> list[BarRow]:
+    """Every wall horizontal at the engineer's size / spacing, one tier:
+    courses = floor(H / sp) + 1 per wall, 2 walls each way, U-bars with
+    1'-0" legs EE (the G2 top form), shop bend deduction."""
+    from vistadetail.engine.hooks import bend_reduce
+    courses = int(math.floor(p.h_in / sp + 1e-9)) + 1
+    rows = []
+    for mark, body, walls in (("HW", p.w_len, "width"), ("HL", p.l_len, "length")):
+        rows.append(BarRow(
+            mark=mark, size=size, qty=courses * 2,
+            length_in=body + 24.0 - bend_reduce("shape_2", size),
+            shape="U", bend_type="2", leg_a_in=12.0, leg_b_in=body, leg_g_in=12.0,
+            notes=f"Horiz {walls} walls @{sp:g}oc (engineer's), 1ft legs EE",
+            source_rule=f"rule_{label.lower()}top_horizontals",
+            review_flag=_draft(label) + ". " + _OVERRIDE_FLAG))
+    log.step(f"{label} top horiz: engineer's {size} @ {sp:g}\" -> floor(H/{sp:g})+1 = "
+             f"{courses} course(s) x 2 walls each way (Dane 2026-11-25)",
+             source=f"{label}TopHorizontals")
+    return rows
+
+
 def _horizontals(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     """The whole unit's own horizontal rule, run over the top's height.
 
@@ -277,6 +314,9 @@ def _horizontals(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     dropped, and the band count is clamped to one course per full 6" of wall.
     """
     cfg = TOP_CFG[label]
+    ov = _override(p)
+    if ov:
+        return _override_horizontals(p, log, label, *ov)
     rule = f"rule_{label.lower()}top_horizontals"
     flag = _draft(label)
     h_in = p.h_in
@@ -343,6 +383,10 @@ def _verticals(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     src = f"{label}TopVerticals"
     perim = 2.0 * (p.w_len + p.l_len)
     qty_fn = TOP_CFG[label].get("vert_qty")
+    ov = _override(p)
+    if ov:
+        size, sp = ov            # engineer's size / spacing (Dane D4)
+        qty_fn = None
     qty = qty_fn(p) if qty_fn else int(round(perim / sp)) + 2
     lap, lap_src = _lap(p)
     length = p.h_in + lap
@@ -363,7 +407,7 @@ def _verticals(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
             ". Vertical = the G2 Inlet Top grate-side bar: straight, top "
             "height + 1'-0\" lap into the existing box (or the entered lap); "
             "no 0'-10\" foot because there is no deck. Lap and foot are not "
-            "confirmed for this unit"))]
+            "confirmed for this unit") + (". " + _OVERRIDE_FLAG if ov else ""))]
 
 
 def _curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
