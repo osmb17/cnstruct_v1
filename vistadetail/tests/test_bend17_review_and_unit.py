@@ -81,15 +81,22 @@ def test_other_bars_get_no_reason(kw):
 
 # ── what the engine does with them ──────────────────────────────────────────
 
-@pytest.mark.parametrize("inlet,size,marks", [("G4", "#5", ("500", "501")), ("G6", "#4", ("400", "401"))])
-def test_g4_g6_wall_u_bars_are_flagged_not_relabelled(inlet, size, marks):
+@pytest.mark.parametrize("inlet,size,marks,bodies", [
+    ("G4", "#5", ("500", "501"), (29.75, 42.0)),
+    ("G6", "#4", ("400", "401"), (29.75, 42.0)),
+])
+def test_g4_g6_wall_u_bars_are_type_17_with_the_bend_deduction(inlet, size, marks, bodies):
+    """Dane 2026-11-25 (G4): "type 17 for one foot and above" -- the G4/G6
+    wall U-bars deduct their bends like G1 and relabel to 17 (B/D = 1'-0"
+    tails, C = body).  They used to stay off 17 with the tail in column C."""
+    from vistadetail.engine.hooks import bend_reduce
     by_mark = {b.mark: b for b in _rows("G Inlet", inlet_type=inlet)}
-    short, long_ = (by_mark[m] for m in marks)
-    for b, body, length in ((short, 29.75, 53.75), (long_, 42.0, 66.0)):
-        assert (b.size, b.shape, b.bend_type) == (size, "U", "")
-        assert (b.leg_a_in, b.leg_b_in, b.leg_c_in, b.leg_g_in, b.leg_d_in) == (12.0, body, 12.0, None, None)
-        assert b.length_in == length
-        assert "column C" in b.review_flag and "no bend deduction" in b.review_flag
+    for m, body in zip(marks, bodies):
+        b = by_mark[m]
+        assert (b.size, b.shape, b.bend_type) == (size, "U", "17")
+        assert (b.leg_b_in, b.leg_c_in, b.leg_d_in) == (12.0, body, 12.0)
+        assert b.length_in == pytest.approx(body + 24.0 - bend_reduce("shape_2", size))
+        assert "column C" not in (b.review_flag or "")
 
 
 def test_g1_wall_u_bars_still_relabel_to_17_unflagged():

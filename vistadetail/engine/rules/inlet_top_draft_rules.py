@@ -57,12 +57,13 @@ the attributes that rule reads, so nothing is restated here:
 
   G1/G3/G5  _std_wall_horiz: #4 @6 top 2'-0" (TW/TL), #3 @6 below (HW/HL),
             verticals #3 @6 all around (round(perim/6) + 2).  Lengths
-            interior + 2T - 6".  The curb rows (CH, CS) are the CURB's, not
-            the wall's, and are not emitted: a top's curb is not established.
-  G6        _gt_wall_bars #4 @12 both directions (W1/W2), one tier, lengths
-            interior - 6" (the legacy G6 form); verticals #4 @12 per wall.
-            Interior defaults are the whole unit's own (2'-11 3/4" x L1 = 4'),
-            which is the legacy model, not the D72B plan box.
+            interior + 2T - 6".  G1/G3: the curb rows are not emitted.  G5
+            (owner 2026-11-25): its curb horizontal CH and the curved offset
+            splice dowel CS ride along, as the whole unit emits them.
+  G6        owner 2026-11-25: the G1/G3/G5 pattern (#4 @6 top 2'-0", #3 @6
+            below, verticals #3 @6), lengths interior - 6" whole inch up
+            (2'-6" U-bar body).  Interior defaults are the whole unit's own
+            (2'-11 3/4" x L1 = 4'), the legacy model, not the D72B plan box.
   GT1-GT4   _gt_wall_bars #5 @6 both directions (HW/HL), one tier; verticals
             #5 @6 all around.  The curb rows the whole unit emits ride along
             flagged (GT1/GT2 pinned splice bars + "ADD" longitudinals, GT4
@@ -74,7 +75,7 @@ the attributes that rule reads, so nothing is restated here:
             Table C (OL #4 @6, GOL #5 @8).  The extension's steel is NOT in a
             top's list -- a Dane question (docs/ol_gol_inlet_dane_review.md).
 
-Single-tier units (G6, GT) have no 2'-0" band, so a short top is not clamped:
+Single-tier units (GT) have no 2'-0" band, so a short top is not clamped:
 the whole unit's course formula is run at the top's height as it stands.
 """
 
@@ -136,15 +137,31 @@ for _lbl, _what in (("G1", "no curb"), ("G3", "curb on one 3' wall"),
                          cover=f"D72B plan Type {_lbl}: the grate and frame cover the interior",
                          horiz=(lambda p, log, L=_lbl: _g._std_wall_horiz(p, log, L)))
 
+
+def _g5_top_curb(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """G5 top: the whole unit's curb horizontal (CH) and the curved offset
+    splice dowel (CS, bend type 0).  Owner 2026-11-25: "barlist is right, we
+    just need that curved bar" + "the haunch bar"."""
+    setattr(p, "inlet_type", "G5")
+    return [r for r in _g.rule_g5_wall_bars(p, log) if r.mark in ("CH", "CS")]
+
+
+TOP_CFG["G5"]["extra"] = _g5_top_curb
+TOP_CFG["G5"]["curb_ok"] = "owner 2026-11-25: the G5 top carries the curb bar and the offset splice dowel"
+
+# G6 (owner 2026-11-25): "#3 @ 6 not #4 @ 12, #4 @ 6 for the top 2 feet" and
+# "make it 2-6 for the U-bar" -- the whole unit's new D72B pattern (G1/G3/G5
+# form, band TW/TL), U-bar body = interior - 6" rounded UP to the inch
+# (2'-11 3/4" - 6" = 2'-5 3/4" -> 2'-6").
 TOP_CFG["G6"] = dict(
     sheet="D72B", w_int=_g._STD_WIDTH_IN, l_int=48.0, t_nom=9.0, t_min=9.0,
     cover="D72B plan Type G6: the grate and frame cover the interior",
     int_src="the whole-unit G6 default (legacy variable-L model, pending a Dane barlist)",
-    bar_len=lambda w, l, t: (w - 6.0, l - 6.0, "interior - 6\"(clr), the whole-unit G6 form"),
-    attrs={"w_bar": "w_len", "l_bar": "l_len"},
-    horiz=lambda p, log: _g._gt_wall_bars(p, log, "#4", 12.0, "G6"),
-    band=None, vert=("#4", 12.0),
-    vert_qty=lambda p: (math.floor(p.w_len / 12.0) + 1) * 2 + (math.floor(p.l_len / 12.0) + 1) * 2)
+    bar_len=lambda w, l, t: (math.ceil(w - 6.0 - 1e-9), math.ceil(l - 6.0 - 1e-9),
+                             "interior - 6\"(clr), whole inch up (owner 2026-11-25: 2'-6\" U-bar)"),
+    attrs={"w_cl": "w_len", "l_cl": "l_len"},
+    horiz=lambda p, log: _g._std_wall_horiz(p, log, "G6"),
+    band=lambda m: m.startswith("T"), vert=(_g._STD_BELOW_SIZE, _g._STD_WALL_SP))
 
 for _lbl in ("GT1", "GT2", "GT3", "GT4"):
     _c = _gt._GT_CFG[_lbl]
@@ -366,7 +383,7 @@ def _curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     kept = []
     for r in rows:
         extra = ""
-        if r.mark == "CV" and "curb_ext" in _gt._GT_CFG[label]:     # GT3: H + 9" wall vertical
+        if r.mark == "CV" and "curb_ext" in _gt._GT_CFG.get(label, {}):     # GT3: H + 9" wall vertical
             lap, lap_src = _lap(p)
             leg = r.leg_a_in
             r.length_in = leg + lap
@@ -383,9 +400,10 @@ def _curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
                      f"straight {fmt_inches(r.length_in)} (DRAFT)", source=src)
         r.source_rule = rule
         r.notes = r.notes.split(" (mk ")[0]
+        why = cfg.get("curb_ok") or ("whether a top built on an existing box "
+                                     "carries the curb steel is not confirmed")
         r.review_flag = _draft(label) + (
-            ". Curb row as the whole unit emits it; whether a top built on an "
-            "existing box carries the curb steel is not confirmed"
+            f". Curb row as the whole unit emits it; {why}"
             + extra + (f". {r.review_flag}" if r.review_flag else ""))
         log.result(r.mark, f"{r.size} x {r.qty} @ {fmt_inches(r.length_in)}",
                    r.notes, source=src)

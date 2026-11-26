@@ -19,7 +19,7 @@ UNITS = {
     "G1":  ("G Inlet", lambda h: {"inlet_type": "G1", "y_dim_ft": h}, ("TW", "TL", "HW", "HL")),
     "G3":  ("G Inlet", lambda h: {"inlet_type": "G3", "y_dim_ft": h}, ("TW", "TL", "HW", "HL")),
     "G5":  ("G Inlet", lambda h: {"inlet_type": "G5", "y_dim_ft": h}, ("TW", "TL", "HW", "HL")),
-    "G6":  ("G Inlet", lambda h: {"inlet_type": "G6", "y_dim_ft": h, "x_dim_ft": 4.0}, ("W1", "W2")),
+    "G6":  ("G Inlet", lambda h: {"inlet_type": "G6", "y_dim_ft": h, "x_dim_ft": 4.0}, ("TW", "TL", "HW", "HL")),
     "GT1": ("GT1 Inlet", lambda h: {"y_dim_ft": h}, ("HW", "HL")),
     "GT2": ("GT2 Inlet", lambda h: {"y_dim_ft": h}, ("HW", "HL")),
     "GT3": ("GT3 Inlet", lambda h: {"y_dim_ft": h}, ("HW", "HL")),
@@ -29,7 +29,7 @@ UNITS = {
     "GOL": ("GOL Inlet", lambda h: {"y_dim_ft": h, "box_height_ft": h}, ("HWT", "HWB", "HLT", "HLB")),
 }
 LABELS = sorted(UNITS)
-BAND_UNITS = ["G1", "G3", "G5", "OL", "GOL"]         # the others are one tier
+BAND_UNITS = ["G1", "G3", "G5", "G6", "OL", "GOL"]   # the others are one tier
 
 
 def _run(name, **over):
@@ -76,6 +76,13 @@ def test_horizontals_equal_the_whole_unit_at_the_plan_interior(label, h_ft):
     top, _ = _top(label, wall_height_ft=h_ft)
     unit, _ = _run(name, **same_height(h_ft))
     for m in horiz:
+        if label == "G6":
+            # owner 2026-11-25: the top's U body is rounded UP to the inch
+            # (2'-5 3/4" -> 2'-6"); everything but the length / body matches
+            t, u = _bar(top[m]), _bar(unit[m])
+            assert (t[0], t[1], t[3], t[4]) == (u[0], u[1], u[3], u[4]), m
+            assert 0 <= t[2] - u[2] < 1.0, m
+            continue
         assert _bar(top[m]) == _bar(unit[m]), m
 
 
@@ -124,7 +131,7 @@ def test_short_top_clamps_the_band_to_the_wall(label):
         assert m not in short
 
 
-@pytest.mark.parametrize("label", ["G6", "GT1", "GT2", "GT3", "GT4"])
+@pytest.mark.parametrize("label", ["GT1", "GT2", "GT3", "GT4"])
 def test_single_tier_units_are_not_clamped(label):
     short, log = _top(label, wall_height_ft=1.0)
     assert "clamped" not in log

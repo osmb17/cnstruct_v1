@@ -380,7 +380,9 @@ class TestGInletDaneBarlists:
         vb = f(size="#3", note_contains="not on curb side")
         vc = f(size="#3", note_contains="curb side @6oc, bevel")
         assert (vb.qty, vb.leg_c_in) == (22, 81.0)
-        assert (vc.qty, vc.leg_c_in) == (10, 93.0)
+        # Dane 2026-11-25 (F4): curb-side vertical "a foot at most, not 15''" ->
+        # H + 1'-0" = 90"; his 7-16 G3 sheet printed H + 15" = 93".
+        assert (vc.qty, vc.leg_c_in) == (10, 90.0)
         # 4 #4 straight 3'-6" in the curb
         ch = f(size="#4", note_contains="Horizontal in curb")
         assert (ch.qty, ch.length_in, ch.shape) == (4, 42.0, "Str")
