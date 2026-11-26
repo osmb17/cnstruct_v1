@@ -85,12 +85,13 @@ def test_type_8_bars_stay_type_8_everywhere(monkeypatch):
 
 
 @pytest.mark.parametrize("inlet", ["G4", "G6"])
-def test_g4_g6_wall_u_bars_are_not_type_17(inlet):
+def test_g4_g6_wall_u_bars_are_type_17(inlet):
+    """Reversed 2026-11-25 by Dane ("type 17 for one foot and above"): the
+    G4/G6 wall U-bars now relabel to 17 like every other 1'-0" tail U."""
     rows = _rows("G Inlet", inlet_type=inlet)
-    wall_u = [b for b in rows if (b.shape or "") == "U" and b.leg_c_in is not None
-              and b.leg_g_in is None and b.leg_d_in is None]
-    assert wall_u, inlet
-    assert all(str(b.bend_type) != "17" for b in wall_u)
+    wall = [b for b in rows if b.source_rule == f"rule_{inlet.lower()}_wall_bars" and (b.shape or "") == "U"]
+    assert wall, inlet
+    assert all(str(b.bend_type) == "17" for b in wall)
 
 
 def test_rectangular_cage_braces_keep_their_bend_type():

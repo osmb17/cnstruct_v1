@@ -74,13 +74,31 @@ _BELOW_SIZE = "#4"                 # below-top horizontals
 # Shared helpers
 # ---------------------------------------------------------------------------
 
+def _interior_in(p: Params, field: str, plan_in: float) -> float:
+    """An entered interior (ft) in inches, else the plan's."""
+    v = getattr(p, field, None)
+    return plan_in if v in (None, "") else float(v) * 12.0
+
+
 def _go_geometry(p: Params, log: ReasoningLogger, label: str) -> None:
     """Fixed-interior GO/GDO geometry.  Stores h_in, t_in, w_len, l_len."""
     cfg  = _GO_CFG[label]
     h_in = p.y_dim_ft * 12.0
     t_in = max(cfg["t_nom"], getattr(p, "wall_thick_in", cfg["t_nom"]))
-    w_len = math.ceil(cfg["w_int"] + 2.0 * t_in - 6.0)
-    l_len = math.ceil(_GO_L_INT + 2.0 * t_in - 6.0)
+    # Owner 2026-11-25: the interior can be edited ("they went 4'-0" instead
+    # of 4'-9" and still use the GDO").  The plan interior is the default;
+    # the GO/GDO bar schedule is kept and a changed interior is warned.
+    w_int = _interior_in(p, "int_width_ft", cfg["w_int"])
+    l_int = _interior_in(p, "int_length_ft", _GO_L_INT)
+    w_len = math.ceil(w_int + 2.0 * t_in - 6.0)
+    l_len = math.ceil(l_int + 2.0 * t_in - 6.0)
+    setattr(p, "w_int_in", w_int)
+    setattr(p, "l_int_in", l_int)
+    if abs(w_int - cfg["w_int"]) > 0.01 or abs(l_int - _GO_L_INT) > 0.01:
+        log.warn(f"{label}: interior {fmt_inches(w_int)} x {fmt_inches(l_int)} is not "
+                 f"the D72E {fmt_inches(cfg['w_int'])} x {fmt_inches(_GO_L_INT)}. "
+                 f"The {label} bar schedule is kept; lengths and counts follow the "
+                 f"entered interior.", source=f"{label}Geometry")
 
     setattr(p, "h_in", h_in)
     setattr(p, "t_in", t_in)
@@ -89,8 +107,8 @@ def _go_geometry(p: Params, log: ReasoningLogger, label: str) -> None:
     setattr(p, "n_struct", 1)   # rules build PER UNIT; calculator applies n
 
     log.step(
-        f"{label} geometry (fixed interior {fmt_inches(cfg['w_int'])} x "
-        f"{fmt_inches(_GO_L_INT)}, Type 24 grate): H={fmt_inches(h_in)}, "
+        f"{label} geometry (interior {fmt_inches(w_int)} x "
+        f"{fmt_inches(l_int)}, Type 24 grate): H={fmt_inches(h_in)}, "
         f"T={t_in:.0f}\". Bar lengths = interior + 2T - 6\"(clr): "
         f"W-dir {fmt_inches(w_len)}, L-dir {fmt_inches(l_len)}",
         source=f"{label}Geometry",
@@ -124,12 +142,13 @@ def _go_validate(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
 def _go_bottom_mat(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     """Bottom mat #6 @4oc, straight, each way."""
     rule = f"rule_{label.lower()}_bottom_mat"
-    qty_short = math.ceil(_GO_L_INT / _MAT_SP) + 2
+    l_int = getattr(p, "l_int_in", _GO_L_INT)
+    qty_short = math.ceil(l_int / _MAT_SP) + 2
     qty_long  = math.floor(p.w_len / _MAT_SP) + 1
 
     log.step(
         f"{label} bottom mat @{_MAT_SP:.0f}oc: spans-width qty = "
-        f"ceil({_GO_L_INT:.2f}/{_MAT_SP:.0f})+2 = {qty_short}; spans-length "
+        f"ceil({l_int:.2f}/{_MAT_SP:.0f})+2 = {qty_short}; spans-length "
         f"qty = floor({p.w_len:.0f}/{_MAT_SP:.0f})+1 = {qty_long}",
         source=f"{label}BottomMat")
     log.result("BM1", f"{_MAT_SIZE} x {qty_short} @ {fmt_inches(p.w_len)}",

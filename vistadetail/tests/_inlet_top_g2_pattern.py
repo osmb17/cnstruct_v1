@@ -48,7 +48,7 @@ def check_horizontals_g2_form(label):
     relabel, except where the whole unit keeps its own type on purpose)."""
     _, by, _ = run(label)
     for m, b in by.items():
-        if b.rule_mark in ("VB", "CV", "CL"):
+        if b.rule_mark in ("VB", "CV", "CL", "CH", "CS", "W6"):   # verticals / curb rows / W6 bars
             continue
         assert b.shape == "U", m
         legs = sorted(x for x in (b.leg_a_in, b.leg_b_in, b.leg_c_in,

@@ -51,6 +51,19 @@ class InletTopDraftTemplate(BaseTemplate):
                        hint="12\" = the G2 Inlet Top's verticals (H + 1'-0\"). "
                             "Not on the standard for this unit; change it if "
                             "the job calls another lap."),
+            # Dane 2026-11-25 (D4): "be able to put in engineering specifics,
+            # 'I want to use GOs #4 @ 6', just for tops".  Both blank = the
+            # whole unit's schedule; both filled = every wall bar at that
+            # size and spacing (one tier), flagged as the engineer's.
+            InputField("wall_bar_size", str, label="Engineer's Wall Bar Size",
+                       choices=["#3", "#4", "#5", "#6", "#7"], default=None, optional=True,
+                       group="Engineer's specifics (optional)",
+                       hint="Leave blank to use the standard schedule. "
+                            "Fill size AND spacing to use the job's own."),
+            InputField("wall_bar_sp_in", float, label="Engineer's Wall Bar Spacing (in)",
+                       min=3.0, max=18.0, default=None, optional=True,
+                       group="Engineer's specifics (optional)",
+                       hint="Horizontals and verticals, on center."),
             InputField("num_structures", int, label="Number of Tops",
                        min=1, max=50, default=1,
                        hint="Multiply the bar list by this count"),

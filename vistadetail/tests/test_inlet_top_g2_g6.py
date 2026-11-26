@@ -13,8 +13,15 @@ LABEL = "G6"
 
 
 def test_full_draft_barlist_at_the_defaults():
-    # legacy interior 2'-11 3/4" x 4'-0", bars interior - 6": (floor(29.75/12)+1) x 2 + (floor(42/12)+1) x 2 = 14 @12
-    check_full_draft_barlist(LABEL, "W1 W2 VB".split(), ("#4", 14))
+    # owner 2026-11-25: #4 @ 6 top 2', #3 @ 6 below, verts #3 @ 6; legacy
+    # interior 2'-11 3/4" x 4'-0", U body interior - 6" up to the inch = 2'-6" x 3'-6":
+    # round(2 x (30 + 42) / 6) + 2 = 26
+    by = check_full_draft_barlist(LABEL, "TW TL HW HL VB CS".split(), ("#3", 26))
+    assert by["TW"].size == "#4" and by["HW"].size == "#3"
+    # the notched bar: the G5 offset dowel with a 2'-0" tail (owner 2026-11-25)
+    cs = by["CS"]
+    assert (cs.size, cs.bend_type, cs.leg_a_in, cs.leg_b_in, cs.leg_c_in, cs.leg_d_in) == \
+        ("#3", "0", 24.0, 6.0, 1.5, 6.0)
 
 
 def test_horizontals_have_one_foot_legs_each_end():
@@ -30,7 +37,9 @@ def test_log_names_the_plan_sheet_for_no_deck():
     assert "D72B plan Type G6" in log
 
 
-def test_g6_wall_u_bars_keep_the_whole_units_bend_type():
-    """G4/G6 wall U-bars stay off type 17 on purpose (CLAUDE.md, 2026-10-30)."""
+def test_g6_u_bar_body_is_2_6_and_type_17():
+    """Owner 2026-11-25: "make it 2-6 for the U-bar"; Dane: type 17 for 1'-0"
+    tails and above."""
     _, by, _ = run(LABEL)
-    assert {by["W1"].bend_type, by["W2"].bend_type} == {""}
+    tw = by["TW"]
+    assert tw.bend_type == "17" and tw.leg_c_in == 30.0 and (tw.leg_b_in, tw.leg_d_in) == (12.0, 12.0)
