@@ -933,7 +933,8 @@ export interface ProClearanceItem {
   /** The cage extent a clearance is measured from; null for spiral / brace items. */
   extent: ProClearanceDimension | null
   clearances: ProClearanceDimension[]
-  evidence: { text: string | null; bbox: string | null; page: number | null; review_reasons: string[] }
+  /** `approximate`: the drawing texts recorded for a row the extraction could not tie to one place. */
+  evidence: { text: string | null; bbox: string | null; page: number | null; review_reasons: string[]; approximate?: string[] }
   other_restrictions: string[]
   calc_fingerprint: string
   drawing_revision: string | null
@@ -955,6 +956,8 @@ export interface ProClearanceDecision {
   decided_at: string
   calc_fingerprint: string
   drawing_revision: string
+  /** JSON: what the reviewer was shown when deciding (value, source, the drawing's words). Empty on a withdrawal or an older decision. */
+  original_evidence?: string | null
 }
 
 export interface ProClearanceState {

@@ -1050,6 +1050,16 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
       // Rows carry every saved override, so the gold CSV is simply the corrected
       // list under a GOLD title — review it, then export.
       const fresh = await refreshRows(job.job_id)
+      // A shop barlist goes out only when every cut is released. Classic refuses a row with
+      // no length anyway; this names the held marks instead of showing a length parse error.
+      const noCut = fresh.filter((r) => !cellStr(r.CutLengthFinal) && !cellStr(r.CutLength))
+        .map((r) => cellStr(r.BarMark) || '(no mark)')
+      if (noCut.length > 0) {
+        setError(`Not exported: ${noCut.length === 1 ? `mark ${noCut[0]} has` : `marks ${noCut.join(', ')} have`} `
+          + 'no released cut length (held for a reviewer, or not calculated). A shop barlist goes out only when '
+          + 'every cut is released: decide the held rows above, then export.')
+        return
+      }
       await downloadBarsExport(format, fresh.map(rowToShopBar), gold ? `${title} GOLD` : title, {
         Project: title,
         'Job #': job.job_id,

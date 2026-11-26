@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   approveProClearance, getProClearanceApprovals, revokeProClearance, ProApiError,
 } from '../proApi'
+import { fmtInches, parseFtInFeet } from '../lib/fmt'
 import type {
   ProClearanceDecision, ProClearanceDimension, ProClearanceField, ProClearanceItem, ProClearanceState,
 } from '../proApi'
@@ -45,6 +46,32 @@ function shown(v: number | string | null | undefined, unit: string): string {
   if (unit === 'turns') return `${v} turn${Number(v) === 1 ? '' : 's'}`
   if (unit === 'bars') return `${v}`
   return `${v}"`
+}
+
+/** A backend length ("338-5.75", "270-11") written the way the barlist table writes it (338'-5 3/4"). */
+function asLength(raw: string | null | undefined): string {
+  const ft = parseFtInFeet(raw ?? null)
+  return ft != null && ft > 0 ? fmtInches(ft * 12) : (raw || '—')
+}
+
+/** The value a dimension has now: the approved one while an approval is in force, with the
+ *  value it replaced when the reviewer corrected it. */
+function valueNow(c: ProClearanceDimension): string {
+  const u = unitOf(c)
+  const approved = c.state === 'approved' && c.approved_value_in != null ? Number(c.approved_value_in) : null
+  if (approved === null) return shown(c.value, u)
+  return Number(c.value) === approved ? shown(approved, u) : `${shown(approved, u)} (was ${shown(c.value, u)})`
+}
+
+/** "(was 24")" on an approval that changed the value it was shown; nothing on a confirmation. */
+function wasNote(d: ProClearanceDecision): string {
+  if (!d.original_evidence) return ''
+  try {
+    const shownValue = (JSON.parse(d.original_evidence) as { value?: number | null }).value
+    return shownValue != null && Number(shownValue) !== Number(d.value_in) ? ` (was ${shown(shownValue, unitOf(d))})` : ''
+  } catch {
+    return ''
+  }
 }
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -253,7 +280,7 @@ export default function ClearanceApprovalPanel({
       (fresh) => {
         const now = fresh.items.find((x) => x.structure_key === it.structure_key && x.family === it.family)
         if (now?.outcome.released) {
-          return { kind: 'ok', text: `Approval recorded. The backend released the cut: ${now.outcome.cut_length}.` }
+          return { kind: 'ok', text: `Approval recorded. The backend released the cut: ${asLength(now.outcome.cut_length)}.` }
         }
         const why = now?.outcome.blockers.join('; ') || 'the backend did not release it'
         return { kind: 'held', text: `Approval recorded. The cut is still withheld: ${why}.` }
@@ -311,8 +338,8 @@ export default function ClearanceApprovalPanel({
             </div>
             <div data-testid="clearance-status" className={it.outcome.released ? 'pro-clearance-released' : 'pro-clearance-held'}>
               {it.outcome.released
-                ? `Cut released by the backend: ${it.outcome.cut_length}`
-                : `Cut withheld. Estimate ${it.estimated_length ?? '—'} (estimate only, not for fabrication)`}
+                ? `Cut released by the backend: ${asLength(it.outcome.cut_length)}`
+                : `Cut withheld. Estimate ${asLength(it.estimated_length)} (estimate only, not for fabrication)`}
             </div>
             {!it.outcome.released && it.outcome.blockers.length > 0 && (
               <ul data-testid="clearance-blockers">
@@ -325,14 +352,21 @@ export default function ClearanceApprovalPanel({
                 {dims.map((c) => (
                   <tr key={c.field} data-testid={`clearance-dim-${c.field}`}>
                     <td>{c.label}</td>
-                    <td>{c.isExtent ? `${c.value ?? '—'} ft` : shown(c.value, unitOf(c))}</td>
+                    <td>{c.isExtent ? `${c.value ?? '—'} ft` : valueNow(c)}</td>
                     <td className={`pro-clearance-src-${c.source}`}>{SOURCE_LABEL[c.source] ?? c.source}</td>
                     <td>{fieldNote(c)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <div>Drawing evidence: {it.evidence.text || 'none recorded on this row'}</div>
+            <div data-testid="clearance-evidence">
+              {it.evidence.text
+                ? `Drawing evidence: ${it.evidence.text}`
+                : (it.evidence.approximate ?? []).length > 0
+                  ? `Drawing text (approximate, not tied to one place on the sheet): ${
+                    (it.evidence.approximate ?? []).map((t) => `“${t}”`).join(' · ')}`
+                  : 'Drawing evidence: none recorded on this row'}
+            </div>
             {it.other_restrictions.length > 0 && (
               <div data-testid="clearance-other-restrictions">
                 Also restricted: {it.other_restrictions.join(', ')}. A decision here does not resolve this.
@@ -444,7 +478,7 @@ export default function ClearanceApprovalPanel({
                   <td>{d.decided_at}</td>
                   <td>
                     {d.action === 'approve'
-                      ? `Approve ${nameOf(d).toLowerCase()} ${shown(d.value_in, unitOf(d))}`
+                      ? `Approve ${nameOf(d).toLowerCase()} ${shown(d.value_in, unitOf(d))}${wasNote(d)}`
                       : `Withdraw ${nameOf(d).toLowerCase()}`}
                   </td>
                   <td>{d.structure_key.split('|')[1] || d.structure_key}</td>

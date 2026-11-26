@@ -38,7 +38,9 @@ let calls: { path: string; method: string; body: unknown }[] = []
 let backendCut = ''
 
 function rowsNow() {
-  const rows = fixture.rows.rows.map((r, i) => (i === 0 ? { ...r, CutLength: backendCut, CutLengthFinal: backendCut } : r))
+  // Row 0 is the cage under review; the other rows carry a released cut so only row 0 decides the export.
+  const rows = fixture.rows.rows.map((r, i) => (i === 0 ? { ...r, CutLength: backendCut, CutLengthFinal: backendCut }
+    : { ...r, CutLength: '5-0', CutLengthFinal: '5-0' }))
   return { ...fixture.rows, job_id: OWN, rows }
 }
 
@@ -104,7 +106,7 @@ describe('PRO workspace: clearance approval integration', () => {
     expect(exp.bars[0].length).toBe('9-6')
   })
 
-  it('a withdrawal elsewhere exports the row withheld (blank cut), not the stale released length', async () => {
+  it('a withdrawal elsewhere stops the shop export and names the held mark, never the stale length', async () => {
     backendCut = '9-6'
     fakeApi()
     await mount()
@@ -112,8 +114,7 @@ describe('PRO workspace: clearance approval integration', () => {
     backendCut = ''
     fireEvent.click(screen.getByRole('button', { name: /^Export/ }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }))
-    await waitFor(() => expect(calls.some((c) => c.path === '/api/export_bars/csv')).toBe(true))
-    const exp = calls.find((c) => c.path === '/api/export_bars/csv')!.body as { bars: { length: string }[] }
-    expect(exp.bars[0].length).toBe('')
+    expect(await screen.findByText(/^Not exported: mark 500 has no released cut length/)).toBeTruthy()
+    expect(calls.some((c) => c.path.startsWith('/api/export_bars/'))).toBe(false)
   })
 })

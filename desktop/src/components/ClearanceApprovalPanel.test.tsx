@@ -118,7 +118,7 @@ describe('ClearanceApprovalPanel: what it shows', () => {
     expect(within(it).getByText(/Circular cage vertical bars/)).toBeTruthy()
     expect(within(it).getByText(/6 × #6, mark S600/)).toBeTruthy()
     expect(screen.getByTestId('clearance-status').textContent).toBe(
-      'Cut withheld. Estimate 9-6 (estimate only, not for fabrication)')
+      "Cut withheld. Estimate 9'-6\" (estimate only, not for fabrication)")
     expect(screen.getByTestId('clearance-dim-top_clear_in').textContent).toContain('Company default, not on the drawing')
     expect(screen.getByTestId('clearance-dim-top_clear_in').textContent).toContain('Engine assumed 3". Needs approval.')
     expect(screen.getByTestId('clearance-dim-bot_clear_in').textContent).toContain('On the drawing')
@@ -189,8 +189,8 @@ describe('ClearanceApprovalPanel: approving', () => {
     const { onRowsChanged } = await show()
     await fill('Top clearance', '3')
     expect((await screen.findByTestId('clearance-msg-top_clear_in')).textContent).toBe(
-      'Approval recorded. The backend released the cut: 9-6.')
-    expect(screen.getByTestId('clearance-status').textContent).toBe('Cut released by the backend: 9-6')
+      "Approval recorded. The backend released the cut: 9'-6\".")
+    expect(screen.getByTestId('clearance-status').textContent).toBe("Cut released by the backend: 9'-6\"")
     const [post] = posts(calls)
     expect(post.url).toMatch(/\/api\/v1\/jobs\/J1\/clearance-approvals$/)
     expect(Object.keys(post.body!).sort()).toEqual([
@@ -255,11 +255,11 @@ describe('ClearanceApprovalPanel: approving', () => {
       'Approval recorded. The cut is still withheld: bottom clearance has no approval in force.')
     expect(screen.getByTestId('clearance-status').textContent).toContain('Cut withheld')
     await fill('Bottom clearance', '4')
-    await waitFor(() => expect(screen.getByTestId('clearance-status').textContent).toBe('Cut released by the backend: 9-5'))
+    await waitFor(() => expect(screen.getByTestId('clearance-status').textContent).toBe("Cut released by the backend: 9'-5\""))
     // the earlier "still withheld" message is gone once the state it described is gone
     expect(screen.queryByTestId('clearance-msg-top_clear_in')).toBeNull()
     expect(screen.getByTestId('clearance-msg-bot_clear_in').textContent).toBe(
-      'Approval recorded. The backend released the cut: 9-5.')
+      "Approval recorded. The backend released the cut: 9'-5\".")
     expect(posts(calls).map((c) => [c.body!.field, c.body!.value_in])).toEqual([['top_clear_in', 3], ['bot_clear_in', 4]])
   })
 })
@@ -277,7 +277,7 @@ describe('ClearanceApprovalPanel: refusals and failures', () => {
     expect(msg.getAttribute('role')).toBe('alert')
     expect(msg.textContent).toContain('engineering inputs changed')
     expect(msg.textContent).toContain('Nothing was recorded')
-    await waitFor(() => expect(screen.getByTestId('clearance-status').textContent).toContain('Estimate 11-6'))
+    await waitFor(() => expect(screen.getByTestId('clearance-status').textContent).toContain("Estimate 11'-6\""))
     expect(screen.queryByText(/released by the backend/)).toBeNull()
     expect(onRowsChanged).toHaveBeenCalled()
     // what was typed is kept, but the cage must be confirmed again on the new calculation
@@ -324,7 +324,7 @@ describe('ClearanceApprovalPanel: refusals and failures', () => {
     expect(screen.getByTestId('clearance-status').textContent).toContain('Cut withheld')
     const form = screen.getByTestId('clearance-form-top_clear_in')
     await userEvent.setup().click(within(form).getByRole('button', { name: 'Approve top clearance' }))
-    await waitFor(() => expect(screen.getByTestId('clearance-status').textContent).toBe('Cut released by the backend: 9-6'))
+    await waitFor(() => expect(screen.getByTestId('clearance-status').textContent).toBe("Cut released by the backend: 9'-6\""))
     const [a, b] = posts(calls)
     expect(a.body!.request_id).toBe(b.body!.request_id)
   })
@@ -396,7 +396,7 @@ describe('ClearanceApprovalPanel: history, withdrawal and refresh', () => {
     let server = payload([releasedItem()], { history: [decision()] })
     const calls = backend(() => server)
     const { rerender } = await show(1)
-    expect((await screen.findByTestId('clearance-status')).textContent).toBe('Cut released by the backend: 9-6')
+    expect((await screen.findByTestId('clearance-status')).textContent).toBe("Cut released by the backend: 9'-6\"")
     // the job was re-run: the approval no longer applies
     server = payload([item({ calc_fingerprint: 'fp-B', clearances: [missing('top_clear_in', { state: 'superseded', head_id: 1 }),
       stated('bot_clear_in', 3)] })], { history: [decision()] })

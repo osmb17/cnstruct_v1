@@ -107,11 +107,11 @@ describe('Held spiral: pick the drawing value or the Vista standard', () => {
     await u.click(within(form).getByRole('checkbox'))
     await u.click(within(form).getByRole('button', { name: 'Use this finishing turns each end' }))
     expect((await screen.findByTestId('clearance-msg-spiral_end_turns')).textContent).toBe(
-      'Approval recorded. The backend released the cut: 264-7.75.')
+      "Approval recorded. The backend released the cut: 264'-7 3/4\".")
     const post = calls.find((c) => c.method === 'POST')!
     expect(post.body).toMatchObject({ family: 'rule_cage_hoops_standard', field: 'spiral_end_turns',
       value_in: 1.5, confirm_value_in: 1.5, calc_fingerprint: 'fp-S', confirm_structure_ref: 'P1' })
-    expect(screen.getByTestId('clearance-status').textContent).toBe('Cut released by the backend: 264-7.75')
+    expect(screen.getByTestId('clearance-status').textContent).toBe("Cut released by the backend: 264'-7 3/4\"")
   })
 })
 
