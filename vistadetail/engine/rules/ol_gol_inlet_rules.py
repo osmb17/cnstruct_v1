@@ -23,8 +23,8 @@ SHAPE OF THESE UNITS -- a box plus a long extension:
 
   Box interior:  OL  3'-0" x 3'-6"      -- Section D-D is dimensionally
                                            identical to OS's Section A-A
-                 GOL 3'-0" x 2'-11 3/8" -- the Type 24 grate direction, the
-                                           same bay width the G/GO family uses
+                 GOL 4'-6" x 2'-11 3/8" -- 4'-6" across (Section E-E), 2'-11 3/8"
+                                           along the curb (Type 24 grate)
   Extension interior: 2'-0" wide, depth "Var" (2'-0" Min on Sections B-B/C-C)
 
 WALL STEEL comes from Table C (D72G), which is already stored in
@@ -63,10 +63,13 @@ from vistadetail.engine.schema import BarRow, Params, fmt_inches
 # ---------------------------------------------------------------------------
 _BOX_W_INT: float = 36.0        # 3'-0" box interior, both types
 _OL_BOX_L_INT: float = 42.0     # 3'-6" (Section D-D, matches OS)
-# GOL box: Dane 2026-11-25 (D8) "follow dimensions, it's 3'-6" by 2'-10"".
-# Was 3'-0" x 2'-11 3/8" (the Type 24 grate direction off D72A).
-_GOL_BOX_W_INT: float = 42.0    # 3'-6"
-_GOL_BOX_L_INT: float = 34.0    # 2'-10"
+# GOL box = the D72A plan (owner 2026-11-26): 2'-11 3/8" along the curb (Plan
+# Type GOL, Section C-C) x 4'-6" across (Section E-E).  Dane's 11-25 note
+# "3'-6" by 2'-10"" matches neither (2'-10" is the OS cover opening, 3'-6" the
+# OL inside length); it is open with him (D8).  Before 11-25 the engine used
+# 3'-0" across, which was not the plan either.
+_GOL_BOX_W_INT: float = 54.0    # 4'-6" across (Section E-E)
+_GOL_BOX_L_INT: float = 35.375  # 2'-11 3/8" along the curb, Type 24 grate
 _EXT_W_INT: float = 24.0        # 2'-0" extension interior width
 _CORNER_LEG: float = 12.0       # 1'-0" corner return on horizontal U-bars
 _VERT_FOOT: float = 12.0        # 1'-0" foot on vertical L-bars
@@ -606,7 +609,7 @@ def rule_ol_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 # ===========================================================================
-# GOL --  3'-0" x 2'-11 3/8" box + extension, L = 7'/10', Type 24 grate
+# GOL --  4'-6" x 2'-11 3/8" box + extension, L = 7'/10', Type 24 grate
 # ===========================================================================
 
 def rule_gol_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
@@ -615,7 +618,7 @@ def rule_gol_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 def rule_gol_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """GOL geometry (3'-0" x 2'-11 3/8" grate box + 2'-0" extension)."""
+    """GOL geometry (4'-6" x 2'-11 3/8" grate box + 2'-0" extension)."""
     _geometry(p, log, "GOL")
     return []
 
