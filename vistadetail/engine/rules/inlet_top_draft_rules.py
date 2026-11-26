@@ -147,6 +147,27 @@ def _g5_top_curb(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 TOP_CFG["G5"]["extra"] = _g5_top_curb
+
+
+def _g6_top_notched(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """G6 top: the "notched bar", the same offset (crank) dowel as the G5's
+    CS (bend type 0, B/C/D off the detail), with a 2'-0" tail instead of
+    2'-6".  Owner 2026-11-25: "add the notched bars, 2 foot tail ... the
+    similar bar to G5".  Counted like the G5's: floor(length bar / 6) + 3."""
+    from vistadetail.engine.bend_types import BEND_TYPE_0_FIXED_IN as _T0
+    from vistadetail.engine.hooks import bend_reduce
+    a = 24.0
+    b, c, d = _T0["B"], _T0["C"], _T0["D"]
+    qty = math.floor(p.l_len / 6.0) + 3
+    stock = a + b + c + d - bend_reduce("shape_2", "#3")
+    log.result("CS", f"#3 x {qty} @ {fmt_inches(stock)}",
+               "Notched (offset) dowel, 2'-0\" tail (G5 type, owner 2026-11-25)",
+               source="G6TopCurb")
+    return [BarRow(mark="CS", size="#3", qty=qty, length_in=stock, shape="S", bend_type="0",
+                   leg_a_in=a, leg_b_in=b, leg_c_in=c, leg_d_in=d,
+                   notes="Notched (offset) dowel @6oc, 2'-0\" tail, as G5",
+                   source_rule="rule_g6top_curb")]
+
 TOP_CFG["G5"]["curb_ok"] = "owner 2026-11-25: the G5 top carries the curb bar and the offset splice dowel"
 
 # G6 (owner 2026-11-25): "#3 @ 6 not #4 @ 12, #4 @ 6 for the top 2 feet" and
@@ -162,6 +183,9 @@ TOP_CFG["G6"] = dict(
     attrs={"w_cl": "w_len", "l_cl": "l_len"},
     horiz=lambda p, log: _g._std_wall_horiz(p, log, "G6"),
     band=lambda m: m.startswith("T"), vert=(_g._STD_BELOW_SIZE, _g._STD_WALL_SP))
+TOP_CFG["G6"]["extra"] = _g6_top_notched
+TOP_CFG["G6"]["curb_ok"] = "owner 2026-11-25: the G6 top carries the notched dowel, the G5's bar with a 2'-0\" tail"
+
 
 for _lbl in ("GT1", "GT2", "GT3", "GT4"):
     _c = _gt._GT_CFG[_lbl]
@@ -172,7 +196,8 @@ for _lbl in ("GT1", "GT2", "GT3", "GT4"):
         quiet=True, band=None, vert=("#5", 6.0),
         vert_qty=(lambda p, L=_lbl: int(round(2.0 * (p.w_len + p.l_len) / 6.0))
                   + _gt._GT_CFG[L].get("vert_qty_add", 2)),
-        extra=(lambda p, log, L=_lbl: _gt._gt_curb(p, log, L)))
+        # curb rows + the 4-#6 x 4'-0" through the W6 web (owner 2026-11-25: every GT)
+        extra=(lambda p, log, L=_lbl: _gt._gt_curb(p, log, L) + _gt._gt_w6_bars(p, log, L)))
 
 for _lbl in ("OL", "GOL"):
     _tc = _ol._TABLE_C[_lbl]["low"]           # a top is never over 8'-0"

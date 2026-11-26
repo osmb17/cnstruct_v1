@@ -1019,10 +1019,11 @@ class TestGTZeroMarks:
     its own barlist."""
 
     REVIEWED = {
-        "GT1 Inlet": {"500", "501", "502", "503", "S400", "S500", "S501"},
-        "GT2 Inlet": {"400", "500", "501", "502", "S400", "S600", "S601"},
-        "GT3 Inlet": {"500", "501", "502", "503", "S500", "S501", "S502"},
-        "GT4 Inlet": {"500", "501", "502", "503", "S400", "S600", "S601"},
+        # + the 4-#6 x 4'-0" through the W6 web (owner 2026-11-25), not drawn
+        "GT1 Inlet": {"500", "501", "502", "503", "S400", "S500", "S501", "S600"},
+        "GT2 Inlet": {"400", "500", "501", "502", "S400", "S600", "S601", "S602"},
+        "GT3 Inlet": {"500", "501", "502", "503", "S500", "S501", "S502", "S600"},
+        "GT4 Inlet": {"500", "501", "502", "503", "S400", "S600", "S601", "S602"},
     }
     ALL_VIEWS = ("2D Detail", "Standard Plan (D72D)", "Section A-A (D72D)")
     # GT3 / GT4 have no 2D detail wired up

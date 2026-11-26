@@ -1144,6 +1144,9 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_g6top_horizontals", "TL"): {"*": ("wall_upper", "top 2' horiz #4 @6\" oc, long walls")},
         ("rule_g6top_horizontals", "HW"): {"*": None},
         ("rule_g6top_horizontals", "HL"): {"*": ("wall_lower", "below-top horiz #3 @6\" oc, long walls")},
+        # owner 2026-11-25: the G5's offset dowel with a 2'-0" tail
+        # (the G6 E-E cut draws no curb, so the dowel is listed, not tagged)
+        ("rule_g6top_curb",        "CS"): {"*": None},
     },
     "GT1 Inlet Top": {
         ("rule_gt1top_verticals",   "VB"): {"*": ("wall_vert", "verts #5 @6\" oc, straight (DRAFT)")},
@@ -1151,6 +1154,7 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_gt1top_horizontals", "HL"): {"*": ("wall_horiz", "length-wall horiz #5 @6\" oc")},
         ("rule_gt1top_curb",        "CV"): {"*": ("curb_bar", "curb bar @6\" oc (DRAFT)")},
         ("rule_gt1top_curb",        "CL"): {"*": ("curb_long", "curb longitudinals (DRAFT)")},
+        ("rule_gt1top_curb",        "W6"): {"*": None},   # through the W6 web, not on the section
     },
     "GT2 Inlet Top": {
         ("rule_gt2top_verticals",   "VB"): {"*": ("wall_vert", "verts #5 @6\" oc, straight (DRAFT)")},
@@ -1158,6 +1162,7 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_gt2top_horizontals", "HL"): {"*": ("wall_horiz", "length-wall horiz #5 @6\" oc")},
         ("rule_gt2top_curb",        "CV"): {"*": ("curb_bar", "curb bar @6\" oc (DRAFT)")},
         ("rule_gt2top_curb",        "CL"): {"*": ("curb_long", "curb longitudinals (DRAFT)")},
+        ("rule_gt2top_curb",        "W6"): {"*": None},   # through the W6 web, not on the section
     },
     "GT3 Inlet Top": {
         ("rule_gt3top_verticals",   "VB"): {"*": ("wall_vert", "verts #5 @6\" oc, straight (DRAFT)")},
@@ -1165,6 +1170,7 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_gt3top_horizontals", "HL"): {"*": ("wall_horiz", "length-wall horiz #5 @6\" oc")},
         ("rule_gt3top_curb",        "CV"): {"*": ("curb_bar", "curb vert @6\" oc, straight (DRAFT)")},
         ("rule_gt3top_curb",        "CL"): {"*": ("curb_long", "curb longitudinals (DRAFT)")},
+        ("rule_gt3top_curb",        "W6"): {"*": None},   # through the W6 web, not on the section
     },
     "GT4 Inlet Top": {
         ("rule_gt4top_verticals",   "VB"): {"*": ("wall_vert", "verts #5 @6\" oc, straight (DRAFT)")},
@@ -1172,6 +1178,7 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_gt4top_horizontals", "HL"): {"*": ("wall_horiz", "length-wall horiz #5 @6\" oc")},
         ("rule_gt4top_curb",        "CV"): {"*": ("curb_bar", "curb bar @6\" oc (DRAFT)")},
         ("rule_gt4top_curb",        "CL"): {"*": ("curb_long", "curb longitudinals (DRAFT)")},
+        ("rule_gt4top_curb",        "W6"): {"*": None},   # through the W6 web, not on the section
     },
     "OL Inlet Top": {
         ("rule_oltop_verticals",   "VB"):  {"*": ("wall_perimeter", "verts @6\" oc, straight (DRAFT)")},
@@ -1197,6 +1204,7 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_gt1_bottom_mat", "BM2"): {**_GT_OFF, "Section B-B (D72D)": ("floor", "bottom mat, end-on")},
         ("rule_gt1_wall_bars",  "VB"):  {**_GT_OFF, "Section B-B (D72D)": ("wall_vert", "verts @6\" oc, 1' foot")},
         ("rule_gt1_wall_bars",  "HW"):  _GT_OFF,
+        ("rule_gt1_wall_bars", "W6"): _GT_OFF,   # 4-#6 x 4'-0" through the W6 web (Detail B, not drawn)
         ("rule_gt1_wall_bars",  "HL"):  {**_GT_OFF, "Section B-B (D72D)": ("wall_horiz", "length-wall horiz @6\" oc")},
         ("rule_gt1_curb",       "CV"):  {**_GT_OFF, "Section B-B (D72D)": ("curb_bar", "curb bar @6\" oc")},
         ("rule_gt1_curb",       "CL"):  {**_GT_OFF, "Section B-B (D72D)": ("curb_long", "curb longitudinals")},
@@ -1209,6 +1217,7 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_gt2_bottom_mat", "BM2"): {**_GT_OFF, "Section C-C (D72D)": ("floor", "bottom mat, end-on")},
         ("rule_gt2_wall_bars", "VB"): {**_GT_OFF, "Section C-C (D72D)": ("wall_vert", "verts @6\" oc, 1' foot")},
         ("rule_gt2_wall_bars", "HW"): _GT_OFF,
+        ("rule_gt2_wall_bars", "W6"): _GT_OFF,   # 4-#6 x 4'-0" through the W6 web (Detail B, not drawn)
         ("rule_gt2_wall_bars", "HL"): {**_GT_OFF, "Section C-C (D72D)": ("wall_horiz", "length-wall horiz @6\" oc")},
         ("rule_gt2_curb", "CV"): {**_GT_OFF, "Section C-C (D72D)": ("curb_bar", "curb bar @6\" oc")},
         ("rule_gt2_curb", "CL"): {**_GT_OFF, "Section C-C (D72D)": ("curb_long", "curb longitudinals")},
@@ -1221,6 +1230,7 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_gt3_bottom_mat", "BM2"): {**_GT_OFF, "Section D-D (D72D)": ("floor", "bottom mat, end-on")},
         ("rule_gt3_wall_bars", "VB"): {**_GT_OFF, "Section D-D (D72D)": ("wall_vert", "verts @6\" oc, 1' foot")},
         ("rule_gt3_wall_bars", "HW"): _GT_OFF,
+        ("rule_gt3_wall_bars", "W6"): _GT_OFF,   # 4-#6 x 4'-0" through the W6 web (Detail B, not drawn)
         ("rule_gt3_wall_bars", "HL"): {**_GT_OFF, "Section D-D (D72D)": ("wall_horiz", "length-wall horiz @6\" oc")},
         ("rule_gt3_curb", "CV"): {**_GT_OFF, "Section D-D (D72D)": ("curb_bar", "curb bar @6\" oc")},
         ("rule_gt3_curb", "CL"): {**_GT_OFF, "Section D-D (D72D)": ("curb_long", "curb longitudinals")},
@@ -1233,6 +1243,7 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_gt4_bottom_mat", "BM2"): {**_GT_OFF, "Section E-E (D72D)": ("floor", "bottom mat, end-on")},
         ("rule_gt4_wall_bars", "VB"): {**_GT_OFF, "Section E-E (D72D)": ("wall_vert", "verts @6\" oc, 1' foot")},
         ("rule_gt4_wall_bars", "HW"): _GT_OFF,
+        ("rule_gt4_wall_bars", "W6"): _GT_OFF,   # 4-#6 x 4'-0" through the W6 web (Detail B, not drawn)
         ("rule_gt4_wall_bars", "HL"): {**_GT_OFF, "Section E-E (D72D)": ("wall_horiz", "length-wall horiz @6\" oc")},
         ("rule_gt4_curb", "CV"): {**_GT_OFF, "Section E-E (D72D)": ("curb_bar", "curb bar @6\" oc")},
         ("rule_gt4_curb", "CL"): {**_GT_OFF, "Section E-E (D72D)": ("curb_long", "curb longitudinals")},

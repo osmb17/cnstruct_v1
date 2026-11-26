@@ -16,8 +16,12 @@ def test_full_draft_barlist_at_the_defaults():
     # owner 2026-11-25: #4 @ 6 top 2', #3 @ 6 below, verts #3 @ 6; legacy
     # interior 2'-11 3/4" x 4'-0", U body interior - 6" up to the inch = 2'-6" x 3'-6":
     # round(2 x (30 + 42) / 6) + 2 = 26
-    by = check_full_draft_barlist(LABEL, "TW TL HW HL VB".split(), ("#3", 26))
+    by = check_full_draft_barlist(LABEL, "TW TL HW HL VB CS".split(), ("#3", 26))
     assert by["TW"].size == "#4" and by["HW"].size == "#3"
+    # the notched bar: the G5 offset dowel with a 2'-0" tail (owner 2026-11-25)
+    cs = by["CS"]
+    assert (cs.size, cs.bend_type, cs.leg_a_in, cs.leg_b_in, cs.leg_c_in, cs.leg_d_in) == \
+        ("#3", "0", 24.0, 6.0, 1.5, 6.0)
 
 
 def test_horizontals_have_one_foot_legs_each_end():
