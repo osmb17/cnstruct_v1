@@ -163,34 +163,38 @@ describe('Bar Entry keyboard screen', () => {
     expect(screen.queryByLabelText('Bar entry')).toBeNull()                       // the form waits behind its tab
     expect(g.getByTestId('fs-grid-screen').textContent).toBe('SCREEN 1 OF 1')
     expect(cell(2, 'qty').disabled).toBe(true)                                     // no gaps: only the next row is open
-    set(1, 'qty', '12'); set(1, 'code', '4-60'); set(1, 'a/len', '10-0'); set(1, 'description', 'Mat bars')
+    set(1, 'qty', '12'); set(1, 'bar code', '4-60'); set(1, 'a/len', '10-0'); set(1, 'description', 'Mat bars')
     expect(g.getByTestId('fs-grid-row-0').textContent).toContain('10-0')           // cut shows at once
     expect(cell(1, 'b').disabled).toBe(true)                                       // a straight bar has no B or G
     expect(preview().getAllByText(/Mat bars/).length).toBeGreaterThan(0)          // and it is on the sheet
     enter(1, 'description')
     expect(document.activeElement).toBe(cell(2, 'qty'))                            // Enter on the last field: next row
     set(2, 'qty', '6')
-    expect(cell(2, 'code').value).toBe('4-60')                                     // a new row keeps the last code
+    expect(cell(2, 'bar code').value).toBe('4-60')                                 // a new row keeps the last code
   })
 
-  it('the type column opens the legs a bend needs, and a wrong type shows red', async () => {
+  it('the bar and type columns are named pick-lists, and a type opens the legs it needs', async () => {
     await openJob()
-    set(1, 'qty', '4'); set(1, 'code', '4-60'); set(1, 'a/len', '1-0')
-    set(1, 'ty', '2')
+    // Owner 2026-11-25: list every option; nobody has to know the codes.
+    const codes = Array.from((cell(1, 'bar code') as unknown as HTMLSelectElement).options).map((o) => o.text)
+    expect(codes).toContain('#4 bar, Grade 60 (4-60) · catalog pending')
+    expect(codes).toContain('#3 bar, Grade 60 (3-60)')                          // the confirmed code
+    const types = Array.from((cell(1, 'bar type') as unknown as HTMLSelectElement).options).map((o) => o.text)
+    expect(types).toEqual(['Straight', 'L bar (type 1)', 'U bar (type 2)'])
+    set(1, 'qty', '4'); set(1, 'bar code', '4-60'); set(1, 'a/len', '1-0')
+    set(1, 'bar type', '2')
     expect(cell(1, 'b').disabled).toBe(false); expect(cell(1, 'g').disabled).toBe(false)
     expect(cell(1, 'a/len').value).toBe('1-0')                                     // the typed length carries to A
-    set(1, 'ty', 'L')
+    set(1, 'bar type', '1')
     expect(cell(1, 'b').disabled).toBe(false); expect(cell(1, 'g').disabled).toBe(true)
-    set(1, 'ty', 'X')
-    expect(cell(1, 'ty').className).toContain('fs-bad')
     // Enter skips the columns a type does not use.
-    set(1, 'ty', 'S'); enter(1, 'a/len')
+    set(1, 'bar type', ''); enter(1, 'a/len')
     expect(document.activeElement).toBe(cell(1, 'unit'))
   })
 
   it('finishing four rows clears the screen and shows four fresh rows', async () => {
     const g = await openJob()
-    for (let r = 1; r <= 4; r++) { set(r, 'qty', String(r)); set(r, 'code', '3-60'); set(r, 'a/len', `${r}-0`); enter(r, 'description') }
+    for (let r = 1; r <= 4; r++) { set(r, 'qty', String(r)); set(r, 'bar code', '3-60'); set(r, 'a/len', `${r}-0`); enter(r, 'description') }
     await waitFor(() => expect(g.getByTestId('fs-grid-screen').textContent).toBe('SCREEN 2 OF 2'))
     expect(cell(5, 'qty').value).toBe('')
     await waitFor(() => expect(document.activeElement).toBe(cell(5, 'qty')))
@@ -216,7 +220,7 @@ describe('Bar Entry keyboard screen', () => {
       await openJob()
       expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe('2026-11-20')
     } finally { vi.useRealTimers() }
-    set(1, 'qty', '1'); set(1, 'code', '3-60'); set(1, 'a/len', '2-0')
+    set(1, 'qty', '1'); set(1, 'bar code', '3-60'); set(1, 'a/len', '2-0')
     await waitFor(() => expect(screen.getByTestId('fs-save').textContent).toBe('Saved'), { timeout: 3000 })
   })
 })

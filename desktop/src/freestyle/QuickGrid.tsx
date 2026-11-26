@@ -7,7 +7,7 @@
 // above shows the selected one in full. Approval stays in the form.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  type Bar, type EvaluatedBar, type ShapeId, SHAPES, STATUS_LABEL, evaluateBar, formatShop, formatWeight,
+  type Bar, type EvaluatedBar, type ShapeId, SHAPES, STATUS_LABEL, barCodeOptions, evaluateBar, formatShop, formatWeight,
 } from './barModel'
 
 export const ROWS_PER_SCREEN = 4
@@ -27,7 +27,19 @@ export function typeText(b: Bar): string {
 
 type Col = 'qty' | 'code' | 'type' | 'd0' | 'd1' | 'd2' | 'unit' | 'desc'
 const COLS: Col[] = ['qty', 'code', 'type', 'd0', 'd1', 'd2', 'unit', 'desc']
-const HEAD: Record<Col, string> = { qty: 'QTY', code: 'CODE', type: 'TY', d0: 'A/LEN', d1: 'B', d2: 'G', unit: 'UNIT', desc: 'DESCRIPTION' }
+const HEAD: Record<Col, string> = { qty: 'QTY', code: 'BAR', type: 'TYPE', d0: 'A / LENGTH', d1: 'B', d2: 'G', unit: 'UNIT', desc: 'DESCRIPTION' }
+
+/** The TYPE column's choices, named, so nobody has to know S / 1 / 2. */
+const TYPE_OPTIONS: { value: string; label: string }[] = [
+  { value: '', label: 'Straight' },
+  { value: '1', label: 'L bar (type 1)' },
+  { value: '2', label: 'U bar (type 2)' },
+]
+const CODE_OPTIONS = barCodeOptions()
+/** Screen-reader / test names for the cells (stable, short). */
+const ARIA: Record<Col, string> = { qty: 'qty', code: 'bar code', type: 'bar type', d0: 'a/len', d1: 'b', d2: 'g', unit: 'unit', desc: 'description' }
+type Cell = HTMLInputElement | HTMLSelectElement
+const pick = (el: Cell | null | undefined) => { el?.focus(); if (el instanceof HTMLInputElement) el.select() }
 
 const specOf = (b: Bar | null) => SHAPES[!b || b.operation === 'shear' ? 'straight' : b.shape === 'straight' ? 'U' : b.shape]
 /** A dimension column applies only when the row's bar type has that leg. */
@@ -53,7 +65,7 @@ export default function QuickGrid({ bars, selected, onSelect, onPatch, onCreate 
   // The TY column keeps what was typed until it reads as a type, so a wrong key shows red instead of vanishing.
   const [typeDraft, setTypeDraft] = useState<Record<string, string>>({})
   const pendingIds = useRef<Record<number, string>>({})
-  const cells = useRef<Record<string, HTMLInputElement | null>>({})
+  const cells = useRef<Record<string, Cell | null>>({})
   const want = useRef<{ row: number; col: Col } | null>(null)
 
   const screens = Math.max(1, Math.floor(bars.length / ROWS_PER_SCREEN) + 1)
@@ -64,8 +76,7 @@ export default function QuickGrid({ bars, selected, onSelect, onPatch, onCreate 
     const w = want.current
     if (!w) return
     want.current = null
-    const el = cells.current[`${w.row}:${w.col}`]
-    el?.focus(); el?.select()
+    pick(cells.current[`${w.row}:${w.col}`])
   })
 
   const barAt = (row: number): Bar | null => bars[row] ?? null
@@ -113,16 +124,18 @@ export default function QuickGrid({ bars, selected, onSelect, onPatch, onCreate 
     const s = Math.floor(row / ROWS_PER_SCREEN)
     if (s !== screen) { setScreen(s); setFlash((f) => f + 1) }
     want.current = { row, col }
-    if (s === screen) { const el = cells.current[`${row}:${col}`]; el?.focus(); el?.select(); want.current = null }
+    if (s === screen) { pick(cells.current[`${row}:${col}`]); want.current = null }
     const b = barAt(row)
     if (b) onSelect(b.id)
   }
 
   function onKey(ev: React.KeyboardEvent, row: number, col: Col) {
+    // In a pick-list the arrows choose an option, so they do not move rows.
+    const list = ev.target instanceof HTMLSelectElement
     if (ev.key === 'Enter' || (ev.key === 'Tab' && !ev.shiftKey)) { ev.preventDefault(); go(row, col, 1) }
     else if (ev.key === 'Tab' && ev.shiftKey) { ev.preventDefault(); go(row, col, -1) }
-    else if (ev.key === 'ArrowDown' && row < bars.length) { ev.preventDefault(); moveTo(row + 1, col) }
-    else if (ev.key === 'ArrowUp' && row > 0) { ev.preventDefault(); moveTo(row - 1, col) }
+    else if (!list && ev.key === 'ArrowDown' && row < bars.length) { ev.preventDefault(); moveTo(row + 1, col) }
+    else if (!list && ev.key === 'ArrowUp' && row > 0) { ev.preventDefault(); moveTo(row - 1, col) }
     else if (ev.key === 'PageDown' && screen < screens - 1) { ev.preventDefault(); moveTo(Math.min(bars.length, (screen + 1) * ROWS_PER_SCREEN), 'qty') }
     else if (ev.key === 'PageUp' && screen > 0) { ev.preventDefault(); moveTo((screen - 1) * ROWS_PER_SCREEN, 'qty') }
     else if (ev.key === 'Escape') { (ev.target as HTMLInputElement).blur() }
@@ -165,10 +178,40 @@ export default function QuickGrid({ bars, selected, onSelect, onPatch, onCreate 
               <span className="fs-gc-n">{row + 1}</span>
               {COLS.map((col) => {
                 const use = applies(col, b, typed)
+                const common = {
+                  disabled: !open || !use,
+                  ref: (el: Cell | null) => { cells.current[`${row}:${col}`] = el },
+                  'aria-label': `Row ${row + 1} ${ARIA[col]}`,
+                  onFocus: () => { if (b) onSelect(b.id) },
+                  onKeyDown: (ev: React.KeyboardEvent) => onKey(ev, row, col),
+                }
+                if (col === 'code') {
+                  // Every bar code, by name. A code typed before the list existed stays selectable.
+                  const v = value.code
+                  const known = !v || CODE_OPTIONS.some((o) => o.value === v)
+                  return (
+                    <select key={col} className={`fs-gc-${col}${bad(col) ? ' fs-bad' : ''}`} {...common}
+                      value={use ? v : ''} onChange={(ev) => write(row, { code: ev.target.value })}>
+                      <option value="">{row === bars.length && bars[bars.length - 1]?.code ? `Same as above (${bars[bars.length - 1].code})` : 'Pick a bar...'}</option>
+                      {!known && <option value={v}>{v} (as typed)</option>}
+                      {CODE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  )
+                }
+                if (col === 'type') {
+                  const known = TYPE_OPTIONS.some((o) => o.value === typed)
+                  return (
+                    <select key={col} className={`fs-gc-${col}${bad(col) ? ' fs-bad' : ''}`} {...common}
+                      value={use ? typed : ''} onChange={(ev) => setType(row, ev.target.value)}>
+                      {!known && <option value={typed}>{typed}</option>}
+                      {TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  )
+                }
                 return (
                   <input key={col} className={`fs-gc-${col}${bad(col) ? ' fs-bad' : ''}`} disabled={!open || !use}
                     ref={(el) => { cells.current[`${row}:${col}`] = el }}
-                    aria-label={`Row ${row + 1} ${HEAD[col].toLowerCase()}`} autoComplete="off" spellCheck={false}
+                    aria-label={`Row ${row + 1} ${ARIA[col]}`} autoComplete="off" spellCheck={false}
                     value={use ? value[col] : ''} placeholder={use && row === bars.length && col === 'code' ? (bars[bars.length - 1]?.code ?? '') : ''}
                     onFocus={() => { if (b) onSelect(b.id) }}
                     onKeyDown={(ev) => onKey(ev, row, col)}
@@ -197,7 +240,7 @@ export default function QuickGrid({ bars, selected, onSelect, onPatch, onCreate 
       </div>
       <div className="fs-grid-foot">
         <span>{bars.length} BARS · {formatWeight(total)} LB VERIFIED</span>
-        <span>ENTER/TAB NEXT · SHIFT+TAB BACK · ↑↓ ROW · PGUP/PGDN SCREEN · TY: S=STR 1=L 2=U</span>
+        <span>ENTER/TAB NEXT · SHIFT+TAB BACK · ↑↓ ROW (PICK IN A LIST) · PGUP/PGDN SCREEN · TYPE A LETTER TO JUMP IN A LIST</span>
       </div>
     </section>
   )
