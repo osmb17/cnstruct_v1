@@ -29,10 +29,13 @@ describe('confirmed bar codes', () => {
 })
 
 describe('length notation', () => {
+  // A bare number is FEET, like CUT and the Standards forms (owner 2026-11-25);
+  // inches need " or in.
   it.each([['5-0', 960], ['7-6', 1440], ['0-8.5', 136], ["4'-6\"", 864], ["4' 6\"", 864], ['4\'6"', 864], ['6"', 96],
-    ['8.5', 136], ['8 1/2', 136], ['5-6 1/2', 1064], ["5'", 960], ['1/2"', 8], ['66', 1056], ['0-0.0625', 1]])(
+    ['8.5"', 136], ['8 1/2 in', 136], ['5-6 1/2', 1064], ["5'", 960], ['1/2"', 8], ['66"', 1056], ['0-0.0625', 1],
+    ['5.5', 1056], ['5', 960], ['0.5', 96]])(
     '%s is %i sixteenths', (text, v) => { expect(len(text)).toBe(v) })
-  it.each(['', '5-12', '5-', 'five', '-5', '0', '0-0', '5--6', '1/0'])('rejects %j', (text) => {
+  it.each(['', '5-12', '5-', 'five', '-5', '0', '0-0', '5--6', '1/0', '5.3'])('rejects %j', (text) => {
     expect(parseLength(text).ok).toBe(false)
   })
   it('refuses a length that is not on a sixteenth, never rounds it', () => {
@@ -100,7 +103,7 @@ describe('cut length and weight', () => {
     expect(evaluateBar(bar({ code: '3-60', qty, dims: { L: '5-0' } })).status).toBe('incomplete')
   })
   it('legs shorter than the deduction are an error, not a negative bar', () => {
-    const e = evaluateBar(bar({ code: '11-60', qty: '1', operation: 'bend', shape: 'U', dims: { A: '2', B: '3', G: '2' } }))
+    const e = evaluateBar(bar({ code: '11-60', qty: '1', operation: 'bend', shape: 'U', dims: { A: '2"', B: '3"', G: '2"' } }))
     expect(e.cut16).toBeNull()
     expect(e.status).toBe('incomplete')
   })

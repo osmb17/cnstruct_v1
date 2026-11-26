@@ -54,7 +54,7 @@ function fullHeader(doc: BarlistDoc, approved: boolean): Prim[] {
   // delivery block, top right (as on the hand barlists)
   const bx = 372
   const pairs: [string, string[]][] = [['Date', [j.date || '-']], ['Deliver to', wrapText(j.ship_to || '-', 10, R - bx - 52, 3)],
-    ['For', [j.customer || '-']]]
+    ['For', wrapText(j.customer || '-', 10, R - bx - 52, 2)]]
   if (j.detailer.trim()) pairs.push(['Detailer', [j.detailer]])
   if (j.reference.trim()) pairs.push(['Ref', [j.reference]])
   let y = 46
@@ -64,8 +64,12 @@ function fullHeader(doc: BarlistDoc, approved: boolean): Prim[] {
     y += 12.5 + (lines.length - 1) * 11.5
   }
   out.push({ t: 'line', x1: L, y1: 100, x2: R, y2: 100, w: 1.4 })
-  txt(out, L, 119, j.job_name || 'Untitled job', 14, { bold: true })
-  txt(out, R, 119, j.job_number ? `Job # ${j.job_number}` : '', 11, { anchor: 'end' })
+  // A long job name is cut to its room with "..." instead of printing over
+  // the Job # (owner 2026-11-25). Bold runs ~6% wider than wrapText measures.
+  const jobNo = j.job_number ? `Job # ${j.job_number}` : ''
+  const nameRoom = (R - L - (jobNo ? textWidth(jobNo, 11) + 18 : 0)) / 1.06
+  txt(out, L, 119, wrapText(j.job_name || 'Untitled job', 14, nameRoom, 1)[0] ?? '', 14, { bold: true })
+  txt(out, R, 119, jobNo, 11, { anchor: 'end' })
   columnHeads(out, FIRST_TOP - 21)
   return out
 }
@@ -73,7 +77,9 @@ function fullHeader(doc: BarlistDoc, approved: boolean): Prim[] {
 function slimHeader(doc: BarlistDoc): Prim[] {
   const out: Prim[] = []
   txt(out, L, 46, 'VISTA STEEL', 12, { bold: true })
-  txt(out, L + 92, 46, [doc.job.job_name, doc.job.job_number && `Job # ${doc.job.job_number}`].filter(Boolean).join('   '), 10)
+  const head = [doc.job.job_name, doc.job.job_number && `Job # ${doc.job.job_number}`].filter(Boolean).join('   ')
+  const room = R - L - 92 - textWidth('continued', 9) - 14
+  txt(out, L + 92, 46, textWidth(head, 10) <= room ? head : (wrapText(head, 10, room, 1)[0] ?? ''), 10)
   txt(out, R, 46, 'continued', 9, { anchor: 'end', gray: true })
   out.push({ t: 'line', x1: L, y1: 54, x2: R, y2: 54, w: 1 })
   columnHeads(out, NEXT_TOP - 21)
