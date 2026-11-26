@@ -61,7 +61,8 @@ class InputField:
             # String choices are strict — e.g. bar size, grate type, plan type, yes/no
             if str(value) not in self.choices:
                 raise ValueError(
-                    f"{self.name}: '{value}' not in {self.choices}"
+                    f"{self.label or self.name}: '{value}' is not one of the choices "
+                    f"({', '.join(map(str, self.choices))})."
                 )
             return self.dtype(str(value))
 
@@ -71,15 +72,16 @@ class InputField:
         try:
             v = self.dtype(value)
         except (TypeError, ValueError):
-            raise ValueError(f"{self.name}: cannot cast '{value}' to {self.dtype.__name__}")
+            raise ValueError(f"{self.label or self.name}: '{value}' is not a number.")
 
         who = self.label or self.name
+        # Plain words (owner 2026-11-25: "36 > max 12" read like code).
         if self.min is not None and v < self.min:
-            raise ValueError(f"{who}: {self._describe(v)} < min "
-                             f"{self._describe(self.min)}")
+            raise ValueError(f"{who}: {self._describe(v)} is too small. "
+                             f"The smallest allowed is {self._describe(self.min)}.")
         if self.max is not None and v > self.max:
-            raise ValueError(f"{who}: {self._describe(v)} > max "
-                             f"{self._describe(self.max)}")
+            raise ValueError(f"{who}: {self._describe(v)} is too big. "
+                             f"The largest allowed is {self._describe(self.max)}.")
 
         return v
 

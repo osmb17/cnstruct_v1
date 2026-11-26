@@ -1177,7 +1177,9 @@ def read_tag_photo(req: ReadTagRequest) -> dict[str, Any]:
     actually need it. Deliberately ONE image per call — batching would bill for
     tags that were already read for free, and one bad photo would spoil the rest.
 
-    Inherits the Pro gate and the heavy rate limit from the /api/cut-plan prefix.
+    Protected by the app-wide sign-in check (every /api route but the public
+    ones needs a signed-in user) and the heavy rate limit on the /api/cut-plan
+    prefix. There is no separate Pro gate on this route.
     """
     from api.tag_vision import TagVisionError, read_tag
 
