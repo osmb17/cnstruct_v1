@@ -212,14 +212,12 @@ export default function QuickGrid({ bars, selected, onSelect, onPatch, onCreate 
                   <input key={col} className={`fs-gc-${col}${bad(col) ? ' fs-bad' : ''}`} disabled={!open || !use}
                     ref={(el) => { cells.current[`${row}:${col}`] = el }}
                     aria-label={`Row ${row + 1} ${ARIA[col]}`} autoComplete="off" spellCheck={false}
-                    value={use ? value[col] : ''} placeholder={use && row === bars.length && col === 'code' ? (bars[bars.length - 1]?.code ?? '') : ''}
+                    value={use ? value[col] : ''}
                     onFocus={() => { if (b) onSelect(b.id) }}
                     onKeyDown={(ev) => onKey(ev, row, col)}
                     onChange={(ev) => {
                       const v = ev.target.value
-                      if (col === 'type') setType(row, v)
-                      else if (col === 'qty') write(row, { qty: v })
-                      else if (col === 'code') write(row, { code: v })
+                      if (col === 'qty') write(row, { qty: v })
                       else if (col === 'unit') write(row, { unit: v })
                       else if (col === 'desc') write(row, { description: v })
                       else {
