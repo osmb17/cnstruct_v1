@@ -733,11 +733,13 @@ class TestOSInletDaneBarlist:
     def test_os_barlist(self):
         rows = self._rows()
         f = lambda **kw: self._find(rows, **kw)
-        # Bottom mat #5 @6oc: 8 x 3'-6" spans width, 7 x 4'-0" spans length
+        # Bottom mat #5 @6oc, one rule for every box inlet (owner 2026-11-26):
+        # floor(crossing bar / 6) + 1 = 9 x 3'-6" and 8 x 4'-0". Dane's 7-27
+        # sheet had 8 and 7 (counted across the inside opening).
         bm1 = f(size="#5", note_contains="spans width")
         bm2 = f(size="#5", note_contains="spans length")
-        assert (bm1.qty, bm1.length_in) == (8, 42.0)
-        assert (bm2.qty, bm2.length_in) == (7, 48.0)
+        assert (bm1.qty, bm1.length_in) == (9, 42.0)
+        assert (bm2.qty, bm2.length_in) == (8, 48.0)
         # Verticals: 32 #4, 7'-3" leg + 1'-0" foot (Dane mk 400)
         vb = f(size="#4", note_contains="Verticals all around")
         assert (vb.qty, vb.leg_c_in, vb.leg_b_in) == (32, 87.0, 12.0)
