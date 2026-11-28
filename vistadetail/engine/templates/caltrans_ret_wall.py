@@ -43,6 +43,9 @@ class CaltransRetWallTemplate(BaseTemplate):
                             "Case 2: 2:1 slope (B3-1B). Case 3: 1.5:1 slope (B3-1C)"),
             InputField("shear_key", str, label="Shear Key",
                        choices=["yes", "no"], default="no"),
+            InputField("e_bars", str, label="e-bars",
+                       choices=["yes", "no"], default="no",
+                       hint="B3-1 Note 5 e-bars at expansion joints and wall ends"),
         ]
 
         self.rules = [
@@ -52,6 +55,9 @@ class CaltransRetWallTemplate(BaseTemplate):
             "rule_ct_rw_dowels",
             "rule_ct_rw_shear_key",
             "rule_ct_rw_e_bars",
+            "rule_ct_rw_sheet_wall",
+            "rule_ct_rw_sheet_footing",
+            "rule_ct_rw_sheet_supports",
             "rule_validate_ct_rw",
         ]
 

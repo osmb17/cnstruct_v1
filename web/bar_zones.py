@@ -521,6 +521,29 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # section is a cut through the middle of a bay, so there is no end in
         # this view to point at. Untagged on purpose, not missed.
         ("rule_ct_rw_e_bars",     "CW10"): None,
+        # Case 1 H 4'-12': Dane's shop-sheet model (same section, same zones).
+        ("rule_ct_rw_sheet_wall",     "CW1"):  ("stem_face_earth",
+                                                "c-bars Type 13, hooked into the footing"),
+        ("rule_ct_rw_sheet_wall",     "CW1F"): ("stem_face_air",
+                                                "front verticals #5 @12\" oc"),
+        ("rule_ct_rw_sheet_wall",     "CW2"):  ("stem_upper",
+                                                "long bars in the wall, EF @18\" oc"),
+        ("rule_ct_rw_sheet_wall",     "CW3"):  ("stem_lower",
+                                                "long bars in the wall, zone 2, EF @18\" oc"),
+        ("rule_ct_rw_sheet_footing",  "D"):    ("footing_heel",
+                                                "D-bars, heel top transverse"),
+        ("rule_ct_rw_sheet_footing",  "CW4"):  ("floor",
+                                                "bottom transverse, straight"),
+        ("rule_ct_rw_sheet_footing",  "CW4T"): ("footing_toe",
+                                                "toe top transverse"),
+        ("rule_ct_rw_sheet_footing",  "CW6L"): ("floor",
+                                                "long bars in the footing"),
+        # Standees and spreaders are support bars the section does not draw.
+        ("rule_ct_rw_sheet_supports", "ST"):   None,
+        ("rule_ct_rw_sheet_supports", "SP1"):  None,
+        ("rule_ct_rw_sheet_supports", "SP2"):  None,
+        ("rule_ct_rw_sheet_supports", "SP3"):  None,
+        ("rule_ct_rw_sheet_supports", "SP4"):  None,
     },
     # Straight Headwall (D89A/D89B). One axes holds both the front elevation and
     # the typical section, so bars that read as a run along the wall point at the

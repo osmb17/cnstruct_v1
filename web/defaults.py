@@ -136,7 +136,7 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
                               "use_custom_params",
                               "num_structures"],
     "Retaining Wall Type 1": ["design_h_ft", "wall_length_ft",
-                              "wall_case", "shear_key"],
+                              "wall_case", "shear_key", "e_bars"],
     "Caltrans Headwall":     ["pipe_dia_in", "wall_width_ft",
                               "wall_type", "loading_case"],
     "L Headwall":            ["loading_case", "wall_width_ft", "l2_ft",

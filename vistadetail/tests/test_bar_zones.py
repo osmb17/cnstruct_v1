@@ -24,6 +24,11 @@ from web.bar_zones import BAR_ZONES, ZONE_LABELS, zone_for
 # would only exercise a slice of the table.
 VARIANTS: dict[str, list[dict]] = {
     "G Inlet": [{"inlet_type": t} for t in ("G1", "G3", "G4", "G5", "G6")],
+    # H 4'-12' Case 1 runs the shop-sheet rules; a 14' wall with e-bars on
+    # still exercises the table model; 4' splits zone 1 / 2 sizes and 12'
+    # brings the 4th spreader.
+    "Retaining Wall Type 1": [{}, {"design_h_ft": "4"}, {"design_h_ft": "12"},
+                              {"design_h_ft": "14", "e_bars": "yes"}],
     # A/B/C share one rule family, D and E each have their own, so all three
     # have to render or two thirds of the table goes unchecked.
     "Box Culvert Wingwall": [{"wingwall_type": t} for t in ("A", "B", "C", "D", "E")] + [

@@ -252,6 +252,7 @@ T3 no-hook default are unchanged; T13 hook length stays review-flagged.
 - **T9 support pins** (Cases 2/3): #5, A = G = 5", B = F − 6", rows per table × @2S along wall.
 - Splice tiers: b laps c at h2, a laps at h3; lap = 35db/45db with per-case height switch.
 - Tables in `wingwall_tables.py` were verified cell-by-cell against the 2025 plan PDFs (20 cells corrected). Do not "fix" table values without re-checking the PDFs.
+- **Case 1, H 4'-12' = shop-sheet model** (`rule_ct_rw_sheet_*`, 2026-11-28): built from Dane's five B3-1A barlists. c-bar Type 13 with B/D/K from the detailer's c-bar drawing (`_DETAILER_CBAR`), hooked into the footing, no dowels. Counts = spaces + 2. Standees, spreaders, long bars per the sheets. e-bars are an option (default no). Taller walls and Cases 2/3 keep the table model. Wingwalls do not use these rules.
 
 ---
 
