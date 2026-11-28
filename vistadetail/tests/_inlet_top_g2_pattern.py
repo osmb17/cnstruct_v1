@@ -28,7 +28,8 @@ def run(label, **over):
 
 def check_full_draft_barlist(label, marks, vb):
     """Default top (H = 2'-0", the plan interior): every expected row, the
-    G2 top's straight vertical at H + 1'-0", every row DRAFT, no deck."""
+    G2 top's straight vertical at H + 1'-0", every row DRAFT (none on an
+    approved top), no deck."""
     bars, by, log = run(label)
     assert set(by) == set(marks), sorted(by)
     size, qty = vb
@@ -36,9 +37,15 @@ def check_full_draft_barlist(label, marks, vb):
     assert (v.size, v.qty, v.length_in, v.shape) == (size, qty, 24.0 + 12.0, "Str")
     assert not DECK_MARKS & set(by)
     assert "No deck steel" in log and "NOT generated" not in log
+    from api.main import _approval_blockers
+    from vistadetail.engine.rules.inlet_top_draft_rules import APPROVED_TOPS
+    if label in APPROVED_TOPS:      # owner 2026-11-26: G-inlet tops approved
+        for m, b in by.items():
+            assert not is_draft_row(b), m
+        assert "DRAFT" not in (_approval_blockers(bars) or "")
+        return by
     for m, b in by.items():
         assert is_draft_row(b), m
-    from api.main import _approval_blockers
     assert _approval_blockers(bars).startswith("Approval blocked: DRAFT row(s)")
     return by
 

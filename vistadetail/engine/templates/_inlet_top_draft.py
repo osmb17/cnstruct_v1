@@ -10,7 +10,7 @@ released.  Rules: vistadetail/engine/rules/inlet_top_draft_rules.py.
 """
 
 from __future__ import annotations
-from vistadetail.engine.rules.inlet_top_draft_rules import TOP_CFG
+from vistadetail.engine.rules.inlet_top_draft_rules import APPROVED_TOPS, TOP_CFG
 from vistadetail.engine.schema import InputField, fmt_inches
 from vistadetail.engine.templates.base import BaseTemplate
 
@@ -23,12 +23,14 @@ class InletTopDraftTemplate(BaseTemplate):
         src = cfg.get("int_src", cfg["sheet"])
         self.name = f"{label} Inlet Top"
         self.version = "0.1"
+        approved = label in APPROVED_TOPS
         self.description = (
-            f"DRAFT -- top of a Caltrans {cfg['sheet']} Type {label} inlet "
+            f"{'' if approved else 'DRAFT -- '}top of a Caltrans {cfg['sheet']} Type {label} inlet "
             f"({what}) by itself, on an existing box, built like the G2 Inlet "
             f"Top: horizontals with 1'-0\" legs EE and straight verticals "
             f"H + 1'-0\", no bottom mat, no deck steel (the grate or cover "
-            f"closes the opening). Whole-unit {label} wall schedule; pending review."
+            f"closes the opening). Whole-unit {label} wall schedule"
+            + ("." if approved else "; pending review.")
         )
         self.inputs = [
             InputField("int_width_ft", float, label="Interior Width (ft)",
