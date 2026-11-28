@@ -4464,87 +4464,50 @@ class TestCaltransRetWallH10L50:
     @pytest.fixture()
     def p(self): return _crw_params(design_h_ft=10.0, wall_length_ft=50.0)
 
-    # -- CW1 (c-bars, primary vertical) --
+    # Case 1 H 4'-12' now follows Dane's shop sheets (TestRetWallShopSheets);
+    # the table model below still runs for H >= 14' and Cases 2/3, so its
+    # checks use the H=14 row: S=8", c=#6, d=#6, W=111", B=75", C=36", F=20".
 
-    def test_cw1_size(self, p, log):
-        """B3-1A H=10: c-bar size = #6 (verified table)."""
-        bars = rule_ct_rw_stem_vert(p, log)
-        cw1 = next(b for b in bars if b.mark == "CW1")
-        assert cw1.size == "#6"
+    @pytest.fixture()
+    def p14(self): return _crw_params(design_h_ft=14.0, wall_length_ft=50.0)
 
-    def test_cw1_qty(self, p, log):
-        """qty = floor((600 - 2x2) / S=11) + 1 = 54 + 1 = 55."""
-        bars = rule_ct_rw_stem_vert(p, log)
-        cw1 = next(b for b in bars if b.mark == "CW1")
-        assert cw1.qty == 55
+    def test_sheet_heights_skip_table_model(self, p, log):
+        """H=10 Case 1 is a shop-sheet height: the table rules emit nothing."""
+        assert rule_ct_rw_stem_vert(p, log) == []
+        assert rule_ct_rw_stem_horiz(p, log) == []
+        assert rule_ct_rw_toe_heel(p, log) == []
 
-    def test_cw1_length_full_height(self, p, log):
-        """H=10 has no h2 cutoff -> c-bars run joint to full H = 120"
-        (dowels carry the footing anchorage)."""
-        bars = rule_ct_rw_stem_vert(p, log)
-        cw1 = next(b for b in bars if b.mark == "CW1")
-        assert cw1.length_in == pytest.approx(120.0)
+    def test_cw1_table_model_h14(self, p14, log):
+        """qty = floor((600 - 4) / 8) + 1 = 75; straight, full H = 168"."""
+        cw1 = next(b for b in rule_ct_rw_stem_vert(p14, log) if b.mark == "CW1")
+        assert cw1.size == "#6" and cw1.qty == 75
+        assert cw1.length_in == pytest.approx(168.0) and cw1.shape == "Str"
 
-    def test_cw1_shape_straight(self, p, log):
-        bars = rule_ct_rw_stem_vert(p, log)
-        cw1 = next(b for b in bars if b.mark == "CW1")
-        assert cw1.shape == "Str"
-
-    # -- CW2/CW3 (zone horizontal distribution, #5@18 EF at H=10) --
-
-    def test_cw2_zone1_size_spacing(self, p, log):
-        """Zone 1 at H=10 is #5@18 per the verified table."""
-        bars = rule_ct_rw_stem_horiz(p, log)
-        cw2 = next(b for b in bars if b.mark == "CW2")
+    def test_cw2_table_model_h14(self, p14, log):
+        """per face = floor((168/2)/18) + 1 = 5 -> EF 10, length 600 - 4."""
+        cw2 = next(b for b in rule_ct_rw_stem_horiz(p14, log) if b.mark == "CW2")
         assert cw2.size == "#5" and "@18" in cw2.notes
+        assert cw2.qty == 10 and cw2.length_in == pytest.approx(596.0)
 
-    def test_cw2_qty(self, p, log):
-        """per-face = floor((120/2)/18)+1 = 4 -> EF total 8."""
-        bars = rule_ct_rw_stem_horiz(p, log)
-        cw2 = next(b for b in bars if b.mark == "CW2")
-        assert cw2.qty == 8
-
-    def test_cw2_length(self, p, log):
-        """CW2 len = wall_len - 2x stem cover = 600 - 4 = 596"."""
-        bars = rule_ct_rw_stem_horiz(p, log)
-        cw2 = next(b for b in bars if b.mark == "CW2")
-        assert cw2.length_in == pytest.approx(596.0)
-
-    # -- footing mats (2025 section model) --
-
-    def test_footing_mats_2025_model(self, p, log):
-        """H=10 Case 1 footing per the 2025 section (W=88", B=60", C=28"):
-        CW4 bottom mat = #5 H-band @12" x (W-6+18)=100"; CW4T toe top =
-        #5 @12" x (C-3+18)=43"; D heel top = d=#6 @S=11" x (B-3+18)=75"."""
-        bars = rule_ct_rw_toe_heel(p, log)
-        cw4 = next(b for b in bars if b.mark == "CW4")
-        assert cw4.size == "#5"                     # band: #5 for H<=24 Case 1
-        assert cw4.length_in == pytest.approx(100.0)
-        assert cw4.qty == math.floor((600 - 6) / 12.0) + 1   # @12" oc = 50
-        cw4t = next(b for b in bars if b.mark == "CW4T")
-        assert cw4t.size == "#5"
-        assert cw4t.length_in == pytest.approx(43.0)
-        d = next(b for b in bars if b.mark == "D")
-        assert d.size == "#6"                       # table d @ S
-        assert d.length_in == pytest.approx(75.0)
-        assert d.qty == math.floor((600 - 6) / 11.0) + 1     # @S=11" = 55
-
-    def test_footing_longitudinal_at_S(self, p, log):
-        """Case 1: longitudinal #5 @ "S" in both mats (2025 callout) plus the
-        #5 Tot 4 at the stem. qty = 2 x (floor((W-6)/S)+1) = 2 x 8 = 16."""
-        bars = rule_ct_rw_toe_heel(p, log)
-        cw6l = next(b for b in bars if b.mark == "CW6L")
-        assert cw6l.size == "#5"
-        assert cw6l.qty == 2 * (math.floor((88 - 6) / 11.0) + 1)
-        assert cw6l.length_in == pytest.approx(594.0)
-        cw6 = next(b for b in bars if b.mark == "CW6")
-        assert cw6.qty == 4                          # Tot 4 still present
+    def test_footing_mats_table_model_h14(self, p14, log):
+        """CW4 = (W-6+18) = 123" @12 x 50; CW4T = (C-3+18) = 51"; D = #6 @8
+        x (B-3+18) = 90" x 75; CW6L = 2 x (floor(105/8)+1) = 28 + #5 Tot 4."""
+        bars = rule_ct_rw_toe_heel(p14, log)
+        by = {b.mark: b for b in bars}
+        assert by["CW4"].length_in == pytest.approx(123.0) and by["CW4"].qty == 50
+        assert by["CW4T"].length_in == pytest.approx(51.0)
+        assert by["D"].size == "#6" and by["D"].length_in == pytest.approx(90.0)
+        assert by["D"].qty == 75 and "D-bar" in by["D"].notes
+        assert "CW5" not in by
+        assert by["CW6L"].qty == 28 and by["CW6L"].length_in == pytest.approx(594.0)
+        assert by["CW6"].qty == 4
 
     def test_e_bars_short_wall_hooked(self, p, log):
         """2025 Note 5: e-bars at ALL heights. H=10 <= 16' -> hooked into the
         footing, body = H - 2 + F - 3 = 120 - 2 + 16 - 3 = 131" + 90-deg hook.
         L=50' -> floor(50/30)=1 joint + 2 wall ends = 3 zones x 10 bars."""
         from vistadetail.engine.hooks import hook_add
+        p = _crw_params(design_h_ft=10.0, wall_length_ft=50.0, e_bars="yes")
         bars = rule_ct_rw_e_bars(p, log)
         assert len(bars) == 1
         e = bars[0]
@@ -4552,9 +4515,13 @@ class TestCaltransRetWallH10L50:
         assert e.shape == "Hook"
         assert e.length_in == pytest.approx(131.0 + hook_add("std_90", "#6"))
 
+    def test_e_bars_off_by_default(self, p, log):
+        """e-bars are an option (not on the shop sheets); default = none."""
+        assert rule_ct_rw_e_bars(p, log) == []
+
     def test_e_bars_tall_wall_straight(self, log):
         """H=20 > 16' -> straight 18'-0" e-bars, same zone count."""
-        p = _crw_params(design_h_ft=20.0, wall_length_ft=50.0)
+        p = _crw_params(design_h_ft=20.0, wall_length_ft=50.0, e_bars="yes")
         bars = rule_ct_rw_e_bars(p, log)
         e = bars[0]
         assert e.shape == "Str"
@@ -4578,14 +4545,12 @@ class TestCaltransRetWallH10L50:
         leg = expected_depth - 3.0
         assert bars[0].leg_a_in == pytest.approx(leg)
 
-    def test_front_face_verticals(self, p, log):
-        """Case 1 H=10 <= 18': CW1F = #5 @ 12", length = H + F + 7 = 143"
-        (same anchorage model as the wingwall WV1)."""
-        bars = rule_ct_rw_stem_vert(p, log)
-        cw1f = next(b for b in bars if b.mark == "CW1F")
+    def test_front_face_verticals(self, p14, log):
+        """Case 1 H=14 <= 18': CW1F = #5 @ 12", length = H + F + 7 = 195"."""
+        cw1f = next(b for b in rule_ct_rw_stem_vert(p14, log) if b.mark == "CW1F")
         assert cw1f.size == "#5"
         assert cw1f.qty == math.floor((600 - 4) / 12.0) + 1
-        assert cw1f.length_in == pytest.approx(120.0 + 16.0 + 7.0)
+        assert cw1f.length_in == pytest.approx(168.0 + 20.0 + 7.0)
 
     def test_front_face_verticals_match_zone2_when_tall(self, log):
         """Case 1 H=20 > 18': CW1F matches Zone 2 s bars (#5 @ 12 at H=20)."""
@@ -4598,11 +4563,6 @@ class TestCaltransRetWallH10L50:
     # -- Table lookup coverage (verified B3-1A values) --
 
     @pytest.mark.parametrize("h_ft,expected_c_size,expected_c_sp", [
-        (4,  "#6", 12),
-        (6,  "#6", 12),
-        (8,  "#6", 12),
-        (10, "#6", 11),
-        (12, "#6",  9),
         (14, "#6",  8),
         (16, "#7",  6),
     ])
@@ -4686,13 +4646,55 @@ class TestCaltransRetWallH10L50:
         assert cw6s.length_in == pytest.approx(40.0 + 4.0)   # A + B + G
         assert "T9 support pins" in cw6s.notes
 
-    def test_heel_top_mark_is_d(self, p, log):
-        """Dane ask: heel top-mat transverse carries mark "D" (was CW5)."""
-        bars = rule_ct_rw_toe_heel(p, log)
-        marks = [b.mark for b in bars]
-        assert "D" in marks and "CW5" not in marks
-        d = next(b for b in bars if b.mark == "D")
-        assert "D-bar" in d.notes
+
+class TestRetWallShopSheets:
+    """Case 1 H 4'-12' per Dane's five B3-1A shop sheets (private copies,
+    2026-11-26) with the c-bar B/D/K from the detailer's drawing (owner OK
+    2026-11-28). Expected values are the sheet values except where noted."""
+
+    SHEETS = {
+        # (H, L): c qty, O, B, D, K; front qty; wall long qty; D len; bottom len;
+        #         toe len; footing long; standees; spreader tops
+        (4, 10):  (12, 71, 49.5, 29.75, 2.0, 12, (4, 6), 66, 30, 45, 17, 9,  [6, 7, 8]),
+        (6, 10):  (12, 95, 73.5, 30.75, 3.0, 12, (14,), 63, 27, 45, 17, 9,  [6, 7, 8]),
+        (8, 20):  (22, 119, 97.75, 29.5, 4.0, 22, (16,), 66, 30, 43, 17, 18, [6, 8, 10]),
+        (10, 20): (24, 143, 121.75, 30.75, 5.0, 22, (18,), 75, 39, 43, 19, 18, [6, 8, 10]),
+        (12, 20): (29, 169, 147.75, 33.75, 6.25, 22, (22,), 84, 48, 45, 21, 24, [6, 8, 10, 12]),
+    }
+
+    @pytest.mark.parametrize("hl", list(SHEETS))
+    def test_sheet(self, hl, log):
+        from vistadetail.engine.rules.caltrans_ret_wall_rules import (
+            rule_ct_rw_sheet_wall, rule_ct_rw_sheet_footing, rule_ct_rw_sheet_supports,
+        )
+        (cq, O, B, D, K, fq, wall, d_len, bot, toe, flong, st, tops) = self.SHEETS[hl]
+        p = _crw_params(design_h_ft=float(hl[0]), wall_length_ft=float(hl[1]))
+        L = hl[1] * 12.0
+        wall_bars = {b.mark: b for b in rule_ct_rw_sheet_wall(p, log)}
+        c = wall_bars["CW1"]
+        assert (c.bend_type, c.qty, c.length_in) == ("13", cq, O)
+        assert (c.leg_b_in, c.leg_c_in, c.leg_d_in, c.leg_k_in, c.leg_r_in) == (B, 15.0, D, K, 9.0)
+        assert wall_bars["CW1F"].qty == fq and wall_bars["CW1F"].length_in == O
+        longs = [b for m, b in wall_bars.items() if m in ("CW2", "CW3")]
+        assert tuple(b.qty for b in longs) == wall
+        assert all(b.length_in == L - 6 for b in longs)
+        assert "CW7" not in wall_bars                     # c-bar hooks in: no dowels
+
+        ftg = {b.mark: b for b in rule_ct_rw_sheet_footing(p, log)}
+        assert (ftg["D"].length_in, ftg["CW4"].length_in, ftg["CW4T"].length_in) == (d_len, bot, toe)
+        assert ftg["D"].qty == ftg["CW4"].qty == ftg["CW4T"].qty == cq
+        assert ftg["CW6L"].qty == flong and ftg["CW6L"].length_in == L - 6
+
+        sup = rule_ct_rw_sheet_supports(p, log)
+        assert next(b for b in sup if b.mark == "ST").qty == st
+        sps = [b for b in sup if b.mark.startswith("SP")]
+        assert [b.leg_b_in for b in sps] == tops
+        assert all(b.qty == (hl[1] // 4 + 1) * 2 for b in sps)
+
+    def test_taller_wall_keeps_table_model(self, log):
+        from vistadetail.engine.rules.caltrans_ret_wall_rules import rule_ct_rw_sheet_wall
+        p = _crw_params(design_h_ft=14.0, wall_length_ft=20.0)
+        assert rule_ct_rw_sheet_wall(p, log) == []
 
 
 # ===========================================================================

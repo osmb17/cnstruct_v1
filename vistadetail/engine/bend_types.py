@@ -69,7 +69,7 @@ BEND_TYPE_DIMS: dict[str, list[str]] = {
     #       Angled/tapered bar with hook end: B=left vert leg, J/A=hook detail,
     #       C=top horiz, D=right vert leg, H=shorter vert at right, K=horiz at base,
     #       E=bottom tail. NO G column.
-    "13": ["B", "C", "K", "O", "R"],
+    "13": ["B", "C", "D", "K", "O", "R"],
     #       2-leg 90° L-bend with hook foot (Dane Rios, 2026-06-28 — adds C dim,
     #       supersedes the 2026-06-26 4-dim note and the earlier 8-dim guess).
     #       B=long sloped leg up the battered stem,
@@ -323,7 +323,7 @@ BEND_TYPE_DESC: dict[str, str] = {
     "10": "D-shape half-circle hoop (A, B, C, R, O)",
     "11": "L/hook bar (A, B, C, D, R, J, O) — NO G column",
     "12": "Angled/tapered bar with hook end (A, B, C, D, E, K, H, J) — NO G column",
-    "13": "2-leg 90° L-bend with hook foot (B, C, K, O, R) — B=long sloped leg up battered stem, C=90° hook foot into footing (1'-3\" fixed for R=9\"), K=batter offset at top of bar (height-dependent), O=overall out-to-out cut length, R=9\" inside bend radius",
+    "13": "2-leg 90° L-bend with hook foot (B, C, D, K, O, R) — B=long sloped leg up battered stem, C=90° hook foot into footing (1'-3\" fixed for R=9\"), D=horizontal reach of the foot (retaining wall shop sheets), K=batter offset at top of bar (height-dependent), O=overall out-to-out cut length, R=9\" inside bend radius",
     "0":  "Custom detail (G-inlet curb splice dowel) — A is the live vertical "
           "leg; the 2\" cover, 2\" offset and 6\" diagonal are fixed on the sheet",
     "0B": "Custom detail (G-inlet curb splice dowel, curved curb face) — same "
