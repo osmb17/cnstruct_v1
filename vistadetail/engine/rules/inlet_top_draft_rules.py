@@ -33,7 +33,8 @@ Three things the whole units do not answer, and how each is handled:
 The OS whole unit measures its cage over H + 4"(rim) + 10"(slab).  A top has
 no slab of its own, so the OS top runs the same rule over the top's height.
 
-Every row carries a DRAFT review flag, which blocks approval and shop release.
+Every row carries a DRAFT review flag, which blocks approval and shop release,
+except on the approved tops (APPROVED_TOPS: G1, G3, G5, G6, owner 2026-11-26).
 
 G2 pattern (2026-11-22).  The G2 Inlet Top is: horizontals with 1'-0" legs
 EE in the top 2'-0" band and below it; inside verticals (0'-10" foot +
@@ -220,10 +221,32 @@ class _Quiet:
         return lambda *a, **k: None
 
 
+# Owner 2026-11-26: "the tops were approved for g inlets so not drafts
+# anymore". These tops carry no DRAFT flag; the rest stay DRAFT.
+APPROVED_TOPS = frozenset({"G1", "G3", "G5", "G6"})
+
+
+def _approved(label: str) -> bool:
+    return label in APPROVED_TOPS
+
+
 def _draft(label: str) -> str:
+    """The DRAFT review flag, or "" for an approved top."""
+    if _approved(label):
+        return ""
     return (f"DRAFT - NEEDS ENGINEERING REVIEW: {label} top by itself has no "
             f"barlist; this is the whole-unit {label} wall steel "
             f"({TOP_CFG[label]['sheet']}) over the top's height")
+
+
+def _flag(*parts: str) -> str:
+    """Join the non-empty review-flag parts."""
+    return ". ".join(x.strip(". ") for x in parts if x and x.strip(". "))
+
+
+def _tag(label: str) -> str:
+    """' (DRAFT)' for the reasoning log, nothing for an approved top."""
+    return "" if _approved(label) else " (DRAFT)"
 
 
 def _std_bar_len(w_int: float, l_int: float, t_in: float) -> tuple:
@@ -269,11 +292,16 @@ def _validate(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
     """Say what is unconfirmed: the template, a non-plan interior, a thin wall."""
     cfg = TOP_CFG[label]
     src = f"{label}TopValidate"
-    log.warn(
-        f"{label} Inlet Top is a DRAFT: no barlist or standard detail exists "
-        f"for a {label} top by itself. Rows are the whole-unit {label} wall "
-        f"steel ({cfg['sheet']}) over the top's height and cannot be approved "
-        f"or released until reviewed.", source=src)
+    if _approved(label):
+        log.ok(f"{label} Inlet Top: approved (owner, 2026-11-26). Rows are the "
+               f"whole-unit {label} wall steel ({cfg['sheet']}) over the top's "
+               f"height.", source=src)
+    else:
+        log.warn(
+            f"{label} Inlet Top is a DRAFT: no barlist or standard detail exists "
+            f"for a {label} top by itself. Rows are the whole-unit {label} wall "
+            f"steel ({cfg['sheet']}) over the top's height and cannot be approved "
+            f"or released until reviewed.", source=src)
     w_int = p.int_width_ft * 12.0
     l_int = p.int_length_ft * 12.0
     if abs(w_int - cfg["w_int"]) > 0.01 or abs(l_int - cfg["l_int"]) > 0.01:
@@ -324,7 +352,7 @@ def _override_horizontals(p: Params, log: ReasoningLogger, label: str,
             shape="U", bend_type="2", leg_a_in=12.0, leg_b_in=body, leg_g_in=12.0,
             notes=f"Horiz {walls} walls @{sp:g}oc (engineer's), 1ft legs EE",
             source_rule=f"rule_{label.lower()}top_horizontals",
-            review_flag=_draft(label) + ". " + _OVERRIDE_FLAG))
+            review_flag=_flag(_draft(label), _OVERRIDE_FLAG)))
     log.step(f"{label} top horiz: engineer's {size} @ {sp:g}\" -> floor(H/{sp:g})+1 = "
              f"{courses} course(s) x 2 walls each way (Dane 2026-11-25)",
              source=f"{label}TopHorizontals")
@@ -366,13 +394,13 @@ def _horizontals(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
             r.qty = cfg.get("band_qty", lambda c: c * 2)(courses)
             # the whole unit's note says "top 2ft"; this wall is shorter than that
             r.notes = r.notes.replace("Horizontal top 2ft", f"Horizontal, wall {fmt_inches(h_in)} (under 2ft)")
-        flag += (". Top under 2'-0\": band clamped to the wall, one course "
-                 "per full 6\" (not confirmed for this unit)")
+        flag = _flag(flag, "Top under 2'-0\": band clamped to the wall, one "
+                           "course per full 6\" (not confirmed for this unit)")
         log.step(
             f"{label} top horiz: wall {fmt_inches(h_in)} is under the 2'-0\" "
             f"band -> clamp, floor({h_in:g}/{_BAND_SP:.0f}) = {courses} "
-            f"course(s), the whole unit's band count form, no below-top tier "
-            f"(DRAFT). Bar size, "
+            f"course(s), the whole unit's band count form, no below-top tier"
+            f"{_tag(label)}. Bar size, "
             f"length and legs are the whole unit's band bar.",
             source=f"{label}TopHorizontals")
         for r in rows:
@@ -419,7 +447,7 @@ def _verticals(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         f"{label} top verticals {size}@{sp:.0f}oc: perim={fmt_inches(perim)} "
         f"-> qty={qty} (the whole unit's count form); G2 Inlet Top grate-side "
         f"vertical: straight, H(={fmt_inches(p.h_in)}) + lap "
-        f"({lap_src}, {fmt_inches(lap)}) = {fmt_inches(length)} (DRAFT)",
+        f"({lap_src}, {fmt_inches(lap)}) = {fmt_inches(length)}{_tag(label)}",
         source=src)
     log.result("VB", f"{size} x {qty} @ {fmt_inches(length)}",
                "Verticals all around", source=src)
@@ -428,11 +456,14 @@ def _verticals(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         notes=f"Verticals all around @{sp:.0f}oc, straight: "
               f"H(={fmt_inches(p.h_in)}) + lap(={fmt_inches(lap)})",
         source_rule=f"rule_{label.lower()}top_verticals",
-        review_flag=_draft(label) + (
-            ". Vertical = the G2 Inlet Top grate-side bar: straight, top "
-            "height + 1'-0\" lap into the existing box (or the entered lap); "
-            "no 0'-10\" foot because there is no deck. Lap and foot are not "
-            "confirmed for this unit") + (". " + _OVERRIDE_FLAG if ov else ""))]
+        review_flag=_flag(
+            _draft(label),
+            "" if _approved(label) else (
+                "Vertical = the G2 Inlet Top grate-side bar: straight, top "
+                "height + 1'-0\" lap into the existing box (or the entered lap); "
+                "no 0'-10\" foot because there is no deck. Lap and foot are not "
+                "confirmed for this unit"),
+            _OVERRIDE_FLAG if ov else ""))]
 
 
 def _curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
@@ -466,14 +497,18 @@ def _curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
             log.step(f"{label} top curb vert: the whole unit's extended wall "
                      f"vertical {fmt_inches(leg)} (H + 9\"); foot into the slab "
                      f"replaced by the lap ({lap_src}, {fmt_inches(lap)}) -> "
-                     f"straight {fmt_inches(r.length_in)} (DRAFT)", source=src)
+                     f"straight {fmt_inches(r.length_in)}{_tag(label)}", source=src)
         r.source_rule = rule
         r.notes = r.notes.split(" (mk ")[0]
         why = cfg.get("curb_ok") or ("whether a top built on an existing box "
                                      "carries the curb steel is not confirmed")
-        r.review_flag = _draft(label) + (
-            f". Curb row as the whole unit emits it; {why}"
-            + extra + (f". {r.review_flag}" if r.review_flag else ""))
+        if _approved(label):
+            # Approved top: keep only what the whole unit's own rule flagged.
+            r.review_flag = _flag(r.review_flag or "")
+        else:
+            r.review_flag = _flag(_draft(label),
+                                  f"Curb row as the whole unit emits it; {why}",
+                                  extra, r.review_flag or "")
         log.result(r.mark, f"{r.size} x {r.qty} @ {fmt_inches(r.length_in)}",
                    r.notes, source=src)
         kept.append(r)
@@ -484,7 +519,7 @@ def _bind(fn: Callable, label: str, kind: str) -> Callable:
     def rule(p: Params, log: ReasoningLogger) -> list[BarRow]:
         return fn(p, log, label)
     rule.__name__ = f"rule_{label.lower()}top_{kind}"
-    rule.__doc__ = f"{label} Inlet Top (DRAFT): {kind}. See the module docstring."
+    rule.__doc__ = f"{label} Inlet Top{_tag(label)}: {kind}. See the module docstring."
     return rule
 
 

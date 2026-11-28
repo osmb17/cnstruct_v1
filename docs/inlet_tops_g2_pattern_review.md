@@ -5,6 +5,9 @@ Every row on these tops is DRAFT (review flag starting `DRAFT -`), which blocks
 approval, the aSa release and fabrication export until Dane confirms.
 Code: `vistadetail/engine/rules/inlet_top_draft_rules.py`.
 
+**Update 2026-11-26 (owner):** G1, G3, G5 and G6 tops are approved, not drafts.
+Their rows carry no DRAFT flag (`APPROVED_TOPS`). The other tops stay DRAFT.
+
 ## What the G2 Inlet Top is, and what carried over
 
 | G2 Inlet Top element | Rule | On the other tops |

@@ -29,6 +29,7 @@ UNITS = {
     "GOL": ("GOL Inlet", lambda h: {"y_dim_ft": h, "box_height_ft": h}, ("HWT", "HWB", "HLT", "HLB")),
 }
 LABELS = sorted(UNITS)
+from vistadetail.engine.rules.inlet_top_draft_rules import APPROVED_TOPS  # noqa: E402
 BAND_UNITS = ["G1", "G3", "G5", "G6", "OL", "GOL"]   # the others are one tier
 
 
@@ -64,7 +65,8 @@ def test_no_mat_no_slab_and_every_row_is_draft(label):
     assert horiz <= set(bars) and "VB" in bars
     assert not {"BM1", "BM2", "A", "B", "HP"} & set(bars)
     for m, b in bars.items():
-        assert is_draft_row(b), m
+        # owner 2026-11-26: G-inlet tops approved -> no DRAFT rows
+        assert is_draft_row(b) == (label not in APPROVED_TOPS), m
 
 
 @pytest.mark.parametrize("label", LABELS)
@@ -110,7 +112,10 @@ def test_verticals_default_to_the_g2_top_lap(label):
     bars, log = _top(label, wall_height_ft=2.0)
     vb = bars["VB"]
     assert vb.shape == "Str" and vb.length_in == 24.0 + 12.0
-    assert is_draft_row(vb) and "G2 Inlet Top" in vb.review_flag
+    if label in APPROVED_TOPS:      # owner 2026-11-26: approved, no flag
+        assert not is_draft_row(vb) and not vb.review_flag
+    else:
+        assert is_draft_row(vb) and "G2 Inlet Top" in vb.review_flag
     assert "NOT generated" not in log
 
 
@@ -183,4 +188,8 @@ def test_drafts_cannot_be_approved(label):
     with contextlib.redirect_stdout(io.StringIO()):
         bars = generate_barlist(t, t.input_defaults(), ReasoningLogger(sheet=None),
                                 call_ai=False)
-    assert _approval_blockers(bars).startswith("Approval blocked: DRAFT row(s)")
+    blockers = _approval_blockers(bars) or ""
+    if label in APPROVED_TOPS:      # owner 2026-11-26: G-inlet tops approved
+        assert "DRAFT" not in blockers
+    else:
+        assert blockers.startswith("Approval blocked: DRAFT row(s)")
