@@ -5371,7 +5371,7 @@ class TestWingwallGeneration:
     def test_wv2_type13_dane_geometry(self, log):
         """Type 13 c-bar legs per the B3-1A plan (Leslie/DesignCAD 2026-07-07,
         correcting Dane's 6-28 note): C = 1'-3" hook foot (R=9"), sloped leg
-        B = rise + F - 4.5" (was -3"), and K = batter x STEM RISE only (the
+        B = rise + F - 14 1/4" (Cases 2/3; was -4.5" from a misread), and K = batter x STEM RISE only (the
         footing embed is plumb, so it is excluded — previously K used the full
         sloped leg and ran ~1" high).
         Case 2 H=8 (no h2): rise = 96", batter 0.5:12."""
@@ -5384,9 +5384,9 @@ class TestWingwallGeneration:
         rise = 8 * 12                        # H=8, Case 2 has no h2 -> full-H rise
         assert wv2.leg_c_in == pytest.approx(15.0)
         assert wv2.leg_r_in == pytest.approx(9.0)
-        assert wv2.leg_b_in == pytest.approx(rise + F - 4.5)
+        assert wv2.leg_b_in == pytest.approx(rise + F - 14.25)
         assert wv2.leg_k_in == pytest.approx(round(0.5 / 12.0 * rise))
-        assert wv2.review_flag   # 8'/10', H>=12' cutoff, Cases 2/3 still pending
+        assert wv2.review_flag   # Case 2 is not drawing-checked
 
     def test_wv2s_short_c_where_h1_listed(self, log):
         """Case 2 H=12 lists h1=10'-0" -> WV2S short-c (Type 13) doubles the
@@ -5428,15 +5428,17 @@ class TestWingwallGeneration:
         assert "45db lap" in wv2b.notes
 
     @pytest.mark.parametrize("H,B_in,K_in", [
-        (4.0, 59.5, 2.0),    # plan: B=4'-11½"  K=2"    (drawing, Leslie 7-7-26)
-        (6.0, 83.5, 3.0),    # plan: B=6'-11½"  K=3"
+        (4.0, 49.5, 2.0),     # drawing: B = 4'-1 1/2"   K = 2"
+        (6.0, 73.5, 3.0),     # drawing: B = 6'-1 1/2"   K = 3"
+        (8.0, 97.75, 4.0),    # drawing: B = 8'-1 3/4"   K = 4"
+        (10.0, 121.75, 5.0),  # drawing: B = 10'-1 3/4"  K = 5"
+        (12.0, 147.75, 6.0),  # drawing: B = 12'-3 3/4"  K = 6 1/4" (we give 6", flagged)
     ])
     def test_wv2_cbar_b3_1a_plan_gold(self, log, H, B_in, K_in):
-        """B3-1A Case 1 c-bar B and K, verified cell-by-cell against Leslie's
-        DesignCAD drawings (2026-07-07). C stays 1'-3" (matches at all heights).
-        H=4' and H=6' reproduce the plan exactly; H=12' is intentionally omitted
-        here because the plan splices the c-bar there (B=12'-3¾", ~11" shorter
-        than our full-height value) and that cutoff is not yet modeled."""
+        """B3-1A Case 1 c-bar B and K against the detailer's DesignCAD drawing
+        (2026-07-07). B was read as 4'-11 1/2" at 4' until 2026-11-28; the
+        drawing says 4'-1 1/2", and with that reading 12' needs no cutoff.
+        C stays 1'-3". O (cut length) does not change."""
         p = _wwp(wingwall_type="A", load_case="1",
                  wall_height_ft=str(H), wall_length_ft="14")
         wv2 = next(b for b in rule_ww_abc_verticals(p, log)
