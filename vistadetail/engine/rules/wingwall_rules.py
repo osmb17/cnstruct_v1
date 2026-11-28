@@ -38,10 +38,13 @@ from vistadetail.engine.wingwall_tables import (
 
 # ── Cover / lap constants ──────────────────────────────────────────────────
 _COVER = 3.0                # footing clear cover (in) used in the dim formulas
-# c-bar (Type 13) sloped-leg deduction: B = rise + F - _C_BAR_B_DED. Set from
-# the B3-1A plan (Leslie Wargo / DesignCAD, 2026-07-07) — B = 4'-11½"@H=4',
-# 6'-11½"@H=6' with F=1'-4" — superseding Dane's 6-28 note of a flat -3".
-_C_BAR_B_DED = 4.5
+# c-bar (Type 13) sloped-leg deduction: B = rise + F - _C_BAR_B_DED, from the
+# detailer's B3-1A c-bar drawing (DesignCAD, 2026-07-07): B = 4'-1 1/2", 6'-1 1/2",
+# 8'-1 3/4", 10'-1 3/4", 12'-3 3/4" at H = 4/6/8/10/12 (F = 1'-4", 1'-6" at 12').
+# 14 1/4" fits 8'-12' exactly; the drawing is 1/4" shorter at 4' and 6' (Case 1
+# uses the drawn value there). Was 4 1/2", from misreading 4'-1 1/2" as 4'-11 1/2".
+_C_BAR_B_DED = 14.25
+_C_BAR_B_DED_CASE1 = {4: 14.5, 6: 14.5}
 _HOOK = 18.0                # standard hook/development leg (1'-6") in dim formulas
 _BOX_LAP = 24.0             # "extend longitudinal bars 2'-0" into box" (D85; used by D/E)
 _CUTOFF_LEG = 36.0          # "k" bars to cutoff wall, 3'-0" leg (D85; used by D/E)
@@ -242,12 +245,11 @@ def rule_ww_abc_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
       K = batter offset at top of bar = batter x STEM RISE (not the full sloped
           leg — the footing embed is straight, so it adds no batter). Plan: 2"@
           H=4', 3"@6', 6¼"@12'.
-      B = long sloped leg = rise + (F - 4.5").  Plan: 4'-11½"@4', 6'-11½"@6'.
-          NOTE: at H>=12' the plan shortens/splices the c-bar (B=12'-3¾"@12',
-          ~11" below our full-height value); that cutoff is NOT yet modeled and
-          only Case 1 at 4'/6'/12' is plan-verified — see
-          docs/retaining_wall_dane_review.md for the open heights (8',10') and
-          Case 2/3.
+      B = long sloped leg = rise + F - 14 1/4" (- 14 1/2" at Case 1 4'/6').
+          Drawing: 4'-1 1/2"@4', 6'-1 1/2"@6', 8'-1 3/4"@8', 10'-1 3/4"@10',
+          12'-3 3/4"@12' (no c-bar cutoff at 12': the earlier "splice" note
+          came from misreading 4'-1 1/2" as 4'-11 1/2"). Cases 2/3 use the same
+          deduction, not drawing-checked.
       O = rise + F + 7  (gold-confirmed developed length — DO NOT regress)
     Splice laps: 35db/45db per case height threshold (2025 sheets).
     """
@@ -264,15 +266,19 @@ def rule_ww_abc_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     qty_front = _along_count(lol_in, 12.0, p.wall_length_ft)
     qty_back = _along_count(lol_in, S, p.wall_length_ft)
 
-    # Case 1 (B3-1A) is plan-verified at H=4'/6'/12'; the 8'/10' rows and the
-    # H>=12' c-bar cutoff, plus Cases 2/3, still await Dane's plan numbers.
-    k_flag = "B/K plan-verified Case 1 @4'/6'/12'; 8'/10', H>=12' cutoff, Cases 2/3 pending"
+    # B and K match the B3-1A c-bar drawing for Case 1 H 4'-10'. At 12' K is
+    # 6" here vs 6 1/4" drawn; other heights and Cases 2/3 are not drawn.
+    k_flag = ("" if case == 1 and row["design_h_ft"] <= 10
+              else "c-bar B/K match the B3-1A drawing for Case 1 H 4'-10' only "
+                   "(12': K 6\" vs 6 1/4\" drawn); this height/case not drawing-checked")
     splice_flag = "splice tier length / lap position pending Dane's detailer"
 
     def _type13(mark: str, rise: float, label: str) -> BarRow:
         # rise = the bar's vertical extent above top of footing (h2/h1/full H)
         O = rise + F + 7.0                    # gold: O = rise + F + 7
-        leg_b = rise + (F - _C_BAR_B_DED)     # long sloped leg incl footing embed
+        ded = (_C_BAR_B_DED_CASE1.get(row["design_h_ft"], _C_BAR_B_DED)
+               if case == 1 else _C_BAR_B_DED)
+        leg_b = rise + F - ded                # long sloped leg incl footing embed
         # K = batter over the STEM rise only; the footing embed is plumb, so it
         # must NOT be included (using the full sloped leg over-counted K by ~1").
         leg_k = float(round(slope * rise))    # batter offset at top of bar
