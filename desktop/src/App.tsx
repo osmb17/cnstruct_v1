@@ -2331,7 +2331,7 @@ export default function App() {
             )}
 
             {detailing && result && (
-              <section className="ws-pane ws-barlist" ref={barlistRef}>
+              <section className={`ws-pane ws-barlist${loading ? ' is-busy' : ''}`} aria-busy={loading || undefined} ref={barlistRef}>
                 {/* ReviewTable stays mounted (hidden) while review mode is off so
                     toggling out and back never wipes Dane's in-progress drafts —
                     a fresh barlist (new nonce) is what starts a fresh session. */}

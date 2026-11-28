@@ -106,7 +106,8 @@ _GT_CFG: dict[str, dict] = {
     # T + 10/11 at any T we run; A follows Waldo's rule (see review doc).
     "GT4": dict(w_int=36.0, t_nom=8.0, mat_size="#6", mat_sp=4.0, vert_ext=5.0,
                 curb_size="#5", curb_long_qty=3, curb_long_size="#4",
-                curb_leg_a_add=11.0,          # A = T + 11" (leg in the curb)
+                curb_leg_a_add=11.0,          # (retired 2026-11-25, see curb_leg_a)
+                curb_leg_a=24.0,              # Dane 2026-11-25 (E5): "just make the right angle 2x2'"
                 curb_tail_in=24.0),           # B = 2'-0" vertical tail (Dane)
 }
 
@@ -265,7 +266,9 @@ def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         return [cv, cl]
 
     if "curb_leg_a_add" in cfg:   # GT4: A = T + add (in curb), B = vert tail
-        a = p.t_in + cfg["curb_leg_a_add"]
+        # Dane 2026-11-25 (E5): a fixed 2'-0" x 2'-0" right angle; the old
+        # A = T + 11" (Waldo) stays only if no fixed leg is configured.
+        a = cfg.get("curb_leg_a", p.t_in + cfg["curb_leg_a_add"])
         b = cfg["curb_tail_in"]
         qty = math.floor(p.l_len / 6.0) + 1
         stock = a + b - bend_reduce("shape_1", cfg["curb_size"])
@@ -277,8 +280,8 @@ def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
         cl = BarRow(mark="CL", size=cfg.get("curb_long_size", "#4"),
                     qty=cfg["curb_long_qty"], length_in=p.l_len, shape="Str",
                     notes="Longitudinal in curb", source_rule=rule)
-        log.step(f"{label} curb vert: A = T + {cfg['curb_leg_a_add']:.0f}\" = "
-                 f"{fmt_inches(a)} (sits in curb), B = {fmt_inches(b)} "
+        log.step(f"{label} curb vert: A = {fmt_inches(a)} (sits in curb; 2'-0\" x 2'-0\" "
+                 f"right angle, Dane 2026-11-25), B = {fmt_inches(b)} "
                  f"(vertical tail), qty=floor({fmt_inches(p.l_len)}/6)+1={qty}",
                  source=f"{label}Curb")
         log.result("CV", f"{cv.size} x {cv.qty} @ {fmt_inches(cv.length_in)}",
@@ -323,6 +326,22 @@ def _gt_curb(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
 # GT1  --  2'-0" interior width, T=6" nominal, Type D adjacent curb
 # ===========================================================================
 
+# D72D Detail B: "4-#6 x 4'-0" through 7/8" holes in W6 web" at the W6 x 20
+# between the tandem grates.  Owner 2026-11-25: "all GTs, we need 4 #6 in
+# every single one, just a straight bar 4'-0"".  4 per inlet as the owner
+# said (the detail notes "similar opposite end of W6": not doubled here).
+_W6_BAR_QTY, _W6_BAR_SIZE, _W6_BAR_LEN = 4, "#6", 48.0
+
+
+def _gt_w6_bars(p: Params, log: ReasoningLogger, label: str) -> list[BarRow]:
+    """4-#6 x 4'-0" straight through the W6 web (D72D Detail B)."""
+    log.result("W6", f"{_W6_BAR_SIZE} x {_W6_BAR_QTY} @ {fmt_inches(_W6_BAR_LEN)}",
+               "Through W6 web, straight (Detail B)", source=f"{label}W6Bars")
+    return [BarRow(mark="W6", size=_W6_BAR_SIZE, qty=_W6_BAR_QTY, length_in=_W6_BAR_LEN,
+                   shape="Str", notes="4-#6 x 4'-0\" through holes in W6 web (D72D Detail B)",
+                   source_rule=f"rule_{label.lower()}_wall_bars")]
+
+
 def rule_gt1_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """Validate GT1 inputs."""
     return _gt_validate(p, log, "GT1")
@@ -341,7 +360,7 @@ def rule_gt1_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 def rule_gt1_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """GT1 wall bars: #5 verticals + #5 horizontal U-bars @6oc."""
-    return _gt_wall_bars(p, log, "GT1")
+    return _gt_wall_bars(p, log, "GT1") + _gt_w6_bars(p, log, "GT1")
 
 
 def rule_gt1_curb(p: Params, log: ReasoningLogger) -> list[BarRow]:
@@ -371,7 +390,7 @@ def rule_gt2_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 def rule_gt2_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """GT2 wall bars: #5 verticals + #5 horizontal U-bars @6oc."""
-    return _gt_wall_bars(p, log, "GT2")
+    return _gt_wall_bars(p, log, "GT2") + _gt_w6_bars(p, log, "GT2")
 
 
 def rule_gt2_curb(p: Params, log: ReasoningLogger) -> list[BarRow]:
@@ -402,7 +421,7 @@ def rule_gt3_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 def rule_gt3_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """GT3 wall bars: #5 verticals (H+3") + #5 horizontal U-bars @6oc."""
-    return _gt_wall_bars(p, log, "GT3")
+    return _gt_wall_bars(p, log, "GT3") + _gt_w6_bars(p, log, "GT3")
 
 
 def rule_gt3_curb(p: Params, log: ReasoningLogger) -> list[BarRow]:
@@ -435,7 +454,7 @@ def rule_gt4_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 def rule_gt4_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """GT4 wall bars: #5 verticals (H+5") + #5 horizontal U-bars @6oc."""
-    return _gt_wall_bars(p, log, "GT4")
+    return _gt_wall_bars(p, log, "GT4") + _gt_w6_bars(p, log, "GT4")
 
 
 def rule_gt4_curb(p: Params, log: ReasoningLogger) -> list[BarRow]:

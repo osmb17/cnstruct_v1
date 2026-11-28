@@ -6384,3 +6384,30 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .pro-clearance-msg-ok { color: #166534; font-weight: 600; }
 .pro-clearance-msg-held { font-weight: 600; }
 .pro-clearance-msg-error { color: #b91c1c; font-weight: 600; }
+
+
+/* Detailer pass (owner 2026-11-25: "feel like Apple, nice and smooth").
+   Calm, legible, quiet motion; nothing here changes a number. */
+.cage-callout textarea::placeholder { color: var(--cn-ink-muted, #7a7a7a); font-style: italic; opacity: 1; }
+.btn-callout-apply { transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
+.btn-callout-apply:disabled {
+  background: transparent; color: var(--cn-ink-muted, #7a7a7a);
+  border-color: var(--line, #d2d2d7); opacity: 1; cursor: not-allowed;
+}
+/* Bend #: the application face, so "S6" never reads as "56" */
+.app.mode-classic .layout.is-detailing .ws-barlist table.barlist:not(.review-table) .col-bend {
+  font-family: var(--cn-font-app); font-weight: 600; letter-spacing: 0.02em;
+}
+/* A little more room per row */
+.app.mode-classic .layout.is-detailing .ws-barlist table.barlist:not(.review-table) td {
+  padding: 7px 6px; line-height: 1.3;
+}
+/* While a barlist is generating the old one dims; the new one rises in */
+.ws-barlist { transition: opacity 0.2s ease; }
+.ws-barlist.is-busy { opacity: 0.45; }
+@keyframes cn-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.ws-barlist table.barlist tbody { animation: cn-rise 0.28s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .ws-barlist, .btn-callout-apply { transition: none; }
+  .ws-barlist table.barlist tbody { animation: none; }
+}

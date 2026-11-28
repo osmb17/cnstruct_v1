@@ -14,7 +14,11 @@ LABEL = "G5"
 
 def test_full_draft_barlist_at_the_defaults():
     # interior 2'-0" x 3'-0", T 6": bars 2'-6" x 3'-6", round(2 x (30 + 42) / 6) + 2 = 26
-    check_full_draft_barlist(LABEL, "TW TL HW HL VB".split(), ("#3", 26))
+    # CH + CS: the curb bar and the curved offset dowel (owner 2026-11-25)
+    by = check_full_draft_barlist(LABEL, "TW TL HW HL VB CH CS".split(), ("#3", 26))
+    cs = by["CS"]
+    assert (cs.size, cs.bend_type, cs.leg_a_in, cs.leg_b_in, cs.leg_c_in, cs.leg_d_in) == \
+        ("#3", "0", 30.0, 6.0, 1.5, 6.0)
 
 
 def test_horizontals_have_one_foot_legs_each_end():

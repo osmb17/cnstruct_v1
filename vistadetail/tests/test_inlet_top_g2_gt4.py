@@ -14,7 +14,7 @@ LABEL = "GT4"
 
 def test_full_draft_barlist_at_the_defaults():
     # interior 3'-0" x 6'-4 3/4", T 8": bars 3'-10" x 7'-3", round(2 x (46 + 87) / 6) + 2 = 46
-    check_full_draft_barlist(LABEL, "HW HL CV CL VB".split(), ("#5", 46))
+    check_full_draft_barlist(LABEL, "HW HL CV CL VB W6".split(), ("#5", 46))
 
 
 def test_horizontals_have_one_foot_legs_each_end():

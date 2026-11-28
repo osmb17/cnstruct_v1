@@ -88,10 +88,8 @@ _BOX_H_REVIEW = (
     "10\"(min slab); reproduces the reference barlist exactly but the "
     "reading itself is not yet confirmed -- pending review"
 )
-_MAT_REVIEW = (
-    "OS bottom-mat count = floor(interior/spacing)+1, a different basis from "
-    "the GO/GDO sheets (ceil+2) on the same job -- pending confirmation"
-)
+# Settled 2026-11-26 (owner, D1): one count rule for every box inlet.
+_MAT_REVIEW = ""
 
 
 # ---------------------------------------------------------------------------
@@ -172,20 +170,22 @@ def rule_os_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 def rule_os_bottom_mat(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """Bottom mat #5 @6oc, straight, each way.
+    """Bottom mat #5 @6oc (D72A Section A-A), straight, each way.
 
-    Each direction's count is set by the PERPENDICULAR interior:
-    floor(interior / spacing) + 1.  Reproduces Dane's 8 and 7.
+    One rule for every box inlet (owner 2026-11-26, D1): bars stop 3" clear
+    of each outside face (Dane 11-25), and each direction's count is
+    floor(crossing bar length / spacing) + 1.  OS: 9 and 8.  Dane's 7-27 OS
+    sheet had 8 and 7 (it counted across the inside opening); the owner chose
+    the one rule, which also reproduces his GO and GDO sheets.
     """
     rule = "rule_os_bottom_mat"
-    qty_w = math.floor(_OS_L_INT / _MAT_SP) + 1   # bars spanning the width
-    qty_l = math.floor(_OS_W_INT / _MAT_SP) + 1   # bars spanning the length
+    qty_w = math.floor(p.l_len / _MAT_SP + 1e-9) + 1   # bars spanning the width
+    qty_l = math.floor(p.w_len / _MAT_SP + 1e-9) + 1   # bars spanning the length
 
     log.step(
-        f"OS bottom mat @{_MAT_SP:.0f}oc: spans-width qty = "
-        f"floor({_OS_L_INT:.0f}/{_MAT_SP:.0f})+1 = {qty_w}; spans-length qty = "
-        f"floor({_OS_W_INT:.0f}/{_MAT_SP:.0f})+1 = {qty_l}",
-        detail="count from the perpendicular interior — differs from GO/GDO",
+        f"OS bottom mat @{_MAT_SP:.0f}oc (one rule, 3\" clr each side): spans-width "
+        f"qty = floor({fmt_inches(p.l_len)}/{_MAT_SP:.0f})+1 = {qty_w}; spans-length "
+        f"qty = floor({fmt_inches(p.w_len)}/{_MAT_SP:.0f})+1 = {qty_l}",
         source="OSBottomMat")
     log.result("BM1", f"{_MAT_SIZE} x {qty_w} @ {fmt_inches(p.w_len)}",
                "Bottom mat, spans width", source="OSBottomMat")

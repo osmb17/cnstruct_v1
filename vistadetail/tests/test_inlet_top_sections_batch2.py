@@ -22,8 +22,10 @@ from web import bar_zones, diagram_gallery
 _TOPS = [
     ("G1 Inlet Top", "Section A-A (D72B)", ("G Inlet", {"inlet_type": "G1"}), "wall_upper", "wall_perimeter", 3),
     ("G3 Inlet Top", "Section B-B (D72B)", ("G Inlet", {"inlet_type": "G3"}), "wall_upper", "wall_perimeter", 3),
-    ("G5 Inlet Top", "Section D-D (D72B)", ("G Inlet", {"inlet_type": "G5"}), "wall_upper", "wall_perimeter", 3),
-    ("G6 Inlet Top", "Section E-E (D72B)", ("G Inlet", {"inlet_type": "G6"}), "wall_upper", "wall_right", 2),
+    # G5: TL, HL, VB + the curb bar CH and the offset dowel CS (owner 2026-11-25)
+    ("G5 Inlet Top", "Section D-D (D72B)", ("G Inlet", {"inlet_type": "G5"}), "wall_upper", "wall_perimeter", 5),
+    # G6: TL, HL, VB (the G1/G3/G5 wall pattern since 2026-11-25)
+    ("G6 Inlet Top", "Section E-E (D72B)", ("G Inlet", {"inlet_type": "G6"}), "wall_upper", "wall_right", 3),
     ("GT1 Inlet Top", "Section B-B (D72D)", ("GT1 Inlet", {}), "wall_horiz", "wall_vert", 4),   # HL VB CV CL
     ("GT2 Inlet Top", "Section C-C (D72D)", ("GT2 Inlet", {}), "wall_horiz", "wall_vert", 4),
     ("GT3 Inlet Top", "Section D-D (D72D)", ("GT3 Inlet", {}), "wall_horiz", "wall_vert", 4),   # CV straight (G2 top lap)

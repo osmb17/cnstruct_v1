@@ -11,6 +11,9 @@
 
 export const SIXTEENTHS_PER_INCH = 16
 export const SIXTEENTHS_PER_FOOT = 12 * SIXTEENTHS_PER_INCH
+/** Longest bar the shop stocks; CUT plans against the same 60'-0". */
+export const STOCK_LENGTH_FT = 60
+const STOCK_LENGTH_16 = STOCK_LENGTH_FT * SIXTEENTHS_PER_FOOT
 
 // ── Bar code ────────────────────────────────────────────────────────────────
 // PROPOSED convention, not yet confirmed by the shop: "<size>-<grade>", so
@@ -35,6 +38,22 @@ export const SHOP_CONFIRMED: ShopRules = { bentCut: false }
 export const CONFIRMED_BAR_CODES: readonly string[] = ['3-60']
 export const codeConfirmed = (code: string): boolean => CONFIRMED_BAR_CODES.includes(code.trim().replace(/\s+/g, '').replace(/^#/, ''))
 export const GRADES = [40, 60, 75, 80, 100] as const
+
+/** Every bar code as a pick-list entry (owner 2026-11-25: "a list of all the
+ *  options, not only expect the customer to know our codes"). Grade 60 first,
+ *  the shop's stock grade, then the others; #3 to #11 in each. */
+export interface CodeOption { value: string; label: string; confirmed: boolean }
+export function barCodeOptions(): CodeOption[] {
+  const out: CodeOption[] = []
+  for (const grade of [60, ...GRADES.filter((g) => g !== 60)]) {
+    for (let size = 3; size <= 11; size++) {
+      const value = `${size}-${grade}`
+      const confirmed = CONFIRMED_BAR_CODES.includes(value)
+      out.push({ value, label: `#${size} bar, Grade ${grade} (${value})${confirmed ? '' : ' · catalog pending'}`, confirmed })
+    }
+  }
+  return out
+}
 
 /** Weight in lb/ft. Source: vistadetail/engine/hooks.py BAR_WEIGHT_LB_FT (the
  *  table Classic prints barlists from; ASTM A615 nominal weights). */
@@ -73,8 +92,10 @@ export const barCodeSuggestions = (): string[] =>
   Object.keys(BAR_WEIGHT_LB_FT).map((s) => `${s}-60`)
 
 // ── Lengths ─────────────────────────────────────────────────────────────────
-// Accepted: 5-0, 7-6, 0-8.5, 5-6 1/2, 4'-6", 4' 6", 6", 8.5, 8 1/2.
-// A bare number is inches. Everything must land on a sixteenth of an inch.
+// Accepted: 5-0, 7-6, 0-8.5, 5-6 1/2, 4'-6", 4' 6", 5', 5.5, 6", 8.5", 8 1/2 in.
+// A bare number is FEET, the same as CUT and the Standards forms (owner
+// 2026-11-25: "5.5" read as 5 1/2 inches gave a bar 12x too short); inches need
+// " or in. Everything must land on a sixteenth of an inch.
 const INCH = String.raw`(\d+(?:\.\d+)?)(?:\s+(\d+)\/(\d+))?|(\d+)\/(\d+)`
 
 function inchesTo16(whole: string | undefined, num: string | undefined, den: string | undefined,
@@ -92,7 +113,7 @@ export function parseLength(text: string): Parsed<number> {
   const t = text.trim().replace(/[′’]/g, "'").replace(/[″”]/g, '"')
   if (!t) return { ok: false, error: 'Missing.' }
   const off = { ok: false as const, error: `"${t}" is not on a 1/16 inch. Enter it to the nearest sixteenth.` }
-  const bad = { ok: false as const, error: `"${t}" is not a length. Use 5-6, 5'-6", 6" or inches.` }
+  const bad = { ok: false as const, error: `"${t}" is not a length. Use 5-6, 5'-6", 5.5 (feet) or 6" (inches).` }
   let m = new RegExp(String.raw`^(\d+)\s*(?:'\s*-?|-)\s*(?:${INCH})\s*"?$`).exec(t)        // 5-6, 5'-6", 5' 6"
   if (m) {
     const inch = inchesTo16(m[2], m[3], m[4], m[5], m[6])
@@ -102,10 +123,15 @@ export function parseLength(text: string): Parsed<number> {
   }
   m = /^(\d+)\s*'$/.exec(t)                                                                // 5'
   if (m) return positive(Number(m[1]) * SIXTEENTHS_PER_FOOT)
-  m = new RegExp(String.raw`^(?:${INCH})\s*(?:"|in\.?)?$`).exec(t)                         // 6", 8.5, 8 1/2
+  m = new RegExp(String.raw`^(?:${INCH})\s*(?:"|in\.?)$`).exec(t)                          // 6", 8.5", 8 1/2 in
   if (m) {
     const inch = inchesTo16(m[1], m[2], m[3], m[4], m[5])
     return inch === null ? off : positive(inch)
+  }
+  m = /^(\d+(?:\.\d+)?)$/.exec(t)                                                         // 5.5 = 5'-6"
+  if (m) {
+    const v = Number(m[1]) * SIXTEENTHS_PER_FOOT
+    return Number.isInteger(Math.round(v * 1e6) / 1e6) ? positive(Math.round(v)) : off
   }
   return bad
 }
@@ -334,6 +360,12 @@ export function evaluateBar(bar: Bar, rules: ShopRules = SHOP_CONFIRMED): Evalua
       err('cut', bar.manualCut.trim() ? `Cut length: ${p.error}` : 'Cut length: enter it by hand (no verified rule for this shape).')
     }
     review('shape', `${spec.name}: geometry and cut length are not verified. It cannot be approved for fabrication.`)
+  }
+
+  // A bar longer than shop stock cannot be cut from one piece (CUT says the
+  // same: "needs a splice, not a cut"). Owner 2026-11-25: a 500-ft bar was taken.
+  if (cut16 !== null && cut16 > STOCK_LENGTH_16) {
+    err('cut', `${formatFeetInches(cut16)} is longer than ${STOCK_LENGTH_FT}'-0" stock. Split it into lapped bars (it needs a splice, not a cut).`)
   }
 
   const unitWeight = size !== null ? BAR_WEIGHT_LB_FT[size] : null

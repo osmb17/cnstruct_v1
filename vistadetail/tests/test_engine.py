@@ -137,7 +137,7 @@ class TestInputFieldValidate:
     def test_validate_choices_invalid(self):
         """Passing a value not in choices should raise ValueError."""
         field = InputField("bar_size", str, choices=["#4", "#5", "#6"])
-        with pytest.raises(ValueError, match="not in"):
+        with pytest.raises(ValueError, match="is not one of the choices"):
             field.validate("#99")
 
     def test_validate_choices_valid(self):
@@ -147,13 +147,13 @@ class TestInputFieldValidate:
     def test_validate_range_below_min(self):
         """Value below min should raise ValueError."""
         field = InputField("spacing", float, min=6.0, max=18.0)
-        with pytest.raises(ValueError, match="< min"):
+        with pytest.raises(ValueError, match="is too small"):
             field.validate(3.0)
 
     def test_validate_range_above_max(self):
         """Value above max should raise ValueError."""
         field = InputField("spacing", float, min=6.0, max=18.0)
-        with pytest.raises(ValueError, match="> max"):
+        with pytest.raises(ValueError, match="is too big"):
             field.validate(24.0)
 
     def test_validate_range_at_boundary(self):
@@ -380,7 +380,9 @@ class TestGInletDaneBarlists:
         vb = f(size="#3", note_contains="not on curb side")
         vc = f(size="#3", note_contains="curb side @6oc, bevel")
         assert (vb.qty, vb.leg_c_in) == (22, 81.0)
-        assert (vc.qty, vc.leg_c_in) == (10, 93.0)
+        # Dane 2026-11-25 (F4): curb-side vertical "a foot at most, not 15''" ->
+        # H + 1'-0" = 90"; his 7-16 G3 sheet printed H + 15" = 93".
+        assert (vc.qty, vc.leg_c_in) == (10, 90.0)
         # 4 #4 straight 3'-6" in the curb
         ch = f(size="#4", note_contains="Horizontal in curb")
         assert (ch.qty, ch.length_in, ch.shape) == (4, 42.0, "Str")
@@ -524,32 +526,27 @@ class TestGTInletDaneBarlists:
         hl = f(size="#5", note_contains="length walls")
         assert (hw.qty, hw.length_in) == (30, 67.0)
         assert (hl.qty, hl.length_in) == (30, 108.0)
-        # Curb vert (Dane 7-26 + Waldo): L-bar, A = T + 11" sitting in the
-        # curb, B = 2'-0" vertical tail, @6oc.  A tracks wall thickness, NOT
-        # inlet height.  Stock = 19 + 24 - 1.5 bend.
+        # Curb vert: Dane 2026-11-25 (E5) "just make the right angle 2x2'":
+        # 2'-0" in the curb x 2'-0" vertical tail, @6oc (was A = T + 11").
+        # Stock = 24 + 24 - 1.5 bend.
         cv = f(size="#5", note_contains="Curb vert")
         # Type 17 (Dane 10-23) labels by length: B = short leg, C = long leg.
-        assert (cv.qty, cv.leg_b_in, cv.leg_c_in) == (15, 19.0, 24.0)
-        assert (cv.length_in, cv.shape, cv.bend_type) == (41.5, "L", "17")
+        assert (cv.qty, cv.leg_b_in, cv.leg_c_in) == (15, 24.0, 24.0)
+        assert (cv.length_in, cv.shape, cv.bend_type) == (46.5, "L", "17")
         # Curb longitudinals: D73D Section E-E "#4 Tot 3 ADD"
         cl = f(size="#4", note_contains="Longitudinal in curb")
         assert (cl.qty, cl.length_in, cl.shape) == (3, 87.0, "Str")
 
-    def test_gt4_curb_vert_a_tracks_wall_thickness(self):
-        """A is wall-thickness driven (T + 11"), so it must move with T and
-        stay independent of H -- the bug Waldo caught 2026-07-26."""
-        thick = self._rows("GT4 Inlet", 12.0)
-        cv = self._find(thick, size="#5", note_contains="Curb vert")
-        # Type 17 labels by length: the in-curb leg (23") is B, the tail C.
-        assert cv.leg_b_in == 23.0          # 12 + 11
-        assert cv.leg_c_in == 24.0          # tail unchanged
-        # And A must not scale with height: same T, taller inlet, same A.
-        tpl = TEMPLATE_REGISTRY["GT4 Inlet"]
-        tall = generate_barlist(
-            tpl, {"y_dim_ft": 5.0, "wall_thick_in": 12.0, "num_structures": 1},
-            ReasoningLogger(sheet=None), call_ai=False)
-        cv_tall = self._find(tall, size="#5", note_contains="Curb vert")
-        assert cv_tall.leg_b_in == 23.0
+    def test_gt4_curb_vert_is_a_fixed_2x2_right_angle(self):
+        """Dane 2026-11-25 (E5): 2'-0" x 2'-0" at any T and H (it used to be
+        A = T + 11", Waldo 2026-07-26)."""
+        for t_in, h_ft in ((12.0, 6.5), (12.0, 5.0), (8.0, 6.5)):
+            tpl = TEMPLATE_REGISTRY["GT4 Inlet"]
+            rows = generate_barlist(
+                tpl, {"y_dim_ft": h_ft, "wall_thick_in": t_in, "num_structures": 1},
+                ReasoningLogger(sheet=None), call_ai=False)
+            cv = self._find(rows, size="#5", note_contains="Curb vert")
+            assert (cv.leg_b_in, cv.leg_c_in) == (24.0, 24.0), (t_in, h_ft)
 
     def test_gt_inlets_no_bend_warnings(self):
         """Every GT1/GT2/GT3/GT4 bar must satisfy the bend-dim gate."""
@@ -736,11 +733,13 @@ class TestOSInletDaneBarlist:
     def test_os_barlist(self):
         rows = self._rows()
         f = lambda **kw: self._find(rows, **kw)
-        # Bottom mat #5 @6oc: 8 x 3'-6" spans width, 7 x 4'-0" spans length
+        # Bottom mat #5 @6oc, one rule for every box inlet (owner 2026-11-26):
+        # floor(crossing bar / 6) + 1 = 9 x 3'-6" and 8 x 4'-0". Dane's 7-27
+        # sheet had 8 and 7 (counted across the inside opening).
         bm1 = f(size="#5", note_contains="spans width")
         bm2 = f(size="#5", note_contains="spans length")
-        assert (bm1.qty, bm1.length_in) == (8, 42.0)
-        assert (bm2.qty, bm2.length_in) == (7, 48.0)
+        assert (bm1.qty, bm1.length_in) == (9, 42.0)
+        assert (bm2.qty, bm2.length_in) == (8, 48.0)
         # Verticals: 32 #4, 7'-3" leg + 1'-0" foot (Dane mk 400)
         vb = f(size="#4", note_contains="Verticals all around")
         assert (vb.qty, vb.leg_c_in, vb.leg_b_in) == (32, 87.0, 12.0)
@@ -3311,7 +3310,10 @@ class TestG2ExpTopDaneRedraftGold:
         the owner chose H+1'-0\" on 2026-11-20 from Dane's email of that day
         (2'-6\" at H=1'-6\"). Size, count and foot still match the redraft."""
         b = self._one(bars, "rule_g2exptop_verticals", shape="L")
-        assert (b.size, b.qty) == ("#5", 56)
+        # Count: Dane 2026-11-25 (A3, "just make it plus 2"): perimeter less
+        # the 3'-0" grate, @5", + 2 = (272 - 36)/5 -> 48 + 2 = 50.  The redraft
+        # printed 56 (CEIL(X/5)+CEIL(Y/5))x2; his newer rule replaces it.
+        assert (b.size, b.qty) == ("#5", 50)
         assert _aw(b) == (pytest.approx(10.0), pytest.approx(60.0))
         assert b.length_in == pytest.approx(70.0)
 
@@ -3329,10 +3331,13 @@ class TestG2ExpTopDaneRedraftGold:
         assert b.length_in == pytest.approx(79.5)
 
     def test_b_bars_pair_a(self, bars):
-        """B: 9 x #4, same geometry as A (qty pairs A)."""
+        """B: #4, same geometry as A.  Count per the plan @12 (Dane 2026-11-25,
+        H1 "follow plan"): MAX(2,ROUND(29/6)) + MAX(2,ROUND(E/6)) = 5 + 2 = 7.
+        The redraft paired B with A (9)."""
         a = self._one(bars, "rule_g2exp_ab_bars", rule_mark="A1")
         b = self._one(bars, "rule_g2exp_ab_bars", rule_mark="B1")
-        assert b.qty == a.qty == 9
+        assert a.qty == 9
+        assert b.qty == 7
         assert b.length_in == pytest.approx(a.length_in)
 
     def test_right_angle_l1(self, bars):
@@ -3484,7 +3489,7 @@ class TestG2ExpTopVerified5x8:
             ("#6", 48, 93.0, "L"),      # 601 inside verts 0'-10" + 6'-11"
             ("#6", 16, 83.0, "Str"),    # S600 grate verts 6'-11"
             ("#5", 9, 79.5, "U"),       # 501 A (X)
-            ("#4", 9, 79.5, "U"),       # 400 B (X)
+            ("#4", 7, 79.5, "U"),       # 400 B (X): plan @12 count (Dane 2026-11-25), was 9
             ("#5", 6, 79.5, "U"),       # 502 A (Y)
             ("#4", 5, 79.5, "U"),       # 401 B (Y)
             ("#5", 15, 99.0, "L"),      # 503 RA L1 2'-6" + 5'-9"
@@ -3891,7 +3896,7 @@ class TestShallowG2Box:
         field = [f for f in TEMPLATE_REGISTRY[name].inputs
                  if f.name == "wall_height_ft"][0]
         assert field.min == 1.0
-        with pytest.raises(ValueError, match="< min"):
+        with pytest.raises(ValueError, match="is too small"):
             field.validate(0.9)
 
 

@@ -7,7 +7,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type Bar, type BarlistDoc, type EvaluatedBar, type JobInfo, type ShapeId, JOB_REQUIRED, STATUS_LABEL,
-  UNIT_STATE_LABEL, blankBar, barCodeSuggestions, canApprove, codeConfirmed, emptyDoc, isUntouched, unitState, evaluateBar, formatFeetInches, formatShop, formatWeight,
+  UNIT_STATE_LABEL, blankBar, barCodeOptions, barCodeSuggestions, canApprove, codeConfirmed, emptyDoc, isUntouched, unitState, evaluateBar, formatFeetInches, formatShop, formatWeight,
   jobReady, markConflicts, newId, searchShapes,
 } from './barModel'
 import { drawBar } from './barDrawing'
@@ -20,6 +20,7 @@ import {
 import QuickGrid from './QuickGrid'
 import './freestyle.css'
 
+const CODE_OPTIONS = barCodeOptions()
 const JOB_LABEL: Record<keyof JobInfo, string> = {
   customer: 'Customer', job_name: 'Job name', job_number: 'Job number', ship_to: 'Ship-to address',
   reference: 'Customer / billing reference', date: 'Date', detailer: 'Detailer', notes: 'Notes',
@@ -43,8 +44,8 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
   index: number; count: number; onStep: (by: number) => void
 }) {
   const bar = e.bar
-  const codeRef = useRef<HTMLInputElement>(null)
-  useEffect(() => { codeRef.current?.focus(); codeRef.current?.select() }, [bar.id, focusKey])
+  const codeRef = useRef<HTMLSelectElement>(null)
+  useEffect(() => { codeRef.current?.focus() }, [bar.id, focusKey])
   const issue = (field: string) => e.issues.find((i) => i.field === field)
   const show = (field: string, touched: boolean) => {
     const i = issue(field)
@@ -94,8 +95,13 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
       <div className="fs-fields">
         <label className="fs-f fs-w1">
           <span>Bar code</span>
-          <input ref={codeRef} value={bar.code} list="fs-codes" placeholder="3-60" autoComplete="off"
-            aria-invalid={!!issue('code') && !!bar.code} onChange={(ev) => onChange({ code: ev.target.value })} />
+          {/* Every code by name (owner 2026-11-25); a code typed earlier stays selectable. */}
+          <select ref={codeRef} value={bar.code} aria-invalid={!!issue('code') && !!bar.code}
+            onChange={(ev) => onChange({ code: ev.target.value })}>
+            <option value="">Pick a bar...</option>
+            {bar.code && !CODE_OPTIONS.some((o) => o.value === bar.code) && <option value={bar.code}>{bar.code} (as typed)</option>}
+            {CODE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
           {show('code', !!bar.code)}
         </label>
         <label className="fs-f fs-w1">
@@ -226,8 +232,9 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
   const [unitPages, setUnitPages] = useState(true)
   const [onlyUnit, setOnlyUnit] = useState<string | null>(null)   // print one unit by itself
   const unitSnapshots = useRef<string[]>([])                       // units approved since the last save
-  const [split, setSplit] = useState(44)                     // editor width, percent
-  const [pane, setPane] = useState<'edit' | 'preview'>('edit')   // small screens
+  // One screen at a time (owner 2026-11-25: "take out the right view"):
+  // enter bars full width, switch to the print preview when you want it.
+  const [pane, setPane] = useState<'edit' | 'preview'>('edit')
   // Keyboard (the Pinnacle-style screen) or the full form for one bar. Remembered per browser.
   const [mode, setModeState] = useState<'keyboard' | 'form'>(() => {
     try { return localStorage.getItem('cnstruct.barEntry.mode') === 'form' ? 'form' : 'keyboard' } catch { return 'keyboard' }
@@ -494,9 +501,9 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
           {!ready ? 'Fill in the job to start saving' : saveState === 'saved' ? `Saved${meta && editedBy(meta.updated_by) ? ` · edited by ${editedBy(meta.updated_by)}` : ''}`
             : saveState === 'saving' ? 'Saving...' : saveState === 'error' ? 'Not saved' : 'Unsaved changes'}
         </span>
-        <div className="fs-switch" role="tablist" aria-label="Edit or preview">
-          <button type="button" role="tab" aria-selected={pane === 'edit'} onClick={() => setPane('edit')}>Edit</button>
-          <button type="button" role="tab" aria-selected={pane === 'preview'} onClick={() => setPane('preview')}>Preview</button>
+        <div className="fs-switch" role="tablist" aria-label="Enter bars or print preview">
+          <button type="button" role="tab" aria-selected={pane === 'edit'} onClick={() => setPane('edit')}>Enter bars</button>
+          <button type="button" role="tab" aria-selected={pane === 'preview'} onClick={() => setPane('preview')}>Print preview</button>
         </div>
         <button type="button" className="fs-btn" onClick={() => step('undo')} disabled={!ed?.undo.length}>Undo</button>
         <button type="button" className="fs-btn" onClick={() => step('redo')} disabled={!ed?.redo.length}>Redo</button>
@@ -509,7 +516,7 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
         <p className="fs-bar fs-viewing">Viewing revision {viewing.rev} as it was saved. It cannot be edited.{' '}
           <button type="button" className="fs-link" onClick={() => { setViewing(null); setOnlyUnit(null) }}>Back to the working copy</button></p>
       )}
-      <div className="fs-body" style={{ gridTemplateColumns: `${split}% 6px minmax(0, 1fr)` }}>
+      <div className="fs-body">
         <section className="fs-editor" aria-label="Editor">
           {(!ready || editJob) ? (
             <fieldset className="fs-card fs-jobform" disabled={readOnly}>
@@ -655,12 +662,6 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
             </>
           )}
         </section>
-        <div className="fs-divider" role="separator" aria-label="Resize panels" onPointerDown={(ev) => {
-          const body = (ev.currentTarget.parentElement as HTMLElement).getBoundingClientRect()
-          const move = (m: PointerEvent) => setSplit(Math.max(25, Math.min(75, ((m.clientX - body.left) / body.width) * 100)))
-          const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up) }
-          window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
-        }} />
         <section className="fs-preview" aria-label="Barlist preview">
           <div className="fs-previewbar">
             <label>Zoom <select value={zoom} onChange={(ev) => setZoom(Number(ev.target.value))}>
