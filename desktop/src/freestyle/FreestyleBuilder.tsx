@@ -7,8 +7,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type Bar, type BarlistDoc, type EvaluatedBar, type JobInfo, type ShapeId, JOB_REQUIRED, SHAPES, STATUS_LABEL,
-  UNIT_STATE_LABEL, bendTag, blankBar, barCodeOptions, barCodeSuggestions, canApprove, codeConfirmed, emptyDoc, isUntouched, unitState, evaluateBar, formatFeetInches, formatShop, formatWeight,
-  jobReady, markConflicts, newId, searchShapes, shapeLabel,
+  UNIT_STATE_LABEL, bendChoice, bendTag, blankBar, barCodeOptions, barCodeSuggestions, canApprove, codeConfirmed, emptyDoc, isUntouched, unitState, evaluateBar, formatFeetInches, formatShop, formatWeight,
+  jobReady, markConflicts, newId, printedDimsText, searchShapes, shapeLabel,
 } from './barModel'
 import { drawBar } from './barDrawing'
 import { PAGE, layoutDocument } from './layout'
@@ -18,6 +18,7 @@ import {
   type Job, type JobSummary, addRevision, createJob, deleteJob, getJob, getRevision, listJobs, saveJob,
 } from './freestyleApi'
 import QuickGrid from './QuickGrid'
+import AddressField from './AddressField'
 import './freestyle.css'
 
 const CODE_OPTIONS = barCodeOptions()
@@ -69,7 +70,7 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
       <div className="fs-stage">
         <div className="fs-stage-top">
           <span className="fs-stage-id">
-            {e.size !== null ? `#${e.size}` : 'Bar'}{e.grade !== null ? ` Gr ${e.grade}` : ''} · {e.spec.bendType ? `${bendTag(e.spec.bendType)} · ` : ''}{e.spec.name}
+            {e.size !== null ? `#${e.size}` : 'Bar'}{e.grade !== null ? ` Gr ${e.grade}` : ''} · {e.bendType ? `${bendTag(e.bendType)} · ` : ''}{e.spec.name}
           </span>
           <span className="fs-stage-nav">
             <button type="button" aria-label="Previous bar" disabled={index <= 0} onClick={() => onStep(-1)}>‹</button>
@@ -129,12 +130,12 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
               {!SHAPES[e.spec.id] && <option value={e.spec.id}>{bar.shape} (not in Bar Entry)</option>}
               <optgroup label="Cut calculated">
                 {shapes.filter((s) => s.bends !== null).map((s) => (
-                  <option key={s.id} value={s.id}>{s.bendType ? `${s.bendType} - ` : ''}{s.name}</option>
+                  <option key={s.id} value={s.id}>{bendChoice(s) ? `${bendChoice(s)} - ` : ''}{s.name}</option>
                 ))}
               </optgroup>
               <optgroup label="Cut by hand, needs review (Standards chart)">
                 {shapes.filter((s) => s.bends === null).map((s) => (
-                  <option key={s.id} value={s.id}>{s.bendType ? `${s.bendType} - ` : ''}{s.name}</option>
+                  <option key={s.id} value={s.id}>{bendChoice(s) ? `${bendChoice(s)} - ` : ''}{s.name}</option>
                 ))}
               </optgroup>
             </select>
@@ -196,6 +197,9 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
               {reviews.map((i) => <p key={i.field + i.message} className="fs-msg fs-review">{i.message}</p>)}
               {codeNote && (
                 <p className="fs-msg" data-testid="fs-code-note">Code {bar.code.trim()} is read as #{e.size} Grade {e.grade}. Only 3-60 is confirmed so far; the rest of the shop's code catalog is pending.</p>
+              )}
+              {e.printed.some((p) => p.letter !== p.key) && (
+                <p className="fs-msg" data-testid="fs-prints-as">Prints as {bendTag(e.bendType)}: {printedDimsText(e, ', ')}.</p>
               )}
               <p className="fs-msg">{e.spec.note}</p>
             </details>
@@ -532,8 +536,12 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
           {(!ready || editJob) ? (
             <fieldset className="fs-card fs-jobform" disabled={readOnly}>
               <legend>Job</legend>
-              {(Object.keys(JOB_LABEL) as (keyof JobInfo)[]).map((k) => (
-                <label key={k} className={`fs-f ${k === 'ship_to' || k === 'notes' ? 'fs-w3' : 'fs-w2'}`}>
+              {(Object.keys(JOB_LABEL) as (keyof JobInfo)[]).map((k) => k === 'ship_to' ? (
+                // Google address suggestions when a key is set (owner 2026-11-28); plain text without one.
+                <AddressField key={k} className="fs-f fs-w3" label={`${JOB_LABEL[k]}${JOB_REQUIRED.includes(k) ? ' *' : ''}`}
+                  value={doc.job[k]} onChange={(v) => setDoc((d) => ({ ...d, job: { ...d.job, [k]: v } }))} />
+              ) : (
+                <label key={k} className={`fs-f ${k === 'notes' ? 'fs-w3' : 'fs-w2'}`}>
                   <span>{JOB_LABEL[k]}{JOB_REQUIRED.includes(k) ? ' *' : ''}</span>
                   <input value={doc.job[k]} type={k === 'date' ? 'date' : 'text'}
                     onChange={(ev) => setDoc((d) => ({ ...d, job: { ...d.job, [k]: ev.target.value } }))} />
@@ -618,8 +626,8 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
                         <td title={conflicts[e.bar.id]} className={conflicts[e.bar.id] ? 'fs-conflict' : ''}>
                           {e.bar.mark.trim() || layout?.marks[e.bar.id] || ''}</td>
                         <td>{e.bar.qty}</td><td>{e.bar.code}</td>
-                        <td>{shapeLabel(e.spec)}</td>
-                        <td>{e.spec.dims.map((d) => `${d.key} ${e.dims16[d.key] != null ? formatShop(e.dims16[d.key] as number) : '?'}`).join('  ')}</td>
+                        <td>{shapeLabel(e.spec, e.bendType)}</td>
+                        <td>{printedDimsText(e)}</td>
                         <td>{e.cut16 !== null ? formatShop(e.cut16) : ''}</td>
                         <td>{doc.structures.find((s) => s.id === e.bar.structureId)?.name ?? ''}</td>
                         <td className="fs-desc">{e.bar.description}</td>

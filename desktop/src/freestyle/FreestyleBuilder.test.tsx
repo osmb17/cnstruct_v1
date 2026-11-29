@@ -3,7 +3,7 @@
 // preview follows every edit; nothing unverified can be approved.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type BarlistDoc, standardsShapeId } from './barModel'
+import { type BarlistDoc, RIGHT_ANGLE_TYPES, standardsShapeId } from './barModel'
 import { STANDARDS_BEND_TYPES } from './standardsBendTypes'
 
 const api = vi.hoisted(() => ({
@@ -59,8 +59,9 @@ describe('FreestyleBuilder', () => {
     await newJob()
     type('Bar code', '4-60'); type('Quantity', '6'); type('Operation', 'bend')
     const options = Array.from((screen.getByLabelText('Bend type') as HTMLSelectElement).options).map((o) => o.text)
-    for (const t of STANDARDS_BEND_TYPES) if (t.code !== '2') expect(options).toContain(`${t.code} - ${t.name}`)
-    expect(options.filter((o) => o.startsWith('2 - '))).toEqual(['2 - U bar (two 90° bends)'])     // type 2 is the U
+    for (const t of STANDARDS_BEND_TYPES) if (!RIGHT_ANGLE_TYPES.includes(t.code)) expect(options).toContain(`${t.code} - ${t.name}`)
+    // Types 2 and 17 are the L and U: each prints one or the other by its legs (owner 2026-11-28).
+    expect(options.filter((o) => /^(2|17) /.test(o))).toEqual(['2 or 17 - L bar (one 90° bend)', '2 or 17 - U bar (two 90° bends)'])
     type('Bend type', standardsShapeId('13'))
     for (const k of ['B', 'C', 'D', 'K', 'O', 'R']) expect(screen.getByLabelText(k)).toBeTruthy()
     type('B', '4-1 1/2'); type('C', '1-3'); type('Cut length (by hand)', '6-2')
@@ -126,6 +127,9 @@ describe('FreestyleBuilder', () => {
     fireEvent.submit(screen.getByLabelText('Bar entry'))
     type('Bar code', '4-60'); type('Quantity', '2'); type('Operation', 'bend'); type('A leg', '1-0'); type('B body', '2-5'); type('G leg', '1-0')
     type('Unit', 'DI-2')
+    // Legs of 1'-0" make it a type 17, printed under the chart's letters (owner 2026-11-28).
+    expect(document.querySelector('.fs-stage-id')!.textContent).toMatch(/type 17 · U bar/)
+    expect(screen.getByTestId('fs-prints-as').textContent).toBe('Prints as type 17: B 1-0, C 2-5, D 1-0.')
     const why = screen.getByTestId('fs-why')
     expect(why.querySelector('summary')!.textContent).toMatch(/Needs review.*two possible lengths/)
     expect(why.textContent).toMatch(/cannot be approved for fabrication yet/)                  // the full reason is there on request
@@ -196,15 +200,15 @@ describe('Bar Entry keyboard screen', () => {
     expect(codes).toContain('#4 bar, Grade 60 (4-60) · catalog pending')
     expect(codes).toContain('#3 bar, Grade 60 (3-60)')                          // the confirmed code
     const types = Array.from((cell(1, 'bar type') as unknown as HTMLSelectElement).options).map((o) => o.text)
-    expect(types.slice(0, 3)).toEqual(['Straight', 'L bar (type 1)', 'U bar (type 2)'])
-    // Owner 2026-11-28: every other bend type on the Standards chart follows (type 2 is the U).
+    expect(types.slice(0, 3)).toEqual(['Straight', 'L bar (type 2 or 17)', 'U bar (type 2 or 17)'])
+    // Owner 2026-11-28: every other bend type on the Standards chart follows (2 and 17 are the L and U).
     expect(types).toContain('13 - 2-leg 90° L-bend with hook foot (legs in the form)')
-    expect(types).toHaveLength(3 + STANDARDS_BEND_TYPES.length - 1)
+    expect(types).toHaveLength(3 + STANDARDS_BEND_TYPES.length - RIGHT_ANGLE_TYPES.length)
     set(1, 'qty', '4'); set(1, 'bar code', '4-60'); set(1, 'a/len', '1-0')
-    set(1, 'bar type', '2')
+    set(1, 'bar type', 'U')
     expect(cell(1, 'b').disabled).toBe(false); expect(cell(1, 'g').disabled).toBe(false)
     expect(cell(1, 'a/len').value).toBe('1-0')                                     // the typed length carries to A
-    set(1, 'bar type', '1')
+    set(1, 'bar type', 'L')
     expect(cell(1, 'b').disabled).toBe(false); expect(cell(1, 'g').disabled).toBe(true)
     // Enter skips the columns a type does not use.
     set(1, 'bar type', ''); enter(1, 'a/len')

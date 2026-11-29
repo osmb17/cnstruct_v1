@@ -118,7 +118,9 @@ describe('CSV', () => {
     expect(rows[1][col('weight_lb')]).toBe('18.8')
     expect(rows[1][col('status')]).toBe('Validated')
     expect(rows[2][col('bend_deduction_in')]).toBe('2')
-    expect(rows[2][col('dim_B_in')]).toBe('29')
+    // 1'-0" legs: type 17, so each leg sits under the chart's letter (B, C, D; no A or G).
+    expect(rows[2][col('bend_type')]).toBe('17')
+    expect(['A', 'B', 'C', 'D', 'G'].map((k) => rows[2][col(`dim_${k}_in`)])).toEqual(['', '12', '29', '12', ''])
     expect(rows[2][col('cut_length_in')]).toBe('51')
     expect(rows[2][col('cut_plain_sum_in')]).toBe('53')
     expect(rows[2][col('cut_rule')]).toBe('NOT CONFIRMED: deduction or plain sum')

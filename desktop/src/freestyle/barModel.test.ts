@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  type Bar, SHAPES, bendTag, blankBar, canApprove, codeConfirmed, evaluateBar, formatFeetInches, formatShop, markConflicts, parseBarCode,
-  parseLength, searchShapes, standardsShapeId, suggestMarks, totals,
+  type Bar, type EvaluatedBar, MIXED_TAILS_REVIEW, RIGHT_ANGLE_TYPES, SHAPES, bendChoice, bendTag, blankBar, canApprove, codeConfirmed,
+  evaluateBar, formatFeetInches, formatShop, markConflicts, parseBarCode, parseLength, printedDimsText, searchShapes, shapeLabel,
+  standardsShapeId, suggestMarks, totals,
 } from './barModel'
 import { STANDARDS_BEND_TYPES } from './standardsBendTypes'
 
@@ -173,11 +174,14 @@ describe('Standards bend types', () => {
     bar({ code: '4-60', qty: '6', operation: 'bend', shape: standardsShapeId(code), ...p })
   const errors = (e: ReturnType<typeof evaluateBar>) => e.issues.filter((i) => i.severity === 'error')
 
-  it('offers every Standards bend type; the verified U is type 2', () => {
+  it('offers every Standards bend type; types 2 and 17 are the verified L and U', () => {
     const offered = searchShapes('')
-    for (const t of STANDARDS_BEND_TYPES) expect(offered.map((s) => s.bendType)).toContain(t.code)
-    expect(offered.filter((s) => s.bendType === '2').map((s) => s.id)).toEqual(['U'])
-    expect(offered.slice(0, 2).map((s) => s.id)).toEqual(['L', 'U'])
+    for (const t of STANDARDS_BEND_TYPES) {
+      if (!RIGHT_ANGLE_TYPES.includes(t.code)) expect(offered.map((s) => s.bendType)).toContain(t.code)
+    }
+    expect(offered.filter((s) => s.bendType === '2' || s.bendType === '17')).toEqual([])     // no second, hand-cut 2 or 17
+    expect(offered.slice(0, 2).map((s) => [s.id, bendChoice(s)])).toEqual([['L', '2 or 17'], ['U', '2 or 17']])
+    expect(searchShapes('17').slice(0, 2).map((s) => s.id)).toEqual(['L', 'U'])
   })
 
   it('a Standards type has its own dimension letters, each optional', () => {
@@ -246,9 +250,60 @@ describe('Standards bend types', () => {
     expect(bendTag(null)).toBe('')
   })
 
-  it('the verified L and U keep their bend numbers and their calculated cut', () => {
-    expect([SHAPES.L.bendType, SHAPES.U.bendType]).toEqual(['1', '2'])
-    const u = evaluateBar(bar({ code: '4-60', qty: '1', operation: 'bend', shape: 'U', dims: { A: '1-0', B: '2-5', G: '1-0' } }))
-    expect(u.cutSource).toBe('calculated')
+  it('prints a Standards type under its own letters, leaving blank ones out', () => {
+    const e = evaluateBar(std('SPI', { dims: { A: '9-1', B: '1-6', D: '2', J: '38' }, manualCut: '55-0' }))
+    expect(e.bendType).toBe('SPI')
+    expect(printedDimsText(e)).toBe('A 9-1  B 1-6  D 2 turns  J 38 turns')
+  })
+})
+
+// Owner 2026-11-28: "L bar is usually a type 2 if it has the leg shorter than 1
+// foot, one foot and above is 17", and the U is the "same thing" (right angles).
+describe('L and U bars print type 2 or 17 by their legs', () => {
+  const l = (A: string, B: string) => evaluateBar(bar({ code: '4-60', qty: '1', operation: 'bend', shape: 'L', dims: { A, B } }))
+  const u = (A: string, B: string, G: string) => evaluateBar(bar({ code: '4-60', qty: '1', operation: 'bend', shape: 'U', dims: { A, B, G } }))
+  const flagged = (e: EvaluatedBar) => e.issues.some((i) => i.message === MIXED_TAILS_REVIEW)
+
+  it('an L with a leg under 1\'-0" is type 2, under the letters it was entered with', () => {
+    const e = l('0-8', '4-0')
+    expect([e.bendType, printedDimsText(e)]).toEqual(['2', 'A 0-8  B 4-0'])
+    expect(l('0-11 15/16', '4-0').bendType).toBe('2')
+    expect(shapeLabel(e.spec, e.bendType)).toBe('L bar type 2')
+  })
+
+  it('an L with both legs 1\'-0" or more is type 17: B short leg, C long leg, D blank', () => {
+    const e = l('1-0', '4-0')
+    expect([e.bendType, printedDimsText(e)]).toEqual(['17', 'B 1-0  C 4-0'])
+    expect(printedDimsText(l('4-0', '1-6'))).toBe('B 1-6  C 4-0')            // whichever leg was entered first
+    expect(shapeLabel(e.spec, e.bendType)).toBe('L bar type 17')
+  })
+
+  it('a U with both legs 1\'-0" or more is type 17: B and D legs, C body (as Standards prints G Inlet 400)', () => {
+    const e = u('1-0', '2-6', '1-0')
+    expect([e.bendType, printedDimsText(e), flagged(e)]).toEqual(['17', 'B 1-0  C 2-6  D 1-0', false])
+  })
+
+  it('a U with both legs under 1\'-0" stays type 2 under A, B, G', () => {
+    const e = u('0-6', '2-5', '0-6')
+    expect([e.bendType, printedDimsText(e), flagged(e)]).toEqual(['2', 'A 0-6  B 2-5  G 0-6', false])
+  })
+
+  it('a U with one leg each side of 1\'-0" prints type 2 and is flagged, as Standards does', () => {
+    const e = u('0-8', '2-5', '1-2')
+    expect([e.bendType, flagged(e), e.status]).toEqual(['2', true, 'needs_review'])
+    expect(flagged(l('0-8', '4-0'))).toBe(false)                              // an L with one short leg is plainly type 2
+  })
+
+  it('only the labels move: the cut and the weight are the same bar\'s', () => {
+    const e = u('1-0', '2-5', '1-0')
+    expect([e.cut16, e.deduction16, e.cutSource]).toEqual([(12 + 29 + 12 - 2) * 16, 32, 'calculated'])
+    expect(l('1-0', '4-0').cut16).toBe((12 + 48 - 1) * 16)
+  })
+
+  it('has no bend type until both legs are in', () => {
+    const e = evaluateBar(bar({ code: '4-60', qty: '1', operation: 'bend', shape: 'L', dims: { A: '1-0' } }))
+    expect(e.bendType).toBeNull()
+    expect(shapeLabel(e.spec, e.bendType)).toBe('L bar')
+    expect([SHAPES.L.bendType, SHAPES.U.bendType]).toEqual([null, null])
   })
 })

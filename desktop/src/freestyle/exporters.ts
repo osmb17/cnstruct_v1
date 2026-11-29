@@ -95,8 +95,9 @@ export function buildCsv(doc: BarlistDoc, layout: Layout): string {
   const rows = layout.evals.map((e) => [
     (e.bar.unit ?? '').trim(),
     e.bar.mark.trim() || layout.marks[e.bar.id] || '', e.qty, e.bar.code.trim(), e.size !== null ? `#${e.size}` : '', e.grade,
-    e.bar.operation, e.spec.id, e.spec.bendType,
-    ...dimKeys.map((k) => inches(e.dims16[k])),
+    e.bar.operation, e.spec.id, e.bendType,
+    // Each leg under the letter the bend type prints it as (type 17: B, C, D, no A or G).
+    ...dimKeys.map((k) => { const p = e.printed.find((x) => x.letter === k); return inches(p ? e.dims16[p.key] : null) }),
     Object.entries(e.counts).filter(([, v]) => v != null).map(([k, v]) => `${k}=${v}`).join(' '),
     inches(e.cut16), e.cut16 !== null ? formatFeetInches(e.cut16) : '',
     e.cutSource, inches(e.deduction16), inches(e.cutPlain16),

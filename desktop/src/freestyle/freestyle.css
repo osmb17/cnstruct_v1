@@ -71,6 +71,14 @@
   background: #fff; color: var(--fs-ink); min-width: 0; width: 100%; box-sizing: border-box; font-variant-numeric: tabular-nums; }
 .fs-f input:focus, .fs-f select:focus { outline: 2px solid var(--fs-accent); outline-offset: -1px; border-color: var(--fs-accent); }
 .fs-f input[aria-invalid="true"] { border-color: var(--cn-danger, #9b2c2c); background: #fff7f6; }
+/* Ship-to address suggestions (Google, when a key is set): a list under the field. */
+.fs-addr { position: relative; }
+.fs-addr-pop { position: absolute; top: 100%; left: 0; right: 0; z-index: 5; margin-top: 2px; background: #fff;
+  border: 1px solid var(--fs-line); border-radius: 2px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); }
+.fs-addr-pop ul { list-style: none; margin: 0; padding: 2px 0; }
+.fs-addr-pop li { padding: 6px 9px; font-size: 13px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs-addr-pop li[aria-selected="true"] { background: var(--fs-soft); }
+.fs-addr-credit { margin: 0; padding: 3px 9px 4px; border-top: 1px solid var(--fs-line); font-size: 10.5px; color: var(--fs-mute); text-align: right; }
 .fs-msg { font-size: 11px; color: var(--fs-mute); }
 .fs-msg.fs-error { color: var(--cn-danger, #9b2c2c); }
 .fs-msg.fs-review { color: var(--cn-warning, #8a5a00); }

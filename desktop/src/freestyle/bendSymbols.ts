@@ -5,7 +5,8 @@
 // (static/shapes/Type<N>.png). Each symbol is the chart's picture of the type:
 // the bar as strokes, thin dimension lines (O, H, K) where the chart draws them,
 // and a spot for every letter, where that leg's value prints. Fixed proportions:
-// a chart picture, not this bar to scale (L and U keep their own scaled drawing).
+// a chart picture, not this bar to scale. Types 2 and 17 have none: they are the
+// L and U, drawn to scale (barDrawing.ts).
 //
 // Units: the symbol's own grid, x right, y DOWN. Angles in degrees, 0 = right,
 // 90 = down (clockwise on screen). drawBar() fits the whole grid into its box.
@@ -162,12 +163,6 @@ export const BEND_SYMBOLS: Record<string, BendSymbol> = {
     bar: [pts(22, 40, 12, 40, 12, 12, 42, 12, 66, 44, 90, 44)],
     dims: [...dimV(74, 12, 44), ...dimH(42, 66, 52)],
     at: { A: [18, 48], B: [8, 26, 'end'], C: [28, 8], D: [57, 26, 'start'], H: [78, 28, 'start'], K: [54, 51], E: [92, 40, 'start'] },
-  },
-  // 17: square U: B, C, D (Dane: every right-angle bar; an L leaves D blank).
-  '17': {
-    w: 100, h: 44,
-    bar: [openU(16, 84, 8, 36)],
-    at: { B: [12, 22, 'end'], C: [50, 42], D: [88, 22, 'start'] },
   },
   // 18: hook at the left, long body, leg down at the right.
   '18': {

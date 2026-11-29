@@ -183,22 +183,39 @@ export interface ShapeSpec {
   standards?: boolean
 }
 
+// ── Right-angle bend types ──────────────────────────────────────────────────
+// An L or U bar prints type 2 or type 17 by its leg lengths. Owner 2026-11-28:
+// "L bar is usually a type 2 if it has the leg shorter than 1 foot, one foot and
+// above is 17", and the U is the "same thing" (both are right angles). For the U
+// this is Standards' rule (bend_types.py TYPE17_MIN_TAIL_IN, Dane 10-23), and a
+// U with one tail each side of 1'-0" stays type 2 with a review flag, as there.
+// Type 17 has no A and no G column: an L prints B = short leg, C = long leg (D
+// blank), a U prints B and D = tails, C = body. Only the labels move: the cut
+// length and the weight are the same bar's.
+export const TYPE17_MIN_LEG_16 = SIXTEENTHS_PER_FOOT
+export const RIGHT_ANGLE_TYPES: readonly string[] = ['2', '17']
+export const MIXED_TAILS_REVIEW = 'One tail is under 1\'-0" and the other is 1\'-0" or more: printed as type 2. '
+  + 'Type 17 needs both tails 1\'-0" or longer. Confirm the bend type.'
+
 const BASE_SHAPES: Record<'straight' | 'L' | 'U' | 'ring', ShapeSpec> = {
   straight: {
     id: 'straight', name: 'Straight', bendType: null, search: 'straight shear str', bends: 0, verified: true,
     dims: [{ key: 'L', label: 'Length', hint: '5-0' }],
     note: 'Cut length is the entered length.',
   },
+  // bendType null: the L and U print 2 or 17, decided by each bar's legs (printedBend).
   L: {
-    id: 'L', name: 'L bar (one 90° bend)', bendType: '1', search: '1 l bar right angle 90 hook', bends: 1, verified: true,
+    id: 'L', name: 'L bar (one 90° bend)', bendType: null, search: '2 17 l bar right angle 90', bends: 1, verified: true,
     dims: [{ key: 'A', label: 'A leg', hint: '1-0' }, { key: 'B', label: 'B leg', hint: '4-0' }],
-    note: 'Cut length = A + B less the shop deduction for one 90° bend. Legs are out-to-out.',
+    note: 'Cut length = A + B less the shop deduction for one 90° bend. Legs are out-to-out. '
+      + 'Prints type 2 when a leg is under 1\'-0", type 17 when both are 1\'-0" or more (B short leg, C long leg).',
   },
   U: {
-    id: 'U', name: 'U bar (two 90° bends)', bendType: '2', search: '2 u bar hairpin rack brace', bends: 2, verified: true,
+    id: 'U', name: 'U bar (two 90° bends)', bendType: null, search: '2 17 u bar hairpin rack brace square', bends: 2, verified: true,
     dims: [{ key: 'A', label: 'A leg', hint: '1-0' }, { key: 'B', label: 'B body', hint: '2-5' },
       { key: 'G', label: 'G leg', hint: '1-0' }],
-    note: 'Cut length = A + B + G less the shop deduction for two 90° bends. Legs are out-to-out.',
+    note: 'Cut length = A + B + G less the shop deduction for two 90° bends. Legs are out-to-out. '
+      + 'Prints type 2 when the legs are under 1\'-0", type 17 when both are 1\'-0" or more (B and D legs, C body).',
   },
   ring: {
     id: 'ring', name: 'Circular hoop (preview only)', bendType: null, search: 'ring hoop circle circular tie', bends: null,
@@ -209,14 +226,15 @@ const BASE_SHAPES: Record<'straight' | 'L' | 'U' | 'ring', ShapeSpec> = {
 }
 
 // Every bend type on the Standards chart (owner 2026-11-28: "all the possible
-// bend types we have in Standards"). Type 2 is the verified U above: same type,
-// same A, B, G. The rest have no rule Bar Entry has verified, so they work like
-// the hoop: dimensions as the detail shows them, the cut length entered by hand,
-// Needs review, never approvable. Nothing is calculated the shop has not confirmed.
+// bend types we have in Standards"). Types 2 and 17 are the verified L and U
+// above, which print one or the other by leg length. The rest have no rule Bar
+// Entry has verified, so they work like the hoop: dimensions as the detail shows
+// them, the cut length entered by hand, Needs review, never approvable. Nothing
+// is calculated the shop has not confirmed.
 export const STANDARDS_ID_PREFIX = 'bt-'
 export const standardsShapeId = (code: string): ShapeId => `${STANDARDS_ID_PREFIX}${code}`
 const STANDARDS_SHAPES: ShapeSpec[] = STANDARDS_BEND_TYPES
-  .filter((t) => t.code !== BASE_SHAPES.U.bendType)
+  .filter((t) => !RIGHT_ANGLE_TYPES.includes(t.code))
   .map((t) => ({
     id: standardsShapeId(t.code), name: t.name, bendType: t.code, standards: true,
     search: `${t.code} standards chart ${t.dims.join(' ')}`,
@@ -253,12 +271,40 @@ export function bendTag(code: string | null): string {
   return /^\d+[A-Z]*$/.test(code) ? `type ${code}` : code
 }
 
-/** The short label the sheet and the bar table print: "Straight", "U bar type 2", "Type 13", "T14". */
-export function shapeLabel(spec: ShapeSpec): string {
+const isRightAngle = (spec: ShapeSpec): boolean => spec.id === 'L' || spec.id === 'U'
+
+/** The short label the sheet and the bar table print: "Straight", "U bar type 17", "Type 13", "T14".
+ *  Pass the bar's printed type (EvaluatedBar.bendType): an L or U has none of its own. */
+export function shapeLabel(spec: ShapeSpec, bendType: string | null = spec.bendType): string {
   const word = spec.id === 'straight' ? 'Straight' : spec.id === 'ring' ? 'Hoop'
-    : spec.id === 'L' || spec.id === 'U' ? `${spec.id} bar` : ''
-  const s = [word, bendTag(spec.bendType)].filter(Boolean).join(' ') || spec.name
+    : isRightAngle(spec) ? `${spec.id} bar` : ''
+  const s = [word, bendTag(bendType)].filter(Boolean).join(' ') || spec.name
   return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
+/** The bend number a pick-list shows for a shape: "2 or 17" for the L and U. */
+export const bendChoice = (spec: ShapeSpec): string => (isRightAngle(spec) ? RIGHT_ANGLE_TYPES.join(' or ') : spec.bendType ?? '')
+
+/** Each entered dimension under the chart letter it prints as, in chart order. */
+export interface PrintedDim { letter: string; key: string }
+export interface PrintedBend { bendType: string | null; dims: PrintedDim[]; mixedTails: boolean }
+
+/** The bend type a bar prints, and its letters. An L or U is type 17 when every
+ *  leg is 1'-0" or more and type 2 otherwise; until its legs are entered it has
+ *  no type yet. Any other shape prints its own type under its own letters. */
+export function printedBend(spec: ShapeSpec, dims16: Record<string, number | null>): PrintedBend {
+  const asEntered = spec.dims.map((d) => ({ letter: d.key, key: d.key }))
+  if (!isRightAngle(spec)) return { bendType: spec.bendType, dims: asEntered, mixedTails: false }
+  const [first, last] = spec.id === 'L' ? ['A', 'B'] : ['A', 'G']
+  const a = dims16[first], b = dims16[last]
+  if (a == null || b == null) return { bendType: null, dims: asEntered, mixedTails: false }
+  if (Math.min(a, b) < TYPE17_MIN_LEG_16) {
+    return { bendType: '2', dims: asEntered, mixedTails: spec.id === 'U' && Math.max(a, b) >= TYPE17_MIN_LEG_16 }
+  }
+  const dims = spec.id === 'L'
+    ? (a <= b ? [{ letter: 'B', key: 'A' }, { letter: 'C', key: 'B' }] : [{ letter: 'B', key: 'B' }, { letter: 'C', key: 'A' }])
+    : [{ letter: 'B', key: 'A' }, { letter: 'C', key: 'B' }, { letter: 'D', key: 'G' }]
+  return { bendType: '17', dims, mixedTails: false }
 }
 
 export function searchShapes(q: string): ShapeSpec[] {
@@ -344,6 +390,8 @@ export interface EvaluatedBar {
   qty: number | null
   dims16: Record<string, number | null>     // parsed dimensions; null = missing or invalid
   counts: Record<string, number | null>     // dimensions that are a number of turns (spirals); never lengths
+  bendType: string | null                    // the bend type printed; an L or U's comes from its legs
+  printed: PrintedDim[]                      // the dimensions as printed: chart letter -> entered key
   cut16: number | null
   cutSource: 'calculated' | 'manual' | null
   deduction16: number | null
@@ -407,6 +455,8 @@ export function evaluateBar(bar: Bar, rules: ShopRules = SHOP_CONFIRMED): Evalua
     err(`dim.${spec.dims[0].key}`, 'Enter the dimensions the detail shows (at least one).')
   }
   const dimsDone = spec.dims.every((d) => dims16[d.key] !== null)
+  const printed = printedBend(spec, dims16)
+  if (printed.mixedTails) review('bendType', MIXED_TAILS_REVIEW)
 
   let cut16: number | null = null
   let cutSource: EvaluatedBar['cutSource'] = null
@@ -470,9 +520,21 @@ export function evaluateBar(bar: Bar, rules: ShopRules = SHOP_CONFIRMED): Evalua
   else status = bar.approved ? 'approved' : 'validated'
 
   return {
-    bar, spec, size, grade, qty, dims16, counts, cut16, cutSource, deduction16, cutPlain16, cutPending, unitWeight, weightEach, weight,
+    bar, spec, size, grade, qty, dims16, counts, bendType: printed.bendType, printed: printed.dims,
+    cut16, cutSource, deduction16, cutPlain16, cutPending, unitWeight, weightEach, weight,
     weightFinal: verified && !hasError, issues, status,
   }
+}
+
+/** "B 1-6  C 4-0": the dimensions as the barlist prints them. A missing one is "?";
+ *  an optional letter left blank is left out; spiral turns read "D 2 turns". */
+export function printedDimsText(e: EvaluatedBar, sep = '  '): string {
+  return e.printed.flatMap(({ letter, key }) => {
+    const d = e.spec.dims.find((x) => x.key === key)
+    const v = d?.count ? e.counts[key] : e.dims16[key]
+    if (v == null) return d?.optional ? [] : [`${letter} ?`]
+    return [`${letter} ${d?.count ? `${v} turns` : formatShop(v)}`]
+  }).join(sep)
 }
 
 /** True only when the bar's numbers are complete, verified and unflagged. */

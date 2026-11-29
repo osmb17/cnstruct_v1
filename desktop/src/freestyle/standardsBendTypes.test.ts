@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { TYPE17_MIN_LEG_16 } from './barModel'
 import { STANDARDS_BEND_TYPES } from './standardsBendTypes'
 
 const chart = readFileSync(resolve(__dirname, '../../../vistadetail/engine/bend_types.py'), 'utf8')
@@ -24,6 +25,12 @@ describe('Standards bend types in Bar Entry', () => {
   it('lists exactly the bend types Standards has, each with the same dimension letters', () => {
     expect(STANDARDS_BEND_TYPES.map((t) => t.code).sort()).toEqual(Object.keys(dims).sort())
     for (const t of STANDARDS_BEND_TYPES) expect([t.code, t.dims]).toEqual([t.code, dims[t.code]])
+  })
+
+  it('prints type 17 from the same 1\'-0" leg as Standards (TYPE17_MIN_TAIL_IN)', () => {
+    const m = /^TYPE17_MIN_TAIL_IN = ([\d.]+)$/m.exec(chart)
+    expect(Number(m?.[1])).toBe(TYPE17_MIN_LEG_16 / 16)
+    expect(dims['17']).toEqual(['B', 'C', 'D'])                       // the letters Bar Entry prints a type 17 under
   })
 
   it('names every type', () => {

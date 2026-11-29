@@ -1,10 +1,12 @@
 // Every Standards bend type Bar Entry offers has a drawing, and every value the
 // chart letters has a place on it.
 import { describe, expect, it } from 'vitest'
+import { RIGHT_ANGLE_TYPES } from './barModel'
 import { BEND_SYMBOLS } from './bendSymbols'
 import { STANDARDS_BEND_TYPES } from './standardsBendTypes'
 
-const drawn = STANDARDS_BEND_TYPES.filter((t) => t.code !== '2')       // type 2 is Bar Entry's U, drawn to scale
+// Types 2 and 17 are Bar Entry's L and U, drawn to scale; every other type has a symbol.
+const drawn = STANDARDS_BEND_TYPES.filter((t) => !RIGHT_ANGLE_TYPES.includes(t.code))
 
 describe('a drawing for every Standards bend type', () => {
   it('has a symbol for every type, and none for a type the chart does not have', () => {

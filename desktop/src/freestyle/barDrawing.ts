@@ -128,7 +128,7 @@ export function drawBar(e: EvaluatedBar, box: Box, size = 10, opts: { hints?: bo
       const v = d.count ? e.counts[d.key] : e.dims16[d.key]
       return v == null ? [] : [`${d.key} ${d.count ? `${v} turns` : formatShop(v)}`]
     })
-    const head = bendTag(e.spec.bendType) || e.spec.name
+    const head = bendTag(e.bendType) || e.spec.name
     const room = Math.max(1, Math.floor((box.h - lineH) / lineH))
     // Wrap whole items ("D 2 turns" never splits); a list longer than the box ends in "...".
     const lines: string[] = []

@@ -13,20 +13,21 @@ import {
 
 export const ROWS_PER_SCREEN = 4
 
-/** What the TY column accepts: blank or S = straight, 1 or L = L bar, 2 or U = U bar, or a
- *  Standards bend type picked from the list (its legs go in the form: the grid has A, B, G only). */
+/** What the TY column accepts: blank or S = straight, L = L bar, U = U bar, or a Standards
+ *  bend type picked from the list (its legs go in the form: the grid has A, B, G only).
+ *  No bend number picks the L or U: each prints type 2 or 17 by its legs (owner 2026-11-28). */
 export function parseType(text: string): { operation: Bar['operation']; shape: ShapeId } | null {
   if (SHAPES[text.trim()]?.standards) return { operation: 'bend', shape: text.trim() }
   const t = text.trim().toUpperCase()
   if (t === '' || t === 'S') return { operation: 'shear', shape: 'straight' }
-  if (t === '1' || t === 'L') return { operation: 'bend', shape: 'L' }
-  if (t === '2' || t === 'U') return { operation: 'bend', shape: 'U' }
+  if (t === 'L') return { operation: 'bend', shape: 'L' }
+  if (t === 'U') return { operation: 'bend', shape: 'U' }
   return null
 }
 export function typeText(b: Bar): string {
   if (b.operation === 'shear') return ''
   if (SHAPES[b.shape]?.standards) return b.shape
-  return b.shape === 'L' ? '1' : b.shape === 'U' ? '2' : b.shape === 'ring' ? 'R' : ''
+  return b.shape === 'L' ? 'L' : b.shape === 'U' ? 'U' : b.shape === 'ring' ? 'R' : ''
 }
 
 type Col = 'qty' | 'code' | 'type' | 'd0' | 'd1' | 'd2' | 'unit' | 'desc'
@@ -36,8 +37,8 @@ const HEAD: Record<Col, string> = { qty: 'QTY', code: 'BAR', type: 'TYPE', d0: '
 /** The TYPE column's choices, named, so nobody has to know S / 1 / 2. */
 const TYPE_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'Straight' },
-  { value: '1', label: 'L bar (type 1)' },
-  { value: '2', label: 'U bar (type 2)' },
+  { value: 'L', label: 'L bar (type 2 or 17)' },
+  { value: 'U', label: 'U bar (type 2 or 17)' },
   // Every other bend type on the Standards chart (owner 2026-11-28). Cut by hand, legs in the form.
   ...SHAPE_ORDER.filter((id) => SHAPES[id].standards)
     .map((id) => ({ value: id, label: `${SHAPES[id].bendType} - ${SHAPES[id].name} (legs in the form)` })),

@@ -96,7 +96,7 @@ function row(e: EvaluatedBar, mark: string, y: number, h: number): Prim[] {
   txt(out, COL.qty, base, qty, 16, { bold: true })
   txt(out, COL.qty + Math.max(30, textWidth(qty, 16, true) + 8), base, e.size !== null ? `#${e.size}` : '#?', 16, { bold: true })
   // Shape, bend type, mark and (when not Grade 60) the grade, in one readable line.
-  const sub = [shapeLabel(e.spec), mark && `mk ${mark}`,
+  const sub = [shapeLabel(e.spec, e.bendType), mark && `mk ${mark}`,
     e.grade !== null && e.grade !== 60 && `Gr ${e.grade}`].filter(Boolean).join('  ')
   txt(out, COL.qty, base + 13, sub, 8.5)
   out.push(...drawBar(e, { x: COL.draw, y: y + 2, w: COL.drawW, h: h - 4 }, 12))
