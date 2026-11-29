@@ -138,13 +138,13 @@ describe('Standards bend types on the sheet and in the CSV', () => {
   const t13 = bar({ code: '4-60', qty: '6', operation: 'bend', shape: standardsShapeId('13'), dims: { B: '4-1 1/2', C: '1-3', K: '0-9' }, manualCut: '6-2' })
   const spi = bar({ code: '4-60', qty: '1', operation: 'bend', shape: standardsShapeId('SPI'), dims: { A: '9-1', B: '1-6', C: '0-3', D: '2', E: '2', J: '38' }, manualCut: '55-0' })
 
-  it('writes a type it cannot draw as text: the bend and only the dimensions entered', () => {
-    const p = drawBar(evaluateBar(t13), { x: 0, y: 0, w: 200, h: 60 }, 12)
-    expect(p.every((x) => x.t === 'text')).toBe(true)                    // never a guessed picture
-    expect(texts(p)[0]).toBe('Type 13')
-    expect(texts(p).join(' ')).toMatch(/B 4-1 1\/2, C 1-3, K 0-9/)
-    expect(texts(p).join(' ')).not.toMatch(/\bD\b|\bO\b|\bR\b/)        // letters left blank are not printed
-    expect(texts(drawBar(evaluateBar(spi), { x: 0, y: 0, w: 200, h: 60 }, 12)).join(' ')).toMatch(/D 2 turns/)
+  it('draws a Standards type as its chart symbol, with only the values entered', () => {
+    const p = drawBar(evaluateBar(t13), { x: 0, y: 0, w: 200, h: 80 }, 12)
+    expect(p.some((x) => x.t === 'poly')).toBe(true)                       // the bar is drawn, not written out
+    expect(texts(p).sort()).toEqual(['0-9', '1-3', '4-1 1/2'])               // B, C, K; letters left blank print nothing
+    const hints = texts(drawBar(evaluateBar(t13), { x: 0, y: 0, w: 200, h: 80 }, 12, { hints: true }))
+    expect(hints).toEqual(expect.arrayContaining(['D', 'O', 'R']))           // the editor shows what is still to enter
+    expect(texts(drawBar(evaluateBar(spi), { x: 0, y: 0, w: 200, h: 80 }, 12))).toContain('40 turns'.replace('40', '38'))
   })
 
   it('prints the bend on the sheet as the chart names it', () => {

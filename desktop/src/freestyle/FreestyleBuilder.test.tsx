@@ -65,8 +65,8 @@ describe('FreestyleBuilder', () => {
     for (const k of ['B', 'C', 'D', 'K', 'O', 'R']) expect(screen.getByLabelText(k)).toBeTruthy()
     type('B', '4-1 1/2'); type('C', '1-3'); type('Cut length (by hand)', '6-2')
     const live = within(screen.getByLabelText('Live bar drawing'))
-    expect(live.getByText('Type 13')).toBeTruthy()
-    expect(live.getByText(/B 4-1 1\/2/)).toBeTruthy()
+    expect(live.getByText('4-1 1/2')).toBeTruthy()                                 // its value on the chart drawing
+    expect(live.getByText('R')).toBeTruthy()                                       // a letter still to enter, as a hint
     expect(screen.getByTestId('fs-entry-status').textContent).toBe('Needs review')
   })
 

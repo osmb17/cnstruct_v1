@@ -121,7 +121,7 @@ function row(e: EvaluatedBar, mark: string, y: number, h: number): Prim[] {
   return out
 }
 
-const rowHeight = (e: EvaluatedBar) => (e.spec.id === 'ring' ? ROW.ring : e.spec.id === 'straight' ? ROW.straight : ROW.bent)
+const rowHeight = (e: EvaluatedBar) => (e.spec.id === 'ring' || e.spec.standards ? ROW.ring : e.spec.id === 'straight' ? ROW.straight : ROW.bent)
 
 export function layoutDocument(doc: BarlistDoc, opts: { summary?: boolean; unitPages?: boolean; onlyUnit?: string | null } = {}): Layout {
   // onlyUnit prints one fabrication unit by itself: its bars, its totals, its approval state.

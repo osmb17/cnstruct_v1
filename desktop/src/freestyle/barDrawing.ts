@@ -5,6 +5,7 @@
 // the same list as PDF operators, so the export is the preview by
 // construction: there is no second renderer to drift.
 import { type EvaluatedBar, bendTag, formatShop } from './barModel'
+import { type BendSymbol, BEND_SYMBOLS } from './bendSymbols'
 
 export type Anchor = 'start' | 'middle' | 'end'
 export type Prim =
@@ -72,7 +73,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
  *  proportions; only a segment too small to see is held at a minimum length
  *  (and one too long for the box is held at the box). The numbers are always
  *  the entered values. A missing dimension is dashed and labelled "?". */
-export function drawBar(e: EvaluatedBar, box: Box, size = 10): Prim[] {
+export function drawBar(e: EvaluatedBar, box: Box, size = 10, opts: { hints?: boolean } = {}): Prim[] {
   const out: Prim[] = []
   const stroke = Math.max(1.4, size * 0.16)
   const label = (key: string) => (e.dims16[key] != null ? formatShop(e.dims16[key] as number) : '?')
@@ -115,10 +116,13 @@ export function drawBar(e: EvaluatedBar, box: Box, size = 10): Prim[] {
     return out
   }
 
+  const sym = e.spec.standards && e.spec.bendType ? BEND_SYMBOLS[e.spec.bendType] : undefined
+  if (sym) return drawSymbol(e, sym, box, size, opts.hints === true)
+
   if (e.spec.id !== 'ring') {
-    // A Standards bend type Bar Entry has no drawing for (or an unknown one): written
-    // out the way shop lists write a complex bend ("SPI A=9-1 B=1-6 C=0-3"), never a
-    // guessed picture. Only the dimensions that were entered are printed.
+    // A bend type with no symbol (an unknown one): written out the way shop lists
+    // write a complex bend ("SPI A=9-1 B=1-6 C=0-3"), never a guessed picture.
+    // Only the dimensions that were entered are printed.
     const lineH = size * 1.3
     const entered = e.spec.dims.flatMap((d) => {
       const v = d.count ? e.counts[d.key] : e.dims16[d.key]
@@ -150,5 +154,34 @@ export function drawBar(e: EvaluatedBar, box: Box, size = 10): Prim[] {
   text(cx, ry - r - gap, `${label('OD')} OD`, 'middle', true)
   text(cx + r + gap + 2, ry + size * 0.35, `${label('LAP')} Lap`, 'start', true, size * 0.9)
   text(cx, ry + r + size * 0.95, 'preview: not verified', 'middle', true, size * 0.8)
+  return out
+}
+
+/** A Standards bend type drawn as its chart symbol, fitted to `box` (the chart's
+ *  proportions, not this bar's). Each entered value prints at its letter's spot;
+ *  with `hints` (the editor), a letter not entered yet shows in gray. */
+function drawSymbol(e: EvaluatedBar, sym: BendSymbol, box: Box, size: number, hints: boolean): Prim[] {
+  const out: Prim[] = []
+  const s = Math.min(box.w / sym.w, box.h / sym.h)
+  const ox = box.x + (box.w - sym.w * s) / 2
+  const oy = box.y + (box.h - sym.h * s) / 2
+  const at = (x: number, y: number): [number, number] => [ox + x * s, oy + y * s]
+  const stroke = Math.max(1.2, size * 0.13)
+  for (const line of sym.bar) out.push({ t: 'poly', pts: line.map(([x, y]) => at(x, y)), w: stroke })
+  for (const d of sym.dims ?? []) {
+    for (let i = 1; i < d.length; i++) {
+      const [x1, y1] = at(...d[i - 1]), [x2, y2] = at(...d[i])
+      out.push({ t: 'line', x1, y1, x2, y2, w: 0.5, gray: true })
+    }
+  }
+  const fs = size * 0.78
+  for (const d of e.spec.dims) {
+    const spot = sym.at[d.key]
+    if (!spot) continue
+    const [x, y] = at(spot[0], spot[1])
+    const v = d.count ? e.counts[d.key] : e.dims16[d.key]
+    const label = v == null ? (hints ? d.key : '') : d.count ? `${v} turns` : formatShop(v)
+    if (label) out.push({ t: 'text', x, y: y + fs * 0.35, text: label, size: fs, anchor: spot[2] ?? 'middle', bold: v != null || undefined, gray: v == null || undefined })
+  }
   return out
 }

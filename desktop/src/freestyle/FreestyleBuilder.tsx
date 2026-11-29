@@ -55,7 +55,7 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
   const structRef = useRef<HTMLInputElement>(null)
   const typedStructure = () => (structRef.current?.value ?? structureName).trim()
   const shapes = searchShapes('')
-  const drawing = useMemo(() => drawBar(e, { x: 24, y: 16, w: 512, h: 196 }, 21), [e])
+  const drawing = useMemo(() => drawBar(e, { x: 24, y: 16, w: 512, h: 196 }, 21, { hints: true }), [e])
   const weightText = e.weight === null ? 'pending'
     : `${formatWeight(e.weight)} lb${e.weightFinal ? '' : ' (estimate, needs review)'}`
 
