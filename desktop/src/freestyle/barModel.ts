@@ -9,6 +9,8 @@
 // Lengths are whole sixteenths of an inch (integers) from parsing to output,
 // so no value on a barlist ever comes from floating-point formatting.
 
+import { STANDARDS_BEND_TYPES } from './standardsBendTypes'
+
 export const SIXTEENTHS_PER_INCH = 16
 export const SIXTEENTHS_PER_FOOT = 12 * SIXTEENTHS_PER_INCH
 /** Longest bar the shop stocks; CUT plans against the same 60'-0". */
@@ -159,8 +161,15 @@ export function formatFeetInches(v16: number): string {
 }
 
 // ── Shapes ──────────────────────────────────────────────────────────────────
-export type ShapeId = 'straight' | 'L' | 'U' | 'ring'
-export interface DimSpec { key: string; label: string; hint: string }
+/** 'straight', 'L', 'U', 'ring', or a Standards bend type: standardsShapeId(code). */
+export type ShapeId = string
+export interface DimSpec {
+  key: string; label: string; hint: string
+  /** May be left blank (Standards types: enter what the detail shows). */
+  optional?: boolean
+  /** A whole number of turns, not a length (spirals, per the Standards chart). */
+  count?: boolean
+}
 export interface ShapeSpec {
   id: ShapeId
   name: string
@@ -170,9 +179,11 @@ export interface ShapeSpec {
   bends: 0 | 1 | 2 | null          // 90 degree bends with a verified deduction; null = no verified rule
   verified: boolean
   note: string
+  /** A Standards chart type without a Bar Entry rule: cut by hand, never approvable. */
+  standards?: boolean
 }
 
-export const SHAPES: Record<ShapeId, ShapeSpec> = {
+const BASE_SHAPES: Record<'straight' | 'L' | 'U' | 'ring', ShapeSpec> = {
   straight: {
     id: 'straight', name: 'Straight', bendType: null, search: 'straight shear str', bends: 0, verified: true,
     dims: [{ key: 'L', label: 'Length', hint: '5-0' }],
@@ -196,12 +207,64 @@ export const SHAPES: Record<ShapeId, ShapeSpec> = {
     note: 'Not a verified shape yet: the drawing is a preview and the cut length must be entered by hand and reviewed.',
   },
 }
-export const SHAPE_ORDER: ShapeId[] = ['straight', 'L', 'U', 'ring']
+
+// Every bend type on the Standards chart (owner 2026-11-28: "all the possible
+// bend types we have in Standards"). Type 2 is the verified U above: same type,
+// same A, B, G. The rest have no rule Bar Entry has verified, so they work like
+// the hoop: dimensions as the detail shows them, the cut length entered by hand,
+// Needs review, never approvable. Nothing is calculated the shop has not confirmed.
+export const STANDARDS_ID_PREFIX = 'bt-'
+export const standardsShapeId = (code: string): ShapeId => `${STANDARDS_ID_PREFIX}${code}`
+const STANDARDS_SHAPES: ShapeSpec[] = STANDARDS_BEND_TYPES
+  .filter((t) => t.code !== BASE_SHAPES.U.bendType)
+  .map((t) => ({
+    id: standardsShapeId(t.code), name: t.name, bendType: t.code, standards: true,
+    search: `${t.code} standards chart ${t.dims.join(' ')}`,
+    dims: t.dims.map((key) => (t.counts?.includes(key)
+      ? { key, label: `${key} (turns)`, hint: '2', optional: true, count: true }
+      : { key, label: key, hint: '', optional: true })),
+    bends: null, verified: false,
+    note: `Standards bend type ${t.code}. Enter the dimensions the detail shows and the cut length by hand: `
+      + 'Bar Entry has no verified rule for this type, so it stays Needs review.',
+  }))
+
+export const SHAPES: Record<ShapeId, ShapeSpec> = {
+  ...BASE_SHAPES,
+  ...Object.fromEntries(STANDARDS_SHAPES.map((s) => [s.id, s])),
+}
+export const SHAPE_ORDER: ShapeId[] = ['straight', 'L', 'U', 'ring', ...STANDARDS_SHAPES.map((s) => s.id)]
+
+/** A shape saved under an id this build does not know (never guessed as another shape). */
+const unknownShape = (id: ShapeId): ShapeSpec => ({
+  id, name: 'Unknown bend type', bendType: null, search: '', dims: [], bends: null, verified: false,
+  note: 'This bend type is not in Bar Entry. Pick one from the list.',
+})
+
+/** The shape a bar is evaluated as: shear is straight; a bent bar left on straight starts as a U. */
+export function specFor(bar: Pick<Bar, 'operation' | 'shape'> | null): ShapeSpec {
+  const id = !bar || bar.operation === 'shear' ? 'straight' : bar.shape === 'straight' ? 'U' : bar.shape
+  return SHAPES[id] ?? unknownShape(id)
+}
+
+/** How a bend type prints: a chart number as "type 2", a chart designation (T14, S6, SPI) as it is.
+ *  Not "T2" for type 2: T2 is its own shape on the Standards chart. */
+export function bendTag(code: string | null): string {
+  if (!code) return ''
+  return /^\d+[A-Z]*$/.test(code) ? `type ${code}` : code
+}
+
+/** The short label the sheet and the bar table print: "Straight", "U bar type 2", "Type 13", "T14". */
+export function shapeLabel(spec: ShapeSpec): string {
+  const word = spec.id === 'straight' ? 'Straight' : spec.id === 'ring' ? 'Hoop'
+    : spec.id === 'L' || spec.id === 'U' ? `${spec.id} bar` : ''
+  const s = [word, bendTag(spec.bendType)].filter(Boolean).join(' ') || spec.name
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
 
 export function searchShapes(q: string): ShapeSpec[] {
   const t = q.trim().toLowerCase()
   const all = SHAPE_ORDER.filter((s) => s !== 'straight').map((s) => SHAPES[s])
-  return t ? all.filter((s) => `${s.name} ${s.search}`.toLowerCase().includes(t)) : all
+  return t ? all.filter((s) => `${s.bendType ?? ''} ${s.name} ${s.search}`.toLowerCase().includes(t)) : all
 }
 
 // ── Document ────────────────────────────────────────────────────────────────
@@ -280,6 +343,7 @@ export interface EvaluatedBar {
   grade: number | null
   qty: number | null
   dims16: Record<string, number | null>     // parsed dimensions; null = missing or invalid
+  counts: Record<string, number | null>     // dimensions that are a number of turns (spirals); never lengths
   cut16: number | null
   cutSource: 'calculated' | 'manual' | null
   deduction16: number | null
@@ -305,10 +369,11 @@ export function isUntouched(b: Bar): boolean {
 }
 
 export function evaluateBar(bar: Bar, rules: ShopRules = SHOP_CONFIRMED): EvaluatedBar {
-  const spec = SHAPES[bar.operation === 'shear' ? 'straight' : bar.shape === 'straight' ? 'U' : bar.shape]
+  const spec = specFor(bar)
   const issues: Issue[] = []
   const err = (field: string, message: string) => issues.push({ field, severity: 'error', message })
   const review = (field: string, message: string) => issues.push({ field, severity: 'review', message })
+  if (bar.operation === 'bend' && !SHAPES[spec.id]) err('shape', `Bend type "${bar.shape}" is not in Bar Entry. Pick one from the list.`)
 
   const code = parseBarCode(bar.code)
   if (!code.ok) err('code', code.error)
@@ -321,10 +386,25 @@ export function evaluateBar(bar: Bar, rules: ShopRules = SHOP_CONFIRMED): Evalua
   else qty = Number(bar.qty)
 
   const dims16: Record<string, number | null> = {}
+  const counts: Record<string, number | null> = {}
   for (const d of spec.dims) {
-    const p = parseLength(bar.dims[d.key] ?? '')
+    const raw = (bar.dims[d.key] ?? '').trim()
+    if (d.count) {
+      // Turns of a spiral: a whole number, never read as feet.
+      dims16[d.key] = null
+      counts[d.key] = /^\d+$/.test(raw) && Number(raw) > 0 ? Number(raw) : null
+      if (raw && counts[d.key] === null) err(`dim.${d.key}`, `${d.label}: "${raw}" is not a whole number of turns.`)
+      else if (!raw && !d.optional) err(`dim.${d.key}`, `${d.label}: missing.`)
+      continue
+    }
+    if (!raw && d.optional) { dims16[d.key] = null; continue }
+    const p = parseLength(raw)
     dims16[d.key] = p.ok ? p.value : null
-    if (!p.ok) err(`dim.${d.key}`, `${d.label}: ${(bar.dims[d.key] ?? '').trim() ? p.error : 'missing.'}`)
+    if (!p.ok) err(`dim.${d.key}`, `${d.label}: ${raw ? p.error : 'missing.'}`)
+  }
+  // A Standards type's letters are all optional, but a bar with none cannot be bent.
+  if (spec.standards && spec.dims.length && spec.dims.every((d) => !(bar.dims[d.key] ?? '').trim())) {
+    err(`dim.${spec.dims[0].key}`, 'Enter the dimensions the detail shows (at least one).')
   }
   const dimsDone = spec.dims.every((d) => dims16[d.key] !== null)
 
@@ -365,7 +445,12 @@ export function evaluateBar(bar: Bar, rules: ShopRules = SHOP_CONFIRMED): Evalua
   // A bar longer than shop stock cannot be cut from one piece (CUT says the
   // same: "needs a splice, not a cut"). Owner 2026-11-25: a 500-ft bar was taken.
   if (cut16 !== null && cut16 > STOCK_LENGTH_16) {
-    err('cut', `${formatFeetInches(cut16)} is longer than ${STOCK_LENGTH_FT}'-0" stock. Split it into lapped bars (it needs a splice, not a cut).`)
+    if (spec.dims.some((d) => d.count)) {
+      // A spiral is wound from coil, so stock length does not refuse it; the shop confirms.
+      review('cut', `${formatFeetInches(cut16)} is longer than ${STOCK_LENGTH_FT}'-0" stock. A spiral is usually wound from coil: confirm with the shop.`)
+    } else {
+      err('cut', `${formatFeetInches(cut16)} is longer than ${STOCK_LENGTH_FT}'-0" stock. Split it into lapped bars (it needs a splice, not a cut).`)
+    }
   }
 
   const unitWeight = size !== null ? BAR_WEIGHT_LB_FT[size] : null
@@ -385,7 +470,7 @@ export function evaluateBar(bar: Bar, rules: ShopRules = SHOP_CONFIRMED): Evalua
   else status = bar.approved ? 'approved' : 'validated'
 
   return {
-    bar, spec, size, grade, qty, dims16, cut16, cutSource, deduction16, cutPlain16, cutPending, unitWeight, weightEach, weight,
+    bar, spec, size, grade, qty, dims16, counts, cut16, cutSource, deduction16, cutPlain16, cutPending, unitWeight, weightEach, weight,
     weightFinal: verified && !hasError, issues, status,
   }
 }
@@ -397,7 +482,7 @@ export const canApprove = (e: EvaluatedBar): boolean => e.status === 'validated'
 /** What makes two entries the same bar to the bender. */
 export function signature(e: EvaluatedBar): string | null {
   if (e.size === null || e.grade === null || e.cut16 === null) return null
-  const dims = e.spec.dims.map((d) => `${d.key}=${e.dims16[d.key] ?? '?'}`).join(',')
+  const dims = e.spec.dims.map((d) => `${d.key}=${(d.count ? e.counts[d.key] : e.dims16[d.key]) ?? '?'}`).join(',')
   return `${e.size}|${e.grade}|${e.spec.id}|${dims}|${e.cut16}`
 }
 

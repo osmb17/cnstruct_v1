@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { type Bar, type BarlistDoc, blankBar, emptyDoc } from './barModel'
+import { type Bar, type BarlistDoc, blankBar, emptyDoc, evaluateBar, standardsShapeId } from './barModel'
 import { PAGE, layoutDocument } from './layout'
 import { buildCsv, buildPdf } from './exporters'
-import type { Prim } from './barDrawing'
+import { type Prim, drawBar } from './barDrawing'
 
 const bar = (p: Partial<Bar>): Bar => ({ ...blankBar(), ...p })
 function sample(n = 0): BarlistDoc {
@@ -133,3 +133,39 @@ describe('CSV', () => {
     expect(rows[4][col('status')]).toBe('Incomplete')
   })
 })
+
+describe('Standards bend types on the sheet and in the CSV', () => {
+  const t13 = bar({ code: '4-60', qty: '6', operation: 'bend', shape: standardsShapeId('13'), dims: { B: '4-1 1/2', C: '1-3', K: '0-9' }, manualCut: '6-2' })
+  const spi = bar({ code: '4-60', qty: '1', operation: 'bend', shape: standardsShapeId('SPI'), dims: { A: '9-1', B: '1-6', C: '0-3', D: '2', E: '2', J: '38' }, manualCut: '55-0' })
+
+  it('writes a type it cannot draw as text: the bend and only the dimensions entered', () => {
+    const p = drawBar(evaluateBar(t13), { x: 0, y: 0, w: 200, h: 60 }, 12)
+    expect(p.every((x) => x.t === 'text')).toBe(true)                    // never a guessed picture
+    expect(texts(p)[0]).toBe('Type 13')
+    expect(texts(p).join(' ')).toMatch(/B 4-1 1\/2, C 1-3, K 0-9/)
+    expect(texts(p).join(' ')).not.toMatch(/\bD\b|\bO\b|\bR\b/)        // letters left blank are not printed
+    expect(texts(drawBar(evaluateBar(spi), { x: 0, y: 0, w: 200, h: 60 }, 12)).join(' ')).toMatch(/D 2 turns/)
+  })
+
+  it('prints the bend on the sheet as the chart names it', () => {
+    const d = sample()
+    d.bars = [t13, spi]
+    const all = texts(layoutDocument(d).pages.flat())
+    expect(all.some((t) => t.startsWith('Type 13'))).toBe(true)
+    expect(all.some((t) => t.startsWith('SPI'))).toBe(true)
+  })
+
+  it('keeps every lettered leg in the CSV, and spiral turns as counts', () => {
+    const d = sample()
+    d.bars = [t13, spi]
+    const rows = buildCsv(d, layoutDocument(d)).trim().split('\r\n').map((r) => r.split(','))
+    const col = (name: string) => rows[0].indexOf(name)
+    expect(rows[1][col('bend_type')]).toBe('13')
+    expect([rows[1][col('dim_B_in')], rows[1][col('dim_C_in')], rows[1][col('dim_K_in')]]).toEqual(['49.5', '15', '9'])
+    expect(rows[1][col('cut_source')]).toBe('manual')
+    expect(rows[1][col('status')]).toBe('Needs review')
+    expect(rows[2][col('turns')]).toBe('D=2 E=2 J=38')
+    expect(rows[2][col('dim_D_in')]).toBe('')                            // a turn count is never written as inches
+  })
+})
+

@@ -84,9 +84,11 @@ const cell = (v: string | number | null): string => {
 /** Structured bar data with the calculation status of every row. A generic
  *  CSV: it is not an import format for Pinnacle, aSa or any other system. */
 export function buildCsv(doc: BarlistDoc, layout: Layout): string {
-  const dimKeys = ['L', 'A', 'B', 'G', 'OD', 'LAP']
+  // Every letter the Standards chart uses, so no entered leg is dropped. Spiral
+  // turns are counts, not inches: they go in `turns` (e.g. "D=2 E=2 J=38").
+  const dimKeys = ['L', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'O', 'R', 'OD', 'LAP']
   const head = ['unit', 'mark', 'qty', 'bar_code', 'size', 'grade', 'operation', 'shape', 'bend_type',
-    ...dimKeys.map((k) => `dim_${k}_in`), 'cut_length_in', 'cut_length', 'cut_source', 'bend_deduction_in',
+    ...dimKeys.map((k) => `dim_${k}_in`), 'turns', 'cut_length_in', 'cut_length', 'cut_source', 'bend_deduction_in',
     'cut_plain_sum_in', 'cut_rule', 'bar_code_convention',
     'structure', 'description', 'unit_weight_lb_ft', 'weight_lb', 'weight_is_final', 'status']
   const inches = (v: number | null | undefined) => (v == null ? '' : String(v / 16))
@@ -94,7 +96,9 @@ export function buildCsv(doc: BarlistDoc, layout: Layout): string {
     (e.bar.unit ?? '').trim(),
     e.bar.mark.trim() || layout.marks[e.bar.id] || '', e.qty, e.bar.code.trim(), e.size !== null ? `#${e.size}` : '', e.grade,
     e.bar.operation, e.spec.id, e.spec.bendType,
-    ...dimKeys.map((k) => inches(e.dims16[k])), inches(e.cut16), e.cut16 !== null ? formatFeetInches(e.cut16) : '',
+    ...dimKeys.map((k) => inches(e.dims16[k])),
+    Object.entries(e.counts).filter(([, v]) => v != null).map(([k, v]) => `${k}=${v}`).join(' '),
+    inches(e.cut16), e.cut16 !== null ? formatFeetInches(e.cut16) : '',
     e.cutSource, inches(e.deduction16), inches(e.cutPlain16),
     e.cutPending ? 'NOT CONFIRMED: deduction or plain sum' : e.cutSource === 'manual' ? 'entered by hand' : 'confirmed',
     codeConfirmed(e.bar.code) ? 'confirmed' : 'read as size-grade; code catalog pending',

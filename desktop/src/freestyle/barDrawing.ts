@@ -4,7 +4,7 @@
 // points. The on-screen preview paints them as SVG and the PDF writer paints
 // the same list as PDF operators, so the export is the preview by
 // construction: there is no second renderer to drift.
-import { type EvaluatedBar, formatShop } from './barModel'
+import { type EvaluatedBar, bendTag, formatShop } from './barModel'
 
 export type Anchor = 'start' | 'middle' | 'end'
 export type Prim =
@@ -112,6 +112,34 @@ export function drawBar(e: EvaluatedBar, box: Box, size = 10): Prim[] {
     text((x1 + x2) / 2, top - gap - 1, label('B'), 'middle')
     text(x1 - gap, top + la / 2 + size * 0.35, label('A'), 'end')
     if (isU) text(x2 + gap, top + lg / 2 + size * 0.35, label('G'), 'start')
+    return out
+  }
+
+  if (e.spec.id !== 'ring') {
+    // A Standards bend type Bar Entry has no drawing for (or an unknown one): written
+    // out the way shop lists write a complex bend ("SPI A=9-1 B=1-6 C=0-3"), never a
+    // guessed picture. Only the dimensions that were entered are printed.
+    const lineH = size * 1.3
+    const entered = e.spec.dims.flatMap((d) => {
+      const v = d.count ? e.counts[d.key] : e.dims16[d.key]
+      return v == null ? [] : [`${d.key} ${d.count ? `${v} turns` : formatShop(v)}`]
+    })
+    const head = bendTag(e.spec.bendType) || e.spec.name
+    const room = Math.max(1, Math.floor((box.h - lineH) / lineH))
+    // Wrap whole items ("D 2 turns" never splits); a list longer than the box ends in "...".
+    const lines: string[] = []
+    let cur = ''
+    for (const item of entered) {
+      const next = cur ? `${cur}, ${item}` : item
+      if (!cur || textWidth(next, size, true) <= box.w * 0.94) cur = next
+      else { lines.push(`${cur},`); cur = item }
+    }
+    if (cur) lines.push(cur)
+    if (lines.length > room) lines.splice(room - 1, lines.length, `${lines[room - 1].replace(/,$/, '')} ...`)
+    const top = cy - ((lines.length + (lines.length ? 0 : 1)) * lineH) / 2 + size * 0.35
+    text(cx, top, head.charAt(0).toUpperCase() + head.slice(1), 'middle')
+    lines.forEach((ln, i) => text(cx, top + (i + 1) * lineH, ln, 'middle'))
+    if (!lines.length) text(cx, top + lineH, 'dimensions not entered', 'middle', true, size * 0.85)
     return out
   }
 

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  type Bar, blankBar, canApprove, codeConfirmed, evaluateBar, formatFeetInches, formatShop, markConflicts, parseBarCode, parseLength,
-  suggestMarks, totals,
+  type Bar, SHAPES, bendTag, blankBar, canApprove, codeConfirmed, evaluateBar, formatFeetInches, formatShop, markConflicts, parseBarCode,
+  parseLength, searchShapes, standardsShapeId, suggestMarks, totals,
 } from './barModel'
+import { STANDARDS_BEND_TYPES } from './standardsBendTypes'
 
 const bar = (p: Partial<Bar>): Bar => ({ ...blankBar(), ...p })
 const len = (s: string) => { const r = parseLength(s); return r.ok ? r.value : r.error }
@@ -161,5 +162,93 @@ describe('marks and totals', () => {
     expect(t.pending).toBe(1)
     expect(t.bySize).toEqual({ '#4': 6.68, '#5': 5.22 })
     expect(t.straight).toBe(t.final)
+  })
+})
+
+describe('Standards bend types', () => {
+  // Every bend type in the Standards chart can be picked. Bar Entry has no
+  // verified cut rule for them, so they take a hand-entered cut length and stay
+  // Needs review, like the hoop: nothing is calculated that the shop has not confirmed.
+  const std = (code: string, p: Partial<Bar> = {}) =>
+    bar({ code: '4-60', qty: '6', operation: 'bend', shape: standardsShapeId(code), ...p })
+  const errors = (e: ReturnType<typeof evaluateBar>) => e.issues.filter((i) => i.severity === 'error')
+
+  it('offers every Standards bend type; the verified U is type 2', () => {
+    const offered = searchShapes('')
+    for (const t of STANDARDS_BEND_TYPES) expect(offered.map((s) => s.bendType)).toContain(t.code)
+    expect(offered.filter((s) => s.bendType === '2').map((s) => s.id)).toEqual(['U'])
+    expect(offered.slice(0, 2).map((s) => s.id)).toEqual(['L', 'U'])
+  })
+
+  it('a Standards type has its own dimension letters, each optional', () => {
+    const e = evaluateBar(std('13', { dims: { B: '4-1 1/2', C: '1-3' }, manualCut: '6-2' }))
+    expect(e.spec.dims.map((d) => d.key)).toEqual(['B', 'C', 'D', 'K', 'O', 'R'])
+    expect(e.spec.bendType).toBe('13')
+    expect(errors(e)).toEqual([])
+    expect(e.dims16.B).toBe(len('4-1 1/2'))
+    expect(e.dims16.D).toBeNull()
+  })
+
+  it('takes a hand-entered cut length, stays Needs review and cannot be approved', () => {
+    const e = evaluateBar(std('S6', { dims: { A: '0-6', B: '1-0', C: '2-0', D: '1-0', G: '0-6' }, manualCut: '5-0', approved: true }))
+    expect(e.cutSource).toBe('manual')
+    expect(e.cut16).toBe(len('5-0'))
+    expect(e.status).toBe('needs_review')                 // the approved flag is ignored
+    expect(canApprove(e)).toBe(false)
+    expect(e.weightFinal).toBe(false)
+    const noCut = evaluateBar(std('S6', { dims: { A: '0-6' } }))
+    expect(noCut.status).toBe('incomplete')
+    expect(errors(noCut).some((i) => i.field === 'cut')).toBe(true)
+  })
+
+  it('needs at least one dimension from the detail, and a typed one must read', () => {
+    const none = evaluateBar(std('13', { manualCut: '6-2' }))
+    expect(none.status).toBe('incomplete')
+    expect(errors(none).some((i) => i.field === 'dim.B')).toBe(true)
+    const bad = evaluateBar(std('13', { dims: { B: 'abc' }, manualCut: '6-2' }))
+    expect(errors(bad).some((i) => i.field === 'dim.B')).toBe(true)
+  })
+
+  it('reads spiral turns as whole numbers, never as feet', () => {
+    const e = evaluateBar(std('SPI', { dims: { A: '9-1', B: '1-6', C: '0-3', D: '2', E: '2', J: '38' }, manualCut: '55-0' }))
+    expect(errors(e)).toEqual([])
+    expect(e.counts).toEqual({ D: 2, E: 2, J: 38 })
+    expect(e.dims16.D).toBeNull()
+    const half = evaluateBar(std('SPI', { dims: { A: '9-1', J: '2.5' }, manualCut: '55-0' }))
+    expect(errors(half).some((i) => i.field === 'dim.J')).toBe(true)
+  })
+
+  it('a spiral longer than stock is flagged for review, not refused (spirals come off a coil)', () => {
+    const e = evaluateBar(std('SPI', { dims: { A: '9-1', B: '1-6', C: '0-3', J: '38' }, manualCut: '180-0' }))
+    expect(errors(e)).toEqual([])
+    expect(e.issues.some((i) => i.field === 'cut' && i.severity === 'review' && /coil/.test(i.message))).toBe(true)
+    const stick = evaluateBar(std('13', { dims: { B: '4-0' }, manualCut: '70-0' }))
+    expect(errors(stick).some((i) => i.field === 'cut')).toBe(true)       // any other bar still needs a splice
+  })
+
+  it('an unknown bend type is an error, not a crash', () => {
+    const e = evaluateBar(bar({ code: '4-60', qty: '1', operation: 'bend', shape: 'bt-NOPE', manualCut: '5-0' }))
+    expect(e.status).toBe('incomplete')
+    expect(errors(e).some((i) => i.field === 'shape')).toBe(true)
+  })
+
+  it('identical Standards bars share a mark; a spiral with other turns does not', () => {
+    const a = std('SPI', { id: 'a', dims: { A: '9-1', B: '1-6', C: '0-3', J: '38' }, manualCut: '55-0' })
+    const marks = suggestMarks([a, { ...a, id: 'b' }, { ...a, id: 'c', dims: { ...a.dims, J: '40' } }].map((b) => evaluateBar(b)))
+    expect(marks.a).toBe(marks.b)
+    expect(marks.c).not.toBe(marks.a)
+  })
+
+  it('prints a numbered bend as "type N" and a chart designation as it is', () => {
+    expect(bendTag('2')).toBe('type 2')
+    expect(bendTag('0B')).toBe('type 0B')
+    for (const code of ['T14', 'S6', 'SPI', 'SP1']) expect(bendTag(code)).toBe(code)
+    expect(bendTag(null)).toBe('')
+  })
+
+  it('the verified L and U keep their bend numbers and their calculated cut', () => {
+    expect([SHAPES.L.bendType, SHAPES.U.bendType]).toEqual(['1', '2'])
+    const u = evaluateBar(bar({ code: '4-60', qty: '1', operation: 'bend', shape: 'U', dims: { A: '1-0', B: '2-5', G: '1-0' } }))
+    expect(u.cutSource).toBe('calculated')
   })
 })

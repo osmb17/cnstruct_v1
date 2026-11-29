@@ -6,9 +6,9 @@
 // every line. Nothing here contacts a customer or sends anything to Pinnacle.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  type Bar, type BarlistDoc, type EvaluatedBar, type JobInfo, type ShapeId, JOB_REQUIRED, STATUS_LABEL,
-  UNIT_STATE_LABEL, blankBar, barCodeOptions, barCodeSuggestions, canApprove, codeConfirmed, emptyDoc, isUntouched, unitState, evaluateBar, formatFeetInches, formatShop, formatWeight,
-  jobReady, markConflicts, newId, searchShapes,
+  type Bar, type BarlistDoc, type EvaluatedBar, type JobInfo, type ShapeId, JOB_REQUIRED, SHAPES, STATUS_LABEL,
+  UNIT_STATE_LABEL, bendTag, blankBar, barCodeOptions, barCodeSuggestions, canApprove, codeConfirmed, emptyDoc, isUntouched, unitState, evaluateBar, formatFeetInches, formatShop, formatWeight,
+  jobReady, markConflicts, newId, searchShapes, shapeLabel,
 } from './barModel'
 import { drawBar } from './barDrawing'
 import { PAGE, layoutDocument } from './layout'
@@ -69,7 +69,7 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
       <div className="fs-stage">
         <div className="fs-stage-top">
           <span className="fs-stage-id">
-            {e.size !== null ? `#${e.size}` : 'Bar'}{e.grade !== null ? ` Gr ${e.grade}` : ''} · {e.spec.bendType ? `T${e.spec.bendType} ` : ''}{e.spec.name}
+            {e.size !== null ? `#${e.size}` : 'Bar'}{e.grade !== null ? ` Gr ${e.grade}` : ''} · {e.spec.bendType ? `${bendTag(e.spec.bendType)} · ` : ''}{e.spec.name}
           </span>
           <span className="fs-stage-nav">
             <button type="button" aria-label="Previous bar" disabled={index <= 0} onClick={() => onStep(-1)}>‹</button>
@@ -123,11 +123,22 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
         {bar.operation === 'bend' && (
           <label className="fs-f fs-w2">
             <span>Bend type</span>
-            <select value={e.spec.id} onChange={(ev) => onChange({ shape: ev.target.value as ShapeId })}>
-              {shapes.map((s) => (
-                <option key={s.id} value={s.id}>{s.bendType ? `${s.bendType} - ` : ''}{s.name}</option>
-              ))}
+            {/* Every bend type on the Standards chart (owner 2026-11-28). Only L and U have a
+                cut Bar Entry calculates; the rest are cut by hand and stay Needs review. */}
+            <select value={e.spec.id} aria-invalid={!SHAPES[e.spec.id]} onChange={(ev) => onChange({ shape: ev.target.value as ShapeId })}>
+              {!SHAPES[e.spec.id] && <option value={e.spec.id}>{bar.shape} (not in Bar Entry)</option>}
+              <optgroup label="Cut calculated">
+                {shapes.filter((s) => s.bends !== null).map((s) => (
+                  <option key={s.id} value={s.id}>{s.bendType ? `${s.bendType} - ` : ''}{s.name}</option>
+                ))}
+              </optgroup>
+              <optgroup label="Cut by hand, needs review (Standards chart)">
+                {shapes.filter((s) => s.bends === null).map((s) => (
+                  <option key={s.id} value={s.id}>{s.bendType ? `${s.bendType} - ` : ''}{s.name}</option>
+                ))}
+              </optgroup>
             </select>
+            {issue('shape')?.severity === 'error' && <span className="fs-msg fs-error">{issue('shape')?.message}</span>}
           </label>
         )}
         {e.spec.dims.map((d) => (
@@ -607,7 +618,7 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
                         <td title={conflicts[e.bar.id]} className={conflicts[e.bar.id] ? 'fs-conflict' : ''}>
                           {e.bar.mark.trim() || layout?.marks[e.bar.id] || ''}</td>
                         <td>{e.bar.qty}</td><td>{e.bar.code}</td>
-                        <td>{e.spec.bendType ? `T${e.spec.bendType} ` : ''}{e.spec.id === 'straight' ? 'Straight' : e.spec.id}</td>
+                        <td>{shapeLabel(e.spec)}</td>
                         <td>{e.spec.dims.map((d) => `${d.key} ${e.dims16[d.key] != null ? formatShop(e.dims16[d.key] as number) : '?'}`).join('  ')}</td>
                         <td>{e.cut16 !== null ? formatShop(e.cut16) : ''}</td>
                         <td>{doc.structures.find((s) => s.id === e.bar.structureId)?.name ?? ''}</td>

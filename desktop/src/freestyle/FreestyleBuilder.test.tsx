@@ -3,7 +3,8 @@
 // preview follows every edit; nothing unverified can be approved.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BarlistDoc } from './barModel'
+import { type BarlistDoc, standardsShapeId } from './barModel'
+import { STANDARDS_BEND_TYPES } from './standardsBendTypes'
 
 const api = vi.hoisted(() => ({
   listJobs: vi.fn(), getJob: vi.fn(), createJob: vi.fn(), saveJob: vi.fn(), addRevision: vi.fn(), getRevision: vi.fn(), deleteJob: vi.fn(),
@@ -52,6 +53,21 @@ describe('FreestyleBuilder', () => {
     for (const t of ['Synthetic Builders', '10', '#3', '5-0', 'Verts', '18.80 lb']) expect(preview().getAllByText(t).length).toBeGreaterThan(0)
     type('Quantity', '20')
     expect(preview().getAllByText('37.60 lb').length).toBeGreaterThan(0)   // quantity -> weight, no export needed
+  })
+
+  it('offers every Standards bend type; one with no rule takes its own letters and a cut by hand', async () => {
+    await newJob()
+    type('Bar code', '4-60'); type('Quantity', '6'); type('Operation', 'bend')
+    const options = Array.from((screen.getByLabelText('Bend type') as HTMLSelectElement).options).map((o) => o.text)
+    for (const t of STANDARDS_BEND_TYPES) if (t.code !== '2') expect(options).toContain(`${t.code} - ${t.name}`)
+    expect(options.filter((o) => o.startsWith('2 - '))).toEqual(['2 - U bar (two 90° bends)'])     // type 2 is the U
+    type('Bend type', standardsShapeId('13'))
+    for (const k of ['B', 'C', 'D', 'K', 'O', 'R']) expect(screen.getByLabelText(k)).toBeTruthy()
+    type('B', '4-1 1/2'); type('C', '1-3'); type('Cut length (by hand)', '6-2')
+    const live = within(screen.getByLabelText('Live bar drawing'))
+    expect(live.getByText('Type 13')).toBeTruthy()
+    expect(live.getByText(/B 4-1 1\/2/)).toBeTruthy()
+    expect(screen.getByTestId('fs-entry-status').textContent).toBe('Needs review')
   })
 
   it('a U bar reveals only its dimensions and redraws as they are typed', async () => {
@@ -180,7 +196,10 @@ describe('Bar Entry keyboard screen', () => {
     expect(codes).toContain('#4 bar, Grade 60 (4-60) · catalog pending')
     expect(codes).toContain('#3 bar, Grade 60 (3-60)')                          // the confirmed code
     const types = Array.from((cell(1, 'bar type') as unknown as HTMLSelectElement).options).map((o) => o.text)
-    expect(types).toEqual(['Straight', 'L bar (type 1)', 'U bar (type 2)'])
+    expect(types.slice(0, 3)).toEqual(['Straight', 'L bar (type 1)', 'U bar (type 2)'])
+    // Owner 2026-11-28: every other bend type on the Standards chart follows (type 2 is the U).
+    expect(types).toContain('13 - 2-leg 90° L-bend with hook foot (legs in the form)')
+    expect(types).toHaveLength(3 + STANDARDS_BEND_TYPES.length - 1)
     set(1, 'qty', '4'); set(1, 'bar code', '4-60'); set(1, 'a/len', '1-0')
     set(1, 'bar type', '2')
     expect(cell(1, 'b').disabled).toBe(false); expect(cell(1, 'g').disabled).toBe(false)
@@ -190,6 +209,13 @@ describe('Bar Entry keyboard screen', () => {
     // Enter skips the columns a type does not use.
     set(1, 'bar type', ''); enter(1, 'a/len')
     expect(document.activeElement).toBe(cell(1, 'unit'))
+  })
+
+  it('a Standards bend type can be picked in the grid; its legs go in the form', async () => {
+    await openJob()
+    set(1, 'qty', '4'); set(1, 'bar code', '4-60'); set(1, 'bar type', standardsShapeId('13'))
+    expect((cell(1, 'bar type') as unknown as HTMLSelectElement).value).toBe(standardsShapeId('13'))
+    for (const c of ['a/len', 'b', 'g']) expect(cell(1, c).disabled).toBe(true)
   })
 
   it('finishing four rows clears the screen and shows four fresh rows', async () => {

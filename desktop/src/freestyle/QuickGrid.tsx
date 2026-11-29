@@ -7,13 +7,16 @@
 // above shows the selected one in full. Approval stays in the form.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  type Bar, type EvaluatedBar, type ShapeId, SHAPES, STATUS_LABEL, barCodeOptions, evaluateBar, formatShop, formatWeight,
+  type Bar, type EvaluatedBar, type ShapeId, SHAPES, SHAPE_ORDER, STATUS_LABEL, barCodeOptions, evaluateBar, formatShop, formatWeight,
+  specFor,
 } from './barModel'
 
 export const ROWS_PER_SCREEN = 4
 
-/** What the TY column accepts: blank or S = straight, 1 or L = L bar, 2 or U = U bar. */
+/** What the TY column accepts: blank or S = straight, 1 or L = L bar, 2 or U = U bar, or a
+ *  Standards bend type picked from the list (its legs go in the form: the grid has A, B, G only). */
 export function parseType(text: string): { operation: Bar['operation']; shape: ShapeId } | null {
+  if (SHAPES[text.trim()]?.standards) return { operation: 'bend', shape: text.trim() }
   const t = text.trim().toUpperCase()
   if (t === '' || t === 'S') return { operation: 'shear', shape: 'straight' }
   if (t === '1' || t === 'L') return { operation: 'bend', shape: 'L' }
@@ -22,6 +25,7 @@ export function parseType(text: string): { operation: Bar['operation']; shape: S
 }
 export function typeText(b: Bar): string {
   if (b.operation === 'shear') return ''
+  if (SHAPES[b.shape]?.standards) return b.shape
   return b.shape === 'L' ? '1' : b.shape === 'U' ? '2' : b.shape === 'ring' ? 'R' : ''
 }
 
@@ -34,6 +38,9 @@ const TYPE_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'Straight' },
   { value: '1', label: 'L bar (type 1)' },
   { value: '2', label: 'U bar (type 2)' },
+  // Every other bend type on the Standards chart (owner 2026-11-28). Cut by hand, legs in the form.
+  ...SHAPE_ORDER.filter((id) => SHAPES[id].standards)
+    .map((id) => ({ value: id, label: `${SHAPES[id].bendType} - ${SHAPES[id].name} (legs in the form)` })),
 ]
 const CODE_OPTIONS = barCodeOptions()
 /** Screen-reader / test names for the cells (stable, short). */
@@ -41,12 +48,15 @@ const ARIA: Record<Col, string> = { qty: 'qty', code: 'bar code', type: 'bar typ
 type Cell = HTMLInputElement | HTMLSelectElement
 const pick = (el: Cell | null | undefined) => { el?.focus(); if (el instanceof HTMLInputElement) el.select() }
 
-const specOf = (b: Bar | null) => SHAPES[!b || b.operation === 'shear' ? 'straight' : b.shape === 'straight' ? 'U' : b.shape]
-/** A dimension column applies only when the row's bar type has that leg. */
+const specOf = (b: Bar | null) => specFor(b)
+/** A dimension column applies only when the row's bar type has that leg. A Standards
+ *  type's legs are not A / B / G in general, so they are entered in the form. */
 function applies(col: Col, b: Bar | null, typed: string): boolean {
-  if (col !== 'd1' && col !== 'd2') return true
+  if (col !== 'd0' && col !== 'd1' && col !== 'd2') return true
   const parsed = parseType(typed)
   const spec = parsed ? SHAPES[parsed.shape] : specOf(b)
+  if (spec.standards) return false
+  if (col === 'd0') return true
   return spec.dims.length > (col === 'd1' ? 1 : 2)
 }
 
@@ -99,10 +109,12 @@ export default function QuickGrid({ bars, selected, onSelect, onPatch, onCreate 
     setTypeDraft((d) => ({ ...d, [key]: text }))
     const parsed = parseType(text)
     if (!parsed) return
-    // Carry the typed lengths across by column when the type changes.
+    // Carry the typed lengths across by column when the type changes; into a
+    // Standards type, by letter (its legs are lettered from the chart, not A / B / G).
     const from = specOf(b), to = SHAPES[parsed.shape]
     const dims: Record<string, string> = {}
-    to.dims.forEach((d, i) => { const k = from.dims[i]?.key; if (k && b?.dims[k]) dims[d.key] = b.dims[k] })
+    if (to.standards) to.dims.forEach((d) => { if (b?.dims[d.key]) dims[d.key] = b.dims[d.key] })
+    else to.dims.forEach((d, i) => { const k = from.dims[i]?.key; if (k && b?.dims[k]) dims[d.key] = b.dims[k] })
     write(row, { ...parsed, dims })
   }
 
