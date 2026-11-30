@@ -20,6 +20,17 @@ import type { ReviewRowIn, ShopBarIn } from '../api'
 import { getJobFeedback, setJobFeedback } from '../proApi'
 import BarlistTable from './BarlistTable'
 import PlanViewer from './PlanViewer'
+import StudioViewer from '../takeoff/studio/StudioViewer'
+import type { StudioHandle, StudioStatus } from '../takeoff/studio/StudioViewer'
+import StudioFrame from '../takeoff/studio/StudioFrame'
+import type { FrameGroup, FrameTone } from '../takeoff/studio/StudioFrame'
+import ZoomCheck from '../takeoff/studio/ZoomCheck'
+import { FRAME_ICONS } from '../takeoff/studio/frameIcons'
+import { guardLeave, leaveCheckActive } from '../takeoff/studio/leaveGuard'
+import { getMarkedCopies } from '../takeoff/studio/studioApi'
+import type { MarkedCopies } from '../takeoff/studio/studioApi'
+import { sentText } from '../takeoff/studio/studioText'
+import { MARKUP_BUNDLE_URL, markupBundleUsable } from '../takeoff/studio/config'
 import SheetSidebar from './SheetSidebar'
 import { buildSheetList, sheetContext, stepSheet } from '../lib/sheets'
 import type { Calibration, Size } from '../lib/planCoords'
@@ -226,14 +237,29 @@ function rowCitesRef(r: ProRow, ref: string): boolean {
   return cellStr(r.GoverningDetailRef) === ref || cellStr(r.PlanViewRef) === ref
 }
 
+// PDF Studio answered for a job in this tab, so the next job's frame shows at
+// once instead of after its own probe (which still decides).
+let studioSeenOn = false
+
+const readStudioView = () => new URL(window.location.href).searchParams.get('proView') === 'studio'
+function studioHref(studio: boolean): string {
+  const url = new URL(window.location.href)
+  if (studio) url.searchParams.set('proView', 'studio')
+  else url.searchParams.delete('proView')
+  return url.pathname + url.search + url.hash
+}
+
 // seedJobId: a PRO job started elsewhere (an order attachment sent to PRO) —
 // adopted on mount so the handoff lands straight in the results workspace.
-export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = null }: {
+export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = null, active = true }: {
   seedJobId?: string | null
   /** Bumped by the Takeoff jobs tray so asking for the same job again (after
    *  leaving it for a new upload) reopens it. */
   seedNonce?: number
   mascot?: string | null
+  /** Takeoff is the tool on screen (it stays mounted, hidden, behind the
+   *  others): its page-wide keys act only then. */
+  active?: boolean
 }) {
   const [backendOk, setBackendOk] = useState<boolean | null>(null)
   const [file, setFile] = useState<File | null>(null)
@@ -353,6 +379,138 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
   const [pageSizeByPage, setPageSizeByPage] = useState<Record<number, Size>>({})
   // Bumped to ask the viewer to centre on the selected row's evidence.
   const [focusNonce, setFocusNonce] = useState(0)
+
+  // ── PDF Studio as the drawing viewer (takeoff/studio) ─────────────────────
+  // On only when the PRO backend answers this job's marked-copies route (its
+  // switch CNSTRUCT_TAKEOFF_PDF_STUDIO) and this site has a PDF Studio bundle
+  // to frame. Off, or no answer: this screen is exactly what it was without
+  // PDF Studio, and without a bundle the backend is not even asked.
+  //   Before sending ("Sheets ready"): PDF Studio replaces the sheet viewer.
+  //   After sending: the pages, view only. A button, Backspace and the
+  //   browser's Back open the job's PDF Studio view, which is its own history
+  //   step (?proView=studio) with full access; the AI read the original, so
+  //   saves there never change the barlist.
+  const studioJobId = job?.job_id ?? null
+  const studioJobStatus = job?.status
+  const [studioProbe, setStudioProbe] = useState<{ jobId: string; copies: MarkedCopies | null } | null>(null)
+  const [studioTick, setStudioTick] = useState(0)
+  const [studioUsable] = useState(() => markupBundleUsable(MARKUP_BUNDLE_URL))
+  useEffect(() => {
+    if (!studioJobId || !studioUsable) return
+    let live = true
+    // A job that has shown PDF Studio keeps it: a failed re-read must not close an open drawing.
+    const settle = (copies: MarkedCopies | null) => {
+      if (!live) return
+      if (copies) studioSeenOn = true
+      setStudioProbe((prev) => (!copies && prev?.jobId === studioJobId && prev.copies ? prev : { jobId: studioJobId, copies }))
+    }
+    getMarkedCopies(studioJobId).then(settle, () => settle(null))
+    return () => { live = false }
+    // The status is here so the "sent" record is read again once the job goes to AI takeoff.
+  }, [studioJobId, studioJobStatus, studioTick, studioUsable])
+  const studioAnswer = studioProbe && studioProbe.jobId === studioJobId ? studioProbe : null
+  const studioOn = !!job && studioUsable && (studioAnswer ? studioAnswer.copies !== null : studioSeenOn)
+  const [studioView, setStudioView] = useState(readStudioView)
+  const studioViewRef = useRef(studioView)
+  useEffect(() => { studioViewRef.current = studioView })
+  // A sent job: its barlist is on screen.
+  const sentJobId = studioOn && job && rows ? job.job_id : null
+  const sentStudio = !!sentJobId && studioView
+  // PDF Studio is on screen: before sending, or a sent job's drawing reopened.
+  const inStudio = studioOn && !!job && ((job.status === 'rendered' && !rows) || sentStudio)
+  const studioRef = useRef<StudioHandle>(null)
+  // What PDF Studio last said (opened, saved, refused), shown in the job frame.
+  const [studioStatus, setStudioStatus] = useState<StudioStatus | null>(null)
+  // Zoom check: the sheet whose page picture is open over PDF Studio, or null (every way out of PDF Studio closes it).
+  const [zoomPage, setZoomPage] = useState<number | null>(null)
+  // Where the sent job's PDF Studio step is, to put it back when a Back/Forward out of it is refused.
+  const studioHereRef = useRef<{ href: string; state: unknown } | null>(null)
+  useEffect(() => {
+    studioHereRef.current = sentStudio ? { href: studioHref(true), state: window.history.state } : null
+  })
+  const allowedPopRef = useRef(false)
+  // Only while Takeoff is the tool on screen: behind another tool it stays as it is.
+  useEffect(() => {
+    if (!studioOn || !active) return
+    // Capture: a refused step must not reach the app's own Back/Forward handling.
+    const onPop = (e: PopStateEvent) => {
+      const next = readStudioView()
+      const here = studioHereRef.current
+      if (allowedPopRef.current) allowedPopRef.current = false
+      else if (studioViewRef.current && !next && here && leaveCheckActive()) {
+        // Back/Forward out of PDF Studio: stay (put its step back), ask about unsaved markups, then go.
+        e.stopImmediatePropagation()
+        window.history.pushState(here.state, '', here.href)
+        guardLeave(() => { allowedPopRef.current = true; window.history.back() })
+        return
+      }
+      setStudioView(next)
+      setZoomPage(null)
+    }
+    window.addEventListener('popstate', onPop, true)
+    return () => window.removeEventListener('popstate', onPop, true)
+  }, [studioOn, active])
+  // A sent job's pages always have its PDF Studio view one Back step behind them.
+  useEffect(() => {
+    if (!sentJobId || !active) return
+    if (studioView) {
+      // Back on screen after another tool: the address says what is shown.
+      if (!readStudioView()) window.history.replaceState(window.history.state, '', studioHref(true))
+      return
+    }
+    const st = { ...((window.history.state ?? {}) as Record<string, unknown>) }
+    if (st.studioBehind === sentJobId) return
+    delete st.studioBehind
+    window.history.replaceState(st, '', studioHref(true))
+    window.history.pushState({ ...st, studioBehind: sentJobId }, '', studioHref(false))
+  }, [sentJobId, studioView, active])
+  // Leaving a job (New Upload, another job) leaves its PDF Studio view too.
+  const lastStudioJobRef = useRef<string | null>(null)
+  useEffect(() => {
+    const prev = lastStudioJobRef.current
+    lastStudioJobRef.current = studioJobId
+    if (!prev || prev === studioJobId || !readStudioView()) return
+    window.history.replaceState(window.history.state, '', studioHref(false))
+    setStudioView(false)
+  }, [studioJobId])
+  function openStudioView() {
+    if (!sentJobId || studioView) return
+    if ((window.history.state as Record<string, unknown> | null)?.studioBehind === sentJobId) {
+      window.history.back()
+      return
+    }
+    window.history.pushState(window.history.state, '', studioHref(true))
+    setStudioView(true)
+  }
+  /** Takeoff Results: back to the pages, after PDF Studio is asked about unsaved markups. */
+  function openPagesView() {
+    if (!sentJobId) return
+    guardLeave(() => {
+      window.history.pushState({ ...((window.history.state ?? {}) as Record<string, unknown>), studioBehind: sentJobId },
+        '', studioHref(false))
+      setStudioView(false)
+      setZoomPage(null)
+    })
+  }
+  // Backspace outside a text box, on the sent job's pages: back to PDF Studio.
+  useEffect(() => {
+    if (!sentJobId || studioView || !active) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Backspace' || e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+      e.preventDefault()
+      openStudioView()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sentJobId, studioView, active])
+  async function openZoomCheck() {
+    const total = Number(job?.page_count ?? 0)
+    const shown = await studioRef.current?.currentPage() ?? null
+    setZoomPage(shown !== null && (total < 1 || shown <= total) ? shown : 1)
+  }
   // Structure/detail regions from the job's audit record. Context layer only.
   const [auditRecords, setAuditRecords] = useState<unknown>(null)
   // Sheet-list collapse, remembered for the session so it survives navigating
@@ -1552,6 +1710,58 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
 
       {inWorkspace && job && (
         <>
+          {studioOn ? (() => {
+            // The job frame in PDF Studio's look: one ribbon row, on PDF Studio and above the pages.
+            const st = job.status
+            const status: { text: string; tone: FrameTone } = st === 'rendered' ? { text: 'Sheets ready', tone: 'ready' }
+              : st === 'queued' || st === 'processing' ? { text: extracting ? 'AI takeoff running' : 'Preparing sheets', tone: 'busy' }
+                : st === 'completed' ? { text: sentStudio ? 'Sent to AI takeoff' : 'Barlist ready', tone: 'done' }
+                  : st === 'failed' ? { text: 'Failed', tone: 'failed' } : { text: String(st), tone: 'done' }
+            const takeoff: FrameGroup = { label: 'Takeoff', large: [
+              // Generate Barlist first asks PDF Studio about unsaved markups (the same check as leaving it).
+              ...(st === 'rendered' ? [{ key: 'generate', label: busy ? 'Generating…' : 'Generate Barlist', icon: FRAME_ICONS.generate,
+                onClick: () => guardLeave(() => { setZoomPage(null); void onGenerateBarlist() }), disabled: busy || saving, primary: true,
+                title: 'Read these sheets and produce a barlist. This is the step that uses AI credits.' }] : []),
+              ...(sentStudio ? [{ key: 'results', label: 'Takeoff Results', icon: FRAME_ICONS.results,
+                onClick: openPagesView, primary: true, title: 'Back to the barlist and the pages' }] : []),
+              ...(sentJobId && !studioView ? [{ key: 'studio', label: 'Back to PDF Studio', icon: FRAME_ICONS.studio,
+                onClick: openStudioView, title: "Open this job's drawing in PDF Studio (Backspace)" }] : []),
+            ] }
+            const view: FrameGroup = { label: 'View', large: inStudio ? [{ key: 'zoom', label: 'Zoom Check', icon: FRAME_ICONS.zoom,
+              onClick: () => { void openZoomCheck() },
+              title: 'A sharp close-up of the sheet picture, view only. Use it when PDF Studio looks soft zoomed in.' }] : [] }
+            const fileGroup: FrameGroup = { label: 'File', small: [
+              ...(st === 'completed' ? [{ key: 'refresh', label: 'Refresh', icon: FRAME_ICONS.refresh, onClick: refreshJob,
+                disabled: busy || saving }] : []),
+              { key: 'new', label: 'New Upload', icon: FRAME_ICONS.upload, onClick: () => guardLeave(() => { setZoomPage(null); reset() }),
+                disabled: busy && !(extracting && (st === 'queued' || st === 'processing')),
+                title: extracting && busy ? 'The barlist keeps generating on the server. Find it again under Takeoff jobs.' : undefined },
+            ] }
+            const sentLine = sentText(studioAnswer?.copies ?? null)
+            const said = inStudio && studioStatus?.tone === 'info' ? studioStatus.text : null
+            const note = sentStudio ? ["Sent to AI takeoff. Changes here don't change the barlist.", sentLine, said]
+              : sentJobId ? [sentLine] : [said]
+            // Errors show as a PDF Studio-style bar inside the frame while it is open.
+            const alert = !inStudio ? null
+              : error ? { text: error, onDismiss: () => setError(null) }
+                : studioStatus?.tone === 'error' ? { text: studioStatus.text, onDismiss: () => setStudioStatus(null) } : null
+            const sheetPages = Array.from({ length: Math.max(1, Number(job.page_count ?? 0)) }, (_, i) => i + 1)
+            return (
+              <StudioFrame filename={job.filename || file?.name || 'bid PDF'} sub={`Job ${job.job_id} · ${modelLabel(job.model)}`}
+                status={status} groups={[takeoff, view, fileGroup]} note={note} alert={alert}>
+                {inStudio && (
+                  <>
+                    <StudioViewer key={job.job_id} ref={studioRef} jobId={job.job_id} filename={job.filename ?? null}
+                      onStatus={setStudioStatus} onSaved={() => setStudioTick((n) => n + 1)} />
+                    {zoomPage !== null && (
+                      <ZoomCheck src={sheetImageUrl(zoomPage)} page={zoomPage} pages={sheetPages}
+                        onPage={setZoomPage} onClose={() => setZoomPage(null)} onRetryLoad={refreshJobToken} />
+                    )}
+                  </>
+                )}
+              </StudioFrame>
+            )
+          })() : (
           <div className="pro-source-bar">
             <div className="pro-source-meta">
               <div className="pro-source-name">{job.filename || file?.name || 'bid PDF'}</div>
@@ -1582,6 +1792,7 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
               New upload
             </button>
           </div>
+          )}
 
           {(job.status === 'queued' || job.status === 'processing') && (
             <div className="pro-panel pro-progress">
@@ -1638,11 +1849,11 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
             </div>
           )}
 
-          {error && <div className="alert error">{error}</div>}
-          {rows && <EngineReviewPanel items={engineReview} hasBars={rows.length > 0} />}
+          {error && !inStudio && <div className="alert error">{error}</div>}
+          {rows && !sentStudio && <EngineReviewPanel items={engineReview} hasBars={rows.length > 0} />}
           {/* PRO engineering clearance approval. The backend decides what is released; after
               every decision the rows are reloaded so the table and exports show its answer. */}
-          {rows && job && (
+          {rows && job && !sentStudio && (
             <ClearanceApprovalPanel key={job.job_id} jobId={job.job_id} rowsVersion={rows}
               onRowsChanged={() => refreshRows(job.job_id)} />
           )}
@@ -1657,7 +1868,7 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
               workspace has no data to show, so this is the sheet viewer on its
               own — page through the set, decide what is worth reading, then
               press Generate Barlist. */}
-          {job.status === 'rendered' && !rows && (
+          {!studioOn && job.status === 'rendered' && !rows && (
             <div className="pro-panel">
               <div className="pro-sheets-ready mono">
                 {job.page_count ?? 0} sheet{(job.page_count ?? 0) === 1 ? '' : 's'} ready.
@@ -1703,7 +1914,7 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
             </div>
           )}
 
-          {rows && (
+          {rows && !sentStudio && (
             <>
               <div className="pro-tiles">
                 <div className="pro-tile">
@@ -1885,6 +2096,8 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
                         page={activePage}
                         loadingLabel={`Loading sheet ${activePage} of ${docPages.length}…`}
                       onRetryLoad={refreshJobToken}
+                        // Sent to AI takeoff: the pages are view only (PDF Studio is where markup happens).
+                        readOnly={studioOn}
                         calibration={calByPage[activePage] ?? null}
                         onCalibrationChange={setPageCalibration}
                         pageScale={scaleByPage[activePage] ?? null}

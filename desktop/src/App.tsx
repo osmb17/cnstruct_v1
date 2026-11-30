@@ -61,6 +61,7 @@ import StandardRefSlice from './components/StandardRefSlice'
 import ModeSwitch, { type AppMode } from './components/ModeSwitch'
 import { toolLaunchers } from './lib/toolLaunchers'
 import CnstructPro from './components/CnstructPro'
+import { guardLeave } from './takeoff/studio/leaveGuard'
 import { ProJobToasts, useProJobs } from './components/ProJobsTray'
 import CutPlanner from './components/CutPlanner'
 import { IS_LAYOUT_PREVIEW } from './lib/runtime'
@@ -415,10 +416,14 @@ export default function App() {
   // Bumped per tray request so reopening the job last seeded still reopens it.
   const [proSeedNonce, setProSeedNonce] = useState(0)
   function openProJob(jobId: string) {
-    setProSeedJobId(jobId)
-    setProSeedNonce((n) => n + 1)
-    setShowOrders(false)
-    changeMode('pro')
+    // An open PDF Studio in Takeoff is asked about unsaved markups first
+    // (runs at once when none is open).
+    guardLeave(() => {
+      setProSeedJobId(jobId)
+      setProSeedNonce((n) => n + 1)
+      setShowOrders(false)
+      changeMode('pro')
+    })
   }
 
   // Review & correct (Dane's correction flywheel): edit the generated barlist
@@ -1804,7 +1809,8 @@ export default function App() {
 
       {proMounted && (
         <div hidden={mode !== 'pro'} style={{ display: mode === 'pro' ? 'contents' : 'none' }}>
-          <CnstructPro seedJobId={proSeedJobId} seedNonce={proSeedNonce} mascot={mascot} />
+          <CnstructPro seedJobId={proSeedJobId} seedNonce={proSeedNonce} mascot={mascot}
+            active={mode === 'pro' && !showFrontDesk && !showFreestyle} />
         </div>
       )}
 
