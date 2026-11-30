@@ -20,5 +20,8 @@ export const FRAME_ICONS = {
   refresh: svg(<><path d="M19.5 12A7.5 7.5 0 1 1 17.3 6.7" /><path d="M19.5 3.5v4h-4" /></>),
   // A magnifier over the sheet: the close-up.
   zoom: svg(<><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5.5 5.5" /><path d="M10.5 8v5M8 10.5h5" /></>),
+  // Corners pushed out / pulled in: full screen and back.
+  full: svg(<><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></>),
+  exitFull: svg(<><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></>),
   upload: svg(<><path d="M12 15.5v-11M8 8.5l4-4 4 4" /><path d="M4.5 14.5v5h15v-5" /></>),
 }

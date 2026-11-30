@@ -200,3 +200,14 @@
 .sf-zoom-note { color: var(--sf-text-2); margin-right: auto; }
 .sf-zoom-body { flex: 1; min-height: 0; overflow: auto; padding: 8px; }
 .sf-zoom-body .plan-canvas { height: calc(100vh - 70px); min-height: 0; }
+
+/* Full Screen (ours): the frame fills the window, or the screen when the
+   browser's full screen is on; PDF Studio takes everything under the ribbon. */
+.studio-frame.is-full {
+  position: fixed; inset: 0; z-index: 1000; margin: 0; border: 0;
+  display: flex; flex-direction: column;
+}
+.studio-frame.is-full:fullscreen { width: 100vw; height: 100vh; }
+.studio-frame.is-full:-webkit-full-screen { width: 100vw; height: 100vh; }
+.studio-frame.is-full .sf-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.studio-frame.is-full .sf-studio { flex: 1; height: auto; min-height: 0; }
