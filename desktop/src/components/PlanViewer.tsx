@@ -58,6 +58,13 @@ interface Props {
   onMarkupDelete?: (id: string) => void
   onClearPage?: (page: number) => void
   /**
+   * View only (the job was sent to AI takeoff, or this is the zoom check).
+   * Pan, select, zoom, fit and the AI evidence stay; markup, measuring,
+   * calibration, scale and "clear page" are gone, and existing markup cannot
+   * be picked, edited or deleted. Old markup still shows when there is any.
+   */
+  readOnly?: boolean
+  /**
    * AI evidence for this JOB (filtered to `page` internally). These come from
    * provenance the extraction already recorded — links with no coordinates are
    * simply not drawn; nothing here is inferred from text.
@@ -143,7 +150,7 @@ const HIT_SLOP_SCREEN_PX = 6
 export default function PlanViewer({
   src, page, alt, calibration, onCalibrationChange,
   pageScale = null, onScaleEntry, pxPerPaperInch = null,
-  markups = [], onMarkupCreate, onMarkupUpdate, onMarkupDelete, onClearPage,
+  markups = [], onMarkupCreate, onMarkupUpdate, onMarkupDelete, onClearPage, readOnly = false,
   evidence = [], structures = [], selectedEntityId = null, onEvidenceSelect, onDrawingPoint, focusNonce = 0,
   children, onPageSize, loadingLabel, onRetryLoad,
 }: Props) {
@@ -378,7 +385,7 @@ export default function PlanViewer({
     const p = clampToPage(raw, pageSize)
 
     if (tool === 'select') {
-      const hit = pickMarkup(pageMarkups, p, HIT_SLOP_SCREEN_PX / tf.scale)?.id ?? null
+      const hit = readOnly ? null : pickMarkup(pageMarkups, p, HIT_SLOP_SCREEN_PX / tf.scale)?.id ?? null
       setSelectedId(hit)
       if (!hit) onDrawingPoint?.(page, p)
       return
@@ -578,7 +585,7 @@ export default function PlanViewer({
           rows on a narrow pane and ate the sheet's vertical space. */}
       <div className="plan-rail">
         <div className="plan-tools">
-          {TOOLS.map(([t, label, title]) => (
+          {TOOLS.filter(([t]) => !readOnly || t === 'pan' || t === 'select').map(([t, label, title]) => (
             <button
               key={t}
               className={`plan-tool${tool === t ? ' is-active' : ''}`}
@@ -619,8 +626,11 @@ export default function PlanViewer({
                   'Structure/detail regions the extraction recorded. Context only — not bar evidence.'] as
                   [keyof LayerVisibility, string, string]]
               : []),
-            ['userMarkup', 'Markup', 'Your rectangles, points and notes'],
-            ['measurements', 'Measurements', 'Distances, areas and counts'],
+            // View only: these switches show only when the page still has old markup.
+            ...(!readOnly || pageMarkups.length
+              ? [['userMarkup', 'Markup', 'Your rectangles, points and notes'],
+                  ['measurements', 'Measurements', 'Distances, areas and counts']] as [keyof LayerVisibility, string, string][]
+              : []),
           ] as [keyof LayerVisibility, string, string][]).map(([k, label, title]) => (
             <button key={k} className={`plan-layer${layers[k] ? ' is-on' : ''}`} title={title}
               onClick={() => setLayers((p) => ({ ...p, [k]: !p[k] }))}>
@@ -628,7 +638,7 @@ export default function PlanViewer({
             </button>
           ))}
         </div>
-        <div className="plan-scale-state">
+        {!readOnly && <div className="plan-scale-state">
           {calibration ? (
             <span className={`plan-cal ${pageScale?.status === 'suggested' ? 'suggested' : 'ok'}`}
               title={`${formatFeetInches(calibration.refInches)} over ${Math.round(calibration.refPagePx)} page px`}>
@@ -672,7 +682,7 @@ export default function PlanViewer({
               <button className="plan-clear-page" onClick={() => setConfirmClear(true)}>clear page</button>
             </span>
           )}
-        </div>
+        </div>}
       </div>
 
       <div
@@ -978,7 +988,7 @@ export default function PlanViewer({
         )}
 
         {/* Selected-markup actions */}
-        {selected && !noteDraft && (
+        {selected && !noteDraft && !readOnly && (
           <div className="plan-sel-actions"
             onPointerDown={(e) => e.stopPropagation()}>
             <span className="mono">
