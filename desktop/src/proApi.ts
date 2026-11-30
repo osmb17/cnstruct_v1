@@ -531,7 +531,11 @@ export async function getProSheets(jobId: string): Promise<ProSheetIdentity[]> {
 export async function getProRows(
   jobId: string,
 ): Promise<{ total: number; rows: ProRow[]; engine_review?: ProEngineReview[] }> {
-  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows`, { headers: await proHeaders() })
+  // no-store: the backend applies clearance approvals when it serves rows, so a
+  // cached copy could show a cut as withheld after release, or released after withdrawal.
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/rows`, {
+    headers: await proHeaders(), cache: 'no-store',
+  })
   if (!res.ok) throw await proError(res)
   return res.json() as Promise<{ total: number; rows: ProRow[]; engine_review?: ProEngineReview[] }>
 }
@@ -858,4 +862,178 @@ export async function clearProCalibration(jobId: string, page: number): Promise<
     { method: 'DELETE', headers: await proHeaders() },
   )
   if (!res.ok) throw await proError(res)
+}
+
+// ── Engineering clearance approval ──────────────────────────────────────────
+// Contract: VistaProgram docs/CLEARANCE_APPROVAL.md. A cage vertical /
+// longitudinal whose end clearance is not on the drawing runs on the engine's
+// default and its cut is withheld. An authorized reviewer approves the actual
+// clearance value; the backend re-runs the engine and decides whether the cut
+// is released. Nothing here decides that, and no request carries a reviewer
+// identity: the backend takes it from the verified session.
+
+export type ProClearanceSource = 'drawing' | 'company_default' | 'unresolved' | 'inferred'
+export type ProClearanceFieldState = 'stated' | 'missing' | 'approved' | 'superseded' | 'revoked'
+export type ProClearanceField =
+  | 'top_clear_in' | 'bot_clear_in'                          // end clearances (inches)
+  | 'spiral_end_turns'                                       // spiral finishing turns each end (turns)
+  | 'brace_leg_in' | 'brace_count'                           // rack braces (inches, bars)
+
+/** How a held value is decided: type a value in range, pick one shown option, or confirm the one shown. */
+export type ProHeldKind = 'enter' | 'choose' | 'confirm'
+
+export interface ProHeldOption {
+  value: number
+  /** drawing = printed on the drawing; shop_convention = Vista's confirmed rule; shop_default = shown estimate. */
+  source: 'drawing' | 'shop_convention' | 'shop_default' | string
+  label: string
+  rule_id?: string | null
+  class?: string | null
+  evidence?: string | null
+}
+
+export interface ProClearanceDimension {
+  field: string
+  value: number | string | null
+  class?: string | null
+  source: ProClearanceSource
+  authority?: string | null
+  verbatim?: string | null
+  source_ref?: string | null
+  needs_approval?: boolean
+  state?: ProClearanceFieldState
+  engine_default_in?: number
+  head_id?: number | null
+  approved_value_in?: number | null
+  decided_by?: string | null
+  decided_at?: string | null
+  /** Held-value fields (spiral turns, brace legs / count). Clearances carry them too. */
+  label?: string
+  kind?: ProHeldKind
+  unit?: 'in' | 'turns' | 'bars' | string
+  min?: number
+  max?: number
+  options?: ProHeldOption[]
+  value_origin?: string | null
+  rule_id?: string | null
+  why?: string | null
+  printed?: { value: number | null; class?: string | null; evidence?: string | null } | null
+}
+
+export interface ProClearanceItem {
+  structure_key: string
+  structure_ref: string | null
+  structure_label: string | null
+  page_number: number | null
+  family: string
+  family_label: string
+  row_idx: number | null
+  bar: { mark: string | null; size: string | null; quantity: number | null; shape: string }
+  estimated_length: string | null
+  /** The cage extent a clearance is measured from; null for spiral / brace items. */
+  extent: ProClearanceDimension | null
+  clearances: ProClearanceDimension[]
+  /** `approximate`: the drawing texts recorded for a row the extraction could not tie to one place. */
+  evidence: { text: string | null; bbox: string | null; page: number | null; review_reasons: string[]; approximate?: string[] }
+  other_restrictions: string[]
+  calc_fingerprint: string
+  drawing_revision: string | null
+  /** The backend's verdict. `released` is the ONLY thing that means a cut is approved. */
+  outcome: { released: boolean; cut_length: string | null; cut_length_in: number | null; blockers: string[] }
+}
+
+export interface ProClearanceDecision {
+  id: number
+  job_id: string
+  structure_key: string
+  family: string
+  field: ProClearanceField
+  action: 'approve' | 'revoke'
+  value_in: number | null
+  reason: string
+  reviewer_id: string
+  reviewer_kind: string
+  decided_at: string
+  calc_fingerprint: string
+  drawing_revision: string
+  /** JSON: what the reviewer was shown when deciding (value, source, the drawing's words). Empty on a withdrawal or an older decision. */
+  original_evidence?: string | null
+}
+
+export interface ProClearanceState {
+  job_id: string
+  items: ProClearanceItem[]
+  history: ProClearanceDecision[]
+  can_approve: boolean
+  reviewer: { id: string; kind: string } | null
+  limits: { min_in: number; max_in: number; engine_default_in: number }
+}
+
+export interface ProClearanceResult extends ProClearanceState {
+  decision: ProClearanceDecision
+  /** false = this request_id was already recorded; nothing new was written. */
+  created: boolean
+}
+
+/**
+ * Clearance approvals for a job, or null when the backend has no such endpoint
+ * (a PRO release from before the approval API): the panel then stays hidden
+ * instead of breaking the review screen. Never cached.
+ */
+export async function getProClearanceApprovals(jobId: string): Promise<ProClearanceState | null> {
+  const res = await fetch(
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/clearance-approvals`,
+    { headers: await proHeaders(), cache: 'no-store' },
+  )
+  if (res.status === 404 || res.status === 405) return null
+  if (!res.ok) throw await proError(res)
+  // Anything that is not the contract's shape (a proxy page, another service
+  // answering 200) is treated as "no approval API here", never rendered.
+  const body = await res.json().catch(() => null) as Partial<ProClearanceState> | null
+  if (!body || !Array.isArray(body.items) || !Array.isArray(body.history) || !body.limits) return null
+  return body as ProClearanceState
+}
+
+/** Fields of an approval request. There is deliberately no reviewer field. */
+export interface ProClearanceApproveBody {
+  structure_key: string
+  family: string
+  field: ProClearanceField
+  value_in: number | null
+  confirm_value_in: number | null
+  /** The cage the reviewer ticked, or '' when they did not confirm it. */
+  confirm_structure_ref: string
+  reason: string
+  /** The calculation and the latest decision the reviewer was shown. */
+  calc_fingerprint: string
+  expected_head_id: number | null
+  /** One per decision; resending the same id never records twice. */
+  request_id: string
+}
+
+export async function approveProClearance(jobId: string, body: ProClearanceApproveBody): Promise<ProClearanceResult> {
+  const res = await fetch(
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/clearance-approvals`,
+    { method: 'POST', headers: await proHeaders({ 'content-type': 'application/json' }), body: JSON.stringify(body) },
+  )
+  if (!res.ok) throw await proError(res)
+  return res.json() as Promise<ProClearanceResult>
+}
+
+export interface ProClearanceRevokeBody {
+  structure_key: string
+  family: string
+  field: ProClearanceField
+  reason: string
+  expected_head_id: number | null
+  request_id: string
+}
+
+export async function revokeProClearance(jobId: string, body: ProClearanceRevokeBody): Promise<ProClearanceResult> {
+  const res = await fetch(
+    `${PRO_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/clearance-approvals/revoke`,
+    { method: 'POST', headers: await proHeaders({ 'content-type': 'application/json' }), body: JSON.stringify(body) },
+  )
+  if (!res.ok) throw await proError(res)
+  return res.json() as Promise<ProClearanceResult>
 }

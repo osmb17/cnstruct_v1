@@ -40,6 +40,7 @@ import { EvidenceLookupResult, EvidenceStatusPanel } from './EvidenceReview'
 import type { LookupState } from './EvidenceReview'
 import type { PagePoint } from '../lib/planCoords'
 import EngineReviewPanel from './EngineReviewPanel'
+import ClearanceApprovalPanel from './ClearanceApprovalPanel'
 import ProModelNotice from './ProModelNotice'
 import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
@@ -1043,9 +1044,23 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
     setError(null)
     try {
       const title = (job.filename || 'CnstructPRO').replace(/\.pdf$/i, '')
-      // Rows already carry every saved override, so the gold CSV is simply the
-      // corrected list under a GOLD title — review it, then export.
-      await downloadBarsExport(format, rows.map(rowToShopBar), gold ? `${title} GOLD` : title, {
+      // Re-read the rows from the backend first: a clearance approval or withdrawal
+      // (here, in another tab, or by another reviewer) changes which cuts are released,
+      // and the file must match the backend's fabrication status, not this screen's copy.
+      // Rows carry every saved override, so the gold CSV is simply the corrected
+      // list under a GOLD title — review it, then export.
+      const fresh = await refreshRows(job.job_id)
+      // A shop barlist goes out only when every cut is released. Classic refuses a row with
+      // no length anyway; this names the held marks instead of showing a length parse error.
+      const noCut = fresh.filter((r) => !cellStr(r.CutLengthFinal) && !cellStr(r.CutLength))
+        .map((r) => cellStr(r.BarMark) || '(no mark)')
+      if (noCut.length > 0) {
+        setError(`Not exported: ${noCut.length === 1 ? `mark ${noCut[0]} has` : `marks ${noCut.join(', ')} have`} `
+          + 'no released cut length (held for a reviewer, or not calculated). A shop barlist goes out only when '
+          + 'every cut is released: decide the held rows above, then export.')
+        return
+      }
+      await downloadBarsExport(format, fresh.map(rowToShopBar), gold ? `${title} GOLD` : title, {
         Project: title,
         'Job #': job.job_id,
       })
@@ -1625,6 +1640,12 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
 
           {error && <div className="alert error">{error}</div>}
           {rows && <EngineReviewPanel items={engineReview} hasBars={rows.length > 0} />}
+          {/* PRO engineering clearance approval. The backend decides what is released; after
+              every decision the rows are reloaded so the table and exports show its answer. */}
+          {rows && job && (
+            <ClearanceApprovalPanel key={job.job_id} jobId={job.job_id} rowsVersion={rows}
+              onRowsChanged={() => refreshRows(job.job_id)} />
+          )}
           {notice && (
             <div className="alert notice">
               {notice}
