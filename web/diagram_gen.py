@@ -12489,14 +12489,14 @@ _G2_TOP_CC_ZONES = {
 
 
 # The Top is the same box (Waldo 2026-09-25), so it shares the Expanded
-# sections -- except F-F. Dane, 2026-11-10: H-H applies to both Tops, G-G to
-# the Expanded Top only, and F-F applies to both but needs NO shop drawing.
-# The F-F renderer is untouched; putting the page back is re-adding
-#   ("Section F-F (D72B)", _exp_top_page(_sect_g2_expanded_sheet)),
+# sections. Dane, 2026-11-10: H-H on both Tops, G-G on the Expanded Top only.
+# F-F was dropped then ("no shop drawing") and put back 2026-11-30 (owner):
+# the export prints every cut the standard plan marks (C, H, G, F).
 _SECTION_VIEW_FN["G2 Expanded Inlet Top"] = [
     ("Section C-C (D72B)", _exp_top_page(_sect_g2_cc_sheet, top=True)),
     ("Section H-H (D72B)", _exp_top_page(_sect_hh_sheet)),
     ("Section G-G (D72B)", _exp_top_page(_sect_g_gg_sheet)),
+    ("Section F-F (D72B)", _exp_top_page(_sect_g2_expanded_sheet)),
 ]
 
 # G2 Inlet Top is the same box as G2 Inlet (Waldo 2026-09-28), so it gets the
