@@ -6248,6 +6248,7 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   position: fixed; inset: 0; top: var(--cn-topbar-bottom, 0px); z-index: 45; overflow-y: auto;
   background: var(--cn-app-bg, #efeeea); color: var(--cn-ink, #1a1a1a); font-family: var(--cn-font-app, system-ui);
 }
+.history-page:focus { outline: none; }
 .history-page-inner { max-width: 1180px; margin: 0 auto; padding: 18px 24px 48px; }
 .history-page-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .history-page-head h1 { margin: 0; font-size: 1.15rem; font-weight: 600; letter-spacing: 0.01em; }
@@ -6297,7 +6298,9 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .history-name-sub { display: block; font-size: 0.76rem; color: var(--cn-ink-secondary, #4a4a4a); }
 .history-when, .history-info { color: var(--cn-ink-secondary, #4a4a4a); white-space: nowrap; }
 .history-info .pro-job-bar { width: 140px; }
-.history-page-table .history-actions { justify-content: flex-end; }
+/* A real table cell (not flex), so the row line runs straight through the buttons. */
+.history-page-table td.history-actions { display: table-cell; text-align: right; white-space: nowrap; vertical-align: middle; }
+.history-page-table td.history-actions > * + * { margin-left: 6px; }
 /* A name that can be changed where it stands: plain text until clicked. */
 .history-edit {
   appearance: none; display: inline-block; max-width: 100%; margin: -2px -5px; padding: 1px 4px; text-align: left;

@@ -293,8 +293,16 @@ export default function HistoryPage({ entries, currentId = null, onOpen, onDelet
     : tab === 'barEntry' ? 'No barlists yet. Barlists typed in Bar Entry are saved here.'
     : 'Nothing here yet. Your saved work from every tool shows up on this page.'
 
+  // The screen underneath stays mounted. Take the keyboard on opening, so typing
+  // never lands in a field that is hidden behind this page.
+  const pageRef = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    const el = pageRef.current
+    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
+  }, [])
+
   return (
-    <section className="history-page" role="region" aria-label="History">
+    <section className="history-page" role="region" aria-label="History" tabIndex={-1} ref={pageRef}>
       <div className="history-page-inner">
         <header className="history-page-head">
           <h1>History</h1>
