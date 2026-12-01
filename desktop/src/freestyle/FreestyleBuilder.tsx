@@ -12,7 +12,7 @@ import {
 } from './barModel'
 import { drawBar } from './barDrawing'
 import { PAGE, layoutDocument } from './layout'
-import { buildCsv, buildPdf, download } from './exporters'
+import { downloadCsv, downloadPdf } from './exportJob'
 import { PageSvg, Prims } from './PrimSvg'
 import {
   type Job, type JobSummary, addRevision, createJob, deleteJob, getJob, getRevision, listJobs, saveJob,
@@ -30,8 +30,6 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 // Saved jobs record the account id; show a person's name, never a raw id.
 const editedBy = (who: string) => (/^user_[A-Za-z0-9]+$/.test(who.trim()) ? '' : who.trim())
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
-const fileName = (doc: BarlistDoc) =>
-  ([doc.job.job_number, doc.job.job_name].filter(Boolean).join(' ').replace(/[^A-Za-z0-9 ._-]+/g, '').trim() || 'barlist')
 
 type Meta = Pick<Job, 'id' | 'version' | 'status' | 'updated_at' | 'updated_by' | 'revisions'>
 const metaOf = (j: Job): Meta => ({
@@ -437,7 +435,7 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
   }
   async function exportPdf() {
     if (!shown || !layout) return
-    download(`${fileName(shown)}.pdf`, buildPdf(layout, fileName(shown)), 'application/pdf')
+    downloadPdf(shown, layout)
     // Keep a record of exactly what was exported (not for an old revision being viewed).
     if (meta && !viewing && saveState === 'saved') {
       try { setMeta(metaOf(await addRevision(meta.id, 'exported', meta.version))) } catch (e) { setError(errText(e)) }
@@ -508,7 +506,7 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
         <button type="button" className="fs-btn" onClick={() => step('undo')} disabled={!ed?.undo.length}>Undo</button>
         <button type="button" className="fs-btn" onClick={() => step('redo')} disabled={!ed?.redo.length}>Redo</button>
         <button type="button" className="fs-btn" disabled={!layout?.evals.length}
-          onClick={() => download(`${fileName(shown as BarlistDoc)}.csv`, buildCsv(shown as BarlistDoc, layout!), 'text/csv')}>CSV</button>
+          onClick={() => downloadCsv(shown as BarlistDoc, layout!)}>CSV</button>
         <button type="button" className="fs-primary" disabled={!layout?.evals.length} onClick={() => void exportPdf()}>Export PDF</button>
       </header>
       {error && <p className="fs-error fs-bar" role="alert">{error}</p>}

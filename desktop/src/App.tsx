@@ -33,7 +33,7 @@ import {
 import type { SelectorPath } from './templateGroups'
 import StructureSelector from './components/StructureSelector'
 import type { RaySeed } from './components/RayPanel'
-import HistoryPanel from './components/HistoryPanel'
+import HistoryPage from './components/HistoryPage'
 import JobPackagePanel from './components/JobPackagePanel'
 import JobUnitsPanel from './components/JobUnitsPanel'
 import HomeIcon from './components/HomeIcon'
@@ -73,9 +73,10 @@ import {
 import ProfilePanel from './components/ProfilePanel'
 import RetainedWorkspace from './components/RetainedWorkspace'
 import { readWorkspaceRoute, writeWorkspaceRoute, readPanelRoute, pushPanelRoute } from './lib/navigation'
+import { installBackGuard } from './lib/backGuard'
 import { readProJobRoute } from './lib/proJobRoute'
 import MascotIcon from './components/MascotIcon'
-import { useIsPhone } from './lib/useIsPhone'
+import { PHONE_QUERY, useIsPhone } from './lib/useIsPhone'
 import MobileBarlist from './components/mobile/MobileBarlist'
 import MobileMarkSheet from './components/mobile/MobileMarkSheet'
 import MobileJobsSheet from './components/mobile/MobileJobsSheet'
@@ -195,6 +196,7 @@ export default function App() {
     // Picking a tool leaves Front Desk in the same history step.
     writeWorkspaceRoute({ mode: m, template: selected, selector }, 'push', true)
     setShowFrontDesk(false)
+    setShowHistory(false)
     setShowFreestyle(false); setFreestyleJob(null)
     restoreMode(m)
   }
@@ -384,8 +386,11 @@ export default function App() {
     changeMode('cuts')
   }
 
-  // Job history
-  const [showHistory, setShowHistory] = useState(false)
+  // Job history. On a computer it is a full page and a step in the browser's
+  // history (cnPanel=history), so Back and Backspace return to where the user
+  // was; whatever was on screen stays mounted under it. A phone keeps its sheet.
+  const [showHistory, setShowHistory] = useState(() => readPanelRoute(new URL(window.location.href)) === 'history'
+    && !(typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches))
   const [jobPackage, setJobPackage] = useState<{ project: string; jobNumber: string; ids?: number[] } | null>(null)
   const [jobUnits, setJobUnits] = useState<{ project: string; jobNumber: string } | null>(null)
   // Generate could not be saved: several instances of this template in the job.
@@ -469,6 +474,10 @@ export default function App() {
   // sheet, Ray loses its corner dock). Same data, same handlers, same
   // selection index; nothing here is rendered at tablet or desktop width.
   const isPhone = useIsPhone()
+  const phoneRef = useRef(isPhone)
+  useEffect(() => { phoneRef.current = isPhone })
+  // Backspace outside a text box never leaves CNSTRUCT on its own (lib/backGuard).
+  useEffect(() => installBackGuard(), [])
   // Takeoff jobs, watched for the one job history menu and its toasts.
   const proJobs = useProJobs(proAvailable && !isPhone, mode === 'pro')
   const [rayOpenSignal, setRayOpenSignal] = useState(0)
@@ -519,23 +528,24 @@ export default function App() {
   // Front Desk is a step in the browser's history (cnPanel), so Back, Forward
   // and a refresh all agree with what is on screen.
   const [showFrontDesk, setShowFrontDesk] = useState(() => readPanelRoute(new URL(window.location.href)) === 'frontdesk')
-  const openFrontDesk = () => { setShowFreestyle(false); setFreestyleJob(null); pushPanelRoute('frontdesk'); setShowFrontDesk(true) }
-  // Bar Entry is a tool tab: opening it leaves Front Desk; any tool tab leaves it.
-  const openBarEntry = () => { if (showFrontDesk) closeFrontDesk(); setShowFreestyle(true) }
-  const closeFrontDesk = () => { pushPanelRoute(null); setShowFrontDesk(false) }
+  const openFrontDesk = () => { setShowFreestyle(false); setFreestyleJob(null); setShowHistory(false); pushPanelRoute('frontdesk'); setShowFrontDesk(true) }
+  // Bar Entry is a tool tab: opening it leaves Front Desk and History; any tool tab leaves it.
+  const openBarEntry = () => { if (showFrontDesk || showHistory) closeFrontDesk(); setShowFreestyle(true) }
+  // Leaves whichever page (Front Desk, History) the address names.
+  const closeFrontDesk = () => { pushPanelRoute(null); setShowFrontDesk(false); setShowHistory(false) }
   // Front Desk and Bar Entry open under the top bar, so they need to know where the bar ends.
   const topbarRef = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const el = topbarRef.current
     const doc = document.documentElement
-    if (!(showFrontDesk || showFreestyle) || !el) return
+    if (!(showFrontDesk || showFreestyle || showHistory) || !el) return
     const publish = () => doc.style.setProperty('--cn-topbar-bottom', `${Math.round(el.getBoundingClientRect().bottom)}px`)
     publish()
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(publish) : null
     ro?.observe(el)
     window.addEventListener('resize', publish)
     return () => { ro?.disconnect(); window.removeEventListener('resize', publish); doc.style.removeProperty('--cn-topbar-bottom') }
-  }, [showFrontDesk, showFreestyle])
+  }, [showFrontDesk, showFreestyle, showHistory])
 
   // Only inactive workspaces live in this map. The active workspace continues
   // to use the existing state, provenance and safeguards above. Moving it in
@@ -573,7 +583,11 @@ export default function App() {
   useEffect(() => {
     const onPop = () => {
       const url = new URL(window.location.href)
-      setShowFrontDesk(readPanelRoute(url) === 'frontdesk')
+      const panel = readPanelRoute(url)
+      // History sits over whatever was open, Front Desk included: stepping
+      // back from it must not close what is underneath.
+      setShowFrontDesk((was) => panel === 'frontdesk' || (panel === 'history' && was))
+      if (!phoneRef.current) setShowHistory(panel === 'history')
       traverse.current(readWorkspaceRoute(url))
     }
     window.addEventListener('popstate', onPop)
@@ -993,10 +1007,17 @@ export default function App() {
   async function openHistory() {
     try {
       setHistoryEntries(await listHistory())
+      if (!isPhone) pushPanelRoute('history')
       setShowHistory(true)
     } catch (e) {
       setError(`Could not load history: ${(e as Error).message}`)
     }
+  }
+  // Opening a saved Standards job from the clock or the History page: Standards
+  // comes to the front and whatever page was over it is left in the same step.
+  function openSavedJob(id: number) {
+    if (mode !== 'classic' || showFrontDesk || showFreestyle || (showHistory && !isPhone)) changeMode('classic')
+    onOpenRun(id)
   }
 
   async function onOpenRun(id: number) {
@@ -1517,7 +1538,11 @@ export default function App() {
   const unfinishedWork = draftUser && (bannerDrafts.length > 0 || draftOtherTabs > 0) ? (
     <DraftBanner part="drafts" drafts={bannerDrafts} currentJobDraft={currentJobDraft} otherTabCount={draftOtherTabs}
       warning={null} onDismissWarning={() => {}} check={null} onRetryCheck={() => {}}
-      onRestore={(d) => { setShowHistory(false); void restoreDraft(d) }} onDownload={downloadDraft} onDiscard={discardDraft} />
+      onRestore={(d) => {
+        // Unfinished work is Standards work: bring Standards up, leaving the History page.
+        if (showHistory && !isPhone) changeMode('classic'); else setShowHistory(false)
+        void restoreDraft(d)
+      }} onDownload={downloadDraft} onDiscard={discardDraft} />
   ) : null
   // This job's unsaved work outside the visible workspace, for the job panel
   // and the workspace bar: background workspaces of this tab, then drafts kept
@@ -1732,11 +1757,11 @@ export default function App() {
             jobs={rankRecent(historyEntries, recentTouches)}
             currentId={mode === 'classic' && result ? currentRunId : null}
             onOpenMenu={() => { listHistory().then(setHistoryEntries).catch(() => {}) }}
-            onOpenJob={(id) => { if (mode !== 'classic' || showFrontDesk || showFreestyle) changeMode('classic'); onOpenRun(id) }}
+            onOpenJob={openSavedJob}
             unfinished={draftUser ? bannerDrafts.length : 0}
-            onAllJobs={() => { if (mode !== 'classic' || showFrontDesk || showFreestyle) changeMode('classic'); openHistory() }}
-            takeoff={proAvailable ? { state: proJobs, takeoffVisible: mode === 'pro' && !showFrontDesk && !showFreestyle, onOpen: openProJob } : undefined}
-            barEntry={isAdmin ? { onOpen: (id) => { setFreestyleJob(id); openBarEntry() }, onAll: () => { setFreestyleJob(null); openBarEntry() } } : undefined} />
+            onAllJobs={() => { if (!showHistory) void openHistory() }}
+            takeoff={proAvailable ? { state: proJobs, takeoffVisible: mode === 'pro' && !showFrontDesk && !showFreestyle && !showHistory, onOpen: openProJob } : undefined}
+            barEntry={isAdmin ? { onOpen: (id) => { setFreestyleJob(id); openBarEntry() } } : undefined} />
         )}
         {!isPhone && proAvailable && <ProJobToasts state={proJobs} onOpen={openProJob} />}
         {/* Business Profile lives in the avatar menu. UserButton needs
@@ -2524,7 +2549,7 @@ export default function App() {
         />
       )}
 
-      {mode === 'classic' && showHistory && (isPhone ? (
+      {showHistory && (isPhone ? mode === 'classic' && (
         <MobileJobsSheet
           entries={historyEntries}
           onOpen={onOpenRun}
@@ -2533,17 +2558,20 @@ export default function App() {
           onClose={() => setShowHistory(false)}
         />
       ) : (
-        <HistoryPanel
+        <HistoryPage
           entries={historyEntries}
-          onOpen={onOpenRun}
+          currentId={mode === 'classic' && result ? currentRunId : null}
+          onOpen={openSavedJob}
           onDelete={onDeleteRun}
-          onPackage={(project, jobNumber, ids) => { setShowHistory(false); setJobPackage({ project, jobNumber, ids }) }}
+          onPackage={(project, jobNumber, ids) => setJobPackage({ project, jobNumber, ids })}
           onAssignJob={async (ids, project, jobNumber) => {
             await assignJob(ids, project, jobNumber)
             setHistoryEntries(await listHistory())
           }}
+          takeoff={proAvailable ? { state: proJobs, onOpen: openProJob } : undefined}
+          barEntry={isAdmin ? { onOpen: (id) => { setFreestyleJob(id); openBarEntry() } } : undefined}
           unfinished={unfinishedWork}
-          onClose={() => setShowHistory(false)}
+          onClose={closeFrontDesk}
         />
       ))}
 
@@ -2567,13 +2595,13 @@ export default function App() {
         />
       )}
 
-      {mode === 'classic' && jobPackage && (
+      {(mode === 'classic' || showHistory) && jobPackage && (
         <JobPackagePanel
           project={jobPackage.project}
           jobNumber={jobPackage.jobNumber}
           initialIds={jobPackage.ids}
           detailer={job.detailer || profile.detailer_name || ''}
-          onOpen={(id) => { setJobPackage(null); onOpenRun(id) }}
+          onOpen={(id) => { setJobPackage(null); openSavedJob(id) }}
           onChanged={() => { listHistory().then(setHistoryEntries).catch(() => {}) }}
           onClose={() => setJobPackage(null)}
         />

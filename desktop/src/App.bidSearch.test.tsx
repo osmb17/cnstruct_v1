@@ -268,11 +268,11 @@ describe('Bid Search (top bar)', () => {
     openBidSearch()
     await screen.findByRole('dialog', { name: 'Bid Search' })
     expect(api.listHistory.mock.calls.length).toBe(before)          // no job-history traffic
-    expect(screen.queryByRole('heading', { name: 'Saved Jobs' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'History' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     const items = openRecent()
     expect(items.map(i => i.textContent)).toEqual([
-      expect.stringContaining('Project A'), expect.stringContaining('Project B'), 'All saved jobs…', 'All barlists…'])
+      expect.stringContaining('Project A'), expect.stringContaining('Project B'), '⋯ All history'])
   })
 
   it('stays available on phones, from the account menu', async () => {

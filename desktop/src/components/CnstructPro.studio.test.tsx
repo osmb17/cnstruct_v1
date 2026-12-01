@@ -335,6 +335,24 @@ describe('after sending: the pages, view only, with a way back to PDF Studio', (
     expect(params().get('proView')).toBe('studio')
   })
 
+  it('Backspace never steps back on a mark that was copied onto a later step: it opens PDF Studio as a new step', async () => {
+    await mount()
+    await pagesShown()
+    await waitFor(() => expect((window.history.state as Record<string, unknown>).studioBehind).toBe(JOB))
+    // Other navigation (a panel, a tool tab) copies the state onto a new step.
+    // The step behind is now the pages, not PDF Studio.
+    window.history.pushState(window.history.state, '', window.location.href)
+    expect((window.history.state as Record<string, unknown>).studioBehind).toBe(JOB)
+    const back = vi.spyOn(window.history, 'back')
+    const steps = window.history.length
+    fireEvent.keyDown(document.body, { key: 'Backspace' })
+    await waitFor(() => expect(frame()).not.toBeNull())
+    expect(back).not.toHaveBeenCalled()
+    expect(window.history.length).toBe(steps + 1)
+    expect(params().get('proView')).toBe('studio')
+    expect(params().get('job')).toBe(JOB)
+  })
+
   it('behind another tool Backspace does nothing and no history step is added', async () => {
     const steps = window.history.length
     await mount({ active: false })
