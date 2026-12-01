@@ -55,6 +55,7 @@ import ClearanceApprovalPanel from './ClearanceApprovalPanel'
 import ProModelNotice from './ProModelNotice'
 import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
+import { claimBackspace, historyDepth } from '../lib/backGuard'
 
 const MODELS = [
   { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
@@ -242,6 +243,18 @@ function rowCitesRef(r: ProRow, ref: string): boolean {
 let studioSeenOn = false
 
 const readStudioView = () => new URL(window.location.href).searchParams.get('proView') === 'studio'
+// The pages step of a sent job is marked "PDF Studio is one Back behind". The
+// mark also records the step it was written on (the history depth): a state
+// copied onto a later step by other navigation still carries `studioBehind`,
+// but there the step behind is something else, so the mark does not count.
+function studioBehindMark(jobId: string): { studioBehind: string; studioBehindAt: number } {
+  return { studioBehind: jobId, studioBehindAt: historyDepth() + 1 }
+}
+function studioIsBehind(jobId: string): boolean {
+  const st = window.history.state as Record<string, unknown> | null
+  const depth = historyDepth()
+  return !!st && st.studioBehind === jobId && depth > 0 && st.studioBehindAt === depth
+}
 function studioHref(studio: boolean): string {
   const url = new URL(window.location.href)
   if (studio) url.searchParams.set('proView', 'studio')
@@ -458,11 +471,12 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
       if (!readStudioView()) window.history.replaceState(window.history.state, '', studioHref(true))
       return
     }
+    if (studioIsBehind(sentJobId)) return
     const st = { ...((window.history.state ?? {}) as Record<string, unknown>) }
-    if (st.studioBehind === sentJobId) return
     delete st.studioBehind
+    delete st.studioBehindAt
     window.history.replaceState(st, '', studioHref(true))
-    window.history.pushState({ ...st, studioBehind: sentJobId }, '', studioHref(false))
+    window.history.pushState({ ...st, ...studioBehindMark(sentJobId) }, '', studioHref(false))
   }, [sentJobId, studioView, active])
   // Leaving a job (New Upload, another job) leaves its PDF Studio view too.
   const lastStudioJobRef = useRef<string | null>(null)
@@ -475,7 +489,9 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
   }, [studioJobId])
   function openStudioView() {
     if (!sentJobId || studioView) return
-    if ((window.history.state as Record<string, unknown> | null)?.studioBehind === sentJobId) {
+    // Back only when the step behind really is this job's PDF Studio view;
+    // anything else (a copied or stale mark) opens it as a new step.
+    if (studioIsBehind(sentJobId)) {
       window.history.back()
       return
     }
@@ -486,7 +502,7 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
   function openPagesView() {
     if (!sentJobId) return
     guardLeave(() => {
-      window.history.pushState({ ...((window.history.state ?? {}) as Record<string, unknown>), studioBehind: sentJobId },
+      window.history.pushState({ ...((window.history.state ?? {}) as Record<string, unknown>), ...studioBehindMark(sentJobId) },
         '', studioHref(false))
       setStudioView(false)
       setZoomPage(null)
@@ -495,15 +511,9 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
   // Backspace outside a text box, on the sent job's pages: back to PDF Studio.
   useEffect(() => {
     if (!sentJobId || studioView || !active) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Backspace' || e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
-      const t = e.target as HTMLElement | null
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
-      e.preventDefault()
-      openStudioView()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    // The app's Backspace guard owns the key (text boxes, modifiers, held
+    // keys); while this applies, Takeoff's action wins over its plain "back".
+    return claimBackspace(() => { openStudioView() })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sentJobId, studioView, active])
   async function openZoomCheck() {

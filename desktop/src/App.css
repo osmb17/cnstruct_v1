@@ -6142,14 +6142,6 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.recent-job-open {
-  align-self: center;
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--cn-accent);
-}
 .recent-job-meta {
   grid-column: 1 / -1;
   font-size: 0.74rem;
@@ -6217,6 +6209,7 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   .draft-text { white-space: normal; flex-basis: 100%; }
 }
 
+
 .history-overlay { padding-top: max(80px, calc(var(--cn-draft-banner-bottom, 0px) + 16px)); }
 
 /* Generate could not be saved: pick which saved instance this is. */
@@ -6248,25 +6241,92 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .app.is-phone .tool-short { display: inline; }
 
 .job-next-unit { align-self: flex-start; margin: 4px 0 0; font: inherit; font-size: 0.8rem; padding: 3px 9px; cursor: pointer; }
-/* ── Saved Jobs: tick rows, export a job ──────────────────────────────────── */
+/* ── History page (desktop): every tool's saved work in one table ─────────
+   A full page under the top bar (like Front Desk), on the --cn-* tokens:
+   a sheet on the app background, hairline rules, flat square buttons. */
+.history-page {
+  position: fixed; inset: 0; top: var(--cn-topbar-bottom, 0px); z-index: 45; overflow-y: auto;
+  background: var(--cn-app-bg, #efeeea); color: var(--cn-ink, #1a1a1a); font-family: var(--cn-font-app, system-ui);
+}
+.history-page:focus { outline: none; }
+.history-page-inner { max-width: 1180px; margin: 0 auto; padding: 18px 24px 48px; }
+.history-page-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.history-page-head h1 { margin: 0; font-size: 1.15rem; font-weight: 600; letter-spacing: 0.01em; }
+.history-page-bar { display: flex; align-items: flex-end; gap: 16px; border-bottom: 1px solid var(--cn-rule, #c9c6bf); }
+.history-tabs { display: flex; gap: 2px; }
+.history-tab {
+  appearance: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: transparent;
+  padding: 8px 14px; font: inherit; font-size: 0.86rem; color: var(--cn-ink-secondary, #4a4a4a); cursor: pointer;
+}
+.history-tab:hover { color: var(--cn-ink, #1a1a1a); }
+.history-tab.is-on { color: var(--cn-ink, #1a1a1a); font-weight: 600; border-bottom-color: var(--cn-accent, #245e8f); }
+.history-tab:focus-visible, .history-btn:focus-visible, .history-edit:focus-visible { outline: 2px solid var(--cn-accent, #245e8f); outline-offset: 1px; }
+.history-search {
+  margin: 0 0 6px auto; width: 240px; padding: 5px 8px; font: inherit; font-size: 0.84rem; color: inherit;
+  background: var(--cn-sheet, #fff); border: 1px solid var(--cn-rule, #c9c6bf); border-radius: 2px;
+}
+.history-search:focus, .history-editing input:focus { outline: 2px solid var(--cn-accent, #245e8f); outline-offset: -1px; }
+.history-page-error { margin: 10px 0 0; font-size: 0.84rem; color: var(--cn-redline, #b3261e); }
+.history-empty { margin: 0; padding: 28px 12px; font-size: 0.9rem; color: var(--cn-ink-secondary, #4a4a4a); background: var(--cn-sheet, #fff); border: 1px solid var(--cn-rule-light, #e5e2db); border-top: 0; }
+.history-btn {
+  appearance: none; padding: 4px 12px; font: inherit; font-size: 0.8rem; color: var(--cn-ink, #1a1a1a); cursor: pointer;
+  background: var(--cn-sheet, #fff); border: 1px solid var(--cn-rule, #c9c6bf); border-radius: 2px; white-space: nowrap;
+}
+.history-btn:hover:not(:disabled) { border-color: var(--cn-ink, #1a1a1a); }
+.history-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.history-btn.is-primary { background: var(--cn-ink, #1a1a1a); border-color: var(--cn-ink, #1a1a1a); color: #fff; }
+.history-btn.is-quiet { color: var(--cn-ink-secondary, #4a4a4a); border-color: transparent; background: transparent; }
+.history-btn.is-quiet:hover:not(:disabled) { color: var(--cn-redline, #b3261e); border-color: var(--cn-redline, #b3261e); }
+/* Export: shows above the table while rows are ticked, and stays in view. */
+.history-toolbar {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding: 8px 12px; font-size: 0.84rem; background: var(--cn-panel, #fbfaf7);
+  border: 1px solid var(--cn-rule, #c9c6bf); border-top: 0;
+}
+.history-toolbar-count { font-weight: 600; margin-right: 6px; }
+.history-toolbar-notes { display: flex; flex-direction: column; gap: 2px; margin-left: 8px; flex: 1; min-width: 220px; color: var(--cn-ink-secondary, #4a4a4a); }
+.history-toolbar-why { color: var(--cn-warning, #8a5a00); }
+.history-page-table { background: var(--cn-sheet, #fff); border: 1px solid var(--cn-rule-light, #e5e2db); border-top: 0; }
+.history-page-table th { color: var(--cn-ink-muted, #7a7a7a); border-bottom-color: var(--cn-rule, #c9c6bf); padding: 8px; }
+.history-page-table td { border-bottom-color: var(--cn-rule-light, #e5e2db); vertical-align: top; }
+.history-page-table tr.is-picked td { background: var(--cn-selection, rgba(36, 94, 143, 0.08)); }
+.history-page-table tr.is-current td:first-child { box-shadow: inset 2px 0 0 var(--cn-accent, #245e8f); }
 .history-pick { width: 28px; }
 .history-pick input { width: 16px; height: 16px; cursor: pointer; }
-.history-project { font-weight: 600; }
-.history-table tr.is-picked td { background: var(--cn-app-bg, #efeeea); }
-.history-pickbar {
-  position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px;
-  margin-top: 10px; padding: 10px 0 2px; background: var(--panel);
-  border-top: 1px solid var(--line); font-size: 0.85rem;
+.history-name { min-width: 220px; }
+.history-name-main { font-weight: 600; }
+.history-name-sub { display: block; font-size: 0.76rem; color: var(--cn-ink-secondary, #4a4a4a); }
+.history-when, .history-info { color: var(--cn-ink-secondary, #4a4a4a); white-space: nowrap; }
+.history-info .pro-job-bar { width: 140px; }
+/* A real table cell (not flex), so the row line runs straight through the buttons. */
+.history-page-table td.history-actions { display: table-cell; text-align: right; white-space: nowrap; vertical-align: middle; }
+.history-page-table td.history-actions > * + * { margin-left: 6px; }
+/* A name that can be changed where it stands: plain text until clicked. */
+.history-edit {
+  appearance: none; display: inline-block; max-width: 100%; margin: -2px -5px; padding: 1px 4px; text-align: left;
+  font: inherit; font-weight: 600; color: inherit; background: transparent; cursor: text;
+  border: 1px solid transparent; border-radius: 2px;
 }
-.history-pickbar .history-pick-why { color: #b54708; flex: 1; }
-.history-pickbar > span:first-child { font-weight: 600; margin-right: auto; }
-.history-pickbar .history-pick-why + .btn-open { margin-left: 0; }
-.history-pickbar .btn-open { padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); cursor: pointer; font: inherit; font-size: 0.82rem; }
-.history-pickbar .history-export { background: var(--cn-ink, #1a1a1a); border-color: var(--cn-ink, #1a1a1a); color: #fff; }
-.history-pickbar .history-export:disabled { opacity: 0.45; cursor: not-allowed; }
-.history-pickbar .history-pick-names { flex: 1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.history-pick-names input { width: 160px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 0.82rem; background: var(--panel); color: inherit; }
-.history-pick-names input:focus { outline: 2px solid var(--cn-ink, #1a1a1a); outline-offset: -1px; }
+.history-edit:hover { border-color: var(--cn-rule, #c9c6bf); background: var(--cn-sheet, #fff); }
+.history-edit.is-empty { font-weight: 400; color: var(--cn-ink-muted, #7a7a7a); }
+.history-editing { display: inline-flex; flex-direction: column; gap: 3px; max-width: 100%; }
+.history-editing input {
+  width: 220px; max-width: 100%; margin: -3px -5px; padding: 2px 4px; font: inherit; color: inherit;
+  background: var(--cn-sheet, #fff); border: 1px solid var(--cn-rule, #c9c6bf); border-radius: 2px;
+}
+.history-edit-error { font-size: 0.76rem; color: var(--cn-redline, #b3261e); white-space: normal; max-width: 320px; }
+/* Backspace guard: the "press again to leave" hint (lib/backGuard). */
+.cn-back-hint {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 1200; pointer-events: none;
+  padding: 6px 12px; font-family: var(--cn-font-app, system-ui); font-size: 0.8rem; color: #fff;
+  background: rgba(26, 26, 26, 0.88); border-radius: 2px;
+}
+/* The clock menu: one status word per row, the same for every tool. */
+.recent-job-status {
+  align-self: center; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--cn-ink-secondary, #4a4a4a);
+}
+.recent-jobs-more { border-top: 1px solid var(--cn-rule-light, #e5e2db); }
 /* Unfinished work, listed above the saved jobs instead of asked about. */
 .draft-banner.in-history { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 6px; }
 .draft-banner.in-history .draft-heading { margin: 0; padding: 8px 12px 0; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
@@ -6324,23 +6384,13 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 @keyframes pro-jobs-pulse { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .pro-jobs-count { animation: none; } }
 .pro-jobs-menu { width: 340px; }
-/* One job history (2026-11-22): Takeoff, Standards and Bar Entry in one menu. */
+/* One job history (2026-11-22): Takeoff, Standards and Bar Entry in one menu, one row format. */
 .job-history-menu { width: 360px; max-height: min(78vh, 640px); overflow-y: auto; }
-.job-history-head { padding: 10px 12px 4px; font-family: var(--cn-font-app); font-size: 0.64rem; font-weight: 600;
-  letter-spacing: 0.06em; text-transform: uppercase; color: var(--cn-ink-muted); border-top: 1px solid var(--cn-rule-light, var(--line)); }
-.job-history-head:first-child { border-top: 0; }
 .recent-jobs .recent-jobs-btn { position: relative; }
 .pro-jobs-head {
   padding: 6px 12px 7px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em;
   text-transform: uppercase; color: var(--cn-ink-secondary); border-bottom: 1px solid var(--cn-rule-light);
 }
-.pro-job-status {
-  align-self: center; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em;
-  text-transform: uppercase; color: var(--cn-ink-secondary);
-}
-.pro-job-status.is-queued, .pro-job-status.is-processing { color: #b54708; }
-.pro-job-status.is-completed { color: #067647; }
-.pro-job-status.is-failed { color: #b42318; }
 .pro-job-bar {
   grid-column: 1 / -1; display: block; height: 3px; margin-top: 4px;
   background: var(--cn-rule-light); border-radius: 2px; overflow: hidden;

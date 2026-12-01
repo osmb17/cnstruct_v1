@@ -4,7 +4,7 @@
 // these tests are about which saved job is listed, reopened and kept on screen.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { Bar, GenerateResult, TemplateSchema } from './types'
 import type { DiagramView } from './api'
 
@@ -217,13 +217,13 @@ describe('Recent jobs (desktop top bar)', () => {
     await mountApp()
     let items = openRecent()
     expect(items.map(i => i.textContent)).toEqual([
-      expect.stringContaining('Project A'), expect.stringContaining('Project B'), 'All saved jobs…', 'All barlists…'])
+      expect.stringContaining('Project A'), expect.stringContaining('Project B'), '⋯ All history'])
     fireEvent.click(items[1])
     await waitFor(() => expect(api.generateBarlist).toHaveBeenCalledWith(SCHEMA.name, JOB('Project B', '4522', '9').inputs))
     await waitFor(() => expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Project B'))
     await screen.findByRole('button', { name: /edit dimensions/i })
     items = openRecent()
-    expect(items).toHaveLength(4)                                   // no duplicate entry (+ All barlists…)
+    expect(items).toHaveLength(3)                                   // no duplicate entry (+ All history)
     expect(items[0].textContent).toContain('Project B')
     expect(items[0].textContent).toContain('Job 4522')
     expect(items[0].getAttribute('aria-current')).toBe('true')
@@ -243,7 +243,7 @@ describe('Recent jobs (desktop top bar)', () => {
     expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Bridge')
     expect(screen.getByRole('button', { name: /edit dimensions/i })).toBeTruthy()
     await waitFor(() => expect(openRecent().map(i => i.textContent)).toEqual([
-      expect.stringContaining('Project B'), 'All saved jobs…', 'All barlists…']))
+      expect.stringContaining('Project B'), '⋯ All history']))
   })
 
   it('works while the inputs are folded and replaces the old sidebar block', async () => {
@@ -262,10 +262,40 @@ describe('Recent jobs (desktop top bar)', () => {
     await waitFor(() => expect(api.generateBarlist).toHaveBeenLastCalledWith(SCHEMA.name, JOB('Project A', '4521', '7').inputs))
   })
 
-  it('opens the existing saved-jobs list from "All saved jobs…"', async () => {
+  it('"All history" opens the History page as its own step; Back returns to the workspace', async () => {
     await mountApp()
-    fireEvent.click(openRecent().find((i) => i.textContent === 'All saved jobs…')!)
-    expect(await screen.findByRole('heading', { name: 'Saved Jobs' })).toBeTruthy()
+    const steps = window.history.length
+    fireEvent.click(openRecent().find((i) => i.textContent === '⋯ All history')!)
+    const page = await screen.findByRole('region', { name: 'History' })
+    expect(within(page).getByRole('heading', { name: 'History' })).toBeTruthy()
+    expect(new URL(window.location.href).searchParams.get('cnPanel')).toBe('history')
+    expect(window.history.length).toBe(steps + 1)
+    // Every saved job is a row, and nothing is typed at the bottom of the page.
+    expect(within(page).getAllByRole('row')).toHaveLength(1 + SAVED.length)
+    expect(document.querySelector('.history-pickbar')).toBeNull()
+    act(() => { window.history.back() })
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'History' })).toBeNull())
+    expect(new URL(window.location.href).searchParams.get('cnPanel')).toBeNull()
+    expect(screen.getByLabelText('X -- Exterior Width (ft)')).toBeTruthy()
+  })
+
+  it('Backspace on the History page goes back to the workspace, never out of the app', async () => {
+    await mountApp()
+    fireEvent.click(openRecent().find((i) => i.textContent === '⋯ All history')!)
+    await screen.findByRole('region', { name: 'History' })
+    fireEvent.keyDown(document.body, { key: 'Backspace' })
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'History' })).toBeNull())
+    expect(document.querySelector('.cn-back-hint')).toBeNull()
+  })
+
+  it('opening a job from the History page leaves the page and loads the job', async () => {
+    await mountApp()
+    fireEvent.click(openRecent().find((i) => i.textContent === '⋯ All history')!)
+    const page = await screen.findByRole('region', { name: 'History' })
+    fireEvent.click(within(page).getByRole('button', { name: /^Open Project B/ }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'History' })).toBeNull())
+    await waitFor(() => expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Project B'))
+    expect(new URL(window.location.href).searchParams.get('cnPanel')).toBeNull()
   })
 
   it('is not shown on phones (the mobile Jobs button is unchanged)', async () => {
