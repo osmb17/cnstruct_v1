@@ -2,6 +2,7 @@
 // exported from either place is the same file. Every number still comes from
 // barModel.ts through layout.ts.
 import type { BarlistDoc } from './barModel'
+import { withJobFields } from './barModel'
 import { type Layout, layoutDocument } from './layout'
 import { buildCsv, buildPdf, download } from './exporters'
 import { addRevision, getJob } from './freestyleApi'
@@ -24,10 +25,11 @@ export function downloadCsv(doc: BarlistDoc, layout: Layout): void {
  *  or a warning when the file went out but the record could not be kept. */
 export async function exportSavedJob(id: string, format: 'pdf' | 'csv'): Promise<{ ok: boolean; note?: string }> {
   const job = await getJob(id)
-  const layout = layoutDocument(job.doc, PRINT_DEFAULTS)
+  const doc = withJobFields(job.doc)
+  const layout = layoutDocument(doc, PRINT_DEFAULTS)
   if (!layout.evals.length) return { ok: false, note: 'has no bars to export' }
-  if (format === 'csv') { downloadCsv(job.doc, layout); return { ok: true } }
-  downloadPdf(job.doc, layout)
+  if (format === 'csv') { downloadCsv(doc, layout); return { ok: true } }
+  downloadPdf(doc, layout)
   try { await addRevision(id, 'exported', job.version) } catch (e) {
     return { ok: true, note: `was exported, but the export was not recorded (${e instanceof Error ? e.message : String(e)})` }
   }

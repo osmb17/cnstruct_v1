@@ -407,6 +407,15 @@ export function emptyDoc(today: string): BarlistDoc {
   }
 }
 
+/** A saved barlist with every job field present. An older or hand-made save can
+ *  lack a field (the header code reads them all); a missing one becomes "". */
+export function withJobFields(doc: BarlistDoc): BarlistDoc {
+  const blank = emptyDoc('').job
+  const job = { ...blank, ...(doc.job ?? {}) } as JobInfo
+  for (const k of Object.keys(blank) as (keyof JobInfo)[]) if (typeof job[k] !== 'string') job[k] = ''
+  return { ...doc, job, structures: doc.structures ?? [], bars: doc.bars ?? [] }
+}
+
 export function blankBar(prev?: Bar): Bar {
   return {
     id: newId('bar'), code: prev?.code ?? '', operation: 'shear', qty: '', shape: 'straight', dims: {}, manualCut: '',

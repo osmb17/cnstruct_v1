@@ -334,3 +334,13 @@ describe('typed bend types', () => {
   })
   it.each(['', '15', '28', 'X', 'T99', '1 7'])('%j is not a bend type', (t) => { expect(resolveBendType(t)).toBeNull() })
 })
+
+describe('withJobFields', () => {
+  it('fills job fields a saved barlist is missing', async () => {
+    const { withJobFields } = await import('./barModel')
+    const doc = withJobFields({ schema: 1, structures: [], bars: [], job: { customer: 'X' } } as never)
+    expect(doc.job.customer).toBe('X')
+    expect(doc.job.job_name).toBe('')
+    expect(doc.job.ship_to).toBe('')
+  })
+})

@@ -9,6 +9,7 @@ import {
   type Bar, type BarlistDoc, type EvaluatedBar, type JobInfo, JOB_REQUIRED, SHAPES, STATUS_LABEL,
   UNIT_STATE_LABEL, bendCode, bendTag, blankBar, barCodeOptions, barCodeSuggestions, canApprove, codeConfirmed, emptyDoc, isUntouched, unitState, evaluateBar, formatFeetInches, formatShop, formatWeight,
   jobReady, markConflicts, newId, printedDimsText, resolveBendType, shapeLabel,
+  withJobFields,
 } from './barModel'
 import { drawBar } from './barDrawing'
 import { PAGE, layoutDocument } from './layout'
@@ -328,8 +329,9 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
   const ordered = useMemo(() => groups.flatMap((g) => g.bars), [groups])
 
   function open(job: Job) {
-    setEd({ doc: job.doc, undo: [], redo: [] }); setMeta(metaOf(job)); setSaveState('saved'); setViewing(null)
-    setSelected(job.doc.bars[job.doc.bars.length - 1]?.id ?? null); setEditJob(false)
+    const doc = withJobFields(job.doc)
+    setEd({ doc, undo: [], redo: [] }); setMeta(metaOf(job)); setSaveState('saved'); setViewing(null)
+    setSelected(doc.bars[doc.bars.length - 1]?.id ?? null); setEditJob(false)
   }
   // Asked to open one job (from the unit list): load it once, as a click on its row would.
   const opened = useRef<string | null>(null)
@@ -684,7 +686,7 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
                     <div key={r.rev}>
                       <span>Rev {r.rev} · {r.kind === 'unit_approved' ? `unit ${r.note} approved` : r.kind} · {r.created_at.slice(0, 16).replace('T', ' ')} · {r.created_by}</span>
                       <button type="button" className="fs-link" onClick={() => {
-                        getRevision(meta.id, r.rev).then((v) => { setViewing({ rev: v.rev, doc: v.doc }); setOnlyUnit(v.kind === 'unit_approved' && v.note ? v.note : null) }).catch((e) => setError(errText(e)))
+                        getRevision(meta.id, r.rev).then((v) => { setViewing({ rev: v.rev, doc: withJobFields(v.doc) }); setOnlyUnit(v.kind === 'unit_approved' && v.note ? v.note : null) }).catch((e) => setError(errText(e)))
                       }}>View</button>
                     </div>
                   ))}
