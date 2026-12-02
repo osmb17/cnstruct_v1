@@ -1023,6 +1023,12 @@ def suggest_tag_layout(png: bytes, zones: dict) -> dict[str, dict]:
     return out
 
 
+def export_note(note: str) -> str:
+    """A leader note as it prints on an exported sheet: no "(DRAFT)" tag."""
+    from vistadetail.engine.schema import export_text
+    return export_text(note)
+
+
 def build_pages(gallery, bars, zone_map_for, template_name: str,
                 frame_w: float, frame_h: float, subtitle: str = "", label: str = ""):
     """A landscape sheet per gallery view, each one marked up with its bars.
@@ -1047,7 +1053,7 @@ def build_pages(gallery, bars, zone_map_for, template_name: str,
             pairs = entry if isinstance(entry[0], (list, tuple)) else [entry]
             for zname, note in pairs:
                 if zname in zones:
-                    tagged.append((zname, bar, note))
+                    tagged.append((zname, bar, export_note(note)))
         pages.append(TaggedDiagram(view["png"], zones, tagged,
                                    frame_w, frame_h, view["name"], subtitle,
                                    template=template_name,

@@ -7302,13 +7302,12 @@ class TestOLGOLFloorZBar:
     def test_asa_carries_c_d_e_k(self):
         """aSa gets every Type 16 letter the bar has (no H column exists)."""
         from web.exporters import make_release_xml
-        # DRAFT gate (2026-11-08): the Z-bar is unverified, so the shop
-        # release refuses it; the letters still reach the barlist row
-        from web.exporters import ReleaseWithheldError
+        # The Z-bar is still DRAFT on screen, but exporting is the
+        # detailer's approval (owner, 2026-12-02): aSa releases it
         rows = self._rows()
         tpl = TEMPLATE_REGISTRY["OL Inlet"]
-        with pytest.raises(ReleaseWithheldError, match="DRAFT"):
-            make_release_xml(rows, {}, tpl.name, {"Project": "Z"})
+        xml = make_release_xml(rows, {}, tpl.name, {"Project": "Z"})
+        assert "ReleaseExchange" in xml and "DRAFT" not in xml
         z = next(b for b in rows if b.bend_type == "16")
         assert (z.leg_c_in, z.leg_e_in) == (20.0, 15.0)
 
