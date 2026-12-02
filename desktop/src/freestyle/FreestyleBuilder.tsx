@@ -6,9 +6,9 @@
 // every line. Nothing here contacts a customer or sends anything to Pinnacle.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  type Bar, type BarlistDoc, type EvaluatedBar, type JobInfo, type ShapeId, JOB_REQUIRED, SHAPES, STATUS_LABEL,
-  UNIT_STATE_LABEL, bendChoice, bendTag, blankBar, barCodeOptions, barCodeSuggestions, canApprove, codeConfirmed, emptyDoc, isUntouched, unitState, evaluateBar, formatFeetInches, formatShop, formatWeight,
-  jobReady, markConflicts, newId, printedDimsText, searchShapes, shapeLabel,
+  type Bar, type BarlistDoc, type EvaluatedBar, type JobInfo, JOB_REQUIRED, SHAPES, STATUS_LABEL,
+  UNIT_STATE_LABEL, bendCode, bendTag, blankBar, barCodeOptions, barCodeSuggestions, canApprove, codeConfirmed, emptyDoc, isUntouched, unitState, evaluateBar, formatFeetInches, formatShop, formatWeight,
+  jobReady, markConflicts, newId, printedDimsText, resolveBendType, shapeLabel,
 } from './barModel'
 import { drawBar } from './barDrawing'
 import { PAGE, layoutDocument } from './layout'
@@ -18,6 +18,7 @@ import {
   type Job, type JobSummary, addRevision, createJob, deleteJob, getJob, getRevision, listJobs, saveJob,
 } from './freestyleApi'
 import QuickGrid from './QuickGrid'
+import BendChart from './BendChart'
 import AddressField from './AddressField'
 import './freestyle.css'
 
@@ -53,7 +54,10 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
   const structureName = doc.structures.find((s) => s.id === bar.structureId)?.name ?? ''
   const structRef = useRef<HTMLInputElement>(null)
   const typedStructure = () => (structRef.current?.value ?? structureName).trim()
-  const shapes = searchShapes('')
+  const bendRef = useRef<HTMLInputElement>(null)
+  const [bendDraft, setBendDraft] = useState<string | null>(null)
+  const [chart, setChart] = useState(false)
+  useEffect(() => { setBendDraft(null) }, [bar.id])
   const drawing = useMemo(() => drawBar(e, { x: 24, y: 16, w: 512, h: 196 }, 21, { hints: true }), [e])
   const weightText = e.weight === null ? 'pending'
     : `${formatWeight(e.weight)} lb${e.weightFinal ? '' : ' (estimate, needs review)'}`
@@ -120,25 +124,28 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
           {show('qty', !!bar.qty)}
         </label>
         {bar.operation === 'bend' && (
-          <label className="fs-f fs-w2">
-            <span>Bend type</span>
-            {/* Every bend type on the Standards chart (owner 2026-11-28). Only L and U have a
-                cut Bar Entry calculates; the rest are cut by hand and stay Needs review. */}
-            <select value={e.spec.id} aria-invalid={!SHAPES[e.spec.id]} onChange={(ev) => onChange({ shape: ev.target.value as ShapeId })}>
-              {!SHAPES[e.spec.id] && <option value={e.spec.id}>{bar.shape} (not in Bar Entry)</option>}
-              <optgroup label="Cut calculated">
-                {shapes.filter((s) => s.bends !== null).map((s) => (
-                  <option key={s.id} value={s.id}>{bendChoice(s) ? `${bendChoice(s)} - ` : ''}{s.name}</option>
-                ))}
-              </optgroup>
-              <optgroup label="Cut by hand, needs review (Standards chart)">
-                {shapes.filter((s) => s.bends === null).map((s) => (
-                  <option key={s.id} value={s.id}>{bendChoice(s) ? `${bendChoice(s)} - ` : ''}{s.name}</option>
-                ))}
-              </optgroup>
-            </select>
+          <div className="fs-f fs-w2 fs-bendfield">
+            <label htmlFor={`fs-bend-${bar.id}`}>Bend type</label>
+            {/* Type the bend number (Dane 2026-12-01) or pick it from the chart. Every
+                Standards type is here; only L and U have a cut Bar Entry calculates. */}
+            <span className="fs-bendrow">
+              <input id={`fs-bend-${bar.id}`} ref={bendRef} value={bendDraft ?? bendCode(e.spec.id)} autoComplete="off" spellCheck={false}
+                placeholder="13, T1, L, U" aria-invalid={bendDraft !== null && !resolveBendType(bendDraft)}
+                onChange={(ev) => {
+                  const v = ev.target.value
+                  setBendDraft(v)
+                  const id = resolveBendType(v)
+                  if (id && id !== e.spec.id) onChange({ shape: id })
+                }}
+                onBlur={() => setBendDraft(null)}
+                onKeyDown={(ev) => { if (ev.key === 'F2') { ev.preventDefault(); setChart(true) } }} />
+              <button type="button" className="fs-btn" onClick={() => setChart(true)}>Bend chart</button>
+            </span>
+            {bendDraft !== null && bendDraft.trim() && !resolveBendType(bendDraft)
+              ? <span className="fs-msg fs-error">"{bendDraft.trim()}" is not a bend type. Type a chart number (13, T1, S6) or open the Bend chart.</span>
+              : <span className="fs-msg" data-testid="fs-bend-name">{SHAPES[e.spec.id] ? e.spec.name : `${bar.shape} (not in Bar Entry)`}</span>}
             {issue('shape')?.severity === 'error' && <span className="fs-msg fs-error">{issue('shape')?.message}</span>}
-          </label>
+          </div>
         )}
         {e.spec.dims.map((d) => (
           <label key={d.key} className="fs-f fs-w1">
@@ -205,16 +212,18 @@ function BarEntry({ e, doc, onChange, onCommit, focusKey, index, count, onStep }
         )
       })()}
       <div className="fs-entry-actions">
-        <label className="fs-approve" title={canApprove(e) ? '' : 'Only a complete, verified bar can be approved.'}>
-          <input type="checkbox" checked={e.status === 'approved'} disabled={!canApprove(e)}
-            onChange={(ev) => onChange({ approved: ev.target.checked })} />
-          Approved for fabrication
-        </label>
+        {/* Approving for fabrication is done once the list is finished, on Preview barlist
+            (Dane 2026-12-01: no fabrication button while entering). */}
+        <span className="fs-approve fs-muted">{e.status === 'approved' ? 'Approved' : 'Approve on Preview barlist when the list is done.'}</span>
         <button type="submit" className="fs-primary" disabled={e.status === 'incomplete' || e.status === 'draft'}>
           Add next bar (Enter)
         </button>
       </div>
-      <p className="fs-keys"><kbd>Enter</kbd> next bar <kbd>Ctrl/⌘ D</kbd> duplicate <kbd>Alt ↑ ↓</kbd> previous / next bar (or ↑ ↓ in the table, Enter to edit) <kbd>Ctrl/⌘ Z</kbd> undo</p>
+      <p className="fs-keys"><kbd>5.6</kbd> = 5'-6" (feet.inches; 5-6, 5'-6" and 6" work too) <kbd>F2</kbd> bend chart <kbd>Enter</kbd> next bar <kbd>Ctrl/⌘ D</kbd> duplicate <kbd>Alt ↑ ↓</kbd> previous / next bar (or ↑ ↓ in the table, Enter to edit) <kbd>Ctrl/⌘ Z</kbd> undo</p>
+      {chart && (
+        <BendChart current={e.spec.id} onClose={() => { setChart(false); bendRef.current?.focus() }}
+          onPick={(id) => { onChange({ shape: id }); setBendDraft(null); setChart(false); bendRef.current?.focus() }} />
+      )}
       <datalist id="fs-codes">{barCodeSuggestions().map((c) => <option key={c} value={c} />)}</datalist>
       <datalist id="fs-units">{[...new Set(doc.bars.map((b) => (b.unit ?? '').trim()).filter(Boolean))].map((u) => <option key={u} value={u} />)}</datalist>
       <datalist id="fs-structs">{doc.structures.map((s) => <option key={s.id} value={s.name} />)}</datalist>
@@ -503,6 +512,19 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
   const listed = evals.filter((e) => e.status !== 'draft')
   const allApproved = listed.length > 0 && listed.every((e) => e.status === 'approved')
   const readOnly = !!viewing
+  // Approving happens on the preview, once the list is finished: per unit (each
+  // unit keeps its own snapshot), and the bars that have no unit label together.
+  const finalUnits = [...new Set(listed.map((e) => (e.bar.unit ?? '').trim()).filter(Boolean))]
+    .map((unit) => ({ unit, state: unitState(evals.filter((e) => (e.bar.unit ?? '').trim() === unit)) }))
+  const loose = listed.filter((e) => !(e.bar.unit ?? '').trim())
+  const looseReady = loose.length > 0 && loose.every(canApprove) && loose.some((e) => e.status !== 'approved')
+  const approveLoose = () => setDoc((d) => {
+    const mine = d.bars.filter((b) => !(b.unit ?? '').trim() && !isUntouched(b))
+    if (!mine.length || !mine.map((b) => evaluateBar(b)).every(canApprove)) return d
+    const at = new Date().toISOString(), by = userName ?? 'staff'
+    const ids = new Set(mine.map((b) => b.id))
+    return { ...d, bars: d.bars.map((b) => (ids.has(b.id) && !b.approved ? { ...b, approved: true, approvedBy: by, approvedAt: at } : b)) }
+  })
   return (
     <div className={`fs-workspace fs-pane-${pane}${embedded ? ' is-embedded' : ''}`} role={embedded ? 'region' : 'dialog'} aria-label="Bar Entry">
       <header className="fs-head">
@@ -514,10 +536,11 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
           {!ready ? 'Fill in the job to start saving' : saveState === 'saved' ? `Saved${meta && editedBy(meta.updated_by) ? ` · edited by ${editedBy(meta.updated_by)}` : ''}`
             : saveState === 'saving' ? 'Saving...' : saveState === 'error' ? 'Not saved' : 'Unsaved changes'}
         </span>
-        <div className="fs-switch" role="tablist" aria-label="Enter bars or print preview">
-          <button type="button" role="tab" aria-selected={pane === 'edit'} onClick={() => setPane('edit')}>Enter bars</button>
-          <button type="button" role="tab" aria-selected={pane === 'preview'} onClick={() => setPane('preview')}>Print preview</button>
-        </div>
+        {/* Entry has the whole screen; the barlist preview and approving come once the
+            list is finished (Dane 2026-12-01). */}
+        {pane === 'edit'
+          ? <button type="button" className="fs-primary" onClick={() => setPane('preview')}>Preview barlist</button>
+          : <button type="button" className="fs-primary" onClick={() => setPane('edit')}>Back to entry</button>}
         <button type="button" className="fs-btn" onClick={() => step('undo')} disabled={!ed?.undo.length}>Undo</button>
         <button type="button" className="fs-btn" onClick={() => step('redo')} disabled={!ed?.redo.length}>Redo</button>
         <button type="button" className="fs-btn" disabled={!layout?.evals.length}
@@ -561,7 +584,7 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
               <div className="fs-modes" role="tablist" aria-label="How to enter bars">
                 <button type="button" role="tab" aria-selected={mode === 'keyboard'} onClick={() => setMode('keyboard')}>Keyboard</button>
                 <button type="button" role="tab" aria-selected={mode === 'form'} onClick={() => setMode('form')}>Form</button>
-                <span className="fs-muted">{mode === 'keyboard' ? 'Type bars row by row. Open Form to see one bar in full and approve it.' : 'One bar in full, with its drawing and approval.'}</span>
+                <span className="fs-muted">{mode === 'keyboard' ? 'Type bars row by row. Open Form to see one bar in full.' : 'One bar in full, with its drawing.'}</span>
               </div>
               {mode === 'keyboard' ? (
                 <QuickGrid bars={doc.bars} selected={selected} onSelect={setSelected}
@@ -577,10 +600,6 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
               <div className="fs-tablebar">
                 <button type="button" className="fs-primary" onClick={() => addBar()}>+ Add bar</button>
                 <span className="fs-muted">{listed.length} bar{listed.length === 1 ? '' : 's'} · verified weight {formatWeight(layout?.totals.final ?? 0)} lb</span>
-                <button type="button" className="fs-btn" disabled={!allApproved || !meta || saveState !== 'saved' || meta.status === 'approved'}
-                  title={allApproved ? '' : 'Every bar must be approved first.'} onClick={() => void approveList()}>
-                  {meta?.status === 'approved' ? 'Barlist approved' : 'Approve barlist'}
-                </button>
               </div>
               <div className="fs-tablewrap">
                 <table className="fs-table" tabIndex={0} aria-label="Bars" onKeyDown={(ev) => {
@@ -602,11 +621,6 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
                               <input aria-label={`Identifying dimensions for unit ${g.unit}`} placeholder="Identifying dimensions"
                                 value={doc.unitInfo?.[g.unit]?.dims ?? ''} onChange={(ev) => setUnitInfo(g.unit as string, { dims: ev.target.value })} />
                               <span className={`fs-status fs-st-${unitState(g.unitEvals)}`} data-testid={`fs-unit-state-${g.unit}`}>{UNIT_STATE_LABEL[unitState(g.unitEvals)]}</span>
-                              <button type="button" disabled={unitState(g.unitEvals) !== 'ready'}
-                                title={unitState(g.unitEvals) === 'ready' ? '' : 'Every bar in this unit must be complete and verified first.'}
-                                onClick={() => approveUnit(g.unit as string)}>
-                                {unitState(g.unitEvals) === 'approved' ? 'Unit approved' : 'Approve unit'}
-                              </button>
                             </td>
                           </tr>
                         )}
@@ -680,6 +694,33 @@ export default function FreestyleBuilder({ onClose, userName, openJobId, embedde
           )}
         </section>
         <section className="fs-preview" aria-label="Barlist preview">
+          {pane === 'preview' && !readOnly && listed.length > 0 && (
+            <div className="fs-finalize" aria-label="Approve for fabrication">
+              <b>Approve for fabrication</b>
+              {finalUnits.map((u) => (
+                <span key={u.unit} className="fs-finalize-unit">
+                  Unit {u.unit}{' '}
+                  <span className={`fs-status fs-st-${u.state}`} data-testid={`fs-final-unit-state-${u.unit}`}>{UNIT_STATE_LABEL[u.state]}</span>{' '}
+                  <button type="button" className="fs-btn" disabled={u.state !== 'ready'}
+                    title={u.state === 'ready' ? '' : 'Every bar in this unit must be complete and verified first.'}
+                    onClick={() => approveUnit(u.unit)}>
+                    {u.state === 'approved' ? `Unit ${u.unit} approved` : `Approve unit ${u.unit}`}
+                  </button>
+                </span>
+              ))}
+              {loose.length > 0 && (
+                <button type="button" className="fs-btn" disabled={!looseReady}
+                  title={looseReady ? '' : 'Every bar must be complete and verified first.'} onClick={approveLoose}>
+                  {loose.every((e) => e.status === 'approved') ? (finalUnits.length ? 'Bars with no unit approved' : 'All bars approved')
+                    : finalUnits.length ? 'Approve bars with no unit' : 'Approve all bars'}
+                </button>
+              )}
+              <button type="button" className="fs-primary" disabled={!allApproved || !meta || saveState !== 'saved' || meta.status === 'approved'}
+                title={allApproved ? '' : 'Every bar must be approved first.'} onClick={() => void approveList()}>
+                {meta?.status === 'approved' ? 'Barlist approved' : 'Approve barlist'}
+              </button>
+            </div>
+          )}
           <div className="fs-previewbar">
             <label>Zoom <select value={zoom} onChange={(ev) => setZoom(Number(ev.target.value))}>
               <option value={0}>Fit width</option>

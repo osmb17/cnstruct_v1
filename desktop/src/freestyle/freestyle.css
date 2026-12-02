@@ -253,3 +253,33 @@
 
 /* Bar Entry as a tool tab: it opens under the CNSTRUCT bar, like Front Desk. */
 .fs-workspace.is-embedded { top: var(--cn-topbar-bottom, 0px); z-index: 40; }
+
+/* ── Dane 2026-12-01: room to type, a bend chart, approving at the end ── */
+/* Empty space under the list, so the row being typed sits mid-screen, not at the bottom edge. */
+.fs-editor::after { content: ''; display: block; flex: none; height: 40vh; }
+.fs-bendfield > label { font-size: 10.5px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; color: var(--fs-ink); white-space: nowrap; }
+.fs-fields .fs-bendfield { width: 260px; }
+.fs-bendrow { display: flex; gap: 6px; }
+.fs-bendrow input { flex: 1; text-transform: uppercase; }
+.fs-bendrow .fs-btn { height: 32px; }
+.fs-bendfield .fs-msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs-grid-top { align-items: center; }
+.fs-grid-top .fs-grid-chart { text-transform: none; letter-spacing: 0; font-weight: 600; margin-left: auto; }
+.fs-chart-back { position: fixed; inset: 0; z-index: 80; background: rgba(20, 20, 20, 0.35); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.fs-chart { width: min(1100px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; background: #fff; border-radius: 3px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25); }
+.fs-chart-head { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--fs-line); flex-wrap: wrap; }
+.fs-chart-head h3 { margin: 0; font-size: 15px; }
+.fs-chart-head input { flex: 1 1 220px; height: 30px; padding: 0 8px; font: inherit; font-size: 14px; border: 1px solid #bdbab3; border-radius: 2px; }
+.fs-chart-head input:focus { outline: 2px solid var(--fs-accent); outline-offset: -1px; }
+.fs-chart-grid { overflow: auto; padding: 12px 14px 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.fs-chart-tile { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px 8px 8px; font: inherit; text-align: left; cursor: pointer;
+  background: #fff; border: 1px solid var(--fs-line); border-radius: 2px; color: var(--fs-ink); }
+.fs-chart-tile:hover { border-color: var(--fs-ink); }
+.fs-chart-tile:focus-visible { outline: 2px solid var(--fs-accent); outline-offset: 1px; }
+.fs-chart-tile.fs-on { border-color: var(--fs-accent); box-shadow: inset 0 0 0 1px var(--fs-accent); background: #f3f7fb; }
+.fs-chart-tile b { font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fs-chart-tile svg { width: 100%; height: auto; display: block; }
+.fs-chart-tile span { font-size: 11px; color: var(--fs-mute); line-height: 1.25; }
+.fs-finalize { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 8px 14px; background: #fff; border-bottom: 1px solid var(--fs-line); flex: none; font-size: 12px; }
+.fs-finalize-unit { display: inline-flex; align-items: center; gap: 6px; }

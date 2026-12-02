@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   type Bar, type EvaluatedBar, MIXED_TAILS_REVIEW, RIGHT_ANGLE_TYPES, SHAPES, bendChoice, bendTag, blankBar, canApprove, codeConfirmed,
   evaluateBar, formatFeetInches, formatShop, markConflicts, parseBarCode, parseLength, printedDimsText, searchShapes, shapeLabel,
-  standardsShapeId, suggestMarks, totals,
+  bendCode, resolveBendType, standardsShapeId, suggestMarks, totals,
 } from './barModel'
 import { STANDARDS_BEND_TYPES } from './standardsBendTypes'
 
@@ -31,14 +31,24 @@ describe('confirmed bar codes', () => {
 })
 
 describe('length notation', () => {
-  // A bare number is FEET, like CUT and the Standards forms (owner 2026-11-25);
-  // inches need " or in.
+  // A bare number with a dot is FEET.INCHES (Dane 2026-12-01: "1.0 that means 1ft,
+  // 1.4 that means 1ft 4in"); a bare whole number is feet; inches alone need " or in.
   it.each([['5-0', 960], ['7-6', 1440], ['0-8.5', 136], ["4'-6\"", 864], ["4' 6\"", 864], ['4\'6"', 864], ['6"', 96],
     ['8.5"', 136], ['8 1/2 in', 136], ['5-6 1/2', 1064], ["5'", 960], ['1/2"', 8], ['66"', 1056], ['0-0.0625', 1],
-    ['5.5', 1056], ['5', 960], ['0.5', 96]])(
+    ['5', 960], ['1.0', 192], ['1.4', 256], ['5.6', 1056], ['12.11', 2480], ['1.10', 352], ['1.04', 256], ['5.5', 1040],
+    ['0.5', 80], ['5.3', 1008], ['5.0', 960], ['1.4 1/2', 264], ['0.11 15/16', 191], ['1.11 1/2', 376]])(
     '%s is %i sixteenths', (text, v) => { expect(len(text)).toBe(v) })
-  it.each(['', '5-12', '5-', 'five', '-5', '0', '0-0', '5--6', '1/0', '5.3'])('rejects %j', (text) => {
+  it.each(['', '5-12', '5-', 'five', '-5', '0', '0-0', '5--6', '1/0', '0.0', '.5', '5.', '1.4 3/2', '1.4 1/0'])('rejects %j', (text) => {
     expect(parseLength(text).ok).toBe(false)
+  })
+  it.each(['1.12', '5.13', '1.99', '1.100', '1.004'])('%s: inches after the dot must be 0 to 11, said in plain words', (text) => {
+    const r = parseLength(text)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.error).toMatch(/inches must be 0 to 11 after the dot/)
+  })
+  it('the help text shows feet.inches', () => {
+    const r = parseLength('abc')
+    expect(!r.ok && r.error).toMatch(/5\.6 = 5'-6"/)
   })
   it('refuses a length that is not on a sixteenth, never rounds it', () => {
     const r = parseLength('0-8.3')
@@ -306,4 +316,21 @@ describe('L and U bars print type 2 or 17 by their legs', () => {
     expect(shapeLabel(e.spec, e.bendType)).toBe('L bar')
     expect([SHAPES.L.bendType, SHAPES.U.bendType]).toEqual([null, null])
   })
+})
+
+describe('typed bend types', () => {
+  it('every Standards chart code resolves when typed, in any case', () => {
+    for (const t of STANDARDS_BEND_TYPES) {
+      if (RIGHT_ANGLE_TYPES.includes(t.code)) continue
+      expect(resolveBendType(t.code)).toBe(standardsShapeId(t.code))
+      expect(resolveBendType(` ${t.code.toLowerCase()} `)).toBe(standardsShapeId(t.code))
+      expect(bendCode(standardsShapeId(t.code))).toBe(t.code)
+    }
+    expect(resolveBendType('type 11')).toBe(standardsShapeId('11'))
+  })
+  it('2 and 17 pick the U bar (it prints 2 or 17 by its legs); L, U and R as letters', () => {
+    expect(resolveBendType('2')).toBe('U'); expect(resolveBendType('17')).toBe('U')
+    expect(resolveBendType('l')).toBe('L'); expect(resolveBendType('U')).toBe('U'); expect(resolveBendType('r')).toBe('ring')
+  })
+  it.each(['', '15', '28', 'X', 'T99', '1 7'])('%j is not a bend type', (t) => { expect(resolveBendType(t)).toBeNull() })
 })

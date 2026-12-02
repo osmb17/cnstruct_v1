@@ -4,44 +4,44 @@
 // that applies to the row's bar type; leaving the fourth row clears the screen
 // and shows four fresh rows, the way the shop's terminal does. Every row is an
 // ordinary bar in the document: the same barModel rules check it, and the form
-// above shows the selected one in full. Approval stays in the form.
+// above shows the selected one in full. Approving comes later, on Preview barlist.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  type Bar, type EvaluatedBar, type ShapeId, SHAPES, SHAPE_ORDER, STATUS_LABEL, barCodeOptions, evaluateBar, formatShop, formatWeight,
-  specFor,
+  type Bar, type EvaluatedBar, type ShapeId, SHAPES, SHAPE_ORDER, STATUS_LABEL, barCodeOptions, bendCode, evaluateBar, formatShop, formatWeight,
+  resolveBendType, specFor,
 } from './barModel'
+import BendChart from './BendChart'
 
 export const ROWS_PER_SCREEN = 4
 
-/** What the TY column accepts: blank or S = straight, L = L bar, U = U bar, or a Standards
- *  bend type picked from the list (its legs go in the form: the grid has A, B, G only).
- *  No bend number picks the L or U: each prints type 2 or 17 by its legs (owner 2026-11-28). */
+/** What the TYPE column accepts, typed (Dane 2026-12-01: "enter the bend type number"):
+ *  blank or S = straight, L = L bar, U (or 2 or 17) = U bar, R = hoop preview, or any
+ *  Standards chart code (13, T1, S6, SPI ...; its legs go in the form: the grid has A, B,
+ *  G only). The L and U print type 2 or 17 by their legs (owner 2026-11-28). */
 export function parseType(text: string): { operation: Bar['operation']; shape: ShapeId } | null {
-  if (SHAPES[text.trim()]?.standards) return { operation: 'bend', shape: text.trim() }
+  if (SHAPES[text.trim()]?.standards) return { operation: 'bend', shape: text.trim() }   // a shape id, as saved
   const t = text.trim().toUpperCase()
   if (t === '' || t === 'S') return { operation: 'shear', shape: 'straight' }
-  if (t === 'L') return { operation: 'bend', shape: 'L' }
-  if (t === 'U') return { operation: 'bend', shape: 'U' }
-  return null
+  const shape = resolveBendType(t)
+  return shape ? { operation: 'bend', shape } : null
 }
 export function typeText(b: Bar): string {
   if (b.operation === 'shear') return ''
-  if (SHAPES[b.shape]?.standards) return b.shape
-  return b.shape === 'L' ? 'L' : b.shape === 'U' ? 'U' : b.shape === 'ring' ? 'R' : ''
+  return bendCode(b.shape)
 }
 
 type Col = 'qty' | 'code' | 'type' | 'd0' | 'd1' | 'd2' | 'unit' | 'desc'
 const COLS: Col[] = ['qty', 'code', 'type', 'd0', 'd1', 'd2', 'unit', 'desc']
 const HEAD: Record<Col, string> = { qty: 'QTY', code: 'BAR', type: 'TYPE', d0: 'A / LENGTH', d1: 'B', d2: 'G', unit: 'UNIT', desc: 'DESCRIPTION' }
 
-/** The TYPE column's choices, named, so nobody has to know S / 1 / 2. */
-const TYPE_OPTIONS: { value: string; label: string }[] = [
-  { value: '', label: 'Straight' },
+/** Suggestions under the TYPE cell, named, so nobody has to know the codes by heart. */
+export const TYPE_OPTIONS: { value: string; label: string }[] = [
+  { value: 'S', label: 'Straight' },
   { value: 'L', label: 'L bar (type 2 or 17)' },
   { value: 'U', label: 'U bar (type 2 or 17)' },
   // Every other bend type on the Standards chart (owner 2026-11-28). Cut by hand, legs in the form.
   ...SHAPE_ORDER.filter((id) => SHAPES[id].standards)
-    .map((id) => ({ value: id, label: `${SHAPES[id].bendType} - ${SHAPES[id].name} (legs in the form)` })),
+    .map((id) => ({ value: SHAPES[id].bendType as string, label: `${SHAPES[id].name} (legs in the form)` })),
 ]
 const CODE_OPTIONS = barCodeOptions()
 /** Screen-reader / test names for the cells (stable, short). */
@@ -78,6 +78,10 @@ export default function QuickGrid({ bars, selected, onSelect, onPatch, onCreate 
   const pendingIds = useRef<Record<number, string>>({})
   const cells = useRef<Record<string, Cell | null>>({})
   const want = useRef<{ row: number; col: Col } | null>(null)
+  // The row the bend chart sets: the last row worked in (the next blank row to start with).
+  const lastRow = useRef<number | null>(null)
+  const [chartRow, setChartRow] = useState<number | null>(null)
+  const openChart = (row?: number) => setChartRow(Math.min(row ?? lastRow.current ?? bars.length, bars.length))
 
   const screens = Math.max(1, Math.floor(bars.length / ROWS_PER_SCREEN) + 1)
   const first = screen * ROWS_PER_SCREEN
@@ -160,8 +164,15 @@ export default function QuickGrid({ bars, selected, onSelect, onPatch, onCreate 
     <section className="fs-grid" aria-label="Keyboard entry">
       <div className="fs-grid-top">
         <span>BAR ENTRY · KEYBOARD</span>
+        <button type="button" className="fs-btn fs-grid-chart" onClick={() => openChart()}>Bend chart (F2)</button>
         <span data-testid="fs-grid-screen">SCREEN {screen + 1} OF {screens}</span>
       </div>
+      <datalist id="fs-grid-types">{TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value} label={o.label} />)}</datalist>
+      {chartRow !== null && (
+        <BendChart current={barAt(chartRow) && barAt(chartRow)!.operation === 'bend' ? barAt(chartRow)!.shape : null}
+          onClose={() => { const r = chartRow; setChartRow(null); moveTo(r, 'type') }}
+          onPick={(shape) => { const r = chartRow; setChartRow(null); setType(r, bendCode(shape)); moveTo(r, 'type') }} />
+      )}
       <div className="fs-grid-head" aria-hidden="true">
         <span className="fs-gc-n">#</span>
         {COLS.map((c) => <span key={c} className={`fs-gc-${c}`}>{HEAD[c]}</span>)}
@@ -195,7 +206,7 @@ export default function QuickGrid({ bars, selected, onSelect, onPatch, onCreate 
                   disabled: !open || !use,
                   ref: (el: Cell | null) => { cells.current[`${row}:${col}`] = el },
                   'aria-label': `Row ${row + 1} ${ARIA[col]}`,
-                  onFocus: () => { if (b) onSelect(b.id) },
+                  onFocus: () => { lastRow.current = row; if (b) onSelect(b.id) },
                   onKeyDown: (ev: React.KeyboardEvent) => onKey(ev, row, col),
                 }
                 if (col === 'code') {
@@ -212,13 +223,13 @@ export default function QuickGrid({ bars, selected, onSelect, onPatch, onCreate 
                   )
                 }
                 if (col === 'type') {
-                  const known = TYPE_OPTIONS.some((o) => o.value === typed)
+                  // Typed: a chart number, L, U or S. F2 opens the bend chart for this row.
                   return (
-                    <select key={col} className={`fs-gc-${col}${bad(col) ? ' fs-bad' : ''}`} {...common}
-                      value={use ? typed : ''} onChange={(ev) => setType(row, ev.target.value)}>
-                      {!known && <option value={typed}>{typed}</option>}
-                      {TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                    </select>
+                    <input key={col} className={`fs-gc-${col}${bad(col) ? ' fs-bad' : ''}`} {...common}
+                      list="fs-grid-types" autoComplete="off" spellCheck={false} placeholder={open ? 'S' : ''}
+                      title={parseType(typed) ? (parseType(typed)!.shape === 'straight' ? 'Straight' : SHAPES[parseType(typed)!.shape].name) : 'Not a bend type: open the Bend chart (F2)'}
+                      value={use ? typed : ''} onChange={(ev) => setType(row, ev.target.value)}
+                      onKeyDown={(ev) => { if (ev.key === 'F2') { ev.preventDefault(); openChart(row) } else onKey(ev, row, col) }} />
                   )
                 }
                 return (
@@ -226,7 +237,7 @@ export default function QuickGrid({ bars, selected, onSelect, onPatch, onCreate 
                     ref={(el) => { cells.current[`${row}:${col}`] = el }}
                     aria-label={`Row ${row + 1} ${ARIA[col]}`} autoComplete="off" spellCheck={false}
                     value={use ? value[col] : ''}
-                    onFocus={() => { if (b) onSelect(b.id) }}
+                    onFocus={() => { lastRow.current = row; if (b) onSelect(b.id) }}
                     onKeyDown={(ev) => onKey(ev, row, col)}
                     onChange={(ev) => {
                       const v = ev.target.value
@@ -251,7 +262,7 @@ export default function QuickGrid({ bars, selected, onSelect, onPatch, onCreate 
       </div>
       <div className="fs-grid-foot">
         <span>{bars.length} BARS · {formatWeight(total)} LB VERIFIED</span>
-        <span>ENTER/TAB NEXT · SHIFT+TAB BACK · ↑↓ ROW (PICK IN A LIST) · PGUP/PGDN SCREEN · TYPE A LETTER TO JUMP IN A LIST</span>
+        <span>ENTER/TAB NEXT · SHIFT+TAB BACK · ↑↓ ROW · PGUP/PGDN SCREEN · TYPE: A BEND NUMBER (13, T1), L, U OR S · F2 BEND CHART · LENGTHS: 5.6 = 5'-6"</span>
       </div>
     </section>
   )

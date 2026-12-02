@@ -94,11 +94,16 @@ export const barCodeSuggestions = (): string[] =>
   Object.keys(BAR_WEIGHT_LB_FT).map((s) => `${s}-60`)
 
 // ── Lengths ─────────────────────────────────────────────────────────────────
-// Accepted: 5-0, 7-6, 0-8.5, 5-6 1/2, 4'-6", 4' 6", 5', 5.5, 6", 8.5", 8 1/2 in.
-// A bare number is FEET, the same as CUT and the Standards forms (owner
-// 2026-11-25: "5.5" read as 5 1/2 inches gave a bar 12x too short); inches need
-// " or in. Everything must land on a sixteenth of an inch.
+// Accepted: 5-0, 7-6, 0-8.5, 5-6 1/2, 4'-6", 4' 6", 5', 5, 5.6, 1.4 1/2, 6", 8.5", 8 1/2 in.
+// A bare number with a dot is FEET.INCHES, the way the detailer types it (Dane
+// 2026-12-01: "1.0 that means 1ft ... 1.4 that means 1ft 4in"): 5.6 = 5'-6",
+// 12.11 = 12'-11", 1.10 = 1'-10", 1.04 = 1'-4". The digits after the dot are whole
+// inches 0 to 11; a fraction may follow after a space (1.4 1/2 = 1'-4 1/2").
+// A bare whole number is feet (5 = 5'-0"). Inches alone need " or in.
+// Bar Entry only: CUT and Standards keep their own parsers. Everything must
+// land on a sixteenth of an inch.
 const INCH = String.raw`(\d+(?:\.\d+)?)(?:\s+(\d+)\/(\d+))?|(\d+)\/(\d+)`
+export const LENGTH_HELP = '5.6 = 5\'-6", 5-6, 5\'-6", 5 (feet) or 6" (inches)'
 
 function inchesTo16(whole: string | undefined, num: string | undefined, den: string | undefined,
   onlyNum?: string, onlyDen?: string): number | null {
@@ -115,7 +120,7 @@ export function parseLength(text: string): Parsed<number> {
   const t = text.trim().replace(/[′’]/g, "'").replace(/[″”]/g, '"')
   if (!t) return { ok: false, error: 'Missing.' }
   const off = { ok: false as const, error: `"${t}" is not on a 1/16 inch. Enter it to the nearest sixteenth.` }
-  const bad = { ok: false as const, error: `"${t}" is not a length. Use 5-6, 5'-6", 5.5 (feet) or 6" (inches).` }
+  const bad = { ok: false as const, error: `"${t}" is not a length. Use ${LENGTH_HELP}.` }
   let m = new RegExp(String.raw`^(\d+)\s*(?:'\s*-?|-)\s*(?:${INCH})\s*"?$`).exec(t)        // 5-6, 5'-6", 5' 6"
   if (m) {
     const inch = inchesTo16(m[2], m[3], m[4], m[5], m[6])
@@ -130,11 +135,23 @@ export function parseLength(text: string): Parsed<number> {
     const inch = inchesTo16(m[1], m[2], m[3], m[4], m[5])
     return inch === null ? off : positive(inch)
   }
-  m = /^(\d+(?:\.\d+)?)$/.exec(t)                                                         // 5.5 = 5'-6"
+  m = /^(\d+)\.(\d+)(?:\s+(\d+)\/(\d+))?$/.exec(t)                                        // 5.6 = 5'-6", 1.4 1/2
   if (m) {
-    const v = Number(m[1]) * SIXTEENTHS_PER_FOOT
-    return Number.isInteger(Math.round(v * 1e6) / 1e6) ? positive(Math.round(v)) : off
+    const inches = Number(m[2])
+    if (m[2].length > 2 || inches > 11) {
+      return { ok: false, error: `"${t}": inches must be 0 to 11 after the dot (5.6 = 5'-6", 5.11 = 5'-11").` }
+    }
+    let frac = 0
+    if (m[3] !== undefined && m[4] !== undefined) {
+      const v = inchesTo16(undefined, undefined, undefined, m[3], m[4])
+      if (v === null) return off
+      if (v >= SIXTEENTHS_PER_INCH) return { ok: false, error: `"${t}": the fraction after the inches must be under 1 inch (1.4 1/2 = 1'-4 1/2").` }
+      frac = v
+    }
+    return positive(Number(m[1]) * SIXTEENTHS_PER_FOOT + inches * SIXTEENTHS_PER_INCH + frac)
   }
+  m = /^(\d+)$/.exec(t)                                                                  // 5 = 5'-0"
+  if (m) return positive(Number(m[1]) * SIXTEENTHS_PER_FOOT)
   return bad
 }
 
@@ -305,6 +322,27 @@ export function printedBend(spec: ShapeSpec, dims16: Record<string, number | nul
     ? (a <= b ? [{ letter: 'B', key: 'A' }, { letter: 'C', key: 'B' }] : [{ letter: 'B', key: 'B' }, { letter: 'C', key: 'A' }])
     : [{ letter: 'B', key: 'A' }, { letter: 'C', key: 'B' }, { letter: 'D', key: 'G' }]
   return { bendType: '17', dims, mixedTails: false }
+}
+
+/** A typed bend type -> the shape it picks (Dane 2026-12-01: "enter the bend type number").
+ *  Any Standards chart code, any case ("13", "t1", "S6", "spi", "type 11"); L or U for the
+ *  right-angle bars; 2 or 17 pick the U bar (both are U shapes on the chart), which then
+ *  prints 2 or 17 by its legs; R the circular hoop preview. Blank or anything else: null. */
+export function resolveBendType(text: string): ShapeId | null {
+  const t = text.trim().toUpperCase().replace(/^TYPE\s*/, '')
+  if (!t) return null
+  if (t === 'L' || t === 'U') return t
+  if (t === 'R') return 'ring'
+  if (RIGHT_ANGLE_TYPES.includes(t)) return 'U'
+  const hit = STANDARDS_BEND_TYPES.find((b) => b.code.toUpperCase() === t)
+  return hit && SHAPES[standardsShapeId(hit.code)] ? standardsShapeId(hit.code) : null
+}
+
+/** What the bend type field shows for a shape: the chart code, or L / U / R. */
+export function bendCode(id: ShapeId): string {
+  if (id === 'L' || id === 'U') return id
+  if (id === 'ring') return 'R'
+  return SHAPES[id]?.bendType ?? ''
 }
 
 export function searchShapes(q: string): ShapeSpec[] {
