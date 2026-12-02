@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getProProgress, listProJobs, type ProJob, type ProProgressEvent } from '../proApi'
 import { readProJobRoute } from '../lib/proJobRoute'
 import {
-  PRO_JOBS_CHANGED, finishedSince, isRunning, nextPollMs, trayStatusLabel, type FinishedJob,
+  PRO_JOBS_CHANGED, finishedSince, isRunning, nextPollMs, type FinishedJob,
 } from '../lib/proJobsWatch'
 
 /** The job Takeoff has open (it keeps `?job=` current), if Takeoff is shown. */
@@ -77,35 +77,6 @@ export function useProJobs(enabled: boolean, takeoffVisible: boolean): ProJobsSt
     refresh: () => refreshNow.current(),
     dismiss: (id) => setToasts((t) => t.filter((x) => x.job.job_id !== id)),
   }
-}
-
-/** The Takeoff rows inside the job history menu. */
-export function ProJobRows({ state, takeoffVisible, onOpen }: {
-  state: ProJobsState; takeoffVisible: boolean; onOpen: (jobId: string) => void
-}) {
-  const { jobs, progress } = state
-  const watching = watchedJob(takeoffVisible)
-  if (jobs === null) return <p className="recent-jobs-empty">Loading…</p>
-  if (jobs.length === 0) return <p className="recent-jobs-empty">No Takeoff jobs yet. Uploaded plan sets appear here.</p>
-  return <>{jobs.slice(0, 5).map((job) => {
-    const ev = progress[job.job_id]
-    const live = isRunning(job)
-    const pct = live ? Math.max(2, ev?.pct ?? 0) : null
-    return (
-      <button key={job.job_id} type="button" role="menuitem"
-        className={'recent-job pro-job' + (job.job_id === watching ? ' is-current' : '')}
-        onClick={() => onOpen(job.job_id)}>
-        <span className="recent-job-name">{job.filename || job.job_id}</span>
-        <span className={`pro-job-status is-${String(job.status)}`}>{trayStatusLabel(job)}</span>
-        <span className="recent-job-meta">
-          {live ? (ev?.message || job.message || 'Waiting for a worker…') : (job.updated_at ?? job.created_at ?? '').slice(0, 16).replace('T', ' ')}
-        </span>
-        {pct !== null && (
-          <span className="pro-job-bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
-        )}
-      </button>
-    )
-  })}</>
 }
 
 /** "Barlist ready" and friends: shown whatever tab is up. */

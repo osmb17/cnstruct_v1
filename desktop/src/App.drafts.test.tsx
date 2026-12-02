@@ -231,13 +231,13 @@ function leavePage() {
   act2(() => { window.dispatchEvent(new Event('pagehide')) })
   cleanup()
 }
-// Unfinished work is listed in Saved Jobs, not asked about above the workspace.
+// Unfinished work is listed on the History page, not asked about above the workspace.
 const banner = async () => {
   if (!screen.queryByRole('region', { name: 'Unsaved drafts' })) {
-    // Desktop reaches Saved Jobs through the Recent menu; a phone has one Jobs button.
+    // Desktop reaches History through the clock menu; a phone has one Jobs button.
     const open = await screen.findByRole('button', { name: /^(Recent jobs|Jobs and history)$/ })
     fireEvent.click(open)
-    if (open.getAttribute('aria-label') === 'Recent jobs') fireEvent.click(await screen.findByRole('menuitem', { name: /All saved jobs/ }))
+    if (open.getAttribute('aria-label') === 'Recent jobs') fireEvent.click(await screen.findByRole('menuitem', { name: /All history/ }))
   }
   return screen.findByRole('region', { name: 'Unsaved drafts' })
 }

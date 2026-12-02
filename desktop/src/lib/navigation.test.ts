@@ -86,3 +86,21 @@ describe('panel history steps', () => {
     expect(readPanelRoute(new URL('http://x/?cnPanel=admin'))).toBeNull()
   })
 })
+
+describe('the History page route', () => {
+  it('is its own history step, read back from the address, and replaces Front Desk in it', () => {
+    window.history.replaceState({ clerk: 'keep' }, '', '/?cnMode=pro&job=J1')
+    const steps = window.history.length
+    pushPanelRoute('history')
+    expect(window.history.length).toBe(steps + 1)
+    expect(readPanelRoute(new URL(window.location.href))).toBe('history')
+    expect(new URL(window.location.href).searchParams.get('job')).toBe('J1')
+    expect(window.history.state.clerk).toBe('keep')
+    pushPanelRoute('history')                                   // already there: nothing is written
+    expect(window.history.length).toBe(steps + 1)
+    pushPanelRoute('frontdesk')
+    expect(readPanelRoute(new URL(window.location.href))).toBe('frontdesk')
+    pushPanelRoute(null)
+    expect(readPanelRoute(new URL(window.location.href))).toBeNull()
+  })
+})
