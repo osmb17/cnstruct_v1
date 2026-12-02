@@ -3,7 +3,8 @@
 // preview follows every edit; nothing unverified can be approved.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BarlistDoc } from './barModel'
+import { type BarlistDoc, RIGHT_ANGLE_TYPES } from './barModel'
+import { STANDARDS_BEND_TYPES } from './standardsBendTypes'
 
 const api = vi.hoisted(() => ({
   listJobs: vi.fn(), getJob: vi.fn(), createJob: vi.fn(), saveJob: vi.fn(), addRevision: vi.fn(), getRevision: vi.fn(), deleteJob: vi.fn(),
@@ -54,6 +55,54 @@ describe('FreestyleBuilder', () => {
     expect(preview().getAllByText('37.60 lb').length).toBeGreaterThan(0)   // quantity -> weight, no export needed
   })
 
+  it('a bend type is typed by its number; one with no rule takes its own letters and a cut by hand', async () => {
+    await newJob()
+    type('Bar code', '4-60'); type('Quantity', '6'); type('Operation', 'bend')
+    // Dane 2026-12-01: type the bend number. Every Standards code resolves, in any case.
+    for (const t of STANDARDS_BEND_TYPES) {
+      if (RIGHT_ANGLE_TYPES.includes(t.code)) continue
+      type('Bend type', t.code.toLowerCase())
+      expect(screen.getByTestId('fs-bend-name').textContent).toBe(t.name)
+    }
+    type('Bend type', '17')                                                        // 2 or 17: the U bar, printed by its legs
+    expect(screen.getByTestId('fs-bend-name').textContent).toBe('U bar (two 90° bends)')
+    type('Bend type', 'Q9')
+    expect(screen.getByText(/"Q9" is not a bend type/)).toBeTruthy()
+    type('Bend type', '13')
+    for (const k of ['B', 'C', 'D', 'K', 'O', 'R']) expect(screen.getByLabelText(k)).toBeTruthy()
+    type('B', '4-1 1/2'); type('C', '1.3'); type('Cut length (by hand)', '6-2')
+    const live = within(screen.getByLabelText('Live bar drawing'))
+    expect(live.getByText('4-1 1/2')).toBeTruthy()                                 // its value on the chart drawing
+    expect(live.getByText('1-3')).toBeTruthy()                                     // 1.3 typed = 1'-3"
+    expect(live.getByText('R')).toBeTruthy()                                       // a letter still to enter, as a hint
+    expect(screen.getByTestId('fs-entry-status').textContent).toBe('Needs review')
+  })
+
+  it('the bend chart lists every type, and a tile sets the bar and closes', async () => {
+    await newJob()
+    type('Bar code', '4-60'); type('Quantity', '6'); type('Operation', 'bend')
+    fireEvent.click(screen.getByRole('button', { name: 'Bend chart' }))
+    const chart = within(screen.getByRole('dialog', { name: 'Bend chart' }))
+    const tiles = chart.getAllByRole('listitem')
+    expect(tiles).toHaveLength(2 + STANDARDS_BEND_TYPES.length - RIGHT_ANGLE_TYPES.length)   // L, U (2 / 17), then the rest
+    for (const t of STANDARDS_BEND_TYPES) if (!RIGHT_ANGLE_TYPES.includes(t.code)) expect(chart.getByTestId(`fs-chart-${t.code}`)).toBeTruthy()
+    expect(chart.getByTestId('fs-chart-2 / 17').textContent).toMatch(/U bar/)
+    fireEvent.click(chart.getByRole('listitem', { name: /^Type T14:/ }))
+    expect(screen.queryByRole('dialog', { name: 'Bend chart' })).toBeNull()
+    expect((screen.getByLabelText('Bend type') as HTMLInputElement).value).toBe('T14')
+    expect(screen.getByTestId('fs-bend-name').textContent).toBe('Notched stepped hoop')
+    expect(document.activeElement).toBe(screen.getByLabelText('Bend type'))          // focus back on the field
+    // Escape closes it without a change; typing a number and Enter picks it.
+    fireEvent.click(screen.getByRole('button', { name: 'Bend chart' }))
+    fireEvent.keyDown(screen.getByLabelText('Find a bend type'), { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Bend chart' })).toBeNull()
+    expect((screen.getByLabelText('Bend type') as HTMLInputElement).value).toBe('T14')
+    fireEvent.click(screen.getByRole('button', { name: 'Bend chart' }))
+    fireEvent.change(screen.getByLabelText('Find a bend type'), { target: { value: '1' } })
+    fireEvent.keyDown(screen.getByLabelText('Find a bend type'), { key: 'Enter' })
+    expect((screen.getByLabelText('Bend type') as HTMLInputElement).value).toBe('1')    // type 1 itself, not 10-19
+  })
+
   it('a U bar reveals only its dimensions and redraws as they are typed', async () => {
     await newJob()
     type('Bar code', '4-60'); type('Quantity', '2'); type('Operation', 'bend')
@@ -68,18 +117,21 @@ describe('FreestyleBuilder', () => {
     // the shop has not confirmed the bent-bar rule: both lengths show and approval is blocked
     expect(screen.getByTestId('fs-cut-pending').textContent).toMatch(/4'-5" as the plain sum: not confirmed/)
     expect(screen.getByTestId('fs-entry-status').textContent).toBe('Needs review')
-    expect((screen.getByLabelText('Approved for fabrication') as HTMLInputElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: 'Approve barlist' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByLabelText('Approved for fabrication')).toBeNull()       // no fabrication control while entering
+    expect(screen.queryByRole('button', { name: 'Approve barlist' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Preview barlist' }))
+    expect((preview().getByRole('button', { name: 'Approve barlist' }) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByTestId('fs-code-note').textContent).toMatch(/Only 3-60 is confirmed/)   // 4-60 is not in the confirmed catalog yet
   })
 
   it('an unverified shape can be previewed but not approved, and blocks approving the barlist', async () => {
     await newJob()
-    type('Bar code', '5-60'); type('Quantity', '8'); type('Operation', 'bend'); type('Bend type', 'ring')
+    type('Bar code', '5-60'); type('Quantity', '8'); type('Operation', 'bend'); type('Bend type', 'R')
     type('Outside diameter', '2-6'); type('Lap', '3-0'); type(/^Cut length/, '10-10')
     expect(screen.getByTestId('fs-entry-status').textContent).toBe('Needs review')
-    expect((screen.getByLabelText('Approved for fabrication') as HTMLInputElement).disabled).toBe(true)
     expect(screen.getByTestId('fs-weight').textContent).toMatch(/estimate, needs review/)
+    fireEvent.click(screen.getByRole('button', { name: 'Preview barlist' }))
+    expect((screen.getByRole('button', { name: 'Approve all bars' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Approve barlist' }) as HTMLButtonElement).disabled).toBe(true)
     expect(preview().getByText('NEEDS REVIEW')).toBeTruthy()
   })
@@ -110,13 +162,21 @@ describe('FreestyleBuilder', () => {
     fireEvent.submit(screen.getByLabelText('Bar entry'))
     type('Bar code', '4-60'); type('Quantity', '2'); type('Operation', 'bend'); type('A leg', '1-0'); type('B body', '2-5'); type('G leg', '1-0')
     type('Unit', 'DI-2')
+    // Legs of 1'-0" make it a type 17, printed under the chart's letters (owner 2026-11-28).
+    expect(document.querySelector('.fs-stage-id')!.textContent).toMatch(/type 17 · U bar/)
+    expect(screen.getByTestId('fs-prints-as').textContent).toBe('Prints as type 17: B 1-0, C 2-5, D 1-0.')
     const why = screen.getByTestId('fs-why')
     expect(why.querySelector('summary')!.textContent).toMatch(/Needs review.*two possible lengths/)
     expect(why.textContent).toMatch(/cannot be approved for fabrication yet/)                  // the full reason is there on request
     expect(screen.getByTestId('fs-unit-state-DI-2').textContent).toBe('Needs review')
-    const approve = screen.getAllByRole('button', { name: 'Approve unit' })
+    // Approving is on Preview barlist, not on the entry screen (Dane 2026-12-01).
+    expect(screen.queryByRole('button', { name: /Approve unit/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Preview barlist' }))
+    expect(document.querySelector('.fs-workspace')!.className).toMatch(/fs-pane-preview/)
+    const approve = [preview().getByRole('button', { name: 'Approve unit DI-1' }), preview().getByRole('button', { name: 'Approve unit DI-2' })]
     expect(approve.map((b) => (b as HTMLButtonElement).disabled)).toEqual([false, true])        // DI-1 can be approved, DI-2 cannot
     fireEvent.click(approve[0])
+    expect(preview().getByTestId('fs-final-unit-state-DI-1').textContent).toBe('Approved')
     expect(screen.getByTestId('fs-unit-state-DI-1').textContent).toBe('Approved')
     expect(screen.getByTestId('fs-unit-state-DI-2').textContent).toBe('Needs review')
     expect((screen.getByRole('button', { name: 'Approve barlist' }) as HTMLButtonElement).disabled).toBe(true)
@@ -128,12 +188,16 @@ describe('FreestyleBuilder', () => {
     expect(savedDoc.bars.filter((b) => b.unit === 'DI-2').some((b) => b.approved)).toBe(false)
   })
 
-  it('editing an approved bar withdraws the approval', async () => {
+  it('approves on Preview barlist, and editing an approved bar withdraws the approval', async () => {
     await newJob()
-    type('Bar code', '3-60'); type('Quantity', '4'); type('Shear length', '6-0')
-    fireEvent.click(screen.getByLabelText('Approved for fabrication'))
+    type('Bar code', '3-60'); type('Quantity', '4'); type('Shear length', '6.0')
+    expect(document.querySelector('.fs-workspace')!.className).toMatch(/fs-pane-edit/)   // entry has the full screen
+    fireEvent.click(screen.getByRole('button', { name: 'Preview barlist' }))
+    fireEvent.click(preview().getByRole('button', { name: 'Approve all bars' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to entry' }))
     expect(screen.getByTestId('fs-entry-status').textContent).toBe('Approved')
-    type('Shear length', '6-6')
+    expect(document.querySelector('.fs-workspace')!.className).toMatch(/fs-pane-edit/)
+    type('Shear length', '6.6')
     expect(screen.getByTestId('fs-entry-status').textContent).toBe('Validated')
   })
 })
@@ -173,23 +237,49 @@ describe('Bar Entry keyboard screen', () => {
     expect(cell(2, 'bar code').value).toBe('4-60')                                 // a new row keeps the last code
   })
 
-  it('the bar and type columns are named pick-lists, and a type opens the legs it needs', async () => {
+  it('the bar column is a named pick-list, the type is typed, and a type opens the legs it needs', async () => {
     await openJob()
     // Owner 2026-11-25: list every option; nobody has to know the codes.
     const codes = Array.from((cell(1, 'bar code') as unknown as HTMLSelectElement).options).map((o) => o.text)
     expect(codes).toContain('#4 bar, Grade 60 (4-60) · catalog pending')
     expect(codes).toContain('#3 bar, Grade 60 (3-60)')                          // the confirmed code
-    const types = Array.from((cell(1, 'bar type') as unknown as HTMLSelectElement).options).map((o) => o.text)
-    expect(types).toEqual(['Straight', 'L bar (type 1)', 'U bar (type 2)'])
+    // Dane 2026-12-01: the type is typed by its number; the suggestions name every type.
+    const types = Array.from(document.querySelectorAll('#fs-grid-types option')).map((o) => [(o as HTMLOptionElement).value, (o as HTMLOptionElement).label])
+    expect(types.slice(0, 3)).toEqual([['S', 'Straight'], ['L', 'L bar (type 2 or 17)'], ['U', 'U bar (type 2 or 17)']])
+    expect(types).toContainEqual(['13', '2-leg 90° L-bend with hook foot (legs in the form)'])
+    expect(types).toHaveLength(3 + STANDARDS_BEND_TYPES.length - RIGHT_ANGLE_TYPES.length)
     set(1, 'qty', '4'); set(1, 'bar code', '4-60'); set(1, 'a/len', '1-0')
-    set(1, 'bar type', '2')
+    set(1, 'bar type', 'U')
     expect(cell(1, 'b').disabled).toBe(false); expect(cell(1, 'g').disabled).toBe(false)
     expect(cell(1, 'a/len').value).toBe('1-0')                                     // the typed length carries to A
-    set(1, 'bar type', '1')
+    set(1, 'bar type', 'L')
     expect(cell(1, 'b').disabled).toBe(false); expect(cell(1, 'g').disabled).toBe(true)
     // Enter skips the columns a type does not use.
     set(1, 'bar type', ''); enter(1, 'a/len')
     expect(document.activeElement).toBe(cell(1, 'unit'))
+  })
+
+  it('a Standards bend type is typed in the grid by its number; its legs go in the form', async () => {
+    await openJob()
+    set(1, 'qty', '4'); set(1, 'bar code', '4-60'); set(1, 'bar type', '13')
+    expect(cell(1, 'bar type').value).toBe('13')
+    for (const c of ['a/len', 'b', 'g']) expect(cell(1, c).disabled).toBe(true)
+    set(1, 'bar type', 'X9')
+    expect(cell(1, 'bar type').className).toMatch(/fs-bad/)                         // a wrong type shows red, never guessed
+  })
+
+  it('the grid bend chart sets the row being worked on and returns to its type cell', async () => {
+    await openJob()
+    set(1, 'qty', '4'); set(1, 'bar code', '4-60'); fireEvent.focus(cell(1, 'bar code'))
+    fireEvent.keyDown(cell(1, 'bar type'), { key: 'F2' })
+    const chart = within(screen.getByRole('dialog', { name: 'Bend chart' }))
+    fireEvent.click(chart.getByRole('listitem', { name: /^Type S6:/ }))
+    expect(screen.queryByRole('dialog', { name: 'Bend chart' })).toBeNull()
+    expect(cell(1, 'bar type').value).toBe('S6')
+    await waitFor(() => expect(document.activeElement).toBe(cell(1, 'bar type')))
+    fireEvent.click(screen.getByRole('button', { name: 'Bend chart (F2)' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Bend chart' })).getByRole('listitem', { name: /^Type L:/ }))
+    expect(cell(1, 'bar type').value).toBe('L')
   })
 
   it('finishing four rows clears the screen and shows four fresh rows', async () => {

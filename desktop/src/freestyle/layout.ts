@@ -7,7 +7,7 @@
 // pages; later pages carry a slim header so they hold more rows.
 import {
   type BarlistDoc, type EvaluatedBar, STATUS_LABEL, type Totals, UNIT_STATE_LABEL, evaluateBar, formatShop, formatWeight,
-  roundWeight, suggestMarks, totals, unitState,
+  roundWeight, shapeLabel, suggestMarks, totals, unitState,
 } from './barModel'
 import { type Prim, drawBar, printable, textWidth, wrapText } from './barDrawing'
 
@@ -96,8 +96,7 @@ function row(e: EvaluatedBar, mark: string, y: number, h: number): Prim[] {
   txt(out, COL.qty, base, qty, 16, { bold: true })
   txt(out, COL.qty + Math.max(30, textWidth(qty, 16, true) + 8), base, e.size !== null ? `#${e.size}` : '#?', 16, { bold: true })
   // Shape, bend type, mark and (when not Grade 60) the grade, in one readable line.
-  const shape = e.spec.id === 'straight' ? 'Straight' : e.spec.id === 'ring' ? 'Hoop' : `${e.spec.id} bar`
-  const sub = [shape + (e.spec.bendType ? ` T${e.spec.bendType}` : ''), mark && `mk ${mark}`,
+  const sub = [shapeLabel(e.spec, e.bendType), mark && `mk ${mark}`,
     e.grade !== null && e.grade !== 60 && `Gr ${e.grade}`].filter(Boolean).join('  ')
   txt(out, COL.qty, base + 13, sub, 8.5)
   out.push(...drawBar(e, { x: COL.draw, y: y + 2, w: COL.drawW, h: h - 4 }, 12))
@@ -122,7 +121,7 @@ function row(e: EvaluatedBar, mark: string, y: number, h: number): Prim[] {
   return out
 }
 
-const rowHeight = (e: EvaluatedBar) => (e.spec.id === 'ring' ? ROW.ring : e.spec.id === 'straight' ? ROW.straight : ROW.bent)
+const rowHeight = (e: EvaluatedBar) => (e.spec.id === 'ring' || e.spec.standards ? ROW.ring : e.spec.id === 'straight' ? ROW.straight : ROW.bent)
 
 export function layoutDocument(doc: BarlistDoc, opts: { summary?: boolean; unitPages?: boolean; onlyUnit?: string | null } = {}): Layout {
   // onlyUnit prints one fabrication unit by itself: its bars, its totals, its approval state.
