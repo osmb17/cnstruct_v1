@@ -5,7 +5,7 @@ export default function Nav() {
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-charcoal">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
-        <a href="#top" aria-label="CNSTRUCT home">
+        <a href="/#top" aria-label="CNSTRUCT home">
           <Wordmark dark />
         </a>
 
