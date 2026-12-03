@@ -878,6 +878,7 @@ export type ProClearanceField =
   | 'top_clear_in' | 'bot_clear_in'                          // end clearances (inches)
   | 'spiral_end_turns'                                       // spiral finishing turns each end (turns)
   | 'brace_leg_in' | 'brace_count'                           // rack braces (inches, bars)
+  | 'inlet_height_in' | 'inlet_count'                        // G inlet: height for every bar (inches), count (inlets)
 
 /** How a held value is decided: type a value in range, pick one shown option, or confirm the one shown. */
 export type ProHeldKind = 'enter' | 'choose' | 'confirm'
@@ -928,7 +929,8 @@ export interface ProClearanceItem {
   family: string
   family_label: string
   row_idx: number | null
-  bar: { mark: string | null; size: string | null; quantity: number | null; shape: string }
+  /** null on an item that covers a whole structure (inlet height, inlet / cage count). */
+  bar: { mark: string | null; size: string | null; quantity: number | null; shape: string } | null
   estimated_length: string | null
   /** The cage extent a clearance is measured from; null for spiral / brace items. */
   extent: ProClearanceDimension | null
@@ -939,7 +941,13 @@ export interface ProClearanceItem {
   calc_fingerprint: string
   drawing_revision: string | null
   /** The backend's verdict. `released` is the ONLY thing that means a cut is approved. */
-  outcome: { released: boolean; cut_length: string | null; cut_length_in: number | null; blockers: string[] }
+  outcome: {
+    released: boolean; cut_length: string | null; cut_length_in: number | null; blockers: string[]
+    /** Inlet height: every bar of the inlet is released (or held) together. */
+    rows?: number | null
+    /** Inlet count once approved; it changes no bar. */
+    inlet_count?: number | null
+  }
 }
 
 export interface ProClearanceDecision {
