@@ -1296,7 +1296,7 @@ export default function App() {
   // Done with no edits approves the barlist as generated (owner 2026-11-21):
   // a structure that was right the first time can go into a job PDF like an
   // edited one. The engine rows are approved against their own run; the
-  // server's gates (DRAFT rows, stale runs) apply exactly as for an edit.
+  // server's gates (stale runs, unknown type 17 form) apply exactly as for an edit.
   function onDoneReview(bars: Bar[] | null) {
     if (!bars && !exportBlocked && !approval && result?.bars?.length) {
       approveReviewed(result.bars, false)
