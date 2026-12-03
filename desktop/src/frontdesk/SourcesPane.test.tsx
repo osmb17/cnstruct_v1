@@ -15,6 +15,7 @@ vi.mock('./frontdeskApi', () => ({
     pages: [], pages_stored: 0, pages_to_read: 0, pages_not_read: [], estimated_cost_usd: 0, max_pages: 8,
     budget: { daily_usd: 3, spent_today_usd: 0, remaining_usd: 3, pages_affordable: 30 } } }),
   startAiRead: vi.fn(),
+  getGmailStatus: vi.fn().mockResolvedValue(null),
 }))
 
 // Synthetic order + sources (shapes mirror the server).

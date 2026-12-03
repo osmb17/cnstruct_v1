@@ -340,3 +340,23 @@ export async function sendToProTakeoff(id: string, index: number): Promise<{ lin
     { method: 'POST', headers: await proHeaders() })
   return check<{ link: ProLink; existing: boolean }>(res)
 }
+
+// ── Gmail inbox health ───────────────────────────────────────────────────────
+export type GmailState = 'off' | 'starting' | 'running' | 'failing' | 'stopped'
+export interface GmailStatus {
+  state: GmailState
+  since: string | null
+  last_ok_at: string | null
+  last_poll_at: string | null
+  failures: number
+  reason_code: string | null
+  reason: string | null
+}
+
+/** null when the server predates this route (nothing to show). */
+export async function getGmailStatus(): Promise<GmailStatus | null> {
+  const res = await fetch(`${PRO_BASE}/api/v1/admin/frontdesk/gmail-status`, { headers: await proHeaders() })
+  if (res.status === 404) return null
+  if (!res.ok) throw new ProApiError(res.status, await proErrorText(res))
+  return (await res.json()) as GmailStatus
+}

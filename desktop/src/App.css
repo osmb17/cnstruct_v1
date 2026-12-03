@@ -6236,6 +6236,11 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .app .mode-switch, .mode-switch { display: inline-flex; align-items: stretch; }
 .mode-switch-tabs { display: inline-flex; align-items: stretch; }
 .app .mode-switch-btn.mode-switch-launch { margin-left: 10px; padding-left: 14px; border-left: 1px solid var(--cn-rule, #c9c6bf); border-radius: 0; }
+.app .mode-switch-launch { position: relative; }
+.app .mode-switch-alert {
+  position: absolute; top: 4px; right: 2px; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--cn-redline, #b3261e);
+}
 .tool-short { display: none; }
 .app.is-phone .tool-full { display: none; }
 .app.is-phone .tool-short { display: inline; }

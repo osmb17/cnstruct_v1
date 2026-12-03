@@ -9,6 +9,7 @@ import { editOrder, getOrder, intakeEml, intakeText, listOrders } from './frontd
 import SourcesPane from './SourcesPane'
 import AiReadPanel from './AiReadPanel'
 import PdfViewer from './PdfViewer'
+import { GmailBanner, GmailChip, useGmailStatus } from './GmailStatusBar'
 import type { DocRef } from './docRef'
 import './frontdesk.css'
 
@@ -331,6 +332,7 @@ export default function FrontDeskPanel({ onClose, onHome, embedded = false }: { 
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const gmail = useGmailStatus()
 
   const refresh = useCallback(async () => {
     try { setOrders(await listOrders()); setError(null) } catch (e) { setError(errText(e)) }
@@ -361,8 +363,10 @@ export default function FrontDeskPanel({ onClose, onHome, embedded = false }: { 
         )}
         {!embedded && <h2>Front Desk</h2>}
         <span className="fd-head-note">Admin · order drafts only · nothing is sent to customers or Pinnacle</span>
+        {gmail && <GmailChip status={gmail} />}
         {!embedded && <button type="button" className="fd-close" onClick={onClose} aria-label="Close">Close</button>}
       </header>
+      {gmail && <GmailBanner status={gmail} />}
       <div className="fd-body">
         <aside className="fd-side" aria-label="Inbox">
           {orders.length > 0 && !adding && (

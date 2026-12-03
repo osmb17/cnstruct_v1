@@ -82,6 +82,7 @@ import MobileMarkSheet from './components/mobile/MobileMarkSheet'
 import MobileJobsSheet from './components/mobile/MobileJobsSheet'
 import { EMPTY_PROFILE, fetchProfile, type Profile } from './api'
 import './App.css'
+import { gmailDown, useGmailStatus } from './frontdesk/GmailStatusBar'
 // After App.css on purpose: the phone rules win ties on equal specificity.
 import './mobile.css'
 
@@ -519,6 +520,8 @@ export default function App() {
   // Admin tools (weekly review + bug list) live in the avatar menu; team-only.
   // Fails closed: hidden unless /api/me reports is_admin. Preview seeds true.
   const [isAdmin, setIsAdmin] = useState(IS_LAYOUT_PREVIEW)
+  // Front Desk's Gmail inbox: the avatar menu says so when it stops being read.
+  const fdGmailDown = gmailDown(useGmailStatus(isAdmin, 5 * 60_000))
   const [showFeedback, setShowFeedback] = useState(false)
   const [showBugs, setShowBugs] = useState(false)
   const [showBids, setShowBids] = useState(false)
@@ -1723,7 +1726,8 @@ export default function App() {
         {/* Picking a tool leaves Front Desk: it sits under this bar like a tab. */}
         <ModeSwitch mode={mode} onChange={changeMode}
           launchers={toolLaunchers({ isAdmin, isPhone }, { frontDesk: openFrontDesk, barEntry: openBarEntry },
-            { frontDesk: showFrontDesk, barEntry: showFreestyle })} />
+            { frontDesk: showFrontDesk, barEntry: showFreestyle }).map((l) => (l.id === 'front-desk' && fdGmailDown
+              ? { ...l, alert: 'Gmail stopped: new emails are not coming in' } : l))} />
         {isPhone && mode === 'classic' && (
           <button type="button" className="m-jobs-btn" onClick={openHistory}
             aria-label="Jobs and history" title="Saved jobs">
@@ -1796,7 +1800,7 @@ export default function App() {
               )}
               {isAdmin && (
                 <UserButton.Action
-                  label="Front Desk"
+                  label={fdGmailDown ? 'Front Desk · Gmail stopped' : 'Front Desk'}
                   labelIcon={FRONTDESK_MENU_ICON}
                   onClick={openFrontDesk}
                 />
