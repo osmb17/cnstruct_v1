@@ -382,7 +382,8 @@ class TestGInletDaneBarlists:
         assert (vb.qty, vb.leg_c_in) == (22, 81.0)
         # Dane 2026-11-25 (F4): curb-side vertical "a foot at most, not 15''" ->
         # H + 1'-0" = 90"; his 7-16 G3 sheet printed H + 15" = 93".
-        assert (vc.qty, vc.leg_c_in) == (10, 90.0)
+        # F3 (owner 2026-11-26): 12 curb-side bars (10 + 2), was 10
+        assert (vc.qty, vc.leg_c_in) == (12, 90.0)
         # 4 #4 straight 3'-6" in the curb
         ch = f(size="#4", note_contains="Horizontal in curb")
         assert (ch.qty, ch.length_in, ch.shape) == (4, 42.0, "Str")
@@ -395,9 +396,9 @@ class TestGInletDaneBarlists:
         assert (vb.qty, vb.leg_c_in) == (26, 81.0)
         # 4 #4 straight in curb
         assert f(size="#4", note_contains="Horizontal in curb").qty == 4
-        # 10 offset splice dowels A=2'-6 B=0'-6 C=0'-1½ D=0'-6
+        # 12 offset splice dowels (F3, owner 2026-11-26; was 10) A=2'-6 B=0'-6 C=0'-1½ D=0'-6
         cs = f(size="#3", note_contains="Curb splice")
-        assert cs.qty == 10
+        assert cs.qty == 12
         assert (cs.leg_a_in, cs.leg_b_in, cs.leg_c_in, cs.leg_d_in) == (30.0, 6.0, 1.5, 6.0)
 
     def test_g_inlets_no_bend_warnings(self):
