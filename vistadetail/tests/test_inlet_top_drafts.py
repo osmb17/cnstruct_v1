@@ -157,10 +157,11 @@ def test_quantities_scale_with_number_of_tops(label):
 
 
 @pytest.mark.parametrize("label", LABELS)
-def test_drafts_cannot_be_approved(label):
+def test_drafts_can_be_approved(label):
     from api.main import _approval_blockers
     t = TEMPLATE_REGISTRY[f"{label} Inlet Top"]
     with contextlib.redirect_stdout(io.StringIO()):
         bars = generate_barlist(t, t.input_defaults(), ReasoningLogger(sheet=None),
                                 call_ai=False)
-    assert _approval_blockers(bars).startswith("Approval blocked: DRAFT row(s)")
+    assert any(is_draft_row(b) for b in bars)
+    assert _approval_blockers(bars) == ""          # owner 2026-12-02: approving is the sign-off
