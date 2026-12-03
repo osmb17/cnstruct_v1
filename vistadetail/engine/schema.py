@@ -9,6 +9,7 @@ Params     — validated, typed parameter bundle passed to rule functions
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -276,6 +277,16 @@ def fmt_ft(ft: float) -> str:
 # detailer clears it by striking the row and adding the corrected bar.
 DRAFT_FLAG_PREFIX = "DRAFT"
 DRAFT_ENGINEERING = "DRAFT - NEEDS ENGINEERING REVIEW"
+
+
+_DRAFT_TAG = re.compile(r"\s*\(DRAFT\)|\s*[,-]\s*DRAFT\b", re.IGNORECASE)
+
+
+def export_text(text: str) -> str:
+    """Notes / leader text as it prints on an export: no DRAFT tag.
+    Exporting is the detailer's approval (owner, 2026-12-02); the app still
+    shows the DRAFT warning on screen."""
+    return _DRAFT_TAG.sub("", text or "").strip()
 
 
 def is_draft_row(bar) -> bool:
