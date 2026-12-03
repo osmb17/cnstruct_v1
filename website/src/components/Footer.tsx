@@ -16,6 +16,7 @@ const COLUMNS: { heading: string; links: { href: string; label: string }[] }[] =
     links: [
       { href: "#investors", label: "For investors" },
       { href: `mailto:${SITE.contactEmail}`, label: "Contact" },
+      { href: "/privacy", label: "Privacy" },
     ],
   },
   {
