@@ -37,7 +37,9 @@ describe('page layout', () => {
     expect(t).toContain('NEEDS REVIEW')
     expect(t).toContain('INCOMPLETE')
     expect(t.some((s) => s.startsWith('est. '))).toBe(true)
-    expect(t).toContain('DRAFT: not approved for fabrication')
+    expect(t).toContain('DRAFT')
+    expect(t).toContain('Not approved for fabrication')
+    expect(t.some((s) => /^\d+ of \d+ bars? approved$/.test(s))).toBe(true)
     expect(t.some((s) => /estimated \(needs review\) not included/.test(s))).toBe(true)
   })
   it('a missing dimension is drawn dashed and labelled "?"', () => {
@@ -66,7 +68,8 @@ describe('page layout', () => {
     const l = layoutDocument(d)
     expect(l.approved).toBe(false)
     const t = texts(l.pages[0])
-    expect(t).toContain('DRAFT: not approved for fabrication')
+    expect(t).toContain('DRAFT')
+    expect(t).toContain('Not approved for fabrication')
     expect(t).toContain('NEEDS REVIEW')
     expect(l.totals.final).toBe(18.8)                        // the straight bar only
     expect(l.totals.estimated).toBe(5.68)
@@ -75,7 +78,7 @@ describe('page layout', () => {
     const d = sample(); d.bars = d.bars.slice(0, 1).map((b) => ({ ...b, approved: true }))
     const l = layoutDocument(d)
     expect(l.approved).toBe(true)
-    expect(texts(l.pages[0])).not.toContain('DRAFT: not approved for fabrication')
+    expect(l.pages.flatMap(texts).some((s) => /DRAFT|Not approved/.test(s))).toBe(false)
   })
 })
 
