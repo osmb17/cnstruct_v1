@@ -781,6 +781,10 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
     rows: list[BarRow] = []
 
     # ── D1 and D2 main pipe opening hoops — always generated ─────────────────
+    # Every hoop here is a plain lapped ring (O = diameter, K = lap): bend type
+    # T3 on Dane's 2026-05-19 chart, as the cage, headwall PH and OL hoops
+    # already write it. Without it the Rng shape printed type 10, which his
+    # chart calls a D-shape half-circle hoop. Label only: lengths unchanged.
     d1_in = float(p.d1_in)
     d2_in = float(p.d2_in)
     if d1_in == d2_in:
@@ -795,7 +799,7 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
                    source="JunctionRules")
         rows.append(BarRow(
             mark="JDPH", size="#6", qty=2, length_in=stock,
-            shape="Rng",
+            shape="Rng", bend_type="T3",
             leg_o_in=od, leg_k_in=_MH_LAP_IN,
             notes="D1 & D2 opening hoops",
             source_rule="rule_junc_hoops",
@@ -811,7 +815,7 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
             )
             rows.append(BarRow(
                 mark=mark, size="#6", qty=2, length_in=stock,
-                shape="Rng",
+                shape="Rng", bend_type="T3",
                 leg_o_in=od, leg_k_in=_MH_LAP_IN,
                 notes="Pipe opening hoops",
                 source_rule="rule_junc_hoops",
@@ -828,7 +832,7 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
                    source="JunctionRules")
         rows.append(BarRow(
             mark="JMH", size="#6", qty=2, length_in=mh_stock,
-            shape="Rng",
+            shape="Rng", bend_type="T3",
             leg_o_in=_MH_OD_IN, leg_k_in=_MH_LAP_IN,
             notes="Manhole hoops",
             source_rule="rule_junc_hoops",
@@ -847,7 +851,7 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
                    source="JunctionRules")
         rows.append(BarRow(
             mark="JPH", size="#6", qty=2, length_in=pipe_stock,
-            shape="Rng",
+            shape="Rng", bend_type="T3",
             leg_o_in=pipe_od, leg_k_in=_MH_LAP_IN,
             notes="Side pipe-opening hoops",
             source_rule="rule_junc_hoops",
