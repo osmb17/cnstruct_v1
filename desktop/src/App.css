@@ -6320,12 +6320,6 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   background: var(--cn-sheet, #fff); border: 1px solid var(--cn-rule, #c9c6bf); border-radius: 2px;
 }
 .history-edit-error { font-size: 0.76rem; color: var(--cn-redline, #b3261e); white-space: normal; max-width: 320px; }
-/* Backspace guard: the "press again to leave" hint (lib/backGuard). */
-.cn-back-hint {
-  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 1200; pointer-events: none;
-  padding: 6px 12px; font-family: var(--cn-font-app, system-ui); font-size: 0.8rem; color: #fff;
-  background: rgba(26, 26, 26, 0.88); border-radius: 2px;
-}
 /* The clock menu: one status word per row, the same for every tool. */
 .recent-job-status {
   align-self: center; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em;

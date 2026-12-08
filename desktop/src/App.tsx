@@ -73,7 +73,7 @@ import {
 import ProfilePanel from './components/ProfilePanel'
 import RetainedWorkspace from './components/RetainedWorkspace'
 import { readWorkspaceRoute, writeWorkspaceRoute, readPanelRoute, pushPanelRoute } from './lib/navigation'
-import { installBackGuard } from './lib/backGuard'
+import { trackHistoryDepth } from './lib/navHistory'
 import { readProJobRoute } from './lib/proJobRoute'
 import MascotIcon from './components/MascotIcon'
 import { PHONE_QUERY, useIsPhone } from './lib/useIsPhone'
@@ -388,7 +388,7 @@ export default function App() {
   }
 
   // Job history. On a computer it is a full page and a step in the browser's
-  // history (cnPanel=history), so Back and Backspace return to where the user
+  // history (cnPanel=history), so the browser's Back returns to where the user
   // was; whatever was on screen stays mounted under it. A phone keeps its sheet.
   const [showHistory, setShowHistory] = useState(() => readPanelRoute(new URL(window.location.href)) === 'history'
     && !(typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches))
@@ -477,8 +477,8 @@ export default function App() {
   const isPhone = useIsPhone()
   const phoneRef = useRef(isPhone)
   useEffect(() => { phoneRef.current = isPhone })
-  // Backspace outside a text box never leaves CNSTRUCT on its own (lib/backGuard).
-  useEffect(() => installBackGuard(), [])
+  // Every screen change is a counted history step (Takeoff reads the count).
+  useEffect(() => trackHistoryDepth(), [])
   // Takeoff jobs, watched for the one job history menu and its toasts.
   const proJobs = useProJobs(proAvailable && !isPhone, mode === 'pro')
   const [rayOpenSignal, setRayOpenSignal] = useState(0)
@@ -525,7 +525,9 @@ export default function App() {
   const [showFeedback, setShowFeedback] = useState(false)
   const [showBugs, setShowBugs] = useState(false)
   const [showBids, setShowBids] = useState(false)
-  const [showFreestyle, setShowFreestyle] = useState(false)
+  // Bar Entry is a step in the browser's history too (cnPanel=barentry), so
+  // the browser's Back / Forward step into and out of it.
+  const [showFreestyle, setShowFreestyle] = useState(() => readPanelRoute(new URL(window.location.href)) === 'barentry')
   // A Bar Entry job to open when Bar Entry is shown from the unit list.
   const [freestyleJob, setFreestyleJob] = useState<string | null>(null)
   // Front Desk is a step in the browser's history (cnPanel), so Back, Forward
@@ -533,7 +535,8 @@ export default function App() {
   const [showFrontDesk, setShowFrontDesk] = useState(() => readPanelRoute(new URL(window.location.href)) === 'frontdesk')
   const openFrontDesk = () => { setShowFreestyle(false); setFreestyleJob(null); setShowHistory(false); pushPanelRoute('frontdesk'); setShowFrontDesk(true) }
   // Bar Entry is a tool tab: opening it leaves Front Desk and History; any tool tab leaves it.
-  const openBarEntry = () => { if (showFrontDesk || showHistory) closeFrontDesk(); setShowFreestyle(true) }
+  const openBarEntry = () => { setShowFrontDesk(false); setShowHistory(false); pushPanelRoute('barentry'); setShowFreestyle(true) }
+  const closeBarEntry = () => { pushPanelRoute(null); setShowFreestyle(false); setFreestyleJob(null) }
   // Leaves whichever page (Front Desk, History) the address names.
   const closeFrontDesk = () => { pushPanelRoute(null); setShowFrontDesk(false); setShowHistory(false) }
   // Front Desk and Bar Entry open under the top bar, so they need to know where the bar ends.
@@ -590,6 +593,7 @@ export default function App() {
       // History sits over whatever was open, Front Desk included: stepping
       // back from it must not close what is underneath.
       setShowFrontDesk((was) => panel === 'frontdesk' || (panel === 'history' && was))
+      setShowFreestyle((was) => panel === 'barentry' || (panel === 'history' && was))
       if (!phoneRef.current) setShowHistory(panel === 'history')
       traverse.current(readWorkspaceRoute(url))
     }
@@ -2595,7 +2599,7 @@ export default function App() {
           }}
           onClose={() => setJobUnits(null)}
           // Bar Entry is Vista staff only; the Classic API checks it again.
-          onOpenBarEntry={isAdmin ? (jobId) => { setJobUnits(null); setFreestyleJob(jobId); setShowFreestyle(true) } : undefined}
+          onOpenBarEntry={isAdmin ? (jobId) => { setJobUnits(null); setFreestyleJob(jobId); openBarEntry() } : undefined}
         />
       )}
 
@@ -2648,7 +2652,7 @@ export default function App() {
       {/* admin-only, fails closed with isAdmin; the PRO server enforces it again */}
       {/* admin-only while it is new; the Classic API enforces staff on every call */}
       {showFreestyle && isAdmin && <FreestyleBuilder openJobId={freestyleJob} embedded={!isPhone}
-        onClose={() => { setShowFreestyle(false); setFreestyleJob(null) }} />}
+        onClose={closeBarEntry} />}
       {showFrontDesk && isAdmin && <FrontDeskPanel embedded={!isPhone} onClose={closeFrontDesk}
         onHome={() => { closeFrontDesk(); goToTemplates() }} />}
     </div>
