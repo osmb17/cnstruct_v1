@@ -116,3 +116,34 @@ describe('loadProRowsWithReview', () => {
     await expect(loadProRowsWithReview('J5')).rejects.toThrow('Barlist not yet generated')
   })
 })
+
+describe('EngineReviewPanel template card', () => {
+  const CARD = {
+    template: 'Circular Cage',
+    fields: {
+      hole_diameter_ft: { value: 2.5, class: 'OBSERVED' as const, evidence: null },
+      vert_bar_size: { value: '#6', class: 'OBSERVED' as const, evidence: null },
+      vert_count: { value: 8, class: 'OBSERVED' as const, evidence: null },
+      ring_bar_size: { value: '#4', class: 'OBSERVED' as const, evidence: null },
+    },
+    missing_required: ['cage_depth_ft'],
+    conflicts: [],
+    fabrication_rows: 0 as const,
+    approval_ready: false as const,
+  }
+
+  it('offers no action without a card', () => {
+    render(<EngineReviewPanel items={[G06]} hasBars={false} onOpenCard={() => {}} />)
+    expect(screen.queryByTestId('engine-review-open-card')).toBeNull()
+  })
+
+  it('opens the card and names the blank required field', () => {
+    const onOpen = vi.fn()
+    render(<EngineReviewPanel items={[{ ...G06, template_card: CARD }]} hasBars={false} onOpenCard={onOpen} />)
+    expect(screen.getByText('Fill in: hole depth')).toBeTruthy()
+    screen.getByTestId('engine-review-open-card').click()
+    expect(onOpen).toHaveBeenCalledWith(CARD, G06.structure_label)
+    // still a review item: the card never claims approval
+    expect(screen.getByTestId('engine-review-approval').textContent).toContain('not approval-ready')
+  })
+})

@@ -1,4 +1,12 @@
-import type { ProEngineReview } from '../proApi'
+import type { ProEngineReview, ProTemplateCard } from '../proApi'
+
+const FIELD_LABEL: Record<string, string> = {
+  cage_depth_ft: 'hole depth', hole_diameter_ft: 'hole diameter', vert_bar_size: 'vertical bar size',
+  vert_count: 'number of verticals', ring_bar_size: 'hoop/spiral bar size',
+}
+export function fieldLabel(f: string): string {
+  return FIELD_LABEL[f] ?? f.replace(/_/g, ' ')
+}
 
 const STATUS_LABEL: Record<string, string> = {
   INPUT_BLOCKED: 'Input blocked',
@@ -9,14 +17,17 @@ const STATUS_LABEL: Record<string, string> = {
  * Cages the pipeline withheld from fabrication. Read-only on purpose: there
  * is no approve action here. A withheld cage is resolved by a detailer
  * correcting the drawing read, not by clicking through it, and nothing in this
- * panel may suggest Classic has cleared the cage for the shop.
+ * panel may suggest Classic has cleared the cage for the shop. The one action
+ * opens the Classic form with what was read, where the detailer finishes it.
  */
 export default function EngineReviewPanel({
   items,
   hasBars,
+  onOpenCard,
 }: {
   items: ProEngineReview[]
   hasBars: boolean
+  onOpenCard?: (card: ProTemplateCard, name: string) => void
 }) {
   if (items.length === 0) return null
   const withheld = items.reduce((n, it) => n + (it.withheld_rows || 0), 0)
@@ -81,6 +92,18 @@ export default function EngineReviewPanel({
             <div data-testid="engine-review-approval">
               Approval: not approval-ready. Detailer review required.
             </div>
+            {it.template_card && onOpenCard && (
+              <div className="pro-engine-review-card">
+                <button type="button" className="btn-source" data-testid="engine-review-open-card"
+                  onClick={() => onOpenCard(it.template_card!, name)}>
+                  Open in {it.template_card.template}
+                </button>
+                {' '}
+                {it.template_card.missing_required.length > 0
+                  ? <span>Fill in: {it.template_card.missing_required.map(fieldLabel).join(', ')}</span>
+                  : <span>All required values were read; check them before generating.</span>}
+              </div>
+            )}
           </div>
         )
       })}
