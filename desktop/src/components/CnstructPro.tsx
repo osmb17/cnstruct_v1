@@ -55,7 +55,7 @@ import ClearanceApprovalPanel from './ClearanceApprovalPanel'
 import ProModelNotice from './ProModelNotice'
 import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
-import { claimBackspace, historyDepth } from '../lib/backGuard'
+import { historyDepth } from '../lib/navHistory'
 
 const MODELS = [
   { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
@@ -399,7 +399,7 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
   // to frame. Off, or no answer: this screen is exactly what it was without
   // PDF Studio, and without a bundle the backend is not even asked.
   //   Before sending ("Sheets ready"): PDF Studio replaces the sheet viewer.
-  //   After sending: the pages, view only. A button, Backspace and the
+  //   After sending: the pages, view only. A button and the
   //   browser's Back open the job's PDF Studio view, which is its own history
   //   step (?proView=studio) with full access; the AI read the original, so
   //   saves there never change the barlist.
@@ -508,14 +508,6 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
       setZoomPage(null)
     })
   }
-  // Backspace outside a text box, on the sent job's pages: back to PDF Studio.
-  useEffect(() => {
-    if (!sentJobId || studioView || !active) return
-    // The app's Backspace guard owns the key (text boxes, modifiers, held
-    // keys); while this applies, Takeoff's action wins over its plain "back".
-    return claimBackspace(() => { openStudioView() })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sentJobId, studioView, active])
   async function openZoomCheck() {
     const total = Number(job?.page_count ?? 0)
     const shown = await studioRef.current?.currentPage() ?? null
@@ -1735,7 +1727,7 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
               ...(sentStudio ? [{ key: 'results', label: 'Takeoff Results', icon: FRAME_ICONS.results,
                 onClick: openPagesView, primary: true, title: 'Back to the barlist and the pages' }] : []),
               ...(sentJobId && !studioView ? [{ key: 'studio', label: 'Back to PDF Studio', icon: FRAME_ICONS.studio,
-                onClick: openStudioView, title: "Open this job's drawing in PDF Studio (Backspace)" }] : []),
+                onClick: openStudioView, title: "Open this job's drawing in PDF Studio" }] : []),
             ] }
             const view: FrameGroup = { label: 'View', large: inStudio ? [{ key: 'zoom', label: 'Zoom Check', icon: FRAME_ICONS.zoom,
               onClick: () => { void openZoomCheck() },
