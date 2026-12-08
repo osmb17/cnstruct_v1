@@ -98,8 +98,12 @@ def _bundle_d(case: int, design_h_ft: float) -> bool:
 
 
 def _panels(lol_ft: float) -> int:
-    """Number of 10-ft estimating panels in a wall of length lol_ft."""
-    return max(1, round(lol_ft / 10.0))
+    """Number of 10-ft estimating panels in a wall of length lol_ft.
+
+    Always rounds up to the next whole panel (owner 2026-12-08: 10.2 -> 11).
+    Was Python round(), which sent exact halves to the even number (25 ft -> 2).
+    """
+    return max(1, math.ceil(lol_ft / 10.0 - 1e-9))
 
 
 def _along_count(lol_in: float, spacing_in: float, lol_ft: float) -> int:

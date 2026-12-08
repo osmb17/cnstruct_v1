@@ -50,8 +50,8 @@ def test_u_per_side_1s3():
 def test_lapped_l_pair_att():
     rows = _edge(slab_width_ft=6.5, edge_bars_per_side=2, edge_corner_continuity="required",
                  edge_fab_form=eb.FORM_LAPPED_L, edge_return_in=24, edge_return_provenance=eb.RET_ESTIMATOR_OVERRIDE)
-    assert sorted((b.qty, b.shape, b.leg_a_in, b.leg_b_in) for b in rows) == [(4, "L", 24, 72), (4, "L", 24, 96)]
-    assert all(b.leg_g_in is None and b.bend_type == "8" for b in rows)
+    assert sorted((b.qty, b.shape, b.leg_b_in, b.leg_c_in) for b in rows) == [(4, "L", 24, 72), (4, "L", 24, 96)]  # type 17 (owner 2026-12-08): B = short leg, C = long leg
+    assert all(b.leg_g_in is None and b.bend_type == "17" for b in rows)
     assert all("lapped L pair" in b.notes for b in rows)
 
 
@@ -62,7 +62,7 @@ def test_straight_plus_corner_l_cambria():
     runs = sorted((b.qty, b.length_in) for b in rows if b.rule_mark == "G3")
     corner = [b for b in rows if b.rule_mark == "G4"]
     assert runs == [(4, 77.0), (4, 80.0)]                                   # 6-5 and 6-8 straight runs
-    assert [(b.qty, b.shape, b.leg_a_in, b.leg_b_in) for b in corner] == [(8, "L", 30, 30)]   # 2'-6" x 2'-6"
+    assert [(b.qty, b.shape, b.bend_type, b.leg_b_in, b.leg_c_in) for b in corner] == [(8, "L", "17", 30, 30)]   # 2'-6" x 2'-6", type 17
     assert corner[0].length_in == 60 - bend_reduce("shape_1", "#5")
 
 

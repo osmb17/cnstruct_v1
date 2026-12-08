@@ -39,7 +39,8 @@ _GRATE_DED: dict[str, float] = {"Type 24": 24.0, "Type 18": 18.0}
 # Shared geometry helper
 # ---------------------------------------------------------------------------
 
-def _gt_geometry(p: Params, log: ReasoningLogger, label: str = "G-type") -> None:
+def _gt_geometry(p: Params, log: ReasoningLogger, label: str = "G-type",
+                 min_t_in: float = 9.0) -> None:
     """
     Compute geometry for any G-type CIP inlet and store derived attrs on p.
 
@@ -51,7 +52,9 @@ def _gt_geometry(p: Params, log: ReasoningLogger, label: str = "G-type") -> None
     l_in = p.x_dim_ft * 12.0                           # box length (variable)
     h_in = p.y_dim_ft * 12.0                           # box depth H (variable)
     w_in = _STD_WIDTH_IN                               # fixed 2'-11¾"
-    t_in = max(9.0, getattr(p, "wall_thick_in", 9.0))
+    # Minimum T per D72G Table C: G4 T = 9" (11" above H 8'-0"); G6 has no T
+    # note, so it takes the table's 6" (owner 2026-12-08: G6 was raised to 9").
+    t_in = max(min_t_in, getattr(p, "wall_thick_in", min_t_in))
     n    = int(getattr(p, "num_structures", 1)) or 1
 
     grate_type = str(getattr(p, "grate_type", "Type 24"))
@@ -690,7 +693,7 @@ def rule_g5_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 def rule_g6_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """G6 CIP inlet geometry -- flush with gutter, no depression."""
-    _gt_geometry(p, log, "G6")
+    _gt_geometry(p, log, "G6", min_t_in=6.0)
     log.step("G6: SAME SLOPE AS GUTTER -- no gutter depression.", source="G6Geometry")
     return []
 
