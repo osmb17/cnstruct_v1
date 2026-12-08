@@ -15,6 +15,8 @@ import type {
   StandardTable, TemplateIndexEntry,
 } from './api'
 import { proHealthOk, uploadProJob } from './proApi'
+import type { ProTemplateCard } from './proApi'
+import { fieldLabel } from './components/EngineReviewPanel'
 import type { Bar, FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
 import CageCallout from './components/CageCallout'
@@ -91,7 +93,10 @@ import './mobile.css'
 // unit: the structure's unit name/number on the exports ("Unit 3", "G2-1").
 // Optional so drafts saved before it existed still load.
 type Job = { detailer: string; project: string; jobNo: string; unit?: string }
-type PendingRestore = { template: string; inputs: FormState; job: Job }
+// noGenerate: a partial pre-fill (a refused Takeoff cage). Form defaults fill
+// the optional fields, the given inputs win, and nothing is generated until the
+// detailer has filled the blanks and pressed Generate.
+type PendingRestore = { template: string; inputs: FormState; job: Job; noGenerate?: boolean }
 
 // Magnifier icon for the admin "Bid Search" item in the Clerk avatar menu.
 const BID_MENU_ICON = (
@@ -464,6 +469,7 @@ export default function App() {
   const [showReviews, setShowReviews] = useState(false)
   const [reviewEntries, setReviewEntries] = useState<ReviewSummary[]>([])
   const pendingRestore = useRef<PendingRestore | null>(null)
+  const takeoffCardBlanks = useRef<{ template: string; fields: string[] } | null>(null)
   // One-shot: skip the standard-table auto-open for the next template switch
   // (set when reopening a saved job, so the picker doesn't pop over restored inputs).
   const suppressAutoOpen = useRef(false)
@@ -700,6 +706,12 @@ export default function App() {
           ? { ...s, inputs: s.inputs.filter((f) => !(f.name in seeded)) }
           : s)
         const pr = pendingRestore.current
+        if (pr && pr.template === selected && pr.noGenerate) {
+          pendingRestore.current = null
+          loadValues({ ...seedFormValues(s.inputs), ...pr.inputs })
+          setJob(pr.job)
+          return
+        }
         if (pr && pr.template === selected) {
           pendingRestore.current = null
           loadValues(pr.inputs)
@@ -878,6 +890,17 @@ export default function App() {
   async function onGenerate() {
     if (!selected || openingJob) return
     if (calloutPending.length > 0) return
+    // A Takeoff card's missing required values: a blank here would run as the
+    // template default (e.g. a 5'-0" hole), so Generate waits for them.
+    const card = takeoffCardBlanks.current
+    if (card && card.template === selected) {
+      const blank = card.fields.filter((f) => String(values[f] ?? '').trim() === '')
+      if (blank.length) {
+        setError(`Fill in ${blank.map(fieldLabel).join(', ')} first: Takeoff could not read ${blank.length === 1 ? 'it' : 'them'} from the drawing.`)
+        return
+      }
+      takeoffCardBlanks.current = null
+    }
     if (approval && !window.confirm(
       'This structure has a reviewed barlist' + (approval.at ? ` (approved ${approval.at.slice(0, 16).replace('T', ' ')})` : '') + '.\n\n'
       + 'Generate creates a NEW engine result. Your reviewed rows will not be carried over; '
@@ -1199,6 +1222,35 @@ export default function App() {
       changeMode('pro')
     } catch (e) {
       setError(`Could not send to Takeoff: ${(e as Error).message}`)
+    }
+  }
+
+  // A cage Takeoff refused, opened in Classic with what was read. Missing
+  // required values are set blank (never the template default) and named in
+  // the notice; nothing is generated here.
+  function onOpenTakeoffCard(card: ProTemplateCard, name: string) {
+    const inputs: FormState = {}
+    for (const [k, f] of Object.entries(card.fields)) inputs[k] = f.value == null ? '' : String(f.value)
+    for (const k of card.missing_required) inputs[k] = ''
+    if (!inputs.description) inputs.description = name
+    takeoffCardBlanks.current = card.missing_required.length || card.conflicts.length
+      ? { template: card.template, fields: [...card.missing_required, ...card.conflicts] } : null
+    const restoredJob: Job = { ...job }
+    const fill = card.missing_required.map(fieldLabel)
+    const conflict = card.conflicts.map(fieldLabel)
+    setReviewNotice(`Filled from Takeoff (${name}): read values only, nothing generated yet.`
+      + (fill.length ? ` Fill in: ${fill.join(', ')}.` : '')
+      + (conflict.length ? ` The drawing disagrees on: ${conflict.join(', ')}.` : ''))
+    changeMode('classic')
+    if (card.template === selected && schema) {
+      loadValues({ ...seedFormValues(schema.inputs), ...inputs })
+      setJob(restoredJob)
+      setResult(null)
+      setError(null)
+    } else {
+      pendingRestore.current = { template: card.template, inputs, job: restoredJob, noGenerate: true }
+      suppressAutoOpen.current = true
+      setSelected(card.template)
     }
   }
 
@@ -1843,7 +1895,7 @@ export default function App() {
       {proMounted && (
         <div hidden={mode !== 'pro'} style={{ display: mode === 'pro' ? 'contents' : 'none' }}>
           <CnstructPro seedJobId={proSeedJobId} seedNonce={proSeedNonce} mascot={mascot}
-            active={mode === 'pro' && !showFrontDesk && !showFreestyle} />
+            active={mode === 'pro' && !showFrontDesk && !showFreestyle} onOpenCard={onOpenTakeoffCard} />
         </div>
       )}
 
