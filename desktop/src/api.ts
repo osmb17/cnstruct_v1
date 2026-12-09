@@ -1738,12 +1738,19 @@ export interface RosterSection {
   bar_entry_job?: string
 }
 
+/** One Front Desk request that belongs to this job (oldest first). */
+export interface RosterSourceOrder { frontdesk_order_id: string; subject: string; received: string }
 export interface RosterSource {
   frontdesk_order_id: string
   subject: string
   received: string
-  attachments: { filename: string; sha256: string }[]
+  /** rev_label: the drawing revision as a person typed it ("Rev B"). */
+  attachments: { filename: string; sha256: string; rev_label?: string }[]
   note: string
+  /** The customer as the request names it; prefilled, always editable. */
+  customer?: string
+  customer_key?: string
+  orders?: RosterSourceOrder[]
 }
 
 export interface JobRoster {
@@ -1774,6 +1781,8 @@ export interface UnitStructure {
   weight_lb: number | null
   saved_bars: number
   saved_weight_lb: number
+  /** Who last saved it ("" when not known). Shown, never a key. */
+  saved_by?: string
 }
 
 export type UnitState = 'approved' | 'needs_review' | 'unresolved'

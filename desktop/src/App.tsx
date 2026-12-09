@@ -2706,7 +2706,8 @@ export default function App() {
       {showFreestyle && isAdmin && <FreestyleBuilder openJobId={freestyleJob} embedded={!isPhone}
         onClose={closeBarEntry} />}
       {showFrontDesk && isAdmin && <FrontDeskPanel embedded={!isPhone} onClose={closeFrontDesk}
-        onHome={() => { closeFrontDesk(); goToTemplates() }} />}
+        onHome={() => { closeFrontDesk(); goToTemplates() }}
+        onOpenJob={(project, jobNumber) => { changeMode('classic'); setJobUnits({ project, jobNumber }) }} />}
     </div>
   )
 }

@@ -360,3 +360,71 @@ export async function getGmailStatus(): Promise<GmailStatus | null> {
   if (!res.ok) throw new ProApiError(res.status, await proErrorText(res))
   return (await res.json()) as GmailStatus
 }
+
+// ── Open job (one job, one record) ───────────────────────────────────────────
+/** Which Caltrans Structures job this order belongs to. `pending` = claimed
+ *  here, job roster not yet confirmed there; `failed` rows are history. */
+export interface JobLink {
+  link_id: string
+  order_id: string
+  customer: string
+  project: string
+  job_number: string
+  status: 'pending' | 'linked' | 'failed'
+  requested_by_label?: string
+  requested_at: string
+  finished_at: string | null
+  failure: string | null
+}
+export interface JobFields { customer: string; project: string; job_number: string }
+export interface NearJob { customer: string; project: string; job_number: string }
+
+/** A close job is already open: nothing was written; a person confirms first. */
+export class NearMatchError extends ProApiError {
+  matches: NearJob[]
+  constructor(message: string, matches: NearJob[]) {
+    super(409, message)
+    this.matches = matches
+    this.name = 'NearMatchError'
+  }
+}
+
+/** This order's active job link, or null when it has not opened one. */
+export async function getJobLink(id: string): Promise<JobLink | null> {
+  const res = await fetch(`${BASE}/${encodeURIComponent(id)}/job`, { headers: await proHeaders() })
+  if (res.status === 404 && !res.url.endsWith('/orders')) {
+    // "has not opened a job" -- but a server without this route also says 404.
+    const body = await res.json().catch(() => null) as { detail?: unknown } | null
+    if (typeof body?.detail === 'string' && body.detail.includes('not opened a job')) return null
+    throw new ProApiError(404, 'Open job is not available on this server yet.')
+  }
+  return (await check<{ link: JobLink }>(res)).link
+}
+
+/** Claim the job. Throws NearMatchError until `confirmNearMatch`. A repeat
+ *  returns the order's existing link (`existing: true`). */
+export async function claimJob(id: string, fields: JobFields, confirmNearMatch = false):
+Promise<{ link: JobLink; existing: boolean; job_existed: boolean }> {
+  const res = await fetch(`${BASE}/${encodeURIComponent(id)}/job`, {
+    method: 'POST', headers: await proHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ ...fields, confirm_near_match: confirmNearMatch }),
+  })
+  if (res.status === 409) {
+    const body = await res.json().catch(() => null) as { detail?: { code?: string; message?: string; matches?: NearJob[] } | string } | null
+    const d = body?.detail
+    if (d && typeof d === 'object' && d.code === 'near_match') {
+      throw new NearMatchError(d.message ?? 'A similar job is already open.', d.matches ?? [])
+    }
+    throw new ProApiError(409, typeof d === 'string' ? d : 'Conflict')
+  }
+  return check(res)
+}
+
+/** Tell Front Desk whether the job roster was written in Caltrans Structures. */
+export async function finishJob(id: string, ok: boolean, failure?: string): Promise<JobLink> {
+  const res = await fetch(`${BASE}/${encodeURIComponent(id)}/job/done`, {
+    method: 'POST', headers: await proHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ ok, failure: failure ?? null }),
+  })
+  return (await check<{ link: JobLink }>(res)).link
+}

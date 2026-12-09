@@ -38,6 +38,7 @@ MAX_UNITS = 200
 MAX_SECTIONS = 20
 MAX_BARS = 200
 MAX_OPEN_ITEMS = 20
+MAX_SOURCE_ORDERS = 20
 
 BARLIST_INPUTTER = "barlist_inputter"
 ROUTE_LABEL = {BARLIST_INPUTTER: "Manual bars, to be entered in Bar Entry"}
@@ -175,13 +176,39 @@ def clean_roster(raw: Any) -> dict[str, Any]:
         if not isinstance(a, dict):
             raise RosterError("each source attachment must be an object")
         attachments.append({"filename": _text(a.get("filename"), 200, "attachment file name"),
-                            "sha256": _text(a.get("sha256"), 64, "attachment fingerprint")})
+                            "sha256": _text(a.get("sha256"), 64, "attachment fingerprint"),
+                            # The drawing revision as a person typed it ("Rev B").
+                            # Text only: which revision supersedes which is later work.
+                            "rev_label": _text(a.get("rev_label"), 40, "attachment revision")})
+    # Every Front Desk request that belongs to this job, oldest first. A second
+    # email about the same job is added here; it never makes a second job.
+    orders_in = src.get("orders") or []
+    if not isinstance(orders_in, list) or len(orders_in) > MAX_SOURCE_ORDERS:
+        raise RosterError(f"source orders must be a list of at most {MAX_SOURCE_ORDERS}")
+    orders, seen_orders = [], set()
+    for o in orders_in:
+        if not isinstance(o, dict):
+            raise RosterError("each source order must be an object")
+        oid = _text(o.get("frontdesk_order_id"), 80, "Front Desk order id")
+        if not oid:
+            raise RosterError("a source order has no Front Desk order id")
+        if oid in seen_orders:
+            continue                       # the same request linked twice is one request
+        seen_orders.add(oid)
+        orders.append({"frontdesk_order_id": oid,
+                       "subject": _text(o.get("subject"), 240, "source subject"),
+                       "received": _text(o.get("received"), 40, "source date")})
     source = {
         "frontdesk_order_id": _text(src.get("frontdesk_order_id"), 80, "Front Desk order id"),
         "subject": _text(src.get("subject"), 240, "source subject"),
         "received": _text(src.get("received"), 40, "source date"),
         "attachments": attachments,
         "note": _text(src.get("note"), 400, "source note"),
+        # The customer as the request names it, and the key jobs are matched by
+        # (job_key). Shown and prefilled; a person can always change them.
+        "customer": _text(src.get("customer"), 120, "customer"),
+        "customer_key": _text(src.get("customer_key"), 120, "customer key"),
+        "orders": orders,
     }
     return {"version": VERSION, "units": units, "sections": sections, "source": source}
 
@@ -226,6 +253,7 @@ class StaleRoster(RuntimeError):
 def load(owner: str | None, project: str, job_number: str) -> tuple[dict[str, Any], int]:
     """(roster, revision). A job with no roster reads as an empty one at revision 0."""
     from api import db
+    owner = db.scope_owner(owner)
     if db.HAS_DB:
         with db._conn() as c, c.cursor() as cur:
             cur.execute("SELECT roster, revision FROM job_rosters WHERE clerk_user_id = %s "
@@ -250,6 +278,7 @@ def save(owner: str | None, project: str, job_number: str, roster: dict[str, Any
     new revision. Raises StaleRoster otherwise (nothing written)."""
     doc = json.dumps(clean_roster(roster), sort_keys=True)
     from api import db
+    owner = db.scope_owner(owner)
     if db.HAS_DB:
         with db._conn() as c, c.cursor() as cur:
             cur.execute("SELECT revision FROM job_rosters WHERE clerk_user_id = %s AND project = %s "
@@ -286,6 +315,7 @@ def rename_unit_rows(owner: str | None, project: str, job_number: str, old: str,
     (Unit is not part of an approval)."""
     old = unit_key(old)
     from api import db
+    owner = db.scope_owner(owner)
     if db.HAS_DB:
         with db._conn() as c, c.cursor() as cur:
             cur.execute("SELECT id, COALESCE(unit, '') FROM runs WHERE clerk_user_id = %s "
@@ -465,6 +495,8 @@ def _structure(run: dict[str, Any]) -> dict[str, Any]:
         "structure_instance_id": run.get("structure_instance_id"),
         "template": run["template"],
         "structure_label": run.get("structure_label") or "",
+        # Who last saved it ("" before the column existed, and locally).
+        "saved_by": run.get("saved_by") or "",
         "dims": structure_dims(run["template"], run.get("inputs")),
         "status": "approved" if ok else ("stale" if run.get("approved") else "draft"),
         "reason": reason,

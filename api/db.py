@@ -24,6 +24,30 @@ HAS_DB = bool(DATABASE_URL)
 
 _pool = None
 
+# ── Shared staff jobs (one job, one record) ───────────────────────────────────
+# Owner decision 2026-12-09: staff never see two copies of the same job. Saved
+# structures, correction reviews and job rosters of the staff listed in
+# CNSTRUCT_SHARED_JOB_STAFF_IDS are filed under ONE owner, STAFF_OWNER, so every
+# listed staff member reads and writes the same job. The real person is kept
+# where it matters (runs.saved_by; approvals already record their actor).
+# Off by default: with the variable unset nothing changes for anyone. Paying
+# customers are never listed, so their jobs stay private. Existing per-person
+# rows are moved only by tools/shared_jobs_move.py (dry run first).
+STAFF_OWNER = "staff:vista"
+
+
+def shared_staff_ids() -> frozenset[str]:
+    raw = os.environ.get("CNSTRUCT_SHARED_JOB_STAFF_IDS", "")
+    return frozenset(i.strip() for i in raw.split(",") if i.strip())
+
+
+def scope_owner(user_id: Optional[str]) -> Optional[str]:
+    """The owner id a caller's jobs are filed under: STAFF_OWNER for listed
+    staff, the caller's own id for everyone else."""
+    if user_id and user_id in shared_staff_ids():
+        return STAFF_OWNER
+    return user_id
+
 
 def _get_pool():
     global _pool
@@ -131,6 +155,10 @@ TABLES: dict[str, dict[str, str]] = {
         # by web.job_meta.clean_unit only when printed. NULL on rows saved
         # before the column existed reads as "".
         "unit":                  "TEXT",
+        # Who last saved this structure. With shared staff jobs the owner is
+        # STAFF_OWNER, so this is the only place the person is kept. Shown,
+        # never a key. NULL on rows saved before the column existed.
+        "saved_by":              "TEXT",
     },
     "reviews": {
         "id":               "BIGSERIAL PRIMARY KEY",
@@ -496,7 +524,7 @@ def new_instance_id() -> str:
 
 _RUN_COLS = ("id", "created_at", "template", "project", "job_number", "detailer",
              "mark_count", "total_bars", "total_weight_lb", "structure_instance_id",
-             "structure_label", "bid_item", "sub_code", "duplicated_from", "unit")
+             "structure_label", "bid_item", "sub_code", "duplicated_from", "unit", "saved_by")
 
 
 def job_unit(job_info) -> str | None:
@@ -552,6 +580,8 @@ def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_
     key for a save that carries a Unit: it may only update a row of that same
     unit, and starts a new instance otherwise (job_units.pick_unit_row).
     """
+    actor = user_id or ""
+    user_id = scope_owner(user_id)
     from psycopg2.extras import Json
     ji = job_info or {}
     project, job_no, detailer = ji.get("Project", ""), ji.get("Job #", ""), ji.get("Detailer", "")
@@ -576,11 +606,11 @@ def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_
             if origin is None:
                 raise AmbiguousStructure("The structure to add an instance of is not in this job")
             cur.execute(
-                """INSERT INTO runs (clerk_user_id, template, project, job_number, detailer,
+                """INSERT INTO runs (clerk_user_id, template, project, job_number, detailer, saved_by,
                        inputs, mark_count, total_bars, total_weight_lb, source_run_id,
                        structure_instance_id, duplicated_from, unit)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
-                (user_id, template, project, job_no, detailer, Json(inputs or {}),
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                (user_id, template, project, job_no, detailer, actor, Json(inputs or {}),
                  int(mark_count), int(total_bars), float(total_weight_lb), source_run_id,
                  new_instance_id(), origin[0], unit or ""),
             )
@@ -596,11 +626,11 @@ def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_
             action, ref = pick_unit_row(cur.fetchall(), run_id, unit)
             if action == "insert":
                 cur.execute(
-                    """INSERT INTO runs (clerk_user_id, template, project, job_number, detailer,
+                    """INSERT INTO runs (clerk_user_id, template, project, job_number, detailer, saved_by,
                            inputs, mark_count, total_bars, total_weight_lb, source_run_id,
                            structure_instance_id, duplicated_from, unit)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
-                    (user_id, template, project, job_no, detailer, Json(inputs or {}),
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                    (user_id, template, project, job_no, detailer, actor, Json(inputs or {}),
                      int(mark_count), int(total_bars), float(total_weight_lb), source_run_id,
                      new_instance_id(), ref, unit),
                 )
@@ -610,21 +640,21 @@ def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_
             target = pick_saved_row(candidates, run_id)
         if target is not None:
             cur.execute(
-                """UPDATE runs SET created_at = now(), template = %s, detailer = %s, inputs = %s,
+                """UPDATE runs SET created_at = now(), template = %s, detailer = %s, saved_by = %s, inputs = %s,
                        mark_count = %s, total_bars = %s, total_weight_lb = %s,
                        source_run_id = COALESCE(%s, source_run_id),
                        unit = COALESCE(%s, unit)
                    WHERE id = %s AND clerk_user_id = %s""",
-                (template, detailer, Json(inputs or {}), int(mark_count), int(total_bars),
+                (template, detailer, actor, Json(inputs or {}), int(mark_count), int(total_bars),
                  float(total_weight_lb), source_run_id, unit, target, user_id),
             )
             return target
         cur.execute(
-            """INSERT INTO runs (clerk_user_id, template, project, job_number, detailer,
+            """INSERT INTO runs (clerk_user_id, template, project, job_number, detailer, saved_by,
                    inputs, mark_count, total_bars, total_weight_lb, source_run_id,
                    structure_instance_id, unit)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
-            (user_id, template, project, job_no, detailer, Json(inputs or {}),
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+            (user_id, template, project, job_no, detailer, actor, Json(inputs or {}),
              int(mark_count), int(total_bars), float(total_weight_lb), source_run_id,
              new_instance_id(), unit or ""),
         )
@@ -633,19 +663,21 @@ def save_run(user_id, template, inputs, job_info, mark_count, total_bars, total_
 
 def set_approved(user_id, run_id, approved_id) -> None:
     """Point a saved structure at its latest detailer approval."""
+    user_id = scope_owner(user_id)
     with _conn() as c, c.cursor() as cur:
         cur.execute("UPDATE runs SET approved_id = %s WHERE id = %s AND clerk_user_id = %s",
                     (approved_id, int(run_id), user_id))
 
 
 def list_runs(user_id, limit: int = 200):
+    user_id = scope_owner(user_id)
     with _conn() as c, c.cursor() as cur:
         cur.execute(
             # created_at first so an upserted old row floats to the top.
             """SELECT id, to_char(created_at, 'YYYY-MM-DD HH24:MI'), template, project,
                       job_number, detailer, mark_count, total_bars, total_weight_lb,
                       structure_instance_id, structure_label, bid_item, sub_code, duplicated_from,
-                      COALESCE(unit, '')
+                      COALESCE(unit, ''), COALESCE(saved_by, '')
                FROM runs WHERE clerk_user_id = %s
                ORDER BY created_at DESC, id DESC LIMIT %s""",
             (user_id, limit),
@@ -654,12 +686,14 @@ def list_runs(user_id, limit: int = 200):
 
 
 def load_run(user_id, run_id):
+    user_id = scope_owner(user_id)
     with _conn() as c, c.cursor() as cur:
         cur.execute(
             """SELECT id, to_char(created_at, 'YYYY-MM-DD HH24:MI'), template, project,
                       job_number, detailer, inputs, mark_count, total_bars, total_weight_lb,
                       source_run_id, approved_id, structure_instance_id, structure_label,
-                      bid_item, sub_code, duplicated_from, unit
+                      bid_item, sub_code, duplicated_from, unit,
+                      COALESCE(saved_by, '')
                FROM runs WHERE id = %s AND clerk_user_id = %s""",
             (run_id, user_id),
         )
@@ -678,11 +712,13 @@ def load_run(user_id, run_id):
         "source_run_id": row[10], "approved_id": row[11],
         "structure_instance_id": row[12], "structure_label": row[13] or "",
         "bid_item": row[14] or "", "sub_code": row[15] or "", "duplicated_from": row[16],
+        "saved_by": row[18] or "",
     }
 
 
 def set_structure_meta(user_id, run_id, label, bid_item, sub_code) -> bool:
     """Edit the job-package labels only; inputs, rows and approval are untouched."""
+    user_id = scope_owner(user_id)
     with _conn() as c, c.cursor() as cur:
         cur.execute(
             """UPDATE runs SET structure_label = %s, bid_item = %s, sub_code = %s
@@ -696,6 +732,7 @@ def assign_job(user_id, run_id, project, job_number) -> bool:
     """Give an unnamed saved structure its Project and Job #. Only a run with
     neither set changes, so a structure is never moved from one job to another
     (and never out of a unit list); inputs, rows and approval are untouched."""
+    user_id = scope_owner(user_id)
     with _conn() as c, c.cursor() as cur:
         cur.execute(
             """UPDATE runs SET project = %s, job_number = %s
@@ -710,6 +747,7 @@ def duplicate_run(user_id, run_id):
     """Add another instance of a saved structure to the same job: same template,
     inputs and job, a new instance id, no approval (it must be reviewed and
     approved as its own structure). Returns the new row id, or None."""
+    user_id = scope_owner(user_id)
     with _conn() as c, c.cursor() as cur:
         cur.execute(
             """INSERT INTO runs (clerk_user_id, template, project, job_number, detailer, inputs,
@@ -733,6 +771,7 @@ def delete_run(user_id, run_id) -> bool:
     between the endpoint's check and this call is never removed (TOCTOU).
     Returns True when a row was deleted.
     """
+    user_id = scope_owner(user_id)
     with _conn() as c, c.cursor() as cur:
         cur.execute("DELETE FROM runs WHERE id = %s AND clerk_user_id = %s"
                     " AND COALESCE(approved_id, '') = ''", (run_id, user_id))
@@ -751,6 +790,7 @@ def save_review(user_id, review: dict, review_id=None) -> int:
     `review_id` names a row this user owns it is updated in place (a re-save
     from the same review session); otherwise a new row is inserted.
     """
+    user_id = scope_owner(user_id)
     from psycopg2.extras import Json
     ji = review.get("job_info") or {}
     rows = review.get("rows") or []
@@ -815,6 +855,7 @@ def save_review(user_id, review: dict, review_id=None) -> int:
 
 
 def list_reviews(user_id, limit: int = 200):
+    user_id = scope_owner(user_id)
     cols = ["id", "created_at", "source", "template", "project", "job_number",
             "detailer", "row_count", "correction_count", "overall_note"]
     with _conn() as c, c.cursor() as cur:
@@ -829,6 +870,7 @@ def list_reviews(user_id, limit: int = 200):
 
 
 def load_review(user_id, review_id):
+    user_id = scope_owner(user_id)
     with _conn() as c, c.cursor() as cur:
         cur.execute(
             """SELECT id, to_char(updated_at, 'YYYY-MM-DD HH24:MI'), source, template,
@@ -854,6 +896,7 @@ def load_review(user_id, review_id):
 
 
 def delete_review(user_id, review_id) -> None:
+    user_id = scope_owner(user_id)
     with _conn() as c, c.cursor() as cur:
         cur.execute("DELETE FROM reviews WHERE id = %s AND clerk_user_id = %s",
                     (review_id, user_id))
@@ -865,6 +908,7 @@ def delete_review(user_id, review_id) -> None:
 # backlog shouldn't reorder the correction log.
 
 def list_reviews_full(user_id, limit: int = 200):
+    user_id = scope_owner(user_id)
     with _conn() as c, c.cursor() as cur:
         cur.execute(
             """SELECT id, to_char(updated_at, 'YYYY-MM-DD HH24:MI'), source, template,
@@ -888,6 +932,7 @@ def list_reviews_full(user_id, limit: int = 200):
 
 
 def update_review_rows(user_id, review_id, rows) -> bool:
+    user_id = scope_owner(user_id)
     from psycopg2.extras import Json
     with _conn() as c, c.cursor() as cur:
         cur.execute(
