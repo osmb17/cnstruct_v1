@@ -1,4 +1,4 @@
-import type { ProEngineReview, ProTemplateCard } from '../proApi'
+import type { ProCageSource, ProEngineReview, ProTemplateCard } from '../proApi'
 
 const FIELD_LABEL: Record<string, string> = {
   cage_depth_ft: 'hole depth', hole_diameter_ft: 'hole diameter', vert_bar_size: 'vertical bar size',
@@ -24,10 +24,12 @@ export default function EngineReviewPanel({
   items,
   hasBars,
   onOpenCard,
+  jobId = null,
 }: {
   items: ProEngineReview[]
   hasBars: boolean
-  onOpenCard?: (card: ProTemplateCard, name: string) => void
+  onOpenCard?: (card: ProTemplateCard, name: string, source: ProCageSource | null) => void
+  jobId?: string | null
 }) {
   if (items.length === 0) return null
   const withheld = items.reduce((n, it) => n + (it.withheld_rows || 0), 0)
@@ -95,7 +97,9 @@ export default function EngineReviewPanel({
             {it.template_card && onOpenCard && (
               <div className="pro-engine-review-card">
                 <button type="button" className="btn-source" data-testid="engine-review-open-card"
-                  onClick={() => onOpenCard(it.template_card!, name)}>
+                  onClick={() => onOpenCard(it.template_card!, name, jobId
+                    ? { jobId, pageNumber: it.page_number, structureRef: it.structure_ref, status: it.status }
+                    : null)}>
                   Open in {it.template_card.template}
                 </button>
                 {' '}

@@ -13,7 +13,7 @@ import {
 } from '../proApi'
 import { readProJobRoute, writeProJobRoute } from '../lib/proJobRoute'
 import type { ProJobRoute } from '../lib/proJobRoute'
-import type { ProEngineReview, ProProgressEvent, ProSheetIdentity, ProTemplateCard } from '../proApi'
+import type { ProCageSource, ProEngineReview, ProProgressEvent, ProSheetIdentity, ProTemplateCard } from '../proApi'
 import type { ProJob, ProArtifact, ProRow } from '../proApi'
 import { downloadBarsExport, saveReview } from '../api'
 import type { ReviewRowIn, ShopBarIn } from '../api'
@@ -267,7 +267,7 @@ function studioHref(studio: boolean): string {
 export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = null, active = true, onOpenCard }: {
   seedJobId?: string | null
   /** Opens a refused cage's pre-fill in the Classic form (App switches tools). */
-  onOpenCard?: (card: ProTemplateCard, name: string) => void
+  onOpenCard?: (card: ProTemplateCard, name: string, source: ProCageSource | null) => void
   /** Bumped by the Takeoff jobs tray so asking for the same job again (after
    *  leaving it for a new upload) reopens it. */
   seedNonce?: number
@@ -1854,7 +1854,7 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
           )}
 
           {error && !inStudio && <div className="alert error">{error}</div>}
-          {rows && !sentStudio && <EngineReviewPanel items={engineReview} hasBars={rows.length > 0} onOpenCard={onOpenCard} />}
+          {rows && !sentStudio && <EngineReviewPanel items={engineReview} hasBars={rows.length > 0} onOpenCard={onOpenCard} jobId={job?.job_id ?? null} />}
           {/* PRO engineering clearance approval. The backend decides what is released; after
               every decision the rows are reloaded so the table and exports show its answer. */}
           {rows && job && !sentStudio && (
