@@ -2391,7 +2391,7 @@ class TestG2InletGoldEx1:
     def test_verticals(self, p, log):
         # Gold ds400.ex1: V1 = 7-3 (H+15=87") wall leg + 1-0 slab tail = 99"
         #                 V2 = 6-5 (H+5=77") wall leg + 1-0 slab tail = 89"
-        # Sum-of-legs, no deduction (fab applies) — matches gold sheet dims.
+        # Cut length = legs − 1.5" bend (owner 2026-12-08); legs match the gold sheet.
         # V1 qty: CEIL((72*2 - 48 + 48 + 6)/5) = 30 (gold shows 29 — Dane's
         # sheets vary ±2 at same geometry; formula kept, open Dane question)
         # V2 qty: CEIL((48 + 48 + 4)/5) = 20 (gold: 20 ✓)
@@ -2402,7 +2402,7 @@ class TestG2InletGoldEx1:
         assert v1.length_in == pytest.approx(97.5)   # 12 + (72+15) − 1.5 (legs = gold ds400.ex1)
         assert v1.leg_b_in == pytest.approx(87.0)    # 7-3 on the sheet
         assert v2.qty == 20
-        assert v2.length_in == pytest.approx(89.0)   # 12 + (72+5) — gold ds400.ex1
+        assert v2.length_in == pytest.approx(87.5)   # 12 + (72+5) − 1.5 (legs = gold ds400.ex1)
         assert v2.leg_b_in == pytest.approx(77.0)    # 6-5 on the sheet
 
     def test_ab_bars(self, p, log):
@@ -2463,7 +2463,7 @@ class TestG2InletGoldEx2:
         v1 = next(b for b in bars if b.mark == "V1")
         v2 = next(b for b in bars if b.mark == "V2")
         assert v1.length_in == pytest.approx(85.5)   # 12 + (60+15) − 1.5 bend
-        assert v2.length_in == pytest.approx(77.0)   # 12 + (60+5)
+        assert v2.length_in == pytest.approx(75.5)   # 12 + (60+5) − 1.5 bend
 
     def test_ab_bars_unchanged(self, p, log):
         # A/B bars are geometry-only, same as ex1
@@ -2524,7 +2524,7 @@ class TestG2InletGoldGrate18:
         v1 = next(b for b in bars if b.mark == "V1")
         v2 = next(b for b in bars if b.mark == "V2")
         assert v1.length_in == pytest.approx(97.5)   # 7-3 + 1-0 legs − 1.5 bend
-        assert v2.length_in == pytest.approx(89.0)   # 12 + (72+5)  = 6-5 + 1-0
+        assert v2.length_in == pytest.approx(87.5)   # 6-5 + 1-0 legs − 1.5 bend
 
     def test_pipe_bars(self, p, log):
         # Gold: 4 #6 top/bottom (4-0 span, 1-2 legs) + 8 #6 diagonals
@@ -2939,12 +2939,12 @@ class TestG2ExpInletVerticals:
         assert v1.leg_b_in == pytest.approx(75.0)
 
     def test_v2_shape_and_length(self, p, log):
-        """V2: L-shape (grate side), total = 12\" tail + (H+5\") = 77\" (6'-5\")."""
+        """V2: L-shape (grate side), total = 12\" tail + (H+5\") − 1.5\" bend = 75.5\"."""
         bars = rule_g2exp_verticals(p, log)
         v2 = next(b for b in bars if b.mark == "V2")
         assert v2.shape == "L"
         assert v2.size == "#5"      # H = 5'-0" < 8'-0" — see test_v1_shape_and_length
-        assert v2.length_in == pytest.approx(77.0)
+        assert v2.length_in == pytest.approx(75.5)
 
     def test_v2_legs(self, p, log):
         """V2: leg_a = 12\" slab tail, leg_b = H + 5\" = 65\"."""
@@ -2958,7 +2958,7 @@ class TestG2ExpInletVerticals:
         bars = rule_g2exp_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
         v2 = next(b for b in bars if b.mark == "V2")
-        assert v1.length_in - v2.length_in == pytest.approx(8.5)   # 10" longer leg − V1's 1.5" bend deduction
+        assert v1.length_in - v2.length_in == pytest.approx(10.0)  # both take the same 1.5" bend deduction
 
     def test_qty_split_sums_to_perimeter_count(self, p, log):
         """V1 + V2 = CEIL(2×(xb+yb)/4.5); V2 = CEIL(yb/4.5)."""

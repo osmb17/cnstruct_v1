@@ -540,8 +540,8 @@ def rule_g2_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
         the first pour to support the deck ("Bend over 10in after 1st
         concrete pour").
       V2 (grate side):  wall leg = H + 5\", plus 12\" slab tail. No top bend.
-    V1 cut length = legs − one 90° bend deduction (owner 2026-12-08, same on
-    all four G2 templates). V2 is still sum-of-legs. ds400.ex1: H=6'-0\" →
+    V1 and V2 cut length = legs − one 90° bend deduction (owner 2026-12-08,
+    same on all four G2 templates). ds400.ex1: H=6'-0\" →
     V1 7-3/1-0, V2 6-5/1-0 — legs exact match (the sheets print legs only).
 
     Excel qty formulas (unchanged; V1 formula gives 30 vs 29 on ds400.ex1 —
@@ -576,7 +576,7 @@ def rule_g2_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     # V2: grate-side wall leg = H + 5", slab tail = 12"
     v2_b     = h_in + 5.0
-    v2_len   = slab_in + v2_b
+    v2_len   = slab_in + v2_b - _br("shape_1", v_size)
 
     log.step(
         f"V1: CEIL(({fmt_inches(p.x_bar)}×2 − {gd2:.0f} + {fmt_inches(p.y_bar)} + 6)/{spacing}) = {qty_v1}, "
@@ -1241,8 +1241,8 @@ def rule_g2exp_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
       V2 (grate side) = CEIL(yb / 4.5)
       V1 (deck support) = total − V2
 
-    V1 cut length = legs − one 90° bend deduction (owner 2026-12-08, all four
-    G2 templates); V2 is still sum-of-legs:
+    V1 and V2 cut length = legs − one 90° bend deduction (owner 2026-12-08,
+    all four G2 templates):
       V1: wall leg = H + 15", plus a 12" tail into the bottom slab.  Delivered
           as drawn; the top 10" is field-bent after the first pour.
       V2: wall leg = H + 5", plus the same 12" tail.  No bend at the top.
@@ -1287,7 +1287,7 @@ def rule_g2exp_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
                notes="Vert @4.5oc, 1'-0\" slab tail — bend over 10\" "
                      "after 1st concrete pour",
                source_rule="rule_g2exp_verticals"),
-        BarRow(mark="V2", size=size, qty=qty_v2 * n, length_in=slab_in + v2_b,
+        BarRow(mark="V2", size=size, qty=qty_v2 * n, length_in=slab_in + v2_b - _br("shape_1", size),
                shape="L", leg_a_in=slab_in, leg_b_in=v2_b,
                notes="Vert on grateside @4.5oc, 1'-0\" slab tail — no bend at top",
                source_rule="rule_g2exp_verticals"),

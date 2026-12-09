@@ -159,11 +159,13 @@ def _gt_vert_bars(
       qty = (floor(w_bar/spacing)+1) × 2
     Long-wall verticals (L-direction walls):
       qty = (floor(l_bar/spacing)+1) × 2
-    Length = h_adj + tail
+    Length = h_adj + tail − one 90° bend deduction (owner 2026-12-08: match
+    the G1/G3/G5 verticals, which are type 1 L-bars with the deduction).
     """
+    from vistadetail.engine.hooks import bend_reduce
     qty_vs = (math.floor(p.w_bar / spacing) + 1) * 2
     qty_vl = (math.floor(p.l_bar / spacing) + 1) * 2
-    length = p.h_adj + tail_in
+    length = p.h_adj + tail_in - bend_reduce("shape_1", bar_size)
 
     log.step(
         f"{label} wall vert {bar_size}@{spacing:.0f}\": "
@@ -177,12 +179,12 @@ def _gt_vert_bars(
 
     return [
         BarRow(mark="V1", size=bar_size, qty=qty_vs,
-               length_in=length, shape="L",
+               length_in=length, shape="L", bend_type="1",
                leg_a_in=p.h_adj, leg_b_in=tail_in,
                notes=f"Wall vert short walls @{spacing:.0f}oc, 1ft tail",
                source_rule=f"rule_{label.lower()}_wall_bars"),
         BarRow(mark="V2", size=bar_size, qty=qty_vl,
-               length_in=length, shape="L",
+               length_in=length, shape="L", bend_type="1",
                leg_a_in=p.h_adj, leg_b_in=tail_in,
                notes=f"Wall vert long walls @{spacing:.0f}oc, 1ft tail",
                source_rule=f"rule_{label.lower()}_wall_bars"),

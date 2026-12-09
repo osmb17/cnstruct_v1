@@ -3,10 +3,12 @@
 1. A corner L with no leg entered is length 0 and flagged DRAFT.
 3. Right-angle mat / edge bars are type 17, never type 8.
 5. Feet typed as a rounded decimal (5.667) never change a count.
-8. G2 V1 takes the 90-degree bend deduction on all four G2 templates.
+8. G2 V1 and V2 take the 90-degree bend deduction on all four G2 templates.
 9. The G2 Expanded Top rounds B bars up (the expanded box keeps ROUND).
-10. G6 keeps D72G Table C's 6" wall; G4 stays at a 9" minimum.
-12. Wingwall 10-ft panels round up to the next whole panel.
+10. G6 keeps D72G Table C's 6" wall; G4 stays at a 9" minimum. G4/G6 wall
+    verticals are type 1 L-bars (print 17) with the bend deduction, like G1/G3/G5.
+12. Wingwall 10-ft panels round up to the next whole panel. Standees and
+    spreaders take the bend deduction.
 """
 
 import io
@@ -66,10 +68,14 @@ def test_g2_default_counts_do_not_move_from_float_noise():
 # 8
 @pytest.mark.parametrize("name", ["G2 Inlet", "G2 Inlet Top",
                                   "G2 Expanded Inlet", "G2 Expanded Inlet Top"])
-def test_g2_v1_takes_the_bend_deduction(name):
-    (v1,) = _rows(_gen(name), "V1")
-    legs = sum(x for x in (v1.leg_a_in, v1.leg_b_in, v1.leg_c_in) if x)
-    assert v1.length_in == pytest.approx(legs - bend_reduce("shape_1", v1.size))
+def test_g2_verticals_take_the_bend_deduction(name):
+    rows = _gen(name)
+    for mark in ("V1", "V2"):
+        (v,) = _rows(rows, mark)
+        legs = sum(x for x in (v.leg_a_in, v.leg_b_in, v.leg_c_in) if x)
+        if not legs:                     # Top templates: V2 is straight, no bend
+            continue
+        assert v.length_in == pytest.approx(legs - bend_reduce("shape_1", v.size)), mark
 
 
 # 9
@@ -89,8 +95,29 @@ def test_g6_keeps_the_6_inch_wall_g4_stays_9():
         assert p.t_in == expected
 
 
+@pytest.mark.parametrize("inlet, size", [("G4", "#5"), ("G6", "#3")])
+def test_g4_g6_verticals_match_g1_g3_g5(inlet, size):
+    for mark in ("V1", "V2"):
+        (v,) = _rows(_gen("G Inlet", {"inlet_type": inlet}), mark)
+        assert v.size == size and v.bend_type == "17"
+        assert (v.leg_b_in, v.leg_c_in) == (12.0, 82.0)      # short tail, long wall leg
+        assert v.length_in == pytest.approx(94.0 - bend_reduce("shape_1", size))
+
+
 # 12
 @pytest.mark.parametrize("length_ft, panels", [(10, 1), (10.2, 2), (12, 2), (15, 2), (25, 3),
                                                (35, 4), (45, 5), (5, 1)])
 def test_wingwall_panels_round_up(length_ft, panels):
     assert _panels(length_ft) == panels
+
+
+def test_wingwall_standees_and_spreaders_take_the_bend_deduction():
+    rows = _gen("Box Culvert Wingwall", {"wingwall_type": "A"})
+    (wst,) = _rows(rows, "WST")
+    legs = 2 * wst.leg_b_in + 2 * wst.leg_c_in + wst.leg_d_in
+    assert wst.length_in == pytest.approx(legs - bend_reduce("shape_4", "#4"))
+    spreaders = [b for b in rows if (b.rule_mark or "").startswith("WSP")]
+    assert spreaders
+    for b in spreaders:
+        legs = b.leg_a_in + b.leg_b_in + b.leg_g_in
+        assert b.length_in == pytest.approx(legs - bend_reduce("shape_2", "#4")), b.rule_mark
