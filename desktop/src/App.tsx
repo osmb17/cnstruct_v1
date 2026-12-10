@@ -15,7 +15,9 @@ import type {
   StandardTable, TemplateIndexEntry,
 } from './api'
 import { proHealthOk, uploadProJob } from './proApi'
-import type { ProTemplateCard } from './proApi'
+import type { ProTemplateCard, TakeoffCardSource } from './proApi'
+import { proPageImageUrl } from './proApi'
+import TakeoffDrawingPanel from './components/TakeoffDrawingPanel'
 import { fieldLabel } from './components/EngineReviewPanel'
 import type { Bar, FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
@@ -469,6 +471,7 @@ export default function App() {
   const [showReviews, setShowReviews] = useState(false)
   const [reviewEntries, setReviewEntries] = useState<ReviewSummary[]>([])
   const pendingRestore = useRef<PendingRestore | null>(null)
+  const [takeoffDrawing, setTakeoffDrawing] = useState<{ src: string; name: string; page: number } | null>(null)
   const takeoffCardBlanks = useRef<{ template: string; fields: string[] } | null>(null)
   // One-shot: skip the standard-table auto-open for the next template switch
   // (set when reopening a saved job, so the picker doesn't pop over restored inputs).
@@ -1228,7 +1231,9 @@ export default function App() {
   // A cage Takeoff refused, opened in Classic with what was read. Missing
   // required values are set blank (never the template default) and named in
   // the notice; nothing is generated here.
-  function onOpenTakeoffCard(card: ProTemplateCard, name: string) {
+  function onOpenTakeoffCard(card: ProTemplateCard, name: string, source?: TakeoffCardSource) {
+    setTakeoffDrawing(source?.page
+      ? { src: proPageImageUrl(source.jobId, source.page), name, page: source.page } : null)
     const inputs: FormState = {}
     for (const [k, f] of Object.entries(card.fields)) inputs[k] = f.value == null ? '' : String(f.value)
     for (const k of card.missing_required) inputs[k] = ''
@@ -1910,6 +1915,9 @@ export default function App() {
           warning={draftWarning} onDismissWarning={() => setDraftWarning(null)}
           check={activeCheck} onRetryCheck={() => { if (result) validateRestored(result) }}
           onRestore={restoreDraft} onDownload={downloadDraft} onDiscard={discardDraft} />
+      )}
+      {mode === 'classic' && takeoffDrawing && (
+        <TakeoffDrawingPanel {...takeoffDrawing} onClose={() => setTakeoffDrawing(null)} />
       )}
       {mode === 'classic' && reviewNotice && <div className="classic-review-invalidation" role="status">
         {reviewNotice}<button onClick={() => setReviewNotice('')} aria-label="Dismiss correction notice">Dismiss</button>
