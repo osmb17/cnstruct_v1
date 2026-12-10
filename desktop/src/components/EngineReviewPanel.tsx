@@ -27,7 +27,7 @@ export default function EngineReviewPanel({
 }: {
   items: ProEngineReview[]
   hasBars: boolean
-  onOpenCard?: (card: ProTemplateCard, name: string) => void
+  onOpenCard?: (card: ProTemplateCard, name: string, page: number | null) => void
 }) {
   if (items.length === 0) return null
   const withheld = items.reduce((n, it) => n + (it.withheld_rows || 0), 0)
@@ -95,7 +95,7 @@ export default function EngineReviewPanel({
             {it.template_card && onOpenCard && (
               <div className="pro-engine-review-card">
                 <button type="button" className="btn-source" data-testid="engine-review-open-card"
-                  onClick={() => onOpenCard(it.template_card!, name)}>
+                  onClick={() => onOpenCard(it.template_card!, name, it.page_number)}>
                   Open in {it.template_card.template}
                 </button>
                 {' '}

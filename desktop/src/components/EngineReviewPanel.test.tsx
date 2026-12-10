@@ -142,7 +142,7 @@ describe('EngineReviewPanel template card', () => {
     render(<EngineReviewPanel items={[{ ...G06, template_card: CARD }]} hasBars={false} onOpenCard={onOpen} />)
     expect(screen.getByText('Fill in: hole depth')).toBeTruthy()
     screen.getByTestId('engine-review-open-card').click()
-    expect(onOpen).toHaveBeenCalledWith(CARD, G06.structure_label)
+    expect(onOpen).toHaveBeenCalledWith(CARD, G06.structure_label, 1)
     // still a review item: the card never claims approval
     expect(screen.getByTestId('engine-review-approval').textContent).toContain('not approval-ready')
   })

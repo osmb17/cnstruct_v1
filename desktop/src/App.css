@@ -6460,3 +6460,24 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   .ws-barlist, .btn-callout-apply { transition: none; }
   .ws-barlist table.barlist tbody { animation: none; }
 }
+
+/* Drawing a refused Takeoff cage was read from, beside the Classic form. */
+.takeoff-drawing-panel {
+  position: fixed; right: 16px; bottom: 16px; z-index: 40;
+  width: min(520px, 45vw); max-height: 75vh;
+  display: flex; flex-direction: column;
+  background: var(--surface, #fff); color: inherit;
+  border: 1px solid var(--border, #ccc); border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
+}
+.takeoff-drawing-panel header {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 10px; border-bottom: 1px solid var(--border, #ccc); font-size: 13px;
+}
+.takeoff-drawing-panel header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.takeoff-drawing-tools { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.takeoff-drawing-tools button { font-size: 12px; padding: 2px 6px; }
+.takeoff-drawing-tools button[aria-pressed="true"] { font-weight: 700; }
+.takeoff-drawing-view { overflow: auto; flex: 1; background: #fff; }
+.takeoff-drawing-view img { display: block; max-width: none; }
+.takeoff-drawing-view p { padding: 12px; }
