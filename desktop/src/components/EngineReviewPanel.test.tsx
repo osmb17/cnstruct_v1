@@ -146,8 +146,18 @@ describe('EngineReviewPanel template card', () => {
     render(<EngineReviewPanel items={[{ ...G06, template_card: CARD }]} hasBars={false} onOpenCard={onOpen} />)
     expect(screen.getByText('Fill in: hole depth')).toBeTruthy()
     screen.getByTestId('engine-review-open-card').click()
-    expect(onOpen).toHaveBeenCalledWith(CARD, G06.structure_label, 1)
+    expect(onOpen).toHaveBeenCalledWith(CARD, G06.structure_label, 1,
+      { structureRef: G06.structure_ref, status: G06.status })
     // still a review item: the card never claims approval
     expect(screen.getByTestId('engine-review-approval').textContent).toMatch(/not approval-ready/i)
+  })
+
+  it('hands the withheld cage identity to the opener so the typed values can be banked', () => {
+    const onOpen = vi.fn()
+    render(<EngineReviewPanel items={[{ ...G06, template_card: CARD }]} hasBars={false} onOpenCard={onOpen} />)
+    screen.getByTestId('engine-review-open-card').click()
+    expect(onOpen).toHaveBeenCalledWith(CARD, G06.structure_label, G06.page_number, {
+      structureRef: G06.structure_ref, status: G06.status,
+    })
   })
 })

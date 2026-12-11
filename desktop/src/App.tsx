@@ -15,7 +15,8 @@ import type {
   StandardTable, TemplateIndexEntry,
 } from './api'
 import { proHealthOk, uploadProJob } from './proApi'
-import type { ProTemplateCard, TakeoffCardSource } from './proApi'
+import { recordCageCompletion } from './proApi'
+import type { ProCageSource, ProTemplateCard, TakeoffCardSource } from './proApi'
 import { proPageImageUrl } from './proApi'
 import TakeoffDrawingPanel from './components/TakeoffDrawingPanel'
 import { fieldLabel } from './components/EngineReviewPanel'
@@ -473,6 +474,8 @@ export default function App() {
   const pendingRestore = useRef<PendingRestore | null>(null)
   const [takeoffDrawing, setTakeoffDrawing] = useState<{ src: string; name: string; page: number } | null>(null)
   const takeoffCardBlanks = useRef<{ template: string; fields: string[] } | null>(null)
+  // Which withheld cage the open card came from, so Generate can bank the values typed to finish it.
+  const takeoffCardSource = useRef<{ template: string; src: ProCageSource } | null>(null)
   // One-shot: skip the standard-table auto-open for the next template switch
   // (set when reopening a saved job, so the picker doesn't pop over restored inputs).
   const suppressAutoOpen = useRef(false)
@@ -926,6 +929,16 @@ export default function App() {
       lastGenInputs.current = { ...values }
       showResult(res)
       autoSave(selected, values, jobInfo(), res)
+      // The detailer finished a cage Takeoff withheld: bank what they typed, once.
+      // Best-effort; a failed write never touches the barlist on screen.
+      const from = takeoffCardSource.current
+      if (from && from.template === selected) {
+        takeoffCardSource.current = null
+        const typed: Record<string, string> = {}
+        for (const [k, v] of Object.entries(values)) typed[k] = String(v ?? '')
+        void recordCageCompletion(from.src, typed,
+          job.detailer || profile.detailer_name || profile.business_name || 'user').catch(() => {})
+      }
     } catch (e) {
       if (identity !== classicRequest.current) return
       setError((e as Error).message)
@@ -1234,6 +1247,9 @@ export default function App() {
   function onOpenTakeoffCard(card: ProTemplateCard, name: string, source?: TakeoffCardSource) {
     setTakeoffDrawing(source?.page
       ? { src: proPageImageUrl(source.jobId, source.page), name, page: source.page } : null)
+    takeoffCardSource.current = source?.cage
+      ? { template: card.template, src: { jobId: source.jobId, pageNumber: source.page, ...source.cage } }
+      : null
     const inputs: FormState = {}
     for (const [k, f] of Object.entries(card.fields)) inputs[k] = f.value == null ? '' : String(f.value)
     for (const k of card.missing_required) inputs[k] = ''

@@ -1761,7 +1761,7 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
 
           {error && !inStudio && <div className="alert error">{error}</div>}
           {rows && !sentStudio && <EngineReviewPanel items={engineReview} hasBars={rows.length > 0}
-            onOpenCard={onOpenCard && job ? (card, name, page) => onOpenCard(card, name, { jobId: job.job_id, page }) : undefined} />}
+            onOpenCard={onOpenCard && job ? (card, name, page, cage) => onOpenCard(card, name, { jobId: job.job_id, page, cage }) : undefined} />}
           {/* PRO engineering clearance approval. The backend decides what is released; after
               every decision the rows are reloaded so the table and exports show its answer. */}
           {rows && job && !sentStudio && (

@@ -338,6 +338,9 @@ export interface ProEngineReviewValue {
 export interface TakeoffCardSource {
   jobId: string
   page: number | null
+  /** The withheld cage the card came from (structure ref + review status), so
+   *  Generate can bank the values typed to finish it. */
+  cage?: { structureRef: string | null; status: string }
 }
 
 export interface ProEngineReview {
@@ -364,6 +367,32 @@ export interface ProTemplateCardField {
   class: 'OBSERVED' | 'INFERRED' | 'COMPANY_STANDARD' | 'UNRESOLVED'
   evidence: string | null
   conflict?: (string | number)[]
+}
+
+/** Which withheld cage a card came from; the backend keys the completion to it. */
+export interface ProCageSource {
+  jobId: string
+  pageNumber: number | null
+  structureRef: string | null
+  status: string
+}
+
+/**
+ * Bank the values a detailer typed to finish a withheld cage (the label that
+ * pairs with the refused read). Best-effort: it never blocks Generate.
+ */
+export async function recordCageCompletion(
+  src: ProCageSource, inputs: Record<string, string>, corrector: string,
+): Promise<void> {
+  const res = await fetch(`${PRO_BASE}/api/v1/jobs/${encodeURIComponent(src.jobId)}/cage-completions`, {
+    method: 'POST',
+    headers: await proHeaders({ 'content-type': 'application/json' }),
+    body: JSON.stringify({
+      page_number: src.pageNumber, structure_ref: src.structureRef,
+      status: src.status, inputs, corrector,
+    }),
+  })
+  if (!res.ok) throw await proError(res)
 }
 
 export interface ProTemplateCard {
