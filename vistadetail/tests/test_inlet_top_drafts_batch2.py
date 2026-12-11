@@ -182,14 +182,10 @@ def test_whole_units_are_untouched():
 
 
 @pytest.mark.parametrize("label", LABELS)
-def test_drafts_cannot_be_approved(label):
+def test_drafts_can_be_approved(label):
     from api.main import _approval_blockers
     t = TEMPLATE_REGISTRY[f"{label} Inlet Top"]
     with contextlib.redirect_stdout(io.StringIO()):
         bars = generate_barlist(t, t.input_defaults(), ReasoningLogger(sheet=None),
                                 call_ai=False)
-    blockers = _approval_blockers(bars) or ""
-    if label in APPROVED_TOPS:      # owner 2026-11-26: G-inlet tops approved
-        assert "DRAFT" not in blockers
-    else:
-        assert blockers.startswith("Approval blocked: DRAFT row(s)")
+    assert _approval_blockers(bars) == ""          # DRAFT or not (owner 2026-12-02)

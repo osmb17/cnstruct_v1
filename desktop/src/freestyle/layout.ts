@@ -45,12 +45,25 @@ function columnHeads(out: Prim[], y: number): void {
   h(COL.cut, 'CUT', { anchor: 'end' }); h(COL.weight, 'WEIGHT', { anchor: 'end' })
 }
 
-function fullHeader(doc: BarlistDoc, approved: boolean): Prim[] {
+/** Shown until every bar is approved (Dane's approve step, owner 2026-12-03:
+ *  keep it, make it clearer). A solid stamp plus how far along the list is. */
+export const DRAFT_TEXT = 'Not approved for fabrication'
+
+function draftStamp(out: Prim[], done: number, all: number): void {
+  const y = 77, h = 15, w = textWidth('DRAFT', 9.5, true) + 14
+  out.push({ t: 'rect', x: L, y, w, h, shade: 0 })
+  txt(out, L + w / 2, y + 10.8, 'DRAFT', 9.5, { bold: true, white: true, anchor: 'middle' })
+  txt(out, L + w + 8, y + 10.8, DRAFT_TEXT, 9.5, { bold: true })
+  const count = `${done} of ${all} ${all === 1 ? 'bar' : 'bars'} approved`
+  txt(out, L + w + 8 + textWidth(DRAFT_TEXT, 9.5, true) + 10, y + 10.8, count, 9, { gray: true })
+}
+
+function fullHeader(doc: BarlistDoc, approved: boolean, done: number, all: number): Prim[] {
   const j = doc.job
   const out: Prim[] = []
   txt(out, L, 56, 'VISTA STEEL', 22, { bold: true })
   txt(out, L + 1, 70, 'BARLIST', 9.5, { gray: true })
-  if (!approved) txt(out, L, 85, 'DRAFT: not approved for fabrication', 9.5, { bold: true })
+  if (!approved) draftStamp(out, done, all)
   // delivery block, top right (as on the hand barlists)
   const bx = 372
   const pairs: [string, string[]][] = [['Date', [j.date || '-']], ['Deliver to', wrapText(j.ship_to || '-', 10, R - bx - 52, 3)],
@@ -230,13 +243,15 @@ export function layoutDocument(doc: BarlistDoc, opts: { summary?: boolean; unitP
     block('Total (verified bars only)', { 'All bars': tot.final })
   }
 
-  const first = fullHeader(doc, approved)
+  const first = fullHeader(doc, approved, evals.filter((e) => e.status === 'approved').length, evals.length)
   const slim = slimHeader(doc)
   const pages = bodies.map((body, i) => {
     const head = i === 0 ? first : (opts.summary && i === bodies.length - 1 ? slim.filter((p) => p.t !== 'rect' && !(p.t === 'text' && p.size === 8 && p.gray)) : slim)
     const foot: Prim[] = []
     txt(foot, L, PAGE.h - 26, [doc.job.job_number, doc.job.job_name].filter(Boolean).join('  '), 9, { gray: true })
     txt(foot, R, PAGE.h - 26, `Page ${i + 1} of ${bodies.length}`, 9, { anchor: 'end', gray: true })
+    // every page says DRAFT, not just the first (pages get separated in the shop)
+    if (!approved) txt(foot, R - textWidth(`Page ${i + 1} of ${bodies.length}`, 9) - 12, PAGE.h - 26, 'DRAFT', 9, { anchor: 'end', bold: true })
     return [...head, ...body, ...foot]
   })
   return { pages, rows, rowPage: Object.fromEntries(rows.map((r) => [r.id, r.page])), evals, marks, totals: tot, approved }

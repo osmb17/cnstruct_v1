@@ -15,6 +15,10 @@ import type {
   StandardTable, TemplateIndexEntry,
 } from './api'
 import { proHealthOk, uploadProJob } from './proApi'
+import type { ProTemplateCard, TakeoffCardSource } from './proApi'
+import { proPageImageUrl } from './proApi'
+import TakeoffDrawingPanel from './components/TakeoffDrawingPanel'
+import { fieldLabel } from './components/EngineReviewPanel'
 import type { Bar, FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
 import CageCallout from './components/CageCallout'
@@ -73,7 +77,7 @@ import {
 import ProfilePanel from './components/ProfilePanel'
 import RetainedWorkspace from './components/RetainedWorkspace'
 import { readWorkspaceRoute, writeWorkspaceRoute, readPanelRoute, pushPanelRoute } from './lib/navigation'
-import { installBackGuard } from './lib/backGuard'
+import { trackHistoryDepth } from './lib/navHistory'
 import { readProJobRoute } from './lib/proJobRoute'
 import MascotIcon from './components/MascotIcon'
 import { PHONE_QUERY, useIsPhone } from './lib/useIsPhone'
@@ -82,6 +86,7 @@ import MobileMarkSheet from './components/mobile/MobileMarkSheet'
 import MobileJobsSheet from './components/mobile/MobileJobsSheet'
 import { EMPTY_PROFILE, fetchProfile, type Profile } from './api'
 import './App.css'
+import { gmailDown, useGmailStatus } from './frontdesk/GmailStatusBar'
 // After App.css on purpose: the phone rules win ties on equal specificity.
 import './mobile.css'
 
@@ -90,7 +95,10 @@ import './mobile.css'
 // unit: the structure's unit name/number on the exports ("Unit 3", "G2-1").
 // Optional so drafts saved before it existed still load.
 type Job = { detailer: string; project: string; jobNo: string; unit?: string }
-type PendingRestore = { template: string; inputs: FormState; job: Job }
+// noGenerate: a partial pre-fill (a refused Takeoff cage). Form defaults fill
+// the optional fields, the given inputs win, and nothing is generated until the
+// detailer has filled the blanks and pressed Generate.
+type PendingRestore = { template: string; inputs: FormState; job: Job; noGenerate?: boolean }
 
 // Magnifier icon for the admin "Bid Search" item in the Clerk avatar menu.
 const BID_MENU_ICON = (
@@ -387,7 +395,7 @@ export default function App() {
   }
 
   // Job history. On a computer it is a full page and a step in the browser's
-  // history (cnPanel=history), so Back and Backspace return to where the user
+  // history (cnPanel=history), so the browser's Back returns to where the user
   // was; whatever was on screen stays mounted under it. A phone keeps its sheet.
   const [showHistory, setShowHistory] = useState(() => readPanelRoute(new URL(window.location.href)) === 'history'
     && !(typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches))
@@ -463,6 +471,8 @@ export default function App() {
   const [showReviews, setShowReviews] = useState(false)
   const [reviewEntries, setReviewEntries] = useState<ReviewSummary[]>([])
   const pendingRestore = useRef<PendingRestore | null>(null)
+  const [takeoffDrawing, setTakeoffDrawing] = useState<{ src: string; name: string; page: number } | null>(null)
+  const takeoffCardBlanks = useRef<{ template: string; fields: string[] } | null>(null)
   // One-shot: skip the standard-table auto-open for the next template switch
   // (set when reopening a saved job, so the picker doesn't pop over restored inputs).
   const suppressAutoOpen = useRef(false)
@@ -476,8 +486,8 @@ export default function App() {
   const isPhone = useIsPhone()
   const phoneRef = useRef(isPhone)
   useEffect(() => { phoneRef.current = isPhone })
-  // Backspace outside a text box never leaves CNSTRUCT on its own (lib/backGuard).
-  useEffect(() => installBackGuard(), [])
+  // Every screen change is a counted history step (Takeoff reads the count).
+  useEffect(() => trackHistoryDepth(), [])
   // Takeoff jobs, watched for the one job history menu and its toasts.
   const proJobs = useProJobs(proAvailable && !isPhone, mode === 'pro')
   const [rayOpenSignal, setRayOpenSignal] = useState(0)
@@ -519,10 +529,14 @@ export default function App() {
   // Admin tools (weekly review + bug list) live in the avatar menu; team-only.
   // Fails closed: hidden unless /api/me reports is_admin. Preview seeds true.
   const [isAdmin, setIsAdmin] = useState(IS_LAYOUT_PREVIEW)
+  // Front Desk's Gmail inbox: the avatar menu says so when it stops being read.
+  const fdGmailDown = gmailDown(useGmailStatus(isAdmin, 5 * 60_000))
   const [showFeedback, setShowFeedback] = useState(false)
   const [showBugs, setShowBugs] = useState(false)
   const [showBids, setShowBids] = useState(false)
-  const [showFreestyle, setShowFreestyle] = useState(false)
+  // Bar Entry is a step in the browser's history too (cnPanel=barentry), so
+  // the browser's Back / Forward step into and out of it.
+  const [showFreestyle, setShowFreestyle] = useState(() => readPanelRoute(new URL(window.location.href)) === 'barentry')
   // A Bar Entry job to open when Bar Entry is shown from the unit list.
   const [freestyleJob, setFreestyleJob] = useState<string | null>(null)
   // Front Desk is a step in the browser's history (cnPanel), so Back, Forward
@@ -530,7 +544,8 @@ export default function App() {
   const [showFrontDesk, setShowFrontDesk] = useState(() => readPanelRoute(new URL(window.location.href)) === 'frontdesk')
   const openFrontDesk = () => { setShowFreestyle(false); setFreestyleJob(null); setShowHistory(false); pushPanelRoute('frontdesk'); setShowFrontDesk(true) }
   // Bar Entry is a tool tab: opening it leaves Front Desk and History; any tool tab leaves it.
-  const openBarEntry = () => { if (showFrontDesk || showHistory) closeFrontDesk(); setShowFreestyle(true) }
+  const openBarEntry = () => { setShowFrontDesk(false); setShowHistory(false); pushPanelRoute('barentry'); setShowFreestyle(true) }
+  const closeBarEntry = () => { pushPanelRoute(null); setShowFreestyle(false); setFreestyleJob(null) }
   // Leaves whichever page (Front Desk, History) the address names.
   const closeFrontDesk = () => { pushPanelRoute(null); setShowFrontDesk(false); setShowHistory(false) }
   // Front Desk and Bar Entry open under the top bar, so they need to know where the bar ends.
@@ -587,6 +602,7 @@ export default function App() {
       // History sits over whatever was open, Front Desk included: stepping
       // back from it must not close what is underneath.
       setShowFrontDesk((was) => panel === 'frontdesk' || (panel === 'history' && was))
+      setShowFreestyle((was) => panel === 'barentry' || (panel === 'history' && was))
       if (!phoneRef.current) setShowHistory(panel === 'history')
       traverse.current(readWorkspaceRoute(url))
     }
@@ -693,6 +709,12 @@ export default function App() {
           ? { ...s, inputs: s.inputs.filter((f) => !(f.name in seeded)) }
           : s)
         const pr = pendingRestore.current
+        if (pr && pr.template === selected && pr.noGenerate) {
+          pendingRestore.current = null
+          loadValues({ ...seedFormValues(s.inputs), ...pr.inputs })
+          setJob(pr.job)
+          return
+        }
         if (pr && pr.template === selected) {
           pendingRestore.current = null
           loadValues(pr.inputs)
@@ -871,6 +893,17 @@ export default function App() {
   async function onGenerate() {
     if (!selected || openingJob) return
     if (calloutPending.length > 0) return
+    // A Takeoff card's missing required values: a blank here would run as the
+    // template default (e.g. a 5'-0" hole), so Generate waits for them.
+    const card = takeoffCardBlanks.current
+    if (card && card.template === selected) {
+      const blank = card.fields.filter((f) => String(values[f] ?? '').trim() === '')
+      if (blank.length) {
+        setError(`Fill in ${blank.map(fieldLabel).join(', ')} first: Takeoff could not read ${blank.length === 1 ? 'it' : 'them'} from the drawing.`)
+        return
+      }
+      takeoffCardBlanks.current = null
+    }
     if (approval && !window.confirm(
       'This structure has a reviewed barlist' + (approval.at ? ` (approved ${approval.at.slice(0, 16).replace('T', ' ')})` : '') + '.\n\n'
       + 'Generate creates a NEW engine result. Your reviewed rows will not be carried over; '
@@ -1195,6 +1228,37 @@ export default function App() {
     }
   }
 
+  // A cage Takeoff refused, opened in Classic with what was read. Missing
+  // required values are set blank (never the template default) and named in
+  // the notice; nothing is generated here.
+  function onOpenTakeoffCard(card: ProTemplateCard, name: string, source?: TakeoffCardSource) {
+    setTakeoffDrawing(source?.page
+      ? { src: proPageImageUrl(source.jobId, source.page), name, page: source.page } : null)
+    const inputs: FormState = {}
+    for (const [k, f] of Object.entries(card.fields)) inputs[k] = f.value == null ? '' : String(f.value)
+    for (const k of card.missing_required) inputs[k] = ''
+    if (!inputs.description) inputs.description = name
+    takeoffCardBlanks.current = card.missing_required.length || card.conflicts.length
+      ? { template: card.template, fields: [...card.missing_required, ...card.conflicts] } : null
+    const restoredJob: Job = { ...job }
+    const fill = card.missing_required.map(fieldLabel)
+    const conflict = card.conflicts.map(fieldLabel)
+    setReviewNotice(`Filled from Takeoff (${name}): read values only, nothing generated yet.`
+      + (fill.length ? ` Fill in: ${fill.join(', ')}.` : '')
+      + (conflict.length ? ` The drawing disagrees on: ${conflict.join(', ')}.` : ''))
+    changeMode('classic')
+    if (card.template === selected && schema) {
+      loadValues({ ...seedFormValues(schema.inputs), ...inputs })
+      setJob(restoredJob)
+      setResult(null)
+      setError(null)
+    } else {
+      pendingRestore.current = { template: card.template, inputs, job: restoredJob, noGenerate: true }
+      suppressAutoOpen.current = true
+      setSelected(card.template)
+    }
+  }
+
   // Open an order into the generator: restore its inputs, seed the job header
   // from the order, and regenerate — same restore path as a saved job.
   async function onOpenOrder(id: number) {
@@ -1293,7 +1357,7 @@ export default function App() {
   // Done with no edits approves the barlist as generated (owner 2026-11-21):
   // a structure that was right the first time can go into a job PDF like an
   // edited one. The engine rows are approved against their own run; the
-  // server's gates (DRAFT rows, stale runs) apply exactly as for an edit.
+  // server's gates (stale runs, unknown type 17 form) apply exactly as for an edit.
   function onDoneReview(bars: Bar[] | null) {
     if (!bars && !exportBlocked && !approval && result?.bars?.length) {
       approveReviewed(result.bars, false)
@@ -1723,7 +1787,8 @@ export default function App() {
         {/* Picking a tool leaves Front Desk: it sits under this bar like a tab. */}
         <ModeSwitch mode={mode} onChange={changeMode}
           launchers={toolLaunchers({ isAdmin, isPhone }, { frontDesk: openFrontDesk, barEntry: openBarEntry },
-            { frontDesk: showFrontDesk, barEntry: showFreestyle })} />
+            { frontDesk: showFrontDesk, barEntry: showFreestyle }).map((l) => (l.id === 'front-desk' && fdGmailDown
+              ? { ...l, alert: 'Gmail stopped: new emails are not coming in' } : l))} />
         {isPhone && mode === 'classic' && (
           <button type="button" className="m-jobs-btn" onClick={openHistory}
             aria-label="Jobs and history" title="Saved jobs">
@@ -1796,7 +1861,7 @@ export default function App() {
               )}
               {isAdmin && (
                 <UserButton.Action
-                  label="Front Desk"
+                  label={fdGmailDown ? 'Front Desk · Gmail stopped' : 'Front Desk'}
                   labelIcon={FRONTDESK_MENU_ICON}
                   onClick={openFrontDesk}
                 />
@@ -1835,7 +1900,7 @@ export default function App() {
       {proMounted && (
         <div hidden={mode !== 'pro'} style={{ display: mode === 'pro' ? 'contents' : 'none' }}>
           <CnstructPro seedJobId={proSeedJobId} seedNonce={proSeedNonce} mascot={mascot}
-            active={mode === 'pro' && !showFrontDesk && !showFreestyle} />
+            active={mode === 'pro' && !showFrontDesk && !showFreestyle} onOpenCard={onOpenTakeoffCard} />
         </div>
       )}
 
@@ -1850,6 +1915,9 @@ export default function App() {
           warning={draftWarning} onDismissWarning={() => setDraftWarning(null)}
           check={activeCheck} onRetryCheck={() => { if (result) validateRestored(result) }}
           onRestore={restoreDraft} onDownload={downloadDraft} onDiscard={discardDraft} />
+      )}
+      {mode === 'classic' && takeoffDrawing && (
+        <TakeoffDrawingPanel {...takeoffDrawing} onClose={() => setTakeoffDrawing(null)} />
       )}
       {mode === 'classic' && reviewNotice && <div className="classic-review-invalidation" role="status">
         {reviewNotice}<button onClick={() => setReviewNotice('')} aria-label="Dismiss correction notice">Dismiss</button>
@@ -2591,7 +2659,7 @@ export default function App() {
           }}
           onClose={() => setJobUnits(null)}
           // Bar Entry is Vista staff only; the Classic API checks it again.
-          onOpenBarEntry={isAdmin ? (jobId) => { setJobUnits(null); setFreestyleJob(jobId); setShowFreestyle(true) } : undefined}
+          onOpenBarEntry={isAdmin ? (jobId) => { setJobUnits(null); setFreestyleJob(jobId); openBarEntry() } : undefined}
         />
       )}
 
@@ -2644,7 +2712,7 @@ export default function App() {
       {/* admin-only, fails closed with isAdmin; the PRO server enforces it again */}
       {/* admin-only while it is new; the Classic API enforces staff on every call */}
       {showFreestyle && isAdmin && <FreestyleBuilder openJobId={freestyleJob} embedded={!isPhone}
-        onClose={() => { setShowFreestyle(false); setFreestyleJob(null) }} />}
+        onClose={closeBarEntry} />}
       {showFrontDesk && isAdmin && <FrontDeskPanel embedded={!isPhone} onClose={closeFrontDesk}
         onHome={() => { closeFrontDesk(); goToTemplates() }} />}
     </div>

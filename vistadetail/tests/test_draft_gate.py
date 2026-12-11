@@ -1,8 +1,8 @@
 """DRAFT / NEEDS ENGINEERING REVIEW gate (owner, 2026-11-08).
 
 Rows whose review flag starts with "DRAFT" carry unverified engineering. The
-app warns on screen and they cannot be approved, but an export prints and
-releases them plainly: exporting is the detailer's approval (owner, 2026-12-02).
+app warns on screen; approving and exporting are the detailer's sign-off, so
+neither is blocked and exports print them plainly (owner, 2026-12-02).
 """
 import contextlib
 import io
@@ -47,13 +47,11 @@ def test_templates_without_draft_work_have_no_draft_rows():
         assert not [b.mark for b in _bars(name) if is_draft_row(b)], name
 
 
-def test_approval_is_blocked_by_draft_rows_only():
+def test_draft_rows_do_not_block_approval():
     from api.main import _approval_blockers
     ol = _bars("OL Inlet")
-    msg = _approval_blockers(ol)
-    assert msg.startswith("Approval blocked: DRAFT row(s)")
-    clean = [b for b in ol if not is_draft_row(b)]
-    assert _approval_blockers(clean) == ""
+    assert any(is_draft_row(b) for b in ol)
+    assert _approval_blockers(ol) == ""
 
 
 def test_asa_release_sends_draft_rows_like_any_other():

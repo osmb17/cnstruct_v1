@@ -46,7 +46,7 @@ def check_full_draft_barlist(label, marks, vb):
         return by
     for m, b in by.items():
         assert is_draft_row(b), m
-    assert _approval_blockers(bars).startswith("Approval blocked: DRAFT row(s)")
+    assert _approval_blockers(bars) == ""          # DRAFT rows approve (owner 2026-12-02)
     return by
 
 

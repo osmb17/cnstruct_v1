@@ -320,22 +320,20 @@ describe('after sending: the pages, view only, with a way back to PDF Studio', (
     expect(params().get('proView')).toBeNull()
   })
 
-  it('Backspace opens PDF Studio, but not while typing in a box and not behind another tool', async () => {
+  it('the PDF Studio button opens PDF Studio; the Backspace key does not', async () => {
     await mount()
     await pagesShown()
     await waitFor(() => expect((window.history.state as Record<string, unknown>).studioBehind).toBe(JOB))
-    const box = document.querySelector<HTMLInputElement>('input.pro-sentiment-comment')!
-    fireEvent.keyDown(box, { key: 'Backspace' })
-    fireEvent.keyDown(document.body, { key: 'Backspace', ctrlKey: true })
+    fireEvent.keyDown(document.body, { key: 'Backspace' })
     await new Promise((r) => setTimeout(r, 20))
     expect(params().get('proView')).toBeNull()
     expect(frame()).toBeNull()
-    fireEvent.keyDown(document.body, { key: 'Backspace' })
+    fireEvent.click(screen.getByTitle("Open this job's drawing in PDF Studio"))
     await waitFor(() => expect(frame()).not.toBeNull())
     expect(params().get('proView')).toBe('studio')
   })
 
-  it('Backspace never steps back on a mark that was copied onto a later step: it opens PDF Studio as a new step', async () => {
+  it('the PDF Studio button never steps back on a mark that was copied onto a later step: it opens PDF Studio as a new step', async () => {
     await mount()
     await pagesShown()
     await waitFor(() => expect((window.history.state as Record<string, unknown>).studioBehind).toBe(JOB))
@@ -345,7 +343,7 @@ describe('after sending: the pages, view only, with a way back to PDF Studio', (
     expect((window.history.state as Record<string, unknown>).studioBehind).toBe(JOB)
     const back = vi.spyOn(window.history, 'back')
     const steps = window.history.length
-    fireEvent.keyDown(document.body, { key: 'Backspace' })
+    fireEvent.click(screen.getByTitle("Open this job's drawing in PDF Studio"))
     await waitFor(() => expect(frame()).not.toBeNull())
     expect(back).not.toHaveBeenCalled()
     expect(window.history.length).toBe(steps + 1)

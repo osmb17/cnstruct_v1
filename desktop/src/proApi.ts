@@ -333,6 +333,13 @@ export interface ProEngineReviewValue {
  * A review item, never a bar: it has no fabrication rows and is never
  * approval-ready until a detailer resolves it.
  */
+/** Where a refused cage was read: the job and its drawing page (1-based),
+ *  so the opened form can show the drawing beside it. */
+export interface TakeoffCardSource {
+  jobId: string
+  page: number | null
+}
+
 export interface ProEngineReview {
   page_number: number | null
   structure_ref: string | null
@@ -346,6 +353,26 @@ export interface ProEngineReview {
   cross_pass_conflict: boolean
   fabrication_rows: number
   approval_ready: boolean
+  /** Pre-fill for the Classic form, present when enough of the cage was read
+   *  (PRO cage_engine.template_card). Read values only: a missing required
+   *  field is absent here and listed in missing_required, never defaulted. */
+  template_card?: ProTemplateCard | null
+}
+
+export interface ProTemplateCardField {
+  value: string | number | null
+  class: 'OBSERVED' | 'INFERRED' | 'COMPANY_STANDARD' | 'UNRESOLVED'
+  evidence: string | null
+  conflict?: (string | number)[]
+}
+
+export interface ProTemplateCard {
+  template: string
+  fields: Record<string, ProTemplateCardField>
+  missing_required: string[]
+  conflicts: string[]
+  fabrication_rows: 0
+  approval_ready: false
 }
 
 /**

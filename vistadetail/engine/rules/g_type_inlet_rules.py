@@ -461,8 +461,11 @@ def _n_vert(p: Params) -> int:
 
 
 def _n_curb(p: Params) -> int:
-    """Curb-wall bar count @6oc along the 3ft wall (10 at T=6")."""
-    return math.floor(p.l_cl / _STD_WALL_SP) + 3
+    """Curb-wall bar count @6oc along the 3ft wall: 12 at T=6".
+
+    Owner 2026-11-26 (F3, from Dane's "10 + 2"): two more than the old count,
+    still following the wall length if the box gets wider.  Was 10."""
+    return math.floor(p.l_cl / _STD_WALL_SP) + 5
 
 
 # ===========================================================================
@@ -529,7 +532,7 @@ def rule_g3_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     # Verticals: curb on one 3ft wall -> non-curb (H+3") + taller curb-side (H+15")
     n_all    = _n_vert(p)
-    n_curb   = _n_curb(p)              # 10 at T=6"
+    n_curb   = _n_curb(p)              # 12 at T=6"
     n_reg    = n_all - 4               # 22 at T=6"
     leg_reg  = p.h_in + 3.0
     # Dane 2026-11-25 (F4): "a foot at most for that, not 15''" -- the curb-side
@@ -659,7 +662,7 @@ def rule_g5_wall_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
                source="G5WallBars")
 
     # Curb splice dowels: offset (crank) bar A=2'-6" B=6" C=1.5" D=6"
-    n_cs = _n_curb(p)                        # 10 at T=6"
+    n_cs = _n_curb(p)                        # 12 at T=6"
     # A is the live vertical leg; B/C/D belong to the bend type, not to this
     # rule -- they are the numbers printed on the detail.
     from vistadetail.engine.bend_types import BEND_TYPE_0_FIXED_IN as _T0
