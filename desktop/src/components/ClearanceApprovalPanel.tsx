@@ -15,7 +15,9 @@ import type {
  *  - verticals / longitudinals whose end clearance is not on the drawing (enter the value);
  *  - a circular-cage spiral whose drawing prints finishing turns different from Vista's
  *    standard (pick the drawing value or the standard);
- *  - rack braces whose legs / count are shop estimates (enter the leg, confirm the count).
+ *  - rack braces whose legs / count are shop estimates (enter the leg, confirm the count);
+ *  - a G inlet whose height was worked out, not printed (confirm or correct it: one decision
+ *    releases every bar of that inlet), and an inferred inlet count (changes no bar).
  *
  * Rules this component keeps:
  *  - It never decides that a cut is approved. "Released" is shown only when the
@@ -29,9 +31,11 @@ import type {
 const FIELD_NAME: Record<string, string> = {
   top_clear_in: 'Top clearance', bot_clear_in: 'Bottom clearance',
   spiral_end_turns: 'Finishing turns each end', brace_leg_in: 'Brace leg', brace_count: 'Brace count',
+  inlet_height_in: 'Inlet height', inlet_count: 'Inlet count',
 }
 const FIELD_UNIT: Record<string, string> = {
   top_clear_in: 'in', bot_clear_in: 'in', spiral_end_turns: 'turns', brace_leg_in: 'in', brace_count: 'bars',
+  inlet_height_in: 'in', inlet_count: 'inlets',
 }
 
 function nameOf(c: { field: string; label?: string }): string {
@@ -42,11 +46,14 @@ function unitOf(c: { field: string; unit?: string }): string {
   return c.unit ?? FIELD_UNIT[c.field] ?? 'in'
 }
 
-/** A value in its field's own unit: inches, turns, or a bar count. */
-function shown(v: number | string | null | undefined, unit: string): string {
+/** A value in its field's own unit: inches, turns, a bar count or an inlet count. An inlet
+ *  height reads in feet and inches, the way the plans print it. */
+function shown(v: number | string | null | undefined, unit: string, field?: string): string {
   if (v === null || v === undefined || v === '') return '—'
+  if (field === 'inlet_height_in' && Number.isFinite(Number(v))) return fmtInches(Number(v))
   if (unit === 'turns') return `${v} turn${Number(v) === 1 ? '' : 's'}`
   if (unit === 'bars') return `${v}`
+  if (unit === 'inlets') return `${v} inlet${Number(v) === 1 ? '' : 's'}`
   return `${v}"`
 }
 
@@ -61,8 +68,9 @@ function asLength(raw: string | null | undefined): string {
 function valueNow(c: ProClearanceDimension): string {
   const u = unitOf(c)
   const approved = c.state === 'approved' && c.approved_value_in != null ? Number(c.approved_value_in) : null
-  if (approved === null) return shown(c.value, u)
-  return Number(c.value) === approved ? shown(approved, u) : `${shown(approved, u)} (was ${shown(c.value, u)})`
+  if (approved === null) return shown(c.value, u, c.field)
+  return Number(c.value) === approved ? shown(approved, u, c.field)
+    : `${shown(approved, u, c.field)} (was ${shown(c.value, u, c.field)})`
 }
 
 /** "(was 24")" on an approval that changed the value it was shown; nothing on a confirmation. */
@@ -70,7 +78,7 @@ function wasNote(d: ProClearanceDecision): string {
   if (!d.original_evidence) return ''
   try {
     const shownValue = (JSON.parse(d.original_evidence) as { value?: number | null }).value
-    return shownValue != null && Number(shownValue) !== Number(d.value_in) ? ` (was ${shown(shownValue, unitOf(d))})` : ''
+    return shownValue != null && Number(shownValue) !== Number(d.value_in) ? ` (was ${shown(shownValue, unitOf(d), d.field)})` : ''
   } catch {
     return ''
   }
@@ -103,8 +111,38 @@ function inches(v: number | string | null | undefined): string {
   return v === null || v === undefined || v === '' ? '—' : `${v}"`
 }
 
+/** What one decision is for: a cage, or a G inlet (inlet height / inlet count items). */
+function isInlet(it: ProClearanceItem): boolean {
+  return it.family === 'inlet' || it.clearances.some((c) => c.field.startsWith('inlet_'))
+}
+
+function thing(it: ProClearanceItem): string {
+  return isInlet(it) ? 'inlet' : 'cage'
+}
+
 function cageName(it: ProClearanceItem): string {
-  return it.structure_ref || it.structure_label || 'Unnamed cage'
+  return it.structure_ref || it.structure_label || `Unnamed ${thing(it)}`
+}
+
+/** The bars a decision covers: one bar, every bar of an inlet, or none (a count). */
+function barsLine(it: ProClearanceItem): string {
+  if (it.bar) return `${it.bar.quantity} × ${it.bar.size}, mark ${it.bar.mark}`
+  if (it.outcome.rows != null) return `all ${it.outcome.rows} bars of this inlet`
+  return 'no bar changes'
+}
+
+/** The backend's verdict in words. Only `outcome.released` ever says released. */
+function statusText(it: ProClearanceItem): string {
+  if (it.outcome.released) {
+    if (it.outcome.rows != null) return `Released by the backend: all ${it.outcome.rows} bars of this inlet`
+    if (it.outcome.inlet_count != null) return `Count confirmed: ${shown(it.outcome.inlet_count, 'inlets')}`
+    return `Cut released by the backend: ${asLength(it.outcome.cut_length)}`
+  }
+  if (it.outcome.rows != null) {
+    return `Cuts withheld for all ${it.outcome.rows} bars of this inlet (estimates only, not for fabrication)`
+  }
+  if (!it.bar) return 'Count not confirmed. No total uses it yet; no bar changes.'
+  return `Cut withheld. Estimate ${asLength(it.estimated_length)} (estimate only, not for fabrication)`
 }
 
 function newRequestId(): string {
@@ -142,7 +180,7 @@ function plainBlocker(b: string): string | null {
 function fieldNote(c: ProClearanceDimension): string {
   if (!c.needs_approval) return c.verbatim || c.source_ref || ''
   const u = unitOf(c)
-  if (c.state === 'approved') return `Approved ${shown(c.approved_value_in, u)} by ${c.decided_by} at ${c.decided_at}`
+  if (c.state === 'approved') return `Approved ${shown(c.approved_value_in, u, c.field)} by ${c.decided_by} at ${c.decided_at}`
   if (c.state === 'superseded') return 'An earlier approval no longer applies: the engineering inputs changed'
   if (c.state === 'revoked') return `Approval withdrawn by ${c.decided_by} at ${c.decided_at}`
   if (c.engine_default_in !== undefined) return `Engine assumed ${inches(c.engine_default_in)}. Needs approval.`
@@ -276,8 +314,8 @@ export default function ClearanceApprovalPanel({
     if (!isConfirmed(d, it)) {
       // Either never ticked, or ticked for a calculation that has since been replaced.
       const text = d.confirmedFor
-        ? `Cage ${cageName(it)} was recalculated since you confirmed it. Check the values above and confirm again.`
-        : `Confirm that this is for cage ${cageName(it)}.`
+        ? `${isInlet(it) ? 'Inlet' : 'Cage'} ${cageName(it)} was recalculated since you confirmed it. Check the values above and confirm again.`
+        : `Confirm that this is for ${thing(it)} ${cageName(it)}.`
       edit(key, { confirmedFor: null })
       return say(key, { kind: 'error', text })
     }
@@ -293,6 +331,12 @@ export default function ClearanceApprovalPanel({
       (fresh) => {
         const now = fresh.items.find((x) => x.structure_key === it.structure_key && x.family === it.family)
         if (now?.outcome.released) {
+          if (now.outcome.rows != null) {
+            return { kind: 'ok', text: `Approval recorded. The backend released all ${now.outcome.rows} bars of this inlet.` }
+          }
+          if (now.outcome.inlet_count != null) {
+            return { kind: 'ok', text: `Approval recorded. Count confirmed: ${shown(now.outcome.inlet_count, 'inlets')}.` }
+          }
           return { kind: 'ok', text: `Approval recorded. The backend released the cut: ${asLength(now.outcome.cut_length)}.` }
         }
         const why = now?.outcome.blockers.join('; ') || 'the backend did not release it'
@@ -347,12 +391,10 @@ export default function ClearanceApprovalPanel({
             <div className="review-item-meta">
               {it.structure_label && it.structure_label !== cageName(it) ? <span>{it.structure_label} · </span> : null}
               {it.page_number != null ? <span>page {it.page_number} · </span> : null}
-              {it.family_label}: {it.bar.quantity} × {it.bar.size}, mark {it.bar.mark}
+              {it.family_label}: {barsLine(it)}
             </div>
             <div data-testid="clearance-status" className={it.outcome.released ? 'pro-clearance-released' : 'pro-clearance-held'}>
-              {it.outcome.released
-                ? `Cut released by the backend: ${asLength(it.outcome.cut_length)}`
-                : `Cut withheld. Estimate ${asLength(it.estimated_length)} (estimate only, not for fabrication)`}
+              {statusText(it)}
             </div>
             {!it.outcome.released && it.outcome.blockers.length > 0 && (
               <div data-testid="clearance-blockers">
@@ -412,7 +454,7 @@ export default function ClearanceApprovalPanel({
                 <div key={c.field} className="review-question pro-clearance-form" data-testid={`clearance-form-${c.field}`}>
                   {state.can_approve && c.state === 'approved' && (
                     <div>
-                      <span>{nameOf(c)}: approved {shown(c.approved_value_in, unit)}. </span>
+                      <span>{nameOf(c)}: approved {shown(c.approved_value_in, unit, c.field)}. </span>
                       <input aria-label={`Reason for withdrawing the ${name} approval for ${cageName(it)}`}
                         placeholder="Reason for withdrawing" value={d.revokeReason}
                         onChange={(e) => edit(key, { revokeReason: e.target.value })} />
@@ -426,13 +468,13 @@ export default function ClearanceApprovalPanel({
                     <>
                       <div className="review-question-ask">
                         {kind === 'choose'
-                          ? <>Which <strong>{name}</strong> should cage <strong>{cageName(it)}</strong> use on this job?</>
+                          ? <>Which <strong>{name}</strong> should {thing(it)} <strong>{cageName(it)}</strong> use on this job?</>
                           : kind === 'confirm'
-                            ? <>Is the <strong>{name}</strong> right for cage <strong>{cageName(it)}</strong>? A different count needs a re-run.</>
-                            : <>What <strong>{name}</strong> should cage <strong>{cageName(it)}</strong> use?
+                            ? <>Is the <strong>{name}</strong> right for {thing(it)} <strong>{cageName(it)}</strong>? A different count needs a re-run.</>
+                            : <>What <strong>{name}</strong> should {thing(it)} <strong>{cageName(it)}</strong> use?
                               {c.engine_default_in !== undefined
                                 ? <div className="review-question-hint">The drawing does not state it. The engine assumed {inches(c.engine_default_in)}.</div>
-                                : <div className="review-question-hint">Shown: {shown(c.value, unit)}. Confirm it or enter the corrected value.</div>}</>}
+                                : <div className="review-question-hint">Shown: {shown(c.value, unit, c.field)}. Confirm it or enter the corrected value{c.field === 'inlet_height_in' ? ' in inches' : ''}.</div>}</>}
                       </div>
                       {kind === 'enter' ? (
                         <div className="review-question-row">
@@ -464,8 +506,8 @@ export default function ClearanceApprovalPanel({
                       <label className="review-confirm">
                         <input type="checkbox" checked={isConfirmed(d, it)}
                           onChange={(e) => edit(key, { confirmedFor: e.target.checked ? it.calc_fingerprint : null })} />
-                        {' '}I confirm this {name} is right for cage {cageName(it)}:{' '}
-                        {it.bar.quantity} × {it.bar.size} {it.family_label.toLowerCase()}.
+                        {' '}I confirm this {name} is right for {thing(it)} {cageName(it)}:{' '}
+                        {it.bar ? `${it.bar.quantity} × ${it.bar.size} ${it.family_label.toLowerCase()}` : barsLine(it)}.
                       </label>
                       <div>
                         <button type="button" className="btn-source is-primary" disabled={working}
