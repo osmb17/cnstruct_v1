@@ -38,15 +38,19 @@ describe('EngineReviewPanel', () => {
     expect(screen.getByText('1 cage withheld from fabrication')).toBeTruthy()
     expect(screen.getByText(/No fabrication rows were produced for this job/)).toBeTruthy()
     expect(screen.getByText('Drilled Pier Footing - RBP (Non-Constrained Cables)')).toBeTruthy()
-    expect(screen.getByTestId('engine-review-status').textContent).toContain('INPUT_BLOCKED')
-    expect(screen.getByText(`Reason: ${G06.reason}`)).toBeTruthy()
+    expect(screen.getByTestId('engine-review-status').textContent).toBe('Input blocked')
+    // the reason is laid out one step per line, and kept word for word under "Full engine text"
+    expect(screen.getByText('Cage inputs failed validation')).toBeTruthy()
+    expect(screen.getByText('Classic was not run')).toBeTruthy()
+    expect(screen.getByText(G06.reason!)).toBeTruthy()
     for (const p of G06.problems) expect(screen.getByText(p)).toBeTruthy()
     // evidence row: value as read, its authority and where it was read
     expect(screen.getByText("1'-12\"")).toBeTruthy()
-    expect(screen.getByText('DESIGN')).toBeTruthy()
+    expect(screen.getByText('design value')).toBeTruthy()
     expect(screen.getByText('Section view, left side dimension')).toBeTruthy()
-    // a value with no stated authority is shown as UNKNOWN, never upgraded
-    expect(screen.getByText('UNKNOWN')).toBeTruthy()
+    // a value with no stated authority is shown as unconfirmed, never upgraded
+    expect(screen.getByText('unconfirmed')).toBeTruthy()
+    expect(screen.getAllByText('design value')).toHaveLength(1)
     expect(screen.getByText(/Fabrication rows: 0 · Withheld rows: 3/)).toBeTruthy()
     expect(screen.getByText(/Another extraction pass produced rows/)).toBeTruthy()
   })
@@ -56,7 +60,7 @@ describe('EngineReviewPanel', () => {
       structure_label: 'Pier P2', cross_pass_conflict: false }]} hasBars />)
     expect(screen.getAllByTestId('engine-review-item')).toHaveLength(2)
     for (const a of screen.getAllByTestId('engine-review-approval')) {
-      expect(a.textContent).toContain('not approval-ready')
+      expect(a.textContent).toMatch(/not approval-ready/i)
     }
     expect(screen.queryByRole('button')).toBeNull()
     expect(document.body.textContent).not.toMatch(/\bapproved\b|ready for fabrication|cleared/i)
@@ -144,6 +148,6 @@ describe('EngineReviewPanel template card', () => {
     screen.getByTestId('engine-review-open-card').click()
     expect(onOpen).toHaveBeenCalledWith(CARD, G06.structure_label, 1)
     // still a review item: the card never claims approval
-    expect(screen.getByTestId('engine-review-approval').textContent).toContain('not approval-ready')
+    expect(screen.getByTestId('engine-review-approval').textContent).toMatch(/not approval-ready/i)
   })
 })
