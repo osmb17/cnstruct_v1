@@ -98,8 +98,12 @@ def _bundle_d(case: int, design_h_ft: float) -> bool:
 
 
 def _panels(lol_ft: float) -> int:
-    """Number of 10-ft estimating panels in a wall of length lol_ft."""
-    return max(1, round(lol_ft / 10.0))
+    """Number of 10-ft estimating panels in a wall of length lol_ft.
+
+    Always rounds up to the next whole panel (owner 2026-12-08: 10.2 -> 11).
+    Was Python round(), which sent exact halves to the even number (25 ft -> 2).
+    """
+    return max(1, math.ceil(lol_ft / 10.0 - 1e-9))
 
 
 def _along_count(lol_in: float, spacing_in: float, lol_ft: float) -> int:
@@ -419,7 +423,9 @@ def rule_ww_abc_standees(p: Params, log: ReasoningLogger) -> list[BarRow]:
     leg = max(F - 8.0, 4.0)          # vertical legs (0-8 at F=16, 0-10 at F=18)
     top = 5.0                        # top span (0-5)
     foot = 18.0                      # bottom feet (1-6)
-    length = top + 2 * leg + 2 * foot
+    # Owner 2026-12-08: take the bend deduction (4 bends, same as the RW
+    # Type 1 standee).
+    length = top + 2 * leg + 2 * foot - bend_reduce("shape_4", "#4")
 
     log.result("WST", f"#4 x {qty}", f"Standees ({across} across x {along} along @4')",
                source="WingwallStandees")
@@ -452,7 +458,8 @@ def rule_ww_abc_spreaders(p: Params, log: ReasoningLogger) -> list[BarRow]:
     for i in range(n_rows):
         top = 6.0 + step * i
         leg = 6.0
-        length = top + 2 * leg
+        # Owner 2026-12-08: U-bar takes the two-bend deduction.
+        length = top + 2 * leg - bend_reduce("shape_2", "#4")
         bars.append(BarRow(mark=f"WSP{i+1}", size="#4", qty=qty_each, length_in=length,
                            shape="U", bend_type="2", leg_b_in=top, leg_a_in=leg, leg_g_in=leg,
                            notes=f"Wall spreader (gap {fmt_inches(top)})",

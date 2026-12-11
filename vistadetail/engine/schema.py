@@ -23,6 +23,24 @@ BAR_SIZES = ["#3", "#4", "#5", "#6", "#7", "#8", "#9", "#10", "#11"]
 HOOK_TYPES = ["std_90", "std_180", "none"]
 
 
+# Feet typed as a rounded decimal (5.667 for 5'-8") is 68.004", and that
+# 0.004" was enough to push some ceil() counts up by one bar. Owner
+# 2026-12-08: the engine must never change a count on its own from that
+# noise. A feet value within SNAP_TOL_IN of a 1/16" mark is snapped to it;
+# anything farther off is a real dimension and is left alone.
+SNAP_STEP_IN = 1.0 / 16.0
+SNAP_TOL_IN = 0.01
+
+
+def snap_feet(ft: float) -> float:
+    """Feet value with typed-decimal noise removed (see SNAP_TOL_IN)."""
+    inches = ft * 12.0
+    nearest = round(inches / SNAP_STEP_IN) * SNAP_STEP_IN
+    if abs(inches - nearest) <= SNAP_TOL_IN:
+        return nearest / 12.0
+    return ft
+
+
 # ---------------------------------------------------------------------------
 # Input field descriptor
 # ---------------------------------------------------------------------------
@@ -74,6 +92,9 @@ class InputField:
             v = self.dtype(value)
         except (TypeError, ValueError):
             raise ValueError(f"{self.label or self.name}: '{value}' is not a number.")
+
+        if self.dtype == float and self.name.endswith("_ft"):
+            v = snap_feet(v)
 
         who = self.label or self.name
         # Plain words (owner 2026-11-25: "36 > max 12" read like code).

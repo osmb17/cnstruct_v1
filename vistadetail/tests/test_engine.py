@@ -2391,7 +2391,7 @@ class TestG2InletGoldEx1:
     def test_verticals(self, p, log):
         # Gold ds400.ex1: V1 = 7-3 (H+15=87") wall leg + 1-0 slab tail = 99"
         #                 V2 = 6-5 (H+5=77") wall leg + 1-0 slab tail = 89"
-        # Sum-of-legs, no deduction (fab applies) — matches gold sheet dims.
+        # Cut length = legs − 1.5" bend (owner 2026-12-08); legs match the gold sheet.
         # V1 qty: CEIL((72*2 - 48 + 48 + 6)/5) = 30 (gold shows 29 — Dane's
         # sheets vary ±2 at same geometry; formula kept, open Dane question)
         # V2 qty: CEIL((48 + 48 + 4)/5) = 20 (gold: 20 ✓)
@@ -2399,10 +2399,10 @@ class TestG2InletGoldEx1:
         v1 = next(b for b in bars if b.mark == "V1")
         v2 = next(b for b in bars if b.mark == "V2")
         assert v1.qty == 30
-        assert v1.length_in == pytest.approx(99.0)   # 12 + (72+15) — gold ds400.ex1
+        assert v1.length_in == pytest.approx(97.5)   # 12 + (72+15) − 1.5 (legs = gold ds400.ex1)
         assert v1.leg_b_in == pytest.approx(87.0)    # 7-3 on the sheet
         assert v2.qty == 20
-        assert v2.length_in == pytest.approx(89.0)   # 12 + (72+5) — gold ds400.ex1
+        assert v2.length_in == pytest.approx(87.5)   # 12 + (72+5) − 1.5 (legs = gold ds400.ex1)
         assert v2.leg_b_in == pytest.approx(77.0)    # 6-5 on the sheet
 
     def test_ab_bars(self, p, log):
@@ -2462,8 +2462,8 @@ class TestG2InletGoldEx2:
         bars = rule_g2_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
         v2 = next(b for b in bars if b.mark == "V2")
-        assert v1.length_in == pytest.approx(87.0)   # 12 + (60+15)
-        assert v2.length_in == pytest.approx(77.0)   # 12 + (60+5)
+        assert v1.length_in == pytest.approx(85.5)   # 12 + (60+15) − 1.5 bend
+        assert v2.length_in == pytest.approx(75.5)   # 12 + (60+5) − 1.5 bend
 
     def test_ab_bars_unchanged(self, p, log):
         # A/B bars are geometry-only, same as ex1
@@ -2523,8 +2523,8 @@ class TestG2InletGoldGrate18:
         bars = rule_g2_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
         v2 = next(b for b in bars if b.mark == "V2")
-        assert v1.length_in == pytest.approx(99.0)   # 12 + (72+15) = 7-3 + 1-0
-        assert v2.length_in == pytest.approx(89.0)   # 12 + (72+5)  = 6-5 + 1-0
+        assert v1.length_in == pytest.approx(97.5)   # 7-3 + 1-0 legs − 1.5 bend
+        assert v2.length_in == pytest.approx(87.5)   # 6-5 + 1-0 legs − 1.5 bend
 
     def test_pipe_bars(self, p, log):
         # Gold: 4 #6 top/bottom (4-0 span, 1-2 legs) + 8 #6 diagonals
@@ -2929,7 +2929,7 @@ class TestG2ExpInletVerticals:
         v1 = next(b for b in bars if b.mark == "V1")
         assert v1.shape == "L"
         assert v1.size == "#5"
-        assert v1.length_in == pytest.approx(87.0)
+        assert v1.length_in == pytest.approx(85.5)  # owner 2026-12-08: V1 takes the 90° bend deduction
 
     def test_v1_legs(self, p, log):
         """V1: leg_a = 12\" slab tail, leg_b = H + 15\" = 75\"."""
@@ -2939,12 +2939,12 @@ class TestG2ExpInletVerticals:
         assert v1.leg_b_in == pytest.approx(75.0)
 
     def test_v2_shape_and_length(self, p, log):
-        """V2: L-shape (grate side), total = 12\" tail + (H+5\") = 77\" (6'-5\")."""
+        """V2: L-shape (grate side), total = 12\" tail + (H+5\") − 1.5\" bend = 75.5\"."""
         bars = rule_g2exp_verticals(p, log)
         v2 = next(b for b in bars if b.mark == "V2")
         assert v2.shape == "L"
         assert v2.size == "#5"      # H = 5'-0" < 8'-0" — see test_v1_shape_and_length
-        assert v2.length_in == pytest.approx(77.0)
+        assert v2.length_in == pytest.approx(75.5)
 
     def test_v2_legs(self, p, log):
         """V2: leg_a = 12\" slab tail, leg_b = H + 5\" = 65\"."""
@@ -2958,7 +2958,7 @@ class TestG2ExpInletVerticals:
         bars = rule_g2exp_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
         v2 = next(b for b in bars if b.mark == "V2")
-        assert v1.length_in - v2.length_in == pytest.approx(10.0)
+        assert v1.length_in - v2.length_in == pytest.approx(10.0)  # both take the same 1.5" bend deduction
 
     def test_qty_split_sums_to_perimeter_count(self, p, log):
         """V1 + V2 = CEIL(2×(xb+yb)/4.5); V2 = CEIL(yb/4.5)."""
@@ -3171,7 +3171,7 @@ class TestG2ExpInletTopVerticals:
         assert (v1.shape, v1.size, v1.qty) == ("L", "#6", 50)
         assert v1.leg_a_in == pytest.approx(10.0)
         assert v1.leg_b_in == pytest.approx(34.0)
-        assert v1.length_in == pytest.approx(44.0)   # sum of legs
+        assert v1.length_in == pytest.approx(42.0)   # sum of legs − #6 bend (2")
 
     def test_v2_ds8j(self, p_ds8j, log):
         """V2 grate verts: 16 x #6 STRAIGHT 2'-10\" (H + 12\")."""
@@ -3192,7 +3192,7 @@ class TestG2ExpInletTopVerticals:
         v1 = next(b for b in bars if b.mark == "V1")
         assert v1.size == "#5"
         assert v1.leg_b_in == pytest.approx(83.0)
-        assert v1.length_in == pytest.approx(93.0)
+        assert v1.length_in == pytest.approx(91.5)  # owner 2026-12-08: V1 takes the 90° bend deduction
 
     def test_short_top_matches_danes_2026_11_20_email(self, log):
         """His one stated case: height 1'-6\" -> 2'-6\" leg. The grate verts,
@@ -3316,7 +3316,7 @@ class TestG2ExpTopDaneRedraftGold:
         # printed 56 (CEIL(X/5)+CEIL(Y/5))x2; his newer rule replaces it.
         assert (b.size, b.qty) == ("#5", 50)
         assert _aw(b) == (pytest.approx(10.0), pytest.approx(60.0))
-        assert b.length_in == pytest.approx(70.0)
+        assert b.length_in == pytest.approx(68.5)  # owner 2026-12-08: V1 takes the 90° bend deduction
 
     def test_grate_verts_straight_unmarked(self, bars):
         """15 x #5 straight 4'-6\"; straight bars carry an S-series mark."""
@@ -3487,7 +3487,7 @@ class TestG2ExpTopVerified5x8:
         assert self._rows(bars) == sorted([
             ("#6", 24, 86.0, "U"),      # 600 horz top 2 ft
             ("#5", 44, 86.0, "U"),      # 500 horz below 2 ft @5
-            ("#6", 48, 93.0, "L"),      # 601 inside verts 0'-10" + 6'-11"
+            ("#6", 48, 91.0, "L"),      # 601 inside verts 0'-10" + 6'-11" − 2" bend (owner 2026-12-08)
             ("#6", 16, 83.0, "Str"),    # S600 grate verts 6'-11"
             ("#5", 9, 79.5, "U"),       # 501 A (X)
             ("#4", 7, 79.5, "U"),       # 400 B (X): plan @12 count (Dane 2026-11-25), was 9

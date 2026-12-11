@@ -50,7 +50,7 @@ def test_run_subtracts_top_and_bottom_cover():
 # 4-5 existing hook + bend path
 def test_hook_preserved_and_existing_bend_deduction_reused():
     r = _rows(**DIRECT_ONLY)["rule_rect_cage_longs"]
-    assert (r.shape, r.leg_a_in, r.leg_b_in) == ("L", 8.0, 26.0)
+    assert (r.shape, r.bend_type, r.leg_b_in, r.leg_c_in) == ("L", "17", 8.0, 26.0)  # type 17 (owner 2026-12-08): B = short leg, C = long leg
     assert r.length_in == 26 + 8 - bend_reduce("shape_1", "#4")
     assert r.review_flag == ""
 
@@ -95,9 +95,9 @@ def test_conflicting_chains_without_selection_require_review():
 
 def test_selected_chain_is_used_and_conflict_still_flagged():
     r = _rows(**BOTH_CHAINS, footing_bottom_basis=pl.BASIS_DIRECT)["rule_rect_cage_longs"]
-    assert r.leg_b_in == 26 and "disagree" in r.review_flag and "indirect" in r.notes
+    assert r.leg_c_in == 26 and "disagree" in r.review_flag and "indirect" in r.notes
     r2 = _rows(**BOTH_CHAINS, footing_bottom_basis=pl.BASIS_INDIRECT)["rule_rect_cage_longs"]
-    assert r2.leg_b_in == 8 + 18 - 3 - 3
+    assert r2.leg_c_in == 8 + 18 - 3 - 3
 
 
 def test_agreeing_chains_are_not_a_conflict():
@@ -130,4 +130,4 @@ def test_evidence_chain_survives_derivation():
 
 def test_review_required_source_keeps_rows_flagged():
     r = _rows(**{**DIRECT_ONLY, "pedestal_link_source": "REVIEW_REQUIRED"})["rule_rect_cage_longs"]
-    assert "REVIEW_REQUIRED" in r.review_flag and r.leg_b_in == 26
+    assert "REVIEW_REQUIRED" in r.review_flag and r.leg_c_in == 26
