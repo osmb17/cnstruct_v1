@@ -1,4 +1,6 @@
 import type { ProEngineReview, ProTemplateCard } from '../proApi'
+import { humanStatus } from '../lib/reviewText'
+import ReasonText from './ReasonText'
 
 const FIELD_LABEL: Record<string, string> = {
   cage_depth_ft: 'hole depth', hole_diameter_ft: 'hole diameter', vert_bar_size: 'vertical bar size',
@@ -8,9 +10,46 @@ export function fieldLabel(f: string): string {
   return FIELD_LABEL[f] ?? f.replace(/_/g, ' ')
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  INPUT_BLOCKED: 'Input blocked',
-  ENGINE_REFUSED: 'Engine refused',
+const VALUE_LABEL: Record<string, string> = {
+  section_width: 'Section width', section_depth: 'Section depth', height_chain: 'Height, as printed',
+  longitudinal_bars: 'Main bars', main_bars: 'Main bars', ties: 'Ties', cage_depth: 'Cage depth',
+  hole_diameter: 'Hole diameter', spiral: 'Spiral', hoops: 'Hoops',
+}
+
+/** "height_chain[2]" -> "height_chain"; repeated parts are listed together. */
+function baseField(f: string): string {
+  return f.replace(/\[\d+\]$/, '')
+}
+
+function valueLabel(f: string): string {
+  const base = baseField(f)
+  if (VALUE_LABEL[base]) return VALUE_LABEL[base]
+  const words = fieldLabel(base)
+  return words[0].toUpperCase() + words.slice(1)
+}
+
+/** Authority as the drawing gives it. Nothing stated stays "unconfirmed", never upgraded. */
+function authorityTag(a: string | null | undefined): { text: string; design: boolean } {
+  const v = (a || 'UNKNOWN').toUpperCase()
+  if (v === 'UNKNOWN') return { text: 'unconfirmed', design: false }
+  if (v === 'DESIGN') return { text: 'design value', design: true }
+  return { text: v.toLowerCase().replace(/_/g, ' '), design: false }
+}
+
+interface Fact { label: string; values: string[]; authority: string; design: boolean; source: string | null }
+
+function factsOf(it: ProEngineReview): { facts: Fact[]; oneSource: string | null } {
+  const facts: Fact[] = []
+  for (const v of it.extracted_values) {
+    const value = v.verbatim || [v.bar_size, v.spacing].filter(Boolean).join(' @ ') || '—'
+    const a = authorityTag(v.authority)
+    const label = valueLabel(v.field)
+    const same = facts.find((f) => f.label === label && f.authority === a.text && f.source === (v.source_ref ?? null))
+    if (same) { same.values.push(value); continue }
+    facts.push({ label, values: [value], authority: a.text, design: a.design, source: v.source_ref ?? null })
+  }
+  const sources = new Set(facts.map((f) => f.source))
+  return { facts, oneSource: sources.size === 1 ? [...sources][0] : null }
 }
 
 /**
@@ -19,6 +58,9 @@ const STATUS_LABEL: Record<string, string> = {
  * correcting the drawing read, not by clicking through it, and nothing in this
  * panel may suggest Classic has cleared the cage for the shop. The one action
  * opens the Classic form with what was read, where the detailer finishes it.
+ *
+ * Laid out as a plain card with a small "Withheld" label: the engine's reason
+ * is re-worded line by line (ReasonText), with its full text one click away.
  */
 export default function EngineReviewPanel({
   items,
@@ -32,11 +74,14 @@ export default function EngineReviewPanel({
   if (items.length === 0) return null
   const withheld = items.reduce((n, it) => n + (it.withheld_rows || 0), 0)
   return (
-    <section className="alert warn pro-engine-review" aria-label="Cages withheld from fabrication">
-      <strong>
-        {items.length} cage{items.length === 1 ? '' : 's'} withheld from fabrication
-      </strong>
-      <div>
+    <section className="review-card pro-engine-review" aria-label="Cages withheld from fabrication">
+      <div className="review-card-head">
+        <span className="review-label">Withheld</span>
+        <strong className="review-card-title">
+          {items.length} cage{items.length === 1 ? '' : 's'} withheld from fabrication
+        </strong>
+      </div>
+      <div className="review-card-intro">
         {hasBars
           ? 'The barlist below excludes these cages. '
           : 'No fabrication rows were produced for this job. '}
@@ -45,52 +90,64 @@ export default function EngineReviewPanel({
       </div>
       {items.map((it, i) => {
         const name = it.structure_label || it.structure_ref || 'Unnamed structure'
+        const { facts, oneSource } = factsOf(it)
+        const meta = [
+          it.structure_ref && it.structure_label && it.structure_ref !== it.structure_label ? it.structure_ref : null,
+          it.page_number != null ? `page ${it.page_number}` : null,
+          it.plan_code ? humanStatus(it.plan_code) : null,
+        ].filter(Boolean)
         return (
-          <div key={`${it.page_number}-${it.structure_ref}-${i}`} className="pro-engine-review-item"
+          <div key={`${it.page_number}-${it.structure_ref}-${i}`} className="review-item pro-engine-review-item"
             data-testid="engine-review-item">
-            <div>
-              <strong>{name}</strong>
-              {it.structure_ref && it.structure_label && it.structure_ref !== it.structure_label
-                ? <span className="mono"> · {it.structure_ref}</span> : null}
-              {it.page_number != null ? <span className="mono"> · p.{it.page_number}</span> : null}
-              {it.plan_code ? <span className="mono"> · {it.plan_code}</span> : null}
-              {' '}
-              <span className="mono" data-testid="engine-review-status">
-                [{STATUS_LABEL[it.status] ?? it.status} — {it.status}]
-              </span>
+            <div className="review-item-name">{name}</div>
+            <div className="review-item-meta">
+              {meta.join(' · ')}
+              {meta.length > 0 ? ' · ' : ''}
+              <span data-testid="engine-review-status">{humanStatus(it.status)}</span>
             </div>
-            {it.reason && <div>Reason: {it.reason}</div>}
+
+            {it.reason && (
+              <>
+                <div className="review-section">Why it is held</div>
+                <ReasonText text={it.reason} />
+              </>
+            )}
             {it.problems.length > 0 && (
-              <ul>
-                {it.problems.map((p, j) => <li key={j}>{p}</li>)}
-              </ul>
+              <>
+                <div className="review-section">Problems with the read</div>
+                <ul className="review-problems">
+                  {it.problems.map((p, j) => <li key={j}>{p}</li>)}
+                </ul>
+              </>
             )}
-            {it.extracted_values.length > 0 && (
-              <table className="mono">
-                <thead>
-                  <tr><th>Field</th><th>Value read</th><th>Authority</th><th>Source</th></tr>
-                </thead>
-                <tbody>
-                  {it.extracted_values.map((v, j) => (
-                    <tr key={`${v.field}-${j}`}>
-                      <td>{v.field}</td>
-                      <td>{v.verbatim || [v.bar_size, v.spacing].filter(Boolean).join(' @ ') || '—'}</td>
-                      <td>{v.authority || 'UNKNOWN'}</td>
-                      <td>{v.source_ref || '—'}</td>
-                    </tr>
+            {facts.length > 0 && (
+              <>
+                <div className="review-section">What was read from the drawing</div>
+                <dl className="review-facts">
+                  {facts.map((f, j) => (
+                    <div key={j} style={{ display: 'contents' }}>
+                      <dt>{f.label}</dt>
+                      <dd>
+                        {f.values.join('  ·  ')}
+                        <span className={`review-tag${f.design ? ' is-design' : ''}`}>{f.authority}</span>
+                        {!oneSource && f.source && <span className="review-src">{f.source}</span>}
+                      </dd>
+                    </div>
                   ))}
-                </tbody>
-              </table>
+                </dl>
+                {oneSource && <div className="review-foot">All read from {oneSource}</div>}
+              </>
             )}
-            <div>
+
+            <div className="review-foot">
               Fabrication rows: {it.fabrication_rows}
               {it.withheld_rows > 0 ? ` · Withheld rows: ${it.withheld_rows}` : ''}
-            </div>
-            {it.cross_pass_conflict && (
-              <div>Another extraction pass produced rows for this cage; they were withheld too.</div>
-            )}
-            <div data-testid="engine-review-approval">
-              Approval: not approval-ready. Detailer review required.
+              {it.cross_pass_conflict && (
+                <div>Another extraction pass produced rows for this cage; they were withheld too.</div>
+              )}
+              <div data-testid="engine-review-approval">
+                Not approval-ready: a detailer needs to settle this first.
+              </div>
             </div>
             {it.template_card && onOpenCard && (
               <div className="pro-engine-review-card">
