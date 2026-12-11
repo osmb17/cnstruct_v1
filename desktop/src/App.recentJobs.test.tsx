@@ -279,13 +279,13 @@ describe('Recent jobs (desktop top bar)', () => {
     expect(screen.getByLabelText('X -- Exterior Width (ft)')).toBeTruthy()
   })
 
-  it('Backspace on the History page goes back to the workspace, never out of the app', async () => {
+  it('the Backspace key on the History page does nothing; it only deletes text', async () => {
     await mountApp()
     fireEvent.click(openRecent().find((i) => i.textContent === '⋯ All history')!)
     await screen.findByRole('region', { name: 'History' })
     fireEvent.keyDown(document.body, { key: 'Backspace' })
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'History' })).toBeNull())
-    expect(document.querySelector('.cn-back-hint')).toBeNull()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.getByRole('region', { name: 'History' })).toBeTruthy()
   })
 
   it('opening a job from the History page leaves the page and loads the job', async () => {

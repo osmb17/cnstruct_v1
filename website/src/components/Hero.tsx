@@ -1,11 +1,4 @@
-import { Check } from "./icons";
 import { SITE } from "@/lib/site";
-
-const TRUST = [
-  "Every bar calculated, every step explained",
-  "Implements Caltrans Standard Plans",
-  "Fabrication-ready output",
-];
 
 export default function Hero() {
   return (
@@ -44,15 +37,6 @@ export default function Hero() {
               See how it works ↓
             </a>
           </div>
-
-          <ul className="animate-rise mx-auto mt-10 flex max-w-2xl flex-col items-center justify-center gap-x-7 gap-y-2 text-sm text-muted sm:flex-row sm:flex-wrap">
-            {TRUST.map((t) => (
-              <li key={t} className="inline-flex items-center gap-2">
-                <Check className="h-4 w-4 text-ink" />
-                {t}
-              </li>
-            ))}
-          </ul>
         </div>
       </div>
     </section>
