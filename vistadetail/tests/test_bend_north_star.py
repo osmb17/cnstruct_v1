@@ -76,13 +76,13 @@ def test_wingwall_back_face_c_bar_flagged():
     assert "Dane 12-06" not in (wv1.review_flag or "")
 
 
-def test_box_culvert_field_bent_b_bar_type8_flagged_shop_bent_not():
+def test_box_culvert_field_bent_b_bar_stays_type8_unflagged():
+    # Owner 2026-12-08 (#139): the field-bent b-bar stays type 8, settled.
     field = _run("Box Culvert", b_bar_roof_tail="Straight (field bent)")
     (b1,) = [r for r in field if r.source_rule == "rule_bc_b_bars"]
-    assert b1.bend_type == "8" and "never type 8" in b1.review_flag
-    shop = _run("Box Culvert")
-    (b1s,) = [r for r in shop if r.source_rule == "rule_bc_b_bars"]
-    assert "never type 8" not in (b1s.review_flag or "")
+    assert b1.bend_type == "8"
+    assert "Dane 12-06" not in (b1.review_flag or "")
+    assert "never type 8" not in (b1.review_flag or "")
 
 
 def test_review_is_flag_only_and_idempotent():

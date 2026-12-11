@@ -723,10 +723,6 @@ _RW_FOOTING_HOOK = (
     "notes call an 18\" hook but the row prints straight (no bend type) -- "
     "confirm the bend against Dane's B3-1B barlist")
 
-_BOX_B_TYPE8 = (
-    "field-bent b-bar prints bend type 8; Dane 11-10: a right angle is never "
-    "type 8 -- confirm how this bar is called (open question N5)")
-
 NORTH_STAR_BEND_REVIEW: dict[tuple[str, str], str] = {
     # Retaining Wall Type 1, case 1 (B3-1A shop-sheet model)
     ("rule_ct_rw_sheet_wall", "CW1"): _RW_C_BAR_13,
@@ -745,13 +741,8 @@ def north_star_bend_review(bar) -> str | None:
     """The open bend-type question for *bar* from Dane's 12-06 note, or None.
 
     Call before numeric marks replace the rule's own mark. The box culvert
-    b-bar is flagged only in its field-bent form, the one that prints type 8.
+    field-bent b-bar is not here: it stays type 8 (owner 2026-12-08, #139).
     """
     rule = (getattr(bar, "source_rule", "") or "").strip()
     mark = (getattr(bar, "rule_mark", "") or getattr(bar, "mark", "") or "").strip()
-    reason = NORTH_STAR_BEND_REVIEW.get((rule, mark))
-    if reason:
-        return reason
-    if rule == "rule_bc_b_bars" and str(bar.bend_type or "").strip() == "8":
-        return _BOX_B_TYPE8
-    return None
+    return NORTH_STAR_BEND_REVIEW.get((rule, mark))
