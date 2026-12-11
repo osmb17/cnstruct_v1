@@ -333,6 +333,16 @@ export interface ProEngineReviewValue {
  * A review item, never a bar: it has no fabrication rows and is never
  * approval-ready until a detailer resolves it.
  */
+/** Where a refused cage was read: the job and its drawing page (1-based),
+ *  so the opened form can show the drawing beside it. */
+export interface TakeoffCardSource {
+  jobId: string
+  page: number | null
+  /** The withheld cage the card came from (structure ref + review status), so
+   *  Generate can bank the values typed to finish it. */
+  cage?: { structureRef: string | null; status: string }
+}
+
 export interface ProEngineReview {
   page_number: number | null
   structure_ref: string | null

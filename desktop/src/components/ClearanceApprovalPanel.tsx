@@ -3,6 +3,8 @@ import {
   approveProClearance, getProClearanceApprovals, revokeProClearance, ProApiError,
 } from '../proApi'
 import { fmtInches, parseFtInFeet } from '../lib/fmt'
+import { humanCode } from '../lib/reviewText'
+import ReasonText from './ReasonText'
 import type {
   ProClearanceDecision, ProClearanceDimension, ProClearanceField, ProClearanceItem, ProClearanceState,
 } from '../proApi'
@@ -129,6 +131,14 @@ function decisionStatus(d: ProClearanceDecision, state: ProClearanceState): stri
   return 'Not in force'
 }
 
+/** "top clearance has no approval in force" reads as a to-do; anything with an
+ *  engine code ("unverified_dimension: ...") goes through ReasonText instead. */
+function plainBlocker(b: string): string | null {
+  if (/^[a-z][a-z0-9]*(?:_[a-z0-9]+)+:\s/.test(b)) return null
+  const m = /^(.+?) has no approval in force$/.exec(b)
+  return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)}: waiting for your answer` : b
+}
+
 function fieldNote(c: ProClearanceDimension): string {
   if (!c.needs_approval) return c.verbatim || c.source_ref || ''
   const u = unitOf(c)
@@ -189,9 +199,12 @@ export default function ClearanceApprovalPanel({
 
   if (loadError) {
     return (
-      <section className="alert warn pro-clearance" aria-label="Engineering clearance approval">
-        <strong>Held-row approvals could not be loaded.</strong>
-        <div>{loadError} Held cuts stay withheld.</div>
+      <section className="review-card pro-clearance" aria-label="Engineering clearance approval">
+        <div className="review-card-head">
+          <span className="review-label">Held</span>
+          <strong className="review-card-title">Held-row approvals could not be loaded.</strong>
+        </div>
+        <div className="review-card-intro">{loadError} Held cuts stay withheld.</div>
         <button type="button" className="btn-source" onClick={() => void load()}>Retry</button>
       </section>
     )
@@ -307,15 +320,18 @@ export default function ClearanceApprovalPanel({
   const waiting = state.items.length - released
 
   return (
-    <section className="alert warn pro-clearance" aria-label="Held rows to release">
-      <strong>
-        {waiting > 0
-          ? `${waiting} held row${waiting === 1 ? '' : 's'} waiting on a reviewer`
-          : 'Held rows: all released'}
-      </strong>
-      <div data-testid="clearance-reviewer">
+    <section className="review-card pro-clearance" aria-label="Held rows to release">
+      <div className="review-card-head">
+        <span className={`review-label${waiting === 0 ? ' is-done' : ''}`}>{waiting > 0 ? 'Held' : 'Released'}</span>
+        <strong className="review-card-title">
+          {waiting > 0
+            ? `${waiting} held row${waiting === 1 ? '' : 's'} waiting on a reviewer`
+            : 'Held rows: all released'}
+        </strong>
+      </div>
+      <div className="review-card-intro" data-testid="clearance-reviewer">
         {state.can_approve
-          ? `Decide each held value below. The backend recalculates the cut and releases it only if every check passes. Your sign-in (${state.reviewer?.id ?? 'verified user'}) and the time are recorded by the server.`
+          ? `Answer each question below. The backend recalculates the cut and releases it only if every check passes. The server records your sign-in (${state.reviewer?.id ?? 'verified user'}) and the time.`
           : 'You can see what is held, but you are not authorized to release held rows.'}
         {' '}Accept flagged does not release a held row.
       </div>
@@ -326,15 +342,12 @@ export default function ClearanceApprovalPanel({
           ...it.clearances.map((c) => ({ ...c, label: nameOf(c) })),
         ]
         return (
-          <div key={`${it.structure_key}|${it.family}`} className="pro-clearance-item" data-testid="clearance-item">
-            <div>
-              <strong>{cageName(it)}</strong>
-              {it.structure_label && it.structure_label !== cageName(it) ? <span> · {it.structure_label}</span> : null}
-              {it.page_number != null ? <span className="mono"> · p.{it.page_number}</span> : null}
-            </div>
-            <div>
-              {it.family_label}:{' '}
-              <span className="mono">{it.bar.quantity} × {it.bar.size}, mark {it.bar.mark}</span>
+          <div key={`${it.structure_key}|${it.family}`} className="review-item pro-clearance-item" data-testid="clearance-item">
+            <div className="review-item-name">{cageName(it)}</div>
+            <div className="review-item-meta">
+              {it.structure_label && it.structure_label !== cageName(it) ? <span>{it.structure_label} · </span> : null}
+              {it.page_number != null ? <span>page {it.page_number} · </span> : null}
+              {it.family_label}: {it.bar.quantity} × {it.bar.size}, mark {it.bar.mark}
             </div>
             <div data-testid="clearance-status" className={it.outcome.released ? 'pro-clearance-released' : 'pro-clearance-held'}>
               {it.outcome.released
@@ -342,24 +355,38 @@ export default function ClearanceApprovalPanel({
                 : `Cut withheld. Estimate ${asLength(it.estimated_length)} (estimate only, not for fabrication)`}
             </div>
             {!it.outcome.released && it.outcome.blockers.length > 0 && (
-              <ul data-testid="clearance-blockers">
-                {it.outcome.blockers.map((b, i) => <li key={i}>{b}</li>)}
-              </ul>
+              <div data-testid="clearance-blockers">
+                <div className="review-section">Why it is held</div>
+                <div className="rr">
+                  {it.outcome.blockers.filter((b) => plainBlocker(b) === null).map((b, i) => <ReasonText key={i} text={b} />)}
+                  {it.outcome.blockers.some((b) => plainBlocker(b) !== null) && (
+                    <div className="rr-block is-held">
+                      <div className="rr-title">Still to answer</div>
+                      <ul className="rr-lines">
+                        {it.outcome.blockers.map(plainBlocker).filter((b): b is string => b !== null)
+                          .map((b, i) => <li key={i}>{b}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
             )}
-            <table className="mono">
-              <thead><tr><th>Dimension</th><th>Value</th><th>Source</th><th>Detail</th></tr></thead>
-              <tbody>
-                {dims.map((c) => (
-                  <tr key={c.field} data-testid={`clearance-dim-${c.field}`}>
-                    <td>{c.label}</td>
-                    <td>{c.isExtent ? `${c.value ?? '—'} ft` : valueNow(c)}</td>
-                    <td className={`pro-clearance-src-${c.source}`}>{SOURCE_LABEL[c.source] ?? c.source}</td>
-                    <td>{fieldNote(c)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div data-testid="clearance-evidence">
+            <div className="review-section">What the cut is built from</div>
+            <dl className="review-facts">
+              {dims.map((c) => (
+                <div key={c.field} data-testid={`clearance-dim-${c.field}`} style={{ display: 'contents' }}>
+                  <dt>{c.label}</dt>
+                  <dd>
+                    {c.isExtent ? (c.value == null ? 'Not known yet' : `${c.value} ft`) : valueNow(c)}
+                    <span className={`review-tag${c.source === 'drawing' ? ' is-design' : ''} pro-clearance-src-${c.source}`}>
+                      {SOURCE_LABEL[c.source] ?? c.source}
+                    </span>
+                    {fieldNote(c) && <span className="review-src">{fieldNote(c)}</span>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <div className="review-foot" data-testid="clearance-evidence">
               {it.evidence.text
                 ? `Drawing evidence: ${it.evidence.text}`
                 : (it.evidence.approximate ?? []).length > 0
@@ -368,8 +395,8 @@ export default function ClearanceApprovalPanel({
                   : 'Drawing evidence: none recorded on this row'}
             </div>
             {it.other_restrictions.length > 0 && (
-              <div data-testid="clearance-other-restrictions">
-                Also restricted: {it.other_restrictions.join(', ')}. A decision here does not resolve this.
+              <div className="review-foot" data-testid="clearance-other-restrictions">
+                Also held for: {it.other_restrictions.map(humanCode).join(', ')}. A decision here does not resolve this.
               </div>
             )}
 
@@ -382,7 +409,7 @@ export default function ClearanceApprovalPanel({
               const unit = unitOf(c)
               const working = busy === key
               return (
-                <div key={c.field} className="pro-clearance-form" data-testid={`clearance-form-${c.field}`}>
+                <div key={c.field} className="review-question pro-clearance-form" data-testid={`clearance-form-${c.field}`}>
                   {state.can_approve && c.state === 'approved' && (
                     <div>
                       <span>{nameOf(c)}: approved {shown(c.approved_value_in, unit)}. </span>
@@ -396,25 +423,27 @@ export default function ClearanceApprovalPanel({
                     </div>
                   )}
                   {state.can_approve && c.state !== 'approved' && (
-                    <div>
-                      <div>
+                    <>
+                      <div className="review-question-ask">
                         {kind === 'choose'
-                          ? <>Pick the <strong>{name}</strong> for cage <strong>{cageName(it)}</strong> on this job.</>
+                          ? <>Which <strong>{name}</strong> should cage <strong>{cageName(it)}</strong> use on this job?</>
                           : kind === 'confirm'
-                            ? <>Confirm the <strong>{name}</strong> for cage <strong>{cageName(it)}</strong>. A different count needs a re-run.</>
-                            : <>Approve the <strong>{name}</strong> for cage <strong>{cageName(it)}</strong>.
-                              {c.engine_default_in !== undefined ? ' The drawing does not state it.' : ` Shown: ${shown(c.value, unit)}. Confirm it or enter the corrected value.`}</>}
+                            ? <>Is the <strong>{name}</strong> right for cage <strong>{cageName(it)}</strong>? A different count needs a re-run.</>
+                            : <>What <strong>{name}</strong> should cage <strong>{cageName(it)}</strong> use?
+                              {c.engine_default_in !== undefined
+                                ? <div className="review-question-hint">The drawing does not state it. The engine assumed {inches(c.engine_default_in)}.</div>
+                                : <div className="review-question-hint">Shown: {shown(c.value, unit)}. Confirm it or enter the corrected value.</div>}</>}
                       </div>
                       {kind === 'enter' ? (
-                        <>
+                        <div className="review-question-row">
                           <input type="number" step="0.25" min={c.min ?? state.limits.min_in} max={c.max ?? state.limits.max_in}
                             aria-label={`${nameOf(c)} for ${cageName(it)}, ${unit === 'in' ? 'inches' : unit}`}
-                            placeholder={`${nameOf(c)}, ${unit === 'in' ? 'inches' : unit}`}
+                            placeholder={unit === 'in' ? 'Inches, e.g. 3' : unit}
                             value={d.value} onChange={(e) => edit(key, { value: e.target.value })} />
                           <input type="number" step="0.25" min={c.min ?? state.limits.min_in} max={c.max ?? state.limits.max_in}
                             aria-label={`${nameOf(c)} for ${cageName(it)}, enter again`} placeholder="Enter it again"
                             value={d.again} onChange={(e) => edit(key, { again: e.target.value })} />
-                        </>
+                        </div>
                       ) : (
                         <div role="radiogroup" aria-label={`${nameOf(c)} for ${cageName(it)}`}>
                           {(c.options ?? []).map((o) => (
@@ -430,19 +459,21 @@ export default function ClearanceApprovalPanel({
                         </div>
                       )}
                       <input aria-label={`Reason for the ${name} of ${cageName(it)}`}
-                        placeholder="Reason: where this value comes from" value={d.reason}
+                        placeholder='Where it comes from, e.g. "shop standard" or "EOR email 12/10"' value={d.reason}
                         onChange={(e) => edit(key, { reason: e.target.value })} />
-                      <label>
+                      <label className="review-confirm">
                         <input type="checkbox" checked={isConfirmed(d, it)}
                           onChange={(e) => edit(key, { confirmedFor: e.target.checked ? it.calc_fingerprint : null })} />
                         {' '}I confirm this {name} is right for cage {cageName(it)}:{' '}
                         {it.bar.quantity} × {it.bar.size} {it.family_label.toLowerCase()}.
                       </label>
-                      <button type="button" className="btn-source" disabled={working}
-                        onClick={() => void approve(it, c)}>
-                        {working ? 'Sending…' : kind === 'choose' ? `Use this ${name}` : `Approve ${name}`}
-                      </button>
-                    </div>
+                      <div>
+                        <button type="button" className="btn-source is-primary" disabled={working}
+                          onClick={() => void approve(it, c)}>
+                          {working ? 'Sending…' : kind === 'choose' ? `Use this ${name}` : `Approve ${name}`}
+                        </button>
+                      </div>
+                    </>
                   )}
                   {msg && (
                     <div role={msg.kind === 'error' ? 'alert' : 'status'} data-testid={`clearance-msg-${c.field}`}
@@ -458,13 +489,13 @@ export default function ClearanceApprovalPanel({
       })}
 
       {released > 0 && (
-        <div data-testid="clearance-html-note">
+        <div className="review-foot" data-testid="clearance-html-note">
           The pipeline file barlist_interactive.html is a snapshot from extraction and still shows
           released cuts as withheld. Use this barlist, or the XLSX, PDF or barlist.csv downloads.
         </div>
       )}
 
-      <details className="pro-clearance-history" open={state.history.length > 0}>
+      <details className="rr-more pro-clearance-history" open={state.history.length > 0}>
         <summary>Approval history ({state.history.length})</summary>
         {state.history.length === 0 ? <div>No decisions recorded.</div> : (
           <table className="mono">

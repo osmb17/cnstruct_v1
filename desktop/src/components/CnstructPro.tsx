@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { announceProJobsChanged } from '../lib/proJobsWatch'
 import {
   proHealthOk, uploadProJob, pollProJob, getProArtifacts, getProRows, extractProJob,
-  proArtifactUrl, proPageImageUrl, proXlsxUrl, overrideProRow, acceptProRows,
+  proArtifactUrl, proPageImageUrl, proXlsxUrl, acceptProRows,
   primeProJobToken,
   getProProgress, getProJob, PRO_BASE,
   listProMarkups, saveProMarkup, deleteProMarkup, clearProMarkups,
@@ -13,10 +13,10 @@ import {
 } from '../proApi'
 import { readProJobRoute, writeProJobRoute } from '../lib/proJobRoute'
 import type { ProJobRoute } from '../lib/proJobRoute'
-import type { ProCageSource, ProEngineReview, ProProgressEvent, ProSheetIdentity, ProTemplateCard } from '../proApi'
+import type { ProEngineReview, ProProgressEvent, ProSheetIdentity, ProTemplateCard, TakeoffCardSource } from '../proApi'
 import type { ProJob, ProArtifact, ProRow } from '../proApi'
-import { downloadBarsExport, saveReview } from '../api'
-import type { ReviewRowIn, ShopBarIn } from '../api'
+import { downloadBarsExport } from '../api'
+import type { ShopBarIn } from '../api'
 import { getJobFeedback, setJobFeedback } from '../proApi'
 import BarlistTable from './BarlistTable'
 import PlanViewer from './PlanViewer'
@@ -47,6 +47,7 @@ import {
   evidenceCoverage, evidenceLinksFromRows, linkForEntity, structureRegionsFromAudit,
 } from '../lib/evidence'
 import ProRayPanel from './ProRayPanel'
+import ReasonText from './ReasonText'
 import { EvidenceLookupResult, EvidenceStatusPanel } from './EvidenceReview'
 import type { LookupState } from './EvidenceReview'
 import type { PagePoint } from '../lib/planCoords'
@@ -104,23 +105,6 @@ function proRowToBar(r: ProRow): Bar {
     source_rule: 'cnstructpro_extraction',
   }
 }
-
-// Fields an estimator can correct in place. Each save PATCHes an override —
-// the underlying barlist.csv is never rewritten, so the original extraction
-// stays auditable and the correction is a recorded (predicted, corrected) pair.
-const EDIT_FIELDS: { key: string; label: string }[] = [
-  { key: 'BarMark', label: 'Mark' },
-  { key: 'BarSize', label: 'Size' },
-  { key: 'Quantity', label: 'Qty' },
-  { key: 'BendChartType', label: 'Type' },
-  { key: 'DimA', label: 'A' },
-  { key: 'DimB', label: 'B' },
-  { key: 'DimC', label: 'C' },
-  { key: 'DimG', label: 'G' },
-  // No cut length here: a length change is a customer revision (Review → Revise),
-  // which keeps the drawing value and keeps every cut length consistent.
-  { key: 'Location', label: 'Location' },
-]
 
 // Best-effort parse of the LLM-returned row bbox (image pixels: x, y, w, h).
 // Often absent — the column exists but the model doesn't always return a box,
@@ -185,6 +169,16 @@ function formatBytes(n: number): string {
 const TRUTHY = new Set(['true', '1', 'yes'])
 function isTruthyFlag(v: unknown): boolean {
   return TRUTHY.has(String(v ?? '').trim().toLowerCase())
+}
+
+const SHAPE_NAME: Record<string, string> = {
+  closed_tie: 'Closed tie', u_bar: 'U-bar', l: 'L-bar', l_bar: 'L-bar', straight: 'Straight',
+  spiral: 'Spiral', hoop: 'Hoop', c_bar: 'C-bar',
+}
+/** "closed_tie" -> "Closed tie" for the row card. */
+function shapeName(raw: string): string {
+  if (!raw) return ''
+  return SHAPE_NAME[raw.toLowerCase()] ?? raw[0].toUpperCase() + raw.slice(1).replace(/_/g, ' ')
 }
 
 function flaggedReason(r: ProRow): string {
@@ -267,7 +261,7 @@ function studioHref(studio: boolean): string {
 export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = null, active = true, onOpenCard }: {
   seedJobId?: string | null
   /** Opens a refused cage's pre-fill in the Classic form (App switches tools). */
-  onOpenCard?: (card: ProTemplateCard, name: string, source: ProCageSource | null) => void
+  onOpenCard?: (card: ProTemplateCard, name: string, source: TakeoffCardSource) => void
   /** Bumped by the Takeoff jobs tray so asking for the same job again (after
    *  leaving it for a new upload) reopens it. */
   seedNonce?: number
@@ -534,11 +528,7 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
   const [reviewBusy, setReviewBusy] = useState(false)
   const [lookup, setLookup] = useState<LookupState>({ state: 'idle' })
   const lookupSeq = useRef(0)
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState<Record<string, string>>({})
   const [noteDraft, setNoteDraft] = useState('')
-  const [rowNotes, setRowNotes] = useState<Record<number, string>>({})
-  const [feedGold, setFeedGold] = useState(true)
   const [saving, setSaving] = useState(false)
   // Job-level "how's this barlist?" sentiment — the customer's overall read,
   // saved to the PRO store and surfaced in the weekly review.
@@ -575,8 +565,6 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
   const originalsRef = useRef<{ jobId: string | null; rows: Map<number, ProRow> }>(
     { jobId: null, rows: new Map() },
   )
-  // Correction-log entry per job, so repeat edits update one review in place.
-  const reviewIdsRef = useRef<Record<string, number>>({})
 
   const reviewCount = useMemo(
     () => (rows ? rows.filter((r) => isTruthyFlag(r.NeedsReview)).length : 0),
@@ -738,6 +726,10 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
     [rows, selectedIdx],
   )
   const selBox = selectedRow ? parseBBox(selectedRow.BBox) : null
+  const selectedPos = visibleRows.findIndex((r) => Number(r._row_idx) === selectedIdx)
+  const unreviewedLeft = visibleRows.filter((r) => reviewStatusOf(r) === 'unreviewed').length
+  // While Correct or Revise is open, its own Save/Cancel are the only decision on the card.
+  const formOpen = (correcting || revising) && draftIsForSelected
 
   // ── Drawing <-> barlist links (B5) ────────────────────────────────────────
   // Built from provenance the extraction already wrote. Rows whose BBox is
@@ -1002,6 +994,7 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
     for (const f of REVIEWABLE_FIELDS) d[f.key] = cellText(selectedRow[f.key])
     setRvDraft(d)
     setRvRowIdx(selectedIdx)
+    setNoteDraft('')
     setRevising(false)
     setCorrecting(true)
   }
@@ -1079,18 +1072,8 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
 
   function selectRow(r: ProRow) {
     setSelectedIdx(Number(r._row_idx))
-    setEditing(false)
     const p = Number(r.PageNumber)
     if (Number.isFinite(p) && p > 0) setPageNum(p)
-  }
-
-  function startEdit() {
-    if (!selectedRow) return
-    const d: Record<string, string> = {}
-    for (const f of EDIT_FIELDS) d[f.key] = String(selectedRow[f.key] ?? '')
-    setDraft(d)
-    setNoteDraft(rowNotes[Number(selectedRow._row_idx)] ?? '')
-    setEditing(true)
   }
 
   async function refreshRows(jobId: string): Promise<ProRow[]> {
@@ -1121,79 +1104,6 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
       setError((e as Error).message)
     } finally {
       setSaving(false)
-    }
-  }
-
-  async function saveEdit() {
-    if (!job || !selectedRow || selectedIdx == null) return
-    const changed = EDIT_FIELDS.filter(
-      (f) => (draft[f.key] ?? '') !== String(selectedRow[f.key] ?? ''),
-    )
-    const note = noteDraft.trim()
-    if (changed.length === 0 && note === (rowNotes[selectedIdx] ?? '')) {
-      setEditing(false)
-      return
-    }
-    setSaving(true)
-    setError(null)
-    try {
-      for (const f of changed) {
-        await overrideProRow(job.job_id, selectedIdx, f.key, draft[f.key] ?? '', feedGold, note)
-      }
-      const nextNotes = { ...rowNotes, [selectedIdx]: note }
-      setRowNotes(nextNotes)
-      const fresh = await refreshRows(job.job_id)
-      setEditing(false)
-      await recordReview(fresh, nextNotes)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  // Mirror the correction into the shared correction log (same store the
-  // classic Review & correct mode writes to), as (original, corrected, note)
-  // pairs against the first-load extraction. Best-effort: the override already
-  // persisted in the PRO job store, so a log hiccup must not fail the save.
-  async function recordReview(current: ProRow[], notes: Record<number, string>) {
-    if (!job) return
-    const reviewRows: ReviewRowIn[] = []
-    for (const r of current) {
-      const idx = Number(r._row_idx)
-      const note = notes[idx] ?? ''
-      if (r._overridden !== true && !note) continue
-      const orig = originalsRef.current.rows.get(idx)
-      const original: Record<string, string> = {}
-      const corrected: Record<string, string> = {}
-      for (const f of EDIT_FIELDS) {
-        if (orig) original[f.key] = cellStr(orig[f.key])
-        corrected[f.key] = cellStr(r[f.key])
-      }
-      reviewRows.push({
-        mark: cellStr(r.BarMark),
-        status: 'edited',
-        note,
-        original: orig ? original : null,
-        corrected,
-      })
-    }
-    const title = (job.filename || 'CnstructPRO').replace(/\.pdf$/i, '')
-    try {
-      const id = await saveReview({
-        id: reviewIdsRef.current[job.job_id] ?? null,
-        source: 'pro',
-        template: job.filename || 'CnstructPRO',
-        job_info: { Project: title, 'Job #': job.job_id },
-        pro_job_id: job.job_id,
-        overall_note: jobComment.trim(),
-        row_count: current.length,
-        rows: reviewRows,
-      })
-      reviewIdsRef.current[job.job_id] = id
-    } catch {
-      // Correction log unreachable (e.g. classic backend down) — the override
-      // itself is saved in the PRO job store, so stay quiet.
     }
   }
 
@@ -1289,7 +1199,6 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
     setError(null)
     setFilter('all')
     setSelectedIdx(null)
-    setRowNotes({})
     resetJobSentiment()
     setProgress(null)
     setFileMeta(null)
@@ -1322,7 +1231,6 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
     setError(null)
     setFilter('all')
     setSelectedIdx(null)
-    setRowNotes({})
     resetJobSentiment()
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
@@ -1369,8 +1277,7 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
     if (final.status === 'completed') {
       setFilter('all')
       setSelectedIdx(null)
-      setRowNotes({})
-      await refreshRows(final.job_id)
+        await refreshRows(final.job_id)
     } else if (final.status === 'failed') {
       setError(final.error || final.message || 'Extraction failed.')
     }
@@ -1495,7 +1402,6 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
     setPrepPhase('idle')
     setFilter('all')
     setSelectedIdx(null)
-    setRowNotes({})
     resetJobSentiment()
     getProJob(seedJobId)
       .then((created) => {
@@ -1854,7 +1760,8 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
           )}
 
           {error && !inStudio && <div className="alert error">{error}</div>}
-          {rows && !sentStudio && <EngineReviewPanel items={engineReview} hasBars={rows.length > 0} onOpenCard={onOpenCard} jobId={job?.job_id ?? null} />}
+          {rows && !sentStudio && <EngineReviewPanel items={engineReview} hasBars={rows.length > 0}
+            onOpenCard={onOpenCard && job ? (card, name, page, cage) => onOpenCard(card, name, { jobId: job.job_id, page, cage }) : undefined} />}
           {/* PRO engineering clearance approval. The backend decides what is released; after
               every decision the rows are reloaded so the table and exports show its answer. */}
           {rows && job && !sentStudio && (
@@ -2177,43 +2084,58 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
 
                     {selectedRow ? (
                       <div className="pro-evidence">
+                        {/* Moving between rows: a thin strip of its own, so the
+                            card below holds only what is decided about this bar. */}
+                        <div className="rv-navbar" role="group" aria-label="Move between rows">
+                          <button className="btn-source" onClick={() => goStep(-1)}>‹ Prev</button>
+                          <button className="btn-source" onClick={() => goStep(1)}>Next ›</button>
+                          <span className="rv-navbar-pos">
+                            {selectedPos >= 0 ? `Row ${selectedPos + 1} of ${visibleRows.length}` : `${visibleRows.length} rows`}
+                            {` · ${unreviewedLeft} to review`}
+                          </span>
+                          <button className="btn-source" onClick={() => goNextUnreviewed()}
+                            title="Jump to the next row nobody has reviewed">
+                            Next unreviewed
+                          </button>
+                        </div>
+
                         <div className="pro-evidence-head">
-                          <span>
+                          <span className="rv-title">
                             Mark {String(selectedRow.BarMark ?? '—')} · {String(selectedRow.BarSize ?? '')} · {String(selectedRow.Quantity ?? '')}×
+                            <span className={`rv-chip is-${reviewStatusOf(selectedRow)}`}>
+                              {reviewStatusOf(selectedRow)}
+                            </span>
                             {selectedRow._overridden === true && <span className="pro-edited-chip">edited</span>}
                           </span>
-                          {!editing ? (
-                            <span className="pro-edit-actions">
-                              <span className={`rv-chip is-${reviewStatusOf(selectedRow)}`}>
-                                {reviewStatusOf(selectedRow)}
-                              </span>
-                              {/* Barlist -> drawing. Always offered when the
-                                  row names a page; the label says plainly
-                                  whether a located box exists, so "go to
-                                  sheet" is never mistaken for "here it is". */}
-                              {selectedLink && (
-                                <button className="btn-source"
-                                  onClick={() => showRowOnDrawing(Number(selectedLink.entity_id))}
-                                  title={selectedLink.bbox_normalized
-                                    ? `Centre the cited region on page ${selectedLink.page}`
-                                    : `The extraction recorded page ${selectedLink.page} but no region for this row`}>
-                                  {selectedLink.bbox_normalized
-                                    ? 'Show on drawing'
-                                    : `Go to page ${selectedLink.page}`}
+                          <span className="pro-edit-actions">
+                            {/* Barlist -> drawing. Always offered when the
+                                row names a page; the label says plainly
+                                whether a located box exists, so "go to
+                                sheet" is never mistaken for "here it is". */}
+                            {selectedLink && (
+                              <button className="btn-source"
+                                onClick={() => showRowOnDrawing(Number(selectedLink.entity_id))}
+                                title={selectedLink.bbox_normalized
+                                  ? `Centre the cited region on page ${selectedLink.page}`
+                                  : `The extraction recorded page ${selectedLink.page} but no region for this row`}>
+                                {selectedLink.bbox_normalized
+                                  ? 'Show on drawing'
+                                  : `Go to page ${selectedLink.page}`}
+                              </button>
+                            )}
+                            {!formOpen && (
+                              <>
+                                <button className="btn-source" onClick={startCorrecting}
+                                  disabled={reviewBusy}
+                                  title="The AI misread the drawing: fix what it read. Teaches the extractor.">Correct</button>
+                                <button className="btn-source" onClick={startRevising}
+                                  disabled={reviewBusy}
+                                  title="The customer wants something other than the drawing (e.g. a different length). Never teaches the extractor.">
+                                  Revise
                                 </button>
-                              )}
-                              <button className="btn-source" onClick={startEdit}>Edit</button>
-                            </span>
-                          ) : (
-                            <span className="pro-edit-actions">
-                              <button className="btn-source" onClick={saveEdit} disabled={saving}>
-                                {saving ? 'Saving…' : 'Save'}
-                              </button>
-                              <button className="btn-source" onClick={() => setEditing(false)} disabled={saving}>
-                                Cancel
-                              </button>
-                            </span>
-                          )}
+                              </>
+                            )}
+                          </span>
                         </div>
 
                         <EvidenceStatusPanel link={selectedLink} row={selectedRow}
@@ -2223,199 +2145,164 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
                             Compact and inline: the drawing stays visible, so a
                             reviewer checks the evidence and decides in place
                             rather than being taken to a separate form. */}
-                        {!editing && (
+                        {revising && draftIsForSelected && (
                           <div className="rv-panel">
-                            {revising && draftIsForSelected ? (
-                              <>
-                                <p className="rv-revise-intro">
-                                  Customer revision: changes what this job builds, not how the
-                                  drawing was read. The drawing value is kept on the export and the
-                                  change never trains the extractor. A bent bar's cut length is
-                                  withheld for engineering review.
-                                </p>
-                                <div className="rv-grid">
-                                  {REVISABLE_FIELDS.map((f) => {
-                                    const was = cellText(selectedRow[f.key])
-                                    const now = rvDraft[f.key] ?? ''
-                                    return (
-                                      <label key={f.key} className={now !== was ? 'is-changed' : ''}>
-                                        <span className="rv-label">{f.label}</span>
-                                        <input value={now}
-                                          placeholder={f.key === 'Length' ? 'e.g. 4-0 or 48in' : undefined}
-                                          onChange={(e) => setRvDraft((d) => ({ ...d, [f.key]: e.target.value }))} />
-                                        {now !== was && (
-                                          <span className="rv-was mono" title="Value on the drawing / extraction">
-                                            drawing {was || '—'}
-                                          </span>
-                                        )}
-                                      </label>
-                                    )
-                                  })}
-                                </div>
-                                <label className="rv-revise-note">
-                                  <span className="rv-label">Requested by / reason (required)</span>
-                                  <input value={noteDraft}
-                                    placeholder='e.g. "Carlos 10/30: verticals 48in"'
-                                    onChange={(e) => setNoteDraft(e.target.value)} />
-                                </label>
-                                <div className="rv-actions">
-                                  <button className="btn-source is-primary" onClick={saveRevision}
-                                    disabled={reviewBusy}>
-                                    {reviewBusy ? 'Saving…' : 'Save revision'}
-                                  </button>
-                                  <button className="btn-source" onClick={() => setRevising(false)}
-                                    disabled={reviewBusy}>Cancel</button>
-                                </div>
-                              </>
-                            ) : correcting && draftIsForSelected ? (
-                              <>
-                                <div className="rv-grid">
-                                  {REVIEWABLE_FIELDS.map((f) => {
-                                    const was = cellText(selectedRow[f.key])
-                                    const now = rvDraft[f.key] ?? ''
-                                    return (
-                                      <label key={f.key} className={now !== was ? 'is-changed' : ''}>
-                                        <span className="rv-label">{f.label}</span>
-                                        <input value={now}
-                                          onChange={(e) => setRvDraft((d) => ({ ...d, [f.key]: e.target.value }))} />
-                                        {/* The extracted value stays visible beside
-                                            the correction — the reviewer must always
-                                            see what the model said. */}
-                                        {now !== was && (
-                                          <span className="rv-was mono" title="Extracted value">
-                                            was {was || '—'}
-                                          </span>
-                                        )}
-                                      </label>
-                                    )
-                                  })}
-                                </div>
-                                <div className="rv-actions">
-                                  <button className="btn-source is-primary" onClick={saveCorrection}
-                                    disabled={reviewBusy}>
-                                    {reviewBusy ? 'Saving…' : 'Save correction'}
-                                  </button>
-                                  <button className="btn-source" onClick={() => setCorrecting(false)}
-                                    disabled={reviewBusy}>Cancel</button>
-                                </div>
-                              </>
-                            ) : (
-                              <div className="rv-actions">
-                                <button className="btn-source is-primary"
-                                  onClick={() => void submitReview('confirm')}
-                                  disabled={reviewBusy}
-                                  title="You inspected this row and accept the extracted values">
-                                  {reviewBusy ? 'Saving…' : 'Confirm'}
-                                </button>
-                                <button className="btn-source" onClick={startCorrecting}
-                                  disabled={reviewBusy}
-                                  title="The extraction misread the drawing">Correct</button>
-                                <button className="btn-source" onClick={startRevising}
-                                  disabled={reviewBusy}
-                                  title="The customer wants something other than the drawing (e.g. a different length)">
-                                  Revise
-                                </button>
-                                <span className="rv-nav">
-                                  <button className="btn-source" onClick={() => goStep(-1)}>‹ Prev</button>
-                                  <button className="btn-source" onClick={() => goStep(1)}>Next ›</button>
-                                  <button className="btn-source" onClick={() => goNextUnreviewed()}
-                                    title="Jump to the next row nobody has reviewed">
-                                    Next unreviewed
-                                  </button>
-                                </span>
-                              </div>
-                            )}
-                            {/* Calculator-owned values, shown for context and
-                                deliberately not editable here. */}
-                            <div className="rv-derived mono">
-                              {DERIVED_FIELDS.filter((f) => cellText(selectedRow[f.key])).map((f) => (
-                                <span key={f.key}>{f.label} {cellText(selectedRow[f.key])}</span>
-                              ))}
-                              <span className="rv-derived-note">derived by the calculator</span>
+                            <p className="rv-revise-intro">
+                              Customer revision: changes what this job builds, not how the
+                              drawing was read. The drawing value is kept on the export and the
+                              change never trains the extractor. A bent bar's cut length is
+                              withheld for engineering review.
+                            </p>
+                            <div className="rv-grid">
+                              {REVISABLE_FIELDS.map((f) => {
+                                const was = cellText(selectedRow[f.key])
+                                const now = rvDraft[f.key] ?? ''
+                                return (
+                                  <label key={f.key} className={now !== was ? 'is-changed' : ''}>
+                                    <span className="rv-label">{f.label}</span>
+                                    <input value={now}
+                                      placeholder={f.key === 'Length' ? 'e.g. 4-0 or 48in' : undefined}
+                                      onChange={(e) => setRvDraft((d) => ({ ...d, [f.key]: e.target.value }))} />
+                                    {now !== was && (
+                                      <span className="rv-was mono" title="Value on the drawing / extraction">
+                                        drawing {was || '—'}
+                                      </span>
+                                    )}
+                                  </label>
+                                )
+                              })}
+                            </div>
+                            <label className="rv-revise-note">
+                              <span className="rv-label">Requested by / reason (required)</span>
+                              <input value={noteDraft}
+                                placeholder='e.g. "Carlos 10/30: verticals 48in"'
+                                onChange={(e) => setNoteDraft(e.target.value)} />
+                            </label>
+                            <div className="rv-actions">
+                              <button className="btn-source is-primary" onClick={saveRevision}
+                                disabled={reviewBusy}>
+                                {reviewBusy ? 'Saving…' : 'Save revision'}
+                              </button>
+                              <button className="btn-source" onClick={() => setRevising(false)}
+                                disabled={reviewBusy}>Cancel</button>
+                            </div>
+                          </div>
+                        )}
+                        {correcting && draftIsForSelected && (
+                          <div className="rv-panel">
+                            <p className="rv-revise-intro">
+                              Fix what the AI read wrong. The old value stays on record next to
+                              yours, and the fix teaches the extractor. Shape, legs and cut length
+                              are worked out again from these values.
+                            </p>
+                            <div className="rv-grid">
+                              {REVIEWABLE_FIELDS.map((f) => {
+                                const was = cellText(selectedRow[f.key])
+                                const now = rvDraft[f.key] ?? ''
+                                return (
+                                  <label key={f.key} className={now !== was ? 'is-changed' : ''}>
+                                    <span className="rv-label">{f.label}</span>
+                                    <input value={now}
+                                      onChange={(e) => setRvDraft((d) => ({ ...d, [f.key]: e.target.value }))} />
+                                    {/* The extracted value stays visible beside
+                                        the correction — the reviewer must always
+                                        see what the model said. */}
+                                    {now !== was && (
+                                      <span className="rv-was mono" title="Extracted value">
+                                        was {was || '—'}
+                                      </span>
+                                    )}
+                                  </label>
+                                )
+                              })}
+                            </div>
+                            <label className="rv-revise-note">
+                              <span className="rv-label">What was misread (optional)</span>
+                              <input value={noteDraft}
+                                placeholder='e.g. "schedule says 12, plan note 5 governs"'
+                                onChange={(e) => setNoteDraft(e.target.value)} />
+                            </label>
+                            <div className="rv-actions">
+                              <button className="btn-source is-primary" onClick={saveCorrection}
+                                disabled={reviewBusy}>
+                                {reviewBusy ? 'Saving…' : 'Save correction'}
+                              </button>
+                              <button className="btn-source" onClick={() => setCorrecting(false)}
+                                disabled={reviewBusy}>Cancel</button>
                             </div>
                           </div>
                         )}
 
-                        {editing ? (
-                          <>
-                            <div className="pro-edit-grid">
-                              {EDIT_FIELDS.map((f) => (
-                                <div key={f.key}>
-                                  <label htmlFor={`pro-edit-${f.key}`}>{f.label}</label>
-                                  <input
-                                    id={`pro-edit-${f.key}`}
-                                    type="text"
-                                    value={draft[f.key] ?? ''}
-                                    onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
-                                  />
-                                </div>
+                        <dl className="pro-evidence-dl">
+                          <dt>Location</dt>
+                          <dd>{String(selectedRow.Location || '—')}</dd>
+                          {/* Calculator-owned values, shown for context and
+                              deliberately not editable here. */}
+                          {(cellText(selectedRow.BarShape) || cellText(selectedRow.BendChartType)) && (
+                            <>
+                              <dt>Bend</dt>
+                              <dd>
+                                {[shapeName(cellText(selectedRow.BarShape)),
+                                  cellText(selectedRow.BendChartType) && `type ${cellText(selectedRow.BendChartType)}`]
+                                  .filter(Boolean).join(' · ')}
+                              </dd>
+                            </>
+                          )}
+                          <dt>Dims</dt>
+                          <dd>
+                            <span className="mono">
+                              {DERIVED_FIELDS.filter((f) => /^(DimA|DimB|DimC|DimG|CutLengthFinal)$/.test(f.key) && cellText(selectedRow[f.key]))
+                                .map((f) => `${f.key === 'CutLengthFinal' ? 'L' : f.label} ${cellText(selectedRow[f.key])}`)
+                                .join('  ·  ') || '—'}
+                            </span>
+                            <span className="rv-calc-note">worked out by the calculator</span>
+                          </dd>
+                          <dt>Detail</dt>
+                          <dd>
+                            {Array.from(new Set(
+                              [cellStr(selectedRow.GoverningDetailRef), cellStr(selectedRow.PlanViewRef)].filter(Boolean),
+                            ))
+                              .map((ref) => (
+                                <button
+                                  key={ref}
+                                  type="button"
+                                  className="ref-pill"
+                                  title={`Show every bar governed by ${ref}`}
+                                  onClick={() => gotoRef(ref)}
+                                >
+                                  {ref}
+                                </button>
                               ))}
-                            </div>
-                            <div className="pro-edit-note-wrap">
-                              <label htmlFor="pro-edit-note">Explanation (optional)</label>
-                              <textarea
-                                id="pro-edit-note"
-                                className="pro-edit-note"
-                                rows={2}
-                                placeholder='What was wrong and where the correct value comes from, e.g. "schedule says 12, plan note 5 governs". Saved to the correction log'
-                                value={noteDraft}
-                                onChange={(e) => setNoteDraft(e.target.value)}
-                              />
-                            </div>
-                            <label className="pro-feed-gold" title="Flags this edit as a good example in the weekly review; the team confirms before it teaches the extractor">
-                              <input
-                                type="checkbox"
-                                checked={feedGold}
-                                onChange={(e) => setFeedGold(e.target.checked)}
-                              />
-                              Suggest as a good example to teach (★ in weekly review)
-                            </label>
-                          </>
-                        ) : (
-                          <dl className="pro-evidence-dl">
-                            <dt>Location</dt>
-                            <dd>{String(selectedRow.Location || '—')}</dd>
-                            <dt>Dims</dt>
-                            <dd className="mono">
-                              A {String(selectedRow.DimA || '—')} · B {String(selectedRow.DimB || '—')} · C {String(selectedRow.DimC || '—')} · G {String(selectedRow.DimG || '—')} · L {String(selectedRow.CutLengthFinal || '—')}
-                            </dd>
-                            <dt>Detail</dt>
-                            <dd>
-                              {Array.from(new Set(
-                                [cellStr(selectedRow.GoverningDetailRef), cellStr(selectedRow.PlanViewRef)].filter(Boolean),
-                              ))
-                                .map((ref) => (
-                                  <button
-                                    key={ref}
-                                    type="button"
-                                    className="ref-pill"
-                                    title={`Show every bar governed by ${ref}`}
-                                    onClick={() => gotoRef(ref)}
-                                  >
-                                    {ref}
-                                  </button>
-                                ))}
-                              {!cellStr(selectedRow.GoverningDetailRef) && !cellStr(selectedRow.PlanViewRef) && '—'}
-                            </dd>
-                            <dt>Evidence</dt>
-                            <dd>{String(selectedRow.EvidenceText || '—')}</dd>
-                            {(rowNotes[Number(selectedRow._row_idx)] ?? '') !== '' && (
-                              <>
-                                <dt>Correction</dt>
-                                <dd className="pro-correction-note">
-                                  “{rowNotes[Number(selectedRow._row_idx)]}”
-                                </dd>
-                              </>
-                            )}
-                          </dl>
-                        )}
+                            {!cellStr(selectedRow.GoverningDetailRef) && !cellStr(selectedRow.PlanViewRef) && '—'}
+                          </dd>
+                          <dt>Evidence</dt>
+                          <dd>{String(selectedRow.EvidenceText || '—')}</dd>
+                        </dl>
 
                         {flaggedReason(selectedRow) && (
-                          <div className="pro-evidence-flag">⚠ {flaggedReason(selectedRow)}</div>
+                          <div className="pro-row-flags">
+                            <span className="review-label">Needs attention</span>
+                            <ReasonText text={flaggedReason(selectedRow)} />
+                          </div>
                         )}
-                        {!editing && !selBox && (
+                        {!selBox && (
                           <div className="pro-evidence-note">
                             No pixel region captured for this bar. Evidence shown from the extraction, not a box on the sheet.
+                          </div>
+                        )}
+
+                        {/* Confirm last: read the card top to bottom, then decide. */}
+                        {!formOpen && (
+                          <div className="rv-confirm-bar">
+                            <button className="btn-source is-primary"
+                              onClick={() => void submitReview('confirm')}
+                              disabled={reviewBusy}
+                              title="You inspected this row and accept the extracted values">
+                              {reviewBusy ? 'Saving…' : 'Confirm'}
+                            </button>
+                            <span className="rv-confirm-hint">
+                              Matches the drawing? Confirm and move to the next unreviewed row.
+                            </span>
                           </div>
                         )}
                       </div>
