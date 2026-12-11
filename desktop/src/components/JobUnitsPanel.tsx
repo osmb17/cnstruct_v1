@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError, exportUnitPdf, exportUnitsXml, getJobUnits, renameJobUnit, saveJobRoster } from '../api'
 import type { BoardUnit, JobRoster, JobUnitBoard, ManualBar, UnitDim, UnitState, UnitStructure } from '../api'
 import { feetInches } from '../lib/feetInches'
-import { recallCustomer } from '../lib/jobCustomer'
+import { recallCustomer, seedCustomer } from '../lib/jobCustomer'
 import { sectionToBarEntry } from '../lib/unitsToBarEntry'
 import { createJob, deleteJob, getJob } from '../freestyle/freestyleApi'
 import type { Job as BarEntryJob } from '../freestyle/freestyleApi'
@@ -71,7 +71,11 @@ export default function JobUnitsPanel({ project, jobNumber, detailer, refreshKey
   // keepMessage: a reload forced by a refused save must not erase why.
   const load = useCallback(async (keepMessage = false) => {
     try {
-      setBoard(await getJobUnits(project, jobNumber))
+      const b = await getJobUnits(project, jobNumber)
+      // A job opened from Front Desk knows its customer: fill the job's
+      // remembered customer once, never over a name a person typed.
+      seedCustomer(project, jobNumber, b.roster.source.customer ?? '')
+      setBoard(b)
       if (!keepMessage) setError(null)
     } catch (e) {
       setError(`Could not load the units: ${(e as Error).message}`)
@@ -264,7 +268,11 @@ export default function JobUnitsPanel({ project, jobNumber, detailer, refreshKey
                   {src?.frontdesk_order_id
                     ? <>Front Desk order <strong>{src.frontdesk_order_id}</strong> holds the original email, attachments and reading.</>
                     : <span className="ju-flag">Not linked to a Front Desk order. The original email and attachments are kept there, not here.</span>}
+                  {src?.customer && <span> · Customer <strong>{src.customer}</strong></span>}
                   {src?.subject && <span className="dim"> · {src.subject}</span>}
+                  {(src?.orders?.length ?? 0) > 1 && (
+                    <span className="dim"> · {src!.orders!.length} requests: {src!.orders!.map(o => o.frontdesk_order_id).join(', ')}</span>
+                  )}
                   {(src?.attachments.length ?? 0) > 0 && (
                     <span className="dim"> · {src!.attachments.map(a => a.filename).filter(Boolean).join(', ')}</span>
                   )}

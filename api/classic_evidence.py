@@ -54,9 +54,17 @@ def connection():
             conn.close()
 
 
+def _store_owner(owner):
+    """The owner evidence is filed under. Shared staff jobs (api/db.scope_owner)
+    keep one set of engine snapshots and approvals for every listed staff
+    member; the person stays in each record's own provenance."""
+    from api.db import scope_owner
+    return scope_owner(owner) or "local"
+
+
 def append(owner, records):
     # Validate the entire batch before writing; one transaction, unique IDs.
-    values = [(r["id"], owner or "local", r["kind"], encode(r)) for r in records]
+    values = [(r["id"], _store_owner(owner), r["kind"], encode(r)) for r in records]
     with connection() as (conn, p):
         cur = conn.cursor()
         try:
@@ -72,7 +80,7 @@ def read(owner, record_id=None, kind=None):
         cur = conn.cursor()
         try:
             sql = f"SELECT id,kind,payload FROM classic_evidence WHERE owner={p}"
-            args = [owner or "local"]
+            args = [_store_owner(owner)]
             if record_id is not None:
                 sql += f" AND id={p}"
                 args.append(record_id)

@@ -313,16 +313,19 @@ class TestRunUnit:
 
     def test_loaders_return_the_unit(self, calls, monkeypatch):
         row = (1, "2026-11-07 10:00", "G Inlet", "P", "1", "D", {}, 1, 1, 1.0,
-               "run_1", None, "si_1", "", "", "", None, "Unit 3")
+               "run_1", None, "si_1", "", "", "", None, "Unit 3", "user_1")
         monkeypatch.setattr(_FakeCursor, "fetchone", lambda self: row)
         assert db.load_run("user_1", 1)["job_info"]["Unit"] == "Unit 3"
-        monkeypatch.setattr(_FakeCursor, "fetchone", lambda self: row[:17] + (None,))
+        assert db.load_run("user_1", 1)["saved_by"] == "user_1"
+        monkeypatch.setattr(_FakeCursor, "fetchone", lambda self: row[:17] + (None, ""))
         assert db.load_run("user_1", 1)["job_info"]["Unit"] == ""
+        assert db.load_run("user_1", 1)["saved_by"] == ""
 
         listed = (1, "2026-11-07 10:00", "G Inlet", "P", "1", "D", 1, 1, 1.0,
-                  "si_1", "", "", "", None, "Unit 3")
+                  "si_1", "", "", "", None, "Unit 3", "user_1")
         monkeypatch.setattr(_FakeCursor, "fetchall", lambda self: [listed])
         assert db.list_runs("user_1")[0]["unit"] == "Unit 3"
+        assert db.list_runs("user_1")[0]["saved_by"] == "user_1"
         sql = [s for s, _p in calls if "FROM runs WHERE clerk_user_id" in s][-1]
         assert "COALESCE(unit, '')" in sql
 

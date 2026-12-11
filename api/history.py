@@ -79,6 +79,9 @@ _TABLES: dict[str, dict[str, str]] = {
         "sub_code":              "TEXT",
         # Unit as typed with the job (see api/db.py); NULL on older rows.
         "unit":                  "TEXT",
+        # Who last saved it. Mirrors Postgres (api/db.py); single-user locally,
+        # so nothing writes it here and it reads as "".
+        "saved_by":              "TEXT",
     },
     "reviews": {
         "id":               "INTEGER PRIMARY KEY AUTOINCREMENT",
