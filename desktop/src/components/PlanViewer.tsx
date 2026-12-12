@@ -196,6 +196,15 @@ export default function PlanViewer({
   const imgState: 'loading' | 'ready' | 'error' =
     failedSrc === src ? 'error' : loadedSrc === src ? 'ready' : 'loading'
   const [reloadNonce, setReloadNonce] = useState(0)
+  // The sheet (URL path) whose image is on screen. A re-signed URL for the SAME page (the
+  // job token is re-minted on every status change and on a timer) swaps src
+  // while the old image stays painted, so it must not cover the sheet with a
+  // loading card mid-pan, and must not refit the view the user chose.
+  const [loadedPath, setLoadedPath] = useState<string | null>(null)
+  const fittedFor = useRef<string | null>(null)
+  // The sheet's identity without its signature: the query string is the
+  // short-lived auth, the path is the job + page actually on screen.
+  const srcPath = src.split('?')[0]
 
   const pageMarkups = markups.filter((m) => m.page === page)
   const selected = pageMarkups.find((m) => m.id === selectedId) ?? null
@@ -283,7 +292,9 @@ export default function PlanViewer({
   }, [])
 
   // Changing sheet clears transient state; saved markup reloads from props.
-  useEffect(() => { cancelInProgress(); setSelectedId(null) }, [page, src, cancelInProgress])
+  // Keyed on the path, not the signed URL: a re-mint must not throw away a
+  // measurement or markup the user is halfway through.
+  useEffect(() => { cancelInProgress(); setSelectedId(null) }, [page, srcPath, cancelInProgress])
 
   // Escape cancels the current operation, then clears the selection.
   useEffect(() => {
@@ -338,8 +349,12 @@ export default function PlanViewer({
     const size = { w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight }
     setPageSize(size)
     setLoadedSrc(src)
+    setLoadedPath(srcPath)
     setFailedSrc(null)
     onPageSize?.(size)
+    const fitKey = `${srcPath}:${size.w}x${size.h}`
+    if (fittedFor.current === fitKey) return
+    fittedFor.current = fitKey
     // Open at fit-WIDTH, not fit-page. A sheet is worked on by reading detail,
     // and fit-page on a portrait sheet in a wide workspace leaves the drawing
     // too small to read — you would zoom in immediately every time. Scrolling
@@ -823,7 +838,7 @@ export default function PlanViewer({
           })}
         </div>
 
-        {imgState === 'loading' && (
+        {imgState === 'loading' && loadedPath !== srcPath && (
           <div className="plan-state" role="status">
             <span className="plan-state-spinner" aria-hidden="true" />
             {loadingLabel ?? `Loading sheet ${page}…`}
