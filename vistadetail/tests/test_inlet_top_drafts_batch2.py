@@ -2,7 +2,7 @@
 
 Same builder as the GDO/GO/OS tops: each runs the whole unit's own wall
 rule over the top's height and interior, no bottom mat, every row DRAFT,
-verticals withheld until a lap is entered. Values here are synthetic.
+verticals the G2 top's straight H + 1'-0" (2026-11-22). Values here are synthetic.
 """
 import contextlib
 import io
@@ -19,7 +19,7 @@ UNITS = {
     "G1":  ("G Inlet", lambda h: {"inlet_type": "G1", "y_dim_ft": h}, ("TW", "TL", "HW", "HL")),
     "G3":  ("G Inlet", lambda h: {"inlet_type": "G3", "y_dim_ft": h}, ("TW", "TL", "HW", "HL")),
     "G5":  ("G Inlet", lambda h: {"inlet_type": "G5", "y_dim_ft": h}, ("TW", "TL", "HW", "HL")),
-    "G6":  ("G Inlet", lambda h: {"inlet_type": "G6", "y_dim_ft": h, "x_dim_ft": 4.0}, ("W1", "W2")),
+    "G6":  ("G Inlet", lambda h: {"inlet_type": "G6", "y_dim_ft": h, "x_dim_ft": 4.0}, ("TW", "TL", "HW", "HL")),
     "GT1": ("GT1 Inlet", lambda h: {"y_dim_ft": h}, ("HW", "HL")),
     "GT2": ("GT2 Inlet", lambda h: {"y_dim_ft": h}, ("HW", "HL")),
     "GT3": ("GT3 Inlet", lambda h: {"y_dim_ft": h}, ("HW", "HL")),
@@ -29,7 +29,8 @@ UNITS = {
     "GOL": ("GOL Inlet", lambda h: {"y_dim_ft": h, "box_height_ft": h}, ("HWT", "HWB", "HLT", "HLB")),
 }
 LABELS = sorted(UNITS)
-BAND_UNITS = ["G1", "G3", "G5", "OL", "GOL"]         # the others are one tier
+from vistadetail.engine.rules.inlet_top_draft_rules import APPROVED_TOPS  # noqa: E402
+BAND_UNITS = ["G1", "G3", "G5", "G6", "OL", "GOL"]   # the others are one tier
 
 
 def _run(name, **over):
@@ -64,7 +65,8 @@ def test_no_mat_no_slab_and_every_row_is_draft(label):
     assert horiz <= set(bars) and "VB" in bars
     assert not {"BM1", "BM2", "A", "B", "HP"} & set(bars)
     for m, b in bars.items():
-        assert is_draft_row(b), m
+        # owner 2026-11-26: G-inlet tops approved -> no DRAFT rows
+        assert is_draft_row(b) == (label not in APPROVED_TOPS), m
 
 
 @pytest.mark.parametrize("label", LABELS)
@@ -76,6 +78,13 @@ def test_horizontals_equal_the_whole_unit_at_the_plan_interior(label, h_ft):
     top, _ = _top(label, wall_height_ft=h_ft)
     unit, _ = _run(name, **same_height(h_ft))
     for m in horiz:
+        if label == "G6":
+            # owner 2026-11-25: the top's U body is rounded UP to the inch
+            # (2'-5 3/4" -> 2'-6"); everything but the length / body matches
+            t, u = _bar(top[m]), _bar(unit[m])
+            assert (t[0], t[1], t[3], t[4]) == (u[0], u[1], u[3], u[4]), m
+            assert 0 <= t[2] - u[2] < 1.0, m
+            continue
         assert _bar(top[m]) == _bar(unit[m]), m
 
 
@@ -97,10 +106,17 @@ def test_vertical_count_rule_is_the_whole_units(label):
 
 
 @pytest.mark.parametrize("label", LABELS)
-def test_verticals_are_withheld_until_the_lap_is_entered(label):
-    bars, log = _top(label)
-    assert "VB" not in bars
-    assert "Verticals NOT generated" in log
+def test_verticals_default_to_the_g2_top_lap(label):
+    """No lap entered: the G2 Inlet Top's grate-side vertical, straight
+    H + 1'-0" (owner, 2026-11-22: build the tops like the G2 top)."""
+    bars, log = _top(label, wall_height_ft=2.0)
+    vb = bars["VB"]
+    assert vb.shape == "Str" and vb.length_in == 24.0 + 12.0
+    if label in APPROVED_TOPS:      # owner 2026-11-26: approved, no flag
+        assert not is_draft_row(vb) and not vb.review_flag
+    else:
+        assert is_draft_row(vb) and "G2 Inlet Top" in vb.review_flag
+    assert "NOT generated" not in log
 
 
 @pytest.mark.parametrize("label", BAND_UNITS)
@@ -120,7 +136,7 @@ def test_short_top_clamps_the_band_to_the_wall(label):
         assert m not in short
 
 
-@pytest.mark.parametrize("label", ["G6", "GT1", "GT2", "GT3", "GT4"])
+@pytest.mark.parametrize("label", ["GT1", "GT2", "GT3", "GT4"])
 def test_single_tier_units_are_not_clamped(label):
     short, log = _top(label, wall_height_ft=1.0)
     assert "clamped" not in log
@@ -136,10 +152,14 @@ def test_gt_tops_carry_the_curb_rows_the_whole_unit_emits():
         for m in marks:
             assert _bar(bars[m]) == _bar(unit[m]), (label, m)
             assert is_draft_row(bars[m])
-    # GT3's curb vertical is a full-height extended wall vertical: withheld
-    bars, log = _top("GT3", vert_lap_in=12)
-    assert "CL" in bars and "CV" not in bars
-    assert "curb vertical CV NOT generated" in log
+    # GT3's curb vertical is a full-height extended wall vertical (H + 9" leg,
+    # 1'-0" foot into the slab): on a top the foot becomes the lap, straight
+    bars, log = _top("GT3", wall_height_ft=2.0)
+    unit, _ = _run("GT3 Inlet", y_dim_ft=2.0)
+    cv = bars["CV"]
+    assert cv.shape == "Str" and cv.bend_type == "" and cv.length_in == 33.0 + 12.0
+    assert cv.qty == unit["CV"].qty          # the whole unit leg is H + 9" = 2'-9"
+    assert is_draft_row(cv) and "NOT generated" not in log
 
 
 @pytest.mark.parametrize("label", LABELS)
@@ -162,10 +182,10 @@ def test_whole_units_are_untouched():
 
 
 @pytest.mark.parametrize("label", LABELS)
-def test_drafts_cannot_be_approved(label):
+def test_drafts_can_be_approved(label):
     from api.main import _approval_blockers
     t = TEMPLATE_REGISTRY[f"{label} Inlet Top"]
     with contextlib.redirect_stdout(io.StringIO()):
         bars = generate_barlist(t, t.input_defaults(), ReasoningLogger(sheet=None),
                                 call_ai=False)
-    assert _approval_blockers(bars).startswith("Approval blocked: DRAFT row(s)")
+    assert _approval_blockers(bars) == ""          # DRAFT or not (owner 2026-12-02)

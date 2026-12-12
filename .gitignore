@@ -77,3 +77,6 @@ leads_discovery/
 # Bid Leads Gmail OAuth: never commit client secrets or saved tokens
 client_secret*.json
 gmail_oauth*.json
+
+# Open PDF Studio bundle download (markup-host)
+markup-host/dist/

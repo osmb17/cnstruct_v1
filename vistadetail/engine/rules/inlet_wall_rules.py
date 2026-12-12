@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 
-from vistadetail.engine.hooks import hook_add
+from vistadetail.engine.hooks import bend_reduce as _br, hook_add
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.schema import BarRow, Params, fmt_inches
 
@@ -540,9 +540,9 @@ def rule_g2_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
         the first pour to support the deck ("Bend over 10in after 1st
         concrete pour").
       V2 (grate side):  wall leg = H + 5\", plus 12\" slab tail. No top bend.
-    Lengths are sum-of-legs (no bend deduction — fab shop applies it),
-    matching the horizontals convention. ds400.ex1: H=6'-0\" → V1 7-3/1-0,
-    V2 6-5/1-0 — exact match.
+    V1 and V2 cut length = legs − one 90° bend deduction (owner 2026-12-08,
+    same on all four G2 templates). ds400.ex1: H=6'-0\" →
+    V1 7-3/1-0, V2 6-5/1-0 — legs exact match (the sheets print legs only).
 
     Excel qty formulas (unchanged; V1 formula gives 30 vs 29 on ds400.ex1 —
     Dane's own sheets vary ±2 at the same geometry, open question in
@@ -568,13 +568,15 @@ def rule_g2_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
              f"T(={fmt_inches(t_in)}) → "
              f"{'heavy' if v_size == '#6' else 'light'} band → {v_size}")
 
-    # V1: wall leg = H + 15" (top 10" field-bent), slab tail = 12"
+    # V1: wall leg = H + 15" (top 10" field-bent), slab tail = 12".
+    # Owner 2026-12-08: V1 takes the 90-degree bend deduction on all four G2
+    # templates (was sum-of-legs here; the plain G2 Top already deducted).
     v1_b     = h_in + 15.0
-    v1_len   = slab_in + v1_b
+    v1_len   = slab_in + v1_b - _br("shape_1", v_size)
 
     # V2: grate-side wall leg = H + 5", slab tail = 12"
     v2_b     = h_in + 5.0
-    v2_len   = slab_in + v2_b
+    v2_len   = slab_in + v2_b - _br("shape_1", v_size)
 
     log.step(
         f"V1: CEIL(({fmt_inches(p.x_bar)}×2 − {gd2:.0f} + {fmt_inches(p.y_bar)} + 6)/{spacing}) = {qty_v1}, "
@@ -744,6 +746,10 @@ _HP_BAR_SIZE   = "#5"
 _NOTCH_GRATE_HALF_WIDTH = 18.0   # 3'-0" standard grate ÷ 2
 _NOTCH_CLEARANCE_IN     =  5.0   # clearance from grate edge to notch hoop
 _T14_F_IN               =  6.0   # T14 F, shorter left side (Dane 5-8, fixed)
+# T14 C on the box = E - 2".  Dane's note of 2026-11-25 (H5, mark 501) says
+# "E - 3\" = C", but his own 31 gold sheets (TestG2ExpandedGoldCorpus) all
+# print E - 2" (E = 1'-3" -> C = 1'-1").  Kept at E - 2" until he settles it.
+_T14_C_OFF_IN           =  2.0
 
 # ── D72G Table C band ────────────────────────────────────────────────────────
 # Table C - WALL REINFORCEMENT is split into two bands, and the band picks the
@@ -936,7 +942,7 @@ def rule_g2exp_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
     gut_dim   = round(x_inside + t - (grate_ded + 5.0), 4)  # round to eliminate FP noise
     # E = Y_exp_ext/2 − grate_half_width(18") − clearance(5") per Dane Rios
     notch_dim   = y_exp_ext / 2.0 - _NOTCH_GRATE_HALF_WIDTH - _NOTCH_CLEARANCE_IN
-    notch_c_dim = notch_dim - 2.0   # C = E − 2" (top of T14 notched hoop)
+    notch_c_dim = notch_dim - _T14_C_OFF_IN   # C = E − 2" (gold; Dane 11-25 note says E − 3", open)
 
     # B leg = exterior span − 4.5" (2¼" end cover each side), same convention as
     # the standard G2 (y_ext−4.5) and Dane's 7-9-26 Top redraft (x_ext−4.5).
@@ -1235,8 +1241,8 @@ def rule_g2exp_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
       V2 (grate side) = CEIL(yb / 4.5)
       V1 (deck support) = total − V2
 
-    Lengths are sum-of-legs (fab shop applies the bend deduction), same
-    convention as the horizontals:
+    V1 and V2 cut length = legs − one 90° bend deduction (owner 2026-12-08,
+    all four G2 templates):
       V1: wall leg = H + 15", plus a 12" tail into the bottom slab.  Delivered
           as drawn; the top 10" is field-bent after the first pour.
       V2: wall leg = H + 5", plus the same 12" tail.  No bend at the top.
@@ -1262,6 +1268,8 @@ def rule_g2exp_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     # D72G Table C band (see _wall_band_size): heavy on H >= 8'-0" OR T >= 11".
     t_in = float(getattr(p, "wall_thick_in", 0) or 0)
     size = _wall_band_size(h_in, t_in)
+    # Owner 2026-12-08: V1 takes the 90-degree bend deduction (all four G2s).
+    v1_len = slab_in + v1_b - _br("shape_1", size)
     log.step(f"Vert size: D72G Table C — H(={fmt_inches(h_in)}), "
              f"T(={fmt_inches(t_in)}) → "
              f"{'heavy' if size == '#6' else 'light'} band → {size}")
@@ -1274,12 +1282,12 @@ def rule_g2exp_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
              f"wall leg H+15\" = {fmt_inches(v1_b)} + 1'-0\" slab tail")
 
     return [
-        BarRow(mark="V1", size=size, qty=qty_v1 * n, length_in=slab_in + v1_b,
+        BarRow(mark="V1", size=size, qty=qty_v1 * n, length_in=v1_len,
                shape="L", leg_a_in=slab_in, leg_b_in=v1_b,
                notes="Vert @4.5oc, 1'-0\" slab tail — bend over 10\" "
                      "after 1st concrete pour",
                source_rule="rule_g2exp_verticals"),
-        BarRow(mark="V2", size=size, qty=qty_v2 * n, length_in=slab_in + v2_b,
+        BarRow(mark="V2", size=size, qty=qty_v2 * n, length_in=slab_in + v2_b - _br("shape_1", size),
                shape="L", leg_a_in=slab_in, leg_b_in=v2_b,
                notes="Vert on grateside @4.5oc, 1'-0\" slab tail — no bend at top",
                source_rule="rule_g2exp_verticals"),
@@ -1319,11 +1327,20 @@ def rule_g2exp_ab_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         span = p.x_ext_in - 4.5
         total = span + 2 * _AB_TAIL_IN
         qty_a = math.ceil(p.gut_dim / 5.0) + (math.ceil(p.notch_dim / 5.0) if p.notch_dim > 0 else 0)
-        qty_b = qty_a       # redraft pairs B with A (9 & 9) — not the /6 count
+        # B: Dane 2026-11-25 (H1) "follow plan": D72C Table 2 runs B #4 @ 12,
+        # not paired with A as the 7-9-26 redraft did.  Counted the way the
+        # Expanded Inlet box counts its "@12oc" B bars (31-sheet gold):
+        # MAX(2, CEIL(L1/6)) over the gut + MAX(2, CEIL(E/6)) over the notch.
+        # Owner 2026-12-08: the top rounds up like the standard G2 top (was
+        # ROUND, borrowed from the expanded box, whose 31 gold sheets keep it).
+        qty_b = max(2, math.ceil(p.gut_dim / 6.0 - 1e-9)) + (
+            max(2, math.ceil(p.notch_dim / 6.0 - 1e-9)) if p.notch_dim > 0 else 0)
         log.step(f"A bars: CEIL({fmt_inches(p.gut_dim)}/5)+CEIL({fmt_inches(max(p.notch_dim,0))}/5) "
                  f"= {qty_a}, span X_ext−4.5\"={fmt_inches(span)} + 8\" tails")
-        log.step(f"B bars: qty pairs A = {qty_b} @6oc")
-        flag = "A/B single-row model + B-pairs-A qty per the 7-9-26 redraft — verify next size"
+        log.step(f"B bars (plan, Dane 2026-11-25): MAX(2,CEIL({fmt_inches(p.gut_dim)}/6))"
+                 f" + MAX(2,CEIL({fmt_inches(max(p.notch_dim,0))}/6)) = {qty_b}")
+        flag = ("A/B single-row model per the 7-9-26 redraft; B count per the plan @12 "
+                "(Dane 2026-11-25, was paired with A) — verify next size")
         # Ds 8 J (Dane 2026-09-25) adds a second pair spanning Y, counted over
         # the gut: A = CEIL(L1/5) (6), B = CEIL(L1/6) (5), Y_ext − 4½" + 8" tails.
         span_y  = p.y_ext_in - 4.5
@@ -1447,7 +1464,7 @@ def rule_g2exp_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     if p.notch_dim > 0:
         e   = p.notch_dim                              # E = notch depth (variable)
-        c   = getattr(p, "notch_c_dim", e - 2.0)      # C = E − 2" (top notch span)
+        c   = getattr(p, "notch_c_dim", e - _T14_C_OFF_IN)   # C = E − 2" (box)
         if exp_top:
             qty_notch = (math.ceil(p.x_ext_in / 5.0) + 1) * 2 * n
         else:
@@ -1576,7 +1593,6 @@ def rule_g2top_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     Both bodies are H + 1'-0\"; the inside verts always carry the 0'-10\" tail.
     Qty formulas unchanged from Excel.
     """
-    from vistadetail.engine.hooks import bend_reduce as _br
 
     gd2     = 2 * p.grate_ded
     h_in    = p.wall_height_ft * 12.0
@@ -1812,6 +1828,10 @@ def rule_g2exptop_right_angle(p: Params, log: ReasoningLogger) -> list[BarRow]:
         return []
     n = p.n_struct
     h_in = p.wall_height_ft * 12.0
+    # Dane 2026-11-25 (A5) wrote "when the height exceeds 1.5 L1 you start
+    # using that as the vertical".  Not applied: H - 2" is what all three of
+    # his top sheets print (redraft H 4'-0", Ds 8 J H 1'-10", verified 5'-11"),
+    # and capping at 1.5 L1 either way breaks one of them.  Open with Dane.
     vert = h_in - 2.0
 
     ra1_deck = p.gut_dim
@@ -1884,10 +1904,15 @@ def rule_g2exptop_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
     else:
         size, sp, body = "#5", 5.0, h_in + 6.0
         body_v1 = h_in + 12.0
-        qty_v1 = (math.ceil(p.x_ext_in / 5.0) + math.ceil(p.y_exp_ext_in / 5.0)) * 2 * n
+        # Dane 2026-11-25 (A3): all around except the grate side: the whole
+        # perimeter less the 3'-0" grate, @5" on center, plus 2 (5'-8" x 6'-8"
+        # -> (296 - 36)/5 + 2 = 54; was (CEIL(X/5)+CEIL(Y/5))x2 = 60).
+        perim_v1 = 2.0 * (p.x_ext_in + p.y_exp_ext_in) - 2.0 * _NOTCH_GRATE_HALF_WIDTH
+        qty_v1 = (math.ceil(perim_v1 / 5.0 - 1e-9) + 2) * n
         qty_v2 = (math.ceil(p.y_ext_in / 5.0) + 1) * n
-        log.step(f"V1 inside #5 @5oc: (CEIL({fmt_inches(p.x_ext_in)}/5) + "
-                 f"CEIL({fmt_inches(p.y_exp_ext_in)}/5))×2×{n} = {qty_v1}, "
+        log.step(f"V1 inside #5 @5oc: (2×({fmt_inches(p.x_ext_in)} + "
+                 f"{fmt_inches(p.y_exp_ext_in)}) − 3'-0\"(grate))/5 + 2 = {qty_v1 // n}"
+                 f"{f' ×{n}' if n > 1 else ''}, "
                  f"L {fmt_inches(foot)} + H+1'-0\"={fmt_inches(body_v1)}")
         log.step(f"V2 grate #5 @5oc: (CEIL({fmt_inches(p.y_ext_in)}/5)+1)×{n} = {qty_v2}, "
                  f"straight H+6\"={fmt_inches(body)}")
@@ -1897,7 +1922,9 @@ def rule_g2exptop_verticals(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     sp_txt = f"{sp:g}"
     return [
-        BarRow(mark="V1", size=size, qty=qty_v1, length_in=foot + body_v1,
+        BarRow(mark="V1", size=size, qty=qty_v1,
+               # Owner 2026-12-08: one 90-degree bend deduction (all four G2s).
+               length_in=foot + body_v1 - _br("shape_1", size),
                shape="L", leg_a_in=foot, leg_b_in=body_v1,
                notes=f"Inside verts @{sp_txt}oc, {fmt_inches(foot)} foot",
                source_rule="rule_g2exptop_verticals", review_flag=flag),

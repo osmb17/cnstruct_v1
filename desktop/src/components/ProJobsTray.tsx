@@ -2,41 +2,40 @@ import { useEffect, useRef, useState } from 'react'
 import { getProProgress, listProJobs, type ProJob, type ProProgressEvent } from '../proApi'
 import { readProJobRoute } from '../lib/proJobRoute'
 import {
-  PRO_JOBS_CHANGED, finishedSince, isRunning, nextPollMs, trayStatusLabel, type FinishedJob,
+  PRO_JOBS_CHANGED, finishedSince, isRunning, nextPollMs, type FinishedJob,
 } from '../lib/proJobsWatch'
-
-interface Props {
-  /** Open a PRO job in the Takeoff screen (and switch to it). */
-  onOpenJob: (jobId: string) => void
-  /** Takeoff is the visible tab. A job finishing on screen in front of the
-   *  user needs no toast: they are watching it. */
-  takeoffVisible: boolean
-}
 
 /** The job Takeoff has open (it keeps `?job=` current), if Takeoff is shown. */
 function watchedJob(takeoffVisible: boolean): string | null {
   return takeoffVisible ? readProJobRoute(new URL(window.location.href))?.job ?? null : null
 }
 
-// Top-bar Takeoff jobs tray. Extraction runs on the PRO worker queue whatever
-// the browser does; this tray is how the user finds those jobs again from any
-// tab, sees progress while they run, and hears when one finishes. It only
-// reads (GET /jobs, GET /jobs/{id}/progress): it never starts, extracts or
-// cancels anything, so it cannot spend credits.
-export default function ProJobsTray({ onOpenJob, takeoffVisible }: Props) {
+export interface ProJobsState {
+  jobs: ProJob[] | null
+  progress: Record<string, ProProgressEvent | null>
+  running: ProJob[]
+  toasts: FinishedJob[]
+  refresh: () => void
+  dismiss: (jobId: string) => void
+}
+
+// Takeoff jobs, watched from any tab. Extraction runs on the PRO worker queue
+// whatever the browser does; this is how the user sees progress and hears when
+// one finishes. It only reads (GET /jobs, GET /jobs/{id}/progress): it never
+// starts, extracts or cancels anything, so it cannot spend credits. Since
+// 2026-11-22 the list lives in the one job history (the clock), not its own icon.
+export function useProJobs(enabled: boolean, takeoffVisible: boolean): ProJobsState {
   const [jobs, setJobs] = useState<ProJob[] | null>(null)
   const [progress, setProgress] = useState<Record<string, ProProgressEvent | null>>({})
-  const [open, setOpen] = useState(false)
   const [toasts, setToasts] = useState<FinishedJob[]>([])
   const prevRef = useRef<ProJob[] | null>(null)
   const visibleRef = useRef(takeoffVisible)
   useEffect(() => { visibleRef.current = takeoffVisible }, [takeoffVisible])
-  const root = useRef<HTMLDivElement>(null)
-
   // Asks the poll loop (owned by the effect below) to refresh right now.
   const refreshNow = useRef<() => void>(() => {})
 
   useEffect(() => {
+    if (!enabled) return
     let alive = true
     let timer: ReturnType<typeof setTimeout> | null = null
     const refresh = async () => {
@@ -70,82 +69,33 @@ export default function ProJobsTray({ onOpenJob, takeoffVisible }: Props) {
       window.removeEventListener(PRO_JOBS_CHANGED, onChanged)
       if (timer) clearTimeout(timer)
     }
-  }, [])
+  }, [enabled])
 
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [open])
+  return {
+    jobs: enabled ? jobs : null, progress, toasts,
+    running: enabled ? (jobs ?? []).filter(isRunning) : [],
+    refresh: () => refreshNow.current(),
+    dismiss: (id) => setToasts((t) => t.filter((x) => x.job.job_id !== id)),
+  }
+}
 
-  const running = (jobs ?? []).filter(isRunning)
-  const watchingJobId = open ? watchedJob(takeoffVisible) : null
-  const dismiss = (id: string) => setToasts((t) => t.filter((x) => x.job.job_id !== id))
-  const openJob = (id: string) => { setOpen(false); dismiss(id); onOpenJob(id) }
-
+/** "Barlist ready" and friends: shown whatever tab is up. */
+export function ProJobToasts({ state, onOpen }: { state: ProJobsState; onOpen: (jobId: string) => void }) {
+  if (state.toasts.length === 0) return null
   return (
-    <div className="pro-jobs-tray recent-jobs" ref={root}>
-      <button type="button" className="recent-jobs-btn recent-jobs-icon pro-jobs-btn"
-        onClick={() => { const n = !open; setOpen(n); if (n) refreshNow.current() }}
-        aria-haspopup="menu" aria-expanded={open}
-        aria-label={running.length ? `Takeoff jobs, ${running.length} running` : 'Takeoff jobs'}
-        title={running.length ? `Takeoff jobs: ${running.length} running` : 'Takeoff jobs'}>
-        <svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-          strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="2.5" y="1.8" width="11" height="12.4" rx="1.4" />
-          <path d="M5 5.2h6M5 8h6M5 10.8h3.5" />
-        </svg>
-        {running.length > 0 && <span className="pro-jobs-count">{running.length}</span>}
-      </button>
-
-      {open && (
-        <div className="recent-jobs-menu pro-jobs-menu" role="menu" aria-label="Takeoff jobs">
-          <div className="pro-jobs-head">Takeoff jobs</div>
-          {jobs === null ? (
-            <p className="recent-jobs-empty">Loading…</p>
-          ) : jobs.length === 0 ? (
-            <p className="recent-jobs-empty">No Takeoff jobs yet. Uploaded plan sets appear here.</p>
-          ) : jobs.map((job) => {
-            const ev = progress[job.job_id]
-            const live = isRunning(job)
-            const pct = live ? Math.max(2, ev?.pct ?? 0) : null
-            return (
-              <button key={job.job_id} type="button" role="menuitem"
-                className={'recent-job pro-job' + (job.job_id === watchingJobId ? ' is-current' : '')}
-                onClick={() => openJob(job.job_id)}>
-                <span className="recent-job-name">{job.filename || job.job_id}</span>
-                <span className={`pro-job-status is-${String(job.status)}`}>{trayStatusLabel(job)}</span>
-                <span className="recent-job-meta">
-                  {live ? (ev?.message || job.message || 'Waiting for a worker…') : (job.updated_at ?? job.created_at ?? '').slice(0, 16).replace('T', ' ')}
-                </span>
-                {pct !== null && (
-                  <span className="pro-job-bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
-                )}
-              </button>
-            )
-          })}
+    <div className="pro-jobs-toasts" role="status" aria-live="polite">
+      {state.toasts.map(({ job, outcome }) => (
+        <div key={job.job_id} className={`pro-jobs-toast is-${outcome}`}>
+          <div className="pro-jobs-toast-text">
+            <strong>{outcome === 'completed' ? 'Barlist ready' : outcome === 'rendered' ? 'Sheets ready' : 'Extraction failed'}</strong>
+            <span>{job.filename || job.job_id}</span>
+          </div>
+          <button type="button" className="btn-primary btn-source" onClick={() => { state.dismiss(job.job_id); onOpen(job.job_id) }}>
+            {outcome === 'completed' ? 'Open barlist' : 'Open'}
+          </button>
+          <button type="button" className="pro-jobs-toast-x" aria-label="Dismiss" onClick={() => state.dismiss(job.job_id)}>×</button>
         </div>
-      )}
-
-      {toasts.length > 0 && (
-        <div className="pro-jobs-toasts" role="status" aria-live="polite">
-          {toasts.map(({ job, outcome }) => (
-            <div key={job.job_id} className={`pro-jobs-toast is-${outcome}`}>
-              <div className="pro-jobs-toast-text">
-                <strong>{outcome === 'completed' ? 'Barlist ready' : outcome === 'rendered' ? 'Sheets ready' : 'Extraction failed'}</strong>
-                <span>{job.filename || job.job_id}</span>
-              </div>
-              <button type="button" className="btn-primary btn-source" onClick={() => openJob(job.job_id)}>
-                {outcome === 'completed' ? 'Open barlist' : 'Open'}
-              </button>
-              <button type="button" className="pro-jobs-toast-x" aria-label="Dismiss" onClick={() => dismiss(job.job_id)}>×</button>
-            </div>
-          ))}
-        </div>
-      )}
+      ))}
     </div>
   )
 }

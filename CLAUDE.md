@@ -248,10 +248,11 @@ T3 no-hook default are unchanged; T13 hook length stays review-flagged.
 
 ### Retaining Wall Type 1 (B3-1A/B/C) — `caltrans_ret_wall_rules.py`, `wingwall_rules.py`
 - Wingwall A/B/C stems ARE RW Type 1, driven by load case (the case is asked directly; it is independent of the A/B/C flare letter).
-- **c bar**: Type 13 bend (B/C/K/O/R in `bend_types.py`); C = 1'-3" foot at R = 9"; K = batter × sloped leg.
+- **c bar**: Type 13 bend (B/C/K/O/R in `bend_types.py`); C = 1'-3" foot at R = 9"; K = batter × stem rise; B = rise + F − 14¼" (B3-1A c-bar drawing: 4'-1½" at H4, not 4'-11½" — corrected 2026-11-28; cut length O unchanged).
 - **T9 support pins** (Cases 2/3): #5, A = G = 5", B = F − 6", rows per table × @2S along wall.
 - Splice tiers: b laps c at h2, a laps at h3; lap = 35db/45db with per-case height switch.
 - Tables in `wingwall_tables.py` were verified cell-by-cell against the 2025 plan PDFs (20 cells corrected). Do not "fix" table values without re-checking the PDFs.
+- **Case 1, H 4'-12' = shop-sheet model** (`rule_ct_rw_sheet_*`, 2026-11-28): built from Dane's five B3-1A barlists. c-bar Type 13 with B/D/K from the detailer's c-bar drawing (`_DETAILER_CBAR`), hooked into the footing, no dowels. Counts = spaces + 2. Standees, spreaders, long bars per the sheets. e-bars are an option (default no). Taller walls and Cases 2/3 keep the table model. Wingwalls do not use these rules.
 
 ---
 

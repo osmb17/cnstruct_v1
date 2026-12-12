@@ -12,6 +12,7 @@ from __future__ import annotations
 import io
 from datetime import date
 
+from vistadetail.engine.schema import export_text
 from web.job_meta import clean_unit
 
 
@@ -597,7 +598,7 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
              _sketch(bar, W_SHAPE - 8, 0.30*inch)]
             + ([Paragraph(_esc(bend_num(bar)), cell_c)] if has_bnd else [])
             + [Paragraph(_fdim(getattr(bar, a, None)), cell_c) for _, a in legs]
-            + [Paragraph(_esc(bar.notes or ""), cell_l)])
+            + [Paragraph(_esc(export_text(bar.notes)), cell_l)])
 
     tbl = Table(rows, colWidths=col_w, repeatRows=1)
     ts = [
@@ -613,28 +614,13 @@ def make_pdf(bars, template_name: str, job_info: dict | None = None,
         ("RIGHTPADDING",  (0,0),(-1,-1), 2),
         ("LEFTPADDING",   (-1,0),(-1,-1), 6),                   # notes breathe
     ]
+    # Exporting = the detailer approved the barlist (owner, 2026-12-02): DRAFT
+    # rows print plain, with no banner and no tint. The app still warns on screen.
+    from vistadetail.engine.schema import is_draft_row
     for i, bar in enumerate(bars, start=1):
-        if bar.review_flag:
+        if bar.review_flag and not is_draft_row(bar):
             ts.append(("BACKGROUND", (0,i),(-1,i), _WARN))
     tbl.setStyle(TableStyle(ts))
-    from vistadetail.engine.schema import is_draft_row
-    _drafts = [bar.mark for bar in bars if is_draft_row(bar)]
-    if _drafts:
-        # DRAFT / NEEDS ENGINEERING REVIEW rows: never fabrication-ready
-        _ban = Table([[Paragraph(
-            "<b>CONTAINS DRAFT ROWS - NOT FOR FABRICATION.</b> Marks "
-            + _esc(", ".join(dict.fromkeys(_drafts)))
-            + " (tinted, flagged DRAFT) carry unverified engineering and need review "
-            "before release.", ParagraphStyle("draftban", fontSize=8.5, leading=10.5,
-                                               textColor=rc.HexColor("#8a1c1c")))]],
-            colWidths=[sum(tbl._colWidths) if getattr(tbl, "_colWidths", None) else None])
-        _ban.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), rc.HexColor("#fde8e8")),
-                                  ("BOX", (0, 0), (-1, -1), 0.8, rc.HexColor("#8a1c1c")),
-                                  ("LEFTPADDING", (0, 0), (-1, -1), 5),
-                                  ("TOPPADDING", (0, 0), (-1, -1), 3),
-                                  ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
-        elems.append(_ban)
-        elems.append(Spacer(1, 0.06*inch))
     elems.append(tbl)
     elems.append(Spacer(1, 0.16*inch))
 

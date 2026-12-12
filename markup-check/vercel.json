@@ -1,0 +1,13 @@
+{
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; frame-src https://cnstruct-markup.vercel.app; connect-src 'none'; object-src 'none'; base-uri 'none'"
+        }
+      ]
+    }
+  ]
+}

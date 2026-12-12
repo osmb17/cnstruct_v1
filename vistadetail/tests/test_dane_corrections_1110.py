@@ -1,7 +1,8 @@
 """Dane's engineering corrections, 2026-11-10.
 
 1. G2 horizontals are U-bars with 1'-0" legs, Type 2 or 17, never Type 1.
-2. G2 Tops: H-H on both, G-G on the Expanded Top only, no F-F page.
+2. G2 Tops: H-H on both, G-G on the Expanded Top only. F-F: none on the plain
+   Top; back on the Expanded Top 2026-11-30 (owner: export every cut the plan marks).
 3. OL/GOL Type 16 Z-bar: H and K are real columns that reach every output.
 4. Junction right angles are never Type 8 (Type 17 by the 10-23 rule;
    17 vs 2 stays flagged while Dane reviews the rest of the barlist).
@@ -78,10 +79,11 @@ def test_g2_top_views():
     plain, exp = _views("G2 Inlet Top"), _views("G2 Expanded Inlet Top")
     assert "Section H-H (D72B)" in plain and "Section H-H (D72B)" in exp
     assert "Section G-G (D72B)" in exp and "Section G-G (D72B)" not in plain
-    assert not any("F-F" in v for v in plain + exp)
+    assert not any("F-F" in v for v in plain)
     # the approved C-C pages are untouched
     assert plain == ["Section C-C (D72B)", "Section H-H (D72B)"]
-    assert exp == ["Section C-C (D72B)", "Section H-H (D72B)", "Section G-G (D72B)"]
+    assert exp == ["Section C-C (D72B)", "Section H-H (D72B)", "Section G-G (D72B)",
+                   "Section F-F (D72B)"]
 
 
 def test_h_h_page_is_the_same_drawing_on_both_tops():
@@ -97,12 +99,13 @@ def test_g2_expanded_inlet_keeps_its_f_f():
     assert "Section F-F (D72B)" in _views("G2 Expanded Inlet")
 
 
-def test_no_f_f_sheet_in_the_expanded_top_pdf_gallery():
+def test_f_f_sheet_in_the_expanded_top_pdf_gallery():
     from web.diagram_gallery import render_gallery
     t = TEMPLATE_REGISTRY["G2 Expanded Inlet Top"]
     names = [v["name"] for v in render_gallery(t.name, t.input_defaults())]
-    assert not any("F-F" in n for n in names)
-    assert "Section G-G (D72B)" in names and "Section H-H (D72B)" in names
+    # owner 2026-11-30: the export prints every cut the standard plan marks
+    for cut in ("C-C", "H-H", "G-G", "F-F"):
+        assert f"Section {cut} (D72B)" in names
 
 
 # -- 3. Type 16 H and K ----------------------------------------------------------

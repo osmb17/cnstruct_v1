@@ -24,10 +24,11 @@ export function readWorkspaceRoute(url: URL, fallback: AppMode = 'classic'): Wor
   return route
 }
 
-/** A tool that opens beside the workspaces (Front Desk). It is one more step
- *  in the browser's history, so Back and Forward treat it like a tool tab. */
-export type PanelRoute = 'frontdesk'
-const panels: PanelRoute[] = ['frontdesk']
+/** A page that opens beside the workspaces (Front Desk, Bar Entry, the job History). It
+ *  is one more step in the browser's history, so Back and Forward treat it
+ *  like a tool tab. */
+export type PanelRoute = 'frontdesk' | 'barentry' | 'history'
+const panels: PanelRoute[] = ['frontdesk', 'barentry', 'history']
 export function readPanelRoute(url: URL): PanelRoute | null {
   const p = url.searchParams.get('cnPanel')
   return panels.includes(p as PanelRoute) ? p as PanelRoute : null

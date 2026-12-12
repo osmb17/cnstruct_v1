@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { type Bar, type BarlistDoc, blankBar, emptyDoc } from './barModel'
+import { type Bar, type BarlistDoc, blankBar, emptyDoc, evaluateBar, standardsShapeId } from './barModel'
 import { PAGE, layoutDocument } from './layout'
 import { buildCsv, buildPdf } from './exporters'
-import type { Prim } from './barDrawing'
+import { type Prim, drawBar } from './barDrawing'
 
 const bar = (p: Partial<Bar>): Bar => ({ ...blankBar(), ...p })
 function sample(n = 0): BarlistDoc {
@@ -37,7 +37,9 @@ describe('page layout', () => {
     expect(t).toContain('NEEDS REVIEW')
     expect(t).toContain('INCOMPLETE')
     expect(t.some((s) => s.startsWith('est. '))).toBe(true)
-    expect(t).toContain('DRAFT: not approved for fabrication')
+    expect(t).toContain('DRAFT')
+    expect(t).toContain('Not approved for fabrication')
+    expect(t.some((s) => /^\d+ of \d+ bars? approved$/.test(s))).toBe(true)
     expect(t.some((s) => /estimated \(needs review\) not included/.test(s))).toBe(true)
   })
   it('a missing dimension is drawn dashed and labelled "?"', () => {
@@ -66,7 +68,8 @@ describe('page layout', () => {
     const l = layoutDocument(d)
     expect(l.approved).toBe(false)
     const t = texts(l.pages[0])
-    expect(t).toContain('DRAFT: not approved for fabrication')
+    expect(t).toContain('DRAFT')
+    expect(t).toContain('Not approved for fabrication')
     expect(t).toContain('NEEDS REVIEW')
     expect(l.totals.final).toBe(18.8)                        // the straight bar only
     expect(l.totals.estimated).toBe(5.68)
@@ -75,7 +78,7 @@ describe('page layout', () => {
     const d = sample(); d.bars = d.bars.slice(0, 1).map((b) => ({ ...b, approved: true }))
     const l = layoutDocument(d)
     expect(l.approved).toBe(true)
-    expect(texts(l.pages[0])).not.toContain('DRAFT: not approved for fabrication')
+    expect(l.pages.flatMap(texts).some((s) => /DRAFT|Not approved/.test(s))).toBe(false)
   })
 })
 
@@ -118,7 +121,9 @@ describe('CSV', () => {
     expect(rows[1][col('weight_lb')]).toBe('18.8')
     expect(rows[1][col('status')]).toBe('Validated')
     expect(rows[2][col('bend_deduction_in')]).toBe('2')
-    expect(rows[2][col('dim_B_in')]).toBe('29')
+    // 1'-0" legs: type 17, so each leg sits under the chart's letter (B, C, D; no A or G).
+    expect(rows[2][col('bend_type')]).toBe('17')
+    expect(['A', 'B', 'C', 'D', 'G'].map((k) => rows[2][col(`dim_${k}_in`)])).toEqual(['', '12', '29', '12', ''])
     expect(rows[2][col('cut_length_in')]).toBe('51')
     expect(rows[2][col('cut_plain_sum_in')]).toBe('53')
     expect(rows[2][col('cut_rule')]).toBe('NOT CONFIRMED: deduction or plain sum')
@@ -133,3 +138,39 @@ describe('CSV', () => {
     expect(rows[4][col('status')]).toBe('Incomplete')
   })
 })
+
+describe('Standards bend types on the sheet and in the CSV', () => {
+  const t13 = bar({ code: '4-60', qty: '6', operation: 'bend', shape: standardsShapeId('13'), dims: { B: '4-1 1/2', C: '1-3', K: '0-9' }, manualCut: '6-2' })
+  const spi = bar({ code: '4-60', qty: '1', operation: 'bend', shape: standardsShapeId('SPI'), dims: { A: '9-1', B: '1-6', C: '0-3', D: '2', E: '2', J: '38' }, manualCut: '55-0' })
+
+  it('draws a Standards type as its chart symbol, with only the values entered', () => {
+    const p = drawBar(evaluateBar(t13), { x: 0, y: 0, w: 200, h: 80 }, 12)
+    expect(p.some((x) => x.t === 'poly')).toBe(true)                       // the bar is drawn, not written out
+    expect(texts(p).sort()).toEqual(['0-9', '1-3', '4-1 1/2'])               // B, C, K; letters left blank print nothing
+    const hints = texts(drawBar(evaluateBar(t13), { x: 0, y: 0, w: 200, h: 80 }, 12, { hints: true }))
+    expect(hints).toEqual(expect.arrayContaining(['D', 'O', 'R']))           // the editor shows what is still to enter
+    expect(texts(drawBar(evaluateBar(spi), { x: 0, y: 0, w: 200, h: 80 }, 12))).toContain('40 turns'.replace('40', '38'))
+  })
+
+  it('prints the bend on the sheet as the chart names it', () => {
+    const d = sample()
+    d.bars = [t13, spi]
+    const all = texts(layoutDocument(d).pages.flat())
+    expect(all.some((t) => t.startsWith('Type 13'))).toBe(true)
+    expect(all.some((t) => t.startsWith('SPI'))).toBe(true)
+  })
+
+  it('keeps every lettered leg in the CSV, and spiral turns as counts', () => {
+    const d = sample()
+    d.bars = [t13, spi]
+    const rows = buildCsv(d, layoutDocument(d)).trim().split('\r\n').map((r) => r.split(','))
+    const col = (name: string) => rows[0].indexOf(name)
+    expect(rows[1][col('bend_type')]).toBe('13')
+    expect([rows[1][col('dim_B_in')], rows[1][col('dim_C_in')], rows[1][col('dim_K_in')]]).toEqual(['49.5', '15', '9'])
+    expect(rows[1][col('cut_source')]).toBe('manual')
+    expect(rows[1][col('status')]).toBe('Needs review')
+    expect(rows[2][col('turns')]).toBe('D=2 E=2 J=38')
+    expect(rows[2][col('dim_D_in')]).toBe('')                            // a turn count is never written as inches
+  })
+})
+

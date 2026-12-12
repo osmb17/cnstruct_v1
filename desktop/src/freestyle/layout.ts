@@ -7,7 +7,7 @@
 // pages; later pages carry a slim header so they hold more rows.
 import {
   type BarlistDoc, type EvaluatedBar, STATUS_LABEL, type Totals, UNIT_STATE_LABEL, evaluateBar, formatShop, formatWeight,
-  roundWeight, suggestMarks, totals, unitState,
+  roundWeight, shapeLabel, suggestMarks, totals, unitState,
 } from './barModel'
 import { type Prim, drawBar, printable, textWidth, wrapText } from './barDrawing'
 
@@ -45,16 +45,29 @@ function columnHeads(out: Prim[], y: number): void {
   h(COL.cut, 'CUT', { anchor: 'end' }); h(COL.weight, 'WEIGHT', { anchor: 'end' })
 }
 
-function fullHeader(doc: BarlistDoc, approved: boolean): Prim[] {
+/** Shown until every bar is approved (Dane's approve step, owner 2026-12-03:
+ *  keep it, make it clearer). A solid stamp plus how far along the list is. */
+export const DRAFT_TEXT = 'Not approved for fabrication'
+
+function draftStamp(out: Prim[], done: number, all: number): void {
+  const y = 77, h = 15, w = textWidth('DRAFT', 9.5, true) + 14
+  out.push({ t: 'rect', x: L, y, w, h, shade: 0 })
+  txt(out, L + w / 2, y + 10.8, 'DRAFT', 9.5, { bold: true, white: true, anchor: 'middle' })
+  txt(out, L + w + 8, y + 10.8, DRAFT_TEXT, 9.5, { bold: true })
+  const count = `${done} of ${all} ${all === 1 ? 'bar' : 'bars'} approved`
+  txt(out, L + w + 8 + textWidth(DRAFT_TEXT, 9.5, true) + 10, y + 10.8, count, 9, { gray: true })
+}
+
+function fullHeader(doc: BarlistDoc, approved: boolean, done: number, all: number): Prim[] {
   const j = doc.job
   const out: Prim[] = []
   txt(out, L, 56, 'VISTA STEEL', 22, { bold: true })
   txt(out, L + 1, 70, 'BARLIST', 9.5, { gray: true })
-  if (!approved) txt(out, L, 85, 'DRAFT: not approved for fabrication', 9.5, { bold: true })
+  if (!approved) draftStamp(out, done, all)
   // delivery block, top right (as on the hand barlists)
   const bx = 372
   const pairs: [string, string[]][] = [['Date', [j.date || '-']], ['Deliver to', wrapText(j.ship_to || '-', 10, R - bx - 52, 3)],
-    ['For', [j.customer || '-']]]
+    ['For', wrapText(j.customer || '-', 10, R - bx - 52, 2)]]
   if (j.detailer.trim()) pairs.push(['Detailer', [j.detailer]])
   if (j.reference.trim()) pairs.push(['Ref', [j.reference]])
   let y = 46
@@ -64,8 +77,12 @@ function fullHeader(doc: BarlistDoc, approved: boolean): Prim[] {
     y += 12.5 + (lines.length - 1) * 11.5
   }
   out.push({ t: 'line', x1: L, y1: 100, x2: R, y2: 100, w: 1.4 })
-  txt(out, L, 119, j.job_name || 'Untitled job', 14, { bold: true })
-  txt(out, R, 119, j.job_number ? `Job # ${j.job_number}` : '', 11, { anchor: 'end' })
+  // A long job name is cut to its room with "..." instead of printing over
+  // the Job # (owner 2026-11-25). Bold runs ~6% wider than wrapText measures.
+  const jobNo = j.job_number ? `Job # ${j.job_number}` : ''
+  const nameRoom = (R - L - (jobNo ? textWidth(jobNo, 11) + 18 : 0)) / 1.06
+  txt(out, L, 119, wrapText(j.job_name || 'Untitled job', 14, nameRoom, 1)[0] ?? '', 14, { bold: true })
+  txt(out, R, 119, jobNo, 11, { anchor: 'end' })
   columnHeads(out, FIRST_TOP - 21)
   return out
 }
@@ -73,7 +90,9 @@ function fullHeader(doc: BarlistDoc, approved: boolean): Prim[] {
 function slimHeader(doc: BarlistDoc): Prim[] {
   const out: Prim[] = []
   txt(out, L, 46, 'VISTA STEEL', 12, { bold: true })
-  txt(out, L + 92, 46, [doc.job.job_name, doc.job.job_number && `Job # ${doc.job.job_number}`].filter(Boolean).join('   '), 10)
+  const head = [doc.job.job_name, doc.job.job_number && `Job # ${doc.job.job_number}`].filter(Boolean).join('   ')
+  const room = R - L - 92 - textWidth('continued', 9) - 14
+  txt(out, L + 92, 46, textWidth(head, 10) <= room ? head : (wrapText(head, 10, room, 1)[0] ?? ''), 10)
   txt(out, R, 46, 'continued', 9, { anchor: 'end', gray: true })
   out.push({ t: 'line', x1: L, y1: 54, x2: R, y2: 54, w: 1 })
   columnHeads(out, NEXT_TOP - 21)
@@ -90,8 +109,7 @@ function row(e: EvaluatedBar, mark: string, y: number, h: number): Prim[] {
   txt(out, COL.qty, base, qty, 16, { bold: true })
   txt(out, COL.qty + Math.max(30, textWidth(qty, 16, true) + 8), base, e.size !== null ? `#${e.size}` : '#?', 16, { bold: true })
   // Shape, bend type, mark and (when not Grade 60) the grade, in one readable line.
-  const shape = e.spec.id === 'straight' ? 'Straight' : e.spec.id === 'ring' ? 'Hoop' : `${e.spec.id} bar`
-  const sub = [shape + (e.spec.bendType ? ` T${e.spec.bendType}` : ''), mark && `mk ${mark}`,
+  const sub = [shapeLabel(e.spec, e.bendType), mark && `mk ${mark}`,
     e.grade !== null && e.grade !== 60 && `Gr ${e.grade}`].filter(Boolean).join('  ')
   txt(out, COL.qty, base + 13, sub, 8.5)
   out.push(...drawBar(e, { x: COL.draw, y: y + 2, w: COL.drawW, h: h - 4 }, 12))
@@ -116,7 +134,7 @@ function row(e: EvaluatedBar, mark: string, y: number, h: number): Prim[] {
   return out
 }
 
-const rowHeight = (e: EvaluatedBar) => (e.spec.id === 'ring' ? ROW.ring : e.spec.id === 'straight' ? ROW.straight : ROW.bent)
+const rowHeight = (e: EvaluatedBar) => (e.spec.id === 'ring' || e.spec.standards ? ROW.ring : e.spec.id === 'straight' ? ROW.straight : ROW.bent)
 
 export function layoutDocument(doc: BarlistDoc, opts: { summary?: boolean; unitPages?: boolean; onlyUnit?: string | null } = {}): Layout {
   // onlyUnit prints one fabrication unit by itself: its bars, its totals, its approval state.
@@ -225,13 +243,15 @@ export function layoutDocument(doc: BarlistDoc, opts: { summary?: boolean; unitP
     block('Total (verified bars only)', { 'All bars': tot.final })
   }
 
-  const first = fullHeader(doc, approved)
+  const first = fullHeader(doc, approved, evals.filter((e) => e.status === 'approved').length, evals.length)
   const slim = slimHeader(doc)
   const pages = bodies.map((body, i) => {
     const head = i === 0 ? first : (opts.summary && i === bodies.length - 1 ? slim.filter((p) => p.t !== 'rect' && !(p.t === 'text' && p.size === 8 && p.gray)) : slim)
     const foot: Prim[] = []
     txt(foot, L, PAGE.h - 26, [doc.job.job_number, doc.job.job_name].filter(Boolean).join('  '), 9, { gray: true })
     txt(foot, R, PAGE.h - 26, `Page ${i + 1} of ${bodies.length}`, 9, { anchor: 'end', gray: true })
+    // every page says DRAFT, not just the first (pages get separated in the shop)
+    if (!approved) txt(foot, R - textWidth(`Page ${i + 1} of ${bodies.length}`, 9) - 12, PAGE.h - 26, 'DRAFT', 9, { anchor: 'end', bold: true })
     return [...head, ...body, ...foot]
   })
   return { pages, rows, rowPage: Object.fromEntries(rows.map((r) => [r.id, r.page])), evals, marks, totals: tot, approved }

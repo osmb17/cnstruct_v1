@@ -261,13 +261,8 @@ def make_release_xml(rows, params, template_name: str,
     line_items = SubElement(release, "LineItems")
 
     total_wgt = 0
-    from vistadetail.engine.schema import is_draft_row
-    drafts = [b for b in rows if is_draft_row(b)]
-    if drafts:
-        raise ReleaseWithheldError(
-            "Release blocked: DRAFT rows need engineering review before they go to the shop: "
-            + "; ".join(f"mark {b.mark} ({b.qty} × {b.size})" for b in drafts)
-            + ". Correct them in Review & Correct (strike and add the confirmed bar), then release.")
+    # DRAFT rows release like any other: exporting is the detailer's approval
+    # (owner, 2026-12-02). A withheld cut length still blocks: there is no number to send.
     held = [b for b in rows if b.length_withheld]
     if held:
         raise ReleaseWithheldError(
@@ -321,7 +316,8 @@ def make_release_xml(rows, params, template_name: str,
         # LineRemark is the placing note the shop reads off the ticket
         # ("#5@8 BOTT TRANSV" in the VT1946 golden) — that is our notes
         # column, not our mark, which is blank or a bare number on most rows.
-        remark = b.notes or b.mark
+        from vistadetail.engine.schema import export_text
+        remark = export_text(b.notes) or b.mark
         if remark:
             txt(item, "LineRemark", remark)
         txt(item, "Weight", weight)

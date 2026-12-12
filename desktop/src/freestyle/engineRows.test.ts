@@ -16,7 +16,7 @@ import { type Bar, blankBar, evaluateBar } from './barModel'
 
 interface Row { template: string; mark: string; size: string; qty: number; kind: 'straight' | 'L' | 'U'; legs_in: number[]; length_in: number; matches: boolean }
 const all = rows as Row[]
-const inches = (v: number) => String(v)                     // a bare number is inches
+const inches = (v: number) => `${v}"`                        // inches need the mark (a bare number is feet)
 const enter = (r: Row): Bar => ({
   ...blankBar(), code: `${r.size.slice(1)}-60`, qty: String(r.qty), operation: r.kind === 'straight' ? 'shear' : 'bend',
   shape: r.kind,

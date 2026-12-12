@@ -6102,7 +6102,7 @@ def _plan_std_g(fname: str, type_label: str, *, t_min: float = 6.0,
                              padl=_PLAN_PADL, padr=_PLAN_PADR)
 
 
-def _plan_g_sheet(gt: str, *, pipe: bool = True) -> bytes | None:
+def _plan_g_sheet(gt: str, *, pipe: bool = True, top: bool = False) -> bytes | None:
     """D72B PLAN, TYPE G1 / G3 / G5 / G6, drawn from the Caltrans sheet's own
     linework (web/d72b_plan_g_trace.py; plan-view trial 2026-11-13, replacing
     the label overlays on the traced g*drawing.png bases). Live: T (four
@@ -6114,7 +6114,9 @@ def _plan_g_sheet(gt: str, *, pipe: bool = True) -> bytes | None:
     from web.d72b_plan_g_trace import PLANS
     TR = PLANS[gt]
     t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 6.0)))
-    H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 6.5)) * 12.0)
+    # a Top (owner 2026-11-25, G5 Inlet Top) reads the top's own height
+    h_field = "wall_height_ft" if top else "y_dim_ft"
+    H = _in8(float(_LIVE_PARAMS.get(h_field, 2.0 if top else 6.5)) * 12.0)
     T = _in8(t_in)
     XLO, XLI, XRI, XRO = TR["x"]
     YTO, YTI, YBI, YBO = TR["y"]
@@ -6138,7 +6140,7 @@ def _plan_g_sheet(gt: str, *, pipe: bool = True) -> bytes | None:
     fig, ax = _pl_setup((x1 - x0 + 70) * K, (y1 - y0 + 32 + top_pad) * K, title)
     ax.set_xlim((x0 - 28) * K, (x1 + 42) * K); ax.set_ylim((y1 + 24) * K, (y0 - top_pad - 8) * K)
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
-    hs_h = _hs("y_dim_ft", label="H (depth)")
+    hs_h = _hs(h_field, label="H (top height)" if top else "H (depth)")
     # -- concrete tint, then the sheet's linework ------------------------------------
     _pl_fill(ax, [P(XLO, YTO), P(XRO, YTO), P(XRO, YBO), P(XLO, YBO)])
     _pl_fill(ax, [P(XLI, YTI), P(XRI, YTI), P(XRI, YBI), P(XLI, YBI)], color="white", z=1.5)
@@ -9598,7 +9600,8 @@ _G_SECT = {
                stub_x=None, band=300.0, bars=(681.17, 722.37),
                dots=(680.09, 271.10, 723.44, 267.06), mat=(343.59, 342.51),
                h_ext=(748.01, (264.05, 337.90, 349.14)), out=(739.3, 322.8, 333.9, '6"'),
-               tags=dict(wall_upper=("L", 1), wall_right=("Rline", "mid"), floor=("matR",), floor_across=("matrun",))),
+               tags=dict(wall_upper=("L", 1), wall_lower=("L", -1), wall_right=("Rline", "mid"),
+                         floor=("matR",), floor_across=("matrun",))),
 }
 
 
@@ -12486,14 +12489,14 @@ _G2_TOP_CC_ZONES = {
 
 
 # The Top is the same box (Waldo 2026-09-25), so it shares the Expanded
-# sections -- except F-F. Dane, 2026-11-10: H-H applies to both Tops, G-G to
-# the Expanded Top only, and F-F applies to both but needs NO shop drawing.
-# The F-F renderer is untouched; putting the page back is re-adding
-#   ("Section F-F (D72B)", _exp_top_page(_sect_g2_expanded_sheet)),
+# sections. Dane, 2026-11-10: H-H on both Tops, G-G on the Expanded Top only.
+# F-F was dropped then ("no shop drawing") and put back 2026-11-30 (owner):
+# the export prints every cut the standard plan marks (C, H, G, F).
 _SECTION_VIEW_FN["G2 Expanded Inlet Top"] = [
     ("Section C-C (D72B)", _exp_top_page(_sect_g2_cc_sheet, top=True)),
     ("Section H-H (D72B)", _exp_top_page(_sect_hh_sheet)),
     ("Section G-G (D72B)", _exp_top_page(_sect_g_gg_sheet)),
+    ("Section F-F (D72B)", _exp_top_page(_sect_g2_expanded_sheet)),
 ]
 
 # G2 Inlet Top is the same box as G2 Inlet (Waldo 2026-09-28), so it gets the
@@ -12606,6 +12609,8 @@ _PLAN_VIEW_FN: dict[str, callable] = {
     "G1 Inlet":          _plan_g1,
     "G3 Inlet":          _plan_g3,
     "G5 Inlet":          _plan_g5,
+    # owner 2026-11-25: the G5 Top shows the whole unit's D72B plan too
+    "G5 Inlet Top":      lambda: _plan_g_sheet("G5", top=True),
     "G6 Inlet":          _plan_g6,
     # The G2 Standard Plan page (the traced D72B plan with the two grate
     # stubs) is parked, not deleted: it draws no reinforcement and reads as

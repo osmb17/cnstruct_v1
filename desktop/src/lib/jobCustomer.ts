@@ -14,6 +14,16 @@ export function recallCustomer(project: string, jobNumber: string): JobCustomer 
   } catch { return { customer: '', shipTo: '' } }
 }
 
+/** Fill the customer from where the job came from (a Front Desk order) ONLY
+ *  when nothing is remembered yet: a name a person typed is never replaced. */
+export function seedCustomer(project: string, jobNumber: string, customer: string): void {
+  const name = customer.trim()
+  if (!name) return
+  const now = recallCustomer(project, jobNumber)
+  if (now.customer.trim()) return
+  rememberCustomer(project, jobNumber, { customer: name, shipTo: now.shipTo })
+}
+
 export function rememberCustomer(project: string, jobNumber: string, who: JobCustomer): void {
   try { localStorage.setItem(customerKey(project, jobNumber), JSON.stringify(who)) } catch { /* not kept */ }
 }

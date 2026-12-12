@@ -103,6 +103,10 @@ def make_requirement(size, per_side, long_run_in, short_run_in, continuity=CONT_
     return EdgeRequirement(str(size), int(per_side), float(long_run_in), float(short_run_in), cont, r, prov)
 
 
+CORNER_LEG_MISSING_FLAG = ("DRAFT - corner L leg length not entered: the corner bar is only its two "
+                           "legs, so its length shows 0 until the corner leg is entered")
+
+
 def _return_flag(req: EdgeRequirement) -> str:
     if req.return_in is None:
         return "corner return / lap length not supplied: returns left blank, length shown is the run only"
@@ -138,8 +142,12 @@ def fabricate(req: EdgeRequirement, form: str) -> list[EdgePiece]:
         if form == FORM_CORNER_L:
             r = req.return_in
             if r is None:
-                pieces.append(EdgePiece("corner", 4 * req.per_side, "L", "8", 0.0, None, None, None,
-                                        f"{intent}; corner L bars, legs unresolved", _return_flag(req)))
+                # The corner bar is only its two legs, so with no leg entered
+                # there is nothing to measure: length 0. Owner 2026-12-08: flag
+                # it as DRAFT so the 0 can't pass as a real cut length.
+                pieces.append(EdgePiece("corner", 4 * req.per_side, "L", "1", 0.0, None, None, None,
+                                        f"{intent}; corner L bars, legs unresolved",
+                                        CORNER_LEG_MISSING_FLAG))
             else:
                 geo = _bent(req.size, r, 1, req)
                 pieces.append(EdgePiece("corner", 4 * req.per_side, geo.shape, geo.bend_type, geo.length_in,

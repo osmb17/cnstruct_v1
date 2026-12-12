@@ -377,7 +377,7 @@ class TestGInletMerge:
         """An unknown type must fail loudly (a 422 at the API), not silently
         generate some other type's barlist."""
         from vistadetail.engine.templates import TEMPLATE_REGISTRY
-        with pytest.raises(ValueError, match="inlet_type"):
+        with pytest.raises(ValueError, match="Inlet Type"):
             self._rows(TEMPLATE_REGISTRY["G Inlet"],
                        dict(self._CASES["G1"], inlet_type="G9"))
 

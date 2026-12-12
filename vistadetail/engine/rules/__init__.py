@@ -157,6 +157,9 @@ from vistadetail.engine.rules.caltrans_ret_wall_rules import (
     rule_ct_rw_dowels,
     rule_ct_rw_shear_key,
     rule_ct_rw_e_bars,
+    rule_ct_rw_sheet_wall,
+    rule_ct_rw_sheet_footing,
+    rule_ct_rw_sheet_supports,
     rule_validate_ct_rw,
 )
 from vistadetail.engine.rules.wingwall_rules import (
@@ -414,6 +417,9 @@ RULE_REGISTRY: dict = {
     "rule_ct_rw_dowels":             rule_ct_rw_dowels,
     "rule_ct_rw_shear_key":          rule_ct_rw_shear_key,
     "rule_ct_rw_e_bars":             rule_ct_rw_e_bars,
+    "rule_ct_rw_sheet_wall":         rule_ct_rw_sheet_wall,
+    "rule_ct_rw_sheet_footing":      rule_ct_rw_sheet_footing,
+    "rule_ct_rw_sheet_supports":     rule_ct_rw_sheet_supports,
     "rule_validate_ct_rw":           rule_validate_ct_rw,
     # Unified Wingwall (Types A-E). A/B/C = stem + footing only (gold-derived);
     # D/E = D85 slab-founded (unchanged).

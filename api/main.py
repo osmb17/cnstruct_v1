@@ -1177,7 +1177,9 @@ def read_tag_photo(req: ReadTagRequest) -> dict[str, Any]:
     actually need it. Deliberately ONE image per call — batching would bill for
     tags that were already read for free, and one bad photo would spoil the rest.
 
-    Inherits the Pro gate and the heavy rate limit from the /api/cut-plan prefix.
+    Protected by the app-wide sign-in check (every /api route but the public
+    ones needs a signed-in user) and the heavy rate limit on the /api/cut-plan
+    prefix. There is no separate Pro gate on this route.
     """
     from api.tag_vision import TagVisionError, read_tag
 
@@ -1793,14 +1795,9 @@ def _approval_blockers(bars) -> str:
     form (L or U) blocks approval. Its legs cannot be read without the form,
     so it must not be released on a flag alone. Every other review flag stays
     advisory, and export is never blocked (the flag rides on the export).
-    The rows are never changed here.
+    DRAFT rows approve too: the detailer approving is the sign-off (owner,
+    2026-12-02), same as exporting. The rows are never changed here.
     """
-    from vistadetail.engine.schema import is_draft_row
-    drafts = sorted({(b.mark or "").strip() or "(no mark)" for b in bars if is_draft_row(b)})
-    if drafts:
-        return (f"Approval blocked: DRAFT row(s) {', '.join(drafts)} need engineering review "
-                "(unverified geometry or quantity). In Review & Correct, strike each DRAFT row "
-                "and add the confirmed bar, then approve again.")
     marks = sorted({(b.mark or "").strip() or "(no mark)" for b in bars
                     if TYPE17_FORM_UNKNOWN in (b.review_flag or "")})
     if not marks:

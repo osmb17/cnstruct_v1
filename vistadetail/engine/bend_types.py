@@ -69,7 +69,7 @@ BEND_TYPE_DIMS: dict[str, list[str]] = {
     #       Angled/tapered bar with hook end: B=left vert leg, J/A=hook detail,
     #       C=top horiz, D=right vert leg, H=shorter vert at right, K=horiz at base,
     #       E=bottom tail. NO G column.
-    "13": ["B", "C", "K", "O", "R"],
+    "13": ["B", "C", "D", "K", "O", "R"],
     #       2-leg 90° L-bend with hook foot (Dane Rios, 2026-06-28 — adds C dim,
     #       supersedes the 2026-06-26 4-dim note and the earlier 8-dim guess).
     #       B=long sloped leg up the battered stem,
@@ -323,7 +323,7 @@ BEND_TYPE_DESC: dict[str, str] = {
     "10": "D-shape half-circle hoop (A, B, C, R, O)",
     "11": "L/hook bar (A, B, C, D, R, J, O) — NO G column",
     "12": "Angled/tapered bar with hook end (A, B, C, D, E, K, H, J) — NO G column",
-    "13": "2-leg 90° L-bend with hook foot (B, C, K, O, R) — B=long sloped leg up battered stem, C=90° hook foot into footing (1'-3\" fixed for R=9\"), K=batter offset at top of bar (height-dependent), O=overall out-to-out cut length, R=9\" inside bend radius",
+    "13": "2-leg 90° L-bend with hook foot (B, C, D, K, O, R) — B=long sloped leg up battered stem, C=90° hook foot into footing (1'-3\" fixed for R=9\"), D=horizontal reach of the foot (retaining wall shop sheets), K=batter offset at top of bar (height-dependent), O=overall out-to-out cut length, R=9\" inside bend radius",
     "0":  "Custom detail (G-inlet curb splice dowel) — A is the live vertical "
           "leg; the 2\" cover, 2\" offset and 6\" diagonal are fixed on the sheet",
     "0B": "Custom detail (G-inlet curb splice dowel, curved curb face) — same "
@@ -695,3 +695,54 @@ def dane_bend_type_review(bar) -> str | None:
                     "deduction, unlike the deducted type 17 U-bars")
         return _ABC_U_REVIEW.format(length_note=note)
     return None
+
+
+# ---------------------------------------------------------------------------
+# Bend types Dane's 2026-12-06 "North Star" note leaves open (flags only).
+#
+# Dane: train from the bending chart, which bend each structure takes; retaining
+# wall vertical steel "typically requires a right-angle bend, such as a Type 11
+# bend or a Type 17 configuration with only one leg, depending on the design".
+# He did not say which design takes which, so these rows keep what they print
+# today and carry a review reason. No bend type, letter, length or quantity
+# moves here. Keyed by (source_rule, the rule's own mark), read before the
+# numeric marks are assigned.
+# ---------------------------------------------------------------------------
+
+_RW_C_BAR_13 = (
+    "retaining wall back-face c-bar written Type 13 (detailer's B3-1A c-bar "
+    "drawing); Dane 12-06: RW verticals take a right angle, Type 11 or a "
+    "one-leg 17 depending on the design -- confirm which this wall takes")
+
+_RW_C_BAR_STRAIGHT = (
+    "retaining wall c-bar prints straight; Dane 12-06: RW verticals take a "
+    "right angle, Type 11 or a one-leg 17 depending on the design -- bend not "
+    "modelled, confirm against his B3-1B barlist")
+
+_RW_FOOTING_HOOK = (
+    "notes call an 18\" hook but the row prints straight (no bend type) -- "
+    "confirm the bend against Dane's B3-1B barlist")
+
+NORTH_STAR_BEND_REVIEW: dict[tuple[str, str], str] = {
+    # Retaining Wall Type 1, case 1 (B3-1A shop-sheet model)
+    ("rule_ct_rw_sheet_wall", "CW1"): _RW_C_BAR_13,
+    # Retaining Wall Type 1, cases 2 and 3 (B3-1B / B3-1C table model)
+    ("rule_ct_rw_stem_vert", "CW1"): _RW_C_BAR_STRAIGHT,
+    ("rule_ct_rw_stem_vert", "CW1S"): _RW_C_BAR_STRAIGHT,
+    ("rule_ct_rw_toe_heel", "CW4"): _RW_FOOTING_HOOK,
+    ("rule_ct_rw_toe_heel", "CW4T"): _RW_FOOTING_HOOK,
+    ("rule_ct_rw_toe_heel", "D"): _RW_FOOTING_HOOK,
+    # Box Culvert Wingwall A/B/C: the stem is RW Type 1 (D84 Note 1)
+    ("rule_ww_abc_verticals", "WV2"): _RW_C_BAR_13,
+}
+
+
+def north_star_bend_review(bar) -> str | None:
+    """The open bend-type question for *bar* from Dane's 12-06 note, or None.
+
+    Call before numeric marks replace the rule's own mark. The box culvert
+    field-bent b-bar is not here: it stays type 8 (owner 2026-12-08, #139).
+    """
+    rule = (getattr(bar, "source_rule", "") or "").strip()
+    mark = (getattr(bar, "rule_mark", "") or getattr(bar, "mark", "") or "").strip()
+    return NORTH_STAR_BEND_REVIEW.get((rule, mark))

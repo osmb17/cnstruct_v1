@@ -2,7 +2,7 @@ import { PRO_SONNET_TEST_MODEL } from '../proApi'
 
 const LABELS: Record<string, string> = {
   'claude-opus-5-5': 'Claude Opus 5.5',
-  'claude-sonnet-4-5-20250929': 'Claude Sonnet 4.5',
+  'claude-sonnet-5-5': 'Claude Sonnet 5.5',
 }
 
 /**

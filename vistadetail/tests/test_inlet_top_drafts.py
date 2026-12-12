@@ -121,10 +121,14 @@ def test_short_top_clamps_the_band_to_the_wall(label):
 
 
 @pytest.mark.parametrize("label", LABELS)
-def test_verticals_are_withheld_until_the_lap_is_entered(label):
-    bars, log = _top(label)
-    assert "VB" not in bars
-    assert "Verticals NOT generated" in log
+def test_verticals_default_to_the_g2_top_lap(label):
+    """No lap entered: the G2 Inlet Top's grate-side vertical, straight
+    H + 1'-0" (owner, 2026-11-22: build the tops like the G2 top)."""
+    bars, log = _top(label, wall_height_ft=2.0)
+    vb = bars["VB"]
+    assert vb.shape == "Str" and vb.length_in == 24.0 + 12.0
+    assert is_draft_row(vb) and "G2 Inlet Top" in vb.review_flag
+    assert "NOT generated" not in log
 
 
 @pytest.mark.parametrize("label", LABELS)
@@ -153,10 +157,11 @@ def test_quantities_scale_with_number_of_tops(label):
 
 
 @pytest.mark.parametrize("label", LABELS)
-def test_drafts_cannot_be_approved(label):
+def test_drafts_can_be_approved(label):
     from api.main import _approval_blockers
     t = TEMPLATE_REGISTRY[f"{label} Inlet Top"]
     with contextlib.redirect_stdout(io.StringIO()):
         bars = generate_barlist(t, t.input_defaults(), ReasoningLogger(sheet=None),
                                 call_ai=False)
-    assert _approval_blockers(bars).startswith("Approval blocked: DRAFT row(s)")
+    assert any(is_draft_row(b) for b in bars)
+    assert _approval_blockers(bars) == ""          # owner 2026-12-02: approving is the sign-off

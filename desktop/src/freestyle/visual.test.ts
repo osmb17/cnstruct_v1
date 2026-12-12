@@ -150,7 +150,7 @@ describe('fabrication units', () => {
     const approvedSheet = layoutDocument(frozen, { onlyUnit: 'DI-1' })
     expect(approvedSheet.approved).toBe(true)
     expect(texts(approvedSheet.pages[0]).some((t) => t.startsWith('APPROVED 2026-11-19 by tester'))).toBe(true)
-    expect(texts(approvedSheet.pages[0])).not.toContain('DRAFT: not approved for fabrication')
+    expect(approvedSheet.pages.flatMap(texts).some((s) => /DRAFT|Not approved/.test(s))).toBe(false)
     expect(approvedSheet.pages.flatMap(texts).some((t) => /DI-2|DI-4A|Loose bars/.test(t))).toBe(false)   // one unit, nothing else
     const pdfBefore = buildPdf(approvedSheet, 'DI-1')
 

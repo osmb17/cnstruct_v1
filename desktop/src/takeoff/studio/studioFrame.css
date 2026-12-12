@@ -1,0 +1,213 @@
+/* The Takeoff job frame in PDF Studio's own look (owner 2026-11-28).
+   Every colour and size is PDF Studio's: bundle 2026.48.2, Default theme
+   (assets/index-*.css) plus the cnstruct skin (markup-host/skin/cnstruct-skin.css).
+   The comment names the source variable or rule, so a bundle upgrade can be
+   checked value by value ("ours" = layout of our own, nothing to check).
+   No shadows, no pills: flat, square, 1px lines. */
+.studio-frame {
+  --sf-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Ubuntu, Cantarell,
+    "Helvetica Neue", Arial, sans-serif;                 /* --ui-font */
+  --sf-bg: #36363E;                                      /* --theme-ribbon-content-bg */
+  --sf-content: #2E2E36;                                 /* --theme-content-bg */
+  --sf-text: #FAFAF9;                                    /* --theme-text */
+  --sf-text-2: rgba(250, 250, 249, .6);                  /* --theme-ribbon-text */
+  --sf-border: rgba(250, 250, 249, .12);                 /* skin --theme-ribbon-border */
+  --sf-group-border: rgba(250, 250, 249, .15);           /* --theme-ribbon-group-border */
+  --sf-group-label: rgba(250, 250, 249, .6);             /* skin --theme-ribbon-group-label */
+  --sf-btn-hover: rgba(111, 168, 220, .15);              /* skin --theme-ribbon-btn-hover */
+  --sf-btn-hover-border: rgba(111, 168, 220, .3);        /* skin --theme-ribbon-btn-hover-border */
+  --sf-btn-active-bg: rgba(111, 168, 220, .2);           /* skin --theme-ribbon-btn-active-bg */
+  --sf-btn-active-border: rgba(111, 168, 220, .4);       /* skin --theme-ribbon-btn-active-border */
+  --sf-btn-active-text: #6fa8dc;                         /* skin --theme-ribbon-btn-active-text */
+  --sf-notif-bg: rgba(111, 168, 220, .15);               /* skin --theme-notifbar-bg */
+  --sf-notif-border: rgba(111, 168, 220, .3);            /* skin --theme-notifbar-border */
+  font-family: var(--sf-font);
+  color: var(--sf-text);
+  background: var(--sf-bg);
+  border: 1px solid var(--sf-border);
+  margin-bottom: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The ribbon row: .ribbon-content (padding 4px 8px 0 2px), one row of groups. */
+.sf-ribbon {
+  display: flex;
+  align-items: stretch;
+  height: 80px;                                        /* .ribbon-content is 94px; two-line labels fit in 80 */
+  padding: 4px 8px 0 2px;
+  background: var(--sf-bg);
+}
+.studio-frame.has-body .sf-ribbon { border-bottom: 1px solid var(--sf-border); }
+
+/* .ribbon-group / .ribbon-group-content / .ribbon-group-label */
+.sf-group {
+  display: flex;
+  flex-direction: column;
+  padding: 0 6px;
+  border-right: 1px solid var(--sf-group-border);
+  min-width: 50px;
+}
+.sf-group-content { display: flex; gap: 1px; align-items: flex-start; flex: 1; padding: 1px 0; }
+.sf-group-label {
+  font-size: 9px;
+  color: var(--sf-group-label);
+  text-align: center;
+  font-weight: 500;
+  padding: 2px 0;
+  margin-top: auto;
+  white-space: nowrap;
+  text-transform: uppercase;
+  letter-spacing: .3px;
+}
+
+/* .ribbon-btn: icon over label, transparent until hovered, 2px corners. */
+.sf-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1px;
+  padding: 3px 3px 1px;
+  min-width: 44px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  color: var(--sf-text-2);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.sf-btn:hover { background: var(--sf-btn-hover); border-color: var(--sf-btn-hover-border); color: var(--sf-text); }
+/* .ribbon-btn.active: the one main action of the moment. */
+.sf-btn.is-primary { background: var(--sf-btn-active-bg); border-color: var(--sf-btn-active-border); color: var(--sf-btn-active-text); }
+.sf-btn.is-primary .sf-label { font-weight: 500; }
+.sf-btn:disabled { opacity: .4; pointer-events: none; }                     /* .ribbon-btn:disabled */
+.sf-btn:focus-visible { outline: 1px solid var(--sf-btn-active-text); outline-offset: -1px; }
+.sf-ico { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.sf-ico svg { width: 22px; height: 22px; }
+.sf-label {                                                          /* .ribbon-btn-label */
+  font-size: 10px; line-height: 1.15; text-align: center; max-width: 64px;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+
+/* .ribbon-btn.small, stacked: secondary actions. */
+.sf-stack { display: flex; flex-direction: column; gap: 1px; }
+.sf-btn.small {
+  flex-direction: row;
+  justify-content: flex-start;
+  min-width: 92px;
+  height: 22px;
+  padding: 2px 8px 2px 4px;
+  gap: 6px;
+  border-radius: 1px;
+}
+.sf-btn.small .sf-ico { width: 16px; height: 16px; }
+.sf-btn.small .sf-ico svg { width: 14px; height: 14px; }
+.sf-btn.small .sf-label { font-size: 11px; text-align: left; max-width: none; white-space: nowrap; }
+
+/* The job group: what is open, and where it stands. */
+.sf-job { min-width: 250px; max-width: 460px; flex-shrink: 1; }
+.sf-job-content { display: flex; align-items: center; gap: 8px; flex: 1; padding: 0 4px 0 2px; min-width: 0; }
+.sf-job .sf-ico { color: var(--sf-text-2); }
+.sf-job-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sf-job-name {
+  font-size: 12px; font-weight: 600; color: var(--sf-text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sf-job-sub { font-size: 10px; color: var(--sf-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-tag {
+  align-self: flex-start;
+  padding: 1px 6px;
+  font-size: 10px;
+  line-height: 14px;
+  border: 1px solid var(--sf-border);
+  border-radius: 1px;
+  color: var(--sf-text-2);
+  white-space: nowrap;
+}
+.sf-tag.is-ready, .sf-tag.is-busy { border-color: var(--sf-btn-active-border); background: var(--sf-btn-active-bg); color: var(--sf-btn-active-text); }
+.sf-tag.is-busy { border-style: dashed; }
+.sf-tag.is-done { color: var(--sf-text); }
+
+/* Right end: what PDF Studio last said, like its own status line. */
+.sf-status {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 0 6px 12px 16px;
+  font-size: 11px;
+  color: var(--sf-text-2);
+  text-align: right;
+}
+.sf-status strong { color: var(--sf-text); font-weight: 500; }
+
+/* .notification-bar look for errors inside the frame. */
+.sf-notif {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  font-size: 12px;
+  background: var(--sf-notif-bg);
+  border-bottom: 1px solid var(--sf-notif-border);
+}
+.sf-notif .sf-btn.small { min-width: 0; margin-left: auto; }
+
+.sf-body { background: var(--sf-content); }
+
+/* PDF Studio itself. Ours: the frame takes the rest of the window under the app's bars and this ribbon. */
+.sf-studio { display: flex; flex-direction: column; height: calc(100vh - 190px); min-height: 520px; }
+.sf-studio-frame { display: block; flex: 1; min-height: 0; width: 100%; border: 0; }
+/* The licence line under the frame, like the app's own status bar text. */
+.sf-credit {
+  display: flex;
+  gap: 12px;
+  padding: 3px 10px;
+  font-size: 10px;                                     /* .ribbon-btn-label */
+  color: var(--sf-text-2);
+  border-top: 1px solid var(--sf-border);
+}
+.sf-credit a { color: var(--sf-btn-active-text); text-decoration: none; }
+.sf-credit a:hover { text-decoration: underline; }
+/* Opening, not set up, could not open: one plain line where PDF Studio would be. */
+.sf-message { margin: 0; padding: 18px 12px; font-size: 12px; color: var(--sf-text-2); }
+.sf-message .sf-btn.small { display: inline-flex; min-width: 0; vertical-align: middle; }
+
+/* Zoom check: the sheet picture over the window, read only. Ours: layout. */
+.sf-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: var(--sf-content);
+}
+.sf-zoom-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  font-size: 12px;                                     /* .sf-job-name */
+  background: var(--sf-bg);
+  border-bottom: 1px solid var(--sf-border);
+}
+.sf-zoom-bar .sf-btn.small { min-width: 0; }
+.sf-zoom-title { font-weight: 600; color: var(--sf-text); }
+.sf-zoom-note { color: var(--sf-text-2); margin-right: auto; }
+.sf-zoom-body { flex: 1; min-height: 0; overflow: auto; padding: 8px; }
+.sf-zoom-body .plan-canvas { height: calc(100vh - 70px); min-height: 0; }
+
+/* Full Screen (ours): the frame fills the window, or the screen when the
+   browser's full screen is on; PDF Studio takes everything under the ribbon. */
+.studio-frame.is-full {
+  position: fixed; inset: 0; z-index: 1000; margin: 0; border: 0;
+  display: flex; flex-direction: column;
+}
+.studio-frame.is-full:fullscreen { width: 100vw; height: 100vh; }
+.studio-frame.is-full:-webkit-full-screen { width: 100vw; height: 100vh; }
+.studio-frame.is-full .sf-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.studio-frame.is-full .sf-studio { flex: 1; height: auto; min-height: 0; }

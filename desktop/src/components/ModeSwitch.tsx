@@ -10,7 +10,11 @@ export type AppMode = 'classic' | 'pro' | 'cuts'
 /** A tool that opens over the workspace instead of switching it (Front Desk,
  *  and Bar Entry once its pilot is released). The caller decides who
  *  sees it: pass a launcher only to people allowed to open that tool. */
-export interface ToolLauncher { id: string; label: string; short?: string; title: string; onOpen: () => void; active?: boolean }
+export interface ToolLauncher {
+  id: string; label: string; short?: string; title: string; onOpen: () => void; active?: boolean
+  /** Something about this tool needs attention: a red dot, and the words as its title. */
+  alert?: string
+}
 
 interface Props {
   mode: AppMode
@@ -51,10 +55,12 @@ export default function ModeSwitch({ mode, onChange, launchers = [] }: Props) {
         ))}
       </div>
       {launchers.map((l) => (
-        <button key={l.id} type="button" aria-label={l.label} title={l.title}
+        <button key={l.id} type="button" aria-label={l.alert ? `${l.label}: ${l.alert}` : l.label}
+          title={l.alert ?? l.title}
           aria-pressed={l.active ? true : undefined}
           className={`mode-switch-btn mode-switch-launch${l.active ? ' is-active' : ''}`} onClick={l.onOpen}>
           <Label label={l.label} short={l.short} />
+          {l.alert && <span className="mode-switch-alert" aria-hidden="true" />}
         </button>
       ))}
     </nav>
