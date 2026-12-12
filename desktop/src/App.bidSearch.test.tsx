@@ -233,13 +233,20 @@ const OPP = {
   review: { status: 'new', updated_at: null }, updated_since_review: false, changes_since_review: [],
   official_url: 'https://cdotprod.service-now.com/cc?id=cc_advertisement_details&ad_id=05-1K6804&active=true',
   official_url_kind: 'advertisement', sources: [],
+  location: null, distance_miles: null, within_radius: null,
+  links: {
+    official: { url: 'https://cdotprod.service-now.com/cc?id=cc_advertisement_details&ad_id=05-1K6804&active=true',
+                kind: 'advertisement', label: 'official advertisement', is_project_page: true, platforms: [] },
+    official_missing_reason: '', sources: [], documents: [],
+  },
 }
 
 describe('Bid Search (top bar)', () => {
   beforeEach(() => {
     bids.listOpportunities.mockResolvedValue({
       opportunities: [OPP], counties: ['San Luis Obispo'],
-      counts: { new: 1, reviewed: 0, interested: 0, not_interested: 0, all: 1 },
+      counts: { new: 1, reviewed: 0, interested: 0, not_interested: 0, all: 1, excluded: 0, location_unknown: 1 },
+      origin: null, default_origin_zip: '93101', default_radius_miles: 60,
     })
     bids.setReview.mockResolvedValue(undefined)
   })

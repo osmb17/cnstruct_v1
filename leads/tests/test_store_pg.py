@@ -347,3 +347,41 @@ def test_verified_contractor_shows_on_dashboard(conn):
     assert (c["name"], c["role_label"], c["relationship"], c["observed_at"]) == \
         ("GRANITE CONSTRUCTION COMPANY", "Plan holder", "Existing customer", "2026-10-12")
     assert v["priority"]["label"] == "High"
+
+
+def test_posting_link_and_documents_survive_ingestion_and_the_read_model(conn):
+    """A->storage->API path for priority A: the agency's own URL and its
+    document locators come back out of Postgres intact, and the lead is
+    located from the city its title names."""
+    from leads import dashboard, store
+    detail = "https://vendors.planetbids.com/portal/45299/bo/bo-detail/146575"
+    store.save(conn, _bid(
+        agency="goleta", bid_number="PW 26-01", title="Storm drain repair in Goleta",
+        detail_url=detail, source_url="https://vendors.planetbids.com/portal/45299/bo/bo-search",
+        documents=[{"name": "Specifications", "url": "https://example.invalid/specs.pdf"},
+                   {"name": "Broken", "url": "/relative/plan.pdf"}],
+        raw={"platform": "planetbids", "source_key": "goleta", "facts": {}}), "goleta")
+    conn.commit()
+
+    (row,) = dashboard.fetch(conn, "dane")
+    view = dashboard.build(row, today=date(2026, 10, 22))
+    assert view["links"]["official"]["url"] == detail
+    assert view["links"]["official"]["kind"] == "posting"
+    assert [d["url"] for d in view["links"]["documents"]] == ["https://example.invalid/specs.pdf"]
+    assert view["location"]["label"] == "Goleta, Santa Barbara County"
+    assert view["location"]["is_project_site"] is True
+
+
+def test_a_stored_lead_without_a_link_reports_none_rather_than_a_guess(conn):
+    from leads import dashboard, store
+    store.save(conn, _bid(agency="goleta", bid_number="PW 26-02", detail_url="https://x.invalid/d",
+                          source_url="", documents=[],
+                          raw={"platform": "planetbids", "source_key": "goleta", "facts": {}}), "goleta")
+    conn.commit()
+    with conn.cursor() as cur:               # the portal later publishes a broken link
+        cur.execute("UPDATE bid_leads SET detail_url = %s", ("/bo/bo-detail/1",))
+    conn.commit()
+    (row,) = dashboard.fetch(conn, "dane")
+    view = dashboard.build(row, today=date(2026, 10, 22))
+    assert view["links"]["official"] is None and view["official_url"] == ""
+    assert "not a valid web address" in view["links"]["official_missing_reason"]
