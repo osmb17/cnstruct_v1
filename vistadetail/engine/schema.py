@@ -9,6 +9,7 @@ Params     — validated, typed parameter bundle passed to rule functions
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -20,6 +21,24 @@ from typing import Any
 BAR_SIZES = ["#3", "#4", "#5", "#6", "#7", "#8", "#9", "#10", "#11"]
 
 HOOK_TYPES = ["std_90", "std_180", "none"]
+
+
+# Feet typed as a rounded decimal (5.667 for 5'-8") is 68.004", and that
+# 0.004" was enough to push some ceil() counts up by one bar. Owner
+# 2026-12-08: the engine must never change a count on its own from that
+# noise. A feet value within SNAP_TOL_IN of a 1/16" mark is snapped to it;
+# anything farther off is a real dimension and is left alone.
+SNAP_STEP_IN = 1.0 / 16.0
+SNAP_TOL_IN = 0.01
+
+
+def snap_feet(ft: float) -> float:
+    """Feet value with typed-decimal noise removed (see SNAP_TOL_IN)."""
+    inches = ft * 12.0
+    nearest = round(inches / SNAP_STEP_IN) * SNAP_STEP_IN
+    if abs(inches - nearest) <= SNAP_TOL_IN:
+        return nearest / 12.0
+    return ft
 
 
 # ---------------------------------------------------------------------------
@@ -61,7 +80,8 @@ class InputField:
             # String choices are strict — e.g. bar size, grate type, plan type, yes/no
             if str(value) not in self.choices:
                 raise ValueError(
-                    f"{self.name}: '{value}' not in {self.choices}"
+                    f"{self.label or self.name}: '{value}' is not one of the choices "
+                    f"({', '.join(map(str, self.choices))})."
                 )
             return self.dtype(str(value))
 
@@ -71,15 +91,19 @@ class InputField:
         try:
             v = self.dtype(value)
         except (TypeError, ValueError):
-            raise ValueError(f"{self.name}: cannot cast '{value}' to {self.dtype.__name__}")
+            raise ValueError(f"{self.label or self.name}: '{value}' is not a number.")
+
+        if self.dtype == float and self.name.endswith("_ft"):
+            v = snap_feet(v)
 
         who = self.label or self.name
+        # Plain words (owner 2026-11-25: "36 > max 12" read like code).
         if self.min is not None and v < self.min:
-            raise ValueError(f"{who}: {self._describe(v)} < min "
-                             f"{self._describe(self.min)}")
+            raise ValueError(f"{who}: {self._describe(v)} is too small. "
+                             f"The smallest allowed is {self._describe(self.min)}.")
         if self.max is not None and v > self.max:
-            raise ValueError(f"{who}: {self._describe(v)} > max "
-                             f"{self._describe(self.max)}")
+            raise ValueError(f"{who}: {self._describe(v)} is too big. "
+                             f"The largest allowed is {self._describe(self.max)}.")
 
         return v
 
@@ -274,6 +298,16 @@ def fmt_ft(ft: float) -> str:
 # detailer clears it by striking the row and adding the corrected bar.
 DRAFT_FLAG_PREFIX = "DRAFT"
 DRAFT_ENGINEERING = "DRAFT - NEEDS ENGINEERING REVIEW"
+
+
+_DRAFT_TAG = re.compile(r"\s*\(DRAFT\)|\s*[,-]\s*DRAFT\b", re.IGNORECASE)
+
+
+def export_text(text: str) -> str:
+    """Notes / leader text as it prints on an export: no DRAFT tag.
+    Exporting is the detailer's approval (owner, 2026-12-02); the app still
+    shows the DRAFT warning on screen."""
+    return _DRAFT_TAG.sub("", text or "").strip()
 
 
 def is_draft_row(bar) -> bool:

@@ -14,6 +14,7 @@ vi.mock('./frontdeskApi', () => ({
     pages: [], pages_stored: 0, pages_to_read: 0, pages_not_read: [], estimated_cost_usd: 0, max_pages: 8,
     budget: { daily_usd: 3, spent_today_usd: 0, remaining_usd: 3, pages_affordable: 30 } } }),
   startAiRead: vi.fn(),
+  getGmailStatus: vi.fn().mockResolvedValue(null),
 }))
 
 // Shape mirrors the server's order out (synthetic data).
@@ -201,5 +202,16 @@ describe('FrontDeskPanel', () => {
     // job, sheets only); nothing reaches a customer or Pinnacle.
     const outward = buttons.filter((t) => t !== 'Send to Takeoff')
     expect(outward.some((t) => /send|reply|submit|pinnacle|approve/i.test(t))).toBe(false)
+  })
+
+  it('embedded under the app bar, leaves the mark and the way out to that bar', () => {
+    const { unmount } = render(<FrontDeskPanel onClose={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Front Desk' })).toBeTruthy()
+    unmount()
+    render(<FrontDeskPanel embedded onClose={() => {}} />)
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /back to Standards/ })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Front Desk' }).className).toContain('is-embedded')
   })
 })

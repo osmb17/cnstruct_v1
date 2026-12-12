@@ -97,12 +97,7 @@ def test_default_run_approves_reopens_and_exports(client, name):
 
     exported = client.post("/api/export/csv", json=body)
     assert exported.status_code == 200, exported.text
-    if any(str(b.get("review_flag") or "").lstrip().upper().startswith("DRAFT") for b in run["bars"]):
-        blocked = client.post("/api/history/approve", json={
-            **body, "review_id": None, "mark_count": run["mark_count"],
-            "total_bars": run["total_bars"], "total_weight_lb": run["total_weight_lb"]})
-        assert blocked.status_code == 422 and "DRAFT" in blocked.text, blocked.text
-        return
+    # DRAFT rows approve like any other (owner 2026-12-02)
     approved = client.post("/api/history/approve", json={
         **body, "review_id": None, "mark_count": run["mark_count"],
         "total_bars": run["total_bars"], "total_weight_lb": run["total_weight_lb"]})

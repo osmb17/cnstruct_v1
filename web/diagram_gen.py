@@ -6102,7 +6102,7 @@ def _plan_std_g(fname: str, type_label: str, *, t_min: float = 6.0,
                              padl=_PLAN_PADL, padr=_PLAN_PADR)
 
 
-def _plan_g_sheet(gt: str, *, pipe: bool = True) -> bytes | None:
+def _plan_g_sheet(gt: str, *, pipe: bool = True, top: bool = False) -> bytes | None:
     """D72B PLAN, TYPE G1 / G3 / G5 / G6, drawn from the Caltrans sheet's own
     linework (web/d72b_plan_g_trace.py; plan-view trial 2026-11-13, replacing
     the label overlays on the traced g*drawing.png bases). Live: T (four
@@ -6114,7 +6114,9 @@ def _plan_g_sheet(gt: str, *, pipe: bool = True) -> bytes | None:
     from web.d72b_plan_g_trace import PLANS
     TR = PLANS[gt]
     t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 6.0)))
-    H = _in8(float(_LIVE_PARAMS.get("y_dim_ft", 6.5)) * 12.0)
+    # a Top (owner 2026-11-25, G5 Inlet Top) reads the top's own height
+    h_field = "wall_height_ft" if top else "y_dim_ft"
+    H = _in8(float(_LIVE_PARAMS.get(h_field, 2.0 if top else 6.5)) * 12.0)
     T = _in8(t_in)
     XLO, XLI, XRI, XRO = TR["x"]
     YTO, YTI, YBI, YBO = TR["y"]
@@ -6138,7 +6140,7 @@ def _plan_g_sheet(gt: str, *, pipe: bool = True) -> bytes | None:
     fig, ax = _pl_setup((x1 - x0 + 70) * K, (y1 - y0 + 32 + top_pad) * K, title)
     ax.set_xlim((x0 - 28) * K, (x1 + 42) * K); ax.set_ylim((y1 + 24) * K, (y0 - top_pad - 8) * K)
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
-    hs_h = _hs("y_dim_ft", label="H (depth)")
+    hs_h = _hs(h_field, label="H (top height)" if top else "H (depth)")
     # -- concrete tint, then the sheet's linework ------------------------------------
     _pl_fill(ax, [P(XLO, YTO), P(XRO, YTO), P(XRO, YBO), P(XLO, YBO)])
     _pl_fill(ax, [P(XLI, YTI), P(XRI, YTI), P(XRI, YBI), P(XLI, YBI)], color="white", z=1.5)
@@ -6787,7 +6789,8 @@ _GT_SHEET: dict[str, dict] = {
 
 
 def _gt_box_section_png(kind: str, *, t_in: float, h_in: float,
-                        zones: bool = True) -> bytes:
+                        zones: bool = True, top: bool = False,
+                        h_field: str = "y_dim_ft", interior: str | None = None) -> bytes:
     """GT1 B-B / GT2 C-C / GT3 D-D / GT4 E-E from the D72D sheet's own
     linework (2026-11-14, replacing the engine-drawn provisional sections).
     T moves the wall faces, H opens a band in the wall run (bars stretch
@@ -6795,7 +6798,13 @@ def _gt_box_section_png(kind: str, *, t_in: float, h_in: float,
     the floor), end-on wall bars re-spaced at 6" over the top 2'-0" and the
     sheet's lower pitch below. The six tag anchors keep the 2026-11-08
     reading: wall steel on the grate-side wall, the mat on its run and an
-    end-on dot, the curb bar and the "ADD" longitudinals on the curb."""
+    end-on dot, the curb bar and the "ADD" longitudinals on the curb.
+
+    ``top``: a GT Inlet Top -- the same cut stopped at the top of the
+    existing box with a break line (D72D draws no separate top), no slab, mat
+    or floor tags, no outlet stub or pipe; H from ``h_field`` runs open-ended
+    past the break. The drawn wall never goes under the sheet's clean wall
+    run below the curb (a shorter top is printed, not drawn)."""
     from web import d72d_gt_sections_trace as _tr
     from vistadetail.engine.rules.gt_inlet_rules import _GT_CFG
     G = _GT_SHEET[kind]; TR = _round_pipes(getattr(_tr, G["trace"])); sc = _GT_SECTION[kind]
@@ -6804,8 +6813,9 @@ def _gt_box_section_png(kind: str, *, t_in: float, h_in: float,
     S_PT = (XRI - XLI) / W_in
     H_SHEET = (Y_SLAB - Y_TOP) / S_PT
     dT = (float(t_in) - 6.0) * S_PT
-    dH = (float(h_in) - H_SHEET) * S_PT
-    Y_BAND = G["band"]; rw = G["rw"]
+    h_draw = max(float(h_in), 24.0, (G["band"] - Y_TOP) / S_PT + 1.0) if top else float(h_in)
+    dH = (h_draw - H_SHEET) * S_PT
+    Y_BAND = G["band"]; rw = None if top else G["rw"]
     K = 10.0
     def P(x, y):
         if x < XLI - 0.05: x -= dT
@@ -6822,15 +6832,28 @@ def _gt_box_section_png(kind: str, *, t_in: float, h_in: float,
         return [P(x, y) for x, y in pts]
     x0, x1, y0, y1 = XLO - dT, XRO + dT, min(YLT, Y_TOP) - 6.0, Y_BOT + dH
     fig, ax = _pl_setup((x1 - x0 + 96) * K, (y1 - y0 + 60) * K,
-                        f"SECTION {sc['cut']} — TYPE {kind} (D72D)")
+                        f"SECTION {sc['cut']} — TYPE {kind}{' TOP' if top else ''} (D72D)")
     ax.set_xlim((x0 - 46) * K, (x1 + 50) * K); ax.set_ylim((y1 + 30) * K, (y0 - 30) * K)
     # concrete
     _pl_fill(ax, [P(XLO, YLT), P(XLI, YLT), P(XLI, Y_SLAB), P(XRI, Y_SLAB), P(XRI, Y_BOT), P(XLO, Y_BOT)])
     _pl_fill(ax, [P(XRI, Y_SLAB), P(XRO, Y_SLAB), P(XRO, Y_BOT), P(XRI, Y_BOT)])
     if rw is None:
         _pl_fill(ax, [P(XRI, Y_TOP), P(XRO, Y_TOP), P(XRO, Y_SLAB), P(XRI, Y_SLAB)])
+        if top and G["rw"] is not None:
+            # the faces the outlet opening interrupted on the sheet
+            _pl_ln(ax, [P(XRO, G["rw"]), P(XRO, Y_SLAB)], _PL_LW)
+            _pl_ln(ax, [P(XRI, G["rw"]), P(XRI, Y_SLAB)], _PL_LW)
     else:
         _pl_fill(ax, [P(XRI, Y_TOP), P(XRO, Y_TOP), P(XRO, rw), P(XRI, rw)])
+    def is_stub0(pts):
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        return min(xs) > XRO - 0.3 and max(xs) > XRO + 0.3 and Y_TOP + 30 < min(ys) and max(ys) < Y_SLAB + 1
+    def below_box(pts):
+        # outlet stub and opening edges, floor benching, the pipe: the box below
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        return (is_stub0(pts)
+                or (min(ys) > Y_BAND - 2.0 and min(xs) > XLI - 0.5 and max(xs) < XRI + 0.5)
+                or (min(xs) > XRI - 0.5 and G["rw"] is not None and min(ys) > G["rw"] - 3.0))
     def glyph(pts):
         # lettering the word mask missed: short strokes clear of the box
         xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
@@ -6838,14 +6861,14 @@ def _gt_box_section_png(kind: str, *, t_in: float, h_in: float,
         return small and (max(xs) < XLO - 2.0 or min(xs) > XRO + (12.0 if rw else 2.5)
                           or max(ys) < min(YLT, Y_TOP) - 0.5)
     for pts in TR["lines"]:
-        if glyph(pts):
+        if glyph(pts) or (top and below_box(pts)):
             continue
         xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
         if is_stub(pts):
             _pl_ln(ax, PP(pts), _PL_LW, z=3.5); continue
         _pl_ln(ax, PP(pts), _PL_LW if (max(xs) - min(xs) > 30 or max(ys) - min(ys) > 30) else _PL_MED)
     for pts in TR["hidden"]:
-        if not glyph(pts):
+        if not glyph(pts) and not (top and below_box(pts)):
             _pl_ln(ax, PP(pts), _PL_HID, ls=_PL_DASH)
     def dots(pts):
         ax.scatter([q[0] for q in pts], [q[1] for q in pts], s=24, color=_REBAR,
@@ -6855,6 +6878,13 @@ def _gt_box_section_png(kind: str, *, t_in: float, h_in: float,
             continue                       # the sheet's detail bubble, not steel
         if glyph(pts):
             continue                       # a thick arrowhead / letter stroke off the box
+        xs_b = [p[0] for p in pts]
+        if top and min(p[1] for p in pts) > Y_SLAB - 3.0:
+            continue                       # the mat and its end hooks: the box below
+        if top and min(xs_b) > XRI - 0.5 and max(xs_b) - min(xs_b) < 0.5 and G["rw"] is not None:
+            # the right wall's vertical stops at the outlet opening on the
+            # sheet; a top has no opening, so it runs to the existing box
+            pts = [(xs_b[0], min(p[1] for p in pts)), (xs_b[0], Y_SLAB)]
         ax.plot([P(x, y)[0] for x, y in pts], [P(x, y)[1] for x, y in pts], color=_REBAR, lw=1.9,
                 solid_capstyle="round", solid_joinstyle="round", zorder=5)
     xl_d, yl_d, xr_d, yr_d, pitch_low = G["dots"]
@@ -6873,16 +6903,18 @@ def _gt_box_section_png(kind: str, *, t_in: float, h_in: float,
     extra = [(x, y) for x, y in TR["dots"] if abs(x - xl_d) > 0.8 and abs(x - xr_d) > 0.8 and y < G["mat"][1] - 2.0]
     dots([P(x, y) for x, y in extra])
     mat = sorted(x for x, y in TR["dots"] if abs(y - G["mat"][1]) < 0.5)
-    dots([P(x, G["mat"][1]) for x in mat])
+    if not top:
+        dots([P(x, G["mat"][1]) for x in mat])
     # -- anchors (the right wall carries the wall tags, as reviewed) ----------------
     if zones:
         xr = P(xr_d, 0)[0]; rb = P(G["bars"][1], 0)[0]
         zone(ax, "wall_horiz", xr, right[min(3, len(right) - 1)] * K, kind="dot", approach="right")
         k = max(1, len(right) // 2)
         zone(ax, "wall_vert", rb, (right[k - 1] + right[k]) / 2 * K, kind="vline", approach="right")
-        c = len(mat) // 2
-        zone(ax, "floor_across", *P((mat[c - 1] + mat[c]) / 2, G["mat"][0]), kind="hline", approach="below")
-        zone(ax, "floor", *P(mat[min(c + 1, len(mat) - 1)], G["mat"][1]), kind="dot", approach="below")
+        if not top:
+            c = len(mat) // 2
+            zone(ax, "floor_across", *P((mat[c - 1] + mat[c]) / 2, G["mat"][0]), kind="hline", approach="below")
+            zone(ax, "floor", *P(mat[min(c + 1, len(mat) - 1)], G["mat"][1]), kind="dot", approach="below")
         (ck, cx, cy, capp), (lx, ly) = G["curb"]
         zone(ax, "curb_bar", *P(cx, cy), kind=ck, approach=capp)
         zone(ax, "curb_long", *P(lx, ly), kind="dot", approach="left")
@@ -6891,24 +6923,46 @@ def _gt_box_section_png(kind: str, *, t_in: float, h_in: float,
     T = _in8(float(t_in))
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
     Xp = lambda x: P(x, 0)[0]; Yv = lambda y: P(0, y)[1]
+    if top:
+        _section_top_crop(ax, y_cut=Yv(Y_SLAB), x0=Xp(XLO), x1=Xp(XRO),
+                          zig_x=(Xp((XLO + XLI) / 2), Xp((XRI + XRO) / 2)), K=K)
     yd = G["dim_y"] + dH
     for x in (XLO, XLI, XRI, XRO): _pl_ext(ax, [(Xp(x), (y1 + 1.5) * K), (Xp(x), (yd + 2.0) * K)])
     _pl_dim_h(ax, Xp(XLO), Xp(XLI), yd * K, f"T = {T}", hs_t, outside=True, fs=FS)
-    _pl_dim_h(ax, Xp(XLI), Xp(XRI), yd * K, _in8(W_in), fs=FS)
+    _pl_dim_h(ax, Xp(XLI), Xp(XRI), yd * K, interior or _in8(W_in), fs=FS)
     _pl_dim_h(ax, Xp(XRI), Xp(XRO), yd * K, T, hs_t, outside=True, fs=FS)
     xh_s = G["h_ext"]
-    for y in (Y_TOP, Y_SLAB, Y_BOT): _pl_ext(ax, [P(XRO + 1.5, y), P(xh_s + 4.0, y)])
+    for y in ((Y_TOP, Y_SLAB) if top else (Y_TOP, Y_SLAB, Y_BOT)): _pl_ext(ax, [P(XRO + 1.5, y), P(xh_s + 4.0, y)])
     xh = Xp(xh_s)
-    _pl_dim_v(ax, xh, Yv(Y_TOP), Yv(Y_SLAB), f"H = {fmt_inches(float(h_in))}",
-              _hs("y_dim_ft", label="H", value=_fmt_dim_value("y_dim_ft", float(h_in) / 12.0)),
-              side=1, fs=FS)
-    _pl_dim_v(ax, xh, Yv(Y_SLAB), Yv(Y_BOT), _in8(sc["slab"]), outside=True, side=1, fs=FS)
-    xo, ya, yb2, txt = G["out"]
-    _pl_ext(ax, [P(XRO + 1.5, ya), P(xo + 3.0, ya)]); _pl_ext(ax, [P(XRO + 1.5, yb2), P(xo + 3.0, yb2)])
-    _pl_dim_v(ax, Xp(xo), Yv(ya), Yv(yb2), txt, side=-1, fs=9.5)
-    _pl_text(ax, Xp(XLO) - 60, Yv(Y_SLAB) + 30, ["OPTIONAL", "CONST JT"], ha="right", fs=10)
+    h_spot = _hs(h_field, label="H", value=_fmt_dim_value(h_field, float(h_in) / 12.0))
+    if top:
+        _pl_dim_v_open(ax, xh, Yv(Y_TOP), Yv(Y_SLAB), f"H = {fmt_inches(float(h_in))}", h_spot, fs=FS)
+    else:
+        _pl_dim_v(ax, xh, Yv(Y_TOP), Yv(Y_SLAB), f"H = {fmt_inches(float(h_in))}", h_spot, side=1, fs=FS)
+        _pl_dim_v(ax, xh, Yv(Y_SLAB), Yv(Y_BOT), _in8(sc["slab"]), outside=True, side=1, fs=FS)
+        xo, ya, yb2, txt = G["out"]
+        _pl_ext(ax, [P(XRO + 1.5, ya), P(xo + 3.0, ya)]); _pl_ext(ax, [P(XRO + 1.5, yb2), P(xo + 3.0, yb2)])
+        _pl_dim_v(ax, Xp(xo), Yv(ya), Yv(yb2), txt, side=-1, fs=9.5)
+    note = ["TOP OF", "EXISTING BOX"] if top else ["OPTIONAL", "CONST JT"]
+    _pl_text(ax, Xp(XLO) - 60, Yv(Y_SLAB) + 30, note, ha="right", fs=10)
     _pl_leader(ax, (Xp(XLO) - 54, Yv(Y_SLAB) + 42), (Xp(XLO) - 40, Yv(Y_SLAB) + 42), (Xp(XLO) - 2, Yv(Y_SLAB) + 3))
     return _to_png(fig)
+
+
+def _gt_top_section(kind: str):
+    """A GT Inlet Top's section: the whole unit's cut stopped at the box."""
+    def run() -> bytes | None:
+        from vistadetail.engine.rules.gt_inlet_rules import _GT_CFG
+        try:
+            t_in = max(float(_GT_CFG[kind]["t_nom"]),
+                       float(_LIVE_PARAMS.get("wall_thick_in", _GT_CFG[kind]["t_nom"])))
+            h_in = float(_LIVE_PARAMS.get("wall_height_ft", 2.0)) * 12.0
+        except (TypeError, ValueError):
+            return None
+        return _gt_box_section_png(kind, t_in=t_in, h_in=h_in, top=True,
+                                   h_field="wall_height_ft", interior=_top_interior() or None)
+    run.__name__ = f"_sect_{kind.lower()}_top_box"
+    return run
 
 
 def _gt_section(kind: str):
@@ -7091,7 +7145,8 @@ _OS_TOP_ZONE_IN = 24.0       # "#5 U @ 6 ALL AROUND TOP 2'-0" Min"
 def _os_box_section_png(*, title: str, t_in: float, h_in: float,
                         top_sp_in: float = 6.0, below_sp_in: float = 8.0,
                         mat_sp_in: float = 6.0, h_field: str = "y_dim_ft",
-                        h_ft: float | None = None, zones: bool = True) -> bytes:
+                        h_ft: float | None = None, zones: bool = True,
+                        top: bool = False, interior: str = "3'-0\"") -> bytes:
     """D72A Section A-A, drawn from the Caltrans sheet's own linework
     (web/d72a_section_aa_trace.py, extracted from the 2025 plan PDF on
     2026-11-13 after the owner rejected a restyle of the hand-drawn version).
@@ -7106,12 +7161,20 @@ def _os_box_section_png(*, title: str, t_in: float, h_in: float,
     dimension is re-set from the sheet's own dimension-line positions.
     The sheet's notes are not printed except the three the drawing needs
     to read (cover and frame, face angle, optional const jt) and the 4:1 /
-    1:1 slopes; bar names come from the tags."""
+    1:1 slopes; bar names come from the tags.
+
+    ``top``: the OS Inlet Top -- the same cut, stopped at the top of the
+    existing box with a break line (D72A draws no separate top: the top is
+    the upper band of this section). Slab, mat, floor tags and the slab
+    dimensions are not drawn; H is the top's own height, open-ended past the
+    break. The drawn wall never goes under the plan's 2'-0" band (a shorter
+    top is printed, not drawn: the wall art below the band would fold)."""
     from web import d72a_section_aa_trace as TR
     S_PT = 38.0 / 36.0                        # sheet points per inch (3'-0" = 37.95 pt)
     T_SHEET, H_SHEET = 6.0, (313.29 - 264.12) / S_PT
+    h_draw = max(float(h_in), 24.0) if top else float(h_in)
     dT = (float(t_in) - T_SHEET) * S_PT       # extra wall, each side
-    dH = (float(h_in) - H_SHEET) * S_PT       # extra height, opened at the band
+    dH = (h_draw - H_SHEET) * S_PT            # extra height, opened at the band
     Y_BAND = 288.0                            # a clean run on both walls (between dots)
     X_LI, X_RI = 96.28, 134.23                # the sheet's inner faces
     K = 8.0                                   # canvas units per sheet point
@@ -7135,9 +7198,17 @@ def _os_box_section_png(*, title: str, t_in: float, h_in: float,
     _pl_fill(ax, [P(134.23, 274.79), P(140.56, 274.79), P(140.56, 290.47), P(134.23, 290.47)])
     _pl_fill(ax, [P(132.12, 264.89), P(140.56, 264.89), P(140.56, 274.79), P(134.23, 274.79),
                   P(134.23, 276.02), P(132.12, 274.79)])
+    if top:
+        # a top has no outlet: the right wall is solid below the curb
+        _pl_fill(ax, [P(134.23, 290.47), P(140.56, 290.47), P(140.56, 313.29), P(134.23, 313.29)])
+        _pl_ln(ax, [P(140.56, 274.79), P(140.56, 313.29)], _PL_LW)
+        _pl_ln(ax, [P(134.23, 276.02), P(134.23, 313.29)], _PL_LW)
     # -- the sheet's linework -------------------------------------------------------
     for pts in TR.LINES:
         xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        if top and ((min(xs) > X_RI - 0.3 and min(ys) > 290.0)
+                    or (min(ys) > Y_BAND - 2.0 and min(xs) > X_LI - 0.5 and max(xs) < X_RI + 0.5)):
+            continue                          # outlet pipe and stub, floor benching: the box below
         long = max(xs) - min(xs) > 20 or max(ys) - min(ys) > 20
         _pl_ln(ax, PP(pts), _PL_LW if long else _PL_MED)
     # -- reinforcement: the sheet's bar paths, end-on bars re-spaced ----------------
@@ -7145,6 +7216,11 @@ def _os_box_section_png(*, title: str, t_in: float, h_in: float,
         ax.plot([q[0] for q in pts], [q[1] for q in pts], color=_REBAR, lw=1.9,
                 solid_capstyle="round", solid_joinstyle="round", zorder=5)
     for pts in TR.BARS:
+        xs = [p[0] for p in pts]
+        if top and min(xs) > X_RI - 0.3 and max(xs) - min(xs) < 0.5:
+            # the right wall's vertical stops at the outlet opening on the
+            # sheet; a top has no opening, so it runs to the existing box
+            pts = [(xs[0], min(p[1] for p in pts)), (xs[0], 313.29)]
         bar(PP(pts))
     def dots(pts):
         ax.scatter([q[0] for q in pts], [q[1] for q in pts], s=26, color=_REBAR,
@@ -7164,21 +7240,32 @@ def _os_box_section_png(*, title: str, t_in: float, h_in: float,
     xm, mat = 93.88, []
     while xm <= 136.1:
         mat.append(xm); xm += mat_sp_in * S_PT
-    dots([P(x, 317.81) for x in mat])
+    if not top:
+        dots([P(x, 317.81) for x in mat])
 
     # -- bar-mark anchors (Waldo, 2026-09-20): same five, on the steel ---------------
     if zones:
         xl, xv = P(92.38, 0)[0], P(93.19, 0)[0]
         zone(ax, "wall_upper", xl, left[1] * K, kind="dot", approach="left")
-        lower = [y for y in left if y > 261.5 + 24.0 * S_PT]
-        i = min(len(lower) - 1, max(0, len(lower) // 2 - 1))
-        zone(ax, "wall_lower", xl, lower[i] * K, kind="dot", approach="left")
-        y_run = (lower[i + 1] + lower[i + 2]) / 2 if len(lower) > i + 2 else (lower[i] + lower[-1]) / 2
+        lower = [y for y in left if y > 261.5 + 24.0 * S_PT - 0.1]   # the first below-top dot sits ON the band line
+        if lower:
+            i = min(len(lower) - 1, max(0, len(lower) // 2 - 1))
+            zone(ax, "wall_lower", xl, lower[i] * K, kind="dot", approach="left")
+            y_run = (lower[i + 1] + lower[i + 2]) / 2 if len(lower) > i + 2 else (lower[i] + lower[-1]) / 2
+        else:
+            # a top that is only the 2'-0" band: no below-top row, the
+            # vertical line is called between two band dots
+            y_run = (left[-2] + left[-1]) / 2
         zone(ax, "wall_perimeter", xv, y_run * K, kind="vline", approach="left")
-        c = len(mat) // 2                     # the run between the two centre dots
-        xd, yd = P((mat[c - 1] + mat[c]) / 2, 318.62)
-        zone(ax, "floor_across", xd, yd, kind="hline", approach="below")
-        xd, yd = P(mat[-1], 317.81); zone(ax, "floor", xd, yd, kind="dot", approach="below")
+        if not top:
+            c = len(mat) // 2                 # the run between the two centre dots
+            xd, yd = P((mat[c - 1] + mat[c]) / 2, 318.62)
+            zone(ax, "floor_across", xd, yd, kind="hline", approach="below")
+            xd, yd = P(mat[-1], 317.81); zone(ax, "floor", xd, yd, kind="dot", approach="below")
+
+    if top:
+        _section_top_crop(ax, y_cut=P(0, 313.29)[1], x0=P(89.95, 0)[0], x1=P(140.56, 0)[0],
+                          zig_x=(P(93.0, 0)[0], P(137.5, 0)[0]), K=K)
 
     # -- dimensions, at the sheet's own dimension-line positions ---------------------
     FS = 11.0
@@ -7188,30 +7275,69 @@ def _os_box_section_png(*, title: str, t_in: float, h_in: float,
     for x in (89.95, 96.28, 134.23, 140.56): _pl_ext(ax, [P(x, 325.4), P(x, 343.5)])
     yb = P(0, 341.41)[1]
     _pl_dim_h(ax, P(89.95, 0)[0], P(96.28, 0)[0], yb, T, outside=True, fs=FS)
-    _pl_dim_h(ax, P(96.28, 0)[0], P(134.23, 0)[0], yb, "3'-0\"", fs=FS)
+    _pl_dim_h(ax, P(96.28, 0)[0], P(134.23, 0)[0], yb, interior, fs=FS)
     _pl_dim_h(ax, P(134.23, 0)[0], P(140.56, 0)[0], yb, T, outside=True, fs=FS)
     for y, x0 in ((259.9, 140.56), (264.12, 141.6), (270.48, 141.8), (313.29, 135.8),
                   (323.84, 142.1), (309.58, 148.0)):
+        if top and y > 300.0:
+            continue
         _pl_ext(ax, [P(x0, y), P(178.4, y)])
     xA, xB, xC = P(155.76, 0)[0], P(161.83, 0)[0], P(176.8, 0)[0]
     Yv = lambda y: P(0, y)[1]
     _pl_dim_v(ax, xA, Yv(259.9), Yv(264.12), "4\"", outside=True, side=-1, fs=FS)
     _pl_dim_v(ax, xB, Yv(264.12), Yv(270.48), "7\" MAX", outside=True, side=1, fs=FS)
-    _pl_dim_v(ax, xA, Yv(309.58), Yv(313.29), "6\" MAX", outside=True, side=-1, fs=FS)
-    _pl_dim_v(ax, xB, Yv(313.29), Yv(323.84), "10\" MIN", side=1, fs=FS)
     spot = (_hs(h_field, label="H", value=_fmt_dim_value(h_field, h_ft)) if h_ft is not None else None)
-    _pl_dim_v(ax, xC, Yv(264.12), Yv(313.29), f"H = {fmt_inches(h_in)}", spot, side=1, fs=FS)
+    if top:
+        _pl_dim_v_open(ax, xC, Yv(264.12), Yv(313.29), f"H = {fmt_inches(h_in)}", spot, fs=FS)
+    else:
+        _pl_dim_v(ax, xA, Yv(309.58), Yv(313.29), "6\" MAX", outside=True, side=-1, fs=FS)
+        _pl_dim_v(ax, xB, Yv(313.29), Yv(323.84), "10\" MIN", side=1, fs=FS)
+        _pl_dim_v(ax, xC, Yv(264.12), Yv(313.29), f"H = {fmt_inches(h_in)}", spot, side=1, fs=FS)
     # -- slopes and the three notes the section needs ------------------------------------
     for x, y, txt in ((113.0, 292.0, "4:1"), (126.6, 292.2, "1:1"), (124.7, 268.0, "1:1")):
+        if top and y > Y_BAND:
+            continue                          # the benching slopes are the box's
         ax.text(*P(x, y), txt, fontsize=10, style="italic", color=_LABEL, ha="center",
                 va="bottom", zorder=6, path_effects=_pl_halo())
     _pl_text(ax, *P(86.0, 244.0), ["¼\" CHECKERED PL", "COVER AND FRAME"], ha="right", fs=10)
     _pl_leader(ax, P(86.6, 247.2), P(88.4, 247.2), P(96.6, 259.6))
     _pl_text(ax, *P(145.0, 238.0), ["FACE ANGLE"], fs=10)
     _pl_leader(ax, P(144.4, 240.3), P(142.6, 240.3), P(139.9, 262.4))
-    _pl_text(ax, *P(85.0, 316.5), ["OPTIONAL", "CONST JT"], ha="right", fs=10)
-    _pl_leader(ax, P(85.6, 318.2), P(87.4, 318.2), P(90.6, 313.6))
+    if top:
+        _pl_text(ax, *P(85.0, 316.5), ["TOP OF", "EXISTING BOX"], ha="right", fs=10)
+        _pl_leader(ax, P(85.6, 318.2), P(87.4, 318.2), P(90.6, 313.6))
+    else:
+        _pl_text(ax, *P(85.0, 316.5), ["OPTIONAL", "CONST JT"], ha="right", fs=10)
+        _pl_leader(ax, P(85.6, 318.2), P(87.4, 318.2), P(90.6, 313.6))
     return _to_png(fig)
+
+
+def _section_top_crop(ax, *, y_cut: float, x0: float, x1: float, zig_x, K: float) -> None:
+    """A whole-box section stopped at the top of the existing box (canvas
+    coords, y down): everything drawn so far is clipped above ``y_cut`` and a
+    long-break line with a Z in each wall marks the cut. Dimensions drawn
+    after this call are not clipped, so the T | interior | T chain can sit
+    under the break as the G2 Top pages do."""
+    xlim, ylim = ax.get_xlim(), ax.get_ylim()
+    keep = plt.Rectangle((xlim[0], ylim[1]), xlim[1] - xlim[0], y_cut - ylim[1],
+                         transform=ax.transData)
+    for art in list(ax.lines) + list(ax.patches) + list(ax.collections):
+        art.set_clip_path(keep)
+    _section_break_line(ax, y_cut, x0 - 1.5 * K, x1 + 1.5 * K, zigzags=list(zig_x),
+                        amp=0.9 * K, half=0.8 * K)
+
+
+def _pl_dim_v_open(ax, x, y0, y1, text, spot=None, *, fs=9.0) -> None:
+    """A vertical dimension that runs on past a break line: one arrow, at
+    the top; the label beside the run (the G2 Top C-C convention)."""
+    _pl_ln(ax, [(x, y0), (x, y1)], _PL_THIN, color=_DIM)
+    _pl_tri(ax, (x, y0), "u")
+    tk = dict(rotation=90, ha="left", va="center", fontsize=fs, color=_LABEL,
+              zorder=6, path_effects=_pl_halo(), fontweight="bold")
+    if spot:
+        _hot(ax, x + 6, (y0 + y1) / 2, text, spot, **tk)
+    else:
+        ax.text(x + 6, (y0 + y1) / 2, text, **tk)
 
 
 # ---- D72A STANDARD PLANS, TYPE OL and TYPE GOL (drawn, not cut) --------------
@@ -7285,7 +7411,11 @@ def _pl_dim_h(ax, x0, x1, y, text, spot=None, *, outside=False, fs=_PL_FS, pad=2
         ax.text((x0 + x1) / 2, y - 5, text, **kw)
 
 
-def _pl_dim_v(ax, x, y0, y1, text, spot=None, *, outside=False, fs=_PL_FS, pad=24.0, side=-1):
+def _pl_dim_v(ax, x, y0, y1, text, spot=None, *, outside=False, fs=_PL_FS, pad=24.0, side=-1,
+              rotation=90):
+    """Vertical dimension. ``rotation=0`` writes the label level, beside the
+    line, for a chain of short segments whose upright labels would run into
+    each other (Dane, 2026-11-19, Expanded G2 plan)."""
     if outside:
         _pl_ln(ax, [(x, y0 - pad), (x, y0)], _PL_THIN, color=_DIM)
         _pl_ln(ax, [(x, y1), (x, y1 + pad)], _PL_THIN, color=_DIM)
@@ -7293,7 +7423,7 @@ def _pl_dim_v(ax, x, y0, y1, text, spot=None, *, outside=False, fs=_PL_FS, pad=2
     else:
         _pl_ln(ax, [(x, y0), (x, y1)], _PL_THIN, color=_DIM)
         _pl_tri(ax, (x, y0), "u"); _pl_tri(ax, (x, y1), "d")
-    kw = dict(rotation=90, ha="right" if side < 0 else "left", va="center", fontsize=fs,
+    kw = dict(rotation=rotation, ha="right" if side < 0 else "left", va="center", fontsize=fs,
               color=_LABEL, zorder=6, path_effects=_pl_halo())
     if spot:
         art = _hot(ax, x + side * 6, (y0 + y1) / 2, text, spot, fontweight="bold", **kw)
@@ -8426,7 +8556,7 @@ def _gol_section_cc_png(*, title: str, t_in: float, h_in: float, ext_len_ft: flo
 _ZB_LOW_DED_IN = 20.0      # the Z-bar's low bend sits 20" over the rise reference
 
 
-def _sect_gol_cc() -> bytes | None:
+def _sect_gol_cc(*, top: bool = False) -> bytes | None:
     """GOL Section C-C (D72A) from the sheet's own linework (2026-11-14,
     owner: "Redraw both"; replacing the engine-drawn PROVISIONAL page):
     the box across the 2'-11 3/8" interior with the sloped channel. Live:
@@ -8437,19 +8567,40 @@ def _sect_gol_cc() -> bytes | None:
     and K / the Z-bar run print the engine's values (zbar_dims), so the
     page and the barlist cannot disagree. Anchors keep the 2026-11-08
     reading: 501 / 402 on the left-wall dots, 400 on its bar line, the mat
-    run and a mat dot, EZ on the Z-bar slope, EU on a channel dot."""
+    run and a mat dot, EZ on the Z-bar slope, EU on a channel dot.
+
+    ``top``: the GOL Inlet Top -- the same cut stopped at the top of the
+    existing box with a break line (D72A draws no separate top). The box is
+    the sheet's and the cut moves up to the top's height (stretched only when
+    the top is taller than the sheet's box); the channel keeps the sheet's
+    L and depth, its floor running on into the break. No slab, mat, Z-bar,
+    channel steel or their dimensions: the top's list is the box walls only."""
     from web.d72a_gol_cc_trace import GOLCC as TR
     from vistadetail.engine.rules.ol_gol_inlet_rules import zbar_dims, _ZB_E_IN
-    ext, t_in, h_ft, c_in = _ol_live()
-    z = zbar_dims(ext * 12.0, h_ft * 12.0, c_in)
-    if z["run"] <= 0 or z["rise"] <= 0:
-        return None                       # the engine emits no Z-bar either
+    if top:
+        try:
+            t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 6.0)))
+            h_ft = float(_LIVE_PARAMS.get("wall_height_ft", 2.0))
+        except (TypeError, ValueError):
+            t_in, h_ft = 6.0, 2.0
+        ext, c_in = 7.0, 20.0             # the sheet's channel, not an input of the top
+        z = {"run": 1.0, "rise": 1.0, "d": 1.0}
+    else:
+        ext, t_in, h_ft, c_in = _ol_live()
+        z = zbar_dims(ext * 12.0, h_ft * 12.0, c_in)
+        if z["run"] <= 0 or z["rise"] <= 0:
+            return None                   # the engine emits no Z-bar either
     XLO, XLI, XRI, XRO, XEI, XEO = 475.25, 481.58, 518.87, 525.20, 576.47, 582.79
     Y_TOP, Y_SLAB, Y_BOT, BAND = 256.84, 315.35, 325.90, 293.0
     LOW, HIGH = (522.59, 298.02), (579.92, 284.44)        # the Z-bar's two bends
     S = (XRI - XLI) / 35.375
     dT = t_in * S - (XLI - XLO)
-    dH = max(h_ft * 12.0 * S - (Y_SLAB - Y_TOP), -10.0)
+    if top:
+        h_draw = max(h_ft * 12.0, 24.0)
+        dH = max(h_draw * S - (Y_SLAB - Y_TOP), 0.0)      # never shrink: the cut moves instead
+        Y_CUT = Y_TOP + h_draw * S if dH <= 0.0 else Y_SLAB
+    else:
+        dH = max(h_ft * 12.0 * S - (Y_SLAB - Y_TOP), -10.0)
     kL = max(0.2, (ext * 12.0 * S - dT - (XRO - XLI)) / (XEI - XRO))
     K = 10.0
 
@@ -8477,6 +8628,9 @@ def _sect_gol_cc() -> bytes | None:
             q[0] = (q[0][0], q[1][1] + _ZB_E_IN * S * K)
             q[-1] = (q[-1][0], q[-2][1] - c_in * S * K)
         return q
+    if top:
+        return _sect_gol_cc_top(TR, P, PP, t_in, h_ft, Y_CUT, dH, S, K,
+                                (XLO, XLI, XRI, XRO, XEI, XEO), (Y_TOP, Y_SLAB, BAND))
     T = _in8(t_in)
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
     lv = _fmt_dim_value("ext_length_ft", ext)
@@ -8558,6 +8712,67 @@ def _sect_gol_cc() -> bytes | None:
     return _g2_sheet_png("GOLCC", "SECTION C-C — TYPE GOL (D72A)", P, TR=TR, dotmap=dotmap, PP=PP,
                          dims=dims, names=names, zones=zones, cols=((477.68, 9.78),),
                          pad=(30, 70, 30, 34), post=extra)
+
+
+def _sect_gol_cc_top(TR, P, PP, t_in, h_ft, Y_CUT, dH, S, K, xs, ys) -> bytes:
+    """The GOL Inlet Top's C-C page (see _sect_gol_cc, ``top``). Everything
+    the whole unit's page carries below the cut is dropped before the replay:
+    the Z-bar, the mat bar and its hooks, the channel steel (none of it is in
+    a top's list); the dots below the band are re-run from the band's last
+    dot down to the cut so the below-top tag has a bar to land on."""
+    XLO, XLI, XRI, XRO, XEI, XEO = xs
+    Y_TOP, Y_SLAB, BAND = ys
+    X_DOT, PITCH = 477.68, 9.78                            # the left wall's dot column
+    y_band = Y_TOP + 24.0 * S                              # the plan's 2'-0" band
+    bars = [p for p in TR["bars"]
+            if not (len(p) == 6 and abs(p[0][0] - 521.97) < 0.1)      # the Z-bar
+            and min(q[1] for q in p) < Y_SLAB - 10.0]                  # the mat and its hooks
+    dots = [(x, y) for x, y in TR["dots"] if x < XRO + 0.5 and y < y_band + 0.5]
+    lines = [p for p in TR["lines"]
+             if not (min(q[1] for q in p) > BAND and min(q[0] for q in p) > XLI - 0.5
+                     and max(q[0] for q in p) < XRI + 0.5)]            # the floor benching
+    cut_c = P(XLO, Y_CUT)[1]
+    T = _in8(t_in)
+    hs_t = _hs("wall_thick_in", label="T (wall thickness)")
+    hv = _fmt_dim_value("wall_height_ft", h_ft)
+    yd = Y_CUT + 20.0
+    dims = (
+        ("v", Y_TOP, 282.20, 593.6, "2'-0\"", None,
+         _g2_e(((584.0, Y_TOP), (595.2, Y_TOP)), ((578.0, 282.2), (595.2, 282.2))), dict(side=1, fs=9.5)),
+        ("v", Y_TOP, Y_CUT, 463.0, f"H = {fmt_inches(h_ft * 12.0)}", _hs("wall_height_ft", label="H", value=hv),
+         _g2_e(((461.4, Y_TOP), (474.0, Y_TOP))), dict(side=-1, fs=10.5, open_end=True)),
+        ("h", XLO, XLI, yd, f"T = {T}", hs_t,
+         _g2_e(((XLO, Y_CUT + 1.5), (XLO, yd + 1.6)), ((XLI, Y_CUT + 1.5), (XLI, yd + 1.6))), dict(outside=True, fs=10.0)),
+        ("h", XLI, XRI, yd, _top_interior(field="int_length_ft") or "2'-11 3/8\"", None, (), dict(fs=10.0)),
+        ("h", XRI, XRO, yd, T, hs_t,
+         _g2_e(((XRI, Y_CUT + 1.5), (XRI, yd + 1.6)), ((XRO, Y_CUT + 1.5), (XRO, yd + 1.6))), dict(outside=True, fs=10.0)),
+    )
+    names = ((["TOP OF GRATE"], (530.0, 266.0), (529.0, 268.6), (521.0, 270.4)),
+             (["TOP OF", "EXISTING BOX"], (XLO - 30.0, Y_CUT + 4.0), (XLO - 10.5, Y_CUT + 6.0), (XLO - 0.3, Y_CUT + 0.4)))
+
+    def extra(ax):
+        _pl_ln(ax, [P(483.0, 270.4), P(531.0, 270.4)], _PL_HID, ls=_PL_DASH)
+        # the below-band dots, re-run from the band to the cut
+        x_c = P(X_DOT, 0.0)[0]
+        band_last = max(y for x, y in dots if abs(x - X_DOT) < 0.8)
+        run, y = [], band_last + PITCH
+        while P(X_DOT, y)[1] < cut_c - 2.0 * K:
+            run.append(y); y += PITCH
+        for yy in run:
+            ax.add_patch(plt.Circle((x_c, P(X_DOT, yy)[1]), 0.62 * K, fc=_REBAR, ec="none", zorder=6))
+        low = run[len(run) // 2] if run else band_last     # on the band-line dot when only the band fits
+        zone(ax, "wall_lower", x_c, P(X_DOT, low)[1], kind="dot", approach="left")
+        col = sorted(y for x, y in dots if abs(x - X_DOT) < 0.8) + run
+        y_run = (col[-2] + col[-1]) / 2.0
+        zone(ax, "wall_perimeter", P(478.49, 0.0)[0], P(478.49, y_run)[1], kind="vline", approach="left")
+    zones = (("wall_upper", "dot", (X_DOT, 264.56), "left", None),)
+    TR2 = dict(TR, bars=bars, dots=dots, lines=lines)
+    return _g2_sheet_png("GOLCC", "SECTION C-C — TYPE GOL TOP (D72A)", P, TR=TR2, PP=PP,
+                         dims=dims, names=names, zones=zones, cols=(),
+                         extent=(P(XLO, 0.0)[0] / K, P(XEO, 0.0)[0] / K,
+                                 Y_TOP, (P(XLO, Y_CUT)[1] / K) + 24.0),
+                         pad=(30, 70, 30, 34), post=extra,
+                         cut=(Y_CUT, XLO, XRO, ((XLO + XLI) / 2, (XRI + XRO) / 2)))
 
 
 def _sect_gol_ff() -> bytes | None:
@@ -8964,9 +9179,10 @@ def _plan_g2_expanded() -> bytes | None:
         return (x * K, y * K)
     def PP(pts): return [P(x, y) for x, y in pts]
     x0, x1 = XLO - dT, XRO + dX + dT
+    R_LBL = 28.0      # room right of the dimension chain for its level labels
     y0, y1 = YTO - dT, YBO + 2 * dY + dT
-    fig, ax = _pl_setup((x1 - x0 + 92) * K, (y1 - y0 + 52) * K, "STANDARD PLAN — EXPANDED TYPE G2 OR G4 (D72B)")
-    ax.set_xlim((x0 - 50) * K, (x1 + 42) * K); ax.set_ylim((y1 + 26) * K, (y0 - 26) * K)
+    fig, ax = _pl_setup((x1 - x0 + 92 + R_LBL) * K, (y1 - y0 + 52) * K, "STANDARD PLAN — EXPANDED TYPE G2 OR G4 (D72B)")
+    ax.set_xlim((x0 - 50) * K, (x1 + 42 + R_LBL) * K); ax.set_ylim((y1 + 26) * K, (y0 - 26) * K)
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
     _pl_fill(ax, [P(XLO, YTO), P(XRO, YTO), P(XRO, YBO), P(XLO, YBO)])
     _pl_fill(ax, [P(XLI, YL2T), P(XRI, YL2T), P(XRI, YL2B), P(XLI, YL2B)], color="white", z=1.5)
@@ -8987,14 +9203,21 @@ def _plan_g2_expanded() -> bytes | None:
     _pl_marker(ax, gx, (y0 - 17.0) * K, "G", [(gx, (y0 - 17.0) * K + 19), (gx, (y0 - 5.0) * K)], "r")
     _pl_marker(ax, gx, (y1 + 5.2) * K, "G", [(gx, (y1 + 5.2) * K - 19), (gx, (y1 + 0.5) * K)], "r")
     FS = 10.0
-    for y in (YTO, YL2T, YGT, YGB, YL2B, YBO): _pl_ext(ax, [P(x1 + 1.5, y), P(x1 + 36.0, y)])
-    xd = (x1 + 34.0) * K
+    # x1 already carries the T and X growth, so these are placed directly:
+    # through P() they were pushed out a second time, past the chain.
     Yv = lambda y: P(0, y)[1]
-    _pl_dim_v(ax, xd, Yv(YTO), Yv(YL2T), f"T = {T}", hs_t, outside=True, side=-1, fs=FS)
-    _pl_dim_v(ax, xd, Yv(YL2T), Yv(YGT), f"L2 = {_in8(L2)}", outside=True, side=-1, fs=FS)
-    _pl_dim_v(ax, xd, Yv(YGT), Yv(YGB), "2'-11⅜\"", side=-1, fs=FS)
-    _pl_dim_v(ax, xd, Yv(YGB), Yv(YL2B), f"L2 = {_in8(L2)}", outside=True, side=-1, fs=FS)
-    _pl_dim_v(ax, xd, Yv(YL2B), Yv(YBO), f"T = {T}", hs_t, outside=True, side=-1, fs=FS)
+    for y in (YTO, YL2T, YGT, YGB, YL2B, YBO):
+        _pl_ext(ax, [((x1 + 1.5) * K, Yv(y)), ((x1 + 36.0) * K, Yv(y))])
+    xd = (x1 + 34.0) * K
+    # Five short segments in one chain: upright labels ran into each other
+    # (Dane, 2026-11-19), so this chain is written level, one label per gap,
+    # outside the line where nothing else is drawn (the F / H / C section
+    # marks sit between the wall and the line).
+    _pl_dim_v(ax, xd, Yv(YTO), Yv(YL2T), f"T = {T}", hs_t, outside=True, side=1, fs=FS, rotation=0)
+    _pl_dim_v(ax, xd, Yv(YL2T), Yv(YGT), f"L2 = {_in8(L2)}", outside=True, side=1, fs=FS, rotation=0)
+    _pl_dim_v(ax, xd, Yv(YGT), Yv(YGB), "2'-11⅜\"", side=1, fs=FS, rotation=0)
+    _pl_dim_v(ax, xd, Yv(YGB), Yv(YL2B), f"L2 = {_in8(L2)}", outside=True, side=1, fs=FS, rotation=0)
+    _pl_dim_v(ax, xd, Yv(YL2B), Yv(YBO), f"T = {T}", hs_t, outside=True, side=1, fs=FS, rotation=0)
     # the sheet's tall left dimension: the expanded interior Y, live
     for y in (YL2T, YL2B): _pl_ext(ax, [P(XLI - 1.5, y), ((x0 - 38.0) * K, P(0, y)[1])])
     _pl_dim_v(ax, (x0 - 34.0) * K, Yv(YL2T), Yv(YL2B), _in8(yexp_int),
@@ -9172,7 +9395,8 @@ def _section_overlay(fname: str, title: str, *, hy, fy, by, bx,
                              crop_below=crop_below, decorate=decorate)
 
 
-def _sect_g1() -> bytes | None:
+def _sect_g1(*, top: bool = False, h_field: str = "y_dim_ft",
+             interior: str | None = None) -> bytes | None:
     """G1 Section A-A (D72B), from the sheet's own linework
     (web/d72b_g_sections_trace.G1AA; 2026-11-14, replacing the label overlay
     on the traced g1A-Adrawing.png). Live: T moves the wall faces, H opens a
@@ -9181,20 +9405,26 @@ def _sect_g1() -> bytes | None:
     the rule spacings. Anchors keep Waldo's 2026-09-19 reading: 401 on the
     second left-wall dot from the top, 301 on the dot just above 302's
     landing, 302 on the left bar line, S400 on the mat run, S401 on the
-    mat's right-end dot."""
+    mat's right-end dot.
+
+    ``top``: the G1 Inlet Top -- the same cut stopped at the top of the
+    existing box with a break line (D72B draws no separate top), no slab, mat
+    or floor tags, no outlet; H from ``h_field`` runs open-ended past the
+    break. The drawn wall never goes under the plan's 2'-0" band."""
     from web.d72b_g_sections_trace import G1AA as TR
     t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 6.0)))
     try:
-        h_ft = float(_LIVE_PARAMS.get("y_dim_ft") or 6.5)
+        h_ft = float(_LIVE_PARAMS.get(h_field) or 6.5)
     except (TypeError, ValueError):
         h_ft = 6.5
     h_in = h_ft * 12.0
+    h_draw = max(h_in, 24.0) if top else h_in
     XLO, XLI, XRI, XRO = 87.22, 95.65, 129.39, 137.82
     Y_TOP, Y_SLAB, Y_BOT, Y_RW = 202.15, 274.84, 286.08, 247.53
     S_PT = (XRI - XLI) / 24.0
     H_SHEET = (Y_SLAB - Y_TOP) / S_PT          # the sheet's 6'-6" Max box
     dT = (t_in - 6.0) * S_PT
-    dH = (h_in - H_SHEET) * S_PT
+    dH = (h_draw - H_SHEET) * S_PT
     Y_BAND = 238.5                             # clean wall run, above the outlet
     K = 10.0
     def P(x, y):
@@ -9209,7 +9439,8 @@ def _sect_g1() -> bytes | None:
             return [((x + dT) * K, (y + dH) * K) for x, y in pts]
         return [P(x, y) for x, y in pts]
     x0, x1, y0, y1 = XLO - dT, XRO + dT, Y_TOP, Y_BOT + dH
-    fig, ax = _pl_setup((x1 - x0 + 96) * K, (y1 - y0 + 60) * K, "SECTION A-A — TYPE G1 (D72B)")
+    fig, ax = _pl_setup((x1 - x0 + 96) * K, (y1 - y0 + 60) * K,
+                        "SECTION A-A — TYPE G1 TOP (D72B)" if top else "SECTION A-A — TYPE G1 (D72B)")
     ax.set_xlim((x0 - 46) * K, (x1 + 50) * K); ax.set_ylim((y1 + 30) * K, (y0 - 30) * K)
     # concrete: left wall + slab, and the curb-side wall only ABOVE the
     # outlet opening (its stub leaves at the floor; the sheet draws no wall
@@ -9217,11 +9448,20 @@ def _sect_g1() -> bytes | None:
     _pl_fill(ax, [P(XLO, Y_TOP), P(XLI, Y_TOP), P(XLI, Y_SLAB), P(XRI, Y_SLAB), P(XRI, Y_BOT), P(XLO, Y_BOT)])
     _pl_fill(ax, [P(XRI, Y_SLAB), P(XRO, Y_SLAB), P(XRO, Y_BOT), P(XRI, Y_BOT)])
     _pl_fill(ax, [P(XRI, Y_RW), P(XRO, Y_RW), (P(XRO, 0)[0], (248.12 + dH) * K), (P(XRI, 0)[0], (247.14 + dH) * K)])
+    if top:
+        # a top has no outlet: the curb-side wall is solid to the existing box
+        _pl_fill(ax, [P(XRI, Y_RW), P(XRO, Y_RW), P(XRO, Y_SLAB), P(XRI, Y_SLAB)])
+        _pl_ln(ax, [P(XRO, Y_RW), P(XRO, Y_SLAB)], _PL_LW)
+        _pl_ln(ax, [P(XRI, Y_RW), P(XRI, Y_SLAB)], _PL_LW)
     def is_stub(pts):
         xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
         return min(xs) > XRO - 0.3 and max(xs) > XRO + 0.3 and min(ys) > 240.0 and max(ys) < 276.0
     for pts in TR["lines"]:
         xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        if top and (is_stub(pts)
+                    or (min(ys) > Y_BAND - 2.0 and min(xs) > XLI - 0.5 and max(xs) < XRI + 0.5)
+                    or (min(xs) > XRI - 0.5 and min(ys) > Y_RW - 4.0 and max(ys) < Y_SLAB + 0.5)):
+            continue                           # outlet stub and opening, floor benching: the box below
         if is_stub(pts):
             _pl_ln(ax, PP(pts), _PL_LW, z=3.5); continue
         _pl_ln(ax, PP(pts), _PL_LW if (max(xs) - min(xs) > 30 or max(ys) - min(ys) > 30) else _PL_MED)
@@ -9231,6 +9471,13 @@ def _sect_g1() -> bytes | None:
         ax.scatter([q[0] for q in pts], [q[1] for q in pts], s=24, color=_REBAR,
                    edgecolors="white", linewidths=0.5, zorder=6)
     for pts in TR["bars"]:
+        xs_b = [p[0] for p in pts]
+        if top and min(p[1] for p in pts) > Y_SLAB - 3.0:
+            continue                           # the mat and its end hooks: the box below
+        if top and min(xs_b) > XRI - 0.5 and max(xs_b) - min(xs_b) < 0.5 and max(p[1] for p in pts) < Y_RW + 0.5:
+            # the curb-side vertical stops at the outlet opening on the
+            # sheet; a top has no opening, so it runs to the existing box
+            pts = [(xs_b[0], min(p[1] for p in pts)), (xs_b[0], Y_SLAB)]
         ax.plot([P(x, y)[0] for x, y in pts], [P(x, y)[1] for x, y in pts], color=_REBAR, lw=1.9,
                 solid_capstyle="round", solid_joinstyle="round", zorder=5)
     def wall_dots(x_sheet, y0, y_end, sp_top, sp_below):
@@ -9242,42 +9489,61 @@ def _sect_g1() -> bytes | None:
         dots([(P(x_sheet, 0)[0], yy * K) for yy in ys])
         return ys
     left = wall_dots(90.46, 206.81, Y_SLAB + dH - 1.5, 6.0, 6.0)
-    wall_dots(133.81, 206.81, Y_RW + dH - 1.0, 6.0, 6.0)
+    wall_dots(133.81, 206.81, (Y_SLAB if top else Y_RW) + dH - 1.0, 6.0, 6.0)
     mat = sorted(x for x, y in TR["dots"] if y > 278.0)
-    dots([P(x, 279.46) for x in mat])
+    if not top:
+        dots([P(x, 279.46) for x in mat])
     xl = P(90.46, 0)[0]
     zone(ax, "wall_upper", xl, left[1] * K, kind="dot", approach="left")
-    lower = [yy for yy in left if yy > 206.81 + 24.0 * S_PT]
-    # 302 lands on the bar line between two dots low on the wall; 301 is the
-    # dot immediately above that landing (Waldo 2026-09-19)
-    j = max(1, len(lower) - 2)
-    y_run = (lower[j - 1] + lower[j]) / 2
-    zone(ax, "wall_lower", xl, lower[j - 1] * K, kind="dot", approach="left")
+    lower = [yy for yy in left if yy > 206.81 + 24.0 * S_PT - (0.1 if top else 0.0)]
+    if lower:
+        # 302 lands on the bar line between two dots low on the wall; 301 is the
+        # dot immediately above that landing (Waldo 2026-09-19)
+        j = max(1, len(lower) - 2)
+        y_run = (lower[j - 1] + lower[j]) / 2 if len(lower) > 1 else (left[-2] + left[-1]) / 2
+        zone(ax, "wall_lower", xl, lower[j - 1] * K, kind="dot", approach="left")
+    else:
+        # a top that is only the 2'-0" band: the whole unit's rule still puts
+        # one below-top course at the band line, so its tag sits on the band's
+        # last dot (the OS reading); the vertical line between two band dots
+        zone(ax, "wall_lower", xl, left[-1] * K, kind="dot", approach="left")
+        y_run = (left[-2] + left[-1]) / 2
     zone(ax, "wall_perimeter", P(91.53, 0)[0], y_run * K, kind="vline", approach="left")
-    c = len(mat) // 2
-    zone(ax, "floor_across", *P((mat[c - 1] + mat[c]) / 2, 280.54), kind="hline", approach="below")
-    zone(ax, "floor", *P(mat[-1], 279.46), kind="dot", approach="below", label_shift=32.0)
+    if not top:
+        c = len(mat) // 2
+        zone(ax, "floor_across", *P((mat[c - 1] + mat[c]) / 2, 280.54), kind="hline", approach="below")
+        zone(ax, "floor", *P(mat[-1], 279.46), kind="dot", approach="below", label_shift=32.0)
     # -- dimensions at the sheet's own positions ----------------------------------------
     FS = 11.0
     T = _in8(t_in)
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
     Xp = lambda x: P(x, 0)[0]; Yv = lambda y: P(0, y)[1]
+    if top:
+        _section_top_crop(ax, y_cut=Yv(Y_SLAB), x0=Xp(XLO), x1=Xp(XRO),
+                          zig_x=(Xp((XLO + XLI) / 2), Xp((XRI + XRO) / 2)), K=K)
     for x in (XLO, XLI, XRI, XRO): _pl_ext(ax, [(Xp(x), (y1 + 1.5) * K), (Xp(x), (y1 + 20.0) * K)])
     yd = (y1 + 17.5) * K
     _pl_dim_h(ax, Xp(XLO), Xp(XLI), yd, f"T = {T}", hs_t, outside=True, fs=FS)
-    _pl_dim_h(ax, Xp(XLI), Xp(XRI), yd, "2'-0\"", fs=FS)
+    _pl_dim_h(ax, Xp(XLI), Xp(XRI), yd, interior or "2'-0\"", fs=FS)
     _pl_dim_h(ax, Xp(XRI), Xp(XRO), yd, T, hs_t, outside=True, fs=FS)
-    for y, xa in ((Y_TOP, 139.4), (Y_SLAB, 131.0), (Y_BOT, 139.4)): _pl_ext(ax, [P(xa, y), P(172.0, y)])
+    for y, xa in ((Y_TOP, 139.4), (Y_SLAB, 131.0), (Y_BOT, 139.4)):
+        if top and y == Y_BOT:
+            continue
+        _pl_ext(ax, [P(xa, y), P(172.0, y)])
     xh = Xp(167.99)
-    _pl_dim_v(ax, xh, Yv(Y_TOP), Yv(Y_SLAB), f"H = {fmt_inches(h_in)}",
-              _hs("y_dim_ft", label="H", value=_fmt_dim_value("y_dim_ft", h_ft)), side=1, fs=FS)
-    _pl_dim_v(ax, xh, Yv(Y_SLAB), Yv(Y_BOT), "8\"", outside=True, side=1, fs=FS)
-    _pl_ext(ax, [P(132.9, 269.88), P(162.5, 269.88)]); _pl_ext(ax, [P(133.0, 248.2), P(162.5, 248.2)])
-    _pl_dim_v(ax, Xp(160.24), Yv(248.2), Yv(269.88), "6\" MAX", side=-1, fs=9.5)
-    for x, y, txt in ((112.0, 251.0, "4:1"), (121.5, 248.5, "1:1")):
-        ax.text(*P(x, y), txt, fontsize=9.5, style="italic", color=_LABEL, ha="center", va="bottom",
-                zorder=6, path_effects=_pl_halo())
-    _pl_text(ax, Xp(XLO) - 60, Yv(Y_SLAB) + 30, ["OPTIONAL", "CONST JT"], ha="right", fs=10)
+    h_spot = _hs(h_field, label="H", value=_fmt_dim_value(h_field, h_ft))
+    if top:
+        _pl_dim_v_open(ax, xh, Yv(Y_TOP), Yv(Y_SLAB), f"H = {fmt_inches(h_in)}", h_spot, fs=FS)
+    else:
+        _pl_dim_v(ax, xh, Yv(Y_TOP), Yv(Y_SLAB), f"H = {fmt_inches(h_in)}", h_spot, side=1, fs=FS)
+        _pl_dim_v(ax, xh, Yv(Y_SLAB), Yv(Y_BOT), "8\"", outside=True, side=1, fs=FS)
+        _pl_ext(ax, [P(132.9, 269.88), P(162.5, 269.88)]); _pl_ext(ax, [P(133.0, 248.2), P(162.5, 248.2)])
+        _pl_dim_v(ax, Xp(160.24), Yv(248.2), Yv(269.88), "6\" MAX", side=-1, fs=9.5)
+        for x, y, txt in ((112.0, 251.0, "4:1"), (121.5, 248.5, "1:1")):
+            ax.text(*P(x, y), txt, fontsize=9.5, style="italic", color=_LABEL, ha="center", va="bottom",
+                    zorder=6, path_effects=_pl_halo())
+    note = ["TOP OF", "EXISTING BOX"] if top else ["OPTIONAL", "CONST JT"]
+    _pl_text(ax, Xp(XLO) - 60, Yv(Y_SLAB) + 30, note, ha="right", fs=10)
     _pl_leader(ax, (Xp(XLO) - 54, Yv(Y_SLAB) + 42), (Xp(XLO) - 40, Yv(Y_SLAB) + 42), (Xp(XLO) - 2, Yv(Y_SLAB) + 3))
     return _to_png(fig)
 
@@ -9334,32 +9600,40 @@ _G_SECT = {
                stub_x=None, band=300.0, bars=(681.17, 722.37),
                dots=(680.09, 271.10, 723.44, 267.06), mat=(343.59, 342.51),
                h_ext=(748.01, (264.05, 337.90, 349.14)), out=(739.3, 322.8, 333.9, '6"'),
-               tags=dict(wall_upper=("L", 1), wall_right=("Rline", "mid"), floor=("matR",), floor_across=("matrun",))),
+               tags=dict(wall_upper=("L", 1), wall_lower=("L", -1), wall_right=("Rline", "mid"),
+                         floor=("matR",), floor_across=("matrun",))),
 }
 
 
-def _sect_g_sheet(gt: str) -> bytes | None:
+def _sect_g_sheet(gt: str, *, top: bool = False, h_field: str = "y_dim_ft",
+                  interior: str | None = None) -> bytes | None:
     """G3 B-B / G5 D-D / G6 E-E (D72B), from the sheet's own linework
     (2026-11-14, replacing the label overlays on the traced g3B-B / g5sectiond-d
     / g6sectione-e PNGs). Same mechanics as _sect_g1: T moves the wall
     faces, H opens a band in the wall run, the outlet stub (G3, G5) rides with
     the floor, end-on bars re-spaced from the rule spacings. The anchors keep
-    each cut's approved reading (see _G_SECT[..]["tags"])."""
+    each cut's approved reading (see _G_SECT[..]["tags"]).
+
+    ``top``: an Inlet Top on this cut (GO / GDO Inlet Top): stopped at the
+    top of the existing box with a break line, no slab, mat or floor tags;
+    H is read from ``h_field`` (the top's own height) and runs open-ended
+    past the break. The drawn wall never goes under the plan's 2'-0" band."""
     import importlib
     G = _G_SECT[gt]
     TR = _round_pipes(getattr(importlib.import_module("web." + G.get("module", "d72b_g_sections_trace")), G["trace"]))
     W_IN = float(G.get("w_in", 24.0))
     t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 6.0)))
     try:
-        h_ft = float(_LIVE_PARAMS.get("y_dim_ft") or 6.5)
+        h_ft = float(_LIVE_PARAMS.get(h_field) or 6.5)
     except (TypeError, ValueError):
         h_ft = 6.5
     h_in = h_ft * 12.0
+    h_draw = max(h_in, 24.0) if top else h_in
     XLO, XLI, XRI, XRO = G["x"]; Y_TOP, Y_SLAB, Y_BOT = G["y"]
     S_PT = (XRI - XLI) / W_IN
     H_SHEET = (Y_SLAB - Y_TOP) / S_PT
     dT = (t_in - 6.0) * S_PT
-    dH = (h_in - H_SHEET) * S_PT
+    dH = (h_draw - H_SHEET) * S_PT
     Y_BAND = G["band"]
     PITCH_LOW = float(G.get("pitch_low", 6.0 * S_PT))
     K = 10.0
@@ -9380,10 +9654,14 @@ def _sect_g_sheet(gt: str) -> bytes | None:
     fig, ax = _pl_setup((x1 - x0 + 96) * K, (y1 - y0 + 60) * K, G["title"])
     ax.set_xlim((x0 - 46) * K, (x1 + 50) * K); ax.set_ylim((y1 + 30) * K, (y0 - 30) * K)
     # concrete: both walls to the slab, the curb-side wall only above the outlet opening
-    rw = G["rw"]; YLT = G["ylt"]
+    rw = None if top else G["rw"]; YLT = G["ylt"]        # a top has no outlet
     if rw is None:
         _pl_fill(ax, [P(XLO, YLT), P(XLI, YLT), P(XLI, Y_SLAB), P(XRI, Y_SLAB), P(XRI, Y_TOP),
                       P(XRO, Y_TOP), P(XRO, Y_BOT), P(XLO, Y_BOT)])
+        if top and G["rw"] is not None:
+            # the faces the outlet opening interrupted on the sheet
+            _pl_ln(ax, [P(XRO, G["rw"]), P(XRO, Y_SLAB)], _PL_LW)
+            _pl_ln(ax, [P(XRI, G["rw"]), P(XRI, Y_SLAB)], _PL_LW)
     else:
         _pl_fill(ax, [P(XLO, YLT), P(XLI, YLT), P(XLI, Y_SLAB), P(XRI, Y_SLAB), P(XRI, Y_BOT), P(XLO, Y_BOT)])
         _pl_fill(ax, [P(XRI, Y_SLAB), P(XRO, Y_SLAB), P(XRO, Y_BOT), P(XRI, Y_BOT)])
@@ -9395,10 +9673,17 @@ def _sect_g_sheet(gt: str) -> bytes | None:
         xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
         if glyph(pts):
             continue                       # lettering the word mask missed
+        if top and (is_stub(pts)
+                    or (min(ys) > Y_BAND - 2.0 and min(xs) > XLI - 0.5 and max(xs) < XRI + 0.5)
+                    or (min(xs) > XRI - 0.5 and G["rw"] is not None and min(ys) > G["rw"] - 4.0)):
+            continue                       # outlet pipe and stub, floor benching: the box below
         if is_stub(pts):
             _pl_ln(ax, PP(pts), _PL_LW, z=3.5); continue
         _pl_ln(ax, PP(pts), _PL_LW if (max(xs) - min(xs) > 30 or max(ys) - min(ys) > 30) else _PL_MED)
     for pts in TR["hidden"]:
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        if top and min(ys) > Y_BAND - 2.0 and min(xs) > XLI - 0.5 and max(xs) < XRI + 0.5:
+            continue                       # the pipe's hidden arc in the floor: the box below
         _pl_ln(ax, PP(pts), _PL_HID, ls=_PL_DASH)
     def dots(pts):
         ax.scatter([q[0] for q in pts], [q[1] for q in pts], s=24, color=_REBAR,
@@ -9406,6 +9691,11 @@ def _sect_g_sheet(gt: str) -> bytes | None:
     for pts in TR["bars"]:
         if len(pts) >= 7 and max(p[0] for p in pts) - min(p[0] for p in pts) > 15:
             continue                       # the sheet's detail bubble, not steel
+        xs_b = [p[0] for p in pts]
+        if top and min(xs_b) > XRI - 0.5 and max(xs_b) - min(xs_b) < 0.5:
+            # the right wall's vertical stops at the outlet opening on the
+            # sheet; a top has no opening, so it runs to the existing box
+            pts = [(xs_b[0], min(p[1] for p in pts)), (xs_b[0], Y_SLAB)]
         ax.plot([P(x, y)[0] for x, y in pts], [P(x, y)[1] for x, y in pts], color=_REBAR, lw=1.9,
                 solid_capstyle="round", solid_joinstyle="round", zorder=5)
     def wall_dots(x_sheet, y_first, y_end):
@@ -9425,7 +9715,8 @@ def _sect_g_sheet(gt: str) -> bytes | None:
     extra = [(x, y) for x, y in TR["dots"] if abs(x - xl_d) > 1.0 and abs(x - xr_d) > 1.0 and y < G["mat"][1] - 2.0]
     dots([P(x, y) for x, y in extra])
     mat = sorted(x for x, y in TR["dots"] if abs(y - G["mat"][1]) < 0.5)
-    dots([P(x, G["mat"][1]) for x in mat])
+    if not top:
+        dots([P(x, G["mat"][1]) for x in mat])
     # -- anchors ----------------------------------------------------------------------
     xl, xr = P(xl_d, 0)[0], P(xr_d, 0)[0]
     lb, rb = P(G["bars"][0], 0)[0], P(G["bars"][1], 0)[0]
@@ -9434,6 +9725,8 @@ def _sect_g_sheet(gt: str) -> bytes | None:
     def col(side): return (xl, left) if side == "L" else (xr, right)
     for name, spec in G["tags"].items():
         kind = spec[0]
+        if top and kind.startswith("mat"):
+            continue                       # no slab on a top
         if kind in ("L", "R"):
             x, ys = col(kind); i = spec[1]
             zone(ax, name, x, ys[i] * K, kind="dot", approach="left" if kind == "L" else "right")
@@ -9472,22 +9765,29 @@ def _sect_g_sheet(gt: str) -> bytes | None:
     T = _in8(t_in)
     hs_t = _hs("wall_thick_in", label="T (wall thickness)")
     Xp = lambda x: P(x, 0)[0]; Yv = lambda y: P(0, y)[1]
+    if top:
+        _section_top_crop(ax, y_cut=Yv(Y_SLAB), x0=Xp(XLO), x1=Xp(XRO),
+                          zig_x=(Xp((XLO + XLI) / 2), Xp((XRI + XRO) / 2)), K=K)
     for x in (XLO, XLI, XRI, XRO): _pl_ext(ax, [(Xp(x), (y1 + 1.5) * K), (Xp(x), (y1 + 20.0) * K)])
     yd = (y1 + 17.5) * K
     _pl_dim_h(ax, Xp(XLO), Xp(XLI), yd, f"T = {T}", hs_t, outside=True, fs=FS)
-    _pl_dim_h(ax, Xp(XLI), Xp(XRI), yd, _in8(W_IN), fs=FS)
+    _pl_dim_h(ax, Xp(XLI), Xp(XRI), yd, interior or _in8(W_IN), fs=FS)
     _pl_dim_h(ax, Xp(XRI), Xp(XRO), yd, T, hs_t, outside=True, fs=FS)
     xh_s, (yt, ys_, yb) = G["h_ext"]
-    for y in (yt, ys_, yb): _pl_ext(ax, [P(XRO + 1.5, y), P(xh_s + 4.0, y)])
+    for y in ((yt, ys_) if top else (yt, ys_, yb)): _pl_ext(ax, [P(XRO + 1.5, y), P(xh_s + 4.0, y)])
     xh = Xp(xh_s)
-    _pl_dim_v(ax, xh, Yv(yt), Yv(ys_), f"H = {fmt_inches(h_in)}",
-              _hs("y_dim_ft", label="H", value=_fmt_dim_value("y_dim_ft", h_ft)), side=1, fs=FS)
-    _pl_dim_v(ax, xh, Yv(ys_), Yv(yb), G.get("slab_txt", '8"'), outside=True, side=1, fs=FS)
-    if G["out"]:
+    h_spot = _hs(h_field, label="H", value=_fmt_dim_value(h_field, h_ft))
+    if top:
+        _pl_dim_v_open(ax, xh, Yv(yt), Yv(ys_), f"H = {fmt_inches(h_in)}", h_spot, fs=FS)
+    else:
+        _pl_dim_v(ax, xh, Yv(yt), Yv(ys_), f"H = {fmt_inches(h_in)}", h_spot, side=1, fs=FS)
+        _pl_dim_v(ax, xh, Yv(ys_), Yv(yb), G.get("slab_txt", '8"'), outside=True, side=1, fs=FS)
+    if G["out"] and not top:
         xo, ya, yb2, txt = G["out"]
         _pl_ext(ax, [P(XRO + 1.5, ya), P(xo + 3.0, ya)]); _pl_ext(ax, [P(XRO + 1.5, yb2), P(xo + 3.0, yb2)])
         _pl_dim_v(ax, Xp(xo), Yv(ya), Yv(yb2), txt, side=-1, fs=9.5)
-    _pl_text(ax, Xp(XLO) - 60, Yv(Y_SLAB) + 30, ["OPTIONAL", "CONST JT"], ha="right", fs=10)
+    note = ["TOP OF", "EXISTING BOX"] if top else ["OPTIONAL", "CONST JT"]
+    _pl_text(ax, Xp(XLO) - 60, Yv(Y_SLAB) + 30, note, ha="right", fs=10)
     _pl_leader(ax, (Xp(XLO) - 54, Yv(Y_SLAB) + 42), (Xp(XLO) - 40, Yv(Y_SLAB) + 42), (Xp(XLO) - 2, Yv(Y_SLAB) + 3))
     return _to_png(fig)
 
@@ -10059,6 +10359,13 @@ def _plan_g3_nopipe() -> bytes | None:
 
 def _plan_g5_nopipe() -> bytes | None:
     return _plan_g_sheet("G5", pipe=False)
+
+
+def _plan_g6_nopipe() -> bytes | None:
+    """D72B draws the G6 plan with its stub leaving the top wall; the engine
+    models no pipe for the G6 either (2026-11-20, the last G plan without
+    this page)."""
+    return _plan_g_sheet("G6", pipe=False)
 
 
 def _sect_hh() -> bytes | None:
@@ -12076,7 +12383,8 @@ _SECTION_VIEW_FN: dict[str, list] = {
                           ("Section H-H (D72B)", _sect_hh_sheet)],
     "G5 Inlet":          [("Standard Plan, No Pipe (D72B)", _plan_g5_nopipe),
                           ("Section D-D (D72B)", _sect_g5)],
-    "G6 Inlet":          [("Section E-E (D72B)", _sect_g6)],
+    "G6 Inlet":          [("Standard Plan, No Pipe (D72B)", _plan_g6_nopipe),
+                          ("Section E-E (D72B)", _sect_g6)],
     "G2 Expanded Inlet": [("Section C-C (D72B)", _sect_g2_cc_sheet),
                             ("Section H-H (D72B)", _sect_hh_sheet),
                             ("Section G-G (D72B)", _sect_g_gg_sheet),
@@ -12181,14 +12489,14 @@ _G2_TOP_CC_ZONES = {
 
 
 # The Top is the same box (Waldo 2026-09-25), so it shares the Expanded
-# sections -- except F-F. Dane, 2026-11-10: H-H applies to both Tops, G-G to
-# the Expanded Top only, and F-F applies to both but needs NO shop drawing.
-# The F-F renderer is untouched; putting the page back is re-adding
-#   ("Section F-F (D72B)", _exp_top_page(_sect_g2_expanded_sheet)),
+# sections. Dane, 2026-11-10: H-H on both Tops, G-G on the Expanded Top only.
+# F-F was dropped then ("no shop drawing") and put back 2026-11-30 (owner):
+# the export prints every cut the standard plan marks (C, H, G, F).
 _SECTION_VIEW_FN["G2 Expanded Inlet Top"] = [
     ("Section C-C (D72B)", _exp_top_page(_sect_g2_cc_sheet, top=True)),
     ("Section H-H (D72B)", _exp_top_page(_sect_hh_sheet)),
     ("Section G-G (D72B)", _exp_top_page(_sect_g_gg_sheet)),
+    ("Section F-F (D72B)", _exp_top_page(_sect_g2_expanded_sheet)),
 ]
 
 # G2 Inlet Top is the same box as G2 Inlet (Waldo 2026-09-28), so it gets the
@@ -12199,6 +12507,74 @@ _SECTION_VIEW_FN["G2 Inlet Top"] = [
     ("Section C-C (D72B)", lambda: _sect_g2_cc_sheet(top=True, crop=True)),
     ("Section H-H (D72B)", _sect_hh_sheet),
 ]
+
+
+def _top_interior(field: str = "int_width_ft") -> str:
+    """The DRAFT tops' entered interior across the cut (int_width_ft unless
+    the cut runs across the length, as the GOL C-C does)."""
+    try:
+        return _in8(float(_LIVE_PARAMS.get(field)) * 12.0)
+    except (TypeError, ValueError):
+        return ""
+
+
+def _sect_os_top_aa() -> bytes | None:
+    """OS Inlet Top: D72A Section A-A stopped at the top of the existing box."""
+    try:
+        t_in = float(_LIVE_PARAMS.get("wall_thick_in", 6.0))
+        h_ft = float(_LIVE_PARAMS.get("wall_height_ft", 2.0))
+    except (TypeError, ValueError):
+        t_in, h_ft = 6.0, 2.0
+    return _os_box_section_png(title="SECTION A-A — TYPE OS TOP (D72A)", t_in=t_in,
+                               h_in=h_ft * 12.0, h_ft=h_ft, h_field="wall_height_ft",
+                               top=True, interior=_top_interior() or "3'-0\"")
+
+
+# The DRAFT tops (GDO / GO / OS Inlet Top, 2026-11-20): D72A / D72E draw no
+# separate top -- the top is the upper band of the whole unit's section --
+# so each top page is that section stopped at the top of the existing box.
+# Same page, same tags (the band and below-top dots, the far-wall vertical
+# line); no slab, no mat, no floor tags.
+_SECTION_VIEW_FN["OS Inlet Top"] = [("Section A-A (D72A)", _sect_os_top_aa)]
+_SECTION_VIEW_FN["GO Inlet Top"] = [
+    ("Section A-A (D72E)", lambda: _sect_g_sheet("GO", top=True, h_field="wall_height_ft",
+                                                 interior=_top_interior() or None))]
+_SECTION_VIEW_FN["GDO Inlet Top"] = [
+    ("Section B-B (D72E)", lambda: _sect_g_sheet("GDO", top=True, h_field="wall_height_ft",
+                                                 interior=_top_interior() or None))]
+
+
+def _sect_ol_top_dd() -> bytes | None:
+    """OL Inlet Top: D72A Section D-D is the OS box, so the OS A-A drawer
+    stopped at the top of the existing box, titled for the OL."""
+    try:
+        t_in = max(6.0, float(_LIVE_PARAMS.get("wall_thick_in", 6.0)))
+        h_ft = float(_LIVE_PARAMS.get("wall_height_ft", 2.0))
+    except (TypeError, ValueError):
+        t_in, h_ft = 6.0, 2.0
+    return _os_box_section_png(title="SECTION D-D — TYPE OL TOP (D72A)", t_in=t_in,
+                               h_in=h_ft * 12.0, h_ft=h_ft, h_field="wall_height_ft",
+                               top=True, interior=_top_interior() or "3'-0\"")
+
+
+# The second batch of DRAFT tops (2026-11-20): G1/G3/G5/G6 (D72B), GT1-GT4
+# (D72D), OL and GOL (D72A). Same rule: the sheets draw no separate top, so
+# each top page is the whole unit's own section stopped at the top of the
+# existing box. G6's E-E, like the whole unit's, is the sheet's 2'-0" cut;
+# the entered width prints in the chain.
+_SECTION_VIEW_FN["G1 Inlet Top"] = [
+    ("Section A-A (D72B)", lambda: _sect_g1(top=True, h_field="wall_height_ft",
+                                            interior=_top_interior() or None))]
+for _g, _cut in (("G3", "B-B"), ("G5", "D-D"), ("G6", "E-E")):
+    _SECTION_VIEW_FN[f"{_g} Inlet Top"] = [
+        (f"Section {_cut} (D72B)",
+         (lambda g=_g: _sect_g_sheet(g, top=True, h_field="wall_height_ft",
+                                     interior=_top_interior() or None)))]
+for _g in ("GT1", "GT2", "GT3", "GT4"):
+    _SECTION_VIEW_FN[f"{_g} Inlet Top"] = [
+        (f"Section {_GT_SECTION[_g]['cut']} (D72D)", _gt_top_section(_g))]
+_SECTION_VIEW_FN["OL Inlet Top"] = [("Section D-D (D72A)", _sect_ol_top_dd)]
+_SECTION_VIEW_FN["GOL Inlet Top"] = [("Section C-C (D72A)", lambda: _sect_gol_cc(top=True))]
 
 
 def get_section_views_live(template_name: str,
@@ -12233,6 +12609,8 @@ _PLAN_VIEW_FN: dict[str, callable] = {
     "G1 Inlet":          _plan_g1,
     "G3 Inlet":          _plan_g3,
     "G5 Inlet":          _plan_g5,
+    # owner 2026-11-25: the G5 Top shows the whole unit's D72B plan too
+    "G5 Inlet Top":      lambda: _plan_g_sheet("G5", top=True),
     "G6 Inlet":          _plan_g6,
     # The G2 Standard Plan page (the traced D72B plan with the two grate
     # stubs) is parked, not deleted: it draws no reinforcement and reads as

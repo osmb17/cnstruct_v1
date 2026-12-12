@@ -65,7 +65,7 @@ def test_live_dimensions_follow_edits_across_views(kind, capture):
         for values in capture.values():
             values.clear()
         sections = d.get_section_views_live('G Inlet', params)
-        assert len(sections) == (1 if kind == 'G6' else 2)
+        assert len(sections) == 2          # the no-pipe plan + the section, G6 included (2026-11-20)
         h_spots = [s for s in capture['spots'] if s.get('label') == 'H']
         assert len(h_spots) == 1
         assert h_spots[0]['field'] == 'y_dim_ft'

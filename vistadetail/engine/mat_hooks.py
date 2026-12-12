@@ -5,7 +5,9 @@ The shape is turned into BarRow fabrication fields with the existing shop
 machinery:
 
   straight   shape "Str"                      length = main
-  one end    shape "L", bend type "8"         A = leg, B = main   (shapes.py L default)
+  one end    shape "L", bend type "1"         A = leg, B = main   (relabels to 17 after
+                                               the merge; owner 2026-12-08: an L is a U
+                                               missing one leg, never type 8)
   both ends  shape "U", bend type "2"         A = leg, B = main, G = leg
   cut length = A + B (+ G) - bend_reduce(shape_1|shape_2, size)  (hooks.py)
 
@@ -119,7 +121,7 @@ def mat_bar_geometry(size: str, main_in: float, ends: MatEnds) -> MatBarGeometry
     n = ends.n_hooks
     if n == 0:
         return MatBarGeometry("Str", "", main_in, None, None, None, "", "")
-    shape, btype, table = ("L", "8", "shape_1") if n == 1 else ("U", "2", "shape_2")
+    shape, btype, table = ("L", "1", "shape_1") if n == 1 else ("U", "2", "shape_2")
     where = "one end" if n == 1 else "both ends"
     if ends.leg_in is None:
         flag = (f"mat bar hooked {where}: {ends.issue or 'hook leg unresolved'}. Legs left blank; length "

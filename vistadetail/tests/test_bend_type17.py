@@ -71,6 +71,15 @@ def test_short_tail_u_stays_type_2(a, g):
     assert (b.bend_type, b.leg_a_in, b.leg_b_in, b.leg_g_in) == ("2", a, 6.0, g)
 
 
+def test_untyped_l_converts_to_17():
+    """Owner 2026-11-20: a right angle with no bend type printed blank on the
+    barlist and as Type 8 in the app; it is a 17 like every other L."""
+    b = _bar(shape="L", bend_type="", leg_a_in=12.0, leg_b_in=63.0)
+    assert to_dane_bend_type(b)
+    assert (b.bend_type, b.leg_a_in, b.leg_b_in, b.leg_c_in) == ("17", None, 12.0, 63.0)
+    assert not (b.review_flag or "")                     # no review flag for this one
+
+
 def test_untyped_u_prints_as_2_so_it_converts():
     b = _bar(bend_type="", leg_a_in=12.0, leg_b_in=48.0, leg_g_in=12.0)
     assert to_dane_bend_type(b)
@@ -85,7 +94,6 @@ def test_untyped_u_prints_as_2_so_it_converts():
     # a type 8 L is never relabelled here (the box culvert field-bent b-bar
     # still writes one); Junction right angles left type 8 on 2026-11-10
     dict(shape="L", bend_type="8", leg_a_in=24.0, leg_b_in=24.0),
-    dict(shape="L", bend_type="", leg_a_in=12.0, leg_b_in=63.0),
 ])
 def test_other_bars_untouched(kw):
     b = _bar(**kw)

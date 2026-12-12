@@ -59,11 +59,11 @@ export const DOWNLOADS: Record<Platform, DownloadInfo> = {
 };
 
 export const NAV_LINKS = [
-  { href: "#product", label: "Product" },
-  { href: "#how", label: "How it works" },
-  { href: "#three-d", label: "3D & AR" },
-  { href: "#structures", label: "Structures" },
-  { href: "#why", label: "Why CNSTRUCT" },
+  { href: "/#product", label: "Product" },
+  { href: "/#how", label: "How it works" },
+  { href: "/#three-d", label: "3D & AR" },
+  { href: "/#structures", label: "Structures" },
+  { href: "/#why", label: "Why CNSTRUCT" },
 ] as const;
 
 /**

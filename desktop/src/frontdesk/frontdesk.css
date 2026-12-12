@@ -214,3 +214,27 @@
 .fd-pdf-head { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--cn-rule-light, #e5e2db); }
 .fd-pdf-name { flex: 1; min-width: 0; font-size: 0.86rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fd-pdf-frame { flex: 1; width: 100%; border: 0; background: #525659; }
+
+/* Embedded (desktop): Front Desk sits under the app's top bar like any other
+   tool, so the bar and its tabs stay in reach. */
+.fd-workspace.is-embedded { top: var(--cn-topbar-bottom, 0px); z-index: 40; }
+.fd-workspace.is-embedded .fd-head { padding: 6px 20px; }
+
+/* Gmail inbox health */
+.fd-gmail-chip { font-size: 0.75rem; color: var(--cn-ink-muted, #7a7a7a); white-space: nowrap; }
+.fd-gmail-chip.is-bad { color: var(--cn-redline, #b3261e); font-weight: 600; }
+.fd-gmail-alert {
+  margin: 0; padding: 8px 20px; font-size: 0.85rem;
+  color: var(--cn-redline, #b3261e); background: color-mix(in srgb, var(--cn-redline, #b3261e) 9%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--cn-redline, #b3261e) 30%, transparent);
+}
+.fd-gmail-when { color: var(--cn-ink-muted, #7a7a7a); }
+
+/* Open job card (one job, one record) */
+.fd-job p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.fd-job .fd-link { padding: 0; }
+.fd-job-form { display: grid; gap: 8px; }
+.fd-job-form label { display: grid; gap: 2px; font-size: 0.85rem; }
+.fd-job-form input { font: inherit; padding: 4px 6px; }
+.fd-job-actions { display: flex; gap: 8px; }
+.fd-job ul { margin: 4px 0; padding-left: 18px; }

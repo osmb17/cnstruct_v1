@@ -3,11 +3,14 @@
 // corrects it. This screen never replies to a customer and never submits an
 // order to Pinnacle (the server has no such route for it to call).
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import HomeIcon from '../components/HomeIcon'
 import type { Draft, Item, Order, OrderSummary, SourceKind } from './frontdeskApi'
 import { editOrder, getOrder, intakeEml, intakeText, listOrders } from './frontdeskApi'
 import SourcesPane from './SourcesPane'
 import AiReadPanel from './AiReadPanel'
+import OpenJobCard from './OpenJobCard'
 import PdfViewer from './PdfViewer'
+import { GmailBanner, GmailChip, useGmailStatus } from './GmailStatusBar'
 import type { DocRef } from './docRef'
 import './frontdesk.css'
 
@@ -78,7 +81,9 @@ function blankItem(n: number): Item {
     notes: null, raw_text: null }
 }
 
-function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => void }) {
+function ReviewPane({ order, onSaved, onOpenJob }: {
+  order: Order; onSaved: (o: Order) => void; onOpenJob?: (project: string, jobNumber: string) => void
+}) {
   // The open document remembers its draft, so picking another draft closes it.
   const [docFor, setDocFor] = useState<{ oid: string; doc: DocRef } | null>(null)
   const doc = docFor && docFor.oid === order.order_id ? docFor.doc : null
@@ -224,6 +229,8 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
         <AiReadPanel key={order.order_id} order={order} onView={setDoc}
           onChanged={() => { getOrder(order.order_id).then(onSaved).catch((e) => setError(errText(e))) }} />
 
+        <OpenJobCard key={`job-${order.order_id}`} order={order} onOpenJob={onOpenJob} />
+
         <section className="fd-card fd-flags" aria-label="Flags">
           <h4>{errors.length + reviews.length === 0 ? 'Nothing flagged'
             : `${errors.length} missing · ${reviews.length} to check`}</h4>
@@ -322,7 +329,11 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
 }
 
 // ── intake + list ─────────────────────────────────────────────────────────────
-export default function FrontDeskPanel({ onClose, onHome }: { onClose: () => void; onHome?: () => void }) {
+export default function FrontDeskPanel({ onClose, onHome, onOpenJob, embedded = false }: {
+  onClose: () => void; onHome?: () => void; embedded?: boolean
+  /** Show an order's job in Caltrans Structures (Project + Job #). */
+  onOpenJob?: (project: string, jobNumber: string) => void
+}) {
   const [adding, setAdding] = useState(false)
   const [orders, setOrders] = useState<OrderSummary[]>([])
   const [selected, setSelected] = useState<Order | null>(null)
@@ -330,6 +341,7 @@ export default function FrontDeskPanel({ onClose, onHome }: { onClose: () => voi
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const gmail = useGmailStatus()
 
   const refresh = useCallback(async () => {
     try { setOrders(await listOrders()); setError(null) } catch (e) { setError(errText(e)) }
@@ -350,14 +362,20 @@ export default function FrontDeskPanel({ onClose, onHome }: { onClose: () => voi
   }
 
   return (
-    <div className="fd-workspace" role="dialog" aria-label="Front Desk">
+    <div className={'fd-workspace' + (embedded ? ' is-embedded' : '')} role={embedded ? 'region' : 'dialog'} aria-label="Front Desk">
+      {/* Embedded, the app's own top bar stays above: it already carries the
+          mark, the Front Desk tab and the way to every other tool. */}
       <header className="fd-head">
-        <button type="button" className="logo fd-logo" onClick={onHome ?? onClose}
-          aria-label="CNSTRUCT: back to Standards" title="Back to Standards">CNSTRUCT</button>
-        <h2>Front Desk</h2>
+        {!embedded && (
+          <button type="button" className="logo fd-logo" onClick={onHome ?? onClose}
+            aria-label="CNSTRUCT: back to Standards" title="Back to Standards"><HomeIcon />CNSTRUCT</button>
+        )}
+        {!embedded && <h2>Front Desk</h2>}
         <span className="fd-head-note">Admin · order drafts only · nothing is sent to customers or Pinnacle</span>
-        <button type="button" className="fd-close" onClick={onClose} aria-label="Close">Close</button>
+        {gmail && <GmailChip status={gmail} />}
+        {!embedded && <button type="button" className="fd-close" onClick={onClose} aria-label="Close">Close</button>}
       </header>
+      {gmail && <GmailBanner status={gmail} />}
       <div className="fd-body">
         <aside className="fd-side" aria-label="Inbox">
           {orders.length > 0 && !adding && (
@@ -404,7 +422,7 @@ export default function FrontDeskPanel({ onClose, onHome }: { onClose: () => voi
           </ul>
         </aside>
         {selected
-          ? <ReviewPane order={selected} onSaved={(o) => { setSelected(o); void refresh() }} />
+          ? <ReviewPane order={selected} onOpenJob={onOpenJob} onSaved={(o) => { setSelected(o); void refresh() }} />
           : <p className="fd-empty fd-placeholder">Paste an order or upload a saved email (.eml) to create a draft, or pick one from the list.</p>}
       </div>
     </div>

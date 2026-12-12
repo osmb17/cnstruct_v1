@@ -26,3 +26,8 @@
   .job-package .jp-table th:nth-child(6), .job-package .jp-table td:nth-child(6) { display: none; }
 }
 .job-package .jp-export { font-weight: 600; }
+
+/* Who the package is for: two fields above the structure list. */
+.job-package .jp-who { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin: 0 0 12px; }
+.job-package .jp-who label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+@media (max-width: 700px) { .job-package .jp-who { grid-template-columns: 1fr; } }

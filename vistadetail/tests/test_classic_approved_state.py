@@ -150,14 +150,14 @@ def test_engine_result_and_review_session_are_not_mutated(client, run):
         "session_key": f"classic:{run['source_run_id']}", "source_run_id": run["source_run_id"],
         "source": "classic", "template": TEMPLATE, "job_info": JOB, "inputs": INPUTS,
         "row_count": len(run["bars"]), "rows": [{"mark": "501", "status": "edited", "note": "",
-            "original": {"qty": "56"}, "corrected": {"qty": "57"},
+            "original": {"qty": "50"}, "corrected": {"qty": "57"},
             "source_row_id": _bar(run["bars"], "501")["source_row_id"]}]}).json()["id"]
     before = client.get(f"/api/reviews/{review}").json()["rows"]
     bars = [dict(b) for b in run["bars"]]
     _bar(bars, "501")["qty"] = 57
     _approve(client, run, bars, review_id=review)
     [source] = classic_evidence.read(None, run["source_run_id"], "source")
-    assert source["rows"][_bar(bars, "501")["source_row_id"]]["qty"] == 56   # engine untouched
+    assert source["rows"][_bar(bars, "501")["source_row_id"]]["qty"] == 50   # engine untouched (Dane 2026-11-25 count)
     assert client.get(f"/api/reviews/{review}").json()["rows"] == before     # diffs untouched
 
 

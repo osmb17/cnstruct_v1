@@ -32,4 +32,25 @@ describe('tool launcher', () => {
     expect(onOpen).toHaveBeenCalledTimes(1)
     expect(screen.getAllByRole('tab')).toHaveLength(3)          // opening a tool is not a mode switch
   })
+
+  it('lights the open tool alone, so two tabs never both look current', () => {
+    const fd = { id: 'fd', label: 'Front Desk', title: 'x', onOpen: () => {} }
+    const { rerender } = render(<ModeSwitch mode="classic" onChange={() => {}} launchers={[fd]} />)
+    expect(screen.getByRole('tab', { name: 'Standards' }).className).toContain('is-active')
+    expect(screen.getByRole('button', { name: 'Front Desk' }).className).not.toContain('is-active')
+    rerender(<ModeSwitch mode="classic" onChange={() => {}} launchers={[{ ...fd, active: true }]} />)
+    expect(screen.getByRole('tab', { name: 'Standards' }).className).not.toContain('is-active')
+    expect(screen.getByRole('button', { name: 'Front Desk' }).className).toContain('is-active')
+    expect(screen.getByRole('button', { name: 'Front Desk' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('puts a red dot and the reason on a launcher that needs attention', () => {
+    const fd = { id: 'front-desk', label: 'Front Desk', title: 'Front Desk', onOpen: vi.fn() }
+    const { rerender, container } = render(<ModeSwitch mode="classic" onChange={() => {}} launchers={[fd]} />)
+    expect(container.querySelector('.mode-switch-alert')).toBeNull()
+    rerender(<ModeSwitch mode="classic" onChange={() => {}} launchers={[{ ...fd, alert: 'Gmail stopped' }]} />)
+    const btn = screen.getByRole('button', { name: 'Front Desk: Gmail stopped' })
+    expect(btn.getAttribute('title')).toBe('Gmail stopped')
+    expect(container.querySelector('.mode-switch-alert')).not.toBeNull()
+  })
 })
