@@ -3,6 +3,7 @@ import { bendFigureUrl, fetchBendShapes } from '../api'
 import type { BendSegment, BendShapes } from '../api'
 import { LEG_LETTERS } from './legLetters'
 import BendOutline from './BendOutline'
+import { segmentPath } from '../lib/bendSegment'
 import type { Bar } from '../types'
 
 // Large bend detail for one bar: the shape drawn big, with each leg's Caltrans
@@ -34,28 +35,6 @@ function midpoint(seg: BendSegment): [number, number] {
     return [cx + r * Math.cos(a), cy + r * Math.sin(a)]
   }
   return [p[0], p[1] - p[2]]        // circle: top of the ring
-}
-
-function pathFor(seg: BendSegment): string {
-  const p = seg.pts
-  switch (seg.kind) {
-    case 'line':
-      return `M ${p[0]} ${p[1]} L ${p[2]} ${p[3]}`
-    case 'quad':
-      return `M ${p[0]} ${p[1]} Q ${p[2]} ${p[3]} ${p[4]} ${p[5]}`
-    case 'arc': {
-      const [cx, cy, r, a0, a1] = p
-      const rad = (d: number) => d * (Math.PI / 180)
-      const sx = cx + r * Math.cos(rad(a0)); const sy = cy + r * Math.sin(rad(a0))
-      const ex = cx + r * Math.cos(rad(a1)); const ey = cy + r * Math.sin(rad(a1))
-      const large = Math.abs(a1 - a0) > 180 ? 1 : 0
-      return `M ${sx} ${sy} A ${r} ${r} 0 ${large} 1 ${ex} ${ey}`
-    }
-    case 'circle': {
-      const [cx, cy, r] = p
-      return `M ${cx - r} ${cy} a ${r} ${r} 0 1 0 ${r * 2} 0 a ${r} ${r} 0 1 0 ${-r * 2} 0`
-    }
-  }
 }
 
 export default function BendDiagram({ bar }: { bar: Bar }) {
@@ -254,7 +233,7 @@ export default function BendDiagram({ bar }: { bar: Bar }) {
         <g transform={`scale(${SCALE})`} fill="none"
            stroke="currentColor" strokeWidth={2.4 / SCALE}
            strokeLinecap="round" strokeLinejoin="round">
-          {shape.segments.map((s, i) => <path key={i} d={pathFor(s)} />)}
+          {shape.segments.map((s, i) => <path key={i} d={segmentPath(s)} />)}
         </g>
         {shape.lettered && shape.segments.map((s, i) => {
           if (!s.letter) return null

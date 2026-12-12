@@ -15,8 +15,8 @@ import { readProJobRoute, writeProJobRoute } from '../lib/proJobRoute'
 import type { ProJobRoute } from '../lib/proJobRoute'
 import type { ProEngineReview, ProProgressEvent, ProSheetIdentity, ProTemplateCard, TakeoffCardSource } from '../proApi'
 import type { ProJob, ProArtifact, ProRow } from '../proApi'
-import { downloadBarsExport } from '../api'
-import type { ShopBarIn } from '../api'
+import { downloadBarsExport, fetchBendShapes } from '../api'
+import type { BendShapes, ShopBarIn } from '../api'
 import { getJobFeedback, setJobFeedback } from '../proApi'
 import BarlistTable from './BarlistTable'
 import PlanViewer from './PlanViewer'
@@ -56,6 +56,7 @@ import ClearanceApprovalPanel from './ClearanceApprovalPanel'
 import ProModelNotice from './ProModelNotice'
 import type { Bar, LegValue } from '../types'
 import { parseFtInFeet, fmtInches } from '../lib/fmt'
+import { proCutLength, proIsStraight, proShapeUri } from '../lib/proShape'
 import { historyDepth } from '../lib/navHistory'
 
 const MODELS = [
@@ -77,10 +78,28 @@ function legFromCell(raw: unknown): LegValue {
   return { in: inches, fmt: fmtInches(inches) }
 }
 
-function proRowToBar(r: ProRow): Bar {
-  const lenRaw = cellStr(r.CutLengthFinal) || cellStr(r.CutLength)
-  const lenFt = parseFtInFeet(lenRaw || null)
-  const lenIn = lenFt != null && lenFt > 0 ? lenFt * 12 : 0
+// PRO writes bend code "0" for "no chart" (its schema: straight bars; rings and
+// ties carry it too). The Bar is read in Classic's vocabulary, where "0" is a
+// custom detail, the G-inlet curb dowel, whose artwork beats every drawing in
+// the bend detail; a bar with no bend type is blank there. Classic's type 0
+// comes only from its G Inlet rules, which PRO does not run.
+function classicBendCode(v: unknown): string {
+  const s = cellStr(v)
+  return s === '0' ? '' : s
+}
+
+// A PRO straight bar is Classic's "Str" bar, which has no bend type: Classic
+// prints its Bend # blank and exports it that way (aSa BendID blank, not "00").
+// The barlist.csv keeps PRO's own spelling.
+function classicBendType(r: ProRow): string {
+  if (proIsStraight(r)) return ''
+  return classicBendCode(r.BendChartType) || classicBendCode(r.BendType)
+}
+
+// `geo` is the bar-shape geometry for the Type column's picture; null keeps
+// every shape as its name.
+function proRowToBar(r: ProRow, geo: BendShapes | null = null): Bar {
+  const { raw: lenRaw, inches: lenIn } = proCutLength(r)
   return {
     mark: cellStr(r.BarMark),
     size: cellStr(r.BarSize),
@@ -88,9 +107,10 @@ function proRowToBar(r: ProRow): Bar {
     length_in: lenIn,
     length: lenIn ? fmtInches(lenIn) : lenRaw,
     shape: cellStr(r.BarShape) || 'Str',
-    bend_type: cellStr(r.BendType),
-    shape_uri: '',
-    bend_num: cellStr(r.BendChartType) || cellStr(r.BendType),
+    bend_type: proIsStraight(r) ? '' : classicBendCode(r.BendType),
+    // Classic's line art for a released bar ('' keeps the name; lib/proShape).
+    shape_uri: proShapeUri(r, geo),
+    bend_num: classicBendType(r),
     legs: {
       a: legFromCell(r.DimA),
       b: legFromCell(r.DimB),
@@ -199,13 +219,16 @@ function cellStr(v: unknown): string {
 // Map one extraction row onto the classic engine's bars-export payload. The
 // server re-validates (size/qty/length) and rejects unusable rows by mark.
 function rowToShopBar(r: ProRow): ShopBarIn {
+  // A straight bar goes out as Classic's "Str" with no bend type, the way
+  // Classic exports its own; every other row keeps PRO's values.
+  const straight = proIsStraight(r)
   return {
     mark: cellStr(r.BarMark),
     size: cellStr(r.BarSize),
     qty: Math.round(Number(r.Quantity) || 0),
     length: cellStr(r.CutLengthFinal) || cellStr(r.CutLength),
-    shape: cellStr(r.BarShape),
-    bend_type: cellStr(r.BendChartType) || cellStr(r.BendType),
+    shape: straight ? 'Str' : cellStr(r.BarShape),
+    bend_type: straight ? '' : cellStr(r.BendChartType) || cellStr(r.BendType),
     leg_a: cellStr(r.DimA),
     leg_b: cellStr(r.DimB),
     leg_c: cellStr(r.DimC),
@@ -369,6 +392,17 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
   }, [job?.job_id])
   const [artifacts, setArtifacts] = useState<ProArtifact[]>([])
   const [rows, setRows] = useState<ProRow[] | null>(null)
+  // Geometry for the Type column's pictures (/api/bend-shapes). Asked for once
+  // rows exist; fetchBendShapes keeps it for the session and drops a failed
+  // request, so a blip is retried on the next rows load. Until it arrives, or
+  // if it never does, every shape keeps its name, as before.
+  const [bendGeo, setBendGeo] = useState<BendShapes | null>(null)
+  useEffect(() => {
+    if (bendGeo || !rows?.length) return
+    let live = true
+    fetchBendShapes().then((g) => { if (live) setBendGeo(g) }, () => {})
+    return () => { live = false }
+  }, [rows, bendGeo])
   // Cages withheld from fabrication. Kept apart from rows: they are review
   // items, never bars, and never count as extracted or approved.
   const [engineReview, setEngineReview] = useState<ProEngineReview[]>([])
@@ -2069,7 +2103,7 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
                       </div>
                     )}
                     <BarlistTable
-                      bars={visibleRows.map(proRowToBar)}
+                      bars={visibleRows.map((r) => proRowToBar(r, bendGeo))}
                       onRowClick={(i) => selectRow(visibleRows[i])}
                       selectedIndex={visibleRows.findIndex((r) => Number(r._row_idx) === selectedIdx)}
                       editedIndexes={new Set(
