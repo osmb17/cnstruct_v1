@@ -1457,8 +1457,11 @@ export default function CnstructPro({ seedJobId = null, seedNonce = 0, mascot = 
       if (!seedPendingRef.current) writeProJobRoute(null)
       return
     }
-    writeProJobRoute({ job: openJobId, page: pageNum, row: selectedIdx ?? undefined })
-  }, [openJobId, pageNum, selectedIdx])
+    // activePage, not pageNum: pageNum can name a sheet this job does not
+    // have (the default 1 when every row is on sheet 2); the URL records the
+    // sheet actually on screen.
+    writeProJobRoute({ job: openJobId, page: activePage, row: selectedIdx ?? undefined })
+  }, [openJobId, activePage, selectedIdx])
 
   // Restore the sheet/row from the URL once the seeded job has loaded. Only
   // selection and navigation: nothing is confirmed, accepted or edited.
