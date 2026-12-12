@@ -19,7 +19,7 @@ interface Props {
   onAskRay?: (bar: Bar) => void
 }
 
-const LEG_KEYS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'j', 'k', 'o', 'r'] as const
+const LEG_KEYS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'o', 'r'] as const
 
 export default function MobileBarlist({ bars, selectedIndex, onSelect, onAskRay }: Props) {
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
@@ -79,7 +79,7 @@ export default function MobileBarlist({ bars, selectedIndex, onSelect, onAskRay 
                   <div><dt>Type</dt><dd>{b.shape || '—'}</dd></div>
                   <div><dt>Bend #</dt><dd>{bend || '—'}</dd></div>
                   {legs.map((k) => (
-                    <div key={k}><dt>{k.toUpperCase()}</dt><dd>{b.legs[k].fmt}</dd></div>
+                    <div key={k}><dt>{k.toUpperCase()}</dt><dd>{b.legs[k]?.fmt}</dd></div>
                   ))}
                 </dl>
                 {b.notes && <p className="m-bar-notes">{b.notes}</p>}

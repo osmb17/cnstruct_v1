@@ -24,8 +24,11 @@ from leads.adapters import ADAPTERS
 log = logging.getLogger("cnstruct.leads")
 
 
-def _select(conf: cfg.Config, include_unverified: bool, only: str | None) -> list[cfg.Source]:
+def _select(conf: cfg.Config, include_unverified: bool, only: str | None,
+            keys: set[str] | None = None) -> list[cfg.Source]:
     sources = conf.enabled_sources(include_unverified or bool(only))
+    if keys is not None:                       # the caller already chose what can run here
+        sources = [s for s in sources if s.key in keys]
     if only:
         sources = [s for s in sources if s.key == only]
         if not sources:
@@ -33,7 +36,8 @@ def _select(conf: cfg.Config, include_unverified: bool, only: str | None) -> lis
     return sources
 
 
-def run(dry_run: bool, include_unverified: bool, only: str | None = None) -> int:
+def run(dry_run: bool, include_unverified: bool, only: str | None = None,
+        keys: set[str] | None = None) -> int:
     conf = cfg.get()
     conn = None
     if not dry_run:
@@ -46,7 +50,7 @@ def run(dry_run: bool, include_unverified: bool, only: str | None = None) -> int
         conn = store.connect(dsn)
 
     fired: list[alerts.Alert] = []
-    sources = _select(conf, include_unverified, only)
+    sources = _select(conf, include_unverified, only, keys)
     if not sources:
         log.warning("no enabled sources (all unverified?)")
     for i, source in enumerate(sources):

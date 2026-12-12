@@ -22,6 +22,12 @@ const PAGES: MetadataRoute.Sitemap = [
     changeFrequency: "weekly",
     priority: 1,
   },
+  {
+    url: `${BASE_URL}/privacy`,
+    lastModified: "2026-12-03T00:00:00.000Z",
+    changeFrequency: "yearly",
+    priority: 0.3,
+  },
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {

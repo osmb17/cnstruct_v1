@@ -151,6 +151,7 @@ class TestEveryOtherWriter:
         db.load_run("user_1", 1)
         db.save_run("user_1", "G Inlet", {}, {"Project": "P", "Job #": "1"}, 1, 1, 1.0, run_id=1)
         db.set_structure_meta("user_1", 1, "HW-1", "045", "B")
+        db.assign_job("user_1", 1, "P", "1")
         db.duplicate_run("user_1", 1)
         db.delete_run("user_1", 1)
         # Every structure-instance statement is scoped to the caller.
@@ -243,3 +244,124 @@ class TestAtomicNewInstance:
         assert len(inserts) == 1                               # no create-then-update pair
         assert not any("UPDATE runs" in s for s, _p in calls)
         assert all("clerk_user_id" in s for s, _p in calls if "runs" in s)
+
+
+@pytest.fixture()
+def json_adapter(monkeypatch):
+    """save_run imports psycopg2.extras.Json lazily. Where psycopg2 is not
+    installed (some local venvs), stand in a minimal Json so the Unit SQL is
+    still checked; with psycopg2 present the real one is used."""
+    import sys
+    import types
+    try:
+        import psycopg2.extras  # noqa: F401
+    except ImportError:
+        fake = types.ModuleType("psycopg2.extras")
+        fake.Json = lambda obj: obj
+        pkg = types.ModuleType("psycopg2")
+        pkg.extras = fake
+        monkeypatch.setitem(sys.modules, "psycopg2", pkg)
+        monkeypatch.setitem(sys.modules, "psycopg2.extras", fake)
+
+
+def _runs_writes(calls, verb):
+    return [(s, p) for s, p in calls if s.lstrip().upper().startswith(verb)
+            and " runs" in s]
+
+
+class TestRunUnit:
+    """Unit typed with a job is a column on runs (written, copied, read back)."""
+
+    JOB = {"Project": "P", "Job #": "1", "Detailer": "D", "Unit": "Unit 3"}
+
+    def test_bootstrap_adds_the_unit_column(self, calls):
+        db.init_db()
+        assert any('ALTER TABLE runs ADD COLUMN IF NOT EXISTS "unit" TEXT' in s
+                   for s, _p in calls)
+
+    def test_insert_binds_the_unit(self, calls, json_adapter):
+        db.save_run("user_1", "G Inlet", {}, self.JOB, 1, 1, 1.0)
+        sql, params = _runs_writes(calls, "INSERT")[-1]
+        assert "unit" in sql.split("VALUES")[0]
+        assert "Unit 3" in params
+
+    def test_new_instance_insert_binds_the_unit(self, calls, json_adapter):
+        db.save_run("user_1", "G Inlet", {}, self.JOB, 1, 1, 1.0, new_instance_from=3)
+        sql, params = _runs_writes(calls, "INSERT")[-1]
+        assert "unit" in sql.split("VALUES")[0]
+        assert "Unit 3" in params
+
+    def test_update_sets_the_unit_and_keeps_it_when_absent(self, calls, json_adapter,
+                                                           monkeypatch):
+        monkeypatch.setattr(_FakeCursor, "fetchall", lambda self: [(7, None)])
+        db.save_run("user_1", "G Inlet", {}, self.JOB, 1, 1, 1.0)
+        sql, params = _runs_writes(calls, "UPDATE")[-1]
+        # unit is the last SET placeholder, just before WHERE id / clerk_user_id.
+        assert sql.split("WHERE")[0].rstrip().endswith("unit = COALESCE(%s, unit)")
+        assert params[-3:] == ("Unit 3", 7, "user_1")
+        # A save without a Unit key binds NULL, so COALESCE keeps the stored one.
+        db.save_run("user_1", "G Inlet", {}, {"Project": "P", "Job #": "1"}, 1, 1, 1.0)
+        _sql, params = _runs_writes(calls, "UPDATE")[-1]
+        assert params[-3:] == (None, 7, "user_1")
+
+    def test_duplicate_copies_the_unit(self, calls):
+        db.duplicate_run("user_1", 1)
+        sql, _params = _runs_writes(calls, "INSERT")[-1]
+        insert_cols, select = sql.split("SELECT", 1)
+        assert "unit" in insert_cols
+        assert select.split("FROM")[0].rstrip().endswith("unit")
+
+    def test_loaders_return_the_unit(self, calls, monkeypatch):
+        row = (1, "2026-11-07 10:00", "G Inlet", "P", "1", "D", {}, 1, 1, 1.0,
+               "run_1", None, "si_1", "", "", "", None, "Unit 3", "user_1")
+        monkeypatch.setattr(_FakeCursor, "fetchone", lambda self: row)
+        assert db.load_run("user_1", 1)["job_info"]["Unit"] == "Unit 3"
+        assert db.load_run("user_1", 1)["saved_by"] == "user_1"
+        monkeypatch.setattr(_FakeCursor, "fetchone", lambda self: row[:17] + (None, ""))
+        assert db.load_run("user_1", 1)["job_info"]["Unit"] == ""
+        assert db.load_run("user_1", 1)["saved_by"] == ""
+
+        listed = (1, "2026-11-07 10:00", "G Inlet", "P", "1", "D", 1, 1, 1.0,
+                  "si_1", "", "", "", None, "Unit 3", "user_1")
+        monkeypatch.setattr(_FakeCursor, "fetchall", lambda self: [listed])
+        assert db.list_runs("user_1")[0]["unit"] == "Unit 3"
+        assert db.list_runs("user_1")[0]["saved_by"] == "user_1"
+        sql = [s for s, _p in calls if "FROM runs WHERE clerk_user_id" in s][-1]
+        assert "COALESCE(unit, '')" in sql
+
+
+class TestUnitScopedSave:
+    """A job that declares units saves by unit (api/job_units.py)."""
+
+    JOB = {"Project": "P", "Job #": "1", "Detailer": "D", "Unit": "DI 2"}
+
+    def test_another_units_row_is_never_updated(self, calls, json_adapter, monkeypatch):
+        monkeypatch.setattr(_FakeCursor, "fetchall", lambda self: [(7, "si_7", "DI 1")])
+        db.save_run("user_1", "G Inlet", {}, self.JOB, 1, 1, 1.0, run_id=7, by_unit=True)
+        assert _runs_writes(calls, "UPDATE") == []
+        sql, params = _runs_writes(calls, "INSERT")[-1]
+        assert "duplicated_from" in sql.split("VALUES")[0]
+        assert params[-2:] == ("si_7", "DI 2")
+
+    def test_the_units_own_row_is_updated(self, calls, json_adapter, monkeypatch):
+        monkeypatch.setattr(_FakeCursor, "fetchall",
+                            lambda self: [(8, "si_8", "DI 2"), (7, "si_7", "DI 1")])
+        db.save_run("user_1", "G Inlet", {}, self.JOB, 1, 1, 1.0, by_unit=True)
+        assert _runs_writes(calls, "INSERT") == []
+        _sql, params = _runs_writes(calls, "UPDATE")[-1]
+        assert params[-3:] == ("DI 2", 8, "user_1")
+
+    def test_roster_statements_are_scoped_to_the_owner(self, calls, monkeypatch):
+        from api import job_units
+        assert job_units.load("user_1", "P", "1") == (job_units.empty_roster(), 0)
+        assert job_units.save("user_1", "P", "1", {"units": [{"label": "DI 1"}]}, 0) == 1
+        roster_sql = [(s, p) for s, p in calls if "job_rosters" in s]
+        assert len(roster_sql) == 3                      # load, lock, insert
+        assert all("clerk_user_id" in s and "user_1" in p for s, p in roster_sql)
+        with pytest.raises(job_units.StaleRoster):
+            job_units.save("user_1", "P", "1", {"units": []}, 4)
+
+    def test_bootstrap_creates_the_roster_table(self, calls):
+        db.init_db()
+        assert any("CREATE TABLE IF NOT EXISTS job_rosters" in s for s, _p in calls)
+        assert any("job_rosters_job_idx" in s for s, _p in calls)

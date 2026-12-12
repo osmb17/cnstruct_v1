@@ -10,7 +10,7 @@ import io
 from collections import defaultdict
 from datetime import date
 
-from web.job_meta import export_job_info
+from web.job_meta import clean_unit, export_job_info
 from web.shapes import bend_num
 
 
@@ -44,10 +44,9 @@ def _takeoff(bars):
     return sizes, qty, lf, wt
 
 
-def make_xml(bars, template_name: str, job_info: dict | None = None) -> str:
-    """Generate a simple XML barlist export."""
-    from xml.dom.minidom import parseString
-    from xml.etree.ElementTree import Element, SubElement, tostring
+def _barlist_element(bars, template_name: str, job_info: dict | None = None):
+    """The <barlist> element of one structure (make_xml's whole document)."""
+    from xml.etree.ElementTree import Element, SubElement
 
     root = Element("barlist")
     root.set("template", template_name)
@@ -63,7 +62,12 @@ def make_xml(bars, template_name: str, job_info: dict | None = None) -> str:
         bar_el.set("mark", b.mark)
         bar_el.set("size", b.size)
         bar_el.set("qty", str(b.qty))
-        bar_el.set("length_in", f"{b.length_in:.2f}")
+        if b.length_withheld:            # never a numeric 0 an importer could read as a length
+            bar_el.set("length_withheld", "true")
+            if b.review_flag:
+                bar_el.set("review_flag", b.review_flag)
+        else:
+            bar_el.set("length_in", f"{b.length_in:.2f}")
         bar_el.set("length", b.length_ft_in)
         bar_el.set("shape", b.shape)
         if b.bend_type:
@@ -72,7 +76,7 @@ def make_xml(bars, template_name: str, job_info: dict | None = None) -> str:
         for attr, val in (
             ("leg_a_in", b.leg_a_in), ("leg_b_in", b.leg_b_in), ("leg_c_in", b.leg_c_in),
             ("leg_d_in", b.leg_d_in), ("leg_g_in", b.leg_g_in), ("leg_j_in", b.leg_j_in),
-            ("leg_k_in", b.leg_k_in), ("leg_o_in", b.leg_o_in),
+            ("leg_h_in", b.leg_h_in), ("leg_k_in", b.leg_k_in), ("leg_o_in", b.leg_o_in),
         ):
             if val:
                 bar_el.set(attr, f"{val:.2f}")
@@ -91,6 +95,37 @@ def make_xml(bars, template_name: str, job_info: dict | None = None) -> str:
     tk.set("total_bars", str(sum(qty.values())))
     tk.set("total_lin_ft", f"{sum(lf.values()):.1f}")
     tk.set("total_weight_lb", f"{sum(wt.values()):.1f}")
+    return root
+
+
+def make_xml(bars, template_name: str, job_info: dict | None = None) -> str:
+    """Generate a simple XML barlist export."""
+    from xml.dom.minidom import parseString
+    from xml.etree.ElementTree import tostring
+
+    root = _barlist_element(bars, template_name, job_info)
+    return parseString(tostring(root, encoding="unicode")).toprettyxml(indent="  ")
+
+
+def make_units_xml(units, job: dict | None = None) -> str:
+    """Several units of one job in ONE XML file.
+
+    `units` is a list of (bars, template_name, job_info); each becomes the same
+    <barlist> element make_xml writes for that unit alone, in the order given.
+    Nothing is merged or renumbered across units: every unit keeps its own
+    rows, marks and takeoff. `job` (Project, Job #, Customer, ...) is written
+    once on the wrapper."""
+    from xml.dom.minidom import parseString
+    from xml.etree.ElementTree import Element, tostring
+
+    root = Element("job_barlists")
+    root.set("date", str(date.today()))
+    root.set("units", str(len(units)))
+    for k, v in (job or {}).items():
+        if v:
+            root.set(k.lower().replace(" ", "_").replace("#", "num"), clean_unit(v))
+    for bars, template_name, job_info in units:
+        root.append(_barlist_element(bars, template_name, job_info))
     return parseString(tostring(root, encoding="unicode")).toprettyxml(indent="  ")
 
 
@@ -124,7 +159,7 @@ _ASA_GRADE = "A706/60"
 # (DimID, BarRow attr) in aSa bend-chart order
 _ASA_LEGS = [("A", "leg_a_in"), ("B", "leg_b_in"), ("C", "leg_c_in"),
              ("D", "leg_d_in"), ("E", "leg_e_in"), ("F", "leg_f_in"),
-             ("G", "leg_g_in"), ("J", "leg_j_in"), ("K", "leg_k_in"),
+             ("G", "leg_g_in"), ("H", "leg_h_in"), ("J", "leg_j_in"), ("K", "leg_k_in"),
              ("O", "leg_o_in")]
 
 
@@ -171,6 +206,10 @@ def _asa_line_type(bar, bend_id: str, has_mark: bool) -> str:
     if (bar.shape or "").strip().upper() in ("S", "S6", "T9", "T14", "RNG", "RECT"):
         return "Light"
     return "Heavy"
+
+
+class ReleaseWithheldError(ValueError):
+    """A row's cut length is withheld (BarRow.length_withheld); nothing is released."""
 
 
 def make_release_xml(rows, params, template_name: str,
@@ -222,6 +261,14 @@ def make_release_xml(rows, params, template_name: str,
     line_items = SubElement(release, "LineItems")
 
     total_wgt = 0
+    # DRAFT rows release like any other: exporting is the detailer's approval
+    # (owner, 2026-12-02). A withheld cut length still blocks: there is no number to send.
+    held = [b for b in rows if b.length_withheld]
+    if held:
+        raise ReleaseWithheldError(
+            "Release blocked, review required: cut length withheld for "
+            + "; ".join(f"mark {b.mark} ({b.qty} × {b.size})" for b in held)
+            + ". Resolve the flagged dimensions before releasing to the shop.")
     mark_ids: dict[tuple, int] = {}     # identical bent geometry shares a MarkID
     for num, b in enumerate(rows, start=1):
         size_num = int(b.size.lstrip("#"))
@@ -269,7 +316,8 @@ def make_release_xml(rows, params, template_name: str,
         # LineRemark is the placing note the shop reads off the ticket
         # ("#5@8 BOTT TRANSV" in the VT1946 golden) — that is our notes
         # column, not our mark, which is blank or a bare number on most rows.
-        remark = b.notes or b.mark
+        from vistadetail.engine.schema import export_text
+        remark = export_text(b.notes) or b.mark
         if remark:
             txt(item, "LineRemark", remark)
         txt(item, "Weight", weight)
@@ -325,11 +373,16 @@ def make_xlsx(bars, template_name: str, job_info: dict | None = None) -> bytes:
 
     # ── Barlist table — only leg columns actually used ───────────────────────
     _ALL_LEGS = [("A", "leg_a_in"), ("B", "leg_b_in"), ("C", "leg_c_in"),
-                 ("D", "leg_d_in"), ("G", "leg_g_in"), ("J", "leg_j_in"),
-                 ("K", "leg_k_in"), ("O", "leg_o_in")]
+                 ("D", "leg_d_in"), ("G", "leg_g_in"), ("H", "leg_h_in"),
+                 ("J", "leg_j_in"), ("K", "leg_k_in"), ("O", "leg_o_in")]
     legs = [(k, a) for k, a in _ALL_LEGS
             if any(getattr(b, a, None) for b in bars)]
-    has_bnd = any(b.bend_type for b in bars)
+    # E and F sit between D and G, and only when a notched hoop is listed.
+    from web.shapes import ef_legs
+    _d = max([i + 1 for i, (k, _) in enumerate(legs) if k in ("A", "B", "C", "D")] or [0])
+    legs = legs[:_d] + [(k, a) for k, a in ef_legs(bars)
+                        if any(getattr(b, a, None) for b in bars)] + legs[_d:]
+    has_bnd = any(bend_num(b) for b in bars)   # same as the app: rule's type, else the shape's
 
     cols = (["Mark", "Size", "Qty", "Length", "Shape"]
             + (["Bend #"] if has_bnd else [])

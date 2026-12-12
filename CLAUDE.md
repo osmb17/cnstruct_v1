@@ -193,7 +193,7 @@ type (`bend_types.dane_bend_type_review`): mixed tails (one under 1'-0", one at
 or over, e.g. GT1 curb) and the G Inlet G4/G6 wall U-bars whose second tail is
 written in C. Unit is printed through `web.job_meta.clean_unit` (one line, no
 control characters) in PDF, XLSX, plain XML and aSa.
-Decisions 2026-10-30: type 8 stays 8; G4/G6 wall U-bars stay off 17; cage rack
+Decisions 2026-10-30: type 8 stays 8 (2026-11-10, Dane: a right angle is never type 8 -- Junction JD1R/JD2R now write type 1 and relabel to 17, flagged 17-vs-2; the box culvert field-bent b-bar is still 8, unreviewed); G4/G6 wall U-bars stay off 17; cage rack
 braces (circular G06 and rectangular) stay type 2 (`KEEP_BEND_TYPE_RULES`);
 GT1 curb U is left as written (Dane: symmetric U -- unverified against his
 barlist, so nothing moves); aSa type 17 L exports with D blank (receiving-side
@@ -248,10 +248,11 @@ T3 no-hook default are unchanged; T13 hook length stays review-flagged.
 
 ### Retaining Wall Type 1 (B3-1A/B/C) — `caltrans_ret_wall_rules.py`, `wingwall_rules.py`
 - Wingwall A/B/C stems ARE RW Type 1, driven by load case (the case is asked directly; it is independent of the A/B/C flare letter).
-- **c bar**: Type 13 bend (B/C/K/O/R in `bend_types.py`); C = 1'-3" foot at R = 9"; K = batter × sloped leg.
+- **c bar**: Type 13 bend (B/C/K/O/R in `bend_types.py`); C = 1'-3" foot at R = 9"; K = batter × stem rise; B = rise + F − 14¼" (B3-1A c-bar drawing: 4'-1½" at H4, not 4'-11½" — corrected 2026-11-28; cut length O unchanged).
 - **T9 support pins** (Cases 2/3): #5, A = G = 5", B = F − 6", rows per table × @2S along wall.
 - Splice tiers: b laps c at h2, a laps at h3; lap = 35db/45db with per-case height switch.
 - Tables in `wingwall_tables.py` were verified cell-by-cell against the 2025 plan PDFs (20 cells corrected). Do not "fix" table values without re-checking the PDFs.
+- **Case 1, H 4'-12' = shop-sheet model** (`rule_ct_rw_sheet_*`, 2026-11-28): built from Dane's five B3-1A barlists. c-bar Type 13 with B/D/K from the detailer's c-bar drawing (`_DETAILER_CBAR`), hooked into the footing, no dowels. Counts = spaces + 2. Standees, spreaders, long bars per the sheets. e-bars are an option (default no). Taller walls and Cases 2/3 keep the table model. Wingwalls do not use these rules.
 
 ---
 
@@ -295,7 +296,7 @@ Open accuracy questions remain in these files. Current rules and validation gate
 - `ReasoningLogger()` requires the sheet arg in smoke tests: `ReasoningLogger(sheet=None)`
 - `fmt_inches(None)` returns `""`; guard with `if x is not None`
 - `choices` fields always validate as strings even for int/float dtypes
-- `to_row()` (CSV/Excel) emits A, B, C, D, G, J, K, O. Only `leg_e_in`, `leg_f_in` and `leg_r_in` are UI/PDF-only — moving a dimension into one of those three drops it from the CSV
+- `to_row()` (CSV/Excel) emits A, B, C, D, G, J, K, O. Only `leg_e_in`, `leg_f_in`, `leg_h_in` (Type 16 run, also in aSa) and `leg_r_in` are UI/PDF-only — moving a dimension into one of those three drops it from the CSV
 - After changing `to_row()` column count, update `TestBarRowToRow::test_to_row_length`
 - The "Advanced" expander appears when any field is missing from PRIMARY_INPUTS
 - New rule gives "unknown rule": you registered in one registry but not the other

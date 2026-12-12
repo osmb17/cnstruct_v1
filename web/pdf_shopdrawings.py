@@ -144,6 +144,93 @@ def title_band(png: bytes) -> float:
         return 0.06
 
 
+# -- leader tails ----------------------------------------------------------
+# Dane, 2026-09-18 / 09-20 (CL-23): a leader runs from the "MK nnn" text, the
+# way a hand note does, not from the label box. The app does this already
+# (desktop tagPlacement.tailOnMark, 2026-10-19); these are the same rules in
+# sheet points, where y runs UP. Rects are (x, y, w, h) with y the bottom.
+
+# Longest level shoulder a leader may take before it gives up and leaves from
+# the box edge instead: past this it reads as a second leader, not a shoulder.
+SHOULDER_MAX_PT = 30.0
+
+# The frozen control views (docs/drafting_decision_bank.md): their approved
+# box-edge leaders stay until Waldo signs off the MK-text version visually
+# (2026-11-07; open points there: Junction A-A upper S403 runs down the label
+# border, G2 H-H 400 doubles back). (template, view name).
+FROZEN_TAIL_VIEWS = frozenset({
+    ("G2 Inlet", "Section C-C (D72B)"),
+    ("G2 Inlet", "Section H-H (D72B)"),
+    ("Junction Structure", "Section A-A (D91A)"),
+})
+
+
+def _near_on_rect(px: float, py: float, r) -> tuple[float, float]:
+    x, y, w, h = r
+    return min(max(px, x), x + w), min(max(py, y), y + h)
+
+
+def _segments_cross(a, b, c, d) -> bool:
+    def orient(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    o1, o2 = orient(a, b, c), orient(a, b, d)
+    o3, o4 = orient(c, d, a), orient(c, d, b)
+    return (o1 > 0) != (o2 > 0) and (o3 > 0) != (o4 > 0) and 0 not in (o1, o2, o3, o4)
+
+
+def _segment_crosses_rect(a, b, r) -> bool:
+    x, y, w, h = r
+    inside = lambda p: x < p[0] < x + w and y < p[1] < y + h  # noqa: E731
+    if inside(a) or inside(b):
+        return True
+    cs = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+    return any(_segments_cross(a, b, cs[i], cs[(i + 1) % 4]) for i in range(4))
+
+
+def tail_on_mark(tip, box, mark, family=None, gap: float = 1.5):
+    """Where a leader leaves its label: just off the bold MK text.
+
+    ``tip`` is where the arrow lands; ``box`` the label box; ``mark`` the MK
+    text's rect and ``family`` the spacing line's ("A-bars @5oc"), both in
+    sheet points. Returns ``(x, y, elbow_x)``:
+
+    * a bar level with or above the mark: the nearest point of the mark
+      (grown by ``gap``), so the leader leaves the MK text's facing side;
+    * a bar below it: the mark's left or right end, at mid-height. When that
+      shaft would cut the spacing line, it first runs level past the line's
+      end (``elbow_x``), like a hand note's shoulder; failing that, the
+      nearest point of the mark;
+    * no measured mark: the box edge, as before.
+    """
+    px, py = tip
+    if not mark or not (mark[2] > 0 and mark[3] > 0):
+        return (*_near_on_rect(px, py, box), None)
+    m = (mark[0] - gap, mark[1] - gap, mark[2] + 2 * gap, mark[3] + 2 * gap)
+    if py >= m[1]:                                   # level with or above the mark
+        return (*_near_on_rect(px, py, m), None)
+    left = px < m[0] + m[2] / 2
+    frm = (m[0] if left else m[0] + m[2], m[1] + m[3] / 2)
+    fam = family if family and family[2] > 0 and family[3] > 0 else None
+    if fam is None or not _segment_crosses_rect(frm, (px, py), fam):
+        return (frm[0], frm[1], None)
+    elbow = min(frm[0], fam[0] - gap) if left else max(frm[0], fam[0] + fam[2] + gap)
+    if not _segment_crosses_rect((elbow, frm[1]), (px, py), fam):
+        return (frm[0], frm[1], elbow)
+    # A bar nearly straight below: run the shoulder out just far enough that
+    # the shaft clears the spacing line's lower corner. (The app places its
+    # labels with the tail in mind; the sheet's labels were placed for a
+    # box-edge leader, so this case is common here.)
+    cx = fam[0] - gap if left else fam[0] + fam[2] + gap
+    cy = fam[1] - gap
+    if py < cy:
+        elbow = px + (cx - px) * (frm[1] - py) / (cy - py)
+        elbow = min(elbow, cx) if left else max(elbow, cx)
+        if (abs(elbow - frm[0]) <= SHOULDER_MAX_PT
+                and not _segment_crosses_rect((elbow, frm[1]), (px, py), fam)):
+            return (frm[0], frm[1], elbow)
+    return (*_near_on_rect(px, py, box), None)      # no clean way round: box edge, as before
+
+
 def _swing(dx: float, dy: float, ux: float, uy: float) -> float:
     """How squarely a candidate direction sits on a hinted axis: 1.0 dead
     on it, 0.0 perpendicular or behind it. Sharply peaked (cos^8): the
@@ -270,8 +357,9 @@ class TaggedDiagram(Flowable):
 
     def __init__(self, png: bytes, zones: dict, tagged: list[tuple],
                  width: float, height: float, title: str, subtitle: str = "",
-                 label: str = ""):
+                 label: str = "", template: str = ""):
         Flowable.__init__(self)
+        self.template = template
         self.png = png
         self.zones = zones or {}
         self.tagged = tagged            # [(zone_name, bar, note), ...]
@@ -301,6 +389,42 @@ class TaggedDiagram(Flowable):
         w = max(stringWidth(t, f, fs) for t, f, fs in lines) + 6.0
         h = self._LEAD * len(lines) + 3.0
         return lines, w, h
+
+    # Helvetica cap height and descender, as fractions of the font size.
+    _CAP = 0.718
+    _DESC = 0.21
+
+    def _text_rects(self, it):
+        """The MK text and the spacing line of a placed label, in sheet points,
+        exactly where draw() writes them."""
+        from reportlab.pdfbase.pdfmetrics import stringWidth
+        x0, y0, h = it["x"], it["y"], it["h"]
+        ty = y0 + h - self._LEAD + 1.0
+        rects = []
+        for k, (text, font, fs) in enumerate(it["lines"]):
+            w = stringWidth(text, font, fs)
+            if k == 0:                       # "MK 601": capitals and digits only
+                rects.append((x0 + 3.0, ty, w, self._CAP * fs))
+            else:
+                rects.append((x0 + 3.0, ty - self._DESC * fs, w, (self._CAP + self._DESC) * fs))
+            ty -= self._LEAD
+        return rects
+
+    def _tail(self, it, tip):
+        """(x, y, elbow_x) where this label's leader leaves it (see tail_on_mark).
+
+        A detailer's plumb call-out ("from:above" / "from:below", frozen per
+        view in bar_zones, e.g. G2 C-C 400/506) or label nudge was set to
+        square the box-edge leader, so those keep it: the hint is the
+        approved drawing, not a default. Side and quadrant hints only say
+        where the label sits, so their leaders follow the MK-text rule."""
+        if ((self.template, self.title) in FROZEN_TAIL_VIEWS
+                or it.get("from") in ("above", "below") or it.get("label")):
+            return (*_near_on_rect(tip[0], tip[1], (it["x"], it["y"], it["w"], it["h"])), None)
+        rects = self._text_rects(it)
+        return tail_on_mark(tip, (it["x"], it["y"], it["w"], it["h"]),
+                            rects[0] if rects else None,
+                            rects[1] if len(rects) > 1 else None)
 
     def _ink_grid(self, img_box):
         """Occupancy of the drawing's ink on a coarse sheet-space grid, so a
@@ -617,6 +741,9 @@ class TaggedDiagram(Flowable):
             fx = min(max(ax, x0), x0 + w)
             fy = min(max(ay, y0), y0 + h)
             if kind == "dot":
+                # the arrow stops on the dot's edge, along the leader as drawn
+                tx, ty, ex = self._tail(it, (ax, ay))
+                fx, fy = (ex, ty) if ex is not None else (tx, ty)
                 L = math.hypot(ax - fx, ay - fy) or 1.0
                 d = min(self.DOT_EDGE_PT, L / 2)
                 it["tip"] = (ax - (ax - fx) / L * d, ay - (ay - fy) / L * d)
@@ -712,21 +839,38 @@ class TaggedDiagram(Flowable):
         for it in self._placed:
             x0, y0, w, h = it["x"], it["y"], it["w"], it["h"]
             ax, ay = it.get("tip", (it["ax"], it["ay"]))
-            # leader leaves the label from the point of its edge nearest the bar
-            fx = min(max(ax, x0), x0 + w)
-            fy = min(max(ay, y0), y0 + h)
+            # leader leaves from the MK text (Dane, CL-23), with a level
+            # shoulder first when the straight shaft would cut the spacing line
+            fx, fy, elbow = self._tail(it, (ax, ay))
+            on_edge = elbow is None and (fx, fy) == _near_on_rect(ax, ay, (x0, y0, w, h))
+
+            def box():
+                # the label: white box so it stays readable over linework
+                c.saveState()
+                c.setFillColor(rc.white)
+                c.setStrokeColor(rc.HexColor("#c8c8cc"))
+                c.setLineWidth(0.3)
+                c.roundRect(x0, y0, w, h, 1.5, stroke=1, fill=1)
+                c.restoreState()
+
+            def leader():
+                sx = fx
+                c.saveState()
+                c.setStrokeColor(_LEAD)
+                c.setLineWidth(self.LEADER_STROKE_PT)
+                if elbow is not None:
+                    c.line(fx, fy, elbow, fy)
+                    sx = elbow
+                c.line(sx, fy, ax, ay)
+                self._arrow(c, sx, fy, ax, ay)
+                c.restoreState()
+
+            # A box-edge leader is drawn under its box, exactly as before; a
+            # leader from the MK text starts inside the box, so the box goes
+            # first and the leader stays visible from the text.
+            for step in ((leader, box) if on_edge else (box, leader)):
+                step()
             c.saveState()
-            c.setStrokeColor(_LEAD)
-            c.setLineWidth(self.LEADER_STROKE_PT)
-            c.line(fx, fy, ax, ay)
-            self._arrow(c, fx, fy, ax, ay)
-            c.restoreState()
-            # the label: white box so it stays readable over linework
-            c.saveState()
-            c.setFillColor(rc.white)
-            c.setStrokeColor(rc.HexColor("#c8c8cc"))
-            c.setLineWidth(0.3)
-            c.roundRect(x0, y0, w, h, 1.5, stroke=1, fill=1)
             c.setFillColor(_INK)
             ty = y0 + h - self._LEAD + 1.0
             for text, font, fs in it["lines"]:
@@ -879,6 +1023,12 @@ def suggest_tag_layout(png: bytes, zones: dict) -> dict[str, dict]:
     return out
 
 
+def export_note(note: str) -> str:
+    """A leader note as it prints on an exported sheet: no "(DRAFT)" tag."""
+    from vistadetail.engine.schema import export_text
+    return export_text(note)
+
+
 def build_pages(gallery, bars, zone_map_for, template_name: str,
                 frame_w: float, frame_h: float, subtitle: str = "", label: str = ""):
     """A landscape sheet per gallery view, each one marked up with its bars.
@@ -903,8 +1053,9 @@ def build_pages(gallery, bars, zone_map_for, template_name: str,
             pairs = entry if isinstance(entry[0], (list, tuple)) else [entry]
             for zname, note in pairs:
                 if zname in zones:
-                    tagged.append((zname, bar, note))
+                    tagged.append((zname, bar, export_note(note)))
         pages.append(TaggedDiagram(view["png"], zones, tagged,
                                    frame_w, frame_h, view["name"], subtitle,
+                                   template=template_name,
                                    **({"label": label} if label else {})))
     return pages

@@ -55,3 +55,12 @@
 .jw-note { margin: 8px 0 0; font-size: 0.75rem; color: var(--cn-warning); }
 .jw-error { margin: 6px 0; font-size: 0.75rem; color: var(--cn-redline); }
 .jw-lock { margin: 4px 0 0; font-size: 0.7rem; flex-basis: 100%; }
+
+/* Unsaved work in this job (open in another workspace of this tab, or a draft
+   kept in this browser): same row shape, a dashed rule so it never reads as a
+   saved structure. */
+.jw-unsaved-list { margin-top: 6px; border-top: 1px dashed var(--cn-rule); }
+.jw-unsaved-status { color: var(--cn-warning); border-style: dashed; }
+.jw-unsaved-count { color: var(--cn-warning); }
+.jw-unsaved-detail { font-size: 0.72rem; }
+.jw-unit { font-weight: 700; margin-right: 6px; }

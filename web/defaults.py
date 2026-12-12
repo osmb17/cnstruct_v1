@@ -22,8 +22,34 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
     "GT2 Inlet":             ["y_dim_ft", "wall_thick_in", "num_structures"],
     "GT3 Inlet":             ["y_dim_ft", "wall_thick_in", "num_structures"],
     "GT4 Inlet":             ["y_dim_ft", "wall_thick_in", "num_structures"],
-    "GO Inlet":              ["y_dim_ft", "wall_thick_in", "num_structures"],
-    "GDO Inlet":             ["y_dim_ft", "wall_thick_in", "num_structures"],
+    "GO Inlet":              ["y_dim_ft", "wall_thick_in", "int_width_ft", "int_length_ft", "num_structures"],
+    "GDO Inlet":             ["y_dim_ft", "wall_thick_in", "int_width_ft", "int_length_ft", "num_structures"],
+    "GDO Inlet Top":         ["int_width_ft", "int_length_ft", "wall_thick_in",
+                              "wall_height_ft", "vert_lap_in", "num_structures"],
+    "GO Inlet Top":          ["int_width_ft", "int_length_ft", "wall_thick_in",
+                              "wall_height_ft", "vert_lap_in", "num_structures"],
+    "OS Inlet Top":          ["int_width_ft", "int_length_ft", "wall_thick_in",
+                              "wall_height_ft", "vert_lap_in", "num_structures"],
+    "G1 Inlet Top":           ["int_width_ft", "int_length_ft", "wall_thick_in",
+                              "wall_height_ft", "vert_lap_in", "num_structures"],
+    "G3 Inlet Top":           ["int_width_ft", "int_length_ft", "wall_thick_in",
+                              "wall_height_ft", "vert_lap_in", "num_structures"],
+    "G5 Inlet Top":           ["int_width_ft", "int_length_ft", "wall_thick_in",
+                              "wall_height_ft", "vert_lap_in", "num_structures"],
+    "G6 Inlet Top":           ["int_width_ft", "int_length_ft", "wall_thick_in",
+                              "wall_height_ft", "vert_lap_in", "num_structures"],
+    "GT1 Inlet Top":          ["int_width_ft", "int_length_ft", "wall_thick_in",
+                              "wall_height_ft", "vert_lap_in", "num_structures"],
+    "GT2 Inlet Top":          ["int_width_ft", "int_length_ft", "wall_thick_in",
+                              "wall_height_ft", "vert_lap_in", "num_structures"],
+    "GT3 Inlet Top":          ["int_width_ft", "int_length_ft", "wall_thick_in",
+                              "wall_height_ft", "vert_lap_in", "num_structures"],
+    "GT4 Inlet Top":          ["int_width_ft", "int_length_ft", "wall_thick_in",
+                              "wall_height_ft", "vert_lap_in", "num_structures"],
+    "OL Inlet Top":           ["int_width_ft", "int_length_ft", "wall_thick_in",
+                              "wall_height_ft", "vert_lap_in", "num_structures"],
+    "GOL Inlet Top":          ["int_width_ft", "int_length_ft", "wall_thick_in",
+                              "wall_height_ft", "vert_lap_in", "num_structures"],
     # box_height_ft is deliberately NOT inline for the OS: the cage is derived
     # from H (H + 4" rim + 10" min slab, D72A Section A-A) and the field is
     # only an override for a thicker-than-minimum slab, so it lives in Advanced.
@@ -61,7 +87,7 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
                               "standee_base_in", "standee_spacing_in",
                               "loading_case", "num_structures"],
     "Box Culvert":           ["span_ft", "height_ft", "barrel_length_ft",
-                              "max_earth_cover_ft", "invert_profile", "b_bar_roof_tail",
+                              "max_earth_cover_ft", "b_bar_roof_tail",
                               "num_structures"],
     "Double Box Culvert":    ["span_ft", "height_ft", "max_earth_cover_ft",
                               "barrel_length_ft", "num_structures"],
@@ -71,10 +97,16 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
     # MS-26108 gate-post sheet gives diameter, depth, vert count + size, ring
     # size, and the ring schedule -- nothing else.  Clearances, cover, spiral
     # turns and the four brace fields keep their defaults in Advanced.
+    # 2026-10-24 (Dane demo): the clearances, rings/spiral and brace shape
+    # come back out of Advanced into an "Additional Configuration" group
+    # (DISPLAY_GROUPS below). Cover, pitch, spiral turns, the legacy tight-zone
+    # pair and the brace count/legs/step stay in Advanced with their defaults.
     "Circular Cage":         ["description",
                               "hole_diameter_ft", "cage_depth_ft",
                               "vert_bar_size", "vert_count",
-                              "ring_bar_size", "ring_schedule"],
+                              "ring_bar_size", "ring_schedule",
+                              "top_clear_in", "bot_clear_in",
+                              "transverse_type", "brace_type"],
     "Rectangular Cage":      ["section_width_in", "section_depth_in", "cage_length_ft",
                               "long_bar_size", "long_count",
                               "tie_bar_size", "tie_spacing_in",
@@ -83,6 +115,11 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
                               "has_confinement_zone"],
     "Concrete Pipe Collar":  ["collar_length_ft", "collar_width_ft",
                               "bar_size", "spacing_in", "cover_in"],
+    "Rectangular Concrete Collar (Draft)": [
+                              "collar_width_ft", "collar_height_ft", "collar_length_ft",
+                              "pipe_od_in", "bar_size", "spacing_in", "long_spacing_in", "cover_in",
+                              "end_cover_in", "inner_layer", "wall_min_in",
+                              "pipe_clear_in", "end_bars_per_end"],
     "Slab on Grade":         ["structure_family",
                               "slab_length_ft", "slab_width_ft", "slab_thickness_in",
                               "bar_size", "spacing_in", "cover_in", "mats",
@@ -99,7 +136,7 @@ PRIMARY_INPUTS: dict[str, list[str]] = {
                               "use_custom_params",
                               "num_structures"],
     "Retaining Wall Type 1": ["design_h_ft", "wall_length_ft",
-                              "wall_case", "shear_key"],
+                              "wall_case", "shear_key", "e_bars"],
     "Caltrans Headwall":     ["pipe_dia_in", "wall_width_ft",
                               "wall_type", "loading_case"],
     "L Headwall":            ["loading_case", "wall_width_ft", "l2_ft",
@@ -125,6 +162,19 @@ DIAGRAM_LABELS: dict[str, dict[str, str]] = {
     "GT4 Inlet":             {"y_dim_ft": "H", "wall_thick_in": "T"},
     "GO Inlet":              {"y_dim_ft": "H", "wall_thick_in": "T"},
     "GDO Inlet":             {"y_dim_ft": "H", "wall_thick_in": "T"},
+    "GDO Inlet Top":         {"wall_height_ft": "H", "wall_thick_in": "T"},
+    "GO Inlet Top":          {"wall_height_ft": "H", "wall_thick_in": "T"},
+    "OS Inlet Top":          {"wall_height_ft": "H", "wall_thick_in": "T"},
+    "G1 Inlet Top":           {"wall_height_ft": "H", "wall_thick_in": "T"},
+    "G3 Inlet Top":           {"wall_height_ft": "H", "wall_thick_in": "T"},
+    "G5 Inlet Top":           {"wall_height_ft": "H", "wall_thick_in": "T"},
+    "G6 Inlet Top":           {"wall_height_ft": "H", "wall_thick_in": "T"},
+    "GT1 Inlet Top":          {"wall_height_ft": "H", "wall_thick_in": "T"},
+    "GT2 Inlet Top":          {"wall_height_ft": "H", "wall_thick_in": "T"},
+    "GT3 Inlet Top":          {"wall_height_ft": "H", "wall_thick_in": "T"},
+    "GT4 Inlet Top":          {"wall_height_ft": "H", "wall_thick_in": "T"},
+    "OL Inlet Top":           {"wall_height_ft": "H", "wall_thick_in": "T"},
+    "GOL Inlet Top":          {"wall_height_ft": "H", "wall_thick_in": "T"},
     "OS Inlet":              {"y_dim_ft": "H", "box_height_ft": "Box H (override)",
                               "wall_thick_in": "T"},
     "OL Inlet":              {"ext_length_ft": "L", "y_dim_ft": "H",
@@ -139,6 +189,8 @@ DIAGRAM_LABELS: dict[str, dict[str, str]] = {
     "Flat Slab":             {"slab_length_ft": "L", "slab_width_ft": "W", "slab_thickness_in": "T"},
     "Circular Cage":         {"hole_diameter_ft": "phi", "cage_depth_ft": "D"},
     "Concrete Pipe Collar":  {"collar_length_ft": "L", "collar_width_ft": "W"},
+    "Rectangular Concrete Collar (Draft)": {"collar_width_ft": "W", "collar_height_ft": "H",
+                              "collar_length_ft": "L"},
     "Slab on Grade":         {"slab_length_ft": "L", "slab_width_ft": "W", "slab_thickness_in": "T"},
     "Pipe Encasement":       {"encasement_length_ft": "L", "encasement_width_in": "W", "encasement_height_in": "H"},
     "Junction Structure":    {"span_ft": "Span", "length_ft": "Length", "hb_ft": "HB"},
@@ -146,6 +198,18 @@ DIAGRAM_LABELS: dict[str, dict[str, str]] = {
     "Caltrans Headwall":     {"pipe_dia_in": "D", "wall_width_ft": "W"},
     "L Headwall":            {"wall_width_ft": "W", "wall_height_ft": "H"},
     "Box Culvert Wingwall":  {"wall_height_ft": "H", "wall_length_ft": "LOW"},
+}
+
+
+# Presentation-only group names the form shows a field under, overriding the
+# template's own (engine) group. Read by /api/templates/{name}; no engine use.
+DISPLAY_GROUPS: dict[str, dict[str, str]] = {
+    "Circular Cage": {
+        "top_clear_in":    "Additional Configuration",
+        "bot_clear_in":    "Additional Configuration",
+        "transverse_type": "Additional Configuration",
+        "brace_type":      "Additional Configuration",
+    },
 }
 
 

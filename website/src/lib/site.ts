@@ -59,11 +59,11 @@ export const DOWNLOADS: Record<Platform, DownloadInfo> = {
 };
 
 export const NAV_LINKS = [
-  { href: "#product", label: "Product" },
-  { href: "#how", label: "How it works" },
-  { href: "#three-d", label: "3D & AR" },
-  { href: "#structures", label: "Structures" },
-  { href: "#why", label: "Why CNSTRUCT" },
+  { href: "/#product", label: "Product" },
+  { href: "/#how", label: "How it works" },
+  { href: "/#three-d", label: "3D & AR" },
+  { href: "/#structures", label: "Structures" },
+  { href: "/#why", label: "Why CNSTRUCT" },
 ] as const;
 
 /**
@@ -114,7 +114,7 @@ export const SHOWCASE_MODELS: { file: string; label: string; plan: string; note:
     file: "/models/box-culvert.glb",
     label: "Box Culvert",
     plan: "D80",
-    note: "8' x 6' barrel, 20' run: 388 bars",
+    note: "8' x 6' barrel, 20' run: 423 bars",
   },
   {
     file: "/models/g2-inlet.glb",

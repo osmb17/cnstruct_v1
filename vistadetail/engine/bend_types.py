@@ -69,7 +69,7 @@ BEND_TYPE_DIMS: dict[str, list[str]] = {
     #       Angled/tapered bar with hook end: B=left vert leg, J/A=hook detail,
     #       C=top horiz, D=right vert leg, H=shorter vert at right, K=horiz at base,
     #       E=bottom tail. NO G column.
-    "13": ["B", "C", "K", "O", "R"],
+    "13": ["B", "C", "D", "K", "O", "R"],
     #       2-leg 90° L-bend with hook foot (Dane Rios, 2026-06-28 — adds C dim,
     #       supersedes the 2026-06-26 4-dim note and the earlier 8-dim guess).
     #       B=long sloped leg up the battered stem,
@@ -237,10 +237,13 @@ BEND_TYPE_DIMS: dict[str, list[str]] = {
     #       A=spiral height, B=OD, C=pitch, D=no. of turns top (finishing),
     #       E=no. of turns bottom (finishing), J=total turns.
     "T14": ["A", "B", "C", "D", "E", "F", "G"],
-    #       Notched stepped hoop — two nested rectangles (Vista shop designation):
-    #       Outer rect: G=outer top-left horiz, F=outer left vert, E=outer bottom, D=outer right vert.
-    #       Inner step: B=inner left vert (step width), C=inner top horiz, A=inner step height.
-    #       Fixed dims (confirmed by Dane): B=4" D=8" F=6" G=5". A and C are variable.
+    #       Notched stepped hoop (Vista shop designation). Walking the bar per
+    #       the T14 chart: A=closing tail at the bottom of the notch, B=inner
+    #       vertical, C=top of the taller (right) box, D=right side, E=full
+    #       bottom, F=shorter left side, G=top of the left box (runs past B).
+    #       Dane 5-8: outputs B..G, B=4" D=8" F=6" G=5" fixed, C=E-2", E variable;
+    #       D = F + 2" and E = C + 2" (the notch). A has no value yet (blank).
+    #       Pinnacle/aSa use the same letters.
     #       ⚠ This is the shape used for HP2 bar in G2 expanded inlets (shape="T14" in BarRow).
     #         NOT the same as Caltrans bend type 14 (trapezoidal bar in BEND_TYPE_DIMS["14"]).
     "T15": ["A", "G", "H", "O"],
@@ -320,7 +323,7 @@ BEND_TYPE_DESC: dict[str, str] = {
     "10": "D-shape half-circle hoop (A, B, C, R, O)",
     "11": "L/hook bar (A, B, C, D, R, J, O) — NO G column",
     "12": "Angled/tapered bar with hook end (A, B, C, D, E, K, H, J) — NO G column",
-    "13": "2-leg 90° L-bend with hook foot (B, C, K, O, R) — B=long sloped leg up battered stem, C=90° hook foot into footing (1'-3\" fixed for R=9\"), K=batter offset at top of bar (height-dependent), O=overall out-to-out cut length, R=9\" inside bend radius",
+    "13": "2-leg 90° L-bend with hook foot (B, C, D, K, O, R) — B=long sloped leg up battered stem, C=90° hook foot into footing (1'-3\" fixed for R=9\"), D=horizontal reach of the foot (retaining wall shop sheets), K=batter offset at top of bar (height-dependent), O=overall out-to-out cut length, R=9\" inside bend radius",
     "0":  "Custom detail (G-inlet curb splice dowel) — A is the live vertical "
           "leg; the 2\" cover, 2\" offset and 6\" diagonal are fixed on the sheet",
     "0B": "Custom detail (G-inlet curb splice dowel, curved curb face) — same "
@@ -395,9 +398,8 @@ def validate_bar_dims(bend_type: str, **leg_kwargs) -> list[str]:
 # Bend-dimension gate (lives upstream in RebarGenerator; vendored copies inherit it)
 # ---------------------------------------------------------------------------
 # Full BarRow leg attribute → bend-chart letter mapping.
-# BarRow stores A,B,C,D,E,F,G,J,K,O,R as explicit columns; H is not a BarRow
-# column (per the module docstring, H lives in notes until BarRow gains it),
-# so H is never column-validated here.
+# BarRow stores A,B,C,D,E,F,G,H,J,K,O,R as explicit columns. H joined on
+# 2026-11-10 (Dane asked for H and K on the Type 16 Z-bar).
 BARROW_LEG_LETTERS: dict[str, str] = {
     "leg_a_in": "A",
     "leg_b_in": "B",
@@ -408,6 +410,7 @@ BARROW_LEG_LETTERS: dict[str, str] = {
     "leg_g_in": "G",
     "leg_o_in": "O",
     "leg_k_in": "K",
+    "leg_h_in": "H",
     "leg_j_in": "J",
     "leg_r_in": "R",
 }
@@ -484,10 +487,15 @@ def _is_l_type1(bar) -> bool:
     one draft rule writes its L as type 2, which is the same bar. A hooked bar
     (J or G populated, e.g. box culvert a-bars, the "Hook" e-bar) is a real
     type 1 and is left alone.
+
+    An L written with no bend type is the same right angle (owner 2026-11-20:
+    it printed blank, and the app's chart default for it was Type 8, which
+    Dane ruled out on 2026-11-10). It relabels to 17 like the rest. An L
+    written as Type 8 on purpose (the box culvert field-bent b-bar) is not.
     """
     return (
         (bar.shape or "").strip() == "L"
-        and str(bar.bend_type or "").strip() in ("1", "2")
+        and str(bar.bend_type or "").strip() in ("", "1", "2")
         and bar.leg_a_in is not None and bar.leg_b_in is not None
         and bar.leg_c_in is None and bar.leg_d_in is None
         and bar.leg_g_in is None and bar.leg_j_in is None
@@ -518,6 +526,54 @@ def _is_long_tail_u(bar) -> bool:
 KEEP_BEND_TYPE_RULES = frozenset({"rule_cage_rack_braces", "rule_rect_cage_braces"})
 
 
+TYPE17_FORM_UNKNOWN = "bend type 17 form unknown"
+
+
+def type17_missing_letters(shape: str | None, populated: dict[str, Any]) -> list[str]:
+    """Required-letter check for Dane's type 17 (2026-10-23 convention).
+
+    Type 17 carries two layouts and only the bar shape tells them apart:
+    an L uses B = short leg, C = long leg with D intentionally blank; a U uses
+    B / D = tails and C = body. So D is required only on a U-shaped 17, and
+    B and C on either; an L-shaped 17 must also leave D blank (owner
+    convention 2026-11-06). Any other shape (blank, "Str", "Hook", a gold row
+    with no Shape) names neither form: it is flagged ``TYPE17_FORM_UNKNOWN`` for
+    review (owner 2026-11-06), and the form is never inferred from whether D is
+    filled. B and C, required by both forms, are still checked; D is not judged.
+    Returns warnings (flag only).
+    """
+    sh = (shape or "").strip()
+    out: list[str] = []
+    if sh == "L":
+        required = ("B", "C")
+    elif sh == "U":
+        required = ("B", "C", "D")
+    else:
+        required = ("B", "C")
+        out.append(f"{TYPE17_FORM_UNKNOWN}: shape {sh or '(blank)'!r} is neither L nor U; "
+                   "review which form this bar is")
+    # Callers key legs by BarRow attribute ("leg_b_in") or by letter ("B"); read both.
+    legs = {BARROW_LEG_LETTERS.get(a, a): v for a, v in populated.items()
+            if v is not None and (a in BARROW_LEG_LETTERS or a in BARROW_LEG_LETTERS.values())}
+    missing = [L for L in required if L not in legs]
+    if missing:
+        who = f"{sh}-bar" if sh in ("L", "U") else "bar"
+        return out + [f"bend type 17 {who} missing required col {','.join(missing)}"]
+    if sh == "L":
+        # An L has two legs: D stays blank (owner convention 2026-11-06). A D on
+        # an L-shaped 17 is flagged, never dropped or moved.
+        if "D" in legs:
+            out.append(f"bend type 17 L-bar must leave D blank (D={legs['D']})")
+        # B = short leg, C = long leg (Dane 2026-10-23): a swapped pair is flagged,
+        # never corrected. A U has no confirmed ordering (a body may be shorter).
+        try:
+            if float(legs["B"]) > float(legs["C"]):
+                out.append(f"bend type 17 L-bar: B={legs['B']} (short leg) exceeds C={legs['C']} (long leg)")
+        except (TypeError, ValueError):
+            out.append(f"bend type 17 L-bar: B={legs['B']} / C={legs['C']} not numeric")
+    return out
+
+
 def to_dane_bend_type(bar) -> bool:
     """Relabel *bar* in place to Dane's 2026-10-23 bend types.
 
@@ -530,6 +586,12 @@ def to_dane_bend_type(bar) -> bool:
         return False
     if _is_l_type1(bar):
         a, b = float(bar.leg_a_in), float(bar.leg_b_in)
+        # Type 17 orders the legs by length (B short, C long), which loses which
+        # leg the rule meant as the foot, the deck leg or the return. Drawings
+        # need that, so the rule's order is kept on the bar for them. It is a
+        # plain attribute, not a dataclass field: barlists, exports and the
+        # approval digests (dataclasses.asdict) never see it.
+        bar._l_as_written = (a, b)
         bar.bend_type = "17"
         bar.leg_a_in = None
         bar.leg_b_in = min(a, b)      # short leg
@@ -556,6 +618,19 @@ def u_bar_legs(bar) -> tuple[float | None, float | None, float | None]:
     if str(bar.bend_type or "").strip() == "17":
         return bar.leg_b_in, bar.leg_c_in, bar.leg_d_in
     return bar.leg_a_in, bar.leg_b_in, bar.leg_g_in
+
+
+def l_legs_as_written(bar) -> tuple[float | None, float | None]:
+    """(A, B) of a right-angle bar in the order its rule wrote them.
+
+    For drawing code that needs a leg's role (foot and body, deck leg and wall
+    leg, main leg and return) rather than which is longer. A bar relabelled to
+    type 17 carries its rule's order; any other L reads A and B as written.
+    """
+    kept = getattr(bar, "_l_as_written", None)
+    if kept is not None:
+        return kept
+    return bar.leg_a_in, bar.leg_b_in
 
 
 def l_bar_legs(bar) -> tuple[float | None, float | None]:
@@ -620,3 +695,54 @@ def dane_bend_type_review(bar) -> str | None:
                     "deduction, unlike the deducted type 17 U-bars")
         return _ABC_U_REVIEW.format(length_note=note)
     return None
+
+
+# ---------------------------------------------------------------------------
+# Bend types Dane's 2026-12-06 "North Star" note leaves open (flags only).
+#
+# Dane: train from the bending chart, which bend each structure takes; retaining
+# wall vertical steel "typically requires a right-angle bend, such as a Type 11
+# bend or a Type 17 configuration with only one leg, depending on the design".
+# He did not say which design takes which, so these rows keep what they print
+# today and carry a review reason. No bend type, letter, length or quantity
+# moves here. Keyed by (source_rule, the rule's own mark), read before the
+# numeric marks are assigned.
+# ---------------------------------------------------------------------------
+
+_RW_C_BAR_13 = (
+    "retaining wall back-face c-bar written Type 13 (detailer's B3-1A c-bar "
+    "drawing); Dane 12-06: RW verticals take a right angle, Type 11 or a "
+    "one-leg 17 depending on the design -- confirm which this wall takes")
+
+_RW_C_BAR_STRAIGHT = (
+    "retaining wall c-bar prints straight; Dane 12-06: RW verticals take a "
+    "right angle, Type 11 or a one-leg 17 depending on the design -- bend not "
+    "modelled, confirm against his B3-1B barlist")
+
+_RW_FOOTING_HOOK = (
+    "notes call an 18\" hook but the row prints straight (no bend type) -- "
+    "confirm the bend against Dane's B3-1B barlist")
+
+NORTH_STAR_BEND_REVIEW: dict[tuple[str, str], str] = {
+    # Retaining Wall Type 1, case 1 (B3-1A shop-sheet model)
+    ("rule_ct_rw_sheet_wall", "CW1"): _RW_C_BAR_13,
+    # Retaining Wall Type 1, cases 2 and 3 (B3-1B / B3-1C table model)
+    ("rule_ct_rw_stem_vert", "CW1"): _RW_C_BAR_STRAIGHT,
+    ("rule_ct_rw_stem_vert", "CW1S"): _RW_C_BAR_STRAIGHT,
+    ("rule_ct_rw_toe_heel", "CW4"): _RW_FOOTING_HOOK,
+    ("rule_ct_rw_toe_heel", "CW4T"): _RW_FOOTING_HOOK,
+    ("rule_ct_rw_toe_heel", "D"): _RW_FOOTING_HOOK,
+    # Box Culvert Wingwall A/B/C: the stem is RW Type 1 (D84 Note 1)
+    ("rule_ww_abc_verticals", "WV2"): _RW_C_BAR_13,
+}
+
+
+def north_star_bend_review(bar) -> str | None:
+    """The open bend-type question for *bar* from Dane's 12-06 note, or None.
+
+    Call before numeric marks replace the rule's own mark. The box culvert
+    field-bent b-bar is not here: it stays type 8 (owner 2026-12-08, #139).
+    """
+    rule = (getattr(bar, "source_rule", "") or "").strip()
+    mark = (getattr(bar, "rule_mark", "") or getattr(bar, "mark", "") or "").strip()
+    return NORTH_STAR_BEND_REVIEW.get((rule, mark))

@@ -137,3 +137,22 @@ Same fixed interior and length model as GT1 (2'-6" / 6'-11" bars). Deltas:
 8. **GT3 vertical qty 39** (ASSUMPTION): one less than the GT1/GT2 formula
    (+2 → 40). Possibly one vertical displaced by the curb-side extended
    bars. Pinned as `vert_qty_add=1`.
+
+## GT1-GT4 Inlet Top (DRAFT, 2026-11-20)
+
+Draft templates for a GT top by itself on an existing box (same builder as
+the GDO/GO/OS tops): the whole unit's #5 @6 horizontals over the top's
+height, verticals withheld until a lap into the existing box is entered,
+every row DRAFT.  Two things the whole-unit rules do not answer:
+
+9. **Curb steel on a top.** The curb sits in the top band, so the top
+   carries the curb rows exactly as the whole unit emits them: GT1 50 x CV
+   (3'-0" | 0'-6" | 0'-6" U) + 4 x CL, GT2 16 x CV (L) + 3 x CL, GT4
+   CV (T + 11" | 2'-0" L) + 3 x CL.  Is that right for a top built on an
+   existing box, and does the curb vert's splice to the wall vertical still
+   hold when the wall vertical is a straight bar lapped into the old box?
+10. **GT3 curb vertical withheld.** GT3's CV is the extended wall vertical
+    (H + 9" leg, 1'-0" foot into the slab).  A top has no slab, so its lap
+    into the existing box is the same unknown as the wall verticals' and
+    the row is left off with a warning.  What length and shape should the
+    GT3 top's curb-side verticals have?

@@ -30,6 +30,18 @@ const STATUS_LABEL: Record<JobStatus, string> = {
   approved: 'Approved', stale: 'Re-approve', draft: 'Draft',
 }
 
+/** Work on this job that is not saved on the server: a structure open in
+ *  another workspace of this tab, or a draft kept in this browser. The app
+ *  decides which entries belong to the job; this list only shows them. */
+export interface UnsavedWork {
+  key: string
+  label: string               // the structure
+  detail: string              // where it lives / when it was last edited
+  kind: 'open' | 'stored'     // open in this tab (Switch) or a stored draft (Restore)
+  onResume: () => void
+  onDiscard?: () => void      // stored drafts only; asks first
+}
+
 interface Props {
   project: string
   jobNumber: string
@@ -37,14 +49,16 @@ interface Props {
   currentRunId: number | null // its saved row, if it has been saved
   dirty: boolean              // unsaved changes on screen
   refreshKey: unknown         // changes when saved jobs change (autosave, delete)
+  unsaved?: UnsavedWork[]     // this job's unsaved work outside the open workspace
   onOpen: (runId: number) => void
   onAddStructure: () => void
   onExport: () => void
+  onUnits?: () => void        // open the job's unit list (one barlist and PDF per unit)
   onRemoved: (runId: number) => void
 }
 
 export default function JobWorkspace({ project, jobNumber, template, currentRunId, dirty, refreshKey,
-  onOpen, onAddStructure, onExport, onRemoved }: Props) {
+  unsaved = [], onOpen, onAddStructure, onExport, onUnits, onRemoved }: Props) {
   const [open, setOpen] = useState(true)
   // Results are keyed by the job they were fetched for, so a list (or error)
   // from the previous Project / Job # never shows under a new one.
@@ -93,9 +107,9 @@ export default function JobWorkspace({ project, jobNumber, template, currentRunI
     finally { setBusy(null) }
   }
 
-  if (!hasJob) {
-    return <p className="jw-hint dim">Enter a Project and Job # to keep several structures together as one job.</p>
-  }
+  // No job typed yet: render nothing (owner 2026-11-08 removed the
+  // "Enter a Project and Job #" prompt; the Project / Job # fields speak for themselves).
+  if (!hasJob) return null
 
   const list = items ?? []
   const count = (tpl: string) => list.filter(i => i.template === tpl).length
@@ -111,12 +125,13 @@ export default function JobWorkspace({ project, jobNumber, template, currentRunI
         This job
         <span className="dim jw-count">
           {items === null ? '…' : `${list.length} structure${list.length === 1 ? '' : 's'} · ${approved} approved`}
+          {unsaved.length > 0 && <span className="jw-unsaved-count"> · {unsaved.length} unsaved</span>}
         </span>
       </button>
       {open && (
         <div className="jw-body">
           {error && <p className="jw-error" role="alert">{error}</p>}
-          {items !== null && list.length === 0 && (
+          {items !== null && list.length === 0 && unsaved.length === 0 && (
             <p className="jw-hint dim">Nothing saved in this job yet. Generate a structure to add it.</p>
           )}
           {list.length > 0 && (
@@ -128,6 +143,7 @@ export default function JobWorkspace({ project, jobNumber, template, currentRunI
                 return (
                   <li key={i.run_id} className={current ? 'jw-item jw-current' : 'jw-item'} data-testid={`jw-${i.run_id}`}>
                     <div className="jw-name">
+                      {i.unit && <span className="jw-unit">{i.unit}</span>}
                       {name}
                       {count(i.template) > 1 && <span className="dim"> · #{i.run_id}</span>}
                       {current && <span className="jw-here">{dirty ? 'open · unsaved' : 'open'}</span>}
@@ -155,6 +171,33 @@ export default function JobWorkspace({ project, jobNumber, template, currentRunI
               })}
             </ul>
           )}
+          {unsaved.length > 0 && (
+            <ul className="jw-list jw-unsaved-list" aria-label="Unsaved work in this job">
+              {unsaved.map(u => (
+                <li key={u.key} className="jw-item jw-unsaved" data-testid={`jw-unsaved-${u.key}`}>
+                  <div className="jw-name">
+                    {u.label}
+                    <span className="dim jw-unsaved-detail"> · {u.detail}</span>
+                  </div>
+                  <span className="jw-status jw-unsaved-status">Unsaved</span>
+                  <div className="jw-actions">
+                    <button type="button" onClick={u.onResume}
+                      aria-label={`${u.kind === 'open' ? 'Switch to' : 'Restore'} unsaved ${u.label}`}>
+                      {u.kind === 'open' ? 'Switch' : 'Restore'}
+                    </button>
+                    {u.onDiscard && (
+                      <button type="button" className="jw-remove" aria-label={`Discard unsaved ${u.label}`}
+                        onClick={() => {
+                          if (window.confirm(`Discard the unsaved ${u.label} draft? This cannot be undone.`)) u.onDiscard!()
+                        }}>
+                        Discard
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
           {sameTemplate.length > 0 && (
             <p className="jw-note" role="note">
               This job already has a saved {template}. Generating here updates it; to add another one, use Duplicate.
@@ -162,6 +205,12 @@ export default function JobWorkspace({ project, jobNumber, template, currentRunI
           )}
           <div className="jw-foot">
             <button type="button" onClick={onAddStructure}>+ Add structure</button>
+            {onUnits && (
+              <button type="button" onClick={onUnits}
+                title="This job by unit: one barlist, approval and PDF per unit">
+                Units…
+              </button>
+            )}
             <button type="button" disabled={approved === 0} onClick={onExport}
               title={approved === 0 ? 'Approve at least one structure first' : 'Choose approved structures for one PDF'}>
               Job PDF…

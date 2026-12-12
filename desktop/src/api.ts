@@ -98,17 +98,56 @@ export async function saveProfile(profile: Profile): Promise<Profile> {
 // A circular-cage callout in shop lingo -> the form fields it fills. The
 // engine owns the reader; this just hands the text over and applies what
 // comes back. `understood` is the one-line receipt shown under the box.
+export interface CageCalloutOption {
+  label: string
+  fields: Record<string, string | number>
+}
+export interface CageCalloutConfirm {
+  id: string
+  fields: string[]
+  message: string
+  options: CageCalloutOption[]
+}
+export interface CageCalloutMissing {
+  field: string
+  label: string
+  message: string
+}
+// Structured ring schedule: top / middle / bottom zones as the callout said
+// them. `engine_schedule` is the terse form the engine places, or null when
+// the engine cannot place this layout (then Ring Schedule is not filled).
+export interface CageRingPlan {
+  bar_size: string | null
+  top: { count: number; within_in?: number; spacing_in?: number; extra?: boolean } | null
+  middle: { spacing_in?: number; evenly_spaced_count?: number; count?: number } | null
+  bottom: { count: number; within_in?: number } | null
+  extra_each_end: number
+  zones: [number | null, number][] | null
+  engine_schedule: string | null
+  representable: boolean
+  unplaceable: string[]
+  total_rings?: number
+  /** A confirmation id that must be settled before the schedule is used. */
+  pending?: string
+}
 export interface CageCalloutResult {
   fields: Record<string, string | number>
   understood: string[]
   unparsed: string
+  // Older API builds omit these; the box treats them as empty.
+  needs_confirmation?: CageCalloutConfirm[]
+  missing?: CageCalloutMissing[]
+  notes?: string[]
+  ring_plan?: CageRingPlan | null
 }
 
-export async function parseCageCallout(text: string): Promise<CageCalloutResult> {
+export async function parseCageCallout(
+  text: string, current?: Record<string, number>,
+): Promise<CageCalloutResult> {
   const res = await fetch(`${BASE}/api/cage/callout`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify(current ? { text, current } : { text }),
   })
   if (!res.ok) throw await apiError(res)
   return (await res.json()) as CageCalloutResult
@@ -585,6 +624,8 @@ export interface HistoryEntry {
   structure_label?: string
   bid_item?: string
   sub_code?: string
+  // Unit typed with the job ('' when none); job_info.Unit on a loaded run.
+  unit?: string
 }
 
 export interface HistoryRun {
@@ -1354,6 +1395,11 @@ export interface DiagramHotspot {
   y: number
   w: number
   h: number
+  // Present only when this view DRAWS a dimension line for the field: the
+  // line's two ends in 0..1 of the PNG and the inches it spans, so a pointer
+  // drag can be turned into inches. A view with no such line for the field
+  // has no drag and the label stays click-to-type.
+  drag?: { axis: 'x' | 'y'; inches: number; x0: number; y0: number; x1: number; y1: number }
 }
 
 // A named point on a rendered diagram, in 0..1 of the PNG. The backend records
@@ -1521,6 +1567,8 @@ export interface StructureMeta {
 }
 
 export interface JobInstance extends StructureMeta {
+  /** Unit as typed with the job ("" when none). */
+  unit?: string
   run_id: number
   structure_instance_id: string
   template: string
@@ -1578,10 +1626,15 @@ async function jobPackageError(res: Response): Promise<Error> {
   return new ApiError(res.status, typeof detail === 'string' ? detail : `${res.status} ${res.statusText}`)
 }
 
-export interface JobPackageRequest { project: string; jobNumber: string; runIds: number[]; detailer?: string }
+export interface JobPackageRequest {
+  project: string; jobNumber: string; runIds: number[]; detailer?: string
+  /** Who the package is for; typed at export and printed on the cover. */
+  customer?: string; shipTo?: string
+}
 
 const jobPackageBody = (r: JobPackageRequest) => JSON.stringify({
   project: r.project, job_number: r.jobNumber, run_ids: r.runIds, detailer: r.detailer ?? '',
+  customer: r.customer ?? '', ship_to: r.shipTo ?? '',
 })
 
 export async function listJobInstances(project: string, jobNumber: string): Promise<JobInstance[]> {
@@ -1629,6 +1682,18 @@ export async function setStructureMeta(runId: number, meta: StructureMeta): Prom
   if (!res.ok) throw await apiError(res)
 }
 
+// Name unnamed saved structures (no Project and no Job # yet) so they can be
+// exported together as one job. The server refuses a structure that already
+// belongs to a job, so this never moves work between jobs.
+export async function assignJob(runIds: number[], project: string, jobNumber: string): Promise<void> {
+  const res = await fetch(`${BASE}/api/history/assign-job`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ run_ids: runIds, project, job_number: jobNumber }),
+  })
+  if (!res.ok) throw await apiError(res)
+}
+
 // "Add another instance": a new saved structure of the same template in the
 // same job, with copied inputs and no approval. Returns the new run id.
 export async function duplicateStructure(runId: number): Promise<number> {
@@ -1637,4 +1702,202 @@ export async function duplicateStructure(runId: number): Promise<number> {
   })
   if (!res.ok) throw await apiError(res)
   return (await res.json()).id as number
+}
+
+// ── Units of a job ───────────────────────────────────────────────────────────
+// A job's unit roster (the contractor's own unit labels, manual-bar sections
+// and the pointer to the Front Desk order) joined with its saved structures.
+// Each unit keeps its own barlist, approval and PDF; the summary is optional
+// and never replaces a unit's barlist. Mirrors api/job_units.py.
+
+export interface RosterUnit {
+  label: string
+  structure: string       // as the documents name it
+  template: string        // matched template, '' until someone recognizes it
+  source_note: string
+  open_items: string[]
+}
+
+export interface ManualBar {
+  qty: number
+  size: string
+  length_in: number
+  shape: string | null
+  grade: string | null    // null = not stated in the documents
+  mark: string
+  as_written: string
+}
+
+export interface RosterSection {
+  label: string
+  route: 'barlist_inputter'
+  unit: string
+  bars: ManualBar[]
+  open_items: string[]
+  /** The Bar Entry job these bars were sent to ('' = not sent). */
+  bar_entry_job?: string
+}
+
+/** One Front Desk request that belongs to this job (oldest first). */
+export interface RosterSourceOrder { frontdesk_order_id: string; subject: string; received: string }
+export interface RosterSource {
+  frontdesk_order_id: string
+  subject: string
+  received: string
+  /** rev_label: the drawing revision as a person typed it ("Rev B"). */
+  attachments: { filename: string; sha256: string; rev_label?: string }[]
+  note: string
+  /** The customer as the request names it; prefilled, always editable. */
+  customer?: string
+  customer_key?: string
+  orders?: RosterSourceOrder[]
+}
+
+export interface JobRoster {
+  version: number
+  units: RosterUnit[]
+  sections: RosterSection[]
+  source: RosterSource
+}
+
+/** One input of a saved structure, as entered, with the field's own label. */
+export interface UnitDim { field: string; label: string; text: string }
+export interface UnitDims { size: UnitDim[]; height: UnitDim[]; thickness: UnitDim[] }
+
+export interface TakeoffRow { size: string; bars: number; lin_ft: number; weight_lb: number }
+
+export interface UnitStructure {
+  run_id: number
+  structure_instance_id: string
+  template: string
+  structure_label: string
+  dims?: UnitDims
+  status: 'approved' | 'stale' | 'draft'
+  reason: string
+  approved_at: string | null
+  approved_by: string | null
+  row_count: number | null
+  takeoff: TakeoffRow[]
+  weight_lb: number | null
+  saved_bars: number
+  saved_weight_lb: number
+  /** Who last saved it ("" when not known). Shown, never a key. */
+  saved_by?: string
+}
+
+export type UnitState = 'approved' | 'needs_review' | 'unresolved'
+
+export interface BoardUnit extends RosterUnit {
+  declared: boolean
+  structures: UnitStructure[]
+  state: UnitState
+}
+
+export interface BoardSection extends Omit<RosterSection, 'bars'> {
+  bars: (ManualBar & { weight_lb: number; open_items: string[] })[]
+  route_label: string
+  state: 'needs_review'
+  takeoff: TakeoffRow[]
+  weight_lb: number
+}
+
+export interface JobUnitSummary {
+  units: number
+  approved: number
+  needs_review: number
+  unresolved: number
+  complete: boolean
+  per_unit: { label: string; state: UnitState; bars: number | null; weight_lb: number | null }[]
+  approved_takeoff: TakeoffRow[]
+  approved_bars: number
+  approved_weight_lb: number
+  manual_takeoff: TakeoffRow[]
+  manual_bars: number
+  manual_weight_lb: number
+  note: string
+}
+
+export interface JobUnitBoard {
+  project: string
+  job_number: string
+  revision: number
+  roster: JobRoster
+  units: BoardUnit[]
+  no_unit: UnitStructure[]
+  sections: BoardSection[]
+  source: RosterSource
+  summary: JobUnitSummary
+}
+
+export async function getJobUnits(project: string, jobNumber: string): Promise<JobUnitBoard> {
+  const q = new URLSearchParams({ project, job_number: jobNumber })
+  return getJSON<JobUnitBoard>(`/api/jobs/units?${q}`)
+}
+
+/** Replace the roster. 409 (ApiError) when it changed elsewhere since `revision`. */
+export async function saveJobRoster(project: string, jobNumber: string, roster: JobRoster,
+  revision: number): Promise<JobUnitBoard> {
+  const res = await fetch(`${BASE}/api/jobs/units`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ project, job_number: jobNumber, roster, revision }),
+  })
+  if (!res.ok) throw await apiError(res)
+  return res.json()
+}
+
+/** Download one unit's own PDF (its approved rows, its own marks). */
+export async function exportUnitPdf(project: string, jobNumber: string, runId: number,
+  detailer = ''): Promise<string> {
+  const res = await fetch(`${BASE}/api/export/unit-pdf`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ project, job_number: jobNumber, run_id: runId, detailer }),
+  })
+  if (!res.ok) throw await apiError(res)
+  const blob = await res.blob()
+  const filename = filenameFromDisposition(res.headers.get('Content-Disposition')) ?? 'unit_barlist.pdf'
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+  return filename
+}
+
+/** Relabel a unit (the label only): its structures and approvals follow it. */
+export async function renameJobUnit(project: string, jobNumber: string, unit: string, newLabel: string,
+  revision: number): Promise<JobUnitBoard> {
+  const res = await fetch(`${BASE}/api/jobs/units/rename`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ project, job_number: jobNumber, unit, new_label: newLabel, revision }),
+  })
+  if (!res.ok) throw await apiError(res)
+  return res.json()
+}
+
+/** Download ONE XML holding the selected units, each with its own rows and marks. */
+export async function exportUnitsXml(project: string, jobNumber: string, runIds: number[],
+  detailer = ''): Promise<string> {
+  const res = await fetch(`${BASE}/api/export/units-xml`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ project, job_number: jobNumber, run_ids: runIds, detailer }),
+  })
+  if (!res.ok) throw await apiError(res)
+  const blob = await res.blob()
+  const filename = filenameFromDisposition(res.headers.get('Content-Disposition')) ?? 'units.xml'
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+  return filename
 }

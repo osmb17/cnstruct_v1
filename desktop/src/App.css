@@ -46,6 +46,12 @@
      mode-dependent buttons are mounted before it. */
   margin-left: auto;
 }
+.topbar .badge {
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* ── Mode switch (Cnstruct / CnstructPRO) ────────────────────────── */
 .mode-switch {
@@ -1668,6 +1674,63 @@ table.barlist .shape-img {
   border-color: var(--accent, #2563eb);
   outline: none;
 }
+.diagram-hotspot[data-draggable="x"] { cursor: ew-resize; touch-action: none; }
+.diagram-hotspot[data-draggable="y"] { cursor: ns-resize; touch-action: none; }
+.diagram-hotspot-drag {
+  position: absolute;
+  z-index: 8;
+  transform: translate(-50%, -110%);
+  padding: 4px 8px;
+  background: var(--panel, #fff);
+  border: 1px solid var(--accent, #2563eb);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* Step buttons beside an editable dimension: hidden until its label is
+   hovered or focused (always shown on touch screens), one increment a click. */
+.diagram-hotspot-steps {
+  position: absolute;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 3px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.diagram-hotspot-steps.is-tall { flex-direction: column; justify-content: center; }
+.diagram-hotspot:hover + .diagram-hotspot-steps,
+.diagram-hotspot:focus-visible + .diagram-hotspot-steps,
+.diagram-hotspot.is-open + .diagram-hotspot-steps,
+.diagram-hotspot-steps:hover,
+.diagram-hotspot-steps:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .diagram-hotspot-steps { opacity: 1; pointer-events: auto; }
+}
+.diagram-hotspot-step {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--accent, #2563eb);
+  border-radius: 5px;
+  background: var(--panel, #fff);
+  color: var(--accent, #2563eb);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+.diagram-hotspot-step:hover:not(:disabled) { background: var(--accent, #2563eb); color: #fff; }
+.diagram-hotspot-step:disabled { opacity: 0.35; cursor: default; }
 .diagram-hotspot-editor {
   position: absolute;
   z-index: 8;
@@ -4571,6 +4634,26 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   flex: 1 1 auto;
   min-width: 0;
 }
+/* The job this barlist belongs to, above the structure name once the form
+   folds: a quiet link that reopens the job panel. Full row so the structure
+   and its chips keep their own line. */
+.ws-job {
+  flex-basis: 100%;
+  padding: 0;
+  font-family: var(--cn-font-app, inherit);
+  font-size: 0.72rem;
+  color: var(--cn-ink-muted, var(--muted));
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ws-job:hover { color: var(--cn-accent, var(--accent)); text-decoration: underline; }
+.ws-job:focus-visible { outline: 2px solid var(--cn-accent, var(--accent)); outline-offset: 1px; }
+.ws-job-unsaved { color: var(--cn-warning); }
 .ws-structure {
   font-family: var(--mono);
   font-size: 0.76rem;
@@ -4853,13 +4936,137 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
    saying what was read. Sits above the form so it fills the fields below. */
 .cage-callout { margin-bottom: 14px; }
 .cage-callout input { font-family: inherit; }
+.cage-callout textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 4.5em;
+  resize: vertical;
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #d2d2d7);
+  background: var(--panel, #fff);
+  color: var(--ink, #1d1d1f);
+}
+.cage-callout textarea:focus { outline: none; border-color: var(--accent); }
+.cage-callout-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0 6px;
+}
+.btn-callout-apply {
+  padding: 7px 14px;
+  background: var(--ink, #1d1d1f);
+  color: var(--panel, #fff);
+  border: 1px solid var(--ink, #1d1d1f);
+  border-radius: 0;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+}
+.btn-callout-apply:disabled { opacity: 0.45; cursor: default; }
+.cage-callout-hint { font-size: 11px; color: var(--muted, #6e6e73); }
 .cage-callout-receipt {
   font-size: 12px;
   line-height: 1.5;
   color: var(--muted, #6e6e73);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-.cage-callout-understood { font-weight: 500; }
-.cage-callout-leftover { opacity: 0.8; }
+.cage-callout-understood { font-weight: 500; color: var(--ink, #1d1d1f); }
+.cage-callout-understood { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.cage-callout-item b { font-weight: 600; }
+.cage-callout-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--ink, #1d1d1f);
+}
+.cage-callout-tag--confirm, .cage-callout-tag--missing { color: #a15c00; }
+.cage-callout-confirm {
+  border-left: 3px solid #e3a008;
+  padding: 4px 0 4px 8px;
+  color: var(--ink, #1d1d1f);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cage-callout-options { display: flex; flex-direction: column; gap: 4px; }
+.btn-callout-option {
+  text-align: left;
+  padding: 5px 8px;
+  background: var(--panel, #fff);
+  color: var(--ink, #1d1d1f);
+  border: 1px dashed var(--accent);
+  border-radius: 0;
+  font-size: 12px;
+  cursor: pointer;
+}
+.btn-callout-option:hover { background: #f4f4f4; }
+.cage-callout-resolved { font-weight: 500; }
+.cage-callout-error { color: #b42318; }
+.cage-callout-leftover, .cage-callout-notes { opacity: 0.85; }
+.cage-callout-pending {
+  font-weight: 600;
+  color: #a15c00;
+}
+.cage-callout-confirm.is-done { border-left-color: var(--line, #d4d4d4); opacity: 0.85; }
+.btn-callout-option:disabled { opacity: 0.5; cursor: default; }
+/* The Cage Callout textarea gets the full column: label above, box below. */
+.layout .cage-callout .field,
+.cage-callout .field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  border-bottom: none;
+  min-height: 0;
+}
+/* A form value that is waiting for a callout decision is not a confirmed one. */
+.field.needs-confirm { box-shadow: inset 3px 0 0 #e3a008; padding-left: 8px; }
+.field-flag {
+  margin-left: 6px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #a15c00;
+}
+/* Held by an open callout question: solid, so a sticky (phone) button never
+   lets the fields behind it show through. */
+.btn-generate.is-held:disabled,
+.layout .btn-generate.is-held:disabled { opacity: 1; background: #a3a3a3; border-color: #a3a3a3; }
+/* Preview diagram while Cage Callout questions are open: a badge and a light
+   wash. The drawing itself is untouched. */
+.diagram-unconfirmed {
+  display: table;
+  margin: 0 auto 6px;
+  padding: 3px 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #7a4500;
+  background: #fff6e0;
+  border: 1px solid #e3a008;
+  pointer-events: none;
+}
+.diagram-stage.is-unconfirmed .diagram-img { opacity: 0.6; }
+.generate-held {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #a15c00;
+}
 
 /* ═══════════════════════════════════════════════════════════════════════════
    CLASSIC VISUAL SYSTEM · SLICE 1 · SETUP STATE
@@ -5076,6 +5283,12 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   text-transform: uppercase;
   color: var(--cn-ink-muted);
 }
+
+/* Job info now opens the panel, so its label sits flush at the top, and the
+   structure search starts a new block below the job workspace line. */
+.layout .inputs > .job-section-label:first-child { margin-top: 0; }
+.layout .tpl-search-lead { margin-top: 18px; }
+.layout .tpl-search-lead + .tpl-head { margin-top: 8px; }
 
 /* ── Project / Job: metadata, not geometry ───────────────────────────────── */
 /* Same inputs, same state, same place in the panel. Visually a single quiet
@@ -5852,6 +6065,44 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   cursor: pointer;
 }
 .recent-jobs-btn:hover, .recent-jobs-btn[aria-expanded="true"] { border-color: var(--cn-ink); }
+
+/* Minimal top-bar icons (owner sketch 2026-11-07): a bare clock for Recent
+   and a profile circle, no boxes. Round hit area only shows on hover/open. */
+.recent-jobs-btn.recent-jobs-icon,
+.account-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  color: var(--cn-ink-secondary, var(--cn-ink));
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.account-circle { border: 1px solid var(--cn-rule); }
+.recent-jobs-btn.recent-jobs-icon:hover,
+.recent-jobs-btn.recent-jobs-icon[aria-expanded="true"],
+.account-circle:hover,
+.account-circle[aria-expanded="true"] { color: var(--cn-ink); background: var(--cn-rule-light, rgba(0, 0, 0, 0.06)); }
+.account-circle:focus-visible { outline: 2px solid var(--cn-accent); outline-offset: 1px; }
+.account-menu-list { width: 220px; }
+.account-menu-item {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  font-family: var(--cn-font-app);
+  font-size: 0.82rem;
+  text-align: left;
+  color: var(--cn-ink);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+.account-menu-item:hover, .account-menu-item:focus-visible { background: var(--cn-rule-light, rgba(0, 0, 0, 0.06)); outline: none; }
 .recent-jobs-btn:focus-visible { outline: 2px solid var(--cn-accent); outline-offset: 1px; }
 .recent-jobs-caret { font-size: 0.65rem; color: var(--cn-ink-muted); }
 .recent-jobs-menu {
@@ -5890,14 +6141,6 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.recent-job-open {
-  align-self: center;
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--cn-accent);
 }
 .recent-job-meta {
   grid-column: 1 / -1;
@@ -5966,6 +6209,7 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
   .draft-text { white-space: normal; flex-basis: 100%; }
 }
 
+
 .history-overlay { padding-top: max(80px, calc(var(--cn-draft-banner-bottom, 0px) + 16px)); }
 
 /* Generate could not be saved: pick which saved instance this is. */
@@ -5974,3 +6218,399 @@ table.cutplan-opt th.num, table.cutplan-opt td.num { text-align: right; }
 .instance-choice-list { list-style: none; margin: 6px 0; padding: 0; }
 .instance-choice-list li { margin: 4px 0; }
 .instance-choice-actions { display: flex; gap: 8px; margin-top: 6px; }
+
+/* The mark is a button (home -> structure templates); it must still read as the mark. */
+.topbar button.logo, .app .topbar button.logo {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--cn-font-app);
+  line-height: inherit;
+}
+.topbar button.logo:hover { opacity: 0.72; }
+.topbar button.logo:focus-visible { outline: 2px solid var(--cn-ink); outline-offset: 3px; border-radius: 2px; }
+
+/* ── Tool launcher (2026-11-18): the mode tabs plus tools that open over the
+   workspace, in one strip. A hairline separates the two kinds. ── */
+.app .mode-switch, .mode-switch { display: inline-flex; align-items: stretch; }
+.mode-switch-tabs { display: inline-flex; align-items: stretch; }
+.app .mode-switch-btn.mode-switch-launch { margin-left: 10px; padding-left: 14px; border-left: 1px solid var(--cn-rule, #c9c6bf); border-radius: 0; }
+.app .mode-switch-launch { position: relative; }
+.app .mode-switch-alert {
+  position: absolute; top: 4px; right: 2px; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--cn-redline, #b3261e);
+}
+.tool-short { display: none; }
+.app.is-phone .tool-full { display: none; }
+.app.is-phone .tool-short { display: inline; }
+
+.job-next-unit { align-self: flex-start; margin: 4px 0 0; font: inherit; font-size: 0.8rem; padding: 3px 9px; cursor: pointer; }
+/* ── History page (desktop): every tool's saved work in one table ─────────
+   A full page under the top bar (like Front Desk), on the --cn-* tokens:
+   a sheet on the app background, hairline rules, flat square buttons. */
+.history-page {
+  position: fixed; inset: 0; top: var(--cn-topbar-bottom, 0px); z-index: 45; overflow-y: auto;
+  background: var(--cn-app-bg, #efeeea); color: var(--cn-ink, #1a1a1a); font-family: var(--cn-font-app, system-ui);
+}
+.history-page:focus { outline: none; }
+.history-page-inner { max-width: 1180px; margin: 0 auto; padding: 18px 24px 48px; }
+.history-page-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.history-page-head h1 { margin: 0; font-size: 1.15rem; font-weight: 600; letter-spacing: 0.01em; }
+.history-page-bar { display: flex; align-items: flex-end; gap: 16px; border-bottom: 1px solid var(--cn-rule, #c9c6bf); }
+.history-tabs { display: flex; gap: 2px; }
+.history-tab {
+  appearance: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: transparent;
+  padding: 8px 14px; font: inherit; font-size: 0.86rem; color: var(--cn-ink-secondary, #4a4a4a); cursor: pointer;
+}
+.history-tab:hover { color: var(--cn-ink, #1a1a1a); }
+.history-tab.is-on { color: var(--cn-ink, #1a1a1a); font-weight: 600; border-bottom-color: var(--cn-accent, #245e8f); }
+.history-tab:focus-visible, .history-btn:focus-visible, .history-edit:focus-visible { outline: 2px solid var(--cn-accent, #245e8f); outline-offset: 1px; }
+.history-search {
+  margin: 0 0 6px auto; width: 240px; padding: 5px 8px; font: inherit; font-size: 0.84rem; color: inherit;
+  background: var(--cn-sheet, #fff); border: 1px solid var(--cn-rule, #c9c6bf); border-radius: 2px;
+}
+.history-search:focus, .history-editing input:focus { outline: 2px solid var(--cn-accent, #245e8f); outline-offset: -1px; }
+.history-page-error { margin: 10px 0 0; font-size: 0.84rem; color: var(--cn-redline, #b3261e); }
+.history-empty { margin: 0; padding: 28px 12px; font-size: 0.9rem; color: var(--cn-ink-secondary, #4a4a4a); background: var(--cn-sheet, #fff); border: 1px solid var(--cn-rule-light, #e5e2db); border-top: 0; }
+.history-btn {
+  appearance: none; padding: 4px 12px; font: inherit; font-size: 0.8rem; color: var(--cn-ink, #1a1a1a); cursor: pointer;
+  background: var(--cn-sheet, #fff); border: 1px solid var(--cn-rule, #c9c6bf); border-radius: 2px; white-space: nowrap;
+}
+.history-btn:hover:not(:disabled) { border-color: var(--cn-ink, #1a1a1a); }
+.history-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.history-btn.is-primary { background: var(--cn-ink, #1a1a1a); border-color: var(--cn-ink, #1a1a1a); color: #fff; }
+.history-btn.is-quiet { color: var(--cn-ink-secondary, #4a4a4a); border-color: transparent; background: transparent; }
+.history-btn.is-quiet:hover:not(:disabled) { color: var(--cn-redline, #b3261e); border-color: var(--cn-redline, #b3261e); }
+/* Export: shows above the table while rows are ticked, and stays in view. */
+.history-toolbar {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding: 8px 12px; font-size: 0.84rem; background: var(--cn-panel, #fbfaf7);
+  border: 1px solid var(--cn-rule, #c9c6bf); border-top: 0;
+}
+.history-toolbar-count { font-weight: 600; margin-right: 6px; }
+.history-toolbar-notes { display: flex; flex-direction: column; gap: 2px; margin-left: 8px; flex: 1; min-width: 220px; color: var(--cn-ink-secondary, #4a4a4a); }
+.history-toolbar-why { color: var(--cn-warning, #8a5a00); }
+.history-page-table { background: var(--cn-sheet, #fff); border: 1px solid var(--cn-rule-light, #e5e2db); border-top: 0; }
+.history-page-table th { color: var(--cn-ink-muted, #7a7a7a); border-bottom-color: var(--cn-rule, #c9c6bf); padding: 8px; }
+.history-page-table td { border-bottom-color: var(--cn-rule-light, #e5e2db); vertical-align: top; }
+.history-page-table tr.is-picked td { background: var(--cn-selection, rgba(36, 94, 143, 0.08)); }
+.history-page-table tr.is-current td:first-child { box-shadow: inset 2px 0 0 var(--cn-accent, #245e8f); }
+.history-pick { width: 28px; }
+.history-pick input { width: 16px; height: 16px; cursor: pointer; }
+.history-name { min-width: 220px; }
+.history-name-main { font-weight: 600; }
+.history-name-sub { display: block; font-size: 0.76rem; color: var(--cn-ink-secondary, #4a4a4a); }
+.history-when, .history-info { color: var(--cn-ink-secondary, #4a4a4a); white-space: nowrap; }
+.history-info .pro-job-bar { width: 140px; }
+/* A real table cell (not flex), so the row line runs straight through the buttons. */
+.history-page-table td.history-actions { display: table-cell; text-align: right; white-space: nowrap; vertical-align: middle; }
+.history-page-table td.history-actions > * + * { margin-left: 6px; }
+/* A name that can be changed where it stands: plain text until clicked. */
+.history-edit {
+  appearance: none; display: inline-block; max-width: 100%; margin: -2px -5px; padding: 1px 4px; text-align: left;
+  font: inherit; font-weight: 600; color: inherit; background: transparent; cursor: text;
+  border: 1px solid transparent; border-radius: 2px;
+}
+.history-edit:hover { border-color: var(--cn-rule, #c9c6bf); background: var(--cn-sheet, #fff); }
+.history-edit.is-empty { font-weight: 400; color: var(--cn-ink-muted, #7a7a7a); }
+.history-editing { display: inline-flex; flex-direction: column; gap: 3px; max-width: 100%; }
+.history-editing input {
+  width: 220px; max-width: 100%; margin: -3px -5px; padding: 2px 4px; font: inherit; color: inherit;
+  background: var(--cn-sheet, #fff); border: 1px solid var(--cn-rule, #c9c6bf); border-radius: 2px;
+}
+.history-edit-error { font-size: 0.76rem; color: var(--cn-redline, #b3261e); white-space: normal; max-width: 320px; }
+/* The clock menu: one status word per row, the same for every tool. */
+.recent-job-status {
+  align-self: center; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--cn-ink-secondary, #4a4a4a);
+}
+.recent-jobs-more { border-top: 1px solid var(--cn-rule-light, #e5e2db); }
+/* Unfinished work, listed above the saved jobs instead of asked about. */
+.draft-banner.in-history { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 6px; }
+.draft-banner.in-history .draft-heading { margin: 0; padding: 8px 12px 0; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.recent-jobs-btn { position: relative; }
+.recent-jobs-dot { position: absolute; top: 2px; right: 1px; width: 7px; height: 7px; border-radius: 50%; background: #b54708; }
+.recent-jobs-unfinished { color: #b54708; border-bottom: 1px solid var(--cn-rule, #c9c6bf); }
+/* ── Home mark and the input form's edge tab ──────────────────────────────── */
+.home-icon { flex: none; margin-right: 6px; vertical-align: -2px; }
+/* The house and the mark stay on one line, on a phone bar too. */
+.topbar button.logo, .fd-logo { display: inline-flex; align-items: center; white-space: nowrap; }
+.topbar button.logo .home-icon, .fd-logo .home-icon { vertical-align: 0; }
+
+/* The tab hangs on the boundary between the form and the workspace: the left
+   screen edge while the form is folded, the form's right edge while open. */
+.layout { position: relative; }
+.ws-edge-tab {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 5;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid var(--cn-rule);
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+  background: var(--cn-panel);
+  color: var(--cn-ink-secondary);
+  cursor: pointer;
+}
+.ws-edge-tab.is-open { left: 380px; }
+.ws-edge-tab:hover, .ws-edge-tab:focus-visible { color: var(--cn-ink); border-color: var(--cn-ink); }
+.ws-edge-tab:focus-visible { outline: 2px solid var(--cn-ink); outline-offset: 2px; }
+/* Narrow windows stack the form above the workspace, so there is no side
+   boundary: the tab stays on the left edge, near the top. */
+@media (max-width: 860px) {
+  .ws-edge-tab, .ws-edge-tab.is-open { left: 0; top: 96px; transform: none; }
+}
+
+/* Takeoff jobs tray (top bar). Extraction runs on the PRO worker queue; the
+   tray lists the user's jobs from any tab and raises a toast when one ends. */
+.pro-jobs-tray { position: relative; }
+.pro-jobs-btn { position: relative; }
+.pro-jobs-count {
+  position: absolute; top: -3px; right: -5px;
+  min-width: 15px; height: 15px; padding: 0 3px;
+  font-size: 0.62rem; font-weight: 700; line-height: 15px; text-align: center;
+  color: #fff; background: var(--cn-accent); border-radius: 8px;
+  animation: pro-jobs-pulse 1.6s ease-in-out infinite;
+}
+@keyframes pro-jobs-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .pro-jobs-count { animation: none; } }
+.pro-jobs-menu { width: 340px; }
+/* One job history (2026-11-22): Takeoff, Standards and Bar Entry in one menu, one row format. */
+.job-history-menu { width: 360px; max-height: min(78vh, 640px); overflow-y: auto; }
+.recent-jobs .recent-jobs-btn { position: relative; }
+.pro-jobs-head {
+  padding: 6px 12px 7px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--cn-ink-secondary); border-bottom: 1px solid var(--cn-rule-light);
+}
+.pro-job-bar {
+  grid-column: 1 / -1; display: block; height: 3px; margin-top: 4px;
+  background: var(--cn-rule-light); border-radius: 2px; overflow: hidden;
+}
+.pro-job-bar > span { display: block; height: 100%; background: var(--cn-accent); transition: width 0.4s ease; }
+.pro-jobs-toasts {
+  position: fixed; right: 20px; bottom: 20px; z-index: 80;
+  display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 32px));
+}
+.pro-jobs-toast {
+  display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px;
+  background: var(--cn-sheet); border: 1px solid var(--cn-rule); border-left: 3px solid #067647;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14); font-family: var(--cn-font-app);
+}
+.pro-jobs-toast.is-failed { border-left-color: #b42318; }
+.pro-jobs-toast.is-rendered { border-left-color: var(--cn-accent); }
+.pro-jobs-toast-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 0.8rem; }
+.pro-jobs-toast-text strong { font-size: 0.84rem; color: var(--cn-ink); }
+.pro-jobs-toast-text span { color: var(--cn-ink-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pro-jobs-toast-x {
+  border: 0; background: transparent; font-size: 1.1rem; line-height: 1; cursor: pointer;
+  color: var(--cn-ink-secondary); padding: 2px 4px;
+}
+.pro-bg-note { color: var(--cn-ink-secondary); }
+/* ── PRO: engineering clearance approval (ClearanceApprovalPanel) ─────────── */
+.pro-clearance { overflow-wrap: anywhere; }
+.pro-clearance-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+/* wide tables scroll inside the panel instead of pushing it past a narrow screen */
+.pro-clearance table { border-collapse: collapse; display: block; max-width: 100%; overflow-x: auto; overflow-wrap: normal; }
+.pro-clearance th, .pro-clearance td { text-align: left; padding: 2px 10px 2px 0; vertical-align: top; }
+.pro-clearance-held { font-weight: 600; }
+.pro-clearance-released { font-weight: 600; color: #166534; }
+.pro-clearance-form input { max-width: 100%; }
+.pro-clearance-msg-ok { color: #166534; font-weight: 600; }
+.pro-clearance-msg-held { font-weight: 600; }
+.pro-clearance-msg-error { color: #b91c1c; font-weight: 600; }
+
+
+/* Detailer pass (owner 2026-11-25: "feel like Apple, nice and smooth").
+   Calm, legible, quiet motion; nothing here changes a number. */
+.cage-callout textarea::placeholder { color: var(--cn-ink-muted, #7a7a7a); font-style: italic; opacity: 1; }
+.btn-callout-apply { transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
+.btn-callout-apply:disabled {
+  background: transparent; color: var(--cn-ink-muted, #7a7a7a);
+  border-color: var(--line, #d2d2d7); opacity: 1; cursor: not-allowed;
+}
+/* Bend #: the application face, so "S6" never reads as "56" */
+.app.mode-classic .layout.is-detailing .ws-barlist table.barlist:not(.review-table) .col-bend {
+  font-family: var(--cn-font-app); font-weight: 600; letter-spacing: 0.02em;
+}
+/* A little more room per row */
+.app.mode-classic .layout.is-detailing .ws-barlist table.barlist:not(.review-table) td {
+  padding: 7px 6px; line-height: 1.3;
+}
+/* While a barlist is generating the old one dims; the new one rises in */
+.ws-barlist { transition: opacity 0.2s ease; }
+.ws-barlist.is-busy { opacity: 0.45; }
+@keyframes cn-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.ws-barlist table.barlist tbody { animation: cn-rise 0.28s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .ws-barlist, .btn-callout-apply { transition: none; }
+  .ws-barlist table.barlist tbody { animation: none; }
+}
+
+/* Drawing a refused Takeoff cage was read from, beside the Classic form. */
+.takeoff-drawing-panel {
+  position: fixed; right: 16px; bottom: 16px; z-index: 40;
+  width: min(520px, 45vw); max-height: 75vh;
+  display: flex; flex-direction: column;
+  background: var(--surface, #fff); color: inherit;
+  border: 1px solid var(--border, #ccc); border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
+}
+.takeoff-drawing-panel header {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 10px; border-bottom: 1px solid var(--border, #ccc); font-size: 13px;
+}
+.takeoff-drawing-panel header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.takeoff-drawing-tools { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.takeoff-drawing-tools button { font-size: 12px; padding: 2px 6px; }
+.takeoff-drawing-tools button[aria-pressed="true"] { font-weight: 700; }
+.takeoff-drawing-view { overflow: auto; flex: 1; background: #fff; }
+.takeoff-drawing-view img { display: block; max-width: none; }
+.takeoff-drawing-view p { padding: 12px; }
+
+/* ── Review cards: withheld cages, held rows, row flags ─────────────────────
+   A normal card with a small yellow label on top, not a yellow box: the label
+   says something needs a person; the text underneath is calm and readable.
+   One idea per line, generous line height, provenance as small tags. */
+.review-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 18px 16px;
+  margin-bottom: 14px;
+  font-size: 0.86rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.review-card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.review-card-title { font-weight: 700; font-size: 0.98rem; }
+.review-label {
+  display: inline-block;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #8a5a00;
+  background: #fef3c7;
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+.review-label.is-done { color: #166534; background: #dcfce7; }
+.review-card-intro { color: var(--muted); margin: 6px 0 2px; line-height: 1.55; max-width: 62em; }
+.review-item { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
+.review-item-name { font-weight: 700; font-size: 0.92rem; }
+.review-item-meta { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+.review-section {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 14px 0 6px;
+}
+.review-facts {
+  display: grid;
+  grid-template-columns: minmax(7em, max-content) minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+  line-height: 1.5;
+}
+.review-facts dt { color: var(--muted); }
+.review-facts dd { margin: 0; }
+.review-facts .review-src { display: block; color: var(--muted); font-size: 0.76rem; }
+.review-foot { color: var(--muted); font-size: 0.8rem; margin-top: 12px; line-height: 1.6; }
+.review-tag {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 0.68rem;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: #475569;
+  vertical-align: 1px;
+}
+.review-tag.is-design { background: #dcfce7; color: #166534; }
+.review-problems { margin: 0; padding-left: 1.1em; line-height: 1.6; }
+
+/* Engine text, re-laid out (ReasonText). */
+.rr { display: grid; gap: 12px; max-width: 64em; }
+.rr-codes { display: flex; flex-wrap: wrap; gap: 6px; }
+.rr-code { font-size: 0.72rem; background: #f1f5f9; color: #475569; border-radius: 999px; padding: 2px 9px; }
+.rr-block { border-left: 2px solid var(--line); padding: 1px 0 1px 12px; }
+.rr-block.is-held, .rr-block.is-estimate { border-left-color: #f59e0b; }
+.rr-block.is-open { border-left-color: #fcd34d; }
+.rr-block.is-assumed { border-left-color: #cbd5e1; }
+.rr-title { font-weight: 600; font-size: 0.84rem; margin-bottom: 3px; }
+.rr-block.is-held .rr-title, .rr-block.is-estimate .rr-title { color: #8a5a00; }
+.rr-lines { list-style: none; margin: 0; padding: 0; line-height: 1.7; }
+.rr-tag {
+  display: inline-block;
+  margin: 0 5px;
+  font-size: 0.68rem;
+  line-height: 1.55;
+  padding: 0 6px;
+  border-radius: 4px;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.rr-tag.is-drawing { background: #dcfce7; color: #166534; }
+.rr-tag.is-worked { background: #f1f5f9; color: #475569; }
+.rr-tag.is-assumed { background: #fef3c7; color: #8a5a00; white-space: normal; }
+.rr-need { margin-top: 8px; font-weight: 600; line-height: 1.5; }
+.rr-need-label, .rr-more summary {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.rr-more summary { cursor: pointer; display: list-item; }
+.rr-more[open] { display: grid; gap: 10px; }
+.rr-raw { font-size: 0.72rem; color: var(--muted); white-space: pre-wrap; line-height: 1.5; }
+
+/* Held-row questions: one question, then the answer boxes, then the sign-off. */
+.review-question { display: grid; gap: 8px; margin-top: 12px; padding: 12px 14px; border-radius: 8px; background: #f8fafc; }
+.review-question-ask { font-size: 0.9rem; line-height: 1.5; }
+.review-question-hint { color: var(--muted); font-size: 0.8rem; }
+.review-question-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.review-question input[type="number"] { width: 9em; }
+.review-question input[type="text"], .review-question input:not([type]) { width: min(30em, 100%); }
+.review-question input { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 0.84rem; }
+.review-question label.review-confirm { display: flex; gap: 8px; align-items: flex-start; line-height: 1.45; }
+.review-question .pro-held-option { display: flex; gap: 8px; align-items: baseline; }
+
+/* Row review card: thin navigation strip, actions top-right, Confirm last. */
+.rv-navbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -6px -8px 12px;
+  padding: 4px 8px 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.76rem;
+}
+.rv-navbar .btn-source { padding: 3px 10px; font-size: 0.76rem; font-weight: 500; }
+.rv-navbar-pos { color: var(--muted); margin: 0 auto 0 6px; }
+.rv-title { display: inline-flex; align-items: center; gap: 10px; }
+.rv-confirm-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.rv-confirm-bar .btn-source { padding: 8px 22px; font-size: 0.86rem; }
+.rv-confirm-hint { color: var(--muted); font-size: 0.78rem; }
+.pro-row-flags { margin-top: 14px; font-size: 0.84rem; }
+.pro-row-flags .review-label { margin-bottom: 8px; }
+.rv-calc-note { color: var(--muted); font-size: 0.74rem; margin-left: 6px; }

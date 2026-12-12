@@ -89,6 +89,14 @@ _KNOWN_SPAN = sorted({k[1] for k in _D91B})
 # Structural parameter helper — standard (D91B) or custom mode
 # ---------------------------------------------------------------------------
 
+# Junction #37 (CL-10): the Note 12 manhole extras' quantity interpretation
+# (JME front/back x2 instead of x4 sides, new JML roof longitudinals) is not
+# confirmed by Dane, so both rows ship as DRAFT: shown and correctable, never
+# approvable or released to the shop until reviewed (schema.is_draft_row).
+_MH_EXTRAS_DRAFT = ("DRAFT - NEEDS ENGINEERING REVIEW: Note 12 manhole extras "
+                    "(JME front/back, JML roof longitudinals) quantity interpretation "
+                    "awaits Dane (CL-10). Strike and re-add the confirmed bars to approve.")
+
 def _get_struct_params(p: Params, log: ReasoningLogger) -> dict:
     """
     Return structural parameter dict for the rules.
@@ -365,7 +373,7 @@ def rule_junc_e_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     return [BarRow(
         mark="JE1", size=e_s, qty=qty, length_in=bar_len,
         shape="Str",
-        notes=f"Wall interior 'e' bars @{e_sp}\" oc",
+        notes=f"Wall verts 'e' bars @{e_sp}\" oc",
         source_rule="rule_junc_e_bars",
     )]
 
@@ -450,7 +458,7 @@ def rule_junc_b_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
         leg_a_in=float(B),   # A dim — slab lap into bottom slab
         leg_b_in=body,       # B dim — vertical body (ts+Hb+bs-6)
         leg_g_in=float(B),   # G dim — slab lap into top slab
-        notes=f"Wall interior 'b' bars @{b_sp}\" oc",
+        notes=f"Wall verts 'b' bars @{b_sp}\" oc",
         source_rule="rule_junc_b_bars",
     )]
 
@@ -527,6 +535,7 @@ _WALL_HORIZ_SP_IN  = 12   # vertical spacing of horizontal wall bars (@12" per g
 _WALL_HORIZ_EXT_IN = 12   # wall horiz bars extend this far into top AND bottom slab (1'-0")
 _TS_INNER_SP_IN    = 9    # top-slab inner-face longitudinal spacing (@9" oc — Dane gold Piru Canyon 2025)
 _TS_OUTER_SP_IN    = 12   # top-slab outer-face longitudinal spacing (@12" oc — Dane gold Piru Canyon 2025)
+_MH_LONG_EXTRA_SP_IN = 6.0  # "S603 extra roof long @6oc" beside the manhole (Dane 9-14 plan)
 _SLAB_LONG_SP_IN   = 12   # bottom-slab longitudinal bar spacing, EF (@12" per D91A)
 _MH_SEAT_EXT_IN    = 18   # manhole seat extends 1'-6" each side of box on top slab
 _MH_OD_IN          = 42.0 # manhole hoop OD = 36" manhole + 3" each side (D91A)
@@ -729,13 +738,20 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
       Stock = π × OD + 3'-0" lap
       Generated only when side_pipe_dia_in != "None".
 
-    JME — Extra 'a' bars adjacent to manhole (same size as structure 'a' bars):
-      Per D91A Note 12: add bars = half the interrupted reinforcement, 1 each side.
+    JME — Extra 'a' bars beside the manhole, FRONT and BACK (Dane 9-14:
+      "add 3 each side of manhole" at both roof a-bar callouts; Waldo
+      2026-11-07: separate rows, on every manhole):
+      Per D91A Note 12: add bars = half the interrupted reinforcement.
       MH clear dia = _MH_OD_IN − 6" = 36"
-      Interrupted per side = floor(MH_clear / a_sp / 2)
-      Qty = interrupted × 4 sides (left/right/front/back of circular opening)
-      Length = outer_S − 6"  (they span the full outer span like A-bars)
-      Confirmed: Dane gold (a_sp=5"): floor(36/5/2)×4=3×4=12 #4 @ 7'-10" ✓
+      Per side = floor(MH_clear / a_sp / 2) = 3 at a_sp 5"
+      Qty = per side × 2 sides; size a_s; length = outer_S − 6" (a-bar span)
+    JML — Extra roof LONGITUDINALS beside the manhole, LEFT and RIGHT (his
+      "S603 extra roof long @6oc"). A bar left/right of the opening has to
+      run the longitudinal way, so it takes the roof-longitudinal length,
+      not the a-bar's (docs/junction_correction_audit_2026-09-13.md, S603).
+      Per side = floor(MH_clear / 6 / 2) = 3; Qty = per side × 2; #4;
+      length = the roof longitudinal length (standard L − 6", custom outer_L − 24").
+      At the gold case (a_sp 5") the total stays 12 (6 + 6), as before.
       Generated only when has_manhole = "yes".
 
     When has_manhole="no" and side_pipe_dia_in="None": returns [] (no hoops).
@@ -765,6 +781,10 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
     rows: list[BarRow] = []
 
     # ── D1 and D2 main pipe opening hoops — always generated ─────────────────
+    # Every hoop here is a plain lapped ring (O = diameter, K = lap): bend type
+    # T3 on Dane's 2026-05-19 chart, as the cage, headwall PH and OL hoops
+    # already write it. Without it the Rng shape printed type 10, which his
+    # chart calls a D-shape half-circle hoop. Label only: lengths unchanged.
     d1_in = float(p.d1_in)
     d2_in = float(p.d2_in)
     if d1_in == d2_in:
@@ -779,7 +799,7 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
                    source="JunctionRules")
         rows.append(BarRow(
             mark="JDPH", size="#6", qty=2, length_in=stock,
-            shape="Rng",
+            shape="Rng", bend_type="T3",
             leg_o_in=od, leg_k_in=_MH_LAP_IN,
             notes="D1 & D2 opening hoops",
             source_rule="rule_junc_hoops",
@@ -795,7 +815,7 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
             )
             rows.append(BarRow(
                 mark=mark, size="#6", qty=2, length_in=stock,
-                shape="Rng",
+                shape="Rng", bend_type="T3",
                 leg_o_in=od, leg_k_in=_MH_LAP_IN,
                 notes="Pipe opening hoops",
                 source_rule="rule_junc_hoops",
@@ -812,7 +832,7 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
                    source="JunctionRules")
         rows.append(BarRow(
             mark="JMH", size="#6", qty=2, length_in=mh_stock,
-            shape="Rng",
+            shape="Rng", bend_type="T3",
             leg_o_in=_MH_OD_IN, leg_k_in=_MH_LAP_IN,
             notes="Manhole hoops",
             source_rule="rule_junc_hoops",
@@ -831,33 +851,46 @@ def rule_junc_hoops(p: Params, log: ReasoningLogger) -> list[BarRow]:
                    source="JunctionRules")
         rows.append(BarRow(
             mark="JPH", size="#6", qty=2, length_in=pipe_stock,
-            shape="Rng",
+            shape="Rng", bend_type="T3",
             leg_o_in=pipe_od, leg_k_in=_MH_LAP_IN,
             notes="Side pipe-opening hoops",
             source_rule="rule_junc_hoops",
         ))
 
     if has_mh:
-        # JME: additional A-bars around manhole opening per D91A Note 12.
-        # Size = a_s (same as structure A-bars).  Length = outer_S − 6" (spans full outer width).
-        # Qty: MH clear dia = _MH_OD_IN − 6 = 36"; interrupted = floor(36/a_sp/2); × 4 sides.
+        # Note 12 extras around the manhole, split by direction (Dane 9-14,
+        # Waldo 2026-11-07): JME front/back a-bars, JML left/right roof longs.
         mh_clear_dia = _MH_OD_IN - 6.0          # 42 − 6 = 36"
         jme_per_side = math.floor(mh_clear_dia / a_sp / 2)
-        jme_qty      = jme_per_side * 4
+        jme_qty      = jme_per_side * 2
         jme_len      = outer_S - 6.0             # outer_S − 3" cover each end
+        jml_per_side = math.floor(mh_clear_dia / _MH_LONG_EXTRA_SP_IN / 2)
+        jml_qty      = jml_per_side * 2
+        jml_len      = (L_in + 2 * t) - 24.0 if is_custom else L_in - 6.0
         log.step(
-            f"JME ({a_s}): MH_clear={mh_clear_dia:.0f}\" / {a_sp} / 2 = {jme_per_side}×4sides={jme_qty}  "
-            f"len=outer_S-6={outer_S:.0f}-6={jme_len:.1f}\"={fmt_inches(jme_len)}",
+            f"JME ({a_s}) front/back: MH_clear={mh_clear_dia:.0f}\" / {a_sp} / 2 = "
+            f"{jme_per_side}×2sides={jme_qty}  len=outer_S-6={fmt_inches(jme_len)};  "
+            f"JML (#4) left/right @{_MH_LONG_EXTRA_SP_IN:.0f}: {mh_clear_dia:.0f}/"
+            f"{_MH_LONG_EXTRA_SP_IN:.0f}/2 = {jml_per_side}×2sides={jml_qty}  "
+            f"len=roof long={fmt_inches(jml_len)}",
             source="JunctionRules",
         )
         log.result("JME", f"{a_s} × {jme_qty} @ {fmt_inches(jme_len)}", source="JunctionRules")
+        log.result("JML", f"#4 × {jml_qty} @ {fmt_inches(jml_len)}", source="JunctionRules")
         rows.append(BarRow(
             mark="JME", size=a_s, qty=jme_qty, length_in=jme_len,
             shape="Str",
-            notes=f"Extra '{a_s}' bars at manhole per Note 12",
+            notes=f"Extra roof 'a' bars at manhole, 3 each side (Note 12)",
             source_rule="rule_junc_hoops",
+            review_flag=_MH_EXTRAS_DRAFT,
         ))
-
+        rows.append(BarRow(
+            mark="JML", size="#4", qty=jml_qty, length_in=jml_len,
+            shape="Str",
+            notes=f"Extra roof long. @{_MH_LONG_EXTRA_SP_IN:.0f}\" oc at manhole, each side (Note 12)",
+            source_rule="rule_junc_hoops",
+            review_flag=_MH_EXTRAS_DRAFT,
+        ))
     if not has_mh and not has_side:
         log.ok(
             "No manhole and no side pipe — JMH/JPH/JME omitted (JDPH always generated).",
@@ -1152,6 +1185,11 @@ _JRA_REVIEW = (
     "right angles: @9 course taken across the opening OD (pipe + 6\"), the "
     "same basis as the Note 12 bars — confirm it is not the full wall"
 )
+_JRA_BEND_REVIEW = (
+    "bend type 17 by the 2026-10-23 right-angle rule (Dane 2026-11-10: not "
+    "Type 8; Type 2 or 17) — confirm 17 vs 2 with the rest of the Junction "
+    "barlist"
+)
 _JRV_REVIEW = (
     "opening verticals: 3 each side per Waldo; #4 and the plain Hb length are "
     "assumed — the note gives the count but not the size or a lap"
@@ -1204,12 +1242,16 @@ def rule_junc_right_angle_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
                        source="JunctionRules")
             rows.append(BarRow(
                 mark=f"{mk}R", size=_JRA_SIZE, qty=qty, length_in=stock,
-                shape="L", bend_type="8",
+                # Dane 2026-11-10: a right angle is never Type 8 (Type 2 or
+                # 17). Written as the type 1 L every rule writes, so the
+                # 2026-10-23 relabel makes it 17 (B = C = 2'-0", D blank);
+                # 17 vs 2 stays flagged until Dane finishes this barlist.
+                shape="L", bend_type="1",
                 leg_a_in=_JRA_LEG_IN, leg_b_in=_JRA_LEG_IN,
                 notes=f"Right angles at {label} opening @9oc, top and bottom",
                 ref="Caltrans D91A — Section D-D",
                 source_rule="rule_junc_right_angle_bars",
-                review_flag=_JRA_REVIEW,
+                review_flag=f"{_JRA_REVIEW}; {_JRA_BEND_REVIEW}",
             ))
         else:
             log.ok(f"{mk}R: {label}={fmt_inches(d_in)} is within a foot of "

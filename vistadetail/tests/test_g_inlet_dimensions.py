@@ -55,19 +55,24 @@ def test_live_dimensions_follow_edits_across_views(kind, capture):
         for values in capture.values():
             values.clear()
         assert d.get_plan_view_live('G Inlet', params) == b'png'
-        assert f'H = {d._in8(height)}\n(depth)' in capture['text']
+        # the plan's H note, in either layout (one line '(DEPTH)' on the
+        # vector-drawn plans since 2026-11-13, two lines on the overlays)
+        assert any(' '.join(t.lower().split()) == f'h = {d._in8(height)} (depth)'
+                   for t in capture['text'])
         assert f'T = {d._in8(thickness)}' in capture['text']
         if kind == 'G4':
             assert d._in8(length) in capture['text']
         for values in capture.values():
             values.clear()
         sections = d.get_section_views_live('G Inlet', params)
-        assert len(sections) == (1 if kind == 'G6' else 2)
+        assert len(sections) == 2          # the no-pipe plan + the section, G6 included (2026-11-20)
         h_spots = [s for s in capture['spots'] if s.get('label') == 'H']
         assert len(h_spots) == 1
         assert h_spots[0]['field'] == 'y_dim_ft'
         assert h_spots[0]['value'] == d._fmt_dim_value('y_dim_ft', height/12)
-        assert 'H' in capture['text']  # approved symbolic section annotation
+        # the section's H: the bare letter on the overlays, 'H = value' on the
+        # sheet-drawn sections (2026-11-14)
+        assert any(t == 'H' or t.startswith('H = ') for t in capture['text'])
         assert f'T = {d._in8(thickness)}' in capture['text']
 
 

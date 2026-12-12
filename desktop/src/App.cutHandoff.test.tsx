@@ -216,20 +216,20 @@ describe('Send to Cut Plan', () => {
     // Coming back to Classic and to Cut again: the rows are CutPlanner's now,
     // and an edit made to them survives the round trip.
     fireEvent.change(screen.getAllByLabelText(/Quantity, row/)[0], { target: { value: '99' } })
-    fireEvent.click(screen.getByRole('tab', { name: 'Classic' }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Cut' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Standards' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'CUT' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(cutRows().qtys[0]).toBe('99')
 
     // A second Send onto a table that already holds tags asks first; Cancel
     // keeps the worker's rows, Replace takes the new ones.
-    fireEvent.click(screen.getByRole('tab', { name: 'Classic' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Standards' }))
     fireEvent.click(screen.getByRole('button', { name: 'Send to Cut Plan' }))
     expect(screen.getByRole('alertdialog').textContent).toContain('already contains 4 tags')
     expect(cutRows().qtys[0]).toBe('99')
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(cutRows().qtys[0]).toBe('99')
-    fireEvent.click(screen.getByRole('tab', { name: 'Classic' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Standards' }))
     fireEvent.click(screen.getByRole('button', { name: 'Send to Cut Plan' }))
     fireEvent.click(screen.getByRole('button', { name: 'Replace tags' }))
     expect(cutRows().qtys[0]).toBe('12')

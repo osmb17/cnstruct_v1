@@ -97,7 +97,7 @@ def test_field_edit_reaches_weekly_review_with_vista_and_detailer_values(client,
     assert item["filename"] == f"{TEMPLATE} · Demo 1234 · #7788"  # job / structure
     assert item["mark"] == "501"
     assert item["status"] == "edited"
-    assert item["changes"] == [{"field": "qty", "label": "Quantity", "vista": "56", "detailer": "57"}]
+    assert item["changes"] == [{"field": "qty", "label": "Quantity", "vista": "50", "detailer": "57"}]
     assert item["note"] == "field count"
     assert item["created_at"]                                       # timestamp
     assert item["curation_status"] == "pending"                     # awaiting review, not gold
@@ -178,7 +178,7 @@ def test_saved_correction_survives_reload(client, run):
     rid = _save(client, run, [_edited_row(run, "501", qty="57")])
     fresh = TestClient(main.app)                                    # new client, same store
     loaded = fresh.get(f"/api/reviews/{rid}").json()
-    assert loaded["rows"][0]["original"]["qty"] == "56"
+    assert loaded["rows"][0]["original"]["qty"] == "50"
     assert loaded["rows"][0]["corrected"]["qty"] == "57"
     assert [i["mark"] for i in _weekly(fresh)] == ["501"]
 
@@ -197,10 +197,10 @@ def test_export_contains_corrected_value_and_engine_original_is_preserved(client
     # Vista's prediction is untouched in the immutable engine evidence…
     [source] = classic_evidence.read(None, run["source_run_id"], "source")
     orig = source["rows"][edited["source_row_id"]]
-    assert orig["qty"] == 56
+    assert orig["qty"] == 50
     # …and the export's correction event is evidence awaiting review, not gold.
     [event] = classic_evidence.read(None, kind="correction")
-    assert (event["original_row"]["qty"], event["corrected_row"]["qty"]) == (56, 57)
+    assert (event["original_row"]["qty"], event["corrected_row"]["qty"]) == (50, 57)
     assert event["review_state"] == "UNREVIEWED" and event["gold"] is False
 
 

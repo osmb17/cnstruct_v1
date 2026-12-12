@@ -11,14 +11,14 @@ import type { ReviewRowIn } from '../api'
 
 type FieldKey =
   | 'mark' | 'size' | 'qty' | 'length' | 'shape' | 'bend'
-  | 'a' | 'b' | 'c' | 'd' | 'g' | 'j' | 'k' | 'o' | 'notes'
+  | 'a' | 'b' | 'c' | 'd' | 'g' | 'h' | 'j' | 'k' | 'o' | 'notes'
 
 const FIELD_KEYS: FieldKey[] = [
   'mark', 'size', 'qty', 'length', 'shape', 'bend',
-  'a', 'b', 'c', 'd', 'g', 'j', 'k', 'o', 'notes',
+  'a', 'b', 'c', 'd', 'g', 'h', 'j', 'k', 'o', 'notes',
 ]
 const LEG_KEYS = ['a', 'b', 'c', 'd', 'g'] as const
-const OPT_KEYS = ['j', 'k', 'o'] as const
+const OPT_KEYS = ['h', 'j', 'k', 'o'] as const
 
 interface DraftRow {
   key: number
@@ -50,6 +50,7 @@ function barToFields(b: Bar): Record<FieldKey, string> {
     g: b.legs.g?.fmt || '',
     j: b.legs.j?.fmt || '',
     k: b.legs.k?.fmt || '',
+    h: b.legs.h?.fmt || '',
     o: b.legs.o?.fmt || '',
     notes: b.notes,
   }
@@ -68,7 +69,7 @@ function isEdited(r: DraftRow): boolean {
 }
 
 // All leg columns the review grid can edit, in Bar.legs order.
-const EDIT_LEG_KEYS = ['a', 'b', 'c', 'd', 'g', 'j', 'k', 'o'] as const
+const EDIT_LEG_KEYS = ['a', 'b', 'c', 'd', 'g', 'h', 'j', 'k', 'o'] as const
 
 // Rebuild a Bar from an edited draft row, so pressing Done shows the
 // corrections in the barlist. Starts from the original Bar (when there is one)
@@ -82,7 +83,9 @@ function draftToBar(r: DraftRow): Bar {
     const fmt = r.fields[k].trim()
     const prev = base?.legs[k]
     // Keep raw source inches; send changed text for strict server parsing.
-    if (fmt !== prev?.fmt) editFields[k] = fmt
+    // A leg the source bar never carried (e.g. H on a bar saved before H
+    // existed) reads as blank, so an untouched blank cell is not an edit.
+    if (fmt !== (prev?.fmt ?? '')) editFields[k] = fmt
     legs[k] = { fmt, in: prev?.in ?? null }
   }
   const shape = r.fields.shape.trim()
@@ -114,7 +117,7 @@ function draftToBar(r: DraftRow): Bar {
 // Detailer-facing field names for the change summary.
 const FIELD_LABEL: Record<FieldKey, string> = {
   mark: 'Mark', size: 'Size', qty: 'Quantity', length: 'Length', shape: 'Shape', bend: 'Bend #',
-  a: 'A', b: 'B', c: 'C', d: 'D', g: 'G', j: 'J', k: 'K', o: 'O', notes: 'Notes',
+  a: 'A', b: 'B', c: 'C', d: 'D', g: 'G', h: 'H', j: 'J', k: 'K', o: 'O', notes: 'Notes',
 }
 
 // One line of "what changed": a field edit, an added or deleted bar, or a note.

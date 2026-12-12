@@ -195,7 +195,10 @@ def rule_sog_edge_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
     rows = []
     for pc in eb.fabricate(req, form):
-        flags = " | ".join(x for x in (evidence_flag, pc.review_flag) if x)
+        # A DRAFT piece flag goes first: is_draft_row only reads the start.
+        order = ((pc.review_flag, evidence_flag) if pc.review_flag.startswith("DRAFT")
+                 else (evidence_flag, pc.review_flag))
+        flags = " | ".join(x for x in order if x)
         if pc.review_flag:
             log.warn(f"G3 {pc.role}: {pc.review_flag}", source="SlabOnGradeRules")
         label = {"long run": "Thickened edge, long sides", "short run": "Thickened edge, short sides",

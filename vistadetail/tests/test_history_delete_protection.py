@@ -218,3 +218,121 @@ def test_postgres_path_checks_the_callers_own_row_before_deleting(client, monkey
 
 def test_missing_run_keeps_the_old_no_op_delete(client):
     assert client.delete("/api/history/999999").status_code == 200
+
+
+# ── Race: approval landing between the endpoint's check and the DELETE ──────
+# The endpoint's load-then-check is only the friendly early answer; the DELETE
+# statement itself refuses approved rows, so a stale check can't lose one.
+
+def test_stale_check_cannot_delete_a_structure_approved_in_between(client, tmp_path, monkeypatch):
+    run = _generate(client)
+    rid = _save(client, run)
+    real_load = history.load_run
+
+    def stale_load(run_id):
+        snapshot = real_load(run_id)              # the endpoint sees a draft...
+        history.set_approved(run_id, "appr-race")  # ...then approval commits
+        return snapshot
+
+    monkeypatch.setattr(history, "load_run", stale_load)
+    r = client.delete(f"/api/history/{rid}")
+    monkeypatch.setattr(history, "load_run", real_load)
+    assert r.status_code == 409
+    assert rid in _ids(tmp_path)
+
+
+def test_concurrent_approve_and_delete_never_lose_an_approved_row(client, tmp_path):
+    import threading
+    for _ in range(5):
+        rid = _save(client, _generate(client))
+        barrier = threading.Barrier(2)
+        results = {}
+
+        def approve():
+            barrier.wait()
+            history.set_approved(rid, "appr-thread")
+
+        def delete():
+            barrier.wait()
+            results["deleted"] = history.delete_run(rid)
+
+        ts = [threading.Thread(target=approve), threading.Thread(target=delete)]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+        # Either the delete won (row gone, never approved) or the approval
+        # won (row kept). An approved row is never removed.
+        if results["deleted"]:
+            assert rid not in _ids(tmp_path)
+        else:
+            assert rid in _ids(tmp_path)
+            assert history.load_run(rid)["approved_id"] == "appr-thread"
+
+
+def test_store_delete_refuses_approved_rows_directly(client, tmp_path):
+    rid = _approved_structure(client)
+    assert history.delete_run(rid) is False
+    assert rid in _ids(tmp_path)
+    draft = client.post(f"/api/history/{rid}/duplicate").json()["id"]   # no approval
+    assert history.delete_run(draft) is True
+    assert draft not in _ids(tmp_path)
+
+
+def test_postgres_delete_statement_carries_the_approval_condition(monkeypatch):
+    seen = []
+
+    class Cur:
+        rowcount = 0
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def execute(self, sql, params=None): seen.append((sql, params))
+
+    class Conn:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def cursor(self): return Cur()
+
+    monkeypatch.setattr(db, "_conn", lambda: Conn())
+    assert db.delete_run("user_1", 7) is False
+    sql, params = seen[-1]
+    assert "approved_id" in sql and "clerk_user_id" in sql
+    assert params == (7, "user_1")
+
+
+def test_postgres_path_refuses_when_the_atomic_delete_finds_an_approval(client, monkeypatch):
+    state = {"approved_id": None}
+    monkeypatch.setattr(db, "HAS_DB", True)
+    monkeypatch.setattr(db, "load_run", lambda user, run_id: {"id": run_id, **state})
+
+    def delete(user, run_id):
+        state["approved_id"] = "appr-late"    # approved after the check
+        return False
+    monkeypatch.setattr(db, "delete_run", delete)
+    _as_user("user_pg")
+    assert client.delete("/api/history/44").status_code == 409
+
+
+# ── ported from 859e533 (PR #10 reference, 2026-11-06) ──────────────────────
+
+def test_stale_draft_read_cannot_delete_an_approved_row(client, tmp_path, monkeypatch):
+    # Both reads miss the approval (a stale snapshot). The guarded DELETE still
+    # refuses the row, and the API must say so (409), never "ok" for a row that
+    # is still there.
+    rid = _approved_structure(client)
+    real_load = history.load_run
+    monkeypatch.setattr(history, "load_run",
+                        lambda run_id: {**(real_load(run_id) or {}), "approved_id": None})
+    assert client.delete(f"/api/history/{rid}").status_code == 409
+    monkeypatch.setattr(history, "load_run", real_load)
+    assert rid in _ids(tmp_path)
+
+
+def test_other_users_cannot_delete_and_missing_rows_stay_no_ops(client, monkeypatch):
+    # The stale-read 409 applies only to a row the caller can still see: another
+    # user's row (invisible to them) and a missing row keep the old 200 no-op.
+    monkeypatch.setattr(db, "HAS_DB", True)
+    monkeypatch.setattr(db, "load_run", lambda user, run_id: None)
+    monkeypatch.setattr(db, "delete_run", lambda user, run_id: False)
+    _as_user("intruder")
+    assert client.delete("/api/history/45").status_code == 200

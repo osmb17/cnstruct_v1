@@ -121,9 +121,6 @@ if (orderMatch) {
                 <span style={{ background: '#1a1a1a', color: '#fff', borderRadius: 7, padding: '5px 11px', fontWeight: 800, fontSize: '0.95rem', letterSpacing: '0.5px' }}>
                   CNSTRUCT
                 </span>
-                <span style={{ fontWeight: 700, fontSize: '1.05rem', color: '#1a1a1a' }}>
-                  Rebar Detail Generator
-                </span>
               </div>
               <p style={{ margin: 0, color: '#777777', fontSize: '0.85rem', textAlign: 'center', maxWidth: 340 }}>
                 Caltrans-standard barlists and shop drawings. Sign in to continue.

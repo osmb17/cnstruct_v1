@@ -2,7 +2,9 @@
 Whole-job barlist PDF: one document for several structures of one job.
 
     cover sheet   job block, structure index (label, template, bid item, sub
-                  code, marks, bars, weight), combined material takeoff by size
+                  code, marks, bars, weight, with a total), combined material
+                  takeoff by size, weight by size per structure, and weight by
+                  bid item when any structure has one
     per structure the EXISTING single-structure pages (web/pdf_gen.make_pdf in
                   story mode): header, dimensions, diagram, barlist, takeoff,
                   then its landscape shop-drawing sheets
@@ -21,6 +23,29 @@ from __future__ import annotations
 import io
 from datetime import date
 from typing import Any
+
+
+def instance_titles(structures) -> list[str]:
+    """What the package calls each structure, in package order.
+
+    A label is used as typed. Unlabelled instances of a template that occurs
+    more than once unlabelled are numbered in package order, "G2 Inlet (1 of 2)",
+    so the cover index, the section headers and the shop sheets never print two
+    structures under one name. A lone unlabelled instance keeps the template name.
+    """
+    from collections import Counter
+    repeats = Counter(s.template_name for s in structures if not s.label)
+    seen: Counter = Counter()
+    titles = []
+    for s in structures:
+        if s.label:
+            titles.append(s.label)
+        elif repeats[s.template_name] > 1:
+            seen[s.template_name] += 1
+            titles.append(f"{s.template_name} ({seen[s.template_name]} of {repeats[s.template_name]})")
+        else:
+            titles.append(s.template_name)
+    return titles
 
 
 def make_job_pdf(package, job_info: dict | None = None, business: dict | None = None) -> bytes:
@@ -143,12 +168,15 @@ def make_job_pdf(package, job_info: dict | None = None, business: dict | None = 
     ])
 
     elems: list[Any] = [_Section("Job cover")]
+    titles = instance_titles(package.structures)
+    per_take = [takeoff_by_size(s.bars) for s in package.structures]
 
     # ── Cover: title + job block ───────────────────────────────────────────
     meta = []
     if (biz.get("business_name") or "").strip():
         meta.append(f"<b><font color='#141414' size='8.5'>{_esc(biz['business_name'].strip())}</font></b>")
-    for lbl, val in (("Project", project), ("Job #", job_no), ("Detailer", ji.get("Detailer", "")),
+    for lbl, val in (("Customer", ji.get("Customer", "")), ("Project", project), ("Job #", job_no),
+                     ("Ship to", ji.get("Ship to", "")), ("Detailer", ji.get("Detailer", "")),
                      ("Date", today)):
         if val:
             meta.append(f"{lbl}  <font color='#141414'><b>{_esc(str(val))}</b></font>")
@@ -184,19 +212,24 @@ def make_job_pdf(package, job_info: dict | None = None, business: dict | None = 
 
     rows = [[Paragraph(h, hdr_l if i < 5 else hdr_c) for i, h in enumerate(
         ["#", "STRUCTURE", "TEMPLATE", "BID ITEM", "SUB CODE", "MARKS", "BARS", "WEIGHT LB"])]]
-    for i, s in enumerate(package.structures, 1):
-        t = takeoff_by_size(s.bars)
-        rows.append([Paragraph(str(i), cell_l), Paragraph(_esc(s.display_label), cell_l),
+    for i, (s, title, t) in enumerate(zip(package.structures, titles, per_take), 1):
+        rows.append([Paragraph(str(i), cell_l), Paragraph(_esc(title), cell_l),
                      Paragraph(_esc(s.template_name), cell_l), Paragraph(_esc(s.bid_item), cell_l),
                      Paragraph(_esc(s.sub_code), cell_l),
                      Paragraph(_esc(_mark_range([b.mark for b in s.bars])), cell_l),
                      Paragraph(f"{sum(r['bars'] for r in t):,}", num_r),
                      Paragraph(f"{sum(r['weight_lb'] for r in t):,.1f}", num_r)])
+    if len(package.structures) > 1:
+        rows.append([Paragraph("", cell_l), Paragraph("<b>TOTAL</b>", cell_l)] + [Paragraph("", cell_l)] * 4 + [
+            Paragraph(f"<b>{sum(r['bars'] for t in per_take for r in t):,}</b>", num_rb),
+            Paragraph(f"<b>{sum(r['weight_lb'] for t in per_take for r in t):,.1f}</b>", num_rb)])
     idx = Table(rows, colWidths=[0.3 * inch, 1.65 * inch, 1.45 * inch, 0.75 * inch, 0.75 * inch,
                                  1.1 * inch, 0.55 * inch, 0.85 * inch], hAlign="LEFT", repeatRows=1)
     idx.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
                              ("LINEBELOW", (0, 0), (-1, 0), 0.9, _RULE),
                              ("LINEBELOW", (0, 1), (-1, -1), 0.5, _HAIR),
+                             *([("LINEABOVE", (0, -1), (-1, -1), 0.9, _RULE)]
+                               if len(package.structures) > 1 else []),
                              ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
                              ("LEFTPADDING", (0, 0), (-1, -1), 2), ("RIGHTPADDING", (0, 0), (-1, -1), 2)]))
     elems += [Paragraph("STRUCTURE INDEX", sect_s), Spacer(1, 4), idx, Spacer(1, 0.18 * inch)]
@@ -222,23 +255,74 @@ def make_job_pdf(package, job_info: dict | None = None, business: dict | None = 
                                 ("LINEABOVE", (0, -1), (-1, -1), 0.9, _RULE),
                                 ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
                                 ("LEFTPADDING", (0, 0), (-1, -1), 2), ("RIGHTPADDING", (0, 0), (-1, -1), 2)]))
-    elems += [Paragraph("COMBINED MATERIAL TAKEOFF", sect_s), Spacer(1, 4), wt_tbl, Spacer(1, 0.14 * inch),
+    elems += [Paragraph("COMBINED MATERIAL TAKEOFF", sect_s), Spacer(1, 4), wt_tbl, Spacer(1, 0.18 * inch)]
+
+    # ── Weight by size per structure: how the combined tonnage splits ───────
+    # Cells are each structure's own takeoff (per_take); the column totals are
+    # the combined takeoff above, so the two tables can never disagree.
+    sizes = [r["size"] for r in take]
+    by_size = [{r["size"]: r["weight_lb"] for r in t} for t in per_take]
+    size_w = max(0.48, min(0.8, (PAGE_W / inch - 0.3 - 1.9 - 0.85) / max(1, len(sizes))))
+    mx = [[Paragraph("#", hdr_l), Paragraph("STRUCTURE", hdr_l)]
+          + [Paragraph(z, hdr_c) for z in sizes] + [Paragraph("TOTAL LB", hdr_c)]]
+    for i, (title, w) in enumerate(zip(titles, by_size), 1):
+        mx.append([Paragraph(str(i), cell_l), Paragraph(_esc(title), cell_l)]
+                  + [Paragraph(f"{w[z]:,.1f}" if z in w else "–", num_r) for z in sizes]
+                  + [Paragraph(f"{sum(w.values()):,.1f}", num_rb)])
+    mx.append([Paragraph("", cell_l), Paragraph("<b>TOTAL</b>", cell_l)]
+              + [Paragraph(f"<b>{r['weight_lb']:,.1f}</b>", num_rb) for r in take]
+              + [Paragraph(f"<b>{tot_w:,.1f}</b>", num_rb)])
+    mx_tbl = Table(mx, colWidths=[0.3 * inch, 1.9 * inch] + [size_w * inch] * len(sizes) + [0.85 * inch],
+                   hAlign="LEFT", repeatRows=1)
+    mx_tbl.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
+                                ("LINEBELOW", (0, 0), (-1, 0), 0.9, _RULE),
+                                ("LINEBELOW", (0, 1), (-1, -2), 0.5, _HAIR),
+                                ("LINEABOVE", (0, -1), (-1, -1), 0.9, _RULE),
+                                ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                                ("LEFTPADDING", (0, 0), (-1, -1), 2), ("RIGHTPADDING", (0, 0), (-1, -1), 2)]))
+    elems += [Paragraph("WEIGHT BY SIZE, PER STRUCTURE (LB)", sect_s), Spacer(1, 4), mx_tbl,
+              Spacer(1, 0.18 * inch)]
+
+    # ── Weight by bid item: pay-item rollup, only when bid items are in use ──
+    if any((s.bid_item or "").strip() for s in package.structures):
+        groups: dict[str, list[int]] = {}
+        for i, s in enumerate(package.structures):
+            groups.setdefault((s.bid_item or "").strip(), []).append(i)
+        bt = [[Paragraph("BID ITEM", hdr_l), Paragraph("STRUCTURES", hdr_l), Paragraph("BARS", hdr_c),
+               Paragraph("WEIGHT LB", hdr_c), Paragraph("TONS", hdr_c)]]
+        for item, members in sorted(groups.items(), key=lambda kv: (kv[0] == "", kv[0])):
+            bars = sum(r["bars"] for i in members for r in per_take[i])
+            lb = sum(r["weight_lb"] for i in members for r in per_take[i])
+            bt.append([Paragraph(_esc(item) if item else "No bid item", cell_l),
+                       Paragraph(", ".join(str(i + 1) for i in members), cell_l),
+                       Paragraph(f"{bars:,}", num_r), Paragraph(f"{lb:,.1f}", num_r),
+                       Paragraph(f"{lb / 2000:,.3f}", num_r)])
+        bt_tbl = Table(bt, colWidths=[1.2 * inch, 1.4 * inch, 0.65 * inch, 0.95 * inch, 0.75 * inch],
+                       hAlign="LEFT")
+        bt_tbl.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
+                                    ("LINEBELOW", (0, 0), (-1, 0), 0.9, _RULE),
+                                    ("LINEBELOW", (0, 1), (-1, -1), 0.5, _HAIR),
+                                    ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                                    ("LEFTPADDING", (0, 0), (-1, -1), 2), ("RIGHTPADDING", (0, 0), (-1, -1), 2)]))
+        elems += [Paragraph("WEIGHT BY BID ITEM", sect_s), Spacer(1, 4), bt_tbl, Spacer(1, 0.14 * inch)]
+
+    elems += [
               Paragraph("Bar marks are numbered once across the whole job, in the order above. "
                         "Each structure's barlist and shop sheets follow and use the same marks.", note_s)]
 
     # ── Each structure: the existing single-structure pages ─────────────────
     struct_job = {k: v for k, v in ji.items() if k in ("Detailer", "Edited by")}
     struct_job.update({"Project": project, "Job #": job_no, "Date": today})
-    for i, s in enumerate(package.structures, 1):
-        extra = [("Structure", s.display_label), ("Bid item", s.bid_item), ("Sub code", s.sub_code)]
+    for i, (s, title) in enumerate(zip(package.structures, titles), 1):
+        extra = [("Structure", title), ("Bid item", s.bid_item), ("Sub code", s.sub_code)]
         # Shop sheets: the instance label bold, then what tells two instances of
         # one template apart on the shop floor (template, bid item / sub code, job).
         codes = " / ".join(x for x in (s.bid_item and f"Bid {s.bid_item}", s.sub_code and f"Sub {s.sub_code}") if x)
         shop_sub = "  ·  ".join(x for x in (s.template_name if s.label else "", codes, job_no and f"Job {job_no}") if x)
         story = make_pdf(s.bars, s.template_name, struct_job, s.params_raw, s.template,
                          business=business, as_story=True, extra_meta=[(k, v) for k, v in extra if v],
-                         shop_label=f"{i}. {s.display_label}", shop_subtitle=shop_sub)
-        elems += [NextPageTemplate("body"), PageBreak(), _Section(f"{i}. {s.display_label}")]
+                         shop_label=f"{i}. {title}", shop_subtitle=shop_sub)
+        elems += [NextPageTemplate("body"), PageBreak(), _Section(f"{i}. {title}")]
         elems += story
 
     doc.build(elems, canvasmaker=_NumberedCanvas)

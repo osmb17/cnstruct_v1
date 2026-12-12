@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Markup check</title>
+<link rel="stylesheet" href="check.css">
+</head>
+<body>
+<header>
+  <h1>Markup check</h1>
+  <p>Pick a PDF from this computer. It opens in the markup app below and never leaves this browser: nothing is uploaded, and saves stay in this browser's memory.</p>
+  <div class="bar">
+    <label class="pick">Choose a PDF <input id="file" type="file" accept="application/pdf,.pdf"></label>
+    <button id="download" type="button" disabled>Download latest save</button>
+    <span id="status" role="status">No file picked yet.</span>
+  </div>
+</header>
+<main>
+  <section id="stage" aria-label="Markup app"></section>
+  <aside>
+    <h2>What to check</h2>
+    <ol type="a">
+      <li>The PDF opens.</li>
+      <li>Continuous view (View tab), zoom to 400%: sharp within a few seconds.</li>
+      <li>Text box, length, cloud and count each draw.</li>
+      <li>Ctrl+S shows "Saved in this browser only (version 2)".</li>
+      <li>Preferences, Annotations, Measurement: Imperial lengths, Feet-inch-fraction, Save. A length reads like 12'-4".</li>
+      <li>Reload this page, pick the file again, draw a length: still feet-inch.</li>
+    </ol>
+    <p class="note">If the app area stays blank, tell the owner which browser you used.</p>
+  </aside>
+</main>
+<script type="module" src="check.js"></script>
+</body>
+</html>

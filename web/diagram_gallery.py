@@ -111,8 +111,67 @@ def render_gallery(template_name: str,
     return views
 
 
+# Isometric views ON HOLD (Waldo, 2026-11-07): Classic's effort goes to
+# complete, accurate 2D sections first, and no isometric has been reviewed
+# against its standard plan or approved for the shop package. They are kept
+# out of the gallery -- so out of the app's view navigation AND the PDF shop
+# sheets -- without touching their code: web/iso_dispatch.get_iso_live and the
+# per-template *_iso.py renderers still work, and restoring one is deleting
+# its line here. Inventory and restore notes: docs/isometrics_on_hold.md.
+ISO_ON_HOLD: dict[str, str] = {
+    "L Headwall":            "not reviewed against D89A/D89B",
+    "Straight Headwall":     "not reviewed against D89A/D89B",
+    "Box Culvert":           "not reviewed against D80",
+    "Double Box Culvert":    "not reviewed against D81",
+    "Junction Structure":    "not reviewed against D91A/D91B",
+    "G2 Inlet":              "not reviewed against D72B",
+    "G2 Inlet Top":          "not reviewed against D72B",
+    "G2 Expanded Inlet":     "not reviewed against D72B/D72C",
+    "G2 Expanded Inlet Top": "not reviewed against D72B/D72C",
+    "Box Culvert Wingwall":  "not reviewed against D84/D85",
+    "Retaining Wall Type 1": "not reviewed against B3-1A/B/C",
+}
+
+
+# Exports carry the sheet replays (owner, 2026-11-15: "wire up all new
+# diagrams to be able to be exported instead of the old ones"). Each entry is
+# an app-drawn 2D detail that a sheet page in the same gallery now covers in
+# full, and that carries no bar tag: the PDF drops it when that sheet page is
+# present. The app's own viewer keeps every view.
+EXPORT_SUPERSEDED: dict[str, tuple[str, str]] = {
+    "Box Culvert": ("Typical Section", "Complete Typical Section (D80)"),
+    "Double Box Culvert": ("Typical Section", "Typical Section — Live Dimensions (D81)"),
+    "G Inlet": ("2D Detail", "Standard Plan (D72B)"),
+    "GT1 Inlet": ("2D Detail", "Standard Plan (D72D)"),
+    "GT2 Inlet": ("2D Detail", "Standard Plan (D72D)"),
+}
+
+
+def export_views(template_name: str, gallery: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The gallery as the exports print it: every view, less an old 2D detail
+    whose sheet replacement is in the same gallery."""
+    old, new = EXPORT_SUPERSEDED.get(template_name, (None, None))
+    if old and any(v.get("name") == new for v in gallery):
+        return [v for v in gallery if v.get("name") != old]
+    return list(gallery)
+
+
+def export_headline(gallery: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The drawing a barlist's first page shows: the 2D detail when the
+    export keeps one, else the standard plan, else the first section, so a
+    structure drawn only by its sheets (GT3, GO, OS, OL ...) still gets one."""
+    for kind in ("detail", "plan", "section"):
+        view = next((v for v in gallery if v.get("kind") == kind and v.get("png")), None)
+        if view is not None:
+            return view
+    return None
+
+
 def _render_iso(template_name: str, params_raw: dict[str, Any]) -> bytes | None:
-    """3D isometric PNG for the template + inputs, or None (no iso / render fail)."""
+    """3D isometric PNG for the template + inputs, or None (no iso / render
+    fail / the template's isometric is ON HOLD, see ISO_ON_HOLD)."""
+    if template_name in ISO_ON_HOLD:
+        return None
     try:
         from web import iso_dispatch
         return iso_dispatch.get_iso_live(template_name, params_raw)

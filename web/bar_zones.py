@@ -38,6 +38,11 @@ ZONE_LABELS: dict[str, str] = {
     "wall_short":       "short walls",
     "wall_long":        "long walls",
     "wall_perimeter":   "all four walls",
+    # GT box sections (D72D): the grate-side (far) wall's steel, and the curb
+    "wall_vert":        "far wall, vertical bar line",
+    "wall_horiz":       "far wall, horizontals end-on",
+    "curb_bar":         "curb bar",
+    "curb_long":        "curb longitudinals, end-on",
     "wall_upper":       "wall, top 2'-0\" zone",
     "wall_lower":       "wall, below the top 2'-0\"",
     "wall_left_lower":  "left wall, below the top 2'-0\"",
@@ -51,6 +56,10 @@ ZONE_LABELS: dict[str, str] = {
     # slabs
     "floor":            "bottom slab",
     "floor_across":     "bottom mat, the bars lying in the cut",
+    "ext_floor_slope":  "extension floor, sloped (Type 16 Z-bar)",
+    "ext_floor_dots":   "extension floor, bars end-on",
+    "ext_wall_dots":    "extension walls, longitudinals end-on",
+    "ext_u_bar":        "extension channel U-bar line",
     "deck":             "top slab",
     "deck_soffit":      "top slab, soffit",
     # A slab course on a section is a row of dots with the in-plane bar drawn
@@ -101,6 +110,10 @@ ZONE_LABELS: dict[str, str] = {
     "stem_lower":       "stem, lower zone",
     "stem_base":        "stem/footing junction",
     "stem_top":         "top of wall",
+    "stem_top_upper":   "top zone, upper bars in the hoop",
+    "stem_top_lower":   "top zone, lower bars in the hoop",
+    "wall_vert_endon":  "wall verticals, end-on in a plan cut",
+    "wall_horiz_line":  "wall horizontals, in a plan cut",
     "wall_face":        "wall face, in elevation",
     "wall_leg_1":       "L1 leg",
     "wall_leg_2":       "L2 leg",
@@ -108,6 +121,18 @@ ZONE_LABELS: dict[str, str] = {
     "wall_leg_2_top":   "L2 leg, top of wall",
     "footing_toe":      "footing toe",
     "footing_heel":     "footing heel",
+    "grid_vert":        "mat verticals, in elevation",
+    "cutoff_hoop":      "cutoff wall hoop",
+    "grid_horiz":       "mat horizontals, in elevation",
+    # D85 Type E: one anchor per step-cut group (out/in face, h/v, group j)
+    **{f"e_{f}_{d}{j}": f"Type E {f}side face, {'horizontal' if d == 'h' else 'vertical'} group {j}"
+       for f in ("out", "in") for d in ("h", "v") for j in range(1, 13)},
+    # flat mats and cages (field-practice templates, 2026-11-11)
+    "mat_long":         "mat bars along the length",
+    "mat_short":        "mat bars across the width",
+    "cage_vert":        "cage verticals / longs",
+    "cage_tie":         "cage rings / stirrups",
+    "cage_brace":       "cage rack braces",
 }
 
 # ---------------------------------------------------------------------------
@@ -133,7 +158,10 @@ _JUNC_SECTIONS = ("Section A-A (D91A)", "Section A-A Collar (D91A)",
 # The D72B plan sheets of the G inlets (with and without the pipe).
 _G_PLAN_VIEWS = ("Standard Plan (D72B)", "Standard Plan, No Pipe (D72B)")
 
-# Every GT view name, all OFF: the three GT views draw no reinforcement.
+# Every GT view name, all OFF: the three original GT views draw no
+# reinforcement. The per-type box sections (B-B / C-C / D-D / E-E, D72D,
+# 2026-11-08) do, and each row opts in on its own section below. HW (the
+# width-wall horizontals) runs parallel to those cuts and stays off.
 _GT_VIEWS = ("2D Detail", "Standard Plan (D72D)", "Section A-A (D72D)")
 _GT_OFF = {"*": None, **{v: None for v in _GT_VIEWS}}
 
@@ -255,14 +283,19 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
             "Section A-A (D72B)": ("floor", "bottom mat 3'-6\" @9\" oc, end-on"),
             **{v: None for v in _G_PLAN_VIEWS},
         },
+        # The 2'-0" walls run PARALLEL to this cut (it crosses the 2' width),
+        # so their horizontals are beyond the cut and the sheet draws none:
+        # no mark. Only the 3' walls are in section (TL/HL dots).
         ("rule_g1_wall_bars",  "TW"):  {
             "*": ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
+            "Section A-A (D72B)": None,
             **{v: None for v in _G_PLAN_VIEWS}},
         ("rule_g1_wall_bars",  "TL"):  {
             "*": ("wall_upper", "top 2'-0\" horiz, 3' walls @6\" oc"),
             **{v: None for v in _G_PLAN_VIEWS}},
         ("rule_g1_wall_bars",  "HW"):  {
             "*": ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
+            "Section A-A (D72B)": None,
             **{v: None for v in _G_PLAN_VIEWS}},
         ("rule_g1_wall_bars",  "HL"):  {
             "*": ("wall_lower", "horiz below 2'-0\" @6\" oc, 3' walls"),
@@ -291,14 +324,19 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
             "Section B-B (D72B)": ("floor", "bottom mat 3'-6\" @9\" oc, end-on"),
             **{v: None for v in _G_PLAN_VIEWS},
         },
+        # The 2'-0" walls run PARALLEL to this cut (it crosses the 2' width),
+        # so their horizontals are beyond the cut and the sheet draws none:
+        # no mark. Only the 3' walls are in section (TL/HL dots).
         ("rule_g3_wall_bars",  "TW"):  {
             "*": ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
+            "Section B-B (D72B)": None,
             **{v: None for v in _G_PLAN_VIEWS}},
         ("rule_g3_wall_bars",  "TL"):  {
             "*": ("wall_upper", "top 2'-0\" horiz, 3' walls @6\" oc"),
             **{v: None for v in _G_PLAN_VIEWS}},
         ("rule_g3_wall_bars",  "HW"):  {
             "*": ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
+            "Section B-B (D72B)": None,
             **{v: None for v in _G_PLAN_VIEWS}},
         ("rule_g3_wall_bars",  "HL"):  {
             "*": ("wall_lower", "horiz below 2'-0\" @6\" oc, 3' walls"),
@@ -383,9 +421,16 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
             "*":                  ("floor", "bottom mat @9\" oc, across the 2' width"),
             "Section D-D (D72B)": ("floor", "bottom mat 3'-6\" @9\" oc, end-on"),
         },
-        ("rule_g5_wall_bars",  "TW"):  ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
+        # The 2'-0" walls run PARALLEL to this cut (it crosses the 2' width),
+        # so their horizontals are beyond the cut and the sheet draws none:
+        # no mark. Only the 3' walls are in section (TL/HL dots).
+        ("rule_g5_wall_bars",  "TW"):  {
+            "*": ("wall_short", "top 2'-0\" horiz, 2' walls @6\" oc"),
+            "Section D-D (D72B)": None},
         ("rule_g5_wall_bars",  "TL"):  ("wall_upper", "top 2'-0\" horiz, 3' walls @6\" oc"),
-        ("rule_g5_wall_bars",  "HW"):  ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
+        ("rule_g5_wall_bars",  "HW"):  {
+            "*": ("wall_short", "below top 2'-0\", 2' walls @6\" oc"),
+            "Section D-D (D72B)": None},
         ("rule_g5_wall_bars",  "HL"):  ("wall_lower", "horiz below 2'-0\" @6\" oc, 3' walls"),
         ("rule_g5_wall_bars",  "VB"):  ("wall_perimeter",
                                         "verticals all around @6\" oc, 1' foot"),
@@ -405,18 +450,27 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # W-dir mat bar lies in the page (floor line) and the L-dir mat is
         # end-on (floor dots). The top slab, hoops and short-wall bars are
         # not drawn on E-E. (PROPOSED 2026-09-19.)
-        ("rule_g6_wall_bars",  "W1"):  {
-            "*": ("wall_short", "wall horiz short @12\" oc, 1' hook EE"),
+        # 2026-11-25: G6 walls are the G1/G3/G5 pattern (owner + D72B): #4 @ 6
+        # top 2'-0" (TW/TL), #3 @ 6 below (HW/HL), verticals #3 @ 6.  On E-E
+        # the long walls are in section: TL upper dots, HL lower dots, as G5 D-D.
+        ("rule_g6_wall_bars",  "TW"):  {
+            "*": ("wall_short", "top 2'-0\" horiz, short walls @6\" oc"),
             "Section E-E (D72B)": None},
-        ("rule_g6_wall_bars",  "W2"):  {
-            "*": ("wall_long", "wall horiz long @12\" oc, 1' hook EE"),
-            "Section E-E (D72B)": ("wall_upper", "wall horiz long @12\" oc, 1' hook EE")},
+        ("rule_g6_wall_bars",  "TL"):  {
+            "*": ("wall_long", "top 2'-0\" horiz, long walls @6\" oc"),
+            "Section E-E (D72B)": ("wall_upper", "top 2'-0\" horiz, long walls @6\" oc")},
+        ("rule_g6_wall_bars",  "HW"):  {
+            "*": ("wall_short", "below top 2'-0\", short walls @6\" oc"),
+            "Section E-E (D72B)": None},
+        ("rule_g6_wall_bars",  "HL"):  {
+            "*": ("wall_long", "horiz below 2'-0\" @6\" oc, long walls"),
+            "Section E-E (D72B)": ("wall_lower", "horiz below 2'-0\" @6\" oc, long walls")},
         ("rule_g6_wall_bars",  "V1"):  {
-            "*": ("wall_short", "wall vert short @12\" oc, 1' tail"),
+            "*": ("wall_short", "wall vert short @6\" oc, 1' tail"),
             "Section E-E (D72B)": None},
         ("rule_g6_wall_bars",  "V2"):  {
-            "*": ("wall_long", "wall vert long @12\" oc, 1' tail"),
-            "Section E-E (D72B)": ("wall_right", "wall vert long @12\" oc, 1' tail")},
+            "*": ("wall_long", "wall vert long @6\" oc, 1' tail"),
+            "Section E-E (D72B)": ("wall_right", "wall vert long @6\" oc, 1' tail")},
         ("rule_g6_top_slab",   "A1"):  {
             "*": ("deck", "top slab A bars @5\" oc"),
             "Section E-E (D72B)": None},
@@ -424,11 +478,11 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
             "*": ("deck", "top slab B bars @5\" oc"),
             "Section E-E (D72B)": None},
         ("rule_g6_bottom_mat", "BM1"): {
-            "*": ("floor", "bottom mat W-dir @12\" oc"),
-            "Section E-E (D72B)": ("floor_across", "bottom mat W-dir @12\" oc, in the page")},
+            "*": ("floor", "bottom mat W-dir @9\" oc"),
+            "Section E-E (D72B)": ("floor_across", "bottom mat W-dir @9\" oc, in the page")},
         ("rule_g6_bottom_mat", "BM2"): {
-            "*": ("floor", "bottom mat L-dir @12\" oc"),
-            "Section E-E (D72B)": ("floor", "bottom mat L-dir @12\" oc, end-on")},
+            "*": ("floor", "bottom mat L-dir @9\" oc"),
+            "Section E-E (D72B)": ("floor", "bottom mat L-dir @9\" oc, end-on")},
         ("rule_g6_hoops",      "HP"):  {
             "*": ("grate_level", "#4 hoops @5\" oc"),
             "Section E-E (D72B)": None},
@@ -457,13 +511,39 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                             "footing longitudinal at the stem, Tot 4"),
         ("rule_ct_rw_toe_heel",   "CW6L"): ("floor",
                                             "footing longitudinal @11\" oc, both mats"),
-        ("rule_ct_rw_dowels",     "CW7"):  ("stem_base",
-                                            "stem-footing dowels @11\" oc, "
-                                            "embed 1'-1\" + 35db lap"),
+        # B3-1 draws no separate straight stem-footing dowel: the only bar
+        # entering the footing from the back face is the hooked one (R = 9"),
+        # the c-bar foot. The engine's CW7 is a straight embed + lap bar, so
+        # there is no ink to point at; no tag until Dane says which drawn bar
+        # it is (QUESTIONS_FOR_DANE RW-D1). Its old tip sat on blank paper.
+        ("rule_ct_rw_dowels",     "CW7"):  None,
         # e-bars band the expansion joints and the ends of the wall. A typical
         # section is a cut through the middle of a bay, so there is no end in
         # this view to point at. Untagged on purpose, not missed.
         ("rule_ct_rw_e_bars",     "CW10"): None,
+        # Case 1 H 4'-12': Dane's shop-sheet model (same section, same zones).
+        ("rule_ct_rw_sheet_wall",     "CW1"):  ("stem_face_earth",
+                                                "c-bars Type 13, hooked into the footing"),
+        ("rule_ct_rw_sheet_wall",     "CW1F"): ("stem_face_air",
+                                                "front verticals #5 @12\" oc"),
+        ("rule_ct_rw_sheet_wall",     "CW2"):  ("stem_upper",
+                                                "long bars in the wall, EF @18\" oc"),
+        ("rule_ct_rw_sheet_wall",     "CW3"):  ("stem_lower",
+                                                "long bars in the wall, zone 2, EF @18\" oc"),
+        ("rule_ct_rw_sheet_footing",  "D"):    ("footing_heel",
+                                                "D-bars, heel top transverse"),
+        ("rule_ct_rw_sheet_footing",  "CW4"):  ("floor",
+                                                "bottom transverse, straight"),
+        ("rule_ct_rw_sheet_footing",  "CW4T"): ("footing_toe",
+                                                "toe top transverse"),
+        ("rule_ct_rw_sheet_footing",  "CW6L"): ("floor",
+                                                "long bars in the footing"),
+        # Standees and spreaders are support bars the section does not draw.
+        ("rule_ct_rw_sheet_supports", "ST"):   None,
+        ("rule_ct_rw_sheet_supports", "SP1"):  None,
+        ("rule_ct_rw_sheet_supports", "SP2"):  None,
+        ("rule_ct_rw_sheet_supports", "SP3"):  None,
+        ("rule_ct_rw_sheet_supports", "SP4"):  None,
     },
     # Straight Headwall (D89A/D89B). One axes holds both the front elevation and
     # the typical section, so bars that read as a run along the wall point at the
@@ -881,6 +961,102 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         ("rule_os_horizontals", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc"), "Standard Plan (D72A)": None},
         ("rule_os_horizontals", "HLB"): {"*": ("wall_lower", "below-top horiz @8\" oc"), "Standard Plan (D72A)": None},
     },
+    # OL Inlet (D72A) Section D-D: the OS box cut across the 3'-0" width
+    # (docs/ol_gol_inlet_dane_review.md: "dimensionally identical"), so the
+    # OS A-A reading carries over row for row: the 3'-6" length-wall
+    # horizontals (HLT/HLB) are the wall dots, the width-wall rows are not in
+    # the page, BM1 (3'-6") lies in the page, BM2 (4'-0") is end-on. D-D
+    # draws the extension opening and the pipes as outline only -- no
+    # extension or pipe steel -- so those rows carry no mark on it.
+    "OL Inlet": {
+        # Section B-B (D72A), TRACED 2026-11-08 (sectionb-bd72a.png): cut along
+        # the 3'-6" interior, so the 4'-0" mat (BM2) lies in the page, BM1 is
+        # end-on, and the cut walls are the WIDTH walls (HWT/HWB dots). The
+        # extension carries the floor Z-bar (bar line) and the channel U-bars
+        # (floor dots, end-on). Section F-F (D72A) cuts across the channel:
+        # EL on the wall dots, EZ end-on on the floor dots, EU on the U line.
+        # Extension top slab / end wall stay untagged on both: sheet vs engine
+        # disagree on which carries "#4 @ 10" (see diagram_gen._sect_ol_bb).
+        ("rule_ol_box_bars", "BM1"): {"*": ("floor_across", "bottom mat 3'-6\" @5\" oc, in the page"), "Standard Plan (D72A)": None,
+                                      "Section B-B (D72A)": ("floor", "bottom mat 3'-6\" @5\" oc, end-on"),
+                                      "Section F-F (D72A)": None},
+        ("rule_ol_box_bars", "BM2"): {"*": ("floor", "bottom mat 4'-0\" @5\" oc, end-on"), "Standard Plan (D72A)": None,
+                                      "Section B-B (D72A)": ("floor_across", "bottom mat 4'-0\" @5\" oc, in the page"),
+                                      "Section F-F (D72A)": None},
+        ("rule_ol_box_bars", "VB"):  {"*": ("wall_perimeter", "verts @6\" oc, 1' foot"), "Standard Plan (D72A)": None,
+                                      "Section F-F (D72A)": None},
+        ("rule_ol_box_bars", "HWT"): {"*": None, "Section B-B (D72A)": ("wall_upper", "top 2' horiz #5 @6\" oc")},
+        ("rule_ol_box_bars", "HWB"): {"*": None, "Section B-B (D72A)": ("wall_lower", "below-top horiz @6\" oc")},
+        ("rule_ol_box_bars", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc"), "Standard Plan (D72A)": None,
+                                      "Section B-B (D72A)": None, "Section F-F (D72A)": None},
+        ("rule_ol_box_bars", "HLB"): {"*": ("wall_lower", "below-top horiz @6\" oc"), "Standard Plan (D72A)": None,
+                                      "Section B-B (D72A)": None, "Section F-F (D72A)": None},
+        # DRAFT marks (owner 2026-11-08): no drawn steel to tag until Dane
+        # corrects them, so they carry no leader on any section.
+        ("rule_ol_pipe_bars", "VBC"): {"*": None},
+        ("rule_ol_pipe_bars", "EFC"): {"*": None},
+        ("rule_ol_pipe_bars", "EEH"): {"*": None},
+        ("rule_ol_pipe_bars", "EEV"): {"*": None},
+        ("rule_ol_ext_bars", "EU"):  {"*": None,
+                                      "Section B-B (D72A)": ("ext_floor_dots", "channel U-bars #5 @5\" oc, end-on"),
+                                      "Section F-F (D72A)": ("ext_u_bar", "channel U-bars #5 @5\" oc")},
+        ("rule_ol_ext_bars", "ETL"): {"*": None},
+        ("rule_ol_ext_bars", "ETT"): {"*": None},
+        ("rule_ol_ext_bars", "EL"):  {"*": None,
+                                      "Section F-F (D72A)": ("ext_wall_dots", "ext longitudinals #5 @5\" oc")},
+        ("rule_ol_ext_bars", "EHS"): {"*": None},
+        # Type 16 floor Z-bar: in the page on B-B, end-on on F-F; D-D does not cut it.
+        ("rule_ol_ext_bars", "EZ"):  {"*": None,
+                                      "Section B-B (D72A)": ("ext_floor_slope", "floor Z-bar #5 @5\" oc, Type 16"),
+                                      "Section F-F (D72A)": ("ext_floor_dots", "floor Z-bar #5 @5\" oc, end-on")},
+        ("rule_ol_pipe_bars", "PO"): {"*": None},
+        ("rule_ol_pipe_bars", "PH"): {"*": None},
+    },
+    # GOL Sections C-C / F-F / G-G (D72A), PROVISIONAL 2026-11-08. G-G is the cut ALONG the curb.
+    # The engine's "length" is this 2'-11 3/8" grate direction
+    # (_GOL_BOX_L_INT), so BM2 (spans length) lies in the page, BM1 crosses
+    # it end-on, and the walls cut here are the WIDTH walls (HW* dots). The
+    # length walls run parallel to the cut and the extension is not on G-G.
+    "GOL Inlet": {
+        # Box rows: C-C and G-G both cut parallel to the curb, so they read
+        # the box the same way (BM2 in the page, BM1 end-on, WIDTH-wall dots).
+        # F-F cuts across the channel only: no box steel on it.
+        ("rule_gol_box_bars", "BM1"): {"*": ("floor", "bottom mat @5\" oc, end-on"), "Standard Plan (D72A)": None,
+                                       "Section F-F (D72A)": None},
+        ("rule_gol_box_bars", "BM2"): {"*": ("floor_across", "bottom mat @5\" oc, in the page"), "Standard Plan (D72A)": None,
+                                       "Section F-F (D72A)": None},
+        ("rule_gol_box_bars", "VB"):  {"*": ("wall_perimeter", "verts, 1' foot"), "Standard Plan (D72A)": None,
+                                       "Section F-F (D72A)": None},
+        ("rule_gol_box_bars", "HWT"): {"*": ("wall_upper", "top 2' horiz"), "Standard Plan (D72A)": None,
+                                       "Section F-F (D72A)": None},
+        ("rule_gol_box_bars", "HWB"): {"*": ("wall_lower", "below-top horiz"), "Standard Plan (D72A)": None,
+                                       "Section F-F (D72A)": None},
+        ("rule_gol_box_bars", "HLT"): {"*": None},
+        ("rule_gol_box_bars", "HLB"): {"*": None},
+        # Extension (2026-11-08): the OL reading, cut for cut. C-C carries the
+        # Type 16 floor Z-bar in the page and the channel U-bars end-on under
+        # it; F-F has the U-bar in the page, the Z-bar end-on and the
+        # longitudinals on the wall dots. Top slab (ETL/ETT) and end wall stay
+        # untagged: the sheet's "#5 @ 5 EACH WAY" vs the engine's #4 @ 10.
+        ("rule_gol_ext_bars", "EU"):  {"*": None,
+                                       "Section C-C (D72A)": ("ext_floor_dots", "channel U-bars #5 @5\" oc, end-on"),
+                                       "Section F-F (D72A)": ("ext_u_bar", "channel U-bars #5 @5\" oc")},
+        ("rule_gol_ext_bars", "ETL"): {"*": None},
+        ("rule_gol_ext_bars", "ETT"): {"*": None},
+        ("rule_gol_ext_bars", "EL"):  {"*": None,
+                                       "Section F-F (D72A)": ("ext_wall_dots", "ext longitudinals #5 @5\" oc")},
+        ("rule_gol_ext_bars", "EHS"): {"*": None},
+        ("rule_gol_pipe_bars", "PO"): {"*": None},
+        ("rule_gol_pipe_bars", "PH"): {"*": None},
+        ("rule_gol_ext_bars", "EZ"):  {"*": None,
+                                       "Section C-C (D72A)": ("ext_floor_slope", "floor Z-bar #5 @5\" oc, Type 16 (DRAFT)"),
+                                       "Section F-F (D72A)": ("ext_floor_dots", "floor Z-bar #5 @5\" oc, end-on (DRAFT)")},
+        # the four inferred DRAFT rows: no sheet ink to anchor them
+        ("rule_gol_pipe_bars", "VBC"): {"*": None},
+        ("rule_gol_pipe_bars", "EFC"): {"*": None},
+        ("rule_gol_pipe_bars", "EEH"): {"*": None},
+        ("rule_gol_pipe_bars", "EEV"): {"*": None},
+    },
     "GDO Inlet": {
         # PLAN SHEET: NO VISIBLE REINFORCEMENT = NO BAR MARK (2026-09-20),
         # same reading as the GO plan: every row explicitly OFF there.
@@ -928,55 +1104,172 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                               "below-top horiz @6\" oc, end walls"),
                                         "Standard Plan (D72E)": None},
     },
+    # The DRAFT tops (2026-11-20): each is the whole unit's section stopped
+    # at the top of the existing box, so the cut walls read as on the whole
+    # unit -- HLT on the band dots, HLB on the below-top dots, VB on the far
+    # wall's line (OS: the perimeter line). The width-wall rows are not in
+    # the page. There is no mat and no slab on a top.
+    "GO Inlet Top": {
+        ("rule_gotop_verticals",   "VB"):  {"*": ("wall_far", "verticals @6\" oc, straight (DRAFT)")},
+        ("rule_gotop_horizontals", "HWT"): {"*": None},
+        ("rule_gotop_horizontals", "HWB"): {"*": None},
+        ("rule_gotop_horizontals", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc, end walls")},
+        ("rule_gotop_horizontals", "HLB"): {"*": ("wall_lower", "below-top horiz @9\" oc, end walls")},
+    },
+    "GDO Inlet Top": {
+        ("rule_gdotop_verticals",   "VB"):  {"*": ("wall_far", "verticals @6\" oc, straight (DRAFT)")},
+        ("rule_gdotop_horizontals", "HWT"): {"*": None},
+        ("rule_gdotop_horizontals", "HWB"): {"*": None},
+        ("rule_gdotop_horizontals", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc, end walls")},
+        ("rule_gdotop_horizontals", "HLB"): {"*": ("wall_lower", "below-top horiz @6\" oc, end walls")},
+    },
+    "OS Inlet Top": {
+        ("rule_ostop_verticals",   "VB"):  {"*": ("wall_perimeter", "verts @6\" oc, straight (DRAFT)")},
+        ("rule_ostop_horizontals", "HWT"): {"*": None},
+        ("rule_ostop_horizontals", "HWB"): {"*": None},
+        ("rule_ostop_horizontals", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc")},
+        ("rule_ostop_horizontals", "HLB"): {"*": ("wall_lower", "below-top horiz @8\" oc")},
+    },
+    # The second batch of DRAFT tops (2026-11-20), read as their whole units'
+    # sections: G1/G3/G5 A-A/B-B/D-D cut the 2'-0" width, so the 3' walls
+    # are in section (TL on the band dots, HL below, VB on the bar line); the
+    # G6 E-E is one tier (W2 on the wall dots, VB on the far wall's line);
+    # the GT cuts carry the wall tags on the grate-side wall and the curb
+    # rows on the curb; OL D-D is the OS box; GOL C-C reads the width walls.
+    # No mat, no slab on a top.
+    "G1 Inlet Top": {
+        ("rule_g1top_verticals",   "VB"): {"*": ("wall_perimeter", "verts #3 @6\" oc, straight (DRAFT)")},
+        ("rule_g1top_horizontals", "TW"): {"*": None},
+        ("rule_g1top_horizontals", "TL"): {"*": ("wall_upper", "top 2' horiz #4 @6\" oc, 3' walls")},
+        ("rule_g1top_horizontals", "HW"): {"*": None},
+        ("rule_g1top_horizontals", "HL"): {"*": ("wall_lower", "below-top horiz #3 @6\" oc, 3' walls")},
+    },
+    "G3 Inlet Top": {
+        ("rule_g3top_verticals",   "VB"): {"*": ("wall_perimeter", "verts #3 @6\" oc, straight (DRAFT)")},
+        ("rule_g3top_horizontals", "TW"): {"*": None},
+        ("rule_g3top_horizontals", "TL"): {"*": ("wall_upper", "top 2' horiz #4 @6\" oc, 3' walls")},
+        ("rule_g3top_horizontals", "HW"): {"*": None},
+        ("rule_g3top_horizontals", "HL"): {"*": ("wall_lower", "below-top horiz #3 @6\" oc, 3' walls")},
+    },
+    "G5 Inlet Top": {
+        ("rule_g5top_verticals",   "VB"): {"*": ("wall_perimeter", "verts #3 @6\" oc, straight (DRAFT)")},
+        ("rule_g5top_horizontals", "TW"): {"*": None},
+        ("rule_g5top_horizontals", "TL"): {"*": ("wall_upper", "top 2' horiz #4 @6\" oc, 3' walls")},
+        ("rule_g5top_horizontals", "HW"): {"*": None},
+        ("rule_g5top_horizontals", "HL"): {"*": ("wall_lower", "below-top horiz #3 @6\" oc, 3' walls")},
+        # owner 2026-11-25: the G5 top carries the curb bar and the offset dowel
+        ("rule_g5top_curb",        "CH"): {"*": ("curb", "curb horizontal")},
+        ("rule_g5top_curb",        "CS"): {"*": ("curb_splice", "curb splice dowel @6\" oc, offset, to the vertical")},
+    },
+    "G6 Inlet Top": {
+        ("rule_g6top_verticals",   "VB"): {"*": ("wall_right", "verts #3 @6\" oc, straight (DRAFT)")},
+        ("rule_g6top_horizontals", "TW"): {"*": None},
+        ("rule_g6top_horizontals", "TL"): {"*": ("wall_upper", "top 2' horiz #4 @6\" oc, long walls")},
+        ("rule_g6top_horizontals", "HW"): {"*": None},
+        ("rule_g6top_horizontals", "HL"): {"*": ("wall_lower", "below-top horiz #3 @6\" oc, long walls")},
+        # owner 2026-11-25: the G5's offset dowel with a 2'-0" tail
+        # (the G6 E-E cut draws no curb, so the dowel is listed, not tagged)
+        ("rule_g6top_curb",        "CS"): {"*": None},
+    },
+    "GT1 Inlet Top": {
+        ("rule_gt1top_verticals",   "VB"): {"*": ("wall_vert", "verts #5 @6\" oc, straight (DRAFT)")},
+        ("rule_gt1top_horizontals", "HW"): {"*": None},
+        ("rule_gt1top_horizontals", "HL"): {"*": ("wall_horiz", "length-wall horiz #5 @6\" oc")},
+        ("rule_gt1top_curb",        "CV"): {"*": ("curb_bar", "curb bar @6\" oc (DRAFT)")},
+        ("rule_gt1top_curb",        "CL"): {"*": ("curb_long", "curb longitudinals (DRAFT)")},
+        ("rule_gt1top_curb",        "W6"): {"*": None},   # through the W6 web, not on the section
+    },
+    "GT2 Inlet Top": {
+        ("rule_gt2top_verticals",   "VB"): {"*": ("wall_vert", "verts #5 @6\" oc, straight (DRAFT)")},
+        ("rule_gt2top_horizontals", "HW"): {"*": None},
+        ("rule_gt2top_horizontals", "HL"): {"*": ("wall_horiz", "length-wall horiz #5 @6\" oc")},
+        ("rule_gt2top_curb",        "CV"): {"*": ("curb_bar", "curb bar @6\" oc (DRAFT)")},
+        ("rule_gt2top_curb",        "CL"): {"*": ("curb_long", "curb longitudinals (DRAFT)")},
+        ("rule_gt2top_curb",        "W6"): {"*": None},   # through the W6 web, not on the section
+    },
+    "GT3 Inlet Top": {
+        ("rule_gt3top_verticals",   "VB"): {"*": ("wall_vert", "verts #5 @6\" oc, straight (DRAFT)")},
+        ("rule_gt3top_horizontals", "HW"): {"*": None},
+        ("rule_gt3top_horizontals", "HL"): {"*": ("wall_horiz", "length-wall horiz #5 @6\" oc")},
+        ("rule_gt3top_curb",        "CV"): {"*": ("curb_bar", "curb vert @6\" oc, straight (DRAFT)")},
+        ("rule_gt3top_curb",        "CL"): {"*": ("curb_long", "curb longitudinals (DRAFT)")},
+        ("rule_gt3top_curb",        "W6"): {"*": None},   # through the W6 web, not on the section
+    },
+    "GT4 Inlet Top": {
+        ("rule_gt4top_verticals",   "VB"): {"*": ("wall_vert", "verts #5 @6\" oc, straight (DRAFT)")},
+        ("rule_gt4top_horizontals", "HW"): {"*": None},
+        ("rule_gt4top_horizontals", "HL"): {"*": ("wall_horiz", "length-wall horiz #5 @6\" oc")},
+        ("rule_gt4top_curb",        "CV"): {"*": ("curb_bar", "curb bar @6\" oc (DRAFT)")},
+        ("rule_gt4top_curb",        "CL"): {"*": ("curb_long", "curb longitudinals (DRAFT)")},
+        ("rule_gt4top_curb",        "W6"): {"*": None},   # through the W6 web, not on the section
+    },
+    "OL Inlet Top": {
+        ("rule_oltop_verticals",   "VB"):  {"*": ("wall_perimeter", "verts @6\" oc, straight (DRAFT)")},
+        ("rule_oltop_horizontals", "HWT"): {"*": None},
+        ("rule_oltop_horizontals", "HWB"): {"*": None},
+        ("rule_oltop_horizontals", "HLT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc")},
+        ("rule_oltop_horizontals", "HLB"): {"*": ("wall_lower", "below-top horiz #4 @6\" oc")},
+    },
+    "GOL Inlet Top": {
+        ("rule_goltop_verticals",   "VB"):  {"*": ("wall_perimeter", "verts #5 @8\" oc, straight (DRAFT)")},
+        ("rule_goltop_horizontals", "HWT"): {"*": ("wall_upper", "top 2' horiz #5 @6\" oc")},
+        ("rule_goltop_horizontals", "HWB"): {"*": ("wall_lower", "below-top horiz #5 @6\" oc")},
+        ("rule_goltop_horizontals", "HLT"): {"*": None},
+        ("rule_goltop_horizontals", "HLB"): {"*": None},
+    },
     # GT1 (D72D), reviewed 2026-09-20: NO VISIBLE REINFORCEMENT = NO BAR
     # MARK. The 2D Detail draws shaded walls, the curb band and the grates;
     # the D72D trace draws the outline, hidden edge, grate frame and text;
     # Section A-A is the grate-seat casting. No view draws a bar, so every
     # row is explicitly None on every view (no fallback).
     "GT1 Inlet": {
-        ("rule_gt1_bottom_mat", "BM1"): _GT_OFF,
-        ("rule_gt1_bottom_mat", "BM2"): _GT_OFF,
-        ("rule_gt1_wall_bars",  "VB"):  _GT_OFF,
+        ("rule_gt1_bottom_mat", "BM1"): {**_GT_OFF, "Section B-B (D72D)": ("floor_across", "bottom mat, in the page")},
+        ("rule_gt1_bottom_mat", "BM2"): {**_GT_OFF, "Section B-B (D72D)": ("floor", "bottom mat, end-on")},
+        ("rule_gt1_wall_bars",  "VB"):  {**_GT_OFF, "Section B-B (D72D)": ("wall_vert", "verts @6\" oc, 1' foot")},
         ("rule_gt1_wall_bars",  "HW"):  _GT_OFF,
-        ("rule_gt1_wall_bars",  "HL"):  _GT_OFF,
-        ("rule_gt1_curb",       "CV"):  _GT_OFF,
-        ("rule_gt1_curb",       "CL"):  _GT_OFF,
+        ("rule_gt1_wall_bars", "W6"): _GT_OFF,   # 4-#6 x 4'-0" through the W6 web (Detail B, not drawn)
+        ("rule_gt1_wall_bars",  "HL"):  {**_GT_OFF, "Section B-B (D72D)": ("wall_horiz", "length-wall horiz @6\" oc")},
+        ("rule_gt1_curb",       "CV"):  {**_GT_OFF, "Section B-B (D72D)": ("curb_bar", "curb bar @6\" oc")},
+        ("rule_gt1_curb",       "CL"):  {**_GT_OFF, "Section B-B (D72D)": ("curb_long", "curb longitudinals")},
     },
     # GT2 (D72D), reviewed 2026-09-20 against its own barlist: NO VISIBLE
     # REINFORCEMENT = NO BAR MARK. Its views draw walls, curb, grate frame,
     # bolt holes, hidden edges and text; no bar. Every row explicitly None.
     "GT2 Inlet": {
-        ("rule_gt2_bottom_mat", "BM1"): _GT_OFF,
-        ("rule_gt2_bottom_mat", "BM2"): _GT_OFF,
-        ("rule_gt2_wall_bars", "VB"): _GT_OFF,
+        ("rule_gt2_bottom_mat", "BM1"): {**_GT_OFF, "Section C-C (D72D)": ("floor_across", "bottom mat, in the page")},
+        ("rule_gt2_bottom_mat", "BM2"): {**_GT_OFF, "Section C-C (D72D)": ("floor", "bottom mat, end-on")},
+        ("rule_gt2_wall_bars", "VB"): {**_GT_OFF, "Section C-C (D72D)": ("wall_vert", "verts @6\" oc, 1' foot")},
         ("rule_gt2_wall_bars", "HW"): _GT_OFF,
-        ("rule_gt2_wall_bars", "HL"): _GT_OFF,
-        ("rule_gt2_curb", "CV"): _GT_OFF,
-        ("rule_gt2_curb", "CL"): _GT_OFF,
+        ("rule_gt2_wall_bars", "W6"): _GT_OFF,   # 4-#6 x 4'-0" through the W6 web (Detail B, not drawn)
+        ("rule_gt2_wall_bars", "HL"): {**_GT_OFF, "Section C-C (D72D)": ("wall_horiz", "length-wall horiz @6\" oc")},
+        ("rule_gt2_curb", "CV"): {**_GT_OFF, "Section C-C (D72D)": ("curb_bar", "curb bar @6\" oc")},
+        ("rule_gt2_curb", "CL"): {**_GT_OFF, "Section C-C (D72D)": ("curb_long", "curb longitudinals")},
     },
     # GT3 (D72D), reviewed 2026-09-20 against its own barlist: NO VISIBLE
     # REINFORCEMENT = NO BAR MARK. Its views draw walls, curb, grate frame,
     # bolt holes, hidden edges and text; no bar. Every row explicitly None.
     "GT3 Inlet": {
-        ("rule_gt3_bottom_mat", "BM1"): _GT_OFF,
-        ("rule_gt3_bottom_mat", "BM2"): _GT_OFF,
-        ("rule_gt3_wall_bars", "VB"): _GT_OFF,
+        ("rule_gt3_bottom_mat", "BM1"): {**_GT_OFF, "Section D-D (D72D)": ("floor_across", "bottom mat, in the page")},
+        ("rule_gt3_bottom_mat", "BM2"): {**_GT_OFF, "Section D-D (D72D)": ("floor", "bottom mat, end-on")},
+        ("rule_gt3_wall_bars", "VB"): {**_GT_OFF, "Section D-D (D72D)": ("wall_vert", "verts @6\" oc, 1' foot")},
         ("rule_gt3_wall_bars", "HW"): _GT_OFF,
-        ("rule_gt3_wall_bars", "HL"): _GT_OFF,
-        ("rule_gt3_curb", "CV"): _GT_OFF,
-        ("rule_gt3_curb", "CL"): _GT_OFF,
+        ("rule_gt3_wall_bars", "W6"): _GT_OFF,   # 4-#6 x 4'-0" through the W6 web (Detail B, not drawn)
+        ("rule_gt3_wall_bars", "HL"): {**_GT_OFF, "Section D-D (D72D)": ("wall_horiz", "length-wall horiz @6\" oc")},
+        ("rule_gt3_curb", "CV"): {**_GT_OFF, "Section D-D (D72D)": ("curb_bar", "curb bar @6\" oc")},
+        ("rule_gt3_curb", "CL"): {**_GT_OFF, "Section D-D (D72D)": ("curb_long", "curb longitudinals")},
     },
     # GT4 (D72D), reviewed 2026-09-20 against its own barlist: NO VISIBLE
     # REINFORCEMENT = NO BAR MARK. Its views draw walls, curb, grate frame,
     # bolt holes, hidden edges and text; no bar. Every row explicitly None.
     "GT4 Inlet": {
-        ("rule_gt4_bottom_mat", "BM1"): _GT_OFF,
-        ("rule_gt4_bottom_mat", "BM2"): _GT_OFF,
-        ("rule_gt4_wall_bars", "VB"): _GT_OFF,
+        ("rule_gt4_bottom_mat", "BM1"): {**_GT_OFF, "Section E-E (D72D)": ("floor_across", "bottom mat, in the page")},
+        ("rule_gt4_bottom_mat", "BM2"): {**_GT_OFF, "Section E-E (D72D)": ("floor", "bottom mat, end-on")},
+        ("rule_gt4_wall_bars", "VB"): {**_GT_OFF, "Section E-E (D72D)": ("wall_vert", "verts @6\" oc, 1' foot")},
         ("rule_gt4_wall_bars", "HW"): _GT_OFF,
-        ("rule_gt4_wall_bars", "HL"): _GT_OFF,
-        ("rule_gt4_curb", "CV"): _GT_OFF,
-        ("rule_gt4_curb", "CL"): _GT_OFF,
+        ("rule_gt4_wall_bars", "W6"): _GT_OFF,   # 4-#6 x 4'-0" through the W6 web (Detail B, not drawn)
+        ("rule_gt4_wall_bars", "HL"): {**_GT_OFF, "Section E-E (D72D)": ("wall_horiz", "length-wall horiz @6\" oc")},
+        ("rule_gt4_curb", "CV"): {**_GT_OFF, "Section E-E (D72D)": ("curb_bar", "curb bar @6\" oc")},
+        ("rule_gt4_curb", "CL"): {**_GT_OFF, "Section E-E (D72D)": ("curb_long", "curb longitudinals")},
     },
     # Box Culvert (D80). The view is the real half-section: one wall on the
     # left, roof and invert running right to the cut line.
@@ -1110,6 +1403,7 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # strokes on any sheet yet (the plan's short stubs resolve onto the
         # pipe outline), so they carry no mark anywhere for now.
         ("rule_junc_hoops",          "JME"):  None,
+        ("rule_junc_hoops",          "JML"):  None,   # S603 extra roof longs; untagged until placed on the plan
         ("rule_junc_main_pipe_bars", "JD1B"): {
             "*": ("pipe_opening", "'a' bars above and below D1 @6\" oc"),
             "Section A-A (D91A)": None, "Section A-A Collar (D91A)": None},
@@ -1185,43 +1479,53 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
                                                      "wall spreader, 0'-10\" gap"),
 
         # -- D: full-height rectangle with the box cut through it ------------
-        ("rule_ww_type_d", "WDH"): ("wall_face",
-                                    "#4 @9 horizontals, both faces"),
-        ("rule_ww_type_d", "WDV"): ("wall_face",
-                                    "#4 @9 verticals, both faces, lap into the RCB slab"),
-        ("rule_ww_type_d", "WDB"): ("stem_base", "#5 Tot 6 at the base of the wall"),
-        ("rule_ww_type_d", "WDA"): ("stem_top", "2-#5 additional, top zone"),
-        ("rule_ww_type_d", "WD2"): ("stem_top", "#4 Tot 2, top zone"),
-        ("rule_ww_type_d", "WDO"): ("parapet", "#4 parapet hoops @9, top zone"),
+        # "*" is the live Type D Elevation. The D85 cuts (2026-11-10) follow
+        # the sheet's own leaders: B-B names the hoop, the upper-left dot
+        # (2-#5 ADDITIONAL), the lower-left dot (#4 Tot 2) and a base dot
+        # (#5 Tot 6); its note sends the wall steel to C-C, where the
+        # verticals are the end-on dots and the horizontals the face lines.
+        # B-B's base "#4 @ 9" is left untagged: no rule row is that bar
+        # unambiguously (WDV's slab lap, or a separate base bar?).
+        ("rule_ww_type_d", "WDH"): {
+            "*": ("grid_horiz", "#4 @9 horizontals, both faces"),
+            "Section B-B (D85)": None,
+            "Section C-C (D85)": ("wall_horiz_line", "#4 @9± horizontals, both faces")},
+        ("rule_ww_type_d", "WDV"): {
+            "*": ("grid_vert", "#4 @9 verticals, both faces, lap into the RCB slab"),
+            "Section B-B (D85)": None,
+            "Section C-C (D85)": ("wall_vert_endon", "#4 @9± verticals, both faces")},
+        ("rule_ww_type_d", "WDB"): {
+            "*": ("stem_base", "#5 Tot 6 at the base of the wall"),
+            "Section C-C (D85)": None},
+        ("rule_ww_type_d", "WDA"): {
+            "*": None,   # not drawn on the elevation; tagged on B-B
+            "Section B-B (D85)": ("stem_top_upper", "2-#5 additional bars"),
+            "Section C-C (D85)": None},
+        ("rule_ww_type_d", "WD2"): {
+            "*": None,   # not drawn on the elevation; tagged on B-B
+            "Section B-B (D85)": ("stem_top_lower", "#4 Tot 2"),
+            "Section C-C (D85)": None},
+        ("rule_ww_type_d", "WDO"): {
+            "*": None,   # not drawn on the elevation; tagged on B-B
+            "Section B-B (D85)": ("parapet", "#4 parapet hoops @9, top zone"),
+            "Section C-C (D85)": None},
 
         # -- E: stepped wall, two panels (outside face and inside face) ------
         # The k and V bars are outside-face, the e and n bars inside-face,
-        # which is how the rules already name them. Each family is step-cut
-        # into six shelves, so the six rows of each share one zone.
-        ("rule_ww_type_e", "WEk1"): ("wall_face_out", "'k' bars @8\" oc, step 1"),
-        ("rule_ww_type_e", "WEk2"): ("wall_face_out", "'k' bars @8\" oc, step 2"),
-        ("rule_ww_type_e", "WEk3"): ("wall_face_out", "'k' bars @8\" oc, step 3"),
-        ("rule_ww_type_e", "WEk4"): ("wall_face_out", "'k' bars @8\" oc, step 4"),
-        ("rule_ww_type_e", "WEk5"): ("wall_face_out", "'k' bars @8\" oc, step 5"),
-        ("rule_ww_type_e", "WEk6"): ("wall_face_out", "'k' bars @8\" oc, step 6"),
-        ("rule_ww_type_e", "WEV1"): ("wall_face_out", "#4 @12 verticals, step 1"),
-        ("rule_ww_type_e", "WEV2"): ("wall_face_out", "#4 @12 verticals, step 2"),
-        ("rule_ww_type_e", "WEV3"): ("wall_face_out", "#4 @12 verticals, step 3"),
-        ("rule_ww_type_e", "WEV4"): ("wall_face_out", "#4 @12 verticals, step 4"),
-        ("rule_ww_type_e", "WEV5"): ("wall_face_out", "#4 @12 verticals, step 5"),
-        ("rule_ww_type_e", "WEV6"): ("wall_face_out", "#4 @12 verticals, step 6"),
-        ("rule_ww_type_e", "WEe1"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 1"),
-        ("rule_ww_type_e", "WEe2"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 2"),
-        ("rule_ww_type_e", "WEe3"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 3"),
-        ("rule_ww_type_e", "WEe4"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 4"),
-        ("rule_ww_type_e", "WEe5"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 5"),
-        ("rule_ww_type_e", "WEe6"): ("wall_face_in", "'b' and 'e' bars @12\" max, step 6"),
-        ("rule_ww_type_e", "WEn1"): ("wall_face_in", "'n' bars #6@5\", step 1"),
-        ("rule_ww_type_e", "WEn2"): ("wall_face_in", "'n' bars #6@5\", step 2"),
-        ("rule_ww_type_e", "WEn3"): ("wall_face_in", "'n' bars #6@5\", step 3"),
-        ("rule_ww_type_e", "WEn4"): ("wall_face_in", "'n' bars #6@5\", step 4"),
-        ("rule_ww_type_e", "WEn5"): ("wall_face_in", "'n' bars #6@5\", step 5"),
-        ("rule_ww_type_e", "WEn6"): ("wall_face_in", "'n' bars #6@5\", step 6"),
+        # which is how the rules already name them.
+        # One entry per step-cut group, each on its own step (2026-11-11).
+        # Suffix j = the engine's group j (longest first); an unsuffixed mark
+        # is the single-group case. Notes carry no spacing: k spacing follows
+        # the Type E table by H, n/m follow the RCB 'a' bars.
+        # Group counts reach 11 (k, e) and 10 (V, n, m) inside the Type E
+        # table's range (H <= 14'); test_bar_zones sweeps those extremes.
+        **{("rule_ww_type_e", f"{mk}{j}"): (f"{zp}{j}", f"{txt}, group {j}")
+           for mk, zp, txt, top in (("WEk", "e_out_h", "'k' bars, step-cut", 11),
+                                    ("WEV", "e_out_v", "#4 @12 verticals, step-cut", 10),
+                                    ("WEe", "e_in_h", "inside 'b'/'e' bars, step-cut", 11),
+                                    ("WEn", "e_in_v", "'n' bars (= RCB 'a'), step-cut", 10),
+                                    ("WEm", "e_in_v", "'m' bars (= RCB 'a'), step-cut", 10))
+           for j in range(1, top + 1)},
         ("rule_ww_type_e", "WEL"):  ("wall_slope",
                                      "concentrated 'L' bars along the 1.5:1 slope"),
         ("rule_ww_type_e", "WET"):  ("stem_top", "#5 along the top of wall, Tot 2"),
@@ -1229,12 +1533,54 @@ BAR_ZONES: dict[str, dict[tuple[str, str], Any]] = {
         # WALL at the base, right beside the 2-#4. PARAPET is the band at the
         # top of that same view, so the rule's "hoops" are not parapet hoops --
         # type D's WDO is (its Section B-B is a cut through the parapet).
-        ("rule_ww_type_e", "WEO"):  ("cutoff_wall", "#4 hoops @12 max, at the cutoff"),
+        ("rule_ww_type_e", "WEO"):  ("cutoff_hoop", "#4 hoops @12 max, at the cutoff"),
+        # Multiple box only: "extra #4 @ 12 Tot 3" into the ADJOINING box
+        # section. The live drawing is the single-box section, which does not
+        # show the adjoining box, so there is nothing to point at.
+        ("rule_ww_type_e", "WEX"):  None,
         ("rule_ww_type_e", "WCL"):  ("cutoff_wall", "2-#4 @12 max at the cutoff wall"),
 
         # -- shared by D and E ----------------------------------------------
-        ("rule_ww_de_common", "WCK"): ("cutoff_wall",
-                                       "'k' bars to the cutoff wall @12, 3'-0\""),
+        # D85 leaders the 'k' bars only on the Type E longitudinal sections.
+        # The Type D cuts draw no cutoff wall (B-B is the wall and base, C-C
+        # a plan through the wall), so no k bar is on them: no mark.
+        # Untagged everywhere (2026-11-11). D85 leaders the 'k' bars only on
+        # the Type E longitudinal sections, and which line in the drawn
+        # cutoff block is the k-to-cutoff bar is not identified: its old tip
+        # landed on no bar. The Type D drawings show no cutoff wall at all.
+        ("rule_ww_de_common", "WCK"): None,
+    },
+    # -- Field-practice templates (2026-11-11) -------------------------------
+    # Each draws its own schematic from the engine's geometry, one view. The
+    # tags name what is drawn; nothing here confirms the ASSUMPTION constants
+    # behind the counts. Not drawn = no mark: the cage rack braces.
+    # Pipe Encasement stays untagged: its drawing shows round dashed hoops and
+    # no longitudinals, while the engine bends rectangular hoops (Type T1), so
+    # a tag would name a shape the shop is not bending.
+    "Concrete Pipe Collar": {
+        ("rule_collar_long_bars",  "C1"): ("mat_long",  "long bars @9\" oc, along L"),
+        ("rule_collar_short_bars", "C2"): ("mat_short", "short bars @9\" oc, across W"),
+    },
+    "Flat Slab": {
+        ("rule_slab_long_bars",  "S1"): ("mat_long",  "long bars, each way"),
+        ("rule_slab_short_bars", "S2"): ("mat_short", "short bars, each way"),
+    },
+    "Slab on Grade": {
+        ("rule_sog_long_bars",  "G1"): ("mat_long",  "long bars, each way"),
+        ("rule_sog_short_bars", "G2"): ("mat_short", "short bars, each way"),
+    },
+    "Circular Cage": {
+        ("rule_cage_verticals",      "V1"): ("cage_vert", "cage verticals"),
+        ("rule_cage_hoops_standard", "H1"): ("cage_tie",  "rings / spiral"),
+        # 2026-11-14: the elevation draws the rack brace as bent (U or Z),
+        # so it carries a tag on its top run (owner: "add in visuals for z
+        # and u rack braces"). The Rectangular Cage still draws none.
+        ("rule_cage_rack_braces",    "B1"): ("cage_brace", "rack braces"),
+    },
+    "Rectangular Cage": {
+        ("rule_rect_cage_longs",  "L1"): ("cage_vert", "cage longs"),
+        ("rule_rect_cage_ties",   "T1"): ("cage_tie",  "closed stirrups"),
+        ("rule_rect_cage_braces", "B1"): None,
     },
 }
 

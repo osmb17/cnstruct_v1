@@ -5,6 +5,8 @@ dicts.  Kept separate from the FastAPI routes so they are easy to unit-test.
 
 from __future__ import annotations
 
+import functools
+
 import base64
 from pathlib import Path
 from typing import Any
@@ -85,6 +87,29 @@ def _bend_type_png_uri(bend_type: str) -> str | None:
     return _png_uri_from(_SHAPES_DIR, fn, f"btype:{bend_type}") if fn else None
 
 
+# Rows whose geometry no renderer draws correctly yet. They get a labelled review
+# glyph rather than the nearest shape (the "Hook" SVG is a 90° L; Type1.png is a
+# two-hook bar), so a thumbnail never implies a confirmed shape.
+_REVIEW_GLYPH_ROWS = {("rule_cage_verticals", "Hook")}   # single 180° J-hook verticals
+
+
+@functools.lru_cache(maxsize=1)
+def _review_glyph_uri() -> str:
+    import base64
+    import io
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(1.2, 0.45), dpi=144)
+    ax.axis("off")
+    ax.text(0.5, 0.5, "SHAPE: REVIEW", ha="center", va="center", fontsize=7, weight="bold",
+            color="#a33", bbox={"boxstyle": "round,pad=0.3", "fc": "white", "ec": "#a33", "ls": "--"})
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", bbox_inches="tight", pad_inches=0.02, facecolor="white")
+    plt.close(fig)
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
 def bar_shape_svg_uri(shape: str, notes: str = "", source_rule: str = "",
                       bend_type: str = "") -> str:
     """Data URI for a shape thumbnail.
@@ -95,6 +120,8 @@ def bar_shape_svg_uri(shape: str, notes: str = "", source_rule: str = "",
     artwork lands changes nothing.
     """
     s = (shape or "Str").strip()
+    if (source_rule, s) in _REVIEW_GLYPH_ROWS:
+        return _review_glyph_uri()
     btype_png = _bend_type_png_uri(bend_type)
     if btype_png:
         return btype_png
@@ -157,6 +184,7 @@ def bar_row_to_dict(b: BarRow) -> dict[str, Any]:
             "g": {"in": b.leg_g_in, "fmt": b.leg_g_ft_in},
             "o": {"in": b.leg_o_in, "fmt": b.leg_o_ft_in},
             "k": {"in": b.leg_k_in, "fmt": b.leg_k_ft_in},
+            "h": {"in": b.leg_h_in, "fmt": b.leg_h_ft_in},
             "j": {"in": b.leg_j_in, "fmt": b.leg_j_ft_in},
             "r": {"in": b.leg_r_in, "fmt": b.leg_r_ft_in},
         },
@@ -203,10 +231,10 @@ def bar_row_from_dict(d: dict[str, Any]) -> BarRow:
     if isinstance(d.get("qty"), (bool, dict, list)) or d.get("qty") is None:
         raise ValueError("qty: expected a positive integer")
     legs = d.get("legs")
-    if not isinstance(legs, dict) or set(legs) - set("abcdefgokjr"):
+    if not isinstance(legs, dict) or set(legs) - set("abcdefghokjr"):
         raise ValueError("legs: expected named bend dimensions")
     edits = d.get("edit_fields", {})
-    if not isinstance(edits, dict) or set(edits) - {"length", *"abcdefgokjr"}:
+    if not isinstance(edits, dict) or set(edits) - {"length", *"abcdefghokjr"}:
         raise ValueError("edit_fields: unsupported field")
     if any(not isinstance(v, str) or any(unicodedata.category(c) in {"Cc", "Cs"} for c in v) for v in edits.values()):
         raise ValueError("edit_fields: expected dimension text")
@@ -232,11 +260,19 @@ def bar_row_from_dict(d: dict[str, Any]) -> BarRow:
             raise ValueError("qty: exceeds JSON/JavaScript safe integer representation")
     except InvalidOperation as exc:
         raise ValueError("qty: invalid integer") from exc
+    from vistadetail.engine.schema import LENGTH_WITHHELD_TEXT
+    if edits.get("length", "").strip().upper() == LENGTH_WITHHELD_TEXT:   # grid echoed the label back
+        edits = {k: v for k, v in edits.items() if k != "length"}
+    if "length" not in edits and isinstance(d.get("length_in"), (int, float)) and d["length_in"] <= 0:
+        raise ValueError(
+            f"Mark {d['mark']}: cut length withheld, review required"
+            + (f" ({d.get('review_flag')})" if d.get("review_flag") else "")
+            + ". Enter the confirmed length in the review grid before exporting.")
     row = {"Mark": d["mark"], "Size": d["size"], "Qty": str(d["qty"]),
            "Length": edits.get("length", raw(d.get("length_in"), "length_in")),
            "Shape": d["shape"], "Bend #": d.get("bend_type", ""),
            "Notes": d.get("notes", ""), "Ref": d.get("ref", "")}
-    for letter in "abcdefgokjr":
+    for letter in "abcdefghokjr":
         value = legs.get(letter)
         if isinstance(value, dict):
             if "in" not in value:

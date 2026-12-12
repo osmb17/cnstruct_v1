@@ -40,9 +40,10 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks() })
 const row = async (id: number) => screen.findByTestId(`jw-${id}`)
 
 describe('JobWorkspace', () => {
-  it('asks for a job before listing anything', () => {
-    render(<JobWorkspace {...props({ project: '', jobNumber: ' ' })} />)
-    expect(screen.getByText(/Enter a Project and Job #/)).toBeTruthy()
+  it('shows nothing and lists nothing until a job is typed', () => {
+    const { container } = render(<JobWorkspace {...props({ project: '', jobNumber: ' ' })} />)
+    expect(container.firstChild).toBeNull()
+    expect(screen.queryByText(/Enter a Project and Job #/)).toBeNull()
     expect(api.listJobInstances).not.toHaveBeenCalled()
   })
 
@@ -150,6 +151,16 @@ describe('JobWorkspace', () => {
     expect((await screen.findByRole('note')).textContent).toMatch(/already has a saved G2 Expanded Inlet.*Duplicate/)
   })
 
+  it('shows each structure under its unit label and opens the unit list', async () => {
+    api.listJobInstances.mockResolvedValue([inst({ run_id: 7, unit: 'DI 4' }), inst({ run_id: 8, duplicated_from: 'si_a' })])
+    const p = props({ onUnits: vi.fn() })
+    render(<JobWorkspace {...p} />)
+    expect(within(await row(7)).getByText('DI 4')).toBeTruthy()
+    expect((await row(8)).querySelector('.jw-unit')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Units…' }))
+    expect(p.onUnits).toHaveBeenCalledTimes(1)
+  })
+
   it('collapses and expands', async () => {
     render(<JobWorkspace {...props()} />)
     await row(7)
@@ -159,5 +170,54 @@ describe('JobWorkspace', () => {
     expect(screen.queryByTestId('jw-7')).toBeNull()
     act(() => { fireEvent.click(head) })
     expect(await row(7)).toBeTruthy()
+  })
+
+  describe('unsaved work in this job', () => {
+    const unsaved = () => [
+      { key: 'open:Straight Headwall', label: 'Straight Headwall', detail: 'not generated yet', kind: 'open' as const,
+        onResume: vi.fn() },
+      { key: 'stored:k1', label: 'G2 Inlet', detail: 'draft, edited 2 min ago', kind: 'stored' as const,
+        onResume: vi.fn(), onDiscard: vi.fn() },
+    ]
+
+    it('lists it beside the saved structures and counts it in the header', async () => {
+      render(<JobWorkspace {...props({ unsaved: unsaved() })} />)
+      await row(7)
+      expect(screen.getByRole('button', { name: /This job/ }).textContent).toMatch(/3 structures · 1 approved · 2 unsaved/)
+      const list = within(screen.getByRole('list', { name: 'Unsaved work in this job' }))
+      expect(list.getAllByRole('listitem').map(li => li.querySelector('.jw-name')!.textContent)).toEqual([
+        'Straight Headwall · not generated yet', 'G2 Inlet · draft, edited 2 min ago'])
+      expect(list.getAllByText('Unsaved')).toHaveLength(2)
+    })
+
+    it('switches to an open workspace and restores a stored draft', async () => {
+      const u = unsaved()
+      render(<JobWorkspace {...props({ unsaved: u })} />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Switch to unsaved Straight Headwall' }))
+      expect(u[0].onResume).toHaveBeenCalledTimes(1)
+      fireEvent.click(screen.getByRole('button', { name: 'Restore unsaved G2 Inlet' }))
+      expect(u[1].onResume).toHaveBeenCalledTimes(1)
+      expect(screen.queryByRole('button', { name: 'Discard unsaved Straight Headwall' })).toBeNull()  // open work is never discarded here
+    })
+
+    it('discards a stored draft only after confirmation', async () => {
+      const u = unsaved()
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+      render(<JobWorkspace {...props({ unsaved: u })} />)
+      const discard = await screen.findByRole('button', { name: 'Discard unsaved G2 Inlet' })
+      fireEvent.click(discard)
+      expect(u[1].onDiscard).not.toHaveBeenCalled()
+      fireEvent.click(discard)
+      expect(u[1].onDiscard).toHaveBeenCalledTimes(1)
+      expect(confirm.mock.calls[0][0]).toMatch(/cannot be undone/)
+    })
+
+    it('does not call an empty job empty while it holds unsaved work', async () => {
+      api.listJobInstances.mockResolvedValue([])
+      render(<JobWorkspace {...props({ currentRunId: null, unsaved: unsaved() })} />)
+      await screen.findByRole('list', { name: 'Unsaved work in this job' })
+      await waitFor(() => expect(screen.getByRole('button', { name: /This job/ }).textContent).toMatch(/0 structures/))
+      expect(screen.queryByText(/Nothing saved in this job yet/)).toBeNull()
+    })
   })
 })

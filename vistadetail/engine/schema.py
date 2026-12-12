@@ -9,6 +9,7 @@ Params     — validated, typed parameter bundle passed to rule functions
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -20,6 +21,24 @@ from typing import Any
 BAR_SIZES = ["#3", "#4", "#5", "#6", "#7", "#8", "#9", "#10", "#11"]
 
 HOOK_TYPES = ["std_90", "std_180", "none"]
+
+
+# Feet typed as a rounded decimal (5.667 for 5'-8") is 68.004", and that
+# 0.004" was enough to push some ceil() counts up by one bar. Owner
+# 2026-12-08: the engine must never change a count on its own from that
+# noise. A feet value within SNAP_TOL_IN of a 1/16" mark is snapped to it;
+# anything farther off is a real dimension and is left alone.
+SNAP_STEP_IN = 1.0 / 16.0
+SNAP_TOL_IN = 0.01
+
+
+def snap_feet(ft: float) -> float:
+    """Feet value with typed-decimal noise removed (see SNAP_TOL_IN)."""
+    inches = ft * 12.0
+    nearest = round(inches / SNAP_STEP_IN) * SNAP_STEP_IN
+    if abs(inches - nearest) <= SNAP_TOL_IN:
+        return nearest / 12.0
+    return ft
 
 
 # ---------------------------------------------------------------------------
@@ -61,7 +80,8 @@ class InputField:
             # String choices are strict — e.g. bar size, grate type, plan type, yes/no
             if str(value) not in self.choices:
                 raise ValueError(
-                    f"{self.name}: '{value}' not in {self.choices}"
+                    f"{self.label or self.name}: '{value}' is not one of the choices "
+                    f"({', '.join(map(str, self.choices))})."
                 )
             return self.dtype(str(value))
 
@@ -71,15 +91,19 @@ class InputField:
         try:
             v = self.dtype(value)
         except (TypeError, ValueError):
-            raise ValueError(f"{self.name}: cannot cast '{value}' to {self.dtype.__name__}")
+            raise ValueError(f"{self.label or self.name}: '{value}' is not a number.")
+
+        if self.dtype == float and self.name.endswith("_ft"):
+            v = snap_feet(v)
 
         who = self.label or self.name
+        # Plain words (owner 2026-11-25: "36 > max 12" read like code).
         if self.min is not None and v < self.min:
-            raise ValueError(f"{who}: {self._describe(v)} < min "
-                             f"{self._describe(self.min)}")
+            raise ValueError(f"{who}: {self._describe(v)} is too small. "
+                             f"The smallest allowed is {self._describe(self.min)}.")
         if self.max is not None and v > self.max:
-            raise ValueError(f"{who}: {self._describe(v)} > max "
-                             f"{self._describe(self.max)}")
+            raise ValueError(f"{who}: {self._describe(v)} is too big. "
+                             f"The largest allowed is {self._describe(self.max)}.")
 
         return v
 
@@ -107,6 +131,9 @@ class Params:
 # BarRow — one entry in the generated bar list
 # ---------------------------------------------------------------------------
 
+LENGTH_WITHHELD_TEXT = "WITHHELD - REVIEW"   # shown instead of 0'-0" for an unresolved cut length
+
+
 @dataclass
 class BarRow:
     mark: str                           # e.g. "H1", "V1", "C1"
@@ -126,6 +153,7 @@ class BarRow:
     leg_g_in: float | None = None       # bend chart G dimension
     leg_o_in: float | None = None       # bend chart O dimension
     leg_k_in: float | None = None       # bend chart K dimension
+    leg_h_in: float | None = None       # bend chart H dimension (Type 16 run; UI/PDF/aSa, not CSV)
     leg_j_in: float | None = None       # bend chart J dimension
     leg_r_in: float | None = None       # bend chart R dimension / inside radius (UI/PDF only)
     notes: str = ""
@@ -143,9 +171,16 @@ class BarRow:
     # ── Formatted accessors ──────────────────────────────────────────────
 
     @property
+    def length_withheld(self) -> bool:
+        """True when the rule could not establish a cut length (stored as 0.0, the
+        engine's existing 'unresolved run' convention). Such a row must never be
+        shown or released as a fabrication length; its review_flag says why."""
+        return not self.length_in or self.length_in <= 0
+
+    @property
     def length_ft_in(self) -> str:
-        """Return length as feet-inches string, e.g. 13'-6"."""
-        return fmt_inches(self.length_in)
+        """Return length as feet-inches string, e.g. 13'-6" (or the withheld label)."""
+        return LENGTH_WITHHELD_TEXT if self.length_withheld else fmt_inches(self.length_in)
 
     @property
     def leg_a_ft_in(self) -> str:
@@ -182,6 +217,10 @@ class BarRow:
     @property
     def leg_k_ft_in(self) -> str:
         return fmt_inches(self.leg_k_in) if self.leg_k_in is not None else ""
+
+    @property
+    def leg_h_ft_in(self) -> str:
+        return fmt_inches(self.leg_h_in) if self.leg_h_in is not None else ""
 
     @property
     def leg_j_ft_in(self) -> str:
@@ -249,3 +288,28 @@ def fmt_inches(total_in: float) -> str:
 def fmt_ft(ft: float) -> str:
     """Round to nearest 1/8-inch and format as feet-inches."""
     return fmt_inches(ft * 12)
+
+
+# ---- DRAFT / NEEDS ENGINEERING REVIEW rows (owner, 2026-11-08) --------------
+# A row whose review_flag starts with "DRAFT" carries unverified engineering
+# (inferred geometry, an open Dane question). It is shown, exported to PDF /
+# CSV / XLSX with its flag, and correctable in Review & Correct, but it can
+# NOT be approved or released to the shop (aSa) as fabrication data. A
+# detailer clears it by striking the row and adding the corrected bar.
+DRAFT_FLAG_PREFIX = "DRAFT"
+DRAFT_ENGINEERING = "DRAFT - NEEDS ENGINEERING REVIEW"
+
+
+_DRAFT_TAG = re.compile(r"\s*\(DRAFT\)|\s*[,-]\s*DRAFT\b", re.IGNORECASE)
+
+
+def export_text(text: str) -> str:
+    """Notes / leader text as it prints on an export: no DRAFT tag.
+    Exporting is the detailer's approval (owner, 2026-12-02); the app still
+    shows the DRAFT warning on screen."""
+    return _DRAFT_TAG.sub("", text or "").strip()
+
+
+def is_draft_row(bar) -> bool:
+    """True when the row's review flag marks it as unverified engineering."""
+    return (getattr(bar, "review_flag", "") or "").lstrip().upper().startswith(DRAFT_FLAG_PREFIX)

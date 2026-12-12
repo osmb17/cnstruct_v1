@@ -15,12 +15,12 @@ export interface SelectorPath { family?: string; type?: string }
 
 // Display hierarchy only: every leaf must also be available from the engine.
 const G_TYPES: TemplateGroup[] = [
-  { label: 'G1', items: ['G1 Inlet'] },
+  { label: 'G1', items: ['G1 Inlet', 'G1 Inlet Top'] },
   { label: 'G2', items: ['G2 Inlet', 'G2 Inlet Top', 'G2 Expanded Inlet', 'G2 Expanded Inlet Top'] },
-  { label: 'G3', items: ['G3 Inlet'] },
+  { label: 'G3', items: ['G3 Inlet', 'G3 Inlet Top'] },
   { label: 'G4', items: ['G4 Inlet'] },
-  { label: 'G5', items: ['G5 Inlet'] },
-  { label: 'G6', items: ['G6 Inlet'] },
+  { label: 'G5', items: ['G5 Inlet', 'G5 Inlet Top'] },
+  { label: 'G6', items: ['G6 Inlet', 'G6 Inlet Top'] },
 ]
 
 export function gInletTypes(names: string[]): TemplateGroup[] {
@@ -45,26 +45,27 @@ export interface SelectorStructure {
   items: string[]   // picker names; more than one means a variation level
 }
 
-/** Level-2 structures of a category. Only the G family groups several
- *  templates under one structure; everything else is one structure each. */
+/** Level-2 structures of a category. Every inlet Top sits under the inlet
+ *  it caps, the way G2 does (owner, 2026-11-23): pick "GT1 Inlet", then
+ *  "GT1" or "GT1 Top". Everything else is one structure each. */
 export function familyStructures(family: string, names: string[]): SelectorStructure[] {
   if (family === 'G Inlets') {
     return gInletTypes(names).map(type => ({ key: type.label, label: `${type.label} Inlet`, items: type.items }))
   }
   const group = groupTemplates(expandTemplates(names)).find(g => g.label === family)
-  return (group?.items ?? []).map(name => ({ key: name, label: name, items: [name] }))
+  const out: SelectorStructure[] = []
+  for (const name of group?.items ?? []) {
+    const host = name.endsWith(' Inlet Top') ? out.find(s => s.key === name.slice(0, -' Top'.length)) : undefined
+    if (host) host.items.push(name)
+    else out.push({ key: name, label: name, items: [name] })
+  }
+  return out
 }
 
-// Short level-3 labels for the variations that exist today (G2 only).
-const VARIATION_LABELS: Record<string, string> = {
-  'G2 Inlet': 'G2',
-  'G2 Inlet Top': 'G2 Top',
-  'G2 Expanded Inlet': 'G2 Expanded',
-  'G2 Expanded Inlet Top': 'G2 Expanded Top',
-}
-
+// Short level-3 labels: "GT1 Inlet" -> "GT1", "GT1 Inlet Top" -> "GT1 Top",
+// "G2 Expanded Inlet Top" -> "G2 Expanded Top".
 export function variationLabel(name: string): string {
-  return VARIATION_LABELS[name] ?? name
+  return name.replace(/ Inlet( Top)?$/, (_m, top) => (top ? ' Top' : ''))
 }
 
 /** Where a picker name sits in the selector, for the "current" display. */
@@ -139,23 +140,33 @@ const GROUPS: TemplateGroup[] = [
     label: 'G Inlets',
     items: [
       'G1 Inlet',
+      'G1 Inlet Top',
       'G2 Inlet',
       'G2 Inlet Top',
       'G2 Expanded Inlet',
       'G2 Expanded Inlet Top',
       'G3 Inlet',
+      'G3 Inlet Top',
       'G4 Inlet',
       'G5 Inlet',
+      'G5 Inlet Top',
       'G6 Inlet',
+      'G6 Inlet Top',
     ],
   },
   {
     label: 'GT Inlets',
-    items: ['GT1 Inlet', 'GT2 Inlet', 'GT3 Inlet', 'GT4 Inlet'],
+    items: [
+      'GT1 Inlet', 'GT1 Inlet Top', 'GT2 Inlet', 'GT2 Inlet Top',
+      'GT3 Inlet', 'GT3 Inlet Top', 'GT4 Inlet', 'GT4 Inlet Top',
+    ],
   },
   {
     label: 'O Inlets',
-    items: ['OS Inlet', 'OL Inlet', 'GO Inlet', 'GDO Inlet', 'GOL Inlet'],
+    items: [
+      'OS Inlet', 'OS Inlet Top', 'OL Inlet', 'OL Inlet Top', 'GO Inlet',
+      'GO Inlet Top', 'GDO Inlet', 'GDO Inlet Top', 'GOL Inlet', 'GOL Inlet Top',
+    ],
   },
   {
     label: 'Headwalls & Walls',

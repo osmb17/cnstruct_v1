@@ -11,6 +11,15 @@
 export function parseFtInFeet(s: string | number | null | undefined): number | null {
   if (s == null) return null
   if (typeof s === 'number') return Number.isNaN(s) ? null : s
+  // Inches only (18", 18in, 11 3/8"), BEFORE the trailing marks are stripped:
+  // the engine checks these first, and stripping first read 18" as 18 FEET.
+  {
+    const raw = String(s).trim().toLowerCase()
+    let mi = raw.match(/^(\d+(?:\.\d+)?)\s*(?:"|″|in\.?|inch|inches)$/)
+    if (mi) return parseFloat(mi[1]) / 12
+    mi = raw.match(/^(\d+)\s+(\d+)\/(\d+)\s*(?:"|″|in\.?|inch|inches)$/)
+    if (mi && Number(mi[3]) !== 0) return (parseInt(mi[1], 10) + Number(mi[2]) / Number(mi[3])) / 12
+  }
   // Trim, then strip trailing inch/foot marks (engine does rstrip('"\'')).
   const str = String(s).trim().replace(/['"′″]+$/, '').trim()
   if (str === '') return null

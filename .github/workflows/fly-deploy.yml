@@ -5,6 +5,32 @@ on:
   push:
     branches:
       - main
+    # Screens, the marketing site and docs ship through Vercel; a merge that
+    # changes only those does not rebuild the backend or rerun its tests
+    # (2026-11-21, Actions minutes). The head check below keeps a backend
+    # change from being skipped when such a merge lands right after it.
+    paths-ignore:
+      - 'desktop/**'
+      - 'website/**'
+      - 'docs/**'
+      - '**/*.md'
+      - '.github/workflows/frontend-tests.yml'
+
+# Release ordering. Whole runs queue in push order, so a newer commit's tests
+# can no longer finish first and let an older commit deploy last (2026-11-07:
+# #19 a26f961 and #16 dde885d merged 6 s apart and raced this way).
+#   - cancel-in-progress stays false: a running `flyctl deploy` is never killed
+#     mid-rollout, which could leave machines on different images.
+#   - GitHub keeps one pending run per group; a newer push cancels the older
+#     *pending* run before it starts. The newer commit contains it.
+#   - If the newest run then fails its tests, nothing deploys and production
+#     stays on the last good release (fix forward or revert).
+# The name must differ from the deploy job's group below, or the job would wait
+# on its own run.
+concurrency:
+  group: fly-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   tests:
     uses: ./.github/workflows/backend-tests.yml
@@ -12,10 +38,44 @@ jobs:
     needs: tests
     name: Deploy app
     runs-on: ubuntu-latest
-    concurrency: deploy-group    # optional: ensure only one action runs at a time
+    concurrency: deploy-group    # only one deploy at a time; the head check runs inside it
     steps:
       - uses: actions/checkout@v4
+      # Second guard, for runs that start out of order anyway (a manual re-run of
+      # an older run's deploy job): deploy only if this commit is still main's
+      # head once the lock is held. Re-running the head's deploy job still works
+      # as a restore; rolling back to an older commit is a revert commit.
+      # Fails loudly if main's head cannot be read, never a silent green skip.
+      - name: Deploy only the current main head
+        id: head
+        run: |
+          set -euo pipefail
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ -z "$head" ]; then
+            echo "::error::Could not read main's head from origin; refusing to guess."
+            exit 1
+          fi
+          echo "main=$head run=$GITHUB_SHA"
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A newer main commit that changes only screens, site or docs starts
+          # no deploy run of its own, so this run must still ship the backend.
+          # Deploy when everything the backend is built from is the same at
+          # main's head as here; otherwise the newer backend commit's run ships.
+          git fetch --no-tags --depth=1 origin "$head"
+          if git diff --quiet "$GITHUB_SHA" "$head" -- . \
+               ':(exclude)desktop' ':(exclude)website' ':(exclude)docs' \
+               ':(exclude)*.md' ':(exclude).github/workflows/frontend-tests.yml'; then
+            echo "::notice::main moved to $head with screen/site/docs changes only; deploying $GITHUB_SHA's backend."
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipping deploy: main's head ($head) has newer backend changes; that commit's run deploys instead."
+          fi
       - uses: superfly/flyctl-actions/setup-flyctl@master
+        if: steps.head.outputs.current == 'true'
       - run: flyctl deploy --remote-only
+        if: steps.head.outputs.current == 'true'
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

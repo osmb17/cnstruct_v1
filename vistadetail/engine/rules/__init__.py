@@ -157,6 +157,9 @@ from vistadetail.engine.rules.caltrans_ret_wall_rules import (
     rule_ct_rw_dowels,
     rule_ct_rw_shear_key,
     rule_ct_rw_e_bars,
+    rule_ct_rw_sheet_wall,
+    rule_ct_rw_sheet_footing,
+    rule_ct_rw_sheet_supports,
     rule_validate_ct_rw,
 )
 from vistadetail.engine.rules.wingwall_rules import (
@@ -223,6 +226,7 @@ from vistadetail.engine.rules.go_inlet_rules import (
     rule_gdo_validate, rule_gdo_geometry, rule_gdo_bottom_mat,
     rule_gdo_verticals, rule_gdo_horizontals,
 )
+from vistadetail.engine.rules.inlet_top_draft_rules import TOP_RULES
 from vistadetail.engine.rules.os_inlet_rules import (
     rule_os_validate, rule_os_geometry, rule_os_bottom_mat,
     rule_os_verticals, rule_os_horizontals,
@@ -242,7 +246,22 @@ from vistadetail.engine.rules.catch_basin_rules import (
     rule_validate_catch_basin,
 )
 
+from vistadetail.engine.rules.rect_collar_rules import (
+    rule_rc_outer_u_bars,
+    rule_rc_inner_verticals,
+    rule_rc_inner_horizontals,
+    rule_rc_longitudinals,
+    rule_validate_rect_collar,
+)
+
 RULE_REGISTRY: dict = {
+    # Rectangular Concrete Collar (DRAFT)
+    "rule_rc_outer_u_bars":           rule_rc_outer_u_bars,
+    "rule_rc_inner_verticals":        rule_rc_inner_verticals,
+    "rule_rc_inner_horizontals":      rule_rc_inner_horizontals,
+    "rule_rc_longitudinals":          rule_rc_longitudinals,
+    "rule_validate_rect_collar":      rule_validate_rect_collar,
+
     # Catch Basin / Rectangular Utility Vault (DRAFT)
     "rule_cb_floor_mat_transverse":   rule_cb_floor_mat_transverse,
     "rule_cb_floor_mat_longitudinal": rule_cb_floor_mat_longitudinal,
@@ -398,6 +417,9 @@ RULE_REGISTRY: dict = {
     "rule_ct_rw_dowels":             rule_ct_rw_dowels,
     "rule_ct_rw_shear_key":          rule_ct_rw_shear_key,
     "rule_ct_rw_e_bars":             rule_ct_rw_e_bars,
+    "rule_ct_rw_sheet_wall":         rule_ct_rw_sheet_wall,
+    "rule_ct_rw_sheet_footing":      rule_ct_rw_sheet_footing,
+    "rule_ct_rw_sheet_supports":     rule_ct_rw_sheet_supports,
     "rule_validate_ct_rw":           rule_validate_ct_rw,
     # Unified Wingwall (Types A-E). A/B/C = stem + footing only (gold-derived);
     # D/E = D85 slab-founded (unchanged).
@@ -474,6 +496,8 @@ RULE_REGISTRY: dict = {
     "rule_gdo_bottom_mat":           rule_gdo_bottom_mat,
     "rule_gdo_verticals":            rule_gdo_verticals,
     "rule_gdo_horizontals":          rule_gdo_horizontals,
+    # GDO / GO / OS Inlet Top — DRAFT, whole-unit wall steel over the top
+    **TOP_RULES,
     # OS Inlet (D72A)
     "rule_os_validate":              rule_os_validate,
     "rule_os_geometry":              rule_os_geometry,

@@ -10,6 +10,7 @@ const ROADMAP: { phase: string; label: string; notes: string[] }[] = [
       "Structure parameters → barlist & shop drawing generation",
       "3D models, on-site AR placement, and CAD export (DXF / IFC)",
       "Contractor order intake, cut planning, and an AI assistant grounded in the engine",
+      "CNSTRUCT Takeoff: engineering plan intake → reinforcement interpretation → calculated barlist, with human review",
     ],
   },
   {
@@ -22,7 +23,7 @@ const ROADMAP: { phase: string; label: string; notes: string[] }[] = [
   {
     phase: "Future",
     label: "Intelligent Plan Automation",
-    notes: ["Plan intake → structure recognition → calculated output"],
+    notes: ["Extending CNSTRUCT Takeoff plan intake to more structure types and full drawing sets"],
   },
 ];
 

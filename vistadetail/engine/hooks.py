@@ -376,15 +376,21 @@ def min_bend_diameter(bar_size: str, is_stirrup: bool = False) -> float:
     does carry #14/#18, so the two tables disagree about what sizes exist.
     See BEND_TABLE_DOMAIN_MISMATCH (reviewed 2026-11-01).
     """
+    if bar_size in BEND_TABLE_DOMAIN_MISMATCH:
+        # Checked before any table lookup, so this refusal does not depend on
+        # BAR_DIAMETER_IN staying at #11: extending that table must never let
+        # #14/#18 fall into the 8db branch (ACI uses 10db; unconfirmed here).
+        raise ValueError(f"Unsupported bent bar size {bar_size!r}: no verified "
+                         "bend diameter (#14/#18 pending review)")
     db = bar_diameter(bar_size)
     size_num = int(bar_size.lstrip("#"))
     if is_stirrup and size_num <= 5:
         return 4.0 * db
     elif size_num <= 8:
         return 6.0 * db
-    else:
-        # #9-#11 verified at 8db (#14/#18 never reach here; see docstring).
-        return 8.0 * db
+    elif size_num <= 11:
+        return 8.0 * db   # #9-#11 verified at 8db
+    raise ValueError(f"Unsupported bent bar size {bar_size!r}: no verified bend diameter")
 
 
 def development_length_tension(bar_size: str, fc_psi: float = 4000, fy_psi: float = 60000,

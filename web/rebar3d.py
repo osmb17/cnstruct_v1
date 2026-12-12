@@ -1353,8 +1353,13 @@ def _g2_inlet_geometry(bars, params_raw, template="G2 Inlet",
         notch = "notch" in (r.notes or "").lower() or r.shape == "T14"
         g = BarGroup("HP-notch" if notch else "HP-hoop", r.mark, r.size,
                      210 if notch else 92, r.qty)
-        depth = min(r.leg_d_in or r.leg_b_in or (Y - 8), Y - 6)
-        wide = min(r.leg_b_in or 28.0, X - 6)
+        if r.shape == "T14":
+            # T14 chart letters: E = full bottom (depth), C = top span (width)
+            depth = min(r.leg_e_in or (Y - 8), Y - 6)
+            wide = min(r.leg_c_in or 28.0, X - 6)
+        else:
+            depth = min(r.leg_d_in or r.leg_b_in or (Y - 8), Y - 6)
+            wide = min(r.leg_b_in or 28.0, X - 6)
         y0 = (Y - depth) / 2.0
         z = H - 5.0
         for x in _line(3, max(4, X - 3 - wide), r.qty):
@@ -1881,8 +1886,10 @@ def _l_headwall_geometry(bars, params_raw) -> Geometry3D:
     # footing longitudinal: L-bar (turns the corner) or straight when l2=0
     for r in by_rule.get("rule_lhw_long_invert", []):
         g = BarGroup("LI-ftg", r.mark, r.size, 5, r.qty)
-        a = r.leg_a_in if r.shape == "L" else r.length_in     # main-leg (y)
-        b = r.leg_b_in if r.shape == "L" else 0.0             # return-leg (x)
+        from vistadetail.engine.bend_types import l_legs_as_written
+        # the rule's main and return legs, whatever the bend-type labelling
+        a = l_legs_as_written(r)[0] if r.shape == "L" else r.length_in   # main-leg (y)
+        b = l_legs_as_written(r)[1] if r.shape == "L" else 0.0            # return-leg (x)
         n1 = r.qty // 2
         for zi, cnt in ((3.5, n1), (F - 3.5, r.qty - n1)):
             for fx in _line(3, W - 3, max(1, cnt)):

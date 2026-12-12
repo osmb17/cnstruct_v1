@@ -41,7 +41,8 @@ export interface Bar {
   bend_type: string
   shape_uri: string
   bend_num: string
-  legs: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'o' | 'k' | 'j' | 'r', LegValue>
+  // h (Type 16 run, 2026-11-10) is optional: bars saved before it existed lack it
+  legs: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'o' | 'k' | 'j' | 'r', LegValue> & { h?: LegValue }
   notes: string
   ref: string
   review_flag: string

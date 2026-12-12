@@ -42,7 +42,7 @@ class ReviewRequest(BaseModel):
 
 @router.get("/opportunities")
 def list_opportunities(review: str = "all", county: Optional[str] = None,
-                       sort: Literal["relevance", "deadline"] = "relevance",
+                       sort: Literal["value", "relevance", "deadline"] = "value",
                        user: str = Depends(vista_staff)):
     from leads import dashboard
     _need_db()
@@ -50,9 +50,11 @@ def list_opportunities(review: str = "all", county: Optional[str] = None,
         raise HTTPException(status_code=422, detail="unknown review filter")
     with db._conn() as c:
         views = [dashboard.build(l) for l in dashboard.fetch(c, user)]
+        collected = dashboard.last_collected(c)
     counties = sorted({part.strip() for v in views if v["county"] for part in v["county"].split(",")})
     return {"opportunities": dashboard.select(views, review, county, sort),
-            "counts": dashboard.counts(views), "counties": counties}
+            "counts": dashboard.counts(views), "counties": counties,
+            "last_collected_at": collected}
 
 
 @router.get("/opportunities/{lead_id}")

@@ -1,13 +1,30 @@
 name: Backend tests
+# Minutes (2026-11-21, the $10 Actions budget ran out in a week):
+#   - one Python version, 3.12, the one production runs (Dockerfile);
+#   - a pull request that changes only the app screens, the marketing site or
+#     docs does not run the Python suite (Vercel builds those);
+#   - a new push to the same pull request cancels the run still going.
+# When Fly Deploy calls this workflow every run gets its own group, so a
+# deploy's tests are never cancelled.
 on:
   pull_request:
+    paths-ignore:
+      - 'desktop/**'
+      - 'website/**'
+      - 'docs/**'
+      - '**/*.md'
+      - '.github/workflows/frontend-tests.yml'
   workflow_call:
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('backend-tests-{0}', github.ref) || format('backend-tests-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       matrix:
-        python-version: ['3.11', '3.12']
+        python-version: ['3.12']
     env:
       MPLBACKEND: Agg
       MPLCONFIGDIR: /tmp/cnstruct-matplotlib

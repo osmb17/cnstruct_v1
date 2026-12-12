@@ -131,11 +131,34 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
     { name: 'Options', items: ['grate_type', 'num_structures'] },
   ],
 
-  // G2 Expanded Inlet uses the plain (generic) form in Streamlit — a flat list
-  // of exterior inputs, no interior fields — so it has no custom layout here.
+  // Dane 2026-07-09 (CL-15): X ext, Y ext, T, X int, Y int, H — exteriors
+  // first, then wall thickness, then the interiors together, then height; not
+  // exterior/interior interleaved. A layout renders ONLY the fields it lists,
+  // so every template input is placed somewhere below.
+  'G2 Expanded Inlet': [
+    {
+      name: 'Dimensions',
+      items: [
+        fld('x_dim_ft', 'X Exterior'),
+        fld('y_dim_ft', 'Y Exterior', 'main box'),
+        fld('y_expanded_ft', 'Y Expanded Exterior'),
+      ],
+    },
+    { name: 'Wall', items: ['wall_thick_in'] },
+    {
+      name: 'Interior (clear)',
+      items: [
+        interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T'),
+        interiorOf('y_dim_ft', 'Y Interior', 'Main box interior = Y Exterior − 2×T'),
+        interiorOf('y_expanded_ft', 'Y Expanded Interior', 'Expanded interior = Y Expanded Exterior − 2×T'),
+      ],
+    },
+    { name: 'Height', items: ['wall_height_ft'] },
+    { name: 'Pipe openings', items: ['num_pipes', 'pipe_wall'] },
+    { name: 'Options', items: ['grate_type', 'num_structures'] },
+  ],
 
-  // Waldo 2026-07-09: exteriors first, then wall thickness, then the derived
-  // interiors together, then height — not exterior/interior interleaved.
+  // Same Dane 07-09 order as the full unit; the Top has no Y Expanded input.
   'G2 Expanded Inlet Top': [
     {
       name: 'Dimensions',
@@ -145,6 +168,13 @@ export const TEMPLATE_LAYOUTS: Record<string, TemplateLayout> = {
       ],
     },
     { name: 'Wall', items: ['wall_thick_in'] },
+    {
+      name: 'Interior (clear)',
+      items: [
+        interiorOf('x_dim_ft', 'X Interior', 'Interior clear width = X Exterior − 2×T'),
+        interiorOf('y_dim_ft', 'Y Interior', 'Interior clear depth = Y Exterior − 2×T'),
+      ],
+    },
     // Y Expanded dropped from the Top form 2026-09-25 (engine uses Y for it).
     // Total Height binds straight to total_height_ft: it picks the D72G Table C
     // wall-steel row (V1/V2). Blank stays blank; the engine then uses H.

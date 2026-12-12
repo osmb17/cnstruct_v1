@@ -189,7 +189,10 @@ class TestGt1CurbLetterOrder:
                     continue
                 if (b.leg_a_in or 0.0) != (b.leg_g_in or 0.0):
                     offenders.append((name, b.source_rule))
-        assert offenders == [("GT1 Inlet", "rule_gt1_curb")], offenders
+        # the GT1 Inlet Top (DRAFT, 2026-11-20) carries the GT1 curb U as the
+        # whole unit emits it, so it is the same bar, not a second offender
+        assert offenders == [("GT1 Inlet", "rule_gt1_curb"),
+                             ("GT1 Inlet Top", "rule_gt1top_curb")], offenders
 
 
 # ── aSa export: type 17 letters, Unit/Structure, theoretical vs cut ─────────
@@ -249,3 +252,13 @@ def _asa_to_inches(text: str) -> float:
     feet, _, inches = body.partition("-")
     total = int(feet) * 12 + int(inches or 0)
     return total + (int(quarters) * 0.25 if quarters else 0.0)
+
+
+def test_14_18_refused_even_if_diameter_table_is_extended(monkeypatch):
+    """#14/#18 must never fall into the 8db branch (ACI uses 10db; unconfirmed)."""
+    from vistadetail.engine import hooks
+    monkeypatch.setitem(hooks.BAR_DIAMETER_IN, "#14", 1.693)
+    monkeypatch.setitem(hooks.BAR_DIAMETER_IN, "#18", 2.257)
+    for size in ("#14", "#18"):
+        with pytest.raises(ValueError, match="Unsupported bent bar size"):
+            hooks.min_bend_diameter(size)

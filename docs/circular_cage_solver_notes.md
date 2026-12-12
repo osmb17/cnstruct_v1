@@ -41,7 +41,9 @@ Checked against the engine as it stands (`vistadetail/engine/rules/cage_rules.py
 - Vertical run = hole depth − top clearance − bottom clearance. Gold-verified
   at 3" + 3".
 - Ring OD = hole diameter − 2 × cover. Gold-verified at 3".
-- Ring length = π × OD + 3'-0" lap. Gold-verified on #5 rings.
+- Ring length = π × OD + lap. The gold #5 barlists lap 3'-0"; the blank-input
+  default is 2'-0" flat (Waldo, 2026-11-07). Type 36 in Ring Lap to reproduce
+  the gold.
 - Ring schedule as zones, typed tersely (`3@3, bal@12`) or in shop lingo
   (`(3) #3 rings @ 3" O.C. top, #3 rings @ 12" O.C.`). Zones read top-down;
   a counted zone tagged "top" moves ahead of the balance. A balance-then-count
@@ -62,7 +64,7 @@ Checked against the engine as it stands (`vistadetail/engine/rules/cage_rules.py
 |---|---|
 | Vertical run = depth − 3" top − 3" bottom | gold (5ft/3ft/16oc barlist) |
 | Ring OD = diameter − 2 × 3" | gold, ACI 20.6.1.3.1 cast against earth |
-| Ring length = π × OD + 3'-0" lap (#5) | gold |
+| Ring length = π × OD + lap: 3'-0" on the #5 gold, 2'-0" default | gold lap / Waldo default 2026-11-07 |
 | Tight top zone: count and spacing as stated, first ring at top of run | pier sheet, Dane's lingo |
 | Later zone starts one spacing below the previous zone's last ring | placement model, gold-consistent |
 | Rack brace U: gut = OD − 1", 1'-0" legs | Dane's hand note on the pier sheet; gold |
@@ -96,8 +98,11 @@ tied member and the gold's count on a 3' hole. Hypothesis, not a rule.
 hairpins giving four legs (a real small-pier fabrication choice). Nothing on
 the gate detail decides it. Default straight.
 
-**D4. Ring lap for sizes other than #5.** The 3'-0" lap is gold on #5 only.
-Carried over to #4 and #3 as an assumption. Also unresolved: plain lap (T3)
+**D4. Ring lap.** The 3'-0" lap is gold on #5 only. Decided 2026-11-07
+(Waldo): the default is 2'-0" flat for every bar size; a typed Ring Lap wins,
+and a default over half the ring (OD under about 1'-3") is review-flagged.
+Open for Dane: confirm 2'-0" against his #3/#4 tie barlists (he quoted 12" on
+the UCSB pole base). Also unresolved: plain lap (T3)
 vs hooked ties (T13) when the callout just says "rebar @ o.c.".
 
 **D5. Rack brace quantity.** Expected 2 (domain knowledge, Waldo). The engine

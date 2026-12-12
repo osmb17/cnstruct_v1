@@ -55,17 +55,25 @@ def _by_rule(rows, rule):
 # ── bend types ───────────────────────────────────────────────────────────────
 
 def test_type_8_bars_stay_type_8_everywhere(monkeypatch):
-    """Every row the engine types 8 is still 8 after the type 17 pass."""
+    """Every row the engine types 8 is still 8 after the type 17 pass.
+
+    2026-11-10: Junction right angles no longer write type 8 (Dane: a right
+    angle is never type 8), so the box culvert's field-bent b-bar (roof tail
+    left straight) is the remaining type 8 row; it is run explicitly so the
+    check never passes vacuously."""
     seen = 0
-    for name, tpl in TEMPLATE_REGISTRY.items():
+    cases = [(n, t, dict(t.input_defaults())) for n, t in TEMPLATE_REGISTRY.items()]
+    bc = TEMPLATE_REGISTRY["Box Culvert"]
+    cases.append(("Box Culvert", bc, {**bc.input_defaults(), "b_bar_roof_tail": "Straight (field bent)"}))
+    for name, tpl, raw in cases:
         with monkeypatch.context() as m:
             m.setattr(calculator, "load_gold_override", lambda *a: None)
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
-                    rows = generate_barlist(tpl, dict(tpl.input_defaults()),
+                    rows = generate_barlist(tpl, dict(raw),
                                             ReasoningLogger(sheet=None), call_ai=False)
                     m.setattr(calculator, "_apply_dane_bend_types", lambda bars, log: 0)
-                    old = generate_barlist(tpl, dict(tpl.input_defaults()),
+                    old = generate_barlist(tpl, dict(raw),
                                            ReasoningLogger(sheet=None), call_ai=False)
             except (ValueError, RuntimeError):
                 continue
@@ -77,12 +85,13 @@ def test_type_8_bars_stay_type_8_everywhere(monkeypatch):
 
 
 @pytest.mark.parametrize("inlet", ["G4", "G6"])
-def test_g4_g6_wall_u_bars_are_not_type_17(inlet):
+def test_g4_g6_wall_u_bars_are_type_17(inlet):
+    """Reversed 2026-11-25 by Dane ("type 17 for one foot and above"): the
+    G4/G6 wall U-bars now relabel to 17 like every other 1'-0" tail U."""
     rows = _rows("G Inlet", inlet_type=inlet)
-    wall_u = [b for b in rows if (b.shape or "") == "U" and b.leg_c_in is not None
-              and b.leg_g_in is None and b.leg_d_in is None]
-    assert wall_u, inlet
-    assert all(str(b.bend_type) != "17" for b in wall_u)
+    wall = [b for b in rows if b.source_rule == f"rule_{inlet.lower()}_wall_bars" and (b.shape or "") == "U"]
+    assert wall, inlet
+    assert all(str(b.bend_type) == "17" for b in wall)
 
 
 def test_rectangular_cage_braces_keep_their_bend_type():

@@ -7,6 +7,9 @@ interface Props {
   values: FormState
   onChange: (name: string, value: FormValue) => void
   layout?: TemplateLayout
+  /** Fields waiting for the detailer's confirmation (e.g. a Cage Callout
+   *  question): marked so a form value is never mistaken for a confirmed one. */
+  flagged?: ReadonlySet<string>
 }
 
 // Computed field (e.g. X Interior, H1). Read-only when it has no backing input;
@@ -39,6 +42,11 @@ function EditableDerivedField({ field, values, onChange }: {
   const auto = field.compute(values)
   const [buf, setBuf] = useState(auto)
   const focused = useRef(false)
+  // Only a value the user TYPED is written back. Tabbing through used to
+  // commit the box's old number on blur: a wall typo (36") left X Interior
+  // holding 4'-0", and leaving it rebuilt X Exterior as 4'-0" + 2 x 36" =
+  // 10'-0" (live, 2026-11-25).
+  const typed = useRef(false)
   useEffect(() => {
     if (!focused.current) setBuf(auto)
   }, [auto])
@@ -50,10 +58,12 @@ function EditableDerivedField({ field, values, onChange }: {
         type="text"
         placeholder={`e.g. 5'-6"`}
         value={buf}
-        onFocus={() => { focused.current = true }}
-        onChange={(e) => setBuf(e.target.value)}
+        onFocus={() => { focused.current = true; typed.current = false; setBuf(auto) }}
+        onChange={(e) => { typed.current = true; setBuf(e.target.value) }}
         onBlur={(e) => {
           focused.current = false
+          if (!typed.current) { setBuf(auto); return }
+          typed.current = false
           onChange(field.field!, field.toField!(e.target.value, values))
         }}
       />
@@ -146,12 +156,13 @@ function splitLabel(label: string, dropUnit: boolean): { name: string; aside: st
 
 // Render the right control for each field type. Values are kept as strings
 // (or booleans for checkboxes); the API + engine handle casting/validation.
-function Field({ field, value, onChange, label, aside: asideOverride }: {
+function Field({ field, value, onChange, label, aside: asideOverride, flagged = false }: {
   field: InputField
   value: FormValue
   onChange: (v: FormValue) => void
   label?: string
   aside?: string
+  flagged?: boolean
 }) {
   const id = `f_${field.name}`
   const kind = valueKind(field)
@@ -224,10 +235,11 @@ function Field({ field, value, onChange, label, aside: asideOverride }: {
   }
 
   return (
-    <div className={`field ${isBool ? 'field-inline' : ''}`} data-kind={kind}>
+    <div className={`field ${isBool ? 'field-inline' : ''}${flagged ? ' needs-confirm' : ''}`} data-kind={kind}>
       <label htmlFor={id} title={field.hint || undefined}>
         <EngineeringLabel label={shown} />
         {aside && <small className="field-aside">{aside}</small>}
+        {flagged && <small className="field-flag">to confirm</small>}
       </label>
       {unit ? (
         <span className="field-value">
@@ -241,21 +253,30 @@ function Field({ field, value, onChange, label, aside: asideOverride }: {
   )
 }
 
-export default function DynamicForm({ fields, values, onChange, layout }: Props) {
+export default function DynamicForm({ fields, values, onChange, layout, flagged }: Props) {
   const byName = new Map(fields.map((f) => [f.name, f]))
 
   const renderSections = (items: { field: InputField; label?: string; aside?: string; derived?: DerivedField; group: string; key: string }[]) => {
-    const geometry = items.filter((item) => item.derived || propertySection(item.field, item.group) === 'geometry')
-    const configuration = items.filter((item) => !item.derived && propertySection(item.field, item.group) === 'configuration')
+    // A field the schema groups as "Additional Configuration" gets its own
+    // section after Configuration (presentation only; the API sets the group).
+    const isAdditional = (item: (typeof items)[number]) =>
+      !item.derived && /^additional configuration$/i.test(item.group)
+    const geometry = items.filter((item) => !isAdditional(item)
+      && (item.derived || propertySection(item.field, item.group) === 'geometry'))
+    const configuration = items.filter((item) => !isAdditional(item) && !item.derived
+      && propertySection(item.field, item.group) === 'configuration')
+    const additional = items.filter(isAdditional)
     const renderItem = (item: (typeof items)[number]) => item.derived
       ? <DerivedFieldView key={item.key} field={item.derived} values={values} onChange={onChange} />
       : <Field key={item.key} field={item.field} label={item.label} aside={item.aside}
+          flagged={flagged?.has(item.field.name) ?? false}
           value={values[item.field.name] ?? ''} onChange={(v) => onChange(item.field.name, v)} />
     return ([
       ['Geometry', geometry],
       ['Configuration', configuration],
+      ['Additional Configuration', additional],
     ] as const).filter(([, sectionItems]) => sectionItems.length > 0).map(([name, sectionItems]) => (
-      <div key={name} className={`form-group form-group--${name.toLowerCase()}`}>
+      <div key={name} className={`form-group form-group--${name.toLowerCase().replace(/\s+/g, '-')}`}>
         <div className="form-group-label">{name}</div>
         <div className="form-grid">{sectionItems.map(renderItem)}</div>
       </div>
@@ -271,6 +292,9 @@ export default function DynamicForm({ fields, values, onChange, layout }: Props)
           return field ? [{ field, group: g.name, key: item }] : []
         }
         if ('kind' in item) {
+          // A derived field edits/reads a real input; without that input in
+          // the schema it would show a blank box that drives nothing.
+          if (item.field && !byName.has(item.field)) return []
           // A derived field is dimensional by definition in the current layout
           // contract; the placeholder field is used only for section typing.
           return [{ field: fields[0], derived: item, group: g.name, key: `d-${g.name}-${i}` }]
@@ -279,6 +303,13 @@ export default function DynamicForm({ fields, values, onChange, layout }: Props)
         return field ? [{ field, label: item.label, aside: item.aside, group: g.name, key: item.field }] : []
       }),
     )
+    // A layout never hides an input: any schema field it does not place (a new
+    // engine input the layout predates) still renders, after the laid-out ones.
+    const placed = new Set(layout.flatMap((g) => g.items.flatMap((item) =>
+      typeof item === 'string' ? [item] : 'kind' in item ? [] : [item.field])))
+    for (const field of fields) {
+      if (!placed.has(field.name)) items.push({ field, group: 'More', key: field.name })
+    }
     return (
       <div className="dynamic-form">{renderSections(items)}</div>
     )

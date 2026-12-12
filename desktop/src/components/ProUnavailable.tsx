@@ -10,7 +10,7 @@ export default function ProUnavailable({ title }: { title: string }) {
   return (
     <div className="alert error">
       <p style={{ margin: '0 0 6px' }}>
-        <b>{title} can't load.</b> The CnstructPRO backend at <code>{PRO_BASE}</code> isn't
+        <b>{title} can't load.</b> The Takeoff backend at <code>{PRO_BASE}</code> isn't
         reachable, so no edits can be shown (the counts above are not real zeros).
       </p>
       <p className="dim" style={{ margin: '0 0 6px' }}>

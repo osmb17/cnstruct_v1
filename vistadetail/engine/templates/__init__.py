@@ -14,6 +14,7 @@ from vistadetail.engine.templates.cage import TEMPLATE as CAGE
 from vistadetail.engine.templates.rectangular_cage import TEMPLATE as RECT_CAGE
 from vistadetail.engine.templates.catch_basin import TEMPLATE as CATCH_BASIN
 from vistadetail.engine.templates.collar import TEMPLATE as COLLAR
+from vistadetail.engine.templates.rect_collar import TEMPLATE as RECT_COLLAR
 from vistadetail.engine.templates.slab_on_grade import TEMPLATE as SLAB_ON_GRADE
 from vistadetail.engine.templates.pipe_encasement import TEMPLATE as PIPE_ENCASEMENT
 from vistadetail.engine.templates.g2_expanded_inlet import TEMPLATE as G2_EXPANDED_INLET
@@ -30,6 +31,19 @@ from vistadetail.engine.templates.gt2_inlet import TEMPLATE as GT2_INLET
 from vistadetail.engine.templates.gt3_inlet import TEMPLATE as GT3_INLET
 from vistadetail.engine.templates.go_inlet import TEMPLATE as GO_INLET
 from vistadetail.engine.templates.gdo_inlet import TEMPLATE as GDO_INLET
+from vistadetail.engine.templates.gdo_inlet_top import TEMPLATE as GDO_INLET_TOP
+from vistadetail.engine.templates.go_inlet_top import TEMPLATE as GO_INLET_TOP
+from vistadetail.engine.templates.os_inlet_top import TEMPLATE as OS_INLET_TOP
+from vistadetail.engine.templates.g1_inlet_top import TEMPLATE as G1_INLET_TOP
+from vistadetail.engine.templates.g3_inlet_top import TEMPLATE as G3_INLET_TOP
+from vistadetail.engine.templates.g5_inlet_top import TEMPLATE as G5_INLET_TOP
+from vistadetail.engine.templates.g6_inlet_top import TEMPLATE as G6_INLET_TOP
+from vistadetail.engine.templates.gt1_inlet_top import TEMPLATE as GT1_INLET_TOP
+from vistadetail.engine.templates.gt2_inlet_top import TEMPLATE as GT2_INLET_TOP
+from vistadetail.engine.templates.gt3_inlet_top import TEMPLATE as GT3_INLET_TOP
+from vistadetail.engine.templates.gt4_inlet_top import TEMPLATE as GT4_INLET_TOP
+from vistadetail.engine.templates.ol_inlet_top import TEMPLATE as OL_INLET_TOP
+from vistadetail.engine.templates.gol_inlet_top import TEMPLATE as GOL_INLET_TOP
 from vistadetail.engine.templates.os_inlet import TEMPLATE as OS_INLET
 from vistadetail.engine.templates.ol_inlet import TEMPLATE as OL_INLET
 from vistadetail.engine.templates.gol_inlet import TEMPLATE as GOL_INLET
@@ -48,6 +62,20 @@ TEMPLATE_REGISTRY: dict = {
     GT3_INLET.name:              GT3_INLET,
     GO_INLET.name:               GO_INLET,
     GDO_INLET.name:              GDO_INLET,
+    # DRAFT — tops by themselves; no barlist yet (every row review-flagged)
+    GDO_INLET_TOP.name:          GDO_INLET_TOP,
+    GO_INLET_TOP.name:           GO_INLET_TOP,
+    OS_INLET_TOP.name:           OS_INLET_TOP,
+    G1_INLET_TOP.name:           G1_INLET_TOP,
+    G3_INLET_TOP.name:           G3_INLET_TOP,
+    G5_INLET_TOP.name:           G5_INLET_TOP,
+    G6_INLET_TOP.name:           G6_INLET_TOP,
+    GT1_INLET_TOP.name:          GT1_INLET_TOP,
+    GT2_INLET_TOP.name:          GT2_INLET_TOP,
+    GT3_INLET_TOP.name:          GT3_INLET_TOP,
+    GT4_INLET_TOP.name:          GT4_INLET_TOP,
+    OL_INLET_TOP.name:           OL_INLET_TOP,
+    GOL_INLET_TOP.name:          GOL_INLET_TOP,
     OS_INLET.name:               OS_INLET,
     OL_INLET.name:               OL_INLET,
     GOL_INLET.name:              GOL_INLET,
@@ -58,6 +86,7 @@ TEMPLATE_REGISTRY: dict = {
     # ── Junction & Pipe ───────────────────────────────────────────────────────
     JUNCTION_STRUCTURE.name:     JUNCTION_STRUCTURE,
     COLLAR.name:                 COLLAR,
+    RECT_COLLAR.name:            RECT_COLLAR,
     PIPE_ENCASEMENT.name:        PIPE_ENCASEMENT,
     # ── Culverts & Walls ──────────────────────────────────────────────────────
     BOX_CULVERT.name:            BOX_CULVERT,
@@ -158,6 +187,33 @@ PLAN_INDEX: dict[str, dict[str, list[str]]] = {
     "GDO Inlet":              {"plans": ["D72E", "D73E"],
                                "terms": ["GDO", "grate double opening",
                                          "gutter inlet", "Type 24 grate"]},
+    "GO Inlet Top":           {"plans": ["D72E"],
+                               "terms": ["GO top", "inlet top", "grate opening"]},
+    "OS Inlet Top":           {"plans": ["D72A"],
+                               "terms": ["OS top", "inlet top", "opening inlet"]},
+    "GDO Inlet Top":          {"plans": ["D72E"],
+                               "terms": ["GDO top", "inlet top",
+                                         "grate double opening"]},
+    "G1 Inlet Top":            {"plans": ["D72B"],
+                               "terms": ["G1 top", "inlet top"]},
+    "G3 Inlet Top":            {"plans": ["D72B"],
+                               "terms": ["G3 top", "inlet top"]},
+    "G5 Inlet Top":            {"plans": ["D72B"],
+                               "terms": ["G5 top", "inlet top"]},
+    "G6 Inlet Top":            {"plans": ["D72B"],
+                               "terms": ["G6 top", "inlet top"]},
+    "GT1 Inlet Top":           {"plans": ["D72D"],
+                               "terms": ["GT1 top", "inlet top", "grate top"]},
+    "GT2 Inlet Top":           {"plans": ["D72D"],
+                               "terms": ["GT2 top", "inlet top", "grate top"]},
+    "GT3 Inlet Top":           {"plans": ["D72D"],
+                               "terms": ["GT3 top", "inlet top", "grate top"]},
+    "GT4 Inlet Top":           {"plans": ["D72D"],
+                               "terms": ["GT4 top", "inlet top", "grate top"]},
+    "OL Inlet Top":            {"plans": ["D72A"],
+                               "terms": ["OL top", "inlet top"]},
+    "GOL Inlet Top":           {"plans": ["D72A"],
+                               "terms": ["GOL top", "inlet top"]},
     "GT3 Inlet":              {"plans": ["D72D", "D73D"],
                                "terms": ["GT3", "grate top", "gutter inlet",
                                          "gutter depression"]},
@@ -174,6 +230,7 @@ PLAN_INDEX: dict[str, dict[str, list[str]]] = {
     "Junction Structure":     {"plans": ["D91A", "D91B"], "terms": ["junction", "JS", "manhole box"]},
     "Box Culvert Wingwall":   {"plans": ["D84", "D85"], "terms": ["wingwall", "WW", "flared wall"]},
     "Concrete Pipe Collar":   {"plans": [], "terms": ["collar", "pipe collar"]},
+    "Rectangular Concrete Collar (Draft)": {"plans": [], "terms": ["rectangular collar", "collar block", "concrete collar"]},
     "Pipe Encasement":        {"plans": [], "terms": ["encasement", "concrete cap", "pipe cap"]},
     "Retaining Wall Type 1":  {"plans": ["B3-1A", "B3-1B", "B3-1C"],
                                "terms": ["retaining wall", "RW", "type 1", "cantilever wall"]},

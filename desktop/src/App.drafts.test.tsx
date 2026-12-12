@@ -175,12 +175,13 @@ beforeAll(() => {
 const JOB = (project: string, jobNo: string, x: string) => ({
   template: SCHEMA.name,
   inputs: { x_ext_ft: x, y_ext_ft: '4', wall_thick_in: '9', grate_type: '24' },
-  job_info: { Project: project, 'Job #': jobNo, Detailer: 'D' },
+  // The API always returns Unit in job_info ('' when none was typed).
+  job_info: { Project: project, 'Job #': jobNo, Detailer: 'D', Unit: '' },
 })
 const SAVED = [
-  { id: 1, template: SCHEMA.name, project: 'Project A', job_number: '4521', detailer: 'D',
+  { id: 1, template: SCHEMA.name, project: 'Project A', job_number: '4521', detailer: 'D', unit: '',
     created_at: '2026-10-15 09:00', mark_count: 1, total_bars: 1, total_weight_lb: 1 },
-  { id: 2, template: SCHEMA.name, project: 'Project B', job_number: '4522', detailer: 'D',
+  { id: 2, template: SCHEMA.name, project: 'Project B', job_number: '4522', detailer: 'D', unit: '',
     created_at: '2026-10-14 09:00', mark_count: 1, total_bars: 1, total_weight_lb: 1 },
 ]
 
@@ -230,7 +231,16 @@ function leavePage() {
   act2(() => { window.dispatchEvent(new Event('pagehide')) })
   cleanup()
 }
-const banner = () => screen.findByRole('region', { name: 'Unsaved drafts' })
+// Unfinished work is listed on the History page, not asked about above the workspace.
+const banner = async () => {
+  if (!screen.queryByRole('region', { name: 'Unsaved drafts' })) {
+    // Desktop reaches History through the clock menu; a phone has one Jobs button.
+    const open = await screen.findByRole('button', { name: /^(Recent jobs|Jobs and history)$/ })
+    fireEvent.click(open)
+    if (open.getAttribute('aria-label') === 'Recent jobs') fireEvent.click(await screen.findByRole('menuitem', { name: /All history/ }))
+  }
+  return screen.findByRole('region', { name: 'Unsaved drafts' })
+}
 async function generateNow() {
   fireEvent.click(screen.getByRole('button', { name: /generate detail/i }))
   await screen.findByRole('button', { name: /edit dimensions/i })
@@ -388,7 +398,7 @@ describe('Classic draft recovery', () => {
     await waitForDraft(d => d.result?.source_run_id === 'run-old')             // still kept
   })
 
-  it('keeps the recovery strip usable while the Caltrans table picker is open', async () => {
+  it('restores unfinished work from Saved Jobs while the Caltrans table picker is open', async () => {
     seed({ key: 'new-pick', baseRunId: null, baseSavedAt: null, job: { detailer: '', project: 'Picker job', jobNo: '' } })
     api.fetchStandardTable.mockResolvedValue({ template: SCHEMA.name, title: 'Caltrans D80 test table', note: '',
       axes: [{ key: 'span', label: 'Span', field: 'x_ext_ft', fmt: 'str' }], rows: [{ key: 'r1', label: 'Bars' }],
@@ -397,10 +407,30 @@ describe('Classic draft recovery', () => {
     expect(await screen.findByRole('heading', { name: 'Caltrans D80 test table' })).toBeTruthy()   // picker open
     const b = await banner()
     expect(b.textContent).toMatch(/Picker job/)
-    expect(document.documentElement.style.getPropertyValue('--cn-draft-banner-bottom')).toMatch(/px$/)
+    // Nothing is asked above the workspace, so no strip reserves room there.
+    expect(screen.queryByRole('region', { name: 'Draft notices' })).toBeNull()
     fireEvent.click(within(b).getByRole('button', { name: 'Restore' }))
     await waitFor(() => expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Picker job'))
     expect(screen.queryByRole('heading', { name: 'Caltrans D80 test table' })).toBeNull()       // picker closed by restore
+  })
+
+  it('on a phone, loading the drawing views never scrolls the page past the draft strip', async () => {
+    api.phone = true
+    seed({ key: 'new-phone', baseRunId: null, baseSavedAt: null, job: { detailer: '', project: 'Phone job', jobNo: '' } })
+    api.fetchStandardTable.mockResolvedValue({ template: SCHEMA.name, title: 'Caltrans D80 test table', note: '',
+      axes: [{ key: 'span', label: 'Span', field: 'x_ext_ft', fmt: 'str' }], rows: [{ key: 'r1', label: 'Bars' }],
+      columns: [{ span: 4, values: { r1: '#5' } }] })
+    api.fetchDiagram.mockResolvedValue([...VIEWS, { name: 'Isometric', image: PNG }])   // two views: the strip shows
+    const pageScroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    await mountApp()
+    await screen.findByRole('heading', { name: 'Caltrans D80 test table' })
+    await waitFor(() => expect(document.querySelector('.m-view.is-active')).toBeTruthy())
+    // The strip scrolls sideways itself; scrollIntoView (which also moves the
+    // page to reach a strip below the fold) is never used for it.
+    const intoView = vi.mocked(Element.prototype.scrollIntoView)
+    expect(intoView.mock.contexts.some(el => (el as Element).classList?.contains('m-view'))).toBe(false)
+    expect(pageScroll).not.toHaveBeenCalled()
+    expect((await banner()).textContent).toMatch(/Phone job/)
   })
 })
 

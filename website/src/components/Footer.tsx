@@ -5,17 +5,18 @@ const COLUMNS: { heading: string; links: { href: string; label: string }[] }[] =
   {
     heading: "Product",
     links: [
-      { href: "#product", label: "Overview" },
-      { href: "#how", label: "How it works" },
-      { href: "#structures", label: "Structures" },
-      { href: "#why", label: "Why CNSTRUCT" },
+      { href: "/#product", label: "Overview" },
+      { href: "/#how", label: "How it works" },
+      { href: "/#structures", label: "Structures" },
+      { href: "/#why", label: "Why CNSTRUCT" },
     ],
   },
   {
     heading: "Company",
     links: [
-      { href: "#investors", label: "For investors" },
+      { href: "/#investors", label: "For investors" },
       { href: `mailto:${SITE.contactEmail}`, label: "Contact" },
+      { href: "/privacy", label: "Privacy" },
     ],
   },
   {

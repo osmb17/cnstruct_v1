@@ -119,7 +119,7 @@ export function BidSearchButton({ isAdmin, compact, onOpen }: { isAdmin: boolean
 export default function BidSearchPanel({ onClose }: { onClose: () => void }) {
   const [filter, setFilter] = useState<ReviewFilter>('all')
   const [county, setCounty] = useState('')
-  const [sort, setSort] = useState<SortKey>('relevance')
+  const [sort, setSort] = useState<SortKey>('value')
   const [reload, setReload] = useState(0)
   const [data, setData] = useState<OpportunityList | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -177,11 +177,20 @@ export default function BidSearchPanel({ onClose }: { onClose: () => void }) {
         </label>
         <label>Sort{' '}
           <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-            <option value="relevance">Relevance</option>
+            <option value="value">Biggest rebar job</option>
+            <option value="relevance">Priority</option>
             <option value="deadline">Date</option>
           </select>
         </label>
       </div>
+      {data && (
+        <p className="vb-muted vb-collected" data-testid="vb-collected">
+          {data.last_collected_at
+            ? `Last collected ${data.last_collected_at.slice(0, 10)}. Refreshes about once a day: Caltrans lists and PlanetBids alert emails.`
+            : 'Never collected.'}
+          {sort === 'value' && ' Ranked by published rebar tonnage, then structural concrete: a size ranking, not a profit figure.'}
+        </p>
+      )}
       {error && <p className="vb-error" role="alert">{error}</p>}
       {!data && !error && <p className="vb-muted">Loading…</p>}
       {data && opps.length === 0 && <p className="vb-muted">No opportunities in this view.</p>}

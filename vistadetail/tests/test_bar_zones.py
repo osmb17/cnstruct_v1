@@ -24,13 +24,27 @@ from web.bar_zones import BAR_ZONES, ZONE_LABELS, zone_for
 # would only exercise a slice of the table.
 VARIANTS: dict[str, list[dict]] = {
     "G Inlet": [{"inlet_type": t} for t in ("G1", "G3", "G4", "G5", "G6")],
+    # H 4'-12' Case 1 runs the shop-sheet rules; a 14' wall with e-bars on
+    # still exercises the table model; 4' splits zone 1 / 2 sizes and 12'
+    # brings the 4th spreader.
+    "Retaining Wall Type 1": [{}, {"design_h_ft": "4"}, {"design_h_ft": "12"},
+                              {"design_h_ft": "14", "e_bars": "yes"}],
     # A/B/C share one rule family, D and E each have their own, so all three
     # have to render or two thirds of the table goes unchecked.
-    "Box Culvert Wingwall": [{"wingwall_type": t} for t in ("A", "B", "C", "D", "E")],
+    "Box Culvert Wingwall": [{"wingwall_type": t} for t in ("A", "B", "C", "D", "E")] + [
+        # Type E at the table's top: the most step-cut groups each family
+        # reaches (11 k/e, 10 V/n; 10 m for a multiple box).
+        {"wingwall_type": "E", "wall_height_ft": 14.0, "wall_length_ft": 24.0},
+        {"wingwall_type": "E", "wall_height_ft": 14.0, "wall_length_ft": 20.0},
+        {"wingwall_type": "E", "wall_height_ft": 14.0, "wall_length_ft": 20.0,
+         "box_config": "Multiple"}],
     # Pipe bars only exist once a pipe is asked for, so the default barlist
     # never exercised them and PB1/PB2 sat undeclared.
     "G2 Inlet": [{}, {"num_pipes": 1}],
     "G2 Expanded Inlet": [{}, {"num_pipes": 1}],
+    # The OL pipe-opening bars (PO/PH) only exist once a pipe diameter is set.
+    "OL Inlet": [{}, {"pipe_dia_in": 30}],
+    "GOL Inlet": [{}, {"pipe_dia_in": 30}],
     # X == Y merges the X/Y horizontals into H1/H3; a non-square box (Ds 8 J
     # plan, 5'-8" x 6'-1") is what emits H2/H4.
     "G2 Expanded Inlet Top": [{}, {"y_dim_ft": 73 / 12}],
@@ -38,6 +52,13 @@ VARIANTS: dict[str, list[dict]] = {
     # pipe is asked for, so the default barlist never emitted them and the
     # pipe_opening_lateral zones read as stale.
     "Junction Structure": [{}, {"side_pipe_dia_in": "24"}],
+    # The DRAFT tops emit their vertical row only once a lap into the
+    # existing box is entered (never assumed).
+    "GO Inlet Top":  [{}, {"vert_lap_in": 24}],
+    "GDO Inlet Top": [{}, {"vert_lap_in": 24}],
+    "OS Inlet Top":  [{}, {"vert_lap_in": 24}],
+    **{f"{g} Inlet Top": [{}, {"vert_lap_in": 24}]
+       for g in ("G1", "G3", "G5", "G6", "GT1", "GT2", "GT3", "GT4", "OL", "GOL")},
 }
 
 
