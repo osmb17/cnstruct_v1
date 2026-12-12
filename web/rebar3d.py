@@ -1886,8 +1886,10 @@ def _l_headwall_geometry(bars, params_raw) -> Geometry3D:
     # footing longitudinal: L-bar (turns the corner) or straight when l2=0
     for r in by_rule.get("rule_lhw_long_invert", []):
         g = BarGroup("LI-ftg", r.mark, r.size, 5, r.qty)
-        a = r.leg_a_in if r.shape == "L" else r.length_in     # main-leg (y)
-        b = r.leg_b_in if r.shape == "L" else 0.0             # return-leg (x)
+        from vistadetail.engine.bend_types import l_legs_as_written
+        # the rule's main and return legs, whatever the bend-type labelling
+        a = l_legs_as_written(r)[0] if r.shape == "L" else r.length_in   # main-leg (y)
+        b = l_legs_as_written(r)[1] if r.shape == "L" else 0.0            # return-leg (x)
         n1 = r.qty // 2
         for zi, cnt in ((3.5, n1), (F - 3.5, r.qty - n1)):
             for fx in _line(3, W - 3, max(1, cnt)):

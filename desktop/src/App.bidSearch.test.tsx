@@ -126,6 +126,11 @@ vi.mock('./api', async (importOriginal) => {
   }
 })
 
+// The job history lists Bar Entry barlists for staff; never let that reach the network here.
+vi.mock('./freestyle/freestyleApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./freestyle/freestyleApi')>()),
+  listJobs: vi.fn(async () => []),
+}))
 vi.mock('./proApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./proApi')>()
   return {
@@ -239,9 +244,15 @@ describe('Bid Search (top bar)', () => {
     bids.setReview.mockResolvedValue(undefined)
   })
 
-  it('lives in the account menu, opens the dashboard and saves a review', async () => {
+  it('opens from its icon beside Recent', async () => {
     await mountApp()
-    expect(topbar().queryByRole('button', { name: 'Bid Search' })).toBeNull()   // no box in the bar
+    expect(topbar().getByRole('button', { name: 'Front Desk' })).toBeTruthy()
+    fireEvent.click(topbar().getByRole('button', { name: 'Bid Search' }))
+    expect(await screen.findByRole('dialog', { name: 'Bid Search' })).toBeTruthy()
+  })
+
+  it('also lives in the account menu, opens the dashboard and saves a review', async () => {
+    await mountApp()
     openBidSearch()
     const dialog = await screen.findByRole('dialog', { name: 'Bid Search' })
     expect(await within(dialog).findByText('Construct maintenance station.')).toBeTruthy()
@@ -257,11 +268,11 @@ describe('Bid Search (top bar)', () => {
     openBidSearch()
     await screen.findByRole('dialog', { name: 'Bid Search' })
     expect(api.listHistory.mock.calls.length).toBe(before)          // no job-history traffic
-    expect(screen.queryByRole('heading', { name: 'Saved Jobs' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'History' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     const items = openRecent()
     expect(items.map(i => i.textContent)).toEqual([
-      expect.stringContaining('Project A'), expect.stringContaining('Project B'), 'All saved jobs…'])
+      expect.stringContaining('Project A'), expect.stringContaining('Project B'), '⋯ All history'])
   })
 
   it('stays available on phones, from the account menu', async () => {

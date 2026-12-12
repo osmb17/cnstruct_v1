@@ -109,7 +109,7 @@ existing box ghosted). Blank = H is used, with a reasoning-log warning.
 
 | Box height | Table C (G2) | Engine |
 |---|---|---|
-| <= 8'-0" | T=9", horiz #5 @ 5, vert #5 @ 5 | verts = 7-9-26 redraft (Ds 13 A): #5 @ 5, H + 6" |
+| <= 8'-0" | T=9", horiz #5 @ 5, vert #5 @ 5 | verts = 7-9-26 redraft (Ds 13 A): #5 @ 5; inside leg H + 1'-0" (2026-11-20), grate verts H + 6" |
 | 8'-0" < H <= 20'-0" | T=11", horiz #6 @ 4, vert #6 @ 4.5 | verts = Ds 8 J: #6 @ 4.5, H + 1'-0"; horizontals unchanged (#6 @ 4 top 2 ft, #5 @ 5 below) |
 
 Only the vertical row follows Table C. A 5'-8" sq / T 9" / H 5'-11" top with
@@ -139,7 +139,20 @@ Ds 8 J vertical length: Dane's barlist says 2'-10" (H + 1'-0"); his shop
 drawing callout says 505 = 10in x 2ft-8in. Waldo picked H + 1'-0" for both.
 
 Ds 13 A (7-9-26), box <= 8', still reproduces the redraft for the
-verticals, horizontals, A1/B1 9 & 9, RA quantities and hoops.
+horizontals, A1/B1 9 & 9, RA quantities and hoops, and for the size, count
+and foot of the verticals.
+
+**Inside vertical leg, 2026-11-20.** Dane's email on a short top (H = 1'-6",
+box <= 8'): "the inside verts are wrong for the expanded g2, it should be a
+2ft 6in tail if height is 1ft 6in". The sheet he was correcting printed
+0'-10" foot + 2'-0" (H + 6"). The owner chose **H + 1'-0"** for the inside
+leg in the <= 8' row, the same body the > 8' row already uses (Ds 8 J 2'-10"
+at H = 1'-10", and the 2026-09-25 verified 5'-8" top). **This departs from
+Ds 13 A, which drew 4'-6" at H = 4'-0" (H + 6").** The three H + 1'-0" sheets
+and that one H + 6" sheet do not agree on one rule, so the row keeps a review
+flag naming the date. Open with Dane: whether "tail" meant the vertical leg
+(read here) or the foot, whether 2'-6" is a minimum, and whether the grate
+verts (straight, still H + 6") should follow.
 
 Views: the Top now carries the same pages as G2 Expanded Inlet (Standard
 Plan, C-C, H-H, G-G, F-F) with bar zones routed the same way; see

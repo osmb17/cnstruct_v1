@@ -231,7 +231,16 @@ function leavePage() {
   act2(() => { window.dispatchEvent(new Event('pagehide')) })
   cleanup()
 }
-const banner = () => screen.findByRole('region', { name: 'Unsaved drafts' })
+// Unfinished work is listed on the History page, not asked about above the workspace.
+const banner = async () => {
+  if (!screen.queryByRole('region', { name: 'Unsaved drafts' })) {
+    // Desktop reaches History through the clock menu; a phone has one Jobs button.
+    const open = await screen.findByRole('button', { name: /^(Recent jobs|Jobs and history)$/ })
+    fireEvent.click(open)
+    if (open.getAttribute('aria-label') === 'Recent jobs') fireEvent.click(await screen.findByRole('menuitem', { name: /All history/ }))
+  }
+  return screen.findByRole('region', { name: 'Unsaved drafts' })
+}
 async function generateNow() {
   fireEvent.click(screen.getByRole('button', { name: /generate detail/i }))
   await screen.findByRole('button', { name: /edit dimensions/i })
@@ -389,7 +398,7 @@ describe('Classic draft recovery', () => {
     await waitForDraft(d => d.result?.source_run_id === 'run-old')             // still kept
   })
 
-  it('keeps the recovery strip usable while the Caltrans table picker is open', async () => {
+  it('restores unfinished work from Saved Jobs while the Caltrans table picker is open', async () => {
     seed({ key: 'new-pick', baseRunId: null, baseSavedAt: null, job: { detailer: '', project: 'Picker job', jobNo: '' } })
     api.fetchStandardTable.mockResolvedValue({ template: SCHEMA.name, title: 'Caltrans D80 test table', note: '',
       axes: [{ key: 'span', label: 'Span', field: 'x_ext_ft', fmt: 'str' }], rows: [{ key: 'r1', label: 'Bars' }],
@@ -398,7 +407,8 @@ describe('Classic draft recovery', () => {
     expect(await screen.findByRole('heading', { name: 'Caltrans D80 test table' })).toBeTruthy()   // picker open
     const b = await banner()
     expect(b.textContent).toMatch(/Picker job/)
-    expect(document.documentElement.style.getPropertyValue('--cn-draft-banner-bottom')).toMatch(/px$/)
+    // Nothing is asked above the workspace, so no strip reserves room there.
+    expect(screen.queryByRole('region', { name: 'Draft notices' })).toBeNull()
     fireEvent.click(within(b).getByRole('button', { name: 'Restore' }))
     await waitFor(() => expect((screen.getByPlaceholderText('Project') as HTMLInputElement).value).toBe('Picker job'))
     expect(screen.queryByRole('heading', { name: 'Caltrans D80 test table' })).toBeNull()       // picker closed by restore

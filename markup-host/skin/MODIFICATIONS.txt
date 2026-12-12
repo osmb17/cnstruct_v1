@@ -1,0 +1,23 @@
+Modifications to the Open PDF Studio web bundle (cnstruct host)
+
+Modified by cnstruct, 2026-11-22. (Update this date whenever the skin changes.)
+These changes are offered under LGPL-3.0-or-later, the licence of Open PDF Studio.
+
+What changed
+  1. index.html gets one extra <link rel="stylesheet" href="./cnstruct-skin.css"> (with an integrity hash).
+  2. cnstruct-skin.css is added. It only recolours the Default (dark) theme:
+     - the orange accent variables (--theme-*) become cnstruct blue;
+     - plain lines and plain backgrounds that were tinted orange become neutral grey;
+     - two rules that hard-code orange outside the variables are overridden:
+       .threed-notice (text colour) and .threed-activate (fill and border).
+     The other themes are not touched.
+  3. This file, MODIFICATIONS.txt, is added.
+
+Why
+  The owner chose cnstruct's colours instead of OPS's orange.
+
+Upstream source
+  Repository: https://github.com/OpenAEC-Foundation/open-pdf-studio
+  The exact release tag and commit are in bron.json in this folder.
+
+Everything else is the official release, unmodified (see MANIFEST.sha256 for the original file hashes).

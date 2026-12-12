@@ -6,7 +6,7 @@
 // asks before replacing them. The API is stubbed at its boundary.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { Bar, GenerateResult, TemplateSchema } from './types'
 import type { DiagramView } from './api'
 
@@ -165,6 +165,16 @@ async function mount() {
   await screen.findByLabelText('X -- Exterior Width (ft)')
 }
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+// A fresh barlist ends any earlier review session in an effect that runs just
+// after the result renders (App.tsx, the [resultNonce] effect). A click that
+// lands between that render and the effect is undone by it, so let React
+// finish the pending effects before opening review.
+async function openReview() {
+  const button = await screen.findByRole('button', { name: 'Review & correct' })
+  await act(async () => {})
+  fireEvent.click(button)
+  await screen.findByRole('heading', { name: 'Review & Correct' })
+}
 async function reopen() {
   fireEvent.click(within(document.querySelector('header.topbar') as HTMLElement).getByRole('button', { name: /recent/i }))
   fireEvent.click(await screen.findByRole('menuitem', { name: /Demo/ }))
@@ -179,8 +189,7 @@ describe('Phase 1A: persistent detailer-reviewed barlist', () => {
   it('Done persists the complete approved rows bound to the engine run and review session', async () => {
     await mount()
     fireEvent.click(await screen.findByRole('button', { name: /generate detail/i }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Review & correct' }))
-    await screen.findByRole('heading', { name: 'Review & Correct' })
+    await openReview()
     fireEvent.change(screen.getByLabelText('qty for 501'), { target: { value: '57' } })
     click('Save changes')
     await screen.findByText('✓ Changes saved')
@@ -192,14 +201,27 @@ describe('Phase 1A: persistent detailer-reviewed barlist', () => {
     expect(req.bars.map((b: Bar) => [b.mark, b.qty])).toEqual([['501', 57], ['S500', 15]])
   })
 
-  it('no edits: Done stores nothing', async () => {
+  it('no edits: Done approves the barlist as generated, against its own run', async () => {
+    // Owner 2026-11-21: a barlist right the first time counts as approved.
     await mount()
     fireEvent.click(await screen.findByRole('button', { name: /generate detail/i }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Review & correct' }))
-    await screen.findByRole('heading', { name: 'Review & Correct' })
+    await openReview()
     click('Done')
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Review & Correct' })).toBeNull())
-    expect(api.approveRun).not.toHaveBeenCalled()
+    await waitFor(() => expect(api.approveRun).toHaveBeenCalledTimes(1))
+    const req = api.approveRun.mock.calls[0][0]
+    expect(req.sourceRunId).toBe(RESULT.source_run_id)
+    expect(req.bars.map((b: Bar) => [b.mark, b.qty])).toEqual(RESULT.bars.map((b: Bar) => [b.mark, b.qty]))
+  })
+
+  it('no edits on an already approved barlist: Done does not approve it again', async () => {
+    await mount()
+    fireEvent.click(await screen.findByRole('button', { name: /generate detail/i }))
+    await openReview(); click('Done')
+    await waitFor(() => expect(api.approveRun).toHaveBeenCalledTimes(1))
+    await openReview(); click('Done')
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Review & Correct' })).toBeNull())
+    expect(api.approveRun).toHaveBeenCalledTimes(1)
   })
 
   it('reopen restores the approved rows and exports them against their own engine run', async () => {
@@ -287,8 +309,7 @@ describe('Phase 1A: persistent detailer-reviewed barlist', () => {
     fireEvent.click(await screen.findByRole('button', { name: /generate detail/i }))
     await waitFor(() => expect(api.saveRun).toHaveBeenCalled())
     expect(api.saveRun.mock.calls.at(-1)?.[5]).toBe(7)
-    fireEvent.click(await screen.findByRole('button', { name: 'Review & correct' }))
-    await screen.findByRole('heading', { name: 'Review & Correct' })
+    await openReview()
     fireEvent.change(screen.getByLabelText('qty for 501'), { target: { value: '57' } })
     click('Save changes')
     await screen.findByText('✓ Changes saved')

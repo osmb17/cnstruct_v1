@@ -21,19 +21,27 @@ interface Props {
   onRestore: (d: StoredDraft) => void
   onDownload: (d: StoredDraft) => void
   onDiscard: (d: StoredDraft) => void
+  /** 'notices' (above the workspace): warnings and the restore check only.
+   *  'drafts' (inside Saved Jobs): the unfinished work itself. Nothing is asked
+   *  on open any more; unfinished work waits in Saved Jobs (Dane, 2026-11-19). */
+  part?: 'notices' | 'drafts'
 }
 
 // Compact recovery strip above the Classic workspace (Phase 1E). Lists
 // unfinished work kept in this browser; never restores anything by itself.
 export default function DraftBanner({ drafts, currentJobDraft, otherTabCount, warning, onDismissWarning,
-  check, onRetryCheck, onRestore, onDownload, onDiscard }: Props) {
-  const [expanded, setExpanded] = useState(false)
+  check, onRetryCheck, onRestore, onDownload, onDiscard, part = 'notices' }: Props) {
+  const inHistory = part === 'drafts'
+  if (inHistory) { warning = null; check = null } else { drafts = []; otherTabCount = 0 }
+  const [expandedState, setExpanded] = useState(false)
+  const expanded = inHistory || expandedState
   const root = useRef<HTMLDivElement>(null)
   // Publish where the strip ends so full-screen pickers (the Caltrans table
   // picker, saved jobs) open below it instead of covering the recovery actions.
   useLayoutEffect(() => {
     const el = root.current
     const doc = document.documentElement
+    if (inHistory) return
     if (!el) { doc.style.removeProperty('--cn-draft-banner-bottom'); return }
     const publish = () => doc.style.setProperty('--cn-draft-banner-bottom', `${Math.round(el.getBoundingClientRect().bottom)}px`)
     publish()
@@ -53,7 +61,9 @@ export default function DraftBanner({ drafts, currentJobDraft, otherTabCount, wa
   if (!ordered.length && !warning && !check && !otherTabCount) return null
 
   return (
-    <div ref={root} className="draft-banner" role="region" aria-label="Unsaved drafts">
+    <div ref={root} className={'draft-banner' + (inHistory ? ' in-history' : '')} role="region"
+      aria-label={inHistory ? 'Unsaved drafts' : 'Draft notices'}>
+      {inHistory && <p className="draft-heading">Not finished</p>}
       {warning && (
         <div className="draft-line is-warning" role="alert">
           <span className="draft-text">{warning}</span>
@@ -93,9 +103,9 @@ export default function DraftBanner({ drafts, currentJobDraft, otherTabCount, wa
           </div>
         )
       })}
-      {(ordered.length > 1 || otherTabCount > 0) && (
+      {((ordered.length > 1 && !inHistory) || otherTabCount > 0) && (
         <div className="draft-line is-meta">
-          {ordered.length > 1 && (
+          {ordered.length > 1 && !inHistory && (
             <button type="button" className="draft-btn is-link" onClick={() => setExpanded(e => !e)}
               aria-expanded={expanded}>
               {expanded ? 'Show fewer' : `${ordered.length - 1} more draft${ordered.length - 1 === 1 ? '' : 's'}`}

@@ -186,3 +186,55 @@
 .fd-ai-confirm { border: 1px solid var(--cn-rule, #e3e3e3); border-radius: 6px; padding: 8px 10px; margin-top: 8px; font-size: 0.85rem; }
 .fd-ai-actions { margin-top: 8px; }
 .fd-ai-note, .fd-ai-count, .fd-ai-progress { font-size: 0.85rem; margin: 4px 0; }
+
+/* ── 2026-11-15: way home, document viewer, calmer list and readings ── */
+.fd-head { align-items: center; }
+/* The app's wordmark rules are scoped to its top bar, which Front Desk covers,
+   so the mark is styled here to match it. */
+.fd-logo { flex: none; padding: 0; border: 0; background: transparent; cursor: pointer;
+  font-family: var(--cn-font-app, system-ui); font-size: 0.86rem; font-weight: 800; letter-spacing: 0.06em;
+  color: var(--cn-ink, #1a1a1a); }
+.fd-logo:focus-visible { outline: 2px solid var(--cn-accent, #245e8f); outline-offset: 3px; }
+.fd-new { margin: 10px 12px 0; padding: 7px 10px; font: inherit; font-size: 0.82rem; text-align: left; cursor: pointer;
+  color: var(--cn-accent, #245e8f); background: none; border: 1px dashed var(--cn-rule, #c9c6bf); border-radius: 6px; }
+.fd-new:hover { border-color: var(--cn-accent, #245e8f); }
+.fd-intake[hidden] { display: none; }
+.fd-li-unnamed { font-weight: 500; color: var(--cn-ink-secondary, #4a4a4a); font-style: italic; }
+.fd-view { margin-left: 8px; padding: 1px 8px; font: inherit; font-size: 0.74rem; font-weight: 600; cursor: pointer;
+  color: var(--cn-ink, #1a1a1a); background: var(--cn-sheet, #fff); border: 1px solid var(--cn-rule, #c9c6bf); border-radius: 999px; }
+.fd-view:hover { border-color: var(--cn-ink, #1a1a1a); }
+.fd-ai-more > summary { cursor: pointer; font-size: 0.8rem; font-weight: 600; color: var(--cn-ink-secondary, #4a4a4a); padding: 4px 0; }
+.fd-ai-more[open] > summary { margin-bottom: 4px; }
+/* An open document takes the place of the sources column and that column
+   widens, so the draft and the AI reading stay fully visible beside it. */
+.fd-body:has(.fd-pdf) { grid-template-columns: 230px minmax(0, 1fr) minmax(420px, 46vw); }
+.fd-body:has(.fd-pdf) .fd-original { display: none; }
+.fd-pdf { min-height: 0; display: flex; flex-direction: column; background: var(--cn-sheet, #fff);
+  border: 1px solid var(--cn-rule, #c9c6bf); border-radius: 8px; overflow: hidden; }
+.fd-pdf-head { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--cn-rule-light, #e5e2db); }
+.fd-pdf-name { flex: 1; min-width: 0; font-size: 0.86rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fd-pdf-frame { flex: 1; width: 100%; border: 0; background: #525659; }
+
+/* Embedded (desktop): Front Desk sits under the app's top bar like any other
+   tool, so the bar and its tabs stay in reach. */
+.fd-workspace.is-embedded { top: var(--cn-topbar-bottom, 0px); z-index: 40; }
+.fd-workspace.is-embedded .fd-head { padding: 6px 20px; }
+
+/* Gmail inbox health */
+.fd-gmail-chip { font-size: 0.75rem; color: var(--cn-ink-muted, #7a7a7a); white-space: nowrap; }
+.fd-gmail-chip.is-bad { color: var(--cn-redline, #b3261e); font-weight: 600; }
+.fd-gmail-alert {
+  margin: 0; padding: 8px 20px; font-size: 0.85rem;
+  color: var(--cn-redline, #b3261e); background: color-mix(in srgb, var(--cn-redline, #b3261e) 9%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--cn-redline, #b3261e) 30%, transparent);
+}
+.fd-gmail-when { color: var(--cn-ink-muted, #7a7a7a); }
+
+/* Open job card (one job, one record) */
+.fd-job p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.fd-job .fd-link { padding: 0; }
+.fd-job-form { display: grid; gap: 8px; }
+.fd-job-form label { display: grid; gap: 2px; font-size: 0.85rem; }
+.fd-job-form input { font: inherit; padding: 4px 6px; }
+.fd-job-actions { display: flex; gap: 8px; }
+.fd-job ul { margin: 4px 0; padding-left: 18px; }

@@ -39,7 +39,7 @@ def test_hooked_both_ends_with_drawing_leg():
 
 def test_hooked_one_end_is_L():
     g1 = _rows(mat_ends=mh.END_ONE, mat_hook_leg_in=10, hook_leg_provenance=mh.PROV_DRAWING)[0]
-    assert (g1.shape, g1.bend_type, g1.leg_a_in, g1.leg_b_in, g1.leg_g_in) == ("L", "8", 10, 150, None)
+    assert (g1.shape, g1.bend_type, g1.leg_b_in, g1.leg_c_in, g1.leg_g_in) == ("L", "17", 10, 150, None)  # type 17 (owner 2026-12-08): B = short leg, C = long leg
     assert g1.length_in == 150 + 10 - bend_reduce("shape_1", "#4")
 
 
@@ -191,7 +191,7 @@ def test_rect_cage_long_hook_from_drawing():
     hooked = next(b for b in generate_barlist(t, {**base, "long_hook_in": 8}, ReasoningLogger(None))
                   if b.source_rule == "rule_rect_cage_longs")
     assert (straight.shape, straight.length_in) == ("Str", 22)
-    assert (hooked.shape, hooked.bend_type, hooked.leg_a_in, hooked.leg_b_in) == ("L", "8", 8, 22)
+    assert (hooked.shape, hooked.bend_type, hooked.leg_b_in, hooked.leg_c_in) == ("L", "17", 8, 22)  # type 17 (owner 2026-12-08): B = short leg, C = long leg
     assert hooked.length_in == 22 + 8 - bend_reduce("shape_1", "#4")
     assert "Vista rule" not in hooked.notes                               # not MAT_HOOK_LEG_FROM_EDGE_DEPTH
 

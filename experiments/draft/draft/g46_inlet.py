@@ -35,7 +35,9 @@ def build(inlet_type: str, raw: dict, bars) -> G46Geometry:
     if inlet_type not in {"G4", "G6"}:
         raise ValueError(f"{inlet_type} is not a variable-length G inlet")
     marks = {b.rule_mark for b in bars}
-    required = {"W1", "W2", "V1", "V2", "A1", "B1", "BM1", "BM2", "HP"}
+    # G6 walls are the G1/G3/G5 pattern since 2026-11-25 (TW/TL/HW/HL)
+    walls = {"TW", "TL", "HW", "HL"} if inlet_type == "G6" else {"W1", "W2"}
+    required = walls | {"V1", "V2", "A1", "B1", "BM1", "BM2", "HP"}
     missing = required - marks
     if missing:
         raise ValueError(f"{inlet_type} is missing engine marks: {sorted(missing)}")

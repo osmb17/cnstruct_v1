@@ -37,7 +37,9 @@ from __future__ import annotations
 
 import math
 
-from vistadetail.engine.hooks import bar_diameter, hook_add, min_bend_diameter
+from vistadetail.engine.hooks import (
+    bar_diameter, bend_reduce, hook_add, min_bend_diameter,
+)
 from vistadetail.engine.reasoning_logger import ReasoningLogger
 from vistadetail.engine.schema import BarRow, Params, fmt_inches
 from vistadetail.engine.wingwall_tables import lookup_case_row, select_design_h
@@ -121,6 +123,8 @@ def rule_ct_rw_stem_vert(p: Params, log: ReasoningLogger) -> list[BarRow]:
     c-bars to h2 (or full H), short-c to h1, b splice bars lapping c at h2
     (to h3/top), a splice bars lapping at h3 (to top of wall, tallest walls).
     Splice laps 35db/45db per case height threshold (2025 sheets)."""
+    if _sheet_model(p) is not None:
+        return []   # shop-sheet model owns these bars (see below)
     row = _row(p)
     case = _case_num(p)
     stem_ht = p.design_h_ft * 12.0
@@ -213,6 +217,8 @@ def rule_ct_rw_stem_vert(p: Params, log: ReasoningLogger) -> list[BarRow]:
 def rule_ct_rw_stem_horiz(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """Stem horizontal distribution ('S' bars): Zone 1 = top half, Zone 2 =
     bottom half, size/spacing exact from the case table, each face."""
+    if _sheet_model(p) is not None:
+        return []   # shop-sheet model owns these bars (see below)
     row = _row(p)
     stem_ht = p.design_h_ft * 12.0
     bar_len = p.wall_length_ft * 12.0 - 2 * _STEM_COVER
@@ -245,6 +251,8 @@ def rule_ct_rw_toe_heel(p: Params, log: ReasoningLogger) -> list[BarRow]:
       heel TOP "D" bar:      d @ S, B - 3" + 18" hook (Dane's gold formula)
       longitudinal:          #5 Tot 4 at the stem + #4/#5 @ "S" in both mats
       T9 support pins:       Cases 2/3 rows per table (Dane 2026-06-28)."""
+    if _sheet_model(p) is not None:
+        return []   # shop-sheet model owns these bars (see below)
     row = _row(p)
     case = _case_num(p)
     h = row["design_h_ft"]
@@ -322,6 +330,8 @@ def rule_ct_rw_toe_heel(p: Params, log: ReasoningLogger) -> list[BarRow]:
 def rule_ct_rw_dowels(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """Dowels at the stem-footing joint: same size/spacing as the c-bars,
     footing embed (F - cover) + 35db/45db lap by height."""
+    if _sheet_model(p) is not None:
+        return []   # shop-sheet model owns these bars (see below)
     row = _row(p)
     wall_len = p.wall_length_ft * 12.0
     S = row["S"]
@@ -387,6 +397,10 @@ def rule_ct_rw_e_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
     """e bars per 2025 B3-1A Note 5: #6 @ 10\" x 18'-0\" over 8'-0\" zones
     measured from EVERY expansion joint plus begin wall and end wall — all
     heights. For H <= 16', hook into the footing and trim to maintain cover."""
+    if str(getattr(p, "e_bars", "no")) != "yes":
+        log.step("e-bars not requested (Note 5 joints and wall ends) — "
+                 "set e-bars = yes to add them", source="CaltransRetWallRules")
+        return []
     row = _row(p)
     stem_ht = p.design_h_ft * 12.0
     n_joints = max(0, math.floor(p.wall_length_ft / 30.0))   # assumed 30' oc
@@ -420,6 +434,207 @@ def rule_ct_rw_e_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
               "+ wall ends (Note 5)",
         source_rule="rule_ct_rw_e_bars", review_flag=flag,
     )]
+
+
+# ---------------------------------------------------------------------------
+# Shop-sheet model: Case 1 (B3-1A), H = 4' to 12'
+# ---------------------------------------------------------------------------
+# Built from Dane's five handwritten B3-1A barlists (H 4/6/8/10/12, L 10/20)
+# and the c-bar dimensions an outside detailer drew for them, 2026-07-07. Dane
+# asked us to "update the barlist for the b3 1a with these dimensions"
+# (2026-07-08); owner confirmed the detailer's c-bar over the handwritten B/D values,
+# 2026-11-28. Taller walls and Cases 2/3 keep the table model above.
+
+# Design H (ft) -> c-bar (B, D, K) in inches, read off the detailer's drawing.
+_DETAILER_CBAR = {
+    4:  (49.5,   29.75, 2.0),    # B 4'-1 1/2"   D 2'-5 3/4"  K 2"
+    6:  (73.5,   30.75, 3.0),    # B 6'-1 1/2"   D 2'-6 3/4"  K 3"
+    8:  (97.75,  29.5,  4.0),    # B 8'-1 3/4"   D 2'-5 1/2"  K 4"
+    10: (121.75, 30.75, 5.0),    # B 10'-1 3/4"  D 2'-6 3/4"  K 5"
+    12: (147.75, 33.75, 6.25),   # B 12'-3 3/4"  D 2'-9 3/4"  K 6 1/4"
+}
+_CBAR_C = 15.0          # 1'-3" foot
+_CBAR_R = 9.0
+_SHEET_END_CLR = 3.0    # long bars: L - 6" (19'-6" on a 20'-0" wall)
+_STANDEE_SP = 48.0      # @ 4'-0" along the wall
+_SPREADER_LEG = 6.0
+_SHEET_REF = "Dane's B3-1A shop sheets"
+
+
+def _sheet_model(p: Params) -> dict | None:
+    """The table row when the shop-sheet model applies, else None."""
+    if _case_num(p) != 1:
+        return None
+    row = _row(p)
+    return row if row["design_h_ft"] in _DETAILER_CBAR else None
+
+
+def _spaces_plus_2(len_in: float, sp: float) -> int:
+    """Bars along a run: spaces + 2 (20'-0" @ 12 = 22, @ 11 = 24, @ 9 = 29)."""
+    return math.ceil(len_in / sp - 1e-9) + 2
+
+
+def _count_flag(p: Params) -> str:
+    # The two 10'-0" sheets count spaces + 1 (11 @ 12); the three 20'-0"
+    # sheets count spaces + 2. We use + 2 everywhere.
+    if p.wall_length_ft <= 10.0:
+        return ("count = spaces + 2; the 10'-0\" shop sheets show spaces + 1 "
+                "(11 @ 12) — confirm")
+    return ""
+
+
+def _spreader_tops(h_ft: float) -> list[float]:
+    """Spreader top widths (in) by Design H, per the sheets."""
+    if h_ft <= 6:
+        return [6.0, 7.0, 8.0]
+    if h_ft <= 10:
+        return [6.0, 8.0, 10.0]
+    return [6.0, 8.0, 10.0, 12.0]
+
+
+def rule_ct_rw_sheet_wall(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """Stem steel per the shop sheets: Type 13 c-bars (hooked into the
+    footing, no dowels), #5 @ 12 front verticals, and long bars in the wall."""
+    row = _sheet_model(p)
+    if row is None:
+        return []
+    h_row = row["design_h_ft"]
+    H = p.design_h_ft * 12.0
+    F = row["F"]
+    L = p.wall_length_ft * 12.0
+    S = row["S"]
+    cflag = _count_flag(p)
+
+    det_b, det_d, det_k = _DETAILER_CBAR[h_row]
+    B = det_b + (H - h_row * 12.0)          # Design H may run up to 6" over the row
+    O = H + F + 7.0
+    qty_c = _spaces_plus_2(L, S)
+    log.step(f"c-bar Type 13: O = H + F + 7 = {fmt_inches(O)}; B {fmt_inches(B)}, "
+             f"D {fmt_inches(det_d)}, K {fmt_inches(det_k)} (detailer's c-bar drawing); "
+             f"qty = spaces + 2 = {qty_c}", source="CaltransRetWallRules")
+    bars = [BarRow(
+        mark="CW1", size=row["c"], qty=qty_c, length_in=O,
+        shape="L13", bend_type="13",
+        leg_o_in=O, leg_b_in=B, leg_c_in=_CBAR_C, leg_d_in=det_d,
+        leg_k_in=det_k, leg_r_in=_CBAR_R,
+        notes=(f"c-bar @{S}\" oc, Type 13: O(=H {fmt_inches(H)} + F {fmt_inches(F)} "
+               f"+ 7\") = {fmt_inches(O)}; B, D, K per the B3-1A c-bar drawing; "
+               f"C = 1'-3\", R = 9\""),
+        source_rule="rule_ct_rw_sheet_wall", review_flag=cflag,
+    )]
+
+    qty_f = _spaces_plus_2(L, 12.0)
+    bars.append(BarRow(
+        mark="CW1F", size="#5", qty=qty_f, length_in=O, shape="Str",
+        notes=f"front verticals #5 @12\" oc: H + F + 7 = {fmt_inches(O)} ({_SHEET_REF})",
+        source_rule="rule_ct_rw_sheet_wall", review_flag=cflag,
+    ))
+
+    # Long bars in the wall, each face: floor(H / 18) + 3 (sheets H 6/8/10:
+    # 14, 16, 18 total). Zone 2 (bottom) takes the larger half.
+    per_face = math.floor(H / 18.0 + 1e-9) + 3
+    z1_size, z1_sp = _parse_zone(row["zone1_S"])
+    z2_size, z2_sp = _parse_zone(row["zone2_S"])
+    long_len = L - 2 * _SHEET_END_CLR
+    wall_flag = {4: "H4 sheet shows 6 #4 + 6 #5 (notes say 5 + 5) — confirm",
+                 12: "H12 sheet shows 32 long bars in the wall — confirm"}.get(h_row, "")
+    if z1_size == z2_size:
+        bars.append(BarRow(
+            mark="CW2", size=z1_size, qty=2 * per_face, length_in=long_len, shape="Str",
+            notes=(f"long in wall, zones 1 & 2 @{z1_sp}\" EF: "
+                   f"floor(H/18) + 3 = {per_face} per face"),
+            source_rule="rule_ct_rw_sheet_wall", review_flag=wall_flag,
+        ))
+    else:
+        n2 = math.ceil(per_face / 2)
+        n1 = per_face - n2
+        bars.append(BarRow(
+            mark="CW2", size=z1_size, qty=2 * n1, length_in=long_len, shape="Str",
+            notes=f"long in wall, zone 1 (top) @{z1_sp}\" EF, {n1} per face",
+            source_rule="rule_ct_rw_sheet_wall", review_flag=wall_flag,
+        ))
+        bars.append(BarRow(
+            mark="CW3", size=z2_size, qty=2 * n2, length_in=long_len, shape="Str",
+            notes=f"long in wall, zone 2 (bottom) @{z2_sp}\" EF, {n2} per face",
+            source_rule="rule_ct_rw_sheet_wall", review_flag=wall_flag,
+        ))
+    return bars
+
+
+def rule_ct_rw_sheet_footing(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """Footing steel per the shop sheets: every transverse bar @ S, straight;
+    longitudinal 2 x ceil(W / 12) + 3 (fits all five sheets)."""
+    row = _sheet_model(p)
+    if row is None:
+        return []
+    L = p.wall_length_ft * 12.0
+    S = row["S"]
+    W, B, C = row["W"], row["B"], row["C"]
+    qty = _spaces_plus_2(L, S)
+    cflag = _count_flag(p)
+    size_bot = _h_band(_BOTTOM_MAT_BANDS[1], row["design_h_ft"])
+    d_len = B - _FTG_COVER + 18.0
+    bot_len = B - _FTG_COVER - 18.0
+    toe_len = C - _FTG_COVER + 18.0
+    long_qty = 2 * math.ceil(W / 12.0 - 1e-9) + 3
+    long_len = L - 2 * _SHEET_END_CLR
+    log.step(f"Footing @{S}\": D {fmt_inches(d_len)}, bottom {fmt_inches(bot_len)}, "
+             f"toe top {fmt_inches(toe_len)} x {qty}; long {long_qty}",
+             source="CaltransRetWallRules")
+    return [
+        BarRow(mark="D", size=row["d"], qty=qty, length_in=d_len, shape="Str",
+               notes=f"D-bar, heel top transverse @{S}\": B(={fmt_inches(B)}) - 3\" + 18\" "
+                     f"= {fmt_inches(d_len)}",
+               source_rule="rule_ct_rw_sheet_footing", review_flag=cflag),
+        BarRow(mark="CW4", size=size_bot, qty=qty, length_in=bot_len, shape="Str",
+               notes=f"bottom transverse @{S}\": B(={fmt_inches(B)}) - 3\" - 18\" "
+                     f"= {fmt_inches(bot_len)}",
+               source_rule="rule_ct_rw_sheet_footing", review_flag=cflag),
+        BarRow(mark="CW4T", size=size_bot, qty=qty, length_in=toe_len, shape="Str",
+               notes=f"toe top transverse @{S}\": C(={fmt_inches(C)}) - 3\" + 18\" "
+                     f"= {fmt_inches(toe_len)}",
+               source_rule="rule_ct_rw_sheet_footing", review_flag=cflag),
+        BarRow(mark="CW6L", size=_ftg_longl_size(1, row["design_h_ft"]), qty=long_qty,
+               length_in=long_len, shape="Str",
+               notes=f"long in footing: 2 x ceil(W(={fmt_inches(W)}) / 12) + 3 = {long_qty}",
+               source_rule="rule_ct_rw_sheet_footing"),
+    ]
+
+
+def rule_ct_rw_sheet_supports(p: Params, log: ReasoningLogger) -> list[BarRow]:
+    """#4 standees @ 4'-0" (legs F - 8") and #4 wall spreaders, per the sheets."""
+    row = _sheet_model(p)
+    if row is None:
+        return []
+    L = p.wall_length_ft * 12.0
+    F, W = row["F"], row["W"]
+    stations = math.floor(L / _STANDEE_SP + 1e-9) + 1
+
+    leg = F - 8.0
+    st_qty = stations * math.floor(W / 24.0 + 1e-9)
+    st_stock = 2 * 18.0 + 2 * leg + 5.0 - bend_reduce("shape_4", "#4")
+    bars = [BarRow(
+        mark="ST", size="#4", qty=st_qty, length_in=st_stock, shape="S", bend_type="27",
+        leg_b_in=18.0, leg_c_in=leg, leg_d_in=5.0, leg_e_in=leg, leg_f_in=18.0,
+        notes=(f"standees @4'-0\": legs F - 8\" = {fmt_inches(leg)}, top 5\", feet 1'-6\"; "
+               f"{stations} along x floor(W / 2'-0\") = {math.floor(W / 24.0 + 1e-9)} across"),
+        source_rule="rule_ct_rw_sheet_supports",
+    )]
+
+    h_row = row["design_h_ft"]
+    sp_qty = stations * 2
+    for i, top in enumerate(_spreader_tops(h_row), start=1):
+        stock = 2 * _SPREADER_LEG + top - bend_reduce("shape_2", "#4")
+        bars.append(BarRow(
+            mark=f"SP{i}", size="#4", qty=sp_qty, length_in=stock,
+            shape="U", bend_type="2",
+            leg_a_in=_SPREADER_LEG, leg_b_in=top, leg_g_in=_SPREADER_LEG,
+            notes=f"wall spreader, top {fmt_inches(top)}, legs 6\" ({_SHEET_REF})",
+            source_rule="rule_ct_rw_sheet_supports",
+        ))
+    log.step(f"Standees {st_qty}, spreaders {len(_spreader_tops(h_row))} sizes x {sp_qty}",
+             source="CaltransRetWallRules")
+    return bars
 
 
 # ---------------------------------------------------------------------------

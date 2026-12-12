@@ -45,7 +45,7 @@ def generate(t=None, **inputs):
 
 def test_override_cannot_bypass_template_validation(isolated_gold):
     write_csv()
-    with pytest.raises(ValueError, match="min"):
+    with pytest.raises(ValueError, match="smallest allowed"):
         generate(height_in=-1)
 
 

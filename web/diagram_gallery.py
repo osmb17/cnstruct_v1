@@ -133,6 +133,40 @@ ISO_ON_HOLD: dict[str, str] = {
 }
 
 
+# Exports carry the sheet replays (owner, 2026-11-15: "wire up all new
+# diagrams to be able to be exported instead of the old ones"). Each entry is
+# an app-drawn 2D detail that a sheet page in the same gallery now covers in
+# full, and that carries no bar tag: the PDF drops it when that sheet page is
+# present. The app's own viewer keeps every view.
+EXPORT_SUPERSEDED: dict[str, tuple[str, str]] = {
+    "Box Culvert": ("Typical Section", "Complete Typical Section (D80)"),
+    "Double Box Culvert": ("Typical Section", "Typical Section — Live Dimensions (D81)"),
+    "G Inlet": ("2D Detail", "Standard Plan (D72B)"),
+    "GT1 Inlet": ("2D Detail", "Standard Plan (D72D)"),
+    "GT2 Inlet": ("2D Detail", "Standard Plan (D72D)"),
+}
+
+
+def export_views(template_name: str, gallery: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The gallery as the exports print it: every view, less an old 2D detail
+    whose sheet replacement is in the same gallery."""
+    old, new = EXPORT_SUPERSEDED.get(template_name, (None, None))
+    if old and any(v.get("name") == new for v in gallery):
+        return [v for v in gallery if v.get("name") != old]
+    return list(gallery)
+
+
+def export_headline(gallery: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The drawing a barlist's first page shows: the 2D detail when the
+    export keeps one, else the standard plan, else the first section, so a
+    structure drawn only by its sheets (GT3, GO, OS, OL ...) still gets one."""
+    for kind in ("detail", "plan", "section"):
+        view = next((v for v in gallery if v.get("kind") == kind and v.get("png")), None)
+        if view is not None:
+            return view
+    return None
+
+
 def _render_iso(template_name: str, params_raw: dict[str, Any]) -> bytes | None:
     """3D isometric PNG for the template + inputs, or None (no iso / render
     fail / the template's isometric is ON HOLD, see ISO_ON_HOLD)."""

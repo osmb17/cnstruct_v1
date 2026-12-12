@@ -79,7 +79,7 @@ export default function FeedbackReview({ onClose }: Props) {
       jf.push(...pro.value.jobFeedback)
     }
     setError(classic.status === 'rejected'
-      ? `Classic corrections failed to load: ${(classic.reason as Error).message}`
+      ? `Standards corrections failed to load: ${(classic.reason as Error).message}`
       : null)
     setProOffline(pro.status === 'rejected')
     setCorrections(merged)
@@ -209,7 +209,7 @@ export default function FeedbackReview({ onClose }: Props) {
         <>
         {proOffline && (
           <p className="dim gc-pro-offline">
-            CnstructPRO backend offline, so extraction (PRO) edits aren't shown.
+            Takeoff backend offline, so extraction (Takeoff) edits aren't shown.
             Classic corrections below are live.
           </p>
         )}
@@ -274,10 +274,10 @@ export default function FeedbackReview({ onClose }: Props) {
                     <span
                       className="gc-chip"
                       title={items[0].origin === 'pro'
-                        ? 'Edited in a CnstructPRO extraction'
+                        ? 'Edited in a Takeoff extraction'
                         : 'Corrected in Review & correct (classic)'}
                     >
-                      {items[0].origin === 'pro' ? 'PRO' : 'CLASSIC'}
+                      {items[0].origin === 'pro' ? 'TAKEOFF' : 'STANDARDS'}
                     </span>
                     <span className="gc-job-meta mono dim">{jobId}</span>
                     {sentiment?.low_confidence && (
@@ -339,7 +339,7 @@ export default function FeedbackReview({ onClose }: Props) {
             onClick={rebuild}
             disabled={busy || proOffline}
             title={proOffline
-              ? 'Needs the CnstructPRO backend: the corpus teaches the PDF extractor. Classic gold corrections are tracked in docs/, per convention.'
+              ? 'Needs the Takeoff backend: the corpus teaches the PDF extractor. Standards gold corrections are tracked in docs/, per convention.'
               : undefined}
           >
             {busy ? 'Working…' : 'Rebuild retrieval corpus'}

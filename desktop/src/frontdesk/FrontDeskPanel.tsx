@@ -2,11 +2,16 @@
 // order DRAFT; missing or doubtful details are flagged; an admin reviews and
 // corrects it. This screen never replies to a customer and never submits an
 // order to Pinnacle (the server has no such route for it to call).
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import HomeIcon from '../components/HomeIcon'
 import type { Draft, Item, Order, OrderSummary, SourceKind } from './frontdeskApi'
 import { editOrder, getOrder, intakeEml, intakeText, listOrders } from './frontdeskApi'
 import SourcesPane from './SourcesPane'
 import AiReadPanel from './AiReadPanel'
+import OpenJobCard from './OpenJobCard'
+import PdfViewer from './PdfViewer'
+import { GmailBanner, GmailChip, useGmailStatus } from './GmailStatusBar'
+import type { DocRef } from './docRef'
 import './frontdesk.css'
 
 const KINDS: { key: SourceKind; label: string }[] = [
@@ -76,7 +81,13 @@ function blankItem(n: number): Item {
     notes: null, raw_text: null }
 }
 
-function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => void }) {
+function ReviewPane({ order, onSaved, onOpenJob }: {
+  order: Order; onSaved: (o: Order) => void; onOpenJob?: (project: string, jobNumber: string) => void
+}) {
+  // The open document remembers its draft, so picking another draft closes it.
+  const [docFor, setDocFor] = useState<{ oid: string; doc: DocRef } | null>(null)
+  const doc = docFor && docFor.oid === order.order_id ? docFor.doc : null
+  const setDoc = (d: DocRef | null) => setDocFor(d ? { oid: order.order_id, doc: d } : null)
   const [draft, setDraft] = useState<Draft>(order.draft)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -84,7 +95,15 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
   // bend dims are typed as text; a row whose text does not read blocks saving
   const [dimsDraft, setDimsDraft] = useState<Record<number, string>>({})
   const badDims = Object.entries(dimsDraft).filter(([, t]) => parseBendDims(t) === null).map(([i]) => Number(i))
-  useEffect(() => { setDraft(order.draft); setReason(''); setError(null); setDimsDraft({}) }, [order])
+  // Start over when a DIFFERENT order object arrives (another draft, a save, a
+  // reload). Not on mount: the state above already starts from this order, and
+  // a reset landing a moment after mount would wipe an edit made in between.
+  const shown = useRef(order)
+  useEffect(() => {
+    if (shown.current === order) return
+    shown.current = order
+    setDraft(order.draft); setReason(''); setError(null); setDimsDraft({})
+  }, [order])
 
   const errors = order.issues.filter((i) => i.severity === 'error')
   // Page readings are shown in full in the AI reading panel, not repeated as flags.
@@ -207,8 +226,10 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
           {error && <p className="fd-error" role="alert">{error}</p>}
         </header>
 
-        <AiReadPanel key={order.order_id} order={order}
+        <AiReadPanel key={order.order_id} order={order} onView={setDoc}
           onChanged={() => { getOrder(order.order_id).then(onSaved).catch((e) => setError(errText(e))) }} />
+
+        <OpenJobCard key={`job-${order.order_id}`} order={order} onOpenJob={onOpenJob} />
 
         <section className="fd-card fd-flags" aria-label="Flags">
           <h4>{errors.length + reviews.length === 0 ? 'Nothing flagged'
@@ -301,19 +322,26 @@ function ReviewPane({ order, onSaved }: { order: Order; onSaved: (o: Order) => v
         </label>
       </section>
 
-      <SourcesPane key={order.order_id} order={order} />
+      <SourcesPane key={order.order_id} order={order} onView={setDoc} />
+      {doc && <PdfViewer orderId={order.order_id} doc={doc} onClose={() => setDoc(null)} />}
     </div>
   )
 }
 
 // ── intake + list ─────────────────────────────────────────────────────────────
-export default function FrontDeskPanel({ onClose }: { onClose: () => void }) {
+export default function FrontDeskPanel({ onClose, onHome, onOpenJob, embedded = false }: {
+  onClose: () => void; onHome?: () => void; embedded?: boolean
+  /** Show an order's job in Caltrans Structures (Project + Job #). */
+  onOpenJob?: (project: string, jobNumber: string) => void
+}) {
+  const [adding, setAdding] = useState(false)
   const [orders, setOrders] = useState<OrderSummary[]>([])
   const [selected, setSelected] = useState<Order | null>(null)
   const [kind, setKind] = useState<SourceKind>('email')
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const gmail = useGmailStatus()
 
   const refresh = useCallback(async () => {
     try { setOrders(await listOrders()); setError(null) } catch (e) { setError(errText(e)) }
@@ -334,15 +362,26 @@ export default function FrontDeskPanel({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fd-workspace" role="dialog" aria-label="Front Desk">
+    <div className={'fd-workspace' + (embedded ? ' is-embedded' : '')} role={embedded ? 'region' : 'dialog'} aria-label="Front Desk">
+      {/* Embedded, the app's own top bar stays above: it already carries the
+          mark, the Front Desk tab and the way to every other tool. */}
       <header className="fd-head">
-        <h2>Front Desk</h2>
+        {!embedded && (
+          <button type="button" className="logo fd-logo" onClick={onHome ?? onClose}
+            aria-label="CNSTRUCT: back to Standards" title="Back to Standards"><HomeIcon />CNSTRUCT</button>
+        )}
+        {!embedded && <h2>Front Desk</h2>}
         <span className="fd-head-note">Admin · order drafts only · nothing is sent to customers or Pinnacle</span>
-        <button type="button" className="fd-close" onClick={onClose} aria-label="Close">Close</button>
+        {gmail && <GmailChip status={gmail} />}
+        {!embedded && <button type="button" className="fd-close" onClick={onClose} aria-label="Close">Close</button>}
       </header>
+      {gmail && <GmailBanner status={gmail} />}
       <div className="fd-body">
         <aside className="fd-side" aria-label="Inbox">
-          <div className="fd-intake">
+          {orders.length > 0 && !adding && (
+            <button type="button" className="fd-new" onClick={() => setAdding(true)}>+ New draft from pasted text or .eml</button>
+          )}
+          <div className="fd-intake" hidden={orders.length > 0 && !adding}>
             <h4>New order</h4>
             <select value={kind} onChange={(e) => setKind(e.target.value as SourceKind)} aria-label="Source">
               {KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
@@ -367,12 +406,15 @@ export default function FrontDeskPanel({ onClose }: { onClose: () => void }) {
               <li key={o.order_id}>
                 <button type="button" className={selected?.order_id === o.order_id ? 'fd-on' : ''}
                   onClick={() => { getOrder(o.order_id).then(setSelected).catch((e) => setError(errText(e))) }}>
-                  <span className="fd-li-title">{o.customer || o.job || o.order_id}</span>
+                  <span className={`fd-li-title${o.customer || o.job ? '' : ' fd-li-unnamed'}`}>
+                    {o.customer || o.job || 'Customer not read yet'}
+                  </span>
                   <span className="fd-li-meta">
                     {STATUS_LABEL[o.status] ?? o.status}
                     {o.errors > 0 ? ` · ${o.errors} missing` : ''}
                     {o.reviews > 0 ? ` · ${o.reviews} to check` : ''} · {o.items} line{o.items === 1 ? '' : 's'}
                     {' · '}{o.updated_at.slice(0, 10)}
+                    {o.customer || o.job ? '' : ` · ${o.order_id.slice(-6)}`}
                   </span>
                 </button>
               </li>
@@ -380,7 +422,7 @@ export default function FrontDeskPanel({ onClose }: { onClose: () => void }) {
           </ul>
         </aside>
         {selected
-          ? <ReviewPane order={selected} onSaved={(o) => { setSelected(o); void refresh() }} />
+          ? <ReviewPane order={selected} onOpenJob={onOpenJob} onSaved={(o) => { setSelected(o); void refresh() }} />
           : <p className="fd-empty fd-placeholder">Paste an order or upload a saved email (.eml) to create a draft, or pick one from the list.</p>}
       </div>
     </div>

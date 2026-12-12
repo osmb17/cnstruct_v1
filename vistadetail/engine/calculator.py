@@ -16,7 +16,7 @@ Flow:
 from __future__ import annotations
 
 from vistadetail.engine.bend_types import (
-    dane_bend_type_review, to_dane_bend_type, type17_missing_letters, validate_bar_row_dims,
+    dane_bend_type_review, north_star_bend_review, to_dane_bend_type, type17_missing_letters, validate_bar_row_dims,
 )
 from vistadetail.engine.claude_assistant import call_claude_for_notes
 from vistadetail.engine.gold_overrides import load_gold_override
@@ -528,6 +528,17 @@ def _apply_dane_bend_types(bars: list[BarRow], log: ReasoningLogger) -> int:
     if flagged:
         log.warn(f"Bend type 17 (Dane 10-23): {len(flagged)} U-bar row(s) left as typed "
                  f"and flagged for review — {', '.join(b.mark or b.source_rule for b in flagged)}")
+    # Bends Dane's 12-06 note leaves open (retaining wall verticals and the
+    # like): the row keeps its bend and gets a review reason. Flag only.
+    open_q = []
+    for b in bars:
+        reason = north_star_bend_review(b)
+        if reason and reason not in (b.review_flag or ""):
+            b.review_flag = f"{b.review_flag} | {reason}" if b.review_flag else reason
+            open_q.append(b)
+    if open_q:
+        log.warn(f"Bend type (Dane 12-06): {len(open_q)} row(s) flagged, bend still "
+                 f"open — {', '.join(b.mark or b.source_rule for b in open_q)}")
     return len(changed)
 
 

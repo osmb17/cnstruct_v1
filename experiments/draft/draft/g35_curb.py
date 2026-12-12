@@ -15,7 +15,7 @@ from . import g1_inlet
 from .g2_inlet import G2Bar
 
 
-CURB_RISE = 12.0  # D72B rule contract: G3 curb-side vertical = H + 15, vs H + 3.
+CURB_RISE = 9.0   # G3 curb-side vertical = H + 12 (Dane 2026-11-25, was H + 15), vs H + 3.
 
 
 @dataclass(frozen=True)
@@ -39,7 +39,7 @@ def contract(inlet_type: str, bars) -> CurbContract:
         assert set(required) <= set(marks), "G3 engine contract is incomplete"
         vc, vb = marks["VC"], marks["VB"]
         if abs((l_bar_legs(vc)[0] - l_bar_legs(vb)[0]) - CURB_RISE) > 1e-6:
-            raise ValueError("G3 curb vertical must extend exactly 12 inches above VB")
+            raise ValueError(f"G3 curb vertical must extend exactly {CURB_RISE:g} inches above VB")
         return CurbContract("G3", CURB_RISE, ("VC", "CH"), "VB")
     if inlet_type == "G5":
         required = ("VB", "CH", "CS")

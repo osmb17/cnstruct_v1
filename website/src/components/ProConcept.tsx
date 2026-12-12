@@ -23,12 +23,12 @@ const STEPS = [
   {
     n: "02",
     title: "Interpret the reinforcement",
-    body: "PRO reads the callouts and dimensions and proposes values, each tied to where it was read on the sheet.",
+    body: "Takeoff reads the callouts and dimensions and proposes values, each tied to where it was read on the sheet.",
   },
   {
     n: "03",
     title: "Calculate the barlist",
-    body: "The proposed values run through the same calculation engine as CNSTRUCT Classic.",
+    body: "The proposed values run through the same calculation engine as CNSTRUCT Standards.",
   },
   {
     n: "04",
@@ -194,14 +194,14 @@ export default function ProConcept({ pro }: { pro: ProDemo }) {
       <div className="reveal relative mx-auto max-w-6xl px-5 py-20 text-white sm:px-8 sm:py-24">
         <div className="max-w-2xl">
           <span className="font-mono text-xs uppercase tracking-widest text-steel">
-            CNSTRUCT PRO
+            CNSTRUCT Takeoff
           </span>
           <h2 id="pro-heading" className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
             From engineering plans to a reviewed barlist.
           </h2>
           <p className="mt-4 text-lg text-white/65">
-            CNSTRUCT PRO starts from the engineering plans instead of typed
-            dimensions: upload a plan, let PRO interpret the reinforcement,
+            CNSTRUCT Takeoff starts from the engineering plans instead of typed
+            dimensions: upload a plan, let Takeoff interpret the reinforcement,
             calculate the barlist, and put it in front of a person for review.
             The walkthrough below shows the workflow.
           </p>
@@ -347,7 +347,7 @@ export default function ProConcept({ pro }: { pro: ProDemo }) {
                   </div>
                   <p className="mt-3 font-mono text-[0.7rem] text-white/65">
                     {pro.totalBars} bars · {pro.totalWeightLb} lb. Calculated by
-                    the CNSTRUCT Classic engine ({pro.template} template) from
+                    the CNSTRUCT Standards engine ({pro.template} template) from
                     the values on the sheet.
                   </p>
                 </div>
@@ -408,8 +408,8 @@ export default function ProConcept({ pro }: { pro: ProDemo }) {
 
         <p className="mt-4 max-w-3xl font-mono text-[0.7rem] leading-relaxed text-white/65">
           Demonstration. The sheet is drawn for this page and is not a real
-          project. The barlist shown is calculated by the CNSTRUCT Classic
-          engine from the values called out on the sheet.
+          project. The barlist shown is calculated by the CNSTRUCT Caltrans
+          Structures engine from the values called out on the sheet.
         </p>
       </div>
     </section>

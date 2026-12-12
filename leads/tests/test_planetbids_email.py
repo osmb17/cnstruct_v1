@@ -76,10 +76,10 @@ def _adapter(conf, msgs=(), recognizers=(), **kw):
 
 # -- configuration -------------------------------------------------------------
 
-def test_registered_and_disabled_by_default(conf, source):
+def test_registered_and_enabled_where_the_mailbox_is_configured(conf, source):
     assert ADAPTERS["planetbids-email"] is PlanetBidsEmailAdapter
-    assert source.verified is False
-    assert source not in conf.enabled_sources()
+    assert source.verified is True                      # the daily collector still skips it without credentials
+    assert source in conf.enabled_sources()
     # Only the opportunity-alert recognizer, built from a genuine sample.
     assert [r.__name__ for r in RECOGNIZERS] == ["recognize_opportunity_alert"]
 

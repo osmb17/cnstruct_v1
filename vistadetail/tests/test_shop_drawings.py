@@ -388,7 +388,9 @@ class TestG4SectionCC:
     the LONG walls tag (horizontals on the wall dots, verticals on the outer
     line), the slab B/A bars on the upper/lower rows, the hoop on its right
     leg, the W-dir mat bar on the floor line and the L-dir mat on the floor
-    dots. Short-wall bars are not in the cut."""
+    dots. Short-wall bars are not in the cut.
+    2026-11-25: walls #5 @ 5 and mat #5 @ 5 (Dane / D72B), so the mat
+    bars are now the S502/S503 #5 straights."""
 
     @pytest.fixture(scope="class")
     def cc(self):
@@ -413,14 +415,14 @@ class TestG4SectionCC:
         return {it["bar"].mark: it for it in page._placed}
 
     def test_only_the_exposed_families_are_tagged(self, cc):
-        assert set(cc) == {"S501", "S500", "400", "501", "503", "S401", "S400"}
+        assert set(cc) == {"S501", "S500", "400", "501", "503", "S503", "S502"}
 
     def test_each_mark_is_on_its_own_physical_target(self, cc):
         zm = bar_zones.zone_map_all("G Inlet", "Section C-C (D72B)")
         want = {"S501": ("deck", "dot"), "S500": ("gutter", "dot"),
                 "400": ("grate_level", "vline"), "501": ("wall_upper", "dot"),
-                "503": ("corner_outside", "vline"), "S401": ("floor", "dot"),
-                "S400": ("floor_across", "hline")}
+                "503": ("corner_outside", "vline"), "S503": ("floor", "dot"),
+                "S502": ("floor_across", "hline")}
         for m, (zone, kind) in want.items():
             it = cc[m]
             key = f"{it['bar'].source_rule}|{it['bar'].rule_mark}"
@@ -431,9 +433,9 @@ class TestG4SectionCC:
         from web.pdf_shopdrawings import short_note
         got = {m: short_note(it["note"], it["bar"].notes) for m, it in cc.items()}
         assert got == {"S501": "top slab B-bars @5oc", "S500": "top slab A-bars @5oc",
-                       "400": "#4 hoops @5oc", "501": "wall horiz long @12oc",
-                       "503": "wall vert long @12oc", "S400": "bottom mat W-dir @12oc",
-                       "S401": "bottom mat L-dir @12oc"}
+                       "400": "#4 hoops @5oc", "501": "wall horiz long @5oc",
+                       "503": "wall vert long @5oc", "S502": "bottom mat W-dir @5oc",
+                       "S503": "bottom mat L-dir @5oc"}
 
 
 def _g_inlet_sheet(inlet_type: str, view_key: str):
@@ -502,20 +504,23 @@ class TestG6SectionEE:
     width, so the long walls (horizontals = dots, verticals = bar line) and
     the floor mat (W-dir in the page = line, L-dir end-on = dot) tag. The
     top rectangle is the grate frame casting, not a hoop, and no top slab
-    steel is drawn: 404, S500, S501 stay off, as do the short-wall bars."""
+    steel is drawn: 402 (hoop), S500, S501 stay off, as do the short-wall bars.
+    2026-11-25: walls are the G1/G3/G5 pattern (TL #4 upper, HL #3 lower on
+    the left wall dots, V2 #3 on the right bar line), mat #4 @ 9."""
 
     @pytest.fixture(scope="class")
     def ee(self):
         return _g_inlet_sheet("G6", "E-E")
 
     def test_exactly_the_exposed_marks(self, ee):
-        assert set(ee) == {"401", "403", "S400", "S401"}
-        for off in ("404", "S500", "S501", "400", "402"):
+        assert set(ee) == {"401", "301", "303", "S400", "S401"}
+        for off in ("402", "S500", "S501", "400", "300", "302"):
             assert off not in ee
 
     def test_dot_vs_line(self, ee):
         assert ee["401"]["kind"] == "dot" and ee["S401"]["kind"] == "dot"
-        assert ee["403"]["kind"] == "vline" and ee["S400"]["kind"] == "hline"
+        assert ee["301"]["kind"] == "dot"
+        assert ee["303"]["kind"] == "vline" and ee["S400"]["kind"] == "hline"
 
     def test_mat_rows_have_distinct_targets(self, ee):
         assert abs(ee["S400"]["ax"] - ee["S401"]["ax"]) > 20
@@ -528,21 +533,23 @@ class TestG6SectionEE:
         top = max(ys)
         for m, it in ee.items():
             assert it["ay"] < top + 1                       # nothing above the wall dots
-        for m in ("401", "403"):
+        for m in ("401", "301", "303"):
             assert 0.35 < ee[m]["ay"] / top < 1.01, m       # on the walls, not the top
         floor_y = ee["S400"]["ay"]
         for m in ("S400", "S401"):
             assert abs(ee[m]["ay"] - floor_y) < 6            # on the mat, not the pipe
         zm = bar_zones.zone_map_all("G Inlet", "Section E-E (D72B)")
         zones = {zm[f"{it['bar'].source_rule}|{it['bar'].rule_mark}"][0][0] for it in ee.values()}
-        assert zones == {"wall_upper", "wall_right", "floor", "floor_across"}
+        assert zones == {"wall_upper", "wall_lower", "wall_right", "floor", "floor_across"}
         assert "grate_level" not in zones and "pipe_opening" not in zones
 
     def test_subtitles_keep_the_row_spacing(self, ee):
         from web.pdf_shopdrawings import short_note
         got = {m: short_note(it["note"], it["bar"].notes) for m, it in ee.items()}
-        assert got == {"401": "wall horiz long @12oc", "403": "wall vert long @12oc",
-                       "S400": "bottom mat W-dir @12oc", "S401": "bottom mat L-dir @12oc"}
+        assert got == {"401": "top 2'-0\" horiz @6oc",
+                       "301": "horiz below 2'-0\" @6oc",
+                       "303": "wall vert long @6oc",
+                       "S400": "bottom mat W-dir @9oc", "S401": "bottom mat L-dir @9oc"}
 
 
 class TestG3SectionBB:
@@ -934,8 +941,9 @@ class TestOSSectionAA:
         assert "@8" in rows["402"].notes and "@6" in rows["501"].notes
         # the engineering rows are the Dane-verified ones (H 6'-6", T 6")
         assert (rows["400"].qty, rows["400"].length_in) == (32, 98.0)
-        assert (rows["S500"].qty, rows["S500"].length_in) == (8, 42.0)
-        assert (rows["S501"].qty, rows["S501"].length_in) == (7, 48.0)
+        # mats: one count rule for every box inlet (owner 2026-11-26), 9 / 8
+        assert (rows["S500"].qty, rows["S500"].length_in) == (9, 42.0)
+        assert (rows["S501"].qty, rows["S501"].length_in) == (8, 48.0)
 
 
 class TestOSStandardPlan:
@@ -1012,10 +1020,11 @@ class TestGTZeroMarks:
     its own barlist."""
 
     REVIEWED = {
-        "GT1 Inlet": {"500", "501", "502", "503", "S400", "S500", "S501"},
-        "GT2 Inlet": {"400", "500", "501", "502", "S400", "S600", "S601"},
-        "GT3 Inlet": {"500", "501", "502", "503", "S500", "S501", "S502"},
-        "GT4 Inlet": {"500", "501", "502", "503", "S400", "S600", "S601"},
+        # + the 4-#6 x 4'-0" through the W6 web (owner 2026-11-25), not drawn
+        "GT1 Inlet": {"500", "501", "502", "503", "S400", "S500", "S501", "S600"},
+        "GT2 Inlet": {"400", "500", "501", "502", "S400", "S600", "S601", "S602"},
+        "GT3 Inlet": {"500", "501", "502", "503", "S500", "S501", "S502", "S600"},
+        "GT4 Inlet": {"500", "501", "502", "503", "S400", "S600", "S601", "S602"},
     }
     ALL_VIEWS = ("2D Detail", "Standard Plan (D72D)", "Section A-A (D72D)")
     # GT3 / GT4 have no 2D detail wired up
@@ -1814,8 +1823,8 @@ class TestGOLSectionGG:
         assert keys <= set(table), keys - set(table)
 
     def test_the_cut_shows_width_walls_and_the_length_mat_in_page(self):
-        # engine geometry, not a guess: "length" is the 2'-11 3/8" grate
-        # direction, which is the in-page extent of G-G
+        # engine geometry, not a guess: "length" is the grate direction,
+        # the in-page extent of G-G: 2'-11 3/8", the D72A plan (owner 2026-11-26)
         from vistadetail.engine.rules.ol_gol_inlet_rules import _GOL_BOX_L_INT
         assert _GOL_BOX_L_INT == pytest.approx(35.375)
         table = bar_zones.BAR_ZONES["GOL Inlet"]
@@ -2310,3 +2319,41 @@ class TestDoubleBoxD81Sections:
     def test_4_to_8_page_absent_over_8ft(self):
         gallery, _ = _gallery_and_pages(self.DB, span_ft="10")
         assert "Complete Typical Section, 4–8 ft (D81)" not in {v["name"] for v in gallery}
+
+
+class TestG2SectionCCShortWideBox:
+    """A short, wide G2 / G4 box squeezes the C-C wall: the lower bars fold
+    up onto the top-2'-0" rows and the page keeps one dot per pair. The dot
+    a tag points at must be the one kept (2026-11-18: the below-2'-0"
+    horizontals tag pointed at bare concrete at H 4'-0", X 7'-0")."""
+
+    CASES = [
+        ("G2 Inlet", {"wall_height_ft": 4.0, "x_dim_ft": 7.0}),
+        ("G2 Inlet", {"wall_height_ft": 3.0, "x_dim_ft": 10.0}),
+        ("G2 Inlet", {"wall_height_ft": 6.5, "x_dim_ft": 10.0}),
+        ("G2 Expanded Inlet", {"wall_height_ft": 4.0, "x_dim_ft": 7.0}),
+        ("G Inlet", {"inlet_type": "G4", "y_dim_ft": 4.0, "x_dim_ft": 7.0}),
+    ]
+
+    @staticmethod
+    def _cc(name, over, view="Section C-C (D72B)"):
+        t = TEMPLATE_REGISTRY[name]
+        raw = t.input_defaults()
+        raw.update(over)
+        gal = diagram_gallery.render_gallery(name, diagram_gallery.add_diagram_annotations(raw))
+        return next(v for v in gal if v["name"] == view)
+
+    @pytest.mark.parametrize("name, over, view", [c + ("Section C-C (D72B)",) for c in CASES] + [
+        # GOL C-C runs the same column code: its tagged dot is not the lowest
+        ("GOL Inlet", {"y_dim_ft": 3.5, "ext_length_ft": 7.0}, "Section C-C (D72A)"),
+    ])
+    def test_every_tag_lands_on_a_drawn_bar(self, name, over, view):
+        v = self._cc(name, over, view)
+        for zn, z in v["zones"].items():
+            assert _ink_near(v["png"], z), (name, over, zn)
+
+    @pytest.mark.parametrize("name, over", CASES)
+    def test_the_lower_wall_tag_stays_below_the_upper_one(self, name, over):
+        z = self._cc(name, over)["zones"]
+        assert z["wall_lower"]["x"] == pytest.approx(z["wall_upper"]["x"])
+        assert z["wall_lower"]["y"] > z["wall_upper"]["y"] + 0.05

@@ -1,9 +1,9 @@
 import { sameClassicInputs } from './lib/classicEvidence'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { UserButton } from '@clerk/clerk-react'
 import {
   fetchTemplatesReady, fetchTemplateSchema, fetchTemplateIndex, generateBarlist, fetchDiagram, DiagramSuperseded,
-  downloadExport, saveRun, approveRun, listHistory, loadHistory, deleteHistory,
+  downloadExport, saveRun, approveRun, listHistory, loadHistory, deleteHistory, assignJob,
   saveReview, listReviews, deleteReview, fetchMascot, fetchMe,
   fetchStandardTable, CAD_3D_TEMPLATES, CAD_TARGETS,
   fetchOrderLinks, createOrderLink, deleteOrderLink, fetchOrderFileBlob,
@@ -15,6 +15,11 @@ import type {
   StandardTable, TemplateIndexEntry,
 } from './api'
 import { proHealthOk, uploadProJob } from './proApi'
+import { recordCageCompletion } from './proApi'
+import type { ProCageSource, ProTemplateCard, TakeoffCardSource } from './proApi'
+import { proPageImageUrl } from './proApi'
+import TakeoffDrawingPanel from './components/TakeoffDrawingPanel'
+import { fieldLabel } from './components/EngineReviewPanel'
 import type { Bar, FormState, FormValue, GenerateResult, TemplateSchema } from './types'
 import DynamicForm from './components/DynamicForm'
 import CageCallout from './components/CageCallout'
@@ -33,8 +38,10 @@ import {
 import type { SelectorPath } from './templateGroups'
 import StructureSelector from './components/StructureSelector'
 import type { RaySeed } from './components/RayPanel'
-import HistoryPanel from './components/HistoryPanel'
+import HistoryPage from './components/HistoryPage'
 import JobPackagePanel from './components/JobPackagePanel'
+import JobUnitsPanel from './components/JobUnitsPanel'
+import HomeIcon from './components/HomeIcon'
 import JobWorkspace, { type UnsavedWork } from './components/JobWorkspace'
 import { unsavedForJob } from './lib/jobUnsaved'
 import InstanceChoice from './components/InstanceChoice'
@@ -53,10 +60,14 @@ import ArShare from './components/ArShare'
 import OrdersPanel from './components/OrdersPanel'
 import BidSearchPanel from './bids/BidSearchPanel'
 import FrontDeskPanel from './frontdesk/FrontDeskPanel'
+import FreestyleBuilder from './freestyle/FreestyleBuilder'
 import StandardTablePicker from './components/StandardTablePicker'
 import StandardRefSlice from './components/StandardRefSlice'
 import ModeSwitch, { type AppMode } from './components/ModeSwitch'
+import { toolLaunchers } from './lib/toolLaunchers'
 import CnstructPro from './components/CnstructPro'
+import { guardLeave } from './takeoff/studio/leaveGuard'
+import { ProJobToasts, useProJobs } from './components/ProJobsTray'
 import CutPlanner from './components/CutPlanner'
 import { IS_LAYOUT_PREVIEW } from './lib/runtime'
 import { formatFills, seedFormValues } from './lib/formSeed'
@@ -66,28 +77,29 @@ import {
 } from './lib/workspace'
 import ProfilePanel from './components/ProfilePanel'
 import RetainedWorkspace from './components/RetainedWorkspace'
-import { readWorkspaceRoute, writeWorkspaceRoute } from './lib/navigation'
+import { readWorkspaceRoute, writeWorkspaceRoute, readPanelRoute, pushPanelRoute } from './lib/navigation'
+import { trackHistoryDepth } from './lib/navHistory'
 import { readProJobRoute } from './lib/proJobRoute'
 import MascotIcon from './components/MascotIcon'
-import { useIsPhone } from './lib/useIsPhone'
+import { PHONE_QUERY, useIsPhone } from './lib/useIsPhone'
 import MobileBarlist from './components/mobile/MobileBarlist'
 import MobileMarkSheet from './components/mobile/MobileMarkSheet'
 import MobileJobsSheet from './components/mobile/MobileJobsSheet'
 import { EMPTY_PROFILE, fetchProfile, type Profile } from './api'
 import './App.css'
+import { gmailDown, useGmailStatus } from './frontdesk/GmailStatusBar'
 // After App.css on purpose: the phone rules win ties on equal specificity.
 import './mobile.css'
 
-const MODE_TITLES: Record<AppMode, string> = {
-  classic: 'Rebar Detail Generator',
-  pro: 'PRO: Upload & Extract',
-  cuts: 'Cut Plan: Tags to 60′ Stock',
-}
+// No subtitle next to the logo: the tool tabs already name each tool.
 
 // unit: the structure's unit name/number on the exports ("Unit 3", "G2-1").
 // Optional so drafts saved before it existed still load.
 type Job = { detailer: string; project: string; jobNo: string; unit?: string }
-type PendingRestore = { template: string; inputs: FormState; job: Job }
+// noGenerate: a partial pre-fill (a refused Takeoff cage). Form defaults fill
+// the optional fields, the given inputs win, and nothing is generated until the
+// detailer has filled the blanks and pressed Generate.
+type PendingRestore = { template: string; inputs: FormState; job: Job; noGenerate?: boolean }
 
 // Magnifier icon for the admin "Bid Search" item in the Clerk avatar menu.
 const BID_MENU_ICON = (
@@ -190,7 +202,11 @@ export default function App() {
     localStorage.setItem('cnstruct.mode', m)
   }
   function changeMode(m: AppMode) {
-    writeWorkspaceRoute({ mode: m, template: selected, selector }, 'push')
+    // Picking a tool leaves Front Desk in the same history step.
+    writeWorkspaceRoute({ mode: m, template: selected, selector }, 'push', true)
+    setShowFrontDesk(false)
+    setShowHistory(false)
+    setShowFreestyle(false); setFreestyleJob(null)
     restoreMode(m)
   }
   // Cut Plan stays mounted (hidden) once opened: the tag table is typed by
@@ -261,6 +277,30 @@ export default function App() {
     }
     setSelected(name)
     refreshDrafts()
+  }
+  // Another unit of the SAME structure starts clean (Dane, 2026-11-20): the
+  // form goes back to the structure's defaults and the previous unit's
+  // barlist, review and saved-row link are dropped from the workspace, so
+  // nothing of the unit just finished is carried into the next one. The
+  // previous unit itself is untouched: it is already saved on its own row.
+  function startCleanUnit(unit: string, project = job.project, jobNo = job.jobNo) {
+    persistRef.current()
+    classicRequest.current += 1
+    pendingRestore.current = null
+    const nextJob = { ...job, project, jobNo, unit }
+    setJob(nextJob)
+    setLoading(false); setOpeningJob(false); setError(null); setReviewNotice('')
+    setResult(null); setViews([]); setViewIdx(0); setEdited(false); setInputsOpen(true)
+    setReviewing(false); setReviewId(null); setRaySeed(null); setApproval(null)
+    setTagPinned(null); setTagHover(null); setDiagFull(false); setMarkSheet(false); setExportOpen(false)
+    lastGenInputs.current = null; setPrevInputs(null)
+    reviewDraft.current = false; reviewDraftState.current = null
+    setDraftCheck(null); setReviewSeed(null); setCurrentRunId(null)
+    const seed = variantSeed(selected)
+    const seededValues = schema ? { ...seedFormValues(schema.inputs), ...(seed ?? {}) } : {}
+    loadValues(seededValues)
+    draftMeta.current = { ...freshDraftMeta(), baseline: { template: selected, values: seededValues,
+      project, jobNo, unit } }
   }
   // Find-by-sheet search (Dane 7-14): type a Caltrans page number or unit name
   // and pick the structure without knowing our template names.
@@ -355,9 +395,13 @@ export default function App() {
     changeMode('cuts')
   }
 
-  // Job history
-  const [showHistory, setShowHistory] = useState(false)
-  const [jobPackage, setJobPackage] = useState<{ project: string; jobNumber: string } | null>(null)
+  // Job history. On a computer it is a full page and a step in the browser's
+  // history (cnPanel=history), so the browser's Back returns to where the user
+  // was; whatever was on screen stays mounted under it. A phone keeps its sheet.
+  const [showHistory, setShowHistory] = useState(() => readPanelRoute(new URL(window.location.href)) === 'history'
+    && !(typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches))
+  const [jobPackage, setJobPackage] = useState<{ project: string; jobNumber: string; ids?: number[] } | null>(null)
+  const [jobUnits, setJobUnits] = useState<{ project: string; jobNumber: string } | null>(null)
   // Generate could not be saved: several instances of this template in the job.
   const [instanceChoice, setInstanceChoice] = useState<{
     template: string; inputs: FormState; ji: Record<string, string>; res: GenerateResult } | null>(null)
@@ -383,6 +427,18 @@ export default function App() {
   const [proSeedJobId, setProSeedJobId] = useState<string | null>(
     () => readProJobRoute(new URL(window.location.href))?.job ?? null,
   )
+  // Bumped per tray request so reopening the job last seeded still reopens it.
+  const [proSeedNonce, setProSeedNonce] = useState(0)
+  function openProJob(jobId: string) {
+    // An open PDF Studio in Takeoff is asked about unsaved markups first
+    // (runs at once when none is open).
+    guardLeave(() => {
+      setProSeedJobId(jobId)
+      setProSeedNonce((n) => n + 1)
+      setShowOrders(false)
+      changeMode('pro')
+    })
+  }
 
   // Review & correct (Dane's correction flywheel): edit the generated barlist
   // against the reviewed one, store the (original, corrected, note) pairs, and
@@ -416,6 +472,10 @@ export default function App() {
   const [showReviews, setShowReviews] = useState(false)
   const [reviewEntries, setReviewEntries] = useState<ReviewSummary[]>([])
   const pendingRestore = useRef<PendingRestore | null>(null)
+  const [takeoffDrawing, setTakeoffDrawing] = useState<{ src: string; name: string; page: number } | null>(null)
+  const takeoffCardBlanks = useRef<{ template: string; fields: string[] } | null>(null)
+  // Which withheld cage the open card came from, so Generate can bank the values typed to finish it.
+  const takeoffCardSource = useRef<{ template: string; src: ProCageSource } | null>(null)
   // One-shot: skip the standard-table auto-open for the next template switch
   // (set when reopening a saved job, so the picker doesn't pop over restored inputs).
   const suppressAutoOpen = useRef(false)
@@ -427,6 +487,12 @@ export default function App() {
   // sheet, Ray loses its corner dock). Same data, same handlers, same
   // selection index; nothing here is rendered at tablet or desktop width.
   const isPhone = useIsPhone()
+  const phoneRef = useRef(isPhone)
+  useEffect(() => { phoneRef.current = isPhone })
+  // Every screen change is a counted history step (Takeoff reads the count).
+  useEffect(() => trackHistoryDepth(), [])
+  // Takeoff jobs, watched for the one job history menu and its toasts.
+  const proJobs = useProJobs(proAvailable && !isPhone, mode === 'pro')
   const [rayOpenSignal, setRayOpenSignal] = useState(0)
   // The mark sheet is for a tag tapped ON THE DRAWING, where there is no row
   // to read. A card tapped in the schedule pins its tag but keeps the sheet
@@ -466,10 +532,38 @@ export default function App() {
   // Admin tools (weekly review + bug list) live in the avatar menu; team-only.
   // Fails closed: hidden unless /api/me reports is_admin. Preview seeds true.
   const [isAdmin, setIsAdmin] = useState(IS_LAYOUT_PREVIEW)
+  // Front Desk's Gmail inbox: the avatar menu says so when it stops being read.
+  const fdGmailDown = gmailDown(useGmailStatus(isAdmin, 5 * 60_000))
   const [showFeedback, setShowFeedback] = useState(false)
   const [showBugs, setShowBugs] = useState(false)
   const [showBids, setShowBids] = useState(false)
-  const [showFrontDesk, setShowFrontDesk] = useState(false)
+  // Bar Entry is a step in the browser's history too (cnPanel=barentry), so
+  // the browser's Back / Forward step into and out of it.
+  const [showFreestyle, setShowFreestyle] = useState(() => readPanelRoute(new URL(window.location.href)) === 'barentry')
+  // A Bar Entry job to open when Bar Entry is shown from the unit list.
+  const [freestyleJob, setFreestyleJob] = useState<string | null>(null)
+  // Front Desk is a step in the browser's history (cnPanel), so Back, Forward
+  // and a refresh all agree with what is on screen.
+  const [showFrontDesk, setShowFrontDesk] = useState(() => readPanelRoute(new URL(window.location.href)) === 'frontdesk')
+  const openFrontDesk = () => { setShowFreestyle(false); setFreestyleJob(null); setShowHistory(false); pushPanelRoute('frontdesk'); setShowFrontDesk(true) }
+  // Bar Entry is a tool tab: opening it leaves Front Desk and History; any tool tab leaves it.
+  const openBarEntry = () => { setShowFrontDesk(false); setShowHistory(false); pushPanelRoute('barentry'); setShowFreestyle(true) }
+  const closeBarEntry = () => { pushPanelRoute(null); setShowFreestyle(false); setFreestyleJob(null) }
+  // Leaves whichever page (Front Desk, History) the address names.
+  const closeFrontDesk = () => { pushPanelRoute(null); setShowFrontDesk(false); setShowHistory(false) }
+  // Front Desk and Bar Entry open under the top bar, so they need to know where the bar ends.
+  const topbarRef = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const el = topbarRef.current
+    const doc = document.documentElement
+    if (!(showFrontDesk || showFreestyle || showHistory) || !el) return
+    const publish = () => doc.style.setProperty('--cn-topbar-bottom', `${Math.round(el.getBoundingClientRect().bottom)}px`)
+    publish()
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(publish) : null
+    ro?.observe(el)
+    window.addEventListener('resize', publish)
+    return () => { ro?.disconnect(); window.removeEventListener('resize', publish); doc.style.removeProperty('--cn-topbar-bottom') }
+  }, [showFrontDesk, showFreestyle, showHistory])
 
   // Only inactive workspaces live in this map. The active workspace continues
   // to use the existing state, provenance and safeguards above. Moving it in
@@ -505,7 +599,16 @@ export default function App() {
   // The listener calls the current render's handlers, never an old closure.
   const traverse = useRef<(route: ReturnType<typeof readWorkspaceRoute>) => void>(() => {})
   useEffect(() => {
-    const onPop = () => traverse.current(readWorkspaceRoute(new URL(window.location.href)))
+    const onPop = () => {
+      const url = new URL(window.location.href)
+      const panel = readPanelRoute(url)
+      // History sits over whatever was open, Front Desk included: stepping
+      // back from it must not close what is underneath.
+      setShowFrontDesk((was) => panel === 'frontdesk' || (panel === 'history' && was))
+      setShowFreestyle((was) => panel === 'barentry' || (panel === 'history' && was))
+      if (!phoneRef.current) setShowHistory(panel === 'history')
+      traverse.current(readWorkspaceRoute(url))
+    }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
@@ -609,6 +712,12 @@ export default function App() {
           ? { ...s, inputs: s.inputs.filter((f) => !(f.name in seeded)) }
           : s)
         const pr = pendingRestore.current
+        if (pr && pr.template === selected && pr.noGenerate) {
+          pendingRestore.current = null
+          loadValues({ ...seedFormValues(s.inputs), ...pr.inputs })
+          setJob(pr.job)
+          return
+        }
         if (pr && pr.template === selected) {
           pendingRestore.current = null
           loadValues(pr.inputs)
@@ -787,6 +896,17 @@ export default function App() {
   async function onGenerate() {
     if (!selected || openingJob) return
     if (calloutPending.length > 0) return
+    // A Takeoff card's missing required values: a blank here would run as the
+    // template default (e.g. a 5'-0" hole), so Generate waits for them.
+    const card = takeoffCardBlanks.current
+    if (card && card.template === selected) {
+      const blank = card.fields.filter((f) => String(values[f] ?? '').trim() === '')
+      if (blank.length) {
+        setError(`Fill in ${blank.map(fieldLabel).join(', ')} first: Takeoff could not read ${blank.length === 1 ? 'it' : 'them'} from the drawing.`)
+        return
+      }
+      takeoffCardBlanks.current = null
+    }
     if (approval && !window.confirm(
       'This structure has a reviewed barlist' + (approval.at ? ` (approved ${approval.at.slice(0, 16).replace('T', ' ')})` : '') + '.\n\n'
       + 'Generate creates a NEW engine result. Your reviewed rows will not be carried over; '
@@ -809,6 +929,16 @@ export default function App() {
       lastGenInputs.current = { ...values }
       showResult(res)
       autoSave(selected, values, jobInfo(), res)
+      // The detailer finished a cage Takeoff withheld: bank what they typed, once.
+      // Best-effort; a failed write never touches the barlist on screen.
+      const from = takeoffCardSource.current
+      if (from && from.template === selected) {
+        takeoffCardSource.current = null
+        const typed: Record<string, string> = {}
+        for (const [k, v] of Object.entries(values)) typed[k] = String(v ?? '')
+        void recordCageCompletion(from.src, typed,
+          job.detailer || profile.detailer_name || profile.business_name || 'user').catch(() => {})
+      }
     } catch (e) {
       if (identity !== classicRequest.current) return
       setError((e as Error).message)
@@ -923,10 +1053,17 @@ export default function App() {
   async function openHistory() {
     try {
       setHistoryEntries(await listHistory())
+      if (!isPhone) pushPanelRoute('history')
       setShowHistory(true)
     } catch (e) {
       setError(`Could not load history: ${(e as Error).message}`)
     }
+  }
+  // Opening a saved Standards job from the clock or the History page: Standards
+  // comes to the front and whatever page was over it is left in the same step.
+  function openSavedJob(id: number) {
+    if (mode !== 'classic' || showFrontDesk || showFreestyle || (showHistory && !isPhone)) changeMode('classic')
+    onOpenRun(id)
   }
 
   async function onOpenRun(id: number) {
@@ -1091,7 +1228,7 @@ export default function App() {
     try {
       if (!(await proHealthOk())) {
         setProAvailable(false)
-        setError('CnstructPRO backend is not reachable right now.')
+        setError('The Takeoff backend is not reachable right now.')
         return
       }
       const blob = await fetchOrderFileBlob(orderId, file.id)
@@ -1100,7 +1237,41 @@ export default function App() {
       setShowOrders(false)
       changeMode('pro')
     } catch (e) {
-      setError(`Could not send to PRO: ${(e as Error).message}`)
+      setError(`Could not send to Takeoff: ${(e as Error).message}`)
+    }
+  }
+
+  // A cage Takeoff refused, opened in Classic with what was read. Missing
+  // required values are set blank (never the template default) and named in
+  // the notice; nothing is generated here.
+  function onOpenTakeoffCard(card: ProTemplateCard, name: string, source?: TakeoffCardSource) {
+    setTakeoffDrawing(source?.page
+      ? { src: proPageImageUrl(source.jobId, source.page), name, page: source.page } : null)
+    takeoffCardSource.current = source?.cage
+      ? { template: card.template, src: { jobId: source.jobId, pageNumber: source.page, ...source.cage } }
+      : null
+    const inputs: FormState = {}
+    for (const [k, f] of Object.entries(card.fields)) inputs[k] = f.value == null ? '' : String(f.value)
+    for (const k of card.missing_required) inputs[k] = ''
+    if (!inputs.description) inputs.description = name
+    takeoffCardBlanks.current = card.missing_required.length || card.conflicts.length
+      ? { template: card.template, fields: [...card.missing_required, ...card.conflicts] } : null
+    const restoredJob: Job = { ...job }
+    const fill = card.missing_required.map(fieldLabel)
+    const conflict = card.conflicts.map(fieldLabel)
+    setReviewNotice(`Filled from Takeoff (${name}): read values only, nothing generated yet.`
+      + (fill.length ? ` Fill in: ${fill.join(', ')}.` : '')
+      + (conflict.length ? ` The drawing disagrees on: ${conflict.join(', ')}.` : ''))
+    changeMode('classic')
+    if (card.template === selected && schema) {
+      loadValues({ ...seedFormValues(schema.inputs), ...inputs })
+      setJob(restoredJob)
+      setResult(null)
+      setError(null)
+    } else {
+      pendingRestore.current = { template: card.template, inputs, job: restoredJob, noGenerate: true }
+      suppressAutoOpen.current = true
+      setSelected(card.template)
     }
   }
 
@@ -1198,7 +1369,17 @@ export default function App() {
   // Done shows the edits instead of the engine's original rows. bars is null
   // when nothing was changed, in which case we leave the result untouched
   // (avoids a needless nonce bump / Ray reset).
+  //
+  // Done with no edits approves the barlist as generated (owner 2026-11-21):
+  // a structure that was right the first time can go into a job PDF like an
+  // edited one. The engine rows are approved against their own run; the
+  // server's gates (stale runs, unknown type 17 form) apply exactly as for an edit.
   function onDoneReview(bars: Bar[] | null) {
+    if (!bars && !exportBlocked && !approval && result?.bars?.length) {
+      approveReviewed(result.bars, false)
+      setReviewing(false)
+      return
+    }
     if (bars && exportBlocked) {
       setResult((res) => (res ? { ...res, bars } : res))
       setEdited(true)
@@ -1209,9 +1390,16 @@ export default function App() {
     if (bars) {
       setResult((res) => (res ? { ...res, bars } : res))
       setEdited(true)
-      // Persist the approved rows with the saved structure, bound to the
-      // engine run they were reviewed against. The engine result itself is
-      // never overwritten.
+      approveReviewed(bars, true)
+    }
+    setReviewing(false)
+  }
+
+  /** Persist the approved rows with the saved structure, bound to the engine
+   *  run they were reviewed against. The engine result itself is never
+   *  overwritten. `edited` false = approved as generated. */
+  function approveReviewed(bars: Bar[], edited: boolean) {
+    {
       const res = result
       if (res?.source_run_id) {
         const identity = classicRequest.current
@@ -1231,12 +1419,13 @@ export default function App() {
           })
           .catch((e) => {
             if (identity === classicRequest.current) {
-              setReviewNotice(`Your reviewed rows are on screen but could not be saved with the job: ${(e as Error).message}`)
+              setReviewNotice(edited
+                ? `Your reviewed rows are on screen but could not be saved with the job: ${(e as Error).message}`
+                : `This barlist could not be approved as generated: ${(e as Error).message}`)
             }
           })
       }
     }
-    setReviewing(false)
   }
 
   // A human-edited CSV uses the same source-bound export path as every format.
@@ -1424,6 +1613,17 @@ export default function App() {
   const currentJobDraft = currentRunId != null
     ? drafts.find(d => d.draft?.key === `run-${currentRunId}`)?.storageKey ?? null : null
   const bannerDrafts = drafts
+  // Unfinished work is not asked about on open: it waits at the top of Saved
+  // Jobs, where opening one closes the list and restores it.
+  const unfinishedWork = draftUser && (bannerDrafts.length > 0 || draftOtherTabs > 0) ? (
+    <DraftBanner part="drafts" drafts={bannerDrafts} currentJobDraft={currentJobDraft} otherTabCount={draftOtherTabs}
+      warning={null} onDismissWarning={() => {}} check={null} onRetryCheck={() => {}}
+      onRestore={(d) => {
+        // Unfinished work is Standards work: bring Standards up, leaving the History page.
+        if (showHistory && !isPhone) changeMode('classic'); else setShowHistory(false)
+        void restoreDraft(d)
+      }} onDownload={downloadDraft} onDiscard={discardDraft} />
+  ) : null
   // This job's unsaved work outside the visible workspace, for the job panel
   // and the workspace bar: background workspaces of this tab, then drafts kept
   // in this browser. Read at render; the map is a ref but every switch renders.
@@ -1595,12 +1795,16 @@ export default function App() {
 
   return (
     <div className={`app mode-${mode}${isPhone ? ' is-phone' : ''}${isPhone && markSheet && tagPinned != null ? ' has-mark' : ''}`}>
-      <header className="topbar">
-        <button type="button" className="logo" onClick={goToTemplates}
+      <header className="topbar" ref={topbarRef}>
+        <button type="button" className="logo" onClick={() => { closeFrontDesk(); goToTemplates() }}
           aria-label="CNSTRUCT: back to the structure templates"
-          title="Back to the structure templates">CNSTRUCT</button>
-        <span className="title">{MODE_TITLES[mode]}</span>
-        <ModeSwitch mode={mode} onChange={changeMode} />
+          title="Back to the structure templates"><HomeIcon />CNSTRUCT</button>
+        {/* Who sees which tool is decided in lib/toolLaunchers.ts. */}
+        {/* Picking a tool leaves Front Desk: it sits under this bar like a tab. */}
+        <ModeSwitch mode={mode} onChange={changeMode}
+          launchers={toolLaunchers({ isAdmin, isPhone }, { frontDesk: openFrontDesk, barEntry: openBarEntry },
+            { frontDesk: showFrontDesk, barEntry: showFreestyle }).map((l) => (l.id === 'front-desk' && fdGmailDown
+              ? { ...l, alert: 'Gmail stopped: new emails are not coming in' } : l))} />
         {isPhone && mode === 'classic' && (
           <button type="button" className="m-jobs-btn" onClick={openHistory}
             aria-label="Jobs and history" title="Saved jobs">
@@ -1613,14 +1817,34 @@ export default function App() {
           </button>
         )}
         {company && <span className="badge" title={company}>{company}</span>}
-        {!isPhone && mode === 'classic' && (
+        {/* Bid Search sits beside Recent (owner 2026-11-15); Front Desk moved to
+            the tool launcher with the other tools (2026-11-18). Icon only,
+            desktop only: the phone bar stays one row and keeps them in the
+            account menu. The servers enforce admin again on every call. */}
+        {!isPhone && isAdmin && (
+          <>
+            <button type="button" className="recent-jobs-btn recent-jobs-icon" onClick={() => setShowBids(true)}
+              aria-label="Bid Search" title="Bid Search: public projects that may need rebar">
+              {BID_MENU_ICON}
+            </button>
+          </>
+        )}
+        {/* One job history (owner 2026-11-22): Takeoff jobs, Standards saved
+            jobs and, for staff, Bar Entry barlists, behind one clock on every
+            tab. Takeoff jobs still run on the server; their "ready" toasts show
+            whatever tab is up. */}
+        {!isPhone && (
           <RecentJobsMenu
             jobs={rankRecent(historyEntries, recentTouches)}
-            currentId={result ? currentRunId : null}
+            currentId={mode === 'classic' && result ? currentRunId : null}
             onOpenMenu={() => { listHistory().then(setHistoryEntries).catch(() => {}) }}
-            onOpenJob={onOpenRun}
-            onAllJobs={openHistory} />
+            onOpenJob={openSavedJob}
+            unfinished={draftUser ? bannerDrafts.length : 0}
+            onAllJobs={() => { if (!showHistory) void openHistory() }}
+            takeoff={proAvailable ? { state: proJobs, takeoffVisible: mode === 'pro' && !showFrontDesk && !showFreestyle && !showHistory, onOpen: openProJob } : undefined}
+            barEntry={isAdmin ? { onOpen: (id) => { setFreestyleJob(id); openBarEntry() } } : undefined} />
         )}
+        {!isPhone && proAvailable && <ProJobToasts state={proJobs} onOpen={openProJob} />}
         {/* Business Profile lives in the avatar menu. UserButton needs
             ClerkProvider; the dev layout preview renders <App/> without one,
             so it gets AccountMenu, a profile circle with the same items. */}
@@ -1653,9 +1877,9 @@ export default function App() {
               )}
               {isAdmin && (
                 <UserButton.Action
-                  label="Front Desk"
+                  label={fdGmailDown ? 'Front Desk · Gmail stopped' : 'Front Desk'}
                   labelIcon={FRONTDESK_MENU_ICON}
-                  onClick={() => setShowFrontDesk(true)}
+                  onClick={openFrontDesk}
                 />
               )}
               {isAdmin && (
@@ -1680,7 +1904,7 @@ export default function App() {
             { label: newOrders > 0 ? `Orders (${newOrders} new)` : 'Orders', onSelect: openOrders },
             { label: 'Correction log', onSelect: openReviews },
             ...(isAdmin ? [{ label: 'Bid Search', onSelect: () => setShowBids(true) }] : []),
-            ...(isAdmin ? [{ label: 'Front Desk', onSelect: () => setShowFrontDesk(true) }] : []),
+            ...(isAdmin ? [{ label: 'Front Desk', onSelect: openFrontDesk }] : []),
             ...(isAdmin ? [
               { label: 'Weekly review', onSelect: () => setShowFeedback(true) },
               { label: 'Bug list', onSelect: () => setShowBugs(true) },
@@ -1691,7 +1915,8 @@ export default function App() {
 
       {proMounted && (
         <div hidden={mode !== 'pro'} style={{ display: mode === 'pro' ? 'contents' : 'none' }}>
-          <CnstructPro seedJobId={proSeedJobId} mascot={mascot} />
+          <CnstructPro seedJobId={proSeedJobId} seedNonce={proSeedNonce} mascot={mascot}
+            active={mode === 'pro' && !showFrontDesk && !showFreestyle} onOpenCard={onOpenTakeoffCard} />
         </div>
       )}
 
@@ -1702,10 +1927,13 @@ export default function App() {
       )}
 
       {mode === 'classic' && draftUser && (
-        <DraftBanner drafts={bannerDrafts} currentJobDraft={currentJobDraft} otherTabCount={draftOtherTabs}
+        <DraftBanner part="notices" drafts={[]} otherTabCount={0}
           warning={draftWarning} onDismissWarning={() => setDraftWarning(null)}
           check={activeCheck} onRetryCheck={() => { if (result) validateRestored(result) }}
           onRestore={restoreDraft} onDownload={downloadDraft} onDiscard={discardDraft} />
+      )}
+      {mode === 'classic' && takeoffDrawing && (
+        <TakeoffDrawingPanel {...takeoffDrawing} onClose={() => setTakeoffDrawing(null)} />
       )}
       {mode === 'classic' && reviewNotice && <div className="classic-review-invalidation" role="status">
         {reviewNotice}<button onClick={() => setReviewNotice('')} aria-label="Dismiss correction notice">Dismiss</button>
@@ -1737,6 +1965,13 @@ export default function App() {
             <input placeholder="Job #" value={job.jobNo} aria-label="Job number"
               onChange={(e) => setJob({ ...job, jobNo: e.target.value })} />
           </div>
+          {selected && (result || currentRunId !== null) && (
+            <button type="button" className="job-next-unit"
+              title="Keeps Project and Job #, clears the Unit, the inputs and the barlist on screen. The unit you just finished stays saved."
+              onClick={() => startCleanUnit('')}>
+              Next unit: clean form
+            </button>
+          )}
 
           <JobWorkspace project={job.project} jobNumber={job.jobNo} template={selected}
             currentRunId={currentRunId} dirty={needsDraft} refreshKey={historyEntries}
@@ -1744,6 +1979,7 @@ export default function App() {
             onOpen={onOpenRun}
             onAddStructure={() => browseStructures({})}
             onExport={() => setJobPackage({ project: job.project, jobNumber: job.jobNo })}
+            onUnits={() => setJobUnits({ project: job.project, jobNumber: job.jobNo })}
             onRemoved={(id) => {
               setRecentTouches(forgetRecent(meId, id))
               if (currentRunId === id) setCurrentRunId(null)
@@ -1840,6 +2076,22 @@ export default function App() {
 
         </aside>
 
+        {/* The input form's handle: a tab on the edge between the form and the
+            workspace. It keeps the old button's names so nothing that looks
+            for "Edit dimensions" has to change. */}
+        {detailing && result && !isPhone && (
+          <button type="button"
+            className={'ws-edge-tab' + (inputsOpen ? ' is-open' : '')}
+            onClick={() => setInputsOpen((o) => !o)}
+            aria-expanded={inputsOpen}
+            aria-label={inputsOpen ? 'Hide dimensions' : 'Edit dimensions'}
+            title={inputsOpen ? 'Hide the input form' : 'Edit dimensions. Nothing you typed is lost while the form is folded'}>
+            <svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true">
+              <path d={inputsOpen ? 'M7 2 2 8l5 6' : 'M3 2l5 6-5 6'} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        )}
+
         {/* ── Right: the detailing workspace ───────────────────── */}
         <main className={'panel results' + (detailing ? ' is-workspace' : '')}>
           {/* Detailing state: the folded form becomes one line, and the
@@ -1869,16 +2121,20 @@ export default function App() {
                   on a phone the short one shows so all three still fit beside
                   the header instead of stacking into their own row. */}
               <div className="ws-actions">
-                <button
-                  className={'ws-edit' + (inputsOpen ? ' is-open' : '')}
-                  onClick={() => setInputsOpen((o) => !o)}
-                  aria-expanded={inputsOpen}
-                  aria-label={inputsOpen ? 'Hide dimensions' : 'Edit dimensions'}
-                  title="Reopen the input form. Nothing you typed is lost while it is folded"
-                >
-                  <span className="ws-full">{inputsOpen ? 'Hide dimensions' : 'Edit dimensions'}</span>
-                  <span className="ws-abbr">{inputsOpen ? 'Hide' : 'Edit'}</span>
-                </button>
+                {/* A phone has no left edge to hang the tab on, so the
+                    toolbar keeps the button there. */}
+                {isPhone && (
+                  <button
+                    className={'ws-edit' + (inputsOpen ? ' is-open' : '')}
+                    onClick={() => setInputsOpen((o) => !o)}
+                    aria-expanded={inputsOpen}
+                    aria-label={inputsOpen ? 'Hide dimensions' : 'Edit dimensions'}
+                    title="Reopen the input form. Nothing you typed is lost while it is folded"
+                  >
+                    <span className="ws-full">{inputsOpen ? 'Hide dimensions' : 'Edit dimensions'}</span>
+                    <span className="ws-abbr">{inputsOpen ? 'Hide' : 'Edit'}</span>
+                  </button>
+                )}
                 <div className="export-wrap" ref={exportRef}>
                   <button
                     className="btn-export-main"
@@ -2190,7 +2446,7 @@ export default function App() {
             )}
 
             {detailing && result && (
-              <section className="ws-pane ws-barlist" ref={barlistRef}>
+              <section className={`ws-pane ws-barlist${loading ? ' is-busy' : ''}`} aria-busy={loading || undefined} ref={barlistRef}>
                 {/* ReviewTable stays mounted (hidden) while review mode is off so
                     toggling out and back never wipes Dane's in-progress drafts —
                     a fresh barlist (new nonce) is what starts a fresh session. */}
@@ -2377,29 +2633,59 @@ export default function App() {
         />
       )}
 
-      {mode === 'classic' && showHistory && (isPhone ? (
+      {showHistory && (isPhone ? mode === 'classic' && (
         <MobileJobsSheet
           entries={historyEntries}
           onOpen={onOpenRun}
           onDelete={onDeleteRun}
+          unfinished={unfinishedWork}
           onClose={() => setShowHistory(false)}
         />
       ) : (
-        <HistoryPanel
+        <HistoryPage
           entries={historyEntries}
-          onOpen={onOpenRun}
+          currentId={mode === 'classic' && result ? currentRunId : null}
+          onOpen={openSavedJob}
           onDelete={onDeleteRun}
-          onPackage={(project, jobNumber) => { setShowHistory(false); setJobPackage({ project, jobNumber }) }}
-          onClose={() => setShowHistory(false)}
+          onPackage={(project, jobNumber, ids) => setJobPackage({ project, jobNumber, ids })}
+          onAssignJob={async (ids, project, jobNumber) => {
+            await assignJob(ids, project, jobNumber)
+            setHistoryEntries(await listHistory())
+          }}
+          takeoff={proAvailable ? { state: proJobs, onOpen: openProJob } : undefined}
+          barEntry={isAdmin ? { onOpen: (id) => { setFreestyleJob(id); openBarEntry() } } : undefined}
+          unfinished={unfinishedWork}
+          onClose={closeFrontDesk}
         />
       ))}
 
-      {mode === 'classic' && jobPackage && (
+      {mode === 'classic' && jobUnits && (
+        <JobUnitsPanel
+          project={jobUnits.project}
+          jobNumber={jobUnits.jobNumber}
+          detailer={job.detailer || profile.detailer_name || ''}
+          refreshKey={historyEntries}
+          onOpen={(id) => { setJobUnits(null); onOpenRun(id) }}
+          onStartUnit={(label) => {
+            // The label moves and the form starts clean. The server keeps a
+            // unit's save on that unit's own row, so the structure open now
+            // is never overwritten.
+            setJobUnits(null)
+            startCleanUnit(label, jobUnits.project, jobUnits.jobNumber)
+          }}
+          onClose={() => setJobUnits(null)}
+          // Bar Entry is Vista staff only; the Classic API checks it again.
+          onOpenBarEntry={isAdmin ? (jobId) => { setJobUnits(null); setFreestyleJob(jobId); openBarEntry() } : undefined}
+        />
+      )}
+
+      {(mode === 'classic' || showHistory) && jobPackage && (
         <JobPackagePanel
           project={jobPackage.project}
           jobNumber={jobPackage.jobNumber}
+          initialIds={jobPackage.ids}
           detailer={job.detailer || profile.detailer_name || ''}
-          onOpen={(id) => { setJobPackage(null); onOpenRun(id) }}
+          onOpen={(id) => { setJobPackage(null); openSavedJob(id) }}
           onChanged={() => { listHistory().then(setHistoryEntries).catch(() => {}) }}
           onClose={() => setJobPackage(null)}
         />
@@ -2440,7 +2726,12 @@ export default function App() {
       {showBugs && <BugList onClose={() => setShowBugs(false)} />}
       {showBids && <BidSearchPanel onClose={() => setShowBids(false)} />}
       {/* admin-only, fails closed with isAdmin; the PRO server enforces it again */}
-      {showFrontDesk && isAdmin && <FrontDeskPanel onClose={() => setShowFrontDesk(false)} />}
+      {/* admin-only while it is new; the Classic API enforces staff on every call */}
+      {showFreestyle && isAdmin && <FreestyleBuilder openJobId={freestyleJob} embedded={!isPhone}
+        onClose={closeBarEntry} />}
+      {showFrontDesk && isAdmin && <FrontDeskPanel embedded={!isPhone} onClose={closeFrontDesk}
+        onHome={() => { closeFrontDesk(); goToTemplates() }}
+        onOpenJob={(project, jobNumber) => { changeMode('classic'); setJobUnits({ project, jobNumber }) }} />}
     </div>
   )
 }

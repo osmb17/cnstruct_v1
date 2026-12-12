@@ -32,6 +32,15 @@ class GOInletTemplate(BaseTemplate):
             InputField("wall_thick_in", float, label="T -- Wall Thickness (in)",
                        min=6.0, max=12.0, default=6.0,
                        hint="6\" standard per Dane / D72E."),
+            # Owner 2026-11-25: editable interior, still the GO bar schedule
+            InputField("int_width_ft", float, label="Interior Width (ft)",
+                       min=1.0, max=12.0, default=32.0 / 12.0,
+                       hint="Inside face to inside face. D72E: 2'-8\". "
+                            "Change it if the job's box is different."),
+            InputField("int_length_ft", float, label="Interior Length (ft)",
+                       min=1.0, max=12.0, default=35.375 / 12.0,
+                       hint="Grate direction, inside face to inside face. "
+                            "D72E: 2'-11 3/8\"."),
             InputField("num_structures", int, label="Number of Inlets",
                        min=1, max=20, default=1,
                        hint="Multiply the bar list by this count"),

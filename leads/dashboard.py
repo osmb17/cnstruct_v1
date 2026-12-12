@@ -191,7 +191,18 @@ def select(views: list[dict], review: str = "all", county: Optional[str] = None,
     out = [v for v in views if review in ("all", "", None) or v["review"]["status"] == review]
     if county:
         out = [v for v in out if v["county"] and county.lower() in v["county"].lower()]
-    if sort == "deadline":
+    if sort == "value":
+        # Biggest reinforcing job first. Ranked on published facts only: rebar
+        # pounds, then structural concrete (rebar follows it) when no rebar
+        # quantity is published, then commercial priority. Not a dollar figure:
+        # Vista's price and margin are not in this system.
+        # Label before points: a job capped at Low (non-structural scope) can
+        # still carry points for being advertised, and must not outrank a Medium.
+        label = {"High": 0, "Medium": 1, "Low": 2}
+        out.sort(key=lambda v: (-(v["rebar"]["pounds"] or 0), -(v["structural_concrete_cy"] or 0),
+                                label[v["priority"]["label"]], -v["priority"]["points"],
+                                v["key_date"]["date"] or "9999"))
+    elif sort == "deadline":
         out.sort(key=lambda v: (v["key_date"]["date"] is None, v["key_date"]["date"] or "", -v["priority"]["points"]))
     else:
         order = {"High": 0, "Medium": 1, "Low": 2}
@@ -206,3 +217,11 @@ def counts(views: list[dict]) -> dict[str, int]:
         c[v["review"]["status"]] = c.get(v["review"]["status"], 0) + 1
     c["all"] = len(views)
     return c
+
+
+def last_collected(conn) -> Optional[str]:
+    """When a collector run last finished without an error (ISO), or None."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT max(created_at) FROM bid_lead_runs WHERE error = ''")
+        row = cur.fetchone()
+    return row[0].isoformat() if row and row[0] else None

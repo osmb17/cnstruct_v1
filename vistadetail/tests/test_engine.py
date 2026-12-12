@@ -137,7 +137,7 @@ class TestInputFieldValidate:
     def test_validate_choices_invalid(self):
         """Passing a value not in choices should raise ValueError."""
         field = InputField("bar_size", str, choices=["#4", "#5", "#6"])
-        with pytest.raises(ValueError, match="not in"):
+        with pytest.raises(ValueError, match="is not one of the choices"):
             field.validate("#99")
 
     def test_validate_choices_valid(self):
@@ -147,13 +147,13 @@ class TestInputFieldValidate:
     def test_validate_range_below_min(self):
         """Value below min should raise ValueError."""
         field = InputField("spacing", float, min=6.0, max=18.0)
-        with pytest.raises(ValueError, match="< min"):
+        with pytest.raises(ValueError, match="is too small"):
             field.validate(3.0)
 
     def test_validate_range_above_max(self):
         """Value above max should raise ValueError."""
         field = InputField("spacing", float, min=6.0, max=18.0)
-        with pytest.raises(ValueError, match="> max"):
+        with pytest.raises(ValueError, match="is too big"):
             field.validate(24.0)
 
     def test_validate_range_at_boundary(self):
@@ -380,7 +380,10 @@ class TestGInletDaneBarlists:
         vb = f(size="#3", note_contains="not on curb side")
         vc = f(size="#3", note_contains="curb side @6oc, bevel")
         assert (vb.qty, vb.leg_c_in) == (22, 81.0)
-        assert (vc.qty, vc.leg_c_in) == (10, 93.0)
+        # Dane 2026-11-25 (F4): curb-side vertical "a foot at most, not 15''" ->
+        # H + 1'-0" = 90"; his 7-16 G3 sheet printed H + 15" = 93".
+        # F3 (owner 2026-11-26): 12 curb-side bars (10 + 2), was 10
+        assert (vc.qty, vc.leg_c_in) == (12, 90.0)
         # 4 #4 straight 3'-6" in the curb
         ch = f(size="#4", note_contains="Horizontal in curb")
         assert (ch.qty, ch.length_in, ch.shape) == (4, 42.0, "Str")
@@ -393,9 +396,9 @@ class TestGInletDaneBarlists:
         assert (vb.qty, vb.leg_c_in) == (26, 81.0)
         # 4 #4 straight in curb
         assert f(size="#4", note_contains="Horizontal in curb").qty == 4
-        # 10 offset splice dowels A=2'-6 B=0'-6 C=0'-1½ D=0'-6
+        # 12 offset splice dowels (F3, owner 2026-11-26; was 10) A=2'-6 B=0'-6 C=0'-1½ D=0'-6
         cs = f(size="#3", note_contains="Curb splice")
-        assert cs.qty == 10
+        assert cs.qty == 12
         assert (cs.leg_a_in, cs.leg_b_in, cs.leg_c_in, cs.leg_d_in) == (30.0, 6.0, 1.5, 6.0)
 
     def test_g_inlets_no_bend_warnings(self):
@@ -524,32 +527,27 @@ class TestGTInletDaneBarlists:
         hl = f(size="#5", note_contains="length walls")
         assert (hw.qty, hw.length_in) == (30, 67.0)
         assert (hl.qty, hl.length_in) == (30, 108.0)
-        # Curb vert (Dane 7-26 + Waldo): L-bar, A = T + 11" sitting in the
-        # curb, B = 2'-0" vertical tail, @6oc.  A tracks wall thickness, NOT
-        # inlet height.  Stock = 19 + 24 - 1.5 bend.
+        # Curb vert: Dane 2026-11-25 (E5) "just make the right angle 2x2'":
+        # 2'-0" in the curb x 2'-0" vertical tail, @6oc (was A = T + 11").
+        # Stock = 24 + 24 - 1.5 bend.
         cv = f(size="#5", note_contains="Curb vert")
         # Type 17 (Dane 10-23) labels by length: B = short leg, C = long leg.
-        assert (cv.qty, cv.leg_b_in, cv.leg_c_in) == (15, 19.0, 24.0)
-        assert (cv.length_in, cv.shape, cv.bend_type) == (41.5, "L", "17")
+        assert (cv.qty, cv.leg_b_in, cv.leg_c_in) == (15, 24.0, 24.0)
+        assert (cv.length_in, cv.shape, cv.bend_type) == (46.5, "L", "17")
         # Curb longitudinals: D73D Section E-E "#4 Tot 3 ADD"
         cl = f(size="#4", note_contains="Longitudinal in curb")
         assert (cl.qty, cl.length_in, cl.shape) == (3, 87.0, "Str")
 
-    def test_gt4_curb_vert_a_tracks_wall_thickness(self):
-        """A is wall-thickness driven (T + 11"), so it must move with T and
-        stay independent of H -- the bug Waldo caught 2026-07-26."""
-        thick = self._rows("GT4 Inlet", 12.0)
-        cv = self._find(thick, size="#5", note_contains="Curb vert")
-        # Type 17 labels by length: the in-curb leg (23") is B, the tail C.
-        assert cv.leg_b_in == 23.0          # 12 + 11
-        assert cv.leg_c_in == 24.0          # tail unchanged
-        # And A must not scale with height: same T, taller inlet, same A.
-        tpl = TEMPLATE_REGISTRY["GT4 Inlet"]
-        tall = generate_barlist(
-            tpl, {"y_dim_ft": 5.0, "wall_thick_in": 12.0, "num_structures": 1},
-            ReasoningLogger(sheet=None), call_ai=False)
-        cv_tall = self._find(tall, size="#5", note_contains="Curb vert")
-        assert cv_tall.leg_b_in == 23.0
+    def test_gt4_curb_vert_is_a_fixed_2x2_right_angle(self):
+        """Dane 2026-11-25 (E5): 2'-0" x 2'-0" at any T and H (it used to be
+        A = T + 11", Waldo 2026-07-26)."""
+        for t_in, h_ft in ((12.0, 6.5), (12.0, 5.0), (8.0, 6.5)):
+            tpl = TEMPLATE_REGISTRY["GT4 Inlet"]
+            rows = generate_barlist(
+                tpl, {"y_dim_ft": h_ft, "wall_thick_in": t_in, "num_structures": 1},
+                ReasoningLogger(sheet=None), call_ai=False)
+            cv = self._find(rows, size="#5", note_contains="Curb vert")
+            assert (cv.leg_b_in, cv.leg_c_in) == (24.0, 24.0), (t_in, h_ft)
 
     def test_gt_inlets_no_bend_warnings(self):
         """Every GT1/GT2/GT3/GT4 bar must satisfy the bend-dim gate."""
@@ -736,11 +734,13 @@ class TestOSInletDaneBarlist:
     def test_os_barlist(self):
         rows = self._rows()
         f = lambda **kw: self._find(rows, **kw)
-        # Bottom mat #5 @6oc: 8 x 3'-6" spans width, 7 x 4'-0" spans length
+        # Bottom mat #5 @6oc, one rule for every box inlet (owner 2026-11-26):
+        # floor(crossing bar / 6) + 1 = 9 x 3'-6" and 8 x 4'-0". Dane's 7-27
+        # sheet had 8 and 7 (counted across the inside opening).
         bm1 = f(size="#5", note_contains="spans width")
         bm2 = f(size="#5", note_contains="spans length")
-        assert (bm1.qty, bm1.length_in) == (8, 42.0)
-        assert (bm2.qty, bm2.length_in) == (7, 48.0)
+        assert (bm1.qty, bm1.length_in) == (9, 42.0)
+        assert (bm2.qty, bm2.length_in) == (8, 48.0)
         # Verticals: 32 #4, 7'-3" leg + 1'-0" foot (Dane mk 400)
         vb = f(size="#4", note_contains="Verticals all around")
         assert (vb.qty, vb.leg_c_in, vb.leg_b_in) == (32, 87.0, 12.0)
@@ -2391,7 +2391,7 @@ class TestG2InletGoldEx1:
     def test_verticals(self, p, log):
         # Gold ds400.ex1: V1 = 7-3 (H+15=87") wall leg + 1-0 slab tail = 99"
         #                 V2 = 6-5 (H+5=77") wall leg + 1-0 slab tail = 89"
-        # Sum-of-legs, no deduction (fab applies) — matches gold sheet dims.
+        # Cut length = legs − 1.5" bend (owner 2026-12-08); legs match the gold sheet.
         # V1 qty: CEIL((72*2 - 48 + 48 + 6)/5) = 30 (gold shows 29 — Dane's
         # sheets vary ±2 at same geometry; formula kept, open Dane question)
         # V2 qty: CEIL((48 + 48 + 4)/5) = 20 (gold: 20 ✓)
@@ -2399,10 +2399,10 @@ class TestG2InletGoldEx1:
         v1 = next(b for b in bars if b.mark == "V1")
         v2 = next(b for b in bars if b.mark == "V2")
         assert v1.qty == 30
-        assert v1.length_in == pytest.approx(99.0)   # 12 + (72+15) — gold ds400.ex1
+        assert v1.length_in == pytest.approx(97.5)   # 12 + (72+15) − 1.5 (legs = gold ds400.ex1)
         assert v1.leg_b_in == pytest.approx(87.0)    # 7-3 on the sheet
         assert v2.qty == 20
-        assert v2.length_in == pytest.approx(89.0)   # 12 + (72+5) — gold ds400.ex1
+        assert v2.length_in == pytest.approx(87.5)   # 12 + (72+5) − 1.5 (legs = gold ds400.ex1)
         assert v2.leg_b_in == pytest.approx(77.0)    # 6-5 on the sheet
 
     def test_ab_bars(self, p, log):
@@ -2462,8 +2462,8 @@ class TestG2InletGoldEx2:
         bars = rule_g2_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
         v2 = next(b for b in bars if b.mark == "V2")
-        assert v1.length_in == pytest.approx(87.0)   # 12 + (60+15)
-        assert v2.length_in == pytest.approx(77.0)   # 12 + (60+5)
+        assert v1.length_in == pytest.approx(85.5)   # 12 + (60+15) − 1.5 bend
+        assert v2.length_in == pytest.approx(75.5)   # 12 + (60+5) − 1.5 bend
 
     def test_ab_bars_unchanged(self, p, log):
         # A/B bars are geometry-only, same as ex1
@@ -2523,8 +2523,8 @@ class TestG2InletGoldGrate18:
         bars = rule_g2_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
         v2 = next(b for b in bars if b.mark == "V2")
-        assert v1.length_in == pytest.approx(99.0)   # 12 + (72+15) = 7-3 + 1-0
-        assert v2.length_in == pytest.approx(89.0)   # 12 + (72+5)  = 6-5 + 1-0
+        assert v1.length_in == pytest.approx(97.5)   # 7-3 + 1-0 legs − 1.5 bend
+        assert v2.length_in == pytest.approx(87.5)   # 6-5 + 1-0 legs − 1.5 bend
 
     def test_pipe_bars(self, p, log):
         # Gold: 4 #6 top/bottom (4-0 span, 1-2 legs) + 8 #6 diagonals
@@ -2929,7 +2929,7 @@ class TestG2ExpInletVerticals:
         v1 = next(b for b in bars if b.mark == "V1")
         assert v1.shape == "L"
         assert v1.size == "#5"
-        assert v1.length_in == pytest.approx(87.0)
+        assert v1.length_in == pytest.approx(85.5)  # owner 2026-12-08: V1 takes the 90° bend deduction
 
     def test_v1_legs(self, p, log):
         """V1: leg_a = 12\" slab tail, leg_b = H + 15\" = 75\"."""
@@ -2939,12 +2939,12 @@ class TestG2ExpInletVerticals:
         assert v1.leg_b_in == pytest.approx(75.0)
 
     def test_v2_shape_and_length(self, p, log):
-        """V2: L-shape (grate side), total = 12\" tail + (H+5\") = 77\" (6'-5\")."""
+        """V2: L-shape (grate side), total = 12\" tail + (H+5\") − 1.5\" bend = 75.5\"."""
         bars = rule_g2exp_verticals(p, log)
         v2 = next(b for b in bars if b.mark == "V2")
         assert v2.shape == "L"
         assert v2.size == "#5"      # H = 5'-0" < 8'-0" — see test_v1_shape_and_length
-        assert v2.length_in == pytest.approx(77.0)
+        assert v2.length_in == pytest.approx(75.5)
 
     def test_v2_legs(self, p, log):
         """V2: leg_a = 12\" slab tail, leg_b = H + 5\" = 65\"."""
@@ -2958,7 +2958,7 @@ class TestG2ExpInletVerticals:
         bars = rule_g2exp_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
         v2 = next(b for b in bars if b.mark == "V2")
-        assert v1.length_in - v2.length_in == pytest.approx(10.0)
+        assert v1.length_in - v2.length_in == pytest.approx(10.0)  # both take the same 1.5" bend deduction
 
     def test_qty_split_sums_to_perimeter_count(self, p, log):
         """V1 + V2 = CEIL(2×(xb+yb)/4.5); V2 = CEIL(yb/4.5)."""
@@ -3171,7 +3171,7 @@ class TestG2ExpInletTopVerticals:
         assert (v1.shape, v1.size, v1.qty) == ("L", "#6", 50)
         assert v1.leg_a_in == pytest.approx(10.0)
         assert v1.leg_b_in == pytest.approx(34.0)
-        assert v1.length_in == pytest.approx(44.0)   # sum of legs
+        assert v1.length_in == pytest.approx(42.0)   # sum of legs − #6 bend (2")
 
     def test_v2_ds8j(self, p_ds8j, log):
         """V2 grate verts: 16 x #6 STRAIGHT 2'-10\" (H + 12\")."""
@@ -3186,12 +3186,23 @@ class TestG2ExpInletTopVerticals:
         assert sum(b.qty for b in bars) == 66
 
     def test_v1_length_tracks_height(self, p, log):
-        """Box <= 8': V1 vertical leg = H+6\" (H=71\" -> 77\" + 10\" foot)."""
+        """Box <= 8': V1 vertical leg = H+1'-0\" (H=71\" -> 83\" + 10\" foot).
+        H+1'-0\" since 2026-11-20 (Dane's email); it was H+6\"."""
         bars = rule_g2exptop_verticals(p, log)
         v1 = next(b for b in bars if b.mark == "V1")
         assert v1.size == "#5"
-        assert v1.leg_b_in == pytest.approx(77.0)
-        assert v1.length_in == pytest.approx(87.0)
+        assert v1.leg_b_in == pytest.approx(83.0)
+        assert v1.length_in == pytest.approx(91.5)  # owner 2026-12-08: V1 takes the 90° bend deduction
+
+    def test_short_top_matches_danes_2026_11_20_email(self, log):
+        """His one stated case: height 1'-6\" -> 2'-6\" leg. The grate verts,
+        which he did not mention, stay H+6\" = 2'-0\"."""
+        bars = rule_g2exptop_verticals(_g2exptop_params(wall_height_ft=1.5), log)
+        v1 = next(b for b in bars if b.mark == "V1")
+        v2 = next(b for b in bars if b.mark == "V2")
+        assert (v1.leg_a_in, v1.leg_b_in) == (pytest.approx(10.0), pytest.approx(30.0))
+        assert v2.length_in == pytest.approx(24.0)
+        assert "2026-11-20" in v1.review_flag
 
     @pytest.mark.parametrize("total, size, body", [
         (None, "#5", 28.0),     # blank -> H (1'-10") picks the <= 8' row
@@ -3239,6 +3250,21 @@ def _g2exptop_bars(raw_overrides):
     return generate_barlist(t, raw, ReasoningLogger(sheet=None), call_ai=False)
 
 
+def _aw(bar):
+    """(A, B) as the rule wrote them. Since 2026-11-20 every right-angle L
+    prints as Dane's type 17 (B short, C long); the gold sheets these tests
+    pin were written in the rule's A/B order, which the bar still carries."""
+    from vistadetail.engine.bend_types import l_legs_as_written
+    a, b = l_legs_as_written(bar)
+    return a, b
+
+
+def _one_aw(bars, src, leg_a):
+    found = [b for b in bars if b.source_rule == src and _aw(b)[0] == leg_a]
+    assert len(found) == 1, f"{src} A={leg_a}: {len(found)} rows"
+    return found[0]
+
+
 def _g2exptop_one(bars, src, **match):
     found = [b for b in bars if b.source_rule == src
              and all(getattr(b, k) == v for k, v in match.items())]
@@ -3280,11 +3306,17 @@ class TestG2ExpTopDaneRedraftGold:
         assert b.length_in == pytest.approx(86.0)
 
     def test_inside_verts(self, bars):
-        """Box <= 8' (Table C lower row): 56 x #5 L, 0'-10\" foot + 4'-6\" (H+6)."""
+        """Box <= 8' (Table C lower row): 56 x #5 L, 0'-10\" foot + 5'-0\" (H+1'-0\").
+        KNOWN DEPARTURE from this redraft, which drew the leg 4'-6\" (H+6\"):
+        the owner chose H+1'-0\" on 2026-11-20 from Dane's email of that day
+        (2'-6\" at H=1'-6\"). Size, count and foot still match the redraft."""
         b = self._one(bars, "rule_g2exptop_verticals", shape="L")
-        assert (b.size, b.qty) == ("#5", 56)
-        assert (b.leg_a_in, b.leg_b_in) == (pytest.approx(10.0), pytest.approx(54.0))
-        assert b.length_in == pytest.approx(64.0)
+        # Count: Dane 2026-11-25 (A3, "just make it plus 2"): perimeter less
+        # the 3'-0" grate, @5", + 2 = (272 - 36)/5 -> 48 + 2 = 50.  The redraft
+        # printed 56 (CEIL(X/5)+CEIL(Y/5))x2; his newer rule replaces it.
+        assert (b.size, b.qty) == ("#5", 50)
+        assert _aw(b) == (pytest.approx(10.0), pytest.approx(60.0))
+        assert b.length_in == pytest.approx(68.5)  # owner 2026-12-08: V1 takes the 90° bend deduction
 
     def test_grate_verts_straight_unmarked(self, bars):
         """15 x #5 straight 4'-6\"; straight bars carry an S-series mark."""
@@ -3300,23 +3332,26 @@ class TestG2ExpTopDaneRedraftGold:
         assert b.length_in == pytest.approx(79.5)
 
     def test_b_bars_pair_a(self, bars):
-        """B: 9 x #4, same geometry as A (qty pairs A)."""
+        """B: #4, same geometry as A.  Count per the plan @12 (Dane 2026-11-25,
+        H1 "follow plan"): MAX(2,ROUND(29/6)) + MAX(2,ROUND(E/6)) = 5 + 2 = 7.
+        The redraft paired B with A (9)."""
         a = self._one(bars, "rule_g2exp_ab_bars", rule_mark="A1")
         b = self._one(bars, "rule_g2exp_ab_bars", rule_mark="B1")
-        assert b.qty == a.qty == 9
+        assert a.qty == 9
+        assert b.qty == 7
         assert b.length_in == pytest.approx(a.length_in)
 
     def test_right_angle_l1(self, bars):
         """RA1: 15 x #5 L, deck = gut 2'-5\", vert = H - 2\" (Ds 8 J rule)."""
-        b = self._one(bars, "rule_g2exptop_right_angle", leg_a_in=29.0)
+        b = _one_aw(bars, "rule_g2exptop_right_angle", 29.0)
         assert b.qty == 15
-        assert b.leg_b_in == pytest.approx(46.0)
+        assert _aw(b)[1] == pytest.approx(46.0)
 
     def test_right_angle_l2(self, bars):
         """RA2: 30 x #5 L, deck = T 0'-10\", vert = H - 2\" (Ds 8 J rule)."""
-        b = self._one(bars, "rule_g2exptop_right_angle", leg_a_in=10.0)
+        b = _one_aw(bars, "rule_g2exptop_right_angle", 10.0)
         assert b.qty == 30
-        assert b.leg_b_in == pytest.approx(46.0)
+        assert _aw(b)[1] == pytest.approx(46.0)
 
     def test_reg_hoops(self, bars):
         """HP1: 15 x #5 S6, stock 2 x gut + 11.5 = 5'-9 1/2\"."""
@@ -3369,7 +3404,7 @@ class TestG2ExpTopDs8JGold:
         """mk 505: 50 x #6 L, 0'-10\" + 2'-10\"."""
         b = self._one(bars, "rule_g2exptop_verticals", shape="L")
         assert (b.size, b.qty) == ("#6", 50)
-        assert (b.leg_a_in, b.leg_b_in) == (pytest.approx(10.0), pytest.approx(34.0))
+        assert _aw(b) == (pytest.approx(10.0), pytest.approx(34.0))
 
     def test_grate_verts(self, bars):
         """mk S500: 16 x #6 straight 2'-10\"."""
@@ -3391,15 +3426,15 @@ class TestG2ExpTopDs8JGold:
 
     def test_right_angle_l1(self, bars):
         """mk 503: deck 2'-5\", vert 1'-8\" (H - 2\")."""
-        b = self._one(bars, "rule_g2exptop_right_angle", leg_a_in=29.0)
-        assert b.leg_b_in == pytest.approx(20.0)
+        b = _one_aw(bars, "rule_g2exptop_right_angle", 29.0)
+        assert _aw(b)[1] == pytest.approx(20.0)
         assert b.qty == 16
 
     def test_right_angle_l2(self, bars):
         """mk 504 (RA): 30 x 0'-10\" + 1'-8\"."""
-        b = self._one(bars, "rule_g2exptop_right_angle", leg_a_in=10.0)
+        b = _one_aw(bars, "rule_g2exptop_right_angle", 10.0)
         assert b.qty == 30
-        assert b.leg_b_in == pytest.approx(20.0)
+        assert _aw(b)[1] == pytest.approx(20.0)
 
     def test_notched_hoops(self, bars):
         """mk 502: 30 x T14, B 0'-4\" C 0'-10\" D 0'-8\" E 1'-1\" F 0'-6\" G 0'-5\".
@@ -3452,10 +3487,10 @@ class TestG2ExpTopVerified5x8:
         assert self._rows(bars) == sorted([
             ("#6", 24, 86.0, "U"),      # 600 horz top 2 ft
             ("#5", 44, 86.0, "U"),      # 500 horz below 2 ft @5
-            ("#6", 48, 93.0, "L"),      # 601 inside verts 0'-10" + 6'-11"
+            ("#6", 48, 91.0, "L"),      # 601 inside verts 0'-10" + 6'-11" − 2" bend (owner 2026-12-08)
             ("#6", 16, 83.0, "Str"),    # S600 grate verts 6'-11"
             ("#5", 9, 79.5, "U"),       # 501 A (X)
-            ("#4", 9, 79.5, "U"),       # 400 B (X)
+            ("#4", 7, 79.5, "U"),       # 400 B (X): plan @12 count (Dane 2026-11-25), was 9
             ("#5", 6, 79.5, "U"),       # 502 A (Y)
             ("#4", 5, 79.5, "U"),       # 401 B (Y)
             ("#5", 15, 99.0, "L"),      # 503 RA L1 2'-6" + 5'-9"
@@ -3862,7 +3897,7 @@ class TestShallowG2Box:
         field = [f for f in TEMPLATE_REGISTRY[name].inputs
                  if f.name == "wall_height_ft"][0]
         assert field.min == 1.0
-        with pytest.raises(ValueError, match="< min"):
+        with pytest.raises(ValueError, match="is too small"):
             field.validate(0.9)
 
 
@@ -4430,87 +4465,50 @@ class TestCaltransRetWallH10L50:
     @pytest.fixture()
     def p(self): return _crw_params(design_h_ft=10.0, wall_length_ft=50.0)
 
-    # -- CW1 (c-bars, primary vertical) --
+    # Case 1 H 4'-12' now follows Dane's shop sheets (TestRetWallShopSheets);
+    # the table model below still runs for H >= 14' and Cases 2/3, so its
+    # checks use the H=14 row: S=8", c=#6, d=#6, W=111", B=75", C=36", F=20".
 
-    def test_cw1_size(self, p, log):
-        """B3-1A H=10: c-bar size = #6 (verified table)."""
-        bars = rule_ct_rw_stem_vert(p, log)
-        cw1 = next(b for b in bars if b.mark == "CW1")
-        assert cw1.size == "#6"
+    @pytest.fixture()
+    def p14(self): return _crw_params(design_h_ft=14.0, wall_length_ft=50.0)
 
-    def test_cw1_qty(self, p, log):
-        """qty = floor((600 - 2x2) / S=11) + 1 = 54 + 1 = 55."""
-        bars = rule_ct_rw_stem_vert(p, log)
-        cw1 = next(b for b in bars if b.mark == "CW1")
-        assert cw1.qty == 55
+    def test_sheet_heights_skip_table_model(self, p, log):
+        """H=10 Case 1 is a shop-sheet height: the table rules emit nothing."""
+        assert rule_ct_rw_stem_vert(p, log) == []
+        assert rule_ct_rw_stem_horiz(p, log) == []
+        assert rule_ct_rw_toe_heel(p, log) == []
 
-    def test_cw1_length_full_height(self, p, log):
-        """H=10 has no h2 cutoff -> c-bars run joint to full H = 120"
-        (dowels carry the footing anchorage)."""
-        bars = rule_ct_rw_stem_vert(p, log)
-        cw1 = next(b for b in bars if b.mark == "CW1")
-        assert cw1.length_in == pytest.approx(120.0)
+    def test_cw1_table_model_h14(self, p14, log):
+        """qty = floor((600 - 4) / 8) + 1 = 75; straight, full H = 168"."""
+        cw1 = next(b for b in rule_ct_rw_stem_vert(p14, log) if b.mark == "CW1")
+        assert cw1.size == "#6" and cw1.qty == 75
+        assert cw1.length_in == pytest.approx(168.0) and cw1.shape == "Str"
 
-    def test_cw1_shape_straight(self, p, log):
-        bars = rule_ct_rw_stem_vert(p, log)
-        cw1 = next(b for b in bars if b.mark == "CW1")
-        assert cw1.shape == "Str"
-
-    # -- CW2/CW3 (zone horizontal distribution, #5@18 EF at H=10) --
-
-    def test_cw2_zone1_size_spacing(self, p, log):
-        """Zone 1 at H=10 is #5@18 per the verified table."""
-        bars = rule_ct_rw_stem_horiz(p, log)
-        cw2 = next(b for b in bars if b.mark == "CW2")
+    def test_cw2_table_model_h14(self, p14, log):
+        """per face = floor((168/2)/18) + 1 = 5 -> EF 10, length 600 - 4."""
+        cw2 = next(b for b in rule_ct_rw_stem_horiz(p14, log) if b.mark == "CW2")
         assert cw2.size == "#5" and "@18" in cw2.notes
+        assert cw2.qty == 10 and cw2.length_in == pytest.approx(596.0)
 
-    def test_cw2_qty(self, p, log):
-        """per-face = floor((120/2)/18)+1 = 4 -> EF total 8."""
-        bars = rule_ct_rw_stem_horiz(p, log)
-        cw2 = next(b for b in bars if b.mark == "CW2")
-        assert cw2.qty == 8
-
-    def test_cw2_length(self, p, log):
-        """CW2 len = wall_len - 2x stem cover = 600 - 4 = 596"."""
-        bars = rule_ct_rw_stem_horiz(p, log)
-        cw2 = next(b for b in bars if b.mark == "CW2")
-        assert cw2.length_in == pytest.approx(596.0)
-
-    # -- footing mats (2025 section model) --
-
-    def test_footing_mats_2025_model(self, p, log):
-        """H=10 Case 1 footing per the 2025 section (W=88", B=60", C=28"):
-        CW4 bottom mat = #5 H-band @12" x (W-6+18)=100"; CW4T toe top =
-        #5 @12" x (C-3+18)=43"; D heel top = d=#6 @S=11" x (B-3+18)=75"."""
-        bars = rule_ct_rw_toe_heel(p, log)
-        cw4 = next(b for b in bars if b.mark == "CW4")
-        assert cw4.size == "#5"                     # band: #5 for H<=24 Case 1
-        assert cw4.length_in == pytest.approx(100.0)
-        assert cw4.qty == math.floor((600 - 6) / 12.0) + 1   # @12" oc = 50
-        cw4t = next(b for b in bars if b.mark == "CW4T")
-        assert cw4t.size == "#5"
-        assert cw4t.length_in == pytest.approx(43.0)
-        d = next(b for b in bars if b.mark == "D")
-        assert d.size == "#6"                       # table d @ S
-        assert d.length_in == pytest.approx(75.0)
-        assert d.qty == math.floor((600 - 6) / 11.0) + 1     # @S=11" = 55
-
-    def test_footing_longitudinal_at_S(self, p, log):
-        """Case 1: longitudinal #5 @ "S" in both mats (2025 callout) plus the
-        #5 Tot 4 at the stem. qty = 2 x (floor((W-6)/S)+1) = 2 x 8 = 16."""
-        bars = rule_ct_rw_toe_heel(p, log)
-        cw6l = next(b for b in bars if b.mark == "CW6L")
-        assert cw6l.size == "#5"
-        assert cw6l.qty == 2 * (math.floor((88 - 6) / 11.0) + 1)
-        assert cw6l.length_in == pytest.approx(594.0)
-        cw6 = next(b for b in bars if b.mark == "CW6")
-        assert cw6.qty == 4                          # Tot 4 still present
+    def test_footing_mats_table_model_h14(self, p14, log):
+        """CW4 = (W-6+18) = 123" @12 x 50; CW4T = (C-3+18) = 51"; D = #6 @8
+        x (B-3+18) = 90" x 75; CW6L = 2 x (floor(105/8)+1) = 28 + #5 Tot 4."""
+        bars = rule_ct_rw_toe_heel(p14, log)
+        by = {b.mark: b for b in bars}
+        assert by["CW4"].length_in == pytest.approx(123.0) and by["CW4"].qty == 50
+        assert by["CW4T"].length_in == pytest.approx(51.0)
+        assert by["D"].size == "#6" and by["D"].length_in == pytest.approx(90.0)
+        assert by["D"].qty == 75 and "D-bar" in by["D"].notes
+        assert "CW5" not in by
+        assert by["CW6L"].qty == 28 and by["CW6L"].length_in == pytest.approx(594.0)
+        assert by["CW6"].qty == 4
 
     def test_e_bars_short_wall_hooked(self, p, log):
         """2025 Note 5: e-bars at ALL heights. H=10 <= 16' -> hooked into the
         footing, body = H - 2 + F - 3 = 120 - 2 + 16 - 3 = 131" + 90-deg hook.
         L=50' -> floor(50/30)=1 joint + 2 wall ends = 3 zones x 10 bars."""
         from vistadetail.engine.hooks import hook_add
+        p = _crw_params(design_h_ft=10.0, wall_length_ft=50.0, e_bars="yes")
         bars = rule_ct_rw_e_bars(p, log)
         assert len(bars) == 1
         e = bars[0]
@@ -4518,9 +4516,13 @@ class TestCaltransRetWallH10L50:
         assert e.shape == "Hook"
         assert e.length_in == pytest.approx(131.0 + hook_add("std_90", "#6"))
 
+    def test_e_bars_off_by_default(self, p, log):
+        """e-bars are an option (not on the shop sheets); default = none."""
+        assert rule_ct_rw_e_bars(p, log) == []
+
     def test_e_bars_tall_wall_straight(self, log):
         """H=20 > 16' -> straight 18'-0" e-bars, same zone count."""
-        p = _crw_params(design_h_ft=20.0, wall_length_ft=50.0)
+        p = _crw_params(design_h_ft=20.0, wall_length_ft=50.0, e_bars="yes")
         bars = rule_ct_rw_e_bars(p, log)
         e = bars[0]
         assert e.shape == "Str"
@@ -4544,14 +4546,12 @@ class TestCaltransRetWallH10L50:
         leg = expected_depth - 3.0
         assert bars[0].leg_a_in == pytest.approx(leg)
 
-    def test_front_face_verticals(self, p, log):
-        """Case 1 H=10 <= 18': CW1F = #5 @ 12", length = H + F + 7 = 143"
-        (same anchorage model as the wingwall WV1)."""
-        bars = rule_ct_rw_stem_vert(p, log)
-        cw1f = next(b for b in bars if b.mark == "CW1F")
+    def test_front_face_verticals(self, p14, log):
+        """Case 1 H=14 <= 18': CW1F = #5 @ 12", length = H + F + 7 = 195"."""
+        cw1f = next(b for b in rule_ct_rw_stem_vert(p14, log) if b.mark == "CW1F")
         assert cw1f.size == "#5"
         assert cw1f.qty == math.floor((600 - 4) / 12.0) + 1
-        assert cw1f.length_in == pytest.approx(120.0 + 16.0 + 7.0)
+        assert cw1f.length_in == pytest.approx(168.0 + 20.0 + 7.0)
 
     def test_front_face_verticals_match_zone2_when_tall(self, log):
         """Case 1 H=20 > 18': CW1F matches Zone 2 s bars (#5 @ 12 at H=20)."""
@@ -4564,11 +4564,6 @@ class TestCaltransRetWallH10L50:
     # -- Table lookup coverage (verified B3-1A values) --
 
     @pytest.mark.parametrize("h_ft,expected_c_size,expected_c_sp", [
-        (4,  "#6", 12),
-        (6,  "#6", 12),
-        (8,  "#6", 12),
-        (10, "#6", 11),
-        (12, "#6",  9),
         (14, "#6",  8),
         (16, "#7",  6),
     ])
@@ -4652,13 +4647,55 @@ class TestCaltransRetWallH10L50:
         assert cw6s.length_in == pytest.approx(40.0 + 4.0)   # A + B + G
         assert "T9 support pins" in cw6s.notes
 
-    def test_heel_top_mark_is_d(self, p, log):
-        """Dane ask: heel top-mat transverse carries mark "D" (was CW5)."""
-        bars = rule_ct_rw_toe_heel(p, log)
-        marks = [b.mark for b in bars]
-        assert "D" in marks and "CW5" not in marks
-        d = next(b for b in bars if b.mark == "D")
-        assert "D-bar" in d.notes
+
+class TestRetWallShopSheets:
+    """Case 1 H 4'-12' per Dane's five B3-1A shop sheets (private copies,
+    2026-11-26) with the c-bar B/D/K from the detailer's drawing (owner OK
+    2026-11-28). Expected values are the sheet values except where noted."""
+
+    SHEETS = {
+        # (H, L): c qty, O, B, D, K; front qty; wall long qty; D len; bottom len;
+        #         toe len; footing long; standees; spreader tops
+        (4, 10):  (12, 71, 49.5, 29.75, 2.0, 12, (4, 6), 66, 30, 45, 17, 9,  [6, 7, 8]),
+        (6, 10):  (12, 95, 73.5, 30.75, 3.0, 12, (14,), 63, 27, 45, 17, 9,  [6, 7, 8]),
+        (8, 20):  (22, 119, 97.75, 29.5, 4.0, 22, (16,), 66, 30, 43, 17, 18, [6, 8, 10]),
+        (10, 20): (24, 143, 121.75, 30.75, 5.0, 22, (18,), 75, 39, 43, 19, 18, [6, 8, 10]),
+        (12, 20): (29, 169, 147.75, 33.75, 6.25, 22, (22,), 84, 48, 45, 21, 24, [6, 8, 10, 12]),
+    }
+
+    @pytest.mark.parametrize("hl", list(SHEETS))
+    def test_sheet(self, hl, log):
+        from vistadetail.engine.rules.caltrans_ret_wall_rules import (
+            rule_ct_rw_sheet_wall, rule_ct_rw_sheet_footing, rule_ct_rw_sheet_supports,
+        )
+        (cq, O, B, D, K, fq, wall, d_len, bot, toe, flong, st, tops) = self.SHEETS[hl]
+        p = _crw_params(design_h_ft=float(hl[0]), wall_length_ft=float(hl[1]))
+        L = hl[1] * 12.0
+        wall_bars = {b.mark: b for b in rule_ct_rw_sheet_wall(p, log)}
+        c = wall_bars["CW1"]
+        assert (c.bend_type, c.qty, c.length_in) == ("13", cq, O)
+        assert (c.leg_b_in, c.leg_c_in, c.leg_d_in, c.leg_k_in, c.leg_r_in) == (B, 15.0, D, K, 9.0)
+        assert wall_bars["CW1F"].qty == fq and wall_bars["CW1F"].length_in == O
+        longs = [b for m, b in wall_bars.items() if m in ("CW2", "CW3")]
+        assert tuple(b.qty for b in longs) == wall
+        assert all(b.length_in == L - 6 for b in longs)
+        assert "CW7" not in wall_bars                     # c-bar hooks in: no dowels
+
+        ftg = {b.mark: b for b in rule_ct_rw_sheet_footing(p, log)}
+        assert (ftg["D"].length_in, ftg["CW4"].length_in, ftg["CW4T"].length_in) == (d_len, bot, toe)
+        assert ftg["D"].qty == ftg["CW4"].qty == ftg["CW4T"].qty == cq
+        assert ftg["CW6L"].qty == flong and ftg["CW6L"].length_in == L - 6
+
+        sup = rule_ct_rw_sheet_supports(p, log)
+        assert next(b for b in sup if b.mark == "ST").qty == st
+        sps = [b for b in sup if b.mark.startswith("SP")]
+        assert [b.leg_b_in for b in sps] == tops
+        assert all(b.qty == (hl[1] // 4 + 1) * 2 for b in sps)
+
+    def test_taller_wall_keeps_table_model(self, log):
+        from vistadetail.engine.rules.caltrans_ret_wall_rules import rule_ct_rw_sheet_wall
+        p = _crw_params(design_h_ft=14.0, wall_length_ft=20.0)
+        assert rule_ct_rw_sheet_wall(p, log) == []
 
 
 # ===========================================================================
@@ -5337,7 +5374,7 @@ class TestWingwallGeneration:
     def test_wv2_type13_dane_geometry(self, log):
         """Type 13 c-bar legs per the B3-1A plan (Leslie/DesignCAD 2026-07-07,
         correcting Dane's 6-28 note): C = 1'-3" hook foot (R=9"), sloped leg
-        B = rise + F - 4.5" (was -3"), and K = batter x STEM RISE only (the
+        B = rise + F - 14 1/4" (Cases 2/3; was -4.5" from a misread), and K = batter x STEM RISE only (the
         footing embed is plumb, so it is excluded — previously K used the full
         sloped leg and ran ~1" high).
         Case 2 H=8 (no h2): rise = 96", batter 0.5:12."""
@@ -5350,9 +5387,9 @@ class TestWingwallGeneration:
         rise = 8 * 12                        # H=8, Case 2 has no h2 -> full-H rise
         assert wv2.leg_c_in == pytest.approx(15.0)
         assert wv2.leg_r_in == pytest.approx(9.0)
-        assert wv2.leg_b_in == pytest.approx(rise + F - 4.5)
+        assert wv2.leg_b_in == pytest.approx(rise + F - 14.25)
         assert wv2.leg_k_in == pytest.approx(round(0.5 / 12.0 * rise))
-        assert wv2.review_flag   # 8'/10', H>=12' cutoff, Cases 2/3 still pending
+        assert wv2.review_flag   # Case 2 is not drawing-checked
 
     def test_wv2s_short_c_where_h1_listed(self, log):
         """Case 2 H=12 lists h1=10'-0" -> WV2S short-c (Type 13) doubles the
@@ -5394,15 +5431,17 @@ class TestWingwallGeneration:
         assert "45db lap" in wv2b.notes
 
     @pytest.mark.parametrize("H,B_in,K_in", [
-        (4.0, 59.5, 2.0),    # plan: B=4'-11½"  K=2"    (drawing, Leslie 7-7-26)
-        (6.0, 83.5, 3.0),    # plan: B=6'-11½"  K=3"
+        (4.0, 49.5, 2.0),     # drawing: B = 4'-1 1/2"   K = 2"
+        (6.0, 73.5, 3.0),     # drawing: B = 6'-1 1/2"   K = 3"
+        (8.0, 97.75, 4.0),    # drawing: B = 8'-1 3/4"   K = 4"
+        (10.0, 121.75, 5.0),  # drawing: B = 10'-1 3/4"  K = 5"
+        (12.0, 147.75, 6.0),  # drawing: B = 12'-3 3/4"  K = 6 1/4" (we give 6", flagged)
     ])
     def test_wv2_cbar_b3_1a_plan_gold(self, log, H, B_in, K_in):
-        """B3-1A Case 1 c-bar B and K, verified cell-by-cell against Leslie's
-        DesignCAD drawings (2026-07-07). C stays 1'-3" (matches at all heights).
-        H=4' and H=6' reproduce the plan exactly; H=12' is intentionally omitted
-        here because the plan splices the c-bar there (B=12'-3¾", ~11" shorter
-        than our full-height value) and that cutoff is not yet modeled."""
+        """B3-1A Case 1 c-bar B and K against the detailer's DesignCAD drawing
+        (2026-07-07). B was read as 4'-11 1/2" at 4' until 2026-11-28; the
+        drawing says 4'-1 1/2", and with that reading 12' needs no cutoff.
+        C stays 1'-3". O (cut length) does not change."""
         p = _wwp(wingwall_type="A", load_case="1",
                  wall_height_ft=str(H), wall_length_ft="14")
         wv2 = next(b for b in rule_ww_abc_verticals(p, log)
@@ -5956,10 +5995,10 @@ class TestG2StandardGoldDs400:
         rows = _g2_std_bars(x_int, h_in, 9, "Type 24")
         v1 = _g2_vert(rows, "V1")
         v2 = _g2_vert(rows, "V2")
-        assert v1.leg_b_in == pytest.approx(h_in + 15.0), f"{tag} V1 wall leg"
-        assert v2.leg_b_in == pytest.approx(h_in + 5.0), f"{tag} V2 wall leg"
-        assert v1.leg_a_in == pytest.approx(12.0)
-        assert v2.leg_a_in == pytest.approx(12.0)
+        assert _aw(v1)[1] == pytest.approx(h_in + 15.0), f"{tag} V1 wall leg"
+        assert _aw(v2)[1] == pytest.approx(h_in + 5.0), f"{tag} V2 wall leg"
+        assert _aw(v1)[0] == pytest.approx(12.0)
+        assert _aw(v2)[0] == pytest.approx(12.0)
 
     def test_hoops(self, tag, x_int, h_in):
         """Hoop L1 = X_int + T - grate - 5, qty CEIL(y_bar/5); 9/9 sheets."""
@@ -6024,8 +6063,8 @@ class TestG2StandardGoldGrate18:
 
     def test_vertical_legs(self, h_in):
         rows = _g2_std_bars(36, h_in, 9, "Type 18", pipes=2)
-        assert _g2_vert(rows, "V1").leg_b_in == pytest.approx(h_in + 15.0)
-        assert _g2_vert(rows, "V2").leg_b_in == pytest.approx(h_in + 5.0)
+        assert _aw(_g2_vert(rows, "V1"))[1] == pytest.approx(h_in + 15.0)
+        assert _aw(_g2_vert(rows, "V2"))[1] == pytest.approx(h_in + 5.0)
 
     def test_h_independent_families(self, h_in):
         """Hoops, right angles, A/B and the top-2ft course are H-independent:
@@ -6127,8 +6166,8 @@ class TestG2InletTopVerticalsAndRA:
     def test_inside_vert_has_10in_tail_and_h_plus_1ft_body(self, bars):
         v1 = next(b for b in bars if b.source_rule == "rule_g2top_verticals"
                   and b.shape == "L")
-        assert v1.leg_a_in == pytest.approx(10.0)
-        assert v1.leg_b_in == pytest.approx(96.0)      # H + 12"
+        assert _aw(v1)[0] == pytest.approx(10.0)
+        assert _aw(v1)[1] == pytest.approx(96.0)      # H + 12"
         assert v1.length_in == pytest.approx(104.5)    # 10 + 96 - 1.5 bend
         assert v1.qty == 28
 
@@ -6169,29 +6208,29 @@ class TestG2RightAngleShortWall:
     def test_uncapped_wall_keeps_2_5_x_l1(self):
         """X_int=72 -> L1=4'-4", 1.5xL1=6'-6"; a 7'-0" wall clears it."""
         ra = self._std_ra(72, 84)
-        assert ra.leg_a_in == pytest.approx(52.0)      # top leg = L1
-        assert ra.leg_b_in == pytest.approx(78.0)      # 1.5 x L1
+        assert _aw(ra)[0] == pytest.approx(52.0)      # top leg = L1
+        assert _aw(ra)[1] == pytest.approx(78.0)      # 1.5 x L1
         assert ra.length_in == pytest.approx(130.0)
 
     def test_short_wall_cuts_vertical_to_h_minus_2(self):
         """Same box on a 4'-0" wall: vertical leg is 3'-10", top leg unchanged."""
         ra = self._std_ra(72, 48)
-        assert ra.leg_a_in == pytest.approx(52.0)      # top leg still L1
-        assert ra.leg_b_in == pytest.approx(46.0)      # 48 - 2
+        assert _aw(ra)[0] == pytest.approx(52.0)      # top leg still L1
+        assert _aw(ra)[1] == pytest.approx(46.0)      # 48 - 2
         assert ra.length_in == pytest.approx(98.0)
 
     def test_boundary_is_strict(self):
         """ds400.ex2: H = 1.5 x L1 exactly, and the gold prints no cap."""
         ra = self._std_ra(60, 60)                      # L1=40, 1.5xL1=60, H=60
-        assert ra.leg_b_in == pytest.approx(60.0)
+        assert _aw(ra)[1] == pytest.approx(60.0)
         assert ra.length_in == pytest.approx(100.0)    # 2.5 x L1, per the sheet
 
     def test_vertical_never_exceeds_wall(self):
         """Sweep the boundary: the leg tracks 1.5xL1, then the wall."""
         for h_in in (24.0, 48.0, 72.0, 78.0, 96.0):
             ra = self._std_ra(72, h_in)
-            assert ra.leg_b_in <= h_in, f"H={h_in}"
-            assert ra.leg_b_in == pytest.approx(min(78.0, h_in - 2.0)
+            assert _aw(ra)[1] <= h_in, f"H={h_in}"
+            assert _aw(ra)[1] == pytest.approx(min(78.0, h_in - 2.0)
                                                 if h_in < 78.0 else 78.0)
 
     def test_expanded_box_caps_both_directions(self):
@@ -7264,13 +7303,12 @@ class TestOLGOLFloorZBar:
     def test_asa_carries_c_d_e_k(self):
         """aSa gets every Type 16 letter the bar has (no H column exists)."""
         from web.exporters import make_release_xml
-        # DRAFT gate (2026-11-08): the Z-bar is unverified, so the shop
-        # release refuses it; the letters still reach the barlist row
-        from web.exporters import ReleaseWithheldError
+        # The Z-bar is still DRAFT on screen, but exporting is the
+        # detailer's approval (owner, 2026-12-02): aSa releases it
         rows = self._rows()
         tpl = TEMPLATE_REGISTRY["OL Inlet"]
-        with pytest.raises(ReleaseWithheldError, match="DRAFT"):
-            make_release_xml(rows, {}, tpl.name, {"Project": "Z"})
+        xml = make_release_xml(rows, {}, tpl.name, {"Project": "Z"})
+        assert "ReleaseExchange" in xml and "DRAFT" not in xml
         z = next(b for b in rows if b.bend_type == "16")
         assert (z.leg_c_in, z.leg_e_in) == (20.0, 15.0)
 

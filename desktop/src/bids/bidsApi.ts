@@ -4,7 +4,7 @@ import { API_BASE, ApiError, authHeaders } from '../api'
 
 export type ReviewStatus = 'new' | 'reviewed' | 'interested' | 'not_interested'
 export type ReviewFilter = ReviewStatus | 'all'
-export type SortKey = 'relevance' | 'deadline'
+export type SortKey = 'value' | 'relevance' | 'deadline'
 
 export interface Contractor {
   name: string
@@ -48,6 +48,7 @@ export interface OpportunityList {
   opportunities: Opportunity[]
   counts: Record<ReviewFilter, number>
   counties: string[]
+  last_collected_at?: string | null   // last collector run that finished without an error
 }
 
 async function fail(res: Response): Promise<never> {

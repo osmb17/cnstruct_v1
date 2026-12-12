@@ -23,8 +23,8 @@ SHAPE OF THESE UNITS -- a box plus a long extension:
 
   Box interior:  OL  3'-0" x 3'-6"      -- Section D-D is dimensionally
                                            identical to OS's Section A-A
-                 GOL 3'-0" x 2'-11 3/8" -- the Type 24 grate direction, the
-                                           same bay width the G/GO family uses
+                 GOL 4'-6" x 2'-11 3/8" -- 4'-6" across (Section E-E), 2'-11 3/8"
+                                           along the curb (Type 24 grate)
   Extension interior: 2'-0" wide, depth "Var" (2'-0" Min on Sections B-B/C-C)
 
 WALL STEEL comes from Table C (D72G), which is already stored in
@@ -63,7 +63,13 @@ from vistadetail.engine.schema import BarRow, Params, fmt_inches
 # ---------------------------------------------------------------------------
 _BOX_W_INT: float = 36.0        # 3'-0" box interior, both types
 _OL_BOX_L_INT: float = 42.0     # 3'-6" (Section D-D, matches OS)
-_GOL_BOX_L_INT: float = 35.375  # 2'-11 3/8" Type 24 grate direction
+# GOL box = the D72A plan (owner 2026-11-26): 2'-11 3/8" along the curb (Plan
+# Type GOL, Section C-C) x 4'-6" across (Section E-E).  Dane's 11-25 note
+# "3'-6" by 2'-10"" matches neither (2'-10" is the OS cover opening, 3'-6" the
+# OL inside length); it is open with him (D8).  Before 11-25 the engine used
+# 3'-0" across, which was not the plan either.
+_GOL_BOX_W_INT: float = 54.0    # 4'-6" across (Section E-E)
+_GOL_BOX_L_INT: float = 35.375  # 2'-11 3/8" along the curb, Type 24 grate
 _EXT_W_INT: float = 24.0        # 2'-0" extension interior width
 _CORNER_LEG: float = 12.0       # 1'-0" corner return on horizontal U-bars
 _VERT_FOOT: float = 12.0        # 1'-0" foot on vertical L-bars
@@ -91,7 +97,7 @@ _CFG: dict[str, dict] = {
     "OL":  dict(box_l_int=_OL_BOX_L_INT,  lengths=(7.0, 10.0, 14.0, 21.0),
                 cage_basis="H", vert_ext=11.0, mat_size="#5", mat_sp=5.0,
                 verified=True),
-    "GOL": dict(box_l_int=_GOL_BOX_L_INT, lengths=(7.0, 10.0),
+    "GOL": dict(box_l_int=_GOL_BOX_L_INT, box_w_int=_GOL_BOX_W_INT, lengths=(7.0, 10.0),
                 cage_basis="box", vert_ext=None, mat_size="#5", mat_sp=5.0,
                 verified=False),
 }
@@ -252,7 +258,8 @@ def _geometry(p: Params, log: ReasoningLogger, label: str) -> None:
     t_in    = max(_plan_t_in(ext_len),
                   float(getattr(p, "wall_thick_in", _plan_t_in(ext_len))))
 
-    w_len   = math.ceil(_BOX_W_INT + 2.0 * t_in - 6.0)
+    w_int   = cfg.get("box_w_int", _BOX_W_INT)
+    w_len   = math.ceil(w_int + 2.0 * t_in - 6.0)
     l_len   = math.ceil(cfg["box_l_int"] + 2.0 * t_in - 6.0)
     ext_span = math.ceil(_EXT_W_INT + 2.0 * t_in - 6.0)
 
@@ -267,7 +274,7 @@ def _geometry(p: Params, log: ReasoningLogger, label: str) -> None:
     setattr(p, "n_struct", 1)   # rules build PER UNIT; calculator applies n
 
     log.step(
-        f"{label} geometry: box interior {fmt_inches(_BOX_W_INT)} x "
+        f"{label} geometry: box interior {fmt_inches(w_int)} x "
         f"{fmt_inches(cfg['box_l_int'])}, extension L={ext_len:g}' x "
         f"{fmt_inches(_EXT_W_INT)} interior, T={t_in:.0f}\" "
         f"(plan: 6\" at L=7', 9\" above). Box height {fmt_inches(box_h)} "
@@ -602,7 +609,7 @@ def rule_ol_pipe_bars(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 # ===========================================================================
-# GOL --  3'-0" x 2'-11 3/8" box + extension, L = 7'/10', Type 24 grate
+# GOL --  4'-6" x 2'-11 3/8" box + extension, L = 7'/10', Type 24 grate
 # ===========================================================================
 
 def rule_gol_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
@@ -611,7 +618,7 @@ def rule_gol_validate(p: Params, log: ReasoningLogger) -> list[BarRow]:
 
 
 def rule_gol_geometry(p: Params, log: ReasoningLogger) -> list[BarRow]:
-    """GOL geometry (3'-0" x 2'-11 3/8" grate box + 2'-0" extension)."""
+    """GOL geometry (4'-6" x 2'-11 3/8" grate box + 2'-0" extension)."""
     _geometry(p, log, "GOL")
     return []
 

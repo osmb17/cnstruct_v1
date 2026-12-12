@@ -19,13 +19,16 @@ from experiments.draft import render_g2 as base_cli
 from experiments.draft.render_g2_top import CASES, bars_for, inputs
 
 # Captured before any Top work began (scratchpad g2_baseline.txt).
+# Re-pinned 2026-12-08: G2 V1 and V2 now take the 90-degree bend deduction
+# (owner decision). Checked: putting the deduction back reproduces the old hashes,
+# so the cut-length label is the only change in the drawing.
 BASE_G2_HASHES = {
-    "default": ("30d359665999298e", "a1333267801bef29"),
-    "large":   ("d49bbff3eda06f3c", "aedea198a3af5006"),
-    "small":   ("961842ae8a6059bc", "50d79de3ccbc8cf7"),
+    "default": ("cc737f55c8bc4910", "a1333267801bef29"),
+    "large":   ("194fb6203a19f563", "aedea198a3af5006"),
+    "small":   ("2af456a221fce078", "50d79de3ccbc8cf7"),
 }
-BASE_G2_FINGERPRINTS = {"default": "376dd61d8801", "large": "99f40e0251d5",
-                        "small": "0342ccb1c525"}
+BASE_G2_FINGERPRINTS = {"default": "455184dd2e75", "large": "f0bc4ed5f3d0",
+                        "small": "ed9683a6eae8"}
 
 
 def _g(lbl="default"):

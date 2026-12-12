@@ -31,6 +31,19 @@ from vistadetail.engine.templates.gt2_inlet import TEMPLATE as GT2_INLET
 from vistadetail.engine.templates.gt3_inlet import TEMPLATE as GT3_INLET
 from vistadetail.engine.templates.go_inlet import TEMPLATE as GO_INLET
 from vistadetail.engine.templates.gdo_inlet import TEMPLATE as GDO_INLET
+from vistadetail.engine.templates.gdo_inlet_top import TEMPLATE as GDO_INLET_TOP
+from vistadetail.engine.templates.go_inlet_top import TEMPLATE as GO_INLET_TOP
+from vistadetail.engine.templates.os_inlet_top import TEMPLATE as OS_INLET_TOP
+from vistadetail.engine.templates.g1_inlet_top import TEMPLATE as G1_INLET_TOP
+from vistadetail.engine.templates.g3_inlet_top import TEMPLATE as G3_INLET_TOP
+from vistadetail.engine.templates.g5_inlet_top import TEMPLATE as G5_INLET_TOP
+from vistadetail.engine.templates.g6_inlet_top import TEMPLATE as G6_INLET_TOP
+from vistadetail.engine.templates.gt1_inlet_top import TEMPLATE as GT1_INLET_TOP
+from vistadetail.engine.templates.gt2_inlet_top import TEMPLATE as GT2_INLET_TOP
+from vistadetail.engine.templates.gt3_inlet_top import TEMPLATE as GT3_INLET_TOP
+from vistadetail.engine.templates.gt4_inlet_top import TEMPLATE as GT4_INLET_TOP
+from vistadetail.engine.templates.ol_inlet_top import TEMPLATE as OL_INLET_TOP
+from vistadetail.engine.templates.gol_inlet_top import TEMPLATE as GOL_INLET_TOP
 from vistadetail.engine.templates.os_inlet import TEMPLATE as OS_INLET
 from vistadetail.engine.templates.ol_inlet import TEMPLATE as OL_INLET
 from vistadetail.engine.templates.gol_inlet import TEMPLATE as GOL_INLET
@@ -49,6 +62,20 @@ TEMPLATE_REGISTRY: dict = {
     GT3_INLET.name:              GT3_INLET,
     GO_INLET.name:               GO_INLET,
     GDO_INLET.name:              GDO_INLET,
+    # DRAFT — tops by themselves; no barlist yet (every row review-flagged)
+    GDO_INLET_TOP.name:          GDO_INLET_TOP,
+    GO_INLET_TOP.name:           GO_INLET_TOP,
+    OS_INLET_TOP.name:           OS_INLET_TOP,
+    G1_INLET_TOP.name:           G1_INLET_TOP,
+    G3_INLET_TOP.name:           G3_INLET_TOP,
+    G5_INLET_TOP.name:           G5_INLET_TOP,
+    G6_INLET_TOP.name:           G6_INLET_TOP,
+    GT1_INLET_TOP.name:          GT1_INLET_TOP,
+    GT2_INLET_TOP.name:          GT2_INLET_TOP,
+    GT3_INLET_TOP.name:          GT3_INLET_TOP,
+    GT4_INLET_TOP.name:          GT4_INLET_TOP,
+    OL_INLET_TOP.name:           OL_INLET_TOP,
+    GOL_INLET_TOP.name:          GOL_INLET_TOP,
     OS_INLET.name:               OS_INLET,
     OL_INLET.name:               OL_INLET,
     GOL_INLET.name:              GOL_INLET,
@@ -160,6 +187,33 @@ PLAN_INDEX: dict[str, dict[str, list[str]]] = {
     "GDO Inlet":              {"plans": ["D72E", "D73E"],
                                "terms": ["GDO", "grate double opening",
                                          "gutter inlet", "Type 24 grate"]},
+    "GO Inlet Top":           {"plans": ["D72E"],
+                               "terms": ["GO top", "inlet top", "grate opening"]},
+    "OS Inlet Top":           {"plans": ["D72A"],
+                               "terms": ["OS top", "inlet top", "opening inlet"]},
+    "GDO Inlet Top":          {"plans": ["D72E"],
+                               "terms": ["GDO top", "inlet top",
+                                         "grate double opening"]},
+    "G1 Inlet Top":            {"plans": ["D72B"],
+                               "terms": ["G1 top", "inlet top"]},
+    "G3 Inlet Top":            {"plans": ["D72B"],
+                               "terms": ["G3 top", "inlet top"]},
+    "G5 Inlet Top":            {"plans": ["D72B"],
+                               "terms": ["G5 top", "inlet top"]},
+    "G6 Inlet Top":            {"plans": ["D72B"],
+                               "terms": ["G6 top", "inlet top"]},
+    "GT1 Inlet Top":           {"plans": ["D72D"],
+                               "terms": ["GT1 top", "inlet top", "grate top"]},
+    "GT2 Inlet Top":           {"plans": ["D72D"],
+                               "terms": ["GT2 top", "inlet top", "grate top"]},
+    "GT3 Inlet Top":           {"plans": ["D72D"],
+                               "terms": ["GT3 top", "inlet top", "grate top"]},
+    "GT4 Inlet Top":           {"plans": ["D72D"],
+                               "terms": ["GT4 top", "inlet top", "grate top"]},
+    "OL Inlet Top":            {"plans": ["D72A"],
+                               "terms": ["OL top", "inlet top"]},
+    "GOL Inlet Top":           {"plans": ["D72A"],
+                               "terms": ["GOL top", "inlet top"]},
     "GT3 Inlet":              {"plans": ["D72D", "D73D"],
                                "terms": ["GT3", "grate top", "gutter inlet",
                                          "gutter depression"]},

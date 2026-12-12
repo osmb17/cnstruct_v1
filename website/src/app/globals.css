@@ -260,3 +260,14 @@ body {
     opacity: 0.12;
   }
 }
+
+/* Inline text link on light panels (privacy page). */
+.link {
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--color-line-strong);
+}
+.link:hover {
+  text-decoration-color: var(--color-ink);
+}
