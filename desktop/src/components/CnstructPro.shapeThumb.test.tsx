@@ -13,7 +13,7 @@ const json = (b: unknown, status = 200) =>
 // Bodies the page POSTs to Classic's /api/export_bars/<format>.
 let exportBodies: { bars: Record<string, unknown>[] }[] = []
 
-function fakeApis(bendShapes: () => Response) {
+function fakeApis(bendShapes: () => Response, rows: unknown = rowsFixture) {
   exportBodies = []
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const path = new URL(String(input instanceof Request ? input.url : input), 'http://127.0.0.1:8081').pathname
@@ -24,7 +24,7 @@ function fakeApis(bendShapes: () => Response) {
     }
     if (path === '/api/v1/health') return json({ ok: true })
     if (path === '/api/v1/jobs/J') return json({ job_id: 'J', status: 'completed', filename: 'plans.pdf', page_count: 1 })
-    if (path === '/api/v1/jobs/J/rows') return json(rowsFixture)
+    if (path === '/api/v1/jobs/J/rows') return json(rows)
     if (path.endsWith('/artifacts')) return json({ artifacts: [] })
     if (path.endsWith('/markups') || path.endsWith('/calibration')) return json([])
     if (path.endsWith('/sheets')) return json({ sheets: [] })
@@ -152,7 +152,13 @@ describe('PRO barlist Type column', () => {
   })
 
   it('exports a straight bar to the shop as Classic\'s Str with no bend type', async () => {
-    fakeApis(() => json(geoFixture))
+    // A shop barlist goes out only when every cut is released, so this export
+    // runs on the job's released rows (the ones with a cut length).
+    const released = {
+      ...rowsFixture,
+      rows: rowsFixture.rows.filter((r) => String(r.CutLengthFinal ?? '') || String(r.CutLength ?? '')),
+    }
+    fakeApis(() => json(geoFixture), released)
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} }))
     await mount()
     await waitFor(() => expect(typeCell('404').querySelector('img.shape-img')).not.toBeNull())
@@ -160,7 +166,7 @@ describe('PRO barlist Type column', () => {
     fireEvent.click(Array.from(document.querySelectorAll('button.export-item')).find((b) => b.textContent === 'CSV')!)
     await waitFor(() => expect(exportBodies).toHaveLength(1))
     const sent = Object.fromEntries(exportBodies[0].bars.map((b) => [b.mark, b]))
-    for (const mark of ['402', '404', '406', '414']) {
+    for (const mark of ['402', '404', '414']) {
       expect(sent[mark]).toMatchObject({ shape: 'Str', bend_type: '' })
     }
     // Everything else goes out as before.
