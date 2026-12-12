@@ -13,7 +13,7 @@ come only from published facts, and every point has a reason:
   +10  structural scope named (bridge, culvert, retaining wall, foundation, ...)
   +15  an existing Vista customer has a verified role on this project
   +5   bids open within 30 days, or expected advertisement within 180 days
-  low rebar confidence caps priority at Low.
+  low or excluded rebar confidence caps priority at Low.
 
 High >= 50, Medium >= 20, else Low. Tons are Caltrans planning estimates;
 nothing here estimates revenue, rebar package value or a quantity that was
@@ -78,7 +78,8 @@ def priority(ranking: Ranking, ad_state: str, key_date: Optional[date], key_kind
         why.append(("bids open" if key_kind == "bids_open" else "expected to advertise") + f" in {days} days")
 
     label = "High" if pts >= HIGH else "Medium" if pts >= MEDIUM else "Low"
-    if ranking.tier == "low":
+    if ranking.tier in ("low", "excluded"):
         label = "Low"
-        why.append("rebar confidence is low (non-structural scope)")
+        why.append("not construction work" if ranking.tier == "excluded"
+                   else "rebar confidence is low (non-structural scope)")
     return Priority(label, pts, why)

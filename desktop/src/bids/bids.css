@@ -36,3 +36,12 @@
 .vb-contractors { margin: 0 0 6px; padding-left: 18px; }
 .vb-error { color: var(--cn-redline, #b3261e); font-size: 0.85rem; }
 @media (max-width: 640px) { .vb-seg button { padding: 5px 7px; } }
+
+/* Location search row: ZIP + radius, under the review/county toolbar. */
+.vb-geo { align-items: center; }
+.vb-geo input[type="text"] { width: 6.5rem; }
+.vb-apply { padding: 0.25rem 0.7rem; }
+.vb-check { display: inline-flex; align-items: center; gap: 0.35rem; }
+/* Shown in place of the official link when the source published none, so the
+   row never carries a dead anchor. */
+.vb-nolink { font-style: italic; }

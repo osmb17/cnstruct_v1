@@ -79,6 +79,18 @@ describe('PRO job survives a browser refresh (D9)', () => {
     expect(writes()).toEqual([])
   })
 
+  it('the URL records the sheet on screen, not a requested sheet the job does not have', async () => {
+    // Every row is on sheet 2, so sheet 1 is not in the job's sheet list and
+    // the viewer shows sheet 2. Production 2026-11-06: the URL said proPage=1.
+    const onlyPage2 = fixture.rows.rows.filter((r) => Number((r as { PageNumber: unknown }).PageNumber) === 2)
+    fakeApi((path) => (path === `/api/v1/jobs/${OWN}/rows`
+      ? json({ ...fixture.rows, job_id: OWN, rows: onlyPage2, total: onlyPage2.length }) : undefined))
+    await mount(`?cnMode=pro&job=${OWN}`)
+    await waitFor(() => expect(calls.some((c) => c.path === `/api/v1/jobs/${OWN}/rows`)).toBe(true))
+    await waitFor(() => expect(params().get('proPage')).toBe('2'))
+    expect(params().get('proRow')).toBeNull()
+  })
+
   it('a row index the job does not have is ignored; the sheet is still restored', async () => {
     fakeApi()
     await mount(`?cnMode=pro&job=${OWN}&proPage=2&proRow=99`)

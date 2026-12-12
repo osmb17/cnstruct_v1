@@ -19,6 +19,7 @@ class Source:
     notes: str = ""
     portal_id: str = ""             # PlanetBids portal; "" for mailbox sources
     mailbox_query: str = ""         # mailbox sources: provider search query
+    agency_place: str = ""          # the agency's own city; NOT the project site
     quiet_days: int = 0             # mailbox sources: alert after this many days without a recognized alert
 
 
@@ -34,6 +35,7 @@ class Keywords:
 class Config:
     timezone: ZoneInfo
     radius_miles: float
+    origin_zip: str
     user_agent: str
     request_delay_s: float
     max_drop_fraction: float
@@ -59,6 +61,7 @@ def load(path: Path = CONFIG_PATH) -> Config:
         radius_miles=float(data["search"]["radius_miles"]),
         user_agent=data["politeness"]["user_agent"],
         request_delay_s=float(data["politeness"]["request_delay_s"]),
+        origin_zip=str(data["search"].get("origin_zip", "")).strip(),
         max_drop_fraction=float(data["alerts"]["max_drop_fraction"]),
         keywords=Keywords(
             positive={k.lower(): int(v) for k, v in kw["positive"].items()},
